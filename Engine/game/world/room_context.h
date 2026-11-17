@@ -36,9 +36,9 @@ using PRuntimeScript = std::shared_ptr<RuntimeScript>;
 // The loaded room: what the room file says (the base, RoomStruct, which also holds the masks and backgrounds
 // as bitmaps) and what exists while the room is loaded. The definitions of the room's entities are read through
 // Def() and are not written while the game runs; through a Room, the names Objects, Hotspots, Regions, WalkAreas
-// and WalkBehinds are the live entities of the bound room state (State), which hide the definitions' lists. One
-// instance for now; a Game owns its Room once a second Game can exist (PLAN.md 5.11). The game logic reaches it
-// through Room::Current(); a function that uses it more than once takes a reference at its top:
+// and WalkBehinds are the live entities of the bound room state (State), which hide the definitions' lists. Each Game
+// owns one (Game::GetRoom), and Room::Current() is the current game's. The game logic reaches it through
+// Room::Current(); a function that uses it more than once takes a reference at its top:
 //     Room &room = Room::Current();
 class Room : public AGS::Common::RoomStruct
 {
@@ -53,10 +53,10 @@ public:
     // Reloading the room from its data goes through the base's assignments
     using AGS::Common::RoomStruct::operator=;
 
-    // The instance in use
+    // The room the engine works on: the current game's (Game::SetCurrent makes it so), or a test's own
     static Room &Current() { return *_current; }
-    // Makes another instance the current one, for a test, and returns the one that was;
-    // nullptr brings the engine's own instance back
+    // Makes another instance the current one, for a test, and returns the one that was; nullptr makes it the current
+    // game's own room (Game::GetRoom)
     static Room *SetCurrent(Room *room);
 
     // What the room file says, as loaded
@@ -133,7 +133,8 @@ public:
     bool MaskModified[kNumRoomAreaTypes]{};
 
     // Resets the members above (LoadedWidth ... MaskModified) to their initial values; called where the game
-    // state is reset as a whole (unload_game), as these were reset with it.
+    // state is reset as a whole (unload_game), as these were reset with it, and by a game's start
+    // (SetStartingRoomValues).
     void ResetPlayState();
 
 private:

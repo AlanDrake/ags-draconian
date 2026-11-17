@@ -77,15 +77,15 @@ struct CharacterState : public GraphicState, public ViewAnimState, public MoveSt
 {
     // These were fields of the game file's character record once, as were AnimWait, Loop, Frame and MoveListID of
     // the parts; the file keeps their slots, unused (CharacterDef::ReadFromFile skips them, WriteToFile writes zeros)
-    int PreviousRoom = 0;
+    int PreviousRoom = -1;    // -1 until the character has left a room
     int16_t IdleTimeLeft = 0; // time in seconds left before switching to idle animation
     int ActiveInventory = -1; // selected inventory item
-    int16_t BlinkInterval = 0;
-    int16_t BlinkTimer = 0;
+    int16_t BlinkInterval = 140;
+    int16_t BlinkTimer = 140; // starts at BlinkInterval
     int16_t BlinkFrame = 0;
-    int Z = 0;        // z-location, for flying etc
-    int WalkWait = 0; // number of frames to wait before advancing a move;
-                      // also used as a turning counter
+    int Z = 0;         // z-location, for flying etc
+    int WalkWait = -1; // number of frames to wait before advancing a move;
+                       // also used as a turning counter
     int16_t WalkWaitCounter = 0;
 
     // FIXME: hide the fields under public interface;

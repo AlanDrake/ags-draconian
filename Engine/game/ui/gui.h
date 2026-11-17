@@ -17,6 +17,8 @@
 #include "gui/guidefines.h"
 #include "gui/guimain.h"
 
+class Game;
+
 // Script API functions of the GUI struct. The Get/Set pairs read and write the GUI property of the same name
 // (the Set ones of the colour and padding pair apply to the matching kind of GUI only, see below).
 // A ScriptGUI wraps a GUI index; the GUI itself is Game::Guis[sgui->id].
@@ -80,8 +82,13 @@ void remove_popup_interface(int gui_id);
 void process_interface_click(int gui_id, int btn_id, int mbut);
 // Re-sorts game.Play.GuiDrawOrder by z-order (ties by GUI index).
 void update_gui_zorder();
-// Initializes all GUI and controls for runtime state;
-// this must be done after creating or loading GUIs.
+// The GUIs' play state of a game that starts or was restored: each control's visual state recalculated and not
+// activated, the draw order by z-order (game.Play.GuiDrawOrder), every GUI and control marked for redraw with no
+// control under the mouse. Writes the game alone; the game must be the current one.
+void ResetGuiState(Game &game);
+// Initializes all GUI and controls for runtime state (ResetGuiState), and the GUI module's disabled style from the
+// game's option; after a restore (startup false) the GUIs' and the inventory windows' subscriptions to dynamic sprite
+// changes too. This must be done after creating or loading GUIs.
 void prepare_gui_runtime(bool startup);
 // Applies the "interface disabled" state to the GUIs: marks them for redraw if the way they look changed.
 void update_gui_disabled_status();

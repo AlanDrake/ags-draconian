@@ -25,6 +25,7 @@
 #include "util/string.h"
 
 class Game;
+class Room;
 struct GameState;
 struct EngineConfig;
 
@@ -52,23 +53,62 @@ Common::String GetGameInitErrorText(GameInitErrorType err);
 typedef Common::TypedCodeError<GameInitErrorType, GetGameInitErrorText> GameInitError;
 typedef Common::ErrorHandle<GameInitError> HGameInitError;
 
-// Sets up game state for play using preloaded data (the game's GUIs, views, dialogs and compiled scripts are
-// already in the game, read there by the loader): rebuilds the GUIs, registers the game entities and the engine
-// API in the script system, loads fonts and lip sync data, starts up the plugins, and creates the runtime scripts
-// from the compiled ones and links them
+// Sets up the engine's game for play using preloaded data (the game's GUIs, views, dialogs and compiled scripts are
+// already in the game, read there by the loader): the steps of StartGame but the palette and the room's values
+// (engine_init_game_settings gives them), with the engine's own between them: the sprite cache's slots and the GUI
+// module's context, the game's script objects exported to the script system (ExportGameEntities), the fonts and the
+// lip sync data, the save file suffix, the text parsers, the mouse's area, the reserved audio channels, the draw
+// caches, the engine API, the plugins, and the runtime scripts created from the compiled ones and linked
 HGameInitError InitGameState(const Common::LoadedGameEntities &ents, GameDataVersion data_ver);
+// Starts a game from its definition, as a new game starts: its live copies (StartGameEntities, which registers its
+// static script objects with the managed pool), its starting values (StartGameValues), its main and UI viewports, its
+// GUIs' play state, its primary room viewport and camera, its palette (SetStartingPalette) and its room's values
+// (SetStartingRoomValues). Writes that game, its room and the managed pool alone, so that a game aside may be started:
+// the game must be the current one (CurrentGameScope). Nothing of the process is written: the script system's symbols,
+// the fonts, the draw caches, the GUI module, the audio, the plugins are the engine's (InitGameState). Reads the
+// definition, the configuration, the sprite cache, and two values outside the game that are the same for every game of
+// one definition: the height of font 0 and GUI::Context's colour depth.
+Common::HError StartGame(Game &game, const EngineConfig &config, bool debug_mode);
+// The first step of a start: the live copies (StartFromDefinitions), the GUIs linked to the live controls
+// (GUI::RebuildGUI), the static script objects given their ids and registered with the managed pool by their addresses
+// in the game (the audio channels and clips, the characters, the dialogs, the GUIs and their controls, the inventory
+// items, the room entities), their handles in Game::Handles, and the player character (setup_player_character). The
+// game must be the current one. Fails if a GUI refers to a control that does not exist.
+Common::HError StartGameEntities(Game &game);
+// Exports the game's named script objects to the script system (simp): each by the address of its handle in
+// Game::Handles, the static arrays of handles and "player" (Game::ScPlayerCharPtr). Done once, for the engine's game
+// (InitGameState): the script system and plugins keep these addresses, which ExchangeContents keeps valid.
+void ExportGameEntities(Game &game);
 // Makes what the game changes during play copies of its definitions (Game::Def()): the live characters,
-// inventory items, mouse cursors, audio clips, audio clip types, views and dialogs, the game options and the values
-// that the script changes. The first step of InitGameState; the elements' addresses are registered after it.
+// inventory items, mouse cursors, audio clips, audio clip types, views and dialogs, the sprite table, the game options
+// and the values that the script changes. The first step of StartGameEntities; the elements' addresses are registered
+// after it. If the sprite cache is attached to the game's sprite table, the infos that the cache wrote for the sprite
+// file's sprites are kept in it, and so is its size.
 void StartFromDefinitions(Game &game);
 // Gives a game the rest of its starting state, after its live copies (StartFromDefinitions) and their registration:
 // every value of its play state, its options and its characters that the definition, the configuration and the
-// engine's debug mode (debug_mode: the command line's --test) decide, and the constants that the members' initializers
-// do not give (a Game is started again by the reload for a restore, which does not build it again). Writes nothing but
-// the game. Reads the game, its definition, the configuration, and two values outside them: the height of font 0 (the
-// font module: the game's fonts must be loaded) and the GUI's colour depth (GUI::GetStandardColor: InitGameState sets
-// it from the definition before). InitGameState calls it once the fonts are loaded.
+// engine's debug mode (debug_mode: the command line's --test) decide (a character's ID is its index, its effective
+// graphic values follow from its definition's), and the constants that the members' initializers do not give (a Game
+// is started again by the reload for a restore, which does not build it again). Writes nothing but the game. Reads the
+// game, its definition, the configuration, and two values outside them: the height of font 0 (the font module: the
+// game's fonts must be loaded) and the GUI's colour depth (GUI::GetStandardColor: InitGameState sets it from the
+// definition before). InitGameState calls it once the fonts are loaded.
 void StartGameValues(Game &game, const EngineConfig &config, bool debug_mode);
+// Gives the game the palette it starts with: the definition's colours, but those of the rooms' backgrounds
+// (PAL_BACKGROUND), which a room gives when it is loaded. The engine's start calls it in engine_init_game_settings, after
+// the preload image (an 8-bit game's is drawn with this palette, which is still black then).
+void SetStartingPalette(Game &game);
+// Gives a game's room context the values it has before the game's first room is loaded: a new Room's
+// (Room::ResetPlayState), with every walkable area enabled
+void SetStartingRoomValues(Room &room);
+// Ends a game that is not the running one: makes it current for the time of the call (CurrentGameScope), removes its
+// video controls, disposes its managed objects (from its own pool), removes its overlays, whose destructors would
+// otherwise free their dynamic sprites through the game current when it is destroyed, and frees its dynamic sprites
+// from its own set and table. Nothing of the process is reset (the script system's symbols, the plugins, the fonts,
+// the draw caches, the sprite file); the game can be destroyed after it while another is the current one. What it
+// still notifies: an overlay's sprite freed (free_dynamic_sprite) and a shader instance disposed reach the draw module
+// by their numbers, which the current game may also use.
+void EndGame(Game &game);
 // Applies accessibility options, some of them may override game settings
 void ApplyAccessibilityOptions(GameState &play, const EngineConfig &setup);
 // Applies configurable behavior options for this game, which are the runtime behavior switches (the engine's

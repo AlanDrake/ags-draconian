@@ -105,6 +105,8 @@ public:
     // not copied, so the caller sets the table before any sprite exists, or after a Reset(), or switches with
     // SwitchGameSprites, which copies the sprite file's sprites' infos.
     void SetSpriteInfos(std::vector<SpriteInfo> *infos);
+    // The table that the cache writes the sprites' infos into: the one set by SetSpriteInfos, or the cache's own
+    const std::vector<SpriteInfo> *GetSpriteInfos() const { return _sprInfos; }
     // Makes the cache keep the dynamic sprites' bitmaps (SetSprite, AddSprite) in the given set, and read them from
     // it; nullptr brings back the cache's own set. The set must outlive its use here. The cache's slots follow the
     // set: a slot of a dynamic sprite that the set does not have becomes free (the sprite info table is not written

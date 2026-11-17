@@ -13,8 +13,10 @@
 //=============================================================================
 #include "script/dynobj/managed_object_pool.h"
 
+#include <cassert>
 #include <cinttypes>
 #include <cstring>
+#include <utility>
 #include <vector>
 
 #include "debug/out.h"
@@ -532,6 +534,31 @@ void ManagedObjectPool::RemapTypeids(const std::unordered_map<uint32_t, uint32_t
             continue;
         o.callback->RemapTypeids(o.addr, typeid_map);
     }
+}
+
+void ManagedObjectPool::Swap(ManagedObjectPool &other) noexcept
+{
+    // the objects keep iterators into gcUsedList: std::list::swap keeps them valid, now in the list swapped with them
+    objects.Swap(other.objects);
+    handleByAddress.swap(other.handleByAddress);
+    gcUsedList.swap(other.gcUsedList);
+    gcRemList.swap(other.gcRemList);
+    std::swap(objectCreationCounter, other.objectCreationCounter);
+    std::swap(stats, other.stats);
+    std::swap(disableDisposeForObject, other.disableDisposeForObject);
+}
+
+bool ManagedObjectPool::RebindAddress(void *from, void *to)
+{
+    const auto it = handleByAddress.find(from);
+    if (it == handleByAddress.end())
+        return false;
+    assert(handleByAddress.find(to) == handleByAddress.end());
+    const int32_t handle = it->second;
+    handleByAddress.erase(it);
+    handleByAddress.insert({to, handle});
+    objects[handle].addr = to;
+    return true;
 }
 
 

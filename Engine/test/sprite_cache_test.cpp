@@ -269,8 +269,9 @@ TEST_F(EngineSpriteCache, DynamicSpritesAreTheGamesSet)
     EXPECT_EQ(0u, game.DynamicSprites.GetCount());
 }
 
-// A second game attached to the cache (SwitchGameSprites) makes dynamic sprites of its own, the same numbers included,
-// without freeing or replacing the first game's; once the first is attached again, its sprites read as they were
+// A second game made the current one, which attaches it to the cache (Game::SetCurrent, SwitchGameSprites), makes
+// dynamic sprites of its own, the same numbers included, without freeing or replacing the first game's; once the first
+// is current and attached again, its sprites read as they were
 TEST_F(EngineSpriteCache, SecondGamesDynamicSpritesLeaveTheFirstGamesAlone)
 {
     EngineServices &services = EngineServices::Current();
@@ -283,7 +284,7 @@ TEST_F(EngineSpriteCache, SecondGamesDynamicSpritesLeaveTheFirstGamesAlone)
 
     Game &second = SecondGame();
     Game::SetCurrent(&second);
-    services.Sprites.SwitchGameSprites(&second.SpriteInfos, &second.DynamicSprites);
+    ASSERT_EQ(&second.SpriteInfos, services.Sprites.GetSpriteInfos());
     // the sprite file's sprites, with their sizes in the second game's table
     EXPECT_TRUE(services.Sprites.IsAssetSprite(3));
     ASSERT_GT(second.SpriteInfos.size(), 3u);
@@ -302,8 +303,8 @@ TEST_F(EngineSpriteCache, SecondGamesDynamicSpritesLeaveTheFirstGamesAlone)
     const int kept_slot = add_dynamic_sprite(std::make_unique<Bitmap>(4, 4, 32));
     EXPECT_EQ(slot, kept_slot);
 
-    services.Sprites.SwitchGameSprites(&first.SpriteInfos, &first.DynamicSprites);
     Game::SetCurrent(&first);
+    ASSERT_EQ(&first.SpriteInfos, services.Sprites.GetSpriteInfos());
     ASSERT_TRUE(services.Sprites.DoesSpriteExist(slot));
     EXPECT_EQ(original, services.Sprites[slot]);
     EXPECT_EQ(0xFF123456u, static_cast<color_t>(services.Sprites[slot]->GetPixel(2, 2)));

@@ -455,3 +455,28 @@ TEST(IndexedObjectPool, SetFreeIndexesWithFixedSlots)
     ASSERT_EQ(pool.IsInUse(9), true);
     ASSERT_EQ(pool.IsInUse(10), true);
 }
+
+// Swap exchanges the elements, the used and free indexes and the counts of two pools; the elements stay where they
+// were in memory, now in the other pool
+TEST(IndexedObjectPool, SwapExchangesTheContents)
+{
+    IndexedObjectPool<int, int> first(2);
+    IndexedObjectPool<int, int> second(2);
+    const int a = first.Add(10);
+    const int b = first.Add(11);
+    first.Free(a);
+    const int c = second.Add(20);
+    const int *element_b = &first[b];
+
+    first.Swap(second);
+    EXPECT_EQ(1u, first.GetCount());
+    EXPECT_EQ(1u, second.GetCount());
+    EXPECT_TRUE(first.IsInUse(c));
+    EXPECT_EQ(20, first[c]);
+    EXPECT_TRUE(second.IsInUse(b));
+    EXPECT_EQ(element_b, &second[b]);
+    EXPECT_TRUE(second.IsFree(a));
+    // each takes its own free indexes again
+    EXPECT_EQ(a, second.Add(12));
+    EXPECT_EQ(3, first.Add(21));
+}

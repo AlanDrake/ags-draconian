@@ -264,7 +264,9 @@ public:
     void SetAutoRoomViewport(bool on);
     // Main viewport defines the location of all things drawn and interactable on the game screen.
     // Other viewports are defined relative to the main viewports.
-    // Also updates the mouse's graphic area and the viewport size in the script's system struct.
+    // Writes this game alone: the caller updates what the process derives from it (InitGameResolution: the mouse's
+    // graphic area, the viewport size in the script's system struct); the draw module follows at the next
+    // UpdateViewports.
     void SetMainViewport(const Rect &viewport);
     // UI viewport is a formal dummy viewport for GUI and Overlays (like speech).
     void SetUIViewport(const Rect &viewport);

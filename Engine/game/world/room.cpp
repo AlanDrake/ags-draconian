@@ -77,15 +77,9 @@ using namespace AGS::Common;
 using namespace AGS::Engine;
 
 //=============================================================================
-namespace
-{
-// The engine's own instance
-Room engineRoom;
-} // namespace
-
-// The address of a static object is a constant initializer: Current() is valid before any dynamic
-// initialization, as the globals thisroom, croom and objs that the instance replaces were
-Room *Room::_current = &engineRoom;
+// Constant-initialized, so that no order of initialization between files is involved: the engine's game makes it its
+// own room when it is constructed (Game::Game, game.cpp). Nothing reads it during static initialization.
+Room *Room::_current = nullptr;
 
 Room::Room() : _tempState(std::make_unique<RoomState>()), TempState(*_tempState)
 {
@@ -108,7 +102,7 @@ void Room::SetState(RoomState *state)
 Room *Room::SetCurrent(Room *room)
 {
     Room *was = _current;
-    _current = room ? room : &engineRoom;
+    _current = room ? room : &Game::Current().GetRoom();
     return was;
 }
 

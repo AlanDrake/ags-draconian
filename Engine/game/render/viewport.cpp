@@ -16,9 +16,7 @@
 #include <algorithm>
 
 #include "debug/debug_log.h"
-#include "device/mousew32.h"
 #include "game/dynobj/script_camera.h"
-#include "game/dynobj/script_system.h"
 #include "game/dynobj/script_viewport.h"
 #include "game/game.h"
 #include "game/game_context.h"
@@ -337,11 +335,7 @@ void GameViewports::SetAutoRoomViewport(bool on)
 
 void GameViewports::SetMainViewport(const Rect &viewport)
 {
-    Game &game = Game::Current();
     _mainViewport = viewport;
-    Mouse::UpdateGraphicArea();
-    game.ScSystem.viewport_width = _mainViewport.GetWidth();
-    game.ScSystem.viewport_height = _mainViewport.GetHeight();
     _mainViewportHasChanged = true;
 }
 

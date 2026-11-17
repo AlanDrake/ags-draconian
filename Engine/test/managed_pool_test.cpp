@@ -16,8 +16,9 @@
 // lives while it has references and is disposed when the last one goes; an
 // array of pointers releases what it points to (and leaves the disposal to the
 // pool); handle 0 is null, and an unknown handle or address is an error rather
-// than a crash. Collecting reference cycles needs typed objects from compiled
-// scripts and is not tested here.
+// than a crash; two pools exchange their objects (Swap), and a static object
+// takes another address (RebindAddress). Collecting reference cycles needs typed
+// objects from compiled scripts and is not tested here.
 //
 //=============================================================================
 #include <cstdint>
@@ -29,6 +30,7 @@
 #include "gtest/gtest.h"
 #include "script/cc_common.h"
 #include "script/cc_reflect.h"
+#include "script/dynobj/cc_ags_dynamic_object.h"
 #include "script/dynobj/cc_dynamic_array.h"
 #include "script/dynobj/dynobj_manager.h"
 #include "script/dynobj/managed_object_pool.h"
@@ -203,4 +205,54 @@ TEST_F(ManagedPool, RestoredStructKeepsItsDataAndTheSharedManager)
     EXPECT_EQ(&globalDynamicStruct, pool.AddressToManager(restored));
     EXPECT_EQ(17, globalDynamicStruct.ReadInt32(restored, 0));
     EXPECT_EQ(29, globalDynamicStruct.ReadInt32(restored, sizeof(int32_t)));
+}
+
+// Swap exchanges the objects of two pools: a handle resolves in the pool that took the object and in no other; the
+// objects come back with a second swap, with the garbage collector's lists, which still dispose an unreferenced object
+TEST_F(ManagedPool, SwapMovesTheObjectsToTheOtherPool)
+{
+    const DynObjectRef kept = NewObject();
+    ccAddObjectReference(kept.Handle());
+    const DynObjectRef loose = NewObject(); // no reference: the next collection disposes it
+    ManagedObjectPool other;
+
+    pool.Swap(other);
+    EXPECT_EQ(nullptr, pool.HandleToAddress(kept.Handle()));
+    EXPECT_EQ(0, pool.AddressToHandle(kept.Obj()));
+    EXPECT_EQ(kept.Obj(), other.HandleToAddress(kept.Handle()));
+    EXPECT_EQ(loose.Handle(), other.AddressToHandle(loose.Obj()));
+    // the emptied pool gives handles of its own meanwhile, the same numbers included
+    const DynObjectRef aside = NewObject();
+    EXPECT_EQ(aside.Obj(), pool.HandleToAddress(aside.Handle()));
+    EXPECT_NE(aside.Obj(), other.HandleToAddress(aside.Handle()));
+    pool.Reset();
+
+    pool.Swap(other);
+    EXPECT_EQ(kept.Obj(), pool.HandleToAddress(kept.Handle()));
+    std::vector<uint8_t> saved;
+    {
+        Stream out(std::make_unique<VectorStream>(saved, kStream_Write));
+        ccSerializeAllObjects(&out); // runs the garbage collection
+    }
+    EXPECT_EQ(nullptr, pool.HandleToAddress(loose.Handle()));
+    EXPECT_EQ(kept.Obj(), pool.HandleToAddress(kept.Handle()));
+}
+
+// RebindAddress gives an object registered at one address another address, with its handle, references and manager;
+// an address that is not registered is refused
+TEST_F(ManagedPool, RebindAddressMovesTheObjectToTheNewAddress)
+{
+    int first = 0;
+    int second = 0;
+    int unknown = 0;
+    const int32_t handle = ccRegisterPersistentObject(&first, &GlobalStaticManager);
+    ASSERT_GT(handle, 0);
+    EXPECT_TRUE(pool.RebindAddress(&first, &second));
+    EXPECT_EQ(&second, pool.HandleToAddress(handle));
+    EXPECT_EQ(handle, pool.AddressToHandle(&second));
+    EXPECT_EQ(0, pool.AddressToHandle(&first));
+    EXPECT_EQ(&GlobalStaticManager, pool.AddressToManager(&second));
+    EXPECT_EQ(2, ccAddObjectReference(handle)); // the registration's reference, and this one
+    EXPECT_FALSE(pool.RebindAddress(&unknown, &first));
+    EXPECT_EQ(0, pool.AddressToHandle(&first));
 }

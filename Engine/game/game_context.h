@@ -33,10 +33,12 @@ class AudioClip;
 class Character;
 class Dialog;
 class InventoryItem;
+class Room;
 class RoomState;
 struct AGSEvent;
 struct AnimatingGUIButton;
 struct AudioClipTypeDef;
+struct ManagedObjectPool;
 struct MouseCursorDef;
 struct MoveListState;
 struct OverlayState;
@@ -233,19 +235,35 @@ class Game
     std::unique_ptr<MoveListState> _moveLists;
     std::unique_ptr<ScriptShaderRegistry> _shaderRegistry;
     std::unique_ptr<VideoState> _videos;
+    // The game's room: Room::Current() while the game is the current one
+    std::unique_ptr<Room> _room;
+    // The game's managed objects while another game is the current one. The managed pool (pool) holds the current
+    // game's: SetCurrent exchanges its contents with the outgoing game's pool here, then with the incoming one's, so
+    // this pool is empty while the game is the current one.
+    std::unique_ptr<ManagedObjectPool> _parkedPool;
 
 public:
     // A game played from the definition; the definition outlives it and is not owned
     explicit Game(GameDef &def);
-    ~Game(); // out of line: later members are vectors of types that are incomplete here
+    // Out of line: later members are vectors of types that are incomplete here. A game that is not the current one is
+    // ended (EndGame) before it is destroyed: the destructors of its overlays free their dynamic sprites through the
+    // current game.
+    ~Game();
     Game(const Game &) = delete;
     Game &operator=(const Game &) = delete;
 
-    // The instance in use
+    // The game the engine works on
     static Game &Current() { return *_current; }
-    // Makes another instance the current one, for a test, and returns the one that was;
-    // nullptr brings the engine's own instance back
+    // Makes another game the current one and returns the one that was; nullptr brings the engine's own game back.
+    // Everything that is the current game's in the process follows: Room::Current() is the game's room, the managed
+    // pool (pool) holds the game's objects (the outgoing game keeps its own in its parked pool), and the sprite cache,
+    // if it is attached to the outgoing game's sprite table, is attached to the incoming game's table and dynamic sprites
+    // (SpriteCache::SwitchGameSprites). Does nothing if the game is the current one already. A block that works on a
+    // game aside makes it current with a CurrentGameScope.
     static Game *SetCurrent(Game *game);
+
+    // The game's room, which Room::Current() is while the game is the current one
+    Room &GetRoom() { return *_room; }
 
     // What the game file says, as loaded; never written while the game runs
     const GameDef &Def() const { return *_def; }
@@ -258,7 +276,7 @@ public:
     // The viewports and cameras of the game screen and the room
     GameViewports Viewports;
 
-    // The characters of the running game, by character id, each started from its definition (InitGameState).
+    // The characters of the game, by character id, each started from its definition (StartFromDefinitions).
     // The managed pool, scripts and plugins hold the elements' addresses: built once per game.
     std::vector<Character> Characters;
     // The live copies of the other entities that the game changes, started from their definitions with the
@@ -281,7 +299,7 @@ public:
     // The GUIs, by GUI index, and their controls, by control index of each type: copies of the definitions' objects
     // (the same classes until the GUI is split into definitions and live objects, PLAN.md 5.1a step 5). A GUI refers
     // to its controls by pointer: the copied GUIs point at the definition's controls, or at none, until
-    // InitGameState's GUI::RebuildGUI links them to these controls, the first thing that reads them after the copy.
+    // StartGameEntities' GUI::RebuildGUI links them to these controls, the first thing that reads them after the copy.
     // The managed pool and the script exports hold the controls' addresses: the lists are built once per game.
     std::vector<AGS::Common::GUIMain> Guis;
     std::vector<AGS::Common::GUIButton> GuiButtons;
@@ -291,9 +309,10 @@ public:
     std::vector<AGS::Common::GUISlider> GuiSliders;
     std::vector<AGS::Common::GUITextBox> GuiTextBoxes;
     // The sprites' sizes and flags (SPF_*), by sprite number: the table the sprite cache writes (init_sprite_cache
-    // attaches it), with the sizes of the sprite file's sprites, the dynamic sprites and the flags the engine sets
-    // during play. It starts as the definition's, which has the game file's flags (StartFromDefinitions, before the
-    // cache first writes it), and is cleared by unload_game with the definition's reset.
+    // attaches it, Game::SetCurrent switches it), with the sizes of the sprite file's sprites, the dynamic sprites and
+    // the flags the engine sets during play. It starts as the definition's, which has the game file's flags, with the
+    // sprite file's sprites' sizes if the cache has them (StartFromDefinitions), and is cleared by unload_game with the
+    // definition's reset.
     std::vector<SpriteInfo> SpriteInfos;
     // The bitmaps of the dynamic sprites (made during play: SPF_DYNAMICALLOC), by sprite number: the set the sprite
     // cache keeps them in and reads them from (init_sprite_cache attaches it with SpriteInfos, which has their sizes
@@ -426,4 +445,18 @@ public:
 
 private:
     static Game *_current;
+};
+
+// Makes a game the current one (Game::SetCurrent) for the life of the object, and the game that was current again at
+// its end: for a block that works on a game aside, such as starting it (StartGame) or ending it (EndGame)
+class CurrentGameScope
+{
+public:
+    explicit CurrentGameScope(Game &game) : _was(Game::SetCurrent(&game)) {}
+    ~CurrentGameScope() { Game::SetCurrent(_was); }
+    CurrentGameScope(const CurrentGameScope &) = delete;
+    CurrentGameScope &operator=(const CurrentGameScope &) = delete;
+
+private:
+    Game *_was;
 };

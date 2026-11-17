@@ -90,6 +90,7 @@
 #include "plugin/plugin_engine.h"
 #include "script/dynobj/cc_dynamic_array.h"
 #include "script/dynobj/dynobj_manager.h"
+#include "script/dynobj/managed_object_pool.h"
 #include "script/script_runtime.h"
 #include "script/scriptexecutor.h"
 #include "util/common.h"
@@ -124,12 +125,18 @@ Game::Game(GameDef &def)
       _moveLists(std::make_unique<MoveListState>()),
       _shaderRegistry(std::make_unique<ScriptShaderRegistry>()),
       _videos(std::make_unique<VideoState>()),
+      _room(std::make_unique<Room>()),
+      _parkedPool(std::make_unique<ManagedObjectPool>()),
       Scripts(*_scripts),
       Overlays(*_overlays),
       MoveLists(*_moveLists),
       ShaderRegistry(*_shaderRegistry),
       Videos(*_videos)
 {
+    // the engine's game is the current one from constant initialization on (_current above): its room becomes the
+    // current room as soon as it exists
+    if (_current == this)
+        Room::SetCurrent(_room.get());
 }
 
 Game::~Game() = default;
@@ -137,7 +144,18 @@ Game::~Game() = default;
 Game *Game::SetCurrent(Game *game)
 {
     Game *was = _current;
-    _current = game ? game : &engineGame;
+    Game *next = game ? game : &engineGame;
+    if (next == was)
+        return was;
+    // the pool: the outgoing game's objects to its parked pool, the incoming game's from its own, which is left empty
+    pool.Swap(*was->_parkedPool);
+    pool.Swap(*next->_parkedPool);
+    // the sprite cache follows the game it was attached to; a cache attached to another table (a test's) stays
+    SpriteCache &sprites = EngineServices::Current().Sprites;
+    if (sprites.GetSpriteInfos() == &was->SpriteInfos)
+        sprites.SwitchGameSprites(&next->SpriteInfos, &next->DynamicSprites);
+    _current = next;
+    Room::SetCurrent(next->_room.get());
     return was;
 }
 

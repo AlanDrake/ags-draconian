@@ -38,6 +38,7 @@
 #include <limits>
 #include <stack>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 //
@@ -129,6 +130,16 @@ public:
     // Reserves memory for certain amount of indexes, useful when we expect
     // a sequential addition of very big number of elements ahead
     void Reserve(size_t size) { _isFree.reserve(size); }
+
+    // Exchanges the records of used and free indexes with another pool's; both must have the same number of fixed
+    // slots (which is constant)
+    void Swap(IndexedPoolBase &other) noexcept
+    {
+        assert(_fixedCount == other._fixedCount);
+        _isFree.swap(other._isFree);
+        _freeIds.swap(other._freeIds);
+        std::swap(_count, other._count);
+    }
 
 protected:
     inline bool CanAllocMore() const
@@ -393,6 +404,14 @@ public:
     {
         _elems.reserve(size);
         BaseType::Reserve(size);
+    }
+
+    // Exchanges the contents with another pool, which must have the same number of fixed slots: the elements are not
+    // moved, copied or destroyed (the storage changes hands), so addresses taken of them stay valid
+    void Swap(IndexedObjectPool &other) noexcept
+    {
+        BaseType::Swap(other);
+        _elems.swap(other._elems);
     }
 
 private:

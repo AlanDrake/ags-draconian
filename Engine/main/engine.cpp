@@ -678,11 +678,7 @@ void engine_init_game_settings()
     // The palette stays here, after the graphics mode and the preload image: the Direct3D and OpenGL drivers draw an
     // 8-bit game's preload image (show_preload) with the game's palette (SetIndexedPalette keeps its address), which is
     // still all black there at the first start; a plugin's startup (pl_startup_plugins) can read it (GetPalette)
-    for (int i = 0; i < 256; i++)
-    {
-        if (game_def.PaletteUses[i] != PAL_BACKGROUND)
-            game.Palette[i] = game_def.DefaultPalette[i];
-    }
+    SetStartingPalette(game);
     // Allegro's palette starts all black; colours are matched against it (makecol8)
     setpal();
 
@@ -705,18 +701,13 @@ void engine_init_game_settings()
     set_our_eip(-5);
 
     game.Play.ClearIgnoreInput();
-    room.BgFrame = 0;
-    room.BgFrameLocked = 0;
-    room.AnimBackgroundDelay = 0;
-    room.ScriptFinished = 0;
+    SetStartingRoomValues(room);
 
     GUI::DataVersion = game.LoadedDataVersion;
     GUI::Options.DisabledStyle = static_cast<GuiDisableStyle>(game.Options[OPT_DISABLEOFF]);
     GUI::Options.ClipControls = game.Options[OPT_CLIPGUICONTROLS] != 0;
     // Force GUI metrics recalculation, accomodating for loaded fonts
     GUIE::MarkForFontUpdate(-1);
-
-    memset(&room.WalkableAreasOn[0], 1, MAX_WALK_AREAS);
 
     if (!services.Config.Translation.IsEmpty())
         Game_ChangeTranslation(services.Config.Translation.GetCStr());
@@ -1071,7 +1062,7 @@ int initialize_engine(const ConfigTree &startup_opts)
 {
     EngineServices &services = EngineServices::Current();
     // The sprite cache writes into the game's live sprite table from now on; nothing has made or loaded a sprite yet,
-    // and the table gets the definition's flags (StartFromDefinitions) before the cache first writes it
+    // and the table gets the definition's flags (StartFromDefinitions) before the cache writes a sprite's info into it
     init_sprite_cache();
     if (engine_pre_init_callback)
     {

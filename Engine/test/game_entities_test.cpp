@@ -60,6 +60,7 @@
 #include <initializer_list>
 #include <iterator>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -77,6 +78,7 @@
 #include "game/dynobj/cc_region.h"
 #include "game/dynobj/cc_walk_behind.h"
 #include "game/dynobj/cc_walkable_area.h"
+#include "game/dynobj/script_dynamic_sprite.h"
 #include "game/dynobj/script_game.h"
 #include "game/dynobj/script_objects.h"
 #include "game/dynobj/script_view_frame.h"
@@ -89,6 +91,7 @@
 #include "game/inventory_item_def.h"
 #include "game/mouse_cursor_def.h"
 #include "game/render/dynamic_sprite.h"
+#include "game/render/overlay.h"
 #include "game/runtime_defines.h"
 #include "game/save/savegame.h"
 #include "game/save/savegame_components.h"
@@ -132,7 +135,9 @@
 #include "script/dynobj/dynobj_manager.h"
 #include "script/dynobj/managed_object_pool.h"
 #include "script/runtimescript.h"
+#include "script/script_runtime.h"
 #include "script/scriptexecutor.h"
+#include "script/systemimports.h"
 #include "util/field_table.h"
 #include "util/geometry.h"
 #include "util/memorystream.h"
@@ -147,13 +152,13 @@ namespace AGS
 {
 namespace Engine
 {
-// game_init.cpp: makes each audio clip's id its index and registers the audio channels and the clips with the managed
-// pool, at their elements' addresses. Part of InitGameState; no header declares it.
-void InitAndRegisterAudioObjects(Game &game);
+// game_init.cpp: gives the audio channels' script objects their ids and registers them and the audio clips with the
+// managed pool, at their elements' addresses. Part of StartGameEntities; no header declares it.
+void RegisterAudioObjects(Game &game);
 // game_init.cpp: registers the script objects of the room entities (hotspots, objects, regions, walkable areas,
-// walk-behinds) of the current game with the managed pool and keeps their handles in its Handles. Part of InitGameState;
+// walk-behinds) of the game with the managed pool and keeps their handles in its Handles. Part of StartGameEntities;
 // no header declares it.
-void InitAndRegisterRoomEntities();
+void RegisterRoomEntities(Game &game);
 // savegame.cpp: what a restore into the running game does before it reads the components (RestoreGameState): frees
 // the state that the components do not overwrite, the custom property values set during play among it. No header
 // declares it.
@@ -629,10 +634,12 @@ private:
 
 } // namespace
 
-// Fixture: a game made by hand (MakeDefinition), started as far as a test can start one (StartGame), in a Game, a Room
-// and an EngineServices of its own, made the current ones. The engine globals it touches, all reset in TearDown:
-// - Game::Current(), Room::Current(), EngineServices::Current(): the fixture's own
-// - the managed pool (pool): the audio clips and the script strings that the getters return
+// Fixture: a game made by hand (MakeDefinition), started as far as a test can start one (StartGame), in a Game (with
+// its Room) and an EngineServices of its own, made the current ones. The engine globals it touches, all reset in
+// TearDown:
+// - Game::Current(), Room::Current() (the game's own), EngineServices::Current(): the fixture's own
+// - the managed pool (pool): the audio clips and the script strings that the getters return; the engine's game keeps
+//   its own meanwhile (Game::SetCurrent)
 // - the script error state (cc_get_error)
 // The tests that call engine_init_game_settings reset the globals it sets (FinishStart). StartGame sets
 // GUI::Options.ClipControls while it links the GUIs, and puts it back. RestoreIntoTheRunningGame runs DoBeforeRestore,
@@ -644,18 +651,18 @@ protected:
     {
         _wasServices = EngineServices::SetCurrent(&_services);
         _wasGame = Game::SetCurrent(_game.get());
-        _wasRoom = Room::SetCurrent(&_room);
         MakeDefinition(Definition());
         StartGame();
     }
 
+    // The services before the game: the fixture's sprite cache, which a test may have attached to the fixture's game
+    // (init_sprite_cache), is not switched to the engine's game (Game::SetCurrent switches the current services' cache)
     void TearDown() override
     {
         pool.Reset();
         cc_clear_error();
-        Room::SetCurrent(_wasRoom);
-        Game::SetCurrent(_wasGame);
         EngineServices::SetCurrent(_wasServices);
+        Game::SetCurrent(_wasGame);
     }
 
     // The game's definition, which the test writes as the game file reader would (the engine reads it through
@@ -983,8 +990,27 @@ protected:
         game.Play.GuiControlProperties[kGUITextBox].resize(game.GuiTextBoxes.size());
         game.Play.GuiControlProperties[kGUIListBox].resize(game.GuiListBoxes.size());
         game.Play.DefaultAudioTypeVolumes.assign(game.AudioClipTypes.size(), -1);
-        InitAndRegisterAudioObjects(game);
+        RegisterAudioObjects(game);
         setup_player_character(game.PlayerCharacterID);
+    }
+
+    // Starts a game as a new game starts (StartGame), made the current one for the time of it: the fixture's game (the
+    // caller empties the pool first) or a game aside, the fixture's game staying the current one. The GUIs' controls are
+    // clipped to their rectangles, as StartGame above clips them, and GUI::Context's colour depth is set (StartGameValues
+    // reads it, as FinishStart sets it); both are put back.
+    static void StartWholeGame(Game &game)
+    {
+        const bool clip_controls = GUI::Options.ClipControls;
+        const int gui_color_depth = GUI::Context.GameColorDepth;
+        GUI::Options.ClipControls = true;
+        GUI::Context.GameColorDepth = 32;
+        {
+            CurrentGameScope scope(game);
+            HError err = AGS::Engine::StartGame(game, EngineServices::Current().Config, false);
+            EXPECT_TRUE(err) << (err ? "" : err->FullMessage().GetCStr());
+        }
+        GUI::Context.GameColorDepth = gui_color_depth;
+        GUI::Options.ClipControls = clip_controls;
     }
 
     // Starts the game again from its definition: the managed pool emptied, the definition made again, the game
@@ -1429,12 +1455,10 @@ protected:
     // The game's definition, which the test writes as the loader does, and the game played from it
     GameDef _def;
     std::unique_ptr<Game> _game = std::make_unique<Game>(_def);
-    Room _room;
     // The sprite file of StartWithSpriteFile, made at its first call
     std::vector<uint8_t> _spriteFile;
     EngineServices *_wasServices = nullptr;
     Game *_wasGame = nullptr;
-    Room *_wasRoom = nullptr;
 };
 
 // The four setters of an item write its graphic, its cursor graphic, its name and its cursor hotspot; each of the three
@@ -1718,7 +1742,7 @@ TEST_F(GameEntities, AudioClipsAreScriptObjectsAtTheirElements)
 TEST_F(GameEntities, RestoredHandlesOfRoomEntitiesAndClipsAreTheSaves)
 {
     Game &game = Game::Current();
-    InitAndRegisterRoomEntities();
+    RegisterRoomEntities(game);
     struct Entity
     {
         const char *Name;
@@ -2201,6 +2225,173 @@ std::string StartedGameLines(const Game &game)
     return text;
 }
 
+// The room context's values that a game's start gives (SetStartingRoomValues), one line each
+std::string RoomStartLines(const Room &room)
+{
+    std::string walkable;
+    for (char on : room.WalkableAreasOn)
+        walkable += std::to_string(static_cast<int>(on));
+    std::string masks;
+    for (bool modified : room.MaskModified)
+        masks += modified ? '1' : '0';
+    return "LoadedSize: " + std::to_string(room.LoadedWidth) + "x" + std::to_string(room.LoadedHeight) +
+           "\nScriptFinished: " + std::to_string(room.ScriptFinished) +
+           "\nAnimBackgroundDelay: " + std::to_string(room.AnimBackgroundDelay) +
+           "\nBgFrame: " + std::to_string(room.BgFrame) + "\nBgFrameLocked: " + std::to_string(room.BgFrameLocked) +
+           "\nWalkableAreasOn: " + walkable + "\nEnteredAt: " + std::to_string(room.EnteredAtX) + "," +
+           std::to_string(room.EnteredAtY) + "," + std::to_string(room.EnteredEdge) +
+           "\nBgModified: " + std::to_string(room.BgModified.size()) + "\nMaskModified: " + masks + "\n";
+}
+
+// The values of a game that have no table, one line each: the options, the palette, the values that the script
+// changes, the pause, the pop-up GUI, the displayed room, the fields of GuiField of each GUI and its controls
+std::string GameValueLines(const Game &game)
+{
+    std::string text;
+    for (int opt = 0; opt < GameDef::MAX_OPTIONS; ++opt)
+        text += "Options[" + std::to_string(opt) + "]: " + std::to_string(game.Options[opt]) + "\n";
+    for (int i = 0; i < 256; ++i)
+    {
+        const RGB &rgb = game.Palette[i];
+        text += "Palette[" + std::to_string(i) + "]: " + std::to_string(rgb.r) + "," + std::to_string(rgb.g) + "," +
+                std::to_string(rgb.b) + "\n";
+    }
+    text += "PlayerCharacterID: " + std::to_string(game.PlayerCharacterID) + "\n";
+    text += "DialogBulletSprite: " + std::to_string(game.DialogBulletSprite) + "\n";
+    text += "InventoryCursorHotspot: " + std::to_string(game.InventoryCursorHotspotSprite) + "," +
+            std::to_string(game.InventoryCursorHotspotColor) + "," +
+            std::to_string(game.InventoryCursorHotspotCrossColor) + "\n";
+    text += "DefaultLipSyncFrame: " + std::to_string(game.DefaultLipSyncFrame) + "\n";
+    text += "Paused: " + std::to_string(game.Paused) + "\n";
+    text += "IfacePopped: " + std::to_string(game.IfacePopped) + "\n";
+    text += "DisplayedRoom: " + std::to_string(game.DisplayedRoom) + "\n";
+    for (int g = 0; g < static_cast<int>(game.Guis.size()); ++g)
+    {
+        text += "GUI " + std::to_string(g) + ":";
+        for (int value : GuiFieldValues(game, g))
+            text += " " + std::to_string(value);
+        text += "\n";
+    }
+    return text;
+}
+
+// The lines in which two lists of elements differ by the table of T (DiffFields), each with the element's name
+template <typename T, typename List>
+void DiffElements(const std::string &name, const List &a, const List &b, bool with_derived, std::string &out)
+{
+    if (a.size() != b.size())
+    {
+        out += name + ": " + std::to_string(a.size()) + " items != " + std::to_string(b.size()) + " items\n";
+        return;
+    }
+    for (size_t i = 0; i < a.size(); ++i)
+    {
+        for (const String &line : DiffFields<T>(a[i], b[i], with_derived))
+            out += name + " " + std::to_string(i) + ": " + line.GetCStr() + "\n";
+    }
+}
+
+// The lines in which two texts of "Name: value" lines differ, each "a line != b line"
+std::string DiffLines(const std::string &a, const std::string &b)
+{
+    std::istringstream in_a(a);
+    std::istringstream in_b(b);
+    std::string out;
+    std::string line_a;
+    std::string line_b;
+    while (true)
+    {
+        const bool has_a = static_cast<bool>(std::getline(in_a, line_a));
+        const bool has_b = static_cast<bool>(std::getline(in_b, line_b));
+        if (!has_a && !has_b)
+            break;
+        if (!has_a || !has_b || line_a != line_b)
+            out += (has_a ? line_a : "(none)") + " != " + (has_b ? line_b : "(none)") + "\n";
+    }
+    return out;
+}
+
+// The fields in which two games differ, one line each: their game states, their characters, inventory items, dialogs,
+// mouse cursors, views, audio clip types and audio clips by the tables of their parts (DiffFields; the derived fields
+// unless with_derived is false), their values that have no table (GameValueLines). Empty if the games are equal.
+std::string DiffGames(const Game &a, const Game &b, bool with_derived = true)
+{
+    std::string out;
+    for (const String &line : DiffFields(a.Play, b.Play, with_derived))
+        out += std::string("Play: ") + line.GetCStr() + "\n";
+    DiffElements<CharacterDef>("character", a.Characters, b.Characters, with_derived, out);
+    DiffElements<CharacterState>("character", a.Characters, b.Characters, with_derived, out);
+    DiffElements<InventoryItemDef>("item", a.InventoryItems, b.InventoryItems, with_derived, out);
+    DiffElements<InventoryItemState>("item", a.InventoryItems, b.InventoryItems, with_derived, out);
+    DiffElements<DialogDef>("dialog", a.Dialogs, b.Dialogs, with_derived, out);
+    DiffElements<DialogState>("dialog", a.Dialogs, b.Dialogs, with_derived, out);
+    DiffElements<MouseCursorDef>("cursor", a.MouseCursors, b.MouseCursors, with_derived, out);
+    DiffElements<ViewDef>("view", a.Views, b.Views, with_derived, out);
+    DiffElements<AudioClipTypeDef>("audio type", a.AudioClipTypes, b.AudioClipTypes, with_derived, out);
+    DiffElements<AudioClipDef>("audio clip", a.AudioClips, b.AudioClips, with_derived, out);
+    DiffElements<AudioClipState>("audio clip", a.AudioClips, b.AudioClips, with_derived, out);
+    out += DiffLines(GameValueLines(a), GameValueLines(b));
+    return out;
+}
+
+// The number of the script system's symbols (simp), the removed ones included: what a start may not add to
+size_t SymbolCount()
+{
+    size_t count = 0;
+    while (simp.GetByIndex(static_cast<uint32_t>(count)))
+        count++;
+    return count;
+}
+
+// Each of the game's static script objects is registered in the managed pool (pool) at its address in the game, by the
+// handle that the game's Handles hold: the characters, the dialogs, the GUIs and their controls (the controls of the
+// game's own lists), the inventory items, the audio clips and channels, the room entities; the player's handle is the
+// player character's. The game must be the current one.
+void ExpectHandlesResolveInGame(Game &game)
+{
+    ASSERT_EQ(&game, &Game::Current());
+    const GameDef &game_def = game.Def();
+    auto expect_at = [](const char *kind, size_t i, int handle, const void *address)
+    {
+        EXPECT_EQ(address, pool.HandleToAddress(handle)) << kind << " " << i << ", handle " << handle;
+        EXPECT_EQ(handle, pool.AddressToHandle(const_cast<void *>(address))) << kind << " " << i;
+    };
+    for (int i = 0; i < game_def.CharacterCount; ++i)
+        expect_at("character", i, game.Handles.Characters[i], &game.Characters[i]);
+    for (int i = 0; i < game_def.DialogCount; ++i)
+        expect_at("dialog", i, game.Handles.Dialogs[i], &game.ScDialogs[i]);
+    for (int i = 0; i < game_def.InventoryItemCount; ++i)
+        expect_at("item", i, game.Handles.InvItems[i], &game.ScInvItems[i]);
+    for (size_t i = 0; i < game.AudioClips.size(); ++i)
+        expect_at("audio clip", i, game.Handles.AudioClips[i], &game.AudioClips[i]);
+    for (int i = 0; i < game_def.GuiCount; ++i)
+    {
+        expect_at("GUI", i, game.Handles.Guis[i], &game.ScGuis[i]);
+        const GUIMain &gui = game.Guis[i];
+        for (int c = 0; c < gui.GetControlCount(); ++c)
+        {
+            EXPECT_TRUE(IsControlOf(game, gui.GetControl(c))) << "GUI " << i << " control " << c;
+            expect_at("GUI control", static_cast<size_t>(i) * 100 + static_cast<size_t>(c), game.Handles.GuiControls[i][c],
+                      gui.GetControl(c));
+        }
+    }
+    for (int i = 0; i < MAX_ROOM_HOTSPOTS; ++i)
+        expect_at("hotspot", i, game.Handles.Hotspots[i], &game.ScHotspots[i]);
+    for (int i = 0; i < MAX_ROOM_OBJECTS; ++i)
+        expect_at("object", i, game.Handles.Objects[i], &game.ScObjects[i]);
+    for (int i = 0; i < MAX_ROOM_REGIONS; ++i)
+        expect_at("region", i, game.Handles.Regions[i], &game.ScRegions[i]);
+    for (int i = 0; i < MAX_WALK_AREAS; ++i)
+        expect_at("walkable area", i, game.Handles.WalkableAreas[i], &game.ScWalkableAreas[i]);
+    for (int i = 0; i < MAX_WALK_BEHINDS; ++i)
+        expect_at("walk-behind", i, game.Handles.WalkBehinds[i], &game.ScWalkBehinds[i]);
+    for (int i = 0; i < game.CompatGameChannelCount; ++i)
+        EXPECT_GT(pool.AddressToHandle(&game.ScAudioChannels[i]), 0) << "audio channel " << i;
+    ASSERT_GE(game.PlayerCharacterID, 0);
+    EXPECT_EQ(&game.Characters[game.PlayerCharacterID], game.PlayerChar);
+    EXPECT_EQ(game.Handles.Characters[game.PlayerCharacterID], game.ScPlayerCharPtr);
+}
+
 // The game state that the start leaves in the fixture's game (FinishStart): what a new game has at its start. A
 // change of a member initializer of GameState, or of a value the start gives, changes this text.
 constexpr const char kStartedGameState[] = R"(UsedMode: 0
@@ -2417,19 +2608,19 @@ constexpr const char kStartedGame[] = R"(0 NormalView: 0
 0 ViewAnim: {Loop: 0, Frame: 0, AnimWait: 0, Anim: {Flow: {Flow: -1, InitialDirection: 0, Direction: 0}, Delay: 0, AudioVolume: 100}}
 0 Move: {MoveListID: 0, MoveListHandle: 0}
 0 FrameSound: {AnimationVolume: 100, AudioPanning: 0, AudioSpeed: 1000}
-0 PreviousRoom: 0
+0 PreviousRoom: -1
 0 IdleTimeLeft: 0
 0 ActiveInventory: -1
-0 BlinkInterval: 0
-0 BlinkTimer: 0
+0 BlinkInterval: 140
+0 BlinkTimer: 140
 0 BlinkFrame: 0
 0 Z: 0
-0 WalkWait: 0
+0 WalkWait: -1
 0 WalkWaitCounter: 0
 0 ViewOffset: (0, 0)
 0 ViewAnchor: (0.5, 1)
 0 EffectiveOffset: (0, 0)
-0 EffectiveAnchor: (0, 0)
+0 EffectiveAnchor: (0.5, 1)
 0 FrameOffsetX: 0
 0 FrameOffsetY: 0
 0 FullStepX: 30000
@@ -2480,19 +2671,19 @@ constexpr const char kStartedGame[] = R"(0 NormalView: 0
 1 ViewAnim: {Loop: 0, Frame: 0, AnimWait: 0, Anim: {Flow: {Flow: -1, InitialDirection: 0, Direction: 0}, Delay: 0, AudioVolume: 100}}
 1 Move: {MoveListID: 0, MoveListHandle: 0}
 1 FrameSound: {AnimationVolume: 100, AudioPanning: 0, AudioSpeed: 1000}
-1 PreviousRoom: 0
+1 PreviousRoom: -1
 1 IdleTimeLeft: 0
 1 ActiveInventory: -1
-1 BlinkInterval: 0
-1 BlinkTimer: 0
+1 BlinkInterval: 140
+1 BlinkTimer: 140
 1 BlinkFrame: 0
 1 Z: 0
-1 WalkWait: 0
+1 WalkWait: -1
 1 WalkWaitCounter: 0
 1 ViewOffset: (0, 0)
 1 ViewAnchor: (0.5, 1)
 1 EffectiveOffset: (0, 0)
-1 EffectiveAnchor: (0, 0)
+1 EffectiveAnchor: (0.5, 1)
 1 FrameOffsetX: 0
 1 FrameOffsetY: 0
 1 FullStepX: 30000
@@ -2543,19 +2734,19 @@ constexpr const char kStartedGame[] = R"(0 NormalView: 0
 2 ViewAnim: {Loop: 1, Frame: 0, AnimWait: 0, Anim: {Flow: {Flow: -1, InitialDirection: 0, Direction: 0}, Delay: 0, AudioVolume: 100}}
 2 Move: {MoveListID: 0, MoveListHandle: 0}
 2 FrameSound: {AnimationVolume: 100, AudioPanning: 0, AudioSpeed: 1000}
-2 PreviousRoom: 0
+2 PreviousRoom: -1
 2 IdleTimeLeft: 7
 2 ActiveInventory: -1
-2 BlinkInterval: 0
-2 BlinkTimer: 0
+2 BlinkInterval: 140
+2 BlinkTimer: 140
 2 BlinkFrame: 0
 2 Z: 0
-2 WalkWait: 0
+2 WalkWait: -1
 2 WalkWaitCounter: 0
 2 ViewOffset: (0, 0)
 2 ViewAnchor: (0.5, 1)
 2 EffectiveOffset: (0, 0)
-2 EffectiveAnchor: (0, 0)
+2 EffectiveAnchor: (0.5, 1)
 2 FrameOffsetX: 0
 2 FrameOffsetY: 0
 2 FullStepX: 30000
@@ -3331,4 +3522,209 @@ TEST_F(GameEntities, VoiceSpeechPlaysWithTheVoiceFilesAndNoSkipping)
         EXPECT_EQ(c.Blocking, game.Play.ShouldPlayVoiceSpeech());
         EXPECT_EQ(c.NonBlocking, game.Play.ShouldPlayVoiceSpeechNonBlocking());
     }
+}
+
+// A game started aside (StartGame, with the game made current for the time of it) leaves the current game as it was:
+// its fields by their tables, its values, its room, its managed objects (each handle of its Handles still resolves to
+// its own address), its dynamic sprite; nothing is added to the script system's symbols. Made current, the game aside
+// has a room and a pool of its own, the room context's starting values, and its handles resolve to its own addresses.
+TEST_F(GameEntities, GameStartedAsideLeavesTheCurrentGameAsItWas)
+{
+    Game &first = Game::Current();
+    StartWithSpriteFile();
+    pool.Reset();
+    StartWholeGame(first);
+    // the first game during play
+    AlterFields(first.Play, FieldRole::Saved);
+    for (Character &ch : first.Characters)
+        AlterParts<CharacterDef, CharacterState>(ch, FieldRole::Saved);
+    SetGuiValues(1, 200);
+    first.Palette[3].r = 33;
+    first.GetRoom().BgFrame = 2;
+    first.GetRoom().WalkableAreasOn[4] = 0;
+    const int slot = add_dynamic_sprite(std::make_unique<Bitmap>(8, 8, 32));
+    ASSERT_GT(slot, 0);
+    Bitmap *first_sprite = first.DynamicSprites.Get(slot);
+    const std::string first_room = RoomStartLines(first.GetRoom());
+    const std::string first_values = GameValueLines(first);
+    const std::string first_state = StateLines(first.Play);
+    std::string first_characters;
+    for (const Character &ch : first.Characters)
+        first_characters += FieldLines<CharacterDef>(ch) + FieldLines<CharacterState>(ch);
+    const size_t symbols = SymbolCount();
+
+    Game second(Definition());
+    StartWholeGame(second);
+    EXPECT_EQ(&first, &Game::Current());
+    EXPECT_EQ(&first.GetRoom(), &Room::Current());
+    EXPECT_EQ(symbols, SymbolCount());
+    EXPECT_EQ(first_state, StateLines(first.Play));
+    EXPECT_EQ(first_values, GameValueLines(first));
+    std::string characters;
+    for (const Character &ch : first.Characters)
+        characters += FieldLines<CharacterDef>(ch) + FieldLines<CharacterState>(ch);
+    EXPECT_EQ(first_characters, characters);
+    EXPECT_EQ(first_room, RoomStartLines(first.GetRoom()));
+    ExpectHandlesResolveInGame(first);
+    EXPECT_EQ(first_sprite, EngineServices::Current().Sprites[slot]);
+    EXPECT_EQ(8, first.SpriteInfos[slot].Width);
+    EXPECT_EQ(&first.SpriteInfos, EngineServices::Current().Sprites.GetSpriteInfos());
+
+    {
+        CurrentGameScope scope(second);
+        EXPECT_EQ(&second, &Game::Current());
+        EXPECT_EQ(&second.GetRoom(), &Room::Current());
+        EXPECT_NE(&first.GetRoom(), &second.GetRoom());
+        EXPECT_EQ(&second.SpriteInfos, EngineServices::Current().Sprites.GetSpriteInfos());
+        ExpectHandlesResolveInGame(second);
+        // the first game's dynamic sprite is not the second's
+        EXPECT_FALSE(EngineServices::Current().Sprites.DoesSpriteExist(slot));
+    }
+    // a new Room's values, with every walkable area on: what the engine's room has before the first room is loaded
+    Game new_game(Definition());
+    std::string started_room = RoomStartLines(new_game.GetRoom());
+    const std::string walkable_label = "WalkableAreasOn: ";
+    started_room.replace(started_room.find(walkable_label) + walkable_label.size(), MAX_WALK_AREAS,
+                         std::string(MAX_WALK_AREAS, '1'));
+    EXPECT_EQ(started_room, RoomStartLines(second.GetRoom()));
+    EndGame(second);
+    EXPECT_EQ(&first, &Game::Current());
+    free_dynamic_sprite(slot);
+}
+
+// Two games started from one definition, one of them aside, are equal field by field; each game's pool holds its own
+// objects at its own addresses, by the same handles
+TEST_F(GameEntities, GamesStartedFromOneDefinitionAreEqual)
+{
+    Game &first = Game::Current();
+    pool.Reset();
+    StartWholeGame(first);
+    Game second(Definition());
+    StartWholeGame(second);
+
+    EXPECT_EQ("", DiffGames(first, second));
+    EXPECT_EQ(RoomStartLines(first.GetRoom()), RoomStartLines(second.GetRoom()));
+    EXPECT_EQ(first.Handles.Characters, second.Handles.Characters);
+    EXPECT_EQ(first.Handles.GuiControls, second.Handles.GuiControls);
+    EXPECT_EQ(first.Handles.Regions, second.Handles.Regions);
+    ExpectHandlesResolveInGame(first);
+    {
+        CurrentGameScope scope(second);
+        ExpectHandlesResolveInGame(second);
+    }
+    EndGame(second);
+}
+
+// A save's components written from a game during play and read into a game started aside give a game equal to the
+// first by the fields that a save holds and the definition gives (DiffGames without the derived fields; PLAN.md 5.11:
+// "a test builds two Game objects, runs one, restores a save into the other and compares"); the first game is not
+// touched by the read
+TEST_F(GameEntities, SaveReadIntoAGameAsideGivesTheGameThatWroteIt)
+{
+    Game &first = Game::Current();
+    pool.Reset();
+    StartWholeGame(first);
+    // the first game during play: the saved fields of the game state (but the gamma, which a restore keeps the running
+    // game's: EveryGameStateFieldIsRestored; the lists sized by the game, which AlterFields lengthens, are changed by
+    // element), of the characters (but the script name, the game's: EveryCharacterFieldIsRestored), items, dialogs,
+    // cursors, views, audio types and GUIs
+    const int gamma = first.Play.GammaAdjustment;
+    const std::vector<int> audio_type_volumes = first.Play.DefaultAudioTypeVolumes;
+    const std::vector<StringIMap> gui_properties = first.Play.GuiProperties;
+    std::vector<std::vector<StringIMap>> control_properties(std::begin(first.Play.GuiControlProperties),
+                                                            std::end(first.Play.GuiControlProperties));
+    AlterFields(first.Play, FieldRole::Saved);
+    first.Play.GammaAdjustment = gamma;
+    first.Play.DefaultAudioTypeVolumes = audio_type_volumes;
+    first.Play.DefaultAudioTypeVolumes[1] = 55;
+    first.Play.GuiProperties = gui_properties;
+    first.Play.GuiProperties[1][kNumberProperty] = "77";
+    std::copy(control_properties.begin(), control_properties.end(), std::begin(first.Play.GuiControlProperties));
+    first.Play.GuiControlProperties[kGUISlider][0][kTextProperty] = "blue";
+    for (Character &ch : first.Characters)
+    {
+        const String script_name = ch.ScriptName;
+        AlterParts<CharacterDef, CharacterState>(ch, FieldRole::Saved);
+        ch.ScriptName = script_name;
+    }
+    for (InventoryItem &item : first.InventoryItems)
+        AlterParts<InventoryItemDef, InventoryItemState>(item, FieldRole::Saved);
+    for (Dialog &dialog : first.Dialogs)
+    {
+        AlterParts<DialogDef, DialogState>(dialog, FieldRole::Saved);
+        for (DialogOption &option : dialog.Options)
+            option.Flags |= DFLG_TEXTSET; // a changed text is saved with its flag (EveryDialogOptionFieldIsRestored)
+    }
+    for (MouseCursor &cursor : first.MouseCursors)
+        AlterFields(cursor, FieldRole::Saved);
+    AlterFields(first.Views[kFramedView], FieldRole::Saved);
+    for (AudioClipType &type : first.AudioClipTypes)
+        AlterFields(type, FieldRole::Saved);
+    SetGuiValues(0, 200);
+    SetGuiValues(1, 300);
+    const SaveCmpSelection cmp =
+        static_cast<SaveCmpSelection>(kSaveCmp_GameState | kSaveCmp_Audio | kSaveCmp_Characters | kSaveCmp_Dialogs |
+                                      kSaveCmp_GUI | kSaveCmp_InvItems | kSaveCmp_Cursors | kSaveCmp_Views);
+    std::vector<uint8_t> saved;
+    std::string error;
+    ASSERT_TRUE(Save(cmp, saved, error)) << error;
+    const std::string first_state = StateLines(first.Play);
+    const std::string first_values = GameValueLines(first);
+
+    Game second(Definition());
+    StartWholeGame(second);
+    ASSERT_NE("", DiffGames(first, second, false));
+    {
+        CurrentGameScope scope(second);
+        HSaveError err = Restore(saved, cmp);
+        ASSERT_TRUE(err) << err->FullMessage().GetCStr();
+    }
+    EXPECT_EQ("", DiffGames(first, second, false));
+    EXPECT_EQ(first_state, StateLines(first.Play));
+    EXPECT_EQ(first_values, GameValueLines(first));
+    ExpectHandlesResolveInGame(first);
+    EndGame(second);
+}
+
+// A game aside that owns dynamic sprites in the slots of the current game's (one an overlay's, one a script object's)
+// is ended and destroyed without freeing or replacing the current game's sprites; it has none of its own left
+TEST_F(GameEntities, EndedGameAsideFreesNoSpriteOfTheCurrentGame)
+{
+    EngineServices &services = EngineServices::Current();
+    Game &first = Game::Current();
+    StartWithSpriteFile();
+    const int slot_a = add_dynamic_sprite(std::make_unique<Bitmap>(8, 8, 32));
+    const int slot_b = add_dynamic_sprite(std::make_unique<Bitmap>(9, 9, 32));
+    ASSERT_GT(slot_a, 0);
+    ASSERT_GT(slot_b, 0);
+    Bitmap *sprite_a = first.DynamicSprites.Get(slot_a);
+    Bitmap *sprite_b = first.DynamicSprites.Get(slot_b);
+
+    auto second = std::make_unique<Game>(Definition());
+    StartWholeGame(*second);
+    {
+        CurrentGameScope scope(*second);
+        const int over_id =
+            static_cast<int>(add_screen_overlay(false, 0, 0, OVER_CUSTOM, std::make_unique<Bitmap>(4, 4, 32)));
+        ASSERT_NE(nullptr, get_overlay(over_id));
+        EXPECT_EQ(slot_a, get_overlay(over_id)->GetSpriteNum());
+        const int sprite_slot = add_dynamic_sprite(std::make_unique<Bitmap>(5, 5, 32));
+        EXPECT_EQ(slot_b, sprite_slot);
+        new ScriptDynamicSprite(sprite_slot); // registered with the second game's pool, which owns it
+        EXPECT_EQ(2u, second->DynamicSprites.GetCount());
+    }
+    EndGame(*second);
+    EXPECT_EQ(&first, &Game::Current());
+    EXPECT_EQ(0u, second->DynamicSprites.GetCount());
+    EXPECT_EQ(0u, second->Overlays.ByID.GetCount());
+    second.reset();
+
+    EXPECT_EQ(sprite_a, services.Sprites[slot_a]);
+    EXPECT_EQ(sprite_b, services.Sprites[slot_b]);
+    EXPECT_EQ(8, first.SpriteInfos[slot_a].Width);
+    EXPECT_EQ(9, first.SpriteInfos[slot_b].Width);
+    EXPECT_TRUE(first.SpriteInfos[slot_a].IsDynamicSprite());
+    EXPECT_EQ(2u, first.DynamicSprites.GetCount());
+    free_dynamic_sprite(slot_a);
+    free_dynamic_sprite(slot_b);
 }

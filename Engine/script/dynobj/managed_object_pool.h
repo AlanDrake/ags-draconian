@@ -131,6 +131,15 @@ public:
     // uses provided typeid maps
     void RemapTypeids(const std::unordered_map<uint32_t, uint32_t> &typeid_map);
 
+    // Exchanges the whole contents with another pool: the objects with their handles, references and managers, the
+    // garbage collector's lists (the objects' positions in them stay valid), the counters and the statistics. Nothing
+    // is disposed. The game keeps the pool of a game that is not the current one this way (Game::SetCurrent).
+    void Swap(ManagedObjectPool &other) noexcept;
+    // Makes the object registered at the address 'from' the object at 'to', keeping its handle, reference count and
+    // manager: for a static object whose twin in another game took its place (Game::ExchangeContents). Returns false
+    // if no object is registered at 'from'; 'to' must not be registered.
+    bool RebindAddress(void *from, void *to);
+
     void *disableDisposeForObject{nullptr};
 };
 

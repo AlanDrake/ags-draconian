@@ -14,6 +14,7 @@
 #include "game/ui/gui.h"
 
 #include <algorithm>
+#include <cassert>
 #include <cstdio>
 #include <numeric>
 #include <vector>
@@ -800,9 +801,9 @@ void update_gui_zorder()
     std::sort(game.Play.GuiDrawOrder.begin(), game.Play.GuiDrawOrder.end(), sort_gui_less);
 }
 
-void prepare_gui_runtime(bool startup)
+void ResetGuiState(Game &game)
 {
-    Game &game = Game::Current();
+    assert(&Game::Current() == &game);
     // Trigger all guis and controls to recalculate their dynamic state
     for (auto &gui : game.Guis)
     {
@@ -817,6 +818,13 @@ void prepare_gui_runtime(bool startup)
     game.Play.GuiDrawOrder.resize(game.Guis.size());
     std::iota(game.Play.GuiDrawOrder.begin(), game.Play.GuiDrawOrder.end(), 0);
     update_gui_zorder();
+    GUIE::MarkAllGUIForUpdate(true, true);
+}
+
+void prepare_gui_runtime(bool startup)
+{
+    Game &game = Game::Current();
+    ResetGuiState(game);
 
     // Restore subscription to dynamic sprite notifications
     if (!startup)
@@ -848,7 +856,6 @@ void prepare_gui_runtime(bool startup)
     }
 
     GUI::Options.DisabledStyle = static_cast<GuiDisableStyle>(game.Options[OPT_DISABLEOFF]);
-    GUIE::MarkAllGUIForUpdate(true, true);
 }
 
 void update_gui_disabled_status()
