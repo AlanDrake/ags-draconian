@@ -2756,6 +2756,105 @@ writes nothing else, so that a second `Game` on the same definition can be start
 - **Not verified:** an 8-bit game's preload image (read in the code, not run); the reload for a restore; a
   real plugin at startup.
 
+### 5.11 step 2: a restore reads into a second `Game`
+
+*Definition:* PLAN.md 5.11 step 2: a restore reads the save into a second `Game`, validates it and makes it
+the running one; a failed read or a refused `validate_restored_save` goes back to the first; one managed pool
+and one set of dynamic sprites per `Game`. The design is RUNTIME-SPLIT.md 8, "The design of step 2".
+
+**Status (2026-11-17): done**, in seven commits, "Engine: the play-through state is a member of Game or Room
+(5.11)" to "Docs: 5.11 step 2, a restore into a second Game (5.11)", cut from the batches' snapshots; not
+pushed. The supervisor (Fable 5.2 `high`) wrote the design from two
+inventories made by Opus 5.5 subagents (everything that holds an address into `Game`, `Room` or the pool; every
+path of a dynamic sprite), then five Opus 5.5 subagents built it in batches, each built and tested once and
+reviewed: the sprites in a worktree beside batch A1, the others one after the other in the main tree.
+
+- **Batch A1, the play-through state into the contexts:** the room states, the overlays and their animations,
+  the move lists, the GUI button animations, the script shaders' numbers, the video controls and the script
+  handles of audio clips, joysticks and touch pointers are members of `Game`, the room's drawing surface
+  handles of `Room` (they were module statics, which a read into a second game would have overwritten). The
+  managers of regions, walkable areas, walk-behinds and audio clips now write the restored handle into
+  `Game::Handles`, as the others did (a defect: the script's `region[]`... arrays kept the handles of the
+  start).
+- **Sprites:** `DynamicSpriteSet` (`Common/gfx`), `Game::DynamicSprites`; the sprite cache answers a dynamic
+  slot from the attached set and keeps its storage, limit and eviction for the sprite file's sprites;
+  `SwitchGameSprites` attaches another game's table and set and carries the asset sprites' infos over.
+  `SpriteCache::operator[]` has one more test of the slot's flags, which it had already loaded, before the
+  unchanged asset path; `IsSpriteLoaded` asks the cache's storage first and the set only on a miss. A dynamic
+  sprite is no longer dropped when the cache's limit is 0.
+  **Timed** (2026-11-17, MSVC x64 Release only, by the user's choice; a benchmark built into `common_test` of
+  two worktrees, the commit before the step and the finished tree: a cache over an in-memory sprite file with
+  every sprite loaded, 1,024 dynamic sprites, the file's sprites read in a fixed shuffled order; the best of 9
+  passes, the two programs run in turn 5 times; nanoseconds per call, before and after):
+
+  | Call | 4,096 file sprites | 5,000 file sprites |
+  |---|---|---|
+  | `operator[]`, a loaded sprite of the file | 22.1 → 20.9 | 22.1 → 22.6 |
+  | `operator[]`, a dynamic sprite | 8.1 → 6.3 | 8.8 → 6.9 |
+  | `DoesSpriteExist` then `operator[]` | 19.8 → 19.4 | 20.3 → 21.0 |
+  | `IsSpriteLoaded` | 9.6 → 10.1 | 10.0 → 11.1 |
+
+  A dynamic sprite's read is 22% faster (its hash table holds the dynamic sprites alone). A file sprite's read
+  moves by 0.5 to 1 ns either way with the number of sprites: the cache's table no longer holds the dynamic
+  ones, and with 4,096 against 5,120 entries the two builds had different bucket counts in the first column
+  (the standard library's table grows eightfold past 4,096), equal ones in the second, where the read costs
+  0.5 ns (2%) more. `IsSpriteLoaded` costs 0.5 to 1.1 ns more (it is no longer a tail call); the draw module
+  calls it once per texture made, not per frame. The benchmark is
+  `.compare/helpers/511s2/spritecache_bench_test.cpp`. GCC was not timed. **Accepted by the user**
+  (2026-11-17): the 0.5 ns on a file sprite's read and the `IsSpriteLoaded` nanosecond.
+- **A second game:** a `Game` owns its `Room` (`GetRoom()`, the global `engineRoom` is gone) and its managed
+  pool (the script ring's `pool` is the current game's; `ManagedObjectPool::Swap` parks the other's: no access
+  of the VM changed); `Game::SetCurrent` and `CurrentGameScope` switch the game, its room, the pool and the
+  sprite cache's attachment. `StartGame(Game &, config, debug_mode)` starts any game and writes that game
+  alone: the registration of the script objects in the pool is apart from their export to the script system
+  (`ExportGameEntities`, once, for the engine's game). `EndGame` ends a game aside. What was left of step 1 is
+  placed: the character fields that the registration wrote are initializers (`PreviousRoom`, `BlinkInterval`,
+  `BlinkTimer`, `WalkWait`) or part of `StartGameValues` (`ID`, the effective values), the palette's copy is
+  `SetStartingPalette`, called where it was (the 8-bit preload image is unchanged), and a new game's room has
+  its starting values from `SetStartingRoomValues`. The pinned start text changed for five character fields,
+  to the values the engine's start has always given: the fixture's partial start had not run the registration.
+- **The exchange:** `Game::ExchangeContents` (`game_exchange.cpp`), by the table of RUNTIME-SPLIT.md 8; the
+  pools are rebound by address (`ManagedObjectPool::RebindAddress`) over the 17 lists of static script objects;
+  the scripts' global data changes places with the other game's `ScriptData` image; a
+  `static_assert(sizeof(Game) == ...)` in the Windows x64 Release build makes a new member fail the build
+  until it is placed there.
+- **The restore** (`RestoreGameState`, savegame.cpp; `DoBeforeRestore` is gone): `ReadSaveIntoGame` (a game
+  started aside, the components that the game's `OPT_SAVECOMPONENTSIGNORE` leaves out carried from the running
+  game through the component code, the save read, the plugins' data buffered), `SuspendRunningGame`,
+  `KeepAcrossRestore`, the exchange, `EnterRestoredGame` (the old `DoAfterRestore`), and on a refusal
+  `LeaveEnteredGame`, the exchange back and `ResumeGame`. In room.cpp: `LeaveRoomScreen`, `SuspendRoom`,
+  `ResumeRoom`, `ExportRoomEntityNames`, `RemoveRoomEntityNames`. A game aside is silent
+  (`Game::IsCurrentAside()`: `notify_sprite_changed`, the two shader deletions and the room surfaces' release
+  return early). `load_game` no longer has `data_overwritten`: an error means the game goes on.
+- **Found by an audit of every restored type against its reader** (which fields no component writes, a script
+  can change and nothing recomputes or keeps): the character's inventory quantities (the reader added the
+  saved ones to those the character had; fixed: cleared first, test
+  `SavegameContent.ItemsThatTheSaveDoesNotListAreNotKept`) and the buttons' image offsets (kept across a
+  restore as before; saving them is for 5.12). Everything else is saved, recomputed, kept, or never written
+  after the start.
+- **Found and fixed on the way:** a save cut inside the managed pool ended the engine (`quitprintf` on an
+  unknown object type): `ReadFromDisk` checks each entry and returns an error; the two room surface release
+  functions indexed an empty list for a surface that was not attached.
+- **Tests:** 27 new unit tests (the set and the cache, `Swap` and `RebindAddress`, a game started aside leaves
+  the current one as it was, a save read into a game aside equals the game that wrote it, two games exchanged
+  hold each other's contents, a save cut at six places leaves the running game as it was, what a restore
+  keeps, the carried components, the plugins' data buffered, a game aside notifies no sprite change, the reset
+  of a script's global data); and **`restore_flow`**, a game run by `ctest` like `compat_restore`
+  (`Engine/test/data/restore_flow`: its script, the built package and `make_fixture.py`, which unpacks the AGS
+  4.0 Sierra template, upgrades it with the fork's editor and builds it with the tree's `agsbuild`): it saves,
+  then restores a truncated save, a save its script refuses, a save with the GUI component ignored and a plain
+  one, and checks script variables, a managed array, the player, a dynamic sprite's pixels, two overlays, a
+  label and a hotspot after each. Before the last batch the engine quit in the second and third.
+- **Verified** (the whole tree, 2026-11-17): the MSVC build of `.tidy/dev` and 1,376 of 1,376 tests
+  (`restore_flow` and both `compat_restore` among them); `restore_flow` also on Direct3D 9, Direct3D 11 and
+  OpenGL; the auto-test game, 2414 of 2414 on the four renderers; the pre-push stages `format`, `helpers`,
+  `layers`, `buildlists`, `build`, `tidy`, `headers`, `libcxx`, `emscripten` and `msbuild`.
+- **Not verified:** the `linux` stage, the sanitizers and GCC, the sprite lookup's cost with GCC included (no
+  WSL run: the user's choice for this step; CI's GCC job is the first to compile it); the Debug build, where
+  the new asserts run; the audio and the
+  plugins' data given back after a refusal, videos, script shaders and an 8-bit game through a restore (no test
+  has them); the build without the video player (read only); macOS, Android, iOS.
+
 ### 5.8 step 1: Common's save code into the engine
 
 *Definition:* PLAN.md 5.8 step 1: the `...Savegame` methods of six `Common/game` files go to
@@ -3075,5 +3174,41 @@ user kept it local and took the readings of a busy machine as good enough.
     (5.11 step 3);
   - `StartGameValues` takes the debug mode as a parameter because the command line's `--test` lives in
     `EngineServices::Debug.Flags`, not in `EngineConfig`.
+- 5.11 step 2 (2026-11-17), found on the way, none fixed unless said:
+  - for the user to decide: `KeepAcrossRestore` (savegame.cpp) lists what a restore takes from the running
+    game because no component holds it; step 3 settles each (keep for good, save in 5.12, or let a restored
+    game start with the new game's value). A script module that the save does not hold keeps the running
+    game's global data, as before; `RuntimeScript::ResetGlobalData` is there if it should start from its
+    compiled data;
+  - a GUI button's image offsets (`GUIButton::_imageXOff/_imageYOff`, set by the button's view animation from
+    its frame) are in no save: a restored button has the running button's (kept on purpose), which is right
+    only for a save of the same moment; the same kind of gap as the room object's frame offsets above (5.12);
+  - a camera's shader is written by the "Game State" component and read back, and `RestoreViewportsAndCameras`
+    never applies it (`cam->SetShader`): a camera loses its shader at a restore (upstream not compared);
+  - `GUITextBasedControl::GetTextOutlineColor` returns `_textColor` (`Common/gui/guitextbasedcontrol.h`);
+  - `InvItems_RegisterDynamicSpriteCallbacks` (inventory_item.cpp) registers the sprite callback under the
+    item's index instead of the item's sprite number, so after a restore an inventory window is not told that
+    an item's dynamic sprite changed (upstream not compared);
+  - `RegisterMissingManagedObjects` registers a text-window GUI that the save's pool lacks with `ccDynamicGUI`,
+    where the start uses `ccDynamicTextWindowGUI`;
+  - `ScriptShaderRegistry::RegisteredNames` is checked and erased and never inserted into, so a shader's name
+    is never made unique;
+  - a forced dispose of `ScriptDynamicSprite` leaves its sprite in the set (`unload_game` relies on the
+    cache's reset, `EndGame` frees the set); `ScriptVideoPlayer::Dispose` ignores `force`;
+  - `SpriteCache::AddSprite` on a cache with no slot returns slot 0, which is reserved (the engine's cache
+    always has the sprite file's sprite 0);
+  - `AGSDeSerializer::Unserialize` ends the engine (`quitprintf`) on an object type it does not know or a
+    negative size, while a save is read aside: an error return would let the game go on; and the plugins'
+    managed-object readers run during that read, which a plugin could notice;
+  - `feedback` is copied out of `RestoreGameState` before the validation runs, so the script's
+    `RetryWithoutComponents` never reached the caller (before step 2 as well); with every restore reading into
+    a new game the reader no longer asks for the reload either: `ScheduleGameReloadForRestore` and what hangs
+    on it cannot be reached and go in step 3; `GameState::FreeProperties` and
+    `RestoreGameStateOptions::IsGameClear` are unused;
+  - the engine's exit code is 0 after it shut down on an error (`restore_flow` judges by the file the game
+    writes); both Direct3D drivers log "Not all of the Direct3D resources have been disposed" (reference count
+    1) at the end of every run, the auto-test game's included;
+  - `restore_flow`'s fixture is rebuilt with an installed AGS 4.0 (the template) and a built editor of the
+    fork (the upgrade of the 4.0.0.29 project): `agsbuild` reads 4.0.0.34 projects only.
 - `Tools/test/directory_test.cpp`'s comment on the MSBuild googletest being older is out of date;
   `FetchGoogleTest.cmake` still pins 1.8.1 for GCC older than 5, which no builder uses.

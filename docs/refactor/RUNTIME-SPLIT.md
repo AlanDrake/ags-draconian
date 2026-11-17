@@ -708,6 +708,166 @@ every `Game` of one definition).
 pre-3.6.1 paths). Decided by the user, 2026-11-17: it starts a new game from the `GameDef`, with no save file,
 which is a behaviour change; a new `Game` is built and started aside and made live as a restored one is.
 
+### The design of step 2 (the supervisor, 2026-11-17, from two inventories of the code: what holds an address into `Game`, `Room` or the pool, and every path of a dynamic sprite)
+
+**Two ways to change the game the engine works on, each for one purpose.**
+
+- **The current game is switched** (`Game::SetCurrent`, in a block through `CurrentGameScope`) to work on a
+  game *aside*: to start a second game, to read a save into it, to end it. The switch moves everything that
+  is "of the current game" in the process: `Game::_current`, `Room::_current` (the game's own `Room`), the
+  managed pool, and the sprite cache's table and dynamic set. Nothing that the engine shows, plays or exports
+  to scripts is touched while a game is current aside: no room is loaded, nothing is registered with the
+  script system (`simp`), no plugin hook runs, the draw and texture caches are not notified.
+- **The contents are exchanged** (`Game::ExchangeContents`) to make a second game the *running* one: the
+  running `Game` object keeps its address, so what scripts (`simp`), plugins, the graphics driver and Allegro
+  hold stays valid (C4), and going back is the same call.
+
+**Working aside is silent.** While a `CurrentGameScope` is open (`Game::IsCurrentAside()`), the draw module
+ignores what the game does: a sprite freed or replaced in a game aside drops no texture and calls no sprite
+user, a script shader disposed there deletes no driver shader. Sprite numbers and shader numbers are per game,
+and the caches are keyed by number: without this, ending a refused game would delete the running game's
+shader of the same number. The driver's shader programs and instances are derived from the running game's
+script objects: all are deleted when a game is suspended and built again by `RestoreShaders` when one is
+entered or resumed.
+
+**What a restore keeps from the running game.** Until step 2 the save was read into the running game's own
+objects, so whatever no component writes kept the running game's value. A second game would have a new game's
+values there, so `KeepAcrossRestore` (savegame.cpp) copies exactly these into it, one line each with its
+reason, after the running game was suspended (the fade-out and the leave events change some of them) and
+before the exchange; step 3 settles them one by one. They are: the `Transient` rows of `GameState` whose
+comment says so (`RoomChanges`, `IsScreenFadedOut`, the wait's result, the location under the mouse,
+`DialogRequestResult`, `IsSpeechInPostState`), the gamma (saved, and dropped by the reader on purpose), two
+derived values that follow the fonts and the translation in use (`StandardGuiTextHeight`, `GameErrorText`),
+the options that no save holds (40 to 98: a save has 0 to 39 and the lip-sync one), the buttons' image
+offsets (set by a button's view animation; no save holds them, a defect for 5.12), and the members of `Game`
+outside `Play` that no component writes (`RoomChange`, `Speech`, `TextLayout`, `BuiltinDialogs`, the cursor's
+state, `Events`, the lip-sync position, the saved screen picture). `Paused`, `IfacePopped` and `MouseOnIface`
+are not among them: the "Game State" component holds them. An audit of every restored type against its reader
+(2026-11-17) found one more difference, which was a defect on both sides and is fixed instead of kept: the
+character reader added the saved inventory quantities to the ones the character had, so an item lost before
+the save came back if the character held it when the save was read (a new game's player starts with its
+starting items); the reader now clears the quantities first. `RoomChanges` is the one that must stay for
+good: code up the stack compares it across a call to tell that the room was changed under it, so it only
+grows, and resuming a game after a refused restore adds one.
+
+**Everything a play-through changes is a member of `Game`** (or of its `Room`). The read of a save writes
+these, which were process-level until step 2: the room states (`room_statuses`), the overlays and animated
+overlays, the move lists, the GUI button animations, the script shader registry (`ScriptShaderProgram`'s
+statics), the video objects, the script handles of joysticks and touch pointers, the audio clips' handles
+(`StaticAudioClipArray`, now `Handles.AudioClips`), the drawing surfaces of dynamic sprites, and the room's
+drawing surface handles (`Room`). What the engine is doing *now* stays process-level, because a restore starts
+only after the scripts were aborted and the blocking states shut: the wait state, the dialog in progress, the
+executing scripts, the built-in dialogs. Derived state stays with its module and is rebuilt: draw and texture
+caches, walk-behind columns, the pathfinder, the light table, `GUI::Context`.
+
+**The managed pool.** The script ring's global `pool` is the pool of the current game; a game that is not
+current keeps its pool in the `Game` (`Game::SetCurrent` exchanges the contents of the two
+`ManagedObjectPool` objects). The VM's accesses to `pool` do not change, so there is nothing to measure on
+that path. A pool holds the addresses of its own game's static script objects (characters, GUI controls,
+`ScDialogs`...). After the contents of two games are exchanged, each pool is **rebound by address**: for every
+static object of the lists that both games have, the address in one game is replaced by the address at the
+same place in the other (`ManagedObjectPool::RebindAddress`). By address and not by handle, because no list
+records the handles of audio channels, audio clips, regions, walkable areas and walk-behinds.
+
+**The room.** A `Game` owns its `Room`; `Room::Current()` is the current game's. A game is *suspended*, not
+unloaded, when another takes its place: its room stays loaded in its `Room` object, and only what the engine
+derived from it is released (draw data, the background's texture, the names of the room's entities and the
+room script's exports in `simp`). Resuming is the reverse. This is what lets a refused restore return to a
+room with its overlays, modified backgrounds and running moves; unloading it would need a full snapshot, the
+way the user did not take. The two `Room` objects are exchanged by pointer: no address into a room is
+promised across a room change today.
+
+**Scripts.** The script instances (`Game::Scripts`) belong to the running `Game` object and are never
+exchanged: they are the linked program, and their addresses are in `simp`. Their global data is game state: a
+game that is not running holds it as byte buffers (`Game::ScriptData`), and the exchange swaps the bytes in
+place. The image of a restored game is the running game's data with the save's written over it, module by
+module, which is what copying the save's data into the running instances gave: a module that the save does
+not hold keeps the running game's data (step 3 decides whether it should start from its compiled data). An
+image that holds nothing is a new game's: every instance gets its compiled data
+(`RuntimeScript::ResetGlobalData`), which is what step 3's restart needs.
+
+**Dynamic sprites.** `DynamicSpriteSet` (`Common/gfx`): slot to bitmap; the slot's size and flags are in the
+game's `SpriteInfos`. The sprite cache marks the slots of the attached set in its slot table and answers
+`operator[]` for them from the set; the sprite file's sprites keep the cache's storage, limit and eviction.
+`SpriteCache::SwitchGameSprites(table, set)` attaches another game's pair and carries the asset sprites'
+infos over (the cache writes a sprite's size and colour depth into the attached table when it is first
+loaded, so a table that was not attached is stale). The save's reader puts a sprite into the set of the game
+aside, which notifies nobody (below); the textures of dynamic slots are dropped when a game is suspended.
+
+**What `ExchangeContents` does with each member.**
+
+| Members | How |
+|---|---|
+| `Play`, `Viewports`, `RoomChange`, `Speech`, `TextLayout`, `Cursor`, `BuiltinDialogs`, `Events`, `DynamicSurfaces`, `SavedViewportBitmap`, the scalars (`PlayerCharacterID`, `DisplayedRoom`, `Paused`, `FramesPerSecond`...), `Options`, `Palette`, `MainColTable`, `ScPlayerCharPtr` | swapped as values; the member's own address is what others hold |
+| the lists by definition index: `Characters`, `InventoryItems`, `MouseCursors`, `AudioClips`, `AudioClipTypes`, `Views`, `Dialogs`, `Guis` and the six control lists; every vector of `Handles` (the inner ones of `GuiControls` too) | element by element, sizes equal by construction (both games started from one definition); the pool, `simp` and plugins hold element addresses |
+| `SpriteInfos`, `DynamicSprites`, the room states, overlays, move lists, button animations, video objects, shader registry | contents swapped; then the cache is given the pair again and the asset infos are carried over |
+| the `Room`, the pool | by pointer and by contents; the pools are rebound |
+| `PlayerChar`, `Speech.FaceTalkChar`, the GUIs' pointers to their controls | fixed up after the swap (same index in the own lists; the GUIs linked to their own controls again) |
+| `Scripts` (instances), `ScSystem`, `ScMouse`, `LipSync.Lines` (the voice pack's), the `Sc*` script objects (an id each, equal in both), `_def`, `LoadedDataVersion` | not exchanged: the process's or the definition's, the same in every `Game` |
+
+A member added to `Game` must be placed in one of these rows: `game_exchange.cpp` holds a
+`static_assert` on `sizeof(Game)` for the Windows x64 Release build, which fails until the new member is
+handled there and the number updated.
+
+**The restore, in order.**
+
+1. *Start a second game* from the running one's definition, aside: `StartGame` (the live copies, the GUIs
+   linked, the script objects registered in its pool, `StartGameValues`, the primary viewport), then the
+   clearing a restore has always done before reading, on this game alone (pool emptied, viewports freed).
+2. *Read the save into it*, aside. The plugins' data is kept as bytes, not delivered. An error here ends the
+   second game and returns: **the running game was not touched** and goes on (today it has lost its room,
+   sprites and pool by then, and the engine quits). **A component that the restore does not take from the
+   save** (the script's `OPT_SAVECOMPONENTSIGNORE`: audio, dialogs, GUI, cursors, views) **is taken from the
+   running game**: those components are written from it into memory and read into the second game by the
+   same component code, so they keep their current state across the restore as they do today (an ignored
+   audio component still leaves the music playing: the channels are not stopped).
+3. *Suspend the running game*: the fade-out and the room's leave events, as today (they now run after a
+   successful read, not before it); its audio is stopped, and kept as the save's audio component in memory;
+   if the game has `validate_restored_save`, the plugins' data is kept the same way.
+4. *Exchange the contents.*
+5. *Enter the restored game*, which is today's `DoAfterRestore`: plugin data delivered, room loaded, audio
+   started, GUIs, viewports, then `validate_restored_save` with the restored state live.
+6. *Refused* (the script cancels, or step 5 fails): what step 5 built is released, the contents are exchanged
+   back, the first game is resumed (room, audio and plugin data as kept, a fade-in as after a restore), the
+   second game is ended, and the error is returned to a game that goes on.
+   *Accepted*: the first game, now aside, is ended (its managed objects disposed while it is current, so that
+   their managers free its own sprites, overlays and files).
+
+What a script, a plugin or a player can see that differs from before step 2:
+
+- a restore that fails while reading no longer fades out or runs the leave events, and the game goes on (the
+  error is shown with `Display`); a save whose managed pool is cut short gives an error where it ended the
+  engine (`quitprintf` on an unknown object type): the pool's reader checks each entry;
+- a refused validation returns to the game instead of quitting; the error is shown while the screen is still
+  faded out, then the game fades in as after a restore, and the plugins are told that the room is entered
+  again (`AGSE_ENTERROOM`) if the refused game had loaded one;
+- a game with `validate_restored_save` has its plugins asked for their save data at each restore (the copy
+  kept for step 6);
+- the plugins' restore event comes after the whole save was read and the contents exchanged (before the
+  scripts are linked and the room is loaded, as before), not in the middle of the read; the plugins'
+  managed-object readers still run while the save is read aside (they register objects in the pool being
+  filled);
+- every restore reads into a new game, so `kSaveRestore_ClearData` is always set and the reader never asks for
+  the reload (`RetryWithClearGame`): a save with fewer entities than the game goes to the script's validation
+  with the missing entities in their starting state, where it used to reload the game file first. What is
+  left of the reload cannot be reached any more (the script's `RetryWithoutComponents` never reached the
+  caller either: the feedback is copied before the validation runs); step 3 deletes it;
+- when the GUI component is ignored, the buttons' animations stay (they were removed); the joysticks' and touch
+  pointers' script objects are made again on demand (their handles were left stale); the words of the last
+  parsed sentence are the save's alone (they were added to the running game's).
+
+Not covered by a test, to try in a real game before a release: the audio and the plugins' data given back
+after a refusal (the test game runs without sound and without plugins), videos, script shaders, an 8-bit
+game's palette after a refusal.
+
+**Tests.** Unit tests (`Engine/test`): the set and the cache; two games switched and exchanged, compared by
+their field tables, with handles resolving to the running object's addresses after the exchange; a save read
+into a second game equals the game that wrote it; a truncated save leaves the running game as it was. A game
+run by `ctest` like `compat_restore`, built by the tree's `agsbuild` from a small project in the repository
+(the auto-test game saves but never restores): a restore, a truncated save after which the game goes on, a
+validation that cancels and returns to the room with its overlay and dynamic sprite, and a restore after
+that.
+
 ## 9. Build time
 
 The cost of a file is its headers. Consequences:

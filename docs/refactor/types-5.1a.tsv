@@ -219,3 +219,17 @@ walkable_areas_temp	Room::WalkableAreasTemp
 noWalkBehindsAtAll	Room::NoWalkBehindsAtAll
 walkBehindsCachedForBgNum	Room::WalkBehindsCachedForBgNum
 walk_behind_baselines_changed	Room::WalkBehindBaselinesChanged
+room_statuses	Game::RoomStates	5.11 step 2: one list per Game
+screenover	Game::Overlays.ByID	5.11 step 2 (OverlayState, game/render/overlay.h)
+animovers	Game::Overlays.Animations
+over_to_anim	Game::Overlays.AnimationOfOverlay
+animover_free_ids	Game::Overlays.FreeAnimationIDs
+movelists	Game::MoveLists.Lists	5.11 step 2 (MoveListState, game/world/move_list.h)
+movelist_free_ids	Game::MoveLists.FreeIDs
+animbuts	Game::ButtonAnimations	5.11 step 2
+StaticAudioClipArray	Game::Handles.AudioClips	5.11 step 2
+gl_VideoObjects	Game::Videos.Controls	5.11 step 2 (VideoState, game/video/video.h)
+DynamicSpriteDSRef	Game::DynamicSpriteSurfaces	5.11 step 2
+RoomBgDS	Room::BgSurfaceHandles	5.11 step 2
+RoomMaskDS	Room::MaskSurfaceHandles	5.11 step 2
+ScriptShaderProgram::_nextShaderIndex	Game::ShaderRegistry.NextShaderIndex	5.11 step 2 (ScriptShaderRegistry, game/dynobj/script_shader.h); the other four statics likewise

@@ -194,16 +194,46 @@ through `game.Def()` (a function that reads it more than once, or once inside a 
   it resolves each reference through libclang, never by spelling), as a `[rename]` commit of its own. The script
   reaches the state by offset (`Engine/game/dynobj/script_game.cpp`), whatever the C++ names; a script switch with
   a negative name stays the script's `int` and the logic asks a positive predicate (`IsDialogParserEnabled()`).
-- **The game's live copies** are made by `StartFromDefinitions` (`Engine/game/game_init.cpp`, the first statement
-  of `InitGameState`) and cleared by `unload_game`; what runs before the game starts reads `game.Def()`. The rest
-  of a game's starting state is `GameState`'s and the other members' initializers (the constants) and
-  `StartGameValues` (same file; what the definition and the configuration decide; it writes the game alone, and
-  `InitGameState` calls it once the fonts are loaded): a new starting value goes to one of the two, never to
-  `engine_init_game_settings`, which sets up the engine for the game (palette, precaching, translation). The GUI
+- **The game's live copies** are made by `StartFromDefinitions` (`Engine/game/game_init.cpp`, called by
+  `StartGameEntities`, the first piece of a game's start) and cleared by `unload_game`; what runs before the game
+  starts reads `game.Def()`. The rest of a game's starting state is `GameState`'s and the other members'
+  initializers (the constants) and `StartGameValues` (same file; what the definition and the configuration decide;
+  it writes the game alone, and `InitGameState` calls it once the fonts are loaded): a new starting value goes to
+  one of the two, never to `engine_init_game_settings`, which sets up the engine for the game (precaching,
+  translation; the palette's copy is `SetStartingPalette`, called there for the engine's game). The GUI
   lists are among them: copies of the same classes as the definition's (`GUIDef` records are 5.1a step 5), linked
-  to their controls by `InitGameState`'s `GUI::RebuildGUI`. The engine writes no member of `GameDef` after load:
+  to their controls by `StartGameEntities`. The engine writes no member of `GameDef` after load:
   `Def()` is `const`, and only `load_game_file`, `preload_game_data` and `unload_game` (and the tests, which play
   the loader) call `Game::MutableDef()`; `Script/check_layers.py` (`CALL_RULES`) fails on a call anywhere else.
+- **More than one `Game`** (5.11 step 2, 2026-11-17; RUNTIME-SPLIT.md 8 "The design of step 2"): a `Game` owns
+  its `Room` (`GetRoom()`; `Room::Current()` is the current game's), its managed pool (the script ring's `pool`
+  is the current game's; a game that is not current keeps its own) and its dynamic sprites
+  (`Game::DynamicSprites`, a `DynamicSpriteSet` of `Common/gfx` that the sprite cache reads for the dynamic
+  slots; the cache stays the one lookup for every sprite number). Everything a play-through changes is a member
+  of `Game` or of its `Room` (overlays, move lists, room states, button animations, video controls, the script
+  shaders' numbers, `Handles`): a module static with game state is a defect, since a save is read into another
+  `Game`. Two ways to change the game the engine works on: `CurrentGameScope` (`Game::SetCurrent`) makes a game
+  current *aside* (to start it with `StartGame`, read a save into it, end it with `EndGame`), which switches
+  the room, the pool and the cache's attachment, and while it is open the draw module ignores that game
+  (`Game::IsCurrentAside()`: no texture dropped, no driver shader deleted; code reached aside must not load a
+  room, export to the script system, call a plugin or touch the driver); `Game::ExchangeContents`
+  (`Engine/game/game_exchange.cpp`) makes a game aside the *running* one by swapping the contents member by
+  member, so the running object and its elements keep the addresses that scripts, plugins and the driver hold.
+  **A member added to `Game` is placed in `ExchangeContents`** (swapped, element by element, fixed up, or not
+  exchanged with the reason): a `static_assert` on `sizeof(Game)` in that file fails the Windows x64 Release
+  build until it is, and the number is updated. `StartGame` registers a game's script objects in its pool;
+  only `ExportGameEntities` (once, for the engine's game) gives addresses to the script system.
+- **A restore** (`RestoreGameState`, `Engine/game/save/savegame.cpp`) reads the save into a second `Game`
+  started aside (`ReadSaveIntoGame`; the plugins' data is buffered), suspends the running game
+  (`SuspendRunningGame`: the fade-out and the leave events, then what the engine derived from it released;
+  its room stays loaded in its `Room`), exchanges the contents, enters the restored game (`EnterRestoredGame`:
+  the room load, audio, `validate_restored_save`); a refusal exchanges back and resumes (`ResumeGame`). An
+  error from a restore means the game goes on. A field that no save component writes has a new game's value in
+  the restored game unless `KeepAcrossRestore` (same file) copies it from the running one: it lists what a
+  restore has always kept, each with its reason (PLAN.md 5.11 step 3 settles them); a new unsaved field of game
+  state is decided there. The test game `Engine/test/data/restore_flow` (`ctest -R restore_flow`; its
+  `make_fixture.py` rebuilds it) runs a truncated save, a refused one, one with a component ignored and a plain
+  one.
 - **The room's live entities** have two kinds of definition field: the ones a room state keeps between visits and
   a save holds (an object's position and sprite, a hotspot's `Name`, a walk-behind's `Baseline`, a walkable area's
   `FaceDirectionRatio`), and the ones the room file gives again at every load (`RebindDefinition`, called by
