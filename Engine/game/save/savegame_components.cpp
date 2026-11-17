@@ -162,6 +162,9 @@ void ReadCharacterDef(Character &ch, Stream *in, CharacterLegacyFields &old_fiel
     in->ReadInt16(); // legacy animating
     ch.WalkSpeedX = in->ReadInt16();
     ch.AnimationDelay = in->ReadInt16();
+    // the save holds every item the character has: an item it holds before the read (one it starts the game with, or
+    // had when the restore began) and the save does not list is one it had lost
+    ch.InventoryQuantity.clear();
     if (save_ver < kCharSvgVersion_400_33)
     {
         int16_t legacy_invq[LEGACY_MAX_INV];

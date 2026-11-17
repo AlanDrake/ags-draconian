@@ -444,6 +444,30 @@ TEST_F(SavegameContent, CharactersAndItemsAreRestored)
     EXPECT_EQ(2u, r_data.DataCounts.InventoryItems);
 }
 
+// A restore gives a character the items that the save lists and no other: an item that the character holds when the
+// save is read (one it starts the game with, or one picked up since the save) and that the save does not list is gone
+TEST_F(SavegameContent, ItemsThatTheSaveDoesNotListAreNotKept)
+{
+    Game &game = Game::Current();
+    SetCounts(3, 2);
+    SetState();
+    std::vector<uint8_t> saved;
+    std::string error;
+    ASSERT_TRUE(Save(kCharactersAndItems, saved, error)) << error;
+
+    SetCounts(3, 2);
+    game.Characters[0].set_item_quantity(2, 5);
+    game.Characters[1].set_item_quantity(6, 1);
+    RestoredData r_data;
+    HSaveError err = Restore(saved, kCharactersAndItems, r_data);
+    ASSERT_TRUE(err) << err->FullMessage().GetCStr();
+    EXPECT_EQ(0, game.Characters[0].get_item_quantity(2));
+    EXPECT_EQ(0, game.Characters[1].get_item_quantity(6));
+    EXPECT_EQ(2, game.Characters[0].get_item_quantity(1));
+    EXPECT_EQ(1, game.Characters[1].get_item_quantity(4));
+    EXPECT_EQ(7, game.Characters[1].get_item_quantity(9));
+}
+
 // Every field of a character that is a part of the game's state comes back from a save. The rows of
 // CharacterDef and CharacterState say which fields those are, so a field added to either struct is checked
 // here without a line of this test changing.
