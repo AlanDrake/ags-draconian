@@ -443,6 +443,8 @@
 		526F22B41D3B5C4900EF4E1F /* mouse_cursor_def.h in Headers */ = {isa = PBXBuildFile; fileRef = 526F21321D3B5C4800EF4E1F /* mouse_cursor_def.h */; };
 		526F22BA1D3B5C4900EF4E1F /* sprite_cache.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 526F21381D3B5C4800EF4E1F /* sprite_cache.cpp */; };
 		526F22BB1D3B5C4900EF4E1F /* sprite_cache.h in Headers */ = {isa = PBXBuildFile; fileRef = 526F21391D3B5C4800EF4E1F /* sprite_cache.h */; };
+		A511D0010000000000000003 /* dynamic_sprite_set.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A511D0010000000000000001 /* dynamic_sprite_set.cpp */; };
+		A511D0010000000000000004 /* dynamic_sprite_set.h in Headers */ = {isa = PBXBuildFile; fileRef = A511D0010000000000000002 /* dynamic_sprite_set.h */; };
 		526F22BC1D3B5C4900EF4E1F /* view_def.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 526F213A1D3B5C4800EF4E1F /* view_def.cpp */; };
 		526F22BD1D3B5C4900EF4E1F /* view_def.h in Headers */ = {isa = PBXBuildFile; fileRef = 526F213B1D3B5C4800EF4E1F /* view_def.h */; };
 		526F22BE1D3B5C4900EF4E1F /* words_dictionary.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 526F213C1D3B5C4800EF4E1F /* words_dictionary.cpp */; };
@@ -1371,6 +1373,8 @@
 		526F21321D3B5C4800EF4E1F /* mouse_cursor_def.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = mouse_cursor_def.h; sourceTree = "<group>"; };
 		526F21381D3B5C4800EF4E1F /* sprite_cache.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = sprite_cache.cpp; sourceTree = "<group>"; };
 		526F21391D3B5C4800EF4E1F /* sprite_cache.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = sprite_cache.h; sourceTree = "<group>"; };
+		A511D0010000000000000001 /* dynamic_sprite_set.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = dynamic_sprite_set.cpp; sourceTree = "<group>"; };
+		A511D0010000000000000002 /* dynamic_sprite_set.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = dynamic_sprite_set.h; sourceTree = "<group>"; };
 		526F213A1D3B5C4800EF4E1F /* view_def.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = view_def.cpp; sourceTree = "<group>"; };
 		526F213B1D3B5C4800EF4E1F /* view_def.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = view_def.h; sourceTree = "<group>"; };
 		526F213C1D3B5C4800EF4E1F /* words_dictionary.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = words_dictionary.cpp; sourceTree = "<group>"; };
@@ -2848,6 +2852,8 @@
 				40642FE83665FE9B733374BC /* sprite_data_fmt.cpp */,
 				526F21381D3B5C4800EF4E1F /* sprite_cache.cpp */,
 				526F21391D3B5C4800EF4E1F /* sprite_cache.h */,
+				A511D0010000000000000001 /* dynamic_sprite_set.cpp */,
+				A511D0010000000000000002 /* dynamic_sprite_set.h */,
 				2052299428E8EAE600589E91 /* sprite_file.cpp */,
 				2052299228E8EAE500589E91 /* sprite_file.h */,
 			);
@@ -3959,6 +3965,7 @@
 				20E6840228F20C7300B95C00 /* lsp.h in Headers */,
 				526F26D41D3B5CC300EF4E1F /* cc_serializer.h in Headers */,
 				526F22BB1D3B5C4900EF4E1F /* sprite_cache.h in Headers */,
+				A511D0010000000000000004 /* dynamic_sprite_set.h in Headers */,
 				20522A8228E8F98400589E91 /* khrplatform.h in Headers */,
 				526F279E1D3B5CC300EF4E1F /* walkable_area.h in Headers */,
 				526F26C21D3B5CC300EF4E1F /* cc_dialog.h in Headers */,
@@ -4269,6 +4276,7 @@
 				526F28A11D3B5CC300EF4E1F /* alplmac.mm in Sources */,
 				526F26EB1D3B5CC300EF4E1F /* script_string.cpp in Sources */,
 				526F22BA1D3B5C4900EF4E1F /* sprite_cache.cpp in Sources */,
+				A511D0010000000000000003 /* dynamic_sprite_set.cpp in Sources */,
 				526F28971D3B5CC300EF4E1F /* agsplatformdriver.cpp in Sources */,
 				526F2C011D3B5CC300EF4E1F /* engine_services.cpp in Sources */,
 				526F27BD1D3B5CC300EF4E1F /* gfxdriverfactory.cpp in Sources */,

@@ -1490,6 +1490,9 @@
     <ClInclude Include="..\..\Common\gfx\sprite_cache.h">
       <Filter>Common Header Files\gfx</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Common\gfx\dynamic_sprite_set.h">
+      <Filter>Common Header Files\gfx</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Common\game\view_def.h">
       <Filter>Common Header Files\game</Filter>
     </ClInclude>

@@ -88,6 +88,8 @@ target_sources(common
     gfx/bitmapdata.h
     gfx/blender.cpp
     gfx/blender.h
+    gfx/dynamic_sprite_set.cpp
+    gfx/dynamic_sprite_set.h
     gfx/gfx_def.h
     gfx/graphicspace.h
     gfx/image_bmp.cpp

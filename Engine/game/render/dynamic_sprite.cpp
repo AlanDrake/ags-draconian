@@ -512,24 +512,11 @@ void free_dynamic_sprite(int slot)
     notify_sprite_changed(slot, true);
 }
 
-// Dynamic sprite (slot index) map to DrawingSurface handle.
-// NOTE: I decided to put this separate from the ScriptDynamicSprite, because
-// statistically a reference to drawing surface is a temporary data present
-// in very small numbers (1-2) at one time; while there could be many hundreds
-// and thousands of dynamic sprites in game. Thus keeping a DrawingSurface ref
-// field in ScriptDynamicSprite will increase memory consumption in rates
-// which are highly unproportional to the actual needs.
-// TODO: of course this should not be a standalone global variable,
-// but put into some kind of a manager.
-// NOTE: this is multimap, because old versions of the engine allowed multiple
-// script drawing surface objects per a sprite, and we may still restore older
-// saves.
-std::multimap<int, int> DynamicSpriteDSRef;
-
 ScriptDrawingSurface *get_dynsprite_surface(int slot)
 {
-    auto ref_it = DynamicSpriteDSRef.find(slot);
-    if ((ref_it != DynamicSpriteDSRef.end()) && (ref_it->second > 0))
+    const std::multimap<int, int> &surfaces = Game::Current().DynamicSpriteSurfaces;
+    auto ref_it = surfaces.find(slot);
+    if ((ref_it != surfaces.end()) && (ref_it->second > 0))
     {
         return static_cast<ScriptDrawingSurface *>(ccGetObjectAddressFromHandle(ref_it->second));
     }
@@ -538,15 +525,17 @@ ScriptDrawingSurface *get_dynsprite_surface(int slot)
 
 void attach_dynsprite_surface(int slot, int surface_handle)
 {
-    DynamicSpriteDSRef.insert(std::make_pair(slot, surface_handle));
+    Game &game = Game::Current();
+    game.DynamicSpriteSurfaces.insert(std::make_pair(slot, surface_handle));
     // Mark the sprite info as having sprite's surface acquired (for notification purposes)
-    Game::Current().SpriteInfos[slot].Flags |= SPF_SURFACEACQUIRED;
+    game.SpriteInfos[slot].Flags |= SPF_SURFACEACQUIRED;
 }
 
 void detach_dynsprite_surface(int slot)
 {
     // Invalidate DrawingSurface (if one is currently acquired)
-    auto range = DynamicSpriteDSRef.equal_range(slot);
+    std::multimap<int, int> &surfaces = Game::Current().DynamicSpriteSurfaces;
+    auto range = surfaces.equal_range(slot);
     for (auto ref_it = range.first; ref_it != range.second; ++ref_it)
     {
         ScriptDrawingSurface *surface =
@@ -554,7 +543,7 @@ void detach_dynsprite_surface(int slot)
         if (surface)
             surface->Invalidate();
     }
-    DynamicSpriteDSRef.erase(slot);
+    surfaces.erase(slot);
 }
 
 void on_dynsprite_surface_release(int slot, bool modified)

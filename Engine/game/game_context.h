@@ -13,6 +13,7 @@
 //=============================================================================
 #pragma once
 
+#include <map>
 #include <memory>
 #include <vector>
 
@@ -25,6 +26,7 @@
 #include "game/render/viewport.h"
 #include "game/room_limits.h"
 #include "game/ui/cursor_graphic_state.h"
+#include "gfx/dynamic_sprite_set.h"
 #include "media/audio/audiodefines.h"
 
 class AudioClip;
@@ -293,6 +295,17 @@ public:
     // during play. It starts as the definition's, which has the game file's flags (StartFromDefinitions, before the
     // cache first writes it), and is cleared by unload_game with the definition's reset.
     std::vector<SpriteInfo> SpriteInfos;
+    // The bitmaps of the dynamic sprites (made during play: SPF_DYNAMICALLOC), by sprite number: the set the sprite
+    // cache keeps them in and reads them from (init_sprite_cache attaches it with SpriteInfos, which has their sizes
+    // and flags). The engine reaches them through the cache, the one lookup for every sprite number. Emptied by
+    // unload_game, with SpriteInfos.
+    AGS::Common::DynamicSpriteSet DynamicSprites;
+    // The DrawingSurface handles acquired on the dynamic sprites, by sprite number (game/render/dynamic_sprite.cpp).
+    // Kept apart from ScriptDynamicSprite: a surface is temporary and few exist at one time (1-2), while a game may
+    // have thousands of dynamic sprites, so a field there would cost memory out of proportion to the need. A
+    // multimap, because old versions of the engine allowed more than one script drawing surface per sprite, and
+    // their saves may still be restored. Cleared by unload_game.
+    std::multimap<int, int> DynamicSpriteSurfaces;
     // Tells if the given sprite exists, by the live table (Def().IsSpriteValid reads the definition's table: the game
     // file's flags, no sizes)
     bool IsSpriteValid(int sprnum) const

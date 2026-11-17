@@ -17,6 +17,11 @@
 // SpriteCache provides bitmaps by demand; it uses SpriteFile to load sprites
 // and does MRU (most-recent-use) caching.
 //
+// The sprites assigned at run time (SetSprite, AddSprite: the dynamic sprites)
+// are not cached: their bitmaps are in a DynamicSpriteSet, the cache's own or
+// one attached with SetDynamicSprites, which the cache reads for their slots.
+// The cache is the one lookup for both kinds, which share the sprite numbers.
+//
 // TODO: refactor engine code to allow store and return shared_ptr<Bitmap>.
 //
 // TODO: currently inherits ResourceCache<Bitmap> as protected, because sprites
@@ -41,6 +46,7 @@
 #include <vector>
 
 #include "gfx/bitmap.h"
+#include "gfx/dynamic_sprite_set.h"
 #include "gfx/sprite_file.h"
 #include "platform/platform.h"
 #include "util/resourcecache.h"
@@ -96,8 +102,26 @@ public:
     // Makes the cache write the sprites' infos (their sizes and flags) into the given table, which it resizes
     // as sprites are added; nullptr brings back the cache's own table. The table must outlive its use here.
     // Changing the table while sprites are registered is the caller's business: the infos written so far are
-    // not copied, so the caller sets the table before any sprite exists, or after a Reset().
+    // not copied, so the caller sets the table before any sprite exists, or after a Reset(), or switches with
+    // SwitchGameSprites, which copies the sprite file's sprites' infos.
     void SetSpriteInfos(std::vector<SpriteInfo> *infos);
+    // Makes the cache keep the dynamic sprites' bitmaps (SetSprite, AddSprite) in the given set, and read them from
+    // it; nullptr brings back the cache's own set. The set must outlive its use here. The cache's slots follow the
+    // set: a slot of a dynamic sprite that the set does not have becomes free (the sprite info table is not written
+    // for it: it belongs to the game that owns the set being detached), and every slot of the set becomes a dynamic
+    // sprite (taking over an asset's slot, as SetSprite does), the slot count growing as needed (which grows the
+    // attached table). Call it again after exchanging the contents of the attached set. The set's sprites' infos are
+    // the attached table's: attach the table that goes with the set (SwitchGameSprites does both).
+    void SetDynamicSprites(DynamicSpriteSet *set);
+    // Attaches another game's sprite info table and dynamic sprite set in one call (nullptr: the cache's own). The
+    // infos of the sprite file's sprites are carried over from the table attached until now to the new one
+    // (CopyAssetInfos), since the cache writes them into the table attached when it opens the file and when it loads
+    // a sprite; then SetSpriteInfos(infos) and SetDynamicSprites(dynamic).
+    void SwitchGameSprites(std::vector<SpriteInfo> *infos, DynamicSpriteSet *dynamic);
+    // Copies the infos of the slots that the cache has as the sprite file's sprites (including the ones that failed
+    // to load) from one table to the other, which grows to at least the size of the first; the other slots of "to"
+    // keep their infos
+    void CopyAssetInfos(const std::vector<SpriteInfo> &from, std::vector<SpriteInfo> &to) const;
     // Sets the callbacks the cache calls when it loads, initializes and saves a sprite; a callback left empty
     // does nothing
     void SetCallbacks(const Callbacks &callbacks);
@@ -127,8 +151,8 @@ public:
     inline size_t GetCacheSize() const { return ResourceCache::GetCacheSize(); }
     // Gets the total size of the locked sprites, in bytes
     inline size_t GetLockedSize() const { return ResourceCache::GetLockedSize(); }
-    // Gets the total size of the external locked sprites, in bytes
-    inline size_t GetExternalSize() const { return ResourceCache::GetExternalSize(); }
+    // Gets the total size of the dynamic sprites (the attached set's), in bytes
+    inline size_t GetExternalSize() const { return _dynamic->GetMemorySize(); }
     // Returns maximal size limit of the cache, in bytes; this includes locked size too!
     inline size_t GetMaxCacheSize() const { return ResourceCache::GetMaxCacheSize(); }
     // Get if auto memory freeing is enabled
@@ -171,7 +195,8 @@ public:
     // from memory; this keeps all the auxiliary sprite information intact,
     // so that the same sprite(s) can be cached back later.
     void DisposeAllFreeCached();
-    // Deletes all data and resets cache to the clear state
+    // Deletes all data and resets cache to the clear state; this frees the dynamic sprites too, emptying the attached
+    // set, since their slots are forgotten
     void Reset();
     // Assigns new sprite for the given index; this sprite won't be auto disposed.
     // *Deletes* the previous sprite if one was found at the same index.
@@ -232,6 +257,8 @@ private:
         bool IsValid() const { return Flags != 0u; }
         // Tells if there's a game resource corresponding to this slot
         bool IsAssetSprite() const;
+        // Tells if this slot has a dynamic sprite, whose bitmap is in the attached DynamicSpriteSet
+        bool IsExternal() const;
         // Tells if a sprite failed to load from assets, and should not be used
         bool IsError() const;
     };
@@ -241,6 +268,11 @@ private:
     // The table of sprite infos to fill in loaded sprite properties: the one set by SetSpriteInfos or
     // _ownSprInfos; never null
     std::vector<SpriteInfo> *_sprInfos = &_ownSprInfos;
+    // The cache's own set of dynamic sprites, used when no set is attached
+    DynamicSpriteSet _ownDynamic;
+    // The set of dynamic sprites that the slots marked SPRCACHEFLAG_EXTERNAL read: the one set by SetDynamicSprites
+    // or _ownDynamic; never null
+    DynamicSpriteSet *_dynamic = &_ownDynamic;
     // Array of sprite references
     std::vector<SpriteData> _spriteData;
     // Placeholder sprite, returned from operator[] for a non-existing sprite

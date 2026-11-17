@@ -13,6 +13,8 @@
 //=============================================================================
 #include "gfx/sprite_cache.h"
 
+#include <algorithm>
+
 #include "debug/out.h"
 #include "game/game_struct_defines.h"
 #include "gfx/bitmap.h"
@@ -66,6 +68,50 @@ void SpriteCache::SetSpriteInfos(std::vector<SpriteInfo> *infos)
     _sprInfos = infos ? infos : &_ownSprInfos;
 }
 
+void SpriteCache::SetDynamicSprites(DynamicSpriteSet *set)
+{
+    _dynamic = set ? set : &_ownDynamic;
+    // the slots of the dynamic sprites that the set does not have become free; only the cache's marks are cleared,
+    // the attached table may not be the one of these sprites' game
+    for (size_t i = 0; i < _spriteData.size(); ++i)
+    {
+        if (_spriteData[i].IsExternal() && !_dynamic->Has(static_cast<sprkey_t>(i)))
+            _spriteData[i] = SpriteData();
+    }
+    // the set's slots become dynamic sprites
+    _dynamic->ForEachSlot(
+        [this](sprkey_t index, Bitmap *)
+        {
+            if (index < 0 || EnlargeTo(index) != index)
+                return;
+            if (!_spriteData[index].IsExternal())
+                ResourceCache::Dispose(index); // an asset's bitmap loaded in this slot
+            _spriteData[index].Flags = SPRCACHEFLAG_EXTERNAL | SPRCACHEFLAG_LOCKED;
+        });
+    _topmostSprite = TraceTopmostSpriteBack();
+}
+
+void SpriteCache::SwitchGameSprites(std::vector<SpriteInfo> *infos, DynamicSpriteSet *dynamic)
+{
+    std::vector<SpriteInfo> *new_infos = infos ? infos : &_ownSprInfos;
+    if (new_infos != _sprInfos)
+        CopyAssetInfos(*_sprInfos, *new_infos);
+    SetSpriteInfos(infos);
+    SetDynamicSprites(dynamic);
+}
+
+void SpriteCache::CopyAssetInfos(const std::vector<SpriteInfo> &from, std::vector<SpriteInfo> &to) const
+{
+    if (to.size() < from.size())
+        to.resize(from.size());
+    const size_t count = std::min(from.size(), _spriteData.size());
+    for (size_t i = 0; i < count; ++i)
+    {
+        if (_spriteData[i].IsAssetSprite())
+            to[i] = from[i];
+    }
+}
+
 void SpriteCache::SetCallbacks(const Callbacks &callbacks)
 {
     _callbacks.AdjustSize = (callbacks.AdjustSize) ? callbacks.AdjustSize : DummyAdjustSize;
@@ -100,7 +146,9 @@ bool SpriteCache::IsAssetSprite(sprkey_t index) const
 
 bool SpriteCache::IsSpriteLoaded(sprkey_t index) const
 {
-    return ResourceCache::Exists(index);
+    // the cache's storage first: a sprite of the sprite file is the common case and costs what it did before the
+    // dynamic sprites had a set of their own; a dynamic sprite is never in the storage
+    return ResourceCache::Exists(index) || _dynamic->Has(index);
 }
 
 bool SpriteCache::IsAssetUnloaded(sprkey_t index) const
@@ -114,6 +162,7 @@ void SpriteCache::Reset()
 {
     _file.Close();
     ResourceCache::Clear();
+    _dynamic->Clear();
     _spriteData.clear();
     _topmostSprite = -1;
 }
@@ -138,8 +187,11 @@ bool SpriteCache::SetSprite(sprkey_t index, std::unique_ptr<Bitmap> &&image, int
 
     const int spf_flags = flags;
     (*_sprInfos)[index] = SpriteInfo(image->GetWidth(), image->GetHeight(), image->GetColorDepth(), spf_flags);
+    // an asset's bitmap loaded in this slot is freed
+    if (!_spriteData[index].IsExternal())
+        ResourceCache::Dispose(index);
     _spriteData[index].Flags = SPRCACHEFLAG_EXTERNAL | SPRCACHEFLAG_LOCKED; // NOT from asset file
-    Put(index, std::move(image), kCacheItem_External | kCacheItem_Locked);
+    _dynamic->Set(index, std::move(image));
     _topmostSprite = std::max(_topmostSprite, index);
     SprCacheLog("SetSprite: (external) %d", index);
     return true;
@@ -153,7 +205,16 @@ void SpriteCache::SetEmptySprite(sprkey_t index, bool as_asset)
         Debug::Printf(kDbgGroup_SprCache, kDbgMsg_Error, "SetEmptySprite: unable to use index %d", index);
         return;
     }
-    ResourceCache::Dispose(index); // make sure it's free
+    // make sure it's free
+    if (_spriteData[index].IsExternal())
+    {
+        _dynamic->Remove(index);
+        _spriteData[index] = SpriteData();
+    }
+    else
+    {
+        ResourceCache::Dispose(index);
+    }
     if (as_asset)
         _spriteData[index].Flags = SPRCACHEFLAG_ISASSET;
     RemapSpriteToPlaceholder(index);
@@ -166,7 +227,8 @@ std::unique_ptr<Bitmap> SpriteCache::RemoveSprite(sprkey_t index)
     assert(index >= 0); // out of positive range indexes are valid to fail
     if (index < 0 || (size_t)index >= _spriteData.size())
         return nullptr;
-    std::unique_ptr<Bitmap> image = ResourceCache::Remove(index);
+    std::unique_ptr<Bitmap> image =
+        _spriteData[index].IsExternal() ? _dynamic->Remove(index) : ResourceCache::Remove(index);
     InitNullSprite(index);
     if (_topmostSprite == index)
         _topmostSprite = TraceTopmostSpriteBack(index);
@@ -179,7 +241,10 @@ void SpriteCache::DeleteSprite(sprkey_t index)
     assert(index >= 0); // out of positive range indexes are valid to fail
     if (index < 0 || (size_t)index >= _spriteData.size())
         return;
-    ResourceCache::Dispose(index);
+    if (_spriteData[index].IsExternal())
+        _dynamic->Remove(index);
+    else
+        ResourceCache::Dispose(index);
     InitNullSprite(index);
     if (_topmostSprite == index)
         _topmostSprite = TraceTopmostSpriteBack(index);
@@ -230,6 +295,11 @@ bool SpriteCache::SpriteData::IsAssetSprite() const
     return (Flags & SPRCACHEFLAG_ISASSET) != 0;
 }
 
+bool SpriteCache::SpriteData::IsExternal() const
+{
+    return (Flags & SPRCACHEFLAG_EXTERNAL) != 0;
+}
+
 bool SpriteCache::SpriteData::IsError() const
 {
     return (Flags & SPRCACHEFLAG_ERROR) != 0;
@@ -253,6 +323,12 @@ Bitmap *SpriteCache::operator[](sprkey_t index)
     if (!DoesSpriteExist(index) || _spriteData[index].IsError())
         return _placeholder.get();
 
+    // A dynamic sprite is in the attached set
+    if (_spriteData[index].IsExternal())
+    {
+        Bitmap *dynamic_image = _dynamic->Get(index);
+        return dynamic_image ? dynamic_image : _placeholder.get();
+    }
     // Try get image from cache
     auto &image = ResourceCache::Get(index);
     if (image)
@@ -301,6 +377,13 @@ std::unique_ptr<Bitmap> SpriteCache::LoadSpriteNoCache(sprkey_t index)
     if (!DoesSpriteExist(index) || _spriteData[index].IsError())
         return std::unique_ptr<Bitmap>(BitmapHelper::CreateBitmapCopy(_placeholder.get()));
 
+    // A dynamic sprite is in the attached set
+    if (_spriteData[index].IsExternal())
+    {
+        Bitmap *dynamic_image = _dynamic->Get(index);
+        return std::unique_ptr<Bitmap>(
+            BitmapHelper::CreateBitmapCopy(dynamic_image ? dynamic_image : _placeholder.get()));
+    }
     // Try get image from cache
     auto &image = ResourceCache::Get(index);
     if (image)
@@ -320,7 +403,7 @@ std::unique_ptr<Bitmap> SpriteCache::LoadSpriteNoCache(sprkey_t index)
 size_t SpriteCache::CalcSize(const std::unique_ptr<Bitmap> &item)
 {
     assert(item);
-    return item ? (item->GetWidth() * item->GetHeight() * item->GetBPP()) : 0u;
+    return item ? DynamicSpriteSet::CalcBitmapSize(*item) : 0u;
 }
 
 Bitmap *SpriteCache::LoadSprite(sprkey_t index, bool lock)
@@ -404,11 +487,12 @@ std::vector<std::pair<bool, BitmapData>> SpriteCache::PrepareSpriteData()
     std::vector<std::pair<bool, BitmapData>> sprites;
     for (size_t i = 0; i < _spriteData.size(); ++i)
     {
-        auto &image = ResourceCache::Get(static_cast<sprkey_t>(i));
+        const sprkey_t index = static_cast<sprkey_t>(i);
+        Bitmap *image = _spriteData[i].IsExternal() ? _dynamic->Get(index) : ResourceCache::Get(index).get();
         if (image)
         {
             // optionally convert a sprite's pixel data for the saving
-            _callbacks.PrewriteSprite(image.get());
+            _callbacks.PrewriteSprite(image);
             sprites.push_back(std::make_pair(true, image->GetBitmapData()));
         }
         else

@@ -119,6 +119,9 @@
     <ClCompile Include="..\..\Common\gfx\sprite_cache.cpp">
       <Filter>Source Files\gfx</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Common\gfx\dynamic_sprite_set.cpp">
+      <Filter>Source Files\gfx</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Common\game\view_def.cpp">
       <Filter>Source Files\game</Filter>
     </ClCompile>
@@ -623,6 +626,9 @@
       <Filter>Header Files\game</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Common\gfx\sprite_cache.h">
+      <Filter>Header Files\gfx</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Common\gfx\dynamic_sprite_set.h">
       <Filter>Header Files\gfx</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Common\game\view_def.h">

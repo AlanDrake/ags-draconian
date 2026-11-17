@@ -131,7 +131,6 @@ void Room::ResetPlayState()
 std::unique_ptr<MaskRouteFinder> room_pathfinder;
 RGB_MAP rgb_table; // for 256-col antialiasing
 int new_room_flags = 0;
-
 ScriptDrawingSurface *Room_GetDrawingSurfaceForBackground(int bg_index)
 {
     Game &game = Game::Current();

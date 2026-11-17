@@ -16,7 +16,8 @@
 // callbacks) as the engine uses it: game sprites load from the sprite file on
 // demand, the least recently used ones are evicted when the cache is full and
 // load again when needed, sprite 0 stays locked, precaching only loads, and
-// dynamic sprites are kept out of eviction and their slots reused.
+// dynamic sprites are kept out of eviction and their slots reused; they are
+// the current game's, apart from another game's attached in turn.
 // Common/test/spritecache_test.cpp covers the sprite file and the slots; the
 // texture cache on top (draw.cpp) needs an initialized graphics driver and is
 // not tested.
@@ -61,12 +62,15 @@ color_t SpriteColor(int index)
 // - game.BytesPerPixel: 32-bit, so the engine's sprite initialization keeps the sprites as they are
 // - EngineServices::GfxDriver: a software driver, not initialized: sprite initialization only asks it for the
 //   bitmap format it can use
+// - Game::Current(): a test may make a second game (SecondGame) the current one, with its sprite table and dynamic
+//   sprites attached to the cache; TearDown makes the first one current and attached again
 class EngineSpriteCache : public ::testing::Test
 {
 protected:
     void SetUp() override
     {
         EngineServices &services = EngineServices::Current();
+        _firstGame = &Game::Current();
         init_sprite_cache();
         Game::Current().MutableDef().BytesPerPixel = 4;
         _driver = std::make_unique<ALSW::SDLRendererGraphicsDriver>();
@@ -98,6 +102,8 @@ protected:
     void TearDown() override
     {
         EngineServices &services = EngineServices::Current();
+        Game::SetCurrent(_firstGame);
+        init_sprite_cache(); // the first game's table and set, if a test attached the second game's
         Game &game = Game::Current();
         services.Sprites.Reset();
         services.Sprites.SetMaxCacheSize(DEFAULTCACHESIZE_KB * 1024u);
@@ -115,6 +121,21 @@ protected:
 
     static void Use(int index) { ASSERT_NE(nullptr, EngineServices::Current().Sprites[index]); }
 
+    // A second game, made on first use, with a definition of its own (32-bit, as the first one's)
+    Game &SecondGame()
+    {
+        if (!_secondGame)
+        {
+            _secondDef.BytesPerPixel = 4;
+            _secondGame = std::make_unique<Game>(_secondDef);
+        }
+        return *_secondGame;
+    }
+
+    // The game current when the test started, whose sprite table and dynamic sprites the cache has
+    Game *_firstGame = nullptr;
+    GameDef _secondDef;
+    std::unique_ptr<Game> _secondGame;
     std::unique_ptr<ALSW::SDLRendererGraphicsDriver> _driver;
     std::vector<uint8_t> _spriteFile;
     size_t _oneSprite = 0u;
@@ -226,6 +247,71 @@ TEST_F(EngineSpriteCache, DynamicSpritesAreNotEvicted)
     EXPECT_FALSE(services.Sprites.DoesSpriteExist(slot));
     EXPECT_EQ(0u, services.Sprites.GetExternalSize());
     EXPECT_EQ(slot, add_dynamic_sprite(std::make_unique<Bitmap>(8, 8, 32)));
+    free_dynamic_sprite(slot);
+}
+
+// The dynamic sprites' bitmaps are the current game's (Game::DynamicSprites), read through the cache
+TEST_F(EngineSpriteCache, DynamicSpritesAreTheGamesSet)
+{
+    EngineServices &services = EngineServices::Current();
+    Game &game = Game::Current();
+    auto image = std::make_unique<Bitmap>(8, 8, 32);
+    Bitmap *image_ptr = image.get();
+    const int slot = add_dynamic_sprite(std::move(image));
+    ASSERT_GT(slot, 0);
+    EXPECT_EQ(image_ptr, game.DynamicSprites.Get(slot));
+    EXPECT_EQ(image_ptr, services.Sprites[slot]);
+    EXPECT_EQ(1u, game.DynamicSprites.GetCount());
+    EXPECT_EQ(game.DynamicSprites.GetMemorySize(), services.Sprites.GetExternalSize());
+
+    free_dynamic_sprite(slot);
+    EXPECT_FALSE(game.DynamicSprites.Has(slot));
+    EXPECT_EQ(0u, game.DynamicSprites.GetCount());
+}
+
+// A second game attached to the cache (SwitchGameSprites) makes dynamic sprites of its own, the same numbers included,
+// without freeing or replacing the first game's; once the first is attached again, its sprites read as they were
+TEST_F(EngineSpriteCache, SecondGamesDynamicSpritesLeaveTheFirstGamesAlone)
+{
+    EngineServices &services = EngineServices::Current();
+    Game &first = Game::Current();
+    auto image = std::make_unique<Bitmap>(8, 8, 32);
+    image->Clear(0xFF123456);
+    Bitmap *original = image.get();
+    const int slot = add_dynamic_sprite(std::move(image));
+    ASSERT_GT(slot, 0);
+
+    Game &second = SecondGame();
+    Game::SetCurrent(&second);
+    services.Sprites.SwitchGameSprites(&second.SpriteInfos, &second.DynamicSprites);
+    // the sprite file's sprites, with their sizes in the second game's table
+    EXPECT_TRUE(services.Sprites.IsAssetSprite(3));
+    ASSERT_GT(second.SpriteInfos.size(), 3u);
+    EXPECT_EQ(kSpriteSize, second.SpriteInfos[3].Width);
+    EXPECT_EQ(SpriteColor(3), static_cast<color_t>(services.Sprites[3]->GetPixel(1, 1)));
+    // the first game's slot is free here
+    EXPECT_FALSE(services.Sprites.DoesSpriteExist(slot));
+    const int second_slot = add_dynamic_sprite(std::make_unique<Bitmap>(16, 16, 32));
+    EXPECT_EQ(slot, second_slot);
+    EXPECT_EQ(second.DynamicSprites.Get(second_slot), services.Sprites[second_slot]);
+    EXPECT_EQ(16, second.SpriteInfos[second_slot].Width);
+    EXPECT_EQ(original, first.DynamicSprites.Get(slot));
+    EXPECT_EQ(8, first.SpriteInfos[slot].Width);
+    free_dynamic_sprite(second_slot);
+    EXPECT_EQ(original, first.DynamicSprites.Get(slot));
+    const int kept_slot = add_dynamic_sprite(std::make_unique<Bitmap>(4, 4, 32));
+    EXPECT_EQ(slot, kept_slot);
+
+    services.Sprites.SwitchGameSprites(&first.SpriteInfos, &first.DynamicSprites);
+    Game::SetCurrent(&first);
+    ASSERT_TRUE(services.Sprites.DoesSpriteExist(slot));
+    EXPECT_EQ(original, services.Sprites[slot]);
+    EXPECT_EQ(0xFF123456u, static_cast<color_t>(services.Sprites[slot]->GetPixel(2, 2)));
+    EXPECT_EQ(8, first.SpriteInfos[slot].Width);
+    EXPECT_EQ(static_cast<uint32_t>(SPF_DYNAMICALLOC), first.SpriteInfos[slot].Flags);
+    EXPECT_EQ(first.DynamicSprites.GetMemorySize(), services.Sprites.GetExternalSize());
+    // the second game keeps its own
+    EXPECT_EQ(4, second.DynamicSprites.Get(kept_slot)->GetWidth());
     free_dynamic_sprite(slot);
 }
 

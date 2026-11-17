@@ -12,6 +12,7 @@
 //
 //=============================================================================
 #include "game/game_struct_defines.h"
+#include "gfx/dynamic_sprite_set.h"
 #include "gfx/sprite_cache.h"
 #include "gtest/gtest.h"
 #include "util/memory_compat.h"
@@ -186,6 +187,311 @@ TEST(SpriteCache, SaveToFileAndInitBack)
     ASSERT_EQ(spr_infos[3].Height, 0);
     ASSERT_EQ(spr_infos[4].Height, 0);
     ASSERT_EQ(spr_infos[10].Height, 10);
+}
+
+// A sprite file made in memory, with sprites 1, 2 and 3 (slot 0 empty), each N x N for sprite N
+static std::vector<uint8_t> MakeSpriteFile()
+{
+    std::vector<uint8_t> storage;
+    SpriteCache source;
+    for (int i = 1; i <= 3; ++i)
+        source.SetSprite(i, std::make_unique<Bitmap>(i, i, 32));
+    SpriteFileIndex index;
+    source.SaveToFile(std::make_unique<Stream>(std::make_unique<VectorStream>(storage, kStream_Write)), 0,
+                      kSprCompress_None, index);
+    return storage;
+}
+
+// Takes slot 0, as the engine's sprite 0, which is the sprite file's: AddSprite on an empty cache would give slot 0
+static void ReserveSpriteZero(SpriteCache &sc)
+{
+    sc.SetEmptySprite(0, true);
+}
+
+TEST(DynamicSpriteSet, SetGetReplaceRemove)
+{
+    DynamicSpriteSet set;
+    EXPECT_EQ(nullptr, set.Get(5));
+    EXPECT_FALSE(set.Has(5));
+    EXPECT_EQ(0u, set.GetCount());
+    EXPECT_EQ(0u, set.GetMemorySize());
+
+    auto first = std::make_unique<Bitmap>(4, 4, 32);
+    Bitmap *first_ptr = first.get();
+    set.Set(5, std::move(first));
+    EXPECT_EQ(first_ptr, set.Get(5));
+    EXPECT_TRUE(set.Has(5));
+    EXPECT_EQ(1u, set.GetCount());
+    EXPECT_EQ(4u * 4u * 4u, set.GetMemorySize());
+
+    // a bitmap put in an occupied slot replaces the one there
+    auto second = std::make_unique<Bitmap>(2, 2, 32);
+    Bitmap *second_ptr = second.get();
+    set.Set(5, std::move(second));
+    EXPECT_EQ(second_ptr, set.Get(5));
+    EXPECT_EQ(1u, set.GetCount());
+    EXPECT_EQ(2u * 2u * 4u, set.GetMemorySize());
+
+    set.Set(7, std::make_unique<Bitmap>(3, 3, 32));
+    size_t slots = 0;
+    set.ForEachSlot(
+        [&slots](sprkey_t index, Bitmap *bitmap)
+        {
+            EXPECT_TRUE(index == 5 || index == 7);
+            EXPECT_NE(nullptr, bitmap);
+            slots++;
+        });
+    EXPECT_EQ(2u, slots);
+
+    std::unique_ptr<Bitmap> removed = set.Remove(5);
+    EXPECT_EQ(second_ptr, removed.get());
+    EXPECT_FALSE(set.Has(5));
+    EXPECT_EQ(nullptr, set.Remove(5).get());
+    EXPECT_EQ(3u * 3u * 4u, set.GetMemorySize());
+
+    // a null bitmap empties the slot
+    set.Set(7, nullptr);
+    EXPECT_FALSE(set.Has(7));
+    EXPECT_EQ(0u, set.GetMemorySize());
+
+    set.Set(1, std::make_unique<Bitmap>(1, 1, 32));
+    set.Clear();
+    EXPECT_EQ(0u, set.GetCount());
+    EXPECT_EQ(0u, set.GetMemorySize());
+}
+
+TEST(DynamicSpriteSet, SwapExchangesTheBitmaps)
+{
+    DynamicSpriteSet one;
+    DynamicSpriteSet other;
+    one.Set(1, std::make_unique<Bitmap>(4, 4, 32));
+    other.Set(2, std::make_unique<Bitmap>(2, 2, 32));
+    other.Set(3, std::make_unique<Bitmap>(2, 2, 32));
+    Bitmap *bitmap1 = one.Get(1);
+    Bitmap *bitmap2 = other.Get(2);
+
+    one.Swap(other);
+    EXPECT_EQ(2u, one.GetCount());
+    EXPECT_EQ(bitmap2, one.Get(2));
+    EXPECT_EQ(2u * 2u * 4u * 2u, one.GetMemorySize());
+    EXPECT_EQ(1u, other.GetCount());
+    EXPECT_EQ(bitmap1, other.Get(1));
+    EXPECT_EQ(4u * 4u * 4u, other.GetMemorySize());
+}
+
+TEST(SpriteCache, DynamicSpritesAreInTheAttachedSet)
+{
+    std::vector<SpriteInfo> spr_infos;
+    DynamicSpriteSet set;
+    SpriteCache sc;
+    sc.SetSpriteInfos(&spr_infos);
+    sc.SetDynamicSprites(&set);
+    ReserveSpriteZero(sc);
+
+    const sprkey_t index = sc.AddSprite(std::make_unique<Bitmap>(4, 4, 32), SPF_DYNAMICALLOC);
+    ASSERT_EQ(1, index);
+    ASSERT_TRUE(set.Has(index));
+    EXPECT_EQ(set.Get(index), sc[index]);
+    EXPECT_TRUE(sc.DoesSpriteExist(index));
+    EXPECT_TRUE(sc.IsSpriteLoaded(index));
+    EXPECT_FALSE(sc.IsAssetSprite(index));
+    EXPECT_FALSE(sc.IsAssetUnloaded(index));
+    EXPECT_EQ(index, sc.GetTopmostSprite());
+    EXPECT_EQ(4, spr_infos[index].Width);
+    EXPECT_EQ(static_cast<uint32_t>(SPF_DYNAMICALLOC), spr_infos[index].Flags);
+    // dynamic sprites are not in the cache's own size
+    EXPECT_EQ(0u, sc.GetCacheSize());
+    EXPECT_EQ(set.GetMemorySize(), sc.GetExternalSize());
+    EXPECT_EQ(4u * 4u * 4u, sc.GetExternalSize());
+
+    // SetSprite replaces the bitmap in the set
+    ASSERT_TRUE(sc.SetSprite(3, std::make_unique<Bitmap>(2, 2, 32)));
+    ASSERT_TRUE(sc.SetSprite(3, std::make_unique<Bitmap>(3, 3, 32)));
+    EXPECT_EQ(2u, set.GetCount());
+    EXPECT_EQ(3, sc[3]->GetWidth());
+    EXPECT_EQ(3, sc.GetTopmostSprite());
+
+    // RemoveSprite takes the bitmap out of the set, DeleteSprite frees it; the freed slot is taken again
+    std::unique_ptr<Bitmap> removed = sc.RemoveSprite(3);
+    ASSERT_NE(nullptr, removed.get());
+    EXPECT_EQ(3, removed->GetWidth());
+    EXPECT_FALSE(set.Has(3));
+    EXPECT_EQ(index, sc.GetTopmostSprite());
+    sc.DeleteSprite(index);
+    EXPECT_FALSE(set.Has(index));
+    EXPECT_FALSE(sc.DoesSpriteExist(index));
+    EXPECT_FALSE(sc.IsSpriteLoaded(index));
+    EXPECT_EQ(0u, sc.GetExternalSize());
+    EXPECT_EQ(index, sc.AddSprite(std::make_unique<Bitmap>(1, 1, 32)));
+    EXPECT_TRUE(set.Has(index));
+}
+
+TEST(SpriteCache, DynamicSpriteIsKeptWithNoCacheSize)
+{
+    SpriteCache sc;
+    ReserveSpriteZero(sc);
+    sc.SetMaxCacheSize(0u);
+    auto image = std::make_unique<Bitmap>(4, 4, 32);
+    Bitmap *image_ptr = image.get();
+    const sprkey_t index = sc.AddSprite(std::move(image));
+    ASSERT_GT(index, 0);
+    EXPECT_EQ(image_ptr, sc[index]);
+    EXPECT_TRUE(sc.IsSpriteLoaded(index));
+    EXPECT_EQ(4u * 4u * 4u, sc.GetExternalSize());
+}
+
+TEST(SpriteCache, ResetEmptiesTheAttachedSet)
+{
+    DynamicSpriteSet set;
+    SpriteCache sc;
+    sc.SetDynamicSprites(&set);
+    sc.AddSprite(std::make_unique<Bitmap>(4, 4, 32));
+    sc.AddSprite(std::make_unique<Bitmap>(4, 4, 32));
+    ASSERT_EQ(2u, set.GetCount());
+    sc.Reset();
+    EXPECT_EQ(0u, set.GetCount());
+    EXPECT_EQ(0u, sc.GetExternalSize());
+    EXPECT_EQ(-1, sc.GetTopmostSprite());
+}
+
+// Two games' dynamic sprites, each in its own table and set, attached in turn: the slots of the set detached are free
+// while the other is attached, and its bitmaps and infos are left as they were
+TEST(SpriteCache, SwitchingTheDynamicSetKeepsTheDetachedSprites)
+{
+    std::vector<SpriteInfo> infos_a;
+    std::vector<SpriteInfo> infos_b;
+    DynamicSpriteSet set_a;
+    DynamicSpriteSet set_b;
+    SpriteCache sc;
+    sc.SwitchGameSprites(&infos_a, &set_a);
+    ReserveSpriteZero(sc);
+    ASSERT_EQ(1, sc.AddSprite(std::make_unique<Bitmap>(1, 1, 32), SPF_DYNAMICALLOC));
+    ASSERT_EQ(2, sc.AddSprite(std::make_unique<Bitmap>(2, 2, 32), SPF_DYNAMICALLOC));
+    Bitmap *bitmap_a1 = sc[1];
+    Bitmap *bitmap_a2 = sc[2];
+    const std::vector<SpriteInfo> infos_a_before = infos_a;
+
+    sc.SwitchGameSprites(&infos_b, &set_b);
+    EXPECT_FALSE(sc.DoesSpriteExist(1));
+    EXPECT_FALSE(sc.DoesSpriteExist(2));
+    EXPECT_TRUE(sc.DoesSpriteExist(0));
+    EXPECT_EQ(0, sc.GetTopmostSprite());
+    EXPECT_EQ(0u, sc.GetExternalSize());
+    // the same number, free in this game
+    ASSERT_EQ(1, sc.AddSprite(std::make_unique<Bitmap>(5, 5, 32), SPF_DYNAMICALLOC));
+    EXPECT_NE(bitmap_a1, sc[1]);
+    EXPECT_EQ(5, sc[1]->GetWidth());
+    EXPECT_EQ(5, infos_b[1].Width);
+    sc.DeleteSprite(1);
+    ASSERT_EQ(1, sc.AddSprite(std::make_unique<Bitmap>(6, 6, 32), SPF_DYNAMICALLOC));
+    EXPECT_EQ(bitmap_a1, set_a.Get(1));
+    EXPECT_EQ(bitmap_a2, set_a.Get(2));
+    ASSERT_EQ(infos_a_before.size(), infos_a.size());
+    for (size_t i = 0; i < infos_a.size(); ++i)
+    {
+        EXPECT_EQ(infos_a_before[i].Width, infos_a[i].Width) << "sprite " << i;
+        EXPECT_EQ(infos_a_before[i].Height, infos_a[i].Height) << "sprite " << i;
+        EXPECT_EQ(infos_a_before[i].Flags, infos_a[i].Flags) << "sprite " << i;
+    }
+
+    sc.SwitchGameSprites(&infos_a, &set_a);
+    EXPECT_EQ(bitmap_a1, sc[1]);
+    EXPECT_EQ(bitmap_a2, sc[2]);
+    EXPECT_EQ(Size(1, 1), sc.GetSpriteResolution(1));
+    EXPECT_EQ(2, sc.GetTopmostSprite());
+    EXPECT_EQ(set_a.GetMemorySize(), sc.GetExternalSize());
+    EXPECT_EQ(6, set_b.Get(1)->GetWidth());
+    EXPECT_EQ(6, infos_b[1].Width);
+
+    // SetDynamicSprites alone does the same for the bitmaps
+    sc.SetDynamicSprites(&set_b);
+    EXPECT_TRUE(sc.DoesSpriteExist(1));
+    EXPECT_FALSE(sc.DoesSpriteExist(2));
+    EXPECT_EQ(set_b.Get(1), sc[1]);
+    sc.SetDynamicSprites(&set_a);
+    EXPECT_EQ(bitmap_a2, sc[2]);
+}
+
+// The contents of the attached set exchanged with another set's: attaching it again makes the cache follow them
+TEST(SpriteCache, AttachingTheSetAgainFollowsItsContents)
+{
+    DynamicSpriteSet set;
+    DynamicSpriteSet other;
+    SpriteCache sc;
+    sc.SetDynamicSprites(&set);
+    ReserveSpriteZero(sc);
+    ASSERT_EQ(1, sc.AddSprite(std::make_unique<Bitmap>(1, 1, 32)));
+    ASSERT_EQ(2, sc.AddSprite(std::make_unique<Bitmap>(2, 2, 32)));
+    other.Set(5, std::make_unique<Bitmap>(5, 5, 32));
+    Bitmap *bitmap5 = other.Get(5);
+    Bitmap *bitmap1 = set.Get(1);
+
+    set.Swap(other);
+    sc.SetDynamicSprites(&set);
+    EXPECT_FALSE(sc.DoesSpriteExist(1));
+    EXPECT_FALSE(sc.DoesSpriteExist(2));
+    EXPECT_TRUE(sc.DoesSpriteExist(5));
+    EXPECT_EQ(bitmap5, sc[5]);
+    EXPECT_EQ(5, sc.GetTopmostSprite());
+    EXPECT_EQ(set.GetMemorySize(), sc.GetExternalSize());
+    EXPECT_GE(sc.GetSpriteSlotCount(), 6u);
+    // the slots freed are taken again first
+    EXPECT_EQ(1, sc.AddSprite(std::make_unique<Bitmap>(3, 3, 32)));
+
+    sc.DeleteSprite(1);
+    set.Swap(other);
+    sc.SetDynamicSprites(&set);
+    EXPECT_EQ(bitmap1, sc[1]);
+    EXPECT_TRUE(sc.DoesSpriteExist(2));
+    EXPECT_FALSE(sc.DoesSpriteExist(5));
+    EXPECT_EQ(2, sc.GetTopmostSprite());
+}
+
+// The cache writes the sprite file's sprites' infos into the table attached when it opens the file: another game's
+// table attached later gets them from the table attached until then
+TEST(SpriteCache, SwitchGameSpritesCarriesTheAssetInfos)
+{
+    std::vector<uint8_t> storage = MakeSpriteFile();
+    std::vector<SpriteInfo> infos_a;
+    DynamicSpriteSet set_a;
+    SpriteCache sc;
+    sc.SwitchGameSprites(&infos_a, &set_a);
+    HError err = sc.InitFile(std::make_unique<Stream>(std::make_unique<VectorStream>(storage)), nullptr);
+    ASSERT_TRUE(err);
+    ASSERT_EQ(4u, infos_a.size());
+    ASSERT_EQ(3, infos_a[3].Width);
+    ASSERT_EQ(4, sc.AddSprite(std::make_unique<Bitmap>(8, 8, 32), SPF_DYNAMICALLOC));
+
+    // the other game: a table that has a dynamic sprite of its own at slot 5, and an info past the cache's slots
+    std::vector<SpriteInfo> infos_b(7);
+    infos_b[5] = SpriteInfo(7, 7, 32, SPF_DYNAMICALLOC);
+    infos_b[6] = SpriteInfo(9, 9, 32, 0u);
+    DynamicSpriteSet set_b;
+    set_b.Set(5, std::make_unique<Bitmap>(7, 7, 32));
+    sc.SwitchGameSprites(&infos_b, &set_b);
+    ASSERT_EQ(7u, infos_b.size());
+    for (int i = 1; i <= 3; ++i)
+    {
+        EXPECT_EQ(i, infos_b[i].Width) << "sprite " << i;
+        EXPECT_EQ(i, infos_b[i].Height) << "sprite " << i;
+        EXPECT_EQ(Size(i, i), sc.GetSpriteResolution(i)) << "sprite " << i;
+        EXPECT_TRUE(sc.IsAssetSprite(i)) << "sprite " << i;
+    }
+    // the first game's dynamic sprite is not carried
+    EXPECT_FALSE(infos_b[4].IsValid());
+    EXPECT_FALSE(sc.DoesSpriteExist(4));
+    EXPECT_EQ(7, infos_b[5].Width);
+    EXPECT_EQ(Size(7, 7), sc.GetSpriteResolution(5));
+    EXPECT_EQ(set_b.Get(5), sc[5]);
+    EXPECT_EQ(9, infos_b[6].Width);
+    EXPECT_EQ(3, sc[3]->GetWidth());
+
+    // and back: the first table keeps its dynamic sprite's info
+    sc.SwitchGameSprites(&infos_a, &set_a);
+    EXPECT_EQ(8, infos_a[4].Width);
+    EXPECT_EQ(Size(8, 8), sc.GetSpriteResolution(4));
+    EXPECT_EQ(Size(3, 3), sc.GetSpriteResolution(3));
+    EXPECT_FALSE(sc.DoesSpriteExist(5));
 }
 
 TEST(SpriteCache, SaveToFileUsingInputFile)

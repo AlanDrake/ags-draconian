@@ -2877,7 +2877,8 @@ TEST_F(GameEntities, DynamicSpritesComeBackFromASaveIntoTheLiveTable)
 }
 
 // After unload_game and a second start the live sprite table is the definition's again, with the sprite file's sizes:
-// nothing is left of the first game's dynamic sprite, deleted sprite and acquired surface's flag
+// nothing is left of the first game's dynamic sprite (its bitmap in Game::DynamicSprites included), deleted sprite,
+// acquired surface and surface's flag
 TEST_F(GameEntities, SecondStartTakesTheSpriteTableAgain)
 {
     Game &game = Game::Current();
@@ -2888,11 +2889,15 @@ TEST_F(GameEntities, SecondStartTakesTheSpriteTableAgain)
     attach_dynsprite_surface(slot, 0);
     detach_dynsprite_surface(slot); // forgets the surface, keeps the flag
     ASSERT_NE(0u, game.SpriteInfos[slot].Flags & SPF_SURFACEACQUIRED);
+    attach_dynsprite_surface(slot, 0); // a surface acquired again, which unload_game forgets
+    ASSERT_EQ(1u, game.DynamicSprites.GetCount());
     EngineServices::Current().Sprites.DeleteSprite(kKeepDepthSprite);
 
     unload_game();
     EXPECT_TRUE(game.SpriteInfos.empty());
     EXPECT_TRUE(game_def.SpriteInfos.empty());
+    EXPECT_EQ(0u, game.DynamicSprites.GetCount());
+    EXPECT_TRUE(game.DynamicSpriteSurfaces.empty());
 
     StartWithSpriteFile();
     ExpectSpritesStartedWithTheFile();

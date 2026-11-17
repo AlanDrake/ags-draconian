@@ -311,6 +311,7 @@ if(AGS_TESTS)
       ../Common/game/dialog_def.cpp # needed by data_file_writer_test
       ../Common/util/common.cpp # needed by GUI readers in data_file_writer_test
       ../Common/gfx/sprite_cache.cpp # needed by GUI readers in data_file_writer_test
+      ../Common/gfx/dynamic_sprite_set.cpp # needed by sprite_cache.cpp
       ../Common/data/assetmanager.cpp # needed by Common font renderers
       ../Common/data/data_helpers.cpp
       ../Common/font/fonts.cpp # needed by GUI readers in data_file_writer_test

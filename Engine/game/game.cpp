@@ -145,7 +145,9 @@ void init_sprite_cache()
 {
     const SpriteCache::Callbacks callbacks = {nullptr, initialize_sprite, post_init_sprite, nullptr};
     SpriteCache &sprites = EngineServices::Current().Sprites;
-    sprites.SetSpriteInfos(&Game::Current().SpriteInfos);
+    Game &game = Game::Current();
+    sprites.SetSpriteInfos(&game.SpriteInfos);
+    sprites.SetDynamicSprites(&game.DynamicSprites);
     sprites.SetCallbacks(callbacks);
 }
 
@@ -655,10 +657,12 @@ void unload_game()
     game.Viewports = GameViewports();
     // the room's members that were fields of the game state were reset with it
     Room::Current().ResetPlayState();
-    // the live sprite table is cleared with the definition's here, not with the other live lists above: the overlays
-    // and the drawing data freed above free their dynamic sprites, which reads it. The sprite cache stays attached to
-    // it (the vector object lives as long as the Game); the cache's own data is reset below.
+    // the live sprite table and the dynamic sprites are cleared with the definition's table here, not with the other
+    // live lists above: the overlays and the drawing data freed above free their dynamic sprites, which reads them. The
+    // sprite cache stays attached to them (they live as long as the Game); the cache's own data is reset below.
     game.SpriteInfos.clear();
+    game.DynamicSprites.Clear();
+    game.DynamicSpriteSurfaces.clear();
     game.MutableDef() = GameDef();
 
     // Reset all resource caches

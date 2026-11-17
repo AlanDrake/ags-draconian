@@ -101,7 +101,7 @@ public:
     // The managed handles of the drawing surfaces that the script holds on the backgrounds, by frame (sized to the
     // room's frames when it is loaded), and on the masks, by RoomAreaMask; 0 for none. Set while a surface is open
     // (attach_room_bg_surface...), cleared when it is released or the room is left (detach_room_bg_surfaces).
-    // TODO: find a way to merge these with DynamicSpriteDSRef
+    // TODO: find a way to merge these with Game::DynamicSpriteSurfaces
     std::vector<int> BgSurfaceHandles;
     int MaskSurfaceHandles[kNumRoomAreaTypes]{};
 
