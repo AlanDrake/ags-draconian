@@ -102,11 +102,11 @@ void RoomObject::UpdateCyclingView(Game &game, int ref_id)
         return;
     if (IsMoving())
     {
-        MoveList &mlist = *get_movelist(MoveListID);
+        MoveList &mlist = *get_movelist(game, MoveListID);
         // If we support smooth walk, then keep moving even across multiple stages,
         // until all the "current move" is not depleted OR until we have to turn.
         for (MoveResult mresult = kMoveResult_Continue;
-             ((mresult = do_movelist_move(MoveListID, X, Y, mresult == kMoveResult_Continue)) ==
+             ((mresult = do_movelist_move(game, MoveListID, X, Y, mresult == kMoveResult_Continue)) ==
               kMoveResult_NextStage) &&
              !Math::IsFloatZero(mlist.onpart);)
         {

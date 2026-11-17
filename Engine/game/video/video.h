@@ -54,6 +54,9 @@
 //=============================================================================
 #pragma once
 
+#include <memory>
+#include <unordered_map>
+
 #include "gfx/bitmap.h"
 #include "media/audio/audiodefines.h"
 #include "util/error.h"
@@ -183,6 +186,14 @@ private:
     bool _paramsChanged = false;
 };
 
+// The non-blocking videos of a game (Game::Videos)
+struct VideoState
+{
+    // The video controls by video ID (which is the video core's slot)
+    std::unordered_map<int, std::unique_ptr<VideoControl>> Controls;
+};
+
+// The functions below work on the current game's videos.
 // open_video starts video and returns a VideoControl object
 // associated with it.
 AGS::Common::HError open_video(const char *name, int video_flags, int &video_id);

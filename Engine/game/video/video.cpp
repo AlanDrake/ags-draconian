@@ -666,21 +666,19 @@ bool VideoControl::Update()
 }
 
 
-// map video ID (matching video core handle) to VideoControl object
-std::unordered_map<int, std::unique_ptr<VideoControl>> gl_VideoObjects;
-
 HError open_video(const char *name, int video_flags, int &video_id)
 {
+    Game &game = Game::Current();
     std::unique_ptr<Stream> video_stream(EngineServices::Current().Assets->OpenAsset(name));
     if (!video_stream)
         return new Error(String::FromFormat("Failed to open file: %s", name));
 
-    if (gl_VideoObjects.empty())
+    if (game.Videos.Controls.empty())
         video_core_init(); // start the thread
 
     VideoInitParams params;
     params.Flags = static_cast<VideoFlags>(video_flags);
-    params.TargetColorDepth = Game::Current().Def().GetColorDepth();
+    params.TargetColorDepth = game.Def().GetColorDepth();
     int video_slot = video_core_slot_init(std::move(video_stream), name, Path::GetFileExtension(name), params);
     if (video_slot < 0) // FIXME: return errors from slot_init?
         return new Error(String::FromFormat("Failed to initialize video player for %s", name));
@@ -697,7 +695,7 @@ HError open_video(const char *name, int video_flags, int &video_id)
         return new Error("No free sprite slot to render video to");
 
     auto video_ctrl = std::make_unique<VideoControl>(video_slot, sprite_slot);
-    gl_VideoObjects[video_slot] = std::move(video_ctrl);
+    game.Videos.Controls[video_slot] = std::move(video_ctrl);
 
     // NOTE: we do not start playback right away,
     // but do so during the synchronization step (see sync_video_playback).
@@ -708,30 +706,33 @@ HError open_video(const char *name, int video_flags, int &video_id)
 
 VideoControl *get_video_control(int video_id)
 {
-    auto it = gl_VideoObjects.find(video_id);
-    if (it == gl_VideoObjects.end())
+    auto &controls = Game::Current().Videos.Controls;
+    auto it = controls.find(video_id);
+    if (it == controls.end())
         return nullptr;
     return it->second.get();
 }
 
 void video_stop(int video_id)
 {
-    auto it = gl_VideoObjects.find(video_id);
-    if (it == gl_VideoObjects.end())
+    auto &controls = Game::Current().Videos.Controls;
+    auto it = controls.find(video_id);
+    if (it == controls.end())
         return; // wrong index
 
     int video_slot = it->first;
     video_core_slot_stop(video_slot);
     free_dynamic_sprite(it->second->GetSpriteID());
-    gl_VideoObjects.erase(video_slot);
+    controls.erase(video_slot);
 
-    if (gl_VideoObjects.empty())
+    if (controls.empty())
         video_core_shutdown(); // stop the thread to avoid redundant processing
 }
 
 void sync_video_playback()
 {
-    for (auto &obj : gl_VideoObjects)
+    Game &game = Game::Current();
+    for (auto &obj : game.Videos.Controls)
     {
         VideoControl *video_ctrl = obj.second.get();
         video_ctrl->Update();
@@ -749,7 +750,7 @@ void video_shutdown()
 {
     video_single_stop();
     video_core_shutdown();
-    gl_VideoObjects.clear();
+    Game::Current().Videos.Controls.clear();
 }
 
 #else // AGS_NO_VIDEO_PLAYER
@@ -785,6 +786,8 @@ void sync_video_playback() {}
 void update_video_system_on_game_loop() {}
 void video_shutdown() {}
 
+// Game::Videos holds VideoControl objects (none in this build), so the class needs its destructor
+VideoControl::~VideoControl() = default;
 void VideoControl::SetScriptHandle(int) {}
 bool VideoControl::Play()
 {

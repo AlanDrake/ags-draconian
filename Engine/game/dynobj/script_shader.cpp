@@ -13,6 +13,7 @@
 //=============================================================================
 #include "game/dynobj/script_shader.h"
 
+#include "game/game_context.h"
 #include "game/render/draw.h"
 #include "gfx/graphicsdriver.h"
 #include "script/dynobj/dynobj_manager.h"
@@ -30,12 +31,6 @@ using namespace AGS::Engine;
 const char *ScriptShaderProgram::TypeID = "ShaderProgram";
 const char *ScriptShaderInstance::TypeID = "ShaderInstance";
 
-uint32_t ScriptShaderProgram::_nextShaderIndex = ScriptShaderProgram::NullShaderID + 1u;
-std::queue<uint32_t> ScriptShaderProgram::_freeShaderIndexes;
-std::unordered_set<String> ScriptShaderProgram::_registeredNames;
-uint32_t ScriptShaderProgram::_nextInstanceIndex = ScriptShaderInstance::NullInstanceID + 1u;
-std::queue<uint32_t> ScriptShaderProgram::_freeInstanceIndexes;
-
 ScriptShaderProgram::ScriptShaderProgram(const String &filename) : _filename(filename)
 {
     _name = MakeName(filename);
@@ -44,28 +39,30 @@ ScriptShaderProgram::ScriptShaderProgram(const String &filename) : _filename(fil
 
 /*static */ uint32_t ScriptShaderProgram::GetFreeIndex()
 {
-    if (_freeShaderIndexes.size() > 0)
+    ScriptShaderRegistry &registry = Game::Current().ShaderRegistry;
+    if (!registry.FreeShaderIndexes.empty())
     {
-        uint32_t index = _freeShaderIndexes.front();
-        _freeShaderIndexes.pop();
+        uint32_t index = registry.FreeShaderIndexes.front();
+        registry.FreeShaderIndexes.pop();
         return index;
     }
     else
     {
-        return _nextShaderIndex++;
+        return registry.NextShaderIndex++;
     }
 }
 
 /*static*/ String ScriptShaderProgram::MakeName(const String &filepath)
 {
+    const std::unordered_set<String> &registered_names = Game::Current().ShaderRegistry.RegisteredNames;
     String namebase = Path::GetFilenameNoExt(filepath);
     String usename = namebase;
-    if (_registeredNames.count(namebase) > 0)
+    if (registered_names.count(namebase) > 0)
     {
         for (uint32_t i = 0; i < UINT32_MAX; ++i)
         {
             String tryname = String::FromFormat("%s#%u", namebase.GetCStr(), i);
-            if (_registeredNames.count(tryname) == 0)
+            if (registered_names.count(tryname) == 0)
             {
                 usename = tryname;
                 break;
@@ -77,11 +74,7 @@ ScriptShaderProgram::ScriptShaderProgram(const String &filename) : _filename(fil
 
 /*static */ void ScriptShaderProgram::ResetFreeIndexes()
 {
-    _nextShaderIndex = ScriptShaderProgram::NullShaderID + 1u;
-    _freeShaderIndexes = std::queue<uint32_t>();
-    _registeredNames = {};
-    _nextInstanceIndex = ScriptShaderInstance::NullInstanceID + 1u;
-    _freeInstanceIndexes = std::queue<uint32_t>();
+    Game::Current().ShaderRegistry = ScriptShaderRegistry();
 }
 
 ScriptShaderInstance *ScriptShaderProgram::GetDefaultInstance() const
@@ -99,21 +92,22 @@ void ScriptShaderProgram::SetDefaultShaderInstance(ScriptShaderInstance *shader_
 
 uint32_t ScriptShaderProgram::GetFreeInstanceIndex()
 {
-    if (_freeInstanceIndexes.size() > 0)
+    ScriptShaderRegistry &registry = Game::Current().ShaderRegistry;
+    if (!registry.FreeInstanceIndexes.empty())
     {
-        uint32_t index = _freeInstanceIndexes.front();
-        _freeInstanceIndexes.pop();
+        uint32_t index = registry.FreeInstanceIndexes.front();
+        registry.FreeInstanceIndexes.pop();
         return index;
     }
     else
     {
-        return _nextInstanceIndex++;
+        return registry.NextInstanceIndex++;
     }
 }
 
 void ScriptShaderProgram::ReleaseInstanceIndex(uint32_t shinst_id)
 {
-    _freeInstanceIndexes.push(shinst_id);
+    Game::Current().ShaderRegistry.FreeInstanceIndexes.push(shinst_id);
 }
 
 const String ScriptShaderProgram::GetConstantName(uint32_t index)
@@ -145,8 +139,9 @@ int ScriptShaderProgram::Dispose(void *address, bool force)
     if (_defaultInstanceHandle > 0)
         ccReleaseObjectReference(_defaultInstanceHandle);
 
-    _freeShaderIndexes.push(_id);
-    _registeredNames.erase(_name);
+    ScriptShaderRegistry &registry = Game::Current().ShaderRegistry;
+    registry.FreeShaderIndexes.push(_id);
+    registry.RegisteredNames.erase(_name);
     // NOTE: we probably should not delete actual shader program here,
     // as loaded & compiled shaders may be reused later.
     delete this;
@@ -175,15 +170,16 @@ void ScriptShaderProgram::Unserialize(int index, Stream *in, size_t data_sz)
     ccRegisterUnserializedObject(index, this, this);
 
     // Adjust free indexes
-    if (_id < _nextShaderIndex)
+    ScriptShaderRegistry &registry = Game::Current().ShaderRegistry;
+    if (_id < registry.NextShaderIndex)
     {
-        StlUtil::EraseFromQueue(_freeShaderIndexes, _id);
+        StlUtil::EraseFromQueue(registry.FreeShaderIndexes, _id);
     }
-    else if (_id >= _nextShaderIndex)
+    else if (_id >= registry.NextShaderIndex)
     {
-        _nextShaderIndex = _id + 1u;
-        for (uint32_t i = _id + 1u; i < _nextShaderIndex; ++i)
-            _freeShaderIndexes.push(i);
+        registry.NextShaderIndex = _id + 1u;
+        for (uint32_t i = _id + 1u; i < registry.NextShaderIndex; ++i)
+            registry.FreeShaderIndexes.push(i);
     }
 }
 
@@ -296,16 +292,16 @@ void ScriptShaderInstance::Unserialize(int index, Stream *in, size_t data_sz)
     ccRegisterUnserializedObject(index, this, this);
 
     // Adjust free indexes
-    auto &freeIndexes = ScriptShaderProgram::_freeInstanceIndexes;
-    if (_id < ScriptShaderProgram::_nextInstanceIndex)
+    ScriptShaderRegistry &registry = Game::Current().ShaderRegistry;
+    if (_id < registry.NextInstanceIndex)
     {
-        StlUtil::EraseFromQueue(freeIndexes, _id);
+        StlUtil::EraseFromQueue(registry.FreeInstanceIndexes, _id);
     }
-    else if (_id >= ScriptShaderProgram::_nextInstanceIndex)
+    else if (_id >= registry.NextInstanceIndex)
     {
-        ScriptShaderProgram::_nextInstanceIndex = _id + 1u;
-        for (uint32_t i = _id + 1u; i < ScriptShaderProgram::_nextInstanceIndex; ++i)
-            freeIndexes.push(i);
+        registry.NextInstanceIndex = _id + 1u;
+        for (uint32_t i = _id + 1u; i < registry.NextInstanceIndex; ++i)
+            registry.FreeInstanceIndexes.push(i);
     }
 }
 

@@ -85,7 +85,6 @@ Engine/platform/windows/setup/winsetup.cpp	Engine/main/config.h
 Engine/platform/windows/win_ex_handling.cpp	Engine/game/game.h
 Engine/script/dynobj/cc_dynamic_array.cpp	Engine/game/dynobj/script_string.h
 Engine/script/dynobj/cc_dynamic_array.h	Engine/game/dynobj/script_string.h
-Engine/script/dynobj/dynobj_manager.cpp	Engine/game/dynobj/script_shader.h
 Engine/script/scriptexecutor.cpp	Engine/device/sys_events.h
 Engine/util/timer.cpp	Engine/device/sys_events.h
 Engine/util/timer.cpp	Engine/media/audio/audio_core.h

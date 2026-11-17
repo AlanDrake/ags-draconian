@@ -16,6 +16,7 @@
 #include <memory>
 #include <vector>
 
+#include "game/common_defines.h"
 #include "game/dynobj/script_mouse.h"
 #include "game/dynobj/script_objects.h"
 #include "game/dynobj/script_system.h"
@@ -30,11 +31,17 @@ class AudioClip;
 class Character;
 class Dialog;
 class InventoryItem;
+class RoomState;
 struct AGSEvent;
+struct AnimatingGUIButton;
 struct AudioClipTypeDef;
 struct MouseCursorDef;
+struct MoveListState;
+struct OverlayState;
+struct ScriptShaderRegistry;
 struct ScriptState;
 struct SpeechLipSyncLine;
+struct VideoState;
 struct ViewDef;
 // The engine's live entity types; aliases of their definitions until they hold more (PLAN.md 5.1a step 3), as their
 // module headers declare them
@@ -176,6 +183,13 @@ struct ScriptHandles
     std::vector<int> InvItems;
     std::vector<int> Dialogs;
     std::vector<std::vector<int>> GuiControls;
+    // The audio clips' script objects, by clip index; the script imports the named clips by the elements' addresses
+    std::vector<int> AudioClips;
+    // The script objects of the joysticks, by device index (game/input/joystick.cpp), and of the touch pointers, by
+    // pointer id (game/input/touch.cpp): created when the script first asks for one, 0 until then. The devices are the
+    // process's; these lists grow as the script asks for devices, and a joystick's element goes when it disconnects.
+    std::vector<int> Joysticks;
+    std::vector<int> TouchPointers;
 };
 
 // The game events waiting to be run and the state of the room transition's script events (game/event.cpp)
@@ -210,8 +224,13 @@ class Game
 {
     // The definition the game is played from; outlives the Game
     GameDef *_def;
-    // Owns Scripts; declared before it, so that it exists when Scripts is bound to it
+    // Own Scripts, Overlays, MoveLists, ShaderRegistry and Videos; declared before them, so that each exists when its
+    // reference is bound to it
     std::unique_ptr<ScriptState> _scripts;
+    std::unique_ptr<OverlayState> _overlays;
+    std::unique_ptr<MoveListState> _moveLists;
+    std::unique_ptr<ScriptShaderRegistry> _shaderRegistry;
+    std::unique_ptr<VideoState> _videos;
 
 public:
     // A game played from the definition; the definition outlives it and is not owned
@@ -376,6 +395,21 @@ public:
     std::unique_ptr<AGS::Common::Bitmap> DynamicSurfaces[MAX_DYNAMIC_SURFACES];
     // The picture of the game frame taken before leaving a room, for the transitions that need the old room's image.
     std::unique_ptr<AGS::Common::Bitmap> SavedViewportBitmap;
+
+    // The states of the rooms by room number, which a room keeps between visits and a save holds; created at the first
+    // visit (GetRoomState), nullptr for a room not visited. A room numbered MAX_ROOMS or above has none: it uses
+    // Room::TempState.
+    std::unique_ptr<RoomState> RoomStates[MAX_ROOMS];
+    // The overlays and their animations (game/render/overlay.h)
+    OverlayState &Overlays;
+    // The move lists of the moving characters and room objects (game/world/move_list.h)
+    MoveListState &MoveLists;
+    // The animations of the GUI buttons, in the order they started (game/ui/button.cpp)
+    std::vector<AnimatingGUIButton> ButtonAnimations;
+    // The numbers and names that the script shaders and their instances take (game/dynobj/script_shader.h)
+    ScriptShaderRegistry &ShaderRegistry;
+    // The non-blocking videos (game/video/video.h)
+    VideoState &Videos;
 
 private:
     static Game *_current;

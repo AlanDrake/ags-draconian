@@ -74,6 +74,9 @@
 #include "game/dialog/dialog.h"
 #include "game/dialog_def.h"
 #include "game/dynobj/cc_audio_clip.h"
+#include "game/dynobj/cc_region.h"
+#include "game/dynobj/cc_walk_behind.h"
+#include "game/dynobj/cc_walkable_area.h"
 #include "game/dynobj/script_game.h"
 #include "game/dynobj/script_objects.h"
 #include "game/dynobj/script_view_frame.h"
@@ -147,6 +150,10 @@ namespace Engine
 // game_init.cpp: makes each audio clip's id its index and registers the audio channels and the clips with the managed
 // pool, at their elements' addresses. Part of InitGameState; no header declares it.
 void InitAndRegisterAudioObjects(Game &game);
+// game_init.cpp: registers the script objects of the room entities (hotspots, objects, regions, walkable areas,
+// walk-behinds) of the current game with the managed pool and keeps their handles in its Handles. Part of InitGameState;
+// no header declares it.
+void InitAndRegisterRoomEntities();
 // savegame.cpp: what a restore into the running game does before it reads the components (RestoreGameState): frees
 // the state that the components do not overwrite, the custom property values set during play among it. No header
 // declares it.
@@ -1703,6 +1710,57 @@ TEST_F(GameEntities, AudioClipsAreScriptObjectsAtTheirElements)
     Stream in(std::make_unique<VectorStream>(saved));
     ccDynamicAudioClip.Unserialize(handles[2], &in, saved.size());
     EXPECT_EQ(&game.AudioClips[2], ccGetObjectAddressFromHandle(handles[2]));
+}
+
+// A restore registers the script objects of a region, a walkable area, a walk-behind and an audio clip at the handles
+// that the save gives, which need not be the ones given when the game started; the game's lists of handles
+// (Game::Handles, which the script reads by the elements' addresses) take the save's handles
+TEST_F(GameEntities, RestoredHandlesOfRoomEntitiesAndClipsAreTheSaves)
+{
+    Game &game = Game::Current();
+    InitAndRegisterRoomEntities();
+    struct Entity
+    {
+        const char *Name;
+        AGSCCDynamicObject *Manager;
+        void *Address;
+        std::vector<int> *Handles;
+        size_t Index;
+    };
+    const Entity entities[] = {
+        {"region", &ccDynamicRegion, &game.ScRegions[3], &game.Handles.Regions, 3},
+        {"walkable area", &ccDynamicWalkarea, &game.ScWalkableAreas[4], &game.Handles.WalkableAreas, 4},
+        {"walk-behind", &ccDynamicWalkbehind, &game.ScWalkBehinds[5], &game.Handles.WalkBehinds, 5},
+        {"audio clip", &ccDynamicAudioClip, &game.AudioClips[2], &game.Handles.AudioClips, 2},
+    };
+    std::vector<std::vector<uint8_t>> saved;
+    for (const Entity &entity : entities)
+    {
+        SCOPED_TRACE(entity.Name);
+        const int handle = (*entity.Handles)[entity.Index];
+        ASSERT_GT(handle, 0);
+        ASSERT_EQ(entity.Address, ccGetObjectAddressFromHandle(handle));
+        std::vector<uint8_t> bytes(16);
+        const int size = entity.Manager->Serialize(entity.Address, bytes.data(), static_cast<int>(bytes.size()));
+        ASSERT_EQ(4, size);
+        bytes.resize(static_cast<size_t>(size));
+        saved.push_back(bytes);
+    }
+
+    pool.Reset();
+    // the handles of the save, which the pool did not give at the start (it gives them from 1 up)
+    const int first_saved_handle = 1000;
+    for (size_t i = 0; i < std::size(entities); ++i)
+    {
+        const Entity &entity = entities[i];
+        SCOPED_TRACE(entity.Name);
+        const int saved_handle = first_saved_handle + static_cast<int>(i);
+        ASSERT_NE(saved_handle, (*entity.Handles)[entity.Index]);
+        Stream in(std::make_unique<VectorStream>(saved[i]));
+        entity.Manager->Unserialize(saved_handle, &in, saved[i].size());
+        EXPECT_EQ(entity.Address, ccGetObjectAddressFromHandle(saved_handle));
+        EXPECT_EQ(saved_handle, (*entity.Handles)[entity.Index]);
+    }
 }
 
 // Every saved field of every frame of a view comes back from a save into a game started again: the frames set through

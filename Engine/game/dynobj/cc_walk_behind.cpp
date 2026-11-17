@@ -41,6 +41,7 @@ void CCWalkbehind::Serialize(const void *address, Stream *out)
 
 void CCWalkbehind::Unserialize(int index, Stream *in, size_t /*data_sz*/)
 {
+    Game &game = Game::Current();
     int num = in->ReadInt32();
-    ccRegisterUnserializedPersistentObject(index, &Game::Current().ScWalkBehinds[num], this);
+    game.Handles.WalkBehinds[num] = ccRegisterUnserializedPersistentObject(index, &game.ScWalkBehinds[num], this);
 }

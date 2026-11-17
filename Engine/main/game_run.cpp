@@ -1024,7 +1024,7 @@ static void GameUpdatePersistentAnimations()
     Game &game = Game::Current();
     // Update animating GUI buttons and overlays
     // The buttons are animated even if the game is paused
-    for (size_t i = 0; i < GetAnimatingButtonCount(); ++i)
+    for (size_t i = 0; i < game.ButtonAnimations.size(); ++i)
     {
         if (!UpdateAnimatingButton(game, i))
         {

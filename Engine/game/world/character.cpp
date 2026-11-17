@@ -3149,11 +3149,11 @@ int doNextCharMoveStep(Game &game, Character *ch)
     }
 
     const int xwas = ch->X, ywas = ch->Y;
-    MoveList &mlist = *get_movelist(ch->get_movelist_id());
+    MoveList &mlist = *get_movelist(game, ch->get_movelist_id());
     // For the purpose smooth walk transition keep moving even across multiple stages,
     // until all the "current move" is not depleted OR until we have to turn.
     for (MoveResult mresult = kMoveResult_Continue;
-         (mresult = do_movelist_move(ch->MoveListID, ch->X, ch->Y, mresult == kMoveResult_Continue)) ==
+         (mresult = do_movelist_move(game, ch->MoveListID, ch->X, ch->Y, mresult == kMoveResult_Continue)) ==
          kMoveResult_NextStage;)
     {
         // Character just switched to the next path segment, test if we need to turn.

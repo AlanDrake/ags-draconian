@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <vector>
 
 #include "debug/debug_log.h"
 #include "game/dynobj/cc_gui_control.h"
@@ -35,8 +36,6 @@
 using namespace AGS::Common;
 
 // *** BUTTON FUNCTIONS
-
-std::vector<AnimatingGUIButton> animbuts;
 
 // Update the actual button's image from the current animation frame
 void UpdateButtonState(const AnimatingGUIButton &abtn)
@@ -92,7 +91,7 @@ void Button_Animate(GUIButton *btn, int view, int loop, int speed, int repeat, i
     abtn.wait = abtn.anim.Delay + game.Views[abtn.view].Loops[abtn.loop].Frames[abtn.frame].Delay;
     // launch into the first frame, and play the first frame's sound
     ABut_CheckViewFrame(abtn);
-    animbuts.push_back(std::move(abtn));
+    game.ButtonAnimations.push_back(std::move(abtn));
 
     // Blocking animate
     if (blocking)
@@ -400,23 +399,24 @@ void Button_SetPushedTextColor(GUIButton *btn, int color)
 
 size_t GetAnimatingButtonCount()
 {
-    return animbuts.size();
+    return Game::Current().ButtonAnimations.size();
 }
 
 AnimatingGUIButton *GetAnimatingButtonByIndex(int idx)
 {
-    return idx >= 0 && (size_t)idx < animbuts.size() ? &animbuts[idx] : nullptr;
+    std::vector<AnimatingGUIButton> &animations = Game::Current().ButtonAnimations;
+    return idx >= 0 && (size_t)idx < animations.size() ? &animations[idx] : nullptr;
 }
 
 void AddButtonAnimation(const AnimatingGUIButton &abtn)
 {
-    animbuts.push_back(abtn);
+    Game::Current().ButtonAnimations.push_back(abtn);
 }
 
 // Returns true while the animation continues, false when it has ended
 bool UpdateAnimatingButton(Game &game, int bu)
 {
-    AnimatingGUIButton &abtn = animbuts[bu];
+    AnimatingGUIButton &abtn = game.ButtonAnimations[bu];
     if (abtn.wait > 0)
     {
         abtn.wait--;
@@ -432,21 +432,23 @@ bool UpdateAnimatingButton(Game &game, int bu)
 
 void StopButtonAnimation(int idx)
 {
-    animbuts.erase(animbuts.begin() + idx);
+    std::vector<AnimatingGUIButton> &animations = Game::Current().ButtonAnimations;
+    animations.erase(animations.begin() + idx);
 }
 
 void RemoveAllButtonAnimations()
 {
-    animbuts.clear();
+    Game::Current().ButtonAnimations.clear();
 }
 
 // Returns the index of the AnimatingGUIButton object corresponding to the
 // given button ID; returns -1 if no such animation exists
 int FindButtonAnimation(int gui_id, int btn_id)
 {
-    for (size_t i = 0; i < animbuts.size(); ++i)
+    const std::vector<AnimatingGUIButton> &animations = Game::Current().ButtonAnimations;
+    for (size_t i = 0; i < animations.size(); ++i)
     {
-        if (animbuts[i].ongui == gui_id && animbuts[i].onguibut == btn_id)
+        if (animations[i].ongui == gui_id && animations[i].onguibut == btn_id)
         {
             return i;
         }
@@ -486,19 +488,19 @@ bool Button_IsAnimating(GUIButton *btn)
 int Button_GetAnimView(GUIButton *btn)
 {
     int idx = FindButtonAnimation(btn->GetParentID(), btn->GetID());
-    return idx >= 0 ? animbuts[idx].view + 1 : 0;
+    return idx >= 0 ? Game::Current().ButtonAnimations[idx].view + 1 : 0;
 }
 
 int Button_GetAnimLoop(GUIButton *btn)
 {
     int idx = FindButtonAnimation(btn->GetParentID(), btn->GetID());
-    return idx >= 0 ? animbuts[idx].loop : 0;
+    return idx >= 0 ? Game::Current().ButtonAnimations[idx].loop : 0;
 }
 
 int Button_GetAnimFrame(GUIButton *btn)
 {
     int idx = FindButtonAnimation(btn->GetParentID(), btn->GetID());
-    return idx >= 0 ? animbuts[idx].frame : 0;
+    return idx >= 0 ? Game::Current().ButtonAnimations[idx].frame : 0;
 }
 
 int Button_GetTextAlignment(GUIButton *btn)

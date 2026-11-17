@@ -17,7 +17,6 @@
 #include <cstring>
 
 #include "debug/out.h"
-#include "game/dynobj/script_shader.h"
 #include "script/cc_common.h"
 #include "script/dynobj/managed_object_pool.h"
 #include "util/stream.h"
@@ -71,9 +70,6 @@ int32_t ccRegisterPersistentObjectIfMissing(void *object, IScriptObject *callbac
 void ccUnregisterAllObjects()
 {
     pool.Reset();
-
-    // Some classes need to also reset their static members atm
-    ScriptShaderProgram::ResetFreeIndexes();
 }
 
 // serialize all objects to disk

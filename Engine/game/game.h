@@ -316,7 +316,9 @@ bool load_game_font(int at_index, const FontDef &font_info, GameDataVersion data
 // as some fixups depend on relation between the main font and its outline font.
 void fixup_game_fonts();
 
+class Game;
 class MoveList;
+// The move lists are the current game's (Game::MoveLists)
 // Allocates a movelist slot and moves data over; returns new movelist's index,
 // or 0 if not possible to allocate one.
 uint32_t add_movelist(MoveList &&move_list);
@@ -324,7 +326,9 @@ uint32_t add_movelist(MoveList &&move_list);
 uint32_t add_movelist(MoveList &&move_list, uint32_t at_index);
 // Removes a movelist, frees the occupied slot
 void remove_movelist(uint32_t index);
-// Returns movelist by its index, or null if no such valid movelist exists
+// Returns movelist by its index, or null if no such valid movelist exists; the first form is for the updates and
+// draws of each moving entity, which have the game at hand
+MoveList *get_movelist(Game &game, uint32_t index);
 MoveList *get_movelist(uint32_t index);
 // Restores movelists, e.g. after restoring a game save: movelists are put into the slots the save had, so this
 // rebuilds the list of free slots.

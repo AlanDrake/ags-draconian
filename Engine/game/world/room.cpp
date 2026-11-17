@@ -131,11 +131,6 @@ void Room::ResetPlayState()
 std::unique_ptr<MaskRouteFinder> room_pathfinder;
 RGB_MAP rgb_table; // for 256-col antialiasing
 int new_room_flags = 0;
-// TODO: find a way to merge these with DynamicSpriteDSRef
-// Drawing Surface handles, for backgrounds
-std::vector<int> RoomBgDS;
-// Drawing Surface handles, for room masks
-int RoomMaskDS[kNumRoomAreaTypes];
 
 ScriptDrawingSurface *Room_GetDrawingSurfaceForBackground(int bg_index)
 {
@@ -1104,7 +1099,7 @@ void load_new_room(int room_id, Character *ch)
 
     init_room_pathfinder();
     init_room_drawdata();
-    RoomBgDS.resize(room.BgFrameCount);
+    room.BgSurfaceHandles.resize(room.BgFrameCount);
 
     set_our_eip(212);
     invalidate_screen();
@@ -1281,12 +1276,13 @@ void croom_ptr_clear()
 
 ScriptDrawingSurface *get_room_bg_surface(uint32_t bg_index)
 {
-    assert(bg_index >= 0 && bg_index < RoomBgDS.size());
+    const std::vector<int> &handles = Room::Current().BgSurfaceHandles;
+    assert(bg_index >= 0 && bg_index < handles.size());
     // FIXME: the bare "bg_index &&" makes this return null for background 0 even if it has a surface attached
-    if (bg_index >= 0 && bg_index && RoomBgDS[bg_index] > 0)
+    if (bg_index >= 0 && bg_index && handles[bg_index] > 0)
     {
         ScriptDrawingSurface *surface =
-            static_cast<ScriptDrawingSurface *>(ccGetObjectAddressFromHandle(RoomBgDS[bg_index]));
+            static_cast<ScriptDrawingSurface *>(ccGetObjectAddressFromHandle(handles[bg_index]));
         if (surface)
             return surface;
     }
@@ -1296,10 +1292,11 @@ ScriptDrawingSurface *get_room_bg_surface(uint32_t bg_index)
 ScriptDrawingSurface *get_room_mask_surface(RoomAreaMask mask)
 {
     assert(mask > kRoomAreaNone && mask < kNumRoomAreaTypes);
-    if (mask > kRoomAreaNone && mask < kNumRoomAreaTypes && RoomMaskDS[mask] > 0)
+    const int *handles = Room::Current().MaskSurfaceHandles;
+    if (mask > kRoomAreaNone && mask < kNumRoomAreaTypes && handles[mask] > 0)
     {
         ScriptDrawingSurface *surface =
-            static_cast<ScriptDrawingSurface *>(ccGetObjectAddressFromHandle(RoomMaskDS[mask]));
+            static_cast<ScriptDrawingSurface *>(ccGetObjectAddressFromHandle(handles[mask]));
         if (surface)
             return surface;
     }
@@ -1308,22 +1305,24 @@ ScriptDrawingSurface *get_room_mask_surface(RoomAreaMask mask)
 
 void attach_room_bg_surface(uint32_t bg_index, int surface_handle)
 {
-    assert(bg_index >= 0 && bg_index < RoomBgDS.size());
-    if (bg_index >= 0 && bg_index < RoomBgDS.size())
-        RoomBgDS[bg_index] = surface_handle;
+    std::vector<int> &handles = Room::Current().BgSurfaceHandles;
+    assert(bg_index >= 0 && bg_index < handles.size());
+    if (bg_index >= 0 && bg_index < handles.size())
+        handles[bg_index] = surface_handle;
 }
 
 void attach_room_mask_surface(RoomAreaMask mask, int surface_handle)
 {
     assert(mask > kRoomAreaNone && mask < kNumRoomAreaTypes);
     if (mask > kRoomAreaNone && mask < kNumRoomAreaTypes)
-        RoomMaskDS[mask] = surface_handle;
+        Room::Current().MaskSurfaceHandles[mask] = surface_handle;
 }
 
 void detach_room_bg_surfaces()
 {
+    Room &room = Room::Current();
     // Invalidate any linked DrawingSurfaces
-    for (auto &ds_handle : RoomBgDS)
+    for (auto &ds_handle : room.BgSurfaceHandles)
     {
         if (ds_handle > 0)
         {
@@ -1334,7 +1333,7 @@ void detach_room_bg_surfaces()
             ds_handle = 0;
         }
     }
-    for (auto &ds_handle : RoomMaskDS)
+    for (auto &ds_handle : room.MaskSurfaceHandles)
     {
         if (ds_handle > 0)
         {
@@ -1359,11 +1358,12 @@ void on_room_bg_surface_release(uint32_t bg_index, bool modified)
         }
         room.BgModified[bg_index] = true;
     }
-    RoomBgDS[bg_index] = 0;
+    room.BgSurfaceHandles[bg_index] = 0;
 }
 
 void on_room_mask_surface_release(RoomAreaMask mask, bool modified)
 {
+    Room &room = Room::Current();
     if (modified)
     {
         if (mask == kRoomAreaWalkBehind)
@@ -1374,9 +1374,9 @@ void on_room_mask_surface_release(RoomAreaMask mask, bool modified)
         {
             debug_draw_room_mask(mask);
         }
-        Room::Current().MaskModified[mask] = true;
+        room.MaskModified[mask] = true;
     }
-    RoomMaskDS[mask] = 0;
+    room.MaskSurfaceHandles[mask] = 0;
 }
 
 void init_room_pathfinder()

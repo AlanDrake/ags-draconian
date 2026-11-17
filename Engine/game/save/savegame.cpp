@@ -466,8 +466,10 @@ void DoBeforeRestore(PreservedParams &pp, SaveCmpSelection select_cmp)
     free_do_once_tokens();
 
     RemoveAllButtonAnimations();
-    // Clear the managed object pool; the saved objects are read back from the save
+    // Clear the managed object pool; the saved objects are read back from the save, the script shaders taking their
+    // numbers again in an empty registry
     ccUnregisterAllObjects();
+    ScriptShaderProgram::ResetFreeIndexes();
 
     if ((select_cmp & kSaveCmp_Audio) != 0)
     {

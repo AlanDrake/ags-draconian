@@ -3417,7 +3417,7 @@ void update_room_debug()
         if (game.Characters[debugMoveListChar].IsMoving())
         {
             int mlsnum = game.Characters[debugMoveListChar].get_movelist_id();
-            const MoveList &cmls = *get_movelist(mlsnum);
+            const MoveList &cmls = *get_movelist(game, mlsnum);
             for (uint32_t i = 0; i < cmls.GetNumStages() - 1; i++)
             {
                 int srcx = cmls.GetStagePos(i).X;

@@ -13,6 +13,10 @@
 //=============================================================================
 #pragma once
 
+#include <cstdint>
+#include <queue>
+#include <vector>
+
 #include "debug/assert.h"
 #include "game/runtime_defines.h" // RunPathParams
 #include "game/save/savegame.h"
@@ -148,6 +152,16 @@ private:
     bool OnPathCompleted();
     // Handle reverting past the beginning of path, accounting to RunPathParams
     void OnPathRevertedBack();
+};
+
+// The move lists of a game's moving characters and room objects (Game::MoveLists; game/game.cpp add_movelist...)
+struct MoveListState
+{
+    // The move lists by index; NOTE: slot MoveState::kNoMoveList is never used, as it means "no movelist" (the first
+    // usable slot is the next). A removed list stays as an empty one.
+    std::vector<MoveList> Lists;
+    // The indexes of the empty lists, which add_movelist takes again, oldest first
+    std::queue<uint32_t> FreeIDs;
 };
 
 // TODO: make these MoveList's public methods!

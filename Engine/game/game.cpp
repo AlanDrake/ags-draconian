@@ -36,6 +36,7 @@
 #include "game/dynobj/all_dynamic_classes.h"
 #include "game/dynobj/script_camera.h"
 #include "game/dynobj/script_motion_path.h"
+#include "game/dynobj/script_shader.h"
 #include "game/event.h"
 #include "game/game_context.h"
 #include "game/game_def.h"
@@ -49,6 +50,7 @@
 #include "game/script.h"
 #include "game/system.h"
 #include "game/translation.h"
+#include "game/ui/animating_gui_button.h"
 #include "game/ui/button.h"
 #include "game/ui/csci_dialog.h"
 #include "game/ui/gui.h"
@@ -60,6 +62,7 @@
 #include "game/world/entity_state.h"
 #include "game/world/hotspot.h"
 #include "game/world/inventory_item.h"
+#include "game/world/move_list.h"
 #include "game/world/object.h"
 #include "game/world/region.h"
 #include "game/world/room.h"
@@ -114,7 +117,20 @@ Game engineGame(engineGameDef);
 // initialization, as the globals game and play that the instance replaces were
 Game *Game::_current = &engineGame;
 
-Game::Game(GameDef &def) : _def(&def), _scripts(std::make_unique<ScriptState>()), Scripts(*_scripts) {}
+Game::Game(GameDef &def)
+    : _def(&def),
+      _scripts(std::make_unique<ScriptState>()),
+      _overlays(std::make_unique<OverlayState>()),
+      _moveLists(std::make_unique<MoveListState>()),
+      _shaderRegistry(std::make_unique<ScriptShaderRegistry>()),
+      _videos(std::make_unique<VideoState>()),
+      Scripts(*_scripts),
+      Overlays(*_overlays),
+      MoveLists(*_moveLists),
+      ShaderRegistry(*_shaderRegistry),
+      Videos(*_videos)
+{
+}
 
 Game::~Game() = default;
 
@@ -152,11 +168,6 @@ CCObject ccDynamicObject;
 CCDialog ccDynamicDialog;
 CCAudioClip ccDynamicAudioClip;
 CCAudioChannel ccDynamicAudio;
-
-// MoveLists of the moving characters and room objects, addressed by their index; NOTE: slot MoveState::kNoMoveList
-// is never used, as it means "no movelist" (the first usable slot is the next). A slot freed by remove_movelist is queued in movelist_free_ids and used again.
-std::vector<MoveList> movelists;
-std::queue<uint32_t> movelist_free_ids;
 
 //=============================================================================
 
@@ -591,6 +602,7 @@ void unload_game()
     // in case there are managed objects provided by plugins.
     ccRemoveAllSymbols();
     ccUnregisterAllObjects();
+    ScriptShaderProgram::ResetFreeIndexes();
     pl_stop_plugins();
 
     FreeAllScripts();
@@ -601,8 +613,8 @@ void unload_game()
     game.MouseCursors.clear();
     game.AudioClips.clear();
     game.AudioClipTypes.clear();
-    movelists.clear();
-    movelist_free_ids = std::queue<uint32_t>();
+    game.MoveLists.Lists.clear();
+    game.MoveLists.FreeIDs = std::queue<uint32_t>();
     game.Views.clear();
     game.LipSync.Lines.clear();
     game.LipSync.NumLines = 0;
@@ -2102,20 +2114,21 @@ void fixup_game_fonts()
 
 uint32_t add_movelist(MoveList &&move_list)
 {
+    MoveListState &move_lists = Game::Current().MoveLists;
     // Find a free ID
     uint32_t index = 0;
-    if (movelist_free_ids.size() > 0)
+    if (!move_lists.FreeIDs.empty())
     {
-        index = movelist_free_ids.front();
-        movelist_free_ids.pop();
+        index = move_lists.FreeIDs.front();
+        move_lists.FreeIDs.pop();
     }
-    else if (movelists.size() == UINT32_MAX)
+    else if (move_lists.Lists.size() == UINT32_MAX)
     {
         return MoveState::kNoMoveList;
     }
     else
     {
-        index = std::max<uint32_t>(MoveState::kNoMoveList + 1, movelists.size());
+        index = std::max<uint32_t>(MoveState::kNoMoveList + 1, move_lists.Lists.size());
     }
 
     return add_movelist(std::move(move_list), index);
@@ -2123,46 +2136,55 @@ uint32_t add_movelist(MoveList &&move_list)
 
 uint32_t add_movelist(MoveList &&move_list, uint32_t at_index)
 {
-    movelists.resize(std::max<size_t>(at_index + 1, movelists.size()));
-    movelists[at_index] = std::move(move_list);
+    std::vector<MoveList> &lists = Game::Current().MoveLists.Lists;
+    lists.resize(std::max<size_t>(at_index + 1, lists.size()));
+    lists[at_index] = std::move(move_list);
     return at_index;
 }
 
 void remove_movelist(uint32_t index)
 {
-    if (index == MoveState::kNoMoveList || index >= movelists.size() || movelists[index].IsEmpty())
+    MoveListState &move_lists = Game::Current().MoveLists;
+    if (index == MoveState::kNoMoveList || index >= move_lists.Lists.size() || move_lists.Lists[index].IsEmpty())
         return; // requested non-existing movelist
 
     // Don't erase vector elements, instead set invalid and record free index
-    movelists[index] = {};
-    movelist_free_ids.push(index);
+    move_lists.Lists[index] = {};
+    move_lists.FreeIDs.push(index);
+}
+
+MoveList *get_movelist(Game &game, uint32_t index)
+{
+    std::vector<MoveList> &lists = game.MoveLists.Lists;
+    if (index == MoveState::kNoMoveList || index >= lists.size() || lists[index].IsEmpty())
+        return nullptr; // requested non-existing movelist
+
+    return &lists[index];
 }
 
 MoveList *get_movelist(uint32_t index)
 {
-    if (index == MoveState::kNoMoveList || index >= movelists.size() || movelists[index].IsEmpty())
-        return nullptr; // requested non-existing movelist
-
-    return &movelists[index];
+    return get_movelist(Game::Current(), index);
 }
 
 void restore_movelists()
 {
+    MoveListState &move_lists = Game::Current().MoveLists;
     // Will have to readjust free ids records, as movelists may be restored in any random slots
     // NOTE: valid movelist ids begin above MoveState::kNoMoveList!
-    movelist_free_ids = std::queue<uint32_t>();
-    for (uint32_t i = MoveState::kNoMoveList + 1; i < movelists.size(); ++i)
+    move_lists.FreeIDs = std::queue<uint32_t>();
+    for (uint32_t i = MoveState::kNoMoveList + 1; i < move_lists.Lists.size(); ++i)
     {
-        if (movelists[i].IsEmpty())
+        if (move_lists.Lists[i].IsEmpty())
         {
-            movelist_free_ids.push(i);
+            move_lists.FreeIDs.push(i);
         }
     }
 }
 
 std::vector<MoveList> &get_movelists()
 {
-    return movelists;
+    return Game::Current().MoveLists.Lists;
 }
 
 void release_script_movelist(int handle)

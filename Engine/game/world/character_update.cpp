@@ -234,7 +234,7 @@ void UpdateCharacterMoving(Game &game, Character *ch, int &doing_nothing)
 {
     if (ch->IsMoving() && (ch->Room == game.DisplayedRoom))
     {
-        const bool was_move_direct = get_movelist(ch->get_movelist_id())->IsStageDirect();
+        const bool was_move_direct = get_movelist(game, ch->get_movelist_id())->IsStageDirect();
 
         if (ch->WalkWait > 0)
         {

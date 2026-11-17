@@ -55,13 +55,13 @@ using namespace AGS::Engine;
 
 // Receives and modifies movelist_id and entity coordinates
 // Returns whether to there's a need to update the sprite due to a change in direction
-MoveResult do_movelist_move(short &mslot, int &pos_x, int &pos_y, bool do_step)
+MoveResult do_movelist_move(Game &game, short &mslot, int &pos_x, int &pos_y, bool do_step)
 {
     assert(mslot > MoveState::kNoMoveList);
     if (mslot <= MoveState::kNoMoveList)
         return kMoveResult_Abort;
 
-    MoveList &cmls = *get_movelist(mslot);
+    MoveList &cmls = *get_movelist(game, mslot);
     const int old_stage = cmls.GetStage();
     MoveResult move_result = kMoveResult_Continue;
     if (cmls.Forward(do_step))

@@ -45,14 +45,6 @@
 using namespace AGS::Common;
 using namespace AGS::Engine;
 
-// All overlays by their IDs; the fixed IDs (OVER_*) are below OVER_FIRSTFREE, custom ones are allocated above
-IndexedObjectPool<ScreenOverlay, int32_t> screenover(OVER_FIRSTFREE);
-// TODO: reimplement AnimatedOverlays storage using IndexedObjectPool, just like regular overlays
-std::vector<AnimatedOverlay> animovers; // animation records; a removed one stays as an empty record
-std::vector<size_t> over_to_anim;       // overlay ID to its index in animovers, SIZE_MAX if it has no animation
-std::queue<size_t> animover_free_ids;   // indexes of the empty records in animovers, to be reused
-
-
 ScreenOverlay *GetOverlayValidate(const char *apiname, int over_id)
 {
     auto *over = get_overlay(over_id);
@@ -359,7 +351,7 @@ ScreenOverlay *Overlay_CreateGraphicCore(bool room_layer, int x, int y, int slot
     {
         over_id = add_screen_overlay(room_layer, x, y, OVER_CUSTOM, slot);
     }
-    return over_id < SIZE_MAX ? &screenover[over_id] : nullptr;
+    return over_id < SIZE_MAX ? &game.Overlays.ByID[over_id] : nullptr;
 }
 
 ScreenOverlay *Overlay_CreateTextCore(bool room_layer, int x, int y, int width, int font, int text_color,
@@ -751,17 +743,17 @@ ScriptAnimatedOverlay *create_scriptanimoverlay(ScreenOverlay &over)
     return script_over;
 }
 
-void remove_screen_overlay(int type)
+static void remove_screen_overlay(Game &game, int type)
 {
-    Game &game = Game::Current();
-    if (type < 0 || static_cast<uint32_t>(type) >= screenover.size() || screenover.IsFree(type))
+    auto &overs = game.Overlays.ByID;
+    if (type < 0 || static_cast<uint32_t>(type) >= overs.size() || overs.IsFree(type))
         return; // requested non-existing overlay
 
     // Remove animation instance if one exists for this overlay
     if (IsOverlayAnimating(type))
         RemoveAnimatedOverlay(type);
 
-    ScreenOverlay &over = screenover[type];
+    ScreenOverlay &over = overs[type];
     // Dispose overlay's resources and try dispose a script object (if one exists)
     over.OnRemove();
     // Do necessary changes to the game state after overlay's removal
@@ -789,7 +781,7 @@ void remove_screen_overlay(int type)
         ccReleaseObjectReference(over.GetScriptHandle());
     }
 
-    screenover.Free(type);
+    overs.Free(type);
 
     reset_drawobj_for_overlay(type);
 
@@ -800,32 +792,38 @@ void remove_screen_overlay(int type)
         reset_drawobj_dynamic_index();
 }
 
+void remove_screen_overlay(int type)
+{
+    remove_screen_overlay(Game::Current(), type);
+}
+
 void remove_all_overlays()
 {
+    Game &game = Game::Current();
     RemoveAllAnimatedOverlays();
-    for (auto &over : screenover)
-        remove_screen_overlay(over.GetID());
+    for (auto &over : game.Overlays.ByID)
+        remove_screen_overlay(game, over.GetID());
 }
 
 ScreenOverlay *get_overlay(int type)
 {
-    return (type >= 0 && static_cast<uint32_t>(type) < screenover.size() && screenover.IsInUse(type))
-               ? &screenover[type]
-               : nullptr;
+    auto &overs = Game::Current().Overlays.ByID;
+    return (type >= 0 && static_cast<uint32_t>(type) < overs.size() && overs.IsInUse(type)) ? &overs[type] : nullptr;
 }
 
 static size_t add_screen_overlay_impl(bool room_layer, int x, int y, int type, int sprite_num,
                                       std::unique_ptr<Bitmap> image, int offset_x, int offset_y)
 {
     Game &game = Game::Current();
+    auto &overs = game.Overlays.ByID;
     // If a custom overlay is requested, then allocate a free slot
     if (type == OVER_CUSTOM)
     {
-        type = screenover.Add();
+        type = overs.Add();
     }
     else
     {
-        screenover.Set(type);
+        overs.Set(type);
     }
 
     ScreenOverlay over(type);
@@ -867,7 +865,7 @@ static size_t add_screen_overlay_impl(bool room_layer, int x, int y, int type, i
         game.Play.SpeechPortraitScriptHandle = ccAssignObjectHandle(over.CreateScriptObject());
     }
     over.MarkChanged();
-    screenover[type] = std::move(over);
+    overs[type] = std::move(over);
     game.Play.OverlayCount++;
     add_drawobj_for_overlay(type);
     return type;
@@ -929,12 +927,13 @@ void autoposition_overlay(ScreenOverlay &over)
 
 void restore_overlays()
 {
+    auto &overs = Game::Current().Overlays.ByID;
     // TODO: an iterator that goes over only valid elements
-    for (size_t i = 0; i < screenover.size(); ++i)
+    for (size_t i = 0; i < overs.size(); ++i)
     {
-        if (screenover.IsFree(i))
+        if (overs.IsFree(i))
             continue; // empty slot
-        auto &over = screenover[i];
+        auto &over = overs[i];
         if (over.GetID() >= 0)
         {
             if (over.IsAutoPosition())
@@ -946,7 +945,7 @@ void restore_overlays()
 
 IndexedObjectPool<ScreenOverlay, int32_t> &get_overlays()
 {
-    return screenover;
+    return Game::Current().Overlays.ByID;
 }
 
 void CreateAnimatedOverlay(int over_id, bool pause_with_game)
@@ -956,11 +955,12 @@ void CreateAnimatedOverlay(int over_id, bool pause_with_game)
 
 static void UpdateOverlayState(Game &game, const AnimatedOverlay &aover)
 {
-    assert(aover.GetOverID() >= 0 && aover.GetOverID() < screenover.size() && screenover.IsInUse(aover.GetOverID()));
-    if (aover.GetOverID() < 0 || aover.GetOverID() >= screenover.size() || !screenover.IsInUse(aover.GetOverID()))
+    auto &overs = game.Overlays.ByID;
+    assert(aover.GetOverID() >= 0 && aover.GetOverID() < overs.size() && overs.IsInUse(aover.GetOverID()));
+    if (aover.GetOverID() < 0 || aover.GetOverID() >= overs.size() || !overs.IsInUse(aover.GetOverID()))
         return;
 
-    auto &over = screenover[aover.GetOverID()];
+    auto &over = overs[aover.GetOverID()];
     const ViewFrame *view_frame = aover.GetViewFrame(game);
     if (view_frame)
     {
@@ -981,69 +981,72 @@ void BeginAnimateOverlay(int over_id, int view, int loop, int frame, const ViewA
 
 size_t AddAnimatedOverlay(AnimatedOverlay &&aover)
 {
+    OverlayState &overlays = Game::Current().Overlays;
     const int over_id = aover.GetOverID();
     if (over_id < 0)
         return SIZE_MAX;
 
-    if (static_cast<uint32_t>(over_id) < over_to_anim.size() && over_to_anim[over_id] != SIZE_MAX)
+    if (static_cast<uint32_t>(over_id) < overlays.AnimationOfOverlay.size() &&
+        overlays.AnimationOfOverlay[over_id] != SIZE_MAX)
     {
-        animovers[over_to_anim[over_id]] = std::move(aover);
-        return over_to_anim[over_id];
+        overlays.Animations[overlays.AnimationOfOverlay[over_id]] = std::move(aover);
+        return overlays.AnimationOfOverlay[over_id];
     }
     else
     {
         // Find free id
         size_t aover_id;
-        if (animover_free_ids.size() > 0)
+        if (!overlays.FreeAnimationIDs.empty())
         {
-            aover_id = animover_free_ids.front();
-            animover_free_ids.pop();
+            aover_id = overlays.FreeAnimationIDs.front();
+            overlays.FreeAnimationIDs.pop();
         }
         else
         {
-            aover_id = animovers.size();
-            animovers.resize(aover_id + 1);
+            aover_id = overlays.Animations.size();
+            overlays.Animations.resize(aover_id + 1);
         }
 
-        animovers[aover_id] = std::move(aover);
-        if (static_cast<uint32_t>(over_id) >= over_to_anim.size())
-            over_to_anim.resize(over_id + 1, SIZE_MAX);
-        over_to_anim[over_id] = aover_id;
+        overlays.Animations[aover_id] = std::move(aover);
+        if (static_cast<uint32_t>(over_id) >= overlays.AnimationOfOverlay.size())
+            overlays.AnimationOfOverlay.resize(over_id + 1, SIZE_MAX);
+        overlays.AnimationOfOverlay[over_id] = aover_id;
         return aover_id;
     }
 }
 
 const std::vector<AnimatedOverlay> &GetAnimatedOverlays()
 {
-    return animovers;
+    return Game::Current().Overlays.Animations;
+}
+
+// The overlay's animation, or nullptr if it has none
+static AnimatedOverlay *FindOverlayAnimation(OverlayState &overlays, int over_id)
+{
+    if (over_id >= 0 && static_cast<uint32_t>(over_id) < overlays.AnimationOfOverlay.size() &&
+        overlays.AnimationOfOverlay[over_id] != SIZE_MAX)
+        return &overlays.Animations[overlays.AnimationOfOverlay[over_id]];
+    return nullptr;
 }
 
 bool IsOverlayAnimating(int over_id)
 {
-    if (over_id >= 0 && static_cast<uint32_t>(over_id) < over_to_anim.size() && over_to_anim[over_id] != SIZE_MAX)
-        return animovers[over_to_anim[over_id]].IsAnimating();
-    else
-        return false;
+    const AnimatedOverlay *aover = FindOverlayAnimation(Game::Current().Overlays, over_id);
+    return aover && aover->IsAnimating();
 }
 
 AnimatedOverlay *GetOverlayAnimation(int over_id)
 {
-    if (over_id >= 0 && static_cast<uint32_t>(over_id) < over_to_anim.size() && over_to_anim[over_id] != SIZE_MAX)
-        return &animovers[over_to_anim[over_id]];
-    return nullptr;
-}
-
-static void StopOverlayAnimImpl(size_t aover_id)
-{
-    animovers[aover_id].Reset();
+    return FindOverlayAnimation(Game::Current().Overlays, over_id);
 }
 
 void UpdateOverlayAnimations()
 {
     Game &game = Game::Current();
-    for (size_t i = 0; i < animovers.size(); ++i)
+    std::vector<AnimatedOverlay> &aovers = game.Overlays.Animations;
+    for (size_t i = 0; i < aovers.size(); ++i)
     {
-        auto &aover = animovers[i];
+        auto &aover = aovers[i];
         if (!aover.IsAnimating())
             continue;
         if (aover.GetPauseWithGame() && IsGamePaused())
@@ -1055,27 +1058,30 @@ void UpdateOverlayAnimations()
         }
         else
         {
-            StopOverlayAnimImpl(i);
+            aover.Reset();
         }
     }
 }
 
 void RemoveAnimatedOverlay(int over_id)
 {
-    if (over_id >= 0 && static_cast<uint32_t>(over_id) < over_to_anim.size() && over_to_anim[over_id] != SIZE_MAX)
+    OverlayState &overlays = Game::Current().Overlays;
+    if (over_id >= 0 && static_cast<uint32_t>(over_id) < overlays.AnimationOfOverlay.size() &&
+        overlays.AnimationOfOverlay[over_id] != SIZE_MAX)
     {
-        size_t aover_id = over_to_anim[over_id];
-        animovers[aover_id] = {};
-        animover_free_ids.push(aover_id);
-        over_to_anim[over_id] = SIZE_MAX;
+        size_t aover_id = overlays.AnimationOfOverlay[over_id];
+        overlays.Animations[aover_id] = {};
+        overlays.FreeAnimationIDs.push(aover_id);
+        overlays.AnimationOfOverlay[over_id] = SIZE_MAX;
     }
 }
 
 void RemoveAllAnimatedOverlays()
 {
-    animovers.clear();
-    over_to_anim.clear();
-    animover_free_ids = std::queue<size_t>();
+    OverlayState &overlays = Game::Current().Overlays;
+    overlays.Animations.clear();
+    overlays.AnimationOfOverlay.clear();
+    overlays.FreeAnimationIDs = std::queue<size_t>();
 }
 
 //=============================================================================

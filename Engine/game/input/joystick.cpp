@@ -19,6 +19,7 @@
 #include "SDL_gamecontroller.h"
 #include "SDL_joystick.h"
 #include "debug/debug_log.h"
+#include "game/game_context.h"
 #include "game/game_struct_defines.h"
 #include "game/lib/string.h"
 #include "script/dynobj/dynobj_manager.h"
@@ -121,12 +122,13 @@ eAGSGamepad_Button Gamepad_Button_SDLtoAGS(SDL_GameControllerButton sdl_button)
     return eAGSGamepad_ButtonInvalid;
 }
 
+// A connected joystick; the handle of its script object is the current game's, at the same index
+// (Game::Handles.Joysticks)
 struct JoystickImpl
 {
     SDL_GameController *sdlGameController = nullptr;
     SDL_Joystick *sdlJoystick = nullptr;
     SDL_JoystickID sdlJoystickID = -1;
-    int scriptJoystickHandle = 0;
     int ButtonCount = 0;
 };
 
@@ -160,13 +162,14 @@ void add_joystick(int device_index)
     joy.sdlJoystick = sdl_joy;
     joy.sdlGameController = sdl_gamepad;
     joy.sdlJoystickID = sdl_id;
-    joy.scriptJoystickHandle = 0;
     joy.ButtonCount = SDL_JoystickNumButtons(sdl_joy);
     _joysticks.push_back(joy);
 }
 
 void remove_joystick(int instance_id)
 {
+    // the handles of the script objects, by joystick index; never longer than the list of joysticks
+    std::vector<int> &handles = Game::Current().Handles.Joysticks;
     SDL_JoystickID sdl_id = instance_id;
     auto it = std::find_if(_joysticks.begin(), _joysticks.end(),
                            [sdl_id](const JoystickImpl &joystick) { return joystick.sdlJoystickID == sdl_id; });
@@ -174,24 +177,28 @@ void remove_joystick(int instance_id)
     // remove the joystick from list if it was found
     if (it != _joysticks.end())
     {
-        // mark the script object as invalid and release the internal reference to it
-        if (it->scriptJoystickHandle > 0)
+        const size_t index = static_cast<size_t>(it - _joysticks.begin());
+        if (index < handles.size())
         {
-            auto *script_joy = static_cast<ScriptJoystick *>(ccGetObjectAddressFromHandle(it->scriptJoystickHandle));
-            script_joy->Invalidate();
-            ccReleaseObjectReference(it->scriptJoystickHandle);
+            // mark the script object as invalid and release the internal reference to it
+            if (handles[index] > 0)
+            {
+                auto *script_joy = static_cast<ScriptJoystick *>(ccGetObjectAddressFromHandle(handles[index]));
+                script_joy->Invalidate();
+                ccReleaseObjectReference(handles[index]);
+            }
+            handles.erase(handles.begin() + index);
         }
 
         _joysticks.erase(it);
     }
 
-    for (int i = 0; i < _joysticks.size(); i++)
+    for (size_t i = 0; i < handles.size(); i++)
     {
-        auto const &joy = _joysticks[i];
-        if (joy.scriptJoystickHandle > 0)
+        if (handles[i] > 0)
         {
-            auto *script_joy = static_cast<ScriptJoystick *>(ccGetObjectAddressFromHandle(joy.scriptJoystickHandle));
-            script_joy->SetID(i);
+            auto *script_joy = static_cast<ScriptJoystick *>(ccGetObjectAddressFromHandle(handles[i]));
+            script_joy->SetID(static_cast<int>(i));
         }
     }
 }
@@ -227,16 +234,19 @@ ScriptJoystick *Joystick_GetiJoysticks(int i)
     if (i < 0 || i >= _joysticks.size())
         return nullptr;
 
-    if (_joysticks[i].scriptJoystickHandle > 0)
+    std::vector<int> &handles = Game::Current().Handles.Joysticks;
+    if (static_cast<size_t>(i) < handles.size() && handles[i] > 0)
     {
-        return static_cast<ScriptJoystick *>(ccGetObjectAddressFromHandle(_joysticks[i].scriptJoystickHandle));
+        return static_cast<ScriptJoystick *>(ccGetObjectAddressFromHandle(handles[i]));
     }
 
     ScriptJoystick *new_joy = new ScriptJoystick(i);
     int handle = ccRegisterManagedObject(new_joy, new_joy);
     // make sure an internal reference is kept
     ccAddObjectReference(handle);
-    _joysticks[i].scriptJoystickHandle = handle;
+    if (handles.size() <= static_cast<size_t>(i))
+        handles.resize(static_cast<size_t>(i) + 1);
+    handles[i] = handle;
     return new_joy;
 }
 

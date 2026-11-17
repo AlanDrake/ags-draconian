@@ -80,8 +80,6 @@ using namespace AGS::Common;
 using namespace AGS::Engine;
 
 CCStaticArray StaticHandlesArray;
-// Managed handles of the audio clips' script objects, by clip index
-std::vector<int> StaticAudioClipArray;
 
 
 namespace AGS
@@ -112,14 +110,14 @@ void InitAndRegisterAudioObjects(Game &game)
         ccRegisterPersistentObject(&game.ScAudioChannels[i], &ccDynamicAudio); // add internal ref
     }
 
-    StaticAudioClipArray.resize(game.AudioClips.size());
+    game.Handles.AudioClips.resize(game.AudioClips.size());
     for (size_t i = 0; i < game.AudioClips.size(); ++i)
     {
         // a clip's id is its index in the list (the loader gives it, GameDef::ReadAudioClips)
         int handle = ccRegisterPersistentObject(&game.AudioClips[i], &ccDynamicAudioClip); // add internal ref
-        StaticAudioClipArray[i] = handle;
+        game.Handles.AudioClips[i] = handle;
         if (!game.AudioClips[i].ScriptName.IsEmpty())
-            ccAddExternalScriptObjectHandle(game.AudioClips[i].ScriptName, &StaticAudioClipArray[i]);
+            ccAddExternalScriptObjectHandle(game.AudioClips[i].ScriptName, &game.Handles.AudioClips[i]);
     }
 }
 
@@ -320,7 +318,7 @@ void RegisterMissingManagedObjects(Game &game)
     }
     for (size_t i = 0; i < game.AudioClips.size(); ++i)
     {
-        StaticAudioClipArray[i] = ccRegisterPersistentObjectIfMissing(&game.AudioClips[i], &ccDynamicAudioClip);
+        game.Handles.AudioClips[i] = ccRegisterPersistentObjectIfMissing(&game.AudioClips[i], &ccDynamicAudioClip);
     }
     for (int i = 0; i < game_def.CharacterCount; ++i)
     {

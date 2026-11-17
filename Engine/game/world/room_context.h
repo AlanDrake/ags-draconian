@@ -98,6 +98,12 @@ public:
     // Set when a walk-behind baseline changed, until the next room draw; while set, the cached object images
     // are not reused
     bool WalkBehindBaselinesChanged = false;
+    // The managed handles of the drawing surfaces that the script holds on the backgrounds, by frame (sized to the
+    // room's frames when it is loaded), and on the masks, by RoomAreaMask; 0 for none. Set while a surface is open
+    // (attach_room_bg_surface...), cleared when it is released or the room is left (detach_room_bg_surfaces).
+    // TODO: find a way to merge these with DynamicSpriteDSRef
+    std::vector<int> BgSurfaceHandles;
+    int MaskSurfaceHandles[kNumRoomAreaTypes]{};
 
     // The room on screen as the game changes it. These were fields of the game state (GameState); the save
     // keeps them at their places in the game state's layout (GameState::ReadFromSavegame, WriteForSavegame,

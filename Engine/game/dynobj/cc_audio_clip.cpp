@@ -40,6 +40,7 @@ void CCAudioClip::Serialize(const void *address, Stream *out)
 
 void CCAudioClip::Unserialize(int index, Stream *in, size_t /*data_sz*/)
 {
+    Game &game = Game::Current();
     int id = in->ReadInt32();
-    ccRegisterUnserializedPersistentObject(index, &Game::Current().AudioClips[id], this);
+    game.Handles.AudioClips[id] = ccRegisterUnserializedPersistentObject(index, &game.AudioClips[id], this);
 }

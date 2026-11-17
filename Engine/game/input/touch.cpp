@@ -18,25 +18,25 @@
 #include "debug/debug_log.h"
 #include "device/mousew32.h"
 #include "game/dynobj/script_touch_pointer.h"
+#include "game/game_context.h"
 #include "game/game_state.h"
 #include "script/dynobj/dynobj_manager.h"
 #include "util/common.h"
 
-// A state of an arbitrary pointer performing a touch
+// A state of an arbitrary pointer performing a touch; the handle of its script object is the current game's, by
+// pointer id (Game::Handles.TouchPointers)
 struct TouchPointer
 {
     static const int NoIndex = -1;
     int PointerID = NoIndex;
     TouchPhase Phase = TouchPhase::Undefined;
     Point Position = Point(INT32_MIN, INT32_MIN); // default to offscreen
-    int ScriptObjHandle = 0;
 
     TouchPointer() = default;
-    TouchPointer(int pointer_id, TouchPhase phase, const Point &pos, int script_handle = 0)
+    TouchPointer(int pointer_id, TouchPhase phase, const Point &pos)
         : PointerID(pointer_id),
           Phase(phase),
-          Position(pos),
-          ScriptObjHandle(script_handle)
+          Position(pos)
     {
     }
 
@@ -58,9 +58,8 @@ static void OnTouchPointer(int pointer_id, TouchPhase phase, const Point &positi
     g_TouchPointers.resize(std::max(static_cast<size_t>(pointer_id) + 1, g_TouchPointers.size()));
     // NOTE: if we decide to detach script object when the pointer gets
     // to a particular state (e.g. "up", or "inactive"), then here is the
-    // place to do so (release the pointer's ScriptObjHandle).
-    const int old_handle = g_TouchPointers[pointer_id].ScriptObjHandle;
-    g_TouchPointers[pointer_id] = TouchPointer(pointer_id, phase, position, old_handle);
+    // place to do so (release the pointer's handle in Game::Handles.TouchPointers).
+    g_TouchPointers[pointer_id] = TouchPointer(pointer_id, phase, position);
 }
 
 void OnTouchPointerDown(int pointer_id, const Point &position)
@@ -96,16 +95,18 @@ ScriptTouchPointer *Touch_GetTouchPointers(int pointer_id)
     if (pointer_id < 0 || static_cast<size_t>(pointer_id) >= g_TouchPointers.size())
         return nullptr;
 
-    if (g_TouchPointers[pointer_id].ScriptObjHandle > 0)
+    std::vector<int> &handles = Game::Current().Handles.TouchPointers;
+    if (static_cast<size_t>(pointer_id) < handles.size() && handles[pointer_id] > 0)
     {
-        return static_cast<ScriptTouchPointer *>(
-            ccGetObjectAddressFromHandle(g_TouchPointers[pointer_id].ScriptObjHandle));
+        return static_cast<ScriptTouchPointer *>(ccGetObjectAddressFromHandle(handles[pointer_id]));
     }
 
     auto *tpointer = new ScriptTouchPointer(pointer_id);
     const int handle = ccRegisterManagedObject(tpointer, tpointer);
     ccAddObjectReference(handle); // add internal ref
-    g_TouchPointers[pointer_id].ScriptObjHandle = handle;
+    if (handles.size() <= static_cast<size_t>(pointer_id))
+        handles.resize(static_cast<size_t>(pointer_id) + 1);
+    handles[pointer_id] = handle;
     return tpointer;
 }
 

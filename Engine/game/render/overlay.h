@@ -16,11 +16,15 @@
 //
 //=============================================================================
 #pragma once
+#include <cstddef>
+#include <cstdint>
+#include <queue>
 #include <vector>
 
 #include "game/dialog/display.h"
 #include "game/dynobj/script_overlay.h"
 #include "game/render/screen_overlay.h"
+#include "game/runtime_defines.h"
 #include "util/geometry.h"
 #include "util/indexedobjectpool.h"
 
@@ -31,6 +35,20 @@ namespace Common
 class Bitmap;
 }
 } // namespace AGS
+
+// The overlays of a game and their animations (Game::Overlays; game/render/overlay.cpp)
+struct OverlayState
+{
+    // All overlays by their IDs; the fixed IDs (OVER_*) are below OVER_FIRSTFREE, custom ones are allocated above
+    IndexedObjectPool<ScreenOverlay, int32_t> ByID{OVER_FIRSTFREE};
+    // The animation records; a removed one stays as an empty record
+    // TODO: reimplement the storage of the animations using IndexedObjectPool, just like regular overlays
+    std::vector<AnimatedOverlay> Animations;
+    // Overlay ID to its index in Animations, SIZE_MAX if it has no animation
+    std::vector<size_t> AnimationOfOverlay;
+    // Indexes of the empty records in Animations, to be reused
+    std::queue<size_t> FreeAnimationIDs;
+};
 
 // Gets an actual ScreenOverlay object given its index;
 // validate object, send an error to the logging system on failure

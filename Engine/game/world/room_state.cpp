@@ -17,6 +17,7 @@
 #include <memory>
 
 #include "game/customproperties.h"
+#include "game/game_context.h"
 #include "game/game_version.h"
 #include "game/save/savegame_components.h"
 #include "script/dynobj/dynobj_manager.h"
@@ -275,47 +276,52 @@ void RoomState::WriteToSavegame(Stream *out) const
     }
 }
 
-std::unique_ptr<RoomState> room_statuses[MAX_ROOMS];
-
 RoomState *GetRoomState(int room)
 {
     if (room < 0 || room >= MAX_ROOMS)
         return nullptr;
 
-    if (!room_statuses[room])
+    std::unique_ptr<RoomState> &room_state = Game::Current().RoomStates[room];
+    if (!room_state)
     {
         // First access, allocate and initialise the status
-        room_statuses[room] = std::make_unique<RoomState>();
+        room_state = std::make_unique<RoomState>();
     }
-    return room_statuses[room].get();
+    return room_state.get();
 }
 
 RoomState *GetRoomStateIfExists(int room)
 {
     if (room < 0 || room >= MAX_ROOMS)
         return nullptr;
-    return room_statuses[room].get();
+    return Game::Current().RoomStates[room].get();
+}
+
+// Frees the state of the room, with the references it holds to the script shaders
+static void FreeRoomState(std::unique_ptr<RoomState> &room_state)
+{
+    RoomState *roomstat = room_state.get();
+    if (roomstat)
+    {
+        ccRemoveObjectHandle(roomstat->GetBgShaderHandle());
+        for (auto &obj : roomstat->Objects)
+            ccRemoveObjectHandle(obj.ShaderHandle);
+        room_state.reset();
+    }
 }
 
 void ResetRoomState(int room)
 {
     if (room < 0 || room >= MAX_ROOMS)
         return;
-
-    RoomState *roomstat = room_statuses[room].get();
-    if (roomstat)
-    {
-        ccRemoveObjectHandle(roomstat->GetBgShaderHandle());
-        for (auto &obj : roomstat->Objects)
-            ccRemoveObjectHandle(obj.ShaderHandle);
-        room_statuses[room].reset();
-    }
+    FreeRoomState(Game::Current().RoomStates[room]);
 }
 
 void ResetRoomStates()
 {
+    Game &game = Game::Current();
     for (int i = 0; i < MAX_ROOMS; ++i)
     {
-        ResetRoomState(i);
+        FreeRoomState(game.RoomStates[i]);
     }
 }

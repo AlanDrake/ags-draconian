@@ -31,11 +31,13 @@ public:
     const static uint32_t SecondaryTextureCount = 4u;
     static const char *TypeID;
 
-    // Gets next free index for the script shader
+    // Gets next free index for the script shader, from the current game's registry (Game::ShaderRegistry)
     static uint32_t GetFreeIndex();
-    // Generates a shader name from the filepath
+    // Generates a shader name from the filepath, unique among the names in the current game's registry
     // TODO: move this elsewhere?
     static String MakeName(const String &filepath);
+    // Empties the current game's registry: the indexes start again from the first; called where the managed pool is
+    // emptied (unload_game, DoBeforeRestore), as the shaders and their instances go with it
     static void ResetFreeIndexes();
 
     ScriptShaderProgram() = default;
@@ -78,19 +80,6 @@ private:
     // ScriptShaderProgram caches these, and uses for serialization,
     // and when resolving shader instances after restoring a save.
     std::unordered_map<String, uint32_t> _constantTable;
-
-    // The records of logical indexes and names of script shader objects.
-    // TODO: don't use static members, consider put this in a global object like GameState?
-    // This also may be desired if we let create Shader entries in the editor and load them from the game data.
-    // TODO: some helper class over free index counting (see also: overlays and managed pool)
-    static uint32_t _nextShaderIndex;
-    static std::queue<uint32_t> _freeShaderIndexes;
-    static std::unordered_set<String> _registeredNames;
-    // NOTE: we are using static (shared) instance indexes to let engine keep all shader indexes in a single list
-    static uint32_t _nextInstanceIndex;
-    static std::queue<uint32_t> _freeInstanceIndexes;
-
-    friend ScriptShaderInstance; // a dirty solution for resolving free indexes on unserialize
 };
 
 class ScriptShaderInstance final : public AGSCCDynamicObject
@@ -139,4 +128,21 @@ private:
     mutable ScriptShaderProgram *_scriptShader = nullptr;
     std::vector<Constant> _constData;
     std::vector<int> _textures;
+};
+
+// The logical indexes and the names that a game's script shaders and their instances take (Game::ShaderRegistry). The
+// graphics driver's tables of shaders (game/render/draw.cpp) are indexed by them.
+// TODO: some helper class over free index counting (see also: overlays and managed pool)
+// This also may be desired if we let create Shader entries in the editor and load them from the game data.
+struct ScriptShaderRegistry
+{
+    // The index the next shader takes when none is free, and the indexes of the disposed shaders, taken again first
+    uint32_t NextShaderIndex = ScriptShaderProgram::NullShaderID + 1u;
+    std::queue<uint32_t> FreeShaderIndexes;
+    // The names of the shaders, which MakeName keeps unique
+    std::unordered_set<AGS::Common::String> RegisteredNames;
+    // The same for the instances. NOTE: the instances of all the shaders share one numbering, to let the engine keep
+    // all shader instances in a single list
+    uint32_t NextInstanceIndex = ScriptShaderInstance::NullInstanceID + 1u;
+    std::queue<uint32_t> FreeInstanceIndexes;
 };
