@@ -14,6 +14,7 @@
 #include "game/video/video.h"
 
 #ifndef AGS_NO_VIDEO_PLAYER
+#include <cassert>
 #include <cinttypes>
 
 #include "data/assetmanager.h"
@@ -753,6 +754,35 @@ void video_shutdown()
     Game::Current().Videos.Controls.clear();
 }
 
+void PauseGameVideos(Game &game)
+{
+    for (const auto &entry : game.Videos.Controls)
+    {
+        if (entry.second->GetState() == PlaybackState::PlayStatePlaying)
+        {
+            auto player = video_core_get_player(entry.first);
+            player->Pause();
+        }
+    }
+}
+
+bool StopGameVideos(Game &game)
+{
+    assert(&Game::Current() == &game);
+    auto &controls = game.Videos.Controls;
+    const bool had_videos = !controls.empty();
+    for (const auto &entry : controls)
+        video_core_slot_stop(entry.first);
+    controls.clear();
+    return had_videos;
+}
+
+void StopIdleVideoCore()
+{
+    if (Game::Current().Videos.Controls.empty())
+        video_core_shutdown();
+}
+
 #else // AGS_NO_VIDEO_PLAYER
 
 //-----------------------------------------------------------------------------
@@ -785,6 +815,12 @@ void video_stop(int) {}
 void sync_video_playback() {}
 void update_video_system_on_game_loop() {}
 void video_shutdown() {}
+void PauseGameVideos(Game &) {}
+bool StopGameVideos(Game &)
+{
+    return false;
+}
+void StopIdleVideoCore() {}
 
 // Game::Videos holds VideoControl objects (none in this build), so the class needs its destructor
 VideoControl::~VideoControl() = default;

@@ -321,8 +321,8 @@ public:
     // because script interpreter does this when acquiring managed pointer.
     ScriptCamera *GetScriptCamera(int index);
 
-    // Removes all the room viewports and cameras with their script objects; required for freeing only particular
-    // parts when restoring the game (see DoBeforeRestore in savegame.cpp)
+    // Removes all the room viewports and cameras with their script objects: a game that a save is read into has the
+    // saved ones alone (ClearForRestore in savegame.cpp)
     void FreeViewportsAndCameras();
 
 private:

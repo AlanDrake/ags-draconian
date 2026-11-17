@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "debug/out.h"
+#include "game/audio/audio_clip.h"
 #include "game/audio_clip_type_def.h"
 #include "game/character_def.h"
 #include "game/common_defines.h"
@@ -826,7 +827,8 @@ HSaveError ReadGameState(Stream *in, int32_t cmp_ver, soff_t cmp_size, const Pre
 
     // Other dynamic values
     r_data.FPS = in->ReadInt32();
-    set_loop_counter(in->ReadInt32());
+    r_data.LoopCounter = static_cast<uint32_t>(in->ReadInt32());
+    r_data.HasLoopCounter = true;
     game.IfacePopped = in->ReadInt32();
     game.Paused = in->ReadInt32();
     // Mouse cursor state
@@ -979,6 +981,10 @@ HSaveError ReadAudio(Stream *in, int32_t cmp_ver, soff_t cmp_size, const Preserv
         RestoredData::ChannelInfo &chan_info = r_data.AudioChans[i];
         chan_info.Pos = 0;
         chan_info.ClipID = in->ReadInt32();
+        // a clip the game does not have would fail the restore once the restored game is entered (RestoreAudio)
+        if ((chan_info.ClipID >= 0) && (static_cast<size_t>(chan_info.ClipID) >= game.AudioClips.size()))
+            return new SavegameError(kSvgErr_GameContentAssertion, "Invalid audio clip index: %d (clip count: %zu).",
+                                     chan_info.ClipID, game.AudioClips.size());
 
         if (cmp_ver >= kAudioSvgVersion_36215)
         {
@@ -2380,10 +2386,21 @@ HSaveError WritePluginData(Stream *out)
     return WritePluginSaveData(out);
 }
 
+// Keeps the component's bytes for the plugins, which are given them when the restored game is entered (the save is read
+// into a game aside, which no plugin may see)
 HSaveError ReadPluginData(Stream *in, int32_t cmp_ver, soff_t cmp_size, const PreservedParams & /*pp*/,
-                          RestoredData & /*r_data*/)
+                          RestoredData &r_data)
 {
-    return ReadPluginSaveData(in, static_cast<PluginSvgVersion>(cmp_ver), cmp_size);
+    if (cmp_size < 0)
+        return new SavegameError(kSvgErr_InconsistentFormat, "Plugin data size: %jd.", static_cast<intmax_t>(cmp_size));
+    r_data.PluginData.resize(static_cast<size_t>(cmp_size));
+    const size_t read = in->Read(r_data.PluginData.data(), r_data.PluginData.size());
+    if (read != r_data.PluginData.size())
+        return new SavegameError(kSvgErr_InconsistentFormat, "Plugin data: expected %zu bytes, read %zu.",
+                                 r_data.PluginData.size(), read);
+    r_data.PluginDataVersion = cmp_ver;
+    r_data.HasPluginData = true;
+    return HSaveError::None();
 }
 
 

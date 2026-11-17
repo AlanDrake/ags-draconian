@@ -27,6 +27,7 @@
 #include "media/audio/audiodefines.h"
 #include "util/string.h"
 
+class Game;
 
 namespace AGS
 {
@@ -235,6 +236,16 @@ struct RestoredData
     };
     std::vector<ViewportData> Viewports;
     std::vector<CameraData> Cameras;
+    // The game's loop counter (main/game_run.cpp), which the "Game State" component holds: given to the engine when the
+    // restored game is entered, not while the save is read into a game aside
+    bool HasLoopCounter = false;
+    uint32_t LoopCounter = 0u;
+    // The plugins' data, as the "Plugin Data" component holds it (WritePluginSaveData), and the component's version: kept
+    // by the reader and given to the plugins when the restored game is entered (ReadPluginSaveData), not while the save
+    // is read into a game aside
+    bool HasPluginData = false;
+    int32_t PluginDataVersion = 0;
+    std::vector<uint8_t> PluginData;
 
     RestoredData();
 };
@@ -255,6 +266,34 @@ void WriteBitmap(const Bitmap *bmp, Stream *out, bool compressed = false);
 HSaveError ReadPluginSaveData(Stream *in, PluginSvgVersion svg_ver, soff_t max_size);
 // Runs plugin events, requesting to write save data into the given stream.
 HSaveError WritePluginSaveData(Stream *out);
+
+// The steps of a restore that the tests run on their own (RestoreGameState runs them all; savegame.cpp):
+//
+// Fills the preserved parameters from the current game: the options that must not change at runtime, the sizes of the
+// scripts' global data. The current game must have its global script.
+void FillPreservedParams(PreservedParams &pp);
+// Clears what a restore has always cleared before reading a save, on a game started for it (StartGame), which must be
+// the current one: its room viewports and cameras and its managed objects (the save's pool is read with the saved
+// handles; RegisterMissingManagedObjects registers the static objects that it lacks once the save is read), and the
+// script shaders' numbers. A new game has nothing else that a restore into the running game cleared.
+void ClearForRestore(Game &game);
+// Reads a save into a new game on the running game's definition (Game::NewOnSameDefinition), aside: the game is
+// started (StartGame) and cleared for the restore (ClearForRestore); the components that the selection leaves out and
+// that a restore keeps (kSaveCmp_KeptWhenNotRestored) are written from the running game and read into it; then the save
+// is read into it, the plugins' data and the loop counter only kept in r_data; then it is given the scripts' global
+// data to take into the script instances (Game::ScriptData): the save's, and the running game's where the save has
+// none. The running game, which must be the current one, is not changed, nor is anything that the engine shows, plays
+// or exports; an error leaves the new game to be ended (EndGame).
+HSaveError ReadSaveIntoGame(Stream *in, SavegameVersion save_ver, SaveCmpSelection select_cmp,
+                            const PreservedParams &pp, RestoredData &r_data, Game &running, Game &incoming);
+// Gives the restored game, before the games exchange their contents, the running game's values of what a restore into
+// the running game kept because no component holds it: the game state's rows that game_state.cpp marks so (the room
+// counter among them, which code up the stack compares across a call), the gamma, the values that the fonts and the
+// translation in use give, the options that a save does not hold, the pending room change, the speech, the text
+// layout, the cursor's look and animation, the
+// built-in dialogs' fonts, the lip-sync position, the room transition's events, the picture the fade-out took, the
+// room's draw signals.
+void KeepAcrossRestore(const Game &running, Game &incoming);
 
 } // namespace Engine
 } // namespace AGS

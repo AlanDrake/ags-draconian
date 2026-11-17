@@ -263,9 +263,21 @@ public:
     // (SpriteCache::SwitchGameSprites). Does nothing if the game is the current one already. A block that works on a
     // game aside makes it current with a CurrentGameScope.
     static Game *SetCurrent(Game *game);
+    // Whether the current game is a game aside: one that a CurrentGameScope made current in place of another game, to
+    // start it, read a save into it or end it. Nothing that a game aside does may reach what the engine shows, plays or
+    // exports: the draw module's caches and notifications, the graphics driver's shaders, the room's screen; the
+    // functions that would reach them return early (notify_sprite_changed, delete_shader_instance, the room surfaces'
+    // release...).
+    static bool IsCurrentAside() { return _asideDepth > 0; }
+
+    // A new game on the definition of this one, not started (StartGame starts it), with this game's loaded data version:
+    // the second game of a restore. A Game is otherwise built on the definition by the loader alone, which may write it
+    // (MutableDef).
+    std::unique_ptr<Game> NewOnSameDefinition() const;
 
     // The game's room, which Room::Current() is while the game is the current one
     Room &GetRoom() { return *_room; }
+    const Room &GetRoom() const { return *_room; }
 
     // Exchanges the contents of this game, which must be the current one, with those of another game started from the
     // same definition (game_exchange.cpp): afterwards each object holds what the other held, and exchanging again gives
@@ -461,19 +473,34 @@ public:
     VideoState &Videos;
 
 private:
+    friend class CurrentGameScope;
+
     static Game *_current;
+    // The number of CurrentGameScope objects that made another game current (IsCurrentAside)
+    static int _asideDepth;
 };
 
 // Makes a game the current one (Game::SetCurrent) for the life of the object, and the game that was current again at
-// its end: for a block that works on a game aside, such as starting it (StartGame) or ending it (EndGame)
+// its end: for a block that works on a game aside, such as starting it (StartGame) or ending it (EndGame). While a scope
+// has made another game than the one that was current the current one, that game is aside (Game::IsCurrentAside).
 class CurrentGameScope
 {
 public:
-    explicit CurrentGameScope(Game &game) : _was(Game::SetCurrent(&game)) {}
-    ~CurrentGameScope() { Game::SetCurrent(_was); }
+    explicit CurrentGameScope(Game &game) : _was(Game::SetCurrent(&game)), _isAside(_was != &game)
+    {
+        if (_isAside)
+            Game::_asideDepth++;
+    }
+    ~CurrentGameScope()
+    {
+        if (_isAside)
+            Game::_asideDepth--;
+        Game::SetCurrent(_was);
+    }
     CurrentGameScope(const CurrentGameScope &) = delete;
     CurrentGameScope &operator=(const CurrentGameScope &) = delete;
 
 private:
     Game *_was;
+    bool _isAside;
 };

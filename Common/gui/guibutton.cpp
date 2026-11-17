@@ -294,6 +294,13 @@ void GUIButton::SetImageFlags(SpriteTransformFlags flags)
     UpdateCurrentImage();
 }
 
+void GUIButton::SetImageOffset(int xoff, int yoff)
+{
+    _imageXOff = xoff;
+    _imageYOff = yoff;
+    UpdateCurrentImage();
+}
+
 void GUIButton::SetImageFlip(GraphicFlip flip)
 {
     SetImageFlags((SpriteTransformFlags)((_imageFlags & ~kSprTf_FlipXY) | GfxDef::GetFlagsFromFlip(flip)));

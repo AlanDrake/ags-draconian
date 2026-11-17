@@ -821,6 +821,35 @@ void ResetGuiState(Game &game)
     GUIE::MarkAllGUIForUpdate(true, true);
 }
 
+void RegisterGuiSpriteCallbacks(Game &game)
+{
+    assert(&Game::Current() == &game);
+    for (auto &gui : game.Guis)
+    {
+        if (gui.GetBgImage() > 0)
+            add_sprite_changed_callback(gui.GetBgImage(), &gui);
+    }
+    for (auto &btn : game.GuiButtons)
+    {
+        if (btn.GetNormalImage() > 0)
+            add_sprite_changed_callback(btn.GetNormalImage(), &btn);
+        if (btn.GetPushedImage() > 0)
+            add_sprite_changed_callback(btn.GetPushedImage(), &btn);
+        if (btn.GetMouseOverImage() > 0)
+            add_sprite_changed_callback(btn.GetMouseOverImage(), &btn);
+    }
+    for (auto &sld : game.GuiSliders)
+    {
+        if (sld.GetBgImage() > 0)
+            add_sprite_changed_callback(sld.GetBgImage(), &sld);
+        if (sld.GetHandleImage() > 0)
+            add_sprite_changed_callback(sld.GetHandleImage(), &sld);
+    }
+
+    // This is related to InvWindow gui controls, so call from here
+    InvItems_RegisterDynamicSpriteCallbacks();
+}
+
 void prepare_gui_runtime(bool startup)
 {
     Game &game = Game::Current();
@@ -828,32 +857,7 @@ void prepare_gui_runtime(bool startup)
 
     // Restore subscription to dynamic sprite notifications
     if (!startup)
-    {
-        for (auto &gui : game.Guis)
-        {
-            if (gui.GetBgImage() > 0)
-                add_sprite_changed_callback(gui.GetBgImage(), &gui);
-        }
-        for (auto &btn : game.GuiButtons)
-        {
-            if (btn.GetNormalImage() > 0)
-                add_sprite_changed_callback(btn.GetNormalImage(), &btn);
-            if (btn.GetPushedImage() > 0)
-                add_sprite_changed_callback(btn.GetPushedImage(), &btn);
-            if (btn.GetMouseOverImage() > 0)
-                add_sprite_changed_callback(btn.GetMouseOverImage(), &btn);
-        }
-        for (auto &sld : game.GuiSliders)
-        {
-            if (sld.GetBgImage() > 0)
-                add_sprite_changed_callback(sld.GetBgImage(), &sld);
-            if (sld.GetHandleImage() > 0)
-                add_sprite_changed_callback(sld.GetHandleImage(), &sld);
-        }
-
-        // This is related to InvWindow gui controls, so call from here
-        InvItems_RegisterDynamicSpriteCallbacks();
-    }
+        RegisterGuiSpriteCallbacks(game);
 
     GUI::Options.DisabledStyle = static_cast<GuiDisableStyle>(game.Options[OPT_DISABLEOFF]);
 }

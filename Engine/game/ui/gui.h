@@ -86,9 +86,13 @@ void update_gui_zorder();
 // activated, the draw order by z-order (game.Play.GuiDrawOrder), every GUI and control marked for redraw with no
 // control under the mouse. Writes the game alone; the game must be the current one.
 void ResetGuiState(Game &game);
+// Subscribes the game's GUIs, buttons and sliders and the inventory items (for the inventory windows) to the changes of
+// the dynamic sprites they show (add_sprite_changed_callback): what the draw module forgets when its caches are cleared
+// (clear_drawobj_cache). The game must be the current one.
+void RegisterGuiSpriteCallbacks(Game &game);
 // Initializes all GUI and controls for runtime state (ResetGuiState), and the GUI module's disabled style from the
 // game's option; after a restore (startup false) the GUIs' and the inventory windows' subscriptions to dynamic sprite
-// changes too. This must be done after creating or loading GUIs.
+// changes too (RegisterGuiSpriteCallbacks). This must be done after creating or loading GUIs.
 void prepare_gui_runtime(bool startup);
 // Applies the "interface disabled" state to the GUIs: marks them for redraw if the way they look changed.
 void update_gui_disabled_status();

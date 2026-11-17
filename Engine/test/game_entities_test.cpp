@@ -59,9 +59,14 @@
 // get_property_desc calls quitprintf, which ends the process); the dialog parser
 // shown when game.disable_dialog_parser is 0 (the options are then shown, a
 // blocking loop that needs a graphics driver and input); the video controls of
-// a game in ExchangeContents and EndGame (making one opens the video core); the
-// draw module's notifications that ending a game aside still sends (an
-// overlay's sprite freed, a shader instance disposed).
+// a game in ExchangeContents and EndGame (making one opens the video core); that
+// a game aside deletes no driver's shader instance (it needs a graphics driver);
+// the plugins' data given after the exchange (no plugin runs here).
+// A game aside sends the draw module no sprite notification. The restore: a
+// truncated save leaves the running game as it was; the values that no component
+// holds keep the running game's; the components that the restore does not take
+// keep the running game's state; the plugins' data is kept as bytes while the
+// save is read.
 //
 //=============================================================================
 #include <algorithm>
@@ -102,6 +107,7 @@
 #include "game/game_struct_defines.h"
 #include "game/inventory_item_def.h"
 #include "game/mouse_cursor_def.h"
+#include "game/render/draw.h"
 #include "game/render/dynamic_sprite.h"
 #include "game/render/overlay.h"
 #include "game/runtime_defines.h"
@@ -178,10 +184,6 @@ void RegisterAudioObjects(Game &game);
 // walk-behinds) of the game with the managed pool and keeps their handles in its Handles. Part of StartGameEntities;
 // no header declares it.
 void RegisterRoomEntities(Game &game);
-// savegame.cpp: what a restore into the running game does before it reads the components (RestoreGameState): frees
-// the state that the components do not overwrite, the custom property values set during play among it. No header
-// declares it.
-void DoBeforeRestore(PreservedParams &pp, SaveCmpSelection select_cmp);
 } // namespace Engine
 } // namespace AGS
 
@@ -661,8 +663,8 @@ private:
 //   its own meanwhile (Game::SetCurrent)
 // - the script error state (cc_get_error)
 // The tests that call engine_init_game_settings reset the globals it sets (FinishStart). StartGame sets
-// GUI::Options.ClipControls while it links the GUIs, and puts it back. RestoreIntoTheRunningGame runs DoBeforeRestore,
-// which empties the engine's overlays, drawing caches, button animations and managed pool, all empty in these tests.
+// GUI::Options.ClipControls while it links the GUIs, and puts it back. RestoreIntoTheRunningGame starts a second game
+// and ends the one that was running, as StartWholeGame and EndGame do; it sets the same GUI globals and puts them back.
 class GameEntities : public ::testing::Test
 {
 protected:
@@ -1043,19 +1045,54 @@ protected:
         StartGame();
     }
 
-    // Restores the components of the save into the running game as RestoreGameState does before it runs the game
-    // again: DoBeforeRestore (which frees what the components do not overwrite: the custom property values set during
-    // play among it, FreePropertyOverrides in savegame.cpp), then the components. DoBeforeRestore reads the global script's
-    // data size: the game has an empty one meanwhile (EmptyScripts).
+    // Starts the fixture's game as a new game starts (StartWholeGame), for a test that restores into it: the restore
+    // exchanges the game's contents with a game started so
+    void StartForRestore()
+    {
+        pool.Reset();
+        StartWholeGame(*_game);
+    }
+
+    // Reads the components of the save into a new game on the fixture's game's definition as RestoreGameState does
+    // (ReadSaveIntoGame: the new game started aside, cleared for the restore, the components that the selection leaves
+    // out read from the running game, the save read). The new game's start clips the GUIs' controls and needs the GUI's
+    // colour depth, as StartWholeGame; both are put back. Reads the global script's data size: the caller gives the game
+    // one (EmptyScripts).
+    static HSaveError ReadIntoNewGame(const std::vector<uint8_t> &buf, SaveCmpSelection cmp, RestoredData &r_data,
+                                      Game &incoming)
+    {
+        const bool clip_controls = GUI::Options.ClipControls;
+        const int gui_color_depth = GUI::Context.GameColorDepth;
+        GUI::Options.ClipControls = true;
+        GUI::Context.GameColorDepth = 32;
+        PreservedParams pp;
+        FillPreservedParams(pp);
+        r_data.Result.RestoreFlags = kSaveRestore_ClearData;
+        Stream in(std::make_unique<VectorStream>(buf));
+        HSaveError err = ReadSaveIntoGame(&in, kSvgVersion_Current, cmp, pp, r_data, Game::Current(), incoming);
+        GUI::Context.GameColorDepth = gui_color_depth;
+        GUI::Options.ClipControls = clip_controls;
+        return err;
+    }
+
+    // Restores the components of the save into the running game as RestoreGameState does before it enters the restored
+    // game: the save read into a new game (ReadIntoNewGame), what a restore keeps given to it (KeepAcrossRestore), the
+    // contents exchanged with the running game (Game::ExchangeContents), the game that was running ended (EndGame). The
+    // fixture's game is started as a new game is (StartForRestore) and has an empty global script meanwhile.
     HSaveError RestoreIntoTheRunningGame(const std::vector<uint8_t> &buf, SaveCmpSelection cmp)
     {
         Game &game = *_game;
         EmptyScripts scripts(game);
-        PreservedParams pp;
-        DoBeforeRestore(pp, cmp);
-        Stream in(std::make_unique<VectorStream>(buf));
         RestoredData r_data;
-        return SavegameComponents::ReadAll(&in, kSvgVersion_Current, cmp, pp, r_data);
+        std::unique_ptr<Game> incoming = game.NewOnSameDefinition();
+        HSaveError err = ReadIntoNewGame(buf, cmp, r_data, *incoming);
+        if (err)
+        {
+            KeepAcrossRestore(game, *incoming);
+            game.ExchangeContents(*incoming);
+        }
+        EndGame(*incoming);
+        return err;
     }
 
     // The definition of StartWithSpriteFile: MakeDefinition's, with the game file's flag SPF_KEEPDEPTH for
@@ -2390,8 +2427,8 @@ void ExpectHandlesResolveInGame(Game &game)
         for (int c = 0; c < gui.GetControlCount(); ++c)
         {
             EXPECT_TRUE(IsControlOf(game, gui.GetControl(c))) << "GUI " << i << " control " << c;
-            expect_at("GUI control", static_cast<size_t>(i) * 100 + static_cast<size_t>(c), game.Handles.GuiControls[i][c],
-                      gui.GetControl(c));
+            expect_at("GUI control", static_cast<size_t>(i) * 100 + static_cast<size_t>(c),
+                      game.Handles.GuiControls[i][c], gui.GetControl(c));
         }
     }
     for (int i = 0; i < MAX_ROOM_HOTSPOTS; ++i)
@@ -3186,6 +3223,7 @@ TEST_F(GameEntities, PropertyTextIntoABufferIsTheSameLookup)
 // values set after the save are replaced by the saved ones
 TEST_F(GameEntities, PropertiesSetDuringPlayComeBackFromASave)
 {
+    StartForRestore();
     const std::vector<PropertyKind> kinds = SavedPropertyKinds();
     for (const PropertyKind &kind : kinds)
     {
@@ -3219,11 +3257,12 @@ TEST_F(GameEntities, PropertiesSetDuringPlayComeBackFromASave)
 }
 
 // A restore into the running game takes away a value set after the save where the save held none for that property:
-// the element has the definition's value or the schema's default again (DoBeforeRestore clears the values, then the
-// components read the saved values into the maps). For every kind but the GUI controls (the test below); the audio
-// clips' values, which no save holds, are cleared too.
+// the element has the definition's value or the schema's default again (the save is read into a new game, which has
+// none, then the games exchange their contents). For every kind but the GUI controls (the test below); the audio clips'
+// values, which no save holds, are taken away too.
 TEST_F(GameEntities, RestoreTakesAwayPropertiesSetAfterTheSave)
 {
+    StartForRestore();
     std::vector<uint8_t> saved;
     std::string error;
     ASSERT_TRUE(Save(kPropertyComponents, saved, error)) << error;
@@ -3247,12 +3286,13 @@ TEST_F(GameEntities, RestoreTakesAwayPropertiesSetAfterTheSave)
     }
 }
 
-// The same for the six types of GUI control. A value set after the save stayed after the restore until
-// GameState::FreeProperties (called by DoBeforeRestore) cleared the GUI controls' lists (GuiControlProperties) too: the
-// "GUI" component only adds the saved values to a map (Properties::ReadValues does not clear it). Upstream's
-// FreeProperties still leaves them.
+// The same for the six types of GUI control: the "GUI" component only adds the saved values to a map
+// (Properties::ReadValues does not clear it), and the new game's maps are empty. A restore into the running game kept a
+// value set after the save until GameState::FreeProperties cleared the GUI controls' lists (GuiControlProperties) too;
+// upstream's still leaves them.
 TEST_F(GameEntities, RestoreTakesAwayGuiControlPropertiesSetAfterTheSave)
 {
+    StartForRestore();
     std::vector<uint8_t> saved;
     std::string error;
     ASSERT_TRUE(Save(kPropertyComponents, saved, error)) << error;
@@ -3280,10 +3320,11 @@ TEST_F(GameEntities, RestoreTakesAwayGuiControlPropertiesSetAfterTheSave)
 }
 
 // No save holds the audio clips' values set during play (on purpose, game_state.h says): they change no byte of the
-// components that hold the other kinds' values, the audio and the game state. A restore clears them, whichever
-// components it restores (DoBeforeRestore): the clips have the definition's values or the schema's defaults again.
+// components that hold the other kinds' values, the audio and the game state. A restore takes them away, whichever
+// components it restores (the new game has none): the clips have the definition's values or the schema's defaults again.
 TEST_F(GameEntities, AudioClipPropertiesAreNotSavedAndARestoreClearsThem)
 {
+    StartForRestore();
     const SaveCmpSelection cmp =
         static_cast<SaveCmpSelection>(kPropertyComponents | kSaveCmp_Audio | kSaveCmp_GameState);
     std::vector<uint8_t> without, with;
@@ -3311,6 +3352,7 @@ TEST_F(GameEntities, AudioClipPropertiesAreNotSavedAndARestoreClearsThem)
 // running game and saved again gives the same bytes
 TEST_F(GameEntities, PropertiesSavedRestoredAndSavedAgainGiveTheSameBytes)
 {
+    StartForRestore();
     // one value per element: a map of several values is written in the hash map's iteration order
     // (Properties::WriteValues), which a restored map need not have again, so only the set of entries is the same
     for (const PropertyKind &kind : SavedPropertyKinds())
@@ -3748,6 +3790,41 @@ TEST_F(GameEntities, EndedGameAsideFreesNoSpriteOfTheCurrentGame)
     free_dynamic_sprite(slot_b);
 }
 
+// A game aside sends the draw module nothing (Game::IsCurrentAside): a dynamic sprite that it adds and frees in a slot
+// that the running game also uses does not run the running game's callbacks for that sprite; a change of the running
+// game's own sprite does
+TEST_F(GameEntities, GameAsideNotifiesNoSpriteChange)
+{
+    StartWithSpriteFile();
+    const int slot = add_dynamic_sprite(std::make_unique<Bitmap>(8, 8, 32));
+    ASSERT_GT(slot, 0);
+    struct Listener final : ISpriteUser
+    {
+        int Count = 0;
+        void OnSpriteUpdate(int) override { Count++; }
+    } listener;
+    add_sprite_changed_callback(slot, &listener);
+    EXPECT_FALSE(Game::IsCurrentAside());
+
+    auto second = std::make_unique<Game>(Definition());
+    StartWholeGame(*second);
+    {
+        CurrentGameScope scope(*second);
+        EXPECT_TRUE(Game::IsCurrentAside());
+        const int second_slot = add_dynamic_sprite(std::make_unique<Bitmap>(5, 5, 32));
+        EXPECT_EQ(slot, second_slot);
+        free_dynamic_sprite(second_slot);
+    }
+    EXPECT_FALSE(Game::IsCurrentAside());
+    EXPECT_EQ(0, listener.Count);
+    game_sprite_updated(slot);
+    EXPECT_EQ(1, listener.Count);
+
+    EndGame(*second);
+    remove_sprite_changed_callback(slot, &listener);
+    free_dynamic_sprite(slot);
+}
+
 namespace
 {
 
@@ -4124,4 +4201,225 @@ TEST_F(GameEntities, ExchangeMovesTheScriptsGlobalData)
     first.Scripts.Modules.clear();
     first.Scripts.NumModules = 0;
     EndGame(second);
+}
+
+// A save cut short is refused while it is read into the second game, and the running game goes on as it was (PLAN.md
+// 5.11: "a test restores a truncated save and the game goes on"). Cut in the game state, in the dynamic sprites, in the
+// overlays, at the start and in the middle of the managed pool, and before the list's end: RestoreGameState returns an
+// error, and the game is the current one with the same contents (its fields by their tables, its values, its room, its
+// overlays, its dynamic sprites' bitmaps by address: ContentLines), its handles resolve to its own objects, its script
+// objects are where they were, the sprite cache reads its sprites, and the script system has the same symbols.
+TEST_F(GameEntities, TruncatedSaveLeavesTheRunningGameAsItWas)
+{
+    EngineServices &services = EngineServices::Current();
+    Game &game = Game::Current();
+    StartWithSpriteFile();
+    StartForRestore();
+    EmptyScripts scripts(game);
+    ASSERT_TRUE(scripts.IsReady());
+    // the game during play: its characters, a dynamic sprite that a script object holds, an overlay with a sprite of
+    // its own, a script object of the script's
+    for (Character &ch : game.Characters)
+    {
+        const String script_name = ch.ScriptName;
+        AlterParts<CharacterDef, CharacterState>(ch, FieldRole::Saved);
+        ch.ScriptName = script_name;
+    }
+    const int slot = add_dynamic_sprite(std::make_unique<Bitmap>(8, 8, 32));
+    ASSERT_GT(slot, 0);
+    auto *sprite_object = new ScriptDynamicSprite(slot);
+    const int sprite_handle = ccGetObjectHandleFromAddress(sprite_object);
+    ccAddObjectReference(sprite_handle);
+    add_screen_overlay(false, 5, 6, OVER_CUSTOM, std::make_unique<Bitmap>(4, 4, 32));
+    const int user_handle = ScriptUserObject::Create(AGS::RTTI::NoType, 8).Handle();
+    ccAddObjectReference(user_handle);
+    void *user_object = pool.HandleToAddress(user_handle);
+    const SaveCmpSelection cmp = static_cast<SaveCmpSelection>(
+        kSaveCmp_GameState | kSaveCmp_Characters | kSaveCmp_DynamicSprites | kSaveCmp_Overlays | kSaveCmp_Scripts);
+    std::vector<uint8_t> saved;
+    std::string error;
+    ASSERT_TRUE(Save(cmp, saved, error)) << error;
+    const std::string before = ContentLines(game);
+    const size_t symbols = SymbolCount();
+    Bitmap *sprite_bitmap = game.DynamicSprites.Get(slot);
+    ASSERT_NE(nullptr, sprite_bitmap);
+
+    // the places to cut: a little into the data of components (after the opening tag and the component's header of six
+    // int32), the middle of the managed pool's data, the byte before the list's closing tag
+    std::vector<size_t> cuts;
+    for (const char *name : {"Game State", "Dynamic Sprites", "Overlays", "Managed Pool"})
+    {
+        const std::string tag = std::string("<") + name + ">";
+        const auto at = std::search(saved.begin(), saved.end(), tag.begin(), tag.end());
+        ASSERT_NE(saved.end(), at) << name;
+        cuts.push_back(static_cast<size_t>(at - saved.begin()) + tag.size() + 6 * sizeof(int32_t) + 10);
+    }
+    const std::vector<uint8_t> pool_data = ComponentData(saved, "Managed Pool");
+    ASSERT_FALSE(pool_data.empty());
+    const std::string pool_tag = "<Managed Pool>";
+    const auto pool_at = std::search(saved.begin(), saved.end(), pool_tag.begin(), pool_tag.end());
+    cuts.push_back(static_cast<size_t>(pool_at - saved.begin()) + pool_tag.size() + 6 * sizeof(int32_t) +
+                   pool_data.size() / 2);
+    cuts.push_back(saved.size() - 1);
+
+    const bool clip_controls = GUI::Options.ClipControls;
+    const int gui_color_depth = GUI::Context.GameColorDepth;
+    GUI::Options.ClipControls = true;
+    GUI::Context.GameColorDepth = 32;
+    for (size_t cut : cuts)
+    {
+        SCOPED_TRACE(testing::Message() << "cut at " << cut << " of " << saved.size());
+        ASSERT_LT(cut, saved.size());
+        const std::vector<uint8_t> truncated(saved.begin(), saved.begin() + static_cast<std::ptrdiff_t>(cut));
+        Stream in(std::make_unique<VectorStream>(truncated));
+        SavegameDescription desc;
+        SaveRestoreFeedback feedback;
+        HSaveError err =
+            RestoreGameState(&in, kSvgVersion_Current, desc, RestoreGameStateOptions(kSaveCmp_All, false), feedback);
+        EXPECT_FALSE(static_cast<bool>(err));
+        EXPECT_EQ(&game, &Game::Current());
+        EXPECT_EQ(before, ContentLines(game));
+        ExpectHandlesResolveInGame(game);
+        EXPECT_EQ(user_object, pool.HandleToAddress(user_handle));
+        EXPECT_EQ(static_cast<void *>(sprite_object), pool.HandleToAddress(sprite_handle));
+        EXPECT_EQ(&game.SpriteInfos, services.Sprites.GetSpriteInfos());
+        EXPECT_EQ(sprite_bitmap, services.Sprites[slot]);
+        EXPECT_EQ(symbols, SymbolCount());
+    }
+    GUI::Context.GameColorDepth = gui_color_depth;
+    GUI::Options.ClipControls = clip_controls;
+}
+
+// A restore keeps the running game's values that no component holds (KeepAcrossRestore) and takes the saved ones from
+// the save: the rows of the game state that game_state.cpp marks kept, the gamma, the values that the fonts and the
+// translation in use give, and the game's values outside its state that no component holds; the saved fields of the
+// game state, and the game's paused level, which the "Game State" component holds, are the save's
+TEST_F(GameEntities, RestoreKeepsTheRunningValuesThatNoComponentHolds)
+{
+    Game &game = Game::Current();
+    StartForRestore();
+    game.Play.UsedMode = 3;
+    game.Play.TextReadingSpeed = 21;
+    game.Paused = 1;
+    game.Options[OPT_DIALOGGAP] = 5;
+    game.Options[OPT_TURNORDERPRIORITY] = 0;
+    std::vector<uint8_t> saved;
+    std::string error;
+    ASSERT_TRUE(Save(kSaveCmp_GameState, saved, error)) << error;
+
+    // after the save: the saved values change, and so do the kept ones
+    game.Play.UsedMode = 4;
+    game.Play.TextReadingSpeed = 22;
+    game.Paused = 0;
+    game.Options[OPT_DIALOGGAP] = 6;
+    game.Options[OPT_TURNORDERPRIORITY] = 1; // past OPT_HIGHESTOPTION_321: no save holds it
+    game.Play.DialogRequestResult = 7;
+    game.Play.IsScreenFadedOut = true;
+    game.Play.WaitSkippedBy = 3;
+    game.Play.WaitSkippedByData = 4;
+    game.Play.RoomChanges = 12;
+    game.Play.LastNamedLocation = SceneLocationRef(LOCTYPE_CHAR, 1);
+    game.Play.LocationNameSaveCursor = SceneLocationRef(LOCTYPE_OBJ, 2);
+    game.Play.IsSpeechInPostState = true;
+    game.Play.GammaAdjustment = 80;
+    game.Play.StandardGuiTextHeight = 33;
+    game.Play.SetGameErrorText("translated");
+    game.RoomChange.Pos = 1005;
+    game.Speech.SaidText = 1;
+    game.Speech.FaceTalkChar = &game.Characters[2];
+    game.TextLayout.LongestLine = 9;
+    game.Cursor.Frame = 2;
+    game.BuiltinDialogs.Font = 1;
+    game.Events.InRoomTransition = true;
+    game.LipSync.CurLine = 3;
+    game.SavedViewportBitmap = std::make_unique<Bitmap>(3, 3, 32);
+    game.GetRoom().BgJustChanged = 1;
+    ASSERT_FALSE(game.GuiButtons.empty());
+    game.GuiButtons[0].SetImageOffset(4, -2); // as a view animation's frame sets it: no save holds it
+
+    HSaveError err = RestoreIntoTheRunningGame(saved, kSaveCmp_GameState);
+    ASSERT_TRUE(err) << err->FullMessage().GetCStr();
+    EXPECT_EQ(3, game.Play.UsedMode);
+    EXPECT_EQ(21, game.Play.TextReadingSpeed);
+    EXPECT_EQ(1, game.Paused);
+    EXPECT_EQ(5, game.Options[OPT_DIALOGGAP]);
+    EXPECT_EQ(1, game.Options[OPT_TURNORDERPRIORITY]);
+    EXPECT_EQ(7, game.Play.DialogRequestResult);
+    EXPECT_TRUE(game.Play.IsScreenFadedOut);
+    EXPECT_EQ(3, game.Play.WaitSkippedBy);
+    EXPECT_EQ(4, game.Play.WaitSkippedByData);
+    EXPECT_EQ(12, game.Play.RoomChanges);
+    EXPECT_TRUE(SceneLocationRef(LOCTYPE_CHAR, 1) == game.Play.LastNamedLocation);
+    EXPECT_TRUE(SceneLocationRef(LOCTYPE_OBJ, 2) == game.Play.LocationNameSaveCursor);
+    EXPECT_TRUE(game.Play.IsSpeechInPostState);
+    EXPECT_EQ(80, game.Play.GammaAdjustment);
+    EXPECT_EQ(33, game.Play.StandardGuiTextHeight);
+    EXPECT_STREQ("translated", game.Play.GetGameErrorText().GetCStr());
+    EXPECT_EQ(1005, game.RoomChange.Pos);
+    EXPECT_EQ(1, game.Speech.SaidText);
+    EXPECT_EQ(&game.Characters[2], game.Speech.FaceTalkChar);
+    EXPECT_EQ(9, game.TextLayout.LongestLine);
+    EXPECT_EQ(2, game.Cursor.Frame);
+    EXPECT_EQ(1, game.BuiltinDialogs.Font);
+    EXPECT_TRUE(game.Events.InRoomTransition);
+    EXPECT_EQ(3, game.LipSync.CurLine);
+    ASSERT_NE(nullptr, game.SavedViewportBitmap);
+    EXPECT_EQ(3, game.SavedViewportBitmap->GetWidth());
+    EXPECT_EQ(1, game.GetRoom().BgJustChanged);
+    EXPECT_EQ(4, game.GuiButtons[0].GetImageOffsetX());
+    EXPECT_EQ(-2, game.GuiButtons[0].GetImageOffsetY());
+}
+
+// The components that a restore does not take from the save (the game's OPT_SAVECOMPONENTSIGNORE) keep the running
+// game's state: written from the running game and read into the new game by the same component code. The cursors and
+// the views here (the GUI is the restore_flow test's), with the dialogs taken from the save.
+TEST_F(GameEntities, ComponentsNotRestoredKeepTheRunningGamesState)
+{
+    Game &game = Game::Current();
+    StartForRestore();
+    MouseCursor &cursor = game.MouseCursors[kLookCursor];
+    ViewFrame &frame = game.Views[kFramedView].Loops[1].Frames[1];
+    DialogOption &option = game.Dialogs[1].Options[1];
+    cursor.Sprite = 61;
+    frame.Delay = 5;
+    option.Flags = DFLG_ON;
+    std::vector<uint8_t> saved;
+    std::string error;
+    ASSERT_TRUE(Save(static_cast<SaveCmpSelection>(kSaveCmp_Cursors | kSaveCmp_Views | kSaveCmp_Dialogs), saved, error))
+        << error;
+    cursor.Sprite = 62;
+    frame.Delay = 6;
+    option.Flags = DFLG_OFFPERM;
+
+    HSaveError err = RestoreIntoTheRunningGame(saved, kSaveCmp_Dialogs);
+    ASSERT_TRUE(err) << err->FullMessage().GetCStr();
+    // looked up again: the exchange keeps the addresses of the lists' elements (a cursor), not of the lists inside them
+    // (a view's frames, a dialog's options)
+    EXPECT_EQ(62, game.MouseCursors[kLookCursor].Sprite);
+    EXPECT_EQ(6, game.Views[kFramedView].Loops[1].Frames[1].Delay);
+    EXPECT_EQ(DFLG_ON, game.Dialogs[1].Options[1].Flags);
+}
+
+// The "Plugin Data" component is kept as bytes, with its version, while a save is read into the new game: no plugin is
+// asked to read it then. The restored game gives it to the plugins once it is the running one (EnterRestoredGame), and
+// a refused restore gives them back what they wrote before it (ResumeGame): not run here, the tests have no plugin.
+TEST_F(GameEntities, PluginDataIsKeptWhileTheSaveIsRead)
+{
+    Game &game = Game::Current();
+    StartForRestore();
+    EmptyScripts scripts(game);
+    std::vector<uint8_t> saved;
+    std::string error;
+    ASSERT_TRUE(Save(kSaveCmp_Plugins, saved, error)) << error;
+    const std::vector<uint8_t> component = ComponentData(saved, "Plugin Data");
+    ASSERT_FALSE(component.empty());
+
+    std::unique_ptr<Game> incoming = game.NewOnSameDefinition();
+    RestoredData r_data;
+    HSaveError err = ReadIntoNewGame(saved, kSaveCmp_Plugins, r_data, *incoming);
+    EndGame(*incoming);
+    ASSERT_TRUE(err) << err->FullMessage().GetCStr();
+    EXPECT_TRUE(r_data.HasPluginData);
+    EXPECT_EQ(static_cast<int32_t>(kPluginSvgVersion_36115), r_data.PluginDataVersion);
+    EXPECT_EQ(component, r_data.PluginData);
 }

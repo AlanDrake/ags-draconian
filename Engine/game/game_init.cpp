@@ -58,6 +58,7 @@
 #include "game/world/move_list.h"
 #include "game/world/object.h"
 #include "game/world/region.h"
+#include "game/world/room.h"
 #include "game/world/room_context.h"
 #include "game/world/walk_behind.h"
 #include "game/world/walkable_area.h"
@@ -680,31 +681,41 @@ HError StartGame(Game &game, const EngineConfig &config, bool debug_mode)
 
 void EndGame(Game &game)
 {
-    CurrentGameScope scope(game);
-    // the video controls before their script objects: a control invalidates its script object (which then does not stop
-    // the video core's slot when it is disposed) and leaves its frame's dynamic sprite in the game's set
-    game.Videos.Controls.clear();
-    // the managed objects, disposed as unload_game disposes them (forced: a dynamic sprite's object leaves its sprite
-    // in the set, freed below); the script shaders' numbers are then all free
-    ccUnregisterAllObjects();
-    ScriptShaderProgram::ResetFreeIndexes();
-    game.DynamicSpriteSurfaces.clear();
-    // the overlays, while the game is the current one: their destructors free their dynamic sprites through the current
-    // game and the sprite cache, which are this game's here
-    RemoveAllAnimatedOverlays();
-    get_overlays().Clear();
-    // the dynamic sprites left, from the game's own set and table; the sprite cache, if it is attached to them, forgets
-    // their slots (SetDynamicSprites)
-    game.DynamicSprites.ForEachSlot(
-        [&game](sprkey_t slot, Bitmap *)
-        {
-            if (static_cast<size_t>(slot) < game.SpriteInfos.size())
-                game.SpriteInfos[slot] = SpriteInfo();
-        });
-    game.DynamicSprites.Clear();
-    SpriteCache &sprites = EngineServices::Current().Sprites;
-    if (sprites.GetSpriteInfos() == &game.SpriteInfos)
-        sprites.SetDynamicSprites(&game.DynamicSprites);
+    bool had_videos = false;
+    {
+        CurrentGameScope scope(game);
+        // the videos before their script objects: the video core stops playing them, and a control invalidates its
+        // script object (which then does not stop the video when it is disposed) and leaves its frame's dynamic sprite
+        // in the game's set
+        had_videos = StopGameVideos(game);
+        // the managed objects, disposed as unload_game disposes them (forced: a dynamic sprite's object leaves its
+        // sprite in the set, freed below); the script shaders' numbers are then all free
+        ccUnregisterAllObjects();
+        ScriptShaderProgram::ResetFreeIndexes();
+        game.DynamicSpriteSurfaces.clear();
+        // the overlays, while the game is the current one: their destructors free their dynamic sprites through the
+        // current game and the sprite cache, which are this game's here
+        RemoveAllAnimatedOverlays();
+        get_overlays().Clear();
+        // the dynamic sprites left, from the game's own set and table; the sprite cache, if it is attached to them,
+        // forgets their slots (SetDynamicSprites)
+        game.DynamicSprites.ForEachSlot(
+            [&game](sprkey_t slot, Bitmap *)
+            {
+                if (static_cast<size_t>(slot) < game.SpriteInfos.size())
+                    game.SpriteInfos[slot] = SpriteInfo();
+            });
+        game.DynamicSprites.Clear();
+        SpriteCache &sprites = EngineServices::Current().Sprites;
+        if (sprites.GetSpriteInfos() == &game.SpriteInfos)
+            sprites.SetDynamicSprites(&game.DynamicSprites);
+        // the room it had loaded (a game that ran before a restore keeps it, suspended): its script instance and the
+        // walkable areas' copies; the room file's data goes with the Room
+        ReleaseRoomResources(game.GetRoom());
+    }
+    // the video thread, which the running game may still use
+    if (had_videos)
+        StopIdleVideoCore();
 }
 
 HGameInitError InitGameState(const LoadedGameEntities &ents, GameDataVersion data_ver)

@@ -446,9 +446,6 @@ struct GameState
     // Writes the state into a save, with the room's fields that the layout holds from Room::Current(); the
     // fields that are not written are listed above the struct.
     void WriteForSavegame(AGS::Common::Stream *out) const;
-    // Required for freeing only particular parts when restoring the game: clears the custom property values of the
-    // GUIs and of the GUI controls;
-    // TODO: restoring a game resets the state part by part (see DoBeforeRestore in savegame.cpp), reset the whole
-    // object instead
+    // Clears the custom property values of the GUIs and of the GUI controls set during play
     void FreeProperties();
 };

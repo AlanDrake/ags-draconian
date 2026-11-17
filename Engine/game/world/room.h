@@ -19,6 +19,7 @@
 #include "script/runtimescriptvalue.h"
 
 class Character;
+class Game;
 class Room;
 
 // Script function: returns a DrawingSurface for the given room background (SCR_NO_VALUE: the current one);
@@ -62,6 +63,32 @@ void save_room_data_segment();
 // Runs the room-leaving events and disposes the current room's state; does nothing when no room is
 // displayed (e.g. when switching games on restore)
 void unload_old_room();
+// The part of leaving the loaded room that scripts see: the room transition starts (Game::Events.InRoomTransition, the
+// "@overhotspot@" labels hidden), the screen fades out (current_fade_out_effect), the room's and the game's "after
+// fade-out" events run, and the scripts running are aborted. The first step of unload_old_room; a restore runs it
+// before the restored game takes the running game's place (SuspendRoom follows), and nothing more of the leaving.
+void LeaveRoomScreen();
+// Exports the names of the loaded room's entities (objects, hotspots, regions, walkable areas, walk-behinds) to the
+// script system, each by the address of its handle in the game (Game::Handles); RemoveRoomEntityNames removes them.
+// The room's state must be bound (Room::State).
+void ExportRoomEntityNames(Game &game, const Room &room);
+void RemoveRoomEntityNames(const Room &room);
+// Releases what the engine derived from the loaded room, and nothing of the game's: the room's draw data, the
+// background's texture, the room script's exports and the entities' names in the script system. The room stays loaded
+// in its Room object, with its state, its script instance and its data, so that ResumeRoom can make it the room on
+// screen again: for a game that another game takes the place of (a restore).
+void SuspendRoom();
+// Builds again what the engine derives from the loaded room of the current game, as the room's load builds it, without
+// changing the game: the room script's exports and the entities' names (ExportRoomEntityNames), the walk-behinds'
+// columns, the anti-aliasing colour table and the light table of an 8-bit game (color_map, rgb_map), the pathfinder,
+// the room's draw data; the screen, the background, the cursor and the GUIs are marked to be drawn again, and the
+// palette of a game of more than 8 bits is given to the driver (an 8-bit game's comes with the fade-in). The reverse of
+// SuspendRoom.
+void ResumeRoom();
+// Frees what the room's load made for a loaded room besides the room file's data: the room script's instance, whose
+// exports are not in the script system (SuspendRoom), and the walkable areas' working copies (Room::WalkAreaBackup,
+// Room::WalkableAreasTemp), which a Room does not free itself. For a game that is ended (EndGame).
+void ReleaseRoomResources(Room &room);
 // Loads room room_id from its file and makes it the current room. ch is the character entering the room
 // (the player on NewRoom), who gets placed at the entry position; nullptr when restoring a saved game
 void load_new_room(int room_id, Character *ch);

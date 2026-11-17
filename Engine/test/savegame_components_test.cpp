@@ -1143,8 +1143,9 @@ TEST_F(SavegameContent, EveryGameStateFieldIsRestored)
     EXPECT_EQ(std::size(not_restored_here), excluded.size());
 }
 
-// DEFECT: a restore appends the saved parsed words to the ones the running game has: ReadFromSavegame adds them to
-// the list (std::back_inserter) and DoBeforeRestore does not clear it, so until the next sentence is parsed the
+// DEFECT: a read of the component appends the saved parsed words to the ones the game has: ReadFromSavegame adds them
+// to the list (std::back_inserter). The engine's restore reads into a new game (ReadSaveIntoGame), which has none, so it
+// no longer meets this; a restore into the running game did, and until the next sentence was parsed the
 // game's parser checks (Parser.Said) see the words of the game played before the restore, then the saved ones
 TEST_F(SavegameContent, DISABLED_ParsedWordsAreReplacedByARestore)
 {

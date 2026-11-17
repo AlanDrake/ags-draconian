@@ -101,13 +101,15 @@ void SetStartingPalette(Game &game);
 // Gives a game's room context the values it has before the game's first room is loaded: a new Room's
 // (Room::ResetPlayState), with every walkable area enabled
 void SetStartingRoomValues(Room &room);
-// Ends a game that is not the running one: makes it current for the time of the call (CurrentGameScope), removes its
-// video controls, disposes its managed objects (from its own pool), removes its overlays, whose destructors would
-// otherwise free their dynamic sprites through the game current when it is destroyed, and frees its dynamic sprites
-// from its own set and table. Nothing of the process is reset (the script system's symbols, the plugins, the fonts,
-// the draw caches, the sprite file); the game can be destroyed after it while another is the current one. What it
-// still notifies: an overlay's sprite freed (free_dynamic_sprite) and a shader instance disposed reach the draw module
-// by their numbers, which the current game may also use.
+// Ends a game that is not the running one: makes it current for the time of the call (CurrentGameScope), stops its
+// videos and removes their controls, disposes its managed objects (from its own pool), removes its overlays, whose
+// destructors would otherwise free their dynamic sprites through the game current when it is destroyed, frees its
+// dynamic sprites from its own set and table, and frees what the load of its room made (ReleaseRoomResources: a game
+// that ran before a restore keeps its room loaded, suspended). Nothing of the process is reset (the script system's
+// symbols, the plugins, the fonts, the draw caches, the sprite file): the game is aside while it is ended
+// (Game::IsCurrentAside), so a sprite or a shader instance that it frees does not reach the draw module or the
+// graphics driver, which hold the running game's by the same numbers. The video thread is stopped after it if the
+// running game has no video. The game can be destroyed after it while another is the current one.
 void EndGame(Game &game);
 // Applies accessibility options, some of them may override game settings
 void ApplyAccessibilityOptions(GameState &play, const EngineConfig &setup);

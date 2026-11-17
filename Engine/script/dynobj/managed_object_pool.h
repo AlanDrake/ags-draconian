@@ -139,6 +139,9 @@ public:
     // manager: for a static object whose twin in another game took its place (Game::ExchangeContents). Returns false
     // if no object is registered at 'from'; 'to' must not be registered.
     bool RebindAddress(void *from, void *to);
+    // Whether an object is registered at an address in [begin, end): lets a caller that rebinds the objects of a block
+    // of memory (RebindAddress) check that none was left registered in it. Goes through every object.
+    bool HasObjectInRange(const void *begin, const void *end) const;
 
     void *disableDisposeForObject{nullptr};
 };

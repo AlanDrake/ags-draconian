@@ -122,6 +122,11 @@ public:
                    int yoff = 0);
     void SetImageFlags(SpriteTransformFlags flags);
     void SetImageFlip(GraphicFlip flip);
+    // The offset of the button's images, which the button's view animation sets from its frame (SetImages) and no
+    // save holds
+    int GetImageOffsetX() const { return _imageXOff; }
+    int GetImageOffsetY() const { return _imageYOff; }
+    void SetImageOffset(int xoff, int yoff);
 
     // Events
     bool OnMouseDown() override;

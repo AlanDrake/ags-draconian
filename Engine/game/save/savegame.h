@@ -230,15 +230,20 @@ enum SaveCmpSelection
 
     // Components, allowed to be ignored by script's request
     kSaveCmp_ScriptIgnoreMask = kSaveCmp_Audio | kSaveCmp_Dialogs | kSaveCmp_GUI | kSaveCmp_Cursors | kSaveCmp_Views |
-                                kSaveCmp_DynamicSprites | kSaveCmp_Plugins
+                                kSaveCmp_DynamicSprites | kSaveCmp_Plugins,
+    // Components that a restore which does not take them from the save keeps as the running game has them (the
+    // restored game is given them by the same component code). Of the others that a script may ignore, the dynamic
+    // sprites are dropped (the script objects of those the save does not hold are reset to sprite 0) and the plugins
+    // keep their own state.
+    kSaveCmp_KeptWhenNotRestored = kSaveCmp_Audio | kSaveCmp_Dialogs | kSaveCmp_GUI | kSaveCmp_Cursors | kSaveCmp_Views
 };
 
 struct RestoreGameStateOptions
 {
     // Which components to restore from the save
     SaveCmpSelection SelectedComponents = kSaveCmp_All;
-    // Tells that the game data is in its initial state (the game has just started or was reset);
-    // this goes to the restoration flags as kSaveRestore_ClearData
+    // Tells that the game data is in its initial state (the game has just started or was reset). Read by nothing: every
+    // restore reads the save into a new game, which the restoration flags always say (kSaveRestore_ClearData)
     bool IsGameClear = false;
 
     RestoreGameStateOptions() = default;
@@ -273,11 +278,13 @@ HSaveError OpenSavegame(const String &filename, SavegameSource &src, SavegameDes
 // Opens savegame, reads the savegame description (only the parts selected by 'elems'),
 // and closes the file again
 HSaveError OpenSavegame(const String &filename, SavegameDescription &desc, SavegameDescElem elems = kSvgDesc_All);
-// Reads the game data from the save stream and reinitializes game state;
-// the stream must be positioned at the game data (see OpenSavegame).
-// Fills in SaveRestoreFeedback struct, also when it fails.
-// WARNING: this frees the scripts and some other runtime data before reading the save,
-// so it cannot be called to just try a save.
+// Restores the game from the save stream, which must be positioned at the game data (see OpenSavegame): the save is
+// read into a second game, started from the running game's definition aside (RUNTIME-SPLIT.md 8, "The restore, in
+// order"); once it is read the running game is suspended (its room's fade-out and "after fade-out" events) and the
+// games exchange their contents, the restored game is entered (its room loaded, validate_restored_save run). An error
+// means that the game that was running goes on: one while reading leaves it untouched; a refusal by
+// validate_restored_save, or a failure while entering, gives it back as it was, its screen fading in as after a restore.
+// Fills in SaveRestoreFeedback from the read of the save, also when it fails.
 HSaveError RestoreGameState(Stream *in, SavegameVersion save_ver, const SavegameDescription &desc,
                             const RestoreGameStateOptions &options, SaveRestoreFeedback &feedback);
 // Prescans the game data from the save stream, collecting what the save contains without
@@ -296,7 +303,7 @@ void SaveGameState(Stream *out, SaveCmpSelection select_cmp, bool compress);
 // Reads savegame's description out of the given file
 HSaveError ReadSaveDescription(const String &filename, SavegameDescription &desc,
                                SavegameDescElem elems = kSvgDesc_All);
-// Reads the game data from the given file and reinitializes game state;
+// Restores the game from the given file (RestoreGameState): an error means that the game that was running goes on;
 // fills in SaveRestoreFeedback struct.
 HSaveError RestoreSavegame(const String &filename, const RestoreGameStateOptions &options,
                            SaveRestoreFeedback &feedback);

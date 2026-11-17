@@ -63,6 +63,8 @@
 #include "util/geometry.h"
 #include "util/string.h"
 
+class Game;
+
 namespace AGS
 {
 namespace Engine
@@ -205,3 +207,13 @@ void sync_video_playback();
 void update_video_system_on_game_loop();
 // Stop all videos and video thread
 void video_shutdown();
+// Pauses the video core's playback of the game's videos that play, and nothing of the game: for a game that another
+// takes the place of (a restore). A control's state stays "playing", so its next update (sync_video_playback) plays the
+// video again when the game is resumed.
+void PauseGameVideos(Game &game);
+// Stops the video core's playback of each of the game's videos and removes their controls (each invalidates its script
+// object), leaving the frames' dynamic sprites in the game's set: for a game that is ended (EndGame), which must be the
+// current one. Returns whether the game had a video; the video thread is left running (StopIdleVideoCore).
+bool StopGameVideos(Game &game);
+// Stops the video thread if the current game has no video
+void StopIdleVideoCore();

@@ -37,7 +37,7 @@ public:
     // TODO: move this elsewhere?
     static String MakeName(const String &filepath);
     // Empties the current game's registry: the indexes start again from the first; called where the managed pool is
-    // emptied (unload_game, DoBeforeRestore), as the shaders and their instances go with it
+    // emptied (unload_game, ClearForRestore, EndGame), as the shaders and their instances go with it
     static void ResetFreeIndexes();
 
     ScriptShaderProgram() = default;

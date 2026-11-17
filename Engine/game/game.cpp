@@ -117,6 +117,7 @@ Game engineGame(engineGameDef);
 // The address of a static object is a constant initializer: Current() is valid before any dynamic
 // initialization, as the globals game and play that the instance replaces were
 Game *Game::_current = &engineGame;
+int Game::_asideDepth = 0;
 
 Game::Game(GameDef &def)
     : _def(&def),
@@ -142,6 +143,13 @@ Game::Game(GameDef &def)
 }
 
 Game::~Game() = default;
+
+std::unique_ptr<Game> Game::NewOnSameDefinition() const
+{
+    auto game = std::make_unique<Game>(*_def);
+    game->LoadedDataVersion = LoadedDataVersion;
+    return game;
+}
 
 Game *Game::SetCurrent(Game *game)
 {
@@ -1573,15 +1581,14 @@ static void ScheduleGameReloadForRestore(int slot, SaveCmpSelection missing_comp
 }
 
 // Restores the game from the save file. A save that belongs to another game (by GUID, or by the main file name when
-// there is none) is refused. If the save holds less than the game, schedules a reload of this game file and the
-// restore after it, and returns no error. Sets data_overwritten once RestoreSavegame has run, after which an error
-// means the game state is lost.
-HSaveError load_game(const String &path, int slot, bool startup, bool &data_overwritten)
+// there is none) is refused. If the restore asks for a retry on a clear game (SaveRestoreFeedback::RetryWithClearGame),
+// schedules a reload of this game file and the restore after it, and returns no error. An error means that the game
+// that was running goes on (RestoreSavegame).
+HSaveError load_game(const String &path, int slot, bool startup)
 {
     EngineServices &services = EngineServices::Current();
     Game &game = Game::Current();
     const GameDef &game_def = game.Def();
-    data_overwritten = false;
     services.GameRestoredCount++;
 
     oldeip = get_our_eip();
@@ -1631,7 +1638,6 @@ HSaveError load_game(const String &path, int slot, bool startup, bool &data_over
             (SaveCmpSelection)(kSaveCmp_All & ~(game.Options[OPT_SAVECOMPONENTSIGNORE] & kSaveCmp_ScriptIgnoreMask)),
             startup),
         feedback);
-    data_overwritten = true;
 
     // Handle restoration error
     if (!err)
@@ -1662,19 +1668,14 @@ bool try_restore_save(int slot, bool startup)
 
 bool try_restore_save(const Common::String &path, int slot, bool startup)
 {
-    bool data_overwritten;
     Debug::Printf(kDbgMsg_Info, "Restoring saved game '%s'", path.GetCStr());
-    HSaveError err = load_game(path, slot, startup, data_overwritten);
+    HSaveError err = load_game(path, slot, startup);
     if (!err)
     {
+        // the game that was running goes on (RestoreSavegame)
         String error = String::FromFormat("Unable to restore the saved game.\n%s", err->FullMessage().GetCStr());
         Debug::Printf(kDbgMsg_Error, "%s", error.GetCStr());
-        // currently AGS cannot properly revert to stable state if some of the
-        // game data was released or overwritten by the data from save file,
-        // this is why we tell engine to shutdown if that happened.
-        if (data_overwritten)
-            quitprintf("%s", error.GetCStr());
-        else if (!startup)
+        if (!startup)
             Display("%s", error.GetCStr());
         return false;
     }

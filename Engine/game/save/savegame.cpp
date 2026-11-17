@@ -13,6 +13,12 @@
 //=============================================================================
 #include "game/save/savegame.h"
 
+#include <algorithm>
+#include <cassert>
+#include <iterator>
+#include <memory>
+#include <vector>
+
 #include "debug/debugger.h"
 #include "debug/out.h"
 #include "device/mousew32.h"
@@ -34,6 +40,7 @@
 #include "game/game.h"
 #include "game/game_context.h"
 #include "game/game_def.h"
+#include "game/game_init.h"
 #include "game/game_state.h"
 #include "game/lib/string.h"
 #include "game/render/draw.h"
@@ -47,6 +54,7 @@
 #include "game/ui/button.h"
 #include "game/ui/gui.h"
 #include "game/ui/mouse.h"
+#include "game/video/video.h"
 #include "game/world/character.h"
 #include "game/world/inventory_item.h"
 #include "game/world/region.h"
@@ -57,6 +65,7 @@
 #include "gfx/ddb.h"
 #include "gfx/graphicsdriver.h"
 #include "gfx/sprite_cache.h"
+#include "gui/guibutton.h"
 #include "main/engine.h"
 #include "main/game_run.h"
 #include "main/update.h"
@@ -397,92 +406,23 @@ HSaveError OpenSavegame(const String &filename, SavegameDescription &desc, Saveg
     return OpenSavegameBase(filename, nullptr, &desc, elems);
 }
 
-// Clears the custom property values that the script set during play: the save components read the saved ones into
-// the maps (Properties::ReadValues adds to a map), and a restore that holds none leaves the definition's values
-static void FreePropertyOverrides(Game &game)
+void ClearForRestore(Game &game)
 {
-    for (Character &ch : game.Characters)
-        ch.PropertyOverrides.clear();
-    for (InventoryItem &item : game.InventoryItems)
-        item.PropertyOverrides.clear();
-    for (Dialog &dialog : game.Dialogs)
-        dialog.PropertyOverrides.clear();
-    // no save holds the audio clips' values: a restore leaves them the definition's
-    for (AudioClip &clip : game.AudioClips)
-        clip.PropertyOverrides.clear();
-    // the GUIs' and the GUI controls' values, which GameState holds
-    game.Play.FreeProperties();
-}
-
-// Prepares engine for actual save restore (stops processes, cleans up memory)
-void DoBeforeRestore(PreservedParams &pp, SaveCmpSelection select_cmp)
-{
-    EngineServices &services = EngineServices::Current();
-    Game &game = Game::Current();
-    memcpy(pp.GameOptions, game.Options, GameDef::MAX_OPTIONS * sizeof(int));
-
-    unload_old_room();
-    remove_all_overlays();
-    game.Play.CompleteOverlayID = 0;
-    game.Play.TextOverlayID = 0;
-
-    // cleanup dynamic sprites
-    // NOTE: sprite 0 is reserved for the "empty sprite" and is never allocated as a dynamic one
-    // (SpriteCache::MIN_SPRITE_INDEX)
-    for (size_t i = 1; i < services.Sprites.GetSpriteSlotCount(); ++i)
-    {
-        if (game.SpriteInfos[i].Flags & SPF_DYNAMICALLOC)
-        {
-            free_dynamic_sprite(i);
-        }
-    }
-
-    // Cleanup draw caches
-    clear_drawobj_cache(false /* reset everything */);
-
-    // preserve script data sizes and cleanup scripts
-    pp.GlScDataSize = game.Scripts.Global->GetGlobalData().size();
-    pp.ScriptModuleNames.resize(game.Scripts.NumModules);
-    pp.ScMdDataSize.resize(game.Scripts.NumModules);
-    for (size_t i = 0; i < game.Scripts.NumModules; ++i)
-    {
-        pp.ScriptModuleNames[i] = game.Scripts.Modules[i]->GetScriptName();
-        pp.ScMdDataSize[i] = game.Scripts.Modules[i]->GetGlobalData().size();
-    }
-
-    // TODO: investigate if we actually have to do this when restoring a save
-    UnlinkAllScripts();
-
-    // reset saved room states
-    ResetRoomStates();
-    // reset temp room state
-    Room::Current().TempState = RoomState();
-    // Free the custom property values set during play, what Game::Play owns outside of its plain fields (do-once
-    // tokens) and the viewports and cameras (Game::Viewports); the plain fields are overwritten by the GameState
-    // component
-    // TODO: reset the whole GameState object here instead, once it is clear nothing in it must survive
-    FreePropertyOverrides(game);
+    assert(&Game::Current() == &game);
+    // the viewports and cameras, released before the pool that holds their script objects
     game.Viewports.FreeViewportsAndCameras();
-    free_do_once_tokens();
-
-    RemoveAllButtonAnimations();
-    // Clear the managed object pool; the saved objects are read back from the save, the script shaders taking their
-    // numbers again in an empty registry
+    // the managed objects, the script shaders taking their numbers again in an empty registry
     ccUnregisterAllObjects();
     ScriptShaderProgram::ResetFreeIndexes();
-
-    if ((select_cmp & kSaveCmp_Audio) != 0)
-    {
-        for (int i = 0; i < TOTAL_AUDIO_CHANNELS; ++i)
-        {
-            stop_and_destroy_channel(i);
-        }
-    }
+    // Not cleared, a new game has none: the custom property values set during play, the do-once tokens, the room
+    // states and the temporary room state, the button animations, the overlays, the dynamic sprites
 }
 
 void FillPreservedParams(PreservedParams &pp)
 {
     Game &game = Game::Current();
+    // the options that must not change at runtime, whatever the save has (CopyPreservedGameOptions)
+    std::copy(std::begin(game.Options), std::end(game.Options), std::begin(pp.GameOptions));
     // preserve script data sizes
     pp.GlScDataSize = game.Scripts.Global->GetGlobalData().size();
     pp.ScriptModuleNames.resize(game.Scripts.NumModules);
@@ -499,7 +439,6 @@ static HSaveError RestoreAudio(const RestoredData &r_data)
     Game &game = Game::Current();
     // Drop the preloaded clips of the music queue (they are unique_ptr, so this frees them);
     // the queue itself comes from the save, without the loaded clips
-    // TODO: perhaps this should be done in DoBeforeRestore instead, with the rest of the cleanup
     for (int i = 0; i < game.Play.NewMusicQueueSize; ++i)
     {
         game.Play.NewMusicQueue[i].cachedClip = nullptr;
@@ -680,67 +619,274 @@ static HSaveError ValidateRestoredSave(const SavegameDescription &save_desc, con
     return HSaveError::None();
 }
 
-// Final processing after the save components were read: applies the restored data to the engine
-// (scripts, room, audio, GUI, viewports), runs the validation callback and the post-restore plugin event
-HSaveError DoAfterRestore(const PreservedParams &pp, RestoredData &r_data, SaveCmpSelection select_cmp)
+// Gives the plugins their data as the "Plugin Data" component holds it (WritePluginSaveData), in the component's
+// version
+static HSaveError DeliverPluginData(const std::vector<uint8_t> &data, int32_t version)
+{
+    Stream in(std::make_unique<VectorStream>(data));
+    return ReadPluginSaveData(&in, static_cast<PluginSvgVersion>(version), static_cast<soff_t>(data.size()));
+}
+
+// Writes the components of a selection from the current game into a buffer, as a save holds them (not compressed)
+static HSaveError WriteComponentsToBuffer(SaveCmpSelection select_cmp, std::vector<uint8_t> &buf)
+{
+    Stream out(std::make_unique<VectorStream>(buf, kStream_Write));
+    return SavegameComponents::WriteAllCommon(&out, select_cmp, false);
+}
+
+// Reads the components that WriteComponentsToBuffer wrote into the current game, by the same component code as a save
+static HSaveError ReadComponentsFromBuffer(const std::vector<uint8_t> &buf, SaveCmpSelection select_cmp,
+                                           const PreservedParams &pp, RestoredData &r_data)
+{
+    Stream in(std::make_unique<VectorStream>(buf));
+    return SavegameComponents::ReadAll(&in, kSvgVersion_Current, select_cmp, pp, r_data);
+}
+
+HSaveError ReadSaveIntoGame(Stream *in, SavegameVersion save_ver, SaveCmpSelection select_cmp,
+                            const PreservedParams &pp, RestoredData &r_data, Game &running, Game &incoming)
 {
     EngineServices &services = EngineServices::Current();
-    Game &game = Game::Current();
-    Room &room = Room::Current();
-    // Put back the game options that must not change at runtime, whatever the save had
-    CopyPreservedGameOptions(game, pp);
-
-    // Keep the debug mode on if the engine was started in it, whatever the save had
-    if (services.Debug.Flags & DBG_DEBUGMODE)
-        game.Play.DebugMode = 1;
-
-    // Move the restored dynamic surfaces to where the engine keeps them
-    const size_t dynamic_surface_count = std::min((size_t)MAX_DYNAMIC_SURFACES, r_data.DynamicSurfaces.size());
-    for (size_t i = 0; i < dynamic_surface_count; ++i)
+    assert(&Game::Current() == &running);
+    // The components that the restore does not take from the save are the running game's: written from it here, read
+    // into the new game below by the same component code
+    const SaveCmpSelection carried = static_cast<SaveCmpSelection>(~select_cmp & kSaveCmp_KeptWhenNotRestored);
+    std::vector<uint8_t> carried_data;
+    if (carried != kSaveCmp_None)
     {
-        game.DynamicSurfaces[i] = std::move(r_data.DynamicSurfaces[i]);
+        HSaveError err = WriteComponentsToBuffer(carried, carried_data);
+        if (!err)
+            return err;
     }
 
-    // Rebuild GUI links to child controls
-    GUIRefCollection gui_control_refs(game.GuiButtons, game.GuiInvWindows, game.GuiLabels, game.GuiListBoxes,
-                                      game.GuiSliders, game.GuiTextBoxes);
-    GUI::RebuildGUI(game.Guis, gui_control_refs);
+    CurrentGameScope aside(incoming);
+    HError start_err = StartGame(incoming, services.Config, (services.Debug.Flags & DBG_DEBUGMODE) != 0);
+    if (!start_err)
+        return new SavegameError(start_err, kSvgErr_GameObjectInitFailed, "Failed to start a game to restore into.");
+    ClearForRestore(incoming);
+    // The surfaces on the room's backgrounds that the save's pool holds are attached to the room before it is loaded
+    // (ScriptDrawingSurface::Unserialize): the list has the running room's length, as the running game's room had it,
+    // left empty, when the save was read into it
+    incoming.GetRoom().BgSurfaceHandles.assign(running.GetRoom().BgSurfaceHandles.size(), 0);
+    if (carried != kSaveCmp_None)
+    {
+        RestoredData carried_r_data;
+        carried_r_data.Result.RestoreFlags = kSaveRestore_ClearData;
+        HSaveError err = ReadComponentsFromBuffer(carried_data, carried, pp, carried_r_data);
+        if (!err)
+            return err;
+    }
 
-    // Register any static script objects missing from the restored managed pool
-    RegisterMissingManagedObjects(game);
-
-    // Link the scripts again, DoBeforeRestore unlinked them
-    HError err = LinkGlobalScripts();
+    HSaveError err = SavegameComponents::ReadAll(in, save_ver, select_cmp, pp, r_data);
     if (!err)
-    {
-        return new SavegameError(err, kSvgErr_GameObjectInitFailed, "Failed to link script modules");
-    }
+        return err;
 
-    // copy the saved global data into the global script
+    // The scripts' global data: the save's, where it has some; the running game's for the rest, as a restore into the
+    // running game left it (RuntimeScript::CopyGlobalData copies no more than the save holds). The exchange puts it
+    // into the script instances.
+    ScriptDataImage script_data = CaptureScriptData(running.Scripts);
     if (!r_data.GlobalScript.Data.empty())
+        script_data.Global = std::move(r_data.GlobalScript.Data);
+    for (auto &module_data : r_data.ScriptModules)
     {
-        game.Scripts.Global->CopyGlobalData(r_data.GlobalScript.Data);
+        if (!module_data.second.Data.empty())
+            script_data.Modules[module_data.first] = std::move(module_data.second.Data);
+    }
+    incoming.ScriptData = std::move(script_data);
+    return HSaveError::None();
+}
+
+void KeepAcrossRestore(const Game &running, Game &incoming)
+{
+    // The rows of the game state of role Transient whose running value a restore keeps (game_state.cpp says which)
+    GameState &play = incoming.Play;
+    const GameState &was = running.Play;
+    // set during a "dialog_request" callback only
+    play.DialogRequestResult = was.DialogRequestResult;
+    // the screen as the running game's room left it (LeaveRoomScreen): the restored game fades in from it
+    play.IsScreenFadedOut = was.IsScreenFadedOut;
+    // how the last blocking wait ended
+    play.WaitSkippedBy = was.WaitSkippedBy;
+    play.WaitSkippedByData = was.WaitSkippedByData;
+    // code up the stack compares it across a call to tell that the room changed: the restored game's room load adds one
+    play.RoomChanges = was.RoomChanges;
+    // the location under the mouse
+    play.LastNamedLocation = was.LastNamedLocation;
+    play.LocationNameSaveCursor = was.LocationNameSaveCursor;
+    // the speech's time on screen after its text or voice
+    play.IsSpeechInPostState = was.IsSpeechInPostState;
+    // a save holds it and the reader drops it on purpose: the player's gamma stays
+    play.GammaAdjustment = was.GammaAdjustment;
+    // Derived rows that the start computes but a restore did not: from the fonts and the translation in use, which may
+    // have changed since the start (a translation's fonts, its text of the error)
+    play.StandardGuiTextHeight = was.StandardGuiTextHeight;
+    play.GameErrorText = was.GameErrorText;
+
+    // The game's values outside its state that no component holds
+    // the options that a save does not hold, which the script may have set (the "Game State" component holds those up
+    // to OPT_HIGHESTOPTION_321, and OPT_LIPSYNCTEXT: ReadGameSetupStruct)
+    for (int opt = OPT_HIGHESTOPTION_321 + 1; opt < GameDef::MAX_OPTIONS; ++opt)
+    {
+        if (opt != OPT_LIPSYNCTEXT)
+            incoming.Options[opt] = running.Options[opt];
+    }
+    // the offsets of the buttons' images, which a button's view animation sets from its frame and no save holds: a
+    // button that stopped on a frame with an offset stays drawn there
+    for (size_t i = 0; i < std::min(incoming.GuiButtons.size(), running.GuiButtons.size()); ++i)
+    {
+        const GUIButton &was_button = running.GuiButtons[i];
+        incoming.GuiButtons[i].SetImageOffset(was_button.GetImageOffsetX(), was_button.GetImageOffsetY());
+    }
+    // the pending room change's instructions; the restored game's room load resets those it applies
+    incoming.RoomChange = running.RoomChange;
+    // the speech and the text layout, the built-in dialogs' fonts, the speech being lip-synced
+    incoming.Speech = running.Speech;
+    if (running.Speech.FaceTalkChar)
+        incoming.Speech.FaceTalkChar = &incoming.Characters[running.Speech.FaceTalkChar - running.Characters.data()];
+    incoming.TextLayout = running.TextLayout;
+    incoming.BuiltinDialogs = running.BuiltinDialogs;
+    incoming.LipSync.LoopsPerCharacter = running.LipSync.LoopsPerCharacter;
+    incoming.LipSync.CurLine = running.LipSync.CurLine;
+    incoming.LipSync.CurLinePhoneme = running.LipSync.CurLinePhoneme;
+    // the cursor's look and animation: the restored game sets the saved mode and look on them (EnterRestoredGame), which
+    // also makes the graphic (CursorState::GState) from them
+    incoming.Cursor.Mode = running.Cursor.Mode;
+    incoming.Cursor.Look = running.Cursor.Look;
+    incoming.Cursor.HotX = running.Cursor.HotX;
+    incoming.Cursor.HotY = running.Cursor.HotY;
+    incoming.Cursor.Frame = running.Cursor.Frame;
+    incoming.Cursor.Delay = running.Cursor.Delay;
+    incoming.Cursor.LastX = running.Cursor.LastX;
+    incoming.Cursor.LastY = running.Cursor.LastY;
+    // the room transition's events; the events waiting are the running room's, which leaving it cancelled
+    incoming.Events = running.Events;
+    if (running.DisplayedRoom >= 0)
+        incoming.Events.Queue.clear();
+    // the picture of the screen that the fade-out may have taken, for the restored game's fade-in
+    if (running.SavedViewportBitmap)
+        incoming.SavedViewportBitmap.reset(BitmapHelper::CreateBitmapCopy(running.SavedViewportBitmap.get()));
+    // the draw module's signals of the room, which the next draw clears
+    incoming.GetRoom().BgJustChanged = running.GetRoom().BgJustChanged;
+    incoming.GetRoom().WalkBehindBaselinesChanged = running.GetRoom().WalkBehindBaselinesChanged;
+}
+
+// What a restore keeps of the running game to give it back if the restored game is refused (ResumeGame), and the
+// process's values that the restored game changes
+struct SuspendedGame
+{
+    // The "Audio" component written from the running game, when the restore takes the audio from the save (the
+    // running game's channels are stopped then), and the crossfade's channels, which stopping them clears
+    bool HasAudio = false;
+    std::vector<uint8_t> Audio;
+    int CrossfadingInChannel = 0;
+    int CrossfadingOutChannel = 0;
+    // The plugins' data (WritePluginSaveData), when the game may refuse the restore (validate_restored_save) and the
+    // restore takes the plugins' data from the save
+    bool HasPluginData = false;
+    std::vector<uint8_t> PluginData;
+    // The engine's loop counter, which the restored game takes from the save
+    uint32_t LoopCounter = 0u;
+};
+
+// Makes the running game, whose place the restored game takes next, stop showing, playing and exporting anything,
+// keeping what ResumeGame needs to give it back: the room's leaving as scripts see it (LeaveRoomScreen: the fade-out,
+// the "after fade-out" events), then its room suspended (SuspendRoom), the draw module's caches and the textures of its
+// dynamic sprites dropped, the graphics driver's shaders deleted (RestoreShaders makes them again from the script
+// objects), its audio stopped and kept as the "Audio" component, its plugins' data kept, its videos paused, its
+// scripts unlinked. Nothing of the game itself changes but what the leaving events do.
+static void SuspendRunningGame(SaveCmpSelection select_cmp, bool has_validate_cb, SuspendedGame &suspended)
+{
+    Game &game = Game::Current();
+    if (game.DisplayedRoom >= 0)
+    {
+        LeaveRoomScreen();
+        SuspendRoom();
     }
 
-    // copy the saved data into the script modules, which are found by name
-    for (auto &script_entry : r_data.ScriptModules)
+    clear_drawobj_cache(false /* reset everything */);
+    game.DynamicSprites.ForEachSlot([](sprkey_t slot, Bitmap *) { clear_shared_texture(static_cast<uint32_t>(slot)); });
+    dispose_all_custom_shaders();
+
+    if ((select_cmp & kSaveCmp_Audio) != 0)
     {
-        const String &name = script_entry.first;
-        auto &script_data = script_entry.second;
-        if (script_data.Data.empty())
-            continue;
-        for (auto &script_module : game.Scripts.Modules)
+        suspended.HasAudio = static_cast<bool>(WriteComponentsToBuffer(kSaveCmp_Audio, suspended.Audio));
+        suspended.CrossfadingInChannel = game.Play.CrossfadingInChannel;
+        suspended.CrossfadingOutChannel = game.Play.CrossfadingOutChannel;
+        for (int i = 0; i < TOTAL_AUDIO_CHANNELS; ++i)
         {
-            if (name.Compare(script_module->GetScriptName()) == 0)
-            {
-                script_module->CopyGlobalData(script_data.Data);
-                break;
-            }
+            stop_and_destroy_channel(i);
         }
     }
 
-    setup_player_character(game.PlayerCharacterID);
+    if (has_validate_cb && ((select_cmp & kSaveCmp_Plugins) != 0))
+    {
+        Stream out(std::make_unique<VectorStream>(suspended.PluginData, kStream_Write));
+        HSaveError err = WritePluginSaveData(&out);
+        suspended.HasPluginData = static_cast<bool>(err);
+        if (!err)
+            Debug::Printf(kDbgMsg_Error, "The plugins' data could not be kept for a refused restore: %s",
+                          err->FullMessage().GetCStr());
+    }
 
+    PauseGameVideos(game);
+    suspended.LoopCounter = get_loop_counter();
+    UnlinkAllScripts();
+}
+
+// Gives the room that was just loaded for a restored game what the save holds of the room as the game had changed it
+// (the "Loaded Room State" component): the backgrounds and masks that the script drew on, the regions' light and tint,
+// the walkable areas' scaling; and marks the room as entered by a restore, which runs no "enters screen" event
+static void ApplyRestoredRoomChanges(Game &game, Room &room, const RestoredData &r_data)
+{
+    // Fixup the frame index, in case the restored room does not have enough background frames
+    if (room.BgFrame < 0 || static_cast<size_t>(room.BgFrame) >= room.BgFrameCount)
+        room.BgFrame = 0;
+
+    for (size_t i = 0; i < std::min(room.BgImages.size(), r_data.RoomBkgScene.size()); ++i)
+    {
+        if (r_data.RoomBkgScene[i])
+        {
+            room.BgModified[i] = true;
+            // Blit, don't replace image, in case we restored a image of different size
+            room.BgImages[i]->Clear(0);
+            room.BgImages[i]->Blit(r_data.RoomBkgScene[i].get());
+        }
+    }
+
+    for (int i = 0; i < kNumRoomAreaTypes; ++i)
+    {
+        if (r_data.RoomMask[i])
+        {
+            room.MaskModified[i] = true;
+            // Blit, don't replace mask, in case we restored a mask of different size
+            room.CopyMask(static_cast<RoomAreaMask>(i), r_data.RoomMask[i].get());
+        }
+    }
+
+    game.RoomChange.InNewRoom = kEnterRoom_RestoredSave; // don't run "enters screen" events
+    // now that room has loaded, copy saved region light and tint levels in
+    for (size_t i = 0; i < MAX_ROOM_REGIONS; ++i)
+    {
+        room.Regions[i].Light = r_data.RoomLightLevels[i];
+        room.Regions[i].Tint = r_data.RoomTintLevels[i];
+    }
+    generate_light_table();
+
+    // and the walkable areas' scaling (the far and the near zoom levels)
+    for (size_t i = 0; i < MAX_WALK_AREAS; ++i)
+    {
+        room.WalkAreas[i].ScalingFar = r_data.RoomZoomLevels1[i];
+        room.WalkAreas[i].ScalingNear = r_data.RoomZoomLevels2[i];
+    }
+
+    on_background_frame_change();
+}
+
+// Loads the room that a restored game was saved in (none for a restart point: a placeholder), joins the save's script
+// types with the running scripts' once the room's script is loaded, sets the saved cursor and the window's title, and
+// gives the room what the save holds of it (ApplyRestoredRoomChanges). The script timer and the mouse's bounds, which
+// loading a room resets, keep the saved values.
+static void LoadRestoredRoom(EngineServices &services, Game &game, Room &room, RestoredData &r_data)
+{
     // Save some parameters to restore them after room load
     const int gscript_timer = game.Play.GlobalScriptTimer;
     const Rect mouse_bounds = game.Play.MouseBounds;
@@ -765,7 +911,6 @@ HSaveError DoAfterRestore(const PreservedParams &pp, RestoredData &r_data, SaveC
     game.Play.GlobalScriptTimer = gscript_timer;
     game.Play.MouseBounds = mouse_bounds;
 
-
     set_cursor_mode(r_data.CursorMode);
     set_cursor_look(r_data.CursorID, true);
     if (game.Def().HasCursorRole(r_data.CursorID, kCursorRole_UseInv))
@@ -776,50 +921,62 @@ HSaveError DoAfterRestore(const PreservedParams &pp, RestoredData &r_data, SaveC
     services.Platform->SetWindowTitle(game.Play.GameName);
 
     if (game.DisplayedRoom >= 0)
+        ApplyRestoredRoomChanges(game, room, r_data);
+}
+
+// Makes the restored game, which the exchange made the running one, ready to play: the plugins' data and the
+// engine's values that the save holds given, the scripts linked, the room loaded, audio started, shaders, GUIs,
+// viewports, then the script's validation (validate_restored_save) with the restored state live and the plugins'
+// post-restore event. An error is the script's refusal or a failure: the caller then gives the game that was running
+// back (LeaveEnteredGame, ResumeGame).
+static HSaveError EnterRestoredGame(const PreservedParams &pp, RestoredData &r_data, SaveCmpSelection select_cmp)
+{
+    EngineServices &services = EngineServices::Current();
+    Game &game = Game::Current();
+    Room &room = Room::Current();
+    // What the components gave the process when the save was read into the running game, before anything else
+    if (r_data.HasLoopCounter)
+        set_loop_counter(r_data.LoopCounter);
+    if (r_data.HasPluginData)
     {
-        // Fixup the frame index, in case the restored room does not have enough background frames
-        if (room.BgFrame < 0 || static_cast<size_t>(room.BgFrame) >= room.BgFrameCount)
-            room.BgFrame = 0;
-
-        for (size_t i = 0; i < std::min(room.BgImages.size(), r_data.RoomBkgScene.size()); ++i)
-        {
-            if (r_data.RoomBkgScene[i])
-            {
-                room.BgModified[i] = true;
-                // Blit, don't replace image, in case we restored a image of different size
-                room.BgImages[i]->Clear(0);
-                room.BgImages[i]->Blit(r_data.RoomBkgScene[i].get());
-            }
-        }
-
-        for (int i = 0; i < kNumRoomAreaTypes; ++i)
-        {
-            if (r_data.RoomMask[i])
-            {
-                room.MaskModified[i] = true;
-                // Blit, don't replace mask, in case we restored a mask of different size
-                room.CopyMask(static_cast<RoomAreaMask>(i), r_data.RoomMask[i].get());
-            }
-        }
-
-        game.RoomChange.InNewRoom = kEnterRoom_RestoredSave; // don't run "enters screen" events
-        // now that room has loaded, copy saved region light and tint levels in
-        for (size_t i = 0; i < MAX_ROOM_REGIONS; ++i)
-        {
-            room.Regions[i].Light = r_data.RoomLightLevels[i];
-            room.Regions[i].Tint = r_data.RoomTintLevels[i];
-        }
-        generate_light_table();
-
-        // and the walkable areas' scaling (the far and the near zoom levels)
-        for (size_t i = 0; i < MAX_WALK_AREAS; ++i)
-        {
-            room.WalkAreas[i].ScalingFar = r_data.RoomZoomLevels1[i];
-            room.WalkAreas[i].ScalingNear = r_data.RoomZoomLevels2[i];
-        }
-
-        on_background_frame_change();
+        HSaveError err = DeliverPluginData(r_data.PluginData, r_data.PluginDataVersion);
+        if (!err)
+            return err;
     }
+
+    // Put back the game options that must not change at runtime, whatever the save had
+    CopyPreservedGameOptions(game, pp);
+
+    // Keep the debug mode on if the engine was started in it, whatever the save had
+    if (services.Debug.Flags & DBG_DEBUGMODE)
+        game.Play.DebugMode = 1;
+
+    // Move the restored dynamic surfaces to where the engine keeps them
+    const size_t dynamic_surface_count = std::min((size_t)MAX_DYNAMIC_SURFACES, r_data.DynamicSurfaces.size());
+    for (size_t i = 0; i < dynamic_surface_count; ++i)
+    {
+        game.DynamicSurfaces[i] = std::move(r_data.DynamicSurfaces[i]);
+    }
+
+    // Rebuild GUI links to child controls
+    GUIRefCollection gui_control_refs(game.GuiButtons, game.GuiInvWindows, game.GuiLabels, game.GuiListBoxes,
+                                      game.GuiSliders, game.GuiTextBoxes);
+    GUI::RebuildGUI(game.Guis, gui_control_refs);
+
+    // Register any static script objects missing from the restored managed pool
+    RegisterMissingManagedObjects(game);
+
+    // Link the scripts again (SuspendRunningGame unlinked them); their global data is the restored game's already
+    // (the exchange put it into the script instances)
+    HError err = LinkGlobalScripts();
+    if (!err)
+    {
+        return new SavegameError(err, kSvgErr_GameObjectInitFailed, "Failed to link script modules");
+    }
+
+    setup_player_character(game.PlayerCharacterID);
+
+    LoadRestoredRoom(services, game, room, r_data);
 
     if ((select_cmp & kSaveCmp_Audio) != 0)
     {
@@ -891,27 +1048,144 @@ static SaveCmpSelection FixupCmpSelection(SaveCmpSelection select_cmp)
     return (SaveCmpSelection)(select_cmp | kSaveCmp_ObjectSprites * ((select_cmp & kSaveCmp_DynamicSprites) == 0));
 }
 
+// Releases what entering the restored game built in the process for it (EnterRestoredGame), before the game that was
+// running takes its place again: its room suspended (SuspendRoom) if it loaded one, its audio channels stopped if it
+// started them, the draw module's caches, the textures of its dynamic sprites and the driver's shaders dropped, its
+// scripts unlinked. No script event runs and the screen does not fade. Returns whether it had loaded a room.
+static bool LeaveEnteredGame(SaveCmpSelection select_cmp)
+{
+    Game &game = Game::Current();
+    const bool had_room = game.DisplayedRoom >= 0;
+    if (had_room)
+        SuspendRoom();
+    if ((select_cmp & kSaveCmp_Audio) != 0)
+    {
+        for (int i = 0; i < TOTAL_AUDIO_CHANNELS; ++i)
+        {
+            stop_and_destroy_channel(i);
+        }
+    }
+    clear_drawobj_cache(false /* reset everything */);
+    game.DynamicSprites.ForEachSlot([](sprkey_t slot, Bitmap *) { clear_shared_texture(static_cast<uint32_t>(slot)); });
+    dispose_all_custom_shaders();
+    UnlinkAllScripts();
+    return had_room;
+}
+
+// Gives the game that was running, which the exchange made the running one again after a refused restore, back to play
+// as it was: what SuspendRunningGame released or kept is built again or given back (the scripts linked, the room on
+// screen again, the cursor, the window's title, the fonts' render mode, the GUIs' and inventory items' sprite
+// notifications, the overlays and the shaders, the audio and the plugins' data kept, the videos, the game speed, the
+// mouse's area, the GUIs' text direction, the loop counter), the room counter goes one up (code up the stack compares
+// it to tell that the room changed: the room's derived state was rebuilt), and the screen fades in as after a restore
+// (kEnterRoom_RestoredSave: no "enters screen" event). The plugins are told that the game's room is entered again if the
+// restored game had told them of its own (entered_other_room).
+static void ResumeGame(const SuspendedGame &suspended, bool entered_other_room)
+{
+    EngineServices &services = EngineServices::Current();
+    Game &game = Game::Current();
+    set_loop_counter(suspended.LoopCounter);
+    if (suspended.HasPluginData)
+    {
+        HSaveError err = DeliverPluginData(suspended.PluginData, kPluginSvgVersion_36115);
+        if (!err)
+            Debug::Printf(kDbgMsg_Error, "The plugins' data could not be given back after a refused restore: %s",
+                          err->FullMessage().GetCStr());
+    }
+
+    HError err = LinkGlobalScripts();
+    if (!err)
+        quitprintf("Unable to link the game's scripts again after a refused restore:\n%s",
+                   err->FullMessage().GetCStr());
+
+    if (game.DisplayedRoom >= 0)
+        ResumeRoom();
+
+    const int cursor_mode = game.Cursor.Mode;
+    const int cursor_look = game.Cursor.Look;
+    set_cursor_mode(cursor_mode);
+    set_cursor_look(cursor_look, true);
+    if (game.Def().HasCursorRole(cursor_look, kCursorRole_UseInv))
+        SetActiveInventory(game.PlayerChar->ActiveInventory);
+
+    services.Platform->SetWindowTitle(game.Play.GameName);
+    adjust_fonts_for_render_mode(game.Options[OPT_ANTIALIASFONTS] != 0);
+    RegisterGuiSpriteCallbacks(game);
+    GUI::Options.DisabledStyle = static_cast<GuiDisableStyle>(game.Options[OPT_DISABLEOFF]);
+    GUIE::MarkAllGUIForUpdate(true, true);
+    restore_overlays();
+    RestoreShaders();
+
+    if (suspended.HasAudio)
+    {
+        game.Play.CrossfadingInChannel = suspended.CrossfadingInChannel;
+        game.Play.CrossfadingOutChannel = suspended.CrossfadingOutChannel;
+        PreservedParams pp;
+        RestoredData r_data;
+        HSaveError audio_err = ReadComponentsFromBuffer(suspended.Audio, kSaveCmp_Audio, pp, r_data);
+        if (audio_err)
+            audio_err = RestoreAudio(r_data);
+        if (!audio_err)
+            Debug::Printf(kDbgMsg_Error, "The audio could not be given back after a refused restore: %s",
+                          audio_err->FullMessage().GetCStr());
+    }
+
+    set_game_speed(game.FramesPerSecond);
+    Mouse::SetMoveLimit(game.Play.MouseBounds);
+    GUI::Options.ApplyTextDirection = game.Play.GetRBSwitches()[kRBO_ApplyGUITextDirection];
+
+    game.Play.RoomChanges++;
+    if (game.DisplayedRoom >= 0)
+    {
+        if (game.RoomChange.InNewRoom == kEnterRoom_None)
+            game.RoomChange.InNewRoom = kEnterRoom_RestoredSave;
+        if (entered_other_room)
+            pl_run_plugin_hooks(kPluginEvt_EnterRoom, game.DisplayedRoom);
+    }
+}
+
 HSaveError RestoreGameState(Stream *in, SavegameVersion save_ver, const SavegameDescription &desc,
                             const RestoreGameStateOptions &options, SaveRestoreFeedback &feedback)
 {
-    SaveCmpSelection select_cmp = FixupCmpSelection(options.SelectedComponents);
+    Game &running = Game::Current();
+    const SaveCmpSelection select_cmp = FixupCmpSelection(options.SelectedComponents);
     const bool has_validate_cb = DoesScriptFunctionExistInModules("validate_restored_save");
 
     PreservedParams pp(desc);
+    FillPreservedParams(pp);
     RestoredData r_data;
-    DoBeforeRestore(pp, select_cmp); // WARNING: this frees scripts and some other data
-
-    // Mark the clear game data state for restoration process
+    // Every restore reads into a new game, whose entities that the save does not have keep their starting state
     r_data.Result.RestoreFlags =
-        (SaveRestorationFlags)((kSaveRestore_ClearData * options.IsGameClear)       // tell that the game data is reset
-                               | (kSaveRestore_AllowMismatchLess * has_validate_cb) // allow less data in saves
-        );
+        (SaveRestorationFlags)(kSaveRestore_ClearData | (kSaveRestore_AllowMismatchLess * has_validate_cb));
 
-    HSaveError err = SavegameComponents::ReadAll(in, save_ver, select_cmp, pp, r_data);
+    // 1, 2: a second game, started from the running one's definition, aside, and the save read into it; an error leaves
+    // the running game as it was
+    std::unique_ptr<Game> incoming = running.NewOnSameDefinition();
+    HSaveError err = ReadSaveIntoGame(in, save_ver, select_cmp, pp, r_data, running, *incoming);
     feedback = r_data.Result.Feedback;
     if (!err)
+    {
+        EndGame(*incoming);
         return err;
-    return DoAfterRestore(pp, r_data, select_cmp);
+    }
+
+    // 3, 4: the running game suspended, what it keeps across a restore given to the restored one, the contents
+    // exchanged
+    SuspendedGame suspended;
+    SuspendRunningGame(select_cmp, has_validate_cb, suspended);
+    KeepAcrossRestore(running, *incoming);
+    running.ExchangeContents(*incoming);
+
+    // 5: the restored game entered; 6: on a refusal or a failure, the game that was running is given back
+    err = EnterRestoredGame(pp, r_data, select_cmp);
+    if (!err)
+    {
+        const bool entered_other_room = LeaveEnteredGame(select_cmp);
+        running.ExchangeContents(*incoming);
+        ResumeGame(suspended, entered_other_room);
+    }
+    EndGame(*incoming);
+    return err;
 }
 
 HSaveError PrescanSaveState(Stream *in, SavegameVersion save_ver, const SavegameDescription &desc,

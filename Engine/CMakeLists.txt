@@ -765,6 +765,14 @@ if(AGS_TESTS)
                     -DWORK=${CMAKE_CURRENT_BINARY_DIR}/compat/${release}
                     -P ${CMAKE_CURRENT_SOURCE_DIR}/test/compat_restore.cmake)
         endforeach()
+        # Save, then restore a truncated save, a refused one, one with a component ignored and a plain one
+        # (Engine/test/data/restore_flow/make_fixture.py builds the game)
+        add_test(NAME restore_flow
+            COMMAND ${CMAKE_COMMAND}
+                -DENGINE=$<TARGET_FILE:ags>
+                -DFIXTURE=${CMAKE_CURRENT_SOURCE_DIR}/test/data/restore_flow
+                -DWORK=${CMAKE_CURRENT_BINARY_DIR}/restore_flow
+                -P ${CMAKE_CURRENT_SOURCE_DIR}/test/restore_flow.cmake)
     endif()
 endif()
 

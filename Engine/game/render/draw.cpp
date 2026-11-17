@@ -1166,6 +1166,9 @@ void replace_sprite_changed_callback(int old_sprnum, int new_sprnum, ISpriteUser
 
 void notify_sprite_changed(int sprnum, bool deleted)
 {
+    // a game aside draws nothing: the textures and the callbacks of this number are the running game's
+    if (Game::IsCurrentAside())
+        return;
     assert(sprnum >= 0 && static_cast<uint32_t>(sprnum) < Game::Current().SpriteInfos.size());
     // Update texture cache (regen texture or clear from cache)
     if (deleted)
@@ -1281,6 +1284,9 @@ IGraphicShader *get_custom_shader(uint32_t sh_index)
 
 void delete_custom_shader(uint32_t shader_id)
 {
+    // the driver's shaders are made for the running game alone (RestoreShaders): a game aside's number is not theirs
+    if (Game::IsCurrentAside())
+        return;
     if (shader_id < customShaders.size() && customShaders[shader_id] != nullptr)
     {
         EngineServices::Current().GfxDriver->DeleteShaderProgram(customShaders[shader_id]);
@@ -1311,6 +1317,9 @@ IShaderInstance *get_shader_instance(uint32_t shinst_index)
 
 void delete_shader_instance(uint32_t shader_inst_id)
 {
+    // as delete_custom_shader: a game aside's instance has no driver's instance
+    if (Game::IsCurrentAside())
+        return;
     if (shader_inst_id < shaderInstances.size() && shaderInstances[shader_inst_id] != nullptr)
     {
         EngineServices::Current().GfxDriver->DeleteShaderInstance(shaderInstances[shader_inst_id]);

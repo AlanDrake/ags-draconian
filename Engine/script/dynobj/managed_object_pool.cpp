@@ -21,6 +21,7 @@
 
 #include "debug/out.h"
 #include "script/cc_common.h"
+#include "util/bbop.h"
 #include "util/memorystream.h"
 #include "util/stream.h"
 #include "util/string_utils.h" // fputstring, etc
@@ -448,18 +449,27 @@ int ManagedObjectPool::ReadFromDisk(Stream *in, ICCObjectCollectionReader *reade
     for (int i = 0; i < objectsSize; i++)
     {
         auto handle = in->ReadInt32();
-        assert(handle >= 1);
         StrUtil::ReadCStr(typeNameBuffer, in, sizeof(typeNameBuffer));
-        assert(typeNameBuffer[0] != 0);
         size_t numBytes = in->ReadInt32();
         if (numBytes > serializeBuffer.size())
         {
             serializeBuffer.resize(numBytes);
         }
-        in->Read(serializeBuffer.data(), numBytes);
+        const size_t read_bytes = in->Read(serializeBuffer.data(), numBytes);
+        // the entry ends with its reference count, read before the entry is given to the reader: a stream that ends
+        // before it was cut short (a truncated save), and the reader is never given a partial entry (an unknown type
+        // ends the engine there)
+        int32_t ref_count_le = 0;
+        const size_t read_count = in->Read(&ref_count_le, sizeof(ref_count_le));
+        if ((handle < 1) || (typeNameBuffer[0] == 0) || (read_bytes != numBytes) ||
+            (read_count != sizeof(ref_count_le)))
+        {
+            cc_error("Invalid or incomplete object entry (#%d, handle %d)", i, handle);
+            return -1;
+        }
+        const int ref_count = BBOp::Int32FromLE(ref_count_le);
         // Delegate work to ICCObjectReader
         reader->Unserialize(handle, typeNameBuffer, serializeBuffer.data(), numBytes);
-        int ref_count = in->ReadInt32();
         if (objects.IndexExists(handle))
         {
             objects[handle].refCount = ref_count;
@@ -559,6 +569,19 @@ bool ManagedObjectPool::RebindAddress(void *from, void *to)
     handleByAddress.insert({to, handle});
     objects[handle].addr = to;
     return true;
+}
+
+bool ManagedObjectPool::HasObjectInRange(const void *begin, const void *end) const
+{
+    const auto first = reinterpret_cast<uintptr_t>(begin);
+    const auto last = reinterpret_cast<uintptr_t>(end);
+    for (const auto &entry : handleByAddress)
+    {
+        const auto address = reinterpret_cast<uintptr_t>(entry.first);
+        if (address >= first && address < last)
+            return true;
+    }
+    return false;
 }
 
 

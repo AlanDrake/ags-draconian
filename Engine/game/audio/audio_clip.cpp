@@ -35,8 +35,8 @@ using namespace AGS::Common;
 namespace
 {
 
-// Transient: a save does not hold the values set during play; a new game starts without any, and a restore clears them
-// (DoBeforeRestore), so the clip reads the definition's values again
+// Transient: a save does not hold the values set during play; a new game starts without any, and a restore reads the
+// save into a new game (ReadSaveIntoGame), so the clip reads the definition's values again
 constexpr FieldRow<AudioClipState> kAudioClipStateFields[] = {
     Field<&AudioClipState::PropertyOverrides>("PropertyOverrides", FieldRole::Transient),
 };

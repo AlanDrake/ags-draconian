@@ -108,7 +108,8 @@ uint32_t add_sprite_changed_callback(int sprnum, AGS::Common::ISpriteUser *user)
 void remove_sprite_changed_callback(int sprnum, AGS::Common::ISpriteUser *user);
 // Replace one sprite callback with another for the given ISpriteUser object
 void replace_sprite_changed_callback(int old_sprnum, int new_sprnum, AGS::Common::ISpriteUser *user);
-// Marks all game objects which reference this sprite for redraw
+// Marks all game objects which reference this sprite for redraw; does nothing for a game aside
+// (Game::IsCurrentAside), whose sprites are drawn nowhere
 void notify_sprite_changed(int sprnum, bool deleted);
 
 // Get current texture cache's stats: max size, current normal items size,
@@ -131,14 +132,15 @@ std::shared_ptr<AGS::Engine::Texture> texturecache_precache(uint32_t sprite_id);
 void add_custom_shader(AGS::Engine::IGraphicShader *shader, uint32_t at_index);
 // Gets a custom shader by its index
 AGS::Engine::IGraphicShader *get_custom_shader(uint32_t sh_index);
-// Deletes a custom shader; this also deletes their instances
+// Deletes a custom shader; this also deletes their instances. Does nothing for a game aside (Game::IsCurrentAside): the
+// driver's shaders are the running game's
 void delete_custom_shader(uint32_t shader_id);
 // Adds a custom shader instance to the collection at the desired index;
 // if there's any shader instance on that index then it will get disposed of
 void add_shader_instance(AGS::Engine::IShaderInstance *shader_instance, uint32_t at_index);
 // Gets a shader instance by its index
 AGS::Engine::IShaderInstance *get_shader_instance(uint32_t shinst_index);
-// Deletes a custom shader instance
+// Deletes a custom shader instance; does nothing for a game aside (Game::IsCurrentAside), as delete_custom_shader
 void delete_shader_instance(uint32_t shader_inst_id);
 // Deletes all custom shaders and their instances
 void dispose_all_custom_shaders();

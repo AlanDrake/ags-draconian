@@ -393,15 +393,9 @@ void save_room_data_segment()
     }
 }
 
-void unload_old_room()
+void LeaveRoomScreen()
 {
     Game &game = Game::Current();
-    const GameDef &game_def = game.Def();
-    Room &room = Room::Current();
-    // if switching games on restore, don't do this
-    if (game.DisplayedRoom < 0)
-        return;
-
     // Set Game::Events.InRoomTransition right prior to the transition effect,
     // this will prevent a cursor and @overhotspot@ texts from displaying.
     // The flag will be unset right prior to "after fade-in" event, if it's a
@@ -417,6 +411,133 @@ void unload_old_room()
     // global room unloaded event
     run_on_event(kScriptEvent_RoomAfterFadeout, game.DisplayedRoom);
 
+    AbortAllScripts();
+}
+
+void ExportRoomEntityNames(Game &game, const Room &room)
+{
+    for (uint32_t i = 0; i < room.State->ObjectCount; ++i)
+    {
+        if (!room.Objects[i].ScriptName.IsEmpty())
+            ccAddExternalScriptObjectHandle(room.Objects[i].ScriptName, &game.Handles.Objects[i]);
+    }
+
+    for (uint32_t i = 0; i < MAX_ROOM_HOTSPOTS; ++i)
+    {
+        if (!room.Hotspots[i].ScriptName.IsEmpty())
+            ccAddExternalScriptObjectHandle(room.Hotspots[i].ScriptName, &game.Handles.Hotspots[i]);
+    }
+
+    for (uint32_t i = 0; i < MAX_ROOM_REGIONS; ++i)
+    {
+        if (!room.Regions[i].ScriptName.IsEmpty())
+            ccAddExternalScriptObjectHandle(room.Regions[i].ScriptName, &game.Handles.Regions[i]);
+    }
+
+    for (uint32_t i = 0; i < MAX_WALK_AREAS; ++i)
+    {
+        if (!room.WalkAreas[i].ScriptName.IsEmpty())
+            ccAddExternalScriptObjectHandle(room.WalkAreas[i].ScriptName, &game.Handles.WalkableAreas[i]);
+    }
+
+    for (uint32_t i = 0; i < MAX_WALK_BEHINDS; ++i)
+    {
+        if (!room.WalkBehinds[i].ScriptName.IsEmpty())
+            ccAddExternalScriptObjectHandle(room.WalkBehinds[i].ScriptName, &game.Handles.WalkBehinds[i]);
+    }
+}
+
+void RemoveRoomEntityNames(const Room &room)
+{
+    for (uint32_t i = 0; i < room.State->ObjectCount; ++i)
+    {
+        if (!room.Objects[i].ScriptName.IsEmpty())
+            ccRemoveExternalSymbol(room.Objects[i].ScriptName);
+    }
+
+    for (uint32_t i = 0; i < MAX_ROOM_HOTSPOTS; ++i)
+    {
+        if (!room.Hotspots[i].ScriptName.IsEmpty())
+            ccRemoveExternalSymbol(room.Hotspots[i].ScriptName);
+    }
+
+    for (uint32_t i = 0; i < MAX_ROOM_REGIONS; ++i)
+    {
+        if (!room.Regions[i].ScriptName.IsEmpty())
+            ccRemoveExternalSymbol(room.Regions[i].ScriptName);
+    }
+
+    for (uint32_t i = 0; i < MAX_WALK_AREAS; ++i)
+    {
+        if (!room.WalkAreas[i].ScriptName.IsEmpty())
+            ccRemoveExternalSymbol(room.WalkAreas[i].ScriptName);
+    }
+
+    for (uint32_t i = 0; i < MAX_WALK_BEHINDS; ++i)
+    {
+        if (!room.WalkBehinds[i].ScriptName.IsEmpty())
+            ccRemoveExternalSymbol(room.WalkBehinds[i].ScriptName);
+    }
+}
+
+void SuspendRoom()
+{
+    Room &room = Room::Current();
+    dispose_room_drawdata();
+    dispose_room_background_ddb();
+    if (room.Script)
+        room.Script->UnRegisterExports(simp);
+    RemoveRoomEntityNames(room);
+}
+
+void ResumeRoom()
+{
+    Game &game = Game::Current();
+    Room &room = Room::Current();
+    // the room script's exports and the entities' names, as the room's load gives them (compile_room_script)
+    if (room.Script)
+        room.Script->RegisterExports(simp);
+    ExportRoomEntityNames(game, room);
+    // what the engine derives from the room and the game's palette, as the room's load does
+    walkbehinds_recalc();
+    if (game.Play.ShouldAASprites())
+    {
+        create_rgb_table(&rgb_table, game.Palette, nullptr);
+        rgb_map = &rgb_table;
+    }
+    color_map = nullptr;
+    generate_light_table();
+    init_room_pathfinder();
+    init_room_drawdata();
+    // the screen is drawn again in full, the background from the room's current frame
+    invalidate_screen();
+    mark_current_background_dirty();
+    if (game.Def().BytesPerPixel > 1)
+        setpal();
+    game.Cursor.GState.MarkChanged();
+    GUIE::MarkAllGUIForUpdate(true, true);
+}
+
+void ReleaseRoomResources(Room &room)
+{
+    room.Script = nullptr;
+    delete room.WalkAreaBackup;
+    room.WalkAreaBackup = nullptr;
+    delete room.WalkableAreasTemp;
+    room.WalkableAreasTemp = nullptr;
+}
+
+void unload_old_room()
+{
+    Game &game = Game::Current();
+    const GameDef &game_def = game.Def();
+    Room &room = Room::Current();
+    // if switching games on restore, don't do this
+    if (game.DisplayedRoom < 0)
+        return;
+
+    LeaveRoomScreen();
+
     debug_script_log("Unloading room %d", game.DisplayedRoom);
 
     dispose_room_drawdata();
@@ -424,7 +545,6 @@ void unload_old_room()
     for (uint32_t i = 0; i < room.State->ObjectCount; i++)
         room.Objects[i].MoveListID = MoveState::kNoMoveList;
 
-    AbortAllScripts();
     // Invalidate and detach any active DrawingSurfaces connected to this room
     detach_room_bg_surfaces();
 
@@ -460,35 +580,7 @@ void unload_old_room()
     game.Play.SwapPortraitLastLastCharacter = -1;
 
     // Remove named room elements from script
-    for (uint32_t i = 0; i < room.State->ObjectCount; ++i)
-    {
-        if (!room.Objects[i].ScriptName.IsEmpty())
-            ccRemoveExternalSymbol(room.Objects[i].ScriptName);
-    }
-
-    for (uint32_t i = 0; i < MAX_ROOM_HOTSPOTS; ++i)
-    {
-        if (!room.Hotspots[i].ScriptName.IsEmpty())
-            ccRemoveExternalSymbol(room.Hotspots[i].ScriptName);
-    }
-
-    for (uint32_t i = 0; i < MAX_ROOM_REGIONS; ++i)
-    {
-        if (!room.Regions[i].ScriptName.IsEmpty())
-            ccRemoveExternalSymbol(room.Regions[i].ScriptName);
-    }
-
-    for (uint32_t i = 0; i < MAX_WALK_AREAS; ++i)
-    {
-        if (!room.WalkAreas[i].ScriptName.IsEmpty())
-            ccRemoveExternalSymbol(room.WalkAreas[i].ScriptName);
-    }
-
-    for (uint32_t i = 0; i < MAX_WALK_BEHINDS; ++i)
-    {
-        if (!room.WalkBehinds[i].ScriptName.IsEmpty())
-            ccRemoveExternalSymbol(room.WalkBehinds[i].ScriptName);
-    }
+    RemoveRoomEntityNames(room);
 
     croom_ptr_clear();
 
@@ -812,35 +904,7 @@ void load_new_room(int room_id, Character *ch)
         game.RoomChange.InNewRoom = kEnterRoom_FirstTime;
 
     // Export named room elements to script
-    for (uint32_t i = 0; i < room.State->ObjectCount; ++i)
-    {
-        if (!room.Objects[i].ScriptName.IsEmpty())
-            ccAddExternalScriptObjectHandle(room.Objects[i].ScriptName, &game.Handles.Objects[i]);
-    }
-
-    for (uint32_t i = 0; i < MAX_ROOM_HOTSPOTS; ++i)
-    {
-        if (!room.Hotspots[i].ScriptName.IsEmpty())
-            ccAddExternalScriptObjectHandle(room.Hotspots[i].ScriptName, &game.Handles.Hotspots[i]);
-    }
-
-    for (uint32_t i = 0; i < MAX_ROOM_REGIONS; ++i)
-    {
-        if (!room.Regions[i].ScriptName.IsEmpty())
-            ccAddExternalScriptObjectHandle(room.Regions[i].ScriptName, &game.Handles.Regions[i]);
-    }
-
-    for (uint32_t i = 0; i < MAX_WALK_AREAS; ++i)
-    {
-        if (!room.WalkAreas[i].ScriptName.IsEmpty())
-            ccAddExternalScriptObjectHandle(room.WalkAreas[i].ScriptName, &game.Handles.WalkableAreas[i]);
-    }
-
-    for (uint32_t i = 0; i < MAX_WALK_BEHINDS; ++i)
-    {
-        if (!room.WalkBehinds[i].ScriptName.IsEmpty())
-            ccAddExternalScriptObjectHandle(room.WalkBehinds[i].ScriptName, &game.Handles.WalkBehinds[i]);
-    }
+    ExportRoomEntityNames(game, room);
 
     set_our_eip(210);
     if (game.Play.ShouldAASprites())
@@ -1342,28 +1406,35 @@ void detach_room_bg_surfaces()
 void on_room_bg_surface_release(uint32_t bg_index, bool modified)
 {
     Room &room = Room::Current();
+    // a game aside has no room on screen: its room is suspended, or not loaded yet (its lists are then empty or of the
+    // running room's length: a surface that a save restored into it may name a frame past them)
+    const bool on_screen = !Game::IsCurrentAside();
     if (modified)
     {
-        if (bg_index == room.BgFrame)
+        if (on_screen && (bg_index == room.BgFrame))
         {
             invalidate_screen();
             mark_current_background_dirty();
         }
-        room.BgModified[bg_index] = true;
+        if (bg_index < room.BgModified.size())
+            room.BgModified[bg_index] = true;
     }
-    room.BgSurfaceHandles[bg_index] = 0;
+    if (bg_index < room.BgSurfaceHandles.size())
+        room.BgSurfaceHandles[bg_index] = 0;
 }
 
 void on_room_mask_surface_release(RoomAreaMask mask, bool modified)
 {
     Room &room = Room::Current();
+    // as on_room_bg_surface_release: the walk-behinds and the mask's debug picture are the room's on screen
+    const bool on_screen = !Game::IsCurrentAside();
     if (modified)
     {
-        if (mask == kRoomAreaWalkBehind)
+        if (on_screen && (mask == kRoomAreaWalkBehind))
         {
             walkbehinds_recalc();
         }
-        if (get_room_mask_debugmode() == mask)
+        if (on_screen && (get_room_mask_debugmode() == mask))
         {
             debug_draw_room_mask(mask);
         }
