@@ -38,8 +38,15 @@
 // variables of the game state (game.disable_antialiasing,
 // game.disable_dialog_parser, game.no_multiloop_repeat) and what they switch;
 // the wait's skip type and the voice speech checks of the game state.
-// The game is made by hand, in a Game, a Room and an EngineServices of the
-// fixture's own: no game file is read.
+// Two games of one definition: a game started aside (StartGame, CurrentGameScope)
+// leaves the current one as it was and has a room, a managed pool and dynamic
+// sprites of its own; a save read into a game aside gives the game that wrote it;
+// a game aside is ended (EndGame) without freeing the current game's sprites;
+// ExchangeContents gives each game the other's contents, in every group of its
+// members, and keeps the addresses that the engine exports; the scripts' global
+// data goes between the script instances and the other game's image.
+// The game is made by hand, in a Game (with its Room) and an EngineServices of
+// the fixture's own: no game file is read.
 //
 // Not tested: InitGameState (it loads fonts, plugins and scripts, and draws:
 // the fixture starts the game with the parts of it that run without them, see
@@ -51,7 +58,10 @@
 // does not have, or a text property read as a number (the engine quits the game:
 // get_property_desc calls quitprintf, which ends the process); the dialog parser
 // shown when game.disable_dialog_parser is 0 (the options are then shown, a
-// blocking loop that needs a graphics driver and input).
+// blocking loop that needs a graphics driver and input); the video controls of
+// a game in ExchangeContents and EndGame (making one opens the video core); the
+// draw module's notifications that ending a game aside still sends (an
+// overlay's sprite freed, a shader instance disposed).
 //
 //=============================================================================
 #include <algorithm>
@@ -81,7 +91,9 @@
 #include "game/dynobj/script_dynamic_sprite.h"
 #include "game/dynobj/script_game.h"
 #include "game/dynobj/script_objects.h"
+#include "game/dynobj/script_shader.h"
 #include "game/dynobj/script_view_frame.h"
+#include "game/event.h"
 #include "game/game.h"
 #include "game/game_context.h"
 #include "game/game_def.h"
@@ -97,6 +109,7 @@
 #include "game/save/savegame_components.h"
 #include "game/save/savegame_internal.h"
 #include "game/script.h"
+#include "game/ui/animating_gui_button.h"
 #include "game/ui/button.h"
 #include "game/ui/gui.h"
 #include "game/ui/gui_control.h"
@@ -106,11 +119,14 @@
 #include "game/ui/mouse.h"
 #include "game/ui/slider.h"
 #include "game/ui/text_box.h"
+#include "game/video/video.h"
 #include "game/view_def.h"
 #include "game/world/character.h"
 #include "game/world/inventory_item.h"
+#include "game/world/move_list.h"
 #include "game/world/object.h"
 #include "game/world/room_context.h"
+#include "game/world/room_state.h"
 #include "game/world/view_frame.h"
 #include "gfx/bitmap.h"
 #include "gfx/gfx_def.h"
@@ -130,10 +146,13 @@
 #include "platform/base/engine_defines.h"
 #include "platform/base/engine_services.h"
 #include "script/cc_common.h"
+#include "script/cc_reflect.h"
 #include "script/cc_script.h"
+#include "script/cs_compiler.h"
 #include "script/dynobj/cc_script_object.h"
 #include "script/dynobj/dynobj_manager.h"
 #include "script/dynobj/managed_object_pool.h"
+#include "script/dynobj/script_user_object.h"
 #include "script/runtimescript.h"
 #include "script/script_runtime.h"
 #include "script/scriptexecutor.h"
@@ -3727,4 +3746,382 @@ TEST_F(GameEntities, EndedGameAsideFreesNoSpriteOfTheCurrentGame)
     EXPECT_EQ(2u, first.DynamicSprites.GetCount());
     free_dynamic_sprite(slot_a);
     free_dynamic_sprite(slot_b);
+}
+
+namespace
+{
+
+// Everything a game holds that ExchangeContents exchanges, one line each, its script data image apart: its fields by
+// their tables (FieldLines, the derived ones included), its values that have no table (GameValueLines), the values of
+// the state structs, the lists of handles, its room (by address, and the values RoomStartLines prints), its room
+// states (by address), its overlays, move lists, button animations, script shaders' numbers, videos, its dynamic
+// sprites (by bitmap address, with their infos), the drawing surfaces' handles, its sprite table, its viewports
+std::string ContentLines(Game &game)
+{
+    std::ostringstream text;
+    text << FieldLines(game.Play, "Play ");
+    for (size_t i = 0; i < game.Characters.size(); ++i)
+    {
+        const std::string prefix = "character " + std::to_string(i) + " ";
+        text << FieldLines<CharacterDef>(game.Characters[i], prefix)
+             << FieldLines<CharacterState>(game.Characters[i], prefix);
+    }
+    for (size_t i = 0; i < game.InventoryItems.size(); ++i)
+    {
+        const std::string prefix = "item " + std::to_string(i) + " ";
+        text << FieldLines<InventoryItemDef>(game.InventoryItems[i], prefix)
+             << FieldLines<InventoryItemState>(game.InventoryItems[i], prefix);
+    }
+    for (size_t i = 0; i < game.Dialogs.size(); ++i)
+    {
+        const std::string prefix = "dialog " + std::to_string(i) + " ";
+        text << FieldLines<DialogDef>(game.Dialogs[i], prefix) << FieldLines<DialogState>(game.Dialogs[i], prefix);
+    }
+    for (size_t i = 0; i < game.MouseCursors.size(); ++i)
+        text << FieldLines<MouseCursorDef>(game.MouseCursors[i], "cursor " + std::to_string(i) + " ");
+    for (size_t i = 0; i < game.Views.size(); ++i)
+        text << FieldLines<ViewDef>(game.Views[i], "view " + std::to_string(i) + " ");
+    for (size_t i = 0; i < game.AudioClipTypes.size(); ++i)
+        text << FieldLines<AudioClipTypeDef>(game.AudioClipTypes[i], "audio type " + std::to_string(i) + " ");
+    for (size_t i = 0; i < game.AudioClips.size(); ++i)
+    {
+        const std::string prefix = "audio clip " + std::to_string(i) + " ";
+        text << FieldLines<AudioClipDef>(game.AudioClips[i], prefix)
+             << FieldLines<AudioClipState>(game.AudioClips[i], prefix);
+    }
+    text << GameValueLines(game);
+    text << "PlayerChar: " << (game.PlayerChar ? game.PlayerChar - game.Characters.data() : -1) << "\n";
+    text << "ScPlayerCharPtr: " << game.ScPlayerCharPtr << "\n";
+    text << "CharLowestYp: " << game.CharLowestYp << "\nObjLowestYp: " << game.ObjLowestYp << "\n";
+    text << "FramesPerSecond: " << game.FramesPerSecond << "\nMouseOnIface: " << game.MouseOnIface << "\n";
+    text << "RoomChange: " << game.RoomChange.Pos << "," << game.RoomChange.X << "\n";
+    text << "Speech: " << game.Speech.CharSpeaking << ","
+         << (game.Speech.FaceTalkChar ? game.Speech.FaceTalkChar - game.Characters.data() : -1) << "\n";
+    text << "TextLayout: " << game.TextLayout.LongestLine << "\n";
+    text << "Cursor: " << game.Cursor.Mode << "," << game.Cursor.Look << "\n";
+    text << "BuiltinDialogs: " << game.BuiltinDialogs.Font << "\n";
+    text << "Events: " << game.Events.Queue.size() << "," << game.Events.Claimed << "\n";
+    text << "LipSync: " << game.LipSync.CurLine << "," << game.LipSync.LoopsPerCharacter << "\n";
+    text << "MainColTable: " << static_cast<int>(game.MainColTable.data[1][2]) << "\n";
+    auto list = [&text](const char *name, const std::vector<int> &handles)
+    {
+        text << name << ":";
+        for (int handle : handles)
+            text << " " << handle;
+        text << "\n";
+    };
+    list("Handles.Characters", game.Handles.Characters);
+    list("Handles.Objects", game.Handles.Objects);
+    list("Handles.Guis", game.Handles.Guis);
+    list("Handles.Hotspots", game.Handles.Hotspots);
+    list("Handles.Regions", game.Handles.Regions);
+    list("Handles.WalkableAreas", game.Handles.WalkableAreas);
+    list("Handles.WalkBehinds", game.Handles.WalkBehinds);
+    list("Handles.InvItems", game.Handles.InvItems);
+    list("Handles.Dialogs", game.Handles.Dialogs);
+    for (const std::vector<int> &controls : game.Handles.GuiControls)
+        list("Handles.GuiControls", controls);
+    list("Handles.AudioClips", game.Handles.AudioClips);
+    list("Handles.Joysticks", game.Handles.Joysticks);
+    list("Handles.TouchPointers", game.Handles.TouchPointers);
+    text << "Room: " << &game.GetRoom() << "\n" << RoomStartLines(game.GetRoom());
+    for (int i = 0; i < MAX_ROOMS; ++i)
+    {
+        if (game.RoomStates[i])
+            text << "RoomStates[" << i << "]: " << game.RoomStates[i].get() << "\n";
+    }
+    for (int32_t id = 0; id < static_cast<int32_t>(game.Overlays.ByID.size()); ++id)
+    {
+        if (game.Overlays.ByID.IsInUse(id))
+        {
+            const ScreenOverlay &over = game.Overlays.ByID[id];
+            text << "overlay " << id << ": sprite " << over.GetSpriteNum() << " at " << over.GetX() << "\n";
+        }
+    }
+    text << "MoveLists: " << game.MoveLists.Lists.size() << "\n";
+    text << "ButtonAnimations: " << game.ButtonAnimations.size() << "\n";
+    text << "ShaderRegistry: " << game.ShaderRegistry.NextShaderIndex << "\n";
+    text << "Videos: " << game.Videos.Controls.size() << "\n";
+    std::vector<std::pair<sprkey_t, Bitmap *>> sprites;
+    game.DynamicSprites.ForEachSlot([&sprites](sprkey_t slot, Bitmap *bitmap) { sprites.emplace_back(slot, bitmap); });
+    std::sort(sprites.begin(), sprites.end());
+    for (const auto &sprite : sprites)
+        text << "dynamic sprite " << sprite.first << ": " << sprite.second << "\n";
+    for (const auto &surface : game.DynamicSpriteSurfaces)
+        text << "surface of " << surface.first << ": " << surface.second << "\n";
+    text << "DynamicSurfaces[0]: " << game.DynamicSurfaces[0].get()
+         << "\nSavedViewportBitmap: " << game.SavedViewportBitmap.get() << "\n";
+    for (size_t i = 0; i < game.SpriteInfos.size(); ++i)
+    {
+        const SpriteInfo &info = game.SpriteInfos[i];
+        text << "sprite info " << i << ": " << info.Width << "x" << info.Height << "x" << info.ColorDepth << " "
+             << info.Flags << "\n";
+    }
+    const Rect ui = game.Viewports.GetUIViewport();
+    text << "UI viewport: " << ui.GetWidth() << "x" << ui.GetHeight() << "\n";
+    text << "room viewports: " << game.Viewports.GetRoomViewportCount() << "\n";
+    return text.str();
+}
+
+// Changes every group of what ExchangeContents exchanges in the game, which must be the current one, by n (1 and 2
+// give two different games): the fields of the tables (AlterFields n times), the values without one, the state
+// structs, the handles of the joysticks, the room and a room state, an overlay with its own dynamic sprite and a
+// dynamic sprite with a drawing surface's handle (the pixels of the colour n), the move lists, the button animations,
+// the shaders' numbers, the viewports
+void ChangeEveryGroup(Game &game, int n)
+{
+    ASSERT_EQ(&game, &Game::Current());
+    for (int times = 0; times < n; ++times)
+    {
+        AlterFields(game.Play, FieldRole::Saved);
+        for (Character &ch : game.Characters)
+        {
+            AlterFields<CharacterDef>(ch, FieldRole::Saved);
+            AlterFields<CharacterState>(ch, FieldRole::Saved);
+        }
+        for (InventoryItem &item : game.InventoryItems)
+            AlterFields<InventoryItemState>(item, FieldRole::Saved);
+        for (Dialog &dialog : game.Dialogs)
+            AlterFields<DialogDef>(dialog, FieldRole::Saved);
+        for (MouseCursor &cursor : game.MouseCursors)
+            AlterFields(cursor, FieldRole::Saved);
+        AlterFields(game.Views[kFramedView], FieldRole::Saved);
+        for (AudioClipType &type : game.AudioClipTypes)
+            AlterFields(type, FieldRole::Saved);
+        for (AudioClip &clip : game.AudioClips)
+            AlterFields<AudioClipState>(clip, FieldRole::Saved);
+    }
+    game.Options[OPT_DIALOGGAP] = 10 * n;
+    game.Palette[5].g = static_cast<unsigned char>(n);
+    game.MainColTable.data[1][2] = static_cast<unsigned char>(n);
+    setup_player_character(n == 1 ? 0 : 2);
+    game.DialogBulletSprite = n;
+    game.InventoryCursorHotspotSprite = n;
+    game.InventoryCursorHotspotColor = n;
+    game.InventoryCursorHotspotCrossColor = n;
+    game.DefaultLipSyncFrame = n;
+    game.CharLowestYp = n;
+    game.ObjLowestYp = n;
+    game.FramesPerSecond = 30 + n;
+    game.Paused = n;
+    game.IfacePopped = n;
+    game.MouseOnIface = n;
+    game.RoomChange.Pos = n;
+    game.Speech.CharSpeaking = n;
+    game.Speech.FaceTalkChar = &game.Characters[n];
+    game.TextLayout.LongestLine = n;
+    game.Cursor.Mode = n;
+    game.BuiltinDialogs.Font = n;
+    game.Events.Claimed = n;
+    game.Events.Queue.resize(static_cast<size_t>(n));
+    game.LipSync.CurLine = n;
+    game.Handles.Joysticks.push_back(100 * n);
+    game.DynamicSurfaces[0] = std::make_unique<Bitmap>(n, n, 32);
+    game.SavedViewportBitmap = std::make_unique<Bitmap>(n, n, 32);
+    game.GetRoom().BgFrame = n;
+    game.GetRoom().WalkableAreasOn[n] = 0;
+    game.RoomStates[n] = std::make_unique<RoomState>();
+    for (int i = 0; i < n; ++i)
+    {
+        add_movelist(MoveList());
+        game.ButtonAnimations.emplace_back();
+    }
+    game.ShaderRegistry.NextShaderIndex += static_cast<uint32_t>(n);
+    game.Viewports.SetUIViewport(RectWH(0, 0, 100 + n, 100));
+    auto pixels = std::make_unique<Bitmap>(8 + n, 8 + n, 32);
+    pixels->Clear(0xFF000000 | static_cast<color_t>(n));
+    const int slot = add_dynamic_sprite(std::move(pixels));
+    ASSERT_GT(slot, 0);
+    game.DynamicSpriteSurfaces.insert(std::make_pair(slot, 1000 * n));
+    add_screen_overlay(false, n, n, OVER_CUSTOM, std::make_unique<Bitmap>(4, 4, 32));
+}
+
+} // namespace
+
+// ExchangeContents gives each of two games started from one definition what the other held, in every group of its
+// members, and a second exchange gives each its own again. The current game's pool then holds the objects that came to
+// it at its own addresses, with the handles that the other game's pool had given them; its player character, its GUIs'
+// controls and its room are its own; the sprite cache reads the dynamic sprites that came to it, the sprite file's
+// sprites keep their infos; the addresses that the engine exports (the handles' lists, the game state, the palette)
+// and the elements' addresses do not move.
+TEST_F(GameEntities, ExchangedGamesHoldEachOthersContents)
+{
+    EngineServices &services = EngineServices::Current();
+    Game &first = Game::Current();
+    StartWithSpriteFile();
+    pool.Reset();
+    StartWholeGame(first);
+    Game second(Definition());
+    {
+        // the second game's pool gives its static objects other handles than the first's
+        CurrentGameScope scope(second);
+        for (int i = 0; i < 5; ++i)
+            ccAddObjectReference(ScriptUserObject::Create(AGS::RTTI::NoType, 8).Handle());
+    }
+    StartWholeGame(second);
+    ChangeEveryGroup(first, 1);
+    {
+        CurrentGameScope scope(second);
+        ChangeEveryGroup(second, 2);
+    }
+    const std::string first_contents = ContentLines(first);
+    const std::string second_contents = ContentLines(second);
+    ASSERT_NE(first_contents, second_contents);
+    const ScriptHandles second_handles = second.Handles;
+    std::vector<int> second_control_handles;
+    for (const std::vector<int> &controls : second.Handles.GuiControls)
+        second_control_handles.insert(second_control_handles.end(), controls.begin(), controls.end());
+    ASSERT_NE(first.Handles.Characters, second_handles.Characters);
+    Room *second_room = &second.GetRoom();
+    std::vector<std::pair<sprkey_t, Bitmap *>> second_sprites;
+    second.DynamicSprites.ForEachSlot([&second_sprites](sprkey_t slot, Bitmap *bitmap)
+                                      { second_sprites.emplace_back(slot, bitmap); });
+    ASSERT_FALSE(second_sprites.empty());
+    const int *exported_handles = first.Handles.Characters.data();
+    const int *exported_handle = &first.Handles.Characters[1];
+    const int *exported_control = &first.Handles.GuiControls[1][0];
+    const GameState *exported_state = &first.Play;
+    const RGB *exported_palette = &first.Palette[0];
+    const Character *character = &first.Characters[0];
+    const GUIButton *button = &first.GuiButtons[1];
+    const AudioClip *clip = &first.AudioClips[2];
+
+    first.ExchangeContents(second);
+    EXPECT_EQ(second_contents, ContentLines(first));
+    EXPECT_EQ(first_contents, ContentLines(second));
+    EXPECT_EQ(&first, &Game::Current());
+    EXPECT_EQ(exported_handles, first.Handles.Characters.data());
+    EXPECT_EQ(exported_handle, &first.Handles.Characters[1]);
+    EXPECT_EQ(exported_control, &first.Handles.GuiControls[1][0]);
+    EXPECT_EQ(exported_state, &first.Play);
+    EXPECT_EQ(exported_palette, &first.Palette[0]);
+    EXPECT_EQ(character, &first.Characters[0]);
+    EXPECT_EQ(button, &first.GuiButtons[1]);
+    EXPECT_EQ(clip, &first.AudioClips[2]);
+    // the pools
+    ExpectHandlesResolveInGame(first);
+    for (size_t i = 0; i < first.Characters.size(); ++i)
+        EXPECT_EQ(second_handles.Characters[i], ccGetObjectHandleFromAddress(&first.Characters[i]))
+            << "character " << i;
+    for (size_t i = 0; i < first.AudioClips.size(); ++i)
+        EXPECT_EQ(second_handles.AudioClips[i], ccGetObjectHandleFromAddress(&first.AudioClips[i])) << "clip " << i;
+    for (int i = 0; i < MAX_ROOM_REGIONS; ++i)
+        EXPECT_EQ(second_handles.Regions[i], ccGetObjectHandleFromAddress(&first.ScRegions[i])) << "region " << i;
+    std::vector<int> control_handles;
+    for (const GUIMain &gui : first.Guis)
+    {
+        for (int c = 0; c < gui.GetControlCount(); ++c)
+            control_handles.push_back(ccGetObjectHandleFromAddress(gui.GetControl(c)));
+    }
+    EXPECT_EQ(second_control_handles, control_handles);
+    {
+        CurrentGameScope scope(second);
+        ExpectHandlesResolveInGame(second);
+    }
+    // the pointers into the game, the room
+    EXPECT_EQ(&first.Characters[2], first.PlayerChar);
+    EXPECT_EQ(&first.Characters[2], first.Speech.FaceTalkChar);
+    EXPECT_EQ(&second.Characters[1], second.Speech.FaceTalkChar);
+    for (int g = 0; g < kGuiCount; ++g)
+        ExpectGuiLinkedToTheLiveControls(g);
+    EXPECT_EQ(second_room, &first.GetRoom());
+    EXPECT_EQ(&first.GetRoom(), &Room::Current());
+    // the sprites
+    EXPECT_EQ(&first.SpriteInfos, services.Sprites.GetSpriteInfos());
+    for (const auto &sprite : second_sprites)
+    {
+        EXPECT_EQ(sprite.second, services.Sprites[sprite.first]) << "sprite " << sprite.first;
+        EXPECT_EQ(sprite.second->GetWidth(), first.SpriteInfos[sprite.first].Width) << "sprite " << sprite.first;
+    }
+    EXPECT_EQ(kFileSpriteSize, first.SpriteInfos[kKeepDepthSprite].Width);
+    EXPECT_TRUE(services.Sprites.IsAssetSprite(kKeepDepthSprite));
+
+    first.ExchangeContents(second);
+    EXPECT_EQ(first_contents, ContentLines(first));
+    EXPECT_EQ(second_contents, ContentLines(second));
+    ExpectHandlesResolveInGame(first);
+    for (int g = 0; g < kGuiCount; ++g)
+        ExpectGuiLinkedToTheLiveControls(g);
+    EndGame(second);
+}
+
+// The scripts' global data: the running game's, in its script instances, goes to the other game's image
+// (Game::ScriptData) and the other's into the instances, their compiled data if the other game is new; a module that
+// the image does not hold gets its compiled data. Small scripts compiled for the test, the instances made from them as
+// the engine makes them (CreateRuntimeScripts), not linked.
+TEST_F(GameEntities, ExchangeMovesTheScriptsGlobalData)
+{
+    Game &first = Game::Current();
+    GameDef &def = Definition();
+    auto compile = [](const std::string &name, const std::string &source)
+    {
+        AGS::MessageHandler mh;
+        std::unique_ptr<ccScript> compiled(ccCompileText(source, name, SCOPT_EXPORTALL | SCOPT_UTF8, mh));
+        EXPECT_TRUE(compiled) << name << ": " << mh.GetError().Message;
+        if (compiled)
+            compiled->scriptname = name;
+        return compiled;
+    };
+    def.GlobalScript = compile("GlobalScript.asc", "int g = 3; int h = 4;");
+    def.ScriptModules.clear();
+    def.ScriptModules.push_back(compile("ModuleA.asc", "int a = 5;"));
+    def.ScriptModules.push_back(compile("ModuleB.asc", "int b[2] = {6, 7};"));
+    def.ScriptModuleNames = {"ModuleA.asc", "ModuleB.asc"};
+    ASSERT_TRUE(def.GlobalScript && def.ScriptModules[0] && def.ScriptModules[1]);
+    pool.Reset();
+    StartWholeGame(first);
+    first.Scripts.Global = RuntimeScript::Create(def.GlobalScript.get());
+    for (const auto &module : def.ScriptModules)
+        first.Scripts.Modules.push_back(RuntimeScript::Create(module.get()));
+    first.Scripts.NumModules = first.Scripts.Modules.size();
+    ASSERT_TRUE(first.Scripts.Global && first.Scripts.Modules[0] && first.Scripts.Modules[1]);
+    RuntimeScript &global = *first.Scripts.Global;
+    RuntimeScript &module_a = *first.Scripts.Modules[0];
+    RuntimeScript &module_b = *first.Scripts.Modules[1];
+    Game second(Definition());
+    StartWholeGame(second);
+    EXPECT_FALSE(second.ScriptData.Held);
+
+    // the first game during play
+    auto bytes_of = [](const std::vector<uint8_t> &data, uint8_t value)
+    {
+        std::vector<uint8_t> changed(data.size(), value);
+        return changed;
+    };
+    global.CopyGlobalData(bytes_of(global.GetGlobalData(), 11));
+    module_a.CopyGlobalData(bytes_of(module_a.GetGlobalData(), 12));
+    module_b.CopyGlobalData(bytes_of(module_b.GetGlobalData(), 13));
+    const ScriptDataImage first_data = CaptureScriptData(first.Scripts);
+
+    // the second game is new: the instances get the compiled data, the second game holds the first's
+    first.ExchangeContents(second);
+    EXPECT_EQ(def.GlobalScript->globaldata, global.GetGlobalData());
+    EXPECT_EQ(def.ScriptModules[0]->globaldata, module_a.GetGlobalData());
+    EXPECT_EQ(def.ScriptModules[1]->globaldata, module_b.GetGlobalData());
+    EXPECT_TRUE(second.ScriptData.Held);
+    EXPECT_EQ(first_data.Global, second.ScriptData.Global);
+    EXPECT_EQ(first_data.Modules, second.ScriptData.Modules);
+    EXPECT_FALSE(first.ScriptData.Held);
+
+    // the second game during play, and back: each gets its own
+    module_a.CopyGlobalData(bytes_of(module_a.GetGlobalData(), 22));
+    const ScriptDataImage second_data = CaptureScriptData(first.Scripts);
+    first.ExchangeContents(second);
+    EXPECT_EQ(first_data.Global, global.GetGlobalData());
+    EXPECT_EQ(first_data.Modules.at("ModuleA.asc"), module_a.GetGlobalData());
+    EXPECT_EQ(first_data.Modules.at("ModuleB.asc"), module_b.GetGlobalData());
+    EXPECT_EQ(second_data.Global, second.ScriptData.Global);
+    EXPECT_EQ(second_data.Modules, second.ScriptData.Modules);
+
+    // an image without a module: the module gets its compiled data
+    second.ScriptData.Modules.erase("ModuleB.asc");
+    first.ExchangeContents(second);
+    EXPECT_EQ(second_data.Global, global.GetGlobalData());
+    EXPECT_EQ(second_data.Modules.at("ModuleA.asc"), module_a.GetGlobalData());
+    EXPECT_EQ(def.ScriptModules[1]->globaldata, module_b.GetGlobalData());
+
+    first.Scripts.Global.reset();
+    first.Scripts.Modules.clear();
+    first.Scripts.NumModules = 0;
+    EndGame(second);
 }

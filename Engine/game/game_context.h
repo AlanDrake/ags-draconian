@@ -42,6 +42,7 @@ struct ManagedObjectPool;
 struct MouseCursorDef;
 struct MoveListState;
 struct OverlayState;
+struct ScriptDataImage;
 struct ScriptShaderRegistry;
 struct ScriptState;
 struct SpeechLipSyncLine;
@@ -228,9 +229,10 @@ class Game
 {
     // The definition the game is played from; outlives the Game
     GameDef *_def;
-    // Own Scripts, Overlays, MoveLists, ShaderRegistry and Videos; declared before them, so that each exists when its
-    // reference is bound to it
+    // Own Scripts, ScriptData, Overlays, MoveLists, ShaderRegistry and Videos; declared before them, so that each exists
+    // when its reference is bound to it
     std::unique_ptr<ScriptState> _scripts;
+    std::unique_ptr<ScriptDataImage> _scriptData;
     std::unique_ptr<OverlayState> _overlays;
     std::unique_ptr<MoveListState> _moveLists;
     std::unique_ptr<ScriptShaderRegistry> _shaderRegistry;
@@ -264,6 +266,18 @@ public:
 
     // The game's room, which Room::Current() is while the game is the current one
     Room &GetRoom() { return *_room; }
+
+    // Exchanges the contents of this game, which must be the current one, with those of another game started from the
+    // same definition (game_exchange.cpp): afterwards each object holds what the other held, and exchanging again gives
+    // the first state back. What the script system, plugins and drivers hold into this object stays valid (C4): the
+    // lists by definition index and the lists of handles exchange their elements, not their storage, and the play state
+    // is exchanged as values. Each game's managed pool is rebound to its own static script objects
+    // (ManagedObjectPool::RebindAddress); the rooms are exchanged by pointer, Room::Current() following this game; the
+    // sprite cache, if attached to this game, is given its sprite table and dynamic sprites again; the script instances
+    // (Scripts), which are the running program, stay, and exchange their global data with the other game's image
+    // (ScriptData). Nothing else of the process is written: the caller rebuilds what it derived from the game that
+    // was running (game_exchange.cpp lists it).
+    void ExchangeContents(Game &other);
 
     // What the game file says, as loaded; never written while the game runs
     const GameDef &Def() const { return *_def; }
@@ -410,6 +424,9 @@ public:
 
     // The game's scripts and the script callbacks that run on the non-blocking thread (game/script.h)
     ScriptState &Scripts;
+    // The scripts' global data of a game that is not the running one (game/script.h); the running game's is in its
+    // script instances (Scripts). ExchangeContents moves it between the two.
+    ScriptDataImage &ScriptData;
     // The values behind the script's System properties (screen size, colour depth, OS...)
     ScriptSystem ScSystem;
     // Managed handles of the game entities' script objects

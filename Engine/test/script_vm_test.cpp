@@ -16,10 +16,11 @@
 // script compiler (Compiler/script): results, calls between functions and
 // scripts, calls into the engine, and the run-time errors a game script can
 // cause (division by zero, array bounds, null pointers, runaway recursion and
-// loops).
+// loops); a script's global data set back to its compiled values.
 //
 //=============================================================================
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -128,6 +129,7 @@ protected:
         for (auto &script : _scripts)
             script->UnRegisterExports(simp);
         _scripts.clear();
+        _compiled.clear();
         for (const char *name : kTestImports)
             ccRemoveExternalSymbol(name);
         NestedScript = nullptr;
@@ -170,7 +172,19 @@ protected:
             return nullptr;
         }
         _scripts.push_back(std::move(script));
+        _compiled.push_back(std::move(compiled));
         return _scripts.back().get();
+    }
+
+    // The compiled script that a loaded one was created from
+    const ccScript &CompiledOf(const RuntimeScript *script) const
+    {
+        for (size_t i = 0; i < _scripts.size(); ++i)
+        {
+            if (_scripts[i].get() == script)
+                return *_compiled[i];
+        }
+        throw std::logic_error("not a loaded script");
     }
 
     ScriptExecError Run(const RuntimeScript *script, const char *func, const std::vector<int> &args = {})
@@ -201,6 +215,8 @@ protected:
     ScriptThread _thread{"Test"};
     ScriptThread _nestedThread{"Nested"};
     std::vector<std::unique_ptr<RuntimeScript>> _scripts;
+    // The compiled scripts, by the index of the loaded ones (_scripts)
+    std::vector<std::unique_ptr<ccScript>> _compiled;
 };
 
 TEST_F(ScriptVM, RunsFunctionWithArguments)
@@ -348,6 +364,39 @@ int GetTable(int i) { return table[i]; }
     const auto &data = script->GetGlobalData();
     ASSERT_GE(data.size(), 4u);
     EXPECT_EQ(16, data[0] | (data[1] << 8) | (data[2] << 16) | (data[3] << 24));
+}
+
+// ResetGlobalData gives the global variables the values that the compiled script starts with, in the memory they had:
+// the code reads them there; CopyGlobalData writes other values the same way
+TEST_F(ScriptVM, GlobalDataResetsToTheCompiledValues)
+{
+    const auto *script = Load(R"(
+int counter = 7;
+int table[2];
+void Bump(int by)
+{
+    counter += by;
+    table[1] = by;
+}
+int GetCounter() { return counter; }
+int GetTable(int i) { return table[i]; }
+)");
+    ASSERT_NE(nullptr, script);
+    RuntimeScript *instance = _scripts.back().get();
+    const uint8_t *memory = script->GetGlobalData().data();
+    Call(script, "Bump", {5});
+    ASSERT_EQ(12, Call(script, "GetCounter"));
+
+    instance->ResetGlobalData(CompiledOf(script));
+    EXPECT_EQ(memory, script->GetGlobalData().data());
+    EXPECT_EQ(CompiledOf(script).globaldata, script->GetGlobalData());
+    EXPECT_EQ(7, Call(script, "GetCounter"));
+    EXPECT_EQ(0, Call(script, "GetTable", {1}));
+
+    std::vector<uint8_t> other = script->GetGlobalData();
+    other[0] = 42; // counter, little-endian
+    instance->CopyGlobalData(other);
+    EXPECT_EQ(42, Call(script, "GetCounter"));
 }
 
 TEST_F(ScriptVM, DynamicArraysAndManagedStructs)

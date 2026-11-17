@@ -396,6 +396,7 @@
     <ClCompile Include="..\..\Engine\game\event.cpp" />
     <ClCompile Include="..\..\Engine\game\file.cpp" />
     <ClCompile Include="..\..\Engine\game\game.cpp" />
+    <ClCompile Include="..\..\Engine\game\game_exchange.cpp" />
     <ClCompile Include="..\..\Engine\game\game_init.cpp" />
     <ClCompile Include="..\..\Engine\game\game_state.cpp" />
     <ClCompile Include="..\..\Engine\game\input\joystick.cpp" />

@@ -600,6 +600,9 @@
     <ClCompile Include="..\..\Engine\device\mousew32.cpp">
       <Filter>Source Files\device</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Engine\game\game_exchange.cpp">
+      <Filter>Source Files\game</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Engine\game\game_init.cpp">
       <Filter>Source Files\game</Filter>
     </ClCompile>

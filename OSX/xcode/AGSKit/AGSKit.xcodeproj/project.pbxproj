@@ -828,6 +828,7 @@
 		52F5D8531DA120CB006F8F4B /* main_game_file.h in Headers */ = {isa = PBXBuildFile; fileRef = 52F5D8511DA120CB006F8F4B /* main_game_file.h */; };
 		52F5D8551DA120D9006F8F4B /* plugininfo.h in Headers */ = {isa = PBXBuildFile; fileRef = 52F5D8541DA120D9006F8F4B /* plugininfo.h */; };
 		52F5D8581DA120F1006F8F4B /* game_init.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 52F5D8561DA120F1006F8F4B /* game_init.cpp */; };
+		A511D0020000000000000003 /* game_exchange.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A511D0020000000000000001 /* game_exchange.cpp */; };
 		52F5D8591DA120F1006F8F4B /* game_init.h in Headers */ = {isa = PBXBuildFile; fileRef = 52F5D8571DA120F1006F8F4B /* game_init.h */; };
 		52F5D85B1DA1211B006F8F4B /* character_update.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 52F5D85A1DA1211B006F8F4B /* character_update.cpp */; };
 		52F5D85D1DA12147006F8F4B /* dialog_def.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 52F5D85C1DA12147006F8F4B /* dialog_def.cpp */; };
@@ -1758,6 +1759,7 @@
 		52F5D8511DA120CB006F8F4B /* main_game_file.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = main_game_file.h; sourceTree = "<group>"; };
 		52F5D8541DA120D9006F8F4B /* plugininfo.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = plugininfo.h; sourceTree = "<group>"; };
 		52F5D8561DA120F1006F8F4B /* game_init.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = game_init.cpp; sourceTree = "<group>"; };
+		A511D0020000000000000001 /* game_exchange.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = game_exchange.cpp; sourceTree = "<group>"; };
 		52F5D8571DA120F1006F8F4B /* game_init.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = game_init.h; sourceTree = "<group>"; };
 		52F5D85A1DA1211B006F8F4B /* character_update.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = character_update.cpp; sourceTree = "<group>"; };
 		52F5D85C1DA12147006F8F4B /* dialog_def.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = dialog_def.cpp; sourceTree = "<group>"; };
@@ -3326,6 +3328,7 @@
 			isa = PBXGroup;
 			children = (
 				52F5D8561DA120F1006F8F4B /* game_init.cpp */,
+				A511D0020000000000000001 /* game_exchange.cpp */,
 				52F5D8571DA120F1006F8F4B /* game_init.h */,
 				9EC599C9D2F06E9C6B9F884C /* script_api */,
 				5599F5BF25D0EDD38B214A80 /* navigation */,
@@ -4460,6 +4463,7 @@
 				526F23D91D3B5C4900EF4E1F /* inifile.cpp in Sources */,
 				20E681F728F1D2A800B95C00 /* SDL_sound_voc.c in Sources */,
 				52F5D8581DA120F1006F8F4B /* game_init.cpp in Sources */,
+				A511D0020000000000000003 /* game_exchange.cpp in Sources */,
 				20E67D8328F1BDE000B95C00 /* cspr24.c in Sources */,
 				20E67D6928F1BDE000B95C00 /* fli.c in Sources */,
 				20E67D9128F1BDE000B95C00 /* cspr32.c in Sources */,

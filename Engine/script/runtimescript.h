@@ -158,6 +158,9 @@ public:
     // Copies global data values over to this instance;
     // copies not more than the allocated size of global data
     void CopyGlobalData(const std::vector<uint8_t> &data);
+    // Gives the global data the values that the compiled script starts with, as Create gives them: the script must be
+    // the one this instance was created from (its data has the same size). The global variables keep their addresses.
+    void ResetGlobalData(const ccScript &script);
 
     // Adds this script's exports to the symbol table
     void RegisterExports(SystemImports &simp);

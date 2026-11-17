@@ -13,6 +13,9 @@
 //=============================================================================
 #include "script/runtimescript.h"
 
+#include <algorithm>
+#include <cassert>
+
 #include "debug/out.h"
 #include "script/cc_common.h"
 #include "script/script_runtime.h"
@@ -282,6 +285,13 @@ void RuntimeScript::CopyGlobalData(const std::vector<uint8_t> &data)
 {
     const size_t copy_sz = std::min(data.size(), _globaldata.size());
     std::copy(data.begin(), data.begin() + copy_sz, _globaldata.begin());
+}
+
+void RuntimeScript::ResetGlobalData(const ccScript &script)
+{
+    // the storage is kept: the global variables' values (CreateGlobalVars) point into it
+    assert(script.globaldata.size() == _globaldata.size());
+    CopyGlobalData(script.globaldata);
 }
 
 bool RuntimeScript::CreateImpl(const ccScript *script)

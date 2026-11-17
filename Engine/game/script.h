@@ -13,7 +13,9 @@
 //=============================================================================
 #pragma once
 
+#include <cstdint>
 #include <memory>
+#include <unordered_map>
 #include <vector>
 
 #include "game/runtime_defines.h"
@@ -22,6 +24,9 @@
 #include "script/runtimescript.h"
 #include "script/scriptexecutor.h"
 #include "util/string.h"
+#include "util/string_types.h"
+
+struct GameDef;
 
 using AGS::Common::HError;
 using AGS::Common::String;
@@ -245,6 +250,26 @@ struct ScriptState
     NonBlockingScriptFunction RunDialogOptionRepExec{"dialog_options_repexec", 1};
     NonBlockingScriptFunction RunDialogOptionClose{"dialog_options_close", 1};
 };
+
+// The global data of a game's scripts while the game is not the running one, as a save holds it (WriteScriptModules):
+// the global script's bytes and each module's by the module's script name; the dialog script's are not held. The
+// running game's data is in its script instances (Game::Scripts), which belong to the running Game object;
+// Game::ExchangeContents moves the data between the instances and an image (Game::ScriptData).
+struct ScriptDataImage
+{
+    // Whether the image holds a game's data; a new game's image holds none: its scripts start with their compiled data
+    bool Held = false;
+    std::vector<uint8_t> Global;
+    std::unordered_map<AGS::Common::String, std::vector<uint8_t>> Modules;
+};
+
+// The global data of the script instances, as an image that holds it
+ScriptDataImage CaptureScriptData(const ScriptState &scripts);
+// Writes an image's data into the script instances, as a restore does (RuntimeScript::CopyGlobalData; the modules by
+// their script names); the global script and each module that the image does not hold, or all of them if it holds no
+// game's data, get the compiled data of their scripts in the definition (RuntimeScript::ResetGlobalData). The dialog
+// script is left as it is.
+void ApplyScriptData(ScriptState &scripts, const ScriptDataImage &image, const GameDef &game_def);
 
 // Stops all running scripts at their next step.
 void AbortGame();

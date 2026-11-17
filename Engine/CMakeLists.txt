@@ -134,6 +134,7 @@ target_sources(engine
     game/game.cpp
     game/game.h
     game/game_context.h
+    game/game_exchange.cpp
     game/game_init.cpp
     game/game_init.h
     game/game_loop_state.h

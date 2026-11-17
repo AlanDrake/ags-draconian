@@ -121,6 +121,7 @@ Game *Game::_current = &engineGame;
 Game::Game(GameDef &def)
     : _def(&def),
       _scripts(std::make_unique<ScriptState>()),
+      _scriptData(std::make_unique<ScriptDataImage>()),
       _overlays(std::make_unique<OverlayState>()),
       _moveLists(std::make_unique<MoveListState>()),
       _shaderRegistry(std::make_unique<ScriptShaderRegistry>()),
@@ -128,6 +129,7 @@ Game::Game(GameDef &def)
       _room(std::make_unique<Room>()),
       _parkedPool(std::make_unique<ManagedObjectPool>()),
       Scripts(*_scripts),
+      ScriptData(*_scriptData),
       Overlays(*_overlays),
       MoveLists(*_moveLists),
       ShaderRegistry(*_shaderRegistry),

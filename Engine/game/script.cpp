@@ -741,6 +741,38 @@ void FreeAllScripts()
     game.Scripts.RunDialogOptionClose.ModuleHasFunction.clear();
 }
 
+ScriptDataImage CaptureScriptData(const ScriptState &scripts)
+{
+    ScriptDataImage image;
+    image.Held = true;
+    if (scripts.Global)
+        image.Global = scripts.Global->GetGlobalData();
+    for (size_t i = 0; i < scripts.NumModules; ++i)
+        image.Modules[scripts.Modules[i]->GetScriptName()] = scripts.Modules[i]->GetGlobalData();
+    return image;
+}
+
+void ApplyScriptData(ScriptState &scripts, const ScriptDataImage &image, const GameDef &game_def)
+{
+    if (scripts.Global)
+    {
+        if (image.Held)
+            scripts.Global->CopyGlobalData(image.Global);
+        else if (game_def.GlobalScript)
+            scripts.Global->ResetGlobalData(*game_def.GlobalScript);
+    }
+    // the instances of the modules are made from the definition's scripts in their order (CreateRuntimeScripts)
+    for (size_t i = 0; i < scripts.NumModules; ++i)
+    {
+        RuntimeScript &script = *scripts.Modules[i];
+        const auto held = image.Held ? image.Modules.find(script.GetScriptName()) : image.Modules.end();
+        if (held != image.Modules.end())
+            script.CopyGlobalData(held->second);
+        else if (i < game_def.ScriptModules.size() && game_def.ScriptModules[i])
+            script.ResetGlobalData(*game_def.ScriptModules[i]);
+    }
+}
+
 //=============================================================================
 
 // Called when a script function has returned to the engine: quits if the script left an error, pops its
