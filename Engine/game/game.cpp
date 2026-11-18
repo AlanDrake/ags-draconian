@@ -1549,7 +1549,6 @@ HSaveError load_game(const String &path, int slot)
     EngineServices &services = EngineServices::Current();
     Game &game = Game::Current();
     const GameDef &game_def = game.Def();
-    services.GameRestoredCount++;
 
     oldeip = get_our_eip();
     set_our_eip(2050);
@@ -2392,10 +2391,7 @@ void restart_game()
         return;
     }
 
-    // otherwise a new game from the definition, which replaces the running game as a restore does: the code up the
-    // stack that compares the count of restores (RunScriptFunction, RunEventInModules, new_room) stops on it
-    EngineServices &services = EngineServices::Current();
-    services.GameRestoredCount++;
+    // otherwise a new game from the definition, which replaces the running game as a restore does
     Debug::Printf(kDbgMsg_Info, "Restarting the game from its definition");
     HError err = RestartGameFromDefinition();
     if (!err)

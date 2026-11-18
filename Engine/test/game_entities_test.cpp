@@ -4228,9 +4228,13 @@ TEST_F(GameEntities, TruncatedSaveLeavesTheRunningGameAsItWas)
     // its own, a script object of the script's
     for (Character &ch : game.Characters)
     {
+        // but the script name, and the index, under which the managed pool's reader registers the character (it
+        // trusts the saved one)
         const String script_name = ch.ScriptName;
+        const int id = ch.ID;
         AlterParts<CharacterDef, CharacterState>(ch, FieldRole::Saved);
         ch.ScriptName = script_name;
+        ch.ID = id;
     }
     const int slot = add_dynamic_sprite(std::make_unique<Bitmap>(8, 8, 32));
     ASSERT_GT(slot, 0);

@@ -266,7 +266,7 @@ HSaveError RestoreGameState(Stream *in, SavegameVersion save_ver, const Savegame
 // game that was running ended. An error, which can only come before the running game is suspended, means that the
 // running game goes on untouched; a restart asked for before the first room is loaded (in "game_start") is one. The
 // plugins are not told of the restart (no plugin event says so) and are given no data, where the restore of a restart
-// point gives them the point's: they keep their state. The caller counts the restart as a restore
+// point gives them the point's: they keep their state. The restart counts as a restore
 // (EngineServices::GameRestoredCount) for the code up the stack.
 Common::HError RestartGameFromDefinition();
 // Prescans the components of select_cmp in the save stream, collecting what the save contains without

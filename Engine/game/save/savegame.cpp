@@ -50,6 +50,7 @@
 #include "game/save/savegame_internal.h"
 #include "game/script.h"
 #include "game/system.h"
+#include "game/translation.h"
 #include "game/ui/button.h"
 #include "game/ui/gui.h"
 #include "game/ui/mouse.h"
@@ -882,6 +883,8 @@ static HSaveError EnterRestoredGame(const PreservedParams &pp, RestoredData &r_d
     // Keep the debug mode on if the engine was started in it, whatever the save had
     if (services.Debug.Flags & DBG_DEBUGMODE)
         game.Play.DebugMode = 1;
+    // The error text in the translation in use, which no save holds and a game started aside does not have yet
+    TranslateGameErrorText(game);
 
     // Move the restored dynamic surfaces to where the engine keeps them
     const size_t dynamic_surface_count = std::min((size_t)MAX_DYNAMIC_SURFACES, r_data.DynamicSurfaces.size());
@@ -1102,6 +1105,9 @@ HSaveError RestoreGameState(Stream *in, SavegameVersion save_ver, const Savegame
 
     // 3, 4: the running game suspended, what it keeps across a restore given to the restored one, the contents
     // exchanged
+    // From here the running game is suspended for another one, which the code up the stack must be able to tell
+    // (RunScriptFunction, RunEventInModules, new_room), also when the restored game is refused and this one resumes
+    EngineServices::Current().GameRestoredCount++;
     SuspendedGame suspended;
     SuspendRunningGame(select_cmp, has_validate_cb, suspended);
     KeepAcrossRestore(running, *incoming);
@@ -1144,7 +1150,8 @@ HError RestartGameFromDefinition()
 
     // 2, 3: the running game suspended as for a restore (its room's fade-out and "after fade-out" events, its audio
     // stopped, its scripts unlinked), the contents exchanged. Nothing refuses the new game, so nothing is kept for a
-    // resume.
+    // resume. The restart counts as a restore for the code up the stack (RestoreGameState).
+    services.GameRestoredCount++;
     SuspendedGame suspended;
     SuspendRunningGame(kSaveCmp_All, false /* no validation */, suspended);
     running.ExchangeContents(*incoming);

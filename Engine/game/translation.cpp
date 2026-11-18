@@ -277,19 +277,18 @@ void ApplyTranslation(Game &game)
     }
     game.Options[OPT_AUTOTRANSPARSERSAID] = (trans.OptFlags & kTraOpt_AutoTranslateSaid) != 0;
 
+    // a game that is not the running one keeps the error text as the game gives it until it is entered
+    // (EnterRestoredGame, EnterNewGame): translating a text asks the plugins, which a game aside must not call
+    if ((&game == &Game::Current()) && !Game::IsCurrentAside())
+        TranslateGameErrorText(game);
+}
+
+void TranslateGameErrorText(Game &game)
+{
     const GameDef &game_def = game.Def();
     const auto error_text = game_def.GameInfo.find("dev_error_text");
     if (error_text != game_def.GameInfo.end())
-    {
-        // a game aside calls no plugin (Game::IsCurrentAside): the translation's own line, or the text as it is
-        const auto line = trans.Dict.find(error_text->second);
-        if ((&game == &Game::Current()) && !Game::IsCurrentAside())
-            game.Play.SetGameErrorText(get_translation(error_text->second.GetCStr()));
-        else if (line != trans.Dict.end())
-            game.Play.SetGameErrorText(line->second);
-        else
-            game.Play.SetGameErrorText(error_text->second);
-    }
+        game.Play.SetGameErrorText(get_translation(error_text->second.GetCStr()));
 }
 
 String get_translation_name()

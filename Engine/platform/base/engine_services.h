@@ -181,7 +181,10 @@ public:
     std::set<AGS::Common::String> TellInfoKeys;
     AGS::Common::String LoadSaveGameOnStartup;
 
-    // Counts the restore attempts, so that a script run that was in progress can tell that one happened (script.cpp)
+    // Counts the times the running game was suspended for another one, by a restore whose save was read (also when the
+    // restored game is then refused and the game resumes) or by a restart from the definition, so that code up the
+    // stack can tell, comparing it across a call, that one happened (script.cpp, new_room). A restore that fails
+    // before that (no such save, a save that cannot be read) leaves the game untouched and is not counted.
     int GameRestoredCount = 0;
     // Counts the times the loaded room was replaced (load_new_room) or put back after a refused restore (ResumeGame),
     // so that code up the stack can tell, comparing it across a call, that the room changed (script.cpp, event.cpp)

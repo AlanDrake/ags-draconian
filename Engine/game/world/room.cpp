@@ -86,7 +86,13 @@ Room::Room() : _tempState(std::make_unique<RoomState>()), TempState(*_tempState)
     SetState(nullptr);
 }
 
-Room::~Room() = default;
+Room::~Room()
+{
+    // the copies of the walkable areas that a room load makes (load_new_room): a room that is destroyed while loaded,
+    // as the running game's is at the engine's exit, was not released (ReleaseRoomResources)
+    delete WalkAreaBackup;
+    delete WalkableAreasTemp;
+}
 
 void Room::SetState(RoomState *state)
 {
@@ -1190,12 +1196,13 @@ void new_room(int room_id, Character *ch)
     // we are currently running Leaves Screen scripts
     game.Events.InLeavesScreen = room_id;
 
-    // A restore or a restart asked for in a leave event (run when the event's script ends) is tried before the event
-    // returns, and the room change ends there. One that replaced the game with another (ExchangeContents): the room
-    // change was the replaced game's, the game now running is not leaving its room (its InLeavesScreen is the
-    // initializer), and the Room that room refers to went with the replaced game, which is destroyed. One that was
-    // refused or failed: the game that goes on is not leaving its room either, and NewRoom must not take a room number
-    // for the leave event, so its InLeavesScreen is reset.
+    // A restore or a restart asked for in a leave event (run when the event's script ends) is done before the event
+    // returns. If it suspended this game for another (EngineServices::GameRestoredCount), the room change ends there.
+    // The game replaced (ExchangeContents): the room change was the replaced game's, the game now running is not
+    // leaving its room (its InLeavesScreen is the initializer), and the Room that room refers to went with the
+    // replaced game, which is destroyed. The restored game refused: this game was resumed in its room, which it is not
+    // leaving either, and NewRoom must not take a room number for the leave event, so its InLeavesScreen is reset. A
+    // restore that failed before it touched the game (no such save) is not counted, and the room change goes on.
     const int restored_count_was = services.GameRestoredCount;
     auto game_was_replaced = [&]()
     {

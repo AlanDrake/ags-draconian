@@ -477,15 +477,19 @@ struct FieldValue<V, std::enable_if_t<std::is_arithmetic_v<V> || std::is_enum_v<
         else
             return String::FromFormat("%lld", static_cast<long long>(value));
     }
-    // Adds one, or takes one from the largest value of an integer type (so that it does not overflow)
+    // Adds one, or takes one from the largest value of an integer type (so that it does not overflow). An enum gets
+    // 1, or 0 if it was not 0: the next number may be outside the enum's range (one of two values holds 0 and 1
+    // only, and loading another is undefined), and nearly every enum has both
     static void Alter(V &value)
     {
         if constexpr (std::is_same_v<V, bool>)
             value = !value;
         else if constexpr (std::is_integral_v<V>)
             value = (value == std::numeric_limits<V>::max()) ? static_cast<V>(value - 1) : static_cast<V>(value + 1);
+        else if constexpr (std::is_enum_v<V>)
+            value = (value == static_cast<V>(0)) ? static_cast<V>(1) : static_cast<V>(0);
         else
-            value = static_cast<V>(static_cast<std::conditional_t<std::is_enum_v<V>, int, V>>(value) + 1);
+            value = static_cast<V>(value + 1);
     }
 };
 

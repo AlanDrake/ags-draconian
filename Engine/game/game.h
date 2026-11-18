@@ -643,8 +643,8 @@ private:
 };
 
 // Restarts the game: restores the restart point's save (RESTART_POINT_SAVE_GAME_NUMBER, SetRestartPoint) if there is
-// one, otherwise starts a new game from the definition in the running game's place (RestartGameFromDefinition), which
-// counts as a restore for the code up the stack (EngineServices::GameRestoredCount) and clears the input queue. On a
+// one, otherwise starts a new game from the definition in the running game's place (RestartGameFromDefinition) and
+// clears the input queue. On a
 // failure the game that was running goes on, and the error is logged and displayed. When called from a script, queues
 // the action to run after the script ends.
 void restart_game();

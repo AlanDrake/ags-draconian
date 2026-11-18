@@ -723,6 +723,8 @@ void EnterNewGame()
     game.Play.AudioMasterVolume = -1; // not the volume set, so that System_SetVolume gives it to the audio
     System_SetVolume(master_volume);
     game.Play.ClearIgnoreInput();
+    // the error text in the translation in use, which a game started aside does not have yet
+    TranslateGameErrorText(game);
 
     BeginNewGame(false /* the running game's room faded out (LeaveRoomScreen) */);
 }
