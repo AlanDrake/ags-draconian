@@ -46,6 +46,7 @@
 #include "game/render/dynamic_sprite.h"
 #include "game/render/overlay.h"
 #include "game/render/shader_script.h"
+#include "game/save/savegame_blocks.h"
 #include "game/save/savegame_components.h"
 #include "game/save/savegame_internal.h"
 #include "game/script.h"
@@ -100,9 +101,9 @@ namespace AGS
 namespace Engine
 {
 
-const String SavegameSource::Signature = "Adventure Game Studio saved game v2";
-
-SavegameSource::SavegameSource() : Version(kSvgVersion_Undefined) {}
+// An upstream engine says "not an AGS save" of a save with the first signature, rather than misreading it
+const String SavegameSource::Signature = "AGS Draconian saved game";
+const String SavegameSource::LegacySignature = "Adventure Game Studio saved game v2";
 
 SavegameDescription::SavegameDescription(const SavegameDescription &desc)
 {
@@ -256,19 +257,34 @@ void SkipUserImage(Stream *in)
         SkipBitmap(in, (flags & kSvgImage_Deflate) != 0);
 }
 
-// Reads the save header, which follows the signature: the format version (int32), the file format block
-// (since kSvgVersion_400_18), the environment info (engine name and version, game GUID and title, name and
-// version of the main data file, color depth, legacy game id), and the user description (text and image).
-// The parts not selected by 'elems' are skipped. Leaves the stream at the start of the game data.
-// The offsets of the file format block, where it is present, let a reader skip what it does not know.
-HSaveError ReadDescription(Stream *in, SavegameVersion &svg_ver, SavegameDescription &desc, SavegameDescElem elems)
+// Reads the save header, which follows the signature, for both formats (format.IsLegacy tells which signature the file
+// has): the format's number (int32: the revision, or the legacy version), the file format block (in a legacy save
+// since kSvgVersion_400_18), the environment info (engine name and version, game GUID and title, name and version of
+// the main data file, color depth, legacy game id), and the user description (text and image). The parts not selected
+// by 'elems' are skipped. Leaves the stream at the start of the game data. The offsets of the file format block, where
+// it is present, let a reader skip what it does not know. A revision above the engine's is refused once the
+// environment info is read, so that the message names the engine that wrote the save.
+HSaveError ReadDescription(Stream *in, SaveDataFormat &format, SavegameDescription &desc, SavegameDescElem elems)
 {
-    svg_ver = (SavegameVersion)in->ReadInt32();
-    if (svg_ver < kSvgVersion_LowestSupported || svg_ver > kSvgVersion_Current)
-        return new SavegameError(kSvgErr_FormatVersionNotSupported, "Required: %d, supported: %d - %d.", svg_ver,
-                                 kSvgVersion_LowestSupported, kSvgVersion_Current);
-
-    const bool has_fileformat = svg_ver >= kSvgVersion_400_18;
+    const int32_t number = in->ReadInt32();
+    bool has_fileformat = true;
+    if (format.IsLegacy)
+    {
+        const SavegameVersion svg_ver = static_cast<SavegameVersion>(number);
+        if (svg_ver < kSvgVersion_LowestSupported || svg_ver > kSvgVersion_Current)
+            return new SavegameError(kSvgErr_FormatVersionNotSupported, "Required: %d, supported: %d - %d.", svg_ver,
+                                     kSvgVersion_LowestSupported, kSvgVersion_Current);
+        format.LegacyVersion = svg_ver;
+        format.Revision = kSaveRev_Legacy;
+        has_fileformat = svg_ver >= kSvgVersion_400_18;
+    }
+    else
+    {
+        if (number < kSaveRev_First)
+            return new SavegameError(kSvgErr_FormatVersionNotSupported, "Save revision %d, which no engine writes.",
+                                     number);
+        format.Revision = static_cast<SaveRevision>(number);
+    }
 
     // File format info
     if (has_fileformat)
@@ -296,6 +312,11 @@ HSaveError ReadDescription(Stream *in, SavegameVersion &svg_ver, SavegameDescrip
     desc.MainDataVersion = (GameDataVersion)in->ReadInt32();
     desc.ColorDepth = in->ReadInt32();
     desc.LegacyID = in->ReadInt32();
+
+    if (!format.IsLegacy && format.Revision > kSaveRev_Current)
+        return new SavegameError(
+            kSvgErr_FormatVersionNotSupported, "written by %s %s, save revision %d; this engine reads up to %d.",
+            desc.EngineName.GetCStr(), desc.EngineVersion.LongString.GetCStr(), format.Revision, kSaveRev_Current);
 
     // If user desc offset is valid, then skip any remaining part
     // (this is in case there is some data that we do not support)
@@ -333,11 +354,25 @@ HSaveError ReadDescription(Stream *in, SavegameVersion &svg_ver, SavegameDescrip
     return HSaveError::None();
 }
 
-// Tests for the save signature at the start of the stream
-bool CheckSaveSignature(Stream *in)
+// Reads the signature at the start of the stream: true if it is the one this engine writes or the legacy one
+// (is_legacy). The two differ in length and in their first bytes: the shorter is read first, and the rest of the longer
+// only if the shorter does not match, so that a short file is not read past.
+bool CheckSaveSignature(Stream *in, bool &is_legacy)
 {
-    String svg_sig = String::FromStreamCount(in, SavegameSource::Signature.GetLength());
-    return svg_sig.Compare(SavegameSource::Signature) == 0;
+    const String &shorter = (SavegameSource::Signature.GetLength() < SavegameSource::LegacySignature.GetLength())
+                                ? SavegameSource::Signature
+                                : SavegameSource::LegacySignature;
+    const String &longer =
+        (&shorter == &SavegameSource::Signature) ? SavegameSource::LegacySignature : SavegameSource::Signature;
+    String svg_sig = String::FromStreamCount(in, shorter.GetLength());
+    if (svg_sig.Compare(shorter) == 0)
+    {
+        is_legacy = &shorter == &SavegameSource::LegacySignature;
+        return true;
+    }
+    svg_sig.Append(String::FromStreamCount(in, longer.GetLength() - shorter.GetLength()));
+    is_legacy = &longer == &SavegameSource::LegacySignature;
+    return svg_sig.Compare(longer) == 0;
 }
 
 // Opens the save file, checks the signature and reads the header. 'src', if given, takes the open stream;
@@ -350,21 +385,21 @@ HSaveError OpenSavegameBase(const String &filename, SavegameSource *src, Savegam
         return new SavegameError(kSvgErr_FileOpenFailed, "Requested filename: %s.", filename.GetCStr());
 
     // Check saved game signature
-    if (!CheckSaveSignature(in.get()))
+    SaveDataFormat format;
+    if (!CheckSaveSignature(in.get(), format.IsLegacy))
     {
         return new SavegameError(kSvgErr_SignatureFailed);
     }
 
-    SavegameVersion svg_ver;
     SavegameDescription temp_desc;
-    HSaveError err = ReadDescription(in.get(), svg_ver, temp_desc, desc ? elems : kSvgDesc_None);
+    HSaveError err = ReadDescription(in.get(), format, temp_desc, desc ? elems : kSvgDesc_None);
     if (!err)
         return err;
 
     if (src)
     {
         src->Filename = filename;
-        src->Version = svg_ver;
+        src->DataFormat = format;
         src->InputStream.reset(in.release()); // give the stream away to the caller
         src->Format = temp_desc.Format;
     }
@@ -614,22 +649,44 @@ static HSaveError DeliverPluginData(const std::vector<uint8_t> &data, int32_t ve
     return ReadPluginSaveData(&in, static_cast<PluginSvgVersion>(version), static_cast<soff_t>(data.size()));
 }
 
-// Writes the components of a selection from the current game into a buffer, as a save holds them (not compressed)
+// Writes the blocks of a selection from the current game into a buffer, as a save holds them (not compressed)
 static HSaveError WriteComponentsToBuffer(SaveCmpSelection select_cmp, std::vector<uint8_t> &buf)
 {
     Stream out(std::make_unique<VectorStream>(buf, kStream_Write));
-    return SavegameComponents::WriteAllCommon(&out, select_cmp, false);
+    return SavegameBlocks::WriteAll(&out, select_cmp, false, get_loop_counter());
 }
 
-// Reads the components that WriteComponentsToBuffer wrote into the current game, by the same component code as a save
+// Reads the blocks that WriteComponentsToBuffer wrote into the current game, by the same block code as a save
 static HSaveError ReadComponentsFromBuffer(const std::vector<uint8_t> &buf, SaveCmpSelection select_cmp,
                                            const PreservedParams &pp, RestoredData &r_data)
 {
     Stream in(std::make_unique<VectorStream>(buf));
-    return SavegameComponents::ReadAll(&in, kSvgVersion_Current, select_cmp, pp, r_data);
+    return SavegameBlocks::ReadAll(&in, kSaveRev_Current, select_cmp, pp, r_data);
 }
 
-HSaveError ReadSaveIntoGame(Stream *in, SavegameVersion save_ver, SaveCmpSelection select_cmp,
+HSaveError ReadGameData(Stream *in, const SaveDataFormat &format, SaveCmpSelection select_cmp,
+                        const PreservedParams &pp, RestoredData &r_data)
+{
+    if (format.IsLegacy)
+        return SavegameComponents::ReadAll(in, format.LegacyVersion, select_cmp, pp, r_data);
+    return SavegameBlocks::ReadAll(in, format.Revision, select_cmp, pp, r_data);
+}
+
+HSaveError PrescanGameData(Stream *in, const SaveDataFormat &format, SaveCmpSelection select_cmp,
+                           const PreservedParams &pp, RestoredData &r_data)
+{
+    if (format.IsLegacy)
+        return SavegameComponents::PrescanAll(in, format.LegacyVersion, select_cmp, pp, r_data);
+    return SavegameBlocks::PrescanAll(in, format.Revision, select_cmp, pp, r_data);
+}
+
+void UpgradeRestoredGame(Game & /*game*/, SaveRevision /*saved*/)
+{
+    // No step yet. A change of meaning under an unchanged name adds one here, in the order of the revisions, with the
+    // revision that brought it: if (saved < kSaveRev_X) { what a game read from an older save needs }
+}
+
+HSaveError ReadSaveIntoGame(Stream *in, const SaveDataFormat &format, SaveCmpSelection select_cmp,
                             const PreservedParams &pp, RestoredData &r_data, Game &running, Game &incoming)
 {
     EngineServices &services = EngineServices::Current();
@@ -662,9 +719,10 @@ HSaveError ReadSaveIntoGame(Stream *in, SavegameVersion save_ver, SaveCmpSelecti
             return err;
     }
 
-    HSaveError err = SavegameComponents::ReadAll(in, save_ver, select_cmp, pp, r_data);
+    HSaveError err = ReadGameData(in, format, select_cmp, pp, r_data);
     if (!err)
         return err;
+    UpgradeRestoredGame(incoming, format.Revision);
 
     // The scripts' global data: the save's, where it has some; the running game's for the rest: a script module that
     // the save does not hold, and the tail of one that the save holds shorter (RuntimeScript::CopyGlobalData copies no
@@ -683,21 +741,31 @@ HSaveError ReadSaveIntoGame(Stream *in, SavegameVersion save_ver, SaveCmpSelecti
     return HSaveError::None();
 }
 
-void KeepAcrossRestore(const Game &running, Game &incoming)
+void KeepAcrossRestore(const Game &running, Game &incoming, bool has_options)
 {
-    // The game's values that the script or the play changed and that a save should hold but does not yet: the running
-    // game's, until PLAN.md 5.12 saves them. Everything else that no component holds has a new game's value.
-    // the options that a save does not hold, which the script may have set (the "Game State" component holds those up
-    // to OPT_HIGHESTOPTION_321, and OPT_LIPSYNCTEXT: ReadGameSetupStruct); until 5.12 saves them. The restricted ones
-    // (GameDef::GetRestrictedOptions), which no script sets, are among them, and OPT_SAVECOMPONENTSIGNORE, which governed
-    // this restore, and OPT_AUTOTRANSPARSERSAID, which the translation in use sets (ApplyTranslation), on purpose.
-    for (int opt = OPT_HIGHESTOPTION_321 + 1; opt < GameDef::MAX_OPTIONS; ++opt)
+    // The game's values that the script or the play changed and that a save does not hold: the running game's.
+    // Everything else that no block holds has a new game's value.
+    if (has_options)
     {
-        if (opt != OPT_LIPSYNCTEXT)
+        // A save of the revisions holds every option, and the reader gives the game those that a script may set. Two are
+        // the running game's on purpose: OPT_SAVECOMPONENTSIGNORE, which governed this restore, and
+        // OPT_AUTOTRANSPARSERSAID, which the translation in use sets (ApplyTranslation).
+        for (int opt : {OPT_SAVECOMPONENTSIGNORE, OPT_AUTOTRANSPARSERSAID})
             incoming.Options[opt] = running.Options[opt];
     }
-    // the offsets of the buttons' images, which a button's view animation sets from its frame and no save holds: a
-    // button that stopped on a frame with an offset stays drawn there; until 5.12 saves them
+    else
+    {
+        // A legacy save holds the options up to OPT_HIGHESTOPTION_321 and OPT_LIPSYNCTEXT (ReadGameSetupStruct): the
+        // others, which the script may have set, are the running game's. The restricted ones
+        // (GameDef::GetRestrictedOptions), which no script sets, are among them, and the two above, on purpose.
+        for (int opt = OPT_HIGHESTOPTION_321 + 1; opt < GameDef::MAX_OPTIONS; ++opt)
+        {
+            if (opt != OPT_LIPSYNCTEXT)
+                incoming.Options[opt] = running.Options[opt];
+        }
+    }
+    // the offsets of the buttons' images, which a button's view animation sets from its frame and no save holds (the
+    // "GUI" block is carried, PLAN.md 5.12 step 4): a button that stopped on a frame with an offset stays drawn there
     for (size_t i = 0; i < std::min(incoming.GuiButtons.size(), running.GuiButtons.size()); ++i)
     {
         const GUIButton &was_button = running.GuiButtons[i];
@@ -1079,7 +1147,7 @@ static void ResumeGame(const SuspendedGame &suspended, bool entered_other_room)
     }
 }
 
-HSaveError RestoreGameState(Stream *in, SavegameVersion save_ver, const SavegameDescription &desc,
+HSaveError RestoreGameState(Stream *in, const SaveDataFormat &format, const SavegameDescription &desc,
                             SaveCmpSelection select_cmp)
 {
     Game &running = Game::Current();
@@ -1096,7 +1164,7 @@ HSaveError RestoreGameState(Stream *in, SavegameVersion save_ver, const Savegame
     // 1, 2: a second game, started from the running one's definition, aside, and the save read into it; an error leaves
     // the running game as it was
     std::unique_ptr<Game> incoming = running.NewOnSameDefinition();
-    HSaveError err = ReadSaveIntoGame(in, save_ver, select_cmp, pp, r_data, running, *incoming);
+    HSaveError err = ReadSaveIntoGame(in, format, select_cmp, pp, r_data, running, *incoming);
     if (!err)
     {
         EndGame(*incoming);
@@ -1110,7 +1178,7 @@ HSaveError RestoreGameState(Stream *in, SavegameVersion save_ver, const Savegame
     EngineServices::Current().GameRestoredCount++;
     SuspendedGame suspended;
     SuspendRunningGame(select_cmp, has_validate_cb, suspended);
-    KeepAcrossRestore(running, *incoming);
+    KeepAcrossRestore(running, *incoming, r_data.HasOptions);
     running.ExchangeContents(*incoming);
 
     // 5: the restored game entered; 6: on a refusal or a failure, the game that was running is given back
@@ -1162,7 +1230,7 @@ HError RestartGameFromDefinition()
     return HError::None();
 }
 
-HSaveError PrescanSaveState(Stream *in, SavegameVersion save_ver, const SavegameDescription &desc,
+HSaveError PrescanSaveState(Stream *in, const SaveDataFormat &format, const SavegameDescription &desc,
                             SaveCmpSelection select_cmp)
 {
     select_cmp = FixupCmpSelection(select_cmp);
@@ -1175,7 +1243,7 @@ HSaveError PrescanSaveState(Stream *in, SavegameVersion save_ver, const Savegame
     // A save with fewer entities than the game is allowed when the game's script can validate it, as for a restore
     r_data.Result.RestoreFlags = (SaveRestorationFlags)(kSaveRestore_AllowMismatchLess * has_validate_cb);
 
-    HSaveError err = SavegameComponents::PrescanAll(in, save_ver, select_cmp, pp, r_data);
+    HSaveError err = PrescanGameData(in, format, select_cmp, pp, r_data);
     if (!err)
     {
         return err;
@@ -1204,7 +1272,7 @@ HSaveError RestoreSavegame(const String &filename, SaveCmpSelection select_cmp)
     if (!err)
         return err;
 
-    err = RestoreGameState(src.InputStream.get(), src.Version, desc, select_cmp);
+    err = RestoreGameState(src.InputStream.get(), src.DataFormat, desc, select_cmp);
     return err;
 }
 
@@ -1241,8 +1309,8 @@ void WriteDescription(Stream *out, const String &user_text, const Bitmap *user_i
     EngineServices &services = EngineServices::Current();
     Game &game = Game::Current();
     const GameDef &game_def = game.Def();
-    // Data format version
-    out->WriteInt32(kSvgVersion_Current);
+    // The save format's revision
+    out->WriteInt32(kSaveRev_Current);
     soff_t file_format_pos = out->GetPosition();
     WriteFileFormat(out, SavegameFileFormat()); // write placeholder
     // Environment information
@@ -1304,7 +1372,7 @@ void SaveGameState(Stream *out, SaveCmpSelection select_cmp, bool compress)
     select_cmp = FixupCmpSelection(select_cmp);
 
     DoBeforeSave();
-    SavegameComponents::WriteAllCommon(out, select_cmp, compress);
+    SavegameBlocks::WriteAll(out, select_cmp, compress, get_loop_counter());
 }
 
 // Reads the layout written by WritePluginSaveData (kPluginSvgVersion_36115 and later), giving each

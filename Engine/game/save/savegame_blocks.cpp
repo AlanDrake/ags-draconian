@@ -1,0 +1,1657 @@
+//=============================================================================
+//
+// Adventure Game Studio (AGS)
+//
+// Copyright (C) 1999-2011 Chris Jones and 2011-2026 various contributors
+// The full list of copyright holders can be found in the Copyright.txt
+// file, which is part of this source code distribution.
+//
+// The AGS source code is provided under the Artistic License 2.0.
+// A copy of this license can be found in the file License.txt and at
+// https://opensource.org/license/artistic-2-0/
+//
+//=============================================================================
+//
+// The blocks of the save format of the revisions (savegame_blocks.h).
+//
+// The list: "<Blocks>", the blocks, "</Blocks>". A block: "<Name>", its header of four int32 (the header's size, the
+// flags (kBlock_Deflate), the data's size, the data's size inflated), the data, "</Name>". A block that the selection
+// leaves out is read past by its size; a name that the engine does not know is an error.
+//
+// A block of records starts with the schema of the record types it holds (RecordSchema), then holds the values. No value
+// of the game is written outside a record but the counts and indices of the layouts below. Numbers outside records are
+// those of RecordOutput: a count that tells how many items follow (WriteCount), any other number (a length, an index)
+// as an Int (WriteInt).
+// - A record set holds an object's records: the count of records, then each record as its type's position in the
+//   schema and the record. A reader takes the records of the types it knows and reads past the others, so a type
+//   added to a block, or one that the block no longer has, needs no reader code.
+// - An entity list: the list's length in the saved game; for views each view's loop count and each loop's frame count,
+//   for dialogs each dialog's option count (what RestoredSaveInfo gives a script, and what the reader asserts against
+//   the game); the schema; the count of the objects written; each object as its index in the list and its record set.
+//   The reader takes any subset of the objects in any order: an object that a save does not hold keeps the game's
+//   state, which is a new game's (ReadSaveIntoGame).
+//
+// The blocks of records read from memory: their data is read, inflated if it is deflated, into a buffer of the size
+// that the header gives, and the readers are given a VectorStream on it, which tells RecordInput how much is left.
+//
+//=============================================================================
+#include "game/save/savegame_blocks.h"
+
+#include <algorithm>
+#include <cassert>
+#include <cstdint>
+#include <cstring>
+#include <iterator>
+#include <memory>
+#include <utility>
+#include <vector>
+
+#include "debug/out.h"
+#include "game/audio/audio.h"
+#include "game/audio/audio_clip.h"
+#include "game/audio_clip_type_def.h"
+#include "game/character_def.h"
+#include "game/dialog/dialog.h"
+#include "game/dialog_def.h"
+#include "game/game_context.h"
+#include "game/game_def.h"
+#include "game/game_state.h"
+#include "game/inventory_item_def.h"
+#include "game/mouse_cursor_def.h"
+#include "game/render/viewport.h"
+#include "game/save/savegame_components.h"
+#include "game/save/savegame_internal.h"
+#include "game/view_def.h"
+#include "game/world/character.h"
+#include "game/world/inventory_item.h"
+#include "game/world/room_context.h"
+#include "media/audio/audio_system.h"
+#include "media/audio/soundclip.h"
+#include "util/deflatestream.h"
+#include "util/field_table.h"
+#include "util/memorystream.h"
+#include "util/stream.h"
+
+using namespace AGS::Common;
+
+namespace AGS
+{
+namespace Engine
+{
+
+//-----------------------------------------------------------------------------
+//
+// What the blocks and the legacy components share (savegame_internal.h)
+//
+//-----------------------------------------------------------------------------
+
+void WriteFormatTag(Stream *out, const String &tag, bool open)
+{
+    String full_tag = String::FromFormat(open ? "<%s>" : "</%s>", tag.GetCStr());
+    out->Write(full_tag.GetCStr(), full_tag.GetLength());
+}
+
+bool ReadFormatTag(Stream *in, String &tag, bool open)
+{
+    if (in->ReadByte() != '<')
+        return false;
+    if (!open && in->ReadByte() != '/')
+        return false;
+    tag.Empty();
+    while (!in->EOS())
+    {
+        char c = in->ReadByte();
+        if (c == '>')
+            return true;
+        tag.AppendChar(c);
+    }
+    return false; // reached EOS before closing symbol
+}
+
+bool AssertFormatTag(Stream *in, const String &tag, bool open)
+{
+    String read_tag;
+    if (!ReadFormatTag(in, read_tag, open))
+        return false;
+    return read_tag.Compare(tag) == 0;
+}
+
+bool AssertFormatTagStrict(Stream *in, HSaveError &err, const String &tag, const String &info, bool open)
+{
+    String read_tag;
+    if (!ReadFormatTag(in, read_tag, open) || read_tag.Compare(tag) != 0)
+    {
+        err = new SavegameError(kSvgErr_InconsistentFormat,
+                                info.IsEmpty()
+                                    ? String::FromFormat("Mismatching tag: %s.", tag.GetCStr())
+                                    : String::FromFormat("Mismatching tag: %s (%s).", tag.GetCStr(), info.GetCStr()));
+        return false;
+    }
+    return true;
+}
+
+HSaveError ReadFramedData(Stream *in, soff_t data_offset, uint32_t data_size, uint32_t uncompressed_size, bool deflated,
+                          bool read_to_end, const std::function<HSaveError(Stream *data, soff_t size)> &read)
+{
+    if (deflated)
+    {
+        auto deflate_s = std::make_unique<DeflateStream>(in->ReleaseStreamBase(), data_offset, data_offset + data_size);
+        auto deflate_in = std::make_unique<Stream>(std::move(deflate_s));
+        HSaveError err = read(deflate_in.get(), uncompressed_size);
+        if (err && read_to_end)
+            deflate_in->Seek(uncompressed_size, kSeekBegin);
+        // the stream's base goes back to the caller's stream, whatever the read gave
+        deflate_s.reset(dynamic_cast<DeflateStream *>(deflate_in->ReleaseStreamBase().release()));
+        const uint32_t uncomp_data_sz = static_cast<uint32_t>(deflate_s->GetProcessedInput());
+        in->AttachStreamBase(deflate_s->ReleaseStreamBase());
+        if (!err)
+            return err;
+        if (uncomp_data_sz != uncompressed_size)
+            return new SavegameError(kSvgErr_ComponentUncompressedSizeMismatch, "Expected: %u, actual: %u",
+                                     uncompressed_size, uncomp_data_sz);
+    }
+    else
+    {
+        HSaveError err = read(in, data_size);
+        if (!err)
+            return err;
+        if (read_to_end)
+            in->Seek(data_offset + data_size, kSeekBegin);
+    }
+
+    // Test that we have reached an expected position in stream
+    if (in->GetPosition() - data_offset != data_size)
+        return new SavegameError(kSvgErr_ComponentSizeMismatch, "Expected: %jd, actual: %jd",
+                                 static_cast<intmax_t>(data_size),
+                                 static_cast<intmax_t>(in->GetPosition() - data_offset));
+    return HSaveError::None();
+}
+
+bool AssertCompatLimit(HSaveError &err, int count, int max_count, const char *content_name)
+{
+    if (count > max_count)
+    {
+        err = new SavegameError(kSvgErr_IncompatibleEngine, "Incompatible number of %s (count: %d, max: %d).",
+                                content_name, count, max_count);
+        return false;
+    }
+    return true;
+}
+
+bool HandleGameContentMismatch(HSaveError &err, const uint32_t new_val, const uint32_t original_val,
+                               const String &error_text, SaveRestoreResult &result)
+{
+    SaveRestorationFlags &restore_flags = result.RestoreFlags;
+    if (((new_val > original_val) && (restore_flags & kSaveRestore_AllowMismatchExtra) == 0) ||
+        ((new_val < original_val) && (restore_flags & kSaveRestore_AllowMismatchLess) == 0))
+    {
+        err = new SavegameError(kSvgErr_GameContentAssertion, error_text);
+        return false; // numbers mismatch, and not allowed to, fail
+    }
+
+    if (result.FirstMismatchError.IsEmpty())
+        result.FirstMismatchError = error_text;
+    Debug::Printf(kDbgMsg_Warn, "Restored save mismatches game: %s", error_text.GetCStr());
+
+    // The save is read into a new game (ReadSaveIntoGame): an entity that the save lacks keeps its starting state; a
+    // script module that the save does not hold, or the tail of one that the save holds shorter, keeps the running
+    // game's data (the user's decision, 2026-11-18; before PLAN.md 5.11 step 2 such a save went through the reload of
+    // the game file, which gave that data its compiled values)
+    if (new_val > original_val)
+        restore_flags = (SaveRestorationFlags)(restore_flags | kSaveRestore_ExtraDataInSave);
+    else
+        restore_flags = (SaveRestorationFlags)(restore_flags | kSaveRestore_MissingDataInSave);
+    return true;
+}
+
+bool AssertGameContent(HSaveError &err, const uint32_t new_val, const uint32_t original_val, const char *content_name,
+                       SaveRestoreResult &result, uint32_t &record_count)
+{
+    record_count = new_val;
+    if (new_val == original_val)
+        return true; // numbers match, success
+
+    const String error_text =
+        String::FromFormat("Mismatching number of %s (game: %u, save: %u).", content_name, original_val, new_val);
+    return HandleGameContentMismatch(err, new_val, original_val, error_text, result);
+}
+
+bool AssertGameObjectContent(HSaveError &err, const uint32_t new_val, const uint32_t original_val,
+                             const char *content_name, const char *obj_type, const uint32_t obj_id,
+                             SaveRestoreResult &result, uint32_t &record_count)
+{
+    record_count = new_val;
+    if (new_val == original_val)
+        return true; // numbers match, success
+
+    const String error_text = String::FromFormat("Mismatching number of %s, %s #%u (game: %u, save: %u).", content_name,
+                                                 obj_type, obj_id, original_val, new_val);
+    return HandleGameContentMismatch(err, new_val, original_val, error_text, result);
+}
+
+bool AssertGameObjectContent2(HSaveError &err, const uint32_t new_val, const uint32_t original_val,
+                              const char *content_name, const char *obj1_type, const uint32_t obj1_id,
+                              const char *obj2_type, const uint32_t obj2_id, SaveRestoreResult &result,
+                              uint32_t &record_count)
+{
+    record_count = new_val;
+    if (new_val == original_val)
+        return true; // numbers match, success
+
+    const String error_text =
+        String::FromFormat("Mismatching number of %s, %s #%u, %s #%u (game: %u, save: %u).", content_name, obj1_type,
+                           obj1_id, obj2_type, obj2_id, original_val, new_val);
+    return HandleGameContentMismatch(err, new_val, original_val, error_text, result);
+}
+
+//-----------------------------------------------------------------------------
+//
+// The tables of the records that have no table of their own (savegame_internal.h). Their names are names of the save
+// format: they stay when the C++ names change.
+//
+//-----------------------------------------------------------------------------
+
+namespace
+{
+
+constexpr FieldRow<SavedGameInfo> kSavedGameInfoFields[] = {
+    Field<&SavedGameInfo::GameInfo>("GameInfo"),
+};
+static_assert(FieldsCoverStruct(kSavedGameInfoFields), "SavedGameInfo: a field has no row in kSavedGameInfoFields");
+
+constexpr FieldRow<SavedGameValues> kSavedGameValuesFields[] = {
+    Field<&SavedGameValues::Options>("Options"),
+    Field<&SavedGameValues::PlayerCharacterID>("PlayerCharacterID"),
+    Field<&SavedGameValues::DialogBulletSprite>("DialogBulletSprite"),
+    Field<&SavedGameValues::InventoryCursorHotspotSprite>("InventoryCursorHotspotSprite"),
+    Field<&SavedGameValues::InventoryCursorHotspotColor>("InventoryCursorHotspotColor"),
+    Field<&SavedGameValues::InventoryCursorHotspotCrossColor>("InventoryCursorHotspotCrossColor"),
+    Field<&SavedGameValues::DefaultLipSyncFrame>("DefaultLipSyncFrame"),
+    Field<&SavedGameValues::Palette>("Palette"),
+    Field<&SavedGameValues::FramesPerSecond>("FramesPerSecond"),
+    Field<&SavedGameValues::LoopCounter>("LoopCounter"),
+    Field<&SavedGameValues::IfacePopped>("IfacePopped"),
+    Field<&SavedGameValues::Paused>("Paused"),
+    Field<&SavedGameValues::CursorMode>("CursorMode"),
+    Field<&SavedGameValues::CursorLook>("CursorLook"),
+    Field<&SavedGameValues::MouseOnIface>("MouseOnIface"),
+    Field<&SavedGameValues::IsAutoRoomViewport>("IsAutoRoomViewport"),
+};
+static_assert(FieldsCoverStruct(kSavedGameValuesFields),
+              "SavedGameValues: a field has no row in kSavedGameValuesFields");
+
+constexpr FieldRow<SavedRoomValues> kSavedRoomValuesFields[] = {
+    Field<&SavedRoomValues::ScriptFinished>("ScriptFinished"),
+    Field<&SavedRoomValues::LoadedWidth>("LoadedWidth"),
+    Field<&SavedRoomValues::LoadedHeight>("LoadedHeight"),
+    Field<&SavedRoomValues::AnimBackgroundDelay>("AnimBackgroundDelay"),
+    Field<&SavedRoomValues::BgFrame>("BgFrame"),
+    Field<&SavedRoomValues::BgFrameLocked>("BgFrameLocked"),
+    Field<&SavedRoomValues::WalkableAreasOn>("WalkableAreasOn"),
+    Field<&SavedRoomValues::EnteredAtX>("EnteredAtX"),
+    Field<&SavedRoomValues::EnteredAtY>("EnteredAtY"),
+    Field<&SavedRoomValues::EnteredEdge>("EnteredEdge"),
+};
+static_assert(FieldsCoverStruct(kSavedRoomValuesFields),
+              "SavedRoomValues: a field has no row in kSavedRoomValuesFields");
+
+constexpr FieldRow<SavedAudioChannelCounts> kSavedAudioChannelCountsFields[] = {
+    Field<&SavedAudioChannelCounts::TotalChannels>("TotalChannels"),
+    Field<&SavedAudioChannelCounts::GameChannels>("GameChannels"),
+};
+static_assert(FieldsCoverStruct(kSavedAudioChannelCountsFields),
+              "SavedAudioChannelCounts: a field has no row in kSavedAudioChannelCountsFields");
+
+using CameraData = RestoredData::CameraData;
+constexpr FieldRow<CameraData> kCameraDataFields[] = {
+    // the camera's position in the list, which the reader gives it
+    Field<&CameraData::ID>("ID", FieldRole::Derived),
+    Field<&CameraData::Flags>("Flags"),
+    Field<&CameraData::Left>("Left"),
+    Field<&CameraData::Top>("Top"),
+    Field<&CameraData::Width>("Width"),
+    Field<&CameraData::Height>("Height"),
+    Field<&CameraData::ShaderID>("ShaderID"),
+    Field<&CameraData::ShaderHandle>("ShaderHandle"),
+    Field<&CameraData::Rotation>("Rotation"),
+    Field<&CameraData::Pivot>("Pivot"),
+    Field<&CameraData::PivotOffset>("PivotOffset"),
+};
+static_assert(FieldsCoverStruct(kCameraDataFields), "CameraData: a field has no row in kCameraDataFields");
+
+using ViewportData = RestoredData::ViewportData;
+constexpr FieldRow<ViewportData> kViewportDataFields[] = {
+    // the viewport's position in the list, which the reader gives it
+    Field<&ViewportData::ID>("ID", FieldRole::Derived),
+    Field<&ViewportData::Flags>("Flags"),
+    Field<&ViewportData::Left>("Left"),
+    Field<&ViewportData::Top>("Top"),
+    Field<&ViewportData::Width>("Width"),
+    Field<&ViewportData::Height>("Height"),
+    Field<&ViewportData::ZOrder>("ZOrder"),
+    Field<&ViewportData::CamID>("CamID"),
+    Field<&ViewportData::ShaderID>("ShaderID"),
+    Field<&ViewportData::ShaderHandle>("ShaderHandle"),
+};
+static_assert(FieldsCoverStruct(kViewportDataFields), "ViewportData: a field has no row in kViewportDataFields");
+
+using ChannelInfo = RestoredData::ChannelInfo;
+constexpr FieldRow<ChannelInfo> kChannelInfoFields[] = {
+    Field<&ChannelInfo::ClipID>("ClipID"),
+    Field<&ChannelInfo::FileName>("FileName"),
+    Field<&ChannelInfo::BundlingType>("BundlingType"),
+    Field<&ChannelInfo::AudioType>("AudioType"),
+    Field<&ChannelInfo::Flags>("Flags"),
+    Field<&ChannelInfo::Pos>("Pos"),
+    Field<&ChannelInfo::Priority>("Priority"),
+    Field<&ChannelInfo::Repeat>("Repeat"),
+    Field<&ChannelInfo::Vol>("Vol"),
+    Field<&ChannelInfo::VolAsPercent>("VolAsPercent"),
+    Field<&ChannelInfo::Pan>("Pan"),
+    Field<&ChannelInfo::Speed>("Speed"),
+    Field<&ChannelInfo::XSource>("XSource"),
+    Field<&ChannelInfo::YSource>("YSource"),
+    Field<&ChannelInfo::MaxDist>("MaxDist"),
+};
+static_assert(FieldsCoverStruct(kChannelInfoFields), "ChannelInfo: a field has no row in kChannelInfoFields");
+
+} // namespace
+
+FieldTable<SavedGameInfo> SavedGameInfo::Fields()
+{
+    return {"GameInfo", kSavedGameInfoFields};
+}
+
+FieldTable<SavedGameValues> SavedGameValues::Fields()
+{
+    return {"GameValues", kSavedGameValuesFields};
+}
+
+FieldTable<SavedRoomValues> SavedRoomValues::Fields()
+{
+    return {"RoomValues", kSavedRoomValuesFields};
+}
+
+FieldTable<SavedAudioChannelCounts> SavedAudioChannelCounts::Fields()
+{
+    return {"AudioChannelCounts", kSavedAudioChannelCountsFields};
+}
+
+FieldTable<RestoredData::CameraData> RestoredData::CameraData::Fields()
+{
+    return {"Camera", kCameraDataFields};
+}
+
+FieldTable<RestoredData::ViewportData> RestoredData::ViewportData::Fields()
+{
+    return {"Viewport", kViewportDataFields};
+}
+
+FieldTable<RestoredData::ChannelInfo> RestoredData::ChannelInfo::Fields()
+{
+    return {"AudioChannel", kChannelInfoFields};
+}
+
+namespace
+{
+
+//-----------------------------------------------------------------------------
+//
+// Records, record sets and entity lists
+//
+//-----------------------------------------------------------------------------
+
+// A function that adds the record types of a struct that a block stores to the block's schema; returns the address of
+// the struct's rows, which tells two tables of one name apart (SavegameBlocks::DescribeBlocks)
+using DescribeFn = const void *(*)(RecordSchema &schema);
+
+// What a block's writer takes from its caller, which the game ring does not reach
+struct WriteContext
+{
+    uint32_t LoopCounter = 0u; // the engine's (main/game_run.cpp)
+};
+
+// The error of a block whose records cannot be read
+HSaveError RecordError(const RecordInput &in)
+{
+    return new SavegameError(kSvgErr_InconsistentData, in.Error());
+}
+
+HSaveError SchemaError()
+{
+    return new SavegameError(kSvgErr_InconsistentData, "The block's record types cannot be read.");
+}
+
+// The position of a record type in a schema, by which a record set names it
+int64_t TypeIndex(const RecordSchema &schema, const char *name)
+{
+    for (size_t i = 0; i < schema.GetCount(); ++i)
+    {
+        if (schema.GetType(i).Name == name)
+            return static_cast<int64_t>(i);
+    }
+    assert(!"the block writes a record of a type that its schema does not describe");
+    return -1;
+}
+
+// Writes a record of a record set: its type's position in the schema, then the object's saved fields
+template <typename T>
+void WriteSetRecord(const T &object, const RecordSchema &schema, RecordOutput &out)
+{
+    out.WriteInt(TypeIndex(schema, T::Fields().Name));
+    WriteRecord<T>(object, out);
+}
+
+// The same for a part of a struct: the saved fields that the schema's type of the struct lists (AddRecordTypePart)
+template <typename T>
+void WriteSetRecordPart(const T &object, const RecordSchema &schema, RecordOutput &out)
+{
+    const char *name = T::Fields().Name;
+    out.WriteInt(TypeIndex(schema, name));
+    WriteRecord<T>(object, out, *schema.Find(name));
+}
+
+// Reads a record set: read(type) reads a record of the type into its object and returns true, or returns false for a
+// type that it does not take, whose record is read past
+template <typename ReadFn>
+void ReadRecordSet(RecordInput &in, ReadFn read)
+{
+    const uint64_t count = in.ReadCount();
+    for (uint64_t i = 0; i < count && in.Ok(); ++i)
+    {
+        const int64_t index = in.ReadInt();
+        if (!in.Ok())
+            return;
+        const RecordSchema &schema = in.GetSchema();
+        if (index < 0 || static_cast<uint64_t>(index) >= schema.GetCount())
+        {
+            in.Fail(String::FromFormat("a record of type #%lld, which the schema does not describe",
+                                       static_cast<long long>(index)));
+            return;
+        }
+        const RecordType &type = schema.GetType(static_cast<size_t>(index));
+        if (!read(type))
+            in.Skip(ValueShape::RecordOf(type.Name));
+    }
+}
+
+// Reads a record of a record set into the object if the record's type is T's; tells whether it was
+template <typename T>
+bool ReadIfType(T &object, RecordInput &in, const RecordType &type)
+{
+    if (type.Name.Compare(T::Fields().Name) != 0)
+        return false;
+    ReadRecord<T>(object, in, type);
+    return true;
+}
+
+// Reads a number that the layout holds as an Int and that a count of the game has to hold (a list's length, a view's
+// loop count): an error if it is negative or does not fit
+uint32_t ReadLayoutCount(RecordInput &in)
+{
+    const int64_t number = in.ReadInt();
+    if (in.Ok() && (number < 0 || number > static_cast<int64_t>(UINT32_MAX)))
+        in.Fail(String::FromFormat("a count of %lld", static_cast<long long>(number)));
+    return in.Ok() ? static_cast<uint32_t>(number) : 0u;
+}
+
+// Reads the objects of an entity list: the count of the objects written, then each object's index in the list and its
+// record set. read(index, type) reads a record of the object at index (ReadRecordSet); done(index) runs once its set is
+// read. An object whose index the game's list (game_count) does not have is read past: the length that the block
+// asserted before lets a save have more objects than the game only if the restore allows it. An index outside the
+// saved list (saved_count) is an error.
+template <typename ReadFn, typename DoneFn>
+void ReadListObjects(RecordInput &in, uint32_t saved_count, size_t game_count, ReadFn read, DoneFn done)
+{
+    const uint64_t count = in.ReadCount();
+    for (uint64_t i = 0; i < count && in.Ok(); ++i)
+    {
+        const int64_t index = in.ReadInt();
+        if (!in.Ok())
+            return;
+        if (index < 0 || index >= static_cast<int64_t>(saved_count))
+        {
+            in.Fail(String::FromFormat("an object #%lld of a list of %u", static_cast<long long>(index), saved_count));
+            return;
+        }
+        const size_t at = static_cast<size_t>(index);
+        in.EnterItem(at);
+        ReadRecordSet(in, [&](const RecordType &type) { return at < game_count && read(at, type); });
+        if (in.Ok() && at < game_count)
+            done(at);
+        in.Leave();
+    }
+}
+
+void NoFinish(size_t) {}
+
+// Whether the schema's type of that name has a field of that name
+bool SavedTypeHasField(const RecordSchema &schema, const char *type_name, const char *field_name)
+{
+    const RecordType *type = schema.Find(type_name);
+    if (!type)
+        return false;
+    return std::any_of(type->Fields.begin(), type->Fields.end(),
+                       [field_name](const RecordType::Field &field) { return field.Name == field_name; });
+}
+
+// Adds T's record type to a schema: the form of a block's list of the structs it stores
+template <typename T>
+const void *Describe(RecordSchema &schema)
+{
+    AddRecordType<T>(schema);
+    return T::Fields().Rows;
+}
+
+// The game state's rows that the "Audio" block holds, and those that the "GUI" block holds; the "Game State" block holds
+// the others
+bool IsAudioBlockRow(const char *name)
+{
+    return std::strcmp(name, "DefaultAudioTypeVolumes") == 0;
+}
+
+bool IsGameStateBlockRow(const char *name)
+{
+    return !IsAudioBlockRow(name) && std::strcmp(name, "GuiProperties") != 0 &&
+           std::strcmp(name, "GuiControlProperties") != 0;
+}
+
+const void *DescribeGameStatePart(RecordSchema &schema)
+{
+    AddRecordTypePart<GameState>(schema, &IsGameStateBlockRow);
+    return GameState::Fields().Rows;
+}
+
+const void *DescribeAudioVolumesPart(RecordSchema &schema)
+{
+    AddRecordTypePart<GameState>(schema, &IsAudioBlockRow);
+    return GameState::Fields().Rows;
+}
+
+//-----------------------------------------------------------------------------
+//
+// "Game Info"
+//
+//-----------------------------------------------------------------------------
+
+void WriteGameInfoBlock(const RecordSchema &schema, Stream *out, const WriteContext & /*context*/)
+{
+    RecordOutput rec(out);
+    schema.Write(out);
+    SavedGameInfo info;
+    info.GameInfo = Game::Current().Def().GameInfo;
+    rec.WriteCount(1);
+    WriteSetRecord(info, schema, rec);
+}
+
+// The game's info is not the game's to change: it goes to RestoredData, for "validate_restored_save"
+HSaveError ReadGameInfoBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+                             RestoredData &r_data)
+{
+    RecordSchema schema;
+    if (!schema.Read(in))
+        return SchemaError();
+    RecordInput rec(in, schema);
+    SavedGameInfo info;
+    ReadRecordSet(rec, [&](const RecordType &type) { return ReadIfType(info, rec, type); });
+    if (!rec.Ok())
+        return RecordError(rec);
+    r_data.DataCounts.GameInfo = std::move(info.GameInfo);
+    return HSaveError::None();
+}
+
+const DescribeFn kGameInfoTypes[] = {&Describe<SavedGameInfo>};
+
+//-----------------------------------------------------------------------------
+//
+// "Game State": GameState as a part (but the rows of the "Audio" and "GUI" blocks), the game's values outside it, the
+// current room's play values, then the cameras and the viewports, each a record set
+//
+//-----------------------------------------------------------------------------
+
+SavedGameValues TakeGameValues(const Game &game)
+{
+    SavedGameValues values;
+    std::copy(std::begin(game.Options), std::end(game.Options), std::begin(values.Options));
+    values.PlayerCharacterID = game.PlayerCharacterID;
+    values.DialogBulletSprite = game.DialogBulletSprite;
+    values.InventoryCursorHotspotSprite = game.InventoryCursorHotspotSprite;
+    values.InventoryCursorHotspotColor = game.InventoryCursorHotspotColor;
+    values.InventoryCursorHotspotCrossColor = game.InventoryCursorHotspotCrossColor;
+    values.DefaultLipSyncFrame = game.DefaultLipSyncFrame;
+    const uint8_t *palette = reinterpret_cast<const uint8_t *>(game.Palette);
+    values.Palette.assign(palette, palette + sizeof(game.Palette));
+    values.FramesPerSecond = game.FramesPerSecond;
+    values.IfacePopped = game.IfacePopped;
+    values.Paused = game.Paused;
+    values.CursorMode = game.Cursor.Mode;
+    values.CursorLook = game.Cursor.Look;
+    values.MouseOnIface = game.MouseOnIface;
+    values.IsAutoRoomViewport = game.Viewports.IsAutoRoomViewport();
+    return values;
+}
+
+// Gives the game the values as the legacy reader gives them (ReadGameState): the options that a script may set (the
+// others describe the game file, and the engine reads them as the game has them); the game speed, the loop counter and
+// the cursor only to r_data, which the restored game is given when it is entered (EnterRestoredGame)
+void ApplyGameValues(const SavedGameValues &values, Game &game, RestoredData &r_data)
+{
+    const auto restricted_opts = GameDef::GetRestrictedOptions();
+    for (int opt = 0; opt < GameDef::MAX_OPTIONS; ++opt)
+    {
+        if (std::find(restricted_opts.begin(), restricted_opts.end(), opt) == restricted_opts.end())
+            game.Options[opt] = values.Options[opt];
+    }
+    game.PlayerCharacterID = values.PlayerCharacterID;
+    game.DialogBulletSprite = values.DialogBulletSprite;
+    game.InventoryCursorHotspotSprite = values.InventoryCursorHotspotSprite;
+    game.InventoryCursorHotspotColor = values.InventoryCursorHotspotColor;
+    game.InventoryCursorHotspotCrossColor = values.InventoryCursorHotspotCrossColor;
+    game.DefaultLipSyncFrame = values.DefaultLipSyncFrame;
+    std::memcpy(game.Palette, values.Palette.data(), std::min(values.Palette.size(), sizeof(game.Palette)));
+    r_data.FPS = values.FramesPerSecond;
+    r_data.LoopCounter = values.LoopCounter;
+    game.IfacePopped = values.IfacePopped;
+    game.Paused = values.Paused;
+    r_data.CursorMode = values.CursorMode;
+    r_data.CursorID = values.CursorLook;
+    game.MouseOnIface = values.MouseOnIface;
+    game.Viewports.SetAutoRoomViewport(values.IsAutoRoomViewport);
+}
+
+SavedRoomValues TakeRoomValues(const Room &room)
+{
+    SavedRoomValues values;
+    values.ScriptFinished = room.ScriptFinished;
+    values.LoadedWidth = room.LoadedWidth;
+    values.LoadedHeight = room.LoadedHeight;
+    values.AnimBackgroundDelay = room.AnimBackgroundDelay;
+    values.BgFrame = room.BgFrame;
+    values.BgFrameLocked = room.BgFrameLocked;
+    std::copy(std::begin(room.WalkableAreasOn), std::end(room.WalkableAreasOn), std::begin(values.WalkableAreasOn));
+    values.EnteredAtX = room.EnteredAtX;
+    values.EnteredAtY = room.EnteredAtY;
+    values.EnteredEdge = room.EnteredEdge;
+    return values;
+}
+
+void ApplyRoomValues(const SavedRoomValues &values, Room &room)
+{
+    room.ScriptFinished = values.ScriptFinished;
+    room.LoadedWidth = values.LoadedWidth;
+    room.LoadedHeight = values.LoadedHeight;
+    room.AnimBackgroundDelay = values.AnimBackgroundDelay;
+    room.BgFrame = values.BgFrame;
+    room.BgFrameLocked = values.BgFrameLocked;
+    std::copy(std::begin(values.WalkableAreasOn), std::end(values.WalkableAreasOn), std::begin(room.WalkableAreasOn));
+    room.EnteredAtX = values.EnteredAtX;
+    room.EnteredAtY = values.EnteredAtY;
+    room.EnteredEdge = values.EnteredEdge;
+}
+
+CameraData TakeCameraData(const Camera &cam)
+{
+    CameraData data;
+    data.Flags = cam.IsLocked() ? kSvgCamPosLocked : 0;
+    const Rect &rc = cam.GetRect();
+    data.Left = rc.Left;
+    data.Top = rc.Top;
+    data.Width = rc.GetWidth();
+    data.Height = rc.GetHeight();
+    data.ShaderID = cam.GetShaderID();
+    data.ShaderHandle = cam.GetShaderHandle();
+    data.Rotation = cam.GetRotation();
+    data.Pivot = cam.GetPivot();
+    data.PivotOffset = cam.GetPivotOffset();
+    return data;
+}
+
+ViewportData TakeViewportData(const Viewport &view)
+{
+    ViewportData data;
+    data.Flags = view.IsVisible() ? kSvgViewportVisible : 0;
+    const Rect &rc = view.GetRect();
+    data.Left = rc.Left;
+    data.Top = rc.Top;
+    data.Width = rc.GetWidth();
+    data.Height = rc.GetHeight();
+    data.ZOrder = view.GetZOrder();
+    auto cam = view.GetCamera();
+    data.CamID = cam ? cam->GetID() : -1;
+    data.ShaderID = view.GetShaderID();
+    data.ShaderHandle = view.GetShaderHandle();
+    return data;
+}
+
+const DescribeFn kGameStateTypes[] = {&DescribeGameStatePart, &Describe<SavedGameValues>, &Describe<SavedRoomValues>,
+                                      &Describe<CameraData>, &Describe<ViewportData>};
+
+void WriteGameStateBlock(const RecordSchema &schema, Stream *out, const WriteContext &context)
+{
+    Game &game = Game::Current();
+    RecordOutput rec(out);
+    schema.Write(out);
+    rec.WriteCount(3);
+    WriteSetRecordPart(game.Play, schema, rec);
+    SavedGameValues values = TakeGameValues(game);
+    values.LoopCounter = context.LoopCounter;
+    WriteSetRecord(values, schema, rec);
+    WriteSetRecord(TakeRoomValues(Room::Current()), schema, rec);
+    rec.WriteCount(static_cast<uint64_t>(game.Viewports.GetRoomCameraCount()));
+    for (int i = 0; i < game.Viewports.GetRoomCameraCount(); ++i)
+    {
+        rec.WriteCount(1);
+        WriteSetRecord(TakeCameraData(*game.Viewports.GetRoomCamera(i)), schema, rec);
+    }
+    rec.WriteCount(static_cast<uint64_t>(game.Viewports.GetRoomViewportCount()));
+    for (int i = 0; i < game.Viewports.GetRoomViewportCount(); ++i)
+    {
+        rec.WriteCount(1);
+        WriteSetRecord(TakeViewportData(*game.Viewports.GetRoomViewport(i)), schema, rec);
+    }
+}
+
+HSaveError ReadGameStateBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+                              RestoredData &r_data)
+{
+    Game &game = Game::Current();
+    Room &room = Room::Current();
+    RecordSchema schema;
+    if (!schema.Read(in))
+        return SchemaError();
+    RecordInput rec(in, schema);
+    // the game's values outside its state are read into their records from the game's own, so that a field that the
+    // save lacks gives the game its value again
+    SavedGameValues values = TakeGameValues(game);
+    SavedRoomValues room_values = TakeRoomValues(room);
+    ReadRecordSet(rec,
+                  [&](const RecordType &type)
+                  {
+                      return ReadIfType(game.Play, rec, type) || ReadIfType(values, rec, type) ||
+                             ReadIfType(room_values, rec, type);
+                  });
+    if (!rec.Ok())
+        return RecordError(rec);
+    ApplyGameValues(values, game, r_data);
+    r_data.HasLoopCounter = SavedTypeHasField(schema, SavedGameValues::Fields().Name, "LoopCounter");
+    r_data.HasOptions = SavedTypeHasField(schema, SavedGameValues::Fields().Name, "Options");
+    ApplyRoomValues(room_values, room);
+
+    // The camera and viewport objects are made here, as the managed pool's reader needs them; their state is applied
+    // once the restored room is loaded, which clamps it to the room (RestoreViewportsAndCameras)
+    const uint64_t cam_count = rec.ReadCount();
+    for (uint64_t i = 0; i < cam_count && rec.Ok(); ++i)
+    {
+        CameraData cam;
+        ReadRecordSet(rec, [&](const RecordType &type) { return ReadIfType(cam, rec, type); });
+        cam.ID = static_cast<int>(r_data.Cameras.size());
+        game.Viewports.CreateRoomCamera();
+        r_data.Cameras.push_back(cam);
+    }
+    const uint64_t view_count = rec.ReadCount();
+    for (uint64_t i = 0; i < view_count && rec.Ok(); ++i)
+    {
+        ViewportData view;
+        ReadRecordSet(rec, [&](const RecordType &type) { return ReadIfType(view, rec, type); });
+        view.ID = static_cast<int>(r_data.Viewports.size());
+        game.Viewports.CreateRoomViewport();
+        r_data.Viewports.push_back(view);
+    }
+    return rec.Ok() ? HSaveError::None() : RecordError(rec);
+}
+
+//-----------------------------------------------------------------------------
+//
+// "Audio": the audio types as an entity list, then a record set of GameState as a part (its default volumes) and the
+// channel counts, then the playing channels, each as its channel's index and a record set
+//
+//-----------------------------------------------------------------------------
+
+ChannelInfo TakeChannelInfo(SoundClip &playback)
+{
+    ChannelInfo chan;
+    chan.ClipID = playback.sourceClipID;
+    chan.FileName = playback.fileName;
+    chan.BundlingType = playback.bundlingType;
+    chan.AudioType = playback.sourceClipType;
+    chan.Flags = playback.is_paused() ? kSvgAudioPaused : 0;
+    chan.Pos = playback.get_pos();
+    chan.Priority = playback.priority;
+    chan.Repeat = playback.repeat ? 1 : 0;
+    chan.Vol = playback.get_volume255();
+    chan.VolAsPercent = playback.get_volume100();
+    chan.Pan = playback.get_panning();
+    chan.Speed = playback.get_speed();
+    chan.XSource = playback.xSource;
+    chan.YSource = playback.ySource;
+    chan.MaxDist = playback.maximumPossibleDistanceAway;
+    return chan;
+}
+
+const DescribeFn kAudioTypes[] = {&Describe<AudioClipTypeDef>, &DescribeAudioVolumesPart,
+                                  &Describe<SavedAudioChannelCounts>, &Describe<ChannelInfo>};
+
+void WriteAudioBlock(const RecordSchema &schema, Stream *out, const WriteContext & /*context*/)
+{
+    Game &game = Game::Current();
+    RecordOutput rec(out);
+    rec.WriteInt(static_cast<int64_t>(game.AudioClipTypes.size()));
+    schema.Write(out);
+    rec.WriteCount(game.AudioClipTypes.size());
+    for (size_t i = 0; i < game.AudioClipTypes.size(); ++i)
+    {
+        rec.WriteInt(static_cast<int64_t>(i));
+        rec.WriteCount(1);
+        WriteSetRecord<AudioClipTypeDef>(game.AudioClipTypes[i], schema, rec);
+    }
+    SavedAudioChannelCounts counts;
+    counts.TotalChannels = TOTAL_AUDIO_CHANNELS;
+    counts.GameChannels = game.GameChannelCount;
+    rec.WriteCount(2);
+    WriteSetRecordPart(game.Play, schema, rec);
+    WriteSetRecord(counts, schema, rec);
+    std::vector<int> playing;
+    for (int i = 0; i < TOTAL_AUDIO_CHANNELS; ++i)
+    {
+        if (AudioChans::GetChannelIfPlaying(i))
+            playing.push_back(i);
+    }
+    rec.WriteCount(playing.size());
+    for (int i : playing)
+    {
+        rec.WriteInt(i);
+        rec.WriteCount(1);
+        WriteSetRecord(TakeChannelInfo(*AudioChans::GetChannelIfPlaying(i)), schema, rec);
+    }
+}
+
+// Reads the audio types and the record set after them; with prescan, the types are read past and the game is not
+// changed. The channel counts are checked against this engine's.
+HSaveError ReadAudioTypesAndCounts(RecordInput &rec, uint32_t type_count, bool prescan, SavedAudioChannelCounts &counts)
+{
+    Game &game = Game::Current();
+    HSaveError err;
+    ReadListObjects(
+        rec, type_count, prescan ? size_t(0) : game.AudioClipTypes.size(), [&](size_t i, const RecordType &type)
+        { return ReadIfType<AudioClipTypeDef>(game.AudioClipTypes[i], rec, type); }, &NoFinish);
+    // The default volumes: one per audio type of the game. A record replaces the whole list; the game keeps its length
+    // and takes the saved volumes of the types that both have, as the legacy reader did.
+    std::vector<int> volumes = game.Play.DefaultAudioTypeVolumes;
+    ReadRecordSet(rec, [&](const RecordType &type)
+                  { return (!prescan && ReadIfType(game.Play, rec, type)) || ReadIfType(counts, rec, type); });
+    if (!prescan)
+    {
+        std::vector<int> saved = std::move(game.Play.DefaultAudioTypeVolumes);
+        game.Play.DefaultAudioTypeVolumes = std::move(volumes);
+        std::copy_n(saved.begin(), std::min(saved.size(), game.Play.DefaultAudioTypeVolumes.size()),
+                    game.Play.DefaultAudioTypeVolumes.begin());
+    }
+    if (!rec.Ok())
+        return RecordError(rec);
+    if (!AssertCompatLimit(err, counts.TotalChannels, TOTAL_AUDIO_CHANNELS, "System Audio Channels") ||
+        !AssertCompatLimit(err, counts.GameChannels, MAX_GAME_CHANNELS, "Game Audio Channels"))
+        return err;
+    return HSaveError::None();
+}
+
+HSaveError ReadAudioBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/, RestoredData &r_data)
+{
+    Game &game = Game::Current();
+    HSaveError err;
+    RecordSchema schema;
+    RecordInput rec(in, schema);
+    const uint32_t type_count = ReadLayoutCount(rec);
+    if (!rec.Ok())
+        return RecordError(rec);
+    if (!AssertGameContent(err, type_count, game.AudioClipTypes.size(), "Audio Clip Types", r_data.Result,
+                           r_data.DataCounts.AudioClipTypes))
+        return err;
+    if (!schema.Read(in))
+        return SchemaError();
+    SavedAudioChannelCounts counts;
+    err = ReadAudioTypesAndCounts(rec, type_count, false, counts);
+    if (!err)
+        return err;
+
+    const uint64_t playing = rec.ReadCount();
+    for (uint64_t i = 0; i < playing && rec.Ok(); ++i)
+    {
+        const int64_t index = rec.ReadInt();
+        if (rec.Ok() && (index < 0 || index >= counts.TotalChannels))
+            rec.Fail(String::FromFormat("an audio channel #%lld of %d", static_cast<long long>(index),
+                                        counts.TotalChannels));
+        if (!rec.Ok())
+            break;
+        ChannelInfo &chan_info = r_data.AudioChans[static_cast<size_t>(index)];
+        chan_info = ChannelInfo();
+        ReadRecordSet(rec, [&](const RecordType &type) { return ReadIfType(chan_info, rec, type); });
+        if (chan_info.Pos < 0)
+            chan_info.Pos = 0;
+        // a clip the game does not have would fail the restore once the restored game is entered (RestoreAudio)
+        if ((chan_info.ClipID >= 0) && (static_cast<size_t>(chan_info.ClipID) >= game.AudioClips.size()))
+            return new SavegameError(kSvgErr_GameContentAssertion, "Invalid audio clip index: %d (clip count: %zu).",
+                                     chan_info.ClipID, game.AudioClips.size());
+    }
+    return rec.Ok() ? HSaveError::None() : RecordError(rec);
+}
+
+HSaveError PrescanAudioBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+                             RestoredData &r_data)
+{
+    HSaveError err;
+    RecordSchema schema;
+    RecordInput rec(in, schema);
+    const uint32_t type_count = ReadLayoutCount(rec);
+    if (!rec.Ok())
+        return RecordError(rec);
+    if (!AssertGameContent(err, type_count, Game::Current().AudioClipTypes.size(), "Audio Clip Types", r_data.Result,
+                           r_data.DataCounts.AudioClipTypes))
+        return err;
+    if (!schema.Read(in))
+        return SchemaError();
+    SavedAudioChannelCounts counts;
+    return ReadAudioTypesAndCounts(rec, type_count, true, counts);
+}
+
+//-----------------------------------------------------------------------------
+//
+// The entity lists: "Characters", "Inventory Items", "Dialogs", "Mouse Cursors", "Views"
+//
+//-----------------------------------------------------------------------------
+
+// Writes the objects of an entity list, all of them (the length, and for views and dialogs their counts, are written
+// before the schema by the block): the count, then each object's index and its record set (write(index))
+template <typename WriteFn>
+void WriteListObjects(RecordOutput &rec, size_t count, WriteFn write)
+{
+    rec.WriteCount(count);
+    for (size_t i = 0; i < count; ++i)
+    {
+        rec.WriteInt(static_cast<int64_t>(i));
+        write(i);
+    }
+}
+
+// Reads the length of an entity list and asserts it against the game's (AssertGameContent)
+HSaveError ReadListLength(RecordInput &rec, uint32_t game_count, const char *content_name, RestoredData &r_data,
+                          uint32_t &record_count, uint32_t &saved_count)
+{
+    HSaveError err;
+    saved_count = ReadLayoutCount(rec);
+    if (!rec.Ok())
+        return RecordError(rec);
+    if (!AssertGameContent(err, saved_count, game_count, content_name, r_data.Result, record_count))
+        return err;
+    return HSaveError::None();
+}
+
+const DescribeFn kCharacterTypes[] = {&Describe<CharacterDef>, &Describe<CharacterState>};
+
+void WriteCharactersBlock(const RecordSchema &schema, Stream *out, const WriteContext & /*context*/)
+{
+    Game &game = Game::Current();
+    const int count = game.Def().CharacterCount;
+    RecordOutput rec(out);
+    rec.WriteInt(count);
+    schema.Write(out);
+    WriteListObjects(rec, static_cast<size_t>(count),
+                     [&](size_t i)
+                     {
+                         rec.WriteCount(2);
+                         WriteSetRecord<CharacterDef>(game.Characters[i], schema, rec);
+                         WriteSetRecord<CharacterState>(game.Characters[i], schema, rec);
+                     });
+}
+
+// What a restored character needs besides its fields, as the legacy reader does it (Character::ReadFromSavegame): the
+// fields derived from the view lock computed again, and no more inventory than the engine keeps, which no row says
+void FinishRestoredCharacter(Character &ch)
+{
+    if (ch.Inventory.size() > MAX_CHAR_INVENTORY)
+        ch.Inventory.resize(MAX_CHAR_INVENTORY);
+    ch.UpdateEffectiveValues();
+}
+
+HSaveError ReadCharactersBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+                               RestoredData &r_data)
+{
+    Game &game = Game::Current();
+    RecordSchema schema;
+    RecordInput rec(in, schema);
+    uint32_t saved_count = 0;
+    HSaveError err =
+        ReadListLength(rec, game.Def().CharacterCount, "Characters", r_data, r_data.DataCounts.Characters, saved_count);
+    if (!err)
+        return err;
+    if (!schema.Read(in))
+        return SchemaError();
+    ReadListObjects(
+        rec, saved_count, game.Characters.size(),
+        [&](size_t i, const RecordType &type)
+        {
+            return ReadIfType<CharacterDef>(game.Characters[i], rec, type) ||
+                   ReadIfType<CharacterState>(game.Characters[i], rec, type);
+        },
+        [&](size_t i) { FinishRestoredCharacter(game.Characters[i]); });
+    return rec.Ok() ? HSaveError::None() : RecordError(rec);
+}
+
+HSaveError PrescanCharactersBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+                                  RestoredData &r_data)
+{
+    RecordSchema schema;
+    RecordInput rec(in, schema);
+    uint32_t saved_count = 0;
+    return ReadListLength(rec, Game::Current().Def().CharacterCount, "Characters", r_data, r_data.DataCounts.Characters,
+                          saved_count);
+}
+
+const DescribeFn kInventoryTypes[] = {&Describe<InventoryItemDef>, &Describe<InventoryItemState>};
+
+void WriteInventoryBlock(const RecordSchema &schema, Stream *out, const WriteContext & /*context*/)
+{
+    Game &game = Game::Current();
+    const int count = game.Def().InventoryItemCount;
+    RecordOutput rec(out);
+    rec.WriteInt(count);
+    schema.Write(out);
+    WriteListObjects(rec, static_cast<size_t>(count),
+                     [&](size_t i)
+                     {
+                         rec.WriteCount(2);
+                         WriteSetRecord<InventoryItemDef>(game.InventoryItems[i], schema, rec);
+                         WriteSetRecord<InventoryItemState>(game.InventoryItems[i], schema, rec);
+                     });
+}
+
+HSaveError ReadInventoryBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+                              RestoredData &r_data)
+{
+    Game &game = Game::Current();
+    RecordSchema schema;
+    RecordInput rec(in, schema);
+    uint32_t saved_count = 0;
+    HSaveError err = ReadListLength(rec, game.Def().InventoryItemCount, "Inventory Items", r_data,
+                                    r_data.DataCounts.InventoryItems, saved_count);
+    if (!err)
+        return err;
+    if (!schema.Read(in))
+        return SchemaError();
+    ReadListObjects(
+        rec, saved_count, game.InventoryItems.size(),
+        [&](size_t i, const RecordType &type)
+        {
+            return ReadIfType<InventoryItemDef>(game.InventoryItems[i], rec, type) ||
+                   ReadIfType<InventoryItemState>(game.InventoryItems[i], rec, type);
+        },
+        &NoFinish);
+    return rec.Ok() ? HSaveError::None() : RecordError(rec);
+}
+
+HSaveError PrescanInventoryBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+                                 RestoredData &r_data)
+{
+    RecordSchema schema;
+    RecordInput rec(in, schema);
+    uint32_t saved_count = 0;
+    return ReadListLength(rec, Game::Current().Def().InventoryItemCount, "Inventory Items", r_data,
+                          r_data.DataCounts.InventoryItems, saved_count);
+}
+
+const DescribeFn kDialogTypes[] = {&Describe<DialogDef>, &Describe<DialogState>};
+
+void WriteDialogsBlock(const RecordSchema &schema, Stream *out, const WriteContext & /*context*/)
+{
+    Game &game = Game::Current();
+    const int count = game.Def().DialogCount;
+    RecordOutput rec(out);
+    rec.WriteInt(count);
+    for (int i = 0; i < count; ++i)
+        rec.WriteInt(static_cast<int64_t>(game.Dialogs[i].Options.size()));
+    schema.Write(out);
+    WriteListObjects(rec, static_cast<size_t>(count),
+                     [&](size_t i)
+                     {
+                         // A save holds an option's text only while a script has changed it (DFLG_TEXTSET,
+                         // Dialog.SetOptionText): the others are blanked in the copy written, and the reader gives them
+                         // the definition's (GiveDefinitionTexts). A row cannot say "saved under a flag".
+                         DialogDef def = game.Dialogs[i];
+                         for (DialogOptionDef &opt : def.Options)
+                         {
+                             if ((opt.Flags & DFLG_TEXTSET) == 0)
+                                 opt.Text = String();
+                         }
+                         rec.WriteCount(2);
+                         WriteSetRecord(def, schema, rec);
+                         WriteSetRecord<DialogState>(game.Dialogs[i], schema, rec);
+                     });
+}
+
+// Gives the options of a restored dialog that the save holds and whose text no script changed (no DFLG_TEXTSET) their
+// definition's text: the save holds none for them (WriteDialogsBlock). An option that the definition does not have
+// gets an empty text, as from the legacy reader.
+void GiveDefinitionTexts(Dialog &dialog, const DialogDef *def, size_t saved_options)
+{
+    for (size_t o = 0; o < std::min(saved_options, dialog.Options.size()); ++o)
+    {
+        DialogOption &opt = dialog.Options[o];
+        if ((opt.Flags & DFLG_TEXTSET) == 0)
+            opt.Text = (def && o < def->Options.size()) ? def->Options[o].Text : String();
+    }
+}
+
+// Reads the dialogs' length and their option counts, asserting them against the game's
+HSaveError ReadDialogCounts(RecordInput &rec, RestoredData &r_data, uint32_t &saved_count)
+{
+    Game &game = Game::Current();
+    HSaveError err =
+        ReadListLength(rec, game.Def().DialogCount, "Dialogs", r_data, r_data.DataCounts.Dialogs, saved_count);
+    if (!err)
+        return err;
+    r_data.DataCounts.DialogOptions.clear();
+    for (uint32_t i = 0; i < saved_count && rec.Ok(); ++i)
+    {
+        const uint32_t option_count = ReadLayoutCount(rec);
+        r_data.DataCounts.DialogOptions.push_back(option_count);
+        if (rec.Ok() && i < game.Dialogs.size() &&
+            !AssertGameObjectContent(err, option_count, static_cast<uint32_t>(game.Dialogs[i].Options.size()),
+                                     "Options", "Dialog", i, r_data.Result, r_data.DataCounts.DialogOptions.back()))
+            return err;
+    }
+    return rec.Ok() ? HSaveError::None() : RecordError(rec);
+}
+
+HSaveError ReadDialogsBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/, RestoredData &r_data)
+{
+    Game &game = Game::Current();
+    const GameDef &game_def = game.Def();
+    RecordSchema schema;
+    RecordInput rec(in, schema);
+    uint32_t saved_count = 0;
+    HSaveError err = ReadDialogCounts(rec, r_data, saved_count);
+    if (!err)
+        return err;
+    if (!schema.Read(in))
+        return SchemaError();
+    ReadListObjects(
+        rec, saved_count, game.Dialogs.size(),
+        [&](size_t i, const RecordType &type)
+        {
+            return ReadIfType<DialogDef>(game.Dialogs[i], rec, type) ||
+                   ReadIfType<DialogState>(game.Dialogs[i], rec, type);
+        },
+        [&](size_t i)
+        {
+            const DialogDef *def = i < game_def.Dialogs.size() ? &game_def.Dialogs[i] : nullptr;
+            GiveDefinitionTexts(game.Dialogs[i], def, r_data.DataCounts.DialogOptions[i]);
+        });
+    return rec.Ok() ? HSaveError::None() : RecordError(rec);
+}
+
+HSaveError PrescanDialogsBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+                               RestoredData &r_data)
+{
+    RecordSchema schema;
+    RecordInput rec(in, schema);
+    uint32_t saved_count = 0;
+    return ReadDialogCounts(rec, r_data, saved_count);
+}
+
+const DescribeFn kMouseCursorTypes[] = {&Describe<MouseCursorDef>};
+
+void WriteMouseCursorsBlock(const RecordSchema &schema, Stream *out, const WriteContext & /*context*/)
+{
+    Game &game = Game::Current();
+    const int count = game.Def().MouseCursorCount;
+    RecordOutput rec(out);
+    rec.WriteInt(count);
+    schema.Write(out);
+    WriteListObjects(rec, static_cast<size_t>(count),
+                     [&](size_t i)
+                     {
+                         rec.WriteCount(1);
+                         WriteSetRecord<MouseCursorDef>(game.MouseCursors[i], schema, rec);
+                     });
+}
+
+HSaveError ReadMouseCursorsBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+                                 RestoredData &r_data)
+{
+    Game &game = Game::Current();
+    RecordSchema schema;
+    RecordInput rec(in, schema);
+    uint32_t saved_count = 0;
+    HSaveError err = ReadListLength(rec, game.Def().MouseCursorCount, "Mouse Cursors", r_data,
+                                    r_data.DataCounts.Cursors, saved_count);
+    if (!err)
+        return err;
+    if (!schema.Read(in))
+        return SchemaError();
+    ReadListObjects(
+        rec, saved_count, game.MouseCursors.size(), [&](size_t i, const RecordType &type)
+        { return ReadIfType<MouseCursorDef>(game.MouseCursors[i], rec, type); }, &NoFinish);
+    return rec.Ok() ? HSaveError::None() : RecordError(rec);
+}
+
+HSaveError PrescanMouseCursorsBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+                                    RestoredData &r_data)
+{
+    RecordSchema schema;
+    RecordInput rec(in, schema);
+    uint32_t saved_count = 0;
+    return ReadListLength(rec, Game::Current().Def().MouseCursorCount, "Mouse Cursors", r_data,
+                          r_data.DataCounts.Cursors, saved_count);
+}
+
+const DescribeFn kViewTypes[] = {&Describe<ViewDef>};
+
+void WriteViewsBlock(const RecordSchema &schema, Stream *out, const WriteContext & /*context*/)
+{
+    Game &game = Game::Current();
+    const int count = game.Def().ViewCount;
+    RecordOutput rec(out);
+    rec.WriteInt(count);
+    for (int view = 0; view < count; ++view)
+    {
+        rec.WriteInt(game.Views[view].LoopCount);
+        for (int loop = 0; loop < game.Views[view].LoopCount; ++loop)
+            rec.WriteInt(game.Views[view].Loops[loop].FrameCount);
+    }
+    schema.Write(out);
+    WriteListObjects(rec, static_cast<size_t>(count),
+                     [&](size_t i)
+                     {
+                         rec.WriteCount(1);
+                         WriteSetRecord<ViewDef>(game.Views[i], schema, rec);
+                     });
+}
+
+// Reads the views' length and their loops' and frames' counts, asserting them against the game's
+HSaveError ReadViewCounts(RecordInput &rec, RestoredData &r_data, uint32_t &saved_count)
+{
+    Game &game = Game::Current();
+    HSaveError err = ReadListLength(rec, game.Def().ViewCount, "Views", r_data, r_data.DataCounts.Views, saved_count);
+    if (!err)
+        return err;
+    r_data.DataCounts.ViewLoops.clear();
+    r_data.DataCounts.ViewFrames.clear();
+    for (uint32_t view = 0; view < saved_count && rec.Ok(); ++view)
+    {
+        const uint32_t loop_count = ReadLayoutCount(rec);
+        r_data.DataCounts.ViewLoops.push_back(loop_count);
+        r_data.DataCounts.ViewFrames.push_back(0u);
+        const bool has_view = view < game.Views.size();
+        if (rec.Ok() && has_view &&
+            !AssertGameObjectContent(err, loop_count, static_cast<uint32_t>(game.Views[view].LoopCount), "Loops",
+                                     "View", view, r_data.Result, r_data.DataCounts.ViewLoops.back()))
+            return err;
+        for (uint32_t loop = 0; loop < loop_count && rec.Ok(); ++loop)
+        {
+            const uint32_t frame_count = ReadLayoutCount(rec);
+            if (rec.Ok() && has_view && loop < static_cast<uint32_t>(game.Views[view].LoopCount) &&
+                !AssertGameObjectContent2(err, frame_count,
+                                          static_cast<uint32_t>(game.Views[view].Loops[loop].FrameCount), "Frame",
+                                          "View", view, "Loop", loop, r_data.Result, r_data.DataCounts.Dummy))
+                return err;
+            r_data.DataCounts.ViewFrames.back() += frame_count;
+        }
+    }
+    return rec.Ok() ? HSaveError::None() : RecordError(rec);
+}
+
+HSaveError ReadViewsBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/, RestoredData &r_data)
+{
+    Game &game = Game::Current();
+    RecordSchema schema;
+    RecordInput rec(in, schema);
+    uint32_t saved_count = 0;
+    HSaveError err = ReadViewCounts(rec, r_data, saved_count);
+    if (!err)
+        return err;
+    if (!schema.Read(in))
+        return SchemaError();
+    ReadListObjects(
+        rec, saved_count, game.Views.size(),
+        [&](size_t i, const RecordType &type) { return ReadIfType<ViewDef>(game.Views[i], rec, type); }, &NoFinish);
+    return rec.Ok() ? HSaveError::None() : RecordError(rec);
+}
+
+HSaveError PrescanViewsBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+                             RestoredData &r_data)
+{
+    RecordSchema schema;
+    RecordInput rec(in, schema);
+    uint32_t saved_count = 0;
+    return ReadViewCounts(rec, r_data, saved_count);
+}
+
+//-----------------------------------------------------------------------------
+//
+// The table of blocks and the framing
+//
+//-----------------------------------------------------------------------------
+
+using BlockReadFn = HSaveError (*)(Stream *in, SaveRevision revision, const PreservedParams &pp, RestoredData &r_data);
+
+// A block of the save: a block of records, which has record types and a writer and reader of its own, or a carried one,
+// which has neither (SavegameComponents::FindCarriedComponent)
+struct BlockHandler
+{
+    const char *Name;
+    SaveCmpSelection Selection; // the flags that select it
+    // A block of records: the functions that add its record types to its schema, in order (none for a carried block)
+    const DescribeFn *Types;
+    size_t TypeCount;
+    // Writes the block's data: its schema (given, as Types describe it) at its place in the layout, and its values
+    void (*Write)(const RecordSchema &schema, Stream *out, const WriteContext &context);
+    // Read the block's data, which the stream holds whole (a VectorStream); Prescan is null for a block that a prescan
+    // reads past
+    BlockReadFn Read;
+    BlockReadFn Prescan;
+};
+
+// The blocks, in the order a save holds them, which their readers depend on: the managed objects after the entities
+// they point to, the scripts' data before them, the move lists after the characters and the room. The names, the order
+// and the selection flags are the legacy components'.
+const BlockHandler kBlocks[] = {
+    {"Game Info", kSaveCmp_GameState, kGameInfoTypes, std::size(kGameInfoTypes), WriteGameInfoBlock, ReadGameInfoBlock,
+     ReadGameInfoBlock},
+    {"Game State", kSaveCmp_GameState, kGameStateTypes, std::size(kGameStateTypes), WriteGameStateBlock,
+     ReadGameStateBlock, nullptr},
+    {"Audio", kSaveCmp_Audio, kAudioTypes, std::size(kAudioTypes), WriteAudioBlock, ReadAudioBlock, PrescanAudioBlock},
+    {"Characters", kSaveCmp_Characters, kCharacterTypes, std::size(kCharacterTypes), WriteCharactersBlock,
+     ReadCharactersBlock, PrescanCharactersBlock},
+    {"Dialogs", kSaveCmp_Dialogs, kDialogTypes, std::size(kDialogTypes), WriteDialogsBlock, ReadDialogsBlock,
+     PrescanDialogsBlock},
+    {"GUI", kSaveCmp_GUI, nullptr, 0, nullptr, nullptr, nullptr},
+    {"Inventory Items", kSaveCmp_InvItems, kInventoryTypes, std::size(kInventoryTypes), WriteInventoryBlock,
+     ReadInventoryBlock, PrescanInventoryBlock},
+    {"Mouse Cursors", kSaveCmp_Cursors, kMouseCursorTypes, std::size(kMouseCursorTypes), WriteMouseCursorsBlock,
+     ReadMouseCursorsBlock, PrescanMouseCursorsBlock},
+    {"Views", kSaveCmp_Views, kViewTypes, std::size(kViewTypes), WriteViewsBlock, ReadViewsBlock, PrescanViewsBlock},
+    {"Dynamic Sprites", kSaveCmp_DynamicSprites, nullptr, 0, nullptr, nullptr, nullptr},
+    // the alternate "Dynamic Sprites", which holds only the sprites that objects own, for a selection without them
+    {"Dynamic Sprites", kSaveCmp_ObjectSprites, nullptr, 0, nullptr, nullptr, nullptr},
+    {"Overlays", kSaveCmp_Overlays, nullptr, 0, nullptr, nullptr, nullptr},
+    {"AnimatedOverlays", kSaveCmp_Overlays, nullptr, 0, nullptr, nullptr, nullptr},
+    // shares its flag with "Dynamic Sprites"
+    {"Dynamic Surfaces", kSaveCmp_DynamicSprites, nullptr, 0, nullptr, nullptr, nullptr},
+    {"Script Modules", kSaveCmp_Scripts, nullptr, 0, nullptr, nullptr, nullptr},
+    {"Room States", kSaveCmp_Rooms, nullptr, 0, nullptr, nullptr, nullptr},
+    {"Loaded Room State", kSaveCmp_ThisRoom, nullptr, 0, nullptr, nullptr, nullptr},
+    // goes along with the characters and the room objects
+    {"Move Lists", static_cast<SaveCmpSelection>(kSaveCmp_Characters | kSaveCmp_ThisRoom), nullptr, 0, nullptr, nullptr,
+     nullptr},
+    // the managed objects and their types go along with the scripts
+    {"Managed Pool", kSaveCmp_Scripts, nullptr, 0, nullptr, nullptr, nullptr},
+    {"RTTI", kSaveCmp_Scripts, nullptr, 0, nullptr, nullptr, nullptr},
+    {"Plugin Data", kSaveCmp_Plugins, nullptr, 0, nullptr, nullptr, nullptr},
+};
+
+// The tag around the list of blocks
+const char *const kBlockListTag = "Blocks";
+// The size of a block's header that this engine writes: the header's size, the flags, the data's size, its size
+// inflated, as int32
+const uint32_t kBlockHeaderSize = 4 * sizeof(int32_t);
+// The flags of a block
+enum BlockFlags
+{
+    kBlock_Deflate = 0x0001 // the data is deflated
+};
+// The largest ratio of inflated to deflated size that deflate gives (about 1032 to 1): a header that says more is not
+// believed, before a buffer of that size is made
+const uint64_t kMaxDeflateRatio = 1032;
+
+void DescribeBlock(const BlockHandler &handler, RecordSchema &schema)
+{
+    for (size_t i = 0; i < handler.TypeCount; ++i)
+        handler.Types[i](schema);
+}
+
+HSaveError WriteBlockData(Stream *out, const BlockHandler &handler, const WriteContext &context)
+{
+    if (handler.TypeCount > 0)
+    {
+        RecordSchema schema;
+        DescribeBlock(handler, schema);
+        handler.Write(schema, out, context);
+        return HSaveError::None();
+    }
+    const SavegameComponents::CarriedComponent carried =
+        SavegameComponents::FindCarriedComponent(handler.Name, handler.Selection);
+    if (!carried.Write)
+        return new SavegameError(kSvgErr_InternalError, "The carried block %s has no writer.", handler.Name);
+    return carried.Write(out);
+}
+
+HSaveError WriteBlock(Stream *out, const BlockHandler &handler, bool compress, const WriteContext &context)
+{
+    WriteFormatTag(out, handler.Name, true);
+    const soff_t header_pos = out->GetPosition();
+    out->WriteInt32(kBlockHeaderSize);
+    out->WriteInt32(compress ? kBlock_Deflate : 0);
+    out->WriteInt32(0); // the data's size, written below
+    out->WriteInt32(0); // its size inflated
+    const soff_t data_begin_pos = out->GetPosition();
+
+    HSaveError err;
+    uint32_t uncomp_data_sz = 0u;
+    if (compress)
+    {
+        auto deflate_s = std::make_unique<DeflateStream>(out->ReleaseStreamBase(), kStream_Write);
+        auto deflate_out = std::make_unique<Stream>(std::move(deflate_s));
+        err = WriteBlockData(deflate_out.get(), handler, context);
+        // the stream's base goes back to the caller's stream, whatever the write gave
+        deflate_s.reset(dynamic_cast<DeflateStream *>(deflate_out->ReleaseStreamBase().release()));
+        deflate_s->Finalize();
+        uncomp_data_sz = static_cast<uint32_t>(deflate_s->GetProcessedInput());
+        out->AttachStreamBase(deflate_s->ReleaseStreamBase());
+    }
+    else
+    {
+        err = WriteBlockData(out, handler, context);
+    }
+    if (!err)
+        return err;
+
+    const soff_t data_end_pos = out->GetPosition();
+    const uint32_t data_size = static_cast<uint32_t>(data_end_pos - data_begin_pos);
+    out->Seek(header_pos + 2 * sizeof(int32_t), kSeekBegin);
+    out->WriteInt32(data_size);
+    out->WriteInt32(compress ? uncomp_data_sz : data_size);
+    out->Seek(data_end_pos, kSeekBegin);
+    WriteFormatTag(out, handler.Name, false);
+    return HSaveError::None();
+}
+
+// What a block's header says of it
+struct BlockInfo
+{
+    String Name;
+    soff_t TagOffset = 0;
+    uint32_t HeaderSize = 0u;
+    uint32_t Flags = 0u; // BlockFlags
+    soff_t DataOffset = 0;
+    uint32_t DataSize = 0u;
+    uint32_t UncompressedDataSize = 0u;
+};
+
+// Reads a block of records: its data whole into memory, given to read as a VectorStream; the data that read leaves is an
+// error, but for a prescan, which reads what it needs
+HSaveError ReadRecordsBlock(Stream *in, const BlockInfo &info, BlockReadFn read, bool prescan, SaveRevision revision,
+                            const PreservedParams &pp, RestoredData &r_data)
+{
+    return ReadFramedData(
+        in, info.DataOffset, info.DataSize, info.UncompressedDataSize, (info.Flags & kBlock_Deflate) != 0, false,
+        [&](Stream *data, soff_t size) -> HSaveError
+        {
+            std::vector<uint8_t> bytes(static_cast<size_t>(size));
+            if (!bytes.empty() && data->Read(bytes.data(), bytes.size()) != bytes.size())
+                return new SavegameError(kSvgErr_InconsistentData, "The block's data end early.");
+            Stream block(std::make_unique<VectorStream>(bytes));
+            HSaveError err = read(&block, revision, pp, r_data);
+            if (err && !prescan && block.GetPosition() != block.GetLength())
+                err = new SavegameError(kSvgErr_InconsistentData, "%jd bytes of the block's data were not read.",
+                                        static_cast<intmax_t>(block.GetLength() - block.GetPosition()));
+            return err;
+        });
+}
+
+HSaveError ReadBlock(Stream *in, SaveRevision revision, SaveCmpSelection select_cmp, const PreservedParams &pp,
+                     RestoredData &r_data, BlockInfo &info)
+{
+    info = BlockInfo();
+    info.TagOffset = in->GetPosition();
+    if (!ReadFormatTag(in, info.Name, true))
+        return new SavegameError(kSvgErr_ComponentOpeningTagFormat);
+    const soff_t header_pos = in->GetPosition();
+    info.HeaderSize = in->ReadInt32();
+    info.Flags = in->ReadInt32();
+    info.DataSize = in->ReadInt32();
+    info.UncompressedDataSize = in->ReadInt32();
+    if (info.HeaderSize < kBlockHeaderSize)
+        return new SavegameError(kSvgErr_InconsistentFormat, "A block's header of %u bytes.", info.HeaderSize);
+    in->Seek(header_pos + info.HeaderSize, kSeekBegin);
+    info.DataOffset = in->GetPosition();
+    // the sizes are checked against what the stream holds before anything is made of that size
+    const soff_t left = in->GetLength() - info.DataOffset;
+    const bool deflated = (info.Flags & kBlock_Deflate) != 0;
+    if (static_cast<soff_t>(info.DataSize) > left ||
+        (deflated && info.UncompressedDataSize > static_cast<uint64_t>(info.DataSize) * kMaxDeflateRatio + 64u))
+        return new SavegameError(kSvgErr_ComponentSizeMismatch,
+                                 "The block's data are %u bytes (%u inflated), %jd left.", info.DataSize,
+                                 info.UncompressedDataSize, static_cast<intmax_t>(left));
+
+    // The first block of the name that the selection takes; a name that no block has is an error
+    const BlockHandler *handler = nullptr;
+    bool known = false;
+    for (const BlockHandler &candidate : kBlocks)
+    {
+        if (info.Name.Compare(candidate.Name) != 0)
+            continue;
+        known = true;
+        if (!handler && (candidate.Selection & select_cmp) != 0)
+            handler = &candidate;
+    }
+    if (!known)
+        return new SavegameError(kSvgErr_UnsupportedComponent, "Unknown block: %s.", info.Name.GetCStr());
+
+    const bool prescan = (r_data.Result.RestoreFlags & kSaveRestore_Prescan) != 0;
+    HSaveError err;
+    if (handler && handler->TypeCount > 0 && (prescan ? handler->Prescan : handler->Read))
+    {
+        err = ReadRecordsBlock(in, info, prescan ? handler->Prescan : handler->Read, prescan, revision, pp, r_data);
+    }
+    else
+    {
+        const SavegameComponents::CarriedComponent carried =
+            handler && handler->TypeCount == 0
+                ? SavegameComponents::FindCarriedComponent(handler->Name, handler->Selection)
+                : SavegameComponents::CarriedComponent();
+        const auto read = prescan ? carried.Prescan : carried.Read;
+        if (read)
+        {
+            err = ReadFramedData(in, info.DataOffset, info.DataSize, info.UncompressedDataSize, deflated, prescan,
+                                 [&](Stream *data, soff_t size)
+                                 { return read(data, carried.Version, size, pp, r_data); });
+        }
+        else
+        {
+            // a block that the selection leaves out, or one that a prescan does not read
+            in->Seek(info.DataOffset + info.DataSize, kSeekBegin);
+        }
+    }
+    if (!err)
+        return err;
+    if (!AssertFormatTag(in, info.Name, false))
+        return new SavegameError(kSvgErr_ComponentClosingTagFormat);
+    return HSaveError::None();
+}
+
+HSaveError ReadAllImpl(Stream *in, SaveRevision revision, SaveCmpSelection select_cmp, const PreservedParams &pp,
+                       RestoredData &r_data)
+{
+    if (!AssertFormatTag(in, kBlockListTag, true))
+        return new SavegameError(kSvgErr_ComponentListOpeningTagFormat);
+    for (size_t idx = 0;; ++idx)
+    {
+        // the list's closing tag is the only way the list ends well
+        const soff_t off = in->GetPosition();
+        if (AssertFormatTag(in, kBlockListTag, false))
+            return HSaveError::None();
+        in->Seek(off, kSeekBegin);
+        if (in->EOS())
+            return new SavegameError(kSvgErr_ComponentListClosingTagMissing);
+
+        BlockInfo info;
+        HSaveError err = ReadBlock(in, revision, select_cmp, pp, r_data, info);
+        if (!err)
+        {
+            return new SavegameError(err, kSvgErr_ComponentUnserialization, "(#%zu) %s, at offset %jd.", idx,
+                                     info.Name.IsEmpty() ? "unknown" : info.Name.GetCStr(),
+                                     static_cast<intmax_t>(info.TagOffset));
+        }
+    }
+}
+
+} // namespace
+
+namespace SavegameBlocks
+{
+
+HSaveError WriteAll(Stream *out, SaveCmpSelection select_cmp, bool compress, uint32_t loop_counter)
+{
+    WriteContext context;
+    context.LoopCounter = loop_counter;
+    WriteFormatTag(out, kBlockListTag, true);
+    for (size_t i = 0; i < std::size(kBlocks); ++i)
+    {
+        if ((kBlocks[i].Selection & select_cmp) == 0)
+            continue;
+        HSaveError err = WriteBlock(out, kBlocks[i], compress, context);
+        if (!err)
+            return new SavegameError(err, kSvgErr_ComponentSerialization, "Block: (#%zu) %s", i, kBlocks[i].Name);
+    }
+    WriteFormatTag(out, kBlockListTag, false);
+    return HSaveError::None();
+}
+
+HSaveError ReadAll(Stream *in, SaveRevision revision, SaveCmpSelection select_cmp, const PreservedParams &pp,
+                   RestoredData &r_data)
+{
+    return ReadAllImpl(in, revision, select_cmp, pp, r_data);
+}
+
+HSaveError PrescanAll(Stream *in, SaveRevision revision, SaveCmpSelection select_cmp, const PreservedParams &pp,
+                      RestoredData &r_data)
+{
+    r_data.Result.RestoreFlags = (SaveRestorationFlags)(r_data.Result.RestoreFlags | kSaveRestore_Prescan);
+    return ReadAllImpl(in, revision, select_cmp, pp, r_data);
+}
+
+std::vector<BlockSchema> DescribeBlocks()
+{
+    // the lists are made at their sizes and filled in place: a schema is not copied, and a vector that grew would copy
+    // its elements where their move may throw
+    const size_t count = static_cast<size_t>(std::count_if(
+        std::begin(kBlocks), std::end(kBlocks), [](const BlockHandler &handler) { return handler.TypeCount > 0; }));
+    std::vector<BlockSchema> blocks(count);
+    size_t at = 0;
+    for (const BlockHandler &handler : kBlocks)
+    {
+        if (handler.TypeCount == 0)
+            continue;
+        BlockSchema &block = blocks[at++];
+        block.Name = handler.Name;
+        DescribeBlock(handler, block.Schema);
+        block.Parts = std::vector<BlockSchema::Part>(handler.TypeCount);
+        for (size_t i = 0; i < handler.TypeCount; ++i)
+            block.Parts[i].Table = handler.Types[i](block.Parts[i].Schema);
+    }
+    return blocks;
+}
+
+} // namespace SavegameBlocks
+
+} // namespace Engine
+} // namespace AGS

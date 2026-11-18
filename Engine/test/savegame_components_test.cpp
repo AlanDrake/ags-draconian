@@ -12,20 +12,16 @@
 //
 //=============================================================================
 //
-// Savegame components with game content, which savegame_test.cpp leaves in
-// the empty state of an engine without a game: characters, inventory items,
-// dialog options, mouse cursors, audio types and the game setup's saved
-// fields with non-default state are saved, cleared and restored, and so is
-// every saved field of the game state (by its field table); a save made
-// for a game with a different number of them is refused, or accepted with the
-// restore flags that allow it; prescanning a save counts its content without
-// changing the game; a restored game state leaves the running engine's own
-// audio pack flag alone. Single objects restored from a hand-made stream: an
-// animated overlay and a room state.
-//
-// Not tested: kSaveRestore_AllowMismatchExtra (more objects in the save than in
-// the game). The engine never sets it, and with it ReadCharacters writes the
-// extra characters past the end of game.Characters.
+// Save blocks with game content, which savegame_test.cpp leaves in the empty
+// state of an engine without a game: characters, inventory items, dialog
+// options, mouse cursors, audio types and the game's options and values with
+// non-default state are saved (SavegameBlocks), cleared and restored, and so is
+// every saved field of the game state (by its field table); a save made for a
+// game with a different number of them is refused, or accepted with the restore
+// flags that allow it; prescanning a save counts its content without changing
+// the game; the same state saved twice gives the same bytes. Single objects of
+// carried blocks restored from a hand-made stream: an animated overlay and a
+// room state.
 //
 //=============================================================================
 #include <algorithm>
@@ -48,7 +44,7 @@
 #include "game/inventory_item_def.h"
 #include "game/render/screen_overlay.h"
 #include "game/save/savegame.h"
-#include "game/save/savegame_components.h"
+#include "game/save/savegame_blocks.h"
 #include "game/save/savegame_internal.h"
 #include "game/view_def.h"
 #include "game/world/character.h"
@@ -99,33 +95,6 @@ const struct
     {"disable_antialiasing", 97 * sizeof(int32_t)},
     {"disable_dialog_parser", 102 * sizeof(int32_t)},
 };
-
-// The int32 at that position of the bytes (little-endian, as a save holds it)
-int32_t Int32At(const std::vector<uint8_t> &bytes, size_t pos)
-{
-    Stream in(std::make_unique<VectorStream>(bytes));
-    in.Seek(static_cast<soff_t>(pos), kSeekBegin);
-    return in.ReadInt32();
-}
-
-// The position of the int32 in which the two saves differ, if they differ in one int32 only and in its lowest byte
-// (its first: little-endian) at least; std::string::npos if not
-size_t OnlyDifferingInt32(const std::vector<uint8_t> &a, const std::vector<uint8_t> &b)
-{
-    if (a.size() != b.size())
-        return std::string::npos;
-    size_t first = std::string::npos;
-    for (size_t i = 0; i < a.size(); ++i)
-    {
-        if (a[i] == b[i])
-            continue;
-        if (first == std::string::npos)
-            first = i;
-        else if (i >= first + sizeof(int32_t))
-            return std::string::npos;
-    }
-    return first;
-}
 
 } // namespace
 
@@ -387,7 +356,7 @@ protected:
     {
         buf.clear();
         Stream out(std::make_unique<VectorStream>(buf, kStream_Write));
-        HSaveError err = SavegameComponents::WriteAllCommon(&out, cmp, false);
+        HSaveError err = SavegameBlocks::WriteAll(&out, cmp, false, 0u);
         if (!err)
             error = err->FullMessage().GetCStr();
         return static_cast<bool>(err);
@@ -397,7 +366,14 @@ protected:
     {
         Stream in(std::make_unique<VectorStream>(buf));
         PreservedParams pp;
-        return SavegameComponents::ReadAll(&in, kSvgVersion_Current, cmp, pp, r_data);
+        return SavegameBlocks::ReadAll(&in, kSaveRev_Current, cmp, pp, r_data);
+    }
+
+    static HSaveError Prescan(const std::vector<uint8_t> &buf, SaveCmpSelection cmp, RestoredData &r_data)
+    {
+        Stream in(std::make_unique<VectorStream>(buf));
+        PreservedParams pp;
+        return SavegameBlocks::PrescanAll(&in, kSaveRev_Current, cmp, pp, r_data);
     }
 };
 
@@ -493,8 +469,6 @@ TEST_F(SavegameContent, EveryCharacterFieldIsRestored)
     ASSERT_TRUE(Save(kSaveCmp_Characters, saved, error)) << error;
 
     SetCounts(1, 0);
-    // The script name is the game's: a save does not hold it
-    game.Characters[0].ScriptName = before.ScriptName;
     RestoredData r_data;
     HSaveError err = Restore(saved, kSaveCmp_Characters, r_data);
     ASSERT_TRUE(err) << err->FullMessage().GetCStr();
@@ -505,46 +479,6 @@ TEST_F(SavegameContent, EveryCharacterFieldIsRestored)
     for (const String &line : DiffFields<CharacterState>(before, game.Characters[0], false))
         lost += std::string(line.GetCStr()) + "\n";
     EXPECT_EQ("", lost);
-}
-
-// A character's "process idle this time" flag is one byte of the save: 1 when set, 0 when not; a byte that
-// is neither reads as not set, as the engine only ever tests for 1
-TEST_F(SavegameContent, ProcessIdleThisTimeIsOneByte)
-{
-    Game &game = Game::Current();
-    SetCounts(1, 0);
-    game.Characters[0].ProcessIdleThisTime = true;
-    std::vector<uint8_t> on_bytes;
-    std::string error;
-    ASSERT_TRUE(Save(kSaveCmp_Characters, on_bytes, error)) << error;
-    game.Characters[0].ProcessIdleThisTime = false;
-    std::vector<uint8_t> off_bytes;
-    ASSERT_TRUE(Save(kSaveCmp_Characters, off_bytes, error)) << error;
-
-    ASSERT_EQ(on_bytes.size(), off_bytes.size());
-    size_t at = on_bytes.size();
-    for (size_t i = 0; i < on_bytes.size(); ++i)
-    {
-        if (on_bytes[i] != off_bytes[i])
-        {
-            ASSERT_EQ(on_bytes.size(), at) << "a second byte differs, at " << i;
-            at = i;
-        }
-    }
-    ASSERT_LT(at, on_bytes.size());
-    EXPECT_EQ(1u, on_bytes[at]);
-    EXPECT_EQ(0u, off_bytes[at]);
-
-    for (const auto &[byte, expected] : {std::pair<uint8_t, bool>{0, false}, {1, true}, {2, false}, {255, false}})
-    {
-        std::vector<uint8_t> saved = on_bytes;
-        saved[at] = byte;
-        SetCounts(1, 0);
-        RestoredData r_data;
-        HSaveError err = Restore(saved, kSaveCmp_Characters, r_data);
-        ASSERT_TRUE(err) << err->FullMessage().GetCStr();
-        EXPECT_EQ(expected, game.Characters[0].ProcessIdleThisTime) << "byte " << int(byte);
-    }
 }
 
 TEST_F(SavegameContent, SaveWithFewerCharactersIsRefused)
@@ -613,10 +547,8 @@ TEST_F(SavegameContent, PrescanCountsWithoutRestoring)
     ASSERT_TRUE(Save(kCharactersAndItems, saved, error)) << error;
 
     SetCounts(3, 2);
-    Stream in(std::make_unique<VectorStream>(saved));
-    PreservedParams pp;
     RestoredData r_data;
-    HSaveError err = SavegameComponents::PrescanAll(&in, kSvgVersion_Current, kCharactersAndItems, pp, r_data);
+    HSaveError err = Prescan(saved, kCharactersAndItems, r_data);
     ASSERT_TRUE(err) << err->FullMessage().GetCStr();
     EXPECT_EQ(3u, r_data.DataCounts.Characters);
     EXPECT_EQ(2u, r_data.DataCounts.InventoryItems);
@@ -627,16 +559,14 @@ TEST_F(SavegameContent, PrescanCountsWithoutRestoring)
 
 TEST_F(SavegameContent, PrescanStepsOverViewFrames)
 {
-    // the prescan skips each loop's frames and their event names, and counts every loop of every view
+    // the prescan counts every loop of every view and their frames, from the counts before the views' records
     SetViews(2, 3, 4);
     std::vector<uint8_t> saved;
     std::string error;
     ASSERT_TRUE(Save(kSaveCmp_Views, saved, error)) << error;
 
-    Stream in(std::make_unique<VectorStream>(saved));
-    PreservedParams pp;
     RestoredData r_data;
-    HSaveError err = SavegameComponents::PrescanAll(&in, kSvgVersion_Current, kSaveCmp_Views, pp, r_data);
+    HSaveError err = Prescan(saved, kSaveCmp_Views, r_data);
     ASSERT_TRUE(err) << err->FullMessage().GetCStr();
     EXPECT_EQ(2u, r_data.DataCounts.Views);
     EXPECT_EQ((std::vector<uint32_t>{3u, 3u}), r_data.DataCounts.ViewLoops);
@@ -667,7 +597,8 @@ TEST_F(SavegameContent, UnselectedComponentsAreSkipped)
 
 TEST_F(SavegameContent, RestoreKeepsTheRunningEnginesMusicPack)
 {
-    // the game state holds whether the saving engine had a separate audio pack; the restoring engine keeps its own
+    // whether an engine has a separate audio pack is the process's (EngineServices), not the game's: a save does not
+    // hold it, and the restoring engine keeps its own
     EngineServices &services = EngineServices::Current();
     services.SeparateMusicLib = true;
     std::vector<uint8_t> saved;
@@ -865,9 +796,8 @@ TEST_F(SavegameContent, AudioTypesAreRestored)
 TEST_F(SavegameContent, GameSetupIsRestored)
 {
     Game &game = Game::Current();
-    // the options up to OPT_HIGHESTOPTION_321 and OPT_LIPSYNCTEXT, the player, the dialog bullet, the inventory
-    // cursor's hotspot marker and the default lip-sync frame
-    for (int i = 0; i <= OPT_HIGHESTOPTION_321; ++i)
+    // every option, the player, the dialog bullet, the inventory cursor's hotspot marker and the default lip-sync frame
+    for (int i = 0; i < GameDef::MAX_OPTIONS; ++i)
         game.Options[i] = 100 + i;
     game.Options[OPT_LIPSYNCTEXT] = 1;
     game.PlayerCharacterID = 2;
@@ -885,8 +815,11 @@ TEST_F(SavegameContent, GameSetupIsRestored)
     HSaveError err = Restore(saved, kSaveCmp_GameState, r_data);
     ASSERT_TRUE(err) << err->FullMessage().GetCStr();
     // the restricted options keep the game's (RestoreLeavesTheRestrictedOptionsAsTheGameHasThem)
-    for (int i = 0; i <= OPT_HIGHESTOPTION_321; ++i)
-        EXPECT_EQ(IsRestrictedOption(i) ? 0 : 100 + i, game.Options[i]) << "option " << i;
+    for (int i = 0; i < GameDef::MAX_OPTIONS; ++i)
+    {
+        if (i != OPT_LIPSYNCTEXT)
+            EXPECT_EQ(IsRestrictedOption(i) ? 0 : 100 + i, game.Options[i]) << "option " << i;
+    }
     EXPECT_EQ(1, game.Options[OPT_LIPSYNCTEXT]);
     EXPECT_EQ(2, game.PlayerCharacterID);
     EXPECT_EQ(14, game.DialogBulletSprite);
@@ -896,24 +829,30 @@ TEST_F(SavegameContent, GameSetupIsRestored)
     EXPECT_EQ(4, game.DefaultLipSyncFrame);
 }
 
-// The options up to OPT_HIGHESTOPTION_321 that a script cannot set (GameDef::GetRestrictedOptions) keep the game's
-// values whatever the save holds; the other options that a save holds come from the save
+// The options that a script cannot set (GameDef::GetRestrictedOptions) keep the game's values whatever the save holds;
+// the others come from the save, which holds every option (RestoredData::HasOptions)
 TEST_F(SavegameContent, RestoreLeavesTheRestrictedOptionsAsTheGameHasThem)
 {
     Game &game = Game::Current();
     int restricted_count = 0;
-    for (int i = 0; i <= OPT_HIGHESTOPTION_321; ++i)
+    int restricted_above_321 = 0;
+    for (int i = 0; i < GameDef::MAX_OPTIONS; ++i)
     {
         game.Options[i] = 100 + i;
         restricted_count += IsRestrictedOption(i);
+        restricted_above_321 += IsRestrictedOption(i) && i > OPT_HIGHESTOPTION_321;
     }
     ASSERT_LT(0, restricted_count);
+    ASSERT_LT(0, restricted_above_321);
     const std::vector<uint8_t> saved = SaveGameState();
 
-    for (int i = 0; i <= OPT_HIGHESTOPTION_321; ++i)
+    for (int i = 0; i < GameDef::MAX_OPTIONS; ++i)
         game.Options[i] = 200 + i;
-    RestoreGameState(saved);
-    for (int i = 0; i <= OPT_HIGHESTOPTION_321; ++i)
+    RestoredData r_data;
+    HSaveError err = Restore(saved, kSaveCmp_GameState, r_data);
+    ASSERT_TRUE(err) << err->FullMessage().GetCStr();
+    EXPECT_TRUE(r_data.HasOptions);
+    for (int i = 0; i < GameDef::MAX_OPTIONS; ++i)
         EXPECT_EQ(IsRestrictedOption(i) ? 200 + i : 100 + i, game.Options[i]) << "option " << i;
 }
 
@@ -936,114 +875,41 @@ TEST_F(SavegameContent, GameStateFlagsComeBackWithTheScriptsNumbers)
     }
 }
 
-// In the game state component each of the three flags is one int32 that holds the script's number, and the three lie
-// as far apart as in the script's "game" object (the component's layout starts as the script's object)
-TEST_F(SavegameContent, GameStateFlagsAreInt32sAtTheScriptsDistances)
+// The fields that the legacy layout held as bits of a word come back from a save in every combination, each a field of
+// its own in the record: the mouse (input enabled, cursor shown), the voice speech (has a voice, blocking), always wait
+// for the text. A blocking speech without a voice comes back as it was (the legacy reader made it a voice).
+TEST_F(SavegameContent, GameStateBitsComeBackInEveryCombination)
 {
     Game &game = Game::Current();
-    std::vector<size_t> positions;
-    for (const auto &flag : kScriptFlags)
-    {
-        SCOPED_TRACE(flag.Name);
-        GameStaticManager.WriteInt32(&game.Play, flag.Offset, 0);
-        const std::vector<uint8_t> zero = SaveGameState();
-        GameStaticManager.WriteInt32(&game.Play, flag.Offset, -1);
-        const std::vector<uint8_t> minus_one = SaveGameState();
-        const size_t pos = OnlyDifferingInt32(zero, minus_one);
-        ASSERT_NE(std::string::npos, pos);
-        EXPECT_EQ(0, Int32At(zero, pos));
-        EXPECT_EQ(-1, Int32At(minus_one, pos));
-        for (const int value : {1, 5})
-        {
-            GameStaticManager.WriteInt32(&game.Play, flag.Offset, value);
-            const std::vector<uint8_t> saved = SaveGameState();
-            EXPECT_EQ(pos, OnlyDifferingInt32(zero, saved)) << value;
-            EXPECT_EQ(value, Int32At(saved, pos));
-        }
-        GameStaticManager.WriteInt32(&game.Play, flag.Offset, 0);
-        positions.push_back(pos);
-    }
-    EXPECT_EQ(static_cast<size_t>(kScriptFlags[1].Offset - kScriptFlags[0].Offset), positions[1] - positions[0]);
-    EXPECT_EQ(static_cast<size_t>(kScriptFlags[2].Offset - kScriptFlags[1].Offset), positions[2] - positions[1]);
-}
-
-// The fields that the game state component holds as bits of an int32 come back from a save, in every combination,
-// and the word holds them as the bits below: the mouse (0x01 the cursor hidden, 0x02 the input enabled), the voice
-// speech (0x01 a voice playing, 0x02 blocking), the speech's extra flags (0x01 always wait for the text)
-TEST_F(SavegameContent, GameStateBitsComeBackAsTheirWords)
-{
-    Game &game = Game::Current();
-    // one word of the save, at the position where the state's two saves differ in it
-    auto expect_words = [](const std::vector<std::vector<uint8_t>> &saves, const std::vector<int32_t> &words)
-    {
-        const size_t pos = OnlyDifferingInt32(saves.front(), saves.back());
-        ASSERT_NE(std::string::npos, pos);
-        for (size_t i = 0; i < saves.size(); ++i)
-        {
-            EXPECT_EQ(words[i], Int32At(saves[i], pos)) << "case " << i;
-            if (i > 0)
-                EXPECT_TRUE(saves[i] == saves[0] || OnlyDifferingInt32(saves[0], saves[i]) == pos) << "case " << i;
-        }
-    };
-
     struct Pair
     {
         bool First;
         bool Second;
     };
-    // the mouse: (input enabled, cursor shown)
+    const Pair cases[] = {{true, true}, {false, true}, {true, false}, {false, false}};
+    for (const Pair &c : cases)
     {
-        const Pair cases[] = {{true, true}, {false, true}, {true, false}, {false, false}};
-        std::vector<std::vector<uint8_t>> saves;
-        for (const Pair &c : cases)
-        {
-            game.Play.IsMouseInputEnabled = c.First;
-            game.Play.IsMouseCursorShown = c.Second;
-            saves.push_back(SaveGameState());
-            game.Play.IsMouseInputEnabled = !c.First;
-            game.Play.IsMouseCursorShown = !c.Second;
-            RestoreGameState(saves.back());
-            EXPECT_EQ(c.First, game.Play.IsMouseInputEnabled) << c.First << c.Second;
-            EXPECT_EQ(c.Second, game.Play.IsMouseCursorShown) << c.First << c.Second;
-        }
-        expect_words(saves, {0x02, 0x00, 0x03, 0x01});
+        SCOPED_TRACE(testing::Message() << c.First << c.Second);
+        game.Play.IsMouseInputEnabled = c.First;
+        game.Play.IsMouseCursorShown = c.Second;
+        game.Play.HasSpeechVoice = c.First;
+        game.Play.IsSpeechVoiceBlocking = c.Second;
+        game.Play.AlwaysWaitForSpeechText = c.First;
+        const std::vector<uint8_t> saved = SaveGameState();
+        game.Play.IsMouseInputEnabled = !c.First;
+        game.Play.IsMouseCursorShown = !c.Second;
+        game.Play.HasSpeechVoice = !c.First;
+        game.Play.IsSpeechVoiceBlocking = !c.Second;
+        game.Play.AlwaysWaitForSpeechText = !c.First;
+        RestoreGameState(saved);
+        EXPECT_EQ(c.First, game.Play.IsMouseInputEnabled);
+        EXPECT_EQ(c.Second, game.Play.IsMouseCursorShown);
+        EXPECT_EQ(c.First, game.Play.HasSpeechVoice);
+        EXPECT_EQ(c.Second, game.Play.IsSpeechVoiceBlocking);
+        EXPECT_EQ(c.First, game.Play.AlwaysWaitForSpeechText);
     }
-    // the voice speech: (has a voice, the voice is blocking); a blocking speech without a voice comes back as a voice:
-    // a word of 2 is a voice, as any word other than 0. The engine never has that state: it sets and clears the two
-    // together (speech.cpp, engine_init_game_settings).
-    {
-        const Pair cases[] = {{false, false}, {true, false}, {true, true}, {false, true}};
-        const Pair restored[] = {{false, false}, {true, false}, {true, true}, {true, true}};
-        std::vector<std::vector<uint8_t>> saves;
-        for (size_t i = 0; i < std::size(cases); ++i)
-        {
-            game.Play.HasSpeechVoice = cases[i].First;
-            game.Play.IsSpeechVoiceBlocking = cases[i].Second;
-            saves.push_back(SaveGameState());
-            game.Play.HasSpeechVoice = !cases[i].First;
-            game.Play.IsSpeechVoiceBlocking = !cases[i].Second;
-            RestoreGameState(saves.back());
-            EXPECT_EQ(restored[i].First, game.Play.HasSpeechVoice) << "case " << i;
-            EXPECT_EQ(restored[i].Second, game.Play.IsSpeechVoiceBlocking) << "case " << i;
-        }
-        expect_words({saves[0], saves[1], saves[2]}, {0x00, 0x01, 0x03});
-        EXPECT_EQ(2, Int32At(saves[3], OnlyDifferingInt32(saves[0], saves[3])));
-        game.Play.HasSpeechVoice = false;
-        game.Play.IsSpeechVoiceBlocking = false;
-    }
-    // always wait for the text
-    {
-        std::vector<std::vector<uint8_t>> saves;
-        for (const bool on : {false, true})
-        {
-            game.Play.AlwaysWaitForSpeechText = on;
-            saves.push_back(SaveGameState());
-            game.Play.AlwaysWaitForSpeechText = !on;
-            RestoreGameState(saves.back());
-            EXPECT_EQ(on, game.Play.AlwaysWaitForSpeechText);
-        }
-        expect_words(saves, {0x00, 0x01});
-    }
+    game.Play.HasSpeechVoice = false;
+    game.Play.IsSpeechVoiceBlocking = false;
 }
 
 // The script timers come back from a save with their ticks left, a timer that has run out (1 tick: IsTimerExpired
@@ -1166,21 +1032,20 @@ struct KeptPlayState
 
 } // namespace
 
-// Every field of the game state that is a part of the game's state comes back from the game state component, but the
-// ones below. The rows of GameState say which fields those are, so a field added to it is checked here without a line
-// of this test changing. The state is restored into a new one, as unload_game leaves it; the room's fields that the
-// component also holds are the room's as it is, written and read back unchanged.
+// Every field of the game state that is a part of the game's state comes back from a save, but the ones below. The rows
+// of GameState say which fields those are, so a field added to it is checked here without a line of this test changing.
+// The state is restored into a new one, as a started game has it (its default volumes one per audio type); the room's
+// fields that the block also holds are the room's as it is, written and read back unchanged.
 TEST_F(SavegameContent, EveryGameStateFieldIsRestored)
 {
-    // The saved fields that this component does not give back, and why
+    // The saved fields that these blocks do not give back, and why
     const struct
     {
         const char *Name;
         const char *Reason;
     } not_restored_here[] = {
-        {"DefaultAudioTypeVolumes", "saved by the \"Audio\" component, one per audio type (AudioTypesAreRestored)"},
-        {"GuiProperties", "saved by the \"GUI\" component, one per GUI"},
-        {"GuiControlProperties", "saved by the \"GUI\" component, one per control"},
+        {"GuiProperties", "saved by the \"GUI\" block, one per GUI; the test process has none"},
+        {"GuiControlProperties", "saved by the \"GUI\" block, one per control; the test process has none"},
     };
 
     KeptPlayState kept;
@@ -1188,13 +1053,21 @@ TEST_F(SavegameContent, EveryGameStateFieldIsRestored)
     GameState before = GameState();
     AlterFields(before);
     EXPECT_TRUE(FieldsAreDistinct(before));
+    // the "Audio" block holds a default volume per audio type of the game
+    SetAudioTypes(static_cast<int>(before.DefaultAudioTypeVolumes.size()));
     game.Play = GameState();
     AlterFields(game.Play);
     ASSERT_TRUE(DiffFields(before, game.Play).empty());
-    const std::vector<uint8_t> saved = SaveGameState();
+    const SaveCmpSelection blocks = static_cast<SaveCmpSelection>(kSaveCmp_GameState | kSaveCmp_Audio);
+    std::vector<uint8_t> saved;
+    std::string error;
+    ASSERT_TRUE(Save(blocks, saved, error)) << error;
 
     game.Play = GameState();
-    RestoreGameState(saved);
+    game.Play.DefaultAudioTypeVolumes.resize(game.AudioClipTypes.size());
+    RestoredData r_data;
+    HSaveError err = Restore(saved, blocks, r_data);
+    ASSERT_TRUE(err) << err->FullMessage().GetCStr();
 
     std::string lost;
     std::vector<std::string> excluded;
@@ -1214,11 +1087,10 @@ TEST_F(SavegameContent, EveryGameStateFieldIsRestored)
     EXPECT_EQ(std::size(not_restored_here), excluded.size());
 }
 
-// DEFECT: a read of the component appends the saved parsed words to the ones the game has: ReadFromSavegame adds them
-// to the list (std::back_inserter). The engine's restore reads into a new game (ReadSaveIntoGame), which has none, so it
-// no longer meets this; a restore into the running game did, and until the next sentence was parsed the
-// game's parser checks (Parser.Said) see the words of the game played before the restore, then the saved ones
-TEST_F(SavegameContent, DISABLED_ParsedWordsAreReplacedByARestore)
+// A restore replaces the parsed words with the saved ones (a record replaces a list of plain values). The legacy reader
+// adds the saved words to the ones the game has (GameState::ReadFromSavegame, std::back_inserter), which the restore
+// does not meet: it reads into a new game, which has none.
+TEST_F(SavegameContent, ParsedWordsAreReplacedByARestore)
 {
     KeptPlayState kept;
     Game &game = Game::Current();
@@ -1229,6 +1101,48 @@ TEST_F(SavegameContent, DISABLED_ParsedWordsAreReplacedByARestore)
 
     RestoreGameState(saved);
     EXPECT_EQ((std::vector<uint16_t>{5}), game.Play.ParsedWords);
+}
+
+// The same state saved twice gives the same bytes, whatever order its maps and sets were filled in: the custom
+// properties set during play, the inventory, the script timers and the do-once tokens are written in the order of
+// their keys
+TEST_F(SavegameContent, SameStateGivesTheSameBytesWhateverTheOrderOfItsMaps)
+{
+    Game &game = Game::Current();
+    const char *const names[] = {"Mood", "Age", "Zest", "Colour", "Badge"};
+    const int timers[] = {1000, 0, 5, 1};
+    const SaveCmpSelection blocks =
+        static_cast<SaveCmpSelection>(kSaveCmp_GameState | kSaveCmp_Characters | kSaveCmp_InvItems);
+    // fills the maps and sets in the order of the lists, or the other way round
+    auto fill = [&](bool reversed)
+    {
+        SetCounts(1, 1);
+        game.Play.DoOnceTokens.clear();
+        for (int timer : timers)
+            SetTimer(timer, 0);
+        for (size_t n = 0; n < std::size(names); ++n)
+        {
+            const size_t i = reversed ? std::size(names) - 1 - n : n;
+            game.Characters[0].PropertyOverrides[names[i]] = String::FromFormat("%zu", i);
+            game.Characters[0].set_item_quantity(static_cast<int>(i * 7), static_cast<int>(i + 1));
+            game.InventoryItems[0].PropertyOverrides[names[i]] = names[i];
+            game.Play.DoOnceTokens.insert(names[i]);
+        }
+        for (size_t n = 0; n < std::size(timers); ++n)
+        {
+            const size_t i = reversed ? std::size(timers) - 1 - n : n;
+            SetTimer(timers[i], 10 + static_cast<int>(i));
+        }
+    };
+    std::vector<uint8_t> first, second;
+    std::string error;
+    fill(false);
+    ASSERT_TRUE(Save(blocks, first, error)) << error;
+    fill(true);
+    ASSERT_TRUE(Save(blocks, second, error)) << error;
+    EXPECT_EQ(first.size(), second.size());
+    EXPECT_TRUE(first == second);
+    game.Play.DoOnceTokens.clear();
 }
 
 TEST(SavegameState, AnimatedOverlayWaitIsRestored)

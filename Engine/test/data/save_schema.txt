@@ -1,0 +1,347 @@
+revision 1
+[Game Info]
+GameInfo
+    GameInfo: Map<String, String>
+[Game State]
+GameState
+    UsedMode: Int
+    UserInterfaceDisabledCount: Int
+    GlobalScriptTimer: Int
+    DebugMode: Int
+    MessageTimeLeft: Int
+    UsedInventory: Int
+    TextReadingSpeed: Int
+    GlobalSpeechAnimationDelay: Int
+    InventoryItemWidth: Int
+    InventoryItemHeight: Int
+    TextShadowColor: Int
+    SwapPortraitSide: Int
+    SpeechTextWindowGui: Int
+    FollowingRoomDelay: Int
+    SkipDisplay: Int
+    NoMultiLoopRepeat: Int
+    InventoryActivated: Int
+    NoTextBackgroundWhenVoice: Int
+    MaxDialogOptionWidth: Int
+    NoHighColorFadeIn: Int
+    BackgroundSpeechGameSpeed: Int
+    KeepBackgroundSpeechOnDisplay: Int
+    UnfactorSpeechFromTextLength: Int
+    SpeechMusicDrop: Int
+    RunningCutsceneSkipStyle: Int
+    FastForward: Int
+    GameSpeedModifier: Int
+    PreviousGameData: Int
+    ReplayHotkeyUnused: Int
+    DialogOptionsPaddingX: Int
+    DialogOptionsPaddingY: Int
+    NarratorSpeech: Int
+    LipSyncSpeed: Int
+    SpeechAnimationStopTimeMargin: Int
+    DisableAntialiasing: Int
+    TextReadingSpeedModifier: Int
+    TextAlignment: Int
+    SpeechBubbleWidth: Int
+    MinDialogOptionWidth: Int
+    DisableDialogParser: Int
+    TopBarBackColor: Int
+    TopBarTextColor: Int
+    TopBarBorderColor: Int
+    TopBarBorderWidth: Int
+    TopBarY: Int
+    ScreenshotWidth: Int
+    ScreenshotHeight: Int
+    TopBarFont: Int
+    SpeechTextAlignment: Int
+    AutoUseWalkToPoints: Int
+    GreyOutInventory: Int
+    SpeechSkipKey: Int
+    AbortKey: Int
+    FadeColorRed: Int
+    FadeColorGreen: Int
+    FadeColorBlue: Int
+    ShowSingleDialogOption: Int
+    KeepScreenDuringInstantTransition: Int
+    ReadDialogOptionColor: Int
+    IsSpeechCustomPortraitPlacement: Int
+    SpeechPortraitOffsetX: Int
+    SpeechPortraitY: Int
+    SpeechDisplayPostTimeMs: Int
+    DialogOptionsHighlightColor: Int
+    RandomSeed: Int
+    PlayerRegionID: Int
+    CheckInteractionOnly: Int
+    BgAnimWait: Int
+    WaitCounter: Int
+    MouseBounds: List<Int>
+    FadeEffect: Int
+    AudioMasterVolume: Int
+    ScreenFlip: Int
+    SpeechVoiceMode: Int
+    SpeechSkipStyle: Int
+    AlwaysWaitForSpeechText: Int
+    SpeechOverlayZOrder: Int
+    SpeechVolume: Int
+    NormalFont: Int
+    SpeechFont: Int
+    WaitSkipType: Int
+    SwapPortraitLastCharacter: Int
+    ConversationDepth: Int
+    ScreenTint: Int
+    ParsedWords: List<Int>
+    BadParsedWord: String
+    IsMouseInputEnabled: Int
+    IsMouseCursorShown: Int
+    ShakeScreenDelay: Int
+    ShakeScreenAmount: Int
+    ShakeScreenLength: Int
+    AmbientTintRed: Int
+    AmbientTintGreen: Int
+    AmbientTintBlue: Int
+    AmbientTintLevel: Int
+    AmbientTintLight: Int
+    IsAmbientTintEnabled: Int
+    SkipUntilCharacterStops: Int
+    RestoreCursorModeTo: Int
+    RestoreCursorImageTo: Int
+    CrossfadingOutChannel: Int
+    CrossfadeStep: Int
+    CrossfadeOutVolumePerStep: Int
+    CrossfadeInitialVolumeOut: Int
+    CrossfadingInChannel: Int
+    CrossfadeInVolumePerStep: Int
+    CrossfadeFinalVolumeIn: Int
+    NewMusicQueueSize: Int
+    NewMusicQueue: List<QueuedAudioItem>
+    LastParserEntry: List<Int>
+    GameName: String
+    GroundLevelAreasDisabled: Int
+    NextScreenTransition: Int
+    TemporarilyTurnedOffCharacter: Int
+    DoOnceTokens: List<String>
+    MinimumTextDisplayTimeMs: Int
+    IgnoreUserInputAfterTextTimeoutMs: Int
+    DialogOptionsGuiX: Int
+    DialogOptionsGuiY: Int
+    DialogOptionsTextAlignment: Int
+    DialogOptionsFont: Int
+    DialogOptionsZOrder: Int
+    FaceDirectionRatio: Float
+    HasSpeechVoice: Int
+    IsSpeechVoiceBlocking: Int
+    ScreenShaderID: Int
+    ScreenShaderHandle: Int
+    CursorShaderID: Int
+    CursorShaderHandle: Int
+    ScriptTimers: Map<Int, Int>
+QueuedAudioItem
+    audioClipIndex: Int
+    priority: Int
+    repeat: Int
+GameValues
+    Options: List<Int>
+    PlayerCharacterID: Int
+    DialogBulletSprite: Int
+    InventoryCursorHotspotSprite: Int
+    InventoryCursorHotspotColor: Int
+    InventoryCursorHotspotCrossColor: Int
+    DefaultLipSyncFrame: Int
+    Palette: Bytes
+    FramesPerSecond: Int
+    LoopCounter: Int
+    IfacePopped: Int
+    Paused: Int
+    CursorMode: Int
+    CursorLook: Int
+    MouseOnIface: Int
+    IsAutoRoomViewport: Int
+RoomValues
+    ScriptFinished: Int
+    LoadedWidth: Int
+    LoadedHeight: Int
+    AnimBackgroundDelay: Int
+    BgFrame: Int
+    BgFrameLocked: Int
+    WalkableAreasOn: List<Int>
+    EnteredAtX: Int
+    EnteredAtY: Int
+    EnteredEdge: Int
+Camera
+    Flags: Int
+    Left: Int
+    Top: Int
+    Width: Int
+    Height: Int
+    ShaderID: Int
+    ShaderHandle: Int
+    Rotation: Float
+    Pivot: List<Float>
+    PivotOffset: List<Int>
+Viewport
+    Flags: Int
+    Left: Int
+    Top: Int
+    Width: Int
+    Height: Int
+    ZOrder: Int
+    CamID: Int
+    ShaderID: Int
+    ShaderHandle: Int
+[Audio]
+AudioClipTypeDef
+    VolumeReductionWhileSpeechPlaying: Int
+    CrossfadeSpeed: Int
+GameState
+    DefaultAudioTypeVolumes: List<Int>
+AudioChannelCounts
+    TotalChannels: Int
+    GameChannels: Int
+AudioChannel
+    ClipID: Int
+    FileName: String
+    BundlingType: Int
+    AudioType: Int
+    Flags: Int
+    Pos: Int
+    Priority: Int
+    Repeat: Int
+    Vol: Int
+    VolAsPercent: Int
+    Pan: Int
+    Speed: Int
+    XSource: Int
+    YSource: Int
+    MaxDist: Int
+[Characters]
+CharacterDef
+    NormalView: Int
+    SpeechView: Int
+    View: Int
+    Room: Int
+    X: Int
+    Y: Int
+    Flags: Int
+    IdleView: Int
+    IdleDelay: Int
+    Opacity: Int
+    Baseline: Int
+    SpeechColor: Int
+    ThinkView: Int
+    BlinkView: Int
+    WalkSpeedY: Int
+    SpeechAnimationDelay: Int
+    IdleAnimationDelay: Int
+    BlockingX: Int
+    BlockingY: Int
+    BlockingWidth: Int
+    BlockingHeight: Int
+    ID: Int
+    WalkSpeedX: Int
+    AnimationDelay: Int
+    InventoryQuantity: Map<Int, Int>
+    Name: String
+    BlendMode: Int
+    GraphicAnchor: List<Float>
+    GraphicOffset: List<Int>
+CharacterState
+    Graphic: GraphicState
+    ViewAnim: ViewAnimState
+    Move: MoveState
+    FrameSound: FrameSoundState
+    PreviousRoom: Int
+    IdleTimeLeft: Int
+    ActiveInventory: Int
+    BlinkInterval: Int
+    BlinkTimer: Int
+    BlinkFrame: Int
+    Z: Int
+    WalkWait: Int
+    WalkWaitCounter: Int
+    ViewOffset: List<Int>
+    ViewAnchor: List<Float>
+    FullStepX: Int
+    FullStepY: Int
+    ProcessIdleThisTime: Int
+    SlowMoveCounter: Int
+    WalkAnimWait: Int
+    Following: Int
+    FollowDistance: Int
+    FollowEagerness: Int
+    Inventory: List<Int>
+    FaceDirectionRatio: Float
+    RuntimeFlags: Int
+    Turns: Int
+    PropertyOverrides: Map<String, String>
+GraphicState
+    TintRed: Int
+    TintGreen: Int
+    TintBlue: Int
+    TintLevel: Int
+    TintLight: Int
+    Zoom: Int
+    Rotation: Float
+    Pivot: List<Float>
+    PivotOffset: List<Int>
+    ShaderID: Int
+    ShaderHandle: Int
+    Width: Int
+    Height: Int
+ViewAnimState
+    Loop: Int
+    Frame: Int
+    AnimWait: Int
+    Anim: ViewAnimateParams
+ViewAnimateParams
+    Flow: AnimFlowParams
+    Delay: Int
+    AudioVolume: Int
+AnimFlowParams
+    Flow: Int
+    InitialDirection: Int
+    Direction: Int
+MoveState
+    MoveListID: Int
+    MoveListHandle: Int
+FrameSoundState
+    AnimationVolume: Int
+    AudioPanning: Int
+    AudioSpeed: Int
+[Dialogs]
+DialogDef
+    Options: List<DialogOptionDef>
+DialogOptionDef
+    Text: String
+    Flags: Int
+DialogState
+    PropertyOverrides: Map<String, String>
+[Inventory Items]
+InventoryItemDef
+    Name: String
+    Sprite: Int
+    CursorSprite: Int
+    CursorHotspotX: Int
+    CursorHotspotY: Int
+    CursorHotspotAlignment: Int
+InventoryItemState
+    PropertyOverrides: Map<String, String>
+[Mouse Cursors]
+MouseCursorDef
+    Flags: Int
+    Sprite: Int
+    HotspotX: Int
+    HotspotY: Int
+    View: Int
+    AnimationDelay: Int
+[Views]
+ViewDef
+    Loops: List<ViewLoopDef>
+ViewLoopDef
+    Frames: List<ViewFrameDef>
+ViewFrameDef
+    Sprite: Int
+    OffsetX: Int
+    OffsetY: Int
+    Delay: Int
+    Flags: Int
+    LinkedAudio: Int
+    EventName: String

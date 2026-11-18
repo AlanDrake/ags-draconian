@@ -43,7 +43,8 @@ using Common::Version;
 typedef std::shared_ptr<Stream> PStream;
 
 //-----------------------------------------------------------------------------
-// Savegame version history
+// The version of the legacy save format: the components that engines before the save revisions wrote, after the
+// signature SavegameSource::LegacySignature (savegame_components.cpp reads them; this engine writes none)
 //
 // 8      last old style saved game format (of AGS 3.2.1)
 // 9      first new style (self-descriptive block-based) format version
@@ -52,8 +53,8 @@ typedef std::shared_ptr<Stream> PStream;
 // 3060300  3.6.3: the file format block (offsets, flags) and compressed components
 // 4000000  the first 4.0 format; the 3.99.99 engines before it wrote 20 and 3999999
 // 4000018  sync with 3.6.3 (the file format block and compression)
-// This engine reads saves from 4000000 on (kSvgVersion_LowestSupported); an older one is refused with
-// kSvgErr_FormatVersionNotSupported. A save is always written in the current version.
+// This engine reads legacy saves from 4000000 on (kSvgVersion_LowestSupported); an older one is refused with
+// kSvgErr_FormatVersionNotSupported.
 //-----------------------------------------------------------------------------
 enum SavegameVersion
 {
@@ -62,6 +63,28 @@ enum SavegameVersion
     kSvgVersion_400_18 = 4000018, // sync with 3.6.3 (added compression)
     kSvgVersion_Current = kSvgVersion_400_18,
     kSvgVersion_LowestSupported = kSvgVersion_400 // change if support dropped
+};
+
+//-----------------------------------------------------------------------------
+// The revision of the save format that this engine writes: the blocks of savegame_blocks.cpp, after the signature
+// SavegameSource::Signature (RUNTIME-SPLIT.md 6a, "The design of 5.12").
+//
+// A plain counter, the save's only version: it goes up by one with every change of what a save holds, a saved row
+// added or dropped (no reader code, only the number), a meaning that changed under the same name (one step of
+// UpgradeRestoredGame, savegame.cpp) or a new layout of a block written by hand (a branch in that block's reader, which
+// is given the number). A save describes its records (field_record.h), so the reader matches fields by name and needs
+// nothing for an added or dropped row; the number is what makes an older engine refuse a newer save instead of
+// dropping what it does not know. Engine/test/data/save_schema.txt holds the saved fields at kSaveRev_Current: the test
+// SaveSchema.MatchesTheSnapshot fails when they change and the number does not. A save is promised to load from a
+// commit on the main branch on: two branches that each change what a save holds both take the next number.
+// One line per value, saying what changed. The type holds any number a file may have (a later engine's revision is
+// read into it before it is refused), so its underlying type is fixed.
+//-----------------------------------------------------------------------------
+enum SaveRevision : int32_t
+{
+    kSaveRev_Legacy = 0, // a save of the legacy format (SavegameVersion): the steps of UpgradeRestoredGame run after it
+    kSaveRev_First = 1,  // the first format written from the field rows
+    kSaveRev_Current = kSaveRev_First
 };
 
 // Error codes for save restoration routine
@@ -121,23 +144,33 @@ struct SavegameFileFormat
     uint32_t GameDataOffset = 0u;   // offset of the game state data in file
 };
 
+// Which format a save's game data has, and its number, as the save's header gives them: the blocks (savegame_blocks.h)
+// at a revision, or the legacy components (savegame_components.h) at a version. The default is the format that this
+// engine writes.
+struct SaveDataFormat
+{
+    bool IsLegacy = false;
+    SaveRevision Revision = kSaveRev_Current;              // kSaveRev_Legacy for a legacy save
+    SavegameVersion LegacyVersion = kSvgVersion_Undefined; // a legacy save's version
+};
+
 // SavegameSource defines a successfully opened savegame stream
 struct SavegameSource
 {
-    // Signature of the current savegame format
+    // The signature that this engine writes, and the one of the legacy format, which selects the legacy reader. They
+    // differ in length and in their first bytes (CheckSaveSignature, savegame.cpp).
     static const String Signature;
+    static const String LegacySignature;
 
     // Name of the savefile
     String Filename;
-    // Savegame format version
-    SavegameVersion Version;
+    // The format of the game data and its number
+    SaveDataFormat DataFormat;
     // A pointer to the opened stream
     std::unique_ptr<Stream> InputStream;
 
     // File format block of the save
     SavegameFileFormat Format;
-
-    SavegameSource();
 };
 
 // Supported elements of savegame description;
@@ -243,8 +276,10 @@ enum SaveCmpSelection
 // NOTE: this function is a pure formality now, made in case we'll have something
 // like a virtual save files at some point (so you can't use File::IsFile).
 bool DoesSavegameExist(const String &filename);
-// Opens savegame for reading, and reads the save signature, version and the parts of the description
-// selected by 'elems' into 'desc'; 'src' receives the open stream, positioned at the game data.
+// Opens savegame for reading, and reads the save signature, the format's number (a revision, or a legacy version) and
+// the parts of the description selected by 'elems' into 'desc'; 'src' receives the open stream, positioned at the game
+// data, and the format of the data. A revision above kSaveRev_Current, or a legacy version outside the ones this engine
+// reads, is refused with kSvgErr_FormatVersionNotSupported.
 HSaveError OpenSavegame(const String &filename, SavegameSource &src, SavegameDescription &desc,
                         SavegameDescElem elems = kSvgDesc_All);
 // Opens savegame, reads the savegame description (only the parts selected by 'elems'),
@@ -256,7 +291,7 @@ HSaveError OpenSavegame(const String &filename, SavegameDescription &desc, Saveg
 // events) and the games exchange their contents, the restored game is entered (its room loaded, validate_restored_save
 // run). An error means that the game that was running goes on: one while reading leaves it untouched; a refusal by
 // validate_restored_save, or a failure while entering, gives it back as it was, its screen fading in as after a restore.
-HSaveError RestoreGameState(Stream *in, SavegameVersion save_ver, const SavegameDescription &desc,
+HSaveError RestoreGameState(Stream *in, const SaveDataFormat &format, const SavegameDescription &desc,
                             SaveCmpSelection select_cmp);
 // Replaces the running game with a new game started from its definition, with no save, by the restore's mechanism
 // (RUNTIME-SPLIT.md 8): a second game started aside (StartGame); the running game suspended (its room's fade-out and
@@ -271,15 +306,15 @@ HSaveError RestoreGameState(Stream *in, SavegameVersion save_ver, const Savegame
 Common::HError RestartGameFromDefinition();
 // Prescans the components of select_cmp in the save stream, collecting what the save contains without
 // changing the game state; if the game script has "validate_restored_save", runs it on the result.
-HSaveError PrescanSaveState(Stream *in, SavegameVersion save_ver, const SavegameDescription &desc,
+HSaveError PrescanSaveState(Stream *in, const SaveDataFormat &format, const SavegameDescription &desc,
                             SaveCmpSelection select_cmp);
-// Creates the save file and writes the signature and the description (version, file format block,
+// Creates the save file and writes the signature and the description (revision, file format block,
 // environment info, user text and image); fills in 'file_format' with the offsets known so far.
 // Returns null if the file cannot be created. The game data goes next (SaveGameState).
 std::unique_ptr<Stream> StartSavegame(const String &filename, const String &user_text, const Bitmap *user_image,
                                       SavegameFileFormat &file_format);
-// Prepares game for saving state and writes the selected components into the save stream;
-// 'compress' deflates the components that support it
+// Prepares game for saving state and writes the selected blocks into the save stream (SavegameBlocks::WriteAll);
+// 'compress' deflates each block
 void SaveGameState(Stream *out, SaveCmpSelection select_cmp, bool compress);
 
 // Reads savegame's description out of the given file

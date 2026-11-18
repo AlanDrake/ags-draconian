@@ -1680,7 +1680,7 @@ void prescan_saves(int *dest_arr, size_t dest_count, int min_slot, int max_slot,
 
         // Do the save prescan
         err = PrescanSaveState(
-            src.InputStream.get(), src.Version, desc,
+            src.InputStream.get(), src.DataFormat, desc,
             (SaveCmpSelection)(kSaveCmp_All & ~(game.Options[OPT_SAVECOMPONENTSIGNORE] & kSaveCmp_ScriptIgnoreMask)));
 
         if (!err)

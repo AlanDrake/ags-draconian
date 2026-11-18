@@ -13,6 +13,7 @@
 //=============================================================================
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <unordered_map>
 #include <vector>
@@ -26,11 +27,18 @@
 #include "gfx/bitmap.h"
 #include "media/audio/audiodefines.h"
 #include "util/string.h"
+#include "util/string_types.h"
 
 class Game;
 
 namespace AGS
 {
+namespace Common
+{
+template <typename T>
+struct FieldTable;
+} // namespace Common
+
 namespace Engine
 {
 
@@ -164,8 +172,9 @@ struct RestoredData
     RTTI GenRTTI;
     // Managed objects unserializer
     AGSDeSerializer ManObjReader;
-    // Room data (has to be be preserved until room is loaded)
-    int Room;
+    // Room data (has to be be preserved until room is loaded); -1 is no room (a restart point saved before the first
+    // room, or a save without the "Loaded Room State" block)
+    int Room = -1;
     std::vector<std::unique_ptr<Bitmap>> RoomBkgScene;
     std::unique_ptr<Bitmap> RoomMask[kNumRoomAreaTypes];
     short RoomLightLevels[MAX_ROOM_REGIONS];
@@ -175,14 +184,14 @@ struct RestoredData
     // Mouse cursor parameters
     int CursorID;
     int CursorMode;
-    // General audio
+    // General audio: a playing channel, as the "Audio" block stores it (a record; its table is in savegame_blocks.cpp)
     struct ChannelInfo
     {
         int ClipID = -1;
         String FileName;
         uint8_t BundlingType = kAudioBundle_Undefined;
         int AudioType = AUDIOTYPE_UNDEFINED;
-        int Flags = 0;
+        int Flags = 0; // AudioSvgPlaybackFlags
         int Pos = 0;
         int Priority = 0;
         int Repeat = 0;
@@ -190,18 +199,20 @@ struct RestoredData
         int VolAsPercent = 0;
         int Pan = 0;
         int Speed = 0;
-        // since version 1
         int XSource = -1;
         int YSource = -1;
         int MaxDist = 0;
+
+        static AGS::Common::FieldTable<ChannelInfo> Fields();
     };
     ChannelInfo AudioChans[TOTAL_AUDIO_CHANNELS];
     // Viewport and camera data, has to be preserved and applied only after
     // room gets loaded, because we must clamp these to room parameters.
+    // Records of the "Game State" block, as the cameras and viewports below; their ID is their position in the list.
     struct ViewportData
     {
         int ID = -1;
-        int Flags = 0;
+        int Flags = 0; // ViewportSaveFlags
         int Left = 0;
         int Top = 0;
         int Width = 0;
@@ -210,11 +221,13 @@ struct RestoredData
         int CamID = -1;
         int ShaderID = 0;
         int ShaderHandle = 0;
+
+        static AGS::Common::FieldTable<ViewportData> Fields();
     };
     struct CameraData
     {
         int ID = -1;
-        int Flags = 0;
+        int Flags = 0; // CameraSaveFlags
         int Left = 0;
         int Top = 0;
         int Width = 0;
@@ -224,6 +237,8 @@ struct RestoredData
         float Rotation = 0.f;
         Pointf Pivot;
         Point PivotOffset;
+
+        static AGS::Common::FieldTable<CameraData> Fields();
     };
     std::vector<ViewportData> Viewports;
     std::vector<CameraData> Cameras;
@@ -237,8 +252,75 @@ struct RestoredData
     bool HasPluginData = false;
     int32_t PluginDataVersion = 0;
     std::vector<uint8_t> PluginData;
+    // Whether the save held the game's options, all of them (the "Game State" block of the revisions; a legacy save
+    // holds the first 40 and OPT_LIPSYNCTEXT): KeepAcrossRestore copies the running game's options that it lacks
+    bool HasOptions = false;
 
     RestoredData();
+};
+
+// The records of the blocks of savegame_blocks.cpp for what has no table of its own; their tables are in that file. The
+// writer fills each from the game and its classes, the reader applies it as the legacy reader applies the same values.
+
+// The "Game Info" block: the game's info map (GameDef::GameInfo), which a restore reads into
+// RestoredData::DataCounts.GameInfo for "validate_restored_save" and does not give the game
+struct SavedGameInfo
+{
+    AGS::Common::StringMap GameInfo;
+
+    static AGS::Common::FieldTable<SavedGameInfo> Fields();
+};
+
+// The "Game State" block: the values of a Game outside its GameState (game_context.h) that a save holds
+struct SavedGameValues
+{
+    int Options[GameDef::MAX_OPTIONS] =
+        {}; // all; a restore takes those a script may set (GameDef::GetRestrictedOptions)
+    int PlayerCharacterID = -1;
+    int DialogBulletSprite = 0;
+    int InventoryCursorHotspotSprite = 0;
+    int InventoryCursorHotspotColor = 0;
+    int InventoryCursorHotspotCrossColor = 0;
+    int DefaultLipSyncFrame = 0;
+    std::vector<uint8_t> Palette; // the 256 entries of Game::Palette as their bytes
+    int FramesPerSecond = 0;      // a restore gives it to set_game_speed (RestoredData::FPS)
+    uint32_t LoopCounter = 0u;    // the engine's (main/game_run.cpp; RestoredData::LoopCounter)
+    int IfacePopped = -1;
+    int Paused = 0;
+    int CursorMode = 0; // Game::Cursor, which a restore sets from RestoredData::CursorMode and CursorID
+    int CursorLook = 0;
+    int MouseOnIface = -1;
+    bool IsAutoRoomViewport = true; // GameViewports
+
+    static AGS::Common::FieldTable<SavedGameValues> Fields();
+};
+
+// The "Game State" block: the current room's play values (Room, game/world/room_context.h). The load of the restored
+// room sets some of them again.
+struct SavedRoomValues
+{
+    int ScriptFinished = 0;
+    int LoadedWidth = 0;
+    int LoadedHeight = 0;
+    int AnimBackgroundDelay = 0;
+    int BgFrame = 0;
+    int BgFrameLocked = 0;
+    char WalkableAreasOn[MAX_WALK_AREAS] = {};
+    int EnteredAtX = 0;
+    int EnteredAtY = 0;
+    int EnteredEdge = 0;
+
+    static AGS::Common::FieldTable<SavedRoomValues> Fields();
+};
+
+// The "Audio" block: the channel counts of the saving engine and game, which the reader checks against this engine's
+// (TOTAL_AUDIO_CHANNELS, MAX_GAME_CHANNELS)
+struct SavedAudioChannelCounts
+{
+    int TotalChannels = 0;
+    int GameChannels = 0;
+
+    static AGS::Common::FieldTable<SavedAudioChannelCounts> Fields();
 };
 
 
@@ -258,6 +340,61 @@ HSaveError ReadPluginSaveData(Stream *in, PluginSvgVersion svg_ver, soff_t max_s
 // Runs plugin events, requesting to write save data into the given stream.
 HSaveError WritePluginSaveData(Stream *out);
 
+// What the two formats of the game data share, the blocks (savegame_blocks.cpp, which defines these) and the legacy
+// components (savegame_components.cpp): the tags around a list and its entries, the deflated data, the checks of the
+// saved content against the game.
+//
+// Writes an opening ("<tag>") or a closing ("</tag>") tag
+void WriteFormatTag(Stream *out, const String &tag, bool open = true);
+// Reads an opening or a closing tag; false if the stream holds none
+bool ReadFormatTag(Stream *in, String &tag, bool open = true);
+// Reads a tag and tells whether it is the expected one
+bool AssertFormatTag(Stream *in, const String &tag, bool open = true);
+// The same, with the error kSvgErr_InconsistentFormat ("Mismatching tag: <tag> (<info>).") if it is not
+bool AssertFormatTagStrict(Stream *in, HSaveError &err, const String &tag, const String &info, bool open = true);
+inline bool AssertFormatTagStrict(Stream *in, HSaveError &err, const String &tag, bool open = true)
+{
+    return AssertFormatTagStrict(in, err, tag, String(), open);
+}
+// Gives read the data of a block or a component, which begins at the stream's position (data_offset): data_size bytes,
+// or, with deflated, data_size bytes of deflated data that inflate to uncompressed_size, which read is then given
+// through an inflating stream; read's second argument is the size of what it is given. With read_to_end the data that
+// read leaves is read past. Errors: read's own; kSvgErr_ComponentUncompressedSizeMismatch if the deflated data do not
+// inflate to uncompressed_size; kSvgErr_ComponentSizeMismatch if the stream is not left at the end of the data.
+HSaveError ReadFramedData(Stream *in, soff_t data_offset, uint32_t data_size, uint32_t uncompressed_size, bool deflated,
+                          bool read_to_end, const std::function<HSaveError(Stream *data, soff_t size)> &read);
+// Asserts that a count read from a save does not exceed the engine's limit (kSvgErr_IncompatibleEngine)
+bool AssertCompatLimit(HSaveError &err, int count, int max_count, const char *content_name);
+// Handles a difference between the save and the game by the restore's flags (SaveRestorationFlags): an error
+// (kSvgErr_GameContentAssertion), or the result's mismatch flag and its first mismatch message
+bool HandleGameContentMismatch(HSaveError &err, const uint32_t new_val, const uint32_t original_val,
+                               const String &error_text, SaveRestoreResult &result);
+// Tests a match between the game's count of something and the save's (record_count takes the save's), handles a
+// mismatch with HandleGameContentMismatch: "Mismatching number of <content_name> (game: N, save: M)."
+bool AssertGameContent(HSaveError &err, const uint32_t new_val, const uint32_t original_val, const char *content_name,
+                       SaveRestoreResult &result, uint32_t &record_count);
+// The same for a count inside one object: "Mismatching number of <content_name>, <obj_type> #<obj_id> (...)."
+bool AssertGameObjectContent(HSaveError &err, const uint32_t new_val, const uint32_t original_val,
+                             const char *content_name, const char *obj_type, const uint32_t obj_id,
+                             SaveRestoreResult &result, uint32_t &record_count);
+// The same for a count inside an object of an object: "..., <obj1_type> #<obj1_id>, <obj2_type> #<obj2_id> (...)."
+bool AssertGameObjectContent2(HSaveError &err, const uint32_t new_val, const uint32_t original_val,
+                              const char *content_name, const char *obj1_type, const uint32_t obj1_id,
+                              const char *obj2_type, const uint32_t obj2_id, SaveRestoreResult &result,
+                              uint32_t &record_count);
+
+// Reads the game data of a save, which the stream holds at its position, by the reader of its format: the blocks
+// (SavegameBlocks::ReadAll) or the legacy components (SavegameComponents::ReadAll)
+HSaveError ReadGameData(Stream *in, const SaveDataFormat &format, SaveCmpSelection select_cmp,
+                        const PreservedParams &pp, RestoredData &r_data);
+// Prescans the game data of a save in the same way (SavegameBlocks::PrescanAll, SavegameComponents::PrescanAll)
+HSaveError PrescanGameData(Stream *in, const SaveDataFormat &format, SaveCmpSelection select_cmp,
+                           const PreservedParams &pp, RestoredData &r_data);
+// Gives a game that a save of an older revision was read into what that revision meant otherwise: the one place for a
+// meaning that changed under an unchanged name, a step per revision in order (if (saved < kSaveRev_X) ...). A legacy save
+// counts as kSaveRev_Legacy. ReadSaveIntoGame calls it once the save is read.
+void UpgradeRestoredGame(Game &game, SaveRevision saved);
+
 // The steps of a restore that the tests run on their own (RestoreGameState runs them all; savegame.cpp):
 //
 // Fills the preserved parameters from the current game: the sizes of the scripts' global data. The current game must
@@ -271,17 +408,21 @@ void ClearForRestore(Game &game);
 // Reads a save into a new game on the running game's definition (Game::NewOnSameDefinition), aside: the game is
 // started (StartGame) and cleared for the restore (ClearForRestore); the components that the selection leaves out and
 // that a restore keeps (kSaveCmp_KeptWhenNotRestored) are written from the running game and read into it; then the save
-// is read into it, the plugins' data and the loop counter only kept in r_data; then it is given the scripts' global
+// is read into it (ReadGameData, by the reader of the save's format), the plugins' data and the loop counter only kept
+// in r_data, and the steps of UpgradeRestoredGame run for the save's revision; then it is given the scripts' global
 // data to take into the script instances (Game::ScriptData): the save's, and the running game's where the save has
 // none. The running game, which must be the current one, is not changed, nor is anything that the engine shows, plays
 // or exports; an error leaves the new game to be ended (EndGame).
-HSaveError ReadSaveIntoGame(Stream *in, SavegameVersion save_ver, SaveCmpSelection select_cmp,
+HSaveError ReadSaveIntoGame(Stream *in, const SaveDataFormat &format, SaveCmpSelection select_cmp,
                             const PreservedParams &pp, RestoredData &r_data, Game &running, Game &incoming);
-// Gives the restored game, before the games exchange their contents, the running game's values of what a save should
-// hold and does not yet (until PLAN.md 5.12 saves them): the options above OPT_HIGHESTOPTION_321 but OPT_LIPSYNCTEXT,
-// and the offsets of the buttons' images. Everything else that no component holds has a new game's value. What
-// describes the process and the screen rather than a play-through is not in a Game (EngineServices).
-void KeepAcrossRestore(const Game &running, Game &incoming);
+// Gives the restored game, before the games exchange their contents, the running game's values of what a save does
+// not hold: the offsets of the buttons' images (the "GUI" block is carried, it has no field for them), and options:
+// without has_options (a legacy save, which holds the first 40 and OPT_LIPSYNCTEXT), every option above
+// OPT_HIGHESTOPTION_321 but OPT_LIPSYNCTEXT; with it (RestoredData::HasOptions), only OPT_SAVECOMPONENTSIGNORE, which
+// governed this restore, and OPT_AUTOTRANSPARSERSAID, which the translation in use sets (ApplyTranslation). Everything
+// else that no block holds has a new game's value. What describes the process and the screen rather than a
+// play-through is not in a Game (EngineServices).
+void KeepAcrossRestore(const Game &running, Game &incoming, bool has_options);
 
 } // namespace Engine
 } // namespace AGS

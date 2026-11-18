@@ -609,6 +609,9 @@
     <ClCompile Include="..\..\Engine\game\save\savegame.cpp">
       <Filter>Source Files\game\save</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Engine\game\save\savegame_blocks.cpp">
+      <Filter>Source Files\game\save</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Engine\libsrc\apeg-1.2.1\audio\aaudio.c">
       <Filter>Library Sources\apeg</Filter>
     </ClCompile>
@@ -1431,6 +1434,9 @@
       <Filter>Header Files\game</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Engine\game\save\savegame.h">
+      <Filter>Header Files\game\save</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Engine\game\save\savegame_blocks.h">
       <Filter>Header Files\game\save</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Engine\game\save\savegame_internal.h">

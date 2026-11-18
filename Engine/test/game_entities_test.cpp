@@ -119,6 +119,7 @@
 #include "game/render/viewport.h"
 #include "game/runtime_defines.h"
 #include "game/save/savegame.h"
+#include "game/save/savegame_blocks.h"
 #include "game/save/savegame_components.h"
 #include "game/save/savegame_internal.h"
 #include "game/script.h"
@@ -401,10 +402,21 @@ std::vector<uint8_t> PropertyMapBytes(const StringIMap &map)
     return bytes;
 }
 
-// The data of the save's component of that name: after its opening tag, the component's header (its size, flags,
-// format version, data size, uncompressed size, checksum: SavegameComponents::WriteComponent), then the data. Empty
-// if the save does not have the component.
-std::vector<uint8_t> ComponentData(const std::vector<uint8_t> &save, const std::string &name)
+// The bytes of a property map as a block of records holds it (a Map<String, String> of a record, field_table.h)
+std::vector<uint8_t> PropertyRecordBytes(const StringIMap &map)
+{
+    std::vector<uint8_t> bytes;
+    {
+        Stream out(std::make_unique<VectorStream>(bytes, kStream_Write));
+        RecordOutput rec(&out);
+        FieldValue<StringIMap>::Write(map, rec);
+    }
+    return bytes;
+}
+
+// The data of the save's block of that name: after its opening tag, the block's header (its size, flags, data size,
+// inflated size: savegame_blocks.cpp), then the data. Empty if the save does not have the block.
+std::vector<uint8_t> BlockData(const std::vector<uint8_t> &save, const std::string &name)
 {
     const std::string tag = "<" + name + ">";
     const auto at = std::search(save.begin(), save.end(), tag.begin(), tag.end());
@@ -415,7 +427,6 @@ std::vector<uint8_t> ComponentData(const std::vector<uint8_t> &save, const std::
     in.Seek(header_pos, kSeekBegin);
     const int32_t header_size = in.ReadInt32();
     in.ReadInt32(); // flags
-    in.ReadInt32(); // format version
     const int32_t data_size = in.ReadInt32();
     const size_t data_pos = static_cast<size_t>(header_pos + header_size);
     if (data_size < 0 || data_pos + data_size > save.size())
@@ -425,7 +436,7 @@ std::vector<uint8_t> ComponentData(const std::vector<uint8_t> &save, const std::
 
 // One kind of game entity that has custom properties, as a script reaches it: how many the game has, the script
 // functions that get and set a number and a text property of element i, the definition's values of element i, and the
-// save component that holds the values set during play (none for the audio clips)
+// save block that holds the values set during play (none for the audio clips)
 struct PropertyKind
 {
     std::string Name;
@@ -1074,7 +1085,7 @@ protected:
         PreservedParams pp;
         FillPreservedParams(pp);
         Stream in(std::make_unique<VectorStream>(buf));
-        HSaveError err = ReadSaveIntoGame(&in, kSvgVersion_Current, cmp, pp, r_data, Game::Current(), incoming);
+        HSaveError err = ReadSaveIntoGame(&in, SaveDataFormat(), cmp, pp, r_data, Game::Current(), incoming);
         GUI::Context.GameColorDepth = gui_color_depth;
         GUI::Options.ClipControls = clip_controls;
         return err;
@@ -1093,7 +1104,7 @@ protected:
         HSaveError err = ReadIntoNewGame(buf, cmp, r_data, *incoming);
         if (err)
         {
-            KeepAcrossRestore(game, *incoming);
+            KeepAcrossRestore(game, *incoming, r_data.HasOptions);
             game.ExchangeContents(*incoming);
         }
         EndGame(*incoming);
@@ -1201,7 +1212,7 @@ protected:
     {
         buf.clear();
         Stream out(std::make_unique<VectorStream>(buf, kStream_Write));
-        HSaveError err = SavegameComponents::WriteAllCommon(&out, cmp, false);
+        HSaveError err = SavegameBlocks::WriteAll(&out, cmp, false, 0u);
         if (!err)
             error = err->FullMessage().GetCStr();
         return static_cast<bool>(err);
@@ -1212,7 +1223,7 @@ protected:
         Stream in(std::make_unique<VectorStream>(buf));
         PreservedParams pp;
         RestoredData r_data;
-        return SavegameComponents::ReadAll(&in, kSvgVersion_Current, cmp, pp, r_data);
+        return SavegameBlocks::ReadAll(&in, kSaveRev_Current, cmp, pp, r_data);
     }
 
     // Changes the fields of a role in the parts of an element (AlterFields): its definition's (Def) and, unless State is
@@ -3372,16 +3383,14 @@ TEST_F(GameEntities, PropertiesSavedRestoredAndSavedAgainGiveTheSameBytes)
     EXPECT_TRUE(first == second);
 }
 
-// In its save component, the values set during play on an element are one property map (Properties::WriteValues) in
-// place of the empty map that the element has without them; nothing else in the component changes. For every kind
-// that a save holds.
+// In its save block, the values set during play on an element are one property map in place of the empty map that the
+// element has without them; nothing else in the block changes. For every kind that a save holds: a map of a record
+// (PropertyOverrides) in a block of records, a map as Properties::WriteValues writes it in the carried "GUI" block.
 TEST_F(GameEntities, PropertiesSetDuringPlayAreAPropertyMapInTheirComponent)
 {
-    const std::vector<uint8_t> empty_map = PropertyMapBytes(StringIMap());
     StringIMap values;
     values[kNumberProperty] = "21";
     values[kTextProperty] = "saved";
-    const std::vector<uint8_t> map = PropertyMapBytes(values);
     // the kinds one after the other: a kind's save with and without its values also holds the values of the kinds
     // before it, the same in both
     for (const PropertyKind &kind : SavedPropertyKinds())
@@ -3394,14 +3403,19 @@ TEST_F(GameEntities, PropertiesSetDuringPlayAreAPropertyMapInTheirComponent)
         kind.SetText(1, kTextProperty, "saved");
         ASSERT_TRUE(Save(kind.Component, with, error)) << error;
 
-        const std::vector<uint8_t> data_without = ComponentData(without, kind.ComponentName);
-        const std::vector<uint8_t> data_with = ComponentData(with, kind.ComponentName);
+        const bool carried = std::string(kind.ComponentName) == "GUI";
+        const std::vector<uint8_t> empty_map =
+            carried ? PropertyMapBytes(StringIMap()) : PropertyRecordBytes(StringIMap());
+        const std::vector<uint8_t> map = carried ? PropertyMapBytes(values) : PropertyRecordBytes(values);
+        const std::vector<uint8_t> data_without = BlockData(without, kind.ComponentName);
+        const std::vector<uint8_t> data_with = BlockData(with, kind.ComponentName);
         ASSERT_FALSE(data_without.empty());
         ASSERT_EQ(data_without.size() + map.size() - empty_map.size(), data_with.size());
         const auto differ = std::mismatch(data_without.begin(), data_without.end(), data_with.begin());
         ASSERT_NE(data_without.end(), differ.first);
-        // the maps differ first in their count, after the format version (an int32)
-        const size_t at = static_cast<size_t>(differ.first - data_without.begin()) - sizeof(int32_t);
+        // the maps differ first in their count: a record's map starts with it, Properties::WriteValues writes the
+        // format version (an int32) before it
+        const size_t at = static_cast<size_t>(differ.first - data_without.begin()) - (carried ? sizeof(int32_t) : 0);
         std::vector<uint8_t> expected(data_without.begin(), data_without.begin() + at);
         EXPECT_TRUE(std::equal(empty_map.begin(), empty_map.end(), data_without.begin() + at));
         expected.insert(expected.end(), map.begin(), map.end());
@@ -4265,21 +4279,21 @@ TEST_F(GameEntities, TruncatedSaveLeavesTheRunningGameAsItWas)
     Bitmap *sprite_bitmap = game.DynamicSprites.Get(slot);
     ASSERT_NE(nullptr, sprite_bitmap);
 
-    // the places to cut: a little into the data of components (after the opening tag and the component's header of six
-    // int32), the middle of the managed pool's data, the byte before the list's closing tag
+    // the places to cut: a little into the data of blocks (after the opening tag and the block's header of four int32),
+    // the middle of the managed pool's data, the byte before the list's closing tag
     std::vector<size_t> cuts;
     for (const char *name : {"Game State", "Dynamic Sprites", "Overlays", "Managed Pool"})
     {
         const std::string tag = std::string("<") + name + ">";
         const auto at = std::search(saved.begin(), saved.end(), tag.begin(), tag.end());
         ASSERT_NE(saved.end(), at) << name;
-        cuts.push_back(static_cast<size_t>(at - saved.begin()) + tag.size() + 6 * sizeof(int32_t) + 10);
+        cuts.push_back(static_cast<size_t>(at - saved.begin()) + tag.size() + 4 * sizeof(int32_t) + 10);
     }
-    const std::vector<uint8_t> pool_data = ComponentData(saved, "Managed Pool");
+    const std::vector<uint8_t> pool_data = BlockData(saved, "Managed Pool");
     ASSERT_FALSE(pool_data.empty());
     const std::string pool_tag = "<Managed Pool>";
     const auto pool_at = std::search(saved.begin(), saved.end(), pool_tag.begin(), pool_tag.end());
-    cuts.push_back(static_cast<size_t>(pool_at - saved.begin()) + pool_tag.size() + 6 * sizeof(int32_t) +
+    cuts.push_back(static_cast<size_t>(pool_at - saved.begin()) + pool_tag.size() + 4 * sizeof(int32_t) +
                    pool_data.size() / 2);
     cuts.push_back(saved.size() - 1);
 
@@ -4294,7 +4308,7 @@ TEST_F(GameEntities, TruncatedSaveLeavesTheRunningGameAsItWas)
         const std::vector<uint8_t> truncated(saved.begin(), saved.begin() + static_cast<std::ptrdiff_t>(cut));
         Stream in(std::make_unique<VectorStream>(truncated));
         SavegameDescription desc;
-        HSaveError err = RestoreGameState(&in, kSvgVersion_Current, desc, kSaveCmp_All);
+        HSaveError err = RestoreGameState(&in, SaveDataFormat(), desc, kSaveCmp_All);
         EXPECT_FALSE(static_cast<bool>(err));
         EXPECT_EQ(&game, &Game::Current());
         EXPECT_EQ(before, ContentLines(game));
@@ -4310,9 +4324,8 @@ TEST_F(GameEntities, TruncatedSaveLeavesTheRunningGameAsItWas)
 }
 
 // A restore takes the saved values from the save: the saved fields of the game state, the game's paused level and the
-// options up to OPT_HIGHESTOPTION_321, which the "Game State" component holds; of what no component holds, it keeps the
-// running game's options above OPT_HIGHESTOPTION_321 and the buttons' image offsets (KeepAcrossRestore, until PLAN.md
-// 5.12 saves them), and gives the rest a new game's values
+// options, which the "Game State" block holds; of what no block holds, it keeps the running game's buttons' image
+// offsets (KeepAcrossRestore; the "GUI" block is carried), and gives the rest a new game's values
 TEST_F(GameEntities, RestoreTakesTheSaveAndKeepsWhatNoSaveHoldsYet)
 {
     Game &game = Game::Current();
@@ -4331,7 +4344,7 @@ TEST_F(GameEntities, RestoreTakesTheSaveAndKeepsWhatNoSaveHoldsYet)
     game.Play.TextReadingSpeed = 22;
     game.Paused = 0;
     game.Options[OPT_DIALOGGAP] = 6;
-    game.Options[OPT_TURNORDERPRIORITY] = 1; // past OPT_HIGHESTOPTION_321: no save holds it
+    game.Options[OPT_TURNORDERPRIORITY] = 1; // past OPT_HIGHESTOPTION_321, which the legacy format did not hold
     ASSERT_FALSE(game.GuiButtons.empty());
     game.GuiButtons[0].SetImageOffset(4, -2); // as a view animation's frame sets it: no save holds it
     game.Play.WaitSkippedBy = 3;
@@ -4344,7 +4357,7 @@ TEST_F(GameEntities, RestoreTakesTheSaveAndKeepsWhatNoSaveHoldsYet)
     EXPECT_EQ(21, game.Play.TextReadingSpeed);
     EXPECT_EQ(1, game.Paused);
     EXPECT_EQ(5, game.Options[OPT_DIALOGGAP]);
-    EXPECT_EQ(1, game.Options[OPT_TURNORDERPRIORITY]);
+    EXPECT_EQ(0, game.Options[OPT_TURNORDERPRIORITY]);
     EXPECT_EQ(4, game.GuiButtons[0].GetImageOffsetX());
     EXPECT_EQ(-2, game.GuiButtons[0].GetImageOffsetY());
     EXPECT_EQ(0, game.Play.WaitSkippedBy);
@@ -4389,78 +4402,120 @@ std::string UntabledPlayLines(Game &game)
 
 } // namespace
 
-// KeepAcrossRestore gives the incoming game the running game's options above OPT_HIGHESTOPTION_321 (but
-// OPT_LIPSYNCTEXT) and the offsets of the buttons' images, which a save should hold and does not yet (PLAN.md 5.12), and
-// nothing else: whatever the running game changed, stale values among them (a pending room change, a saved cursor
-// location, the last wait's result, the cursor's frame, an event waiting), the incoming game equals a game started as it
-// was but for those, by the tables (DiffGames) and by the values without one (UntabledPlayLines)
+// KeepAcrossRestore gives the incoming game the running game's values that the save does not hold: the offsets of the
+// buttons' images and options, those above OPT_HIGHESTOPTION_321 (but OPT_LIPSYNCTEXT) after a legacy save, only
+// OPT_SAVECOMPONENTSIGNORE and OPT_AUTOTRANSPARSERSAID after a save that holds the options; and nothing else: whatever the
+// running game changed, stale values among them (a pending room change, a saved cursor location, the last wait's
+// result, the cursor's frame, an event waiting), the incoming game equals a game started as it was but for those, by
+// the tables (DiffGames) and by the values without one (UntabledPlayLines)
 TEST_F(GameEntities, KeepAcrossRestoreGivesWhatNoSaveHoldsYetAlone)
 {
     Game &game = Game::Current();
     StartForRestore();
-    // the incoming game, and one started as it was, to compare with
-    std::unique_ptr<Game> incoming = game.NewOnSameDefinition();
-    StartWholeGame(*incoming);
-    std::unique_ptr<Game> started = game.NewOnSameDefinition();
-    StartWholeGame(*started);
-    ASSERT_EQ("", DiffGames(*started, *incoming));
-    ASSERT_EQ(UntabledPlayLines(*started), UntabledPlayLines(*incoming));
-
-    // the running game during play: every field of its state, every option, a button's image offset, and the values
-    // without a table
-    for (FieldRole role : {FieldRole::Saved, FieldRole::FromDefinition, FieldRole::Derived, FieldRole::Transient})
-        AlterFields(game.Play, role);
-    for (int opt = 0; opt < GameDef::MAX_OPTIONS; ++opt)
-        game.Options[opt] += 7;
-    ASSERT_FALSE(game.GuiButtons.empty());
-    game.GuiButtons[0].SetImageOffset(4, -2);
-    game.Play.WaitSkippedBy = 3;
-    game.Play.LocationNameSaveCursor = SceneLocationRef(LOCTYPE_OBJ, 2);
-    game.RoomChange = {kEnterRoom_Normal, kEnterRoom_FirstTime, 1005, 10, 20, 2, true};
-    game.Speech.SaidText = 1;
-    game.Speech.FaceTalkChar = &game.Characters[2];
-    game.TextLayout.LongestLine = 9;
-    game.BuiltinDialogs.Font = 1;
-    game.LipSync.CurLine = 3;
-    game.Cursor.Mode = 2;
-    game.Cursor.Look = 2;
-    game.Cursor.HotX = 5;
-    game.Cursor.Frame = 2;
-    game.Cursor.Delay = 4;
-    game.Cursor.LastX = 30;
-    game.Events.Queue.resize(1);
-    game.Events.InEntersScreen = true;
-    game.Events.DoneAsError = true;
-    game.Events.InLeavesScreen = 3;
-    game.GetRoom().BgJustChanged = 1;
-    game.GetRoom().WalkBehindBaselinesChanged = true;
-    ASSERT_NE(UntabledPlayLines(*started), UntabledPlayLines(game));
-
-    KeepAcrossRestore(game, *incoming);
-
-    // what it keeps: the running game's
-    for (int opt = 0; opt < GameDef::MAX_OPTIONS; ++opt)
+    for (const bool has_options : {false, true})
     {
-        const bool kept = (opt > OPT_HIGHESTOPTION_321) && (opt != OPT_LIPSYNCTEXT);
-        EXPECT_EQ(kept ? game.Options[opt] : started->Options[opt], incoming->Options[opt]) << "option " << opt;
+        SCOPED_TRACE(has_options ? "a save with the options" : "a legacy save");
+        // the options that the running game gives the incoming one
+        const auto is_kept = [has_options](int opt)
+        {
+            return has_options ? (opt == OPT_SAVECOMPONENTSIGNORE || opt == OPT_AUTOTRANSPARSERSAID)
+                               : (opt > OPT_HIGHESTOPTION_321 && opt != OPT_LIPSYNCTEXT);
+        };
+        // the incoming game, and one started as it was, to compare with
+        std::unique_ptr<Game> incoming = game.NewOnSameDefinition();
+        StartWholeGame(*incoming);
+        std::unique_ptr<Game> started = game.NewOnSameDefinition();
+        StartWholeGame(*started);
+        ASSERT_EQ("", DiffGames(*started, *incoming));
+        ASSERT_EQ(UntabledPlayLines(*started), UntabledPlayLines(*incoming));
+
+        // the running game during play: every field of its state, every option, a button's image offset, and the
+        // values without a table
+        for (FieldRole role : {FieldRole::Saved, FieldRole::FromDefinition, FieldRole::Derived, FieldRole::Transient})
+            AlterFields(game.Play, role);
+        for (int opt = 0; opt < GameDef::MAX_OPTIONS; ++opt)
+            game.Options[opt] += 7;
+        ASSERT_FALSE(game.GuiButtons.empty());
+        game.GuiButtons[0].SetImageOffset(4, -2);
+        game.Play.WaitSkippedBy = 3;
+        game.Play.LocationNameSaveCursor = SceneLocationRef(LOCTYPE_OBJ, 2);
+        game.RoomChange = {kEnterRoom_Normal, kEnterRoom_FirstTime, 1005, 10, 20, 2, true};
+        game.Speech.SaidText = 1;
+        game.Speech.FaceTalkChar = &game.Characters[2];
+        game.TextLayout.LongestLine = 9;
+        game.BuiltinDialogs.Font = 1;
+        game.LipSync.CurLine = 3;
+        game.Cursor.Mode = 2;
+        game.Cursor.Look = 2;
+        game.Cursor.HotX = 5;
+        game.Cursor.Frame = 2;
+        game.Cursor.Delay = 4;
+        game.Cursor.LastX = 30;
+        game.Events.Queue.resize(1);
+        game.Events.InEntersScreen = true;
+        game.Events.DoneAsError = true;
+        game.Events.InLeavesScreen = 3;
+        game.GetRoom().BgJustChanged = 1;
+        game.GetRoom().WalkBehindBaselinesChanged = true;
+        ASSERT_NE(UntabledPlayLines(*started), UntabledPlayLines(game));
+
+        KeepAcrossRestore(game, *incoming, has_options);
+
+        // what it keeps: the running game's
+        for (int opt = 0; opt < GameDef::MAX_OPTIONS; ++opt)
+        {
+            EXPECT_EQ(is_kept(opt) ? game.Options[opt] : started->Options[opt], incoming->Options[opt])
+                << "option " << opt;
+        }
+        EXPECT_EQ(4, incoming->GuiButtons[0].GetImageOffsetX());
+        EXPECT_EQ(-2, incoming->GuiButtons[0].GetImageOffsetY());
+        // and nothing else: with those given to the game started as it was too, the two are equal
+        for (int opt = 0; opt < GameDef::MAX_OPTIONS; ++opt)
+        {
+            if (is_kept(opt))
+                started->Options[opt] = game.Options[opt];
+        }
+        EXPECT_EQ("", DiffGames(*started, *incoming));
+        EXPECT_EQ(UntabledPlayLines(*started), UntabledPlayLines(*incoming));
+        for (size_t i = 1; i < incoming->GuiButtons.size(); ++i)
+        {
+            EXPECT_EQ(started->GuiButtons[i].GetImageOffsetX(), incoming->GuiButtons[i].GetImageOffsetX()) << i;
+            EXPECT_EQ(started->GuiButtons[i].GetImageOffsetY(), incoming->GuiButtons[i].GetImageOffsetY()) << i;
+        }
+        EndGame(*incoming);
+        EndGame(*started);
     }
-    EXPECT_EQ(4, incoming->GuiButtons[0].GetImageOffsetX());
-    EXPECT_EQ(-2, incoming->GuiButtons[0].GetImageOffsetY());
-    // and nothing else: with those given to the game started as it was too, the two are equal
-    for (int opt = OPT_HIGHESTOPTION_321 + 1; opt < GameDef::MAX_OPTIONS; ++opt)
-    {
-        if (opt != OPT_LIPSYNCTEXT)
-            started->Options[opt] = game.Options[opt];
-    }
-    EXPECT_EQ("", DiffGames(*started, *incoming));
-    EXPECT_EQ(UntabledPlayLines(*started), UntabledPlayLines(*incoming));
-    for (size_t i = 1; i < incoming->GuiButtons.size(); ++i)
-    {
-        EXPECT_EQ(started->GuiButtons[i].GetImageOffsetX(), incoming->GuiButtons[i].GetImageOffsetX()) << i;
-        EXPECT_EQ(started->GuiButtons[i].GetImageOffsetY(), incoming->GuiButtons[i].GetImageOffsetY()) << i;
-    }
-    EndGame(*incoming);
-    EndGame(*started);
+}
+
+// A save holds every option: an option above OPT_HIGHESTOPTION_321 that a script may set comes back from it; a
+// restricted one (GameDef::GetRestrictedOptions) keeps the game's value; OPT_SAVECOMPONENTSIGNORE and
+// OPT_AUTOTRANSPARSERSAID are the running game's (KeepAcrossRestore)
+TEST_F(GameEntities, OptionsComeBackFromASaveButTheRestrictedAndTheKeptOnes)
+{
+    Game &game = Game::Current();
+    StartForRestore();
+    const int restricted = OPT_BASESCRIPTAPI;
+    const auto restricted_opts = GameDef::GetRestrictedOptions();
+    ASSERT_NE(restricted_opts.end(), std::find(restricted_opts.begin(), restricted_opts.end(), restricted));
+    const int definition_value = game.Def().Options[restricted];
+    game.Options[OPT_TURNORDERPRIORITY] = 1;
+    game.Options[restricted] = definition_value + 5;
+    game.Options[OPT_SAVECOMPONENTSIGNORE] = 0;
+    game.Options[OPT_AUTOTRANSPARSERSAID] = 0;
+    std::vector<uint8_t> saved;
+    std::string error;
+    ASSERT_TRUE(Save(kSaveCmp_GameState, saved, error)) << error;
+
+    game.Options[OPT_TURNORDERPRIORITY] = 0;
+    game.Options[restricted] = definition_value + 6;
+    game.Options[OPT_SAVECOMPONENTSIGNORE] = kSaveCmp_Plugins;
+    game.Options[OPT_AUTOTRANSPARSERSAID] = 1;
+    HSaveError err = RestoreIntoTheRunningGame(saved, kSaveCmp_GameState);
+    ASSERT_TRUE(err) << err->FullMessage().GetCStr();
+    EXPECT_EQ(1, game.Options[OPT_TURNORDERPRIORITY]);
+    EXPECT_EQ(definition_value, game.Options[restricted]);
+    EXPECT_EQ(kSaveCmp_Plugins, game.Options[OPT_SAVECOMPONENTSIGNORE]);
+    EXPECT_EQ(1, game.Options[OPT_AUTOTRANSPARSERSAID]);
 }
 
 // The components that a restore does not take from the save (the game's OPT_SAVECOMPONENTSIGNORE) keep the running
@@ -4493,7 +4548,7 @@ TEST_F(GameEntities, ComponentsNotRestoredKeepTheRunningGamesState)
     EXPECT_EQ(DFLG_ON, game.Dialogs[1].Options[1].Flags);
 }
 
-// The "Plugin Data" component is kept as bytes, with its version, while a save is read into the new game: no plugin is
+// The "Plugin Data" block is kept as bytes, with its version, while a save is read into the new game: no plugin is
 // asked to read it then. The restored game gives it to the plugins once it is the running one (EnterRestoredGame), and
 // a refused restore gives them back what they wrote before it (ResumeGame): not run here, the tests have no plugin.
 TEST_F(GameEntities, PluginDataIsKeptWhileTheSaveIsRead)
@@ -4504,7 +4559,7 @@ TEST_F(GameEntities, PluginDataIsKeptWhileTheSaveIsRead)
     std::vector<uint8_t> saved;
     std::string error;
     ASSERT_TRUE(Save(kSaveCmp_Plugins, saved, error)) << error;
-    const std::vector<uint8_t> component = ComponentData(saved, "Plugin Data");
+    const std::vector<uint8_t> component = BlockData(saved, "Plugin Data");
     ASSERT_FALSE(component.empty());
 
     std::unique_ptr<Game> incoming = game.NewOnSameDefinition();
@@ -5190,4 +5245,87 @@ TEST_F(LegacySave, OldFormatSavesAreReadAsTheEngineWroteThem)
         }
         EXPECT_EQ("", missing) << "the fields above did not come back from the save as listed";
     }
+}
+
+// The state that the old-format save gives a game (every saved field changed; GUIs, overlays, room states and move
+// lists included) comes back the same through a save of the blocks written from that game: the fields in which the game
+// read from the blocks differs from a game started as new are those of the game read from the old format. What the
+// readers keep aside (the lines "RestoredData.") is not compared: the blocks' writer takes those values from the game,
+// which the reader of the old format did not give them (the cursor, the game speed, the cameras' state, the channels).
+TEST_F(LegacySave, OldFormatSaveComesBackTheSameThroughTheBlocks)
+{
+    const std::string dir = LEGACY_SAVE_DATA_DIR;
+    const std::vector<uint8_t> save = ReadFileBytes(dir + "/agssave.plain");
+    ASSERT_FALSE(save.empty()) << "missing " << dir << "/agssave.plain";
+    Game &game = Game::Current();
+    std::unique_ptr<Game> started = game.NewOnSameDefinition();
+    StartWholeGame(*started);
+    std::unique_ptr<Game> from_legacy = game.NewOnSameDefinition();
+    StartWholeGame(*from_legacy);
+    std::unique_ptr<Game> from_blocks = game.NewOnSameDefinition();
+    StartWholeGame(*from_blocks);
+    RestoredData started_data;
+    RestoredData legacy_data;
+    RestoredData blocks_data;
+    std::string error;
+    std::vector<uint8_t> blocks;
+    {
+        CurrentGameScope scope(*from_legacy);
+        // cleared as a restore clears the game it reads into: the cameras that the read makes are the save's alone
+        ClearForRestore(*from_legacy);
+        Stream in(std::make_unique<VectorStream>(save));
+        PreservedParams pp;
+        HSaveError err = SavegameComponents::ReadAll(&in, kSvgVersion_Current, kLegacySaveComponents, pp, legacy_data);
+        if (err)
+        {
+            // the room that the save was made in, as the restored game is entered with it (EnterRestoredGame): the
+            // "Loaded Room State" block holds the temporary room's state for it
+            from_legacy->DisplayedRoom = legacy_data.Room;
+            Stream out(std::make_unique<VectorStream>(blocks, kStream_Write));
+            err = SavegameBlocks::WriteAll(&out, kLegacySaveComponents, false, legacy_data.LoopCounter);
+            from_legacy->DisplayedRoom = -1;
+        }
+        if (!err)
+            error = err->FullMessage().GetCStr();
+    }
+    if (error.empty())
+    {
+        CurrentGameScope scope(*from_blocks);
+        ClearForRestore(*from_blocks);
+        Stream in(std::make_unique<VectorStream>(blocks));
+        PreservedParams pp;
+        HSaveError err = SavegameBlocks::ReadAll(&in, kSaveRev_Current, kLegacySaveComponents, pp, blocks_data);
+        if (!err)
+            error = err->FullMessage().GetCStr();
+    }
+    const auto game_lines = [](std::vector<std::string> lines)
+    {
+        lines.erase(std::remove_if(lines.begin(), lines.end(),
+                                   [](const std::string &line) { return line.rfind("RestoredData.", 0) == 0; }),
+                    lines.end());
+        return lines;
+    };
+    const std::vector<std::string> legacy_lines =
+        game_lines(ChangedFields(*from_legacy, legacy_data, *started, started_data));
+    const std::vector<std::string> blocks_lines =
+        game_lines(ChangedFields(*from_blocks, blocks_data, *started, started_data));
+    EndGame(*from_blocks);
+    EndGame(*from_legacy);
+    EndGame(*started);
+    ASSERT_EQ("", error);
+    EXPECT_LT(1500u, legacy_lines.size());
+    std::string differ;
+    const std::set<std::string> in_legacy(legacy_lines.begin(), legacy_lines.end());
+    const std::set<std::string> in_blocks(blocks_lines.begin(), blocks_lines.end());
+    for (const std::string &line : legacy_lines)
+    {
+        if (in_blocks.count(line) == 0)
+            differ += "  lost: " + line + "\n";
+    }
+    for (const std::string &line : blocks_lines)
+    {
+        if (in_legacy.count(line) == 0)
+            differ += "  gained: " + line + "\n";
+    }
+    EXPECT_EQ("", differ);
 }

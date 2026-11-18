@@ -36,6 +36,6 @@ struct QueuedAudioItem
     // One row per field above (util/field_table.h)
     static AGS::Common::FieldTable<QueuedAudioItem> Fields();
 
+    // Reads the item as the legacy save format holds it (GameState::ReadFromSavegame)
     void ReadFromSavegame(AGS::Common::Stream *in);
-    void WriteToSavegame(AGS::Common::Stream *out) const;
 };

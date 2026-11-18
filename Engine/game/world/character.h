@@ -204,11 +204,9 @@ public:
     // Recalculates the graphic space from the character position and the sprite, scaling and rotation fields
     void UpdateGraphicSpace();
 
-    // Reads the play state part of the character from a save (the definition part is read by the save code,
-    // ReadCharacterDef in savegame_components.cpp)
+    // Reads the play state part of the character from a save of the legacy format (the definition part is read by the
+    // legacy reader, ReadCharacterDef in savegame_components.cpp)
     void ReadFromSavegame(AGS::Common::Stream *in, CharacterSvgVersion save_ver);
-    // Writes the play state part of the character to a save
-    void WriteToSavegame(AGS::Common::Stream *out) const;
 
 private:
     AGS::Common::GraphicSpace _graphicSpace;

@@ -52,7 +52,8 @@ constexpr FieldRow<CharacterDef> kCharacterDefFields[] = {
     Field<&CharacterDef::WalkSpeedX>("WalkSpeedX"),
     Field<&CharacterDef::AnimationDelay>("AnimationDelay"),
     Field<&CharacterDef::InventoryQuantity>("InventoryQuantity"),
-    Field<&CharacterDef::ScriptName>("ScriptName"),
+    // the game's name for the character, which scripts link against; a save does not hold it
+    Field<&CharacterDef::ScriptName>("ScriptName", FieldRole::FromDefinition),
     Field<&CharacterDef::Name>("Name"),
     OpaqueField<&CharacterDef::Interactions>("Interactions"),
     Field<&CharacterDef::BlendMode>("BlendMode"),

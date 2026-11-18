@@ -118,7 +118,7 @@ struct FieldValue<ScriptTimerSet>
 namespace
 {
 
-// Saved: by the "Game State" component (ReadFromSavegame, WriteForSavegame) unless the row names another one.
+// Saved: in the "Game State" block (savegame_blocks.cpp) unless the row names another one.
 // Transient: set and cleared as the game runs; a restored game has the initializer, or what the game's start or the
 // restore gives it, which the row says.
 constexpr FieldRow<GameState> kGameStateFields[] = {
@@ -232,7 +232,7 @@ constexpr FieldRow<GameState> kGameStateFields[] = {
     Field<&GameState::IsAmbientTintEnabled>("IsAmbientTintEnabled"),
     Field<&GameState::SkipUntilCharacterStops>("SkipUntilCharacterStops"),
     // the location under the mouse (GetLocationName) and the one Mouse.SaveCursorUntilItLeaves saved the cursor at
-    // (UpdateSavedCursorOverLocation); a save writes zeroes for them and its reader skips them
+    // (UpdateSavedCursorOverLocation); a save does not hold them (the legacy format has zeroes there)
     Field<&GameState::LastNamedLocation>("LastNamedLocation", FieldRole::Transient),
     Field<&GameState::LocationNameSaveCursor>("LocationNameSaveCursor", FieldRole::Transient),
     Field<&GameState::RestoreCursorModeTo>("RestoreCursorModeTo"),
@@ -256,7 +256,7 @@ constexpr FieldRow<GameState> kGameStateFields[] = {
     Field<&GameState::DoOnceTokens>("DoOnceTokens"),
     Field<&GameState::MinimumTextDisplayTimeMs>("MinimumTextDisplayTimeMs"),
     Field<&GameState::IgnoreUserInputAfterTextTimeoutMs>("IgnoreUserInputAfterTextTimeoutMs"),
-    // by the "Audio" component
+    // in the "Audio" block
     Field<&GameState::DefaultAudioTypeVolumes>("DefaultAudioTypeVolumes"),
     Field<&GameState::DialogOptionsGuiX>("DialogOptionsGuiX"),
     Field<&GameState::DialogOptionsGuiY>("DialogOptionsGuiY"),
@@ -264,7 +264,7 @@ constexpr FieldRow<GameState> kGameStateFields[] = {
     Field<&GameState::DialogOptionsFont>("DialogOptionsFont"),
     Field<&GameState::DialogOptionsZOrder>("DialogOptionsZOrder"),
     Field<&GameState::FaceDirectionRatio>("FaceDirectionRatio"),
-    // by the "GUI" component
+    // in the "GUI" block
     Field<&GameState::GuiProperties>("GuiProperties"),
     Field<&GameState::GuiControlProperties>("GuiControlProperties"),
     Field<&GameState::HasSpeechVoice>("HasSpeechVoice"),
@@ -741,223 +741,4 @@ void GameState::ReadFromSavegame(Stream *in, GameDataVersion /*data_ver*/, GameS
         CursorShaderID = 0;
         CursorShaderHandle = 0;
     }
-}
-
-void GameState::WriteForSavegame(Stream *out) const
-{
-    const Room &room = Room::Current();
-    // NOTE: the fields that are never saved here are listed above the GameState struct;
-    // the order below is the save layout, ReadFromSavegame reads the same
-    out->WriteInt32(0); // [DEPRECATED]
-    out->WriteInt32(UsedMode);
-    out->WriteInt32(UserInterfaceDisabledCount);
-    out->WriteInt32(GlobalScriptTimer);
-    out->WriteInt32(DebugMode);
-    out->WriteByteCount(0, sizeof(int32_t) * LEGACY_MAXGLOBALVARS);
-    out->WriteInt32(MessageTimeLeft);
-    out->WriteInt32(UsedInventory);
-    out->WriteInt32(0); // [DEPRECATED]
-    out->WriteInt32(0);
-    out->WriteInt32(0);
-    out->WriteInt32(0);
-    out->WriteInt32(TextReadingSpeed);
-    out->WriteInt32(0); // [DEPRECATED]
-    out->WriteInt32(GlobalSpeechAnimationDelay);
-    out->WriteInt32(InventoryItemWidth);
-    out->WriteInt32(InventoryItemHeight);
-    out->WriteInt32(TextShadowColor);
-    out->WriteInt32(SwapPortraitSide);
-    out->WriteInt32(SpeechTextWindowGui);
-    out->WriteInt32(FollowingRoomDelay);
-    out->WriteInt32(0); // [DEPRECATED]
-    out->WriteInt32(SkipDisplay);
-    out->WriteInt32(NoMultiLoopRepeat);
-    out->WriteInt32(room.ScriptFinished);
-    out->WriteInt32(InventoryActivated);
-    out->WriteInt32(NoTextBackgroundWhenVoice);
-    out->WriteInt32(MaxDialogOptionWidth);
-    out->WriteInt32(NoHighColorFadeIn);
-    out->WriteInt32(BackgroundSpeechGameSpeed);
-    out->WriteInt32(KeepBackgroundSpeechOnDisplay);
-    out->WriteInt32(UnfactorSpeechFromTextLength);
-    out->WriteInt32(0); // [DEPRECATED]
-    out->WriteInt32(SpeechMusicDrop);
-    out->WriteInt32(RunningCutsceneSkipStyle);
-    out->WriteInt32(FastForward);
-    out->WriteInt32(room.LoadedWidth);
-    out->WriteInt32(room.LoadedHeight);
-    out->WriteInt32(GameSpeedModifier);
-    out->WriteInt32(0); // [DEPRECATED]
-    out->WriteInt32(PreviousGameData);
-    out->WriteInt32(ReplayHotkeyUnused); // StartRecording: not supported
-    out->WriteInt32(DialogOptionsPaddingX);
-    out->WriteInt32(DialogOptionsPaddingY);
-    out->WriteInt32(NarratorSpeech);
-    out->WriteInt32(0); // [DEPRECATED]
-    out->WriteInt32(LipSyncSpeed);
-    out->WriteInt32(SpeechAnimationStopTimeMargin);
-    out->WriteInt32(DisableAntialiasing);
-    out->WriteInt32(TextReadingSpeedModifier);
-    out->WriteInt32(TextAlignment);
-    out->WriteInt32(SpeechBubbleWidth);
-    out->WriteInt32(MinDialogOptionWidth);
-    out->WriteInt32(DisableDialogParser);
-    out->WriteInt32(room.AnimBackgroundDelay); // the setting for this room
-    out->WriteInt32(TopBarBackColor);
-    out->WriteInt32(TopBarTextColor);
-    out->WriteInt32(TopBarBorderColor);
-    out->WriteInt32(TopBarBorderWidth);
-    out->WriteInt32(TopBarY);
-    out->WriteInt32(ScreenshotWidth);
-    out->WriteInt32(ScreenshotHeight);
-    out->WriteInt32(TopBarFont);
-    out->WriteInt32(SpeechTextAlignment);
-    out->WriteInt32(AutoUseWalkToPoints);
-    out->WriteInt32(GreyOutInventory);
-    out->WriteInt32(SpeechSkipKey);
-    out->WriteInt32(AbortKey);
-    out->WriteInt32(FadeColorRed);
-    out->WriteInt32(FadeColorGreen);
-    out->WriteInt32(FadeColorBlue);
-    out->WriteInt32(ShowSingleDialogOption);
-    out->WriteInt32(KeepScreenDuringInstantTransition);
-    out->WriteInt32(ReadDialogOptionColor);
-    out->WriteInt32(0); // [DEPRECATED]
-    out->WriteInt32(IsSpeechCustomPortraitPlacement);
-    out->WriteInt32(SpeechPortraitOffsetX);
-    out->WriteInt32(SpeechPortraitY);
-    out->WriteInt32(SpeechDisplayPostTimeMs);
-    out->WriteInt32(DialogOptionsHighlightColor);
-    // ** up to here is referenced in the script "game." object
-    out->WriteInt32(RandomSeed);     // random seed
-    out->WriteInt32(PlayerRegionID); // player's current region
-    out->WriteInt32(CheckInteractionOnly);
-    out->WriteInt32(room.BgFrame);
-    out->WriteInt32(BgAnimWait); // for animating backgrounds
-    out->WriteInt32(0);          // [DEPRECATED]
-    out->WriteInt16(WaitCounter);
-    out->WriteInt16(MouseBounds.Left);
-    out->WriteInt16(MouseBounds.Right);
-    out->WriteInt16(MouseBounds.Top);
-    out->WriteInt16(MouseBounds.Bottom);
-    out->WriteInt32(FadeEffect);
-    out->WriteInt32(room.BgFrameLocked);
-    out->WriteByteCount(0, sizeof(int32_t) * LEGACY_MAXGSVALUES);
-    out->WriteInt32(0); // [DEPRECATED]
-    out->WriteInt32(0);
-    out->WriteInt32(0);
-    out->WriteInt32(AudioMasterVolume);
-    out->Write(room.WalkableAreasOn, MAX_WALK_AREAS);
-    out->WriteInt16(ScreenFlip);
-    out->WriteInt32(room.EnteredAtX);
-    out->WriteInt32(room.EnteredAtY);
-    out->WriteInt32(room.EnteredEdge);
-    out->WriteInt32(SpeechVoiceMode);
-    out->WriteInt32(SpeechSkipStyle);
-    out->WriteInt32(0); // [DEPRECATED]
-    out->WriteInt32(SpeechVolume);
-    out->WriteInt32(NormalFont);
-    out->WriteInt32(SpeechFont);
-    out->WriteInt8(WaitSkipType);
-    out->WriteInt32(SwapPortraitLastCharacter);
-    out->WriteInt32(EngineServices::Current().SeparateMusicLib ? 1 : 0);
-    out->WriteInt32(ConversationDepth);
-    out->WriteInt32(ScreenTint);
-    // TODO: investigate if parsed words should be serialized at all
-    out->WriteInt32(ParsedWords.size());
-    out->WriteArrayOfInt16(reinterpret_cast<const int16_t *>(ParsedWords.data()),
-                           std::min<size_t>(ParsedWords.size(), MAX_PARSED_WORDS));
-    if (ParsedWords.size() < MAX_PARSED_WORDS)
-        out->WriteByteCount(0, (MAX_PARSED_WORDS - ParsedWords.size()) * sizeof(int16_t));
-    BadParsedWord.WriteCount(out, 100);
-    out->WriteInt32(0);                                            // [DEPRECATED]
-    out->WriteByteCount(0, LEGACY_MAXSAVEGAMES * sizeof(int16_t)); // [DEPRECATED]
-    uint32_t mouse_opts = 0x01 * (!IsMouseCursorShown)             // previously this field had a reverse meaning
-                          | 0x02 * IsMouseInputEnabled;            // kGSSvgVersion_400_33
-    out->WriteInt32(mouse_opts);
-    out->WriteInt32(0); // [DEPRECATED]
-    out->WriteInt32(0);
-    out->WriteInt32(0);
-    out->WriteInt32(ShakeScreenDelay);
-    out->WriteInt32(ShakeScreenAmount);
-    out->WriteInt32(ShakeScreenLength);
-    out->WriteInt32(AmbientTintRed);
-    out->WriteInt32(AmbientTintGreen);
-    out->WriteInt32(AmbientTintBlue);
-    out->WriteInt32(AmbientTintLevel);
-    out->WriteInt32(AmbientTintLight);
-    out->WriteBool(IsAmbientTintEnabled);
-    out->WriteInt32(0); // [DEPRECATED]
-    out->WriteInt32(SkipUntilCharacterStops);
-    out->WriteInt32(0); // was LastNamedLocation, should not serialize
-    out->WriteInt32(0); // was LocationNameSaveCursor, should not serialize
-    out->WriteInt32(RestoreCursorModeTo);
-    out->WriteInt32(RestoreCursorImageTo);
-    out->WriteInt16(0); // legacy music queue
-    out->WriteByteCount(0, sizeof(int16_t) * MAX_QUEUED_MUSIC);
-    out->WriteInt16(NewMusicQueueSize);
-    for (int i = 0; i < MAX_QUEUED_MUSIC; ++i)
-    {
-        NewMusicQueue[i].WriteToSavegame(out);
-    }
-
-    out->WriteInt16(CrossfadingOutChannel);
-    out->WriteInt16(CrossfadeStep);
-    out->WriteInt16(CrossfadeOutVolumePerStep);
-    out->WriteInt16(CrossfadeInitialVolumeOut);
-    out->WriteInt16(CrossfadingInChannel);
-    out->WriteInt16(CrossfadeInVolumePerStep);
-    out->WriteInt16(CrossfadeFinalVolumeIn);
-
-    out->WriteByteCount(0, 50); // [DEPRECATED]
-    out->WriteByteCount(0, 50); // [DEPRECATED]
-    out->WriteByteCount(0, LEGACY_MAXGLOBALSTRINGS * MAX_MAXSTRLEN);
-    out->Write(LastParserEntry, MAX_MAXSTRLEN);
-    StrUtil::WriteString(GameName, out);
-    out->WriteInt32(GroundLevelAreasDisabled);
-    out->WriteInt32(NextScreenTransition);
-    out->WriteInt32(EngineServices::Current().GammaAdjustment); // the player's gamma, which the reader drops
-    out->WriteInt16(TemporarilyTurnedOffCharacter);
-    out->WriteInt16(0); // [DEPRECATED]
-    out->WriteInt32(static_cast<uint32_t>(DoOnceTokens.size()));
-    for (const auto &token : DoOnceTokens)
-    {
-        StrUtil::WriteString(token, out);
-    }
-    out->WriteInt32(MinimumTextDisplayTimeMs);
-    out->WriteInt32(IgnoreUserInputAfterTextTimeoutMs);
-
-    int voice_speech_flags = HasSpeechVoice ? 0x01 : 0;
-    if (IsSpeechVoiceBlocking)
-        voice_speech_flags |= 0x02;
-    out->WriteInt32(voice_speech_flags);
-
-    // kGSSvgVersion_400_17
-    out->WriteInt32(DialogOptionsGuiX);
-    out->WriteInt32(DialogOptionsGuiY);
-    out->WriteInt32(DialogOptionsTextAlignment);
-    out->WriteInt32(DialogOptionsFont);
-    // kGSSvgVersion_400_24
-    out->WriteInt32(DialogOptionsZOrder);
-    out->WriteInt32(SpeechOverlayZOrder); // since kGSSvgVersion_400_33
-    uint32_t speech_ex_flags = (0x01 * AlwaysWaitForSpeechText);
-    out->WriteInt32(speech_ex_flags);
-    out->WriteInt32(0); // reserved
-
-    // kGSSvgVersion_400_26
-    out->WriteInt32(ScriptTimers.Running().size());
-    for (const auto &timer : ScriptTimers.Running())
-    {
-        out->WriteInt32(timer.first);
-        out->WriteInt32(timer.second);
-    }
-
-    // kGSSvgVersion_400_03
-    out->WriteFloat32(FaceDirectionRatio);
-    out->WriteInt32(ScreenShaderID); // used since kGSSvgVersion_400_18
-    out->WriteInt32(ScreenShaderHandle);
-    out->WriteInt32(CursorShaderID);
-    out->WriteInt32(CursorShaderHandle);
-    // reserve few more 32-bit values (for a total of 10)
-    out->WriteByteCount(0, sizeof(int32_t) * 5);
 }

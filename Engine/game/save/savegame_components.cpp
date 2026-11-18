@@ -11,6 +11,13 @@
 // https://opensource.org/license/artistic-2-0/
 //
 //=============================================================================
+//
+// The legacy save format: the reader of the components that the engines before the save revisions wrote
+// (SavegameVersion, PLAN.md 5.12), and the writers of the components whose data a block of the revisions still carries
+// (savegame_blocks.cpp; SavegameComponents::FindCarriedComponent). The reader never gains a field; a carried writer
+// leaves when its block becomes one of records.
+//
+//=============================================================================
 #include "game/save/savegame_components.h"
 
 #include <algorithm>
@@ -61,14 +68,12 @@
 #include "gui/guimain.h"
 #include "gui/guislider.h"
 #include "gui/guitextbox.h"
-#include "main/game_run.h"
 #include "media/audio/audio_system.h"
 #include "platform/base/engine_services.h"
 #include "plugin/plugin_engine.h"
 #include "script/cc_common.h"
 #include "script/dynobj/dynobj_manager.h"
 #include "util/common.h"
-#include "util/deflatestream.h"
 #include "util/geometry.h"
 #include "util/memory_compat.h"
 #include "util/string_utils.h"
@@ -220,68 +225,6 @@ void ReadCharacterDef(Character &ch, Stream *in, CharacterLegacyFields &old_fiel
     }
 }
 
-void WriteCharacterDef(const Character &ch, Stream *out)
-{
-    out->WriteInt32(ch.NormalView);
-    out->WriteInt32(ch.SpeechView);
-    out->WriteInt32(ch.View);
-    out->WriteInt32(ch.Room);
-    out->WriteInt32(ch.PreviousRoom);
-    out->WriteInt32(ch.X);
-    out->WriteInt32(ch.Y);
-    out->WriteInt32(ch.AnimWait);
-    out->WriteInt32(ch.Flags);
-    out->WriteInt16(0); // legacy following
-    out->WriteInt16(0); // legacy followinfo
-    out->WriteInt32(ch.IdleView);
-    out->WriteInt16(ch.IdleDelay);
-    out->WriteInt16(ch.IdleTimeLeft);
-    out->WriteInt16(ch.Opacity);
-    out->WriteInt16(ch.Baseline);
-    out->WriteInt32(ch.ActiveInventory);
-    out->WriteInt32(ch.SpeechColor);
-    out->WriteInt32(ch.ThinkView);
-    out->WriteInt16(ch.BlinkView);
-    out->WriteInt16(ch.BlinkInterval);
-    out->WriteInt16(ch.BlinkTimer);
-    out->WriteInt16(ch.BlinkFrame);
-    out->WriteInt16(ch.WalkSpeedY);
-    out->WriteInt16(0); // legacy view offset y
-    out->WriteInt32(ch.Z);
-    out->WriteInt32(ch.WalkWait);
-    out->WriteInt16(ch.SpeechAnimationDelay);
-    out->WriteInt16(ch.IdleAnimationDelay);
-    out->WriteInt16(ch.BlockingWidth);
-    out->WriteInt16(ch.BlockingHeight);
-    out->WriteInt32(ch.ID);
-    out->WriteInt16(0); // old view offset x
-    out->WriteInt16(ch.WalkWaitCounter);
-    out->WriteInt16(ch.Loop);
-    out->WriteInt16(ch.Frame);
-    out->WriteInt16(ch.MoveListID);
-    out->WriteInt16(0); // legacy animating
-    out->WriteInt16(ch.WalkSpeedX);
-    out->WriteInt16(ch.AnimationDelay);
-    // new inv item quantity format since kCharSvgVersion_400_33;
-    // written in the order of item IDs, so that the same inventory always gives the same bytes
-    std::vector<std::pair<int, int>> items(ch.InventoryQuantity.begin(), ch.InventoryQuantity.end());
-    std::sort(items.begin(), items.end());
-    out->WriteInt32(items.size());
-    for (const auto &iq : items)
-    {
-        out->WriteInt32(iq.first);
-        out->WriteInt32(iq.second);
-    }
-    out->WriteInt16(0); // actx__
-    out->WriteInt16(0); // acty__
-
-    StrUtil::WriteString(ch.Name, out); // kCharSvgVersion_400_03
-    out->WriteInt8(0);                  // [OBSOLETE], old enabled + visible flag
-    // kCharSvgVersion_400_26
-    out->WriteInt16(ch.BlockingX);
-    out->WriteInt16(ch.BlockingY);
-}
-
 void ReadInventoryItemDef(InventoryItem &item, Stream *in, InvitemSvgVersion svg_ver)
 {
     item.Name = StrUtil::ReadString(in);
@@ -312,21 +255,6 @@ void ReadInventoryItemDef(InventoryItem &item, Stream *in, InvitemSvgVersion svg
     }
 }
 
-void WriteInventoryItemDef(const InventoryItem &item, Stream *out)
-{
-    StrUtil::WriteString(item.Name, out);
-    out->WriteInt32(item.Sprite);
-    out->WriteInt32(item.CursorSprite);
-    // kInvitemSvgVersion_36304
-    out->WriteInt16(item.CursorHotspotX);
-    out->WriteInt16(item.CursorHotspotY);
-    // kInvitemSvgVersion_36314
-    out->WriteInt32(item.CursorHotspotAlignment);
-    out->WriteInt32(0); // reserved
-    out->WriteInt32(0);
-    out->WriteInt32(0);
-}
-
 void ReadMouseCursor(MouseCursor &cursor, Stream *in)
 {
     cursor.Sprite = in->ReadInt32();
@@ -335,16 +263,6 @@ void ReadMouseCursor(MouseCursor &cursor, Stream *in)
     cursor.View = static_cast<int16_t>(in->ReadInt32());
     cursor.Flags = static_cast<int8_t>(in->ReadInt32());
     cursor.AnimationDelay = in->ReadInt32();
-}
-
-void WriteMouseCursor(const MouseCursor &cursor, Stream *out)
-{
-    out->WriteInt32(cursor.Sprite);
-    out->WriteInt32(cursor.HotspotX);
-    out->WriteInt32(cursor.HotspotY);
-    out->WriteInt32(cursor.View);
-    out->WriteInt32(cursor.Flags);
-    out->WriteInt32(cursor.AnimationDelay);
 }
 
 // A save holds an option's text only while the script has changed it (DFLG_TEXTSET, Dialog.SetOptionText); without the
@@ -393,29 +311,10 @@ void ReadDialogTopic(Dialog &topic, const DialogDef *def, Stream *in, DialogTopi
     }
 }
 
-void WriteDialogTopic(const Dialog &topic, Stream *out)
-{
-    out->WriteInt32(topic.Options.size());
-    for (auto &opt : topic.Options)
-    {
-        if ((opt.Flags & DFLG_TEXTSET) != 0)
-            StrUtil::WriteString(opt.Text, out);
-        else
-            StrUtil::WriteString(nullptr, 0, out);
-        out->WriteInt32(opt.Flags);
-    }
-}
-
 void ReadAudioClipType(AudioClipType &type, Stream *in)
 {
     type.VolumeReductionWhileSpeechPlaying = in->ReadInt32();
     type.CrossfadeSpeed = in->ReadInt32();
-}
-
-void WriteAudioClipType(const AudioClipType &type, Stream *out)
-{
-    out->WriteInt32(type.VolumeReductionWhileSpeechPlaying);
-    out->WriteInt32(type.CrossfadeSpeed);
 }
 
 void ReadGameSetupStruct(Game &setup, Stream *in, GameStateSvgVersion svg_ver)
@@ -449,24 +348,6 @@ void ReadGameSetupStruct(Game &setup, Stream *in, GameStateSvgVersion svg_ver)
     }
 }
 
-void WriteGameSetupStruct(const Game &setup, Stream *out)
-{
-    // the game's live options and values
-    out->WriteArrayOfInt32(setup.Options, OPT_HIGHESTOPTION_321 + 1);
-    out->WriteInt32(setup.Options[OPT_LIPSYNCTEXT]);
-    out->WriteInt32(setup.PlayerCharacterID);
-    out->WriteInt32(setup.DialogBulletSprite);
-    out->WriteInt16(0); // [DEPRECATED] uint16 value of a inv cursor hotdot color
-    out->WriteInt16(0); // [DEPRECATED] uint16 value of a inv cursor hot cross color
-    out->WriteInt32(setup.InventoryCursorHotspotSprite);
-    out->WriteInt32(setup.DefaultLipSyncFrame);
-    // kGSSvgVersion_400_27
-    out->WriteInt32(setup.InventoryCursorHotspotColor);
-    out->WriteInt32(setup.InventoryCursorHotspotCrossColor);
-    out->WriteInt32(0);
-    out->WriteInt32(0);
-}
-
 } // namespace
 
 namespace AGS
@@ -479,78 +360,13 @@ namespace SavegameComponents
 
 //-----------------------------------------------------------------------------
 //
-// Helper functions: component tags and game content assertions.
+// Helper functions of the legacy reader only; the tags and the content assertions that the blocks use too are in
+// savegame_blocks.cpp (savegame_internal.h).
 //
 //-----------------------------------------------------------------------------
 
 // Tag used to mark the beginning of a save component list
 const String ComponentListTag = "Components";
-
-// Writes a opening or closing tag for a save component
-void WriteFormatTag(Stream *out, const String &tag, bool open = true)
-{
-    String full_tag = String::FromFormat(open ? "<%s>" : "</%s>", tag.GetCStr());
-    out->Write(full_tag.GetCStr(), full_tag.GetLength());
-}
-
-// Reads a opening or closing save component tag and asserts its format
-bool ReadFormatTag(Stream *in, String &tag, bool open = true)
-{
-    if (in->ReadByte() != '<')
-        return false;
-    if (!open && in->ReadByte() != '/')
-        return false;
-    tag.Empty();
-    while (!in->EOS())
-    {
-        char c = in->ReadByte();
-        if (c == '>')
-            return true;
-        tag.AppendChar(c);
-    }
-    return false; // reached EOS before closing symbol
-}
-
-// Reads a component tag and asserts that it matches expected name
-bool AssertFormatTag(Stream *in, const String &tag, bool open = true)
-{
-    String read_tag;
-    if (!ReadFormatTag(in, read_tag, open))
-        return false;
-    return read_tag.Compare(tag) == 0;
-}
-
-// Reads a component tag and asserts that it matches expected name; formats error message on failure
-bool AssertFormatTagStrict(Stream *in, HSaveError &err, const String &tag, const String &info, bool open = true)
-{
-    String read_tag;
-    if (!ReadFormatTag(in, read_tag, open) || read_tag.Compare(tag) != 0)
-    {
-        err = new SavegameError(kSvgErr_InconsistentFormat,
-                                info.IsEmpty()
-                                    ? String::FromFormat("Mismatching tag: %s.", tag.GetCStr())
-                                    : String::FromFormat("Mismatching tag: %s (%s).", tag.GetCStr(), info.GetCStr()));
-        return false;
-    }
-    return true;
-}
-
-inline bool AssertFormatTagStrict(Stream *in, HSaveError &err, const String &tag, bool open = true)
-{
-    return AssertFormatTagStrict(in, err, tag, String(), open);
-}
-
-// Asserts that the read data count does not exceed engine capabilities
-inline bool AssertCompatLimit(HSaveError &err, int count, int max_count, const char *content_name)
-{
-    if (count > max_count)
-    {
-        err = new SavegameError(kSvgErr_IncompatibleEngine, "Incompatible number of %s (count: %d, max: %d).",
-                                content_name, count, max_count);
-        return false;
-    }
-    return true;
-}
 
 // Asserts that the read data range does not exceed engine capabilities
 inline bool AssertCompatRange(HSaveError &err, int value, int min_value, int max_value, const char *content_name)
@@ -562,33 +378,6 @@ inline bool AssertCompatRange(HSaveError &err, int value, int min_value, int max
                                 min_value, max_value);
         return false;
     }
-    return true;
-}
-
-// Handles save-game mismatch; chosen action depends on SaveRestorationFlags
-inline bool HandleGameContentMismatch(HSaveError &err, const uint32_t new_val, const uint32_t original_val,
-                                      const String &error_text, SaveRestoreResult &result)
-{
-    SaveRestorationFlags &restore_flags = result.RestoreFlags;
-    if (((new_val > original_val) && (restore_flags & kSaveRestore_AllowMismatchExtra) == 0) ||
-        ((new_val < original_val) && (restore_flags & kSaveRestore_AllowMismatchLess) == 0))
-    {
-        err = new SavegameError(kSvgErr_GameContentAssertion, error_text);
-        return false; // numbers mismatch, and not allowed to, fail
-    }
-
-    if (result.FirstMismatchError.IsEmpty())
-        result.FirstMismatchError = error_text;
-    Debug::Printf(kDbgMsg_Warn, "Restored save mismatches game: %s", error_text.GetCStr());
-
-    // The save is read into a new game (ReadSaveIntoGame): an entity that the save lacks keeps its starting state; a
-    // script module that the save does not hold, or the tail of one that the save holds shorter, keeps the running
-    // game's data (the user's decision, 2026-11-18; before PLAN.md 5.11 step 2 such a save went through the reload of
-    // the game file, which gave that data its compiled values)
-    if (new_val > original_val)
-        restore_flags = (SaveRestorationFlags)(restore_flags | kSaveRestore_ExtraDataInSave);
-    else
-        restore_flags = (SaveRestorationFlags)(restore_flags | kSaveRestore_MissingDataInSave);
     return true;
 }
 
@@ -610,69 +399,11 @@ inline bool HandleMissingGameComponent(HSaveError &err, const char *content_name
     return HandleGameContentMismatch(err, 0, 1, error_text, result);
 }
 
-// Tests a match between game's and save's data count, handles mismatch using SaveRestorationFlags
-inline bool AssertGameContent(HSaveError &err, const uint32_t new_val, const uint32_t original_val,
-                              const char *content_name, SaveRestoreResult &result, uint32_t &record_count)
-{
-    record_count = new_val;
-    if (new_val == original_val)
-        return true; // numbers match, success
-
-    const String error_text =
-        String::FromFormat("Mismatching number of %s (game: %u, save: %u).", content_name, original_val, new_val);
-    return HandleGameContentMismatch(err, new_val, original_val, error_text, result);
-}
-
-// Tests a match between game's and save's data count, uses default mismatch handling (always error)
-inline bool AssertGameContent(HSaveError &err, const uint32_t new_val, const uint32_t original_val,
-                              const char *content_name)
-{
-    SaveRestoreResult dummy_result;
-    uint32_t dummy_count;
-    return AssertGameContent(err, new_val, original_val, content_name, dummy_result, dummy_count);
-}
-
-// Tests a match between game's and save's data count, handles mismatch using SaveRestorationFlags
-inline bool AssertGameObjectContent(HSaveError &err, const uint32_t new_val, const uint32_t original_val,
-                                    const char *content_name, const char *obj_type, const uint32_t obj_id,
-                                    SaveRestoreResult &result, uint32_t &record_count)
-{
-    record_count = new_val;
-    if (new_val == original_val)
-        return true; // numbers match, success
-
-    const String error_text = String::FromFormat("Mismatching number of %s, %s #%u (game: %u, save: %u).", content_name,
-                                                 obj_type, obj_id, original_val, new_val);
-    return HandleGameContentMismatch(err, new_val, original_val, error_text, result);
-}
-
-// Tests a match between game's and save's data count, handles mismatch using SaveRestorationFlags
-inline bool AssertGameObjectContent2(HSaveError &err, const uint32_t new_val, const uint32_t original_val,
-                                     const char *content_name, const char *obj1_type, const uint32_t obj1_id,
-                                     const char *obj2_type, const uint32_t obj2_id, SaveRestoreResult &result,
-                                     uint32_t &record_count)
-{
-    record_count = new_val;
-    if (new_val == original_val)
-        return true; // numbers match, success
-
-    const String error_text =
-        String::FromFormat("Mismatching number of %s, %s #%u, %s #%u (game: %u, save: %u).", content_name, obj1_type,
-                           obj1_id, obj2_type, obj2_id, original_val, new_val);
-    return HandleGameContentMismatch(err, new_val, original_val, error_text, result);
-}
-
 //-----------------------------------------------------------------------------
 //
 // Save components writers and readers.
 //
 //-----------------------------------------------------------------------------
-
-HSaveError WriteGameInfo(Stream *out)
-{
-    StrUtil::WriteStringMap(Game::Current().Def().GameInfo, out);
-    return HSaveError::None();
-}
 
 HSaveError ReadGameInfo(Stream *in, int32_t cmp_ver, soff_t cmp_size, const PreservedParams & /*pp*/,
                         RestoredData &r_data)
@@ -687,91 +418,6 @@ HSaveError PrescanGameInfo(Stream *in, int32_t cmp_ver, soff_t cmp_size, const P
                            RestoredData &r_data)
 {
     StrUtil::ReadStringMap(r_data.DataCounts.GameInfo, in);
-    return HSaveError::None();
-}
-
-void WriteCameraState(const Camera &cam, Stream *out)
-{
-    int flags = 0;
-    if (cam.IsLocked())
-        flags |= kSvgCamPosLocked;
-    out->WriteInt32(flags);
-    const Rect &rc = cam.GetRect();
-    out->WriteInt32(rc.Left);
-    out->WriteInt32(rc.Top);
-    out->WriteInt32(rc.GetWidth());
-    out->WriteInt32(rc.GetHeight());
-    // kGSSvgVersion_400_18
-    out->WriteInt32(cam.GetShaderID());
-    out->WriteInt32(cam.GetShaderHandle());
-    out->WriteFloat32(cam.GetRotation());
-    out->WriteInt32(0); // reserved
-    // kGSSvgVersion_400_29
-    const auto &pivot = cam.GetPivot();
-    const auto &pivot_off = cam.GetPivotOffset();
-    out->WriteFloat32(pivot.X);
-    out->WriteFloat32(pivot.Y);
-    out->WriteInt32(pivot_off.X);
-    out->WriteInt32(pivot_off.Y);
-}
-
-void WriteViewportState(const Viewport &view, Stream *out)
-{
-    int flags = 0;
-    if (view.IsVisible())
-        flags |= kSvgViewportVisible;
-    out->WriteInt32(flags);
-    const Rect &rc = view.GetRect();
-    out->WriteInt32(rc.Left);
-    out->WriteInt32(rc.Top);
-    out->WriteInt32(rc.GetWidth());
-    out->WriteInt32(rc.GetHeight());
-    out->WriteInt32(view.GetZOrder());
-    auto cam = view.GetCamera();
-    if (cam)
-        out->WriteInt32(cam->GetID());
-    else
-        out->WriteInt32(-1);
-    // kGSSvgVersion_400_18
-    out->WriteInt32(view.GetShaderID());
-    out->WriteInt32(view.GetShaderHandle());
-    out->WriteInt32(0); // reserved
-    out->WriteInt32(0);
-}
-
-HSaveError WriteGameState(Stream *out)
-{
-    Game &game = Game::Current();
-    // Game base
-    WriteGameSetupStruct(game, out);
-    // Game palette
-    // TODO: probably no need to save this for hi/true-res game
-    out->WriteArray(game.Palette, sizeof(RGB), 256);
-
-    // Game state
-    game.Play.WriteForSavegame(out);
-    // Other dynamic values
-    out->WriteInt32(game.FramesPerSecond);
-    out->WriteInt32(get_loop_counter());
-    out->WriteInt32(game.IfacePopped);
-    out->WriteInt32(game.Paused);
-    // Mouse cursor
-    out->WriteInt32(game.Cursor.Mode);
-    out->WriteInt32(game.Cursor.Look);
-    out->WriteInt32(game.MouseOnIface);
-
-    // Viewports and cameras
-    int viewcam_flags = 0;
-    if (game.Viewports.IsAutoRoomViewport())
-        viewcam_flags |= kSvgGameAutoRoomView;
-    out->WriteInt32(viewcam_flags);
-    out->WriteInt32(game.Viewports.GetRoomCameraCount());
-    for (int i = 0; i < game.Viewports.GetRoomCameraCount(); ++i)
-        WriteCameraState(*game.Viewports.GetRoomCamera(i), out);
-    out->WriteInt32(game.Viewports.GetRoomViewportCount());
-    for (int i = 0; i < game.Viewports.GetRoomViewportCount(); ++i)
-        WriteViewportState(*game.Viewports.GetRoomViewport(i), out);
-
     return HSaveError::None();
 }
 
@@ -884,84 +530,6 @@ enum AudioSvgVersion
     kAudioSvgVersion_36303 = 3060303, // explicit audio type
 };
 
-HSaveError WriteAudio(Stream *out)
-{
-    Game &game = Game::Current();
-    // Game content assertion
-    out->WriteInt32(game.AudioClipTypes.size());
-    out->WriteInt8(TOTAL_AUDIO_CHANNELS);
-    out->WriteInt8(game.GameChannelCount);
-    out->WriteInt16(0); // reserved 2 bytes (remains of int32)
-    // Audio types
-    for (size_t i = 0; i < game.AudioClipTypes.size(); ++i)
-    {
-        WriteAudioClipType(game.AudioClipTypes[i], out);
-        out->WriteInt32(game.Play.DefaultAudioTypeVolumes[i]);
-    }
-
-    // Audio playbacks (from channels)
-    for (int i = 0; i < TOTAL_AUDIO_CHANNELS; i++)
-    {
-        auto *playback = AudioChans::GetChannelIfPlaying(i);
-        if (playback)
-        {
-            out->WriteInt32(playback->sourceClipID);
-            // kAudioSvgVersion_36215
-            StrUtil::WriteString(playback->fileName, out);
-            out->WriteInt8(playback->bundlingType);
-            //
-            out->WriteInt32(playback->get_pos());
-            out->WriteInt32(playback->priority);
-            out->WriteInt32(playback->repeat ? 1 : 0);
-            out->WriteInt32(playback->get_volume255());
-            out->WriteInt32(0); // was redundant data
-            out->WriteInt32(playback->get_volume100());
-            out->WriteInt32(playback->get_panning());
-            out->WriteInt32(playback->get_speed());
-            // since 3.5.0.26
-            out->WriteInt32(playback->xSource);
-            out->WriteInt32(playback->ySource);
-            out->WriteInt32(playback->maximumPossibleDistanceAway);
-            // since version kAudioSvgVersion_36130
-            int playback_flags = 0;
-            if (playback->is_paused())
-            {
-                playback_flags |= kSvgAudioPaused;
-            }
-            out->WriteInt32(playback_flags);
-            out->WriteInt32(playback->sourceClipType);
-            out->WriteInt32(0); // reserved
-            out->WriteInt32(0);
-        }
-        else
-        {
-            out->WriteInt32(-1); // no clip id
-            out->WriteInt32(0);  // empty string (fileName)
-            out->WriteInt8(kAudioBundle_Undefined);
-        }
-    }
-
-    // DEPRECATED: legacy crossfade params
-    out->WriteInt32(0);
-    out->WriteInt32(0);
-    out->WriteInt32(0);
-    out->WriteInt32(0);
-    out->WriteInt32(0); // DEPRECATED current_music_type
-
-    // Skip legacy Ambient sounds
-    // NOTE: six ints per game channel, kept in the save format and ignored when reading
-    for (int i = 0; i < game.GameChannelCount; ++i)
-    {
-        out->WriteInt32(0);
-        out->WriteInt32(0);
-        out->WriteInt32(0);
-        out->WriteInt32(0);
-        out->WriteInt32(0);
-        out->WriteInt32(0);
-    }
-    return HSaveError::None();
-}
-
 HSaveError ReadAudio(Stream *in, int32_t cmp_ver, soff_t cmp_size, const PreservedParams & /*pp*/, RestoredData &r_data)
 {
     Game &game = Game::Current();
@@ -1071,20 +639,6 @@ HSaveError PrescanAudio(Stream *in, int32_t /*cmp_ver*/, soff_t /*cmp_size*/, co
     return HSaveError::None();
 }
 
-HSaveError WriteCharacters(Stream *out)
-{
-    Game &game = Game::Current();
-    const GameDef &game_def = game.Def();
-    out->WriteInt32(game_def.CharacterCount);
-    for (int i = 0; i < game_def.CharacterCount; ++i)
-    {
-        WriteCharacterDef(game.Characters[i], out);
-        game.Characters[i].WriteToSavegame(out);
-        Properties::WriteValues(game.Characters[i].PropertyOverrides, out);
-    }
-    return HSaveError::None();
-}
-
 HSaveError ReadCharacters(Stream *in, int32_t cmp_ver, soff_t cmp_size, const PreservedParams & /*pp*/,
                           RestoredData &r_data)
 {
@@ -1144,19 +698,6 @@ HSaveError PrescanCharacters(Stream *in, int32_t /*cmp_ver*/, soff_t /*cmp_size*
     if (!AssertGameContent(err, characters_read, Game::Current().Def().CharacterCount, "Characters", r_data.Result,
                            r_data.DataCounts.Characters))
         return err;
-    return HSaveError::None();
-}
-
-HSaveError WriteDialogs(Stream *out)
-{
-    Game &game = Game::Current();
-    const GameDef &game_def = game.Def();
-    out->WriteInt32(game_def.DialogCount);
-    for (int i = 0; i < game_def.DialogCount; ++i)
-    {
-        WriteDialogTopic(game.Dialogs[i], out);
-        Properties::WriteValues(game.Dialogs[i].PropertyOverrides, out);
-    }
     return HSaveError::None();
 }
 
@@ -1498,19 +1039,6 @@ HSaveError PrescanGUI(Stream *in, int32_t cmp_ver, soff_t /*cmp_size*/, const Pr
     return HSaveError::None();
 }
 
-HSaveError WriteInventory(Stream *out)
-{
-    Game &game = Game::Current();
-    const GameDef &game_def = game.Def();
-    out->WriteInt32(game_def.InventoryItemCount);
-    for (int i = 0; i < game_def.InventoryItemCount; ++i)
-    {
-        WriteInventoryItemDef(game.InventoryItems[i], out);
-        Properties::WriteValues(game.InventoryItems[i].PropertyOverrides, out);
-    }
-    return HSaveError::None();
-}
-
 HSaveError ReadInventory(Stream *in, int32_t cmp_ver, soff_t cmp_size, const PreservedParams & /*pp*/,
                          RestoredData &r_data)
 {
@@ -1536,18 +1064,6 @@ HSaveError PrescanInventory(Stream *in, int32_t /*cmp_ver*/, soff_t /*cmp_size*/
     if (!AssertGameContent(err, invitems_read, Game::Current().Def().InventoryItemCount, "Inventory Items",
                            r_data.Result, r_data.DataCounts.InventoryItems))
         return err;
-    return HSaveError::None();
-}
-
-HSaveError WriteMouseCursors(Stream *out)
-{
-    Game &game = Game::Current();
-    const GameDef &game_def = game.Def();
-    out->WriteInt32(game_def.MouseCursorCount);
-    for (int i = 0; i < game_def.MouseCursorCount; ++i)
-    {
-        WriteMouseCursor(game.MouseCursors[i], out);
-    }
     return HSaveError::None();
 }
 
@@ -1584,39 +1100,6 @@ enum ViewSvgVersion
     kViewSvgVersion_4000018 = 4000018, // view frame offsets
     kViewSvgVersion_4000024 = 4000024, // view frame events
 };
-
-HSaveError WriteViews(Stream *out)
-{
-    Game &game = Game::Current();
-    const GameDef &game_def = game.Def();
-    out->WriteInt32(game_def.ViewCount);
-    for (int view = 0; view < game_def.ViewCount; ++view)
-    {
-        out->WriteInt32(game.Views[view].LoopCount);
-        for (int loop = 0; loop < game.Views[view].LoopCount; ++loop)
-        {
-            out->WriteInt32(game.Views[view].Loops[loop].FrameCount);
-            for (int frame = 0; frame < game.Views[view].Loops[loop].FrameCount; ++frame)
-            {
-                auto &vf = game.Views[view].Loops[loop].Frames[frame];
-                out->WriteInt32(vf.LinkedAudio);
-                out->WriteInt32(vf.Sprite);
-                // ---- kViewSvgVersion_4000018
-                out->WriteInt32(vf.Flags);
-                out->WriteInt16(vf.Delay);
-                out->WriteInt16(vf.OffsetX);
-                out->WriteInt16(vf.OffsetY);
-            }
-
-            // ---- kViewSvgVersion_4000024
-            for (int frame = 0; frame < game.Views[view].Loops[loop].FrameCount; ++frame)
-            {
-                StrUtil::WriteCStr(game.Views[view].Loops[loop].Frames[frame].EventName, out);
-            }
-        }
-    }
-    return HSaveError::None();
-}
 
 HSaveError ReadViews(Stream *in, int32_t cmp_ver, soff_t /*cmp_size*/, const PreservedParams & /*pp*/,
                      RestoredData &r_data)
@@ -2430,9 +1913,11 @@ enum ManagedPoolSavegameVersion
 struct ComponentHandler
 {
     String Name;                // internal component's ID
-    int32_t Version;            // current version to write and the highest supported version
+    int32_t Version;            // the last version: the highest one the reader takes, the one a carried writer writes
     int32_t LowestVersion;      // lowest supported version that the engine can read
     SaveCmpSelection Selection; // flag mask corresponding to this component
+    // The writer of a component whose data a block carries (FindCarriedComponent); null for one that the blocks hold
+    // as records
     HSaveError (*Serialize)(Stream *);
     HSaveError (*Unserialize)(Stream *, int32_t cmp_ver, soff_t cmp_size, const PreservedParams &, RestoredData &);
     HSaveError (*Prescan)(Stream *, int32_t cmp_ver, soff_t cmp_size, const PreservedParams &, RestoredData &);
@@ -2445,20 +1930,19 @@ ComponentHandler ComponentHandlers[] = {
     // The lowest version is the one written by the first 4.0 format (kSvgVersion_400) or a later one.
     {"Game Info", 0, 0,
      kSaveCmp_GameState, // consider this is a part of game state
-     WriteGameInfo, ReadGameInfo, PrescanGameInfo},
-    {"Game State", kGSSvgVersion_Current, kGSSvgVersion_400, kSaveCmp_GameState, WriteGameState, ReadGameState,
-     nullptr},
-    {"Audio", kAudioSvgVersion_36303, kAudioSvgVersion_36009, kSaveCmp_Audio, WriteAudio, ReadAudio, PrescanAudio},
-    {"Characters", kCharSvgVersion_Current, kCharSvgVersion_400, kSaveCmp_Characters, WriteCharacters, ReadCharacters,
+     nullptr, ReadGameInfo, PrescanGameInfo},
+    {"Game State", kGSSvgVersion_Current, kGSSvgVersion_400, kSaveCmp_GameState, nullptr, ReadGameState, nullptr},
+    {"Audio", kAudioSvgVersion_36303, kAudioSvgVersion_36009, kSaveCmp_Audio, nullptr, ReadAudio, PrescanAudio},
+    {"Characters", kCharSvgVersion_Current, kCharSvgVersion_400, kSaveCmp_Characters, nullptr, ReadCharacters,
      PrescanCharacters},
-    {"Dialogs", kDialogTopicSvgVer_40026, kDialogTopicSvgVer_Initial, kSaveCmp_Dialogs, WriteDialogs, ReadDialogs,
+    {"Dialogs", kDialogTopicSvgVer_40026, kDialogTopicSvgVer_Initial, kSaveCmp_Dialogs, nullptr, ReadDialogs,
      PrescanDialogs},
     {"GUI", kGuiSvgVersion_Current, kGuiSvgVersion_400, kSaveCmp_GUI, WriteGUI, ReadGUI, PrescanGUI},
-    {"Inventory Items", kInvitemSvgVersion_Current, kInvitemSvgVersion_Initial, kSaveCmp_InvItems, WriteInventory,
+    {"Inventory Items", kInvitemSvgVersion_Current, kInvitemSvgVersion_Initial, kSaveCmp_InvItems, nullptr,
      ReadInventory, PrescanInventory},
-    {"Mouse Cursors", kCursorSvgVersion_36016, kCursorSvgVersion_36016, kSaveCmp_Cursors, WriteMouseCursors,
-     ReadMouseCursors, PrescanMouseCursors},
-    {"Views", kViewSvgVersion_4000024, kViewSvgVersion_Initial, kSaveCmp_Views, WriteViews, ReadViews, PrescanViews},
+    {"Mouse Cursors", kCursorSvgVersion_36016, kCursorSvgVersion_36016, kSaveCmp_Cursors, nullptr, ReadMouseCursors,
+     PrescanMouseCursors},
+    {"Views", kViewSvgVersion_4000024, kViewSvgVersion_Initial, kSaveCmp_Views, nullptr, ReadViews, PrescanViews},
     {"Dynamic Sprites", 0, 0, kSaveCmp_DynamicSprites, WriteDynamicSprites, ReadDynamicSprites, nullptr},
     // Alternate "Dynamic Sprites" handler in case only object-owned sprites are serialized
     {"Dynamic Sprites", 0, 0, kSaveCmp_ObjectSprites, WriteObjectSprites, ReadObjectSprites, nullptr},
@@ -2602,50 +2086,23 @@ HSaveError ReadComponent(Stream *in, SvgCmpReadHelper &hlp, ComponentInfo &info)
             return new SavegameError(kSvgErr_UnsupportedComponentVersion, "Saved version: %d, supported: %d - %d",
                                      info.Version, handler->LowestVersion, handler->Version);
 
-        if ((info.Flags & kSvgCmp_Deflate) != 0)
-        {
-            auto deflate_s = std::make_unique<DeflateStream>(in->ReleaseStreamBase(), info.DataOffset,
-                                                             info.DataOffset + info.DataSize);
-            auto deflate_in = std::make_unique<Stream>(std::move(deflate_s));
-
-            HSaveError err = pfn_read(deflate_in.get(), info.Version, info.UncompressedDataSize, hlp.PP, hlp.RData);
-            if (!err)
-                return err;
-
-            if (prescan)
-                deflate_in->Seek(info.UncompressedDataSize, kSeekBegin);
-
-            // FIXME: this is very ugly, maybe may be fixed by changing stream base storage to shared ptr?
-            deflate_s.reset(dynamic_cast<DeflateStream *>(deflate_in->ReleaseStreamBase().release()));
-            uint32_t uncomp_data_sz = deflate_s->GetProcessedInput();
-            if (uncomp_data_sz != info.UncompressedDataSize)
-                return new SavegameError(kSvgErr_ComponentUncompressedSizeMismatch, "Expected: %u, actual: %u",
-                                         info.UncompressedDataSize, uncomp_data_sz);
-            // TODO: test checksum too?
-
-            in->AttachStreamBase(deflate_s->ReleaseStreamBase());
-        }
-        else
-        {
-            HSaveError err = pfn_read(in, info.Version, info.DataSize, hlp.PP, hlp.RData);
-            if (!err)
-                return err;
-
-            if (prescan)
-                in->Seek(info.DataOffset + info.DataSize, kSeekBegin);
-        }
+        HSaveError err = ReadFramedData(in, info.DataOffset, info.DataSize, info.UncompressedDataSize,
+                                        (info.Flags & kSvgCmp_Deflate) != 0, prescan, [&](Stream *data, soff_t size)
+                                        { return pfn_read(data, info.Version, size, hlp.PP, hlp.RData); });
+        if (!err)
+            return err;
     }
     // Else, skip the data
     else
     {
         in->Seek(info.DataSize);
+        // Test that we have reached an expected position in stream
+        if (in->GetPosition() - info.DataOffset != info.DataSize)
+            return new SavegameError(kSvgErr_ComponentSizeMismatch, "Expected: %jd, actual: %jd",
+                                     static_cast<intmax_t>(info.DataSize),
+                                     static_cast<intmax_t>(in->GetPosition() - info.DataOffset));
     }
 
-    // Test that we have reached an expected position in stream
-    if (in->GetPosition() - info.DataOffset != info.DataSize)
-        return new SavegameError(kSvgErr_ComponentSizeMismatch, "Expected: %jd, actual: %jd",
-                                 static_cast<intmax_t>(info.DataSize),
-                                 static_cast<intmax_t>(in->GetPosition() - info.DataOffset));
     if (!AssertFormatTag(in, info.Name, false))
         return new SavegameError(kSvgErr_ComponentClosingTagFormat);
     return HSaveError::None();
@@ -2697,86 +2154,22 @@ HSaveError PrescanAll(Stream *in, SavegameVersion svg_version, SaveCmpSelection 
     return ReadAllImpl(in, svg_version, select_cmp, pp, r_data);
 }
 
-HSaveError WriteComponent(Stream *out, ComponentHandler &handler, bool compress)
+CarriedComponent FindCarriedComponent(const String &name, SaveCmpSelection selection)
 {
-    uint32_t flags = kSvgCmp_Deflate * compress;
-
-    WriteFormatTag(out, handler.Name, true);
-    soff_t header_pos = out->GetPosition();
-    out->WriteInt32(0);     // header size placeholder
-    out->WriteInt32(flags); // flags
-    out->WriteInt32(handler.Version);
-    soff_t data_sz_pos = out->GetPosition();
-    out->WriteInt32(0); // component size placeholder
-    out->WriteInt32(0); // uncompressed size
-    out->WriteInt32(0); // checksum
-
-    soff_t data_begin_pos = out->GetPosition();
-
-#if (DEBUG_SAVECOMPONENTS)
-    Debug::Printf("Save: WriteComponent: %s: data begins at: %lld", handler.Name.GetCStr(), data_begin_pos);
-#endif
-
-    uint32_t uncomp_data_sz = 0u;
-    if (compress)
+    CarriedComponent carried;
+    for (int i = 0; !ComponentHandlers[i].Name.IsEmpty(); ++i)
     {
-        auto deflate_s = std::make_unique<DeflateStream>(out->ReleaseStreamBase(), kStream_Write);
-        auto deflate_out = std::make_unique<Stream>(std::move(deflate_s));
-        HSaveError err = handler.Serialize(deflate_out.get());
-        if (!err)
-            return err;
-
-        // FIXME: this is very ugly, maybe may be fixed by changing stream base storage to shared ptr?
-        deflate_s.reset(dynamic_cast<DeflateStream *>(deflate_out->ReleaseStreamBase().release()));
-        deflate_s->Finalize();
-        uncomp_data_sz = deflate_s->GetProcessedInput();
-        out->AttachStreamBase(deflate_s->ReleaseStreamBase());
-    }
-    else
-    {
-        HSaveError err = handler.Serialize(out);
-        if (!err)
-            return err;
-    }
-
-    soff_t data_end_pos = out->GetPosition();
-
-#if (DEBUG_SAVECOMPONENTS)
-    Debug::Printf("Save: WriteComponent: %s: data ends at: %lld", handler.Name.GetCStr(), data_end_pos);
-    Debug::Printf("Save: WriteComponent: %s: data size: %u", handler.Name.GetCStr(),
-                  static_cast<uint32_t>(data_end_pos - data_begin_pos));
-    Debug::Printf("Save: WriteComponent: %s: uncompressed size: %u", handler.Name.GetCStr(),
-                  static_cast<uint32_t>(compress ? uncomp_data_sz : (data_end_pos - data_begin_pos)));
-#endif
-
-    out->Seek(header_pos, kSeekBegin);
-    out->WriteInt32(data_begin_pos - header_pos);
-    out->Seek(data_sz_pos, kSeekBegin);
-    out->WriteInt32(data_end_pos - data_begin_pos);                               // size of serialized component data
-    out->WriteInt32(compress ? uncomp_data_sz : (data_end_pos - data_begin_pos)); // uncompressed size
-    out->WriteInt32(0); // checksum: never computed, ReadComponent does not check it
-    out->Seek(data_end_pos, kSeekBegin);
-    WriteFormatTag(out, handler.Name, false);
-    return HSaveError::None();
-}
-
-HSaveError WriteAllCommon(Stream *out, SaveCmpSelection select_cmp, bool compress)
-{
-    WriteFormatTag(out, ComponentListTag, true);
-    for (int type = 0; !ComponentHandlers[type].Name.IsEmpty(); ++type)
-    {
-        if ((ComponentHandlers[type].Selection & select_cmp) == 0)
-            continue; // skip this component
-
-        HSaveError err = WriteComponent(out, ComponentHandlers[type], compress);
-        if (!err)
+        const ComponentHandler &handler = ComponentHandlers[i];
+        if (handler.Name == name && handler.Selection == selection && handler.Serialize)
         {
-            return new SavegameError(err, kSvgErr_ComponentSerialization, "Component: (#%d) %s", type,
-                                     ComponentHandlers[type].Name.GetCStr());
+            carried.Write = handler.Serialize;
+            carried.Read = handler.Unserialize;
+            carried.Prescan = handler.Prescan;
+            carried.Version = handler.Version;
+            break;
         }
     }
-    WriteFormatTag(out, ComponentListTag, false);
-    return HSaveError::None();
+    return carried;
 }
 
 } // namespace SavegameComponents

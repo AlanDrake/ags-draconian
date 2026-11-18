@@ -134,7 +134,7 @@
     <AgsEngineObjDir>$(AgsSolutionsDir).obj\$(PlatformFolderName)\$(Configuration)\Engine.App\</AgsEngineObjDir>
     <!-- The snapshots the tests compare with, as an absolute path with forward slashes for a C string -->
     <AgsEngineTestDataDir>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\..\Engine\test\data').Replace('\', '/'))</AgsEngineTestDataDir>
-    <AgsEngineFullTestDefines>SCRIPT_EXPORTS_SNAPSHOT="$(AgsEngineTestDataDir)/script_exports.txt";RELEASE_EXPORTS_4_0_0_30="$(AgsEngineTestDataDir)/script_exports_4.0.0.30.txt";LEGACY_SAVE_DATA_DIR="$(AgsEngineTestDataDir)/legacy_save"</AgsEngineFullTestDefines>
+    <AgsEngineFullTestDefines>SCRIPT_EXPORTS_SNAPSHOT="$(AgsEngineTestDataDir)/script_exports.txt";RELEASE_EXPORTS_4_0_0_30="$(AgsEngineTestDataDir)/script_exports_4.0.0.30.txt";LEGACY_SAVE_DATA_DIR="$(AgsEngineTestDataDir)/legacy_save";SAVE_SCHEMA_SNAPSHOT="$(AgsEngineTestDataDir)/save_schema.txt"</AgsEngineFullTestDefines>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <LinkIncremental>true</LinkIncremental>

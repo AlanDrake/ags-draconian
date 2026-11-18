@@ -51,6 +51,7 @@ KNOWN = {
     # reference's, beside GameState's field table)
     ('Engine/game/game_state.cpp', 'Equal'),
     ('Engine/game/game_state.cpp', 'Alter'),
+    ('Engine/game/game_state.cpp', 'Shape'),
 }
 HUNK = re.compile(r'^@@ -\S+ \+(\d+)(?:,(\d+))? @@')
 # The first line of a function definition or declaration: at most one level of indentation

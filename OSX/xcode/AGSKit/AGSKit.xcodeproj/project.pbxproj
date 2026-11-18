@@ -110,7 +110,9 @@
 		20522A5F28E8F8DD00589E91 /* sys_events.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 20522A5C28E8F8DD00589E91 /* sys_events.cpp */; };
 		20522A6928E8F92100589E91 /* viewport.h in Headers */ = {isa = PBXBuildFile; fileRef = 20522A6428E8F92000589E91 /* viewport.h */; };
 		20522A6A28E8F92100589E91 /* savegame_components.h in Headers */ = {isa = PBXBuildFile; fileRef = 20522A6528E8F92000589E91 /* savegame_components.h */; };
+		5120B10C2E7A000300589E91 /* savegame_blocks.h in Headers */ = {isa = PBXBuildFile; fileRef = 5120B10C2E7A000100589E91 /* savegame_blocks.h */; };
 		20522A6B28E8F92100589E91 /* savegame_components.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 20522A6628E8F92000589E91 /* savegame_components.cpp */; };
+		5120B10C2E7A000400589E91 /* savegame_blocks.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5120B10C2E7A000200589E91 /* savegame_blocks.cpp */; };
 		20522A6C28E8F92100589E91 /* viewport.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 20522A6728E8F92000589E91 /* viewport.cpp */; };
 		20522A7328E8F94100589E91 /* gfxfilter_aaogl.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 20522A6E28E8F94000589E91 /* gfxfilter_aaogl.cpp */; };
 		20522A7428E8F94100589E91 /* gfxfilter_aaogl.h in Headers */ = {isa = PBXBuildFile; fileRef = 20522A6F28E8F94000589E91 /* gfxfilter_aaogl.h */; };
@@ -1041,7 +1043,9 @@
 		20522A5C28E8F8DD00589E91 /* sys_events.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = sys_events.cpp; sourceTree = "<group>"; };
 		20522A6428E8F92000589E91 /* viewport.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = viewport.h; sourceTree = "<group>"; };
 		20522A6528E8F92000589E91 /* savegame_components.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = savegame_components.h; sourceTree = "<group>"; };
+		5120B10C2E7A000100589E91 /* savegame_blocks.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = savegame_blocks.h; sourceTree = "<group>"; };
 		20522A6628E8F92000589E91 /* savegame_components.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = savegame_components.cpp; sourceTree = "<group>"; };
+		5120B10C2E7A000200589E91 /* savegame_blocks.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = savegame_blocks.cpp; sourceTree = "<group>"; };
 		20522A6728E8F92000589E91 /* viewport.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = viewport.cpp; sourceTree = "<group>"; };
 		20522A6E28E8F94000589E91 /* gfxfilter_aaogl.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = gfxfilter_aaogl.cpp; sourceTree = "<group>"; };
 		20522A6F28E8F94000589E91 /* gfxfilter_aaogl.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = gfxfilter_aaogl.h; sourceTree = "<group>"; };
@@ -1901,7 +1905,9 @@
 				52D12C1C1D61C0950077B784 /* savegame.cpp */,
 				52D12C1D1D61C0950077B784 /* savegame.h */,
 				20522A6628E8F92000589E91 /* savegame_components.cpp */,
+				5120B10C2E7A000200589E91 /* savegame_blocks.cpp */,
 				20522A6528E8F92000589E91 /* savegame_components.h */,
+				5120B10C2E7A000100589E91 /* savegame_blocks.h */,
 				52D12C1E1D61C0950077B784 /* savegame_internal.h */,
 			);
 			path = save;
@@ -4027,6 +4033,7 @@
 				526F27C21D3B5CC300EF4E1F /* gfxfilter_aad3d.h in Headers */,
 				526F22EA1D3B5C4900EF4E1F /* guiobject.h in Headers */,
 				20522A6A28E8F92100589E91 /* savegame_components.h in Headers */,
+				5120B10C2E7A000300589E91 /* savegame_blocks.h in Headers */,
 				20522A7628E8F94100589E91 /* ogl_headers.h in Headers */,
 				52F5D8551DA120D9006F8F4B /* plugininfo.h in Headers */,
 				20402A6C2A227C86001C7642 /* dynobj_manager.h in Headers */,
@@ -4347,6 +4354,7 @@
 				20E6837128F20BFD00B95C00 /* framing.c in Sources */,
 				526F26AC1D3B5CC300EF4E1F /* dialog_options_rendering.cpp in Sources */,
 				20522A6B28E8F92100589E91 /* savegame_components.cpp in Sources */,
+				5120B10C2E7A000400589E91 /* savegame_blocks.cpp in Sources */,
 				20522A6C28E8F92100589E91 /* viewport.cpp in Sources */,
 				526F28C21D3B5CC300EF4E1F /* exports.cpp in Sources */,
 				20E67D7728F1BDE000B95C00 /* dither.c in Sources */,

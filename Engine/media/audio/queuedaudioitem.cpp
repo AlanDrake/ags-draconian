@@ -47,11 +47,3 @@ void QueuedAudioItem::ReadFromSavegame(Stream *in)
     repeat = in->ReadBool();
     in->ReadInt32(); // reserved
 }
-
-void QueuedAudioItem::WriteToSavegame(Stream *out) const
-{
-    out->WriteInt16(audioClipIndex);
-    out->WriteInt16(priority);
-    out->WriteBool(repeat);
-    out->WriteInt32(0); // reserved
-}

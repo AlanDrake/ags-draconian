@@ -117,19 +117,14 @@ private:
 
 
 // Runtime game state, held by the game context as Game::Play (game/game_context.h).
-// ReadFromSavegame and WriteForSavegame keep the save layout of the fields below; it is not the order of the
-// fields here, and has gaps for removed fields, so it changes only with a new GameStateSvgVersion.
-// Not saved by them: DialogRequestResult, WaitSkippedBy, WaitSkippedByData, StandardGuiTextHeight,
-// SwapPortraitLastLastCharacter, IsSpeechInPostState, OverlayCount, CompleteOverlayID, TextOverlayID,
-// SpeechTextScriptHandle, SpeechPortraitScriptHandle, ShakeScreenOffsetY, LastNamedLocation, LocationNameSaveCursor,
-// GuiDrawOrder, GameErrorText, RBSwitches and IgnoreUserInputUntilTime: a restored game has a new game's values of
-// them, or computes them again (their rows in kGameStateFields, game_state.cpp).
-// The save layout also holds the player's gamma (EngineServices::GammaAdjustment), which a restore does not apply.
-// Saved by other save components: DefaultAudioTypeVolumes and the custom property vectors (GuiProperties,
-// GuiControlProperties).
-// The save layout also holds the room's ScriptFinished, AnimBackgroundDelay, BgFrame, BgFrameLocked,
-// WalkableAreasOn, EnteredAtX, EnteredAtY and EnteredEdge (game/world/room_context.h), at the places their
-// GameState fields had: ReadFromSavegame and WriteForSavegame read and write them in the current Room.
+// A save holds the fields whose rows in kGameStateFields (game_state.cpp) have the role Saved, as a record of the "Game
+// State" block (savegame_blocks.cpp), but DefaultAudioTypeVolumes, which the "Audio" block holds, and the custom
+// property vectors (GuiProperties, GuiControlProperties), which the "GUI" block holds. A restored game has a new game's
+// values of the others, or computes them again.
+// ReadFromSavegame reads the legacy save format, whose layout is not the order of the fields here and has gaps for
+// removed fields; it also holds the room's ScriptFinished, AnimBackgroundDelay, BgFrame, BgFrameLocked,
+// WalkableAreasOn, EnteredAtX, EnteredAtY and EnteredEdge (game/world/room_context.h), at the places their GameState
+// fields had, which it reads into the current Room, and the player's gamma, which it drops.
 struct GameState
 {
     // TODO: this is left purely to load older save version, revise later
@@ -436,12 +431,9 @@ struct GameState
     //
     // Serialization
     //
-    // Reads the state from a save, written by WriteForSavegame (or by an older save version, see the
-    // GameStateSvgVersion checks), with the room's fields that the layout holds into Room::Current().
-    // Skips the legacy fields that are no longer used. data_ver and r_data are not used.
+    // Reads the state from a save of the legacy format (see the GameStateSvgVersion checks), with the room's fields
+    // that the layout holds into Room::Current(). Skips the legacy fields that are no longer used. data_ver and r_data
+    // are not used.
     void ReadFromSavegame(AGS::Common::Stream *in, GameDataVersion data_ver, GameStateSvgVersion svg_ver,
                           AGS::Engine::RestoredData &r_data);
-    // Writes the state into a save, with the room's fields that the layout holds from Room::Current(); the
-    // fields that are not written are listed above the struct.
-    void WriteForSavegame(AGS::Common::Stream *out) const;
 };

@@ -285,7 +285,9 @@ enum class Mode : uint8_t
     On
 };
 
-// A struct with a saved member of every type that has a stored form, and a member of each other role
+// A struct with a saved member of every type that has a stored form, and a member of each other role. Its implicit
+// move may allocate (the maps), as any aggregate's that holds one.
+// NOLINTNEXTLINE(bugprone-exception-escape)
 struct Stored : Kind
 {
     int Number = 0;
@@ -960,7 +962,7 @@ TEST(FieldTable, AMapsValueWithATableAltersItsSavedFields)
 }
 
 // The character's definition: each row names its own member, and the operations reach every one but the two
-// event tables
+// event tables (the saved rows, and the script name, which the definition gives)
 TEST(FieldTable, CharacterDefHasARowPerField)
 {
     CharacterDef a;
@@ -968,6 +970,7 @@ TEST(FieldTable, CharacterDefHasARowPerField)
     EXPECT_TRUE(FieldsAreDistinct(a));
     EXPECT_EQ("", Lines(DiffFields(a, b)));
     AlterFields(b);
+    AlterFields(b, FieldRole::FromDefinition);
     EXPECT_EQ(CharacterDef::Fields().Count - 2, DiffFields(a, b).size()) << Lines(DiffFields(a, b));
     EXPECT_EQ(1, b.Baseline - a.Baseline);
     EXPECT_EQ(1, b.get_item_quantity(1));

@@ -421,6 +421,7 @@
     <ClCompile Include="..\..\Engine\game\render\viewport.cpp" />
     <ClCompile Include="..\..\Engine\game\render\viewport_script.cpp" />
     <ClCompile Include="..\..\Engine\game\save\savegame.cpp" />
+    <ClCompile Include="..\..\Engine\game\save\savegame_blocks.cpp" />
     <ClCompile Include="..\..\Engine\game\save\savegame_components.cpp" />
     <ClCompile Include="..\..\Engine\game\script.cpp" />
     <ClCompile Include="..\..\Engine\game\script_api\audio_channel_api.cpp" />
@@ -709,6 +710,7 @@
     <ClInclude Include="..\..\Engine\game\render\viewport_script.h" />
     <ClInclude Include="..\..\Engine\game\runtime_defines.h" />
     <ClInclude Include="..\..\Engine\game\save\savegame.h" />
+    <ClInclude Include="..\..\Engine\game\save\savegame_blocks.h" />
     <ClInclude Include="..\..\Engine\game\save\savegame_components.h" />
     <ClInclude Include="..\..\Engine\game\save\savegame_internal.h" />
     <ClInclude Include="..\..\Engine\game\script.h" />

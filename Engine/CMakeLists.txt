@@ -186,6 +186,8 @@ target_sources(engine
     game/runtime_defines.h
     game/save/savegame.cpp
     game/save/savegame.h
+    game/save/savegame_blocks.cpp
+    game/save/savegame_blocks.h
     game/save/savegame_components.cpp
     game/save/savegame_components.h
     game/save/savegame_internal.h
@@ -741,7 +743,8 @@ if(AGS_TESTS)
     target_compile_definitions(engine_full_test PRIVATE
         SCRIPT_EXPORTS_SNAPSHOT="${CMAKE_CURRENT_SOURCE_DIR}/test/data/script_exports.txt"
         RELEASE_EXPORTS_4_0_0_30="${CMAKE_CURRENT_SOURCE_DIR}/test/data/script_exports_4.0.0.30.txt"
-        LEGACY_SAVE_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/test/data/legacy_save")
+        LEGACY_SAVE_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/test/data/legacy_save"
+        SAVE_SCHEMA_SNAPSHOT="${CMAKE_CURRENT_SOURCE_DIR}/test/data/save_schema.txt")
     target_link_libraries(
         engine_full_test
         engine

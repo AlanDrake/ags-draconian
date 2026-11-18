@@ -44,7 +44,6 @@ Engine/game/save/savegame.cpp	Engine/main/engine.h
 Engine/game/save/savegame.cpp	Engine/main/game_run.h
 Engine/game/save/savegame.cpp	Engine/main/update.h
 Engine/game/save/savegame.cpp	Engine/plugin/plugin_engine.h
-Engine/game/save/savegame_components.cpp	Engine/main/game_run.h
 Engine/game/save/savegame_components.cpp	Engine/plugin/plugin_engine.h
 Engine/game/script.cpp	Engine/main/game_run.h
 Engine/game/script.cpp	Engine/plugin/plugin_engine.h

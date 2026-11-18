@@ -42,7 +42,7 @@
 #include "game/game.h"
 #include "game/game_context.h"
 #include "game/save/savegame.h"
-#include "game/save/savegame_components.h"
+#include "game/save/savegame_blocks.h"
 #include "game/save/savegame_internal.h"
 #include "game/view_def.h"
 #include "game/world/hotspot.h"
@@ -1023,14 +1023,14 @@ TEST_F(LoadedRoom, LoadedRoomStateHoldsRegionsAndWalkableAreas)
     std::vector<uint8_t> saved;
     {
         Stream out(std::make_unique<VectorStream>(saved, kStream_Write));
-        HSaveError err = SavegameComponents::WriteAllCommon(&out, kSaveCmp_ThisRoom, false);
+        HSaveError err = SavegameBlocks::WriteAll(&out, kSaveCmp_ThisRoom, false, 0u);
         ASSERT_TRUE(static_cast<bool>(err)) << err->FullMessage().GetCStr();
     }
     RestoredData r_data;
     {
         Stream in(std::make_unique<VectorStream>(saved));
         PreservedParams pp;
-        HSaveError err = SavegameComponents::ReadAll(&in, kSvgVersion_Current, kSaveCmp_ThisRoom, pp, r_data);
+        HSaveError err = SavegameBlocks::ReadAll(&in, kSaveRev_Current, kSaveCmp_ThisRoom, pp, r_data);
         ASSERT_TRUE(static_cast<bool>(err)) << err->FullMessage().GetCStr();
     }
     EXPECT_EQ(5, r_data.Room);
