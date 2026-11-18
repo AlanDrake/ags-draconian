@@ -236,9 +236,10 @@ through `game.Def()` (a function that reads it more than once, or once inside a 
   `EngineServices`, never of `Game` (`RoomChangeCount`, `GameRestoredCount`, `Screen.IsFadedOut`,
   `Screen.InRoomTransition`, `Screen.SavedViewportBitmap`, `GammaAdjustment`, `EventClaimed`; upstream's
   `play.room_changes`, `play.screen_is_faded_out`, `eventClaimed`...); game state that a save should hold and
-  does not yet is copied from the running game by `KeepAcrossRestore` (same file; today the options above 39 and
-  the buttons' image offsets, each "until 5.12"), and a new one is added there with that mark; everything else
-  has a new game's value in the restored game. **A restart** (`RestartGame()`): the restart point's save
+  does not yet is copied from the running game by `KeepAcrossRestore` (same file; today the buttons' image
+  offsets, until the GUI block is records, and for a legacy save the options above 39; two options are the
+  running game's on purpose, whatever the save: `OPT_SAVECOMPONENTSIGNORE`, `OPT_AUTOTRANSPARSERSAID`); everything
+  else has a new game's value in the restored game. **A restart** (`RestartGame()`): the restart point's save
   restored if there is one, otherwise `RestartGameFromDefinition` (same file): a new game started aside, the
   running one suspended, the contents exchanged, `EnterNewGame` (`game_init.cpp`: what the process takes from a
   game that starts, then `BeginNewGame`, which the first start runs too: `game_start`, the first room). What a
@@ -248,6 +249,29 @@ through `game.Def()` (a function that reads it more than once, or once inside a 
   game `Engine/test/data/restore_flow` (`ctest -R restore_flow`; its `make_fixture.py` rebuilds it) runs a
   truncated save, a refused one, one with a component ignored, a plain one, a restart with and without a
   restart point, a restore after it and a restore asked for in a room's leave event.
+- **The save format** is the fork's own (5.12 step 1, 2026-11-18; RUNTIME-SPLIT.md 6a "The design of 5.12"):
+  the signature `AGS Draconian saved game`, **one revision number for the whole save** (`SaveRevision`,
+  `savegame.h`: a plain counter, no version per block or field), then blocks
+  (`Engine/game/save/savegame_blocks.cpp`) with the names, order and `SaveCmpSelection` flags of upstream's
+  components. Eight blocks are **records written from the field tables** (Game Info, Game State, Audio,
+  Characters, Inventory Items, Dialogs, Mouse Cursors, Views): a block holds the names and shapes of its record
+  types' `Saved` fields once (`RecordSchema`, `Common/util/field_record.h`), then the values; the reader matches
+  names, so a field the save lacks keeps the new game's value and one the engine dropped is read past. What a
+  `Game`, a `Room`, a camera, a viewport or an audio channel holds outside a table goes through a small struct
+  with a table (`SavedGameValues`, `SavedRoomValues`, `RestoredData::CameraData`...; `savegame_internal.h`).
+  The other blocks are **carried**: the legacy component's bytes at its last version, written and read by the
+  functions in `savegame_components.cpp`, which is otherwise the **legacy reader** of files with upstream's
+  signature (saves of 4.0 engines and of this fork before the change) and gains no field: a carried block is
+  never changed, it is replaced by a block of records. **Adding a saved field** is adding its row, taking
+  `kSaveRev_Current` up by one and regenerating `Engine/test/data/save_schema.txt` (the test
+  `SaveSchema.MatchesTheSnapshot` fails until then and prints the command); no reader code, no version check.
+  A change of meaning under an unchanged name is a step in `UpgradeRestoredGame` (`savegame.cpp`). A save is
+  promised to load from a commit on the main branch on, not from a branch's test build (the user, 2026-11-18):
+  two branches both take the next revision. The legacy reader's guard is
+  `LegacySave.OldFormatSavesAreReadAsTheEngineWroteThem` (`Engine/test/data/legacy_save/`: buffers written by the
+  last engine with the old writers, and the field lines each must change in a game; the writers are gone, so the
+  data cannot be made again: a row that is dropped loses its line there by hand) and the three
+  `compat_restore_*` cases.
 - **The room's live entities** have two kinds of definition field: the ones a room state keeps between visits and
   a save holds (an object's position and sprite, a hotspot's `Name`, a walk-behind's `Baseline`, a walkable area's
   `FaceDirectionRatio`), and the ones the room file gives again at every load (`RebindDefinition`, called by
@@ -266,7 +290,9 @@ through `game.Def()` (a function that reads it more than once, or once inside a 
   `character_def.cpp`); a field added without a row does not build (`static_assert(FieldsCoverStruct(...))`), so
   these structs stay aggregates (no private data, no constructor written out). Not yet: `RoomDef`, `RoomState`,
   `GameDef`. A member of a class type with private data is one row, with a `FieldValue` specialization beside the
-  table (`GameState::ScriptTimers`, a `ScriptTimerSet`). A row is a name, a member and a role, nothing more, and the
+  table (`GameState::ScriptTimers`, a `ScriptTimerSet`). A table has a name (`return {"CharacterDef",
+  kCharacterDefFields};`), which with the rows' names is a part of the save format: both stay when the C++ name
+  changes. A row is a name, a member and a role, nothing more, and the
   role says what a restore gives the field: `Saved` (the saved value); `FromDefinition` (the definition's value,
   whenever the object is built or loaded from it; a save does not hold it); `Derived` (computed again); `Transient`
   (what the running game is doing now: a save does not hold it, and a new game and a restored one have the

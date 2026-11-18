@@ -2988,6 +2988,105 @@ deletions, a read-only inventory beside them, the restart, the settling.
   of the new `EngineServices` lookups (not on a hot path, not timed); macOS, Android, iOS, the Linux builder
   image's GCC 8.
 
+### 5.12 step 1: the new save file, written from the field rows
+
+*Definition:* PLAN.md 5.12 step 1: the field records in Common, the new file (signature, one revision, block
+framing), the eight blocks whose structs have tables written as records with every object in full, the
+other blocks carried as the legacy component's bytes, the writers of the converted components deleted, the
+schema snapshot, a save of the last engine with the old format as a fixture. The design is RUNTIME-SPLIT.md
+6a, "The design of 5.12".
+
+**Status (2026-11-18): done**, in four commits, "Common, Engine: field records, the stored form of a struct
+(5.12)" to "Docs: 5.12 step 1, the new save format (5.12)", cut from the batches' snapshots (the codec, the
+safety net, the blocks with the fixes of the verification, the documents); not pushed. The supervisor (Fable 5.2 `high`) designed it, wrote the briefs, reviewed each batch and
+ran the verification; four Opus 5.5 subagents did the work: a read-only inventory, the codec (main tree), the
+safety net (a worktree at `e22f606f3`, beside the codec), the blocks (main tree, after both).
+
+- **Decided by the user** (2026-11-18, before any code): the versioning. Asked for the decision first, shown
+  one revision number for the whole save with names inside it; asked what happens with feature branches that
+  each change a component (both take the next number: a branch build's saves may be misread after a merge),
+  shown a list of named format features instead (a merge is a union); chose the single number: "savegames are
+  low priority, they don't have to guarantee to work until we bundle an actual commit on the main branch". A
+  plain counter from 1, not a release number as upstream's `4000034` (the supervisor's choice on the user's
+  open question, not objected to).
+- **The inventory** (what the seven components with tables write, against the rows): every `Saved` row was
+  written but `CharacterDef::ScriptName` (a wrong role: `FromDefinition` now, as the dialogs' and cursors')
+  and a dialog option's `Text` when no script set it (by design; kept); about thirty saved values are members
+  of `Game`, `Room`, `Camera` and `Viewport`, outside any table; two written values were dropped by the reader
+  (`SeparateMusicLib`, the gamma); `Properties::ReadValues`' error was ignored in three readers; the timers, the
+  do-once tokens and every property list were written in the hash table's order.
+- **The codec** (`Common/util/field_record.h/.cpp`, `field_table.h`): `FieldTable` has a name (43 `Fields()`
+  definitions); eight stored kinds (`FieldKind`), `ValueShape`, `RecordType`, `RecordSchema`, `RecordOutput`,
+  `RecordInput` (one error state with the path of the value, a bound on every count, length notes for a list
+  of records that keeps its length); `Shape`, `Write`, `Read` and `EqualSaved` per value type; `AddRecordType`,
+  `AddRecordTypePart`, `WriteRecord` (whole, and the fields a type lists), `ReadRecord`, `SavedFieldsEqual`.
+  `field_table.h` went from 682 to 1,184 lines; a file that includes only it compiles in 0.53 s against 0.48 s
+  (MSVC Release, the fastest of three). Five tool projects compile the table sources themselves and got the new
+  file. Found by the supervisor's review: the reader bounds counts by `Stream::GetLength`, which a deflate
+  stream does not have, so a block of records is inflated into memory first.
+- **The safety net**, made on the unchanged tree, where the old writers were known good:
+  `Engine/test/data/legacy_save/` (`agssave.plain`, 29,759 bytes, and `agssave.deflated`: one state with every
+  saved field altered, two GUIs with twelve controls, overlays, two room states, a temporary room, move lists,
+  dynamic sprites; `plain.txt`, `deflated.txt`: the 1,922 lines `<place>.<field>: <restored> != <started>` that
+  the buffer changes in a new game) and the test `LegacySave.OldFormatSavesAreReadAsTheEngineWroteThem`, which
+  requires every line (a row added later gives no line; a row dropped later loses its line by hand). Proved
+  once: with `ch.Baseline`'s read removed it fails naming the three characters' `Baseline`. The generator is
+  `.compare/512/net/generator.patch` (local; it works at `e22f606f3` only). Not in the buffers: playing audio
+  channels, plugin data, the script components (the whole-save fixtures have those), the loop counter. And
+  `compat_restore_draconian-old-format`: a save written by the engine of `e22f606f3` on the 4.0.0.30 fixture
+  game (`compat_restore.cmake` takes a `GAME`).
+- **The blocks** (`Engine/game/save/savegame_blocks.h/.cpp`, 1,657 lines; `savegame_components.cpp` went from
+  2,784 to 2,177): as RUNTIME-SPLIT.md 6a describes them and "As built" there. `SaveRevision`, `SaveDataFormat`
+  (which format, which number: it replaced the `SavegameVersion` parameter of the restore functions),
+  `ReadGameData`, `PrescanGameData`, `UpgradeRestoredGame` (no step yet), `ReadFramedData` (the deflate handling,
+  one function for both formats), `SavegameComponents::FindCarriedComponent`. Deleted: `WriteAllCommon`,
+  `WriteComponent`, the eight converted components' writers and their helpers, `GameState::WriteForSavegame`,
+  `Character::WriteToSavegame`, `QueuedAudioItem::WriteToSavegame`. Every statement of the eight legacy
+  readers that is not an assignment or a version branch was listed with where it went (the agent's report):
+  the restricted options' filter, the values that go through `RestoredData`, the cameras and viewports made
+  for the pool's reader, `FinishRestoredCharacter` (the inventory's cap, `UpdateEffectiveValues`), the audio
+  position's clamp and the clip index check, the dialogs' definition texts, the content assertions with the
+  same messages.
+- **What a script or a player can see that differs:** the options 40 to 98 that a script sets come back from
+  the save (they were the running game's; `OPT_GAMEFPS` now agrees with the saved speed); the parsed words of
+  the restored game replace the list (they were appended: the disabled test of 5.1a is enabled);
+  `HasSpeechVoice` is its own value (it read as "voice or blocking"); a save of this engine is not read by
+  upstream's or by an earlier build of the fork ("not an AGS save"); a save of a later revision is refused
+  with the engine version that wrote it.
+- **Size**, the same state saved by both engines, deflated: the fixture game's restart point 7,850 to 10,331
+  bytes; a private AGS 4 game's own save in one room 26,244 to 28,084 bytes (144 KB to 120 KB inflated). The
+  names cost about 2 KB a save, a fixed amount; step 2 leaves out what the play never changed.
+- **Tests:** 1,416 (1,382 at the end of 5.11). Every test of the
+  three save files is listed with its fate in the agent's report: the round trips moved to the blocks with no
+  field excused but `GuiProperties` and `GuiControlProperties` (the carried GUI block; the test process has no
+  GUIs); `GameStateFlagsAreInt32sAtTheScriptsDistances` removed (the old writer's layout; the reader's side is
+  three lines of `plain.txt`); `ProcessIdleThisTimeIsOneByte`, `SaveOlderThan400IsRefused` and
+  `DescriptionWithoutFileFormatBlockIsRead` rewritten on legacy bytes built by hand. New: `SaveSchema.*`
+  (the snapshot `Engine/test/data/save_schema.txt`, 347 lines; every field storable; no two tables of one
+  name), `FieldRecord.*` (11), the file's signature and revision cases, a field or a record type that one side
+  lacks, objects left out of a list and in another order, an unknown, a truncated and a short block, the same
+  state giving the same bytes whatever the order of its maps, the options, and
+  `LegacySave.OldFormatSaveComesBackTheSameThroughTheBlocks` (the legacy buffer read, written as blocks, read
+  again: the same lines but `RestoredData`'s).
+- **Verified** (the finished tree, 2026-11-18): `prepush.py`, every stage: `format`, `helpers`, `layers`,
+  `buildlists`, `build` with `ctest`, `tidy`, `headers`, `libcxx`, `emscripten`, `msbuild` (five solutions, the
+  editor's NUnit tests), `linux` (GCC 13 in WSL, 1,416 of 1,416; one WSL pass, at the end); the auto-test game,
+  2414 of 2414 on Software, Direct3D 9, Direct3D 11 and OpenGL; `ci/corpus/run.py`, 53 of 53 rooms; the three
+  `compat_restore_*` cases and `restore_flow` (its nine scenarios save in the new format) in `ctest`. Fixed
+  after the first run: two clang-tidy findings in test helpers (suppressed with their reasons), `Shape` listed
+  in `check_helpers.py`'s `KNOWN` beside `Equal` and `Alter`.
+- **The sanitizers** found one thing, at two lines: a revision of 2 read into `SaveRevision`, an enum of the
+  values 0 and 1 (the test of a newer save). The enum has a fixed underlying type (`int32_t`): it holds
+  whatever number a file has until it is refused. After the fix: the MSVC build and 1,416 of 1,416 tests, and
+  the sanitizers again with no finding in 8 logs (the GCC build of that run compiled the fixed header; the
+  `linux` stage and the other Windows stages ran before the fix and were not repeated: one enum's underlying
+  type).
+- **Not verified:** a restore of a new-format save in the private game (its script saves; nothing in the run
+  restores); audio channels through a save (the test games run without sound); plugins; an 8-bit game; the
+  speed of the codec (it reads a number a byte per virtual call; a save is not a hot path; time on the corpus
+  game is step 2's measurement); macOS, Android, iOS, the Linux builder image's GCC 8; the Xcode project (the
+  build-list check only).
+
 ### 5.8 step 1: Common's save code into the engine
 
 *Definition:* PLAN.md 5.8 step 1: the `...Savegame` methods of six `Common/game` files go to
@@ -3379,5 +3478,26 @@ user kept it local and took the readings of a busy machine as good enough.
     object; at shutdown only the releases matter. `#include "script/scriptexecutor.h"` in game.cpp and
     `game/game_def.h` in savegame_internal.h may be unused; `EnterRestoredGame` takes `pp` for its
     description alone.
+- 5.12 step 1 (2026-11-18), found on the way, none fixed unless the step's entry says so (of the list above it
+  closed: the options that a script sets and `OPT_GAMEFPS` after a restore, the parsed words appended):
+  - a whole save holds the "Dynamic Sprites" block twice (`kSaveCmp_All` selects both of its handlers; the
+    legacy writer did the same): 19 bytes in the measured saves; by the reader's code both are read with the
+    first handler of the name (read in the code, not run with sprites);
+  - the loop counter is passed to `SavegameBlocks::WriteAll` because the game ring cannot name
+    `get_loop_counter`: it is a process value kept in a save, with no context to be a member of yet;
+  - `AddRecordType<T>` on a schema that already holds T as a part returns the part: a nested whole record of
+    the same type in that block would be written whole against a schema that describes the part (no block
+    does it; `AddRecordTypePart` asserts the other order only);
+  - `SavedFieldsEqual` compares floating-point values with `==` (0 and -0 equal though their bytes differ, a
+    NaN unequal to itself): step 2's "equal to a new game's" inherits it;
+  - no list of all the engine's field tables exists: unique names are checked for the tables the blocks use
+    (`SaveSchema.NoTwoTablesShareAName`) and for the room's;
+  - `SavegameVersion` (the legacy file's version) is an enum without a fixed underlying type that is read
+    from a file, as `SaveRevision` was; no test reads a number outside its range into it;
+  - a list of records keeps the game's length when read, so a dialog's or a view's extra saved elements are
+    read past, as the legacy reader dropped them; with `kSaveRestore_AllowMismatchExtra` (never set) the legacy
+    readers of the entity lists wrote past the game's lists, the blocks read an extra object past;
+  - the legacy data cannot be made again (the writers are deleted): `Engine/test/data/legacy_save` is what
+    guards the legacy reader from now on, with the three whole saves.
 - `Tools/test/directory_test.cpp`'s comment on the MSBuild googletest being older is out of date;
   `FetchGoogleTest.cmake` still pins 1.8.1 for GCC older than 5, which no builder uses.

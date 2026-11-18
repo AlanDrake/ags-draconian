@@ -617,7 +617,8 @@ stays as written (saves made by 3.99+ engines load), and constrains reading only
 - **The new format is written from the field rows** (5.12; the rows with the role `Saved`, section 6). Proposed shape: per type, the list of saved
   field names and types once, then the objects' values in that order. The reader matches the saved names
   against the current rows: a field the save lacks keeps the value the `Game` got from its definition, a field
-  the engine no longer has is skipped. So adding a property needs no version number and no reader change.
+  the engine no longer has is skipped. So adding a property needs no reader change and no version number of
+  its own (the save's one revision goes up, "The design of 5.12" below).
 - **Only what differs from the definition needs writing.** Today every frame of every view and the whole of
   every GUI go into each save. Because a `Game` starts as a copy of its definitions, an object equal to its
   definition can be left out.
@@ -629,6 +630,123 @@ stays as written (saves made by 3.99+ engines load), and constrains reading only
 - **Open, for 5.12:** whether lists are matched by script name where one exists, so that a save survives a
   patch that adds a character or a GUI (today the counts must match); the size and time against today's
   format, measured on the corpus game.
+
+### The design of 5.12 (the supervisor, 2026-11-18; the versioning decided with the user)
+
+From an inventory of what the seven components with field tables write against the rows (every `Saved` row
+is written today but two, below; about thirty values a save holds are members of `Game`, of `Room` and of
+the camera and viewport classes, which have no table), and from today's versioning: 67 version values in 16
+enums, 69 version checks in the readers, 44 of which only read a field that was added, and the same release
+repeated across the enums (`_34` in four, `_26` and `_18` in five), since a change of meaning cuts across
+components.
+
+**Versioning: one number for the whole save, names inside it** (the user, 2026-11-18).
+
+```cpp
+// savegame.h: the only version of the new format, a plain counter
+enum SaveRevision
+{
+    kSaveRev_First = 1, // the first format written from the field rows
+    kSaveRev_Current = kSaveRev_First
+};
+```
+
+- A record describes itself: a block holds the names and shapes of its record types' saved fields once,
+  then the values. The reader matches names: a field the save lacks keeps the value its object had (a new
+  game's), a saved field the engine no longer has is skipped, an order or an integer width that changed
+  needs nothing.
+- The revision goes up with **every** change of what a save holds: a row added or dropped (no reader code,
+  only the number), a meaning that changed under the same name, a new layout of a hand-written block (one
+  step in `UpgradeRestoredGame(Game &, SaveRevision saved)`, or a branch in that block's reader, which is
+  given the number). The engine refuses a revision above its own, as it refused a newer component: without
+  the bump on an added row an older build would read a newer save and drop what it does not know.
+- A test holds the saved schema (`Engine/test/data/save_schema.txt`, as `script_exports.txt` holds the script
+  API) with the revision it was taken at: rows that changed without the number fail it. A meaning changed
+  under the same name and shape is the one thing no test sees.
+- No version per block, none per field. A plain counter, not a release number as upstream's `4000034`: the
+  header already names the engine version that wrote the save, and the number changes more often than a
+  release does.
+- **Branches** (the user's question): two branches that each change what a save holds both take the next
+  number, so a save made by a branch build may be misread once the branches are merged. Accepted: a save is
+  promised to load from a commit on the main branch on, not from a test build. Considered and not taken: a
+  list of named format features in the header instead of the number (a merge is then a union and nothing is
+  renumbered; it costs a list of dropped field names kept for good).
+- The legacy reader keeps its 16 enums, frozen. A legacy save counts as revision 0: the same upgrade steps
+  run after it.
+
+**The file.** A new signature, `AGS Draconian saved game`, so that an upstream engine says "not an AGS save"
+instead of misreading the file, and the old signature alone selects the legacy reader. After it the header
+has today's layout (the revision where the version was, the file format block, the environment, the user's
+text and image), read by the same function, so a save list shows both formats. Then the blocks: a name tag,
+flags (deflate), the sizes, the data, the closing tag; today's component framing without the version and the
+checksum that was never computed.
+
+**Records** (`Common/util/field_record.h`, and three operations per value type in `field_table.h`: shape,
+write, read). A stored value is one of eight kinds: an integer of variable length (every integer, bool and
+enum), a float, a double, a string, bytes, a list, a map (written in the order of its keys, so the same state
+gives the same bytes: today the timers, the do-once tokens and every property list are written in the hash
+table's order), a record. A table has a name, which is the record type's name in a save and stays when the
+C++ type is renamed, as a row's name does. A record holds the rows of role `Saved`, by the rule of section
+6: a `Saved` row over a member with rows of its own is a nested record, a row of another role is not in the
+save at all. A base class is a nested record, so a shared part is described once per block (section 7). A
+list of records keeps its length when it is read (the definition's): the elements both have are read and the
+difference is reported to the block, which treats it as today's count mismatch.
+
+**Blocks.** `Engine/game/save/savegame_blocks.cpp` is the new format; `savegame_components.cpp` becomes
+the legacy reader.
+
+| Block | Holds | Written from |
+|---|---|---|
+| Game Info | the game's info map, for `validate_restored_save` | a map value |
+| Game State | `GameState`; the values of `Game` outside it (options, player, palette, speed, loop counter, cursor, the interface under the mouse); the current room's play values; cameras and viewports | the rows of `GameState`; small structs with tables that the block fills from the classes (a `Game` and a `Room` have no table; `RestoredData` already has such structs for the cameras, the viewports and the audio channels) |
+| Audio | the audio types, the playing channels | the types' rows; the channel struct's |
+| Characters, Inventory Items, Dialogs, Mouse Cursors, Views | the entity lists | the definition's and the state's rows of each entity |
+| GUI, Overlays, AnimatedOverlays, Room States, Loaded Room State, Move Lists | as today | **carried**: the bytes of the legacy component at its last version, read by the legacy reader's function. A carried block is never changed, it is replaced: by records for the room states, the move lists and the overlays (they need `RoomState`'s table, 5.9 step 5), for the GUI when it has records (5.1a step 5) |
+| Dynamic Sprites, Dynamic Surfaces, Script Modules, Managed Pool, RTTI, Plugin Data | bitmaps, the scripts' data, managed objects, the plugins' own bytes | carried, and they stay bytes: rows cannot describe them. Their writers leave the legacy file at the end |
+
+An entity list is laid out for the prescan and for what follows: the list's length in the saved game and the
+counts that `RestoredSaveInfo` gives a script (a view's loops and frames, a dialog's options), then the
+schema, then the count of the objects written, each with its index. The first step writes every object; an
+object equal to a new game's can then be left out without a change of the format.
+
+**Only what differs from a new game** (step 2). The writer starts a game aside on the same definition, as a
+restore does, and leaves out an object whose saved fields equal that game's (`SavedFieldsEqual`), whole
+objects only: an object the play changed is in the save with all its fields, one it never changed is the
+game's as the definition has it when the save is restored. So after a patch of the game an untouched
+character has the patched definition and a played one keeps its saved state, never a mix of the two inside
+one object. The reader starts from the same new game, so what is left out is what it already has. The
+buffers a restore writes for itself (the components kept from the running game, the audio of a suspended
+game) are written in full, with no second game.
+
+**What the rows changed or showed** (the inventory): `CharacterDef::ScriptName` was a `Saved` row that no
+save holds (the dialogs' and cursors' are `FromDefinition`; fixed); a dialog option's `Text` is stored only
+when a script set it (`DFLG_TEXTSET`), which the block keeps (the text is blanked in the copy it writes and
+the definition's is given back after the read); `HasSpeechVoice` was read as "any bit set" of the word it
+shares with `IsSpeechVoiceBlocking` (a record stores each); the music library switch and the gamma were
+written and dropped by the reader (not written any more); the reader ignored the errors of the three
+property lists (a record's read has one error state).
+
+**As built** (step 1, 2026-11-18; LOG.md "5.12 step 1"):
+
+- **A record set.** Wherever a block holds an object it holds a counted set of records, each with its type's
+  position in the block's schema before it (`ReadRecordSet`): a character is the set {`CharacterDef`,
+  `CharacterState`}. A reader takes the types it knows and reads past the others by their saved shape, so a
+  record type can be added to or dropped from an object like a field. Outside the records a block holds only
+  its layout: counts of the items that follow, lengths of lists, indices.
+- **A part of a record.** `GameState` is in two blocks: the Game State block holds every saved row but three,
+  the Audio block holds `DefaultAudioTypeVolumes` (a restore that leaves the audio out must leave it too);
+  `GuiProperties` and `GuiControlProperties` stay in the carried GUI block. `AddRecordTypePart` describes such a
+  part and the three-argument `WriteRecord` writes it; a reader needs nothing, it reads the fields a block holds.
+- **A block of records is read from memory**: the reader checks every count against what the stream has left
+  before it allocates, and a stream that inflates as it reads cannot tell (`ReadRecordsBlock`). A carried block
+  is read through the stream, as a component was.
+- **Size**, measured on two games with the same state saved by the last engine of the old format and by this
+  one, deflated as the engine writes: the fixture game's restart point 7,850 against 10,331 bytes, a private
+  AGS 4 game's own save in one room 26,244 against 28,084 bytes. The data shrank (144 KB to 120 KB inflated in
+  the second; the views 23 KB to 10 KB) and the names cost about 2 KB a save after deflate (the Game State block
+  alone 410 to 1,925 bytes: 150 names), a fixed cost. Step 2 leaves out the objects that the play never changed.
+- **The loop counter** is given to `SavegameBlocks::WriteAll` by its caller: the game ring does not include
+  `main/game_run.h`. It is the process's value kept in a save; a member of a context would end the parameter.
 
 ## 7. Shared parts
 

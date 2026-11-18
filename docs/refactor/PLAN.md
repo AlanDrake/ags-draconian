@@ -89,7 +89,7 @@ Recorded 2026-10-31.
 ## Next up
 
 Kept current as tasks land. Model and effort are recommendations for an AI session. Done: phases
-0–2, 3.1, 3.3, 3.4-1, 3.4-2, 3.4-3, 3.4-4, 3.5, 3.7, 4.1, 5.1 steps 1 to 3 (2026-11-16), 5.1a steps 1 to 4a (2026-11-17), 5.8 step 1 (2026-11-15), 5.9 step 1 (2026-11-16), 5.11 (steps 1 and 2 2026-11-17, step 3 2026-11-18), 2.10a (2026-11-15), 2.10b item 2 (2026-11-16), 5.2, 5.3 (2026-11-14), 6.7a (2026-11-15), 6.7d,
+0–2, 3.1, 3.3, 3.4-1, 3.4-2, 3.4-3, 3.4-4, 3.5, 3.7, 4.1, 5.1 steps 1 to 3 (2026-11-16), 5.1a steps 1 to 4a (2026-11-17), 5.8 step 1 (2026-11-15), 5.9 step 1 (2026-11-16), 5.11 (steps 1 and 2 2026-11-17, step 3 2026-11-18), 5.12 step 1 (2026-11-18), 2.10a (2026-11-15), 2.10b item 2 (2026-11-16), 5.2, 5.3 (2026-11-14), 6.7a (2026-11-15), 6.7d,
 6.9, 7.1 (but 7.1n) (LOG.md); 3.2 with 3.2c
 (CI-confirmed 2026-11-08). The fork does not wait for upstream review (the user, 2026-11-09): a fork-only
 move that would conflict with an open offer is preceded by a tag of the pre-move tree for `port.py`.
@@ -97,7 +97,7 @@ move that would conflict with an open offer is preceded by a tag of the pre-move
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
 | 1 | **The bugs found in 4.1, by upstream branch** (the user, 2026-11-12; the list is "4.1's bugs by upstream branch" below): all fixed in the fork (2026-11-12, `d90b789ab`..`98a7dae87`, `4c07f1e11`; lip-sync and the push button still want a run in a game); ported to `master-41-fixes` and `ags4-41-fixes`, trial merge of the first into the second on `ags4-41-mergecheck` (`docs/UPSTREAM.md`, worktrees `../ags-up-master`, `../ags-up-ags4`; the trial merge's worktree is gone, its branch stays); double-checked, fixed, rebased and pushed to `origin` 2026-11-13 (`53a55451d` on `upstream/master` `fc4c47a7f`, `9d32c9654`; what the check found is in `docs/UPSTREAM.md`); left: open the two PRs (texts in `.compare/pr-description.md` of each worktree), the trial merge is from the first version and not redone, and the fork's reader still gives `RunGameLoopsWhileDialogOptionsDisplayed` true for an absent element where `Settings.FromXml` gives false (no effect on 4.0 projects) | 4.1 is done; the PRs were waiting for it | Fable 5.1, `high` for the review; the user opens the PRs |
-| 2 | **5.12 A new save format, the current one read by a legacy routine** (the task's section; RUNTIME-SPLIT.md 6a). 5.11 is done (step 3 on 2026-11-18, five commits; they and step 2's seven are **not pushed**; every pre-push stage ran on the finished tree, the `linux` one and the sanitizers included: LOG.md "5.11 step 3"). Written from the field rows; it takes what no save holds today: what `KeepAcrossRestore` still copies, each marked "until 5.12" (the options above 39 that a script sets, with 55 and 58 kept from the running game on purpose; the buttons' image offsets), and the list of LOG.md "Open items", 5.11 steps 2 and 3 (the room objects' frame offsets, a camera's shader that is saved and never applied, the last wait's result, the location of `Mouse.SaveCursorUntilItLeaves`, `OPT_GAMEFPS` against the saved speed, the fields that the restore's room load overwrites after the save gave them) | A restore reads into a new game and copies two things from the running one: a field the save lacks is a visible gap, and the gaps are listed | Fable 5.2, `high` for the design; Opus 5.5 subagents for the writers and the legacy reader |
+| 2 | **5.12 step 2: only what differs from a new game** (the task's section; RUNTIME-SPLIT.md 6a "The design of 5.12"). Step 1 is done (2026-11-18, four commits, **not pushed**, as 5.11's twelve; every pre-push stage ran on the finished tree, the `linux` one and the sanitizers included: LOG.md "5.12 step 1"): the engine writes the new format, records from the field rows under one revision number, and reads the old one through the legacy reader. Step 2: the writer starts a game aside on the same definition and leaves out an object whose saved fields equal that game's (`SavedFieldsEqual`; the readers take any subset already, so the format and the revision do not change); then size and time on the corpus game against the engine of `e22f606f3` (kept in `.compare/512/engine_oldfmt`; the timing waits for the user's go). Then step 3 (what no save held: the buttons' image offsets, the room objects' frame offsets, a camera's shader, the last wait's result, the location of `Mouse.SaveCursorUntilItLeaves`, the fields that the restore's room load overwrites; and the user's decision on matching lists by script name, shown as code) and step 4 (the carried blocks that rows can describe) | The same state is 7% larger than in the old format until unchanged objects are left out; the mechanism for it is in place and tested | Fable 5.2, `high` to supervise; one Opus 5.5 subagent for step 2; step 3 needs the user for its decision |
 | 3 | **5.1a step 5 (GUI records) with 6.7c**: `GUIDef`, `GUIButtonDef`... as plain records, the live GUI classes on them; it takes the GUI's two property lists out of `GameState`, and with it the user decides whether the definition's property values become a member of each `XDef` (the supervisor's advice: here, when the GUI's lists move too) | The last entity without a definition apart from its live object; 6.7c needs the records | Fable 5.2, `high` for the design; Opus 5.5 subagents |
 | 4 | **Steps of phase 5 for subagents, in any order:** 5.9 steps 2 to 4 (step 3, the script properties bound from the member, is a converter script and an object comparison); 5.10 (the logic a character and an object share: tests that pin each type first, each difference removed is a behaviour commit the user decides); 5.8 step 2 (the game file's missing writers into Common) | Each is specified in its section and independent of 5.11 and 5.12 | Sonnet 5.5 or Opus 5.5 subagents, in batches built once per batch; Fable 5.2 `high` supervises |
 | 5 | **4.5 + 3.6 on what had no comment pass** (770 first-party files, ~280k lines): batch 8 done (2026-11-13, LOG.md: `game`, `gamestate`, `room`, `dialog`, `savegame`, `game_init`, `script`, `guimain`, `engine`); next, the untouched files most-churned first (a ranking by commits since 2024, the batch-6 stray-rename files among them), then the D3D/OpenGL drivers with the `emscripten` and `linux` stages, and the compiler (7,440-line parser: its own plan, by function groups). Brief `.compare/briefs/brief-45-fileset.md` (agents never run `prepush.py`; the supervisor runs it once on the combined branch) | The files have their final paths since 5.3 (map: `docs/refactor/moves-5.3.tsv`; the brief's file lists use the old ones), and a comment pass is cheaper before 5.1 and 5.2 step 2 edit them again | Sonnet 5.5, `medium`, parallel subagents; the parser plan Fable 5.1 |
@@ -943,6 +943,32 @@ Each task is a series of small PRs.
   grow during play (overlays, move lists, room states). The code of 5.8 step 1 and the engine structs' save
   methods become the legacy reader, never extended; the old writers are deleted. To decide here: matching lists by script name, so that a save survives a game patch that adds a
   character or a GUI.
+  **Designed 2026-11-18** (RUNTIME-SPLIT.md 6a, "The design of 5.12"; the versioning decided with the user:
+  one revision number for the whole save, a plain counter that goes up with every change of what a save
+  holds, guarded by a snapshot of the saved schema; names inside it; no version per block or field; a save
+  is promised to load from a commit on the main branch on, not from a branch's test build).
+  1. **The mechanism and the blocks with tables:** field records in Common (`field_record.h`, a named
+     `FieldTable`, shape, write and read per value type); the new file (signature, `SaveRevision`, block
+     framing) in `savegame_blocks.cpp`; Game Info, Game State, Audio, Characters, Inventory Items, Dialogs,
+     Mouse Cursors and Views written as records, every object in full; the other blocks carried (the legacy
+     component's bytes at its last version); the old writers of the converted components deleted; the schema
+     snapshot; a fixture written by the last engine with the old format (`compat_restore`).
+     **Done 2026-11-18**, committed and not pushed (LOG.md "5.12 step 1"; RUNTIME-SPLIT.md 6a "As built"): the engine
+     writes the new format only; a save with upstream's signature goes to the legacy reader, which is guarded
+     by `Engine/test/data/legacy_save` (buffers of the old writers and the 1,922 field lines they must give) and
+     three whole saves; a save holds every option now, so those above 39 come back from it; the same state is
+     7% larger than in the old format on a private game (26,244 to 28,084 bytes: the names are a fixed 2 KB,
+     the data shrank by a sixth), which step 2 turns around.
+  2. **Only what differs from a new game:** an object whose saved fields equal a new game's is left out;
+     size and time on the corpus game against the old format (the engine of `e22f606f3`).
+  3. **What no save held:** what `KeepAcrossRestore` copies and the list of LOG.md "Open items" of 5.11 steps 2
+     and 3 (each a behaviour change with its test). To decide with the user, shown as code: matching lists by
+     script name.
+  4. **The carried blocks that rows can describe:** room states, the loaded room, move lists and overlays as
+     records (with `RoomState`'s table, 5.9 step 5); the GUI's after 5.1a step 5. The writers of the blocks
+     that stay bytes (pool, RTTI, script data, plugin data, bitmaps) leave `savegame_components.cpp`, which
+     then only reads.
+
   *Done when:* the engine writes the new format only; the `compat_restore` fixtures and one written by the last
   engine with the old format load; save size and time on the corpus game are recorded against today's.
 

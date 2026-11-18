@@ -175,10 +175,18 @@ private:
   initializers, no constructor written out, no virtual function. Each data member has one row in the struct's
   field table, which is in its source file (`util/field_table.h`: `Field<&CharacterState::Z>("Z")`, with
   `FieldRole::Derived` for a field computed from others, `OpaqueField` for a cache or a pointer), and the
-  struct declares `static AGS::Common::FieldTable<X> Fields();`. The `static_assert(FieldsCoverStruct(...))`
+  struct declares `static AGS::Common::FieldTable<X> Fields();`, which returns the table with its name
+  (`return {"X", kXFields};`). The `static_assert(FieldsCoverStruct(...))`
   under the table fails the build for a field without a row **[enforced]**. A row says what the field is and
   nothing else: its default is the member initializer, and what happens when it changes stays in functions
   (RUNTIME-SPLIT.md 6). The character's structs have theirs; the others get them as 5.1a splits them.
+- **A table's name and a row's name are a part of the save format** (PLAN.md 5.12): a save holds a struct as a
+  record of its `Saved` rows under those names, so both stay when the C++ type or member is renamed, and no two
+  tables have the same name. A change of what a save holds (a `Saved` row added, dropped or renamed, a role
+  that changed, a block's layout) takes `kSaveRev_Current` up by one (`Engine/game/save/savegame.h`) and the
+  snapshot `Engine/test/data/save_schema.txt` is written again (`SaveSchema.MatchesTheSnapshot` says how)
+  **[enforced]** by that test; a meaning that changes under an unchanged name and type is the case no test
+  sees: it also needs a step in `UpgradeRestoredGame`.
 
 ### Shared helpers
 
