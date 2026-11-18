@@ -22,8 +22,23 @@
 using AGS::Common::String;
 using AGS::Common::StringMap;
 
+class Game;
+
+// Unloads the translation in use: the fonts it replaced are loaded again, the game's text language and parser are the
+// game's own, and the current game's parser option (OPT_AUTOTRANSPARSERSAID) and error text are the untranslated ones.
+// The other values that the translation gave the game (fonts, text direction, alignments) stay.
 void close_translation();
+// Loads the translation lang (lang.tra) for the current game, and gives the game its values (ApplyTranslation), its
+// font overrides, its text language and parser. On a failure the translation in use is unloaded and fallback_lang, if
+// given, loaded instead; returns false then.
 bool init_translation(const String &lang, const String &fallback_lang);
+// Gives a game the values that the translation in use sets in a game: the normal and speech fonts, the text direction
+// and the text alignments that follow it, the parser's option of translating Said() (OPT_AUTOTRANSPARSERSAID), and the
+// game's error text translated. Writes the game alone. The error text of the current game is translated as any text
+// (get_translation, which asks the plugins first: kPluginEvt_TranslateText); that of a game aside (a game started for a
+// restore or a restart, StartGame) or of a game that is not the current one, by the translation's own lines, since no
+// plugin may be called for it. Does nothing when no translation is loaded.
+void ApplyTranslation(Game &game);
 // Sets the game text language (EngineServices::TextLanguage), finds the matching UTF-8 locale for it
 // (EngineServices::TextLocaleName) and gives that to the GUI context
 void SetGameTextLanguage(const String &language);

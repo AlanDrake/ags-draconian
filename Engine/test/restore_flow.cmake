@@ -1,14 +1,18 @@
-# The engine's restore flow (docs/refactor/PLAN.md, task 5.11 step 2): one run of the game in
+# The engine's restore flow (docs/refactor/PLAN.md, task 5.11 steps 2 and 3): one run of the game in
 # Engine/test/data/restore_flow (built by make_fixture.py there) saves, then restores a truncated save,
-# a save its script refuses, a save with a component ignored and a plain save, and checks the state
-# after each. The game's script (restore_flow.asc) writes restore_flow.txt: "<scenario>: PASS" or
-# "<scenario>: FAIL <what differs>" per scenario, then "done".
+# a save its script refuses, a save with a component ignored and a plain save, restarts the game
+# without a restart point (a new game from the definition), restores a save into the restarted game,
+# restarts it from a restart point, and restores a save in the room's "leaves" event, and checks the
+# state after each. The game's script
+# (restore_flow.asc) writes restore_flow.txt: "<scenario>: PASS" or "<scenario>: FAIL <what differs>"
+# per scenario, then "done".
 #
 #   cmake -DENGINE=<ags> -DFIXTURE=<Engine/test/data/restore_flow> -DWORK=<dir> [-DONLY=<scenario>]
 #         [-DGFX=<driver>] -P restore_flow.cmake
 #
-# ONLY runs "save" and that scenario alone (truncated, refused, ignored or restored). GFX is the graphics
-# driver (Software by default; D3D9, D3D11, OGL): a restore drops and rebuilds the driver's textures.
+# ONLY runs "save" and that scenario alone (truncated, refused, ignored, restored, restart,
+# after_restart, restart_point, leave_restore; after_restart runs restart before it). GFX is the graphics driver
+# (Software by default; D3D9, D3D11, OGL): a restore drops and rebuilds the driver's textures.
 cmake_minimum_required(VERSION 3.13) # IN_LIST, list(SUBLIST), string(JOIN) in script mode
 
 foreach(var ENGINE FIXTURE WORK)
@@ -17,12 +21,17 @@ foreach(var ENGINE FIXTURE WORK)
     endif()
 endforeach()
 
-set(scenarios save truncated refused ignored restored)
+set(scenarios save truncated refused ignored restored restart after_restart restart_point leave_restore)
 if(DEFINED ONLY AND NOT ONLY STREQUAL "")
     if(NOT ONLY IN_LIST scenarios OR ONLY STREQUAL "save")
-        message(FATAL_ERROR "ONLY=${ONLY}: not one of truncated, refused, ignored, restored")
+        message(FATAL_ERROR "ONLY=${ONLY}: not one of truncated, refused, ignored, restored, restart, "
+                            "after_restart, restart_point, leave_restore")
     endif()
-    set(scenarios save ${ONLY})
+    if(ONLY STREQUAL "after_restart")
+        set(scenarios save restart after_restart)
+    else()
+        set(scenarios save ${ONLY})
+    endif()
 endif()
 
 file(REMOVE_RECURSE "${WORK}")

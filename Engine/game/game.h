@@ -642,8 +642,11 @@ private:
     std::shared_ptr<AGS::Common::IStrCmp> _cmpImpl;
 };
 
-// Restores the restart point save (RESTART_POINT_SAVE_GAME_NUMBER); when called from a script, queues the action
-// to run after the script ends.
+// Restarts the game: restores the restart point's save (RESTART_POINT_SAVE_GAME_NUMBER, SetRestartPoint) if there is
+// one, otherwise starts a new game from the definition in the running game's place (RestartGameFromDefinition), which
+// counts as a restore for the code up the stack (EngineServices::GameRestoredCount) and clears the input queue. On a
+// failure the game that was running goes on, and the error is logged and displayed. When called from a script, queues
+// the action to run after the script ends.
 void restart_game();
 // Copies the save file of old_slot over new_slot's; does nothing if the slots are the same.
 void CopySaveSlot(int old_slot, int new_slot);

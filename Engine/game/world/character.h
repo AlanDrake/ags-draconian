@@ -518,7 +518,12 @@ void UpdateCharacterIdle(Game &game, Character *ch, int &doing_nothing);
 // Makes a character that follows another one walk after it, or change room with it, when it has nothing else to do.
 void UpdateCharacterFollower(Game &game, Room &room, Character *ch, std::vector<int> &following_as_sheep,
                              int &doing_nothing);
-// Rebuilds every character's list of inventory items (Character::Inventory) from the item quantities.
+// Rebuilds every character's list of inventory items (Character::Inventory) from the item quantities, each item once
+// unless the game's OPT_DUPLICATEINV lists it as many times as it is held. Writes the game alone: a game that is not
+// the current one may be given its lists (StartGameValues).
+void FillInventoryLists(Game &game);
+// Rebuilds the current game's inventory lists (FillInventoryLists) and marks the inventory windows and the buttons that
+// show an item to be drawn again. Script API: UpdateInventory.
 void UpdateInventory();
 
 // Resets idling timer, and marks for immediate update (in case its persistent idling)

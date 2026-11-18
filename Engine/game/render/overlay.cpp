@@ -927,18 +927,25 @@ void autoposition_overlay(ScreenOverlay &over)
 
 void restore_overlays()
 {
-    auto &overs = Game::Current().Overlays.ByID;
+    Game &game = Game::Current();
+    auto &overs = game.Overlays.ByID;
+    // the draw order of overlays of equal z-order starts again (the draw caches were emptied, add_drawobj_for_overlay):
+    // by their ids, the order of their creation is not kept
+    reset_drawobj_dynamic_index();
+    game.Play.OverlayCount = 0;
     // TODO: an iterator that goes over only valid elements
     for (size_t i = 0; i < overs.size(); ++i)
     {
         if (overs.IsFree(i))
             continue; // empty slot
+        game.Play.OverlayCount++;
         auto &over = overs[i];
         if (over.GetID() >= 0)
         {
             if (over.IsAutoPosition())
                 autoposition_overlay(over);
             over.MarkChanged(); // force recreate texture on next draw
+            add_drawobj_for_overlay(over.GetID());
         }
     }
 }

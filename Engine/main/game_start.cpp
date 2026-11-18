@@ -23,16 +23,14 @@
 #include "debug/debug_log.h"
 #include "debug/debugger.h"
 #include "debug/out.h"
-#include "device/mousew32.h"
 #include "game/game.h"
 #include "game/game_context.h"
 #include "game/game_def.h"
+#include "game/game_init.h"
 #include "game/game_state.h"
 #include "game/render/screen.h"
-#include "game/script.h"
 #include "game/ui/mouse.h"
 #include "game/world/character.h"
-#include "game/world/room.h"
 #include "gfx/ali3dexception.h"
 #include "main/game_run.h"
 #include "media/audio/audio_system.h"
@@ -64,31 +62,9 @@ void start_game_load_savegame_on_startup(const String &load_save)
 
 void start_game()
 {
-    Game &game = Game::Current();
-    set_room_placeholder();
-    set_cursor_mode_with_role(kCursorRole_Walk);
-    const auto &screen_sz = game.Def().GetGameRes();
-    Mouse::SetPosition(Point(screen_sz.Width / 2, screen_sz.Height / 2));
-
-    set_our_eip(-42);
-
+    // the process's run time counts from the first game's start; a restart does not set it again
     set_runtime_start();
-    // skip ticks to account for initialisation or a restored game.
-    skipMissedTicks();
-
-    RunScriptFunctionInModules("game_start");
-
-    set_our_eip(-43);
-
-    set_our_eip(-3);
-
-    if (game.DisplayedRoom < 0)
-    {
-        current_fade_out_effect();
-        load_new_room(game.PlayerChar->Room, game.PlayerChar);
-    }
-
-    first_room_initialization();
+    BeginNewGame(true /* fade out */);
 }
 
 void initialize_start_and_play_game(int override_start_room, const String &load_save)

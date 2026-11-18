@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds the restore flow test game (docs/refactor/PLAN.md, task 5.11 step 2) with this tree's tools.
+"""Builds the restore flow test game (docs/refactor/PLAN.md, task 5.11 steps 2 and 3) with this tree's tools.
 
     python make_fixture.py --ags-dir "C:/Program Files/Adventure Game Studio 4.0"
         --editor <this tree's AGSEditor.exe> --build-dir <CMake build with the tools> [--keep <work dir>]
@@ -8,7 +8,7 @@ Steps: unpack the release's own Sierra-style template with agspak; open it once 
 editor (`AGSEditor.exe /compile`), which upgrades the project to the format the tools read
 (Game.agf 4.0.0.34; the tools read no older one, Tools/data/agfreader.cpp) and saves it; give its room
 a flat background (the fixture stays small) and add restore_flow.asc to the global script, called from
-repeatedly_execute, on_event and validate_restored_save; build it with this tree's agsbuild. The game
+game_start, repeatedly_execute, on_event and validate_restored_save; build it with this tree's agsbuild. The game
 package goes to game.ags next to this script. Engine/test/restore_flow.cmake runs it; the game makes
 its own saves. Windows only (the release and the editor are Windows programs).
 """
@@ -73,14 +73,18 @@ def patch_project(proj):
     nl = '\r\n' if '\r\n' in src else '\n'
     block = block.replace('\r\n', '\n').replace('\n', nl)
 
-    # The script goes before repeatedly_execute, which calls it
-    m = find_function(src, r'repeatedly_execute\(\)')
-    if not m:
+    # The script goes before the first of game_start and repeatedly_execute, which call it
+    starts = [m for m in (find_function(src, r'game_start\(\s*\)'), find_function(src, r'repeatedly_execute\(\)')) if m]
+    if not find_function(src, r'repeatedly_execute\(\)'):
         sys.exit("the template's GlobalScript.asc has no repeatedly_execute")
-    src = src[:m.start()] + block + src[m.start():m.end()] + nl + '  rf_tick();' + src[m.end():]
+    first = min(m.start() for m in starts)
+    src = src[:first] + block + src[first:]
+    m = find_function(src, r'repeatedly_execute\(\)')
+    src = src[:m.end()] + nl + '  rf_tick();' + src[m.end():]
 
-    # The other two callbacks: a call at the start of the template's own, else a new function
-    hooks = [(r'on_event\(\s*EventType\s+(\w+)\s*,\s*int\s+(\w+)\s*\)', 'on_event(EventType event, int data)',
+    # The other callbacks: a call at the start of the template's own, else a new function
+    hooks = [(r'game_start\(\s*\)', 'game_start()', 'rf_game_start();'),
+             (r'on_event\(\s*EventType\s+(\w+)\s*,\s*int\s+(\w+)\s*\)', 'on_event(EventType event, int data)',
               'rf_on_event({0}, {1});'),
              (r'validate_restored_save\(\s*RestoredSaveInfo\s*\*\s*(\w+)\s*\)',
               'validate_restored_save(RestoredSaveInfo *info)', 'rf_validate({0});')]

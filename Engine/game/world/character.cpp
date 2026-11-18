@@ -4390,9 +4390,8 @@ PViewport FindNearestViewport(int char_id)
     return nearest_view ? nearest_view : game.Viewports.GetRoomViewport(0);
 }
 
-void UpdateInventory()
+void FillInventoryLists(Game &game)
 {
-    Game &game = Game::Current();
     const GameDef &game_def = game.Def();
     for (int cc = 0; cc < game_def.CharacterCount; cc++)
     {
@@ -4412,6 +4411,12 @@ void UpdateInventory()
             }
         }
     }
+}
+
+void UpdateInventory()
+{
+    Game &game = Game::Current();
+    FillInventoryLists(game);
     GUIE::MarkInventoryForUpdate(game.PlayerCharacterID, true);
 }
 

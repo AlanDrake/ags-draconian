@@ -19,5 +19,7 @@
 
 #include "util/string.h"
 
+// Starts the process's run time (set_runtime_start) and begins the engine's game (BeginNewGame: "game_start", the first
+// room), after the screen fades out
 void start_game();
 void initialize_start_and_play_game(int override_start_room, const AGS::Common::String &load_save);

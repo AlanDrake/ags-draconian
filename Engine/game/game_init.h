@@ -61,14 +61,29 @@ typedef Common::ErrorHandle<GameInitError> HGameInitError;
 // caches, the engine API, the plugins, and the runtime scripts created from the compiled ones and linked
 HGameInitError InitGameState(const Common::LoadedGameEntities &ents, GameDataVersion data_ver);
 // Starts a game from its definition, as a new game starts: its live copies (StartGameEntities, which registers its
-// static script objects with the managed pool), its starting values (StartGameValues), its main and UI viewports, its
-// GUIs' play state, its primary room viewport and camera, its palette (SetStartingPalette) and its room's values
-// (SetStartingRoomValues). Writes that game, its room and the managed pool alone, so that a game aside may be started:
-// the game must be the current one (CurrentGameScope). Nothing of the process is written: the script system's symbols,
-// the fonts, the draw caches, the GUI module, the audio, the plugins are the engine's (InitGameState). Reads the
-// definition, the configuration, the sprite cache, and two values outside the game that are the same for every game of
-// one definition: the height of font 0 and GUI::Context's colour depth.
+// static script objects with the managed pool), its starting values (StartGameValues), the values that the translation
+// in use gives a game (ApplyTranslation), its main and UI viewports, its GUIs' play state, its primary room viewport
+// and camera, its palette (SetStartingPalette) and its room's values (SetStartingRoomValues). Writes that game, its room
+// and the managed pool alone, so that a game aside may be started: the game must be the current one
+// (CurrentGameScope). Nothing of the process is written: the script system's symbols, the fonts, the draw caches, the
+// GUI module, the audio, the plugins are the engine's (InitGameState). Reads the definition, the configuration, the
+// sprite cache, the translation in use, and two values outside the game that are the same for every game of one
+// definition: the height of font 0 and GUI::Context's colour depth.
 Common::HError StartGame(Game &game, const EngineConfig &config, bool debug_mode);
+// Makes the game that a restart started from its definition (StartGame) and made the running one (ExchangeContents)
+// ready to play, as the engine's first start makes its game: the randomizer seeded, the scripts linked again (the
+// exchange gave them their compiled data), the player character, the palette on screen, the GUI module's options that
+// follow the game, the fonts' render mode, the game speed, the window's title, the mouse's bounds, the audio's master
+// volume, the ignored input cleared; then the game is begun (BeginNewGame), its "game_start" run and its first room
+// loaded. Not done again: what the engine does once for the process (the script exports, the plugins, the fonts, the
+// lip-sync data, the parsers, the draw data, the script instances). Quits if the scripts cannot be linked.
+void EnterNewGame();
+// Begins the play of a game that has just started from its definition: a placeholder room, the walk cursor, the mouse
+// at the centre of the screen, the scripts' "game_start" in every module, then, unless a restore made inside it loaded
+// a room, the player character's room loaded (load_new_room) and the room transition begun (first_room_initialization).
+// The screen fades out before the room loads if fade_out: the engine's first start (start_game); a restart has faded it
+// out already, leaving the running game's room (RestartGameFromDefinition).
+void BeginNewGame(bool fade_out);
 // The first step of a start: the live copies (StartFromDefinitions), the GUIs linked to the live controls
 // (GUI::RebuildGUI), the static script objects given their ids and registered with the managed pool by their addresses
 // in the game (the audio channels and clips, the characters, the dialogs, the GUIs and their controls, the inventory
@@ -88,7 +103,8 @@ void StartFromDefinitions(Game &game);
 // Gives a game the rest of its starting state, after its live copies (StartFromDefinitions) and their registration:
 // every value of its play state, its options and its characters that the definition, the configuration and the
 // engine's debug mode (debug_mode: the command line's --test) decide (a character's ID is its index, its effective
-// graphic values follow from its definition's), and three of the members' initializers again (the tests start a Game
+// graphic values follow from its definition's, the player holds the starting items, each character's inventory list
+// follows what it holds: FillInventoryLists), and three of the members' initializers again (the tests start a Game
 // again in the same object after unload_game, which does not reset them). Writes nothing but the game. Reads the
 // game, its definition, the configuration, and two values outside them: the height of font 0 (the font module: the
 // game's fonts must be loaded) and the GUI's colour depth (GUI::GetStandardColor: InitGameState sets it from the

@@ -162,7 +162,7 @@ constexpr FieldRow<GameState> kGameStateFields[] = {
     Field<&GameState::DialogOptionsHighlightColor>("DialogOptionsHighlightColor"),
     Field<&GameState::RandomSeed>("RandomSeed"),
     Field<&GameState::PlayerRegionID>("PlayerRegionID"),
-    // the fades and the transitions; a restore keeps the running game's value
+    // the fades and the transitions; a restore and a restart keep the running game's value (KeepProcessValues)
     Field<&GameState::IsScreenFadedOut>("IsScreenFadedOut", FieldRole::Transient),
     Field<&GameState::CheckInteractionOnly>("CheckInteractionOnly"),
     Field<&GameState::BgAnimWait>("BgAnimWait"),
@@ -185,13 +185,15 @@ constexpr FieldRow<GameState> kGameStateFields[] = {
     Field<&GameState::StandardGuiTextHeight>("StandardGuiTextHeight", FieldRole::Derived),
     Field<&GameState::WaitSkipType>("WaitSkipType"),
     Field<&GameState::SwapPortraitLastCharacter>("SwapPortraitLastCharacter"),
-    // the speech portrait's side; a restore sets it to -1 (unload_old_room), the initializer
+    // the speech portrait's side; a restore gives it the new game's initializer (-1), as a room change does
+    // (unload_old_room)
     Field<&GameState::SwapPortraitLastLastCharacter>("SwapPortraitLastLastCharacter", FieldRole::Transient),
     Field<&GameState::ConversationDepth>("ConversationDepth"),
     Field<&GameState::ScreenTint>("ScreenTint"),
     Field<&GameState::ParsedWords>("ParsedWords"),
     Field<&GameState::BadParsedWord>("BadParsedWord"),
-    // counts the rooms loaded; a restore keeps the running game's value and adds one (load_new_room)
+    // counts the rooms loaded; a restore and a restart keep the running game's value (KeepProcessValues) and add one
+    // (load_new_room)
     Field<&GameState::RoomChanges>("RoomChanges", FieldRole::Transient),
     Field<&GameState::IsMouseInputEnabled>("IsMouseInputEnabled"),
     Field<&GameState::IsMouseCursorShown>("IsMouseCursorShown"),
@@ -223,7 +225,8 @@ constexpr FieldRow<GameState> kGameStateFields[] = {
     Field<&GameState::GameName>("GameName"),
     Field<&GameState::GroundLevelAreasDisabled>("GroundLevelAreasDisabled"),
     Field<&GameState::NextScreenTransition>("NextScreenTransition"),
-    // written, and dropped by the reader on purpose: the running game's gamma stays
+    // written, and dropped by the reader on purpose: the running game's gamma stays, across a restart too
+    // (KeepProcessValues)
     Field<&GameState::GammaAdjustment>("GammaAdjustment"),
     Field<&GameState::TemporarilyTurnedOffCharacter>("TemporarilyTurnedOffCharacter"),
     // the GUIs by their z-order (prepare_gui_runtime, which a restore calls, and update_gui_zorder)
@@ -246,9 +249,9 @@ constexpr FieldRow<GameState> kGameStateFields[] = {
     Field<&GameState::IsSpeechVoiceBlocking>("IsSpeechVoiceBlocking"),
     // the speech's time on screen after its text or voice (update.cpp); a restore keeps the running game's value
     Field<&GameState::IsSpeechInPostState>("IsSpeechInPostState", FieldRole::Transient),
-    // counted as overlays are added and removed; a restore removes them all, which gives the initializer (0), and does
-    // not count the restored ones
-    Field<&GameState::OverlayCount>("OverlayCount", FieldRole::Transient),
+    // the number of the game's overlays: counted as overlays are added and removed, and counted again from the overlays
+    // a restored or resumed game has (restore_overlays)
+    Field<&GameState::OverlayCount>("OverlayCount", FieldRole::Derived),
     // the overlays on screen and the speech's script handles (add_screen_overlay, remove_screen_overlay); a restore
     // removes all overlays, which gives them the initializer (0), and the restored overlays do not set them
     Field<&GameState::CompleteOverlayID>("CompleteOverlayID", FieldRole::Transient),

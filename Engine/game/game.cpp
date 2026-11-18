@@ -1154,8 +1154,6 @@ const char *Game_GetTranslationFilename()
 int Game_ChangeTranslation(const char *new_filename)
 {
     EngineServices &services = EngineServices::Current();
-    Game &game = Game::Current();
-    const GameDef &game_def = game.Def();
     if ((new_filename == nullptr) || (new_filename[0] == 0))
     { // switch back to default translation
         close_translation();
@@ -1164,12 +1162,11 @@ int Game_ChangeTranslation(const char *new_filename)
         return 1;
     }
 
+    // the translation's values in the game, its error text among them, are given by init_translation (ApplyTranslation)
     String old_translation_name = get_translation_name();
     if (!init_translation(new_filename, old_translation_name))
         return 0; // failed, kept previous translation
 
-    if (game_def.GameInfo.count("dev_error_text") > 0)
-        game.Play.SetGameErrorText(get_translation(game_def.GameInfo.at("dev_error_text").GetCStr()));
     services.Config.Translation = new_filename;
     GUIE::MarkForTranslationUpdate();
     return 1;
@@ -2388,7 +2385,29 @@ void restart_game()
         get_executingscript()->QueueAction(PostScriptAction(ePSARestartGame, 0, "RestartGame"));
         return;
     }
-    try_restore_save(RESTART_POINT_SAVE_GAME_NUMBER);
+    // the restart point that the game set (SetRestartPoint), restored as a save
+    if (DoesSavegameExist(get_save_game_path(RESTART_POINT_SAVE_GAME_NUMBER)))
+    {
+        try_restore_save(RESTART_POINT_SAVE_GAME_NUMBER);
+        return;
+    }
+
+    // otherwise a new game from the definition, which replaces the running game as a restore does: the code up the
+    // stack that compares the count of restores (RunScriptFunction, RunEventInModules, new_room) stops on it
+    EngineServices &services = EngineServices::Current();
+    services.GameRestoredCount++;
+    Debug::Printf(kDbgMsg_Info, "Restarting the game from its definition");
+    HError err = RestartGameFromDefinition();
+    if (!err)
+    {
+        // the game that was running goes on
+        String error = String::FromFormat("Unable to restart the game.\n%s", err->FullMessage().GetCStr());
+        Debug::Printf(kDbgMsg_Error, "%s", error.GetCStr());
+        Display("%s", error.GetCStr());
+        return;
+    }
+    // the input that the game that was running had not handled yet
+    ags_clear_input_queue();
 }
 
 void CopySaveSlot(int old_slot, int new_slot)

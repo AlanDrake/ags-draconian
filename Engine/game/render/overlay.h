@@ -113,7 +113,10 @@ size_t add_screen_overlay(bool room_layer, int x, int y, int type, std::unique_p
 void remove_screen_overlay(int type);
 // Removes all overlays and all overlay animations
 void remove_all_overlays();
-// Restores overlays, e.g. after restoring a game save
+// Makes the current game's overlays ready to be drawn after the draw caches were emptied (a restored game, a game resumed
+// after a refused restore): the auto-positioned ones placed again, each marked changed and given a draw index in the order
+// of their ids, the draw indexes counted from the start again, and the game's count of overlays
+// (GameState::OverlayCount) made the number it has
 void restore_overlays();
 // Returns a ref to overlays list, useful for iterating over them
 // TODO: this should be a CONST ref (if any at all), strictly for reading, but external code writes

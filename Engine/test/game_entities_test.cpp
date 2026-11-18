@@ -1071,9 +1071,10 @@ protected:
     }
 
     // Restores the components of the save into the running game as RestoreGameState does before it enters the restored
-    // game: the save read into a new game (ReadIntoNewGame), what a restore keeps given to it (KeepAcrossRestore), the
-    // contents exchanged with the running game (Game::ExchangeContents), the game that was running ended (EndGame). The
-    // fixture's game is started as a new game is (StartForRestore) and has an empty global script meanwhile.
+    // game: the save read into a new game (ReadIntoNewGame), what a restore keeps given to it (KeepAcrossRestore,
+    // KeepProcessValues), the contents exchanged with the running game (Game::ExchangeContents), the game that was
+    // running ended (EndGame). The fixture's game is started as a new game is (StartForRestore) and has an empty global
+    // script meanwhile.
     HSaveError RestoreIntoTheRunningGame(const std::vector<uint8_t> &buf, SaveCmpSelection cmp)
     {
         Game &game = *_game;
@@ -1084,6 +1085,7 @@ protected:
         if (err)
         {
             KeepAcrossRestore(game, *incoming);
+            KeepProcessValues(game, *incoming);
             game.ExchangeContents(*incoming);
         }
         EndGame(*incoming);
@@ -4121,31 +4123,53 @@ TEST_F(GameEntities, ExchangedGamesHoldEachOthersContents)
 // (Game::ScriptData) and the other's into the instances, their compiled data if the other game is new; a module that
 // the image does not hold gets its compiled data. Small scripts compiled for the test, the instances made from them as
 // the engine makes them (CreateRuntimeScripts), not linked.
+namespace
+{
+
+// A small script compiled for a test, named as the game's modules are
+std::unique_ptr<ccScript> CompileScript(const std::string &name, const std::string &source)
+{
+    AGS::MessageHandler mh;
+    std::unique_ptr<ccScript> compiled(ccCompileText(source, name, SCOPT_EXPORTALL | SCOPT_UTF8, mh));
+    EXPECT_TRUE(compiled) << name << ": " << mh.GetError().Message;
+    if (compiled)
+        compiled->scriptname = name;
+    return compiled;
+}
+
+// Gives the game the script instances of its definition's global script and modules, as the engine makes them
+// (CreateRuntimeScripts), not linked; DropScriptInstances takes them away again
+void MakeScriptInstances(Game &game)
+{
+    const GameDef &game_def = game.Def();
+    game.Scripts.Global = RuntimeScript::Create(game_def.GlobalScript.get());
+    for (const auto &module : game_def.ScriptModules)
+        game.Scripts.Modules.push_back(RuntimeScript::Create(module.get()));
+    game.Scripts.NumModules = game.Scripts.Modules.size();
+}
+
+void DropScriptInstances(Game &game)
+{
+    game.Scripts.Global.reset();
+    game.Scripts.Modules.clear();
+    game.Scripts.NumModules = 0;
+}
+
+} // namespace
+
 TEST_F(GameEntities, ExchangeMovesTheScriptsGlobalData)
 {
     Game &first = Game::Current();
     GameDef &def = Definition();
-    auto compile = [](const std::string &name, const std::string &source)
-    {
-        AGS::MessageHandler mh;
-        std::unique_ptr<ccScript> compiled(ccCompileText(source, name, SCOPT_EXPORTALL | SCOPT_UTF8, mh));
-        EXPECT_TRUE(compiled) << name << ": " << mh.GetError().Message;
-        if (compiled)
-            compiled->scriptname = name;
-        return compiled;
-    };
-    def.GlobalScript = compile("GlobalScript.asc", "int g = 3; int h = 4;");
+    def.GlobalScript = CompileScript("GlobalScript.asc", "int g = 3; int h = 4;");
     def.ScriptModules.clear();
-    def.ScriptModules.push_back(compile("ModuleA.asc", "int a = 5;"));
-    def.ScriptModules.push_back(compile("ModuleB.asc", "int b[2] = {6, 7};"));
+    def.ScriptModules.push_back(CompileScript("ModuleA.asc", "int a = 5;"));
+    def.ScriptModules.push_back(CompileScript("ModuleB.asc", "int b[2] = {6, 7};"));
     def.ScriptModuleNames = {"ModuleA.asc", "ModuleB.asc"};
     ASSERT_TRUE(def.GlobalScript && def.ScriptModules[0] && def.ScriptModules[1]);
     pool.Reset();
     StartWholeGame(first);
-    first.Scripts.Global = RuntimeScript::Create(def.GlobalScript.get());
-    for (const auto &module : def.ScriptModules)
-        first.Scripts.Modules.push_back(RuntimeScript::Create(module.get()));
-    first.Scripts.NumModules = first.Scripts.Modules.size();
+    MakeScriptInstances(first);
     ASSERT_TRUE(first.Scripts.Global && first.Scripts.Modules[0] && first.Scripts.Modules[1]);
     RuntimeScript &global = *first.Scripts.Global;
     RuntimeScript &module_a = *first.Scripts.Modules[0];
@@ -4192,9 +4216,7 @@ TEST_F(GameEntities, ExchangeMovesTheScriptsGlobalData)
     EXPECT_EQ(second_data.Modules.at("ModuleA.asc"), module_a.GetGlobalData());
     EXPECT_EQ(def.ScriptModules[1]->globaldata, module_b.GetGlobalData());
 
-    first.Scripts.Global.reset();
-    first.Scripts.Modules.clear();
-    first.Scripts.NumModules = 0;
+    DropScriptInstances(first);
     EndGame(second);
 }
 
@@ -4415,4 +4437,161 @@ TEST_F(GameEntities, PluginDataIsKeptWhileTheSaveIsRead)
     EXPECT_TRUE(r_data.HasPluginData);
     EXPECT_EQ(static_cast<int32_t>(kPluginSvgVersion_36115), r_data.PluginDataVersion);
     EXPECT_EQ(component, r_data.PluginData);
+}
+
+// A restart without a restart point (RestartGameFromDefinition) up to the new game's entry: a game started aside on the
+// running game's definition, given the running game's values of the process and the screen (KeepProcessValues) and
+// exchanged in, makes the running game a new one. It equals a game newly started on the definition field by field but
+// for those values; its scripts' global data is the compiled data; it has nothing of the game that ran (no overlay,
+// dynamic sprite, room state, move list or button animation, no waiting event), and its handles resolve to its own
+// objects.
+TEST_F(GameEntities, GameExchangedInByARestartIsANewGame)
+{
+    Game &game = Game::Current();
+    GameDef &def = Definition();
+    StartWithSpriteFile();
+    def.GlobalScript = CompileScript("GlobalScript.asc", "int g = 3;");
+    def.ScriptModules.clear();
+    def.ScriptModules.push_back(CompileScript("ModuleA.asc", "int a[2] = {5, 6};"));
+    def.ScriptModuleNames = {"ModuleA.asc"};
+    ASSERT_TRUE(def.GlobalScript && def.ScriptModules[0]);
+    pool.Reset();
+    StartWholeGame(game);
+    MakeScriptInstances(game);
+    ASSERT_TRUE(game.Scripts.Global && game.Scripts.Modules[0]);
+    // the game during play, its scripts' data too, and the process's values as leaving its room left them
+    ChangeEveryGroup(game, 1);
+    game.Play.RoomChanges = 12;
+    game.Play.IsScreenFadedOut = true;
+    game.Scripts.Global->CopyGlobalData(std::vector<uint8_t>(game.Scripts.Global->GetGlobalData().size(), 11));
+    game.Scripts.Modules[0]->CopyGlobalData(std::vector<uint8_t>(game.Scripts.Modules[0]->GetGlobalData().size(), 12));
+    const Room *room_was = &game.GetRoom();
+
+    std::unique_ptr<Game> incoming = game.NewOnSameDefinition();
+    StartWholeGame(*incoming);
+    KeepProcessValues(game, *incoming);
+    game.ExchangeContents(*incoming);
+    EndGame(*incoming);
+    incoming.reset();
+
+    Game fresh(Definition());
+    StartWholeGame(fresh);
+    fresh.Play.RoomChanges = 12;
+    fresh.Play.IsScreenFadedOut = true;
+    fresh.Play.GammaAdjustment = game.Play.GammaAdjustment; // changed during play (ChangeEveryGroup)
+    EXPECT_EQ("", DiffGames(fresh, game));
+    EXPECT_NE(room_was, &game.GetRoom());
+    EXPECT_EQ(RoomStartLines(fresh.GetRoom()), RoomStartLines(game.GetRoom()));
+    EXPECT_EQ(def.GlobalScript->globaldata, game.Scripts.Global->GetGlobalData());
+    EXPECT_EQ(def.ScriptModules[0]->globaldata, game.Scripts.Modules[0]->GetGlobalData());
+    for (int32_t id = 0; id < static_cast<int32_t>(game.Overlays.ByID.size()); ++id)
+        EXPECT_FALSE(game.Overlays.ByID.IsInUse(id)) << "overlay " << id;
+    size_t dynamic_sprites = 0;
+    game.DynamicSprites.ForEachSlot([&dynamic_sprites](sprkey_t, Bitmap *) { dynamic_sprites++; });
+    EXPECT_EQ(0u, dynamic_sprites);
+    EXPECT_TRUE(game.DynamicSpriteSurfaces.empty());
+    for (int i = 0; i < MAX_ROOMS; ++i)
+        EXPECT_EQ(nullptr, game.RoomStates[i].get()) << "room " << i;
+    EXPECT_EQ(fresh.MoveLists.Lists.size(), game.MoveLists.Lists.size());
+    EXPECT_TRUE(game.ButtonAnimations.empty());
+    EXPECT_TRUE(game.Events.Queue.empty());
+    EXPECT_EQ(1, game.Events.Claimed); // kept: the event being dispatched
+    ASSERT_NE(nullptr, game.SavedViewportBitmap);
+    EXPECT_EQ(1, game.SavedViewportBitmap->GetWidth());
+    ExpectHandlesResolveInGame(game);
+
+    DropScriptInstances(game);
+    EndGame(fresh);
+}
+
+// KeepProcessValues gives the incoming game the running game's room counter, faded screen, gamma, the claim of the event
+// being dispatched, the room transition and the fade-out's picture, and nothing else: of the game state those three
+// rows alone differ afterwards from a game started as the incoming one was, whatever the running game changed, and the
+// other members of the events keep the new game's values
+TEST_F(GameEntities, KeepProcessValuesGivesTheProcessValuesAlone)
+{
+    Game &game = Game::Current();
+    StartForRestore();
+    // the incoming game, and one started as it was, to compare with
+    std::unique_ptr<Game> incoming = game.NewOnSameDefinition();
+    StartWholeGame(*incoming);
+    std::unique_ptr<Game> before = game.NewOnSameDefinition();
+    StartWholeGame(*before);
+    for (FieldRole role : {FieldRole::Saved, FieldRole::FromDefinition, FieldRole::Derived, FieldRole::Transient})
+        AlterFields(game.Play, role);
+    game.Events.Queue.resize(2);
+    game.Events.Claimed = EVENT_INPROGRESS;
+    game.Events.InEntersScreen = true;
+    game.Events.DoneAsError = true;
+    game.Events.InLeavesScreen = 3;
+    game.Events.InRoomTransition = true;
+    game.SavedViewportBitmap = std::make_unique<Bitmap>(3, 3, 32);
+
+    KeepProcessValues(game, *incoming);
+    std::vector<std::string> changed;
+    for (const String &line : DiffFields(before->Play, incoming->Play))
+    {
+        const std::string text = line.GetCStr();
+        changed.push_back(text.substr(0, text.find(':')));
+    }
+    EXPECT_EQ((std::vector<std::string>{"IsScreenFadedOut", "RoomChanges", "GammaAdjustment"}), changed);
+    EXPECT_EQ(game.Play.IsScreenFadedOut, incoming->Play.IsScreenFadedOut);
+    EXPECT_EQ(game.Play.RoomChanges, incoming->Play.RoomChanges);
+    EXPECT_EQ(game.Play.GammaAdjustment, incoming->Play.GammaAdjustment);
+    EXPECT_EQ(EVENT_INPROGRESS, incoming->Events.Claimed);
+    EXPECT_TRUE(incoming->Events.InRoomTransition);
+    EXPECT_TRUE(incoming->Events.Queue.empty());
+    EXPECT_FALSE(incoming->Events.InEntersScreen);
+    EXPECT_FALSE(incoming->Events.DoneAsError);
+    EXPECT_EQ(-1, incoming->Events.InLeavesScreen);
+    ASSERT_NE(nullptr, incoming->SavedViewportBitmap);
+    EXPECT_NE(game.SavedViewportBitmap.get(), incoming->SavedViewportBitmap.get());
+    EXPECT_EQ(3, incoming->SavedViewportBitmap->GetWidth());
+    EndGame(*incoming);
+    EndGame(*before);
+}
+
+// A game started from its definition (StartGame, as for a restore or a restart) has its characters' inventory lists made
+// from what they hold (StartGameValues: FillInventoryLists): the player the starting items, the others none
+TEST_F(GameEntities, StartedGameListsTheStartingItems)
+{
+    pool.Reset();
+    MakeStartDefinition(Definition());
+    Game second(Definition());
+    StartWholeGame(second);
+    ASSERT_EQ(1, second.PlayerCharacterID);
+    EXPECT_EQ((std::vector<int>{0, 2}), second.Characters[1].Inventory);
+    EXPECT_TRUE(second.Characters[0].Inventory.empty());
+    EXPECT_TRUE(second.Characters[2].Inventory.empty());
+    EndGame(second);
+}
+
+// The overlays of a restored game are read without being counted (ReadOverlays): restore_overlays counts them
+// (GameState::OverlayCount), so that removing them all brings the count to 0, not below it
+TEST_F(GameEntities, RestoredOverlaysAreCounted)
+{
+    Game &game = Game::Current();
+    StartWithSpriteFile();
+    StartForRestore();
+    const int first =
+        static_cast<int>(add_screen_overlay(false, 1, 2, OVER_CUSTOM, std::make_unique<Bitmap>(4, 4, 32)));
+    const int second =
+        static_cast<int>(add_screen_overlay(false, 3, 4, OVER_CUSTOM, std::make_unique<Bitmap>(4, 4, 32)));
+    ASSERT_EQ(2, game.Play.OverlayCount);
+    const SaveCmpSelection cmp =
+        static_cast<SaveCmpSelection>(kSaveCmp_GameState | kSaveCmp_DynamicSprites | kSaveCmp_Overlays);
+    std::vector<uint8_t> saved;
+    std::string error;
+    ASSERT_TRUE(Save(cmp, saved, error)) << error;
+
+    HSaveError err = RestoreIntoTheRunningGame(saved, cmp);
+    ASSERT_TRUE(err) << err->FullMessage().GetCStr();
+    ASSERT_TRUE(game.Overlays.ByID.IsInUse(first));
+    ASSERT_TRUE(game.Overlays.ByID.IsInUse(second));
+    restore_overlays();
+    EXPECT_EQ(2, game.Play.OverlayCount);
+    remove_screen_overlay(first);
+    EXPECT_EQ(1, game.Play.OverlayCount);
+    remove_screen_overlay(second);
+    EXPECT_EQ(0, game.Play.OverlayCount);
 }

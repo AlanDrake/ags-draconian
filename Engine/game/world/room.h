@@ -99,7 +99,8 @@ void load_new_room(int room_id, Character *ch);
 // ratio, a hotspot its name, a walk-behind its baseline. Sets room.Objects. Returns whether this was the first visit.
 bool BindRoomState(Room &room);
 // Changes the current room: runs the room-leaving events (their scripts may change the destination),
-// unloads the old room and loads the new one with load_new_room()
+// unloads the old room and loads the new one with load_new_room(). Stops after the event in which a restore or a
+// restart replaced the game (EngineServices::GameRestoredCount changed): the game running then changes no room.
 void new_room(int room_id, Character *ch);
 // Sets up a placeholder room object; this is used to avoid occasional crashes
 // in case an API function was called that needs to access a room, while no real room is loaded

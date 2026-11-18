@@ -16,6 +16,8 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <cstdlib>
+#include <ctime>
 #include <iterator>
 #include <vector>
 
@@ -45,11 +47,14 @@
 #include "game/inventory_item_def.h"
 #include "game/render/draw.h"
 #include "game/render/overlay.h"
+#include "game/render/screen.h"
 #include "game/runtime_defines.h"
 #include "game/script.h"
 #include "game/script_api/exports.h"
+#include "game/system.h"
 #include "game/translation.h"
 #include "game/ui/gui.h"
+#include "game/ui/mouse.h"
 #include "game/video/video.h"
 #include "game/view_def.h"
 #include "game/world/character.h"
@@ -76,10 +81,12 @@
 #include "script/dynobj/cc_ags_dynamic_object.h"
 #include "script/dynobj/dynobj_manager.h"
 #include "script/script_runtime.h"
+#include "util/common.h"
 #include "util/memory_compat.h"
 #include "util/path.h"
 #include "util/string_compat.h"
 #include "util/string_utils.h"
+#include "util/timer.h"
 
 using namespace AGS;
 using namespace AGS::Common;
@@ -605,6 +612,8 @@ void StartGameValues(Game &game, const EngineConfig &config, bool debug_mode)
         if (game.InventoryItems[i].Flags & IFLG_STARTWITH)
             game.Characters[game.PlayerCharacterID].set_item_quantity(i, 1);
     }
+    // and the characters' inventory lists from what they hold
+    FillInventoryLists(game);
 
     // Copy the value set by the editor: it holds a flag and a delay; the live option keeps the flag, the definition
     // (Def().Options) the value as the game file gives it
@@ -672,12 +681,80 @@ HError StartGame(Game &game, const EngineConfig &config, bool debug_mode)
     if (!err)
         return err;
     StartGameValues(game, config, debug_mode);
+    // the values that the translation in use gives a game, which the engine's game took when the translation was loaded
+    // (init_translation)
+    ApplyTranslation(game);
     StartMainViewports(game);
     ResetGuiState(game);
     game.Viewports.CreatePrimaryViewportAndCamera();
     SetStartingPalette(game);
     SetStartingRoomValues(game.GetRoom());
     return HError::None();
+}
+
+void EnterNewGame()
+{
+    EngineServices &services = EngineServices::Current();
+    Game &game = Game::Current();
+    // a new sequence of random numbers, as at the engine's start (engine_init_game_settings)
+    game.Play.RandomSeed = time(nullptr);
+    srand(game.Play.RandomSeed);
+
+    // the scripts linked again (the game that ran before was suspended, which unlinked them); the exchange gave their
+    // global data the compiled values (ApplyScriptData with the new game's empty image)
+    HError err = LinkGlobalScripts();
+    if (!err)
+        quitprintf("Unable to link the game's scripts for a restart:\n%s", err->FullMessage().GetCStr());
+    setup_player_character(game.PlayerCharacterID);
+
+    // what the process takes from the game, which the game that ran before may have changed: the palette on screen, the
+    // GUI module's options and the GUIs' metrics, the fonts' render mode, the game speed, the window's title, the mouse's
+    // bounds, the audio's master volume
+    setpal();
+    prepare_gui_runtime(true /* a new game: no dynamic sprite to follow */);
+    GUI::Options.ApplyTextDirection = game.Play.GetRBSwitches()[kRBO_ApplyGUITextDirection];
+    GUIE::MarkForFontUpdate(-1);
+    GUIE::MarkInventoryForUpdate(game.PlayerCharacterID, true);
+    adjust_fonts_for_render_mode(game.Options[OPT_ANTIALIASFONTS] != 0);
+    set_game_speed(game.Options[OPT_GAMEFPS]);
+    services.Platform->SetWindowTitle(game.Play.GameName);
+    Mouse::SetMoveLimit(game.Play.MouseBounds);
+    const int master_volume = game.Play.AudioMasterVolume;
+    game.Play.AudioMasterVolume = -1; // not the volume set, so that System_SetVolume gives it to the audio
+    System_SetVolume(master_volume);
+    game.Play.ClearIgnoreInput();
+
+    BeginNewGame(false /* the running game's room faded out (LeaveRoomScreen) */);
+}
+
+void BeginNewGame(bool fade_out)
+{
+    Game &game = Game::Current();
+    set_room_placeholder();
+    set_cursor_mode_with_role(kCursorRole_Walk);
+    const auto &screen_sz = game.Def().GetGameRes();
+    Mouse::SetPosition(Point(screen_sz.Width / 2, screen_sz.Height / 2));
+
+    set_our_eip(-42);
+
+    // skip ticks to account for initialisation or a restored game.
+    skipMissedTicks();
+
+    RunScriptFunctionInModules("game_start");
+
+    set_our_eip(-43);
+
+    set_our_eip(-3);
+
+    // unless a restore asked for in "game_start" loaded a room (RestartGame, with a restart point)
+    if (game.DisplayedRoom < 0)
+    {
+        if (fade_out)
+            current_fade_out_effect();
+        load_new_room(game.PlayerChar->Room, game.PlayerChar);
+    }
+
+    first_room_initialization();
 }
 
 void EndGame(Game &game)

@@ -64,7 +64,7 @@ enum PostScriptActionType
     ePSARestoreGame,       // Restore saved game
     ePSARestoreGameDialog, // Display Restore Game dialog (built-in)
     ePSARunDialog,         // Run Dialog (conversation)
-    ePSARestartGame,       // Restart game (restore autosave slot)
+    ePSARestartGame,       // Restart game (the restart point's save, or a new game from the definition)
     ePSASaveGame,          // Save game
     ePSASaveGameDialog,    // Display Save Game dialog (built-in)
     ePSAStopDialog,        // Stop Dialog (conversation)

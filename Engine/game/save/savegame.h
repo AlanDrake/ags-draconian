@@ -258,6 +258,17 @@ HSaveError OpenSavegame(const String &filename, SavegameDescription &desc, Saveg
 // validate_restored_save, or a failure while entering, gives it back as it was, its screen fading in as after a restore.
 HSaveError RestoreGameState(Stream *in, SavegameVersion save_ver, const SavegameDescription &desc,
                             SaveCmpSelection select_cmp);
+// Replaces the running game with a new game started from its definition, with no save, by the restore's mechanism
+// (RUNTIME-SPLIT.md 8): a second game started aside (StartGame); the running game suspended (its room's fade-out and
+// "after fade-out" events, its audio stopped, its scripts unlinked); the values that describe the process and the screen
+// given to the new game (KeepProcessValues); the contents exchanged, so the script instances get their compiled data;
+// the new game entered as the engine's first start enters its game (EnterNewGame: "game_start", the first room); the
+// game that was running ended. An error, which can only come before the running game is suspended, means that the
+// running game goes on untouched; a restart asked for before the first room is loaded (in "game_start") is one. The
+// plugins are not told of the restart (no plugin event says so) and are given no data, where the restore of a restart
+// point gives them the point's: they keep their state. The caller counts the restart as a restore
+// (EngineServices::GameRestoredCount) for the code up the stack.
+Common::HError RestartGameFromDefinition();
 // Prescans the components of select_cmp in the save stream, collecting what the save contains without
 // changing the game state; if the game script has "validate_restored_save", runs it on the result.
 HSaveError PrescanSaveState(Stream *in, SavegameVersion save_ver, const SavegameDescription &desc,

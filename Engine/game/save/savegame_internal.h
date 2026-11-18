@@ -278,13 +278,17 @@ void ClearForRestore(Game &game);
 HSaveError ReadSaveIntoGame(Stream *in, SavegameVersion save_ver, SaveCmpSelection select_cmp,
                             const PreservedParams &pp, RestoredData &r_data, Game &running, Game &incoming);
 // Gives the restored game, before the games exchange their contents, the running game's values of what a restore into
-// the running game kept because no component holds it: the game state's rows that game_state.cpp marks so (the room
-// counter among them, which code up the stack compares across a call), the gamma, the values that the fonts and the
-// translation in use give, the options that a save does not hold, the pending room change, the speech, the text
-// layout, the cursor's look and animation, the
-// built-in dialogs' fonts, the lip-sync position, the room transition's events, the picture the fade-out took, the
-// room's draw signals.
+// the running game kept because no component holds it: the game state's rows that game_state.cpp marks so, the values
+// that the fonts and the translation in use give, the options that a save does not hold, the pending room change, the
+// speech, the text layout, the cursor's look and animation, the built-in dialogs' fonts, the lip-sync position, the
+// room transition's events, the room's draw signals. The values of the process and the screen are KeepProcessValues',
+// which the restore calls after it.
 void KeepAcrossRestore(const Game &running, Game &incoming);
+// Gives a game that takes the running game's place (a restored game, a restarted one), before the games exchange their
+// contents, the running game's values that describe the process and the screen rather than a play-through: the room
+// counter (code up the stack compares it across a call), whether the screen is faded out, the gamma, the claim of the
+// event being dispatched, the room transition, the picture that the fade-out took. Nothing else.
+void KeepProcessValues(const Game &running, Game &incoming);
 
 } // namespace Engine
 } // namespace AGS

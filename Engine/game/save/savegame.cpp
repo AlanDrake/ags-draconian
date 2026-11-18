@@ -687,20 +687,14 @@ void KeepAcrossRestore(const Game &running, Game &incoming)
     const GameState &was = running.Play;
     // set during a "dialog_request" callback only
     play.DialogRequestResult = was.DialogRequestResult;
-    // the screen as the running game's room left it (LeaveRoomScreen): the restored game fades in from it
-    play.IsScreenFadedOut = was.IsScreenFadedOut;
     // how the last blocking wait ended
     play.WaitSkippedBy = was.WaitSkippedBy;
     play.WaitSkippedByData = was.WaitSkippedByData;
-    // code up the stack compares it across a call to tell that the room changed: the restored game's room load adds one
-    play.RoomChanges = was.RoomChanges;
     // the location under the mouse
     play.LastNamedLocation = was.LastNamedLocation;
     play.LocationNameSaveCursor = was.LocationNameSaveCursor;
     // the speech's time on screen after its text or voice
     play.IsSpeechInPostState = was.IsSpeechInPostState;
-    // a save holds it and the reader drops it on purpose: the player's gamma stays
-    play.GammaAdjustment = was.GammaAdjustment;
     // Derived rows that the start computes but a restore did not: from the fonts and the translation in use, which may
     // have changed since the start (a translation's fonts, its text of the error)
     play.StandardGuiTextHeight = was.StandardGuiTextHeight;
@@ -747,12 +741,28 @@ void KeepAcrossRestore(const Game &running, Game &incoming)
     incoming.Events = running.Events;
     if (running.DisplayedRoom >= 0)
         incoming.Events.Queue.clear();
-    // the picture of the screen that the fade-out may have taken, for the restored game's fade-in
-    if (running.SavedViewportBitmap)
-        incoming.SavedViewportBitmap.reset(BitmapHelper::CreateBitmapCopy(running.SavedViewportBitmap.get()));
     // the draw module's signals of the room, which the next draw clears
     incoming.GetRoom().BgJustChanged = running.GetRoom().BgJustChanged;
     incoming.GetRoom().WalkBehindBaselinesChanged = running.GetRoom().WalkBehindBaselinesChanged;
+}
+
+void KeepProcessValues(const Game &running, Game &incoming)
+{
+    // code up the stack compares it across a call to tell that the room changed: the incoming game's room load adds one
+    incoming.Play.RoomChanges = running.Play.RoomChanges;
+    // the screen as the running game's room left it (LeaveRoomScreen): the incoming game fades in from it
+    incoming.Play.IsScreenFadedOut = running.Play.IsScreenFadedOut;
+    // a save holds it and the reader drops it on purpose: the player's gamma stays, as the graphics driver has it
+    incoming.Play.GammaAdjustment = running.Play.GammaAdjustment;
+    // the event that the engine is dispatching (run_claimable_event): a module that runs a restore or a restart claims
+    // it (RunScriptFunction), so that no other module handles it in the incoming game
+    incoming.Events.Claimed = running.Events.Claimed;
+    // the room transition that leaving the running game's room began (LeaveRoomScreen): the cursor stays hidden until
+    // the incoming game's room has faded in
+    incoming.Events.InRoomTransition = running.Events.InRoomTransition;
+    // the picture of the screen that the fade-out may have taken, for the incoming game's fade-in
+    if (running.SavedViewportBitmap)
+        incoming.SavedViewportBitmap.reset(BitmapHelper::CreateBitmapCopy(running.SavedViewportBitmap.get()));
 }
 
 // What a restore keeps of the running game to give it back if the restored game is refused (ResumeGame), and the
@@ -1156,6 +1166,7 @@ HSaveError RestoreGameState(Stream *in, SavegameVersion save_ver, const Savegame
     SuspendedGame suspended;
     SuspendRunningGame(select_cmp, has_validate_cb, suspended);
     KeepAcrossRestore(running, *incoming);
+    KeepProcessValues(running, *incoming);
     running.ExchangeContents(*incoming);
 
     // 5: the restored game entered; 6: on a refusal or a failure, the game that was running is given back
@@ -1168,6 +1179,43 @@ HSaveError RestoreGameState(Stream *in, SavegameVersion save_ver, const Savegame
     }
     EndGame(*incoming);
     return err;
+}
+
+HError RestartGameFromDefinition()
+{
+    EngineServices &services = EngineServices::Current();
+    Game &running = Game::Current();
+    // a restart asked for in "game_start": the new game's "game_start" would ask for one again, without end
+    if (running.DisplayedRoom < 0)
+        return new Error("A game cannot be restarted from its definition before its first room is loaded (in "
+                         "game_start), unless it has a restart point.");
+
+    // 1: a new game, started from the running one's definition, aside; an error leaves the running game as it was. Its
+    // script data image is empty: the exchange gives the script instances their compiled data.
+    std::unique_ptr<Game> incoming = running.NewOnSameDefinition();
+    HError err = HError::None();
+    {
+        CurrentGameScope aside(*incoming);
+        err = StartGame(*incoming, services.Config, (services.Debug.Flags & DBG_DEBUGMODE) != 0);
+    }
+    if (!err)
+    {
+        EndGame(*incoming);
+        return err;
+    }
+
+    // 2, 3: the running game suspended as for a restore (its room's fade-out and "after fade-out" events, its audio
+    // stopped, its scripts unlinked), what the process keeps given to the new game, the contents exchanged. Nothing
+    // refuses the new game, so nothing is kept for a resume.
+    SuspendedGame suspended;
+    SuspendRunningGame(kSaveCmp_All, false /* no validation */, suspended);
+    KeepProcessValues(running, *incoming);
+    running.ExchangeContents(*incoming);
+
+    // 4: the new game entered as the engine's first start enters its game, and the game that was running ended
+    EnterNewGame();
+    EndGame(*incoming);
+    return HError::None();
 }
 
 HSaveError PrescanSaveState(Stream *in, SavegameVersion save_ver, const SavegameDescription &desc,

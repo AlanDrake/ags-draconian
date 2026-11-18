@@ -1190,12 +1190,30 @@ void new_room(int room_id, Character *ch)
     // we are currently running Leaves Screen scripts
     game.Events.InLeavesScreen = room_id;
 
+    // A restore or a restart asked for in a leave event (run when the event's script ends) replaces the game with
+    // another (ExchangeContents) before the event returns: the room change was the replaced game's, and the game now
+    // running is not leaving its room. The Room that room refers to went with the replaced game, which is destroyed.
+    const int restored_count_was = services.GameRestoredCount;
+    auto game_was_replaced = [&]()
+    {
+        if (restored_count_was == services.GameRestoredCount)
+            return false;
+        game.Events.InLeavesScreen = -1;
+        return true;
+    };
+
     // player leaves screen event
     run_room_event(kRoomEvent_BeforeFadeout);
+    if (game_was_replaced())
+        return;
     // Run the global OnRoomLeave event
     run_on_event(kScriptEvent_RoomLeave, game.DisplayedRoom);
+    if (game_was_replaced())
+        return;
 
     pl_run_plugin_hooks(kPluginEvt_LeaveRoom, game.DisplayedRoom);
+    if (game_was_replaced())
+        return;
 
     // update the new room number if it has been altered by OnLeave scripts
     room_id = game.Events.InLeavesScreen;

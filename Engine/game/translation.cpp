@@ -26,6 +26,7 @@
 #include "game/game_context.h"
 #include "game/game_def.h"
 #include "game/game_state.h"
+#include "game/lib/string.h"
 #include "game/runtime_defines.h"
 #include "gui/guimain.h"
 #include "platform/base/engine_config.h"
@@ -147,6 +148,10 @@ void close_translation()
     Game &game = Game::Current();
     const GameDef &game_def = game.Def();
     game.Options[OPT_AUTOTRANSPARSERSAID] = 0;
+    // the error text as the game gives it (StartGameValues), which the translation had replaced
+    const auto error_text = game_def.GameInfo.find("dev_error_text");
+    if (error_text != game_def.GameInfo.end())
+        game.Play.SetGameErrorText(error_text->second);
     if (trans.FontOverrides.size() > 0)
     {
         restore_game_fonts(trans);
@@ -216,21 +221,7 @@ bool init_translation(const String &lang, const String &fallback_lang)
     // Translation read successfully
     Debug::Printf("Translation loaded: %s", trans_filename.GetCStr());
     // Configure new game settings
-    if (trans.NormalFont >= 0)
-        Game_SetNormalFont(trans.NormalFont);
-    if (trans.SpeechFont >= 0)
-        Game_SetSpeechFont(trans.SpeechFont);
-    if (trans.RightToLeft != kTextDirection_Default)
-    {
-        game.Options[OPT_RIGHTLEFTWRITE] = trans.RightToLeft == kTextDirection_LTR ? 0 : 1;
-        HorAlignment align = game.Options[OPT_RIGHTLEFTWRITE] ? kHAlignRight : kHAlignLeft;
-        game.Play.TextAlignment = (game.Play.TextAlignment != kHAlignCenter) ? align : kHAlignCenter;
-        game.Play.SpeechTextAlignment = (game.Play.SpeechTextAlignment != kHAlignCenter) ? align : kHAlignCenter;
-        if (game.Play.GetRBSwitches()[kRBO_ApplyDialogOptionTextAlignment])
-            game.Play.DialogOptionsTextAlignment =
-                (game.Play.DialogOptionsTextAlignment != kHAlignCenter) ? align : kHAlignCenter;
-    }
-    game.Options[OPT_AUTOTRANSPARSERSAID] = (trans.OptFlags & kTraOpt_AutoTranslateSaid) != 0;
+    ApplyTranslation(game);
 
     // Font overrides
     if (trans.FontOverrides.size() > 0)
@@ -264,6 +255,41 @@ bool init_translation(const String &lang, const String &fallback_lang)
     Debug::Printf(kDbgMsg_Info, "Translation initialized: %s (format: %s)", trans_name.GetCStr(),
                   encoding_msg.GetCStr());
     return true;
+}
+
+void ApplyTranslation(Game &game)
+{
+    if (trans_name.IsEmpty())
+        return;
+    if (trans.NormalFont >= 0)
+        game.Play.NormalFont = ValidateFontNumber("SetNormalFont", trans.NormalFont);
+    if (trans.SpeechFont >= 0)
+        game.Play.SpeechFont = ValidateFontNumber("SetSpeechFont", trans.SpeechFont);
+    if (trans.RightToLeft != kTextDirection_Default)
+    {
+        game.Options[OPT_RIGHTLEFTWRITE] = trans.RightToLeft == kTextDirection_LTR ? 0 : 1;
+        HorAlignment align = game.Options[OPT_RIGHTLEFTWRITE] ? kHAlignRight : kHAlignLeft;
+        game.Play.TextAlignment = (game.Play.TextAlignment != kHAlignCenter) ? align : kHAlignCenter;
+        game.Play.SpeechTextAlignment = (game.Play.SpeechTextAlignment != kHAlignCenter) ? align : kHAlignCenter;
+        if (game.Play.GetRBSwitches()[kRBO_ApplyDialogOptionTextAlignment])
+            game.Play.DialogOptionsTextAlignment =
+                (game.Play.DialogOptionsTextAlignment != kHAlignCenter) ? align : kHAlignCenter;
+    }
+    game.Options[OPT_AUTOTRANSPARSERSAID] = (trans.OptFlags & kTraOpt_AutoTranslateSaid) != 0;
+
+    const GameDef &game_def = game.Def();
+    const auto error_text = game_def.GameInfo.find("dev_error_text");
+    if (error_text != game_def.GameInfo.end())
+    {
+        // a game aside calls no plugin (Game::IsCurrentAside): the translation's own line, or the text as it is
+        const auto line = trans.Dict.find(error_text->second);
+        if ((&game == &Game::Current()) && !Game::IsCurrentAside())
+            game.Play.SetGameErrorText(get_translation(error_text->second.GetCStr()));
+        else if (line != trans.Dict.end())
+            game.Play.SetGameErrorText(line->second);
+        else
+            game.Play.SetGameErrorText(error_text->second);
+    }
 }
 
 String get_translation_name()

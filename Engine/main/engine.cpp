@@ -638,7 +638,7 @@ HError engine_init_sprites()
 
 // Sets up the engine for the game that InitGameState started (StartGameValues gave the game its starting values): the
 // randomizer, the audio packs, the text format, the game's palette and the screen's, the precached graphics, the
-// room's starting values, the GUI options, the translation, the inventory lists, the game speed
+// room's starting values, the GUI options, the translation, the inventory windows' redraw, the game speed
 void engine_init_game_settings()
 {
     EngineServices &services = EngineServices::Current();
@@ -712,7 +712,8 @@ void engine_init_game_settings()
     if (!services.Config.Translation.IsEmpty())
         Game_ChangeTranslation(services.Config.Translation.GetCStr());
 
-    UpdateInventory();
+    // the inventory lists, which the start made (StartGameValues), drawn
+    GUIE::MarkInventoryForUpdate(game.PlayerCharacterID, true);
 
     set_our_eip(-4);
     services.Input.MouseY = 100; // stop icon bar popping up
