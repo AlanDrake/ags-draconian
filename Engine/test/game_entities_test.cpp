@@ -67,6 +67,9 @@
 // holds keep the running game's; the components that the restore does not take
 // keep the running game's state; the plugins' data is kept as bytes while the
 // save is read.
+// The save reader of the old format: the saves of Engine/test/data/legacy_save, which the
+// engine of commit e22f606f3 wrote, read into a game started from the definition, give the
+// fields the values that the expectations beside them list.
 //
 //=============================================================================
 #include <algorithm>
@@ -74,7 +77,9 @@
 #include <functional>
 #include <initializer_list>
 #include <iterator>
+#include <map>
 #include <memory>
+#include <set>
 #include <sstream>
 #include <string>
 #include <type_traits>
@@ -110,6 +115,8 @@
 #include "game/render/draw.h"
 #include "game/render/dynamic_sprite.h"
 #include "game/render/overlay.h"
+#include "game/render/screen_overlay.h"
+#include "game/render/viewport.h"
 #include "game/runtime_defines.h"
 #include "game/save/savegame.h"
 #include "game/save/savegame_components.h"
@@ -145,6 +152,7 @@
 #include "gui/guilabel.h"
 #include "gui/guilistbox.h"
 #include "gui/guimain.h"
+#include "gui/guiobject.h"
 #include "gui/guislider.h"
 #include "gui/guitextbox.h"
 #include "main/engine.h"
@@ -164,11 +172,13 @@
 #include "script/scriptexecutor.h"
 #include "script/systemimports.h"
 #include "util/field_table.h"
+#include "util/file.h"
 #include "util/geometry.h"
 #include "util/memorystream.h"
 #include "util/stream.h"
 #include "util/string.h"
 #include "util/string_types.h"
+#include "util/textstreamreader.h"
 
 using namespace AGS::Common;
 using namespace AGS::Engine;
@@ -4621,4 +4631,563 @@ TEST_F(GameEntities, RestoredOverlaysAreCounted)
     EXPECT_EQ(1, game.Play.OverlayCount);
     remove_screen_overlay(second);
     EXPECT_EQ(0, game.Play.OverlayCount);
+}
+
+namespace
+{
+
+// The components of the old-format saves (Engine/test/data/legacy_save): all that a game without scripts has, so not
+// "Script Modules", "Managed Pool" and "RTTI"; "Dynamic Sprites" once, as the engine selects it for a whole save
+const SaveCmpSelection kLegacySaveComponents =
+    static_cast<SaveCmpSelection>(kSaveCmp_All & ~(kSaveCmp_Scripts | kSaveCmp_ObjectSprites));
+
+// The values of a game that no field table holds, by name ("Options[3]", "Overlays[1].X"), each printed as the field
+// tables print a value of its type (FieldValue)
+using SaveValues = std::map<std::string, std::string>;
+
+template <typename V>
+void PutValue(SaveValues &values, const std::string &name, const V &value)
+{
+    values[name] = FieldValue<V>::Print(value).GetCStr();
+}
+
+// A bitmap as "<width>x<height>x<depth> <pixel at 0,0>"; "(null)" for none
+std::string BitmapText(const Bitmap *bitmap)
+{
+    if (!bitmap)
+        return "(null)";
+    return std::to_string(bitmap->GetWidth()) + "x" + std::to_string(bitmap->GetHeight()) + "x" +
+           std::to_string(bitmap->GetColorDepth()) + " " + std::to_string(bitmap->GetPixel(0, 0));
+}
+
+// The name of the game's list of controls of the type
+const char *ControlListName(GUIControlType type)
+{
+    switch (type)
+    {
+    case kGUIButton: return "GuiButtons";
+    case kGUILabel: return "GuiLabels";
+    case kGUIInvWindow: return "GuiInvWindows";
+    case kGUISlider: return "GuiSliders";
+    case kGUITextBox: return "GuiTextBoxes";
+    case kGUIListBox: return "GuiListBoxes";
+    default: return "";
+    }
+}
+
+// The number of controls of the type that the game has
+size_t ControlCount(const Game &game, GUIControlType type)
+{
+    switch (type)
+    {
+    case kGUIButton: return game.GuiButtons.size();
+    case kGUILabel: return game.GuiLabels.size();
+    case kGUIInvWindow: return game.GuiInvWindows.size();
+    case kGUISlider: return game.GuiSliders.size();
+    case kGUITextBox: return game.GuiTextBoxes.size();
+    case kGUIListBox: return game.GuiListBoxes.size();
+    default: return 0;
+    }
+}
+
+// The fields that a GUI and a GUI control have in common, that a save holds
+void PutGuiObjectValues(SaveValues &values, const std::string &prefix, const GUIObject &object)
+{
+    PutValue(values, prefix + "X", object.GetX());
+    PutValue(values, prefix + "Y", object.GetY());
+    PutValue(values, prefix + "Width", object.GetWidth());
+    PutValue(values, prefix + "Height", object.GetHeight());
+    PutValue(values, prefix + "ZOrder", object.GetZOrder());
+    PutValue(values, prefix + "Opacity", object.GetOpacity());
+    PutValue(values, prefix + "BlendMode", object.GetBlendMode());
+    PutValue(values, prefix + "Visible", object.IsVisible());
+    PutValue(values, prefix + "Clickable", object.IsClickable());
+}
+
+// The GUIs, their controls and the button animations: the fields that a save holds and that have a getter
+void PutGuiValues(SaveValues &values, Game &game)
+{
+    for (size_t g = 0; g < game.Guis.size(); ++g)
+    {
+        const GUIMain &gui = game.Guis[g];
+        const std::string prefix = "Guis[" + std::to_string(g) + "].";
+        PutGuiObjectValues(values, prefix, gui);
+        PutValue(values, prefix + "Concealed", gui.IsConcealed());
+        PutValue(values, prefix + "BgColor", gui.GetBgColor());
+        PutValue(values, prefix + "FgColor", gui.GetFgColor());
+        PutValue(values, prefix + "BgImage", gui.GetBgImage());
+        PutValue(values, prefix + "Padding", gui.GetPadding());
+        PutValue(values, prefix + "PopupAtY", gui.GetPopupAtY());
+    }
+    for (GUIControlType type : kControlTypes)
+    {
+        for (size_t i = 0; i < ControlCount(game, type); ++i)
+        {
+            const GUIControl &control = *ControlOf(game, type, static_cast<int>(i));
+            const std::string prefix = std::string(ControlListName(type)) + "[" + std::to_string(i) + "].";
+            PutGuiObjectValues(values, prefix, control);
+            PutValue(values, prefix + "Enabled", control.IsEnabled());
+            PutValue(values, prefix + "BackColor", control.GetBackColor());
+            PutValue(values, prefix + "BorderColor", control.GetBorderColor());
+            PutValue(values, prefix + "BorderWidth", control.GetBorderWidth());
+            PutValue(values, prefix + "PaddingX", control.GetPaddingX());
+            PutValue(values, prefix + "PaddingY", control.GetPaddingY());
+            PutValue(values, prefix + "Activated", control.IsActivated());
+        }
+    }
+    // the fields of each type of control that the GUI tests change (GuiFieldValues)
+    for (size_t i = 0; i < game.GuiButtons.size(); ++i)
+        PutValue(values, "GuiButtons[" + std::to_string(i) + "].TextColor", game.GuiButtons[i].GetTextColor());
+    for (size_t i = 0; i < game.GuiLabels.size(); ++i)
+        PutValue(values, "GuiLabels[" + std::to_string(i) + "].TextColor", game.GuiLabels[i].GetTextColor());
+    for (size_t i = 0; i < game.GuiInvWindows.size(); ++i)
+        PutValue(values, "GuiInvWindows[" + std::to_string(i) + "].ItemWidth", game.GuiInvWindows[i].GetItemWidth());
+    for (size_t i = 0; i < game.GuiListBoxes.size(); ++i)
+        PutValue(values, "GuiListBoxes[" + std::to_string(i) + "].SelectedBgColor",
+                 game.GuiListBoxes[i].GetSelectedBgColor());
+    for (size_t i = 0; i < game.GuiSliders.size(); ++i)
+        PutValue(values, "GuiSliders[" + std::to_string(i) + "].MaxValue", game.GuiSliders[i].GetMaxValue());
+    for (size_t i = 0; i < game.GuiTextBoxes.size(); ++i)
+        PutValue(values, "GuiTextBoxes[" + std::to_string(i) + "].TextColor", game.GuiTextBoxes[i].GetTextColor());
+    for (size_t i = 0; i < game.ButtonAnimations.size(); ++i)
+    {
+        const AnimatingGUIButton &anim = game.ButtonAnimations[i];
+        const std::string prefix = "ButtonAnimations[" + std::to_string(i) + "].";
+        PutValue(values, prefix + "ButtonID", anim.buttonid);
+        PutValue(values, prefix + "Gui", anim.ongui);
+        PutValue(values, prefix + "GuiButton", anim.onguibut);
+        PutValue(values, prefix + "View", anim.view);
+        PutValue(values, prefix + "Loop", anim.loop);
+        PutValue(values, prefix + "Frame", anim.frame);
+        PutValue(values, prefix + "Anim", anim.anim);
+        PutValue(values, prefix + "Wait", anim.wait);
+    }
+}
+
+// The overlays, their animations, the dynamic sprites and the move lists
+void PutScreenValues(SaveValues &values, Game &game)
+{
+    for (int32_t id = 0; id < static_cast<int32_t>(game.Overlays.ByID.size()); ++id)
+    {
+        if (!game.Overlays.ByID.IsInUse(id))
+            continue;
+        const ScreenOverlay &over = game.Overlays.ByID[id];
+        const std::string prefix = "Overlays[" + std::to_string(id) + "].";
+        PutValue(values, prefix + "ID", over.GetID());
+        PutValue(values, prefix + "X", over.GetX());
+        PutValue(values, prefix + "Y", over.GetY());
+        PutValue(values, prefix + "SpriteNum", over.GetSpriteNum());
+        PutValue(values, prefix + "SpriteOffset", over.GetSpriteOffset());
+        PutValue(values, prefix + "SpriteAnchor", over.GetSpriteAnchor());
+        PutValue(values, prefix + "DestinationSize", Point(over.GetDestinationWidth(), over.GetDestinationHeight()));
+        PutValue(values, prefix + "Scale", over.GetScale());
+        PutValue(values, prefix + "Rotation", over.GetRotation());
+        PutValue(values, prefix + "Pivot", over.GetPivot());
+        PutValue(values, prefix + "PivotOffset", over.GetPivotOffset());
+        PutValue(values, prefix + "ZOrder", over.GetZOrder());
+        PutValue(values, prefix + "Opacity", over.GetOpacity());
+        PutValue(values, prefix + "BlendMode", over.GetBlendMode());
+        PutValue(values, prefix + "Flip", over.GetFlip());
+        PutValue(values, prefix + "TintR", over.GetTintR());
+        PutValue(values, prefix + "TintG", over.GetTintG());
+        PutValue(values, prefix + "TintB", over.GetTintB());
+        PutValue(values, prefix + "TintLevel", over.GetTintLevel());
+        PutValue(values, prefix + "TintLight", over.GetTintLight());
+        PutValue(values, prefix + "ShaderID", over.GetShaderID());
+        PutValue(values, prefix + "ShaderHandle", over.GetShaderHandle());
+        PutValue(values, prefix + "Timeout", over.GetTimeout());
+        PutValue(values, prefix + "CharacterRef", over.GetCharacterRef());
+        PutValue(values, prefix + "ScriptHandle", over.GetScriptHandle());
+        PutValue(values, prefix + "Text", over.GetText());
+        PutValue(values, prefix + "Visible", over.IsVisible());
+        PutValue(values, prefix + "RoomLayer", over.IsRoomLayer());
+        PutValue(values, prefix + "AutoSize", over.IsAutoSize());
+        PutValue(values, prefix + "AutoPosition", over.IsAutoPosition());
+    }
+    for (size_t i = 0; i < game.Overlays.Animations.size(); ++i)
+    {
+        const AnimatedOverlay &anim = game.Overlays.Animations[i];
+        if (anim.GetOverID() < 0)
+            continue;
+        const std::string prefix = "OverlayAnimations[" + std::to_string(i) + "].";
+        PutValue(values, prefix + "OverID", anim.GetOverID());
+        PutValue(values, prefix + "PauseWithGame", anim.GetPauseWithGame());
+        PutValue(values, prefix + "View", anim.GetView());
+        PutValue(values, prefix + "Loop", anim.GetLoop());
+        PutValue(values, prefix + "Frame", anim.GetFrame());
+    }
+    game.DynamicSprites.ForEachSlot(
+        [&values, &game](sprkey_t slot, Bitmap *bitmap)
+        {
+            values["DynamicSprites[" + std::to_string(slot) + "]"] = BitmapText(bitmap);
+            PutValue(values, "SpriteInfos[" + std::to_string(slot) + "].Flags", game.SpriteInfos[slot].Flags);
+        });
+    for (size_t i = 0; i < game.MoveLists.Lists.size(); ++i)
+    {
+        const MoveList &list = game.MoveLists.Lists[i];
+        const std::string prefix = "MoveLists[" + std::to_string(i) + "].";
+        PutValue(values, prefix + "Path", list.pos);
+        PutValue(values, prefix + "StageSpeeds", list.permove);
+        PutValue(values, prefix + "StageFlags", list.stageflags);
+        PutValue(values, prefix + "Stage", list.onstage);
+        PutValue(values, prefix + "From", list.from);
+        PutValue(values, prefix + "StageDoneSteps", list.onpart);
+        PutValue(values, prefix + "Done", list.doneflag);
+        PutValue(values, prefix + "RunParams", list.run_params);
+        PutValue(values, prefix + "CurrentPos", list.curpos);
+    }
+}
+
+// What the reader keeps aside in RestoredData, for the engine to apply once the restored game is entered
+void PutRestoredDataValues(SaveValues &values, const RestoredData &r_data)
+{
+    const std::string prefix = "RestoredData.";
+    PutValue(values, prefix + "FPS", r_data.FPS);
+    PutValue(values, prefix + "LoopCounter", r_data.LoopCounter);
+    PutValue(values, prefix + "HasLoopCounter", r_data.HasLoopCounter);
+    PutValue(values, prefix + "CursorMode", r_data.CursorMode);
+    PutValue(values, prefix + "CursorID", r_data.CursorID);
+    for (size_t i = 0; i < r_data.Cameras.size(); ++i)
+    {
+        const RestoredData::CameraData &cam = r_data.Cameras[i];
+        const std::string name = prefix + "Cameras[" + std::to_string(i) + "].";
+        PutValue(values, name + "ID", cam.ID);
+        PutValue(values, name + "Flags", cam.Flags);
+        PutValue(values, name + "Rect", RectWH(cam.Left, cam.Top, cam.Width, cam.Height));
+        PutValue(values, name + "ShaderID", cam.ShaderID);
+        PutValue(values, name + "ShaderHandle", cam.ShaderHandle);
+        PutValue(values, name + "Rotation", cam.Rotation);
+        PutValue(values, name + "Pivot", cam.Pivot);
+        PutValue(values, name + "PivotOffset", cam.PivotOffset);
+    }
+    for (size_t i = 0; i < r_data.Viewports.size(); ++i)
+    {
+        const RestoredData::ViewportData &view = r_data.Viewports[i];
+        const std::string name = prefix + "Viewports[" + std::to_string(i) + "].";
+        PutValue(values, name + "ID", view.ID);
+        PutValue(values, name + "Flags", view.Flags);
+        PutValue(values, name + "Rect", RectWH(view.Left, view.Top, view.Width, view.Height));
+        PutValue(values, name + "ZOrder", view.ZOrder);
+        PutValue(values, name + "CamID", view.CamID);
+        PutValue(values, name + "ShaderID", view.ShaderID);
+        PutValue(values, name + "ShaderHandle", view.ShaderHandle);
+    }
+    for (int i = 0; i < TOTAL_AUDIO_CHANNELS; ++i)
+    {
+        const RestoredData::ChannelInfo &chan = r_data.AudioChans[i];
+        const std::string name = prefix + "AudioChans[" + std::to_string(i) + "].";
+        PutValue(values, name + "ClipID", chan.ClipID);
+        PutValue(values, name + "FileName", chan.FileName);
+        PutValue(values, name + "BundlingType", chan.BundlingType);
+        PutValue(values, name + "AudioType", chan.AudioType);
+        PutValue(values, name + "Flags", chan.Flags);
+        PutValue(values, name + "Pos", chan.Pos);
+        PutValue(values, name + "Priority", chan.Priority);
+        PutValue(values, name + "Repeat", chan.Repeat);
+        PutValue(values, name + "Vol", chan.Vol);
+        PutValue(values, name + "VolAsPercent", chan.VolAsPercent);
+        PutValue(values, name + "Pan", chan.Pan);
+        PutValue(values, name + "Speed", chan.Speed);
+        PutValue(values, name + "Source", Point(chan.XSource, chan.YSource));
+        PutValue(values, name + "MaxDist", chan.MaxDist);
+    }
+    for (size_t i = 0; i < r_data.DynamicSurfaces.size(); ++i)
+    {
+        if (r_data.DynamicSurfaces[i])
+            values[prefix + "DynamicSurfaces[" + std::to_string(i) + "]"] = BitmapText(r_data.DynamicSurfaces[i].get());
+    }
+    PutValue(values, prefix + "Room", r_data.Room);
+    for (size_t i = 0; i < r_data.RoomBkgScene.size(); ++i)
+        values[prefix + "RoomBkgScene[" + std::to_string(i) + "]"] = BitmapText(r_data.RoomBkgScene[i].get());
+    for (int i = 0; i < kNumRoomAreaTypes; ++i)
+    {
+        if (r_data.RoomMask[i])
+            values[prefix + "RoomMask[" + std::to_string(i) + "]"] = BitmapText(r_data.RoomMask[i].get());
+    }
+    PutValue(values, prefix + "RoomLightLevels", r_data.RoomLightLevels);
+    PutValue(values, prefix + "RoomTintLevels", r_data.RoomTintLevels);
+    PutValue(values, prefix + "RoomZoomLevels1", r_data.RoomZoomLevels1);
+    PutValue(values, prefix + "RoomZoomLevels2", r_data.RoomZoomLevels2);
+    PutValue(values, prefix + "HasPluginData", r_data.HasPluginData);
+    PutValue(values, prefix + "PluginDataVersion", r_data.PluginDataVersion);
+    PutValue(values, prefix + "PluginData", r_data.PluginData);
+    const SaveRestoredDataCounts &counts = r_data.DataCounts;
+    PutValue(values, prefix + "DataCounts.GameInfo", counts.GameInfo);
+    PutValue(values, prefix + "DataCounts.AudioClipTypes", counts.AudioClipTypes);
+    PutValue(values, prefix + "DataCounts.Characters", counts.Characters);
+    PutValue(values, prefix + "DataCounts.Dialogs", counts.Dialogs);
+    PutValue(values, prefix + "DataCounts.DialogOptions", counts.DialogOptions);
+    PutValue(values, prefix + "DataCounts.GUIs", counts.GUIs);
+    PutValue(values, prefix + "DataCounts.GUIControls", counts.GUIControls);
+    PutValue(values, prefix + "DataCounts.InventoryItems", counts.InventoryItems);
+    PutValue(values, prefix + "DataCounts.Cursors", counts.Cursors);
+    PutValue(values, prefix + "DataCounts.Views", counts.Views);
+    PutValue(values, prefix + "DataCounts.ViewLoops", counts.ViewLoops);
+    PutValue(values, prefix + "DataCounts.ViewFrames", counts.ViewFrames);
+    PutValue(values, prefix + "DataCounts.Room", counts.Room);
+}
+
+// The values of a game that the old save format holds outside the field tables: the game setup's options and values, the
+// palette, the interface's and the cursor's values, the viewports and cameras, the room's play values that the "Game
+// State" component holds, the GUIs, the overlays, the dynamic sprites, the move lists, and what the reader keeps aside
+SaveValues GameSaveValues(Game &game, const RestoredData &r_data)
+{
+    SaveValues values;
+    for (int opt = 0; opt < GameDef::MAX_OPTIONS; ++opt)
+        PutValue(values, "Options[" + std::to_string(opt) + "]", game.Options[opt]);
+    PutValue(values, "PlayerCharacterID", game.PlayerCharacterID);
+    PutValue(values, "DialogBulletSprite", game.DialogBulletSprite);
+    PutValue(values, "InventoryCursorHotspotColor", game.InventoryCursorHotspotColor);
+    PutValue(values, "InventoryCursorHotspotCrossColor", game.InventoryCursorHotspotCrossColor);
+    PutValue(values, "InventoryCursorHotspotSprite", game.InventoryCursorHotspotSprite);
+    PutValue(values, "DefaultLipSyncFrame", game.DefaultLipSyncFrame);
+    for (int i = 0; i < 256; ++i)
+    {
+        const RGB &rgb = game.Palette[i];
+        values["Palette[" + std::to_string(i) + "]"] =
+            std::to_string(rgb.r) + "," + std::to_string(rgb.g) + "," + std::to_string(rgb.b);
+    }
+    PutValue(values, "IfacePopped", game.IfacePopped);
+    PutValue(values, "Paused", game.Paused);
+    PutValue(values, "MouseOnIface", game.MouseOnIface);
+    PutValue(values, "Viewports.AutoRoomViewport", game.Viewports.IsAutoRoomViewport());
+    PutValue(values, "Viewports.RoomCameraCount", game.Viewports.GetRoomCameraCount());
+    PutValue(values, "Viewports.RoomViewportCount", game.Viewports.GetRoomViewportCount());
+    const Room &room = game.GetRoom();
+    PutValue(values, "Room.LoadedWidth", room.LoadedWidth);
+    PutValue(values, "Room.LoadedHeight", room.LoadedHeight);
+    PutValue(values, "Room.ScriptFinished", room.ScriptFinished);
+    PutValue(values, "Room.AnimBackgroundDelay", room.AnimBackgroundDelay);
+    PutValue(values, "Room.BgFrame", room.BgFrame);
+    PutValue(values, "Room.BgFrameLocked", room.BgFrameLocked);
+    PutValue(values, "Room.WalkableAreasOn", room.WalkableAreasOn);
+    PutValue(values, "Room.EnteredAt", Point(room.EnteredAtX, room.EnteredAtY));
+    PutValue(values, "Room.EnteredEdge", room.EnteredEdge);
+    PutGuiValues(values, game);
+    PutScreenValues(values, game);
+    PutRestoredDataValues(values, r_data);
+    return values;
+}
+
+// The values of a room state that no field table holds
+SaveValues RoomStateValues(const std::string &prefix, const RoomState &state)
+{
+    SaveValues values;
+    PutValue(values, prefix + "IsVisited", state.IsVisited);
+    PutValue(values, prefix + "ObjectCount", state.ObjectCount);
+    PutValue(values, prefix + "ScriptDataSize", state.ScriptDataSize);
+    PutValue(values, prefix + "ScriptData", state.ScriptData);
+    PutValue(values, prefix + "FaceDirectionRatio", state.FaceDirectionRatio);
+    PutValue(values, prefix + "Properties", state.Properties);
+    PutValue(values, prefix + "ObjectProperties", state.ObjectProperties);
+    PutValue(values, prefix + "HotspotProperties", state.HotspotProperties);
+    PutValue(values, prefix + "RegionProperties", state.RegionProperties);
+    PutValue(values, prefix + "WalkAreaProperties", state.WalkAreaProperties);
+    PutValue(values, prefix + "ContentFormat", state.ContentFormat);
+    PutValue(values, prefix + "BgShaderID", state.GetBgShaderID());
+    PutValue(values, prefix + "BgShaderHandle", state.GetBgShaderHandle());
+    return values;
+}
+
+// A line "<name>: <restored> != <started>" for each value in which the two differ; a value that one of them does not
+// have is "(none)" there
+void AddValueLines(std::vector<std::string> &lines, const SaveValues &restored, const SaveValues &started)
+{
+    for (const auto &value : restored)
+    {
+        const auto in_started = started.find(value.first);
+        const std::string was = in_started == started.end() ? "(none)" : in_started->second;
+        if (value.second != was)
+            lines.push_back(value.first + ": " + value.second + " != " + was);
+    }
+    for (const auto &value : started)
+    {
+        if (restored.find(value.first) == restored.end())
+            lines.push_back(value.first + ": (none) != " + value.second);
+    }
+}
+
+// The lines of DiffFields by the table of T for each element of a restored list, against the started list's element or,
+// past its end, a new one: "<name>[<index>].<field>: <restored> != <started>"; and a line if the lengths differ
+template <typename T, typename List>
+void AddListLines(std::vector<std::string> &lines, const std::string &name, const List &restored, const List &started)
+{
+    using Element = std::remove_cv_t<std::remove_reference_t<decltype(*std::begin(restored))>>;
+    const Element none{};
+    const size_t count = std::size(restored);
+    if (count != std::size(started))
+        lines.push_back(name + ": " + std::to_string(count) + " items != " + std::to_string(std::size(started)) +
+                        " items");
+    for (size_t i = 0; i < count; ++i)
+    {
+        const Element &other = i < std::size(started) ? started[i] : none;
+        for (const String &line : DiffFields<T>(restored[i], other))
+            lines.push_back(name + "[" + std::to_string(i) + "]." + line.GetCStr());
+    }
+}
+
+// The lines in which a restored room state differs from a started one: its entities by their tables, the rest by value
+void AddRoomStateLines(std::vector<std::string> &lines, const std::string &prefix, const RoomState &restored,
+                       const RoomState &started)
+{
+    AddListLines<RoomObjectDef>(lines, prefix + "Objects", restored.Objects, started.Objects);
+    AddListLines<RoomObjectState>(lines, prefix + "Objects", restored.Objects, started.Objects);
+    AddListLines<RoomHotspotDef>(lines, prefix + "Hotspots", restored.Hotspots, started.Hotspots);
+    AddListLines<RoomHotspotState>(lines, prefix + "Hotspots", restored.Hotspots, started.Hotspots);
+    AddListLines<RoomRegionDef>(lines, prefix + "Regions", restored.Regions, started.Regions);
+    AddListLines<RoomRegionState>(lines, prefix + "Regions", restored.Regions, started.Regions);
+    AddListLines<RoomWalkBehindDef>(lines, prefix + "WalkBehinds", restored.WalkBehinds, started.WalkBehinds);
+    AddListLines<RoomWalkableAreaDef>(lines, prefix + "WalkAreas", restored.WalkAreas, started.WalkAreas);
+    AddValueLines(lines, RoomStateValues(prefix, restored), RoomStateValues(prefix, started));
+}
+
+// The fields in which a game that a save was read into differs from a game started as it was, one line each, in the
+// form of DiffFields with the field's place in front, the restored value first ("Characters[1].Baseline: 9 != 8"): the
+// game state, the characters, inventory items, dialogs, mouse cursors, views and audio types by their tables; the room
+// states (none for a room that the started game has no state for) and the temporary room's; the values that no table
+// holds (GameSaveValues), with what each reader kept aside
+std::vector<std::string> ChangedFields(Game &restored, const RestoredData &r_data, Game &started,
+                                       const RestoredData &started_data)
+{
+    std::vector<std::string> lines;
+    for (const String &line : DiffFields(restored.Play, started.Play))
+        lines.push_back(std::string("Play.") + line.GetCStr());
+    AddListLines<CharacterDef>(lines, "Characters", restored.Characters, started.Characters);
+    AddListLines<CharacterState>(lines, "Characters", restored.Characters, started.Characters);
+    AddListLines<InventoryItemDef>(lines, "InventoryItems", restored.InventoryItems, started.InventoryItems);
+    AddListLines<InventoryItemState>(lines, "InventoryItems", restored.InventoryItems, started.InventoryItems);
+    AddListLines<DialogDef>(lines, "Dialogs", restored.Dialogs, started.Dialogs);
+    AddListLines<DialogState>(lines, "Dialogs", restored.Dialogs, started.Dialogs);
+    AddListLines<MouseCursorDef>(lines, "MouseCursors", restored.MouseCursors, started.MouseCursors);
+    AddListLines<ViewDef>(lines, "Views", restored.Views, started.Views);
+    AddListLines<AudioClipTypeDef>(lines, "AudioClipTypes", restored.AudioClipTypes, started.AudioClipTypes);
+    const RoomState none;
+    for (int i = 0; i < MAX_ROOMS; ++i)
+    {
+        const RoomState *in_restored = restored.RoomStates[i].get();
+        const RoomState *in_started = started.RoomStates[i].get();
+        if (in_restored || in_started)
+            AddRoomStateLines(lines, "RoomStates[" + std::to_string(i) + "].", in_restored ? *in_restored : none,
+                              in_started ? *in_started : none);
+    }
+    AddRoomStateLines(lines, "TempState.", restored.GetRoom().TempState, started.GetRoom().TempState);
+    AddValueLines(lines, GameSaveValues(restored, r_data), GameSaveValues(started, started_data));
+    // a list of two parts gives its length line once
+    std::vector<std::string> unique;
+    std::set<std::string> seen;
+    for (std::string &line : lines)
+    {
+        if (seen.insert(line).second)
+            unique.push_back(std::move(line));
+    }
+    return unique;
+}
+
+// The bytes of a file; empty if it cannot be read
+std::vector<uint8_t> ReadFileBytes(const std::string &path)
+{
+    std::unique_ptr<Stream> in = File::OpenFileRead(path.c_str());
+    if (!in)
+        return {};
+    std::vector<uint8_t> bytes(static_cast<size_t>(in->GetLength()));
+    bytes.resize(in->Read(bytes.data(), bytes.size()));
+    return bytes;
+}
+
+// The lines of an expectations file but its comments ("#") and the empty ones, without their line ends
+std::vector<std::string> ExpectedLines(const std::string &path)
+{
+    std::vector<std::string> lines;
+    std::unique_ptr<Stream> in = File::OpenFileRead(path.c_str());
+    if (!in)
+        return lines;
+    TextStreamReader reader(std::move(in));
+    while (!reader.EOS())
+    {
+        std::string line = reader.ReadLine().GetCStr();
+        if (!line.empty() && line.back() == '\r')
+            line.pop_back();
+        if (!line.empty() && line[0] != '#')
+            lines.push_back(line);
+    }
+    return lines;
+}
+
+} // namespace
+
+// Fixture for the old-format saves (Engine/test/data/legacy_save): the game of GameEntities, started as a new game is
+// with its sprite file, whose definition the read games are started on
+class LegacySave : public GameEntities
+{
+protected:
+    void SetUp() override
+    {
+        GameEntities::SetUp();
+        StartWithSpriteFile();
+        StartForRestore();
+    }
+
+    // Reads an old-format save with the reader of that format (SavegameComponents::ReadAll) into a game started as a new
+    // game on the fixture's definition, and returns the fields in which it then differs from a second game started so
+    // (ChangedFields); error is the read's error, or the fields in which the two games differ before the read
+    static std::vector<std::string> ReadLegacySave(const std::vector<uint8_t> &save, std::string &error)
+    {
+        Game &game = Game::Current();
+        std::unique_ptr<Game> started = game.NewOnSameDefinition();
+        StartWholeGame(*started);
+        std::unique_ptr<Game> restored = game.NewOnSameDefinition();
+        StartWholeGame(*restored);
+        // RestoredData leaves the room unset
+        RestoredData started_data;
+        started_data.Room = -1;
+        RestoredData r_data;
+        r_data.Room = -1;
+        std::vector<std::string> lines = ChangedFields(*restored, r_data, *started, started_data);
+        if (!lines.empty())
+        {
+            error = "two games started alike differ: " + lines.front();
+        }
+        else
+        {
+            CurrentGameScope scope(*restored);
+            Stream in(std::make_unique<VectorStream>(save));
+            PreservedParams pp;
+            HSaveError err = SavegameComponents::ReadAll(&in, kSvgVersion_Current, kLegacySaveComponents, pp, r_data);
+            if (!err)
+                error = err->FullMessage().GetCStr();
+        }
+        lines = ChangedFields(*restored, r_data, *started, started_data);
+        EndGame(*restored);
+        EndGame(*started);
+        return lines;
+    }
+};
+
+// The reader of the old save format reads the saves that the engine of commit e22f606f3 wrote in that format with its
+// writers (Engine/test/data/legacy_save: agssave.plain, and agssave.deflated with every component compressed) into a
+// game started as a new game: every line of the expectations beside each (plain.txt, deflated.txt) is a field that the
+// read changed, with the value it gave. The read may change more fields than a file lists: a field added to a table
+// later is not in the save and keeps its starting value; a field whose row is dropped later has its line deleted by hand.
+TEST_F(LegacySave, OldFormatSavesAreReadAsTheEngineWroteThem)
+{
+    const std::string dir = LEGACY_SAVE_DATA_DIR;
+    for (const char *name : {"plain", "deflated"})
+    {
+        SCOPED_TRACE(name);
+        const std::vector<uint8_t> save = ReadFileBytes(dir + "/agssave." + name);
+        ASSERT_FALSE(save.empty()) << "missing " << dir << "/agssave." << name;
+        const std::vector<std::string> expected = ExpectedLines(dir + "/" + name + ".txt");
+        ASSERT_FALSE(expected.empty()) << "missing " << dir << "/" << name << ".txt";
+        std::string error;
+        const std::vector<std::string> lines = ReadLegacySave(save, error);
+        ASSERT_EQ("", error);
+        const std::set<std::string> changed(lines.begin(), lines.end());
+        std::string missing;
+        for (const std::string &line : expected)
+        {
+            if (changed.count(line) == 0)
+                missing += line + "\n";
+        }
+        EXPECT_EQ("", missing) << "the fields above did not come back from the save as listed";
+    }
 }

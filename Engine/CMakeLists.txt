@@ -740,7 +740,8 @@ if(AGS_TESTS)
         )
     target_compile_definitions(engine_full_test PRIVATE
         SCRIPT_EXPORTS_SNAPSHOT="${CMAKE_CURRENT_SOURCE_DIR}/test/data/script_exports.txt"
-        RELEASE_EXPORTS_4_0_0_30="${CMAKE_CURRENT_SOURCE_DIR}/test/data/script_exports_4.0.0.30.txt")
+        RELEASE_EXPORTS_4_0_0_30="${CMAKE_CURRENT_SOURCE_DIR}/test/data/script_exports_4.0.0.30.txt"
+        LEGACY_SAVE_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/test/data/legacy_save")
     target_link_libraries(
         engine_full_test
         engine
@@ -765,6 +766,14 @@ if(AGS_TESTS)
                     -DWORK=${CMAKE_CURRENT_BINARY_DIR}/compat/${release}
                     -P ${CMAKE_CURRENT_SOURCE_DIR}/test/compat_restore.cmake)
         endforeach()
+        # A save of the 4.0.0.30 game written by the fork's last engine with the old save format
+        add_test(NAME compat_restore_draconian-old-format
+            COMMAND ${CMAKE_COMMAND}
+                -DENGINE=$<TARGET_FILE:ags>
+                -DFIXTURE=${CMAKE_SOURCE_DIR}/Common/test/data/compat/draconian-old-format
+                -DGAME=${CMAKE_SOURCE_DIR}/Common/test/data/compat/4.0.0.30/game.ags
+                -DWORK=${CMAKE_CURRENT_BINARY_DIR}/compat/draconian-old-format
+                -P ${CMAKE_CURRENT_SOURCE_DIR}/test/compat_restore.cmake)
         # Save, then restore a truncated save, a refused one, one with a component ignored and a plain one
         # (Engine/test/data/restore_flow/make_fixture.py builds the game)
         add_test(NAME restore_flow

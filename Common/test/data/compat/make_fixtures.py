@@ -10,6 +10,9 @@ editor (`AGSEditor.exe /compile`), then run the release's engine once: the scrip
 saves to slot 1 and quits. The game package and the save go to <version>/ next to this script.
 The tests run the game with the fork's engine: the script restores the save and checks the state.
 Windows only (the releases are Windows programs).
+
+draconian-old-format/agssave.001: the fork's engine of e22f606f3 (the last old save format) ran 4.0.0.30/game.ags once,
+with an empty save directory as --user-data-dir, an absolute path: a relative one is resolved against the game's directory.
 """
 import argparse
 import os
