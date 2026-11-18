@@ -747,11 +747,7 @@ protected:
             def.Dialogs[d].ScriptName = String::FromFormat("dTopic%d", d);
             def.Dialogs[d].Options.resize(kOptionCount);
             for (int o = 0; o < kOptionCount; ++o)
-            {
-                auto &opt = def.Dialogs[d].Options[o];
-                opt.OriginalText = String::FromFormat("Dialog %d option %d", d, o);
-                opt.Text = opt.OriginalText;
-            }
+                def.Dialogs[d].Options[o].Text = String::FromFormat("Dialog %d option %d", d, o);
             // the first option on, the second off, the third on and not said when chosen; in the second dialog the
             // first option was chosen already
             def.Dialogs[d].Options[0].Flags = DFLG_ON | (d == 1 ? DFLG_HASBEENCHOSEN : 0);
@@ -1067,7 +1063,6 @@ protected:
         GUI::Context.GameColorDepth = 32;
         PreservedParams pp;
         FillPreservedParams(pp);
-        r_data.Result.RestoreFlags = kSaveRestore_ClearData;
         Stream in(std::make_unique<VectorStream>(buf));
         HSaveError err = ReadSaveIntoGame(&in, kSvgVersion_Current, cmp, pp, r_data, Game::Current(), incoming);
         GUI::Context.GameColorDepth = gui_color_depth;
@@ -1691,7 +1686,7 @@ TEST_F(GameEntities, RunOptionIsMarkedChosen)
 }
 
 // Dialog.SetOptionText changes the text, and marks the option as having a text of its own (which a save keeps) while
-// the text differs from the original
+// the text differs from the definition's; set back to the definition's text, the option loses the mark
 TEST_F(GameEntities, DialogOptionTextIsSetAndMarked)
 {
     Game &game = Game::Current();
@@ -2045,7 +2040,7 @@ TEST_F(GameEntities, EveryViewFrameFieldIsRestored)
 
 // The same for every dialog, by DialogDef's rows: the saved fields are its options' (DialogOptionDef's rows). The save
 // holds an option's text only while its flags have DFLG_TEXTSET, which the engine sets whenever the text differs from
-// the original (Dialog.SetOptionText): the altered option gets the flag, as the engine would give it.
+// the definition's (Dialog.SetOptionText): the altered option gets the flag, as the engine would give it.
 TEST_F(GameEntities, EveryDialogOptionFieldIsRestored)
 {
     EXPECT_EQ("", (RoundTripPartsLosses<Dialog, DialogDef, void>(
@@ -3288,7 +3283,7 @@ TEST_F(GameEntities, RestoreTakesAwayPropertiesSetAfterTheSave)
 
 // The same for the six types of GUI control: the "GUI" component only adds the saved values to a map
 // (Properties::ReadValues does not clear it), and the new game's maps are empty. A restore into the running game kept a
-// value set after the save until GameState::FreeProperties cleared the GUI controls' lists (GuiControlProperties) too;
+// value set after the save until the GUI controls' lists (GuiControlProperties) were cleared before the read too;
 // upstream's still leaves them.
 TEST_F(GameEntities, RestoreTakesAwayGuiControlPropertiesSetAfterTheSave)
 {
@@ -4273,9 +4268,7 @@ TEST_F(GameEntities, TruncatedSaveLeavesTheRunningGameAsItWas)
         const std::vector<uint8_t> truncated(saved.begin(), saved.begin() + static_cast<std::ptrdiff_t>(cut));
         Stream in(std::make_unique<VectorStream>(truncated));
         SavegameDescription desc;
-        SaveRestoreFeedback feedback;
-        HSaveError err =
-            RestoreGameState(&in, kSvgVersion_Current, desc, RestoreGameStateOptions(kSaveCmp_All, false), feedback);
+        HSaveError err = RestoreGameState(&in, kSvgVersion_Current, desc, kSaveCmp_All);
         EXPECT_FALSE(static_cast<bool>(err));
         EXPECT_EQ(&game, &Game::Current());
         EXPECT_EQ(before, ContentLines(game));

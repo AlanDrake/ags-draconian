@@ -936,14 +936,3 @@ void GameState::WriteForSavegame(Stream *out) const
     // reserve few more 32-bit values (for a total of 10)
     out->WriteByteCount(0, sizeof(int32_t) * 5);
 }
-
-void GameState::FreeProperties()
-{
-    for (auto &p : GuiProperties)
-        p.clear();
-    for (auto &list : GuiControlProperties)
-    {
-        for (auto &p : list)
-            p.clear();
-    }
-}

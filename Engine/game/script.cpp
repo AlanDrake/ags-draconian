@@ -780,7 +780,6 @@ void ApplyScriptData(ScriptState &scripts, const ScriptDataImage &image, const G
 // a game, dialogs and so on) to the script below it in the stack, or, if none is left, runs them.
 void PostScriptProcessing()
 {
-    EngineServices &services = EngineServices::Current();
     Game &game = Game::Current();
     if (cc_has_error())
         quit(cc_get_error().ErrorString);
@@ -836,10 +835,6 @@ void PostScriptProcessing()
             return; // skip any remaining scheduled actions
         case ePSARestoreGameDialog:
             do_restore_game_dialog(data1 & 0xFFFF, (data1 >> 16), data2);
-            return; // skip any remaining scheduled actions
-        case ePSAReloadGameForRestore:
-            AbortAllScripts();
-            services.ReloadGameForRestore = true;
             return; // skip any remaining scheduled actions
         case ePSARunDialog:
             if (is_in_dialog())

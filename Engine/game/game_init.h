@@ -88,8 +88,8 @@ void StartFromDefinitions(Game &game);
 // Gives a game the rest of its starting state, after its live copies (StartFromDefinitions) and their registration:
 // every value of its play state, its options and its characters that the definition, the configuration and the
 // engine's debug mode (debug_mode: the command line's --test) decide (a character's ID is its index, its effective
-// graphic values follow from its definition's), and the constants that the members' initializers do not give (a Game
-// is started again by the reload for a restore, which does not build it again). Writes nothing but the game. Reads the
+// graphic values follow from its definition's), and three of the members' initializers again (the tests start a Game
+// again in the same object after unload_game, which does not reset them). Writes nothing but the game. Reads the
 // game, its definition, the configuration, and two values outside them: the height of font 0 (the font module: the
 // game's fonts must be loaded) and the GUI's colour depth (GUI::GetStandardColor: InitGameState sets it from the
 // definition before). InitGameState calls it once the fonts are loaded.

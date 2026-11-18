@@ -238,34 +238,6 @@ enum SaveCmpSelection
     kSaveCmp_KeptWhenNotRestored = kSaveCmp_Audio | kSaveCmp_Dialogs | kSaveCmp_GUI | kSaveCmp_Cursors | kSaveCmp_Views
 };
 
-struct RestoreGameStateOptions
-{
-    // Which components to restore from the save
-    SaveCmpSelection SelectedComponents = kSaveCmp_All;
-    // Tells that the game data is in its initial state (the game has just started or was reset). Read by nothing: every
-    // restore reads the save into a new game, which the restoration flags always say (kSaveRestore_ClearData)
-    bool IsGameClear = false;
-
-    RestoreGameStateOptions() = default;
-    RestoreGameStateOptions(SaveCmpSelection select_cmp, bool game_clear)
-        : SelectedComponents(select_cmp),
-          IsGameClear(game_clear)
-    {
-    }
-};
-
-// SaveRestoreFeedback - provide an optional instruction to the engine
-// after trying to restore a save.
-struct SaveRestoreFeedback
-{
-    // Set when the game's "validate_restored_save" callback asked for a retry:
-    // the caller restarts the game and restores the save again
-    bool RetryWithClearGame = false;
-    // The components that the retry must not restore (what the callback set in
-    // RestoredSaveInfo.RetryWithoutComponents)
-    SaveCmpSelection RetryWithoutComponents = kSaveCmp_None;
-};
-
 
 // Tests if this savegame file exists
 // NOTE: this function is a pure formality now, made in case we'll have something
@@ -278,19 +250,18 @@ HSaveError OpenSavegame(const String &filename, SavegameSource &src, SavegameDes
 // Opens savegame, reads the savegame description (only the parts selected by 'elems'),
 // and closes the file again
 HSaveError OpenSavegame(const String &filename, SavegameDescription &desc, SavegameDescElem elems = kSvgDesc_All);
-// Restores the game from the save stream, which must be positioned at the game data (see OpenSavegame): the save is
-// read into a second game, started from the running game's definition aside (RUNTIME-SPLIT.md 8, "The restore, in
-// order"); once it is read the running game is suspended (its room's fade-out and "after fade-out" events) and the
-// games exchange their contents, the restored game is entered (its room loaded, validate_restored_save run). An error
-// means that the game that was running goes on: one while reading leaves it untouched; a refusal by
+// Restores the components of select_cmp from the save stream, which must be positioned at the game data (see
+// OpenSavegame): the save is read into a second game, started from the running game's definition aside (RUNTIME-SPLIT.md
+// 8, "The restore, in order"); once it is read the running game is suspended (its room's fade-out and "after fade-out"
+// events) and the games exchange their contents, the restored game is entered (its room loaded, validate_restored_save
+// run). An error means that the game that was running goes on: one while reading leaves it untouched; a refusal by
 // validate_restored_save, or a failure while entering, gives it back as it was, its screen fading in as after a restore.
-// Fills in SaveRestoreFeedback from the read of the save, also when it fails.
 HSaveError RestoreGameState(Stream *in, SavegameVersion save_ver, const SavegameDescription &desc,
-                            const RestoreGameStateOptions &options, SaveRestoreFeedback &feedback);
-// Prescans the game data from the save stream, collecting what the save contains without
+                            SaveCmpSelection select_cmp);
+// Prescans the components of select_cmp in the save stream, collecting what the save contains without
 // changing the game state; if the game script has "validate_restored_save", runs it on the result.
 HSaveError PrescanSaveState(Stream *in, SavegameVersion save_ver, const SavegameDescription &desc,
-                            const RestoreGameStateOptions &options);
+                            SaveCmpSelection select_cmp);
 // Creates the save file and writes the signature and the description (version, file format block,
 // environment info, user text and image); fills in 'file_format' with the offsets known so far.
 // Returns null if the file cannot be created. The game data goes next (SaveGameState).
@@ -303,10 +274,9 @@ void SaveGameState(Stream *out, SaveCmpSelection select_cmp, bool compress);
 // Reads savegame's description out of the given file
 HSaveError ReadSaveDescription(const String &filename, SavegameDescription &desc,
                                SavegameDescElem elems = kSvgDesc_All);
-// Restores the game from the given file (RestoreGameState): an error means that the game that was running goes on;
-// fills in SaveRestoreFeedback struct.
-HSaveError RestoreSavegame(const String &filename, const RestoreGameStateOptions &options,
-                           SaveRestoreFeedback &feedback);
+// Restores the components of select_cmp from the given file (RestoreGameState): an error means that the game that was
+// running goes on.
+HSaveError RestoreSavegame(const String &filename, SaveCmpSelection select_cmp);
 
 // Writes a save file, using user description, and optionally restricting game data to selected components;
 // 'compress_data' deflates the components that support it (sets kSvgFmt_DeflateComponents)

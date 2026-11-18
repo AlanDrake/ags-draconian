@@ -48,9 +48,7 @@ struct FieldTable;
 
 struct DialogOptionDef
 {
-    // Storing original text in case we load a save without modified text.
-    // NOTE: had no better idea how to prevent unnecessary text writing in the saves at this time.
-    AGS::Common::String OriginalText;
+    // The option's text; in the engine's live copy, the script may change it (Dialog.SetOptionText, DFLG_TEXTSET)
     AGS::Common::String Text;
     int Flags = 0;       // DFLG_* flags
     int EntryPoint = -1; // old-style dialog script entry point

@@ -569,7 +569,8 @@ void StartGameValues(Game &game, const EngineConfig &config, bool debug_mode)
     game.Play.GuiControlProperties[kGUISlider].resize(game.GuiSliders.size());
     game.Play.GuiControlProperties[kGUITextBox].resize(game.GuiTextBoxes.size());
     game.Play.GuiControlProperties[kGUIListBox].resize(game.GuiListBoxes.size());
-    // the members' initializers, given again: unload_game does not reset them before the reload for a restore
+    // the members' initializers, given again: unload_game does not reset them, and the tests start a game again in the
+    // same object after it
     game.Paused = 0;
     game.IfacePopped = -1;
     game.DisplayedRoom = -10;

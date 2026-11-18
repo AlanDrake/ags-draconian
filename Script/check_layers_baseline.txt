@@ -30,7 +30,6 @@ Engine/game/dynobj/cc_serializer.cpp	Engine/plugin/plugin_engine.h
 Engine/game/event.cpp	Engine/main/game_run.h
 Engine/game/event.cpp	Engine/plugin/plugin_engine.h
 Engine/game/file.cpp	Engine/main/game_file.h
-Engine/game/game.cpp	Engine/main/engine.h
 Engine/game/game.cpp	Engine/main/game_run.h
 Engine/game/game.cpp	Engine/main/game_start.h
 Engine/game/game.cpp	Engine/plugin/plugin_engine.h

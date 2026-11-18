@@ -270,10 +270,12 @@ void Dialog_SetOptionText(ScriptDialog *script_dialog, int option, const char *t
 
     option--; // option id is 1-based in script, and 0 is entry point
 
+    // the option has a text of its own, which a save holds, while it differs from the definition's
     auto &dialog_option = game.Dialogs[script_dialog->id].Options[option];
+    const DialogOptionDef &option_def = game.Def().Dialogs[script_dialog->id].Options[option];
     dialog_option.Text = text;
     dialog_option.Flags =
-        (dialog_option.Flags & ~DFLG_TEXTSET) | (DFLG_TEXTSET * (dialog_option.OriginalText != dialog_option.Text));
+        (dialog_option.Flags & ~DFLG_TEXTSET) | (DFLG_TEXTSET * (option_def.Text != dialog_option.Text));
 }
 
 int Dialog_GetID(ScriptDialog *script_dialog)

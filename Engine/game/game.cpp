@@ -79,7 +79,6 @@
 #include "gui/guilistbox.h"
 #include "gui/guislider.h"
 #include "gui/guitextbox.h"
-#include "main/engine.h"
 #include "main/game_run.h"
 #include "main/game_start.h"
 #include "media/audio/audio_system.h"
@@ -204,11 +203,6 @@ CCAudioChannel ccDynamicAudio;
 String saveGameDirectory = "./";
 
 String saveGameSuffix;
-
-// The save slot to restore after the game file is reloaded for a restore, -1 when none, and the components that the
-// save does not hold (set with the slot, not read yet)
-int reload_restore_slot = -1;
-SaveCmpSelection reload_restore_cmp = kSaveCmp_All;
 
 //=============================================================================
 // Audio
@@ -618,7 +612,7 @@ void shutdown_game_state()
     ShutGameWaitState();
 }
 
-// Free all the memory associated with the game
+// Frees all the memory associated with the game, at shutdown (and in the tests that start a game again in place)
 void unload_game()
 {
     Game &game = Game::Current();
@@ -1551,40 +1545,9 @@ std::unique_ptr<Bitmap> read_savedgame_screenshot(const String &filename)
 }
 
 
-// Asks for the game file that is running to be reloaded and the save in the slot restored after it, for a save that
-// holds less than the game (missing_components: what the save does not hold). The reload is not done here, as the
-// restore may run inside a script: it follows after the script ends if called from a script, else through
-// EngineServices::ReloadGameForRestore. Quits when run from the editor's debugger.
-static void ScheduleGameReloadForRestore(int slot, SaveCmpSelection missing_components)
-{
-    EngineServices &services = EngineServices::Current();
-    can_run_delayed_command();
-
-    if (services.Debug.EditorDebuggingInitialized)
-    {
-        quit("!Restoring this saved game requires reloading the game, which cannot be done while running the game from "
-             "within the AGS Editor. You must build the game EXE and run it from there.");
-    }
-
-    reload_restore_slot = slot;
-    reload_restore_cmp = missing_components;
-
-    if (is_inside_script())
-    {
-        get_executingscript()->QueueAction(PostScriptAction(ePSAReloadGameForRestore, 0, "RestoreGame"));
-        scriptExecutor->Abort();
-    }
-    else
-    {
-        services.ReloadGameForRestore = true;
-    }
-}
-
 // Restores the game from the save file. A save that belongs to another game (by GUID, or by the main file name when
-// there is none) is refused. If the restore asks for a retry on a clear game (SaveRestoreFeedback::RetryWithClearGame),
-// schedules a reload of this game file and the restore after it, and returns no error. An error means that the game
-// that was running goes on (RestoreSavegame).
-HSaveError load_game(const String &path, int slot, bool startup)
+// there is none) is refused. An error means that the game that was running goes on (RestoreSavegame).
+HSaveError load_game(const String &path, int slot)
 {
     EngineServices &services = EngineServices::Current();
     Game &game = Game::Current();
@@ -1631,27 +1594,10 @@ HSaveError load_game(const String &path, int slot, bool startup)
     }
 
     // Do the actual game state restore
-    SaveRestoreFeedback feedback;
     err = RestoreSavegame(
-        path,
-        RestoreGameStateOptions(
-            (SaveCmpSelection)(kSaveCmp_All & ~(game.Options[OPT_SAVECOMPONENTSIGNORE] & kSaveCmp_ScriptIgnoreMask)),
-            startup),
-        feedback);
-
-    // Handle restoration error
+        path, (SaveCmpSelection)(kSaveCmp_All & ~(game.Options[OPT_SAVECOMPONENTSIGNORE] & kSaveCmp_ScriptIgnoreMask)));
     if (!err)
-    {
-        // We must detect a case when the save contains less data and requires
-        // a clean game reset before trying to restore again
-        if (feedback.RetryWithClearGame)
-        {
-            ScheduleGameReloadForRestore(slot, feedback.RetryWithoutComponents);
-            return HSaveError::None();
-        }
-        // Else bail out with error
         return err;
-    }
 
     set_our_eip(oldeip);
     // ensure input queue is reset
@@ -1669,7 +1615,7 @@ bool try_restore_save(int slot, bool startup)
 bool try_restore_save(const Common::String &path, int slot, bool startup)
 {
     Debug::Printf(kDbgMsg_Info, "Restoring saved game '%s'", path.GetCStr());
-    HSaveError err = load_game(path, slot, startup);
+    HSaveError err = load_game(path, slot);
     if (!err)
     {
         // the game that was running goes on (RestoreSavegame)
@@ -1739,9 +1685,7 @@ void prescan_saves(int *dest_arr, size_t dest_count, int min_slot, int max_slot,
         // Do the save prescan
         err = PrescanSaveState(
             src.InputStream.get(), src.Version, desc,
-            RestoreGameStateOptions((SaveCmpSelection)(kSaveCmp_All & ~(game.Options[OPT_SAVECOMPONENTSIGNORE] &
-                                                                        kSaveCmp_ScriptIgnoreMask)),
-                                    false));
+            (SaveCmpSelection)(kSaveCmp_All & ~(game.Options[OPT_SAVECOMPONENTSIGNORE] & kSaveCmp_ScriptIgnoreMask)));
 
         if (!err)
         {
@@ -2639,46 +2583,6 @@ int RunAGSGame(const String &, unsigned int, int)
 {
     quit("!RunAGSGame: running another game file is not supported by this engine.");
     return 0;
-}
-
-void ReloadGameForRestore()
-{
-    EngineServices &services = EngineServices::Current();
-    Game &game = Game::Current();
-
-    unload_old_room();
-    game.DisplayedRoom = -10;
-
-#if defined(AGS_AUTO_WRITE_USER_CONFIG)
-    save_config_file(); // save current user config in case engine fails to reload the game
-#endif                  // AGS_AUTO_WRITE_USER_CONFIG
-    unload_game();
-
-    services.Assets->RemoveAllLibraries();
-
-    // TODO: this repeats the engine's startup steps (main/engine.cpp); share them
-    if (services.Assets->AddLibrary(services.ResPaths.GamePak.Path) != Common::kAssetNoError)
-        quitprintf("!Unable to reload the game file '%s'", services.ResPaths.GamePak.Path.GetCStr());
-    engine_assign_assetpaths();
-
-    show_preload();
-
-    HError err = load_game_file();
-    if (!err)
-        quitprintf("!Error reloading the game file:\n%s", err->FullMessage().GetCStr());
-    // Assign the default bitmap color depth, equals this game's color depth
-    Bitmap::SetColorDepth(game.Def().GetColorDepth());
-
-    err = engine_init_sprites();
-    if (!err)
-        quitprintf("!Error reloading the sprites:\n%s", err->FullMessage().GetCStr());
-
-    engine_init_game_settings();
-    game.Play.IsScreenFadedOut = true;
-
-    const int slot = reload_restore_slot;
-    reload_restore_slot = -1;
-    try_restore_save(slot, true);
 }
 
 void QuitGame(int dialog)

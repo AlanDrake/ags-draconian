@@ -234,7 +234,8 @@ bool do_save_game_dialog(int min_slot, int max_slot, int use_font);
 void free_do_once_tokens();
 // Shuts down game's running state objects
 void shutdown_game_state();
-// Free all the memory associated with the game
+// Frees all the memory associated with the game, and leaves the engine's game as a game without a definition: called at
+// shutdown (quit), and by the tests that start a game again in the same object
 void unload_game();
 // Saves the game into the slot. If image is null and the game's options ask for a screenshot, makes one. Shows an
 // error message if saving fails, otherwise runs the GameSaved script event.
@@ -251,9 +252,8 @@ bool read_savedgame_description(const AGS::Common::String &filename, AGS::Common
 // Reads the screenshot stored in a save file, converted to the game's color depth and made opaque. Returns null if
 // there is none or the file cannot be read.
 std::unique_ptr<AGS::Common::Bitmap> read_savedgame_screenshot(const AGS::Common::String &filename);
-// Tries to restore saved game and displays an error on failure; if the error occurred
-// too late, when the game data was already overwritten, shuts engine down.
-// Returns false on failure.
+// Tries to restore saved game; on failure the game that was running goes on, and the error is logged, and displayed
+// unless the restore is the one asked for at the engine's start (startup). Returns false on failure.
 bool try_restore_save(int slot, bool startup = false);
 bool try_restore_save(const AGS::Common::String &path, int slot, bool startup = false);
 // Does the scan queued by Game.ScanSaveSlots: fills the script array behind the managed handle with the slots of the
@@ -679,9 +679,6 @@ int IsGamePaused();
 // The script function that once ran another game file. Kept registered so that a compiled game still links; the engine
 // runs one game file only, so a call quits with a game error. The arguments are ignored.
 int RunAGSGame(const AGS::Common::String &new_game, unsigned int mode, int data);
-// Serves a request to reload the running game file for a restore (made when a save holds less than the game): unloads
-// the game, loads the same game file again, and restores the requested save.
-void ReloadGameForRestore();
 // Quits the game; with a nonzero dialog first shows the quit dialog, and returns if the player chooses to keep playing.
 void QuitGame(int dialog);
 // Saves the game into the restart point slot (RESTART_POINT_SAVE_GAME_NUMBER).

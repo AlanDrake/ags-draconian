@@ -29,9 +29,8 @@ namespace
 // (StartFromDefinitions). Saved: the save's "Dialogs" component holds it. FromDefinition: a save does not hold it, the
 // game's start gives the definition's; nothing writes it during play.
 constexpr FieldRow<DialogOptionDef> kDialogOptionDefFields[] = {
-    Field<&DialogOptionDef::OriginalText>("OriginalText", FieldRole::FromDefinition),
-    // held only while Flags has DFLG_TEXTSET, which the engine sets whenever the text differs from OriginalText
-    // (Dialog.SetOptionText); without it a restore gives the option OriginalText
+    // held only while Flags has DFLG_TEXTSET, which the engine sets whenever the text differs from the definition's
+    // (Dialog.SetOptionText); without it a restore gives the option the definition's text
     Field<&DialogOptionDef::Text>("Text"),
     Field<&DialogOptionDef::Flags>("Flags"),
     Field<&DialogOptionDef::EntryPoint>("EntryPoint", FieldRole::FromDefinition),
@@ -71,8 +70,7 @@ void DialogDef::ReadFromFile_v321(Stream *in)
     for (size_t i = 0u; i < LEGACY_MAXTOPICOPTIONS; ++i)
     {
         in->Read(name, 150);
-        options[i].OriginalText.SetString(name, 150);
-        options[i].Text = options[i].OriginalText;
+        options[i].Text.SetString(name, 150);
     }
     for (size_t i = 0u; i < LEGACY_MAXTOPICOPTIONS; ++i)
     {
@@ -107,8 +105,7 @@ void DialogDef::ReadFromFile_v363(Stream *in)
     Options.resize(option_count);
     for (auto &opt : Options)
     {
-        opt.OriginalText = StrUtil::ReadString(in);
-        opt.Text = opt.OriginalText;
+        opt.Text = StrUtil::ReadString(in);
         opt.Flags = in->ReadInt32();
         in->ReadInt32(); // reserved
         in->ReadInt32();

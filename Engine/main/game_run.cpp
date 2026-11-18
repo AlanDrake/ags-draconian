@@ -1664,12 +1664,6 @@ void RunGameUntilAborted()
     while (!services.AbortEngine)
     {
         GameTick();
-
-        if (services.ReloadGameForRestore)
-        {
-            ReloadGameForRestore();
-            services.ReloadGameForRestore = false;
-        }
     }
 }
 

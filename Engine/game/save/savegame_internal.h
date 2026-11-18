@@ -46,8 +46,6 @@ struct PreservedParams
 {
     SavegameDescription Desc;
 
-    // Game options, to preserve ones that must not change at runtime
-    int GameOptions[GameDef::MAX_OPTIONS]{};
     // Script global data sizes
     size_t GlScDataSize = 0u;
     std::vector<String> ScriptModuleNames;
@@ -89,11 +87,6 @@ enum ViewportSaveFlags
 enum SaveRestorationFlags
 {
     kSaveRestore_Default = 0,
-    // Game data has been cleared to initial state prior to reading a save.
-    // This indicates that if any game entities do not have a match in the
-    // restored save, then they will be presented in their default state
-    // (which they have when the game starts).
-    kSaveRestore_ClearData = 0x0001,
     // Allow save entries mismatching game contents:
     // - more entries, less entries, etc
     kSaveRestore_AllowMismatchExtra = 0x0002,
@@ -109,8 +102,7 @@ enum SaveRestorationFlags
     // Mask for finding out if save has any mismatches
     kSaveRestore_MismatchMask = kSaveRestore_MissingDataInSave | kSaveRestore_ExtraDataInSave,
     // Mask for the restoration result flags
-    kSaveRestore_ResultMask =
-        kSaveRestore_ClearData | kSaveRestore_MissingDataInSave | kSaveRestore_ExtraDataInSave | kSaveRestore_Prescan
+    kSaveRestore_ResultMask = kSaveRestore_MissingDataInSave | kSaveRestore_ExtraDataInSave | kSaveRestore_Prescan
 };
 
 // SaveRestoreResult records allowances for the save restoration
@@ -122,7 +114,6 @@ struct SaveRestoreResult
     // save validation fails after restoring full save
     // NOTE: may expand this to a vector if desired to record ALL mismatches.
     String FirstMismatchError;
-    SaveRestoreFeedback Feedback;
 };
 
 // SaveRestoredDataCounts contains numbers of different types of data
@@ -269,8 +260,8 @@ HSaveError WritePluginSaveData(Stream *out);
 
 // The steps of a restore that the tests run on their own (RestoreGameState runs them all; savegame.cpp):
 //
-// Fills the preserved parameters from the current game: the options that must not change at runtime, the sizes of the
-// scripts' global data. The current game must have its global script.
+// Fills the preserved parameters from the current game: the sizes of the scripts' global data. The current game must
+// have its global script.
 void FillPreservedParams(PreservedParams &pp);
 // Clears what a restore has always cleared before reading a save, on a game started for it (StartGame), which must be
 // the current one: its room viewports and cameras and its managed objects (the save's pool is read with the saved

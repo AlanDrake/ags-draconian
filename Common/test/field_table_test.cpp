@@ -721,7 +721,7 @@ TEST(FieldTable, AudioDefsHaveARowPerField)
 
 TEST(FieldTable, DialogDefsHaveARowPerField)
 {
-    ExpectWholeTable<DialogOptionDef>(2, 2, 0);
+    ExpectWholeTable<DialogOptionDef>(2, 1, 0);
     ExpectWholeTable<DialogDef>(1, 4, 0);
 }
 
@@ -740,7 +740,7 @@ TEST(FieldTable, DialogsAlterTheirOptions)
     DialogDef from_definition = a;
     AlterFields(from_definition, FieldRole::FromDefinition);
     EXPECT_EQ(2u, from_definition.Options.size());
-    EXPECT_EQ(4u + 2u * 2u, DiffFields(a, from_definition).size()) << Lines(DiffFields(a, from_definition));
+    EXPECT_EQ(4u + 2u * 1u, DiffFields(a, from_definition).size()) << Lines(DiffFields(a, from_definition));
 }
 
 TEST(FieldTable, FontDefHasARowPerField)

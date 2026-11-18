@@ -347,15 +347,20 @@ void WriteMouseCursor(const MouseCursor &cursor, Stream *out)
     out->WriteInt32(cursor.AnimationDelay);
 }
 
-void ReadDialogOption(DialogOption &opt, Stream *in)
+// A save holds an option's text only while the script has changed it (DFLG_TEXTSET, Dialog.SetOptionText); without the
+// flag the option gets def_text, the definition's
+void ReadDialogOption(DialogOption &opt, const String &def_text, Stream *in)
 {
     opt.Text = StrUtil::ReadString(in);
     opt.Flags = in->ReadInt32();
     if ((opt.Flags & DFLG_TEXTSET) == 0)
-        opt.Text = opt.OriginalText;
+        opt.Text = def_text;
 }
 
-void ReadDialogTopic(Dialog &topic, Stream *in, DialogTopicSvgVersion svg_ver, uint32_t *read_opt_count)
+// Reads the options of a dialog into topic; def is the dialog's definition, whose options give the text of those that
+// the save holds no text for (none for a dialog that the game does not have)
+void ReadDialogTopic(Dialog &topic, const DialogDef *def, Stream *in, DialogTopicSvgVersion svg_ver,
+                     uint32_t *read_opt_count)
 {
     if ((svg_ver <= kDialogTopicSvgVer_Initial) || (svg_ver == kDialogTopicSvgVer_40008))
     {
@@ -374,11 +379,14 @@ void ReadDialogTopic(Dialog &topic, Stream *in, DialogTopicSvgVersion svg_ver, u
         uint32_t option_records = in->ReadInt32();
         uint32_t opt_idx = 0;
         for (opt_idx = 0; opt_idx < option_records && opt_idx < topic.Options.size(); ++opt_idx)
-            ReadDialogOption(topic.Options[opt_idx], in);
+        {
+            const bool has_def = def && opt_idx < def->Options.size();
+            ReadDialogOption(topic.Options[opt_idx], has_def ? def->Options[opt_idx].Text : String(), in);
+        }
         // skip if there's any mismatched count (?)
         DialogOption dummy;
         for (; opt_idx < option_records; ++opt_idx)
-            ReadDialogOption(dummy, in);
+            ReadDialogOption(dummy, String(), in);
 
         if (read_opt_count)
             *read_opt_count = option_records;
@@ -413,8 +421,17 @@ void WriteAudioClipType(const AudioClipType &type, Stream *out)
 void ReadGameSetupStruct(Game &setup, Stream *in, GameStateSvgVersion svg_ver)
 {
     const GameDef &game_def = setup.Def();
-    // the game's live options and values (the definition, Game::Def(), is not written)
-    in->ReadArrayOfInt32(setup.Options, OPT_HIGHESTOPTION_321 + 1);
+    // the game's live options and values (the definition, Game::Def(), is not written); the options that a script
+    // cannot set (GameDef::GetRestrictedOptions) describe the game file and the engine reads them as the game has them,
+    // so they keep the game's values whatever the save holds
+    int saved_options[OPT_HIGHESTOPTION_321 + 1];
+    in->ReadArrayOfInt32(saved_options, OPT_HIGHESTOPTION_321 + 1);
+    const auto restricted_opts = GameDef::GetRestrictedOptions();
+    for (int opt = 0; opt <= OPT_HIGHESTOPTION_321; ++opt)
+    {
+        if (std::find(restricted_opts.begin(), restricted_opts.end(), opt) == restricted_opts.end())
+            setup.Options[opt] = saved_options[opt];
+    }
     setup.Options[OPT_LIPSYNCTEXT] = in->ReadInt32();
     setup.PlayerCharacterID = in->ReadInt32();
     setup.DialogBulletSprite = in->ReadInt32();
@@ -564,21 +581,11 @@ inline bool HandleGameContentMismatch(HSaveError &err, const uint32_t new_val, c
         result.FirstMismatchError = error_text;
     Debug::Printf(kDbgMsg_Warn, "Restored save mismatches game: %s", error_text.GetCStr());
 
+    // The save is read into a new game (ReadSaveIntoGame): what it lacks keeps its starting state
     if (new_val > original_val)
-    {
         restore_flags = (SaveRestorationFlags)(restore_flags | kSaveRestore_ExtraDataInSave);
-    }
     else
-    {
         restore_flags = (SaveRestorationFlags)(restore_flags | kSaveRestore_MissingDataInSave);
-        if ((restore_flags & kSaveRestore_ClearData) == 0)
-        {
-            result.Feedback.RetryWithClearGame = true;
-            result.Feedback.RetryWithoutComponents = kSaveCmp_All;
-            err = new SavegameError(kSvgErr_GameContentAssertion);
-            return false; // mismatch is allowed, but we require a clear game data to proceed
-        }
-    }
     return true;
 }
 
@@ -1154,9 +1161,10 @@ HSaveError ReadDialogs(Stream *in, int32_t cmp_ver, soff_t cmp_size, const Prese
                        RestoredData &r_data)
 {
     Game &game = Game::Current();
+    const GameDef &game_def = game.Def();
     HSaveError err;
     const uint32_t dialogs_read = in->ReadInt32();
-    if (!AssertGameContent(err, dialogs_read, game.Def().DialogCount, "Dialogs", r_data.Result,
+    if (!AssertGameContent(err, dialogs_read, game_def.DialogCount, "Dialogs", r_data.Result,
                            r_data.DataCounts.Dialogs))
         return err;
 
@@ -1165,7 +1173,8 @@ HSaveError ReadDialogs(Stream *in, int32_t cmp_ver, soff_t cmp_size, const Prese
     for (uint32_t i = 0; i < dialogs_read; ++i)
     {
         uint32_t read_opt_count = 0;
-        ReadDialogTopic(game.Dialogs[i], in, svg_ver, &read_opt_count);
+        const DialogDef *def = i < game_def.Dialogs.size() ? &game_def.Dialogs[i] : nullptr;
+        ReadDialogTopic(game.Dialogs[i], def, in, svg_ver, &read_opt_count);
         if (!AssertGameObjectContent(err, read_opt_count, game.Dialogs[i].Options.size(), "Options", "Dialog", i,
                                      r_data.Result, r_data.DataCounts.DialogOptions[i]))
             return err;
@@ -1190,7 +1199,7 @@ HSaveError PrescanDialogs(Stream *in, int32_t cmp_ver, soff_t /*cmp_size*/, cons
     for (uint32_t i = 0; i < dialogs_read; ++i)
     {
         uint32_t read_opt_count = 0;
-        ReadDialogTopic(dummy, in, static_cast<DialogTopicSvgVersion>(cmp_ver), &read_opt_count);
+        ReadDialogTopic(dummy, nullptr, in, static_cast<DialogTopicSvgVersion>(cmp_ver), &read_opt_count);
         if (!AssertGameObjectContent(err, read_opt_count, game.Dialogs[i].Options.size(), "Options", "Dialog", i,
                                      r_data.Result, r_data.DataCounts.DialogOptions[i]))
             return err;

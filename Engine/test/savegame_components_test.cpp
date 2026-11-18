@@ -81,6 +81,13 @@ bool HasErrorCode(const HSaveError &err, SavegameErrorType code)
 
 const SaveCmpSelection kCharactersAndItems = static_cast<SaveCmpSelection>(kSaveCmp_Characters | kSaveCmp_InvItems);
 
+// Whether a script cannot set the option (GameDef::GetRestrictedOptions)
+bool IsRestrictedOption(int opt)
+{
+    const auto restricted = GameDef::GetRestrictedOptions();
+    return std::find(restricted.begin(), restricted.end(), opt) != restricted.end();
+}
+
 // Three variables of the script's "game" object that are flags, at their byte offsets in it (CCScriptGame,
 // script_game.cpp)
 const struct
@@ -258,23 +265,25 @@ protected:
         EXPECT_TRUE(err) << err->FullMessage().GetCStr();
     }
 
-    // Makes the game's dialogs, each with the same number of options, all off; option texts are "Dialog d option o"
+    // Makes the game's dialogs and their definitions, each with the same number of options, all off; option texts are
+    // "Dialog d option o"
     static void SetDialogs(int dialog_count, int option_count)
     {
         Game &game = Game::Current();
-        game.Dialogs.clear();
-        game.Dialogs.resize(dialog_count);
-        game.MutableDef().DialogCount = dialog_count;
+        GameDef &game_def = game.MutableDef();
+        game_def.Dialogs.clear();
+        game_def.Dialogs.resize(dialog_count);
+        game_def.DialogCount = dialog_count;
         for (int d = 0; d < dialog_count; ++d)
         {
-            game.Dialogs[d].Options.resize(option_count);
+            game_def.Dialogs[d].Options.resize(option_count);
             for (int o = 0; o < option_count; ++o)
-            {
-                auto &opt = game.Dialogs[d].Options[o];
-                opt.OriginalText = String::FromFormat("Dialog %d option %d", d, o);
-                opt.Text = opt.OriginalText;
-            }
+                game_def.Dialogs[d].Options[o].Text = String::FromFormat("Dialog %d option %d", d, o);
         }
+        game.Dialogs.clear();
+        game.Dialogs.resize(dialog_count);
+        for (int d = 0; d < dialog_count; ++d)
+            game.Dialogs[d].Options = game_def.Dialogs[d].Options;
     }
 
     // Resizes the game's mouse cursors, all in their default state
@@ -571,7 +580,9 @@ TEST_F(SavegameContent, SaveWithMoreCharactersIsRefused)
     EXPECT_TRUE(HasErrorCode(err, kSvgErr_GameContentAssertion));
 }
 
-TEST_F(SavegameContent, FewerCharactersAllowedOnACleanGame)
+// A save with fewer characters than the game is read when the restore allows it (a game with validate_restored_save):
+// the save's characters are restored, the rest keeps the state it had, a new game's in the engine (ReadSaveIntoGame)
+TEST_F(SavegameContent, FewerCharactersAllowedWhenTheRestoreAllowsLess)
 {
     Game &game = Game::Current();
     SetCounts(2, 2);
@@ -580,24 +591,14 @@ TEST_F(SavegameContent, FewerCharactersAllowedOnACleanGame)
     std::string error;
     ASSERT_TRUE(Save(kSaveCmp_Characters, saved, error)) << error;
 
-    // allowed, but only on a clean game: asks to retry with one
     SetCounts(3, 2);
     RestoredData r_data;
     r_data.Result.RestoreFlags = kSaveRestore_AllowMismatchLess;
     HSaveError err = Restore(saved, kSaveCmp_Characters, r_data);
-    ASSERT_FALSE(err);
-    EXPECT_TRUE(r_data.Result.Feedback.RetryWithClearGame);
-
-    // on a clean game the save's characters are restored, the rest keeps the defaults
-    SetCounts(3, 2);
-    RestoredData clean_data;
-    clean_data.Result.RestoreFlags =
-        static_cast<SaveRestorationFlags>(kSaveRestore_AllowMismatchLess | kSaveRestore_ClearData);
-    err = Restore(saved, kSaveCmp_Characters, clean_data);
     ASSERT_TRUE(err) << err->FullMessage().GetCStr();
-    EXPECT_NE(0, clean_data.Result.RestoreFlags & kSaveRestore_MissingDataInSave);
-    EXPECT_FALSE(clean_data.Result.FirstMismatchError.IsEmpty());
-    EXPECT_EQ(2u, clean_data.DataCounts.Characters);
+    EXPECT_NE(0, r_data.Result.RestoreFlags & kSaveRestore_MissingDataInSave);
+    EXPECT_FALSE(r_data.Result.FirstMismatchError.IsEmpty());
+    EXPECT_EQ(2u, r_data.DataCounts.Characters);
     EXPECT_EQ(101, game.Characters[1].X);
     EXPECT_EQ(0, game.Characters[2].X);
 }
@@ -615,7 +616,6 @@ TEST_F(SavegameContent, PrescanCountsWithoutRestoring)
     Stream in(std::make_unique<VectorStream>(saved));
     PreservedParams pp;
     RestoredData r_data;
-    r_data.Result.RestoreFlags = kSaveRestore_ClearData;
     HSaveError err = SavegameComponents::PrescanAll(&in, kSvgVersion_Current, kCharactersAndItems, pp, r_data);
     ASSERT_TRUE(err) << err->FullMessage().GetCStr();
     EXPECT_EQ(3u, r_data.DataCounts.Characters);
@@ -646,7 +646,7 @@ TEST_F(SavegameContent, PrescanStepsOverViewFrames)
 TEST_F(SavegameContent, UnselectedComponentsAreSkipped)
 {
     Game &game = Game::Current();
-    // a save holds components that the restore leaves out (ignored components, a retry without some)
+    // a save holds components that the restore leaves out (the components that the game ignores)
     SetCounts(2, 2);
     SetState();
     game.Play.MessageTimeLeft = 4321;
@@ -756,6 +756,32 @@ TEST_F(SavegameContent, DialogOptionsAreRestored)
     EXPECT_EQ((std::vector<uint32_t>{3u, 3u}), r_data.DataCounts.DialogOptions);
 }
 
+// An option that the save holds without DFLG_TEXTSET gets its definition's text, whatever the live option had; one with
+// the flag gets the saved text
+TEST_F(SavegameContent, DialogOptionWithoutItsOwnTextTakesTheDefinitions)
+{
+    Game &game = Game::Current();
+    SetDialogs(1, 2);
+    game.Dialogs[0].Options[1].Flags = DFLG_TEXTSET;
+    game.Dialogs[0].Options[1].Text = "Saved text";
+    std::vector<uint8_t> saved;
+    std::string error;
+    ASSERT_TRUE(Save(kSaveCmp_Dialogs, saved, error)) << error;
+
+    for (DialogOption &opt : game.Dialogs[0].Options)
+    {
+        opt.Flags = DFLG_TEXTSET;
+        opt.Text = "Text of the live option";
+    }
+    RestoredData r_data;
+    HSaveError err = Restore(saved, kSaveCmp_Dialogs, r_data);
+    ASSERT_TRUE(err) << err->FullMessage().GetCStr();
+    EXPECT_EQ(0, game.Dialogs[0].Options[0].Flags);
+    EXPECT_STREQ("Dialog 0 option 0", game.Dialogs[0].Options[0].Text.GetCStr());
+    EXPECT_EQ(DFLG_TEXTSET, game.Dialogs[0].Options[1].Flags);
+    EXPECT_STREQ("Saved text", game.Dialogs[0].Options[1].Text.GetCStr());
+}
+
 TEST_F(SavegameContent, SaveWithFewerDialogOptionsIsRefused)
 {
     SetDialogs(1, 2);
@@ -858,8 +884,9 @@ TEST_F(SavegameContent, GameSetupIsRestored)
     RestoredData r_data;
     HSaveError err = Restore(saved, kSaveCmp_GameState, r_data);
     ASSERT_TRUE(err) << err->FullMessage().GetCStr();
+    // the restricted options keep the game's (RestoreLeavesTheRestrictedOptionsAsTheGameHasThem)
     for (int i = 0; i <= OPT_HIGHESTOPTION_321; ++i)
-        EXPECT_EQ(100 + i, game.Options[i]) << "option " << i;
+        EXPECT_EQ(IsRestrictedOption(i) ? 0 : 100 + i, game.Options[i]) << "option " << i;
     EXPECT_EQ(1, game.Options[OPT_LIPSYNCTEXT]);
     EXPECT_EQ(2, game.PlayerCharacterID);
     EXPECT_EQ(14, game.DialogBulletSprite);
@@ -867,6 +894,27 @@ TEST_F(SavegameContent, GameSetupIsRestored)
     EXPECT_EQ(0x00123456, game.InventoryCursorHotspotCrossColor);
     EXPECT_EQ(17, game.InventoryCursorHotspotSprite);
     EXPECT_EQ(4, game.DefaultLipSyncFrame);
+}
+
+// The options up to OPT_HIGHESTOPTION_321 that a script cannot set (GameDef::GetRestrictedOptions) keep the game's
+// values whatever the save holds; the other options that a save holds come from the save
+TEST_F(SavegameContent, RestoreLeavesTheRestrictedOptionsAsTheGameHasThem)
+{
+    Game &game = Game::Current();
+    int restricted_count = 0;
+    for (int i = 0; i <= OPT_HIGHESTOPTION_321; ++i)
+    {
+        game.Options[i] = 100 + i;
+        restricted_count += IsRestrictedOption(i);
+    }
+    ASSERT_LT(0, restricted_count);
+    const std::vector<uint8_t> saved = SaveGameState();
+
+    for (int i = 0; i <= OPT_HIGHESTOPTION_321; ++i)
+        game.Options[i] = 200 + i;
+    RestoreGameState(saved);
+    for (int i = 0; i <= OPT_HIGHESTOPTION_321; ++i)
+        EXPECT_EQ(IsRestrictedOption(i) ? 200 + i : 100 + i, game.Options[i]) << "option " << i;
 }
 
 // The script's game.no_multiloop_repeat, game.disable_antialiasing and game.disable_dialog_parser come back from a save

@@ -15,7 +15,6 @@
 
 #include <algorithm>
 #include <cassert>
-#include <iterator>
 #include <memory>
 #include <vector>
 
@@ -421,8 +420,6 @@ void ClearForRestore(Game &game)
 void FillPreservedParams(PreservedParams &pp)
 {
     Game &game = Game::Current();
-    // the options that must not change at runtime, whatever the save has (CopyPreservedGameOptions)
-    std::copy(std::begin(game.Options), std::end(game.Options), std::begin(pp.GameOptions));
     // preserve script data sizes
     pp.GlScDataSize = game.Scripts.Global->GetGlobalData().size();
     pp.ScriptModuleNames.resize(game.Scripts.NumModules);
@@ -561,18 +558,6 @@ static void RestoreViewportsAndCameras(const RestoredData &r_data)
     game.Viewports.InvalidateViewportZOrder();
 }
 
-// Resets the live options that are not supposed to be changed at runtime (the restricted and the preserved ones)
-// to the values the running game had before the restoration (see DoBeforeRestore)
-static void CopyPreservedGameOptions(Game &gs, const PreservedParams &pp)
-{
-    const auto restricted_opts = GameDef::GetRestrictedOptions();
-    for (auto opt : restricted_opts)
-        gs.Options[opt] = pp.GameOptions[opt];
-    const auto preserved_opts = GameDef::GetPreservedOptions();
-    for (auto opt : preserved_opts)
-        gs.Options[opt] = pp.GameOptions[opt];
-}
-
 // A callback that tests if DynamicSprite refers a valid dynamic sprite in cache, and resets it to
 // sprite 0 if it does not. Used in a call to ccTraverseManagedObjects.
 static void ValidateDynamicSprite(int handle, IScriptObject *obj)
@@ -586,10 +571,10 @@ static void ValidateDynamicSprite(int handle, IScriptObject *obj)
     }
 }
 
-// Call a scripting event to let user validate the restored save: returns an error if the script cancels
-// the restoration, and asks for a retry through 'feedback' if the script sets components to skip
-static HSaveError ValidateRestoredSave(const SavegameDescription &save_desc, const RestoredData &r_data,
-                                       SaveRestoreFeedback &feedback)
+// Call a scripting event to let user validate the restored save: returns an error if the script cancels the
+// restoration, or if it asks for a retry without some components (RestoredSaveInfo.RetryWithoutComponents), which this
+// engine does not do
+static HSaveError ValidateRestoredSave(const SavegameDescription &save_desc, const RestoredData &r_data)
 {
     auto *save_info = new ScriptRestoredSaveInfo(
         (SaveRestorationFlags)(r_data.Result.RestoreFlags & kSaveRestore_ResultMask), save_desc, r_data.DataCounts,
@@ -611,9 +596,10 @@ static HSaveError ValidateRestoredSave(const SavegameDescription &save_desc, con
 
     if (retry_ignore_cmp != 0)
     {
-        feedback.RetryWithClearGame = true;
-        feedback.RetryWithoutComponents = retry_ignore_cmp;
-        return new SavegameError(kSvgErr_GameContentAssertion);
+        return new SavegameError(kSvgErr_GameContentAssertion,
+                                 "The game asked to retry the restore without some components "
+                                 "(RestoredSaveInfo.RetryWithoutComponents: 0x%x), which this engine does not support.",
+                                 static_cast<unsigned>(retry_ignore_cmp));
     }
 
     return HSaveError::None();
@@ -670,7 +656,6 @@ HSaveError ReadSaveIntoGame(Stream *in, SavegameVersion save_ver, SaveCmpSelecti
     if (carried != kSaveCmp_None)
     {
         RestoredData carried_r_data;
-        carried_r_data.Result.RestoreFlags = kSaveRestore_ClearData;
         HSaveError err = ReadComponentsFromBuffer(carried_data, carried, pp, carried_r_data);
         if (!err)
             return err;
@@ -723,7 +708,8 @@ void KeepAcrossRestore(const Game &running, Game &incoming)
 
     // The game's values outside its state that no component holds
     // the options that a save does not hold, which the script may have set (the "Game State" component holds those up
-    // to OPT_HIGHESTOPTION_321, and OPT_LIPSYNCTEXT: ReadGameSetupStruct)
+    // to OPT_HIGHESTOPTION_321, and OPT_LIPSYNCTEXT: ReadGameSetupStruct); the restricted ones above OPT_HIGHESTOPTION_321
+    // (GameDef::GetRestrictedOptions) and the ones that a restore must keep (GameDef::GetPreservedOptions) are among them
     for (int opt = OPT_HIGHESTOPTION_321 + 1; opt < GameDef::MAX_OPTIONS; ++opt)
     {
         if (opt != OPT_LIPSYNCTEXT)
@@ -944,9 +930,6 @@ static HSaveError EnterRestoredGame(const PreservedParams &pp, RestoredData &r_d
             return err;
     }
 
-    // Put back the game options that must not change at runtime, whatever the save had
-    CopyPreservedGameOptions(game, pp);
-
     // Keep the debug mode on if the engine was started in it, whatever the save had
     if (services.Debug.Flags & DBG_DEBUGMODE)
         game.Play.DebugMode = 1;
@@ -1009,7 +992,7 @@ static HSaveError EnterRestoredGame(const PreservedParams &pp, RestoredData &r_d
     // After all of the game logical state is initialized and reapplied values from save,
     // call a "validate" script callback, to let user check the restored save
     // and make final decision: whether to continue with the game, or cancel the restoration.
-    HSaveError validate_err = ValidateRestoredSave(pp.Desc, r_data, r_data.Result.Feedback);
+    HSaveError validate_err = ValidateRestoredSave(pp.Desc, r_data);
     if (!validate_err)
         return validate_err;
 
@@ -1145,24 +1128,23 @@ static void ResumeGame(const SuspendedGame &suspended, bool entered_other_room)
 }
 
 HSaveError RestoreGameState(Stream *in, SavegameVersion save_ver, const SavegameDescription &desc,
-                            const RestoreGameStateOptions &options, SaveRestoreFeedback &feedback)
+                            SaveCmpSelection select_cmp)
 {
     Game &running = Game::Current();
-    const SaveCmpSelection select_cmp = FixupCmpSelection(options.SelectedComponents);
+    select_cmp = FixupCmpSelection(select_cmp);
     const bool has_validate_cb = DoesScriptFunctionExistInModules("validate_restored_save");
 
     PreservedParams pp(desc);
     FillPreservedParams(pp);
     RestoredData r_data;
-    // Every restore reads into a new game, whose entities that the save does not have keep their starting state
-    r_data.Result.RestoreFlags =
-        (SaveRestorationFlags)(kSaveRestore_ClearData | (kSaveRestore_AllowMismatchLess * has_validate_cb));
+    // Every restore reads into a new game, whose entities that the save does not have keep their starting state: a save
+    // with fewer of them is allowed when the game's script can validate it
+    r_data.Result.RestoreFlags = (SaveRestorationFlags)(kSaveRestore_AllowMismatchLess * has_validate_cb);
 
     // 1, 2: a second game, started from the running one's definition, aside, and the save read into it; an error leaves
     // the running game as it was
     std::unique_ptr<Game> incoming = running.NewOnSameDefinition();
     HSaveError err = ReadSaveIntoGame(in, save_ver, select_cmp, pp, r_data, running, *incoming);
-    feedback = r_data.Result.Feedback;
     if (!err)
     {
         EndGame(*incoming);
@@ -1189,20 +1171,17 @@ HSaveError RestoreGameState(Stream *in, SavegameVersion save_ver, const Savegame
 }
 
 HSaveError PrescanSaveState(Stream *in, SavegameVersion save_ver, const SavegameDescription &desc,
-                            const RestoreGameStateOptions &options)
+                            SaveCmpSelection select_cmp)
 {
-    SaveCmpSelection select_cmp = FixupCmpSelection(options.SelectedComponents);
+    select_cmp = FixupCmpSelection(select_cmp);
     const bool has_validate_cb = DoesScriptFunctionExistInModules("validate_restored_save");
 
     PreservedParams pp(desc);
     RestoredData r_data;
     FillPreservedParams(pp);
 
-    // Mark the clear game data state for restoration process
-    r_data.Result.RestoreFlags =
-        (SaveRestorationFlags)((kSaveRestore_ClearData) // always tell that the game data is reset for prescanning
-                               | (kSaveRestore_AllowMismatchLess * has_validate_cb) // allow less data in saves
-        );
+    // A save with fewer entities than the game is allowed when the game's script can validate it, as for a restore
+    r_data.Result.RestoreFlags = (SaveRestorationFlags)(kSaveRestore_AllowMismatchLess * has_validate_cb);
 
     HSaveError err = SavegameComponents::PrescanAll(in, save_ver, select_cmp, pp, r_data);
     if (!err)
@@ -1215,7 +1194,7 @@ HSaveError PrescanSaveState(Stream *in, SavegameVersion save_ver, const Savegame
         // After we have prescanned and gathered save info,
         // call a "validate" script callback, to let user check the restored save
         // and make final decision: whether it is considered compatible or not.
-        err = ValidateRestoredSave(pp.Desc, r_data, r_data.Result.Feedback);
+        err = ValidateRestoredSave(pp.Desc, r_data);
     }
     return err;
 }
@@ -1225,8 +1204,7 @@ HSaveError ReadSaveDescription(const String &filename, SavegameDescription &desc
     return OpenSavegame(filename, desc, elems);
 }
 
-HSaveError RestoreSavegame(const String &filename, const RestoreGameStateOptions &options,
-                           SaveRestoreFeedback &feedback)
+HSaveError RestoreSavegame(const String &filename, SaveCmpSelection select_cmp)
 {
     SavegameSource src;
     SavegameDescription desc;
@@ -1234,7 +1212,7 @@ HSaveError RestoreSavegame(const String &filename, const RestoreGameStateOptions
     if (!err)
         return err;
 
-    err = RestoreGameState(src.InputStream.get(), src.Version, desc, options, feedback);
+    err = RestoreGameState(src.InputStream.get(), src.Version, desc, select_cmp);
     return err;
 }
 
