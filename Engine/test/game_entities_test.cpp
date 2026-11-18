@@ -1071,9 +1071,8 @@ protected:
     }
 
     // Restores the components of the save into the running game as RestoreGameState does before it enters the restored
-    // game: the save read into a new game (ReadIntoNewGame), what a restore keeps given to it (KeepAcrossRestore,
-    // KeepProcessValues), the contents exchanged with the running game (Game::ExchangeContents), the game that was
-    // running ended (EndGame). The fixture's game is started as a new game is (StartForRestore) and has an empty global
+    // game: the save read into a new game (ReadIntoNewGame), what a restore keeps given to it (KeepAcrossRestore), the
+    // contents exchanged with the running game (Game::ExchangeContents), the game that was running ended (EndGame). The fixture's game is started as a new game is (StartForRestore) and has an empty global
     // script meanwhile.
     HSaveError RestoreIntoTheRunningGame(const std::vector<uint8_t> &buf, SaveCmpSelection cmp)
     {
@@ -1085,7 +1084,6 @@ protected:
         if (err)
         {
             KeepAcrossRestore(game, *incoming);
-            KeepProcessValues(game, *incoming);
             game.ExchangeContents(*incoming);
         }
         EndGame(*incoming);
@@ -2514,7 +2512,6 @@ SpeechDisplayPostTimeMs: 0
 DialogOptionsHighlightColor: -176
 RandomSeed: 0
 PlayerRegionID: 0
-IsScreenFadedOut: 0
 CheckInteractionOnly: 0
 BgAnimWait: 0
 WaitCounter: 0
@@ -2539,7 +2536,6 @@ ConversationDepth: 0
 ScreenTint: -1
 ParsedWords: []
 BadParsedWord: ""
-RoomChanges: 0
 IsMouseInputEnabled: 1
 IsMouseCursorShown: 1
 ShakeScreenDelay: 0
@@ -2569,7 +2565,6 @@ LastParserEntry: [0 x200]
 GameName: ""
 GroundLevelAreasDisabled: 0
 NextScreenTransition: -1
-GammaAdjustment: 100
 TemporarilyTurnedOffCharacter: -1
 GuiDrawOrder: []
 DoOnceTokens: []
@@ -3682,17 +3677,14 @@ TEST_F(GameEntities, SaveReadIntoAGameAsideGivesTheGameThatWroteIt)
     Game &first = Game::Current();
     pool.Reset();
     StartWholeGame(first);
-    // the first game during play: the saved fields of the game state (but the gamma, which a restore keeps the running
-    // game's: EveryGameStateFieldIsRestored; the lists sized by the game, which AlterFields lengthens, are changed by
-    // element), of the characters (but the script name, the game's: EveryCharacterFieldIsRestored), items, dialogs,
-    // cursors, views, audio types and GUIs
-    const int gamma = first.Play.GammaAdjustment;
+    // the first game during play: the saved fields of the game state (the lists sized by the game, which AlterFields
+    // lengthens, are changed by element), of the characters (but the script name, the game's:
+    // EveryCharacterFieldIsRestored), items, dialogs, cursors, views, audio types and GUIs
     const std::vector<int> audio_type_volumes = first.Play.DefaultAudioTypeVolumes;
     const std::vector<StringIMap> gui_properties = first.Play.GuiProperties;
     std::vector<std::vector<StringIMap>> control_properties(std::begin(first.Play.GuiControlProperties),
                                                             std::end(first.Play.GuiControlProperties));
     AlterFields(first.Play, FieldRole::Saved);
-    first.Play.GammaAdjustment = gamma;
     first.Play.DefaultAudioTypeVolumes = audio_type_volumes;
     first.Play.DefaultAudioTypeVolumes[1] = 55;
     first.Play.GuiProperties = gui_properties;
@@ -3874,7 +3866,7 @@ std::string ContentLines(Game &game)
     text << "TextLayout: " << game.TextLayout.LongestLine << "\n";
     text << "Cursor: " << game.Cursor.Mode << "," << game.Cursor.Look << "\n";
     text << "BuiltinDialogs: " << game.BuiltinDialogs.Font << "\n";
-    text << "Events: " << game.Events.Queue.size() << "," << game.Events.Claimed << "\n";
+    text << "Events: " << game.Events.Queue.size() << "," << game.Events.InLeavesScreen << "\n";
     text << "LipSync: " << game.LipSync.CurLine << "," << game.LipSync.LoopsPerCharacter << "\n";
     text << "MainColTable: " << static_cast<int>(game.MainColTable.data[1][2]) << "\n";
     auto list = [&text](const char *name, const std::vector<int> &handles)
@@ -3923,8 +3915,7 @@ std::string ContentLines(Game &game)
         text << "dynamic sprite " << sprite.first << ": " << sprite.second << "\n";
     for (const auto &surface : game.DynamicSpriteSurfaces)
         text << "surface of " << surface.first << ": " << surface.second << "\n";
-    text << "DynamicSurfaces[0]: " << game.DynamicSurfaces[0].get()
-         << "\nSavedViewportBitmap: " << game.SavedViewportBitmap.get() << "\n";
+    text << "DynamicSurfaces[0]: " << game.DynamicSurfaces[0].get() << "\n";
     for (size_t i = 0; i < game.SpriteInfos.size(); ++i)
     {
         const SpriteInfo &info = game.SpriteInfos[i];
@@ -3986,12 +3977,11 @@ void ChangeEveryGroup(Game &game, int n)
     game.TextLayout.LongestLine = n;
     game.Cursor.Mode = n;
     game.BuiltinDialogs.Font = n;
-    game.Events.Claimed = n;
+    game.Events.InLeavesScreen = n;
     game.Events.Queue.resize(static_cast<size_t>(n));
     game.LipSync.CurLine = n;
     game.Handles.Joysticks.push_back(100 * n);
     game.DynamicSurfaces[0] = std::make_unique<Bitmap>(n, n, 32);
-    game.SavedViewportBitmap = std::make_unique<Bitmap>(n, n, 32);
     game.GetRoom().BgFrame = n;
     game.GetRoom().WalkableAreasOn[n] = 0;
     game.RoomStates[n] = std::make_unique<RoomState>();
@@ -4305,11 +4295,11 @@ TEST_F(GameEntities, TruncatedSaveLeavesTheRunningGameAsItWas)
     GUI::Options.ClipControls = clip_controls;
 }
 
-// A restore keeps the running game's values that no component holds (KeepAcrossRestore) and takes the saved ones from
-// the save: the rows of the game state that game_state.cpp marks kept, the gamma, the values that the fonts and the
-// translation in use give, and the game's values outside its state that no component holds; the saved fields of the
-// game state, and the game's paused level, which the "Game State" component holds, are the save's
-TEST_F(GameEntities, RestoreKeepsTheRunningValuesThatNoComponentHolds)
+// A restore takes the saved values from the save: the saved fields of the game state, the game's paused level and the
+// options up to OPT_HIGHESTOPTION_321, which the "Game State" component holds; of what no component holds, it keeps the
+// running game's options above OPT_HIGHESTOPTION_321 and the buttons' image offsets (KeepAcrossRestore, until PLAN.md
+// 5.12 saves them), and gives the rest a new game's values
+TEST_F(GameEntities, RestoreTakesTheSaveAndKeepsWhatNoSaveHoldsYet)
 {
     Game &game = Game::Current();
     StartForRestore();
@@ -4322,35 +4312,17 @@ TEST_F(GameEntities, RestoreKeepsTheRunningValuesThatNoComponentHolds)
     std::string error;
     ASSERT_TRUE(Save(kSaveCmp_GameState, saved, error)) << error;
 
-    // after the save: the saved values change, and so do the kept ones
+    // after the save: the saved values change, the kept ones, and values that no save holds
     game.Play.UsedMode = 4;
     game.Play.TextReadingSpeed = 22;
     game.Paused = 0;
     game.Options[OPT_DIALOGGAP] = 6;
     game.Options[OPT_TURNORDERPRIORITY] = 1; // past OPT_HIGHESTOPTION_321: no save holds it
-    game.Play.DialogRequestResult = 7;
-    game.Play.IsScreenFadedOut = true;
-    game.Play.WaitSkippedBy = 3;
-    game.Play.WaitSkippedByData = 4;
-    game.Play.RoomChanges = 12;
-    game.Play.LastNamedLocation = SceneLocationRef(LOCTYPE_CHAR, 1);
-    game.Play.LocationNameSaveCursor = SceneLocationRef(LOCTYPE_OBJ, 2);
-    game.Play.IsSpeechInPostState = true;
-    game.Play.GammaAdjustment = 80;
-    game.Play.StandardGuiTextHeight = 33;
-    game.Play.SetGameErrorText("translated");
-    game.RoomChange.Pos = 1005;
-    game.Speech.SaidText = 1;
-    game.Speech.FaceTalkChar = &game.Characters[2];
-    game.TextLayout.LongestLine = 9;
-    game.Cursor.Frame = 2;
-    game.BuiltinDialogs.Font = 1;
-    game.Events.InRoomTransition = true;
-    game.LipSync.CurLine = 3;
-    game.SavedViewportBitmap = std::make_unique<Bitmap>(3, 3, 32);
-    game.GetRoom().BgJustChanged = 1;
     ASSERT_FALSE(game.GuiButtons.empty());
     game.GuiButtons[0].SetImageOffset(4, -2); // as a view animation's frame sets it: no save holds it
+    game.Play.WaitSkippedBy = 3;
+    game.Play.LocationNameSaveCursor = SceneLocationRef(LOCTYPE_OBJ, 2);
+    game.RoomChange.Pos = 1005;
 
     HSaveError err = RestoreIntoTheRunningGame(saved, kSaveCmp_GameState);
     ASSERT_TRUE(err) << err->FullMessage().GetCStr();
@@ -4359,30 +4331,122 @@ TEST_F(GameEntities, RestoreKeepsTheRunningValuesThatNoComponentHolds)
     EXPECT_EQ(1, game.Paused);
     EXPECT_EQ(5, game.Options[OPT_DIALOGGAP]);
     EXPECT_EQ(1, game.Options[OPT_TURNORDERPRIORITY]);
-    EXPECT_EQ(7, game.Play.DialogRequestResult);
-    EXPECT_TRUE(game.Play.IsScreenFadedOut);
-    EXPECT_EQ(3, game.Play.WaitSkippedBy);
-    EXPECT_EQ(4, game.Play.WaitSkippedByData);
-    EXPECT_EQ(12, game.Play.RoomChanges);
-    EXPECT_TRUE(SceneLocationRef(LOCTYPE_CHAR, 1) == game.Play.LastNamedLocation);
-    EXPECT_TRUE(SceneLocationRef(LOCTYPE_OBJ, 2) == game.Play.LocationNameSaveCursor);
-    EXPECT_TRUE(game.Play.IsSpeechInPostState);
-    EXPECT_EQ(80, game.Play.GammaAdjustment);
-    EXPECT_EQ(33, game.Play.StandardGuiTextHeight);
-    EXPECT_STREQ("translated", game.Play.GetGameErrorText().GetCStr());
-    EXPECT_EQ(1005, game.RoomChange.Pos);
-    EXPECT_EQ(1, game.Speech.SaidText);
-    EXPECT_EQ(&game.Characters[2], game.Speech.FaceTalkChar);
-    EXPECT_EQ(9, game.TextLayout.LongestLine);
-    EXPECT_EQ(2, game.Cursor.Frame);
-    EXPECT_EQ(1, game.BuiltinDialogs.Font);
-    EXPECT_TRUE(game.Events.InRoomTransition);
-    EXPECT_EQ(3, game.LipSync.CurLine);
-    ASSERT_NE(nullptr, game.SavedViewportBitmap);
-    EXPECT_EQ(3, game.SavedViewportBitmap->GetWidth());
-    EXPECT_EQ(1, game.GetRoom().BgJustChanged);
     EXPECT_EQ(4, game.GuiButtons[0].GetImageOffsetX());
     EXPECT_EQ(-2, game.GuiButtons[0].GetImageOffsetY());
+    EXPECT_EQ(0, game.Play.WaitSkippedBy);
+    EXPECT_TRUE(SceneLocationRef() == game.Play.LocationNameSaveCursor);
+    EXPECT_EQ(0, game.RoomChange.Pos);
+}
+
+namespace
+{
+
+// The values of a game outside its tables that a restore gives a new game's values: the pending room change, the speech,
+// the text layout, the built-in dialogs, the lip-sync position, the cursor's look and animation (but its graphic), the
+// events and the room's draw signals; one line each
+std::string UntabledPlayLines(Game &game)
+{
+    std::ostringstream text;
+    const RoomChangeState &change = game.RoomChange;
+    text << "RoomChange: " << change.InNewRoom << "," << change.NewRoomWas << "," << change.Pos << "," << change.X
+         << "," << change.Y << "," << change.Loop << "," << change.PlaceOnWalkable << "\n";
+    const SpeechState &speech = game.Speech;
+    text << "Speech: " << speech.CharSpeaking << "," << speech.CharSpeakingAnim << "," << speech.SaidSpeechLine << ","
+         << speech.SaidText << "," << speech.FaceTalking << "," << speech.FaceTalkView << "," << speech.FaceTalkWait
+         << "," << speech.FaceTalkFrame << "," << speech.FaceTalkLoop << "," << speech.FaceTalkRepeat << ","
+         << speech.FaceTalkAllowBlink << "," << speech.FaceTalkBlinkLoop << ","
+         << (speech.FaceTalkChar ? speech.FaceTalkChar - game.Characters.data() : -1) << ","
+         << speech.Qfg4OverridePlacementX << "," << speech.Qfg4OverridePlacementY << "\n";
+    text << "TextLayout: " << game.TextLayout.LongestLine << "," << game.TextLayout.SourceTextLength << "\n";
+    const BuiltinDialogState &dialogs = game.BuiltinDialogs;
+    text << "BuiltinDialogs: " << dialogs.TopWindowHandle << "," << dialogs.ButtonFont << "," << dialogs.Font << ","
+         << dialogs.PostedMessage << "," << dialogs.WinX << "," << dialogs.WinY << "\n";
+    text << "LipSync: " << game.LipSync.LoopsPerCharacter << "," << game.LipSync.CurLine << ","
+         << game.LipSync.CurLinePhoneme << "\n";
+    const CursorState &cursor = game.Cursor;
+    text << "Cursor: " << cursor.Mode << "," << cursor.Look << "," << cursor.HotX << "," << cursor.HotY << ","
+         << cursor.Frame << "," << cursor.Delay << "," << cursor.LastX << "," << cursor.LastY << "\n";
+    const EventState &events = game.Events;
+    text << "Events: " << events.Queue.size() << "," << events.InEntersScreen << "," << events.DoneAsError << ","
+         << events.InLeavesScreen << "\n";
+    text << "Room: " << game.GetRoom().BgJustChanged << "," << game.GetRoom().WalkBehindBaselinesChanged << "\n";
+    return text.str();
+}
+
+} // namespace
+
+// KeepAcrossRestore gives the incoming game the running game's options above OPT_HIGHESTOPTION_321 (but
+// OPT_LIPSYNCTEXT) and the offsets of the buttons' images, which a save should hold and does not yet (PLAN.md 5.12), and
+// nothing else: whatever the running game changed, stale values among them (a pending room change, a saved cursor
+// location, the last wait's result, the cursor's frame, an event waiting), the incoming game equals a game started as it
+// was but for those, by the tables (DiffGames) and by the values without one (UntabledPlayLines)
+TEST_F(GameEntities, KeepAcrossRestoreGivesWhatNoSaveHoldsYetAlone)
+{
+    Game &game = Game::Current();
+    StartForRestore();
+    // the incoming game, and one started as it was, to compare with
+    std::unique_ptr<Game> incoming = game.NewOnSameDefinition();
+    StartWholeGame(*incoming);
+    std::unique_ptr<Game> started = game.NewOnSameDefinition();
+    StartWholeGame(*started);
+    ASSERT_EQ("", DiffGames(*started, *incoming));
+    ASSERT_EQ(UntabledPlayLines(*started), UntabledPlayLines(*incoming));
+
+    // the running game during play: every field of its state, every option, a button's image offset, and the values
+    // without a table
+    for (FieldRole role : {FieldRole::Saved, FieldRole::FromDefinition, FieldRole::Derived, FieldRole::Transient})
+        AlterFields(game.Play, role);
+    for (int opt = 0; opt < GameDef::MAX_OPTIONS; ++opt)
+        game.Options[opt] += 7;
+    ASSERT_FALSE(game.GuiButtons.empty());
+    game.GuiButtons[0].SetImageOffset(4, -2);
+    game.Play.WaitSkippedBy = 3;
+    game.Play.LocationNameSaveCursor = SceneLocationRef(LOCTYPE_OBJ, 2);
+    game.RoomChange = {kEnterRoom_Normal, kEnterRoom_FirstTime, 1005, 10, 20, 2, true};
+    game.Speech.SaidText = 1;
+    game.Speech.FaceTalkChar = &game.Characters[2];
+    game.TextLayout.LongestLine = 9;
+    game.BuiltinDialogs.Font = 1;
+    game.LipSync.CurLine = 3;
+    game.Cursor.Mode = 2;
+    game.Cursor.Look = 2;
+    game.Cursor.HotX = 5;
+    game.Cursor.Frame = 2;
+    game.Cursor.Delay = 4;
+    game.Cursor.LastX = 30;
+    game.Events.Queue.resize(1);
+    game.Events.InEntersScreen = true;
+    game.Events.DoneAsError = true;
+    game.Events.InLeavesScreen = 3;
+    game.GetRoom().BgJustChanged = 1;
+    game.GetRoom().WalkBehindBaselinesChanged = true;
+    ASSERT_NE(UntabledPlayLines(*started), UntabledPlayLines(game));
+
+    KeepAcrossRestore(game, *incoming);
+
+    // what it keeps: the running game's
+    for (int opt = 0; opt < GameDef::MAX_OPTIONS; ++opt)
+    {
+        const bool kept = (opt > OPT_HIGHESTOPTION_321) && (opt != OPT_LIPSYNCTEXT);
+        EXPECT_EQ(kept ? game.Options[opt] : started->Options[opt], incoming->Options[opt]) << "option " << opt;
+    }
+    EXPECT_EQ(4, incoming->GuiButtons[0].GetImageOffsetX());
+    EXPECT_EQ(-2, incoming->GuiButtons[0].GetImageOffsetY());
+    // and nothing else: with those given to the game started as it was too, the two are equal
+    for (int opt = OPT_HIGHESTOPTION_321 + 1; opt < GameDef::MAX_OPTIONS; ++opt)
+    {
+        if (opt != OPT_LIPSYNCTEXT)
+            started->Options[opt] = game.Options[opt];
+    }
+    EXPECT_EQ("", DiffGames(*started, *incoming));
+    EXPECT_EQ(UntabledPlayLines(*started), UntabledPlayLines(*incoming));
+    for (size_t i = 1; i < incoming->GuiButtons.size(); ++i)
+    {
+        EXPECT_EQ(started->GuiButtons[i].GetImageOffsetX(), incoming->GuiButtons[i].GetImageOffsetX()) << i;
+        EXPECT_EQ(started->GuiButtons[i].GetImageOffsetY(), incoming->GuiButtons[i].GetImageOffsetY()) << i;
+    }
+    EndGame(*incoming);
+    EndGame(*started);
 }
 
 // The components that a restore does not take from the save (the game's OPT_SAVECOMPONENTSIGNORE) keep the running
@@ -4440,13 +4504,13 @@ TEST_F(GameEntities, PluginDataIsKeptWhileTheSaveIsRead)
 }
 
 // A restart without a restart point (RestartGameFromDefinition) up to the new game's entry: a game started aside on the
-// running game's definition, given the running game's values of the process and the screen (KeepProcessValues) and
-// exchanged in, makes the running game a new one. It equals a game newly started on the definition field by field but
-// for those values; its scripts' global data is the compiled data; it has nothing of the game that ran (no overlay,
-// dynamic sprite, room state, move list or button animation, no waiting event), and its handles resolve to its own
-// objects.
+// running game's definition and exchanged in makes the running game a new one. It equals a game newly started on the
+// definition field by field; its scripts' global data is the compiled data; it has nothing of the game that ran (no
+// overlay, dynamic sprite, room state, move list or button animation, no waiting event), and its handles resolve to its
+// own objects. The values of the process and the screen (EngineServices) are not the game's, and stay.
 TEST_F(GameEntities, GameExchangedInByARestartIsANewGame)
 {
+    EngineServices &services = EngineServices::Current();
     Game &game = Game::Current();
     GameDef &def = Definition();
     StartWithSpriteFile();
@@ -4461,24 +4525,25 @@ TEST_F(GameEntities, GameExchangedInByARestartIsANewGame)
     ASSERT_TRUE(game.Scripts.Global && game.Scripts.Modules[0]);
     // the game during play, its scripts' data too, and the process's values as leaving its room left them
     ChangeEveryGroup(game, 1);
-    game.Play.RoomChanges = 12;
-    game.Play.IsScreenFadedOut = true;
+    services.RoomChangeCount = 12;
+    services.Screen.IsFadedOut = true;
+    services.Screen.InRoomTransition = true;
+    services.Screen.SavedViewportBitmap = std::make_unique<Bitmap>(3, 3, 32);
+    const Bitmap *saved_frame = services.Screen.SavedViewportBitmap.get();
+    services.EventClaimed = EVENT_INPROGRESS;
+    services.GammaAdjustment = 80;
     game.Scripts.Global->CopyGlobalData(std::vector<uint8_t>(game.Scripts.Global->GetGlobalData().size(), 11));
     game.Scripts.Modules[0]->CopyGlobalData(std::vector<uint8_t>(game.Scripts.Modules[0]->GetGlobalData().size(), 12));
     const Room *room_was = &game.GetRoom();
 
     std::unique_ptr<Game> incoming = game.NewOnSameDefinition();
     StartWholeGame(*incoming);
-    KeepProcessValues(game, *incoming);
     game.ExchangeContents(*incoming);
     EndGame(*incoming);
     incoming.reset();
 
     Game fresh(Definition());
     StartWholeGame(fresh);
-    fresh.Play.RoomChanges = 12;
-    fresh.Play.IsScreenFadedOut = true;
-    fresh.Play.GammaAdjustment = game.Play.GammaAdjustment; // changed during play (ChangeEveryGroup)
     EXPECT_EQ("", DiffGames(fresh, game));
     EXPECT_NE(room_was, &game.GetRoom());
     EXPECT_EQ(RoomStartLines(fresh.GetRoom()), RoomStartLines(game.GetRoom()));
@@ -4495,60 +4560,18 @@ TEST_F(GameEntities, GameExchangedInByARestartIsANewGame)
     EXPECT_EQ(fresh.MoveLists.Lists.size(), game.MoveLists.Lists.size());
     EXPECT_TRUE(game.ButtonAnimations.empty());
     EXPECT_TRUE(game.Events.Queue.empty());
-    EXPECT_EQ(1, game.Events.Claimed); // kept: the event being dispatched
-    ASSERT_NE(nullptr, game.SavedViewportBitmap);
-    EXPECT_EQ(1, game.SavedViewportBitmap->GetWidth());
+    EXPECT_EQ(-1, game.Events.InLeavesScreen);
     ExpectHandlesResolveInGame(game);
+    // the process's and the screen's
+    EXPECT_EQ(12, services.RoomChangeCount);
+    EXPECT_TRUE(services.Screen.IsFadedOut);
+    EXPECT_TRUE(services.Screen.InRoomTransition);
+    EXPECT_EQ(saved_frame, services.Screen.SavedViewportBitmap.get());
+    EXPECT_EQ(EVENT_INPROGRESS, services.EventClaimed);
+    EXPECT_EQ(80, services.GammaAdjustment);
 
     DropScriptInstances(game);
     EndGame(fresh);
-}
-
-// KeepProcessValues gives the incoming game the running game's room counter, faded screen, gamma, the claim of the event
-// being dispatched, the room transition and the fade-out's picture, and nothing else: of the game state those three
-// rows alone differ afterwards from a game started as the incoming one was, whatever the running game changed, and the
-// other members of the events keep the new game's values
-TEST_F(GameEntities, KeepProcessValuesGivesTheProcessValuesAlone)
-{
-    Game &game = Game::Current();
-    StartForRestore();
-    // the incoming game, and one started as it was, to compare with
-    std::unique_ptr<Game> incoming = game.NewOnSameDefinition();
-    StartWholeGame(*incoming);
-    std::unique_ptr<Game> before = game.NewOnSameDefinition();
-    StartWholeGame(*before);
-    for (FieldRole role : {FieldRole::Saved, FieldRole::FromDefinition, FieldRole::Derived, FieldRole::Transient})
-        AlterFields(game.Play, role);
-    game.Events.Queue.resize(2);
-    game.Events.Claimed = EVENT_INPROGRESS;
-    game.Events.InEntersScreen = true;
-    game.Events.DoneAsError = true;
-    game.Events.InLeavesScreen = 3;
-    game.Events.InRoomTransition = true;
-    game.SavedViewportBitmap = std::make_unique<Bitmap>(3, 3, 32);
-
-    KeepProcessValues(game, *incoming);
-    std::vector<std::string> changed;
-    for (const String &line : DiffFields(before->Play, incoming->Play))
-    {
-        const std::string text = line.GetCStr();
-        changed.push_back(text.substr(0, text.find(':')));
-    }
-    EXPECT_EQ((std::vector<std::string>{"IsScreenFadedOut", "RoomChanges", "GammaAdjustment"}), changed);
-    EXPECT_EQ(game.Play.IsScreenFadedOut, incoming->Play.IsScreenFadedOut);
-    EXPECT_EQ(game.Play.RoomChanges, incoming->Play.RoomChanges);
-    EXPECT_EQ(game.Play.GammaAdjustment, incoming->Play.GammaAdjustment);
-    EXPECT_EQ(EVENT_INPROGRESS, incoming->Events.Claimed);
-    EXPECT_TRUE(incoming->Events.InRoomTransition);
-    EXPECT_TRUE(incoming->Events.Queue.empty());
-    EXPECT_FALSE(incoming->Events.InEntersScreen);
-    EXPECT_FALSE(incoming->Events.DoneAsError);
-    EXPECT_EQ(-1, incoming->Events.InLeavesScreen);
-    ASSERT_NE(nullptr, incoming->SavedViewportBitmap);
-    EXPECT_NE(game.SavedViewportBitmap.get(), incoming->SavedViewportBitmap.get());
-    EXPECT_EQ(3, incoming->SavedViewportBitmap->GetWidth());
-    EndGame(*incoming);
-    EndGame(*before);
 }
 
 // A game started from its definition (StartGame, as for a restore or a restart) has its characters' inventory lists made

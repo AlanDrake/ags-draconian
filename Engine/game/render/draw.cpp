@@ -3243,7 +3243,7 @@ void construct_game_scene(bool full_redraw)
                                          (GraphicFlip)game.Play.ScreenFlip);
 
     // Stage: room viewports
-    if (!game.Play.IsScreenFadedOut && game.Play.CompleteOverlayID == 0)
+    if (!services.Screen.IsFadedOut && game.Play.CompleteOverlayID == 0)
     {
         if (game.DisplayedRoom >= 0)
         {
@@ -3260,7 +3260,7 @@ void construct_game_scene(bool full_redraw)
     set_our_eip(4);
 
     // Stage: UI overlay
-    if (!game.Play.IsScreenFadedOut)
+    if (!services.Screen.IsFadedOut)
     {
         construct_ui_view();
     }
@@ -3284,7 +3284,7 @@ void construct_game_screen_overlay(bool draw_cursor)
     }
 
     // Mouse cursor
-    if ((!game.Play.IsScreenFadedOut) && draw_cursor && game.Play.ShouldDrawMouseCursor())
+    if ((!services.Screen.IsFadedOut) && draw_cursor && game.Play.ShouldDrawMouseCursor())
     {
         if (game.Cursor.GState.HasChanged() || cursor_tx.IsChangeNotified() ||
             // Test if must recache the unloaded sprite in software mode
@@ -3316,7 +3316,7 @@ void construct_game_screen_overlay(bool draw_cursor)
     }
 
     // Full screen tint fx, covers everything except for fade fx(?) and engine overlay
-    if ((game.Play.ScreenTint >= 1) && (!game.Play.IsScreenFadedOut))
+    if ((game.Play.ScreenTint >= 1) && (!services.Screen.IsFadedOut))
         services.GfxDriver->SetScreenTint(game.Play.ScreenTint & 0xff, (game.Play.ScreenTint >> 8) & 0xff,
                                           (game.Play.ScreenTint >> 16) & 0xff);
     services.GfxDriver->EndSpriteBatch();
@@ -3326,10 +3326,10 @@ void construct_game_screen_overlay(bool draw_cursor)
     {
         services.GfxDriver->BeginSpriteBatch(game.Viewports.GetMainViewport(), SpriteTransform());
         // Stage: legacy letterbox mode borders
-        if (!game.Play.IsScreenFadedOut)
+        if (!services.Screen.IsFadedOut)
             render_black_borders();
         // Stage: full screen fade fx
-        if (game.Play.IsScreenFadedOut)
+        if (services.Screen.IsFadedOut)
             services.GfxDriver->SetScreenFade(game.Play.FadeColorRed, game.Play.FadeColorGreen,
                                               game.Play.FadeColorBlue);
         services.GfxDriver->EndSpriteBatch();
@@ -3477,12 +3477,12 @@ void render_graphics(IDriverDependantBitmap *extra_bitmap, int extra_x, int extr
         services.GfxDriver->DrawSprite(extra_x, extra_y, extra_bitmap);
         services.GfxDriver->EndSpriteBatch();
     }
-    construct_game_screen_overlay(!game.Events.InRoomTransition);
+    construct_game_screen_overlay(!services.Screen.InRoomTransition);
     render_to_screen();
 
     services.Sprites.EnableAutoFreeMem(true);
 
-    if (!game.Play.IsScreenFadedOut)
+    if (!services.Screen.IsFadedOut)
     {
         // always update the palette, regardless of whether the plugin
         // vetos the screen update

@@ -3726,7 +3726,7 @@ void display_speech(const char *text, int char_id, int x, int y, int width, bool
         quit("!DisplaySpeech: character has invalid view");
     }
 
-    if (game.Play.IsScreenFadedOut)
+    if (EngineServices::Current().Screen.IsFadedOut)
         debug_script_warn("Blocking Say call during fade-out.");
     if (game.Play.TextOverlayID > 0)
     {

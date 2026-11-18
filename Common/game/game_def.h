@@ -262,13 +262,6 @@ public:
                                     OPT_KEYHANDLEAPI, OPT_CUSTOMENGINETAG, OPT_VOICECLIPNAMERULE}};
     }
 
-    // Returns a list of game options that must be preserved when restoring a save;
-    // NOTE: restricted options are always preserved, so no need to mention them here
-    inline static std::array<int, 2> GetPreservedOptions()
-    {
-        return std::array<int, 2>{{OPT_SAVECOMPONENTSIGNORE, OPT_AUTOTRANSPARSERSAID}};
-    }
-
     void ResolveStandardModes();
 
     // [IKM] Game struct loading code is moved here from Engine's load_game_file

@@ -119,11 +119,12 @@ private:
 // Runtime game state, held by the game context as Game::Play (game/game_context.h).
 // ReadFromSavegame and WriteForSavegame keep the save layout of the fields below; it is not the order of the
 // fields here, and has gaps for removed fields, so it changes only with a new GameStateSvgVersion.
-// Not saved by them: DialogRequestResult, IsScreenFadedOut, WaitSkippedBy, WaitSkippedByData,
-// StandardGuiTextHeight, SwapPortraitLastLastCharacter, RoomChanges,
-// IsSpeechInPostState, OverlayCount, CompleteOverlayID, TextOverlayID, SpeechTextScriptHandle,
-// SpeechPortraitScriptHandle, ShakeScreenOffsetY, LastNamedLocation, LocationNameSaveCursor, GuiDrawOrder,
-// GameErrorText, RBSwitches and IgnoreUserInputUntilTime.
+// Not saved by them: DialogRequestResult, WaitSkippedBy, WaitSkippedByData, StandardGuiTextHeight,
+// SwapPortraitLastLastCharacter, IsSpeechInPostState, OverlayCount, CompleteOverlayID, TextOverlayID,
+// SpeechTextScriptHandle, SpeechPortraitScriptHandle, ShakeScreenOffsetY, LastNamedLocation, LocationNameSaveCursor,
+// GuiDrawOrder, GameErrorText, RBSwitches and IgnoreUserInputUntilTime: a restored game has a new game's values of
+// them, or computes them again (their rows in kGameStateFields, game_state.cpp).
+// The save layout also holds the player's gamma (EngineServices::GammaAdjustment), which a restore does not apply.
 // Saved by other save components: DefaultAudioTypeVolumes and the custom property vectors (GuiProperties,
 // GuiControlProperties).
 // The save layout also holds the room's ScriptFinished, AnimBackgroundDelay, BgFrame, BgFrameLocked,
@@ -223,7 +224,6 @@ struct GameState
     int DialogOptionsHighlightColor = 0; // The colour used for highlighted (hovered over) text in dialog options
     long RandomSeed = 0;                 // random seed
     int PlayerRegionID = 0;              // player's current region
-    bool IsScreenFadedOut = false;       // the screen is currently black
     int CheckInteractionOnly = 0;
     int BgAnimWait = 0;
     short WaitCounter = 0;     // script: Game.BlockingWaitCounter
@@ -249,7 +249,6 @@ struct GameState
     int ScreenTint = -1;
     std::vector<uint16_t> ParsedWords;
     AGS::Common::String BadParsedWord;
-    int RoomChanges = 0;
 
     // Disables mouse input *in game*. Note that the mouse input may still affect the "engine layer",
     // if it's used in debugging menus or whatever other purposes.
@@ -282,7 +281,6 @@ struct GameState
     AGS::Common::String GameName; // script: Game.Name
     int GroundLevelAreasDisabled = 0;
     int NextScreenTransition = -1;
-    int GammaAdjustment = 100;
     short TemporarilyTurnedOffCharacter = -1; // Hide Player Charactr ticked
     std::vector<int> GuiDrawOrder;            // used only for hit detection now
     std::unordered_set<AGS::Common::String> DoOnceTokens;

@@ -63,7 +63,7 @@ void save_room_data_segment();
 // Runs the room-leaving events and disposes the current room's state; does nothing when no room is
 // displayed (e.g. when switching games on restore)
 void unload_old_room();
-// The part of leaving the loaded room that scripts see: the room transition starts (Game::Events.InRoomTransition, the
+// The part of leaving the loaded room that scripts see: the room transition starts (Screen.InRoomTransition, the
 // "@overhotspot@" labels hidden), the screen fades out (current_fade_out_effect), the room's and the game's "after
 // fade-out" events run, and the scripts running are aborted. The first step of unload_old_room; a restore runs it
 // before the restored game takes the running game's place (SuspendRoom follows), and nothing more of the leaving.

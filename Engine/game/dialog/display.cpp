@@ -1114,7 +1114,7 @@ void DisplayTopBar(int ypos, int text_color, int back_color, const char *title, 
 void DisplayAt(int x, int y, int width, const char *text)
 {
     Game &game = Game::Current();
-    if (game.Play.IsScreenFadedOut)
+    if (EngineServices::Current().Screen.IsFadedOut)
         debug_script_warn("Blocking Display call during fade-out.");
 
     if (width < 1)
@@ -1133,7 +1133,7 @@ void DisplayAtYImpl(int ypos, const char *text, const TopBarSettings *topbar, bo
     const Rect &ui_view = game.Viewports.GetUIViewport();
     if ((ypos < -1) || (ypos >= ui_view.GetHeight()))
         quitprintf("!DisplayAtY: invalid Y co-ordinate supplied (used: %d; valid: 0..%d)", ypos, ui_view.GetHeight());
-    if (game.Play.IsScreenFadedOut)
+    if (EngineServices::Current().Screen.IsFadedOut)
         debug_script_warn("Blocking Display call during fade-out.");
 
     // Display("") ... a bit of a stupid thing to do, so ignore it

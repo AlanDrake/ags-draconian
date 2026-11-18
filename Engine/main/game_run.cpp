@@ -218,7 +218,7 @@ static void GameUpdateCheckProblems()
     // TODO: this fixup does not belong to the per-frame check; it should be done once, after restoring
     // a save, and after 'NoHighColorFadeIn' or OPT_FADETYPE is changed
     if ((game.Play.NoHighColorFadeIn) && (game.Options[OPT_FADETYPE] == kScrTran_Fade))
-        game.Play.IsScreenFadedOut = false;
+        EngineServices::Current().Screen.IsFadedOut = false;
 }
 
 // Runs rep-exec-always immediately,
@@ -1186,7 +1186,7 @@ static void UpdateGUIContext()
     // on game object positions, and game state changes, and we cannot track all of that here.
     //
     // While game is in Wait mode, or in room transition: set empty overhotspot text.
-    if (!IsInterfaceEnabled() || game.Events.InRoomTransition || !game.Play.IsMouseInputEnabled)
+    if (!IsInterfaceEnabled() || services.Screen.InRoomTransition || !game.Play.IsMouseInputEnabled)
         GUI::Context.Overhotspot = "";
     else
         GUI::Context.Overhotspot = GetLocationName(services.Input.MouseX, services.Input.MouseY, kHit_Interactable);
@@ -1281,7 +1281,7 @@ static void GameUpdateProcessEvents()
             setevent(AGSEvent_Object(kObjEventType_Room, 0, kRoomEvent_AfterFadein));
             break;
         case kEnterRoom_RestoredSave:
-            game.Events.InRoomTransition = false; // room transition ends here
+            EngineServices::Current().Screen.InRoomTransition = false; // room transition ends here
             break;
         }
 

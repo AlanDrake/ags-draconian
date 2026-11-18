@@ -123,6 +123,10 @@ CONTEXTS = {
             'pluginsWantingDebugHooks': 'PluginsWantingDebugHooks',
             # 5.1 step 3, batch sprites
             'spriteset': 'Sprites',
+            # 5.11 step 3: moved from the game context, they describe the process and the screen
+            'eventClaimed': 'EventClaimed',
+            'in_room_transition': 'Screen.InRoomTransition',
+            'saved_viewport_bitmap': 'Screen.SavedViewportBitmap',
         },
     },
     # 5.1 step 3: one play-through (the global `game` is the context itself: `class Game : public GameDef`)
@@ -239,16 +243,13 @@ CONTEXTS = {
             'StaticDialogArray': 'Handles.Dialogs',
             'StaticGUIControlsHandles': 'Handles.GuiControls',
             'events': 'Events.Queue',
-            'eventClaimed': 'Events.Claimed',
             'in_enters_screen': 'Events.InEntersScreen',
             'done_as_error': 'Events.DoneAsError',
             'in_leaves_screen': 'Events.InLeavesScreen',
-            'in_room_transition': 'Events.InRoomTransition',
             'scrAudioChannel': 'ScAudioChannels',
             'palette': 'Palette',
             'maincoltable': 'MainColTable',
             'dynamicallyCreatedSurfaces': 'DynamicSurfaces',
-            'saved_viewport_bitmap': 'SavedViewportBitmap',
         },
     },
     # 5.1 step 3: the loaded room (`class Room : public AGS::Common::RoomStruct`)

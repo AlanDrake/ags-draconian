@@ -581,7 +581,10 @@ inline bool HandleGameContentMismatch(HSaveError &err, const uint32_t new_val, c
         result.FirstMismatchError = error_text;
     Debug::Printf(kDbgMsg_Warn, "Restored save mismatches game: %s", error_text.GetCStr());
 
-    // The save is read into a new game (ReadSaveIntoGame): what it lacks keeps its starting state
+    // The save is read into a new game (ReadSaveIntoGame): an entity that the save lacks keeps its starting state; a
+    // script module that the save does not hold, or the tail of one that the save holds shorter, keeps the running
+    // game's data (the user's decision, 2026-11-18; before PLAN.md 5.11 step 2 such a save went through the reload of
+    // the game file, which gave that data its compiled values)
     if (new_val > original_val)
         restore_flags = (SaveRestorationFlags)(restore_flags | kSaveRestore_ExtraDataInSave);
     else

@@ -14,6 +14,7 @@
 #include "platform/base/engine_services.h"
 
 #include "data/assetmanager.h"
+#include "gfx/bitmap.h"
 #include "gfx/sprite_cache.h"
 
 namespace
@@ -25,6 +26,10 @@ EngineServices engineServices;
 // The address of a static object is a constant initializer: Current() is valid before any dynamic
 // initialization, as the globals that the members replace were
 EngineServices *EngineServices::_current = &engineServices;
+
+ScreenState::ScreenState() = default;
+
+ScreenState::~ScreenState() = default;
 
 EngineServices::EngineServices() : _sprites(std::make_unique<AGS::Common::SpriteCache>()), Sprites(*_sprites) {}
 

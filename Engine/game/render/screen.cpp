@@ -79,27 +79,26 @@ static std::unique_ptr<Bitmap> game_frame_to_bmp(bool for_fadein)
 
 static IDriverDependantBitmap *get_frame_for_transition_in(bool opaque)
 {
-    Game &game = Game::Current();
-    assert(game.SavedViewportBitmap);
-    if (!game.SavedViewportBitmap)
+    EngineServices &services = EngineServices::Current();
+    std::unique_ptr<Bitmap> &saved_frame = services.Screen.SavedViewportBitmap;
+    assert(saved_frame);
+    if (!saved_frame)
         quit("Crossfade: buffer is null attempting transition");
 
     // Resize the frame in case main viewport changed;
     // this is mostly for compatibility with old-style letterboxed games
     // which could have viewport changed depending on new room size.
     // TODO: investigate if this is still a case.
-    const Rect &viewport = game.Viewports.GetMainViewport();
-    if (game.SavedViewportBitmap->GetHeight() != viewport.GetHeight())
+    const Rect &viewport = Game::Current().Viewports.GetMainViewport();
+    if (saved_frame->GetHeight() != viewport.GetHeight())
     {
-        Bitmap *fix_frame = BitmapHelper::CreateBitmap(game.SavedViewportBitmap->GetWidth(), viewport.GetHeight(),
-                                                       game.SavedViewportBitmap->GetColorDepth());
-        fix_frame->Blit(game.SavedViewportBitmap.get(), 0, 0, 0,
-                        (viewport.GetHeight() - game.SavedViewportBitmap->GetHeight()) / 2,
-                        game.SavedViewportBitmap->GetWidth(), game.SavedViewportBitmap->GetHeight());
-        game.SavedViewportBitmap.reset(fix_frame);
+        Bitmap *fix_frame =
+            BitmapHelper::CreateBitmap(saved_frame->GetWidth(), viewport.GetHeight(), saved_frame->GetColorDepth());
+        fix_frame->Blit(saved_frame.get(), 0, 0, 0, (viewport.GetHeight() - saved_frame->GetHeight()) / 2,
+                        saved_frame->GetWidth(), saved_frame->GetHeight());
+        saved_frame.reset(fix_frame);
     }
-    return EngineServices::Current().GfxDriver->CreateDDBFromBitmap(game.SavedViewportBitmap.get(),
-                                                                    opaque ? kTxFlags_Opaque : kTxFlags_None);
+    return services.GfxDriver->CreateDDBFromBitmap(saved_frame.get(), opaque ? kTxFlags_Opaque : kTxFlags_None);
 }
 
 
@@ -117,7 +116,7 @@ public:
     {
     }
 
-    ~ScreenTransition() override { Game::Current().SavedViewportBitmap.reset(); }
+    ~ScreenTransition() override { _services.Screen.SavedViewportBitmap.reset(); }
 
     // Update the state during a game tick
     bool Run() override
@@ -164,7 +163,7 @@ public:
         // Alpha goes 0-255 in steps of speed * 4, as the software fade (64 / speed steps)
         _speed *= 4;
         // Create a "screenshot" on a texture
-        game.Play.IsScreenFadedOut = false; // force all game elements to draw
+        _services.Screen.IsFadedOut = false; // force all game elements to draw
 
         _view = game.Viewports.GetMainViewport();
         _sprTrans = game.Viewports.GetGlobalTransform(true);
@@ -242,7 +241,7 @@ public:
             set_palette(*_fadeInPal);
         }
 
-        game.Play.IsScreenFadedOut = false; // force all game elements to draw
+        services.Screen.IsFadedOut = false; // force all game elements to draw
         _alpha = 0;
 
         if (game_def.BytesPerPixel > 1)
@@ -382,7 +381,7 @@ public:
             _speed = 16;
 
         // Create a "screenshot" on a texture
-        game.Play.IsScreenFadedOut = false; // force all game elements to draw
+        services.Screen.IsFadedOut = false; // force all game elements to draw
 
         _view = game.Viewports.GetMainViewport();
         _sprTrans = game.Viewports.GetGlobalTransform(true);
@@ -478,7 +477,7 @@ public:
         // First of all we render the game once again and get the drawn frame as a bitmap.
         // Then we keep drawing saved image of the game, simulating "box-out".
         // TODO: maybe use screenshot_to_ddb instead?
-        game.Play.IsScreenFadedOut = false;         // force all game elements to draw
+        _services.Screen.IsFadedOut = false;        // force all game elements to draw
         set_palette_range(game.Palette, 0, 255, 0); // TODO: investigate and comment the meaning of this
         _bmpFrame = game_frame_to_bmp(_fadein);
 
@@ -553,7 +552,7 @@ public:
         if (game.Def().BytesPerPixel == 1)
             quit("!Cannot use crossfade screen transition in 256-colour games");
 
-        game.Play.IsScreenFadedOut = false; // force all game elements to draw
+        _services.Screen.IsFadedOut = false; // force all game elements to draw
         _view = game.Viewports.GetMainViewport();
         _sprTrans =
             game.Viewports.GetGlobalTransform(EngineServices::Current().GfxDriver->RequiresFullRedrawEachFrame());
@@ -567,11 +566,10 @@ public:
     // End the state, release all resources
     void End() override
     {
-        Game &game = Game::Current();
-        game.SavedViewportBitmap.reset();
+        _services.Screen.SavedViewportBitmap.reset();
         invalidate_screen();
-        set_palette_range(game.Palette, 0, 255, 0);
-        EngineServices::Current().GfxDriver->DestroyDDB(_shot_ddb);
+        set_palette_range(Game::Current().Palette, 0, 255, 0);
+        _services.GfxDriver->DestroyDDB(_shot_ddb);
     }
     // Draw the state
     void Draw() override
@@ -615,16 +613,16 @@ public:
     void Begin() override
     {
         Game &game = Game::Current();
-        game.Play.IsScreenFadedOut = false; // force all game elements to draw
+        _services.Screen.IsFadedOut = false; // force all game elements to draw
         _view = game.Viewports.GetMainViewport();
-        _sprTrans =
-            game.Viewports.GetGlobalTransform(EngineServices::Current().GfxDriver->RequiresFullRedrawEachFrame());
+        _sprTrans = game.Viewports.GetGlobalTransform(_services.GfxDriver->RequiresFullRedrawEachFrame());
         // An 8-bit frame of the room that ends is drawn in the palette of the room that comes:
         // its pixels are remapped to the nearest colours there, so that both rooms show in
         // colours of their own during the dissolve (index 0 stays the transparent one)
-        if (game.SavedViewportBitmap && (game.SavedViewportBitmap->GetColorDepth() == 8))
+        Bitmap *saved_frame = _services.Screen.SavedViewportBitmap.get();
+        if (saved_frame && (saved_frame->GetColorDepth() == 8))
         {
-            BitmapData bm_data = game.SavedViewportBitmap->GetBitmapData();
+            BitmapData bm_data = saved_frame->GetBitmapData();
             PaletteOp::Remap(bm_data, old_palette, game.Palette);
         }
         if (game.Def().BytesPerPixel == 1)
@@ -635,11 +633,10 @@ public:
     // End the state, release all resources
     void End() override
     {
-        Game &game = Game::Current();
-        game.SavedViewportBitmap.reset();
+        _services.Screen.SavedViewportBitmap.reset();
         invalidate_screen();
-        set_palette_range(game.Palette, 0, 255, 0);
-        EngineServices::Current().GfxDriver->DestroyDDB(_shot_ddb);
+        set_palette_range(Game::Current().Palette, 0, 255, 0);
+        _services.GfxDriver->DestroyDDB(_shot_ddb);
     }
     // Draw the state
     void Draw() override
@@ -654,21 +651,20 @@ public:
     // Update the state during a game tick
     bool RunImpl() override
     {
-        // a local reference: the loop below would load the member again after every PutPixel call
-        Game &game = _game;
         if (_step >= 16)
             return false;
 
-        // do the dissolving
-        int mask_col = game.SavedViewportBitmap->GetMaskColor();
+        // do the dissolving; a local pointer: the loop below would load the member again after every PutPixel call
+        Bitmap *saved_frame = _services.Screen.SavedViewportBitmap.get();
+        int mask_col = saved_frame->GetMaskColor();
         for (int x = 0; x < _view.GetWidth(); x += 4)
         {
             for (int y = 0; y < _view.GetHeight(); y += 4)
             {
-                game.SavedViewportBitmap->PutPixel(x + _pattern[_step] / 4, y + _pattern[_step] % 4, mask_col);
+                saved_frame->PutPixel(x + _pattern[_step] / 4, y + _pattern[_step] % 4, mask_col);
             }
         }
-        _services.GfxDriver->UpdateDDBFromBitmap(_shot_ddb, game.SavedViewportBitmap.get());
+        _services.GfxDriver->UpdateDDBFromBitmap(_shot_ddb, saved_frame);
 
         // TODO: implement speed parameter, currently unused
         _step = std::min(_step + 1, 16);
@@ -701,11 +697,12 @@ inline bool should_blackout_on_transition(ScreenTransitionStyle style)
 
 void run_screen_transition(ScreenTransitionStyle style, bool fade_in, int speed)
 {
+    EngineServices &services = EngineServices::Current();
     Game &game = Game::Current();
-    if (should_blackout_on_transition(style) && (game.Play.IsScreenFadedOut == !fade_in))
+    if (should_blackout_on_transition(style) && (services.Screen.IsFadedOut == !fade_in))
         return; // already in the wanted state
 
-    const bool software_mode = EngineServices::Current().GfxDriver->UsesMemoryBackBuffer();
+    const bool software_mode = services.GfxDriver->UsesMemoryBackBuffer();
     std::unique_ptr<ScreenTransition> scrtr;
     switch (style)
     {
@@ -735,7 +732,7 @@ void run_screen_transition(ScreenTransitionStyle style, bool fade_in, int speed)
     scrtr->End();
 
     if (should_blackout_on_transition(style))
-        game.Play.IsScreenFadedOut = !fade_in;
+        services.Screen.IsFadedOut = !fade_in;
 }
 
 void run_fade_in_effect(ScreenTransitionStyle style, int speed)
@@ -751,20 +748,20 @@ void run_fade_in_effect(ScreenTransitionStyle style, int speed)
         run_screen_transition(style, true, speed);
     }
 
-    game.Play.IsScreenFadedOut = false; // mark screen as clear
+    EngineServices::Current().Screen.IsFadedOut = false; // mark screen as clear
 }
 
 void run_fade_out_effect(ScreenTransitionStyle style, int speed)
 {
-    Game &game = Game::Current();
+    EngineServices &services = EngineServices::Current();
     if (should_instant_transition(style))
     {
-        if (!game.Play.KeepScreenDuringInstantTransition)
+        if (!Game::Current().Play.KeepScreenDuringInstantTransition)
             set_palette_range(black_palette, 0, 255, 0);
     }
     else if (style == kScrTran_Crossfade || style == kScrTran_Dissolve)
     {
-        game.SavedViewportBitmap = game_frame_to_bmp(false /* fade out */);
+        services.Screen.SavedViewportBitmap = game_frame_to_bmp(false /* fade out */);
     }
     else
     {
@@ -772,11 +769,12 @@ void run_fade_out_effect(ScreenTransitionStyle style, int speed)
     }
 
     // NOTE: the screen could have been faded out prior to transition out
-    game.Play.IsScreenFadedOut |= should_blackout_on_transition(style); // mark screen as faded
+    services.Screen.IsFadedOut |= should_blackout_on_transition(style); // mark screen as faded
 }
 
 void current_fade_in_effect()
 {
+    EngineServices &services = EngineServices::Current();
     Game &game = Game::Current();
     debug_script_log("Transition-in in room %d", game.DisplayedRoom);
 
@@ -791,19 +789,19 @@ void current_fade_in_effect()
 
     if (pl_run_plugin_hooks(kPluginEvt_TransitionIn, 0))
     {
-        game.Play.IsScreenFadedOut = false; // mark screen as clear
+        services.Screen.IsFadedOut = false; // mark screen as clear
         return;
     }
 
     if (game.Play.FastForward)
     {
-        game.Play.IsScreenFadedOut = false; // mark screen as clear
+        services.Screen.IsFadedOut = false; // mark screen as clear
         return;
     }
 
     const bool ignore_transition = (game.Play.ScreenTint > 0);
     if (((trans_style == kScrTran_Crossfade) || (trans_style == kScrTran_Dissolve)) &&
-        (game.SavedViewportBitmap == nullptr) && !ignore_transition)
+        (services.Screen.SavedViewportBitmap == nullptr) && !ignore_transition)
     {
         // transition type was not crossfade/dissolve when the screen faded out,
         // but it is now when the screen fades in (Eg. a save game was restored
@@ -846,7 +844,7 @@ void current_fade_out_effect()
 
     if (game.Play.FastForward)
     {
-        game.Play.IsScreenFadedOut |= should_blackout_on_transition(trans_style); // mark screen as faded
+        EngineServices::Current().Screen.IsFadedOut |= should_blackout_on_transition(trans_style); // mark as faded
         return;
     }
 
@@ -1069,12 +1067,11 @@ void TintScreen(int red, int grn, int blu)
 
 void FadeOut(int sppd)
 {
-    Game &game = Game::Current();
     EndSkippingUntilCharStops();
 
-    if (game.Play.FastForward)
+    if (Game::Current().Play.FastForward)
     {
-        game.Play.IsScreenFadedOut = true;
+        EngineServices::Current().Screen.IsFadedOut = true;
         return;
     }
 
@@ -1121,12 +1118,11 @@ void SetFadeColor(int red, int green, int blue)
 
 void FadeIn(int sppd)
 {
-    Game &game = Game::Current();
     EndSkippingUntilCharStops();
 
-    if (game.Play.FastForward)
+    if (Game::Current().Play.FastForward)
     {
-        game.Play.IsScreenFadedOut = false;
+        EngineServices::Current().Screen.IsFadedOut = false;
         return;
     }
 

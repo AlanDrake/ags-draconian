@@ -37,6 +37,7 @@
 #include "main/game_run.h"
 #include "media/audio/audio_system.h"
 #include "platform/base/agsplatformdriver.h"
+#include "platform/base/engine_services.h"
 #include "plugin/plugin_engine.h"
 #include "script/cc_common.h"
 #include "util/common.h"
@@ -44,9 +45,6 @@
 
 using namespace AGS::Common;
 using namespace AGS::Engine;
-
-// FIXME: refactor further to stop using Game::SavedViewportBitmap here, maybe move part of the code to
-// screen.cpp?
 
 int inside_processevent = 0;
 
@@ -66,22 +64,23 @@ const std::array<ScriptEventCallback, kTS_Num> ScriptEventCb = {{
 void run_claimable_event(const String &tsname, bool includeRoom, int numParams, const RuntimeScriptValue *params,
                          bool *eventWasClaimed)
 {
+    EngineServices &services = EngineServices::Current();
     Game &game = Game::Current();
     Room &room = Room::Current();
     *eventWasClaimed = true;
     // Run the room script function, and if it is not claimed,
     // then run the main one
-    // We need to remember the Game::Events.Claimed's state, in case
+    // We need to remember the EngineServices::EventClaimed's state, in case
     // this is a nested event
-    int event_claimed_old_value = game.Events.Claimed;
-    game.Events.Claimed = EVENT_INPROGRESS;
+    int event_claimed_old_value = services.EventClaimed;
+    services.EventClaimed = EVENT_INPROGRESS;
 
     if (includeRoom && room.Script)
     {
         RunScriptFunction(room.Script.get(), tsname, numParams, params);
-        if (game.Events.Claimed == EVENT_CLAIMED)
+        if (services.EventClaimed == EVENT_CLAIMED)
         {
-            game.Events.Claimed = event_claimed_old_value;
+            services.EventClaimed = event_claimed_old_value;
             return;
         }
     }
@@ -90,14 +89,14 @@ void run_claimable_event(const String &tsname, bool includeRoom, int numParams, 
     for (auto &module_script : game.Scripts.Modules)
     {
         RunScriptFunction(module_script.get(), tsname, numParams, params);
-        if (game.Events.Claimed == EVENT_CLAIMED)
+        if (services.EventClaimed == EVENT_CLAIMED)
         {
-            game.Events.Claimed = event_claimed_old_value;
+            services.EventClaimed = event_claimed_old_value;
             return;
         }
     }
 
-    game.Events.Claimed = event_claimed_old_value;
+    services.EventClaimed = event_claimed_old_value;
     *eventWasClaimed = false;
 }
 
@@ -130,9 +129,10 @@ void force_event(const AGSEvent &evt)
 
 void process_event(const AGSEvent *evp)
 {
+    EngineServices &services = EngineServices::Current();
     Game &game = Game::Current();
     Room &room = Room::Current();
-    const int room_was = game.Play.RoomChanges;
+    const int room_was = services.RoomChangeCount;
 
     RuntimeScriptValue rval_null;
     if (evp->Type == kAGSEvent_Script)
@@ -188,12 +188,12 @@ void process_event(const AGSEvent *evp)
             }
             else if (obj.ObjEvent == kRoomEvent_FirstEnter)
             {
-                game.Events.InRoomTransition = false;
+                services.Screen.InRoomTransition = false;
                 GUIE::MarkSpecialLabelsForUpdate(kLabelMacro_Overhotspot);
             }
             else if (obj.ObjEvent == kRoomEvent_AfterFadein)
             {
-                game.Events.InRoomTransition = false;
+                services.Screen.InRoomTransition = false;
                 GUIE::MarkSpecialLabelsForUpdate(kLabelMacro_Overhotspot);
                 run_on_event(kScriptEvent_RoomAfterFadein, game.DisplayedRoom);
             }
@@ -208,7 +208,7 @@ void process_event(const AGSEvent *evp)
 
         // If the room was changed inside a on_event call above,
         // then skip running further interaction scripts
-        if (room_was != game.Play.RoomChanges)
+        if (room_was != services.RoomChangeCount)
         {
             if ((obj.ObjEvType == kObjEventType_Room) && (obj.ObjEvent == kRoomEvent_BeforeFadein))
                 game.Events.InEntersScreen = false;
@@ -241,6 +241,7 @@ void process_event(const AGSEvent *evp)
 
 void processallevents()
 {
+    EngineServices &services = EngineServices::Current();
     Game &game = Game::Current();
     if (inside_processevent)
     {
@@ -255,7 +256,7 @@ void processallevents()
     // TODO: need to redesign engine events system?
     std::vector<AGSEvent> evtcopy = game.Events.Queue;
 
-    const int room_was = game.Play.RoomChanges;
+    const int room_was = services.RoomChangeCount;
 
     inside_processevent++;
 
@@ -263,7 +264,7 @@ void processallevents()
     {
         process_event(&evtcopy[i]);
 
-        if (room_was != game.Play.RoomChanges)
+        if (room_was != services.RoomChangeCount)
             break; // changed room, so discard other events
     }
 
@@ -276,11 +277,11 @@ void processallevents()
 
 void ClaimEvent()
 {
-    Game &game = Game::Current();
-    if (game.Events.Claimed == EVENT_NONE)
+    EngineServices &services = EngineServices::Current();
+    if (services.EventClaimed == EVENT_NONE)
         quit("!ClaimEvent: no event to claim");
 
-    game.Events.Claimed = EVENT_CLAIMED;
+    services.EventClaimed = EVENT_CLAIMED;
 }
 
 bool AssertCursorValidForEvent(const char *api_name, int mode)

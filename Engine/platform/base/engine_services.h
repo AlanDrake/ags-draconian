@@ -32,6 +32,7 @@ namespace AGS
 namespace Common
 {
 class AssetManager;
+class Bitmap;
 class SpriteCache;
 } // namespace Common
 namespace Engine
@@ -76,6 +77,25 @@ struct SystemConfig
     bool MouseEnabled = true;
     // Used to tell the current display mode
     Size DisplayMode;
+};
+
+// What the screen shows across a change of room, and across a restore or a restart, which change the game but not the
+// screen (game/render/screen.cpp, game/event.cpp, game/world/room.cpp)
+struct ScreenState
+{
+    ScreenState();
+    ~ScreenState(); // out of line: Bitmap is incomplete here
+    ScreenState(const ScreenState &) = delete;
+    ScreenState &operator=(const ScreenState &) = delete;
+
+    // The screen is black after a fade-out, until the next fade-in
+    bool IsFadedOut = false;
+    // A room transition is on screen: from leaving a room ("before fade-out") to the next room's "after fade-in";
+    // the cursor and the "@overhotspot@" labels are hidden meanwhile
+    bool InRoomTransition = false;
+    // The picture of the game frame that a fade-out took before leaving a room, for the fade-in of the transitions
+    // that need the old room's image (crossfade, dissolve); nullptr when none
+    std::unique_ptr<AGS::Common::Bitmap> SavedViewportBitmap;
 };
 
 // What lives as long as the process: the engine's configuration and the services of the host (window and
@@ -163,6 +183,19 @@ public:
 
     // Counts the restore attempts, so that a script run that was in progress can tell that one happened (script.cpp)
     int GameRestoredCount = 0;
+    // Counts the times the loaded room was replaced (load_new_room) or put back after a refused restore (ResumeGame),
+    // so that code up the stack can tell, comparing it across a call, that the room changed (script.cpp, event.cpp)
+    int RoomChangeCount = 0;
+    // The claim state of the script event that the engine is dispatching to the scripts one after another
+    // (run_claimable_event, ClaimEvent; game/event.cpp): EVENT_NONE, EVENT_INPROGRESS or EVENT_CLAIMED
+    // (game/runtime_defines.h). A restore or a restart run by a handler claims it (RunScriptFunction), so that no
+    // further script handles the event in the game that came in.
+    int EventClaimed = 0; // EVENT_NONE
+    // The screen across rooms and games
+    ScreenState Screen;
+    // The player's gamma as the graphics driver has it (System.Gamma), 100 for none; a save holds it, and a restore
+    // does not apply it (GameState::ReadFromSavegame)
+    int GammaAdjustment = 100;
     // Whether quit checks, in a debug-mode game that exits normally, that the script deleted its dynamic sprites;
     // set to 0 when the engine is aborted.
     char CheckDynamicSpritesAtExit = 1;

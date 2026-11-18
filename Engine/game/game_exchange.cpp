@@ -248,7 +248,6 @@ void SwapValues(Game &game, Game &other)
     std::swap(game.BuiltinDialogs, other.BuiltinDialogs);
     std::swap(game.Events, other.Events);
     std::swap(game.DynamicSurfaces, other.DynamicSurfaces);
-    game.SavedViewportBitmap.swap(other.SavedViewportBitmap);
     std::swap(game.Options, other.Options);
     std::swap(game.PlayerCharacterID, other.PlayerCharacterID);
     std::swap(game.DialogBulletSprite, other.DialogBulletSprite);
@@ -379,6 +378,6 @@ void Game::ExchangeContents(Game &other)
 // Every member of Game is in one group of ExchangeContents above. The size is the Windows x64 Release build's (MSVC,
 // the standard library without iterator debugging): one compiler and one library, so that the number is one.
 #if defined(_MSC_VER) && defined(_WIN64) && defined(NDEBUG)
-static_assert(sizeof(Game) == 75552, "Game has changed: place the new member in one of the groups of "
+static_assert(sizeof(Game) == 75536, "Game has changed: place the new member in one of the groups of "
                                      "Game::ExchangeContents (game_exchange.cpp), then update this size");
 #endif

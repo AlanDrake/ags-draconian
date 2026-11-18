@@ -665,9 +665,11 @@ HSaveError ReadSaveIntoGame(Stream *in, SavegameVersion save_ver, SaveCmpSelecti
     if (!err)
         return err;
 
-    // The scripts' global data: the save's, where it has some; the running game's for the rest, as a restore into the
-    // running game left it (RuntimeScript::CopyGlobalData copies no more than the save holds). The exchange puts it
-    // into the script instances.
+    // The scripts' global data: the save's, where it has some; the running game's for the rest: a script module that
+    // the save does not hold, and the tail of one that the save holds shorter (RuntimeScript::CopyGlobalData copies no
+    // more than the save holds), keep the running game's data (the user's decision, 2026-11-18; before PLAN.md 5.11
+    // step 2 such a save went through the reload of the game file, which gave that data its compiled values). The
+    // exchange puts it into the script instances.
     ScriptDataImage script_data = CaptureScriptData(running.Scripts);
     if (!r_data.GlobalScript.Data.empty())
         script_data.Global = std::move(r_data.GlobalScript.Data);
@@ -682,87 +684,24 @@ HSaveError ReadSaveIntoGame(Stream *in, SavegameVersion save_ver, SaveCmpSelecti
 
 void KeepAcrossRestore(const Game &running, Game &incoming)
 {
-    // The rows of the game state of role Transient whose running value a restore keeps (game_state.cpp says which)
-    GameState &play = incoming.Play;
-    const GameState &was = running.Play;
-    // set during a "dialog_request" callback only
-    play.DialogRequestResult = was.DialogRequestResult;
-    // how the last blocking wait ended
-    play.WaitSkippedBy = was.WaitSkippedBy;
-    play.WaitSkippedByData = was.WaitSkippedByData;
-    // the location under the mouse
-    play.LastNamedLocation = was.LastNamedLocation;
-    play.LocationNameSaveCursor = was.LocationNameSaveCursor;
-    // the speech's time on screen after its text or voice
-    play.IsSpeechInPostState = was.IsSpeechInPostState;
-    // Derived rows that the start computes but a restore did not: from the fonts and the translation in use, which may
-    // have changed since the start (a translation's fonts, its text of the error)
-    play.StandardGuiTextHeight = was.StandardGuiTextHeight;
-    play.GameErrorText = was.GameErrorText;
-
-    // The game's values outside its state that no component holds
+    // The game's values that the script or the play changed and that a save should hold but does not yet: the running
+    // game's, until PLAN.md 5.12 saves them. Everything else that no component holds has a new game's value.
     // the options that a save does not hold, which the script may have set (the "Game State" component holds those up
-    // to OPT_HIGHESTOPTION_321, and OPT_LIPSYNCTEXT: ReadGameSetupStruct); the restricted ones above OPT_HIGHESTOPTION_321
-    // (GameDef::GetRestrictedOptions) and the ones that a restore must keep (GameDef::GetPreservedOptions) are among them
+    // to OPT_HIGHESTOPTION_321, and OPT_LIPSYNCTEXT: ReadGameSetupStruct); until 5.12 saves them. The restricted ones
+    // (GameDef::GetRestrictedOptions), which no script sets, are among them, and OPT_SAVECOMPONENTSIGNORE, which governed
+    // this restore, and OPT_AUTOTRANSPARSERSAID, which the translation in use sets (ApplyTranslation), on purpose.
     for (int opt = OPT_HIGHESTOPTION_321 + 1; opt < GameDef::MAX_OPTIONS; ++opt)
     {
         if (opt != OPT_LIPSYNCTEXT)
             incoming.Options[opt] = running.Options[opt];
     }
     // the offsets of the buttons' images, which a button's view animation sets from its frame and no save holds: a
-    // button that stopped on a frame with an offset stays drawn there
+    // button that stopped on a frame with an offset stays drawn there; until 5.12 saves them
     for (size_t i = 0; i < std::min(incoming.GuiButtons.size(), running.GuiButtons.size()); ++i)
     {
         const GUIButton &was_button = running.GuiButtons[i];
         incoming.GuiButtons[i].SetImageOffset(was_button.GetImageOffsetX(), was_button.GetImageOffsetY());
     }
-    // the pending room change's instructions; the restored game's room load resets those it applies
-    incoming.RoomChange = running.RoomChange;
-    // the speech and the text layout, the built-in dialogs' fonts, the speech being lip-synced
-    incoming.Speech = running.Speech;
-    if (running.Speech.FaceTalkChar)
-        incoming.Speech.FaceTalkChar = &incoming.Characters[running.Speech.FaceTalkChar - running.Characters.data()];
-    incoming.TextLayout = running.TextLayout;
-    incoming.BuiltinDialogs = running.BuiltinDialogs;
-    incoming.LipSync.LoopsPerCharacter = running.LipSync.LoopsPerCharacter;
-    incoming.LipSync.CurLine = running.LipSync.CurLine;
-    incoming.LipSync.CurLinePhoneme = running.LipSync.CurLinePhoneme;
-    // the cursor's look and animation: the restored game sets the saved mode and look on them (EnterRestoredGame), which
-    // also makes the graphic (CursorState::GState) from them
-    incoming.Cursor.Mode = running.Cursor.Mode;
-    incoming.Cursor.Look = running.Cursor.Look;
-    incoming.Cursor.HotX = running.Cursor.HotX;
-    incoming.Cursor.HotY = running.Cursor.HotY;
-    incoming.Cursor.Frame = running.Cursor.Frame;
-    incoming.Cursor.Delay = running.Cursor.Delay;
-    incoming.Cursor.LastX = running.Cursor.LastX;
-    incoming.Cursor.LastY = running.Cursor.LastY;
-    // the room transition's events; the events waiting are the running room's, which leaving it cancelled
-    incoming.Events = running.Events;
-    if (running.DisplayedRoom >= 0)
-        incoming.Events.Queue.clear();
-    // the draw module's signals of the room, which the next draw clears
-    incoming.GetRoom().BgJustChanged = running.GetRoom().BgJustChanged;
-    incoming.GetRoom().WalkBehindBaselinesChanged = running.GetRoom().WalkBehindBaselinesChanged;
-}
-
-void KeepProcessValues(const Game &running, Game &incoming)
-{
-    // code up the stack compares it across a call to tell that the room changed: the incoming game's room load adds one
-    incoming.Play.RoomChanges = running.Play.RoomChanges;
-    // the screen as the running game's room left it (LeaveRoomScreen): the incoming game fades in from it
-    incoming.Play.IsScreenFadedOut = running.Play.IsScreenFadedOut;
-    // a save holds it and the reader drops it on purpose: the player's gamma stays, as the graphics driver has it
-    incoming.Play.GammaAdjustment = running.Play.GammaAdjustment;
-    // the event that the engine is dispatching (run_claimable_event): a module that runs a restore or a restart claims
-    // it (RunScriptFunction), so that no other module handles it in the incoming game
-    incoming.Events.Claimed = running.Events.Claimed;
-    // the room transition that leaving the running game's room began (LeaveRoomScreen): the cursor stays hidden until
-    // the incoming game's room has faded in
-    incoming.Events.InRoomTransition = running.Events.InRoomTransition;
-    // the picture of the screen that the fade-out may have taken, for the incoming game's fade-in
-    if (running.SavedViewportBitmap)
-        incoming.SavedViewportBitmap.reset(BitmapHelper::CreateBitmapCopy(running.SavedViewportBitmap.get()));
 }
 
 // What a restore keeps of the running game to give it back if the restored game is refused (ResumeGame), and the
@@ -1127,7 +1066,7 @@ static void ResumeGame(const SuspendedGame &suspended, bool entered_other_room)
     Mouse::SetMoveLimit(game.Play.MouseBounds);
     GUI::Options.ApplyTextDirection = game.Play.GetRBSwitches()[kRBO_ApplyGUITextDirection];
 
-    game.Play.RoomChanges++;
+    services.RoomChangeCount++;
     if (game.DisplayedRoom >= 0)
     {
         if (game.RoomChange.InNewRoom == kEnterRoom_None)
@@ -1166,7 +1105,6 @@ HSaveError RestoreGameState(Stream *in, SavegameVersion save_ver, const Savegame
     SuspendedGame suspended;
     SuspendRunningGame(select_cmp, has_validate_cb, suspended);
     KeepAcrossRestore(running, *incoming);
-    KeepProcessValues(running, *incoming);
     running.ExchangeContents(*incoming);
 
     // 5: the restored game entered; 6: on a refusal or a failure, the game that was running is given back
@@ -1205,11 +1143,10 @@ HError RestartGameFromDefinition()
     }
 
     // 2, 3: the running game suspended as for a restore (its room's fade-out and "after fade-out" events, its audio
-    // stopped, its scripts unlinked), what the process keeps given to the new game, the contents exchanged. Nothing
-    // refuses the new game, so nothing is kept for a resume.
+    // stopped, its scripts unlinked), the contents exchanged. Nothing refuses the new game, so nothing is kept for a
+    // resume.
     SuspendedGame suspended;
     SuspendRunningGame(kSaveCmp_All, false /* no validation */, suspended);
-    KeepProcessValues(running, *incoming);
     running.ExchangeContents(*incoming);
 
     // 4: the new game entered as the engine's first start enters its game, and the game that was running ended

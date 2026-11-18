@@ -197,14 +197,14 @@ struct ScriptHandles
     std::vector<int> TouchPointers;
 };
 
-// The game events waiting to be run and the state of the room transition's script events (game/event.cpp)
+// The game events waiting to be run and the state of the room transition's script events (game/event.cpp); the claim
+// of the event being dispatched and the room transition on screen are the process's (EngineServices::EventClaimed,
+// EngineServices::Screen)
 // TODO: replace the transition flags with "current transition state" enum?
 struct EventState
 {
     // The events scheduled for the next events processing, in order
     std::vector<AGSEvent> Queue;
-    // Whether the event being run was claimed by a script (EVENT_NONE, EVENT_INPROGRESS, EVENT_CLAIMED)
-    int Claimed = EVENT_NONE;
     // while running "before fade-in" script event
     bool InEntersScreen = false;
     // used to report a mistake in "enter room" event
@@ -212,9 +212,6 @@ struct EventState
     // while running "before fade-out" script event, stores a next room number
     // CHECKME: InLeavesScreen seems to be not used for anything?
     int InLeavesScreen = -1;
-    // between previous "before fade-out" and next "after fade-in"; used to define a period during which the cursor
-    // and "@overhotspot@" labels should be hidden
-    bool InRoomTransition = false;
 };
 
 // One play-through of a game: everything that changes while the game runs, which is what a save holds, played from
@@ -454,8 +451,6 @@ public:
     // Stores cloned surfaces (see DrawingSurface.CreateCopy)
     // TODO: hide these behind some kind of an interface
     std::unique_ptr<AGS::Common::Bitmap> DynamicSurfaces[MAX_DYNAMIC_SURFACES];
-    // The picture of the game frame taken before leaving a room, for the transitions that need the old room's image.
-    std::unique_ptr<AGS::Common::Bitmap> SavedViewportBitmap;
 
     // The states of the rooms by room number, which a room keeps between visits and a save holds; created at the first
     // visit (GetRoomState), nullptr for a room not visited. A room numbered MAX_ROOMS or above has none: it uses

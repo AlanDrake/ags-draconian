@@ -136,20 +136,19 @@ int System_GetSupportsGammaControl()
 
 int System_GetGamma()
 {
-    return Game::Current().Play.GammaAdjustment;
+    return EngineServices::Current().GammaAdjustment;
 }
 
 void System_SetGamma(int newValue)
 {
     EngineServices &services = EngineServices::Current();
-    Game &game = Game::Current();
     if ((newValue < 0) || (newValue > 200))
         quitprintf("!System.Gamma: value must be between 0-200 (not %d)", newValue);
 
-    if (game.Play.GammaAdjustment != newValue)
+    if (services.GammaAdjustment != newValue)
     {
         debug_script_log("Gamma control set to %d", newValue);
-        game.Play.GammaAdjustment = newValue;
+        services.GammaAdjustment = newValue;
 
         if (services.GfxDriver->SupportsGammaControl())
             services.GfxDriver->SetGamma(newValue);

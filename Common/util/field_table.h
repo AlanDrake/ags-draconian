@@ -74,9 +74,8 @@ enum class FieldRole : uint8_t
                     // of the game), and a save does not hold it
     Derived,        // computed from other fields; a restore computes it again
     Opaque,         // not a value to compare or store (a cache, a pointer); listed so that the table is whole
-    Transient       // what the running game is doing now; a save does not hold it and a new game has the member's
-                    // initializer. A restored game is meant to have the initializer too (PLAN.md 5.11); a row whose
-                    // field keeps the running game's value across a restore today says so in its comment.
+    Transient       // what the running game is doing now; a save does not hold it, and a new game, a restored one too,
+                    // has the member's initializer or what the game's start gives it
 };
 
 // The operations on a value of one type; every row whose member has the type shares them

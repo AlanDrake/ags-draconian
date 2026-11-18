@@ -260,8 +260,8 @@ HSaveError RestoreGameState(Stream *in, SavegameVersion save_ver, const Savegame
                             SaveCmpSelection select_cmp);
 // Replaces the running game with a new game started from its definition, with no save, by the restore's mechanism
 // (RUNTIME-SPLIT.md 8): a second game started aside (StartGame); the running game suspended (its room's fade-out and
-// "after fade-out" events, its audio stopped, its scripts unlinked); the values that describe the process and the screen
-// given to the new game (KeepProcessValues); the contents exchanged, so the script instances get their compiled data;
+// "after fade-out" events, its audio stopped, its scripts unlinked; what describes the process and the screen is not
+// the game's but EngineServices', and stays); the contents exchanged, so the script instances get their compiled data;
 // the new game entered as the engine's first start enters its game (EnterNewGame: "game_start", the first room); the
 // game that was running ended. An error, which can only come before the running game is suspended, means that the
 // running game goes on untouched; a restart asked for before the first room is loaded (in "game_start") is one. The

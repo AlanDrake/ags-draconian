@@ -396,12 +396,12 @@ void save_room_data_segment()
 void LeaveRoomScreen()
 {
     Game &game = Game::Current();
-    // Set Game::Events.InRoomTransition right prior to the transition effect,
+    // Set EngineServices::Screen.InRoomTransition right prior to the transition effect,
     // this will prevent a cursor and @overhotspot@ texts from displaying.
     // The flag will be unset right prior to "after fade-in" event, if it's a
     // normal room change, or immediately on room load if it's a save game
     // getting restored.
-    game.Events.InRoomTransition = true;
+    EngineServices::Current().Screen.InRoomTransition = true;
     GUIE::MarkSpecialLabelsForUpdate(kLabelMacro_Overhotspot);
 
     current_fade_out_effect();
@@ -789,7 +789,7 @@ void load_new_room(int room_id, Character *ch)
 
     String room_filename;
     game.Events.DoneAsError = false;
-    game.Play.RoomChanges++;
+    services.RoomChangeCount++;
     game.DisplayedRoom = room_id;
 
     room_filename.Format("room%d.crm", room_id);
@@ -1190,9 +1190,12 @@ void new_room(int room_id, Character *ch)
     // we are currently running Leaves Screen scripts
     game.Events.InLeavesScreen = room_id;
 
-    // A restore or a restart asked for in a leave event (run when the event's script ends) replaces the game with
-    // another (ExchangeContents) before the event returns: the room change was the replaced game's, and the game now
-    // running is not leaving its room. The Room that room refers to went with the replaced game, which is destroyed.
+    // A restore or a restart asked for in a leave event (run when the event's script ends) is tried before the event
+    // returns, and the room change ends there. One that replaced the game with another (ExchangeContents): the room
+    // change was the replaced game's, the game now running is not leaving its room (its InLeavesScreen is the
+    // initializer), and the Room that room refers to went with the replaced game, which is destroyed. One that was
+    // refused or failed: the game that goes on is not leaving its room either, and NewRoom must not take a room number
+    // for the leave event, so its InLeavesScreen is reset.
     const int restored_count_was = services.GameRestoredCount;
     auto game_was_replaced = [&]()
     {
@@ -1266,7 +1269,7 @@ void first_room_initialization()
 {
     Game &game = Game::Current();
     Room &room = Room::Current();
-    game.Events.InRoomTransition = true;
+    EngineServices::Current().Screen.InRoomTransition = true;
     game.PlayerChar->PreviousRoom = -1;
     set_loop_counter(0);
     // Reset background frame state

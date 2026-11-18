@@ -1178,7 +1178,6 @@ TEST_F(SavegameContent, EveryGameStateFieldIsRestored)
         const char *Name;
         const char *Reason;
     } not_restored_here[] = {
-        {"GammaAdjustment", "written, and dropped by the reader on purpose: the running game's gamma stays"},
         {"DefaultAudioTypeVolumes", "saved by the \"Audio\" component, one per audio type (AudioTypesAreRestored)"},
         {"GuiProperties", "saved by the \"GUI\" component, one per GUI"},
         {"GuiControlProperties", "saved by the \"GUI\" component, one per control"},
