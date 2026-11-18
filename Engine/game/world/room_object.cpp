@@ -60,7 +60,7 @@ static_assert(FieldsCoverStruct(kRoomObjectStateFields),
 
 FieldTable<RoomObjectState> RoomObjectState::Fields()
 {
-    return kRoomObjectStateFields;
+    return {"RoomObjectState", kRoomObjectStateFields};
 }
 
 void RoomObject::RebindDefinition(const RoomObjectDef &def)

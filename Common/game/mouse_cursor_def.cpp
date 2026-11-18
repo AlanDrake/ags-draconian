@@ -46,7 +46,7 @@ static_assert(FieldsCoverStruct(kMouseCursorDefFields), "MouseCursorDef: a field
 
 FieldTable<MouseCursorDef> MouseCursorDef::Fields()
 {
-    return kMouseCursorDefFields;
+    return {"MouseCursorDef", kMouseCursorDefFields};
 }
 
 void MouseCursorDef::ReadFromFile(Stream *in)

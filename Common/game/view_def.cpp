@@ -66,17 +66,17 @@ static_assert(FieldsCoverStruct(kViewDefFields), "ViewDef: a field has no row in
 
 FieldTable<ViewFrameDef> ViewFrameDef::Fields()
 {
-    return kViewFrameDefFields;
+    return {"ViewFrameDef", kViewFrameDefFields};
 }
 
 FieldTable<ViewLoopDef> ViewLoopDef::Fields()
 {
-    return kViewLoopDefFields;
+    return {"ViewLoopDef", kViewLoopDefFields};
 }
 
 FieldTable<ViewDef> ViewDef::Fields()
 {
-    return kViewDefFields;
+    return {"ViewDef", kViewDefFields};
 }
 
 void ViewFrameDef::ReadFromFile(Stream *in)

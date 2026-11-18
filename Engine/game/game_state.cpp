@@ -50,6 +50,7 @@ namespace AGS
 namespace Common
 {
 
+// Stored as a list of two integers, the location's type and the object's index
 template <>
 struct FieldValue<SceneLocationRef>
 {
@@ -63,9 +64,24 @@ struct FieldValue<SceneLocationRef>
         value.LocationType++;
         value.ObjectIndex++;
     }
+    static ValueShape Shape(RecordSchema &) { return ValueShape::ListOf(ValueShape::Of(FieldKind::Int)); }
+    static void Write(const SceneLocationRef &value, RecordOutput &out)
+    {
+        out.WriteCount(2);
+        out.WriteInt(value.LocationType);
+        out.WriteInt(value.ObjectIndex);
+    }
+    static void Read(SceneLocationRef &value, RecordInput &in, const ValueShape &saved)
+    {
+        if (!in.ReadItemCount(saved, 2))
+            return;
+        FieldValue<int>::Read(value.LocationType, in, saved.Parts[0]);
+        FieldValue<int>::Read(value.ObjectIndex, in, saved.Parts[0]);
+    }
 };
 
-// The timers print and compare as their map does; Alter starts one that is not running
+// The timers print, compare and are stored as their map of running timers does; Alter starts one that is not running.
+// A read puts the saved timers back through Restore, which skips what Start would refuse.
 template <>
 struct FieldValue<ScriptTimerSet>
 {
@@ -81,6 +97,18 @@ struct FieldValue<ScriptTimerSet>
         while (value.GetPos(timer_id) != 0)
             timer_id++;
         value.Start(timer_id, 1);
+    }
+    static ValueShape Shape(RecordSchema &schema) { return FieldValue<Map>::Shape(schema); }
+    static void Write(const ScriptTimerSet &value, RecordOutput &out) { FieldValue<Map>::Write(value.Running(), out); }
+    static void Read(ScriptTimerSet &value, RecordInput &in, const ValueShape &saved)
+    {
+        Map timers;
+        FieldValue<Map>::Read(timers, in, saved);
+        if (!in.Ok())
+            return;
+        value.Clear();
+        for (const auto &timer : timers)
+            value.Restore(timer.first, timer.second);
     }
 };
 
@@ -273,7 +301,7 @@ static_assert(FieldsCoverStruct(kGameStateFields), "GameState: a field has no ro
 
 FieldTable<GameState> GameState::Fields()
 {
-    return kGameStateFields;
+    return {"GameState", kGameStateFields};
 }
 
 void GameState::SetRBSwitches(const std::array<bool, kNum_RBS> &overrides)

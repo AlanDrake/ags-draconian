@@ -72,7 +72,7 @@ static_assert(FieldsCoverStruct(kDialogStateFields), "DialogState: a field has n
 
 FieldTable<DialogState> DialogState::Fields()
 {
-    return kDialogStateFields;
+    return {"DialogState", kDialogStateFields};
 }
 
 class DialogExec;

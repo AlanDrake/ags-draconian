@@ -50,7 +50,7 @@ static_assert(FieldsCoverStruct(kInventoryItemDefFields),
 
 FieldTable<InventoryItemDef> InventoryItemDef::Fields()
 {
-    return kInventoryItemDefFields;
+    return {"InventoryItemDef", kInventoryItemDefFields};
 }
 
 /* static */ ScriptEventSchema InventoryItemDef::_eventSchema = {{{"OnAnyClick", kInventoryEvent_AnyClick}}};

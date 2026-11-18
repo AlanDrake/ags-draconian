@@ -54,12 +54,12 @@ static_assert(FieldsCoverStruct(kDialogDefFields), "DialogDef: a field has no ro
 
 FieldTable<DialogOptionDef> DialogOptionDef::Fields()
 {
-    return kDialogOptionDefFields;
+    return {"DialogOptionDef", kDialogOptionDefFields};
 }
 
 FieldTable<DialogDef> DialogDef::Fields()
 {
-    return kDialogDefFields;
+    return {"DialogDef", kDialogDefFields};
 }
 
 void DialogDef::ReadFromFile_v321(Stream *in)

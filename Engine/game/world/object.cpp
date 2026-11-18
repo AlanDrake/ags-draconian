@@ -1895,32 +1895,32 @@ static_assert(FieldsCoverStruct(kFrameSoundStateFields),
 
 FieldTable<AnimFlowParams> AnimFlowParams::Fields()
 {
-    return kAnimFlowParamsFields;
+    return {"AnimFlowParams", kAnimFlowParamsFields};
 }
 
 FieldTable<ViewAnimateParams> ViewAnimateParams::Fields()
 {
-    return kViewAnimateParamsFields;
+    return {"ViewAnimateParams", kViewAnimateParamsFields};
 }
 
 FieldTable<GraphicState> GraphicState::Fields()
 {
-    return kGraphicStateFields;
+    return {"GraphicState", kGraphicStateFields};
 }
 
 FieldTable<ViewAnimState> ViewAnimState::Fields()
 {
-    return kViewAnimStateFields;
+    return {"ViewAnimState", kViewAnimStateFields};
 }
 
 FieldTable<MoveState> MoveState::Fields()
 {
-    return kMoveStateFields;
+    return {"MoveState", kMoveStateFields};
 }
 
 FieldTable<FrameSoundState> FrameSoundState::Fields()
 {
-    return kFrameSoundStateFields;
+    return {"FrameSoundState", kFrameSoundStateFields};
 }
 
 bool CycleViewAnim(Game &game, int view, uint16_t &o_loop, uint16_t &o_frame, AnimFlowParams &anim_params)

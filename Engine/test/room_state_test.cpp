@@ -31,6 +31,7 @@
 // room script).
 //
 //=============================================================================
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <type_traits>
@@ -1393,4 +1394,16 @@ TEST(RoomFieldTables, EveryRowNamesItsOwnMember)
     EXPECT_TRUE(FieldsAreDistinct<RoomObjectState>(RoomObject()));
     EXPECT_TRUE(FieldsAreDistinct(RoomHotspotState()));
     EXPECT_TRUE(FieldsAreDistinct(RoomRegionState()));
+}
+
+// The room's tables have names of their own, which are their record types' names in a save
+TEST(RoomFieldTables, EveryTableHasANameOfItsOwn)
+{
+    std::vector<std::string> names = {
+        RoomObjectBase::Fields().Name,   RoomHotspotDef::Fields().Name,      RoomObjectDef::Fields().Name,
+        RoomRegionDef::Fields().Name,    RoomWalkableAreaDef::Fields().Name, RoomWalkBehindDef::Fields().Name,
+        RoomOptions::Fields().Name,      RoomEdges::Fields().Name,           RoomObjectState::Fields().Name,
+        RoomHotspotState::Fields().Name, RoomRegionState::Fields().Name};
+    std::sort(names.begin(), names.end());
+    EXPECT_EQ(names.end(), std::adjacent_find(names.begin(), names.end()));
 }

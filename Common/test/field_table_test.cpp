@@ -11,9 +11,11 @@
 // https://opensource.org/license/artistic-2-0/
 //
 //=============================================================================
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -26,10 +28,14 @@
 #include "game/game_struct_defines.h"
 #include "game/inventory_item_def.h"
 #include "game/mouse_cursor_def.h"
+#include "game/room_def.h"
 #include "game/view_def.h"
 #include "gtest/gtest.h"
+#include "util/field_record.h"
 #include "util/field_table.h"
 #include "util/geometry.h"
+#include "util/memorystream.h"
+#include "util/stream.h"
 #include "util/string.h"
 #include "util/string_types.h"
 
@@ -230,47 +236,353 @@ static_assert(!FieldsCoverStruct(kPartFieldsShort), "a missing row must be found
 
 FieldTable<Part> Part::Fields()
 {
-    return kPartFields;
+    return {"Part", kPartFields};
 }
 
 FieldTable<Kind> Kind::Fields()
 {
-    return kKindFields;
+    return {"Kind", kKindFields};
 }
 
 FieldTable<Sample> Sample::Fields()
 {
-    return kSampleFields;
+    return {"Sample", kSampleFields};
 }
 
 FieldTable<Look> Look::Fields()
 {
-    return kLookFields;
+    return {"Look", kLookFields};
 }
 
 FieldTable<Entity> Entity::Fields()
 {
-    return kEntityFields;
+    return {"Entity", kEntityFields};
 }
 
 FieldTable<Session> Session::Fields()
 {
-    return kSessionFields;
+    return {"Session", kSessionFields};
 }
 
 FieldTable<Cel> Cel::Fields()
 {
-    return kCelFields;
+    return {"Cel", kCelFields};
 }
 
 FieldTable<Strip> Strip::Fields()
 {
-    return kStripFields;
+    return {"Strip", kStripFields};
 }
 
 FieldTable<Reel> Reel::Fields()
 {
-    return kReelFields;
+    return {"Reel", kReelFields};
+}
+
+enum class Mode : uint8_t
+{
+    Off,
+    On
+};
+
+// A struct with a saved member of every type that has a stored form, and a member of each other role
+struct Stored : Kind
+{
+    int Number = 0;
+    int16_t Small = -1;
+    uint32_t Unsigned = 0;
+    uint64_t Large = UINT64_MAX - 1;
+    bool Flag = false;
+    Paint Colour = kPaint_Red;
+    Mode Switch = Mode::Off;
+    float Ratio = 0.5f;
+    double Precise = 0.25;
+    String Name;
+    Pointf Anchor;
+    Point Offset;
+    Rect Area;
+    std::vector<int> List;
+    std::vector<uint8_t> Bytes;
+    std::vector<String> Words;
+    int Fixed[3] = {};
+    std::array<int16_t, 2> Pair = {{0, 0}};
+    std::unordered_map<int, String> Map;
+    StringIMap Tags;
+    std::unordered_set<String> Tokens;
+    Part Nested;
+    std::vector<Cel> Cels;
+    Cel CelPair[2];
+    std::array<Cel, 2> CelEnds;
+    std::unordered_map<int, Cel> CelMap;
+    int Width = 0;
+    int Room = 0;
+    int SkippedBy = 0;
+    Part Template;
+    const char *Cache = nullptr;
+
+    static FieldTable<Stored> Fields();
+};
+
+constexpr FieldRow<Stored> kStoredFields[] = {
+    BaseFields<Stored, Kind>("Kind"),
+    Field<&Stored::Number>("Number"),
+    Field<&Stored::Small>("Small"),
+    Field<&Stored::Unsigned>("Unsigned"),
+    Field<&Stored::Large>("Large"),
+    Field<&Stored::Flag>("Flag"),
+    Field<&Stored::Colour>("Colour"),
+    Field<&Stored::Switch>("Switch"),
+    Field<&Stored::Ratio>("Ratio"),
+    Field<&Stored::Precise>("Precise"),
+    Field<&Stored::Name>("Name"),
+    Field<&Stored::Anchor>("Anchor"),
+    Field<&Stored::Offset>("Offset"),
+    Field<&Stored::Area>("Area"),
+    Field<&Stored::List>("List"),
+    Field<&Stored::Bytes>("Bytes"),
+    Field<&Stored::Words>("Words"),
+    Field<&Stored::Fixed>("Fixed"),
+    Field<&Stored::Pair>("Pair"),
+    Field<&Stored::Map>("Map"),
+    Field<&Stored::Tags>("Tags"),
+    Field<&Stored::Tokens>("Tokens"),
+    Field<&Stored::Nested>("Nested"),
+    Field<&Stored::Cels>("Cels"),
+    Field<&Stored::CelPair>("CelPair"),
+    Field<&Stored::CelEnds>("CelEnds"),
+    Field<&Stored::CelMap>("CelMap"),
+    Field<&Stored::Width>("Width", FieldRole::Derived),
+    Field<&Stored::Room>("Room", FieldRole::FromDefinition),
+    Field<&Stored::SkippedBy>("SkippedBy", FieldRole::Transient),
+    Field<&Stored::Template>("Template", FieldRole::FromDefinition),
+    OpaqueField<&Stored::Cache>("Cache"),
+};
+static_assert(FieldsCoverStruct(kStoredFields), "Stored: a field has no row");
+
+FieldTable<Stored> Stored::Fields()
+{
+    return {"Stored", kStoredFields};
+}
+
+// A stored sample with two elements in its list of records
+Stored MakeStored()
+{
+    Stored stored;
+    stored.Cels.resize(2);
+    return stored;
+}
+
+// Two versions of one record type, "Item", as a struct of the engine before and after a change: the second lacks
+// Gone, has Added, has the other fields in another order and wider numbers
+struct ItemV1
+{
+    int16_t Count = 0;
+    int Gone = 0;
+    String Label;
+    float Weight = 0.f;
+    int Kept = 0;
+
+    static FieldTable<ItemV1> Fields();
+};
+
+struct ItemV2
+{
+    String Label;
+    int32_t Count = 0;
+    int Added = 0;
+    double Weight = 0.0;
+    int Kept = 0;
+
+    static FieldTable<ItemV2> Fields();
+};
+
+// A list of items in each version, "Shelf", for the path of a field in an error
+struct ShelfV1
+{
+    std::vector<ItemV1> Items;
+
+    static FieldTable<ShelfV1> Fields();
+};
+
+struct ShelfV2
+{
+    std::vector<ItemV2> Items;
+
+    static FieldTable<ShelfV2> Fields();
+};
+
+// A field saved as a number and read as a text, "Note"
+struct NoteV1
+{
+    int Text = 0;
+    int After = 0;
+
+    static FieldTable<NoteV1> Fields();
+};
+
+struct NoteV2
+{
+    String Text = "mine";
+    int After = 0;
+
+    static FieldTable<NoteV2> Fields();
+};
+
+// A fixed array of records of two lengths, "Pairs"
+struct PairsV1
+{
+    Cel Items[2];
+    int After = 0;
+
+    static FieldTable<PairsV1> Fields();
+};
+
+struct PairsV2
+{
+    Cel Items[3];
+    int After = 0;
+
+    static FieldTable<PairsV2> Fields();
+};
+
+// A list of numbers, for a count that the stream cannot hold
+struct Tally
+{
+    std::vector<int> Counts;
+
+    static FieldTable<Tally> Fields();
+};
+
+constexpr FieldRow<ItemV1> kItemV1Fields[] = {
+    Field<&ItemV1::Count>("Count"),   Field<&ItemV1::Gone>("Gone"), Field<&ItemV1::Label>("Label"),
+    Field<&ItemV1::Weight>("Weight"), Field<&ItemV1::Kept>("Kept"),
+};
+static_assert(FieldsCoverStruct(kItemV1Fields), "ItemV1: a field has no row");
+
+constexpr FieldRow<ItemV2> kItemV2Fields[] = {
+    Field<&ItemV2::Label>("Label"),   Field<&ItemV2::Count>("Count"), Field<&ItemV2::Added>("Added"),
+    Field<&ItemV2::Weight>("Weight"), Field<&ItemV2::Kept>("Kept"),
+};
+static_assert(FieldsCoverStruct(kItemV2Fields), "ItemV2: a field has no row");
+
+constexpr FieldRow<ShelfV1> kShelfV1Fields[] = {Field<&ShelfV1::Items>("Items")};
+static_assert(FieldsCoverStruct(kShelfV1Fields), "ShelfV1: a field has no row");
+constexpr FieldRow<ShelfV2> kShelfV2Fields[] = {Field<&ShelfV2::Items>("Items")};
+static_assert(FieldsCoverStruct(kShelfV2Fields), "ShelfV2: a field has no row");
+
+constexpr FieldRow<NoteV1> kNoteV1Fields[] = {Field<&NoteV1::Text>("Text"), Field<&NoteV1::After>("After")};
+static_assert(FieldsCoverStruct(kNoteV1Fields), "NoteV1: a field has no row");
+constexpr FieldRow<NoteV2> kNoteV2Fields[] = {Field<&NoteV2::Text>("Text"), Field<&NoteV2::After>("After")};
+static_assert(FieldsCoverStruct(kNoteV2Fields), "NoteV2: a field has no row");
+
+constexpr FieldRow<PairsV1> kPairsV1Fields[] = {Field<&PairsV1::Items>("Items"), Field<&PairsV1::After>("After")};
+static_assert(FieldsCoverStruct(kPairsV1Fields), "PairsV1: a field has no row");
+constexpr FieldRow<PairsV2> kPairsV2Fields[] = {Field<&PairsV2::Items>("Items"), Field<&PairsV2::After>("After")};
+static_assert(FieldsCoverStruct(kPairsV2Fields), "PairsV2: a field has no row");
+
+constexpr FieldRow<Tally> kTallyFields[] = {Field<&Tally::Counts>("Counts")};
+static_assert(FieldsCoverStruct(kTallyFields), "Tally: a field has no row");
+
+FieldTable<ItemV1> ItemV1::Fields()
+{
+    return {"Item", kItemV1Fields};
+}
+
+FieldTable<ItemV2> ItemV2::Fields()
+{
+    return {"Item", kItemV2Fields};
+}
+
+FieldTable<ShelfV1> ShelfV1::Fields()
+{
+    return {"Shelf", kShelfV1Fields};
+}
+
+FieldTable<ShelfV2> ShelfV2::Fields()
+{
+    return {"Shelf", kShelfV2Fields};
+}
+
+FieldTable<NoteV1> NoteV1::Fields()
+{
+    return {"Note", kNoteV1Fields};
+}
+
+FieldTable<NoteV2> NoteV2::Fields()
+{
+    return {"Note", kNoteV2Fields};
+}
+
+FieldTable<PairsV1> PairsV1::Fields()
+{
+    return {"Pairs", kPairsV1Fields};
+}
+
+FieldTable<PairsV2> PairsV2::Fields()
+{
+    return {"Pairs", kPairsV2Fields};
+}
+
+FieldTable<Tally> Tally::Fields()
+{
+    return {"Tally", kTallyFields};
+}
+
+// A block of a save: the schema of T, then one record of it
+template <typename T>
+std::vector<uint8_t> WriteBlock(const T &object)
+{
+    std::vector<uint8_t> bytes;
+    {
+        Stream out(std::make_unique<VectorStream>(bytes, kStream_Write));
+        RecordSchema schema;
+        AddRecordType<T>(schema);
+        schema.Write(&out);
+        RecordOutput record(&out);
+        WriteRecord(object, record);
+    }
+    return bytes;
+}
+
+// Reads a block of a save into an object, by the saved type of the name of T's table. Returns the reader's error, empty
+// if there is none, and adds a line per length note to notes ("Strips: 3 saved, 2 here").
+template <typename T>
+std::string ReadFromStream(Stream &in, T &object, std::string *notes = nullptr)
+{
+    RecordSchema schema;
+    if (!schema.Read(&in))
+        return "the schema does not read";
+    RecordInput record(&in, schema);
+    if (const RecordType *type = record.FindType(T::Fields().Name))
+        ReadRecord(object, record, *type);
+    for (const RecordInput::LengthNote &note : record.LengthNotes())
+    {
+        if (notes)
+            *notes += String::FromFormat("%s: %llu saved, %zu here\n", note.Path.GetCStr(),
+                                         static_cast<unsigned long long>(note.SavedCount), note.ObjectCount)
+                          .GetCStr();
+    }
+    return record.Error().GetCStr();
+}
+
+template <typename T>
+std::string ReadBlock(const std::vector<uint8_t> &bytes, T &object, std::string *notes = nullptr)
+{
+    Stream in(std::make_unique<VectorStream>(bytes));
+    return ReadFromStream(in, object, notes);
+}
+
+// The bytes of a value alone, written by its operations
+template <typename V>
+std::vector<uint8_t> ValueBytes(const V &value)
+{
+    std::vector<uint8_t> bytes;
+    {
+        Stream out(std::make_unique<VectorStream>(bytes, kStream_Write));
+        RecordOutput record(&out);
+        FieldValue<V>::Write(value, record);
+    }
+    return bytes;
 }
 
 // A reel with two strips of two frames each, and two skies
@@ -746,4 +1058,413 @@ TEST(FieldTable, DialogsAlterTheirOptions)
 TEST(FieldTable, FontDefHasARowPerField)
 {
     ExpectWholeTable<FontDef>(0, 13, 0);
+}
+
+// Every value type with a stored form comes back from a record: a base, numbers of every width and sign, enums, floating
+// point, texts, points, a rectangle, vectors (of bytes, of numbers, of texts, of records), arrays, maps, a set, a nested
+// record. The fields of the other roles are not in the record: the object read keeps its own.
+TEST(FieldRecord, EveryValueTypeMakesARoundTrip)
+{
+    Stored saved = MakeStored();
+    AlterFields(saved);
+    saved.Fixed[2] = -70000;
+    saved.Name = "Roger";
+    saved.Bytes = {0, 255, 7};
+    saved.Map[-3] = "minus three";
+    saved.Tokens.insert("two");
+    saved.CelMap[5].Delay = 9;
+    Stored read = MakeStored();
+    EXPECT_EQ("", ReadBlock(WriteBlock(saved), read));
+    EXPECT_EQ("", Lines(DiffFields(saved, read)));
+    EXPECT_EQ(UINT64_MAX, read.Large);
+    EXPECT_EQ(2u, read.Cels.size());
+
+    Stored other_roles = saved;
+    AlterFields(other_roles, FieldRole::FromDefinition);
+    AlterFields(other_roles, FieldRole::Derived);
+    AlterFields(other_roles, FieldRole::Transient);
+    Stored read_again = MakeStored();
+    EXPECT_EQ("", ReadBlock(WriteBlock(other_roles), read_again));
+    EXPECT_EQ("", Lines(DiffFields(saved, read_again)));
+    EXPECT_EQ("Cels[0].Reserved: 1 != 0\n"
+              "Cels[1].Reserved: 1 != 0\n"
+              "CelPair[0].Reserved: 1 != 0\n"
+              "CelPair[1].Reserved: 1 != 0\n"
+              "CelEnds[0].Reserved: 1 != 0\n"
+              "CelEnds[1].Reserved: 1 != 0\n"
+              "Width: 1 != 0\n"
+              "Room: 1 != 0\n"
+              "SkippedBy: 1 != 0\n"
+              "Template.Count: 2 != 1\n"
+              "Template.Ratio: 3 != 2\n",
+              Lines(DiffFields(other_roles, read_again)));
+}
+
+// A field that the save lacks keeps the reader's value; a saved field that the reader lacks is skipped and the fields
+// after it are read right; fields in another order are matched by name
+TEST(FieldRecord, FieldsAreMatchedByName)
+{
+    ItemV1 saved;
+    saved.Count = 3;
+    saved.Gone = 9;
+    saved.Label = "lamp";
+    saved.Weight = 1.5f;
+    saved.Kept = 7;
+    ItemV2 read;
+    read.Added = 42;
+    EXPECT_EQ("", ReadBlock(WriteBlock(saved), read));
+    EXPECT_EQ("lamp", std::string(read.Label.GetCStr()));
+    EXPECT_EQ(3, read.Count);
+    EXPECT_EQ(42, read.Added);
+    EXPECT_EQ(1.5, read.Weight);
+    EXPECT_EQ(7, read.Kept);
+}
+
+// An integer is read into a wider or narrower type if its value fits, and a value that does not fit is an error that
+// names the field; a float is read as a double and the reverse
+TEST(FieldRecord, NumbersAreReadIntoOtherWidths)
+{
+    ItemV1 narrow;
+    narrow.Count = -300;
+    narrow.Weight = 0.5f;
+    ItemV2 wide;
+    EXPECT_EQ("", ReadBlock(WriteBlock(narrow), wide));
+    EXPECT_EQ(-300, wide.Count);
+    EXPECT_EQ(0.5, wide.Weight);
+
+    wide.Weight = 0.25;
+    wide.Count = 1000;
+    ItemV1 narrow_again;
+    EXPECT_EQ("", ReadBlock(WriteBlock(wide), narrow_again));
+    EXPECT_EQ(0.25f, narrow_again.Weight);
+    EXPECT_EQ(1000, narrow_again.Count);
+
+    ShelfV2 large;
+    large.Items.resize(2);
+    large.Items[1].Count = 70000;
+    ShelfV1 small;
+    small.Items.resize(2);
+    EXPECT_EQ("Items[1].Count: 70000 does not fit", ReadBlock(WriteBlock(large), small));
+}
+
+// A field saved as a number where the reader has a text is skipped: the reader keeps its value and reads the next field
+TEST(FieldRecord, AFieldOfAnotherShapeIsSkipped)
+{
+    NoteV1 saved;
+    saved.Text = 5;
+    saved.After = 6;
+    NoteV2 read;
+    EXPECT_EQ("", ReadBlock(WriteBlock(saved), read));
+    EXPECT_EQ("mine", std::string(read.Text.GetCStr()));
+    EXPECT_EQ(6, read.After);
+}
+
+// A row of another role over a member with rows of its own leaves the whole member out of the record, whatever its own
+// rows say: altering it does not change the bytes
+TEST(FieldRecord, ARowOfAnotherRoleWritesNothingOfItsMember)
+{
+    Reel reel = MakeReel();
+    const std::vector<uint8_t> bytes = ValueBytes(reel);
+    reel.Template.Count = 9;
+    reel.Skies[0].Tint = 4;
+    EXPECT_EQ(bytes, ValueBytes(reel));
+    AlterFields(reel, FieldRole::FromDefinition);
+    AlterFields(reel, FieldRole::Derived);
+    EXPECT_EQ(bytes, ValueBytes(reel));
+}
+
+// A list of records keeps the object's length: the elements both have are read, more saved ones are skipped, more of
+// the object's keep their values, and a note names the list and both counts; a fixed array the same without a note
+TEST(FieldRecord, AListOfRecordsKeepsItsLength)
+{
+    Reel longer = MakeReel();
+    longer.Strips.resize(3);
+    longer.Strips[1].Cels.resize(3);
+    AlterFields(longer);
+    Reel read = MakeReel();
+    std::string notes;
+    EXPECT_EQ("", ReadBlock(WriteBlock(longer), read, &notes));
+    EXPECT_EQ("Strips[1].Cels: 3 saved, 2 here\n"
+              "Strips: 3 saved, 2 here\n",
+              notes);
+    EXPECT_EQ(2u, read.Strips.size());
+    EXPECT_EQ(2u, read.Strips[1].Cels.size());
+    EXPECT_EQ(1, read.Strips[1].Cels[1].Delay);
+    EXPECT_EQ(1, read.Pair[1].Delay);
+    EXPECT_EQ((std::vector<int>{1}), read.Numbers);
+
+    Reel shorter = MakeReel();
+    shorter.Strips.resize(1);
+    AlterFields(shorter);
+    Reel read_short = MakeReel();
+    read_short.Strips[1].Cels[0].Delay = 8;
+    notes.clear();
+    EXPECT_EQ("", ReadBlock(WriteBlock(shorter), read_short, &notes));
+    EXPECT_EQ("Strips: 1 saved, 2 here\n", notes);
+    EXPECT_EQ(2u, read_short.Strips.size());
+    EXPECT_EQ(1, read_short.Strips[0].Cels[1].Delay);
+    EXPECT_EQ(8, read_short.Strips[1].Cels[0].Delay);
+
+    PairsV2 three;
+    three.Items[0].Delay = 1;
+    three.Items[1].Delay = 2;
+    three.Items[2].Delay = 3;
+    three.After = 4;
+    PairsV1 two;
+    notes.clear();
+    EXPECT_EQ("", ReadBlock(WriteBlock(three), two, &notes));
+    EXPECT_EQ("", notes);
+    EXPECT_EQ(2, two.Items[1].Delay);
+    EXPECT_EQ(4, two.After);
+
+    PairsV2 three_again;
+    three_again.Items[2].Delay = 7;
+    EXPECT_EQ("", ReadBlock(WriteBlock(two), three_again, &notes));
+    EXPECT_EQ("", notes);
+    EXPECT_EQ(1, three_again.Items[0].Delay);
+    EXPECT_EQ(2, three_again.Items[1].Delay);
+    EXPECT_EQ(7, three_again.Items[2].Delay);
+    EXPECT_EQ(4, three_again.After);
+}
+
+// A map and a set are stored in the order of their keys, whatever the order of their buckets
+TEST(FieldRecord, MapsAndSetsAreStoredInTheOrderOfTheirKeys)
+{
+    std::unordered_map<int, String> up;
+    std::unordered_map<int, String> down;
+    down.reserve(64);
+    std::unordered_set<String> words_up;
+    std::unordered_set<String> words_down;
+    words_down.reserve(64);
+    for (int i = 0; i < 20; ++i)
+    {
+        up[i] = String::FromFormat("%d", i);
+        words_up.insert(String::FromFormat("w%d", i));
+    }
+    for (int i = 19; i >= 0; --i)
+    {
+        down[i] = String::FromFormat("%d", i);
+        words_down.insert(String::FromFormat("w%d", i));
+    }
+    EXPECT_EQ(ValueBytes(up), ValueBytes(down));
+    EXPECT_EQ(ValueBytes(words_up), ValueBytes(words_down));
+
+    // the first item written is the smallest key
+    const std::vector<uint8_t> bytes = ValueBytes(std::unordered_map<int, int>{{9, 1}, {-2, 5}, {4, 7}});
+    ASSERT_LE(3u, bytes.size());
+    EXPECT_EQ(3, bytes[0]);  // the count
+    EXPECT_EQ(3, bytes[1]);  // -2, zigzag-encoded
+    EXPECT_EQ(10, bytes[2]); // its value, 5
+}
+
+// A stream cut anywhere, in the schema or in the record, is an error and never a crash; a count larger than what the
+// stream holds is an error before anything is allocated for it
+TEST(FieldRecord, ATruncatedStreamIsAnError)
+{
+    Stored saved = MakeStored();
+    AlterFields(saved);
+    const std::vector<uint8_t> bytes = WriteBlock(saved);
+    Stored whole = MakeStored();
+    ASSERT_EQ("", ReadBlock(bytes, whole));
+    for (size_t size = 0; size < bytes.size(); ++size)
+    {
+        const std::vector<uint8_t> prefix(bytes.begin(), bytes.begin() + size);
+        Stored read = MakeStored();
+        EXPECT_NE("", ReadBlock(prefix, read)) << "a prefix of " << size << " bytes of " << bytes.size();
+    }
+
+    std::vector<uint8_t> huge;
+    {
+        Stream out(std::make_unique<VectorStream>(huge, kStream_Write));
+        RecordSchema schema;
+        AddRecordType<Tally>(schema);
+        schema.Write(&out);
+        RecordOutput record(&out);
+        record.WriteCount(uint64_t(1) << 40);
+        record.WriteInt(1);
+    }
+    Tally tally;
+    EXPECT_EQ("Counts: a count of 1099511627776, more than the stream holds", ReadBlock(huge, tally));
+    EXPECT_TRUE(tally.Counts.empty());
+}
+
+// A schema prints a line per type and per field, and prints the same after a write and a read
+TEST(FieldRecord, SchemaPrintsItsTypes)
+{
+    RecordSchema schema;
+    AddRecordType<Sample>(schema);
+    const std::string expected = "Sample\n"
+                                 "    Kind: Kind\n"
+                                 "    Number: Int\n"
+                                 "    Small: Int\n"
+                                 "    Letter: Int\n"
+                                 "    Flag: Int\n"
+                                 "    Colour: Int\n"
+                                 "    Name: String\n"
+                                 "    Anchor: List<Float>\n"
+                                 "    List: List<Int>\n"
+                                 "    Map: Map<Int, Int>\n"
+                                 "    Fixed: List<Int>\n"
+                                 "    Corners: List<List<Int>>\n"
+                                 "    Nested: Part\n"
+                                 "Kind\n"
+                                 "    Flow: Int\n"
+                                 "Part\n"
+                                 "    Count: Int\n"
+                                 "    Ratio: Float\n";
+    EXPECT_EQ(expected, schema.Print().GetCStr());
+
+    std::vector<uint8_t> bytes;
+    {
+        Stream out(std::make_unique<VectorStream>(bytes, kStream_Write));
+        schema.Write(&out);
+    }
+    Stream in(std::make_unique<VectorStream>(bytes));
+    RecordSchema read;
+    ASSERT_TRUE(read.Read(&in));
+    EXPECT_EQ(expected, read.Print().GetCStr());
+    EXPECT_TRUE(in.EOS());
+}
+
+// Two objects have equal saved fields exactly when their records are the same bytes
+TEST(FieldRecord, SavedFieldsAreEqualWhenTheBytesAre)
+{
+    const auto expect = [](const auto &a, const auto &b, bool equal)
+    {
+        EXPECT_EQ(equal, SavedFieldsEqual(a, b));
+        EXPECT_EQ(equal, ValueBytes(a) == ValueBytes(b));
+    };
+    const Stored stored = MakeStored();
+    expect(stored, MakeStored(), true);
+    Stored saved = MakeStored();
+    AlterFields(saved);
+    expect(stored, saved, false);
+    Stored other_roles = MakeStored();
+    AlterFields(other_roles, FieldRole::FromDefinition);
+    AlterFields(other_roles, FieldRole::Derived);
+    AlterFields(other_roles, FieldRole::Transient);
+    expect(stored, other_roles, true);
+    Stored map_saved = MakeStored();
+    map_saved.CelMap[1].Delay = 1;
+    Stored map_reserved = MakeStored();
+    map_reserved.CelMap[1].Reserved = 1;
+    expect(map_saved, map_reserved, false);
+    map_reserved.CelMap[1].Delay = 1;
+    expect(map_saved, map_reserved, true);
+
+    const Reel reel = MakeReel();
+    Reel delay = MakeReel();
+    delay.Strips[1].Cels[0].Delay = 2;
+    expect(reel, delay, false);
+    Reel longer = MakeReel();
+    longer.Strips[0].Cels.resize(3);
+    expect(reel, longer, false);
+    Reel sky = MakeReel();
+    sky.Skies[0].Tint = 3;
+    expect(reel, sky, true);
+}
+
+// A saved point in time has no stored form: the schema names the field
+TEST(FieldRecord, ASavedFieldWithoutAStoredFormIsFound)
+{
+    RecordSchema session;
+    AddRecordType<Session>(session);
+    EXPECT_STREQ("Session.Until", FirstUnstorableField(session).GetCStr());
+    RecordSchema stored;
+    AddRecordType<Stored>(stored);
+    EXPECT_STREQ("", FirstUnstorableField(stored).GetCStr());
+}
+
+// A block can hold a part of a record: the fields it lists are read back and the reader keeps its values for the
+// others. One struct can be whole in one block and a part in another.
+TEST(FieldRecord, APartOfARecordIsReadAsTheWhole)
+{
+    ItemV2 item;
+    item.Label = "lamp";
+    item.Count = 3;
+    item.Added = 4;
+    item.Weight = 5.5;
+    item.Kept = 6;
+    const auto count_and_kept = [](const char *name) { return String(name) == "Count" || String(name) == "Kept"; };
+
+    std::vector<uint8_t> bytes;
+    {
+        Stream out(std::make_unique<VectorStream>(bytes, kStream_Write));
+        RecordSchema whole;
+        AddRecordType<ItemV2>(whole);
+        whole.Write(&out);
+        RecordOutput record(&out);
+        WriteRecord(item, record);
+
+        RecordSchema part;
+        const RecordType &type = AddRecordTypePart<ItemV2>(part, count_and_kept);
+        EXPECT_EQ(2u, type.Fields.size());
+        part.Write(&out);
+        WriteRecord(item, record, type);
+    }
+
+    Stream in(std::make_unique<VectorStream>(bytes));
+    ItemV2 read_whole;
+    EXPECT_EQ("", ReadFromStream(in, read_whole));
+    EXPECT_EQ("", Lines(DiffFields(item, read_whole)));
+
+    ItemV2 read_part;
+    AlterFields(read_part);
+    const ItemV2 altered = read_part;
+    EXPECT_EQ("", ReadFromStream(in, read_part));
+    EXPECT_TRUE(in.EOS());
+    EXPECT_EQ(3, read_part.Count);
+    EXPECT_EQ(6, read_part.Kept);
+    EXPECT_EQ(altered.Label, read_part.Label);
+    EXPECT_EQ(altered.Added, read_part.Added);
+    EXPECT_EQ(altered.Weight, read_part.Weight);
+}
+
+// No two tables of this file and of the game's definitions have the same name, but the versions of one record type
+TEST(FieldRecord, EveryTableHasANameOfItsOwn)
+{
+    std::vector<std::string> names = {
+        Part::Fields().Name,
+        Kind::Fields().Name,
+        Sample::Fields().Name,
+        Look::Fields().Name,
+        Entity::Fields().Name,
+        Session::Fields().Name,
+        Cel::Fields().Name,
+        Strip::Fields().Name,
+        Reel::Fields().Name,
+        Stored::Fields().Name,
+        ItemV1::Fields().Name,
+        ShelfV1::Fields().Name,
+        NoteV1::Fields().Name,
+        PairsV1::Fields().Name,
+        Tally::Fields().Name,
+        AudioClipDef::Fields().Name,
+        AudioClipTypeDef::Fields().Name,
+        CharacterDef::Fields().Name,
+        DialogOptionDef::Fields().Name,
+        DialogDef::Fields().Name,
+        FontDef::Fields().Name,
+        InventoryItemDef::Fields().Name,
+        MouseCursorDef::Fields().Name,
+        RoomOptions::Fields().Name,
+        RoomEdges::Fields().Name,
+        RoomObjectBase::Fields().Name,
+        RoomHotspotDef::Fields().Name,
+        RoomObjectDef::Fields().Name,
+        RoomRegionDef::Fields().Name,
+        RoomWalkableAreaDef::Fields().Name,
+        RoomWalkBehindDef::Fields().Name,
+        ViewFrameDef::Fields().Name,
+        ViewLoopDef::Fields().Name,
+        ViewDef::Fields().Name,
+    };
+    std::sort(names.begin(), names.end());
+    const auto same = std::adjacent_find(names.begin(), names.end());
+    EXPECT_EQ(names.end(), same) << *same;
+
+    EXPECT_STREQ(ItemV1::Fields().Name, ItemV2::Fields().Name);
+    EXPECT_STREQ(ShelfV1::Fields().Name, ShelfV2::Fields().Name);
+    EXPECT_STREQ(NoteV1::Fields().Name, NoteV2::Fields().Name);
+    EXPECT_STREQ(PairsV1::Fields().Name, PairsV2::Fields().Name);
 }

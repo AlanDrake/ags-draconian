@@ -238,7 +238,7 @@ static_assert(FieldsCoverStruct(kCharacterStateFields), "CharacterState: a field
 
 FieldTable<CharacterState> CharacterState::Fields()
 {
-    return kCharacterStateFields;
+    return {"CharacterState", kCharacterStateFields};
 }
 
 void Character::UpdateEffectiveValues()

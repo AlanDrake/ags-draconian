@@ -41,7 +41,7 @@ static_assert(FieldsCoverStruct(kAudioClipTypeDefFields),
 
 FieldTable<AudioClipTypeDef> AudioClipTypeDef::Fields()
 {
-    return kAudioClipTypeDefFields;
+    return {"AudioClipTypeDef", kAudioClipTypeDefFields};
 }
 
 void AudioClipTypeDef::ReadFromFile(Stream *in)

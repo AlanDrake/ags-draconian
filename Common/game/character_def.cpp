@@ -66,7 +66,7 @@ static_assert(FieldsCoverStruct(kCharacterDefFields), "CharacterDef: a field has
 
 FieldTable<CharacterDef> CharacterDef::Fields()
 {
-    return kCharacterDefFields;
+    return {"CharacterDef", kCharacterDefFields};
 }
 
 void CharacterDef::set_item_quantity(int item_id, int quant)

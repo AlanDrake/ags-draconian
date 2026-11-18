@@ -46,7 +46,7 @@ static_assert(FieldsCoverStruct(kAudioClipStateFields), "AudioClipState: a field
 
 FieldTable<AudioClipState> AudioClipState::Fields()
 {
-    return kAudioClipStateFields;
+    return {"AudioClipState", kAudioClipStateFields};
 }
 
 int AudioClip_GetID(AudioClip *clip)

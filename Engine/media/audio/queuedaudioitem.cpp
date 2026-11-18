@@ -37,7 +37,7 @@ constexpr FieldRow<QueuedAudioItem> kQueuedAudioItemFields[] = {
 
 FieldTable<QueuedAudioItem> QueuedAudioItem::Fields()
 {
-    return kQueuedAudioItemFields;
+    return {"QueuedAudioItem", kQueuedAudioItemFields};
 }
 
 void QueuedAudioItem::ReadFromSavegame(Stream *in)

@@ -50,12 +50,12 @@ static_assert(FieldsCoverStruct(kRoomRegionStateFields),
 
 FieldTable<RoomHotspotState> RoomHotspotState::Fields()
 {
-    return kRoomHotspotStateFields;
+    return {"RoomHotspotState", kRoomHotspotStateFields};
 }
 
 FieldTable<RoomRegionState> RoomRegionState::Fields()
 {
-    return kRoomRegionStateFields;
+    return {"RoomRegionState", kRoomRegionStateFields};
 }
 
 void RoomHotspot::RebindDefinition(const RoomHotspotDef &def)

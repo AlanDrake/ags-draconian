@@ -508,6 +508,7 @@
 		526F23D11D3B5C4900EF4E1F /* file.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 526F22791D3B5C4900EF4E1F /* file.cpp */; };
 		526F23D21D3B5C4900EF4E1F /* file.h in Headers */ = {isa = PBXBuildFile; fileRef = 526F227A1D3B5C4900EF4E1F /* file.h */; };
 		526F23D31D3B5C4900EF4E1F /* filestream.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 526F227B1D3B5C4900EF4E1F /* filestream.cpp */; };
+		5A12F0D01DA120A0006F8F4B /* field_record.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A12F0D11DA120A0006F8F4B /* field_record.cpp */; };
 		526F23D41D3B5C4900EF4E1F /* filestream.h in Headers */ = {isa = PBXBuildFile; fileRef = 526F227C1D3B5C4900EF4E1F /* filestream.h */; };
 		526F23D51D3B5C4900EF4E1F /* geometry.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 526F227D1D3B5C4900EF4E1F /* geometry.cpp */; };
 		526F23D61D3B5C4900EF4E1F /* geometry.h in Headers */ = {isa = PBXBuildFile; fileRef = 526F227E1D3B5C4900EF4E1F /* geometry.h */; };
@@ -1439,6 +1440,7 @@
 		526F22791D3B5C4900EF4E1F /* file.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = file.cpp; sourceTree = "<group>"; };
 		526F227A1D3B5C4900EF4E1F /* file.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = file.h; sourceTree = "<group>"; };
 		526F227B1D3B5C4900EF4E1F /* filestream.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = filestream.cpp; sourceTree = "<group>"; };
+		5A12F0D11DA120A0006F8F4B /* field_record.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = field_record.cpp; sourceTree = "<group>"; };
 		526F227C1D3B5C4900EF4E1F /* filestream.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = filestream.h; sourceTree = "<group>"; };
 		526F227D1D3B5C4900EF4E1F /* geometry.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = geometry.cpp; sourceTree = "<group>"; };
 		526F227E1D3B5C4900EF4E1F /* geometry.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = geometry.h; sourceTree = "<group>"; };
@@ -2989,6 +2991,7 @@
 				526F22741D3B5C4900EF4E1F /* compress.h */,
 				526F22771D3B5C4900EF4E1F /* directory.cpp */,
 				526F22781D3B5C4900EF4E1F /* directory.h */,
+				5A12F0D11DA120A0006F8F4B /* field_record.cpp */,
 				526F22791D3B5C4900EF4E1F /* file.cpp */,
 				526F227A1D3B5C4900EF4E1F /* file.h */,
 				526F227B1D3B5C4900EF4E1F /* filestream.cpp */,
@@ -4495,6 +4498,7 @@
 				20E67D9928F1BDE000B95C00 /* color.c in Sources */,
 				20E67D7428F1BDE000B95C00 /* ufile.c in Sources */,
 				526F23D31D3B5C4900EF4E1F /* filestream.cpp in Sources */,
+				5A12F0D01DA120A0006F8F4B /* field_record.cpp in Sources */,
 				52F5D8641DA121CC006F8F4B /* version.cpp in Sources */,
 				526F278E1D3B5CC300EF4E1F /* system.cpp in Sources */,
 				20E67D6428F1BDE000B95C00 /* gfx.c in Sources */,

@@ -65,6 +65,8 @@ set(TOOLS_COMMON_SOURCES
         ../Common/util/compress.h
         ../Common/util/directory.cpp
         ../Common/util/directory.h
+        ../Common/util/field_record.cpp
+        ../Common/util/field_record.h
         ../Common/util/file.cpp
         ../Common/util/file.h
         ../Common/util/filestream.cpp

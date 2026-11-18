@@ -150,6 +150,8 @@ target_sources(common
     util/directory.cpp
     util/directory.h
     util/error.h
+    util/field_record.cpp
+    util/field_record.h
     util/field_table.h
     util/file.cpp
     util/file.h

@@ -141,42 +141,42 @@ static_assert(FieldsCoverStruct(kRoomEdgesFields), "RoomEdges: a field has no ro
 
 FieldTable<RoomOptions> RoomOptions::Fields()
 {
-    return kRoomOptionsFields;
+    return {"RoomOptions", kRoomOptionsFields};
 }
 
 FieldTable<RoomEdges> RoomEdges::Fields()
 {
-    return kRoomEdgesFields;
+    return {"RoomEdges", kRoomEdgesFields};
 }
 
 FieldTable<RoomObjectBase> RoomObjectBase::Fields()
 {
-    return kRoomObjectBaseFields;
+    return {"RoomObjectBase", kRoomObjectBaseFields};
 }
 
 FieldTable<RoomHotspotDef> RoomHotspotDef::Fields()
 {
-    return kRoomHotspotDefFields;
+    return {"RoomHotspotDef", kRoomHotspotDefFields};
 }
 
 FieldTable<RoomObjectDef> RoomObjectDef::Fields()
 {
-    return kRoomObjectDefFields;
+    return {"RoomObjectDef", kRoomObjectDefFields};
 }
 
 FieldTable<RoomRegionDef> RoomRegionDef::Fields()
 {
-    return kRoomRegionDefFields;
+    return {"RoomRegionDef", kRoomRegionDefFields};
 }
 
 FieldTable<RoomWalkableAreaDef> RoomWalkableAreaDef::Fields()
 {
-    return kRoomWalkableAreaDefFields;
+    return {"RoomWalkableAreaDef", kRoomWalkableAreaDefFields};
 }
 
 FieldTable<RoomWalkBehindDef> RoomWalkBehindDef::Fields()
 {
-    return kRoomWalkBehindDefFields;
+    return {"RoomWalkBehindDef", kRoomWalkBehindDefFields};
 }
 
 RoomBgFrame::RoomBgFrame()

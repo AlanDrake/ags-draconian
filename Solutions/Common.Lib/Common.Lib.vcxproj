@@ -508,6 +508,7 @@
     <ClCompile Include="..\..\Common\util\common.cpp" />
     <ClCompile Include="..\..\Common\util\compress.cpp" />
     <ClCompile Include="..\..\Common\util\directory.cpp" />
+    <ClCompile Include="..\..\Common\util\field_record.cpp" />
     <ClCompile Include="..\..\Common\util\file.cpp" />
     <ClCompile Include="..\..\Common\util\filestream.cpp" />
     <ClCompile Include="..\..\Common\util\geometry.cpp" />
@@ -716,6 +717,7 @@
     <ClInclude Include="..\..\Common\util\directory.h" />
     <ClInclude Include="..\..\Common\util\error.h" />
     <ClInclude Include="..\..\Common\util\delegate.h" />
+    <ClInclude Include="..\..\Common\util\field_record.h" />
     <ClInclude Include="..\..\Common\util\field_table.h" />
     <ClInclude Include="..\..\Common\util\file.h" />
     <ClInclude Include="..\..\Common\util\filestream.h" />

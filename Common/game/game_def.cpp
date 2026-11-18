@@ -57,7 +57,7 @@ static_assert(FieldsCoverStruct(kFontDefFields), "FontDef: a field has no row in
 
 FieldTable<FontDef> FontDef::Fields()
 {
-    return kFontDefFields;
+    return {"FontDef", kFontDefFields};
 }
 
 // Defined here, where the element types of the lists (ViewDef, DialogDef) are complete.

@@ -44,7 +44,7 @@ static_assert(FieldsCoverStruct(kAudioClipDefFields), "AudioClipDef: a field has
 
 FieldTable<AudioClipDef> AudioClipDef::Fields()
 {
-    return kAudioClipDefFields;
+    return {"AudioClipDef", kAudioClipDefFields};
 }
 
 /*static*/ AudioFileType AudioClipDef::GetAudioFileTypeFromExt(const char *ext)

@@ -51,7 +51,7 @@ static_assert(FieldsCoverStruct(kInventoryItemStateFields),
 
 FieldTable<InventoryItemState> InventoryItemState::Fields()
 {
-    return kInventoryItemStateFields;
+    return {"InventoryItemState", kInventoryItemStateFields};
 }
 
 // TODO: ideally, it's the InvWindow gui controls that should be reacting

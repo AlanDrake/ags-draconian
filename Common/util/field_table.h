@@ -13,7 +13,7 @@
 //=============================================================================
 //
 // Field tables: one row per data member of a struct, so that code which has to treat every field alike
-// (comparing two objects, printing one, checking that a save restores all of it) is written once and cannot
+// (comparing two objects, printing one, storing it in a save and reading it back) is written once and cannot
 // miss a field.
 //
 // C++ has no reflection, so the struct gets a table in its source file:
@@ -23,11 +23,12 @@
 //       Field<&CharacterDef::Name>("Name"),
 //   };
 //   static_assert(FieldsCoverStruct(kCharacterDefFields), "CharacterDef: a field has no row");
-//   FieldTable<CharacterDef> CharacterDef::Fields() { return kCharacterDefFields; }
+//   FieldTable<CharacterDef> CharacterDef::Fields() { return {"CharacterDef", kCharacterDefFields}; }
 //
 // A row says what a field is: its name, where it is in the object, the operations of its type and its role in
 // the game's state. It never says what happens when the field changes; that stays in the code of the struct.
-// The default of a field is its member initializer.
+// The default of a field is its member initializer. The table's name and its rows' names are the names of the
+// record type and its fields in a save (field_record.h): they stay when the C++ names change.
 //
 // The static_assert counts the struct's members at compile time, so a field added without a row does not
 // build. The count works for an aggregate (no private or protected data, no constructor written out, no
@@ -38,11 +39,16 @@
 // its own. A struct with a table, and a vector or an array of such structs, is compared and altered field by field
 // (DiffFields, AlterFields); a list of plain values is one value.
 //
+// The stored form (AddRecordType, WriteRecord, ReadRecord): a struct is a record of its rows of role Saved; a saved row
+// whose member has rows of its own is a nested record (or a list of records) of the member's saved rows, a base class a
+// nested record under its row's name; a row of any other role is not in the record, whatever is inside it.
+//
 //=============================================================================
 #pragma once
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -54,6 +60,7 @@
 #include <utility>
 #include <vector>
 
+#include "util/field_record.h"
 #include "util/geometry.h"
 #include "util/string.h"
 
@@ -92,6 +99,13 @@ struct FieldOps
     // "<prefix><field>" for a base class
     void (*Diff)(const void *a, const void *b, bool with_derived, const String &prefix, const char *member,
                  std::vector<String> &lines);
+    // The stored form (field_record.h): the value's shape, the record types it holds added to the schema
+    ValueShape (*Shape)(RecordSchema &schema);
+    void (*Write)(const void *value, RecordOutput &out);
+    // Reads a value that the save holds in a shape that fits this one's (ShapesFit)
+    void (*Read)(void *value, RecordInput &in, const ValueShape &saved);
+    // Tells whether two values would be stored alike: the saved fields only, for a value with rows of its own
+    bool (*EqualSaved)(const void *a, const void *b);
 };
 
 // One row of a table
@@ -109,13 +123,16 @@ struct FieldRow
 template <typename T>
 struct FieldTable
 {
+    // The record type's name in a save (field_record.h): a format name, which stays when the C++ type is renamed
+    const char *Name = nullptr;
     const FieldRow<T> *Rows = nullptr;
     size_t Count = 0;
 
     constexpr FieldTable() = default;
     template <size_t N>
-    constexpr FieldTable(const FieldRow<T> (&rows)[N]) : Rows(rows),
-                                                         Count(N)
+    constexpr FieldTable(const char *name, const FieldRow<T> (&rows)[N]) : Name(name),
+                                                                           Rows(rows),
+                                                                           Count(N)
     {
     }
 
@@ -125,6 +142,16 @@ struct FieldTable
 
 template <typename V, typename = void>
 struct FieldValue;
+
+// The stored form of a struct with a table; defined below
+template <typename T>
+const RecordType &AddRecordType(RecordSchema &schema);
+template <typename T>
+void WriteRecord(const T &object, RecordOutput &out);
+template <typename T>
+void ReadRecord(T &object, RecordInput &in, const RecordType &saved);
+template <typename T>
+bool SavedFieldsEqual(const T &a, const T &b);
 
 namespace FieldDetail
 {
@@ -187,6 +214,16 @@ struct HasRows<V[N]> : HasRows<V>
 };
 template <typename V, size_t N>
 struct HasRows<std::array<V, N>> : HasRows<V>
+{
+};
+
+// A map whose values have rows of their own
+template <typename V>
+struct MapOfRows : std::false_type
+{
+};
+template <typename K, typename M, typename Hash, typename KeyEqual, typename Allocator>
+struct MapOfRows<std::unordered_map<K, M, Hash, KeyEqual, Allocator>> : HasRows<M>
 {
 };
 
@@ -265,10 +302,76 @@ constexpr decltype(FieldOps::Diff) DiffOp()
 }
 
 template <typename V>
-inline constexpr FieldOps kOps = {&Equal<V>, &Print<V>, &Alter<V>, DiffOp<V, false>()};
+ValueShape Shape(RecordSchema &schema)
+{
+    return FieldValue<V>::Shape(schema);
+}
+
+template <typename V>
+void Write(const void *value, RecordOutput &out)
+{
+    FieldValue<V>::Write(*static_cast<const V *>(value), out);
+}
+
+template <typename V>
+void Read(void *value, RecordInput &in, const ValueShape &saved)
+{
+    FieldValue<V>::Read(*static_cast<V *>(value), in, saved);
+}
+
+// Tells whether two values would be stored alike: a value with rows of its own by its saved fields, element by element
+// for a list and value by value for a map, another value by its operations (a float's 0 and -0 are equal and stored
+// differently)
+template <typename V>
+bool EqualSavedValue(const V &a, const V &b)
+{
+    if constexpr (HasFields<V>::value)
+    {
+        return SavedFieldsEqual(a, b);
+    }
+    else if constexpr (HasRows<V>::value)
+    {
+        const size_t count = std::size(a);
+        if (count != std::size(b))
+            return false;
+        for (size_t i = 0; i < count; ++i)
+        {
+            if (!EqualSavedValue(a[i], b[i]))
+                return false;
+        }
+        return true;
+    }
+    else if constexpr (MapOfRows<V>::value)
+    {
+        if (a.size() != b.size())
+            return false;
+        for (const auto &item : a)
+        {
+            const auto in_b = b.find(item.first);
+            if (in_b == b.end() || !EqualSavedValue(item.second, in_b->second))
+                return false;
+        }
+        return true;
+    }
+    else
+    {
+        return FieldValue<V>::Equal(a, b);
+    }
+}
+
+template <typename V>
+bool EqualSaved(const void *a, const void *b)
+{
+    return EqualSavedValue(*static_cast<const V *>(a), *static_cast<const V *>(b));
+}
+
+template <typename V>
+inline constexpr FieldOps kOps = {&Equal<V>, &Print<V>, &Alter<V>, DiffOp<V, false>(),
+                                  &Shape<V>, &Write<V>, &Read<V>,  &EqualSaved<V>};
 // A base class's fields are named as the struct's own
 template <typename V>
-inline constexpr FieldOps kBaseOps = {&Equal<V>, &Print<V>, &Alter<V>, DiffOp<V, true>()};
+inline constexpr FieldOps kBaseOps = {&Equal<V>, &Print<V>, &Alter<V>, DiffOp<V, true>(),
+                                      &Shape<V>, &Write<V>, &Read<V>,  &EqualSaved<V>};
 
 // The initializers a member of type V takes when the struct is initialized as an aggregate: one, or one per
 // element of an array (braces are left out for an array, so each element takes its own)
@@ -451,8 +554,197 @@ void AlterFields(T &object, FieldRole role = FieldRole::Saved)
     FieldDetail::AlterInto(object, role, false);
 }
 
+namespace FieldDetail
+{
+
+// A row that a record holds: a saved row, which has operations (an opaque row has none)
+template <typename T>
+bool IsStored(const FieldRow<T> &row)
+{
+    return row.Role == FieldRole::Saved && row.Ops;
+}
+
+// Adds a type of T's table's name with the saved rows whose names keep() takes, and the types those rows hold
+template <typename T, typename Keep>
+const RecordType &AddType(RecordSchema &schema, const FieldTable<T> &table, Keep keep)
+{
+    // the type is in the schema before its fields' shapes are made, so that a type that holds a list of itself ends
+    RecordType &type = schema.Add(table.Name);
+    for (const FieldRow<T> &row : table)
+    {
+        if (IsStored(row) && keep(row.Name))
+            type.Fields.push_back({row.Name, row.Ops->Shape(schema)});
+    }
+    return type;
+}
+
+// Matches the fields of a saved type to T's rows, once per reader (RecordInput::KeepRowMatch)
+template <typename T>
+const std::vector<int> &MatchRows(RecordInput &in, const RecordType &saved, const FieldTable<T> &table)
+{
+    // the reader's own type has the saved rows in the order of the table
+    RecordSchema current;
+    std::vector<int> match = MatchRecordFields(saved, AddRecordType<T>(current));
+    std::vector<int> rows;
+    for (size_t r = 0; r < table.Count; ++r)
+    {
+        if (IsStored(table.Rows[r]))
+            rows.push_back(static_cast<int>(r));
+    }
+    for (int &row : match)
+    {
+        if (row >= 0)
+            row = rows[row];
+    }
+    return in.KeepRowMatch(saved, table.Rows, std::move(match));
+}
+
+// Reads a list whose length the object keeps (a list of records, a fixed array): the items both have; saved items past
+// the object's are skipped, the object's past the saved ones keep their values, and with note_length a length that
+// differs is noted (RecordInput::LengthNotes)
+template <typename Item, typename List>
+void ReadItemsKeepingLength(List &list, RecordInput &in, const ValueShape &saved, bool note_length)
+{
+    const uint64_t count = in.ReadItemCount(saved);
+    if (!in.Ok())
+        return;
+    const size_t object_count = std::size(list);
+    const size_t common = (count < object_count) ? static_cast<size_t>(count) : object_count;
+    if constexpr (HasFields<Item>::value)
+    {
+        // the type is found once for the list, not per element
+        const RecordType *type = (common > 0) ? in.FindType(saved.Parts[0].Type) : nullptr;
+        for (size_t i = 0; type && i < common && in.Ok(); ++i)
+        {
+            in.EnterItem(i);
+            ReadRecord(list[i], in, *type);
+            in.Leave();
+        }
+    }
+    else
+    {
+        for (size_t i = 0; i < common && in.Ok(); ++i)
+        {
+            in.EnterItem(i);
+            FieldValue<Item>::Read(list[i], in, saved.Parts[0]);
+            in.Leave();
+        }
+    }
+    if (count > common)
+        in.SkipItems(count - common, saved);
+    if (note_length && count != object_count && in.Ok())
+        in.NoteLength(count, object_count);
+}
+
+// Tells whether a saved number is one that a value of type V holds: 0 and 1 for a bool, the range of an enum's
+// underlying type, any number for a 64-bit unsigned integer (stored by its bits)
+template <typename V>
+bool IntFits(int64_t number)
+{
+    if constexpr (std::is_same_v<V, bool>)
+        return number == 0 || number == 1;
+    else if constexpr (std::is_enum_v<V>)
+        return IntFits<std::underlying_type_t<V>>(number);
+    else if constexpr (std::is_signed_v<V>)
+        return number >= static_cast<int64_t>(std::numeric_limits<V>::min()) &&
+               number <= static_cast<int64_t>(std::numeric_limits<V>::max());
+    else if constexpr (sizeof(V) < sizeof(uint64_t))
+        return number >= 0 && static_cast<uint64_t>(number) <= std::numeric_limits<V>::max();
+    else
+        return true;
+}
+
+} // namespace FieldDetail
+
+// Adds T's record type to a schema, by its table's name, with every record type its saved fields hold; a type the
+// schema has already is not added again
+template <typename T>
+const RecordType &AddRecordType(RecordSchema &schema)
+{
+    const FieldTable<T> table = T::Fields();
+    if (const RecordType *type = schema.Find(table.Name))
+        return *type;
+    return FieldDetail::AddType(schema, table, [](const char *) { return true; });
+}
+
+// Adds T's record type with the saved rows for which keep(const char *row_name) is true, for a block that holds a part
+// of a struct (the game state's audio volumes go with the audio); the record types those rows hold are added whole. A
+// schema holds a type once, whole or as one part: the type must not be in it yet.
+template <typename T, typename Keep>
+const RecordType &AddRecordTypePart(RecordSchema &schema, Keep keep)
+{
+    const FieldTable<T> table = T::Fields();
+    assert(!schema.Find(table.Name) && "a schema holds a record type once, whole or as one part");
+    return FieldDetail::AddType(schema, table, keep);
+}
+
+// Writes the saved fields of an object, in the order of its table, which is the order AddRecordType describes
+template <typename T>
+void WriteRecord(const T &object, RecordOutput &out)
+{
+    for (const FieldRow<T> &row : T::Fields())
+    {
+        if (FieldDetail::IsStored(row))
+            row.Ops->Write(row.Address(object), out);
+    }
+}
+
+// Writes the fields that a type lists, matched to the saved rows by name, in the type's order: the form for a part of
+// a struct (AddRecordTypePart). It finds each row by its name, so a list of records takes the form above.
+template <typename T>
+void WriteRecord(const T &object, RecordOutput &out, const RecordType &type)
+{
+    const FieldTable<T> table = T::Fields();
+    for (const RecordType::Field &field : type.Fields)
+    {
+        const FieldRow<T> *row =
+            std::find_if(table.begin(), table.end(), [&field](const FieldRow<T> &candidate)
+                         { return FieldDetail::IsStored(candidate) && field.Name == candidate.Name; });
+        assert(row != table.end() && "the type lists a field that the struct has no saved row for");
+        if (row != table.end())
+            row->Ops->Write(row->Address(object), out);
+    }
+}
+
+// Reads a record saved as the type: each saved field into the saved row of that name whose shape fits (ShapesFit);
+// a field without one (no such row, a row of another role, a shape that does not fit) is skipped, and a saved row that
+// the save does not have keeps the object's value
+template <typename T>
+void ReadRecord(T &object, RecordInput &in, const RecordType &saved)
+{
+    const FieldTable<T> table = T::Fields();
+    const std::vector<int> *match = in.FindRowMatch(saved, table.Rows);
+    if (!match)
+        match = &FieldDetail::MatchRows(in, saved, table);
+    for (size_t i = 0; i < saved.Fields.size() && in.Ok(); ++i)
+    {
+        const RecordType::Field &field = saved.Fields[i];
+        in.EnterField(field.Name.GetCStr());
+        const int row = (*match)[i];
+        if (row >= 0)
+            table.Rows[row].Ops->Read(const_cast<void *>(table.Rows[row].Address(object)), in, field.Shape);
+        else
+            in.Skip(field.Shape);
+        in.Leave();
+    }
+}
+
+// Tells whether two objects have the same saved fields, by the rule of WriteRecord: they are equal exactly when
+// WriteRecord gives the same bytes for both
+template <typename T>
+bool SavedFieldsEqual(const T &a, const T &b)
+{
+    for (const FieldRow<T> &row : T::Fields())
+    {
+        if (FieldDetail::IsStored(row) && !row.Ops->EqualSaved(row.Address(a), row.Address(b)))
+            return false;
+    }
+    return true;
+}
+
 // The operations on a value of type V. The primary template is for a struct that has a table (V::Fields());
-// the specializations below are for the plain types. Another type gets a specialization beside its definition.
+// the specializations below are for the plain types. Another type gets a specialization beside its definition, with
+// Equal, Print, Alter and the stored form: Shape, Write and Read.
 template <typename V, typename>
 struct FieldValue
 {
@@ -463,6 +755,14 @@ struct FieldValue
     // Changes the saved fields: for a map's value, which has no role but the map's row's (a member, a base or an element
     // of a list gets the role of AlterFields through FieldOps::Alter instead)
     static void Alter(V &value) { AlterFields(value); }
+    // A record of the struct's saved fields
+    static ValueShape Shape(RecordSchema &schema) { return ValueShape::RecordOf(AddRecordType<V>(schema).Name); }
+    static void Write(const V &value, RecordOutput &out) { WriteRecord(value, out); }
+    static void Read(V &value, RecordInput &in, const ValueShape &saved)
+    {
+        if (const RecordType *type = in.FindType(saved.Type))
+            ReadRecord(value, in, *type);
+    }
 };
 
 // Integers, floating-point numbers, bools and enums
@@ -491,6 +791,44 @@ struct FieldValue<V, std::enable_if_t<std::is_arithmetic_v<V> || std::is_enum_v<
         else
             value = static_cast<V>(value + 1);
     }
+    static ValueShape Shape(RecordSchema &)
+    {
+        if constexpr (std::is_same_v<V, float>)
+            return ValueShape::Of(FieldKind::Float);
+        else if constexpr (std::is_floating_point_v<V>)
+            return ValueShape::Of(FieldKind::Double);
+        else
+            return ValueShape::Of(FieldKind::Int);
+    }
+    static void Write(const V &value, RecordOutput &out)
+    {
+        if constexpr (std::is_same_v<V, float>)
+            out.WriteFloat(value);
+        else if constexpr (std::is_floating_point_v<V>)
+            out.WriteDouble(static_cast<double>(value));
+        else
+            out.WriteInt(static_cast<int64_t>(value));
+    }
+    // A floating-point number reads either saved kind; an integer fails on a number that its type does not hold
+    static void Read(V &value, RecordInput &in, const ValueShape &saved)
+    {
+        if constexpr (std::is_floating_point_v<V>)
+        {
+            const double number = (saved.Kind == FieldKind::Float) ? in.ReadFloat() : in.ReadDouble();
+            if (in.Ok())
+                value = static_cast<V>(number);
+        }
+        else
+        {
+            const int64_t number = in.ReadInt();
+            if (!in.Ok())
+                return;
+            if (FieldDetail::IntFits<V>(number))
+                value = static_cast<V>(number);
+            else
+                in.Fail(String::FromFormat("%lld does not fit", static_cast<long long>(number)));
+        }
+    }
 };
 
 template <>
@@ -499,8 +837,17 @@ struct FieldValue<String>
     static bool Equal(const String &a, const String &b) { return a == b; }
     static String Print(const String &value) { return String::FromFormat("\"%s\"", value.GetCStr()); }
     static void Alter(String &value) { value.AppendChar('~'); }
+    static ValueShape Shape(RecordSchema &) { return ValueShape::Of(FieldKind::String); }
+    static void Write(const String &value, RecordOutput &out) { out.WriteString(value); }
+    static void Read(String &value, RecordInput &in, const ValueShape &)
+    {
+        String text = in.ReadString();
+        if (in.Ok())
+            value = std::move(text);
+    }
 };
 
+// A point is stored as a list of two items, X and Y
 template <typename V>
 struct FieldValue<PointT<V>>
 {
@@ -515,9 +862,24 @@ struct FieldValue<PointT<V>>
         FieldValue<V>::Alter(value.X);
         FieldValue<V>::Alter(value.Y);
     }
+    static ValueShape Shape(RecordSchema &schema) { return ValueShape::ListOf(FieldValue<V>::Shape(schema)); }
+    static void Write(const PointT<V> &value, RecordOutput &out)
+    {
+        out.WriteCount(2);
+        FieldValue<V>::Write(value.X, out);
+        FieldValue<V>::Write(value.Y, out);
+    }
+    static void Read(PointT<V> &value, RecordInput &in, const ValueShape &saved)
+    {
+        if (!in.ReadItemCount(saved, 2))
+            return;
+        FieldValue<V>::Read(value.X, in, saved.Parts[0]);
+        FieldValue<V>::Read(value.Y, in, saved.Parts[0]);
+    }
 };
 
-// Alter moves the rectangle and makes it one pixel wider and higher
+// Alter moves the rectangle and makes it one pixel wider and higher. Stored as a list of four integers: left, top,
+// right, bottom.
 template <>
 struct FieldValue<Rect>
 {
@@ -527,6 +889,22 @@ struct FieldValue<Rect>
         return String::FromFormat("(%d, %d)-(%d, %d)", value.Left, value.Top, value.Right, value.Bottom);
     }
     static void Alter(Rect &value) { value = Rect(value.Left + 1, value.Top + 1, value.Right + 2, value.Bottom + 2); }
+    static ValueShape Shape(RecordSchema &) { return ValueShape::ListOf(ValueShape::Of(FieldKind::Int)); }
+    static void Write(const Rect &value, RecordOutput &out)
+    {
+        out.WriteCount(4);
+        out.WriteInt(value.Left);
+        out.WriteInt(value.Top);
+        out.WriteInt(value.Right);
+        out.WriteInt(value.Bottom);
+    }
+    static void Read(Rect &value, RecordInput &in, const ValueShape &saved)
+    {
+        if (!in.ReadItemCount(saved, 4))
+            return;
+        for (int *side : {&value.Left, &value.Top, &value.Right, &value.Bottom})
+            FieldValue<int>::Read(*side, in, saved.Parts[0]);
+    }
 };
 
 namespace FieldDetail
@@ -547,7 +925,17 @@ String PrintItems(Iterator begin, Iterator end)
     return text;
 }
 
-// The operations of an array of a fixed size (a plain one or a std::array): element by element
+// Writes the items of a sequence as a list
+template <typename V, typename Sequence>
+void WriteItems(const Sequence &items, RecordOutput &out)
+{
+    out.WriteCount(std::size(items));
+    for (const auto &item : items)
+        FieldValue<V>::Write(item, out);
+}
+
+// The operations of an array of a fixed size (a plain one or a std::array): element by element. Its length is the
+// struct's: a read takes the items both have (ReadItemsKeepingLength), without a note.
 template <typename Array, typename V>
 struct ArrayValue
 {
@@ -561,23 +949,73 @@ struct ArrayValue
         for (V &item : value)
             FieldValue<V>::Alter(item);
     }
+    static ValueShape Shape(RecordSchema &schema) { return ValueShape::ListOf(FieldValue<V>::Shape(schema)); }
+    static void Write(const Array &value, RecordOutput &out) { WriteItems<V>(value, out); }
+    static void Read(Array &value, RecordInput &in, const ValueShape &saved)
+    {
+        ReadItemsKeepingLength<V>(value, in, saved, false);
+    }
 };
 
-} // namespace FieldDetail
-
+// The operations of a vector that every vector shares
 template <typename V>
-struct FieldValue<std::vector<V>>
+struct VectorValue
 {
     static bool Equal(const std::vector<V> &a, const std::vector<V> &b)
     {
         return std::equal(a.begin(), a.end(), b.begin(), b.end(), &FieldValue<V>::Equal);
     }
-    static String Print(const std::vector<V> &value) { return FieldDetail::PrintItems<V>(value.begin(), value.end()); }
+    static String Print(const std::vector<V> &value) { return PrintItems<V>(value.begin(), value.end()); }
     static void Alter(std::vector<V> &value)
     {
         value.emplace_back();
         FieldValue<V>::Alter(value.back());
     }
+};
+
+} // namespace FieldDetail
+
+// A vector of plain values is replaced by the saved items. A vector of values with rows of their own (a list of
+// records) keeps its length, which is the definition's or its owner's, as AlterFields has it: the elements both have
+// are read, and a length that differs is noted (RecordInput::LengthNotes).
+template <typename V>
+struct FieldValue<std::vector<V>> : FieldDetail::VectorValue<V>
+{
+    static ValueShape Shape(RecordSchema &schema) { return ValueShape::ListOf(FieldValue<V>::Shape(schema)); }
+    static void Write(const std::vector<V> &value, RecordOutput &out) { FieldDetail::WriteItems<V>(value, out); }
+    static void Read(std::vector<V> &value, RecordInput &in, const ValueShape &saved)
+    {
+        if constexpr (FieldDetail::HasRows<V>::value)
+        {
+            FieldDetail::ReadItemsKeepingLength<V>(value, in, saved, true);
+        }
+        else
+        {
+            const uint64_t count = in.ReadItemCount(saved);
+            value.clear();
+            value.reserve(static_cast<size_t>(count));
+            for (size_t i = 0; i < count && in.Ok(); ++i)
+            {
+                V item{};
+                in.EnterItem(i);
+                FieldValue<V>::Read(item, in, saved.Parts[0]);
+                in.Leave();
+                value.push_back(std::move(item));
+            }
+        }
+    }
+};
+
+// A vector of bytes is stored as raw bytes, and replaced
+template <>
+struct FieldValue<std::vector<uint8_t>> : FieldDetail::VectorValue<uint8_t>
+{
+    static ValueShape Shape(RecordSchema &) { return ValueShape::Of(FieldKind::Bytes); }
+    static void Write(const std::vector<uint8_t> &value, RecordOutput &out)
+    {
+        out.WriteBytes(value.data(), value.size());
+    }
+    static void Read(std::vector<uint8_t> &value, RecordInput &in, const ValueShape &) { in.ReadBytes(value); }
 };
 
 template <typename V, size_t N>
@@ -590,8 +1028,8 @@ struct FieldValue<std::array<V, N>> : FieldDetail::ArrayValue<std::array<V, N>, 
 {
 };
 
-// A map prints in the order of its keys, so that two equal maps print alike; a map with a hash and a comparison of
-// its own (StringIMap) finds the keys with them
+// A map prints and is stored in the order of its keys, so that two equal maps print and store alike; a map with a hash
+// and a comparison of its own (StringIMap) finds the keys with them. A read replaces it.
 template <typename K, typename V, typename Hash, typename KeyEqual, typename Allocator>
 struct FieldValue<std::unordered_map<K, V, Hash, KeyEqual, Allocator>>
 {
@@ -631,9 +1069,43 @@ struct FieldValue<std::unordered_map<K, V, Hash, KeyEqual, Allocator>>
         FieldValue<K>::Alter(key);
         FieldValue<V>::Alter(value[key]);
     }
+    static ValueShape Shape(RecordSchema &schema)
+    {
+        return ValueShape::MapOf(FieldValue<K>::Shape(schema), FieldValue<V>::Shape(schema));
+    }
+    static void Write(const Map &value, RecordOutput &out)
+    {
+        std::vector<const typename Map::value_type *> items;
+        items.reserve(value.size());
+        for (const auto &item : value)
+            items.push_back(&item);
+        std::sort(items.begin(), items.end(), [](const auto *a, const auto *b) { return a->first < b->first; });
+        out.WriteCount(items.size());
+        for (const auto *item : items)
+        {
+            FieldValue<K>::Write(item->first, out);
+            FieldValue<V>::Write(item->second, out);
+        }
+    }
+    static void Read(Map &value, RecordInput &in, const ValueShape &saved)
+    {
+        const uint64_t count = in.ReadItemCount(saved);
+        value.clear();
+        for (size_t i = 0; i < count && in.Ok(); ++i)
+        {
+            K key{};
+            V item{};
+            in.EnterItem(i);
+            FieldValue<K>::Read(key, in, saved.Parts[0]);
+            FieldValue<V>::Read(item, in, saved.Parts[1]);
+            in.Leave();
+            value[std::move(key)] = std::move(item);
+        }
+    }
 };
 
-// A set prints in the order of its keys, as a map; Alter adds a key it does not have
+// A set prints and is stored in the order of its keys, as a list, as a map; Alter adds a key it does not have. A read
+// replaces it.
 template <typename K, typename Hash, typename KeyEqual, typename Allocator>
 struct FieldValue<std::unordered_set<K, Hash, KeyEqual, Allocator>>
 {
@@ -663,9 +1135,36 @@ struct FieldValue<std::unordered_set<K, Hash, KeyEqual, Allocator>>
         while (value.find(key) != value.end());
         value.insert(key);
     }
+    static ValueShape Shape(RecordSchema &schema) { return ValueShape::ListOf(FieldValue<K>::Shape(schema)); }
+    static void Write(const Set &value, RecordOutput &out)
+    {
+        std::vector<const K *> keys;
+        keys.reserve(value.size());
+        for (const K &key : value)
+            keys.push_back(&key);
+        std::sort(keys.begin(), keys.end(), [](const K *a, const K *b) { return *a < *b; });
+        out.WriteCount(keys.size());
+        for (const K *key : keys)
+            FieldValue<K>::Write(*key, out);
+    }
+    static void Read(Set &value, RecordInput &in, const ValueShape &saved)
+    {
+        const uint64_t count = in.ReadItemCount(saved);
+        value.clear();
+        for (size_t i = 0; i < count && in.Ok(); ++i)
+        {
+            K key{};
+            in.EnterItem(i);
+            FieldValue<K>::Read(key, in, saved.Parts[0]);
+            in.Leave();
+            value.insert(std::move(key));
+        }
+    }
 };
 
-// A point in time prints as the count of its clock's ticks; Alter moves it one tick on
+// A point in time prints as the count of its clock's ticks; Alter moves it one tick on. It has no stored form: a save
+// cannot hold a point of a clock that the restoring process does not share, so a saved row of this type is a
+// programming error (FirstUnstorableField finds it) and Write and Read are never called.
 template <typename Clock, typename Duration>
 struct FieldValue<std::chrono::time_point<Clock, Duration>>
 {
@@ -676,6 +1175,9 @@ struct FieldValue<std::chrono::time_point<Clock, Duration>>
         return String::FromFormat("%lld", static_cast<long long>(value.time_since_epoch().count()));
     }
     static void Alter(TimePoint &value) { value += Duration(1); }
+    static ValueShape Shape(RecordSchema &) { return ValueShape::Of(FieldKind::None); }
+    static void Write(const TimePoint &, RecordOutput &) { assert(!"a point in time has no stored form"); }
+    static void Read(TimePoint &, RecordInput &, const ValueShape &) { assert(!"a point in time has no stored form"); }
 };
 
 } // namespace Common
