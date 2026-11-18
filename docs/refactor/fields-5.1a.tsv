@@ -239,7 +239,7 @@ GamePlayState	speech_display_post_time_ms	GameState	SpeechDisplayPostTimeMs
 GamePlayState	dialog_options_highlight_color	GameState	DialogOptionsHighlightColor
 GamePlayState	randseed	GameState	RandomSeed
 GamePlayState	player_on_region	GameState	PlayerRegionID
-GamePlayState	screen_is_faded_out	GameState	IsScreenFadedOut
+GamePlayState	screen_is_faded_out	ScreenState	IsFadedOut	the process's, not a game's: EngineServices::Screen (5.11 step 3)
 GamePlayState	check_interaction_only	GameState	CheckInteractionOnly
 GamePlayState	bg_anim_delay	GameState	BgAnimWait
 GamePlayState	wait_counter	GameState	WaitCounter
@@ -264,7 +264,7 @@ GamePlayState	in_conversation	GameState	ConversationDepth
 GamePlayState	screen_tint	GameState	ScreenTint
 GamePlayState	parsed_words	GameState	ParsedWords
 GamePlayState	bad_parsed_word	GameState	BadParsedWord
-GamePlayState	room_changes	GameState	RoomChanges
+GamePlayState	room_changes	EngineServices	RoomChangeCount	the process's, not a game's (5.11 step 3)
 GamePlayState	mouse_input_enabled	GameState	IsMouseInputEnabled
 GamePlayState	mouse_cursor_shown	GameState	IsMouseCursorShown
 GamePlayState	shakesc_delay	GameState	ShakeScreenDelay
@@ -294,7 +294,7 @@ GamePlayState	lastParserEntry	GameState	LastParserEntry
 GamePlayState	game_name	GameState	GameName
 GamePlayState	ground_level_areas_disabled	GameState	GroundLevelAreasDisabled
 GamePlayState	next_screen_transition	GameState	NextScreenTransition
-GamePlayState	gamma_adjustment	GameState	GammaAdjustment
+GamePlayState	gamma_adjustment	EngineServices	GammaAdjustment	the process's, not a game's (5.11 step 3); the save layout still holds it
 GamePlayState	temporarily_turned_off_character	GameState	TemporarilyTurnedOffCharacter
 GamePlayState	gui_draw_order	GameState	GuiDrawOrder
 GamePlayState	do_once_tokens	GameState	DoOnceTokens

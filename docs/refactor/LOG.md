@@ -2855,6 +2855,139 @@ reviewed: the sprites in a worktree beside batch A1, the others one after the ot
   plugins' data given back after a refusal, videos, script shaders and an 8-bit game through a restore (no test
   has them); the build without the video player (read only); macOS, Android, iOS.
 
+### 5.11 step 3: the reload deleted, what a restore keeps settled, a restart from the definition
+
+*Definition:* PLAN.md 5.11 step 3: delete what step 2 made unreachable (the reload of the game file for a
+restore and what hung on it); settle, line by line, what `KeepAcrossRestore` takes from the running game;
+`RestartGame()` without a restart point starts a new game from the definition. The design is
+RUNTIME-SPLIT.md 8, "The design of step 3".
+
+**Status (2026-11-18): done**, in five commits, "Common, Engine: nothing reloads the game file for a restore
+(5.11)" to "Docs: 5.11 step 3, what a restore keeps and a restart (5.11)", cut from the batches' snapshots (a,
+c, b, in that order), then the supervisor's two corrections with the three fixes that the sanitizers asked
+for, then the documents; not pushed. The supervisor
+(Fable 5.2 `high`) wrote the briefs and the design, reviewed each batch and asked the user four questions;
+four Opus 5.5 subagents did the work, one after the other in the main tree, each with one build: the
+deletions, a read-only inventory beside them, the restart, the settling.
+
+- **Batch a, the deletions:** `ReloadGameForRestore`, `ScheduleGameReloadForRestore`,
+  `EngineServices::ReloadGameForRestore`, `ePSAReloadGameForRestore`, `reload_restore_slot`,
+  `reload_restore_cmp`; `SaveRestoreFeedback` and `RestoreGameStateOptions` (a restore takes the component
+  selection; `load_game` lost `startup`); `kSaveRestore_ClearData` (nothing read it once the retry branch was
+  gone); `PreservedParams::GameOptions` and `CopyPreservedGameOptions`; `DialogOptionDef::OriginalText`;
+  `GameState::FreeProperties`; `GameDef::GetPreservedOptions` (batch b). What the deleted code did and must
+  still hold is in one place each: `ReadGameSetupStruct` does not take the restricted options at or below 39
+  from a save (no restricted option is written after the start: grep of every one); `Dialog_SetOptionText`
+  and `ReadDialogOption` compare with and take the definition's text. One difference: the two "preserved"
+  options (55, 58) are now taken from the running game after it was suspended, not before (they differ only if
+  a leave event sets one). `game.cpp` no longer includes `main/engine.h`, one line less in the layers'
+  baseline.
+- **The inventory** (`.compare/briefs/inv-511s3-keep.md`, local): every line of `KeepAcrossRestore`, every
+  `Transient` row and the script data question, each with its writers, readers, script visibility and what
+  dropping the copy changes; and every statement of the engine's first start sorted by "once per process" or
+  "per game start". It found that step 2 had changed one outcome without saying so (the script data of a
+  module that the save lacks: the reload used to give it its compiled values), that three kept values were
+  defects, that six were the process's, and the defects listed below.
+- **Decided by the user** (2026-11-18; two dialogs, the options shown as code): (1) the six process values
+  leave `Game` for `EngineServices` (not: one function that copies them for good); (2) every other leftover
+  becomes a new game's value, the four changes that can be noticed included (the first form of this question,
+  a list of member names in groups, was answered "I don't understand what this is about"; asked again with
+  one concrete example and the visible effects in plain words, it was answered at once); (3) the script data
+  of a module that the save lacks stays the running game's, against the supervisor's advice of the compiled
+  data; (4) `RestoredSaveInfo.RetryWithoutComponents` stays a refusal, with a message that says so.
+- **Batch c, the restart:** `RestartGameFromDefinition` (savegame.cpp), `EnterNewGame` and `BeginNewGame`
+  (game_init.cpp; `start_game` is `set_runtime_start` and `BeginNewGame`), `restart_game` restores the restart
+  point if its save exists and restarts from the definition otherwise. `StartGame` gives a new game the
+  inventory lists (`FillInventoryLists`, in `StartGameValues`) and the translation's values
+  (`ApplyTranslation`, split out of `init_translation`). Departures from the brief, all kept: `BeginNewGame`
+  takes whether to fade out (the running game's room has faded out already; a second fade-out would send
+  `AGSE_TRANSITIONOUT` twice); a restart asked for in `game_start` with no restart point is refused (the new
+  game's `game_start` would ask again); `EnterNewGame` gives the audio the new game's master volume (the
+  inventory had missed it).
+- **Batch b, the settling:** `RoomChangeCount`, `EventClaimed`, `GammaAdjustment` and `Screen` (`ScreenState`:
+  `IsFadedOut`, `InRoomTransition`, `SavedViewportBitmap`) are members of `EngineServices`; three rows left
+  `kGameStateFields`, `sizeof(Game)` went from 75,552 to 75,536; `KeepAcrossRestore` holds the options above
+  39 and the buttons' image offsets, each "until 5.12"; every deleted line was checked against the code
+  first; the unit tests of the `GameEntities` fixture get a new `EngineServices` each, so that none depends on
+  the order. Functions that run every frame and gained one `EngineServices::Current()` (a pointer load):
+  `processallevents`, `run_function_on_non_blocking_thread`; per event: `run_claimable_event`,
+  `process_event`, `run_event_script`. None is on a hot path as STYLE.md lists them, and nothing was timed.
+- **The supervisor's two corrections after batch b:** `GameRestoredCount` is counted when the running game is
+  suspended (in `RestoreGameState` and the restart), no longer at every attempt in `load_game`: with batch
+  c's check in `new_room`, a `RestoreGameSlot` of a missing slot in a leave event would have cancelled the
+  room change; and the error text is translated when a restored or restarted game is entered
+  (`TranslateGameErrorText`), since a game aside cannot ask the plugins, which translate first.
+- **Defects found and fixed:**
+  - `new_room` went on after its leave events with a game that a restore had replaced: it ran the restored
+    game's leave event and the plugins' hook, wrote `BgFrame` into the replaced game's `Room`, which was
+    destroyed, and loaded the old target room. It returns now when `GameRestoredCount` changed; the scenario
+    `leave_restore` fails without the check ("overlay=invalid textoverlay=invalid room entries=2(before 1)");
+  - `Play.OverlayCount` was 0 after a restore with overlays (confirmed: neither `ReadOverlays` nor
+    `restore_overlays` counted), went negative, and reset the draw index while overlays were alive; the
+    restored overlays all had draw index 0, the walk-behinds'. `restore_overlays` counts them and gives them
+    their indexes; the row is `Derived`;
+  - a pending `ChangeRoom`'s position and auto-position were applied in the restored game; the location
+    remembered by `Mouse.SaveCursorUntilItLeaves` replaced the restored cursor on the first frame (both by
+    dropping the copy);
+  - `Game.ChangeTranslation("")` left the translated error text; `close_translation` puts the game's back;
+  - a game started aside had starting items and empty inventory lists.
+- **What a script, a plugin or a player can see that differs from before step 3:**
+  - `RestartGame()` with no restart point restarts the game where it showed "Unable to restore": scripts'
+    variables at their compiled values, `game_start` and the first room's events run again, the loop counter
+    0, the mouse at the centre, a new random seed, the volume, speed and title of a new game, the gamma kept.
+    Plugins see `AGSE_TRANSITIONOUT`, `AGSE_ENTERROOM`, `AGSE_TRANSITIONIN`, no restore event and no data:
+    they keep their state. A restart point left in the save folder by an earlier run is still restored, as
+    before; the Sierra template's `game_start` sets one;
+  - a restore or restart asked for in a room's leave event leaves the game that comes in in its own room; a
+    refused restore there also drops the room change (the game was suspended and resumed in its room);
+  - after a restore: `Game.BlockingWaitSkipped` is 0 until the next wait; a restore asked for in "before
+    fade-in" no longer runs `validate_restored_save` and `on_event` as if inside that event; an animated
+    mouse cursor starts at its first frame (one with `MCF_ANIMMOVE` advances one step on the first frame);
+    the built-in dialogs' row height follows font 0 as loaded now; a `NewRoom`, `RunDialog` or `StopDialog`
+    called from `validate_restored_save` or `on_event(eEventRestoreGame)` of a restore that was asked for
+    inside `dialog_request` is handled as an ordinary call (not traced to the end);
+  - restored overlays of equal z-order are drawn in the order of their ids;
+  - a failed restore (no such save) no longer claims the event that asked for it: the other modules' handlers
+    of that key or click run, as when nothing happened;
+  - the first start fills the inventory lists before the plugins start (the same values, earlier).
+- **Tests:** 1,382 unit and game tests (step 2 ended at 1,376; +2 with batch a, +4 with c, the same count
+  after b, where one was replaced and one added). New or rewritten:
+  `RestoreLeavesTheRestrictedOptionsAsTheGameHasThem`, `DialogOptionWithoutItsOwnTextTakesTheDefinitions`,
+  `GameExchangedInByARestartIsANewGame`, `StartedGameListsTheStartingItems`, `RestoredOverlaysAreCounted`,
+  `RestoreTakesTheSaveAndKeepsWhatNoSaveHoldsYet`, `KeepAcrossRestoreGivesWhatNoSaveHoldsYetAlone` (the
+  running game changed in every field of every role and every member without a table; after the keep the
+  incoming game differs from a new one in the options and the button offsets only). `restore_flow` has nine
+  scenarios: step 2's five (the mouse mode added to both states: a restore gives the save's), `restart`,
+  `after_restart`, `restart_point`, `leave_restore`.
+- **Verified** (the finished tree, 2026-11-18): `prepush.py`, every stage: `format`, `helpers`, `layers`,
+  `buildlists`, `build` with `ctest`, `tidy`, `headers`, `libcxx`, `emscripten`, `linux` (GCC 13 in WSL,
+  1,382 of 1,382: **the first GCC build of step 2 as well**, and it compiled without a change), `msbuild` (five solutions, the editor's NUnit
+  tests); the auto-test game, 2414 of 2414 on Software, Direct3D 9, Direct3D 11 and OpenGL; `restore_flow` on
+  the four renderers (after batch b; the corrections after it ran it on Software, in `ctest`).
+- **The sanitizers** (`prepush.py --only sanitizers`: ASan, UBSan and leaks on the unit tests and the
+  auto-test game with GCC in WSL; the first run since before step 2) found three things, all step 2's, fixed
+  here; the second run has no finding in 7 logs:
+  - a leak in every engine run: the two copies of the walkable areas that a room load makes
+    (`Room::WalkAreaBackup`, `WalkableAreasTemp`) were globals until step 2 and are raw pointers of `Room`
+    since; the running game's `Room` is destroyed at exit without `ReleaseRoomResources`. `Room::~Room`
+    deletes them;
+  - a write past `Game::Handles.Characters` in `CCCharacter::Unserialize`, in the test
+    `TruncatedSaveLeavesTheRunningGameAsItWas`: the test altered every saved field of the characters, `ID`
+    among them, so its save held an index one past the list. The test keeps `ID` now; the readers still
+    trust a saved index (open item);
+  - a load of 2 from an `AnimFlowDirection` (two values) in the tests' `PrintFields`: `FieldValue::Alter`
+    added one to an enum. It gives an enum 1, or 0 if it was not 0.
+  After these three fixes: the MSVC build and 1,382 of 1,382 tests, `format`, `helpers`, `layers`, `tidy`,
+  `headers`, `libcxx` and the sanitizers again; the other stages and the auto-test game on Windows ran before
+  them and were not repeated (the fixes are a destructor, one branch of a test helper in a header, and a
+  test).
+- **Not verified:** the translation's values on a started game and the `close_translation` fix (no
+  translation fixture); audio (the test games run without sound), plugins, videos and an 8-bit game through a
+  restart; a failed restore in a leave event (the counter's correction has no scenario); the refusal of a
+  restart in `game_start`; the draw order of restored overlays (the indexes are given, not checked); the cost
+  of the new `EngineServices` lookups (not on a hot path, not timed); macOS, Android, iOS, the Linux builder
+  image's GCC 8.
+
 ### 5.8 step 1: Common's save code into the engine
 
 *Definition:* PLAN.md 5.8 step 1: the `...Savegame` methods of six `Common/game` files go to
@@ -3210,5 +3343,41 @@ user kept it local and took the readings of a busy machine as good enough.
     1) at the end of every run, the auto-test game's included;
   - `restore_flow`'s fixture is rebuilt with an installed AGS 4.0 (the template) and a built editor of the
     fork (the upgrade of the 4.0.0.29 project): `agsbuild` reads 4.0.0.34 projects only.
+- 5.11 step 3 (2026-11-18), found by the inventory or on the way, none fixed unless the step's entry says so
+  (step 2's items above on `KeepAcrossRestore` and on `feedback` are closed by it):
+  - the script data of a module that the save lacks is the running game's (the user's decision): a pointer
+    variable in it holds a handle of the pool that the restore replaced, which resolves to nothing or to
+    another object, whose count its release then lowers. Possible later: null such handles, or check them
+    against the save's pool;
+  - for 5.12, game state that no save holds: `WaitSkippedBy`/`WaitSkippedByData` (the sibling `WaitSkipType`
+    is saved), the location of `Mouse.SaveCursorUntilItLeaves` (`RestoreCursorModeTo`/`ImageTo` are saved
+    without it), `SwapPortraitLastLastCharacter`, the options 40 to 62 that a script sets (52, 53, 57, 60, 61,
+    62; 59 can follow the saved `ShowSingleDialogOption`; `OPT_GAMEFPS` is wrong after a restore either way:
+    the save holds `FramesPerSecond`, `Game.Speed` reads the option), with 55 and 58 kept from the running
+    game on purpose (`GetPreservedOptions` said so and is deleted), non-blocking videos;
+  - saved and then overwritten by the restore's room load (`load_new_room(room, nullptr)` in
+    `LoadRestoredRoom`, before step 2 as well): `Room::EnteredEdge` (-1), `Room::AnimBackgroundDelay` (the
+    script's `game.anim_background_speed` replaced by the room file's), `Play.BgAnimWait`,
+    `Play.PlayerRegionID`; `LoadRestoredRoom` protects only `GlobalScriptTimer` and `MouseBounds`;
+  - `Play.RandomSeed` is saved and restored and nothing applies it (`srand` runs at the start only);
+  - `SetGameOption(OPT_CLIPGUICONTROLS)` and `SetGameOption(OPT_GAMEFPS)` store the value and change nothing;
+  - `LoadRestoredRoom` indexes `MouseCursors` with the saved cursor id unchecked; the eleven readers of the
+    static script objects (`CCCharacter::Unserialize` and its like, `Engine/game/dynobj/cc_*.cpp`) index the
+    handle lists and the entity lists with the saved index unchecked (found by ASan through a test's save);
+  - a restore keeps the save's `NormalFont`, `SpeechFont` and alignments, so a save made under one
+    translation and restored under another has the first one's (before step 2 as well);
+  - `StandardGuiTextHeight` at the first start is computed before the configured translation's font override
+    is loaded (a restored or restarted game has the right one);
+  - a restore asked for in a leave event runs the room's leave events again inside `SuspendRunningGame`
+    (nested; since step 2);
+  - `RestoredSaveInfo.RetryWithoutComponents` never worked upstream either (the reload restored every
+    component again): a candidate for a bug report; with the second game it could be built (leave the
+    entered game, start another, read the save again without those components);
+  - plugins are not told of a restart from the definition (no event in the plugin API, C4);
+  - `SuspendRunningGame` writes the audio component for a restart, which nothing reads;
+  - `unload_game` resets the game's values one by one so that tests can start a game again in the same
+    object; at shutdown only the releases matter. `#include "script/scriptexecutor.h"` in game.cpp and
+    `game/game_def.h` in savegame_internal.h may be unused; `EnterRestoredGame` takes `pp` for its
+    description alone.
 - `Tools/test/directory_test.cpp`'s comment on the MSBuild googletest being older is out of date;
   `FetchGoogleTest.cmake` still pins 1.8.1 for GCC older than 5, which no builder uses.

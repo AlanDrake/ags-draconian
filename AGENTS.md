@@ -111,9 +111,10 @@ Entry points, in reading order:
 - `RunAGSGame` is not supported (the user, 2026-11-17; an exception to C3): the script function stays registered,
   so that a compiled game links, and a call ends the game with a game error; `game.previous_game_data` is a plain
   script variable that the engine never sets; a save made by another game file is refused
-  (`kSvgErr_GameGuidMismatch`). What is left of the in-process reload serves the restore's `RetryWithClearGame`
-  alone (`ReloadGameForRestore`, the same game file) and goes with it in PLAN.md 5.11 step 3; after that the
-  loaded game file lives as long as the process.
+  (`kSvgErr_GameGuidMismatch`). Nothing reloads the game file (5.11 step 3, 2026-11-18): it is loaded once and
+  lives as long as the process; `unload_game` runs at shutdown (and in tests that start a game again in the same
+  object). The script property `RestoredSaveInfo.RetryWithoutComponents` stays registered and refuses the
+  restore: it asked for that reload and never worked.
 - Upstream is read-only: `git fetch upstream`, cherry-pick with `-x`, record in `docs/UPSTREAM.md`.
 
 ## Where things are (fork)
@@ -200,7 +201,9 @@ through `game.Def()` (a function that reads it more than once, or once inside a 
   initializers (the constants) and `StartGameValues` (same file; what the definition and the configuration decide;
   it writes the game alone, and `InitGameState` calls it once the fonts are loaded): a new starting value goes to
   one of the two, never to `engine_init_game_settings`, which sets up the engine for the game (precaching,
-  translation; the palette's copy is `SetStartingPalette`, called there for the engine's game). The GUI
+  translation; the palette's copy is `SetStartingPalette`, called there for the engine's game). The values that
+  the translation in use gives a game are written by `ApplyTranslation(Game &)` (`translation.cpp`), which
+  `init_translation` calls for the running game and `StartGame` for a new one. The GUI
   lists are among them: copies of the same classes as the definition's (`GUIDef` records are 5.1a step 5), linked
   to their controls by `StartGameEntities`. The engine writes no member of `GameDef` after load:
   `Def()` is `const`, and only `load_game_file`, `preload_game_data` and `unload_game` (and the tests, which play
@@ -228,12 +231,23 @@ through `game.Def()` (a function that reads it more than once, or once inside a 
   (`SuspendRunningGame`: the fade-out and the leave events, then what the engine derived from it released;
   its room stays loaded in its `Room`), exchanges the contents, enters the restored game (`EnterRestoredGame`:
   the room load, audio, `validate_restored_save`); a refusal exchanges back and resumes (`ResumeGame`). An
-  error from a restore means the game goes on. A field that no save component writes has a new game's value in
-  the restored game unless `KeepAcrossRestore` (same file) copies it from the running one: it lists what a
-  restore has always kept, each with its reason (PLAN.md 5.11 step 3 settles them); a new unsaved field of game
-  state is decided there. The test game `Engine/test/data/restore_flow` (`ctest -R restore_flow`; its
-  `make_fixture.py` rebuilds it) runs a truncated save, a refused one, one with a component ignored and a plain
-  one.
+  error from a restore means the game goes on. **A value that no save holds is one of three kinds** (5.11 step
+  3, 2026-11-18; RUNTIME-SPLIT.md 8 "The design of step 3"): the process's or the screen's is a member of
+  `EngineServices`, never of `Game` (`RoomChangeCount`, `GameRestoredCount`, `Screen.IsFadedOut`,
+  `Screen.InRoomTransition`, `Screen.SavedViewportBitmap`, `GammaAdjustment`, `EventClaimed`; upstream's
+  `play.room_changes`, `play.screen_is_faded_out`, `eventClaimed`...); game state that a save should hold and
+  does not yet is copied from the running game by `KeepAcrossRestore` (same file; today the options above 39 and
+  the buttons' image offsets, each "until 5.12"), and a new one is added there with that mark; everything else
+  has a new game's value in the restored game. **A restart** (`RestartGame()`): the restart point's save
+  restored if there is one, otherwise `RestartGameFromDefinition` (same file): a new game started aside, the
+  running one suspended, the contents exchanged, `EnterNewGame` (`game_init.cpp`: what the process takes from a
+  game that starts, then `BeginNewGame`, which the first start runs too: `game_start`, the first room). What a
+  game needs at its start goes into `StartGame`, or it is missing after a restart; plugins are not told of a
+  restart. Code that runs a script and then goes on (`new_room` after its leave events) compares
+  `GameRestoredCount` across the call: a restore or a restart may have replaced the game under it. The test
+  game `Engine/test/data/restore_flow` (`ctest -R restore_flow`; its `make_fixture.py` rebuilds it) runs a
+  truncated save, a refused one, one with a component ignored, a plain one, a restart with and without a
+  restart point, a restore after it and a restore asked for in a room's leave event.
 - **The room's live entities** have two kinds of definition field: the ones a room state keeps between visits and
   a save holds (an object's position and sprite, a hotspot's `Name`, a walk-behind's `Baseline`, a walkable area's
   `FaceDirectionRatio`), and the ones the room file gives again at every load (`RebindDefinition`, called by
@@ -255,8 +269,8 @@ through `game.Def()` (a function that reads it more than once, or once inside a 
   table (`GameState::ScriptTimers`, a `ScriptTimerSet`). A row is a name, a member and a role, nothing more, and the
   role says what a restore gives the field: `Saved` (the saved value); `FromDefinition` (the definition's value,
   whenever the object is built or loaded from it; a save does not hold it); `Derived` (computed again); `Transient`
-  (what the running game is doing now: a save does not hold it and a new game has the member's initializer; a row
-  whose field keeps the running game's value across a restore today says so in its comment, 5.11); `Opaque`. A
+  (what the running game is doing now: a save does not hold it, and a new game and a restored one have the
+  member's initializer or what the start gives); `Opaque`. A
   base that has a table is one `BaseFields` row; `DiffFields`, `PrintFields` and `AlterFields` work on any struct
   with a table and descend into its bases, its members that have one and, element by element, a vector or array of
   such structs, which `AlterFields` never resizes (`Loops[2].Frames[0].Delay: 3 != 4`). On a member with rows of

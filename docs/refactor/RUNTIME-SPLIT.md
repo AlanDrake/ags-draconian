@@ -510,9 +510,8 @@ static_assert(FieldsCoverStruct(kCharacterDefFields), "CharacterDef: a field has
   light and tint, a walkable area's scaling, the script names), `Derived` (computed from other fields; a restore
   computes it again: the character's `EffectiveOffset`, `EffectiveAnchor`, `SpriteWidth`, `SpriteHeight`,
   `FrameOffsetX`, `FrameOffsetY`, `OffsetZoom`), `Transient` (what the running game is doing now: a save does
-  not hold it and a new game has the member's initializer; a restored game is meant to have the initializer too,
-  5.11, and a row whose field keeps the running game's value across a restore today says so in its comment: how
-  the last wait was skipped, the location last named, `RoomChanges`) or `Opaque` (not a value that can be
+  not hold it and a new game has the member's initializer; so has a restored game, since 5.11 step 3: how the
+  last wait was skipped, the location last named) or `Opaque` (not a value that can be
   compared or stored; listed so that the table is whole: the two event tables for now, which have no
   comparison). `FromDefinition` was added with the room's tables (the user, 2026-11-16): until then such a row
   borrowed `Derived`. `Transient` was added with `GameState`'s table (5.1a step 4, 2026-11-17, the supervisor's
@@ -707,6 +706,7 @@ every `Game` of one definition).
 `RestartGame()` without a restart point fails today (the automatic first restart point went with the
 pre-3.6.1 paths). Decided by the user, 2026-11-17: it starts a new game from the `GameDef`, with no save file,
 which is a behaviour change; a new `Game` is built and started aside and made live as a restored one is.
+Built in step 3 ("The design of step 3", below).
 
 ### The design of step 2 (the supervisor, 2026-11-17, from two inventories of the code: what holds an address into `Game`, `Room` or the pool, and every path of a dynamic sprite)
 
@@ -730,7 +730,9 @@ shader of the same number. The driver's shader programs and instances are derive
 script objects: all are deleted when a game is suspended and built again by `RestoreShaders` when one is
 entered or resumed.
 
-**What a restore keeps from the running game.** Until step 2 the save was read into the running game's own
+**What a restore keeps from the running game** (as step 2 left it; step 3 settled the list, see "The design
+of step 3": six of these values are the process's now, two kinds are still copied until 5.12, the rest has a
+new game's value). Until step 2 the save was read into the running game's own
 objects, so whatever no component writes kept the running game's value. A second game would have a new game's
 values there, so `KeepAcrossRestore` (savegame.cpp) copies exactly these into it, one line each with its
 reason, after the running game was suspended (the fade-out and the leave events change some of them) and
@@ -781,8 +783,8 @@ promised across a room change today.
 exchanged: they are the linked program, and their addresses are in `simp`. Their global data is game state: a
 game that is not running holds it as byte buffers (`Game::ScriptData`), and the exchange swaps the bytes in
 place. The image of a restored game is the running game's data with the save's written over it, module by
-module, which is what copying the save's data into the running instances gave: a module that the save does
-not hold keeps the running game's data (step 3 decides whether it should start from its compiled data). An
+module: a module that the save does not hold keeps the running game's data (kept so by the user's decision
+in step 3; before step 2 such a save went through the reload, which gave the module its compiled data). An
 image that holds nothing is a new game's: every instance gets its compiled data
 (`RuntimeScript::ResetGlobalData`), which is what step 3's restart needs.
 
@@ -798,7 +800,7 @@ aside, which notifies nobody (below); the textures of dynamic slots are dropped 
 
 | Members | How |
 |---|---|
-| `Play`, `Viewports`, `RoomChange`, `Speech`, `TextLayout`, `Cursor`, `BuiltinDialogs`, `Events`, `DynamicSurfaces`, `SavedViewportBitmap`, the scalars (`PlayerCharacterID`, `DisplayedRoom`, `Paused`, `FramesPerSecond`...), `Options`, `Palette`, `MainColTable`, `ScPlayerCharPtr` | swapped as values; the member's own address is what others hold |
+| `Play`, `Viewports`, `RoomChange`, `Speech`, `TextLayout`, `Cursor`, `BuiltinDialogs`, `Events`, `DynamicSurfaces`, the scalars (`PlayerCharacterID`, `DisplayedRoom`, `Paused`, `FramesPerSecond`...), `Options`, `Palette`, `MainColTable`, `ScPlayerCharPtr` | swapped as values; the member's own address is what others hold |
 | the lists by definition index: `Characters`, `InventoryItems`, `MouseCursors`, `AudioClips`, `AudioClipTypes`, `Views`, `Dialogs`, `Guis` and the six control lists; every vector of `Handles` (the inner ones of `GuiControls` too) | element by element, sizes equal by construction (both games started from one definition); the pool, `simp` and plugins hold element addresses |
 | `SpriteInfos`, `DynamicSprites`, the room states, overlays, move lists, button animations, video objects, shader registry | contents swapped; then the cache is given the pair again and the asset infos are carried over |
 | the `Room`, the pool | by pointer and by contents; the pools are rebound |
@@ -851,7 +853,7 @@ What a script, a plugin or a player can see that differs from before step 2:
   the reload (`RetryWithClearGame`): a save with fewer entities than the game goes to the script's validation
   with the missing entities in their starting state, where it used to reload the game file first. What is
   left of the reload cannot be reached any more (the script's `RetryWithoutComponents` never reached the
-  caller either: the feedback is copied before the validation runs); step 3 deletes it;
+  caller either: the feedback is copied before the validation runs); step 3 deleted it, and the flag;
 - when the GUI component is ignored, the buttons' animations stay (they were removed); the joysticks' and touch
   pointers' script objects are made again on demand (their handles were left stale); the words of the last
   parsed sentence are the save's alone (they were added to the running game's).
@@ -867,6 +869,119 @@ run by `ctest` like `compat_restore`, built by the tree's `agsbuild` from a smal
 (the auto-test game saves but never restores): a restore, a truncated save after which the game goes on, a
 validation that cancels and returns to the room with its overlay and dynamic sprite, and a restore after
 that.
+
+### The design of step 3 (the supervisor, 2026-11-18, from an inventory of every value a restore kept: its writers, readers, what a script sees of it, and what dropping the copy changes)
+
+Step 2 left three things: the reload of the game file, which nothing reached any more; the list of values
+that a restore copied from the running game because no save holds them (`KeepAcrossRestore`); and a
+`RestartGame()` that failed without a restart point. Step 3 deletes the first, sorts the second and builds
+the third on step 2's mechanism. Where this section and "The design of step 2" differ, this one is current.
+
+**A value that no save holds is one of three kinds**, and the kind decides where it lives.
+
+| Kind | What it is | Where it lives | At a restore | At a restart |
+|---|---|---|---|---|
+| the process's or the screen's | true of the engine as it runs now, whatever game is played | a member of `EngineServices` | untouched | untouched |
+| game state that a save should hold | a play-through changes it and the save format has no place for it | a member of `Game`, copied by `KeepAcrossRestore`, each line marked "until 5.12" | the running game's | a new game's |
+| a new game's | what the running game was doing, or what the start computes | a member of `Game`, a `Transient` or `Derived` row | a new game's | a new game's |
+
+So a `Transient` row of a field table means one thing: after a restore the field has a new game's value (the
+member's initializer or what the start gives). No row keeps the running game's value any more.
+
+**The process's values** (the user, 2026-11-18: they leave `Game`; the other way shown was one function that
+copies them for good). Six members were game state by declaration only:
+
+| Was | Is | Why it is the process's |
+|---|---|---|
+| `Play.RoomChanges` | `EngineServices::RoomChangeCount` | code up the stack compares it across a call to tell that the room under it was replaced, so it only grows: a new game's count would be 1 after its room load, the same as a running game's in its first room, and the old frame's events would go on in the restored room |
+| `Play.IsScreenFadedOut` | `EngineServices::Screen.IsFadedOut` | the screen is black because the game that ran faded out; the next game fades in from it |
+| `Events.InRoomTransition` | `EngineServices::Screen.InRoomTransition` | the transition on screen began with the game that ran and ends with the next one's fade-in |
+| `SavedViewportBitmap` | `EngineServices::Screen.SavedViewportBitmap` | the picture a crossfade or dissolve fades in from |
+| `Play.GammaAdjustment` | `EngineServices::GammaAdjustment` | the player's setting, which the graphics driver holds; a save has always written it and the reader has always dropped it |
+| `Events.Claimed` | `EngineServices::EventClaimed` | the claim state of the event the engine is dispatching now: a module that runs a restore claims it, so that no other module handles the same key or click in the restored game |
+
+`EngineServices::GameRestoredCount`, which was there already, counts the times the running game was replaced:
+a restore and a restart both add one, and `RunScriptFunction`, `RunEventInModules` and `new_room` compare it
+across a script call.
+
+**What a restore still copies** (`KeepAcrossRestore`), until 5.12 saves it: the options above
+`OPT_HIGHESTOPTION_321` (a save holds 0 to 39 and the lip-sync one; a script sets some of the others with
+`SetGameOption`, and two are kept on purpose whatever a save will hold: the mask of ignored save components,
+which governed this very restore, and the parser's auto-translation, which follows the translation in use),
+and the buttons' image offsets. The restricted options at or below 39, which a script cannot set, are not
+taken from a save: `ReadGameSetupStruct` leaves them as the game has them.
+
+**What became a new game's value** (the user, 2026-11-18, shown as the copies and what each change lets a
+player or a script notice): everything else that the list held. For most nothing can be noticed: the member
+is set before it is read (`RoomChange.InNewRoom`, the cursor's mode and look, which the save holds), or it
+describes something that is not in progress when a restore runs (the speech, the built-in dialogs, the
+lip-sync position, the result of a `dialog_request`). Three copies were defects, fixed by dropping them: a
+pending `ChangeRoom`'s position and auto-position were applied in the restored game; the location that
+`Mouse.SaveCursorUntilItLeaves` remembered replaced the restored cursor on the first frame; and
+`Events.InLeavesScreen` only hid that `new_room` went on after its leave events with a game that a restore
+had replaced (it ran the restored game's leave events, wrote into the replaced game's `Room`, which was
+destroyed, and loaded the old target room; now it returns when `GameRestoredCount` changed). Four changes can
+be noticed and were accepted: `Game.BlockingWaitSkipped` reads 0 after a restore until the next wait (its
+sibling `BlockingWaitSkipType` is saved; 5.12 can save both); a restore asked for in a room's "before
+fade-in" event no longer runs `validate_restored_save` and `on_event` as if inside that event; an animated
+mouse cursor starts at its first frame; the built-in dialogs' row height follows font 0 as loaded now, a
+translation's override included.
+
+**Derived values are computed, not copied.** `Play.OverlayCount` is counted by `restore_overlays`, which also
+gives the restored overlays their draw indexes (they all had 0, the walk-behinds' index, and the count went
+negative). The error text and the other values that the translation in use gives a game (`NormalFont`,
+`SpeechFont`, right-to-left and the alignments, the parser's auto-translation) are written by
+`ApplyTranslation(Game &)`, which `init_translation` calls for the running game and `StartGame` for a new
+one; `close_translation` puts the untranslated error text back.
+
+**The scripts' data of a module that the save lacks stays the running game's** (the user, 2026-11-18, against
+the compiled data). A save can lack a module that the game has, or hold a shorter one, when the game was
+patched after the save and has `validate_restored_save`. Until step 2 such a save went through the reload,
+so the module started from its compiled data; since step 2 it keeps what the running game had, which the
+earlier text of this section wrongly called the old outcome. What speaks for it (the supervisor's reading,
+not the user's words): a module added by a patch has the state that `game_start` gave it, which the compiled
+data would not have, since `game_start` does not run after a restore. What it costs: a pointer variable of
+such a module holds a handle of the pool that the restore replaced, which resolves to nothing or to another
+object (LOG.md "Open items").
+
+**The reload is gone.** `ReloadGameForRestore` and what scheduled it, `SaveRestoreFeedback`,
+`RestoreGameStateOptions` (a restore takes the component selection), `kSaveRestore_ClearData` (every read is
+into a new game), `PreservedParams::GameOptions`, `DialogOptionDef::OriginalText` (the original text is the
+definition's) and `GameState::FreeProperties`. The game file is loaded once per process; `unload_game` runs
+at shutdown (and in tests that start a game again in the same object). The script property
+`RestoredSaveInfo.RetryWithoutComponents` stays registered and refuses the restore with a message that says
+so (the user, 2026-11-18): it never worked, upstream's reload restored the save with every component again.
+
+**A restart from the definition** (`RestartGameFromDefinition`, savegame.cpp; `restart_game` calls it when
+the restart point's save does not exist, and restores the point as before when it does):
+
+1. *A new game aside*: `StartGame` on the running game's definition. Its script data image is empty, so the
+   exchange gives every script instance its compiled data. An error here leaves the running game untouched.
+2. *The running game suspended* as for a restore: the fade-out and the room's leave events, audio stopped,
+   scripts unlinked. Nothing can refuse after this, so nothing is kept for a resume.
+3. *The contents exchanged.*
+4. *The new game entered* (`EnterNewGame`, game_init.cpp): what the process takes from a game that starts
+   (a new random seed, the scripts linked, the palette on screen, the GUI module's options, the fonts' render
+   mode, the game speed, the window's title, the mouse's bounds, the audio's master volume), then
+   `BeginNewGame`, which the engine's first start runs too (`start_game`): the room placeholder, the walk
+   cursor, `game_start` in every module, the player's room loaded, `first_room_initialization`.
+5. *The game that was running ended.*
+
+`StartGame` gives a new game everything the first start gave its game later: the characters' inventory lists
+(`FillInventoryLists`, in `StartGameValues`) and the translation's values. Not repeated: the script exports,
+the plugins' start, the fonts, the script instances' creation. A restart asked for in `game_start` with no
+restart point is refused (the new game's `game_start` would ask again). **Plugins are not told of a restart
+and keep their own state**: the plugin API has no event for it (C4), and a restart point's restore gives them
+the point's data, so a game with a plugin that holds game state sets a restart point.
+
+**Tests.** `restore_flow` runs, after step 2's scenarios: a restart with no restart point (the scripts'
+variables have their compiled values, `game_start` and the room's enter events ran again, the player and a
+label are as at the fresh start, a new dynamic sprite gets the first slot again), a restore after it, a
+restart with a restart point, and a restore asked for in a room's leave event. Unit tests: a game exchanged
+in by a restart equals a newly started one; what `KeepAcrossRestore` leaves differs from a new game in the
+options and the buttons' offsets only; the restricted options and a dialog option's text against the
+definition; the overlays counted. Not covered: the translation's values on a started game (no translation
+fixture), audio, plugins, videos and an 8-bit game through a restart.
 
 ## 9. Build time
 

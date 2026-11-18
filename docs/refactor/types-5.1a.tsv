@@ -74,7 +74,7 @@ justRunSetup	EngineServices::JustRunSetup
 justTellInfo	EngineServices::JustTellInfo
 tellInfoKeys	EngineServices::TellInfoKeys
 loadSaveGameOnStartup	EngineServices::LoadSaveGameOnStartup
-load_new_game	EngineServices::ReloadGameForRestore	a bool: RunAGSGame is an unsupported stub, only the restore's reload of the same game file is left (until PLAN.md 5.11 step 3)
+load_new_game	-	gone: RunAGSGame is an unsupported stub and nothing reloads the game file (PLAN.md 5.11 step 3)
 gameHasBeenRestored	EngineServices::GameRestoredCount
 check_dynamic_sprites_at_exit	EngineServices::CheckDynamicSpritesAtExit
 GameScaling	EngineServices::GameScaling
@@ -198,16 +198,16 @@ StaticInventoryArray	Game::Handles.InvItems
 StaticDialogArray	Game::Handles.Dialogs
 StaticGUIControlsHandles	Game::Handles.GuiControls
 events	Game::Events.Queue
-eventClaimed	Game::Events.Claimed
+eventClaimed	EngineServices::EventClaimed	the process's, not a game's (5.11 step 3)
 in_enters_screen	Game::Events.InEntersScreen
 done_as_error	Game::Events.DoneAsError
 in_leaves_screen	Game::Events.InLeavesScreen
-in_room_transition	Game::Events.InRoomTransition
+in_room_transition	EngineServices::Screen.InRoomTransition	the screen's, not a game's (5.11 step 3)
 scrAudioChannel	Game::ScAudioChannels
 palette	Game::Palette
 maincoltable	Game::MainColTable
 dynamicallyCreatedSurfaces	Game::DynamicSurfaces
-saved_viewport_bitmap	Game::SavedViewportBitmap
+saved_viewport_bitmap	EngineServices::Screen.SavedViewportBitmap	the screen's, not a game's (5.11 step 3)
 thisroom	Room	the context itself: class Room : public RoomStruct
 croom	Room::State	RoomState
 troom	Room::TempState	RoomState
