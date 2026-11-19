@@ -701,7 +701,6 @@
     <ClInclude Include="..\..\Common\gui\guitextbox.h" />
     <ClInclude Include="..\..\Common\libsrc\aastr-0.1.1\aastr.h" />
     <ClInclude Include="..\..\Common\libsrc\aastr-0.1.1\aautil.h" />
-    <ClInclude Include="..\..\Common\libsrc\freetype-2.1.3\include\freetype\freetype.h" />
     <ClInclude Include="..\..\Common\platform\platform.h" />
     <ClInclude Include="..\..\Common\platform\types.h" />
     <ClInclude Include="..\..\Common\platform\windows\windows.h" />

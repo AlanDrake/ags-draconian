@@ -589,14 +589,6 @@
     <ClCompile Include="..\..\libsrc\mojoAL\mojoal.c" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\..\Common\ac\animationstruct.h" />
-    <ClInclude Include="..\..\Common\ac\customproperties.h" />
-    <ClInclude Include="..\..\Common\ac\interaction.h" />
-    <ClInclude Include="..\..\Common\ac\interfacebutton.h" />
-    <ClInclude Include="..\..\Common\ac\interfaceelement.h" />
-    <ClInclude Include="..\..\Common\ac\messageinfo.h" />
-    <ClInclude Include="..\..\Common\ac\point.h" />
-    <ClInclude Include="..\..\Common\ac\roomstruct.h" />
     <ClInclude Include="..\..\Common\game\audio_clip_type_def.h" />
     <ClInclude Include="..\..\Common\game\character_def.h" />
     <ClInclude Include="..\..\Common\game\common_defines.h" />
@@ -610,18 +602,11 @@
     <ClInclude Include="..\..\Common\game\words_dictionary.h" />
     <ClInclude Include="..\..\Common\gfx\sprite_cache.h" />
     <ClInclude Include="..\..\Common\gfx\dynamic_sprite_set.h" />
-    <ClInclude Include="..\..\Common\script\cc_error.h" />
-    <ClInclude Include="..\..\Common\script\cc_instance.h" />
-    <ClInclude Include="..\..\Common\script\cc_options.h" />
     <ClInclude Include="..\..\Common\script\cc_script.h" />
-    <ClInclude Include="..\..\Common\script\cc_treemap.h" />
-    <ClInclude Include="..\..\Common\script\script_common.h" />
     <ClInclude Include="..\..\Common\util\common.h" />
     <ClInclude Include="..\..\Common\util\compress.h" />
     <ClInclude Include="..\..\Common\util\lzw.h" />
-    <ClInclude Include="..\..\Common\util\misc.h" />
     <ClInclude Include="..\..\Common\util\string_utils.h" />
-    <ClInclude Include="..\..\Engine\ac\topbarsettings.h" />
     <ClInclude Include="..\..\Engine\debug\agseditordebugger.h" />
     <ClInclude Include="..\..\Engine\debug\debugger.h" />
     <ClInclude Include="..\..\Engine\debug\debug_log.h" />
@@ -785,7 +770,6 @@
     <ClInclude Include="..\..\Engine\libsrc\apeg-1.2.1\mpeg1dec.h" />
     <ClInclude Include="..\..\Engine\libsrc\apeg-1.2.1\mpg123.h" />
     <ClInclude Include="..\..\Engine\main\config.h" />
-    <ClInclude Include="..\..\Engine\main\def_version.h" />
     <ClInclude Include="..\..\Engine\main\engine.h" />
     <ClInclude Include="..\..\Engine\main\engine_setup.h" />
     <ClInclude Include="..\..\Engine\main\game_file.h" />
@@ -847,7 +831,6 @@
     <ClInclude Include="..\..\Engine\script\script_binder.h" />
     <ClInclude Include="..\..\Engine\script\script_runtime.h" />
     <ClInclude Include="..\..\Engine\script\systemimports.h" />
-    <ClInclude Include="..\..\Engine\test\test_all.h" />
     <ClInclude Include="..\..\Engine\util\library.h" />
     <ClInclude Include="..\..\Engine\util\library_windows.h" />
     <ClInclude Include="..\..\Engine\util\path_helper.h" />

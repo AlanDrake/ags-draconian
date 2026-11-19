@@ -1115,9 +1115,6 @@
     <ClInclude Include="..\..\Engine\util\timer.h">
       <Filter>Header Files\util</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Engine\ac\topbarsettings.h">
-      <Filter>Header Files\ac</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\Engine\game\translation.h">
       <Filter>Header Files\game</Filter>
     </ClInclude>
@@ -1418,9 +1415,6 @@
     <ClInclude Include="..\..\Engine\device\input_state.h">
       <Filter>Header Files\device</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Engine\test\test_all.h">
-      <Filter>Header Files\test</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\Engine\util\library.h">
       <Filter>Header Files\util</Filter>
     </ClInclude>
@@ -1445,9 +1439,6 @@
     <ClInclude Include="..\..\Engine\resource\resource.h">
       <Filter>Resource Files</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Common\ac\animationstruct.h">
-      <Filter>Common Header Files\ac</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\Common\game\audio_clip_type_def.h">
       <Filter>Common Header Files\game</Filter>
     </ClInclude>
@@ -1460,9 +1451,6 @@
     <ClInclude Include="..\..\Common\game\common_defines.h">
       <Filter>Common Header Files\game</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Common\ac\customproperties.h">
-      <Filter>Common Header Files\ac</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\Common\game\dialog_def.h">
       <Filter>Common Header Files\game</Filter>
     </ClInclude>
@@ -1472,29 +1460,11 @@
     <ClInclude Include="..\..\Common\game\game_struct_defines.h">
       <Filter>Common Header Files\game</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Common\ac\interaction.h">
-      <Filter>Common Header Files\ac</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Common\ac\interfacebutton.h">
-      <Filter>Common Header Files\ac</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Common\ac\interfaceelement.h">
-      <Filter>Common Header Files\ac</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\Common\game\inventory_item_def.h">
       <Filter>Common Header Files\game</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Common\ac\messageinfo.h">
-      <Filter>Common Header Files\ac</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\Common\game\mouse_cursor_def.h">
       <Filter>Common Header Files\game</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Common\ac\point.h">
-      <Filter>Common Header Files\ac</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Common\ac\roomstruct.h">
-      <Filter>Common Header Files\ac</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Common\gfx\sprite_cache.h">
       <Filter>Common Header Files\gfx</Filter>
@@ -1511,31 +1481,13 @@
     <ClInclude Include="..\..\Common\game\audio_clip_def.h">
       <Filter>Common Header Files\game</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Common\script\cc_error.h">
-      <Filter>Common Header Files\script</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Common\script\cc_instance.h">
-      <Filter>Common Header Files\script</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Common\script\cc_options.h">
-      <Filter>Common Header Files\script</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\Common\script\cc_script.h">
-      <Filter>Common Header Files\script</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Common\script\cc_treemap.h">
-      <Filter>Common Header Files\script</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Common\script\script_common.h">
       <Filter>Common Header Files\script</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Common\util\compress.h">
       <Filter>Common Header Files\util</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Common\util\lzw.h">
-      <Filter>Common Header Files\util</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Common\util\misc.h">
       <Filter>Common Header Files\util</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Common\util\string_utils.h">
@@ -1747,9 +1699,6 @@
     </ClInclude>
     <ClInclude Include="..\..\Engine\game\render\viewport_script.h">
       <Filter>Header Files\game\render</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Engine\main\def_version.h">
-      <Filter>Header Files\main</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Engine\platform\windows\gfx\ali3dd3d11.h">
       <Filter>Header Files\gfx</Filter>
