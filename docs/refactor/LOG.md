@@ -3170,6 +3170,126 @@ batch with one build.
   code); why one view of 84 differs from a new game's in the measured save (written, so restored as saved);
   macOS, Android, iOS, the Linux builder image's GCC 8.
 
+### 5.12 step 3: what no save held, and the lists' script names
+
+*Definition:* PLAN.md 5.12 step 3: what `KeepAcrossRestore` copies and the open items of 5.11 steps 2 and 3 that
+are state a restore loses, each a behaviour change with its test; and the user's decision on matching lists by
+script name. The design is RUNTIME-SPLIT.md 6a, "As built", step 3.
+
+**Status (2026-11-21): done**, in two commits, "Engine: a restore gives back what no save held, script names
+checked (5.12)" (`5dffb7191`) and "Docs: 5.12 step 3, what no save held and the lists' names (5.12)"; not
+pushed. The supervisor (Fable 5.2 `high`) read the restore code, sorted
+the items, wrote the two briefs (`.compare/briefs/brief-512-step3a.md`, `-step3b.md`), asked the user two
+questions, reviewed each batch's diff and ran the verification; two Opus 5.5 subagents did the work, one after
+the other in the main tree, each with one build (batch b one more, to see its tests fail on batch a's engine);
+a Sonnet 5.5 subagent ran the games.
+
+- **Sorted before any code:** of the six items of "Next up", four were a row's role or a few lines of the
+  restore (the camera's shader, the last wait's result, the saved cursor's location, the room load); two live in
+  carried blocks, which the format's rule says are replaced and never extended (the room objects' frame
+  offsets, the buttons' image offsets). The first of the two turned out to be computable, the second not: it
+  stays in `KeepAcrossRestore` until the GUI's block is records (5.1a step 5).
+- **Decided by the user** (2026-11-21, one dialog, each option as code with a v1.0 and a v1.1 list of
+  characters; both answered at once):
+  1. *A save against a patched game:* the script names are in the save as a check, the index stays the key
+     (not: the state follows the name, which leaves every other number of the save, a script's variables first,
+     on the old list; not: today's, where the same count with two IDs swapped loads onto the wrong objects
+     without a message). The cost stated in the option and accepted: a renamed script name refuses older saves.
+  2. *A room object's frame offset:* always the current view frame's, 0 for a plain sprite (not: saved as it
+     was in step 4, with the play unchanged). It changes what two cases draw during play (below).
+- **A whole save of revision 1 first** (batch a, before any edit): the 4.0.0.30 fixture game run by the engine
+  of `57cde9db0`, 10,011 bytes, restored by it with `PASS`. No whole save of revision 1 existed, and the unit
+  tests write the current revision only. The new engine restores it: the first whole save that has a field
+  the engine dropped. It ran as a case of `ctest` in the repository through the step's verification; **the
+  user then decided** (2026-11-21) that such saves stay on the developer's machine and out of the repository:
+  it is `.compare/save-revisions/draconian-rev1/agssave.001` (git-ignored), and `Engine/CMakeLists.txt` adds a
+  case `compat_restore_local-<name>` for each save found there when the build is configured. CI runs none.
+- **Batch a** (`savegame.cpp`, `game_state.h/.cpp`): `RestoreViewportsAndCameras` applies a camera's shader
+  (the handle as the save holds it: the saved pool counts the camera's reference, as for a viewport) and takes
+  the game as a parameter, so that a test runs it; `WaitSkippedBy`, `WaitSkippedByData`,
+  `LocationNameSaveCursor`, `SwapPortraitLastLastCharacter` are `Saved`; `RandomSeed` is deleted (the two
+  starts call `srand(time)` without it; `sizeof(Game)` 75,536 to 75,528; the legacy reader reads past the
+  number, the two `legacy_save` texts lost their line by hand); `KeptAcrossRoomLoad` holds the six values the
+  restore's room load must not take; `CheckRestoredCursor` refuses a saved cursor look or mode outside the
+  game's cursors while the save is read (`kSvgErr_InconsistentData`). `compat_restore.cmake` passes
+  `--background` (it lacked it).
+- **The inventory of the room load** (every saved value assigned between the start of `LoadRestoredRoom` and
+  the end of `EnterRestoredGame`; the agent's report has the table of 22 lines): besides the six kept, the
+  loaded size (the room file's, right), the regions' light and tint and the areas' scaling (the save already
+  wins, `ApplyRestoredRoomChanges`), the cursor (the saved one applied; differs only for a disabled mode), the
+  accessibility options (the player's configuration wins, by design), and **the palette's background slots of
+  an 8-bit game**, which the room load takes from the room file: not fixed, there is no 8-bit fixture.
+  `set_cursor_mode` does not end the engine on a bad mode, as the brief said: it returns; the crash was the
+  index into `MouseCursors`.
+- **Batch b, the names** (`savegame_blocks.cpp`): `NamedList` (the list's name in the messages, a function that
+  gives an object's script name from a definition) for the characters, inventory items, dialogs and mouse
+  cursors; `WriteListNames` after the length and the counts, `ReadListNames` in `ReadListHead` and
+  `ReadDialogsHead` (was `ReadDialogCounts`), which the read and the prescan of each list call. Each name is
+  read within the block (`RecordInput::ReadString`); nothing is allocated from the saved count. The revision
+  is still 2, renamed `kSaveRev_ListNames` (nothing of batch a was committed); the reader's branch for
+  revision 1 is inside `ReadListNames`. `save_schema.txt` holds the rows and the revision, nothing of a
+  block's layout: batch b did not change it.
+- **Batch b, the frame offset** (`update_object_scale`, object.cpp): 0, then the frame's offsets when the
+  object has a view and the game's views have its loop and frame. Per object and frame it costs a plain-sprite
+  object one comparison and two stores, an object with a view four comparisons and about seven loads whether it
+  animates or not (the `is_animating` test is gone); no context lookup and no call; not timed, and not on a hot
+  path as STYLE.md lists them. The update runs before the first draw after a restore and after `SetView`, so
+  no second place computes it.
+- **What a script, a plugin or a player can see that differs:**
+  - after a restore: a camera keeps its shader; `Game.BlockingWaitSkipped` gives the saved wait's result (it
+    was 0 until the next wait); the cursor that `Mouse.SaveCursorUntilItLeaves` remembered comes back when the
+    mouse leaves the location (a script that calls it at every frame over a hotspot used to remember the hover
+    cursor as the one to go back to); portraits placed by the speakers' positions use both of the last two
+    speakers; `game.anim_background_speed` keeps the script's value and an animated background its timing; a
+    player standing on a region does not get its "walks onto" event again; a player still beyond the edge he
+    came in by does not get the edge event; an object that stopped on a frame with an offset is drawn there;
+  - during play: `Object.SetView(view, loop, frame)` shows the frame with its offset from the next update, not
+    only once the object animates; `Object.Graphic = n` drops the offset of the frame shown before; an
+    animation that ends with `eOnceReset` has the first frame's offset, not the last animated one's;
+  - a save made before a patch that inserted, deleted, moved or renamed a character, an inventory item, a
+    dialog or a mouse cursor is refused with a message that names the index and both names, where it loaded
+    with states on the wrong objects (or was refused by its count); `Game.ScanSaveSlots` leaves its slot out;
+  - a save with a cursor number the game does not have is refused and the game goes on, where the engine
+    crashed;
+  - a save of this engine is revision 2: step 2's build refuses it; revision 1 saves load. Random numbers do
+    not change (the seed was never applied). Plugins see no change.
+- **Size**, the private game's own save in one room, stored bytes: 24,682 (step 2) to **25,017** (+335, 1.4%;
+  the old format's is 26,244): Characters 885 to 927, Inventory Items 14 to 165 (21 names), Mouse Cursors 14
+  to 90 (10 names), Dialogs 14 (the game has none); the three new rows and the dropped one are in the rest.
+- **Tests:** 1,442 with the local revision 1 save, 1,441 without it, as CI has it (1,426 after step 2; +3 with
+  batch a: the revision 1 save's case, `RestoredCameraTakesItsSavedShader`,
+  `SaveWithACursorOutOfRangeIsRefused`; +13 with batch b). Seen failing without the change: `restore_flow` with
+  the new fixture on the engine of `57cde9db0` (`anim_background_speed=5` in five scenarios, `region_walks=2`
+  in `leave_restore`); every test of batch b but the two that pin what must not change, each run alone on batch
+  a's engine: the names in the block for every object written or not, two objects swapped and one renamed
+  (four lists each: the restore was accepted and then crashed in `EnterRestoredGame`), the prescan, a list of
+  revision 1 without names (the names stripped from a written save), names that run past the block, and four
+  of the five frame-offset tests of `room_state_test.cpp` (the fifth pins the animating case). Reasoned and not
+  run without the fix: the camera's shader, the three rows through `RestoreTakesTheSaveAndKeepsWhatNoSaveHoldsYet`
+  (the schema snapshot was seen failing), the cursor check. `restore_flow`'s game has a region over the whole
+  room with a "walks onto" event counted in a global, and sets `game.anim_background_speed` in both states
+  (`make_fixture.py` `patch_room`; `game.ags` 281,093 to 284,804 bytes).
+- **Not shown by a test:** the entry edge (only the edge events' guard reads it: it needs a room entered at an
+  edge, an edge handler and a save with the player still beyond the edge) and the background animation's wait
+  (a room of one background shows nothing of it); both are kept by the same function as the two that are.
+- **Verified** (the finished tree, 2026-11-21): `prepush.py --auto --base HEAD`, every stage: `format`,
+  `helpers`, `layers`, `buildlists`, `build` with `ctest`, `tidy` (two findings: constants of the new test
+  fixture declared as plain members; made `static inline const`, the test target rebuilt, its five tests and
+  the stage run again, clean; the other stages were not repeated for those two lines of a test), `headers`,
+  `libcxx`, `emscripten`, `linux` (GCC 13 in WSL, 1,442 of 1,442), `msbuild` (five solutions, the editor's
+  NUnit tests); the sanitizers, once (ASan, UBSan and leaks on the unit tests and the auto-test game: no
+  finding in 9 logs); the auto-test game, 2414 of 2414 on Software, Direct3D 9, Direct3D 11 and OpenGL;
+  `restore_flow`, nine scenarios, on the four renderers (Software in `ctest`); the four `compat_restore_*` (the revision 1 save among them, still in the repository then)
+  cases in `ctest`; `ci/corpus/run.py`, 53 of 53 rooms. The corpus run's first try, with its default parallel
+  jobs while the `prepush` build ran beside it, gave 43 of 53 (ten rooms "not loaded", the engine's log ending
+  after SDL's start); with one job beside the build, and with the default jobs on the idle machine, 53 of 53:
+  a corpus run is not started beside a build.
+- **Not verified:** a restore in the private game (nothing in its run restores); a camera's shader through a
+  restore in a running engine with a renderer that has shaders (the unit test runs the function); audio,
+  plugins, videos and an 8-bit game through a restore; the cost of the frame offset's guard (not timed);
+  whether upstream's restore has the same room-load and camera defects (the frame offset's code was read
+  there, the others not); macOS, Android, iOS, the Linux builder image's GCC 8.
+
 ### 5.8 step 1: Common's save code into the engine
 
 *Definition:* PLAN.md 5.8 step 1: the `...Savegame` methods of six `Common/game` files go to
@@ -3586,5 +3706,29 @@ user kept it local and took the readings of a busy machine as good enough.
   and waits for a review (the user; PLAN.md L.4, with the numbers). Found and not fixed: `SaveGameState` returns nothing, so
   `SaveGame` reports success when a block's writer failed (`WriteAll`'s error is dropped; so it was before the
   new format). Not looked into: the one view of 84 that differs from a new game's in the measured save.
+- 5.12 step 3 (2026-11-21). Closed by it, of the lists above: the camera's shader (5.11 step 2); the room
+  object's frame offsets after a restore (5.1a step 2); `WaitSkippedBy`, the location of
+  `Mouse.SaveCursorUntilItLeaves`, `SwapPortraitLastLastCharacter`, the four values the restore's room load
+  overwrote, `Play.RandomSeed`, the saved cursor id in `LoadRestoredRoom` (5.11 step 3). Still open from those
+  lists: the buttons' image offsets (with the GUI's records), non-blocking videos, the two `SetGameOption`
+  values that change nothing, the eleven readers of the static script objects. Found and not fixed:
+  - an 8-bit game's palette: `load_new_room` gives the `PAL_BACKGROUND` slots the room file's colours and
+    `on_background_frame_change` copies the frame's palette, so what a script changed there with `SetPalRGB` or
+    `CyclePalette` is lost at a restore. A fix would write the saved slots into the current frame's palette
+    before that call; it waits for an 8-bit fixture;
+  - a restored room object whose saved view, loop, frame or sprite a patched game no longer has: the frame
+    offset is guarded, and `GetObjectIDAtRoom` (the frame's flags), `construct_object_gfx` (draw.cpp),
+    `RoomObject::UpdateCyclingView` with `CycleViewAnim`, and `update_object_scale`'s
+    `game.SpriteInfos[room_obj.Sprite]` read past a list;
+  - `load_new_room` runs the plugins' "enter room" event during a restore's room load;
+  - a disabled object keeps its last frame offset (`update_object_scale` returns before it), which a script
+    reads through `Object.GraphicPosition` and `GraphicBoundBox`; a click handled before the frame's update
+    uses the graphic space of the update before, in size and offset;
+  - the names' check knows no rename: a script name changed by a patch refuses the saves made before it
+    (accepted by the user with the decision). A way out, if a game asks for one: a list of old names per object
+    in the game data, or a script callback that is told the two names;
+  - no test shows the entry edge and the background animation's wait across a restore;
+  - candidates for an upstream PR, the same code on `ags4` (read for the frame offset only; the others not
+    compared): a camera's shader lost at a restore, the region's event after a restore, the frame offset.
 - `Tools/test/directory_test.cpp`'s comment on the MSBuild googletest being older is out of date;
   `FetchGoogleTest.cmake` still pins 1.8.1 for GCC older than 5, which no builder uses.

@@ -627,9 +627,9 @@ stays as written (saves made by 3.99+ engines load), and constrains reading only
 - **Rows do not cover everything.** Managed objects (their managers serialise them already), script global
   data, plugin data, bitmaps, and the lists that grow during play (overlays, move lists, room states) keep
   writers of their own inside the new container.
-- **Open, for 5.12:** whether lists are matched by script name where one exists, so that a save survives a
-  patch that adds a character or a GUI (today the counts must match); the size and time against today's
-  format, measured on the corpus game.
+- **Decided in 5.12 step 3** (the user, 2026-11-21; "As built", step 3, below): lists are not matched by script
+  name. The names are in the save as a check: an index that has another script name in the game than in the
+  save refuses the restore. The size and time against the old format are in LOG.md "5.12 step 2".
 
 ### The design of 5.12 (the supervisor, 2026-11-18; the versioning decided with the user)
 
@@ -776,6 +776,47 @@ property lists (a record's read has one error state).
   NaN equals nothing, so its object is written.
 - **The buffers a restore writes for itself** pass no baseline: the suspended game's "Audio" block is read
   back into the running game, not into a new one.
+
+**As built** (step 3, 2026-11-21; LOG.md "5.12 step 3"): revision 2, `kSaveRev_ListNames`.
+
+- **Script names are a check, not a key** (the user, from the code of three options). A save holds an object
+  under its index, and so does every other number in it: a script's variables, a character's `Following`, an
+  inventory array, the pool's handles of the static objects. Following the names would move an object's own
+  state to its new index and leave all of those on the old one, and the numbers in script variables cannot be
+  found. So the index stays the key, and the four lists whose objects have script names (characters, inventory
+  items, dialogs, mouse cursors) hold the name of every object of the saved list, written or left out, after
+  the length and the counts and before the schema (`WriteListNames`, `ReadListNames`; one `NamedList` per list
+  gives the message's name and the definition's script name). The reader and the prescan compare them with the
+  game's definition for the indices both have, exactly: a difference is `kSvgErr_GameContentAssertion` whatever
+  the restore's flags and whether or not the script has `validate_restored_save` ("Mismatching Characters: #2
+  is "cBob" in the save and "cGuard" in the game."); a prescanned slot is left out of the script's list. A list
+  that grew at its end loads as before (where the count's rule allows it). The cost that was accepted: a
+  script name renamed by a patch refuses the saves made before it, since a rename cannot be told from a
+  reorder. No names: views and audio types (the game data has none), the audio clip of a channel, the GUIs and
+  the room's entities (carried blocks: they get names when they become records, step 4).
+- **A layout that changed is a branch on the revision**, as the design allows for what is not a row:
+  `ReadListNames` reads nothing for a save below `kSaveRev_ListNames`. The rows that changed need none: a
+  revision 1 save lacks the three new values, which keep a new game's, and its `RandomSeed` is read past.
+  A whole save of revision 1 was made by the last engine that wrote one, before the revision went up, since
+  the unit tests only write the current one. Such saves are **kept on the developer's machine, not in the
+  repository** (the user, 2026-11-21): `.compare/save-revisions/<name>/agssave.001`, a `compat_restore_local-*`
+  case of `ctest` for each one that is there.
+- **What became `Saved`**: `GameState::WaitSkippedBy` and `WaitSkippedByData` (the result of the last wait),
+  `LocationNameSaveCursor` (it gives `RestoreCursorModeTo` and `RestoreCursorImageTo`, which were saved, their
+  meaning), `SwapPortraitLastLastCharacter` (its sibling was saved). `RandomSeed` is deleted: it was saved and
+  never applied, and applying it would give the same numbers after every restore of a save.
+- **Values that the restore's room load must not take** (`KeptAcrossRoomLoad`, savegame.cpp):
+  `load_new_room` sets a room up as entered, and a restored game is not entering it. Kept across the load:
+  the script timer and the mouse's bounds (as before), `Room::AnimBackgroundDelay`, `GameState::BgAnimWait`,
+  `Room::EnteredEdge`, `GameState::PlayerRegionID`. A value that `load_new_room` assigns and a save holds goes
+  into that struct. Not kept, by design: the loaded size (the room file's), what `RebindDefinition` gives again.
+- **Derived, not saved**: a room object's `FrameOffsetX/Y` are computed at every `update_object_scale` from
+  `View`, `Loop` and `Frame` (0 for a plain sprite, and for a frame that the game's views do not have), as a
+  character's are. The row's role was `Derived` before, with nothing that derived it at a restore. The
+  buttons' image offsets cannot be derived (a stopped button keeps no view, loop or frame): they stay in
+  `KeepAcrossRestore` until the GUI's block is records.
+- **A saved number that the engine will index with is checked while the save is read**, where a refusal lets
+  the running game go on (`CheckRestoredCursor` in `ReadSaveIntoGame`), not after the exchange.
 
 ## 7. Shared parts
 

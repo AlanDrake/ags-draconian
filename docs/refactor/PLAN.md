@@ -89,7 +89,7 @@ Recorded 2026-10-31.
 ## Next up
 
 Kept current as tasks land. Model and effort are recommendations for an AI session. Done: phases
-0–2, 3.1, 3.3, 3.4-1, 3.4-2, 3.4-3, 3.4-4, 3.5, 3.7, 4.1, 5.1 steps 1 to 3 (2026-11-16), 5.1a steps 1 to 4a (2026-11-17), 5.8 step 1 (2026-11-15), 5.9 step 1 (2026-11-16), 5.11 (steps 1 and 2 2026-11-17, step 3 2026-11-18), 5.12 steps 1 (2026-11-18) and 2 (2026-11-21), 2.10a (2026-11-15), 2.10b item 2 (2026-11-16), 5.2, 5.3 (2026-11-14), 6.7a (2026-11-15), 6.7d,
+0–2, 3.1, 3.3, 3.4-1, 3.4-2, 3.4-3, 3.4-4, 3.5, 3.7, 4.1, 5.1 steps 1 to 3 (2026-11-16), 5.1a steps 1 to 4a (2026-11-17), 5.8 step 1 (2026-11-15), 5.9 step 1 (2026-11-16), 5.11 (steps 1 and 2 2026-11-17, step 3 2026-11-18), 5.12 steps 1 (2026-11-18), 2 and 3 (2026-11-21), 2.10a (2026-11-15), 2.10b item 2 (2026-11-16), 5.2, 5.3 (2026-11-14), 6.7a (2026-11-15), 6.7d,
 6.9, 7.1 (but 7.1n) (LOG.md); 3.2 with 3.2c
 (CI-confirmed 2026-11-08). The fork does not wait for upstream review (the user, 2026-11-09): a fork-only
 move that would conflict with an open offer is preceded by a tag of the pre-move tree for `port.py`.
@@ -97,7 +97,7 @@ move that would conflict with an open offer is preceded by a tag of the pre-move
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
 | 1 | **The bugs found in 4.1, by upstream branch** (the user, 2026-11-12; the list is "4.1's bugs by upstream branch" below): all fixed in the fork (2026-11-12, `d90b789ab`..`98a7dae87`, `4c07f1e11`; lip-sync and the push button still want a run in a game); ported to `master-41-fixes` and `ags4-41-fixes`, trial merge of the first into the second on `ags4-41-mergecheck` (`docs/UPSTREAM.md`, worktrees `../ags-up-master`, `../ags-up-ags4`; the trial merge's worktree is gone, its branch stays); double-checked, fixed, rebased and pushed to `origin` 2026-11-13 (`53a55451d` on `upstream/master` `fc4c47a7f`, `9d32c9654`; what the check found is in `docs/UPSTREAM.md`); left: open the two PRs (texts in `.compare/pr-description.md` of each worktree), the trial merge is from the first version and not redone, and the fork's reader still gives `RunGameLoopsWhileDialogOptionsDisplayed` true for an absent element where `Settings.FromXml` gives false (no effect on 4.0 projects) | 4.1 is done; the PRs were waiting for it | Fable 5.1, `high` for the review; the user opens the PRs |
-| 2 | **5.12 step 3: what no save held** (the task's section; RUNTIME-SPLIT.md 6a "The design of 5.12"). Steps 1 and 2 are done (2026-11-18 and 2026-11-21; step 1's four commits, step 2's two and 5.11's twelve are **not pushed**: LOG.md "5.12 step 1", "5.12 step 2"): the engine writes the new format, records from the field rows under one revision number, an entity list holding only the objects that differ from a new game's, and reads the old format through the legacy reader. Step 2's cost of 0.25 ms a save is kept for now and logged for a later review (L.4). Step 3: the buttons' image offsets, the room objects' frame offsets, a camera's shader, the last wait's result, the location of `Mouse.SaveCursorUntilItLeaves`, the fields that the restore's room load overwrites (each a behaviour change with its test; a saved field added takes the revision up and regenerates `save_schema.txt`); and the user's decision on matching lists by script name, shown as code. Then step 4 (the carried blocks that rows can describe) | A save is now smaller than in the old format; what is left of 5.12 is the state that a restore still loses and the blocks that are still the legacy bytes | Fable 5.2, `high` to supervise; Opus 5.5 subagents; step 3 needs the user for its decision |
+| 2 | **5.12 step 4: the carried blocks that rows can describe** (the task's section; RUNTIME-SPLIT.md 6a "The design of 5.12"). Steps 1 to 3 are done (2026-11-18 and 2026-11-21; step 1's four commits, step 2's two, step 3's two and 5.11's twelve are **not pushed**: LOG.md "5.12 step 1" to "5.12 step 3"): the engine writes the new format at revision 2, records from the field rows, an entity list holding only the objects that differ from a new game's and, for the four lists that have them, the script names that a restore checks; it reads the old format through the legacy reader. Step 4 needs `RoomState`'s table first (5.9 step 5): then room states, the loaded room, move lists and overlays as records, each with its entities' script names for the check; the GUI's block with 5.1a step 5 (row 3), which also ends `KeepAcrossRestore`'s copy of the buttons' image offsets; the writers of the blocks that stay bytes leave `savegame_components.cpp` | What is left of 5.12 is the blocks that are still the legacy bytes; the last state that a restore takes from the running game (the buttons' offsets) is in one of them | Fable 5.2, `high` to supervise; Opus 5.5 subagents |
 | 3 | **5.1a step 5 (GUI records) with 6.7c**: `GUIDef`, `GUIButtonDef`... as plain records, the live GUI classes on them; it takes the GUI's two property lists out of `GameState`, and with it the user decides whether the definition's property values become a member of each `XDef` (the supervisor's advice: here, when the GUI's lists move too) | The last entity without a definition apart from its live object; 6.7c needs the records | Fable 5.2, `high` for the design; Opus 5.5 subagents |
 | 4 | **Steps of phase 5 for subagents, in any order:** 5.9 steps 2 to 4 (step 3, the script properties bound from the member, is a converter script and an object comparison); 5.10 (the logic a character and an object share: tests that pin each type first, each difference removed is a behaviour commit the user decides); 5.8 step 2 (the game file's missing writers into Common) | Each is specified in its section and independent of 5.11 and 5.12 | Sonnet 5.5 or Opus 5.5 subagents, in batches built once per batch; Fable 5.2 `high` supervises |
 | 5 | **4.5 + 3.6 on what had no comment pass** (770 first-party files, ~280k lines): batch 8 done (2026-11-13, LOG.md: `game`, `gamestate`, `room`, `dialog`, `savegame`, `game_init`, `script`, `guimain`, `engine`); next, the untouched files most-churned first (a ranking by commits since 2024, the batch-6 stray-rename files among them), then the D3D/OpenGL drivers with the `emscripten` and `linux` stages, and the compiler (7,440-line parser: its own plan, by function groups). Brief `.compare/briefs/brief-45-fileset.md` (agents never run `prepush.py`; the supervisor runs it once on the combined branch) | The files have their final paths since 5.3 (map: `docs/refactor/moves-5.3.tsv`; the brief's file lists use the old ones), and a comment pass is cheaper before 5.1 and 5.2 step 2 edit them again | Sonnet 5.5, `medium`, parallel subagents; the parser plan Fable 5.1 |
@@ -121,13 +121,22 @@ Open items from finished tasks (details in LOG.md "Open items"):
   members of `EngineServices`; every other leftover of the running game is a new game's value after a restore;
   the script data of a module that the save lacks stays the running game's (its pointers then hold handles of
   the replaced pool: open); `RestoredSaveInfo.RetryWithoutComponents` stays a refusal (never worked upstream
-  either: a bug report candidate). For 5.12: the game state that no save holds. Found and not fixed: four
-  saved fields that the restore's room load overwrites, `Play.RandomSeed` saved and never applied, two
-  `SetGameOption` values that change nothing, the saved cursor id used unchecked. Not covered by a test: the
+  either: a bug report candidate). Closed by 5.12 step 3: the game state that no save held, the four saved
+  fields that the restore's room load overwrote, `Play.RandomSeed`, the saved cursor id used unchecked. Found
+  and not fixed: two `SetGameOption` values that change nothing, the eleven readers of the static script
+  objects that trust a saved index. Not covered by a test: the
   translation's values on a started game, audio, plugins, videos and an 8-bit game through a restart. Plugins
   are not told of a restart from the definition (no event in the plugin API).
-- 5.11 step 2 (2026-11-17; the list is LOG.md "Open items"): defects found and not fixed (a camera's shader lost
-  at a restore, the inventory items' sprite callback under the item's index, a text-window GUI registered with
+- 5.12 step 3 (2026-11-21; the list is LOG.md "Open items"). Found and not fixed: an 8-bit game's palette
+  background slots are replaced by the restore's room load (a script's `SetPalRGB` or `CyclePalette` on them is
+  lost; no 8-bit fixture to test a fix); a restored room object whose saved view, loop, frame or sprite the
+  patched game no longer has is read past a list in four places (the frame offset alone is guarded); the
+  plugins' "enter room" event runs during a restore's room load; a disabled object keeps its last frame offset
+  for `Object.GraphicPosition`. Not shown by a test: the entry edge and the background animation's wait across
+  a restore (kept by the same six lines as the two that are tested). A renamed script name refuses the saves
+  made before it (accepted with the decision: the engine cannot tell a rename from a reorder). Candidates for
+  upstream, which has the same code: the camera's shader, the region event after a restore, the frame offset.
+- 5.11 step 2 (2026-11-17; the list is LOG.md "Open items"): defects found and not fixed (the inventory items' sprite callback under the item's index, a text-window GUI registered with
   the plain GUI manager when the save's pool lacks it, the shader names never made unique, the engine's exit
   code 0 after an error, `AGSDeSerializer` ending the engine on an unknown type); not covered by a test: the
   audio and the plugins' data given back after a refused restore, videos, script shaders, an 8-bit game.
@@ -161,8 +170,9 @@ Open items from finished tasks (details in LOG.md "Open items"):
   `Object.DestinationX/Y`, a walkable area's `FaceDirectionRatio`, `ViewFrame.YOffset`, the GUI controls'
   property values kept by a restore); found and not fixed: a restore appends the saved parsed words (gone
   with 5.11 step 2, where a restore reads into a new game; the component-level test is still disabled),
-  `OverlayCount` after restoring a save with overlays (not confirmed), a room object's frame
-  offsets after a restore, the `Transient` fields a restore leaves from the game played before; a property
+  `OverlayCount` after restoring a save with overlays (fixed in 5.11 step 3), a room object's frame
+  offsets after a restore (fixed in 5.12 step 3), the `Transient` fields a restore leaves from the game played
+  before (settled in 5.11 step 3); a property
   map's entries are saved in the hash map's order; for the user: `NoMultiLoopRepeat` (`CHECKME`), the blocking
   rectangle's shape, the header moves the trims proposed.
 - 1.4: the `agfreader` items are closed: a project without `<Settings>` is refused by `AGFReader::Open` and `ReadFields`
@@ -971,6 +981,17 @@ Each task is a series of small PRs.
   3. **What no save held:** what `KeepAcrossRestore` copies and the list of LOG.md "Open items" of 5.11 steps 2
      and 3 (each a behaviour change with its test). To decide with the user, shown as code: matching lists by
      script name.
+     **Done 2026-11-21**, committed and not pushed (LOG.md "5.12 step 3"; RUNTIME-SPLIT.md 6a "As built", step 3): revision 2.
+     A restore gives back a camera's shader, the last wait's result, the location of
+     `Mouse.SaveCursorUntilItLeaves` and the portrait swap's second character; its room load no longer replaces
+     the entry edge, `game.anim_background_speed`, the background animation's wait and the player's region (a
+     region's "walks onto" event ran again after every restore); a saved cursor out of range refuses the
+     restore; the random seed, saved and never applied, is gone. **Decided by the user**, from the code of the
+     options: the script names are a check, not a key (a save holds the names of its characters, inventory
+     items, dialogs and mouse cursors, and a restore refuses a save whose index has another name in the game),
+     and a room object's frame offset is the current view frame's at every update, so nothing is saved for it.
+     Moved to where their blocks become records: the buttons' image offsets (5.1a step 5), the names of the
+     GUIs and of the room's entities (step 4).
   4. **The carried blocks that rows can describe:** room states, the loaded room, move lists and overlays as
      records (with `RoomState`'s table, 5.9 step 5); the GUI's after 5.1a step 5. The writers of the blocks
      that stay bytes (pool, RTTI, script data, plugin data, bitmaps) leave `savegame_components.cpp`, which

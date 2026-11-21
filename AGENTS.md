@@ -231,7 +231,11 @@ through `game.Def()` (a function that reads it more than once, or once inside a 
   (`SuspendRunningGame`: the fade-out and the leave events, then what the engine derived from it released;
   its room stays loaded in its `Room`), exchanges the contents, enters the restored game (`EnterRestoredGame`:
   the room load, audio, `validate_restored_save`); a refusal exchanges back and resumes (`ResumeGame`). An
-  error from a restore means the game goes on. **A value that no save holds is one of three kinds** (5.11 step
+  error from a restore means the game goes on: a saved number that the engine will index with is checked while
+  the save is read (`CheckRestoredCursor` in `ReadSaveIntoGame`), not after the exchange. The room load of a
+  restore sets a room up as entered, which a restored game is not: a value that `load_new_room` assigns and a
+  save holds goes into `KeptAcrossRoomLoad` (same file; 5.12 step 3: the script timer, the mouse's bounds,
+  `game.anim_background_speed` and its wait, the entry edge, the player's region). **A value that no save holds is one of three kinds** (5.11 step
   3, 2026-11-18; RUNTIME-SPLIT.md 8 "The design of step 3"): the process's or the screen's is a member of
   `EngineServices`, never of `Game` (`RoomChangeCount`, `GameRestoredCount`, `Screen.IsFadedOut`,
   `Screen.InRoomTransition`, `Screen.SavedViewportBitmap`, `GammaAdjustment`, `EventClaimed`; upstream's
@@ -267,24 +271,40 @@ through `game.Def()` (a function that reads it more than once, or once inside a 
   schema, the write, the comparison and the read: a record type added to an entity goes there. What a new
   game's entity gets at its start goes into `StartGame`: a value given anywhere else is missing in an object
   that a save left out.
+  **An index is the key, a script name is a check** (5.12 step 3, 2026-11-21; the user's decision): the lists
+  of the characters, inventory items, dialogs and mouse cursors hold the script name of every object of the
+  saved list (`WriteListNames`, `ReadListNames`), and a restore or a prescan refuses a save whose index has
+  another name in the game's definition ("Mismatching Characters: #2 is "cBob" in the save and "cGuard" in
+  the game."), whatever the flags and the script's `validate_restored_save`: a patch that inserted, deleted,
+  moved or renamed an object. Nothing is matched by name, since every other number in a save (a script's
+  variables first) means the saving game's list. A list that becomes records gets its names the same way.
   The other blocks are **carried**: the legacy component's bytes at its last version, written and read by the
   functions in `savegame_components.cpp`, which is otherwise the **legacy reader** of files with upstream's
   signature (saves of 4.0 engines and of this fork before the change) and gains no field: a carried block is
   never changed, it is replaced by a block of records. **Adding a saved field** is adding its row, taking
   `kSaveRev_Current` up by one and regenerating `Engine/test/data/save_schema.txt` (the test
   `SaveSchema.MatchesTheSnapshot` fails until then and prints the command); no reader code, no version check.
-  A change of meaning under an unchanged name is a step in `UpgradeRestoredGame` (`savegame.cpp`). A save is
-  promised to load from a commit on the main branch on, not from a branch's test build (the user, 2026-11-18):
-  two branches both take the next revision. The legacy reader's guard is
+  A change of meaning under an unchanged name is a step in `UpgradeRestoredGame` (`savegame.cpp`); a change of
+  a block's layout outside the records is a branch on the revision in that block's reader (`ReadListNames`). A
+  save is promised to load from a commit on the main branch on, not from a branch's test build (the user,
+  2026-11-18): two branches both take the next revision. The unit tests write the current revision only, so before the
+  revision goes up a whole save of the outgoing one is written by the unchanged engine on the 4.0.0.30
+  fixture game and kept **on the developer's machine, never in the repository** (the user, 2026-11-21): the
+  git-ignored `.compare/save-revisions/<name>/agssave.001`, for which `Engine/CMakeLists.txt` adds a
+  `compat_restore_local-<name>` case when the build is configured. CI has none. The legacy reader's guard is
   `LegacySave.OldFormatSavesAreReadAsTheEngineWroteThem` (`Engine/test/data/legacy_save/`: buffers written by the
   last engine with the old writers, and the field lines each must change in a game; the writers are gone, so the
-  data cannot be made again: a row that is dropped loses its line there by hand) and the three
-  `compat_restore_*` cases.
+  data cannot be made again: a row that is dropped loses its line there by hand) and the
+  `compat_restore_*` cases of the released 4.0 engines and of the fork's last old-format engine.
 - **The room's live entities** have two kinds of definition field: the ones a room state keeps between visits and
   a save holds (an object's position and sprite, a hotspot's `Name`, a walk-behind's `Baseline`, a walkable area's
   `FaceDirectionRatio`), and the ones the room file gives again at every load (`RebindDefinition`, called by
   `BindRoomState`: a region's light and tint, a walkable area's scaling, script names, events, properties). An
-  object has no second copy of its definition's fields (`obj.X`, `obj.Baseline`, one `Rect BlockingRect`).
+  object has no second copy of its definition's fields (`obj.X`, `obj.Baseline`, one `Rect BlockingRect`). An
+  object's frame offset (`FrameOffsetX/Y`) is the view frame's that it shows, computed at every
+  `update_object_scale` from `View`, `Loop` and `Frame`, 0 for a plain sprite (5.12 step 3; upstream takes it
+  only while the object animates and keeps it after): what can be computed from saved fields is `Derived` and
+  computed where the object is updated, not saved.
 - **Shared parts**: the play fields a character and a room object both have are declared once, in
   `Engine/game/world/entity_state.h` (`GraphicState`, `ViewAnimState`, `MoveState` with `kNoMoveList` and
   `IsMoving()`, `FrameSoundState`), as bases of `CharacterState` and `RoomObjectState`; the logic is still each
