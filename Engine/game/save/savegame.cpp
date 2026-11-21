@@ -584,9 +584,8 @@ static HSaveError RestoreAudio(const RestoredData &r_data)
     return HSaveError::None();
 }
 
-static void RestoreViewportsAndCameras(const RestoredData &r_data)
+void RestoreViewportsAndCameras(Game &game, const RestoredData &r_data)
 {
-    Game &game = Game::Current();
     for (size_t i = 0; i < r_data.Cameras.size(); ++i)
     {
         const auto &cam_dat = r_data.Cameras[i];
@@ -602,6 +601,8 @@ static void RestoreViewportsAndCameras(const RestoredData &r_data)
         cam->SetRotation(cam_dat.Rotation);
         cam->SetPivot(cam_dat.Pivot);
         cam->SetPivotOffset(cam_dat.PivotOffset);
+        // the saved handle as it is, as for a viewport: the save's managed pool holds the reference the camera had
+        cam->SetShader(cam_dat.ShaderID, cam_dat.ShaderHandle);
     }
     for (size_t i = 0; i < r_data.Viewports.size(); ++i)
     {
@@ -718,6 +719,25 @@ void UpgradeRestoredGame(Game & /*game*/, SaveRevision /*saved*/)
     // revision that brought it: if (saved < kSaveRev_X) { what a game read from an older save needs }
 }
 
+// Checks the cursor that the "Game State" block gave a restored game against the game's cursors: the restored game is
+// entered with it (LoadRestoredRoom indexes the cursors with the look, set_cursor_mode takes the mode), after the games
+// exchanged their contents, so a number out of range is refused here, where the running game goes on
+static HSaveError CheckRestoredCursor(const Game &game, SaveCmpSelection select_cmp, const RestoredData &r_data)
+{
+    if ((select_cmp & kSaveCmp_GameState) == 0)
+        return HSaveError::None();
+    const size_t cursor_count = game.MouseCursors.size();
+    if (r_data.CursorID < 0 || static_cast<size_t>(r_data.CursorID) >= cursor_count)
+        return new SavegameError(kSvgErr_InconsistentData,
+                                 "The saved mouse cursor %d is out of range (cursor count: %zu).", r_data.CursorID,
+                                 cursor_count);
+    if (r_data.CursorMode < 0 || static_cast<size_t>(r_data.CursorMode) >= cursor_count)
+        return new SavegameError(kSvgErr_InconsistentData,
+                                 "The saved cursor mode %d is out of range (cursor count: %zu).", r_data.CursorMode,
+                                 cursor_count);
+    return HSaveError::None();
+}
+
 HSaveError ReadSaveIntoGame(Stream *in, const SaveDataFormat &format, SaveCmpSelection select_cmp,
                             const PreservedParams &pp, RestoredData &r_data, Game &running, Game &incoming)
 {
@@ -753,6 +773,9 @@ HSaveError ReadSaveIntoGame(Stream *in, const SaveDataFormat &format, SaveCmpSel
     if (!err)
         return err;
     UpgradeRestoredGame(incoming, format.Revision);
+    err = CheckRestoredCursor(incoming, select_cmp, r_data);
+    if (!err)
+        return err;
 
     // The scripts' global data: the save's, where it has some; the running game's for the rest: a script module that
     // the save does not hold, and the tail of one that the save holds shorter (RuntimeScript::CopyGlobalData copies no
@@ -915,15 +938,47 @@ static void ApplyRestoredRoomChanges(Game &game, Room &room, const RestoredData 
     on_background_frame_change();
 }
 
+// The values of a restored game that the load of its room (load_new_room) sets as for a room that is entered, and that
+// the save holds as the game had them: taken before the load and given back after it
+struct KeptAcrossRoomLoad
+{
+    int GlobalScriptTimer = 0;   // the load sets -1
+    Rect MouseBounds;            // the load sets none (Mouse_SetBounds)
+    int AnimBackgroundDelay = 0; // game.anim_background_speed: the load sets the room file's
+    int BgAnimWait = 0;          // the load sets the room file's delay
+    int EnteredEdge = 0;         // the load sets -1: the edge events would run for a player still beyond the edge
+    int PlayerRegionID = 0;      // the load sets 0: the region's "walks onto" event would run again
+};
+
+static KeptAcrossRoomLoad KeepAcrossRoomLoad(const Game &game, const Room &room)
+{
+    KeptAcrossRoomLoad kept;
+    kept.GlobalScriptTimer = game.Play.GlobalScriptTimer;
+    kept.MouseBounds = game.Play.MouseBounds;
+    kept.AnimBackgroundDelay = room.AnimBackgroundDelay;
+    kept.BgAnimWait = game.Play.BgAnimWait;
+    kept.EnteredEdge = room.EnteredEdge;
+    kept.PlayerRegionID = game.Play.PlayerRegionID;
+    return kept;
+}
+
+static void GiveBackAfterRoomLoad(const KeptAcrossRoomLoad &kept, Game &game, Room &room)
+{
+    game.Play.GlobalScriptTimer = kept.GlobalScriptTimer;
+    game.Play.MouseBounds = kept.MouseBounds;
+    room.AnimBackgroundDelay = kept.AnimBackgroundDelay;
+    game.Play.BgAnimWait = kept.BgAnimWait;
+    room.EnteredEdge = kept.EnteredEdge;
+    game.Play.PlayerRegionID = kept.PlayerRegionID;
+}
+
 // Loads the room that a restored game was saved in (none for a restart point: a placeholder), joins the save's script
 // types with the running scripts' once the room's script is loaded, sets the saved cursor and the window's title, and
-// gives the room what the save holds of it (ApplyRestoredRoomChanges). The script timer and the mouse's bounds, which
-// loading a room resets, keep the saved values.
+// gives the room what the save holds of it (ApplyRestoredRoomChanges). The values that loading a room sets as for a
+// room that is entered keep the saved ones (KeptAcrossRoomLoad).
 static void LoadRestoredRoom(EngineServices &services, Game &game, Room &room, RestoredData &r_data)
 {
-    // Save some parameters to restore them after room load
-    const int gscript_timer = game.Play.GlobalScriptTimer;
-    const Rect mouse_bounds = game.Play.MouseBounds;
+    const KeptAcrossRoomLoad kept = KeepAcrossRoomLoad(game, room);
     // load the room the game was saved in
     game.DisplayedRoom = r_data.Room;
     if (game.DisplayedRoom >= 0)
@@ -941,9 +996,7 @@ static void LoadRestoredRoom(EngineServices &services, Game &game, Room &room, R
     RuntimeScript::JoinRTTI(r_data.GenRTTI, loc_l2g, type_l2g);
     pool.RemapTypeids(type_l2g);
 
-    // Reapply few parameters after room load
-    game.Play.GlobalScriptTimer = gscript_timer;
-    game.Play.MouseBounds = mouse_bounds;
+    GiveBackAfterRoomLoad(kept, game, room);
 
     set_cursor_mode(r_data.CursorMode);
     set_cursor_look(r_data.CursorID, true);
@@ -1028,7 +1081,7 @@ static HSaveError EnterRestoredGame(const PreservedParams &pp, RestoredData &r_d
 
     prepare_gui_runtime(false /* not startup */);
 
-    RestoreViewportsAndCameras(r_data);
+    RestoreViewportsAndCameras(game, r_data);
     set_game_speed(r_data.FPS);
 
     // Run fixups over managed objects if necessary

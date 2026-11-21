@@ -27,7 +27,10 @@
 //   added to a block, or one that the block no longer has, needs no reader code.
 // - An entity list: the list's length in the saved game; for views each view's loop count and each loop's frame count,
 //   for dialogs each dialog's option count (what RestoredSaveInfo gives a script, and what the reader asserts against
-//   the game); the schema; the count of the objects written; each object as its index in the list and its record set.
+//   the game); for the characters, inventory items, dialogs and mouse cursors the script name of every object of the
+//   saved list, written or left out (since kSaveRev_ListNames; the reader checks them against the game's, see "The
+//   entity lists" below); the schema; the count of the objects written; each object as its index in the list and its
+//   record set.
 //   The reader takes any subset of the objects in any order: an object that a save does not hold keeps the game's
 //   state, which is a new game's (ReadSaveIntoGame). The writer leaves out an object equal to a new game's when it is
 //   given one to compare with (WriteAll's baseline).
@@ -1054,6 +1057,15 @@ HSaveError PrescanAudioBlock(Stream *in, SaveRevision /*revision*/, const Preser
 //
 // The entity lists: "Characters", "Inventory Items", "Dialogs", "Mouse Cursors", "Views"
 //
+// A save holds an object of a list under its index. The lists whose objects have script names, the characters, the
+// inventory items, the dialogs and the mouse cursors, also hold the name of every object of the saved list as the
+// saving game's definition has it, and the reader checks them against the game's definition (ReadListNames): a patch of
+// the game that inserted, deleted or moved an object gives the indices other names, and the saved states would go to
+// other objects without a word. The names are a check, not a key: an object is read by its index, as every other number
+// in a save (a script's variables first) means the saving game's list. The other lists hold no names: the game data
+// has none for a view or an audio type; the audio clip that a channel plays is a number of the "Audio" block's channel
+// record; the GUIs and the room's entities are in carried blocks, which get names when they become records.
+//
 //-----------------------------------------------------------------------------
 
 // Reads the length of an entity list and asserts it against the game's (AssertGameContent)
@@ -1069,6 +1081,90 @@ HSaveError ReadListLength(RecordInput &rec, uint32_t game_count, const char *con
     return HSaveError::None();
 }
 
+// The script name of object index of a list in a game's definition; empty past the definition's list
+using ScriptNameFn = String (*)(const GameDef &game_def, size_t index);
+
+String CharacterScriptName(const GameDef &game_def, size_t index)
+{
+    return index < game_def.Characters.size() ? game_def.Characters[index].ScriptName : String();
+}
+
+String InventoryItemScriptName(const GameDef &game_def, size_t index)
+{
+    return index < game_def.InventoryItemScriptNames.size() ? game_def.InventoryItemScriptNames[index] : String();
+}
+
+String DialogScriptName(const GameDef &game_def, size_t index)
+{
+    return index < game_def.Dialogs.size() ? game_def.Dialogs[index].ScriptName : String();
+}
+
+String MouseCursorScriptName(const GameDef &game_def, size_t index)
+{
+    return index < game_def.MouseCursors.size() ? game_def.MouseCursors[index].ScriptName : String();
+}
+
+// An entity list whose objects a save names: its name in the restore's messages, as the count's message has it, and
+// the script name of one of its objects in a definition
+struct NamedList
+{
+    const char *ContentName;
+    ScriptNameFn ScriptName;
+};
+
+const NamedList kCharacterNames = {"Characters", &CharacterScriptName};
+const NamedList kInventoryItemNames = {"Inventory Items", &InventoryItemScriptName};
+const NamedList kDialogNames = {"Dialogs", &DialogScriptName};
+const NamedList kMouseCursorNames = {"Mouse Cursors", &MouseCursorScriptName};
+
+// Writes the script names of the first count objects of a list as the current game's definition has them: every object
+// of the saved list, whether the block writes it or leaves it out
+void WriteListNames(RecordOutput &rec, size_t count, const NamedList &list)
+{
+    const GameDef &game_def = Game::Current().Def();
+    for (size_t i = 0; i < count; ++i)
+        rec.WriteString(list.ScriptName(game_def, i));
+}
+
+// Reads the script names of the saved_count objects of a saved list and checks each one against the current game's
+// definition, for the indices that the game's list has too (game_count): the names must be the same, case and all (two
+// empty names agree). A difference is an error whatever the restore's flags (kSvgErr_GameContentAssertion), the first
+// of the list: "Mismatching <list>: #<index> is "<saved>" in the save and "<game>" in the game." A save of a revision
+// before kSaveRev_ListNames holds no names: nothing is read. Each name is read within what the block holds
+// (RecordInput::ReadString), and nothing is made of saved_count.
+HSaveError ReadListNames(RecordInput &rec, SaveRevision revision, uint32_t saved_count, size_t game_count,
+                         const NamedList &list)
+{
+    if (revision < kSaveRev_ListNames)
+        return HSaveError::None();
+    const GameDef &game_def = Game::Current().Def();
+    for (uint32_t i = 0; i < saved_count; ++i)
+    {
+        const String saved = rec.ReadString();
+        if (!rec.Ok())
+            return RecordError(rec);
+        if (i >= game_count)
+            continue;
+        const String in_game = list.ScriptName(game_def, i);
+        if (saved.Compare(in_game) != 0)
+            return new SavegameError(kSvgErr_GameContentAssertion,
+                                     "Mismatching %s: #%u is \"%s\" in the save and \"%s\" in the game.",
+                                     list.ContentName, i, saved.GetCStr(), in_game.GetCStr());
+    }
+    return HSaveError::None();
+}
+
+// Reads what the list of the characters, the inventory items or the mouse cursors holds before its schema: its length,
+// asserted against the game's (ReadListLength), then its script names (ReadListNames)
+HSaveError ReadListHead(RecordInput &rec, SaveRevision revision, uint32_t game_count, const NamedList &list,
+                        RestoredData &r_data, uint32_t &record_count, uint32_t &saved_count)
+{
+    HSaveError err = ReadListLength(rec, game_count, list.ContentName, r_data, record_count, saved_count);
+    if (!err)
+        return err;
+    return ReadListNames(rec, revision, saved_count, game_count, list);
+}
+
 using CharacterRecords = EntityRecords<CharacterDef, CharacterState>;
 constexpr auto kCharacterTypes = CharacterRecords::DescribeWith();
 
@@ -1080,6 +1176,7 @@ void WriteCharactersBlock(const RecordSchema &schema, Stream *out, const WriteCo
                                                                          BaselineList(context, &Game::Characters));
     RecordOutput rec(out);
     rec.WriteInt(count);
+    WriteListNames(rec, static_cast<size_t>(count), kCharacterNames);
     WriteListSchema(schema, out, written);
     WriteListObjects(rec, written, [&](size_t i) { CharacterRecords::WriteSet(game.Characters[i], schema, rec); });
 }
@@ -1095,15 +1192,14 @@ void FinishRestoredCharacter(Character &ch)
     ch.UpdateEffectiveValues();
 }
 
-HSaveError ReadCharactersBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
-                               RestoredData &r_data)
+HSaveError ReadCharactersBlock(Stream *in, SaveRevision revision, const PreservedParams & /*pp*/, RestoredData &r_data)
 {
     Game &game = Game::Current();
     RecordSchema schema;
     RecordInput rec(in, schema);
     uint32_t saved_count = 0;
-    HSaveError err =
-        ReadListLength(rec, game.Def().CharacterCount, "Characters", r_data, r_data.DataCounts.Characters, saved_count);
+    HSaveError err = ReadListHead(rec, revision, game.Def().CharacterCount, kCharacterNames, r_data,
+                                  r_data.DataCounts.Characters, saved_count);
     if (!err)
         return err;
     if (!schema.Read(in))
@@ -1115,14 +1211,14 @@ HSaveError ReadCharactersBlock(Stream *in, SaveRevision /*revision*/, const Pres
     return rec.Ok() ? HSaveError::None() : RecordError(rec);
 }
 
-HSaveError PrescanCharactersBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+HSaveError PrescanCharactersBlock(Stream *in, SaveRevision revision, const PreservedParams & /*pp*/,
                                   RestoredData &r_data)
 {
     RecordSchema schema;
     RecordInput rec(in, schema);
     uint32_t saved_count = 0;
-    return ReadListLength(rec, Game::Current().Def().CharacterCount, "Characters", r_data, r_data.DataCounts.Characters,
-                          saved_count);
+    return ReadListHead(rec, revision, Game::Current().Def().CharacterCount, kCharacterNames, r_data,
+                        r_data.DataCounts.Characters, saved_count);
 }
 
 using InventoryRecords = EntityRecords<InventoryItemDef, InventoryItemState>;
@@ -1136,19 +1232,19 @@ void WriteInventoryBlock(const RecordSchema &schema, Stream *out, const WriteCon
         game.InventoryItems, static_cast<size_t>(count), BaselineList(context, &Game::InventoryItems));
     RecordOutput rec(out);
     rec.WriteInt(count);
+    WriteListNames(rec, static_cast<size_t>(count), kInventoryItemNames);
     WriteListSchema(schema, out, written);
     WriteListObjects(rec, written, [&](size_t i) { InventoryRecords::WriteSet(game.InventoryItems[i], schema, rec); });
 }
 
-HSaveError ReadInventoryBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
-                              RestoredData &r_data)
+HSaveError ReadInventoryBlock(Stream *in, SaveRevision revision, const PreservedParams & /*pp*/, RestoredData &r_data)
 {
     Game &game = Game::Current();
     RecordSchema schema;
     RecordInput rec(in, schema);
     uint32_t saved_count = 0;
-    HSaveError err = ReadListLength(rec, game.Def().InventoryItemCount, "Inventory Items", r_data,
-                                    r_data.DataCounts.InventoryItems, saved_count);
+    HSaveError err = ReadListHead(rec, revision, game.Def().InventoryItemCount, kInventoryItemNames, r_data,
+                                  r_data.DataCounts.InventoryItems, saved_count);
     if (!err)
         return err;
     if (!schema.Read(in))
@@ -1159,14 +1255,14 @@ HSaveError ReadInventoryBlock(Stream *in, SaveRevision /*revision*/, const Prese
     return rec.Ok() ? HSaveError::None() : RecordError(rec);
 }
 
-HSaveError PrescanInventoryBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+HSaveError PrescanInventoryBlock(Stream *in, SaveRevision revision, const PreservedParams & /*pp*/,
                                  RestoredData &r_data)
 {
     RecordSchema schema;
     RecordInput rec(in, schema);
     uint32_t saved_count = 0;
-    return ReadListLength(rec, Game::Current().Def().InventoryItemCount, "Inventory Items", r_data,
-                          r_data.DataCounts.InventoryItems, saved_count);
+    return ReadListHead(rec, revision, Game::Current().Def().InventoryItemCount, kInventoryItemNames, r_data,
+                        r_data.DataCounts.InventoryItems, saved_count);
 }
 
 using DialogRecords = EntityRecords<DialogDef, DialogState>;
@@ -1187,6 +1283,7 @@ void WriteDialogsBlock(const RecordSchema &schema, Stream *out, const WriteConte
     rec.WriteInt(count);
     for (int i = 0; i < count; ++i)
         rec.WriteInt(static_cast<int64_t>(game.Dialogs[i].Options.size()));
+    WriteListNames(rec, static_cast<size_t>(count), kDialogNames);
     WriteListSchema(schema, out, written);
     WriteListObjects(rec, written,
                      [&](size_t i)
@@ -1218,12 +1315,14 @@ void GiveDefinitionTexts(Dialog &dialog, const DialogDef *def, size_t saved_opti
     }
 }
 
-// Reads the dialogs' length and their option counts, asserting them against the game's
-HSaveError ReadDialogCounts(RecordInput &rec, RestoredData &r_data, uint32_t &saved_count)
+// Reads what the dialogs' list holds before its schema: its length and the dialogs' option counts, asserted against the
+// game's, then the dialogs' script names (ReadListNames)
+HSaveError ReadDialogsHead(RecordInput &rec, SaveRevision revision, RestoredData &r_data, uint32_t &saved_count)
 {
     Game &game = Game::Current();
+    const int game_count = game.Def().DialogCount;
     HSaveError err =
-        ReadListLength(rec, game.Def().DialogCount, "Dialogs", r_data, r_data.DataCounts.Dialogs, saved_count);
+        ReadListLength(rec, game_count, kDialogNames.ContentName, r_data, r_data.DataCounts.Dialogs, saved_count);
     if (!err)
         return err;
     r_data.DataCounts.DialogOptions.clear();
@@ -1236,17 +1335,19 @@ HSaveError ReadDialogCounts(RecordInput &rec, RestoredData &r_data, uint32_t &sa
                                      "Options", "Dialog", i, r_data.Result, r_data.DataCounts.DialogOptions.back()))
             return err;
     }
-    return rec.Ok() ? HSaveError::None() : RecordError(rec);
+    if (!rec.Ok())
+        return RecordError(rec);
+    return ReadListNames(rec, revision, saved_count, static_cast<size_t>(game_count), kDialogNames);
 }
 
-HSaveError ReadDialogsBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/, RestoredData &r_data)
+HSaveError ReadDialogsBlock(Stream *in, SaveRevision revision, const PreservedParams & /*pp*/, RestoredData &r_data)
 {
     Game &game = Game::Current();
     const GameDef &game_def = game.Def();
     RecordSchema schema;
     RecordInput rec(in, schema);
     uint32_t saved_count = 0;
-    HSaveError err = ReadDialogCounts(rec, r_data, saved_count);
+    HSaveError err = ReadDialogsHead(rec, revision, r_data, saved_count);
     if (!err)
         return err;
     if (!schema.Read(in))
@@ -1262,13 +1363,12 @@ HSaveError ReadDialogsBlock(Stream *in, SaveRevision /*revision*/, const Preserv
     return rec.Ok() ? HSaveError::None() : RecordError(rec);
 }
 
-HSaveError PrescanDialogsBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
-                               RestoredData &r_data)
+HSaveError PrescanDialogsBlock(Stream *in, SaveRevision revision, const PreservedParams & /*pp*/, RestoredData &r_data)
 {
     RecordSchema schema;
     RecordInput rec(in, schema);
     uint32_t saved_count = 0;
-    return ReadDialogCounts(rec, r_data, saved_count);
+    return ReadDialogsHead(rec, revision, r_data, saved_count);
 }
 
 using MouseCursorRecords = EntityRecords<MouseCursorDef>;
@@ -1282,19 +1382,20 @@ void WriteMouseCursorsBlock(const RecordSchema &schema, Stream *out, const Write
         game.MouseCursors, static_cast<size_t>(count), BaselineList(context, &Game::MouseCursors));
     RecordOutput rec(out);
     rec.WriteInt(count);
+    WriteListNames(rec, static_cast<size_t>(count), kMouseCursorNames);
     WriteListSchema(schema, out, written);
     WriteListObjects(rec, written, [&](size_t i) { MouseCursorRecords::WriteSet(game.MouseCursors[i], schema, rec); });
 }
 
-HSaveError ReadMouseCursorsBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+HSaveError ReadMouseCursorsBlock(Stream *in, SaveRevision revision, const PreservedParams & /*pp*/,
                                  RestoredData &r_data)
 {
     Game &game = Game::Current();
     RecordSchema schema;
     RecordInput rec(in, schema);
     uint32_t saved_count = 0;
-    HSaveError err = ReadListLength(rec, game.Def().MouseCursorCount, "Mouse Cursors", r_data,
-                                    r_data.DataCounts.Cursors, saved_count);
+    HSaveError err = ReadListHead(rec, revision, game.Def().MouseCursorCount, kMouseCursorNames, r_data,
+                                  r_data.DataCounts.Cursors, saved_count);
     if (!err)
         return err;
     if (!schema.Read(in))
@@ -1305,14 +1406,14 @@ HSaveError ReadMouseCursorsBlock(Stream *in, SaveRevision /*revision*/, const Pr
     return rec.Ok() ? HSaveError::None() : RecordError(rec);
 }
 
-HSaveError PrescanMouseCursorsBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+HSaveError PrescanMouseCursorsBlock(Stream *in, SaveRevision revision, const PreservedParams & /*pp*/,
                                     RestoredData &r_data)
 {
     RecordSchema schema;
     RecordInput rec(in, schema);
     uint32_t saved_count = 0;
-    return ReadListLength(rec, Game::Current().Def().MouseCursorCount, "Mouse Cursors", r_data,
-                          r_data.DataCounts.Cursors, saved_count);
+    return ReadListHead(rec, revision, Game::Current().Def().MouseCursorCount, kMouseCursorNames, r_data,
+                        r_data.DataCounts.Cursors, saved_count);
 }
 
 using ViewRecords = EntityRecords<ViewDef>;

@@ -84,7 +84,10 @@ enum SaveRevision : int32_t
 {
     kSaveRev_Legacy = 0, // a save of the legacy format (SavegameVersion): the steps of UpgradeRestoredGame run after it
     kSaveRev_First = 1,  // the first format written from the field rows
-    kSaveRev_Current = kSaveRev_First
+    kSaveRev_ListNames = 2, // the script names of the characters, inventory items, dialogs and mouse cursors, which a
+                            // restore checks; the last wait's result, the location of the saved cursor and the portrait
+                            // swap's second character added; the random seed dropped
+    kSaveRev_Current = kSaveRev_ListNames
 };
 
 // Error codes for save restoration routine

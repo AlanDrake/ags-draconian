@@ -418,7 +418,8 @@ std::unique_ptr<Game> StartSaveBaseline(const Game &running);
 // started as StartGameToReadInto starts it; the components that the selection leaves out and
 // that a restore keeps (kSaveCmp_KeptWhenNotRestored) are written from the running game and read into it; then the save
 // is read into it (ReadGameData, by the reader of the save's format), the plugins' data and the loop counter only kept
-// in r_data, and the steps of UpgradeRestoredGame run for the save's revision; then it is given the scripts' global
+// in r_data, and the steps of UpgradeRestoredGame run for the save's revision; a saved cursor (r_data's CursorID and
+// CursorMode) outside the game's cursors is an error (kSvgErr_InconsistentData); then it is given the scripts' global
 // data to take into the script instances (Game::ScriptData): the save's, and the running game's where the save has
 // none. The running game, which must be the current one, is not changed, nor is anything that the engine shows, plays
 // or exports; an error leaves the new game to be ended (EndGame).
@@ -432,6 +433,12 @@ HSaveError ReadSaveIntoGame(Stream *in, const SaveDataFormat &format, SaveCmpSel
 // else that no block holds has a new game's value. What describes the process and the screen rather than a
 // play-through is not in a Game (EngineServices).
 void KeepAcrossRestore(const Game &running, Game &incoming, bool has_options);
+// Gives the game's room cameras and viewports the state that the save holds of them (r_data's Cameras and Viewports,
+// made by the "Game State" block's reader): position and size, which the current room clamps, lock, rotation, pivot,
+// shader, z-order, visibility and the viewports' camera links. A shader handle is taken as the save holds it: the save's
+// managed pool counts the reference the camera or the viewport holds. The game must be the current one; a restore calls
+// it once the restored room is loaded.
+void RestoreViewportsAndCameras(Game &game, const RestoredData &r_data);
 
 } // namespace Engine
 } // namespace AGS

@@ -696,9 +696,9 @@ void EnterNewGame()
 {
     EngineServices &services = EngineServices::Current();
     Game &game = Game::Current();
-    // a new sequence of random numbers, as at the engine's start (engine_init_game_settings)
-    game.Play.RandomSeed = time(nullptr);
-    srand(game.Play.RandomSeed);
+    // a new sequence of random numbers, as at the engine's start (engine_init_game_settings); a restore does not seed
+    // the sequence again: a saved seed would give the same numbers after every restore of a save
+    srand(static_cast<unsigned>(time(nullptr)));
 
     // the scripts linked again (the game that ran before was suspended, which unlinked them); the exchange gave their
     // global data the compiled values (ApplyScriptData with the new game's empty image)

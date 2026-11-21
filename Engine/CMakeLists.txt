@@ -777,6 +777,21 @@ if(AGS_TESTS)
                 -DGAME=${CMAKE_SOURCE_DIR}/Common/test/data/compat/4.0.0.30/game.ags
                 -DWORK=${CMAKE_CURRENT_BINARY_DIR}/compat/draconian-old-format
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/test/compat_restore.cmake)
+        # Saves of the 4.0.0.30 game written by the fork's engine at earlier revisions of its save format, kept on
+        # the developer's machine and not in the repository (the git-ignored
+        # .compare/save-revisions/<name>/agssave.001): a case for each one found when the build is configured
+        file(GLOB local_revision_saves ${CMAKE_SOURCE_DIR}/.compare/save-revisions/*/agssave.001)
+        foreach(save ${local_revision_saves})
+            get_filename_component(save_dir ${save} DIRECTORY)
+            get_filename_component(save_name ${save_dir} NAME)
+            add_test(NAME compat_restore_local-${save_name}
+                COMMAND ${CMAKE_COMMAND}
+                    -DENGINE=$<TARGET_FILE:ags>
+                    -DFIXTURE=${save_dir}
+                    -DGAME=${CMAKE_SOURCE_DIR}/Common/test/data/compat/4.0.0.30/game.ags
+                    -DWORK=${CMAKE_CURRENT_BINARY_DIR}/compat/local-${save_name}
+                    -P ${CMAKE_CURRENT_SOURCE_DIR}/test/compat_restore.cmake)
+        endforeach()
         # Save, then restore a truncated save, a refused one, one with a component ignored and a plain one
         # (Engine/test/data/restore_flow/make_fixture.py builds the game)
         add_test(NAME restore_flow

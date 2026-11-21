@@ -8,7 +8,9 @@ Steps: unpack the release's own Sierra-style template with agspak; open it once 
 editor (`AGSEditor.exe /compile`), which upgrades the project to the format the tools read
 (Game.agf 4.0.0.34; the tools read no older one, Tools/data/agfreader.cpp) and saves it; give its room
 a flat background (the fixture stays small) and add restore_flow.asc to the global script, called from
-game_start, repeatedly_execute, on_event and validate_restored_save; build it with this tree's agsbuild. The game
+game_start, repeatedly_execute, on_event and validate_restored_save; give region 1 the whole room and a "walks
+onto" event in the room script that calls the global script's rf_count_region_walk (imported in GlobalScript.ash);
+build it with this tree's agsbuild. The game
 package goes to game.ags next to this script. Engine/test/restore_flow.cmake runs it; the game makes
 its own saves. Windows only (the release and the editor are Windows programs).
 """
@@ -59,6 +61,40 @@ def find_function(src, signature):
     return re.search(r'function\s+' + signature + r'\s*\{', src)
 
 
+def patch_room(proj, nl):
+    """Region 1 covers the room, and its "walks onto" event calls the global script's rf_count_region_walk."""
+    room_dir = os.path.join(proj, 'Rooms', '1')
+    mask = os.path.join(room_dir, 'regions.png')
+    im = Image.open(mask)
+    whole = Image.new('P', im.size, 1)
+    if im.mode == 'P':
+        whole.putpalette(im.getpalette())
+    whole.save(mask)
+
+    data = os.path.join(room_dir, 'data.xml')
+    xml = open(data, encoding='utf-8-sig').read()
+    regions = xml.index('<Regions>')
+    first = xml.index('<RoomRegion>', regions)
+    second = xml.index('<RoomRegion>', first + 1)
+    end = xml.index('</RoomRegion>', second)
+    block = xml[second:end]
+    if '<OnWalksOnto />' not in block:
+        sys.exit("the template room's region 1 has no empty OnWalksOnto")
+    block = block.replace('<OnWalksOnto />', '<OnWalksOnto>region1_WalksOnto</OnWalksOnto>')
+    open(data, 'w', encoding='utf-8', newline='').write(xml[:second] + block + xml[end:])
+
+    script = os.path.join(room_dir, 'room1.asc')
+    src = open(script, encoding='utf-8-sig').read().rstrip()
+    src += nl + nl + 'function region1_WalksOnto(Region *theRegion)' + nl + '{' + nl + \
+        '  rf_count_region_walk();' + nl + '}' + nl
+    open(script, 'w', encoding='utf-8', newline='').write(src)
+
+    header = os.path.join(proj, 'GlobalScript.ash')
+    src = open(header, encoding='utf-8-sig').read().rstrip()
+    src += nl + 'import function rf_count_region_walk();' + nl
+    open(header, 'w', encoding='utf-8', newline='').write(src)
+
+
 def patch_project(proj):
     bg = os.path.join(proj, 'Rooms', '1', 'background0.png')
     im = Image.open(bg)
@@ -97,6 +133,7 @@ def patch_project(proj):
             src = src.rstrip() + nl + nl + 'function ' + signature + nl + '{' + nl + '  ' + \
                 call.format(*names) + nl + '}' + nl
     open(gs, 'w', encoding='utf-8', newline='').write(src)
+    patch_room(proj, nl)
 
 
 def main():

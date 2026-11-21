@@ -70,6 +70,9 @@
 // The save reader of the old format: the saves of Engine/test/data/legacy_save, which the
 // engine of commit e22f606f3 wrote, read into a game started from the definition, give the
 // fields the values that the expectations beside them list.
+// The script names of the characters, inventory items, dialogs and mouse cursors that a save
+// holds, which a restore and a prescan check against the game's definition; a save of revision 1,
+// which holds none.
 //
 //=============================================================================
 #include <algorithm>
@@ -1074,9 +1077,9 @@ protected:
     // (ReadSaveIntoGame: the new game started aside, cleared for the restore, the components that the selection leaves
     // out read from the running game, the save read). The new game's start clips the GUIs' controls and needs the GUI's
     // colour depth, as StartWholeGame; both are put back. Reads the global script's data size: the caller gives the game
-    // one (EmptyScripts).
+    // one (EmptyScripts). The save's format is this engine's unless format says another (a save of an earlier revision).
     static HSaveError ReadIntoNewGame(const std::vector<uint8_t> &buf, SaveCmpSelection cmp, RestoredData &r_data,
-                                      Game &incoming)
+                                      Game &incoming, const SaveDataFormat &format = SaveDataFormat())
     {
         const bool clip_controls = GUI::Options.ClipControls;
         const int gui_color_depth = GUI::Context.GameColorDepth;
@@ -1085,7 +1088,7 @@ protected:
         PreservedParams pp;
         FillPreservedParams(pp);
         Stream in(std::make_unique<VectorStream>(buf));
-        HSaveError err = ReadSaveIntoGame(&in, SaveDataFormat(), cmp, pp, r_data, Game::Current(), incoming);
+        HSaveError err = ReadSaveIntoGame(&in, format, cmp, pp, r_data, Game::Current(), incoming);
         GUI::Context.GameColorDepth = gui_color_depth;
         GUI::Options.ClipControls = clip_controls;
         return err;
@@ -2553,7 +2556,6 @@ SpeechPortraitOffsetX: 0
 SpeechPortraitY: 0
 SpeechDisplayPostTimeMs: 0
 DialogOptionsHighlightColor: -176
-RandomSeed: 0
 PlayerRegionID: 0
 CheckInteractionOnly: 0
 BgAnimWait: 0
@@ -2864,25 +2866,23 @@ GameErrorText: Something went wrong
 
 } // namespace
 
-// The whole game state after the start (FinishStart), field by field, against the text kept above. RandomSeed (the
-// clock) and IgnoreUserInputUntilTime (a point in real time) are given fixed values before the print.
+// The whole game state after the start (FinishStart), field by field, against the text kept above.
+// IgnoreUserInputUntilTime (a point in real time) is given a fixed value before the print.
 TEST_F(GameEntities, StartedGameStateIsAsPinned)
 {
     Game &game = Game::Current();
     FinishStart();
-    game.Play.RandomSeed = 0;
     game.Play.IgnoreUserInputUntilTime = {};
     EXPECT_EQ(kStartedGameState, StateLines(game.Play));
 }
 
 // A new GameState is the started one but for the values that the game and the configuration decide: the member
-// initializers hold the constants of a new game. RandomSeed and IgnoreUserInputUntilTime (the clock) are made equal.
+// initializers hold the constants of a new game. IgnoreUserInputUntilTime (the clock) is made equal.
 TEST_F(GameEntities, NewGameStateDiffersFromTheStartedOneByTheGame)
 {
     Game &game = Game::Current();
     FinishStart();
     GameState fresh;
-    fresh.RandomSeed = game.Play.RandomSeed;
     fresh.IgnoreUserInputUntilTime = game.Play.IgnoreUserInputUntilTime;
     std::string lines;
     for (const String &line : DiffFields(fresh, game.Play))
@@ -4346,8 +4346,10 @@ TEST_F(GameEntities, TruncatedSaveLeavesTheRunningGameAsItWas)
 }
 
 // A restore takes the saved values from the save: the saved fields of the game state, the game's paused level and the
-// options, which the "Game State" block holds; of what no block holds, it keeps the running game's buttons' image
-// offsets (KeepAcrossRestore; the "GUI" block is carried), and gives the rest a new game's values
+// options, which the "Game State" block holds (among them the last wait's result, the location of the cursor that
+// Mouse.SaveCursorUntilItLeaves saved and the portrait swap's two characters); of what no block holds, it keeps the
+// running game's buttons' image offsets (KeepAcrossRestore; the "GUI" block is carried), and gives the rest a new game's
+// values
 TEST_F(GameEntities, RestoreTakesTheSaveAndKeepsWhatNoSaveHoldsYet)
 {
     Game &game = Game::Current();
@@ -4357,6 +4359,13 @@ TEST_F(GameEntities, RestoreTakesTheSaveAndKeepsWhatNoSaveHoldsYet)
     game.Paused = 1;
     game.Options[OPT_DIALOGGAP] = 5;
     game.Options[OPT_TURNORDERPRIORITY] = 0;
+    // a wait skipped by a key; a script that calls Mouse.SaveCursorUntilItLeaves at every frame over object 2, whose
+    // cursor comes back when the mouse leaves it; two characters that spoke with Sierra-style portraits
+    game.Play.SetWaitSkipResult(SKIP_KEYPRESS, 65);
+    game.Play.LocationNameSaveCursor = SceneLocationRef(LOCTYPE_OBJ, 2);
+    game.Play.RestoreCursorModeTo = 1;
+    game.Play.SwapPortraitLastCharacter = 1;
+    game.Play.SwapPortraitLastLastCharacter = 2;
     std::vector<uint8_t> saved;
     std::string error;
     ASSERT_TRUE(Save(kSaveCmp_GameState, saved, error)) << error;
@@ -4369,8 +4378,10 @@ TEST_F(GameEntities, RestoreTakesTheSaveAndKeepsWhatNoSaveHoldsYet)
     game.Options[OPT_TURNORDERPRIORITY] = 1; // past OPT_HIGHESTOPTION_321, which the legacy format did not hold
     ASSERT_FALSE(game.GuiButtons.empty());
     game.GuiButtons[0].SetImageOffset(4, -2); // as a view animation's frame sets it: no save holds it
-    game.Play.WaitSkippedBy = 3;
-    game.Play.LocationNameSaveCursor = SceneLocationRef(LOCTYPE_OBJ, 2);
+    game.Play.SetWaitSkipResult(SKIP_MOUSECLICK, 1);
+    game.Play.LocationNameSaveCursor = SceneLocationRef(LOCTYPE_HOTSPOT, 3);
+    game.Play.SwapPortraitLastCharacter = 0;
+    game.Play.SwapPortraitLastLastCharacter = 1;
     game.RoomChange.Pos = 1005;
 
     HSaveError err = RestoreIntoTheRunningGame(saved, kSaveCmp_GameState);
@@ -4382,9 +4393,115 @@ TEST_F(GameEntities, RestoreTakesTheSaveAndKeepsWhatNoSaveHoldsYet)
     EXPECT_EQ(0, game.Options[OPT_TURNORDERPRIORITY]);
     EXPECT_EQ(4, game.GuiButtons[0].GetImageOffsetX());
     EXPECT_EQ(-2, game.GuiButtons[0].GetImageOffsetY());
-    EXPECT_EQ(0, game.Play.WaitSkippedBy);
-    EXPECT_TRUE(SceneLocationRef() == game.Play.LocationNameSaveCursor);
+    // Game.BlockingWaitSkipped
+    EXPECT_EQ(SKIP_KEYPRESS, game.Play.WaitSkippedBy);
+    EXPECT_EQ(65, game.Play.WaitSkippedByData);
+    // the location gives the saved cursor its meaning: the update gives the cursor back when the mouse leaves it, and
+    // Mouse.SaveCursorUntilItLeaves saves again only over another location. Without it, a script that calls
+    // SaveCursorUntilItLeaves at every frame over a hotspot and then sets a hover cursor would, after a restore, save the
+    // hover cursor as the one to go back to
+    EXPECT_TRUE(SceneLocationRef(LOCTYPE_OBJ, 2) == game.Play.LocationNameSaveCursor);
+    EXPECT_EQ(1, game.Play.RestoreCursorModeTo);
+    EXPECT_EQ(1, game.Play.SwapPortraitLastCharacter);
+    EXPECT_EQ(2, game.Play.SwapPortraitLastLastCharacter);
     EXPECT_EQ(0, game.RoomChange.Pos);
+}
+
+// A restore gives each room camera its saved shader, as it gives each viewport its own: the "Game State" block's reader
+// puts both into RestoredData, and RestoreViewportsAndCameras applies them once the restored room is loaded. The handle
+// is taken as the save holds it: the save's managed pool counts the reference the camera holds (Camera.Shader takes one,
+// ccReplaceObjectHandle), as it counts the viewport's.
+TEST_F(GameEntities, RestoredCameraTakesItsSavedShader)
+{
+    Game &game = Game::Current();
+    StartForRestore();
+    ASSERT_GT(game.Viewports.GetRoomCameraCount(), 0);
+    ASSERT_GT(game.Viewports.GetRoomViewportCount(), 0);
+    const PCamera cam = game.Viewports.GetRoomCamera(0);
+    const PViewport view = game.Viewports.GetRoomViewport(0);
+    // the shaders as Camera.Shader and Viewport.Shader set them; the numbers stand for a shader instance and its handle
+    // (no shader is made: the block holds the numbers)
+    cam->SetShader(3, 17);
+    view->SetShader(4, 18);
+    std::vector<uint8_t> saved;
+    std::string error;
+    ASSERT_TRUE(Save(kSaveCmp_GameState, saved, error)) << error;
+    cam->SetShader(0, 0);
+    view->SetShader(0, 0);
+
+    RestoredData r_data;
+    {
+        EmptyScripts scripts(game);
+        std::unique_ptr<Game> incoming = game.NewOnSameDefinition();
+        HSaveError err = ReadIntoNewGame(saved, kSaveCmp_GameState, r_data, *incoming);
+        EndGame(*incoming);
+        ASSERT_TRUE(err) << err->FullMessage().GetCStr();
+    }
+    ASSERT_EQ(static_cast<size_t>(game.Viewports.GetRoomCameraCount()), r_data.Cameras.size());
+    ASSERT_EQ(static_cast<size_t>(game.Viewports.GetRoomViewportCount()), r_data.Viewports.size());
+    RestoreViewportsAndCameras(game, r_data);
+    EXPECT_EQ(3, cam->GetShaderID());
+    EXPECT_EQ(17, cam->GetShaderHandle());
+    EXPECT_EQ(4, view->GetShaderID());
+    EXPECT_EQ(18, view->GetShaderHandle());
+    // the handles stand for no object of the pool: the game's end must not release them
+    cam->SetShader(0, 0);
+    view->SetShader(0, 0);
+}
+
+// A save whose cursor, the look or the mode that the "Game State" block holds, is not one of the game's cursors is
+// refused while it is read into the game aside (ReadSaveIntoGame), before the games exchange their contents: the
+// restored game would be entered with it (LoadRestoredRoom indexes the cursors with the look). The running game goes on
+// as it was.
+TEST_F(GameEntities, SaveWithACursorOutOfRangeIsRefused)
+{
+    Game &game = Game::Current();
+    StartForRestore();
+    EmptyScripts scripts(game);
+    ASSERT_TRUE(scripts.IsReady());
+    const int cursor_count = static_cast<int>(game.MouseCursors.size());
+    ASSERT_GT(cursor_count, 1);
+    const int look = game.Cursor.Look;
+    const int mode = game.Cursor.Mode;
+    const struct
+    {
+        int Look;
+        int Mode;
+        std::string Message;
+    } cases[] = {
+        {cursor_count, mode, "The saved mouse cursor " + std::to_string(cursor_count) + " is out of range"},
+        {-1, mode, "The saved mouse cursor -1 is out of range"},
+        {look, cursor_count + 2, "The saved cursor mode " + std::to_string(cursor_count + 2) + " is out of range"},
+        {look, -1, "The saved cursor mode -1 is out of range"},
+    };
+    const bool clip_controls = GUI::Options.ClipControls;
+    const int gui_color_depth = GUI::Context.GameColorDepth;
+    GUI::Options.ClipControls = true;
+    GUI::Context.GameColorDepth = 32;
+    for (const auto &bad : cases)
+    {
+        SCOPED_TRACE(bad.Message);
+        game.Cursor.Look = bad.Look;
+        game.Cursor.Mode = bad.Mode;
+        std::vector<uint8_t> saved;
+        std::string error;
+        ASSERT_TRUE(Save(kSaveCmp_GameState, saved, error)) << error;
+        game.Cursor.Look = look;
+        game.Cursor.Mode = mode;
+        const std::string before = ContentLines(game);
+
+        Stream in(std::make_unique<VectorStream>(saved));
+        SavegameDescription desc;
+        HSaveError err = RestoreGameState(&in, SaveDataFormat(), desc, kSaveCmp_GameState);
+        ASSERT_FALSE(err);
+        EXPECT_EQ(kSvgErr_InconsistentData, err->Code());
+        EXPECT_NE(std::string::npos, std::string(err->FullMessage().GetCStr()).find(bad.Message))
+            << err->FullMessage().GetCStr();
+        EXPECT_EQ(&game, &Game::Current());
+        EXPECT_EQ(before, ContentLines(game));
+    }
+    GUI::Context.GameColorDepth = gui_color_depth;
+    GUI::Options.ClipControls = clip_controls;
 }
 
 namespace
@@ -4427,9 +4544,9 @@ std::string UntabledPlayLines(Game &game)
 // KeepAcrossRestore gives the incoming game the running game's values that the save does not hold: the offsets of the
 // buttons' images and options, those above OPT_HIGHESTOPTION_321 (but OPT_LIPSYNCTEXT) after a legacy save, only
 // OPT_SAVECOMPONENTSIGNORE and OPT_AUTOTRANSPARSERSAID after a save that holds the options; and nothing else: whatever the
-// running game changed, stale values among them (a pending room change, a saved cursor location, the last wait's
-// result, the cursor's frame, an event waiting), the incoming game equals a game started as it was but for those, by
-// the tables (DiffGames) and by the values without one (UntabledPlayLines)
+// running game changed, stale values among them (a pending room change, the cursor's frame, an event waiting), the
+// incoming game equals a game started as it was but for those, by the tables (DiffGames) and by the values without one
+// (UntabledPlayLines)
 TEST_F(GameEntities, KeepAcrossRestoreGivesWhatNoSaveHoldsYetAlone)
 {
     Game &game = Game::Current();
@@ -4459,8 +4576,6 @@ TEST_F(GameEntities, KeepAcrossRestoreGivesWhatNoSaveHoldsYetAlone)
             game.Options[opt] += 7;
         ASSERT_FALSE(game.GuiButtons.empty());
         game.GuiButtons[0].SetImageOffset(4, -2);
-        game.Play.WaitSkippedBy = 3;
-        game.Play.LocationNameSaveCursor = SceneLocationRef(LOCTYPE_OBJ, 2);
         game.RoomChange = {kEnterRoom_Normal, kEnterRoom_FirstTime, 1005, 10, 20, 2, true};
         game.Speech.SaidText = 1;
         game.Speech.FaceTalkChar = &game.Characters[2];
@@ -5381,12 +5496,42 @@ const struct EntityListBlock
 const SaveCmpSelection kEntityListSelection = static_cast<SaveCmpSelection>(
     kSaveCmp_Audio | kSaveCmp_Characters | kSaveCmp_Dialogs | kSaveCmp_InvItems | kSaveCmp_Cursors | kSaveCmp_Views);
 
+// The blocks whose entity list holds the script name of each of its objects (savegame_blocks.cpp, since
+// kSaveRev_ListNames), which are named as their lists are in the restore's messages
+bool HoldsListNames(const std::string &block)
+{
+    return block == "Characters" || block == "Inventory Items" || block == "Dialogs" || block == "Mouse Cursors";
+}
+
+// Reads what an entity list of a block holds before its schema: the list's length, the views' loop and frame counts or
+// the dialogs' option counts, the script names of the four lists of HoldsListNames (into names, if given). Returns the
+// length; the stream is left at the schema, the names' place between names_at and that.
+int64_t ReadSavedListHead(Stream &in, RecordInput &rec, const std::string &block, std::vector<std::string> *names,
+                          soff_t &names_at)
+{
+    const int64_t length = rec.ReadInt();
+    for (int64_t i = 0; i < length && rec.Ok() && (block == "Views" || block == "Dialogs"); ++i)
+    {
+        const int64_t count = rec.ReadInt(); // a view's loops, a dialog's options
+        for (int64_t loop = 0; loop < count && rec.Ok() && block == "Views"; ++loop)
+            rec.ReadInt(); // a loop's frames
+    }
+    names_at = in.GetPosition();
+    for (int64_t i = 0; i < length && rec.Ok() && HoldsListNames(block); ++i)
+    {
+        const String name = rec.ReadString();
+        if (names)
+            names->emplace_back(name.GetCStr());
+    }
+    return length;
+}
+
 // The objects that a block's entity list holds (savegame_blocks.cpp), read by the block's own schema: for each object
-// written, by its index, the names of its records' types in the order of its record set. ok is false if the save has
-// no such block or the list cannot be read. The layout: the list's length, the views' loop and frame counts or the
-// dialogs' option counts, the schema, the count of the objects, each object's index and record set.
+// written, by its index, the names of its records' types in the order of its record set; and the list's script names
+// into names, if given. ok is false if the save has no such block or the list cannot be read. The layout: the list's
+// head (ReadSavedListHead), the schema, the count of the objects, each object's index and record set.
 std::map<size_t, std::vector<std::string>> SavedListObjects(const std::vector<uint8_t> &save, const std::string &block,
-                                                            bool &ok)
+                                                            bool &ok, std::vector<std::string> *names = nullptr)
 {
     std::map<size_t, std::vector<std::string>> objects;
     ok = false;
@@ -5396,13 +5541,8 @@ std::map<size_t, std::vector<std::string>> SavedListObjects(const std::vector<ui
     Stream in(std::make_unique<VectorStream>(data));
     RecordSchema schema;
     RecordInput rec(&in, schema);
-    const int64_t length = rec.ReadInt();
-    for (int64_t i = 0; i < length && rec.Ok() && (block == "Views" || block == "Dialogs"); ++i)
-    {
-        const int64_t count = rec.ReadInt(); // a view's loops, a dialog's options
-        for (int64_t loop = 0; loop < count && rec.Ok() && block == "Views"; ++loop)
-            rec.ReadInt(); // a loop's frames
-    }
+    soff_t names_at = 0;
+    ReadSavedListHead(in, rec, block, names, names_at);
     if (!rec.Ok() || !schema.Read(&in))
         return objects;
     const uint64_t count = rec.ReadCount();
@@ -5474,6 +5614,69 @@ std::string JoinLines(const std::vector<String> &lines)
     return text;
 }
 
+// The int32 of a save's bytes at that position (little endian, as the block headers are written), and its writer
+int32_t Int32At(const std::vector<uint8_t> &bytes, size_t at)
+{
+    uint32_t value = 0;
+    for (size_t i = 0; i < 4; ++i)
+        value |= static_cast<uint32_t>(bytes[at + i]) << (8 * i);
+    return static_cast<int32_t>(value);
+}
+
+void PutInt32At(std::vector<uint8_t> &bytes, size_t at, int32_t value)
+{
+    for (size_t i = 0; i < 4; ++i)
+        bytes[at + i] = static_cast<uint8_t>(static_cast<uint32_t>(value) >> (8 * i));
+}
+
+// The save with the script names taken out of the entity lists that hold them (HoldsListNames), as a save of revision 1
+// (kSaveRev_First) has those blocks: the rest of each block's data and its header's sizes as the writer gives them. The
+// blocks must not be deflated (SaveAgainst). Empty if one of the four blocks is missing or cannot be read.
+std::vector<uint8_t> WithoutListNames(std::vector<uint8_t> save)
+{
+    for (const char *block : {"Characters", "Inventory Items", "Dialogs", "Mouse Cursors"})
+    {
+        const std::string tag = std::string("<") + block + ">";
+        const auto at = std::search(save.begin(), save.end(), tag.begin(), tag.end());
+        const std::vector<uint8_t> data = BlockData(save, block);
+        if (at == save.end() || data.empty())
+            return {};
+        Stream in(std::make_unique<VectorStream>(data));
+        RecordSchema schema;
+        RecordInput rec(&in, schema);
+        soff_t names_at = 0;
+        ReadSavedListHead(in, rec, block, nullptr, names_at);
+        if (!rec.Ok())
+            return {};
+        std::vector<uint8_t> without(data.begin(), data.begin() + names_at);
+        without.insert(without.end(), data.begin() + in.GetPosition(), data.end());
+
+        // the block's header: its size, the flags, the data's size, the data's size inflated; then the data
+        const size_t header_pos = static_cast<size_t>(at - save.begin()) + tag.size();
+        const size_t data_pos = header_pos + static_cast<size_t>(Int32At(save, header_pos));
+        std::vector<uint8_t> out(save.begin(), save.begin() + static_cast<std::ptrdiff_t>(data_pos));
+        PutInt32At(out, header_pos + 8, static_cast<int32_t>(without.size()));
+        PutInt32At(out, header_pos + 12, static_cast<int32_t>(without.size()));
+        out.insert(out.end(), without.begin(), without.end());
+        out.insert(out.end(), save.begin() + static_cast<std::ptrdiff_t>(data_pos + data.size()), save.end());
+        save = std::move(out);
+    }
+    return save;
+}
+
+// Tells whether the error, or one that caused it, has this code (a block's error is wrapped in the list's)
+bool HasErrorCode(const HSaveError &err, SavegameErrorType code)
+{
+    if (err->Code() == code)
+        return true;
+    for (PError cause = err->PreviousError(); cause; cause = cause->PreviousError())
+    {
+        if (cause->Code() == code)
+            return true;
+    }
+    return false;
+}
+
 } // namespace
 
 // Fixture for the saves written against a baseline: the game of GameEntities started as a new game is
@@ -5531,6 +5734,77 @@ protected:
             list[at] = was;
         }
         return out;
+    }
+
+    // Gives the definition's inventory items and mouse cursors script names of their own (MakeDefinition gives the
+    // characters and the dialogs theirs), so that every object of the four lists whose names a save holds has one; the
+    // caller starts the game again (StartForRestore)
+    static void GiveEveryObjectAScriptName(GameDef &def)
+    {
+        def.InventoryItemScriptNames.clear();
+        for (int i = 0; i < kItemCount; ++i)
+            def.InventoryItemScriptNames.push_back(String::FromFormat("iThing%d", i));
+        for (int i = 0; i < kCursorCount; ++i)
+            def.MouseCursors[i].ScriptName = String::FromFormat("mode%d", i);
+    }
+
+    // An entity list whose script names a save holds: its block, which is also its name in the restore's messages, the
+    // block's selection, the list's length, and the script name of object i in a definition
+    struct NamedList
+    {
+        std::string Block;
+        SaveCmpSelection Selection;
+        size_t Length;
+        std::function<String &(GameDef &, size_t)> ScriptName;
+    };
+
+    static std::vector<NamedList> NamedLists()
+    {
+        return {
+            {"Characters", kSaveCmp_Characters, kCharacterCount,
+             [](GameDef &def, size_t i) -> String & { return def.Characters[i].ScriptName; }},
+            {"Inventory Items", kSaveCmp_InvItems, kItemCount,
+             [](GameDef &def, size_t i) -> String & { return def.InventoryItemScriptNames[i]; }},
+            {"Dialogs", kSaveCmp_Dialogs, kDialogCount,
+             [](GameDef &def, size_t i) -> String & { return def.Dialogs[i].ScriptName; }},
+            {"Mouse Cursors", kSaveCmp_Cursors, kCursorCount,
+             [](GameDef &def, size_t i) -> String & { return def.MouseCursors[i].ScriptName; }},
+        };
+    }
+
+    // The message of a restore refused for a script name that differs between the save and the game
+    static std::string NameMismatch(const std::string &block, size_t index, const String &in_save,
+                                    const String &in_game)
+    {
+        return "Mismatching " + block + ": #" + std::to_string(index) + " is \"" + in_save.GetCStr() +
+               "\" in the save and \"" + in_game.GetCStr() + "\" in the game.";
+    }
+
+    // Restores the save into the running game as the engine does (RestoreGameState), or prescans it (PrescanSaveState),
+    // and expects the refusal of a save that does not fit the game: the error kSvgErr_GameContentAssertion with that
+    // message, and the running game as it was. The caller gives the game a global script (EmptyScripts). A restore's new
+    // game clips the GUIs' controls and needs the GUI's colour depth, as StartWholeGame; both are put back.
+    static void ExpectRefusedAsNotFittingTheGame(const std::vector<uint8_t> &saved, SaveCmpSelection cmp,
+                                                 const std::string &message, bool prescan)
+    {
+        Game &game = Game::Current();
+        const std::string before = ContentLines(game);
+        const bool clip_controls = GUI::Options.ClipControls;
+        const int gui_color_depth = GUI::Context.GameColorDepth;
+        GUI::Options.ClipControls = true;
+        GUI::Context.GameColorDepth = 32;
+        Stream in(std::make_unique<VectorStream>(saved));
+        SavegameDescription desc;
+        HSaveError err = prescan ? PrescanSaveState(&in, SaveDataFormat(), desc, cmp)
+                                 : RestoreGameState(&in, SaveDataFormat(), desc, cmp);
+        GUI::Context.GameColorDepth = gui_color_depth;
+        GUI::Options.ClipControls = clip_controls;
+        ASSERT_FALSE(err);
+        EXPECT_TRUE(HasErrorCode(err, kSvgErr_GameContentAssertion)) << err->FullMessage().GetCStr();
+        EXPECT_NE(std::string::npos, std::string(err->FullMessage().GetCStr()).find(message))
+            << err->FullMessage().GetCStr();
+        EXPECT_EQ(&game, &Game::Current());
+        EXPECT_EQ(before, ContentLines(game));
     }
 };
 
@@ -5769,4 +6043,201 @@ TEST_F(SaveAgainstBaseline, UntouchedObjectTakesAPatchedDefinitionAndAPlayedOneI
     EXPECT_STRNE("Patched", restored_played.Name.GetCStr());
     EndGame(*incoming);
     EndGame(patched);
+}
+
+//-----------------------------------------------------------------------------
+//
+// The script names of the characters, inventory items, dialogs and mouse cursors (kSaveRev_ListNames): a save holds the
+// name of every object of these lists, and a restore checks them against the game's definition, index by index, so that
+// a patch that inserted, deleted or moved an object does not put a saved state on another object without a word
+//
+//-----------------------------------------------------------------------------
+
+// Each of the four lists holds the script name of every object as the saving game's definition has it, the objects that
+// the writer leaves out (equal to the baseline's) as well as the one it writes
+TEST_F(SaveAgainstBaseline, ListsHoldTheScriptNameOfEveryObjectWrittenOrNot)
+{
+    Game &game = Game::Current();
+    GiveEveryObjectAScriptName(Definition());
+    StartForRestore();
+    AlterFields<CharacterState>(game.Characters[1]);
+    std::vector<uint8_t> saved;
+    SaveAgainstNewBaseline(kEntityListSelection, saved);
+    for (const NamedList &list : NamedLists())
+    {
+        SCOPED_TRACE(list.Block);
+        bool ok = false;
+        std::vector<std::string> names;
+        const std::string objects = ObjectLines(SavedListObjects(saved, list.Block, ok, &names));
+        EXPECT_TRUE(ok);
+        EXPECT_EQ(list.Block == "Characters" ? ObjectLine("Characters", 1) : std::string(), objects);
+        std::vector<std::string> expected;
+        for (size_t i = 0; i < list.Length; ++i)
+            expected.emplace_back(list.ScriptName(Definition(), i).GetCStr());
+        EXPECT_EQ(expected, names);
+    }
+}
+
+// A game whose definition has two objects of a list swapped (same count) refuses a save made before the swap: each saved
+// state would go to the other object. The first index that differs is reported with both names, whatever the restore's
+// flags allow, and the game that was running goes on as it was. The save leaves out every object: the names are checked
+// all the same.
+TEST_F(SaveAgainstBaseline, RestoreIsRefusedWhenTheGameHasTwoObjectsSwapped)
+{
+    Game &game = Game::Current();
+    GiveEveryObjectAScriptName(Definition());
+    StartForRestore();
+    EmptyScripts scripts(game);
+    ASSERT_TRUE(scripts.IsReady());
+    std::vector<uint8_t> saved;
+    SaveAgainstNewBaseline(kEntityListSelection, saved);
+    for (const NamedList &list : NamedLists())
+    {
+        SCOPED_TRACE(list.Block);
+        String &first = list.ScriptName(Definition(), 0);
+        String &second = list.ScriptName(Definition(), 1);
+        const String in_save = first;
+        std::swap(first, second);
+        ExpectRefusedAsNotFittingTheGame(saved, kEntityListSelection, NameMismatch(list.Block, 0, in_save, first),
+                                         false);
+        std::swap(first, second);
+    }
+}
+
+// A game whose definition renamed one object of a list refuses the save too: a rename cannot be told from an object
+// that a patch put in the place of another
+TEST_F(SaveAgainstBaseline, RestoreIsRefusedWhenTheGameHasAnObjectRenamed)
+{
+    Game &game = Game::Current();
+    GiveEveryObjectAScriptName(Definition());
+    StartForRestore();
+    EmptyScripts scripts(game);
+    ASSERT_TRUE(scripts.IsReady());
+    std::vector<uint8_t> saved;
+    SaveAgainstNewBaseline(kEntityListSelection, saved);
+    for (const NamedList &list : NamedLists())
+    {
+        SCOPED_TRACE(list.Block);
+        const size_t last = list.Length - 1;
+        String &name = list.ScriptName(Definition(), last);
+        const String in_save = name;
+        name = String::FromFormat("%sRenamed", in_save.GetCStr());
+        ExpectRefusedAsNotFittingTheGame(saved, list.Selection, NameMismatch(list.Block, last, in_save, name), false);
+        name = in_save;
+    }
+}
+
+// The prescan of a save (Game.ScanSaveSlots) refuses a save whose names differ from the game's as the restore does,
+// with the same message: the slot is not listed
+TEST_F(SaveAgainstBaseline, PrescanRefusesSwappedObjectsAsTheRestoreDoes)
+{
+    Game &game = Game::Current();
+    GiveEveryObjectAScriptName(Definition());
+    StartForRestore();
+    EmptyScripts scripts(game);
+    ASSERT_TRUE(scripts.IsReady());
+    std::vector<uint8_t> saved;
+    SaveAgainstNewBaseline(kEntityListSelection, saved);
+    for (const NamedList &list : NamedLists())
+    {
+        SCOPED_TRACE(list.Block);
+        String &first = list.ScriptName(Definition(), 0);
+        String &second = list.ScriptName(Definition(), 1);
+        const String in_save = first;
+        std::swap(first, second);
+        ExpectRefusedAsNotFittingTheGame(saved, kEntityListSelection, NameMismatch(list.Block, 0, in_save, first),
+                                         true);
+        std::swap(first, second);
+    }
+}
+
+// A game that has one more character at the end of its list, the others' names as the save has them, reads the save
+// when the restore allows a save with fewer objects (the game's script has validate_restored_save): the saved
+// characters take the save, the new one has a new game's state. Without the allowance the count refuses the save, as it
+// did before the names (the names are not reached).
+TEST_F(SaveAgainstBaseline, CharacterAddedAtTheEndKeepsANewGamesState)
+{
+    Game &game = Game::Current();
+    AlterFields<CharacterState>(game.Characters[1]);
+    const Character saved_played = game.Characters[1];
+    std::vector<uint8_t> saved;
+    SaveAgainstNewBaseline(kSaveCmp_Characters, saved);
+
+    // the patch: a character added at the end (the test plays the loader: MutableDef)
+    GameDef &def = game.MutableDef();
+    def.CharacterCount = kCharacterCount + 1;
+    def.Characters.emplace_back();
+    def.Characters.back().ScriptName = "cNewcomer";
+    def.Characters.back().Name = "Newcomer";
+    def.Characters.back().View = -1;
+    def.CharacterProperties.emplace_back();
+    Game patched(def);
+    StartWholeGame(patched);
+
+    EmptyScripts scripts(game);
+    {
+        std::unique_ptr<Game> incoming = game.NewOnSameDefinition();
+        RestoredData r_data;
+        r_data.Result.RestoreFlags = kSaveRestore_AllowMismatchLess;
+        HSaveError err = ReadIntoNewGame(saved, kSaveCmp_Characters, r_data, *incoming);
+        EXPECT_TRUE(err) << err->FullMessage().GetCStr();
+        EXPECT_NE(0, r_data.Result.RestoreFlags & kSaveRestore_MissingDataInSave);
+        EXPECT_EQ(static_cast<uint32_t>(kCharacterCount), r_data.DataCounts.Characters);
+        ASSERT_EQ(static_cast<size_t>(kCharacterCount + 1), incoming->Characters.size());
+        EXPECT_EQ("", JoinLines(DiffFields<CharacterState>(saved_played, incoming->Characters[1], false)));
+        EXPECT_EQ("", JoinLines(DiffParts<CharacterDef, CharacterState>(patched.Characters[kCharacterCount],
+                                                                        incoming->Characters[kCharacterCount])));
+        EndGame(*incoming);
+    }
+    {
+        std::unique_ptr<Game> incoming = game.NewOnSameDefinition();
+        RestoredData r_data;
+        HSaveError err = ReadIntoNewGame(saved, kSaveCmp_Characters, r_data, *incoming);
+        ASSERT_FALSE(err);
+        const std::string message = err->FullMessage().GetCStr();
+        EXPECT_NE(std::string::npos, message.find("Mismatching number of Characters (game: 4, save: 3).")) << message;
+        EXPECT_EQ(std::string::npos, message.find("Mismatching Characters:")) << message;
+        EndGame(*incoming);
+    }
+    EndGame(patched);
+}
+
+// A save of revision 1 (kSaveRev_First) holds no script names: its four lists, made here by taking the names out of a
+// save of this engine, are read as that revision wrote them and give the game that wrote them; the same bytes are not a
+// save of the current revision
+TEST_F(SaveAgainstBaseline, SaveOfRevision1WithoutNamesIsRead)
+{
+    Game &game = Game::Current();
+    GiveEveryObjectAScriptName(Definition());
+    StartForRestore();
+    AlterParts<CharacterDef, CharacterState>(game.Characters[2], FieldRole::Saved);
+    AlterParts<InventoryItemDef, InventoryItemState>(game.InventoryItems[1], FieldRole::Saved);
+    AlterParts<DialogDef, DialogState>(game.Dialogs[1], FieldRole::Saved);
+    for (DialogOption &option : game.Dialogs[1].Options)
+        option.Flags |= DFLG_TEXTSET; // a changed text is saved with its flag (EveryDialogOptionFieldIsRestored)
+    AlterFields(game.MouseCursors[kPointerCursor]);
+    std::vector<uint8_t> saved;
+    SaveAgainstNewBaseline(kEntityListSelection, saved);
+    const std::vector<uint8_t> revision1 = WithoutListNames(saved);
+    ASSERT_FALSE(revision1.empty());
+    EXPECT_LT(revision1.size(), saved.size());
+
+    EmptyScripts scripts(game);
+    {
+        std::unique_ptr<Game> incoming = game.NewOnSameDefinition();
+        RestoredData r_data;
+        SaveDataFormat format;
+        format.Revision = kSaveRev_First;
+        HSaveError err = ReadIntoNewGame(revision1, kEntityListSelection, r_data, *incoming, format);
+        EXPECT_TRUE(err) << err->FullMessage().GetCStr();
+        EXPECT_EQ("", DiffEntityLists(game, *incoming));
+        EndGame(*incoming);
+    }
+    {
+        std::unique_ptr<Game> incoming = game.NewOnSameDefinition();
+        RestoredData r_data;
+        HSaveError err = ReadIntoNewGame(revision1, kEntityListSelection, r_data, *incoming);
+        EXPECT_FALSE(err);
+        EndGame(*incoming);
+    }
 }

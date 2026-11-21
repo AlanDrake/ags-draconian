@@ -21,7 +21,7 @@ file(MAKE_DIRECTORY "${WORK}")
 file(COPY "${FIXTURE}/agssave.001" DESTINATION "${WORK}")
 
 execute_process(
-    COMMAND "${ENGINE}" --gfxdriver Software --windowed --no-message-box --nosound
+    COMMAND "${ENGINE}" --gfxdriver Software --windowed --background --no-message-box --nosound
             --log-stdout=all:info --user-data-dir "${WORK}" "${GAME}"
     WORKING_DIRECTORY "${WORK}"
     TIMEOUT 120

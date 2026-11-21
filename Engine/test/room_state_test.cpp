@@ -22,7 +22,10 @@
 // walkable areas keep between visits and take from the room file again; the
 // lists a room reads with no state bound; the 16-bit limits of an
 // object's sprite, baseline, blocking width and animation wait and of a
-// walk-behind's baseline; the setters of an object's blocking rectangle; a later
+// walk-behind's baseline; the setters of an object's blocking rectangle; an
+// object's frame offset after the update (the offset of the view frame it shows,
+// animating, set or restored, none for a plain sprite or a frame the views do
+// not have); a later
 // visit's round trip of every field of the five entities, by their field tables.
 // The room is made by hand: no room file is read.
 //
@@ -41,6 +44,7 @@
 #include "game/dynobj/script_objects.h"
 #include "game/game.h"
 #include "game/game_context.h"
+#include "game/game_struct_defines.h"
 #include "game/save/savegame.h"
 #include "game/save/savegame_blocks.h"
 #include "game/save/savegame_internal.h"
@@ -1219,6 +1223,145 @@ TEST_F(LoadedRoomWithView, ObjectAnimWaitWrapsAt16Bits)
     Stream in(std::make_unique<VectorStream>(saved));
     restored.ReadFromSavegame(&in, kRoomStatSvgVersion_Current);
     EXPECT_EQ(40000 + 5 - 65536, restored.AnimWait);
+}
+
+// Fixture: LoadedRoomWithView whose two frames have offsets of their own (kFrame0Offset, kFrame1Offset) and show sprite
+// kFrameSprite, with a sprite table that has the objects' sprites, for update_object_scale. The engine globals it
+// touches besides LoadedRoomWithView's, reset in TearDown: Game::SpriteInfos.
+class ObjectFrameOffset : public LoadedRoomWithView
+{
+protected:
+    static constexpr int kFrameSprite = 30;
+    static constexpr int kSpriteCount = 40;
+    static inline const Point kFrame0Offset = Point(3, -4);
+    static inline const Point kFrame1Offset = Point(7, -8);
+
+    void SetUp() override
+    {
+        LoadedRoomWithView::SetUp();
+        Game &game = Game::Current();
+        auto &loop = game.Views[0].Loops[0];
+        loop.Frames[0].Sprite = kFrameSprite;
+        loop.Frames[0].OffsetX = static_cast<int16_t>(kFrame0Offset.X);
+        loop.Frames[0].OffsetY = static_cast<int16_t>(kFrame0Offset.Y);
+        loop.Frames[1].Sprite = kFrameSprite;
+        loop.Frames[1].OffsetX = static_cast<int16_t>(kFrame1Offset.X);
+        loop.Frames[1].OffsetY = static_cast<int16_t>(kFrame1Offset.Y);
+        _wasSpriteInfos.swap(game.SpriteInfos);
+        game.SpriteInfos.assign(kSpriteCount, SpriteInfo(10, 20, 32, 0u));
+    }
+
+    void TearDown() override
+    {
+        Game::Current().SpriteInfos.swap(_wasSpriteInfos);
+        LoadedRoomWithView::TearDown();
+    }
+
+    // The frame offset of object 0 after the update (update_object_scale), as a point
+    Point OffsetAfterUpdate()
+    {
+        update_object_scale(Game::Current(), _room, 0);
+        const RoomObject &obj = _room.Objects[0];
+        return Point(obj.FrameOffsetX, obj.FrameOffsetY);
+    }
+
+    std::vector<SpriteInfo> _wasSpriteInfos;
+};
+
+// An animating object has the offset of the frame it shows after each update, the first frame's and then the next one's
+TEST_F(ObjectFrameOffset, AnimatingObjectHasTheOffsetOfItsFrame)
+{
+    BindRoomState(_room);
+    RoomObject &obj = _state.Objects[0];
+    obj.View = 0;
+    ScriptObject obj0;
+    obj0.id = 0;
+    Object_Animate(&obj0, 0, 0, kAnimFlow_Repeat, 0 /* not blocking */, kAnimDirForward, 0, 100);
+    ASSERT_TRUE(obj.is_animating());
+    EXPECT_EQ(kFrame0Offset, OffsetAfterUpdate());
+    obj.AnimWait = 0;
+    obj.UpdateCyclingView(Game::Current(), 0);
+    ASSERT_EQ(1, obj.Frame);
+    EXPECT_EQ(kFrame1Offset, OffsetAfterUpdate());
+}
+
+// A room state read from a save holds an object's view, loop and frame and no offset: an object that showed a frame
+// with an offset, not animating, has that frame's offset again at the first update
+TEST_F(ObjectFrameOffset, RestoredObjectOnAFrameHasItsOffsetAtTheUpdate)
+{
+    BindRoomState(_room);
+    ScriptObject obj0;
+    obj0.id = 0;
+    Object_SetView(&obj0, 1, 0, 1);
+    RoomState restored;
+    ASSERT_TRUE(ReadState(WriteState(_state), restored));
+    _room.SetState(&restored);
+    EXPECT_FALSE(BindRoomState(_room));
+    const RoomObject &obj = restored.Objects[0];
+    ASSERT_FALSE(obj.is_animating());
+    ASSERT_EQ(0, obj.View);
+    ASSERT_EQ(1, obj.Frame);
+    EXPECT_EQ(0, obj.FrameOffsetX);
+    EXPECT_EQ(kFrame1Offset, OffsetAfterUpdate());
+    _room.SetState(&_state);
+}
+
+// Object.SetView shows the frame without animating it: the next update gives the object the frame's offset
+TEST_F(ObjectFrameOffset, ViewFrameSetWithoutAnimatingHasItsOffsetAtTheNextUpdate)
+{
+    BindRoomState(_room);
+    ScriptObject obj0;
+    obj0.id = 0;
+    Object_SetView(&obj0, 1, 0, 1);
+    ASSERT_FALSE(_state.Objects[0].is_animating());
+    EXPECT_EQ(kFrame1Offset, OffsetAfterUpdate());
+    Object_SetView(&obj0, 1, 0, 0);
+    EXPECT_EQ(kFrame0Offset, OffsetAfterUpdate());
+}
+
+// Object.Graphic shows a plain sprite (the object has no view any more): no frame offset, after an animation too
+TEST_F(ObjectFrameOffset, GraphicSetAfterAViewFrameHasNoOffset)
+{
+    BindRoomState(_room);
+    RoomObject &obj = _state.Objects[0];
+    obj.View = 0;
+    ScriptObject obj0;
+    obj0.id = 0;
+    Object_Animate(&obj0, 0, 0, kAnimFlow_Repeat, 0 /* not blocking */, kAnimDirForward, 0, 100);
+    ASSERT_EQ(kFrame0Offset, OffsetAfterUpdate());
+    Object_SetGraphic(&obj0, kFrameSprite);
+    ASSERT_EQ(RoomObject::NoView, obj.View);
+    EXPECT_EQ(Point(), OffsetAfterUpdate());
+}
+
+// A view, loop or frame that the game's views do not have (a save's, read into a game whose views a patch made
+// shorter) gives no offset, animating or not, and the update reads nothing past the views
+TEST_F(ObjectFrameOffset, FrameThatTheViewsDoNotHaveHasNoOffset)
+{
+    BindRoomState(_room);
+    RoomObject &obj = _state.Objects[0];
+    ScriptObject obj0;
+    obj0.id = 0;
+    const struct
+    {
+        uint16_t View, Loop, Frame;
+    } cases[] = {{1, 0, 0}, {500, 0, 0}, {0, 1, 0}, {0, 0, 2}, {0, 0, 900}};
+    for (const bool animating : {false, true})
+    {
+        for (const auto &bad : cases)
+        {
+            SCOPED_TRACE(testing::Message() << "view " << bad.View << " loop " << bad.Loop << " frame " << bad.Frame
+                                            << (animating ? " animating" : ""));
+            Object_SetView(&obj0, 1, 0, 1);
+            ASSERT_EQ(kFrame1Offset, OffsetAfterUpdate());
+            obj.View = bad.View;
+            obj.Loop = bad.Loop;
+            obj.Frame = bad.Frame;
+            if (animating)
+                obj.set_animating(kAnimFlow_Repeat, kAnimDirForward, 0);
+            EXPECT_EQ(Point(), OffsetAfterUpdate());
+        }
+    }
 }
 
 // An object that has not moved since the room was entered has no move list; its destination is where it stands.

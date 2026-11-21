@@ -649,8 +649,7 @@ void engine_init_game_settings()
     Debug::Printf("Initialize game settings");
 
     // Initialize randomizer
-    game.Play.RandomSeed = time(nullptr);
-    srand(game.Play.RandomSeed);
+    srand(static_cast<unsigned>(time(nullptr)));
 
     if (services.Config.AudioEnabled)
     {

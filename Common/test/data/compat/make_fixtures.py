@@ -13,6 +13,8 @@ Windows only (the releases are Windows programs).
 
 draconian-old-format/agssave.001: the fork's engine of e22f606f3 (the last old save format) ran 4.0.0.30/game.ags once,
 with an empty save directory as --user-data-dir, an absolute path: a relative one is resolved against the game's directory.
+A save of an earlier revision of the fork's own format is made the same way by the engine of that revision and is not
+kept here: it goes to the git-ignored .compare/save-revisions/<name>/agssave.001, where Engine/CMakeLists.txt finds it.
 """
 import argparse
 import os

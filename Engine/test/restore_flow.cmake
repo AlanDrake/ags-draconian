@@ -1,6 +1,7 @@
 # The engine's restore flow (docs/refactor/PLAN.md, task 5.11 steps 2 and 3): one run of the game in
 # Engine/test/data/restore_flow (built by make_fixture.py there) saves, then restores a truncated save,
-# a save its script refuses, a save with a component ignored and a plain save, restarts the game
+# a save its script refuses, a save with a component ignored and a plain save (checked again a few frames
+# later: the room's play values that the save holds, the player's region among them), restarts the game
 # without a restart point (a new game from the definition), restores a save into the restarted game,
 # restarts it from a restart point, and restores a save in the room's "leaves" event, and checks the
 # state after each. The game's script

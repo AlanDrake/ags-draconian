@@ -20,8 +20,9 @@
 // The tests run in the process without a loaded game, so they work with the
 // state that exists at start: the engine's global objects with their defaults.
 // The script blocks are left out, because they need the game's scripts.
-// The blocks' framing refuses what is not a whole block of a known name. The
-// legacy reader refuses a component of a version older than the first 4.0
+// The blocks' framing refuses what is not a whole block of a known name; the
+// script names of an entity list are read within its block, and a list of a
+// save of revision 1 holds none. The legacy reader refuses a component of a version older than the first 4.0
 // save format. The saved schema is held by a snapshot (save_schema.txt).
 //
 //=============================================================================
@@ -218,8 +219,17 @@ int64_t TypeIndex(const RecordSchema &schema, const char *name)
     return -1;
 }
 
-// The data of a "Characters" block written by hand (savegame_blocks.cpp): the list's length, the schema, the count of the
-// objects, each object as its index and the record set that write_set writes for it
+// The script name of character i in the game's definition, which a restore checks a save's name against; empty past the
+// definition's list (TestCharacters sets the count, not the list)
+String CharacterScriptName(size_t i)
+{
+    const GameDef &game_def = Game::Current().Def();
+    return i < game_def.Characters.size() ? game_def.Characters[i].ScriptName : String();
+}
+
+// The data of a "Characters" block written by hand (savegame_blocks.cpp): the list's length, the script name of each
+// object of the list (the game's, CharacterScriptName), the schema, the count of the objects, each object as its index
+// and the record set that write_set writes for it
 std::vector<uint8_t> CharactersBlockData(int64_t length, const RecordSchema &schema, const std::vector<size_t> &indices,
                                          const std::function<void(RecordOutput &, size_t)> &write_set)
 {
@@ -228,6 +238,8 @@ std::vector<uint8_t> CharactersBlockData(int64_t length, const RecordSchema &sch
         Stream out(std::make_unique<VectorStream>(data, kStream_Write));
         RecordOutput rec(&out);
         rec.WriteInt(length);
+        for (int64_t i = 0; i < length; ++i)
+            rec.WriteString(CharacterScriptName(static_cast<size_t>(i)));
         schema.Write(&out);
         rec.WriteCount(indices.size());
         for (size_t index : indices)
@@ -962,4 +974,85 @@ TEST(Savegame, ObjectPastTheGamesListIsReadPast)
         ASSERT_FALSE(err);
         EXPECT_TRUE(HasErrorCode(err, kSvgErr_InconsistentData)) << err->FullMessage().GetCStr();
     }
+}
+
+// The script names of an entity list are read within the block: a list whose names end with the block, or a name whose
+// length is more than the block holds, is an error of the data (RecordInput), not a read past the block
+TEST(Savegame, ListNamesThatRunPastTheBlockAreRefused)
+{
+    TestCharacters characters(2);
+    std::vector<uint8_t> truncated;
+    {
+        Stream out(std::make_unique<VectorStream>(truncated, kStream_Write));
+        RecordOutput rec(&out);
+        rec.WriteInt(2);
+        rec.WriteString(CharacterScriptName(0)); // the second name is missing, and all that follows it
+    }
+    std::vector<uint8_t> too_long;
+    {
+        Stream out(std::make_unique<VectorStream>(too_long, kStream_Write));
+        RecordOutput rec(&out);
+        rec.WriteInt(2);
+        rec.WriteCount(1000); // a name of 1000 bytes, of which the block holds three
+        out.Write("abc", 3);
+    }
+    for (const std::vector<uint8_t> *data : {&truncated, &too_long})
+    {
+        for (const bool prescan : {false, true})
+        {
+            SCOPED_TRACE(testing::Message()
+                         << (data == &truncated ? "truncated" : "too long") << (prescan ? ", prescan" : ""));
+            const std::vector<uint8_t> buf = MakeBlockList("Characters", *data, static_cast<int32_t>(data->size()));
+            RestoredData r_data;
+            HSaveError err;
+            if (prescan)
+            {
+                Stream in(std::make_unique<VectorStream>(buf));
+                PreservedParams pp;
+                err = SavegameBlocks::PrescanAll(&in, kSaveRev_Current, kSaveCmp_Characters, pp, r_data);
+            }
+            else
+            {
+                err = RestoreBlocks(buf, kSaveCmp_Characters, r_data);
+            }
+            ASSERT_FALSE(err);
+            EXPECT_TRUE(HasErrorCode(err, kSvgErr_InconsistentData)) << err->FullMessage().GetCStr();
+        }
+    }
+}
+
+// A block of a save of revision 1 (kSaveRev_First) holds no script names: the list's schema follows its length, and the
+// block is read as that revision wrote it; the same bytes are not a block of the current revision
+TEST(Savegame, ListWithoutNamesOfRevision1IsRead)
+{
+    Game &game = Game::Current();
+    TestCharacters characters(2);
+    Character saved;
+    saved.X = 77;
+    RecordSchema schema;
+    AddRecordType<CharacterDef>(schema);
+    AddRecordType<CharacterState>(schema);
+    std::vector<uint8_t> data;
+    {
+        Stream out(std::make_unique<VectorStream>(data, kStream_Write));
+        RecordOutput rec(&out);
+        rec.WriteInt(2);
+        schema.Write(&out);
+        rec.WriteCount(1);
+        rec.WriteInt(1);
+        WriteCharacterSet(saved, schema, rec);
+    }
+    const std::vector<uint8_t> buf = MakeBlockList("Characters", data, static_cast<int32_t>(data.size()));
+    {
+        Stream in(std::make_unique<VectorStream>(buf));
+        PreservedParams pp;
+        RestoredData r_data;
+        HSaveError err = SavegameBlocks::ReadAll(&in, kSaveRev_First, kSaveCmp_Characters, pp, r_data);
+        ASSERT_TRUE(err) << err->FullMessage().GetCStr();
+        EXPECT_EQ(77, game.Characters[1].X);
+        EXPECT_EQ(Character().X, game.Characters[0].X);
+    }
+    TestCharacters::Reset(2);
+    HSaveError err = RestoreBlocks(buf, kSaveCmp_Characters);
+    EXPECT_FALSE(err);
 }

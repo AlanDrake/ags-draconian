@@ -1,4 +1,4 @@
-revision 1
+revision 2
 [Game Info]
 GameInfo
     GameInfo: Map<String, String>
@@ -68,11 +68,12 @@ GameState
     SpeechPortraitY: Int
     SpeechDisplayPostTimeMs: Int
     DialogOptionsHighlightColor: Int
-    RandomSeed: Int
     PlayerRegionID: Int
     CheckInteractionOnly: Int
     BgAnimWait: Int
     WaitCounter: Int
+    WaitSkippedBy: Int
+    WaitSkippedByData: Int
     MouseBounds: List<Int>
     FadeEffect: Int
     AudioMasterVolume: Int
@@ -86,6 +87,7 @@ GameState
     SpeechFont: Int
     WaitSkipType: Int
     SwapPortraitLastCharacter: Int
+    SwapPortraitLastLastCharacter: Int
     ConversationDepth: Int
     ScreenTint: Int
     ParsedWords: List<Int>
@@ -102,6 +104,7 @@ GameState
     AmbientTintLight: Int
     IsAmbientTintEnabled: Int
     SkipUntilCharacterStops: Int
+    LocationNameSaveCursor: List<Int>
     RestoreCursorModeTo: Int
     RestoreCursorImageTo: Int
     CrossfadingOutChannel: Int

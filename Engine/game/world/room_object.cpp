@@ -47,8 +47,8 @@ constexpr FieldRow<RoomObjectState> kRoomObjectStateFields[] = {
     BaseFields<RoomObjectState, ViewAnimState>("ViewAnim"),
     BaseFields<RoomObjectState, MoveState>("Move"),
     BaseFields<RoomObjectState, FrameSoundState>("FrameSound"),
-    // computed by the update from the view frame, only while the object animates (update_object_scale); a save does
-    // not hold them, so a restored object that no longer animates is drawn without them (a known defect)
+    // computed at every update from the view frame that the object shows, View, Loop and Frame (update_object_scale), 0
+    // for a plain sprite: a save does not hold them, and a restored object has them again at its first update
     Field<&RoomObjectState::FrameOffsetX>("FrameOffsetX", FieldRole::Derived),
     Field<&RoomObjectState::FrameOffsetY>("FrameOffsetY", FieldRole::Derived),
     Field<&RoomObjectState::View>("View"),

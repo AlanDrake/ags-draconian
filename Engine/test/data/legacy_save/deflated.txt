@@ -65,7 +65,6 @@ Play.SpeechPortraitOffsetX: 1 != 0
 Play.SpeechPortraitY: 1 != 0
 Play.SpeechDisplayPostTimeMs: 1 != 0
 Play.DialogOptionsHighlightColor: -175 != -176
-Play.RandomSeed: 1 != 0
 Play.PlayerRegionID: 1 != 0
 Play.CheckInteractionOnly: 1 != 0
 Play.BgAnimWait: 1 != 0

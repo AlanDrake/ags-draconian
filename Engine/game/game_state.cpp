@@ -188,15 +188,14 @@ constexpr FieldRow<GameState> kGameStateFields[] = {
     Field<&GameState::SpeechPortraitY>("SpeechPortraitY"),
     Field<&GameState::SpeechDisplayPostTimeMs>("SpeechDisplayPostTimeMs"),
     Field<&GameState::DialogOptionsHighlightColor>("DialogOptionsHighlightColor"),
-    Field<&GameState::RandomSeed>("RandomSeed"),
+    // the player's region, whose "walks onto" event runs when it changes (the restore's room load keeps the saved one)
     Field<&GameState::PlayerRegionID>("PlayerRegionID"),
     Field<&GameState::CheckInteractionOnly>("CheckInteractionOnly"),
     Field<&GameState::BgAnimWait>("BgAnimWait"),
     Field<&GameState::WaitCounter>("WaitCounter"),
-    // how the last blocking wait ended (SetWaitSkipResult), set to 0 at the start of every wait;
-    // Game.BlockingWaitSkipped reads 0 after a restore until the next wait
-    Field<&GameState::WaitSkippedBy>("WaitSkippedBy", FieldRole::Transient),
-    Field<&GameState::WaitSkippedByData>("WaitSkippedByData", FieldRole::Transient),
+    // how the last blocking wait ended (SetWaitSkipResult; Game.BlockingWaitSkipped), set to 0 at the start of every wait
+    Field<&GameState::WaitSkippedBy>("WaitSkippedBy"),
+    Field<&GameState::WaitSkippedByData>("WaitSkippedByData"),
     Field<&GameState::MouseBounds>("MouseBounds"),
     Field<&GameState::FadeEffect>("FadeEffect"),
     Field<&GameState::AudioMasterVolume>("AudioMasterVolume"),
@@ -212,9 +211,9 @@ constexpr FieldRow<GameState> kGameStateFields[] = {
     Field<&GameState::StandardGuiTextHeight>("StandardGuiTextHeight", FieldRole::Derived),
     Field<&GameState::WaitSkipType>("WaitSkipType"),
     Field<&GameState::SwapPortraitLastCharacter>("SwapPortraitLastCharacter"),
-    // the speech portrait's side: the character that spoke before the last one (_displayspeech); a room change sets
-    // it to the initializer (-1) too (unload_old_room)
-    Field<&GameState::SwapPortraitLastLastCharacter>("SwapPortraitLastLastCharacter", FieldRole::Transient),
+    // the speech portrait's side: the character that spoke before the last one (_displayspeech), saved with the last
+    // one; a room change sets both to -1 (unload_old_room)
+    Field<&GameState::SwapPortraitLastLastCharacter>("SwapPortraitLastLastCharacter"),
     Field<&GameState::ConversationDepth>("ConversationDepth"),
     Field<&GameState::ScreenTint>("ScreenTint"),
     Field<&GameState::ParsedWords>("ParsedWords"),
@@ -231,10 +230,12 @@ constexpr FieldRow<GameState> kGameStateFields[] = {
     Field<&GameState::AmbientTintLight>("AmbientTintLight"),
     Field<&GameState::IsAmbientTintEnabled>("IsAmbientTintEnabled"),
     Field<&GameState::SkipUntilCharacterStops>("SkipUntilCharacterStops"),
-    // the location under the mouse (GetLocationName) and the one Mouse.SaveCursorUntilItLeaves saved the cursor at
-    // (UpdateSavedCursorOverLocation); a save does not hold them (the legacy format has zeroes there)
+    // the location under the mouse (GetLocationName), which the update finds again from the mouse at every frame; a
+    // save does not hold it (the legacy format has a zero there)
     Field<&GameState::LastNamedLocation>("LastNamedLocation", FieldRole::Transient),
-    Field<&GameState::LocationNameSaveCursor>("LocationNameSaveCursor", FieldRole::Transient),
+    // the location Mouse.SaveCursorUntilItLeaves saved the cursor at (UpdateSavedCursorOverLocation), which gives the
+    // two below their meaning: the cursor goes back to them when the mouse leaves it (the legacy format has a zero there)
+    Field<&GameState::LocationNameSaveCursor>("LocationNameSaveCursor"),
     Field<&GameState::RestoreCursorModeTo>("RestoreCursorModeTo"),
     Field<&GameState::RestoreCursorImageTo>("RestoreCursorImageTo"),
     Field<&GameState::CrossfadingOutChannel>("CrossfadingOutChannel"),
@@ -536,7 +537,7 @@ void GameState::ReadFromSavegame(Stream *in, GameDataVersion /*data_ver*/, GameS
     SpeechPortraitY = in->ReadInt32();
     SpeechDisplayPostTimeMs = in->ReadInt32();
     DialogOptionsHighlightColor = in->ReadInt32();
-    RandomSeed = in->ReadInt32();     // random seed
+    in->ReadInt32();                  // the random seed, which a restore does not apply
     PlayerRegionID = in->ReadInt32(); // player's current region
     CheckInteractionOnly = in->ReadInt32();
     room.BgFrame = in->ReadInt32();
@@ -630,8 +631,8 @@ void GameState::ReadFromSavegame(Stream *in, GameDataVersion /*data_ver*/, GameS
     }
     in->ReadInt32(); // [DEPRECATED]
     SkipUntilCharacterStops = in->ReadInt32();
-    in->ReadInt32(); // was LastNamedLocation, should not serialize
-    in->ReadInt32(); // was LocationNameSaveCursor, should not serialize
+    in->ReadInt32(); // LastNamedLocation's place: the legacy writer put a zero there
+    in->ReadInt32(); // LocationNameSaveCursor's place: the same
     RestoreCursorModeTo = in->ReadInt32();
     RestoreCursorImageTo = in->ReadInt32();
     in->ReadInt16(); // legacy music queue

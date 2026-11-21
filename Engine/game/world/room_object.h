@@ -47,8 +47,9 @@ struct RoomObjectState : public GraphicState, public ViewAnimState, public MoveS
 {
     static constexpr uint16_t NoView = UINT16_MAX;
 
-    // The offsets of the view frame the object last animated to, set while the object animates (update_object_scale)
-    // and kept after; a save does not hold them
+    // The offsets of the view frame that the object shows, 0 while it shows a plain sprite (View is NoView) or a frame
+    // that the game's views do not have; computed at every update (update_object_scale) from View, Loop and Frame, which
+    // a save holds, so a save does not hold them
     int FrameOffsetX = 0, FrameOffsetY = 0;
     uint16_t View = NoView; // only used to track animation - 'Sprite' holds the current sprite
 

@@ -1595,10 +1595,20 @@ void update_object_scale(Game &game, Room &room, int obj_id)
     room_obj.Zoom = zoom;
     room_obj.SpriteWidth = game.SpriteInfos[room_obj.Sprite].Width;
     room_obj.SpriteHeight = game.SpriteInfos[room_obj.Sprite].Height;
-    if (room_obj.is_animating())
+    // The offset of the view frame that the object shows, animating or not, as a character's; none for a plain sprite
+    // (Object.Graphic sets NoView). A restored object's view, loop and frame are the save's, which the game's views may
+    // not have after a patch: no offset then, rather than a read past the views.
+    room_obj.FrameOffsetX = 0;
+    room_obj.FrameOffsetY = 0;
+    if (room_obj.View != RoomObject::NoView && room_obj.View < game.Views.size())
     {
-        room_obj.FrameOffsetX = game.Views[room_obj.View].Loops[room_obj.Loop].Frames[room_obj.Frame].OffsetX;
-        room_obj.FrameOffsetY = game.Views[room_obj.View].Loops[room_obj.Loop].Frames[room_obj.Frame].OffsetY;
+        const View &view = game.Views[room_obj.View];
+        if (room_obj.Loop < view.LoopCount && room_obj.Frame < view.Loops[room_obj.Loop].FrameCount)
+        {
+            const ViewFrame &frame = view.Loops[room_obj.Loop].Frames[room_obj.Frame];
+            room_obj.FrameOffsetX = frame.OffsetX;
+            room_obj.FrameOffsetY = frame.OffsetY;
+        }
     }
     room_obj.Width = scale_width;
     room_obj.Height = scale_height;

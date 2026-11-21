@@ -217,13 +217,12 @@ struct GameState
     int SpeechDisplayPostTimeMs = 0;     // keep speech text/portrait on screen after text/voice has finished playing;
                                          // no speech animation is supposed to be played at this time
     int DialogOptionsHighlightColor = 0; // The colour used for highlighted (hovered over) text in dialog options
-    long RandomSeed = 0;                 // random seed
     int PlayerRegionID = 0;              // player's current region
     int CheckInteractionOnly = 0;
     int BgAnimWait = 0;
     short WaitCounter = 0;     // script: Game.BlockingWaitCounter
-    char WaitSkippedBy = 0;    // tells how last blocking wait was skipped [not serialized]
-    int WaitSkippedByData = 0; // extended data telling how last blocking wait was skipped [not serialized]
+    char WaitSkippedBy = 0;    // tells how last blocking wait was skipped
+    int WaitSkippedByData = 0; // extended data telling how last blocking wait was skipped
     Rect MouseBounds;          // mouse cursor bounds
     int FadeEffect = 0;
     int AudioMasterVolume = 100; // in 0-100
