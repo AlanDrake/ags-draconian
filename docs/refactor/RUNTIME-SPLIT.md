@@ -748,6 +748,35 @@ property lists (a record's read has one error state).
 - **The loop counter** is given to `SavegameBlocks::WriteAll` by its caller: the game ring does not include
   `main/game_run.h`. It is the process's value kept in a save; a member of a context would end the parameter.
 
+**As built** (step 2, 2026-11-21; LOG.md "5.12 step 2"):
+
+- **One function starts the game a save is read into**, `StartGameToReadInto` (`StartGame`, then
+  `ClearForRestore`): `ReadSaveIntoGame` calls it for the restore's game and `StartSaveBaseline` for the game a
+  save is compared with, so what the writer leaves out is what the reader's game has. The baseline is the
+  current game only while it starts (a `CurrentGameScope` around that call); the writer reads the running game
+  as the current one and the baseline through a pointer (`WriteAll`'s `baseline`), and `SaveGameState` ends it.
+  It is made only when the selection has a block with an entity list; if it cannot be started the save is
+  written whole, with a warning.
+- **An entity's record types are stated once**: `EntityRecords<CharacterDef, CharacterState>` and its like
+  (`savegame_blocks.cpp`) give the block's schema, write an object's record set, compare it with the baseline's
+  (`SavedFieldsEqual` of each type) and read it. A record type added to an entity cannot miss the comparison,
+  which would leave a played object out of the save.
+- **Whole objects**, by index: an object is left out when every record equals the baseline's; one that differs
+  in a field is written with all its records. Not left out: the "Game Info" and "Game State" records, cameras,
+  viewports, the playing channels, the record set after the audio types.
+- **An empty schema**: a block that writes no object of its list writes a schema of no type at the schema's
+  place, which a reader reads as any other (1.3% of the measured save).
+- **What a started game takes from elsewhere than the definition** in the six entity record types: nothing
+  from the configuration, the translation, the fonts or the debug flag (those reach `GameState` and the
+  options, written as before). The start computes a character's `ID`, `IdleTimeLeft`, `FullStepX`, `Loop` and
+  the player's starting inventory from the definition: a baseline has to be a started game, not the definition.
+- **The reader's steps for an object it reads** (`FinishRestoredCharacter`, `GiveDefinitionTexts`) hold for an
+  object left out from its start (`StartGameValues`, `StartFromDefinitions`).
+- **Floats** are compared with `==`: a field at -0.0 against a new game's 0.0 is equal and comes back as 0.0; a
+  NaN equals nothing, so its object is written.
+- **The buffers a restore writes for itself** pass no baseline: the suspended game's "Audio" block is read
+  back into the running game, not into a new one.
+
 ## 7. Shared parts
 
 The overlap, by meaning, from the field-by-field comparison:

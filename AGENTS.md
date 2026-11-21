@@ -259,6 +259,14 @@ through `game.Def()` (a function that reads it more than once, or once inside a 
   names, so a field the save lacks keeps the new game's value and one the engine dropped is read past. What a
   `Game`, a `Room`, a camera, a viewport or an audio channel holds outside a table goes through a small struct
   with a table (`SavedGameValues`, `SavedRoomValues`, `RestoredData::CameraData`...; `savegame_internal.h`).
+  **An entity list holds only the objects that differ from a new game's** (5.12 step 2, 2026-11-21):
+  `SaveGameState` starts a baseline game aside (`StartSaveBaseline`, by `StartGameToReadInto`, the function a
+  restore starts its game with) and the writer leaves out an object whose every record has `SavedFieldsEqual`
+  with the baseline's, whole objects only; the restore's game has it so from its start. An entity's record
+  types are stated once (`EntityRecords<CharacterDef, CharacterState>`, `savegame_blocks.cpp`), which gives the
+  schema, the write, the comparison and the read: a record type added to an entity goes there. What a new
+  game's entity gets at its start goes into `StartGame`: a value given anywhere else is missing in an object
+  that a save left out.
   The other blocks are **carried**: the legacy component's bytes at its last version, written and read by the
   functions in `savegame_components.cpp`, which is otherwise the **legacy reader** of files with upstream's
   signature (saves of 4.0 engines and of this fork before the change) and gains no field: a carried block is

@@ -3087,6 +3087,89 @@ safety net (a worktree at `e22f606f3`, beside the codec), the blocks (main tree,
   game is step 2's measurement); macOS, Android, iOS, the Linux builder image's GCC 8; the Xcode project (the
   build-list check only).
 
+### 5.12 step 2: a save holds only what differs from a new game
+
+*Definition:* PLAN.md 5.12 step 2: an object of an entity list whose saved fields equal a new game's is left
+out of the save; size and time on the corpus game against the old format. The design is RUNTIME-SPLIT.md 6a,
+"Only what differs from a new game".
+
+**Status (2026-11-21): done**, in two commits, "Common, Engine: a save holds only what differs from a new game
+(5.12)" and "Docs: 5.12 step 2, saves without the unchanged objects (5.12)"; not pushed. The supervisor (Fable 5.2 `high`) wrote the brief (`.compare/briefs/brief-512-step2.md`), reviewed the
+result and ran the verification and the timing; one Opus 5.5 subagent did the work in the main tree, in one
+batch with one build.
+
+- **The baseline** (`savegame.cpp`): `StartGameToReadInto` (`StartGame`, `ClearForRestore`) is the one function
+  that starts the game a save is read into; `ReadSaveIntoGame` and `StartSaveBaseline` call it.
+  `SaveGameState` starts a baseline when the selection has a block with an entity list
+  (`SavegameBlocks::HoldsEntityLists`, a column of the block table), gives it to `WriteAll` with the scope
+  closed and ends it. `WriteComponentsToBuffer` passes none.
+- **The writer** (`savegame_blocks.cpp`): `EntityRecords<Records...>` states an entity's record types once
+  (`CharacterRecords`, `InventoryRecords`, `DialogRecords`, `MouseCursorRecords`, `ViewRecords`,
+  `AudioTypeRecords`) and gives the schema's describe list, the write, the comparison and the read;
+  `ObjectsToWrite` lists the objects that differ from the baseline's (and any that the baseline's list lacks);
+  a block with no object writes an empty schema. Dialogs: the live dialogs are compared, the copy with the
+  blanked texts is written, as before. The format, `kSaveRev_Current` and `save_schema.txt` are unchanged: a
+  build of step 1 reads these saves.
+- **Where a save runs** (read in the code): `SaveGameSlot` and `SetRestartPoint` (queued inside a script, run
+  when the script stack is empty), the save dialog and the save key (outside a script), a plugin through
+  those script functions, and `validate_restored_save` calling `SaveGameSlot` (run as a post-script action
+  inside `EnterRestoredGame`, after the exchange). No script is on the stack and no game is aside at any of
+  them. A save runs where a restore cannot, in `game_start`; a game started aside does not depend on the
+  running game's room.
+- **Size**, the same state by the three engines, deflated as the engine writes: a private AGS 4 game's own
+  save in one room 26,244 (old format), 28,084 (step 1), **24,682** bytes (6.0% under the old format); the
+  fixture game's restart point 7,850, 10,332, 9,091 (a new game: no object in any list, and the names of the
+  "Game State" and "Audio" records are the fixed cost left). Per block of the first, stored bytes:
+
+  | Block | Old format | Step 1 | Step 2 | Objects written |
+  |---|---|---|---|---|
+  | Audio | 54 | 246 | 233 | 0 of 5 types |
+  | Characters | 403 | 975 | 885 | 5 of 8 |
+  | Dialogs | 15 | 88 | 14 | 0 of 0 |
+  | Inventory Items | 296 | 390 | 14 | 0 of 21 |
+  | Mouse Cursors | 71 | 137 | 14 | 0 of 10 |
+  | Views | 3,673 | 3,257 | 502 | 1 of 84 |
+  | All blocks | 20,336 | 22,432 | 19,003 | |
+
+  The empty schema is 333 of those bytes (25,015 without it, 1.3%; the brief's bar was 1%).
+- **Time**, the write of the game data alone (`SaveGameState` into memory; not the screenshot, not the file),
+  the same save, by three engines built with a local timer (`.compare/helpers/512/apply_timer.py` in worktrees
+  of `e22f606f3`, `b637b8f35` and the snapshot; `time_save.py`: five rounds, the engines in turn, 200 writes
+  each, nothing else running, MSVC Release):
+
+  | Engine | Bytes | Median of a write | Fastest |
+  |---|---|---|---|
+  | old format | 21,429 | 2.53 ms | 2.39 ms |
+  | step 1 | 23,342 | 2.50 ms | 2.36 ms |
+  | step 2 | 19,911 | 2.77 ms | 2.53 ms |
+
+  Step 2 costs 0.25 ms a save: the start of a whole game (the copies of every list and of the GUIs, the GUIs
+  rebuilt, every script object registered and then unregistered by `ClearForRestore`), of which the
+  comparison needs the entity lists and the characters' start values. Reported to the user with the
+  recommendation to accept it (a save is not a hot path; a lighter start would split the function that the
+  reader and the writer share). **Decided by the user** (2026-11-21): kept for now and logged for a later
+  review, which is PLAN.md L.4.
+- **Tests:** 1,426 (1,416 after step 1). `FieldTable.AlterFieldChangesOneRowAlone` (`AlterField`, new in
+  `field_table.h`: one row's field changed alone; `AlterInto`'s row body is shared, not copied); in
+  `savegame_test.cpp` a list with an empty schema read by the reader, and the selections that have entity
+  lists; in `game_entities_test.cpp` the fixture `SaveAgainstBaseline` with seven tests: without a baseline
+  every object is written; a new game saves no object and restores equal; an object changed in one record is
+  the one object saved, with all its records (a character by its definition and by its state, one object of
+  every other list, a view by one frame); **every saved row of every record type changed alone puts its
+  object in the save**; changed and unchanged objects come back, and save, restore, save gives the same
+  bytes; a dialog's texts (the definition's but the script's); a patched definition (an untouched character
+  takes it, a played one keeps its save whole).
+- **Verified** (the finished tree, 2026-11-21): `prepush.py --auto --base HEAD`: `format`, `helpers`, `layers`,
+  `build` with `ctest` (1,426 of 1,426), `tidy` (one finding in a test helper, fixed, then clean), `headers`,
+  `libcxx`, `emscripten`, `msbuild`; the auto-test game, 2414 of 2414 on Software, Direct3D 9, Direct3D 11 and
+  OpenGL; `ci/corpus/run.py`, 53 of 53 rooms; `restore_flow` and the three `compat_restore_*` cases in `ctest`.
+  WSL, once, at the end: `linux` (GCC 13, 1,426 of 1,426) and the sanitizers (ASan, UBSan and leaks on the
+  unit tests and the auto-test game: no finding in 8 logs; each save there starts and ends a game aside).
+- **Not verified:** a restore of a step 2 save in the private game (nothing in the run restores; `restore_flow`
+  restores its own); a save made in `game_start` or from `validate_restored_save` at run time (read in the
+  code); why one view of 84 differs from a new game's in the measured save (written, so restored as saved);
+  macOS, Android, iOS, the Linux builder image's GCC 8.
+
 ### 5.8 step 1: Common's save code into the engine
 
 *Definition:* PLAN.md 5.8 step 1: the `...Savegame` methods of six `Common/game` files go to
@@ -3499,5 +3582,9 @@ user kept it local and took the readings of a busy machine as good enough.
     readers of the entity lists wrote past the game's lists, the blocks read an extra object past;
   - the legacy data cannot be made again (the writers are deleted): `Engine/test/data/legacy_save` is what
     guards the legacy reader from now on, with the three whole saves.
+- 5.12 step 2 (2026-11-21): the 0.25 ms that the start of the compared game adds to a save is kept for now
+  and waits for a review (the user; PLAN.md L.4, with the numbers). Found and not fixed: `SaveGameState` returns nothing, so
+  `SaveGame` reports success when a block's writer failed (`WriteAll`'s error is dropped; so it was before the
+  new format). Not looked into: the one view of 84 that differs from a new game's in the measured save.
 - `Tools/test/directory_test.cpp`'s comment on the MSBuild googletest being older is out of date;
   `FetchGoogleTest.cmake` still pins 1.8.1 for GCC older than 5, which no builder uses.
