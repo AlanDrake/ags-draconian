@@ -733,6 +733,49 @@ TEST(FieldTable, AlterChangesTheFieldsOfOneRole)
               Lines(DiffFields(a, from_definition)));
 }
 
+// AlterField changes the field of one row and no other: a value row gives one line, a nested struct a line per field of
+// the role in it, a row of another role nothing; the rows changed one at a time give what AlterFields gives
+TEST(FieldTable, AlterFieldChangesOneRowAlone)
+{
+    const Sample a;
+    Sample by_rows;
+    for (const FieldRow<Sample> &row : Sample::Fields())
+    {
+        SCOPED_TRACE(row.Name);
+        Sample one;
+        AlterField(one, row);
+        const std::vector<String> lines = DiffFields(a, one);
+        const std::string name = row.Name;
+        if (row.Role != FieldRole::Saved || !row.Ops)
+        {
+            EXPECT_EQ("", Lines(lines));
+        }
+        else if (name == "Nested")
+        {
+            EXPECT_EQ("Nested.Count: 1 != 2\nNested.Ratio: 2 != 3\n", Lines(lines));
+        }
+        else
+        {
+            // a base's fields are named as the struct's own
+            ASSERT_EQ(1u, lines.size()) << Lines(lines);
+            EXPECT_EQ(0u, std::string(lines[0].GetCStr()).find(name == "Kind" ? std::string("Flow") : name));
+        }
+        AlterField(by_rows, row);
+    }
+    Sample whole;
+    AlterFields(whole);
+    EXPECT_EQ("", Lines(DiffFields(whole, by_rows)));
+
+    // with a role, the rows of that role, in a base and a member with a table too
+    const Entity e;
+    Entity room;
+    for (const FieldRow<Entity> &row : Entity::Fields())
+        AlterField(room, row, FieldRole::FromDefinition);
+    EXPECT_EQ("Room: 0 != 1\n"
+              "Shadow.Room: 0 != 1\n",
+              Lines(DiffFields(e, room)));
+}
+
 TEST(FieldTable, PrintsTheFieldsOfEveryRoleButOpaque)
 {
     Look look;

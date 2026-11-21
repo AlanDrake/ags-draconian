@@ -356,7 +356,7 @@ protected:
     {
         buf.clear();
         Stream out(std::make_unique<VectorStream>(buf, kStream_Write));
-        HSaveError err = SavegameBlocks::WriteAll(&out, cmp, false, 0u);
+        HSaveError err = SavegameBlocks::WriteAll(&out, cmp, false, 0u, nullptr);
         if (!err)
             error = err->FullMessage().GetCStr();
         return static_cast<bool>(err);

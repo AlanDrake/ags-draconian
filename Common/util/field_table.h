@@ -524,23 +524,33 @@ String PrintFields(const T &object)
     return text;
 }
 
+namespace FieldDetail
+{
+
+// Changes the field of one row as AlterInto changes it
+template <typename T>
+void AlterRow(T &object, const FieldRow<T> &row, FieldRole role, bool whole)
+{
+    if (!row.Ops || row.Role == FieldRole::Opaque)
+        return;
+    void *value = const_cast<void *>(row.Address(object));
+    const bool has_rows = row.Ops->Diff != nullptr;
+    // a value with rows of its own, as a saved row, has the roles of its own rows, unless the member that holds it is
+    // changed whole
+    if (!whole && has_rows && row.Role == FieldRole::Saved)
+        row.Ops->Alter(value, role, false);
+    // any other role covers the whole value
+    else if (whole || row.Role == role)
+        row.Ops->Alter(value, role, true);
+}
+
+} // namespace FieldDetail
+
 template <typename T>
 void FieldDetail::AlterInto(T &object, FieldRole role, bool whole)
 {
     for (const FieldRow<T> &row : T::Fields())
-    {
-        if (!row.Ops || row.Role == FieldRole::Opaque)
-            continue;
-        void *value = const_cast<void *>(row.Address(object));
-        const bool has_rows = row.Ops->Diff != nullptr;
-        // a value with rows of its own, as a saved row, has the roles of its own rows, unless the member that holds it
-        // is changed whole
-        if (!whole && has_rows && row.Role == FieldRole::Saved)
-            row.Ops->Alter(value, role, false);
-        // any other role covers the whole value
-        else if (whole || row.Role == role)
-            row.Ops->Alter(value, role, true);
-    }
+        AlterRow(object, row, role, whole);
 }
 
 // Changes every field of a role in an object to another value, for a test that checks a round trip: the saved fields,
@@ -552,6 +562,15 @@ template <typename T>
 void AlterFields(T &object, FieldRole role = FieldRole::Saved)
 {
     FieldDetail::AlterInto(object, role, false);
+}
+
+// Changes the field of one row of the object's table as AlterFields(object, role) changes it, and no other field: for a
+// test that changes the fields one at a time. A row whose member has rows of its own (a base, a struct with a table, a
+// list of such structs) is one field here: every field of the role in it changes.
+template <typename T>
+void AlterField(T &object, const FieldRow<T> &row, FieldRole role = FieldRole::Saved)
+{
+    FieldDetail::AlterRow(object, row, role, false);
 }
 
 namespace FieldDetail

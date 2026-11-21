@@ -29,7 +29,8 @@
 //   for dialogs each dialog's option count (what RestoredSaveInfo gives a script, and what the reader asserts against
 //   the game); the schema; the count of the objects written; each object as its index in the list and its record set.
 //   The reader takes any subset of the objects in any order: an object that a save does not hold keeps the game's
-//   state, which is a new game's (ReadSaveIntoGame).
+//   state, which is a new game's (ReadSaveIntoGame). The writer leaves out an object equal to a new game's when it is
+//   given one to compare with (WriteAll's baseline).
 //
 // The blocks of records read from memory: their data is read, inflated if it is deflated, into a buffer of the size
 // that the header gives, and the readers are given a VectorStream on it, which tells RecordInput how much is left.
@@ -38,6 +39,7 @@
 #include "game/save/savegame_blocks.h"
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cstdint>
 #include <cstring>
@@ -409,6 +411,9 @@ using DescribeFn = const void *(*)(RecordSchema &schema);
 struct WriteContext
 {
     uint32_t LoopCounter = 0u; // the engine's (main/game_run.cpp)
+    // The game whose objects of the entity lists the current game's are compared with (SavegameBlocks::WriteAll); null:
+    // every object is written
+    const Game *Baseline = nullptr;
 };
 
 // The error of a block whose records cannot be read
@@ -541,6 +546,99 @@ const void *Describe(RecordSchema &schema)
 {
     AddRecordType<T>(schema);
     return T::Fields().Rows;
+}
+
+// The record types of an object of an entity list, stated once per list (CharacterRecords and the others below): the
+// block's schema is described from them (DescribeWith), an object's record set is written from them (WriteSet), the
+// object is compared with the baseline's by them (SavedEqual) and read by them (Read). A record type added to an object
+// goes here, and so into the comparison too: a type that the comparison missed would leave a played object out of the
+// save, and its state would be lost without a word.
+template <typename... Records>
+struct EntityRecords
+{
+    // The functions that add the record types to a block's schema, followed by the block's other ones
+    template <typename... More>
+    static constexpr std::array<DescribeFn, sizeof...(Records) + sizeof...(More)> DescribeWith(More... more)
+    {
+        return {{&Describe<Records>..., more...}};
+    }
+
+    // Writes an object's record set: a record of each type
+    template <typename Object>
+    static void WriteSet(const Object &object, const RecordSchema &schema, RecordOutput &rec)
+    {
+        rec.WriteCount(sizeof...(Records));
+        (WriteSetRecord<Records>(object, schema, rec), ...);
+    }
+
+    // Tells whether two objects' record sets are written alike (SavedFieldsEqual of each type). Floats are compared with
+    // ==: a field at -0.0 against the baseline's 0.0 counts as equal, and the object, left out, comes back with 0.0; a
+    // NaN equals nothing, so its object is always written.
+    template <typename Object>
+    static bool SavedEqual(const Object &a, const Object &b)
+    {
+        return (SavedFieldsEqual<Records>(a, b) && ...);
+    }
+
+    // Reads a record of an object's record set into the object if its type is one of these (ReadRecordSet)
+    template <typename Object>
+    static bool Read(Object &object, RecordInput &in, const RecordType &type)
+    {
+        return (ReadIfType<Records>(object, in, type) || ...);
+    }
+};
+
+// Whether a block that holds nothing but an entity list writes an empty schema (no record type) in the place of its
+// schema when it writes no object of the list: its reader then has no record to read, and reads an empty schema as any
+// other (RecordSchema::Read). Kept for what it saves (PLAN.md 5.12 step 2, measured on a save of a game in play).
+const bool kEmptySchemaWithoutObjects = true;
+
+// The list of the baseline game that a block compares the current game's list with; null without a baseline
+template <typename List>
+const List *BaselineList(const WriteContext &context, List Game::*list)
+{
+    return context.Baseline ? &(context.Baseline->*list) : nullptr;
+}
+
+// The indices of the objects of an entity list that a block writes, of the first count: every one without a baseline;
+// with one, those whose record sets differ from that of the baseline's object of the same index (Records::SavedEqual),
+// and any that the baseline's list does not have. Whole objects only: an object that differs in one field is written
+// with all its records, so that a restore gives it the saved state whole, never a mix of the save and the definition.
+template <typename Records, typename Object>
+std::vector<size_t> ObjectsToWrite(const std::vector<Object> &objects, size_t count,
+                                   const std::vector<Object> *baseline)
+{
+    std::vector<size_t> written;
+    written.reserve(count);
+    for (size_t i = 0; i < count; ++i)
+    {
+        if (!baseline || i >= baseline->size() || !Records::SavedEqual(objects[i], (*baseline)[i]))
+            written.push_back(i);
+    }
+    return written;
+}
+
+// Writes the schema of a block that holds nothing but an entity list, at its place in the layout: an empty one when the
+// block writes no object and kEmptySchemaWithoutObjects is set
+void WriteListSchema(const RecordSchema &schema, Stream *out, const std::vector<size_t> &written)
+{
+    if (written.empty() && kEmptySchemaWithoutObjects)
+        RecordSchema().Write(out);
+    else
+        schema.Write(out);
+}
+
+// Writes the objects of an entity list that the block writes (ObjectsToWrite), after its length, counts and schema: their
+// count, then each object's index and its record set (write(index))
+template <typename WriteFn>
+void WriteListObjects(RecordOutput &rec, const std::vector<size_t> &written, WriteFn write)
+{
+    rec.WriteCount(written.size());
+    for (size_t i : written)
+    {
+        rec.WriteInt(static_cast<int64_t>(i));
+        write(i);
+    }
 }
 
 // The game state's rows that the "Audio" block holds, and those that the "GUI" block holds; the "Game State" block holds
@@ -828,22 +926,21 @@ ChannelInfo TakeChannelInfo(SoundClip &playback)
     return chan;
 }
 
-const DescribeFn kAudioTypes[] = {&Describe<AudioClipTypeDef>, &DescribeAudioVolumesPart,
-                                  &Describe<SavedAudioChannelCounts>, &Describe<ChannelInfo>};
+using AudioTypeRecords = EntityRecords<AudioClipTypeDef>;
+constexpr auto kAudioTypes = AudioTypeRecords::DescribeWith(&DescribeAudioVolumesPart,
+                                                            &Describe<SavedAudioChannelCounts>, &Describe<ChannelInfo>);
 
-void WriteAudioBlock(const RecordSchema &schema, Stream *out, const WriteContext & /*context*/)
+// The audio types are an entity list, whose objects equal to the baseline's are left out; the record sets after them
+// and the channels are written whole: the block's schema serves them all
+void WriteAudioBlock(const RecordSchema &schema, Stream *out, const WriteContext &context)
 {
     Game &game = Game::Current();
+    const std::vector<size_t> written = ObjectsToWrite<AudioTypeRecords>(
+        game.AudioClipTypes, game.AudioClipTypes.size(), BaselineList(context, &Game::AudioClipTypes));
     RecordOutput rec(out);
     rec.WriteInt(static_cast<int64_t>(game.AudioClipTypes.size()));
     schema.Write(out);
-    rec.WriteCount(game.AudioClipTypes.size());
-    for (size_t i = 0; i < game.AudioClipTypes.size(); ++i)
-    {
-        rec.WriteInt(static_cast<int64_t>(i));
-        rec.WriteCount(1);
-        WriteSetRecord<AudioClipTypeDef>(game.AudioClipTypes[i], schema, rec);
-    }
+    WriteListObjects(rec, written, [&](size_t i) { AudioTypeRecords::WriteSet(game.AudioClipTypes[i], schema, rec); });
     SavedAudioChannelCounts counts;
     counts.TotalChannels = TOTAL_AUDIO_CHANNELS;
     counts.GameChannels = game.GameChannelCount;
@@ -873,7 +970,7 @@ HSaveError ReadAudioTypesAndCounts(RecordInput &rec, uint32_t type_count, bool p
     HSaveError err;
     ReadListObjects(
         rec, type_count, prescan ? size_t(0) : game.AudioClipTypes.size(), [&](size_t i, const RecordType &type)
-        { return ReadIfType<AudioClipTypeDef>(game.AudioClipTypes[i], rec, type); }, &NoFinish);
+        { return AudioTypeRecords::Read(game.AudioClipTypes[i], rec, type); }, &NoFinish);
     // The default volumes: one per audio type of the game. A record replaces the whole list; the game keeps its length
     // and takes the saved volumes of the types that both have, as the legacy reader did.
     std::vector<int> volumes = game.Play.DefaultAudioTypeVolumes;
@@ -959,19 +1056,6 @@ HSaveError PrescanAudioBlock(Stream *in, SaveRevision /*revision*/, const Preser
 //
 //-----------------------------------------------------------------------------
 
-// Writes the objects of an entity list, all of them (the length, and for views and dialogs their counts, are written
-// before the schema by the block): the count, then each object's index and its record set (write(index))
-template <typename WriteFn>
-void WriteListObjects(RecordOutput &rec, size_t count, WriteFn write)
-{
-    rec.WriteCount(count);
-    for (size_t i = 0; i < count; ++i)
-    {
-        rec.WriteInt(static_cast<int64_t>(i));
-        write(i);
-    }
-}
-
 // Reads the length of an entity list and asserts it against the game's (AssertGameContent)
 HSaveError ReadListLength(RecordInput &rec, uint32_t game_count, const char *content_name, RestoredData &r_data,
                           uint32_t &record_count, uint32_t &saved_count)
@@ -985,26 +1069,25 @@ HSaveError ReadListLength(RecordInput &rec, uint32_t game_count, const char *con
     return HSaveError::None();
 }
 
-const DescribeFn kCharacterTypes[] = {&Describe<CharacterDef>, &Describe<CharacterState>};
+using CharacterRecords = EntityRecords<CharacterDef, CharacterState>;
+constexpr auto kCharacterTypes = CharacterRecords::DescribeWith();
 
-void WriteCharactersBlock(const RecordSchema &schema, Stream *out, const WriteContext & /*context*/)
+void WriteCharactersBlock(const RecordSchema &schema, Stream *out, const WriteContext &context)
 {
     Game &game = Game::Current();
     const int count = game.Def().CharacterCount;
+    const std::vector<size_t> written = ObjectsToWrite<CharacterRecords>(game.Characters, static_cast<size_t>(count),
+                                                                         BaselineList(context, &Game::Characters));
     RecordOutput rec(out);
     rec.WriteInt(count);
-    schema.Write(out);
-    WriteListObjects(rec, static_cast<size_t>(count),
-                     [&](size_t i)
-                     {
-                         rec.WriteCount(2);
-                         WriteSetRecord<CharacterDef>(game.Characters[i], schema, rec);
-                         WriteSetRecord<CharacterState>(game.Characters[i], schema, rec);
-                     });
+    WriteListSchema(schema, out, written);
+    WriteListObjects(rec, written, [&](size_t i) { CharacterRecords::WriteSet(game.Characters[i], schema, rec); });
 }
 
 // What a restored character needs besides its fields, as the legacy reader does it (Character::ReadFromSavegame): the
-// fields derived from the view lock computed again, and no more inventory than the engine keeps, which no row says
+// fields derived from the view lock computed again, and no more inventory than the engine keeps, which no row says. A
+// character that the save does not hold has both from the start (StartGameValues: UpdateEffectiveValues, and the
+// inventory list of FillInventoryLists, which stops at MAX_CHAR_INVENTORY).
 void FinishRestoredCharacter(Character &ch)
 {
     if (ch.Inventory.size() > MAX_CHAR_INVENTORY)
@@ -1027,11 +1110,7 @@ HSaveError ReadCharactersBlock(Stream *in, SaveRevision /*revision*/, const Pres
         return SchemaError();
     ReadListObjects(
         rec, saved_count, game.Characters.size(),
-        [&](size_t i, const RecordType &type)
-        {
-            return ReadIfType<CharacterDef>(game.Characters[i], rec, type) ||
-                   ReadIfType<CharacterState>(game.Characters[i], rec, type);
-        },
+        [&](size_t i, const RecordType &type) { return CharacterRecords::Read(game.Characters[i], rec, type); },
         [&](size_t i) { FinishRestoredCharacter(game.Characters[i]); });
     return rec.Ok() ? HSaveError::None() : RecordError(rec);
 }
@@ -1046,22 +1125,19 @@ HSaveError PrescanCharactersBlock(Stream *in, SaveRevision /*revision*/, const P
                           saved_count);
 }
 
-const DescribeFn kInventoryTypes[] = {&Describe<InventoryItemDef>, &Describe<InventoryItemState>};
+using InventoryRecords = EntityRecords<InventoryItemDef, InventoryItemState>;
+constexpr auto kInventoryTypes = InventoryRecords::DescribeWith();
 
-void WriteInventoryBlock(const RecordSchema &schema, Stream *out, const WriteContext & /*context*/)
+void WriteInventoryBlock(const RecordSchema &schema, Stream *out, const WriteContext &context)
 {
     Game &game = Game::Current();
     const int count = game.Def().InventoryItemCount;
+    const std::vector<size_t> written = ObjectsToWrite<InventoryRecords>(
+        game.InventoryItems, static_cast<size_t>(count), BaselineList(context, &Game::InventoryItems));
     RecordOutput rec(out);
     rec.WriteInt(count);
-    schema.Write(out);
-    WriteListObjects(rec, static_cast<size_t>(count),
-                     [&](size_t i)
-                     {
-                         rec.WriteCount(2);
-                         WriteSetRecord<InventoryItemDef>(game.InventoryItems[i], schema, rec);
-                         WriteSetRecord<InventoryItemState>(game.InventoryItems[i], schema, rec);
-                     });
+    WriteListSchema(schema, out, written);
+    WriteListObjects(rec, written, [&](size_t i) { InventoryRecords::WriteSet(game.InventoryItems[i], schema, rec); });
 }
 
 HSaveError ReadInventoryBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
@@ -1078,13 +1154,8 @@ HSaveError ReadInventoryBlock(Stream *in, SaveRevision /*revision*/, const Prese
     if (!schema.Read(in))
         return SchemaError();
     ReadListObjects(
-        rec, saved_count, game.InventoryItems.size(),
-        [&](size_t i, const RecordType &type)
-        {
-            return ReadIfType<InventoryItemDef>(game.InventoryItems[i], rec, type) ||
-                   ReadIfType<InventoryItemState>(game.InventoryItems[i], rec, type);
-        },
-        &NoFinish);
+        rec, saved_count, game.InventoryItems.size(), [&](size_t i, const RecordType &type)
+        { return InventoryRecords::Read(game.InventoryItems[i], rec, type); }, &NoFinish);
     return rec.Ok() ? HSaveError::None() : RecordError(rec);
 }
 
@@ -1098,38 +1169,45 @@ HSaveError PrescanInventoryBlock(Stream *in, SaveRevision /*revision*/, const Pr
                           r_data.DataCounts.InventoryItems, saved_count);
 }
 
-const DescribeFn kDialogTypes[] = {&Describe<DialogDef>, &Describe<DialogState>};
+using DialogRecords = EntityRecords<DialogDef, DialogState>;
+constexpr auto kDialogTypes = DialogRecords::DescribeWith();
 
-void WriteDialogsBlock(const RecordSchema &schema, Stream *out, const WriteContext & /*context*/)
+void WriteDialogsBlock(const RecordSchema &schema, Stream *out, const WriteContext &context)
 {
     Game &game = Game::Current();
     const int count = game.Def().DialogCount;
+    // The live dialogs are compared, with their texts as they are, and a copy with blanked texts is written (below). The
+    // two agree: an option without DFLG_TEXTSET has the definition's text in the current game and in the baseline alike
+    // (Dialog.SetOptionText sets the flag whenever the text differs from the definition's), so its text tells the two
+    // dialogs apart only along with the flag; and the reader gives such an option of a written dialog the definition's
+    // text (GiveDefinitionTexts), which a dialog left out has from the start.
+    const std::vector<size_t> written =
+        ObjectsToWrite<DialogRecords>(game.Dialogs, static_cast<size_t>(count), BaselineList(context, &Game::Dialogs));
     RecordOutput rec(out);
     rec.WriteInt(count);
     for (int i = 0; i < count; ++i)
         rec.WriteInt(static_cast<int64_t>(game.Dialogs[i].Options.size()));
-    schema.Write(out);
-    WriteListObjects(rec, static_cast<size_t>(count),
+    WriteListSchema(schema, out, written);
+    WriteListObjects(rec, written,
                      [&](size_t i)
                      {
                          // A save holds an option's text only while a script has changed it (DFLG_TEXTSET,
                          // Dialog.SetOptionText): the others are blanked in the copy written, and the reader gives them
                          // the definition's (GiveDefinitionTexts). A row cannot say "saved under a flag".
-                         DialogDef def = game.Dialogs[i];
-                         for (DialogOptionDef &opt : def.Options)
+                         Dialog dialog = game.Dialogs[i];
+                         for (DialogOption &opt : dialog.Options)
                          {
                              if ((opt.Flags & DFLG_TEXTSET) == 0)
                                  opt.Text = String();
                          }
-                         rec.WriteCount(2);
-                         WriteSetRecord(def, schema, rec);
-                         WriteSetRecord<DialogState>(game.Dialogs[i], schema, rec);
+                         DialogRecords::WriteSet(dialog, schema, rec);
                      });
 }
 
 // Gives the options of a restored dialog that the save holds and whose text no script changed (no DFLG_TEXTSET) their
 // definition's text: the save holds none for them (WriteDialogsBlock). An option that the definition does not have
-// gets an empty text, as from the legacy reader.
+// gets an empty text, as from the legacy reader. A dialog that the save does not hold has the definition's texts from
+// the start (StartFromDefinitions).
 void GiveDefinitionTexts(Dialog &dialog, const DialogDef *def, size_t saved_options)
 {
     for (size_t o = 0; o < std::min(saved_options, dialog.Options.size()); ++o)
@@ -1175,11 +1253,7 @@ HSaveError ReadDialogsBlock(Stream *in, SaveRevision /*revision*/, const Preserv
         return SchemaError();
     ReadListObjects(
         rec, saved_count, game.Dialogs.size(),
-        [&](size_t i, const RecordType &type)
-        {
-            return ReadIfType<DialogDef>(game.Dialogs[i], rec, type) ||
-                   ReadIfType<DialogState>(game.Dialogs[i], rec, type);
-        },
+        [&](size_t i, const RecordType &type) { return DialogRecords::Read(game.Dialogs[i], rec, type); },
         [&](size_t i)
         {
             const DialogDef *def = i < game_def.Dialogs.size() ? &game_def.Dialogs[i] : nullptr;
@@ -1197,21 +1271,19 @@ HSaveError PrescanDialogsBlock(Stream *in, SaveRevision /*revision*/, const Pres
     return ReadDialogCounts(rec, r_data, saved_count);
 }
 
-const DescribeFn kMouseCursorTypes[] = {&Describe<MouseCursorDef>};
+using MouseCursorRecords = EntityRecords<MouseCursorDef>;
+constexpr auto kMouseCursorTypes = MouseCursorRecords::DescribeWith();
 
-void WriteMouseCursorsBlock(const RecordSchema &schema, Stream *out, const WriteContext & /*context*/)
+void WriteMouseCursorsBlock(const RecordSchema &schema, Stream *out, const WriteContext &context)
 {
     Game &game = Game::Current();
     const int count = game.Def().MouseCursorCount;
+    const std::vector<size_t> written = ObjectsToWrite<MouseCursorRecords>(
+        game.MouseCursors, static_cast<size_t>(count), BaselineList(context, &Game::MouseCursors));
     RecordOutput rec(out);
     rec.WriteInt(count);
-    schema.Write(out);
-    WriteListObjects(rec, static_cast<size_t>(count),
-                     [&](size_t i)
-                     {
-                         rec.WriteCount(1);
-                         WriteSetRecord<MouseCursorDef>(game.MouseCursors[i], schema, rec);
-                     });
+    WriteListSchema(schema, out, written);
+    WriteListObjects(rec, written, [&](size_t i) { MouseCursorRecords::WriteSet(game.MouseCursors[i], schema, rec); });
 }
 
 HSaveError ReadMouseCursorsBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
@@ -1229,7 +1301,7 @@ HSaveError ReadMouseCursorsBlock(Stream *in, SaveRevision /*revision*/, const Pr
         return SchemaError();
     ReadListObjects(
         rec, saved_count, game.MouseCursors.size(), [&](size_t i, const RecordType &type)
-        { return ReadIfType<MouseCursorDef>(game.MouseCursors[i], rec, type); }, &NoFinish);
+        { return MouseCursorRecords::Read(game.MouseCursors[i], rec, type); }, &NoFinish);
     return rec.Ok() ? HSaveError::None() : RecordError(rec);
 }
 
@@ -1243,12 +1315,15 @@ HSaveError PrescanMouseCursorsBlock(Stream *in, SaveRevision /*revision*/, const
                           r_data.DataCounts.Cursors, saved_count);
 }
 
-const DescribeFn kViewTypes[] = {&Describe<ViewDef>};
+using ViewRecords = EntityRecords<ViewDef>;
+constexpr auto kViewTypes = ViewRecords::DescribeWith();
 
-void WriteViewsBlock(const RecordSchema &schema, Stream *out, const WriteContext & /*context*/)
+void WriteViewsBlock(const RecordSchema &schema, Stream *out, const WriteContext &context)
 {
     Game &game = Game::Current();
     const int count = game.Def().ViewCount;
+    const std::vector<size_t> written =
+        ObjectsToWrite<ViewRecords>(game.Views, static_cast<size_t>(count), BaselineList(context, &Game::Views));
     RecordOutput rec(out);
     rec.WriteInt(count);
     for (int view = 0; view < count; ++view)
@@ -1257,13 +1332,8 @@ void WriteViewsBlock(const RecordSchema &schema, Stream *out, const WriteContext
         for (int loop = 0; loop < game.Views[view].LoopCount; ++loop)
             rec.WriteInt(game.Views[view].Loops[loop].FrameCount);
     }
-    schema.Write(out);
-    WriteListObjects(rec, static_cast<size_t>(count),
-                     [&](size_t i)
-                     {
-                         rec.WriteCount(1);
-                         WriteSetRecord<ViewDef>(game.Views[i], schema, rec);
-                     });
+    WriteListSchema(schema, out, written);
+    WriteListObjects(rec, written, [&](size_t i) { ViewRecords::WriteSet(game.Views[i], schema, rec); });
 }
 
 // Reads the views' length and their loops' and frames' counts, asserting them against the game's
@@ -1312,7 +1382,7 @@ HSaveError ReadViewsBlock(Stream *in, SaveRevision /*revision*/, const Preserved
         return SchemaError();
     ReadListObjects(
         rec, saved_count, game.Views.size(),
-        [&](size_t i, const RecordType &type) { return ReadIfType<ViewDef>(game.Views[i], rec, type); }, &NoFinish);
+        [&](size_t i, const RecordType &type) { return ViewRecords::Read(game.Views[i], rec, type); }, &NoFinish);
     return rec.Ok() ? HSaveError::None() : RecordError(rec);
 }
 
@@ -1342,6 +1412,8 @@ struct BlockHandler
     // A block of records: the functions that add its record types to its schema, in order (none for a carried block)
     const DescribeFn *Types;
     size_t TypeCount;
+    // Whether it holds an entity list, whose objects equal to the baseline's the writer leaves out (EntityRecords)
+    bool HoldsEntityList;
     // Writes the block's data: its schema (given, as Types describe it) at its place in the layout, and its values
     void (*Write)(const RecordSchema &schema, Stream *out, const WriteContext &context);
     // Read the block's data, which the stream holds whole (a VectorStream); Prescan is null for a block that a prescan
@@ -1354,38 +1426,40 @@ struct BlockHandler
 // they point to, the scripts' data before them, the move lists after the characters and the room. The names, the order
 // and the selection flags are the legacy components'.
 const BlockHandler kBlocks[] = {
-    {"Game Info", kSaveCmp_GameState, kGameInfoTypes, std::size(kGameInfoTypes), WriteGameInfoBlock, ReadGameInfoBlock,
-     ReadGameInfoBlock},
-    {"Game State", kSaveCmp_GameState, kGameStateTypes, std::size(kGameStateTypes), WriteGameStateBlock,
+    {"Game Info", kSaveCmp_GameState, kGameInfoTypes, std::size(kGameInfoTypes), false, WriteGameInfoBlock,
+     ReadGameInfoBlock, ReadGameInfoBlock},
+    {"Game State", kSaveCmp_GameState, kGameStateTypes, std::size(kGameStateTypes), false, WriteGameStateBlock,
      ReadGameStateBlock, nullptr},
-    {"Audio", kSaveCmp_Audio, kAudioTypes, std::size(kAudioTypes), WriteAudioBlock, ReadAudioBlock, PrescanAudioBlock},
-    {"Characters", kSaveCmp_Characters, kCharacterTypes, std::size(kCharacterTypes), WriteCharactersBlock,
+    {"Audio", kSaveCmp_Audio, kAudioTypes.data(), kAudioTypes.size(), true, WriteAudioBlock, ReadAudioBlock,
+     PrescanAudioBlock},
+    {"Characters", kSaveCmp_Characters, kCharacterTypes.data(), kCharacterTypes.size(), true, WriteCharactersBlock,
      ReadCharactersBlock, PrescanCharactersBlock},
-    {"Dialogs", kSaveCmp_Dialogs, kDialogTypes, std::size(kDialogTypes), WriteDialogsBlock, ReadDialogsBlock,
+    {"Dialogs", kSaveCmp_Dialogs, kDialogTypes.data(), kDialogTypes.size(), true, WriteDialogsBlock, ReadDialogsBlock,
      PrescanDialogsBlock},
-    {"GUI", kSaveCmp_GUI, nullptr, 0, nullptr, nullptr, nullptr},
-    {"Inventory Items", kSaveCmp_InvItems, kInventoryTypes, std::size(kInventoryTypes), WriteInventoryBlock,
+    {"GUI", kSaveCmp_GUI, nullptr, 0, false, nullptr, nullptr, nullptr},
+    {"Inventory Items", kSaveCmp_InvItems, kInventoryTypes.data(), kInventoryTypes.size(), true, WriteInventoryBlock,
      ReadInventoryBlock, PrescanInventoryBlock},
-    {"Mouse Cursors", kSaveCmp_Cursors, kMouseCursorTypes, std::size(kMouseCursorTypes), WriteMouseCursorsBlock,
-     ReadMouseCursorsBlock, PrescanMouseCursorsBlock},
-    {"Views", kSaveCmp_Views, kViewTypes, std::size(kViewTypes), WriteViewsBlock, ReadViewsBlock, PrescanViewsBlock},
-    {"Dynamic Sprites", kSaveCmp_DynamicSprites, nullptr, 0, nullptr, nullptr, nullptr},
+    {"Mouse Cursors", kSaveCmp_Cursors, kMouseCursorTypes.data(), kMouseCursorTypes.size(), true,
+     WriteMouseCursorsBlock, ReadMouseCursorsBlock, PrescanMouseCursorsBlock},
+    {"Views", kSaveCmp_Views, kViewTypes.data(), kViewTypes.size(), true, WriteViewsBlock, ReadViewsBlock,
+     PrescanViewsBlock},
+    {"Dynamic Sprites", kSaveCmp_DynamicSprites, nullptr, 0, false, nullptr, nullptr, nullptr},
     // the alternate "Dynamic Sprites", which holds only the sprites that objects own, for a selection without them
-    {"Dynamic Sprites", kSaveCmp_ObjectSprites, nullptr, 0, nullptr, nullptr, nullptr},
-    {"Overlays", kSaveCmp_Overlays, nullptr, 0, nullptr, nullptr, nullptr},
-    {"AnimatedOverlays", kSaveCmp_Overlays, nullptr, 0, nullptr, nullptr, nullptr},
+    {"Dynamic Sprites", kSaveCmp_ObjectSprites, nullptr, 0, false, nullptr, nullptr, nullptr},
+    {"Overlays", kSaveCmp_Overlays, nullptr, 0, false, nullptr, nullptr, nullptr},
+    {"AnimatedOverlays", kSaveCmp_Overlays, nullptr, 0, false, nullptr, nullptr, nullptr},
     // shares its flag with "Dynamic Sprites"
-    {"Dynamic Surfaces", kSaveCmp_DynamicSprites, nullptr, 0, nullptr, nullptr, nullptr},
-    {"Script Modules", kSaveCmp_Scripts, nullptr, 0, nullptr, nullptr, nullptr},
-    {"Room States", kSaveCmp_Rooms, nullptr, 0, nullptr, nullptr, nullptr},
-    {"Loaded Room State", kSaveCmp_ThisRoom, nullptr, 0, nullptr, nullptr, nullptr},
+    {"Dynamic Surfaces", kSaveCmp_DynamicSprites, nullptr, 0, false, nullptr, nullptr, nullptr},
+    {"Script Modules", kSaveCmp_Scripts, nullptr, 0, false, nullptr, nullptr, nullptr},
+    {"Room States", kSaveCmp_Rooms, nullptr, 0, false, nullptr, nullptr, nullptr},
+    {"Loaded Room State", kSaveCmp_ThisRoom, nullptr, 0, false, nullptr, nullptr, nullptr},
     // goes along with the characters and the room objects
-    {"Move Lists", static_cast<SaveCmpSelection>(kSaveCmp_Characters | kSaveCmp_ThisRoom), nullptr, 0, nullptr, nullptr,
-     nullptr},
+    {"Move Lists", static_cast<SaveCmpSelection>(kSaveCmp_Characters | kSaveCmp_ThisRoom), nullptr, 0, false, nullptr,
+     nullptr, nullptr},
     // the managed objects and their types go along with the scripts
-    {"Managed Pool", kSaveCmp_Scripts, nullptr, 0, nullptr, nullptr, nullptr},
-    {"RTTI", kSaveCmp_Scripts, nullptr, 0, nullptr, nullptr, nullptr},
-    {"Plugin Data", kSaveCmp_Plugins, nullptr, 0, nullptr, nullptr, nullptr},
+    {"Managed Pool", kSaveCmp_Scripts, nullptr, 0, false, nullptr, nullptr, nullptr},
+    {"RTTI", kSaveCmp_Scripts, nullptr, 0, false, nullptr, nullptr, nullptr},
+    {"Plugin Data", kSaveCmp_Plugins, nullptr, 0, false, nullptr, nullptr, nullptr},
 };
 
 // The tag around the list of blocks
@@ -1599,10 +1673,12 @@ HSaveError ReadAllImpl(Stream *in, SaveRevision revision, SaveCmpSelection selec
 namespace SavegameBlocks
 {
 
-HSaveError WriteAll(Stream *out, SaveCmpSelection select_cmp, bool compress, uint32_t loop_counter)
+HSaveError WriteAll(Stream *out, SaveCmpSelection select_cmp, bool compress, uint32_t loop_counter,
+                    const Game *baseline)
 {
     WriteContext context;
     context.LoopCounter = loop_counter;
+    context.Baseline = baseline;
     WriteFormatTag(out, kBlockListTag, true);
     for (size_t i = 0; i < std::size(kBlocks); ++i)
     {
@@ -1614,6 +1690,12 @@ HSaveError WriteAll(Stream *out, SaveCmpSelection select_cmp, bool compress, uin
     }
     WriteFormatTag(out, kBlockListTag, false);
     return HSaveError::None();
+}
+
+bool HoldsEntityLists(SaveCmpSelection select_cmp)
+{
+    return std::any_of(std::begin(kBlocks), std::end(kBlocks), [select_cmp](const BlockHandler &handler)
+                       { return handler.HoldsEntityList && (handler.Selection & select_cmp) != 0; });
 }
 
 HSaveError ReadAll(Stream *in, SaveRevision revision, SaveCmpSelection select_cmp, const PreservedParams &pp,

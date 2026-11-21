@@ -405,8 +405,17 @@ void FillPreservedParams(PreservedParams &pp);
 // handles; RegisterMissingManagedObjects registers the static objects that it lacks once the save is read), and the
 // script shaders' numbers. A new game has nothing else that a restore into the running game cleared.
 void ClearForRestore(Game &game);
+// Starts a new game, which must be the current one (made so aside, CurrentGameScope), as the game that a save is read
+// into: StartGame, with the engine's configuration and debug mode, then ClearForRestore. A restore reads into such a
+// game (ReadSaveIntoGame) and a save compares with one (StartSaveBaseline), so that what the writer leaves out is what
+// the reader's game has.
+Common::HError StartGameToReadInto(Game &game);
+// Starts the baseline of a save (SavegameBlocks::WriteAll): a new game on the running game's definition
+// (Game::NewOnSameDefinition), started by StartGameToReadInto, made current only for that; the caller ends it (EndGame).
+// Null if it cannot be started, with a warning in the log: the save is then written whole.
+std::unique_ptr<Game> StartSaveBaseline(const Game &running);
 // Reads a save into a new game on the running game's definition (Game::NewOnSameDefinition), aside: the game is
-// started (StartGame) and cleared for the restore (ClearForRestore); the components that the selection leaves out and
+// started as StartGameToReadInto starts it; the components that the selection leaves out and
 // that a restore keeps (kSaveCmp_KeptWhenNotRestored) are written from the running game and read into it; then the save
 // is read into it (ReadGameData, by the reader of the save's format), the plugins' data and the loop counter only kept
 // in r_data, and the steps of UpgradeRestoredGame run for the save's revision; then it is given the scripts' global

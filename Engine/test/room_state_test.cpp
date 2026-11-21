@@ -1023,7 +1023,7 @@ TEST_F(LoadedRoom, LoadedRoomStateHoldsRegionsAndWalkableAreas)
     std::vector<uint8_t> saved;
     {
         Stream out(std::make_unique<VectorStream>(saved, kStream_Write));
-        HSaveError err = SavegameBlocks::WriteAll(&out, kSaveCmp_ThisRoom, false, 0u);
+        HSaveError err = SavegameBlocks::WriteAll(&out, kSaveCmp_ThisRoom, false, 0u, nullptr);
         ASSERT_TRUE(static_cast<bool>(err)) << err->FullMessage().GetCStr();
     }
     RestoredData r_data;

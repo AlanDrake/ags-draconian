@@ -91,7 +91,7 @@ bool Save(SaveCmpSelection cmp, bool compress, std::vector<uint8_t> &buf, std::s
     init_sprite_cache();
     buf.clear();
     Stream out(std::make_unique<VectorStream>(buf, kStream_Write));
-    HSaveError err = SavegameBlocks::WriteAll(&out, cmp, compress, 0u);
+    HSaveError err = SavegameBlocks::WriteAll(&out, cmp, compress, 0u, nullptr);
     if (!err)
         error = err->FullMessage().GetCStr();
     return static_cast<bool>(err);
@@ -887,6 +887,36 @@ TEST(Savegame, ObjectsLeftOutOfAListKeepTheGamesState)
     EXPECT_EQ("", CharacterDiff(saved[0], game.Characters[0]));
     EXPECT_EQ("", CharacterDiff(Character(), game.Characters[1]));
     EXPECT_EQ("", CharacterDiff(saved[2], game.Characters[2]));
+}
+
+// A list that holds no object may have an empty schema (no record type) in the place of its schema, as the writer gives
+// it when it leaves every object out: the list is read, and the game keeps its state
+TEST(Savegame, ListWithAnEmptySchemaAndNoObjectIsRead)
+{
+    Game &game = Game::Current();
+    TestCharacters characters(2);
+    game.Characters[1].X = 123;
+    const std::vector<uint8_t> data =
+        CharactersBlockData(2, RecordSchema(), {}, [](RecordOutput &, size_t) { FAIL() << "no object is written"; });
+    HSaveError err =
+        RestoreBlocks(MakeBlockList("Characters", data, static_cast<int32_t>(data.size())), kSaveCmp_Characters);
+    ASSERT_TRUE(err) << err->FullMessage().GetCStr();
+    EXPECT_EQ(123, game.Characters[1].X);
+    EXPECT_EQ("", CharacterDiff(Character(), game.Characters[0]));
+}
+
+// The blocks that hold an entity list, whose objects equal to a baseline's the writer leaves out, are those of the
+// audio types, the characters, the dialogs, the inventory items, the mouse cursors and the views
+TEST(Savegame, BlocksWithEntityListsAreTheirSelectionsOnly)
+{
+    for (SaveCmpSelection cmp : {kSaveCmp_Audio, kSaveCmp_Characters, kSaveCmp_Dialogs, kSaveCmp_InvItems,
+                                 kSaveCmp_Cursors, kSaveCmp_Views, kSaveCmp_All})
+        EXPECT_TRUE(SavegameBlocks::HoldsEntityLists(cmp)) << cmp;
+    const SaveCmpSelection others =
+        static_cast<SaveCmpSelection>(kSaveCmp_All & ~(kSaveCmp_Audio | kSaveCmp_Characters | kSaveCmp_Dialogs |
+                                                       kSaveCmp_InvItems | kSaveCmp_Cursors | kSaveCmp_Views));
+    EXPECT_FALSE(SavegameBlocks::HoldsEntityLists(others));
+    EXPECT_FALSE(SavegameBlocks::HoldsEntityLists(kSaveCmp_None));
 }
 
 // An object of a list longer than the game's is refused with the list as a longer list is (AssertGameContent), and read

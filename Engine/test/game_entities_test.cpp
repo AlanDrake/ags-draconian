@@ -1210,12 +1210,34 @@ protected:
 
     static bool Save(SaveCmpSelection cmp, std::vector<uint8_t> &buf, std::string &error)
     {
+        return SaveAgainst(nullptr, cmp, buf, error);
+    }
+
+    // Writes the blocks of cmp from the current game, not compressed, leaving out the objects of the entity lists that
+    // equal the baseline's (WriteAll); every object with a null baseline
+    static bool SaveAgainst(const Game *baseline, SaveCmpSelection cmp, std::vector<uint8_t> &buf, std::string &error)
+    {
         buf.clear();
         Stream out(std::make_unique<VectorStream>(buf, kStream_Write));
-        HSaveError err = SavegameBlocks::WriteAll(&out, cmp, false, 0u);
+        HSaveError err = SavegameBlocks::WriteAll(&out, cmp, false, 0u, baseline);
         if (!err)
             error = err->FullMessage().GetCStr();
         return static_cast<bool>(err);
+    }
+
+    // Starts the baseline of a save on the current game's definition as SaveGameState starts it (StartSaveBaseline: the
+    // start of the game that a restore reads into). The new game's start clips the GUIs' controls and needs the GUI's
+    // colour depth, as StartWholeGame; both are put back. The caller ends it (EndGame).
+    static std::unique_ptr<Game> StartBaseline()
+    {
+        const bool clip_controls = GUI::Options.ClipControls;
+        const int gui_color_depth = GUI::Context.GameColorDepth;
+        GUI::Options.ClipControls = true;
+        GUI::Context.GameColorDepth = 32;
+        std::unique_ptr<Game> baseline = StartSaveBaseline(Game::Current());
+        GUI::Context.GameColorDepth = gui_color_depth;
+        GUI::Options.ClipControls = clip_controls;
+        return baseline;
     }
 
     static HSaveError Restore(const std::vector<uint8_t> &buf, SaveCmpSelection cmp)
@@ -5282,7 +5304,7 @@ TEST_F(LegacySave, OldFormatSaveComesBackTheSameThroughTheBlocks)
             // "Loaded Room State" block holds the temporary room's state for it
             from_legacy->DisplayedRoom = legacy_data.Room;
             Stream out(std::make_unique<VectorStream>(blocks, kStream_Write));
-            err = SavegameBlocks::WriteAll(&out, kLegacySaveComponents, false, legacy_data.LoopCounter);
+            err = SavegameBlocks::WriteAll(&out, kLegacySaveComponents, false, legacy_data.LoopCounter, nullptr);
             from_legacy->DisplayedRoom = -1;
         }
         if (!err)
@@ -5328,4 +5350,423 @@ TEST_F(LegacySave, OldFormatSaveComesBackTheSameThroughTheBlocks)
             differ += "  gained: " + line + "\n";
     }
     EXPECT_EQ("", differ);
+}
+
+//-----------------------------------------------------------------------------
+//
+// A save holds the objects of the entity lists that differ from a new game's (PLAN.md 5.12 step 2): the writer compares
+// each object with that of a baseline, a game started as a restore starts the game it reads a save into
+// (StartSaveBaseline), and leaves out the equal ones, whole objects only
+//
+//-----------------------------------------------------------------------------
+
+namespace
+{
+
+// The blocks that hold an entity list, with the list's length in the fixture's game and the record types of an object
+const struct EntityListBlock
+{
+    const char *Name;
+    size_t Length;
+    std::vector<std::string> Types;
+} kEntityListBlocks[] = {
+    {"Audio", kAudioTypeCount, {"AudioClipTypeDef"}},
+    {"Characters", kCharacterCount, {"CharacterDef", "CharacterState"}},
+    {"Dialogs", kDialogCount, {"DialogDef", "DialogState"}},
+    {"Inventory Items", kItemCount, {"InventoryItemDef", "InventoryItemState"}},
+    {"Mouse Cursors", kCursorCount, {"MouseCursorDef"}},
+    {"Views", kViewCount, {"ViewDef"}},
+};
+
+const SaveCmpSelection kEntityListSelection = static_cast<SaveCmpSelection>(
+    kSaveCmp_Audio | kSaveCmp_Characters | kSaveCmp_Dialogs | kSaveCmp_InvItems | kSaveCmp_Cursors | kSaveCmp_Views);
+
+// The objects that a block's entity list holds (savegame_blocks.cpp), read by the block's own schema: for each object
+// written, by its index, the names of its records' types in the order of its record set. ok is false if the save has
+// no such block or the list cannot be read. The layout: the list's length, the views' loop and frame counts or the
+// dialogs' option counts, the schema, the count of the objects, each object's index and record set.
+std::map<size_t, std::vector<std::string>> SavedListObjects(const std::vector<uint8_t> &save, const std::string &block,
+                                                            bool &ok)
+{
+    std::map<size_t, std::vector<std::string>> objects;
+    ok = false;
+    const std::vector<uint8_t> data = BlockData(save, block);
+    if (data.empty())
+        return objects;
+    Stream in(std::make_unique<VectorStream>(data));
+    RecordSchema schema;
+    RecordInput rec(&in, schema);
+    const int64_t length = rec.ReadInt();
+    for (int64_t i = 0; i < length && rec.Ok() && (block == "Views" || block == "Dialogs"); ++i)
+    {
+        const int64_t count = rec.ReadInt(); // a view's loops, a dialog's options
+        for (int64_t loop = 0; loop < count && rec.Ok() && block == "Views"; ++loop)
+            rec.ReadInt(); // a loop's frames
+    }
+    if (!rec.Ok() || !schema.Read(&in))
+        return objects;
+    const uint64_t count = rec.ReadCount();
+    for (uint64_t i = 0; i < count && rec.Ok(); ++i)
+    {
+        const int64_t index = rec.ReadInt();
+        std::vector<std::string> &types = objects[static_cast<size_t>(index)];
+        const uint64_t records = rec.ReadCount();
+        for (uint64_t r = 0; r < records && rec.Ok(); ++r)
+        {
+            const int64_t type = rec.ReadInt();
+            if (type < 0 || static_cast<uint64_t>(type) >= schema.GetCount())
+                return objects;
+            types.emplace_back(schema.GetType(static_cast<size_t>(type)).Name.GetCStr());
+            rec.Skip(ValueShape::RecordOf(schema.GetType(static_cast<size_t>(type)).Name));
+        }
+    }
+    ok = rec.Ok();
+    return objects;
+}
+
+// The objects of SavedListObjects as text: "<index>: <type> <type>", one line each
+std::string ObjectLines(const std::map<size_t, std::vector<std::string>> &objects)
+{
+    std::string text;
+    for (const auto &object : objects)
+    {
+        text += std::to_string(object.first) + ":";
+        for (const std::string &type : object.second)
+            text += " " + type;
+        text += "\n";
+    }
+    return text;
+}
+
+// The line that ObjectLines gives for one object of a block of kEntityListBlocks
+std::string ObjectLine(const char *block, size_t index)
+{
+    for (const EntityListBlock &list : kEntityListBlocks)
+    {
+        if (std::string(list.Name) == block)
+            return ObjectLines({{index, list.Types}});
+    }
+    return "(no such block)";
+}
+
+// The fields in which the entity lists of two games differ by the tables of their objects' records, without the derived
+// fields (a restore computes them again), a line each
+std::string DiffEntityLists(const Game &a, const Game &b)
+{
+    std::string out;
+    DiffElements<CharacterDef>("character", a.Characters, b.Characters, false, out);
+    DiffElements<CharacterState>("character", a.Characters, b.Characters, false, out);
+    DiffElements<InventoryItemDef>("item", a.InventoryItems, b.InventoryItems, false, out);
+    DiffElements<InventoryItemState>("item", a.InventoryItems, b.InventoryItems, false, out);
+    DiffElements<DialogDef>("dialog", a.Dialogs, b.Dialogs, false, out);
+    DiffElements<DialogState>("dialog", a.Dialogs, b.Dialogs, false, out);
+    DiffElements<MouseCursorDef>("cursor", a.MouseCursors, b.MouseCursors, false, out);
+    DiffElements<ViewDef>("view", a.Views, b.Views, false, out);
+    DiffElements<AudioClipTypeDef>("audio type", a.AudioClipTypes, b.AudioClipTypes, false, out);
+    return out;
+}
+
+std::string JoinLines(const std::vector<String> &lines)
+{
+    std::string text;
+    for (const String &line : lines)
+        text += std::string(line.GetCStr()) + "\n";
+    return text;
+}
+
+} // namespace
+
+// Fixture for the saves written against a baseline: the game of GameEntities started as a new game is
+class SaveAgainstBaseline : public GameEntities
+{
+protected:
+    void SetUp() override
+    {
+        GameEntities::SetUp();
+        StartForRestore();
+    }
+
+    // Saves the blocks of cmp from the current game against a baseline started for it, as SaveGameState does
+    static void SaveAgainstNewBaseline(SaveCmpSelection cmp, std::vector<uint8_t> &saved)
+    {
+        std::unique_ptr<Game> baseline = StartBaseline();
+        ASSERT_NE(nullptr, baseline);
+        std::string error;
+        const bool ok = SaveAgainst(baseline.get(), cmp, saved, error);
+        EndGame(*baseline);
+        ASSERT_TRUE(ok) << error;
+    }
+
+    // For each saved row of Record's table: the row's field alone changed in element at of a list of the running game
+    // (AlterField), the block saved against the baseline. A line per row whose save does not hold that element alone
+    // with every record type of the block's objects, or whose change the comparison does not see (SavedFieldsEqual).
+    template <typename Record, typename Object>
+    static std::string RowsNotSavedAlone(const Game &baseline, std::vector<Object> &list, size_t at, const char *block,
+                                         SaveCmpSelection cmp)
+    {
+        std::string out;
+        for (const FieldRow<Record> &row : Record::Fields())
+        {
+            if (row.Role != FieldRole::Saved || !row.Ops)
+                continue;
+            const Object was = list[at];
+            AlterField<Record>(list[at], row);
+            std::vector<uint8_t> saved;
+            std::string error;
+            if (SavedFieldsEqual<Record>(was, list[at]))
+            {
+                out += std::string(row.Name) + ": the change is not seen\n";
+            }
+            else if (!SaveAgainst(&baseline, cmp, saved, error))
+            {
+                out += std::string(row.Name) + ": " + error + "\n";
+            }
+            else
+            {
+                bool ok = false;
+                const std::string objects = ObjectLines(SavedListObjects(saved, block, ok));
+                if (!ok || objects != ObjectLine(block, at))
+                    out += std::string(row.Name) + ": the save holds\n" + objects;
+            }
+            list[at] = was;
+        }
+        return out;
+    }
+};
+
+// Without a baseline every object of every entity list is written, each with every record type of its list
+TEST_F(SaveAgainstBaseline, SaveWithoutABaselineHoldsEveryObject)
+{
+    std::vector<uint8_t> saved;
+    std::string error;
+    ASSERT_TRUE(Save(kEntityListSelection, saved, error)) << error;
+    for (const EntityListBlock &list : kEntityListBlocks)
+    {
+        SCOPED_TRACE(list.Name);
+        bool ok = false;
+        const auto objects = SavedListObjects(saved, list.Name, ok);
+        ASSERT_TRUE(ok);
+        std::map<size_t, std::vector<std::string>> every;
+        for (size_t i = 0; i < list.Length; ++i)
+            every[i] = list.Types;
+        EXPECT_EQ(ObjectLines(every), ObjectLines(objects));
+    }
+}
+
+// A game equal to its baseline (a new game) gives a save whose entity lists hold no object; read into a new game, the
+// save gives the objects of the game that wrote it
+TEST_F(SaveAgainstBaseline, NewGameSavesNoObject)
+{
+    Game &game = Game::Current();
+    std::vector<uint8_t> saved;
+    SaveAgainstNewBaseline(kEntityListSelection, saved);
+    for (const EntityListBlock &list : kEntityListBlocks)
+    {
+        SCOPED_TRACE(list.Name);
+        bool ok = false;
+        EXPECT_EQ("", ObjectLines(SavedListObjects(saved, list.Name, ok)));
+        EXPECT_TRUE(ok);
+    }
+
+    EmptyScripts scripts(game);
+    std::unique_ptr<Game> incoming = game.NewOnSameDefinition();
+    RestoredData r_data;
+    HSaveError err = ReadIntoNewGame(saved, kEntityListSelection, r_data, *incoming);
+    EXPECT_TRUE(err) << err->FullMessage().GetCStr();
+    EXPECT_EQ("", DiffEntityLists(game, *incoming));
+    EndGame(*incoming);
+}
+
+// An object changed in one of its records is the one object of its list that the save holds, with all its records:
+// a character once in its definition's record and once in its state's, and one object of every other list (a view by
+// a field of one of its frames)
+TEST_F(SaveAgainstBaseline, ObjectChangedInOneRecordIsTheOneSaved)
+{
+    Game &game = Game::Current();
+    const struct
+    {
+        const char *Block;
+        size_t Index;
+        std::function<void(Game &)> Change;
+    } cases[] = {
+        {"Characters", 1, [](Game &g) { AlterFields<CharacterDef>(g.Characters[1]); }},
+        {"Characters", 2, [](Game &g) { AlterFields<CharacterState>(g.Characters[2]); }},
+        {"Inventory Items", 2, [](Game &g) { AlterFields<InventoryItemDef>(g.InventoryItems[2]); }},
+        {"Dialogs", 1, [](Game &g) { AlterFields(g.Dialogs[1].Options[2]); }},
+        {"Mouse Cursors", kLookCursor, [](Game &g) { AlterFields(g.MouseCursors[kLookCursor]); }},
+        {"Views", kFramedView, [](Game &g) { AlterFields(g.Views[kFramedView].Loops[1].Frames[0]); }},
+        {"Audio", 2, [](Game &g) { AlterFields(g.AudioClipTypes[2]); }},
+    };
+    for (const auto &c : cases)
+    {
+        SCOPED_TRACE(testing::Message() << c.Block << " " << c.Index);
+        StartForRestore();
+        c.Change(game);
+        std::vector<uint8_t> saved;
+        SaveAgainstNewBaseline(kEntityListSelection, saved);
+        for (const EntityListBlock &list : kEntityListBlocks)
+        {
+            bool ok = false;
+            const std::string objects = ObjectLines(SavedListObjects(saved, list.Name, ok));
+            EXPECT_TRUE(ok) << list.Name;
+            EXPECT_EQ(std::string(list.Name) == c.Block ? ObjectLine(c.Block, c.Index) : std::string(), objects)
+                << list.Name;
+        }
+    }
+}
+
+// The wiring of the comparison: every saved field of every record type of every entity list, changed alone in one
+// object, puts that object in the save. A row whose member has rows of its own (the character state's bases, a dialog's
+// options, a view's loops) is changed as a whole, every saved field in it (AlterField); ObjectChangedInOneRecordIsTheOneSaved
+// changes a single frame of a loop.
+TEST_F(SaveAgainstBaseline, EverySavedFieldChangedAlonePutsItsObjectInTheSave)
+{
+    Game &game = Game::Current();
+    std::unique_ptr<Game> baseline = StartBaseline();
+    ASSERT_NE(nullptr, baseline);
+    EXPECT_EQ("", (RowsNotSavedAlone<CharacterDef>(*baseline, game.Characters, 1, "Characters", kSaveCmp_Characters)));
+    EXPECT_EQ("",
+              (RowsNotSavedAlone<CharacterState>(*baseline, game.Characters, 1, "Characters", kSaveCmp_Characters)));
+    EXPECT_EQ("", (RowsNotSavedAlone<InventoryItemDef>(*baseline, game.InventoryItems, 1, "Inventory Items",
+                                                       kSaveCmp_InvItems)));
+    EXPECT_EQ("", (RowsNotSavedAlone<InventoryItemState>(*baseline, game.InventoryItems, 1, "Inventory Items",
+                                                         kSaveCmp_InvItems)));
+    EXPECT_EQ("", (RowsNotSavedAlone<DialogDef>(*baseline, game.Dialogs, 1, "Dialogs", kSaveCmp_Dialogs)));
+    EXPECT_EQ("", (RowsNotSavedAlone<DialogState>(*baseline, game.Dialogs, 1, "Dialogs", kSaveCmp_Dialogs)));
+    EXPECT_EQ("", (RowsNotSavedAlone<MouseCursorDef>(*baseline, game.MouseCursors, kLookCursor, "Mouse Cursors",
+                                                     kSaveCmp_Cursors)));
+    EXPECT_EQ("", (RowsNotSavedAlone<ViewDef>(*baseline, game.Views, kFramedView, "Views", kSaveCmp_Views)));
+    EXPECT_EQ("", (RowsNotSavedAlone<AudioClipTypeDef>(*baseline, game.AudioClipTypes, 1, "Audio", kSaveCmp_Audio)));
+    EndGame(*baseline);
+}
+
+// Several objects of every list changed (AlterFields), saved against a baseline and read into a new game on the same
+// definition: every object, changed or not, is the saved game's; and the save written again from the restored game is
+// the same bytes
+TEST_F(SaveAgainstBaseline, ChangedAndUnchangedObjectsComeBackFromASave)
+{
+    Game &game = Game::Current();
+    for (int i : {0, 2})
+    {
+        AlterParts<CharacterDef, CharacterState>(game.Characters[i], FieldRole::Saved);
+        AlterParts<InventoryItemDef, InventoryItemState>(game.InventoryItems[i], FieldRole::Saved);
+        AlterFields(game.AudioClipTypes[i]);
+    }
+    AlterParts<DialogDef, DialogState>(game.Dialogs[1], FieldRole::Saved);
+    for (DialogOption &option : game.Dialogs[1].Options)
+        option.Flags |= DFLG_TEXTSET; // a changed text is saved with its flag (EveryDialogOptionFieldIsRestored)
+    AlterFields(game.MouseCursors[kPointerCursor]);
+    AlterFields(game.MouseCursors[kBadViewCursor]);
+    AlterFields(game.Views[kFramedView]);
+    std::vector<uint8_t> first;
+    SaveAgainstNewBaseline(kEntityListSelection, first);
+    {
+        bool ok = false;
+        EXPECT_EQ("0: CharacterDef CharacterState\n2: CharacterDef CharacterState\n",
+                  ObjectLines(SavedListObjects(first, "Characters", ok)));
+        EXPECT_EQ("1: DialogDef DialogState\n", ObjectLines(SavedListObjects(first, "Dialogs", ok)));
+    }
+
+    {
+        EmptyScripts scripts(game);
+        std::unique_ptr<Game> incoming = game.NewOnSameDefinition();
+        RestoredData r_data;
+        HSaveError err = ReadIntoNewGame(first, kEntityListSelection, r_data, *incoming);
+        EXPECT_TRUE(err) << err->FullMessage().GetCStr();
+        EXPECT_EQ("", DiffEntityLists(game, *incoming));
+        EndGame(*incoming);
+    }
+
+    HSaveError err = RestoreIntoTheRunningGame(first, kEntityListSelection);
+    ASSERT_TRUE(err) << err->FullMessage().GetCStr();
+    std::vector<uint8_t> second;
+    SaveAgainstNewBaseline(kEntityListSelection, second);
+    EXPECT_EQ(first.size(), second.size());
+    EXPECT_TRUE(first == second);
+}
+
+// A dialog that the save leaves out has its definition's texts after the restore; a dialog with an option's text set by
+// the script (DFLG_TEXTSET) is saved, and after the restore that option has the text set and the others the definition's
+TEST_F(SaveAgainstBaseline, DialogsTakeTheDefinitionsTextsButTheScripts)
+{
+    Game &game = Game::Current();
+    const GameDef &def = game.Def();
+    ScriptDialog dialog1 = DialogObject(1);
+    Dialog_SetOptionText(&dialog1, 2, "Ask about the lighthouse");
+    std::vector<uint8_t> saved;
+    SaveAgainstNewBaseline(kSaveCmp_Dialogs, saved);
+    bool ok = false;
+    EXPECT_EQ(ObjectLine("Dialogs", 1), ObjectLines(SavedListObjects(saved, "Dialogs", ok)));
+
+    EmptyScripts scripts(game);
+    std::unique_ptr<Game> incoming = game.NewOnSameDefinition();
+    RestoredData r_data;
+    HSaveError err = ReadIntoNewGame(saved, kSaveCmp_Dialogs, r_data, *incoming);
+    EXPECT_TRUE(err) << err->FullMessage().GetCStr();
+    for (int d = 0; d < kDialogCount; ++d)
+    {
+        for (int o = 0; o < kOptionCount; ++o)
+        {
+            SCOPED_TRACE(testing::Message() << "dialog " << d << " option " << o);
+            const DialogOption &option = incoming->Dialogs[d].Options[o];
+            if (d == 1 && o == 1)
+            {
+                EXPECT_STREQ("Ask about the lighthouse", option.Text.GetCStr());
+                EXPECT_NE(0, option.Flags & DFLG_TEXTSET);
+            }
+            else
+            {
+                EXPECT_STREQ(def.Dialogs[d].Options[o].Text.GetCStr(), option.Text.GetCStr());
+                EXPECT_EQ(def.Dialogs[d].Options[o].Flags, option.Flags);
+            }
+        }
+    }
+    EndGame(*incoming);
+}
+
+// The promise to a patched game: a save made on one definition, read into a game on a later one that changes two
+// characters' definitions, gives the character that the play never changed the later definition's values, and the one
+// that it changed its saved state whole, no field of the later definition (the test plays the loader: MutableDef)
+TEST_F(SaveAgainstBaseline, UntouchedObjectTakesAPatchedDefinitionAndAPlayedOneItsSave)
+{
+    Game &game = Game::Current();
+    const size_t untouched = 0;
+    const size_t played = 2;
+    AlterParts<CharacterDef, CharacterState>(game.Characters[played], FieldRole::Saved);
+    const Character saved_played = game.Characters[played];
+    std::vector<uint8_t> saved;
+    SaveAgainstNewBaseline(kSaveCmp_Characters, saved);
+    bool ok = false;
+    EXPECT_EQ(ObjectLine("Characters", played), ObjectLines(SavedListObjects(saved, "Characters", ok)));
+
+    // the patch: both characters' definitions change
+    GameDef &def = game.MutableDef();
+    for (size_t i : {untouched, played})
+    {
+        CharacterDef &ch = def.Characters[i];
+        ch.X += 1000;
+        ch.Y += 500;
+        ch.Baseline = 77;
+        ch.Name = "Patched";
+    }
+    Game patched(def);
+    StartWholeGame(patched);
+
+    EmptyScripts scripts(game);
+    std::unique_ptr<Game> incoming = game.NewOnSameDefinition();
+    RestoredData r_data;
+    HSaveError err = ReadIntoNewGame(saved, kSaveCmp_Characters, r_data, *incoming);
+    EXPECT_TRUE(err) << err->FullMessage().GetCStr();
+    const Character &restored_untouched = incoming->Characters[untouched];
+    EXPECT_EQ("",
+              JoinLines(DiffParts<CharacterDef, CharacterState>(patched.Characters[untouched], restored_untouched)));
+    EXPECT_EQ(def.Characters[untouched].X, restored_untouched.X);
+    EXPECT_STREQ("Patched", restored_untouched.Name.GetCStr());
+    const Character &restored_played = incoming->Characters[played];
+    EXPECT_EQ("", JoinLines(DiffFields<CharacterDef>(saved_played, restored_played, false)));
+    EXPECT_EQ("", JoinLines(DiffFields<CharacterState>(saved_played, restored_played, false)));
+    EXPECT_NE(def.Characters[played].X, restored_played.X);
+    EXPECT_STRNE("Patched", restored_played.Name.GetCStr());
+    EndGame(*incoming);
+    EndGame(patched);
 }

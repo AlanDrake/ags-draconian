@@ -453,6 +453,35 @@ void ClearForRestore(Game &game)
     // states and the temporary room state, the button animations, the overlays, the dynamic sprites
 }
 
+HError StartGameToReadInto(Game &game)
+{
+    EngineServices &services = EngineServices::Current();
+    assert(&Game::Current() == &game);
+    HError err = StartGame(game, services.Config, (services.Debug.Flags & DBG_DEBUGMODE) != 0);
+    if (!err)
+        return err;
+    ClearForRestore(game);
+    return HError::None();
+}
+
+std::unique_ptr<Game> StartSaveBaseline(const Game &running)
+{
+    std::unique_ptr<Game> baseline = running.NewOnSameDefinition();
+    HError err = HError::None();
+    {
+        CurrentGameScope aside(*baseline);
+        err = StartGameToReadInto(*baseline);
+    }
+    if (!err)
+    {
+        Debug::Printf(kDbgMsg_Warn, "The save is written whole: a new game to compare it with could not be started: %s",
+                      err->FullMessage().GetCStr());
+        EndGame(*baseline);
+        return nullptr;
+    }
+    return baseline;
+}
+
 void FillPreservedParams(PreservedParams &pp)
 {
     Game &game = Game::Current();
@@ -649,11 +678,14 @@ static HSaveError DeliverPluginData(const std::vector<uint8_t> &data, int32_t ve
     return ReadPluginSaveData(&in, static_cast<PluginSvgVersion>(version), static_cast<soff_t>(data.size()));
 }
 
-// Writes the blocks of a selection from the current game into a buffer, as a save holds them (not compressed)
+// Writes the blocks of a selection from the current game into a buffer, as a save holds them (not compressed), with
+// every object of the entity lists (no baseline): the "Audio" block of a suspended game is read back into the running
+// game (ResumeGame), not into a new one, which is what a baseline stands for; the components kept from the running game
+// (ReadSaveIntoGame) never reach a file, and a game started to compare them with would cost a start for nothing.
 static HSaveError WriteComponentsToBuffer(SaveCmpSelection select_cmp, std::vector<uint8_t> &buf)
 {
     Stream out(std::make_unique<VectorStream>(buf, kStream_Write));
-    return SavegameBlocks::WriteAll(&out, select_cmp, false, get_loop_counter());
+    return SavegameBlocks::WriteAll(&out, select_cmp, false, get_loop_counter(), nullptr);
 }
 
 // Reads the blocks that WriteComponentsToBuffer wrote into the current game, by the same block code as a save
@@ -689,7 +721,6 @@ void UpgradeRestoredGame(Game & /*game*/, SaveRevision /*saved*/)
 HSaveError ReadSaveIntoGame(Stream *in, const SaveDataFormat &format, SaveCmpSelection select_cmp,
                             const PreservedParams &pp, RestoredData &r_data, Game &running, Game &incoming)
 {
-    EngineServices &services = EngineServices::Current();
     assert(&Game::Current() == &running);
     // The components that the restore does not take from the save are the running game's: written from it here, read
     // into the new game below by the same component code
@@ -703,10 +734,9 @@ HSaveError ReadSaveIntoGame(Stream *in, const SaveDataFormat &format, SaveCmpSel
     }
 
     CurrentGameScope aside(incoming);
-    HError start_err = StartGame(incoming, services.Config, (services.Debug.Flags & DBG_DEBUGMODE) != 0);
+    HError start_err = StartGameToReadInto(incoming);
     if (!start_err)
         return new SavegameError(start_err, kSvgErr_GameObjectInitFailed, "Failed to start a game to restore into.");
-    ClearForRestore(incoming);
     // The surfaces on the room's backgrounds that the save's pool holds are attached to the room before it is loaded
     // (ScriptDrawingSurface::Unserialize): the list has the running room's length, as the running game's room had it,
     // left empty, when the save was read into it
@@ -1372,7 +1402,15 @@ void SaveGameState(Stream *out, SaveCmpSelection select_cmp, bool compress)
     select_cmp = FixupCmpSelection(select_cmp);
 
     DoBeforeSave();
-    SavegameBlocks::WriteAll(out, select_cmp, compress, get_loop_counter());
+    // The objects of the entity lists that equal a new game's are left out: a restore reads the save into a game started
+    // by the same function (StartGameToReadInto), which has them so. The baseline is current only while it starts; the
+    // writer reads the running game as the current one.
+    std::unique_ptr<Game> baseline;
+    if (SavegameBlocks::HoldsEntityLists(select_cmp))
+        baseline = StartSaveBaseline(Game::Current());
+    SavegameBlocks::WriteAll(out, select_cmp, compress, get_loop_counter(), baseline.get());
+    if (baseline)
+        EndGame(*baseline);
 }
 
 // Reads the layout written by WritePluginSaveData (kPluginSvgVersion_36115 and later), giving each
