@@ -3,14 +3,18 @@
 Runs locally what the CI would otherwise discover after a push (docs/refactor/PLAN.md, 2.8).
 
     python Script/prepush.py                  # every stage but the on-demand ones
-    python Script/prepush.py --auto           # the stages that the changed files need
+    python Script/prepush.py --auto           # the stages that the changed files need: before a push
+    python Script/prepush.py --auto --quick   # of those, the ones for a step of the work (see --quick below)
     python Script/prepush.py --auto --dry-run # which those are, and why, without running them
+    python Script/prepush.py --rerun-failed   # the stages that did not pass in the last run, after a fix
     python Script/prepush.py --only format,build
     python Script/prepush.py --skip msbuild   # the long one
     python Script/prepush.py --only sanitizers
     python Script/prepush.py --list
 
-Stages, in the order they run (a failed stage does not stop the later ones; the summary lists all):
+Stages, in the order they run. The first five read the sources and build nothing: all of them run, and
+if one fails the stages that build do not start (they are reported as STOPPED; --keep-going runs them
+anyway). Among the stages that build, a failed one does not stop the later ones; the summary lists all.
   format   clang-format 19.1.7 --dry-run -Werror over every tracked C/C++ file, as format.yml does
   helpers  the lines that differ from the upstream branch (Script/check_helpers.py, STYLE.md "Shared
            helpers"): a new function named like one of Common/util, and a comment that cites a member
@@ -20,9 +24,10 @@ Stages, in the order they run (a failed stage does not stop the later ones; the 
            declaration in a source file of the engine (PLAN.md 5.1); no build needed
   buildlists  the source lists of the .vcxproj against the CMake targets of the build stage's tree
            (Script/check_build_lists.py, PLAN.md 3.2c), as the CI's Windows job does; configures the tree
-  build    CMake + Ninja (MSVC) Release build with tools and tests, then ctest
   tidy     clang-tidy 19.1 on the lines that differ from the upstream branch (Script/tidy_diff.py, 2.4):
-           naming and size rules for new code only; the build's compile_commands.json is the input
+           naming and size rules for new code only; the compile_commands.json of the configured tree is
+           the input, so it runs before the build (it is the stage that fails most: PLAN.md 2.9f)
+  build    CMake + Ninja (MSVC) Release build with tools and tests, then ctest
   headers  the header_check target with MSVC (the CI's Windows job)
   libcxx   the headers again with clang + libc++ from emsdk, POSIX target, no transitive includes:
            the stand-in for the CI's clang job (Script/header_check_libcxx.py)
@@ -44,7 +49,22 @@ matched against AUTO_RULES below. A change to the editor's C# code
 needs `msbuild` alone, one to the tools everything but `emscripten`, one to Common or Engine every
 stage; a path no rule knows needs every stage. It prints the choice with a path that caused it, and
 the changed files that no stage verifies (workflows, packaging, most scripts). Without --auto nothing
-is left out: use that after a repository-wide change, or when the rules may not fit.
+is left out: use that after a repository-wide change, or when the rules may not fit. The `msbuild`
+stage builds the solutions that the changed paths need (MSBUILD_RULES): the editor's solution compiles
+no file of the engine, and the engine's none of the editor.
+
+--quick (PLAN.md 2.9f) is for a step of the work, not for a push: it leaves out the stages that compile
+the same code a second time with another compiler or build system (`libcxx`, `emscripten`, `linux`,
+`msbuild`: QUICK_LEAVES_OUT), which found 10 failures of their own in 378 runs and 14 hours (2026-11-04
+to 22). Two cases keep such a stage: a path that no quick stage builds (the editor's code keeps
+`msbuild`, Emscripten/ keeps `emscripten`), and a Common, Engine or Plugins file with code that MSVC
+does not compile (a platform directory other than windows, a file with a platform #if), which keeps
+`emscripten`: its Clang compiles the non-Windows branches and syntax-checks the Linux ones, without
+WSL. The summary names what was left out; a push still needs the run without --quick.
+
+--rerun-failed runs the stages that did not pass in the last run (failed, not run, stopped), with that
+run's base and solutions: for the run after a fix, which need not repeat what passed. A fix that could
+break a stage that had passed needs a whole run; the one before the push is one.
 
 On demand, with --only (analysis.yml; PLAN.md 1.5b):
   sanitizers  the ASan + UBSan build of tools, engine and tests, the unit tests and the auto-test game
@@ -68,6 +88,7 @@ Exit code 0 only if every selected stage passed.
 """
 import argparse
 import glob
+import json
 import os
 import re
 import shutil
@@ -93,9 +114,25 @@ MSB = os.path.join(WORK, 'msb')
 CHECK_BUILD_LISTS = os.path.join(REPO, 'Script', 'check_build_lists.py')
 SOURCE_GLOBS = ['*.c', '*.cc', '*.cpp', '*.cxx', '*.h', '*.hpp', '*.inl']
 SOLUTIONS = ['Compiler.Lib', 'Tests', 'Engine', 'Tools', 'AGS.Editor.Full']  # Tools.sln builds agscc too
-TEST_RUNNERS = ['Compiler.Lib.Test.exe', 'Common.Lib.Test.exe', 'Engine.App.Test.exe', 'Engine.Full.Test.exe',
-                'Tools.Test.exe']
-STAGES = ['format', 'helpers', 'layers', 'buildlists', 'build', 'tidy', 'headers', 'libcxx', 'emscripten', 'linux', 'msbuild']
+# The test programs that a solution builds, run after it
+TEST_RUNNERS = {'Compiler.Lib': ['Compiler.Lib.Test.exe'],
+                'Tests': ['Common.Lib.Test.exe', 'Engine.App.Test.exe', 'Engine.Full.Test.exe', 'Tools.Test.exe']}
+# --auto: (pattern of a repository path, the solutions of the msbuild stage that a change there needs). The first
+# pattern found decides; a path with none needs every solution. From what each solution compiles: Tests and
+# Engine are Common.Lib, Engine.App and the test projects; the editor's is Common.Lib and the editor's own
+# projects, no file of the engine (NativeDLL.vcxproj), and its tests start the tools.
+MSBUILD_RULES = [
+    (r'^Editor/AGS\.Editor/Resources/agsdefns\.sh$', SOLUTIONS),
+    (r'\.(vcxproj|sln|props|targets)$', SOLUTIONS),
+    (r'^Engine/', ['Tests', 'Engine']),
+    (r'^Editor/', ['Tools', 'AGS.Editor.Full']),
+]
+STAGES = ['format', 'helpers', 'layers', 'buildlists', 'tidy', 'build', 'headers', 'libcxx', 'emscripten', 'linux', 'msbuild']
+# The stages that read the sources and build nothing. They run first, and a failure there stops the run
+# before the stages that build (--keep-going): of 252 runs, 41 failed in tidy alone and built everything.
+CHECKS = ['format', 'helpers', 'layers', 'buildlists', 'tidy']
+# --quick leaves these out: another compiler or build system for code that `build` has compiled
+QUICK_LEAVES_OUT = ['libcxx', 'emscripten', 'linux', 'msbuild']
 # Run only when named in --only: long, and a report more than a gate (analysis.yml is on demand too)
 ON_DEMAND = ['sanitizers', 'coverage']
 # --auto: (pattern of a repository path, the stages a change there needs, what no stage verifies or None).
@@ -113,6 +150,7 @@ AUTO_RULES = [
     (r'^\.github/', [], 'workflows: actionlint, and a probe branch for the jobs only CI runs'),
     (r'(^|/)CMakeLists\.txt$|^CMake/|\.cmake$', CMAKE_BUILDS + ['buildlists'], None),
     (r'\.vcxproj$', ['buildlists', 'msbuild'], None),
+    (r'\.vcxproj\.filters$', [], None),  # the IDE's tree of folders: no build reads it
     (r'(^|/)(libsrc|libinclude)/', ['build', 'emscripten', 'linux', 'msbuild'], None),
     (r'^Editor/AGS\.Editor/Resources/agsdefns\.sh$', NOT_IN_THE_WEB_BUILD, None),
     (r'^(Editor|Solutions)/', ['msbuild'], None),
@@ -132,6 +170,14 @@ AUTO_RULES = [
     (r'^\.clang-tidy$', ['tidy'], None),
     (r'^\.(gitignore|editorconfig)$', [], None),
 ]
+# --quick: a Common, Engine or Plugins file with code that MSVC does not compile, by its directory or by a
+# platform condition in its text. The `build` stage proves little about such a file, so `emscripten` stays.
+NOT_WINDOWS_PATH = re.compile(r'(^|/)platform/(?!windows/|base/)[^/]+/|_(posix|unix)\.')
+NEW_SIDE = re.compile(r'@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@')
+PLATFORM_BRANCH = re.compile(r'AGS_PLATFORM_(OS|IS)_|AGS_PLATFORM_(MOBILE|DESKTOP)|AGS_OPENGL_ES2|AGS_HAS_OPENGL|GL_ES'
+                             r'|__linux__|__APPLE__|__ANDROID__|__EMSCRIPTEN__|_WIN32|_MSC_VER|__GNUC__|__clang__')
+# What the last run chose and how each stage ended, for --rerun-failed
+LAST_RUN = os.path.join(WORK, 'last_run.json')
 # The Linux stages on Windows: the distro, the clone in its home directory, the snapshot of the working tree
 WSL_DISTRO = 'Ubuntu-24.04'
 WSL_CLONE = 'ags-draconian'
@@ -149,6 +195,8 @@ DESKTOP_GL_HEADER = 'ogl_headers.h'
 args = None
 _msvc = None
 _wsl = None
+# The solutions the msbuild stage builds: every one, unless --auto or --rerun-failed found that fewer are needed
+_solutions = SOLUTIONS
 
 
 class NotRun(Exception):
@@ -568,25 +616,25 @@ def stage_msbuild():
     stale = remove_stale_engine_objects()
     if stale:
         print('   removed %d stale object(s) of Engine.App: %s' % (len(stale), ', '.join(stale)))
-    built = []
-    for sln in SOLUTIONS:
+    for sln in _solutions:
         run('msbuild', [msbuild, os.path.join(REPO, 'Solutions', sln + '.sln'), '/m', '/nologo', '/v:minimal',
                         '/p:MultiProcessorCompilation=true', '/p:PlatformToolset=v143', '/p:Configuration=Release',
                         '/p:Platform=x64', '/p:AgsSolutionsDir=' + out_dir])
-        built.append(sln)
-        if sln in ('Tests',):
-            for exe in TEST_RUNNERS:
-                path = os.path.join(MSB, '.test', 'x64', 'Release', exe)
-                if not os.path.isfile(path):
-                    raise subprocess.CalledProcessError(1, 'missing test runner ' + exe)
-                run('msbuild', [path])
+        for exe in TEST_RUNNERS.get(sln, []):
+            path = os.path.join(MSB, '.test', 'x64', 'Release', exe)
+            if not os.path.isfile(path):
+                raise subprocess.CalledProcessError(1, 'missing test runner ' + exe)
+            run('msbuild', [path])
+    built = '%d solutions' % len(_solutions) if len(_solutions) == len(SOLUTIONS) else ', '.join(_solutions)
+    if 'AGS.Editor.Full' not in _solutions:
+        return built
     # The editor's NUnit tests, when NuGet has restored the runner
     runners = glob.glob(os.path.join(REPO, 'Solutions', 'packages', 'NUnit.ConsoleRunner.3.*', 'tools', 'nunit3-console.exe'))
     dll = os.path.join(MSB, '.test', 'x64', 'Release', 'AGS.Editor.Tests.dll')
     if runners and os.path.isfile(dll):
         run('msbuild', [runners[0], dll, '--noresult'])
-        return '%d solutions, Editor NUnit' % len(built)
-    return '%d solutions (Editor NUnit runner not restored: not run)' % len(built)
+        return built + ', Editor NUnit'
+    return built + ' (Editor NUnit runner not restored: not run)'
 
 
 def changed_paths(base):
@@ -599,9 +647,87 @@ def changed_paths(base):
     return sorted(set(p for p in paths if p))
 
 
-def auto_plan(paths):
-    """({stage: [the paths that need it]}, [(path, what no stage verifies)]) by AUTO_RULES."""
+def touched_lines(base):
+    """
+    {path: [(first, last), ...]} of the lines of the working tree's files that the diff from base touches; a
+    hunk that only deletes gives the two lines around the cut. An untracked file has no entry.
+    """
+    result, path = {}, None
+    for line in tidy_diff.git('diff', '-U0', '--no-color', '--no-ext-diff', '--no-renames', base).splitlines():
+        if line.startswith('+++ '):
+            path = line[6:] if line.startswith('+++ b/') else None
+            continue
+        m = NEW_SIDE.match(line)
+        if m and path is not None:
+            first, count = int(m.group(1)), int(m.group(2) or 1)
+            result.setdefault(path, []).append((first, first + count - 1) if count else (first, first + 1))
+    return result
+
+
+def platform_lines(text):
+    """The numbers of the lines inside a preprocessor block that a condition naming a platform or a compiler opens."""
+    result, stack = set(), []
+    for number, line in enumerate(text.splitlines(), 1):
+        directive = line.lstrip()[1:].lstrip() if line.lstrip().startswith('#') else ''
+        if directive.startswith('if'):  # #if, #ifdef, #ifndef
+            stack.append(bool(PLATFORM_BRANCH.search(directive)))
+        elif directive.startswith('elif') and stack:
+            stack[-1] = stack[-1] or bool(PLATFORM_BRANCH.search(directive))
+        elif directive.startswith('endif') and stack:
+            stack.pop()
+        if any(stack):
+            result.add(number)
+    return result
+
+
+def has_code_msvc_skips(path, touched):
+    """
+    True if the change may be in code that MSVC does not compile: a file in a platform directory other than
+    Windows', or touched lines (every line of an untracked file) inside a platform condition, whichever branch.
+    """
+    if NOT_WINDOWS_PATH.search(path):
+        return True
+    try:
+        with open(os.path.join(REPO, path), encoding='utf-8', errors='replace') as f:
+            conditional = platform_lines(f.read())
+    except OSError:
+        return False  # deleted
+    if path not in touched:
+        return bool(conditional)
+    return any(not conditional.isdisjoint(range(first, last + 1)) for first, last in touched[path])
+
+
+def quick_stages(path, stages, touched):
+    """What --quick keeps of the stages that a rule gives a path (QUICK_LEAVES_OUT and its two exceptions)."""
+    kept = [stage for stage in stages if stage not in QUICK_LEAVES_OUT]
+    if not kept:
+        return stages  # no quick stage builds this path: the editor's code, Emscripten/
+    if 'emscripten' in stages and path.endswith(SOURCE_EXTENSIONS) and has_code_msvc_skips(path, touched):
+        kept.append('emscripten')
+    return kept
+
+
+def solutions_for(paths):
+    """The solutions of the msbuild stage that the paths need, in the order they build (MSBUILD_RULES)."""
+    found = set()
+    for path in paths:
+        for pattern, rule_solutions in MSBUILD_RULES:
+            if re.search(pattern, path):
+                found.update(rule_solutions)
+                break
+        else:
+            return list(SOLUTIONS)
+    return [sln for sln in SOLUTIONS if sln in found]
+
+
+def auto_plan(paths, touched=None):
+    """
+    ({stage: [the paths that need it]}, [(path, what no stage verifies)], {stage: [the paths that need it and
+    --quick left out]}) by AUTO_RULES. touched: touched_lines() for --quick, None for a whole run.
+    """
+    quick = touched is not None
     needed = {stage: [] for stage in STAGES}
+    later = {stage: [] for stage in STAGES}
     uncovered = []
     for path in paths:
         stages, note = list(STAGES), None  # a path no rule knows: every stage
@@ -609,6 +735,12 @@ def auto_plan(paths):
             if re.search(pattern, path):
                 stages, note = list(rule_stages), rule_note
                 break
+        if quick:
+            kept = quick_stages(path, stages, touched)
+            for stage in stages:
+                if stage not in kept:
+                    later[stage].append(path)
+            stages = kept
         # A deleted file is neither formatted nor analysed, but what compiled it must still build
         if os.path.isfile(os.path.join(REPO, path)):
             if path.endswith(SOURCE_EXTENSIONS) and 'format' not in stages:
@@ -619,16 +751,23 @@ def auto_plan(paths):
             needed[stage].append(path)
         if note:
             uncovered.append((path, note))
-    return needed, uncovered
+    return needed, uncovered, later
 
 
-def print_auto_plan(base, paths, needed, uncovered):
+def print_auto_plan(base, paths, needed, uncovered, later):
     print('prepush --auto: %d path(s) differ from %s (the unpushed commits and the working tree)' % (len(paths), base[:12]))
     for stage in STAGES:
         because = needed[stage]
         if because:
             more = ' and %d more' % (len(because) - 1) if len(because) > 1 else ''
-            print('  %-10s run   %s%s' % (stage, because[0], more))
+            only = ''
+            if stage == 'msbuild' and len(_solutions) < len(SOLUTIONS):
+                only = '  (%s)' % ', '.join(_solutions)
+            if args.quick and stage in QUICK_LEAVES_OUT:
+                only += '  (--quick keeps it: nothing else builds that code)'
+            print('  %-10s run   %s%s%s' % (stage, because[0], more, only))
+        elif later[stage]:
+            print('  %-10s later --quick leaves it for the run before a push (%d path(s))' % (stage, len(later[stage])))
         else:
             print('  %-10s skip' % stage)
     notes = {}
@@ -654,6 +793,10 @@ def main():
     ap.add_argument('--auto', action='store_true', help='run the stages that the changed files need (AUTO_RULES)')
     ap.add_argument('--base', help='with --auto: the revision to compare the working tree with\n'
                                    '(default: the merge base with the upstream branch)')
+    ap.add_argument('--quick', action='store_true', help='for a step of the work, not for a push: leave out %s,\n'
+                                                         'but for the code that nothing else builds' % ', '.join(QUICK_LEAVES_OUT))
+    ap.add_argument('--rerun-failed', action='store_true', help='run the stages that did not pass in the last run')
+    ap.add_argument('--keep-going', action='store_true', help='run the stages that build even if a check failed')
     ap.add_argument('--dry-run', action='store_true', help='print the stages that would run, and stop')
     ap.add_argument('--clang-format', help='path of clang-format %s' % CLANG_FORMAT_VERSION)
     ap.add_argument('--clang-tidy', help='path of clang-tidy %s' % tidy_diff.CLANG_TIDY_VERSION)
@@ -669,14 +812,38 @@ def main():
         sys.exit('--auto chooses the stages itself: leave out --only (--skip still applies)')
     if args.base and not args.auto:
         sys.exit('--base goes with --auto')
-    if args.auto:
+    if args.quick and args.only:
+        sys.exit('--quick chooses among the stages itself: leave out --only (--skip still applies)')
+    if args.rerun_failed and (args.auto or args.only or args.quick):
+        sys.exit('--rerun-failed takes its stages from the last run: leave out --auto, --quick and --only')
+    global _solutions
+    left_for_push = []
+    if args.rerun_failed:
+        try:
+            with open(LAST_RUN, encoding='utf-8') as f:
+                last = json.load(f)
+        except (OSError, ValueError):
+            sys.exit('--rerun-failed: no record of a run (%s)' % os.path.relpath(LAST_RUN, REPO))
+        chosen = [s for s in STAGES + ON_DEMAND if last['stages'].get(s, 'PASS') != 'PASS']
+        _solutions = [sln for sln in SOLUTIONS if sln in last['solutions']]
+        args.base = last['base']
+        left_for_push = last['left_for_push']
+        print('prepush --rerun-failed: %s' % (', '.join('%s (%s)' % (s, last['stages'][s]) for s in chosen)
+                                              or 'every stage of the last run passed'))
+    elif args.auto:
         base = args.base or tidy_diff.default_base()
         paths = changed_paths(base)
-        needed, uncovered = auto_plan(paths)
-        print_auto_plan(base, paths, needed, uncovered)
+        needed, uncovered, later = auto_plan(paths, touched_lines(base) if args.quick else None)
+        # The solutions are those of a whole run: --quick keeps msbuild only for the paths that need it anyway
+        _solutions = solutions_for(needed['msbuild'])
+        print_auto_plan(base, paths, needed, uncovered, later)
         chosen = [s for s in STAGES if needed[s]]
+        left_for_push = [s for s in STAGES if later[s] and not needed[s]]
     else:
         chosen = args.only.split(',') if args.only else list(STAGES)
+        if args.quick:
+            left_for_push = [s for s in chosen if s in QUICK_LEAVES_OUT]
+            chosen = [s for s in chosen if s not in QUICK_LEAVES_OUT]
     chosen = [s for s in chosen if s not in (args.skip.split(',') if args.skip else [])]
     for s in chosen:
         if s not in RUNNERS:
@@ -695,7 +862,12 @@ def main():
             os.remove(log_path(s))
 
     results = []
+    failed_checks = []
     for s in chosen:
+        if failed_checks and s not in CHECKS and not args.keep_going:
+            results.append((s, 'STOPPED', '%s failed: fix, then --rerun-failed (--keep-going runs it anyway)'
+                            % ', '.join(failed_checks), 0))
+            continue
         print('== %s ...' % s, flush=True)
         t0 = time.time()
         try:
@@ -705,17 +877,31 @@ def main():
             status, note = 'NOT RUN', str(e)
         except subprocess.CalledProcessError as e:
             status, note = 'FAIL', getattr(e, 'note', None) or 'see %s' % os.path.relpath(log_path(s), REPO)
+        if status == 'FAIL' and s in CHECKS:
+            failed_checks.append(s)
         results.append((s, status, note, time.time() - t0))
         print('   %s (%.0fs) %s' % (status, results[-1][3], note), flush=True)
+
+    os.makedirs(WORK, exist_ok=True)
+    with open(LAST_RUN, 'w', encoding='utf-8') as f:
+        json.dump({'stages': {s: status for s, status, _, _ in results}, 'solutions': _solutions, 'base': args.base,
+                   'left_for_push': left_for_push}, f, indent=1)
 
     print('\nprepush summary:')
     for s, status, note, secs in results:
         print('  %-10s %-8s %5.0fs  %s' % (s, status, secs, note))
-    left_out = [s for s in STAGES if s not in chosen]
+    left_out = [s for s in STAGES if s not in chosen and s not in left_for_push]
     if left_out:
         print('  not selected: ' + ', '.join(left_out))
+    if left_for_push:
+        print('  left for the run before a push (--quick): ' + ', '.join(left_for_push))
     ok = all(status == 'PASS' for _, status, _, _ in results)
-    print('prepush: ' + ('all selected stages passed' if ok else 'NOT READY TO PUSH'))
+    if not ok:
+        print('prepush: NOT READY TO PUSH')
+    elif left_for_push:
+        print('prepush: the quick stages passed; a push needs the run without --quick')
+    else:
+        print('prepush: all selected stages passed')
     return 0 if ok else 1
 
 
