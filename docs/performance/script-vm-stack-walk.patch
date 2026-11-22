@@ -1,0 +1,173 @@
+diff --git a/Engine/script/scriptexecutor.cpp b/Engine/script/scriptexecutor.cpp
+index 04d75e7c0..f3994a9a8 100644
+--- a/Engine/script/scriptexecutor.cpp
++++ b/Engine/script/scriptexecutor.cpp
+@@ -13,6 +13,9 @@
+ //=============================================================================
+ #include "script/scriptexecutor.h"
+ 
++#include <cstdio>
++#include <cstdlib>
++#include <process.h>
+ #include <vector>
+ 
+ #include "device/sys_events.h"
+@@ -581,6 +584,8 @@ ScriptExecError ScriptExecutor::Run(const RuntimeScript *script, int32_t curpc,
+ }
+ 
+ 
++uint64_t g_spoffs_ops = 0; // EXPERIMENT (issue 869)
++
+ // Return stack ptr at given offset from stack head;
+ // Offset is in data bytes; program stack ptr is __not__ changed
+ inline RuntimeScriptValue GetStackPtrOffsetFw(RuntimeScriptValue *stack, int32_t fw_offset)
+@@ -761,6 +766,9 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
+ 
+         /* Perform operation */
+         //=====================================================================
++#ifndef AGS_SPOFFS_NOSTATS
++        g_spoffs_ops++; // EXPERIMENT (issue 869)
++#endif
+         switch (codeOp.Instruction.Code)
+         {
+         case SCMD_LINENUM:
+@@ -2013,6 +2021,41 @@ void ScriptExecutor::PopDataFromStack(const int32_t num_bytes)
+     CC_ERROR_IF(total_pop > num_bytes, "stack pointer points inside local variable after pop, stack corrupted?");
+ }
+ 
++// EXPERIMENT (issue 869): counts of the stack walk, written at exit to $AGS_SPOFFS_STATS
++struct SpOffsStats
++{
++    uint64_t Ops = 0;          // VM instructions executed
++    uint64_t Calls = 0;        // GetStackPtrOffsetRw calls
++    uint64_t Steps = 0;        // stack entries walked in total
++    uint64_t Hist[130] = {};   // calls by entries walked (0..128, 129 = more)
++    uint64_t DataHits = 0;     // calls ending on a kScValData entry (struct/array/String buffer)
++    uint64_t DataSteps = 0;    // ... of which steps walked
++    ~SpOffsStats() { Dump(); }
++    // rewrites <path>.<pid>: a process killed at a timeout keeps what was written last
++    void Dump()
++    {
++        Ops = g_spoffs_ops;
++        const char *path = getenv("AGS_SPOFFS_STATS");
++        if (!path || !Ops)
++            return;
++        char name[1024];
++        snprintf(name, sizeof(name), "%s.%d", path, (int)_getpid());
++        FILE *f = fopen(name, "w");
++        if (!f)
++            return;
++        fprintf(f, "ops %llu calls %llu steps %llu datahits %llu datasteps %llu\n", (unsigned long long)Ops,
++                (unsigned long long)Calls, (unsigned long long)Steps, (unsigned long long)DataHits,
++                (unsigned long long)DataSteps);
++        for (int i = 0; i < 130; ++i)
++            if (Hist[i])
++                fprintf(f, "h %d %llu\n", i, (unsigned long long)Hist[i]);
++        fclose(f);
++    }
++};
++SpOffsStats g_spoffs;
++uint64_t g_spoffs_calls_for_test() { return g_spoffs.Calls; }
++uint64_t g_spoffs_steps_for_test() { return g_spoffs.Steps; }
++
+ RuntimeScriptValue ScriptExecutor::GetStackPtrOffsetRw(const int32_t rw_offset)
+ {
+     int32_t total_off = 0;
+@@ -2022,6 +2065,20 @@ RuntimeScriptValue ScriptExecutor::GetStackPtrOffsetRw(const int32_t rw_offset)
+         stack_entry--;
+         total_off += stack_entry->Size;
+     }
++#ifndef AGS_SPOFFS_NOSTATS
++    {
++        const uint64_t steps = static_cast<uint64_t>(_registers[SREG_SP].RValue - stack_entry);
++        if ((++g_spoffs.Calls & 0xFFFF) == 0)
++            g_spoffs.Dump();
++        g_spoffs.Steps += steps;
++        g_spoffs.Hist[steps > 128 ? 129 : steps]++;
++        if (stack_entry->Type == kScValData)
++        {
++            g_spoffs.DataHits++;
++            g_spoffs.DataSteps += steps;
++        }
++    }
++#endif
+     CC_ERROR_IF_RETVAL(total_off < rw_offset, RuntimeScriptValue, "accessing address before stack's head");
+     RuntimeScriptValue stack_ptr;
+     stack_ptr.SetStackPtr(stack_entry);
+diff --git a/Engine/test/script_vm_test.cpp b/Engine/test/script_vm_test.cpp
+index f6294ec90..ccb9d8826 100644
+--- a/Engine/test/script_vm_test.cpp
++++ b/Engine/test/script_vm_test.cpp
+@@ -756,3 +756,72 @@ void MakeGarbage(int n)
+     EXPECT_EQ(nullptr, pool.HandleToAddress(KeptHandles[0]));
+     EXPECT_EQ(nullptr, pool.HandleToAddress(KeptHandles[1]));
+ }
++
++// EXPERIMENT (issue 869): stack entries walked by SCMD_LOADSPOFFS, and time per loop iteration
++// when AGS_SPOFFS_TIME is set
++#include <chrono>
++#include <cstdio>
++#include <cstdlib>
++namespace AGS::Engine
++{
++extern uint64_t g_spoffs_ops;
++uint64_t g_spoffs_calls_for_test();
++uint64_t g_spoffs_steps_for_test();
++} // namespace AGS::Engine
++
++namespace
++{
++std::string BenchLocals(int extra, bool as_array)
++{
++    std::string decl;
++    if (as_array)
++        decl = extra ? "  int pad[" + std::to_string(extra) + "]; pad[0] = 1;" : "";
++    else
++        for (int k = 0; k < extra; ++k)
++            decl += "  int pad" + std::to_string(k) + " = " + std::to_string(k) + ";";
++    // Global: the same loop on global variables (no LOADSPOFFS), the baseline for Loop
++    return "int gsum; int gi;"
++           "int Global(int n) {  gsum = 0;  gi = 0;"
++           "  while (gi < n) {    gsum += gi;    gi++;  }  return gsum;}"
++           "int Loop(int n) {  int sum = 0;  int i = 0;" +
++           decl + "  while (i < n) {    sum += i;    i++;  }  return sum;}"
++           "int Param(int n, int m) {  int i = 0;" +
++           decl + "  int sum = 0;  while (sum < n) {    sum += m;    i++;  }  return i;}";
++}
++} // namespace
++
++TEST_F(ScriptVM, Issue869Walk)
++{
++    scriptExecutor->SetExecTimeout(600000u, 0u, 0u);
++    const bool timing = getenv("AGS_SPOFFS_TIME") != nullptr;
++    const int n = timing ? 2000000 : 1000;
++    std::printf("%-6s %-5s %5s %10s %12s %11s %9s %9s\n", "func", "kind", "extra", "ops/iter", "spoffs/iter",
++                "steps/call", "ns/iter", "ns/op");
++    for (const char *func : {"Global", "Loop", "Param"})
++        for (const bool as_array : {false, true})
++            for (const int extra : {0, 1, 4, 16, 64})
++            {
++                if (as_array && extra == 0)
++                    continue;
++                if (std::string(func) == "Global" && (as_array || extra != 0))
++                    continue;
++                const auto *script = Load(BenchLocals(extra, as_array));
++                ASSERT_NE(nullptr, script);
++                const bool loop = std::string(func) != "Param";
++                // warm-up, then the measured run
++                Call(script, func, loop ? std::vector<int>{n / 10} : std::vector<int>{n * 3 / 10, 3});
++                const uint64_t ops0 = g_spoffs_ops;
++                const uint64_t calls0 = g_spoffs_calls_for_test();
++                const uint64_t steps0 = g_spoffs_steps_for_test();
++                const auto t0 = std::chrono::steady_clock::now();
++                Call(script, func, loop ? std::vector<int>{n} : std::vector<int>{n * 3, 3});
++                const auto t1 = std::chrono::steady_clock::now();
++                const double ops = double(g_spoffs_ops - ops0);
++                const double calls = double(g_spoffs_calls_for_test() - calls0);
++                const double steps = double(g_spoffs_steps_for_test() - steps0);
++                const double ns = std::chrono::duration<double, std::nano>(t1 - t0).count();
++                std::printf("%-6s %-5s %5d %10.2f %12.2f %11.2f %9.2f %9.2f\n", func, as_array ? "array" : "ints",
++                            extra, ops / n, calls / n, calls > 0 ? steps / calls : 0.0, timing ? ns / n : 0.0,
++                            timing && ops > 0 ? ns / ops : 0.0);
++            }
++}
