@@ -34,6 +34,7 @@ option(AGS_TESTS "Build tests" OFF)
 option(AGS_HEADER_CHECK "Add the header_check target, which compiles every header on its own" OFF)
 set(AGS_HEADER_CHECK_FLAGS "" CACHE STRING "Extra compiler flags for the header_check target only")
 option(AGS_WARNINGS_AS_ERRORS "Warnings are errors in the targets that build without any (CI and Script/prepush.py set it)" OFF)
+option(AGS_IPO "Whole-program optimisation (IPO/LTO) in the Release builds. OFF is for a tree that is only built and tested while working: every program's link generates the whole program's code again, minutes for an edit of one file. The builds given to users and the ones that verify keep it ON" ON)
 option(AGS_BUILD_ENGINE "Build Engine" ON)
 option(AGS_BUILD_TOOLS "Build Tools" OFF)
 option(AGS_BUILD_COMPILER "Build compiler" ${AGS_BUILD_TOOLS})
@@ -156,7 +157,9 @@ endif()
 # https://reviews.llvm.org/D79919
 # The issue has been fixed upstream but hasn't been rolled in Android Studio yet
 # Once it gets fixed, we can remove the Android special case.
-if(NOT ANDROID)
+if(NOT AGS_IPO)
+    message(STATUS "Interprocedural optimisation (IPO/LTO) is off (AGS_IPO): not a build to give to users or to measure")
+elseif(NOT ANDROID)
     include(CheckIPOSupported)
     check_ipo_supported(RESULT ipo_supported OUTPUT ipo_not_supported_reason)
     if(EMSCRIPTEN)
