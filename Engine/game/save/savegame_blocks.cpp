@@ -1360,12 +1360,45 @@ void WriteCharactersBlock(const RecordSchema &schema, RecordOutput &rec, const W
     WriteListObjects(rec, written, [&](size_t i) { CharacterRecords::WriteSet(game.Characters[i], schema, rec); });
 }
 
-// What a restored character needs besides its fields: the fields derived from the view lock computed again, and no more
-// inventory than the engine keeps, which no row says. A
-// character that the save does not hold has both from the start (StartGameValues: UpdateEffectiveValues, and the
-// inventory list of FillInventoryLists, which stops at MAX_CHAR_INVENTORY).
-void FinishRestoredCharacter(Character &ch)
+// Tells whether the game's views have the frame
+bool HasViewFrame(const Game &game, int view, int loop, int frame)
 {
+    return view >= 0 && static_cast<size_t>(view) < game.Views.size() && loop >= 0 &&
+           static_cast<size_t>(loop) < game.Views[view].Loops.size() && frame >= 0 &&
+           static_cast<size_t>(frame) < game.Views[view].Loops[loop].Frames.size();
+}
+
+// What a restored character needs besides its fields. The numbers that the engine indexes with, checked against the
+// restored game's lists (a patch removed the object, or the save is damaged): a view that the game's views do not have
+// takes the definition's, as a new character has it; a view, loop and frame that it shows and the game lacks unlock it
+// to its normal view at the starting loop, without an animation; a character it follows or an item it holds active
+// that the game lacks are none ("Views", read after this block, changes no view's loops or frames). Then the fields
+// derived from the view lock computed again, and no more inventory than the engine keeps, which no row says. A character that the save does not hold has both from the start (StartGameValues:
+// UpdateEffectiveValues, and the inventory list of FillInventoryLists, which stops at MAX_CHAR_INVENTORY).
+void FinishRestoredCharacter(const Game &game, Character &ch, size_t index)
+{
+    const CharacterDef &def = game.Def().Characters[index];
+    const auto in_game = [&](int view) { return view >= -1 && view < static_cast<int>(game.Views.size()); };
+    if (!in_game(ch.NormalView))
+        ch.NormalView = def.NormalView;
+    if (!in_game(ch.SpeechView))
+        ch.SpeechView = def.SpeechView;
+    if (!in_game(ch.IdleView))
+        ch.IdleView = def.IdleView;
+    if (!in_game(ch.ThinkView))
+        ch.ThinkView = def.ThinkView;
+    if (!in_game(ch.BlinkView))
+        ch.BlinkView = def.BlinkView;
+    if (ch.View != -1 && !HasViewFrame(game, ch.View, ch.Loop, ch.Frame))
+    {
+        static_cast<ViewAnimState &>(ch) = ViewAnimState();
+        ch.SetUnlockedView();
+        SetStartingLoop(game, ch);
+    }
+    if (ch.Following < -1 || ch.Following >= static_cast<int>(game.Characters.size()))
+        ch.Following = -1;
+    if (ch.ActiveInventory < -1 || ch.ActiveInventory >= static_cast<int>(game.InventoryItems.size()))
+        ch.ActiveInventory = -1;
     if (ch.Inventory.size() > MAX_CHAR_INVENTORY)
         ch.Inventory.resize(MAX_CHAR_INVENTORY);
     ch.UpdateEffectiveValues();
@@ -1385,7 +1418,7 @@ HSaveError ReadCharactersBlock(RecordInput &rec, SaveRevision /*revision*/, cons
     ReadListObjects(
         rec, saved_count, game.Characters.size(),
         [&](size_t i, const RecordType &type) { return CharacterRecords::Read(game.Characters[i], rec, type); },
-        [&](size_t i) { FinishRestoredCharacter(game.Characters[i]); });
+        [&](size_t i) { FinishRestoredCharacter(game, game.Characters[i], i); });
     return rec.Ok() ? HSaveError::None() : RecordError(rec);
 }
 
@@ -1780,15 +1813,10 @@ void WriteRoomState(const RoomState &state, const RecordSchema &schema, RecordOu
 // them. The game's views and sprites are the restored game's: "Views" and "Dynamic Sprites" are read before the rooms.
 void FinishRestoredRoomObject(const Game &game, RoomObject &obj, size_t index)
 {
-    if (obj.View != RoomObject::NoView)
+    if (obj.View != RoomObject::NoView && !HasViewFrame(game, obj.View, obj.Loop, obj.Frame))
     {
-        const bool has_frame = obj.View < game.Views.size() && obj.Loop < game.Views[obj.View].Loops.size() &&
-                               obj.Frame < game.Views[obj.View].Loops[obj.Loop].Frames.size();
-        if (!has_frame)
-        {
-            static_cast<ViewAnimState &>(obj) = ViewAnimState();
-            obj.View = RoomObject::NoView;
-        }
+        static_cast<ViewAnimState &>(obj) = ViewAnimState();
+        obj.View = RoomObject::NoView;
     }
     if (static_cast<size_t>(obj.Sprite) >= game.SpriteInfos.size() || !game.SpriteInfos[obj.Sprite].IsValid())
         obj.Sprite = 0;

@@ -45,7 +45,9 @@
 #include "game/save/savegame.h"
 #include "game/save/savegame_blocks.h"
 #include "game/save/savegame_internal.h"
+#include "game/view_def.h"
 #include "game/world/character.h"
+#include "game/world/inventory_item.h"
 #include "gtest/gtest.h"
 #include "util/field_record.h"
 #include "util/field_table.h"
@@ -172,20 +174,51 @@ std::vector<uint8_t> BlockData(const std::vector<uint8_t> &save, const std::stri
     return std::vector<uint8_t>(save.begin() + data_pos, save.begin() + data_pos + data_size);
 }
 
-// The game's characters, for a test: count characters in their default state, the game's list emptied again at the end
+// The game's characters, for a test: count characters in their default state, the game's list emptied again at the end.
+// For its lifetime the game has the views and the inventory item that AlterFields' characters show and hold (a restore
+// gives a view that the game lacks the definition's and an item that it lacks none: FinishRestoredCharacter)
 struct TestCharacters
 {
-    explicit TestCharacters(int count) { Reset(count); }
-    // Emptying the list allocates nothing
+    explicit TestCharacters(int count)
+    {
+        Game &game = Game::Current();
+        _wasViews.swap(game.Views);
+        _wasItems.swap(game.InventoryItems);
+        game.Views.resize(2);
+        for (View &view : game.Views)
+        {
+            view.Initialize(2);
+            for (ViewLoopDef &loop : view.Loops)
+                loop.Initialize(2);
+        }
+        game.InventoryItems.resize(1);
+        Reset(count);
+    }
+    // Emptying the lists allocates nothing
     // NOLINTNEXTLINE(bugprone-exception-escape)
-    ~TestCharacters() { Reset(0); }
+    ~TestCharacters()
+    {
+        Reset(0);
+        Game &game = Game::Current();
+        game.Views.swap(_wasViews);
+        game.InventoryItems.swap(_wasItems);
+    }
+    TestCharacters(const TestCharacters &) = delete;
+    TestCharacters &operator=(const TestCharacters &) = delete;
     static void Reset(int count)
     {
         Game &game = Game::Current();
         game.Characters.clear();
         game.Characters.resize(count);
-        game.MutableDef().CharacterCount = count;
+        GameDef &game_def = game.MutableDef();
+        game_def.Characters.clear();
+        game_def.Characters.resize(count);
+        game_def.CharacterCount = count;
     }
+
+private:
+    std::vector<View> _wasViews;
+    std::vector<InventoryItem> _wasItems;
 };
 
 // The position of a record type in a schema, by which a record set names it (savegame_blocks.cpp)
@@ -200,7 +233,7 @@ int64_t TypeIndex(const RecordSchema &schema, const char *name)
 }
 
 // The script name of character i in the game's definition, which a restore checks a save's name against; empty past the
-// definition's list (TestCharacters sets the count, not the list)
+// definition's list
 String CharacterScriptName(size_t i)
 {
     const GameDef &game_def = Game::Current().Def();

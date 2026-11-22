@@ -2764,6 +2764,16 @@ bool has_updown_loops(Character *ch)
     return true;
 }
 
+void SetStartingLoop(const Game &game, Character &ch)
+{
+    if (ch.View < 0 || static_cast<size_t>(ch.View) >= game.Views.size() || game.Views[ch.View].Loops.empty())
+        return;
+    // loop 0, or 1 if the view has no up and down frames
+    ch.Loop = 0;
+    if (game.Views[ch.View].Loops[0].FrameCount < 1)
+        ch.Loop = 1;
+}
+
 // Tells if the given directional loop belongs to the left half of the circle;
 // note this returns positive for vertical loops too, for the sake of simplicity
 static bool is_loop_in_left_half(int loop)

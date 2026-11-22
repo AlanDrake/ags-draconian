@@ -589,14 +589,7 @@ void StartGameValues(Game &game, const EngineConfig &config, bool debug_mode)
         ch.UpdateEffectiveValues();
         ch.IdleTimeLeft = ch.IdleDelay;
         ch.FullStepX = INVALID_X;
-        if (ch.View >= 0)
-        {
-            // set initial loop to 0
-            ch.Loop = 0;
-            // or to 1 if they don't have up/down frames
-            if (game.Views[ch.View].Loops[0].FrameCount < 1)
-                ch.Loop = 1;
-        }
+        SetStartingLoop(game, ch);
     }
     // Add all inventory items with "starts with" flag to the player character
     for (int i = 0; i < game_def.InventoryItemCount; i++)

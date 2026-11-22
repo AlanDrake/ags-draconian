@@ -378,6 +378,9 @@ int find_looporder_index(int curloop);
 bool should_use_diagloops(Character *ch, bool require_animation);
 // Tells if the view has frames in both the Down and the Up loops; false if it has only horizontal animations
 bool has_updown_loops(Character *ch);
+// Gives the character the loop it starts in with its view: 0, or 1 if loop 0 has no frames; nothing if it has no view
+// or one that the game's views lack
+void SetStartingLoop(const Game &game, Character &ch);
 // Starts turning the character from its current loop to use_loop, one step of turnlooporder per update,
 // in the shorter direction (equal ones are decided by the "turn order priority" game option). Loops that do not
 // exist or have no frames are skipped, so are the diagonal ones if use_diagloops is false; the turning is not

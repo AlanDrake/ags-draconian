@@ -293,14 +293,20 @@ protected:
         }
     }
 
-    // Resizes the game's characters and inventory items, all in their default state
+    // Resizes the game's characters and inventory items, all in their default state, and their definitions; a game with
+    // characters gets the views that SetState's and AlterFields' characters show (a restore gives a view that the game
+    // lacks the definition's: FinishRestoredCharacter)
     static void SetCounts(int characters, int items)
     {
         Game &game = Game::Current();
         GameDef &game_def = game.MutableDef();
         game.Characters.clear();
         game.Characters.resize(characters);
+        game_def.Characters.clear();
+        game_def.Characters.resize(characters);
         game_def.CharacterCount = characters;
+        if (characters > 0)
+            SetViews(5, 3, 2);
         game.InventoryItems.clear();
         game.InventoryItems.resize(items);
         game_def.InventoryItemCount = static_cast<uint16_t>(items);
@@ -455,7 +461,8 @@ TEST_F(SavegameContent, ItemsThatTheSaveDoesNotListAreNotKept)
 TEST_F(SavegameContent, EveryCharacterFieldIsRestored)
 {
     Game &game = Game::Current();
-    SetCounts(1, 0);
+    // one item, which AlterFields' active inventory is
+    SetCounts(1, 1);
     AlterFields<CharacterDef>(game.Characters[0]);
     AlterFields<CharacterState>(game.Characters[0]);
     const Character before = game.Characters[0];
@@ -464,7 +471,7 @@ TEST_F(SavegameContent, EveryCharacterFieldIsRestored)
     std::string error;
     ASSERT_TRUE(Save(kSaveCmp_Characters, saved, error)) << error;
 
-    SetCounts(1, 0);
+    SetCounts(1, 1);
     RestoredData r_data;
     HSaveError err = Restore(saved, kSaveCmp_Characters, r_data);
     ASSERT_TRUE(err) << err->FullMessage().GetCStr();
@@ -475,6 +482,92 @@ TEST_F(SavegameContent, EveryCharacterFieldIsRestored)
     for (const String &line : DiffFields<CharacterState>(before, game.Characters[0], false))
         lost += std::string(line.GetCStr()) + "\n";
     EXPECT_EQ("", lost);
+}
+
+// A restored character's numbers that the game's lists lack (a patch removed the object, or the save is damaged): a view
+// takes the definition's; a view, loop or frame that it shows unlocks it to its normal view at the starting loop,
+// without an animation; a character it follows and an active item are none. What the game has is kept. The engine
+// indexed the views with them in about 50 places (game.Views[ch->View]), the characters with Following and the items
+// with ActiveInventory.
+TEST_F(SavegameContent, RestoredNumbersThatTheGameLacksAreTheDefinitionsOrNone)
+{
+    Game &game = Game::Current();
+    // 5 views of 3 loops of 2 frames, 4 characters, 2 items
+    SetCounts(4, 2);
+    const auto show = [&](size_t index, int normal_view, int view, int loop, int frame)
+    {
+        Character &ch = game.Characters[index];
+        ch.NormalView = normal_view;
+        ch.SetLockedView(view, loop, frame);
+        ch.SetAnimating(kAnimFlow_Repeat, kAnimDirForward, 3);
+    };
+    enum
+    {
+        kLacking,
+        kNoLoop,
+        kNoFrame,
+        kKept
+    };
+    show(kLacking, 7, 9, 2, 1);
+    Character &lacking = game.Characters[kLacking];
+    lacking.SpeechView = -2;
+    lacking.IdleView = 4;
+    lacking.ThinkView = 5;
+    lacking.BlinkView = 3;
+    lacking.Following = 4;
+    lacking.ActiveInventory = 2;
+    show(kNoLoop, 3, 2, 3, 0);
+    show(kNoFrame, 2, 4, 2, 2);
+    show(kKept, 1, 4, 2, 1);
+    game.Characters[kKept].Following = 0;
+    game.Characters[kKept].ActiveInventory = 1;
+    std::vector<uint8_t> saved;
+    std::string error;
+    ASSERT_TRUE(Save(kSaveCmp_Characters, saved, error)) << error;
+
+    SetCounts(4, 2);
+    CharacterDef &def = game.MutableDef().Characters[kLacking];
+    def.NormalView = 1;
+    def.SpeechView = 2;
+    def.IdleView = 3;
+    def.ThinkView = -1;
+    def.BlinkView = 4;
+    RestoredData r_data;
+    HSaveError err = Restore(saved, kSaveCmp_Characters, r_data);
+    ASSERT_TRUE(err) << err->FullMessage().GetCStr();
+
+    const Character &read = game.Characters[kLacking];
+    EXPECT_EQ(1, read.NormalView);
+    EXPECT_EQ(2, read.SpeechView);
+    EXPECT_EQ(4, read.IdleView);
+    EXPECT_EQ(-1, read.ThinkView);
+    EXPECT_EQ(3, read.BlinkView);
+    EXPECT_EQ(-1, read.Following);
+    EXPECT_EQ(-1, read.ActiveInventory);
+    const struct
+    {
+        size_t Index;
+        int View;
+    } unlocked[] = {{kLacking, 1}, {kNoLoop, 3}, {kNoFrame, 2}};
+    for (const auto &c : unlocked)
+    {
+        SCOPED_TRACE(c.Index);
+        const Character &ch = game.Characters[c.Index];
+        EXPECT_EQ(c.View, ch.View);
+        EXPECT_EQ(0, ch.Loop);
+        EXPECT_EQ(0, ch.Frame);
+        EXPECT_EQ(0, ch.Flags & CHF_FIXVIEW);
+        EXPECT_FALSE(ch.IsAnimating());
+    }
+    const Character &kept = game.Characters[kKept];
+    EXPECT_EQ(1, kept.NormalView);
+    EXPECT_EQ(4, kept.View);
+    EXPECT_EQ(2, kept.Loop);
+    EXPECT_EQ(1, kept.Frame);
+    EXPECT_NE(0, kept.Flags & CHF_FIXVIEW);
+    EXPECT_TRUE(kept.IsAnimating());
+    EXPECT_EQ(0, kept.Following);
+    EXPECT_EQ(1, kept.ActiveInventory);
 }
 
 TEST_F(SavegameContent, SaveWithFewerCharactersIsRefused)
