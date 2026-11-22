@@ -307,5 +307,5 @@ if(AGS_TESTS)
     endif()
 
     include(GoogleTest)
-    gtest_add_tests(TARGET common_test)
+    ags_register_tests(common_test)
 endif()

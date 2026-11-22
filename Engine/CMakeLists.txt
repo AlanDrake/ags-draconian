@@ -753,8 +753,8 @@ if(AGS_TESTS)
     endif()
 
     include(GoogleTest)
-    gtest_add_tests(TARGET engine_test)
-    gtest_add_tests(TARGET engine_full_test)
+    ags_register_tests(engine_test)
+    ags_register_tests(engine_full_test)
 
     # Games made by released AGS 4 editors (Common/test/data/compat/make_fixtures.py), run twice by this engine: the
     # first run saves to slot 1, the second restores that save and checks the state

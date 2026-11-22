@@ -336,6 +336,19 @@ if(AGS_TESTS)
     include(FetchGoogleTest)
     endif()
     enable_testing()
+    include(GoogleTest)
+
+    # Registers the tests of a googletest program with CTest: the program is asked for them when ctest runs.
+    # gtest_add_tests, which upstream calls, searches the test sources with CMake's regular expressions at
+    # every configure, which was most of a configure's time here (PLAN.md 2.9f). Before CMake 3.18 the choice
+    # is that or a discovery during the build, which runs the program in the build's environment.
+    function(ags_register_tests target)
+        if(CMAKE_VERSION VERSION_LESS 3.18)
+            gtest_add_tests(TARGET ${target})
+        else()
+            gtest_discover_tests(${target} DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120)
+        endif()
+    endfunction()
 endif()
 
 ###############################################################################

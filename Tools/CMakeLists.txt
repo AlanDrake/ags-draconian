@@ -388,5 +388,5 @@ if(AGS_TESTS)
       AGF_SAMPLE_FILE="${CMAKE_CURRENT_SOURCE_DIR}/test/data/Game.agf"
    )
    include(GoogleTest)
-   gtest_add_tests(TARGET tools_test)
+   ags_register_tests(tools_test)
 endif()

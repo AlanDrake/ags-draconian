@@ -157,5 +157,5 @@ if(AGS_TESTS)
     endif()
 
     include(GoogleTest)
-    gtest_add_tests(TARGET compiler_test)
+    ags_register_tests(compiler_test)
 endif()
