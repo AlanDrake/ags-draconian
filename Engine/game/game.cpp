@@ -322,6 +322,11 @@ void Game_SetAudioTypeVolume(int audio_type, int volume, int change_type)
         debug_script_warn("Game.SetAudioTypeVolume: invalid volume %d, valid range is 0..100", volume);
         volume = Math::Clamp(volume, 0, 100);
     }
+    if ((change_type < VOL_CHANGEEXISTING) || (change_type > VOL_BOTH))
+    {
+        debug_script_warn("Game.SetAudioTypeVolume: invalid change type %d", change_type);
+        return;
+    }
 
     const char *change_str[3]{"existing", "future", "all"};
     Debug::Printf("Game.SetAudioTypeVolume: type: %d, volume: %d, change: %s", audio_type, volume,

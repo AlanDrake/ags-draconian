@@ -1760,6 +1760,24 @@ TEST_F(GameEntities, AudioTypeSettersWriteTheType)
     ExpectDefinitionAsMade();
 }
 
+// Game.SetAudioTypeVolume sets the default volume of the type's future clips with VOL_SETFUTUREDEFAULT; a change type
+// that is none of the three changes nothing, where the call's log line read its name before or past the array of the
+// three names, and formatted the pointer it found there (an access violation in the MSVC build)
+TEST_F(GameEntities, AudioTypeVolumeWithAnUnknownChangeTypeChangesNothing)
+{
+    Game &game = Game::Current();
+    Game_SetAudioTypeVolume(1, 40, VOL_SETFUTUREDEFAULT);
+    ASSERT_EQ(40, Game_GetAudioTypeVolume(1));
+    for (const int change_type : {0, VOL_CHANGEEXISTING - 1, VOL_BOTH + 1, -VOL_BOTH})
+    {
+        SCOPED_TRACE(change_type);
+        Game_SetAudioTypeVolume(1, 70, change_type);
+        EXPECT_EQ(40, Game_GetAudioTypeVolume(1));
+    }
+    EXPECT_EQ(-1, game.Play.DefaultAudioTypeVolumes[0]);
+    EXPECT_EQ(-1, game.Play.DefaultAudioTypeVolumes[2]);
+}
+
 // SetGameOption changes an option that a script may change and returns the old value; a restricted option keeps its
 // value, and the call returns it
 TEST_F(GameEntities, GameOptionsSetByTheScript)
