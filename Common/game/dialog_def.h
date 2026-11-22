@@ -19,6 +19,7 @@
 
 #include "util/stream.h"
 #include "util/string.h"
+#include "util/string_types.h"
 
 namespace AGS
 {
@@ -64,6 +65,8 @@ struct DialogDef
     std::vector<DialogOptionDef> Options;
     int StartEntryPoint = -1; // old-style dialog script entry point
     size_t CodeSize = 0u;     // old-style dialog script size
+    // Custom property values that the game file gives the dialog
+    AGS::Common::StringIMap Properties;
 
     // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
     static AGS::Common::FieldTable<DialogDef> Fields();

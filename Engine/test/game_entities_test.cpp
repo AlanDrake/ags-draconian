@@ -476,7 +476,7 @@ std::vector<PropertyKind> PropertyKinds()
         { return Character_SetProperty(&Game::Current().Characters[i], name, value); };
         kind.SetText = [](int i, const char *name, const char *value)
         { return Character_SetTextProperty(&Game::Current().Characters[i], name, value); };
-        kind.Definition = [](const GameDef &def, int i) -> const StringIMap & { return def.CharacterProperties[i]; };
+        kind.Definition = [](const GameDef &def, int i) -> const StringIMap & { return def.Characters[i].Properties; };
         kind.Component = kSaveCmp_Characters;
         kind.ComponentName = "Characters";
         kinds.push_back(kind);
@@ -506,7 +506,7 @@ std::vector<PropertyKind> PropertyKinds()
             return InventoryItem_SetTextProperty(&item, name, value);
         };
         kind.Definition = [](const GameDef &def, int i) -> const StringIMap &
-        { return def.InventoryItemProperties[i]; };
+        { return def.InventoryItems[i].Properties; };
         kind.Component = kSaveCmp_InvItems;
         kind.ComponentName = "Inventory Items";
         kinds.push_back(kind);
@@ -535,7 +535,7 @@ std::vector<PropertyKind> PropertyKinds()
             ScriptDialog dialog = DialogObject(i);
             return Dialog_SetTextProperty(&dialog, name, value);
         };
-        kind.Definition = [](const GameDef &def, int i) -> const StringIMap & { return def.DialogProperties[i]; };
+        kind.Definition = [](const GameDef &def, int i) -> const StringIMap & { return def.Dialogs[i].Properties; };
         kind.Component = kSaveCmp_Dialogs;
         kind.ComponentName = "Dialogs";
         kinds.push_back(kind);
@@ -552,7 +552,7 @@ std::vector<PropertyKind> PropertyKinds()
         { return AudioClip_SetProperty(&Game::Current().AudioClips[i], name, value); };
         kind.SetText = [](int i, const char *name, const char *value)
         { return AudioClip_SetTextProperty(&Game::Current().AudioClips[i], name, value); };
-        kind.Definition = [](const GameDef &def, int i) -> const StringIMap & { return def.AudioClipProperties[i]; };
+        kind.Definition = [](const GameDef &def, int i) -> const StringIMap & { return def.AudioClips[i].Properties; };
         kinds.push_back(kind);
     }
     AddGuiPropertyKinds(kinds);
@@ -586,7 +586,7 @@ void AddGuiPropertyKinds(std::vector<PropertyKind> &kinds)
             ScriptGUI gui = GuiObject(i);
             return GUI_SetTextProperty(&gui, name, value);
         };
-        kind.Definition = [](const GameDef &def, int i) -> const StringIMap & { return def.GuiProperties[i]; };
+        kind.Definition = [](const GameDef &def, int i) -> const StringIMap & { return def.Guis[i].GetProperties(); };
         kind.Component = kSaveCmp_GUI;
         kind.ComponentName = "GUI";
         kinds.push_back(kind);
@@ -605,7 +605,7 @@ void AddGuiPropertyKinds(std::vector<PropertyKind> &kinds)
         kind.SetText = [type](int i, const char *name, const char *value)
         { return GUIControl_SetTextProperty(ControlOf(Game::Current(), type, i), name, value); };
         kind.Definition = [type](const GameDef &def, int i) -> const StringIMap &
-        { return def.GuiControlProperties[type][i]; };
+        { return ControlOf(def, type, i)->GetProperties(); };
         kind.Component = kSaveCmp_GUI;
         kind.ComponentName = "GUI";
         kinds.push_back(kind);
@@ -957,19 +957,27 @@ protected:
         text.DefaultValue = kTextDefault;
         def.CustomPropertySchema[text.Name] = text;
 
-        auto give_values = [](std::vector<StringIMap> &lists, size_t count)
+        auto give_values = [](StringIMap &values)
         {
-            lists.assign(count, StringIMap());
-            lists[1][kNumberProperty] = String::FromFormat("%d", kNumberOfElement1);
-            lists[1][kTextProperty] = kTextOfElement1;
+            values.clear();
+            values[kNumberProperty] = String::FromFormat("%d", kNumberOfElement1);
+            values[kTextProperty] = kTextOfElement1;
         };
-        give_values(def.CharacterProperties, kCharacterCount);
-        give_values(def.InventoryItemProperties, kItemCount);
-        give_values(def.DialogProperties, kDialogCount);
-        give_values(def.AudioClipProperties, kAudioClipCount);
-        give_values(def.GuiProperties, kGuiCount);
+        for (auto &element : def.Characters)
+            element.Properties.clear();
+        for (auto &element : def.InventoryItems)
+            element.Properties.clear();
+        for (auto &element : def.Dialogs)
+            element.Properties.clear();
+        for (auto &element : def.AudioClips)
+            element.Properties.clear();
+        give_values(def.Characters[1].Properties);
+        give_values(def.InventoryItems[1].Properties);
+        give_values(def.Dialogs[1].Properties);
+        give_values(def.AudioClips[1].Properties);
+        give_values(def.Guis[1].MutableRecord<GUIObjectDef>().Properties);
         for (GUIControlType type : kControlTypes)
-            give_values(def.GuiControlProperties[type], kGuiCount);
+            give_values(ControlOf(def, type, 1)->MutableRecord<GUIObjectDef>().Properties);
     }
 
     // The views of MakeDefinition: in the framed view, frame n of FramePic(n)... with an event name "step<n>"
@@ -2680,6 +2688,7 @@ constexpr const char kStartedGame[] = R"(0 NormalView: 0
 0 BlendMode: 0
 0 GraphicAnchor: (0.5, 1)
 0 GraphicOffset: (0, 0)
+0 Properties: {}
 0 Graphic: {TintRed: 0, TintGreen: 0, TintBlue: 0, TintLevel: 0, TintLight: 0, Zoom: 100, Rotation: 0, Pivot: (0.5, 0.5), PivotOffset: (0, 0), ShaderID: 0, ShaderHandle: 0, SpriteWidth: 0, SpriteHeight: 0, Width: 0, Height: 0}
 0 ViewAnim: {Loop: 0, Frame: 0, AnimWait: 0, Anim: {Flow: {Flow: -1, InitialDirection: 0, Direction: 0}, Delay: 0, AudioVolume: 100}}
 0 Move: {MoveListID: 0, MoveListHandle: 0}
@@ -2743,6 +2752,7 @@ constexpr const char kStartedGame[] = R"(0 NormalView: 0
 1 BlendMode: 0
 1 GraphicAnchor: (0.5, 1)
 1 GraphicOffset: (0, 0)
+1 Properties: {"Colour": "red", "Weight": "11"}
 1 Graphic: {TintRed: 0, TintGreen: 0, TintBlue: 0, TintLevel: 0, TintLight: 0, Zoom: 100, Rotation: 0, Pivot: (0.5, 0.5), PivotOffset: (0, 0), ShaderID: 0, ShaderHandle: 0, SpriteWidth: 0, SpriteHeight: 0, Width: 0, Height: 0}
 1 ViewAnim: {Loop: 0, Frame: 0, AnimWait: 0, Anim: {Flow: {Flow: -1, InitialDirection: 0, Direction: 0}, Delay: 0, AudioVolume: 100}}
 1 Move: {MoveListID: 0, MoveListHandle: 0}
@@ -2806,6 +2816,7 @@ constexpr const char kStartedGame[] = R"(0 NormalView: 0
 2 BlendMode: 0
 2 GraphicAnchor: (0.5, 1)
 2 GraphicOffset: (0, 0)
+2 Properties: {}
 2 Graphic: {TintRed: 0, TintGreen: 0, TintBlue: 0, TintLevel: 0, TintLight: 0, Zoom: 100, Rotation: 0, Pivot: (0.5, 0.5), PivotOffset: (0, 0), ShaderID: 0, ShaderHandle: 0, SpriteWidth: 0, SpriteHeight: 0, Width: 0, Height: 0}
 2 ViewAnim: {Loop: 1, Frame: 0, AnimWait: 0, Anim: {Flow: {Flow: -1, InitialDirection: 0, Direction: 0}, Delay: 0, AudioVolume: 100}}
 2 Move: {MoveListID: 0, MoveListHandle: 0}
@@ -5927,7 +5938,6 @@ TEST_F(SaveAgainstBaseline, CharacterAddedAtTheEndKeepsANewGamesState)
     def.Characters.back().ScriptName = "cNewcomer";
     def.Characters.back().Name = "Newcomer";
     def.Characters.back().View = -1;
-    def.CharacterProperties.emplace_back();
     Game patched(def);
     StartWholeGame(patched);
 

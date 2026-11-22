@@ -153,6 +153,8 @@ struct CharacterDef
     AGS::Common::BlendMode BlendMode = AGS::Common::kBlend_Normal;
     Pointf GraphicAnchor = Pointf(0.5f, 1.f); // graphic anchor (relative alignment); default: middle-bottom
     Point GraphicOffset;                      // fixed sprite offset (translation)
+    // Custom property values that the game file gives the character
+    AGS::Common::StringIMap Properties;
     // Common events
     AGS::Common::ScriptEventTable Events = AGS::Common::ScriptEventTable(&CharacterDef::_eventSchema);
 

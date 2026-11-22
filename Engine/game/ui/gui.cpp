@@ -671,14 +671,15 @@ void GUI_SetScale(ScriptGUI *sgui, float scale_x, float scale_y)
 int GUI_GetProperty(ScriptGUI *sgui, const char *property)
 {
     Game &game = Game::Current();
-    return get_int_property(game.Def().GuiProperties[sgui->id], game.Guis[sgui->id].GetPropertyOverrides(), property);
+    const GUIMain &gui = game.Guis[sgui->id];
+    return get_int_property(gui.GetProperties(), gui.GetPropertyOverrides(), property);
 }
 
 const char *GUI_GetTextProperty(ScriptGUI *sgui, const char *property)
 {
     Game &game = Game::Current();
-    return get_text_property_dynamic_string(game.Def().GuiProperties[sgui->id],
-                                            game.Guis[sgui->id].GetPropertyOverrides(), property);
+    const GUIMain &gui = game.Guis[sgui->id];
+    return get_text_property_dynamic_string(gui.GetProperties(), gui.GetPropertyOverrides(), property);
 }
 
 bool GUI_SetProperty(ScriptGUI *sgui, const char *property, int value)

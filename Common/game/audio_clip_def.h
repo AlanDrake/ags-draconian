@@ -19,6 +19,7 @@
 
 #include "game/common_defines.h"
 #include "util/string.h"
+#include "util/string_types.h"
 
 namespace AGS
 {
@@ -66,6 +67,8 @@ public:
     char IsRepeatingByDefault = 0; // script: AudioClip.DefaultRepeat
     short DefaultPriority = 50;
     short DefaultVolume = 100;
+    // Custom property values that the game file gives the clip
+    AGS::Common::StringIMap Properties;
 
     // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
     static AGS::Common::FieldTable<AudioClipDef> Fields();

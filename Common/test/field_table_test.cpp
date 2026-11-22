@@ -1023,7 +1023,7 @@ TEST(FieldTable, CharacterDefHasARowPerField)
 // them against it
 TEST(FieldTable, InventoryItemDefHasARowPerField)
 {
-    ExpectWholeTable<InventoryItemDef>(6, 1, 2);
+    ExpectWholeTable<InventoryItemDef>(6, 2, 2);
 }
 
 TEST(FieldTable, MouseCursorDefHasARowPerField)
@@ -1072,14 +1072,14 @@ TEST(FieldTable, ViewLoopsCompareTheirFrames)
 
 TEST(FieldTable, AudioDefsHaveARowPerField)
 {
-    ExpectWholeTable<AudioClipDef>(0, 9, 0);
+    ExpectWholeTable<AudioClipDef>(0, 10, 0);
     ExpectWholeTable<AudioClipTypeDef>(2, 2, 0);
 }
 
 TEST(FieldTable, DialogDefsHaveARowPerField)
 {
     ExpectWholeTable<DialogOptionDef>(2, 1, 0);
-    ExpectWholeTable<DialogDef>(1, 4, 0);
+    ExpectWholeTable<DialogDef>(1, 5, 0);
 }
 
 // A dialog's options are altered option by option, and the list keeps its length
@@ -1097,7 +1097,7 @@ TEST(FieldTable, DialogsAlterTheirOptions)
     DialogDef from_definition = a;
     AlterFields(from_definition, FieldRole::FromDefinition);
     EXPECT_EQ(2u, from_definition.Options.size());
-    EXPECT_EQ(4u + 2u * 1u, DiffFields(a, from_definition).size()) << Lines(DiffFields(a, from_definition));
+    EXPECT_EQ(5u + 2u * 1u, DiffFields(a, from_definition).size()) << Lines(DiffFields(a, from_definition));
 }
 
 TEST(FieldTable, FontDefHasARowPerField)

@@ -40,6 +40,7 @@ constexpr FieldRow<InventoryItemDef> kInventoryItemDefFields[] = {
     Field<&InventoryItemDef::CursorHotspotY>("CursorHotspotY"),
     Field<&InventoryItemDef::CursorHotspotAlignment>("CursorHotspotAlignment"),
     Field<&InventoryItemDef::Flags>("Flags", FieldRole::FromDefinition),
+    Field<&InventoryItemDef::Properties>("Properties", FieldRole::FromDefinition),
     OpaqueField<&InventoryItemDef::Interactions>("Interactions"),
     OpaqueField<&InventoryItemDef::Events>("Events"),
 };

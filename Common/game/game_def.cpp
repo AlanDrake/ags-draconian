@@ -295,15 +295,13 @@ HGameFileError GameDef::read_customprops(Common::Stream *in, GameDataVersion /*d
 
     int errors = 0;
 
-    CharacterProperties.resize(CharacterCount);
     for (int i = 0; i < CharacterCount; ++i)
     {
-        errors += Properties::ReadValues(CharacterProperties[i], in);
+        errors += Properties::ReadValues(Characters[i].Properties, in);
     }
-    InventoryItemProperties.resize(InventoryItemCount);
     for (int i = 0; i < InventoryItemCount; ++i)
     {
-        errors += Properties::ReadValues(InventoryItemProperties[i], in);
+        errors += Properties::ReadValues(InventoryItems[i].Properties, in);
     }
 
     if (errors > 0)

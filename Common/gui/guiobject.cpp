@@ -37,6 +37,7 @@ constexpr FieldRow<GUIObjectDef> kGUIObjectDefFields[] = {
     Field<&GUIObjectDef::Opacity>("Opacity"),
     Field<&GUIObjectDef::BlendMode>("BlendMode"),
     OpaqueField<&GUIObjectDef::Events>("Events"),
+    Field<&GUIObjectDef::Properties>("Properties", FieldRole::FromDefinition),
 };
 static_assert(FieldsCoverStruct(kGUIObjectDefFields), "GUIObjectDef: a field has no row in kGUIObjectDefFields");
 

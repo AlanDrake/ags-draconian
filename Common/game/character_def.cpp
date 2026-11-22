@@ -59,6 +59,7 @@ constexpr FieldRow<CharacterDef> kCharacterDefFields[] = {
     Field<&CharacterDef::BlendMode>("BlendMode"),
     Field<&CharacterDef::GraphicAnchor>("GraphicAnchor"),
     Field<&CharacterDef::GraphicOffset>("GraphicOffset"),
+    Field<&CharacterDef::Properties>("Properties", FieldRole::FromDefinition),
     OpaqueField<&CharacterDef::Events>("Events"),
 };
 static_assert(FieldsCoverStruct(kCharacterDefFields), "CharacterDef: a field has no row in kCharacterDefFields");

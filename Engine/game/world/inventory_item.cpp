@@ -315,22 +315,22 @@ int InventoryItem_CheckInteractionAvailable(ScriptInvItem *item, int mood)
 int InventoryItem_GetProperty(ScriptInvItem *item, const char *property)
 {
     Game &game = Game::Current();
-    return get_int_property(game.Def().InventoryItemProperties[item->id],
-                            game.InventoryItems[item->id].PropertyOverrides, property);
+    const InventoryItem &inv_item = game.InventoryItems[item->id];
+    return get_int_property(inv_item.Properties, inv_item.PropertyOverrides, property);
 }
 
 void InventoryItem_GetPropertyText(ScriptInvItem *item, const char *property, char *buffer)
 {
     Game &game = Game::Current();
-    get_text_property(game.Def().InventoryItemProperties[item->id], game.InventoryItems[item->id].PropertyOverrides,
-                      property, buffer);
+    const InventoryItem &inv_item = game.InventoryItems[item->id];
+    get_text_property(inv_item.Properties, inv_item.PropertyOverrides, property, buffer);
 }
 
 const char *InventoryItem_GetTextProperty(ScriptInvItem *item, const char *property)
 {
     Game &game = Game::Current();
-    return get_text_property_dynamic_string(game.Def().InventoryItemProperties[item->id],
-                                            game.InventoryItems[item->id].PropertyOverrides, property);
+    const InventoryItem &inv_item = game.InventoryItems[item->id];
+    return get_text_property_dynamic_string(inv_item.Properties, inv_item.PropertyOverrides, property);
 }
 
 bool InventoryItem_SetProperty(ScriptInvItem *item, const char *property, int value)

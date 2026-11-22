@@ -46,6 +46,8 @@ struct InventoryItemDef
     int CursorSprite = 0, CursorHotspotX = 0, CursorHotspotY = 0; // script: CursorGraphic
     FrameAlignment CursorHotspotAlignment = kAlignNone;
     uint8_t Flags = 0u; // IFLG_STARTWITH
+    // Custom property values that the game file gives the item
+    AGS::Common::StringIMap Properties;
     // Interaction events (cursor-based)
     AGS::Common::ScriptEventHandlers Interactions = {};
     // Common events

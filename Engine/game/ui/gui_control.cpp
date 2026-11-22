@@ -431,20 +431,12 @@ void GUIControl_SetBlendMode(GUIControl *control, int blend_mode)
 
 int GUIControl_GetProperty(GUIControl *control, const char *property)
 {
-    Game &game = Game::Current();
-    int ctrl_type = game.Guis[control->GetParentID()].GetControlType(control->GetID());
-    int ctrl_id = game.Guis[control->GetParentID()].GetControlID(control->GetID());
-    return get_int_property(game.Def().GuiControlProperties[ctrl_type][ctrl_id], control->GetPropertyOverrides(),
-                            property);
+    return get_int_property(control->GetProperties(), control->GetPropertyOverrides(), property);
 }
 
 const char *GUIControl_GetTextProperty(GUIControl *control, const char *property)
 {
-    Game &game = Game::Current();
-    int ctrl_type = game.Guis[control->GetParentID()].GetControlType(control->GetID());
-    int ctrl_id = game.Guis[control->GetParentID()].GetControlID(control->GetID());
-    return get_text_property_dynamic_string(game.Def().GuiControlProperties[ctrl_type][ctrl_id],
-                                            control->GetPropertyOverrides(), property);
+    return get_text_property_dynamic_string(control->GetProperties(), control->GetPropertyOverrides(), property);
 }
 
 bool GUIControl_SetProperty(GUIControl *control, const char *property, int value)

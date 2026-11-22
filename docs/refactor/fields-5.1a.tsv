@@ -393,7 +393,7 @@ GamePlayState	_uiViewport	GameViewports	_uiViewport
 GamePlayState	audioclipProps	AudioClipState	PropertyOverrides	moved into each live audio clip
 GamePlayState	bg_frame	Room	BgFrame
 GamePlayState	bg_frame_locked	Room	BgFrameLocked
-GamePlayState	charProps	CharacterState	PropertyOverrides	moved into each live character (the game file's values are GameDef::CharacterProperties)
+GamePlayState	charProps	CharacterState	PropertyOverrides	moved into each live character (the game file's values are CharacterDef::Properties)
 GamePlayState	dialogProps	DialogState	PropertyOverrides	moved into each live dialog
 GamePlayState	disable_antialiasing	GameState	DisableAntialiasing	the script reads it by offset; the logic asks a positive predicate
 GamePlayState	disable_dialog_parser	GameState	DisableDialogParser	the script reads it by offset; the logic asks IsDialogParserEnabled()
@@ -477,12 +477,12 @@ GameSetupStruct	audioClipTypes	GameDef	AudioClipTypes
 GameSetupStruct	fonts	GameDef	Fonts
 GameSetupStruct	numGameChannels	Game	GameChannelCount
 GameSetupStruct	numCompatGameChannels	Game	CompatGameChannelCount
-GameSetupStruct	charProps	GameDef	CharacterProperties
-GameSetupStruct	invProps	GameDef	InventoryItemProperties
-GameSetupStruct	audioclipProps	GameDef	AudioClipProperties
-GameSetupStruct	dialogProps	GameDef	DialogProperties
-GameSetupStruct	guiProps	GameDef	GuiProperties
-GameSetupStruct	guicontrolProps	GameDef	GuiControlProperties
+GameSetupStruct	charProps	CharacterDef	Properties	each character's own (5.1a step 5)
+GameSetupStruct	invProps	InventoryItemDef	Properties	each item's own
+GameSetupStruct	audioclipProps	AudioClipDef	Properties	each audio clip's own
+GameSetupStruct	dialogProps	DialogDef	Properties	each dialog's own
+GameSetupStruct	guiProps	GUIObjectDef	Properties	each GUI's own (GUIMain holds it as a GUIObject)
+GameSetupStruct	guicontrolProps	GUIObjectDef	Properties	each control's own, whatever its type
 
 # InventoryItemInfo
 InventoryItemInfo	name	InventoryItemDef	Name

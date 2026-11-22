@@ -467,15 +467,15 @@ void DialogOptions_SetMinGUIWidth(int width)
 int Dialog_GetProperty(ScriptDialog *script_dialog, const char *property)
 {
     Game &game = Game::Current();
-    return get_int_property(game.Def().DialogProperties[script_dialog->id],
-                            game.Dialogs[script_dialog->id].PropertyOverrides, property);
+    const Dialog &dialog = game.Dialogs[script_dialog->id];
+    return get_int_property(dialog.Properties, dialog.PropertyOverrides, property);
 }
 
 const char *Dialog_GetTextProperty(ScriptDialog *script_dialog, const char *property)
 {
     Game &game = Game::Current();
-    return get_text_property_dynamic_string(game.Def().DialogProperties[script_dialog->id],
-                                            game.Dialogs[script_dialog->id].PropertyOverrides, property);
+    const Dialog &dialog = game.Dialogs[script_dialog->id];
+    return get_text_property_dynamic_string(dialog.Properties, dialog.PropertyOverrides, property);
 }
 
 bool Dialog_SetProperty(ScriptDialog *script_dialog, const char *property, int value)

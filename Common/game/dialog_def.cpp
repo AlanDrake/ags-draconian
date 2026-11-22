@@ -47,6 +47,7 @@ constexpr FieldRow<DialogDef> kDialogDefFields[] = {
     Field<&DialogDef::Options>("Options"),
     Field<&DialogDef::StartEntryPoint>("StartEntryPoint", FieldRole::FromDefinition),
     Field<&DialogDef::CodeSize>("CodeSize", FieldRole::FromDefinition),
+    Field<&DialogDef::Properties>("Properties", FieldRole::FromDefinition),
 };
 static_assert(FieldsCoverStruct(kDialogDefFields), "DialogDef: a field has no row in kDialogDefFields");
 

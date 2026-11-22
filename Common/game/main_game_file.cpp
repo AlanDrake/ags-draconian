@@ -604,8 +604,25 @@ public:
 
 protected:
     HError ReadBlock(Stream *in, int block_id, const String &ext_id, soff_t block_len, bool &read_next) override;
-    HError ReadCustomProperties(Stream *in, const char *obj_type, uint32_t obj_count,
-                                std::vector<StringIMap> &obj_values);
+    // Reads the custom property values of a list's objects into the objects' own Properties;
+    // `properties_of` returns the member of the object at an index
+    template <typename PropertiesOf>
+    HError ReadCustomProperties(Stream *in, const char *obj_type, uint32_t obj_count, PropertiesOf properties_of)
+    {
+        HError err;
+        if (!ReadAndAssertCount(in, obj_type, obj_count, err))
+            return err;
+        int errors = 0;
+        for (size_t i = 0; i < obj_count; ++i)
+        {
+            StringIMap &values = properties_of(i);
+            values.clear();
+            errors += Properties::ReadValues(values, in);
+        }
+        if (errors > 0)
+            return new MainGameFileError(kMGFErr_InvalidPropertyValues);
+        return HError::None();
+    }
     HError ReadInteractionScriptModules(Stream *in, LoadedGameEntities &ents);
     HError ReadExtGUIControlGraphicProperties(Stream *in, LoadedGameEntities &ents);
     void ReadGUIControlExtGraphics(Stream *in, GUIControl &obj);
@@ -643,23 +660,6 @@ HError GameDataExtReader::ReadInteractionScriptModules(Stream *in, LoadedGameEnt
         return err;
     for (size_t i = 0; i < (size_t)ents.Game.GuiCount; ++i)
         ents.Game.Guis[i].SetScriptModule(StrUtil::ReadString(in));
-    return HError::None();
-}
-
-HError GameDataExtReader::ReadCustomProperties(Stream *in, const char *obj_type, uint32_t obj_count,
-                                               std::vector<StringIMap> &obj_values)
-{
-    HError err;
-    if (!ReadAndAssertCount(in, obj_type, obj_count, err))
-        return err;
-    obj_values.resize(obj_count);
-    int errors = 0;
-    for (size_t i = 0; i < obj_count; ++i)
-    {
-        errors += Properties::ReadValues(obj_values[i], in);
-    }
-    if (errors > 0)
-        return new MainGameFileError(kMGFErr_InvalidPropertyValues);
     return HError::None();
 }
 
@@ -989,35 +989,45 @@ HError GameDataExtReader::ReadBlock(Stream *in, int /*block_id*/, const String &
     else if (ext_id.CompareNoCase("v400_customprops") == 0)
     {
         auto &game = _ents.Game;
-        game.AudioClipProperties.resize(game.AudioClips.size());
-        game.DialogProperties.resize(game.DialogCount);
-        game.GuiProperties.resize(game.GuiCount);
 
-        err = ReadCustomProperties(in, "audio clips", _ents.Game.AudioClips.size(), game.AudioClipProperties);
+        err = ReadCustomProperties(in, "audio clips", game.AudioClips.size(),
+                                   [&](size_t i) -> StringIMap & { return game.AudioClips[i].Properties; });
         if (!err)
             return err;
-        err = ReadCustomProperties(in, "dialogs", game.DialogCount, game.DialogProperties);
+        err = ReadCustomProperties(in, "dialogs", game.Dialogs.size(),
+                                   [&](size_t i) -> StringIMap & { return game.Dialogs[i].Properties; });
         if (!err)
             return err;
-        err = ReadCustomProperties(in, "guis", game.GuiCount, game.GuiProperties);
+        err = ReadCustomProperties(in, "guis", game.Guis.size(), [&](size_t i) -> StringIMap &
+                                   { return game.Guis[i].MutableRecord<GUIObjectDef>().Properties; });
         if (!err)
             return err;
 
         const char *guictrl_names[kGUIControlTypeNum] = {"",        "gui buttons", "gui labels", "inventory windows",
                                                          "sliders", "text boxes",  "list boxes"};
-        size_t guictrl_counts[kGUIControlTypeNum] = {0,
-                                                     _ents.Game.GuiButtons.size(),
-                                                     _ents.Game.GuiLabels.size(),
-                                                     _ents.Game.GuiInvWindows.size(),
-                                                     _ents.Game.GuiSliders.size(),
-                                                     _ents.Game.GuiTextBoxes.size(),
-                                                     _ents.Game.GuiListBoxes.size()};
-        for (int i = kGUIButton; i < kGUIControlTypeNum; ++i)
+        auto read_controls = [&](GUIControlType type, auto &controls)
         {
-            err = ReadCustomProperties(in, guictrl_names[i], guictrl_counts[i], game.GuiControlProperties[i]);
-            if (!err)
-                return err;
-        }
+            return ReadCustomProperties(in, guictrl_names[type], controls.size(), [&](size_t i) -> StringIMap &
+                                        { return controls[i].template MutableRecord<GUIObjectDef>().Properties; });
+        };
+        err = read_controls(kGUIButton, game.GuiButtons);
+        if (!err)
+            return err;
+        err = read_controls(kGUILabel, game.GuiLabels);
+        if (!err)
+            return err;
+        err = read_controls(kGUIInvWindow, game.GuiInvWindows);
+        if (!err)
+            return err;
+        err = read_controls(kGUISlider, game.GuiSliders);
+        if (!err)
+            return err;
+        err = read_controls(kGUITextBox, game.GuiTextBoxes);
+        if (!err)
+            return err;
+        err = read_controls(kGUIListBox, game.GuiListBoxes);
+        if (!err)
+            return err;
     }
     else if (ext_id.CompareNoCase("v400_fontfiles") == 0)
     {

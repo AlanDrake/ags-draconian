@@ -59,6 +59,8 @@ struct GUIObjectDef
     int Opacity = 255;
     Common::BlendMode BlendMode = kBlend_Normal;
     ScriptEventTable Events = {};
+    // Custom property values that the game file gives the GUI or control
+    StringIMap Properties;
 
     // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
     static FieldTable<GUIObjectDef> Fields();
@@ -73,8 +75,7 @@ struct GUIObjectState
     int ShaderHandle = 0; // runtime script shader handle
     GraphicSpace Space;   // the object's graphic space, computed from its position, size and transform
     bool Changed = false; // the object has graphically changed recently
-    // The custom property values that the script set during play; the game file's are GameDef's (GuiProperties,
-    // GuiControlProperties)
+    // The custom property values that the script set during play; the game file's are GUIObjectDef::Properties
     StringIMap PropertyOverrides;
 
     // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
@@ -165,6 +166,7 @@ public:
     virtual void RemapOldEvents();
 
     // Custom properties: the values that the script set during play
+    const StringIMap &GetProperties() const { return Properties; }
     const StringIMap &GetPropertyOverrides() const { return PropertyOverrides; }
     StringIMap &GetPropertyOverrides() { return PropertyOverrides; }
 

@@ -37,6 +37,7 @@ constexpr FieldRow<AudioClipDef> kAudioClipDefFields[] = {
     Field<&AudioClipDef::IsRepeatingByDefault>("IsRepeatingByDefault", FieldRole::FromDefinition),
     Field<&AudioClipDef::DefaultPriority>("DefaultPriority", FieldRole::FromDefinition),
     Field<&AudioClipDef::DefaultVolume>("DefaultVolume", FieldRole::FromDefinition),
+    Field<&AudioClipDef::Properties>("Properties", FieldRole::FromDefinition),
 };
 static_assert(FieldsCoverStruct(kAudioClipDefFields), "AudioClipDef: a field has no row in kAudioClipDefFields");
 

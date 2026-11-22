@@ -1547,7 +1547,7 @@ int Character_GetProperty(Character *ch, const char *property)
     {
         return 0;
     }
-    return get_int_property(Game::Current().Def().CharacterProperties[ch->ID], ch->PropertyOverrides, property);
+    return get_int_property(ch->Properties, ch->PropertyOverrides, property);
 }
 
 void Character_GetPropertyText(Character *ch, const char *property, char *buffer)
@@ -1556,7 +1556,7 @@ void Character_GetPropertyText(Character *ch, const char *property, char *buffer
     {
         return;
     }
-    get_text_property(Game::Current().Def().CharacterProperties[ch->ID], ch->PropertyOverrides, property, buffer);
+    get_text_property(ch->Properties, ch->PropertyOverrides, property, buffer);
 }
 
 const char *Character_GetTextProperty(Character *ch, const char *property)
@@ -1565,8 +1565,7 @@ const char *Character_GetTextProperty(Character *ch, const char *property)
     {
         return nullptr;
     }
-    return get_text_property_dynamic_string(Game::Current().Def().CharacterProperties[ch->ID], ch->PropertyOverrides,
-                                            property);
+    return get_text_property_dynamic_string(ch->Properties, ch->PropertyOverrides, property);
 }
 
 bool Character_SetProperty(Character *ch, const char *property, int value)
