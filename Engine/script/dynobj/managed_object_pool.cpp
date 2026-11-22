@@ -450,26 +450,32 @@ int ManagedObjectPool::ReadFromDisk(Stream *in, ICCObjectCollectionReader *reade
     {
         auto handle = in->ReadInt32();
         StrUtil::ReadCStr(typeNameBuffer, in, sizeof(typeNameBuffer));
-        size_t numBytes = in->ReadInt32();
-        if (numBytes > serializeBuffer.size())
+        const int32_t saved_size = in->ReadInt32();
+        if (saved_size < 0)
         {
-            serializeBuffer.resize(numBytes);
+            cc_error("Invalid object entry (#%d, handle %d): a size of %d", i, handle, saved_size);
+            return -1;
         }
-        const size_t read_bytes = in->Read(serializeBuffer.data(), numBytes);
+        const size_t num_bytes = static_cast<size_t>(saved_size);
+        if (num_bytes > serializeBuffer.size())
+        {
+            serializeBuffer.resize(num_bytes);
+        }
+        const size_t read_bytes = in->Read(serializeBuffer.data(), num_bytes);
         // the entry ends with its reference count, read before the entry is given to the reader: a stream that ends
-        // before it was cut short (a truncated save), and the reader is never given a partial entry (an unknown type
-        // ends the engine there)
+        // before it was cut short (a truncated save), and the reader is never given a partial entry
         int32_t ref_count_le = 0;
         const size_t read_count = in->Read(&ref_count_le, sizeof(ref_count_le));
-        if ((handle < 1) || (typeNameBuffer[0] == 0) || (read_bytes != numBytes) ||
+        if ((handle < 1) || (typeNameBuffer[0] == 0) || (read_bytes != num_bytes) ||
             (read_count != sizeof(ref_count_le)))
         {
             cc_error("Invalid or incomplete object entry (#%d, handle %d)", i, handle);
             return -1;
         }
         const int ref_count = BBOp::Int32FromLE(ref_count_le);
-        // Delegate work to ICCObjectReader
-        reader->Unserialize(handle, typeNameBuffer, serializeBuffer.data(), numBytes);
+        // Delegate work to ICCObjectReader; it gives its reason to cc_error
+        if (!reader->Unserialize(handle, typeNameBuffer, serializeBuffer.data(), saved_size))
+            return -1;
         if (objects.IndexExists(handle))
         {
             objects[handle].refCount = ref_count;

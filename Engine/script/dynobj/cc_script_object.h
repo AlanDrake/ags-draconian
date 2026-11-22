@@ -134,8 +134,9 @@ struct ICCStringClass
 // Is supposed to create an object based on object type, and add one to the managed pool.
 struct ICCObjectCollectionReader
 {
-    // TODO: pass savegame format version
-    virtual void Unserialize(int32_t handle, const char *objectType, const char *serializedData, int dataSize) = 0;
+    // Returns false, with the reason given to cc_error, for an entry that it cannot read (a type that no reader knows);
+    // the pool's read is then refused (a save is input: a restore that fails leaves the running game as it was)
+    virtual bool Unserialize(int32_t handle, const char *object_type, const char *serialized_data, int data_size) = 0;
 };
 
 // The interface of a script objects deserializer that handles a single type.

@@ -17,11 +17,13 @@
 // array of pointers releases what it points to (and leaves the disposal to the
 // pool); handle 0 is null, and an unknown handle or address is an error rather
 // than a crash; two pools exchange their objects (Swap), and a static object
-// takes another address (RebindAddress). Collecting reference cycles needs typed
+// takes another address (RebindAddress). A saved pool is input: an entry that no
+// reader knows refuses the read. Collecting reference cycles needs typed
 // objects from compiled scripts and is not tested here.
 //
 //=============================================================================
 #include <cstdint>
+#include <cstring>
 #include <memory>
 #include <string>
 #include <vector>
@@ -205,6 +207,68 @@ TEST_F(ManagedPool, RestoredStructKeepsItsDataAndTheSharedManager)
     EXPECT_EQ(&globalDynamicStruct, pool.AddressToManager(restored));
     EXPECT_EQ(17, globalDynamicStruct.ReadInt32(restored, 0));
     EXPECT_EQ(29, globalDynamicStruct.ReadInt32(restored, sizeof(int32_t)));
+}
+
+// A script object type that no reader knows: a plugin's type whose plugin is not loaded
+struct UnknownTypeManager final : AGSCCDynamicObject
+{
+    static constexpr const char *kTypeName = "NoSuchType";
+    const char *GetType() override { return kTypeName; }
+    void Unserialize(int /*index*/, Stream * /*in*/, size_t /*data_sz*/) override {}
+
+private:
+    size_t CalcSerializeSize(const void * /*address*/) override { return sizeof(int32_t); }
+    void Serialize(const void * /*address*/, Stream *out) override { out->WriteInt32(7); }
+};
+
+// The pool as a save holds it, with one object registered under the given manager; the pool is emptied after
+std::vector<uint8_t> SavedPoolOf(void *object, IScriptObject *manager)
+{
+    const int32_t handle = ccRegisterPersistentObject(object, manager);
+    EXPECT_GT(handle, 0);
+    std::vector<uint8_t> saved;
+    {
+        Stream out(std::make_unique<VectorStream>(saved, kStream_Write));
+        ccSerializeAllObjects(&out);
+    }
+    ccUnregisterAllObjects();
+    return saved;
+}
+
+// A saved object of a type that no reader knows refuses the pool's read with the type's name, where it ended the engine
+// (a save is read into a game aside: the running game goes on)
+TEST_F(ManagedPool, UnknownObjectTypeRefusesTheRead)
+{
+    UnknownTypeManager manager;
+    int32_t object = 0;
+    const std::vector<uint8_t> saved = SavedPoolOf(&object, &manager);
+    AGSDeSerializer reader;
+    Stream in(std::make_unique<VectorStream>(saved));
+    EXPECT_EQ(-1, ccUnserializeAllObjects(&in, &reader));
+    ASSERT_TRUE(cc_has_error());
+    EXPECT_NE(std::string::npos,
+              std::string(cc_get_error().ErrorString.GetCStr()).find("unknown object type 'NoSuchType'"))
+        << cc_get_error().ErrorString.GetCStr();
+}
+
+// A negative size of an entry refuses the read, where it became a size_t near SIZE_MAX that the buffer was resized to
+TEST_F(ManagedPool, NegativeEntrySizeRefusesTheRead)
+{
+    UnknownTypeManager manager;
+    int32_t object = 0;
+    std::vector<uint8_t> saved = SavedPoolOf(&object, &manager);
+    // the pool's header (magic number, version, count: three int32), the entry's handle, its type's name with the
+    // terminating zero, then the entry's size
+    const size_t size_at = 4 * sizeof(int32_t) + std::strlen(UnknownTypeManager::kTypeName) + 1;
+    ASSERT_LT(size_at + sizeof(int32_t), saved.size());
+    ASSERT_EQ(static_cast<int32_t>(sizeof(int32_t)), Memory::ReadInt32LE(saved.data() + size_at));
+    Memory::WriteInt32LE(saved.data() + size_at, -5);
+    AGSDeSerializer reader;
+    Stream in(std::make_unique<VectorStream>(saved));
+    EXPECT_EQ(-1, ccUnserializeAllObjects(&in, &reader));
+    ASSERT_TRUE(cc_has_error());
+    EXPECT_NE(std::string::npos, std::string(cc_get_error().ErrorString.GetCStr()).find("a size of -5"))
+        << cc_get_error().ErrorString.GetCStr();
 }
 
 // Swap exchanges the objects of two pools: a handle resolves in the pool that took the object and in no other; the
