@@ -21,8 +21,7 @@
 // state that exists at start: the engine's global objects with their defaults.
 // The script blocks are left out, because they need the game's scripts.
 // The blocks' framing refuses what is not a whole block of a known name; the
-// script names of an entity list are read within its block, and a list of a
-// save of revision 1 holds none. The legacy reader refuses a component of a version older than the first 4.0
+// script names of an entity list are read within its block. The legacy reader refuses a component of a version older than the first 4.0
 // save format. The saved schema is held by a snapshot (save_schema.txt).
 //
 //=============================================================================
@@ -1019,40 +1018,4 @@ TEST(Savegame, ListNamesThatRunPastTheBlockAreRefused)
             EXPECT_TRUE(HasErrorCode(err, kSvgErr_InconsistentData)) << err->FullMessage().GetCStr();
         }
     }
-}
-
-// A block of a save of revision 1 (kSaveRev_First) holds no script names: the list's schema follows its length, and the
-// block is read as that revision wrote it; the same bytes are not a block of the current revision
-TEST(Savegame, ListWithoutNamesOfRevision1IsRead)
-{
-    Game &game = Game::Current();
-    TestCharacters characters(2);
-    Character saved;
-    saved.X = 77;
-    RecordSchema schema;
-    AddRecordType<CharacterDef>(schema);
-    AddRecordType<CharacterState>(schema);
-    std::vector<uint8_t> data;
-    {
-        Stream out(std::make_unique<VectorStream>(data, kStream_Write));
-        RecordOutput rec(&out);
-        rec.WriteInt(2);
-        schema.Write(&out);
-        rec.WriteCount(1);
-        rec.WriteInt(1);
-        WriteCharacterSet(saved, schema, rec);
-    }
-    const std::vector<uint8_t> buf = MakeBlockList("Characters", data, static_cast<int32_t>(data.size()));
-    {
-        Stream in(std::make_unique<VectorStream>(buf));
-        PreservedParams pp;
-        RestoredData r_data;
-        HSaveError err = SavegameBlocks::ReadAll(&in, kSaveRev_First, kSaveCmp_Characters, pp, r_data);
-        ASSERT_TRUE(err) << err->FullMessage().GetCStr();
-        EXPECT_EQ(77, game.Characters[1].X);
-        EXPECT_EQ(Character().X, game.Characters[0].X);
-    }
-    TestCharacters::Reset(2);
-    HSaveError err = RestoreBlocks(buf, kSaveCmp_Characters);
-    EXPECT_FALSE(err);
 }

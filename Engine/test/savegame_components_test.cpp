@@ -19,9 +19,8 @@
 // every saved field of the game state (by its field table); a save made for a
 // game with a different number of them is refused, or accepted with the restore
 // flags that allow it; prescanning a save counts its content without changing
-// the game; the same state saved twice gives the same bytes. Single objects of
-// carried blocks restored from a hand-made stream: an animated overlay and a
-// room state.
+// the game; the same state saved twice gives the same bytes. A room state of
+// the legacy format read from a hand-made stream.
 //
 //=============================================================================
 #include <algorithm>
@@ -42,7 +41,6 @@
 #include "game/game_def.h"
 #include "game/game_state.h"
 #include "game/inventory_item_def.h"
-#include "game/render/screen_overlay.h"
 #include "game/save/savegame.h"
 #include "game/save/savegame_blocks.h"
 #include "game/save/savegame_internal.h"
@@ -1143,47 +1141,6 @@ TEST_F(SavegameContent, SameStateGivesTheSameBytesWhateverTheOrderOfItsMaps)
     EXPECT_EQ(first.size(), second.size());
     EXPECT_TRUE(first == second);
     game.Play.DoOnceTokens.clear();
-}
-
-TEST(SavegameState, AnimatedOverlayWaitIsRestored)
-{
-    // an overlay animation as AnimatedOverlay::WriteToSavegame writes it, 7 ticks before its next frame
-    std::vector<uint8_t> saved;
-    {
-        Stream out(std::make_unique<VectorStream>(saved, kStream_Write));
-        out.WriteInt32(3); // overlay id
-        out.WriteInt32(kAnimOver_PauseWithGame);
-        out.WriteInt16(2); // view
-        out.WriteInt16(1); // loop
-        out.WriteInt16(4); // frame
-        out.WriteInt8(kAnimFlow_Repeat);
-        out.WriteInt8(kAnimDirForward);
-        out.WriteInt8(kAnimDirBackward);
-        out.WriteInt8(0);
-        out.WriteInt16(5); // delay
-        out.WriteInt16(7); // wait
-        out.WriteInt8(60); // audio volume
-        out.WriteInt8(0);
-        out.WriteInt8(0);
-        out.WriteInt8(0);
-    }
-
-    AnimatedOverlay over;
-    {
-        Stream in(std::make_unique<VectorStream>(saved));
-        over.ReadFromSavegame(&in, kAnimOverSvgVersion_40024);
-    }
-    EXPECT_EQ(3, over.GetOverID());
-    EXPECT_EQ(2, over.GetView());
-    EXPECT_EQ(1, over.GetLoop());
-    EXPECT_EQ(4, over.GetFrame());
-    // the wait counter has no getter: the restored overlay must write back the same bytes
-    std::vector<uint8_t> again;
-    {
-        Stream out(std::make_unique<VectorStream>(again, kStream_Write));
-        over.WriteToSavegame(&out);
-    }
-    EXPECT_TRUE(saved == again);
 }
 
 TEST(SavegameState, RoomStatusReadsTheCountsInTheWrittenOrder)

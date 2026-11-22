@@ -17,10 +17,19 @@
 #include "game/navigation/route_finder.h"
 #include "game/room_limits.h"
 #include "script/runtimescriptvalue.h"
+#include "util/error.h"
 
 class Character;
 class Game;
 class Room;
+
+namespace AGS
+{
+namespace Common
+{
+class RoomDef;
+} // namespace Common
+} // namespace AGS
 
 // Script function: returns a DrawingSurface for the given room background (SCR_NO_VALUE: the current one);
 // reuses the surface already attached to it, if any. Returns null for an invalid index.
@@ -92,6 +101,12 @@ void ReleaseRoomResources(Room &room);
 // Loads room room_id from its file and makes it the current room. ch is the character entering the room
 // (the player on NewRoom), who gets placed at the entry position; nullptr when restoring a saved game
 void load_new_room(int room_id, Character *ch);
+// Reads into def the script names of the entities of room room_id as its room file (room<N>.crm, through the engine's
+// asset manager) gives them: the main block (the objects' list, the hotspots' names), the block of the objects' script
+// names (a room before 4.0.0.33 holds them there) and the extension "v400_areanames" (the objects', regions', walkable
+// areas' and walk-behinds' names), without the images; no script and no sprite is loaded, and no game's room is
+// touched. An error if the file cannot be opened or read.
+AGS::Common::HError ReadRoomFileScriptNames(int room_id, AGS::Common::RoomDef &def);
 // Brings the state of the loaded room (room.State) in line with the room's definition (room.Def()): at a first
 // visit the state is filled from the definition, each object constructed from its own; at a later one the state is
 // kept, with its object list cut or grown to the definition's, and each kept entity takes again from its

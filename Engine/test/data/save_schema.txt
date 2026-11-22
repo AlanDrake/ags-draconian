@@ -1,4 +1,4 @@
-revision 2
+revision 3
 [Game Info]
 GameInfo
     GameInfo: Map<String, String>
@@ -348,3 +348,284 @@ ViewFrameDef
     Flags: Int
     LinkedAudio: Int
     EventName: String
+[Overlays]
+Overlay
+    ID: Int
+    Flags: Int
+    X: Int
+    Y: Int
+    Sprite: Int
+    SpriteTransform: Int
+    SpriteOffset: List<Int>
+    SpriteAnchor: List<Float>
+    Pivot: List<Float>
+    PivotOffset: List<Int>
+    DestSize: List<Int>
+    Scale: List<Float>
+    Rotation: Float
+    ZOrder: Int
+    Opacity: Int
+    TintRed: Int
+    TintGreen: Int
+    TintBlue: Int
+    TintLevel: Int
+    TintLight: Int
+    BlendMode: Int
+    ShaderID: Int
+    ShaderHandle: Int
+    Timeout: Int
+    Text: String
+    SpeechCharacterID: Int
+    ScriptHandle: Int
+[AnimatedOverlays]
+AnimatedOverlay
+    ViewAnim: ViewAnimState
+    OverlayID: Int
+    Flags: Int
+    View: Int
+ViewAnimState
+    Loop: Int
+    Frame: Int
+    AnimWait: Int
+    Anim: ViewAnimateParams
+ViewAnimateParams
+    Flow: AnimFlowParams
+    Delay: Int
+    AudioVolume: Int
+AnimFlowParams
+    Flow: Int
+    InitialDirection: Int
+    Direction: Int
+[Room States]
+RoomEntityNames
+    Objects: List<String>
+    Hotspots: List<String>
+    Regions: List<String>
+    WalkAreas: List<String>
+    WalkBehinds: List<String>
+RoomState
+    IsVisited: Int
+    Objects: List<RoomObject>
+    ScriptData: Bytes
+    Hotspots: List<RoomHotspot>
+    Regions: List<RoomRegion>
+    WalkBehinds: List<RoomWalkBehind>
+    FaceDirectionRatio: Float
+    WalkAreas: List<RoomWalkableArea>
+    PropertyOverrides: Map<String, String>
+    BgShaderID: Int
+    BgShaderHandle: Int
+RoomObject
+    Def: RoomObjectDef
+    State: RoomObjectState
+RoomObjectDef
+    Base: RoomObjectBase
+    X: Int
+    Y: Int
+    Sprite: Int
+    BlendMode: Int
+    Baseline: Int
+    Opacity: Int
+    Flags: Int
+    Name: String
+    BlockingRect: List<Int>
+    GraphicAnchor: List<Float>
+    GraphicOffset: List<Int>
+RoomObjectBase
+RoomObjectState
+    Graphic: GraphicState
+    ViewAnim: ViewAnimState
+    Move: MoveState
+    FrameSound: FrameSoundState
+    View: Int
+    PropertyOverrides: Map<String, String>
+GraphicState
+    TintRed: Int
+    TintGreen: Int
+    TintBlue: Int
+    TintLevel: Int
+    TintLight: Int
+    Zoom: Int
+    Rotation: Float
+    Pivot: List<Float>
+    PivotOffset: List<Int>
+    ShaderID: Int
+    ShaderHandle: Int
+    Width: Int
+    Height: Int
+ViewAnimState
+    Loop: Int
+    Frame: Int
+    AnimWait: Int
+    Anim: ViewAnimateParams
+ViewAnimateParams
+    Flow: AnimFlowParams
+    Delay: Int
+    AudioVolume: Int
+AnimFlowParams
+    Flow: Int
+    InitialDirection: Int
+    Direction: Int
+MoveState
+    MoveListID: Int
+    MoveListHandle: Int
+FrameSoundState
+    AnimationVolume: Int
+    AudioPanning: Int
+    AudioSpeed: Int
+RoomHotspot
+    Def: RoomHotspotDef
+    State: RoomHotspotState
+RoomHotspotDef
+    Base: RoomObjectBase
+    Name: String
+RoomHotspotState
+    IsEnabled: Int
+    PropertyOverrides: Map<String, String>
+RoomRegion
+    Def: RoomRegionDef
+    State: RoomRegionState
+RoomRegionDef
+    Base: RoomObjectBase
+RoomRegionState
+    IsEnabled: Int
+    PropertyOverrides: Map<String, String>
+RoomWalkBehind
+    Def: RoomWalkBehindDef
+RoomWalkBehindDef
+    Base: RoomObjectBase
+    Baseline: Int
+RoomWalkableArea
+    Def: RoomWalkableAreaDef
+    State: RoomWalkableAreaState
+RoomWalkableAreaDef
+    Base: RoomObjectBase
+    FaceDirectionRatio: Float
+RoomWalkableAreaState
+    PropertyOverrides: Map<String, String>
+[Loaded Room State]
+LoadedRoomAreas
+    RegionLights: List<Int>
+    RegionTints: List<Int>
+    WalkAreaScalingFar: List<Int>
+    WalkAreaScalingNear: List<Int>
+RoomEntityNames
+    Objects: List<String>
+    Hotspots: List<String>
+    Regions: List<String>
+    WalkAreas: List<String>
+    WalkBehinds: List<String>
+RoomState
+    IsVisited: Int
+    Objects: List<RoomObject>
+    ScriptData: Bytes
+    Hotspots: List<RoomHotspot>
+    Regions: List<RoomRegion>
+    WalkBehinds: List<RoomWalkBehind>
+    FaceDirectionRatio: Float
+    WalkAreas: List<RoomWalkableArea>
+    PropertyOverrides: Map<String, String>
+    BgShaderID: Int
+    BgShaderHandle: Int
+RoomObject
+    Def: RoomObjectDef
+    State: RoomObjectState
+RoomObjectDef
+    Base: RoomObjectBase
+    X: Int
+    Y: Int
+    Sprite: Int
+    BlendMode: Int
+    Baseline: Int
+    Opacity: Int
+    Flags: Int
+    Name: String
+    BlockingRect: List<Int>
+    GraphicAnchor: List<Float>
+    GraphicOffset: List<Int>
+RoomObjectBase
+RoomObjectState
+    Graphic: GraphicState
+    ViewAnim: ViewAnimState
+    Move: MoveState
+    FrameSound: FrameSoundState
+    View: Int
+    PropertyOverrides: Map<String, String>
+GraphicState
+    TintRed: Int
+    TintGreen: Int
+    TintBlue: Int
+    TintLevel: Int
+    TintLight: Int
+    Zoom: Int
+    Rotation: Float
+    Pivot: List<Float>
+    PivotOffset: List<Int>
+    ShaderID: Int
+    ShaderHandle: Int
+    Width: Int
+    Height: Int
+ViewAnimState
+    Loop: Int
+    Frame: Int
+    AnimWait: Int
+    Anim: ViewAnimateParams
+ViewAnimateParams
+    Flow: AnimFlowParams
+    Delay: Int
+    AudioVolume: Int
+AnimFlowParams
+    Flow: Int
+    InitialDirection: Int
+    Direction: Int
+MoveState
+    MoveListID: Int
+    MoveListHandle: Int
+FrameSoundState
+    AnimationVolume: Int
+    AudioPanning: Int
+    AudioSpeed: Int
+RoomHotspot
+    Def: RoomHotspotDef
+    State: RoomHotspotState
+RoomHotspotDef
+    Base: RoomObjectBase
+    Name: String
+RoomHotspotState
+    IsEnabled: Int
+    PropertyOverrides: Map<String, String>
+RoomRegion
+    Def: RoomRegionDef
+    State: RoomRegionState
+RoomRegionDef
+    Base: RoomObjectBase
+RoomRegionState
+    IsEnabled: Int
+    PropertyOverrides: Map<String, String>
+RoomWalkBehind
+    Def: RoomWalkBehindDef
+RoomWalkBehindDef
+    Base: RoomObjectBase
+    Baseline: Int
+RoomWalkableArea
+    Def: RoomWalkableAreaDef
+    State: RoomWalkableAreaState
+RoomWalkableAreaDef
+    Base: RoomObjectBase
+    FaceDirectionRatio: Float
+RoomWalkableAreaState
+    PropertyOverrides: Map<String, String>
+[Move Lists]
+MoveList
+    Path: List<List<Int>>
+    StageSpeeds: List<List<Float>>
+    StageFlags: Bytes
+    Stage: Int
+    StageStart: List<Int>
+    StageSteps: Float
+    Done: Int
+    RunParams: AnimFlowParams
+AnimFlowParams
+    Flow: Int
+    InitialDirection: Int
+    Direction: Int

@@ -292,8 +292,8 @@ public:
     // Marks that the overlay's image has changed and the texture has to be updated
     void MarkImageChanged();
 
+    // Reads an overlay in the legacy save format (the "Overlays" component)
     void ReadFromSavegame(AGS::Common::Stream *in, int32_t cmp_ver);
-    void WriteToSavegame(AGS::Common::Stream *out) const;
 
 private:
     // Computes the values derived from the state (ScaledSize), as a restored overlay has them
@@ -370,6 +370,6 @@ public:
     bool UpdateOnce(Game &game);
     void Reset();
 
+    // Reads an animation in the legacy save format (the "AnimatedOverlays" component)
     void ReadFromSavegame(AGS::Common::Stream *in, int cmp_ver);
-    void WriteToSavegame(AGS::Common::Stream *out) const;
 };

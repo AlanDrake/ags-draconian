@@ -132,8 +132,13 @@ public:
     // TODO: support smooth walk transition?
     bool Backward(bool do_step = true);
 
+    // Sets the derived position (CurrentPos) from the saved fields, as a list read from a save needs it: the stage's
+    // start for a finished list and for a stage that the list has no speed for (a backward run that ended wraps Stage
+    // below 0), otherwise the position of the stage's progress
+    void ComputeCurrentPos();
+
+    // Reads a list in the legacy save format (the "Move Lists" component)
     AGS::Engine::HSaveError ReadFromSavegame(AGS::Common::Stream *in, int32_t cmp_ver);
-    void WriteToSavegame(AGS::Common::Stream *out) const;
 
 private:
     // Set MoveList to the done state; note this does not free the path itself

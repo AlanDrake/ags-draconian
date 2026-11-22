@@ -83,11 +83,16 @@ enum SavegameVersion
 enum SaveRevision : int32_t
 {
     kSaveRev_Legacy = 0, // a save of the legacy format (SavegameVersion): the steps of UpgradeRestoredGame run after it
-    kSaveRev_First = 1,  // the first format written from the field rows
+    kSaveRev_First = 1,  // the first format written from the field rows; not read any more (kSaveRev_LowestSupported)
     kSaveRev_ListNames = 2, // the script names of the characters, inventory items, dialogs and mouse cursors, which a
                             // restore checks; the last wait's result, the location of the saved cursor and the portrait
-                            // swap's second character added; the random seed dropped
-    kSaveRev_Current = kSaveRev_ListNames
+                            // swap's second character added; the random seed dropped; not read any more
+    kSaveRev_RoomRecords = 3, // the room states, the loaded room, the move lists and the overlays as records; the
+                              // script names of the rooms' entities, which a restore checks
+    kSaveRev_Current = kSaveRev_RoomRecords,
+    // The lowest revision that this engine reads: a save of a lower one is refused, as one above kSaveRev_Current is
+    // (the user, 2026-11-22: the revisions before the room states' records were development builds' only)
+    kSaveRev_LowestSupported = kSaveRev_RoomRecords
 };
 
 // Error codes for save restoration routine
@@ -281,8 +286,8 @@ enum SaveCmpSelection
 bool DoesSavegameExist(const String &filename);
 // Opens savegame for reading, and reads the save signature, the format's number (a revision, or a legacy version) and
 // the parts of the description selected by 'elems' into 'desc'; 'src' receives the open stream, positioned at the game
-// data, and the format of the data. A revision above kSaveRev_Current, or a legacy version outside the ones this engine
-// reads, is refused with kSvgErr_FormatVersionNotSupported.
+// data, and the format of the data. A revision outside kSaveRev_LowestSupported to kSaveRev_Current, or a legacy version
+// outside the ones this engine reads, is refused with kSvgErr_FormatVersionNotSupported.
 HSaveError OpenSavegame(const String &filename, SavegameSource &src, SavegameDescription &desc,
                         SavegameDescElem elems = kSvgDesc_All);
 // Opens savegame, reads the savegame description (only the parts selected by 'elems'),

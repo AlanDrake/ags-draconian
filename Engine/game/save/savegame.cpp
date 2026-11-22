@@ -46,6 +46,7 @@
 #include "game/render/dynamic_sprite.h"
 #include "game/render/overlay.h"
 #include "game/render/shader_script.h"
+#include "game/room_def.h"
 #include "game/save/savegame_blocks.h"
 #include "game/save/savegame_components.h"
 #include "game/save/savegame_internal.h"
@@ -262,8 +263,9 @@ void SkipUserImage(Stream *in)
 // since kSvgVersion_400_18), the environment info (engine name and version, game GUID and title, name and version of
 // the main data file, color depth, legacy game id), and the user description (text and image). The parts not selected
 // by 'elems' are skipped. Leaves the stream at the start of the game data. The offsets of the file format block, where
-// it is present, let a reader skip what it does not know. A revision above the engine's is refused once the
-// environment info is read, so that the message names the engine that wrote the save.
+// it is present, let a reader skip what it does not know. A revision above the engine's, or below
+// kSaveRev_LowestSupported, is refused once the environment info is read, so that the message names the engine that
+// wrote the save.
 HSaveError ReadDescription(Stream *in, SaveDataFormat &format, SavegameDescription &desc, SavegameDescElem elems)
 {
     const int32_t number = in->ReadInt32();
@@ -317,6 +319,11 @@ HSaveError ReadDescription(Stream *in, SaveDataFormat &format, SavegameDescripti
         return new SavegameError(
             kSvgErr_FormatVersionNotSupported, "written by %s %s, save revision %d; this engine reads up to %d.",
             desc.EngineName.GetCStr(), desc.EngineVersion.LongString.GetCStr(), format.Revision, kSaveRev_Current);
+    if (!format.IsLegacy && format.Revision < kSaveRev_LowestSupported)
+        return new SavegameError(kSvgErr_FormatVersionNotSupported,
+                                 "written by %s %s, save revision %d; this engine reads revisions %d to %d.",
+                                 desc.EngineName.GetCStr(), desc.EngineVersion.LongString.GetCStr(), format.Revision,
+                                 kSaveRev_LowestSupported, kSaveRev_Current);
 
     // If user desc offset is valid, then skip any remaining part
     // (this is in case there is some data that we do not support)
@@ -738,6 +745,66 @@ static HSaveError CheckRestoredCursor(const Game &game, SaveCmpSelection select_
     return HSaveError::None();
 }
 
+// Checks a room state's script names against the room file's (CheckRestoredRoomNames), then gives it those
+static HSaveError CheckRoomStateNames(int room_id, RoomState &state, bool saved_names,
+                                      const RoomNamesReader &read_names)
+{
+    RoomDef def;
+    HError read_err = read_names(room_id, def);
+    if (!read_err)
+    {
+        Debug::Printf(kDbgMsg_Warn, "Restored save: the script names of room %d cannot be read, not checked: %s",
+                      room_id, read_err->FullMessage().GetCStr());
+        return HSaveError::None();
+    }
+    const SavedRoomNames in_file = RoomNamesOf(def);
+    if (saved_names)
+    {
+        const SavedRoomNames in_save = RoomNamesOf(state);
+        const struct
+        {
+            const char *Name;
+            std::vector<String> SavedRoomNames::*List;
+        } lists[] = {{"Objects", &SavedRoomNames::Objects},
+                     {"Hotspots", &SavedRoomNames::Hotspots},
+                     {"Regions", &SavedRoomNames::Regions},
+                     {"Walkable Areas", &SavedRoomNames::WalkAreas},
+                     {"Walk-behinds", &SavedRoomNames::WalkBehinds}};
+        for (const auto &list : lists)
+        {
+            const std::vector<String> &saved = in_save.*list.List;
+            const std::vector<String> &in_game = in_file.*list.List;
+            for (size_t i = 0; i < std::min(saved.size(), in_game.size()); ++i)
+            {
+                if (saved[i].Compare(in_game[i]) != 0)
+                    return ScriptNameMismatch(String::FromFormat("Room %d %s", room_id, list.Name), i, saved[i],
+                                              in_game[i]);
+            }
+        }
+    }
+    GiveRoomNames(in_file, state);
+    return HSaveError::None();
+}
+
+HSaveError CheckRestoredRoomNames(Game &game, SaveCmpSelection select_cmp, const RestoredData &r_data,
+                                  const RoomNamesReader &read_names)
+{
+    if ((select_cmp & kSaveCmp_Rooms) != 0)
+    {
+        for (int i = 0; i < MAX_ROOMS; ++i)
+        {
+            if (!game.RoomStates[i])
+                continue;
+            HSaveError err = CheckRoomStateNames(i, *game.RoomStates[i], r_data.HasRoomNames, read_names);
+            if (!err)
+                return err;
+        }
+    }
+    if ((select_cmp & kSaveCmp_ThisRoom) != 0 && r_data.Room >= MAX_ROOMS)
+        return CheckRoomStateNames(r_data.Room, game.GetRoom().TempState, r_data.HasRoomNames, read_names);
+    return HSaveError::None();
+}
+
 HSaveError ReadSaveIntoGame(Stream *in, const SaveDataFormat &format, SaveCmpSelection select_cmp,
                             const PreservedParams &pp, RestoredData &r_data, Game &running, Game &incoming)
 {
@@ -774,6 +841,9 @@ HSaveError ReadSaveIntoGame(Stream *in, const SaveDataFormat &format, SaveCmpSel
         return err;
     UpgradeRestoredGame(incoming, format.Revision);
     err = CheckRestoredCursor(incoming, select_cmp, r_data);
+    if (!err)
+        return err;
+    err = CheckRestoredRoomNames(incoming, select_cmp, r_data, &ReadRoomFileScriptNames);
     if (!err)
         return err;
 

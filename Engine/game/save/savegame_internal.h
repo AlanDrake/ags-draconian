@@ -30,11 +30,13 @@
 #include "util/string_types.h"
 
 class Game;
+struct RoomState;
 
 namespace AGS
 {
 namespace Common
 {
+class RoomDef;
 template <typename T>
 struct FieldTable;
 } // namespace Common
@@ -255,6 +257,9 @@ struct RestoredData
     // Whether the save held the game's options, all of them (the "Game State" block of the revisions; a legacy save
     // holds the first 40 and OPT_LIPSYNCTEXT): KeepAcrossRestore copies the running game's options that it lacks
     bool HasOptions = false;
+    // Whether the save held the script names of the room states' entities (a names record of the "Room States" or the
+    // "Loaded Room State" block, since kSaveRev_RoomRecords): CheckRestoredRoomNames compares them with the room files'
+    bool HasRoomNames = false;
 
     RestoredData();
 };
@@ -322,6 +327,46 @@ struct SavedAudioChannelCounts
 
     static AGS::Common::FieldTable<SavedAudioChannelCounts> Fields();
 };
+
+// The "Room States" block, and the temporary room's state in "Loaded Room State": the script names of a room state's
+// entities, which their definition parts hold (RoomObjectBase::ScriptName, a row of role FromDefinition): one per
+// object of the state, one per hotspot, region, walkable area and walk-behind. A restore gives them to the state's
+// entities and checks them against the room file's (CheckRestoredRoomNames).
+struct SavedRoomNames
+{
+    std::vector<String> Objects;
+    std::vector<String> Hotspots;
+    std::vector<String> Regions;
+    std::vector<String> WalkAreas;
+    std::vector<String> WalkBehinds;
+
+    static AGS::Common::FieldTable<SavedRoomNames> Fields();
+};
+
+// The "Loaded Room State" block: what a script changed of the loaded room's regions and walkable areas, which lasts
+// while the room is loaded and which the room file gives again at the next visit (the rows of role FromDefinition of
+// RoomRegionDef and RoomWalkableAreaDef): the regions' Light and Tint, the walkable areas' ScalingFar and ScalingNear.
+// A restore gives them to the room once it is loaded (RestoredData's RoomLightLevels..., ApplyRestoredRoomChanges).
+struct SavedLoadedRoomAreas
+{
+    int RegionLights[MAX_ROOM_REGIONS] = {};
+    int RegionTints[MAX_ROOM_REGIONS] = {};
+    int WalkAreaScalingFar[MAX_WALK_AREAS] = {};
+    int WalkAreaScalingNear[MAX_WALK_AREAS] = {};
+
+    static AGS::Common::FieldTable<SavedLoadedRoomAreas> Fields();
+};
+
+// The script names of a room state's entities, and of a room's definition: the objects of its list, every hotspot,
+// region, walkable area and walk-behind
+SavedRoomNames RoomNamesOf(const RoomState &state);
+SavedRoomNames RoomNamesOf(const AGS::Common::RoomDef &def);
+// Gives a room state's entities these script names, in each list for the indices that the state and the names both have
+void GiveRoomNames(const SavedRoomNames &names, RoomState &state);
+// The error of a list whose object at index has another script name in the save than in the game, whatever the
+// restore's flags (kSvgErr_GameContentAssertion): "Mismatching <list>: #<index> is "<saved>" in the save and "<in_game>"
+// in the game."
+HSaveError ScriptNameMismatch(const String &list, size_t index, const String &saved, const String &in_game);
 
 
 enum PluginSvgVersion
@@ -419,12 +464,27 @@ std::unique_ptr<Game> StartSaveBaseline(const Game &running);
 // that a restore keeps (kSaveCmp_KeptWhenNotRestored) are written from the running game and read into it; then the save
 // is read into it (ReadGameData, by the reader of the save's format), the plugins' data and the loop counter only kept
 // in r_data, and the steps of UpgradeRestoredGame run for the save's revision; a saved cursor (r_data's CursorID and
-// CursorMode) outside the game's cursors is an error (kSvgErr_InconsistentData); then it is given the scripts' global
+// CursorMode) outside the game's cursors is an error (kSvgErr_InconsistentData); the rooms' script names are checked
+// against the room files (CheckRestoredRoomNames, with ReadRoomFileScriptNames); then it is given the scripts' global
 // data to take into the script instances (Game::ScriptData): the save's, and the running game's where the save has
 // none. The running game, which must be the current one, is not changed, nor is anything that the engine shows, plays
 // or exports; an error leaves the new game to be ended (EndGame).
 HSaveError ReadSaveIntoGame(Stream *in, const SaveDataFormat &format, SaveCmpSelection select_cmp,
                             const PreservedParams &pp, RestoredData &r_data, Game &running, Game &incoming);
+// Reads the script names of a room's entities into a definition, from the room file of room room_id
+// (ReadRoomFileScriptNames, game/world/room.h); an error if the file cannot be opened or read
+using RoomNamesReader = std::function<Common::HError(int room_id, Common::RoomDef &def)>;
+// Checks the script names of the room states that a save was read into the game with (ReadSaveIntoGame, before the games
+// exchange their contents) against the room files', which read_names gives without the rooms' images: every room state
+// of the game if the selection takes kSaveCmp_Rooms, the temporary room's state (Room::TempState) if it takes
+// kSaveCmp_ThisRoom and the saved room has no state of its own (r_data.Room is MAX_ROOMS or more). For a save that
+// holds names (r_data.HasRoomNames) a state whose entity has another name than the room file's at an index that both
+// have is an error (ScriptNameMismatch, the list named "Room 5 Objects", "Room 5 Hotspots", "Room 5 Regions", "Room 5
+// Walkable Areas", "Room 5 Walk-behinds"); then every state's entities take the room file's names (GiveRoomNames), so
+// that a state read from a save without names has them when the next save is written. A room whose file cannot be read
+// is a warning in the log, and its state is neither checked nor given names.
+HSaveError CheckRestoredRoomNames(Game &game, SaveCmpSelection select_cmp, const RestoredData &r_data,
+                                  const RoomNamesReader &read_names);
 // Gives the restored game, before the games exchange their contents, the running game's values of what a save does
 // not hold: the offsets of the buttons' images (the "GUI" block is carried, it has no field for them), and options:
 // without has_options (a legacy save, which holds the first 40 and OPT_LIPSYNCTEXT), every option above

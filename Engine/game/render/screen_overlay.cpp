@@ -33,8 +33,8 @@ using namespace AGS::Common;
 namespace
 {
 
-// What ScreenOverlay::WriteToSavegame writes is saved; the scaled size is computed from the destination size and the
-// scale (UpdateDerivedValues)
+// An overlay's state is saved whole (the "Overlays" block) but the scaled size, which is computed from the destination
+// size and the scale (UpdateDerivedValues)
 constexpr FieldRow<ScreenOverlayState> kScreenOverlayStateFields[] = {
     Field<&ScreenOverlayState::ID>("ID"),
     Field<&ScreenOverlayState::Flags>("Flags"),
@@ -68,7 +68,7 @@ constexpr FieldRow<ScreenOverlayState> kScreenOverlayStateFields[] = {
 static_assert(FieldsCoverStruct(kScreenOverlayStateFields),
               "ScreenOverlayState: a field has no row in kScreenOverlayStateFields");
 
-// What AnimatedOverlay::WriteToSavegame writes, all of it saved
+// An animation's state, saved whole (the "AnimatedOverlays" block)
 constexpr FieldRow<AnimatedOverlayState> kAnimatedOverlayStateFields[] = {
     BaseFields<AnimatedOverlayState, ViewAnimState>("ViewAnim"),
     Field<&AnimatedOverlayState::OverlayID>("OverlayID"),
@@ -548,57 +548,6 @@ void ScreenOverlay::ReadFromSavegame(Stream *in, int32_t cmp_ver)
     UpdateDerivedValues();
 }
 
-void ScreenOverlay::WriteToSavegame(Stream *out) const
-{
-    out->WriteInt32(0);      // ddb 32-bit pointer value (nasty legacy format)
-    out->WriteInt32(Sprite); // sprite id
-    out->WriteInt32(ID);
-    out->WriteInt32(X);
-    out->WriteInt32(Y);
-    out->WriteInt32(Timeout);
-    out->WriteInt32(SpeechCharacterID);
-    out->WriteInt32(ScriptHandle);
-    out->WriteInt16(Flags);
-    // since cmp_ver = 1
-    out->WriteInt32(SpriteOffset.X);
-    out->WriteInt32(SpriteOffset.Y);
-    // since cmp_ver = 2
-    out->WriteInt32(ZOrder);
-    out->WriteInt32(Opacity);
-    out->WriteInt32(DestSize.Width);
-    out->WriteInt32(DestSize.Height);
-    // kOverSvgVersion_40026
-    StrUtil::WriteString(Text, out);
-    // kOverSvgVersion_400
-    out->WriteInt32(BlendMode);
-    // Reserved for colour options
-    out->WriteInt32(0); // colour flags
-    // tint rgb + s (4 uint8)
-    out->WriteInt8(TintRed);
-    out->WriteInt8(TintGreen);
-    out->WriteInt8(TintBlue);
-    out->WriteInt8(TintLevel);
-    out->WriteInt32(TintLight); // tint light (or light level)
-    // Reserved for transform options
-    out->WriteInt32(SpriteTransform);  // sprite transform flags1
-    out->WriteInt32(0);                // sprite transform flags2
-    out->WriteFloat32(Scale.X);        // transform scale x
-    out->WriteFloat32(Scale.Y);        // transform scale y
-    out->WriteInt32(0);                // transform skew x
-    out->WriteInt32(0);                // transform skew y
-    out->WriteFloat32(Rotation);       // transform rotate
-    out->WriteFloat32(Pivot.X);        // sprite pivot x
-    out->WriteFloat32(Pivot.Y);        // sprite pivot y
-    out->WriteFloat32(SpriteAnchor.X); // sprite anchor x
-    out->WriteFloat32(SpriteAnchor.Y); // sprite anchor y
-    // kOverSvgVersion_40018
-    out->WriteInt32(ShaderID);
-    out->WriteInt32(ShaderHandle);
-    // valid since kOverSvgVersion_40029
-    out->WriteInt32(PivotOffset.X);
-    out->WriteInt32(PivotOffset.Y);
-}
-
 const ViewFrame *AnimatedOverlay::GetViewFrame(Game &game) const
 {
     return &game.Views[View].Loops[Loop].Frames[Frame];
@@ -660,23 +609,4 @@ void AnimatedOverlay::ReadFromSavegame(Common::Stream *in, int cmp_ver)
     in->ReadInt8();
 
     Anim = ViewAnimateParams(anim_flow, anim_dir_initial, anim_dir_current, anim_delay, anim_volume);
-}
-
-void AnimatedOverlay::WriteToSavegame(Common::Stream *out) const
-{
-    out->WriteInt32(OverlayID);
-    out->WriteInt32(Flags);
-    out->WriteInt16(View);
-    out->WriteInt16(Loop);
-    out->WriteInt16(Frame);
-    out->WriteInt8(Anim.Flow);
-    out->WriteInt8(Anim.InitialDirection);
-    out->WriteInt8(Anim.Direction);
-    out->WriteInt8(0); // reserved to fill int32
-    out->WriteInt16(Anim.Delay);
-    out->WriteInt16(AnimWait);
-    out->WriteInt8(static_cast<uint8_t>(Anim.AudioVolume));
-    out->WriteInt8(0); // reserved to fill int32
-    out->WriteInt8(0);
-    out->WriteInt8(0);
 }

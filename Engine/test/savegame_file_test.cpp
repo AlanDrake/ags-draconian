@@ -394,6 +394,31 @@ TEST_F(SavegameFile, SaveNewerThanTheEngineIsRefused)
     EXPECT_EQ(kSvgErr_FormatVersionNotSupported, err->Code());
 }
 
+// A save of a revision below kSaveRev_LowestSupported (the revisions 1 and 2, which development builds wrote) is refused
+// when it is opened, for a restore and a prescan alike, and the message names the engine that wrote it and the
+// revisions this one reads
+TEST_F(SavegameFile, SaveOfARevisionBelowTheLowestSupportedIsRefused)
+{
+    const String path = FilePath("agssave.009");
+    ASSERT_TRUE(SaveGame(path, "text", nullptr, kSaveCmp_GameState, false));
+    std::vector<uint8_t> bytes = ReadAllBytes(path);
+    for (int32_t revision : {static_cast<int32_t>(kSaveRev_ListNames), static_cast<int32_t>(kSaveRev_First)})
+    {
+        SetFormatNumber(bytes, revision, false);
+        WriteAllBytes(path, bytes);
+        SavegameDescription desc;
+        HSaveError err = OpenSavegame(path, desc);
+        ASSERT_FALSE(err) << revision;
+        EXPECT_EQ(kSvgErr_FormatVersionNotSupported, err->Code()) << revision;
+        const std::string message = err->FullMessage().GetCStr();
+        const String expected =
+            String::FromFormat("written by %s %s, save revision %d; this engine reads revisions %d to %d.",
+                               get_engine_name(), EngineServices::Current().Version.LongString.GetCStr(), revision,
+                               kSaveRev_LowestSupported, kSaveRev_Current);
+        EXPECT_NE(std::string::npos, message.find(expected.GetCStr())) << message;
+    }
+}
+
 // A file with the legacy signature goes to the legacy reader: its description is read as a save's, and its game data
 // are components (a "Game Info" one here, built by hand), which the blocks' reader would refuse
 TEST_F(SavegameFile, LegacySignatureGoesToTheLegacyReader)

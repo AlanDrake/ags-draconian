@@ -71,17 +71,24 @@
 // engine of commit e22f606f3 wrote, read into a game started from the definition, give the
 // fields the values that the expectations beside them list.
 // The script names of the characters, inventory items, dialogs and mouse cursors that a save
-// holds, which a restore and a prescan check against the game's definition; a save of revision 1,
-// which holds none.
+// holds, which a restore and a prescan check against the game's definition.
+// The blocks of the room states, the loaded room, the move lists and the overlays, every saved
+// field through a save; the rooms' script names that a save holds, checked against the room files'
+// at a restore (with a reader of the test's), and the engine's reader of a room file's names on a
+// room file written to a directory of the test's.
 //
 //=============================================================================
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
+#include <cstdlib>
+#include <cstring>
 #include <functional>
 #include <initializer_list>
 #include <iterator>
 #include <map>
 #include <memory>
+#include <queue>
 #include <set>
 #include <sstream>
 #include <string>
@@ -90,6 +97,7 @@
 
 #include <allegro.h> // get_palette, set_palette_range, get_uformat, set_uformat
 
+#include "data/assetmanager.h"
 #include "game/anim_flow.h"
 #include "game/audio/audio_clip.h"
 #include "game/audio_clip_def.h"
@@ -120,6 +128,8 @@
 #include "game/render/overlay.h"
 #include "game/render/screen_overlay.h"
 #include "game/render/viewport.h"
+#include "game/room_def.h"
+#include "game/room_file.h"
 #include "game/runtime_defines.h"
 #include "game/save/savegame.h"
 #include "game/save/savegame_blocks.h"
@@ -142,10 +152,12 @@
 #include "game/world/inventory_item.h"
 #include "game/world/move_list.h"
 #include "game/world/object.h"
+#include "game/world/room.h"
 #include "game/world/room_context.h"
 #include "game/world/room_state.h"
 #include "game/world/view_frame.h"
 #include "gfx/bitmap.h"
+#include "gfx/bitmapdata.h"
 #include "gfx/gfx_def.h"
 #include "gfx/sprite_cache.h"
 #include "gtest/gtest.h"
@@ -175,10 +187,12 @@
 #include "script/script_runtime.h"
 #include "script/scriptexecutor.h"
 #include "script/systemimports.h"
+#include "util/directory.h"
 #include "util/field_table.h"
 #include "util/file.h"
 #include "util/geometry.h"
 #include "util/memorystream.h"
+#include "util/path.h"
 #include "util/stream.h"
 #include "util/string.h"
 #include "util/string_types.h"
@@ -5559,56 +5573,6 @@ std::string JoinLines(const std::vector<String> &lines)
     return text;
 }
 
-// The int32 of a save's bytes at that position (little endian, as the block headers are written), and its writer
-int32_t Int32At(const std::vector<uint8_t> &bytes, size_t at)
-{
-    uint32_t value = 0;
-    for (size_t i = 0; i < 4; ++i)
-        value |= static_cast<uint32_t>(bytes[at + i]) << (8 * i);
-    return static_cast<int32_t>(value);
-}
-
-void PutInt32At(std::vector<uint8_t> &bytes, size_t at, int32_t value)
-{
-    for (size_t i = 0; i < 4; ++i)
-        bytes[at + i] = static_cast<uint8_t>(static_cast<uint32_t>(value) >> (8 * i));
-}
-
-// The save with the script names taken out of the entity lists that hold them (HoldsListNames), as a save of revision 1
-// (kSaveRev_First) has those blocks: the rest of each block's data and its header's sizes as the writer gives them. The
-// blocks must not be deflated (SaveAgainst). Empty if one of the four blocks is missing or cannot be read.
-std::vector<uint8_t> WithoutListNames(std::vector<uint8_t> save)
-{
-    for (const char *block : {"Characters", "Inventory Items", "Dialogs", "Mouse Cursors"})
-    {
-        const std::string tag = std::string("<") + block + ">";
-        const auto at = std::search(save.begin(), save.end(), tag.begin(), tag.end());
-        const std::vector<uint8_t> data = BlockData(save, block);
-        if (at == save.end() || data.empty())
-            return {};
-        Stream in(std::make_unique<VectorStream>(data));
-        RecordSchema schema;
-        RecordInput rec(&in, schema);
-        soff_t names_at = 0;
-        ReadSavedListHead(in, rec, block, nullptr, names_at);
-        if (!rec.Ok())
-            return {};
-        std::vector<uint8_t> without(data.begin(), data.begin() + names_at);
-        without.insert(without.end(), data.begin() + in.GetPosition(), data.end());
-
-        // the block's header: its size, the flags, the data's size, the data's size inflated; then the data
-        const size_t header_pos = static_cast<size_t>(at - save.begin()) + tag.size();
-        const size_t data_pos = header_pos + static_cast<size_t>(Int32At(save, header_pos));
-        std::vector<uint8_t> out(save.begin(), save.begin() + static_cast<std::ptrdiff_t>(data_pos));
-        PutInt32At(out, header_pos + 8, static_cast<int32_t>(without.size()));
-        PutInt32At(out, header_pos + 12, static_cast<int32_t>(without.size()));
-        out.insert(out.end(), without.begin(), without.end());
-        out.insert(out.end(), save.begin() + static_cast<std::ptrdiff_t>(data_pos + data.size()), save.end());
-        save = std::move(out);
-    }
-    return save;
-}
-
 // Tells whether the error, or one that caused it, has this code (a block's error is wrapped in the list's)
 bool HasErrorCode(const HSaveError &err, SavegameErrorType code)
 {
@@ -6147,42 +6111,570 @@ TEST_F(SaveAgainstBaseline, CharacterAddedAtTheEndKeepsANewGamesState)
     EndGame(patched);
 }
 
-// A save of revision 1 (kSaveRev_First) holds no script names: its four lists, made here by taking the names out of a
-// save of this engine, are read as that revision wrote them and give the game that wrote them; the same bytes are not a
-// save of the current revision
-TEST_F(SaveAgainstBaseline, SaveOfRevision1WithoutNamesIsRead)
+//-----------------------------------------------------------------------------
+//
+// The blocks of the lists that grow during play (PLAN.md 5.12 step 4): the room states, the loaded room with the
+// temporary room's state, the move lists and the overlays, written as records from the running game and read into a
+// game started as a restore starts it; the rooms' script names, which a save holds and a restore checks against the
+// room files (CheckRestoredRoomNames), and the reader of a room file's names (ReadRoomFileScriptNames)
+//
+//-----------------------------------------------------------------------------
+
+namespace
+{
+
+// The lists of SavedRoomNames with the names that the restore's messages give them
+const struct
+{
+    const char *Name;
+    std::vector<String> SavedRoomNames::*List;
+} kRoomNameLists[] = {{"Objects", &SavedRoomNames::Objects},
+                      {"Hotspots", &SavedRoomNames::Hotspots},
+                      {"Regions", &SavedRoomNames::Regions},
+                      {"Walkable Areas", &SavedRoomNames::WalkAreas},
+                      {"Walk-behinds", &SavedRoomNames::WalkBehinds}};
+
+// Script names of their own for every entity of a state: "r<room>_<list><index>"
+SavedRoomNames NamesFor(int room, const RoomState &state)
+{
+    SavedRoomNames names = RoomNamesOf(state);
+    for (const auto &list : kRoomNameLists)
+    {
+        std::vector<String> &names_of_list = names.*list.List;
+        for (size_t i = 0; i < names_of_list.size(); ++i)
+            names_of_list[i] = String::FromFormat("r%d_%s%zu", room, list.Name, i);
+    }
+    return names;
+}
+
+// A room definition with these script names, as a room file gives them (the objects' list of their length)
+RoomDef DefinitionWithNames(const SavedRoomNames &names)
+{
+    RoomDef def;
+    def.Objects.resize(names.Objects.size());
+    for (size_t i = 0; i < names.Objects.size(); ++i)
+        def.Objects[i].ScriptName = names.Objects[i];
+    for (size_t i = 0; i < std::min<size_t>(names.Hotspots.size(), MAX_ROOM_HOTSPOTS); ++i)
+        def.Hotspots[i].ScriptName = names.Hotspots[i];
+    for (size_t i = 0; i < std::min<size_t>(names.Regions.size(), MAX_ROOM_REGIONS); ++i)
+        def.Regions[i].ScriptName = names.Regions[i];
+    for (size_t i = 0; i < std::min<size_t>(names.WalkAreas.size(), MAX_WALK_AREAS); ++i)
+        def.WalkAreas[i].ScriptName = names.WalkAreas[i];
+    for (size_t i = 0; i < std::min<size_t>(names.WalkBehinds.size(), MAX_WALK_BEHINDS); ++i)
+        def.WalkBehinds[i].ScriptName = names.WalkBehinds[i];
+    return def;
+}
+
+// The state as the blocks' reader gives it back: each object's ID is its index (the room's load gives the
+// definition's); the derived fields are not compared (DiffFields without them)
+RoomState AsRestored(const RoomState &state)
+{
+    RoomState restored = state;
+    for (size_t i = 0; i < restored.Objects.size(); ++i)
+        restored.Objects[i].ID = static_cast<int>(i);
+    return restored;
+}
+
+// A bitmap of the size and depth, cleared to the colour
+std::shared_ptr<Bitmap> FilledBitmap(int width, int height, int color_depth, color_t color)
+{
+    auto bitmap = std::make_shared<Bitmap>(width, height, color_depth);
+    bitmap->Clear(color);
+    return bitmap;
+}
+
+// Whether two bitmaps have the same size, depth and pixels
+bool SameBitmaps(const Bitmap *a, const Bitmap *b)
+{
+    if (!a || !b || a->GetWidth() != b->GetWidth() || a->GetHeight() != b->GetHeight() ||
+        a->GetColorDepth() != b->GetColorDepth())
+        return false;
+    const size_t row = static_cast<size_t>(a->GetWidth()) * static_cast<size_t>(a->GetBPP());
+    for (int y = 0; y < a->GetHeight(); ++y)
+    {
+        if (std::memcmp(a->GetScanLine(y), b->GetScanLine(y), row) != 0)
+            return false;
+    }
+    return true;
+}
+
+// The indices that a queue of free move list slots holds, in its order
+std::vector<uint32_t> QueuedIDs(std::queue<uint32_t> ids)
+{
+    std::vector<uint32_t> list;
+    for (; !ids.empty(); ids.pop())
+        list.push_back(ids.front());
+    return list;
+}
+
+} // namespace
+
+// Fixture: GameEntities started as a new game for a restore (StartForRestore), with what the blocks of this section
+// hold given to the current game by the tests. The engine globals it touches besides GameEntities', reset in TearDown:
+// none: the room states, the temporary room's state, the room's images and number, the move lists and the overlays
+// are the fixture's game's, emptied in TearDown before the game is ended.
+class RoomSaveBlocks : public GameEntities
+{
+protected:
+    void SetUp() override
+    {
+        GameEntities::SetUp();
+        StartForRestore();
+    }
+
+    void TearDown() override
+    {
+        Game &game = Game::Current();
+        // the states hold handles that no pool has: dropped, not released (ResetRoomStates)
+        for (std::unique_ptr<RoomState> &state : game.RoomStates)
+            state.reset();
+        game.GetRoom().TempState = RoomState();
+        game.DisplayedRoom = -1;
+        GameEntities::TearDown();
+    }
+
+    // Gives the current game a visited state of room room with object_count objects, every saved field altered times
+    // times (AlterFields) and its entities named for the room (NamesFor)
+    static RoomState &MakeRoomState(int room, size_t object_count, int times)
+    {
+        RoomState &state = *GetRoomState(room);
+        state.Objects.resize(object_count);
+        for (int t = 0; t < times; ++t)
+            AlterFields(state);
+        state.IsVisited = true;
+        GiveRoomNames(NamesFor(room, state), state);
+        return state;
+    }
+
+    // Writes the selection from the current game and reads it into a new game on its definition, as a restore reads a
+    // save (ReadIntoNewGame: the names check runs there with the engine's room file reader, which finds no room files
+    // in the fixture and leaves the states as read); the caller ends the game (EndGame)
+    std::unique_ptr<Game> SaveAndRead(SaveCmpSelection cmp, RestoredData &r_data)
+    {
+        Game &game = Game::Current();
+        std::vector<uint8_t> saved;
+        std::string error;
+        EXPECT_TRUE(Save(cmp, saved, error)) << error;
+        EmptyScripts scripts(game);
+        EXPECT_TRUE(scripts.IsReady());
+        std::unique_ptr<Game> incoming = game.NewOnSameDefinition();
+        HSaveError err = ReadIntoNewGame(saved, cmp, r_data, *incoming);
+        EXPECT_TRUE(err) << (err ? "" : err->FullMessage().GetCStr());
+        return incoming;
+    }
+};
+
+// Two room states with objects, every saved field altered (the entities' enabled flags, properties, the script data,
+// the background's shader...), their entities named, come back from "Room States" with every saved field and the
+// saved names; a state of a room not visited is not saved
+TEST_F(RoomSaveBlocks, RoomStatesComeBackWithEverySavedFieldAndTheirNames)
 {
     Game &game = Game::Current();
-    GiveEveryObjectAScriptName(Definition());
-    StartForRestore();
-    AlterParts<CharacterDef, CharacterState>(game.Characters[2], FieldRole::Saved);
-    AlterParts<InventoryItemDef, InventoryItemState>(game.InventoryItems[1], FieldRole::Saved);
-    AlterParts<DialogDef, DialogState>(game.Dialogs[1], FieldRole::Saved);
-    for (DialogOption &option : game.Dialogs[1].Options)
-        option.Flags |= DFLG_TEXTSET; // a changed text is saved with its flag (EveryDialogOptionFieldIsRestored)
-    AlterFields(game.MouseCursors[kPointerCursor]);
-    std::vector<uint8_t> saved;
-    SaveAgainstNewBaseline(kEntityListSelection, saved);
-    const std::vector<uint8_t> revision1 = WithoutListNames(saved);
-    ASSERT_FALSE(revision1.empty());
-    EXPECT_LT(revision1.size(), saved.size());
+    const RoomState &first = MakeRoomState(3, 2, 1);
+    const RoomState &second = MakeRoomState(8, 3, 2);
+    ASSERT_FALSE(DiffFields(first, RoomState()).empty());
+    GetRoomState(9); // not visited
+    RestoredData r_data;
+    std::unique_ptr<Game> incoming = SaveAndRead(kSaveCmp_Rooms, r_data);
+    EXPECT_TRUE(r_data.HasRoomNames);
+    for (int room : {3, 8})
+    {
+        SCOPED_TRACE(testing::Message() << "room " << room);
+        ASSERT_NE(nullptr, incoming->RoomStates[room].get());
+        EXPECT_EQ("", JoinLines(DiffFields(AsRestored(*game.RoomStates[room]), *incoming->RoomStates[room], false)));
+    }
+    EXPECT_EQ(2u, incoming->RoomStates[3]->Objects.size());
+    EXPECT_EQ(3u, incoming->RoomStates[8]->Objects.size());
+    EXPECT_STREQ("r8_Objects2", incoming->RoomStates[8]->Objects[2].ScriptName.GetCStr());
+    EXPECT_STREQ("r3_Walk-behinds4", incoming->RoomStates[3]->WalkBehinds[4].ScriptName.GetCStr());
+    EXPECT_EQ(nullptr, incoming->RoomStates[9].get());
+    EXPECT_FALSE(SavedFieldsEqual(second, RoomState()));
+    EndGame(*incoming);
+}
 
-    EmptyScripts scripts(game);
+// The loaded room of a number without a state of its own (MAX_ROOMS or more) comes back from "Loaded Room State": its
+// number, the background and the mask that the game changed (and no other), the regions' light and tint and the
+// walkable areas' scaling that the script set, and the temporary room's state with every saved field and its names
+TEST_F(RoomSaveBlocks, LoadedRoomComesBackWithItsChangedImagesAndTheTemporaryState)
+{
+    Game &game = Game::Current();
+    Room &room = game.GetRoom();
+    game.DisplayedRoom = MAX_ROOMS + 4;
+    room.BgImages = {FilledBitmap(8, 6, 32, 0xFF102030), FilledBitmap(8, 6, 32, 0xFF405060)};
+    room.BgModified = {false, true};
+    room.WalkAreaMask = FilledBitmap(4, 3, 8, 5);
+    room.WalkAreaMask->GetScanLineForWriting(1)[2] = 7;
+    room.RegionMask = FilledBitmap(4, 3, 8, 2);
+    room.MaskModified[kRoomAreaWalkable] = true;
+    RoomState &temp = room.TempState;
+    temp.Objects.resize(2);
+    AlterFields(temp);
+    temp.IsVisited = true;
+    GiveRoomNames(NamesFor(game.DisplayedRoom, temp), temp);
+    // the loaded room's regions and walkable areas, which are the temporary state's while it is bound
+    room.SetState(&temp);
+    for (int i = 0; i < MAX_ROOM_REGIONS; ++i)
     {
-        std::unique_ptr<Game> incoming = game.NewOnSameDefinition();
-        RestoredData r_data;
-        SaveDataFormat format;
-        format.Revision = kSaveRev_First;
-        HSaveError err = ReadIntoNewGame(revision1, kEntityListSelection, r_data, *incoming, format);
-        EXPECT_TRUE(err) << err->FullMessage().GetCStr();
-        EXPECT_EQ("", DiffEntityLists(game, *incoming));
-        EndGame(*incoming);
+        room.Regions[i].Light = -20 - i;
+        room.Regions[i].Tint = 100 + i;
     }
+    for (int i = 0; i < MAX_WALK_AREAS; ++i)
     {
-        std::unique_ptr<Game> incoming = game.NewOnSameDefinition();
-        RestoredData r_data;
-        HSaveError err = ReadIntoNewGame(revision1, kEntityListSelection, r_data, *incoming);
-        EXPECT_FALSE(err);
-        EndGame(*incoming);
+        room.WalkAreas[i].ScalingFar = -5 - i;
+        room.WalkAreas[i].ScalingNear = 7 + i;
     }
+    // what the temporary state's record holds: the values that the room file gives again are a new state's
+    RoomState expected = AsRestored(temp);
+    for (int i = 0; i < MAX_ROOM_REGIONS; ++i)
+    {
+        expected.Regions[i].Light = RoomRegion().Light;
+        expected.Regions[i].Tint = RoomRegion().Tint;
+    }
+    for (int i = 0; i < MAX_WALK_AREAS; ++i)
+    {
+        expected.WalkAreas[i].ScalingFar = RoomWalkableArea().ScalingFar;
+        expected.WalkAreas[i].ScalingNear = RoomWalkableArea().ScalingNear;
+    }
+
+    RestoredData r_data;
+    std::unique_ptr<Game> incoming = SaveAndRead(kSaveCmp_ThisRoom, r_data);
+    room.SetState(nullptr);
+    EXPECT_EQ(MAX_ROOMS + 4, r_data.Room);
+    EXPECT_EQ(MAX_ROOMS + 4, r_data.DataCounts.Room);
+    ASSERT_EQ(2u, r_data.RoomBkgScene.size());
+    EXPECT_EQ(nullptr, r_data.RoomBkgScene[0].get());
+    EXPECT_TRUE(SameBitmaps(room.BgImages[1].get(), r_data.RoomBkgScene[1].get()));
+    for (int i = 0; i < kNumRoomAreaTypes; ++i)
+    {
+        SCOPED_TRACE(testing::Message() << "mask " << i);
+        if (i == kRoomAreaWalkable)
+            EXPECT_TRUE(SameBitmaps(room.WalkAreaMask.get(), r_data.RoomMask[i].get()));
+        else
+            EXPECT_EQ(nullptr, r_data.RoomMask[i].get());
+    }
+    for (int i = 0; i < MAX_ROOM_REGIONS; ++i)
+    {
+        EXPECT_EQ(-20 - i, r_data.RoomLightLevels[i]) << "region " << i;
+        EXPECT_EQ(100 + i, r_data.RoomTintLevels[i]) << "region " << i;
+    }
+    for (int i = 0; i < MAX_WALK_AREAS; ++i)
+    {
+        EXPECT_EQ(-5 - i, r_data.RoomZoomLevels1[i]) << "walkable area " << i;
+        EXPECT_EQ(7 + i, r_data.RoomZoomLevels2[i]) << "walkable area " << i;
+    }
+    EXPECT_TRUE(r_data.HasRoomNames);
+    EXPECT_EQ("", JoinLines(DiffFields(expected, incoming->GetRoom().TempState, false)));
+    EndGame(*incoming);
+}
+
+// A save made in a room with a state of its own holds no temporary state: the restored game's is a new one
+TEST_F(RoomSaveBlocks, LoadedRoomWithAStateOfItsOwnHoldsNoTemporaryState)
+{
+    Game &game = Game::Current();
+    game.DisplayedRoom = 5;
+    RoomState &temp = game.GetRoom().TempState;
+    temp.Objects.resize(1);
+    AlterFields(temp);
+    RestoredData r_data;
+    std::unique_ptr<Game> incoming = SaveAndRead(kSaveCmp_ThisRoom, r_data);
+    EXPECT_EQ(5, r_data.Room);
+    EXPECT_FALSE(r_data.HasRoomNames);
+    EXPECT_EQ("", JoinLines(DiffFields(RoomState(), incoming->GetRoom().TempState)));
+    EndGame(*incoming);
+}
+
+// The move lists come back at their indices, every saved field altered and the position derived again
+// (ComputeCurrentPos), with an empty slot between two lists and one at the end: the list keeps its length, and the empty
+// slots above MoveState::kNoMoveList are the free ones that add_movelist takes, in the order of their indices
+TEST_F(RoomSaveBlocks, MoveListsComeBackWithTheirEmptySlotsFree)
+{
+    Game &game = Game::Current();
+    game.MoveLists.Lists.clear();
+    game.MoveLists.FreeIDs = std::queue<uint32_t>();
+    for (int i = 1; i <= 4; ++i)
+    {
+        MoveList list;
+        ASSERT_TRUE(MoveListOp::CalculateMoveList(list, {Point(1, 2), Point(30 + i, 40), Point(50, 20 + i)}, 2.f + i,
+                                                  3.f, kMoveStage_Direct,
+                                                  RunPathParams(kAnimFlow_Once, kAnimDirForward)));
+        AlterFields(list);
+        // the third list in progress, the others finished: both ways of deriving the position
+        list.Done = i == 3 ? 0 : 1;
+        list.ComputeCurrentPos();
+        ASSERT_EQ(static_cast<uint32_t>(i), add_movelist(std::move(list)));
+    }
+    remove_movelist(4);
+    remove_movelist(2);
+    ASSERT_EQ((std::vector<uint32_t>{4, 2}), QueuedIDs(game.MoveLists.FreeIDs));
+
+    RestoredData r_data;
+    std::unique_ptr<Game> incoming = SaveAndRead(kSaveCmp_ThisRoom, r_data);
+    ASSERT_EQ(game.MoveLists.Lists.size(), incoming->MoveLists.Lists.size());
+    for (size_t i = 0; i < game.MoveLists.Lists.size(); ++i)
+    {
+        SCOPED_TRACE(testing::Message() << "move list " << i);
+        EXPECT_EQ("", JoinLines(DiffFields(game.MoveLists.Lists[i], incoming->MoveLists.Lists[i])));
+    }
+    EXPECT_FALSE(incoming->MoveLists.Lists[1].IsEmpty());
+    EXPECT_TRUE(incoming->MoveLists.Lists[2].IsEmpty());
+    EXPECT_FALSE(incoming->MoveLists.Lists[3].IsEmpty());
+    EXPECT_TRUE(incoming->MoveLists.Lists[4].IsEmpty());
+    EXPECT_EQ((std::vector<uint32_t>{2, 4}), QueuedIDs(incoming->MoveLists.FreeIDs));
+    EndGame(*incoming);
+}
+
+// The overlays come back at their IDs, every saved field altered, with the gap between their IDs a free slot, and an
+// overlay's animation with every saved field
+TEST_F(RoomSaveBlocks, OverlaysComeBackAtTheirIdsWithTheirAnimation)
+{
+    Game &game = Game::Current();
+    const int ids[] = {OVER_FIRSTFREE + 1, OVER_FIRSTFREE + 3};
+    for (int n = 0; n < 2; ++n)
+    {
+        ScreenOverlayState state;
+        for (int t = 0; t <= n; ++t)
+            AlterFields(state);
+        state.ID = ids[n];
+        // a shared sprite: the overlay frees no dynamic sprite when it goes
+        state.Flags |= kOver_SpriteShared;
+        get_overlays().Set(ScreenOverlay(state), ids[n]);
+    }
+    AnimatedOverlayState anim;
+    AlterFields(anim);
+    anim.OverlayID = ids[1];
+    AddAnimatedOverlay(AnimatedOverlay(anim));
+
+    RestoredData r_data;
+    std::unique_ptr<Game> incoming = SaveAndRead(kSaveCmp_Overlays, r_data);
+    const auto &saved = game.Overlays.ByID;
+    const auto &restored = incoming->Overlays.ByID;
+    ASSERT_EQ(saved.size(), restored.size());
+    for (int32_t id = 0; id < static_cast<int32_t>(saved.size()); ++id)
+    {
+        SCOPED_TRACE(testing::Message() << "overlay " << id);
+        EXPECT_EQ(saved.IsInUse(id), restored.IsInUse(id));
+        if (saved.IsInUse(id) && restored.IsInUse(id))
+            EXPECT_EQ("", JoinLines(DiffFields(saved[id].GetState(), restored[id].GetState())));
+    }
+    EXPECT_FALSE(restored.IsInUse(OVER_FIRSTFREE + 2));
+    EXPECT_TRUE(restored.IsInUse(ids[0]));
+    size_t animations = 0;
+    for (const AnimatedOverlay &restored_anim : incoming->Overlays.Animations)
+    {
+        if (restored_anim.GetOverID() < 0)
+            continue;
+        ++animations;
+        EXPECT_EQ("", JoinLines(DiffFields(anim, restored_anim.GetState())));
+    }
+    EXPECT_EQ(1u, animations);
+    ASSERT_GT(incoming->Overlays.AnimationOfOverlay.size(), static_cast<size_t>(ids[1]));
+    EXPECT_NE(SIZE_MAX, incoming->Overlays.AnimationOfOverlay[ids[1]]);
+    EndGame(*incoming);
+}
+
+// A room's script names are a check, as the game lists' are: for each of the five lists, a room file whose entity at
+// one index has another name than the save holds refuses the restore, with the list and both names
+TEST_F(RoomSaveBlocks, RestoreIsRefusedWhenARoomFileHasAnotherNameAtAnIndex)
+{
+    MakeRoomState(5, 3, 1);
+    RestoredData r_data;
+    std::unique_ptr<Game> incoming = SaveAndRead(kSaveCmp_Rooms, r_data);
+    ASSERT_TRUE(r_data.HasRoomNames);
+    const SavedRoomNames saved = RoomNamesOf(*incoming->RoomStates[5]);
+    EXPECT_STREQ("r5_Objects2", saved.Objects[2].GetCStr());
+    for (const auto &list : kRoomNameLists)
+    {
+        SCOPED_TRACE(list.Name);
+        SavedRoomNames in_file = saved;
+        (in_file.*list.List)[2] = "oKey";
+        std::vector<int> rooms_read;
+        HSaveError err = CheckRestoredRoomNames(*incoming, kSaveCmp_Rooms, r_data,
+                                                [&](int room_id, RoomDef &def) -> HError
+                                                {
+                                                    rooms_read.push_back(room_id);
+                                                    def = DefinitionWithNames(in_file);
+                                                    return HError::None();
+                                                });
+        ASSERT_FALSE(err);
+        EXPECT_EQ(kSvgErr_GameContentAssertion, err->Code());
+        const String expected = String::FromFormat(
+            "Mismatching Room 5 %s: #2 is \"r5_%s2\" in the save and \"oKey\" in the game.", list.Name, list.Name);
+        EXPECT_NE(std::string::npos, std::string(err->FullMessage().GetCStr()).find(expected.GetCStr()))
+            << err->FullMessage().GetCStr();
+        EXPECT_EQ(std::vector<int>{5}, rooms_read);
+    }
+    EndGame(*incoming);
+}
+
+// The room file of the temporary room (a number of MAX_ROOMS or more) is read and checked too, for a restore that takes
+// "Loaded Room State"
+TEST_F(RoomSaveBlocks, TemporaryRoomsNamesAreCheckedWithTheLoadedRoom)
+{
+    Game &game = Game::Current();
+    game.DisplayedRoom = MAX_ROOMS + 2;
+    RoomState &temp = game.GetRoom().TempState;
+    temp.Objects.resize(1);
+    GiveRoomNames(NamesFor(game.DisplayedRoom, temp), temp);
+    RestoredData r_data;
+    std::unique_ptr<Game> incoming = SaveAndRead(kSaveCmp_ThisRoom, r_data);
+    SavedRoomNames in_file = RoomNamesOf(temp);
+    in_file.Hotspots[3] = "hOther";
+    std::vector<int> rooms_read;
+    HSaveError err = CheckRestoredRoomNames(*incoming, kSaveCmp_ThisRoom, r_data,
+                                            [&](int room_id, RoomDef &def) -> HError
+                                            {
+                                                rooms_read.push_back(room_id);
+                                                def = DefinitionWithNames(in_file);
+                                                return HError::None();
+                                            });
+    ASSERT_FALSE(err);
+    EXPECT_NE(std::string::npos,
+              std::string(err->FullMessage().GetCStr())
+                  .find(String::FromFormat("Mismatching Room %d Hotspots: #3 is \"r%d_Hotspots3\" in "
+                                           "the save and \"hOther\" in the game.",
+                                           MAX_ROOMS + 2, MAX_ROOMS + 2)
+                            .GetCStr()))
+        << err->FullMessage().GetCStr();
+    EXPECT_EQ(std::vector<int>{MAX_ROOMS + 2}, rooms_read);
+    EndGame(*incoming);
+}
+
+// A room whose file has more objects than the saved state passes (the room's load grows the state), and so does a
+// room whose file cannot be read: its state keeps the saved names, and a warning goes to the log
+TEST_F(RoomSaveBlocks, LongerListInTheRoomFileAndAnUnreadableRoomPass)
+{
+    MakeRoomState(5, 3, 1);
+    MakeRoomState(6, 2, 1);
+    RestoredData r_data;
+    std::unique_ptr<Game> incoming = SaveAndRead(kSaveCmp_Rooms, r_data);
+    SavedRoomNames room5 = RoomNamesOf(*incoming->RoomStates[5]);
+    room5.Objects.emplace_back("oNewcomer");
+    const SavedRoomNames room6 = RoomNamesOf(*incoming->RoomStates[6]);
+    std::vector<int> rooms_read;
+    HSaveError err = CheckRestoredRoomNames(*incoming, kSaveCmp_Rooms, r_data,
+                                            [&](int room_id, RoomDef &def) -> HError
+                                            {
+                                                rooms_read.push_back(room_id);
+                                                if (room_id != 5)
+                                                    return new Error(String("no such room file"));
+                                                def = DefinitionWithNames(room5);
+                                                return HError::None();
+                                            });
+    EXPECT_TRUE(err) << (err ? "" : err->FullMessage().GetCStr());
+    EXPECT_EQ((std::vector<int>{5, 6}), rooms_read);
+    EXPECT_EQ(3u, incoming->RoomStates[5]->Objects.size());
+    EXPECT_EQ("", JoinLines(DiffFields(room6, RoomNamesOf(*incoming->RoomStates[6]))));
+    EndGame(*incoming);
+}
+
+// A save without the rooms' names (a save of the legacy format: RestoredData::HasRoomNames is false, the states as the
+// legacy reader leaves them, with no names) is not checked: its states take the room files' names, so that the next
+// save holds them
+TEST_F(RoomSaveBlocks, SaveWithoutRoomNamesTakesTheRoomFilesNames)
+{
+    MakeRoomState(5, 3, 1);
+    RestoredData r_data;
+    std::unique_ptr<Game> incoming = SaveAndRead(kSaveCmp_Rooms, r_data);
+    RoomState &state = *incoming->RoomStates[5];
+    SavedRoomNames none = RoomNamesOf(state);
+    for (const auto &list : kRoomNameLists)
+        std::fill((none.*list.List).begin(), (none.*list.List).end(), String());
+    GiveRoomNames(none, state);
+    r_data.HasRoomNames = false;
+    SavedRoomNames in_file = NamesFor(5, state);
+    in_file.Regions[1] = "rOther";
+    HSaveError err = CheckRestoredRoomNames(*incoming, kSaveCmp_Rooms, r_data,
+                                            [&](int, RoomDef &def) -> HError
+                                            {
+                                                def = DefinitionWithNames(in_file);
+                                                return HError::None();
+                                            });
+    EXPECT_TRUE(err) << (err ? "" : err->FullMessage().GetCStr());
+    EXPECT_EQ("", JoinLines(DiffFields(in_file, RoomNamesOf(state))));
+    EndGame(*incoming);
+}
+
+// A restore that takes neither "Room States" nor "Loaded Room State" from the save reads no room file
+TEST_F(RoomSaveBlocks, SelectionWithoutTheRoomsReadsNoRoomFile)
+{
+    Game &game = Game::Current();
+    MakeRoomState(5, 1, 1);
+    game.DisplayedRoom = MAX_ROOMS + 1;
+    RestoredData r_data;
+    std::unique_ptr<Game> incoming =
+        SaveAndRead(static_cast<SaveCmpSelection>(kSaveCmp_Rooms | kSaveCmp_ThisRoom), r_data);
+    ASSERT_NE(nullptr, incoming->RoomStates[5].get());
+    std::vector<int> rooms_read;
+    // no file read: nothing is checked, only the rooms asked for are counted
+    const auto reader = [&](int room_id, RoomDef &) -> HError
+    {
+        rooms_read.push_back(room_id);
+        return new Error(String("not read"));
+    };
+    const SaveCmpSelection without_rooms =
+        static_cast<SaveCmpSelection>(kSaveCmp_All & ~(kSaveCmp_Rooms | kSaveCmp_ThisRoom));
+    EXPECT_TRUE(CheckRestoredRoomNames(*incoming, without_rooms, r_data, reader));
+    EXPECT_TRUE(rooms_read.empty());
+    EXPECT_TRUE(CheckRestoredRoomNames(*incoming, kSaveCmp_All, r_data, reader));
+    EXPECT_EQ((std::vector<int>{5, MAX_ROOMS + 1}), rooms_read);
+    EndGame(*incoming);
+}
+
+// The engine's reader of a room file's names (ReadRoomFileScriptNames) reads them from room<N>.crm through the asset
+// manager: the objects', hotspots', regions', walkable areas' and walk-behinds' as the room file was written with them
+// (WriteRoomData, as the tools write it); a room that the game's files do not have is an error
+TEST_F(RoomSaveBlocks, RoomFileNamesAreReadThroughTheAssetManager)
+{
+    const char *tmp = nullptr;
+    for (const char *var : {"TMPDIR", "TEMP", "TMP"})
+    {
+        tmp = getenv(var);
+        if (tmp && *tmp)
+            break;
+    }
+    const String dir =
+        Path::ConcatPaths(tmp && *tmp ? tmp : "/tmp",
+                          String::FromFormat("ags_room_names_test_%llu",
+                                             static_cast<unsigned long long>(
+                                                 std::chrono::steady_clock::now().time_since_epoch().count())));
+    ASSERT_TRUE(Directory::CreateDirectory(dir)) << dir.GetCStr();
+    const String path = Path::ConcatPaths(dir, "room7.crm");
+
+    RoomState named;
+    named.Objects.resize(3);
+    const SavedRoomNames names = NamesFor(7, named);
+    RoomDef room = DefinitionWithNames(names);
+    room.HotspotCount = MAX_ROOM_HOTSPOTS;
+    room.RegionCount = MAX_ROOM_REGIONS;
+    room.WalkAreaCount = MAX_WALK_AREAS;
+    room.WalkBehindCount = MAX_WALK_BEHINDS;
+    room.BgFrameCount = 1;
+    PixelBuffer image(4, 4, kPxFmt_Indexed8);
+    std::fill_n(image.GetData(), image.GetDataSize(), uint8_t(0));
+    room.BgFrames[0].GraphicBuf = image;
+    room.HotspotMaskBuf = image;
+    room.RegionMaskBuf = image;
+    room.WalkAreaMaskBuf = image;
+    room.WalkBehindMaskBuf = image;
+    {
+        std::unique_ptr<Stream> out = File::CreateFile(path);
+        ASSERT_NE(nullptr, out.get()) << path.GetCStr();
+        HRoomFileError err = WriteRoomData(&room, nullptr, out.get(), kRoomVersion_Current, "test");
+        ASSERT_TRUE(err) << err->FullMessage().GetCStr();
+    }
+
+    EngineServices &services = EngineServices::Current();
+    std::unique_ptr<AssetManager> was_assets = std::move(services.Assets);
+    services.Assets = std::make_unique<AssetManager>();
+    EXPECT_EQ(kAssetNoError, services.Assets->AddLibrary(dir));
+    RoomDef read;
+    HError err = ReadRoomFileScriptNames(7, read);
+    EXPECT_TRUE(err) << (err ? "" : err->FullMessage().GetCStr());
+    EXPECT_EQ("", JoinLines(DiffFields(names, RoomNamesOf(read))));
+    RoomDef missing;
+    EXPECT_FALSE(ReadRoomFileScriptNames(8, missing));
+    services.Assets = std::move(was_assets);
+
+    File::DeleteFile(path);
+    Directory::DeleteDirectory(dir);
 }

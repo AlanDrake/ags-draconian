@@ -1272,26 +1272,6 @@ HSaveError ReadObjectSprites(Stream *in, int32_t /*cmp_ver*/, soff_t /*cmp_size*
     return ReadDynamicSpritesImpl(in, SPF_DYNAMICALLOC | SPF_OBJECTOWNED);
 }
 
-HSaveError WriteOverlays(Stream *out)
-{
-    const auto &overs = get_overlays();
-    // Calculate and save valid overlays only
-    uint32_t valid_count = 0;
-    for (const auto &over : overs)
-    {
-        if (over.GetID() >= 0)
-            valid_count++;
-    }
-    out->WriteInt32(valid_count);
-
-    for (const auto &over : overs)
-    {
-        if (over.GetID() >= 0)
-            over.WriteToSavegame(out);
-    }
-    return HSaveError::None();
-}
-
 HSaveError ReadOverlays(Stream *in, int32_t cmp_ver, soff_t cmp_size, const PreservedParams & /*pp*/,
                         RestoredData & /*r_data*/)
 {
@@ -1320,26 +1300,6 @@ HSaveError ReadOverlays(Stream *in, int32_t cmp_ver, soff_t cmp_size, const Pres
 
     auto &overlays = get_overlays();
     overlays.Set(std::move(overs), used_ids);
-    return HSaveError::None();
-}
-
-HSaveError WriteAnimOverlays(Stream *out)
-{
-    const auto &aovers = GetAnimatedOverlays();
-    // Calculate and save valid overlays only
-    uint32_t valid_count = 0;
-    for (const auto &over : aovers)
-    {
-        if (over.GetOverID() >= 0)
-            valid_count++;
-    }
-    out->WriteInt32(valid_count);
-
-    for (const auto &over : aovers)
-    {
-        if (over.GetOverID() >= 0)
-            over.WriteToSavegame(out);
-    }
     return HSaveError::None();
 }
 
@@ -1563,35 +1523,6 @@ HSaveError PrescanScriptModules(Stream *in, int32_t cmp_ver, soff_t /*cmp_size*/
     return HSaveError::None();
 }
 
-HSaveError WriteRoomStates(Stream *out)
-{
-    // write the room state for all the rooms the player has been in
-    out->WriteInt32(MAX_ROOMS);
-    for (int i = 0; i < MAX_ROOMS; ++i)
-    {
-        RoomState *roomstat = GetRoomStateIfExists(i);
-        if (roomstat)
-        {
-            if (roomstat->IsVisited)
-            {
-                out->WriteInt32(i);
-                WriteFormatTag(out, "RoomState", true);
-                roomstat->WriteToSavegame(out);
-                WriteFormatTag(out, "RoomState", false);
-            }
-            else
-            {
-                out->WriteInt32(-1);
-            }
-        }
-        else
-        {
-            out->WriteInt32(-1);
-        }
-    }
-    return HSaveError::None();
-}
-
 HSaveError ReadRoomStates(Stream *in, int32_t cmp_ver, soff_t cmp_size, const PreservedParams & /*pp*/,
                           RestoredData & /*r_data*/)
 {
@@ -1619,58 +1550,6 @@ HSaveError ReadRoomStates(Stream *in, int32_t cmp_ver, soff_t cmp_size, const Pr
             }
         }
     }
-    return HSaveError::None();
-}
-
-HSaveError WriteThisRoom(Stream *out)
-{
-    Game &game = Game::Current();
-    Room &room = Room::Current();
-    out->WriteInt32(game.DisplayedRoom);
-    if (game.DisplayedRoom < 0)
-        return HSaveError::None();
-
-    // modified room backgrounds
-    // -- varied count since kRoomStatSvgVersion_40033
-    out->WriteInt8(static_cast<uint8_t>(room.BgImages.size()));
-    for (size_t i = 0; i < room.BgImages.size(); ++i)
-    {
-        out->WriteBool(room.BgModified[i]);
-        if (room.BgModified[i])
-            WriteBitmap(room.BgImages[i].get(), out, false /* not compressed (expect component is compressed) */);
-    }
-    out->WriteBool(false); //[DEPRECATED]
-
-    // modified room masks
-    // -- kRoomStatSvgVersion_40024
-    for (int i = 0; i < kNumRoomAreaTypes; ++i)
-    {
-        out->WriteBool(room.MaskModified[i]);
-        if (room.MaskModified[i])
-            WriteBitmap(room.GetMask(static_cast<RoomAreaMask>(i)), out,
-                        false /* not compressed (expect component is compressed) */);
-    }
-
-    // room region state
-    for (int i = 0; i < MAX_ROOM_REGIONS; ++i)
-    {
-        out->WriteInt32(room.Regions[i].Light);
-        out->WriteInt32(room.Regions[i].Tint);
-    }
-    for (int i = 0; i < MAX_WALK_AREAS; ++i)
-    {
-        out->WriteInt32(room.WalkAreas[i].ScalingFar);
-        out->WriteInt32(room.WalkAreas[i].ScalingNear);
-    }
-
-    out->WriteInt32(0); // [DEPRECATED]
-
-    // persistent room's indicator
-    const bool persist = game.DisplayedRoom < MAX_ROOMS;
-    out->WriteBool(persist);
-    // write room.TempState, in case they save in temporary room
-    if (!persist)
-        room.TempState.WriteToSavegame(out);
     return HSaveError::None();
 }
 
@@ -1741,17 +1620,6 @@ HSaveError PrescanThisRoom(Stream *in, int32_t /*cmp_ver*/, soff_t /*cmp_size*/,
                            RestoredData &r_data)
 {
     r_data.DataCounts.Room = in->ReadInt32();
-    return HSaveError::None();
-}
-
-HSaveError WriteMoveLists(Stream *out)
-{
-    const auto &movelists = get_movelists();
-    out->WriteInt32(static_cast<int32_t>(movelists.size()));
-    for (const auto &movelist : movelists)
-    {
-        movelist.WriteToSavegame(out);
-    }
     return HSaveError::None();
 }
 
@@ -1946,22 +1814,22 @@ ComponentHandler ComponentHandlers[] = {
     {"Dynamic Sprites", 0, 0, kSaveCmp_DynamicSprites, WriteDynamicSprites, ReadDynamicSprites, nullptr},
     // Alternate "Dynamic Sprites" handler in case only object-owned sprites are serialized
     {"Dynamic Sprites", 0, 0, kSaveCmp_ObjectSprites, WriteObjectSprites, ReadObjectSprites, nullptr},
-    {"Overlays", kOverSvgVersion_Current, kOverSvgVersion_400, kSaveCmp_Overlays, WriteOverlays, ReadOverlays, nullptr},
-    {"AnimatedOverlays", kAnimOverSvgVersion_40024, kAnimOverSvgVersion_40024, kSaveCmp_Overlays, WriteAnimOverlays,
+    {"Overlays", kOverSvgVersion_Current, kOverSvgVersion_400, kSaveCmp_Overlays, nullptr, ReadOverlays, nullptr},
+    {"AnimatedOverlays", kAnimOverSvgVersion_40024, kAnimOverSvgVersion_40024, kSaveCmp_Overlays, nullptr,
      ReadAnimOverlays, nullptr},
     {"Dynamic Surfaces", 0, 0,
      kSaveCmp_DynamicSprites, // share flag with "Dynamic Sprites"
      WriteDynamicSurfaces, ReadDynamicSurfaces, nullptr},
     {"Script Modules", kScriptModulesSvgVersion_36200, kScriptModulesSvgVersion_Initial, kSaveCmp_Scripts,
      WriteScriptModules, ReadScriptModules, PrescanScriptModules},
-    {"Room States", kRoomStatSvgVersion_Current, kRoomStatSvgVersion_40003, kSaveCmp_Rooms, WriteRoomStates,
-     ReadRoomStates, nullptr},
+    {"Room States", kRoomStatSvgVersion_Current, kRoomStatSvgVersion_40003, kSaveCmp_Rooms, nullptr, ReadRoomStates,
+     nullptr},
     {"Loaded Room State",
      kRoomStatSvgVersion_Current, // must correspond to "Room States"
-     kRoomStatSvgVersion_40003, kSaveCmp_ThisRoom, WriteThisRoom, ReadThisRoom, PrescanThisRoom},
+     kRoomStatSvgVersion_40003, kSaveCmp_ThisRoom, nullptr, ReadThisRoom, PrescanThisRoom},
     {"Move Lists", kMoveSvgVersion_40020, kMoveSvgVersion_400,
      (SaveCmpSelection)(kSaveCmp_Characters | kSaveCmp_ThisRoom), // must go along with characters and room objects
-     WriteMoveLists, ReadMoveLists, PrescanMoveLists},
+     nullptr, ReadMoveLists, PrescanMoveLists},
     {"Managed Pool", kManagedPoolSvgVersion_400, kManagedPoolSvgVersion_400,
      kSaveCmp_Scripts, // must go along with scripts
      WriteManagedPool, ReadManagedPool, nullptr},

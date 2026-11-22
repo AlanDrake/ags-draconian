@@ -16,9 +16,9 @@
 // new state, of a state kept from an earlier visit and of a restored one with
 // another number of objects, and what a restored state takes from the room
 // file again; a room object's and a room state's save round
-// trip; the region and walkable-area values that the script changes, in the
-// live entities and not in the definition, and the "Loaded Room State"
-// component that saves them; what the hotspots, regions, walk-behinds and
+// trip, through the "Room States" block; the region and walkable-area values
+// that the script changes, in the live entities and not in the definition, and
+// the "Loaded Room State" block that saves them; what the hotspots, regions, walk-behinds and
 // walkable areas keep between visits and take from the room file again; the
 // lists a room reads with no state bound; the 16-bit limits of an
 // object's sprite, baseline, blocking width and animation wait and of a
@@ -158,8 +158,8 @@ void ExpectSameObject(const RoomObject &expected, const RoomObject &actual, bool
     EXPECT_EQ(expected.MoveListHandle, actual.MoveListHandle);
 }
 
-// Gives every field that RoomObject::WriteToSavegame writes a value of its own, different for each seed; the
-// width and height also make the sprite size that the read derives from them
+// Gives every field that a save holds of an object a value of its own, different for each seed; the width and height
+// also make the sprite size that the read derives from them
 void SetSavedFields(RoomObject &obj, int seed)
 {
     obj.X = 100 + seed;
@@ -201,28 +201,53 @@ void SetSavedFields(RoomObject &obj, int seed)
     obj.PivotOffset = Point(2 + seed, -3 - seed);
 }
 
-std::vector<uint8_t> WriteObject(const RoomObject &obj)
-{
-    std::vector<uint8_t> buf;
-    Stream out(std::make_unique<VectorStream>(buf, kStream_Write));
-    obj.WriteToSavegame(&out);
-    return buf;
-}
+// The room number under which WriteState and ReadState save and restore a state in the current game
+const int kSavedRoom = 7;
 
+// Saves a visited room state as a save holds it: the "Room States" block (SavegameBlocks::WriteAll) of the current
+// game with the state as its room kSavedRoom's (the block holds the visited rooms only); the game's own state of that
+// room is put back
 std::vector<uint8_t> WriteState(const RoomState &state)
 {
+    EXPECT_TRUE(state.IsVisited) << "a save holds the states of the rooms visited";
+    Game &game = Game::Current();
+    std::unique_ptr<RoomState> was = std::move(game.RoomStates[kSavedRoom]);
+    game.RoomStates[kSavedRoom] = std::make_unique<RoomState>(state);
     std::vector<uint8_t> buf;
-    Stream out(std::make_unique<VectorStream>(buf, kStream_Write));
-    state.WriteToSavegame(&out);
+    {
+        Stream out(std::make_unique<VectorStream>(buf, kStream_Write));
+        HSaveError err = SavegameBlocks::WriteAll(&out, kSaveCmp_Rooms, false, 0u, nullptr);
+        EXPECT_TRUE(static_cast<bool>(err)) << (err ? "" : err->FullMessage().GetCStr());
+    }
+    game.RoomStates[kSavedRoom] = std::move(was);
     return buf;
 }
 
-// Reads a room state from a buffer at the current version; returns whether the read took the whole buffer
+// Reads a room state that WriteState saved into state, by the block's reader (SavegameBlocks::ReadAll); returns whether
+// the read succeeded, which requires it to take the whole block
 bool ReadState(const std::vector<uint8_t> &buf, RoomState &state)
 {
+    Game &game = Game::Current();
+    std::unique_ptr<RoomState> was = std::move(game.RoomStates[kSavedRoom]);
     Stream in(std::make_unique<VectorStream>(buf));
-    state.ReadFromSavegame(&in, kRoomStatSvgVersion_Current);
-    return in.GetPosition() == static_cast<soff_t>(buf.size());
+    PreservedParams pp;
+    RestoredData r_data;
+    HSaveError err = SavegameBlocks::ReadAll(&in, kSaveRev_Current, kSaveCmp_Rooms, pp, r_data);
+    EXPECT_TRUE(static_cast<bool>(err)) << (err ? "" : err->FullMessage().GetCStr());
+    const bool read = err && game.RoomStates[kSavedRoom];
+    if (read)
+        state = std::move(*game.RoomStates[kSavedRoom]);
+    game.RoomStates[kSavedRoom] = std::move(was);
+    return read;
+}
+
+// A visited room state that holds the object alone
+RoomState StateOfObject(const RoomObject &obj)
+{
+    RoomState state;
+    state.IsVisited = true;
+    state.Objects.push_back(obj);
+    return state;
 }
 
 // Gives the definition fields that a save does not hold, but for the id and the room number, values made of the
@@ -710,8 +735,9 @@ TEST_F(LoadedRoom, RestoredStateKeepsTheWalkableAreasFaceDirectionRatio)
     EXPECT_EQ(2.5f, restored.WalkAreas[2].FaceDirectionRatio);
 }
 
-// A state restored from a save holds of the hotspots, regions, walk-behinds and walkable areas only what a room state
-// keeps; bound to the room, each takes the rest from the definition: script names, events, interactions, properties
+// A state restored from a save holds of the hotspots, regions, walk-behinds and walkable areas what a room state keeps,
+// and their script names, which a restore checks against the room file's; bound to the room, each takes the rest from
+// the definition: events, interactions, properties
 TEST_F(LoadedRoom, RestoredStateTakesTheEntitiesDefinitions)
 {
     BindRoomState(_room);
@@ -725,11 +751,13 @@ TEST_F(LoadedRoom, RestoredStateTakesTheEntitiesDefinitions)
     ASSERT_TRUE(ReadState(WriteState(_state), restored));
     for (int i = 0; i < MAX_ROOM_HOTSPOTS; ++i)
     {
-        EXPECT_TRUE(restored.Hotspots[i].ScriptName.IsEmpty()) << "hotspot " << i << " as restored";
+        EXPECT_STREQ(String::FromFormat("hHotspot%d", i).GetCStr(), restored.Hotspots[i].ScriptName.GetCStr())
+            << "hotspot " << i << " as restored";
         EXPECT_FALSE(restored.Hotspots[i].GetEvents().HasHandler(kHotspotEvent_MouseOver));
     }
     for (int i = 0; i < MAX_ROOM_REGIONS; ++i)
-        EXPECT_TRUE(restored.Regions[i].ScriptName.IsEmpty()) << "region " << i << " as restored";
+        EXPECT_STREQ(String::FromFormat("region%d", i).GetCStr(), restored.Regions[i].ScriptName.GetCStr())
+            << "region " << i << " as restored";
 
     _room.SetState(&restored);
     EXPECT_FALSE(BindRoomState(_room));
@@ -876,17 +904,17 @@ TEST(RoomObjectSave, EverySavedFieldIsRestored)
 {
     RoomObject obj;
     SetSavedFields(obj, 0);
-    const std::vector<uint8_t> saved = WriteObject(obj);
+    const std::vector<uint8_t> saved = WriteState(StateOfObject(obj));
 
-    RoomObject restored;
-    Stream in(std::make_unique<VectorStream>(saved));
-    restored.ReadFromSavegame(&in, kRoomStatSvgVersion_Current);
-    EXPECT_EQ(static_cast<soff_t>(saved.size()), in.GetPosition());
+    RoomState restored_state;
+    ASSERT_TRUE(ReadState(saved, restored_state));
+    ASSERT_EQ(1u, restored_state.Objects.size());
+    const RoomObject &restored = restored_state.Objects[0];
     ExpectSameObject(obj, restored, false);
     // the sprite size is derived from the scaled size
     EXPECT_EQ(33, restored.SpriteWidth);
     EXPECT_EQ(44, restored.SpriteHeight);
-    EXPECT_TRUE(saved == WriteObject(restored));
+    EXPECT_TRUE(saved == WriteState(restored_state));
 }
 
 // An object starts not moving, with MoveListID kNoMoveList from either constructor, as a character does
@@ -899,19 +927,19 @@ TEST(RoomObjectStart, StartsWithNoMoveList)
     EXPECT_EQ(MoveState::kNoMoveList, MoveState().MoveListID);
 }
 
-// The save holds the sprite in 16 bits, which the read takes as unsigned: a number above INT16_MAX comes back as it was
+// A sprite number above INT16_MAX comes back from a save as it was (the legacy format held it in 16 bits, unsigned)
 TEST(RoomObjectSave, SpriteAboveInt16RoundTrips)
 {
     RoomObject obj;
     SetSavedFields(obj, 0);
     obj.Sprite = 40000;
-    const std::vector<uint8_t> saved = WriteObject(obj);
+    const std::vector<uint8_t> saved = WriteState(StateOfObject(obj));
 
-    RoomObject restored;
-    Stream in(std::make_unique<VectorStream>(saved));
-    restored.ReadFromSavegame(&in, kRoomStatSvgVersion_Current);
-    EXPECT_EQ(40000, restored.Sprite);
-    EXPECT_TRUE(saved == WriteObject(restored));
+    RoomState restored;
+    ASSERT_TRUE(ReadState(saved, restored));
+    ASSERT_EQ(1u, restored.Objects.size());
+    EXPECT_EQ(40000, restored.Objects[0].Sprite);
+    EXPECT_TRUE(saved == WriteState(restored));
 }
 
 TEST(RoomStateSave, EverySavedFieldIsRestored)
@@ -1236,11 +1264,9 @@ TEST_F(LoadedRoomWithView, ObjectAnimWaitWrapsAt16Bits)
     EXPECT_EQ(1, obj.Frame);
     EXPECT_EQ(40000 + 5 - 65536, obj.AnimWait);
 
-    const std::vector<uint8_t> saved = WriteObject(obj);
-    RoomObject restored;
-    Stream in(std::make_unique<VectorStream>(saved));
-    restored.ReadFromSavegame(&in, kRoomStatSvgVersion_Current);
-    EXPECT_EQ(40000 + 5 - 65536, restored.AnimWait);
+    RoomState restored;
+    ASSERT_TRUE(ReadState(WriteState(_state), restored));
+    EXPECT_EQ(40000 + 5 - 65536, restored.Objects[0].AnimWait);
 }
 
 // Fixture: LoadedRoomWithView whose two frames have offsets of their own (kFrame0Offset, kFrame1Offset) and show sprite
@@ -1417,8 +1443,9 @@ TEST_F(LoadedRoom, RestoredObjectsKeepTheirIds)
         EXPECT_EQ(i, restored.Objects[i].ID) << "object " << i;
 }
 
-// A state restored from a save holds no script name, event, interaction, custom property defaults nor id: a later
-// visit takes them from the room file again, and each object keeps what the save gave it
+// A state restored from a save holds the objects' script names (a check: the restore compares them with the room
+// file's) and no event, interaction, custom property defaults nor id: a later visit takes them all from the room file
+// again, and each object keeps what the save gave it
 TEST_F(LoadedRoom, LaterVisitTakesTheUnsavedDefinitionFieldsAgain)
 {
     BindRoomState(_room);
@@ -1433,13 +1460,12 @@ TEST_F(LoadedRoom, LaterVisitTakesTheUnsavedDefinitionFieldsAgain)
     for (int i = 0; i < kObjectCount; ++i)
     {
         SCOPED_TRACE(testing::Message() << "object " << i << " as restored");
-        EXPECT_TRUE(restored.Objects[i].ScriptName.IsEmpty());
+        EXPECT_STREQ(String::FromFormat("oThing%d", i).GetCStr(), restored.Objects[i].ScriptName.GetCStr());
         EXPECT_FALSE(restored.Objects[i].GetEvents().HasHandler(kRoomObjectEvent_OnFrameEvent));
         EXPECT_TRUE(restored.Objects[i].Interactions.GetHandlers().empty());
         EXPECT_TRUE(restored.Objects[i].Properties.empty());
         EXPECT_EQ(-1, restored.Objects[i].Room);
-        // the id is the index (RoomState::ReadFromSavegame): wiped here, so that the test sees where the bind takes
-        // it from
+        // the id is the index (the block's reader): wiped here, so that the test sees where the bind takes it from
         restored.Objects[i].ID = -1;
     }
 

@@ -21,9 +21,9 @@
 class RoomHotspot;
 class RoomObject;
 class RoomRegion;
-class RoomState;
 class RoomWalkableArea;
 class RoomWalkBehind;
+struct RoomState;
 namespace AGS
 {
 namespace Engine

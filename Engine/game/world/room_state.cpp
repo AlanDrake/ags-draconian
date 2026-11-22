@@ -33,7 +33,7 @@ namespace
 {
 
 // The roles of the play state of a hotspot, a region and a walkable area (the definitions' parts have their rows in
-// room_def.cpp): all of it is kept between visits and saved (RoomState::WriteToSavegame)
+// room_def.cpp): all of it is kept between visits and saved (the "Room States" block)
 constexpr FieldRow<RoomHotspotState> kRoomHotspotStateFields[] = {
     Field<&RoomHotspotState::IsEnabled>("IsEnabled"),
     Field<&RoomHotspotState::PropertyOverrides>("PropertyOverrides"),
@@ -75,8 +75,8 @@ constexpr FieldRow<RoomWalkBehind> kRoomWalkBehindFields[] = {
     BaseFields<RoomWalkBehind, RoomWalkBehindDef>("Def"),
 };
 
-// A room state is kept between visits and saved whole (RoomState::WriteToSavegame); the entities' rows say which of
-// their fields the room file gives again at every load
+// A room state is kept between visits and saved whole (the "Room States" block); the entities' rows say which of their
+// fields the room file gives again at every load
 constexpr FieldRow<RoomState> kRoomStateFields[] = {
     Field<&RoomState::IsVisited>("IsVisited"),
     Field<&RoomState::Objects>("Objects"),
@@ -245,79 +245,6 @@ void RoomState::ReadFromSavegame(Stream *in, RoomStatSvgVersion cmp_ver)
         {
             Properties::ReadValues(WalkAreas[i].PropertyOverrides, in);
         }
-    }
-}
-
-void RoomState::WriteToSavegame(Stream *out) const
-{
-    const uint32_t object_count = static_cast<uint32_t>(Objects.size());
-    out->WriteInt8(IsVisited);
-    out->WriteInt32(object_count);
-    // -- kRoomStatSvgVersion_40003
-    out->WriteInt32(MAX_ROOM_HOTSPOTS);
-    out->WriteInt32(MAX_ROOM_REGIONS);
-    out->WriteInt32(MAX_WALK_AREAS);
-    out->WriteInt32(MAX_WALK_BEHINDS);
-    // --
-    for (uint32_t i = 0; i < object_count; ++i)
-    {
-        Objects[i].WriteToSavegame(out);
-        Properties::WriteValues(Objects[i].PropertyOverrides, out);
-    }
-    for (int i = 0; i < MAX_ROOM_HOTSPOTS; ++i)
-    {
-        out->WriteInt8(Hotspots[i].IsEnabled);
-        StrUtil::WriteString(Hotspots[i].Name, out);
-        Properties::WriteValues(Hotspots[i].PropertyOverrides, out);
-    }
-    for (int i = 0; i < MAX_ROOM_REGIONS; ++i)
-    {
-        out->WriteInt8(Regions[i].IsEnabled);
-    }
-    for (int i = 0; i < MAX_WALK_BEHINDS; ++i)
-    {
-        out->WriteInt32(WalkBehinds[i].Baseline);
-    }
-    // -- kRoomStatSvgVersion_40003
-    for (int i = 0; i < MAX_WALK_AREAS; ++i)
-    {
-        // reserve 3 int32 for existing older WA properties:
-        // enabled (or rather flags?), scaling min & max, anything else?
-        out->WriteInt32(0);
-        out->WriteInt32(0);
-        out->WriteInt32(0);
-        // The live ratio, which a room state keeps between visits; earlier engines wrote here the first visit's copy of
-        // the definition's, which nothing read
-        out->WriteFloat32(WalkAreas[i].FaceDirectionRatio);
-    }
-    // --
-
-    Properties::WriteValues(PropertyOverrides, out);
-
-    out->WriteInt32(static_cast<int32_t>(ScriptData.size()));
-    if (!ScriptData.empty())
-        out->Write(ScriptData.data(), ScriptData.size());
-
-    // since 3.6.0.41: the content format, the version of the state's format
-    out->WriteInt32(kRoomStatSvgVersion_Current);
-    out->WriteInt32(0); // reserved
-    out->WriteInt32(0);
-    out->WriteInt32(0);
-
-    // -- kRoomStatSvgVersion_40003
-    out->WriteFloat32(FaceDirectionRatio);
-    out->WriteInt32(BgShaderID); // used since kRoomStatSvgVersion_40018
-    out->WriteInt32(BgShaderHandle);
-    out->WriteInt32(0); // reserved
-
-    // -- kRoomStatSvgVersion_40008
-    for (int i = 0; i < MAX_ROOM_REGIONS; ++i)
-    {
-        Properties::WriteValues(Regions[i].PropertyOverrides, out);
-    }
-    for (int i = 0; i < MAX_WALK_AREAS; ++i)
-    {
-        Properties::WriteValues(WalkAreas[i].PropertyOverrides, out);
     }
 }
 

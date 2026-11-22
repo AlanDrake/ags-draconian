@@ -720,6 +720,30 @@ HError LoadRoom(const String &filename, RoomStruct *room, AssetManager *mgr,
     return HError::None();
 }
 
+HError ReadRoomFileScriptNames(int room_id, RoomDef &def)
+{
+    const String filename = String::FromFormat("room%d.crm", room_id);
+    const AssetManager *assets = EngineServices::Current().Assets.get();
+    std::unique_ptr<Stream> in;
+    if (assets)
+        in = assets->OpenAsset(filename);
+    if (!in)
+        return new RoomFileError(kRoomFileErr_FileOpenFailed, "Filename: %s.", filename.GetCStr());
+    RoomDataSource src(filename, std::move(in));
+    HRoomFileError err = OpenRoomFile(src);
+    if (err)
+    {
+        RoomReadOptions read_opts;
+        read_opts.SkipImageData = true;
+        err = ReadRoomData(&def, nullptr, std::move(src.InputStream), src.DataVersion,
+                           {{kRoomFblk_Main, ""}, {kRoomFblk_ObjectScNames, ""}, {kRoomFblk_None, "v400_areanames"}},
+                           read_opts);
+    }
+    if (!err)
+        return new Error(*err);
+    return HError::None();
+}
+
 bool BindRoomState(Room &room)
 {
     const RoomDef &def = room.Def();

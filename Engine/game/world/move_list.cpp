@@ -36,8 +36,8 @@ constexpr FieldRow<AnimFlowParams> kAnimFlowParamsFields[] = {
     Field<&AnimFlowParams::Direction>("Direction"),
 };
 
-// What MoveList::WriteToSavegame writes is saved. The position is derived: the legacy reader computes it from the saved
-// fields (CalcCurrentPos: StageStart, StageSteps, StageSpeeds[Stage] and the run's direction), and every step of the
+// A move list is saved whole (the "Move Lists" block). The position is derived: a restore computes it from the saved
+// fields (ComputeCurrentPos: StageStart, StageSteps, StageSpeeds[Stage] and the run's direction), and every step of the
 // move sets it again
 constexpr FieldRow<MoveList> kMoveListFields[] = {
     Field<&MoveList::Path>("Path"),
@@ -429,51 +429,10 @@ HSaveError MoveList::ReadFromSavegame(Stream *in, int32_t cmp_ver)
     return HSaveError::None();
 }
 
-void MoveList::WriteToSavegame(Stream *out) const
+void MoveList::ComputeCurrentPos()
 {
-    const uint32_t numstage = GetNumStages();
-    out->WriteInt32(numstage);
-    if (numstage == 0)
-        return;
-
-    out->WriteInt32(StageStart.X);
-    out->WriteInt32(StageStart.Y);
-    out->WriteInt32(Stage);
-    out->WriteFloat32(StageSteps);
-    out->WriteInt32(0); // UNUSED
-    out->WriteInt32(0); // UNUSED
-    out->WriteInt8(Done);
-    out->WriteInt8(0); // DEPRECATED (was global direct flag)
-
-    for (uint32_t i = 0; i < numstage; ++i)
-    {
-        out->WriteInt32(Path[i].X);
-        out->WriteInt32(Path[i].Y);
-    }
-    for (uint32_t i = 0; i < numstage; ++i)
-    {
-        out->WriteFloat32(StageSpeeds[i].X);
-    }
-    for (uint32_t i = 0; i < numstage; ++i)
-    {
-        out->WriteFloat32(StageSpeeds[i].Y);
-    }
-
-    // kMoveSvgVersion_40016
-    for (uint32_t i = 0; i < numstage; ++i)
-    {
-        out->WriteInt8(StageFlags[i]);
-    }
-
-    // kMoveSvgVersion_40006
-    out->WriteInt8(RunParams.Flow);
-    out->WriteInt8(RunParams.InitialDirection);
-    // Run direction current is valid since kMoveSvgVersion_40020
-    out->WriteInt8(RunParams.Direction);
-    out->WriteInt8(0);
-    out->WriteInt32(0); // reserve up to 4 * int32 total
-    out->WriteInt32(0); // potential: from,to (waypoint range)
-    out->WriteInt32(0);
+    // Complete() leaves a finished list at the stage's start
+    CurrentPos = (IsDone() || Stage >= StageSpeeds.size()) ? StageStart : Point(CalcCurrentPos());
 }
 
 namespace MoveListOp

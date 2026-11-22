@@ -118,8 +118,8 @@ public:
     // Run the arbitrary frame's event if one is associated and character has a handler
     bool RunFrameEvent(int view, int loop, int frame);
 
+    // Reads an object in the legacy save format (a room state of the "Room States" component)
     void ReadFromSavegame(AGS::Common::Stream *in, int cmp_ver);
-    void WriteToSavegame(AGS::Common::Stream *out) const;
 
 private:
     AGS::Common::GraphicSpace _graphicSpace;

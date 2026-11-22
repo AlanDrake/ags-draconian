@@ -206,10 +206,9 @@ struct RoomState
     // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
     static AGS::Common::FieldTable<RoomState> Fields();
 
-    // Read and write a state in the legacy save format (the "Room States" component, and the temporary room's state in
-    // "Loaded Room State"); the reader first clears the lists that it reads into
+    // Reads a state in the legacy save format (the "Room States" component, and the temporary room's state in "Loaded
+    // Room State"); it first clears the lists that it reads into
     void ReadFromSavegame(AGS::Common::Stream *in, RoomStatSvgVersion cmp_ver);
-    void WriteToSavegame(AGS::Common::Stream *out) const;
 };
 
 // Retrieves a given room's runtime state. *Allocates* one if it does not exist
