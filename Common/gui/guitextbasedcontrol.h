@@ -74,7 +74,7 @@ public:
     void SetFont(int font);
     int GetTextColor() const { return TextColor; }
     void SetTextColor(int color);
-    int GetTextOutlineColor() const { return TextColor; }
+    int GetTextOutlineColor() const { return TextOutlineColor; }
     void SetTextOutlineColor(int color);
     FrameAlignment GetTextAlignment() const { return TextAlignment; }
     void SetTextAlignment(FrameAlignment align);

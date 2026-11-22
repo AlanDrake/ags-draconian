@@ -71,6 +71,16 @@ TEST(GUI, ControlsHoldTheirRecords)
     EXPECT_EQ(-1, gui.Record<GUIState>().MouseOverControl);
 }
 
+TEST(GUI, TextOutlineColorIsNotTheTextColor)
+{
+    // the getter returned the text's colour (upstream's too): a script read back TextColor from TextOutlineColor
+    GUILabel label;
+    label.SetTextColor(5);
+    label.SetTextOutlineColor(9);
+    EXPECT_EQ(5, label.GetTextColor());
+    EXPECT_EQ(9, label.GetTextOutlineColor());
+}
+
 TEST(GUI, LabelMacros)
 {
     GUI::DataVersion = kGameVersion_Current;
