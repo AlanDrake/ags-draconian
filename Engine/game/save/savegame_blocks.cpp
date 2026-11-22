@@ -60,7 +60,8 @@
 // kSaveRev_LowestSupported on, in which every other block holds records.
 //
 // The blocks of records read from memory: their data is read, inflated if it is deflated, into a buffer of the size
-// that the header gives, and the readers are given a VectorStream on it, which tells RecordInput how much is left.
+// that the header gives, which the readers parse (RecordInput). Their writers write into memory (RecordOutput), and the
+// block goes to the stream in one write.
 //
 //=============================================================================
 #include "game/save/savegame_blocks.h"
@@ -126,6 +127,7 @@
 #include "script/runtimescript.h"
 #include "util/deflatestream.h"
 #include "util/field_table.h"
+#include "util/memory.h"
 #include "util/memorystream.h"
 #include "util/stream.h"
 #include "util/string_utils.h"
@@ -723,7 +725,7 @@ struct EntityRecords
 
 // Whether a block that holds nothing but a list of objects (an entity list, the overlays, their animations, the room
 // states, the move lists) writes an empty schema (no record type) in the place of its schema when it writes no object: its reader then has no record to read, and reads an empty schema as any
-// other (RecordSchema::Read). Kept for what it saves (PLAN.md 5.12 step 2, measured on a save of a game in play).
+// other (RecordInput::ReadSchema). Kept for what it saves (PLAN.md 5.12 step 2, measured on a save of a game in play).
 const bool kEmptySchemaWithoutObjects = true;
 
 // The list of the baseline game that a block compares the current game's list with; null without a baseline
@@ -753,12 +755,12 @@ std::vector<size_t> ObjectsToWrite(const std::vector<Object> &objects, size_t co
 
 // Writes the schema of a block that holds nothing but a list of objects, at its place in the layout: an empty one when
 // the block writes no object (written_count) and kEmptySchemaWithoutObjects is set
-void WriteListSchema(const RecordSchema &schema, Stream *out, size_t written_count)
+void WriteListSchema(const RecordSchema &schema, RecordOutput &rec, size_t written_count)
 {
     if (written_count == 0 && kEmptySchemaWithoutObjects)
-        RecordSchema().Write(out);
+        rec.WriteSchema(RecordSchema());
     else
-        schema.Write(out);
+        rec.WriteSchema(schema);
 }
 
 // Writes the objects of an entity list that the block writes (ObjectsToWrite), after its length, counts and schema: their
@@ -805,10 +807,9 @@ const void *DescribeAudioVolumesPart(RecordSchema &schema)
 //
 //-----------------------------------------------------------------------------
 
-void WriteGameInfoBlock(const RecordSchema &schema, Stream *out, const WriteContext & /*context*/)
+void WriteGameInfoBlock(const RecordSchema &schema, RecordOutput &rec, const WriteContext & /*context*/)
 {
-    RecordOutput rec(out);
-    schema.Write(out);
+    rec.WriteSchema(schema);
     SavedGameInfo info;
     info.GameInfo = Game::Current().Def().GameInfo;
     rec.WriteCount(1);
@@ -816,13 +817,11 @@ void WriteGameInfoBlock(const RecordSchema &schema, Stream *out, const WriteCont
 }
 
 // The game's info is not the game's to change: it goes to RestoredData, for "validate_restored_save"
-HSaveError ReadGameInfoBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+HSaveError ReadGameInfoBlock(RecordInput &rec, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
                              RestoredData &r_data)
 {
-    RecordSchema schema;
-    if (!schema.Read(in))
+    if (!rec.ReadSchema())
         return SchemaError();
-    RecordInput rec(in, schema);
     SavedGameInfo info;
     ReadRecordSet(rec, [&](const RecordType &type) { return ReadIfType(info, rec, type); });
     if (!rec.Ok())
@@ -957,11 +956,10 @@ ViewportData TakeViewportData(const Viewport &view)
 const DescribeFn kGameStateTypes[] = {&DescribeGameStatePart, &Describe<SavedGameValues>, &Describe<SavedRoomValues>,
                                       &Describe<CameraData>, &Describe<ViewportData>};
 
-void WriteGameStateBlock(const RecordSchema &schema, Stream *out, const WriteContext &context)
+void WriteGameStateBlock(const RecordSchema &schema, RecordOutput &rec, const WriteContext &context)
 {
     Game &game = Game::Current();
-    RecordOutput rec(out);
-    schema.Write(out);
+    rec.WriteSchema(schema);
     rec.WriteCount(3);
     WriteSetRecordPart(game.Play, schema, rec);
     SavedGameValues values = TakeGameValues(game);
@@ -982,15 +980,13 @@ void WriteGameStateBlock(const RecordSchema &schema, Stream *out, const WriteCon
     }
 }
 
-HSaveError ReadGameStateBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+HSaveError ReadGameStateBlock(RecordInput &rec, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
                               RestoredData &r_data)
 {
     Game &game = Game::Current();
     Room &room = Room::Current();
-    RecordSchema schema;
-    if (!schema.Read(in))
+    if (!rec.ReadSchema())
         return SchemaError();
-    RecordInput rec(in, schema);
     // the game's values outside its state are read into their records from the game's own, so that a field that the
     // save lacks gives the game its value again
     SavedGameValues values = TakeGameValues(game);
@@ -1063,14 +1059,13 @@ constexpr auto kAudioTypes = AudioTypeRecords::DescribeWith(&DescribeAudioVolume
 
 // The audio types are an entity list, whose objects equal to the baseline's are left out; the record sets after them
 // and the channels are written whole: the block's schema serves them all
-void WriteAudioBlock(const RecordSchema &schema, Stream *out, const WriteContext &context)
+void WriteAudioBlock(const RecordSchema &schema, RecordOutput &rec, const WriteContext &context)
 {
     Game &game = Game::Current();
     const std::vector<size_t> written = ObjectsToWrite<AudioTypeRecords>(
         game.AudioClipTypes, game.AudioClipTypes.size(), BaselineList(context, &Game::AudioClipTypes));
-    RecordOutput rec(out);
     rec.WriteInt(static_cast<int64_t>(game.AudioClipTypes.size()));
-    schema.Write(out);
+    rec.WriteSchema(schema);
     WriteListObjects(rec, written, [&](size_t i) { AudioTypeRecords::WriteSet(game.AudioClipTypes[i], schema, rec); });
     SavedAudioChannelCounts counts;
     counts.TotalChannels = TOTAL_AUDIO_CHANNELS;
@@ -1122,19 +1117,18 @@ HSaveError ReadAudioTypesAndCounts(RecordInput &rec, uint32_t type_count, bool p
     return HSaveError::None();
 }
 
-HSaveError ReadAudioBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/, RestoredData &r_data)
+HSaveError ReadAudioBlock(RecordInput &rec, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+                          RestoredData &r_data)
 {
     Game &game = Game::Current();
     HSaveError err;
-    RecordSchema schema;
-    RecordInput rec(in, schema);
     const uint32_t type_count = ReadLayoutCount(rec);
     if (!rec.Ok())
         return RecordError(rec);
     if (!AssertGameContent(err, type_count, game.AudioClipTypes.size(), "Audio Clip Types", r_data.Result,
                            r_data.DataCounts.AudioClipTypes))
         return err;
-    if (!schema.Read(in))
+    if (!rec.ReadSchema())
         return SchemaError();
     SavedAudioChannelCounts counts;
     err = ReadAudioTypesAndCounts(rec, type_count, false, counts);
@@ -1163,19 +1157,17 @@ HSaveError ReadAudioBlock(Stream *in, SaveRevision /*revision*/, const Preserved
     return rec.Ok() ? HSaveError::None() : RecordError(rec);
 }
 
-HSaveError PrescanAudioBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+HSaveError PrescanAudioBlock(RecordInput &rec, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
                              RestoredData &r_data)
 {
     HSaveError err;
-    RecordSchema schema;
-    RecordInput rec(in, schema);
     const uint32_t type_count = ReadLayoutCount(rec);
     if (!rec.Ok())
         return RecordError(rec);
     if (!AssertGameContent(err, type_count, Game::Current().AudioClipTypes.size(), "Audio Clip Types", r_data.Result,
                            r_data.DataCounts.AudioClipTypes))
         return err;
-    if (!schema.Read(in))
+    if (!rec.ReadSchema())
         return SchemaError();
     SavedAudioChannelCounts counts;
     return ReadAudioTypesAndCounts(rec, type_count, true, counts);
@@ -1291,16 +1283,15 @@ HSaveError ReadListHead(RecordInput &rec, uint32_t game_count, const NamedList &
 using CharacterRecords = EntityRecords<CharacterDef, CharacterState>;
 constexpr auto kCharacterTypes = CharacterRecords::DescribeWith();
 
-void WriteCharactersBlock(const RecordSchema &schema, Stream *out, const WriteContext &context)
+void WriteCharactersBlock(const RecordSchema &schema, RecordOutput &rec, const WriteContext &context)
 {
     Game &game = Game::Current();
     const int count = game.Def().CharacterCount;
     const std::vector<size_t> written = ObjectsToWrite<CharacterRecords>(game.Characters, static_cast<size_t>(count),
                                                                          BaselineList(context, &Game::Characters));
-    RecordOutput rec(out);
     rec.WriteInt(count);
     WriteListNames(rec, static_cast<size_t>(count), kCharacterNames);
-    WriteListSchema(schema, out, written.size());
+    WriteListSchema(schema, rec, written.size());
     WriteListObjects(rec, written, [&](size_t i) { CharacterRecords::WriteSet(game.Characters[i], schema, rec); });
 }
 
@@ -1315,18 +1306,16 @@ void FinishRestoredCharacter(Character &ch)
     ch.UpdateEffectiveValues();
 }
 
-HSaveError ReadCharactersBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+HSaveError ReadCharactersBlock(RecordInput &rec, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
                                RestoredData &r_data)
 {
     Game &game = Game::Current();
-    RecordSchema schema;
-    RecordInput rec(in, schema);
     uint32_t saved_count = 0;
     HSaveError err = ReadListHead(rec, game.Def().CharacterCount, kCharacterNames, r_data, r_data.DataCounts.Characters,
                                   saved_count);
     if (!err)
         return err;
-    if (!schema.Read(in))
+    if (!rec.ReadSchema())
         return SchemaError();
     ReadListObjects(
         rec, saved_count, game.Characters.size(),
@@ -1335,11 +1324,9 @@ HSaveError ReadCharactersBlock(Stream *in, SaveRevision /*revision*/, const Pres
     return rec.Ok() ? HSaveError::None() : RecordError(rec);
 }
 
-HSaveError PrescanCharactersBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+HSaveError PrescanCharactersBlock(RecordInput &rec, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
                                   RestoredData &r_data)
 {
-    RecordSchema schema;
-    RecordInput rec(in, schema);
     uint32_t saved_count = 0;
     return ReadListHead(rec, Game::Current().Def().CharacterCount, kCharacterNames, r_data,
                         r_data.DataCounts.Characters, saved_count);
@@ -1348,31 +1335,28 @@ HSaveError PrescanCharactersBlock(Stream *in, SaveRevision /*revision*/, const P
 using InventoryRecords = EntityRecords<InventoryItemDef, InventoryItemState>;
 constexpr auto kInventoryTypes = InventoryRecords::DescribeWith();
 
-void WriteInventoryBlock(const RecordSchema &schema, Stream *out, const WriteContext &context)
+void WriteInventoryBlock(const RecordSchema &schema, RecordOutput &rec, const WriteContext &context)
 {
     Game &game = Game::Current();
     const int count = game.Def().InventoryItemCount;
     const std::vector<size_t> written = ObjectsToWrite<InventoryRecords>(
         game.InventoryItems, static_cast<size_t>(count), BaselineList(context, &Game::InventoryItems));
-    RecordOutput rec(out);
     rec.WriteInt(count);
     WriteListNames(rec, static_cast<size_t>(count), kInventoryItemNames);
-    WriteListSchema(schema, out, written.size());
+    WriteListSchema(schema, rec, written.size());
     WriteListObjects(rec, written, [&](size_t i) { InventoryRecords::WriteSet(game.InventoryItems[i], schema, rec); });
 }
 
-HSaveError ReadInventoryBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+HSaveError ReadInventoryBlock(RecordInput &rec, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
                               RestoredData &r_data)
 {
     Game &game = Game::Current();
-    RecordSchema schema;
-    RecordInput rec(in, schema);
     uint32_t saved_count = 0;
     HSaveError err = ReadListHead(rec, game.Def().InventoryItemCount, kInventoryItemNames, r_data,
                                   r_data.DataCounts.InventoryItems, saved_count);
     if (!err)
         return err;
-    if (!schema.Read(in))
+    if (!rec.ReadSchema())
         return SchemaError();
     ReadListObjects(
         rec, saved_count, game.InventoryItems.size(), [&](size_t i, const RecordType &type)
@@ -1380,11 +1364,9 @@ HSaveError ReadInventoryBlock(Stream *in, SaveRevision /*revision*/, const Prese
     return rec.Ok() ? HSaveError::None() : RecordError(rec);
 }
 
-HSaveError PrescanInventoryBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+HSaveError PrescanInventoryBlock(RecordInput &rec, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
                                  RestoredData &r_data)
 {
-    RecordSchema schema;
-    RecordInput rec(in, schema);
     uint32_t saved_count = 0;
     return ReadListHead(rec, Game::Current().Def().InventoryItemCount, kInventoryItemNames, r_data,
                         r_data.DataCounts.InventoryItems, saved_count);
@@ -1393,7 +1375,7 @@ HSaveError PrescanInventoryBlock(Stream *in, SaveRevision /*revision*/, const Pr
 using DialogRecords = EntityRecords<DialogDef, DialogState>;
 constexpr auto kDialogTypes = DialogRecords::DescribeWith();
 
-void WriteDialogsBlock(const RecordSchema &schema, Stream *out, const WriteContext &context)
+void WriteDialogsBlock(const RecordSchema &schema, RecordOutput &rec, const WriteContext &context)
 {
     Game &game = Game::Current();
     const int count = game.Def().DialogCount;
@@ -1404,12 +1386,11 @@ void WriteDialogsBlock(const RecordSchema &schema, Stream *out, const WriteConte
     // text (GiveDefinitionTexts), which a dialog left out has from the start.
     const std::vector<size_t> written =
         ObjectsToWrite<DialogRecords>(game.Dialogs, static_cast<size_t>(count), BaselineList(context, &Game::Dialogs));
-    RecordOutput rec(out);
     rec.WriteInt(count);
     for (int i = 0; i < count; ++i)
         rec.WriteInt(static_cast<int64_t>(game.Dialogs[i].Options.size()));
     WriteListNames(rec, static_cast<size_t>(count), kDialogNames);
-    WriteListSchema(schema, out, written.size());
+    WriteListSchema(schema, rec, written.size());
     WriteListObjects(rec, written,
                      [&](size_t i)
                      {
@@ -1465,17 +1446,16 @@ HSaveError ReadDialogsHead(RecordInput &rec, RestoredData &r_data, uint32_t &sav
     return ReadListNames(rec, saved_count, static_cast<size_t>(game_count), kDialogNames);
 }
 
-HSaveError ReadDialogsBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/, RestoredData &r_data)
+HSaveError ReadDialogsBlock(RecordInput &rec, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+                            RestoredData &r_data)
 {
     Game &game = Game::Current();
     const GameDef &game_def = game.Def();
-    RecordSchema schema;
-    RecordInput rec(in, schema);
     uint32_t saved_count = 0;
     HSaveError err = ReadDialogsHead(rec, r_data, saved_count);
     if (!err)
         return err;
-    if (!schema.Read(in))
+    if (!rec.ReadSchema())
         return SchemaError();
     ReadListObjects(
         rec, saved_count, game.Dialogs.size(),
@@ -1488,11 +1468,9 @@ HSaveError ReadDialogsBlock(Stream *in, SaveRevision /*revision*/, const Preserv
     return rec.Ok() ? HSaveError::None() : RecordError(rec);
 }
 
-HSaveError PrescanDialogsBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+HSaveError PrescanDialogsBlock(RecordInput &rec, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
                                RestoredData &r_data)
 {
-    RecordSchema schema;
-    RecordInput rec(in, schema);
     uint32_t saved_count = 0;
     return ReadDialogsHead(rec, r_data, saved_count);
 }
@@ -1500,31 +1478,28 @@ HSaveError PrescanDialogsBlock(Stream *in, SaveRevision /*revision*/, const Pres
 using MouseCursorRecords = EntityRecords<MouseCursorDef>;
 constexpr auto kMouseCursorTypes = MouseCursorRecords::DescribeWith();
 
-void WriteMouseCursorsBlock(const RecordSchema &schema, Stream *out, const WriteContext &context)
+void WriteMouseCursorsBlock(const RecordSchema &schema, RecordOutput &rec, const WriteContext &context)
 {
     Game &game = Game::Current();
     const int count = game.Def().MouseCursorCount;
     const std::vector<size_t> written = ObjectsToWrite<MouseCursorRecords>(
         game.MouseCursors, static_cast<size_t>(count), BaselineList(context, &Game::MouseCursors));
-    RecordOutput rec(out);
     rec.WriteInt(count);
     WriteListNames(rec, static_cast<size_t>(count), kMouseCursorNames);
-    WriteListSchema(schema, out, written.size());
+    WriteListSchema(schema, rec, written.size());
     WriteListObjects(rec, written, [&](size_t i) { MouseCursorRecords::WriteSet(game.MouseCursors[i], schema, rec); });
 }
 
-HSaveError ReadMouseCursorsBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+HSaveError ReadMouseCursorsBlock(RecordInput &rec, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
                                  RestoredData &r_data)
 {
     Game &game = Game::Current();
-    RecordSchema schema;
-    RecordInput rec(in, schema);
     uint32_t saved_count = 0;
     HSaveError err = ReadListHead(rec, game.Def().MouseCursorCount, kMouseCursorNames, r_data,
                                   r_data.DataCounts.Cursors, saved_count);
     if (!err)
         return err;
-    if (!schema.Read(in))
+    if (!rec.ReadSchema())
         return SchemaError();
     ReadListObjects(
         rec, saved_count, game.MouseCursors.size(), [&](size_t i, const RecordType &type)
@@ -1532,11 +1507,9 @@ HSaveError ReadMouseCursorsBlock(Stream *in, SaveRevision /*revision*/, const Pr
     return rec.Ok() ? HSaveError::None() : RecordError(rec);
 }
 
-HSaveError PrescanMouseCursorsBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+HSaveError PrescanMouseCursorsBlock(RecordInput &rec, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
                                     RestoredData &r_data)
 {
-    RecordSchema schema;
-    RecordInput rec(in, schema);
     uint32_t saved_count = 0;
     return ReadListHead(rec, Game::Current().Def().MouseCursorCount, kMouseCursorNames, r_data,
                         r_data.DataCounts.Cursors, saved_count);
@@ -1545,13 +1518,12 @@ HSaveError PrescanMouseCursorsBlock(Stream *in, SaveRevision /*revision*/, const
 using ViewRecords = EntityRecords<ViewDef>;
 constexpr auto kViewTypes = ViewRecords::DescribeWith();
 
-void WriteViewsBlock(const RecordSchema &schema, Stream *out, const WriteContext &context)
+void WriteViewsBlock(const RecordSchema &schema, RecordOutput &rec, const WriteContext &context)
 {
     Game &game = Game::Current();
     const int count = game.Def().ViewCount;
     const std::vector<size_t> written =
         ObjectsToWrite<ViewRecords>(game.Views, static_cast<size_t>(count), BaselineList(context, &Game::Views));
-    RecordOutput rec(out);
     rec.WriteInt(count);
     for (int view = 0; view < count; ++view)
     {
@@ -1559,7 +1531,7 @@ void WriteViewsBlock(const RecordSchema &schema, Stream *out, const WriteContext
         for (int loop = 0; loop < game.Views[view].LoopCount; ++loop)
             rec.WriteInt(game.Views[view].Loops[loop].FrameCount);
     }
-    WriteListSchema(schema, out, written.size());
+    WriteListSchema(schema, rec, written.size());
     WriteListObjects(rec, written, [&](size_t i) { ViewRecords::WriteSet(game.Views[i], schema, rec); });
 }
 
@@ -1596,16 +1568,15 @@ HSaveError ReadViewCounts(RecordInput &rec, RestoredData &r_data, uint32_t &save
     return rec.Ok() ? HSaveError::None() : RecordError(rec);
 }
 
-HSaveError ReadViewsBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/, RestoredData &r_data)
+HSaveError ReadViewsBlock(RecordInput &rec, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+                          RestoredData &r_data)
 {
     Game &game = Game::Current();
-    RecordSchema schema;
-    RecordInput rec(in, schema);
     uint32_t saved_count = 0;
     HSaveError err = ReadViewCounts(rec, r_data, saved_count);
     if (!err)
         return err;
-    if (!schema.Read(in))
+    if (!rec.ReadSchema())
         return SchemaError();
     ReadListObjects(
         rec, saved_count, game.Views.size(),
@@ -1613,11 +1584,9 @@ HSaveError ReadViewsBlock(Stream *in, SaveRevision /*revision*/, const Preserved
     return rec.Ok() ? HSaveError::None() : RecordError(rec);
 }
 
-HSaveError PrescanViewsBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+HSaveError PrescanViewsBlock(RecordInput &rec, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
                              RestoredData &r_data)
 {
-    RecordSchema schema;
-    RecordInput rec(in, schema);
     uint32_t saved_count = 0;
     return ReadViewCounts(rec, r_data, saved_count);
 }
@@ -1645,13 +1614,12 @@ bool CheckSlotNumber(RecordInput &rec, int64_t number, const char *what)
 
 const DescribeFn kOverlayTypes[] = {&Describe<ScreenOverlayState>};
 
-void WriteOverlaysBlock(const RecordSchema &schema, Stream *out, const WriteContext & /*context*/)
+void WriteOverlaysBlock(const RecordSchema &schema, RecordOutput &rec, const WriteContext & /*context*/)
 {
     const auto &overlays = get_overlays();
-    RecordOutput rec(out);
     const size_t count = static_cast<size_t>(
         std::count_if(overlays.begin(), overlays.end(), [](const ScreenOverlay &over) { return over.GetID() >= 0; }));
-    WriteListSchema(schema, out, count);
+    WriteListSchema(schema, rec, count);
     rec.WriteCount(count);
     for (const ScreenOverlay &over : overlays)
     {
@@ -1664,13 +1632,11 @@ void WriteOverlaysBlock(const RecordSchema &schema, Stream *out, const WriteCont
 
 // Builds the overlays' list: each overlay at its ID, with the slots between them free; an overlay with an ID below 0 is
 // left out
-HSaveError ReadOverlaysBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+HSaveError ReadOverlaysBlock(RecordInput &rec, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
                              RestoredData & /*r_data*/)
 {
-    RecordSchema schema;
-    if (!schema.Read(in))
+    if (!rec.ReadSchema())
         return SchemaError();
-    RecordInput rec(in, schema);
     std::vector<ScreenOverlay> overs;
     std::vector<bool> used_ids;
     const uint64_t count = rec.ReadCount();
@@ -1697,13 +1663,12 @@ HSaveError ReadOverlaysBlock(Stream *in, SaveRevision /*revision*/, const Preser
 
 const DescribeFn kAnimatedOverlayTypes[] = {&Describe<AnimatedOverlayState>};
 
-void WriteAnimatedOverlaysBlock(const RecordSchema &schema, Stream *out, const WriteContext & /*context*/)
+void WriteAnimatedOverlaysBlock(const RecordSchema &schema, RecordOutput &rec, const WriteContext & /*context*/)
 {
     const std::vector<AnimatedOverlay> &animations = GetAnimatedOverlays();
-    RecordOutput rec(out);
     const size_t count = static_cast<size_t>(std::count_if(
         animations.begin(), animations.end(), [](const AnimatedOverlay &anim) { return anim.GetOverID() >= 0; }));
-    WriteListSchema(schema, out, count);
+    WriteListSchema(schema, rec, count);
     rec.WriteCount(count);
     for (const AnimatedOverlay &anim : animations)
     {
@@ -1715,13 +1680,11 @@ void WriteAnimatedOverlaysBlock(const RecordSchema &schema, Stream *out, const W
 }
 
 // Adds each animation (AddAnimatedOverlay); one of an overlay ID below 0 is left out
-HSaveError ReadAnimatedOverlaysBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+HSaveError ReadAnimatedOverlaysBlock(RecordInput &rec, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
                                      RestoredData & /*r_data*/)
 {
-    RecordSchema schema;
-    if (!schema.Read(in))
+    if (!rec.ReadSchema())
         return SchemaError();
-    RecordInput rec(in, schema);
     const uint64_t count = rec.ReadCount();
     for (uint64_t i = 0; i < count && rec.Ok(); ++i)
     {
@@ -1779,7 +1742,7 @@ void ReadRoomState(RecordInput &rec, RoomState &state)
 
 const DescribeFn kRoomStatesTypes[] = {&Describe<SavedRoomNames>, &Describe<RoomState>};
 
-void WriteRoomStatesBlock(const RecordSchema &schema, Stream *out, const WriteContext & /*context*/)
+void WriteRoomStatesBlock(const RecordSchema &schema, RecordOutput &rec, const WriteContext & /*context*/)
 {
     // the rooms the player has been in
     std::vector<int> visited;
@@ -1789,8 +1752,7 @@ void WriteRoomStatesBlock(const RecordSchema &schema, Stream *out, const WriteCo
         if (state && state->IsVisited)
             visited.push_back(i);
     }
-    RecordOutput rec(out);
-    WriteListSchema(schema, out, visited.size());
+    WriteListSchema(schema, rec, visited.size());
     rec.WriteCount(visited.size());
     for (int i : visited)
     {
@@ -1800,13 +1762,11 @@ void WriteRoomStatesBlock(const RecordSchema &schema, Stream *out, const WriteCo
 }
 
 // Each state goes to its room number, and starts as a new state whatever the game held for that room
-HSaveError ReadRoomStatesBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+HSaveError ReadRoomStatesBlock(RecordInput &rec, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
                                RestoredData & /*r_data*/)
 {
-    RecordSchema schema;
-    if (!schema.Read(in))
+    if (!rec.ReadSchema())
         return SchemaError();
-    RecordInput rec(in, schema);
     const uint64_t count = rec.ReadCount();
     for (uint64_t i = 0; i < count && rec.Ok(); ++i)
     {
@@ -1828,25 +1788,31 @@ const DescribeFn kLoadedRoomTypes[] = {&Describe<SavedLoadedRoomAreas>, &Describ
                                        &Describe<RoomState>};
 
 // Writes the images of the loaded room that the game changed, of a list of count: the count, then each image as a flag,
-// 1 if it is changed, and the bitmap if it is
+// 1 if it is changed, and the bitmap if it is (WriteBitmap writes to a stream: through a buffer of its own)
 template <typename ImageFn>
-void WriteChangedImages(RecordOutput &rec, Stream *out, size_t count, const std::vector<bool> &changed, ImageFn image)
+void WriteChangedImages(RecordOutput &rec, size_t count, const std::vector<bool> &changed, ImageFn image)
 {
     rec.WriteCount(count);
+    std::vector<uint8_t> bitmap;
     for (size_t i = 0; i < count; ++i)
     {
         const bool is_changed = i < changed.size() && changed[i];
         rec.WriteInt(is_changed ? 1 : 0);
-        if (is_changed)
-            WriteBitmap(image(i), out, false /* not compressed: the block is */);
+        if (!is_changed)
+            continue;
+        bitmap.clear();
+        {
+            Stream out(std::make_unique<VectorStream>(bitmap, kStream_Write));
+            WriteBitmap(image(i), &out, false /* not compressed: the block is */);
+        }
+        rec.WriteRaw(bitmap.data(), bitmap.size());
     }
 }
 
-void WriteLoadedRoomBlock(const RecordSchema &schema, Stream *out, const WriteContext & /*context*/)
+void WriteLoadedRoomBlock(const RecordSchema &schema, RecordOutput &rec, const WriteContext & /*context*/)
 {
     const Game &game = Game::Current();
     const Room &room = Room::Current();
-    RecordOutput rec(out);
     rec.WriteInt(game.DisplayedRoom);
     if (game.DisplayedRoom < 0)
         return;
@@ -1857,11 +1823,11 @@ void WriteLoadedRoomBlock(const RecordSchema &schema, Stream *out, const WriteCo
     if (!holds_temp_state)
         Describe<SavedLoadedRoomAreas>(areas_schema);
     const RecordSchema &written_schema = holds_temp_state ? schema : areas_schema;
-    written_schema.Write(out);
-    WriteChangedImages(rec, out, room.BgImages.size(), room.BgModified,
+    rec.WriteSchema(written_schema);
+    WriteChangedImages(rec, room.BgImages.size(), room.BgModified,
                        [&room](size_t i) { return room.BgImages[i].get(); });
     const std::vector<bool> masks_changed(std::begin(room.MaskModified), std::end(room.MaskModified));
-    WriteChangedImages(rec, out, kNumRoomAreaTypes, masks_changed,
+    WriteChangedImages(rec, kNumRoomAreaTypes, masks_changed,
                        [&room](size_t i) { return room.GetMask(static_cast<RoomAreaMask>(i)); });
     SavedLoadedRoomAreas areas;
     for (int i = 0; i < MAX_ROOM_REGIONS; ++i)
@@ -1882,32 +1848,34 @@ void WriteLoadedRoomBlock(const RecordSchema &schema, Stream *out, const WriteCo
 }
 
 // Reads a bitmap that WriteBitmap wrote, not compressed, within what the block holds: the size that its header states is
-// checked against what the stream has left before the bitmap is made (ReadBitmap makes it of the size it reads). Null,
+// checked against what the block has left before the bitmap is made (ReadBitmap makes it of the size it reads). Null,
 // with the read failed, if it does not fit or cannot be made.
-std::unique_ptr<Bitmap> ReadBlockBitmap(Stream *in, RecordInput &rec)
+std::unique_ptr<Bitmap> ReadBlockBitmap(RecordInput &rec)
 {
-    const soff_t header_pos = in->GetPosition();
-    const soff_t header_size = 3 * sizeof(int32_t);
-    if (in->GetLength() - header_pos < header_size)
+    const size_t header_size = 3 * sizeof(int32_t);
+    if (rec.Remaining() < header_size)
     {
         rec.Fail("a bitmap past the block's end");
         return nullptr;
     }
-    const int32_t width = in->ReadInt32();
-    const int32_t height = in->ReadInt32();
-    const int32_t color_depth = in->ReadInt32();
+    const uint8_t *header = rec.ReadRaw(header_size);
+    const int32_t width = Memory::ReadInt32LE(header);
+    const int32_t height = Memory::ReadInt32LE(header + sizeof(int32_t));
+    const int32_t color_depth = Memory::ReadInt32LE(header + 2 * sizeof(int32_t));
     const bool known_depth =
         color_depth == 8 || color_depth == 15 || color_depth == 16 || color_depth == 24 || color_depth == 32;
     const int64_t pixel_size =
         static_cast<int64_t>(width) * static_cast<int64_t>(height) * ((static_cast<int64_t>(color_depth) + 7) / 8);
-    if (width <= 0 || height <= 0 || !known_depth || pixel_size > in->GetLength() - in->GetPosition())
+    if (width <= 0 || height <= 0 || !known_depth || static_cast<uint64_t>(pixel_size) > rec.Remaining())
     {
-        rec.Fail(String::FromFormat("a bitmap of %dx%dx%d, %jd bytes left", width, height, color_depth,
-                                    static_cast<intmax_t>(in->GetLength() - in->GetPosition())));
+        rec.Fail(
+            String::FromFormat("a bitmap of %dx%dx%d, %zu bytes left", width, height, color_depth, rec.Remaining()));
         return nullptr;
     }
-    in->Seek(header_pos, kSeekBegin);
-    std::unique_ptr<Bitmap> bitmap(ReadBitmap(in, false /* not compressed: the block is */));
+    // the header and the pixels follow each other in the block's data
+    rec.ReadRaw(static_cast<size_t>(pixel_size));
+    Stream in(std::make_unique<MemoryStream>(header, header_size + static_cast<size_t>(pixel_size)));
+    std::unique_ptr<Bitmap> bitmap(ReadBitmap(&in, false /* not compressed: the block is */));
     if (!bitmap)
         rec.Fail(String::FromFormat("a bitmap of %dx%dx%d that cannot be made", width, height, color_depth));
     return bitmap;
@@ -1916,7 +1884,7 @@ std::unique_ptr<Bitmap> ReadBlockBitmap(Stream *in, RecordInput &rec)
 // Reads the images that WriteChangedImages wrote: give(index, bitmap) takes each changed one; a list longer than
 // max_count is an error
 template <typename GiveFn>
-void ReadChangedImages(RecordInput &rec, Stream *in, size_t max_count, GiveFn give)
+void ReadChangedImages(RecordInput &rec, size_t max_count, GiveFn give)
 {
     const uint64_t count = rec.ReadCount();
     if (rec.Ok() && count > max_count)
@@ -1926,7 +1894,7 @@ void ReadChangedImages(RecordInput &rec, Stream *in, size_t max_count, GiveFn gi
     {
         if (rec.ReadInt() == 0 || !rec.Ok())
             continue;
-        std::unique_ptr<Bitmap> bitmap = ReadBlockBitmap(in, rec);
+        std::unique_ptr<Bitmap> bitmap = ReadBlockBitmap(rec);
         if (bitmap)
             give(static_cast<size_t>(i), std::move(bitmap));
     }
@@ -1934,11 +1902,9 @@ void ReadChangedImages(RecordInput &rec, Stream *in, size_t max_count, GiveFn gi
 
 // Gives RestoredData the room number, the changed images, the regions'
 // and walkable areas' values; the temporary room's state goes to the room (Room::TempState), as a new state
-HSaveError ReadLoadedRoomBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+HSaveError ReadLoadedRoomBlock(RecordInput &rec, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
                                RestoredData &r_data)
 {
-    RecordSchema schema;
-    RecordInput rec(in, schema);
     const int64_t room_number = rec.ReadInt();
     if (rec.Ok() && (room_number < INT32_MIN || room_number > INT32_MAX))
         rec.Fail(String::FromFormat("a room number of %lld", static_cast<long long>(room_number)));
@@ -1948,18 +1914,18 @@ HSaveError ReadLoadedRoomBlock(Stream *in, SaveRevision /*revision*/, const Pres
     r_data.DataCounts.Room = r_data.Room;
     if (r_data.Room < 0)
         return HSaveError::None();
-    if (!schema.Read(in))
+    if (!rec.ReadSchema())
         return SchemaError();
     // the backgrounds: as many as the saved room had, no more than a room has (MAX_ROOM_BGFRAMES); the list made as long
     // as the last changed one needs
-    ReadChangedImages(rec, in, MAX_ROOM_BGFRAMES,
+    ReadChangedImages(rec, MAX_ROOM_BGFRAMES,
                       [&r_data](size_t i, std::unique_ptr<Bitmap> bitmap)
                       {
                           if (i >= r_data.RoomBkgScene.size())
                               r_data.RoomBkgScene.resize(i + 1);
                           r_data.RoomBkgScene[i] = std::move(bitmap);
                       });
-    ReadChangedImages(rec, in, kNumRoomAreaTypes,
+    ReadChangedImages(rec, kNumRoomAreaTypes,
                       [&r_data](size_t i, std::unique_ptr<Bitmap> bitmap) { r_data.RoomMask[i] = std::move(bitmap); });
     SavedLoadedRoomAreas areas;
     ReadRecordSet(rec, [&](const RecordType &type) { return ReadIfType(areas, rec, type); });
@@ -1981,11 +1947,9 @@ HSaveError ReadLoadedRoomBlock(Stream *in, SaveRevision /*revision*/, const Pres
 }
 
 // The room the save was made in, which a script reads from RestoredSaveInfo
-HSaveError PrescanLoadedRoomBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+HSaveError PrescanLoadedRoomBlock(RecordInput &rec, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
                                   RestoredData &r_data)
 {
-    RecordSchema schema;
-    RecordInput rec(in, schema);
     const int64_t room_number = rec.ReadInt();
     if (!rec.Ok())
         return RecordError(rec);
@@ -1995,7 +1959,7 @@ HSaveError PrescanLoadedRoomBlock(Stream *in, SaveRevision /*revision*/, const P
 
 const DescribeFn kMoveListTypes[] = {&Describe<MoveList>};
 
-void WriteMoveListsBlock(const RecordSchema &schema, Stream *out, const WriteContext & /*context*/)
+void WriteMoveListsBlock(const RecordSchema &schema, RecordOutput &rec, const WriteContext & /*context*/)
 {
     const std::vector<MoveList> &lists = Game::Current().MoveLists.Lists;
     std::vector<size_t> written;
@@ -2004,9 +1968,8 @@ void WriteMoveListsBlock(const RecordSchema &schema, Stream *out, const WriteCon
         if (!lists[i].IsEmpty())
             written.push_back(i);
     }
-    RecordOutput rec(out);
     rec.WriteInt(static_cast<int64_t>(lists.size()));
-    WriteListSchema(schema, out, written.size());
+    WriteListSchema(schema, rec, written.size());
     WriteListObjects(rec, written,
                      [&](size_t i)
                      {
@@ -2017,15 +1980,13 @@ void WriteMoveListsBlock(const RecordSchema &schema, Stream *out, const WriteCon
 
 // Leaves the game's move lists as the save has them: the list of the saved length, each list at its index (MoveState::kNoMoveList is no list's) and the others empty; then the empty slots
 // above kNoMoveList are the free ones that add_movelist takes again, in the order of their indices (restore_movelists)
-HSaveError ReadMoveListsBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+HSaveError ReadMoveListsBlock(RecordInput &rec, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
                               RestoredData & /*r_data*/)
 {
-    RecordSchema schema;
-    RecordInput rec(in, schema);
     const int64_t length = rec.ReadInt();
     if (!CheckSlotNumber(rec, length, "a list of move lists of a length"))
         return RecordError(rec);
-    if (!schema.Read(in))
+    if (!rec.ReadSchema())
         return SchemaError();
     std::vector<MoveList> lists(static_cast<size_t>(length));
     const uint64_t count = rec.ReadCount();
@@ -2742,7 +2703,9 @@ HSaveError PrescanGUI(Stream *in, soff_t /*data_size*/, const PreservedParams & 
 //
 //-----------------------------------------------------------------------------
 
-using BlockReadFn = HSaveError (*)(Stream *in, SaveRevision revision, const PreservedParams &pp, RestoredData &r_data);
+// The reader of a block of records: the block's data, from which it reads its schema at its place in the layout
+using BlockReadFn = HSaveError (*)(RecordInput &rec, SaveRevision revision, const PreservedParams &pp,
+                                   RestoredData &r_data);
 // The reader of a block of bytes: the data of data_size bytes (as ReadFramedData gives it), read into the current game
 // and r_data
 using ByteBlockReadFn = HSaveError (*)(Stream *in, soff_t data_size, const PreservedParams &pp, RestoredData &r_data);
@@ -2759,9 +2722,8 @@ struct BlockHandler
     // Whether it holds an entity list, whose objects equal to the baseline's the writer leaves out (EntityRecords)
     bool HoldsEntityList;
     // Writes the block's data: its schema (given, as Types describe it) at its place in the layout, and its values
-    void (*Write)(const RecordSchema &schema, Stream *out, const WriteContext &context);
-    // Read the block's data, which the stream holds whole (a VectorStream); Prescan is null for a block that a prescan
-    // reads past
+    void (*Write)(const RecordSchema &schema, RecordOutput &rec, const WriteContext &context);
+    // Read the block's data, which the reader holds whole; Prescan is null for a block that a prescan reads past
     BlockReadFn Read;
     BlockReadFn Prescan;
     // A block of bytes: its writer; its reader and prescan (null for a block that a prescan reads past), given the data
@@ -2839,14 +2801,19 @@ void DescribeBlock(const BlockHandler &handler, RecordSchema &schema)
         handler.Types[i](schema);
 }
 
-// Writes a block's data: a block of records by its schema and its writer, a block of bytes by its writer of bytes
+// Writes a block's data: a block of records by its schema and its writer, into memory, then to the stream in one write;
+// a block of bytes by its writer of bytes
 HSaveError WriteBlockData(Stream *out, const BlockHandler &handler, const WriteContext &context)
 {
     if (handler.TypeCount > 0)
     {
         RecordSchema schema;
         DescribeBlock(handler, schema);
-        handler.Write(schema, out, context);
+        std::vector<uint8_t> data;
+        RecordOutput rec(data);
+        handler.Write(schema, rec, context);
+        if (out->Write(data.data(), data.size()) != data.size())
+            return new SavegameError(kSvgErr_ComponentSerialization, "The block's data could not be written.");
         return HSaveError::None();
     }
     if (!handler.WriteBytes)
@@ -2906,8 +2873,8 @@ struct BlockInfo
     uint32_t UncompressedDataSize = 0u;
 };
 
-// Reads a block of records: its data whole into memory, given to read as a VectorStream; the data that read leaves is an
-// error, but for a prescan, which reads what it needs
+// Reads a block of records: its data whole into memory in one read, which read parses (RecordInput); the data that read
+// leaves is an error, but for a prescan, which reads what it needs
 HSaveError ReadRecordsBlock(Stream *in, const BlockInfo &info, BlockReadFn read, bool prescan, SaveRevision revision,
                             const PreservedParams &pp, RestoredData &r_data)
 {
@@ -2918,11 +2885,11 @@ HSaveError ReadRecordsBlock(Stream *in, const BlockInfo &info, BlockReadFn read,
             std::vector<uint8_t> bytes(static_cast<size_t>(size));
             if (!bytes.empty() && data->Read(bytes.data(), bytes.size()) != bytes.size())
                 return new SavegameError(kSvgErr_InconsistentData, "The block's data end early.");
-            Stream block(std::make_unique<VectorStream>(bytes));
-            HSaveError err = read(&block, revision, pp, r_data);
-            if (err && !prescan && block.GetPosition() != block.GetLength())
-                err = new SavegameError(kSvgErr_InconsistentData, "%jd bytes of the block's data were not read.",
-                                        static_cast<intmax_t>(block.GetLength() - block.GetPosition()));
+            RecordInput rec(bytes);
+            HSaveError err = read(rec, revision, pp, r_data);
+            if (err && !prescan && rec.Remaining() != 0)
+                err = new SavegameError(kSvgErr_InconsistentData, "%zu bytes of the block's data were not read.",
+                                        rec.Remaining());
             return err;
         });
 }

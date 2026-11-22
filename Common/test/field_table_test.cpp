@@ -34,8 +34,6 @@
 #include "util/field_record.h"
 #include "util/field_table.h"
 #include "util/geometry.h"
-#include "util/memorystream.h"
-#include "util/stream.h"
 #include "util/string.h"
 #include "util/string_types.h"
 
@@ -449,7 +447,7 @@ struct PairsV2
     static FieldTable<PairsV2> Fields();
 };
 
-// A list of numbers, for a count that the stream cannot hold
+// A list of numbers, for a count that the data cannot hold
 struct Tally
 {
     std::vector<int> Counts;
@@ -537,26 +535,21 @@ template <typename T>
 std::vector<uint8_t> WriteBlock(const T &object)
 {
     std::vector<uint8_t> bytes;
-    {
-        Stream out(std::make_unique<VectorStream>(bytes, kStream_Write));
-        RecordSchema schema;
-        AddRecordType<T>(schema);
-        schema.Write(&out);
-        RecordOutput record(&out);
-        WriteRecord(object, record);
-    }
+    RecordOutput record(bytes);
+    RecordSchema schema;
+    AddRecordType<T>(schema);
+    record.WriteSchema(schema);
+    WriteRecord(object, record);
     return bytes;
 }
 
 // Reads a block of a save into an object, by the saved type of the name of T's table. Returns the reader's error, empty
 // if there is none, and adds a line per length note to notes ("Strips: 3 saved, 2 here").
 template <typename T>
-std::string ReadFromStream(Stream &in, T &object, std::string *notes = nullptr)
+std::string ReadFromInput(RecordInput &record, T &object, std::string *notes = nullptr)
 {
-    RecordSchema schema;
-    if (!schema.Read(&in))
+    if (!record.ReadSchema())
         return "the schema does not read";
-    RecordInput record(&in, schema);
     if (const RecordType *type = record.FindType(T::Fields().Name))
         ReadRecord(object, record, *type);
     for (const RecordInput::LengthNote &note : record.LengthNotes())
@@ -572,8 +565,8 @@ std::string ReadFromStream(Stream &in, T &object, std::string *notes = nullptr)
 template <typename T>
 std::string ReadBlock(const std::vector<uint8_t> &bytes, T &object, std::string *notes = nullptr)
 {
-    Stream in(std::make_unique<VectorStream>(bytes));
-    return ReadFromStream(in, object, notes);
+    RecordInput record(bytes);
+    return ReadFromInput(record, object, notes);
 }
 
 // The bytes of a value alone, written by its operations
@@ -581,11 +574,8 @@ template <typename V>
 std::vector<uint8_t> ValueBytes(const V &value)
 {
     std::vector<uint8_t> bytes;
-    {
-        Stream out(std::make_unique<VectorStream>(bytes, kStream_Write));
-        RecordOutput record(&out);
-        FieldValue<V>::Write(value, record);
-    }
+    RecordOutput record(bytes);
+    FieldValue<V>::Write(value, record);
     return bytes;
 }
 
@@ -1312,9 +1302,9 @@ TEST(FieldRecord, MapsAndSetsAreStoredInTheOrderOfTheirKeys)
     EXPECT_EQ(10, bytes[2]); // its value, 5
 }
 
-// A stream cut anywhere, in the schema or in the record, is an error and never a crash; a count larger than what the
-// stream holds is an error before anything is allocated for it
-TEST(FieldRecord, ATruncatedStreamIsAnError)
+// A block cut anywhere, in the schema or in the record, is an error and never a crash; a count larger than what the
+// data hold is an error before anything is allocated for it
+TEST(FieldRecord, ATruncatedBlockIsAnError)
 {
     Stored saved = MakeStored();
     AlterFields(saved);
@@ -1330,16 +1320,15 @@ TEST(FieldRecord, ATruncatedStreamIsAnError)
 
     std::vector<uint8_t> huge;
     {
-        Stream out(std::make_unique<VectorStream>(huge, kStream_Write));
+        RecordOutput record(huge);
         RecordSchema schema;
         AddRecordType<Tally>(schema);
-        schema.Write(&out);
-        RecordOutput record(&out);
+        record.WriteSchema(schema);
         record.WriteCount(uint64_t(1) << 40);
         record.WriteInt(1);
     }
     Tally tally;
-    EXPECT_EQ("Counts: a count of 1099511627776, more than the stream holds", ReadBlock(huge, tally));
+    EXPECT_EQ("Counts: a count of 1099511627776, more than the data hold", ReadBlock(huge, tally));
     EXPECT_TRUE(tally.Counts.empty());
 }
 
@@ -1370,15 +1359,12 @@ TEST(FieldRecord, SchemaPrintsItsTypes)
     EXPECT_EQ(expected, schema.Print().GetCStr());
 
     std::vector<uint8_t> bytes;
-    {
-        Stream out(std::make_unique<VectorStream>(bytes, kStream_Write));
-        schema.Write(&out);
-    }
-    Stream in(std::make_unique<VectorStream>(bytes));
-    RecordSchema read;
-    ASSERT_TRUE(read.Read(&in));
-    EXPECT_EQ(expected, read.Print().GetCStr());
-    EXPECT_TRUE(in.EOS());
+    RecordOutput out(bytes);
+    out.WriteSchema(schema);
+    RecordInput in(bytes);
+    ASSERT_TRUE(in.ReadSchema());
+    EXPECT_EQ(expected, in.GetSchema().Print().GetCStr());
+    EXPECT_EQ(0u, in.Remaining());
 }
 
 // Two objects have equal saved fields exactly when their records are the same bytes
@@ -1444,30 +1430,30 @@ TEST(FieldRecord, APartOfARecordIsReadAsTheWhole)
 
     std::vector<uint8_t> bytes;
     {
-        Stream out(std::make_unique<VectorStream>(bytes, kStream_Write));
+        RecordOutput record(bytes);
         RecordSchema whole;
         AddRecordType<ItemV2>(whole);
-        whole.Write(&out);
-        RecordOutput record(&out);
+        record.WriteSchema(whole);
         WriteRecord(item, record);
 
         RecordSchema part;
         const RecordType &type = AddRecordTypePart<ItemV2>(part, count_and_kept);
         EXPECT_EQ(2u, type.Fields.size());
-        part.Write(&out);
+        record.WriteSchema(part);
         WriteRecord(item, record, type);
     }
 
-    Stream in(std::make_unique<VectorStream>(bytes));
+    // one reader, which reads the second schema in place of the first
+    RecordInput in(bytes);
     ItemV2 read_whole;
-    EXPECT_EQ("", ReadFromStream(in, read_whole));
+    EXPECT_EQ("", ReadFromInput(in, read_whole));
     EXPECT_EQ("", Lines(DiffFields(item, read_whole)));
 
     ItemV2 read_part;
     AlterFields(read_part);
     const ItemV2 altered = read_part;
-    EXPECT_EQ("", ReadFromStream(in, read_part));
-    EXPECT_TRUE(in.EOS());
+    EXPECT_EQ("", ReadFromInput(in, read_part));
+    EXPECT_EQ(0u, in.Remaining());
     EXPECT_EQ(3, read_part.Count);
     EXPECT_EQ(6, read_part.Kept);
     EXPECT_EQ(altered.Label, read_part.Label);

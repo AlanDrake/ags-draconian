@@ -420,11 +420,8 @@ std::vector<uint8_t> PropertyMapBytes(const StringIMap &map)
 std::vector<uint8_t> PropertyRecordBytes(const StringIMap &map)
 {
     std::vector<uint8_t> bytes;
-    {
-        Stream out(std::make_unique<VectorStream>(bytes, kStream_Write));
-        RecordOutput rec(&out);
-        FieldValue<StringIMap>::Write(map, rec);
-    }
+    RecordOutput rec(bytes);
+    FieldValue<StringIMap>::Write(map, rec);
     return bytes;
 }
 
@@ -5259,9 +5256,8 @@ bool HoldsListNames(const std::string &block)
 
 // Reads what an entity list of a block holds before its schema: the list's length, the views' loop and frame counts or
 // the dialogs' option counts, the script names of the four lists of HoldsListNames (into names, if given). Returns the
-// length; the stream is left at the schema, the names' place between names_at and that.
-int64_t ReadSavedListHead(Stream &in, RecordInput &rec, const std::string &block, std::vector<std::string> *names,
-                          soff_t &names_at)
+// length; the reader is left at the schema, the names' place between names_at and that.
+int64_t ReadSavedListHead(RecordInput &rec, const std::string &block, std::vector<std::string> *names, size_t &names_at)
 {
     const int64_t length = rec.ReadInt();
     for (int64_t i = 0; i < length && rec.Ok() && (block == "Views" || block == "Dialogs"); ++i)
@@ -5270,7 +5266,7 @@ int64_t ReadSavedListHead(Stream &in, RecordInput &rec, const std::string &block
         for (int64_t loop = 0; loop < count && rec.Ok() && block == "Views"; ++loop)
             rec.ReadInt(); // a loop's frames
     }
-    names_at = in.GetPosition();
+    names_at = rec.GetPosition();
     for (int64_t i = 0; i < length && rec.Ok() && HoldsListNames(block); ++i)
     {
         const String name = rec.ReadString();
@@ -5292,13 +5288,12 @@ std::map<size_t, std::vector<std::string>> SavedListObjects(const std::vector<ui
     const std::vector<uint8_t> data = BlockData(save, block);
     if (data.empty())
         return objects;
-    Stream in(std::make_unique<VectorStream>(data));
-    RecordSchema schema;
-    RecordInput rec(&in, schema);
-    soff_t names_at = 0;
-    ReadSavedListHead(in, rec, block, names, names_at);
-    if (!rec.Ok() || !schema.Read(&in))
+    RecordInput rec(data);
+    size_t names_at = 0;
+    ReadSavedListHead(rec, block, names, names_at);
+    if (!rec.Ok() || !rec.ReadSchema())
         return objects;
+    const RecordSchema &schema = rec.GetSchema();
     const uint64_t count = rec.ReadCount();
     for (uint64_t i = 0; i < count && rec.Ok(); ++i)
     {

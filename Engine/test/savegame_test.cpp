@@ -214,19 +214,16 @@ std::vector<uint8_t> CharactersBlockData(int64_t length, const RecordSchema &sch
                                          const std::function<void(RecordOutput &, size_t)> &write_set)
 {
     std::vector<uint8_t> data;
+    RecordOutput rec(data);
+    rec.WriteInt(length);
+    for (int64_t i = 0; i < length; ++i)
+        rec.WriteString(CharacterScriptName(static_cast<size_t>(i)));
+    rec.WriteSchema(schema);
+    rec.WriteCount(indices.size());
+    for (size_t index : indices)
     {
-        Stream out(std::make_unique<VectorStream>(data, kStream_Write));
-        RecordOutput rec(&out);
-        rec.WriteInt(length);
-        for (int64_t i = 0; i < length; ++i)
-            rec.WriteString(CharacterScriptName(static_cast<size_t>(i)));
-        schema.Write(&out);
-        rec.WriteCount(indices.size());
-        for (size_t index : indices)
-        {
-            rec.WriteInt(static_cast<int64_t>(index));
-            write_set(rec, index);
-        }
+        rec.WriteInt(static_cast<int64_t>(index));
+        write_set(rec, index);
     }
     return data;
 }
@@ -842,18 +839,16 @@ TEST(Savegame, ListNamesThatRunPastTheBlockAreRefused)
     TestCharacters characters(2);
     std::vector<uint8_t> truncated;
     {
-        Stream out(std::make_unique<VectorStream>(truncated, kStream_Write));
-        RecordOutput rec(&out);
+        RecordOutput rec(truncated);
         rec.WriteInt(2);
         rec.WriteString(CharacterScriptName(0)); // the second name is missing, and all that follows it
     }
     std::vector<uint8_t> too_long;
     {
-        Stream out(std::make_unique<VectorStream>(too_long, kStream_Write));
-        RecordOutput rec(&out);
+        RecordOutput rec(too_long);
         rec.WriteInt(2);
         rec.WriteCount(1000); // a name of 1000 bytes, of which the block holds three
-        out.Write("abc", 3);
+        rec.WriteRaw("abc", 3);
     }
     for (const std::vector<uint8_t> *data : {&truncated, &too_long})
     {

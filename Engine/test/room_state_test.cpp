@@ -1649,23 +1649,20 @@ std::string RecordRoundTrip(const T &saved, T &read)
 {
     std::vector<uint8_t> bytes;
     {
-        Stream out(std::make_unique<VectorStream>(bytes, kStream_Write));
+        RecordOutput out(bytes);
         RecordSchema schema;
         AddRecordType<T>(schema);
-        schema.Write(&out);
-        RecordOutput record(&out);
-        WriteRecord(saved, record);
+        out.WriteSchema(schema);
+        WriteRecord(saved, out);
     }
-    Stream in(std::make_unique<VectorStream>(bytes));
-    RecordSchema schema;
-    if (!schema.Read(&in))
+    RecordInput record(bytes);
+    if (!record.ReadSchema())
         return "the schema does not read";
-    RecordInput record(&in, schema);
     const RecordType *type = record.FindType(T::Fields().Name);
     if (!type)
         return "the schema has no record type of the table's name";
     ReadRecord(read, record, *type);
-    if (record.Ok() && !in.EOS())
+    if (record.Ok() && record.Remaining() != 0)
         return "the read did not take the whole record";
     return record.Error().GetCStr();
 }
