@@ -343,6 +343,14 @@ folders.
   *Done when:* CI confirms a push that changes a few files in under 10 minutes. The first push measured
   12 min 15 s on a fast runner, the usual one gives about 13 (LOG.md 2.9, 2026-11-09); with LTO and the
   game where they are, the 10 minutes need another saving or a new target.
+  **2.9f** the time of the work itself (2026-11-22; LOG.md "2.9f"): `prepush.py` runs its
+  checks first and stops on a failure there, `--quick` leaves the second compilers for the run before a push,
+  `--rerun-failed`, the `msbuild` stage builds the solutions that the paths need; the CMake option `AGS_IPO`
+  (ON) lets the tree of the work link without whole-program optimisation (one file and its test program: 115 s
+  to 4 s); `ags_register_tests` asks a test program for its tests when `ctest` runs, where `gtest_add_tests`
+  searched the sources at every configure (108 s to 3.4 s). The verification builds keep LTO
+  (2.9e). Open, the user's to decide: the same option for `prepush.py`'s own `build` tree, whose links are
+  most of its 225 s median.
 - [ ] **2.10 Compile time as a metric, then the cost per file** (2026-11-15, RUNTIME-SPLIT.md 9). A first
   reading of the ninja log of a full MSVC MinSizeRel build: a file of `Engine/game` costs about 2.4 s plus
   1.3 ms per line (no precompiled header, no unity build), so the 46 small files of `script_api/` take 122 s of

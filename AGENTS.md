@@ -343,17 +343,40 @@ where the script's contract differs from the signature). The tools that did the 
 
 ## Verify before you report done
 
-`python Script/prepush.py --auto` before a push runs the stages that the changed files need, by the
+**Run what the change needs, when it needs it** (PLAN.md 2.9f, 2026-11-22: of 252 `prepush.py` runs in three
+weeks, 155 found nothing, in 14 of 34 hours; a 5 s compile was followed by 110 s of links):
+
+| When | What | Not |
+|---|---|---|
+| while editing, once per batch of edits | the one program the change needs, in a tree configured with `-DAGS_IPO=OFF` (locally `.tidy/dev`: `.compare/helpers/build_dev.py engine_full_test`), then its tests by name (`ctest --test-dir .tidy/dev -R <pattern>`) | no build of every target, no `prepush.py`, no WSL; an agent of a parallel batch stops here |
+| a step is finished | `python Script/prepush.py --auto --quick`: the checks, the MSVC build and `ctest`, the header check | not the second compilers; a stage they keep is named in the plan it prints |
+| after a failure is fixed | `python Script/prepush.py --rerun-failed` | not the stages that passed |
+| before a push, or when a task's commits are reported done | `python Script/prepush.py --auto`, once | not after every step; `sanitizers` only when asked or at the very end |
+
+`python Script/prepush.py --auto` runs the stages that the changed files need, by the
 `AUTO_RULES` table in the script (the editor's C# code: `msbuild` alone; the tools and the compiler: all
 but `emscripten`; Common, Engine, Plugins: every stage; an unknown path: every stage), and lists the
 changed files that no stage verifies (workflows, packaging, most scripts). `--dry-run` shows the choice.
+Its `msbuild` stage builds the solutions the paths need (`MSBUILD_RULES`: an engine file the Tests and Engine
+solutions, the editor's code the Tools and the editor's; Common, a project file or the script API header all).
+`--quick` leaves out `libcxx`, `emscripten`, `linux` and `msbuild`, which compile with another compiler or
+build system what `build` has compiled, except where nothing else builds the code: the editor's code keeps
+`msbuild`, and a change inside a platform `#if` or in a platform directory other than `windows` keeps
+`emscripten` (its Clang compiles the non-Windows branches and syntax-checks the Linux ones, without WSL).
+The stages that build nothing run first (`format`, `helpers`, `layers`, `buildlists`, `tidy`), and a failure
+there stops the run before the builds (`--keep-going`). `AGS_IPO` is ON in every build that verifies or is
+given to users (the user, 2026-11-07: LTO stays in the verification builds); only a tree for the work itself
+turns it off, and nothing is measured or compared in such a tree. A googletest program's tests are registered
+with `ags_register_tests(<target>)` (root `CMakeLists.txt`; upstream calls `gtest_add_tests`, which searched the
+test sources at every configure, 100 of its 108 s): the program lists them when `ctest` runs, so a test exists
+for `ctest` once its program is built.
 Without `--auto` every stage runs, which a repository-wide change needs (`--list`, `--only`, `--skip`,
 `--base`, `--emsdk <dir>`): `format`, `helpers` (`Script/check_helpers.py` on the changed lines: functions
 named like a shared helper, comments citing an Editor member that is not there), `layers`
 (`Script/check_layers.py`: an include against the engine's ring rules that is not in the baseline, an `extern` in an engine source file, an
 `extern` variable in an engine header that its `EXTERN_ALLOWED` table does not list), `buildlists` (`Script/check_build_lists.py`: every `.vcxproj`'s and the macOS Xcode project's
-(`OSX/xcode/AGSKit`) sources against its CMake targets, deliberate differences listed with reasons in the script), `build`
-(+ `ctest`), `tidy` (clang-tidy on changed lines), `headers`, `libcxx`, `emscripten` (engine as GLES2, then
+(`OSX/xcode/AGSKit`) sources against its CMake targets, deliberate differences listed with reasons in the script),
+`tidy` (clang-tidy on changed lines), `build` (+ `ctest`), `headers`, `libcxx`, `emscripten` (engine as GLES2, then
 a syntax check of the Linux-only code), `linux` (the CI's GCC job: build, header check, `ctest`), `msbuild`.
 On demand with `--only`: `sanitizers` (ASan, UBSan and leaks on the unit tests and the auto-test game),
 `coverage`. The Linux stages run `Script/linux_jobs.sh` in a WSL 2 distro (`Ubuntu-24.04`, as CI's

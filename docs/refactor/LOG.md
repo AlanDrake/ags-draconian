@@ -372,6 +372,82 @@ U.5, U.7, U.9) are only there.
   - 2.9d: the installer installed and run, the editor window opened by hand, an upgrade over an x86 install, the 25
     ignored NUnit tests compared with x86.
 
+### 2.9f The time of the work itself
+
+- **Definition:** added 2026-11-22 (the user: "we run too much, too many expensive things, and often when not
+  related to the work that was being done"). Not CI's time, which 2.9a to 2.9e took: what the sessions build and
+  run between two pushes.
+- **Baseline** (the session transcripts from 2026-11-04 to 22, the stage times that `prepush.py` prints in its
+  summaries, and the ninja logs of `.tidy/dev`; the readers are in the git-ignored `.compare/helpers/29f/`):
+  - 252 `prepush.py` runs with a summary, 33.8 h of stage time, 101 of them by subagents; 155 runs passed every
+    stage (14.1 h). By week: 10.5 h, 19.1 h, 4.1 h (after "WSL only at the very end", 2026-11-17).
+
+    | Stage | Runs | Hours | Failed | Failed while every other stage of the run passed |
+    |---|---|---|---|---|
+    | `build` (+ `ctest`) | 122 | 9.7 | 7 | 2 |
+    | `tidy` | 140 | 4.3 | 53 | 41 |
+    | `emscripten` | 90 | 4.3 | 2 | 2 |
+    | `linux` | 83 | 4.0 | 5 | 2 |
+    | `msbuild` | 107 | 4.0 | 11 | 5 |
+    | `sanitizers` | 18 | 3.0 | 10 | 10 |
+    | `libcxx` | 98 | 1.8 | 3 | 1 |
+    | `buildlists` | 46 | 1.2 | 5 | 3 |
+    | `format` | 142 | 0.7 | 8 | 5 |
+    | `headers` | 97 | 0.6 | 2 | 0 |
+
+    The `build` stage took 225 s at the median and under 60 s in 8 runs of 122. After a failed run, 77 runs spent
+    2.5 h on stages that had just passed.
+  - About 600 build commands in `.tidy/dev` (500 by subagents), 9.2 h in the foreground. The latest one: 9 objects
+    compiled in 5 s, then `engine_test.exe` linked in 9 s, `ags.exe` in 65 s and `engine_full_test.exe` in 109 s,
+    115 s in all. The tests have `INTERPROCEDURAL_OPTIMIZATION FALSE`, but they link the `engine` and `common`
+    libraries, which are compiled with `/GL`, so each program's link generates their code again. Over the tree:
+    1361 objects 1441 s, 40 link steps 767 s (the sums of the steps; `compiler_test.exe` 121 s, `common_test.exe`
+    88 s, each tool 26 to 38 s).
+  - A configure of that tree: 108 s. Under CMake's profiler (`--profiling-format=google-trace`), 177 of 197 s
+    were `GoogleTest.cmake`: `gtest_add_tests` reads every test source with CMake's regular expressions (155,819
+    `string` calls) at every configure, which a new `.cpp` in a `CMakeLists.txt` causes. `prepush.py`'s
+    `buildlists` stage (98 s a run) and CI's configure step (76 to 101 s, "Result, follow-up" above) are this.
+  - `ctest`: 1477 cases, 38 s of processor time in all. The tests were never the cost.
+  - `--auto` gave every stage to any file of Common, Engine or Plugins; the editor's solution was built for a
+    change of the engine, of which it compiles no file (`NativeDLL.vcxproj` references `Common.Lib` only).
+- **Result:**
+  - `option(AGS_IPO ... ON)` in the root `CMakeLists.txt`; `.compare/helpers/build_dev.py` configures `.tidy/dev`
+    with `-DAGS_IPO=OFF` (and still with the precompiled header). Measured there: the whole tree again, but for
+    the header check's objects, 201 s; one engine source and `engine_full_test` 4 s (compile 2.2 s, link 1.1 s) against
+    115 s; the 40 link steps 78 s against 767 s; `ags.exe` 1.9 s, `engine_full_test.exe` 1.0 s. The price is in the
+    compile, where the code is generated now: `engine` 520 s against 316 s for its 253 objects, and a large test
+    source is slow at `/O2` (`game_entities_test.cpp` 37 s in the full build). 1449 tests pass, in 12 s.
+  - `ags_register_tests(target)` (root `CMakeLists.txt`) replaces the five `gtest_add_tests` calls:
+    `gtest_discover_tests(... DISCOVERY_MODE PRE_TEST)`, which asks the program for its tests when `ctest` runs
+    (`gtest_add_tests` stays for CMake before 3.18). The configure of `.tidy/dev`: 108 s to 3.4 s. The list of
+    `ctest -N` before and after: 1449 and 1450 names, the same but for the two parameterised tests of
+    `game_compat_test.cpp`, now listed by instance (`Releases/GameCompat.Room/v4_0_0_30`; 2 patterns before, 4
+    names now), and `Bytecode0.P_r_o_t_o_t_y_p_e`, which is inside a comment of `cc_bytecode_test_0.cpp`: the
+    source search listed it and `ctest` reported it as passed with no test run.
+  - `prepush.py`: the stages that build nothing run first (`tidy` moved before `build`; it needs the configured
+    tree's `compile_commands.json` only) and a failure there stops the run before the builds (`STOPPED` in the
+    summary; `--keep-going`). `--quick` leaves `libcxx`, `emscripten`, `linux` and `msbuild` for the run before a
+    push, but for the code nothing else builds: the editor's (keeps `msbuild`), and a change inside a platform
+    `#if` or in a platform directory other than `windows` (keeps `emscripten`; the lines the diff touches are
+    looked up in the file's preprocessor blocks, so a change elsewhere in such a file does not count).
+    `--rerun-failed` runs the stages that did not pass in the last run (`.tidy/prepush/last_run.json`). The
+    `msbuild` stage builds the solutions of `MSBUILD_RULES`: Tests and Engine for an engine file, Tools and the
+    editor's for the editor's code, all of them for Common, a project file or the script API header. A
+    `.vcxproj.filters` file needs no stage (no build reads it).
+  - AGENTS.md "Verify before you report done" has the table of what to run when.
+  - Verified: `prepush.py --auto --quick` on the working tree of 5.12 (81 paths) passed in 270 s (`format` 16,
+    `buildlists` 7, `tidy` 118, `build` with LTO and `ctest` 128); `--only linux` passed (GCC, configure 7 s, 1446
+    tests); the stop after a failed check, `--keep-going` and `--rerun-failed` with stand-in stages
+    (`.compare/helpers/29f/check_prepush_flow.py`).
+- **Decisions:** `prepush.py`'s own `build` tree keeps LTO, by 2.9e. Asked again on 2026-11-22 with these numbers,
+  not answered: it is the user's to lift.
+- **Not verified / left open:**
+  - CI has not run the new test registration: the Windows CMake job and macOS call `ctest -C <type>`, the
+    sanitizer and coverage jobs run it under their environments (a discovery under ASan was not tried).
+  - The `msbuild` stage with fewer solutions on a tree built from nothing (the kept `.tidy/prepush/msb` had every
+    program).
+  - How much `--quick` saves in practice: a reading of the transcripts after some weeks, with the same scripts.
+
 ### 2.10a Compile time as a metric
 
 - **Definition:** added 2026-11-15 (PLAN.md 2.10, RUNTIME-SPLIT.md 9). `Script/refactor_metrics.py --ninja-log
