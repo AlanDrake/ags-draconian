@@ -23,62 +23,133 @@
 #include "gfx/sprite_cache.h"
 #include "platform/base/engine_services.h"
 #include "script/dynobj/dynobj_manager.h"
+#include "util/field_table.h"
 #include "util/stream.h"
 #include "util/string_utils.h"
 
 using namespace AGS;
 using namespace AGS::Common;
 
+namespace
+{
+
+// What ScreenOverlay::WriteToSavegame writes is saved; the scaled size is computed from the destination size and the
+// scale (UpdateDerivedValues)
+constexpr FieldRow<ScreenOverlayState> kScreenOverlayStateFields[] = {
+    Field<&ScreenOverlayState::ID>("ID"),
+    Field<&ScreenOverlayState::Flags>("Flags"),
+    Field<&ScreenOverlayState::X>("X"),
+    Field<&ScreenOverlayState::Y>("Y"),
+    Field<&ScreenOverlayState::Sprite>("Sprite"),
+    Field<&ScreenOverlayState::SpriteTransform>("SpriteTransform"),
+    Field<&ScreenOverlayState::SpriteOffset>("SpriteOffset"),
+    Field<&ScreenOverlayState::SpriteAnchor>("SpriteAnchor"),
+    Field<&ScreenOverlayState::Pivot>("Pivot"),
+    Field<&ScreenOverlayState::PivotOffset>("PivotOffset"),
+    Field<&ScreenOverlayState::DestSize>("DestSize"),
+    Field<&ScreenOverlayState::Scale>("Scale"),
+    Field<&ScreenOverlayState::ScaledSize>("ScaledSize", FieldRole::Derived),
+    Field<&ScreenOverlayState::Rotation>("Rotation"),
+    Field<&ScreenOverlayState::ZOrder>("ZOrder"),
+    Field<&ScreenOverlayState::Opacity>("Opacity"),
+    Field<&ScreenOverlayState::TintRed>("TintRed"),
+    Field<&ScreenOverlayState::TintGreen>("TintGreen"),
+    Field<&ScreenOverlayState::TintBlue>("TintBlue"),
+    Field<&ScreenOverlayState::TintLevel>("TintLevel"),
+    Field<&ScreenOverlayState::TintLight>("TintLight"),
+    Field<&ScreenOverlayState::BlendMode>("BlendMode"),
+    Field<&ScreenOverlayState::ShaderID>("ShaderID"),
+    Field<&ScreenOverlayState::ShaderHandle>("ShaderHandle"),
+    Field<&ScreenOverlayState::Timeout>("Timeout"),
+    Field<&ScreenOverlayState::Text>("Text"),
+    Field<&ScreenOverlayState::SpeechCharacterID>("SpeechCharacterID"),
+    Field<&ScreenOverlayState::ScriptHandle>("ScriptHandle"),
+};
+static_assert(FieldsCoverStruct(kScreenOverlayStateFields),
+              "ScreenOverlayState: a field has no row in kScreenOverlayStateFields");
+
+// What AnimatedOverlay::WriteToSavegame writes, all of it saved
+constexpr FieldRow<AnimatedOverlayState> kAnimatedOverlayStateFields[] = {
+    BaseFields<AnimatedOverlayState, ViewAnimState>("ViewAnim"),
+    Field<&AnimatedOverlayState::OverlayID>("OverlayID"),
+    Field<&AnimatedOverlayState::Flags>("Flags"),
+    Field<&AnimatedOverlayState::View>("View"),
+};
+static_assert(FieldsCoverStruct(kAnimatedOverlayStateFields),
+              "AnimatedOverlayState: a field has no row in kAnimatedOverlayStateFields");
+
+} // namespace
+
+FieldTable<ScreenOverlayState> ScreenOverlayState::Fields()
+{
+    return {"Overlay", kScreenOverlayStateFields};
+}
+
+FieldTable<AnimatedOverlayState> AnimatedOverlayState::Fields()
+{
+    return {"AnimatedOverlay", kAnimatedOverlayStateFields};
+}
+
+ScreenOverlay::ScreenOverlay(const ScreenOverlayState &state) : ScreenOverlayState(state)
+{
+    UpdateDerivedValues();
+}
+
 ScreenOverlay::ScreenOverlay(ScreenOverlay &&over)
 {
     *this = std::move(over);
 }
 
+void ScreenOverlay::UpdateDerivedValues()
+{
+    ScaledSize = Size(DestSize.Width * Scale.X, DestSize.Height * Scale.Y);
+}
+
 ScreenOverlay::~ScreenOverlay()
 {
-    if (_sprnum > 0 && !IsSpriteShared())
-        free_dynamic_sprite(_sprnum);
+    if (Sprite > 0 && !IsSpriteShared())
+        free_dynamic_sprite(Sprite);
 }
 
 // TODO: this may be avoided if we somehow make (dynamic) sprites reference counted when assigning ID too
 ScreenOverlay &ScreenOverlay::operator=(ScreenOverlay &&over)
 {
     *this = over;
-    over._sprnum = 0;
+    over.Sprite = 0;
     return *this;
 }
 
 Pointf ScreenOverlay::GetEffectivePivot() const
 {
-    return _pivot + Pointf((static_cast<float>(_pivotOff.X) / _scaledSize.Width),
-                           (static_cast<float>(_pivotOff.Y) / _scaledSize.Height));
+    return Pivot + Pointf((static_cast<float>(PivotOffset.X) / ScaledSize.Width),
+                          (static_cast<float>(PivotOffset.Y) / ScaledSize.Height));
 }
 
 Bitmap *ScreenOverlay::GetImage(EngineServices &services) const
 {
-    return services.Sprites[_sprnum];
+    return services.Sprites[Sprite];
 }
 
 Size ScreenOverlay::GetGraphicSize() const
 {
     Game &game = Game::Current();
-    return Size(game.SpriteInfos[_sprnum].Width, game.SpriteInfos[_sprnum].Height);
+    return Size(game.SpriteInfos[Sprite].Width, game.SpriteInfos[Sprite].Height);
 }
 
 void ScreenOverlay::SetAutoPosition(int for_character, int x, int y)
 {
-    _flags |= kOver_AutoPosition;
-    _speechForChar = for_character;
-    _x = x;
-    _y = y;
+    Flags |= kOver_AutoPosition;
+    SpeechCharacterID = for_character;
+    X = x;
+    Y = y;
 }
 
 void ScreenOverlay::SetFixedPosition(int x, int y)
 {
-    _flags &= ~kOver_AutoPosition;
-    _speechForChar = -1;
-    _x = x;
-    _y = y;
+    Flags &= ~kOver_AutoPosition;
+    SpeechCharacterID = -1;
+    X = x;
+    Y = y;
 }
 
 void ScreenOverlay::SetAutoSize(bool auto_size)
@@ -87,98 +158,98 @@ void ScreenOverlay::SetAutoSize(bool auto_size)
     {
         ResizeToImage();
     }
-    _flags = (_flags & ~kOver_AutoSize) | (kOver_AutoSize * auto_size);
+    Flags = (Flags & ~kOver_AutoSize) | (kOver_AutoSize * auto_size);
 }
 
 void ScreenOverlay::SetSpriteAnchor(const Pointf &anchor)
 {
-    _sprAnchor = Pointf::Clamp(anchor, Pointf(), Pointf(1.f, 1.f));
+    SpriteAnchor = Pointf::Clamp(anchor, Pointf(), Pointf(1.f, 1.f));
 }
 
 void ScreenOverlay::SetSpriteOffset(const Point &offset)
 {
-    _sprOffset = offset;
+    SpriteOffset = offset;
 }
 
 void ScreenOverlay::SetDestinationSize(int w, int h)
 {
-    if ((w == _destSize.Width) && (h == _destSize.Height))
+    if ((w == DestSize.Width) && (h == DestSize.Height))
         return;
-    _flags &= ~kOver_AutoSize;
-    _destSize = Size(w, h);
-    _scaledSize = Size(_destSize.Width * _scale.X, _destSize.Height * _scale.Y);
+    Flags &= ~kOver_AutoSize;
+    DestSize = Size(w, h);
+    ScaledSize = Size(DestSize.Width * Scale.X, DestSize.Height * Scale.Y);
     MarkChanged();
 }
 
 void ScreenOverlay::SetScale(float sx, float sy)
 {
     const auto scale = Pointf(sx, sy);
-    if (_scale != scale)
+    if (Scale != scale)
     {
-        _scale = Pointf(sx, sy);
-        _scaledSize = Size(_destSize.Width * _scale.X, _destSize.Height * _scale.Y);
+        Scale = Pointf(sx, sy);
+        ScaledSize = Size(DestSize.Width * Scale.X, DestSize.Height * Scale.Y);
         MarkChanged();
     }
 }
 
 void ScreenOverlay::SetRotation(float rotation)
 {
-    _rotation = rotation;
+    Rotation = rotation;
     MarkChanged();
 }
 
 void ScreenOverlay::SetPivot(const Pointf &pivot)
 {
-    _pivot = pivot;
+    Pivot = pivot;
     MarkChanged();
 }
 
 void ScreenOverlay::SetPivotOffset(const Point &pivot_offset)
 {
-    _pivotOff = pivot_offset;
+    PivotOffset = pivot_offset;
     MarkChanged();
 }
 
 void ScreenOverlay::SetOpacity(int alpha)
 {
-    _opacity = alpha;
+    Opacity = alpha;
 }
 
 void ScreenOverlay::SetBlendMode(Common::BlendMode blend_mode)
 {
-    _blendMode = blend_mode;
+    BlendMode = blend_mode;
 }
 
 void ScreenOverlay::SetZOrder(int zorder)
 {
-    _zorder = zorder;
+    ZOrder = zorder;
 }
 
 void ScreenOverlay::ResetImage(bool reset_size)
 {
-    if (_sprnum > 0 && !IsSpriteShared())
-        free_dynamic_sprite(_sprnum);
-    _sprnum = 0;
-    _flags &= ~(kOver_SpriteShared);
+    if (Sprite > 0 && !IsSpriteShared())
+        free_dynamic_sprite(Sprite);
+    Sprite = 0;
+    Flags &= ~(kOver_SpriteShared);
     if (reset_size)
     {
-        _destSize = {};
-        _scaledSize = {};
+        DestSize = {};
+        ScaledSize = {};
     }
 }
 
 void ScreenOverlay::ResizeToImage()
 {
     Game &game = Game::Current();
-    if ((_sprnum > 0) && (static_cast<uint32_t>(_sprnum) < game.SpriteInfos.size()))
+    if ((Sprite > 0) && (static_cast<uint32_t>(Sprite) < game.SpriteInfos.size()))
     {
-        _destSize = Size(game.SpriteInfos[_sprnum].Width, game.SpriteInfos[_sprnum].Height);
-        _scaledSize = Size(_destSize.Width * _scale.X, _destSize.Height * _scale.Y);
+        DestSize = Size(game.SpriteInfos[Sprite].Width, game.SpriteInfos[Sprite].Height);
+        ScaledSize = Size(DestSize.Width * Scale.X, DestSize.Height * Scale.Y);
     }
     else
     {
-        _destSize = {};
-        _scaledSize = {};
+        DestSize = {};
+        ScaledSize = {};
     }
 }
 
@@ -188,7 +259,7 @@ void ScreenOverlay::SetImage(std::unique_ptr<Common::Bitmap> pic)
 
     if (pic)
     {
-        _sprnum = add_dynamic_sprite(std::move(pic), SPF_OBJECTOWNED);
+        Sprite = add_dynamic_sprite(std::move(pic), SPF_OBJECTOWNED);
         if (IsAutoSize())
             ResizeToImage();
     }
@@ -198,9 +269,9 @@ void ScreenOverlay::SetImage(std::unique_ptr<Common::Bitmap> pic)
 void ScreenOverlay::SetImage(std::unique_ptr<Common::Bitmap> pic, int offx, int offy)
 {
     SetImage(std::move(pic));
-    if (_sprnum > 0)
+    if (Sprite > 0)
     {
-        _sprOffset = Point(offx, offy);
+        SpriteOffset = Point(offx, offy);
     }
 }
 
@@ -213,8 +284,8 @@ void ScreenOverlay::SetSpriteNum(int sprnum)
     if (sprnum < 0 || static_cast<uint32_t>(sprnum) >= game.SpriteInfos.size())
         return;
 
-    _flags |= kOver_SpriteShared;
-    _sprnum = sprnum;
+    Flags |= kOver_SpriteShared;
+    Sprite = sprnum;
     if (IsAutoSize())
         ResizeToImage();
     MarkChanged();
@@ -223,59 +294,59 @@ void ScreenOverlay::SetSpriteNum(int sprnum)
 void ScreenOverlay::SetSpriteNum(int sprnum, int offx, int offy)
 {
     SetSpriteNum(sprnum);
-    if (_sprnum > 0)
+    if (Sprite > 0)
     {
-        _sprOffset = Point(offx, offy);
+        SpriteOffset = Point(offx, offy);
     }
 }
 
 void ScreenOverlay::SetText(const String &text)
 {
-    _text = text;
+    Text = text;
 }
 
 void ScreenOverlay::MarkImageChanged()
 {
-    game_sprite_updated(_sprnum);
+    game_sprite_updated(Sprite);
 }
 
 void ScreenOverlay::SetFlip(GraphicFlip flip)
 {
-    _spritetf = GfxDef::GetFlagsFromFlip(flip);
+    SpriteTransform = GfxDef::GetFlagsFromFlip(flip);
     MarkChanged();
 }
 
 void ScreenOverlay::SetTint(int red, int green, int blue, int opacity, int luminance)
 {
-    _tintR = red;
-    _tintG = green;
-    _tintB = blue;
-    _tintLevel = opacity;
-    _tintLight = luminance;
-    _flags &= ~kOver_HasLightLevel;
-    _flags |= kOver_HasTint;
+    TintRed = red;
+    TintGreen = green;
+    TintBlue = blue;
+    TintLevel = opacity;
+    TintLight = luminance;
+    Flags &= ~kOver_HasLightLevel;
+    Flags |= kOver_HasTint;
     MarkChanged();
 }
 
 void ScreenOverlay::SetLightLevel(int light_level)
 {
-    _tintLevel = _tintR = _tintG = _tintB = 0;
-    _tintLight = light_level;
-    _flags &= ~kOver_HasTint;
-    _flags |= kOver_HasLightLevel;
+    TintLevel = TintRed = TintGreen = TintBlue = 0;
+    TintLight = light_level;
+    Flags &= ~kOver_HasTint;
+    Flags |= kOver_HasLightLevel;
     MarkChanged();
 }
 
 void ScreenOverlay::RemoveTint()
 {
-    _flags &= ~(kOver_HasTint | kOver_HasLightLevel);
+    Flags &= ~(kOver_HasTint | kOver_HasLightLevel);
     MarkChanged();
 }
 
 void ScreenOverlay::SetShader(int shader_id, int shader_handle)
 {
-    _shaderID = shader_id;
-    _shaderHandle = shader_handle;
+    ShaderID = shader_id;
+    ShaderHandle = shader_handle;
     MarkChanged();
 }
 
@@ -283,47 +354,47 @@ void ScreenOverlay::RemoveShader()
 {
     // release shader reference
     ccRemoveObjectHandle(GetShaderHandle());
-    _shaderID = 0;
-    _shaderHandle = 0;
+    ShaderID = 0;
+    ShaderHandle = 0;
     MarkChanged();
 }
 
 void ScreenOverlay::SetAsSpeech(int char_id, int timeout)
 {
-    _speechForChar = char_id;
-    _timeout = timeout;
+    SpeechCharacterID = char_id;
+    Timeout = timeout;
 }
 
 ScriptOverlay *ScreenOverlay::CreateScriptObject()
 {
-    ScriptOverlay *scover = new ScriptOverlay(_id);
-    _scriptHandle = ccRegisterManagedObject(scover, scover);
+    ScriptOverlay *scover = new ScriptOverlay(ID);
+    ScriptHandle = ccRegisterManagedObject(scover, scover);
     return scover;
 }
 
 void ScreenOverlay::AssignScriptObject(ScriptOverlay *scover)
 {
-    _scriptHandle = ccRegisterManagedObject(scover, scover);
+    ScriptHandle = ccRegisterManagedObject(scover, scover);
 }
 
 void ScreenOverlay::DetachScriptObject()
 {
-    _scriptHandle = 0;
+    ScriptHandle = 0;
 }
 
 void ScreenOverlay::DisposeScriptObject()
 {
-    if (_scriptHandle <= 0)
+    if (ScriptHandle <= 0)
         return; // invalid handle
 
-    ScriptOverlay *scover = (ScriptOverlay *)ccGetObjectAddressFromHandle(_scriptHandle);
+    ScriptOverlay *scover = static_cast<ScriptOverlay *>(ccGetObjectAddressFromHandle(ScriptHandle));
     if (scover)
     {
         // Invalidate script object: this is required in case the object will
         // remain in script mem after disconnecting overlay from it
         scover->Invalidate();
-        ccAttemptDisposeObject(_scriptHandle);
-        _scriptHandle = 0;
+        ccAttemptDisposeObject(ScriptHandle);
+        ScriptHandle = 0;
     }
 }
 
@@ -344,19 +415,19 @@ void ScreenOverlay::OnRemove()
 void ScreenOverlay::UpdateGraphicSpace(EngineServices &services)
 {
     Bitmap *pic = GetImage(services);
-    _gs = GraphicSpace(_x, _y, _sprAnchor,                      // origin
+    _gs = GraphicSpace(X, Y, SpriteAnchor,                      // origin
                        Size(pic->GetWidth(), pic->GetHeight()), // source sprite size
-                       _scaledSize,
+                       ScaledSize,
                        // real graphical aabb (maybe with extra offsets)
-                       RectWH(_sprOffset.X, _sprOffset.Y, pic->GetWidth(), pic->GetHeight()), _rotation, _pivot,
-                       _pivotOff);
+                       RectWH(SpriteOffset.X, SpriteOffset.Y, pic->GetWidth(), pic->GetHeight()), Rotation, Pivot,
+                       PivotOffset);
 }
 
 int ScreenOverlay::UpdateTimeout()
 {
-    if (_timeout > 0)
-        _timeout--;
-    return _timeout;
+    if (Timeout > 0)
+        Timeout--;
+    return Timeout;
 }
 
 void ScreenOverlay::ReadFromSavegame(Stream *in, int32_t cmp_ver)
@@ -365,101 +436,101 @@ void ScreenOverlay::ReadFromSavegame(Stream *in, int32_t cmp_ver)
 
     in->ReadInt32(); // ddb 32-bit pointer value (nasty legacy format)
     // overlay images are saved as a part of the dynamic sprite set
-    _sprnum = in->ReadInt32();
-    _id = in->ReadInt32();
-    _x = in->ReadInt32();
-    _y = in->ReadInt32();
-    _timeout = in->ReadInt32();
-    _speechForChar = in->ReadInt32();
-    _scriptHandle = in->ReadInt32();
-    _flags = in->ReadInt16();
+    Sprite = in->ReadInt32();
+    ID = in->ReadInt32();
+    X = in->ReadInt32();
+    Y = in->ReadInt32();
+    Timeout = in->ReadInt32();
+    SpeechCharacterID = in->ReadInt32();
+    ScriptHandle = in->ReadInt32();
+    Flags = in->ReadInt16();
 
     int offx = in->ReadInt32();
     int offy = in->ReadInt32();
-    _sprOffset = Point(offx, offy);
-    _zorder = in->ReadInt32();
-    _opacity = in->ReadInt32();
-    _destSize.Width = in->ReadInt32();
-    _destSize.Height = in->ReadInt32();
+    SpriteOffset = Point(offx, offy);
+    ZOrder = in->ReadInt32();
+    Opacity = in->ReadInt32();
+    DestSize.Width = in->ReadInt32();
+    DestSize.Height = in->ReadInt32();
     if (cmp_ver >= kOverSvgVersion_40026)
     {
-        _text = StrUtil::ReadString(in);
+        Text = StrUtil::ReadString(in);
     }
 
     if (cmp_ver < kOverSvgVersion_40024)
     {
-        _flags |= kOver_Visible;
+        Flags |= kOver_Visible;
     }
     if (cmp_ver < kOverSvgVersion_40028)
     {
-        _flags |= kOver_AutoSize;
+        Flags |= kOver_AutoSize;
     }
 
-    _blendMode = (BlendMode)in->ReadInt32();
+    BlendMode = (Common::BlendMode)in->ReadInt32();
     // Reserved for colour options
     in->ReadInt32(); // colour flags
     // tint rgb + s (4 uint8)
-    _tintR = in->ReadInt8();
-    _tintG = in->ReadInt8();
-    _tintB = in->ReadInt8();
-    _tintLevel = in->ReadInt8();
-    _tintLight = in->ReadInt32(); // tint light (or light level)
+    TintRed = in->ReadInt8();
+    TintGreen = in->ReadInt8();
+    TintBlue = in->ReadInt8();
+    TintLevel = in->ReadInt8();
+    TintLight = in->ReadInt32(); // tint light (or light level)
     // Reserved for transform options
-    _spritetf = (SpriteTransformFlags)in->ReadInt32(); // sprite transform flags1
-    in->ReadInt32();                                   // sprite transform flags2
-    _scale.X = in->ReadFloat32();                      // transform scale x
-    _scale.Y = in->ReadFloat32();                      // transform scale y
-    in->ReadInt32();                                   // transform skew x
-    in->ReadInt32();                                   // transform skew y
-    _rotation = in->ReadFloat32();                     // transform rotate
-    float px = in->ReadFloat32();                      // sprite pivot x
-    float py = in->ReadFloat32();                      // sprite pivot y
-    float ax = in->ReadFloat32();                      // sprite anchor x
-    float ay = in->ReadFloat32();                      // sprite anchor y
-    _sprAnchor = Pointf(ax, ay);
-    _pivot = Pointf(px, py);
+    SpriteTransform = (SpriteTransformFlags)in->ReadInt32(); // sprite transform flags1
+    in->ReadInt32();                                         // sprite transform flags2
+    Scale.X = in->ReadFloat32();                             // transform scale x
+    Scale.Y = in->ReadFloat32();                             // transform scale y
+    in->ReadInt32();                                         // transform skew x
+    in->ReadInt32();                                         // transform skew y
+    Rotation = in->ReadFloat32();                            // transform rotate
+    float px = in->ReadFloat32();                            // sprite pivot x
+    float py = in->ReadFloat32();                            // sprite pivot y
+    float ax = in->ReadFloat32();                            // sprite anchor x
+    float ay = in->ReadFloat32();                            // sprite anchor y
+    SpriteAnchor = Pointf(ax, ay);
+    Pivot = Pointf(px, py);
 
     // Some of the fields above were not valid in previous versions,
     // and value 0 cannot be default either.
     if (cmp_ver < kOverSvgVersion_40028)
     {
-        _scale = Pointf(1.f, 1.f);
+        Scale = Pointf(1.f, 1.f);
     }
 
     if (cmp_ver >= kOverSvgVersion_40018)
     {
-        _shaderID = in->ReadInt32();
-        _shaderHandle = in->ReadInt32();
+        ShaderID = in->ReadInt32();
+        ShaderHandle = in->ReadInt32();
         // valid since kOverSvgVersion_40029
         int pivot_offx = in->ReadInt32();
         int pivot_offy = in->ReadInt32();
-        _pivotOff = Point(pivot_offx, pivot_offy);
+        PivotOffset = Point(pivot_offx, pivot_offy);
     }
     else
     {
-        _shaderID = 0;
-        _shaderHandle = 0;
-        _sprOffset = Point();
+        ShaderID = 0;
+        ShaderHandle = 0;
+        SpriteOffset = Point();
     }
 
     if (cmp_ver < kOverSvgVersion_40029)
     {
-        _pivot = Pointf(0.5f, 0.5f);
-        _pivotOff = Point();
+        Pivot = Pointf(0.5f, 0.5f);
+        PivotOffset = Point();
     }
 
     // Upgrade legacy transparency, tint and light ranges
     if (cmp_ver < kOverSvgVersion_40034)
     {
-        _opacity = GfxDef::LegacyTrans255ToAlpha255(_opacity);
+        Opacity = GfxDef::LegacyTrans255ToAlpha255(Opacity);
         if (HasTint())
         {
-            _tintLevel = static_cast<uint8_t>(GfxDef::Value100ToValue255(_tintLevel));
-            _tintLight = GfxDef::Value250ToValue255(_tintLight);
+            TintLevel = static_cast<uint8_t>(GfxDef::Value100ToValue255(TintLevel));
+            TintLight = GfxDef::Value250ToValue255(TintLight);
         }
         else if (HasLightLevel())
         {
-            _tintLight = GfxDef::Value100ToValue255(_tintLight);
+            TintLight = GfxDef::Value100ToValue255(TintLight);
         }
     }
 
@@ -467,114 +538,114 @@ void ScreenOverlay::ReadFromSavegame(Stream *in, int32_t cmp_ver)
     if (cmp_ver < kOverSvgVersion_40005)
     {
         const int OVR_AUTOPLACE = 30000;
-        if (!IsRoomLayer() && (_x == OVR_AUTOPLACE))
+        if (!IsRoomLayer() && (X == OVR_AUTOPLACE))
         {
-            SetAutoPosition(_y); // character index was stored in y
+            SetAutoPosition(Y); // character index was stored in y
         }
     }
 
     // Recalculate derived values
-    _scaledSize = Size(_destSize.Width * _scale.X, _destSize.Height * _scale.Y);
+    UpdateDerivedValues();
 }
 
 void ScreenOverlay::WriteToSavegame(Stream *out) const
 {
-    out->WriteInt32(0);       // ddb 32-bit pointer value (nasty legacy format)
-    out->WriteInt32(_sprnum); // sprite id
-    out->WriteInt32(_id);
-    out->WriteInt32(_x);
-    out->WriteInt32(_y);
-    out->WriteInt32(_timeout);
-    out->WriteInt32(_speechForChar);
-    out->WriteInt32(_scriptHandle);
-    out->WriteInt16(_flags);
+    out->WriteInt32(0);      // ddb 32-bit pointer value (nasty legacy format)
+    out->WriteInt32(Sprite); // sprite id
+    out->WriteInt32(ID);
+    out->WriteInt32(X);
+    out->WriteInt32(Y);
+    out->WriteInt32(Timeout);
+    out->WriteInt32(SpeechCharacterID);
+    out->WriteInt32(ScriptHandle);
+    out->WriteInt16(Flags);
     // since cmp_ver = 1
-    out->WriteInt32(_sprOffset.X);
-    out->WriteInt32(_sprOffset.Y);
+    out->WriteInt32(SpriteOffset.X);
+    out->WriteInt32(SpriteOffset.Y);
     // since cmp_ver = 2
-    out->WriteInt32(_zorder);
-    out->WriteInt32(_opacity);
-    out->WriteInt32(_destSize.Width);
-    out->WriteInt32(_destSize.Height);
+    out->WriteInt32(ZOrder);
+    out->WriteInt32(Opacity);
+    out->WriteInt32(DestSize.Width);
+    out->WriteInt32(DestSize.Height);
     // kOverSvgVersion_40026
-    StrUtil::WriteString(_text, out);
+    StrUtil::WriteString(Text, out);
     // kOverSvgVersion_400
-    out->WriteInt32(_blendMode);
+    out->WriteInt32(BlendMode);
     // Reserved for colour options
     out->WriteInt32(0); // colour flags
     // tint rgb + s (4 uint8)
-    out->WriteInt8(_tintR);
-    out->WriteInt8(_tintG);
-    out->WriteInt8(_tintB);
-    out->WriteInt8(_tintLevel);
-    out->WriteInt32(_tintLight); // tint light (or light level)
+    out->WriteInt8(TintRed);
+    out->WriteInt8(TintGreen);
+    out->WriteInt8(TintBlue);
+    out->WriteInt8(TintLevel);
+    out->WriteInt32(TintLight); // tint light (or light level)
     // Reserved for transform options
-    out->WriteInt32(_spritetf);      // sprite transform flags1
-    out->WriteInt32(0);              // sprite transform flags2
-    out->WriteFloat32(_scale.X);     // transform scale x
-    out->WriteFloat32(_scale.Y);     // transform scale y
-    out->WriteInt32(0);              // transform skew x
-    out->WriteInt32(0);              // transform skew y
-    out->WriteFloat32(_rotation);    // transform rotate
-    out->WriteFloat32(_pivot.X);     // sprite pivot x
-    out->WriteFloat32(_pivot.Y);     // sprite pivot y
-    out->WriteFloat32(_sprAnchor.X); // sprite anchor x
-    out->WriteFloat32(_sprAnchor.Y); // sprite anchor y
+    out->WriteInt32(SpriteTransform);  // sprite transform flags1
+    out->WriteInt32(0);                // sprite transform flags2
+    out->WriteFloat32(Scale.X);        // transform scale x
+    out->WriteFloat32(Scale.Y);        // transform scale y
+    out->WriteInt32(0);                // transform skew x
+    out->WriteInt32(0);                // transform skew y
+    out->WriteFloat32(Rotation);       // transform rotate
+    out->WriteFloat32(Pivot.X);        // sprite pivot x
+    out->WriteFloat32(Pivot.Y);        // sprite pivot y
+    out->WriteFloat32(SpriteAnchor.X); // sprite anchor x
+    out->WriteFloat32(SpriteAnchor.Y); // sprite anchor y
     // kOverSvgVersion_40018
-    out->WriteInt32(_shaderID);
-    out->WriteInt32(_shaderHandle);
+    out->WriteInt32(ShaderID);
+    out->WriteInt32(ShaderHandle);
     // valid since kOverSvgVersion_40029
-    out->WriteInt32(_pivotOff.X);
-    out->WriteInt32(_pivotOff.Y);
+    out->WriteInt32(PivotOffset.X);
+    out->WriteInt32(PivotOffset.Y);
 }
 
 const ViewFrame *AnimatedOverlay::GetViewFrame(Game &game) const
 {
-    return &game.Views[_view].Loops[_loop].Frames[_frame];
+    return &game.Views[View].Loops[Loop].Frames[Frame];
 }
 
 void AnimatedOverlay::Begin(int view, int loop, int frame, const ViewAnimateParams &params)
 {
-    _view = view;
-    _loop = loop;
-    _frame = SetFirstAnimFrame(view, loop, frame, params.InitialDirection);
-    _anim = params;
-    CheckViewFrame(_view, _loop, _frame, _anim.AudioVolume);
-    _wait = _anim.Delay + Game::Current().Views[_view].Loops[_loop].Frames[_frame].Delay;
+    View = view;
+    Loop = loop;
+    Frame = SetFirstAnimFrame(view, loop, frame, params.InitialDirection);
+    Anim = params;
+    CheckViewFrame(View, Loop, Frame, Anim.AudioVolume);
+    AnimWait = Anim.Delay + Game::Current().Views[View].Loops[Loop].Frames[Frame].Delay;
 }
 
 bool AnimatedOverlay::UpdateOnce(Game &game)
 {
-    if (!_anim.IsValid())
+    if (!Anim.IsValid())
         return false;
 
-    if (_wait > 0)
+    if (AnimWait > 0)
     {
-        _wait--;
+        AnimWait--;
         return true;
     }
-    if (!CycleViewAnim(game, _view, _loop, _frame, _anim))
+    if (!CycleViewAnim(game, View, Loop, Frame, Anim))
         return false;
-    CheckViewFrame(_view, _loop, _frame, _anim.AudioVolume);
-    _wait = _anim.Delay + game.Views[_view].Loops[_loop].Frames[_frame].Delay;
+    CheckViewFrame(View, Loop, Frame, Anim.AudioVolume);
+    AnimWait = Anim.Delay + game.Views[View].Loops[Loop].Frames[Frame].Delay;
     return true;
 }
 
 void AnimatedOverlay::Reset()
 {
-    _view = -1;
-    _loop = _frame = 0;
-    _anim = {};
+    View = -1;
+    Loop = Frame = 0;
+    Anim = {};
 }
 
 void AnimatedOverlay::ReadFromSavegame(Common::Stream *in, int cmp_ver)
 {
     // Overlay's id and current view state
-    _overid = in->ReadInt32();
-    _flags = static_cast<uint32_t>(in->ReadInt32());
-    _view = in->ReadInt16();
-    _loop = in->ReadInt16();
-    _frame = in->ReadInt16();
+    OverlayID = in->ReadInt32();
+    Flags = static_cast<uint32_t>(in->ReadInt32());
+    View = in->ReadInt16();
+    Loop = in->ReadInt16();
+    Frame = in->ReadInt16();
 
     // Animation properties and flow state
     AnimFlowStyle anim_flow = static_cast<AnimFlowStyle>(in->ReadInt8());
@@ -582,29 +653,29 @@ void AnimatedOverlay::ReadFromSavegame(Common::Stream *in, int cmp_ver)
     AnimFlowDirection anim_dir_current = static_cast<AnimFlowDirection>(in->ReadInt8());
     in->ReadInt8(); // reserved to fill int32
     int anim_delay = in->ReadInt16();
-    _wait = in->ReadInt16();
+    AnimWait = in->ReadInt16();
     int anim_volume = in->ReadInt8();
     in->ReadInt8(); // reserved to fill int32
     in->ReadInt8();
     in->ReadInt8();
 
-    _anim = ViewAnimateParams(anim_flow, anim_dir_initial, anim_dir_current, anim_delay, anim_volume);
+    Anim = ViewAnimateParams(anim_flow, anim_dir_initial, anim_dir_current, anim_delay, anim_volume);
 }
 
 void AnimatedOverlay::WriteToSavegame(Common::Stream *out) const
 {
-    out->WriteInt32(_overid);
-    out->WriteInt32(_flags);
-    out->WriteInt16(_view);
-    out->WriteInt16(_loop);
-    out->WriteInt16(_frame);
-    out->WriteInt8(_anim.Flow);
-    out->WriteInt8(_anim.InitialDirection);
-    out->WriteInt8(_anim.Direction);
+    out->WriteInt32(OverlayID);
+    out->WriteInt32(Flags);
+    out->WriteInt16(View);
+    out->WriteInt16(Loop);
+    out->WriteInt16(Frame);
+    out->WriteInt8(Anim.Flow);
+    out->WriteInt8(Anim.InitialDirection);
+    out->WriteInt8(Anim.Direction);
     out->WriteInt8(0); // reserved to fill int32
-    out->WriteInt16(_anim.Delay);
-    out->WriteInt16(_wait);
-    out->WriteInt8(static_cast<uint8_t>(_anim.AudioVolume));
+    out->WriteInt16(Anim.Delay);
+    out->WriteInt16(AnimWait);
+    out->WriteInt8(static_cast<uint8_t>(Anim.AudioVolume));
     out->WriteInt8(0); // reserved to fill int32
     out->WriteInt8(0);
     out->WriteInt8(0);

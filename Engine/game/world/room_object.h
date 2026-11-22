@@ -21,6 +21,7 @@
 #include "game/room_def.h"
 #include "game/world/entity_state.h"
 #include "gfx/graphicspace.h"
+#include "util/string_types.h"
 
 namespace AGS
 {
@@ -52,6 +53,9 @@ struct RoomObjectState : public GraphicState, public ViewAnimState, public MoveS
     // a save holds, so a save does not hold them
     int FrameOffsetX = 0, FrameOffsetY = 0;
     uint16_t View = NoView; // only used to track animation - 'Sprite' holds the current sprite
+    // The custom properties' values that the script set during play (Object.SetProperty); the room file's are the
+    // definition's Properties
+    AGS::Common::StringIMap PropertyOverrides;
 
     // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
     static AGS::Common::FieldTable<RoomObjectState> Fields();
@@ -67,6 +71,10 @@ public:
     RoomObject() = default;
     // Starts an object from its definition
     explicit RoomObject(const AGS::Common::RoomObjectDef &def) : RoomObjectDef(def) {}
+
+    // The rows of both parts (util/field_table.h): a list of objects is compared and stored element by element. The
+    // graphic space is not a row: it is computed from the other fields (UpdateGraphicSpace).
+    static AGS::Common::FieldTable<RoomObject> Fields();
 
     // Takes again from the definition what a room state does not keep between visits, and so what a save does not
     // hold: the id, the script name, the room number, the events, the interactions and the custom properties as the

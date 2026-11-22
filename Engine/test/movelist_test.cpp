@@ -16,7 +16,7 @@
 // (MoveListOp::CalculateMoveList and friends), and MoveList stepping along it
 // the way characters and objects walk: speeds per axis and per stage, the
 // fraction carried over between stages, speed changes in the middle of a walk,
-// and the run flows (once, repeat, there and back, backwards).
+// and the run flows (once, repeat, there and back, backwards); the field table.
 //
 //=============================================================================
 #include <cmath>
@@ -24,6 +24,7 @@
 
 #include "game/world/move_list.h"
 #include "gtest/gtest.h"
+#include "util/field_table.h"
 
 using namespace AGS::Common;
 using namespace AGS::Engine;
@@ -293,4 +294,10 @@ TEST(MoveList, ProgressOfABackwardRun)
     EXPECT_EQ(Point(7, 0), mls.GetCurrentPos());
     mls.Forward();
     EXPECT_EQ(Point(5, 0), mls.GetCurrentPos());
+}
+
+// The move list's table names each member once
+TEST(MoveList, EveryRowNamesItsOwnMember)
+{
+    EXPECT_TRUE(FieldsAreDistinct(MoveList()));
 }

@@ -52,15 +52,28 @@ constexpr FieldRow<RoomObjectState> kRoomObjectStateFields[] = {
     Field<&RoomObjectState::FrameOffsetX>("FrameOffsetX", FieldRole::Derived),
     Field<&RoomObjectState::FrameOffsetY>("FrameOffsetY", FieldRole::Derived),
     Field<&RoomObjectState::View>("View"),
+    Field<&RoomObjectState::PropertyOverrides>("PropertyOverrides"),
 };
 static_assert(FieldsCoverStruct(kRoomObjectStateFields),
               "RoomObjectState: a field has no row in kRoomObjectStateFields");
+
+// The live object's own table: its two parts. No FieldsCoverStruct: the class is no aggregate, and declares no state of
+// its own (the graphic space is computed)
+constexpr FieldRow<RoomObject> kRoomObjectFields[] = {
+    BaseFields<RoomObject, RoomObjectDef>("Def"),
+    BaseFields<RoomObject, RoomObjectState>("State"),
+};
 
 } // namespace
 
 FieldTable<RoomObjectState> RoomObjectState::Fields()
 {
     return {"RoomObjectState", kRoomObjectStateFields};
+}
+
+FieldTable<RoomObject> RoomObject::Fields()
+{
+    return {"RoomObject", kRoomObjectFields};
 }
 
 void RoomObject::RebindDefinition(const RoomObjectDef &def)

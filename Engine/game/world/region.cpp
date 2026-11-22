@@ -249,24 +249,24 @@ void Region_RunInteraction(ScriptRegion *ssr, int mood)
 int Region_GetProperty(ScriptRegion *ssr, const char *property)
 {
     Room &room = Room::Current();
-    return get_int_property(room.Regions[ssr->id].Properties, room.State->RegionProperties[ssr->id], property);
+    return get_int_property(room.Regions[ssr->id].Properties, room.Regions[ssr->id].PropertyOverrides, property);
 }
 
 const char *Region_GetTextProperty(ScriptRegion *ssr, const char *property)
 {
     Room &room = Room::Current();
-    return get_text_property_dynamic_string(room.Regions[ssr->id].Properties, room.State->RegionProperties[ssr->id],
+    return get_text_property_dynamic_string(room.Regions[ssr->id].Properties, room.Regions[ssr->id].PropertyOverrides,
                                             property);
 }
 
 bool Region_SetProperty(ScriptRegion *ssr, const char *property, int value)
 {
-    return set_int_property(Room::Current().State->RegionProperties[ssr->id], property, value);
+    return set_int_property(Room::Current().Regions[ssr->id].PropertyOverrides, property, value);
 }
 
 bool Region_SetTextProperty(ScriptRegion *ssr, const char *property, const char *value)
 {
-    return set_text_property(Room::Current().State->RegionProperties[ssr->id], property, value);
+    return set_text_property(Room::Current().Regions[ssr->id].PropertyOverrides, property, value);
 }
 
 void DisableGroundLevelAreas(int alsoEffects)

@@ -34,9 +34,9 @@
 // build. The count works for an aggregate (no private or protected data, no constructor written out, no
 // virtual function); a base class is one row, BaseFields.
 //
-// A member's type needs its operations (FieldValue below): numbers, enums, String, points, rectangles, time points,
-// vectors, maps, sets and arrays (plain and std::array) of those have them, and so has every struct with a table of
-// its own. A struct with a table, and a vector or an array of such structs, is compared and altered field by field
+// A member's type needs its operations (FieldValue below): numbers, enums, String, points, sizes, rectangles, time
+// points, vectors, maps, sets and arrays (plain and std::array) of those have them, and so has every struct with a
+// table of its own. A struct with a table, and a vector or an array of such structs, is compared and altered field by field
 // (DiffFields, AlterFields); a list of plain values is one value.
 //
 // The stored form (AddRecordType, WriteRecord, ReadRecord): a struct is a record of its rows of role Saved; a saved row
@@ -894,6 +894,30 @@ struct FieldValue<PointT<V>>
             return;
         FieldValue<V>::Read(value.X, in, saved.Parts[0]);
         FieldValue<V>::Read(value.Y, in, saved.Parts[0]);
+    }
+};
+
+// A size prints as "(width, height)"; Alter makes it one wider and one higher. Stored as a list of two integers: width,
+// height.
+template <>
+struct FieldValue<Size>
+{
+    static bool Equal(const Size &a, const Size &b) { return a == b; }
+    static String Print(const Size &value) { return String::FromFormat("(%d, %d)", value.Width, value.Height); }
+    static void Alter(Size &value) { value = Size(value.Width + 1, value.Height + 1); }
+    static ValueShape Shape(RecordSchema &) { return ValueShape::ListOf(ValueShape::Of(FieldKind::Int)); }
+    static void Write(const Size &value, RecordOutput &out)
+    {
+        out.WriteCount(2);
+        out.WriteInt(value.Width);
+        out.WriteInt(value.Height);
+    }
+    static void Read(Size &value, RecordInput &in, const ValueShape &saved)
+    {
+        if (!in.ReadItemCount(saved, 2))
+            return;
+        FieldValue<int>::Read(value.Width, in, saved.Parts[0]);
+        FieldValue<int>::Read(value.Height, in, saved.Parts[0]);
     }
 };
 

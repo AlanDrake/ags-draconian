@@ -466,11 +466,11 @@ void IAGSEngine::ViewportToRoom(int32 *x, int32 *y)
 }
 int IAGSEngine::GetNumObjects()
 {
-    return Room::Current().State->ObjectCount;
+    return static_cast<int>(Room::Current().State->Objects.size());
 }
 AGSObject *IAGSEngine::GetObject(int32 num)
 {
-    if (num < 0 || static_cast<uint32_t>(num) >= Room::Current().State->ObjectCount)
+    if (num < 0 || static_cast<size_t>(num) >= Room::Current().State->Objects.size())
         quit("!IAGSEngine::GetObject: invalid object");
     // IMPORTANT: if we change the script functions object argument type, we must change this return value too!
     return reinterpret_cast<AGSObject *>(&Game::Current().ScObjects[num]);

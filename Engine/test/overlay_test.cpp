@@ -15,10 +15,12 @@
 // Overlay layout as the engine computes it: where a ScreenOverlay's graphic
 // lands for its position, sprite offset, anchor, size, scale and rotation, and
 // where speech is placed above a character (autoposition_overlay), including
-// the clamping at the screen edges and the camera scroll.
+// the clamping at the screen edges and the camera scroll; the tables of an
+// overlay's and an animation's states, and the live objects made of them.
 //
 //=============================================================================
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "game/game.h"
@@ -36,6 +38,7 @@
 #include "gfx/sprite_cache.h"
 #include "gtest/gtest.h"
 #include "platform/base/engine_services.h"
+#include "util/field_table.h"
 
 using namespace AGS::Common;
 using namespace AGS::Engine;
@@ -53,6 +56,15 @@ const int kSpeechSprite = 5;    // 40 x 20
 const int kScreenWidth = 320;
 const int kScreenHeight = 200;
 const int kRoom = 7;
+
+// The lines of DiffFields, one text
+std::string FieldLines(const std::vector<String> &lines)
+{
+    std::string text;
+    for (const String &line : lines)
+        text += std::string(line.GetCStr()) + "\n";
+    return text;
+}
 
 } // namespace
 
@@ -312,4 +324,33 @@ TEST_F(OverlayLayout, SpeechOfACharacterInAnotherRoomIsCentred)
 {
     Game::Current().Characters[0].Room = kRoom + 1;
     EXPECT_EQ(Point(kScreenWidth / 2 - 20, kScreenHeight / 2 - 10), AutoPosition(100, 150));
+}
+
+// The tables of an overlay's state and of an animation's state name each member once
+TEST(OverlayState, EveryRowNamesItsOwnMember)
+{
+    EXPECT_TRUE(FieldsAreDistinct(ScreenOverlayState()));
+    EXPECT_TRUE(FieldsAreDistinct(AnimatedOverlayState()));
+}
+
+// An overlay made of a state has the state's fields and the scaled size derived from them, as an overlay read from a
+// save has it (ScreenOverlay::ReadFromSavegame); so has an animation made of a state
+TEST(OverlayState, OverlayOfAStateDerivesTheScaledSize)
+{
+    ScreenOverlayState state;
+    AlterFields(state);
+    // a shared sprite, which the overlay does not free when it is destroyed
+    state.Flags |= kOver_SpriteShared;
+    state.DestSize = Size(20, 10);
+    state.Scale = Pointf(1.5f, 2.f);
+    const ScreenOverlay over(state);
+    EXPECT_EQ("", FieldLines(DiffFields(state, over.GetState(), false)));
+    EXPECT_TRUE(Size(30, 20) == over.GetScaledSize());
+
+    AnimatedOverlayState anim_state;
+    AlterFields(anim_state);
+    const AnimatedOverlay anim(anim_state);
+    EXPECT_EQ("", FieldLines(DiffFields(anim_state, anim.GetState())));
+    EXPECT_EQ(anim_state.OverlayID, anim.GetOverID());
+    EXPECT_EQ(anim_state.Loop, anim.GetLoop());
 }

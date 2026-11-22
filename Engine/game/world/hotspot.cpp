@@ -207,30 +207,30 @@ void Hotspot_RunInteraction(ScriptHotspot *hss, int mood)
 int Hotspot_GetProperty(ScriptHotspot *hss, const char *property)
 {
     Room &room = Room::Current();
-    return get_int_property(room.Hotspots[hss->id].Properties, room.State->HotspotProperties[hss->id], property);
+    return get_int_property(room.Hotspots[hss->id].Properties, room.Hotspots[hss->id].PropertyOverrides, property);
 }
 
 void Hotspot_GetPropertyText(ScriptHotspot *hss, const char *property, char *bufer)
 {
     Room &room = Room::Current();
-    get_text_property(room.Hotspots[hss->id].Properties, room.State->HotspotProperties[hss->id], property, bufer);
+    get_text_property(room.Hotspots[hss->id].Properties, room.Hotspots[hss->id].PropertyOverrides, property, bufer);
 }
 
 const char *Hotspot_GetTextProperty(ScriptHotspot *hss, const char *property)
 {
     Room &room = Room::Current();
-    return get_text_property_dynamic_string(room.Hotspots[hss->id].Properties, room.State->HotspotProperties[hss->id],
+    return get_text_property_dynamic_string(room.Hotspots[hss->id].Properties, room.Hotspots[hss->id].PropertyOverrides,
                                             property);
 }
 
 bool Hotspot_SetProperty(ScriptHotspot *hss, const char *property, int value)
 {
-    return set_int_property(Room::Current().State->HotspotProperties[hss->id], property, value);
+    return set_int_property(Room::Current().Hotspots[hss->id].PropertyOverrides, property, value);
 }
 
 bool Hotspot_SetTextProperty(ScriptHotspot *hss, const char *property, const char *value)
 {
-    return set_text_property(Room::Current().State->HotspotProperties[hss->id], property, value);
+    return set_text_property(Room::Current().Hotspots[hss->id].PropertyOverrides, property, value);
 }
 
 int GetHotspotIDAtRoom(int xpp, int ypp, int hit_options)

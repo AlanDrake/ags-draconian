@@ -50,8 +50,8 @@ constexpr FieldRow<RoomObjectBase> kRoomObjectBaseFields[] = {
 };
 static_assert(FieldsCoverStruct(kRoomObjectBaseFields), "RoomObjectBase: a field has no row in kRoomObjectBaseFields");
 
-// The custom properties of a definition are taken again at every load: the values the game sets are RoomState's
-// (HotspotProperties...), until PLAN.md 5.1a step 4 moves them
+// The custom properties of a definition are taken again at every load: the values the game sets are the live entity's
+// play state's (RoomHotspotState::PropertyOverrides... in the engine)
 constexpr FieldRow<RoomHotspotDef> kRoomHotspotDefFields[] = {
     BaseFields<RoomHotspotDef, RoomObjectBase>("Base"),
     Field<&RoomHotspotDef::Name>("Name"),

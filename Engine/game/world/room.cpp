@@ -190,7 +190,7 @@ int Room_GetHotspotCount()
 
 int Room_GetObjectCount()
 {
-    return Room::Current().State->ObjectCount;
+    return static_cast<int>(Room::Current().State->Objects.size());
 }
 
 int Room_GetRegionCount()
@@ -230,15 +230,15 @@ int Room_GetBackgroundCount()
 
 ScriptShaderInstance *Room_GetBackgroundShader()
 {
-    return static_cast<ScriptShaderInstance *>(
-        ccGetObjectAddressFromHandle(Room::Current().State->GetBgShaderHandle()));
+    return static_cast<ScriptShaderInstance *>(ccGetObjectAddressFromHandle(Room::Current().State->BgShaderHandle));
 }
 
 void Room_SetBackgroundShader(ScriptShaderInstance *shader_inst)
 {
     Room &room = Room::Current();
-    room.State->SetBgShader(shader_inst ? shader_inst->GetID() : ScriptShaderInstance::NullInstanceID,
-                            ccReplaceObjectHandle(room.State->GetBgShaderHandle(), shader_inst));
+    const int shader_handle = ccReplaceObjectHandle(room.State->BgShaderHandle, shader_inst);
+    room.State->BgShaderID = shader_inst ? shader_inst->GetID() : ScriptShaderInstance::NullInstanceID;
+    room.State->BgShaderHandle = shader_handle;
 }
 
 int Room_GetLeftEdge()
@@ -264,23 +264,23 @@ int Room_GetBottomEdge()
 int Room_GetProperty(const char *property)
 {
     Room &room = Room::Current();
-    return get_int_property(room.Properties, room.State->Properties, property);
+    return get_int_property(room.Properties, room.State->PropertyOverrides, property);
 }
 
 const char *Room_GetTextProperty(const char *property)
 {
     Room &room = Room::Current();
-    return get_text_property_dynamic_string(room.Properties, room.State->Properties, property);
+    return get_text_property_dynamic_string(room.Properties, room.State->PropertyOverrides, property);
 }
 
 bool Room_SetProperty(const char *property, int value)
 {
-    return set_int_property(Room::Current().State->Properties, property, value);
+    return set_int_property(Room::Current().State->PropertyOverrides, property, value);
 }
 
 bool Room_SetTextProperty(const char *property, const char *value)
 {
-    return set_text_property(Room::Current().State->Properties, property, value);
+    return set_text_property(Room::Current().State->PropertyOverrides, property, value);
 }
 
 float Room_GetFaceDirectionRatio()
@@ -391,9 +391,8 @@ void save_room_data_segment()
 {
     Room &room = Room::Current();
     const auto &global_data = room.Script->GetGlobalData();
-    room.State->ScriptDataSize = global_data.size();
     room.State->ScriptData.resize(global_data.size());
-    if (room.State->ScriptDataSize > 0)
+    if (!global_data.empty())
     {
         std::copy(global_data.begin(), global_data.end(), room.State->ScriptData.begin());
     }
@@ -422,7 +421,8 @@ void LeaveRoomScreen()
 
 void ExportRoomEntityNames(Game &game, const Room &room)
 {
-    for (uint32_t i = 0; i < room.State->ObjectCount; ++i)
+    const uint32_t object_count = static_cast<uint32_t>(room.State->Objects.size());
+    for (uint32_t i = 0; i < object_count; ++i)
     {
         if (!room.Objects[i].ScriptName.IsEmpty())
             ccAddExternalScriptObjectHandle(room.Objects[i].ScriptName, &game.Handles.Objects[i]);
@@ -455,7 +455,8 @@ void ExportRoomEntityNames(Game &game, const Room &room)
 
 void RemoveRoomEntityNames(const Room &room)
 {
-    for (uint32_t i = 0; i < room.State->ObjectCount; ++i)
+    const uint32_t object_count = static_cast<uint32_t>(room.State->Objects.size());
+    for (uint32_t i = 0; i < object_count; ++i)
     {
         if (!room.Objects[i].ScriptName.IsEmpty())
             ccRemoveExternalSymbol(room.Objects[i].ScriptName);
@@ -548,7 +549,8 @@ void unload_old_room()
 
     dispose_room_drawdata();
 
-    for (uint32_t i = 0; i < room.State->ObjectCount; i++)
+    const uint32_t object_count = static_cast<uint32_t>(room.State->Objects.size());
+    for (uint32_t i = 0; i < object_count; i++)
         room.Objects[i].MoveListID = MoveState::kNoMoveList;
 
     // Invalidate and detach any active DrawingSurfaces connected to this room
@@ -558,7 +560,7 @@ void unload_old_room()
 
     dispose_room_background_ddb();
 
-    // FIXME: room.State was already dereferenced above (room.State->ObjectCount), so a null one would have crashed there
+    // FIXME: room.State was already dereferenced above (room.State->Objects), so a null one would have crashed there
     if (room.State == nullptr)
         ;
     else if (room.Script)
@@ -567,7 +569,7 @@ void unload_old_room()
         FreeRoomScript();
     }
     else
-        room.State->ScriptDataSize = 0;
+        room.State->ScriptData.clear();
     memset(&room.WalkableAreasOn[0], 1, MAX_WALK_AREAS);
     room.BgFrame = 0;
     room.BgFrameLocked = 0;
@@ -722,14 +724,12 @@ bool BindRoomState(Room &room)
 {
     const RoomDef &def = room.Def();
     // Decide what to do if we have been or not in this room before
-    const bool first_visit = room.State->IsVisited == 0;
+    const bool first_visit = !room.State->IsVisited;
     if (first_visit)
     {
         // If we have not been in this room before, then copy necessary fields from the room's data
-        room.State->ObjectCount = def.Objects.size();
-        room.State->ScriptDataSize = 0u;
-        room.State->Objects.resize(room.State->ObjectCount);
-        room.State->ObjectProperties.resize(room.State->ObjectCount);
+        room.State->ScriptData.clear();
+        room.State->Objects.resize(def.Objects.size());
         room.State->FaceDirectionRatio = room.Options.FaceDirectionRatio;
         StartObjectsFromDefinitions(room, 0u, def.Objects.size());
         StartEntitiesFromDefinitions(room);
@@ -739,7 +739,7 @@ bool BindRoomState(Room &room)
         for (int i = 0; i < MAX_ROOM_REGIONS; i++)
             room.State->Regions[i].IsEnabled = 1;
 
-        room.State->IsVisited = 1;
+        room.State->IsVisited = true;
     }
     else
     {
@@ -752,10 +752,8 @@ bool BindRoomState(Room &room)
             Debug::Printf(kDbgMsg_Warn,
                           "WARNING: the restored room state has different number of object states than the current "
                           "room has objects (%u vs %u).",
-                          room.State->ObjectCount, (uint32_t)def.Objects.size());
-            room.State->ObjectCount = def.Objects.size();
+                          static_cast<uint32_t>(was_obj_states), (uint32_t)def.Objects.size());
             room.State->Objects.resize(def.Objects.size());
-            room.State->ObjectProperties.resize(def.Objects.size());
             if (was_obj_states < def.Objects.size())
                 StartObjectsFromDefinitions(room, was_obj_states, def.Objects.size());
         }
@@ -776,9 +774,6 @@ bool BindRoomState(Room &room)
         for (int i = 0; i < MAX_WALK_AREAS; ++i)
             room.State->WalkAreas[i].RebindDefinition(def.WalkAreas[i]);
     }
-
-    // Reset ContentFormat hint to avoid doing fixups later
-    room.State->ContentFormat = kRoomStatSvgVersion_Current;
 
     // the object list may have been resized
     room.SetState(room.State);
@@ -905,7 +900,7 @@ void load_new_room(int room_id, Character *ch)
     else
         room.SetState(&room.TempState);
 
-    const bool been_here = room.State->IsVisited > 0;
+    const bool been_here = room.State->IsVisited;
     if (BindRoomState(room))
         game.RoomChange.InNewRoom = kEnterRoom_FirstTime;
 
@@ -954,17 +949,17 @@ void load_new_room(int room_id, Character *ch)
         if (been_here)
         {
             const auto &global_data = room.Script->GetGlobalData();
-            if (room.State->ScriptDataSize > global_data.size())
+            if (room.State->ScriptData.size() > global_data.size())
             {
-                quitprintf("Restored Room %d script data size exceeds current script data (%u vs %zu bytes).", room_id,
-                           room.State->ScriptDataSize, global_data.size());
+                quitprintf("Restored Room %d script data size exceeds current script data (%zu vs %zu bytes).", room_id,
+                           room.State->ScriptData.size(), global_data.size());
             }
-            else if (room.State->ScriptDataSize < global_data.size())
+            else if (room.State->ScriptData.size() < global_data.size())
             {
-                Debug::Printf(
-                    kDbgMsg_Warn,
-                    "WARNING: Restored Room %d script data size is less than the current script data (%u vs %zu bytes)",
-                    room_id, room.State->ScriptDataSize, global_data.size());
+                Debug::Printf(kDbgMsg_Warn,
+                              "WARNING: Restored Room %d script data size is less than the current script data (%zu vs "
+                              "%zu bytes)",
+                              room_id, room.State->ScriptData.size(), global_data.size());
             }
             room.Script->CopyGlobalData(room.State->ScriptData);
         }
@@ -1597,7 +1592,7 @@ int HasPlayerBeenInRoom(int roomnum)
     if ((roomnum < 0) || (roomnum >= MAX_ROOMS))
         return 0;
     RoomState *roomstat = GetRoomStateIfExists(roomnum);
-    return (roomstat != nullptr) && (roomstat->IsVisited != 0);
+    return (roomstat != nullptr) && roomstat->IsVisited;
 }
 
 void CallRoomScript(int value)

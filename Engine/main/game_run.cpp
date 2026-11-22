@@ -567,7 +567,7 @@ bool run_service_key_controls(KeyInput &out_key)
                                game.PlayerChar->Frame, (IsGamePaused() == 0) ? "" : "\nGame paused.",
                                (game.Play.GroundLevelAreasDisabled == 0) ? "" : "\nGround areas disabled.",
                                (IsInterfaceEnabled() == 0) ? "\nGame in Wait state" : "");
-        for (uint32_t obj_id = 0; obj_id < room.State->ObjectCount; obj_id++)
+        for (uint32_t obj_id = 0; obj_id < room.State->Objects.size(); obj_id++)
         {
             if (obj_id >= 8)
                 break; // TODO: measure the graphical size of the text instead of counting objects
@@ -1044,7 +1044,7 @@ static void update_objects_scale()
     if (game.DisplayedRoom < 0)
         return;
 
-    for (uint32_t obj_id = 0; obj_id < room.State->ObjectCount; ++obj_id)
+    for (uint32_t obj_id = 0; obj_id < room.State->Objects.size(); ++obj_id)
     {
         update_object_scale(game, room, obj_id);
     }

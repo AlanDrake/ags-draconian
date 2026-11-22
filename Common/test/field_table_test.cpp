@@ -303,6 +303,7 @@ struct Stored : Kind
     Pointf Anchor;
     Point Offset;
     Rect Area;
+    Size Extent;
     std::vector<int> List;
     std::vector<uint8_t> Bytes;
     std::vector<String> Words;
@@ -340,6 +341,7 @@ constexpr FieldRow<Stored> kStoredFields[] = {
     Field<&Stored::Anchor>("Anchor"),
     Field<&Stored::Offset>("Offset"),
     Field<&Stored::Area>("Area"),
+    Field<&Stored::Extent>("Extent"),
     Field<&Stored::List>("List"),
     Field<&Stored::Bytes>("Bytes"),
     Field<&Stored::Words>("Words"),
@@ -825,7 +827,7 @@ TEST(FieldTable, PrintsContainersInOneOrder)
                  PrintFields(a).GetCStr());
 }
 
-// A rectangle is one value; a map with a hash and a comparison of its own compares its keys with them
+// A rectangle and a size are one value each; a map with a hash and a comparison of its own compares its keys with them
 TEST(FieldTable, RectanglesAndMapsWithoutCase)
 {
     Rect a = RectWH(10, 20, 30, 40);
@@ -834,6 +836,13 @@ TEST(FieldTable, RectanglesAndMapsWithoutCase)
     EXPECT_FALSE(FieldValue<Rect>::Equal(a, b));
     EXPECT_EQ(RectWH(11, 21, 31, 41), b);
     EXPECT_STREQ("(11, 21)-(41, 61)", FieldValue<Rect>::Print(b).GetCStr());
+
+    Size size(30, 40);
+    Size other_size = size;
+    FieldValue<Size>::Alter(other_size);
+    EXPECT_FALSE(FieldValue<Size>::Equal(size, other_size));
+    EXPECT_TRUE(Size(31, 41) == other_size);
+    EXPECT_STREQ("(31, 41)", FieldValue<Size>::Print(other_size).GetCStr());
 
     StringIMap tags = {{"Weight", "1"}, {"Colour", "red"}};
     StringIMap same_tags = {{"WEIGHT", "1"}, {"colour", "red"}};
@@ -1107,8 +1116,8 @@ TEST(FieldTable, FontDefHasARowPerField)
 }
 
 // Every value type with a stored form comes back from a record: a base, numbers of every width and sign, enums, floating
-// point, texts, points, a rectangle, vectors (of bytes, of numbers, of texts, of records), arrays, maps, a set, a nested
-// record. The fields of the other roles are not in the record: the object read keeps its own.
+// point, texts, points, a rectangle, a size, vectors (of bytes, of numbers, of texts, of records), arrays, maps, a set,
+// a nested record. The fields of the other roles are not in the record: the object read keeps its own.
 TEST(FieldRecord, EveryValueTypeMakesARoundTrip)
 {
     Stored saved = MakeStored();

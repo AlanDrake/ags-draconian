@@ -160,7 +160,7 @@ Bitmap *prepare_walkable_areas(int source_char_id)
     }
 
     // check for any blocking objects in the room, and deal with them as well
-    for (uint32_t obj_id = 0; obj_id < room.State->ObjectCount; obj_id++)
+    for (uint32_t obj_id = 0; obj_id < room.State->Objects.size(); obj_id++)
     {
         if (!room.Objects[obj_id].is_enabled())
             continue;
@@ -300,24 +300,24 @@ void Walkarea_SetFaceDirectionRatio(ScriptWalkableArea *wa, float ratio)
 int Walkarea_GetProperty(ScriptWalkableArea *wa, const char *property)
 {
     Room &room = Room::Current();
-    return get_int_property(room.WalkAreas[wa->id].Properties, room.State->WalkAreaProperties[wa->id], property);
+    return get_int_property(room.WalkAreas[wa->id].Properties, room.WalkAreas[wa->id].PropertyOverrides, property);
 }
 
 const char *Walkarea_GetTextProperty(ScriptWalkableArea *wa, const char *property)
 {
     Room &room = Room::Current();
-    return get_text_property_dynamic_string(room.WalkAreas[wa->id].Properties, room.State->WalkAreaProperties[wa->id],
+    return get_text_property_dynamic_string(room.WalkAreas[wa->id].Properties, room.WalkAreas[wa->id].PropertyOverrides,
                                             property);
 }
 
 bool Walkarea_SetProperty(ScriptWalkableArea *wa, const char *property, int value)
 {
-    return set_int_property(Room::Current().State->WalkAreaProperties[wa->id], property, value);
+    return set_int_property(Room::Current().WalkAreas[wa->id].PropertyOverrides, property, value);
 }
 
 bool Walkarea_SetTextProperty(ScriptWalkableArea *wa, const char *property, const char *value)
 {
-    return set_text_property(Room::Current().State->WalkAreaProperties[wa->id], property, value);
+    return set_text_property(Room::Current().WalkAreas[wa->id].PropertyOverrides, property, value);
 }
 
 #include "script/script_runtime.h"

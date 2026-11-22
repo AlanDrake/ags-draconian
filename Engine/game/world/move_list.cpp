@@ -18,10 +18,51 @@
 #include <cstdlib>
 
 #include "util/common.h"
+#include "util/field_table.h"
 #include "util/stream.h"
 
 using namespace AGS::Common;
 using namespace AGS::Engine;
+
+namespace
+{
+
+// The run's parameters (RunPathParams), and a view animation's flow (ViewAnimateParams' base, object.cpp). Here, with
+// the move list's table that holds them, so that the move list links without the game's objects (engine_test). The
+// struct has constructors, so its fields cannot be counted (FieldsCoverStruct).
+constexpr FieldRow<AnimFlowParams> kAnimFlowParamsFields[] = {
+    Field<&AnimFlowParams::Flow>("Flow"),
+    Field<&AnimFlowParams::InitialDirection>("InitialDirection"),
+    Field<&AnimFlowParams::Direction>("Direction"),
+};
+
+// What MoveList::WriteToSavegame writes is saved. The position is derived: the legacy reader computes it from the saved
+// fields (CalcCurrentPos: StageStart, StageSteps, StageSpeeds[Stage] and the run's direction), and every step of the
+// move sets it again
+constexpr FieldRow<MoveList> kMoveListFields[] = {
+    Field<&MoveList::Path>("Path"),
+    Field<&MoveList::StageSpeeds>("StageSpeeds"),
+    Field<&MoveList::StageFlags>("StageFlags"),
+    Field<&MoveList::Stage>("Stage"),
+    Field<&MoveList::StageStart>("StageStart"),
+    Field<&MoveList::StageSteps>("StageSteps"),
+    Field<&MoveList::Done>("Done"),
+    Field<&MoveList::RunParams>("RunParams"),
+    Field<&MoveList::CurrentPos>("CurrentPos", FieldRole::Derived),
+};
+static_assert(FieldsCoverStruct(kMoveListFields), "MoveList: a field has no row in kMoveListFields");
+
+} // namespace
+
+FieldTable<AnimFlowParams> AnimFlowParams::Fields()
+{
+    return {"AnimFlowParams", kAnimFlowParamsFields};
+}
+
+FieldTable<MoveList> MoveList::Fields()
+{
+    return {"MoveList", kMoveListFields};
+}
 
 float MoveList::GetStepLength() const
 {

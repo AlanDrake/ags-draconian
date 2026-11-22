@@ -26,7 +26,9 @@
 // object's frame offset after the update (the offset of the view frame it shows,
 // animating, set or restored, none for a plain sprite or a frame the views do
 // not have); a later
-// visit's round trip of every field of the five entities, by their field tables.
+// visit's round trip of every field of the five entities, by their field tables;
+// a room state's table, every saved field at every depth, and the record round
+// trip of a room state, a move list and an overlay's and an animation's states.
 // The room is made by hand: no room file is read.
 //
 // Not tested: load_new_room itself (it reads the room file and the room
@@ -35,6 +37,7 @@
 //
 //=============================================================================
 #include <algorithm>
+#include <map>
 #include <memory>
 #include <string>
 #include <type_traits>
@@ -45,11 +48,13 @@
 #include "game/game.h"
 #include "game/game_context.h"
 #include "game/game_struct_defines.h"
+#include "game/render/screen_overlay.h"
 #include "game/save/savegame.h"
 #include "game/save/savegame_blocks.h"
 #include "game/save/savegame_internal.h"
 #include "game/view_def.h"
 #include "game/world/hotspot.h"
+#include "game/world/move_list.h"
 #include "game/world/object.h"
 #include "game/world/region.h"
 #include "game/world/room.h"
@@ -61,6 +66,7 @@
 #include "game/world/walkable_area.h"
 #include "gfx/bitmap.h"
 #include "gtest/gtest.h"
+#include "util/field_record.h"
 #include "util/field_table.h"
 #include "util/memorystream.h"
 #include "util/stream.h"
@@ -473,9 +479,7 @@ TEST_F(LoadedRoom, FirstVisitTakesTheDefinition)
 {
     EXPECT_TRUE(BindRoomState(_room));
 
-    ASSERT_EQ(static_cast<uint32_t>(kObjectCount), _state.ObjectCount);
     ASSERT_EQ(static_cast<size_t>(kObjectCount), _state.Objects.size());
-    EXPECT_EQ(static_cast<size_t>(kObjectCount), _state.ObjectProperties.size());
     EXPECT_EQ(&_state.Objects[0], _room.Objects);
     for (int i = 0; i < kObjectCount; ++i)
     {
@@ -487,18 +491,27 @@ TEST_F(LoadedRoom, FirstVisitTakesTheDefinition)
         EXPECT_FALSE(obj.IsMoving());
         EXPECT_FALSE(obj.is_animating());
         EXPECT_EQ(100, obj.Zoom);
+        EXPECT_TRUE(obj.PropertyOverrides.empty());
     }
     for (int i = 0; i < MAX_ROOM_HOTSPOTS; ++i)
     {
         EXPECT_TRUE(_state.Hotspots[i].IsEnabled) << "hotspot " << i;
         EXPECT_STREQ(String::FromFormat("Hotspot %d", i).GetCStr(), _state.Hotspots[i].Name.GetCStr());
+        EXPECT_TRUE(_state.Hotspots[i].PropertyOverrides.empty()) << "hotspot " << i;
     }
     for (int i = 0; i < MAX_ROOM_REGIONS; ++i)
+    {
         EXPECT_EQ(1, _state.Regions[i].IsEnabled) << "region " << i;
+        EXPECT_TRUE(_state.Regions[i].PropertyOverrides.empty()) << "region " << i;
+    }
     for (int i = 0; i < MAX_WALK_BEHINDS; ++i)
         EXPECT_EQ(500 + i, _state.WalkBehinds[i].Baseline) << "walk-behind " << i;
     for (int i = 0; i < MAX_WALK_AREAS; ++i)
+    {
         EXPECT_EQ(0.5f + i, _state.WalkAreas[i].FaceDirectionRatio) << "walkable area " << i;
+        EXPECT_TRUE(_state.WalkAreas[i].PropertyOverrides.empty()) << "walkable area " << i;
+    }
+    EXPECT_TRUE(_state.PropertyOverrides.empty());
     ExpectEntitiesTakeTheDefinition(_state, _room.Def());
     // the room reads the lists of the bound state
     EXPECT_EQ(&_state.Hotspots[0], _room.Hotspots);
@@ -506,8 +519,7 @@ TEST_F(LoadedRoom, FirstVisitTakesTheDefinition)
     EXPECT_EQ(&_state.WalkAreas[0], _room.WalkAreas);
     EXPECT_EQ(&_state.WalkBehinds[0], _room.WalkBehinds);
     EXPECT_EQ(1.25f, _state.FaceDirectionRatio);
-    EXPECT_EQ(1, _state.IsVisited);
-    EXPECT_EQ(kRoomStatSvgVersion_Current, _state.ContentFormat);
+    EXPECT_TRUE(_state.IsVisited);
 }
 
 TEST_F(LoadedRoom, SpriteOutsideTheInternalRangeBecomesZero)
@@ -540,6 +552,12 @@ TEST_F(LoadedRoom, LaterVisitKeepsTheState)
     ScriptWalkbehind walkbehind6;
     walkbehind6.id = 6;
     Walkbehind_SetBaseline(&walkbehind6, 333);
+    // the custom properties' values that the script set
+    _state.Objects[1].PropertyOverrides["Weight"] = "9";
+    _state.Hotspots[4].PropertyOverrides["Smell"] = "sweet";
+    _state.Regions[5].PropertyOverrides["Wet"] = "1";
+    _state.WalkAreas[2].PropertyOverrides["Slippery"] = "yes";
+    _state.PropertyOverrides["Mood"] = "gloomy";
     const RoomObject changed = _state.Objects[1];
     // what the state must save after the next load: the same, the walkable areas' face direction ratio included,
     // although the room file below gives another one (9): a room state keeps it between visits (the user's decision
@@ -582,7 +600,13 @@ TEST_F(LoadedRoom, LaterVisitKeepsTheState)
     EXPECT_STREQ("Renamed hotspot", _state.Hotspots[4].Name.GetCStr());
     EXPECT_EQ(0, _state.Regions[5].IsEnabled);
     EXPECT_EQ(333, _state.WalkBehinds[6].Baseline);
-    EXPECT_EQ(1, _state.IsVisited);
+    EXPECT_TRUE(_state.IsVisited);
+    EXPECT_STREQ("9", _state.Objects[1].PropertyOverrides["Weight"].GetCStr());
+    EXPECT_TRUE(_state.Objects[0].PropertyOverrides.empty());
+    EXPECT_STREQ("sweet", _state.Hotspots[4].PropertyOverrides["Smell"].GetCStr());
+    EXPECT_STREQ("1", _state.Regions[5].PropertyOverrides["Wet"].GetCStr());
+    EXPECT_STREQ("yes", _state.WalkAreas[2].PropertyOverrides["Slippery"].GetCStr());
+    EXPECT_STREQ("gloomy", _state.PropertyOverrides["Mood"].GetCStr());
 }
 
 // What a room state does not keep between visits is taken from the room file again at the next load: a region's light
@@ -748,7 +772,7 @@ TEST_F(LoadedRoom, UnboundRoomReadsTheListsOfTheTemporaryState)
     EXPECT_EQ(&_room.TempState, _room.State);
     EXPECT_EQ(nullptr, _room.Objects);
     EXPECT_EQ(&_room.TempState.Hotspots[0], _room.Hotspots);
-    EXPECT_EQ(0, _room.TempState.IsVisited);
+    EXPECT_FALSE(_room.TempState.IsVisited);
     ExpectEntitiesTakeTheDefinition(_room.TempState, _room.Def());
     // the placeholder's definition has the defaults
     EXPECT_TRUE(_room.Def().Hotspots[1].ScriptName.IsEmpty());
@@ -808,6 +832,7 @@ TEST_F(LoadedRoom, RestoredStateWithFewerObjectsIsGrown)
     ScriptObject obj0;
     obj0.id = 0;
     Object_SetPosition(&obj0, 111, 222);
+    _state.Objects[0].PropertyOverrides["Weight"] = "9";
     const RoomObject kept = _state.Objects[0];
     RoomState restored;
     ASSERT_TRUE(ReadState(WriteState(_state), restored));
@@ -816,15 +841,15 @@ TEST_F(LoadedRoom, RestoredStateWithFewerObjectsIsGrown)
     _room.SetState(&restored);
     EXPECT_FALSE(BindRoomState(_room));
 
-    ASSERT_EQ(static_cast<uint32_t>(kObjectCount), restored.ObjectCount);
     ASSERT_EQ(static_cast<size_t>(kObjectCount), restored.Objects.size());
-    EXPECT_EQ(static_cast<size_t>(kObjectCount), restored.ObjectProperties.size());
     EXPECT_EQ(&restored.Objects[0], _room.Objects);
     ExpectSameObject(kept, restored.Objects[0], false);
+    EXPECT_STREQ("9", restored.Objects[0].PropertyOverrides["Weight"].GetCStr());
     for (int i = 1; i < kObjectCount; ++i)
     {
         SCOPED_TRACE(testing::Message() << "object " << i);
         ExpectSameObject(FirstVisitObject(i), restored.Objects[i], true);
+        EXPECT_TRUE(restored.Objects[i].PropertyOverrides.empty());
     }
 }
 
@@ -842,9 +867,7 @@ TEST_F(LoadedRoom, RestoredStateWithMoreObjectsIsCut)
     _room.SetState(&restored);
     EXPECT_FALSE(BindRoomState(_room));
 
-    EXPECT_EQ(1u, restored.ObjectCount);
     ASSERT_EQ(1u, restored.Objects.size());
-    EXPECT_EQ(1u, restored.ObjectProperties.size());
     EXPECT_EQ(&restored.Objects[0], _room.Objects);
     ExpectSameObject(kept, restored.Objects[0], false);
 }
@@ -894,72 +917,67 @@ TEST(RoomObjectSave, SpriteAboveInt16RoundTrips)
 TEST(RoomStateSave, EverySavedFieldIsRestored)
 {
     RoomState state;
-    state.IsVisited = 1;
-    state.ObjectCount = 2;
+    state.IsVisited = true;
     state.Objects.resize(2);
-    state.ObjectProperties.resize(2);
     SetSavedFields(state.Objects[0], 0);
     SetSavedFields(state.Objects[1], 1);
-    state.ObjectProperties[1]["Weight"] = "12";
+    state.Objects[1].PropertyOverrides["Weight"] = "12";
     for (int i = 0; i < MAX_ROOM_HOTSPOTS; ++i)
     {
         state.Hotspots[i].IsEnabled = (i % 2) == 0;
         state.Hotspots[i].Name = String::FromFormat("Hotspot %d", i);
     }
-    state.HotspotProperties[2]["Smell"] = "sweet";
+    state.Hotspots[2].PropertyOverrides["Smell"] = "sweet";
     for (int i = 0; i < MAX_ROOM_REGIONS; ++i)
         state.Regions[i].IsEnabled = static_cast<char>(i % 3 == 0);
-    state.RegionProperties[3]["Wet"] = "1";
+    state.Regions[3].PropertyOverrides["Wet"] = "1";
     for (int i = 0; i < MAX_WALK_BEHINDS; ++i)
         state.WalkBehinds[i].Baseline = static_cast<short>(700 + i);
     for (int i = 0; i < MAX_WALK_AREAS; ++i)
         state.WalkAreas[i].FaceDirectionRatio = 0.75f + i;
-    state.WalkAreaProperties[4]["Slippery"] = "yes";
-    state.Properties["Mood"] = "gloomy";
+    state.WalkAreas[4].PropertyOverrides["Slippery"] = "yes";
+    state.PropertyOverrides["Mood"] = "gloomy";
     state.FaceDirectionRatio = 2.5f;
-    state.SetBgShader(5, 6);
+    state.BgShaderID = 5;
+    state.BgShaderHandle = 6;
     state.ScriptData = {1, 2, 3};
-    state.ScriptDataSize = 3;
 
     const std::vector<uint8_t> saved = WriteState(state);
     RoomState restored;
     EXPECT_TRUE(ReadState(saved, restored)) << "the read did not take the whole stream";
 
-    EXPECT_EQ(1, restored.IsVisited);
-    ASSERT_EQ(2u, restored.ObjectCount);
+    EXPECT_TRUE(restored.IsVisited);
     ASSERT_EQ(2u, restored.Objects.size());
-    ASSERT_EQ(2u, restored.ObjectProperties.size());
     for (int i = 0; i < 2; ++i)
     {
         SCOPED_TRACE(testing::Message() << "object " << i);
         ExpectSameObject(state.Objects[i], restored.Objects[i], false);
-        EXPECT_EQ(state.ObjectProperties[i], restored.ObjectProperties[i]);
+        EXPECT_EQ(state.Objects[i].PropertyOverrides, restored.Objects[i].PropertyOverrides);
     }
     for (int i = 0; i < MAX_ROOM_HOTSPOTS; ++i)
     {
         EXPECT_EQ(state.Hotspots[i].IsEnabled, restored.Hotspots[i].IsEnabled) << "hotspot " << i;
         EXPECT_STREQ(state.Hotspots[i].Name.GetCStr(), restored.Hotspots[i].Name.GetCStr());
-        EXPECT_EQ(state.HotspotProperties[i], restored.HotspotProperties[i]) << "hotspot " << i;
+        EXPECT_EQ(state.Hotspots[i].PropertyOverrides, restored.Hotspots[i].PropertyOverrides) << "hotspot " << i;
     }
     for (int i = 0; i < MAX_ROOM_REGIONS; ++i)
     {
         EXPECT_EQ(state.Regions[i].IsEnabled, restored.Regions[i].IsEnabled) << "region " << i;
-        EXPECT_EQ(state.RegionProperties[i], restored.RegionProperties[i]) << "region " << i;
+        EXPECT_EQ(state.Regions[i].PropertyOverrides, restored.Regions[i].PropertyOverrides) << "region " << i;
     }
     for (int i = 0; i < MAX_WALK_BEHINDS; ++i)
         EXPECT_EQ(state.WalkBehinds[i].Baseline, restored.WalkBehinds[i].Baseline) << "walk-behind " << i;
     for (int i = 0; i < MAX_WALK_AREAS; ++i)
     {
         EXPECT_EQ(state.WalkAreas[i].FaceDirectionRatio, restored.WalkAreas[i].FaceDirectionRatio) << "area " << i;
-        EXPECT_EQ(state.WalkAreaProperties[i], restored.WalkAreaProperties[i]) << "walkable area " << i;
+        EXPECT_EQ(state.WalkAreas[i].PropertyOverrides, restored.WalkAreas[i].PropertyOverrides)
+            << "walkable area " << i;
     }
-    EXPECT_EQ(state.Properties, restored.Properties);
+    EXPECT_EQ(state.PropertyOverrides, restored.PropertyOverrides);
     EXPECT_EQ(2.5f, restored.FaceDirectionRatio);
-    EXPECT_EQ(5, restored.GetBgShaderID());
-    EXPECT_EQ(6, restored.GetBgShaderHandle());
-    EXPECT_EQ(3u, restored.ScriptDataSize);
+    EXPECT_EQ(5, restored.BgShaderID);
+    EXPECT_EQ(6, restored.BgShaderHandle);
     EXPECT_EQ(state.ScriptData, restored.ScriptData);
-    EXPECT_EQ(kRoomStatSvgVersion_Current, restored.ContentFormat);
     EXPECT_TRUE(saved == WriteState(restored)) << "saving the restored state gives other bytes";
 }
 
@@ -1514,7 +1532,7 @@ TEST_F(LoadedRoom, EveryRegionFieldIsRestoredOrTakenAgain)
 TEST_F(LoadedRoom, EveryWalkableAreaFieldIsRestoredOrTakenAgain)
 {
     auto area2 = [](RoomState &state) -> RoomWalkableArea & { return state.WalkAreas[2]; };
-    EXPECT_EQ("", (RoundTripLosses<RoomWalkableArea, RoomWalkableAreaDef>(area2)));
+    EXPECT_EQ("", (RoundTripLosses<RoomWalkableArea, RoomWalkableAreaDef, RoomWalkableAreaState>(area2)));
 }
 
 TEST_F(LoadedRoom, EveryWalkBehindFieldIsRestoredOrTakenAgain)
@@ -1537,6 +1555,13 @@ TEST(RoomFieldTables, EveryRowNamesItsOwnMember)
     EXPECT_TRUE(FieldsAreDistinct<RoomObjectState>(RoomObject()));
     EXPECT_TRUE(FieldsAreDistinct(RoomHotspotState()));
     EXPECT_TRUE(FieldsAreDistinct(RoomRegionState()));
+    EXPECT_TRUE(FieldsAreDistinct(RoomWalkableAreaState()));
+    EXPECT_TRUE(FieldsAreDistinct(RoomObject()));
+    EXPECT_TRUE(FieldsAreDistinct(RoomHotspot()));
+    EXPECT_TRUE(FieldsAreDistinct(RoomRegion()));
+    EXPECT_TRUE(FieldsAreDistinct(RoomWalkableArea()));
+    EXPECT_TRUE(FieldsAreDistinct(RoomWalkBehind()));
+    EXPECT_TRUE(FieldsAreDistinct(RoomState()));
 }
 
 // The room's tables have names of their own, which are their record types' names in a save
@@ -1546,7 +1571,161 @@ TEST(RoomFieldTables, EveryTableHasANameOfItsOwn)
         RoomObjectBase::Fields().Name,   RoomHotspotDef::Fields().Name,      RoomObjectDef::Fields().Name,
         RoomRegionDef::Fields().Name,    RoomWalkableAreaDef::Fields().Name, RoomWalkBehindDef::Fields().Name,
         RoomOptions::Fields().Name,      RoomEdges::Fields().Name,           RoomObjectState::Fields().Name,
-        RoomHotspotState::Fields().Name, RoomRegionState::Fields().Name};
+        RoomHotspotState::Fields().Name, RoomRegionState::Fields().Name,     RoomWalkableAreaState::Fields().Name,
+        RoomObject::Fields().Name,       RoomHotspot::Fields().Name,         RoomRegion::Fields().Name,
+        RoomWalkableArea::Fields().Name, RoomWalkBehind::Fields().Name,      RoomState::Fields().Name,
+        MoveList::Fields().Name,         ScreenOverlayState::Fields().Name,  AnimatedOverlayState::Fields().Name};
     std::sort(names.begin(), names.end());
     EXPECT_EQ(names.end(), std::adjacent_find(names.begin(), names.end()));
+}
+
+namespace
+{
+
+// The count of the values that a record of the type holds, at every depth: a nested record counts its own values, any
+// other field one. A list of records counts the items that the object has: the lengths of such lists are given by
+// their field's name (lengths), and a list of records without one fails the test.
+size_t SavedValueCount(const RecordSchema &schema, const String &type_name, const std::map<String, size_t> &lengths)
+{
+    const RecordType *type = schema.Find(type_name);
+    if (!type)
+    {
+        ADD_FAILURE() << "no record type " << type_name.GetCStr();
+        return 0;
+    }
+    size_t count = 0;
+    for (const RecordType::Field &field : type->Fields)
+    {
+        if (field.Shape.Kind == FieldKind::Record)
+        {
+            count += SavedValueCount(schema, field.Shape.Type, lengths);
+        }
+        else if (field.Shape.Kind == FieldKind::List && field.Shape.Parts[0].Kind == FieldKind::Record)
+        {
+            const auto length = lengths.find(field.Name);
+            if (length == lengths.end())
+                ADD_FAILURE() << "no length for the list " << type_name.GetCStr() << "." << field.Name.GetCStr();
+            else
+                count += length->second * SavedValueCount(schema, field.Shape.Parts[0].Type, lengths);
+        }
+        else
+        {
+            count += 1;
+        }
+    }
+    return count;
+}
+
+// Writes an object as a record of its type, after the schema, and reads the record into another object, as a block of
+// records does (field_record.h); returns the reader's error, empty if there is none
+template <typename T>
+std::string RecordRoundTrip(const T &saved, T &read)
+{
+    std::vector<uint8_t> bytes;
+    {
+        Stream out(std::make_unique<VectorStream>(bytes, kStream_Write));
+        RecordSchema schema;
+        AddRecordType<T>(schema);
+        schema.Write(&out);
+        RecordOutput record(&out);
+        WriteRecord(saved, record);
+    }
+    Stream in(std::make_unique<VectorStream>(bytes));
+    RecordSchema schema;
+    if (!schema.Read(&in))
+        return "the schema does not read";
+    RecordInput record(&in, schema);
+    const RecordType *type = record.FindType(T::Fields().Name);
+    if (!type)
+        return "the schema has no record type of the table's name";
+    ReadRecord(read, record, *type);
+    if (record.Ok() && !in.EOS())
+        return "the read did not take the whole record";
+    return record.Error().GetCStr();
+}
+
+std::string Lines(const std::vector<String> &lines)
+{
+    std::string text;
+    for (const String &line : lines)
+        text += std::string(line.GetCStr()) + "\n";
+    return text;
+}
+
+} // namespace
+
+// AlterFields changes every saved field of a room state, at every depth: each value that its record holds (the
+// entities' parts included) gives one line of DiffFields; each saved row of the state's table, changed alone, makes
+// the state differ
+TEST(RoomStateFields, AlterChangesEverySavedFieldAtEveryDepth)
+{
+    RoomState state;
+    state.Objects.resize(1);
+    RoomState altered = state;
+    AlterFields(altered);
+    RecordSchema schema;
+    AddRecordType<RoomState>(schema);
+    const std::map<String, size_t> lengths = {{"Objects", 1},
+                                              {"Hotspots", MAX_ROOM_HOTSPOTS},
+                                              {"Regions", MAX_ROOM_REGIONS},
+                                              {"WalkBehinds", MAX_WALK_BEHINDS},
+                                              {"WalkAreas", MAX_WALK_AREAS}};
+    const std::vector<String> lines = DiffFields(state, altered);
+    EXPECT_EQ(SavedValueCount(schema, RoomState::Fields().Name, lengths), lines.size()) << Lines(lines);
+    EXPECT_FALSE(SavedFieldsEqual(state, altered));
+    for (const FieldRow<RoomState> &row : RoomState::Fields())
+    {
+        SCOPED_TRACE(row.Name);
+        RoomState one_changed = state;
+        AlterField(one_changed, row);
+        EXPECT_FALSE(DiffFields(state, one_changed).empty());
+        EXPECT_FALSE(SavedFieldsEqual(state, one_changed));
+    }
+}
+
+// A room state comes back from a record into a state whose object list has the same length, every saved field at
+// every depth; a record holds no field of another role (the entities' definition parts that the room file gives)
+TEST(RoomStateFields, RecordRoundTripGivesEverySavedField)
+{
+    RoomState saved;
+    saved.Objects.resize(1);
+    AlterFields(saved);
+    RoomState read;
+    read.Objects.resize(1);
+    EXPECT_EQ("", RecordRoundTrip(saved, read));
+    EXPECT_EQ("", Lines(DiffFields(saved, read)));
+
+    RoomState other_roles = saved;
+    AlterFields(other_roles, FieldRole::FromDefinition);
+    AlterFields(other_roles, FieldRole::Derived);
+    RoomState read_again;
+    read_again.Objects.resize(1);
+    EXPECT_EQ("", RecordRoundTrip(other_roles, read_again));
+    EXPECT_EQ("", Lines(DiffFields(saved, read_again)));
+    EXPECT_FALSE(DiffFields(other_roles, read_again).empty());
+}
+
+// The structs of the other blocks that become records (PLAN.md 5.12 step 4) come back from a record the same: a move
+// list, an overlay's state and an overlay animation's state, every saved field; the derived ones are not in the record
+TEST(RoomStateFields, MoveListAndOverlayRecordsRoundTrip)
+{
+    MoveList list;
+    AlterFields(list);
+    AlterFields(list, FieldRole::Derived);
+    MoveList read_list;
+    EXPECT_EQ("", RecordRoundTrip(list, read_list));
+    EXPECT_EQ("CurrentPos: (1, 1) != (0, 0)\n", Lines(DiffFields(list, read_list)));
+
+    ScreenOverlayState over;
+    AlterFields(over);
+    AlterFields(over, FieldRole::Derived);
+    ScreenOverlayState read_over;
+    EXPECT_EQ("", RecordRoundTrip(over, read_over));
+    EXPECT_EQ("ScaledSize: (1, 1) != (0, 0)\n", Lines(DiffFields(over, read_over)));
+
+    AnimatedOverlayState anim;
+    AlterFields(anim);
+    AnimatedOverlayState read_anim;
+    EXPECT_EQ("", RecordRoundTrip(anim, read_anim));
+    EXPECT_EQ("", Lines(DiffFields(anim, read_anim)));
 }

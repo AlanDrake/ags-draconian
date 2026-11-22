@@ -61,16 +61,17 @@ using namespace AGS::Engine;
 
 bool IsValidObject(int obj_id)
 {
-    return ((obj_id >= 0) && (static_cast<uint32_t>(obj_id) < Room::Current().State->ObjectCount));
+    return ((obj_id >= 0) && (static_cast<size_t>(obj_id) < Room::Current().State->Objects.size()));
 }
 
 bool AssertObject(const char *apiname, int obj_id)
 {
     Room &room = Room::Current();
-    if ((obj_id >= 0) && (static_cast<uint32_t>(obj_id) < room.State->ObjectCount))
+    const uint32_t object_count = static_cast<uint32_t>(room.State->Objects.size());
+    if ((obj_id >= 0) && (static_cast<uint32_t>(obj_id) < object_count))
         return true;
     debug_script_error("%s: invalid object id %d (range is 0..%d)", apiname, obj_id,
-                       room.State->ObjectCount > 0 ? room.State->ObjectCount - 1 : 0);
+                       object_count > 0 ? object_count - 1 : 0);
     return false;
 }
 
@@ -182,7 +183,8 @@ int GetObjectIDAtRoom(int roomx, int roomy, int hit_options)
     const bool only_clickable = (hit_options & kHit_Interactable) != 0;
     int bestshotyp = -1, bestshotwas = -1;
     // Iterate through all objects in the room
-    for (uint32_t obj_id = 0; obj_id < room.State->ObjectCount; obj_id++)
+    const uint32_t object_count = static_cast<uint32_t>(room.State->Objects.size());
+    for (uint32_t obj_id = 0; obj_id < object_count; obj_id++)
     {
         if (!room.Objects[obj_id].is_displayed())
         {
@@ -1461,7 +1463,7 @@ int GetObjectProperty(int obj_id, const char *property)
     {
         return 0;
     }
-    return get_int_property(room.Objects[obj_id].Properties, room.State->ObjectProperties[obj_id], property);
+    return get_int_property(room.Objects[obj_id].Properties, room.Objects[obj_id].PropertyOverrides, property);
 }
 
 void GetObjectPropertyText(int obj_id, const char *property, char *buffer)
@@ -1471,7 +1473,7 @@ void GetObjectPropertyText(int obj_id, const char *property, char *buffer)
     {
         return;
     }
-    get_text_property(room.Objects[obj_id].Properties, room.State->ObjectProperties[obj_id], property, buffer);
+    get_text_property(room.Objects[obj_id].Properties, room.Objects[obj_id].PropertyOverrides, property, buffer);
 }
 
 int Object_GetProperty(ScriptObject *obj, const char *property)
@@ -1491,7 +1493,7 @@ const char *Object_GetTextProperty(ScriptObject *obj, const char *property)
     {
         return nullptr;
     }
-    return get_text_property_dynamic_string(room.Objects[obj->id].Properties, room.State->ObjectProperties[obj->id],
+    return get_text_property_dynamic_string(room.Objects[obj->id].Properties, room.Objects[obj->id].PropertyOverrides,
                                             property);
 }
 
@@ -1501,7 +1503,7 @@ bool Object_SetProperty(ScriptObject *obj, const char *property, int value)
     {
         return false;
     }
-    return set_int_property(Room::Current().State->ObjectProperties[obj->id], property, value);
+    return set_int_property(Room::Current().Objects[obj->id].PropertyOverrides, property, value);
 }
 
 bool Object_SetTextProperty(ScriptObject *obj, const char *property, const char *value)
@@ -1510,7 +1512,7 @@ bool Object_SetTextProperty(ScriptObject *obj, const char *property, const char 
     {
         return false;
     }
-    return set_text_property(Room::Current().State->ObjectProperties[obj->id], property, value);
+    return set_text_property(Room::Current().Objects[obj->id].PropertyOverrides, property, value);
 }
 
 bool Object_GetUseRegionTint(ScriptObject *obj)
@@ -1846,13 +1848,8 @@ static bool CycleNextFrame(const View *view, uint16_t &loop, uint16_t &frame, bo
 namespace
 {
 
-// These two structs have constructors, so their fields cannot be counted (FieldsCoverStruct)
-constexpr FieldRow<AnimFlowParams> kAnimFlowParamsFields[] = {
-    Field<&AnimFlowParams::Flow>("Flow"),
-    Field<&AnimFlowParams::InitialDirection>("InitialDirection"),
-    Field<&AnimFlowParams::Direction>("Direction"),
-};
-
+// The struct has constructors, so its fields cannot be counted (FieldsCoverStruct). Its base's table is in
+// move_list.cpp, with the move list's, which holds the run's parameters as one
 constexpr FieldRow<ViewAnimateParams> kViewAnimateParamsFields[] = {
     BaseFields<ViewAnimateParams, AnimFlowParams>("Flow"),
     Field<&ViewAnimateParams::Delay>("Delay"),
@@ -1902,11 +1899,6 @@ static_assert(FieldsCoverStruct(kFrameSoundStateFields),
               "FrameSoundState: a field has no row in kFrameSoundStateFields");
 
 } // namespace
-
-FieldTable<AnimFlowParams> AnimFlowParams::Fields()
-{
-    return {"AnimFlowParams", kAnimFlowParamsFields};
-}
 
 FieldTable<ViewAnimateParams> ViewAnimateParams::Fields()
 {

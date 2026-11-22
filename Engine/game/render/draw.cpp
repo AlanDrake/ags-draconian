@@ -983,7 +983,7 @@ void init_room_drawdata()
             sync_roomview(game.Viewports.GetRoomViewport(i).get());
 
 #if (AGS_PLATFORM_DEBUG)
-        for (size_t i = 0; i < (size_t)Room::Current().State->ObjectCount; ++i)
+        for (size_t i = 0; i < Room::Current().State->Objects.size(); ++i)
             objcache[i].tag.Format("OBJ%d:%s", (int)i, Room::Current().Objects[i].ScriptName.GetCStr());
 #endif
     }
@@ -2305,7 +2305,7 @@ void prepare_objects_for_drawing()
     set_our_eip(32);
     const bool hw_accel = !drawstate.SoftwareRender;
 
-    for (uint32_t obj_id = 0; obj_id < room.State->ObjectCount; ++obj_id)
+    for (uint32_t obj_id = 0; obj_id < room.State->Objects.size(); ++obj_id)
     {
         const RoomObject &obj = room.Objects[obj_id];
         if (!obj.is_displayed())
@@ -2518,7 +2518,7 @@ void prepare_room_sprites()
                 walkbehinds_generate_sprites();
             }
         }
-        roomBackgroundBmp->SetShader(shaderInstances[room.State->GetBgShaderID()]);
+        roomBackgroundBmp->SetShader(shaderInstances[room.State->BgShaderID]);
         add_thing_to_draw(roomBackgroundBmp, 0, 0);
     }
     current_background_is_dirty = false; // Note this is only place where this flag is checked

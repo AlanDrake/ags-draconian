@@ -71,8 +71,8 @@ public:
     // The state of the current room if it is a temporary one (number >= MAX_ROOMS), e.g. an intro room
     RoomState &TempState;
     // The live objects of the current room (the first of State->Objects), nullptr when the room has none or no room is
-    // loaded; their number is State->ObjectCount. It hides RoomDef::Objects on purpose: through a Room the name is the
-    // live list, and the definitions are Def().Objects.
+    // loaded; their number is State->Objects.size(). It hides RoomDef::Objects on purpose: through a Room the name is
+    // the live list, and the definitions are Def().Objects.
     RoomObject *Objects = nullptr;
     // The live hotspots, regions, walkable areas and walk-behinds of the current room (the lists of State, by number),
     // never nullptr: with no state bound, the lists of TempState. Each hides the list of RoomDef of the same name on

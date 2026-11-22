@@ -28,7 +28,9 @@ namespace AGS
 namespace Common
 {
 class Stream;
-}
+template <typename T>
+struct FieldTable;
+} // namespace Common
 } // namespace AGS
 
 #define LEGACY_MAXMOVESTAGES 256
@@ -71,6 +73,10 @@ public:
     uint8_t Done = 0u;
     RunPathParams RunParams;
     Point CurrentPos; // current would-be position of a moving object
+
+    // One row per field above (util/field_table.h); the class stays an aggregate (no private data, no constructor) so
+    // that they can be counted
+    static AGS::Common::FieldTable<MoveList> Fields();
 
     bool IsEmpty() const { return Path.empty(); }
     const RunPathParams &GetRunParams() const { return RunParams; }

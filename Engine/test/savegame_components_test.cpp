@@ -1221,7 +1221,7 @@ TEST(SavegameState, RoomStatusReadsTheCountsInTheWrittenOrder)
     RoomState room;
     Stream in(std::make_unique<VectorStream>(saved));
     room.ReadFromSavegame(&in, kRoomStatSvgVersion_Current);
-    EXPECT_EQ(1, room.IsVisited);
+    EXPECT_TRUE(room.IsVisited);
     EXPECT_EQ(111, room.WalkBehinds[0].Baseline);
     EXPECT_EQ(222, room.WalkBehinds[1].Baseline);
     EXPECT_EQ(0.5f, room.WalkAreas[0].FaceDirectionRatio);

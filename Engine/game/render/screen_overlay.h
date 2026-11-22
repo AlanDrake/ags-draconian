@@ -28,11 +28,13 @@
 //=============================================================================
 #pragma once
 
+#include <climits>
 #include <functional>
 #include <memory>
 
 #include "game/dynobj/script_overlay.h"
 #include "game/runtime_defines.h"
+#include "game/world/entity_state.h"
 #include "gfx/gfx_def.h"
 #include "gfx/graphicspace.h"
 #include "util/string.h"
@@ -45,6 +47,8 @@ namespace Common
 class Bitmap;
 class Stream;
 class GraphicSpace;
+template <typename T>
+struct FieldTable;
 } // namespace Common
 } // namespace AGS
 namespace AGS
@@ -88,73 +92,132 @@ enum OverlaySvgVersion
     kOverSvgVersion_Current = kOverSvgVersion_40034
 };
 
-class ScreenOverlay
+// What an overlay is: its place, its graphic and how it is drawn, its timeout and its script object. ScreenOverlay
+// holds it, with what the drawing of the overlay keeps.
+struct ScreenOverlayState
+{
+    // Overlay's ID
+    int ID = -1;
+    int Flags = kOver_Visible | kOver_AutoSize; // OverlayFlags
+    // Note that x,y are overlay's properties, that define its position in script;
+    // but real drawn position is x + offx, y + offy;
+    int X = 0;
+    int Y = 0;
+    int Sprite = 0;
+    AGS::Common::SpriteTransformFlags SpriteTransform = AGS::Common::kSprTf_None;
+    // Fixed sprite offset (translation);
+    // also used as a border/padding offset for the tiled text windows
+    Point SpriteOffset;
+    // Graphic anchor (relative alignment)
+    Pointf SpriteAnchor; // default: top-left
+    // Relative rotation pivot
+    Pointf Pivot = Pointf(0.5f, 0.5f); // default: center
+    // Relative rotation pivot offset (in pixels)
+    Point PivotOffset;
+    // The size to stretch the texture to
+    // TODO: figure out what to do with this, considering the "scale" property, keep or deprecate?
+    Size DestSize;
+    // at the moment this property is *merged* with the regular scale factor
+    Pointf Scale = Pointf(1.f, 1.f);
+    // Calculated final size, derived from scale & destination size
+    Size ScaledSize;
+    float Rotation = 0.f;
+    int ZOrder = INT_MIN;
+    int Opacity = 255;
+    uint8_t TintRed = 0u;
+    uint8_t TintGreen = 0u;
+    uint8_t TintBlue = 0u;
+    uint8_t TintLevel = 0u;
+    int TintLight = 0; // -255 to 255 (comply to objects and characters)
+    AGS::Common::BlendMode BlendMode = AGS::Common::kBlend_Normal;
+    // TODO: a RAII wrapper over managed handle, that auto releases the reference
+    int ShaderID = 0;
+    int ShaderHandle = 0;
+    // Timeout for automatic removal, 0 means disabled
+    int Timeout = 0;
+    // Optional textual description
+    AGS::Common::String Text;
+    // Index of a Character whose speech (blocking or bg) this overlay represents;
+    // TODO: redesign this, store the overlay's reference in character instead,
+    // overlay should not have such data as its member.
+    int SpeechCharacterID = -1;
+    int ScriptHandle = 0;
+
+    // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
+    static AGS::Common::FieldTable<ScreenOverlayState> Fields();
+};
+
+class ScreenOverlay : private ScreenOverlayState
 {
 public:
     typedef std::function<void(ScreenOverlay &over)> PfnOverlayRemoved;
 
     ScreenOverlay() = default;
-    ScreenOverlay(int id) : _id(id) {}
+    ScreenOverlay(int id) { ID = id; }
+    // Makes an overlay of a state, with the values derived from it computed
+    explicit ScreenOverlay(const ScreenOverlayState &state);
     ScreenOverlay(ScreenOverlay &&);
     ~ScreenOverlay();
 
     ScreenOverlay &operator=(ScreenOverlay &&);
 
-    int GetID() const { return _id; }
-    int GetX() const { return _x; }
-    int GetY() const { return _y; }
+    // The overlay's state, which a save holds
+    const ScreenOverlayState &GetState() const { return *this; }
+
+    int GetID() const { return ID; }
+    int GetX() const { return X; }
+    int GetY() const { return Y; }
     // Get position of a overlay's sprite (may be displayed with an offset relative to overlay's pos)
     // FIXME: rethink this method's purpose, as this does not account for full transform (scaling, rotate)
-    Point GetDrawPos() const { return Point(_x + _sprOffset.X, _y + _sprOffset.Y); }
-    const Pointf &GetSpriteAnchor() const { return _sprAnchor; }
-    const Point &GetSpriteOffset() const { return _sprOffset; }
-    const Size &GetDestinationSize() const { return _destSize; }
-    int GetDestinationWidth() const { return _destSize.Width; }
-    int GetDestinationHeight() const { return _destSize.Height; }
-    Pointf GetScale() const { return _scale; }
-    const Size &GetScaledSize() const { return _scaledSize; }
-    int GetScaledWidth() const { return _scaledSize.Width; }
-    int GetScaledHeight() const { return _scaledSize.Height; }
-    float GetRotation() const { return _rotation; }
-    const Pointf &GetPivot() const { return _pivot; }
-    const Point &GetPivotOffset() const { return _pivotOff; }
+    Point GetDrawPos() const { return Point(X + SpriteOffset.X, Y + SpriteOffset.Y); }
+    const Pointf &GetSpriteAnchor() const { return SpriteAnchor; }
+    const Point &GetSpriteOffset() const { return SpriteOffset; }
+    const Size &GetDestinationSize() const { return DestSize; }
+    int GetDestinationWidth() const { return DestSize.Width; }
+    int GetDestinationHeight() const { return DestSize.Height; }
+    Pointf GetScale() const { return Scale; }
+    const Size &GetScaledSize() const { return ScaledSize; }
+    int GetScaledWidth() const { return ScaledSize.Width; }
+    int GetScaledHeight() const { return ScaledSize.Height; }
+    float GetRotation() const { return Rotation; }
+    const Pointf &GetPivot() const { return Pivot; }
+    const Point &GetPivotOffset() const { return PivotOffset; }
     Pointf GetEffectivePivot() const;
-    bool IsSpriteShared() const { return (_flags & kOver_SpriteShared) != 0; }
-    bool IsAutoPosition() const { return (_flags & kOver_AutoPosition) != 0; }
-    bool IsAutoSize() const { return (_flags & kOver_AutoSize) != 0; }
-    bool IsRoomLayer() const { return (_flags & kOver_RoomLayer) != 0; }
-    bool IsVisible() const { return (_flags & kOver_Visible) != 0; }
-    int GetOpacity() const { return _opacity; }
-    AGS::Common::BlendMode GetBlendMode() const { return _blendMode; }
-    AGS::Common::GraphicFlip GetFlip() const { return AGS::Common::GfxDef::GetFlipFromFlags(_spritetf); }
-    bool HasTint() const { return (_flags & kOver_HasTint) != 0; }
-    bool HasLightLevel() const { return (_flags & kOver_HasLightLevel) != 0; }
-    int GetTintLevel() const { return _tintLevel; }
-    int GetTintR() const { return _tintR; }
-    int GetTintG() const { return _tintG; }
-    int GetTintB() const { return _tintB; }
-    int GetTintLight() const { return _tintLight; }
-    int GetZOrder() const { return _zorder; }
+    bool IsSpriteShared() const { return (Flags & kOver_SpriteShared) != 0; }
+    bool IsAutoPosition() const { return (Flags & kOver_AutoPosition) != 0; }
+    bool IsAutoSize() const { return (Flags & kOver_AutoSize) != 0; }
+    bool IsRoomLayer() const { return (Flags & kOver_RoomLayer) != 0; }
+    bool IsVisible() const { return (Flags & kOver_Visible) != 0; }
+    int GetOpacity() const { return Opacity; }
+    AGS::Common::BlendMode GetBlendMode() const { return BlendMode; }
+    AGS::Common::GraphicFlip GetFlip() const { return AGS::Common::GfxDef::GetFlipFromFlags(SpriteTransform); }
+    bool HasTint() const { return (Flags & kOver_HasTint) != 0; }
+    bool HasLightLevel() const { return (Flags & kOver_HasLightLevel) != 0; }
+    int GetTintLevel() const { return TintLevel; }
+    int GetTintR() const { return TintRed; }
+    int GetTintG() const { return TintGreen; }
+    int GetTintB() const { return TintBlue; }
+    int GetTintLight() const { return TintLight; }
+    int GetZOrder() const { return ZOrder; }
     // Gets actual overlay's image
     AGS::Common::Bitmap *GetImage(EngineServices &services) const;
     // Get this overlay's sprite id
-    int GetSpriteNum() const { return _sprnum; }
+    int GetSpriteNum() const { return Sprite; }
     // Get this overlay's graphic's dimensions (unscaled)
     Size GetGraphicSize() const;
-    const AGS::Common::String &GetText() const { return _text; }
+    const AGS::Common::String &GetText() const { return Text; }
     // Gets shader id
-    int GetShaderID() const { return _shaderID; }
+    int GetShaderID() const { return ShaderID; }
     // Gets script shader's managed handle
-    int GetShaderHandle() const { return _shaderHandle; }
-    int GetTimeout() const { return _timeout; }
-    int GetCharacterRef() const { return _speechForChar; }
-    int GetScriptHandle() const { return _scriptHandle; }
+    int GetShaderHandle() const { return ShaderHandle; }
+    int GetTimeout() const { return Timeout; }
+    int GetCharacterRef() const { return SpeechCharacterID; }
+    int GetScriptHandle() const { return ScriptHandle; }
     void SetRoomLayer(bool on)
     {
-        on ? _flags |= (kOver_RoomLayer | kOver_PositionAtRoomXY)
-           : _flags &= ~(kOver_RoomLayer | kOver_PositionAtRoomXY);
+        on ? Flags |= (kOver_RoomLayer | kOver_PositionAtRoomXY) : Flags &= ~(kOver_RoomLayer | kOver_PositionAtRoomXY);
     }
-    void SetVisible(bool on) { on ? _flags |= kOver_Visible : _flags &= ~kOver_Visible; }
+    void SetVisible(bool on) { on ? Flags |= kOver_Visible : Flags &= ~kOver_Visible; }
     // Assigns an automatic alignment to the given character's pos
     void SetAutoPosition(int for_character, int x = 0, int y = 0);
     // Assigns a fixed position in the current space (screen or room coordinates)
@@ -233,6 +296,8 @@ public:
     void WriteToSavegame(AGS::Common::Stream *out) const;
 
 private:
+    // Computes the values derived from the state (ScaledSize), as a restored overlay has them
+    void UpdateDerivedValues();
     void ResetImage(bool reset_size);
     void ResizeToImage();
     // Disposes an associated script object, if one was created earlier;
@@ -243,52 +308,6 @@ private:
     ScreenOverlay(const ScreenOverlay &) = default;
     ScreenOverlay &operator=(const ScreenOverlay &) = default;
 
-    // Overlay's ID
-    int _id = -1;
-    int _flags = kOver_Visible | kOver_AutoSize; // OverlayFlags
-    // Note that x,y are overlay's properties, that define its position in script;
-    // but real drawn position is x + offx, y + offy;
-    int _x = 0;
-    int _y = 0;
-    int _sprnum = 0;
-    AGS::Common::SpriteTransformFlags _spritetf = AGS::Common::kSprTf_None;
-    // Fixed sprite offset (translation);
-    // also used as a border/padding offset for the tiled text windows
-    Point _sprOffset;
-    // Graphic anchor (relative alignment)
-    Pointf _sprAnchor; // default: top-left
-    // Relative rotation pivot
-    Pointf _pivot = Pointf(0.5f, 0.5f); // default: center
-    // Relative rotation pivot offset (in pixels)
-    Point _pivotOff;
-    // The size to stretch the texture to
-    // TODO: figure out what to do with this, considering the "scale" property, keep or deprecate?
-    Size _destSize;
-    // at the moment this property is *merged* with the regular scale factor
-    Pointf _scale = Pointf(1.f, 1.f);
-    // Calculated final size, derived from scale & destination size
-    Size _scaledSize;
-    float _rotation = 0.f;
-    int _zorder = INT_MIN;
-    int _opacity = 255;
-    uint8_t _tintR = 0u;
-    uint8_t _tintG = 0u;
-    uint8_t _tintB = 0u;
-    uint8_t _tintLevel = 0u;
-    int _tintLight = 0; // -255 to 255 (comply to objects and characters)
-    AGS::Common::BlendMode _blendMode = AGS::Common::kBlend_Normal;
-    // TODO: a RAII wrapper over managed handle, that auto releases the reference
-    int _shaderID = 0;
-    int _shaderHandle = 0;
-    // Timeout for automatic removal, 0 means disabled
-    int _timeout = 0;
-    // Optional textual description
-    AGS::Common::String _text;
-    // Index of a Character whose speech (blocking or bg) this overlay represents;
-    // TODO: redesign this, store the overlay's reference in character instead,
-    // overlay should not have such data as its member.
-    int _speechForChar = -1;
-    int _scriptHandle = 0;
     PfnOverlayRemoved _removeCb;
 
     AGS::Common::GraphicSpace _gs;
@@ -310,18 +329,41 @@ class Game;
 struct ViewFrameDef;
 using ViewFrame = ViewFrameDef;
 
-class AnimatedOverlay
+// The view animation of an overlay: which overlay, how it animates (AnimatedOverlayFlags) and where it is in the view
+// (the base: Loop, Frame, AnimWait, which is the game loops left before the next frame, and Anim)
+struct AnimatedOverlayState : public ViewAnimState
+{
+    int OverlayID = -1;
+    uint32_t Flags = 0u; // AnimatedOverlayFlags
+    // current animation status
+    int View = -1;
+
+    // One row per field above and one for the base (util/field_table.h); the struct stays an aggregate so that they can
+    // be counted
+    static AGS::Common::FieldTable<AnimatedOverlayState> Fields();
+};
+
+class AnimatedOverlay : private AnimatedOverlayState
 {
 public:
     AnimatedOverlay() = default;
-    AnimatedOverlay(int over_id, uint32_t flags) : _overid(over_id), _flags(flags) {}
+    AnimatedOverlay(int over_id, uint32_t flags)
+    {
+        OverlayID = over_id;
+        Flags = flags;
+    }
+    // Makes an animation of a state
+    explicit AnimatedOverlay(const AnimatedOverlayState &state) : AnimatedOverlayState(state) {}
 
-    int GetOverID() const { return _overid; }
-    bool IsAnimating() const { return _anim.IsValid(); }
-    bool GetPauseWithGame() const { return (_flags & kAnimOver_PauseWithGame) != 0; }
-    int GetView() const { return _view; }
-    int GetLoop() const { return _loop; }
-    int GetFrame() const { return _frame; }
+    // The animation's state, which a save holds
+    const AnimatedOverlayState &GetState() const { return *this; }
+
+    int GetOverID() const { return OverlayID; }
+    bool IsAnimating() const { return Anim.IsValid(); }
+    bool GetPauseWithGame() const { return (Flags & kAnimOver_PauseWithGame) != 0; }
+    int GetView() const { return View; }
+    int GetLoop() const { return Loop; }
+    int GetFrame() const { return Frame; }
     const ViewFrame *GetViewFrame(Game &game) const;
 
     void Begin(int view, int loop, int frame, const ViewAnimateParams &params);
@@ -330,14 +372,4 @@ public:
 
     void ReadFromSavegame(AGS::Common::Stream *in, int cmp_ver);
     void WriteToSavegame(AGS::Common::Stream *out) const;
-
-private:
-    int _overid = -1;
-    uint32_t _flags = 0u; // AnimatedOverlayFlags
-    // current animation status
-    int _view = -1;
-    uint16_t _loop = 0u;
-    uint16_t _frame = 0u;
-    ViewAnimateParams _anim;
-    int _wait = 0;
 };
