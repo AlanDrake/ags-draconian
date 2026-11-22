@@ -201,6 +201,50 @@ void SetSavedFields(RoomObject &obj, int seed)
     obj.PivotOffset = Point(2 + seed, -3 - seed);
 }
 
+// Gives the current game, for its lifetime, views and sprites that the tests' objects show (SetSavedFields', the
+// definition's, SpriteAboveInt16RoundTrips' 40000): a restore gives an object that shows a view frame or a sprite that
+// the game lacks a new object's view and sprite 0 (FinishRestoredRoomObject)
+class GameWithTheObjectsContent
+{
+public:
+    GameWithTheObjectsContent()
+    {
+        Game &game = Game::Current();
+        _wasViews.swap(game.Views);
+        _wasSpriteInfos.swap(game.SpriteInfos);
+        game.Views.resize(4);
+        for (View &view : game.Views)
+        {
+            view.Initialize(3);
+            for (ViewLoop &loop : view.Loops)
+                loop.Initialize(5);
+        }
+        game.SpriteInfos.assign(40001, SpriteInfo(10, 20, 32, 0u));
+    }
+    ~GameWithTheObjectsContent()
+    {
+        Game &game = Game::Current();
+        game.Views.swap(_wasViews);
+        game.SpriteInfos.swap(_wasSpriteInfos);
+    }
+    GameWithTheObjectsContent(const GameWithTheObjectsContent &) = delete;
+    GameWithTheObjectsContent &operator=(const GameWithTheObjectsContent &) = delete;
+
+    // Gives an object whose fields AlterFields changed (the view to NoView's neighbour) a view frame and a sprite that
+    // the game has, other than a new object's
+    static void Show(RoomObject &obj)
+    {
+        obj.View = 1;
+        obj.Loop = 2;
+        obj.Frame = 4;
+        obj.Sprite = 555;
+    }
+
+private:
+    std::vector<View> _wasViews;
+    std::vector<SpriteInfo> _wasSpriteInfos;
+};
+
 // The room number under which WriteState and ReadState save and restore a state in the current game
 const int kSavedRoom = 7;
 
@@ -347,9 +391,10 @@ void AlterEntity(Entity &entity, FieldRole role)
 } // namespace
 
 // Fixture: a room of its own as Room::Current(), with a definition made by hand (MakeDefinition) and a new state
-// as room.State. The engine globals it touches, all reset in TearDown:
+// as room.State. The engine globals it touches, all reset in TearDown or by the fixture's destruction:
 // - Room::Current(): the fixture's room
 // - Game::DisplayedRoom: set by the tests of the "Loaded Room State" component
+// - Game::Views, Game::SpriteInfos: GameWithTheObjectsContent's
 class LoadedRoom : public ::testing::Test
 {
 protected:
@@ -484,6 +529,11 @@ protected:
         AlterEntity<Def, State>(entity, FieldRole::Saved);
         AlterEntity<Def, State>(entity, FieldRole::FromDefinition);
         EXPECT_NE("", (LostFields<Def, State>(expected, entity))) << "the entity has no field from the definition";
+        if constexpr (std::is_same_v<Entity, RoomObject>)
+        {
+            GameWithTheObjectsContent::Show(expected);
+            GameWithTheObjectsContent::Show(entity);
+        }
 
         RoomState restored;
         EXPECT_TRUE(ReadState(WriteState(_state), restored)) << "the read did not take the whole stream";
@@ -494,6 +544,8 @@ protected:
         return lost;
     }
 
+    // the views and sprites that the objects show (a test fixture below may give the game others)
+    GameWithTheObjectsContent _content;
     Room _room;
     RoomState _state;
     Room *_wasRoom = nullptr;
@@ -902,6 +954,7 @@ TEST_F(LoadedRoom, RestoredStateWithMoreObjectsIsCut)
 
 TEST(RoomObjectSave, EverySavedFieldIsRestored)
 {
+    const GameWithTheObjectsContent content;
     RoomObject obj;
     SetSavedFields(obj, 0);
     const std::vector<uint8_t> saved = WriteState(StateOfObject(obj));
@@ -930,6 +983,7 @@ TEST(RoomObjectStart, StartsWithNoMoveList)
 // A sprite number above INT16_MAX comes back from a save as it was (the legacy format held it in 16 bits, unsigned)
 TEST(RoomObjectSave, SpriteAboveInt16RoundTrips)
 {
+    const GameWithTheObjectsContent content;
     RoomObject obj;
     SetSavedFields(obj, 0);
     obj.Sprite = 40000;
@@ -944,6 +998,7 @@ TEST(RoomObjectSave, SpriteAboveInt16RoundTrips)
 
 TEST(RoomStateSave, EverySavedFieldIsRestored)
 {
+    const GameWithTheObjectsContent content;
     RoomState state;
     state.IsVisited = true;
     state.Objects.resize(2);
@@ -1406,6 +1461,42 @@ TEST_F(ObjectFrameOffset, FrameThatTheViewsDoNotHaveHasNoOffset)
             EXPECT_EQ(Point(), OffsetAfterUpdate());
         }
     }
+}
+
+// A restored object whose view, loop or frame the game's views do not have (a patch made them shorter) shows its sprite
+// without a view or an animation, as a new object; one whose sprite the game does not have shows sprite 0; what the
+// game has is kept. The engine indexed the views with them (GetObjectIDAtRoom, construct_object_gfx,
+// UpdateCyclingView) and the sprite table with the sprite (update_object_scale, RoomObject::get_width).
+TEST_F(ObjectFrameOffset, RestoredFrameOrSpriteThatTheGameLacksIsANewObjects)
+{
+    BindRoomState(_room);
+    RoomObject &obj = _state.Objects[0];
+    const struct
+    {
+        uint16_t View, Loop, Frame;
+        bool Kept;
+    } cases[] = {{0, 0, 1, true}, {1, 0, 0, false}, {500, 0, 0, false}, {0, 1, 0, false}, {0, 0, 2, false}};
+    for (const auto &c : cases)
+    {
+        SCOPED_TRACE(testing::Message() << "view " << c.View << " loop " << c.Loop << " frame " << c.Frame);
+        obj.View = c.View;
+        obj.Loop = c.Loop;
+        obj.Frame = c.Frame;
+        obj.set_animating(kAnimFlow_Repeat, kAnimDirForward, 0);
+        obj.Sprite = c.Kept ? kFrameSprite : kSpriteCount;
+        RoomState restored;
+        ASSERT_TRUE(ReadState(WriteState(_state), restored));
+        const RoomObject &read = restored.Objects[0];
+        EXPECT_EQ(c.Kept ? c.View : RoomObject::NoView, read.View);
+        EXPECT_EQ(c.Kept ? c.Loop : 0, read.Loop);
+        EXPECT_EQ(c.Kept ? c.Frame : 0, read.Frame);
+        EXPECT_EQ(c.Kept, read.is_animating());
+        EXPECT_EQ(c.Kept ? kFrameSprite : 0, read.Sprite);
+    }
+    obj.Sprite = -1;
+    RoomState restored;
+    ASSERT_TRUE(ReadState(WriteState(_state), restored));
+    EXPECT_EQ(0, restored.Objects[0].Sprite);
 }
 
 // An object that has not moved since the room was entered has no move list; its destination is where it stands.

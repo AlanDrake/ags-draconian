@@ -1772,10 +1772,26 @@ void WriteRoomState(const RoomState &state, const RecordSchema &schema, RecordOu
     WriteSetRecord(state, schema, rec);
 }
 
-// What a restored room object needs besides its fields: its ID, which is its index until the room's load gives the
-// definition's; the sprite's size, derived from the saved one; the graphic space computed from them
-void FinishRestoredRoomObject(RoomObject &obj, size_t index)
+// What a restored room object needs besides its fields: a view, loop or frame that the game's views do not have (a
+// patch removed it) and a sprite that the game's sprites do not have (a patch, or a dynamic sprite that the save left
+// out) checked, since the engine indexes with them: the object shows sprite 0, as the drawing does for a sprite that
+// is missing, or its sprite without a view or an animation, as a new object; its ID, which is its index until the
+// room's load gives the definition's; the sprite's size, derived from the saved one; the graphic space computed from
+// them. The game's views and sprites are the restored game's: "Views" and "Dynamic Sprites" are read before the rooms.
+void FinishRestoredRoomObject(const Game &game, RoomObject &obj, size_t index)
 {
+    if (obj.View != RoomObject::NoView)
+    {
+        const bool has_frame = obj.View < game.Views.size() && obj.Loop < game.Views[obj.View].Loops.size() &&
+                               obj.Frame < game.Views[obj.View].Loops[obj.Loop].Frames.size();
+        if (!has_frame)
+        {
+            static_cast<ViewAnimState &>(obj) = ViewAnimState();
+            obj.View = RoomObject::NoView;
+        }
+    }
+    if (static_cast<size_t>(obj.Sprite) >= game.SpriteInfos.size() || !game.SpriteInfos[obj.Sprite].IsValid())
+        obj.Sprite = 0;
     obj.ID = static_cast<int>(index);
     obj.SpriteWidth = obj.Width;
     obj.SpriteHeight = obj.Height;
@@ -1785,7 +1801,7 @@ void FinishRestoredRoomObject(RoomObject &obj, size_t index)
 // Reads a room state that WriteRoomState wrote into a new state: the object list is made of the saved length before
 // the record is read, as a list of records keeps its length when it is read, and no longer than a room has (the room
 // file's limit); the entities take the saved script names
-void ReadRoomState(RecordInput &rec, RoomState &state)
+void ReadRoomState(const Game &game, RecordInput &rec, RoomState &state)
 {
     state = RoomState();
     const uint64_t object_count = rec.ReadCount();
@@ -1801,7 +1817,7 @@ void ReadRoomState(RecordInput &rec, RoomState &state)
     if (!rec.Ok())
         return;
     for (size_t i = 0; i < state.Objects.size(); ++i)
-        FinishRestoredRoomObject(state.Objects[i], i);
+        FinishRestoredRoomObject(game, state.Objects[i], i);
     GiveRoomNames(names, state);
 }
 
@@ -1843,7 +1859,7 @@ HSaveError ReadRoomStatesBlock(RecordInput &rec, SaveRevision /*revision*/, cons
                                      "Restore game error: incompatible room index (id: %lld, range: 0 - %d).",
                                      static_cast<long long>(id), MAX_ROOMS - 1);
         rec.EnterItem(static_cast<size_t>(id));
-        ReadRoomState(rec, *GetRoomState(static_cast<int>(id)));
+        ReadRoomState(Game::Current(), rec, *GetRoomState(static_cast<int>(id)));
         rec.Leave();
     }
     return rec.Ok() ? HSaveError::None() : RecordError(rec);
@@ -2007,7 +2023,7 @@ HSaveError ReadLoadedRoomBlock(RecordInput &rec, SaveRevision /*revision*/, cons
         r_data.RoomZoomLevels2[i] = static_cast<short>(areas.WalkAreaScalingNear[i]);
     }
     if (r_data.Room >= MAX_ROOMS)
-        ReadRoomState(rec, Room::Current().TempState);
+        ReadRoomState(Game::Current(), rec, Room::Current().TempState);
     return rec.Ok() ? HSaveError::None() : RecordError(rec);
 }
 

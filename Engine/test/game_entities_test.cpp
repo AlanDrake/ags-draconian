@@ -6248,14 +6248,29 @@ protected:
         GameEntities::TearDown();
     }
 
+    // Gives the objects of a state whose fields AlterFields changed (the view to NoView's neighbour) a view frame and a
+    // sprite that the game has, other than a new object's: a restore gives a new object's to others
+    // (FinishRestoredRoomObject)
+    static void ShowWhatTheGameHas(RoomState &state)
+    {
+        for (RoomObject &obj : state.Objects)
+        {
+            obj.View = kFramedView;
+            obj.Loop = kLoopCount - 1;
+            obj.Frame = kFrameCount - 1;
+            obj.Sprite = kCursorSprite;
+        }
+    }
+
     // Gives the current game a visited state of room room with object_count objects, every saved field altered times
-    // times (AlterFields) and its entities named for the room (NamesFor)
+    // times (AlterFields, ShowWhatTheGameHas) and its entities named for the room (NamesFor)
     static RoomState &MakeRoomState(int room, size_t object_count, int times)
     {
         RoomState &state = *GetRoomState(room);
         state.Objects.resize(object_count);
         for (int t = 0; t < times; ++t)
             AlterFields(state);
+        ShowWhatTheGameHas(state);
         state.IsVisited = true;
         GiveRoomNames(NamesFor(room, state), state);
         return state;
@@ -6323,6 +6338,7 @@ TEST_F(RoomSaveBlocks, LoadedRoomComesBackWithItsChangedImagesAndTheTemporarySta
     RoomState &temp = room.TempState;
     temp.Objects.resize(2);
     AlterFields(temp);
+    ShowWhatTheGameHas(temp);
     temp.IsVisited = true;
     GiveRoomNames(NamesFor(game.DisplayedRoom, temp), temp);
     // the loaded room's regions and walkable areas, which are the temporary state's while it is bound
