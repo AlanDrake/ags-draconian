@@ -30,27 +30,73 @@ enum SliderEventID
     kNumSliderEvents
 };
 
-class GUISlider : public GUIControl
+// What the game file holds for a slider
+struct GUISliderDef
+{
+    int MinValue = 0;
+    int MaxValue = 0;
+    int Value = 0;
+    int BackgroundImage = 0;
+    int HandleImage = 0;
+    int HandleOffset = 0;
+    int HandleColor = 7;
+    int BorderShadeColor = 8;
+
+    // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
+    static FieldTable<GUISliderDef> Fields();
+};
+
+// What a slider has only during play
+struct GUISliderState
+{
+    bool IsMousePressed = false;
+    // Cached coordinates of slider bar; in relative coords
+    Rect CachedBar;
+    // Cached coordinates of slider handle; in relative coords
+    Rect CachedHandle;
+    // The length of the handle movement range, in pixels
+    int HandleRange = 0;
+    // Geometric range of the handle, between minimal and maximal position
+    Rect HandleGraphRange;
+
+    // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
+    static FieldTable<GUISliderState> Fields();
+};
+
+class GUISlider : public GUIControl, protected GUISliderDef, protected GUISliderState
 {
 public:
     GUISlider();
 
+    // The record of type R that this slider holds (its definition's or its state's fields at one level)
+    template <typename R>
+    const R &Record() const
+    {
+        return *this;
+    }
+    // The same, to change: for the save reader and the tests only
+    template <typename R>
+    R &MutableRecord()
+    {
+        return *this;
+    }
+
     // Properties
-    int GetMinValue() const { return _minValue; }
+    int GetMinValue() const { return MinValue; }
     void SetMinValue(int minval);
-    int GetMaxValue() const { return _maxValue; }
+    int GetMaxValue() const { return MaxValue; }
     void SetMaxValue(int maxval);
-    int GetValue() const { return _value; }
+    int GetValue() const { return Value; }
     void SetValue(int value);
-    int GetBgImage() const { return _bgImage; }
+    int GetBgImage() const { return BackgroundImage; }
     void SetBgImage(int image);
-    int GetHandleColor() const { return _handleColor; }
+    int GetHandleColor() const { return HandleColor; }
     void SetHandleColor(int color);
-    int GetHandleImage() const { return _handleImage; }
+    int GetHandleImage() const { return HandleImage; }
     void SetHandleImage(int image);
-    int GetHandleOffset() const { return _handleOffset; }
+    int GetHandleOffset() const { return HandleOffset; }
     void SetHandleOffset(int offset);
-    int GetBorderShadeColor() const { return _borderShadeColor; }
+    int GetBorderShadeColor() const { return BorderShadeColor; }
     void SetBorderShadeColor(int color);
     // Tells if the slider is horizontal (otherwise - vertical)
     bool IsHorizontal() const;
@@ -97,24 +143,6 @@ private:
 
     // Script events schema
     static ScriptEventSchema _eventSchema;
-
-    int _minValue = 0;
-    int _maxValue = 0;
-    int _value = 0;
-    int _bgImage = 0;
-    int _handleImage = 0;
-    int _handleOffset = 0;
-    int _handleColor = 0;
-    int _borderShadeColor = 0;
-    bool _isMousePressed = false;
-    // Cached coordinates of slider bar; in relative coords
-    Rect _cachedBar;
-    // Cached coordinates of slider handle; in relative coords
-    Rect _cachedHandle;
-    // The length of the handle movement range, in pixels
-    int _handleRange;
-    // Geometric range of the handle, between minimal and maximal position
-    Rect _handleGraphRange;
 };
 
 } // namespace Common

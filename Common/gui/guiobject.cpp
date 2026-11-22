@@ -14,43 +14,87 @@
 #include "gui/guiobject.h"
 
 #include "gui/guimain.h"
+#include "util/field_table.h"
 
 namespace AGS
 {
 namespace Common
 {
 
-GUIObject::GUIObject(const ScriptEventSchema *schema) : _events(schema)
+namespace
 {
+
+// The GUI's roles are those of a game's GUIs and controls in play. FromDefinition: the game file gives it and nothing
+// changes it during play. Opaque: the event table, which has no comparison yet.
+constexpr FieldRow<GUIObjectDef> kGUIObjectDefFields[] = {
+    Field<&GUIObjectDef::ID>("ID", FieldRole::FromDefinition),
+    Field<&GUIObjectDef::ScriptName>("ScriptName", FieldRole::FromDefinition),
+    Field<&GUIObjectDef::X>("X"),
+    Field<&GUIObjectDef::Y>("Y"),
+    Field<&GUIObjectDef::Width>("Width"),
+    Field<&GUIObjectDef::Height>("Height"),
+    Field<&GUIObjectDef::ZOrder>("ZOrder"),
+    Field<&GUIObjectDef::Opacity>("Opacity"),
+    Field<&GUIObjectDef::BlendMode>("BlendMode"),
+    OpaqueField<&GUIObjectDef::Events>("Events"),
+};
+static_assert(FieldsCoverStruct(kGUIObjectDefFields), "GUIObjectDef: a field has no row in kGUIObjectDefFields");
+
+constexpr FieldRow<GUIObjectState> kGUIObjectStateFields[] = {
+    Field<&GUIObjectState::Scale>("Scale"),
+    Field<&GUIObjectState::Rotation>("Rotation"),
+    Field<&GUIObjectState::ShaderID>("ShaderID"),
+    Field<&GUIObjectState::ShaderHandle>("ShaderHandle"),
+    // computed from the fields above (UpdateGraphicSpace); a GraphicSpace has no value operations yet, so an opaque row
+    OpaqueField<&GUIObjectState::Space>("Space"),
+    Field<&GUIObjectState::Changed>("Changed", FieldRole::Transient),
+};
+static_assert(FieldsCoverStruct(kGUIObjectStateFields), "GUIObjectState: a field has no row in kGUIObjectStateFields");
+
+} // namespace
+
+FieldTable<GUIObjectDef> GUIObjectDef::Fields()
+{
+    return {"GUIObjectDef", kGUIObjectDefFields};
+}
+
+FieldTable<GUIObjectState> GUIObjectState::Fields()
+{
+    return {"GUIObjectState", kGUIObjectStateFields};
+}
+
+GUIObject::GUIObject(const ScriptEventSchema *schema)
+{
+    Events = ScriptEventTable(schema);
     UpdateGraphicSpace();
 }
 
 void GUIObject::SetName(const String &name)
 {
-    _name = name;
+    ScriptName = name;
 }
 
 void GUIObject::SetID(int id)
 {
-    _id = id;
+    ID = id;
 }
 
 void GUIObject::SetX(int x)
 {
-    SetPosition(x, _y);
+    SetPosition(x, Y);
 }
 
 void GUIObject::SetY(int y)
 {
-    SetPosition(_x, y);
+    SetPosition(X, y);
 }
 
 void GUIObject::SetPosition(int x, int y)
 {
-    if (_x != x || _y != y)
+    if (X != x || Y != y)
     {
-        _x = x;
-        _y = y;
+        X = x;
+        Y = y;
         UpdateGraphicSpace();
         MarkPositionChanged(false, false);
     }
@@ -58,20 +102,20 @@ void GUIObject::SetPosition(int x, int y)
 
 void GUIObject::SetWidth(int width)
 {
-    SetSize(width, _height);
+    SetSize(width, Height);
 }
 
 void GUIObject::SetHeight(int height)
 {
-    SetSize(_width, height);
+    SetSize(Width, height);
 }
 
 void GUIObject::SetSize(int width, int height)
 {
-    if (_width != width || _height != height)
+    if (Width != width || Height != height)
     {
-        _width = width;
-        _height = height;
+        Width = width;
+        Height = height;
         OnResized();
     }
 }
@@ -79,9 +123,9 @@ void GUIObject::SetSize(int width, int height)
 void GUIObject::SetScale(float sx, float sy)
 {
     const auto scale = Pointf(sx, sy);
-    if (_scale != scale)
+    if (Scale != scale)
     {
-        _scale = Pointf(sx, sy);
+        Scale = Pointf(sx, sy);
         UpdateGraphicSpace();
         MarkPositionChanged(false, true);
     }
@@ -89,53 +133,53 @@ void GUIObject::SetScale(float sx, float sy)
 
 void GUIObject::SetRotation(float degrees)
 {
-    _rotation = Math::ClampAngle360(degrees);
+    Rotation = Math::ClampAngle360(degrees);
     UpdateGraphicSpace();
     MarkPositionChanged(false, true);
 }
 
 void GUIObject::SetZOrder(int zorder)
 {
-    _zOrder = zorder;
+    ZOrder = zorder;
 }
 
 void GUIObject::SetOpacity(int opacity)
 {
-    if (_opacity != opacity)
+    if (Opacity != opacity)
     {
-        _opacity = opacity;
+        Opacity = opacity;
         MarkVisualStateChanged(); // for software mode
     }
 }
 
-void GUIObject::SetBlendMode(BlendMode blend_mode)
+void GUIObject::SetBlendMode(Common::BlendMode blend_mode)
 {
-    if (_blendMode != blend_mode)
+    if (BlendMode != blend_mode)
     {
-        _blendMode = blend_mode;
+        BlendMode = blend_mode;
         MarkVisualStateChanged(); // for software mode
     }
 }
 
 void GUIObject::SetShader(int shader_id, int shader_handle)
 {
-    _shaderID = shader_id;
-    _shaderHandle = shader_handle;
+    ShaderID = shader_id;
+    ShaderHandle = shader_handle;
 }
 
 void GUIObject::SetScriptModule(const String &scmodule)
 {
-    _events.SetScriptModule(scmodule);
+    Events.SetScriptModule(scmodule);
 }
 
 String GUIObject::GetEventHandler(uint32_t event) const
 {
-    return _events.GetHandler(event).FunctionName;
+    return Events.GetHandler(event).FunctionName;
 }
 
 void GUIObject::SetEventHandler(uint32_t event, const String &fn_name)
 {
-    _events.SetHandler(event, fn_name);
+    Events.SetHandler(event, fn_name);
 }
 
 void GUIObject::RemapOldEvents()
@@ -152,12 +196,12 @@ void GUIObject::OnResized()
 
 void GUIObject::MarkChanged()
 {
-    _hasChanged = true;
+    Changed = true;
 }
 
 void GUIObject::MarkPositionChanged(bool self_changed, bool transform_changed)
 {
-    _hasChanged |= self_changed || (transform_changed && GUI::Context.SoftwareRender);
+    Changed |= self_changed || (transform_changed && GUI::Context.SoftwareRender);
 }
 
 void GUIObject::MarkVisualStateChanged()
@@ -167,16 +211,16 @@ void GUIObject::MarkVisualStateChanged()
 
 void GUIObject::ClearChanged()
 {
-    _hasChanged = false;
+    Changed = false;
 }
 
 void GUIObject::UpdateGraphicSpace()
 {
     Rect g_rc = CalcGraphicRect(GUI::Options.ClipControls);
-    _gs = GraphicSpace(_x, _y, Pointf(0.f, 0.f),     // origin
-                       Size(_width, _height),        // source sprite size
-                       g_rc,                         // real graphical aabb (maybe with extra offsets)
-                       _scale.X, _scale.Y, _rotation // transforms
+    Space = GraphicSpace(X, Y, Pointf(0.f, 0.f),    // origin
+                         Size(Width, Height),       // source sprite size
+                         g_rc,                      // real graphical aabb (maybe with extra offsets)
+                         Scale.X, Scale.Y, Rotation // transforms
     );
 }
 

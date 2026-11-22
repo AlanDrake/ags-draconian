@@ -17,12 +17,46 @@
 
 #include "game/game_version.h"
 #include "gui/guimain.h"
+#include "util/field_table.h"
 #include "util/stream.h"
 
 namespace AGS
 {
 namespace Common
 {
+
+namespace
+{
+
+constexpr FieldRow<GUIInvWindowDef> kGUIInvWindowDefFields[] = {
+    Field<&GUIInvWindowDef::CharacterID>("CharacterID"),
+    Field<&GUIInvWindowDef::ItemWidth>("ItemWidth"),
+    Field<&GUIInvWindowDef::ItemHeight>("ItemHeight"),
+};
+static_assert(FieldsCoverStruct(kGUIInvWindowDefFields),
+              "GUIInvWindowDef: a field has no row in kGUIInvWindowDefFields");
+
+// The cells are computed from the inner rectangle and the item size (CalculateNumCells)
+constexpr FieldRow<GUIInvWindowState> kGUIInvWindowStateFields[] = {
+    Field<&GUIInvWindowState::TopItem>("TopItem"),
+    Field<&GUIInvWindowState::ColumnCount>("ColumnCount", FieldRole::Derived),
+    Field<&GUIInvWindowState::RowCount>("RowCount", FieldRole::Derived),
+    Field<&GUIInvWindowState::MouseOver>("MouseOver", FieldRole::Transient),
+};
+static_assert(FieldsCoverStruct(kGUIInvWindowStateFields),
+              "GUIInvWindowState: a field has no row in kGUIInvWindowStateFields");
+
+} // namespace
+
+FieldTable<GUIInvWindowDef> GUIInvWindowDef::Fields()
+{
+    return {"GUIInvWindowDef", kGUIInvWindowDefFields};
+}
+
+FieldTable<GUIInvWindowState> GUIInvWindowState::Fields()
+{
+    return {"GUIInvWindowState", kGUIInvWindowStateFields};
+}
 
 GUIInvWindow::GUIInvWindow() : GUIControl(&ScriptEventTable::DefaultSchema())
 {
@@ -31,10 +65,10 @@ GUIInvWindow::GUIInvWindow() : GUIControl(&ScriptEventTable::DefaultSchema())
 
 void GUIInvWindow::SetItemDimensions(int itemw, int itemh)
 {
-    if (_itemWidth != itemw || _itemHeight != itemh)
+    if (ItemWidth != itemw || ItemHeight != itemh)
     {
-        _itemWidth = itemw;
-        _itemHeight = itemh;
+        ItemWidth = itemw;
+        ItemHeight = itemh;
         CalculateNumCells();
         MarkChanged();
     }
@@ -42,38 +76,38 @@ void GUIInvWindow::SetItemDimensions(int itemw, int itemh)
 
 void GUIInvWindow::SetCharacterID(int char_id)
 {
-    if (_charID != char_id)
+    if (CharacterID != char_id)
     {
-        _charID = char_id;
+        CharacterID = char_id;
         MarkChanged();
     }
 }
 
 int GUIInvWindow::GetItemIndexAt(int at_x, int at_y)
 {
-    if (_itemWidth <= 0 || _itemHeight <= 0)
+    if (ItemWidth <= 0 || ItemHeight <= 0)
         return -1;
 
-    if (!_innerRect.IsInside(at_x, at_y))
+    if (!InnerRect.IsInside(at_x, at_y))
         return -1;
 
-    return _topItem + ((at_x - _innerRect.Left) / _itemWidth + ((at_y - _innerRect.Top) / _itemHeight) * _colCount);
+    return TopItem + ((at_x - InnerRect.Left) / ItemWidth + ((at_y - InnerRect.Top) / ItemHeight) * ColumnCount);
 }
 
 void GUIInvWindow::OnMouseEnter()
 {
-    _isMouseOver = true;
+    MouseOver = true;
 }
 
 void GUIInvWindow::OnMouseLeave()
 {
-    _isMouseOver = false;
+    MouseOver = false;
 }
 
 void GUIInvWindow::OnMouseUp()
 {
-    if (_isMouseOver)
-        _isActivated = true;
+    if (MouseOver)
+        Activated = true;
 }
 
 void GUIInvWindow::OnResized()
@@ -86,15 +120,15 @@ void GUIInvWindow::OnResized()
 void GUIInvWindow::ReadFromFile(Stream *in, GuiVersion gui_version)
 {
     GUIControl::ReadFromFile(in, gui_version);
-    _charID = in->ReadInt32();
-    _itemWidth = in->ReadInt32();
-    _itemHeight = in->ReadInt32();
+    CharacterID = in->ReadInt32();
+    ItemWidth = in->ReadInt32();
+    ItemHeight = in->ReadInt32();
 
     // ensure that some items are visible
-    if (_itemWidth > _width)
-        _itemWidth = _width;
-    if (_itemHeight > _height)
-        _itemHeight = _height;
+    if (ItemWidth > Width)
+        ItemWidth = Width;
+    if (ItemHeight > Height)
+        ItemHeight = Height;
 
     CalculateNumCells();
 }
@@ -112,20 +146,20 @@ void GUIInvWindow::ReadFromFile_Ext363(Stream *in, GuiVersion gui_version)
 void GUIInvWindow::ReadFromSavegame(Stream *in, GuiSvgVersion svg_ver)
 {
     GUIControl::ReadFromSavegame(in, svg_ver);
-    _itemWidth = in->ReadInt32();
-    _itemHeight = in->ReadInt32();
-    _charID = in->ReadInt32();
-    _topItem = in->ReadInt32();
+    ItemWidth = in->ReadInt32();
+    ItemHeight = in->ReadInt32();
+    CharacterID = in->ReadInt32();
+    TopItem = in->ReadInt32();
     CalculateNumCells();
 }
 
 void GUIInvWindow::WriteToSavegame(Stream *out) const
 {
     GUIControl::WriteToSavegame(out);
-    out->WriteInt32(_itemWidth);
-    out->WriteInt32(_itemHeight);
-    out->WriteInt32(_charID);
-    out->WriteInt32(_topItem);
+    out->WriteInt32(ItemWidth);
+    out->WriteInt32(ItemHeight);
+    out->WriteInt32(CharacterID);
+    out->WriteInt32(TopItem);
 }
 
 void GUIInvWindow::OnContentRectChanged()
@@ -136,15 +170,15 @@ void GUIInvWindow::OnContentRectChanged()
 
 void GUIInvWindow::CalculateNumCells()
 {
-    if (_itemWidth <= 0 || _itemHeight <= 0)
+    if (ItemWidth <= 0 || ItemHeight <= 0)
     {
-        _colCount = 0;
-        _rowCount = 0;
+        ColumnCount = 0;
+        RowCount = 0;
     }
     else
     {
-        _colCount = _innerRect.GetWidth() / _itemWidth;
-        _rowCount = _innerRect.GetHeight() / _itemHeight;
+        ColumnCount = InnerRect.GetWidth() / ItemWidth;
+        RowCount = InnerRect.GetHeight() / ItemHeight;
     }
 }
 

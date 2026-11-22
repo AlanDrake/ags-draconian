@@ -22,20 +22,59 @@ namespace AGS
 namespace Common
 {
 
-class GUIInvWindow : public GUIControl
+// What the game file holds for an inventory window
+struct GUIInvWindowDef
+{
+    static const int DefaultItemWidth = 40;
+    static const int DefaultItemHeight = 22;
+
+    int CharacterID = -1; // whose inventory (-1 = current player)
+    int ItemWidth = DefaultItemWidth;
+    int ItemHeight = DefaultItemHeight;
+
+    // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
+    static FieldTable<GUIInvWindowDef> Fields();
+};
+
+// What an inventory window has only during play
+struct GUIInvWindowState
+{
+    int TopItem = 0;
+    int ColumnCount = 0;
+    int RowCount = 0;
+    bool MouseOver = false;
+
+    // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
+    static FieldTable<GUIInvWindowState> Fields();
+};
+
+class GUIInvWindow : public GUIControl, protected GUIInvWindowDef, protected GUIInvWindowState
 {
 public:
     GUIInvWindow();
 
+    // The record of type R that this inventory window holds (its definition's or its state's fields at one level)
+    template <typename R>
+    const R &Record() const
+    {
+        return *this;
+    }
+    // The same, to change: for the save reader and the tests only
+    template <typename R>
+    R &MutableRecord()
+    {
+        return *this;
+    }
+
     // Properties
-    int GetItemWidth() const { return _itemWidth; }
-    int GetItemHeight() const { return _itemHeight; }
-    void SetItemWidth(int itemw) { SetItemDimensions(itemw, _itemHeight); }
-    void SetItemHeight(int itemh) { SetItemDimensions(_itemWidth, itemh); }
+    int GetItemWidth() const { return ItemWidth; }
+    int GetItemHeight() const { return ItemHeight; }
+    void SetItemWidth(int itemw) { SetItemDimensions(itemw, ItemHeight); }
+    void SetItemHeight(int itemh) { SetItemDimensions(ItemWidth, itemh); }
     void SetItemDimensions(int itemw, int itemh);
-    int GetRowCount() const { return _rowCount; }
-    int GetColCount() const { return _colCount; }
-    int GetTopItem() const { return _topItem; }
+    int GetRowCount() const { return RowCount; }
+    int GetColCount() const { return ColumnCount; }
+    int GetTopItem() const { return TopItem; }
     void SetTopItem(int item);
     // This function has distinct implementations in Engine and Editor
     int GetCharacterID() const;
@@ -69,17 +108,6 @@ private:
     void OnContentRectChanged() override;
 
     void CalculateNumCells();
-
-    static const int DefaultItemWidth = 40;
-    static const int DefaultItemHeight = 22;
-
-    bool _isMouseOver = false;
-    int _charID = -1; // whose inventory (-1 = current player)
-    int _itemWidth = DefaultItemWidth;
-    int _itemHeight = DefaultItemHeight;
-    int _colCount = 0;
-    int _rowCount = 0;
-    int _topItem = 0;
 };
 
 } // namespace Common

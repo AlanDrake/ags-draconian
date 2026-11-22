@@ -18,6 +18,7 @@
 #include "game/view_def.h"
 #include "gfx/sprite_cache.h"
 #include "gui/guimain.h" // TODO: extract helper functions
+#include "util/field_table.h"
 #include "util/stream.h"
 #include "util/string_utils.h"
 
@@ -26,6 +27,59 @@ namespace AGS
 namespace Common
 {
 
+namespace
+{
+
+// ClickAction, ClickData: what a click does, which the game file gives and the script cannot change
+constexpr FieldRow<GUIButtonDef> kGUIButtonDefFields[] = {
+    Field<&GUIButtonDef::ButtonFlags>("ButtonFlags"),
+    Field<&GUIButtonDef::BorderShadeColor>("BorderShadeColor"),
+    Field<&GUIButtonDef::MouseOverBackColor>("MouseOverBackColor"),
+    Field<&GUIButtonDef::PushedBackColor>("PushedBackColor"),
+    Field<&GUIButtonDef::MouseOverBorderColor>("MouseOverBorderColor"),
+    Field<&GUIButtonDef::PushedBorderColor>("PushedBorderColor"),
+    Field<&GUIButtonDef::MouseOverTextColor>("MouseOverTextColor"),
+    Field<&GUIButtonDef::PushedTextColor>("PushedTextColor"),
+    Field<&GUIButtonDef::NormalImage>("NormalImage"),
+    Field<&GUIButtonDef::MouseOverImage>("MouseOverImage"),
+    Field<&GUIButtonDef::PushedImage>("PushedImage"),
+    Field<&GUIButtonDef::ClickAction>("ClickAction", FieldRole::FromDefinition),
+    Field<&GUIButtonDef::ClickData>("ClickData", FieldRole::FromDefinition),
+};
+static_assert(FieldsCoverStruct(kGUIButtonDefFields), "GUIButtonDef: a field has no row in kGUIButtonDefFields");
+
+// The Current* fields, the placeholder and IsUnnamed are computed from the button's state, images and text
+// (UpdateCurrentImage, OnTextChanged)
+constexpr FieldRow<GUIButtonState> kGUIButtonStateFields[] = {
+    Field<&GUIButtonState::ImageFlags>("ImageFlags"),
+    Field<&GUIButtonState::ImageOffsetX>("ImageOffsetX"),
+    Field<&GUIButtonState::ImageOffsetY>("ImageOffsetY"),
+    Field<&GUIButtonState::Pushed>("Pushed", FieldRole::Transient),
+    Field<&GUIButtonState::MouseOver>("MouseOver", FieldRole::Transient),
+    Field<&GUIButtonState::CurrentImage>("CurrentImage", FieldRole::Derived),
+    Field<&GUIButtonState::CurrentImageFlags>("CurrentImageFlags", FieldRole::Derived),
+    Field<&GUIButtonState::CurrentImageOffsetX>("CurrentImageOffsetX", FieldRole::Derived),
+    Field<&GUIButtonState::CurrentImageOffsetY>("CurrentImageOffsetY", FieldRole::Derived),
+    Field<&GUIButtonState::CurrentBackColor>("CurrentBackColor", FieldRole::Derived),
+    Field<&GUIButtonState::CurrentBorderColor>("CurrentBorderColor", FieldRole::Derived),
+    Field<&GUIButtonState::CurrentTextColor>("CurrentTextColor", FieldRole::Derived),
+    Field<&GUIButtonState::Placeholder>("Placeholder", FieldRole::Derived),
+    Field<&GUIButtonState::IsUnnamed>("IsUnnamed", FieldRole::Derived),
+};
+static_assert(FieldsCoverStruct(kGUIButtonStateFields), "GUIButtonState: a field has no row in kGUIButtonStateFields");
+
+} // namespace
+
+FieldTable<GUIButtonDef> GUIButtonDef::Fields()
+{
+    return {"GUIButtonDef", kGUIButtonDefFields};
+}
+
+FieldTable<GUIButtonState> GUIButtonState::Fields()
+{
+    return {"GUIButtonState", kGUIButtonStateFields};
+}
+
 /* static */ ScriptEventSchema GUIButton::_eventSchema = {{
     {"OnClick", kButtonEvent_OnClick},
     {"OnFrameEvent", kButtonEvent_OnFrameEvent},
@@ -33,117 +87,112 @@ namespace Common
 
 GUIButton::GUIButton() : GUITextFieldControl(&GUIButton::_eventSchema)
 {
-    _textAlignment = kAlignTopCenter;
-    _paddingX = DefaultHorPadding;
-    _paddingY = DefaultVerPadding;
-    _backgroundColor = 7;
-    _borderColor = 15;
-    _borderShadeColor = 8;
-    _flags |= kGUICtrl_ShowBorder | kGUICtrl_SolidBack;
+    TextAlignment = kAlignTopCenter;
+    PaddingX = DefaultHorPadding;
+    PaddingY = DefaultVerPadding;
+    BackgroundColor = 7;
+    BorderColor = 15;
+    Flags |= kGUICtrl_ShowBorder | kGUICtrl_SolidBack;
     UpdateControlRect();
-
-    _clickAction[kGUIClickLeft] = kGUIAction_RunScript;
-    _clickAction[kGUIClickRight] = kGUIAction_RunScript;
-    _clickData[kGUIClickLeft] = 0;
 }
 
 void GUIButton::SetDynamicColors(bool on)
 {
-    _buttonFlags = (_buttonFlags & ~kButton_DynamicColors) | kButton_DynamicColors * on;
+    ButtonFlags = (ButtonFlags & ~kButton_DynamicColors) | kButton_DynamicColors * on;
     UpdateCurrentImage();
 }
 
 void GUIButton::SetFlatStyle(bool on)
 {
-    _buttonFlags = (_buttonFlags & ~kButton_FlatStyle) | kButton_FlatStyle * on;
+    ButtonFlags = (ButtonFlags & ~kButton_FlatStyle) | kButton_FlatStyle * on;
     UpdateCurrentImage();
 }
 
 void GUIButton::SetMouseOverBackColor(int color)
 {
-    _mouseOverBackColor = color;
+    MouseOverBackColor = color;
     UpdateCurrentImage();
 }
 
 void GUIButton::SetPushedBackColor(int color)
 {
-    _pushedBackColor = color;
+    PushedBackColor = color;
     UpdateCurrentImage();
 }
 
 void GUIButton::SetMouseOverBorderColor(int color)
 {
-    _mouseOverBorderColor = color;
+    MouseOverBorderColor = color;
     UpdateCurrentImage();
 }
 
 void GUIButton::SetPushedBorderColor(int color)
 {
-    _pushedBorderColor = color;
+    PushedBorderColor = color;
     UpdateCurrentImage();
 }
 
 void GUIButton::SetBorderShadeColor(int color)
 {
-    _borderShadeColor = color;
+    BorderShadeColor = color;
     MarkChanged();
 }
 
 void GUIButton::SetMouseOverTextColor(int color)
 {
-    _mouseOverTextColor = color;
+    MouseOverTextColor = color;
     UpdateCurrentImage();
 }
 
 void GUIButton::SetPushedTextColor(int color)
 {
-    _pushedTextColor = color;
+    PushedTextColor = color;
     UpdateCurrentImage();
 }
 
 int GUIButton::GetCurrentImage() const
 {
-    return _currentImage;
+    return CurrentImage;
 }
 
 int GUIButton::GetNormalImage() const
 {
-    return _image;
+    return NormalImage;
 }
 
 int GUIButton::GetMouseOverImage() const
 {
-    return _mouseOverImage;
+    return MouseOverImage;
 }
 
 int GUIButton::GetPushedImage() const
 {
-    return _pushedImage;
+    return PushedImage;
 }
 
 GraphicFlip GUIButton::GetImageFlip() const
 {
-    return GfxDef::GetFlipFromFlags(_imageFlags);
+    return GfxDef::GetFlipFromFlags(ImageFlags);
 }
 
 GUIButtonPlaceholder GUIButton::GetPlaceholder() const
 {
-    return _placeholder;
+    return Placeholder;
 }
 
 bool GUIButton::IsImageButton() const
 {
-    return _image > 0;
+    return NormalImage > 0;
 }
 
 bool GUIButton::IsClippingImage() const
 {
-    return (_flags & kGUICtrl_Clip) != 0;
+    return (Flags & kGUICtrl_Clip) != 0;
 }
 
 bool GUIButton::HasAction() const
 {
-    return _clickAction[kGUIClickLeft] != kGUIAction_None || _clickAction[kGUIClickRight] != kGUIAction_None;
+    return ClickAction[kGUIClickLeft] != kGUIAction_None || ClickAction[kGUIClickRight] != kGUIAction_None;
 }
 
 GUIClickAction GUIButton::GetClickAction(GUIClickMouseButton button) const
@@ -151,7 +200,7 @@ GUIClickAction GUIButton::GetClickAction(GUIClickMouseButton button) const
     if (button < kGUIClickLeft || button >= kNumGUIClicks)
         return kGUIAction_None;
 
-    return _clickAction[button];
+    return ClickAction[button];
 }
 
 int GUIButton::GetClickData(GUIClickMouseButton button) const
@@ -159,7 +208,7 @@ int GUIButton::GetClickData(GUIClickMouseButton button) const
     if (button < kGUIClickLeft || button >= kNumGUIClicks)
         return kGUIAction_None;
 
-    return _clickData[button];
+    return ClickData[button];
 }
 
 void GUIButton::SetClickAction(GUIClickMouseButton button, GUIClickAction action, int data)
@@ -167,60 +216,60 @@ void GUIButton::SetClickAction(GUIClickMouseButton button, GUIClickAction action
     if (button < kGUIClickLeft || button >= kNumGUIClicks)
         return;
 
-    _clickAction[button] = action;
-    _clickData[button] = data;
+    ClickAction[button] = action;
+    ClickData[button] = data;
 }
 
 Rect GUIButton::CalcGraphicRect(bool clipped)
 {
     if (clipped)
-        return RectWH(0, 0, _width, _height);
+        return RectWH(0, 0, Width, Height);
 
     assert(GUI::Context.Spriteset);
     SpriteCache &spriteset = *GUI::Context.Spriteset;
 
     // TODO: need to find a way to cache image and text position, or there'll be some repetition
-    Rect rc = RectWH(0, 0, _width, _height);
+    Rect rc = RectWH(0, 0, Width, Height);
     if (IsImageButton())
     {
         if (IsClippingImage())
             return rc;
         // Main button graphic
-        if (spriteset.DoesSpriteExist(_currentImage))
+        if (spriteset.DoesSpriteExist(CurrentImage))
             rc = SumRects(
-                rc, RectWH(0, 0, get_adjusted_spritewidth(_currentImage), get_adjusted_spriteheight(_currentImage)));
+                rc, RectWH(0, 0, get_adjusted_spritewidth(CurrentImage), get_adjusted_spriteheight(CurrentImage)));
         // Optionally merge with the inventory pic
         const int gui_inv_pic = GUI::Context.InventoryPic;
-        if (_placeholder != kButtonPlace_None && gui_inv_pic >= 0)
+        if (Placeholder != kButtonPlace_None && gui_inv_pic >= 0)
         {
             Size inv_sz = Size(get_adjusted_spritewidth(gui_inv_pic), get_adjusted_spriteheight(gui_inv_pic));
-            GUIButtonPlaceholder place = _placeholder;
+            GUIButtonPlaceholder place = Placeholder;
             if (place == kButtonPlace_InvItemAuto)
             {
-                place = ((inv_sz.Width > _width - 6) || (inv_sz.Height > _height - 6)) ? kButtonPlace_InvItemStretch
-                                                                                       : kButtonPlace_InvItemCenter;
+                place = ((inv_sz.Width > Width - 6) || (inv_sz.Height > Height - 6)) ? kButtonPlace_InvItemStretch
+                                                                                     : kButtonPlace_InvItemCenter;
             }
 
             Rect inv_rc = (place == kButtonPlace_InvItemStretch)
-                              ? RectWH(0 + 3, 0 + 3, _width - 6, _height - 6)
-                              : RectWH(0 + _width / 2 - inv_sz.Width / 2, 0 + _height / 2 - inv_sz.Height / 2,
+                              ? RectWH(0 + 3, 0 + 3, Width - 6, Height - 6)
+                              : RectWH(0 + Width / 2 - inv_sz.Width / 2, 0 + Height / 2 - inv_sz.Height / 2,
                                        inv_sz.Width, inv_sz.Height);
             rc = SumRects(rc, inv_rc);
         }
     }
     // Optionally merge with the button text
-    if (!IsImageButton() || ((_placeholder == kButtonPlace_None) && !_unnamed))
+    if (!IsImageButton() || ((Placeholder == kButtonPlace_None) && !IsUnnamed))
     {
         PrepareTextToDraw();
-        Rect frame = _innerRect;
-        if (_isPushed && _isMouseOver)
+        Rect frame = InnerRect;
+        if (Pushed && MouseOver)
         {
             frame = frame.MoveBy(frame, 1, 1);
         }
 
-        Rect text_rc = IsWrapText() ? GUI::CalcTextGraphicalRect(Lines.GetVector(), Lines.Count(), _font,
-                                                                 get_font_linespacing(_font), frame, _textAlignment)
-                                    : GUI::CalcTextGraphicalRect(_textToDraw, _font, frame, _textAlignment);
+        Rect text_rc = IsWrapText() ? GUI::CalcTextGraphicalRect(Lines.GetVector(), Lines.Count(), Font,
+                                                                 get_font_linespacing(Font), frame, TextAlignment)
+                                    : GUI::CalcTextGraphicalRect(TextToDraw, Font, frame, TextAlignment);
         rc = SumRects(rc, text_rc);
     }
     return rc;
@@ -235,11 +284,11 @@ void GUIButton::Draw(Bitmap *ds, int x, int y)
     const bool draw_disabled = GUI::ShouldDrawDisabled(this) && has_interaction;
 
     // TODO: should only change properties in reaction to particular events
-    if (_currentImage <= 0 || draw_disabled)
-        _currentImage = _image;
+    if (CurrentImage <= 0 || draw_disabled)
+        CurrentImage = NormalImage;
 
     // No need to check Image after the assignment directly above
-    if (_currentImage > 0)
+    if (CurrentImage > 0)
     {
         DrawImageButton(ds, x, y, draw_disabled);
     }
@@ -251,78 +300,79 @@ void GUIButton::Draw(Bitmap *ds, int x, int y)
 
 void GUIButton::SetClipImage(bool on)
 {
-    if (on != ((_flags & kGUICtrl_Clip) != 0))
+    if (on != ((Flags & kGUICtrl_Clip) != 0))
         MarkChanged();
     if (on)
-        _flags |= kGUICtrl_Clip;
+        Flags |= kGUICtrl_Clip;
     else
-        _flags &= ~kGUICtrl_Clip;
+        Flags &= ~kGUICtrl_Clip;
 }
 
 void GUIButton::SetMouseOverImage(int image)
 {
-    _mouseOverImage = image;
+    MouseOverImage = image;
     UpdateCurrentImage();
 }
 
 void GUIButton::SetNormalImage(int image)
 {
-    _image = image;
+    NormalImage = image;
     UpdateCurrentImage();
 }
 
 void GUIButton::SetPushedImage(int image)
 {
-    _pushedImage = image;
+    PushedImage = image;
     UpdateCurrentImage();
 }
 
 void GUIButton::SetImages(int normal, int over, int pushed, SpriteTransformFlags flags, int xoff, int yoff)
 {
-    _image = normal;
-    _mouseOverImage = over;
-    _pushedImage = pushed;
-    _imageFlags = flags;
-    _imageXOff = xoff;
-    _imageYOff = yoff;
+    NormalImage = normal;
+    MouseOverImage = over;
+    PushedImage = pushed;
+    ImageFlags = flags;
+    ImageOffsetX = xoff;
+    ImageOffsetY = yoff;
     UpdateCurrentImage();
 }
 
 void GUIButton::SetImageFlags(SpriteTransformFlags flags)
 {
-    _imageFlags = flags;
+    ImageFlags = flags;
     UpdateCurrentImage();
 }
 
 void GUIButton::SetImageOffset(int xoff, int yoff)
 {
-    _imageXOff = xoff;
-    _imageYOff = yoff;
+    ImageOffsetX = xoff;
+    ImageOffsetY = yoff;
     UpdateCurrentImage();
 }
 
 void GUIButton::SetImageFlip(GraphicFlip flip)
 {
-    SetImageFlags((SpriteTransformFlags)((_imageFlags & ~kSprTf_FlipXY) | GfxDef::GetFlagsFromFlip(flip)));
+    SetImageFlags((SpriteTransformFlags)((ImageFlags & ~kSprTf_FlipXY) | GfxDef::GetFlagsFromFlip(flip)));
 }
 
 void GUIButton::SetCurrentImage(int32_t new_image, SpriteTransformFlags flags, int xoff, int yoff)
 {
-    if (_currentImage == new_image && _curImageFlags == flags && _curImageXOff == xoff && _curImageYOff == yoff)
+    if (CurrentImage == new_image && CurrentImageFlags == flags && CurrentImageOffsetX == xoff &&
+        CurrentImageOffsetY == yoff)
         return;
 
-    _currentImage = new_image;
-    _curImageFlags = flags;
-    _curImageXOff = xoff;
-    _curImageYOff = yoff;
+    CurrentImage = new_image;
+    CurrentImageFlags = flags;
+    CurrentImageOffsetX = xoff;
+    CurrentImageOffsetY = yoff;
     MarkChanged();
 }
 
 void GUIButton::SetWrapText(bool on)
 {
-    if (on != ((_flags & kGUICtrl_WrapText) != 0))
+    if (on != ((Flags & kGUICtrl_WrapText) != 0))
     {
-        _flags = (_flags & ~kGUICtrl_WrapText) | kGUICtrl_WrapText * on;
+        Flags = (Flags & ~kGUICtrl_WrapText) | kGUICtrl_WrapText * on;
         MarkChanged();
     }
 }
@@ -331,95 +381,95 @@ bool GUIButton::OnMouseDown()
 {
     if (!IsImageButton())
         MarkChanged();
-    _isPushed = true;
+    Pushed = true;
     UpdateCurrentImage();
     return false;
 }
 
 void GUIButton::OnMouseEnter()
 {
-    if (_isPushed && !IsImageButton())
+    if (Pushed && !IsImageButton())
         MarkChanged();
-    _isMouseOver = true;
+    MouseOver = true;
     UpdateCurrentImage();
 }
 
 void GUIButton::OnMouseLeave()
 {
-    if (_isPushed && !IsImageButton())
+    if (Pushed && !IsImageButton())
         MarkChanged();
-    _isMouseOver = false;
+    MouseOver = false;
     UpdateCurrentImage();
 }
 
 void GUIButton::OnMouseUp()
 {
-    if (_isMouseOver)
+    if (MouseOver)
     {
         if (GUI::IsGUIEnabled(this) && IsClickable())
-            _isActivated = true;
+            Activated = true;
     }
 
-    if (_isPushed && !IsImageButton())
+    if (Pushed && !IsImageButton())
         MarkChanged();
-    _isPushed = false;
+    Pushed = false;
     UpdateCurrentImage();
 }
 
 void GUIButton::SetCurrentColors(int bg_color, int border_color, int text_color)
 {
-    if (_currentBgColor == bg_color && _currentBorderColor == border_color && _currentTextColor == text_color)
+    if (CurrentBackColor == bg_color && CurrentBorderColor == border_color && CurrentTextColor == text_color)
         return;
 
-    _currentBgColor = bg_color;
-    _currentBorderColor = border_color;
-    _currentTextColor = text_color;
+    CurrentBackColor = bg_color;
+    CurrentBorderColor = border_color;
+    CurrentTextColor = text_color;
     MarkChanged();
 }
 
 void GUIButton::UpdateCurrentImage()
 {
-    int new_image = _currentImage;
-    SpriteTransformFlags new_flags = _imageFlags;
+    int new_image = CurrentImage;
+    SpriteTransformFlags new_flags = ImageFlags;
     int new_xoff = 0, new_yoff = 0;
-    int new_bg_color = _currentBgColor;
-    int new_border_color = _currentBorderColor;
-    int new_text_color = _currentTextColor;
+    int new_bg_color = CurrentBackColor;
+    int new_border_color = CurrentBorderColor;
+    int new_text_color = CurrentTextColor;
     const bool is_dynamic_color = IsDynamicColors();
     const bool is_flat_color = IsFlatStyle();
 
-    if (_isMouseOver && _isPushed && (_pushedImage > 0))
+    if (MouseOver && Pushed && (PushedImage > 0))
     {
-        new_image = _pushedImage;
+        new_image = PushedImage;
     }
-    else if (_isMouseOver && (_mouseOverImage > 0))
+    else if (MouseOver && (MouseOverImage > 0))
     {
-        new_image = _mouseOverImage;
+        new_image = MouseOverImage;
     }
     else
     {
-        new_image = _image;
-        new_xoff = _imageXOff;
-        new_yoff = _imageYOff;
+        new_image = NormalImage;
+        new_xoff = ImageOffsetX;
+        new_yoff = ImageOffsetY;
     }
 
-    if (_isMouseOver && _isPushed && is_dynamic_color)
+    if (MouseOver && Pushed && is_dynamic_color)
     {
-        new_bg_color = _pushedBackColor;
-        new_border_color = is_flat_color ? _pushedBorderColor : _borderColor;
-        new_text_color = _pushedTextColor;
+        new_bg_color = PushedBackColor;
+        new_border_color = is_flat_color ? PushedBorderColor : BorderColor;
+        new_text_color = PushedTextColor;
     }
-    else if (_isMouseOver && is_dynamic_color)
+    else if (MouseOver && is_dynamic_color)
     {
-        new_bg_color = _mouseOverBackColor;
-        new_border_color = is_flat_color ? _mouseOverBorderColor : _borderColor;
-        new_text_color = _mouseOverTextColor;
+        new_bg_color = MouseOverBackColor;
+        new_border_color = is_flat_color ? MouseOverBorderColor : BorderColor;
+        new_text_color = MouseOverTextColor;
     }
     else
     {
-        new_bg_color = _backgroundColor;
-        new_border_color = _borderColor;
-        new_text_color = _textColor;
+        new_bg_color = BackgroundColor;
+        new_border_color = BorderColor;
+        new_text_color = TextColor;
     }
 
     SetCurrentImage(new_image, new_flags, new_xoff, new_yoff);
@@ -430,20 +480,20 @@ void GUIButton::ReadFromFile(Stream *in, GuiVersion gui_version)
 {
     GUIControl::ReadFromFile(in, gui_version);
 
-    _image = in->ReadInt32();
-    _mouseOverImage = in->ReadInt32();
-    _pushedImage = in->ReadInt32();
-    _font = in->ReadInt32();
-    _textColor = in->ReadInt32();
-    _clickAction[kGUIClickLeft] = (GUIClickAction)in->ReadInt32();
-    _clickAction[kGUIClickRight] = (GUIClickAction)in->ReadInt32();
-    _clickData[kGUIClickLeft] = in->ReadInt32();
-    _clickData[kGUIClickRight] = in->ReadInt32();
+    NormalImage = in->ReadInt32();
+    MouseOverImage = in->ReadInt32();
+    PushedImage = in->ReadInt32();
+    Font = in->ReadInt32();
+    TextColor = in->ReadInt32();
+    ClickAction[kGUIClickLeft] = (GUIClickAction)in->ReadInt32();
+    ClickAction[kGUIClickRight] = (GUIClickAction)in->ReadInt32();
+    ClickData[kGUIClickLeft] = in->ReadInt32();
+    ClickData[kGUIClickRight] = in->ReadInt32();
     SetText(StrUtil::ReadString(in));
-    _textAlignment = (FrameAlignment)in->ReadInt32();
+    TextAlignment = (FrameAlignment)in->ReadInt32();
 
-    if (_textColor == 0)
-        _textColor = 16; // FIXME: adjust this using GetStandardColor where is safe to access GuiContext
+    if (TextColor == 0)
+        TextColor = 16; // FIXME: adjust this using GetStandardColor where is safe to access GuiContext
 
     UpdateCurrentImage();
 }
@@ -452,15 +502,15 @@ void GUIButton::ReadFromFile_Ext363(Stream *in, GuiVersion gui_version)
 {
     GUIControl::ReadFromFile_Ext363(in, gui_version);
 
-    _buttonFlags = in->ReadInt32();
-    _borderShadeColor = in->ReadInt32();
-    _mouseOverBackColor = in->ReadInt32();
-    _pushedBackColor = in->ReadInt32();
-    _mouseOverBorderColor = in->ReadInt32();
-    _pushedBorderColor = in->ReadInt32();
-    _mouseOverTextColor = in->ReadInt32();
-    _pushedTextColor = in->ReadInt32();
-    _textOutlineColor = in->ReadInt32();
+    ButtonFlags = in->ReadInt32();
+    BorderShadeColor = in->ReadInt32();
+    MouseOverBackColor = in->ReadInt32();
+    PushedBackColor = in->ReadInt32();
+    MouseOverBorderColor = in->ReadInt32();
+    PushedBorderColor = in->ReadInt32();
+    MouseOverTextColor = in->ReadInt32();
+    PushedTextColor = in->ReadInt32();
+    TextOutlineColor = in->ReadInt32();
     in->ReadInt32(); // reserved
     in->ReadInt32();
     in->ReadInt32();
@@ -471,35 +521,35 @@ void GUIButton::ReadFromFile_Ext363(Stream *in, GuiVersion gui_version)
 void GUIButton::ReadFromSavegame(Stream *in, GuiSvgVersion svg_ver)
 {
     GUIControl::ReadFromSavegame(in, svg_ver);
-    _image = in->ReadInt32();
-    _mouseOverImage = in->ReadInt32();
-    _pushedImage = in->ReadInt32();
-    _font = in->ReadInt32();
-    _textColor = in->ReadInt32();
+    NormalImage = in->ReadInt32();
+    MouseOverImage = in->ReadInt32();
+    PushedImage = in->ReadInt32();
+    Font = in->ReadInt32();
+    TextColor = in->ReadInt32();
     SetText(StrUtil::ReadString(in));
-    _textAlignment = (FrameAlignment)in->ReadInt32();
+    TextAlignment = (FrameAlignment)in->ReadInt32();
     // CHECKME: possibly this may be avoided, and currentimage updated according
     // to the button state after load
-    _currentImage = in->ReadInt32();
+    CurrentImage = in->ReadInt32();
     int old_paddingx = 0, old_paddingy = 0;
     if (svg_ver >= kGuiSvgVersion_40010)
     {
         old_paddingx = in->ReadInt32();
         old_paddingy = in->ReadInt32();
         // valid since kGuiSvgVersion_40026
-        _buttonFlags = in->ReadInt32();
-        _borderShadeColor = in->ReadInt32();
+        ButtonFlags = in->ReadInt32();
+        BorderShadeColor = in->ReadInt32();
     }
     if (svg_ver >= kGuiSvgVersion_40026)
     {
-        _mouseOverBackColor = in->ReadInt32();
-        _pushedBackColor = in->ReadInt32();
-        _mouseOverBorderColor = in->ReadInt32();
-        _pushedBorderColor = in->ReadInt32();
-        _mouseOverTextColor = in->ReadInt32();
-        _pushedTextColor = in->ReadInt32();
+        MouseOverBackColor = in->ReadInt32();
+        PushedBackColor = in->ReadInt32();
+        MouseOverBorderColor = in->ReadInt32();
+        PushedBorderColor = in->ReadInt32();
+        MouseOverTextColor = in->ReadInt32();
+        PushedTextColor = in->ReadInt32();
         // valid since kGuiSvgVersion_40027
-        _textOutlineColor = in->ReadInt32();
+        TextOutlineColor = in->ReadInt32();
         in->ReadInt32(); // reserved
         in->ReadInt32();
         in->ReadInt32();
@@ -508,15 +558,15 @@ void GUIButton::ReadFromSavegame(Stream *in, GuiSvgVersion svg_ver)
     {
         SetDefaultLooksFor363();
 
-        _paddingX = std::max(0, old_paddingx - 1);
-        _paddingY = std::max(0, old_paddingy - 1);
+        PaddingX = std::max(0, old_paddingx - 1);
+        PaddingY = std::max(0, old_paddingy - 1);
     }
 
-    _imageFlags = (SpriteTransformFlags)in->ReadInt32();
+    ImageFlags = (SpriteTransformFlags)in->ReadInt32();
 
     // Update current state after reading
-    _isPushed = false;
-    _isMouseOver = false;
+    Pushed = false;
+    MouseOver = false;
     UpdateControlRect(); // in case they had old-style padding
     UpdateCurrentImage();
 }
@@ -524,46 +574,46 @@ void GUIButton::ReadFromSavegame(Stream *in, GuiSvgVersion svg_ver)
 void GUIButton::WriteToSavegame(Stream *out) const
 {
     GUIControl::WriteToSavegame(out);
-    out->WriteInt32(_image);
-    out->WriteInt32(_mouseOverImage);
-    out->WriteInt32(_pushedImage);
-    out->WriteInt32(_font);
-    out->WriteInt32(_textColor);
+    out->WriteInt32(NormalImage);
+    out->WriteInt32(MouseOverImage);
+    out->WriteInt32(PushedImage);
+    out->WriteInt32(Font);
+    out->WriteInt32(TextColor);
     StrUtil::WriteString(GetText(), out);
-    out->WriteInt32(_textAlignment);
-    out->WriteInt32(_currentImage);
+    out->WriteInt32(TextAlignment);
+    out->WriteInt32(CurrentImage);
     // kGuiSvgVersion_40010
-    out->WriteInt32(_paddingX);
-    out->WriteInt32(_paddingY);
+    out->WriteInt32(PaddingX);
+    out->WriteInt32(PaddingY);
     // valid since kGuiSvgVersion_40026
-    out->WriteInt32(_buttonFlags);
-    out->WriteInt32(_borderShadeColor);
+    out->WriteInt32(ButtonFlags);
+    out->WriteInt32(BorderShadeColor);
     // kGuiSvgVersion_40026
-    out->WriteInt32(_mouseOverBackColor);
-    out->WriteInt32(_pushedBackColor);
-    out->WriteInt32(_mouseOverBorderColor);
-    out->WriteInt32(_pushedBorderColor);
-    out->WriteInt32(_mouseOverTextColor);
-    out->WriteInt32(_pushedTextColor);
+    out->WriteInt32(MouseOverBackColor);
+    out->WriteInt32(PushedBackColor);
+    out->WriteInt32(MouseOverBorderColor);
+    out->WriteInt32(PushedBorderColor);
+    out->WriteInt32(MouseOverTextColor);
+    out->WriteInt32(PushedTextColor);
     // valid since kGuiSvgVersion_40027
-    out->WriteInt32(_textOutlineColor);
+    out->WriteInt32(TextOutlineColor);
     out->WriteInt32(0); // reserved
     out->WriteInt32(0);
     out->WriteInt32(0);
     // since kGuiSvgVersion_400
-    out->WriteInt32(_imageFlags);
+    out->WriteInt32(ImageFlags);
 }
 
 void GUIButton::SetDefaultLooksFor363()
 {
-    _flags |= kGUICtrl_ShowBorder | kGUICtrl_SolidBack;
-    _backgroundColor = 7;
-    _borderColor = 15;
-    _borderShadeColor = 8;
-    _textOutlineColor = 16;
-    _borderWidth = 1;
-    _paddingX = 1;
-    _paddingY = 1;
+    Flags |= kGUICtrl_ShowBorder | kGUICtrl_SolidBack;
+    BackgroundColor = 7;
+    BorderColor = 15;
+    BorderShadeColor = 8;
+    TextOutlineColor = 16;
+    BorderWidth = 1;
+    PaddingX = 1;
+    PaddingY = 1;
     UpdateControlRect();
     UpdateCurrentImage();
 }
@@ -572,7 +622,7 @@ void GUIButton::OnSpriteUpdate(int sprite_num)
 {
     // Only mark changed if the current image is notified about,
     // because button will redraw itself anyway when changed to another state
-    if (_currentImage == sprite_num)
+    if (CurrentImage == sprite_num)
         MarkChanged();
 }
 
@@ -584,20 +634,20 @@ void GUIButton::OnColorsChanged()
 void GUIButton::OnTextChanged()
 {
     // Active inventory item placeholders
-    if (_text.CompareNoCase("(INV)") == 0)
+    if (Text.CompareNoCase("(INV)") == 0)
         // Stretch to fit button
-        _placeholder = kButtonPlace_InvItemStretch;
-    else if (_text.CompareNoCase("(INVNS)") == 0)
+        Placeholder = kButtonPlace_InvItemStretch;
+    else if (Text.CompareNoCase("(INVNS)") == 0)
         // Draw at actual size
-        _placeholder = kButtonPlace_InvItemCenter;
-    else if (_text.CompareNoCase("(INVSHR)") == 0)
+        Placeholder = kButtonPlace_InvItemCenter;
+    else if (Text.CompareNoCase("(INVSHR)") == 0)
         // Stretch if too big, actual size if not
-        _placeholder = kButtonPlace_InvItemAuto;
+        Placeholder = kButtonPlace_InvItemAuto;
     else
-        _placeholder = kButtonPlace_None;
+        Placeholder = kButtonPlace_None;
 
     // TODO: find a way to remove this bogus limitation ("New Button" is a valid Text too)
-    _unnamed = _text.IsEmpty() || _text.Compare("New Button") == 0;
+    IsUnnamed = Text.IsEmpty() || Text.Compare("New Button") == 0;
 }
 
 void GUIButton::OnTextColorChanged()
@@ -610,51 +660,51 @@ void GUIButton::DrawImageButton(Bitmap *ds, int x, int y, bool draw_disabled)
     if (draw_disabled && GUI::Options.DisabledStyle == kGuiDis_Blackout)
         return; // button should not be shown at all
 
-    assert(_currentImage >= 0);
+    assert(CurrentImage >= 0);
     assert(GUI::Context.Spriteset);
     SpriteCache &spriteset = *GUI::Context.Spriteset;
 
     // NOTE: the CLIP flag only clips the image, not the text
     if (IsClippingImage() && !GUI::Options.ClipControls)
-        ds->SetClip(RectWH(x, y, _width, _height));
+        ds->SetClip(RectWH(x, y, Width, Height));
 
-    if (spriteset.DoesSpriteExist(_currentImage))
+    if (spriteset.DoesSpriteExist(CurrentImage))
     {
-        draw_gui_sprite_flipped(ds, _currentImage, x + _curImageXOff, y + _curImageYOff, kBlend_Normal,
-                                GfxDef::GetFlipFromFlags(_curImageFlags));
+        draw_gui_sprite_flipped(ds, CurrentImage, x + CurrentImageOffsetX, y + CurrentImageOffsetY, kBlend_Normal,
+                                GfxDef::GetFlipFromFlags(CurrentImageFlags));
     }
 
     // Draw active inventory item
     const int gui_inv_pic = GUI::Context.InventoryPic;
-    if (_placeholder != kButtonPlace_None && gui_inv_pic >= 0)
+    if (Placeholder != kButtonPlace_None && gui_inv_pic >= 0)
     {
         Size inv_sz = Size(get_adjusted_spritewidth(gui_inv_pic), get_adjusted_spriteheight(gui_inv_pic));
-        GUIButtonPlaceholder place = _placeholder;
+        GUIButtonPlaceholder place = Placeholder;
         if (place == kButtonPlace_InvItemAuto)
         {
-            place = ((inv_sz.Width > _width - 6) || (inv_sz.Height > _height - 6)) ? kButtonPlace_InvItemStretch
-                                                                                   : kButtonPlace_InvItemCenter;
+            place = ((inv_sz.Width > Width - 6) || (inv_sz.Height > Height - 6)) ? kButtonPlace_InvItemStretch
+                                                                                 : kButtonPlace_InvItemCenter;
         }
 
         if (place == kButtonPlace_InvItemStretch)
         {
-            ds->StretchBlt(spriteset[gui_inv_pic], RectWH(x + 3, y + 3, _width - 6, _height - 6), kBitmap_Transparency);
+            ds->StretchBlt(spriteset[gui_inv_pic], RectWH(x + 3, y + 3, Width - 6, Height - 6), kBitmap_Transparency);
         }
         else
         {
-            draw_gui_sprite(ds, gui_inv_pic, x + _width / 2 - inv_sz.Width / 2, y + _height / 2 - inv_sz.Height / 2);
+            draw_gui_sprite(ds, gui_inv_pic, x + Width / 2 - inv_sz.Width / 2, y + Height / 2 - inv_sz.Height / 2);
         }
     }
 
     if (draw_disabled)
     {
         // darken the button when disabled
-        const Size sz = spriteset.GetSpriteResolution(_currentImage);
+        const Size sz = spriteset.GetSpriteResolution(CurrentImage);
         GUI::DrawDisabledEffect(ds, RectWH(x, y, sz.Width, sz.Height));
     }
 
     // Don't print Text of (INV) (INVSHR) (INVNS)
-    if ((_placeholder == kButtonPlace_None) && !_unnamed)
+    if ((Placeholder == kButtonPlace_None) && !IsUnnamed)
         DrawText(ds, x, y, draw_disabled);
 
     if (IsClippingImage() && !GUI::Options.ClipControls)
@@ -667,29 +717,29 @@ void GUIButton::DrawText(Bitmap *ds, int x, int y, bool draw_disabled)
     // but that will require to update all gui controls when translation is changed in game
     PrepareTextToDraw();
 
-    const color_t outline_color = draw_disabled ? ds->GetCompatibleColor(8) : ds->GetCompatibleColor(_textOutlineColor);
-    Rect frame = Rect::MoveBy(_innerRect, x, y);
-    if (_isPushed && _isMouseOver && !IsFlatStyle())
+    const color_t outline_color = draw_disabled ? ds->GetCompatibleColor(8) : ds->GetCompatibleColor(TextOutlineColor);
+    Rect frame = Rect::MoveBy(InnerRect, x, y);
+    if (Pushed && MouseOver && !IsFlatStyle())
     {
         // Move the Text a bit while pushed, but still limit by border bounds;
         // when moved down, allow text to appear on padding, but not the border.
         frame = frame.MoveBy(frame, 1, 1);
         if (IsShowBorder())
-            frame = Rect::Clamp(frame, Rect(x + _borderWidth, y + _borderWidth, x + _width - 1 - _borderWidth,
-                                            y + _height - 1 + _borderWidth));
+            frame = Rect::Clamp(frame, Rect(x + BorderWidth, y + BorderWidth, x + Width - 1 - BorderWidth,
+                                            y + Height - 1 + BorderWidth));
     }
 
     if (GUI::Options.ClipControls)
         ds->SetClip(frame);
 
     const color_t text_color =
-        draw_disabled ? GUI::GetStandardColorForBitmap(8) : ds->GetCompatibleColor(_currentTextColor);
+        draw_disabled ? GUI::GetStandardColorForBitmap(8) : ds->GetCompatibleColor(CurrentTextColor);
 
     if (IsWrapText())
-        GUI::DrawTextLinesAligned(ds, Lines.GetVector(), Lines.Count(), _font, get_font_linespacing(_font), text_color,
-                                  outline_color, frame, _textAlignment);
+        GUI::DrawTextLinesAligned(ds, Lines.GetVector(), Lines.Count(), Font, get_font_linespacing(Font), text_color,
+                                  outline_color, frame, TextAlignment);
     else
-        GUI::DrawTextAligned(ds, _textToDraw, _font, text_color, outline_color, frame, _textAlignment);
+        GUI::DrawTextAligned(ds, TextToDraw, Font, text_color, outline_color, frame, TextAlignment);
 }
 
 void GUIButton::DrawTextButton(Bitmap *ds, int x, int y, bool draw_disabled)
@@ -699,61 +749,60 @@ void GUIButton::DrawTextButton(Bitmap *ds, int x, int y, bool draw_disabled)
     // TODO: use color constants instead of literal numbers.
     // TODO: move the bw-compat default color selection to Upgrade GUI process.
     const color_t back_color = (GUI::GameGuiVersion < kGuiVersion_363_04) ? GUI::GetStandardColorForBitmap(7)
-                                                                          : ds->GetCompatibleColor(_currentBgColor);
-    const color_t light_color = (GUI::GameGuiVersion < kGuiVersion_363_04)
-                                    ? GUI::GetStandardColorForBitmap(15)
-                                    : ds->GetCompatibleColor(_currentBorderColor);
+                                                                          : ds->GetCompatibleColor(CurrentBackColor);
+    const color_t light_color = (GUI::GameGuiVersion < kGuiVersion_363_04) ? GUI::GetStandardColorForBitmap(15)
+                                                                           : ds->GetCompatibleColor(CurrentBorderColor);
     const color_t dark_color = (GUI::GameGuiVersion < kGuiVersion_363_04) ? GUI::GetStandardColorForBitmap(8)
-                                                                          : ds->GetCompatibleColor(_borderShadeColor);
+                                                                          : ds->GetCompatibleColor(BorderShadeColor);
 
     // Background rect
     if (IsSolidBackground())
     {
-        ds->FillRect(RectWH(x, y, _width, _height), back_color);
+        ds->FillRect(RectWH(x, y, Width, Height), back_color);
     }
 
     // Border frame
     if (IsShowBorder())
     {
         // Default button: draw a rectangle around it (UNUSED in practice)
-        if (_flags & kGUICtrl_Default)
+        if (Flags & kGUICtrl_Default)
         {
             const color_t def_frame_color = GUI::GetStandardColorForBitmap(16);
-            ds->DrawRect(RectWH(x - 1, y - 1, _width + 2, _height + 2), def_frame_color);
+            ds->DrawRect(RectWH(x - 1, y - 1, Width + 2, Height + 2), def_frame_color);
         }
 
         if (IsFlatStyle())
         {
             // Simple border with one color
-            for (int i = 0; i < _borderWidth; ++i)
+            for (int i = 0; i < BorderWidth; ++i)
             {
-                ds->DrawRect(RectWH(x + i, y + i, _width - i * 2, _height - i * 2), light_color);
+                ds->DrawRect(RectWH(x + i, y + i, Width - i * 2, Height - i * 2), light_color);
             }
         }
         else
         {
             // A composite border with a shadow, for pseudo-3D effect
             color_t draw_color;
-            if (!draw_disabled && _isMouseOver && _isPushed)
+            if (!draw_disabled && MouseOver && Pushed)
                 draw_color = light_color;
             else
                 draw_color = dark_color;
 
-            for (int i = 0; i < _borderWidth; ++i)
+            for (int i = 0; i < BorderWidth; ++i)
             {
-                ds->DrawLine(Line(x + i, y + _height - 1 - i, x + _width - 1 - i, y + _height - 1 - i), draw_color);
-                ds->DrawLine(Line(x + _width - 1 - i, y + i, x + _width - 1 - i, y + _height - 1 - i), draw_color);
+                ds->DrawLine(Line(x + i, y + Height - 1 - i, x + Width - 1 - i, y + Height - 1 - i), draw_color);
+                ds->DrawLine(Line(x + Width - 1 - i, y + i, x + Width - 1 - i, y + Height - 1 - i), draw_color);
             }
 
-            if (draw_disabled || (_isMouseOver && _isPushed))
+            if (draw_disabled || (MouseOver && Pushed))
                 draw_color = dark_color;
             else
                 draw_color = light_color;
 
-            for (int i = 0; i < _borderWidth; ++i)
+            for (int i = 0; i < BorderWidth; ++i)
             {
-                ds->DrawLine(Line(x + i, y + i, x + _width - 1 - i, y + i), draw_color);
-                ds->DrawLine(Line(x + i, y + i, x + i, y + _height - 1 - i), draw_color);
+                ds->DrawLine(Line(x + i, y + i, x + Width - 1 - i, y + i), draw_color);
+                ds->DrawLine(Line(x + i, y + i, x + i, y + Height - 1 - i), draw_color);
             }
         }
     }

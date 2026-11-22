@@ -34,19 +34,19 @@ void GUIInvWindow::SetTopItem(int item)
     // NOTE: unfortunately, we do not have an access to real inventory here,
     // so cannot clamp to the upper item limit
     item = std::max(0, item);
-    if (_topItem != item)
+    if (TopItem != item)
     {
-        _topItem = item;
+        TopItem = item;
         MarkChanged();
     }
 }
 
 int GUIInvWindow::GetCharacterID() const
 {
-    if (_charID < 0)
+    if (CharacterID < 0)
         return Game::Current().PlayerCharacterID;
 
-    return _charID;
+    return CharacterID;
 }
 
 void GUIInvWindow::Draw(Bitmap *ds, int x, int y)
@@ -57,32 +57,32 @@ void GUIInvWindow::Draw(Bitmap *ds, int x, int y)
     const bool draw_disabled = GUI::ShouldDrawDisabled(this);
 
     // draw the items
-    const int leftmost_x = x + _innerRect.Left;
+    const int leftmost_x = x + InnerRect.Left;
     int at_x = leftmost_x;
-    int at_y = y + _innerRect.Top;
-    int lastItem = _topItem + (_colCount * _rowCount);
+    int at_y = y + InnerRect.Top;
+    int last_item = TopItem + (ColumnCount * RowCount);
     auto &ch = game.Characters[GetCharacterID()];
-    if (lastItem > ch.Inventory.size())
-        lastItem = ch.Inventory.size();
+    if (last_item > ch.Inventory.size())
+        last_item = ch.Inventory.size();
 
-    for (int item = _topItem; item < lastItem; ++item)
+    for (int item = TopItem; item < last_item; ++item)
     {
         // draw inv graphic
         draw_gui_sprite(ds, game.InventoryItems[ch.Inventory[item]].Sprite, at_x, at_y);
-        at_x += _itemWidth;
+        at_x += ItemWidth;
 
         // go to next row when appropriate
-        if ((item - _topItem) % _colCount == (_colCount - 1))
+        if ((item - TopItem) % ColumnCount == (ColumnCount - 1))
         {
             at_x = leftmost_x;
-            at_y += _itemHeight;
+            at_y += ItemHeight;
         }
     }
 
     if (draw_disabled)
     {
         // darken the inventory when disabled
-        GUI::DrawDisabledEffect(ds, RectWH(x, y, _width, _height));
+        GUI::DrawDisabledEffect(ds, RectWH(x, y, Width, Height));
     }
 }
 

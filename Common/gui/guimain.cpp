@@ -28,11 +28,12 @@
 #include "gui/guislider.h"
 #include "gui/guitextbox.h"
 #include "util/common.h"
+#include "util/field_table.h"
 #include "util/stream.h"
 #include "util/string_compat.h"
 #include "util/string_utils.h"
 
-// A special value of _mouseOverCtrl: a mouse button is held pressed on a control (_mouseDownCtrl),
+// A special value of MouseOverControl: a mouse button is held pressed on a control (MouseDownControl),
 // which has taken over the mouse until the button is released
 #define MOVER_MOUSEDOWNLOCKED -4000
 
@@ -44,69 +45,113 @@ namespace Common
 GuiOptions GUI::Options;
 GuiContext GUI::Context;
 
+namespace
+{
+
+// ControlRefs: a list of pairs, which has no value operations yet, so an opaque row; the game file gives it
+// (ReadFromFile) and RebuildArray links the GUI to its controls by it
+constexpr FieldRow<GUIDef> kGUIDefFields[] = {
+    Field<&GUIDef::BackgroundColor>("BackgroundColor"),
+    Field<&GUIDef::BackgroundImage>("BackgroundImage"),
+    Field<&GUIDef::ForegroundColor>("ForegroundColor"),
+    Field<&GUIDef::Padding>("Padding"),
+    Field<&GUIDef::PopupStyle>("PopupStyle"),
+    Field<&GUIDef::PopupAtMouseY>("PopupAtMouseY"),
+    Field<&GUIDef::Flags>("Flags"),
+    OpaqueField<&GUIDef::ControlRefs>("ControlRefs"),
+};
+static_assert(FieldsCoverStruct(kGUIDefFields), "GUIDef: a field has no row in kGUIDefFields");
+
+// Controls: pointers to the controls that ControlRefs names (RebuildArray), an opaque row; ControlDrawOrder is
+// computed from the controls' z-order (ResortZOrder)
+constexpr FieldRow<GUIState> kGUIStateFields[] = {
+    Field<&GUIState::WasFocused>("WasFocused", FieldRole::Transient),
+    Field<&GUIState::HighlightControl>("HighlightControl", FieldRole::Transient),
+    Field<&GUIState::MouseOverControl>("MouseOverControl"),
+    Field<&GUIState::MouseDownControl>("MouseDownControl"),
+    Field<&GUIState::MouseWasAt>("MouseWasAt"),
+    Field<&GUIState::ControlsChanged>("ControlsChanged", FieldRole::Transient),
+    Field<&GUIState::IsPolling>("IsPolling", FieldRole::Transient),
+    OpaqueField<&GUIState::Controls>("Controls"),
+    Field<&GUIState::ControlDrawOrder>("ControlDrawOrder", FieldRole::Derived),
+};
+static_assert(FieldsCoverStruct(kGUIStateFields), "GUIState: a field has no row in kGUIStateFields");
+
+} // namespace
+
+FieldTable<GUIDef> GUIDef::Fields()
+{
+    return {"GUIDef", kGUIDefFields};
+}
+
+FieldTable<GUIState> GUIState::Fields()
+{
+    return {"GUIState", kGUIStateFields};
+}
+
 /* static */ ScriptEventSchema GUIMain::_eventSchema = {{{"OnClick", kGUIEvent_OnClick}}};
 
 GUIMain::GUIMain() : GUIObject(&GUIMain::_eventSchema) {}
 
 void GUIMain::SetBgColor(int color)
 {
-    if (_bgColor != color)
+    if (BackgroundColor != color)
     {
-        _bgColor = color;
+        BackgroundColor = color;
         MarkChanged();
     }
 }
 
 void GUIMain::SetFgColor(int color)
 {
-    if (_fgColor != color)
+    if (ForegroundColor != color)
     {
-        _fgColor = color;
+        ForegroundColor = color;
         MarkChanged();
     }
 }
 
 void GUIMain::SetBgImage(int image)
 {
-    if (_bgImage != image)
+    if (BackgroundImage != image)
     {
-        _bgImage = image;
+        BackgroundImage = image;
         MarkChanged();
     }
 }
 
 void GUIMain::SetPopupStyle(GUIPopupStyle style)
 {
-    _popupStyle = style;
+    PopupStyle = style;
 }
 
 void GUIMain::SetPopupAtY(int popup_at_y)
 {
-    _popupAtMouseY = popup_at_y;
+    PopupAtMouseY = popup_at_y;
 }
 
 void GUIMain::SetPadding(int padding)
 {
-    _padding = padding;
+    Padding = padding;
 }
 
 int GUIMain::FindControlAt(int at_x, int at_y, int leeway, bool must_be_clickable) const
 {
     // translate to GUI's local coordinates
-    Point pt = _gs.WorldToLocal(at_x, at_y);
+    Point pt = Space.WorldToLocal(at_x, at_y);
     return FindControlAtLocal(pt.X, pt.Y, leeway, must_be_clickable);
 }
 
 int GUIMain::FindControlAtLocal(int at_x, int at_y, int leeway, bool must_be_clickable) const
 {
-    for (size_t i = _controls.size(); i-- > 0;)
+    for (size_t i = Controls.size(); i-- > 0;)
     {
-        const int ctrl_index = _ctrlDrawOrder[i];
-        if (!_controls[ctrl_index]->IsVisible())
+        const int ctrl_index = ControlDrawOrder[i];
+        if (!Controls[ctrl_index]->IsVisible())
             continue;
-        if (!_controls[ctrl_index]->IsClickable() && must_be_clickable)
+        if (!Controls[ctrl_index]->IsClickable() && must_be_clickable)
             continue;
-        if (_controls[ctrl_index]->IsOverControl(at_x, at_y, leeway))
+        if (Controls[ctrl_index]->IsOverControl(at_x, at_y, leeway))
             return ctrl_index;
     }
     return -1;
@@ -114,48 +159,48 @@ int GUIMain::FindControlAtLocal(int at_x, int at_y, int leeway, bool must_be_cli
 
 int GUIMain::GetControlUnderMouse() const
 {
-    if (_mouseOverCtrl >= 0)
-        return _mouseOverCtrl;
-    else if (_mouseOverCtrl == MOVER_MOUSEDOWNLOCKED)
-        return _mouseDownCtrl;
+    if (MouseOverControl >= 0)
+        return MouseOverControl;
+    else if (MouseOverControl == MOVER_MOUSEDOWNLOCKED)
+        return MouseDownControl;
     else
         return -1;
 }
 
 int GUIMain::GetControlCount() const
 {
-    return static_cast<int>(_controls.size());
+    return static_cast<int>(Controls.size());
 }
 
 GUIControl *GUIMain::GetControl(int index) const
 {
-    if (index < 0 || (size_t)index >= _controls.size())
+    if (index < 0 || (size_t)index >= Controls.size())
         return nullptr;
-    return _controls[index];
+    return Controls[index];
 }
 
 GUIControlType GUIMain::GetControlType(int index) const
 {
-    if (index < 0 || (size_t)index >= _ctrlRefs.size())
+    if (index < 0 || (size_t)index >= ControlRefs.size())
         return kGUIControlUndefined;
-    return _ctrlRefs[index].first;
+    return ControlRefs[index].first;
 }
 
 int GUIMain::GetControlID(int index) const
 {
-    if (index < 0 || (size_t)index >= _ctrlRefs.size())
+    if (index < 0 || (size_t)index >= ControlRefs.size())
         return -1;
-    return _ctrlRefs[index].second;
+    return ControlRefs[index].second;
 }
 
 const std::vector<int> &GUIMain::GetControlsDrawOrder() const
 {
-    return _ctrlDrawOrder;
+    return ControlDrawOrder;
 }
 
 const std::vector<GUIMain::ControlRef> &GUIMain::GetControlRefs() const
 {
-    return _ctrlRefs;
+    return ControlRefs;
 }
 
 bool GUIMain::IsInteractableAt(int x, int y) const
@@ -166,66 +211,65 @@ bool GUIMain::IsInteractableAt(int x, int y) const
         return false;
 
     // transform to GUI's local coordinates
-    Point pt = _gs.WorldToLocal(x, y);
-    return ((pt.X >= 0) && (pt.Y >= 0) && (pt.X < _width) && (pt.Y < _height));
+    Point pt = Space.WorldToLocal(x, y);
+    return ((pt.X >= 0) && (pt.Y >= 0) && (pt.X < Width) && (pt.Y < Height));
 }
 
 void GUIMain::OnSpriteUpdate(int sprite_num)
 {
-    if (_bgImage == sprite_num)
+    if (BackgroundImage == sprite_num)
         MarkChanged();
 }
 
 void GUIMain::MarkControlChanged()
 {
-    _hasControlsChanged = true;
+    ControlsChanged = true;
 }
 
 void GUIMain::NotifyControlPosition()
 {
     // Force it to re-check for which control is under the mouse
-    _mouseWasAt.X = -1;
-    _mouseWasAt.Y = -1;
-    _hasControlsChanged = true; // for software render, and in case of shape change
+    MouseWasAt.X = -1;
+    MouseWasAt.Y = -1;
+    ControlsChanged = true; // for software render, and in case of shape change
 }
 
 void GUIMain::NotifyControlState(int ctrl_id, bool mark_changed)
 {
-    _mouseWasAt.X = -1;
-    _mouseWasAt.Y = -1;
-    _hasControlsChanged |= mark_changed;
+    MouseWasAt.X = -1;
+    MouseWasAt.Y = -1;
+    ControlsChanged |= mark_changed;
     // Update cursor-over-control state, if necessary
-    const int over_ctrl = _mouseOverCtrl;
-    if (!_polling && (ctrl_id >= 0) && (ctrl_id == over_ctrl) && ((size_t)ctrl_id < _controls.size()) &&
-        (!_controls[over_ctrl]->IsClickable() || !_controls[over_ctrl]->IsVisible() ||
-         !_controls[over_ctrl]->IsEnabled()))
+    const int over_ctrl = MouseOverControl;
+    if (!IsPolling && (ctrl_id >= 0) && (ctrl_id == over_ctrl) && ((size_t)ctrl_id < Controls.size()) &&
+        (!Controls[over_ctrl]->IsClickable() || !Controls[over_ctrl]->IsVisible() || !Controls[over_ctrl]->IsEnabled()))
     {
-        _mouseOverCtrl = -1;
-        _controls[over_ctrl]->OnMouseLeave();
+        MouseOverControl = -1;
+        Controls[over_ctrl]->OnMouseLeave();
     }
 }
 
 void GUIMain::ClearChanged()
 {
-    _hasChanged = false;
-    _hasControlsChanged = false;
+    Changed = false;
+    ControlsChanged = false;
 }
 
 void GUIMain::ResetActiveControl()
 {
     // If some control had mouse press lock to it, then reset this and notify control
-    if (_mouseOverCtrl == MOVER_MOUSEDOWNLOCKED)
-        _mouseOverCtrl = _mouseDownCtrl;
+    if (MouseOverControl == MOVER_MOUSEDOWNLOCKED)
+        MouseOverControl = MouseDownControl;
     // Leave previous control (if any was focused)
-    if (_mouseOverCtrl >= 0)
-        _controls[_mouseOverCtrl]->OnMouseLeave();
+    if (MouseOverControl >= 0)
+        Controls[MouseOverControl]->OnMouseLeave();
     // If there was a control which had mouse button pressed on, then unpress it,
     // but do this *after* Leave event, so that it won't activate.
-    if (_mouseDownCtrl >= 0)
-        _controls[_mouseDownCtrl]->OnMouseUp();
+    if (MouseDownControl >= 0)
+        Controls[MouseDownControl]->OnMouseUp();
 
-    _mouseOverCtrl = -1;
-    _mouseDownCtrl = -1;
+    MouseOverControl = -1;
+    MouseDownControl = -1;
 }
 
 void GUIMain::ResetOverControl()
@@ -233,33 +277,33 @@ void GUIMain::ResetOverControl()
     ResetActiveControl();
 
     // Force it to re-check for which control is under the mouse
-    _mouseWasAt.X = -1;
-    _mouseWasAt.Y = -1;
-    _wasFocused = false; // reset the focus state too, for now
+    MouseWasAt.X = -1;
+    MouseWasAt.Y = -1;
+    WasFocused = false; // reset the focus state too, for now
 }
 
 void GUIMain::AddControl(GUIControlType type, int id, GUIControl *control)
 {
-    _ctrlRefs.emplace_back(type, id);
-    _controls.push_back(control);
+    ControlRefs.emplace_back(type, id);
+    Controls.push_back(control);
 }
 
 void GUIMain::RemoveAllControls()
 {
-    _ctrlRefs.clear();
-    _controls.clear();
+    ControlRefs.clear();
+    Controls.clear();
 }
 
 bool GUIMain::BringControlToFront(int index)
 {
-    return SetControlZOrder(index, (int)_controls.size() - 1);
+    return SetControlZOrder(index, (int)Controls.size() - 1);
 }
 
 void GUIMain::DrawSelf(Bitmap *ds)
 {
     set_our_eip(375);
 
-    if ((_width < 1) || (_height < 1))
+    if ((Width < 1) || (Height < 1))
         return;
 
     assert(GUI::Context.Spriteset);
@@ -267,22 +311,22 @@ void GUIMain::DrawSelf(Bitmap *ds)
 
     set_our_eip(376);
 
-    if (_bgColor != 0)
-        ds->Fill(ds->GetCompatibleColor(_bgColor));
+    if (BackgroundColor != 0)
+        ds->Fill(ds->GetCompatibleColor(BackgroundColor));
 
     set_our_eip(377);
 
     color_t draw_color;
-    if (_fgColor != _bgColor)
+    if (ForegroundColor != BackgroundColor)
     {
-        draw_color = ds->GetCompatibleColor(_fgColor);
+        draw_color = ds->GetCompatibleColor(ForegroundColor);
         ds->DrawRect(Rect(0, 0, ds->GetWidth() - 1, ds->GetHeight() - 1), draw_color);
     }
 
     set_our_eip(378);
 
-    if (_bgImage > 0 && spriteset.DoesSpriteExist(_bgImage))
-        draw_gui_sprite(ds, _bgImage, 0, 0);
+    if (BackgroundImage > 0 && spriteset.DoesSpriteExist(BackgroundImage))
+        draw_gui_sprite(ds, BackgroundImage, 0, 0);
 
     set_our_eip(379);
 }
@@ -300,11 +344,11 @@ void GUIMain::DrawControls(Bitmap *ds)
         return; // don't draw GUI controls
 
     Bitmap temp_bmp, temp_bmp2, temp_bmp3; // in case we need transforms
-    for (size_t ctrl_index = 0; ctrl_index < _controls.size(); ++ctrl_index)
+    for (size_t ctrl_index = 0; ctrl_index < Controls.size(); ++ctrl_index)
     {
-        set_eip_guiobj(_ctrlDrawOrder[ctrl_index]);
+        set_eip_guiobj(ControlDrawOrder[ctrl_index]);
 
-        GUIControl *control = _controls[_ctrlDrawOrder[ctrl_index]];
+        GUIControl *control = Controls[ControlDrawOrder[ctrl_index]];
         Size control_size = control->GetSize();
 
         // Note that the control is invisible not only when Visible property is false,
@@ -359,7 +403,7 @@ void GUIMain::DrawControls(Bitmap *ds)
             draw_gui_sprite(ds, control_at.X, control_at.Y, src_bmp, control->GetBlendMode(), control->GetOpacity());
         }
 
-        const bool is_highlighted = _highlightCtrl == _ctrlDrawOrder[ctrl_index];
+        const bool is_highlighted = HighlightControl == ControlDrawOrder[ctrl_index];
         if (is_highlighted)
         {
             color_t draw_color = GUI::GetStandardColorForBitmap(13);
@@ -395,68 +439,68 @@ void GUIMain::DrawBlob(Bitmap *ds, int x, int y, color_t draw_color)
 
 void GUIMain::Poll(int mx, int my, bool has_focus)
 {
-    _polling = true;
+    IsPolling = true;
     // transform to GUI's local coordinates
-    Point pt = _gs.WorldToLocal(mx, my);
+    Point pt = Space.WorldToLocal(mx, my);
     mx = pt.X;
     my = pt.Y;
 
     // If GUI just went out of focus then reset focus on any control that had it
-    if (!has_focus && _wasFocused && (_mouseOverCtrl != MOVER_MOUSEDOWNLOCKED))
+    if (!has_focus && WasFocused && (MouseOverControl != MOVER_MOUSEDOWNLOCKED))
     {
         ResetActiveControl();
     }
 
     // Mouse button is still held, report mouse motion;
     // do this even if no focus (held mouse button and moved cursor outside of GUI?)
-    if (_mouseOverCtrl == MOVER_MOUSEDOWNLOCKED)
+    if (MouseOverControl == MOVER_MOUSEDOWNLOCKED)
     {
-        _controls[_mouseDownCtrl]->OnMouseMove(mx, my);
+        Controls[MouseDownControl]->OnMouseMove(mx, my);
     }
 
     // If GUI has focus, and mouse moved from the last saved pos, then update controls
     // Also update if GUI did not have a focus, but now has
-    if (has_focus && ((mx != _mouseWasAt.X || my != _mouseWasAt.Y) || (_wasFocused != has_focus)))
+    if (has_focus && ((mx != MouseWasAt.X || my != MouseWasAt.Y) || (WasFocused != has_focus)))
     {
         int ctrl_index = FindControlAtLocal(mx, my, 0, true);
 
-        if (_mouseOverCtrl == MOVER_MOUSEDOWNLOCKED)
+        if (MouseOverControl == MOVER_MOUSEDOWNLOCKED)
         {
             // do nothing here
         }
-        else if (ctrl_index != _mouseOverCtrl)
+        else if (ctrl_index != MouseOverControl)
         {
             // A different control is focused, or none at all
             // Leave previous control (if any was focused)
-            if (_mouseOverCtrl >= 0)
-                _controls[_mouseOverCtrl]->OnMouseLeave();
+            if (MouseOverControl >= 0)
+                Controls[MouseOverControl]->OnMouseLeave();
 
-            if ((ctrl_index >= 0) && GUI::IsGUIEnabled(_controls[ctrl_index]) && _controls[ctrl_index]->IsClickable())
+            if ((ctrl_index >= 0) && GUI::IsGUIEnabled(Controls[ctrl_index]) && Controls[ctrl_index]->IsClickable())
             {
                 // Focus and Enter another, enabled and clickable control
-                _mouseOverCtrl = ctrl_index;
-                if (_mouseOverCtrl >= 0)
+                MouseOverControl = ctrl_index;
+                if (MouseOverControl >= 0)
                 {
-                    _controls[_mouseOverCtrl]->OnMouseEnter();
-                    _controls[_mouseOverCtrl]->OnMouseMove(mx, my);
+                    Controls[MouseOverControl]->OnMouseEnter();
+                    Controls[MouseOverControl]->OnMouseMove(mx, my);
                 }
             }
             else
             {
                 // No active control beyond the cursor - reset focus
-                _mouseOverCtrl = -1;
+                MouseOverControl = -1;
             }
         }
-        else if (_mouseOverCtrl >= 0)
+        else if (MouseOverControl >= 0)
         {
             // Same active control is focused, report mouse motion
-            _controls[_mouseOverCtrl]->OnMouseMove(mx, my);
+            Controls[MouseOverControl]->OnMouseMove(mx, my);
         }
     }
 
-    _wasFocused = has_focus;
-    _mouseWasAt = Point(mx, my);
-    _polling = false;
+    WasFocused = has_focus;
+    MouseWasAt = Point(mx, my);
+    IsPolling = false;
 }
 
 HError GUIMain::RebuildArray(GUIRefCollection &gui_objs)
@@ -464,32 +508,32 @@ HError GUIMain::RebuildArray(GUIRefCollection &gui_objs)
     GUIControlType ctrl_type;
     int array_index;
 
-    _controls.resize(_ctrlRefs.size());
-    for (size_t i = 0; i < _controls.size(); ++i)
+    Controls.resize(ControlRefs.size());
+    for (size_t i = 0; i < Controls.size(); ++i)
     {
-        ctrl_type = _ctrlRefs[i].first;
-        array_index = _ctrlRefs[i].second;
+        ctrl_type = ControlRefs[i].first;
+        array_index = ControlRefs[i].second;
 
         if (array_index < 0)
-            return new Error("GUIMain (%d): invalid control _id %d in ref #%zu", _id, array_index, i);
+            return new Error("GUIMain (%d): invalid control ID %d in ref #%zu", ID, array_index, i);
 
         if (ctrl_type == kGUIButton)
-            _controls[i] = &gui_objs.Buttons[array_index];
+            Controls[i] = &gui_objs.Buttons[array_index];
         else if (ctrl_type == kGUILabel)
-            _controls[i] = &gui_objs.Labels[array_index];
+            Controls[i] = &gui_objs.Labels[array_index];
         else if (ctrl_type == kGUIInvWindow)
-            _controls[i] = &gui_objs.InvWindows[array_index];
+            Controls[i] = &gui_objs.InvWindows[array_index];
         else if (ctrl_type == kGUISlider)
-            _controls[i] = &gui_objs.Sliders[array_index];
+            Controls[i] = &gui_objs.Sliders[array_index];
         else if (ctrl_type == kGUITextBox)
-            _controls[i] = &gui_objs.TextBoxes[array_index];
+            Controls[i] = &gui_objs.TextBoxes[array_index];
         else if (ctrl_type == kGUIListBox)
-            _controls[i] = &gui_objs.ListBoxes[array_index];
+            Controls[i] = &gui_objs.ListBoxes[array_index];
         else
-            return new Error("GUIMain (%d): unknown control type %d in ref #%zu", _id, ctrl_type, i);
+            return new Error("GUIMain (%d): unknown control type %d in ref #%zu", ID, ctrl_type, i);
 
-        _controls[i]->SetParentID(_id);
-        _controls[i]->SetID(i);
+        Controls[i]->SetParentID(ID);
+        Controls[i]->SetID(i);
     }
 
     ResortZOrder();
@@ -504,28 +548,28 @@ bool GUIControlZOrder(const GUIControl *e1, const GUIControl *e2)
 
 void GUIMain::ResortZOrder()
 {
-    std::vector<GUIControl *> ctrl_sort = _controls;
+    std::vector<GUIControl *> ctrl_sort = Controls;
     std::sort(ctrl_sort.begin(), ctrl_sort.end(), GUIControlZOrder);
 
-    _ctrlDrawOrder.resize(ctrl_sort.size());
+    ControlDrawOrder.resize(ctrl_sort.size());
     for (size_t i = 0; i < ctrl_sort.size(); ++i)
-        _ctrlDrawOrder[i] = ctrl_sort[i]->GetID();
+        ControlDrawOrder[i] = ctrl_sort[i]->GetID();
 }
 
 void GUIMain::SetClickable(bool on)
 {
-    if (on != ((_flags & kGUIMain_Clickable) != 0))
+    if (on != ((Flags & kGUIMain_Clickable) != 0))
     {
-        _flags = (_flags & ~kGUIMain_Clickable) | kGUIMain_Clickable * on;
+        Flags = (Flags & ~kGUIMain_Clickable) | kGUIMain_Clickable * on;
         ResetOverControl(); // clear the cursor-over-control
     }
 }
 
 void GUIMain::SetConceal(bool on)
 {
-    if (on != ((_flags & kGUIMain_Concealed) != 0))
+    if (on != ((Flags & kGUIMain_Concealed) != 0))
     {
-        _flags = (_flags & ~kGUIMain_Concealed) | kGUIMain_Concealed * on;
+        Flags = (Flags & ~kGUIMain_Concealed) | kGUIMain_Concealed * on;
         ResetOverControl(); // clear the cursor-over-control
     }
 }
@@ -537,31 +581,31 @@ bool GUIMain::SendControlToBack(int index)
 
 bool GUIMain::SetControlZOrder(int index, int z_order)
 {
-    if (index < 0 || (size_t)index >= _controls.size())
+    if (index < 0 || (size_t)index >= Controls.size())
         return false; // no such control
 
-    z_order = Math::Clamp(z_order, 0, (int)_controls.size() - 1);
-    const int old_z_order = _controls[index]->GetZOrder();
+    z_order = Math::Clamp(z_order, 0, (int)Controls.size() - 1);
+    const int old_z_order = Controls[index]->GetZOrder();
     if (old_z_order == z_order)
         return false; // no change
 
     const bool move_back = z_order < old_z_order; // back is at zero index
     const int left = move_back ? z_order : old_z_order;
     const int right = move_back ? old_z_order : z_order;
-    for (size_t i = 0; i < _controls.size(); ++i)
+    for (size_t i = 0; i < Controls.size(); ++i)
     {
-        const int i_z_order = _controls[i]->GetZOrder();
+        const int i_z_order = Controls[i]->GetZOrder();
         if (i_z_order == old_z_order)
         {
-            _controls[i]->SetZOrder(z_order); // the control we are moving
+            Controls[i]->SetZOrder(z_order); // the control we are moving
         }
         else if (i_z_order >= left && i_z_order <= right)
         {
             // controls in between old and new positions shift towards free place
             if (move_back)
-                _controls[i]->SetZOrder(i_z_order + 1); // move to front
+                Controls[i]->SetZOrder(i_z_order + 1); // move to front
             else
-                _controls[i]->SetZOrder(i_z_order - 1); // move to back
+                Controls[i]->SetZOrder(i_z_order - 1); // move to back
         }
     }
     ResortZOrder();
@@ -571,57 +615,57 @@ bool GUIMain::SetControlZOrder(int index, int z_order)
 
 void GUIMain::SetTextWindow(bool on)
 {
-    _flags = (_flags & ~kGUIMain_TextWindow) | kGUIMain_TextWindow * on;
+    Flags = (Flags & ~kGUIMain_TextWindow) | kGUIMain_TextWindow * on;
 }
 
 void GUIMain::SetVisible(bool on)
 {
-    if (on != ((_flags & kGUIMain_Visible) != 0))
+    if (on != ((Flags & kGUIMain_Visible) != 0))
     {
-        _flags = (_flags & ~kGUIMain_Visible) | kGUIMain_Visible * on;
+        Flags = (Flags & ~kGUIMain_Visible) | kGUIMain_Visible * on;
         ResetOverControl(); // clear the cursor-over-control
     }
 }
 
 void GUIMain::SetHighlightControl(int control_index)
 {
-    _highlightCtrl = control_index;
+    HighlightControl = control_index;
 }
 
 void GUIMain::OnMouseButtonDown(int mx, int my)
 {
-    if (_mouseOverCtrl < 0)
+    if (MouseOverControl < 0)
         return;
 
     // don't activate disabled buttons
-    if (!GUI::IsGUIEnabled(_controls[_mouseOverCtrl]) || !_controls[_mouseOverCtrl]->IsVisible() ||
-        !_controls[_mouseOverCtrl]->IsClickable())
+    if (!GUI::IsGUIEnabled(Controls[MouseOverControl]) || !Controls[MouseOverControl]->IsVisible() ||
+        !Controls[MouseOverControl]->IsClickable())
         return;
 
     // transform to GUI's local coordinates
-    Point pt = _gs.WorldToLocal(mx, my);
+    Point pt = Space.WorldToLocal(mx, my);
 
-    _mouseDownCtrl = _mouseOverCtrl;
-    if (_controls[_mouseOverCtrl]->OnMouseDown())
-        _mouseOverCtrl = MOVER_MOUSEDOWNLOCKED;
-    _controls[_mouseDownCtrl]->OnMouseMove(pt.X, pt.Y);
+    MouseDownControl = MouseOverControl;
+    if (Controls[MouseOverControl]->OnMouseDown())
+        MouseOverControl = MOVER_MOUSEDOWNLOCKED;
+    Controls[MouseDownControl]->OnMouseMove(pt.X, pt.Y);
 }
 
 void GUIMain::OnMouseButtonUp()
 {
-    // _mouseOverCtrl was locked by the pressed control - reset it back to normal, but on the
+    // MouseOverControl was locked by the pressed control - reset it back to normal, but on the
     // control that was pressed, so that an OnMouseLeave gets fired if necessary
-    if (_mouseOverCtrl == MOVER_MOUSEDOWNLOCKED)
+    if (MouseOverControl == MOVER_MOUSEDOWNLOCKED)
     {
-        _mouseOverCtrl = _mouseDownCtrl;
-        _mouseWasAt.X = -1; // force update
+        MouseOverControl = MouseDownControl;
+        MouseWasAt.X = -1; // force update
     }
 
-    if (_mouseDownCtrl < 0)
+    if (MouseDownControl < 0)
         return;
 
-    _controls[_mouseDownCtrl]->OnMouseUp();
-    _mouseDownCtrl = -1;
+    Controls[MouseDownControl]->OnMouseUp();
+    MouseDownControl = -1;
 }
 
 // Game data layout of one GUI: name, OnClick handler name, x, y, width, height, control count,
@@ -630,32 +674,32 @@ void GUIMain::OnMouseButtonUp()
 // control type in the high 16 bits, index in the global array of that type in the low 16 bits.
 void GUIMain::ReadFromFile(Stream *in, GuiVersion gui_version)
 {
-    _name = StrUtil::ReadString(in);
-    _events.SetHandler(kGUIEvent_OnClick, StrUtil::ReadString(in)); // old-style event table
-    _x = in->ReadInt32();
-    _y = in->ReadInt32();
-    _width = in->ReadInt32();
-    _height = in->ReadInt32();
+    ScriptName = StrUtil::ReadString(in);
+    Events.SetHandler(kGUIEvent_OnClick, StrUtil::ReadString(in)); // old-style event table
+    X = in->ReadInt32();
+    Y = in->ReadInt32();
+    Width = in->ReadInt32();
+    Height = in->ReadInt32();
     const size_t ctrl_count = in->ReadInt32();
-    _popupStyle = (GUIPopupStyle)in->ReadInt32();
-    _popupAtMouseY = in->ReadInt32();
-    _bgColor = in->ReadInt32();
-    _bgImage = in->ReadInt32();
-    _fgColor = in->ReadInt32();
-    _flags = in->ReadInt32();
-    _opacity = in->ReadInt32();
-    _zOrder = in->ReadInt32();
-    _id = in->ReadInt32();
-    _padding = in->ReadInt32();
+    PopupStyle = (GUIPopupStyle)in->ReadInt32();
+    PopupAtMouseY = in->ReadInt32();
+    BackgroundColor = in->ReadInt32();
+    BackgroundImage = in->ReadInt32();
+    ForegroundColor = in->ReadInt32();
+    Flags = in->ReadInt32();
+    Opacity = in->ReadInt32();
+    ZOrder = in->ReadInt32();
+    ID = in->ReadInt32();
+    Padding = in->ReadInt32();
 
     if (ctrl_count > 0)
     {
-        _ctrlRefs.resize(ctrl_count);
+        ControlRefs.resize(ctrl_count);
         for (uint32_t i = 0; i < ctrl_count; ++i)
         {
             const uint32_t ref_packed = in->ReadInt32();
-            _ctrlRefs[i].first = (GUIControlType)((ref_packed >> 16) & 0xFFFF);
-            _ctrlRefs[i].second = ref_packed & 0xFFFF;
+            ControlRefs[i].first = (GUIControlType)((ref_packed >> 16) & 0xFFFF);
+            ControlRefs[i].second = ref_packed & 0xFFFF;
         }
     }
 
@@ -666,29 +710,29 @@ void GUIMain::ReadFromFile(Stream *in, GuiVersion gui_version)
 void GUIMain::ReadFromSavegame(Common::Stream *in, GuiSvgVersion svg_ver, std::vector<ControlRef> &ctrl_refs)
 {
     // Properties
-    _flags = in->ReadInt32();
-    _x = in->ReadInt32();
-    _y = in->ReadInt32();
-    _width = in->ReadInt32();
-    _height = in->ReadInt32();
-    _bgImage = in->ReadInt32();
-    _opacity = in->ReadInt32();
+    Flags = in->ReadInt32();
+    X = in->ReadInt32();
+    Y = in->ReadInt32();
+    Width = in->ReadInt32();
+    Height = in->ReadInt32();
+    BackgroundImage = in->ReadInt32();
+    Opacity = in->ReadInt32();
     if (svg_ver < kGuiSvgVersion_40034)
-        _opacity = GfxDef::LegacyTrans255ToAlpha255(_opacity);
-    _zOrder = in->ReadInt32();
+        Opacity = GfxDef::LegacyTrans255ToAlpha255(Opacity);
+    ZOrder = in->ReadInt32();
 
-    _bgColor = in->ReadInt32();
-    _fgColor = in->ReadInt32();
-    _padding = in->ReadInt32();
-    _popupAtMouseY = in->ReadInt32();
+    BackgroundColor = in->ReadInt32();
+    ForegroundColor = in->ReadInt32();
+    Padding = in->ReadInt32();
+    PopupAtMouseY = in->ReadInt32();
 
     // Dynamic values
-    _focusCtrl = in->ReadInt32();
-    _highlightCtrl = in->ReadInt32();
-    _mouseOverCtrl = in->ReadInt32();
-    _mouseDownCtrl = in->ReadInt32();
-    _mouseWasAt.X = in->ReadInt32();
-    _mouseWasAt.Y = in->ReadInt32();
+    in->ReadInt32(); // the focused control, which nothing used (always -1)
+    HighlightControl = in->ReadInt32();
+    MouseOverControl = in->ReadInt32();
+    MouseDownControl = in->ReadInt32();
+    MouseWasAt.X = in->ReadInt32();
+    MouseWasAt.Y = in->ReadInt32();
 
     // Control refs
     if (svg_ver >= kGuiSvgVersion_40010)
@@ -705,49 +749,49 @@ void GUIMain::ReadFromSavegame(Common::Stream *in, GuiSvgVersion svg_ver, std::v
 
     if (svg_ver >= kGuiSvgVersion_40026)
     {
-        _popupStyle = static_cast<GUIPopupStyle>(in->ReadInt32());
+        PopupStyle = static_cast<GUIPopupStyle>(in->ReadInt32());
         in->ReadInt32(); // reserved
         in->ReadInt32();
         in->ReadInt32();
     }
 
-    _blendMode = (BlendMode)in->ReadInt32();
+    BlendMode = (Common::BlendMode)in->ReadInt32();
 
     // Reserved for colour options
     in->ReadInt32(); // colour flags
     in->ReadInt32(); // tint rgb + s
     in->ReadInt32(); // tint light (or light level)
     // Reserved for transform options
-    in->ReadInt32();               // sprite transform flags1
-    in->ReadInt32();               // sprite transform flags2
-    _scale.X = in->ReadFloat32();  // transform scale x
-    _scale.Y = in->ReadFloat32();  // transform scale y
-    in->ReadInt32();               // transform skew x
-    in->ReadInt32();               // transform skew y
-    _rotation = in->ReadFloat32(); // transform rotate
-    in->ReadInt32();               // sprite pivot x
-    in->ReadInt32();               // sprite pivot y
-    in->ReadInt32();               // sprite anchor x
-    in->ReadInt32();               // sprite anchor y
+    in->ReadInt32();              // sprite transform flags1
+    in->ReadInt32();              // sprite transform flags2
+    Scale.X = in->ReadFloat32();  // transform scale x
+    Scale.Y = in->ReadFloat32();  // transform scale y
+    in->ReadInt32();              // transform skew x
+    in->ReadInt32();              // transform skew y
+    Rotation = in->ReadFloat32(); // transform rotate
+    in->ReadInt32();              // sprite pivot x
+    in->ReadInt32();              // sprite pivot y
+    in->ReadInt32();              // sprite anchor x
+    in->ReadInt32();              // sprite anchor y
 
     // Some of the fields above were not valid in previous versions,
     // and value 0 cannot be default either.
     if (svg_ver <= kGuiSvgVersion_400)
     {
-        _scale = Pointf(1.f, 1.f);
+        Scale = Pointf(1.f, 1.f);
     }
 
     if (svg_ver >= kGuiSvgVersion_40018)
     {
-        _shaderID = in->ReadInt32();
-        _shaderHandle = in->ReadInt32();
+        ShaderID = in->ReadInt32();
+        ShaderHandle = in->ReadInt32();
         in->ReadInt32(); // reserved
         in->ReadInt32();
     }
     else
     {
-        _shaderID = 0;
-        _shaderHandle = 0;
+        ShaderID = 0;
+        ShaderHandle = 0;
     }
 
     MarkChanged();
@@ -796,59 +840,59 @@ void GUIMain::SkipSavestate(Stream *in, GuiSvgVersion svg_ver, std::vector<Contr
 void GUIMain::WriteToSavegame(Common::Stream *out) const
 {
     // Properties
-    out->WriteInt32(_flags);
-    out->WriteInt32(_x);
-    out->WriteInt32(_y);
-    out->WriteInt32(_width);
-    out->WriteInt32(_height);
-    out->WriteInt32(_bgImage);
-    out->WriteInt32(_opacity);
-    out->WriteInt32(_zOrder);
-    out->WriteInt32(_bgColor);
-    out->WriteInt32(_fgColor);
-    out->WriteInt32(_padding);
-    out->WriteInt32(_popupAtMouseY);
+    out->WriteInt32(Flags);
+    out->WriteInt32(X);
+    out->WriteInt32(Y);
+    out->WriteInt32(Width);
+    out->WriteInt32(Height);
+    out->WriteInt32(BackgroundImage);
+    out->WriteInt32(Opacity);
+    out->WriteInt32(ZOrder);
+    out->WriteInt32(BackgroundColor);
+    out->WriteInt32(ForegroundColor);
+    out->WriteInt32(Padding);
+    out->WriteInt32(PopupAtMouseY);
     // Dynamic values
-    out->WriteInt32(_focusCtrl);
-    out->WriteInt32(_highlightCtrl);
-    out->WriteInt32(_mouseOverCtrl);
-    out->WriteInt32(_mouseDownCtrl);
-    out->WriteInt32(_mouseWasAt.X);
-    out->WriteInt32(_mouseWasAt.Y);
+    out->WriteInt32(-1); // the focused control, which nothing used
+    out->WriteInt32(HighlightControl);
+    out->WriteInt32(MouseOverControl);
+    out->WriteInt32(MouseDownControl);
+    out->WriteInt32(MouseWasAt.X);
+    out->WriteInt32(MouseWasAt.Y);
     // Control refs (for asserting controls data on restoration,
     // and also in case if we support dynamic creation of controls)
-    out->WriteInt32(static_cast<uint32_t>(_ctrlRefs.size()));
-    for (const auto &ref : _ctrlRefs)
+    out->WriteInt32(static_cast<uint32_t>(ControlRefs.size()));
+    for (const auto &ref : ControlRefs)
     {
         uint32_t ref_packed = ((ref.first & 0xFFFF) << 16) | (ref.second & 0xFFFF);
         out->WriteInt32(ref_packed);
     }
     // kGuiSvgVersion_40026
-    out->WriteInt32(_popupStyle);
+    out->WriteInt32(PopupStyle);
     out->WriteInt32(0); // reserved
     out->WriteInt32(0);
     out->WriteInt32(0);
     // since kGuiSvgVersion_400
-    out->WriteInt32(_blendMode);
+    out->WriteInt32(BlendMode);
     // Reserved for colour options
     out->WriteInt32(0); // colour flags
     out->WriteInt32(0); // tint rgb + s
     out->WriteInt32(0); // tint light (or light level)
     // Reserved for transform options
-    out->WriteInt32(0);           // sprite transform flags1
-    out->WriteInt32(0);           // sprite transform flags2
-    out->WriteFloat32(_scale.X);  // transform scale x
-    out->WriteFloat32(_scale.Y);  // transform scale y
-    out->WriteInt32(0);           // transform skew x
-    out->WriteInt32(0);           // transform skew y
-    out->WriteFloat32(_rotation); // transform rotate
-    out->WriteInt32(0);           // sprite pivot x
-    out->WriteInt32(0);           // sprite pivot y
-    out->WriteInt32(0);           // sprite anchor x
-    out->WriteInt32(0);           // sprite anchor y
+    out->WriteInt32(0);          // sprite transform flags1
+    out->WriteInt32(0);          // sprite transform flags2
+    out->WriteFloat32(Scale.X);  // transform scale x
+    out->WriteFloat32(Scale.Y);  // transform scale y
+    out->WriteInt32(0);          // transform skew x
+    out->WriteInt32(0);          // transform skew y
+    out->WriteFloat32(Rotation); // transform rotate
+    out->WriteInt32(0);          // sprite pivot x
+    out->WriteInt32(0);          // sprite pivot y
+    out->WriteInt32(0);          // sprite anchor x
+    out->WriteInt32(0);          // sprite anchor y
     // kGuiSvgVersion_40018
-    out->WriteInt32(_shaderID);
-    out->WriteInt32(_shaderHandle);
+    out->WriteInt32(ShaderID);
+    out->WriteInt32(ShaderHandle);
     out->WriteInt32(0); // reserved
     out->WriteInt32(0);
 }
@@ -1125,7 +1169,7 @@ HError ReadGUI(std::vector<GUIMain> &guis, const GameDataVersion data_ver, GuiVe
         // PopupMouseY GUIs should be initially concealed
         if (gui.GetPopupStyle() == kGUIPopupMouseY)
             gui.SetConceal(true);
-        // Assign _id to order in array
+        // Assign ID to order in array
         gui.SetID(i);
     }
 

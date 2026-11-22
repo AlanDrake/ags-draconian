@@ -206,21 +206,21 @@ void GUIControl::MarkStateChanged(bool, bool)
 
 int GUILabel::PrepareTextToDraw()
 {
-    _textToDraw = _text;
-    return GUI::SplitLinesForDrawing(_textToDraw, false, Lines, _font, _innerRect.GetWidth());
+    TextToDraw = Text;
+    return GUI::SplitLinesForDrawing(TextToDraw, false, Lines, Font, InnerRect.GetWidth());
 }
 
 void GUITextBox::DrawTextBoxContents(Bitmap *ds, int x, int y)
 {
-    _textToDraw = _text;
-    const int text_color = ds->GetCompatibleColor(_textColor);
-    const int outline_color = ds->GetCompatibleColor(_textOutlineColor);
-    GUI::DrawTextAligned(ds, _textToDraw, _font, text_color, outline_color, Rect::MoveBy(_innerRect, x, y), _textAlignment);
+    TextToDraw = Text;
+    const int text_color = ds->GetCompatibleColor(TextColor);
+    const int outline_color = ds->GetCompatibleColor(TextOutlineColor);
+    GUI::DrawTextAligned(ds, TextToDraw, Font, text_color, outline_color, Rect::MoveBy(InnerRect, x, y), TextAlignment);
 }
 
 void GUIListBox::PrepareTextToDraw(const String &text)
 {
-    _textToDraw = text;
+    TextToDraw = text;
 }
 
 int  GUIInvWindow::GetCharacterID() const
@@ -235,19 +235,19 @@ void GUIInvWindow::Draw(Bitmap *ds, int x, int y)
     // Draw a marker border, just to let users see this control in preview
     // TODO: find a better way, now that we have a way to customize border,
     // this may cause confusion
-    if (!IsShowBorder() || _borderWidth == 0)
+    if (!IsShowBorder() || BorderWidth == 0)
     {
         color_t draw_color = GUI::GetStandardColorForBitmap(15);
-        ds->DrawRect(RectWH(x, y, _width, _height), draw_color);
+        ds->DrawRect(RectWH(x, y, Width, Height), draw_color);
     }
 
     // Draw item grid
     color_t draw_color = GUI::GetStandardColorForBitmap(15);
-    for (int at_x = _innerRect.Left; at_x <= _innerRect.Right - _itemWidth + 1; at_x += _itemWidth)
+    for (int at_x = InnerRect.Left; at_x <= InnerRect.Right - ItemWidth + 1; at_x += ItemWidth)
     {
-        for (int at_y = _innerRect.Top; at_y <= _innerRect.Bottom - _itemHeight + 1; at_y += _itemHeight)
+        for (int at_y = InnerRect.Top; at_y <= InnerRect.Bottom - ItemHeight + 1; at_y += ItemHeight)
         {
-            ds->DrawRect(RectWH(x + at_x, y + at_y, _itemWidth, _itemHeight), draw_color);
+            ds->DrawRect(RectWH(x + at_x, y + at_y, ItemWidth, ItemHeight), draw_color);
         }
     }
 }
@@ -256,12 +256,12 @@ void GUIButton::PrepareTextToDraw()
 {
     if (IsWrapText())
     {
-        _textToDraw = _text;
-        GUI::SplitLinesForDrawing(_text, false, Lines, _font, _innerRect.GetWidth());
+        TextToDraw = Text;
+        GUI::SplitLinesForDrawing(Text, false, Lines, Font, InnerRect.GetWidth());
     }
     else
     {
-        _textToDraw = _text;
+        TextToDraw = Text;
     }
 }
 

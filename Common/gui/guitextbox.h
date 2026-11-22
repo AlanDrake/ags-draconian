@@ -30,13 +30,35 @@ enum TextBoxEventID
     kNumTextBoxEvents
 };
 
-class GUITextBox : public GUITextFieldControl
+// What the game file holds for a text box
+struct GUITextBoxDef
+{
+    int TextBoxFlags = kTextBox_DefFlags;
+
+    // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
+    static FieldTable<GUITextBoxDef> Fields();
+};
+
+class GUITextBox : public GUITextFieldControl, protected GUITextBoxDef
 {
 public:
     GUITextBox();
 
+    // The record of type R that this text box holds (its definition's or its state's fields at one level)
+    template <typename R>
+    const R &Record() const
+    {
+        return *this;
+    }
+    // The same, to change: for the save reader and the tests only
+    template <typename R>
+    R &MutableRecord()
+    {
+        return *this;
+    }
+
     // Properties
-    int GetTextBoxFlags() const { return _textBoxFlags; }
+    int GetTextBoxFlags() const { return TextBoxFlags; }
 
     // Script Events
     // Gets a events schema corresponding to this object's type
@@ -64,8 +86,6 @@ private:
 
     // Script events schema
     static ScriptEventSchema _eventSchema;
-
-    int _textBoxFlags = kTextBox_DefFlags;
 };
 
 } // namespace Common

@@ -15,8 +15,61 @@
 
 #include "gtest/gtest.h"
 #include "gui/guimain.h"
+#include "util/field_table.h"
 
 using namespace AGS::Common;
+
+TEST(GUI, RecordTablesAreDistinct)
+{
+    EXPECT_TRUE(FieldsAreDistinct(GUIObjectDef()));
+    EXPECT_TRUE(FieldsAreDistinct(GUIObjectState()));
+    EXPECT_TRUE(FieldsAreDistinct(GUIDef()));
+    EXPECT_TRUE(FieldsAreDistinct(GUIState()));
+    EXPECT_TRUE(FieldsAreDistinct(GUIControlDef()));
+    EXPECT_TRUE(FieldsAreDistinct(GUIControlState()));
+    EXPECT_TRUE(FieldsAreDistinct(GUITextStyleDef()));
+    EXPECT_TRUE(FieldsAreDistinct(GUITextStyleState()));
+    EXPECT_TRUE(FieldsAreDistinct(GUITextDef()));
+    EXPECT_TRUE(FieldsAreDistinct(GUIButtonDef()));
+    EXPECT_TRUE(FieldsAreDistinct(GUIButtonState()));
+    EXPECT_TRUE(FieldsAreDistinct(GUILabelState()));
+    EXPECT_TRUE(FieldsAreDistinct(GUIInvWindowDef()));
+    EXPECT_TRUE(FieldsAreDistinct(GUIInvWindowState()));
+    EXPECT_TRUE(FieldsAreDistinct(GUIListBoxDef()));
+    EXPECT_TRUE(FieldsAreDistinct(GUIListBoxState()));
+    EXPECT_TRUE(FieldsAreDistinct(GUISliderDef()));
+    EXPECT_TRUE(FieldsAreDistinct(GUISliderState()));
+    EXPECT_TRUE(FieldsAreDistinct(GUITextBoxDef()));
+}
+
+// The records hold what the accessors give, at every level, and the values the constructors gave before the records
+TEST(GUI, ControlsHoldTheirRecords)
+{
+    GUIButton button;
+    button.MutableRecord<GUIObjectDef>().X = 12;
+    button.MutableRecord<GUIControlDef>().BorderWidth = 3;
+    button.MutableRecord<GUITextDef>().Text = "Hi";
+    EXPECT_EQ(12, button.GetX());
+    EXPECT_EQ(3, button.GetBorderWidth());
+    EXPECT_STREQ("Hi", button.GetText().GetCStr());
+    EXPECT_EQ(kAlignTopCenter, button.Record<GUITextStyleDef>().TextAlignment);
+    EXPECT_EQ(8, button.GetBorderShadeColor());
+    EXPECT_EQ(kGUIAction_RunScript, button.GetClickAction(kGUIClickLeft));
+    EXPECT_EQ(kGUIAction_RunScript, button.GetClickAction(kGUIClickRight));
+    EXPECT_EQ(0, button.GetClickData(kGUIClickLeft));
+    EXPECT_EQ(0, button.GetClickData(kGUIClickRight));
+
+    GUISlider slider;
+    EXPECT_EQ(16, slider.GetBackColor());
+    EXPECT_EQ(7, slider.GetHandleColor());
+    EXPECT_EQ(8, slider.GetBorderShadeColor());
+    EXPECT_EQ(0, slider.Record<GUISliderState>().HandleRange);
+
+    GUIMain gui;
+    gui.MutableRecord<GUIDef>().Padding = 5;
+    EXPECT_EQ(5, gui.GetPadding());
+    EXPECT_EQ(-1, gui.Record<GUIState>().MouseOverControl);
+}
 
 TEST(GUI, LabelMacros)
 {

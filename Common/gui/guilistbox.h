@@ -30,16 +30,66 @@ enum ListBoxEventID
     kNumListBoxEvents
 };
 
-class GUIListBox : public GUITextBasedControl
+// What the game file holds for a list box
+struct GUIListBoxDef
+{
+    static const color_t DefaultTextColor = 0;
+    static const color_t DefaultSelectFgColor = 7;
+    static const color_t DefaultSelectBgColor = 16;
+
+    int ListBoxFlags = kListBox_DefFlags;
+    // FIXME: adjust these colors using GetStandardColor where is safe to access GuiContext
+    color_t SelectedBackColor = DefaultSelectBgColor;
+    color_t SelectedTextColor = DefaultSelectFgColor;
+    std::vector<String> Items;
+
+    // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
+    static FieldTable<GUIListBoxDef> Fields();
+};
+
+// What a list box has only during play
+struct GUIListBoxState
+{
+    // CHECKME: why int16?
+    std::vector<int16_t> SavedGameIndex;
+    int SelectedItem = -1;
+    int TopItem = 0;
+    Point MousePos;
+    int RowHeight = 0;
+    int ItemTextPaddingX = 0;
+    int ItemTextPaddingY = 0;
+    uint32_t VisibleItemCount = 0u;
+    // Precalculated control regions
+    Rect ItemsRect;     // items region
+    Rect ScrollbarRect; // arrows / scrollbar region
+
+    // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
+    static FieldTable<GUIListBoxState> Fields();
+};
+
+class GUIListBox : public GUITextBasedControl, protected GUIListBoxDef, protected GUIListBoxState
 {
 public:
     GUIListBox();
 
+    // The record of type R that this list box holds (its definition's or its state's fields at one level)
+    template <typename R>
+    const R &Record() const
+    {
+        return *this;
+    }
+    // The same, to change: for the save reader and the tests only
+    template <typename R>
+    R &MutableRecord()
+    {
+        return *this;
+    }
+
     // Properties
-    int GetListBoxFlags() const { return _listBoxFlags; }
-    int GetSelectedBgColor() const { return _selectedBgColor; }
+    int GetListBoxFlags() const { return ListBoxFlags; }
+    int GetSelectedBgColor() const { return SelectedBackColor; }
     void SetSelectedBgColor(int color);
-    int GetSelectedTextColor() const { return _selectedTextColor; }
+    int GetSelectedTextColor() const { return SelectedTextColor; }
     void SetSelectedTextColor(int color);
     // Tells if this list box should display scrollbar (arrows) when
     // there's more items than can fit into the control
@@ -48,18 +98,18 @@ public:
     bool AreArrowsShown() const;
     // Tells if the given x coordinate is located over a scrollbar
     bool IsPosOnScrollbar(int x) const;
-    uint32_t GetItemCount() const { return _items.size(); }
+    uint32_t GetItemCount() const { return Items.size(); }
     String GetItem(int index) const;
     int GetSavedGameIndex(int index) const;
     int GetItemAt(int x, int y) const;
-    int GetRowHeight() const { return _rowHeight; }
+    int GetRowHeight() const { return RowHeight; }
     // NOTE: GetSelectedItem accounts for backwards-compatible behavior,
     // when the "selection" is kept at index 0 even when there's no items
-    int GetSelectedItem() const { return _items.size() > 0 ? _selectedItem : -1; }
+    int GetSelectedItem() const { return Items.size() > 0 ? SelectedItem : -1; }
     void SetSelectedItem(int index);
-    int GetTopItem() const { return _topItem; }
+    int GetTopItem() const { return TopItem; }
     void SetTopItem(int index);
-    uint32_t GetVisibleItemCount() const { return _visibleItemCount; }
+    uint32_t GetVisibleItemCount() const { return VisibleItemCount; }
     void SetShowArrows(bool on);
     void SetSvgIndex(bool on); // TODO: work around this
     void SetItemText(int index, const String &text);
@@ -105,35 +155,8 @@ private:
     // Applies translation
     void PrepareTextToDraw(const String &text);
 
-    static const color_t DefaultTextColor = 0;
-    static const color_t DefaultSelectFgColor = 7;
-    static const color_t DefaultSelectBgColor = 16;
-
     // Script events schema
     static ScriptEventSchema _eventSchema;
-
-    int _listBoxFlags = kListBox_DefFlags;
-    // FIXME: adjust these colors using GetStandardColor where is safe to access GuiContext
-    color_t _selectedBgColor = DefaultSelectBgColor;
-    color_t _selectedTextColor = DefaultSelectFgColor;
-    int _rowHeight = 0;
-    int _itemTextPaddingX = 0;
-    int _itemTextPaddingY = 0;
-    uint32_t _visibleItemCount = 0u;
-
-    std::vector<String> _items;
-    // CHECKME: why int16?
-    std::vector<int16_t> _savedGameIndex;
-    int _selectedItem = -1;
-    int _topItem = 0;
-    Point _mousePos;
-
-
-    // Precalculated control regions
-    Rect _itemsRect;     // items region
-    Rect _scrollbarRect; // arrows / scrollbar region
-    // Prepared text buffer/cache
-    String _textToDraw;
 };
 
 } // namespace Common

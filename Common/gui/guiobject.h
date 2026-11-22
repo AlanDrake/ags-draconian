@@ -27,6 +27,9 @@ namespace AGS
 namespace Common
 {
 
+template <typename T>
+struct FieldTable;
+
 // ISpriteUser is an interface for objects that require a notification when
 // a dynamic sprite changes, so that they could update themselves on screen.
 // TODO: normally this should be a runtime interface, not in Common lib,
@@ -42,15 +45,60 @@ protected:
     virtual ~ISpriteUser() = default;
 };
 
-class GUIObject : public ISpriteUser
+// What the game file holds for every GUI and GUI control
+struct GUIObjectDef
+{
+    int ID = -1;       // GUI object's identifier
+    String ScriptName; // script name
+    int X = 0;
+    int Y = 0;
+    int Width = 0;
+    int Height = 0;
+    int ZOrder = 0;
+    int Opacity = 255;
+    Common::BlendMode BlendMode = kBlend_Normal;
+    ScriptEventTable Events = {};
+
+    // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
+    static FieldTable<GUIObjectDef> Fields();
+};
+
+// What every GUI and GUI control has only during play
+struct GUIObjectState
+{
+    Pointf Scale = Pointf(1.f, 1.f); // x,y scale
+    float Rotation = 0.f;            // rotation, in degrees
+    int ShaderID = 0;
+    int ShaderHandle = 0; // runtime script shader handle
+    GraphicSpace Space;   // the object's graphic space, computed from its position, size and transform
+    bool Changed = false; // the object has graphically changed recently
+
+    // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
+    static FieldTable<GUIObjectState> Fields();
+};
+
+class GUIObject : public ISpriteUser, protected GUIObjectDef, protected GUIObjectState
 {
 public:
     ~GUIObject() override = default;
 
+    // The record of type R that this object holds (its definition's or its state's fields at one level)
+    template <typename R>
+    const R &Record() const
+    {
+        return *this;
+    }
+    // The same, to change: for the save reader and the tests only
+    template <typename R>
+    R &MutableRecord()
+    {
+        return *this;
+    }
+
     // Properties
-    const String &GetName() const { return _name; }
+    const String &GetName() const { return ScriptName; }
     void SetName(const String &name);
-    int GetID() const { return _id; }
+    int GetID() const { return ID; }
     void SetID(int id);
 
     // TODO: the GUI/GUIControl implementations used separate state flag values historically;
@@ -63,34 +111,34 @@ public:
     virtual void SetEnabled(bool on) = 0;
     virtual void SetVisible(bool on) = 0;
 
-    int GetX() const { return _x; }
+    int GetX() const { return X; }
     void SetX(int x);
-    int GetY() const { return _y; }
+    int GetY() const { return Y; }
     void SetY(int y);
-    Point GetPosition() const { return Point(_x, _y); }
+    Point GetPosition() const { return Point(X, Y); }
     void SetPosition(int x, int y);
     void SetPosition(const Point &pos) { SetPosition(pos.X, pos.Y); }
-    int GetWidth() const { return _width; }
+    int GetWidth() const { return Width; }
     void SetWidth(int width);
-    int GetHeight() const { return _height; }
+    int GetHeight() const { return Height; }
     void SetHeight(int height);
-    Size GetSize() const { return Size(_width, _height); }
+    Size GetSize() const { return Size(Width, Height); }
     void SetSize(int width, int height);
     void SetSize(const Size &sz) { SetSize(sz.Width, sz.Height); }
-    Rect GetRect() const { return RectWH(_x, _y, _width, _height); }
-    Pointf GetScale() const { return _scale; }
+    Rect GetRect() const { return RectWH(X, Y, Width, Height); }
+    Pointf GetScale() const { return Scale; }
     void SetScale(const Pointf &scale) { SetScale(scale.X, scale.Y); }
     void SetScale(float sx, float sy);
-    float GetRotation() const { return _rotation; }
+    float GetRotation() const { return Rotation; }
     void SetRotation(float degrees);
-    int GetOpacity() const { return _opacity; }
+    int GetOpacity() const { return Opacity; }
     void SetOpacity(int alpha);
-    BlendMode GetBlendMode() const { return _blendMode; }
-    void SetBlendMode(BlendMode blend_mode);
-    int GetShaderID() const { return _shaderID; }
-    int GetShaderHandle() const { return _shaderHandle; }
+    Common::BlendMode GetBlendMode() const { return BlendMode; }
+    void SetBlendMode(Common::BlendMode blend_mode);
+    int GetShaderID() const { return ShaderID; }
+    int GetShaderHandle() const { return ShaderHandle; }
     void SetShader(int shader_id, int shader_handle);
-    int GetZOrder() const { return _zOrder; }
+    int GetZOrder() const { return ZOrder; }
     void SetZOrder(int zorder);
 
     // Script Events
@@ -98,12 +146,12 @@ public:
     virtual const ScriptEventSchema *GetTypeEventSchema() const { return nullptr; }
     // Gets a (optional) script module which contains handlers
     // for this object's events
-    const String &GetScriptModule() const { return _events.GetScriptModule(); }
+    const String &GetScriptModule() const { return Events.GetScriptModule(); }
     // Sets a script module for this object's events
     void SetScriptModule(const String &scmodule);
     // Provides a script events table
-    const ScriptEventTable &GetEvents() const { return _events; }
-    ScriptEventTable &GetEvents() { return _events; }
+    const ScriptEventTable &GetEvents() const { return Events; }
+    ScriptEventTable &GetEvents() { return Events; }
     // Gets a particular event's handler by event's index
     String GetEventHandler(uint32_t event) const;
     // Sets a particular event's handler by event's index;
@@ -113,12 +161,12 @@ public:
     virtual void RemapOldEvents();
 
     // Returns GUI object's graphic space params
-    inline const GraphicSpace &GetGraphicSpace() const { return _gs; }
+    inline const GraphicSpace &GetGraphicSpace() const { return Space; }
 
     // Operations
     // Returns the (untransformed!) visual rectangle of this control,
     // in *relative* coordinates, optionally clipped by the logical size
-    virtual Rect CalcGraphicRect(bool /*clipped*/) { return RectWH(0, 0, _width, _height); }
+    virtual Rect CalcGraphicRect(bool /*clipped*/) { return RectWH(0, 0, Width, Height); }
 
     // Events
     // TODO: get OnKey/Mouse events into this parent class too
@@ -128,7 +176,7 @@ public:
     void OnSpriteUpdate(int sprite_num) override { /* do nothing */ }
 
     // Tells if object has graphically changed recently
-    bool HasChanged() const { return _hasChanged; }
+    bool HasChanged() const { return Changed; }
     // TODO: hide these Mark* methods under protected, they should not be exposed,
     // unless there's a clear need.
     //
@@ -153,28 +201,6 @@ protected:
     // Object was resized; derived classes may override this and implement
     // their own additional handling
     virtual void OnResized();
-
-    int _id = -1; // GUI object's identifier
-    String _name; // script name
-
-    int _x = 0;
-    int _y = 0;
-    int _width = 0;
-    int _height = 0;
-    Pointf _scale = Pointf(1.f, 1.f);
-    ;                      // x,y scale
-    float _rotation = 0.f; // rotation, in degrees
-    int _zOrder = 0;
-
-    int _opacity = 255;
-    BlendMode _blendMode = kBlend_Normal;
-    int _shaderID = 0;
-    int _shaderHandle = 0; // runtime script shader handle
-
-    ScriptEventTable _events = {};
-
-    GraphicSpace _gs;
-    bool _hasChanged = false;
 };
 
 } // namespace Common

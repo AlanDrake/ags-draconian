@@ -16,12 +16,47 @@
 #include "gfx/gfx_def.h"
 #include "gui/guimain.h"
 #include "util/common.h" // quit // FIXME: don't use quit here!!
+#include "util/field_table.h"
 #include "util/stream.h"
 
 namespace AGS
 {
 namespace Common
 {
+
+namespace
+{
+
+constexpr FieldRow<GUIControlDef> kGUIControlDefFields[] = {
+    Field<&GUIControlDef::ParentID>("ParentID", FieldRole::FromDefinition),
+    Field<&GUIControlDef::Flags>("Flags"),
+    Field<&GUIControlDef::BackgroundColor>("BackgroundColor"),
+    Field<&GUIControlDef::BorderColor>("BorderColor"),
+    Field<&GUIControlDef::BorderWidth>("BorderWidth"),
+    Field<&GUIControlDef::PaddingX>("PaddingX"),
+    Field<&GUIControlDef::PaddingY>("PaddingY"),
+};
+static_assert(FieldsCoverStruct(kGUIControlDefFields), "GUIControlDef: a field has no row in kGUIControlDefFields");
+
+// InnerRect is computed from the size, the border and the padding (UpdateControlRect)
+constexpr FieldRow<GUIControlState> kGUIControlStateFields[] = {
+    Field<&GUIControlState::InnerRect>("InnerRect", FieldRole::Derived),
+    Field<&GUIControlState::Activated>("Activated"),
+};
+static_assert(FieldsCoverStruct(kGUIControlStateFields),
+              "GUIControlState: a field has no row in kGUIControlStateFields");
+
+} // namespace
+
+FieldTable<GUIControlDef> GUIControlDef::Fields()
+{
+    return {"GUIControlDef", kGUIControlDefFields};
+}
+
+FieldTable<GUIControlState> GUIControlState::Fields()
+{
+    return {"GUIControlState", kGUIControlStateFields};
+}
 
 GUIControl::GUIControl(const ScriptEventSchema *schema) : GUIObject(schema)
 {
@@ -30,88 +65,88 @@ GUIControl::GUIControl(const ScriptEventSchema *schema) : GUIObject(schema)
 
 void GUIControl::SetParentID(int parent_id)
 {
-    _parentID = parent_id;
+    ParentID = parent_id;
 }
 
 bool GUIControl::IsOverControl(int x, int y, int leeway) const
 {
-    Point at = _gs.WorldToLocal(x, y);
+    Point at = Space.WorldToLocal(x, y);
     return IsOverControlImpl(at.X, at.Y, leeway);
 }
 
 bool GUIControl::IsOverControlImpl(int x, int y, int leeway) const
 {
-    return RectWH(-leeway, -leeway, _width + leeway, _height + leeway).IsInside(Point(x, y));
+    return RectWH(-leeway, -leeway, Width + leeway, Height + leeway).IsInside(Point(x, y));
 }
 
 void GUIControl::SetClickable(bool on)
 {
-    if (on != ((_flags & kGUICtrl_Clickable) != 0))
+    if (on != ((Flags & kGUICtrl_Clickable) != 0))
     {
-        _flags = (_flags & ~kGUICtrl_Clickable) | kGUICtrl_Clickable * on;
+        Flags = (Flags & ~kGUICtrl_Clickable) | kGUICtrl_Clickable * on;
         MarkStateChanged(false, false); // update cursor-over-control only
     }
 }
 
 void GUIControl::SetEnabled(bool on)
 {
-    if (on != ((_flags & kGUICtrl_Enabled) != 0))
+    if (on != ((Flags & kGUICtrl_Enabled) != 0))
     {
-        _flags = (_flags & ~kGUICtrl_Enabled) | kGUICtrl_Enabled * on;
+        Flags = (Flags & ~kGUICtrl_Enabled) | kGUICtrl_Enabled * on;
         MarkStateChanged(true, true); // may change looks, and update cursor-over-control
     }
 }
 
 void GUIControl::SetTranslated(bool on)
 {
-    if (on != ((_flags & kGUICtrl_Translated) != 0))
+    if (on != ((Flags & kGUICtrl_Translated) != 0))
     {
-        _flags = (_flags & ~kGUICtrl_Translated) | kGUICtrl_Translated * on;
+        Flags = (Flags & ~kGUICtrl_Translated) | kGUICtrl_Translated * on;
         MarkChanged();
     }
 }
 
 void GUIControl::SetVisible(bool on)
 {
-    if (on != ((_flags & kGUICtrl_Visible) != 0))
+    if (on != ((Flags & kGUICtrl_Visible) != 0))
     {
-        _flags = (_flags & ~kGUICtrl_Visible) | kGUICtrl_Visible * on;
+        Flags = (Flags & ~kGUICtrl_Visible) | kGUICtrl_Visible * on;
         MarkStateChanged(false, true); // for software mode, and to update cursor-over-control
     }
 }
 
 void GUIControl::SetShowBorder(bool on)
 {
-    if (on != ((_flags & kGUICtrl_ShowBorder) != 0))
+    if (on != ((Flags & kGUICtrl_ShowBorder) != 0))
     {
-        _flags = (_flags & ~kGUICtrl_ShowBorder) | kGUICtrl_ShowBorder * on;
+        Flags = (Flags & ~kGUICtrl_ShowBorder) | kGUICtrl_ShowBorder * on;
         UpdateControlRect();
     }
 }
 
 void GUIControl::SetSolidBackground(bool on)
 {
-    if (on != ((_flags & kGUICtrl_SolidBack) != 0))
+    if (on != ((Flags & kGUICtrl_SolidBack) != 0))
     {
-        _flags = (_flags & ~kGUICtrl_SolidBack) | kGUICtrl_SolidBack * on;
+        Flags = (Flags & ~kGUICtrl_SolidBack) | kGUICtrl_SolidBack * on;
         MarkChanged();
     }
 }
 
 void GUIControl::SetBackColor(int color)
 {
-    if (_backgroundColor != color)
+    if (BackgroundColor != color)
     {
-        _backgroundColor = color;
+        BackgroundColor = color;
         OnColorsChanged();
     }
 }
 
 void GUIControl::SetBorderColor(int color)
 {
-    if (_borderColor != color)
+    if (BorderColor != color)
     {
-        _borderColor = color;
+        BorderColor = color;
         OnColorsChanged();
     }
 }
@@ -119,9 +154,9 @@ void GUIControl::SetBorderColor(int color)
 void GUIControl::SetBorderWidth(int border_width)
 {
     border_width = std::max(0, border_width);
-    if (_borderWidth != border_width)
+    if (BorderWidth != border_width)
     {
-        _borderWidth = border_width;
+        BorderWidth = border_width;
         UpdateControlRect();
     }
 }
@@ -129,9 +164,9 @@ void GUIControl::SetBorderWidth(int border_width)
 void GUIControl::SetPaddingX(int padx)
 {
     padx = std::max(0, padx);
-    if (_paddingX != padx)
+    if (PaddingX != padx)
     {
-        _paddingX = padx;
+        PaddingX = padx;
         UpdateControlRect();
     }
 }
@@ -139,16 +174,16 @@ void GUIControl::SetPaddingX(int padx)
 void GUIControl::SetPaddingY(int pady)
 {
     pady = std::max(0, pady);
-    if (_paddingY != pady)
+    if (PaddingY != pady)
     {
-        _paddingY = pady;
+        PaddingY = pady;
         UpdateControlRect();
     }
 }
 
 void GUIControl::SetActivated(bool on)
 {
-    _isActivated = on;
+    Activated = on;
 }
 
 void GUIControl::UpdateVisualState()
@@ -177,20 +212,20 @@ void GUIControl::OnResized()
 
 void GUIControl::DrawControlFrame(Bitmap *ds, int x, int y)
 {
-    const int bg_color = ds->GetCompatibleColor(_backgroundColor);
-    const int border_color = ds->GetCompatibleColor(_borderColor);
-    const int border_width = _borderWidth;
+    const int bg_color = ds->GetCompatibleColor(BackgroundColor);
+    const int border_color = ds->GetCompatibleColor(BorderColor);
+    const int border_width = BorderWidth;
 
     if (IsSolidBackground())
     {
-        ds->FillRect(RectWH(x, y, _width, _height), bg_color);
+        ds->FillRect(RectWH(x, y, Width, Height), bg_color);
     }
 
     if (IsShowBorder())
     {
         for (int i = 0; i < border_width; ++i)
         {
-            ds->DrawRect(RectWH(x + i, y + i, _width - i * 2, _height - i * 2), border_color);
+            ds->DrawRect(RectWH(x + i, y + i, Width - i * 2, Height - i * 2), border_color);
         }
     }
 }
@@ -201,27 +236,27 @@ void GUIControl::UpdateControlRect()
     // This is both compatible with the pre-3.6.3 engine behavior, and helps to keep
     // control contents on the same place if border is being toggled between visible
     // and not visible at runtime for a "focused control" visual effect.
-    _innerRect = RectWH(_borderWidth + _paddingX, _borderWidth + _paddingY, _width - _borderWidth * 2 - _paddingX * 2,
-                        _height - _borderWidth * 2 - _paddingY * 2);
+    InnerRect = RectWH(BorderWidth + PaddingX, BorderWidth + PaddingY, Width - BorderWidth * 2 - PaddingX * 2,
+                       Height - BorderWidth * 2 - PaddingY * 2);
 
     OnContentRectChanged();
 }
 
 void GUIControl::ReadFromFile(Stream *in, GuiVersion gui_version)
 {
-    _flags = in->ReadInt32();
-    _x = in->ReadInt32();
-    _y = in->ReadInt32();
-    _width = in->ReadInt32();
-    _height = in->ReadInt32();
-    _zOrder = in->ReadInt32();
-    _name.Read(in);
+    Flags = in->ReadInt32();
+    X = in->ReadInt32();
+    Y = in->ReadInt32();
+    Width = in->ReadInt32();
+    Height = in->ReadInt32();
+    ZOrder = in->ReadInt32();
+    ScriptName.Read(in);
 
     // Old-style events table (will be converted to new-style)
     uint32_t evt_count = static_cast<uint32_t>(in->ReadInt32());
     for (uint32_t i = 0; i < evt_count; ++i)
     {
-        _events.SetHandler(i, String::FromStream(in));
+        Events.SetHandler(i, String::FromStream(in));
     }
 
     //UpdateGraphicSpace(); // can't do here, because sprite infos may not be loaded yet
@@ -230,11 +265,11 @@ void GUIControl::ReadFromFile(Stream *in, GuiVersion gui_version)
 
 void GUIControl::ReadFromFile_Ext363(Common::Stream *in, GuiVersion gui_version)
 {
-    _backgroundColor = in->ReadInt32();
-    _borderColor = in->ReadInt32();
-    _borderWidth = in->ReadInt32();
-    _paddingX = in->ReadInt32();
-    _paddingY = in->ReadInt32();
+    BackgroundColor = in->ReadInt32();
+    BorderColor = in->ReadInt32();
+    BorderWidth = in->ReadInt32();
+    PaddingX = in->ReadInt32();
+    PaddingY = in->ReadInt32();
     in->ReadInt32(); // reserved
     in->ReadInt32();
     in->ReadInt32();
@@ -246,28 +281,28 @@ void GUIControl::ReadFromFile_Ext363(Common::Stream *in, GuiVersion gui_version)
 void GUIControl::ReadFromSavegame(Stream *in, GuiSvgVersion svg_ver)
 {
     // Properties
-    _flags = in->ReadInt32();
-    _x = in->ReadInt32();
-    _y = in->ReadInt32();
-    _width = in->ReadInt32();
-    _height = in->ReadInt32();
-    _zOrder = in->ReadInt32();
+    Flags = in->ReadInt32();
+    X = in->ReadInt32();
+    Y = in->ReadInt32();
+    Width = in->ReadInt32();
+    Height = in->ReadInt32();
+    ZOrder = in->ReadInt32();
     // Dynamic state
-    _isActivated = in->ReadBool() ? 1 : 0;
+    Activated = in->ReadBool() ? 1 : 0;
 
-    _opacity = in->ReadInt32();
+    Opacity = in->ReadInt32();
     if (svg_ver < kGuiSvgVersion_40034)
     {
-        _opacity = GfxDef::LegacyTrans255ToAlpha255(_opacity);
+        Opacity = GfxDef::LegacyTrans255ToAlpha255(Opacity);
     }
     // valid since kGuiSvgVersion_40026
-    _backgroundColor = in->ReadInt32();
-    _borderColor = in->ReadInt32();
-    _borderWidth = in->ReadInt32();
+    BackgroundColor = in->ReadInt32();
+    BorderColor = in->ReadInt32();
+    BorderWidth = in->ReadInt32();
     if (svg_ver >= kGuiSvgVersion_40026)
     {
-        _paddingX = in->ReadInt32();
-        _paddingY = in->ReadInt32();
+        PaddingX = in->ReadInt32();
+        PaddingY = in->ReadInt32();
         in->ReadInt32(); // reserved
         in->ReadInt32();
         in->ReadInt32();
@@ -277,41 +312,41 @@ void GUIControl::ReadFromSavegame(Stream *in, GuiSvgVersion svg_ver)
 
     if (svg_ver >= kGuiSvgVersion_40016)
     {
-        _blendMode = static_cast<BlendMode>(in->ReadInt32());
+        BlendMode = static_cast<Common::BlendMode>(in->ReadInt32());
         // Reserved for colour options
         in->ReadInt32(); // colour flags
         in->ReadInt32(); // tint rgb + s
         in->ReadInt32(); // tint light (or light level)
         // Reserved for transform options
-        in->ReadInt32();              // sprite transform flags1
-        in->ReadInt32();              // sprite transform flags2
-        _scale.X = in->ReadFloat32(); // transform scale x
-        _scale.Y = in->ReadFloat32(); // transform scale y
-        in->ReadInt32();              // transform skew x
-        in->ReadInt32();              // transform skew y
-        _rotation = in->ReadInt32();  // transform rotate
-        in->ReadInt32();              // sprite pivot x
-        in->ReadInt32();              // sprite pivot y
-        in->ReadInt32();              // sprite anchor x
-        in->ReadInt32();              // sprite anchor y
+        in->ReadInt32();             // sprite transform flags1
+        in->ReadInt32();             // sprite transform flags2
+        Scale.X = in->ReadFloat32(); // transform scale x
+        Scale.Y = in->ReadFloat32(); // transform scale y
+        in->ReadInt32();             // transform skew x
+        in->ReadInt32();             // transform skew y
+        Rotation = in->ReadInt32();  // transform rotate
+        in->ReadInt32();             // sprite pivot x
+        in->ReadInt32();             // sprite pivot y
+        in->ReadInt32();             // sprite anchor x
+        in->ReadInt32();             // sprite anchor y
     }
     else
     {
-        _rotation = 0.f;
-        _scale = Pointf(1.f, 1.f);
+        Rotation = 0.f;
+        Scale = Pointf(1.f, 1.f);
     }
 
     if (svg_ver >= kGuiSvgVersion_40018)
     {
-        _shaderID = in->ReadInt32();
-        _shaderHandle = in->ReadInt32();
+        ShaderID = in->ReadInt32();
+        ShaderHandle = in->ReadInt32();
         in->ReadInt32(); // reserved
         in->ReadInt32();
     }
     else
     {
-        _shaderID = 0;
-        _shaderHandle = 0;
+        ShaderID = 0;
+        ShaderHandle = 0;
     }
 
     UpdateControlRect();
@@ -322,48 +357,48 @@ void GUIControl::ReadFromSavegame(Stream *in, GuiSvgVersion svg_ver)
 void GUIControl::WriteToSavegame(Stream *out) const
 {
     // Properties
-    out->WriteInt32(_flags);
-    out->WriteInt32(_x);
-    out->WriteInt32(_y);
-    out->WriteInt32(_width);
-    out->WriteInt32(_height);
-    out->WriteInt32(_zOrder);
+    out->WriteInt32(Flags);
+    out->WriteInt32(X);
+    out->WriteInt32(Y);
+    out->WriteInt32(Width);
+    out->WriteInt32(Height);
+    out->WriteInt32(ZOrder);
     // Dynamic state
-    out->WriteBool(_isActivated != 0);
+    out->WriteBool(Activated != 0);
     // since 3.6.0.23
-    out->WriteInt32(_opacity);
+    out->WriteInt32(Opacity);
     // valid since kGuiSvgVersion_40026
-    out->WriteInt32(_backgroundColor);
-    out->WriteInt32(_borderColor);
-    out->WriteInt32(_borderWidth);
+    out->WriteInt32(BackgroundColor);
+    out->WriteInt32(BorderColor);
+    out->WriteInt32(BorderWidth);
     // kGuiSvgVersion_40026
-    out->WriteInt32(_paddingX);
-    out->WriteInt32(_paddingY);
+    out->WriteInt32(PaddingX);
+    out->WriteInt32(PaddingY);
     out->WriteInt32(0); // reserved
     out->WriteInt32(0);
     out->WriteInt32(0);
     out->WriteInt32(0);
     // kGuiSvgVersion_40016
-    out->WriteInt32(_blendMode);
+    out->WriteInt32(BlendMode);
     // Reserved for colour options
     out->WriteInt32(0); // colour flags
     out->WriteInt32(0); // tint rgb + s
     out->WriteInt32(0); // tint light (or light level)
     // Reserved for transform options
-    out->WriteInt32(0);          // sprite transform flags1
-    out->WriteInt32(0);          // sprite transform flags2
-    out->WriteFloat32(_scale.X); // transform scale x
-    out->WriteFloat32(_scale.Y); // transform scale y
-    out->WriteInt32(0);          // transform skew x
-    out->WriteInt32(0);          // transform skew y
-    out->WriteInt32(_rotation);  // transform rotate
-    out->WriteInt32(0);          // sprite pivot x
-    out->WriteInt32(0);          // sprite pivot y
-    out->WriteInt32(0);          // sprite anchor x
-    out->WriteInt32(0);          // sprite anchor y
+    out->WriteInt32(0);         // sprite transform flags1
+    out->WriteInt32(0);         // sprite transform flags2
+    out->WriteFloat32(Scale.X); // transform scale x
+    out->WriteFloat32(Scale.Y); // transform scale y
+    out->WriteInt32(0);         // transform skew x
+    out->WriteInt32(0);         // transform skew y
+    out->WriteInt32(Rotation);  // transform rotate
+    out->WriteInt32(0);         // sprite pivot x
+    out->WriteInt32(0);         // sprite pivot y
+    out->WriteInt32(0);         // sprite anchor x
+    out->WriteInt32(0);         // sprite anchor y
     // kGuiSvgVersion_40018
-    out->WriteInt32(_shaderID);
-    out->WriteInt32(_shaderHandle);
+    out->WriteInt32(ShaderID);
+    out->WriteInt32(ShaderHandle);
     out->WriteInt32(0); // reserved
     out->WriteInt32(0);
 }

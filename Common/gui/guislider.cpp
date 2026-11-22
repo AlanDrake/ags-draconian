@@ -17,6 +17,7 @@
 
 #include "gfx/sprite_cache.h"
 #include "gui/guimain.h"
+#include "util/field_table.h"
 #include "util/stream.h"
 
 namespace AGS
@@ -24,97 +25,131 @@ namespace AGS
 namespace Common
 {
 
+namespace
+{
+
+constexpr FieldRow<GUISliderDef> kGUISliderDefFields[] = {
+    Field<&GUISliderDef::MinValue>("MinValue"),
+    Field<&GUISliderDef::MaxValue>("MaxValue"),
+    Field<&GUISliderDef::Value>("Value"),
+    Field<&GUISliderDef::BackgroundImage>("BackgroundImage"),
+    Field<&GUISliderDef::HandleImage>("HandleImage"),
+    Field<&GUISliderDef::HandleOffset>("HandleOffset"),
+    Field<&GUISliderDef::HandleColor>("HandleColor"),
+    Field<&GUISliderDef::BorderShadeColor>("BorderShadeColor"),
+};
+static_assert(FieldsCoverStruct(kGUISliderDefFields), "GUISliderDef: a field has no row in kGUISliderDefFields");
+
+// The bar, the handle and their ranges are computed from the size and the values (UpdateMetrics)
+constexpr FieldRow<GUISliderState> kGUISliderStateFields[] = {
+    Field<&GUISliderState::IsMousePressed>("IsMousePressed", FieldRole::Transient),
+    Field<&GUISliderState::CachedBar>("CachedBar", FieldRole::Derived),
+    Field<&GUISliderState::CachedHandle>("CachedHandle", FieldRole::Derived),
+    Field<&GUISliderState::HandleRange>("HandleRange", FieldRole::Derived),
+    Field<&GUISliderState::HandleGraphRange>("HandleGraphRange", FieldRole::Derived),
+};
+static_assert(FieldsCoverStruct(kGUISliderStateFields), "GUISliderState: a field has no row in kGUISliderStateFields");
+
+} // namespace
+
+FieldTable<GUISliderDef> GUISliderDef::Fields()
+{
+    return {"GUISliderDef", kGUISliderDefFields};
+}
+
+FieldTable<GUISliderState> GUISliderState::Fields()
+{
+    return {"GUISliderState", kGUISliderStateFields};
+}
+
 /* static */ ScriptEventSchema GUISlider::_eventSchema = {{{"OnChange", kSliderEvent_OnChange}}};
 
 GUISlider::GUISlider() : GUIControl(&GUISlider::_eventSchema)
 {
-    _backgroundColor = 16;
-    _borderColor = 15;
-    _handleColor = 7;
-    _borderShadeColor = 8;
-    _handleRange = 0;
+    BackgroundColor = 16;
+    BorderColor = 15;
 }
 
 void GUISlider::SetMinValue(int minval)
 {
-    if (_minValue != minval)
+    if (MinValue != minval)
     {
-        _minValue = minval;
-        _maxValue = std::max(_minValue, _maxValue);
-        _value = Math::Clamp(_value, _minValue, _maxValue);
+        MinValue = minval;
+        MaxValue = std::max(MinValue, MaxValue);
+        Value = Math::Clamp(Value, MinValue, MaxValue);
         MarkChanged();
     }
 }
 
 void GUISlider::SetMaxValue(int maxval)
 {
-    if (_maxValue != maxval)
+    if (MaxValue != maxval)
     {
-        _maxValue = maxval;
-        _minValue = std::min(_minValue, _maxValue);
-        _value = Math::Clamp(_value, _minValue, _maxValue);
+        MaxValue = maxval;
+        MinValue = std::min(MinValue, MaxValue);
+        Value = Math::Clamp(Value, MinValue, MaxValue);
         MarkChanged();
     }
 }
 
 void GUISlider::SetValue(int value)
 {
-    value = Math::Clamp(value, _minValue, _maxValue);
-    if (_value != value)
+    value = Math::Clamp(value, MinValue, MaxValue);
+    if (Value != value)
     {
-        _value = value;
+        Value = value;
         MarkChanged();
     }
 }
 
 void GUISlider::SetBgImage(int image)
 {
-    if (_bgImage != image)
+    if (BackgroundImage != image)
     {
-        _bgImage = image;
+        BackgroundImage = image;
         MarkChanged();
     }
 }
 
 void GUISlider::SetHandleImage(int image)
 {
-    if (_handleImage != image)
+    if (HandleImage != image)
     {
-        _handleImage = image;
+        HandleImage = image;
         MarkChanged();
     }
 }
 
 void GUISlider::SetHandleOffset(int offset)
 {
-    if (_handleOffset != offset)
+    if (HandleOffset != offset)
     {
-        _handleOffset = offset;
+        HandleOffset = offset;
         MarkChanged();
     }
 }
 
 void GUISlider::SetHandleColor(int color)
 {
-    if (_handleColor != color)
+    if (HandleColor != color)
     {
-        _handleColor = color;
+        HandleColor = color;
         MarkChanged();
     }
 }
 
 void GUISlider::SetBorderShadeColor(int color)
 {
-    if (_borderShadeColor != color)
+    if (BorderShadeColor != color)
     {
-        _borderShadeColor = color;
+        BorderShadeColor = color;
         MarkChanged();
     }
 }
 
 bool GUISlider::IsHorizontal() const
 {
-    return _width > _height;
+    return Width > Height;
 }
 
 bool GUISlider::IsOverControlImpl(int x, int y, int leeway) const
@@ -123,7 +158,7 @@ bool GUISlider::IsOverControlImpl(int x, int y, int leeway) const
     if (GUIControl::IsOverControlImpl(x, y, leeway))
         return true;
     // now check the handle too
-    return _cachedHandle.IsInside(Point(x, y));
+    return CachedHandle.IsInside(Point(x, y));
 }
 
 Rect GUISlider::CalcGraphicRect(bool /*clipped*/)
@@ -131,9 +166,9 @@ Rect GUISlider::CalcGraphicRect(bool /*clipped*/)
     // Sliders are never clipped as of 3.6.0
     // TODO: precalculate everything on width/height/graphic change!!
     UpdateMetrics();
-    const Rect logical = RectWH(0, 0, _width, _height);
-    const Rect &bar = _cachedBar;
-    const Rect &handle = _handleGraphRange;
+    const Rect logical = RectWH(0, 0, Width, Height);
+    const Rect &bar = CachedBar;
+    const Rect &handle = HandleGraphRange;
     return Rect(std::min(std::min(logical.Left, bar.Left), handle.Left),
                 std::min(std::min(logical.Top, bar.Top), handle.Top),
                 std::max(std::max(logical.Right, bar.Right), handle.Right),
@@ -149,11 +184,10 @@ void GUISlider::UpdateMetrics()
     SpriteCache *spriteset = GUI::Context.Spriteset;
 
     // Test if sprite is available; // TODO: return a placeholder from spriteset instead!
-    const int handle_im =
-        ((_handleImage > 0) && spriteset && spriteset->DoesSpriteExist(_handleImage)) ? _handleImage : 0;
+    const int handle_im = ((HandleImage > 0) && spriteset && spriteset->DoesSpriteExist(HandleImage)) ? HandleImage : 0;
 
     // Depending on slider's orientation, thickness is either Height or Width
-    const int thickness = IsHorizontal() ? _height : _width;
+    const int thickness = IsHorizontal() ? Height : Width;
     // "thick_f" is the factor for calculating relative element positions
     const int thick_f = thickness / 3; // one third of the control's thickness
     // Bar thickness
@@ -181,15 +215,15 @@ void GUISlider::UpdateMetrics()
     Rect handle_gfrange;
     if (IsHorizontal()) // horizontal slider
     {
-        // _value pos is a coordinate corresponding to current slider's value
-        bar = RectWH(1, _height / 2 - thick_f, _width - 1, bar_thick);
-        handle_range = _width - 4;
-        int value_pos = (int)(((float)(_value - _minValue) * (float)handle_range) / (float)(_maxValue - _minValue));
+        // Value pos is a coordinate corresponding to current slider's value
+        bar = RectWH(1, Height / 2 - thick_f, Width - 1, bar_thick);
+        handle_range = Width - 4;
+        int value_pos = (int)(((float)(Value - MinValue) * (float)handle_range) / (float)(MaxValue - MinValue));
         handle = RectWH((bar.Left + 2) - (handle_sz.Width / 2) + 1 + value_pos - 2, // x pos, by value
                         bar.Top + (bar.GetHeight() - handle_sz.Height) / 2, // y pos, centering handle around bar
                         handle_sz.Width, handle_sz.Height);
         // add custom handle offset
-        handle = Rect::MoveBy(handle, 0, _handleOffset);
+        handle = Rect::MoveBy(handle, 0, HandleOffset);
         handle_gfrange = Rect((bar.Left + 2) - (handle_sz.Width / 2) + 0 - 1, handle.Top,
                               (bar.Left + 2) - (handle_sz.Width / 2) + handle_range - 1 + (handle_sz.Width - 1),
                               handle.Top + handle_sz.Height - 1);
@@ -197,23 +231,23 @@ void GUISlider::UpdateMetrics()
     // vertical slider
     else
     {
-        bar = RectWH(_width / 2 - thick_f, 1, bar_thick, _height - 1);
-        handle_range = _height - 4;
-        int value_pos = (int)(((float)(_maxValue - _value) * (float)handle_range) / (float)(_maxValue - _minValue));
+        bar = RectWH(Width / 2 - thick_f, 1, bar_thick, Height - 1);
+        handle_range = Height - 4;
+        int value_pos = (int)(((float)(MaxValue - Value) * (float)handle_range) / (float)(MaxValue - MinValue));
         handle = RectWH(bar.Left + (bar.GetWidth() - handle_sz.Width) / 2, // x pos, centering handle around bar
                         (bar.Top + 2) - (handle_sz.Height / 2) + 1 + value_pos - 2, // y pos, by value
                         handle_sz.Width, handle_sz.Height);
         // add custom handle offset
-        handle = Rect::MoveBy(handle, _handleOffset, 0);
+        handle = Rect::MoveBy(handle, HandleOffset, 0);
         handle_gfrange =
             Rect(handle.Left, (bar.Top + 2) - (handle_sz.Height / 2) + 0 - 1, handle.Left + handle_sz.Width - 1,
                  (bar.Top + 2) - (handle_sz.Height / 2) + handle_range - 1 + (handle_sz.Height - 1));
     }
 
-    _cachedBar = bar;
-    _cachedHandle = handle;
-    _handleRange = std::max(1, handle_range);
-    _handleGraphRange = handle_gfrange;
+    CachedBar = bar;
+    CachedHandle = handle;
+    HandleRange = std::max(1, handle_range);
+    HandleGraphRange = handle_gfrange;
 }
 
 void GUISlider::Draw(Bitmap *ds, int x, int y)
@@ -223,32 +257,32 @@ void GUISlider::Draw(Bitmap *ds, int x, int y)
 
     UpdateMetrics();
 
-    Rect bar = Rect::MoveBy(_cachedBar, x, y);
-    Rect handle = Rect::MoveBy(_cachedHandle, x, y);
+    Rect bar = Rect::MoveBy(CachedBar, x, y);
+    Rect handle = Rect::MoveBy(CachedHandle, x, y);
 
-    if (_bgImage > 0)
+    if (BackgroundImage > 0)
     {
         // tiled image as slider background
         int x_inc = 0;
         int y_inc = 0;
         if (IsHorizontal())
         {
-            x_inc = get_adjusted_spritewidth(_bgImage);
+            x_inc = get_adjusted_spritewidth(BackgroundImage);
             // centre the image vertically
-            bar.Top = y + (_height / 2) - get_adjusted_spriteheight(_bgImage) / 2;
+            bar.Top = y + (Height / 2) - get_adjusted_spriteheight(BackgroundImage) / 2;
         }
         else
         {
-            y_inc = get_adjusted_spriteheight(_bgImage);
+            y_inc = get_adjusted_spriteheight(BackgroundImage);
             // centre the image horizontally
-            bar.Left = x + (_width / 2) - get_adjusted_spritewidth(_bgImage) / 2;
+            bar.Left = x + (Width / 2) - get_adjusted_spritewidth(BackgroundImage) / 2;
         }
         int cx = bar.Left;
         int cy = bar.Top;
         // draw the tiled background image
         do
         {
-            draw_gui_sprite(ds, _bgImage, cx, cy);
+            draw_gui_sprite(ds, BackgroundImage, cx, cy);
             cx += x_inc;
             cy += y_inc;
             // done as a do..while so that at least one of the image is drawn
@@ -257,18 +291,18 @@ void GUISlider::Draw(Bitmap *ds, int x, int y)
     else
     {
         // normal grey background
-        color_t draw_color = ds->GetCompatibleColor(_backgroundColor);
+        color_t draw_color = ds->GetCompatibleColor(BackgroundColor);
         ds->FillRect(bar, draw_color);
-        draw_color = ds->GetCompatibleColor(_borderShadeColor);
+        draw_color = ds->GetCompatibleColor(BorderShadeColor);
         ds->DrawLine(Line(bar.Left, bar.Top, bar.Left, bar.Bottom), draw_color);
         ds->DrawLine(Line(bar.Left, bar.Top, bar.Right, bar.Top), draw_color);
-        draw_color = ds->GetCompatibleColor(_borderColor);
+        draw_color = ds->GetCompatibleColor(BorderColor);
         ds->DrawLine(Line(bar.Right, bar.Top + 1, bar.Right, bar.Bottom), draw_color);
         ds->DrawLine(Line(bar.Left, bar.Bottom, bar.Right, bar.Bottom), draw_color);
     }
 
     // Test if sprite is available; // TODO: return a placeholder from spriteset instead!
-    const int handle_im = ((_handleImage > 0) && spriteset.DoesSpriteExist(_handleImage)) ? _handleImage : 0;
+    const int handle_im = ((HandleImage > 0) && spriteset.DoesSpriteExist(HandleImage)) ? HandleImage : 0;
     if (handle_im > 0) // handle is a sprite
     {
         draw_gui_sprite(ds, handle_im, handle.Left, handle.Top);
@@ -276,12 +310,12 @@ void GUISlider::Draw(Bitmap *ds, int x, int y)
     else // handle is a drawn rectangle
     {
         // normal grey tracker handle
-        color_t draw_color = ds->GetCompatibleColor(_handleColor);
+        color_t draw_color = ds->GetCompatibleColor(HandleColor);
         ds->FillRect(handle, draw_color);
-        draw_color = ds->GetCompatibleColor(_borderColor);
+        draw_color = ds->GetCompatibleColor(BorderColor);
         ds->DrawLine(Line(handle.Left, handle.Top, handle.Right, handle.Top), draw_color);
         ds->DrawLine(Line(handle.Left, handle.Top, handle.Left, handle.Bottom), draw_color);
-        draw_color = ds->GetCompatibleColor(_borderShadeColor);
+        draw_color = ds->GetCompatibleColor(BorderShadeColor);
         ds->DrawLine(Line(handle.Right, handle.Top + 1, handle.Right, handle.Bottom), draw_color);
         ds->DrawLine(Line(handle.Left + 1, handle.Bottom, handle.Right, handle.Bottom), draw_color);
     }
@@ -301,38 +335,37 @@ void GUISlider::OnContentRectChanged()
 
 bool GUISlider::OnMouseDown()
 {
-    _isMousePressed = true;
+    IsMousePressed = true;
     // lock focus to ourselves
     return true;
 }
 
 void GUISlider::OnMouseMove(int mx, int my)
 {
-    if (!_isMousePressed)
+    if (!IsMousePressed)
         return;
 
-    Point mp = _gs.WorldToLocal(mx, my);
+    Point mp = Space.WorldToLocal(mx, my);
 
     int value;
-    assert(_handleRange > 0);
+    assert(HandleRange > 0);
     if (IsHorizontal())
-        value = (int)(((float)(mp.X - 2) * (float)(_maxValue - _minValue)) / (float)_handleRange) + _minValue;
+        value = (int)(((float)(mp.X - 2) * (float)(MaxValue - MinValue)) / (float)HandleRange) + MinValue;
     else
-        value =
-            (int)(((float)((_height - mp.Y) - 2) * (float)(_maxValue - _minValue)) / (float)_handleRange) + _minValue;
+        value = (int)(((float)((Height - mp.Y) - 2) * (float)(MaxValue - MinValue)) / (float)HandleRange) + MinValue;
 
-    value = Math::Clamp(value, _minValue, _maxValue);
-    if (value != _value)
+    value = Math::Clamp(value, MinValue, MaxValue);
+    if (value != Value)
     {
-        _value = value;
+        Value = value;
         MarkChanged();
     }
-    _isActivated = true;
+    Activated = true;
 }
 
 void GUISlider::OnMouseUp()
 {
-    _isMousePressed = false;
+    IsMousePressed = false;
 }
 
 void GUISlider::OnResized()
@@ -345,21 +378,21 @@ void GUISlider::OnResized()
 void GUISlider::ReadFromFile(Stream *in, GuiVersion gui_version)
 {
     GUIControl::ReadFromFile(in, gui_version);
-    _minValue = in->ReadInt32();
-    _maxValue = in->ReadInt32();
-    _value = in->ReadInt32();
-    _handleImage = in->ReadInt32();
-    _handleOffset = in->ReadInt32();
-    _bgImage = in->ReadInt32();
+    MinValue = in->ReadInt32();
+    MaxValue = in->ReadInt32();
+    Value = in->ReadInt32();
+    HandleImage = in->ReadInt32();
+    HandleOffset = in->ReadInt32();
+    BackgroundImage = in->ReadInt32();
 
     // Reset dynamic values
-    _cachedBar = Rect();
-    _cachedHandle = Rect();
-    _handleRange = 0;
+    CachedBar = Rect();
+    CachedHandle = Rect();
+    HandleRange = 0;
     // Clamp value range, in case the data is wrong
-    _maxValue = std::max(_minValue, _maxValue);
-    _minValue = std::min(_minValue, _maxValue);
-    _value = Math::Clamp(_value, _minValue, _maxValue);
+    MaxValue = std::max(MinValue, MaxValue);
+    MinValue = std::min(MinValue, MaxValue);
+    Value = Math::Clamp(Value, MinValue, MaxValue);
 
     //UpdateMetrics();
     //UpdateGraphicSpace(); // can't do here, because sprite infos may not be loaded yet
@@ -369,8 +402,8 @@ void GUISlider::ReadFromFile_Ext363(Stream *in, GuiVersion gui_version)
 {
     GUIControl::ReadFromFile_Ext363(in, gui_version);
 
-    _handleColor = in->ReadInt32();
-    _borderShadeColor = in->ReadInt32();
+    HandleColor = in->ReadInt32();
+    BorderShadeColor = in->ReadInt32();
     in->ReadInt32(); // reserved
     in->ReadInt32();
     in->ReadInt32();
@@ -380,17 +413,17 @@ void GUISlider::ReadFromFile_Ext363(Stream *in, GuiVersion gui_version)
 void GUISlider::ReadFromSavegame(Stream *in, GuiSvgVersion svg_ver)
 {
     GUIControl::ReadFromSavegame(in, svg_ver);
-    _bgImage = in->ReadInt32();
-    _handleImage = in->ReadInt32();
-    _handleOffset = in->ReadInt32();
-    _minValue = in->ReadInt32();
-    _maxValue = in->ReadInt32();
-    _value = in->ReadInt32();
+    BackgroundImage = in->ReadInt32();
+    HandleImage = in->ReadInt32();
+    HandleOffset = in->ReadInt32();
+    MinValue = in->ReadInt32();
+    MaxValue = in->ReadInt32();
+    Value = in->ReadInt32();
 
     if (svg_ver >= kGuiSvgVersion_40026)
     {
-        _handleColor = in->ReadInt32();
-        _borderShadeColor = in->ReadInt32();
+        HandleColor = in->ReadInt32();
+        BorderShadeColor = in->ReadInt32();
         in->ReadInt32(); // reserved
         in->ReadInt32();
         in->ReadInt32();
@@ -402,13 +435,13 @@ void GUISlider::ReadFromSavegame(Stream *in, GuiSvgVersion svg_ver)
     }
 
     // Reset dynamic values
-    _cachedBar = Rect();
-    _cachedHandle = Rect();
-    _handleRange = 0;
+    CachedBar = Rect();
+    CachedHandle = Rect();
+    HandleRange = 0;
     // Clamp value range, in case the data is wrong
-    _maxValue = std::max(_minValue, _maxValue);
-    _minValue = std::min(_minValue, _maxValue);
-    _value = Math::Clamp(_value, _minValue, _maxValue);
+    MaxValue = std::max(MinValue, MaxValue);
+    MinValue = std::min(MinValue, MaxValue);
+    Value = Math::Clamp(Value, MinValue, MaxValue);
 
     UpdateMetrics();
     UpdateGraphicSpace();
@@ -417,15 +450,15 @@ void GUISlider::ReadFromSavegame(Stream *in, GuiSvgVersion svg_ver)
 void GUISlider::WriteToSavegame(Stream *out) const
 {
     GUIControl::WriteToSavegame(out);
-    out->WriteInt32(_bgImage);
-    out->WriteInt32(_handleImage);
-    out->WriteInt32(_handleOffset);
-    out->WriteInt32(_minValue);
-    out->WriteInt32(_maxValue);
-    out->WriteInt32(_value);
+    out->WriteInt32(BackgroundImage);
+    out->WriteInt32(HandleImage);
+    out->WriteInt32(HandleOffset);
+    out->WriteInt32(MinValue);
+    out->WriteInt32(MaxValue);
+    out->WriteInt32(Value);
     // kGuiSvgVersion_40026
-    out->WriteInt32(_handleColor);
-    out->WriteInt32(_borderShadeColor);
+    out->WriteInt32(HandleColor);
+    out->WriteInt32(BorderShadeColor);
     out->WriteInt32(0); // reserved
     out->WriteInt32(0);
     out->WriteInt32(0);
@@ -434,18 +467,18 @@ void GUISlider::WriteToSavegame(Stream *out) const
 
 void GUISlider::SetDefaultLooksFor363()
 {
-    _flags |= kGUICtrl_SolidBack | kGUICtrl_ShowBorder;
-    _borderWidth = 1;
-    _backgroundColor = 16;
-    _borderColor = 15;
-    _handleColor = 7;
-    _borderShadeColor = 8;
+    Flags |= kGUICtrl_SolidBack | kGUICtrl_ShowBorder;
+    BorderWidth = 1;
+    BackgroundColor = 16;
+    BorderColor = 15;
+    HandleColor = 7;
+    BorderShadeColor = 8;
     UpdateControlRect();
 }
 
 void GUISlider::OnSpriteUpdate(int sprite_num)
 {
-    if (_bgImage == sprite_num || _handleImage == sprite_num)
+    if (BackgroundImage == sprite_num || HandleImage == sprite_num)
         MarkChanged();
 }
 

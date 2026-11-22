@@ -22,14 +22,37 @@ namespace AGS
 namespace Common
 {
 
-class GUILabel : public GUITextFieldControl
+// What a label has only during play
+struct GUILabelState
+{
+    // Information on macros contained within Text field
+    GUILabelMacro TextMacro = kLabelMacro_None;
+
+    // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
+    static FieldTable<GUILabelState> Fields();
+};
+
+class GUILabel : public GUITextFieldControl, protected GUILabelState
 {
 public:
     GUILabel();
 
+    // The record of type R that this label holds (its definition's or its state's fields at one level)
+    template <typename R>
+    const R &Record() const
+    {
+        return *this;
+    }
+    // The same, to change: for the save reader and the tests only
+    template <typename R>
+    R &MutableRecord()
+    {
+        return *this;
+    }
+
     // Properties
     // Gets which macro are contained within label's text
-    GUILabelMacro GetTextMacros() const { return _textMacro; }
+    GUILabelMacro GetTextMacros() const { return TextMacro; }
 
     // Script Events
     // Gets a events schema corresponding to this object's type
@@ -56,9 +79,6 @@ private:
     // Transforms the Text property to a drawn text, applies translation,
     // replaces macros, splits and wraps, etc; returns number of lines.
     int PrepareTextToDraw();
-
-    // Information on macros contained within Text field
-    GUILabelMacro _textMacro = kLabelMacro_None;
 };
 
 } // namespace Common

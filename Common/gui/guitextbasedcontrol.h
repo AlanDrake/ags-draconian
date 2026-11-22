@@ -28,19 +28,55 @@ namespace AGS
 namespace Common
 {
 
-class GUITextBasedControl : public GUIControl
+// What the game file holds for the text of a control: its look
+struct GUITextStyleDef
+{
+    int Font = 0;
+    color_t TextColor = 0;
+    color_t TextOutlineColor = 0;
+    FrameAlignment TextAlignment = kAlignTopLeft;
+
+    // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
+    static FieldTable<GUITextStyleDef> Fields();
+};
+
+// What the text of a control has only during play
+struct GUITextStyleState
+{
+    // prepared text buffer/cache
+    // TODO: cache split lines instead?
+    String TextToDraw;
+
+    // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
+    static FieldTable<GUITextStyleState> Fields();
+};
+
+class GUITextBasedControl : public GUIControl, protected GUITextStyleDef, protected GUITextStyleState
 {
 public:
     ~GUITextBasedControl() override = default;
 
+    // The record of type R that this control holds (its definition's or its state's fields at one level)
+    template <typename R>
+    const R &Record() const
+    {
+        return *this;
+    }
+    // The same, to change: for the save reader and the tests only
+    template <typename R>
+    R &MutableRecord()
+    {
+        return *this;
+    }
+
     // Properties
-    int GetFont() const { return _font; }
+    int GetFont() const { return Font; }
     void SetFont(int font);
-    int GetTextColor() const { return _textColor; }
+    int GetTextColor() const { return TextColor; }
     void SetTextColor(int color);
-    int GetTextOutlineColor() const { return _textColor; }
+    int GetTextOutlineColor() const { return TextColor; }
     void SetTextOutlineColor(int color);
-    FrameAlignment GetTextAlignment() const { return _textAlignment; }
+    FrameAlignment GetTextAlignment() const { return TextAlignment; }
     void SetTextAlignment(FrameAlignment align);
 
 protected:
@@ -49,31 +85,42 @@ protected:
     virtual void OnTextColorChanged() { /* do nothing */ };
     // Reports that the text font has changed
     virtual void OnTextFontChanged() { /* do nothing */ };
-
-    int _font = 0;
-    color_t _textColor = 0;
-    color_t _textOutlineColor = 0;
-    FrameAlignment _textAlignment = kAlignTopLeft;
-
-    // prepared text buffer/cache
-    // TODO: cache split lines instead?
-    String _textToDraw;
 };
 
-class GUITextFieldControl : public GUITextBasedControl
+// What the game file holds for a control whose text is one property
+struct GUITextDef
+{
+    // Text property set by user
+    String Text;
+
+    // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
+    static FieldTable<GUITextDef> Fields();
+};
+
+class GUITextFieldControl : public GUITextBasedControl, protected GUITextDef
 {
 public:
+    // The record of type R that this control holds (its definition's or its state's fields at one level)
+    template <typename R>
+    const R &Record() const
+    {
+        return *this;
+    }
+    // The same, to change: for the save reader and the tests only
+    template <typename R>
+    R &MutableRecord()
+    {
+        return *this;
+    }
+
     // Gets control's text property
-    const String &GetText() const { return _text; }
+    const String &GetText() const { return Text; }
     void SetText(const String &text);
 
 protected:
     GUITextFieldControl(const ScriptEventSchema *schema);
     // Reports that the new text is set to let child classes react to this change
     virtual void OnTextChanged() { /* do nothing */ };
-
-    // Text property set by user
-    String _text;
 };
 
 } // namespace Common

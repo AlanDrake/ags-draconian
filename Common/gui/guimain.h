@@ -91,25 +91,81 @@ enum GUIEventID
     kNumGUIEvents
 };
 
-// GUIMain is a GUI window: a background with the child controls on it. It is read from the
-// game data (ReadFromFile) and from saves (ReadFromSavegame); the controls themselves are
-// stored in the global per-type arrays, and the GUIMain only refers to them.
-class GUIMain : public GUIObject
+// What the game file holds for a GUI
+struct GUIDef
 {
-public:
     // ControlRef describes a child control type and its index in an external list
     typedef std::pair<GUIControlType, int> ControlRef;
 
+    static const int DefaultBgColor = 8;
+    static const int DefaultFgColor = 1;
+
+    color_t BackgroundColor = DefaultBgColor;   // background color
+    int BackgroundImage = 0;                    // background sprite index
+    color_t ForegroundColor = DefaultFgColor;   // foreground color (used as border color in normal GUIs,
+                                                // and text color in text windows)
+    int Padding = TEXTWINDOW_PADDING_DEFAULT;   // padding surrounding a GUI text window
+    GUIPopupStyle PopupStyle = kGUIPopupNormal; // GUI popup behavior
+    int PopupAtMouseY = -1;                     // popup when mousey < this
+    int Flags = kGUIMain_DefFlags;              // style and behavior flags
+    // Array of types and control indexes in global GUI object arrays;
+    // maps GUI child slots to actual controls and used for rebuilding Controls array
+    std::vector<ControlRef> ControlRefs;
+
+    // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
+    static FieldTable<GUIDef> Fields();
+};
+
+// What a GUI has only during play
+struct GUIState
+{
+    bool WasFocused = false;      // whether GUI was focused during last Poll
+    int HighlightControl = -1;    // which control has the bounding selection rect
+    int MouseOverControl = -1;    // which control has the mouse cursor over it
+    int MouseDownControl = -1;    // which control has the mouse button pressed on it
+    Point MouseWasAt = {-1, -1};  // last mouse cursor position
+    bool ControlsChanged = false; // flag tells that GUI controls have changed position or image
+    bool IsPolling = false;       // inside the polling process
+    // Array of child control references (not exclusively owned!)
+    std::vector<GUIControl *> Controls;
+    // Sorted array of controls in z-order.
+    std::vector<int> ControlDrawOrder;
+
+    // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
+    static FieldTable<GUIState> Fields();
+};
+
+// GUIMain is a GUI window: a background with the child controls on it. It is read from the
+// game data (ReadFromFile) and from saves (ReadFromSavegame); the controls themselves are
+// stored in the global per-type arrays, and the GUIMain only refers to them.
+class GUIMain : public GUIObject, protected GUIDef, protected GUIState
+{
+public:
+    using ControlRef = GUIDef::ControlRef;
+
     GUIMain();
+
+    // The record of type R that this GUI holds (its definition's or its state's fields at one level)
+    template <typename R>
+    const R &Record() const
+    {
+        return *this;
+    }
+    // The same, to change: for the save reader and the tests only
+    template <typename R>
+    R &MutableRecord()
+    {
+        return *this;
+    }
 
     // Properties
     // Tells if GUI is enabled
     bool IsEnabled() const override { return true /* GUIMain is always enabled */; }
     // Tells if GUI will react on clicking on it
-    bool IsClickable() const override { return (_flags & kGUIMain_Clickable) != 0; }
+    bool IsClickable() const override { return (Flags & kGUIMain_Clickable) != 0; }
     // Tells if GUI's visibility is overridden and it won't be displayed on
     // screen regardless of Visible property (until concealed mode is off).
-    bool IsConcealed() const { return (_flags & kGUIMain_Concealed) != 0; }
+    bool IsConcealed() const { return (Flags & kGUIMain_Concealed) != 0; }
     // Tells if gui is actually meant to be displayed on screen.
     // Normally Visible property determines whether GUI is allowed to be seen,
     // but there may be other settings that override it.
@@ -118,13 +174,13 @@ public:
     // NOTE: this currently tests for actual visibility and Clickable property
     bool IsInteractableAt(int x, int y) const;
     // Tells if gui is a text window
-    bool IsTextWindow() const { return (_flags & kGUIMain_TextWindow) != 0; }
+    bool IsTextWindow() const { return (Flags & kGUIMain_TextWindow) != 0; }
     // Tells if GUI is *allowed* to be displayed and interacted with.
     // This does not necessarily mean that it is displayed right now, because
     // GUI may be hidden for other reasons, including overriding behavior.
     // For example GUI with kGUIPopupMouseY style will not be shown unless
     // mouse cursor is at certain position on screen.
-    bool IsVisible() const override { return (_flags & kGUIMain_Visible) != 0; }
+    bool IsVisible() const override { return (Flags & kGUIMain_Visible) != 0; }
     // Sets whether GUI is enabled or disabled
     void SetEnabled(bool on) override { /* GUIMain is always enabled */ }
     // Sets whether GUI should react to player clicking on it
@@ -136,21 +192,21 @@ public:
     void SetVisible(bool on) override;
 
     // Background color; 0 means that the background is not filled
-    int GetBgColor() const { return _bgColor; }
+    int GetBgColor() const { return BackgroundColor; }
     void SetBgColor(int color);
     // Foreground color: the border color of a normal GUI, the text color of a text window
-    int GetFgColor() const { return _fgColor; }
+    int GetFgColor() const { return ForegroundColor; }
     void SetFgColor(int color);
     // Background sprite index; 0 or less means no image
-    int GetBgImage() const { return _bgImage; }
+    int GetBgImage() const { return BackgroundImage; }
     void SetBgImage(int image);
-    GUIPopupStyle GetPopupStyle() const { return _popupStyle; }
+    GUIPopupStyle GetPopupStyle() const { return PopupStyle; }
     void SetPopupStyle(GUIPopupStyle style);
     // Mouse cursor Y coordinate, above which a kGUIPopupMouseY GUI pops up
-    int GetPopupAtY() const { return _popupAtMouseY; }
+    int GetPopupAtY() const { return PopupAtMouseY; }
     void SetPopupAtY(int popup_at_y);
     // Padding between the text window's edge and its text
-    int GetPadding() const { return _padding; }
+    int GetPadding() const { return Padding; }
     void SetPadding(int padding);
 
     // Attempts to change control's zorder; returns if zorder changed
@@ -169,7 +225,7 @@ public:
     void OnSpriteUpdate(int sprite_num) override;
 
     // Tells if GUI controls have graphically changed recently
-    bool HasControlsChanged() const { return _hasControlsChanged; }
+    bool HasControlsChanged() const { return ControlsChanged; }
     // Marks GUI as having any of its controls changed its looks.
     void MarkControlChanged();
     // Clears changed flag
@@ -253,38 +309,8 @@ private:
     // Resets control under mouse and/or pressed by mouse
     void ResetActiveControl();
 
-    static const int DefaultBgColor = 8;
-    static const int DefaultFgColor = 1;
-
     // Script events schema
     static ScriptEventSchema _eventSchema;
-
-    color_t _bgColor = DefaultBgColor;           // background color
-    int _bgImage = 0;                            // background sprite index
-    color_t _fgColor = DefaultFgColor;           // foreground color (used as border color in normal GUIs,
-                                                 // and text color in text windows)
-    int _padding = TEXTWINDOW_PADDING_DEFAULT;   // padding surrounding a GUI text window
-    GUIPopupStyle _popupStyle = kGUIPopupNormal; // GUI popup behavior
-    int _popupAtMouseY = -1;                     // popup when mousey < this
-
-    bool _wasFocused = false;     // whether GUI was focused during last Poll
-    int _focusCtrl = -1;          // which control has the focus (saved, but not used by GUIMain itself)
-    int _highlightCtrl = -1;      // which control has the bounding selection rect
-    int _mouseOverCtrl = -1;      // which control has the mouse cursor over it
-    int _mouseDownCtrl = -1;      // which control has the mouse button pressed on it
-    Point _mouseWasAt = {-1, -1}; // last mouse cursor position
-
-    int _flags = kGUIMain_DefFlags;   // style and behavior flags
-    bool _hasControlsChanged = false; // flag tells that GUI controls have changed position or image
-    bool _polling = false;            // inside the polling process
-
-    // Array of types and control indexes in global GUI object arrays;
-    // maps GUI child slots to actual controls and used for rebuilding Controls array
-    std::vector<ControlRef> _ctrlRefs;
-    // Array of child control references (not exclusively owned!)
-    std::vector<GUIControl *> _controls;
-    // Sorted array of controls in z-order.
-    std::vector<int> _ctrlDrawOrder;
 };
 
 

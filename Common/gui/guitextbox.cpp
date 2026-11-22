@@ -15,6 +15,7 @@
 
 #include "font/fonts.h"
 #include "gui/guimain.h"
+#include "util/field_table.h"
 #include "util/keycode.h"
 #include "util/stream.h"
 #include "util/string_utils.h"
@@ -25,29 +26,45 @@ namespace AGS
 namespace Common
 {
 
+namespace
+{
+
+// The game file gives the flags, and nothing changes them during play
+constexpr FieldRow<GUITextBoxDef> kGUITextBoxDefFields[] = {
+    Field<&GUITextBoxDef::TextBoxFlags>("TextBoxFlags", FieldRole::FromDefinition),
+};
+static_assert(FieldsCoverStruct(kGUITextBoxDefFields), "GUITextBoxDef: a field has no row in kGUITextBoxDefFields");
+
+} // namespace
+
+FieldTable<GUITextBoxDef> GUITextBoxDef::Fields()
+{
+    return {"GUITextBoxDef", kGUITextBoxDefFields};
+}
+
 /* static */ ScriptEventSchema GUITextBox::_eventSchema = {{{"OnActivate", kTextBoxEvent_OnActivate}}};
 
 GUITextBox::GUITextBox() : GUITextFieldControl(&GUITextBox::_eventSchema)
 {
-    _flags |= kGUICtrl_ShowBorder;
-    _paddingX = 1;
-    _paddingY = 1;
+    Flags |= kGUICtrl_ShowBorder;
+    PaddingX = 1;
+    PaddingY = 1;
     UpdateControlRect();
 }
 
 Rect GUITextBox::CalcGraphicRect(bool clipped)
 {
     if (clipped)
-        return RectWH(0, 0, _width, _height);
+        return RectWH(0, 0, Width, Height);
 
     // TODO: need to find a way to cache text position, or there'll be some repetition
-    Rect rc = RectWH(0, 0, _width, _height);
+    Rect rc = RectWH(0, 0, Width, Height);
     Point text_at(1 + 1, 1 + 1);
-    Rect text_rc = GUI::CalcTextGraphicalRect(_text, _font, text_at);
+    Rect text_rc = GUI::CalcTextGraphicalRect(Text, Font, text_at);
     if (GUI::IsGUIEnabled(this))
     {
         // add a cursor
-        Rect cur_rc = RectWH(text_rc.Right + 3, 1 + get_font_height(_font), 5, 1);
+        Rect cur_rc = RectWH(text_rc.Right + 3, 1 + get_font_height(Font), 5, 1);
         text_rc = SumRects(text_rc, cur_rc);
     }
     return SumRects(rc, text_rc);
@@ -71,9 +88,9 @@ bool GUITextBox::OnKeyPress(const KeyInput &ki)
 {
     switch (ki.Key)
     {
-    case eAGSKeyCodeReturn: _isActivated = true; return true;
+    case eAGSKeyCodeReturn: Activated = true; return true;
     case eAGSKeyCodeBackspace:
-        Backspace(_text);
+        Backspace(Text);
         MarkChanged();
         return true;
     default: break;
@@ -82,10 +99,10 @@ bool GUITextBox::OnKeyPress(const KeyInput &ki)
     if (ki.UChar == 0)
         return false; // not a textual event, don't handle
 
-    _text.Append(ki.Text);
+    Text.Append(ki.Text);
     // if the new string is too long, remove the new character
-    if (get_text_width(_text.GetCStr(), _font) > (_width - (6 + 5)))
-        Backspace(_text);
+    if (get_text_width(Text.GetCStr(), Font) > (Width - (6 + 5)))
+        Backspace(Text);
     MarkChanged();
     return true;
 }
@@ -93,21 +110,21 @@ bool GUITextBox::OnKeyPress(const KeyInput &ki)
 void GUITextBox::ReadFromFile(Stream *in, GuiVersion gui_version)
 {
     GUIControl::ReadFromFile(in, gui_version);
-    _text = StrUtil::ReadString(in);
-    _font = in->ReadInt32();
-    _textColor = in->ReadInt32();
-    _textBoxFlags = in->ReadInt32();
+    Text = StrUtil::ReadString(in);
+    Font = in->ReadInt32();
+    TextColor = in->ReadInt32();
+    TextBoxFlags = in->ReadInt32();
 
-    if (_textColor == 0)
-        _textColor = 16; // FIXME: adjust this using GetStandardColor where is safe to access GuiContext
+    if (TextColor == 0)
+        TextColor = 16; // FIXME: adjust this using GetStandardColor where is safe to access GuiContext
 }
 
 void GUITextBox::ReadFromFile_Ext363(Stream *in, GuiVersion gui_version)
 {
     GUIControl::ReadFromFile_Ext363(in, gui_version);
 
-    _textAlignment = static_cast<FrameAlignment>(in->ReadInt32());
-    _textOutlineColor = in->ReadInt32();
+    TextAlignment = static_cast<FrameAlignment>(in->ReadInt32());
+    TextOutlineColor = in->ReadInt32();
     in->ReadInt32(); // reserved
     in->ReadInt32();
 }
@@ -115,16 +132,16 @@ void GUITextBox::ReadFromFile_Ext363(Stream *in, GuiVersion gui_version)
 void GUITextBox::ReadFromSavegame(Stream *in, GuiSvgVersion svg_ver)
 {
     GUIControl::ReadFromSavegame(in, svg_ver);
-    _font = in->ReadInt32();
-    _textColor = in->ReadInt32();
-    _text = StrUtil::ReadString(in);
-    _textBoxFlags = in->ReadInt32();
+    Font = in->ReadInt32();
+    TextColor = in->ReadInt32();
+    Text = StrUtil::ReadString(in);
+    TextBoxFlags = in->ReadInt32();
 
     if (svg_ver >= kGuiSvgVersion_40026)
     {
-        _textAlignment = static_cast<FrameAlignment>(in->ReadInt32());
+        TextAlignment = static_cast<FrameAlignment>(in->ReadInt32());
         // valid since kGuiSvgVersion_40027
-        _textOutlineColor = in->ReadInt32();
+        TextOutlineColor = in->ReadInt32();
         in->ReadInt32(); // reserved
         in->ReadInt32();
     }
@@ -137,27 +154,27 @@ void GUITextBox::ReadFromSavegame(Stream *in, GuiSvgVersion svg_ver)
 void GUITextBox::WriteToSavegame(Stream *out) const
 {
     GUIControl::WriteToSavegame(out);
-    out->WriteInt32(_font);
-    out->WriteInt32(_textColor);
-    StrUtil::WriteString(_text, out);
-    out->WriteInt32(_textBoxFlags);
+    out->WriteInt32(Font);
+    out->WriteInt32(TextColor);
+    StrUtil::WriteString(Text, out);
+    out->WriteInt32(TextBoxFlags);
     // kGuiSvgVersion_40026
-    out->WriteInt32(_textAlignment);
+    out->WriteInt32(TextAlignment);
     // valid since kGuiSvgVersion_40027
-    out->WriteInt32(_textOutlineColor);
+    out->WriteInt32(TextOutlineColor);
     out->WriteInt32(0); // reserved
     out->WriteInt32(0);
 }
 
 void GUITextBox::SetDefaultLooksFor363()
 {
-    if ((_textBoxFlags & kTextBox_ShowBorder) != 0)
-        _flags |= kGUICtrl_ShowBorder;
-    _borderColor = _textColor;
-    _borderWidth = 1;
-    _paddingX = 1;
-    _paddingY = 1;
-    _textOutlineColor = 16;
+    if ((TextBoxFlags & kTextBox_ShowBorder) != 0)
+        Flags |= kGUICtrl_ShowBorder;
+    BorderColor = TextColor;
+    BorderWidth = 1;
+    PaddingX = 1;
+    PaddingY = 1;
+    TextOutlineColor = 16;
     UpdateControlRect();
 }
 

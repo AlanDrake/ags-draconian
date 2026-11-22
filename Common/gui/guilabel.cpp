@@ -18,6 +18,7 @@
 #include "font/fonts.h"
 #include "game/game_version.h"
 #include "gui/guimain.h"
+#include "util/field_table.h"
 #include "util/stream.h"
 #include "util/string_utils.h"
 
@@ -26,24 +27,40 @@ namespace AGS
 namespace Common
 {
 
+namespace
+{
+
+// The macros that the text holds: found in the text whenever it is set (OnTextChanged)
+constexpr FieldRow<GUILabelState> kGUILabelStateFields[] = {
+    Field<&GUILabelState::TextMacro>("TextMacro", FieldRole::Derived),
+};
+static_assert(FieldsCoverStruct(kGUILabelStateFields), "GUILabelState: a field has no row in kGUILabelStateFields");
+
+} // namespace
+
+FieldTable<GUILabelState> GUILabelState::Fields()
+{
+    return {"GUILabelState", kGUILabelStateFields};
+}
+
 GUILabel::GUILabel() : GUITextFieldControl(&ScriptEventTable::DefaultSchema()) {}
 
 Rect GUILabel::CalcGraphicRect(bool clipped)
 {
     if (clipped)
-        return RectWH(0, 0, _width, _height);
+        return RectWH(0, 0, Width, Height);
 
     // TODO: need to find a way to text position, or there'll be some repetition
     // have to precache text and size on some events:
     // - translation change
     // - macro value change (overhotspot etc)
-    Rect rc = RectWH(0, 0, _width, _height);
+    Rect rc = RectWH(0, 0, Width, Height);
     if (PrepareTextToDraw() == 0)
         return rc;
-    const int linespacing = get_font_linespacing(_font);
+    const int linespacing = get_font_linespacing(Font);
     const bool limit_by_label_frame = true;
-    Rect text_rc = GUI::CalcTextGraphicalRect(Lines.GetVector(), Lines.Count(), _font, linespacing, _innerRect,
-                                              (FrameAlignment)_textAlignment, limit_by_label_frame);
+    Rect text_rc = GUI::CalcTextGraphicalRect(Lines.GetVector(), Lines.Count(), Font, linespacing, InnerRect,
+                                              (FrameAlignment)TextAlignment, limit_by_label_frame);
     return SumRects(rc, text_rc);
 }
 
@@ -56,43 +73,43 @@ void GUILabel::Draw(Bitmap *ds, int x, int y)
     if (PrepareTextToDraw() == 0)
         return;
 
-    const color_t text_color = ds->GetCompatibleColor(_textColor);
-    const color_t outline_color = ds->GetCompatibleColor(_textOutlineColor);
-    const int linespacing = get_font_linespacing(_font);
+    const color_t text_color = ds->GetCompatibleColor(TextColor);
+    const color_t outline_color = ds->GetCompatibleColor(TextOutlineColor);
+    const int linespacing = get_font_linespacing(Font);
     const bool limit_by_label_frame = true;
-    const Rect lines_rect = Rect::MoveBy(_innerRect, x, y);
+    const Rect lines_rect = Rect::MoveBy(InnerRect, x, y);
     if (limit_by_label_frame && GUI::Options.ClipControls)
         ds->SetClip(lines_rect);
-    GUI::DrawTextLinesAligned(ds, Lines.GetVector(), Lines.Count(), _font, linespacing, text_color, outline_color,
-                              lines_rect, (FrameAlignment)_textAlignment, limit_by_label_frame);
+    GUI::DrawTextLinesAligned(ds, Lines.GetVector(), Lines.Count(), Font, linespacing, text_color, outline_color,
+                              lines_rect, (FrameAlignment)TextAlignment, limit_by_label_frame);
 }
 
 void GUILabel::OnTextChanged()
 {
     // Check for macros within text
-    _textMacro = GUI::FindLabelMacros(_text);
+    TextMacro = GUI::FindLabelMacros(Text);
 }
 
 void GUILabel::ReadFromFile(Stream *in, GuiVersion gui_version)
 {
     GUIControl::ReadFromFile(in, gui_version);
 
-    _text = StrUtil::ReadString(in);
-    _font = in->ReadInt32();
-    _textColor = in->ReadInt32();
-    _textAlignment = (FrameAlignment)in->ReadInt32();
+    Text = StrUtil::ReadString(in);
+    Font = in->ReadInt32();
+    TextColor = in->ReadInt32();
+    TextAlignment = (FrameAlignment)in->ReadInt32();
 
-    if (_textColor == 0)
-        _textColor = 16; // FIXME: adjust this using GetStandardColor where is safe to access GuiContext
+    if (TextColor == 0)
+        TextColor = 16; // FIXME: adjust this using GetStandardColor where is safe to access GuiContext
 
-    _textMacro = GUI::FindLabelMacros(_text);
+    TextMacro = GUI::FindLabelMacros(Text);
 }
 
 void GUILabel::ReadFromFile_Ext363(Stream *in, GuiVersion gui_version)
 {
     GUIControl::ReadFromFile_Ext363(in, gui_version);
 
-    _textOutlineColor = in->ReadInt32();
+    TextOutlineColor = in->ReadInt32();
     in->ReadInt32(); // reserved
     in->ReadInt32();
     in->ReadInt32();
@@ -101,14 +118,14 @@ void GUILabel::ReadFromFile_Ext363(Stream *in, GuiVersion gui_version)
 void GUILabel::ReadFromSavegame(Stream *in, GuiSvgVersion svg_ver)
 {
     GUIControl::ReadFromSavegame(in, svg_ver);
-    _font = in->ReadInt32();
-    _textColor = in->ReadInt32();
-    _text = StrUtil::ReadString(in);
-    _textAlignment = (FrameAlignment)in->ReadInt32();
+    Font = in->ReadInt32();
+    TextColor = in->ReadInt32();
+    Text = StrUtil::ReadString(in);
+    TextAlignment = (FrameAlignment)in->ReadInt32();
 
     if (svg_ver >= kGuiSvgVersion_40027)
     {
-        _textOutlineColor = in->ReadInt32();
+        TextOutlineColor = in->ReadInt32();
         in->ReadInt32(); // reserved
         in->ReadInt32();
         in->ReadInt32();
@@ -118,18 +135,18 @@ void GUILabel::ReadFromSavegame(Stream *in, GuiSvgVersion svg_ver)
         SetDefaultLooksFor363();
     }
 
-    _textMacro = GUI::FindLabelMacros(_text);
+    TextMacro = GUI::FindLabelMacros(Text);
 }
 
 void GUILabel::WriteToSavegame(Stream *out) const
 {
     GUIControl::WriteToSavegame(out);
-    out->WriteInt32(_font);
-    out->WriteInt32(_textColor);
-    StrUtil::WriteString(_text, out);
-    out->WriteInt32(_textAlignment);
+    out->WriteInt32(Font);
+    out->WriteInt32(TextColor);
+    StrUtil::WriteString(Text, out);
+    out->WriteInt32(TextAlignment);
     // kGuiSvgVersion_40027
-    out->WriteInt32(_textOutlineColor);
+    out->WriteInt32(TextOutlineColor);
     out->WriteInt32(0); // reserved
     out->WriteInt32(0);
     out->WriteInt32(0);
@@ -137,7 +154,7 @@ void GUILabel::WriteToSavegame(Stream *out) const
 
 void GUILabel::SetDefaultLooksFor363()
 {
-    _textOutlineColor = 16;
+    TextOutlineColor = 16;
 }
 
 } // namespace Common

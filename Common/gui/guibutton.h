@@ -55,8 +55,61 @@ enum ButonEventID
     kNumButtonEvents
 };
 
+// What the game file holds for a button
+struct GUIButtonDef
+{
+    uint32_t ButtonFlags = 0u;
+    color_t BorderShadeColor = 8;
+    color_t MouseOverBackColor = 0;
+    color_t PushedBackColor = 0;
+    color_t MouseOverBorderColor = 0;
+    color_t PushedBorderColor = 0;
+    color_t MouseOverTextColor = 0;
+    color_t PushedTextColor = 0;
+    int NormalImage = -1;
+    int MouseOverImage = -1;
+    int PushedImage = -1;
+    // Click actions for left and right mouse buttons
+    // NOTE: only left click is currently in use
+    GUIClickAction ClickAction[kNumGUIClicks] = {kGUIAction_RunScript, kGUIAction_RunScript};
+    int ClickData[kNumGUIClicks] = {0, 0};
 
-class GUIButton : public GUITextFieldControl
+    // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
+    static FieldTable<GUIButtonDef> Fields();
+};
+
+// What a button has only during play
+struct GUIButtonState
+{
+    // TODO: flags for each kind of image?
+    SpriteTransformFlags ImageFlags = kSprTf_None;
+    int ImageOffsetX = 0;
+    int ImageOffsetY = 0;
+
+    bool Pushed = false;
+    bool MouseOver = false;
+
+    // Active displayed image (depends on button state)
+    int CurrentImage = -1;
+    SpriteTransformFlags CurrentImageFlags = kSprTf_None;
+    int CurrentImageOffsetX = 0;
+    int CurrentImageOffsetY = 0;
+    // Active colors (depend on button state)
+    color_t CurrentBackColor = 0;
+    color_t CurrentBorderColor = 0;
+    color_t CurrentTextColor = 0;
+    // type of content placeholder, if any
+    GUIButtonPlaceholder Placeholder = kButtonPlace_None;
+    // A flag indicating unnamed button; this is a convenience trick:
+    // buttons are created named "New Button" in the editor, and users
+    // often do not clear text when they want a graphic button.
+    bool IsUnnamed = true;
+
+    // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
+    static FieldTable<GUIButtonState> Fields();
+};
+
+class GUIButton : public GUITextFieldControl, protected GUIButtonDef, protected GUIButtonState
 {
 public:
     // Default text padding
@@ -65,24 +118,37 @@ public:
 
     GUIButton();
 
+    // The record of type R that this button holds (its definition's or its state's fields at one level)
+    template <typename R>
+    const R &Record() const
+    {
+        return *this;
+    }
+    // The same, to change: for the save reader and the tests only
+    template <typename R>
+    R &MutableRecord()
+    {
+        return *this;
+    }
+
     // Properties
-    bool IsDynamicColors() const { return ((_buttonFlags & kButton_DynamicColors) != 0); }
+    bool IsDynamicColors() const { return ((ButtonFlags & kButton_DynamicColors) != 0); }
     void SetDynamicColors(bool on);
-    bool IsFlatStyle() const { return ((_buttonFlags & kButton_FlatStyle) != 0); }
+    bool IsFlatStyle() const { return ((ButtonFlags & kButton_FlatStyle) != 0); }
     void SetFlatStyle(bool on);
-    int GetMouseOverBackColor() const { return _mouseOverBackColor; }
+    int GetMouseOverBackColor() const { return MouseOverBackColor; }
     void SetMouseOverBackColor(int color);
-    int GetPushedBackColor() const { return _pushedBackColor; }
+    int GetPushedBackColor() const { return PushedBackColor; }
     void SetPushedBackColor(int color);
-    int GetMouseOverBorderColor() const { return _mouseOverBorderColor; }
+    int GetMouseOverBorderColor() const { return MouseOverBorderColor; }
     void SetMouseOverBorderColor(int color);
-    int GetPushedBorderColor() const { return _pushedBorderColor; }
+    int GetPushedBorderColor() const { return PushedBorderColor; }
     void SetPushedBorderColor(int color);
-    int GetBorderShadeColor() const { return _borderShadeColor; }
+    int GetBorderShadeColor() const { return BorderShadeColor; }
     void SetBorderShadeColor(int color);
-    int GetMouseOverTextColor() const { return _mouseOverTextColor; }
+    int GetMouseOverTextColor() const { return MouseOverTextColor; }
     void SetMouseOverTextColor(int color);
-    int GetPushedTextColor() const { return _pushedTextColor; }
+    int GetPushedTextColor() const { return PushedTextColor; }
     void SetPushedTextColor(int color);
 
     int GetCurrentImage() const;
@@ -107,8 +173,8 @@ public:
     void SetClickAction(GUIClickMouseButton button, GUIClickAction action, int data);
 
     // State
-    bool IsHighlighted() const { return _isMouseOver; }
-    bool IsPushed() const { return _isMouseOver && _isPushed; }
+    bool IsHighlighted() const { return MouseOver; }
+    bool IsPushed() const { return MouseOver && Pushed; }
 
     // Script Events
     // Gets a events schema corresponding to this object's type
@@ -124,8 +190,8 @@ public:
     void SetImageFlip(GraphicFlip flip);
     // The offset of the button's images, which the button's view animation sets from its frame (SetImages) and no
     // save holds
-    int GetImageOffsetX() const { return _imageXOff; }
-    int GetImageOffsetY() const { return _imageYOff; }
+    int GetImageOffsetX() const { return ImageOffsetX; }
+    int GetImageOffsetY() const { return ImageOffsetY; }
     void SetImageOffset(int xoff, int yoff);
 
     // Events
@@ -166,47 +232,6 @@ private:
 
     // Script events schema
     static ScriptEventSchema _eventSchema;
-
-    uint32_t _buttonFlags = 0u;
-    color_t _borderShadeColor = 0;
-    color_t _mouseOverBackColor = 0;
-    color_t _pushedBackColor = 0;
-    color_t _mouseOverBorderColor = 0;
-    color_t _pushedBorderColor = 0;
-    color_t _mouseOverTextColor = 0;
-    color_t _pushedTextColor = 0;
-    // TODO: flags for each kind of image?
-    SpriteTransformFlags _imageFlags = kSprTf_None;
-    int _imageXOff = 0;
-    int _imageYOff = 0;
-    // Click actions for left and right mouse buttons
-    // NOTE: only left click is currently in use
-    GUIClickAction _clickAction[kNumGUIClicks];
-    int _clickData[kNumGUIClicks];
-
-    bool _isPushed = false;
-    bool _isMouseOver = false;
-
-    int _image = -1;
-    int _mouseOverImage = -1;
-    int _pushedImage = -1;
-    // Active displayed image (depends on button state)
-    int _currentImage = -1;
-    SpriteTransformFlags _curImageFlags = kSprTf_None;
-    int _curImageXOff = 0;
-    int _curImageYOff = 0;
-    // Active colors (depend on button state)
-    color_t _currentBgColor = 0;
-    color_t _currentBorderColor = 0;
-    color_t _currentTextColor = 0;
-    // type of content placeholder, if any
-    GUIButtonPlaceholder _placeholder = kButtonPlace_None;
-    // A flag indicating unnamed button; this is a convenience trick:
-    // buttons are created named "New Button" in the editor, and users
-    // often do not clear text when they want a graphic button.
-    bool _unnamed = true;
-    // Prepared text buffer/cache
-    String _textToDraw;
 };
 
 } // namespace Common
