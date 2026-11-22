@@ -184,6 +184,7 @@ def collect(files):
         '> 100 lines': sum(1 for x in funcs if x[0] > 100),
         '> 200 lines': sum(1 for x in funcs if x[0] > 200),
         'nesting depth >= 6': sum(1 for x in funcs if x[1] >= 6),
+        'nesting depth >= 6 outside Plugins': sum(1 for x in funcs if x[1] >= 6 and not x[2].startswith('Plugins/')),
         'script API wrappers (Sc_*)': sum(1 for x in funcs if x[4].startswith('Sc_')),
     }
     # Known-bad identifiers inherited from the DOS-era code; the rename phase drives these to zero
@@ -386,6 +387,7 @@ def main():
             metrics['compile_time'] = ctime
         metrics['commit'] = commit
         metrics['longest'] = [dict(lines=l, nesting=d, file=f, line=ln, name=n) for l, d, f, ln, n in funcs[:args.list_long]]
+        metrics['deepest'] = [dict(lines=l, nesting=d, file=f, line=ln, name=n) for l, d, f, ln, n in funcs if d >= 6]
         print(json.dumps(metrics, indent=2))
         return
 
@@ -406,6 +408,12 @@ def main():
     print('| lines | nesting | location |\n|---:|---:|---|')
     for length, nesting, f, line, name in funcs[:args.list_long]:
         print(f'| {length} | {nesting} | `{f}:{line}` {name} |')
+    # The target of PLAN.md 5.4: a function's length is information, its nesting is what is brought down
+    print('\n## deepest functions (nesting >= 6)\n')
+    print('| lines | nesting | location |\n|---:|---:|---|')
+    for length, nesting, f, line, name in funcs:
+        if nesting >= 6:
+            print(f'| {length} | {nesting} | `{f}:{line}` {name} |')
     if args.list_dead:
         print(f'\n## dead-code candidates (first {args.list_dead}, verify before deleting)\n')
         for f, line, name in dead[:args.list_dead]:

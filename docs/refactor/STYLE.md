@@ -222,8 +222,13 @@ reviews of upstream PR #3190 asked for the same thing: a private `UnescapeText` 
 
 ### Functions and control flow
 
-- New and rewritten functions stay under **120 lines, 4 levels of nesting, 7 parameters**
+- New and rewritten functions stay under **4 levels of nesting and 7 parameters**
   (`readability-function-size`); early returns over nested `if` pyramids; no new `goto`.
+- **A function's length is not limited** (the user, 2026-11-22). A long function that reads from top to bottom
+  stays whole: its order of events is on the page. A piece becomes a function of its own when it is used in
+  more than one place, when it needs a test of its own, or when that ends state shared across a long stretch;
+  never to reach a line count, and not as a helper called once that the reader has to look up. A long stretch is
+  made readable in place: a comment per section, a scoped block for the locals of one section, early returns.
 - **No new `quit()` in library-level code** (`Common/`, engine subsystems): return `HError` /
   `HGameFileError`, or log and recover. Only the top-level engine loop decides to abort.
 - A script API function is a plain function, `Type_Member` (or better a member of the engine object), in the

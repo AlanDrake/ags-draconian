@@ -40,8 +40,8 @@ HeaderFilterRegex: '^.*/(Common|Engine|Compiler|Tools|Plugins|Editor/AGS\.Native
 FormatStyle: file
 
 CheckOptions:
-  # Size limits apply to new and rewritten code; legacy offenders are tracked in BASELINE.md
-  readability-function-size.LineThreshold: 120
+  # The limits apply to new and rewritten code. No limit on lines (the user, 2026-11-22): a long function that
+  # reads from top to bottom is not split into helpers called once; nesting and parameters are what is limited
   readability-function-size.NestingThreshold: 4
   readability-function-size.ParameterThreshold: 7
   # int8_t is a number (Stream::ReadInt8, the save formats), not a character

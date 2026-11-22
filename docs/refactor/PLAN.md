@@ -48,7 +48,7 @@ Frozen unless a task explicitly versions it; each row gets a guard test in phase
 | # | Interface | Where it lives | Why it's frozen |
 |---|---|---|---|
 | C1 | Game data: `.ags`, `.crm`, sprite file + index, `.tra`, `.wfn`, **from 3.99 onward** (D1) | `Common/game/*`, `Common/gfx/sprite_file.*`, `Common/data/*` | Games built with 3.99/4.x editors must keep loading |
-| C2 | Savegames written by 3.99+ engines | `Engine/game/save/*` | Players' saves |
+| C2 | Savegames written by **this fork's engine in its own format** (5.12), from the first revision on the main branch. *Until 2026-11-22:* savegames written by 3.99+ engines; the user dropped them (D8) | `Engine/game/save/*` | Players' saves |
 | C3 | Script ABI: exported API names and signatures, `game.*`/`system.*` field offsets, bytecode | `Register*API()` in `Engine/game/script_api/`, `Engine/game/dynobj/script_game.cpp` and friends, `Engine/script/scriptexecutor.cpp`, `Editor/AGS.Editor/Resources/agsdefns.sh` | Compiled scripts link by name and offset |
 | C4 | Plugin API: `IAGSEngine` vtable order, `AGS_Engine*` exports | `Engine/plugin/agsplugin.h` | Binary plugins |
 | C5 | Editor project format (`Game.agf`, `.user`, room sources) | `Editor/AGS.Types` | Existing projects. *The editor plugin API left this row on 2026-11-04:* a new editor is a big step and the plugin surface (`EditorContentPanel`, `MenuCommand`, `IGUIController`, `IRoomController`, `IAGSEditor`) follows the better design; plugins recompile against the new `AGS.Types` (6.0 step 2, EDITOR-SPLIT.md §3) |
@@ -69,8 +69,10 @@ is what an Editor compiles): its comment for the function should say "not suppor
 touched. A relaunch of the engine on the other game file would keep the feature without the in-process
 reload: "Later", if a game wants it.
 
-C2 constrains **reading** only (the user, 2026-11-15): the engine may write a new save format, and saves of
-3.99+ engines in the current one load through a legacy routine (5.12).
+C2 is the fork's own save format (the user, 2026-11-22; D8). The saves of upstream's engines, of any version,
+and of this fork before 5.12 are not loaded: the fork is mature enough not to need them. The legacy reader
+that still loads them (the decision of 2026-11-15: a new format written, the old one read) is deleted by 5.12
+step 5; until then it stays as it is, is not extended and gets no fix.
 
 ## Decisions
 
@@ -85,6 +87,9 @@ Recorded 2026-10-31.
 | D5 | Native build system | **CMake**; MSBuild for the C# projects and the hand-written Windows solutions, which stay (re-decided 2026-11-07, 3.2c) | Makefiles go; the `Solutions/*.vcxproj` are checked against the CMake targets (3.2c) | 3.2 |
 | D6 | Minimum Windows | **Windows 7+** | No `v141_xp`; `AGS.Native` targets `0x0601`; no newer APIs without a runtime check | 0.4, 3.1 |
 | D7 | How games are built | **One implementation, in C++: the tools in `Tools/`** (`agsbuild` running `agf2dta`, `agscc`, `crmbuild`, `po2tra`, `agspak`, ...). The editor saves and runs `agsbuild` or single tools. The C# build code (`DataFileWriter.cs`, `DialogScriptConverter.cs`, script-header generation, translation writer, C# preprocessor) is deleted at parity. *Revised 2026-11-01 after maintainer review* (replaced a C# build core argued from commit counts) | Builds need only a C++ toolchain (Linux i386, FreeBSD, CI without the editor); the data writer sits next to the engine's reader. Cost: `Game.agf` has a C# and a C++ reader, so a new property needs both; 7.1g makes a missed one fail tests | 1.7, 3.3, 6.3, 6.7d, 7.1 |
+| D8 | Saves of other engines (C2) | **Not loaded** (the user, 2026-11-22): the engine reads the fork's save format only | The legacy reader, its fixtures and its tests are deleted (5.12 step 5); the defects known in it close with it; a save with upstream's signature is refused with a message that says why. A later upstream save version is no concern | 5.12 step 5, 5.13 |
+| D9 | A data-oriented redesign of the engine | **The entity layout stays; the per-element paths are what changes** (the user, 2026-11-22) | No structure of arrays for characters or objects: about 0.1% of a frame to gain (LOG.md "5.1a step 3", the layout benchmark), and scripts and plugins hold their addresses (C3, C4). Where one dispatch, type test or virtual call per element is paid: the script VM (5.15), the software renderer's pixel loops (5.5, after a profile), the save codec (5.12 step 6) | 5.15 |
+| D10 | When performance is measured | **On the user's demand, at milestones** (the user, 2026-11-22): no benchmark target kept in step with every change, no ledger per step | One task that is run when asked (2.11). **The hot paths keep their check** (the user, 2026-11-22: they are critical): a change in the script VM, the pixel loops, `Common/util`, the sprite cache or the audio mixing compares the generated code or benchmarks, before and after, as STYLE.md "Performance" says. What is dropped is measuring everything at every commit: a change outside the hot paths says what it could cost and is not timed | 2.11 |
 
 ## Next up
 
@@ -98,10 +103,25 @@ move that would conflict with an open offer is preceded by a tag of the pre-move
 |---|---|---|---|
 | 1 | **The bugs found in 4.1, by upstream branch** (the user, 2026-11-12; the list is "4.1's bugs by upstream branch" below): all fixed in the fork (2026-11-12, `d90b789ab`..`98a7dae87`, `4c07f1e11`; lip-sync and the push button still want a run in a game); ported to `master-41-fixes` and `ags4-41-fixes`, trial merge of the first into the second on `ags4-41-mergecheck` (`docs/UPSTREAM.md`, worktrees `../ags-up-master`, `../ags-up-ags4`; the trial merge's worktree is gone, its branch stays); double-checked, fixed, rebased and pushed to `origin` 2026-11-13 (`53a55451d` on `upstream/master` `fc4c47a7f`, `9d32c9654`; what the check found is in `docs/UPSTREAM.md`); left: open the two PRs (texts in `.compare/pr-description.md` of each worktree), the trial merge is from the first version and not redone, and the fork's reader still gives `RunGameLoopsWhileDialogOptionsDisplayed` true for an absent element where `Settings.FromXml` gives false (no effect on 4.0 projects) | 4.1 is done; the PRs were waiting for it | Fable 5.1, `high` for the review; the user opens the PRs |
 | 2 | **5.12 step 4: the carried blocks that rows can describe** (the task's section; RUNTIME-SPLIT.md 6a "The design of 5.12"). Steps 1 to 3 are done (2026-11-18 and 2026-11-21; step 1's four commits, step 2's two, step 3's two and 5.11's twelve are **not pushed**: LOG.md "5.12 step 1" to "5.12 step 3"): the engine writes the new format at revision 2, records from the field rows, an entity list holding only the objects that differ from a new game's and, for the four lists that have them, the script names that a restore checks; it reads the old format through the legacy reader. Step 4 needs `RoomState`'s table first (5.9 step 5): then room states, the loaded room, move lists and overlays as records, each with its entities' script names for the check; the GUI's block with 5.1a step 5 (row 3), which also ends `KeepAcrossRestore`'s copy of the buttons' image offsets; the writers of the blocks that stay bytes leave `savegame_components.cpp` | What is left of 5.12 is the blocks that are still the legacy bytes; the last state that a restore takes from the running game (the buttons' offsets) is in one of them | Fable 5.2, `high` to supervise; Opus 5.5 subagents |
+| 2a | **5.12 step 5: the legacy save reader deleted** (D8; the user, 2026-11-22), then step 6 (the codec parses from a buffer) | Step 4 leaves `savegame_components.cpp` a reader only; with D8 nothing needs what it reads | Opus 5.5, `high`; Fable 5.2 reviews the deletion list |
+| 2b | **5.13 the save readers hardened**: the known defects on a saved index or count, each with its test, then a fuzz target for `ReadSaveIntoGame`; **5.14** a test that guards `ExchangeContents` | After step 5 the reader is one format: the list of defects is shorter and the fuzzer has one entry point | Opus 5.5, `high` |
+| 2c | **0.8 the docs trimmed**: `AGENTS.md` back to rules, the open items below into a file of their own, the sizes this plan claims corrected | `AGENTS.md` is 40 KB in every session and this section is 160 lines; after rows 2 to 2b have written their part | Sonnet 5.5, `medium`; Fable 5.2 reviews what leaves `AGENTS.md` |
 | 3 | **5.1a step 5 (GUI records) with 6.7c**: `GUIDef`, `GUIButtonDef`... as plain records, the live GUI classes on them; it takes the GUI's two property lists out of `GameState`, and with it the user decides whether the definition's property values become a member of each `XDef` (the supervisor's advice: here, when the GUI's lists move too) | The last entity without a definition apart from its live object; 6.7c needs the records | Fable 5.2, `high` for the design; Opus 5.5 subagents |
 | 4 | **Steps of phase 5 for subagents, in any order:** 5.9 steps 2 to 4 (step 3, the script properties bound from the member, is a converter script and an object comparison); 5.10 (the logic a character and an object share: tests that pin each type first, each difference removed is a behaviour commit the user decides); 5.8 step 2 (the game file's missing writers into Common) | Each is specified in its section and independent of 5.11 and 5.12 | Sonnet 5.5 or Opus 5.5 subagents, in batches built once per batch; Fable 5.2 `high` supervises |
 | 5 | **4.5 + 3.6 on what had no comment pass** (770 first-party files, ~280k lines): batch 8 done (2026-11-13, LOG.md: `game`, `gamestate`, `room`, `dialog`, `savegame`, `game_init`, `script`, `guimain`, `engine`); next, the untouched files most-churned first (a ranking by commits since 2024, the batch-6 stray-rename files among them), then the D3D/OpenGL drivers with the `emscripten` and `linux` stages, and the compiler (7,440-line parser: its own plan, by function groups). Brief `.compare/briefs/brief-45-fileset.md` (agents never run `prepush.py`; the supervisor runs it once on the combined branch) | The files have their final paths since 5.3 (map: `docs/refactor/moves-5.3.tsv`; the brief's file lists use the old ones), and a comment pass is cheaper before 5.1 and 5.2 step 2 edit them again | Sonnet 5.5, `medium`, parallel subagents; the parser plan Fable 5.1 |
 | 6 | **Upstream, when convenient:** U.8 (the 1.5b-2 fixes; `String(ptr, length)` separately if at all; 1.5b-4 leaks only if the user confirms); under review: U.3 (#3188, #3189; #3187 merged), U.4 (#3185), U.6 (#3192) | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
+
+Decided with the review of 2026-11-22 (the user):
+- **Now, by the user:** the 21 local commits of 5.11 and 5.12 steps 1 to 3 are pushed and one full CI run is
+  started (no CI compiler has seen them: the builder image's GCC 8, macOS, Android); `docs/performance/` is
+  committed.
+- **The redesign of the engine closes with rows 2 to 3.** After them: 5.15 (the script VM decoded at load, the
+  one step meant to make the engine faster than upstream's), then 5.4 to 5.7 and phase 6. No new redesign of
+  the engine is opened before those.
+- **No campaign against `Game::Current()`** (1,067 calls in 90 files, 84 functions that take `Game &`): a
+  function takes its context as a parameter when it is edited for another reason (5.4, 5.10).
+- **Performance is read on demand** (D10, 2.11), not at every commit; the check of a change on a hot path
+  stays as it is.
 
 Open items from finished tasks (details in LOG.md "Open items"):
 - From the row of 5.1, 5.1a and 5.11 steps 1 and 2 (finished 2026-11-17; every step with its measurements is in
@@ -265,6 +285,20 @@ Ignored until the refactor is done: the iOS port (7.3, 2026-11-09).
   change, `decisions.md` when a maintainer settles something (`docs/context/README.md`).
 - [x] **0.7 Status logs to LOG.md** (2026-11-03: 28.6k → 18.0k tokens; 2026-11-04, finished-task
   definitions and long statuses moved).
+- [ ] **0.8 The docs trimmed again** (the review of 2026-11-22). Sizes then: `AGENTS.md` 40 KB, read by every
+  session; this file 121 KB (`AGENTS.md` says "~10k tokens"), "Next up" with its open items 160 lines;
+  `LOG.md` 350 KB; `RUNTIME-SPLIT.md` 110 KB. Not before the sessions on 5.12 have written their part.
+  - `AGENTS.md` keeps the rules a session must follow ("a member added to `Game` is placed in
+    `ExchangeContents`", "adding a saved field is adding its row...") and the map of where things are; the
+    account of how the save format, a restore and a restart work moves to `RUNTIME-SPLIT.md`, with a pointer.
+    It also takes the decisions of 2026-11-22: D8 to D10, the length of a function (STYLE.md).
+  - The open items leave "Next up" for `docs/refactor/OPEN.md`, one line each, sorted: for the user to
+    decide, to fix (with the task that takes it), candidate for upstream, not covered by a test. An item
+    that a later task closed is deleted, not struck.
+  - The sizes this file and `AGENTS.md` claim are corrected.
+
+  *Done when:* `AGENTS.md` is under 20 KB and "Next up" under 40 lines; no rule was lost (the reviewer reads
+  the diff of `AGENTS.md` rule by rule).
 
 ## Phase 1: Safety net
 
@@ -386,6 +420,23 @@ folders.
 
   *Done when:* the two numbers are in BASELINE.md and in `refactor_metrics.py`; (b) is decided with its
   measurements.
+- [ ] **2.11 Runtime readings, on the user's demand** (D10; the user, 2026-11-22: not at every step, at the
+  milestones the user names). Never started by a session on its own, and run alone on the machine. What a
+  reading holds, each part asked for or left out by the user:
+  - *End to end:* an instruction count of the auto-test game on the software renderer, GCC Release
+    (proposed: callgrind in the WSL distro, not tried yet), against a fixed reference (the fork point or a
+    tag the user names), so that the sum of the steps is seen and not each step against the one before.
+  - *The paths no step timed:* a save, a restore, a restart and a game's start on the fixture game and the
+    corpus game; the memory of a running game (`RoomState` went from 7 KB to 30 KB, a `Game` is 75 KB and a
+    save or a restore holds two). L.4 is read here.
+  - *The micro-benchmarks that exist,* run again: the VM loop, the sprite cache, the object update pass.
+    They are local today (`.compare/helpers`: `perf`, `511s2`, `layout`, `512`); the first reading moves
+    them into one `engine_bench` target, built on demand and by no CI job.
+  - The result is a dated section of BASELINE.md, "runtime", with what was accepted since the reading
+    before it (2026-11-22, from LOG.md: about +0.03% of the engine's instructions each for 5.1 step 2 and
+    5.1a step 4a with GCC, 0.5 ns on a file sprite's read, 0.25 ms on a save).
+
+  *Done when:* never, as a task; a reading is done when its section is in BASELINE.md.
 
 ## Phase 3: Dead code removal
 
@@ -760,24 +811,35 @@ Each task is a series of small PRs.
     `runtime_defines.h` is `platform/base/engine_defines.h` since 5.1 step 2, and no host file includes
     `runtime_defines.h` any more; `asset_helper.h` is open: `media/audio/sound.h` and `media/video/flic_player.cpp`).
   - Per-folder READMEs (4.5) are two files for the engine, as above.
-- [ ] **5.4 Split the longest functions** (BASELINE.md list), tests first:
-  - `display_speech` (489 lines, nesting 8): text layout, portrait/bubble placement, lip-sync setup,
-    blocking wait loop.
-  - `load_new_room` (408): load data, reset state, run room scripts and events.
-  - `ScriptExecutor::Run` (1,161): the long switch is expected; opcode families into inline
-    handlers, benchmarked before and after against the corpus run.
-  - `GamePlayState::ReadFromSavegame`/`WriteForSavegame` (303/215) and the `RoomObject`,
-    `CharacterExtras`, `ScreenOverlay` serialisers: not split here any more. They become the legacy reader
-    as they are (5.12), and the new save format is written from the field rows (5.9, 5.12).
-  - `engine_init_game_settings` (265), `DialogOptions::Begin/Run`.
+- [ ] **5.4 Flatten the deepest functions** (was "Split the longest functions"; the user, 2026-11-22: a
+  function's length is not debt, and a function is not split into helpers called once; STYLE.md "Functions and
+  control flow"), tests first. The work is in place: early returns, a comment per section, a scoped block for
+  one section's locals; a piece is extracted only when it is reused, needs its own test or ends state shared
+  across a long stretch. The first-party functions nested 6 levels or deeper (`refactor_metrics.py`,
+  2026-11-22):
+  - `display_speech` (548 lines, nesting 8; `Engine/game/world/character.cpp`): 365 lines without a section,
+    97 lines at five levels or deeper, twelve locals alive from top to bottom.
+  - `draw_gui_and_overlays` (153, nesting 6), `UpdateCharacterAnimating` (113, nesting 6).
+  - `TaskManager::RunReadyTasks` and `UpdateTaskState` (`Tools/agsbuild/taskmanager.cpp`; 93 and 80, nesting 6
+    and 7), `bmp_read_RLE4_compressed_image` (`Common/gfx/image_bmp.cpp`; 78, nesting 7).
+  - The two in `Plugins/agspalrender` (`Raycast_Render`, `DrawStars`, nesting 8) wait for 7.2, which decides
+    whether the plugin stays.
 
-  *Done when:* functions over 200 lines 19 → ≤ 3 (interpreter loop a documented exception);
-  nesting ≥ 6: 10 → 0.
+  Left as they are: `ScriptExecutor::Run` (1,143 lines, a flat switch with one case per opcode; no handlers
+  per opcode family, which would be a risk on the hottest path for no gain in reading), `load_new_room` (397,
+  nesting 5), `DialogOptionsState::Begin` and `Run`, and the legacy save readers (5.12).
+
+  *Done when:* nesting ≥ 6 in first-party code outside `Plugins/`: 6 → 0. The count of long functions is
+  printed by the metrics script as information and is no target.
 - [ ] **5.5 Confine Allegro** (`libsrc/allegro`, ≈15k lines of C, needed only as pixel buffer and
   blitter). `Common/gfx/allegrobitmap.*` and `Common/gfx/blender.*` become the only includers of
   `allegro.h` (38 today); then decide on an own `Bitmap` backend. Guarded by 1.3's
   `bitmapdata_test`, `paletteop_test` and software-renderer screenshots.
-  *Done when:* `allegro.h includes` ≤ 3.
+  *With it* (D9; the user, 2026-11-22): the software renderer's blended pixel paths call Allegro's blender
+  through a function pointer per pixel (`Common/gfx/allegrobitmap.cpp`, the single-pixel path read; the blit
+  and sprite loops not yet). Profile the auto-test game and the corpus game on the software renderer first;
+  loops per span replace the per-pixel call only where the profile shows the cost.
+  *Done when:* `allegro.h includes` ≤ 3 (42 on 2026-11-22: it went up from 38).
 - [ ] **5.6 Error handling.** The 179 `quit("...")` calls in subsystems become `HError` returns
   propagated to the main loop, starting with file and asset loading.
 - [ ] **5.7 C leftovers.** Fixed `char[N]` buffers (123) and `sprintf`/`strcpy`/`strcat` (63) → `String`;
@@ -996,9 +1058,59 @@ Each task is a series of small PRs.
      records (with `RoomState`'s table, 5.9 step 5); the GUI's after 5.1a step 5. The writers of the blocks
      that stay bytes (pool, RTTI, script data, plugin data, bitmaps) leave `savegame_components.cpp`, which
      then only reads.
+  5. **The legacy reader deleted** (D8; the user, 2026-11-22). After step 4. The readers of the blocks that stay
+     bytes (pool, RTTI, script data, plugin data, bitmaps) move beside their writers; a block that is still
+     carried then (the GUI's, until 5.1a step 5) keeps its one reader and writer the same way. Deleted: the
+     branch for upstream's signature (`SavegameSource::LegacySignature`, `format.IsLegacy`) and what only it
+     reaches: the component readers of the converted blocks, the structs' `ReadFromSavegame` methods that no
+     block calls, the prescan of the old format, the steps of `UpgradeRestoredGame` and the part of
+     `KeepAcrossRestore` for a legacy save; the test `LegacySave.*` with `Engine/test/data/legacy_save/`, the
+     `compat_restore_*` cases of the released 4.0 engines and of the fork's last old-format engine with their
+     fixtures. A file with upstream's signature is refused with a message of its own ("made by another engine
+     or by an earlier version of this one"), tested. The local cases of the fork's own earlier revisions
+     (`.compare/save-revisions`) stay. `[delete]` commits, then one behaviour commit for the refusal.
+     *Done when:* no code reads past upstream's signature; `savegame_components.cpp` is gone;
+     `refactor_metrics.py` shows the `Savegame` methods of `Common/` at 0 or at the GUI's alone.
+  6. **The codec parses from a buffer** (D9): a block is read into memory once and its numbers are taken from
+     the buffer, where step 1's codec makes a virtual `Stream` call per byte. Read time and write time of the
+     corpus save before and after, when the user asks for a reading (2.11).
 
-  *Done when:* the engine writes the new format only; the `compat_restore` fixtures and one written by the last
-  engine with the old format load; save size and time on the corpus game are recorded against today's.
+  *Done when:* the engine writes and reads the fork's format only; save size and time on the corpus game are
+  recorded against the old format's (steps 1 and 2).
+- [ ] **5.13 The save readers hardened** (the review of 2026-11-22). After 5.12 step 5, which leaves one
+  format and closes the defects of the legacy reader with it (the unchecked counts of
+  `RoomStatus::ReadFromSavegame`, upstream's misread GUI saves of 3.4-3). A restore's error means that the
+  game goes on, so a save is input to be checked while it is read, not after the exchange:
+  1. *The known defects,* each a behaviour commit with its test; the list is checked again against the code
+     that step 4 and step 5 leave: the eleven readers of the static script objects that trust a saved index;
+     a restored room object whose saved view, loop, frame or sprite the game no longer has, read past a list
+     in four places; `Game.SetAudioTypeVolume`'s unchecked `change_type`; `AGSDeSerializer` ending the engine
+     on an unknown type.
+  2. *A fuzz target* for `ReadSaveIntoGame` (libFuzzer with ASan and UBSan in the WSL distro, on demand like
+     the `sanitizers` stage; the seeds are the saves of `restore_flow` and of the unit tests). A restore reads
+     into a game aside and refuses without touching the running one, so the target needs a started game and
+     no engine loop.
+
+  *Done when:* each listed defect has a test that fails without its fix; the fuzz target runs for an agreed
+  time without a finding, and what it found is fixed or listed.
+- [ ] **5.14 A test that guards `Game::ExchangeContents`** (the review of 2026-11-22). The
+  `static_assert` on `sizeof(Game)` misses a member that lands in padding and exists in one build only. A
+  test alters every member of one game (the field tables' `AlterFields` where a member has one, by hand for
+  the rest), exchanges with a second game and compares both ways; the assert stays as the first, cheaper
+  notice. *Done when:* a member left out of `ExchangeContents` in a scratch build fails the test.
+- [ ] **5.15 The script VM: bytecode decoded at load** (D9; the review of 2026-11-22;
+  `docs/performance/script-vm-stack-walk.md`). After 5.12 and 5.1a step 5. Today every instruction builds up
+  to three 32-byte `RuntimeScriptValue` arguments, applies its fixups at run time (`FixupArgument`) and reads
+  or writes memory through two type switches; `SCMD_LOADSPOFFS` walks the stack. The script is decoded once
+  when it is loaded: fixups resolved, the byte offsets of locals rewritten as entry indexes, the kinds of the
+  operands known. The bytecode on disk and the compiler do not change (C3). Design first, with the user:
+  what the decoded form is, and what a plugin or the debugger sees of the old one. Safety net: the script VM
+  tests, the auto-test game and the corpus run; the unreachable `kScValStaticArray` branches (open item of
+  3.5) go in the same work. Measured before and after with the benchmark of the document above and an
+  instruction count of the auto-test game, MSVC and GCC: this is a step meant to be faster, so its numbers
+  are part of its definition, whatever D10 says of the others.
+  *Done when:* the design is agreed; the VM's time per instruction on the benchmark and the two games is
+  recorded before and after; every test and both games pass.
 
 ## Phase 6: Editor
 
@@ -1242,8 +1354,8 @@ and without fork-only features, built in the worktree `E:\Projects\ags\ags4-upst
 | layering baseline includes (5.1 step 2) | 143 (2026-11-15) | | | | 94 (2026-11-15, step 2 done; the target was ≤ 110); 92 since 5.1 step 3 |
 | `Savegame` methods in `Common/` (5.8) | 14 files | | | | 0 (8 since 5.8 step 1, 2026-11-15: the `Common/gui` classes, until 5.1a step 5) |
 | compile time, total and median per file (2.10) | MSVC 1676 to 1731 s, 2.6 to 2.7 s; GCC 1585 to 1604 s, 2.4 s (2026-11-15, two readings each) | | | | not higher; after 5.1 step 3 (2026-11-16, MSVC, idle machine): 1754 to 1773 s, 2.68 to 2.76 s, against 1717 to 1728 s and 2.57 to 2.61 s before it the same night: +2.4% and +5%, accepted; the reference for 5.1a and 2.10b; after 5.1a step 1 (2026-11-16, a run of its own: 1659 to 1688 s before, 1653 to 1703 s after, median 2.58 to 2.59 against 2.56 to 2.63 s): unchanged within the noise |
-| functions > 200 lines | 19 | | | | ≤ 3 |
-| nesting depth ≥ 6 | 10 | | | | 0 |
+| functions > 200 lines | 19 | | | | no target (2026-11-22: length is not debt; 14 now) |
+| nesting depth ≥ 6 | 10 | | | | 0 outside `Plugins/` (2026-11-22: 8, of which 2 in `Plugins/agspalrender`) |
 | script API wrappers (Sc_*) | 1,598 | | | | 0 |
 | allegro.h includes | 38 | | | | ≤ 3 |
 | Engine C++ test files | 3 | ≥ 15 (P1) | | | |
