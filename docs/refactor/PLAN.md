@@ -94,21 +94,20 @@ Recorded 2026-10-31.
 ## Next up
 
 Kept current as tasks land. Model and effort are recommendations for an AI session. Done: phases
-0–2, 3.1, 3.3, 3.4-1, 3.4-2, 3.4-3, 3.4-4, 3.5, 3.7, 4.1, 5.1 steps 1 to 3 (2026-11-16), 5.1a steps 1 to 4a (2026-11-17), 5.8 step 1 (2026-11-15), 5.9 step 1 (2026-11-16), 5.11 (steps 1 and 2 2026-11-17, step 3 2026-11-18), 5.12 steps 1 (2026-11-18), 2 and 3 (2026-11-21), 4 and 5 (2026-11-22, with 5.9 step 5's `RoomState`), 6 (2026-11-22), 2.10a (2026-11-15), 2.10b item 2 (2026-11-16), 5.2, 5.3 (2026-11-14), 6.7a (2026-11-15), 6.7d,
+0–2, 3.1, 3.3, 3.4-1, 3.4-2, 3.4-3, 3.4-4, 3.5, 3.7, 4.1, 5.1 steps 1 to 3 (2026-11-16), 5.1a steps 1 to 4a (2026-11-17), 5.8 step 1 (2026-11-15), 5.9 step 1 (2026-11-16), 5.11 (steps 1 and 2 2026-11-17, step 3 2026-11-18), 5.12 steps 1 (2026-11-18), 2 and 3 (2026-11-21), 4 and 5 (2026-11-22, with 5.9 step 5's `RoomState`), 6 (2026-11-22), 5.13 step 1 (2026-11-22), 2.10a (2026-11-15), 2.10b item 2 (2026-11-16), 5.2, 5.3 (2026-11-14), 6.7a (2026-11-15), 6.7d,
 6.9, 7.1 (but 7.1n) (LOG.md); 3.2 with 3.2c
 (CI-confirmed 2026-11-08). The fork does not wait for upstream review (the user, 2026-11-09): a fork-only
 move that would conflict with an open offer is preceded by a tag of the pre-move tree for `port.py`.
 
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
-| 1 | **The bugs found in 4.1, by upstream branch** (the user, 2026-11-12; the list is "4.1's bugs by upstream branch" below): all fixed in the fork (2026-11-12, `d90b789ab`..`98a7dae87`, `4c07f1e11`; lip-sync and the push button still want a run in a game); ported to `master-41-fixes` and `ags4-41-fixes`, trial merge of the first into the second on `ags4-41-mergecheck` (`docs/UPSTREAM.md`, worktrees `../ags-up-master`, `../ags-up-ags4`; the trial merge's worktree is gone, its branch stays); double-checked, fixed, rebased and pushed to `origin` 2026-11-13 (`53a55451d` on `upstream/master` `fc4c47a7f`, `9d32c9654`; what the check found is in `docs/UPSTREAM.md`); left: open the two PRs (texts in `.compare/pr-description.md` of each worktree), the trial merge is from the first version and not redone, and the fork's reader still gives `RunGameLoopsWhileDialogOptionsDisplayed` true for an absent element where `Settings.FromXml` gives false (no effect on 4.0 projects) | 4.1 is done; the PRs were waiting for it | Fable 5.1, `high` for the review; the user opens the PRs |
-| 2 | **5.1a step 5 parts 1, 2 and 2b: the run before a push.** Committed 2026-11-22 (`bcec2825f`..`a96059141`, not pushed; LOG.md "5.1a step 5 parts 1 and 2") after `prepush.py --auto --quick`: the GUI classes' data as records, the save's "GUI" block as records (revision 4; 5.12 has nothing left), the property values in each `XDef`. Left: `prepush.py --auto` once with `libcxx` and `linux` (WSL, when the user says), then the push | No GCC has compiled the five commits | Fable 5.2 or Opus 5.5 |
-| 2b | **5.13 the save readers hardened**: the known defects on a saved index or count, each with its test, then a fuzz target for `ReadSaveIntoGame`; **5.14** a test that guards `ExchangeContents` | After step 5 the reader is one format: the list of defects is shorter and the fuzzer has one entry point | Opus 5.5, `high` |
+| 2 | **5.1a step 5 parts 1, 2 and 2b: the run before a push.** Committed 2026-11-22 (`bcec2825f`..`a96059141`, not pushed; LOG.md "5.1a step 5 parts 1 and 2") after `prepush.py --auto --quick`: the GUI classes' data as records, the save's "GUI" block as records (revision 4; 5.12 has nothing left), the property values in each `XDef`. `prepush.py --auto` passed 2026-11-22 (with 5.13 step 1's work; `linux` after `74296f2bc`, a test constant that GCC did not link; LOG.md "5.13 step 1"). Left: the push of the 11 local commits (with 5.13 step 1's), then one CI run, when the user says | The commits are verified locally with every compiler `prepush.py` has; CI's builder image, macOS and Android have not seen them | the user |
+| 2b | **5.13 the save readers hardened**: step 1, the known defects, done 2026-11-22 (`3e299f568`..`df9840a69`, four behaviour commits, not pushed; LOG.md "5.13 step 1"). Left: the restored character's views (found by step 1), then step 2, a fuzz target for `ReadSaveIntoGame` (libFuzzer in WSL: the user agrees the run's length); **5.14** a test that guards `ExchangeContents` | After step 5 the reader is one format: the list of defects is shorter and the fuzzer has one entry point | Opus 5.5, `high` |
 | 2c | **0.8 the docs trimmed**: `AGENTS.md` back to rules, the open items below into a file of their own, the sizes this plan claims corrected | `AGENTS.md` is 40 KB in every session and this section is 160 lines; after rows 2 to 2b have written their part | Sonnet 5.5, `medium`; Fable 5.2 reviews what leaves `AGENTS.md` |
 | 3 | **5.1a step 5 ends with row 2** (the user, 2026-11-22): part 3 is not built. The GUI classes stay in `Common/gui` with their records, `GameDef`'s lists hold them and the engine plays on copies, the hosts keep defining the link-time hooks. Moving the classes to the engine and drawing through functions over the records would add about 25 types and 600 to 1,000 lines for no function (an estimate; RUNTIME-SPLIT.md 2). Whether the hooks become one host interface is decided when 6.7c is written, which can also define them itself as `AGS.Native` does | The redesign of the engine closes here; next is 5.15 | none |
 | 4 | **Steps of phase 5 for subagents, in any order:** 5.9 steps 2 to 4 (step 3, the script properties bound from the member, is a converter script and an object comparison); 5.10 (the logic a character and an object share: tests that pin each type first, each difference removed is a behaviour commit the user decides); 5.8 step 2 (the game file's missing writers into Common) | Each is specified in its section and independent of 5.11 and 5.12 | Sonnet 5.5 or Opus 5.5 subagents, in batches built once per batch; Fable 5.2 `high` supervises |
 | 5 | **4.5 + 3.6 on what had no comment pass** (770 first-party files, ~280k lines): batch 8 done (2026-11-13, LOG.md: `game`, `gamestate`, `room`, `dialog`, `savegame`, `game_init`, `script`, `guimain`, `engine`); next, the untouched files most-churned first (a ranking by commits since 2024, the batch-6 stray-rename files among them), then the D3D/OpenGL drivers with the `emscripten` and `linux` stages, and the compiler (7,440-line parser: its own plan, by function groups). Brief `.compare/briefs/brief-45-fileset.md` (agents never run `prepush.py`; the supervisor runs it once on the combined branch) | The files have their final paths since 5.3 (map: `docs/refactor/moves-5.3.tsv`; the brief's file lists use the old ones), and a comment pass is cheaper before 5.1 and 5.2 step 2 edit them again | Sonnet 5.5, `medium`, parallel subagents; the parser plan Fable 5.1 |
-| 6 | **Upstream, when convenient:** U.8 (the 1.5b-2 fixes; `String(ptr, length)` separately if at all; 1.5b-4 leaks only if the user confirms); under review: U.3 (#3188, #3189; #3187 merged), U.4 (#3185), U.6 (#3192) | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
+| 6 | **Upstream, when convenient:** the PR of `ags4-41-fixes` (the 4.1 bugs of AGS 4 features; rebased and checked 2026-11-22, `docs/UPSTREAM.md`; the user opens it); U.8 (the 1.5b-2 fixes; `String(ptr, length)` separately if at all; 1.5b-4 leaks only if the user confirms); under review: U.3 (#3188, #3189; #3187 merged), U.4 (#3185), U.6 (#3192) | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
 
 Decided with the review of 2026-11-22 (the user):
 - **Now, by the user:** the 21 local commits of 5.11 and 5.12 steps 1 to 3 are pushed and one full CI run is
@@ -200,7 +199,7 @@ Open items from finished tasks (details in LOG.md "Open items"):
   invalid value or an unknown element under `UnknownElements::Fail` goes unreported there.
 - 1.2: the `DataUtil::GameSettings` scalars start at `Settings.cs`'s defaults (`1bfcbfbb6`, `GameFPS` 60 in
   `5edb9f059`); upstream `ags4` (#3187, merged 2026-11-12) has the wrong `EXPECT_FALSE(s.PixelPerfect)` (should be
-  `EXPECT_TRUE`) in `AGFReaderBlocks.GameSettingsDefaults`: fixed by the `ags4` PR of task 1.
+  `EXPECT_TRUE`) in `AGFReaderBlocks.GameSettingsDefaults`: fixed by the `ags4` PR (`ags4-41-fixes`).
 - The editor writes the last-opened room's colours into the game palette (2026-11-12, LOG.md 7.1f): `RoomsComponent.
   CopyGamePalette` copies the `PaletteEntry` references (a class), so `CopyToAGSBackgroundPalette` sets the game's
   Background slots, and a save puts them in `Game.agf`; an 8-bit game's `game28.dta` then depends on the room opened
@@ -225,7 +224,12 @@ Open items from finished tasks (details in LOG.md "Open items"):
   (`RunEventInModules`' last parameter, the write-only `SPRCACHEFLAG_LOCKED` and `DebugManager::_freeGroupID`).
 - **4.1's bugs by upstream branch** (checked 2026-11-12 by reading each function on `upstream/master` and
   `upstream/ags4`; details in LOG.md "4.1 + 4.5 + 3.6 per file"). A bug on both goes to `master` (upstream merges it up);
-  one in an AGS 4 feature to `ags4`. The fork's commits use the fork's names: a port renames back.
+  one in an AGS 4 feature to `ags4`. The fork's commits use the fork's names: a port renames back. Upstream:
+  `master`'s went in as #3212 (merged 2026-11-15, without the push button, which waits for a refactor of
+  `checkcontrols()`); `ags4`'s are on `ags4-41-fixes`, rebased 2026-11-22, PR not opened (`docs/UPSTREAM.md`). Still
+  open in the fork: lip-sync and the push button want a run in a game, and the reader gives
+  `RunGameLoopsWhileDialogOptionsDisplayed` true for an absent element where `Settings.FromXml` gives false (no
+  effect on 4.0 projects).
   - `master`, fixed in the fork: `is_pos_in_sprite` with a zero size (`df791c714`), `File.ReadRawChar` (`f04c500e3`),
     `DynamicSprite.Tint` / `Width`, `Height`, `ColorDepth` / `GetDrawingSurface` on a deleted sprite (`9ce810048`,
     `2b1389a2e`, `964ffb429`), `DisplayTopBar`'s time and font (`ea271ea5d`, `0becab61f`),
@@ -248,7 +252,7 @@ Open items from finished tasks (details in LOG.md "Open items"):
   - Fork only, all fixed: the editor's palette leak and `agfreader` without `<Settings>` (2026-11-12, below), Ctrl+D's
     "trnsp" and the Opacity range checks (`603365067`, `c81711ba6`, `e903548c7`).
 - Bugs found by the comment pass (task 3; LOG.md "Batch 8"), open in the fork, all on upstream `master` and `ags4` too
-  (so for the `master` PR of task 1, or one after it; the user decides): the viewport/camera renumbering in
+  (so for a `master` PR after #3212; the user decides): the viewport/camera renumbering in
   `DeleteRoomViewport`/`DeleteRoomCamera` (`[index]` for `[i]`), `Game.SetAudioTypeVolume`'s unchecked `change_type`
   (out-of-bounds read), the dialog options' text-input key running the key-press handler instead of
   `dialog_options_text_input`, `get_room_bg_surface` never finding background 0, `MakeSaveGameDir`'s empty "remapped
@@ -1128,7 +1132,10 @@ Each task is a series of small PRs.
      that step 4 and step 5 leave: the eleven readers of the static script objects that trust a saved index;
      a restored room object whose saved view, loop, frame or sprite the game no longer has, read past a list
      in four places; `Game.SetAudioTypeVolume`'s unchecked `change_type`; `AGSDeSerializer` ending the engine
-     on an unknown type.
+     on an unknown type. **Done 2026-11-22** (`3e299f568`..`df9840a69`; LOG.md "5.13 step 1"): the four, the pool's
+     negative entry size and the base-type control reader with them, five tests that fail without the fixes; an
+     index outside the game's lists registers nothing (the script reads null), the inventory's dummy item
+     included. Found for step 2: a restored character's views are not checked, a pool entry's size has no bound.
   2. *A fuzz target* for `ReadSaveIntoGame` (libFuzzer with ASan and UBSan in the WSL distro, on demand like
      the `sanitizers` stage; the seeds are the saves of `restore_flow` and of the unit tests). A restore reads
      into a game aside and refuses without touching the running one, so the target needs a started game and

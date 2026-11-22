@@ -3609,6 +3609,70 @@ main tree, each building one program in `.tidy/dev`.
   by `MaxValue - MinValue`, which may be 0 (reported by an agent, not checked). The old `refs/wip/51a2` to `51a5` snapshots of committed
   steps are still in the repository.
 
+### 5.13 step 1: the known defects of the save readers
+
+*Definition:* PLAN.md 5.13 step 1 ("Next up" row 2b): the defects known in the readers on a saved index or count,
+each a behaviour commit with a test that fails without its fix, the list checked again against the code that 5.12
+steps 4 and 5 left.
+
+**Status (2026-11-22): done**, `3e299f568`..`df9840a69` (four commits, not pushed; the GCC fix of a 5.1a test
+is `74296f2bc`). Opus 5.5 `high`, in the main tree,
+one program built in `.tidy/dev` per batch.
+
+- **The list checked again:** the four items of the plan are all still there; the managed pool's reader turned a
+  negative entry size into a `size_t` near `SIZE_MAX` and resized its buffer to it (a `std::length_error`, which
+  ended the engine), so `AGSDeSerializer`'s own check of a negative size could not be reached; the base-type GUI
+  control reader (`UnserializeGUIControl`) had the same unchecked indexes as the eleven. The legacy reader's
+  defects closed with it in 5.12 step 5.
+- **An unknown type or a negative size refuses the pool's read** (`ICCObjectCollectionReader::Unserialize`
+  returns `bool`, the reason goes to `cc_error`; `ManagedObjectPool::ReadFromDisk` refuses a negative size before
+  it allocates): the restore fails with "Managed pool deserialization failed: unknown object type '...'" and the
+  game goes on, where the engine ended (`quitprintf`). Such a type is one of a plugin that is not loaded. Tests
+  `ManagedPool.UnknownObjectTypeRefusesTheRead`, `NegativeEntrySizeRefusesTheRead`.
+- **A static object outside the game's lists registers nothing** (`RegisterRestoredStaticObject`,
+  `script/dynobj/dynobj_manager.h`, for the characters, inventory items, dialogs, GUIs, audio clips and the
+  room's objects, hotspots, regions, walkable areas and walk-behinds; the audio channels and the GUI controls
+  check their own, `CCGUIControl::RegisterRestored` for both control readers): the script's pointers to it read
+  as null, where the readers wrote the game's handle lists and registered an address past the game's lists.
+  Such an index is not always damage: a save that left a component out, or a longer list that the restore
+  allowed (`kSaveRestore_AllowMismatchExtra`), holds the handles of objects the game no longer has, so it is
+  not refused. **A change for the inventory:** an item outside the list was registered at a static dummy item
+  (upstream's way, for saves of old versions), which a script could pass to the item functions as an item with id
+  -1, which they index with; it reads as null now, as every other static object. Test `ManagedPool.StaticObjectOutsideTheGamesListsRegistersNothing` (an
+  index of 5000 and of -1 for every type, both control readers).
+- **A restored room object whose view, loop or frame the game's views lack** shows its sprite without a view or
+  an animation, as a new object, and **one whose sprite the game lacks** shows sprite 0, as the drawing does for
+  a missing sprite (`FinishRestoredRoomObject`, which takes the game now; "Views" and "Dynamic Sprites" are read
+  before the room blocks). The engine indexed with them in `GetObjectIDAtRoom`, `construct_object_gfx`,
+  `RoomObject::UpdateCyclingView` and `update_object_scale` (`SpriteInfos[Sprite]`, and
+  `RoomObject::get_width`/`get_height`). Test `ObjectFrameOffset.RestoredFrameOrSpriteThatTheGameLacksIsANewObjects`.
+  Ten tests that alter every saved field gave objects a view 65534 and sprites that their game lacked: their games
+  have such views and sprites now (`GameWithTheObjectsContent` in `room_state_test.cpp`, `ShowWhatTheGameHas`
+  in `RoomSaveBlocks`).
+- **`Game.SetAudioTypeVolume` with a change type that is none of the three** warns and changes nothing, where its
+  log line read the type's name from before or past an array of three (an access violation in the MSVC build).
+  Test `GameEntities.AudioTypeVolumeWithAnUnknownChangeTypeChangesNothing`.
+- **Each test fails without its fix:** the five, built with the engine sources stashed and the tests kept, all
+  failed (three of them with an access violation); with the fixes `ctest` in `.tidy/dev` passed 1459 of 1459.
+- **Verified:** `prepush.py --auto --quick`, twice: the first stopped at the checks (one line not formatted,
+  nine clang-tidy names on changed lines: the reader's parameters, the helper first named
+  `ccRegisterUnserializedStaticObject`, a local and a test constant), the rerun passed `format`, `tidy`, `build`
+  with `ctest`, `headers`, `emscripten`, `msbuild` (Tools, the editor, its NUnit tests); `helpers` and `layers`
+  passed in the first. Then the whole `prepush.py --auto` on the unpushed commits of 5.1a step 5 and this work
+  (2026-11-22): every stage passed but `linux`, whose GCC did not link `engine_full_test`:
+  `SavedGuiBlock::kListCount` (`game_entities_test.cpp`, from 5.1a step 5 part 2) was an in-class `static const`
+  that `EXPECT_EQ` binds by reference, with no definition (MSVC accepts it); made `static constexpr`, the rerun of
+  `linux` passed (1456 tests).
+- **Not verified:** GCC and Clang (`libcxx`, `linux`), the auto-test game, a corpus game's restore; no
+  performance reading (no hot path: the readers run once per restore).
+- **Found and not fixed (for step 2 or later):** a restored character's `View`, `Loop` and `Frame` and its five
+  views (`NormalView`, `SpeechView`, `IdleView`, `ThinkView`, `BlinkView`) are not checked against the game's
+  views (the engine indexes `game.Views` with a character's view in about 50 places): the same defect as the room
+  object's, left because the right value for each of the five is a question of its own (the definition's, or
+  none); a pool entry's size has no upper bound but the stream's (a damaged save can make the reader allocate up
+  to 2 GB before the truncation check refuses it); two entries with one handle register twice; a plugin's reader
+  that registers nothing leaves the handle unregistered with a log line.
+
 ### 5.8 step 1: Common's save code into the engine
 
 *Definition:* PLAN.md 5.8 step 1: the `...Savegame` methods of six `Common/game` files go to
