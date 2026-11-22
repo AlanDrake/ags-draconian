@@ -3673,6 +3673,36 @@ one program built in `.tidy/dev` per batch.
   to 2 GB before the truncation check refuses it); two entries with one handle register twice; a plugin's reader
   that registers nothing leaves the handle unregistered with a log line.
 
+### 5.13 the restored character's numbers
+
+*Definition:* PLAN.md 5.13 ("Next up" row 2b), the item found by step 1: a restored character's views checked
+against the game's, as the room object's are; what each of the five becomes was the user's choice.
+
+**Status (2026-11-22): done**, one behaviour commit, not pushed. Opus 5.5 `high`, in the main tree.
+
+- **The user's choice (2026-11-22): the definition's.** A view of `NormalView`, `SpeechView`, `IdleView`,
+  `ThinkView` or `BlinkView` that the game's views lack (below -1, or at or past their count) takes the value the
+  game file gives the character, as a new character has it; the other option was -1 (none) for the four optional
+  views. A `View`, `Loop` and `Frame` that the game lacks unlock the character (`SetUnlockedView`) to its normal
+  view at the loop a new character starts in (`SetStartingLoop`, `character.cpp`, now the one rule that
+  `StartGameValues` uses too; it skips a view the game lacks), without an animation. `FinishRestoredCharacter`
+  takes the game and the index; `HasViewFrame` (`savegame_blocks.cpp`) is the check of both readers. "Views",
+  read after "Characters", changes no view's loops or frames, so the game's are known when a character is read.
+- **Found on the way and fixed with it:** `Following` (indexes `game.Characters`) and `ActiveInventory`
+  (`game.InventoryItems`, `ScInvItems`) were saved numbers used as indexes unchecked too; outside the game's lists
+  they are -1 (follows nobody, no active item). They go wrong for a list longer than the game's that the restore
+  allows (`kSaveRestore_AllowMismatchExtra`), or a damaged save.
+- **Test** `SavegameContent.RestoredNumbersThatTheGameLacksAreTheDefinitionsOrNone` (a character whose six views,
+  followed character and active item the game lacks, one whose loop and one whose frame it lacks, one that keeps
+  everything): fails with the reader's change stashed, passes with it. The fixtures of ten tests gave their
+  characters views and an item their games lacked, and no definition list: `SetCounts` (`savegame_components_test.cpp`)
+  and `TestCharacters` (`savegame_test.cpp`) give the game the views and the item and fill `GameDef::Characters`.
+  `ctest` in `.tidy/dev`: 1460 of 1460.
+- **Verified:** `prepush.py --auto --quick` passed `format`, `helpers`, `layers`, `tidy`, `build` with `ctest`,
+  `headers`, `emscripten`, `msbuild` (Tools, the editor, its NUnit tests).
+- **Not verified:** GCC and Clang (`linux`, `libcxx`: `--quick`), the auto-test game, a corpus game's restore; no
+  performance reading (the reader runs once per restore; `SetStartingLoop` once per character at the start).
+
 ### 5.8 step 1: Common's save code into the engine
 
 *Definition:* PLAN.md 5.8 step 1: the `...Savegame` methods of six `Common/game` files go to
