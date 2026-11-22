@@ -187,7 +187,7 @@ void *MotionPath_GetPath(ScriptMotionPath *mpath)
 {
     if (!ValidateMoveList("MotionPath.GetPath", mpath))
         return nullptr;
-    return ScriptStructHelpers::CreateArrayOfPoints(mpath->GetMoveList()->pos).Obj();
+    return ScriptStructHelpers::CreateArrayOfPoints(mpath->GetMoveList()->Path).Obj();
 }
 
 void MotionPath_StepBack(ScriptMotionPath *mpath)

@@ -5018,15 +5018,15 @@ void PutScreenValues(SaveValues &values, Game &game)
     {
         const MoveList &list = game.MoveLists.Lists[i];
         const std::string prefix = "MoveLists[" + std::to_string(i) + "].";
-        PutValue(values, prefix + "Path", list.pos);
-        PutValue(values, prefix + "StageSpeeds", list.permove);
-        PutValue(values, prefix + "StageFlags", list.stageflags);
-        PutValue(values, prefix + "Stage", list.onstage);
-        PutValue(values, prefix + "From", list.from);
-        PutValue(values, prefix + "StageDoneSteps", list.onpart);
-        PutValue(values, prefix + "Done", list.doneflag);
-        PutValue(values, prefix + "RunParams", list.run_params);
-        PutValue(values, prefix + "CurrentPos", list.curpos);
+        PutValue(values, prefix + "Path", list.Path);
+        PutValue(values, prefix + "StageSpeeds", list.StageSpeeds);
+        PutValue(values, prefix + "StageFlags", list.StageFlags);
+        PutValue(values, prefix + "Stage", list.Stage);
+        PutValue(values, prefix + "From", list.StageStart);
+        PutValue(values, prefix + "StageDoneSteps", list.StageSteps);
+        PutValue(values, prefix + "Done", list.Done);
+        PutValue(values, prefix + "RunParams", list.RunParams);
+        PutValue(values, prefix + "CurrentPos", list.CurrentPos);
     }
 }
 

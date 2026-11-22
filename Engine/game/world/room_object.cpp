@@ -108,7 +108,7 @@ void RoomObject::UpdateCyclingView(Game &game, int ref_id)
         for (MoveResult mresult = kMoveResult_Continue;
              ((mresult = do_movelist_move(game, MoveListID, X, Y, mresult == kMoveResult_Continue)) ==
               kMoveResult_NextStage) &&
-             !Math::IsFloatZero(mlist.onpart);)
+             !Math::IsFloatZero(mlist.StageSteps);)
         {
         }
 

@@ -56,45 +56,45 @@ public:
     //   must refactor movelist generation and similar utilities
     //
     // Waypoints, per stage
-    std::vector<Point> pos;
-    // permove contain number of pixels done per a single step
+    std::vector<Point> Path;
+    // StageSpeeds contain number of pixels done per a single step
     // along x and y axes; i.e. this is a movement vector, per path stage
-    std::vector<Pointf> permove;
+    std::vector<Pointf> StageSpeeds;
     // Flags per stage (see MoveListStageFlags)
-    std::vector<uint8_t> stageflags;
-    uint32_t onstage = 0; // current path stage
-    Point from;           // current stage's starting position
+    std::vector<uint8_t> StageFlags;
+    uint32_t Stage = 0; // current path stage
+    Point StageStart;   // current stage's starting position
     // Steps made during current stage;
-    // distance passed is calculated as permove[onstage] * onpart;
+    // distance passed is calculated as StageSpeeds[Stage] * StageSteps;
     // made a fractional value to let recalculate movelist dynamically
-    float onpart = 0.f;
-    uint8_t doneflag = 0u;
-    RunPathParams run_params;
-    Point curpos; // current would-be position of a moving object
+    float StageSteps = 0.f;
+    uint8_t Done = 0u;
+    RunPathParams RunParams;
+    Point CurrentPos; // current would-be position of a moving object
 
-    bool IsEmpty() const { return pos.empty(); }
-    const RunPathParams &GetRunParams() const { return run_params; }
-    uint32_t GetNumStages() const { return static_cast<uint32_t>(pos.size()); }
-    uint32_t GetStage() const { return onstage; }
-    float GetStageDoneSteps() const { return onpart; }
+    bool IsEmpty() const { return Path.empty(); }
+    const RunPathParams &GetRunParams() const { return RunParams; }
+    uint32_t GetNumStages() const { return static_cast<uint32_t>(Path.size()); }
+    uint32_t GetStage() const { return Stage; }
+    float GetStageDoneSteps() const { return StageSteps; }
     float GetStageProgress() const;
-    const Point &GetFirstPos() const { return pos.front(); }
-    const Point &GetLastPos() const { return pos.back(); }
-    int GetCurrentStageFlags() const { return onstage < stageflags.size() ? stageflags[onstage] : 0; }
+    const Point &GetFirstPos() const { return Path.front(); }
+    const Point &GetLastPos() const { return Path.back(); }
+    int GetCurrentStageFlags() const { return Stage < StageFlags.size() ? StageFlags[Stage] : 0; }
     bool IsStageDirect() const { return (GetCurrentStageFlags() & kMoveStage_Direct) != 0; }
-    const std::vector<Point> &GetPath() const { return pos; }
+    const std::vector<Point> &GetPath() const { return Path; }
     Point GetStagePos(uint32_t index) const
     {
-        assert(index < pos.size());
-        return index < pos.size() ? pos[index] : Point();
+        assert(index < Path.size());
+        return index < Path.size() ? Path[index] : Point();
     }
     Pointf GetStageSpeed(uint32_t index) const
     {
-        assert(index < permove.size());
-        return index < permove.size() ? permove[index] : Pointf();
+        assert(index < StageSpeeds.size());
+        return index < StageSpeeds.size() ? StageSpeeds[index] : Pointf();
     }
-    const Point &GetCurrentPos() const { return curpos; }
-    const Pointf &GetCurrentSpeed() const { return permove[onstage]; }
+    const Point &GetCurrentPos() const { return CurrentPos; }
+    const Pointf &GetCurrentSpeed() const { return StageSpeeds[Stage]; }
 
     // Gets a movelist's step length, in coordinate units
     // (normally the coord unit is a game pixel)
@@ -105,7 +105,7 @@ public:
     // Sets a step progress to this fraction of a coordinate unit
     void SetPixelUnitFraction(float frac);
 
-    bool IsDone() const { return doneflag != 0; }
+    bool IsDone() const { return Done != 0; }
     // Reset MoveList to the beginning, account for RunPathParams
     void ResetToBegin();
     // Reset MoveList to the path's end, account for RunPathParams

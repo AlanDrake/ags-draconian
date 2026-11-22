@@ -3090,10 +3090,10 @@ int doNextCharMoveStep(Game &game, Character *ch)
         // If there's no move remainder, or if character started to turn,
         // then force reset stage progress to zero (eliminate any unused remainder)
         // and break out.
-        if (Math::IsFloatZero(mlist.onpart) || ch->IsTurning())
+        if (Math::IsFloatZero(mlist.StageSteps) || ch->IsTurning())
         {
             // cancel any walk progress transition since the previous stage
-            mlist.onpart = 0.f;
+            mlist.StageSteps = 0.f;
             break;
         }
     }
