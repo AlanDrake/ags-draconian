@@ -204,7 +204,8 @@ through `game.Def()` (a function that reads it more than once, or once inside a 
   translation; the palette's copy is `SetStartingPalette`, called there for the engine's game). The values that
   the translation in use gives a game are written by `ApplyTranslation(Game &)` (`translation.cpp`), which
   `init_translation` calls for the running game and `StartGame` for a new one. The GUI
-  lists are among them: copies of the same classes as the definition's (`GUIDef` records are 5.1a step 5), linked
+  lists are among them: copies of the same classes as the definition's (the classes hold their data as records,
+  below, and stay in `Common/gui`: the user, 2026-11-22, no separate definition type for the GUI), linked
   to their controls by `StartGameEntities`. The engine writes no member of `GameDef` after load:
   `Def()` is `const`, and only `load_game_file`, `preload_game_data` and `unload_game` (and the tests, which play
   the loader) call `Game::MutableDef()`; `Script/check_layers.py` (`CALL_RULES`) fails on a call anywhere else.
@@ -240,8 +241,7 @@ through `game.Def()` (a function that reads it more than once, or once inside a 
   `EngineServices`, never of `Game` (`RoomChangeCount`, `GameRestoredCount`, `Screen.IsFadedOut`,
   `Screen.InRoomTransition`, `Screen.SavedViewportBitmap`, `GammaAdjustment`, `EventClaimed`; upstream's
   `play.room_changes`, `play.screen_is_faded_out`, `eventClaimed`...); game state that a save should hold and
-  does not yet is copied from the running game by `KeepAcrossRestore` (same file; today the buttons' image
-  offsets, until the GUI block is records; two options are the
+  does not yet is copied from the running game by `KeepAcrossRestore` (same file; nothing today; two options are the
   running game's on purpose, whatever the save: `OPT_SAVECOMPONENTSIGNORE`, `OPT_AUTOTRANSPARSERSAID`); everything
   else has a new game's value in the restored game. **A restart** (`RestartGame()`): the restart point's save
   restored if there is one, otherwise `RestartGameFromDefinition` (same file): a new game started aside, the
@@ -259,11 +259,11 @@ through `game.Def()` (a function that reads it more than once, or once inside a 
   there is no legacy reader, no `ReadFromSavegame` method and no version per component any more.
   The signature `AGS Draconian saved game`, **one revision number for the whole save** (`SaveRevision`,
   `savegame.h`: a plain counter, no version per block or field; the engine reads from
-  `kSaveRev_LowestSupported`, 3, on), then blocks
+  `kSaveRev_LowestSupported`, 4, on), then blocks
   (`Engine/game/save/savegame_blocks.cpp`, which writes and reads every one) with the names, order and
-  `SaveCmpSelection` flags of upstream's components. Thirteen blocks are **records written from the field
-  tables** (Game Info, Game State, Audio, Characters, Inventory Items, Dialogs, Mouse Cursors, Views, and since
-  revision 3 Room States, Loaded Room State, Move Lists, Overlays, AnimatedOverlays): a block holds the names and shapes of its record
+  `SaveCmpSelection` flags of upstream's components. Fourteen blocks are **records written from the field
+  tables** (Game Info, Game State, Audio, Characters, Inventory Items, Dialogs, Mouse Cursors, Views, since
+  revision 3 Room States, Loaded Room State, Move Lists, Overlays, AnimatedOverlays, since revision 4 GUI): a block holds the names and shapes of its record
   types' `Saved` fields once (`RecordSchema`, `Common/util/field_record.h`), then the values; the reader matches
   names, so a field the save lacks keeps the new game's value and one the engine dropped is read past. What a
   `Game`, a `Room`, a camera, a viewport or an audio channel holds outside a table goes through a small struct
@@ -291,10 +291,17 @@ through `game.Def()` (a function that reads it more than once, or once inside a 
   Room 5 Objects: #2 is ..."); a room file that cannot be read is a warning; a prescan reads no room file. A
   new game has no room state, overlay or move list, so these blocks write every object, and a saved number
   that no count bounds (an overlay's ID, the move lists' length) is capped by the reader (`kMaxSavedSlots`).
+  **The "GUI" block** (5.1a step 5 part 2, 2026-11-22) holds seven entity lists (the GUIs, then the buttons,
+  labels, inventory windows, sliders, text boxes and list boxes): the heads of all seven first (a list's length, for
+  the GUIs each one's control count, which `RestoredSaveInfo.GUIControlCount` gives a script, and the script names,
+  checked as the characters'), then one schema, then each list's objects that differ from a new game's, then the
+  button animations (`AnimatingGUIButton`, every one). A GUI class's record types are stated once
+  (`GUIButtonRecords`...); after an object is read, the reader checks the saved numbers that the engine indexes
+  with (`FinishRestoredGuiObject`) and the class computes its `Derived` fields again (`UpdateDerivedValues()`,
+  one virtual per level).
   The other blocks are **bytes**, each with its writer and reader side by side in the same file: what rows
-  cannot describe (Dynamic Sprites, Dynamic Surfaces, Script Modules, Managed Pool, RTTI, Plugin Data), and the
-  "GUI" block, which is the save methods of `Common/gui`'s classes and of `AnimatingGUIButton` until it becomes
-  records (5.1a step 5): it gains no field until then. **Adding a saved field** is adding its row, taking
+  cannot describe (Dynamic Sprites, Dynamic Surfaces, Script Modules, Managed Pool, RTTI, Plugin Data).
+  **Adding a saved field** is adding its row, taking
   `kSaveRev_Current` up by one and regenerating `Engine/test/data/save_schema.txt` (the test
   `SaveSchema.MatchesTheSnapshot` fails until then and prints the command); no reader code, no version check.
   A change of meaning under an unchanged name is a step in `UpgradeRestoredGame` (`savegame.cpp`); a change of
@@ -305,7 +312,7 @@ through `game.Def()` (a function that reads it more than once, or once inside a 
   revision goes up a whole save of the outgoing one is written by the unchanged engine on the 4.0.0.30
   fixture game and kept **on the developer's machine, never in the repository** (the user, 2026-11-21): the
   git-ignored `.compare/save-revisions/<name>/agssave.001`, for which `Engine/CMakeLists.txt` adds a
-  `compat_restore_local-<name>` case when the build is configured (none today: revisions 1 and 2 are not read).
+  `compat_restore_local-<name>` case when the build is configured (none today: revisions 1 to 3 are not read).
   CI has none. The whole format's guards: `RoomSaveBlocks.WholeGameComesBackTheSameThroughTheBlocks` (every
   saved field of a game altered through the tables), `restore_flow`, and `compat_game_<release>`, in which the
   engine runs a game built by a released 4.0 editor (`Common/test/data/compat/<release>/game.ags`), lets it
@@ -325,16 +332,25 @@ through `game.Def()` (a function that reads it more than once, or once inside a 
   type's own (5.10).
 - **Custom properties**: the values a script sets during play are the live object's `PropertyOverrides`
   (character, inventory item, dialog, audio clip; a room's object, hotspot, region and walkable area, and
-  `RoomState::PropertyOverrides` for the room itself); the game file's are `GameDef`'s lists
-  (`game.CharacterProperties[i]`...); the GUI's play values are still `game.Play.GuiProperties` and
-  `GuiControlProperties`.
+  `RoomState::PropertyOverrides` for the room itself; a GUI and a GUI control: `GUIObjectState::PropertyOverrides`,
+  `GetPropertyOverrides()`); the game file's are the definition record's `Properties` (`CharacterDef::Properties`,
+  `InventoryItemDef`, `DialogDef`, `AudioClipDef`, `GUIObjectDef`, as the room's entities; a `FromDefinition` row;
+  the user, 2026-11-22), which the live copy carries: a lookup takes both from the object
+  (`get_int_property(ch->Properties, ch->PropertyOverrides, ...)`). Upstream's lists (`charProps`...) map through
+  `fields-5.1a.tsv`.
 - **Field tables** (5.9, RUNTIME-SPLIT.md 6; `Common/util/field_table.h`): every data member of an `XDef` or
   `XState`, and of `GameState`, has one row in the struct's table, in its source file (`kCharacterDefFields` in
   `character_def.cpp`); a field added without a row does not build (`static_assert(FieldsCoverStruct(...))`), so
   these structs stay aggregates (no private data, no constructor written out). `RoomState`, `MoveList` and the
   overlays' states (`ScreenOverlayState`, `AnimatedOverlayState`: aggregates that their classes derive from
   privately, `GetState()`) have theirs since 5.12 step 4; a live class with two parts has a table of base rows
-  (`RoomObject`: "Def", "State"), without the count. Not yet: `RoomDef`, `GameDef`. A table's rows live in a
+  (`RoomObject`: "Def", "State"), without the count. **The GUI classes** (`Common/gui`; 5.1a step 5 part 1,
+  2026-11-22) hold every data member in such records, one `Def` and one `State` per level of the hierarchy
+  (`GUIObjectDef`/`GUIObjectState`, `GUIDef`/`GUIState` for `GUIMain`, `GUIControlDef`/`GUIControlState`,
+  `GUITextStyleDef`, `GUITextDef`, `GUIButtonDef`/`GUIButtonState`...), as **protected** bases: the engine goes
+  through the classes' accessors, whose setters mark the GUI for redraw (the user, 2026-11-22), and only the save
+  code and the tests reach a record, through `Record<R>()` and `MutableRecord<R>()`. A field added to a GUI class
+  is a field of its level's record with a row, never a member of the class. Not yet: `RoomDef`, `GameDef`. A table's rows live in a
   source that every target using the table links (`AnimFlowParams`' are in `move_list.cpp`: `engine_test` links a
   part of the engine). A member of a class type with private data is one row, with a `FieldValue` specialization beside the
   table (`GameState::ScriptTimers`, a `ScriptTimerSet`). A table has a name (`return {"CharacterDef",

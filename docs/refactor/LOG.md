@@ -3546,6 +3546,69 @@ built", step 6.
 - **Not verified:** `libcxx`, `emscripten`, `linux` and `msbuild` (left for the run before a push); the corpus
   save's read and write time; the Linux builder image's GCC 8, macOS, Android.
 
+### 5.1a step 5 parts 1 and 2: the GUI's data as records, its save block from the tables
+
+*Definition:* PLAN.md 5.1a step 5 and what was left of 5.12 ("Next up" rows 2 and 3). The design is
+RUNTIME-SPLIT.md 2, "The design of 5.1a step 5": three parts, of which this is the first two and the property
+move the user decided with them.
+
+**Status (2026-11-22): parts 1, 2 and 2b done**, `bcec2825f`..`a96059141` (five commits, not pushed); part 3 is
+not built (the user, 2026-11-22: it adds types and code for no function; RUNTIME-SPLIT.md 2). Fable 5.2 `high` for the design and the reviews; an inventory by a
+Sonnet 5.5 agent, parts 1 and 2 by Opus 5.5 agents, part 2b by a Sonnet 5.5 agent, one after the other in the
+main tree, each building one program in `.tidy/dev`.
+
+- **The user's decisions:** the records are protected bases and the engine keeps the classes' accessors (a
+  setter marks the GUI for redraw; about 900 call sites unchanged); the game file's property values become a
+  member of each `XDef`, for every entity.
+- **Part 1, records in place** (`Common/gui`, 20 files; `gui_engine.cpp`, `gui_inv.cpp`, the bridge's
+  `acgui_agsnative.cpp`): nineteen aggregates with tables, one `Def` and one `State` per level; the classes
+  declare no data member; `Record<R>()`/`MutableRecord<R>()` per class. No behaviour change but two
+  initializers: a button's right-click data was left uninitialized (now 0), a slider's `HandleRange` had no
+  initializer. Gone: `GUIMain::_focusCtrl` (never read or set), the shadowing `_textToDraw` of the button and
+  the list box.
+- **A defect found by part 1, fixed with a test** (`GUI.TextOutlineColorIsNotTheTextColor`):
+  `GUITextBasedControl::GetTextOutlineColor()` returned the text's colour, so the script's `TextOutlineColor`
+  of a button, label, list box and text box read back `TextColor`. Upstream `ags4` has it
+  (`Common/gui/guitextbasedcontrol.h`): a candidate for an upstream PR.
+- **Part 2, the "GUI" block as records** (revision 4, `kSaveRev_GuiRecords`; lowest supported 4: a revision 3
+  save holds the block as bytes, whose reader is gone). Seven entity lists and the button animations; the
+  layout is in `AGENTS.md` "The save format". One deviation from the brief: each GUI's control count is in the
+  head, for the script's `RestoredSaveInfo.GUIControlCount`. Deleted: the `...Savegame` methods of the eight
+  `Common/gui` classes and of `AnimatingGUIButton`, `GUIMain::SkipSavestate`, `GuiSvgVersion`,
+  `GUILabel::SetDefaultLooksFor363` (only the save reader called it), the remapping of a save's controls by
+  ranges, `KeepAcrossRestore`'s copy of the buttons' offsets, `GameState::GuiProperties` and
+  `GuiControlProperties`. `AnimatingGUIButton` is an aggregate with a table and STYLE.md names. `sizeof(Game)`
+  75,528 to 75,336.
+- **What a player or a script can see of part 2:** a save of revision 3 or lower is refused; a button's image
+  offset, a control's fractional rotation and a list box's top item come back from a save (the first was the
+  running game's, the second an integer, the third 0); a save whose GUI or control has another script name at
+  an index is refused whatever the flags, and controls are matched by index only; `GUIControlCount(i)` holds
+  the saved counts after a restore too (it was filled by the prescan alone); a saved index out of range (the
+  control under the mouse, the pressed one, a list box's selected and top item, an inventory window's top item
+  and character) gets a new game's or the definition's value; a button animation of a button, GUI or frame
+  that the game lacks is dropped with a warning.
+- **Part 2b, the properties:** `Properties` of `CharacterDef`, `InventoryItemDef`, `DialogDef`, `AudioClipDef`
+  and `GUIObjectDef` (a `FromDefinition` row each) in place of six lists of `GameDef`; the game file's layout
+  and the save's schema are unchanged; `fields-5.1a.tsv` has the upstream names. Each definition and live
+  object grows by one map (about 64 bytes, MSVC x64); not measured, no hot path reads it.
+- **Tests:** `RoomSaveBlocks.WholeGameComesBackTheSameThroughTheBlocks` now alters every saved row of every GUI
+  record and a button animation (it compared a few getters before) and asserts the three former defects by
+  row; new `GuiBlockHoldsTheGuisAndControlsThatDifferFromANewGame`,
+  `RestoreIsRefusedWhenAGuiOrAControlHasAnotherName`, `GuiNumbersOutOfRangeGetANewGamesValues`,
+  `GUI.RecordTablesAreDistinct`, `GUI.ControlsHoldTheirRecords`. `ctest` in `.tidy/dev`: 1454 passed.
+- **Verified:** `prepush.py --auto --quick` three times (after parts 1 and 2, its rerun, after 2b). The first
+  stopped at the checks: `RecordOf` named like `ValueShape::RecordOf` (now `RecordIn`), two clang-tidy style
+  findings, and `check_helpers.py` reading `if constexpr (` as a function named `constexpr` (the word added to
+  its `NOT_FUNCTIONS`). The last: `format`, `helpers`, `layers`, `tidy`, `build` with `ctest`, `headers`,
+  `emscripten`, `msbuild` (Tools, the editor, its NUnit tests) passed.
+- **Not verified:** `libcxx` and `linux` (GCC; `DescribeEachOnce` compares function pointers in a constant
+  expression, which MSVC and emscripten's Clang accept), the builder image's GCC 8, macOS, Android; the
+  auto-test game and a corpus game were not run; no performance reading (no hot path changed).
+- **Seen and left:** `GUIListBox::SortItems` does not reorder `SavedGameIndex` or the selection;
+  `GUIListBox::InsertItem` returns the last index, not the one inserted at; `GUISlider::UpdateMetrics` divides
+  by `MaxValue - MinValue`, which may be 0 (reported by an agent, not checked). The old `refs/wip/51a2` to `51a5` snapshots of committed
+  steps are still in the repository.
+
 ### 5.8 step 1: Common's save code into the engine
 
 *Definition:* PLAN.md 5.8 step 1: the `...Savegame` methods of six `Common/game` files go to

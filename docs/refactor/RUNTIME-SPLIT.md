@@ -348,6 +348,77 @@ describe how each step was done; this is where it ended.
   timer that stops at 1 until it is checked). An aggregate may hold a member of a class type with private data;
   it is one row, with a `FieldValue` specialization beside the table. The other seven stay public plain values
   (`GraphicState` holds a shader's id and handle as two public fields too).
+
+**The design of 5.1a step 5 (the supervisor, 2026-11-22, from an inventory of every member of the GUI classes:
+whether the game file, a save or a script gives it, the hooks each host implements, and who uses the classes).**
+
+What the inventory found: the tools never write a GUI through the Common classes (`data_file_writer.cpp` writes
+the section from its own plain records, the classes only read it back in a test); the engine, the C++/CLI bridge
+(`AGS.Native`, which builds a `GUIMain` with setters and calls `DrawSelf` and `DrawControls`) and that test are
+the users. Twelve functions and ten members of the classes are declared in Common and defined once per host
+(`draw_gui_sprite`, `wouttext_outline`, `GUIControl::MarkChanged`, `GUIInvWindow::Draw`...). The script and the
+pool hold the address of each control's `GUIControl` part in `Game`'s six lists. So the step is three parts,
+each built and verified on its own:
+
+1. **Records in place.** Every data member of the ten classes becomes a field of a plain aggregate with a table,
+   one `Def` (what the game file holds) and one `State` (what exists only during play) per level of the
+   hierarchy, and the class derives from its level's records: `GUIObjectDef`/`GUIObjectState`,
+   `GUIDef`/`GUIState` (`GUIMain`), `GUIControlDef`/`GUIControlState`, `GUITextStyleDef`/`GUITextStyleState`
+   (`GUITextBasedControl`: font, colours, alignment), `GUITextDef` (`GUITextFieldControl`: the text),
+   `GUIButtonDef`/`GUIButtonState`, `GUILabelState`, `GUIInvWindowDef`/`GUIInvWindowState`,
+   `GUIListBoxDef`/`GUIListBoxState`, `GUISliderDef`/`GUISliderState`, `GUITextBoxDef`. **The records are
+   protected bases and the accessors stay** (the user, 2026-11-22): a setter marks the GUI for redraw, which a
+   write to a public field would skip, and about 900 call sites keep their form; the save code and the tests
+   reach a record through `Record<R>()` and `MutableRecord<R>()`. The classes stay in `Common/gui`; no behaviour
+   changes.
+2. **The "GUI" block as records** (save revision 4): the seven lists as entity lists (`EntityRecords` of each
+   class's records, the objects equal to a new game's left out, the script names checked), the button animations
+   as a list of records. The play values of the custom properties become `PropertyOverrides` of the live GUI and
+   control and leave `GameState`. Deleted: the classes' `...Savegame` methods, `GuiSvgVersion`, the remapping of
+   a save's controls by ranges (a save whose lists differ is refused by its names), and `KeepAcrossRestore`'s
+   copy of the buttons' image offsets, which are saved fields. Three defects end with the bytes: the offsets in
+   no save, a control's rotation saved as an integer, a list box's top item read and then set to 0.
+   After it, as a series of its own: **the definition's property values become a member of each `XDef`**
+   (`def.Properties`, `FromDefinition`; the user, 2026-11-22), for the character, the inventory item, the dialog,
+   the audio clip, the GUI and its controls; `GameDef`'s parallel lists go.
+3. **Not built (the user, 2026-11-22): the live classes in the engine, the drawing as functions.** The per-level
+   records make it costly: a live control holds its levels as separate bases, so each control type would need a
+   whole definition for `GameDef`, a struct of references for the draw function and a draw state, about 25 types
+   and 600 to 1,000 lines (an estimate) for a `GameDef` free of play state and nothing a player, a script or the
+   editor would see; the bridge already draws previews from the classes. The classes stay in `Common/gui`, and
+   whether the hooks become a host interface is decided with 6.7c. What was designed: `GameDef` holds whole definitions (the records
+   of a control's levels in one struct; the game file's reader fills them, `UpgradeGUI` works on them), the
+   classes move to `Engine/game/ui` with the members each host defined (`GUIMain` becomes `GUI`, the namespace
+   `GUI` `GUIUtil`), and what draws a control is a function in Common over its records, its draw state and a
+   host interface for sprites, text and fonts, which replaces the link-time hooks and `GUI::Context`. The bridge
+   fills definitions from the C# objects and calls the same functions; 6.7c's preview entry point is then a
+   wrapper. The form in which a draw function takes a control's levels (a struct of references, or the levels as
+   parameters) is decided with this part.
+
+**What 5.1a step 5 parts 1 and 2 built (2026-11-22; LOG.md "5.1a step 5 parts 1 and 2").**
+
+- **Nineteen records** in the classes' headers, their tables in the classes' sources, the names above. A class
+  declares no data member of its own; each of the eleven declares `Record<R>()` and `MutableRecord<R>()` (a base's
+  template cannot convert a derived class to its record). Three rows are `Opaque` for want of value operations
+  (`GUIObjectState::Space`, `GUIDef::ControlRefs`, `GUIState::Controls`); a field whose name a predicate method
+  has lost its prefix (`GUIObjectState::Changed`, `GUIState::ControlsChanged`). `GUIMain::_focusCtrl`, which
+  nothing read or set, and the second `_textToDraw` of the button and the list box are gone.
+- **What a save holds is the rows' roles.** `Saved`: what a script or the play changes (position, size, colours,
+  flags, text, images, a list box's items, selection and top item, a slider's values, the control under the mouse
+  and the pressed one, `Activated`, the transform, the shader, a button's image offsets, `PropertyOverrides`).
+  `FromDefinition`: the id, the script name, a control's parent, a GUI's control references, a button's click
+  action, a text box's flags. `Derived`: the caches (current image and colours, metrics, the text to draw, the
+  draw order), computed by `UpdateDerivedValues()`, one virtual per level, after a restore. `Transient`: the
+  input and redraw state (`Pushed`, `MouseOver`, `WasFocused`, `Changed`...).
+- **`EntityRecords` takes a record through `RecordIn<R>(object)`**: the object itself for an entity whose records
+  are public bases, `Record<R>()` for a GUI object. A block with several entity lists whose objects share record
+  types states its types with `DescribeEachOnce`.
+- **The block's layout** and what its reader checks are in section 6a's terms in `AGENTS.md` ("The save format").
+  The play values of the properties are `GUIObjectState::PropertyOverrides`.
+- **The game file's property values are `Properties` of each definition record** (`CharacterDef`,
+  `InventoryItemDef`, `DialogDef`, `AudioClipDef`, `GUIObjectDef`; one `FromDefinition` row each): `GameDef`'s six
+  parallel lists are gone, the game file's layout is unchanged, and a lookup reads the definition's values and
+  the overrides from the same object.
 - **`RunAGSGame` goes** (the user, 2026-11-17; an exception to C3). It was the only reason the loaded game file
   had a shorter life than the process: the definition had to be torn down and read again in place, and every
   service that describes the game (asset libraries, the sprite file, fonts, plugins, script symbols, the
@@ -467,7 +538,7 @@ classes keep their save methods until their data is plain records (5.1a step 5):
 | Settings the script changes, play progress | `text_speed`, `speech_mode`, the dialog-options and top-bar fields, `do_once_tokens`, `randseed`, the music queue | stays: the game's own state |
 | Blocking and transient state | `wait_counter`, `messagetime`, `in_cutscene`, `fast_forward`, `shakesc_*` | stays for now; some later to the blocking-loop classes |
 | The current room | `room_width`, `room_height`, `bg_frame`, `walkable_areas_on`, `room_bg_modified`, `entered_at_x` | done 2026-11-16: all to `Room` (`LoadedWidth`, `LoadedHeight`, `BgFrame`, `BgFrameLocked`, `AnimBackgroundDelay`, `WalkableAreasOn`, `EnteredAtX`, `EnteredAtY`, `EnteredEdge`, `BgModified`, `MaskModified`, `ScriptFinished`); none to `RoomState`: none is kept per room between visits, and moving one there would make it persist. `LoadedWidth` and `LoadedHeight` are not the room's `Width` and `Height`: they are 0 until the first room is loaded and after `unload_game`, which the script's `game.room_width` shows in `game_start` |
-| Per-object custom properties | `charProps`, `invProps`, `guiProps`, `dialogProps`, `guicontrolProps` | done 2026-11-17 for the character, the inventory item, the dialog and the audio clip: `PropertyOverrides` of each live object; the GUI's and the GUI controls' with the GUI's live classes (5.1a step 5) |
+| Per-object custom properties | `charProps`, `invProps`, `guiProps`, `dialogProps`, `guicontrolProps` | done 2026-11-17 for the character, the inventory item, the dialog and the audio clip: `PropertyOverrides` of each live object; the GUI's and the GUI controls' done 2026-11-22 (`GUIObjectState::PropertyOverrides`, 5.1a step 5 part 2) |
 | What outlives a restore | `voice_avail`, `separate_music_lib`, `enable_antialiasing`, the text language | done 2026-11-15: `EngineServices::VoiceAvail`, `SeparateMusicLib`, `TextLanguage`, `TextLocaleName`; `ShouldAASprites()` reads `Config.AntialiasSprites`. The save keeps the `separate_music_lib` slot: read and dropped, written from the engine's value |
 | Viewports and cameras | `_roomViewports`, `_roomCameras` | done 2026-11-16: `GameViewports`, held as `Game::Viewports` |
 
