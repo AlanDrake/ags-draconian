@@ -610,10 +610,9 @@ inline constexpr LayoutRow<CharacterDef> kCharacterFileLayout[] = {
 The user, 2026-11-15: the current save format need not be kept; old saves are read by a legacy routine. C2
 stays as written (saves made by 3.99+ engines load), and constrains reading only.
 
-- **The legacy reader** is today's code, moved into one place (5.8 step 1) and then left alone: it never gains
-  a field. Its writers are deleted when the new format is written. It still fills a `Game`, so its assignments
-  follow the fields as they move. Guard: the `compat_restore` fixtures, plus one written by the last engine
-  with the old format.
+- **The legacy reader is gone** (5.12 step 5, 2026-11-22; PLAN.md D8: the engine reads the fork's format only,
+  from revision 3 on). Until then it was the old code in one place (5.8 step 1), never extended, guarded by the
+  `compat_restore` saves and by buffers of the old writers; "As built", step 5, says what was deleted.
 - **The new format is written from the field rows** (5.12; the rows with the role `Saved`, section 6). Proposed shape: per type, the list of saved
   field names and types once, then the objects' values in that order. The reader matches the saved names
   against the current rows: a field the save lacks keeps the value the `Game` got from its definition, a field
@@ -817,6 +816,53 @@ property lists (a record's read has one error state).
   `KeepAcrossRestore` until the GUI's block is records.
 - **A saved number that the engine will index with is checked while the save is read**, where a refusal lets
   the running game go on (`CheckRestoredCursor` in `ReadSaveIntoGame`), not after the exchange.
+
+**As built** (step 4, 2026-11-22; LOG.md "5.12 steps 4 and 5"): revision 3, `kSaveRev_RoomRecords`, which is
+also the lowest revision read (`kSaveRev_LowestSupported`; the user dropped revisions 1 and 2, which held
+these blocks as the old format's bytes).
+
+- **The structs first** (5.9 step 5): `RoomState` is an aggregate with a table; the play values of the custom
+  properties are each entity state's `PropertyOverrides`; a live class of the room has a table of base rows
+  ("RoomObject" {Def, State}), which hides the two bases' `Fields()` and lets a list of the class be compared
+  and stored element by element. `ScreenOverlayState` and `AnimatedOverlayState` are aggregates that their
+  classes derive from privately (`GetState()`, a constructor from a state that computes the derived fields):
+  the class keeps its interface, the table sees every field. `MoveList` has its table as it is.
+- **A room state** in "Room States" and, for a room without a state of its own, in "Loaded Room State": the
+  count of its objects (the reader sizes the list with it: a list of records keeps its length when it is read),
+  then the record set {"RoomEntityNames", "RoomState"}. A state read starts as a new `RoomState`.
+- **The rooms' script names are a check, as the game lists' are.** A state's entities hold their script names
+  in their definition part (`FromDefinition`: the room file gives them at every load); the writer puts them
+  into the "RoomEntityNames" record, the reader gives them to the entities. `CheckRestoredRoomNames`
+  (`ReadSaveIntoGame`, before the games exchange) reads each such room's file without its images
+  (`ReadRoomFileScriptNames`: the main block, `ObjScNames`, `v400_areanames`, into a `RoomDef` of its own, since
+  the read game is current aside) and refuses the restore at the first index where the save and the file
+  differ; a list that grew at its end passes; a room file that cannot be read is a warning. Not at the room's
+  entry, where the restore can no longer be refused; not in a prescan, which would read every visited room's
+  file for every slot. Measured on a game of 53 rooms: 32 ms with cold files, 6.5 ms afterwards.
+- **What rows do not describe inside a block of records:** the loaded room's changed backgrounds and masks,
+  written by `WriteBitmap` at their places in the layout; the reader checks a bitmap's stated size against what
+  the block has left before it makes one.
+- **Numbers that no count bounds are capped** (`kMaxSavedSlots`): an overlay's ID, an animation's overlay ID,
+  the move lists' length, and a state's objects at the room file's limit: the reader sizes a list by them.
+- **No baseline** for these blocks: a new game has no room state, overlay or move list. A block that writes no
+  object writes an empty schema.
+- **Size:** a room state's schema once per save and its names per visited room: the corpus save 25,066 to
+  about 25,870 bytes (the block inflated shrank, 6,117 to 4,467).
+
+**As built** (step 5, 2026-11-22): the engine reads one format.
+
+- `savegame_blocks.cpp` writes and reads every block. Three kinds: records; bytes that rows cannot describe
+  (dynamic sprites and surfaces, the scripts' data, the managed pool, the RTTI, the plugins' data), each with
+  its writer and reader side by side and no version; and the GUI's block, the classes' own save methods
+  (`Common/gui`, `AnimatingGUIButton`) at their one version, until 5.1a step 5 makes it records.
+- Deleted with the old format: `savegame_components.cpp`, the structs' `ReadFromSavegame` methods and their
+  version enums, the header without a file format block, the flags that said what an old save lacked
+  (`HasOptions`, `HasLoopCounter`), the legacy half of `KeepAcrossRestore`.
+- A file with upstream's signature is refused where the signature is read (`kSvgErr_OtherEngineFormat`), a
+  revision below 3 where the header is read, each with a message that says why.
+- The guards: the unit tests of the blocks (a whole game with every saved field altered through the tables
+  comes back the same), `restore_flow`, and `compat_game_<release>`: a game built by a released 4.0 editor run
+  by this engine, saved by it and restored.
 
 ## 7. Shared parts
 

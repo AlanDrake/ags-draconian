@@ -48,7 +48,7 @@ Frozen unless a task explicitly versions it; each row gets a guard test in phase
 | # | Interface | Where it lives | Why it's frozen |
 |---|---|---|---|
 | C1 | Game data: `.ags`, `.crm`, sprite file + index, `.tra`, `.wfn`, **from 3.99 onward** (D1) | `Common/game/*`, `Common/gfx/sprite_file.*`, `Common/data/*` | Games built with 3.99/4.x editors must keep loading |
-| C2 | Savegames written by **this fork's engine in its own format** (5.12), from the first revision on the main branch. *Until 2026-11-22:* savegames written by 3.99+ engines; the user dropped them (D8) | `Engine/game/save/*` | Players' saves |
+| C2 | Savegames written by **this fork's engine in its own format** (5.12), from revision 3 on (`kSaveRev_LowestSupported`: revisions 1 and 2, which only development builds of 2026-11-18 to 22 wrote, were dropped with the old format, the user, 2026-11-22). *Until 2026-11-22:* savegames written by 3.99+ engines; the user dropped them (D8) | `Engine/game/save/*` | Players' saves |
 | C3 | Script ABI: exported API names and signatures, `game.*`/`system.*` field offsets, bytecode | `Register*API()` in `Engine/game/script_api/`, `Engine/game/dynobj/script_game.cpp` and friends, `Engine/script/scriptexecutor.cpp`, `Editor/AGS.Editor/Resources/agsdefns.sh` | Compiled scripts link by name and offset |
 | C4 | Plugin API: `IAGSEngine` vtable order, `AGS_Engine*` exports | `Engine/plugin/agsplugin.h` | Binary plugins |
 | C5 | Editor project format (`Game.agf`, `.user`, room sources) | `Editor/AGS.Types` | Existing projects. *The editor plugin API left this row on 2026-11-04:* a new editor is a big step and the plugin surface (`EditorContentPanel`, `MenuCommand`, `IGUIController`, `IRoomController`, `IAGSEditor`) follows the better design; plugins recompile against the new `AGS.Types` (6.0 step 2, EDITOR-SPLIT.md §3) |
@@ -94,7 +94,7 @@ Recorded 2026-10-31.
 ## Next up
 
 Kept current as tasks land. Model and effort are recommendations for an AI session. Done: phases
-0–2, 3.1, 3.3, 3.4-1, 3.4-2, 3.4-3, 3.4-4, 3.5, 3.7, 4.1, 5.1 steps 1 to 3 (2026-11-16), 5.1a steps 1 to 4a (2026-11-17), 5.8 step 1 (2026-11-15), 5.9 step 1 (2026-11-16), 5.11 (steps 1 and 2 2026-11-17, step 3 2026-11-18), 5.12 steps 1 (2026-11-18), 2 and 3 (2026-11-21), 2.10a (2026-11-15), 2.10b item 2 (2026-11-16), 5.2, 5.3 (2026-11-14), 6.7a (2026-11-15), 6.7d,
+0–2, 3.1, 3.3, 3.4-1, 3.4-2, 3.4-3, 3.4-4, 3.5, 3.7, 4.1, 5.1 steps 1 to 3 (2026-11-16), 5.1a steps 1 to 4a (2026-11-17), 5.8 step 1 (2026-11-15), 5.9 step 1 (2026-11-16), 5.11 (steps 1 and 2 2026-11-17, step 3 2026-11-18), 5.12 steps 1 (2026-11-18), 2 and 3 (2026-11-21), 4 and 5 (2026-11-22, with 5.9 step 5's `RoomState`), 2.10a (2026-11-15), 2.10b item 2 (2026-11-16), 5.2, 5.3 (2026-11-14), 6.7a (2026-11-15), 6.7d,
 6.9, 7.1 (but 7.1n) (LOG.md); 3.2 with 3.2c
 (CI-confirmed 2026-11-08). The fork does not wait for upstream review (the user, 2026-11-09): a fork-only
 move that would conflict with an open offer is preceded by a tag of the pre-move tree for `port.py`.
@@ -102,8 +102,7 @@ move that would conflict with an open offer is preceded by a tag of the pre-move
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
 | 1 | **The bugs found in 4.1, by upstream branch** (the user, 2026-11-12; the list is "4.1's bugs by upstream branch" below): all fixed in the fork (2026-11-12, `d90b789ab`..`98a7dae87`, `4c07f1e11`; lip-sync and the push button still want a run in a game); ported to `master-41-fixes` and `ags4-41-fixes`, trial merge of the first into the second on `ags4-41-mergecheck` (`docs/UPSTREAM.md`, worktrees `../ags-up-master`, `../ags-up-ags4`; the trial merge's worktree is gone, its branch stays); double-checked, fixed, rebased and pushed to `origin` 2026-11-13 (`53a55451d` on `upstream/master` `fc4c47a7f`, `9d32c9654`; what the check found is in `docs/UPSTREAM.md`); left: open the two PRs (texts in `.compare/pr-description.md` of each worktree), the trial merge is from the first version and not redone, and the fork's reader still gives `RunGameLoopsWhileDialogOptionsDisplayed` true for an absent element where `Settings.FromXml` gives false (no effect on 4.0 projects) | 4.1 is done; the PRs were waiting for it | Fable 5.1, `high` for the review; the user opens the PRs |
-| 2 | **5.12 step 4: the carried blocks that rows can describe** (the task's section; RUNTIME-SPLIT.md 6a "The design of 5.12"). Steps 1 to 3 are done (2026-11-18 and 2026-11-21; step 1's four commits, step 2's two, step 3's two and 5.11's twelve are **not pushed**: LOG.md "5.12 step 1" to "5.12 step 3"): the engine writes the new format at revision 2, records from the field rows, an entity list holding only the objects that differ from a new game's and, for the four lists that have them, the script names that a restore checks; it reads the old format through the legacy reader. Step 4 needs `RoomState`'s table first (5.9 step 5): then room states, the loaded room, move lists and overlays as records, each with its entities' script names for the check; the GUI's block with 5.1a step 5 (row 3), which also ends `KeepAcrossRestore`'s copy of the buttons' image offsets; the writers of the blocks that stay bytes leave `savegame_components.cpp` | What is left of 5.12 is the blocks that are still the legacy bytes; the last state that a restore takes from the running game (the buttons' offsets) is in one of them | Fable 5.2, `high` to supervise; Opus 5.5 subagents |
-| 2a | **5.12 step 5: the legacy save reader deleted** (D8; the user, 2026-11-22), then step 6 (the codec parses from a buffer) | Step 4 leaves `savegame_components.cpp` a reader only; with D8 nothing needs what it reads | Opus 5.5, `high`; Fable 5.2 reviews the deletion list |
+| 2 | **5.12 step 6: the codec parses from a buffer** (D9; the task's section). Steps 4 and 5 are done (2026-11-22, `9840c7767`..`8055dcdc2`, not pushed: LOG.md "5.12 steps 4 and 5"): every block but the GUI's is records or bytes written and read by `savegame_blocks.cpp`, the save revision is 3 and the lowest read, the rooms' script names are checked at a restore, and the old format's reader, its tests and its saves are deleted (a file with upstream's signature is refused with a message of its own). Left of 5.12 besides step 6: the GUI's block as records (with 5.1a step 5, row 3), which also ends `KeepAcrossRestore`'s copy of the buttons' image offsets | The reader is one format and one file now; step 1's codec makes a virtual `Stream` call per byte | Opus 5.5, `high`; a reading of the corpus save's read and write time when the user asks (2.11) |
 | 2b | **5.13 the save readers hardened**: the known defects on a saved index or count, each with its test, then a fuzz target for `ReadSaveIntoGame`; **5.14** a test that guards `ExchangeContents` | After step 5 the reader is one format: the list of defects is shorter and the fuzzer has one entry point | Opus 5.5, `high` |
 | 2c | **0.8 the docs trimmed**: `AGENTS.md` back to rules, the open items below into a file of their own, the sizes this plan claims corrected | `AGENTS.md` is 40 KB in every session and this section is 160 lines; after rows 2 to 2b have written their part | Sonnet 5.5, `medium`; Fable 5.2 reviews what leaves `AGENTS.md` |
 | 3 | **5.1a step 5 (GUI records) with 6.7c**: `GUIDef`, `GUIButtonDef`... as plain records, the live GUI classes on them; it takes the GUI's two property lists out of `GameState`, and with it the user decides whether the definition's property values become a member of each `XDef` (the supervisor's advice: here, when the GUI's lists move too) | The last entity without a definition apart from its live object; 6.7c needs the records | Fable 5.2, `high` for the design; Opus 5.5 subagents |
@@ -917,6 +916,12 @@ Each task is a series of small PRs.
      behind value types or as `Opaque` rows, and no user-declared special members; with 6.7e) and `RoomState`
      (private shader handles, a constructor and a destructor; its property maps move in 5.1a step 4;
      `Objects` needs `RoomObject` compared through its two parts, since both bases declare `Fields()`).
+     *`RoomState`, done 2026-11-22* (with 5.12 step 4; LOG.md "5.12 steps 4 and 5"): an aggregate with a
+     table, without `ObjectCount`, `ScriptDataSize` and `ContentFormat`; the entities' play property values
+     are each entity state's `PropertyOverrides`; the room's live classes have a table of base rows
+     ("RoomObject" {Def, State}...), so a list of them is compared and stored element by element; `MoveList`
+     (fields renamed), `ScreenOverlayState` and `AnimatedOverlayState` (new, private bases of their classes)
+     have theirs. `RoomDef` is left, with 6.7e.
      *Lists and roles, done 2026-11-17* (`29ea3e0ae`; RUNTIME-SPLIT.md 6): a vector or array
      of structs with tables is compared and altered element by element and never resized
      (`Loops[2].Frames[0].Delay: 3 != 4`); on a member with rows of its own `Saved` means "see its rows" and
@@ -1066,6 +1071,14 @@ Each task is a series of small PRs.
      records (with `RoomState`'s table, 5.9 step 5); the GUI's after 5.1a step 5. The writers of the blocks
      that stay bytes (pool, RTTI, script data, plugin data, bitmaps) leave `savegame_components.cpp`, which
      then only reads.
+     **Done 2026-11-22**, committed and not pushed (LOG.md "5.12 steps 4 and 5"; RUNTIME-SPLIT.md 6a "As built", steps 4
+     and 5): revision 3, `kSaveRev_RoomRecords`. "Room States", "Loaded Room State", "Move Lists", "Overlays"
+     and "AnimatedOverlays" are records; a room state holds its entities' script names, which a restore
+     checks against the room files, read without their images, before the games exchange (the supervisor's
+     choice, for the user to confirm: not at the room's entry, where a refusal is no longer possible; not in
+     a prescan). **Decided by the user:** revisions 1 and 2 are not read (they held these blocks as the old
+     format's bytes), so the engine reads revision 3 on. The corpus game's save grew from 25,066 to about
+     25,870 bytes (the room state's schema and 98 names per visited room).
   5. **The legacy reader deleted** (D8; the user, 2026-11-22). After step 4. The readers of the blocks that stay
      bytes (pool, RTTI, script data, plugin data, bitmaps) move beside their writers; a block that is still
      carried then (the GUI's, until 5.1a step 5) keeps its one reader and writer the same way. Deleted: the
@@ -1079,6 +1092,15 @@ Each task is a series of small PRs.
      (`.compare/save-revisions`) stay. `[delete]` commits, then one behaviour commit for the refusal.
      *Done when:* no code reads past upstream's signature; `savegame_components.cpp` is gone;
      `refactor_metrics.py` shows the `Savegame` methods of `Common/` at 0 or at the GUI's alone.
+     **Done 2026-11-22**, committed and not pushed (LOG.md "5.12 steps 4 and 5"): 7,500 lines deleted in 55 files;
+     `savegame_components.cpp` is gone and `savegame_blocks.cpp` writes and reads every block; the save
+     methods left are the GUI's (`Common/gui`, 8 files, and `AnimatingGUIButton`); a file with upstream's
+     signature is refused where the signature is read (`kSvgErr_OtherEngineFormat`). Not as written above:
+     the saves of the 4.0 engines are deleted, but their cases became `compat_game_<release>`, in which this
+     engine runs the 4.0 game, lets it save and restores that save (C1 in a running engine, and a whole-game
+     round trip of the fork's format); the games stay, Common's tests read them. `refactor_metrics.py` has no
+     such metric: counted by search. Reported and not changed: the values still narrowed to 16 bits for the
+     old format's sake (LOG.md).
   6. **The codec parses from a buffer** (D9): a block is read into memory once and its numbers are taken from
      the buffer, where step 1's codec makes a virtual `Stream` call per byte. Read time and write time of the
      corpus save before and after, when the user asks for a reading (2.11).

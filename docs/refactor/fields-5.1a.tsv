@@ -150,18 +150,20 @@ RoomObjectBase	_events	RoomObjectDef	Events
 
 # RoomStatus
 RoomStatus	beenhere	RoomState	IsVisited
-RoomStatus	numobj	RoomState	ObjectCount
+RoomStatus	numobj	RoomState	-	Objects.size() (5.12 step 4)
 RoomStatus	obj	RoomState	Objects
-RoomStatus	tsdatasize	RoomState	ScriptDataSize
+RoomStatus	tsdatasize	RoomState	-	ScriptData.size() (5.12 step 4)
 RoomStatus	tsdata	RoomState	ScriptData
 RoomStatus	face_dir_ratio	RoomState	FaceDirectionRatio
-RoomStatus	contentFormat	RoomState	ContentFormat
-RoomStatus	roomProps	RoomState	Properties
-RoomStatus	objProps	RoomState	ObjectProperties
-RoomStatus	hsProps	RoomState	HotspotProperties
-RoomStatus	regProps	RoomState	RegionProperties
-RoomStatus	waProps	RoomState	WalkAreaProperties
-RoomStatus	region_enabled	RoomHotspotState	IsEnabled
+RoomStatus	contentFormat	RoomState	-	deleted with the old save format (5.12 step 4)
+RoomStatus	roomProps	RoomState	PropertyOverrides
+RoomStatus	objProps	RoomObjectState	PropertyOverrides	each object's own (5.12 step 4)
+RoomStatus	hsProps	RoomHotspotState	PropertyOverrides	each hotspot's own
+RoomStatus	regProps	RoomRegionState	PropertyOverrides	each region's own
+RoomStatus	waProps	RoomWalkableAreaState	PropertyOverrides	each walkable area's own
+RoomStatus	_bgShaderID	RoomState	BgShaderID	a public member; GetBgShaderID() and SetBgShader() are gone
+RoomStatus	_bgShaderHandle	RoomState	BgShaderHandle
+RoomStatus	region_enabled	RoomRegionState	IsEnabled
 RoomStatus	hotspot	RoomState	Hotspots	each RoomHotspot holds a RoomHotspotState (IsEnabled) and its definition (Name)
 RoomStatus	walkareas	RoomState	WalkAreas	each RoomWalkableArea holds the area's FaceDirectionRatio
 RoomStatus	walkbehind_base	RoomState	WalkBehinds	each RoomWalkBehind holds its Baseline
@@ -172,6 +174,56 @@ HotspotState	Name	RoomHotspotDef	Name
 
 # WalkareaState
 WalkareaState	FaceDirectionRatio	RoomWalkableAreaDef	FaceDirectionRatio
+
+# MoveList (5.12 step 4)
+MoveList	pos	MoveList	Path
+MoveList	permove	MoveList	StageSpeeds
+MoveList	stageflags	MoveList	StageFlags
+MoveList	onstage	MoveList	Stage
+MoveList	from	MoveList	StageStart
+MoveList	onpart	MoveList	StageSteps
+MoveList	doneflag	MoveList	Done
+MoveList	run_params	MoveList	RunParams
+MoveList	curpos	MoveList	CurrentPos
+
+# ScreenOverlay (5.12 step 4): the class's private members are the fields of ScreenOverlayState, its private base
+ScreenOverlay	_id	ScreenOverlayState	ID
+ScreenOverlay	_flags	ScreenOverlayState	Flags
+ScreenOverlay	_x	ScreenOverlayState	X
+ScreenOverlay	_y	ScreenOverlayState	Y
+ScreenOverlay	_sprnum	ScreenOverlayState	Sprite
+ScreenOverlay	_spritetf	ScreenOverlayState	SpriteTransform
+ScreenOverlay	_sprOffset	ScreenOverlayState	SpriteOffset
+ScreenOverlay	_sprAnchor	ScreenOverlayState	SpriteAnchor
+ScreenOverlay	_pivot	ScreenOverlayState	Pivot
+ScreenOverlay	_pivotOff	ScreenOverlayState	PivotOffset
+ScreenOverlay	_destSize	ScreenOverlayState	DestSize
+ScreenOverlay	_scale	ScreenOverlayState	Scale
+ScreenOverlay	_scaledSize	ScreenOverlayState	ScaledSize
+ScreenOverlay	_rotation	ScreenOverlayState	Rotation
+ScreenOverlay	_zorder	ScreenOverlayState	ZOrder
+ScreenOverlay	_transparency	ScreenOverlayState	Opacity	0-255 opacity in the fork
+ScreenOverlay	_tintR	ScreenOverlayState	TintRed
+ScreenOverlay	_tintG	ScreenOverlayState	TintGreen
+ScreenOverlay	_tintB	ScreenOverlayState	TintBlue
+ScreenOverlay	_tintLevel	ScreenOverlayState	TintLevel
+ScreenOverlay	_tintLight	ScreenOverlayState	TintLight
+ScreenOverlay	_blendMode	ScreenOverlayState	BlendMode
+ScreenOverlay	_shaderID	ScreenOverlayState	ShaderID
+ScreenOverlay	_shaderHandle	ScreenOverlayState	ShaderHandle
+ScreenOverlay	_timeout	ScreenOverlayState	Timeout
+ScreenOverlay	_text	ScreenOverlayState	Text
+ScreenOverlay	_speechForChar	ScreenOverlayState	SpeechCharacterID
+ScreenOverlay	_scriptHandle	ScreenOverlayState	ScriptHandle
+
+# AnimatedOverlay (5.12 step 4): the fields of AnimatedOverlayState, its private base, which derives from ViewAnimState
+AnimatedOverlay	_overid	AnimatedOverlayState	OverlayID
+AnimatedOverlay	_flags	AnimatedOverlayState	Flags
+AnimatedOverlay	_view	AnimatedOverlayState	View
+AnimatedOverlay	_loop	ViewAnimState	Loop
+AnimatedOverlay	_frame	ViewAnimState	Frame
+AnimatedOverlay	_anim	ViewAnimState	Anim
+AnimatedOverlay	_wait	ViewAnimState	AnimWait
 
 # GamePlayState
 GamePlayState	anim_background_speed	Room	AnimBackgroundDelay

@@ -3366,6 +3366,140 @@ a Sonnet 5.5 subagent ran the games.
   whether upstream's restore has the same room-load and camera defects (the frame offset's code was read
   there, the others not); macOS, Android, iOS, the Linux builder image's GCC 8.
 
+### 5.12 steps 4 and 5: the last carried blocks as records, the old format's reader deleted
+
+*Definition:* PLAN.md 5.12 steps 4 and 5, with 5.9 step 5 for `RoomState`: room states, the loaded room, move
+lists and overlays as records; the blocks of bytes written and read beside the others; then (D8, the user's
+review of 2026-11-22) the reader of upstream's save format deleted with its tests and saves. The design is
+RUNTIME-SPLIT.md 6a, "As built", steps 4 and 5; the briefs are `.compare/briefs/brief-512-step4-design.md`,
+`-step4a.md` to `-step4d.md` and `brief-512-step5e.md`.
+
+**Status (2026-11-22): done**, in six code commits and one of documents, not pushed: `9840c7767` (the
+`[rename]`), `a3798c8b9` (the tables), `c9cce4cb3` (the five blocks as records), `c28373b49` (the `[move]`),
+`80c6b5bba` (the `[delete]`), `8055dcdc2` (the refusal). One session: the supervisor (Fable 5.2 `high`) read
+the code, designed, wrote the briefs and reviewed; five subagents worked one after the other in the main tree
+(a Sonnet 5.5 `medium`, b, c and e Opus 5.5 `high`, d Opus 5.5 `medium`), each with one build. The commits were
+cut from a snapshot per batch (`refs/wip/512s4/*`), since the tree also held another task's uncommitted work
+(2.9f), which they leave out. The plan changed under the step: the
+user's review (commits `b4f9e4fba`, `6185d10d1`) dropped the old save format while batch b ran, and the user then
+dropped the fork's own revisions 1 and 2 and asked for step 5 in the same session.
+
+- **Decided by the user** (2026-11-22): the legacy reader gets no new work, and its fixtures follow a rename only
+  as far as the tests force; revisions 1 and 2 are not read (they held the five blocks as the old format's
+  bytes, so reading them would have kept five old readers alive past step 5): the engine reads revision 3 on;
+  step 5 in this session.
+- **Decided by the supervisor, for the user to confirm:**
+  1. *The rooms' script names are checked at the restore*, for every room the save holds a state of, against
+     the room files read without their images, before the games exchange; not when the player enters the room
+     (no refusal is possible there), and not in a prescan (every visited room's file per slot of a save list).
+  2. *Names* (they are names of the save format now): `MoveList`'s `Path`, `StageSpeeds`, `StageFlags`, `Stage`,
+     `StageStart`, `StageSteps`, `Done`, `RunParams`, `CurrentPos`; the overlay state's `Sprite`,
+     `SpriteTransform`, `TintRed`..., `SpeechCharacterID` (`docs/refactor/fields-5.1a.tsv` has every line).
+  3. *`RoomState`'s shape:* no `ObjectCount`, `ScriptDataSize` or `ContentFormat`; `IsVisited` a `bool`; the
+     entities' play property values in each entity's state.
+  4. *The 4.0 games' cases stay as `compat_game_<release>`* (the engine runs the game, which saves, and
+     restores that save), where step 5's text deleted the cases with their saves.
+- **Batch a** (`refs/wip/512s4/rename`): `MoveList`'s nine fields renamed with `Script/rename_fields.py` (257
+  references in 6 files, 54 units); three `assert`s and six comments by hand: the tool reads Release units, where
+  `assert` is compiled out, so a name inside one is found by search only. `compare_objects.py`: 683 objects
+  identical. A whole save of revision 2 was made first (10,119 bytes); it is moot since revisions 1 and 2 are not
+  read: both local saves are in `.compare/512/dropped-revisions/`.
+- **Batch b** (`tables`): `FieldValue<Size>`; tables for `MoveList` (`CurrentPos` is `Derived`),
+  `ScreenOverlayState` ("Overlay"; `ScaledSize` `Derived`) and `AnimatedOverlayState` ("AnimatedOverlay", on
+  `ViewAnimState`), each the private base of its class with `GetState()` and a constructor from a state;
+  `RoomState` an aggregate with its table; `PropertyOverrides` in `RoomObjectState`, `RoomHotspotState`,
+  `RoomRegionState` and the new `RoomWalkableAreaState`; tables of base rows for the five live classes of the
+  room. Proof that no save changed: every block written from the old-format test save, 19,298 bytes, equal
+  before and after. `AnimFlowParams`' table moved from `object.cpp` to `move_list.cpp`: `engine_test` links a
+  part of the engine, and a table must live in a source its users' targets link. What it found:
+  `ContentFormat` could hold an older version when a save was written (a state restored and not entered since:
+  the old writer wrote it back; nothing read it); `ScriptDataSize` could be 0 over stale `ScriptData` (a room
+  without a script; both places clear the data now, the bytes written are the same); a state with `IsVisited`
+  0 that holds property values starts them empty at its first visit (no engine writes such a state).
+- **Batch c** (`blocks`): revision 3, `kSaveRev_RoomRecords`, and `kSaveRev_LowestSupported`. The five blocks'
+  layouts are in the head comment of `savegame_blocks.cpp`; one writer and one reader of a room state serve
+  "Room States" and the temporary state of "Loaded Room State"; the bitmaps of the loaded room keep
+  `WriteBitmap` inside the block, their stated size checked against what the block has left before one is made
+  (`ReadBlockBitmap`). `CheckRestoredRoomNames` (savegame.cpp) with `ReadRoomFileScriptNames` (room.cpp: the
+  main block, `ObjScNames`, `v400_areanames`, `SkipImageData`). The five old writers and the classes'
+  `WriteToSavegame` deleted; the tests of the states' round trips moved to the blocks. Beyond the brief: a list
+  block that writes no object writes an empty schema, and "Loaded Room State" the areas' type alone when the
+  room has a state of its own (the fixture save 11,914 to 10,887 bytes); a saved overlay ID, animation's
+  overlay ID and move list length are capped (`kMaxSavedSlots`, 65,536), a state's objects at
+  `MAX_ROOM_OBJECTS`, the backgrounds at `MAX_ROOM_BGFRAMES`: no count bounds them, and the old readers
+  resized to the saved number. The free move list slots: the reader calls `restore_movelists()`, which
+  `EnterRestoredGame` already called, so a whole restore is as before.
+- **Batch d** (`moved`): the writers, readers and prescans of the six blocks of bytes and of the GUI's block
+  moved into `savegame_blocks.cpp`; `FindCarriedComponent` and `CarriedComponent` deleted. The agent's own
+  object comparison died with a restart of the session; the supervisor ran it again: 679 objects identical, 2
+  in bytes only, 2 in code (`savegame_blocks.obj`, `savegame_components.obj`): not "purely mechanical" by the
+  tool, since the moved functions changed namespace (listed as removed and added) and the block table's
+  functions changed by design. The save's bytes before and after: equal (18,190).
+- **Batch e** (`deleted`, then `refusal`): 55 files, 7,519 lines deleted. `savegame_components.cpp/.h`; the
+  eight `ReadFromSavegame` methods (`GameState`, `Character`, `RoomState`, `RoomObject`, `MoveList`,
+  `ScreenOverlay`, `AnimatedOverlay`, `QueuedAudioItem`) and six version enums; `SavegameVersion`,
+  `SaveDataFormat::IsLegacy`, the legacy header; the version parameter and the old branches of the byte
+  blocks' readers; `RestoredData::HasLoopCounter`, `HasOptions`, `HasRoomNames`, `PluginDataVersion`; the
+  legacy part of `KeepAcrossRestore`; `LEGACY_*` constants without a user; `LegacySave.*` and
+  `Engine/test/data/legacy_save/`; the three saves under `Common/test/data/compat/`. Kept though it looks old:
+  `Common/gui`'s save methods and `kGuiSvgVersion_*` (the GUI's block), `GameState::LEGACY_MAXGLOBALVARS` (the
+  script's offsets), `SavegameDescription::LegacyID` (the game's unique ID), the signature itself, as
+  `SavegameSource::UpstreamSignature`. The round trip of a whole game through the blocks, which the old-format
+  save gave, is `RoomSaveBlocks.WholeGameComesBackTheSameThroughTheBlocks` (every saved field altered through
+  the tables; over 500 lines compared). `CheckRestoredRoomNames` only checks now (a save always holds the
+  names). The refusal: `kSvgErr_OtherEngineFormat`, "Saved by another engine or by an earlier version of this
+  one, which this engine does not load.", in `OpenSavegameBase`, so for a restore, a prescan and a
+  description alike.
+- **What a script, a plugin or a player can see that differs:**
+  - a save of an AGS 4.0 engine, of this fork before 2026-11-18, or of a development build of revisions 1 and
+    2 is refused, the game goes on: `RestoreGameSlot` shows "Unable to restore the saved game." with the
+    message; `ListBox.FillSaveGameList` lists the slot as "INVALID SLOT n"; `Game.GetSaveSlotDescription`
+    gives null; `Game.ScanSaveSlots` leaves the slot out (read from the code, not run in a game);
+  - a save made before a patch that inserted, deleted, moved or renamed an object, a hotspot, a region, a
+    walkable area or a walk-behind of a room the player has visited is refused with "Mismatching Room 5
+    Objects: #2 is "…" in the save and "…" in the game."; `Game.ScanSaveSlots` still lists its slot (the
+    prescan reads no room file) and `validate_restored_save` does not run for it;
+  - a corrupt save with an overlay ID or a move list length of 65,536 or more, a room state of more objects
+    than a room file holds, more backgrounds than a room has or a bitmap larger than its block is refused,
+    where the engine allocated what the number said;
+  - a restore reads the head and the names of every visited room's file (below). Plugins see no change.
+- **Size**, stored bytes: the corpus game's own save in room 108, 25,066 (revision 2) to about 25,870 (three
+  runs: 25,845, 25,894, 25,869; the old format's was 26,244): "Room States" 447 to 1,217 (inflated 6,117 to
+  4,467), "Loaded Room State" 34 to 106; the cost is the room state's schema once and 98 entity names per
+  visited room. The fixture game: 10,119 to 10,887.
+- **Time of the names check** (a temporary timer, the real reader on the corpus game's 53 room files): 31.8 ms
+  the first time (cold files; median 568 µs a room, the largest 2.9 ms), then 6.25 and 6.70 ms (median 104 and
+  113 µs).
+- **Tests:** 1,443 at the start (with two local saves); 1,449 after b; 1,457 after c (+12 `RoomSaveBlocks`,
+  the refusal of a revision below the lowest; the tests of revision 1 and the two local cases gone); 1,449 at
+  the end (the old format's tests gone, two for the refusal, two `compat_game_*` for three
+  `compat_restore_*`); 1 disabled and 2 skipped throughout. The new tests of batch c were not seen failing on
+  the old code.
+- **Found and not fixed** (PLAN.md 5.13 has the readers' list): a finished backward move can leave
+  `MoveList::Stage` at `UINT32_MAX` (`NextStage` decrements from 0, then `Complete()`), which
+  `StageSpeeds[Stage]` would then index (reasoned, not run); `CalculateMoveList` doubles a one-point path and
+  sizes `StageSpeeds` and `StageFlags` for one stage; `AddAnimatedOverlay` resizes to a saved ID (capped by the
+  block's reader now). **Still shaped for the old format, reported and left** (each a behaviour change to
+  decide): a room object's `Sprite`, `Baseline`, `BlockingRect` and `AnimWait` and a walk-behind's `Baseline`
+  kept within 16 bits (room.cpp `StartObjectsFromDefinitions` and `StartEntitiesFromDefinitions`,
+  room_object.cpp, object.cpp, with three tests of `room_state_test.cpp` that pin it);
+  `RoomRegionState::IsEnabled` a `char`; `RestoredData::RoomLightLevels` and the two zoom arrays `short` where
+  the room's fields are `int`.
+- **The rename tool and `assert`**, the test target's partial link, and `git rm` refusing a file with local
+  changes (the deletions of batch e are staged, nothing else is) are what cost time.
+- **Verified** (the finished tree, 2026-11-22): `prepush.py --auto --base HEAD`, every stage: `format`,
+  `helpers`, `layers`, `buildlists`, `build` with `ctest`, `tidy` (two findings on changed lines, a C-style
+  cast in `screen_overlay.cpp` and a `push_back` in a test: fixed, the stage run again, clean), `headers`,
+  `libcxx`, `emscripten`, `msbuild` (five solutions, the editor's NUnit tests), and once at the very end
+  `linux` (GCC 13 in WSL, 1,448 of 1,448 run) and the sanitizers (ASan, UBSan and leaks on the unit tests and
+  the auto-test game: no finding in 9 logs); `ci/corpus/run.py`, 53 of 53 rooms (its first try stopped on the
+  known "access denied" of its work directory before any room ran); `compare_objects.py` for batch a
+  (identical) and batch d (above).
+- **Not verified:** a restore refused for a room's names in a running game (unit tests, with the real reader
+  on a room file written by the test; `restore_flow` runs the check on equal names); what a script sees of a
+  refused upstream save in a running game; audio, plugins, videos and an 8-bit game through a restore; the
+  Xcode project (edited, built by nothing); macOS, Android, iOS, the Linux builder image's GCC 8.
+
 ### 5.8 step 1: Common's save code into the engine
 
 *Definition:* PLAN.md 5.8 step 1: the `...Savegame` methods of six `Common/game` files go to

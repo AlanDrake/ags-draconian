@@ -91,8 +91,8 @@ Entry points, in reading order:
   `kRoomFileErr_FormatNotSupported`; the `v363_objects` block and LZW backgrounds stay (4.0 rooms use them).
   The editor opens projects saved by 4.0 or later (version index 3999901, open-format rooms; 3.4-2): an
   older one is refused with "open and save it with the AGS 4.0 editor first", "Import existing room" and room
-  templates take 4.0 `.crm` files only. Saves and the script API are still at upstream's minimums (3.4
-  steps 3 and 4).
+  templates take 4.0 `.crm` files only. Saves: the fork's own format only (below, "The save format"; upstream's
+  saves are refused). The script API is still at upstream's minimum (3.4 step 4).
 - CMake and the hand-written Windows solutions are the build systems for the engine, `agscc` and the
   tools (D5; 3.2a/b, 2026-11-05; 3.2c, 2026-11-07): the Makefiles, `make.yml` and `dh --buildsystem
   makefile` are gone, `debian/rules` calls CMake, CI installs the tools with `cmake --install`. Adding an
@@ -241,7 +241,7 @@ through `game.Def()` (a function that reads it more than once, or once inside a 
   `Screen.InRoomTransition`, `Screen.SavedViewportBitmap`, `GammaAdjustment`, `EventClaimed`; upstream's
   `play.room_changes`, `play.screen_is_faded_out`, `eventClaimed`...); game state that a save should hold and
   does not yet is copied from the running game by `KeepAcrossRestore` (same file; today the buttons' image
-  offsets, until the GUI block is records, and for a legacy save the options above 39; two options are the
+  offsets, until the GUI block is records; two options are the
   running game's on purpose, whatever the save: `OPT_SAVECOMPONENTSIGNORE`, `OPT_AUTOTRANSPARSERSAID`); everything
   else has a new game's value in the restored game. **A restart** (`RestartGame()`): the restart point's save
   restored if there is one, otherwise `RestartGameFromDefinition` (same file): a new game started aside, the
@@ -253,12 +253,17 @@ through `game.Def()` (a function that reads it more than once, or once inside a 
   game `Engine/test/data/restore_flow` (`ctest -R restore_flow`; its `make_fixture.py` rebuilds it) runs a
   truncated save, a refused one, one with a component ignored, a plain one, a restart with and without a
   restart point, a restore after it and a restore asked for in a room's leave event.
-- **The save format** is the fork's own (5.12 step 1, 2026-11-18; RUNTIME-SPLIT.md 6a "The design of 5.12"):
-  the signature `AGS Draconian saved game`, **one revision number for the whole save** (`SaveRevision`,
-  `savegame.h`: a plain counter, no version per block or field), then blocks
-  (`Engine/game/save/savegame_blocks.cpp`) with the names, order and `SaveCmpSelection` flags of upstream's
-  components. Eight blocks are **records written from the field tables** (Game Info, Game State, Audio,
-  Characters, Inventory Items, Dialogs, Mouse Cursors, Views): a block holds the names and shapes of its record
+- **The save format** is the fork's own, and the only one the engine reads (5.12, 2026-11-18 to 22;
+  RUNTIME-SPLIT.md 6a "The design of 5.12"; PLAN.md D8): a file with upstream's signature (a save of an AGS 4.0
+  engine, or of this fork before 5.12) is refused where the signature is read (`kSvgErr_OtherEngineFormat`), and
+  there is no legacy reader, no `ReadFromSavegame` method and no version per component any more.
+  The signature `AGS Draconian saved game`, **one revision number for the whole save** (`SaveRevision`,
+  `savegame.h`: a plain counter, no version per block or field; the engine reads from
+  `kSaveRev_LowestSupported`, 3, on), then blocks
+  (`Engine/game/save/savegame_blocks.cpp`, which writes and reads every one) with the names, order and
+  `SaveCmpSelection` flags of upstream's components. Thirteen blocks are **records written from the field
+  tables** (Game Info, Game State, Audio, Characters, Inventory Items, Dialogs, Mouse Cursors, Views, and since
+  revision 3 Room States, Loaded Room State, Move Lists, Overlays, AnimatedOverlays): a block holds the names and shapes of its record
   types' `Saved` fields once (`RecordSchema`, `Common/util/field_record.h`), then the values; the reader matches
   names, so a field the save lacks keeps the new game's value and one the engine dropped is read past. What a
   `Game`, a `Room`, a camera, a viewport or an audio channel holds outside a table goes through a small struct
@@ -278,24 +283,33 @@ through `game.Def()` (a function that reads it more than once, or once inside a 
   the game."), whatever the flags and the script's `validate_restored_save`: a patch that inserted, deleted,
   moved or renamed an object. Nothing is matched by name, since every other number in a save (a script's
   variables first) means the saving game's list. A list that becomes records gets its names the same way.
-  The other blocks are **carried**: the legacy component's bytes at its last version, written and read by the
-  functions in `savegame_components.cpp`, which is otherwise the **legacy reader** of files with upstream's
-  signature (saves of 4.0 engines and of this fork before the change) and gains no field: a carried block is
-  never changed, it is replaced by a block of records. **Adding a saved field** is adding its row, taking
+  **A room state** (a state of "Room States", and the temporary one inside "Loaded Room State") is one record,
+  `RoomState`, after the count of its objects (the reader sizes the list: a list of records keeps its length when
+  it is read), with a second record of its entities' script names (`SavedRoomNames`). `CheckRestoredRoomNames`
+  (`ReadSaveIntoGame`, before the games exchange) reads each saved room's file without its images
+  (`ReadRoomFileScriptNames`, room.cpp) and refuses the restore where a name differs at an index ("Mismatching
+  Room 5 Objects: #2 is ..."); a room file that cannot be read is a warning; a prescan reads no room file. A
+  new game has no room state, overlay or move list, so these blocks write every object, and a saved number
+  that no count bounds (an overlay's ID, the move lists' length) is capped by the reader (`kMaxSavedSlots`).
+  The other blocks are **bytes**, each with its writer and reader side by side in the same file: what rows
+  cannot describe (Dynamic Sprites, Dynamic Surfaces, Script Modules, Managed Pool, RTTI, Plugin Data), and the
+  "GUI" block, which is the save methods of `Common/gui`'s classes and of `AnimatingGUIButton` until it becomes
+  records (5.1a step 5): it gains no field until then. **Adding a saved field** is adding its row, taking
   `kSaveRev_Current` up by one and regenerating `Engine/test/data/save_schema.txt` (the test
   `SaveSchema.MatchesTheSnapshot` fails until then and prints the command); no reader code, no version check.
   A change of meaning under an unchanged name is a step in `UpgradeRestoredGame` (`savegame.cpp`); a change of
-  a block's layout outside the records is a branch on the revision in that block's reader (`ReadListNames`). A
+  a block's layout outside the records is a branch on the revision in that block's reader (every reader is
+  given it; none branches today). A
   save is promised to load from a commit on the main branch on, not from a branch's test build (the user,
   2026-11-18): two branches both take the next revision. The unit tests write the current revision only, so before the
   revision goes up a whole save of the outgoing one is written by the unchanged engine on the 4.0.0.30
   fixture game and kept **on the developer's machine, never in the repository** (the user, 2026-11-21): the
   git-ignored `.compare/save-revisions/<name>/agssave.001`, for which `Engine/CMakeLists.txt` adds a
-  `compat_restore_local-<name>` case when the build is configured. CI has none. The legacy reader's guard is
-  `LegacySave.OldFormatSavesAreReadAsTheEngineWroteThem` (`Engine/test/data/legacy_save/`: buffers written by the
-  last engine with the old writers, and the field lines each must change in a game; the writers are gone, so the
-  data cannot be made again: a row that is dropped loses its line there by hand) and the
-  `compat_restore_*` cases of the released 4.0 engines and of the fork's last old-format engine.
+  `compat_restore_local-<name>` case when the build is configured (none today: revisions 1 and 2 are not read).
+  CI has none. The whole format's guards: `RoomSaveBlocks.WholeGameComesBackTheSameThroughTheBlocks` (every
+  saved field of a game altered through the tables), `restore_flow`, and `compat_game_<release>`, in which the
+  engine runs a game built by a released 4.0 editor (`Common/test/data/compat/<release>/game.ags`), lets it
+  save and restores that save.
 - **The room's live entities** have two kinds of definition field: the ones a room state keeps between visits and
   a save holds (an object's position and sprite, a hotspot's `Name`, a walk-behind's `Baseline`, a walkable area's
   `FaceDirectionRatio`), and the ones the room file gives again at every load (`RebindDefinition`, called by
@@ -310,14 +324,19 @@ through `game.Def()` (a function that reads it more than once, or once inside a 
   `IsMoving()`, `FrameSoundState`), as bases of `CharacterState` and `RoomObjectState`; the logic is still each
   type's own (5.10).
 - **Custom properties**: the values a script sets during play are the live object's `PropertyOverrides`
-  (character, inventory item, dialog, audio clip); the game file's are `GameDef`'s lists
+  (character, inventory item, dialog, audio clip; a room's object, hotspot, region and walkable area, and
+  `RoomState::PropertyOverrides` for the room itself); the game file's are `GameDef`'s lists
   (`game.CharacterProperties[i]`...); the GUI's play values are still `game.Play.GuiProperties` and
-  `GuiControlProperties`, the room's are lists of `RoomState`.
+  `GuiControlProperties`.
 - **Field tables** (5.9, RUNTIME-SPLIT.md 6; `Common/util/field_table.h`): every data member of an `XDef` or
   `XState`, and of `GameState`, has one row in the struct's table, in its source file (`kCharacterDefFields` in
   `character_def.cpp`); a field added without a row does not build (`static_assert(FieldsCoverStruct(...))`), so
-  these structs stay aggregates (no private data, no constructor written out). Not yet: `RoomDef`, `RoomState`,
-  `GameDef`. A member of a class type with private data is one row, with a `FieldValue` specialization beside the
+  these structs stay aggregates (no private data, no constructor written out). `RoomState`, `MoveList` and the
+  overlays' states (`ScreenOverlayState`, `AnimatedOverlayState`: aggregates that their classes derive from
+  privately, `GetState()`) have theirs since 5.12 step 4; a live class with two parts has a table of base rows
+  (`RoomObject`: "Def", "State"), without the count. Not yet: `RoomDef`, `GameDef`. A table's rows live in a
+  source that every target using the table links (`AnimFlowParams`' are in `move_list.cpp`: `engine_test` links a
+  part of the engine). A member of a class type with private data is one row, with a `FieldValue` specialization beside the
   table (`GameState::ScriptTimers`, a `ScriptTimerSet`). A table has a name (`return {"CharacterDef",
   kCharacterDefFields};`), which with the rows' names is a part of the save format: both stay when the C++ name
   changes. A row is a name, a member and a role, nothing more, and the
