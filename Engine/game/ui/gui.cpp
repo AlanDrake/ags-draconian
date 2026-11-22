@@ -671,24 +671,24 @@ void GUI_SetScale(ScriptGUI *sgui, float scale_x, float scale_y)
 int GUI_GetProperty(ScriptGUI *sgui, const char *property)
 {
     Game &game = Game::Current();
-    return get_int_property(game.Def().GuiProperties[sgui->id], game.Play.GuiProperties[sgui->id], property);
+    return get_int_property(game.Def().GuiProperties[sgui->id], game.Guis[sgui->id].GetPropertyOverrides(), property);
 }
 
 const char *GUI_GetTextProperty(ScriptGUI *sgui, const char *property)
 {
     Game &game = Game::Current();
-    return get_text_property_dynamic_string(game.Def().GuiProperties[sgui->id], game.Play.GuiProperties[sgui->id],
-                                            property);
+    return get_text_property_dynamic_string(game.Def().GuiProperties[sgui->id],
+                                            game.Guis[sgui->id].GetPropertyOverrides(), property);
 }
 
 bool GUI_SetProperty(ScriptGUI *sgui, const char *property, int value)
 {
-    return set_int_property(Game::Current().Play.GuiProperties[sgui->id], property, value);
+    return set_int_property(Game::Current().Guis[sgui->id].GetPropertyOverrides(), property, value);
 }
 
 bool GUI_SetTextProperty(ScriptGUI *sgui, const char *property, const char *value)
 {
-    return set_text_property(Game::Current().Play.GuiProperties[sgui->id], property, value);
+    return set_text_property(Game::Current().Guis[sgui->id].GetPropertyOverrides(), property, value);
 }
 
 //=============================================================================

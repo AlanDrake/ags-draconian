@@ -84,6 +84,12 @@ void GUILabel::Draw(Bitmap *ds, int x, int y)
                               lines_rect, (FrameAlignment)TextAlignment, limit_by_label_frame);
 }
 
+void GUILabel::UpdateDerivedValues()
+{
+    OnTextChanged();
+    GUITextFieldControl::UpdateDerivedValues();
+}
+
 void GUILabel::OnTextChanged()
 {
     // Check for macros within text
@@ -113,48 +119,6 @@ void GUILabel::ReadFromFile_Ext363(Stream *in, GuiVersion gui_version)
     in->ReadInt32(); // reserved
     in->ReadInt32();
     in->ReadInt32();
-}
-
-void GUILabel::ReadFromSavegame(Stream *in, GuiSvgVersion svg_ver)
-{
-    GUIControl::ReadFromSavegame(in, svg_ver);
-    Font = in->ReadInt32();
-    TextColor = in->ReadInt32();
-    Text = StrUtil::ReadString(in);
-    TextAlignment = (FrameAlignment)in->ReadInt32();
-
-    if (svg_ver >= kGuiSvgVersion_40027)
-    {
-        TextOutlineColor = in->ReadInt32();
-        in->ReadInt32(); // reserved
-        in->ReadInt32();
-        in->ReadInt32();
-    }
-    else
-    {
-        SetDefaultLooksFor363();
-    }
-
-    TextMacro = GUI::FindLabelMacros(Text);
-}
-
-void GUILabel::WriteToSavegame(Stream *out) const
-{
-    GUIControl::WriteToSavegame(out);
-    out->WriteInt32(Font);
-    out->WriteInt32(TextColor);
-    StrUtil::WriteString(Text, out);
-    out->WriteInt32(TextAlignment);
-    // kGuiSvgVersion_40027
-    out->WriteInt32(TextOutlineColor);
-    out->WriteInt32(0); // reserved
-    out->WriteInt32(0);
-    out->WriteInt32(0);
-}
-
-void GUILabel::SetDefaultLooksFor363()
-{
-    TextOutlineColor = 16;
 }
 
 } // namespace Common

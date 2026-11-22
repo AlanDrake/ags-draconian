@@ -410,61 +410,6 @@ void GUISlider::ReadFromFile_Ext363(Stream *in, GuiVersion gui_version)
     in->ReadInt32();
 }
 
-void GUISlider::ReadFromSavegame(Stream *in, GuiSvgVersion svg_ver)
-{
-    GUIControl::ReadFromSavegame(in, svg_ver);
-    BackgroundImage = in->ReadInt32();
-    HandleImage = in->ReadInt32();
-    HandleOffset = in->ReadInt32();
-    MinValue = in->ReadInt32();
-    MaxValue = in->ReadInt32();
-    Value = in->ReadInt32();
-
-    if (svg_ver >= kGuiSvgVersion_40026)
-    {
-        HandleColor = in->ReadInt32();
-        BorderShadeColor = in->ReadInt32();
-        in->ReadInt32(); // reserved
-        in->ReadInt32();
-        in->ReadInt32();
-        in->ReadInt32();
-    }
-    else
-    {
-        SetDefaultLooksFor363();
-    }
-
-    // Reset dynamic values
-    CachedBar = Rect();
-    CachedHandle = Rect();
-    HandleRange = 0;
-    // Clamp value range, in case the data is wrong
-    MaxValue = std::max(MinValue, MaxValue);
-    MinValue = std::min(MinValue, MaxValue);
-    Value = Math::Clamp(Value, MinValue, MaxValue);
-
-    UpdateMetrics();
-    UpdateGraphicSpace();
-}
-
-void GUISlider::WriteToSavegame(Stream *out) const
-{
-    GUIControl::WriteToSavegame(out);
-    out->WriteInt32(BackgroundImage);
-    out->WriteInt32(HandleImage);
-    out->WriteInt32(HandleOffset);
-    out->WriteInt32(MinValue);
-    out->WriteInt32(MaxValue);
-    out->WriteInt32(Value);
-    // kGuiSvgVersion_40026
-    out->WriteInt32(HandleColor);
-    out->WriteInt32(BorderShadeColor);
-    out->WriteInt32(0); // reserved
-    out->WriteInt32(0);
-    out->WriteInt32(0);
-    out->WriteInt32(0);
-}
-
 void GUISlider::SetDefaultLooksFor363()
 {
     Flags |= kGUICtrl_SolidBack | kGUICtrl_ShowBorder;

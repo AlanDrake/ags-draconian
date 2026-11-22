@@ -15,7 +15,7 @@
 // The game data of the save format that this engine writes (SaveRevision; RUNTIME-SPLIT.md 6a, "The design of 5.12"):
 // a list of blocks, in the order of the table in savegame_blocks.cpp. A block holds records written from the field
 // rows (field_record.h), or bytes that its own functions write and read: the data that rows cannot describe (bitmaps,
-// the scripts' data, managed objects, the plugins' bytes) and the GUI's, which is not records yet.
+// the scripts' data, managed objects, the plugins' bytes).
 //
 //=============================================================================
 #pragma once

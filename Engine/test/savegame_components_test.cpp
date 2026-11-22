@@ -1027,22 +1027,12 @@ struct KeptPlayState
 
 } // namespace
 
-// Every field of the game state that is a part of the game's state comes back from a save, but the ones below. The rows
-// of GameState say which fields those are, so a field added to it is checked here without a line of this test changing.
-// The state is restored into a new one, as a started game has it (its default volumes one per audio type); the room's
-// fields that the block also holds are the room's as it is, written and read back unchanged.
+// Every field of the game state that is a part of the game's state comes back from a save. The rows of GameState say
+// which fields those are, so a field added to it is checked here without a line of this test changing. The state is
+// restored into a new one, as a started game has it (its default volumes one per audio type); the room's fields that
+// the block also holds are the room's as it is, written and read back unchanged.
 TEST_F(SavegameContent, EveryGameStateFieldIsRestored)
 {
-    // The saved fields that these blocks do not give back, and why
-    const struct
-    {
-        const char *Name;
-        const char *Reason;
-    } not_restored_here[] = {
-        {"GuiProperties", "saved by the \"GUI\" block, one per GUI; the test process has none"},
-        {"GuiControlProperties", "saved by the \"GUI\" block, one per control; the test process has none"},
-    };
-
     KeptPlayState kept;
     Game &game = Game::Current();
     GameState before = GameState();
@@ -1065,21 +1055,9 @@ TEST_F(SavegameContent, EveryGameStateFieldIsRestored)
     ASSERT_TRUE(err) << err->FullMessage().GetCStr();
 
     std::string lost;
-    std::vector<std::string> excluded;
     for (const String &line : DiffFields(before, game.Play, false))
-    {
-        const std::string text = line.GetCStr();
-        const auto exclusion =
-            std::find_if(std::begin(not_restored_here), std::end(not_restored_here),
-                         [&text](const auto &field) { return text.rfind(std::string(field.Name) + ":", 0) == 0; });
-        if (exclusion != std::end(not_restored_here))
-            excluded.emplace_back(exclusion->Name);
-        else
-            lost += text + "\n";
-    }
+        lost += std::string(line.GetCStr()) + "\n";
     EXPECT_EQ("", lost);
-    // each exclusion is still needed: the field does not come back
-    EXPECT_EQ(std::size(not_restored_here), excluded.size());
 }
 
 // A restore replaces the parsed words with the saved ones (a record replaces a list of plain values)

@@ -343,16 +343,16 @@ void GUIButton::SetImageFlags(SpriteTransformFlags flags)
     UpdateCurrentImage();
 }
 
-void GUIButton::SetImageOffset(int xoff, int yoff)
-{
-    ImageOffsetX = xoff;
-    ImageOffsetY = yoff;
-    UpdateCurrentImage();
-}
-
 void GUIButton::SetImageFlip(GraphicFlip flip)
 {
     SetImageFlags((SpriteTransformFlags)((ImageFlags & ~kSprTf_FlipXY) | GfxDef::GetFlagsFromFlip(flip)));
+}
+
+void GUIButton::UpdateDerivedValues()
+{
+    OnTextChanged();
+    UpdateCurrentImage();
+    GUITextFieldControl::UpdateDerivedValues();
 }
 
 void GUIButton::SetCurrentImage(int32_t new_image, SpriteTransformFlags flags, int xoff, int yoff)
@@ -516,92 +516,6 @@ void GUIButton::ReadFromFile_Ext363(Stream *in, GuiVersion gui_version)
     in->ReadInt32();
 
     UpdateCurrentImage();
-}
-
-void GUIButton::ReadFromSavegame(Stream *in, GuiSvgVersion svg_ver)
-{
-    GUIControl::ReadFromSavegame(in, svg_ver);
-    NormalImage = in->ReadInt32();
-    MouseOverImage = in->ReadInt32();
-    PushedImage = in->ReadInt32();
-    Font = in->ReadInt32();
-    TextColor = in->ReadInt32();
-    SetText(StrUtil::ReadString(in));
-    TextAlignment = (FrameAlignment)in->ReadInt32();
-    // CHECKME: possibly this may be avoided, and currentimage updated according
-    // to the button state after load
-    CurrentImage = in->ReadInt32();
-    int old_paddingx = 0, old_paddingy = 0;
-    if (svg_ver >= kGuiSvgVersion_40010)
-    {
-        old_paddingx = in->ReadInt32();
-        old_paddingy = in->ReadInt32();
-        // valid since kGuiSvgVersion_40026
-        ButtonFlags = in->ReadInt32();
-        BorderShadeColor = in->ReadInt32();
-    }
-    if (svg_ver >= kGuiSvgVersion_40026)
-    {
-        MouseOverBackColor = in->ReadInt32();
-        PushedBackColor = in->ReadInt32();
-        MouseOverBorderColor = in->ReadInt32();
-        PushedBorderColor = in->ReadInt32();
-        MouseOverTextColor = in->ReadInt32();
-        PushedTextColor = in->ReadInt32();
-        // valid since kGuiSvgVersion_40027
-        TextOutlineColor = in->ReadInt32();
-        in->ReadInt32(); // reserved
-        in->ReadInt32();
-        in->ReadInt32();
-    }
-    else
-    {
-        SetDefaultLooksFor363();
-
-        PaddingX = std::max(0, old_paddingx - 1);
-        PaddingY = std::max(0, old_paddingy - 1);
-    }
-
-    ImageFlags = (SpriteTransformFlags)in->ReadInt32();
-
-    // Update current state after reading
-    Pushed = false;
-    MouseOver = false;
-    UpdateControlRect(); // in case they had old-style padding
-    UpdateCurrentImage();
-}
-
-void GUIButton::WriteToSavegame(Stream *out) const
-{
-    GUIControl::WriteToSavegame(out);
-    out->WriteInt32(NormalImage);
-    out->WriteInt32(MouseOverImage);
-    out->WriteInt32(PushedImage);
-    out->WriteInt32(Font);
-    out->WriteInt32(TextColor);
-    StrUtil::WriteString(GetText(), out);
-    out->WriteInt32(TextAlignment);
-    out->WriteInt32(CurrentImage);
-    // kGuiSvgVersion_40010
-    out->WriteInt32(PaddingX);
-    out->WriteInt32(PaddingY);
-    // valid since kGuiSvgVersion_40026
-    out->WriteInt32(ButtonFlags);
-    out->WriteInt32(BorderShadeColor);
-    // kGuiSvgVersion_40026
-    out->WriteInt32(MouseOverBackColor);
-    out->WriteInt32(PushedBackColor);
-    out->WriteInt32(MouseOverBorderColor);
-    out->WriteInt32(PushedBorderColor);
-    out->WriteInt32(MouseOverTextColor);
-    out->WriteInt32(PushedTextColor);
-    // valid since kGuiSvgVersion_40027
-    out->WriteInt32(TextOutlineColor);
-    out->WriteInt32(0); // reserved
-    out->WriteInt32(0);
-    out->WriteInt32(0);
-    // since kGuiSvgVersion_400
-    out->WriteInt32(ImageFlags);
 }
 
 void GUIButton::SetDefaultLooksFor363()

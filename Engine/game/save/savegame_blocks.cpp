@@ -51,13 +51,17 @@
 //   written (the ones that are not empty); each as its index and its record set {MoveList}.
 // - "Overlays": the schema; the count of the overlays; each as its record set {Overlay}, whose ID is a field.
 //   "AnimatedOverlays": the same with {AnimatedOverlay}.
+// - "GUI": seven entity lists (the GUIs, then the buttons, labels, inventory windows, sliders, text boxes and list
+//   boxes), with their heads first: each list's length (the GUIs' followed by each GUI's control count) and the script
+//   names of its objects; then one schema; then each list's objects as an entity list holds them; then the count of the
+//   button animations and each one's record set {ButtonAnimation}, every one (a new game has none).
 // A new game has no overlay, move list or room state: these blocks write every object that exists, with no baseline. A
 // list block that writes no object writes an empty schema in the place of its schema (kEmptySchemaWithoutObjects).
 //
 // The blocks of bytes (the dynamic sprites and surfaces, the scripts' data, the managed pool, the RTTI, the plugins'
-// data, and the "GUI" block, which is not records yet) hold what their writers below write: the layout of upstream's
-// save component of the same name at its last version, which their readers read. This engine reads saves of
-// kSaveRev_LowestSupported on, in which every other block holds records.
+// data) hold what their writers below write: the layout of upstream's save component of the same name at its last
+// version, which their readers read. This engine reads saves of kSaveRev_LowestSupported on, in which every other block
+// holds records.
 //
 // The blocks of records read from memory: their data is read, inflated if it is deflated, into a buffer of the size
 // that the header gives, which the readers parse (RecordInput). Their writers write into memory (RecordOutput), and the
@@ -73,6 +77,7 @@
 #include <cstring>
 #include <iterator>
 #include <memory>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -81,7 +86,6 @@
 #include "game/audio/audio_clip.h"
 #include "game/audio_clip_type_def.h"
 #include "game/character_def.h"
-#include "game/customproperties.h"
 #include "game/dialog/dialog.h"
 #include "game/dialog_def.h"
 #include "game/game.h"
@@ -100,7 +104,6 @@
 #include "game/save/savegame_internal.h"
 #include "game/script.h"
 #include "game/ui/animating_gui_button.h"
-#include "game/ui/button.h"
 #include "game/view_def.h"
 #include "game/world/character.h"
 #include "game/world/inventory_item.h"
@@ -683,6 +686,39 @@ const void *Describe(RecordSchema &schema)
     return T::Fields().Rows;
 }
 
+// Whether an object hands out its records by Record<R>() (a GUI object, whose records are protected bases)
+template <typename R, typename Object, typename = void>
+struct HandsOutRecords : std::false_type
+{
+};
+
+template <typename R, typename Object>
+struct HandsOutRecords<R, Object, std::void_t<decltype(std::declval<const Object &>().template Record<R>())>>
+    : std::true_type
+{
+};
+
+// The record of type R that an object holds, the one way EntityRecords reaches it: the object itself for an entity whose
+// records are its public bases (a character), Record<R>() for a GUI object
+template <typename R, typename Object>
+const R &RecordIn(const Object &object)
+{
+    if constexpr (HandsOutRecords<R, Object>::value)
+        return object.template Record<R>();
+    else
+        return object; // NOLINT(bugprone-return-const-ref-from-parameter): an object of a game's list, no temporary
+}
+
+// The same, to read the record into
+template <typename R, typename Object>
+R &MutableRecordIn(Object &object)
+{
+    if constexpr (HandsOutRecords<R, Object>::value)
+        return object.template MutableRecord<R>();
+    else
+        return object;
+}
+
 // The record types of an object of an entity list, stated once per list (CharacterRecords and the others below): the
 // block's schema is described from them (DescribeWith), an object's record set is written from them (WriteSet), the
 // object is compared with the baseline's by them (SavedEqual) and read by them (Read). A record type added to an object
@@ -703,7 +739,7 @@ struct EntityRecords
     static void WriteSet(const Object &object, const RecordSchema &schema, RecordOutput &rec)
     {
         rec.WriteCount(sizeof...(Records));
-        (WriteSetRecord<Records>(object, schema, rec), ...);
+        (WriteSetRecord<Records>(RecordIn<Records>(object), schema, rec), ...);
     }
 
     // Tells whether two objects' record sets are written alike (SavedFieldsEqual of each type). Floats are compared with
@@ -712,16 +748,47 @@ struct EntityRecords
     template <typename Object>
     static bool SavedEqual(const Object &a, const Object &b)
     {
-        return (SavedFieldsEqual<Records>(a, b) && ...);
+        return (SavedFieldsEqual<Records>(RecordIn<Records>(a), RecordIn<Records>(b)) && ...);
     }
 
     // Reads a record of an object's record set into the object if its type is one of these (ReadRecordSet)
     template <typename Object>
     static bool Read(Object &object, RecordInput &in, const RecordType &type)
     {
-        return (ReadIfType<Records>(object, in, type) || ...);
+        return (ReadIfType<Records>(MutableRecordIn<Records>(object), in, type) || ...);
     }
 };
+
+// The functions of several blocks' lists of record types (DescribeWith), each one once, in the order they are first
+// met: the types of a block that holds several entity lists whose objects share record types ("GUI")
+template <size_t Total>
+struct UniqueDescribeFns
+{
+    std::array<DescribeFn, Total> Fns{};
+    size_t Count = 0u;
+
+    const DescribeFn *data() const { return Fns.data(); }
+    size_t size() const { return Count; }
+};
+
+template <size_t... N>
+constexpr UniqueDescribeFns<(N + ...)> DescribeEachOnce(const std::array<DescribeFn, N> &...lists)
+{
+    UniqueDescribeFns<(N + ...)> unique;
+    const auto add = [&unique](const auto &list)
+    {
+        for (DescribeFn fn : list)
+        {
+            bool seen = false;
+            for (size_t i = 0; i < unique.Count; ++i)
+                seen = seen || unique.Fns[i] == fn;
+            if (!seen)
+                unique.Fns[unique.Count++] = fn;
+        }
+    };
+    (add(lists), ...);
+    return unique;
+}
 
 // Whether a block that holds nothing but a list of objects (an entity list, the overlays, their animations, the room
 // states, the move lists) writes an empty schema (no record type) in the place of its schema when it writes no object: its reader then has no record to read, and reads an empty schema as any
@@ -776,8 +843,7 @@ void WriteListObjects(RecordOutput &rec, const std::vector<size_t> &written, Wri
     }
 }
 
-// The game state's rows that the "Audio" block holds, and those that the "GUI" block holds; the "Game State" block holds
-// the others
+// The game state's rows that the "Audio" block holds; the "Game State" block holds the others
 bool IsAudioBlockRow(const char *name)
 {
     return std::strcmp(name, "DefaultAudioTypeVolumes") == 0;
@@ -785,8 +851,7 @@ bool IsAudioBlockRow(const char *name)
 
 bool IsGameStateBlockRow(const char *name)
 {
-    return !IsAudioBlockRow(name) && std::strcmp(name, "GuiProperties") != 0 &&
-           std::strcmp(name, "GuiControlProperties") != 0;
+    return !IsAudioBlockRow(name);
 }
 
 const void *DescribeGameStatePart(RecordSchema &schema)
@@ -834,7 +899,7 @@ const DescribeFn kGameInfoTypes[] = {&Describe<SavedGameInfo>};
 
 //-----------------------------------------------------------------------------
 //
-// "Game State": GameState as a part (but the rows of the "Audio" and "GUI" blocks), the game's values outside it, the
+// "Game State": GameState as a part (but the row of the "Audio" block), the game's values outside it, the
 // current room's play values, then the cameras and the viewports, each a record set
 //
 //-----------------------------------------------------------------------------
@@ -1184,8 +1249,8 @@ HSaveError PrescanAudioBlock(RecordInput &rec, SaveRevision /*revision*/, const 
 // other objects without a word. The names are a check, not a key: an object is read by its index, as every other number
 // in a save (a script's variables first) means the saving game's list. The other lists hold no names: the game data
 // has none for a view or an audio type; the audio clip that a channel plays is a number of the "Audio" block's channel
-// record; the GUIs are in a block of bytes, which gets names when it becomes records. The rooms' entities have their
-// names in the room states (SavedRoomNames), which a restore checks against the room files (CheckRestoredRoomNames).
+// record. The "GUI" block's seven lists hold their names as these do. The rooms' entities have their names in the room
+// states (SavedRoomNames), which a restore checks against the room files (CheckRestoredRoomNames).
 //
 //-----------------------------------------------------------------------------
 
@@ -2014,6 +2079,310 @@ HSaveError ReadMoveListsBlock(RecordInput &rec, SaveRevision /*revision*/, const
 
 //-----------------------------------------------------------------------------
 //
+// "GUI": the GUIs and their controls, seven entity lists in one block (GUIs, buttons, labels, inventory windows,
+// sliders, text boxes, list boxes), then the button animations, every one (a new game has none)
+//
+// The layout: the heads of the seven lists, so that a prescan reads them without an object: each list's length (the
+// GUIs' followed by each GUI's control count, which RestoredSaveInfo gives a script) and the script names of all its
+// objects; then the block's one schema; then each list's objects as an entity list holds them (the count of the objects
+// written, each as its index and record set); then the count of the animations and each one's record set
+// {ButtonAnimation}.
+//
+//-----------------------------------------------------------------------------
+
+// The record types of the objects of each list
+using GUIRecords = EntityRecords<GUIObjectDef, GUIObjectState, GUIDef, GUIState>;
+using GUIButtonRecords = EntityRecords<GUIObjectDef, GUIObjectState, GUIControlDef, GUIControlState, GUITextStyleDef,
+                                       GUITextStyleState, GUITextDef, GUIButtonDef, GUIButtonState>;
+using GUILabelRecords = EntityRecords<GUIObjectDef, GUIObjectState, GUIControlDef, GUIControlState, GUITextStyleDef,
+                                      GUITextStyleState, GUITextDef, GUILabelState>;
+using GUIInvWindowRecords =
+    EntityRecords<GUIObjectDef, GUIObjectState, GUIControlDef, GUIControlState, GUIInvWindowDef, GUIInvWindowState>;
+using GUISliderRecords =
+    EntityRecords<GUIObjectDef, GUIObjectState, GUIControlDef, GUIControlState, GUISliderDef, GUISliderState>;
+using GUITextBoxRecords = EntityRecords<GUIObjectDef, GUIObjectState, GUIControlDef, GUIControlState, GUITextStyleDef,
+                                        GUITextStyleState, GUITextDef, GUITextBoxDef>;
+using GUIListBoxRecords = EntityRecords<GUIObjectDef, GUIObjectState, GUIControlDef, GUIControlState, GUITextStyleDef,
+                                        GUITextStyleState, GUIListBoxDef, GUIListBoxState>;
+
+constexpr auto kGuiTypes =
+    DescribeEachOnce(GUIRecords::DescribeWith(), GUIButtonRecords::DescribeWith(), GUILabelRecords::DescribeWith(),
+                     GUIInvWindowRecords::DescribeWith(), GUISliderRecords::DescribeWith(),
+                     GUITextBoxRecords::DescribeWith(), GUIListBoxRecords::DescribeWith(&Describe<AnimatingGUIButton>));
+
+// The script name of a GUI or a control in a game's definition; empty past the definition's list
+template <typename Object, std::vector<Object> GameDef::*List>
+String GuiScriptName(const GameDef &game_def, size_t index)
+{
+    const std::vector<Object> &objects = game_def.*List;
+    return index < objects.size() ? objects[index].GetName() : String();
+}
+
+const NamedList kGuiNames = {"GUIs", &GuiScriptName<GUIMain, &GameDef::Guis>};
+const NamedList kGuiButtonNames = {"GUI Buttons", &GuiScriptName<GUIButton, &GameDef::GuiButtons>};
+const NamedList kGuiLabelNames = {"GUI Labels", &GuiScriptName<GUILabel, &GameDef::GuiLabels>};
+const NamedList kGuiInvWindowNames = {"GUI InvWindows", &GuiScriptName<GUIInvWindow, &GameDef::GuiInvWindows>};
+const NamedList kGuiSliderNames = {"GUI Sliders", &GuiScriptName<GUISlider, &GameDef::GuiSliders>};
+const NamedList kGuiTextBoxNames = {"GUI TextBoxes", &GuiScriptName<GUITextBox, &GameDef::GuiTextBoxes>};
+const NamedList kGuiListBoxNames = {"GUI ListBoxes", &GuiScriptName<GUIListBox, &GameDef::GuiListBoxes>};
+
+// One list of the "GUI" block: its objects' record types, its names (as the restore's messages and the definition have
+// them) and the game's list
+template <typename RecordsT, typename ObjectT>
+struct GuiList
+{
+    using Records = RecordsT;
+    using Object = ObjectT;
+    const NamedList &Names;
+    std::vector<Object> Game::*Objects;
+};
+
+const size_t kGuiListCount = 7;
+
+// Calls fn with each list of the "GUI" block, in the block's order
+template <typename Fn>
+void ForEachGuiList(Fn fn)
+{
+    fn(GuiList<GUIRecords, GUIMain>{kGuiNames, &Game::Guis});
+    fn(GuiList<GUIButtonRecords, GUIButton>{kGuiButtonNames, &Game::GuiButtons});
+    fn(GuiList<GUILabelRecords, GUILabel>{kGuiLabelNames, &Game::GuiLabels});
+    fn(GuiList<GUIInvWindowRecords, GUIInvWindow>{kGuiInvWindowNames, &Game::GuiInvWindows});
+    fn(GuiList<GUISliderRecords, GUISlider>{kGuiSliderNames, &Game::GuiSliders});
+    fn(GuiList<GUITextBoxRecords, GUITextBox>{kGuiTextBoxNames, &Game::GuiTextBoxes});
+    fn(GuiList<GUIListBoxRecords, GUIListBox>{kGuiListBoxNames, &Game::GuiListBoxes});
+}
+
+void WriteGuiBlock(const RecordSchema &schema, RecordOutput &rec, const WriteContext &context)
+{
+    Game &game = Game::Current();
+    // the heads, and which objects each list writes
+    std::array<std::vector<size_t>, kGuiListCount> written;
+    size_t written_count = game.ButtonAnimations.size();
+    size_t at = 0;
+    ForEachGuiList(
+        [&](const auto &list)
+        {
+            using List = std::decay_t<decltype(list)>;
+            const auto &objects = game.*list.Objects;
+            written[at] =
+                ObjectsToWrite<typename List::Records>(objects, objects.size(), BaselineList(context, list.Objects));
+            written_count += written[at++].size();
+            rec.WriteInt(static_cast<int64_t>(objects.size()));
+            if constexpr (std::is_same_v<typename List::Object, GUIMain>)
+            {
+                for (const GUIMain &gui : objects)
+                    rec.WriteInt(static_cast<int64_t>(gui.GetControlCount()));
+            }
+            WriteListNames(rec, objects.size(), list.Names);
+        });
+    WriteListSchema(schema, rec, written_count);
+    at = 0;
+    ForEachGuiList(
+        [&](const auto &list)
+        {
+            using List = std::decay_t<decltype(list)>;
+            const auto &objects = game.*list.Objects;
+            WriteListObjects(rec, written[at++], [&](size_t i) { List::Records::WriteSet(objects[i], schema, rec); });
+        });
+    rec.WriteCount(game.ButtonAnimations.size());
+    for (const AnimatingGUIButton &anim : game.ButtonAnimations)
+    {
+        rec.WriteCount(1);
+        WriteSetRecord(anim, schema, rec);
+    }
+}
+
+// Reads the control counts of the saved_count GUIs that a save holds into r_data (RestoredSaveInfo.GUIControlCount), and
+// asserts each one against the game's GUI of that index
+HSaveError ReadGuiControlCounts(RecordInput &rec, uint32_t saved_count, RestoredData &r_data)
+{
+    const Game &game = Game::Current();
+    HSaveError err;
+    r_data.DataCounts.GUIControls.clear();
+    for (uint32_t i = 0; i < saved_count && rec.Ok(); ++i)
+    {
+        const uint32_t count = ReadLayoutCount(rec);
+        r_data.DataCounts.GUIControls.push_back(count);
+        if (rec.Ok() && i < game.Guis.size() &&
+            !AssertGameContent(err, count, static_cast<uint32_t>(game.Guis[i].GetControlCount()),
+                               String::FromFormat("GUI %u Controls", i).GetCStr(), r_data.Result,
+                               r_data.DataCounts.GUIControls.back()))
+            return err;
+    }
+    return rec.Ok() ? HSaveError::None() : RecordError(rec);
+}
+
+// Reads the heads of the seven lists: each list's length, asserted against the game's (ReadListLength), the GUIs' control
+// counts (ReadGuiControlCounts), each list's script names (ReadListNames); the saved lengths go to saved_counts, in the
+// block's order
+HSaveError ReadGuiHeads(RecordInput &rec, RestoredData &r_data, std::array<uint32_t, kGuiListCount> &saved_counts)
+{
+    const Game &game = Game::Current();
+    HSaveError err = HSaveError::None();
+    size_t at = 0;
+    ForEachGuiList(
+        [&](const auto &list)
+        {
+            using List = std::decay_t<decltype(list)>;
+            const bool is_gui = std::is_same_v<typename List::Object, GUIMain>;
+            uint32_t &saved_count = saved_counts[at++];
+            if (!err)
+                return;
+            const size_t game_count = (game.*list.Objects).size();
+            err = ReadListLength(rec, static_cast<uint32_t>(game_count), list.Names.ContentName, r_data,
+                                 is_gui ? r_data.DataCounts.GUIs : r_data.DataCounts.Dummy, saved_count);
+            if (err && is_gui)
+                err = ReadGuiControlCounts(rec, saved_count, r_data);
+            if (err)
+                err = ReadListNames(rec, saved_count, game_count, list.Names);
+        });
+    return err;
+}
+
+// What a restored GUI needs besides its fields: the indices of the control under the mouse and of the pressed one
+// checked against its controls (one out of range gets a new GUI's value). Its derived values are computed once its
+// controls are read (ReadGuiBlock).
+void FinishRestoredGuiObject(const Game & /*game*/, size_t /*index*/, GUIMain &gui)
+{
+    const int count = gui.GetControlCount();
+    const GUIState fresh{};
+    GUIState &state = gui.MutableRecord<GUIState>();
+    if (state.MouseDownControl >= count)
+        state.MouseDownControl = fresh.MouseDownControl;
+    // a value below none's stands for the mouse locked on the pressed control
+    if (state.MouseOverControl >= count ||
+        (state.MouseOverControl < fresh.MouseOverControl && state.MouseDownControl < 0))
+        state.MouseOverControl = fresh.MouseOverControl;
+}
+
+// What a restored control needs besides its fields: its derived values, computed by the class
+void FinishRestoredGuiObject(const Game & /*game*/, size_t /*index*/, GUIControl &control)
+{
+    control.UpdateDerivedValues();
+}
+
+// An inventory window's character checked against the game's characters (out of range: the definition's), its top item
+// against the inventory's start (below: a new window's); then its derived values
+void FinishRestoredGuiObject(const Game &game, size_t index, GUIInvWindow &inv)
+{
+    const std::vector<GUIInvWindow> &defs = game.Def().GuiInvWindows;
+    GUIInvWindowDef &def = inv.MutableRecord<GUIInvWindowDef>();
+    if (def.CharacterID < -1 || def.CharacterID >= static_cast<int>(game.Characters.size()))
+        def.CharacterID = (index < defs.size() ? defs[index].Record<GUIInvWindowDef>() : GUIInvWindowDef()).CharacterID;
+    GUIInvWindowState &state = inv.MutableRecord<GUIInvWindowState>();
+    if (state.TopItem < 0)
+        state.TopItem = GUIInvWindowState().TopItem;
+    inv.UpdateDerivedValues();
+}
+
+// A list box's selected item and top item checked against its items (out of range: a new list box's), and a saved
+// game's index for each item (GetSavedGameIndex reads one per item); then its derived values
+void FinishRestoredGuiObject(const Game & /*game*/, size_t /*index*/, GUIListBox &box)
+{
+    const int item_count = static_cast<int>(box.Record<GUIListBoxDef>().Items.size());
+    const GUIListBoxState fresh{};
+    GUIListBoxState &state = box.MutableRecord<GUIListBoxState>();
+    if (state.SelectedItem < -1 || state.SelectedItem >= item_count)
+        state.SelectedItem = fresh.SelectedItem;
+    if (state.TopItem < 0 || (state.TopItem > 0 && state.TopItem >= item_count))
+        state.TopItem = fresh.TopItem;
+    state.SavedGameIndex.resize(static_cast<size_t>(item_count), -1);
+    box.UpdateDerivedValues();
+}
+
+// A slider's range ordered and its value in it, as the game file's reader leaves them (GUISlider::ReadFromFile); then
+// its derived values
+void FinishRestoredGuiObject(const Game & /*game*/, size_t /*index*/, GUISlider &slider)
+{
+    GUISliderDef &def = slider.MutableRecord<GUISliderDef>();
+    def.MaxValue = std::max(def.MinValue, def.MaxValue);
+    def.Value = std::min(std::max(def.Value, def.MinValue), def.MaxValue);
+    slider.UpdateDerivedValues();
+}
+
+// Tells whether a button animation names a button of the game (its index in the buttons' list, and the GUI and the
+// control of the GUI that it is) and a frame of the game's views
+bool IsAnimationOfTheGame(const Game &game, const AnimatingGUIButton &anim)
+{
+    if (anim.GuiID < 0 || static_cast<size_t>(anim.GuiID) >= game.Guis.size() || anim.ButtonID < 0 ||
+        static_cast<size_t>(anim.ButtonID) >= game.GuiButtons.size())
+        return false;
+    const GUIMain &gui = game.Guis[anim.GuiID];
+    if (gui.GetControlType(anim.ControlID) != kGUIButton || gui.GetControlID(anim.ControlID) != anim.ButtonID)
+        return false;
+    if (anim.View >= game.Views.size() || anim.Loop >= game.Views[anim.View].Loops.size())
+        return false;
+    return anim.Frame < game.Views[anim.View].Loops[anim.Loop].Frames.size();
+}
+
+// Reads the button animations into the game's list, which a new game has empty: their count, no more than kMaxSavedSlots
+// (the game has at most one per button), then each one's record set. An animation of a button or a frame that the game
+// does not have is dropped, with a warning.
+void ReadButtonAnimations(RecordInput &rec, Game &game)
+{
+    const uint64_t count = rec.ReadCount();
+    if (rec.Ok() && count > static_cast<uint64_t>(kMaxSavedSlots))
+        rec.Fail(String::FromFormat("%llu button animations (the largest taken: %lld)",
+                                    static_cast<unsigned long long>(count), static_cast<long long>(kMaxSavedSlots)));
+    for (uint64_t i = 0; i < count && rec.Ok(); ++i)
+    {
+        AnimatingGUIButton anim;
+        ReadRecordSet(rec, [&](const RecordType &type) { return ReadIfType(anim, rec, type); });
+        if (!rec.Ok())
+            break;
+        if (IsAnimationOfTheGame(game, anim))
+        {
+            game.ButtonAnimations.push_back(anim);
+            continue;
+        }
+        Debug::Printf(kDbgMsg_Warn,
+                      "Restored save: the animation of button #%d (GUI #%d, control #%d; view %d, loop %d, frame %d) "
+                      "names what the game does not have; it is dropped.",
+                      anim.ButtonID, anim.GuiID, anim.ControlID, anim.View, anim.Loop, anim.Frame);
+    }
+}
+
+HSaveError ReadGuiBlock(RecordInput &rec, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+                        RestoredData &r_data)
+{
+    Game &game = Game::Current();
+    std::array<uint32_t, kGuiListCount> saved_counts{};
+    HSaveError err = ReadGuiHeads(rec, r_data, saved_counts);
+    if (!err)
+        return err;
+    if (!rec.ReadSchema())
+        return SchemaError();
+    size_t at = 0;
+    ForEachGuiList(
+        [&](const auto &list)
+        {
+            using List = std::decay_t<decltype(list)>;
+            auto &objects = game.*list.Objects;
+            ReadListObjects(
+                rec, saved_counts[at++], objects.size(),
+                [&](size_t i, const RecordType &type) { return List::Records::Read(objects[i], rec, type); },
+                [&](size_t i) { FinishRestoredGuiObject(game, i, objects[i]); });
+        });
+    if (!rec.Ok())
+        return RecordError(rec);
+    // the controls' draw order follows their z-orders, which the save may have changed in a GUI that it left out
+    for (GUIMain &gui : game.Guis)
+        gui.UpdateDerivedValues();
+    ReadButtonAnimations(rec, game);
+    return rec.Ok() ? HSaveError::None() : RecordError(rec);
+}
+
+// The heads alone: the lists' lengths and the GUIs' control counts, which a script reads from RestoredSaveInfo, and the
+// script names, which refuse a save that does not fit the game
+HSaveError PrescanGuiBlock(RecordInput &rec, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
+                           RestoredData &r_data)
+{
+    std::array<uint32_t, kGuiListCount> saved_counts{};
+    return ReadGuiHeads(rec, r_data, saved_counts);
+}
+
+//-----------------------------------------------------------------------------
+//
 // The blocks of bytes: data that field rows cannot describe (bitmaps, the scripts' data, managed objects, the
 // plugins' bytes)
 //
@@ -2411,294 +2780,6 @@ HSaveError ReadPluginData(Stream *in, soff_t data_size, const PreservedParams & 
 
 //-----------------------------------------------------------------------------
 //
-// The "GUI" block, which is not records yet
-//
-//-----------------------------------------------------------------------------
-
-HSaveError WriteGUI(Stream *out)
-{
-    Game &game = Game::Current();
-    const GameDef &game_def = game.Def();
-    // GUI state
-    WriteFormatTag(out, "GUIs");
-    out->WriteInt32(game_def.GuiCount);
-    for (int i = 0; i < game_def.GuiCount; ++i)
-    {
-        game.Guis[i].WriteToSavegame(out);
-        Properties::WriteValues(game.Play.GuiProperties[i], out);
-    }
-
-    WriteFormatTag(out, "GUIButtons");
-    out->WriteInt32(static_cast<int32_t>(game.GuiButtons.size()));
-    for (size_t i = 0; i < game.GuiButtons.size(); ++i)
-    {
-        game.GuiButtons[i].WriteToSavegame(out);
-        Properties::WriteValues(game.Play.GuiControlProperties[kGUIButton][i], out);
-    }
-
-    WriteFormatTag(out, "GUILabels");
-    out->WriteInt32(static_cast<int32_t>(game.GuiLabels.size()));
-    for (size_t i = 0; i < game.GuiLabels.size(); ++i)
-    {
-        game.GuiLabels[i].WriteToSavegame(out);
-        Properties::WriteValues(game.Play.GuiControlProperties[kGUILabel][i], out);
-    }
-
-    WriteFormatTag(out, "GUIInvWindows");
-    out->WriteInt32(static_cast<int32_t>(game.GuiInvWindows.size()));
-    for (size_t i = 0; i < game.GuiInvWindows.size(); ++i)
-    {
-        game.GuiInvWindows[i].WriteToSavegame(out);
-        Properties::WriteValues(game.Play.GuiControlProperties[kGUIInvWindow][i], out);
-    }
-
-    WriteFormatTag(out, "GUISliders");
-    out->WriteInt32(static_cast<int32_t>(game.GuiSliders.size()));
-    for (size_t i = 0; i < game.GuiSliders.size(); ++i)
-    {
-        game.GuiSliders[i].WriteToSavegame(out);
-        Properties::WriteValues(game.Play.GuiControlProperties[kGUISlider][i], out);
-    }
-
-    WriteFormatTag(out, "GUITextBoxes");
-    out->WriteInt32(static_cast<int32_t>(game.GuiTextBoxes.size()));
-    for (size_t i = 0; i < game.GuiTextBoxes.size(); ++i)
-    {
-        game.GuiTextBoxes[i].WriteToSavegame(out);
-        Properties::WriteValues(game.Play.GuiControlProperties[kGUITextBox][i], out);
-    }
-
-    WriteFormatTag(out, "GUIListBoxes");
-    out->WriteInt32(static_cast<int32_t>(game.GuiListBoxes.size()));
-    for (size_t i = 0; i < game.GuiListBoxes.size(); ++i)
-    {
-        game.GuiListBoxes[i].WriteToSavegame(out);
-        Properties::WriteValues(game.Play.GuiControlProperties[kGUIListBox][i], out);
-    }
-
-    // Animated buttons
-    WriteFormatTag(out, "AnimatedButtons");
-    size_t anim_button_count = GetAnimatingButtonCount();
-    out->WriteInt32(anim_button_count);
-    for (size_t i = 0; i < anim_button_count; ++i)
-        GetAnimatingButtonByIndex(i)->WriteToSavegame(out);
-    return HSaveError::None();
-}
-
-// Builds a list of ranges of control indexes per type per each GUI;
-// this lets to know which ranges in global flat control arrays belong to which GUI.
-//
-// As input this takes a list of control references from GUIMain,
-//   where for each GUIMain it lists pairs of ControlType : index in its type's global array.
-//
-// As output this gives an array of per-Control-Type vectors,
-//   where each vector holds a series of ranges [first; last),
-//   telling which controls in global array belong to 0th, 1st, 2nd etc GUIMains.
-void BuildGUIControlRangeReference(
-    const std::vector<std::vector<GUIMain::ControlRef>> &gui_ctrl_refs,
-    std::array<std::vector<std::pair<uint32_t, uint32_t>>, kGUIControlTypeNum> &ctrlidx_per_gui)
-{
-    // Prepare index arrays for each control type
-    for (int type = kGUIButton; type < kGUIControlTypeNum; ++type)
-    {
-        ctrlidx_per_gui[type].resize(gui_ctrl_refs.size());
-    }
-
-    // For each GUI...
-    for (size_t gui_index = 0; gui_index < gui_ctrl_refs.size(); ++gui_index)
-    {
-        // Assign the "empty" index range starting at the previous GUI controls range
-        if (gui_index > 0)
-        {
-            for (int type = kGUIButton; type < kGUIControlTypeNum; ++type)
-                ctrlidx_per_gui[type][gui_index] = std::make_pair(ctrlidx_per_gui[type][gui_index - 1].second,
-                                                                  ctrlidx_per_gui[type][gui_index - 1].second);
-        }
-
-        // For each child control reference of this GUI...
-        for (const auto &ctrl_ref : gui_ctrl_refs[gui_index])
-        {
-            GUIControlType type = ctrl_ref.first;
-            uint32_t index = static_cast<uint32_t>(ctrl_ref.second);
-            ctrlidx_per_gui[type][gui_index].second = std::max(index + 1, ctrlidx_per_gui[type][gui_index].second);
-        }
-    }
-}
-
-// Moves gui controls from source array to dest array, in portions, belonging to matching GUIMains,
-// using their ranges per GUI as a reference. The copied amount per GUI is min of controls in old GUI and new GUI.
-template <typename TGUIControl>
-void MoveGUIControlArray(const std::vector<TGUIControl> &src_arr, std::vector<TGUIControl> &dest_arr,
-                         const std::vector<std::pair<uint32_t, uint32_t>> &ctrlidx_per_gui_src,
-                         const std::vector<std::pair<uint32_t, uint32_t>> &ctrlidx_per_gui_dst)
-{
-    for (size_t cur_gui = 0; cur_gui < ctrlidx_per_gui_src.size() && cur_gui < ctrlidx_per_gui_dst.size(); ++cur_gui)
-    {
-        for (size_t src_idx = ctrlidx_per_gui_src[cur_gui].first, dst_idx = ctrlidx_per_gui_dst[cur_gui].first;
-             src_idx < ctrlidx_per_gui_src[cur_gui].second && src_idx < src_arr.size() &&
-             dst_idx < ctrlidx_per_gui_dst[cur_gui].second && dst_idx < dest_arr.size();
-             ++src_idx, ++dst_idx)
-        {
-            dest_arr[dst_idx] = std::move(src_arr[src_idx]);
-        }
-    }
-}
-
-template <typename TGUIControl, GUIControlType control_type>
-bool ReadGUIControlArray(std::vector<TGUIControl> &obj_arr, Stream *in, HSaveError &err, const char *tag,
-                         const char *friendly_name, RestoredData &r_data,
-                         const std::vector<std::pair<uint32_t, uint32_t>> &ctrlidx_per_gui_old,
-                         const std::vector<std::pair<uint32_t, uint32_t>> &ctrlidx_per_gui_new)
-{
-    Game &game = Game::Current();
-    if (!AssertFormatTagStrict(in, err, tag))
-        return false;
-    const uint32_t guiobj_read_count = in->ReadInt32();
-    if (!AssertGameContent(err, guiobj_read_count, obj_arr.size(), friendly_name, r_data.Result,
-                           r_data.DataCounts.Dummy))
-        return false;
-
-    // We read and apply controls in a 3-step way:
-    // 1. Copy game's controls into the temporary array, size equal to number of elements in save.
-    // 2. Read save data into controls in temporary array.
-    // 3. Copy controls from temporary array back to game's array.
-    //
-    // Why: because not all fields are written in saves, so we first copy full fields to temp array,
-    // then read dynamic fields only from a save into temp array; keep persistent fields this way.
-    std::vector<TGUIControl> guiobj_read(guiobj_read_count);
-    MoveGUIControlArray<TGUIControl>(obj_arr, guiobj_read, ctrlidx_per_gui_new, ctrlidx_per_gui_old);
-    // Read actual saved GUI control data
-    for (uint32_t i = 0; i < guiobj_read_count; ++i)
-    {
-        guiobj_read[i].ReadFromSavegame(in, kGuiSvgVersion_Current);
-        Properties::ReadValues(game.Play.GuiControlProperties[control_type][i], in);
-    }
-    MoveGUIControlArray<TGUIControl>(guiobj_read, obj_arr, ctrlidx_per_gui_old, ctrlidx_per_gui_new);
-    return true;
-}
-
-// The GUIs and their controls are read by their classes (Common/gui) at the layout that their writers write
-// (kGuiSvgVersion_Current)
-HSaveError ReadGUI(Stream *in, soff_t /*data_size*/, const PreservedParams & /*pp*/, RestoredData &r_data)
-{
-    Game &game = Game::Current();
-    HSaveError err;
-    // GUI state
-    if (!AssertFormatTagStrict(in, err, "GUIs"))
-        return err;
-    const uint32_t guis_read = in->ReadInt32();
-    if (!AssertGameContent(err, guis_read, game.Def().GuiCount, "GUIs", r_data.Result, r_data.DataCounts.GUIs))
-        return err;
-    std::vector<std::vector<GUIMain::ControlRef>> guictrl_refs_old(guis_read);
-    for (uint32_t i = 0; i < guis_read; ++i)
-    {
-        game.Guis[i].ReadFromSavegame(in, kGuiSvgVersion_Current, guictrl_refs_old[i]);
-        Properties::ReadValues(game.Play.GuiProperties[i], in);
-    }
-
-    r_data.DataCounts.GUIControls.resize(guis_read);
-
-    // Build a reference of the range of control indexes per type per each GUI;
-    // this lets us know which range of elements in control arrays belong to which GUI.
-    // old refs are read from the save, new refs are from the current game data
-    std::vector<std::vector<GUIMain::ControlRef>> guictrl_refs_new;
-    for (const auto &gui : game.Guis)
-        guictrl_refs_new.push_back(gui.GetControlRefs());
-    std::array<std::vector<std::pair<uint32_t, uint32_t>>, kGUIControlTypeNum> ctrlidx_per_gui_new;
-    std::array<std::vector<std::pair<uint32_t, uint32_t>>, kGUIControlTypeNum> ctrlidx_per_gui_old;
-    BuildGUIControlRangeReference(guictrl_refs_new, ctrlidx_per_gui_new);
-    BuildGUIControlRangeReference(guictrl_refs_old, ctrlidx_per_gui_old);
-
-    if (!ReadGUIControlArray<GUIButton, kGUIButton>(game.GuiButtons, in, err, "GUIButtons", "GUI Buttons", r_data,
-                                                    ctrlidx_per_gui_old[kGUIButton], ctrlidx_per_gui_new[kGUIButton]))
-        return err;
-
-    if (!ReadGUIControlArray<GUILabel, kGUILabel>(game.GuiLabels, in, err, "GUILabels", "GUI Labels", r_data,
-                                                  ctrlidx_per_gui_old[kGUILabel], ctrlidx_per_gui_new[kGUILabel]))
-        return err;
-
-    if (!ReadGUIControlArray<GUIInvWindow, kGUIInvWindow>(game.GuiInvWindows, in, err, "GUIInvWindows",
-                                                          "GUI InvWindows", r_data, ctrlidx_per_gui_old[kGUIInvWindow],
-                                                          ctrlidx_per_gui_new[kGUIInvWindow]))
-        return err;
-
-    if (!ReadGUIControlArray<GUISlider, kGUISlider>(game.GuiSliders, in, err, "GUISliders", "GUI Sliders", r_data,
-                                                    ctrlidx_per_gui_old[kGUISlider], ctrlidx_per_gui_new[kGUISlider]))
-        return err;
-
-    if (!ReadGUIControlArray<GUITextBox, kGUITextBox>(game.GuiTextBoxes, in, err, "GUITextBoxes", "GUI TextBoxes",
-                                                      r_data, ctrlidx_per_gui_old[kGUITextBox],
-                                                      ctrlidx_per_gui_new[kGUITextBox]))
-        return err;
-
-    if (!ReadGUIControlArray<GUIListBox, kGUIListBox>(game.GuiListBoxes, in, err, "GUIListBoxes", "GUI ListBoxes",
-                                                      r_data, ctrlidx_per_gui_old[kGUIListBox],
-                                                      ctrlidx_per_gui_new[kGUIListBox]))
-        return err;
-
-    // Animated buttons
-    if (!AssertFormatTagStrict(in, err, "AnimatedButtons"))
-        return err;
-    int anim_count = in->ReadInt32();
-    for (int i = 0; i < anim_count; ++i)
-    {
-        AnimatingGUIButton anim_button;
-        anim_button.ReadFromSavegame(in);
-        AddButtonAnimation(anim_button);
-    }
-    return err;
-}
-
-HSaveError PrescanGUI(Stream *in, soff_t /*data_size*/, const PreservedParams & /*pp*/, RestoredData &r_data)
-{
-    Game &game = Game::Current();
-    HSaveError err;
-    // GUI state
-    if (!AssertFormatTagStrict(in, err, "GUIs"))
-        return err;
-    const uint32_t guis_read = in->ReadInt32();
-    if (!AssertGameContent(err, guis_read, game.Def().GuiCount, "GUIs", r_data.Result, r_data.DataCounts.GUIs))
-        return err;
-
-    r_data.DataCounts.GUIControls.resize(guis_read);
-
-    std::vector<std::vector<GUIMain::ControlRef>> guictrl_refs_old(guis_read);
-    String assert_buf;
-    for (uint32_t i = 0; i < guis_read; ++i)
-    {
-        GUIMain::SkipSavestate(in, kGuiSvgVersion_Current, &guictrl_refs_old[i]);
-        Properties::SkipValues(in);
-
-        assert_buf.Format("GUI %u Controls", i);
-        if (i < game.Guis.size() &&
-            !AssertGameContent(err, guictrl_refs_old[i].size(), game.Guis[i].GetControlCount(), assert_buf.GetCStr(),
-                               r_data.Result, r_data.DataCounts.GUIControls[i]))
-            return err;
-    }
-
-    std::array<size_t, kGUIControlTypeNum> ctrl_counts_old = {}, ctrl_counts_new = {};
-    for (const auto &refs_arr : guictrl_refs_old)
-        for (const auto &ref : refs_arr)
-            ctrl_counts_old[ref.first]++;
-    for (const auto &gui : game.Guis)
-        for (const auto &ref : gui.GetControlRefs())
-            ctrl_counts_new[ref.first]++;
-
-    // Overall control objects check
-    std::array<const char *, kGUIControlTypeNum> ctrl_name = {
-        {"", "GUI Buttons", "GUI Labels", "GUI InvWindows", "GUI Sliders", "GUI TextBoxes", "GUI ListBoxes"}};
-    for (int type = kGUIButton; type < kGUIControlTypeNum; ++type)
-    {
-        if (!AssertGameContent(err, ctrl_counts_old[type], ctrl_counts_new[type], ctrl_name[type], r_data.Result,
-                               r_data.DataCounts.Dummy))
-            return err;
-    }
-
-    return HSaveError::None();
-}
-
-//-----------------------------------------------------------------------------
-//
 // The table of blocks and the framing
 //
 //-----------------------------------------------------------------------------
@@ -2747,7 +2828,7 @@ const BlockHandler kBlocks[] = {
      ReadCharactersBlock, PrescanCharactersBlock},
     {"Dialogs", kSaveCmp_Dialogs, kDialogTypes.data(), kDialogTypes.size(), true, WriteDialogsBlock, ReadDialogsBlock,
      PrescanDialogsBlock},
-    {"GUI", kSaveCmp_GUI, nullptr, 0, false, nullptr, nullptr, nullptr, WriteGUI, ReadGUI, PrescanGUI},
+    {"GUI", kSaveCmp_GUI, kGuiTypes.data(), kGuiTypes.size(), true, WriteGuiBlock, ReadGuiBlock, PrescanGuiBlock},
     {"Inventory Items", kSaveCmp_InvItems, kInventoryTypes.data(), kInventoryTypes.size(), true, WriteInventoryBlock,
      ReadInventoryBlock, PrescanInventoryBlock},
     {"Mouse Cursors", kSaveCmp_Cursors, kMouseCursorTypes.data(), kMouseCursorTypes.size(), true,

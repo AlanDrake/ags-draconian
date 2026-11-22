@@ -94,9 +94,8 @@ private:
 
 // Runtime game state, held by the game context as Game::Play (game/game_context.h).
 // A save holds the fields whose rows in kGameStateFields (game_state.cpp) have the role Saved, as a record of the "Game
-// State" block (savegame_blocks.cpp), but DefaultAudioTypeVolumes, which the "Audio" block holds, and the custom
-// property vectors (GuiProperties, GuiControlProperties), which the "GUI" block holds. A restored game has a new game's
-// values of the others, or computes them again.
+// State" block (savegame_blocks.cpp), but DefaultAudioTypeVolumes, which the "Audio" block holds. A restored game has a
+// new game's values of the others, or computes them again.
 struct GameState
 {
     // The number of the script's legacy global variables, whose place the script's "game" object keeps
@@ -260,11 +259,6 @@ struct GameState
     int DialogOptionsFont = FONT_UNDEFINED;
     int DialogOptionsZOrder = INT32_MAX;
     float FaceDirectionRatio = 1.f; // character face direction ratio, defines y/x relation
-
-    // The custom property values that the script set during play on the GUIs and, by control type, on the GUI
-    // controls (the other entities hold theirs: Character, InventoryItem, Dialog, AudioClip::PropertyOverrides)
-    std::vector<AGS::Common::StringIMap> GuiProperties;
-    std::vector<AGS::Common::StringIMap> GuiControlProperties[AGS::Common::kGUIControlTypeNum];
 
     // Dynamic speech state
     //

@@ -64,18 +64,12 @@ void Button_SetTextColor(GUIButton *btn, int color);
 
 // **** BUTTON: ANIMATIONS ****
 //
-// The running animations of all the buttons, kept in one list; the game loop updates them even when the game is
-// paused, and saves write and read them. A button has at most one.
+// The running animations of all the buttons, kept in one list (Game::ButtonAnimations); the game loop updates them even
+// when the game is paused, and a save holds them (the "GUI" block). A button has at most one.
 
 // Advances the animation at index bu by one tick; returns true while it continues, false when it has ended (the caller
 // then removes it with StopButtonAnimation).
 bool UpdateAnimatingButton(Game &game, int bu);
-// The number of running animations.
-size_t GetAnimatingButtonCount();
-// The animation at the given index, or nullptr if the index is out of range.
-AnimatingGUIButton *GetAnimatingButtonByIndex(int idx);
-// Appends a copy of the animation to the list (the save loader uses it); does not look for one on the same button.
-void AddButtonAnimation(const AnimatingGUIButton &abtn);
 // Removes the animation at the given index, which must be valid.
 void StopButtonAnimation(int idx);
 // Returns the index of the animation of the button btn_id (its ID within its GUI) on the GUI gui_id, or -1 if the button

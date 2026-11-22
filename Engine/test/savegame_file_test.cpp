@@ -312,15 +312,16 @@ TEST_F(SavegameFile, SaveNewerThanTheEngineIsRefused)
     EXPECT_NE(std::string::npos, message.find(expected.GetCStr())) << message;
 }
 
-// A save of a revision below kSaveRev_LowestSupported (the revisions 1 and 2, which development builds wrote) is refused
-// when it is opened, for a restore and a prescan alike, and the message names the engine that wrote it and the
-// revisions this one reads
+// A save of a revision below kSaveRev_LowestSupported (the revisions 1 to 3, which development builds wrote; revision 3
+// holds the "GUI" block as bytes) is refused when it is opened, for a restore and a prescan alike, and the message names
+// the engine that wrote it and the revisions this one reads
 TEST_F(SavegameFile, SaveOfARevisionBelowTheLowestSupportedIsRefused)
 {
     const String path = FilePath("agssave.009");
     ASSERT_TRUE(SaveGame(path, "text", nullptr, kSaveCmp_GameState, false));
     std::vector<uint8_t> bytes = ReadAllBytes(path);
-    for (int32_t revision : {static_cast<int32_t>(kSaveRev_ListNames), static_cast<int32_t>(kSaveRev_First)})
+    for (int32_t revision : {static_cast<int32_t>(kSaveRev_RoomRecords), static_cast<int32_t>(kSaveRev_ListNames),
+                             static_cast<int32_t>(kSaveRev_First)})
     {
         SetFormatNumber(bytes, revision);
         WriteAllBytes(path, bytes);

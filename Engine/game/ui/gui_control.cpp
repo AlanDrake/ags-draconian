@@ -434,8 +434,8 @@ int GUIControl_GetProperty(GUIControl *control, const char *property)
     Game &game = Game::Current();
     int ctrl_type = game.Guis[control->GetParentID()].GetControlType(control->GetID());
     int ctrl_id = game.Guis[control->GetParentID()].GetControlID(control->GetID());
-    return get_int_property(game.Def().GuiControlProperties[ctrl_type][ctrl_id],
-                            game.Play.GuiControlProperties[ctrl_type][ctrl_id], property);
+    return get_int_property(game.Def().GuiControlProperties[ctrl_type][ctrl_id], control->GetPropertyOverrides(),
+                            property);
 }
 
 const char *GUIControl_GetTextProperty(GUIControl *control, const char *property)
@@ -444,23 +444,17 @@ const char *GUIControl_GetTextProperty(GUIControl *control, const char *property
     int ctrl_type = game.Guis[control->GetParentID()].GetControlType(control->GetID());
     int ctrl_id = game.Guis[control->GetParentID()].GetControlID(control->GetID());
     return get_text_property_dynamic_string(game.Def().GuiControlProperties[ctrl_type][ctrl_id],
-                                            game.Play.GuiControlProperties[ctrl_type][ctrl_id], property);
+                                            control->GetPropertyOverrides(), property);
 }
 
 bool GUIControl_SetProperty(GUIControl *control, const char *property, int value)
 {
-    Game &game = Game::Current();
-    int ctrl_type = game.Guis[control->GetParentID()].GetControlType(control->GetID());
-    int ctrl_id = game.Guis[control->GetParentID()].GetControlID(control->GetID());
-    return set_int_property(game.Play.GuiControlProperties[ctrl_type][ctrl_id], property, value);
+    return set_int_property(control->GetPropertyOverrides(), property, value);
 }
 
 bool GUIControl_SetTextProperty(GUIControl *control, const char *property, const char *value)
 {
-    Game &game = Game::Current();
-    int ctrl_type = game.Guis[control->GetParentID()].GetControlType(control->GetID());
-    int ctrl_id = game.Guis[control->GetParentID()].GetControlID(control->GetID());
-    return set_text_property(game.Play.GuiControlProperties[ctrl_type][ctrl_id], property, value);
+    return set_text_property(control->GetPropertyOverrides(), property, value);
 }
 
 ScriptShaderInstance *GUIControl_GetShader(GUIControl *control)

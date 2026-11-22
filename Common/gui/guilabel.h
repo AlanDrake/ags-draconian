@@ -62,15 +62,12 @@ public:
     // Operations
     Rect CalcGraphicRect(bool clipped) override;
     void Draw(Bitmap *ds, int x = 0, int y = 0) override;
+    // The macros that the text holds, then the control's own
+    void UpdateDerivedValues() override;
 
     // Serialization
     void ReadFromFile(Stream *in, GuiVersion gui_version) override;
     void ReadFromFile_Ext363(Stream *in, GuiVersion gui_version) override;
-    void ReadFromSavegame(Common::Stream *in, GuiSvgVersion svg_ver) override;
-    void WriteToSavegame(Common::Stream *out) const override;
-
-    // Upgrades the GUI control to default looks for 3.6.3
-    void SetDefaultLooksFor363() override;
 
 private:
     // Reports that the new text is set

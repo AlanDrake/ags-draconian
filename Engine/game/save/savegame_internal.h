@@ -468,9 +468,8 @@ using RoomNamesReader = std::function<Common::HError(int room_id, Common::RoomDe
 HSaveError CheckRestoredRoomNames(const Game &game, SaveCmpSelection select_cmp, const RestoredData &r_data,
                                   const RoomNamesReader &read_names);
 // Gives the restored game, before the games exchange their contents, the running game's values of what a save does
-// not hold: the offsets of the buttons' images (the "GUI" block is carried, it has no field for them), and two options:
-// OPT_SAVECOMPONENTSIGNORE, which governed this restore, and OPT_AUTOTRANSPARSERSAID, which the translation in use sets
-// (ApplyTranslation). Everything else that no block holds has a new game's value. What describes the process and the
+// not hold: two options, OPT_SAVECOMPONENTSIGNORE, which governed this restore, and OPT_AUTOTRANSPARSERSAID, which the
+// translation in use sets (ApplyTranslation). Everything else that no block holds has a new game's value. What describes the process and the
 // screen rather than a play-through is not in a Game (EngineServices).
 void KeepAcrossRestore(const Game &running, Game &incoming);
 // Gives the game's room cameras and viewports the state that the save holds of them (r_data's Cameras and Viewports,

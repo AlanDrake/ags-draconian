@@ -143,25 +143,6 @@ void GUIInvWindow::ReadFromFile_Ext363(Stream *in, GuiVersion gui_version)
     in->ReadInt32();
 }
 
-void GUIInvWindow::ReadFromSavegame(Stream *in, GuiSvgVersion svg_ver)
-{
-    GUIControl::ReadFromSavegame(in, svg_ver);
-    ItemWidth = in->ReadInt32();
-    ItemHeight = in->ReadInt32();
-    CharacterID = in->ReadInt32();
-    TopItem = in->ReadInt32();
-    CalculateNumCells();
-}
-
-void GUIInvWindow::WriteToSavegame(Stream *out) const
-{
-    GUIControl::WriteToSavegame(out);
-    out->WriteInt32(ItemWidth);
-    out->WriteInt32(ItemHeight);
-    out->WriteInt32(CharacterID);
-    out->WriteInt32(TopItem);
-}
-
 void GUIInvWindow::OnContentRectChanged()
 {
     CalculateNumCells();

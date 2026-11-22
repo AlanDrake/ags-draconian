@@ -136,8 +136,8 @@ struct GUIState
 };
 
 // GUIMain is a GUI window: a background with the child controls on it. It is read from the
-// game data (ReadFromFile) and from saves (ReadFromSavegame); the controls themselves are
-// stored in the global per-type arrays, and the GUIMain only refers to them.
+// game data (ReadFromFile); a save holds its records (the engine's "GUI" block); the controls
+// themselves are stored in the global per-type arrays, and the GUIMain only refers to them.
 class GUIMain : public GUIObject, protected GUIDef, protected GUIState
 {
 public:
@@ -286,21 +286,12 @@ public:
     // Releases the pressed control, if any
     void OnMouseButtonUp();
 
+    // The draw order of the controls, from their z-order, and the graphic space
+    void UpdateDerivedValues() override;
+
     // Serialization
     // Reads the GUI from the game data
     void ReadFromFile(Stream *in, GuiVersion gui_version);
-    // Savegame reading and writing
-    // TODO: move to engine, but will require to split GUI into data and runtime classes
-    // NOTE: when reading from a save state we read control refs into an external array,
-    // instead of applying directly to GUI. That is because the older saves may contain
-    // control arrays mismatching current game. This also *potentially* allows the engine
-    // to fixup data read from the older saves.
-    // Perhaps review this later (maybe when there's a split runtime GUI class).
-    void ReadFromSavegame(Stream *in, GuiSvgVersion svg_ver, std::vector<ControlRef> &ctrl_refs);
-    void WriteToSavegame(Stream *out) const;
-    // Skips one GUI's data in a save (same layout as ReadFromSavegame reads), optionally
-    // returning the control refs
-    static void SkipSavestate(Stream *in, GuiSvgVersion svg_ver, std::vector<ControlRef> *ctrl_refs);
 
 private:
     void DrawBlob(Bitmap *ds, int x, int y, color_t draw_color);

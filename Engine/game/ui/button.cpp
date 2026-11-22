@@ -42,17 +42,17 @@ void UpdateButtonState(const AnimatingGUIButton &abtn)
 {
     Game &game = Game::Current();
     // Assign view frame as normal image and reset all the rest
-    const auto &vf = game.Views[abtn.view].Loops[abtn.loop].Frames[abtn.frame];
-    game.GuiButtons[abtn.buttonid].SetImages(vf.Sprite, 0, 0, vf.Flags, vf.OffsetX, vf.OffsetY);
+    const auto &vf = game.Views[abtn.View].Loops[abtn.Loop].Frames[abtn.Frame];
+    game.GuiButtons[abtn.ButtonID].SetImages(vf.Sprite, 0, 0, vf.Flags, vf.OffsetX, vf.OffsetY);
 }
 
 void ABut_CheckViewFrame(AnimatingGUIButton &abtn)
 {
     Game &game = Game::Current();
     ObjectEvent objevt(kScTypeGame,
-                       RuntimeScriptValue().SetScriptObject(&game.GuiButtons[abtn.buttonid], &ccDynamicGUIButton));
-    CheckViewFrame(abtn.view, abtn.loop, abtn.frame, abtn.anim.AudioVolume, 0, 1000, objevt,
-                   &game.GuiButtons[abtn.buttonid].GetEvents(), kButtonEvent_OnFrameEvent);
+                       RuntimeScriptValue().SetScriptObject(&game.GuiButtons[abtn.ButtonID], &ccDynamicGUIButton));
+    CheckViewFrame(abtn.View, abtn.Loop, abtn.Frame, abtn.Anim.AudioVolume, 0, 1000, objevt,
+                   &game.GuiButtons[abtn.ButtonID].GetEvents(), kButtonEvent_OnFrameEvent);
     UpdateButtonState(abtn);
 }
 
@@ -80,15 +80,15 @@ void Button_Animate(GUIButton *btn, int view, int loop, int speed, int repeat, i
 
     int but_id = game.Guis[gui_id].GetControlID(btn_id);
     AnimatingGUIButton abtn;
-    abtn.ongui = gui_id;
-    abtn.onguibut = btn_id;
-    abtn.buttonid = but_id;
-    abtn.view = view;
-    abtn.loop = loop;
-    abtn.anim =
+    abtn.GuiID = gui_id;
+    abtn.ControlID = btn_id;
+    abtn.ButtonID = but_id;
+    abtn.View = view;
+    abtn.Loop = loop;
+    abtn.Anim =
         ViewAnimateParams(static_cast<AnimFlowStyle>(repeat), static_cast<AnimFlowDirection>(direction), speed, volume);
-    abtn.frame = SetFirstAnimFrame(view, loop, sframe, static_cast<AnimFlowDirection>(direction));
-    abtn.wait = abtn.anim.Delay + game.Views[abtn.view].Loops[abtn.loop].Frames[abtn.frame].Delay;
+    abtn.Frame = SetFirstAnimFrame(view, loop, sframe, static_cast<AnimFlowDirection>(direction));
+    abtn.Wait = abtn.Anim.Delay + game.Views[abtn.View].Loops[abtn.Loop].Frames[abtn.Frame].Delay;
     // launch into the first frame, and play the first frame's sound
     ABut_CheckViewFrame(abtn);
     game.ButtonAnimations.push_back(std::move(abtn));
@@ -397,36 +397,20 @@ void Button_SetPushedTextColor(GUIButton *btn, int color)
 
 // ** start animating buttons code
 
-size_t GetAnimatingButtonCount()
-{
-    return Game::Current().ButtonAnimations.size();
-}
-
-AnimatingGUIButton *GetAnimatingButtonByIndex(int idx)
-{
-    std::vector<AnimatingGUIButton> &animations = Game::Current().ButtonAnimations;
-    return idx >= 0 && (size_t)idx < animations.size() ? &animations[idx] : nullptr;
-}
-
-void AddButtonAnimation(const AnimatingGUIButton &abtn)
-{
-    Game::Current().ButtonAnimations.push_back(abtn);
-}
-
 // Returns true while the animation continues, false when it has ended
 bool UpdateAnimatingButton(Game &game, int bu)
 {
     AnimatingGUIButton &abtn = game.ButtonAnimations[bu];
-    if (abtn.wait > 0)
+    if (abtn.Wait > 0)
     {
-        abtn.wait--;
+        abtn.Wait--;
         return true;
     }
-    if (!CycleViewAnim(game, abtn.view, abtn.loop, abtn.frame, abtn.anim))
+    if (!CycleViewAnim(game, abtn.View, abtn.Loop, abtn.Frame, abtn.Anim))
         return false;
 
     ABut_CheckViewFrame(abtn);
-    abtn.wait = abtn.anim.Delay + game.Views[abtn.view].Loops[abtn.loop].Frames[abtn.frame].Delay;
+    abtn.Wait = abtn.Anim.Delay + game.Views[abtn.View].Loops[abtn.Loop].Frames[abtn.Frame].Delay;
     return true;
 }
 
@@ -448,7 +432,7 @@ int FindButtonAnimation(int gui_id, int btn_id)
     const std::vector<AnimatingGUIButton> &animations = Game::Current().ButtonAnimations;
     for (size_t i = 0; i < animations.size(); ++i)
     {
-        if (animations[i].ongui == gui_id && animations[i].onguibut == btn_id)
+        if (animations[i].GuiID == gui_id && animations[i].ControlID == btn_id)
         {
             return i;
         }
@@ -488,19 +472,19 @@ bool Button_IsAnimating(GUIButton *btn)
 int Button_GetAnimView(GUIButton *btn)
 {
     int idx = FindButtonAnimation(btn->GetParentID(), btn->GetID());
-    return idx >= 0 ? Game::Current().ButtonAnimations[idx].view + 1 : 0;
+    return idx >= 0 ? Game::Current().ButtonAnimations[idx].View + 1 : 0;
 }
 
 int Button_GetAnimLoop(GUIButton *btn)
 {
     int idx = FindButtonAnimation(btn->GetParentID(), btn->GetID());
-    return idx >= 0 ? Game::Current().ButtonAnimations[idx].loop : 0;
+    return idx >= 0 ? Game::Current().ButtonAnimations[idx].Loop : 0;
 }
 
 int Button_GetAnimFrame(GUIButton *btn)
 {
     int idx = FindButtonAnimation(btn->GetParentID(), btn->GetID());
-    return idx >= 0 ? Game::Current().ButtonAnimations[idx].frame : 0;
+    return idx >= 0 ? Game::Current().ButtonAnimations[idx].Frame : 0;
 }
 
 int Button_GetTextAlignment(GUIButton *btn)

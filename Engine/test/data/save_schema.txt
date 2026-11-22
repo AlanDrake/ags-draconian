@@ -1,4 +1,4 @@
-revision 3
+revision 4
 [Game Info]
 GameInfo
     GameInfo: Map<String, String>
@@ -317,6 +317,110 @@ DialogOptionDef
     Flags: Int
 DialogState
     PropertyOverrides: Map<String, String>
+[GUI]
+GUIObjectDef
+    X: Int
+    Y: Int
+    Width: Int
+    Height: Int
+    ZOrder: Int
+    Opacity: Int
+    BlendMode: Int
+GUIObjectState
+    Scale: List<Float>
+    Rotation: Float
+    ShaderID: Int
+    ShaderHandle: Int
+    PropertyOverrides: Map<String, String>
+GUIDef
+    BackgroundColor: Int
+    BackgroundImage: Int
+    ForegroundColor: Int
+    Padding: Int
+    PopupStyle: Int
+    PopupAtMouseY: Int
+    Flags: Int
+GUIState
+    MouseOverControl: Int
+    MouseDownControl: Int
+    MouseWasAt: List<Int>
+GUIControlDef
+    Flags: Int
+    BackgroundColor: Int
+    BorderColor: Int
+    BorderWidth: Int
+    PaddingX: Int
+    PaddingY: Int
+GUIControlState
+    Activated: Int
+GUITextStyleDef
+    Font: Int
+    TextColor: Int
+    TextOutlineColor: Int
+    TextAlignment: Int
+GUITextStyleState
+GUITextDef
+    Text: String
+GUIButtonDef
+    ButtonFlags: Int
+    BorderShadeColor: Int
+    MouseOverBackColor: Int
+    PushedBackColor: Int
+    MouseOverBorderColor: Int
+    PushedBorderColor: Int
+    MouseOverTextColor: Int
+    PushedTextColor: Int
+    NormalImage: Int
+    MouseOverImage: Int
+    PushedImage: Int
+GUIButtonState
+    ImageFlags: Int
+    ImageOffsetX: Int
+    ImageOffsetY: Int
+GUILabelState
+GUIInvWindowDef
+    CharacterID: Int
+    ItemWidth: Int
+    ItemHeight: Int
+GUIInvWindowState
+    TopItem: Int
+GUISliderDef
+    MinValue: Int
+    MaxValue: Int
+    Value: Int
+    BackgroundImage: Int
+    HandleImage: Int
+    HandleOffset: Int
+    HandleColor: Int
+    BorderShadeColor: Int
+GUISliderState
+GUITextBoxDef
+GUIListBoxDef
+    ListBoxFlags: Int
+    SelectedBackColor: Int
+    SelectedTextColor: Int
+    Items: List<String>
+GUIListBoxState
+    SavedGameIndex: List<Int>
+    SelectedItem: Int
+    TopItem: Int
+ButtonAnimation
+    ButtonID: Int
+    GuiID: Int
+    ControlID: Int
+    View: Int
+    Loop: Int
+    Frame: Int
+    Anim: ViewAnimateParams
+    Wait: Int
+ViewAnimateParams
+    Flow: AnimFlowParams
+    Delay: Int
+    AudioVolume: Int
+AnimFlowParams
+    Flow: Int
+    InitialDirection: Int
+    Direction: Int
 [Inventory Items]
 InventoryItemDef
     Name: String

@@ -834,13 +834,6 @@ void KeepAcrossRestore(const Game &running, Game &incoming)
     // translation in use sets (ApplyTranslation).
     for (int opt : {OPT_SAVECOMPONENTSIGNORE, OPT_AUTOTRANSPARSERSAID})
         incoming.Options[opt] = running.Options[opt];
-    // the offsets of the buttons' images, which a button's view animation sets from its frame and no save holds (the
-    // "GUI" block is carried, PLAN.md 5.12 step 4): a button that stopped on a frame with an offset stays drawn there
-    for (size_t i = 0; i < std::min(incoming.GuiButtons.size(), running.GuiButtons.size()); ++i)
-    {
-        const GUIButton &was_button = running.GuiButtons[i];
-        incoming.GuiButtons[i].SetImageOffset(was_button.GetImageOffsetX(), was_button.GetImageOffsetY());
-    }
 }
 
 // What a restore keeps of the running game to give it back if the restored game is refused (ResumeGame), and the

@@ -71,6 +71,8 @@
 // game without scripts has.
 // The script names of the characters, inventory items, dialogs and mouse cursors that a save
 // holds, which a restore and a prescan check against the game's definition.
+// The "GUI" block: the GUIs and controls that differ from a new game's, their script names, the
+// numbers that index something checked while read, the button animations.
 // The blocks of the room states, the loaded room, the move lists and the overlays, every saved
 // field through a save; the rooms' script names that a save holds, checked against the room files'
 // at a restore (with a reader of the test's), and the engine's reader of a room file's names on a
@@ -405,17 +407,6 @@ std::string TextOf(const char *text)
     return text ? text : "";
 }
 
-// The bytes of a property map as a save holds it (Properties::WriteValues)
-std::vector<uint8_t> PropertyMapBytes(const StringIMap &map)
-{
-    std::vector<uint8_t> bytes;
-    {
-        Stream out(std::make_unique<VectorStream>(bytes, kStream_Write));
-        Properties::WriteValues(map, &out);
-    }
-    return bytes;
-}
-
 // The bytes of a property map as a block of records holds it (a Map<String, String> of a record, field_table.h)
 std::vector<uint8_t> PropertyRecordBytes(const StringIMap &map)
 {
@@ -462,6 +453,11 @@ struct PropertyKind
 };
 
 void AddGuiPropertyKinds(std::vector<PropertyKind> &kinds);
+// The lines in which the GUIs, their controls and the button animations of two games differ, by their records' tables
+// (defined with the whole game's comparison, ChangedFields)
+void AddGuiLines(std::vector<std::string> &lines, const Game &restored, const Game &started);
+// Clears the redraw flags of every GUI and control of the game (Transient: a restore sets them on what it reads)
+void ClearGuiRedrawFlags(Game &game);
 
 // The kinds of game entities that have custom properties: characters, inventory items, dialogs, audio clips, GUIs and
 // the six types of GUI control
@@ -624,11 +620,6 @@ std::vector<PropertyKind> SavedPropertyKinds()
                                [](const PropertyKind &kind) { return kind.Component == kSaveCmp_None; }),
                 kinds.end());
     return kinds;
-}
-
-bool IsGuiControlKind(const PropertyKind &kind)
-{
-    return kind.Name.find("GUI control") == 0;
 }
 
 // The components that hold the values of the custom properties set during play
@@ -1013,10 +1004,7 @@ protected:
     // Does what InitGameState does for these entities that a test can run without fonts, plugins, scripts and a
     // graphics driver: the live copies of the definitions (StartFromDefinitions, as InitGameState), the live GUIs linked
     // to the live controls (GUI::RebuildGUI; with the controls' graphics clipped to their rectangles, so that no font or
-    // sprite is measured), the player, the GUIs' lists of the custom property values set during play sized as
-    // InitGameState sizes them (a list that has values keeps them: InitGameState runs on a game that unload_game
-    // emptied; the other entities hold theirs in their live copies, which start without any), the audio clips' ids and
-    // their registration with the managed pool
+    // sprite is measured), the player, the audio clips' ids and their registration with the managed pool
     void StartGame()
     {
         Game &game = *_game;
@@ -1031,13 +1019,6 @@ protected:
         HError err = GUI::RebuildGUI(game.Guis, gui_control_refs);
         GUI::Options.ClipControls = clip_controls;
         EXPECT_TRUE(err) << err->FullMessage().GetCStr();
-        game.Play.GuiProperties.resize(game_def.GuiCount);
-        game.Play.GuiControlProperties[kGUIButton].resize(game.GuiButtons.size());
-        game.Play.GuiControlProperties[kGUILabel].resize(game.GuiLabels.size());
-        game.Play.GuiControlProperties[kGUIInvWindow].resize(game.GuiInvWindows.size());
-        game.Play.GuiControlProperties[kGUISlider].resize(game.GuiSliders.size());
-        game.Play.GuiControlProperties[kGUITextBox].resize(game.GuiTextBoxes.size());
-        game.Play.GuiControlProperties[kGUIListBox].resize(game.GuiListBoxes.size());
         game.Play.DefaultAudioTypeVolumes.assign(game.AudioClipTypes.size(), -1);
         RegisterAudioObjects(game);
         setup_player_character(game.PlayerCharacterID);
@@ -1063,9 +1044,7 @@ protected:
     }
 
     // Starts the game again from its definition: the managed pool emptied, the definition made again, the game
-    // started. No test sets a custom property of a GUI before it: StartGame keeps the GUIs' values set during play, as
-    // InitGameState, which runs on a game that unload_game emptied (UnloadedGameKeepsNoPropertyValues); the other
-    // entities' values go with their live copies.
+    // started. The custom properties' values set during play go with the live copies that the start replaces.
     void RestartGame()
     {
         pool.Reset();
@@ -2630,8 +2609,6 @@ DialogOptionsTextAlignment: 1
 DialogOptionsFont: -2
 DialogOptionsZOrder: 2147483647
 FaceDirectionRatio: 1
-GuiProperties: [{}, {}]
-GuiControlProperties: [[], [{}, {}] x6]
 HasSpeechVoice: 0
 IsSpeechVoiceBlocking: 0
 IsSpeechInPostState: 0
@@ -2669,8 +2646,6 @@ DialogOptionsHighlightColor: 0 != -176
 SpeechSkipStyle: 0 != 31
 StandardGuiTextHeight: 0 != 1
 DefaultAudioTypeVolumes: [] != [-1, -1, -1]
-GuiProperties: [] != [{}, {}]
-GuiControlProperties: [[], [], [], [], [], [], []] != [[], [{}, {}], [{}, {}], [{}, {}], [{}, {}], [{}, {}], [{}, {}]]
 RBSwitches: [0, 0, 0, 0, 0] != [0, 1, 1, 1, 1]
 )";
 
@@ -3301,49 +3276,15 @@ TEST_F(GameEntities, PropertiesSetDuringPlayComeBackFromASave)
 
 // A restore into the running game takes away a value set after the save where the save held none for that property:
 // the element has the definition's value or the schema's default again (the save is read into a new game, which has
-// none, then the games exchange their contents). For every kind but the GUI controls (the test below); the audio clips'
-// values, which no save holds, are taken away too.
+// none, then the games exchange their contents). For every kind; the audio clips' values, which no save holds, are
+// taken away too.
 TEST_F(GameEntities, RestoreTakesAwayPropertiesSetAfterTheSave)
 {
     StartForRestore();
     std::vector<uint8_t> saved;
     std::string error;
     ASSERT_TRUE(Save(kPropertyComponents, saved, error)) << error;
-    std::vector<PropertyKind> kinds = PropertyKinds();
-    kinds.erase(std::remove_if(kinds.begin(), kinds.end(), IsGuiControlKind), kinds.end());
-    for (const PropertyKind &kind : kinds)
-    {
-        for (int i = 0; i < kind.Count; ++i)
-        {
-            kind.SetNumber(i, kNumberProperty, 40 + i);
-            kind.SetText(i, kTextProperty, "after");
-        }
-    }
-
-    HSaveError err = RestoreIntoTheRunningGame(saved, kPropertyComponents);
-    ASSERT_TRUE(err) << err->FullMessage().GetCStr();
-    for (const PropertyKind &kind : kinds)
-    {
-        for (int i = 0; i < kind.Count; ++i)
-            ExpectDefinitionsValues(kind, i);
-    }
-}
-
-// The same for the six types of GUI control: the "GUI" component only adds the saved values to a map
-// (Properties::ReadValues does not clear it), and the new game's maps are empty. A restore into the running game kept a
-// value set after the save until the GUI controls' lists (GuiControlProperties) were cleared before the read too;
-// upstream's still leaves them.
-TEST_F(GameEntities, RestoreTakesAwayGuiControlPropertiesSetAfterTheSave)
-{
-    StartForRestore();
-    std::vector<uint8_t> saved;
-    std::string error;
-    ASSERT_TRUE(Save(kPropertyComponents, saved, error)) << error;
-    std::vector<PropertyKind> kinds = PropertyKinds();
-    kinds.erase(
-        std::remove_if(kinds.begin(), kinds.end(), [](const PropertyKind &kind) { return !IsGuiControlKind(kind); }),
-        kinds.end());
-    ASSERT_EQ(std::size(kControlTypes), kinds.size());
+    const std::vector<PropertyKind> kinds = PropertyKinds();
     for (const PropertyKind &kind : kinds)
     {
         for (int i = 0; i < kind.Count; ++i)
@@ -3415,7 +3356,7 @@ TEST_F(GameEntities, PropertiesSavedRestoredAndSavedAgainGiveTheSameBytes)
 
 // In its save block, the values set during play on an element are one property map in place of the empty map that the
 // element has without them; nothing else in the block changes. For every kind that a save holds: a map of a record
-// (PropertyOverrides) in a block of records, a map as Properties::WriteValues writes it in the carried "GUI" block.
+// (PropertyOverrides).
 TEST_F(GameEntities, PropertiesSetDuringPlayAreAPropertyMapInTheirComponent)
 {
     StringIMap values;
@@ -3433,19 +3374,16 @@ TEST_F(GameEntities, PropertiesSetDuringPlayAreAPropertyMapInTheirComponent)
         kind.SetText(1, kTextProperty, "saved");
         ASSERT_TRUE(Save(kind.Component, with, error)) << error;
 
-        const bool carried = std::string(kind.ComponentName) == "GUI";
-        const std::vector<uint8_t> empty_map =
-            carried ? PropertyMapBytes(StringIMap()) : PropertyRecordBytes(StringIMap());
-        const std::vector<uint8_t> map = carried ? PropertyMapBytes(values) : PropertyRecordBytes(values);
+        const std::vector<uint8_t> empty_map = PropertyRecordBytes(StringIMap());
+        const std::vector<uint8_t> map = PropertyRecordBytes(values);
         const std::vector<uint8_t> data_without = BlockData(without, kind.ComponentName);
         const std::vector<uint8_t> data_with = BlockData(with, kind.ComponentName);
         ASSERT_FALSE(data_without.empty());
         ASSERT_EQ(data_without.size() + map.size() - empty_map.size(), data_with.size());
         const auto differ = std::mismatch(data_without.begin(), data_without.end(), data_with.begin());
         ASSERT_NE(data_without.end(), differ.first);
-        // the maps differ first in their count: a record's map starts with it, Properties::WriteValues writes the
-        // format version (an int32) before it
-        const size_t at = static_cast<size_t>(differ.first - data_without.begin()) - (carried ? sizeof(int32_t) : 0);
+        // the maps differ first in their count, with which a record's map starts
+        const size_t at = static_cast<size_t>(differ.first - data_without.begin());
         std::vector<uint8_t> expected(data_without.begin(), data_without.begin() + at);
         EXPECT_TRUE(std::equal(empty_map.begin(), empty_map.end(), data_without.begin() + at));
         expected.insert(expected.end(), map.begin(), map.end());
@@ -3477,17 +3415,14 @@ TEST_F(GameEntities, UnloadedGameKeepsNoPropertyValues)
     }
 }
 
-// The characters, inventory items, dialogs and audio clips hold their values set during play (PropertyOverrides): the
-// live copies that StartFromDefinitions makes from the definitions have none, whatever the elements they replace had
-// (RestartGame, which starts the game without unload_game)
+// The characters, inventory items, dialogs, audio clips, GUIs and controls hold their values set during play
+// (PropertyOverrides): the live copies that StartFromDefinitions makes from the definitions have none, whatever the
+// elements they replace had (RestartGame, which starts the game without unload_game)
 TEST_F(GameEntities, LiveCopiesStartWithoutPropertyValues)
 {
     Game &game = Game::Current();
-    std::vector<PropertyKind> kinds = PropertyKinds();
-    kinds.erase(std::remove_if(kinds.begin(), kinds.end(),
-                               [](const PropertyKind &kind) { return kind.Name == "GUI" || IsGuiControlKind(kind); }),
-                kinds.end());
-    ASSERT_EQ(4u, kinds.size());
+    const std::vector<PropertyKind> kinds = PropertyKinds();
+    ASSERT_EQ(4u + 1u + std::size(kControlTypes), kinds.size());
     for (const PropertyKind &kind : kinds)
     {
         for (int i = 0; i < kind.Count; ++i)
@@ -3503,6 +3438,13 @@ TEST_F(GameEntities, LiveCopiesStartWithoutPropertyValues)
         EXPECT_TRUE(dialog.PropertyOverrides.empty());
     for (const AudioClip &clip : game.AudioClips)
         EXPECT_TRUE(clip.PropertyOverrides.empty());
+    for (const GUIMain &gui : game.Guis)
+        EXPECT_TRUE(gui.GetPropertyOverrides().empty());
+    for (GUIControlType type : kControlTypes)
+    {
+        for (int i = 0; i < kGuiCount; ++i)
+            EXPECT_TRUE(ControlOf(game, type, i)->GetPropertyOverrides().empty()) << type << " " << i;
+    }
     for (const PropertyKind &kind : kinds)
     {
         for (int i = 0; i < kind.Count; ++i)
@@ -3735,16 +3677,11 @@ TEST_F(GameEntities, SaveReadIntoAGameAsideGivesTheGameThatWroteIt)
     // lengthens, are changed by element), of the characters (but the script name, the game's:
     // EveryCharacterFieldIsRestored), items, dialogs, cursors, views, audio types and GUIs
     const std::vector<int> audio_type_volumes = first.Play.DefaultAudioTypeVolumes;
-    const std::vector<StringIMap> gui_properties = first.Play.GuiProperties;
-    std::vector<std::vector<StringIMap>> control_properties(std::begin(first.Play.GuiControlProperties),
-                                                            std::end(first.Play.GuiControlProperties));
     AlterFields(first.Play, FieldRole::Saved);
     first.Play.DefaultAudioTypeVolumes = audio_type_volumes;
     first.Play.DefaultAudioTypeVolumes[1] = 55;
-    first.Play.GuiProperties = gui_properties;
-    first.Play.GuiProperties[1][kNumberProperty] = "77";
-    std::copy(control_properties.begin(), control_properties.end(), std::begin(first.Play.GuiControlProperties));
-    first.Play.GuiControlProperties[kGUISlider][0][kTextProperty] = "blue";
+    first.Guis[1].GetPropertyOverrides()[kNumberProperty] = "77";
+    first.GuiSliders[0].GetPropertyOverrides()[kTextProperty] = "blue";
     for (Character &ch : first.Characters)
     {
         const String script_name = ch.ScriptName;
@@ -3786,6 +3723,13 @@ TEST_F(GameEntities, SaveReadIntoAGameAsideGivesTheGameThatWroteIt)
     EXPECT_EQ("", DiffGames(first, second, false));
     EXPECT_EQ(first_state, StateLines(first.Play));
     EXPECT_EQ(first_values, GameValueLines(first));
+    // the GUIs and their controls by their records (the custom properties' play values among them), the redraw flags
+    // that the reader sets cleared
+    ClearGuiRedrawFlags(first);
+    ClearGuiRedrawFlags(second);
+    std::vector<std::string> gui_lines;
+    AddGuiLines(gui_lines, second, first);
+    EXPECT_TRUE(gui_lines.empty()) << gui_lines.front();
     ExpectHandlesResolveInGame(first);
     EndGame(second);
 }
@@ -4355,8 +4299,7 @@ TEST_F(GameEntities, TruncatedSaveLeavesTheRunningGameAsItWas)
 
 // A restore takes the saved values from the save: the saved fields of the game state, the game's paused level and the
 // options, which the "Game State" block holds (among them the last wait's result, the location of the cursor that
-// Mouse.SaveCursorUntilItLeaves saved and the portrait swap's two characters); of what no block holds, it keeps the
-// running game's buttons' image offsets (KeepAcrossRestore; the "GUI" block is carried), and gives the rest a new game's
+// Mouse.SaveCursorUntilItLeaves saved and the portrait swap's two characters); what no block holds has a new game's
 // values
 TEST_F(GameEntities, RestoreTakesTheSaveAndKeepsWhatNoSaveHoldsYet)
 {
@@ -4384,8 +4327,6 @@ TEST_F(GameEntities, RestoreTakesTheSaveAndKeepsWhatNoSaveHoldsYet)
     game.Paused = 0;
     game.Options[OPT_DIALOGGAP] = 6;
     game.Options[OPT_TURNORDERPRIORITY] = 1;
-    ASSERT_FALSE(game.GuiButtons.empty());
-    game.GuiButtons[0].SetImageOffset(4, -2); // as a view animation's frame sets it: no save holds it
     game.Play.SetWaitSkipResult(SKIP_MOUSECLICK, 1);
     game.Play.LocationNameSaveCursor = SceneLocationRef(LOCTYPE_HOTSPOT, 3);
     game.Play.SwapPortraitLastCharacter = 0;
@@ -4399,8 +4340,6 @@ TEST_F(GameEntities, RestoreTakesTheSaveAndKeepsWhatNoSaveHoldsYet)
     EXPECT_EQ(1, game.Paused);
     EXPECT_EQ(5, game.Options[OPT_DIALOGGAP]);
     EXPECT_EQ(0, game.Options[OPT_TURNORDERPRIORITY]);
-    EXPECT_EQ(4, game.GuiButtons[0].GetImageOffsetX());
-    EXPECT_EQ(-2, game.GuiButtons[0].GetImageOffsetY());
     // Game.BlockingWaitSkipped
     EXPECT_EQ(SKIP_KEYPRESS, game.Play.WaitSkippedBy);
     EXPECT_EQ(65, game.Play.WaitSkippedByData);
@@ -4549,10 +4488,10 @@ std::string UntabledPlayLines(Game &game)
 
 } // namespace
 
-// KeepAcrossRestore gives the incoming game the running game's values that the save does not hold: the offsets of the
-// buttons' images and two options, OPT_SAVECOMPONENTSIGNORE and OPT_AUTOTRANSPARSERSAID; and nothing else: whatever the
-// running game changed, stale values among them (a pending room change, the cursor's frame, an event waiting), the
-// incoming game equals a game started as it was but for those, by the tables (DiffGames) and by the values without one
+// KeepAcrossRestore gives the incoming game the running game's values that the save does not hold: two options,
+// OPT_SAVECOMPONENTSIGNORE and OPT_AUTOTRANSPARSERSAID; and nothing else: whatever the running game changed, stale values
+// among them (a button's image offset, a pending room change, the cursor's frame, an event waiting), the incoming game
+// equals a game started as it was but for those, by the tables (DiffGames) and by the values without one
 // (UntabledPlayLines)
 TEST_F(GameEntities, KeepAcrossRestoreGivesWhatNoSaveHoldsYetAlone)
 {
@@ -4568,14 +4507,14 @@ TEST_F(GameEntities, KeepAcrossRestoreGivesWhatNoSaveHoldsYetAlone)
     ASSERT_EQ("", DiffGames(*started, *incoming));
     ASSERT_EQ(UntabledPlayLines(*started), UntabledPlayLines(*incoming));
 
-    // the running game during play: every field of its state, every option, a button's image offset, and the
-    // values without a table
+    // the running game during play: every field of its state, every option, a button's image offset (as its view
+    // animation sets it), and the values without a table
     for (FieldRole role : {FieldRole::Saved, FieldRole::FromDefinition, FieldRole::Derived, FieldRole::Transient})
         AlterFields(game.Play, role);
     for (int opt = 0; opt < GameDef::MAX_OPTIONS; ++opt)
         game.Options[opt] += 7;
     ASSERT_FALSE(game.GuiButtons.empty());
-    game.GuiButtons[0].SetImageOffset(4, -2);
+    game.GuiButtons[0].SetImages(0, 0, 0, kSprTf_None, 4, -2);
     game.RoomChange = {kEnterRoom_Normal, kEnterRoom_FirstTime, 1005, 10, 20, 2, true};
     game.Speech.SaidText = 1;
     game.Speech.FaceTalkChar = &game.Characters[2];
@@ -4603,8 +4542,6 @@ TEST_F(GameEntities, KeepAcrossRestoreGivesWhatNoSaveHoldsYetAlone)
     {
         EXPECT_EQ(is_kept(opt) ? game.Options[opt] : started->Options[opt], incoming->Options[opt]) << "option " << opt;
     }
-    EXPECT_EQ(4, incoming->GuiButtons[0].GetImageOffsetX());
-    EXPECT_EQ(-2, incoming->GuiButtons[0].GetImageOffsetY());
     // and nothing else: with those given to the game started as it was too, the two are equal
     for (int opt = 0; opt < GameDef::MAX_OPTIONS; ++opt)
     {
@@ -4613,11 +4550,9 @@ TEST_F(GameEntities, KeepAcrossRestoreGivesWhatNoSaveHoldsYetAlone)
     }
     EXPECT_EQ("", DiffGames(*started, *incoming));
     EXPECT_EQ(UntabledPlayLines(*started), UntabledPlayLines(*incoming));
-    for (size_t i = 1; i < incoming->GuiButtons.size(); ++i)
-    {
-        EXPECT_EQ(started->GuiButtons[i].GetImageOffsetX(), incoming->GuiButtons[i].GetImageOffsetX()) << i;
-        EXPECT_EQ(started->GuiButtons[i].GetImageOffsetY(), incoming->GuiButtons[i].GetImageOffsetY()) << i;
-    }
+    std::vector<std::string> gui_lines;
+    AddGuiLines(gui_lines, *incoming, *started);
+    EXPECT_TRUE(gui_lines.empty()) << gui_lines.front();
     EndGame(*incoming);
     EndGame(*started);
 }
@@ -4849,110 +4784,6 @@ std::string BitmapText(const Bitmap *bitmap)
            std::to_string(bitmap->GetColorDepth()) + " " + std::to_string(bitmap->GetPixel(0, 0));
 }
 
-// The name of the game's list of controls of the type
-const char *ControlListName(GUIControlType type)
-{
-    switch (type)
-    {
-    case kGUIButton: return "GuiButtons";
-    case kGUILabel: return "GuiLabels";
-    case kGUIInvWindow: return "GuiInvWindows";
-    case kGUISlider: return "GuiSliders";
-    case kGUITextBox: return "GuiTextBoxes";
-    case kGUIListBox: return "GuiListBoxes";
-    default: return "";
-    }
-}
-
-// The number of controls of the type that the game has
-size_t ControlCount(const Game &game, GUIControlType type)
-{
-    switch (type)
-    {
-    case kGUIButton: return game.GuiButtons.size();
-    case kGUILabel: return game.GuiLabels.size();
-    case kGUIInvWindow: return game.GuiInvWindows.size();
-    case kGUISlider: return game.GuiSliders.size();
-    case kGUITextBox: return game.GuiTextBoxes.size();
-    case kGUIListBox: return game.GuiListBoxes.size();
-    default: return 0;
-    }
-}
-
-// The fields that a GUI and a GUI control have in common, that a save holds
-void PutGuiObjectValues(SaveValues &values, const std::string &prefix, const GUIObject &object)
-{
-    PutValue(values, prefix + "X", object.GetX());
-    PutValue(values, prefix + "Y", object.GetY());
-    PutValue(values, prefix + "Width", object.GetWidth());
-    PutValue(values, prefix + "Height", object.GetHeight());
-    PutValue(values, prefix + "ZOrder", object.GetZOrder());
-    PutValue(values, prefix + "Opacity", object.GetOpacity());
-    PutValue(values, prefix + "BlendMode", object.GetBlendMode());
-    PutValue(values, prefix + "Visible", object.IsVisible());
-    PutValue(values, prefix + "Clickable", object.IsClickable());
-}
-
-// The GUIs, their controls and the button animations: the fields that a save holds and that have a getter
-void PutGuiValues(SaveValues &values, Game &game)
-{
-    for (size_t g = 0; g < game.Guis.size(); ++g)
-    {
-        const GUIMain &gui = game.Guis[g];
-        const std::string prefix = "Guis[" + std::to_string(g) + "].";
-        PutGuiObjectValues(values, prefix, gui);
-        PutValue(values, prefix + "Concealed", gui.IsConcealed());
-        PutValue(values, prefix + "BgColor", gui.GetBgColor());
-        PutValue(values, prefix + "FgColor", gui.GetFgColor());
-        PutValue(values, prefix + "BgImage", gui.GetBgImage());
-        PutValue(values, prefix + "Padding", gui.GetPadding());
-        PutValue(values, prefix + "PopupAtY", gui.GetPopupAtY());
-    }
-    for (GUIControlType type : kControlTypes)
-    {
-        for (size_t i = 0; i < ControlCount(game, type); ++i)
-        {
-            const GUIControl &control = *ControlOf(game, type, static_cast<int>(i));
-            const std::string prefix = std::string(ControlListName(type)) + "[" + std::to_string(i) + "].";
-            PutGuiObjectValues(values, prefix, control);
-            PutValue(values, prefix + "Enabled", control.IsEnabled());
-            PutValue(values, prefix + "BackColor", control.GetBackColor());
-            PutValue(values, prefix + "BorderColor", control.GetBorderColor());
-            PutValue(values, prefix + "BorderWidth", control.GetBorderWidth());
-            PutValue(values, prefix + "PaddingX", control.GetPaddingX());
-            PutValue(values, prefix + "PaddingY", control.GetPaddingY());
-            PutValue(values, prefix + "Activated", control.IsActivated());
-        }
-    }
-    // the fields of each type of control that the GUI tests change (GuiFieldValues)
-    for (size_t i = 0; i < game.GuiButtons.size(); ++i)
-        PutValue(values, "GuiButtons[" + std::to_string(i) + "].TextColor", game.GuiButtons[i].GetTextColor());
-    for (size_t i = 0; i < game.GuiLabels.size(); ++i)
-        PutValue(values, "GuiLabels[" + std::to_string(i) + "].TextColor", game.GuiLabels[i].GetTextColor());
-    for (size_t i = 0; i < game.GuiInvWindows.size(); ++i)
-        PutValue(values, "GuiInvWindows[" + std::to_string(i) + "].ItemWidth", game.GuiInvWindows[i].GetItemWidth());
-    for (size_t i = 0; i < game.GuiListBoxes.size(); ++i)
-        PutValue(values, "GuiListBoxes[" + std::to_string(i) + "].SelectedBgColor",
-                 game.GuiListBoxes[i].GetSelectedBgColor());
-    for (size_t i = 0; i < game.GuiSliders.size(); ++i)
-        PutValue(values, "GuiSliders[" + std::to_string(i) + "].MaxValue", game.GuiSliders[i].GetMaxValue());
-    for (size_t i = 0; i < game.GuiTextBoxes.size(); ++i)
-        PutValue(values, "GuiTextBoxes[" + std::to_string(i) + "].TextColor", game.GuiTextBoxes[i].GetTextColor());
-    for (size_t i = 0; i < game.ButtonAnimations.size(); ++i)
-    {
-        const AnimatingGUIButton &anim = game.ButtonAnimations[i];
-        const std::string prefix = "ButtonAnimations[" + std::to_string(i) + "].";
-        PutValue(values, prefix + "ButtonID", anim.buttonid);
-        PutValue(values, prefix + "Gui", anim.ongui);
-        PutValue(values, prefix + "GuiButton", anim.onguibut);
-        PutValue(values, prefix + "View", anim.view);
-        PutValue(values, prefix + "Loop", anim.loop);
-        PutValue(values, prefix + "Frame", anim.frame);
-        PutValue(values, prefix + "Anim", anim.anim);
-        PutValue(values, prefix + "Wait", anim.wait);
-    }
-}
-
 // The values of an object by the rows of its table, "<prefix><row>": for the lists whose objects one of the two games
 // compared may not have (the other's value is then "(none)"). The rows of the bases named (Bases) are put in place of
 // the base's row.
@@ -5084,8 +4915,8 @@ void PutRestoredDataValues(SaveValues &values, const RestoredData &r_data)
 
 // The values of a game that the blocks hold outside the field tables: the game setup's options and values, the
 // palette, the interface's and the cursor's values, the viewports and cameras, the room's play values that the "Game
-// State" block holds, the GUIs, the overlays and the move lists (by their tables), the dynamic sprites, and what the
-// reader keeps aside
+// State" block holds, the overlays and the move lists (by their tables), the dynamic sprites, and what the reader keeps
+// aside
 SaveValues GameSaveValues(Game &game, const RestoredData &r_data)
 {
     SaveValues values;
@@ -5119,7 +4950,6 @@ SaveValues GameSaveValues(Game &game, const RestoredData &r_data)
     PutValue(values, "Room.WalkableAreasOn", room.WalkableAreasOn);
     PutValue(values, "Room.EnteredAt", Point(room.EnteredAtX, room.EnteredAtY));
     PutValue(values, "Room.EnteredEdge", room.EnteredEdge);
-    PutGuiValues(values, game);
     PutScreenValues(values, game);
     PutRestoredDataValues(values, r_data);
     return values;
@@ -5163,6 +4993,145 @@ void AddListLines(std::vector<std::string> &lines, const std::string &name, cons
     }
 }
 
+// The record types of a class of the "GUI" block, as savegame_blocks.cpp states them for its lists (GUIRecords and the
+// others): a test reaches a GUI object's records through Record<R>(), as they are its protected bases
+template <typename... Records>
+struct GuiParts
+{
+    // The record types' names, as a save's schema has them
+    static std::vector<std::string> Names() { return {Records::Fields().Name...}; }
+
+    // Changes every saved field of the object (AlterFields of each record)
+    template <typename Object>
+    static void Alter(Object &object)
+    {
+        (AlterFields(object.template MutableRecord<Records>()), ...);
+    }
+
+    // Adds a line "<prefix><field>: <a> != <b>" for each field in which two objects differ, by each record's table
+    // (DiffFields), without the derived fields
+    template <typename Object>
+    static void AddLines(std::vector<std::string> &lines, const std::string &prefix, const Object &a, const Object &b)
+    {
+        const auto add = [&](const std::vector<String> &diff)
+        {
+            for (const String &line : diff)
+                lines.push_back(prefix + line.GetCStr());
+        };
+        (add(DiffFields<Records>(a.template Record<Records>(), b.template Record<Records>(), false)), ...);
+    }
+};
+
+using GuiMainParts = GuiParts<GUIObjectDef, GUIObjectState, GUIDef, GUIState>;
+using GuiButtonParts = GuiParts<GUIObjectDef, GUIObjectState, GUIControlDef, GUIControlState, GUITextStyleDef,
+                                GUITextStyleState, GUITextDef, GUIButtonDef, GUIButtonState>;
+using GuiLabelParts = GuiParts<GUIObjectDef, GUIObjectState, GUIControlDef, GUIControlState, GUITextStyleDef,
+                               GUITextStyleState, GUITextDef, GUILabelState>;
+using GuiInvWindowParts =
+    GuiParts<GUIObjectDef, GUIObjectState, GUIControlDef, GUIControlState, GUIInvWindowDef, GUIInvWindowState>;
+using GuiSliderParts =
+    GuiParts<GUIObjectDef, GUIObjectState, GUIControlDef, GUIControlState, GUISliderDef, GUISliderState>;
+using GuiTextBoxParts = GuiParts<GUIObjectDef, GUIObjectState, GUIControlDef, GUIControlState, GUITextStyleDef,
+                                 GUITextStyleState, GUITextDef, GUITextBoxDef>;
+using GuiListBoxParts = GuiParts<GUIObjectDef, GUIObjectState, GUIControlDef, GUIControlState, GUITextStyleDef,
+                                 GUITextStyleState, GUIListBoxDef, GUIListBoxState>;
+
+// The lines in which two lists of GUIs or controls differ, record by record (GuiParts::AddLines): "<name>[<index>].<field>"
+template <typename Parts, typename Object>
+void AddGuiListLines(std::vector<std::string> &lines, const std::string &name, const std::vector<Object> &restored,
+                     const std::vector<Object> &started)
+{
+    if (restored.size() != started.size())
+        lines.push_back(name + ": " + std::to_string(restored.size()) + " items != " + std::to_string(started.size()) +
+                        " items");
+    for (size_t i = 0; i < std::min(restored.size(), started.size()); ++i)
+        Parts::AddLines(lines, name + "[" + std::to_string(i) + "].", restored[i], started[i]);
+}
+
+// The lines in which the GUIs, their controls and the button animations of two games differ
+void AddGuiLines(std::vector<std::string> &lines, const Game &restored, const Game &started)
+{
+    AddGuiListLines<GuiMainParts>(lines, "Guis", restored.Guis, started.Guis);
+    AddGuiListLines<GuiButtonParts>(lines, "GuiButtons", restored.GuiButtons, started.GuiButtons);
+    AddGuiListLines<GuiLabelParts>(lines, "GuiLabels", restored.GuiLabels, started.GuiLabels);
+    AddGuiListLines<GuiInvWindowParts>(lines, "GuiInvWindows", restored.GuiInvWindows, started.GuiInvWindows);
+    AddGuiListLines<GuiSliderParts>(lines, "GuiSliders", restored.GuiSliders, started.GuiSliders);
+    AddGuiListLines<GuiTextBoxParts>(lines, "GuiTextBoxes", restored.GuiTextBoxes, started.GuiTextBoxes);
+    AddGuiListLines<GuiListBoxParts>(lines, "GuiListBoxes", restored.GuiListBoxes, started.GuiListBoxes);
+    AddListLines<AnimatingGUIButton>(lines, "ButtonAnimations", restored.ButtonAnimations, started.ButtonAnimations);
+}
+
+// The redraw flags of every GUI and control cleared (Transient: a restore sets them on what it reads)
+void ClearGuiRedrawFlags(Game &game)
+{
+    for (GUIMain &gui : game.Guis)
+        gui.ClearChanged();
+    const auto clear = [](auto &controls)
+    {
+        for (GUIControl &control : controls)
+            control.ClearChanged();
+    };
+    clear(game.GuiButtons);
+    clear(game.GuiLabels);
+    clear(game.GuiInvWindows);
+    clear(game.GuiSliders);
+    clear(game.GuiTextBoxes);
+    clear(game.GuiListBoxes);
+}
+
+// Changes every saved field of every GUI and control of the game (GuiParts::Alter), then gives the fields that index
+// something values that the reader keeps (a value out of range would get a new game's: FinishRestoredGuiObject in
+// savegame_blocks.cpp): a list box three items, its top item the last, one visible row; the controls a rotation with a
+// fraction; and the game one button animation, every field changed, on the second GUI's button and a frame of the framed
+// view
+void AlterGuis(Game &game)
+{
+    for (GUIMain &gui : game.Guis)
+        GuiMainParts::Alter(gui);
+    for (GUIButton &button : game.GuiButtons)
+        GuiButtonParts::Alter(button);
+    for (GUILabel &label : game.GuiLabels)
+        GuiLabelParts::Alter(label);
+    for (GUIInvWindow &inv : game.GuiInvWindows)
+        GuiInvWindowParts::Alter(inv);
+    for (GUISlider &slider : game.GuiSliders)
+        GuiSliderParts::Alter(slider);
+    for (GUITextBox &box : game.GuiTextBoxes)
+        GuiTextBoxParts::Alter(box);
+    for (GUIListBox &box : game.GuiListBoxes)
+    {
+        GuiListBoxParts::Alter(box);
+        GUIListBoxDef &def = box.MutableRecord<GUIListBoxDef>();
+        def.Items = {"first", "second", "third"};
+        GUIListBoxState &state = box.MutableRecord<GUIListBoxState>();
+        state.SavedGameIndex = {4, 5, 6};
+        state.SelectedItem = 1;
+        state.TopItem = 2;
+        const GUIControlDef &frame = box.Record<GUIControlDef>();
+        box.MutableRecord<GUIObjectDef>().Height = 2 * (frame.BorderWidth + frame.PaddingY) + 2;
+    }
+    const auto turn = [](auto &controls)
+    {
+        for (GUIControl &control : controls)
+            control.MutableRecord<GUIObjectState>().Rotation = 12.5f;
+    };
+    turn(game.GuiButtons);
+    turn(game.GuiLabels);
+    turn(game.GuiInvWindows);
+    turn(game.GuiSliders);
+    turn(game.GuiTextBoxes);
+    turn(game.GuiListBoxes);
+    AnimatingGUIButton anim;
+    AlterFields(anim);
+    anim.GuiID = 1;
+    anim.ControlID = 0; // the GUI's first control, a button (MakeGuis)
+    anim.ButtonID = 1;
+    anim.View = kFramedView;
+    anim.Loop = 1;
+    anim.Frame = 1;
+    game.ButtonAnimations.push_back(anim);
+}
+
 // The lines in which a restored room state differs from a started one, by its table: the objects element by element,
 // against a new object past the end of the started list (AddListLines; DiffFields gives one line for lists whose
 // lengths differ), every other field by DiffFields; the derived fields are left out
@@ -5176,9 +5145,10 @@ void AddRoomStateLines(std::vector<std::string> &lines, const std::string &prefi
 
 // The fields in which a game that a save was read into differs from a game started as it was, one line each, in the
 // form of DiffFields with the field's place in front, the restored value first ("Characters[1].Baseline: 9 != 8"): the
-// game state, the characters, inventory items, dialogs, mouse cursors, views and audio types by their tables, without
-// their derived fields; the room states (none for a room that the started game has no state for) and the temporary
-// room's; the values that no table holds (GameSaveValues), with what each reader kept aside
+// game state, the characters, inventory items, dialogs, mouse cursors, views and audio types by their tables, the GUIs,
+// their controls and the button animations by their records' tables (AddGuiLines), without their derived fields; the
+// room states (none for a room that the started game has no state for) and the temporary room's; the values that no
+// table holds (GameSaveValues), with what each reader kept aside
 std::vector<std::string> ChangedFields(Game &restored, const RestoredData &r_data, Game &started,
                                        const RestoredData &started_data)
 {
@@ -5194,6 +5164,7 @@ std::vector<std::string> ChangedFields(Game &restored, const RestoredData &r_dat
     AddListLines<MouseCursorDef>(lines, "MouseCursors", restored.MouseCursors, started.MouseCursors);
     AddListLines<ViewDef>(lines, "Views", restored.Views, started.Views);
     AddListLines<AudioClipTypeDef>(lines, "AudioClipTypes", restored.AudioClipTypes, started.AudioClipTypes);
+    AddGuiLines(lines, restored, started);
     const RoomState none{};
     for (int i = 0; i < MAX_ROOMS; ++i)
     {
@@ -5276,6 +5247,41 @@ int64_t ReadSavedListHead(RecordInput &rec, const std::string &block, std::vecto
     return length;
 }
 
+// Reads a record set as a block holds it, by the schema read: the names of its records' types, in its order; reads past
+// the records. Fails the read on a type that the schema does not have.
+std::vector<std::string> ReadSavedRecordSet(RecordInput &rec)
+{
+    std::vector<std::string> types;
+    const RecordSchema &schema = rec.GetSchema();
+    const uint64_t records = rec.ReadCount();
+    for (uint64_t r = 0; r < records && rec.Ok(); ++r)
+    {
+        const int64_t type = rec.ReadInt();
+        if (type < 0 || static_cast<uint64_t>(type) >= schema.GetCount())
+        {
+            rec.Fail("a record of a type that the schema does not have");
+            break;
+        }
+        types.emplace_back(schema.GetType(static_cast<size_t>(type)).Name.GetCStr());
+        rec.Skip(ValueShape::RecordOf(schema.GetType(static_cast<size_t>(type)).Name));
+    }
+    return types;
+}
+
+// Reads the objects of an entity list after its schema: the count of the objects written, each object's index and
+// record set (ReadSavedRecordSet), by its index
+std::map<size_t, std::vector<std::string>> ReadSavedObjects(RecordInput &rec)
+{
+    std::map<size_t, std::vector<std::string>> objects;
+    const uint64_t count = rec.ReadCount();
+    for (uint64_t i = 0; i < count && rec.Ok(); ++i)
+    {
+        const int64_t index = rec.ReadInt();
+        objects[static_cast<size_t>(index)] = ReadSavedRecordSet(rec);
+    }
+    return objects;
+}
+
 // The objects that a block's entity list holds (savegame_blocks.cpp), read by the block's own schema: for each object
 // written, by its index, the names of its records' types in the order of its record set; and the list's script names
 // into names, if given. ok is false if the save has no such block or the list cannot be read. The layout: the list's
@@ -5283,34 +5289,63 @@ int64_t ReadSavedListHead(RecordInput &rec, const std::string &block, std::vecto
 std::map<size_t, std::vector<std::string>> SavedListObjects(const std::vector<uint8_t> &save, const std::string &block,
                                                             bool &ok, std::vector<std::string> *names = nullptr)
 {
-    std::map<size_t, std::vector<std::string>> objects;
     ok = false;
     const std::vector<uint8_t> data = BlockData(save, block);
     if (data.empty())
-        return objects;
+        return {};
     RecordInput rec(data);
     size_t names_at = 0;
     ReadSavedListHead(rec, block, names, names_at);
     if (!rec.Ok() || !rec.ReadSchema())
-        return objects;
-    const RecordSchema &schema = rec.GetSchema();
-    const uint64_t count = rec.ReadCount();
-    for (uint64_t i = 0; i < count && rec.Ok(); ++i)
-    {
-        const int64_t index = rec.ReadInt();
-        std::vector<std::string> &types = objects[static_cast<size_t>(index)];
-        const uint64_t records = rec.ReadCount();
-        for (uint64_t r = 0; r < records && rec.Ok(); ++r)
-        {
-            const int64_t type = rec.ReadInt();
-            if (type < 0 || static_cast<uint64_t>(type) >= schema.GetCount())
-                return objects;
-            types.emplace_back(schema.GetType(static_cast<size_t>(type)).Name.GetCStr());
-            rec.Skip(ValueShape::RecordOf(schema.GetType(static_cast<size_t>(type)).Name));
-        }
-    }
+        return {};
+    std::map<size_t, std::vector<std::string>> objects = ReadSavedObjects(rec);
     ok = rec.Ok();
     return objects;
+}
+
+// The "GUI" block of a save (savegame_blocks.cpp), read as its layout has it: the seven lists' heads (each list's length,
+// the GUIs' control counts, the script names), the schema, each list's objects (ReadSavedObjects), the button animations'
+// record sets. Ok is false if the save has no such block or it cannot be read to its end.
+struct SavedGuiBlock
+{
+    static const size_t kListCount = 7; // GUIs, buttons, labels, inventory windows, sliders, text boxes, list boxes
+    std::vector<int64_t> Lengths;
+    std::vector<int64_t> ControlCounts;
+    std::vector<std::vector<std::string>> Names;
+    std::vector<std::string> TypeNames; // of the schema
+    std::vector<std::map<size_t, std::vector<std::string>>> Objects;
+    std::vector<std::vector<std::string>> Animations;
+    bool Ok = false;
+};
+
+SavedGuiBlock ReadSavedGuiBlock(const std::vector<uint8_t> &save)
+{
+    SavedGuiBlock block;
+    const std::vector<uint8_t> data = BlockData(save, "GUI");
+    if (data.empty())
+        return block;
+    RecordInput rec(data);
+    for (size_t list = 0; list < SavedGuiBlock::kListCount && rec.Ok(); ++list)
+    {
+        const int64_t length = rec.ReadInt();
+        block.Lengths.push_back(length);
+        for (int64_t i = 0; list == 0 && i < length && rec.Ok(); ++i)
+            block.ControlCounts.push_back(rec.ReadInt());
+        block.Names.emplace_back();
+        for (int64_t i = 0; i < length && rec.Ok(); ++i)
+            block.Names.back().emplace_back(rec.ReadString().GetCStr());
+    }
+    if (!rec.Ok() || !rec.ReadSchema())
+        return block;
+    for (size_t i = 0; i < rec.GetSchema().GetCount(); ++i)
+        block.TypeNames.emplace_back(rec.GetSchema().GetType(i).Name.GetCStr());
+    for (size_t list = 0; list < SavedGuiBlock::kListCount && rec.Ok(); ++list)
+        block.Objects.push_back(ReadSavedObjects(rec));
+    const uint64_t animations = rec.ReadCount();
+    for (uint64_t i = 0; i < animations && rec.Ok(); ++i)
+        block.Animations.push_back(ReadSavedRecordSet(rec));
+    block.Ok = rec.Ok() && rec.Remaining() == 0;
+    return block;
 }
 
 // The objects of SavedListObjects as text: "<index>: <type> <type>", one line each
@@ -5433,6 +5468,29 @@ protected:
             list[at] = was;
         }
         return out;
+    }
+
+    // Gives the definition's GUIs and controls script names of their own (MakeDefinition gives them none): "gPanel<g>",
+    // and "c<type>_<g>" for GUI g's control of a type; the caller starts the game again (StartForRestore)
+    static void GiveEveryGuiAScriptName(GameDef &def)
+    {
+        for (int g = 0; g < kGuiCount; ++g)
+        {
+            def.Guis[g].SetName(String::FromFormat("gPanel%d", g));
+            for (GUIControlType type : kControlTypes)
+                ControlOf(def, type, g)->SetName(String::FromFormat("c%d_%d", static_cast<int>(type), g));
+        }
+    }
+
+    // The script names of a list of the "GUI" block in the definition: list 0 the GUIs, then the controls of each type of
+    // kControlTypes, whose order is the block's
+    static std::vector<std::string> GuiNames(const GameDef &def, size_t list)
+    {
+        std::vector<std::string> names;
+        for (int g = 0; g < kGuiCount; ++g)
+            names.emplace_back(
+                (list == 0 ? def.Guis[g].GetName() : ControlOf(def, kControlTypes[list - 1], g)->GetName()).GetCStr());
+        return names;
     }
 
     // Gives the definition's inventory items and mouse cursors script names of their own (MakeDefinition gives the
@@ -5899,6 +5957,163 @@ TEST_F(SaveAgainstBaseline, CharacterAddedAtTheEndKeepsANewGamesState)
         EndGame(*incoming);
     }
     EndGame(patched);
+}
+
+//-----------------------------------------------------------------------------
+//
+// The "GUI" block (kSaveRev_GuiRecords): the GUIs and their six lists of controls as entity lists, with their script
+// names, then the button animations
+//
+//-----------------------------------------------------------------------------
+
+// The "GUI" block holds the GUIs and controls that differ from a new game's, as the entity lists do. A new game's block
+// holds none, with every list's length, each GUI's control count and every object's script name; a GUI and a label that
+// the script changed are the two objects it holds, each with every record type of its class; read into a new game, the
+// save gives the GUIs and controls of the game that wrote it. The block's schema has the record types of every class (the
+// test's GuiParts, as savegame_blocks.cpp states them) and the button animations'.
+TEST_F(SaveAgainstBaseline, GuiBlockHoldsTheGuisAndControlsThatDifferFromANewGame)
+{
+    Game &game = Game::Current();
+    GiveEveryGuiAScriptName(Definition());
+    StartForRestore();
+    std::vector<uint8_t> saved;
+    SaveAgainstNewBaseline(kSaveCmp_GUI, saved);
+    SavedGuiBlock block = ReadSavedGuiBlock(saved);
+    ASSERT_TRUE(block.Ok);
+    EXPECT_EQ(std::vector<int64_t>(SavedGuiBlock::kListCount, kGuiCount), block.Lengths);
+    EXPECT_EQ(std::vector<int64_t>(kGuiCount, static_cast<int64_t>(std::size(kControlTypes))), block.ControlCounts);
+    ASSERT_EQ(SavedGuiBlock::kListCount, block.Names.size());
+    for (size_t list = 0; list < SavedGuiBlock::kListCount; ++list)
+        EXPECT_EQ(GuiNames(Definition(), list), block.Names[list]) << "list " << list;
+    ASSERT_EQ(SavedGuiBlock::kListCount, block.Objects.size());
+    for (size_t list = 0; list < SavedGuiBlock::kListCount; ++list)
+        EXPECT_EQ("", ObjectLines(block.Objects[list])) << "list " << list;
+    EXPECT_TRUE(block.Animations.empty());
+
+    ScriptGUI gui1 = GuiObject(1);
+    GUI_SetX(&gui1, 77);
+    Label_SetTextColor(&game.GuiLabels[0], 99);
+    SaveAgainstNewBaseline(kSaveCmp_GUI, saved);
+    block = ReadSavedGuiBlock(saved);
+    ASSERT_TRUE(block.Ok);
+    ASSERT_EQ(SavedGuiBlock::kListCount, block.Objects.size());
+    const std::vector<std::string> gui_types = GuiMainParts::Names();
+    const std::vector<std::string> label_types = GuiLabelParts::Names();
+    for (size_t list = 0; list < SavedGuiBlock::kListCount; ++list)
+    {
+        const std::string expected = list == 0   ? ObjectLines({{1, gui_types}})
+                                     : list == 2 ? ObjectLines({{0, label_types}})
+                                                 : std::string();
+        EXPECT_EQ(expected, ObjectLines(block.Objects[list])) << "list " << list;
+    }
+    std::set<std::string> types;
+    for (const std::vector<std::string> &names :
+         {GuiMainParts::Names(), GuiButtonParts::Names(), GuiLabelParts::Names(), GuiInvWindowParts::Names(),
+          GuiSliderParts::Names(), GuiTextBoxParts::Names(), GuiListBoxParts::Names()})
+        types.insert(names.begin(), names.end());
+    // the animation's record, with the types that it holds
+    for (const char *name :
+         {AnimatingGUIButton::Fields().Name, ViewAnimateParams::Fields().Name, AnimFlowParams::Fields().Name})
+        types.insert(name);
+    EXPECT_EQ(types, std::set<std::string>(block.TypeNames.begin(), block.TypeNames.end()));
+
+    EmptyScripts scripts(game);
+    std::unique_ptr<Game> incoming = game.NewOnSameDefinition();
+    RestoredData r_data;
+    HSaveError err = ReadIntoNewGame(saved, kSaveCmp_GUI, r_data, *incoming);
+    EXPECT_TRUE(err) << (err ? "" : err->FullMessage().GetCStr());
+    ClearGuiRedrawFlags(game);
+    ClearGuiRedrawFlags(*incoming);
+    std::vector<std::string> lines;
+    AddGuiLines(lines, *incoming, game);
+    EXPECT_TRUE(lines.empty()) << lines.front();
+    EXPECT_EQ(77, incoming->Guis[1].GetX());
+    EXPECT_EQ(static_cast<uint32_t>(kGuiCount), r_data.DataCounts.GUIs);
+    EXPECT_EQ(std::vector<uint32_t>(kGuiCount, static_cast<uint32_t>(std::size(kControlTypes))),
+              r_data.DataCounts.GUIControls);
+    EndGame(*incoming);
+}
+
+// A game whose definition has another script name at an index of the GUIs or of a list of controls refuses a save made
+// before, restored or prescanned, with both names, as the entity lists do
+TEST_F(SaveAgainstBaseline, RestoreIsRefusedWhenAGuiOrAControlHasAnotherName)
+{
+    Game &game = Game::Current();
+    GiveEveryGuiAScriptName(Definition());
+    StartForRestore();
+    EmptyScripts scripts(game);
+    ASSERT_TRUE(scripts.IsReady());
+    std::vector<uint8_t> saved;
+    SaveAgainstNewBaseline(kSaveCmp_GUI, saved);
+    GameDef &def = Definition();
+
+    // two GUIs swapped
+    const String first = def.Guis[0].GetName();
+    const String second = def.Guis[1].GetName();
+    def.Guis[0].SetName(second);
+    def.Guis[1].SetName(first);
+    ExpectRefusedAsNotFittingTheGame(saved, kSaveCmp_GUI, NameMismatch("GUIs", 0, first, second), false);
+    ExpectRefusedAsNotFittingTheGame(saved, kSaveCmp_GUI, NameMismatch("GUIs", 0, first, second), true);
+    def.Guis[0].SetName(first);
+    def.Guis[1].SetName(second);
+
+    // a button renamed
+    const String in_save = def.GuiButtons[1].GetName();
+    const String renamed = "bRenamed";
+    def.GuiButtons[1].SetName(renamed);
+    ExpectRefusedAsNotFittingTheGame(saved, kSaveCmp_GUI, NameMismatch("GUI Buttons", 1, in_save, renamed), false);
+    ExpectRefusedAsNotFittingTheGame(saved, kSaveCmp_GUI, NameMismatch("GUI Buttons", 1, in_save, renamed), true);
+    def.GuiButtons[1].SetName(in_save);
+}
+
+// A save whose GUIs and controls hold numbers outside what they index (a GUI's control under the mouse and its pressed
+// one, a list box's selected and top items, an inventory window's top item and character) is read, and the game read
+// into has a new game's values of those; an animation of a button that the game does not have is dropped, the other one
+// kept
+TEST_F(SaveAgainstBaseline, GuiNumbersOutOfRangeGetANewGamesValues)
+{
+    Game &game = Game::Current();
+    GUIState &gui_state = game.Guis[1].MutableRecord<GUIState>();
+    gui_state.MouseOverControl = 40;
+    gui_state.MouseDownControl = 41;
+    GUIListBoxState &box = game.GuiListBoxes[0].MutableRecord<GUIListBoxState>();
+    ASSERT_EQ(0u, game.GuiListBoxes[0].GetItemCount());
+    box.SelectedItem = 5;
+    box.TopItem = 7;
+    game.GuiInvWindows[1].MutableRecord<GUIInvWindowState>().TopItem = -3;
+    game.GuiInvWindows[1].MutableRecord<GUIInvWindowDef>().CharacterID = 99;
+    AnimatingGUIButton kept;
+    kept.GuiID = 1;
+    kept.ControlID = 0; // GUI 1's first control is the button 1 (MakeGuis)
+    kept.ButtonID = 1;
+    kept.View = kFramedView;
+    kept.Loop = 0;
+    kept.Frame = 1;
+    AnimatingGUIButton dropped = kept;
+    dropped.ButtonID = 9;
+    game.ButtonAnimations = {kept, dropped};
+    std::vector<uint8_t> saved;
+    std::string error;
+    ASSERT_TRUE(Save(kSaveCmp_GUI, saved, error)) << error;
+    game.ButtonAnimations.clear();
+
+    EmptyScripts scripts(game);
+    std::unique_ptr<Game> incoming = game.NewOnSameDefinition();
+    RestoredData r_data;
+    HSaveError err = ReadIntoNewGame(saved, kSaveCmp_GUI, r_data, *incoming);
+    EXPECT_TRUE(err) << (err ? "" : err->FullMessage().GetCStr());
+    const GUIState &new_gui = incoming->Guis[1].Record<GUIState>();
+    EXPECT_EQ(GUIState().MouseOverControl, new_gui.MouseOverControl);
+    EXPECT_EQ(GUIState().MouseDownControl, new_gui.MouseDownControl);
+    EXPECT_EQ(-1, incoming->GuiListBoxes[0].GetSelectedItem());
+    EXPECT_EQ(GUIListBoxState().SelectedItem, incoming->GuiListBoxes[0].Record<GUIListBoxState>().SelectedItem);
+    EXPECT_EQ(0, incoming->GuiListBoxes[0].GetTopItem());
+    EXPECT_EQ(0, incoming->GuiInvWindows[1].GetTopItem());
+    EXPECT_EQ(Definition().GuiInvWindows[1].Record<GUIInvWindowDef>().CharacterID,
+              incoming->GuiInvWindows[1].Record<GUIInvWindowDef>().CharacterID);
+    ASSERT_EQ(1u, incoming->ButtonAnimations.size());
+    EXPECT_EQ("", JoinLines(DiffFields(kept, incoming->ButtonAnimations[0])));
+    EndGame(*incoming);
 }
 
 //-----------------------------------------------------------------------------
@@ -6380,11 +6595,12 @@ TEST_F(RoomSaveBlocks, SelectionWithoutTheRoomsReadsNoRoomFile)
 }
 
 // A game whose every saved field of the tables is changed (AlterFields: the game state, the characters, inventory items,
-// dialogs, mouse cursors, the framed view and audio types, a room state), with values outside them changed too (an option, the
-// paused level, the dialog bullet, the palette), comes back the same through a save of every block that a game without
-// scripts has (kWholeSaveBlocks), read as a restore reads it: the fields in which the game read from the blocks differs
-// from a game started as new are those of the game written (ChangedFields, without the derived fields). What the reader
-// keeps aside (the lines "RestoredData.") is not compared: the game written has none.
+// dialogs, mouse cursors, the framed view and audio types, a room state, every record of the GUIs and their controls and
+// a button animation: AlterGuis), with values outside them changed too (an option, the paused level, the dialog bullet,
+// the palette), comes back the same through a save of every block that a game without scripts has (kWholeSaveBlocks),
+// read as a restore reads it: the fields in which the game read from the blocks differs from a game started as new are
+// those of the game written (ChangedFields, without the derived fields). What the reader keeps aside (the lines
+// "RestoredData.") is not compared: the game written has none.
 TEST_F(RoomSaveBlocks, WholeGameComesBackTheSameThroughTheBlocks)
 {
     StartWithSpriteFile();
@@ -6393,12 +6609,10 @@ TEST_F(RoomSaveBlocks, WholeGameComesBackTheSameThroughTheBlocks)
     std::unique_ptr<Game> started = game.NewOnSameDefinition();
     StartWholeGame(*started);
     AlterFields(game.Play);
-    // the game state's lists of one entry per audio type, GUI and control of a type, which AlterFields makes one entry
-    // longer, cut back to a started game's lengths: the reader keeps the lengths of the game that it reads into
+    // the game state's list of one entry per audio type, which AlterFields makes one entry longer, cut back to a started
+    // game's length: the reader keeps the length of the game that it reads into
     game.Play.DefaultAudioTypeVolumes.resize(started->Play.DefaultAudioTypeVolumes.size());
-    game.Play.GuiProperties.resize(started->Play.GuiProperties.size());
-    for (size_t type = 0; type < std::size(game.Play.GuiControlProperties); ++type)
-        game.Play.GuiControlProperties[type].resize(started->Play.GuiControlProperties[type].size());
+    AlterGuis(game);
     for (Character &ch : game.Characters)
         AlterParts<CharacterDef, CharacterState>(ch, FieldRole::Saved);
     for (InventoryItem &item : game.InventoryItems)
@@ -6430,6 +6644,9 @@ TEST_F(RoomSaveBlocks, WholeGameComesBackTheSameThroughTheBlocks)
 
     RestoredData r_data;
     std::unique_ptr<Game> incoming = SaveAndRead(kWholeSaveBlocks, r_data);
+    // the GUIs' redraw flags (Transient), which the reader sets on what it reads
+    for (Game *of : {&game, started.get(), incoming.get()})
+        ClearGuiRedrawFlags(*of);
     const RestoredData no_data;
     const auto game_lines = [](std::vector<std::string> lines)
     {
@@ -6443,6 +6660,14 @@ TEST_F(RoomSaveBlocks, WholeGameComesBackTheSameThroughTheBlocks)
     EndGame(*started);
     EndGame(*incoming);
     EXPECT_LT(500u, written_lines.size());
+    // among them the three that the "GUI" block lost before it was records: a button's image offset (in no save), a
+    // control's fractional rotation (saved as an integer), a list box's top item (read and then set to 0)
+    for (const char *line : {"GuiButtons[0].ImageOffsetX: 1 != 0", "GuiButtons[1].ImageOffsetY: 1 != 0",
+                             "GuiLabels[0].Rotation: 12.5 != 0", "GuiListBoxes[1].TopItem: 2 != 0"})
+    {
+        EXPECT_NE(written_lines.end(), std::find(written_lines.begin(), written_lines.end(), line)) << line;
+        EXPECT_NE(read_lines.end(), std::find(read_lines.begin(), read_lines.end(), line)) << line;
+    }
     std::string differ;
     const std::set<std::string> in_written(written_lines.begin(), written_lines.end());
     const std::set<std::string> in_read(read_lines.begin(), read_lines.end());

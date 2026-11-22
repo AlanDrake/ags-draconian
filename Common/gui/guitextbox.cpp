@@ -129,43 +129,6 @@ void GUITextBox::ReadFromFile_Ext363(Stream *in, GuiVersion gui_version)
     in->ReadInt32();
 }
 
-void GUITextBox::ReadFromSavegame(Stream *in, GuiSvgVersion svg_ver)
-{
-    GUIControl::ReadFromSavegame(in, svg_ver);
-    Font = in->ReadInt32();
-    TextColor = in->ReadInt32();
-    Text = StrUtil::ReadString(in);
-    TextBoxFlags = in->ReadInt32();
-
-    if (svg_ver >= kGuiSvgVersion_40026)
-    {
-        TextAlignment = static_cast<FrameAlignment>(in->ReadInt32());
-        // valid since kGuiSvgVersion_40027
-        TextOutlineColor = in->ReadInt32();
-        in->ReadInt32(); // reserved
-        in->ReadInt32();
-    }
-    else
-    {
-        SetDefaultLooksFor363();
-    }
-}
-
-void GUITextBox::WriteToSavegame(Stream *out) const
-{
-    GUIControl::WriteToSavegame(out);
-    out->WriteInt32(Font);
-    out->WriteInt32(TextColor);
-    StrUtil::WriteString(Text, out);
-    out->WriteInt32(TextBoxFlags);
-    // kGuiSvgVersion_40026
-    out->WriteInt32(TextAlignment);
-    // valid since kGuiSvgVersion_40027
-    out->WriteInt32(TextOutlineColor);
-    out->WriteInt32(0); // reserved
-    out->WriteInt32(0);
-}
-
 void GUITextBox::SetDefaultLooksFor363()
 {
     if ((TextBoxFlags & kTextBox_ShowBorder) != 0)

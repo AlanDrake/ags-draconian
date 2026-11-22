@@ -264,9 +264,6 @@ constexpr FieldRow<GameState> kGameStateFields[] = {
     Field<&GameState::DialogOptionsFont>("DialogOptionsFont"),
     Field<&GameState::DialogOptionsZOrder>("DialogOptionsZOrder"),
     Field<&GameState::FaceDirectionRatio>("FaceDirectionRatio"),
-    // in the "GUI" block
-    Field<&GameState::GuiProperties>("GuiProperties"),
-    Field<&GameState::GuiControlProperties>("GuiControlProperties"),
     Field<&GameState::HasSpeechVoice>("HasSpeechVoice"),
     Field<&GameState::IsSpeechVoiceBlocking>("IsSpeechVoiceBlocking"),
     // the speech's time on screen after its text or voice (update.cpp); every speech sets it false at its start

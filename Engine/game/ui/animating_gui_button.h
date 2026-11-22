@@ -17,28 +17,32 @@
 //=============================================================================
 #pragma once
 
-#include "game/runtime_defines.h"
-#include "platform/types.h"
+#include <cstdint>
 
-// Forward declaration
+#include "game/anim_flow.h"
+
 namespace AGS
 {
 namespace Common
 {
-class Stream;
-}
+template <typename T>
+struct FieldTable;
+} // namespace Common
 } // namespace AGS
 
+// A save holds every animation whole, as a record of the "GUI" block (savegame_blocks.cpp)
 struct AnimatingGUIButton
 {
-    // index into Game::GuiButtons array, GUI, button
-    short buttonid = -1, ongui = -1, onguibut = -1;
+    short ButtonID = -1;  // index into Game::GuiButtons
+    short GuiID = -1;     // the button's GUI
+    short ControlID = -1; // the button's index among its GUI's controls
     // current animation status
-    uint16_t view = 0, loop = 0, frame = 0;
-    ViewAnimateParams anim;
-    short wait = 0;
+    uint16_t View = 0;
+    uint16_t Loop = 0;
+    uint16_t Frame = 0;
+    ViewAnimateParams Anim;
+    short Wait = 0; // game loops left before the next frame
 
-    // Reads and writes the animation as the "GUI" block holds it (savegame_blocks.cpp)
-    void ReadFromSavegame(AGS::Common::Stream *in);
-    void WriteToSavegame(AGS::Common::Stream *out) const;
+    // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
+    static AGS::Common::FieldTable<AnimatingGUIButton> Fields();
 };

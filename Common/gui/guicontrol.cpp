@@ -13,7 +13,6 @@
 //=============================================================================
 #include "gui/guicontrol.h"
 
-#include "gfx/gfx_def.h"
 #include "gui/guimain.h"
 #include "util/common.h" // quit // FIXME: don't use quit here!!
 #include "util/field_table.h"
@@ -193,6 +192,12 @@ void GUIControl::UpdateVisualState()
     MarkPositionChanged(true, true);
 }
 
+void GUIControl::UpdateDerivedValues()
+{
+    UpdateControlRect();
+    GUIObject::UpdateDerivedValues();
+}
+
 void GUIControl::OnColorsChanged()
 {
     MarkChanged();
@@ -276,131 +281,6 @@ void GUIControl::ReadFromFile_Ext363(Common::Stream *in, GuiVersion gui_version)
     in->ReadInt32();
 
     UpdateControlRect();
-}
-
-void GUIControl::ReadFromSavegame(Stream *in, GuiSvgVersion svg_ver)
-{
-    // Properties
-    Flags = in->ReadInt32();
-    X = in->ReadInt32();
-    Y = in->ReadInt32();
-    Width = in->ReadInt32();
-    Height = in->ReadInt32();
-    ZOrder = in->ReadInt32();
-    // Dynamic state
-    Activated = in->ReadBool() ? 1 : 0;
-
-    Opacity = in->ReadInt32();
-    if (svg_ver < kGuiSvgVersion_40034)
-    {
-        Opacity = GfxDef::LegacyTrans255ToAlpha255(Opacity);
-    }
-    // valid since kGuiSvgVersion_40026
-    BackgroundColor = in->ReadInt32();
-    BorderColor = in->ReadInt32();
-    BorderWidth = in->ReadInt32();
-    if (svg_ver >= kGuiSvgVersion_40026)
-    {
-        PaddingX = in->ReadInt32();
-        PaddingY = in->ReadInt32();
-        in->ReadInt32(); // reserved
-        in->ReadInt32();
-        in->ReadInt32();
-        in->ReadInt32();
-    }
-    // NOTE: bw-compat frame properties have to be assigned by each control type separately
-
-    if (svg_ver >= kGuiSvgVersion_40016)
-    {
-        BlendMode = static_cast<Common::BlendMode>(in->ReadInt32());
-        // Reserved for colour options
-        in->ReadInt32(); // colour flags
-        in->ReadInt32(); // tint rgb + s
-        in->ReadInt32(); // tint light (or light level)
-        // Reserved for transform options
-        in->ReadInt32();             // sprite transform flags1
-        in->ReadInt32();             // sprite transform flags2
-        Scale.X = in->ReadFloat32(); // transform scale x
-        Scale.Y = in->ReadFloat32(); // transform scale y
-        in->ReadInt32();             // transform skew x
-        in->ReadInt32();             // transform skew y
-        Rotation = in->ReadInt32();  // transform rotate
-        in->ReadInt32();             // sprite pivot x
-        in->ReadInt32();             // sprite pivot y
-        in->ReadInt32();             // sprite anchor x
-        in->ReadInt32();             // sprite anchor y
-    }
-    else
-    {
-        Rotation = 0.f;
-        Scale = Pointf(1.f, 1.f);
-    }
-
-    if (svg_ver >= kGuiSvgVersion_40018)
-    {
-        ShaderID = in->ReadInt32();
-        ShaderHandle = in->ReadInt32();
-        in->ReadInt32(); // reserved
-        in->ReadInt32();
-    }
-    else
-    {
-        ShaderID = 0;
-        ShaderHandle = 0;
-    }
-
-    UpdateControlRect();
-    UpdateGraphicSpace();
-    MarkChanged();
-}
-
-void GUIControl::WriteToSavegame(Stream *out) const
-{
-    // Properties
-    out->WriteInt32(Flags);
-    out->WriteInt32(X);
-    out->WriteInt32(Y);
-    out->WriteInt32(Width);
-    out->WriteInt32(Height);
-    out->WriteInt32(ZOrder);
-    // Dynamic state
-    out->WriteBool(Activated != 0);
-    // since 3.6.0.23
-    out->WriteInt32(Opacity);
-    // valid since kGuiSvgVersion_40026
-    out->WriteInt32(BackgroundColor);
-    out->WriteInt32(BorderColor);
-    out->WriteInt32(BorderWidth);
-    // kGuiSvgVersion_40026
-    out->WriteInt32(PaddingX);
-    out->WriteInt32(PaddingY);
-    out->WriteInt32(0); // reserved
-    out->WriteInt32(0);
-    out->WriteInt32(0);
-    out->WriteInt32(0);
-    // kGuiSvgVersion_40016
-    out->WriteInt32(BlendMode);
-    // Reserved for colour options
-    out->WriteInt32(0); // colour flags
-    out->WriteInt32(0); // tint rgb + s
-    out->WriteInt32(0); // tint light (or light level)
-    // Reserved for transform options
-    out->WriteInt32(0);         // sprite transform flags1
-    out->WriteInt32(0);         // sprite transform flags2
-    out->WriteFloat32(Scale.X); // transform scale x
-    out->WriteFloat32(Scale.Y); // transform scale y
-    out->WriteInt32(0);         // transform skew x
-    out->WriteInt32(0);         // transform skew y
-    out->WriteInt32(Rotation);  // transform rotate
-    out->WriteInt32(0);         // sprite pivot x
-    out->WriteInt32(0);         // sprite pivot y
-    out->WriteInt32(0);         // sprite anchor x
-    out->WriteInt32(0);         // sprite anchor y
-    // kGuiSvgVersion_40018
-    out->WriteInt32(ShaderID);
-    out->WriteInt32(ShaderHandle);
-    out->WriteInt32(0); // reserved
-    out->WriteInt32(0);
 }
 
 } // namespace Common

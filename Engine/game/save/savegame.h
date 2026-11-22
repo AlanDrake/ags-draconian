@@ -64,11 +64,15 @@ enum SaveRevision : int32_t
                             // restore checks; the last wait's result, the location of the saved cursor and the portrait
                             // swap's second character added; the random seed dropped; not read any more
     kSaveRev_RoomRecords = 3, // the room states, the loaded room, the move lists and the overlays as records; the
-                              // script names of the rooms' entities, which a restore checks
-    kSaveRev_Current = kSaveRev_RoomRecords,
+                              // script names of the rooms' entities, which a restore checks; not read any more
+    kSaveRev_GuiRecords = 4,  // the GUIs, their controls and the button animations as records, with the script names
+                              // of the GUIs and controls, which a restore checks; the custom properties' play values of
+                              // a GUI and a control in its record (PropertyOverrides)
+    kSaveRev_Current = kSaveRev_GuiRecords,
     // The lowest revision that this engine reads: a save of a lower one is refused, as one above kSaveRev_Current is
-    // (the user, 2026-11-22: the revisions before the room states' records were development builds' only)
-    kSaveRev_LowestSupported = kSaveRev_RoomRecords
+    // (the user, 2026-11-22: the revisions before the room states' records were development builds' only; revision 3
+    // holds the "GUI" block as the classes' bytes, whose reader is gone)
+    kSaveRev_LowestSupported = kSaveRev_GuiRecords
 };
 
 // Error codes for save restoration routine

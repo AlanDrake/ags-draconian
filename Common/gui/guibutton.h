@@ -188,11 +188,9 @@ public:
                    int yoff = 0);
     void SetImageFlags(SpriteTransformFlags flags);
     void SetImageFlip(GraphicFlip flip);
-    // The offset of the button's images, which the button's view animation sets from its frame (SetImages) and no
-    // save holds
-    int GetImageOffsetX() const { return ImageOffsetX; }
-    int GetImageOffsetY() const { return ImageOffsetY; }
-    void SetImageOffset(int xoff, int yoff);
+    // The placeholder and the unnamed flag, from the text; the current image and colours, from the state; then the
+    // control's own
+    void UpdateDerivedValues() override;
 
     // Events
     bool OnMouseDown() override;
@@ -203,8 +201,6 @@ public:
     // Serialization
     void ReadFromFile(Stream *in, GuiVersion gui_version) override;
     void ReadFromFile_Ext363(Stream *in, GuiVersion gui_version) override;
-    void ReadFromSavegame(Stream *in, GuiSvgVersion svg_ver) override;
-    void WriteToSavegame(Stream *out) const override;
 
     // Upgrades the GUI control to default looks for 3.6.3
     void SetDefaultLooksFor363() override;

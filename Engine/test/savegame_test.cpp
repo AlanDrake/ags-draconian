@@ -774,15 +774,15 @@ TEST(Savegame, ListWithAnEmptySchemaAndNoObjectIsRead)
 }
 
 // The blocks that hold an entity list, whose objects equal to a baseline's the writer leaves out, are those of the
-// audio types, the characters, the dialogs, the inventory items, the mouse cursors and the views
+// audio types, the characters, the dialogs, the GUIs, the inventory items, the mouse cursors and the views
 TEST(Savegame, BlocksWithEntityListsAreTheirSelectionsOnly)
 {
-    for (SaveCmpSelection cmp : {kSaveCmp_Audio, kSaveCmp_Characters, kSaveCmp_Dialogs, kSaveCmp_InvItems,
+    for (SaveCmpSelection cmp : {kSaveCmp_Audio, kSaveCmp_Characters, kSaveCmp_Dialogs, kSaveCmp_GUI, kSaveCmp_InvItems,
                                  kSaveCmp_Cursors, kSaveCmp_Views, kSaveCmp_All})
         EXPECT_TRUE(SavegameBlocks::HoldsEntityLists(cmp)) << cmp;
-    const SaveCmpSelection others =
-        static_cast<SaveCmpSelection>(kSaveCmp_All & ~(kSaveCmp_Audio | kSaveCmp_Characters | kSaveCmp_Dialogs |
-                                                       kSaveCmp_InvItems | kSaveCmp_Cursors | kSaveCmp_Views));
+    const SaveCmpSelection others = static_cast<SaveCmpSelection>(
+        kSaveCmp_All & ~(kSaveCmp_Audio | kSaveCmp_Characters | kSaveCmp_Dialogs | kSaveCmp_GUI | kSaveCmp_InvItems |
+                         kSaveCmp_Cursors | kSaveCmp_Views));
     EXPECT_FALSE(SavegameBlocks::HoldsEntityLists(others));
     EXPECT_FALSE(SavegameBlocks::HoldsEntityLists(kSaveCmp_None));
 }

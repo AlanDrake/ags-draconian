@@ -48,6 +48,7 @@ constexpr FieldRow<GUIObjectState> kGUIObjectStateFields[] = {
     // computed from the fields above (UpdateGraphicSpace); a GraphicSpace has no value operations yet, so an opaque row
     OpaqueField<&GUIObjectState::Space>("Space"),
     Field<&GUIObjectState::Changed>("Changed", FieldRole::Transient),
+    Field<&GUIObjectState::PropertyOverrides>("PropertyOverrides"),
 };
 static_assert(FieldsCoverStruct(kGUIObjectStateFields), "GUIObjectState: a field has no row in kGUIObjectStateFields");
 
@@ -222,6 +223,11 @@ void GUIObject::UpdateGraphicSpace()
                          g_rc,                      // real graphical aabb (maybe with extra offsets)
                          Scale.X, Scale.Y, Rotation // transforms
     );
+}
+
+void GUIObject::UpdateDerivedValues()
+{
+    UpdateGraphicSpace();
 }
 
 } // namespace Common

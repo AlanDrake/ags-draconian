@@ -122,6 +122,9 @@ public:
     bool IsOverControl(int x, int y, int leeway) const;
     // Update visual state; forces control to recalculate its elements.
     virtual void UpdateVisualState();
+    // The inner rectangle, with what the control's type computes from it (OnContentRectChanged: an inventory window's
+    // cells, a list box's or a slider's metrics), and the graphic space
+    void UpdateDerivedValues() override;
 
     // Events
     // Key pressed for control; returns if handled
@@ -140,8 +143,6 @@ public:
     // Serialization
     virtual void ReadFromFile(Stream *in, GuiVersion gui_version);
     virtual void ReadFromFile_Ext363(Stream *in, GuiVersion gui_version);
-    virtual void ReadFromSavegame(Stream *in, GuiSvgVersion svg_ver);
-    virtual void WriteToSavegame(Stream *out) const;
 
     // Upgrades the GUI control to default looks for 3.6.3
     virtual void SetDefaultLooksFor363() { /* do nothing */ }

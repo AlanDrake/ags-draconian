@@ -21,6 +21,7 @@
 #include "gfx/gfx_def.h"
 #include "gfx/graphicspace.h"
 #include "util/string.h"
+#include "util/string_types.h"
 
 namespace AGS
 {
@@ -72,6 +73,9 @@ struct GUIObjectState
     int ShaderHandle = 0; // runtime script shader handle
     GraphicSpace Space;   // the object's graphic space, computed from its position, size and transform
     bool Changed = false; // the object has graphically changed recently
+    // The custom property values that the script set during play; the game file's are GameDef's (GuiProperties,
+    // GuiControlProperties)
+    StringIMap PropertyOverrides;
 
     // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
     static FieldTable<GUIObjectState> Fields();
@@ -160,6 +164,10 @@ public:
     // Remap old-format events into new event table
     virtual void RemapOldEvents();
 
+    // Custom properties: the values that the script set during play
+    const StringIMap &GetPropertyOverrides() const { return PropertyOverrides; }
+    StringIMap &GetPropertyOverrides() { return PropertyOverrides; }
+
     // Returns GUI object's graphic space params
     inline const GraphicSpace &GetGraphicSpace() const { return Space; }
 
@@ -194,6 +202,9 @@ public:
 
     // Recalculate graphic space using current object properties
     void UpdateGraphicSpace();
+    // Computes again every field derived from the others, as after a restore, which gives the saved fields alone: here
+    // the graphic space; each class adds its own, before its base's (the graphic space measures what the others give)
+    virtual void UpdateDerivedValues();
 
 protected:
     GUIObject(const ScriptEventSchema *schema);

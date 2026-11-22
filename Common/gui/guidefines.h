@@ -178,26 +178,6 @@ enum GUITextBoxFlags
     kTextBox_DefFlags = kTextBox_ShowBorder
 };
 
-// GUI runtime save format
-// Before 4.0: 0 to 4 (3.5.0 to 3.6.0.25); 3060200 re-added control refs; 3060202 button padding;
-// 3060304 extended control frame properties; 3060308 +text outline color
-// TODO: move to the engine code
-enum GuiSvgVersion
-{
-    kGuiSvgVersion_400 = 4000000,
-    kGuiSvgVersion_40008 = 4000008, // custom properties
-    kGuiSvgVersion_40009 = 4000009, // 32-bit color properties
-    kGuiSvgVersion_40010 = 4000010, // compat with 3.6.2.0-3.6.2.2 (control refs, button padding)
-    kGuiSvgVersion_40014 = 4000014, // proper ARGB color properties
-    kGuiSvgVersion_40016 = 4000016, // extended graphic properties for controls
-    kGuiSvgVersion_40018 = 4000018, // shaders
-    kGuiSvgVersion_40020 = 4000020, // expanded and bit more consistent anim params serialization
-    kGuiSvgVersion_40026 = 4000026, // sync with 3.6.3.4 (extended control frame properties)
-    kGuiSvgVersion_40027 = 4000027, // sync with 3.6.3.8 (text outline color)
-    kGuiSvgVersion_40034 = 4000034, // opacity instead of transparency
-    kGuiSvgVersion_Current = kGuiSvgVersion_40034
-};
-
 // Style of GUI drawing in disabled state
 enum GuiDisableStyle
 {

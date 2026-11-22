@@ -568,14 +568,6 @@ void StartFromDefinitions(Game &game)
 void StartGameValues(Game &game, const EngineConfig &config, bool debug_mode)
 {
     const GameDef &game_def = game.Def();
-    // the lists of the custom property values that the script sets during play, one per GUI and per control
-    game.Play.GuiProperties.resize(game_def.GuiCount);
-    game.Play.GuiControlProperties[kGUIButton].resize(game.GuiButtons.size());
-    game.Play.GuiControlProperties[kGUILabel].resize(game.GuiLabels.size());
-    game.Play.GuiControlProperties[kGUIInvWindow].resize(game.GuiInvWindows.size());
-    game.Play.GuiControlProperties[kGUISlider].resize(game.GuiSliders.size());
-    game.Play.GuiControlProperties[kGUITextBox].resize(game.GuiTextBoxes.size());
-    game.Play.GuiControlProperties[kGUIListBox].resize(game.GuiListBoxes.size());
     // the members' initializers, given again: unload_game does not reset them, and the tests start a game again in the
     // same object after it
     game.Paused = 0;
