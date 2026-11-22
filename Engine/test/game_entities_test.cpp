@@ -5319,7 +5319,7 @@ std::map<size_t, std::vector<std::string>> SavedListObjects(const std::vector<ui
 // record sets. Ok is false if the save has no such block or it cannot be read to its end.
 struct SavedGuiBlock
 {
-    static const size_t kListCount = 7; // GUIs, buttons, labels, inventory windows, sliders, text boxes, list boxes
+    static constexpr size_t kListCount = 7; // GUIs, buttons, labels, inventory windows, sliders, text boxes, list boxes
     std::vector<int64_t> Lengths;
     std::vector<int64_t> ControlCounts;
     std::vector<std::vector<std::string>> Names;
