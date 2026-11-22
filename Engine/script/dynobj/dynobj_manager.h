@@ -19,6 +19,10 @@
 //=============================================================================
 #pragma once
 
+#include <cstddef>
+#include <iterator>
+#include <vector>
+
 #include "script/dynobj/cc_script_object.h"
 #include "script/runtimescriptvalue.h"
 #include "util/string.h"
@@ -46,6 +50,18 @@ int32_t ccRegisterUnserializedObject(int handle, void *object, IScriptObject *,
 // register a de-serialized object and mark it persistent (always referenced by the engine)
 int32_t ccRegisterUnserializedPersistentObject(int handle, void *object, IScriptObject *callback,
                                                ScriptValueType obj_type = kScValScriptObject);
+// register a de-serialized static object, which a save names by its index in the game's list: the element `index` of
+// `objects`, its handle kept in `handles[index]`. An index outside either list (an object that the game no longer has:
+// a component that the save left out, a longer list that the restore allowed) registers nothing, so that the script's
+// pointers to it read as null.
+template <typename TList>
+void RegisterRestoredStaticObject(int handle, TList &objects, std::vector<int> &handles, int index,
+                                  IScriptObject *callback)
+{
+    if (index < 0 || static_cast<size_t>(index) >= std::size(objects) || static_cast<size_t>(index) >= handles.size())
+        return;
+    handles[index] = ccRegisterUnserializedPersistentObject(handle, &objects[index], callback);
+}
 // register the object, unless it's already registered; returns its handle
 int32_t ccRegisterPersistentObjectIfMissing(void *object, IScriptObject *);
 // remove all registered objects

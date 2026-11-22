@@ -45,5 +45,5 @@ void CCGUI::Unserialize(int index, Stream *in, size_t /*data_sz*/)
 {
     Game &game = Game::Current();
     int num = in->ReadInt32();
-    game.Handles.Guis[num] = ccRegisterUnserializedPersistentObject(index, &game.ScGuis[num], this);
+    RegisterRestoredStaticObject(index, game.ScGuis, game.Handles.Guis, num, this);
 }

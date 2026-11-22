@@ -20,9 +20,4 @@ struct AGSDeSerializer : ICCObjectCollectionReader
 {
 public:
     bool Unserialize(int index, const char *object_type, const char *serialized_data, int data_size) override;
-
-private:
-    // Unserializes an old GUIControl record
-    void UnserializeGUIControl(int index, AGS::Common::Stream *in, size_t data_sz);
-    int RegisterGUIControl(int index, int guinum, int objnum);
 };

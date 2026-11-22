@@ -18,7 +18,8 @@
 // pool); handle 0 is null, and an unknown handle or address is an error rather
 // than a crash; two pools exchange their objects (Swap), and a static object
 // takes another address (RebindAddress). A saved pool is input: an entry that no
-// reader knows refuses the read. Collecting reference cycles needs typed
+// reader knows refuses the read, and a static object that the save names outside
+// the game's lists registers nothing. Collecting reference cycles needs typed
 // objects from compiled scripts and is not tested here.
 //
 //=============================================================================
@@ -26,10 +27,17 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
-#include "game/dynobj/cc_serializer.h"
+#include "game/audio/audio_clip.h"
+#include "game/dynobj/all_dynamic_classes.h"
+#include "game/dynobj/script_objects.h"
+#include "game/game.h"
+#include "game/game_context.h"
+#include "game/world/character.h"
 #include "gtest/gtest.h"
+#include "gui/guibutton.h"
 #include "script/cc_common.h"
 #include "script/cc_reflect.h"
 #include "script/dynobj/cc_ags_dynamic_object.h"
@@ -269,6 +277,71 @@ TEST_F(ManagedPool, NegativeEntrySizeRefusesTheRead)
     ASSERT_TRUE(cc_has_error());
     EXPECT_NE(std::string::npos, std::string(cc_get_error().ErrorString.GetCStr()).find("a size of -5"))
         << cc_get_error().ErrorString.GetCStr();
+}
+
+// The restored pool of one static object that the save names by an index (its `id`, `ID` or GUI and control indexes),
+// read into the running game: the handle that the object had in the save
+int32_t RestoreStaticObject(void *object, IScriptObject *manager)
+{
+    const int32_t handle = ccRegisterPersistentObject(object, manager);
+    std::vector<uint8_t> saved;
+    {
+        Stream out(std::make_unique<VectorStream>(saved, kStream_Write));
+        ccSerializeAllObjects(&out);
+    }
+    ccUnregisterAllObjects();
+    AGSDeSerializer reader;
+    Stream in(std::make_unique<VectorStream>(saved));
+    EXPECT_EQ(0, ccUnserializeAllObjects(&in, &reader)) << cc_get_error().ErrorString.GetCStr();
+    return handle;
+}
+
+// A static object that a save names by an index outside the game's list (an object the game no longer has: a component
+// that the save left out, a longer list that the restore allowed; or a damaged save) registers nothing, and a script
+// pointer to it reads as null; the readers indexed the game's lists and handle lists with it unchecked (an inventory item
+// was registered at a dummy item instead)
+TEST_F(ManagedPool, StaticObjectOutsideTheGamesListsRegistersNothing)
+{
+    Game &game = Game::Current();
+    const ScriptHandles handles_before = game.Handles;
+    for (const int index : {5000, -1})
+    {
+        SCOPED_TRACE(index);
+        std::vector<std::pair<const char *, int32_t>> restored;
+        const auto restore_simple = [&](auto object, IScriptObject *manager, const char *what)
+        {
+            object.id = index;
+            restored.emplace_back(what, RestoreStaticObject(&object, manager));
+        };
+        restore_simple(ScriptAudioChannel(), &ccDynamicAudio, "audio channel");
+        restore_simple(ScriptDialog(), &ccDynamicDialog, "dialog");
+        restore_simple(ScriptGUI(), &ccDynamicGUI, "GUI");
+        restore_simple(ScriptHotspot(), &ccDynamicHotspot, "hotspot");
+        restore_simple(ScriptInvItem(), &ccDynamicInv, "inventory item");
+        restore_simple(ScriptObject(), &ccDynamicObject, "object");
+        restore_simple(ScriptRegion(), &ccDynamicRegion, "region");
+        restore_simple(ScriptWalkableArea(), &ccDynamicWalkarea, "walkable area");
+        restore_simple(ScriptWalkbehind(), &ccDynamicWalkbehind, "walk-behind");
+        auto character = std::make_unique<Character>();
+        character->ID = index;
+        restored.emplace_back("character", RestoreStaticObject(character.get(), &ccDynamicCharacter));
+        AudioClip clip;
+        clip.ID = index;
+        restored.emplace_back("audio clip", RestoreStaticObject(&clip, &ccDynamicAudioClip));
+        // a control of a GUI the game lacks, read by its class's manager and by the base type's name
+        GUIButton button;
+        button.SetParentID(index);
+        button.SetID(0);
+        restored.emplace_back("button", RestoreStaticObject(&button, &ccDynamicGUIButton));
+        restored.emplace_back("GUI control", RestoreStaticObject(&button, &ccDynamicGUIControl));
+        for (const auto &[what, handle] : restored)
+            EXPECT_EQ(nullptr, pool.HandleToAddress(handle)) << what;
+        EXPECT_EQ(handles_before.Characters, game.Handles.Characters);
+        EXPECT_EQ(handles_before.Objects, game.Handles.Objects);
+        EXPECT_EQ(handles_before.InvItems, game.Handles.InvItems);
+        EXPECT_EQ(handles_before.GuiControls, game.Handles.GuiControls);
+        EXPECT_EQ(handles_before.AudioClips, game.Handles.AudioClips);
+    }
 }
 
 // Swap exchanges the objects of two pools: a handle resolves in the pool that took the object and in no other; the

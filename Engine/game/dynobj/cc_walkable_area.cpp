@@ -43,5 +43,5 @@ void CCWalkableArea::Unserialize(int index, Stream *in, size_t /*data_sz*/)
 {
     Game &game = Game::Current();
     int num = in->ReadInt32();
-    game.Handles.WalkableAreas[num] = ccRegisterUnserializedPersistentObject(index, &game.ScWalkableAreas[num], this);
+    RegisterRestoredStaticObject(index, game.ScWalkableAreas, game.Handles.WalkableAreas, num, this);
 }

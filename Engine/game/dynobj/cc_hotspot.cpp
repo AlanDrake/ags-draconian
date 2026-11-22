@@ -44,5 +44,5 @@ void CCHotspot::Unserialize(int index, Stream *in, size_t /*data_sz*/)
 {
     Game &game = Game::Current();
     int num = in->ReadInt32();
-    game.Handles.Hotspots[num] = ccRegisterUnserializedPersistentObject(index, &game.ScHotspots[num], this);
+    RegisterRestoredStaticObject(index, game.ScHotspots, game.Handles.Hotspots, num, this);
 }

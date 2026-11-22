@@ -43,5 +43,5 @@ void CCRegion::Unserialize(int index, Stream *in, size_t /*data_sz*/)
 {
     Game &game = Game::Current();
     int num = in->ReadInt32();
-    game.Handles.Regions[num] = ccRegisterUnserializedPersistentObject(index, &game.ScRegions[num], this);
+    RegisterRestoredStaticObject(index, game.ScRegions, game.Handles.Regions, num, this);
 }

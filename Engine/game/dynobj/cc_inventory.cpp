@@ -22,8 +22,6 @@
 
 using namespace AGS::Common;
 
-ScriptInvItem CCInventory::_dummy;
-
 // return the type name of the object
 const char *CCInventory::GetType()
 {
@@ -44,17 +42,6 @@ void CCInventory::Serialize(const void *address, Stream *out)
 void CCInventory::Unserialize(int index, Stream *in, size_t /*data_sz*/)
 {
     Game &game = Game::Current();
-    // NOTE: older versions apparently had MAX_INV script objects registered in managed memory.
-    // TODO: share this algorithm with all managed object unserialization (make template function?).
-    int num = in->ReadInt32();
-    if (num >= 0 && static_cast<uint32_t>(num) < game.ScInvItems.size())
-    {
-        game.Handles.InvItems[num] = ccRegisterUnserializedPersistentObject(index, &game.ScInvItems[num], this);
-    }
-    else
-    {
-        // WARNING: we must not reallocate Game::Handles.InvItems or Game::ScInvItems, because that will break script array
-        // and script objects registration respectively.
-        ccRegisterUnserializedPersistentObject(index, &_dummy, this);
-    }
+    const int num = in->ReadInt32();
+    RegisterRestoredStaticObject(index, game.ScInvItems, game.Handles.InvItems, num, this);
 }

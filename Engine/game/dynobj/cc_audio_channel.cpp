@@ -40,6 +40,8 @@ void CCAudioChannel::Serialize(const void *address, Stream *out)
 
 void CCAudioChannel::Unserialize(int index, Stream *in, size_t /*data_sz*/)
 {
-    int id = in->ReadInt32();
-    ccRegisterUnserializedPersistentObject(index, &Game::Current().ScAudioChannels[id], this);
+    const int id = in->ReadInt32();
+    // a channel outside the engine's channels registers nothing (RegisterRestoredStaticObject)
+    if (id >= 0 && id < MAX_GAME_CHANNELS)
+        ccRegisterUnserializedPersistentObject(index, &Game::Current().ScAudioChannels[id], this);
 }

@@ -44,5 +44,5 @@ void CCObject::Unserialize(int index, Stream *in, size_t /*data_sz*/)
 {
     Game &game = Game::Current();
     int num = in->ReadInt32();
-    game.Handles.Objects[num] = ccRegisterUnserializedPersistentObject(index, &game.ScObjects[num], this);
+    RegisterRestoredStaticObject(index, game.ScObjects, game.Handles.Objects, num, this);
 }

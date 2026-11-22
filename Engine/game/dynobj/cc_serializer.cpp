@@ -74,7 +74,7 @@ bool AGSDeSerializer::Unserialize(int index, const char *object_type, const char
     else if (strcmp(object_type, "GUIObject") == 0 || // old historical name
              strcmp(object_type, "GUIControl") == 0)
     {
-        UnserializeGUIControl(index, &mems, data_sz);
+        CCGUIControl::UnserializeAnyClass(index, &mems);
     }
     else if (strcmp(object_type, "Button") == 0)
     {
@@ -253,30 +253,4 @@ bool AGSDeSerializer::Unserialize(int index, const char *object_type, const char
         return false;
     }
     return true;
-}
-
-int AGSDeSerializer::RegisterGUIControl(int index, int guinum, int objnum)
-{
-    Game &game = Game::Current();
-    GUIControl *obj = game.Guis[guinum].GetControl(objnum);
-    switch (game.Guis[guinum].GetControlType(objnum))
-    {
-    case kGUIButton: return ccRegisterUnserializedPersistentObject(index, obj, &ccDynamicGUIButton);
-    case kGUILabel: return ccRegisterUnserializedPersistentObject(index, obj, &ccDynamicGUILabel);
-    case kGUIInvWindow: return ccRegisterUnserializedPersistentObject(index, obj, &ccDynamicGUIInvWindow);
-    case kGUISlider: return ccRegisterUnserializedPersistentObject(index, obj, &ccDynamicGUISlider);
-    case kGUITextBox: return ccRegisterUnserializedPersistentObject(index, obj, &ccDynamicGUITextBox);
-    case kGUIListBox: return ccRegisterUnserializedPersistentObject(index, obj, &ccDynamicGUIListBox);
-    default:
-        assert(false); /* should not happen */
-        return 0;
-    }
-}
-
-void AGSDeSerializer::UnserializeGUIControl(int index, AGS::Common::Stream *in, size_t data_sz)
-{
-    int guinum = in->ReadInt32();
-    int objnum = in->ReadInt32();
-    int handle = RegisterGUIControl(index, guinum, objnum);
-    (Game::Current().Handles.GuiControls[guinum])[objnum] = handle;
 }

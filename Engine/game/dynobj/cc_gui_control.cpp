@@ -13,6 +13,7 @@
 //=============================================================================
 #include "game/dynobj/cc_gui_control.h"
 
+#include "game/game.h"
 #include "game/game_context.h"
 #include "game/game_init.h"
 #include "game/ui/gui.h"
@@ -41,9 +42,41 @@ void CCGUIControl::Serialize(const void *address, Stream *out)
 
 void CCGUIControl::Unserialize(int index, Stream *in, size_t /*data_sz*/)
 {
+    const int guinum = in->ReadInt32();
+    const int objnum = in->ReadInt32();
+    RegisterRestored(index, guinum, objnum, this);
+}
+
+void CCGUIControl::UnserializeAnyClass(int index, Stream *in)
+{
+    const int guinum = in->ReadInt32();
+    const int objnum = in->ReadInt32();
+    RegisterRestored(index, guinum, objnum, nullptr);
+}
+
+void CCGUIControl::RegisterRestored(int index, int guinum, int objnum, IScriptObject *manager)
+{
     Game &game = Game::Current();
-    int guinum = in->ReadInt32();
-    int objnum = in->ReadInt32();
-    int handle = ccRegisterUnserializedPersistentObject(index, game.Guis[guinum].GetControl(objnum), this);
-    (game.Handles.GuiControls[guinum])[objnum] = handle;
+    if (guinum < 0 || static_cast<size_t>(guinum) >= game.Guis.size() ||
+        static_cast<size_t>(guinum) >= game.Handles.GuiControls.size())
+        return;
+    const GUIMain &gui = game.Guis[guinum];
+    GUIControl *control = gui.GetControl(objnum);
+    std::vector<int> &handles = game.Handles.GuiControls[guinum];
+    if (!control || static_cast<size_t>(objnum) >= handles.size())
+        return;
+    if (!manager)
+    {
+        switch (gui.GetControlType(objnum))
+        {
+        case kGUIButton: manager = &ccDynamicGUIButton; break;
+        case kGUILabel: manager = &ccDynamicGUILabel; break;
+        case kGUIInvWindow: manager = &ccDynamicGUIInvWindow; break;
+        case kGUISlider: manager = &ccDynamicGUISlider; break;
+        case kGUITextBox: manager = &ccDynamicGUITextBox; break;
+        case kGUIListBox: manager = &ccDynamicGUIListBox; break;
+        default: return;
+        }
+    }
+    handles[objnum] = ccRegisterUnserializedPersistentObject(index, control, manager);
 }

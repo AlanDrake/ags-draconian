@@ -44,5 +44,5 @@ void CCDialog::Unserialize(int index, Stream *in, size_t /*data_sz*/)
 {
     Game &game = Game::Current();
     int num = in->ReadInt32();
-    game.Handles.Dialogs[num] = ccRegisterUnserializedPersistentObject(index, &game.ScDialogs[num], this);
+    RegisterRestoredStaticObject(index, game.ScDialogs, game.Handles.Dialogs, num, this);
 }

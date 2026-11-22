@@ -28,6 +28,4 @@ private:
     size_t CalcSerializeSize(const void *address) override;
     // Write object data into the provided stream
     void Serialize(const void *address, AGS::Common::Stream *out) override;
-
-    static ScriptInvItem _dummy; // for registering invalid restored objects
 };
