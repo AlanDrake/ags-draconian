@@ -13,9 +13,10 @@
 //=============================================================================
 //
 // The legacy save format: the reader of the components that the engines before the save revisions wrote
-// (SavegameVersion, PLAN.md 5.12), and the writers of the components whose data a block of the revisions still carries
-// (savegame_blocks.cpp; SavegameComponents::FindCarriedComponent). The reader never gains a field; a carried writer
-// leaves when its block becomes one of records.
+// (SavegameVersion, PLAN.md 5.12). It writes nothing. A component whose bytes a block of bytes of the revisions holds
+// (the dynamic sprites and surfaces, the scripts' data, the managed pool, the RTTI, the plugins' data, the GUI) is read
+// by that block's reader and prescan (savegame_blocks.cpp; SavegameBlocks::FindByteBlock). The reader never gains a
+// field.
 //
 //=============================================================================
 #include "game/save/savegame_components.h"
@@ -360,8 +361,8 @@ namespace SavegameComponents
 
 //-----------------------------------------------------------------------------
 //
-// Helper functions of the legacy reader only; the tags and the content assertions that the blocks use too are in
-// savegame_blocks.cpp (savegame_internal.h).
+// Helper functions of the legacy reader only; the tags, the content assertions and the readers of the blocks of bytes,
+// which it uses too, are in savegame_blocks.cpp (savegame_internal.h).
 //
 //-----------------------------------------------------------------------------
 
@@ -381,27 +382,9 @@ inline bool AssertCompatRange(HSaveError &err, int value, int min_value, int max
     return true;
 }
 
-// Handles save-game mismatch where save has an extra object that the game does not
-inline bool HandleExtraGameComponent(HSaveError &err, const char *content_name, const String &obj_name,
-                                     SaveRestoreResult &result)
-{
-    const String error_text = String::FromFormat("Extra %s found in save that does not exist in the game: %s.",
-                                                 content_name, obj_name.GetCStr());
-    return HandleGameContentMismatch(err, 1, 0, error_text, result);
-}
-
-// Handles save-game mismatch where save is missing an object that the game has
-inline bool HandleMissingGameComponent(HSaveError &err, const char *content_name, const String &obj_name,
-                                       SaveRestoreResult &result)
-{
-    const String error_text =
-        String::FromFormat("Missing %s in save that exists in the game: %s.", content_name, obj_name.GetCStr());
-    return HandleGameContentMismatch(err, 0, 1, error_text, result);
-}
-
 //-----------------------------------------------------------------------------
 //
-// Save components writers and readers.
+// Save components readers.
 //
 //-----------------------------------------------------------------------------
 
@@ -751,294 +734,6 @@ HSaveError PrescanDialogs(Stream *in, int32_t cmp_ver, soff_t /*cmp_size*/, cons
     return HSaveError::None();
 }
 
-HSaveError WriteGUI(Stream *out)
-{
-    Game &game = Game::Current();
-    const GameDef &game_def = game.Def();
-    // GUI state
-    WriteFormatTag(out, "GUIs");
-    out->WriteInt32(game_def.GuiCount);
-    for (int i = 0; i < game_def.GuiCount; ++i)
-    {
-        game.Guis[i].WriteToSavegame(out);
-        Properties::WriteValues(game.Play.GuiProperties[i], out);
-    }
-
-    WriteFormatTag(out, "GUIButtons");
-    out->WriteInt32(static_cast<int32_t>(game.GuiButtons.size()));
-    for (size_t i = 0; i < game.GuiButtons.size(); ++i)
-    {
-        game.GuiButtons[i].WriteToSavegame(out);
-        Properties::WriteValues(game.Play.GuiControlProperties[kGUIButton][i], out);
-    }
-
-    WriteFormatTag(out, "GUILabels");
-    out->WriteInt32(static_cast<int32_t>(game.GuiLabels.size()));
-    for (size_t i = 0; i < game.GuiLabels.size(); ++i)
-    {
-        game.GuiLabels[i].WriteToSavegame(out);
-        Properties::WriteValues(game.Play.GuiControlProperties[kGUILabel][i], out);
-    }
-
-    WriteFormatTag(out, "GUIInvWindows");
-    out->WriteInt32(static_cast<int32_t>(game.GuiInvWindows.size()));
-    for (size_t i = 0; i < game.GuiInvWindows.size(); ++i)
-    {
-        game.GuiInvWindows[i].WriteToSavegame(out);
-        Properties::WriteValues(game.Play.GuiControlProperties[kGUIInvWindow][i], out);
-    }
-
-    WriteFormatTag(out, "GUISliders");
-    out->WriteInt32(static_cast<int32_t>(game.GuiSliders.size()));
-    for (size_t i = 0; i < game.GuiSliders.size(); ++i)
-    {
-        game.GuiSliders[i].WriteToSavegame(out);
-        Properties::WriteValues(game.Play.GuiControlProperties[kGUISlider][i], out);
-    }
-
-    WriteFormatTag(out, "GUITextBoxes");
-    out->WriteInt32(static_cast<int32_t>(game.GuiTextBoxes.size()));
-    for (size_t i = 0; i < game.GuiTextBoxes.size(); ++i)
-    {
-        game.GuiTextBoxes[i].WriteToSavegame(out);
-        Properties::WriteValues(game.Play.GuiControlProperties[kGUITextBox][i], out);
-    }
-
-    WriteFormatTag(out, "GUIListBoxes");
-    out->WriteInt32(static_cast<int32_t>(game.GuiListBoxes.size()));
-    for (size_t i = 0; i < game.GuiListBoxes.size(); ++i)
-    {
-        game.GuiListBoxes[i].WriteToSavegame(out);
-        Properties::WriteValues(game.Play.GuiControlProperties[kGUIListBox][i], out);
-    }
-
-    // Animated buttons
-    WriteFormatTag(out, "AnimatedButtons");
-    size_t anim_button_count = GetAnimatingButtonCount();
-    out->WriteInt32(anim_button_count);
-    for (size_t i = 0; i < anim_button_count; ++i)
-        GetAnimatingButtonByIndex(i)->WriteToSavegame(out);
-    return HSaveError::None();
-}
-
-// Builds a list of ranges of control indexes per type per each GUI;
-// this lets to know which ranges in global flat control arrays belong to which GUI.
-//
-// As input this takes a list of control references from GUIMain,
-//   where for each GUIMain it lists pairs of ControlType : index in its type's global array.
-//
-// As output this gives an array of per-Control-Type vectors,
-//   where each vector holds a series of ranges [first; last),
-//   telling which controls in global array belong to 0th, 1st, 2nd etc GUIMains.
-void BuildGUIControlRangeReference(
-    const std::vector<std::vector<GUIMain::ControlRef>> &gui_ctrl_refs,
-    std::array<std::vector<std::pair<uint32_t, uint32_t>>, kGUIControlTypeNum> &ctrlidx_per_gui)
-{
-    // Prepare index arrays for each control type
-    for (int type = kGUIButton; type < kGUIControlTypeNum; ++type)
-    {
-        ctrlidx_per_gui[type].resize(gui_ctrl_refs.size());
-    }
-
-    // For each GUI...
-    for (size_t gui_index = 0; gui_index < gui_ctrl_refs.size(); ++gui_index)
-    {
-        // Assign the "empty" index range starting at the previous GUI controls range
-        if (gui_index > 0)
-        {
-            for (int type = kGUIButton; type < kGUIControlTypeNum; ++type)
-                ctrlidx_per_gui[type][gui_index] = std::make_pair(ctrlidx_per_gui[type][gui_index - 1].second,
-                                                                  ctrlidx_per_gui[type][gui_index - 1].second);
-        }
-
-        // For each child control reference of this GUI...
-        for (const auto &ctrl_ref : gui_ctrl_refs[gui_index])
-        {
-            GUIControlType type = ctrl_ref.first;
-            uint32_t index = static_cast<uint32_t>(ctrl_ref.second);
-            ctrlidx_per_gui[type][gui_index].second = std::max(index + 1, ctrlidx_per_gui[type][gui_index].second);
-        }
-    }
-}
-
-// Moves gui controls from source array to dest array, in portions, belonging to matching GUIMains,
-// using their ranges per GUI as a reference. The copied amount per GUI is min of controls in old GUI and new GUI.
-template <typename TGUIControl>
-void MoveGUIControlArray(const std::vector<TGUIControl> &src_arr, std::vector<TGUIControl> &dest_arr,
-                         const std::vector<std::pair<uint32_t, uint32_t>> &ctrlidx_per_gui_src,
-                         const std::vector<std::pair<uint32_t, uint32_t>> &ctrlidx_per_gui_dst)
-{
-    for (size_t cur_gui = 0; cur_gui < ctrlidx_per_gui_src.size() && cur_gui < ctrlidx_per_gui_dst.size(); ++cur_gui)
-    {
-        for (size_t src_idx = ctrlidx_per_gui_src[cur_gui].first, dst_idx = ctrlidx_per_gui_dst[cur_gui].first;
-             src_idx < ctrlidx_per_gui_src[cur_gui].second && src_idx < src_arr.size() &&
-             dst_idx < ctrlidx_per_gui_dst[cur_gui].second && dst_idx < dest_arr.size();
-             ++src_idx, ++dst_idx)
-        {
-            dest_arr[dst_idx] = std::move(src_arr[src_idx]);
-        }
-    }
-}
-
-template <typename TGUIControl, GUIControlType control_type>
-bool ReadGUIControlArray(std::vector<TGUIControl> &obj_arr, Stream *in, GuiSvgVersion svg_ver, HSaveError &err,
-                         const char *tag, const char *friendly_name, RestoredData &r_data,
-                         const std::vector<std::pair<uint32_t, uint32_t>> &ctrlidx_per_gui_old,
-                         const std::vector<std::pair<uint32_t, uint32_t>> &ctrlidx_per_gui_new)
-{
-    Game &game = Game::Current();
-    if (!AssertFormatTagStrict(in, err, tag))
-        return false;
-    const uint32_t guiobj_read_count = in->ReadInt32();
-    if (!AssertGameContent(err, guiobj_read_count, obj_arr.size(), friendly_name, r_data.Result,
-                           r_data.DataCounts.Dummy))
-        return false;
-
-    // We read and apply controls in a 3-step way:
-    // 1. Copy game's controls into the temporary array, size equal to number of elements in save.
-    // 2. Read save data into controls in temporary array.
-    // 3. Copy controls from temporary array back to game's array.
-    //
-    // Why: because not all fields are written in saves, so we first copy full fields to temp array,
-    // then read dynamic fields only from a save into temp array; keep persistent fields this way.
-    std::vector<TGUIControl> guiobj_read(guiobj_read_count);
-    MoveGUIControlArray<TGUIControl>(obj_arr, guiobj_read, ctrlidx_per_gui_new, ctrlidx_per_gui_old);
-    // Read actual saved GUI control data
-    for (uint32_t i = 0; i < guiobj_read_count; ++i)
-    {
-        guiobj_read[i].ReadFromSavegame(in, svg_ver);
-        if (svg_ver >= kGuiSvgVersion_40008)
-            Properties::ReadValues(game.Play.GuiControlProperties[control_type][i], in);
-    }
-    MoveGUIControlArray<TGUIControl>(guiobj_read, obj_arr, ctrlidx_per_gui_old, ctrlidx_per_gui_new);
-    return true;
-}
-
-HSaveError ReadGUI(Stream *in, int32_t cmp_ver, soff_t cmp_size, const PreservedParams & /*pp*/, RestoredData &r_data)
-{
-    Game &game = Game::Current();
-    HSaveError err;
-    const GuiSvgVersion svg_ver = (GuiSvgVersion)cmp_ver;
-    // GUI state
-    if (!AssertFormatTagStrict(in, err, "GUIs"))
-        return err;
-    const uint32_t guis_read = in->ReadInt32();
-    if (!AssertGameContent(err, guis_read, game.Def().GuiCount, "GUIs", r_data.Result, r_data.DataCounts.GUIs))
-        return err;
-    std::vector<std::vector<GUIMain::ControlRef>> guictrl_refs_old(guis_read);
-    for (uint32_t i = 0; i < guis_read; ++i)
-    {
-        game.Guis[i].ReadFromSavegame(in, svg_ver, guictrl_refs_old[i]);
-        if (svg_ver >= kGuiSvgVersion_40008)
-            Properties::ReadValues(game.Play.GuiProperties[i], in);
-    }
-
-    r_data.DataCounts.GUIControls.resize(guis_read);
-
-    // Build a reference of the range of control indexes per type per each GUI;
-    // this lets us know which range of elements in control arrays belong to which GUI.
-    // old refs are read from the save, new refs are from the current game data
-    std::vector<std::vector<GUIMain::ControlRef>> guictrl_refs_new;
-    for (const auto &gui : game.Guis)
-        guictrl_refs_new.push_back(gui.GetControlRefs());
-    std::array<std::vector<std::pair<uint32_t, uint32_t>>, kGUIControlTypeNum> ctrlidx_per_gui_new;
-    std::array<std::vector<std::pair<uint32_t, uint32_t>>, kGUIControlTypeNum> ctrlidx_per_gui_old;
-    BuildGUIControlRangeReference(guictrl_refs_new, ctrlidx_per_gui_new);
-    BuildGUIControlRangeReference(guictrl_refs_old, ctrlidx_per_gui_old);
-
-    if (!ReadGUIControlArray<GUIButton, kGUIButton>(game.GuiButtons, in, svg_ver, err, "GUIButtons", "GUI Buttons",
-                                                    r_data, ctrlidx_per_gui_old[kGUIButton],
-                                                    ctrlidx_per_gui_new[kGUIButton]))
-        return err;
-
-    if (!ReadGUIControlArray<GUILabel, kGUILabel>(game.GuiLabels, in, svg_ver, err, "GUILabels", "GUI Labels", r_data,
-                                                  ctrlidx_per_gui_old[kGUILabel], ctrlidx_per_gui_new[kGUILabel]))
-        return err;
-
-    if (!ReadGUIControlArray<GUIInvWindow, kGUIInvWindow>(game.GuiInvWindows, in, svg_ver, err, "GUIInvWindows",
-                                                          "GUI InvWindows", r_data, ctrlidx_per_gui_old[kGUIInvWindow],
-                                                          ctrlidx_per_gui_new[kGUIInvWindow]))
-        return err;
-
-    if (!ReadGUIControlArray<GUISlider, kGUISlider>(game.GuiSliders, in, svg_ver, err, "GUISliders", "GUI Sliders",
-                                                    r_data, ctrlidx_per_gui_old[kGUISlider],
-                                                    ctrlidx_per_gui_new[kGUISlider]))
-        return err;
-
-    if (!ReadGUIControlArray<GUITextBox, kGUITextBox>(game.GuiTextBoxes, in, svg_ver, err, "GUITextBoxes",
-                                                      "GUI TextBoxes", r_data, ctrlidx_per_gui_old[kGUITextBox],
-                                                      ctrlidx_per_gui_new[kGUITextBox]))
-        return err;
-
-    if (!ReadGUIControlArray<GUIListBox, kGUIListBox>(game.GuiListBoxes, in, svg_ver, err, "GUIListBoxes",
-                                                      "GUI ListBoxes", r_data, ctrlidx_per_gui_old[kGUIListBox],
-                                                      ctrlidx_per_gui_new[kGUIListBox]))
-        return err;
-
-    // Animated buttons
-    if (!AssertFormatTagStrict(in, err, "AnimatedButtons"))
-        return err;
-    int anim_count = in->ReadInt32();
-    for (int i = 0; i < anim_count; ++i)
-    {
-        AnimatingGUIButton anim_button;
-        anim_button.ReadFromSavegame(in, cmp_ver);
-        AddButtonAnimation(anim_button);
-    }
-    return err;
-}
-
-HSaveError PrescanGUI(Stream *in, int32_t cmp_ver, soff_t /*cmp_size*/, const PreservedParams & /*pp*/,
-                      RestoredData &r_data)
-{
-    Game &game = Game::Current();
-    HSaveError err;
-    // GUI state
-    if (!AssertFormatTagStrict(in, err, "GUIs"))
-        return err;
-    const uint32_t guis_read = in->ReadInt32();
-    if (!AssertGameContent(err, guis_read, game.Def().GuiCount, "GUIs", r_data.Result, r_data.DataCounts.GUIs))
-        return err;
-
-    r_data.DataCounts.GUIControls.resize(guis_read);
-
-    const GuiSvgVersion svg_ver = (GuiSvgVersion)cmp_ver;
-    std::vector<std::vector<GUIMain::ControlRef>> guictrl_refs_old(guis_read);
-    String assert_buf;
-    for (uint32_t i = 0; i < guis_read; ++i)
-    {
-        GUIMain::SkipSavestate(in, svg_ver, &guictrl_refs_old[i]);
-        if (svg_ver >= kGuiSvgVersion_40008)
-            Properties::SkipValues(in);
-
-        assert_buf.Format("GUI %u Controls", i);
-        if (i < game.Guis.size() &&
-            !AssertGameContent(err, guictrl_refs_old[i].size(), game.Guis[i].GetControlCount(), assert_buf.GetCStr(),
-                               r_data.Result, r_data.DataCounts.GUIControls[i]))
-            return err;
-    }
-
-    std::array<size_t, kGUIControlTypeNum> ctrl_counts_old = {}, ctrl_counts_new = {};
-    for (const auto &refs_arr : guictrl_refs_old)
-        for (const auto &ref : refs_arr)
-            ctrl_counts_old[ref.first]++;
-    for (const auto &gui : game.Guis)
-        for (const auto &ref : gui.GetControlRefs())
-            ctrl_counts_new[ref.first]++;
-
-    // Overall control objects check
-    std::array<const char *, kGUIControlTypeNum> ctrl_name = {
-        {"", "GUI Buttons", "GUI Labels", "GUI InvWindows", "GUI Sliders", "GUI TextBoxes", "GUI ListBoxes"}};
-    for (int type = kGUIButton; type < kGUIControlTypeNum; ++type)
-    {
-        if (!AssertGameContent(err, ctrl_counts_old[type], ctrl_counts_new[type], ctrl_name[type], r_data.Result,
-                               r_data.DataCounts.Dummy))
-            return err;
-    }
-
-    return HSaveError::None();
-}
-
 HSaveError ReadInventory(Stream *in, int32_t cmp_ver, soff_t cmp_size, const PreservedParams & /*pp*/,
                          RestoredData &r_data)
 {
@@ -1196,82 +891,6 @@ HSaveError PrescanViews(Stream *in, int32_t cmp_ver, soff_t /*cmp_size*/, const 
     return HSaveError::None();
 }
 
-HSaveError WriteDynamicSpritesImpl(Stream *out, int match_flags)
-{
-    EngineServices &services = EngineServices::Current();
-    Game &game = Game::Current();
-    int count = 0;
-    int top_index = 1;
-    for (size_t i = 1; i < services.Sprites.GetSpriteSlotCount(); ++i)
-    {
-        if ((game.SpriteInfos[i].Flags & match_flags) == match_flags)
-        {
-            count++;
-            top_index = i;
-        }
-    }
-    out->WriteInt32(count);
-    out->WriteInt32(top_index);
-
-    for (size_t i = 1; i < services.Sprites.GetSpriteSlotCount(); ++i)
-    {
-        if ((game.SpriteInfos[i].Flags & match_flags) == match_flags)
-        {
-            out->WriteInt32(i);
-            out->WriteInt32(game.SpriteInfos[i].Flags);
-            WriteBitmap(services.Sprites[i], out, false /* not compressed (expect component is compressed) */);
-        }
-    }
-    return HSaveError::None();
-}
-
-HSaveError ReadDynamicSpritesImpl(Stream *in, int match_flags)
-{
-    HSaveError err;
-    const int spr_count = in->ReadInt32();
-    // ensure the sprite set is at least large enough
-    // to accommodate top dynamic sprite index
-    const int top_index = in->ReadInt32();
-    EngineServices::Current().Sprites.EnlargeTo(top_index);
-    for (int i = 0; i < spr_count; ++i)
-    {
-        int id = in->ReadInt32();
-        int flags = in->ReadInt32();
-        if ((flags & match_flags) == match_flags)
-        {
-            std::unique_ptr<Bitmap> image(ReadBitmap(in, false /* not compressed (expect component is compressed) */));
-            add_dynamic_sprite(id, std::move(image), flags);
-        }
-        else
-        {
-            SkipBitmap(in, false /* not compressed */);
-        }
-    }
-    return err;
-}
-
-HSaveError WriteDynamicSprites(Stream *out)
-{
-    return WriteDynamicSpritesImpl(out, SPF_DYNAMICALLOC);
-}
-
-HSaveError WriteObjectSprites(Stream *out)
-{
-    return WriteDynamicSpritesImpl(out, SPF_DYNAMICALLOC | SPF_OBJECTOWNED);
-}
-
-HSaveError ReadDynamicSprites(Stream *in, int32_t /*cmp_ver*/, soff_t /*cmp_size*/, const PreservedParams & /*pp*/,
-                              RestoredData & /*r_data*/)
-{
-    return ReadDynamicSpritesImpl(in, SPF_DYNAMICALLOC);
-}
-
-HSaveError ReadObjectSprites(Stream *in, int32_t /*cmp_ver*/, soff_t /*cmp_size*/, const PreservedParams & /*pp*/,
-                             RestoredData & /*r_data*/)
-{
-    return ReadDynamicSpritesImpl(in, SPF_DYNAMICALLOC | SPF_OBJECTOWNED);
-}
-
 HSaveError ReadOverlays(Stream *in, int32_t cmp_ver, soff_t cmp_size, const PreservedParams & /*pp*/,
                         RestoredData & /*r_data*/)
 {
@@ -1315,211 +934,6 @@ HSaveError ReadAnimOverlays(Stream *in, int32_t cmp_ver, soff_t cmp_size, const 
             continue; // safety abort
         AddAnimatedOverlay(std::move(over));
     }
-    return HSaveError::None();
-}
-
-HSaveError WriteDynamicSurfaces(Stream *out)
-{
-    Game &game = Game::Current();
-    out->WriteInt32(MAX_DYNAMIC_SURFACES);
-    for (int i = 0; i < MAX_DYNAMIC_SURFACES; ++i)
-    {
-        if (game.DynamicSurfaces[i] == nullptr)
-        {
-            out->WriteInt8(0);
-        }
-        else
-        {
-            out->WriteInt8(1);
-            WriteBitmap(game.DynamicSurfaces[i].get(), out,
-                        false /* not compressed (expect component is compressed) */);
-        }
-    }
-    return HSaveError::None();
-}
-
-HSaveError ReadDynamicSurfaces(Stream *in, int32_t /*cmp_ver*/, soff_t cmp_size, const PreservedParams & /*pp*/,
-                               RestoredData &r_data)
-{
-    HSaveError err;
-    if (!AssertCompatLimit(err, in->ReadInt32(), MAX_DYNAMIC_SURFACES, "Dynamic Surfaces"))
-        return err;
-    // Load the surfaces into a temporary array since ccUnserializeAllObjects will destroy them otherwise
-    r_data.DynamicSurfaces.resize(MAX_DYNAMIC_SURFACES);
-    for (int i = 0; i < MAX_DYNAMIC_SURFACES; ++i)
-    {
-        if (in->ReadInt8() == 0)
-            r_data.DynamicSurfaces[i] = nullptr;
-        else
-            r_data.DynamicSurfaces[i].reset(
-                ReadBitmap(in, false /* not compressed (expect component is compressed) */));
-    }
-    return err;
-}
-
-enum ScriptModulesSvgVersion
-{
-    kScriptModulesSvgVersion_Initial = 0,
-    kScriptModulesSvgVersion_36200 = 3060200, // module names
-};
-
-HSaveError WriteScriptModules(Stream *out)
-{
-    Game &game = Game::Current();
-    // write the data segment of the global script
-    int data_len = game.Scripts.Global->GetGlobalData().size();
-    out->WriteInt32(data_len);
-    if (data_len > 0)
-        out->Write(game.Scripts.Global->GetGlobalData().data(), data_len);
-    // write the script modules data segments
-    out->WriteInt32(game.Scripts.NumModules);
-    for (size_t i = 0; i < game.Scripts.NumModules; ++i)
-    {
-        StrUtil::WriteString(game.Scripts.Modules[i]->GetScriptName(), out);
-        data_len = game.Scripts.Modules[i]->GetGlobalData().size();
-        out->WriteInt32(data_len);
-        if (data_len > 0)
-            out->Write(game.Scripts.Modules[i]->GetGlobalData().data(), data_len);
-    }
-    return HSaveError::None();
-}
-
-HSaveError ReadScriptModules(Stream *in, int32_t cmp_ver, soff_t cmp_size, const PreservedParams &pp,
-                             RestoredData &r_data)
-{
-    HSaveError err;
-    // read the global script data segment
-    uint32_t data_len = in->ReadInt32();
-    if (!AssertGameContent(err, data_len, pp.GlScDataSize, "global script data", r_data.Result,
-                           r_data.DataCounts.GlobalScriptDataSz))
-        return err;
-    r_data.GlobalScript.Data.resize(data_len);
-    if (data_len > 0u)
-        in->Read(r_data.GlobalScript.Data.data(), data_len);
-
-    std::vector<bool> modules_match(pp.ScriptModuleNames.size());
-    const uint32_t modules_read = in->ReadInt32();
-    r_data.DataCounts.ScriptModules = modules_read;
-    r_data.DataCounts.ScriptModuleDataSz.resize(modules_read);
-    r_data.DataCounts.ScriptModuleNames.resize(modules_read);
-    for (size_t read_module_index = 0; read_module_index < modules_read; ++read_module_index)
-    {
-        const String module_name =
-            (cmp_ver < kScriptModulesSvgVersion_36200)
-                ? (read_module_index < pp.ScriptModuleNames.size() ? pp.ScriptModuleNames[read_module_index] : "")
-                : StrUtil::ReadString(in);
-        r_data.DataCounts.ScriptModuleNames[read_module_index] = module_name;
-
-        data_len = in->ReadInt32();
-
-        // Try to find existing module length and assert its presence and matching size
-        uint32_t game_module_index = UINT32_MAX;
-        for (size_t i = 0; i < pp.ScriptModuleNames.size(); ++i)
-        {
-            if (module_name.Compare(pp.ScriptModuleNames[i]) == 0)
-            {
-                game_module_index = i;
-                break;
-            }
-        }
-
-        if (game_module_index < UINT32_MAX)
-        {
-            // Found matching module in the game
-            if (!AssertGameObjectContent(err, data_len, pp.ScMdDataSize[game_module_index], "script module data",
-                                         module_name.GetCStr(), game_module_index, r_data.Result,
-                                         r_data.DataCounts.ScriptModuleDataSz[read_module_index]))
-                return err;
-            modules_match[game_module_index] = true;
-        }
-        else
-        {
-            // No such module in the game: treat this as "more data"
-            if (!HandleExtraGameComponent(err, "script module", module_name, r_data.Result))
-                return err;
-        }
-
-        RestoredData::ScriptData script_data;
-        script_data.Data.resize(data_len);
-        if (data_len > 0u)
-            in->Read(script_data.Data.data(), data_len);
-        r_data.ScriptModules[module_name] = std::move(script_data);
-    }
-
-    // Assert that all game's script modules were read from the save
-    for (size_t i = 0; i < modules_match.size(); ++i)
-    {
-        if (!modules_match[i] &&
-            !HandleMissingGameComponent(err, "script module", pp.ScriptModuleNames[i], r_data.Result))
-            return err;
-    }
-
-    return HSaveError::None();
-}
-
-HSaveError PrescanScriptModules(Stream *in, int32_t cmp_ver, soff_t /*cmp_size*/, const PreservedParams &pp,
-                                RestoredData &r_data)
-{
-    HSaveError err;
-    uint32_t data_len = in->ReadInt32();
-    if (!AssertGameContent(err, data_len, pp.GlScDataSize, "global script data", r_data.Result,
-                           r_data.DataCounts.GlobalScriptDataSz))
-        return err;
-    in->Seek(data_len);
-
-    std::vector<bool> modules_match(pp.ScriptModuleNames.size());
-    const uint32_t modules_read = in->ReadInt32();
-    r_data.DataCounts.ScriptModules = modules_read;
-    r_data.DataCounts.ScriptModuleDataSz.resize(modules_read);
-    r_data.DataCounts.ScriptModuleNames.resize(modules_read);
-    for (size_t read_module_index = 0; read_module_index < modules_read; ++read_module_index)
-    {
-        const String module_name =
-            (cmp_ver < kScriptModulesSvgVersion_36200)
-                ? (read_module_index < pp.ScriptModuleNames.size() ? pp.ScriptModuleNames[read_module_index] : "")
-                : StrUtil::ReadString(in);
-        r_data.DataCounts.ScriptModuleNames[read_module_index] = module_name;
-
-        data_len = in->ReadInt32();
-
-        // Try to find existing module length and assert its presence and matching size
-        uint32_t game_module_index = UINT32_MAX;
-        for (size_t i = 0; i < pp.ScriptModuleNames.size(); ++i)
-        {
-            if (module_name.Compare(pp.ScriptModuleNames[i]) == 0)
-            {
-                game_module_index = i;
-                break;
-            }
-        }
-
-        if (game_module_index < UINT32_MAX)
-        {
-            // Found matching module in the game
-            if (!AssertGameObjectContent(err, data_len, pp.ScMdDataSize[game_module_index], "script module data",
-                                         module_name.GetCStr(), game_module_index, r_data.Result,
-                                         r_data.DataCounts.ScriptModuleDataSz[read_module_index]))
-                return err;
-            modules_match[game_module_index] = true;
-        }
-        else
-        {
-            // No such module in the game: treat this as "more data"
-            if (!HandleExtraGameComponent(err, "script module", module_name, r_data.Result))
-                return err;
-        }
-
-        in->Seek(data_len);
-    }
-
-    // Assert that all game's script modules were read from the save
-    for (size_t i = 0; i < modules_match.size(); ++i)
-    {
-        if (!modules_match[i] &&
-            !HandleMissingGameComponent(err, "script module", pp.ScriptModuleNames[i], r_data.Result))
-            return err;
-    }
-
     return HSaveError::None();
 }
 
@@ -1647,146 +1061,16 @@ HSaveError PrescanMoveLists(Stream *in, int32_t /*cmp_ver*/, soff_t /*cmp_size*/
     return HSaveError::None();
 }
 
-HSaveError WriteManagedPool(Stream *out)
-{
-    ccSerializeAllObjects(out);
-    return HSaveError::None();
-}
-
-HSaveError ReadManagedPool(Stream *in, int32_t /*cmp_ver*/, soff_t cmp_size, const PreservedParams & /*pp*/,
-                           RestoredData &r_data)
-{
-    if (ccUnserializeAllObjects(in, &r_data.ManObjReader))
-    {
-        return new SavegameError(kSvgErr_GameObjectInitFailed, "Managed pool deserialization failed: %s",
-                                 cc_get_error().ErrorString.GetCStr());
-    }
-    return HSaveError::None();
-}
-
-enum RTTISaveVersion
-{
-    kRTTISvgVer_Initial = 4000000,
-    kRTTISvgVer_400_22 = 4000022,
-};
-
-HSaveError WriteRTTI(Stream *out)
-{
-    // Write the minimal necessary RTTI data, enough to resolve types when restoring a save;
-    // NOTE: we might just dump whole RTTI here, if it's necessary to keep all field descs and names
-    const auto &rtti = RuntimeScript::GetJointRTTI()->AsConstRTTI();
-    const auto &helper = RuntimeScript::GetRTTIHelper();
-    const auto &locs = rtti.GetLocations();
-    const auto &types = rtti.GetTypes();
-    // NOTE: we don't write IDs here, as the Joint RTTI assumes to have them strictly sequential
-    out->WriteInt32(locs.size());
-    for (const auto &loc : locs)
-    {
-        StrUtil::WriteCStr(loc.name, out);
-        out->WriteInt32(loc.flags);
-    }
-    out->WriteInt32(types.size());
-    for (const auto &type : types)
-    {
-        StrUtil::WriteCStr(type.name, out);
-        out->WriteInt32(type.loc_id);
-        out->WriteInt32(type.parent_id);
-        out->WriteInt32(type.flags);
-        out->WriteInt32(type.size);
-        // kRTTISvgVer_400_22
-        out->WriteInt32(type.base_id);
-        out->WriteInt32(type.dim_num);
-        // Managed ptrs offsets
-        const auto man_offs = helper->GetManagedOffsetsForType(type.this_id);
-        out->WriteInt32(man_offs.second - man_offs.first);
-        for (auto off = man_offs.first; off < man_offs.second; ++off)
-            out->WriteInt32(*off);
-    }
-    return HSaveError::None();
-}
-
-HSaveError ReadRTTI(Stream *in, int32_t cmp_ver, soff_t cmp_size, const PreservedParams & /*pp*/, RestoredData &r_data)
-{
-    // Restore the minimal necessary RTTI data, enough to resolve types when restoring a save
-    // Create a pseudo-RTTI with "generated" types, and fields only for managed pointers
-    RTTIBuilder rtti_builder;
-    char buf[256];
-    uint32_t num_locs = in->ReadInt32();
-    for (uint32_t i = 0; i < num_locs; ++i)
-    {
-        StrUtil::ReadCStr(buf, in, sizeof(buf));
-        uint32_t flags = in->ReadInt32();
-        rtti_builder.AddLocation(buf, i, flags | RTTI::kLoc_Generated);
-    }
-    uint32_t num_types = in->ReadInt32();
-    for (uint32_t i = 0; i < num_types; ++i)
-    {
-        StrUtil::ReadCStr(buf, in, sizeof(buf));
-        uint32_t loc_id = in->ReadInt32();
-        uint32_t parent_id = in->ReadInt32();
-        uint32_t flags = in->ReadInt32();
-        uint32_t size = in->ReadInt32();
-        uint32_t base_id = 0u;
-        uint32_t dim_num = 0u;
-        if (cmp_ver >= kRTTISvgVer_400_22)
-        {
-            base_id = in->ReadInt32();
-            dim_num = in->ReadInt32();
-        }
-        rtti_builder.AddType(buf, i, loc_id, base_id, parent_id, flags | RTTI::kType_Generated, size, dim_num);
-        // Read managed ptrs offsets and generate pseudo-fields for these
-        uint32_t num_offs = in->ReadInt32();
-        for (uint32_t off_index = 0; off_index < num_offs; ++off_index)
-        {
-            uint32_t off = in->ReadInt32();
-            rtti_builder.AddField(i, "", off, 0u, RTTI::kField_ManagedPtr | RTTI::kField_Generated, 0u);
-        }
-    }
-
-    r_data.GenRTTI = std::move(rtti_builder.Finalize());
-    return HSaveError::None();
-}
-
-HSaveError WritePluginData(Stream *out)
-{
-    return WritePluginSaveData(out);
-}
-
-// Keeps the component's bytes for the plugins, which are given them when the restored game is entered (the save is read
-// into a game aside, which no plugin may see)
-HSaveError ReadPluginData(Stream *in, int32_t cmp_ver, soff_t cmp_size, const PreservedParams & /*pp*/,
-                          RestoredData &r_data)
-{
-    if (cmp_size < 0)
-        return new SavegameError(kSvgErr_InconsistentFormat, "Plugin data size: %jd.", static_cast<intmax_t>(cmp_size));
-    r_data.PluginData.resize(static_cast<size_t>(cmp_size));
-    const size_t read = in->Read(r_data.PluginData.data(), r_data.PluginData.size());
-    if (read != r_data.PluginData.size())
-        return new SavegameError(kSvgErr_InconsistentFormat, "Plugin data: expected %zu bytes, read %zu.",
-                                 r_data.PluginData.size(), read);
-    r_data.PluginDataVersion = cmp_ver;
-    r_data.HasPluginData = true;
-    return HSaveError::None();
-}
-
-
-// TODO: move elsewhere later
-// FIXME: ReadManagedPool does not pass the component version to ccUnserializeAllObjects
-enum ManagedPoolSavegameVersion
-{
-    kManagedPoolSvgVersion_400 = 4000000 // typeinfo for dynamic objects
-};
 
 // Description of a supported game state serialization component
 struct ComponentHandler
 {
     String Name;                // internal component's ID
-    int32_t Version;            // the last version: the highest one the reader takes, the one a carried writer writes
+    int32_t Version;            // the last version: the highest one the reader takes
     int32_t LowestVersion;      // lowest supported version that the engine can read
     SaveCmpSelection Selection; // flag mask corresponding to this component
-    // The writer of a component whose data a block carries (FindCarriedComponent); null for one that the blocks hold
-    // as records
-    HSaveError (*Serialize)(Stream *);
+    // Null for a component whose bytes a block of bytes holds: its reader and prescan are the block's
+    // (SavegameBlocks::FindByteBlock, GenerateHandlersMap)
     HSaveError (*Unserialize)(Stream *, int32_t cmp_ver, soff_t cmp_size, const PreservedParams &, RestoredData &);
     HSaveError (*Prescan)(Stream *, int32_t cmp_ver, soff_t cmp_size, const PreservedParams &, RestoredData &);
 };
@@ -1798,47 +1082,44 @@ ComponentHandler ComponentHandlers[] = {
     // The lowest version is the one written by the first 4.0 format (kSvgVersion_400) or a later one.
     {"Game Info", 0, 0,
      kSaveCmp_GameState, // consider this is a part of game state
-     nullptr, ReadGameInfo, PrescanGameInfo},
-    {"Game State", kGSSvgVersion_Current, kGSSvgVersion_400, kSaveCmp_GameState, nullptr, ReadGameState, nullptr},
-    {"Audio", kAudioSvgVersion_36303, kAudioSvgVersion_36009, kSaveCmp_Audio, nullptr, ReadAudio, PrescanAudio},
-    {"Characters", kCharSvgVersion_Current, kCharSvgVersion_400, kSaveCmp_Characters, nullptr, ReadCharacters,
+     ReadGameInfo, PrescanGameInfo},
+    {"Game State", kGSSvgVersion_Current, kGSSvgVersion_400, kSaveCmp_GameState, ReadGameState, nullptr},
+    {"Audio", kAudioSvgVersion_36303, kAudioSvgVersion_36009, kSaveCmp_Audio, ReadAudio, PrescanAudio},
+    {"Characters", kCharSvgVersion_Current, kCharSvgVersion_400, kSaveCmp_Characters, ReadCharacters,
      PrescanCharacters},
-    {"Dialogs", kDialogTopicSvgVer_40026, kDialogTopicSvgVer_Initial, kSaveCmp_Dialogs, nullptr, ReadDialogs,
-     PrescanDialogs},
-    {"GUI", kGuiSvgVersion_Current, kGuiSvgVersion_400, kSaveCmp_GUI, WriteGUI, ReadGUI, PrescanGUI},
-    {"Inventory Items", kInvitemSvgVersion_Current, kInvitemSvgVersion_Initial, kSaveCmp_InvItems, nullptr,
-     ReadInventory, PrescanInventory},
-    {"Mouse Cursors", kCursorSvgVersion_36016, kCursorSvgVersion_36016, kSaveCmp_Cursors, nullptr, ReadMouseCursors,
+    {"Dialogs", kDialogTopicSvgVer_40026, kDialogTopicSvgVer_Initial, kSaveCmp_Dialogs, ReadDialogs, PrescanDialogs},
+    {"GUI", kGuiSvgVersion_Current, kGuiSvgVersion_400, kSaveCmp_GUI, nullptr, nullptr},
+    {"Inventory Items", kInvitemSvgVersion_Current, kInvitemSvgVersion_Initial, kSaveCmp_InvItems, ReadInventory,
+     PrescanInventory},
+    {"Mouse Cursors", kCursorSvgVersion_36016, kCursorSvgVersion_36016, kSaveCmp_Cursors, ReadMouseCursors,
      PrescanMouseCursors},
-    {"Views", kViewSvgVersion_4000024, kViewSvgVersion_Initial, kSaveCmp_Views, nullptr, ReadViews, PrescanViews},
-    {"Dynamic Sprites", 0, 0, kSaveCmp_DynamicSprites, WriteDynamicSprites, ReadDynamicSprites, nullptr},
+    {"Views", kViewSvgVersion_4000024, kViewSvgVersion_Initial, kSaveCmp_Views, ReadViews, PrescanViews},
+    {"Dynamic Sprites", 0, 0, kSaveCmp_DynamicSprites, nullptr, nullptr},
     // Alternate "Dynamic Sprites" handler in case only object-owned sprites are serialized
-    {"Dynamic Sprites", 0, 0, kSaveCmp_ObjectSprites, WriteObjectSprites, ReadObjectSprites, nullptr},
-    {"Overlays", kOverSvgVersion_Current, kOverSvgVersion_400, kSaveCmp_Overlays, nullptr, ReadOverlays, nullptr},
-    {"AnimatedOverlays", kAnimOverSvgVersion_40024, kAnimOverSvgVersion_40024, kSaveCmp_Overlays, nullptr,
-     ReadAnimOverlays, nullptr},
+    {"Dynamic Sprites", 0, 0, kSaveCmp_ObjectSprites, nullptr, nullptr},
+    {"Overlays", kOverSvgVersion_Current, kOverSvgVersion_400, kSaveCmp_Overlays, ReadOverlays, nullptr},
+    {"AnimatedOverlays", kAnimOverSvgVersion_40024, kAnimOverSvgVersion_40024, kSaveCmp_Overlays, ReadAnimOverlays,
+     nullptr},
     {"Dynamic Surfaces", 0, 0,
      kSaveCmp_DynamicSprites, // share flag with "Dynamic Sprites"
-     WriteDynamicSurfaces, ReadDynamicSurfaces, nullptr},
-    {"Script Modules", kScriptModulesSvgVersion_36200, kScriptModulesSvgVersion_Initial, kSaveCmp_Scripts,
-     WriteScriptModules, ReadScriptModules, PrescanScriptModules},
-    {"Room States", kRoomStatSvgVersion_Current, kRoomStatSvgVersion_40003, kSaveCmp_Rooms, nullptr, ReadRoomStates,
+     nullptr, nullptr},
+    {"Script Modules", kScriptModulesSvgVersion_36200, kScriptModulesSvgVersion_Initial, kSaveCmp_Scripts, nullptr,
      nullptr},
+    {"Room States", kRoomStatSvgVersion_Current, kRoomStatSvgVersion_40003, kSaveCmp_Rooms, ReadRoomStates, nullptr},
     {"Loaded Room State",
      kRoomStatSvgVersion_Current, // must correspond to "Room States"
-     kRoomStatSvgVersion_40003, kSaveCmp_ThisRoom, nullptr, ReadThisRoom, PrescanThisRoom},
+     kRoomStatSvgVersion_40003, kSaveCmp_ThisRoom, ReadThisRoom, PrescanThisRoom},
     {"Move Lists", kMoveSvgVersion_40020, kMoveSvgVersion_400,
      (SaveCmpSelection)(kSaveCmp_Characters | kSaveCmp_ThisRoom), // must go along with characters and room objects
-     nullptr, ReadMoveLists, PrescanMoveLists},
+     ReadMoveLists, PrescanMoveLists},
     {"Managed Pool", kManagedPoolSvgVersion_400, kManagedPoolSvgVersion_400,
      kSaveCmp_Scripts, // must go along with scripts
-     WriteManagedPool, ReadManagedPool, nullptr},
+     nullptr, nullptr},
     {"RTTI", kRTTISvgVer_400_22, kRTTISvgVer_Initial,
      kSaveCmp_Scripts, // must go along with scripts
-     WriteRTTI, ReadRTTI, nullptr},
-    {"Plugin Data", kPluginSvgVersion_36115, kPluginSvgVersion_Initial, kSaveCmp_Plugins, WritePluginData,
-     ReadPluginData, nullptr},
-    {nullptr, 0, 0, kSaveCmp_None, nullptr, nullptr, nullptr} // end of array
+     nullptr, nullptr},
+    {"Plugin Data", kPluginSvgVersion_36115, kPluginSvgVersion_Initial, kSaveCmp_Plugins, nullptr, nullptr},
+    {nullptr, 0, 0, kSaveCmp_None, nullptr, nullptr} // end of array
 };
 
 
@@ -1847,7 +1128,16 @@ void GenerateHandlersMap(HandlersMap &map)
 {
     map.clear();
     for (int i = 0; !ComponentHandlers[i].Name.IsEmpty(); ++i)
-        map.insert(std::make_pair(ComponentHandlers[i].Name, ComponentHandlers[i]));
+    {
+        ComponentHandler handler = ComponentHandlers[i];
+        if (!handler.Unserialize)
+        {
+            const ByteBlockReader bytes = SavegameBlocks::FindByteBlock(handler.Name, handler.Selection);
+            handler.Unserialize = bytes.Read;
+            handler.Prescan = bytes.Prescan;
+        }
+        map.insert(std::make_pair(handler.Name, handler));
+    }
 }
 
 // A helper struct to pass to (de)serialization handlers
@@ -2020,24 +1310,6 @@ HSaveError PrescanAll(Stream *in, SavegameVersion svg_version, SaveCmpSelection 
 {
     r_data.Result.RestoreFlags = (SaveRestorationFlags)(r_data.Result.RestoreFlags | kSaveRestore_Prescan);
     return ReadAllImpl(in, svg_version, select_cmp, pp, r_data);
-}
-
-CarriedComponent FindCarriedComponent(const String &name, SaveCmpSelection selection)
-{
-    CarriedComponent carried;
-    for (int i = 0; !ComponentHandlers[i].Name.IsEmpty(); ++i)
-    {
-        const ComponentHandler &handler = ComponentHandlers[i];
-        if (handler.Name == name && handler.Selection == selection && handler.Serialize)
-        {
-            carried.Write = handler.Serialize;
-            carried.Read = handler.Unserialize;
-            carried.Prescan = handler.Prescan;
-            carried.Version = handler.Version;
-            break;
-        }
-    }
-    return carried;
 }
 
 } // namespace SavegameComponents

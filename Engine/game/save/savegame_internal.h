@@ -375,6 +375,25 @@ enum PluginSvgVersion
     kPluginSvgVersion_36115 = 1,
 };
 
+// The layouts of the blocks of bytes (savegame_blocks.cpp; the same numbers as the legacy components of their names)
+enum ScriptModulesSvgVersion
+{
+    kScriptModulesSvgVersion_Initial = 0,
+    kScriptModulesSvgVersion_36200 = 3060200, // module names
+};
+
+enum RTTISaveVersion
+{
+    kRTTISvgVer_Initial = 4000000,
+    kRTTISvgVer_400_22 = 4000022,
+};
+
+// FIXME: ReadManagedPool does not pass the component version to ccUnserializeAllObjects
+enum ManagedPoolSavegameVersion
+{
+    kManagedPoolSvgVersion_400 = 4000000 // typeinfo for dynamic objects
+};
+
 Bitmap *ReadBitmap(Stream *in, bool compressed = false);
 void SkipBitmap(Stream *in, bool compressed = false);
 void WriteBitmap(const Bitmap *bmp, Stream *out, bool compressed = false);
@@ -427,6 +446,24 @@ bool AssertGameObjectContent2(HSaveError &err, const uint32_t new_val, const uin
                               const char *content_name, const char *obj1_type, const uint32_t obj1_id,
                               const char *obj2_type, const uint32_t obj2_id, SaveRestoreResult &result,
                               uint32_t &record_count);
+
+// The reader of a block of bytes (savegame_blocks.cpp): the data at version, of data_size bytes (as ReadFramedData gives
+// it), read into the current game and r_data
+using ByteBlockReadFn = HSaveError (*)(Stream *in, int32_t version, soff_t data_size, const PreservedParams &pp,
+                                       RestoredData &r_data);
+// The reader and the prescan of a block of bytes (Prescan null for a block that a prescan reads past)
+struct ByteBlockReader
+{
+    ByteBlockReadFn Read = nullptr;
+    ByteBlockReadFn Prescan = nullptr;
+};
+namespace SavegameBlocks
+{
+// The reader and the prescan of the block of bytes of that name whose selection flags are these ("Dynamic Sprites" has
+// two); null functions if there is no such block. The legacy reader is its one user: a legacy component of that name
+// holds the same bytes (SavegameComponents::ReadAll).
+ByteBlockReader FindByteBlock(const String &name, SaveCmpSelection selection);
+} // namespace SavegameBlocks
 
 // Reads the game data of a save, which the stream holds at its position, by the reader of its format: the blocks
 // (SavegameBlocks::ReadAll) or the legacy components (SavegameComponents::ReadAll)
