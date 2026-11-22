@@ -351,6 +351,59 @@ TEST_F(SavegameFile, ShortFileIsRefused)
     }
 }
 
+// A file with upstream's signature (a save of an AGS 4.0 engine, or of this fork before its own format) is refused with
+// an error of its own, whatever follows the signature: when it is opened, as a restore and a prescan open it, and when
+// its description is read, as a save list reads it
+TEST_F(SavegameFile, UpstreamSaveIsRefused)
+{
+    const String path = FilePath("agssave.010");
+    const std::string signature = "Adventure Game Studio saved game v2";
+    ASSERT_STREQ(signature.c_str(), SavegameSource::UpstreamSignature.GetCStr());
+    // the signature alone; with a 4.0 save's format number (4000018) and bytes that are no header after it
+    const std::vector<std::vector<uint8_t>> tails = {{}, {0x12, 0x09, 0x3D, 0x00, 0xFF, 0xFE, 0x01, 0x00}};
+    for (const std::vector<uint8_t> &tail : tails)
+    {
+        SCOPED_TRACE(testing::Message() << tail.size() << " bytes after the signature");
+        std::vector<uint8_t> bytes(signature.begin(), signature.end());
+        bytes.insert(bytes.end(), tail.begin(), tail.end());
+        WriteAllBytes(path, bytes);
+
+        SavegameSource src;
+        SavegameDescription desc;
+        HSaveError err = OpenSavegame(path, src, desc, kSvgDesc_All);
+        ASSERT_FALSE(err);
+        EXPECT_EQ(kSvgErr_OtherEngineFormat, err->Code());
+        EXPECT_NE(std::string::npos,
+                  std::string(err->FullMessage().GetCStr())
+                      .find("Saved by another engine or by an earlier version of this one, which this engine does "
+                            "not load."))
+            << err->FullMessage().GetCStr();
+        EXPECT_FALSE(src.InputStream);
+
+        SavegameDescription text_only;
+        err = ReadSaveDescription(path, text_only, kSvgDesc_UserText);
+        ASSERT_FALSE(err);
+        EXPECT_EQ(kSvgErr_OtherEngineFormat, err->Code());
+        EXPECT_TRUE(text_only.UserText.IsEmpty());
+    }
+}
+
+// The restore of such a file is refused with that error before anything of the game changes
+TEST_F(SavegameFile, RestoreOfAnUpstreamSaveIsRefused)
+{
+    Game &game = Game::Current();
+    const String path = FilePath("agssave.011");
+    const std::string signature = SavegameSource::UpstreamSignature.GetCStr();
+    std::vector<uint8_t> bytes(signature.begin(), signature.end());
+    bytes.insert(bytes.end(), {0x12, 0x09, 0x3D, 0x00});
+    WriteAllBytes(path, bytes);
+    game.Play.MessageTimeLeft = 77;
+    HSaveError err = RestoreSavegame(path, kSaveCmp_All);
+    ASSERT_FALSE(err);
+    EXPECT_EQ(kSvgErr_OtherEngineFormat, err->Code());
+    EXPECT_EQ(77, game.Play.MessageTimeLeft);
+}
+
 TEST_F(SavegameFile, RichMediaHeaderIsNotRead)
 {
     // saves of engines before 3.6 on Windows Vista and later could start with a "rich media" header;

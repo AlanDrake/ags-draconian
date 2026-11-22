@@ -77,6 +77,7 @@ enum SavegameErrorType
     kSvgErr_NoError,
     kSvgErr_FileOpenFailed,
     kSvgErr_SignatureFailed,
+    kSvgErr_OtherEngineFormat, // upstream's signature (SavegameSource::UpstreamSignature)
     kSvgErr_FormatVersionNotSupported,
     kSvgErr_IncompatibleEngine,
     kSvgErr_GameGuidMismatch,
@@ -138,7 +139,8 @@ struct SaveDataFormat
 struct SavegameSource
 {
     // The signature that this engine writes, and the one of upstream's save format (the saves of AGS 4.0 engines and of
-    // this fork's before its own format), which this engine does not read. They differ in length and in their first
+    // this fork's before its own format), which this engine refuses (kSvgErr_OtherEngineFormat). They differ in length
+    // and in their first
     // bytes (CheckSaveSignature, savegame.cpp).
     static const String Signature;
     static const String UpstreamSignature;
@@ -259,7 +261,8 @@ enum SaveCmpSelection
 bool DoesSavegameExist(const String &filename);
 // Opens savegame for reading, and reads the save signature, the revision and the parts of the description selected by
 // 'elems' into 'desc'; 'src' receives the open stream, positioned at the game data, and the revision of the data. A
-// file without this engine's signature is refused with kSvgErr_SignatureFailed, a revision outside
+// file with upstream's signature is refused with kSvgErr_OtherEngineFormat, any other file without this engine's
+// signature with kSvgErr_SignatureFailed, a revision outside
 // kSaveRev_LowestSupported to kSaveRev_Current with kSvgErr_FormatVersionNotSupported.
 HSaveError OpenSavegame(const String &filename, SavegameSource &src, SavegameDescription &desc,
                         SavegameDescElem elems = kSvgDesc_All);

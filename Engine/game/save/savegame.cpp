@@ -136,6 +136,8 @@ String GetSavegameErrorText(SavegameErrorType err)
     case kSvgErr_NoError: return "No error.";
     case kSvgErr_FileOpenFailed: return "File not found or could not be opened.";
     case kSvgErr_SignatureFailed: return "Not an AGS saved game or unsupported format.";
+    case kSvgErr_OtherEngineFormat:
+        return "Saved by another engine or by an earlier version of this one, which this engine does not load.";
     case kSvgErr_FormatVersionNotSupported: return "Save format version not supported.";
     case kSvgErr_IncompatibleEngine: return "Save was written by incompatible engine, or file is corrupted.";
     case kSvgErr_GameGuidMismatch: return "Game GUID does not match, saved by a different game.";
@@ -358,12 +360,13 @@ HSaveError OpenSavegameBase(const String &filename, SavegameSource *src, Savegam
     if (!in.get())
         return new SavegameError(kSvgErr_FileOpenFailed, "Requested filename: %s.", filename.GetCStr());
 
-    // Check saved game signature
+    // Check saved game signature: a file with upstream's signature is refused with an error of its own, read no
+    // further, for a restore, a prescan and a save list's description alike
     bool is_upstream = false;
-    if (!CheckSaveSignature(in.get(), is_upstream) || is_upstream)
-    {
+    if (!CheckSaveSignature(in.get(), is_upstream))
         return new SavegameError(kSvgErr_SignatureFailed);
-    }
+    if (is_upstream)
+        return new SavegameError(kSvgErr_OtherEngineFormat);
 
     SaveDataFormat format;
     SavegameDescription temp_desc;
