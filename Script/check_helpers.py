@@ -61,7 +61,8 @@ FUNCTION = re.compile(r'^(?: {4}|\t)?(?:(?:static|inline|constexpr|extern)\s+)*'
 CALLED = re.compile(r'\b([A-Za-z_]\w*)\s*\(')
 NOT_FUNCTIONS = {'if', 'for', 'while', 'switch', 'return', 'sizeof', 'defined', 'catch', 'operator', 'main', 'else',
                  'do', 'new', 'delete', 'throw', 'case', 'using', 'typedef', 'template', 'namespace', 'decltype',
-                 'alignof', 'static_cast', 'const_cast', 'reinterpret_cast', 'dynamic_cast', 'static_assert'}
+                 'alignof', 'static_cast', 'const_cast', 'reinterpret_cast', 'dynamic_cast', 'static_assert',
+                 'constexpr'}  # "if constexpr (" inside a function template of a namespace
 WORD = re.compile(r'[A-Z]?[a-z]+\d*|[A-Z]+\d*(?![a-z])|\d+')
 # The words that name an operation on text or bytes of any kind, whatever the program is about: a
 # new function with one of them in its name is compared with the shared functions that have it too.
