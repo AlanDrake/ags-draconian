@@ -19,7 +19,6 @@
 #include "game/customproperties.h"
 #include "game/game_context.h"
 #include "game/game_version.h"
-#include "game/save/savegame_components.h"
 #include "script/dynobj/dynobj_manager.h"
 #include "util/common.h"
 #include "util/field_table.h"
@@ -158,94 +157,6 @@ void RoomWalkBehind::RebindDefinition(const RoomWalkBehindDef &def)
     const int32_t baseline = Baseline; // kept
     RoomWalkBehindDef::operator=(def);
     Baseline = baseline;
-}
-
-
-void RoomState::ReadFromSavegame(Stream *in, RoomStatSvgVersion cmp_ver)
-{
-    // the script data and the custom properties' values are read into empty lists; a list of entities that the save
-    // holds fewer of keeps its others' values, but for those
-    ScriptData.clear();
-    PropertyOverrides.clear();
-    for (RoomHotspot &hotspot : Hotspots)
-        hotspot.PropertyOverrides.clear();
-    for (RoomRegion &region : Regions)
-        region.PropertyOverrides.clear();
-    for (RoomWalkableArea &area : WalkAreas)
-        area.PropertyOverrides.clear();
-
-    IsVisited = in->ReadInt8() != 0;
-    const uint32_t object_count = static_cast<uint32_t>(in->ReadInt32());
-
-    const int num_hotspots = in->ReadInt32();
-    const int num_regions = in->ReadInt32();
-    const int num_walkareas = in->ReadInt32();
-    const int num_walkbehinds = in->ReadInt32();
-
-    Objects.resize(object_count);
-    for (uint32_t i = 0; i < object_count; ++i)
-    {
-        Objects[i].ReadFromSavegame(in, cmp_ver);
-        Objects[i].ID = static_cast<int>(i); // not saved: the object's index
-        Objects[i].PropertyOverrides.clear();
-        Properties::ReadValues(Objects[i].PropertyOverrides, in);
-    }
-    // Of the hotspots, regions, walk-behinds and walkable areas only the fields a room state keeps between visits;
-    // the room's definition gives the others when the room is loaded (BindRoomState)
-    for (int i = 0; i < num_hotspots; ++i)
-    {
-        Hotspots[i].IsEnabled = in->ReadInt8() != 0;
-        Hotspots[i].Name = StrUtil::ReadString(in);
-        Properties::ReadValues(Hotspots[i].PropertyOverrides, in);
-    }
-    for (int i = 0; i < num_regions; ++i)
-    {
-        Regions[i].IsEnabled = in->ReadInt8();
-    }
-    for (int i = 0; i < num_walkbehinds; ++i)
-    {
-        WalkBehinds[i].Baseline = static_cast<int16_t>(in->ReadInt32()); // 16 bits, as before
-    }
-    for (int i = 0; i < num_walkareas; ++i)
-    {
-        // reserve 3 int32 for existing older WA properties:
-        // enabled (or rather flags?), scaling min & max, anything else?
-        in->ReadInt32();
-        in->ReadInt32();
-        in->ReadInt32();
-        WalkAreas[i].FaceDirectionRatio = in->ReadFloat32();
-    }
-
-    Properties::ReadValues(PropertyOverrides, in);
-
-    const uint32_t script_data_size = static_cast<uint32_t>(in->ReadInt32());
-    if (script_data_size)
-    {
-        ScriptData.resize(script_data_size);
-        in->Read(ScriptData.data(), script_data_size);
-    }
-
-    in->ReadInt32(); // the content format: the version of the engine's state format, which nothing reads
-    in->ReadInt32(); // reserved
-    in->ReadInt32();
-    in->ReadInt32();
-
-    FaceDirectionRatio = in->ReadFloat32();
-    BgShaderID = in->ReadInt32(); // used since kRoomStatSvgVersion_40018
-    BgShaderHandle = in->ReadInt32();
-    in->ReadInt32(); // reserved
-
-    if (cmp_ver >= kRoomStatSvgVersion_40008)
-    {
-        for (int i = 0; i < num_regions; ++i)
-        {
-            Properties::ReadValues(Regions[i].PropertyOverrides, in);
-        }
-        for (int i = 0; i < num_walkareas; ++i)
-        {
-            Properties::ReadValues(WalkAreas[i].PropertyOverrides, in);
-        }
-    }
 }
 
 RoomState *GetRoomState(int room)

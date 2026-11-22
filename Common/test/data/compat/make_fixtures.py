@@ -6,15 +6,15 @@
 
 Steps: unpack the release's own Sierra-style template, give its room a flat background (the
 fixture stays small) and add fixture.asc to the global script, build it headless with the release's
-editor (`AGSEditor.exe /compile`), then run the release's engine once: the script sets known state,
-saves to slot 1 and quits. The game package and the save go to <version>/ next to this script.
-The tests run the game with the fork's engine: the script restores the save and checks the state.
-Windows only (the releases are Windows programs).
+editor (`AGSEditor.exe /compile`). The game package goes to <version>/ next to this script.
+The tests (compat_game_<version>, Engine/CMakeLists.txt) run the game twice with the fork's engine:
+with slot 1 empty the script sets known state, saves to slot 1 and quits; then it restores the save
+and checks the state. Windows only (the releases are Windows programs).
 
-draconian-old-format/agssave.001: the fork's engine of e22f606f3 (the last old save format) ran 4.0.0.30/game.ags once,
-with an empty save directory as --user-data-dir, an absolute path: a relative one is resolved against the game's directory.
-A save of an earlier revision of the fork's own format is made the same way by the engine of that revision and is not
-kept here: it goes to the git-ignored .compare/save-revisions/<name>/agssave.001, where Engine/CMakeLists.txt finds it.
+A save of an earlier revision of the fork's own format is made by the engine of that revision, which runs 4.0.0.30/game.ags
+once with an empty save directory as --user-data-dir, an absolute path (a relative one is resolved against the game's
+directory). It is not kept here: it goes to the git-ignored .compare/save-revisions/<name>/agssave.001, where
+Engine/CMakeLists.txt finds it.
 """
 import argparse
 import os
@@ -64,11 +64,8 @@ def main():
 
     work = args.keep or tempfile.mkdtemp(prefix="ags-compat-")
     proj = os.path.join(work, "project")
-    saves = os.path.join(work, "saves")
     shutil.rmtree(proj, ignore_errors=True)
-    shutil.rmtree(saves, ignore_errors=True)
     os.makedirs(proj)
-    os.makedirs(saves)
 
     template = os.path.join(args.ags_dir, "Templates", "Sierra-style.agt")
     subprocess.run([args.agspak, "-e", template, proj], check=True, stdout=subprocess.DEVNULL)
@@ -84,19 +81,10 @@ def main():
         sys.exit("the editor did not build the game")
     game = os.path.join(data, pkgs[0])
 
-    engine = os.path.join(args.ags_dir, "acwin.exe")
-    subprocess.run([engine, "--windowed", "--gfxdriver", "Software", "--no-message-box", "--nosound",
-                    "--user-data-dir", saves, game], timeout=120, check=False,
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    save = os.path.join(saves, "agssave.001")
-    if not os.path.isfile(save):
-        sys.exit("the engine did not write the save")
-
     out = os.path.join(HERE, args.version)
     os.makedirs(out, exist_ok=True)
     shutil.copyfile(game, os.path.join(out, "game.ags"))
-    shutil.copyfile(save, os.path.join(out, "agssave.001"))
-    print(f"wrote {out}: game.ags {os.path.getsize(game)} bytes, agssave.001 {os.path.getsize(save)} bytes")
+    print(f"wrote {out}: game.ags {os.path.getsize(game)} bytes")
     if not args.keep:
         shutil.rmtree(work, ignore_errors=True)
 

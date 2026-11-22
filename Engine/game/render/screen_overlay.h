@@ -45,7 +45,6 @@ namespace AGS
 namespace Common
 {
 class Bitmap;
-class Stream;
 class GraphicSpace;
 template <typename T>
 struct FieldTable;
@@ -74,22 +73,6 @@ enum OverlayFlags
     kOver_HasLightLevel = 0x0040,
     kOver_Visible = 0x0100,
     kOver_AutoSize = 0x0200 // autoresize whenever the graphic changes
-};
-
-// Before 4.0: 1 (3.5.0.28) offset x,y; 2 (3.6.0.8) z, transparency; 3 (3.6.0.25) merged options into flags;
-// 4 (3.6.1.8) don't save owned sprites (use dynamic sprites); 3060303 visible flag must be on by default;
-// 3060304 text property
-enum OverlaySvgVersion
-{
-    kOverSvgVersion_400 = 4000000,   // blend mode, etc
-    kOverSvgVersion_40005 = 4000005, // no magic values stored in x,y
-    kOverSvgVersion_40018 = 4000018, // shaders
-    kOverSvgVersion_40024 = 4000024, // sync with 3.6.3.3 (visible flag on by default)
-    kOverSvgVersion_40026 = 4000026, // sync with 3.6.3.4 (text property)
-    kOverSvgVersion_40028 = 4000028, // autosize flag, scale field is valid
-    kOverSvgVersion_40029 = 4000029, // rotation pivot
-    kOverSvgVersion_40034 = 4000034, // opacity instead of transparency, full tint and light ranges
-    kOverSvgVersion_Current = kOverSvgVersion_40034
 };
 
 // What an overlay is: its place, its graphic and how it is drawn, its timeout and its script object. ScreenOverlay
@@ -292,9 +275,6 @@ public:
     // Marks that the overlay's image has changed and the texture has to be updated
     void MarkImageChanged();
 
-    // Reads an overlay in the legacy save format (the "Overlays" component)
-    void ReadFromSavegame(AGS::Common::Stream *in, int32_t cmp_ver);
-
 private:
     // Computes the values derived from the state (ScaledSize), as a restored overlay has them
     void UpdateDerivedValues();
@@ -318,11 +298,6 @@ private:
 enum AnimatedOverlayFlags
 {
     kAnimOver_PauseWithGame = 0x0001
-};
-
-enum AnimOverlaySvgVersion
-{
-    kAnimOverSvgVersion_40024 = 4000024, // initial
 };
 
 class Game;
@@ -369,7 +344,4 @@ public:
     void Begin(int view, int loop, int frame, const ViewAnimateParams &params);
     bool UpdateOnce(Game &game);
     void Reset();
-
-    // Reads an animation in the legacy save format (the "AnimatedOverlays" component)
-    void ReadFromSavegame(AGS::Common::Stream *in, int cmp_ver);
 };

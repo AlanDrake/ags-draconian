@@ -40,11 +40,6 @@
 #define OBJF_ENABLED        0x0100
 #define OBJF_VISIBLE        0x0200
 
-// Legacy animation flow constants, required only for unserializing old saves
-#define LEGACY_ANIM_ONCE      0
-#define LEGACY_ANIM_REPEAT    1
-#define LEGACY_ANIM_ONCERESET 2
-
 // A value of a font property that tells that the property is not set;
 // this is handled on a per-case basis by the engine, replacing by
 // the default value (depends on a situation). If nothing else, has the

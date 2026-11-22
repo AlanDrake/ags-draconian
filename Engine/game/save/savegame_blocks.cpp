@@ -55,9 +55,8 @@
 // list block that writes no object writes an empty schema in the place of its schema (kEmptySchemaWithoutObjects).
 //
 // The blocks of bytes (the dynamic sprites and surfaces, the scripts' data, the managed pool, the RTTI, the plugins'
-// data, and the "GUI" block, which is not records yet) hold what their writers below write: the layout of the legacy
-// component of the same name at its last version, which their readers are given (BlockHandler). The legacy reader reads
-// those components with the same readers (SavegameBlocks::FindByteBlock). This engine reads saves of
+// data, and the "GUI" block, which is not records yet) hold what their writers below write: the layout of upstream's
+// save component of the same name at its last version, which their readers read. This engine reads saves of
 // kSaveRev_LowestSupported on, in which every other block holds records.
 //
 // The blocks of records read from memory: their data is read, inflated if it is deflated, into a buffer of the size
@@ -140,7 +139,7 @@ namespace Engine
 
 //-----------------------------------------------------------------------------
 //
-// What the blocks and the legacy components share (savegame_internal.h)
+// The framing and the content checks (savegame_internal.h)
 //
 //-----------------------------------------------------------------------------
 
@@ -674,16 +673,6 @@ void ReadListObjects(RecordInput &in, uint32_t saved_count, size_t game_count, R
 
 void NoFinish(size_t) {}
 
-// Whether the schema's type of that name has a field of that name
-bool SavedTypeHasField(const RecordSchema &schema, const char *type_name, const char *field_name)
-{
-    const RecordType *type = schema.Find(type_name);
-    if (!type)
-        return false;
-    return std::any_of(type->Fields.begin(), type->Fields.end(),
-                       [field_name](const RecordType::Field &field) { return field.Name == field_name; });
-}
-
 // Adds T's record type to a schema: the form of a block's list of the structs it stores
 template <typename T>
 const void *Describe(RecordSchema &schema)
@@ -873,9 +862,9 @@ SavedGameValues TakeGameValues(const Game &game)
     return values;
 }
 
-// Gives the game the values as the legacy reader gives them (ReadGameState): the options that a script may set (the
-// others describe the game file, and the engine reads them as the game has them); the game speed, the loop counter and
-// the cursor only to r_data, which the restored game is given when it is entered (EnterRestoredGame)
+// Gives the game the saved values: the options that a script may set (the others describe the game file, and the
+// engine reads them as the game has them); the game speed, the loop counter and the cursor only to r_data, which the
+// restored game is given when it is entered (EnterRestoredGame)
 void ApplyGameValues(const SavedGameValues &values, Game &game, RestoredData &r_data)
 {
     const auto restricted_opts = GameDef::GetRestrictedOptions();
@@ -1015,8 +1004,6 @@ HSaveError ReadGameStateBlock(Stream *in, SaveRevision /*revision*/, const Prese
     if (!rec.Ok())
         return RecordError(rec);
     ApplyGameValues(values, game, r_data);
-    r_data.HasLoopCounter = SavedTypeHasField(schema, SavedGameValues::Fields().Name, "LoopCounter");
-    r_data.HasOptions = SavedTypeHasField(schema, SavedGameValues::Fields().Name, "Options");
     ApplyRoomValues(room_values, room);
 
     // The camera and viewport objects are made here, as the managed pool's reader needs them; their state is applied
@@ -1116,7 +1103,7 @@ HSaveError ReadAudioTypesAndCounts(RecordInput &rec, uint32_t type_count, bool p
         rec, type_count, prescan ? size_t(0) : game.AudioClipTypes.size(), [&](size_t i, const RecordType &type)
         { return AudioTypeRecords::Read(game.AudioClipTypes[i], rec, type); }, &NoFinish);
     // The default volumes: one per audio type of the game. A record replaces the whole list; the game keeps its length
-    // and takes the saved volumes of the types that both have, as the legacy reader did.
+    // and takes the saved volumes of the types that both have.
     std::vector<int> volumes = game.Play.DefaultAudioTypeVolumes;
     ReadRecordSet(rec, [&](const RecordType &type)
                   { return (!prescan && ReadIfType(game.Play, rec, type)) || ReadIfType(counts, rec, type); });
@@ -1317,8 +1304,8 @@ void WriteCharactersBlock(const RecordSchema &schema, Stream *out, const WriteCo
     WriteListObjects(rec, written, [&](size_t i) { CharacterRecords::WriteSet(game.Characters[i], schema, rec); });
 }
 
-// What a restored character needs besides its fields, as the legacy reader does it (Character::ReadFromSavegame): the
-// fields derived from the view lock computed again, and no more inventory than the engine keeps, which no row says. A
+// What a restored character needs besides its fields: the fields derived from the view lock computed again, and no more
+// inventory than the engine keeps, which no row says. A
 // character that the save does not hold has both from the start (StartGameValues: UpdateEffectiveValues, and the
 // inventory list of FillInventoryLists, which stops at MAX_CHAR_INVENTORY).
 void FinishRestoredCharacter(Character &ch)
@@ -1441,7 +1428,7 @@ void WriteDialogsBlock(const RecordSchema &schema, Stream *out, const WriteConte
 
 // Gives the options of a restored dialog that the save holds and whose text no script changed (no DFLG_TEXTSET) their
 // definition's text: the save holds none for them (WriteDialogsBlock). An option that the definition does not have
-// gets an empty text, as from the legacy reader. A dialog that the save does not hold has the definition's texts from
+// gets an empty text. A dialog that the save does not hold has the definition's texts from
 // the start (StartFromDefinitions).
 void GiveDefinitionTexts(Dialog &dialog, const DialogDef *def, size_t saved_options)
 {
@@ -1675,8 +1662,8 @@ void WriteOverlaysBlock(const RecordSchema &schema, Stream *out, const WriteCont
     }
 }
 
-// Builds the overlays' list as the legacy reader does (ReadOverlays): each overlay at its ID, with the slots between
-// them free; an overlay with an ID below 0 is left out
+// Builds the overlays' list: each overlay at its ID, with the slots between them free; an overlay with an ID below 0 is
+// left out
 HSaveError ReadOverlaysBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
                              RestoredData & /*r_data*/)
 {
@@ -1727,8 +1714,7 @@ void WriteAnimatedOverlaysBlock(const RecordSchema &schema, Stream *out, const W
     }
 }
 
-// Adds each animation as the legacy reader does (ReadAnimOverlays, AddAnimatedOverlay); one of an overlay ID below 0 is
-// left out
+// Adds each animation (AddAnimatedOverlay); one of an overlay ID below 0 is left out
 HSaveError ReadAnimatedOverlaysBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
                                      RestoredData & /*r_data*/)
 {
@@ -1758,9 +1744,8 @@ void WriteRoomState(const RoomState &state, const RecordSchema &schema, RecordOu
     WriteSetRecord(state, schema, rec);
 }
 
-// What a restored room object needs besides its fields, as the legacy reader does it (RoomObject::ReadFromSavegame):
-// its ID, which is its index until the room's load gives the definition's; the sprite's size, derived from the saved
-// one; the graphic space computed from them
+// What a restored room object needs besides its fields: its ID, which is its index until the room's load gives the
+// definition's; the sprite's size, derived from the saved one; the graphic space computed from them
 void FinishRestoredRoomObject(RoomObject &obj, size_t index)
 {
     obj.ID = static_cast<int>(index);
@@ -1771,8 +1756,8 @@ void FinishRestoredRoomObject(RoomObject &obj, size_t index)
 
 // Reads a room state that WriteRoomState wrote into a new state: the object list is made of the saved length before
 // the record is read, as a list of records keeps its length when it is read, and no longer than a room has (the room
-// file's limit); the entities take the saved script names (a names record sets r_data.HasRoomNames)
-void ReadRoomState(RecordInput &rec, RoomState &state, RestoredData &r_data)
+// file's limit); the entities take the saved script names
+void ReadRoomState(RecordInput &rec, RoomState &state)
 {
     state = RoomState();
     const uint64_t object_count = rec.ReadCount();
@@ -1783,26 +1768,13 @@ void ReadRoomState(RecordInput &rec, RoomState &state, RestoredData &r_data)
         return;
     state.Objects.resize(static_cast<size_t>(object_count));
     SavedRoomNames names;
-    bool has_names = false;
     ReadRecordSet(rec,
-                  [&](const RecordType &type)
-                  {
-                      if (ReadIfType(names, rec, type))
-                      {
-                          has_names = true;
-                          return true;
-                      }
-                      return ReadIfType(state, rec, type);
-                  });
+                  [&](const RecordType &type) { return ReadIfType(names, rec, type) || ReadIfType(state, rec, type); });
     if (!rec.Ok())
         return;
     for (size_t i = 0; i < state.Objects.size(); ++i)
         FinishRestoredRoomObject(state.Objects[i], i);
-    if (has_names)
-    {
-        GiveRoomNames(names, state);
-        r_data.HasRoomNames = true;
-    }
+    GiveRoomNames(names, state);
 }
 
 const DescribeFn kRoomStatesTypes[] = {&Describe<SavedRoomNames>, &Describe<RoomState>};
@@ -1827,10 +1799,9 @@ void WriteRoomStatesBlock(const RecordSchema &schema, Stream *out, const WriteCo
     }
 }
 
-// Each state goes to its room number, as the legacy reader takes it (ReadRoomStates), and starts as a new state
-// whatever the game held for that room
+// Each state goes to its room number, and starts as a new state whatever the game held for that room
 HSaveError ReadRoomStatesBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
-                               RestoredData &r_data)
+                               RestoredData & /*r_data*/)
 {
     RecordSchema schema;
     if (!schema.Read(in))
@@ -1847,7 +1818,7 @@ HSaveError ReadRoomStatesBlock(Stream *in, SaveRevision /*revision*/, const Pres
                                      "Restore game error: incompatible room index (id: %lld, range: 0 - %d).",
                                      static_cast<long long>(id), MAX_ROOMS - 1);
         rec.EnterItem(static_cast<size_t>(id));
-        ReadRoomState(rec, *GetRoomState(static_cast<int>(id)), r_data);
+        ReadRoomState(rec, *GetRoomState(static_cast<int>(id)));
         rec.Leave();
     }
     return rec.Ok() ? HSaveError::None() : RecordError(rec);
@@ -1961,7 +1932,7 @@ void ReadChangedImages(RecordInput &rec, Stream *in, size_t max_count, GiveFn gi
     }
 }
 
-// Gives RestoredData what the legacy reader gives it (ReadThisRoom): the room number, the changed images, the regions'
+// Gives RestoredData the room number, the changed images, the regions'
 // and walkable areas' values; the temporary room's state goes to the room (Room::TempState), as a new state
 HSaveError ReadLoadedRoomBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
                                RestoredData &r_data)
@@ -2005,7 +1976,7 @@ HSaveError ReadLoadedRoomBlock(Stream *in, SaveRevision /*revision*/, const Pres
         r_data.RoomZoomLevels2[i] = static_cast<short>(areas.WalkAreaScalingNear[i]);
     }
     if (r_data.Room >= MAX_ROOMS)
-        ReadRoomState(rec, Room::Current().TempState, r_data);
+        ReadRoomState(rec, Room::Current().TempState);
     return rec.Ok() ? HSaveError::None() : RecordError(rec);
 }
 
@@ -2044,8 +2015,7 @@ void WriteMoveListsBlock(const RecordSchema &schema, Stream *out, const WriteCon
                      });
 }
 
-// Leaves the game's move lists as the legacy reader does for the same content (ReadMoveLists): the list of the saved
-// length, each list at its index (MoveState::kNoMoveList is no list's) and the others empty; then the empty slots
+// Leaves the game's move lists as the save has them: the list of the saved length, each list at its index (MoveState::kNoMoveList is no list's) and the others empty; then the empty slots
 // above kNoMoveList are the free ones that add_movelist takes again, in the order of their indices (restore_movelists)
 HSaveError ReadMoveListsBlock(Stream *in, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
                               RestoredData & /*r_data*/)
@@ -2111,7 +2081,7 @@ HSaveError WriteDynamicSpritesImpl(Stream *out, int match_flags)
         {
             out->WriteInt32(i);
             out->WriteInt32(game.SpriteInfos[i].Flags);
-            WriteBitmap(services.Sprites[i], out, false /* not compressed (expect component is compressed) */);
+            WriteBitmap(services.Sprites[i], out, false /* not compressed: the block is */);
         }
     }
     return HSaveError::None();
@@ -2131,7 +2101,7 @@ HSaveError ReadDynamicSpritesImpl(Stream *in, int match_flags)
         int flags = in->ReadInt32();
         if ((flags & match_flags) == match_flags)
         {
-            std::unique_ptr<Bitmap> image(ReadBitmap(in, false /* not compressed (expect component is compressed) */));
+            std::unique_ptr<Bitmap> image(ReadBitmap(in, false /* not compressed: the block is */));
             add_dynamic_sprite(id, std::move(image), flags);
         }
         else
@@ -2152,13 +2122,13 @@ HSaveError WriteObjectSprites(Stream *out)
     return WriteDynamicSpritesImpl(out, SPF_DYNAMICALLOC | SPF_OBJECTOWNED);
 }
 
-HSaveError ReadDynamicSprites(Stream *in, int32_t /*cmp_ver*/, soff_t /*cmp_size*/, const PreservedParams & /*pp*/,
+HSaveError ReadDynamicSprites(Stream *in, soff_t /*data_size*/, const PreservedParams & /*pp*/,
                               RestoredData & /*r_data*/)
 {
     return ReadDynamicSpritesImpl(in, SPF_DYNAMICALLOC);
 }
 
-HSaveError ReadObjectSprites(Stream *in, int32_t /*cmp_ver*/, soff_t /*cmp_size*/, const PreservedParams & /*pp*/,
+HSaveError ReadObjectSprites(Stream *in, soff_t /*data_size*/, const PreservedParams & /*pp*/,
                              RestoredData & /*r_data*/)
 {
     return ReadDynamicSpritesImpl(in, SPF_DYNAMICALLOC | SPF_OBJECTOWNED);
@@ -2177,15 +2147,13 @@ HSaveError WriteDynamicSurfaces(Stream *out)
         else
         {
             out->WriteInt8(1);
-            WriteBitmap(game.DynamicSurfaces[i].get(), out,
-                        false /* not compressed (expect component is compressed) */);
+            WriteBitmap(game.DynamicSurfaces[i].get(), out, false /* not compressed: the block is */);
         }
     }
     return HSaveError::None();
 }
 
-HSaveError ReadDynamicSurfaces(Stream *in, int32_t /*cmp_ver*/, soff_t cmp_size, const PreservedParams & /*pp*/,
-                               RestoredData &r_data)
+HSaveError ReadDynamicSurfaces(Stream *in, soff_t /*data_size*/, const PreservedParams & /*pp*/, RestoredData &r_data)
 {
     HSaveError err;
     if (!AssertCompatLimit(err, in->ReadInt32(), MAX_DYNAMIC_SURFACES, "Dynamic Surfaces"))
@@ -2197,8 +2165,7 @@ HSaveError ReadDynamicSurfaces(Stream *in, int32_t /*cmp_ver*/, soff_t cmp_size,
         if (in->ReadInt8() == 0)
             r_data.DynamicSurfaces[i] = nullptr;
         else
-            r_data.DynamicSurfaces[i].reset(
-                ReadBitmap(in, false /* not compressed (expect component is compressed) */));
+            r_data.DynamicSurfaces[i].reset(ReadBitmap(in, false /* not compressed: the block is */));
     }
     return err;
 }
@@ -2242,8 +2209,7 @@ HSaveError WriteScriptModules(Stream *out)
     return HSaveError::None();
 }
 
-HSaveError ReadScriptModules(Stream *in, int32_t cmp_ver, soff_t cmp_size, const PreservedParams &pp,
-                             RestoredData &r_data)
+HSaveError ReadScriptModules(Stream *in, soff_t /*data_size*/, const PreservedParams &pp, RestoredData &r_data)
 {
     HSaveError err;
     // read the global script data segment
@@ -2262,10 +2228,7 @@ HSaveError ReadScriptModules(Stream *in, int32_t cmp_ver, soff_t cmp_size, const
     r_data.DataCounts.ScriptModuleNames.resize(modules_read);
     for (size_t read_module_index = 0; read_module_index < modules_read; ++read_module_index)
     {
-        const String module_name =
-            (cmp_ver < kScriptModulesSvgVersion_36200)
-                ? (read_module_index < pp.ScriptModuleNames.size() ? pp.ScriptModuleNames[read_module_index] : "")
-                : StrUtil::ReadString(in);
+        const String module_name = StrUtil::ReadString(in);
         r_data.DataCounts.ScriptModuleNames[read_module_index] = module_name;
 
         data_len = in->ReadInt32();
@@ -2315,8 +2278,7 @@ HSaveError ReadScriptModules(Stream *in, int32_t cmp_ver, soff_t cmp_size, const
     return HSaveError::None();
 }
 
-HSaveError PrescanScriptModules(Stream *in, int32_t cmp_ver, soff_t /*cmp_size*/, const PreservedParams &pp,
-                                RestoredData &r_data)
+HSaveError PrescanScriptModules(Stream *in, soff_t /*data_size*/, const PreservedParams &pp, RestoredData &r_data)
 {
     HSaveError err;
     uint32_t data_len = in->ReadInt32();
@@ -2332,10 +2294,7 @@ HSaveError PrescanScriptModules(Stream *in, int32_t cmp_ver, soff_t /*cmp_size*/
     r_data.DataCounts.ScriptModuleNames.resize(modules_read);
     for (size_t read_module_index = 0; read_module_index < modules_read; ++read_module_index)
     {
-        const String module_name =
-            (cmp_ver < kScriptModulesSvgVersion_36200)
-                ? (read_module_index < pp.ScriptModuleNames.size() ? pp.ScriptModuleNames[read_module_index] : "")
-                : StrUtil::ReadString(in);
+        const String module_name = StrUtil::ReadString(in);
         r_data.DataCounts.ScriptModuleNames[read_module_index] = module_name;
 
         data_len = in->ReadInt32();
@@ -2387,8 +2346,7 @@ HSaveError WriteManagedPool(Stream *out)
     return HSaveError::None();
 }
 
-HSaveError ReadManagedPool(Stream *in, int32_t /*cmp_ver*/, soff_t cmp_size, const PreservedParams & /*pp*/,
-                           RestoredData &r_data)
+HSaveError ReadManagedPool(Stream *in, soff_t /*data_size*/, const PreservedParams & /*pp*/, RestoredData &r_data)
 {
     if (ccUnserializeAllObjects(in, &r_data.ManObjReader))
     {
@@ -2421,7 +2379,6 @@ HSaveError WriteRTTI(Stream *out)
         out->WriteInt32(type.parent_id);
         out->WriteInt32(type.flags);
         out->WriteInt32(type.size);
-        // kRTTISvgVer_400_22
         out->WriteInt32(type.base_id);
         out->WriteInt32(type.dim_num);
         // Managed ptrs offsets
@@ -2433,7 +2390,7 @@ HSaveError WriteRTTI(Stream *out)
     return HSaveError::None();
 }
 
-HSaveError ReadRTTI(Stream *in, int32_t cmp_ver, soff_t cmp_size, const PreservedParams & /*pp*/, RestoredData &r_data)
+HSaveError ReadRTTI(Stream *in, soff_t /*data_size*/, const PreservedParams & /*pp*/, RestoredData &r_data)
 {
     // Restore the minimal necessary RTTI data, enough to resolve types when restoring a save
     // Create a pseudo-RTTI with "generated" types, and fields only for managed pointers
@@ -2454,13 +2411,8 @@ HSaveError ReadRTTI(Stream *in, int32_t cmp_ver, soff_t cmp_size, const Preserve
         uint32_t parent_id = in->ReadInt32();
         uint32_t flags = in->ReadInt32();
         uint32_t size = in->ReadInt32();
-        uint32_t base_id = 0u;
-        uint32_t dim_num = 0u;
-        if (cmp_ver >= kRTTISvgVer_400_22)
-        {
-            base_id = in->ReadInt32();
-            dim_num = in->ReadInt32();
-        }
+        uint32_t base_id = in->ReadInt32();
+        uint32_t dim_num = in->ReadInt32();
         rtti_builder.AddType(buf, i, loc_id, base_id, parent_id, flags | RTTI::kType_Generated, size, dim_num);
         // Read managed ptrs offsets and generate pseudo-fields for these
         uint32_t num_offs = in->ReadInt32();
@@ -2480,19 +2432,18 @@ HSaveError WritePluginData(Stream *out)
     return WritePluginSaveData(out);
 }
 
-// Keeps the component's bytes for the plugins, which are given them when the restored game is entered (the save is read
+// Keeps the block's bytes for the plugins, which are given them when the restored game is entered (the save is read
 // into a game aside, which no plugin may see)
-HSaveError ReadPluginData(Stream *in, int32_t cmp_ver, soff_t cmp_size, const PreservedParams & /*pp*/,
-                          RestoredData &r_data)
+HSaveError ReadPluginData(Stream *in, soff_t data_size, const PreservedParams & /*pp*/, RestoredData &r_data)
 {
-    if (cmp_size < 0)
-        return new SavegameError(kSvgErr_InconsistentFormat, "Plugin data size: %jd.", static_cast<intmax_t>(cmp_size));
-    r_data.PluginData.resize(static_cast<size_t>(cmp_size));
+    if (data_size < 0)
+        return new SavegameError(kSvgErr_InconsistentFormat, "Plugin data size: %jd.",
+                                 static_cast<intmax_t>(data_size));
+    r_data.PluginData.resize(static_cast<size_t>(data_size));
     const size_t read = in->Read(r_data.PluginData.data(), r_data.PluginData.size());
     if (read != r_data.PluginData.size())
         return new SavegameError(kSvgErr_InconsistentFormat, "Plugin data: expected %zu bytes, read %zu.",
                                  r_data.PluginData.size(), read);
-    r_data.PluginDataVersion = cmp_ver;
     r_data.HasPluginData = true;
     return HSaveError::None();
 }
@@ -2633,8 +2584,8 @@ void MoveGUIControlArray(const std::vector<TGUIControl> &src_arr, std::vector<TG
 }
 
 template <typename TGUIControl, GUIControlType control_type>
-bool ReadGUIControlArray(std::vector<TGUIControl> &obj_arr, Stream *in, GuiSvgVersion svg_ver, HSaveError &err,
-                         const char *tag, const char *friendly_name, RestoredData &r_data,
+bool ReadGUIControlArray(std::vector<TGUIControl> &obj_arr, Stream *in, HSaveError &err, const char *tag,
+                         const char *friendly_name, RestoredData &r_data,
                          const std::vector<std::pair<uint32_t, uint32_t>> &ctrlidx_per_gui_old,
                          const std::vector<std::pair<uint32_t, uint32_t>> &ctrlidx_per_gui_new)
 {
@@ -2658,19 +2609,19 @@ bool ReadGUIControlArray(std::vector<TGUIControl> &obj_arr, Stream *in, GuiSvgVe
     // Read actual saved GUI control data
     for (uint32_t i = 0; i < guiobj_read_count; ++i)
     {
-        guiobj_read[i].ReadFromSavegame(in, svg_ver);
-        if (svg_ver >= kGuiSvgVersion_40008)
-            Properties::ReadValues(game.Play.GuiControlProperties[control_type][i], in);
+        guiobj_read[i].ReadFromSavegame(in, kGuiSvgVersion_Current);
+        Properties::ReadValues(game.Play.GuiControlProperties[control_type][i], in);
     }
     MoveGUIControlArray<TGUIControl>(guiobj_read, obj_arr, ctrlidx_per_gui_old, ctrlidx_per_gui_new);
     return true;
 }
 
-HSaveError ReadGUI(Stream *in, int32_t cmp_ver, soff_t cmp_size, const PreservedParams & /*pp*/, RestoredData &r_data)
+// The GUIs and their controls are read by their classes (Common/gui) at the layout that their writers write
+// (kGuiSvgVersion_Current)
+HSaveError ReadGUI(Stream *in, soff_t /*data_size*/, const PreservedParams & /*pp*/, RestoredData &r_data)
 {
     Game &game = Game::Current();
     HSaveError err;
-    const GuiSvgVersion svg_ver = (GuiSvgVersion)cmp_ver;
     // GUI state
     if (!AssertFormatTagStrict(in, err, "GUIs"))
         return err;
@@ -2680,9 +2631,8 @@ HSaveError ReadGUI(Stream *in, int32_t cmp_ver, soff_t cmp_size, const Preserved
     std::vector<std::vector<GUIMain::ControlRef>> guictrl_refs_old(guis_read);
     for (uint32_t i = 0; i < guis_read; ++i)
     {
-        game.Guis[i].ReadFromSavegame(in, svg_ver, guictrl_refs_old[i]);
-        if (svg_ver >= kGuiSvgVersion_40008)
-            Properties::ReadValues(game.Play.GuiProperties[i], in);
+        game.Guis[i].ReadFromSavegame(in, kGuiSvgVersion_Current, guictrl_refs_old[i]);
+        Properties::ReadValues(game.Play.GuiProperties[i], in);
     }
 
     r_data.DataCounts.GUIControls.resize(guis_read);
@@ -2698,32 +2648,30 @@ HSaveError ReadGUI(Stream *in, int32_t cmp_ver, soff_t cmp_size, const Preserved
     BuildGUIControlRangeReference(guictrl_refs_new, ctrlidx_per_gui_new);
     BuildGUIControlRangeReference(guictrl_refs_old, ctrlidx_per_gui_old);
 
-    if (!ReadGUIControlArray<GUIButton, kGUIButton>(game.GuiButtons, in, svg_ver, err, "GUIButtons", "GUI Buttons",
-                                                    r_data, ctrlidx_per_gui_old[kGUIButton],
-                                                    ctrlidx_per_gui_new[kGUIButton]))
+    if (!ReadGUIControlArray<GUIButton, kGUIButton>(game.GuiButtons, in, err, "GUIButtons", "GUI Buttons", r_data,
+                                                    ctrlidx_per_gui_old[kGUIButton], ctrlidx_per_gui_new[kGUIButton]))
         return err;
 
-    if (!ReadGUIControlArray<GUILabel, kGUILabel>(game.GuiLabels, in, svg_ver, err, "GUILabels", "GUI Labels", r_data,
+    if (!ReadGUIControlArray<GUILabel, kGUILabel>(game.GuiLabels, in, err, "GUILabels", "GUI Labels", r_data,
                                                   ctrlidx_per_gui_old[kGUILabel], ctrlidx_per_gui_new[kGUILabel]))
         return err;
 
-    if (!ReadGUIControlArray<GUIInvWindow, kGUIInvWindow>(game.GuiInvWindows, in, svg_ver, err, "GUIInvWindows",
+    if (!ReadGUIControlArray<GUIInvWindow, kGUIInvWindow>(game.GuiInvWindows, in, err, "GUIInvWindows",
                                                           "GUI InvWindows", r_data, ctrlidx_per_gui_old[kGUIInvWindow],
                                                           ctrlidx_per_gui_new[kGUIInvWindow]))
         return err;
 
-    if (!ReadGUIControlArray<GUISlider, kGUISlider>(game.GuiSliders, in, svg_ver, err, "GUISliders", "GUI Sliders",
-                                                    r_data, ctrlidx_per_gui_old[kGUISlider],
-                                                    ctrlidx_per_gui_new[kGUISlider]))
+    if (!ReadGUIControlArray<GUISlider, kGUISlider>(game.GuiSliders, in, err, "GUISliders", "GUI Sliders", r_data,
+                                                    ctrlidx_per_gui_old[kGUISlider], ctrlidx_per_gui_new[kGUISlider]))
         return err;
 
-    if (!ReadGUIControlArray<GUITextBox, kGUITextBox>(game.GuiTextBoxes, in, svg_ver, err, "GUITextBoxes",
-                                                      "GUI TextBoxes", r_data, ctrlidx_per_gui_old[kGUITextBox],
+    if (!ReadGUIControlArray<GUITextBox, kGUITextBox>(game.GuiTextBoxes, in, err, "GUITextBoxes", "GUI TextBoxes",
+                                                      r_data, ctrlidx_per_gui_old[kGUITextBox],
                                                       ctrlidx_per_gui_new[kGUITextBox]))
         return err;
 
-    if (!ReadGUIControlArray<GUIListBox, kGUIListBox>(game.GuiListBoxes, in, svg_ver, err, "GUIListBoxes",
-                                                      "GUI ListBoxes", r_data, ctrlidx_per_gui_old[kGUIListBox],
+    if (!ReadGUIControlArray<GUIListBox, kGUIListBox>(game.GuiListBoxes, in, err, "GUIListBoxes", "GUI ListBoxes",
+                                                      r_data, ctrlidx_per_gui_old[kGUIListBox],
                                                       ctrlidx_per_gui_new[kGUIListBox]))
         return err;
 
@@ -2734,14 +2682,13 @@ HSaveError ReadGUI(Stream *in, int32_t cmp_ver, soff_t cmp_size, const Preserved
     for (int i = 0; i < anim_count; ++i)
     {
         AnimatingGUIButton anim_button;
-        anim_button.ReadFromSavegame(in, cmp_ver);
+        anim_button.ReadFromSavegame(in);
         AddButtonAnimation(anim_button);
     }
     return err;
 }
 
-HSaveError PrescanGUI(Stream *in, int32_t cmp_ver, soff_t /*cmp_size*/, const PreservedParams & /*pp*/,
-                      RestoredData &r_data)
+HSaveError PrescanGUI(Stream *in, soff_t /*data_size*/, const PreservedParams & /*pp*/, RestoredData &r_data)
 {
     Game &game = Game::Current();
     HSaveError err;
@@ -2754,14 +2701,12 @@ HSaveError PrescanGUI(Stream *in, int32_t cmp_ver, soff_t /*cmp_size*/, const Pr
 
     r_data.DataCounts.GUIControls.resize(guis_read);
 
-    const GuiSvgVersion svg_ver = (GuiSvgVersion)cmp_ver;
     std::vector<std::vector<GUIMain::ControlRef>> guictrl_refs_old(guis_read);
     String assert_buf;
     for (uint32_t i = 0; i < guis_read; ++i)
     {
-        GUIMain::SkipSavestate(in, svg_ver, &guictrl_refs_old[i]);
-        if (svg_ver >= kGuiSvgVersion_40008)
-            Properties::SkipValues(in);
+        GUIMain::SkipSavestate(in, kGuiSvgVersion_Current, &guictrl_refs_old[i]);
+        Properties::SkipValues(in);
 
         assert_buf.Format("GUI %u Controls", i);
         if (i < game.Guis.size() &&
@@ -2798,6 +2743,9 @@ HSaveError PrescanGUI(Stream *in, int32_t cmp_ver, soff_t /*cmp_size*/, const Pr
 //-----------------------------------------------------------------------------
 
 using BlockReadFn = HSaveError (*)(Stream *in, SaveRevision revision, const PreservedParams &pp, RestoredData &r_data);
+// The reader of a block of bytes: the data of data_size bytes (as ReadFramedData gives it), read into the current game
+// and r_data
+using ByteBlockReadFn = HSaveError (*)(Stream *in, soff_t data_size, const PreservedParams &pp, RestoredData &r_data);
 
 // A block of the save: a block of records, which has record types and the functions that write and read them, or a
 // block of bytes, which has none and the functions that write and read its bytes
@@ -2817,16 +2765,15 @@ struct BlockHandler
     BlockReadFn Read;
     BlockReadFn Prescan;
     // A block of bytes: its writer; its reader and prescan (null for a block that a prescan reads past), given the data
-    // as ReadFramedData gives it, and BytesVersion, the version of the layout that the writer writes
+    // as ReadFramedData gives it
     HSaveError (*WriteBytes)(Stream *out) = nullptr;
     ByteBlockReadFn ReadBytes = nullptr;
     ByteBlockReadFn PrescanBytes = nullptr;
-    int32_t BytesVersion = 0;
 };
 
 // The blocks, in the order a save holds them, which their readers depend on: the managed objects after the entities
 // they point to, the scripts' data before them, the move lists after the characters and the room. The names, the order
-// and the selection flags are the legacy components'.
+// and the selection flags are those of upstream's save components.
 const BlockHandler kBlocks[] = {
     {"Game Info", kSaveCmp_GameState, kGameInfoTypes, std::size(kGameInfoTypes), false, WriteGameInfoBlock,
      ReadGameInfoBlock, ReadGameInfoBlock},
@@ -2838,8 +2785,7 @@ const BlockHandler kBlocks[] = {
      ReadCharactersBlock, PrescanCharactersBlock},
     {"Dialogs", kSaveCmp_Dialogs, kDialogTypes.data(), kDialogTypes.size(), true, WriteDialogsBlock, ReadDialogsBlock,
      PrescanDialogsBlock},
-    {"GUI", kSaveCmp_GUI, nullptr, 0, false, nullptr, nullptr, nullptr, WriteGUI, ReadGUI, PrescanGUI,
-     kGuiSvgVersion_Current},
+    {"GUI", kSaveCmp_GUI, nullptr, 0, false, nullptr, nullptr, nullptr, WriteGUI, ReadGUI, PrescanGUI},
     {"Inventory Items", kSaveCmp_InvItems, kInventoryTypes.data(), kInventoryTypes.size(), true, WriteInventoryBlock,
      ReadInventoryBlock, PrescanInventoryBlock},
     {"Mouse Cursors", kSaveCmp_Cursors, kMouseCursorTypes.data(), kMouseCursorTypes.size(), true,
@@ -2847,19 +2793,19 @@ const BlockHandler kBlocks[] = {
     {"Views", kSaveCmp_Views, kViewTypes.data(), kViewTypes.size(), true, WriteViewsBlock, ReadViewsBlock,
      PrescanViewsBlock},
     {"Dynamic Sprites", kSaveCmp_DynamicSprites, nullptr, 0, false, nullptr, nullptr, nullptr, WriteDynamicSprites,
-     ReadDynamicSprites, nullptr, 0},
+     ReadDynamicSprites},
     // the alternate "Dynamic Sprites", which holds only the sprites that objects own, for a selection without them
     {"Dynamic Sprites", kSaveCmp_ObjectSprites, nullptr, 0, false, nullptr, nullptr, nullptr, WriteObjectSprites,
-     ReadObjectSprites, nullptr, 0},
+     ReadObjectSprites},
     {"Overlays", kSaveCmp_Overlays, kOverlayTypes, std::size(kOverlayTypes), false, WriteOverlaysBlock,
      ReadOverlaysBlock, nullptr},
     {"AnimatedOverlays", kSaveCmp_Overlays, kAnimatedOverlayTypes, std::size(kAnimatedOverlayTypes), false,
      WriteAnimatedOverlaysBlock, ReadAnimatedOverlaysBlock, nullptr},
     // shares its flag with "Dynamic Sprites"
     {"Dynamic Surfaces", kSaveCmp_DynamicSprites, nullptr, 0, false, nullptr, nullptr, nullptr, WriteDynamicSurfaces,
-     ReadDynamicSurfaces, nullptr, 0},
+     ReadDynamicSurfaces},
     {"Script Modules", kSaveCmp_Scripts, nullptr, 0, false, nullptr, nullptr, nullptr, WriteScriptModules,
-     ReadScriptModules, PrescanScriptModules, kScriptModulesSvgVersion_36200},
+     ReadScriptModules, PrescanScriptModules},
     {"Room States", kSaveCmp_Rooms, kRoomStatesTypes, std::size(kRoomStatesTypes), false, WriteRoomStatesBlock,
      ReadRoomStatesBlock, nullptr},
     {"Loaded Room State", kSaveCmp_ThisRoom, kLoadedRoomTypes, std::size(kLoadedRoomTypes), false, WriteLoadedRoomBlock,
@@ -2868,12 +2814,9 @@ const BlockHandler kBlocks[] = {
     {"Move Lists", static_cast<SaveCmpSelection>(kSaveCmp_Characters | kSaveCmp_ThisRoom), kMoveListTypes,
      std::size(kMoveListTypes), false, WriteMoveListsBlock, ReadMoveListsBlock, nullptr},
     // the managed objects and their types go along with the scripts
-    {"Managed Pool", kSaveCmp_Scripts, nullptr, 0, false, nullptr, nullptr, nullptr, WriteManagedPool, ReadManagedPool,
-     nullptr, kManagedPoolSvgVersion_400},
-    {"RTTI", kSaveCmp_Scripts, nullptr, 0, false, nullptr, nullptr, nullptr, WriteRTTI, ReadRTTI, nullptr,
-     kRTTISvgVer_400_22},
-    {"Plugin Data", kSaveCmp_Plugins, nullptr, 0, false, nullptr, nullptr, nullptr, WritePluginData, ReadPluginData,
-     nullptr, kPluginSvgVersion_36115},
+    {"Managed Pool", kSaveCmp_Scripts, nullptr, 0, false, nullptr, nullptr, nullptr, WriteManagedPool, ReadManagedPool},
+    {"RTTI", kSaveCmp_Scripts, nullptr, 0, false, nullptr, nullptr, nullptr, WriteRTTI, ReadRTTI},
+    {"Plugin Data", kSaveCmp_Plugins, nullptr, 0, false, nullptr, nullptr, nullptr, WritePluginData, ReadPluginData},
 };
 
 // The tag around the list of blocks
@@ -2985,7 +2928,7 @@ HSaveError ReadRecordsBlock(Stream *in, const BlockInfo &info, BlockReadFn read,
 }
 
 // Reads a block from its tag to its closing tag: a block of records from memory (ReadRecordsBlock), a block of bytes
-// from the stream by its reader or prescan at its BytesVersion, any other block (left out by the selection, or without
+// from the stream by its reader or prescan, any other block (left out by the selection, or without
 // a prescan) read past by its size
 HSaveError ReadBlock(Stream *in, SaveRevision revision, SaveCmpSelection select_cmp, const PreservedParams &pp,
                      RestoredData &r_data, BlockInfo &info)
@@ -3040,8 +2983,7 @@ HSaveError ReadBlock(Stream *in, SaveRevision revision, SaveCmpSelection select_
     {
         // a block of bytes reads from the save's stream, and a prescan reads past what its prescan leaves
         err = ReadFramedData(in, info.DataOffset, info.DataSize, info.UncompressedDataSize, deflated, prescan,
-                             [&](Stream *data, soff_t size)
-                             { return read_bytes(data, handler->BytesVersion, size, pp, r_data); });
+                             [&](Stream *data, soff_t size) { return read_bytes(data, size, pp, r_data); });
     }
     else
     {
@@ -3144,21 +3086,6 @@ std::vector<BlockSchema> DescribeBlocks()
             block.Parts[i].Table = handler.Types[i](block.Parts[i].Schema);
     }
     return blocks;
-}
-
-ByteBlockReader FindByteBlock(const String &name, SaveCmpSelection selection)
-{
-    ByteBlockReader reader;
-    for (const BlockHandler &handler : kBlocks)
-    {
-        if (handler.WriteBytes && handler.Selection == selection && name.Compare(handler.Name) == 0)
-        {
-            reader.Read = handler.ReadBytes;
-            reader.Prescan = handler.PrescanBytes;
-            break;
-        }
-    }
-    return reader;
 }
 
 } // namespace SavegameBlocks

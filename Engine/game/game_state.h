@@ -36,36 +36,12 @@ namespace AGS
 namespace Common
 {
 class Bitmap;
-class Stream;
 typedef std::shared_ptr<Bitmap> PBitmap;
 template <typename T>
 struct FieldTable;
 } // namespace Common
-namespace Engine
-{
-struct RestoredData;
-}
 } // namespace AGS
 struct ScriptOverlay;
-
-// The game state's save format (GameDef's saved fields and GameState)
-// Before 4.0: 0 to 3 (3.5.0 to 3.5.0.10), 4 (3.6.1.14), then 3060300, 3060302, 3060304, 3060313 (3.6.3).
-enum GameStateSvgVersion
-{
-    kGSSvgVersion_400 = 4000000,
-    kGSSvgVersion_400_03 = 4000003, // compat w 3.6.1.14 (game name of any length)
-    kGSSvgVersion_400_08 = 4000008, // palette component range 64->256
-    kGSSvgVersion_400_14 = 4000014, // 32-bit ARGB color properties
-    kGSSvgVersion_400_17 = 4000017, // compat w 3.6.3.0 (dialog options position, alignment, font)
-    kGSSvgVersion_400_18 = 4000018, // shaders
-    kGSSvgVersion_400_24 = 4000024, // sync with 3.6.3.2 (dialog options z-order)
-    kGSSvgVersion_400_26 = 4000026, // sync with 3.6.3.4 (script timers of any number)
-    kGSSvgVersion_400_27 = 4000027, // 32-bit inventory cursor hotspot colors
-    kGSSvgVersion_400_29 = 4000029, // rotation pivot
-    kGSSvgVersion_400_33 = 4000033, // sync with 3.6.3.13 (mouse input enabled, speech z-order)
-    kGSSvgVersion_400_34 = 4000034, // full ranges for ambient tint, light level and screen tint
-    kGSSvgVersion_Current = kGSSvgVersion_400_34
-};
 
 // A location reference, used to remember where the mouse cursor was.
 struct SceneLocationRef
@@ -121,18 +97,11 @@ private:
 // State" block (savegame_blocks.cpp), but DefaultAudioTypeVolumes, which the "Audio" block holds, and the custom
 // property vectors (GuiProperties, GuiControlProperties), which the "GUI" block holds. A restored game has a new game's
 // values of the others, or computes them again.
-// ReadFromSavegame reads the legacy save format, whose layout is not the order of the fields here and has gaps for
-// removed fields; it also holds the room's ScriptFinished, AnimBackgroundDelay, BgFrame, BgFrameLocked,
-// WalkableAreasOn, EnteredAtX, EnteredAtY and EnteredEdge (game/world/room_context.h), at the places their GameState
-// fields had, which it reads into the current Room, and the player's gamma, which it drops.
 struct GameState
 {
-    // TODO: this is left purely to load older save version, revise later
-    static const int LEGACY_GAMENAMELENGTH = 100;
+    // The number of the script's legacy global variables, whose place the script's "game" object keeps
+    // (script_game.cpp)
     static const int LEGACY_MAXGLOBALVARS = 50;
-    static const int LEGACY_MAXGSVALUES = 500;
-    static const int LEGACY_MAXGLOBALSTRINGS = 51;
-    static const int LEGACY_MAXSAVEGAMES = 50;
 
     int UsedMode = 0;                   // set by ProcessClick to last cursor mode used; script: game.used_mode
     int UserInterfaceDisabledCount = 0; // >0 while in cutscene/etc; script: game.disabled_user_interface
@@ -426,13 +395,4 @@ struct GameState
     // if the voice is not available; the first one also not in the text-only speech mode
     bool ShouldPlayVoiceSpeech() const;
     bool ShouldPlayVoiceSpeechNonBlocking() const;
-
-    //
-    // Serialization
-    //
-    // Reads the state from a save of the legacy format (see the GameStateSvgVersion checks), with the room's fields
-    // that the layout holds into Room::Current(). Skips the legacy fields that are no longer used. data_ver and r_data
-    // are not used.
-    void ReadFromSavegame(AGS::Common::Stream *in, GameDataVersion data_ver, GameStateSvgVersion svg_ver,
-                          AGS::Engine::RestoredData &r_data);
 };

@@ -244,28 +244,19 @@ struct RestoredData
     };
     std::vector<ViewportData> Viewports;
     std::vector<CameraData> Cameras;
-    // The game's loop counter (main/game_run.cpp), which the "Game State" component holds: given to the engine when the
+    // The game's loop counter (main/game_run.cpp), which the "Game State" block holds: given to the engine when the
     // restored game is entered, not while the save is read into a game aside
-    bool HasLoopCounter = false;
     uint32_t LoopCounter = 0u;
-    // The plugins' data, as the "Plugin Data" component holds it (WritePluginSaveData), and the component's version: kept
-    // by the reader and given to the plugins when the restored game is entered (ReadPluginSaveData), not while the save
-    // is read into a game aside
+    // The plugins' data, as the "Plugin Data" block holds it (WritePluginSaveData): kept by the reader and given to the
+    // plugins when the restored game is entered (ReadPluginSaveData), not while the save is read into a game aside
     bool HasPluginData = false;
-    int32_t PluginDataVersion = 0;
     std::vector<uint8_t> PluginData;
-    // Whether the save held the game's options, all of them (the "Game State" block of the revisions; a legacy save
-    // holds the first 40 and OPT_LIPSYNCTEXT): KeepAcrossRestore copies the running game's options that it lacks
-    bool HasOptions = false;
-    // Whether the save held the script names of the room states' entities (a names record of the "Room States" or the
-    // "Loaded Room State" block, since kSaveRev_RoomRecords): CheckRestoredRoomNames compares them with the room files'
-    bool HasRoomNames = false;
 
     RestoredData();
 };
 
 // The records of the blocks of savegame_blocks.cpp for what has no table of its own; their tables are in that file. The
-// writer fills each from the game and its classes, the reader applies it as the legacy reader applies the same values.
+// writer fills each from the game and its classes, the reader gives the values to the game or to RestoredData.
 
 // The "Game Info" block: the game's info map (GameDef::GameInfo), which a restore reads into
 // RestoredData::DataCounts.GameInfo for "validate_restored_save" and does not give the game
@@ -369,44 +360,18 @@ void GiveRoomNames(const SavedRoomNames &names, RoomState &state);
 HSaveError ScriptNameMismatch(const String &list, size_t index, const String &saved, const String &in_game);
 
 
-enum PluginSvgVersion
-{
-    kPluginSvgVersion_Initial = 0,
-    kPluginSvgVersion_36115 = 1,
-};
-
-// The layouts of the blocks of bytes (savegame_blocks.cpp; the same numbers as the legacy components of their names)
-enum ScriptModulesSvgVersion
-{
-    kScriptModulesSvgVersion_Initial = 0,
-    kScriptModulesSvgVersion_36200 = 3060200, // module names
-};
-
-enum RTTISaveVersion
-{
-    kRTTISvgVer_Initial = 4000000,
-    kRTTISvgVer_400_22 = 4000022,
-};
-
-// FIXME: ReadManagedPool does not pass the component version to ccUnserializeAllObjects
-enum ManagedPoolSavegameVersion
-{
-    kManagedPoolSvgVersion_400 = 4000000 // typeinfo for dynamic objects
-};
-
 Bitmap *ReadBitmap(Stream *in, bool compressed = false);
 void SkipBitmap(Stream *in, bool compressed = false);
 void WriteBitmap(const Bitmap *bmp, Stream *out, bool compressed = false);
 // Runs plugin events, requesting to read save data from the given stream.
 // NOTE: there's no error check in this function, because plugin API currently
 // does not let plugins report any errors when restoring their saved data.
-HSaveError ReadPluginSaveData(Stream *in, PluginSvgVersion svg_ver, soff_t max_size);
+HSaveError ReadPluginSaveData(Stream *in, soff_t max_size);
 // Runs plugin events, requesting to write save data into the given stream.
 HSaveError WritePluginSaveData(Stream *out);
 
-// What the two formats of the game data share, the blocks (savegame_blocks.cpp, which defines these) and the legacy
-// components (savegame_components.cpp): the tags around a list and its entries, the deflated data, the checks of the
-// saved content against the game.
+// The framing of the blocks and the checks of the saved content against the game (savegame_blocks.cpp, which defines
+// these): the tags around a list and its entries, the deflated data, the counts.
 //
 // Writes an opening ("<tag>") or a closing ("</tag>") tag
 void WriteFormatTag(Stream *out, const String &tag, bool open = true);
@@ -420,7 +385,7 @@ inline bool AssertFormatTagStrict(Stream *in, HSaveError &err, const String &tag
 {
     return AssertFormatTagStrict(in, err, tag, String(), open);
 }
-// Gives read the data of a block or a component, which begins at the stream's position (data_offset): data_size bytes,
+// Gives read the data of a block, which begins at the stream's position (data_offset): data_size bytes,
 // or, with deflated, data_size bytes of deflated data that inflate to uncompressed_size, which read is then given
 // through an inflating stream; read's second argument is the size of what it is given. With read_to_end the data that
 // read leaves is read past. Errors: read's own; kSvgErr_ComponentUncompressedSizeMismatch if the deflated data do not
@@ -447,34 +412,16 @@ bool AssertGameObjectContent2(HSaveError &err, const uint32_t new_val, const uin
                               const char *obj2_type, const uint32_t obj2_id, SaveRestoreResult &result,
                               uint32_t &record_count);
 
-// The reader of a block of bytes (savegame_blocks.cpp): the data at version, of data_size bytes (as ReadFramedData gives
-// it), read into the current game and r_data
-using ByteBlockReadFn = HSaveError (*)(Stream *in, int32_t version, soff_t data_size, const PreservedParams &pp,
-                                       RestoredData &r_data);
-// The reader and the prescan of a block of bytes (Prescan null for a block that a prescan reads past)
-struct ByteBlockReader
-{
-    ByteBlockReadFn Read = nullptr;
-    ByteBlockReadFn Prescan = nullptr;
-};
-namespace SavegameBlocks
-{
-// The reader and the prescan of the block of bytes of that name whose selection flags are these ("Dynamic Sprites" has
-// two); null functions if there is no such block. The legacy reader is its one user: a legacy component of that name
-// holds the same bytes (SavegameComponents::ReadAll).
-ByteBlockReader FindByteBlock(const String &name, SaveCmpSelection selection);
-} // namespace SavegameBlocks
-
-// Reads the game data of a save, which the stream holds at its position, by the reader of its format: the blocks
-// (SavegameBlocks::ReadAll) or the legacy components (SavegameComponents::ReadAll)
+// Reads the game data of a save, which the stream holds at its position: the blocks, at the save's revision
+// (SavegameBlocks::ReadAll)
 HSaveError ReadGameData(Stream *in, const SaveDataFormat &format, SaveCmpSelection select_cmp,
                         const PreservedParams &pp, RestoredData &r_data);
-// Prescans the game data of a save in the same way (SavegameBlocks::PrescanAll, SavegameComponents::PrescanAll)
+// Prescans the game data of a save in the same way (SavegameBlocks::PrescanAll)
 HSaveError PrescanGameData(Stream *in, const SaveDataFormat &format, SaveCmpSelection select_cmp,
                            const PreservedParams &pp, RestoredData &r_data);
 // Gives a game that a save of an older revision was read into what that revision meant otherwise: the one place for a
-// meaning that changed under an unchanged name, a step per revision in order (if (saved < kSaveRev_X) ...). A legacy save
-// counts as kSaveRev_Legacy. ReadSaveIntoGame calls it once the save is read.
+// meaning that changed under an unchanged name, a step per revision in order (if (saved < kSaveRev_X) ...).
+// ReadSaveIntoGame calls it once the save is read.
 void UpgradeRestoredGame(Game &game, SaveRevision saved);
 
 // The steps of a restore that the tests run on their own (RestoreGameState runs them all; savegame.cpp):
@@ -499,7 +446,7 @@ std::unique_ptr<Game> StartSaveBaseline(const Game &running);
 // Reads a save into a new game on the running game's definition (Game::NewOnSameDefinition), aside: the game is
 // started as StartGameToReadInto starts it; the components that the selection leaves out and
 // that a restore keeps (kSaveCmp_KeptWhenNotRestored) are written from the running game and read into it; then the save
-// is read into it (ReadGameData, by the reader of the save's format), the plugins' data and the loop counter only kept
+// is read into it (ReadGameData), the plugins' data and the loop counter only kept
 // in r_data, and the steps of UpgradeRestoredGame run for the save's revision; a saved cursor (r_data's CursorID and
 // CursorMode) outside the game's cursors is an error (kSvgErr_InconsistentData); the rooms' script names are checked
 // against the room files (CheckRestoredRoomNames, with ReadRoomFileScriptNames); then it is given the scripts' global
@@ -514,22 +461,18 @@ using RoomNamesReader = std::function<Common::HError(int room_id, Common::RoomDe
 // Checks the script names of the room states that a save was read into the game with (ReadSaveIntoGame, before the games
 // exchange their contents) against the room files', which read_names gives without the rooms' images: every room state
 // of the game if the selection takes kSaveCmp_Rooms, the temporary room's state (Room::TempState) if it takes
-// kSaveCmp_ThisRoom and the saved room has no state of its own (r_data.Room is MAX_ROOMS or more). For a save that
-// holds names (r_data.HasRoomNames) a state whose entity has another name than the room file's at an index that both
-// have is an error (ScriptNameMismatch, the list named "Room 5 Objects", "Room 5 Hotspots", "Room 5 Regions", "Room 5
-// Walkable Areas", "Room 5 Walk-behinds"); then every state's entities take the room file's names (GiveRoomNames), so
-// that a state read from a save without names has them when the next save is written. A room whose file cannot be read
-// is a warning in the log, and its state is neither checked nor given names.
-HSaveError CheckRestoredRoomNames(Game &game, SaveCmpSelection select_cmp, const RestoredData &r_data,
+// kSaveCmp_ThisRoom and the saved room has no state of its own (r_data.Room is MAX_ROOMS or more). A state whose entity
+// has another name than the room file's at an index that both have is an error (ScriptNameMismatch, the list named
+// "Room 5 Objects", "Room 5 Hotspots", "Room 5 Regions", "Room 5 Walkable Areas", "Room 5 Walk-behinds"). A room whose
+// file cannot be read is a warning in the log, and its state is not checked. The game is not changed.
+HSaveError CheckRestoredRoomNames(const Game &game, SaveCmpSelection select_cmp, const RestoredData &r_data,
                                   const RoomNamesReader &read_names);
 // Gives the restored game, before the games exchange their contents, the running game's values of what a save does
-// not hold: the offsets of the buttons' images (the "GUI" block is carried, it has no field for them), and options:
-// without has_options (a legacy save, which holds the first 40 and OPT_LIPSYNCTEXT), every option above
-// OPT_HIGHESTOPTION_321 but OPT_LIPSYNCTEXT; with it (RestoredData::HasOptions), only OPT_SAVECOMPONENTSIGNORE, which
-// governed this restore, and OPT_AUTOTRANSPARSERSAID, which the translation in use sets (ApplyTranslation). Everything
-// else that no block holds has a new game's value. What describes the process and the screen rather than a
-// play-through is not in a Game (EngineServices).
-void KeepAcrossRestore(const Game &running, Game &incoming, bool has_options);
+// not hold: the offsets of the buttons' images (the "GUI" block is carried, it has no field for them), and two options:
+// OPT_SAVECOMPONENTSIGNORE, which governed this restore, and OPT_AUTOTRANSPARSERSAID, which the translation in use sets
+// (ApplyTranslation). Everything else that no block holds has a new game's value. What describes the process and the
+// screen rather than a play-through is not in a Game (EngineServices).
+void KeepAcrossRestore(const Game &running, Game &incoming);
 // Gives the game's room cameras and viewports the state that the save holds of them (r_data's Cameras and Viewports,
 // made by the "Game State" block's reader): position and size, which the current room clamps, lock, rotation, pivot,
 // shader, z-order, visibility and the viewports' camera links. A shader handle is taken as the save holds it: the save's

@@ -245,8 +245,8 @@ enum DialogOptionsDrawMode
 
 
 // Sprite flags
-// SERIALIZATION NOTE: serialized as 8-bit in game data and legacy saves
-//                     serialized as 32-bit in new saves (for dynamic sprites only).
+// SERIALIZATION NOTE: serialized as 8-bit in game data,
+//                     serialized as 32-bit in saves (for dynamic sprites only).
 // WARNING: 0x3B bits were taken by now deprecated flags (see SPF_OBSOLETEMASK);
 // should not reuse these bits unless explicitly set a new game data format version!
 #define SPF_OBSOLETEMASK 0x3B

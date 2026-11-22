@@ -21,8 +21,8 @@
 // state that exists at start: the engine's global objects with their defaults.
 // The script blocks are left out, because they need the game's scripts.
 // The blocks' framing refuses what is not a whole block of a known name; the
-// script names of an entity list are read within its block. The legacy reader refuses a component of a version older than the first 4.0
-// save format. The saved schema is held by a snapshot (save_schema.txt).
+// script names of an entity list are read within its block. The saved schema is held by a snapshot
+// (save_schema.txt).
 //
 //=============================================================================
 #include <algorithm>
@@ -44,7 +44,6 @@
 #include "game/game_state.h"
 #include "game/save/savegame.h"
 #include "game/save/savegame_blocks.h"
-#include "game/save/savegame_components.h"
 #include "game/save/savegame_internal.h"
 #include "game/world/character.h"
 #include "gtest/gtest.h"
@@ -173,24 +172,6 @@ std::vector<uint8_t> BlockData(const std::vector<uint8_t> &save, const std::stri
     return std::vector<uint8_t>(save.begin() + data_pos, save.begin() + data_pos + data_size);
 }
 
-// A component list of the legacy format with one component of that name and format version, and its data
-std::vector<uint8_t> MakeComponentList(const char *name, int32_t version, const std::vector<uint8_t> &data = {})
-{
-    std::vector<uint8_t> buf;
-    AppendText(buf, "<Components>");
-    AppendText(buf, std::string("<") + name + ">");
-    AppendInt32(buf, 6 * sizeof(int32_t)); // header size
-    AppendInt32(buf, 0);                   // flags
-    AppendInt32(buf, version);
-    AppendInt32(buf, static_cast<int32_t>(data.size())); // data size
-    AppendInt32(buf, static_cast<int32_t>(data.size())); // uncompressed size
-    AppendInt32(buf, 0);                                 // checksum
-    buf.insert(buf.end(), data.begin(), data.end());
-    AppendText(buf, std::string("</") + name + ">");
-    AppendText(buf, "</Components>");
-    return buf;
-}
-
 // The game's characters, for a test: count characters in their default state, the game's list emptied again at the end
 struct TestCharacters
 {
@@ -277,57 +258,6 @@ std::string CharacterDiff(const Character &a, const Character &b)
     for (const String &line : DiffFields<CharacterState>(a, b, false))
         lines += std::string(line.GetCStr()) + "\n";
     return lines;
-}
-
-// The data of a "Characters" component of the legacy format at its last version (kCharSvgVersion_Current), for one
-// character in its default state, laid out as the legacy reader reads it (ReadCharacterDef, Character::ReadFromSavegame,
-// Properties::ReadValues); process_idle_at takes the position of the "process idle this time" byte
-std::vector<uint8_t> LegacyCharacterData(size_t &process_idle_at)
-{
-    std::vector<uint8_t> data;
-    {
-        Stream out(std::make_unique<VectorStream>(data, kStream_Write));
-        auto int32s = [&out](int count) { out.WriteByteCount(0, count * sizeof(int32_t)); };
-        auto int16s = [&out](int count) { out.WriteByteCount(0, count * sizeof(int16_t)); };
-        auto int8s = [&out](int count) { out.WriteByteCount(0, count); };
-        out.WriteInt32(1); // characters
-        // ReadCharacterDef
-        int32s(9); // NormalView ... Flags
-        int16s(2); // legacy following
-        int32s(1); // IdleView
-        int16s(4); // IdleDelay, IdleTimeLeft, Opacity, Baseline
-        int32s(3); // ActiveInventory, SpeechColor, ThinkView
-        int16s(6); // BlinkView, BlinkInterval, BlinkTimer, BlinkFrame, WalkSpeedY, legacy view offset
-        int32s(2); // Z, WalkWait
-        int16s(4); // SpeechAnimationDelay, IdleAnimationDelay, BlockingWidth, BlockingHeight
-        int32s(1); // ID
-        int16s(8); // legacy view offset, WalkWaitCounter, Loop, Frame, MoveListID, legacy animating, WalkSpeedX, delay
-        int32s(1); // inventory quantities: none
-        int16s(2); // legacy action position
-        int32s(1); // the name: empty
-        int8s(1);  // legacy enabled and visible
-        int16s(2); // BlockingX, BlockingY
-        // Character::ReadFromSavegame
-        int32s(1);  // inventory: none
-        int16s(10); // Width ... TintLight
-        process_idle_at = static_cast<size_t>(out.GetPosition());
-        int8s(1);  // ProcessIdleThisTime
-        int8s(1);  // SlowMoveCounter
-        int16s(1); // WalkAnimWait
-        int8s(4);  // AnimationVolume, the animation's volume, AudioPanning, reserved
-        int32s(3); // Following, FollowDistance, FollowEagerness
-        int32s(4); // AudioSpeed, reserved
-        int32s(8); // BlendMode, colour flags, transform
-        int32s(5); // Rotation, the pivot and the anchor (floats)
-        int32s(4); // FaceDirectionRatio, MoveListHandle, RuntimeFlags, Turns
-        int32s(2); // ShaderID, ShaderHandle
-        int8s(4);  // the animation's flow and directions, reserved
-        int16s(2); // the animation's delay, reserved
-        int32s(6); // GraphicOffset, ViewAnchor (floats), ViewOffset
-        int32s(2); // PivotOffset
-        Properties::WriteValues(StringIMap(), &out);
-    }
-    return data;
 }
 
 // The script timer that SetPlayState starts, and its ticks left
@@ -502,43 +432,6 @@ TEST(Savegame, SaveWithNoComponentsIsJustTheList)
     ASSERT_TRUE(Restore(buf, kSaveCmp_None, error)) << error;
 }
 
-// The legacy reader (SavegameComponents::ReadAll) refuses a component older than the first 4.0 save format
-TEST(Savegame, ComponentOlderThan400IsRefused)
-{
-    // the lowest version of every component whose 4.0 format has one above 0
-    const struct
-    {
-        const char *Name;
-        int32_t Lowest;
-    } floors[] = {
-        {"Game State", 4000000},        {"Audio", 2},
-        {"Characters", 4000000},        {"GUI", 4000000},
-        {"Mouse Cursors", 1},           {"Overlays", 4000000},
-        {"AnimatedOverlays", 4000024},  {"Room States", 4000003},
-        {"Loaded Room State", 4000003}, {"Move Lists", 4000000},
-        {"Managed Pool", 4000000},      {"RTTI", 4000000},
-    };
-    for (const auto &floor : floors)
-    {
-        const std::vector<uint8_t> buf = MakeComponentList(floor.Name, floor.Lowest - 1);
-        Stream in(std::make_unique<VectorStream>(buf));
-        PreservedParams pp;
-        RestoredData r_data;
-        HSaveError err = SavegameComponents::ReadAll(&in, kSvgVersion_Current, kSaveCmp_All, pp, r_data);
-        ASSERT_FALSE(err) << floor.Name;
-        // the component's error is wrapped in the list's
-        bool version_refused = err->Code() == kSvgErr_UnsupportedComponentVersion;
-        for (PError cause = err->PreviousError(); cause; cause = cause->PreviousError())
-        {
-            version_refused |= cause->Code() == kSvgErr_UnsupportedComponentVersion;
-        }
-        EXPECT_TRUE(version_refused) << floor.Name << ": " << err->FullMessage().GetCStr();
-        const std::string expected = String::FromFormat("supported: %d - ", floor.Lowest).GetCStr();
-        EXPECT_NE(std::string::npos, std::string(err->FullMessage().GetCStr()).find(expected))
-            << floor.Name << ": " << err->FullMessage().GetCStr();
-    }
-}
-
 TEST(Savegame, TruncatedSaveIsRefused)
 {
     SetPlayState();
@@ -604,14 +497,6 @@ TEST(Savegame, BlockWhoseRecordsEndEarlyIsRefused)
         ASSERT_FALSE(err) << size;
         EXPECT_TRUE(HasErrorCode(err, kSvgErr_InconsistentData)) << size << ": " << err->FullMessage().GetCStr();
     }
-}
-
-// A list of components of the legacy format is not a list of blocks
-TEST(Savegame, ComponentListIsNotABlockList)
-{
-    HSaveError err = RestoreBlocks(MakeComponentList("Game Info", 0), kSaveCmp_All);
-    ASSERT_FALSE(err);
-    EXPECT_EQ(kSvgErr_ComponentListOpeningTagFormat, err->Code());
 }
 
 //-----------------------------------------------------------------------------
@@ -780,31 +665,6 @@ TEST(SaveSchema, NoTwoTablesShareAName)
         const auto as_stored = stored_texts.find(type.first);
         if (as_stored != stored_texts.end())
             EXPECT_EQ(as_stored->second, type.second) << "two tables are named " << type.first;
-    }
-}
-
-// The legacy reader takes a character's "process idle this time" byte as set when it is 1, and as not set when it is
-// anything else, as the engine only ever tests for 1; a component built by hand in the legacy layout
-TEST(Savegame, ProcessIdleThisTimeIsOneByte)
-{
-    Game &game = Game::Current();
-    TestCharacters characters(1);
-    size_t at = 0;
-    const std::vector<uint8_t> data = LegacyCharacterData(at);
-    ASSERT_LT(at, data.size());
-    for (const auto &[byte, expected] : {std::pair<uint8_t, bool>{0, false}, {1, true}, {2, false}, {255, false}})
-    {
-        std::vector<uint8_t> with_byte = data;
-        with_byte[at] = byte;
-        const std::vector<uint8_t> buf = MakeComponentList("Characters", kCharSvgVersion_Current, with_byte);
-        TestCharacters::Reset(1);
-        game.Characters[0].ProcessIdleThisTime = !expected;
-        Stream in(std::make_unique<VectorStream>(buf));
-        PreservedParams pp;
-        RestoredData r_data;
-        HSaveError err = SavegameComponents::ReadAll(&in, kSvgVersion_Current, kSaveCmp_Characters, pp, r_data);
-        ASSERT_TRUE(err) << err->FullMessage().GetCStr();
-        EXPECT_EQ(expected, game.Characters[0].ProcessIdleThisTime) << "byte " << int(byte);
     }
 }
 

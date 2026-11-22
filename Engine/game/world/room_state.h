@@ -28,38 +28,6 @@
 // file (RebindDefinition): it keeps what a save holds and takes the rest from the definition again. The definitions
 // are kept as loaded in the room (Room::Def()) and are not written while the game runs.
 
-// Forward declaration
-namespace AGS
-{
-namespace Common
-{
-class Stream;
-}
-} // namespace AGS
-using AGS::Common::Stream;
-
-// RoomState runtime save format
-// Before 4.0: 0 (3.5.0 pre-alpha, and "Room States" of 3.5.0 by mistake); 1 (3.5.0) new movelist format;
-// 2 (3.6.0.16) hotspot and object names; 3 (3.6.0.25) object animation volume; 4 (3.6.0.41) room state's
-// content format; 5 (3.6.1.9) removed movelists, save externally; 3060214 serialize current room's changes to
-// masks; 3060304 room object's blocking rect x,y; 3060310 audio panning and speed; 3060314 arbitrary number of
-// room bgs. 4000000: room object blendmodes etc.
-enum RoomStatSvgVersion
-{
-    kRoomStatSvgVersion_40003 = 4000003, // room object flags as 32-bit, facedirratio
-    kRoomStatSvgVersion_40008 = 4000008, // custom properties for regions and walk-areas
-    kRoomStatSvgVersion_40016 = 4000016, // room objects expose script motion path
-    kRoomStatSvgVersion_40018 = 4000018, // shaders
-    kRoomStatSvgVersion_40020 = 4000020, // expanded and bit more consistent anim params serialization
-    kRoomStatSvgVersion_40024 = 4000024, // sync with 3.6.2.14 (current room's changes to masks)
-    kRoomStatSvgVersion_40026 = 4000026, // sync with 3.6.3.4 (room object's blocking rect x,y)
-    kRoomStatSvgVersion_40028 = 4000028, // sync with 3.6.3.10 (audio panning and speed)
-    kRoomStatSvgVersion_40029 = 4000029, // objects rotation pivot
-    kRoomStatSvgVersion_40033 = 4000033, // sync with 3.6.3.14 (arbitrary number of room bgs)
-    kRoomStatSvgVersion_40034 = 4000034, // opacity instead of transparency, full tint and light ranges
-    kRoomStatSvgVersion_Current = kRoomStatSvgVersion_40034
-};
-
 // The play state of a hotspot: what exists only while the game runs. RoomHotspot holds it with its definition.
 struct RoomHotspotState
 {
@@ -205,10 +173,6 @@ struct RoomState
 
     // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
     static AGS::Common::FieldTable<RoomState> Fields();
-
-    // Reads a state in the legacy save format (the "Room States" component, and the temporary room's state in "Loaded
-    // Room State"); it first clears the lists that it reads into
-    void ReadFromSavegame(AGS::Common::Stream *in, RoomStatSvgVersion cmp_ver);
 };
 
 // Retrieves a given room's runtime state. *Allocates* one if it does not exist

@@ -648,9 +648,6 @@
     <ClCompile Include="..\..\Engine\libsrc\apeg-1.2.1\recon.c">
       <Filter>Library Sources\apeg</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Engine\game\save\savegame_components.cpp">
-      <Filter>Source Files\game\save</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\Engine\game\script_api\audio_channel_api.cpp">
       <Filter>Source Files\game\script_api</Filter>
     </ClCompile>
@@ -1498,9 +1495,6 @@
     </ClInclude>
     <ClInclude Include="..\..\Engine\gfx\ogl_headers.h">
       <Filter>Header Files\gfx</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Engine\game\save\savegame_components.h">
-      <Filter>Header Files\game\save</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Engine\game\render\viewport.h">
       <Filter>Header Files\game\render</Filter>

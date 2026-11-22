@@ -23,22 +23,7 @@
 #include "gfx/graphicspace.h"
 #include "util/string_types.h"
 
-namespace AGS
-{
-namespace Common
-{
-class Stream;
-}
-} // namespace AGS
-
 class Game;
-
-// RoomObject's legacy animation constants
-#define LEGACY_OBJANIM_ONCE      (LEGACY_ANIM_ONCE + 1)
-#define LEGACY_OBJANIM_REPEAT    (LEGACY_ANIM_REPEAT + 1)
-#define LEGACY_OBJANIM_ONCERESET (LEGACY_ANIM_ONCERESET + 1)
-#define LEGACY_OBJANIM_BACKWARDS 10
-
 
 // The play state of a room object: what exists only while the game runs. RoomObject holds it with its definition. The
 // parts a character has too are its bases (entity_state.h): the graphic fields (tint, Zoom, Rotation, the sprite's
@@ -117,9 +102,6 @@ public:
     void CheckViewFrame();
     // Run the arbitrary frame's event if one is associated and character has a handler
     bool RunFrameEvent(int view, int loop, int frame);
-
-    // Reads an object in the legacy save format (a room state of the "Room States" component)
-    void ReadFromSavegame(AGS::Common::Stream *in, int cmp_ver);
 
 private:
     AGS::Common::GraphicSpace _graphicSpace;

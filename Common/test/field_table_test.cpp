@@ -1029,7 +1029,7 @@ TEST(FieldTable, CharacterDefHasARowPerField)
 }
 
 // The plain entities' definitions (PLAN.md 5.1a step 3): the rows by role are those of the save code of each entity's
-// live copy (Engine/game/save/savegame_components.cpp); the engine's tests GameEntities.Every...FieldIsRestored check
+// live copy (Engine/game/save/savegame_blocks.cpp); the engine's tests GameEntities.Every...FieldIsRestored check
 // them against it
 TEST(FieldTable, InventoryItemDefHasARowPerField)
 {

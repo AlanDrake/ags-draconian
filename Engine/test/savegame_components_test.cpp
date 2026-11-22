@@ -19,8 +19,7 @@
 // every saved field of the game state (by its field table); a save made for a
 // game with a different number of them is refused, or accepted with the restore
 // flags that allow it; prescanning a save counts its content without changing
-// the game; the same state saved twice gives the same bytes. A room state of
-// the legacy format read from a hand-made stream.
+// the game; the same state saved twice gives the same bytes.
 //
 //=============================================================================
 #include <algorithm>
@@ -47,7 +46,6 @@
 #include "game/view_def.h"
 #include "game/world/character.h"
 #include "game/world/inventory_item.h"
-#include "game/world/room_state.h"
 #include "gtest/gtest.h"
 #include "platform/base/engine_services.h"
 #include "util/field_table.h"
@@ -828,7 +826,7 @@ TEST_F(SavegameContent, GameSetupIsRestored)
 }
 
 // The options that a script cannot set (GameDef::GetRestrictedOptions) keep the game's values whatever the save holds;
-// the others come from the save, which holds every option (RestoredData::HasOptions)
+// the others come from the save, which holds every option
 TEST_F(SavegameContent, RestoreLeavesTheRestrictedOptionsAsTheGameHasThem)
 {
     Game &game = Game::Current();
@@ -849,7 +847,6 @@ TEST_F(SavegameContent, RestoreLeavesTheRestrictedOptionsAsTheGameHasThem)
     RestoredData r_data;
     HSaveError err = Restore(saved, kSaveCmp_GameState, r_data);
     ASSERT_TRUE(err) << err->FullMessage().GetCStr();
-    EXPECT_TRUE(r_data.HasOptions);
     for (int i = 0; i < GameDef::MAX_OPTIONS; ++i)
         EXPECT_EQ(IsRestrictedOption(i) ? 200 + i : 100 + i, game.Options[i]) << "option " << i;
 }
@@ -873,9 +870,9 @@ TEST_F(SavegameContent, GameStateFlagsComeBackWithTheScriptsNumbers)
     }
 }
 
-// The fields that the legacy layout held as bits of a word come back from a save in every combination, each a field of
-// its own in the record: the mouse (input enabled, cursor shown), the voice speech (has a voice, blocking), always wait
-// for the text. A blocking speech without a voice comes back as it was (the legacy reader made it a voice).
+// The mouse's flags (input enabled, cursor shown), the voice speech's (has a voice, blocking) and always waiting for the
+// text come back from a save in every combination, each a field of its own in the record; a blocking speech without a
+// voice comes back as it was.
 TEST_F(SavegameContent, GameStateBitsComeBackInEveryCombination)
 {
     Game &game = Game::Current();
@@ -1085,9 +1082,7 @@ TEST_F(SavegameContent, EveryGameStateFieldIsRestored)
     EXPECT_EQ(std::size(not_restored_here), excluded.size());
 }
 
-// A restore replaces the parsed words with the saved ones (a record replaces a list of plain values). The legacy reader
-// adds the saved words to the ones the game has (GameState::ReadFromSavegame, std::back_inserter), which the restore
-// does not meet: it reads into a new game, which has none.
+// A restore replaces the parsed words with the saved ones (a record replaces a list of plain values)
 TEST_F(SavegameContent, ParsedWordsAreReplacedByARestore)
 {
     KeptPlayState kept;
@@ -1141,47 +1136,4 @@ TEST_F(SavegameContent, SameStateGivesTheSameBytesWhateverTheOrderOfItsMaps)
     EXPECT_EQ(first.size(), second.size());
     EXPECT_TRUE(first == second);
     game.Play.DoOnceTokens.clear();
-}
-
-TEST(SavegameState, RoomStatusReadsTheCountsInTheWrittenOrder)
-{
-    // a room state as RoomState::WriteToSavegame lays it out, with a walk-area count (1) that differs from
-    // the walk-behind count (2), so that reading the two counts swapped misplaces the data after them
-    std::vector<uint8_t> saved;
-    {
-        Stream out(std::make_unique<VectorStream>(saved, kStream_Write));
-        out.WriteInt8(1);    // IsVisited
-        out.WriteInt32(0);   // objects
-        out.WriteInt32(0);   // hotspots
-        out.WriteInt32(0);   // regions
-        out.WriteInt32(1);   // walk areas
-        out.WriteInt32(2);   // walk-behinds
-        out.WriteInt32(111); // walk-behind baselines
-        out.WriteInt32(222);
-        out.WriteInt32(0); // the walk area: 3 reserved values
-        out.WriteInt32(0);
-        out.WriteInt32(0);
-        out.WriteFloat32(0.5f);                      // its face direction ratio
-        Properties::WriteValues(StringIMap(), &out); // room properties
-        out.WriteInt32(0);                           // script data size
-        out.WriteInt32(kRoomStatSvgVersion_Current); // content format
-        out.WriteInt32(0);
-        out.WriteInt32(0);
-        out.WriteInt32(0);
-        out.WriteFloat32(0.25f); // face direction ratio
-        out.WriteInt32(0);       // background shader id
-        out.WriteInt32(0);       // background shader handle
-        out.WriteInt32(0);
-        Properties::WriteValues(StringIMap(), &out); // the walk area's properties
-    }
-
-    RoomState room;
-    Stream in(std::make_unique<VectorStream>(saved));
-    room.ReadFromSavegame(&in, kRoomStatSvgVersion_Current);
-    EXPECT_TRUE(room.IsVisited);
-    EXPECT_EQ(111, room.WalkBehinds[0].Baseline);
-    EXPECT_EQ(222, room.WalkBehinds[1].Baseline);
-    EXPECT_EQ(0.5f, room.WalkAreas[0].FaceDirectionRatio);
-    EXPECT_EQ(0.25f, room.FaceDirectionRatio);
-    EXPECT_EQ(static_cast<soff_t>(saved.size()), in.GetPosition());
 }

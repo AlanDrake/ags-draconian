@@ -15,11 +15,9 @@
 // The savegame file around the game data: SaveGame writes the signature, the
 // revision, the description (engine and game identity, user text, screenshot)
 // and the file format offsets; OpenSavegame reads them back and leaves the
-// stream at the blocks, which then restore the game state. A file with the
-// legacy signature goes to the legacy reader (the components). Files that are
-// not saves, or saves of unsupported revisions and versions, are refused. The
-// legacy files are made from a save of this engine by hand: the header keeps
-// its layout. The files are written to a temporary directory.
+// stream at the blocks, which then restore the game state. Files that are not
+// saves of this engine, or saves of unsupported revisions, are refused. The
+// files are written to a temporary directory.
 //
 //=============================================================================
 #include <chrono>
@@ -34,7 +32,6 @@
 #include "game/game_def.h"
 #include "game/game_state.h"
 #include "game/save/savegame.h"
-#include "game/save/savegame_components.h"
 #include "game/save/savegame_internal.h"
 #include "gfx/bitmap.h"
 #include "gtest/gtest.h"
@@ -166,56 +163,10 @@ protected:
         return static_cast<int32_t>(value);
     }
 
-    // Sets the number that follows the signature: the revision of a save of this engine, the version of a legacy one
-    static void SetFormatNumber(std::vector<uint8_t> &bytes, int32_t number, bool legacy)
+    // Sets the revision, the number that follows the signature
+    static void SetFormatNumber(std::vector<uint8_t> &bytes, int32_t number)
     {
-        SetInt32(bytes, (legacy ? SavegameSource::LegacySignature : SavegameSource::Signature).GetLength(), number);
-    }
-
-    // A save file of the legacy format made from a save of this engine (the header has the same layout after the
-    // signature): the legacy signature, the version, the file format block with its offsets moved by the signatures'
-    // difference, the description; then game_data in place of the blocks
-    static std::vector<uint8_t> MakeLegacyFile(const std::vector<uint8_t> &save, int32_t version,
-                                               const std::vector<uint8_t> &game_data)
-    {
-        const size_t sig_len = SavegameSource::Signature.GetLength();
-        const size_t legacy_len = SavegameSource::LegacySignature.GetLength();
-        const int32_t shift = static_cast<int32_t>(legacy_len) - static_cast<int32_t>(sig_len);
-        // the file format block: FileFormatSize, Flags, EnvInfoOffset, UserDescOffset, GameDataOffset
-        const size_t block_pos = sig_len + 4;
-        const int32_t game_data_offset = Int32At(save, block_pos + 16);
-        std::vector<uint8_t> legacy(SavegameSource::LegacySignature.GetCStr(),
-                                    SavegameSource::LegacySignature.GetCStr() + legacy_len);
-        legacy.insert(legacy.end(), save.begin() + sig_len, save.begin() + game_data_offset);
-        SetFormatNumber(legacy, version, true);
-        for (size_t offset = 8; offset <= 16; offset += 4)
-            SetInt32(legacy, legacy_len + 4 + offset, Int32At(legacy, legacy_len + 4 + offset) + shift);
-        legacy.insert(legacy.end(), game_data.begin(), game_data.end());
-        return legacy;
-    }
-
-    // A component list of the legacy format with a "Game Info" component of the info map (one pair)
-    static std::vector<uint8_t> LegacyGameInfo(const std::string &key, const std::string &value)
-    {
-        std::vector<uint8_t> data;
-        {
-            Stream out(std::make_unique<VectorStream>(data, kStream_Write));
-            StringMap info;
-            info[key.c_str()] = value.c_str();
-            StrUtil::WriteStringMap(info, &out);
-        }
-        std::vector<uint8_t> list;
-        const std::string head = "<Components><Game Info>";
-        list.insert(list.end(), head.begin(), head.end());
-        for (int32_t value_of : {24, 0, 0, static_cast<int32_t>(data.size()), static_cast<int32_t>(data.size()), 0})
-        {
-            for (int i = 0; i < 4; ++i)
-                list.push_back(static_cast<uint8_t>(value_of >> (i * 8)));
-        }
-        list.insert(list.end(), data.begin(), data.end());
-        const std::string tail = "</Game Info></Components>";
-        list.insert(list.end(), tail.begin(), tail.end());
-        return list;
+        SetInt32(bytes, SavegameSource::Signature.GetLength(), number);
     }
 
     String _dir;
@@ -234,7 +185,6 @@ TEST_F(SavegameFile, DescriptionIsReadBack)
     SavegameDescription desc;
     err = OpenSavegame(path, src, desc, kSvgDesc_All);
     ASSERT_TRUE(err) << err->FullMessage().GetCStr();
-    EXPECT_FALSE(src.DataFormat.IsLegacy);
     EXPECT_EQ(kSaveRev_Current, src.DataFormat.Revision);
     EXPECT_STREQ(get_engine_name(), desc.EngineName.GetCStr());
     EXPECT_STREQ(EngineServices::Current().Version.LongString.GetCStr(), desc.EngineVersion.LongString.GetCStr());
@@ -342,40 +292,14 @@ TEST_F(SavegameFile, FileThatIsNotASaveIsRefused)
     EXPECT_EQ(kSvgErr_SignatureFailed, err->Code());
 }
 
-// A legacy save (built by hand) older than the first 4.0 format is refused, by its version
-TEST_F(SavegameFile, SaveOlderThan400IsRefused)
-{
-    const String path = FilePath("agssave.004");
-    ASSERT_TRUE(SaveGame(path, "text", nullptr, kSaveCmp_GameState, false));
-    std::vector<uint8_t> bytes = MakeLegacyFile(ReadAllBytes(path), kSvgVersion_Current, {});
-    ASSERT_GT(bytes.size(), SavegameSource::LegacySignature.GetLength() + 4);
-    // 3.6.3 (which has the file format block too), 3.6.2, 3.5.1, the 3.99.99 engines, the first block format
-    const int32_t versions[] = {3060300, 3060200, 13, 3999999, 20, 9};
-    for (int32_t version : versions)
-    {
-        SetFormatNumber(bytes, version, true);
-        WriteAllBytes(path, bytes);
-        SavegameDescription desc;
-        HSaveError err = OpenSavegame(path, desc);
-        ASSERT_FALSE(err) << version;
-        EXPECT_EQ(kSvgErr_FormatVersionNotSupported, err->Code()) << version;
-        const std::string message = err->FullMessage().GetCStr();
-        EXPECT_NE(std::string::npos, message.find(String::FromFormat("Required: %d,", version).GetCStr())) << message;
-        EXPECT_NE(std::string::npos,
-                  message.find(String::FromFormat("supported: 4000000 - %d.", kSvgVersion_Current).GetCStr()))
-            << message;
-    }
-}
-
 // A save of a revision above the engine's is refused, and the message names the engine that wrote it, which the header
-// holds; a legacy save of a version above the last legacy one is refused too
+// holds
 TEST_F(SavegameFile, SaveNewerThanTheEngineIsRefused)
 {
     const String path = FilePath("agssave.004");
     ASSERT_TRUE(SaveGame(path, "text", nullptr, kSaveCmp_GameState, false));
-    const std::vector<uint8_t> save = ReadAllBytes(path);
-    std::vector<uint8_t> bytes = save;
-    SetFormatNumber(bytes, kSaveRev_Current + 1, false);
+    std::vector<uint8_t> bytes = ReadAllBytes(path);
+    SetFormatNumber(bytes, kSaveRev_Current + 1);
     WriteAllBytes(path, bytes);
     SavegameDescription desc;
     HSaveError err = OpenSavegame(path, desc);
@@ -386,12 +310,6 @@ TEST_F(SavegameFile, SaveNewerThanTheEngineIsRefused)
         "written by %s %s, save revision %d; this engine reads up to %d", get_engine_name(),
         EngineServices::Current().Version.LongString.GetCStr(), kSaveRev_Current + 1, kSaveRev_Current);
     EXPECT_NE(std::string::npos, message.find(expected.GetCStr())) << message;
-
-    bytes = MakeLegacyFile(save, kSvgVersion_Current + 1, {});
-    WriteAllBytes(path, bytes);
-    err = OpenSavegame(path, desc);
-    ASSERT_FALSE(err);
-    EXPECT_EQ(kSvgErr_FormatVersionNotSupported, err->Code());
 }
 
 // A save of a revision below kSaveRev_LowestSupported (the revisions 1 and 2, which development builds wrote) is refused
@@ -404,7 +322,7 @@ TEST_F(SavegameFile, SaveOfARevisionBelowTheLowestSupportedIsRefused)
     std::vector<uint8_t> bytes = ReadAllBytes(path);
     for (int32_t revision : {static_cast<int32_t>(kSaveRev_ListNames), static_cast<int32_t>(kSaveRev_First)})
     {
-        SetFormatNumber(bytes, revision, false);
+        SetFormatNumber(bytes, revision);
         WriteAllBytes(path, bytes);
         SavegameDescription desc;
         HSaveError err = OpenSavegame(path, desc);
@@ -419,32 +337,6 @@ TEST_F(SavegameFile, SaveOfARevisionBelowTheLowestSupportedIsRefused)
     }
 }
 
-// A file with the legacy signature goes to the legacy reader: its description is read as a save's, and its game data
-// are components (a "Game Info" one here, built by hand), which the blocks' reader would refuse
-TEST_F(SavegameFile, LegacySignatureGoesToTheLegacyReader)
-{
-    const String path = FilePath("agssave.008");
-    ASSERT_TRUE(SaveGame(path, "a legacy save", nullptr, kSaveCmp_GameState, false));
-    WriteAllBytes(path, MakeLegacyFile(ReadAllBytes(path), kSvgVersion_Current, LegacyGameInfo("version", "1.2")));
-
-    SavegameSource src;
-    SavegameDescription desc;
-    HSaveError err = OpenSavegame(path, src, desc, kSvgDesc_All);
-    ASSERT_TRUE(err) << err->FullMessage().GetCStr();
-    EXPECT_TRUE(src.DataFormat.IsLegacy);
-    EXPECT_EQ(kSvgVersion_Current, src.DataFormat.LegacyVersion);
-    EXPECT_EQ(kSaveRev_Legacy, src.DataFormat.Revision);
-    EXPECT_STREQ("a legacy save", desc.UserText.GetCStr());
-    EXPECT_STREQ("Savegame Test", desc.GameTitle.GetCStr());
-
-    PreservedParams pp;
-    RestoredData r_data;
-    err = ReadGameData(src.InputStream.get(), src.DataFormat, kSaveCmp_GameState, pp, r_data);
-    ASSERT_TRUE(err) << err->FullMessage().GetCStr();
-    ASSERT_EQ(1u, r_data.DataCounts.GameInfo.count("version"));
-    EXPECT_STREQ("1.2", r_data.DataCounts.GameInfo["version"].GetCStr());
-}
-
 // A file that is shorter than the signatures is refused, read no further than it goes
 TEST_F(SavegameFile, ShortFileIsRefused)
 {
@@ -457,32 +349,6 @@ TEST_F(SavegameFile, ShortFileIsRefused)
         ASSERT_FALSE(err) << text;
         EXPECT_EQ(kSvgErr_SignatureFailed, err->Code()) << text;
     }
-}
-
-TEST_F(SavegameFile, DescriptionWithoutFileFormatBlockIsRead)
-{
-    // a 4.0 save older than 4.0.0.18 has no file format block after the format version, so its
-    // description is found by sizes rather than offsets; make one from a legacy save made from a current save by
-    // taking the block out
-    const String path = FilePath("agssave.005");
-    ASSERT_TRUE(SaveGame(path, "an older save", nullptr, kSaveCmp_GameState, false));
-    const std::vector<uint8_t> save = MakeLegacyFile(ReadAllBytes(path), kSvgVersion_Current, {});
-    const size_t version_pos = SavegameSource::LegacySignature.GetLength();
-    const size_t fileformat_size = 5 * sizeof(int32_t);
-    std::vector<uint8_t> legacy(save.begin(), save.begin() + version_pos + 4);
-    SetFormatNumber(legacy, kSvgVersion_400, true);
-    legacy.insert(legacy.end(), save.begin() + version_pos + 4 + fileformat_size, save.end());
-    WriteAllBytes(path, legacy);
-
-    SavegameSource src;
-    SavegameDescription desc;
-    HSaveError err = OpenSavegame(path, src, desc, kSvgDesc_All);
-    ASSERT_TRUE(err) << err->FullMessage().GetCStr();
-    EXPECT_TRUE(src.DataFormat.IsLegacy);
-    EXPECT_EQ(kSvgVersion_400, src.DataFormat.LegacyVersion);
-    EXPECT_STREQ("an older save", desc.UserText.GetCStr());
-    EXPECT_STREQ("Savegame Test", desc.GameTitle.GetCStr());
-    EXPECT_EQ(0x5A5A1234, desc.LegacyID);
 }
 
 TEST_F(SavegameFile, RichMediaHeaderIsNotRead)

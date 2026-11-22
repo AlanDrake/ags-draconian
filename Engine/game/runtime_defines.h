@@ -23,13 +23,11 @@
 // Max old-style script string length
 #define MAX_MAXSTRLEN 200
 
-#define INVALID_X                 30000
-#define LEGACY_MAX_CHAR_INVENTORY 500
+#define INVALID_X 30000
 // Max character inventory capacity is limited by SCR_NO_VALUE,
 // because that was AddInventory's index parameter's default value.
 // May up to INT32_MAX in AGS 4.x, but keep here for backwards compatibility.
 #define MAX_CHAR_INVENTORY 31998
-#define LEGACY_MAX_TIMERS  21
 #define MAX_PARSED_WORDS   15
 
 #define MAX_QUEUED_MUSIC 10

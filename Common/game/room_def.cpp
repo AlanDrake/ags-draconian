@@ -44,7 +44,8 @@ namespace
 // (RebindDefinition), whatever the game did to the live entity's. Opaque: the event tables, which have no comparison
 // yet (PLAN.md 5.9 step 2).
 constexpr FieldRow<RoomObjectBase> kRoomObjectBaseFields[] = {
-    // a restored object's id is its index (RoomState::ReadFromSavegame) until the bind gives the definition's
+    // a restored object's id is its index (FinishRestoredRoomObject, savegame_blocks.cpp) until the bind gives the
+    // definition's
     Field<&RoomObjectBase::ID>("ID", FieldRole::FromDefinition),
     Field<&RoomObjectBase::ScriptName>("ScriptName", FieldRole::FromDefinition),
 };

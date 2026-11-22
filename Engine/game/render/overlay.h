@@ -120,7 +120,7 @@ void remove_all_overlays();
 void restore_overlays();
 // Returns a ref to overlays list, useful for iterating over them
 // TODO: this should be a CONST ref (if any at all), strictly for reading, but external code writes
-// through it: game.cpp clears it, savegame_components.cpp restores it, update.cpp updates the
+// through it: game.cpp clears it, savegame_blocks.cpp restores it, update.cpp updates the
 // timeouts, game_run.cpp and character.cpp call non-const members
 IndexedObjectPool<ScreenOverlay, int32_t> &get_overlays();
 

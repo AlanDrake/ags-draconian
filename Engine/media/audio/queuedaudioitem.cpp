@@ -16,7 +16,6 @@
 
 #include "game/common_defines.h"
 #include "util/field_table.h"
-#include "util/stream.h"
 
 using namespace AGS::Common;
 
@@ -38,12 +37,4 @@ constexpr FieldRow<QueuedAudioItem> kQueuedAudioItemFields[] = {
 FieldTable<QueuedAudioItem> QueuedAudioItem::Fields()
 {
     return {"QueuedAudioItem", kQueuedAudioItemFields};
-}
-
-void QueuedAudioItem::ReadFromSavegame(Stream *in)
-{
-    audioClipIndex = in->ReadInt16();
-    priority = in->ReadInt16();
-    repeat = in->ReadBool();
-    in->ReadInt32(); // reserved
 }

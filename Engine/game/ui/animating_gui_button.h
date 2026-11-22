@@ -38,6 +38,7 @@ struct AnimatingGUIButton
     ViewAnimateParams anim;
     short wait = 0;
 
-    void ReadFromSavegame(AGS::Common::Stream *in, int cmp_ver);
+    // Reads and writes the animation as the "GUI" block holds it (savegame_blocks.cpp)
+    void ReadFromSavegame(AGS::Common::Stream *in);
     void WriteToSavegame(AGS::Common::Stream *out) const;
 };

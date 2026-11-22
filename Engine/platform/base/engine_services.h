@@ -196,8 +196,7 @@ public:
     int EventClaimed = 0; // EVENT_NONE
     // The screen across rooms and games
     ScreenState Screen;
-    // The player's gamma as the graphics driver has it (System.Gamma), 100 for none; a save holds it, and a restore
-    // does not apply it (GameState::ReadFromSavegame)
+    // The player's gamma as the graphics driver has it (System.Gamma), 100 for none; no save holds it
     int GammaAdjustment = 100;
     // Whether quit checks, in a debug-mode game that exits normally, that the script deleted its dynamic sprites;
     // set to 0 when the engine is aborted.

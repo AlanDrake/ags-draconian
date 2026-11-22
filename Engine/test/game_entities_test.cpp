@@ -67,9 +67,8 @@
 // holds keep the running game's; the components that the restore does not take
 // keep the running game's state; the plugins' data is kept as bytes while the
 // save is read.
-// The save reader of the old format: the saves of Engine/test/data/legacy_save, which the
-// engine of commit e22f606f3 wrote, read into a game started from the definition, give the
-// fields the values that the expectations beside them list.
+// A whole game, every saved field of its tables changed, through a save of every block that a
+// game without scripts has.
 // The script names of the characters, inventory items, dialogs and mouse cursors that a save
 // holds, which a restore and a prescan check against the game's definition.
 // The blocks of the room states, the loaded room, the move lists and the overlays, every saved
@@ -133,7 +132,6 @@
 #include "game/runtime_defines.h"
 #include "game/save/savegame.h"
 #include "game/save/savegame_blocks.h"
-#include "game/save/savegame_components.h"
 #include "game/save/savegame_internal.h"
 #include "game/script.h"
 #include "game/ui/animating_gui_button.h"
@@ -196,7 +194,6 @@
 #include "util/stream.h"
 #include "util/string.h"
 #include "util/string_types.h"
-#include "util/textstreamreader.h"
 
 using namespace AGS::Common;
 using namespace AGS::Engine;
@@ -1121,7 +1118,7 @@ protected:
         HSaveError err = ReadIntoNewGame(buf, cmp, r_data, *incoming);
         if (err)
         {
-            KeepAcrossRestore(game, *incoming, r_data.HasOptions);
+            KeepAcrossRestore(game, *incoming);
             game.ExchangeContents(*incoming);
         }
         EndGame(*incoming);
@@ -4389,7 +4386,7 @@ TEST_F(GameEntities, RestoreTakesTheSaveAndKeepsWhatNoSaveHoldsYet)
     game.Play.TextReadingSpeed = 22;
     game.Paused = 0;
     game.Options[OPT_DIALOGGAP] = 6;
-    game.Options[OPT_TURNORDERPRIORITY] = 1; // past OPT_HIGHESTOPTION_321, which the legacy format did not hold
+    game.Options[OPT_TURNORDERPRIORITY] = 1;
     ASSERT_FALSE(game.GuiButtons.empty());
     game.GuiButtons[0].SetImageOffset(4, -2); // as a view animation's frame sets it: no save holds it
     game.Play.SetWaitSkipResult(SKIP_MOUSECLICK, 1);
@@ -4556,8 +4553,7 @@ std::string UntabledPlayLines(Game &game)
 } // namespace
 
 // KeepAcrossRestore gives the incoming game the running game's values that the save does not hold: the offsets of the
-// buttons' images and options, those above OPT_HIGHESTOPTION_321 (but OPT_LIPSYNCTEXT) after a legacy save, only
-// OPT_SAVECOMPONENTSIGNORE and OPT_AUTOTRANSPARSERSAID after a save that holds the options; and nothing else: whatever the
+// buttons' images and two options, OPT_SAVECOMPONENTSIGNORE and OPT_AUTOTRANSPARSERSAID; and nothing else: whatever the
 // running game changed, stale values among them (a pending room change, the cursor's frame, an event waiting), the
 // incoming game equals a game started as it was but for those, by the tables (DiffGames) and by the values without one
 // (UntabledPlayLines)
@@ -4565,77 +4561,68 @@ TEST_F(GameEntities, KeepAcrossRestoreGivesWhatNoSaveHoldsYetAlone)
 {
     Game &game = Game::Current();
     StartForRestore();
-    for (const bool has_options : {false, true})
+    // the options that the running game gives the incoming one
+    const auto is_kept = [](int opt) { return opt == OPT_SAVECOMPONENTSIGNORE || opt == OPT_AUTOTRANSPARSERSAID; };
+    // the incoming game, and one started as it was, to compare with
+    std::unique_ptr<Game> incoming = game.NewOnSameDefinition();
+    StartWholeGame(*incoming);
+    std::unique_ptr<Game> started = game.NewOnSameDefinition();
+    StartWholeGame(*started);
+    ASSERT_EQ("", DiffGames(*started, *incoming));
+    ASSERT_EQ(UntabledPlayLines(*started), UntabledPlayLines(*incoming));
+
+    // the running game during play: every field of its state, every option, a button's image offset, and the
+    // values without a table
+    for (FieldRole role : {FieldRole::Saved, FieldRole::FromDefinition, FieldRole::Derived, FieldRole::Transient})
+        AlterFields(game.Play, role);
+    for (int opt = 0; opt < GameDef::MAX_OPTIONS; ++opt)
+        game.Options[opt] += 7;
+    ASSERT_FALSE(game.GuiButtons.empty());
+    game.GuiButtons[0].SetImageOffset(4, -2);
+    game.RoomChange = {kEnterRoom_Normal, kEnterRoom_FirstTime, 1005, 10, 20, 2, true};
+    game.Speech.SaidText = 1;
+    game.Speech.FaceTalkChar = &game.Characters[2];
+    game.TextLayout.LongestLine = 9;
+    game.BuiltinDialogs.Font = 1;
+    game.LipSync.CurLine = 3;
+    game.Cursor.Mode = 2;
+    game.Cursor.Look = 2;
+    game.Cursor.HotX = 5;
+    game.Cursor.Frame = 2;
+    game.Cursor.Delay = 4;
+    game.Cursor.LastX = 30;
+    game.Events.Queue.resize(1);
+    game.Events.InEntersScreen = true;
+    game.Events.DoneAsError = true;
+    game.Events.InLeavesScreen = 3;
+    game.GetRoom().BgJustChanged = 1;
+    game.GetRoom().WalkBehindBaselinesChanged = true;
+    ASSERT_NE(UntabledPlayLines(*started), UntabledPlayLines(game));
+
+    KeepAcrossRestore(game, *incoming);
+
+    // what it keeps: the running game's
+    for (int opt = 0; opt < GameDef::MAX_OPTIONS; ++opt)
     {
-        SCOPED_TRACE(has_options ? "a save with the options" : "a legacy save");
-        // the options that the running game gives the incoming one
-        const auto is_kept = [has_options](int opt)
-        {
-            return has_options ? (opt == OPT_SAVECOMPONENTSIGNORE || opt == OPT_AUTOTRANSPARSERSAID)
-                               : (opt > OPT_HIGHESTOPTION_321 && opt != OPT_LIPSYNCTEXT);
-        };
-        // the incoming game, and one started as it was, to compare with
-        std::unique_ptr<Game> incoming = game.NewOnSameDefinition();
-        StartWholeGame(*incoming);
-        std::unique_ptr<Game> started = game.NewOnSameDefinition();
-        StartWholeGame(*started);
-        ASSERT_EQ("", DiffGames(*started, *incoming));
-        ASSERT_EQ(UntabledPlayLines(*started), UntabledPlayLines(*incoming));
-
-        // the running game during play: every field of its state, every option, a button's image offset, and the
-        // values without a table
-        for (FieldRole role : {FieldRole::Saved, FieldRole::FromDefinition, FieldRole::Derived, FieldRole::Transient})
-            AlterFields(game.Play, role);
-        for (int opt = 0; opt < GameDef::MAX_OPTIONS; ++opt)
-            game.Options[opt] += 7;
-        ASSERT_FALSE(game.GuiButtons.empty());
-        game.GuiButtons[0].SetImageOffset(4, -2);
-        game.RoomChange = {kEnterRoom_Normal, kEnterRoom_FirstTime, 1005, 10, 20, 2, true};
-        game.Speech.SaidText = 1;
-        game.Speech.FaceTalkChar = &game.Characters[2];
-        game.TextLayout.LongestLine = 9;
-        game.BuiltinDialogs.Font = 1;
-        game.LipSync.CurLine = 3;
-        game.Cursor.Mode = 2;
-        game.Cursor.Look = 2;
-        game.Cursor.HotX = 5;
-        game.Cursor.Frame = 2;
-        game.Cursor.Delay = 4;
-        game.Cursor.LastX = 30;
-        game.Events.Queue.resize(1);
-        game.Events.InEntersScreen = true;
-        game.Events.DoneAsError = true;
-        game.Events.InLeavesScreen = 3;
-        game.GetRoom().BgJustChanged = 1;
-        game.GetRoom().WalkBehindBaselinesChanged = true;
-        ASSERT_NE(UntabledPlayLines(*started), UntabledPlayLines(game));
-
-        KeepAcrossRestore(game, *incoming, has_options);
-
-        // what it keeps: the running game's
-        for (int opt = 0; opt < GameDef::MAX_OPTIONS; ++opt)
-        {
-            EXPECT_EQ(is_kept(opt) ? game.Options[opt] : started->Options[opt], incoming->Options[opt])
-                << "option " << opt;
-        }
-        EXPECT_EQ(4, incoming->GuiButtons[0].GetImageOffsetX());
-        EXPECT_EQ(-2, incoming->GuiButtons[0].GetImageOffsetY());
-        // and nothing else: with those given to the game started as it was too, the two are equal
-        for (int opt = 0; opt < GameDef::MAX_OPTIONS; ++opt)
-        {
-            if (is_kept(opt))
-                started->Options[opt] = game.Options[opt];
-        }
-        EXPECT_EQ("", DiffGames(*started, *incoming));
-        EXPECT_EQ(UntabledPlayLines(*started), UntabledPlayLines(*incoming));
-        for (size_t i = 1; i < incoming->GuiButtons.size(); ++i)
-        {
-            EXPECT_EQ(started->GuiButtons[i].GetImageOffsetX(), incoming->GuiButtons[i].GetImageOffsetX()) << i;
-            EXPECT_EQ(started->GuiButtons[i].GetImageOffsetY(), incoming->GuiButtons[i].GetImageOffsetY()) << i;
-        }
-        EndGame(*incoming);
-        EndGame(*started);
+        EXPECT_EQ(is_kept(opt) ? game.Options[opt] : started->Options[opt], incoming->Options[opt]) << "option " << opt;
     }
+    EXPECT_EQ(4, incoming->GuiButtons[0].GetImageOffsetX());
+    EXPECT_EQ(-2, incoming->GuiButtons[0].GetImageOffsetY());
+    // and nothing else: with those given to the game started as it was too, the two are equal
+    for (int opt = 0; opt < GameDef::MAX_OPTIONS; ++opt)
+    {
+        if (is_kept(opt))
+            started->Options[opt] = game.Options[opt];
+    }
+    EXPECT_EQ("", DiffGames(*started, *incoming));
+    EXPECT_EQ(UntabledPlayLines(*started), UntabledPlayLines(*incoming));
+    for (size_t i = 1; i < incoming->GuiButtons.size(); ++i)
+    {
+        EXPECT_EQ(started->GuiButtons[i].GetImageOffsetX(), incoming->GuiButtons[i].GetImageOffsetX()) << i;
+        EXPECT_EQ(started->GuiButtons[i].GetImageOffsetY(), incoming->GuiButtons[i].GetImageOffsetY()) << i;
+    }
+    EndGame(*incoming);
+    EndGame(*started);
 }
 
 // A save holds every option: an option above OPT_HIGHESTOPTION_321 that a script may set comes back from it; a
@@ -4699,7 +4686,7 @@ TEST_F(GameEntities, ComponentsNotRestoredKeepTheRunningGamesState)
     EXPECT_EQ(DFLG_ON, game.Dialogs[1].Options[1].Flags);
 }
 
-// The "Plugin Data" block is kept as bytes, with its version, while a save is read into the new game: no plugin is
+// The "Plugin Data" block is kept as bytes while a save is read into the new game: no plugin is
 // asked to read it then. The restored game gives it to the plugins once it is the running one (EnterRestoredGame), and
 // a refused restore gives them back what they wrote before it (ResumeGame): not run here, the tests have no plugin.
 TEST_F(GameEntities, PluginDataIsKeptWhileTheSaveIsRead)
@@ -4719,7 +4706,6 @@ TEST_F(GameEntities, PluginDataIsKeptWhileTheSaveIsRead)
     EndGame(*incoming);
     ASSERT_TRUE(err) << err->FullMessage().GetCStr();
     EXPECT_TRUE(r_data.HasPluginData);
-    EXPECT_EQ(static_cast<int32_t>(kPluginSvgVersion_36115), r_data.PluginDataVersion);
     EXPECT_EQ(component, r_data.PluginData);
 }
 
@@ -4842,9 +4828,9 @@ TEST_F(GameEntities, RestoredOverlaysAreCounted)
 namespace
 {
 
-// The components of the old-format saves (Engine/test/data/legacy_save): all that a game without scripts has, so not
-// "Script Modules", "Managed Pool" and "RTTI"; "Dynamic Sprites" once, as the engine selects it for a whole save
-const SaveCmpSelection kLegacySaveComponents =
+// The blocks of a whole save of a game without scripts: all but "Script Modules", "Managed Pool" and "RTTI";
+// "Dynamic Sprites" once, as the engine selects it for a whole save
+const SaveCmpSelection kWholeSaveBlocks =
     static_cast<SaveCmpSelection>(kSaveCmp_All & ~(kSaveCmp_Scripts | kSaveCmp_ObjectSprites));
 
 // The values of a game that no field table holds, by name ("Options[3]", "Overlays[1].X"), each printed as the field
@@ -5018,7 +5004,6 @@ void PutRestoredDataValues(SaveValues &values, const RestoredData &r_data)
     const std::string prefix = "RestoredData.";
     PutValue(values, prefix + "FPS", r_data.FPS);
     PutValue(values, prefix + "LoopCounter", r_data.LoopCounter);
-    PutValue(values, prefix + "HasLoopCounter", r_data.HasLoopCounter);
     PutValue(values, prefix + "CursorMode", r_data.CursorMode);
     PutValue(values, prefix + "CursorID", r_data.CursorID);
     for (size_t i = 0; i < r_data.Cameras.size(); ++i)
@@ -5083,7 +5068,6 @@ void PutRestoredDataValues(SaveValues &values, const RestoredData &r_data)
     PutValue(values, prefix + "RoomZoomLevels1", r_data.RoomZoomLevels1);
     PutValue(values, prefix + "RoomZoomLevels2", r_data.RoomZoomLevels2);
     PutValue(values, prefix + "HasPluginData", r_data.HasPluginData);
-    PutValue(values, prefix + "PluginDataVersion", r_data.PluginDataVersion);
     PutValue(values, prefix + "PluginData", r_data.PluginData);
     const SaveRestoredDataCounts &counts = r_data.DataCounts;
     PutValue(values, prefix + "DataCounts.GameInfo", counts.GameInfo);
@@ -5101,10 +5085,10 @@ void PutRestoredDataValues(SaveValues &values, const RestoredData &r_data)
     PutValue(values, prefix + "DataCounts.Room", counts.Room);
 }
 
-// The values of a game that the old save format holds outside the field tables: the game setup's options and values, the
+// The values of a game that the blocks hold outside the field tables: the game setup's options and values, the
 // palette, the interface's and the cursor's values, the viewports and cameras, the room's play values that the "Game
-// State" component holds, the GUIs, the overlays and the move lists (by their tables), the dynamic sprites, and what
-// the reader keeps aside
+// State" block holds, the GUIs, the overlays and the move lists (by their tables), the dynamic sprites, and what the
+// reader keeps aside
 SaveValues GameSaveValues(Game &game, const RestoredData &r_data)
 {
     SaveValues values;
@@ -5162,8 +5146,9 @@ void AddValueLines(std::vector<std::string> &lines, const SaveValues &restored, 
     }
 }
 
-// The lines of DiffFields by the table of T for each element of a restored list, against the started list's element or,
-// past its end, a new one: "<name>[<index>].<field>: <restored> != <started>"; and a line if the lengths differ
+// The lines of DiffFields by the table of T, without the derived fields, for each element of a restored list, against
+// the started list's element or, past its end, a new one: "<name>[<index>].<field>: <restored> != <started>"; and a
+// line if the lengths differ
 template <typename T, typename List>
 void AddListLines(std::vector<std::string> &lines, const std::string &name, const List &restored, const List &started)
 {
@@ -5176,32 +5161,32 @@ void AddListLines(std::vector<std::string> &lines, const std::string &name, cons
     for (size_t i = 0; i < count; ++i)
     {
         const Element &other = i < std::size(started) ? started[i] : none;
-        for (const String &line : DiffFields<T>(restored[i], other))
+        for (const String &line : DiffFields<T>(restored[i], other, false))
             lines.push_back(name + "[" + std::to_string(i) + "]." + line.GetCStr());
     }
 }
 
 // The lines in which a restored room state differs from a started one, by its table: the objects element by element,
 // against a new object past the end of the started list (AddListLines; DiffFields gives one line for lists whose
-// lengths differ), every other field by DiffFields
+// lengths differ), every other field by DiffFields; the derived fields are left out
 void AddRoomStateLines(std::vector<std::string> &lines, const std::string &prefix, const RoomState &restored,
                        const RoomState &started)
 {
     AddListLines<RoomObject>(lines, prefix + "Objects", restored.Objects, started.Objects);
-    for (const String &line : DiffFields(restored, started))
+    for (const String &line : DiffFields(restored, started, false))
         lines.push_back(prefix + line.GetCStr());
 }
 
 // The fields in which a game that a save was read into differs from a game started as it was, one line each, in the
 // form of DiffFields with the field's place in front, the restored value first ("Characters[1].Baseline: 9 != 8"): the
-// game state, the characters, inventory items, dialogs, mouse cursors, views and audio types by their tables; the room
-// states (none for a room that the started game has no state for) and the temporary room's; the values that no table
-// holds (GameSaveValues), with what each reader kept aside
+// game state, the characters, inventory items, dialogs, mouse cursors, views and audio types by their tables, without
+// their derived fields; the room states (none for a room that the started game has no state for) and the temporary
+// room's; the values that no table holds (GameSaveValues), with what each reader kept aside
 std::vector<std::string> ChangedFields(Game &restored, const RestoredData &r_data, Game &started,
                                        const RestoredData &started_data)
 {
     std::vector<std::string> lines;
-    for (const String &line : DiffFields(restored.Play, started.Play))
+    for (const String &line : DiffFields(restored.Play, started.Play, false))
         lines.push_back(std::string("Play.") + line.GetCStr());
     AddListLines<CharacterDef>(lines, "Characters", restored.Characters, started.Characters);
     AddListLines<CharacterState>(lines, "Characters", restored.Characters, started.Characters);
@@ -5234,197 +5219,7 @@ std::vector<std::string> ChangedFields(Game &restored, const RestoredData &r_dat
     return unique;
 }
 
-// The bytes of a file; empty if it cannot be read
-std::vector<uint8_t> ReadFileBytes(const std::string &path)
-{
-    std::unique_ptr<Stream> in = File::OpenFileRead(path.c_str());
-    if (!in)
-        return {};
-    std::vector<uint8_t> bytes(static_cast<size_t>(in->GetLength()));
-    bytes.resize(in->Read(bytes.data(), bytes.size()));
-    return bytes;
-}
-
-// The lines of an expectations file but its comments ("#") and the empty ones, without their line ends
-std::vector<std::string> ExpectedLines(const std::string &path)
-{
-    std::vector<std::string> lines;
-    std::unique_ptr<Stream> in = File::OpenFileRead(path.c_str());
-    if (!in)
-        return lines;
-    TextStreamReader reader(std::move(in));
-    while (!reader.EOS())
-    {
-        std::string line = reader.ReadLine().GetCStr();
-        if (!line.empty() && line.back() == '\r')
-            line.pop_back();
-        if (!line.empty() && line[0] != '#')
-            lines.push_back(line);
-    }
-    return lines;
-}
-
 } // namespace
-
-// Fixture for the old-format saves (Engine/test/data/legacy_save): the game of GameEntities, started as a new game is
-// with its sprite file, whose definition the read games are started on
-class LegacySave : public GameEntities
-{
-protected:
-    void SetUp() override
-    {
-        GameEntities::SetUp();
-        StartWithSpriteFile();
-        StartForRestore();
-    }
-
-    // Reads an old-format save with the reader of that format (SavegameComponents::ReadAll) into a game started as a new
-    // game on the fixture's definition, and returns the fields in which it then differs from a second game started so
-    // (ChangedFields); error is the read's error, or the fields in which the two games differ before the read
-    static std::vector<std::string> ReadLegacySave(const std::vector<uint8_t> &save, std::string &error)
-    {
-        Game &game = Game::Current();
-        std::unique_ptr<Game> started = game.NewOnSameDefinition();
-        StartWholeGame(*started);
-        std::unique_ptr<Game> restored = game.NewOnSameDefinition();
-        StartWholeGame(*restored);
-        // RestoredData leaves the room unset
-        RestoredData started_data;
-        started_data.Room = -1;
-        RestoredData r_data;
-        r_data.Room = -1;
-        std::vector<std::string> lines = ChangedFields(*restored, r_data, *started, started_data);
-        if (!lines.empty())
-        {
-            error = "two games started alike differ: " + lines.front();
-        }
-        else
-        {
-            CurrentGameScope scope(*restored);
-            Stream in(std::make_unique<VectorStream>(save));
-            PreservedParams pp;
-            HSaveError err = SavegameComponents::ReadAll(&in, kSvgVersion_Current, kLegacySaveComponents, pp, r_data);
-            if (!err)
-                error = err->FullMessage().GetCStr();
-        }
-        lines = ChangedFields(*restored, r_data, *started, started_data);
-        EndGame(*restored);
-        EndGame(*started);
-        return lines;
-    }
-};
-
-// The reader of the old save format reads the saves that the engine of commit e22f606f3 wrote in that format with its
-// writers (Engine/test/data/legacy_save: agssave.plain, and agssave.deflated with every component compressed) into a
-// game started as a new game: every line of the expectations beside each (plain.txt, deflated.txt) is a field that the
-// read changed, with the value it gave. The read may change more fields than a file lists: a field added to a table
-// later is not in the save and keeps its starting value; a field whose row is dropped later has its line deleted by hand.
-TEST_F(LegacySave, OldFormatSavesAreReadAsTheEngineWroteThem)
-{
-    const std::string dir = LEGACY_SAVE_DATA_DIR;
-    for (const char *name : {"plain", "deflated"})
-    {
-        SCOPED_TRACE(name);
-        const std::vector<uint8_t> save = ReadFileBytes(dir + "/agssave." + name);
-        ASSERT_FALSE(save.empty()) << "missing " << dir << "/agssave." << name;
-        const std::vector<std::string> expected = ExpectedLines(dir + "/" + name + ".txt");
-        ASSERT_FALSE(expected.empty()) << "missing " << dir << "/" << name << ".txt";
-        std::string error;
-        const std::vector<std::string> lines = ReadLegacySave(save, error);
-        ASSERT_EQ("", error);
-        const std::set<std::string> changed(lines.begin(), lines.end());
-        std::string missing;
-        for (const std::string &line : expected)
-        {
-            if (changed.count(line) == 0)
-                missing += line + "\n";
-        }
-        EXPECT_EQ("", missing) << "the fields above did not come back from the save as listed";
-    }
-}
-
-// The state that the old-format save gives a game (every saved field changed; GUIs, overlays, room states and move
-// lists included) comes back the same through a save of the blocks written from that game: the fields in which the game
-// read from the blocks differs from a game started as new are those of the game read from the old format. What the
-// readers keep aside (the lines "RestoredData.") is not compared: the blocks' writer takes those values from the game,
-// which the reader of the old format did not give them (the cursor, the game speed, the cameras' state, the channels).
-TEST_F(LegacySave, OldFormatSaveComesBackTheSameThroughTheBlocks)
-{
-    const std::string dir = LEGACY_SAVE_DATA_DIR;
-    const std::vector<uint8_t> save = ReadFileBytes(dir + "/agssave.plain");
-    ASSERT_FALSE(save.empty()) << "missing " << dir << "/agssave.plain";
-    Game &game = Game::Current();
-    std::unique_ptr<Game> started = game.NewOnSameDefinition();
-    StartWholeGame(*started);
-    std::unique_ptr<Game> from_legacy = game.NewOnSameDefinition();
-    StartWholeGame(*from_legacy);
-    std::unique_ptr<Game> from_blocks = game.NewOnSameDefinition();
-    StartWholeGame(*from_blocks);
-    RestoredData started_data;
-    RestoredData legacy_data;
-    RestoredData blocks_data;
-    std::string error;
-    std::vector<uint8_t> blocks;
-    {
-        CurrentGameScope scope(*from_legacy);
-        // cleared as a restore clears the game it reads into: the cameras that the read makes are the save's alone
-        ClearForRestore(*from_legacy);
-        Stream in(std::make_unique<VectorStream>(save));
-        PreservedParams pp;
-        HSaveError err = SavegameComponents::ReadAll(&in, kSvgVersion_Current, kLegacySaveComponents, pp, legacy_data);
-        if (err)
-        {
-            // the room that the save was made in, as the restored game is entered with it (EnterRestoredGame): the
-            // "Loaded Room State" block holds the temporary room's state for it
-            from_legacy->DisplayedRoom = legacy_data.Room;
-            Stream out(std::make_unique<VectorStream>(blocks, kStream_Write));
-            err = SavegameBlocks::WriteAll(&out, kLegacySaveComponents, false, legacy_data.LoopCounter, nullptr);
-            from_legacy->DisplayedRoom = -1;
-        }
-        if (!err)
-            error = err->FullMessage().GetCStr();
-    }
-    if (error.empty())
-    {
-        CurrentGameScope scope(*from_blocks);
-        ClearForRestore(*from_blocks);
-        Stream in(std::make_unique<VectorStream>(blocks));
-        PreservedParams pp;
-        HSaveError err = SavegameBlocks::ReadAll(&in, kSaveRev_Current, kLegacySaveComponents, pp, blocks_data);
-        if (!err)
-            error = err->FullMessage().GetCStr();
-    }
-    const auto game_lines = [](std::vector<std::string> lines)
-    {
-        lines.erase(std::remove_if(lines.begin(), lines.end(),
-                                   [](const std::string &line) { return line.rfind("RestoredData.", 0) == 0; }),
-                    lines.end());
-        return lines;
-    };
-    const std::vector<std::string> legacy_lines =
-        game_lines(ChangedFields(*from_legacy, legacy_data, *started, started_data));
-    const std::vector<std::string> blocks_lines =
-        game_lines(ChangedFields(*from_blocks, blocks_data, *started, started_data));
-    EndGame(*from_blocks);
-    EndGame(*from_legacy);
-    EndGame(*started);
-    ASSERT_EQ("", error);
-    EXPECT_LT(1500u, legacy_lines.size());
-    std::string differ;
-    const std::set<std::string> in_legacy(legacy_lines.begin(), legacy_lines.end());
-    const std::set<std::string> in_blocks(blocks_lines.begin(), blocks_lines.end());
-    for (const std::string &line : legacy_lines)
-    {
-        if (in_blocks.count(line) == 0)
-            differ += "  lost: " + line + "\n";
-    }
-    for (const std::string &line : blocks_lines)
-    {
-        if (in_legacy.count(line) == 0)
-            differ += "  gained: " + line + "\n";
-    }
-    EXPECT_EQ("", differ);
-}
 
 //-----------------------------------------------------------------------------
 //
@@ -6276,7 +6071,6 @@ TEST_F(RoomSaveBlocks, RoomStatesComeBackWithEverySavedFieldAndTheirNames)
     GetRoomState(9); // not visited
     RestoredData r_data;
     std::unique_ptr<Game> incoming = SaveAndRead(kSaveCmp_Rooms, r_data);
-    EXPECT_TRUE(r_data.HasRoomNames);
     for (int room : {3, 8})
     {
         SCOPED_TRACE(testing::Message() << "room " << room);
@@ -6362,7 +6156,6 @@ TEST_F(RoomSaveBlocks, LoadedRoomComesBackWithItsChangedImagesAndTheTemporarySta
         EXPECT_EQ(-5 - i, r_data.RoomZoomLevels1[i]) << "walkable area " << i;
         EXPECT_EQ(7 + i, r_data.RoomZoomLevels2[i]) << "walkable area " << i;
     }
-    EXPECT_TRUE(r_data.HasRoomNames);
     EXPECT_EQ("", JoinLines(DiffFields(expected, incoming->GetRoom().TempState, false)));
     EndGame(*incoming);
 }
@@ -6378,7 +6171,6 @@ TEST_F(RoomSaveBlocks, LoadedRoomWithAStateOfItsOwnHoldsNoTemporaryState)
     RestoredData r_data;
     std::unique_ptr<Game> incoming = SaveAndRead(kSaveCmp_ThisRoom, r_data);
     EXPECT_EQ(5, r_data.Room);
-    EXPECT_FALSE(r_data.HasRoomNames);
     EXPECT_EQ("", JoinLines(DiffFields(RoomState(), incoming->GetRoom().TempState)));
     EndGame(*incoming);
 }
@@ -6479,7 +6271,6 @@ TEST_F(RoomSaveBlocks, RestoreIsRefusedWhenARoomFileHasAnotherNameAtAnIndex)
     MakeRoomState(5, 3, 1);
     RestoredData r_data;
     std::unique_ptr<Game> incoming = SaveAndRead(kSaveCmp_Rooms, r_data);
-    ASSERT_TRUE(r_data.HasRoomNames);
     const SavedRoomNames saved = RoomNamesOf(*incoming->RoomStates[5]);
     EXPECT_STREQ("r5_Objects2", saved.Objects[2].GetCStr());
     for (const auto &list : kRoomNameLists)
@@ -6567,33 +6358,6 @@ TEST_F(RoomSaveBlocks, LongerListInTheRoomFileAndAnUnreadableRoomPass)
     EndGame(*incoming);
 }
 
-// A save without the rooms' names (a save of the legacy format: RestoredData::HasRoomNames is false, the states as the
-// legacy reader leaves them, with no names) is not checked: its states take the room files' names, so that the next
-// save holds them
-TEST_F(RoomSaveBlocks, SaveWithoutRoomNamesTakesTheRoomFilesNames)
-{
-    MakeRoomState(5, 3, 1);
-    RestoredData r_data;
-    std::unique_ptr<Game> incoming = SaveAndRead(kSaveCmp_Rooms, r_data);
-    RoomState &state = *incoming->RoomStates[5];
-    SavedRoomNames none = RoomNamesOf(state);
-    for (const auto &list : kRoomNameLists)
-        std::fill((none.*list.List).begin(), (none.*list.List).end(), String());
-    GiveRoomNames(none, state);
-    r_data.HasRoomNames = false;
-    SavedRoomNames in_file = NamesFor(5, state);
-    in_file.Regions[1] = "rOther";
-    HSaveError err = CheckRestoredRoomNames(*incoming, kSaveCmp_Rooms, r_data,
-                                            [&](int, RoomDef &def) -> HError
-                                            {
-                                                def = DefinitionWithNames(in_file);
-                                                return HError::None();
-                                            });
-    EXPECT_TRUE(err) << (err ? "" : err->FullMessage().GetCStr());
-    EXPECT_EQ("", JoinLines(DiffFields(in_file, RoomNamesOf(state))));
-    EndGame(*incoming);
-}
-
 // A restore that takes neither "Room States" nor "Loaded Room State" from the save reads no room file
 TEST_F(RoomSaveBlocks, SelectionWithoutTheRoomsReadsNoRoomFile)
 {
@@ -6618,6 +6382,86 @@ TEST_F(RoomSaveBlocks, SelectionWithoutTheRoomsReadsNoRoomFile)
     EXPECT_TRUE(CheckRestoredRoomNames(*incoming, kSaveCmp_All, r_data, reader));
     EXPECT_EQ((std::vector<int>{5, MAX_ROOMS + 1}), rooms_read);
     EndGame(*incoming);
+}
+
+// A game whose every saved field of the tables is changed (AlterFields: the game state, the characters, inventory items,
+// dialogs, mouse cursors, the framed view and audio types, a room state), with values outside them changed too (an option, the
+// paused level, the dialog bullet, the palette), comes back the same through a save of every block that a game without
+// scripts has (kWholeSaveBlocks), read as a restore reads it: the fields in which the game read from the blocks differs
+// from a game started as new are those of the game written (ChangedFields, without the derived fields). What the reader
+// keeps aside (the lines "RestoredData.") is not compared: the game written has none.
+TEST_F(RoomSaveBlocks, WholeGameComesBackTheSameThroughTheBlocks)
+{
+    StartWithSpriteFile();
+    StartForRestore();
+    Game &game = Game::Current();
+    std::unique_ptr<Game> started = game.NewOnSameDefinition();
+    StartWholeGame(*started);
+    AlterFields(game.Play);
+    // the game state's lists of one entry per audio type, GUI and control of a type, which AlterFields makes one entry
+    // longer, cut back to a started game's lengths: the reader keeps the lengths of the game that it reads into
+    game.Play.DefaultAudioTypeVolumes.resize(started->Play.DefaultAudioTypeVolumes.size());
+    game.Play.GuiProperties.resize(started->Play.GuiProperties.size());
+    for (size_t type = 0; type < std::size(game.Play.GuiControlProperties); ++type)
+        game.Play.GuiControlProperties[type].resize(started->Play.GuiControlProperties[type].size());
+    for (Character &ch : game.Characters)
+        AlterParts<CharacterDef, CharacterState>(ch, FieldRole::Saved);
+    for (InventoryItem &item : game.InventoryItems)
+        AlterParts<InventoryItemDef, InventoryItemState>(item, FieldRole::Saved);
+    for (Dialog &dialog : game.Dialogs)
+    {
+        AlterParts<DialogDef, DialogState>(dialog, FieldRole::Saved);
+        // the save holds an option's text while its flags have DFLG_TEXTSET, which the engine sets with the text
+        for (DialogOption &option : dialog.Options)
+            option.Flags |= DFLG_TEXTSET;
+    }
+    for (MouseCursor &cursor : game.MouseCursors)
+        AlterFields(cursor);
+    // the framed view (EveryViewFrameFieldIsRestored); the counts stay the lists' lengths, which the save's writer
+    // follows
+    View &view = game.Views[kFramedView];
+    AlterFields(view);
+    view.LoopCount = static_cast<int>(view.Loops.size());
+    for (ViewLoop &loop : view.Loops)
+        loop.FrameCount = static_cast<int>(loop.Frames.size());
+    for (AudioClipType &type : game.AudioClipTypes)
+        AlterFields(type);
+    RoomState &state = MakeRoomState(3, 2, 1);
+    state = AsRestored(state);
+    game.Options[OPT_DIALOGGAP] = 9;
+    game.Paused = 1;
+    game.DialogBulletSprite = 65;
+    game.Palette[5] = {1, 2, 3, 0};
+
+    RestoredData r_data;
+    std::unique_ptr<Game> incoming = SaveAndRead(kWholeSaveBlocks, r_data);
+    const RestoredData no_data;
+    const auto game_lines = [](std::vector<std::string> lines)
+    {
+        lines.erase(std::remove_if(lines.begin(), lines.end(),
+                                   [](const std::string &line) { return line.rfind("RestoredData.", 0) == 0; }),
+                    lines.end());
+        return lines;
+    };
+    const std::vector<std::string> written_lines = game_lines(ChangedFields(game, no_data, *started, no_data));
+    const std::vector<std::string> read_lines = game_lines(ChangedFields(*incoming, r_data, *started, no_data));
+    EndGame(*started);
+    EndGame(*incoming);
+    EXPECT_LT(500u, written_lines.size());
+    std::string differ;
+    const std::set<std::string> in_written(written_lines.begin(), written_lines.end());
+    const std::set<std::string> in_read(read_lines.begin(), read_lines.end());
+    for (const std::string &line : written_lines)
+    {
+        if (in_read.count(line) == 0)
+            differ += "  lost: " + line + "\n";
+    }
+    for (const std::string &line : read_lines)
+    {
+        if (in_written.count(line) == 0)
+            differ += "  gained: " + line + "\n";
+    }
+    EXPECT_EQ("", differ);
 }
 
 // The engine's reader of a room file's names (ReadRoomFileScriptNames) reads them from room<N>.crm through the asset

@@ -43,29 +43,6 @@ using Common::Version;
 typedef std::shared_ptr<Stream> PStream;
 
 //-----------------------------------------------------------------------------
-// The version of the legacy save format: the components that engines before the save revisions wrote, after the
-// signature SavegameSource::LegacySignature (savegame_components.cpp reads them; this engine writes none)
-//
-// 8      last old style saved game format (of AGS 3.2.1)
-// 9      first new style (self-descriptive block-based) format version
-// 10-13  revisions of 3.5.0 and 3.5.1
-// Since 3.6.0: value is defined as AGS version represented as NN,NN,NN,NN.
-// 3060300  3.6.3: the file format block (offsets, flags) and compressed components
-// 4000000  the first 4.0 format; the 3.99.99 engines before it wrote 20 and 3999999
-// 4000018  sync with 3.6.3 (the file format block and compression)
-// This engine reads legacy saves from 4000000 on (kSvgVersion_LowestSupported); an older one is refused with
-// kSvgErr_FormatVersionNotSupported.
-//-----------------------------------------------------------------------------
-enum SavegameVersion
-{
-    kSvgVersion_Undefined = 0,
-    kSvgVersion_400 = 4000000,
-    kSvgVersion_400_18 = 4000018, // sync with 3.6.3 (added compression)
-    kSvgVersion_Current = kSvgVersion_400_18,
-    kSvgVersion_LowestSupported = kSvgVersion_400 // change if support dropped
-};
-
-//-----------------------------------------------------------------------------
 // The revision of the save format that this engine writes: the blocks of savegame_blocks.cpp, after the signature
 // SavegameSource::Signature (RUNTIME-SPLIT.md 6a, "The design of 5.12").
 //
@@ -82,8 +59,7 @@ enum SavegameVersion
 //-----------------------------------------------------------------------------
 enum SaveRevision : int32_t
 {
-    kSaveRev_Legacy = 0, // a save of the legacy format (SavegameVersion): the steps of UpgradeRestoredGame run after it
-    kSaveRev_First = 1,  // the first format written from the field rows; not read any more (kSaveRev_LowestSupported)
+    kSaveRev_First = 1, // the first format written from the field rows; not read any more (kSaveRev_LowestSupported)
     kSaveRev_ListNames = 2, // the script names of the characters, inventory items, dialogs and mouse cursors, which a
                             // restore checks; the last wait's result, the location of the saved cursor and the portrait
                             // swap's second character added; the random seed dropped; not read any more
@@ -113,7 +89,6 @@ enum SavegameErrorType
     kSvgErr_ComponentSerialization,
     kSvgErr_ComponentUnserialization,
     kSvgErr_InconsistentFormat,
-    kSvgErr_UnsupportedComponentVersion,
     kSvgErr_GameContentAssertion,
     kSvgErr_InconsistentData,
     kSvgErr_InconsistentPlugin,
@@ -138,7 +113,7 @@ enum SaveFileFormatFlags
     kSvgFmt_DeflateComponents = 0x0001
 };
 
-// The file format block, which follows the version number in the save header (since 4000018):
+// The file format block, which follows the revision in the save header:
 // five 32-bit values, FileFormatSize, Flags and the three offsets, in this order.
 // FileFormatOffset is not stored in the file, it is the position where the block starts.
 // All offsets count from the start of the file (the signature included).
@@ -152,23 +127,21 @@ struct SavegameFileFormat
     uint32_t GameDataOffset = 0u;   // offset of the game state data in file
 };
 
-// Which format a save's game data has, and its number, as the save's header gives them: the blocks (savegame_blocks.h)
-// at a revision, or the legacy components (savegame_components.h) at a version. The default is the format that this
-// engine writes.
+// The revision of a save's game data (the blocks, savegame_blocks.h), as the save's header gives it. The default is the
+// revision that this engine writes.
 struct SaveDataFormat
 {
-    bool IsLegacy = false;
-    SaveRevision Revision = kSaveRev_Current;              // kSaveRev_Legacy for a legacy save
-    SavegameVersion LegacyVersion = kSvgVersion_Undefined; // a legacy save's version
+    SaveRevision Revision = kSaveRev_Current;
 };
 
 // SavegameSource defines a successfully opened savegame stream
 struct SavegameSource
 {
-    // The signature that this engine writes, and the one of the legacy format, which selects the legacy reader. They
-    // differ in length and in their first bytes (CheckSaveSignature, savegame.cpp).
+    // The signature that this engine writes, and the one of upstream's save format (the saves of AGS 4.0 engines and of
+    // this fork's before its own format), which this engine does not read. They differ in length and in their first
+    // bytes (CheckSaveSignature, savegame.cpp).
     static const String Signature;
-    static const String LegacySignature;
+    static const String UpstreamSignature;
 
     // Name of the savefile
     String Filename;
@@ -284,10 +257,10 @@ enum SaveCmpSelection
 // NOTE: this function is a pure formality now, made in case we'll have something
 // like a virtual save files at some point (so you can't use File::IsFile).
 bool DoesSavegameExist(const String &filename);
-// Opens savegame for reading, and reads the save signature, the format's number (a revision, or a legacy version) and
-// the parts of the description selected by 'elems' into 'desc'; 'src' receives the open stream, positioned at the game
-// data, and the format of the data. A revision outside kSaveRev_LowestSupported to kSaveRev_Current, or a legacy version
-// outside the ones this engine reads, is refused with kSvgErr_FormatVersionNotSupported.
+// Opens savegame for reading, and reads the save signature, the revision and the parts of the description selected by
+// 'elems' into 'desc'; 'src' receives the open stream, positioned at the game data, and the revision of the data. A
+// file without this engine's signature is refused with kSvgErr_SignatureFailed, a revision outside
+// kSaveRev_LowestSupported to kSaveRev_Current with kSvgErr_FormatVersionNotSupported.
 HSaveError OpenSavegame(const String &filename, SavegameSource &src, SavegameDescription &desc,
                         SavegameDescElem elems = kSvgDesc_All);
 // Opens savegame, reads the savegame description (only the parts selected by 'elems'),

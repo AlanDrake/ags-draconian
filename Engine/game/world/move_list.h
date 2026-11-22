@@ -19,7 +19,6 @@
 
 #include "debug/assert.h"
 #include "game/runtime_defines.h" // RunPathParams
-#include "game/save/savegame.h"
 #include "util/geometry.h"
 
 // Forward declaration
@@ -27,7 +26,6 @@ namespace AGS
 {
 namespace Common
 {
-class Stream;
 template <typename T>
 struct FieldTable;
 } // namespace Common
@@ -39,16 +37,6 @@ enum MoveListStageFlags
     kMoveStage_Direct = 0x01 // ignoring walkable areas
 };
 
-
-// Before 4.0: 0 (3.5.0 pre-alpha); 1 (3.5.0) new pathfinder, arbitrary number of stages;
-// 2 (3.6.1.9) skip empty lists, progress as float; 3060208 flags per stage
-enum MoveListSvgVersion
-{
-    kMoveSvgVersion_400 = 4000000,   // fixed->floats, positions are int32
-    kMoveSvgVersion_40006 = 4000006, // extra running params (repeat, dir)
-    kMoveSvgVersion_40016 = 4000016, // sync with 3.6.2.8 (flags per stage)
-    kMoveSvgVersion_40020 = 4000020, // expanded animation flow params
-};
 
 class MoveList
 {
@@ -136,9 +124,6 @@ public:
     // start for a finished list and for a stage that the list has no speed for (a backward run that ended wraps Stage
     // below 0), otherwise the position of the stage's progress
     void ComputeCurrentPos();
-
-    // Reads a list in the legacy save format (the "Move Lists" component)
-    AGS::Engine::HSaveError ReadFromSavegame(AGS::Common::Stream *in, int32_t cmp_ver);
 
 private:
     // Set MoveList to the done state; note this does not free the path itself

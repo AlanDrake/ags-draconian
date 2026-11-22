@@ -334,7 +334,7 @@ TEST(OverlayState, EveryRowNamesItsOwnMember)
 }
 
 // An overlay made of a state has the state's fields and the scaled size derived from them, as an overlay read from a
-// save has it (ScreenOverlay::ReadFromSavegame); so has an animation made of a state
+// save has it (ReadOverlaysBlock, savegame_blocks.cpp); so has an animation made of a state
 TEST(OverlayState, OverlayOfAStateDerivesTheScaledSize)
 {
     ScreenOverlayState state;

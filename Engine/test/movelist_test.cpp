@@ -27,7 +27,6 @@
 #include "util/field_table.h"
 
 using namespace AGS::Common;
-using namespace AGS::Engine;
 
 namespace
 {

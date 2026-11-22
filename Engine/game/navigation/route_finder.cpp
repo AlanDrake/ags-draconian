@@ -22,6 +22,8 @@ namespace AGS
 namespace Engine
 {
 
+using Common::Bitmap;
+
 bool MaskRouteFinder::CanSeeFrom(int srcx, int srcy, int dstx, int dsty, int *lastcx, int *lastcy)
 {
     if (!_walkablearea)

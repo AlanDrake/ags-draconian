@@ -188,8 +188,6 @@ target_sources(engine
     game/save/savegame.h
     game/save/savegame_blocks.cpp
     game/save/savegame_blocks.h
-    game/save/savegame_components.cpp
-    game/save/savegame_components.h
     game/save/savegame_internal.h
     game/script.cpp
     game/script.h
@@ -743,7 +741,6 @@ if(AGS_TESTS)
     target_compile_definitions(engine_full_test PRIVATE
         SCRIPT_EXPORTS_SNAPSHOT="${CMAKE_CURRENT_SOURCE_DIR}/test/data/script_exports.txt"
         RELEASE_EXPORTS_4_0_0_30="${CMAKE_CURRENT_SOURCE_DIR}/test/data/script_exports_4.0.0.30.txt"
-        LEGACY_SAVE_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/test/data/legacy_save"
         SAVE_SCHEMA_SNAPSHOT="${CMAKE_CURRENT_SOURCE_DIR}/test/data/save_schema.txt")
     target_link_libraries(
         engine_full_test
@@ -759,24 +756,18 @@ if(AGS_TESTS)
     gtest_add_tests(TARGET engine_test)
     gtest_add_tests(TARGET engine_full_test)
 
-    # Games and saves made by released AGS 4 versions (Common/test/data/compat/make_fixtures.py)
+    # Games made by released AGS 4 editors (Common/test/data/compat/make_fixtures.py), run twice by this engine: the
+    # first run saves to slot 1, the second restores that save and checks the state
     if(NOT ANDROID AND NOT EMSCRIPTEN)
         foreach(release 4.0.0.27 4.0.0.30)
-            add_test(NAME compat_restore_${release}
+            add_test(NAME compat_game_${release}
                 COMMAND ${CMAKE_COMMAND}
                     -DENGINE=$<TARGET_FILE:ags>
                     -DFIXTURE=${CMAKE_SOURCE_DIR}/Common/test/data/compat/${release}
                     -DWORK=${CMAKE_CURRENT_BINARY_DIR}/compat/${release}
+                    -DMAKE_SAVE=ON
                     -P ${CMAKE_CURRENT_SOURCE_DIR}/test/compat_restore.cmake)
         endforeach()
-        # A save of the 4.0.0.30 game written by the fork's last engine with the old save format
-        add_test(NAME compat_restore_draconian-old-format
-            COMMAND ${CMAKE_COMMAND}
-                -DENGINE=$<TARGET_FILE:ags>
-                -DFIXTURE=${CMAKE_SOURCE_DIR}/Common/test/data/compat/draconian-old-format
-                -DGAME=${CMAKE_SOURCE_DIR}/Common/test/data/compat/4.0.0.30/game.ags
-                -DWORK=${CMAKE_CURRENT_BINARY_DIR}/compat/draconian-old-format
-                -P ${CMAKE_CURRENT_SOURCE_DIR}/test/compat_restore.cmake)
         # Saves of the 4.0.0.30 game written by the fork's engine at earlier revisions of its save format, kept on
         # the developer's machine and not in the repository (the git-ignored
         # .compare/save-revisions/<name>/agssave.001): a case for each one found when the build is configured

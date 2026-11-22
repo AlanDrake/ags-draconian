@@ -89,14 +89,6 @@ struct FieldTable;
 #define LEGACY_CHANIM_REPEAT    0x02
 #define LEGACY_CHANIM_BACKWARDS 0x04
 
-// These deprecated values were **added** to CharacterDef's MoveList index;
-// TURNING_AROUND was added times the character must turn,
-// TURNING_BACKWARDS was added if the character is turning counter-clockwise;
-// which meant that the number of MoveList users will be limited by 1000,
-// and the number of possible turns limited to 9.
-#define LEGACY_CHAR_TURNING_AROUND    1000
-#define LEGACY_CHAR_TURNING_BACKWARDS 10000
-
 
 // Converts character flags (CHF_*) to matching RoomObject flags (OBJF_*)
 inline int CharFlagsToObjFlags(int chflags)

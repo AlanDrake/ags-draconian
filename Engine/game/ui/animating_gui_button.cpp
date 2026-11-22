@@ -13,12 +13,11 @@
 //=============================================================================
 #include "game/ui/animating_gui_button.h"
 
-#include "gui/guidefines.h"
 #include "util/stream.h"
 
 using namespace AGS::Common;
 
-void AnimatingGUIButton::ReadFromSavegame(Stream *in, int cmp_ver)
+void AnimatingGUIButton::ReadFromSavegame(Stream *in)
 {
     buttonid = in->ReadInt16();
     ongui = in->ReadInt16();
@@ -26,43 +25,16 @@ void AnimatingGUIButton::ReadFromSavegame(Stream *in, int cmp_ver)
     view = in->ReadInt16();
     loop = in->ReadInt16();
     frame = in->ReadInt16();
-
-    int anim_delay = 0;
-    AnimFlowStyle anim_flow = kAnimFlow_None;
-    AnimFlowDirection anim_dir_initial = kAnimDirForward;
-    AnimFlowDirection anim_dir_current = kAnimDirForward;
-    int anim_volume = 0;
-
-    if (cmp_ver < kGuiSvgVersion_40020)
-    {
-        // Older saves, pre 4.0.0.20
-        anim_delay = in->ReadInt16();
-        uint16_t anim_flags = in->ReadInt16(); // was repeat (0,1)
-        wait = in->ReadInt16();
-        anim_volume = in->ReadInt8();
-        in->ReadInt8(); // reserved to fill int32
-        in->ReadInt8();
-        in->ReadInt8();
-
-        anim_flow = (anim_flags & 0x1) ? kAnimFlow_Repeat : kAnimFlow_Once;
-        anim_dir_initial = static_cast<AnimFlowDirection>((anim_flags >> 2) & 0x1);
-        anim_dir_current = anim_dir_initial;
-    }
-    else
-    {
-        // Newer saves, since 4.0.0.20
-        anim_flow = static_cast<AnimFlowStyle>(in->ReadInt8());
-        anim_dir_initial = static_cast<AnimFlowDirection>(in->ReadInt8());
-        anim_dir_current = static_cast<AnimFlowDirection>(in->ReadInt8());
-        in->ReadInt8(); // reserved to fill int32
-        anim_delay = in->ReadInt16();
-        wait = in->ReadInt16();
-        anim_volume = in->ReadInt8();
-        in->ReadInt8(); // reserved to fill int32
-        in->ReadInt8();
-        in->ReadInt8();
-    }
-
+    const AnimFlowStyle anim_flow = static_cast<AnimFlowStyle>(in->ReadInt8());
+    const AnimFlowDirection anim_dir_initial = static_cast<AnimFlowDirection>(in->ReadInt8());
+    const AnimFlowDirection anim_dir_current = static_cast<AnimFlowDirection>(in->ReadInt8());
+    in->ReadInt8(); // reserved to fill int32
+    const int anim_delay = in->ReadInt16();
+    wait = in->ReadInt16();
+    const int anim_volume = in->ReadInt8();
+    in->ReadInt8(); // reserved to fill int32
+    in->ReadInt8();
+    in->ReadInt8();
     anim = ViewAnimateParams(anim_flow, anim_dir_initial, anim_dir_current, anim_delay, anim_volume);
 }
 

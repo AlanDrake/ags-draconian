@@ -19,10 +19,8 @@
 
 #include "util/common.h"
 #include "util/field_table.h"
-#include "util/stream.h"
 
 using namespace AGS::Common;
-using namespace AGS::Engine;
 
 namespace
 {
@@ -354,79 +352,6 @@ void MoveList::OnPathRevertedBack()
         RunParams.Direction = RunParams.IsForward() ? kAnimDirBackward : kAnimDirForward;
         break;
     }
-}
-
-HSaveError MoveList::ReadFromSavegame(Stream *in, int32_t cmp_ver)
-{
-    *this = MoveList(); // reset struct
-    const uint32_t numstage = in->ReadInt32();
-    Path.resize(numstage);
-    StageSpeeds.resize(numstage);
-    StageFlags.resize(numstage);
-    if (numstage == 0)
-    {
-        return HSaveError::None();
-    }
-
-    StageStart.X = in->ReadInt32();
-    StageStart.Y = in->ReadInt32();
-    Stage = in->ReadInt32();
-    StageSteps = in->ReadFloat32();
-    in->ReadInt32(); // UNUSED
-    in->ReadInt32(); // UNUSED
-    Done = in->ReadInt8();
-    const uint8_t old_direct_flag = in->ReadInt8();
-
-    for (uint32_t i = 0; i < numstage; ++i)
-    {
-        Path[i].X = in->ReadInt32();
-        Path[i].Y = in->ReadInt32();
-    }
-    for (uint32_t i = 0; i < numstage; ++i)
-    {
-        StageSpeeds[i].X = in->ReadFloat32();
-    }
-    for (uint32_t i = 0; i < numstage; ++i)
-    {
-        StageSpeeds[i].Y = in->ReadFloat32();
-    }
-
-    // Stage flags
-    if (cmp_ver >= kMoveSvgVersion_40016)
-    {
-        for (uint32_t i = 0; i < numstage; ++i)
-        {
-            StageFlags[i] = in->ReadInt8();
-        }
-    }
-    else
-    {
-        std::fill(StageFlags.begin(), StageFlags.end(), old_direct_flag);
-    }
-
-    if (cmp_ver >= kMoveSvgVersion_40006)
-    {
-        AnimFlowStyle run_flow = static_cast<AnimFlowStyle>(in->ReadInt8());
-        AnimFlowDirection run_dir_init = static_cast<AnimFlowDirection>(in->ReadInt8());
-        // Run direction current is valid since kMoveSvgVersion_40020
-        AnimFlowDirection run_dir_cur = static_cast<AnimFlowDirection>(in->ReadInt8());
-        in->ReadInt8();
-        in->ReadInt32(); // reserve up to 4 * int32 total
-        in->ReadInt32(); // potential: from,to (waypoint range)
-        in->ReadInt32();
-
-        if (cmp_ver < kMoveSvgVersion_40020)
-            RunParams = RunPathParams(run_flow, run_dir_init);
-        else
-            RunParams = RunPathParams(run_flow, run_dir_init, run_dir_cur);
-    }
-    else
-    {
-        RunParams = RunPathParams(kAnimFlow_Once, kAnimDirForward);
-    }
-
-    CurrentPos = CalcCurrentPos();
-    return HSaveError::None();
 }
 
 void MoveList::ComputeCurrentPos()
