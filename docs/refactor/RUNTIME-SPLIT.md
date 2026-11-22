@@ -864,6 +864,16 @@ these blocks as the old format's bytes).
   comes back the same), `restore_flow`, and `compat_game_<release>`: a game built by a released 4.0 editor run
   by this engine, saved by it and restored.
 
+**As built** (step 6, 2026-11-22; LOG.md "5.12 step 6"): the codec works on memory. `RecordOutput` appends to a
+`std::vector<uint8_t>` and `RecordInput` parses a byte span; neither knows `Stream`. A block of records is written
+into a buffer that goes to the stream in one `Write` (`WriteBlockData`), and read whole into a buffer, as before,
+which its reader parses (`ReadRecordsBlock`). The block's functions take the `RecordOutput &` or `RecordInput &`,
+never the stream, so a record read and a raw read cannot fall out of step. The schema is written and read by the
+codec (`RecordOutput::WriteSchema`, `RecordInput::ReadSchema`), and the reader owns the schema it read; a second
+`ReadSchema` replaces it and forgets what it matched against the first. What a layout holds outside records goes
+through `WriteRaw`/`ReadRaw`, in practice the loaded room's bitmaps: `WriteBitmap` into a scratch buffer, and
+`ReadBitmap` from a `MemoryStream` over the block's own bytes. The format and the revision are unchanged.
+
 ## 7. Shared parts
 
 The overlap, by meaning, from the field-by-field comparison:

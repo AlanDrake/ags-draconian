@@ -94,7 +94,7 @@ Recorded 2026-10-31.
 ## Next up
 
 Kept current as tasks land. Model and effort are recommendations for an AI session. Done: phases
-0–2, 3.1, 3.3, 3.4-1, 3.4-2, 3.4-3, 3.4-4, 3.5, 3.7, 4.1, 5.1 steps 1 to 3 (2026-11-16), 5.1a steps 1 to 4a (2026-11-17), 5.8 step 1 (2026-11-15), 5.9 step 1 (2026-11-16), 5.11 (steps 1 and 2 2026-11-17, step 3 2026-11-18), 5.12 steps 1 (2026-11-18), 2 and 3 (2026-11-21), 4 and 5 (2026-11-22, with 5.9 step 5's `RoomState`), 2.10a (2026-11-15), 2.10b item 2 (2026-11-16), 5.2, 5.3 (2026-11-14), 6.7a (2026-11-15), 6.7d,
+0–2, 3.1, 3.3, 3.4-1, 3.4-2, 3.4-3, 3.4-4, 3.5, 3.7, 4.1, 5.1 steps 1 to 3 (2026-11-16), 5.1a steps 1 to 4a (2026-11-17), 5.8 step 1 (2026-11-15), 5.9 step 1 (2026-11-16), 5.11 (steps 1 and 2 2026-11-17, step 3 2026-11-18), 5.12 steps 1 (2026-11-18), 2 and 3 (2026-11-21), 4 and 5 (2026-11-22, with 5.9 step 5's `RoomState`), 6 (2026-11-22), 2.10a (2026-11-15), 2.10b item 2 (2026-11-16), 5.2, 5.3 (2026-11-14), 6.7a (2026-11-15), 6.7d,
 6.9, 7.1 (but 7.1n) (LOG.md); 3.2 with 3.2c
 (CI-confirmed 2026-11-08). The fork does not wait for upstream review (the user, 2026-11-09): a fork-only
 move that would conflict with an open offer is preceded by a tag of the pre-move tree for `port.py`.
@@ -102,7 +102,7 @@ move that would conflict with an open offer is preceded by a tag of the pre-move
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
 | 1 | **The bugs found in 4.1, by upstream branch** (the user, 2026-11-12; the list is "4.1's bugs by upstream branch" below): all fixed in the fork (2026-11-12, `d90b789ab`..`98a7dae87`, `4c07f1e11`; lip-sync and the push button still want a run in a game); ported to `master-41-fixes` and `ags4-41-fixes`, trial merge of the first into the second on `ags4-41-mergecheck` (`docs/UPSTREAM.md`, worktrees `../ags-up-master`, `../ags-up-ags4`; the trial merge's worktree is gone, its branch stays); double-checked, fixed, rebased and pushed to `origin` 2026-11-13 (`53a55451d` on `upstream/master` `fc4c47a7f`, `9d32c9654`; what the check found is in `docs/UPSTREAM.md`); left: open the two PRs (texts in `.compare/pr-description.md` of each worktree), the trial merge is from the first version and not redone, and the fork's reader still gives `RunGameLoopsWhileDialogOptionsDisplayed` true for an absent element where `Settings.FromXml` gives false (no effect on 4.0 projects) | 4.1 is done; the PRs were waiting for it | Fable 5.1, `high` for the review; the user opens the PRs |
-| 2 | **5.12 step 6: the codec parses from a buffer** (D9; the task's section). Steps 4 and 5 are done (2026-11-22, `9840c7767`..`8055dcdc2`, not pushed: LOG.md "5.12 steps 4 and 5"): every block but the GUI's is records or bytes written and read by `savegame_blocks.cpp`, the save revision is 3 and the lowest read, the rooms' script names are checked at a restore, and the old format's reader, its tests and its saves are deleted (a file with upstream's signature is refused with a message of its own). Left of 5.12 besides step 6: the GUI's block as records (with 5.1a step 5, row 3), which also ends `KeepAcrossRestore`'s copy of the buttons' image offsets | The reader is one format and one file now; step 1's codec makes a virtual `Stream` call per byte | Opus 5.5, `high`; a reading of the corpus save's read and write time when the user asks (2.11) |
+| 2 | **What is left of 5.12: the GUI's block as records**, with 5.1a step 5 (row 3), which also ends `KeepAcrossRestore`'s copy of the buttons' image offsets. Step 6 is done (2026-11-22, `e4e4f926e`: LOG.md "5.12 step 6"): the codec parses from a buffer and the record blocks no longer see a stream | Nothing else of 5.12 is open | with row 3 |
 | 2b | **5.13 the save readers hardened**: the known defects on a saved index or count, each with its test, then a fuzz target for `ReadSaveIntoGame`; **5.14** a test that guards `ExchangeContents` | After step 5 the reader is one format: the list of defects is shorter and the fuzzer has one entry point | Opus 5.5, `high` |
 | 2c | **0.8 the docs trimmed**: `AGENTS.md` back to rules, the open items below into a file of their own, the sizes this plan claims corrected | `AGENTS.md` is 40 KB in every session and this section is 160 lines; after rows 2 to 2b have written their part | Sonnet 5.5, `medium`; Fable 5.2 reviews what leaves `AGENTS.md` |
 | 3 | **5.1a step 5 (GUI records) with 6.7c**: `GUIDef`, `GUIButtonDef`... as plain records, the live GUI classes on them; it takes the GUI's two property lists out of `GameState`, and with it the user decides whether the definition's property values become a member of each `XDef` (the supervisor's advice: here, when the GUI's lists move too) | The last entity without a definition apart from its live object; 6.7c needs the records | Fable 5.2, `high` for the design; Opus 5.5 subagents |
@@ -1104,6 +1104,11 @@ Each task is a series of small PRs.
   6. **The codec parses from a buffer** (D9): a block is read into memory once and its numbers are taken from
      the buffer, where step 1's codec makes a virtual `Stream` call per byte. Read time and write time of the
      corpus save before and after, when the user asks for a reading (2.11).
+     **Done 2026-11-22**, `e4e4f926e` (LOG.md "5.12 step 6"; RUNTIME-SPLIT.md 6a "As built", step 6): the codec
+     writes into a vector and parses a byte span, the blocks of records take it in place of the stream, and the format
+     is unchanged. On a block of 300 views and 200 characters (171 KB), write and read: MSVC x64 `/O2 /GL` 2.61 to
+     1.46 ms and 2.72 to 2.01 ms, GCC 13 `-O3 -flto` 1.66 to 0.67 ms and 2.09 to 1.16 ms. The corpus save's
+     reading (2.11) was not asked for.
 
   *Done when:* the engine writes and reads the fork's format only; save size and time on the corpus game are
   recorded against the old format's (steps 1 and 2).

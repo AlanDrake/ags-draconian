@@ -3500,6 +3500,52 @@ dropped the fork's own revisions 1 and 2 and asked for step 5 in the same sessio
   refused upstream save in a running game; audio, plugins, videos and an 8-bit game through a restore; the
   Xcode project (edited, built by nothing); macOS, Android, iOS, the Linux builder image's GCC 8.
 
+### 5.12 step 6: the codec parses from a buffer
+
+*Definition:* PLAN.md 5.12 step 6 (D9): a block is read into memory once and its numbers are taken from the
+buffer, where step 1's codec made a virtual `Stream` call per byte. The design is RUNTIME-SPLIT.md 6a, "As
+built", step 6.
+
+**Status (2026-11-22): done**, `e4e4f926e`. One session, Opus 5.5 `high`, no subagent.
+
+- **The codec** (`Common/util/field_record.h/.cpp`): `RecordOutput(std::vector<uint8_t> &)` appends;
+  `RecordInput(const uint8_t *, size_t)` (or a vector, never a temporary one) parses with a pointer, the end checked
+  per byte of a number. Before, a number was a `ReadByte` per byte through `Stream` and `StreamBase` (two virtual
+  calls each) and every count's check asked the stream for its length and position (two more); a written number was
+  a `Stream::Write` per number, and a shape a `WriteByte`. `RecordSchema` lost `Write(Stream *)` and `Read(Stream *)`:
+  the schema is `RecordOutput::WriteSchema` and `RecordInput::ReadSchema`, and the reader owns the schema it read
+  (a second `ReadSchema` replaces it and drops the row matches and record sizes kept for the first). New:
+  `WriteRaw`, `ReadRaw` (a pointer into the reader's data), `GetPosition`, `Remaining`, `RecordSchema::Clear`. Two
+  messages say "data" for "stream": "the data end early", "a count of N, more than the data hold".
+- **The blocks** (`savegame_blocks.cpp`): the 14 writers take a `RecordOutput &`, the 25 readers and prescans a
+  `RecordInput &` (converted by a script; four framing functions it caught by mistake were put back), so no function of a block of records sees the stream. `WriteBlockData` writes a block into a vector and then
+  in one `Write`; `ReadRecordsBlock` reads it into a vector, as before, and checks `Remaining()` for unread data.
+  The loaded room's bitmaps: `WriteBitmap` into a scratch vector, copied in with `WriteRaw` (one copy of a changed
+  background per save); `ReadBlockBitmap` checks the header and the pixels' size against `Remaining()`, then
+  gives `ReadBitmap` a `MemoryStream` over the block's own bytes (no copy). The blocks of bytes are unchanged.
+- **The format is unchanged**: no revision, no schema snapshot change; the benchmark's block is 171,159 bytes
+  before and after, and the 4.0 games' saves restore (`compat_game_*`).
+- **Performance** (the hot-path rule: `Common/util`): `.compare/512/step6/codec_bench.cpp`, a block of 300 views
+  of 8 loops of 8 frames and 200 characters of 40 numbers, two strings, a list and a float, written and read 40
+  times a round, 15 rounds, the median; HEAD's `Common` (`git archive`) against the working tree's, run
+  alternately five times; the machine otherwise idle (the user's go). The read is into objects of the saved
+  shape, as a restore's. MSVC 14.44 x64 `/O2 /GL`, `/LTCG`: write 2.61 to 1.46 ms (−44%), read 2.72 to 2.01 ms
+  (−26%). GCC 13.3 (WSL) `-O3 -flto`: write 1.66 to 0.67 ms (−60%), read 2.09 to 1.16 ms (−44%). The rounds
+  agree within 3%. What is left of the read is `field_table.h`'s per field (the path's `EnterField`/`Leave`,
+  the row match, a function pointer per value): not this step's. The before side writes to a `VectorStream`,
+  the cheapest stream; the engine's saves are deflated, so the real gain of the write is larger. The corpus
+  save's reading (2.11) was not asked for.
+- **Tests:** the tests that wrote or read through streams use the buffers (`field_table_test.cpp`,
+  `savegame_test.cpp`, `game_entities_test.cpp`, `room_state_test.cpp`); `FieldRecord.ATruncatedStreamIsAnError`
+  is `ATruncatedBlockIsAnError`; `APartOfARecordIsReadAsTheWhole` reads its two schemas with one reader, which
+  covers `ReadSchema`'s replacement.
+- **Verified:** `.tidy/dev` `common_test` and `engine_full_test`, every `ctest` case (1,449; three disabled or
+  skipped as before); `prepush.py --auto --quick`: `helpers`, `layers`, `buildlists`, `tidy` passed, `format`
+  failed on four lines of `savegame_blocks.cpp` (clang-format applied), then `--rerun-failed`: `format`, `build`
+  with `ctest`, `headers` passed. GCC 13 compiled the codec in the benchmark, not the engine.
+- **Not verified:** `libcxx`, `emscripten`, `linux` and `msbuild` (left for the run before a push); the corpus
+  save's read and write time; the Linux builder image's GCC 8, macOS, Android.
+
 ### 5.8 step 1: Common's save code into the engine
 
 *Definition:* PLAN.md 5.8 step 1: the `...Savegame` methods of six `Common/game` files go to
