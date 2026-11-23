@@ -3703,6 +3703,94 @@ against the game's, as the room object's are; what each of the five becomes was 
 - **Not verified:** GCC and Clang (`linux`, `libcxx`: `--quick`), the auto-test game, a corpus game's restore; no
   performance reading (the reader runs once per restore; `SetStartingLoop` once per character at the start).
 
+### 5.13 step 2: the fuzz target of the save reader
+
+*Definition:* PLAN.md 5.13 step 2 ("Next up" row 2b): a fuzz target for `ReadSaveIntoGame` (libFuzzer with ASan and
+UBSan in the WSL distro, on demand like the `sanitizers` stage), run for a time the user agrees; what it finds is
+fixed or listed.
+
+**Status (2026-11-23): done**, `506a5971f`..`f91c44b28` (five commits, not pushed: the move of the tests' game,
+the target, the string's length, the enums, the readers' checks). Opus 5.5 `high` for the target and the first two
+runs, Fable 5.2 for the review of the fixes and the end; one Sonnet 5.5 subagent finished the enums. The user's
+choices: the tests' game shared with the target; runs of 30 minutes with one job; 2^22 as the largest managed handle;
+no fix of what is undefined and harmless at a cost on a hot path (below).
+
+- **The target** (`Engine/test/save_fuzz.cpp`, CMake option `AGS_FUZZ`, Clang only, no `.vcxproj`): each input is a
+  whole save file, read as a restore and a prescan read it up to where a restore would exchange the games: the
+  signature, the description with every part, `ReadSaveIntoGame` into a game aside (ended after), `PrescanSaveState`.
+  The running game is the tests' game, started once, with an empty global script: no game file, no driver, no loop.
+  `CheckSaveSignature` and `ReadDescription` are declared in `savegame_internal.h` for it.
+- **The tests' game is shared** (`Engine/test/test_game.h`, `.cpp`: `MakeDefinition` and its parts, `StartWholeGame`,
+  `EmptyScripts`, the counts), a move out of `game_entities_test.cpp`, whose fixture calls them; `AlterTheWholeGame` is
+  the body of the whole-game test, a fixture function now. `compare_objects.py` on the move's commit: 681 objects
+  identical, the test file's differs, `test_game.cpp` added, and the verdict "not a purely mechanical change" (it
+  does not pair the functions that leave a test file's object): the move's proof is the tests.
+- **The seeds are saves of that game**, not `restore_flow`'s as the plan said: a save of another game stops at the
+  first check of the script names. `RoomSaveBlocks.WritesTheFuzzSeedsWhenAsked` writes three whole files when
+  `AGS_FUZZ_SEEDS` names a directory (skipped otherwise): a new game, the game with every saved field altered plus a
+  loaded room, move lists, an overlay, a dynamic sprite and two managed objects, and the same deflated.
+- **How it runs:** `python Script/prepush.py --only fuzz [--fuzz-seconds N] [--fuzz-jobs N]` (`Script/linux_jobs.sh
+  fuzz`): a RelWithDebInfo tree with `-fsanitize=address,undefined,fuzzer-no-link`, the seeds from `engine_full_test`,
+  libFuzzer in fork mode (a finding is kept and the run goes on; 25 s and 2.5 GB per input), the corpus kept between
+  runs in `~/build/fuzz-corpus`, each finding replayed for its report. About 100 inputs per second on this machine.
+- **Found and fixed**, each with a test that fails without the fix unless said:
+  - *A string's negative length* (`StrUtil::ReadString`, `SkipString`; every file reader's, not only a save's): the
+    length became a `size_t`, the buffer's size wrapped around and the file's bytes were read past it (a heap
+    overflow). An empty string now. `Stream.StringWithANegativeLengthIsEmpty`. MSVC `/O2`: `ReadString` 29 to 30
+    instructions, `SkipString` 16 to 22; GCC not compared. A candidate for upstream.
+  - *A screenshot's or a sprite's size* (`ReadBitmap`): a negative width, a height below 1, a depth that no bitmap
+    has or more than `INT32_MAX` bytes of pixels asked for the allocation, whose exception ended the engine. No
+    bitmap now. `SavegameFile.DamagedDescriptionNumbersAreReadSafely`.
+  - *Counts that the block's bytes cannot hold* (dynamic sprites, script modules in the read and the prescan, RTTI
+    locations, types and managed pointers): lists of 3 to 17 GB, loops of two thousand million rounds. Refused with
+    the count named (`CheckSavedCount`: the count against the block's size and an entry's smallest size).
+    `GameEntities.NumbersThatTheBlockCannotBackRefuseTheRestore`, which without the fix runs 30 s and fails.
+  - *A dynamic sprite's slot*: the sprite cache grew to the saved top slot or to an entry's slot. The top slot is
+    refused from the game's sprite count plus `kMaxSavedSlots` (65536) on, an entry's slot outside 1 to the top
+    slot is refused. The same test.
+  - *A managed handle* (`ManagedObjectPool::ReadFromDisk`): the pool's table grew to the handle (6 GB, or a
+    time-out). A handle above 2^22 refuses the read (the user's choice; such a table takes about 200 MB).
+    `ManagedPool.HandlePastTheLargestRefusesTheRead`.
+  - *A managed entry's size* (the item that step 1 left): the buffer was resized to it, up to 2 GB, before the entry
+    was refused as incomplete. The entry is read a megabyte at a time, the buffer growing as the bytes arrive. No test
+    can tell: the entry was refused before and is refused now; the fuzzer's memory limit was the check.
+  - *A number that is no value of its enum* (`SpriteTransformFlags` 56, the description's `GameDataVersion`):
+    undefined to load for an enum without a fixed underlying type. A field's enum must have one (`enum E : int`; a
+    `static_assert` in `FieldValue`, `field_table.h`): 14 enums of Common and the engine got ` : int`, the field
+    table test's own, and `GameDataVersion`. No change of the generated code is expected (the enums were as wide as
+    `int` and promote to `int` as before), but the objects were not compared. The reader's range check (`IntFits`)
+    is now the same with every compiler: the underlying type of such an enum was `unsigned` with GCC and Clang, `int` with
+    MSVC (probed). The value itself is not checked: see "not fixed".
+  - *The harness*: the game is set up in `LLVMFuzzerInitialize`, and its managed objects are released at exit, as the
+    tests' `TearDown` does (the leak check reported the two of the primary viewport and camera).
+- **Tried and taken back** (the user's question, then the review): a saturating float to int conversion in
+  `GraphicSpace` and `glmex::full_transform`, for a GUI's saved scale of 1e27. It cost instructions on the hit test
+  (`GUIControl::IsOverControl` 27 to 58, `GUIObject::UpdateGraphicSpace` 89 to 123, MSVC `/O2`), did not end the
+  problem (the clamped rectangle then overflows in `Rect::GetWidth`), and a script's `GUI.ScaleX = 1e27` reaches the
+  same code. GCC's `-fsanitize=undefined`, which the `sanitizers` stage uses, has no such check (probed: Clang's
+  has); the fuzz job is built with `-fno-sanitize=float-cast-overflow`, so both check the same.
+- **Not fixed, listed:** a float of a save or of a script past `int`'s range, converted to `int` (the GUIs' scale
+  and rotation at least: x86 gives `INT_MIN`, nothing crashes); a saved enum's number is kept whatever it is (only
+  `BlendMode`'s uses were read: range checks and switches; the other enums' uses were not audited); from step 1,
+  two pool entries with one handle register twice, and a plugin's reader that registers nothing leaves the handle
+  unregistered.
+- **The runs** (30 minutes each, one job): the first, after the fixes of a 60 s trial (the string, the bitmap, the
+  version, the harness's leak): 16 findings in 6 kinds (the counts, the sprite slots, the handle, the scale, the leak
+  at exit). The second, with those fixed: 143,006 inputs, one finding (the enum). The third, with the enums fixed and
+  the conversion taken back: 128,048 inputs, one finding (the entry's size, out of memory in a job). The fourth, on the
+  final tree: 220,515 inputs, 2,298 in the corpus after it, **no finding**.
+- **Verified:** `prepush.py --auto --quick` and its rerun after one clang-tidy finding (a new using-directive in the
+  test: `TestGame` is an inline namespace of `AGS::Engine` instead): `format`, `helpers`, `layers`, `buildlists`,
+  `tidy`, `build` with `ctest` (1465 of 1465), `headers`, `emscripten` (run apart, with `--emsdk`), `linux` (GCC 13:
+  1462 of 1462; `--quick` keeps it for `linux_jobs.sh`), `msbuild` (Tools, the editor, its NUnit tests). Each of the
+  four new tests fails with its fix stashed (the string's with wrong values, the description's with `bad
+  allocation`, the blocks' after 30 s, the handle's at once).
+- **Not verified:** `libcxx` (left by `--quick` for the run before a push); the commits between the first and the
+  last were not built one by one (the first by `compare_objects.py`, the last is the tree that was verified); a
+  restore's time before and after; the target builds with Clang in WSL
+  only (no CI job runs it; MSVC, GCC and the workflows never compile `save_fuzz.cpp`); the auto-test game, a corpus
+  game's restore; GCC's code for `StrUtil`.
+
 ### 5.8 step 1: Common's save code into the engine
 
 *Definition:* PLAN.md 5.8 step 1: the `...Savegame` methods of six `Common/game` files go to

@@ -94,7 +94,7 @@ Recorded 2026-10-31.
 ## Next up
 
 Kept current as tasks land. Model and effort are recommendations for an AI session. Done: phases
-0–2, 3.1, 3.3, 3.4-1, 3.4-2, 3.4-3, 3.4-4, 3.5, 3.7, 4.1, 5.1 steps 1 to 3 (2026-11-16), 5.1a steps 1 to 4a (2026-11-17), 5.8 step 1 (2026-11-15), 5.9 step 1 (2026-11-16), 5.11 (steps 1 and 2 2026-11-17, step 3 2026-11-18), 5.12 steps 1 (2026-11-18), 2 and 3 (2026-11-21), 4 and 5 (2026-11-22, with 5.9 step 5's `RoomState`), 6 (2026-11-22), 5.13 step 1 (2026-11-22), 2.10a (2026-11-15), 2.10b item 2 (2026-11-16), 5.2, 5.3 (2026-11-14), 6.7a (2026-11-15), 6.7d,
+0–2, 3.1, 3.3, 3.4-1, 3.4-2, 3.4-3, 3.4-4, 3.5, 3.7, 4.1, 5.1 steps 1 to 3 (2026-11-16), 5.1a steps 1 to 4a (2026-11-17), 5.8 step 1 (2026-11-15), 5.9 step 1 (2026-11-16), 5.11 (steps 1 and 2 2026-11-17, step 3 2026-11-18), 5.12 steps 1 (2026-11-18), 2 and 3 (2026-11-21), 4 and 5 (2026-11-22, with 5.9 step 5's `RoomState`), 6 (2026-11-22), 5.13 (step 1 2026-11-22, step 2 2026-11-23), 2.10a (2026-11-15), 2.10b item 2 (2026-11-16), 5.2, 5.3 (2026-11-14), 6.7a (2026-11-15), 6.7d,
 6.9, 7.1 (but 7.1n) (LOG.md); 3.2 with 3.2c
 (CI-confirmed 2026-11-08). The fork does not wait for upstream review (the user, 2026-11-09): a fork-only
 move that would conflict with an open offer is preceded by a tag of the pre-move tree for `port.py`.
@@ -102,7 +102,7 @@ move that would conflict with an open offer is preceded by a tag of the pre-move
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
 | 2 | **5.1a step 5 parts 1, 2 and 2b: the run before a push.** Committed 2026-11-22 (`bcec2825f`..`a96059141`, not pushed; LOG.md "5.1a step 5 parts 1 and 2") after `prepush.py --auto --quick`: the GUI classes' data as records, the save's "GUI" block as records (revision 4; 5.12 has nothing left), the property values in each `XDef`. `prepush.py --auto` passed 2026-11-22 (with 5.13 step 1's work; `linux` after `74296f2bc`, a test constant that GCC did not link; LOG.md "5.13 step 1"). Left: the push of the 11 local commits (with 5.13 step 1's), then one CI run, when the user says | The commits are verified locally with every compiler `prepush.py` has; CI's builder image, macOS and Android have not seen them | the user |
-| 2b | **5.13 the save readers hardened**: step 1, the known defects, done 2026-11-22 (`3e299f568`..`df9840a69`, four behaviour commits, not pushed; LOG.md "5.13 step 1"); the restored character's views, followed character and active item, done 2026-11-22 (one commit, not pushed; LOG.md "5.13 the restored character's numbers"). Left: step 2, a fuzz target for `ReadSaveIntoGame` (libFuzzer in WSL: the user agrees the run's length); **5.14** a test that guards `ExchangeContents` | After step 5 the reader is one format: the list of defects is shorter and the fuzzer has one entry point | Opus 5.5, `high` |
+| 2b | **5.14 a test that guards `ExchangeContents`.** 5.13 is done: step 1 and the restored character's numbers 2026-11-22 (five commits, not pushed), step 2, the fuzz target and what it found, 2026-11-23 (five commits, not pushed; `prepush.py --auto --quick` passed, the last 30-minute fuzz run had no finding; LOG.md "5.13 step 2"). Before the push: `prepush.py --auto` once (`libcxx` has not seen step 2). After a change to a save reader or to the save format: `prepush.py --only fuzz` | The exchange is the one place where a member left out goes unnoticed in a build that the `static_assert` does not cover | Opus 5.5, `high` |
 | 2c | **0.8 the docs trimmed**: `AGENTS.md` back to rules, the open items below into a file of their own, the sizes this plan claims corrected | `AGENTS.md` is 40 KB in every session and this section is 160 lines; after rows 2 to 2b have written their part | Sonnet 5.5, `medium`; Fable 5.2 reviews what leaves `AGENTS.md` |
 | 3 | **5.1a step 5 ends with row 2** (the user, 2026-11-22): part 3 is not built. The GUI classes stay in `Common/gui` with their records, `GameDef`'s lists hold them and the engine plays on copies, the hosts keep defining the link-time hooks. Moving the classes to the engine and drawing through functions over the records would add about 25 types and 600 to 1,000 lines for no function (an estimate; RUNTIME-SPLIT.md 2). Whether the hooks become one host interface is decided when 6.7c is written, which can also define them itself as `AGS.Native` does | The redesign of the engine closes here; next is 5.15 | none |
 | 4 | **Steps of phase 5 for subagents, in any order:** 5.9 steps 2 to 4 (step 3, the script properties bound from the member, is a converter script and an object comparison); 5.10 (the logic a character and an object share: tests that pin each type first, each difference removed is a behaviour commit the user decides); 5.8 step 2 (the game file's missing writers into Common) | Each is specified in its section and independent of 5.11 and 5.12 | Sonnet 5.5 or Opus 5.5 subagents, in batches built once per batch; Fable 5.2 `high` supervises |
@@ -1124,7 +1124,7 @@ Each task is a series of small PRs.
 
   *Done when:* the engine writes and reads the fork's format only; save size and time on the corpus game are
   recorded against the old format's (steps 1 and 2).
-- [ ] **5.13 The save readers hardened** (the review of 2026-11-22). After 5.12 step 5, which leaves one
+- [x] **5.13 The save readers hardened** (the review of 2026-11-22; done 2026-11-23). After 5.12 step 5, which leaves one
   format and closes the defects of the legacy reader with it (the unchecked counts of
   `RoomStatus::ReadFromSavegame`, upstream's misread GUI saves of 3.4-3). A restore's error means that the
   game goes on, so a save is input to be checked while it is read, not after the exchange:
@@ -1142,7 +1142,15 @@ Each task is a series of small PRs.
   2. *A fuzz target* for `ReadSaveIntoGame` (libFuzzer with ASan and UBSan in the WSL distro, on demand like
      the `sanitizers` stage; the seeds are the saves of `restore_flow` and of the unit tests). A restore reads
      into a game aside and refuses without touching the running one, so the target needs a started game and
-     no engine loop.
+     no engine loop. **Done 2026-11-23** (`506a5971f`..`f91c44b28`; LOG.md "5.13 step 2"): `Engine/test/save_fuzz.cpp` on the
+     tests' game (`Engine/test/test_game.h`), seeds written by a unit test from that game (a save of
+     `restore_flow`'s game stops at the names check), `prepush.py --only fuzz`. Found and fixed: a string's negative
+     length (a heap overflow, in every file reader), a bitmap's size, counts that a block of bytes cannot hold, a
+     dynamic sprite's slot, a managed handle (2^22 at most, the user's choice) and a managed entry's size, a number
+     that is no value of its enum (a field's enum has a fixed type now). The last run of 30 minutes (the agreed
+     time): 220,515 inputs, no finding. Listed, not fixed: a float past `int`'s range converted to `int` (the fuzz
+     job leaves that check out, as GCC's sanitizer does; a saturating conversion was tried and taken back for its
+     cost on the hit test), a saved enum's number is not checked against the enum's values.
 
   *Done when:* each listed defect has a test that fails without its fix; the fuzz target runs for an agreed
   time without a finding, and what it found is fixed or listed.

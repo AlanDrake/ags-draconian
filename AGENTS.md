@@ -300,7 +300,10 @@ through `game.Def()` (a function that reads it more than once, or once inside a 
   with (`FinishRestoredGuiObject`) and the class computes its `Derived` fields again (`UpdateDerivedValues()`,
   one virtual per level).
   The other blocks are **bytes**, each with its writer and reader side by side in the same file: what rows
-  cannot describe (Dynamic Sprites, Dynamic Surfaces, Script Modules, Managed Pool, RTTI, Plugin Data).
+  cannot describe (Dynamic Sprites, Dynamic Surfaces, Script Modules, Managed Pool, RTTI, Plugin Data). Such a
+  reader checks a saved count against the block's size before it makes a list of that length or loops over it
+  (`CheckSavedCount`), and a saved slot or handle against a bound (a dynamic sprite's slot, a managed handle:
+  2^22) before the table grows to it (5.13).
   **Adding a saved field** is adding its row, taking
   `kSaveRev_Current` up by one and regenerating `Engine/test/data/save_schema.txt` (the test
   `SaveSchema.MatchesTheSnapshot` fails until then and prints the command); no reader code, no version check.
@@ -341,7 +344,9 @@ through `game.Def()` (a function that reads it more than once, or once inside a 
 - **Field tables** (5.9, RUNTIME-SPLIT.md 6; `Common/util/field_table.h`): every data member of an `XDef` or
   `XState`, and of `GameState`, has one row in the struct's table, in its source file (`kCharacterDefFields` in
   `character_def.cpp`); a field added without a row does not build (`static_assert(FieldsCoverStruct(...))`), so
-  these structs stay aggregates (no private data, no constructor written out). `RoomState`, `MoveList` and the
+  these structs stay aggregates (no private data, no constructor written out). An enum that is a field's type has
+  a fixed underlying type (`enum CursorRole : int`; a `static_assert` in `FieldValue`): a damaged save holds any
+  number, and only then is every number a value of the enum (5.13). `RoomState`, `MoveList` and the
   overlays' states (`ScreenOverlayState`, `AnimatedOverlayState`: aggregates that their classes derive from
   privately, `GetState()`) have theirs since 5.12 step 4; a live class with two parts has a table of base rows
   (`RoomObject`: "Def", "State"), without the count. **The GUI classes** (`Common/gui`; 5.1a step 5 part 1,
@@ -414,7 +419,10 @@ named like a shared helper, comments citing an Editor member that is not there),
 `tidy` (clang-tidy on changed lines), `build` (+ `ctest`), `headers`, `libcxx`, `emscripten` (engine as GLES2, then
 a syntax check of the Linux-only code), `linux` (the CI's GCC job: build, header check, `ctest`), `msbuild`.
 On demand with `--only`: `sanitizers` (ASan, UBSan and leaks on the unit tests and the auto-test game),
-`coverage`. The Linux stages run `Script/linux_jobs.sh` in a WSL 2 distro (`Ubuntu-24.04`, as CI's
+`coverage`, `fuzz` (the save reader's fuzz target, `Engine/test/save_fuzz.cpp`: Clang's libFuzzer with ASan and
+UBSan, `--fuzz-seconds`, 1800 by default; it reads each input as a whole save file into a game aside of the tests'
+game, `Engine/test/test_game.h`, and a finding is a crash, a sanitizer report, a time-out or 2.5 GB of memory;
+after a change to a save reader or to the save format). The Linux stages run `Script/linux_jobs.sh` in a WSL 2 distro (`Ubuntu-24.04`, as CI's
 `ubuntu-latest`) on a copy of the working tree, uncommitted files included. CI confirms, it does not
 discover. Also: the auto-test game; `compare_objects.py` for mechanical commits; `compare_builds.py` for
 tool or `agfreader` changes; the generated code or a benchmark for a change on a hot path (STYLE.md
