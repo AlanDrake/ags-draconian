@@ -300,16 +300,19 @@ String StrUtil::EscapeUnescapedQuotes(const String &s)
 
 String StrUtil::ReadString(Stream *in)
 {
-    size_t len = in->ReadInt32();
+    // a negative length, which only a damaged file has, is an empty string: as a size_t it asked for a buffer that the
+    // size of its header made wrap around (String::Create)
+    const int32_t len = in->ReadInt32();
     if (len > 0)
-        return String::FromStreamCount(in, len);
+        return String::FromStreamCount(in, static_cast<size_t>(len));
     return String();
 }
 
 void StrUtil::SkipString(Stream *in)
 {
-    size_t len = in->ReadInt32();
-    in->Seek(len);
+    const int32_t len = in->ReadInt32();
+    if (len > 0)
+        in->Seek(len);
 }
 
 void StrUtil::WriteString(const String &s, Stream *out)

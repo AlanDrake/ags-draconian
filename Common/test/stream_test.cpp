@@ -22,6 +22,7 @@
 #include "util/filestream.h"
 #include "util/memory_compat.h"
 #include "util/memorystream.h"
+#include "util/stream.h"
 #include "util/string_utils.h"
 
 using namespace AGS::Common;
@@ -233,6 +234,29 @@ TEST(Stream, ZeroSizeIo)
     MemoryStream mem(fixed, sizeof(fixed), kStream_Write);
     ASSERT_EQ(mem.Write(nullptr, 0), 0u);
     ASSERT_EQ(mem.GetPosition(), 0);
+}
+
+// A string whose length is negative, which only a damaged file holds, reads as an empty string and skips nothing past
+// its length: the reader asked for a buffer of the length as a size_t, which wrapped around (found by the save reader's
+// fuzz target, PLAN.md 5.13)
+TEST(Stream, StringWithANegativeLengthIsEmpty)
+{
+    for (int32_t length : {-1, -2, INT32_MIN})
+    {
+        SCOPED_TRACE(length);
+        std::vector<uint8_t> bytes;
+        {
+            Stream out(std::make_unique<VectorStream>(bytes, kStream_Write));
+            out.WriteInt32(length);
+            out.Write("text", 4);
+        }
+        Stream in(std::make_unique<VectorStream>(bytes));
+        EXPECT_STREQ("", StrUtil::ReadString(&in).GetCStr());
+        EXPECT_EQ(4, in.GetPosition());
+        in.Seek(0, kSeekBegin);
+        StrUtil::SkipString(&in);
+        EXPECT_EQ(4, in.GetPosition());
+    }
 }
 
 TEST(Stream, DataStreamSection)
