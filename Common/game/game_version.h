@@ -179,7 +179,7 @@ Opacity (0-255 alpha) instead of transparency; full 0-255 range for tint
 saturation and luminance, -255 to 255 for light level.
 */
 
-enum GameDataVersion
+enum GameDataVersion : int
 {
     kGameVersion_Undefined = 0,
     //-------------------------------------------------------------------------

@@ -51,7 +51,7 @@ enum RuntimeBehaviorSwitch
     kNum_RBS
 };
 
-enum SkipSpeechStyle
+enum SkipSpeechStyle : int
 {
     kSkipSpeechNone = -1,
     kSkipSpeechKeyMouseTime = 0,
@@ -71,7 +71,7 @@ enum SkipSpeechStyle
     kNumSpeechSkipOptions = kSkipSpeechLast - kSkipSpeechFirst
 };
 
-enum SpeechMode
+enum SpeechMode : int
 {
     kSpeech_None = -1,
     kSpeech_TextOnly = 0,

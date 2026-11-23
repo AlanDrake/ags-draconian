@@ -24,7 +24,7 @@ struct FieldTable;
 
 // Animation flow mode
 // NOTE: the constant values correspond to the script's RepeatStyle
-enum AnimFlowStyle
+enum AnimFlowStyle : int
 {
     // For non-initialized animation object
     kAnimFlow_None = -1,
@@ -46,7 +46,7 @@ enum AnimFlowStyle
 };
 
 // Animation direction (current direction)
-enum AnimFlowDirection
+enum AnimFlowDirection : int
 {
     kAnimDirForward = 0,
     kAnimDirBackward = 1

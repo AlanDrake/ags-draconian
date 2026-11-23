@@ -28,7 +28,7 @@ namespace AGSMath = AGS::Common::Math;
 //{
 
 // Type of alignment of a geometric item of rectangular boundaries.
-enum FrameAlignment
+enum FrameAlignment : int
 {
     kAlignNone = 0,
 
@@ -63,7 +63,7 @@ enum FrameAlignment
 // Horizontal alignment; based on FrameAlignment, used to restrict alignment
 // setting to left/right/center option, while keeping compatibility with any
 // alignment in case it will be supported in the future.
-enum HorAlignment
+enum HorAlignment : int
 {
     kHAlignNone = kAlignNone,
     kHAlignLeft = kAlignTopLeft,

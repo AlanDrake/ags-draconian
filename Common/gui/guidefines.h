@@ -85,7 +85,7 @@ enum GUIMainFlags
 };
 
 // GUIMain's style of getting displayed on screen
-enum GUIPopupStyle
+enum GUIPopupStyle : int
 {
     // Normal GUI
     kGUIPopupNormal = 0,
@@ -151,7 +151,7 @@ enum GUIButtonFlags
 };
 
 // Label macro flags, define which macros are present in the Label's Text
-enum GUILabelMacro
+enum GUILabelMacro : int
 {
     kLabelMacro_None = 0,
     kLabelMacro_Gamename = 0x01,

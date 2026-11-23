@@ -42,7 +42,7 @@ using namespace AGS::Common;
 namespace
 {
 
-enum Paint
+enum Paint : int
 {
     kPaint_Red,
     kPaint_Green

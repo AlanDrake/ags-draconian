@@ -784,10 +784,29 @@ struct FieldValue
     }
 };
 
-// Integers, floating-point numbers, bools and enums
+namespace FieldDetail
+{
+// Tells whether an enum has a fixed underlying type (enum E : int): only such an enum is list-initialized from its
+// underlying type (C++17)
+template <typename E, typename = void>
+struct HasFixedType : std::false_type
+{
+};
+template <typename E>
+struct HasFixedType<E, std::void_t<decltype(E{std::underlying_type_t<E>{}})>> : std::true_type
+{
+};
+} // namespace FieldDetail
+
+// Integers, floating-point numbers, bools and enums. An enum has a fixed underlying type: every number of that type is
+// then one of its values, which the reader takes from a save as it is (IntFits); a number outside the values of an
+// enum without one is undefined to make, and a damaged save holds any (found by the save reader's fuzz target, PLAN.md
+// 5.13)
 template <typename V>
 struct FieldValue<V, std::enable_if_t<std::is_arithmetic_v<V> || std::is_enum_v<V>>>
 {
+    static_assert(!std::is_enum_v<V> || FieldDetail::HasFixedType<V>::value,
+                  "a field's enum must have a fixed underlying type (enum E : int)");
     static bool Equal(const V &a, const V &b) { return a == b; }
     static String Print(const V &value)
     {

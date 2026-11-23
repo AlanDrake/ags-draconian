@@ -36,7 +36,7 @@ struct FieldTable;
 
 // Standard cursor roles.
 // These are used in built-in engine's behavior.
-enum CursorRole
+enum CursorRole : int
 {
     kCursorRole_None = -1,
     kCursorRole_Walk = 0,

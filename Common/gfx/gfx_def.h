@@ -50,7 +50,7 @@ enum SpriteOriginRule
 
 // Blend modes for object sprites
 // This matches the blend modes in script API
-enum BlendMode
+enum BlendMode : int
 {
     kBlend_Normal = 0, // alpha-blend src to dest, combining src & dest alphas
     kBlend_Add,
@@ -70,7 +70,7 @@ enum BlendMode
 
 // SpriteTransformFlags combine graphic effect options that do not have a value.
 // These may be used both to store these options in memory and in serialization.
-enum SpriteTransformFlags
+enum SpriteTransformFlags : int
 {
     kSprTf_None = 0x0000,
     kSprTf_FlipX = 0x0001,

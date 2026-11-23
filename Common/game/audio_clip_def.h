@@ -31,7 +31,7 @@ struct FieldTable;
 } // namespace Common
 } // namespace AGS
 
-enum AudioFileType
+enum AudioFileType : int
 {
     eAudioFileUndefined = 0,
     eAudioFileOGG = 1,

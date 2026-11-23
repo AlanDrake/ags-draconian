@@ -24,7 +24,7 @@ namespace Common
 
 // Defines button placeholder mode; the mode is set
 // depending on special tags found in button text
-enum GUIButtonPlaceholder
+enum GUIButtonPlaceholder : int
 {
     kButtonPlace_None,
     kButtonPlace_InvItemStretch,
@@ -39,7 +39,7 @@ enum GUIClickMouseButton
     kNumGUIClicks
 };
 
-enum GUIClickAction
+enum GUIClickAction : int
 {
     kGUIAction_None = 0,
     kGUIAction_SetMode = 1,
