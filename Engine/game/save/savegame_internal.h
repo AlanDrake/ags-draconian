@@ -426,6 +426,13 @@ void UpgradeRestoredGame(Game &game, SaveRevision saved);
 
 // The steps of a restore that the tests run on their own (RestoreGameState runs them all; savegame.cpp):
 //
+// Reads the signature at the start of the stream: true if it is the one this engine writes or upstream's (is_upstream).
+// The opening of a save file (OpenSavegame) refuses both a false return and upstream's signature.
+bool CheckSaveSignature(Stream *in, bool &is_upstream);
+// Reads the save's header that follows the signature: the revision, the file format block, the environment info and the
+// user description, the parts that elems leaves out skipped; leaves the stream at the start of the game data. A
+// revision that the engine does not read is an error.
+HSaveError ReadDescription(Stream *in, SaveDataFormat &format, SavegameDescription &desc, SavegameDescElem elems);
 // Fills the preserved parameters from the current game: the sizes of the scripts' global data. The current game must
 // have its global script.
 void FillPreservedParams(PreservedParams &pp);

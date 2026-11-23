@@ -5967,6 +5967,48 @@ protected:
         EXPECT_TRUE(err) << (err ? "" : err->FullMessage().GetCStr());
         return incoming;
     }
+
+    // Changes every saved field of the tables in the game (AlterFields: the game state, the characters, inventory
+    // items, dialogs, mouse cursors, the framed view and audio types, a room state of room 3, every record of the GUIs
+    // and their controls and a button animation: AlterGuis), and values outside them (an option, the paused level, the
+    // dialog bullet, the palette), keeping what a save's writer and reader need equal to a game started as new
+    // ('started'): the length of the game state's list per audio type, the view's counts
+    static void AlterTheWholeGame(Game &game, const Game &started)
+    {
+        AlterFields(game.Play);
+        // the game state's list of one entry per audio type, which AlterFields makes one entry longer, cut back to a
+        // started game's length: the reader keeps the length of the game that it reads into
+        game.Play.DefaultAudioTypeVolumes.resize(started.Play.DefaultAudioTypeVolumes.size());
+        AlterGuis(game);
+        for (Character &ch : game.Characters)
+            AlterParts<CharacterDef, CharacterState>(ch, FieldRole::Saved);
+        for (InventoryItem &item : game.InventoryItems)
+            AlterParts<InventoryItemDef, InventoryItemState>(item, FieldRole::Saved);
+        for (Dialog &dialog : game.Dialogs)
+        {
+            AlterParts<DialogDef, DialogState>(dialog, FieldRole::Saved);
+            // the save holds an option's text while its flags have DFLG_TEXTSET, which the engine sets with the text
+            for (DialogOption &option : dialog.Options)
+                option.Flags |= DFLG_TEXTSET;
+        }
+        for (MouseCursor &cursor : game.MouseCursors)
+            AlterFields(cursor);
+        // the framed view (EveryViewFrameFieldIsRestored); the counts stay the lists' lengths, which the save's writer
+        // follows
+        View &view = game.Views[kFramedView];
+        AlterFields(view);
+        view.LoopCount = static_cast<int>(view.Loops.size());
+        for (ViewLoop &loop : view.Loops)
+            loop.FrameCount = static_cast<int>(loop.Frames.size());
+        for (AudioClipType &type : game.AudioClipTypes)
+            AlterFields(type);
+        RoomState &state = MakeRoomState(3, 2, 1);
+        state = AsRestored(state);
+        game.Options[OPT_DIALOGGAP] = 9;
+        game.Paused = 1;
+        game.DialogBulletSprite = 65;
+        game.Palette[5] = {1, 2, 3, 0};
+    }
 };
 
 // Two room states with objects, every saved field altered (the entities' enabled flags, properties, the script data,
@@ -6309,39 +6351,7 @@ TEST_F(RoomSaveBlocks, WholeGameComesBackTheSameThroughTheBlocks)
     Game &game = Game::Current();
     std::unique_ptr<Game> started = game.NewOnSameDefinition();
     StartWholeGame(*started);
-    AlterFields(game.Play);
-    // the game state's list of one entry per audio type, which AlterFields makes one entry longer, cut back to a started
-    // game's length: the reader keeps the length of the game that it reads into
-    game.Play.DefaultAudioTypeVolumes.resize(started->Play.DefaultAudioTypeVolumes.size());
-    AlterGuis(game);
-    for (Character &ch : game.Characters)
-        AlterParts<CharacterDef, CharacterState>(ch, FieldRole::Saved);
-    for (InventoryItem &item : game.InventoryItems)
-        AlterParts<InventoryItemDef, InventoryItemState>(item, FieldRole::Saved);
-    for (Dialog &dialog : game.Dialogs)
-    {
-        AlterParts<DialogDef, DialogState>(dialog, FieldRole::Saved);
-        // the save holds an option's text while its flags have DFLG_TEXTSET, which the engine sets with the text
-        for (DialogOption &option : dialog.Options)
-            option.Flags |= DFLG_TEXTSET;
-    }
-    for (MouseCursor &cursor : game.MouseCursors)
-        AlterFields(cursor);
-    // the framed view (EveryViewFrameFieldIsRestored); the counts stay the lists' lengths, which the save's writer
-    // follows
-    View &view = game.Views[kFramedView];
-    AlterFields(view);
-    view.LoopCount = static_cast<int>(view.Loops.size());
-    for (ViewLoop &loop : view.Loops)
-        loop.FrameCount = static_cast<int>(loop.Frames.size());
-    for (AudioClipType &type : game.AudioClipTypes)
-        AlterFields(type);
-    RoomState &state = MakeRoomState(3, 2, 1);
-    state = AsRestored(state);
-    game.Options[OPT_DIALOGGAP] = 9;
-    game.Paused = 1;
-    game.DialogBulletSprite = 65;
-    game.Palette[5] = {1, 2, 3, 0};
+    AlterTheWholeGame(game, *started);
 
     RestoredData r_data;
     std::unique_ptr<Game> incoming = SaveAndRead(kWholeSaveBlocks, r_data);
@@ -6383,6 +6393,80 @@ TEST_F(RoomSaveBlocks, WholeGameComesBackTheSameThroughTheBlocks)
             differ += "  gained: " + line + "\n";
     }
     EXPECT_EQ("", differ);
+}
+
+// Not a check: writes the seeds of the save reader's fuzz target (Engine/test/save_fuzz.cpp) to the directory that
+// AGS_FUZZ_SEEDS names, and is skipped without it (Script/linux_jobs.sh fuzz sets it). The game is the one the fuzz
+// target starts (StartWithSpriteFile, StartForRestore, an empty global script), so that the saves pass its checks of
+// the script names. Whole save files (SaveGame): of the game as new ("new.sav"), and of the game with every saved field
+// of the tables altered (AlterTheWholeGame), a loaded room with a temporary state and changed images, two move lists,
+// an overlay with its animation, a dynamic sprite that a script object holds and a script object of the script's,
+// written plain ("whole.sav") and deflated ("whole_deflate.sav").
+TEST_F(RoomSaveBlocks, WritesTheFuzzSeedsWhenAsked)
+{
+    const char *dir = std::getenv("AGS_FUZZ_SEEDS");
+    if (!dir || !*dir)
+        GTEST_SKIP() << "AGS_FUZZ_SEEDS is not set";
+    StartWithSpriteFile();
+    StartForRestore();
+    Game &game = Game::Current();
+    EmptyScripts scripts(game);
+    ASSERT_TRUE(scripts.IsReady());
+    const auto save = [dir](const char *name, bool compress)
+    {
+        HSaveError err = SaveGame(Path::ConcatPaths(dir, name), "fuzz seed", nullptr, kSaveCmp_All, compress);
+        EXPECT_TRUE(err) << name << ": " << (err ? "" : err->FullMessage().GetCStr());
+    };
+    save("new.sav", false);
+
+    std::unique_ptr<Game> started = game.NewOnSameDefinition();
+    StartWholeGame(*started);
+    AlterTheWholeGame(game, *started);
+    EndGame(*started);
+    // the loaded room, of a number without a state of its own (LoadedRoomComesBackWithItsChangedImagesAndTheTemporaryState)
+    Room &room = game.GetRoom();
+    game.DisplayedRoom = MAX_ROOMS + 4;
+    room.BgImages = {FilledBitmap(8, 6, 32, 0xFF102030), FilledBitmap(8, 6, 32, 0xFF405060)};
+    room.BgModified = {false, true};
+    room.WalkAreaMask = FilledBitmap(4, 3, 8, 5);
+    room.MaskModified[kRoomAreaWalkable] = true;
+    RoomState &temp = room.TempState;
+    temp.Objects.resize(2);
+    AlterFields(temp);
+    ShowWhatTheGameHas(temp);
+    temp.IsVisited = true;
+    GiveRoomNames(NamesFor(game.DisplayedRoom, temp), temp);
+    room.SetState(&temp);
+    // two move lists, one in progress (MoveListsComeBackWithTheirEmptySlotsFree)
+    for (int i = 1; i <= 2; ++i)
+    {
+        MoveList list;
+        ASSERT_TRUE(MoveListOp::CalculateMoveList(list, {Point(1, 2), Point(30 + i, 40), Point(50, 20 + i)}, 2.f + i,
+                                                  3.f, kMoveStage_Direct,
+                                                  RunPathParams(kAnimFlow_Once, kAnimDirForward)));
+        AlterFields(list);
+        list.Done = i == 1 ? 0 : 1;
+        list.ComputeCurrentPos();
+        add_movelist(std::move(list));
+    }
+    // an overlay and its animation (OverlaysComeBackAtTheirIdsWithTheirAnimation)
+    ScreenOverlayState over;
+    AlterFields(over);
+    over.ID = OVER_FIRSTFREE + 1;
+    over.Flags |= kOver_SpriteShared;
+    get_overlays().Set(ScreenOverlay(over), over.ID);
+    AnimatedOverlayState anim;
+    AlterFields(anim);
+    anim.OverlayID = over.ID;
+    AddAnimatedOverlay(AnimatedOverlay(anim));
+    // the managed pool's objects (TruncatedSaveLeavesTheRunningGameAsItWas)
+    const int slot = add_dynamic_sprite(std::make_unique<Bitmap>(8, 8, 32));
+    ASSERT_GT(slot, 0);
+    ccAddObjectReference(ccGetObjectHandleFromAddress(new ScriptDynamicSprite(slot)));
+    ccAddObjectReference(ScriptUserObject::Create(AGS::RTTI::NoType, 8).Handle());
+    save("whole.sav", false);
+    save("whole_deflate.sav", true);
+    room.SetState(nullptr);
 }
 
 // The engine's reader of a room file's names (ReadRoomFileScriptNames) reads them from room<N>.crm through the asset

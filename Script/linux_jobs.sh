@@ -9,6 +9,10 @@
 #   Script/linux_jobs.sh sanitizers   analysis.yml "Sanitizers (ASan, UBSan)": unit tests and the
 #                                     auto-test game; exit code 1 if there is any finding
 #   Script/linux_jobs.sh coverage     analysis.yml "Coverage": the same runs, a table per directory
+#   Script/linux_jobs.sh fuzz [seconds [jobs]]
+#                                     the save reader's fuzz target (Engine/test/save_fuzz.cpp; no
+#                                     workflow runs it): Clang, libFuzzer, ASan and UBSan, for 1800 s
+#                                     and 1 job by default; exit code 1 if there is any finding
 #
 # Keep the commands in step with the workflows. Needs the packages their "Set up ..." steps install
 # (clang and llvm for coverage) and, for the jobs that run the game, tap.py (on PATH or in ~/venv).
@@ -23,6 +27,9 @@ WORK=${AGS_JOBS_WORK:-$HOME/build}
 JOBS=$(nproc)
 SAN_FLAGS="-fsanitize=address,undefined -fsanitize-recover=address -fno-omit-frame-pointer -g"
 COV_FLAGS="-fprofile-instr-generate -fcoverage-mapping"
+# Clang's "undefined" has one check that GCC's (the sanitizers job) has not: a float past int's range converted to int.
+# It is left out, so that both jobs check the same; a save's or a script's float can be such a number (LOG.md 5.13).
+FUZZ_FLAGS="-fsanitize=address,undefined,fuzzer-no-link -fno-sanitize=float-cast-overflow -fno-omit-frame-pointer -g"
 TOOLS="agsbuild agscc agf2dta agf2dlgasc agfexport agspak crmbuild crmpak po2tra spriteimport spritepak"
 TESTS="common_test engine_test engine_full_test compiler_test tools_test"
 
@@ -162,13 +169,70 @@ job_coverage() {
     step coverage coverage_report "$build" "$profiles"
 }
 
+fuzz_run() {
+    local fuzzer="$1" seconds="$2" jobs="$3" corpus="$4" seeds="$5" findings="$6"
+    # Fork mode, also with one job: a finding is saved and the run goes on to the next one. The new inputs go
+    # to the first directory, the corpus, which the next run starts from.
+    "$fuzzer" -fork="$jobs" -ignore_crashes=1 -ignore_ooms=1 -ignore_timeouts=1 -max_total_time="$seconds" \
+        -timeout=25 -rss_limit_mb=2560 -print_final_stats=1 -artifact_prefix="$findings/" "$corpus" "$seeds" \
+        > "$findings/fuzz-output.txt" 2>&1
+    grep -E "^#[0-9]+.*(DONE|INITED)|^stat::|cov:" "$findings/fuzz-output.txt" | tail -n 4
+}
+
+fuzz_findings() {
+    local fuzzer="$1" findings="$2" count=0 input
+    for input in "$findings"/crash-* "$findings"/oom-* "$findings"/timeout-* "$findings"/leak-*; do
+        [ -f "$input" ] || continue
+        case "$input" in *.txt) continue ;; esac
+        count=$((count + 1))
+        # each one again on its own, for its report alone
+        "$fuzzer" -rss_limit_mb=2560 -timeout=25 "$input" > "$input.txt" 2>&1
+        echo "--- $(basename "$input") ($(stat -c %s "$input") bytes)"
+        grep -E "^SUMMARY|ERROR: |==[0-9]+== *(ERROR|WARNING)|runtime error" "$input.txt" | head -n 3
+        grep -E "^ *#[0-9]+ .* in " "$input.txt" | grep -v -E "libFuzzer|fuzzer::|__asan|__ubsan|__sanitizer" \
+            | head -n 6
+    done
+    if [ $count -gt 0 ]; then
+        echo "fuzz findings: $count, in $findings"
+        return 1
+    fi
+    echo "fuzz: no finding ($(find "$3" -type f | wc -l) inputs in the corpus)"
+}
+
+job_fuzz() {
+    local seconds="${1:-1800}" jobs="${2:-1}" build="$WORK/fuzz" seeds="$WORK/fuzz-seeds"
+    local corpus="$WORK/fuzz-corpus" findings="$WORK/fuzz-findings" fuzzer full_test
+    export CC=clang CXX=clang++
+    rm -rf "$seeds" "$findings"
+    mkdir -p "$seeds" "$corpus" "$findings"
+    # RelWithDebInfo: optimized, with the line numbers the reports need, and without the asserts that a debug build
+    # stops at on invalid input (STYLE.md "Tests"). Every object has the fuzzer's coverage instrumentation; only
+    # save_fuzz links libFuzzer.
+    step configure env ASAN_OPTIONS=detect_leaks=0 cmake -S "$SRC" -B "$build" -DAGS_TESTS=1 -DAGS_FUZZ=1 \
+        -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON "-DCMAKE_C_FLAGS=$FUZZ_FLAGS" \
+        "-DCMAKE_CXX_FLAGS=$FUZZ_FLAGS" "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined" || return 1
+    step build cmake --build "$build" --parallel "$JOBS" --target engine_full_test save_fuzz || return 1
+    full_test=$(find "$build" -type f -name engine_full_test -perm -u+x | head -n 1)
+    fuzzer=$(find "$build" -type f -name save_fuzz -perm -u+x | head -n 1)
+    step seeds env ASAN_OPTIONS=detect_leaks=0 AGS_FUZZ_SEEDS="$seeds" "$full_test" \
+        --gtest_filter=RoomSaveBlocks.WritesTheFuzzSeedsWhenAsked || return 1
+    ls -l "$seeds"
+
+    export ASAN_OPTIONS="detect_leaks=1"
+    export UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1:suppressions=$SRC/ci/sanitizers/ubsan.supp"
+    export LSAN_OPTIONS="suppressions=$SRC/ci/sanitizers/lsan.supp"
+    step "fuzz for $seconds s, $jobs job(s)" fuzz_run "$fuzzer" "$seconds" "$jobs" "$corpus" "$seeds" "$findings"
+    step findings fuzz_findings "$fuzzer" "$findings" "$corpus"
+}
+
 mkdir -p "$WORK"
 case "${1:-}" in
     gcc) job_gcc ;;
     sanitizers) job_sanitizers ;;
     coverage) job_coverage ;;
+    fuzz) job_fuzz "${2:-1800}" "${3:-1}" ;;
     *)
-        echo "usage: $0 gcc|sanitizers|coverage" >&2
+        echo "usage: $0 gcc|sanitizers|coverage|fuzz [seconds [jobs]]" >&2
         exit 2
         ;;
 esac

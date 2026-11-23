@@ -10,6 +10,7 @@ Runs locally what the CI would otherwise discover after a push (docs/refactor/PL
     python Script/prepush.py --only format,build
     python Script/prepush.py --skip msbuild   # the long one
     python Script/prepush.py --only sanitizers
+    python Script/prepush.py --only fuzz --fuzz-seconds 1800
     python Script/prepush.py --list
 
 Stages, in the order they run. The first five read the sources and build nothing: all of them run, and
@@ -70,6 +71,10 @@ On demand, with --only (analysis.yml; PLAN.md 1.5b):
   sanitizers  the ASan + UBSan build of tools, engine and tests, the unit tests and the auto-test game
            (Script/linux_jobs.sh sanitizers); fails on any finding, leaks included
   coverage    the clang coverage build and the same runs; prints the table per directory
+  fuzz        the save reader's fuzz target (Engine/test/save_fuzz.cpp: libFuzzer, ASan, UBSan) for
+           --fuzz-seconds (default 1800) with --fuzz-jobs processes (default 1), from the seeds that
+           engine_full_test writes and the corpus that earlier runs grew (Script/linux_jobs.sh fuzz);
+           fails on a finding, which it names
 
 Needs: Visual Studio 2022 with the C++ workload, Python, and for the optional parts clang-format
 (--clang-format, $AGS_CLANG_FORMAT, .compare/cfenv or PATH; the version is checked), clang-tidy
@@ -134,7 +139,7 @@ CHECKS = ['format', 'helpers', 'layers', 'buildlists', 'tidy']
 # --quick leaves these out: another compiler or build system for code that `build` has compiled
 QUICK_LEAVES_OUT = ['libcxx', 'emscripten', 'linux', 'msbuild']
 # Run only when named in --only: long, and a report more than a gate (analysis.yml is on demand too)
-ON_DEMAND = ['sanitizers', 'coverage']
+ON_DEMAND = ['sanitizers', 'coverage', 'fuzz']
 # --auto: (pattern of a repository path, the stages a change there needs, what no stage verifies or None).
 # The first pattern found in a path decides. Added to what the rule says: `format` for a C or C++ file,
 # `tidy` and `helpers` for one that clang-tidy checks (tidy_diff.is_checked). The stage lists rest on what each build
@@ -536,13 +541,13 @@ def wsl(stage):
     return _wsl
 
 
-def linux_job(stage, job):
+def linux_job(stage, job, *job_args):
     """Runs a job of Script/linux_jobs.sh: in the WSL distro on Windows, in place on Linux."""
     script = 'Script/linux_jobs.sh'
     if os.name == 'nt':
-        run(stage, wsl(stage) + ['bash', '%s/%s' % (WSL_CLONE, script), job])
+        run(stage, wsl(stage) + ['bash', '%s/%s' % (WSL_CLONE, script), job] + list(job_args))
     elif sys.platform.startswith('linux'):
-        run(stage, ['bash', os.path.join(REPO, script), job],
+        run(stage, ['bash', os.path.join(REPO, script), job] + list(job_args),
             env=dict(os.environ, AGS_JOBS_WORK=os.path.join(WORK, 'linux')))
     else:
         raise NotRun('the Linux stages need Linux, or Windows with a WSL 2 distro')
@@ -574,6 +579,17 @@ def stage_sanitizers():
 def stage_coverage():
     linux_job('coverage', 'coverage')
     return last_match('coverage', COVERAGE_TOTAL)
+
+
+def stage_fuzz():
+    try:
+        linux_job('fuzz', 'fuzz', str(args.fuzz_seconds), str(args.fuzz_jobs))
+    except subprocess.CalledProcessError as e:
+        found = last_match('fuzz', 'fuzz findings:')
+        if found:
+            e.note = '%s see %s' % (found, os.path.relpath(log_path('fuzz'), REPO))
+        raise
+    return last_match('fuzz', 'fuzz: no finding')
 
 
 def find_msbuild():
@@ -781,7 +797,7 @@ def print_auto_plan(base, paths, needed, uncovered, later):
 RUNNERS = {'format': stage_format, 'helpers': stage_helpers, 'layers': stage_layers, 'buildlists': stage_buildlists, 'build': stage_build, 'tidy': stage_tidy,
            'headers': stage_headers, 'libcxx': stage_libcxx, 'emscripten': stage_emscripten, 'linux': stage_linux,
            'msbuild': stage_msbuild,
-           'sanitizers': stage_sanitizers, 'coverage': stage_coverage}
+           'sanitizers': stage_sanitizers, 'coverage': stage_coverage, 'fuzz': stage_fuzz}
 
 
 def main():
@@ -802,6 +818,8 @@ def main():
     ap.add_argument('--clang-tidy', help='path of clang-tidy %s' % tidy_diff.CLANG_TIDY_VERSION)
     ap.add_argument('--emsdk', help='emsdk directory (default: $EMSDK)')
     ap.add_argument('--wsl-distro', help='WSL distro of the Linux stages (default: $AGS_WSL_DISTRO, %s)' % WSL_DISTRO)
+    ap.add_argument('--fuzz-seconds', type=int, default=1800, help='the fuzz stage: how long the fuzzer runs')
+    ap.add_argument('--fuzz-jobs', type=int, default=1, help='the fuzz stage: how many fuzzer processes run')
     ap.add_argument('--clean-logs', action='store_true', help='delete the old logs first')
     args = ap.parse_args()
 

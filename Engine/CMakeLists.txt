@@ -757,6 +757,23 @@ if(AGS_TESTS)
     ags_register_tests(engine_test)
     ags_register_tests(engine_full_test)
 
+    # The save reader's fuzz target (test/save_fuzz.cpp), linked with libFuzzer's main: built by Clang only, in a tree
+    # whose code is compiled with -fsanitize=fuzzer-no-link (Script/linux_jobs.sh fuzz). Not a test of ctest: its
+    # seeds come from engine_full_test (RoomSaveBlocks.WritesTheFuzzSeedsWhenAsked)
+    if(AGS_FUZZ)
+        if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+            message(FATAL_ERROR "AGS_FUZZ needs Clang (libFuzzer)")
+        endif()
+        add_executable(save_fuzz test/save_fuzz.cpp test/test_game.cpp)
+        set_target_properties(save_fuzz PROPERTIES
+            CXX_STANDARD 17
+            CXX_EXTENSIONS NO
+            INTERPROCEDURAL_OPTIMIZATION FALSE
+            )
+        target_link_options(save_fuzz PRIVATE -fsanitize=fuzzer)
+        target_link_libraries(save_fuzz engine common)
+    endif()
+
     # Games made by released AGS 4 editors (Common/test/data/compat/make_fixtures.py), run twice by this engine: the
     # first run saves to slot 1, the second restores that save and checks the state
     if(NOT ANDROID AND NOT EMSCRIPTEN)

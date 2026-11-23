@@ -31,6 +31,7 @@ option(AGS_USE_LOCAL_VORBIS "Use a locally installed Vorbis" ${AGS_USE_LOCAL_ALL
 option(AGS_USE_LOCAL_GTEST "Use a locally installed GTest" ${AGS_USE_LOCAL_ALL_LIBRARIES})
 
 option(AGS_TESTS "Build tests" OFF)
+option(AGS_FUZZ "Build the fuzz targets (libFuzzer, Clang only; Script/linux_jobs.sh fuzz compiles the code with -fsanitize=fuzzer-no-link)" OFF)
 option(AGS_HEADER_CHECK "Add the header_check target, which compiles every header on its own" OFF)
 set(AGS_HEADER_CHECK_FLAGS "" CACHE STRING "Extra compiler flags for the header_check target only")
 option(AGS_WARNINGS_AS_ERRORS "Warnings are errors in the targets that build without any (CI and Script/prepush.py set it)" OFF)
