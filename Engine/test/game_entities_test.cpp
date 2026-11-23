@@ -187,6 +187,7 @@
 #include "script/script_runtime.h"
 #include "script/scriptexecutor.h"
 #include "script/systemimports.h"
+#include "test_game.h"
 #include "util/directory.h"
 #include "util/field_table.h"
 #include "util/file.h"
@@ -217,29 +218,6 @@ void RegisterRoomEntities(Game &game);
 namespace
 {
 
-const int kCharacterCount = 3;
-const int kItemCount = 3;
-// The cursors: a pointer, a look cursor with a mode view, the "use inventory" cursor, and one whose view number in the
-// game file was past the game's views, which the loader made none (GameLoader.CursorViewPastTheViewsBecomesNone)
-const int kPointerCursor = 0;
-const int kLookCursor = 1;
-const int kUseInvCursor = 2;
-const int kBadViewCursor = 3;
-const int kCursorCount = 4;
-// The views: one with two loops of two frames, one with a loop without frames (the cursors' mode view)
-const int kFramedView = 0;
-const int kEmptyView = 1;
-const int kViewCount = 2;
-const int kLoopCount = 2;
-const int kFrameCount = 2;
-const int kDialogCount = 2;
-const int kOptionCount = 3;
-const int kAudioTypeCount = 3;
-const int kAudioClipCount = 3;
-// A sprite that has a size in the sprite table, for the inventory cursor's hotspot alignment
-const int kCursorSprite = 77;
-const int kCursorSpriteWidth = 20;
-const int kCursorSpriteHeight = 30;
 // The sayChosenOption argument of Dialog.DisplayOptions that never says the option (SAYCHOSEN_NO in dialog.cpp)
 const int kSayChosenNever = 3;
 // The sprite file of StartWithSpriteFile: sprites 0..9, 16x16 32-bit, but kMissingSprite; the game file gives
@@ -248,29 +226,6 @@ const int kFileSpriteCount = 10;
 const int kFileSpriteSize = 16;
 const int kKeepDepthSprite = 3;
 const int kMissingSprite = 5;
-// The GUIs: each has one control of each of the six types; GUI g's control of a type has the per-type id g, so the
-// controls of GUI 1 are its controls 0 to 5 and the elements 1 of the six control lists
-const int kGuiCount = 2;
-const GUIControlType kControlTypes[] = {kGUIButton, kGUILabel, kGUIInvWindow, kGUISlider, kGUITextBox, kGUIListBox};
-// The fields that the GUI tests give values of their own: one of the GUI and one of each type of control, all saved
-enum GuiField
-{
-    kGuiX,
-    kButtonTextColor,
-    kLabelTextColor,
-    kInvWindowItemWidth,
-    kListBoxSelectedBgColor,
-    kSliderMax,
-    kTextBoxTextColor
-};
-// The custom properties of the game's schema: a number and a text, with their defaults. The definition gives element 1
-// of every kind values of its own and the other elements none.
-const char *const kNumberProperty = "Weight";
-const char *const kTextProperty = "Colour";
-const int kNumberDefault = 7;
-const char *const kTextDefault = "grey";
-const int kNumberOfElement1 = 11;
-const char *const kTextOfElement1 = "red";
 // The byte offsets of three variables of the script's "game" object (CCScriptGame, script_game.cpp)
 const int kNoMultiLoopRepeatOffset = 72 * sizeof(int32_t);
 const int kDisableAntialiasingOffset = 97 * sizeof(int32_t);
@@ -308,33 +263,6 @@ void ExpectSameSpriteInfos(const std::vector<SpriteInfo> &expected, const std::v
     }
 }
 
-// The value that MakeDefinition gives a field of view frame n (0 to 3: the loop's index times the frame count, plus
-// the frame's index); different for every frame and every field
-int FramePic(int n)
-{
-    return 100 + n;
-}
-int FrameXOffset(int n)
-{
-    return 1 + n;
-}
-int FrameYOffset(int n)
-{
-    return 10 + n;
-}
-int FrameSpeed(int n)
-{
-    return 20 + n;
-}
-SpriteTransformFlags FrameFlags(int n)
-{
-    return (n % 2) == 0 ? kSprTf_None : kSprTf_FlipX;
-}
-int FrameSound(int n)
-{
-    return n < kAudioClipCount ? n : -1;
-}
-
 ScriptInvItem ItemObject(int id)
 {
     ScriptInvItem item;
@@ -354,24 +282,6 @@ ScriptGUI GuiObject(int id)
     ScriptGUI gui;
     gui.id = id;
     return gui;
-}
-
-// Element i of the game's list of controls of that type: through a Game the live list, through a GameDef (Game::Def())
-// the definition's
-template <typename G>
-auto ControlOf(G &game, GUIControlType type, int i)
-    -> std::conditional_t<std::is_const_v<G>, const GUIControl *, GUIControl *>
-{
-    switch (type)
-    {
-    case kGUIButton: return &game.GuiButtons[i];
-    case kGUILabel: return &game.GuiLabels[i];
-    case kGUIInvWindow: return &game.GuiInvWindows[i];
-    case kGUISlider: return &game.GuiSliders[i];
-    case kGUITextBox: return &game.GuiTextBoxes[i];
-    case kGUIListBox: return &game.GuiListBoxes[i];
-    default: return nullptr;
-    }
 }
 
 // Tells if the control is an element of one of the game's control lists ('game' names them as for ControlOf)
@@ -647,35 +557,6 @@ void ExpectDefinitionsValues(const PropertyKind &kind, int i)
     EXPECT_EQ(kTextOfElement1, kind.GetText(i, kTextProperty));
 }
 
-// A script executor and an empty global script of their own, while a test runs a function that runs the script
-// event "on_event": the event finds no handler. The engine's executor is put back after.
-class EmptyScripts
-{
-public:
-    explicit EmptyScripts(Game &for_game) : _game(for_game), _wasExecutor(std::move(scriptExecutor))
-    {
-        scriptExecutor = std::make_unique<ScriptExecutor>();
-        _script.scriptname = "GlobalScript.asc";
-        _game.Scripts.Global = RuntimeScript::Create(&_script);
-    }
-
-    ~EmptyScripts()
-    {
-        _game.Scripts.Global.reset();
-        scriptExecutor = std::move(_wasExecutor);
-    }
-
-    EmptyScripts(const EmptyScripts &) = delete;
-    EmptyScripts &operator=(const EmptyScripts &) = delete;
-
-    bool IsReady() const { return _game.Scripts.Global != nullptr; }
-
-private:
-    Game &_game;
-    std::unique_ptr<ScriptExecutor> _wasExecutor;
-    ccScript _script;
-};
-
 } // namespace
 
 // Fixture: a game made by hand (MakeDefinition), started as far as a test can start one (StartGame), in a Game (with
@@ -713,111 +594,6 @@ protected:
     // Game::Def(), which is const)
     GameDef &Definition() { return _def; }
 
-    // The game's definition (or another one, to compare with): of each entity two or more, with values of their own
-    static void MakeDefinition(GameDef &def)
-    {
-        def.CharacterCount = kCharacterCount;
-        def.Characters.clear();
-        def.Characters.resize(kCharacterCount);
-        for (int i = 0; i < kCharacterCount; ++i)
-        {
-            def.Characters[i].ScriptName = String::FromFormat("cPerson%d", i);
-            def.Characters[i].Name = String::FromFormat("Person %d", i);
-            def.Characters[i].View = -1; // engine_init_game_settings precaches a view: that needs a graphics driver
-        }
-        def.PlayerCharacterID = 1;
-
-        def.InventoryItemCount = kItemCount;
-        def.InventoryItems.clear();
-        def.InventoryItems.resize(kItemCount);
-        const FrameAlignment item_aligns[kItemCount] = {kAlignNone, kAlignBottomRight, kAlignMiddleCenter};
-        for (int i = 0; i < kItemCount; ++i)
-        {
-            auto &item = def.InventoryItems[i];
-            item.Name = String::FromFormat("Item %d", i);
-            item.Sprite = 20 + i;
-            item.CursorSprite = 40 + i;
-            item.CursorHotspotX = 3 + i;
-            item.CursorHotspotY = 5 + i;
-            item.CursorHotspotAlignment = item_aligns[i];
-        }
-
-        def.MouseCursorCount = kCursorCount;
-        def.MouseCursors.clear();
-        def.MouseCursors.resize(kCursorCount);
-        const CursorRole roles[kCursorCount] = {kCursorRole_Pointer, kCursorRole_Look, kCursorRole_UseInv,
-                                                kCursorRole_None};
-        const short views[kCursorCount] = {-1, kEmptyView, -1, -1};
-        for (int i = 0; i < kCursorCount; ++i)
-        {
-            auto &cur = def.MouseCursors[i];
-            cur.Role = roles[i];
-            cur.Sprite = 30 + i;
-            cur.HotspotX = static_cast<short>(1 + i);
-            cur.HotspotY = static_cast<short>(2 + i);
-            cur.View = views[i];
-            cur.AnimationDelay = 5 + i;
-            cur.Flags = static_cast<uint8_t>(MCF_STANDARD | (i == kLookCursor ? MCF_EVENT : 0));
-        }
-
-        MakeViews(def);
-
-        def.DialogCount = kDialogCount;
-        def.Dialogs.clear();
-        def.Dialogs.resize(kDialogCount);
-        for (int d = 0; d < kDialogCount; ++d)
-        {
-            def.Dialogs[d].ScriptName = String::FromFormat("dTopic%d", d);
-            def.Dialogs[d].Options.resize(kOptionCount);
-            for (int o = 0; o < kOptionCount; ++o)
-                def.Dialogs[d].Options[o].Text = String::FromFormat("Dialog %d option %d", d, o);
-            // the first option on, the second off, the third on and not said when chosen; in the second dialog the
-            // first option was chosen already
-            def.Dialogs[d].Options[0].Flags = DFLG_ON | (d == 1 ? DFLG_HASBEENCHOSEN : 0);
-            def.Dialogs[d].Options[2].Flags = DFLG_ON | DFLG_NOREPEAT;
-        }
-
-        def.AudioClipTypes.clear();
-        def.AudioClipTypes.resize(kAudioTypeCount);
-        for (int i = 0; i < kAudioTypeCount; ++i)
-        {
-            auto &type = def.AudioClipTypes[i];
-            type.ID = i;
-            type.ReservedChannels = 1;
-            type.VolumeReductionWhileSpeechPlaying = 20 + i;
-            type.CrossfadeSpeed = 10 + i;
-        }
-        def.AudioClips.clear();
-        def.AudioClips.resize(kAudioClipCount);
-        for (int i = 0; i < kAudioClipCount; ++i)
-        {
-            auto &clip = def.AudioClips[i];
-            clip.ID = i; // the loader makes a clip's id its index (GameLoader.AudioClipIdIsItsIndex)
-            clip.FileName = String::FromFormat("clip%d.ogg", i);
-            clip.Type = static_cast<uint8_t>(i);
-        }
-
-        std::fill(std::begin(def.Options), std::end(def.Options), 0);
-        def.Options[OPT_DEBUGMODE] = 1;
-        def.Options[OPT_PORTRAITSIDE] = 1;
-        def.Options[OPT_DIALOGNUMBERED] = 1;
-        def.Options[OPT_GLOBALTALKANIMSPD] = 5;
-        def.Options[OPT_LIPSYNCTEXT] = 1;
-        def.DialogBulletSprite = 14;
-        def.InventoryCursorHotspotSprite = 17;
-        def.InventoryCursorHotspotColor = 0x00112233;
-        def.InventoryCursorHotspotCrossColor = 0x00445566;
-        def.DefaultLipSyncFrame = 4;
-
-        def.SpriteInfos.clear();
-        def.SpriteInfos.resize(100);
-        def.SpriteInfos[kCursorSprite] = SpriteInfo(kCursorSpriteWidth, kCursorSpriteHeight, 32, 0u);
-        def.ResolveStandardModes();
-
-        MakeGuis(def);
-        MakeCustomProperties(def);
-    }
-
     // The definition of the pinned start (StartedGameIsAsPinned): MakeDefinition's, with what the start reads of it
     // besides the game state's values: a character whose view's first loop has frames and one whose view's first loop
     // has none (the starting loop), an idle delay, two items that the player starts with, a global speech animation
@@ -841,45 +617,6 @@ protected:
             def.DefaultPalette[i].b = static_cast<unsigned char>(i < 16 ? 30 : (background ? 60 : 3));
         }
     }
-
-    // The GUIs of MakeDefinition, as the loader reads them: each GUI's references to its controls in the six control
-    // lists (kGuiCount, kControlTypes), not linked to them (StartGame links the live copies, GUI::RebuildGUI); and in
-    // GUI g and its controls the values GuiValue(g, field) of the fields of GuiField
-    static void MakeGuis(GameDef &def)
-    {
-        def.GuiCount = kGuiCount;
-        def.Guis.clear();
-        def.Guis.resize(kGuiCount);
-        def.GuiButtons.clear();
-        def.GuiButtons.resize(kGuiCount);
-        def.GuiLabels.clear();
-        def.GuiLabels.resize(kGuiCount);
-        def.GuiInvWindows.clear();
-        def.GuiInvWindows.resize(kGuiCount);
-        def.GuiSliders.clear();
-        def.GuiSliders.resize(kGuiCount);
-        def.GuiTextBoxes.clear();
-        def.GuiTextBoxes.resize(kGuiCount);
-        def.GuiListBoxes.clear();
-        def.GuiListBoxes.resize(kGuiCount);
-        for (int g = 0; g < kGuiCount; ++g)
-        {
-            def.Guis[g].SetID(g);
-            for (GUIControlType type : kControlTypes)
-                def.Guis[g].AddControl(type, g, nullptr);
-            def.Guis[g].SetX(GuiValue(g, kGuiX));
-            def.GuiButtons[g].SetTextColor(GuiValue(g, kButtonTextColor));
-            def.GuiLabels[g].SetTextColor(GuiValue(g, kLabelTextColor));
-            def.GuiInvWindows[g].SetItemWidth(GuiValue(g, kInvWindowItemWidth));
-            def.GuiListBoxes[g].SetSelectedBgColor(GuiValue(g, kListBoxSelectedBgColor));
-            def.GuiSliders[g].SetMaxValue(GuiValue(g, kSliderMax));
-            def.GuiTextBoxes[g].SetTextColor(GuiValue(g, kTextBoxTextColor));
-        }
-    }
-
-    // The value of a field of GuiField in GUI g or in its control of the field's type: base, plus ten times the field,
-    // plus g. MakeGuis gives the definitions the values of base 10.
-    static int GuiValue(int g, int field, int base = 10) { return base + 10 * field + g; }
 
     // Sets the fields of GuiField in GUI g and its controls to GuiValue(g, field, base), through the script functions,
     // on the elements that the script reaches: the GUI by its index, each control by its address in the live list
@@ -941,74 +678,6 @@ protected:
         }
     }
 
-    // The custom property schema of MakeDefinition (kNumberProperty, kTextProperty) and the definition's values of
-    // every kind of entity: element 1 has values of its own, the others none
-    static void MakeCustomProperties(GameDef &def)
-    {
-        def.CustomPropertySchema.clear();
-        PropertyDesc number;
-        number.Name = kNumberProperty;
-        number.Type = kPropertyInteger;
-        number.DefaultValue = String::FromFormat("%d", kNumberDefault);
-        def.CustomPropertySchema[number.Name] = number;
-        PropertyDesc text;
-        text.Name = kTextProperty;
-        text.Type = kPropertyString;
-        text.DefaultValue = kTextDefault;
-        def.CustomPropertySchema[text.Name] = text;
-
-        auto give_values = [](StringIMap &values)
-        {
-            values.clear();
-            values[kNumberProperty] = String::FromFormat("%d", kNumberOfElement1);
-            values[kTextProperty] = kTextOfElement1;
-        };
-        for (auto &element : def.Characters)
-            element.Properties.clear();
-        for (auto &element : def.InventoryItems)
-            element.Properties.clear();
-        for (auto &element : def.Dialogs)
-            element.Properties.clear();
-        for (auto &element : def.AudioClips)
-            element.Properties.clear();
-        give_values(def.Characters[1].Properties);
-        give_values(def.InventoryItems[1].Properties);
-        give_values(def.Dialogs[1].Properties);
-        give_values(def.AudioClips[1].Properties);
-        give_values(def.Guis[1].MutableRecord<GUIObjectDef>().Properties);
-        for (GUIControlType type : kControlTypes)
-            give_values(ControlOf(def, type, 1)->MutableRecord<GUIObjectDef>().Properties);
-    }
-
-    // The views of MakeDefinition: in the framed view, frame n of FramePic(n)... with an event name "step<n>"
-    static void MakeViews(GameDef &def)
-    {
-        def.ViewCount = kViewCount;
-        def.Views.clear();
-        def.Views.resize(kViewCount);
-        def.Views[kFramedView].Initialize(kLoopCount);
-        for (int loop = 0; loop < kLoopCount; ++loop)
-        {
-            def.Views[kFramedView].Loops[loop].Initialize(kFrameCount);
-            for (int frame = 0; frame < kFrameCount; ++frame)
-            {
-                const int n = loop * kFrameCount + frame;
-                auto &vf = def.Views[kFramedView].Loops[loop].Frames[frame];
-                vf.Sprite = FramePic(n);
-                vf.OffsetX = static_cast<int16_t>(FrameXOffset(n));
-                vf.OffsetY = static_cast<int16_t>(FrameYOffset(n));
-                vf.Delay = static_cast<int16_t>(FrameSpeed(n));
-                vf.Flags = FrameFlags(n);
-                vf.LinkedAudio = FrameSound(n);
-                vf.EventName = String::FromFormat("step%d", n);
-            }
-        }
-        // the first loop runs into the second: an animation of the two loops is one sequence
-        def.Views[kFramedView].Loops[0].Flags = LOOPFLAG_RUNNEXTLOOP;
-        def.Views[kEmptyView].Initialize(1);
-        def.Views[kEmptyView].Loops[0].Initialize(0);
-    }
-
     // Does what InitGameState does for these entities that a test can run without fonts, plugins, scripts and a
     // graphics driver: the live copies of the definitions (StartFromDefinitions, as InitGameState), the live GUIs linked
     // to the live controls (GUI::RebuildGUI; with the controls' graphics clipped to their rectangles, so that no font or
@@ -1032,23 +701,11 @@ protected:
         setup_player_character(game.PlayerCharacterID);
     }
 
-    // Starts a game as a new game starts (StartGame), made the current one for the time of it: the fixture's game (the
-    // caller empties the pool first) or a game aside, the fixture's game staying the current one. The GUIs' controls are
-    // clipped to their rectangles, as StartGame above clips them, and GUI::Context's colour depth is set (StartGameValues
-    // reads it, as FinishStart sets it); both are put back.
+    // Starts a game as a new game starts (TestGame::StartWholeGame), expecting the start to succeed
     static void StartWholeGame(Game &game)
     {
-        const bool clip_controls = GUI::Options.ClipControls;
-        const int gui_color_depth = GUI::Context.GameColorDepth;
-        GUI::Options.ClipControls = true;
-        GUI::Context.GameColorDepth = 32;
-        {
-            CurrentGameScope scope(game);
-            HError err = AGS::Engine::StartGame(game, EngineServices::Current().Config, false);
-            EXPECT_TRUE(err) << (err ? "" : err->FullMessage().GetCStr());
-        }
-        GUI::Context.GameColorDepth = gui_color_depth;
-        GUI::Options.ClipControls = clip_controls;
+        HError err = TestGame::StartWholeGame(game);
+        EXPECT_TRUE(err) << (err ? "" : err->FullMessage().GetCStr());
     }
 
     // Starts the game again from its definition: the managed pool emptied, the definition made again, the game

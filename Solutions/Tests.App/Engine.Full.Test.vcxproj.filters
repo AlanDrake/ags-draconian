@@ -76,6 +76,9 @@
     <ClCompile Include="..\..\Engine\test\sprite_cache_test.cpp">
       <Filter>Test</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Engine\test\test_game.cpp">
+      <Filter>Test</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Compiler">
