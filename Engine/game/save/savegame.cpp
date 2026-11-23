@@ -172,6 +172,14 @@ Bitmap *ReadBitmap(Stream *in, bool compressed)
     const int width = in->ReadInt32();
     const int height = in->ReadInt32();
     const int color_depth = in->ReadInt32();
+    // what a damaged save may hold and no bitmap has: a negative width, a height below 1 (Allegro asserts both), a depth
+    // that no bitmap has, pixel data past INT32_MAX bytes (Allegro computes the sizes as int); asked for, the allocation
+    // failed with an exception that ended the engine
+    const bool known_depth =
+        color_depth == 8 || color_depth == 15 || color_depth == 16 || color_depth == 24 || color_depth == 32;
+    if (width < 0 || height < 1 || !known_depth ||
+        static_cast<int64_t>(width) * height * ((color_depth + 7) / 8) > INT32_MAX)
+        return nullptr;
     Bitmap *bmp = BitmapHelper::CreateBitmap(width, height, color_depth);
     if (bmp == nullptr)
         return nullptr;

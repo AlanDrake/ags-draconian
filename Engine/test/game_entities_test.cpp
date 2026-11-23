@@ -326,22 +326,33 @@ std::vector<uint8_t> PropertyRecordBytes(const StringIMap &map)
     return bytes;
 }
 
-// The data of the save's block of that name: after its opening tag, the block's header (its size, flags, data size,
-// inflated size: savegame_blocks.cpp), then the data. Empty if the save does not have the block.
-std::vector<uint8_t> BlockData(const std::vector<uint8_t> &save, const std::string &name)
+// The position in the save of the block of that name: of its header (after its opening tag: its size, flags, data size,
+// inflated size: savegame_blocks.cpp) and of its data, and the data's size. False if the save does not have the block.
+bool FindBlock(const std::vector<uint8_t> &save, const std::string &name, size_t &header_pos, size_t &data_pos,
+               size_t &data_size)
 {
     const std::string tag = "<" + name + ">";
     const auto at = std::search(save.begin(), save.end(), tag.begin(), tag.end());
     if (at == save.end())
-        return {};
-    const soff_t header_pos = static_cast<soff_t>(at - save.begin()) + static_cast<soff_t>(tag.size());
+        return false;
+    header_pos = static_cast<size_t>(at - save.begin()) + tag.size();
     Stream in(std::make_unique<VectorStream>(save));
-    in.Seek(header_pos, kSeekBegin);
+    in.Seek(static_cast<soff_t>(header_pos), kSeekBegin);
     const int32_t header_size = in.ReadInt32();
     in.ReadInt32(); // flags
-    const int32_t data_size = in.ReadInt32();
-    const size_t data_pos = static_cast<size_t>(header_pos + header_size);
-    if (data_size < 0 || data_pos + data_size > save.size())
+    const int32_t size = in.ReadInt32();
+    data_pos = header_pos + static_cast<size_t>(header_size);
+    if (header_size < 0 || size < 0 || data_pos + size > save.size())
+        return false;
+    data_size = static_cast<size_t>(size);
+    return true;
+}
+
+// The data of the save's block of that name (FindBlock). Empty if the save does not have the block.
+std::vector<uint8_t> BlockData(const std::vector<uint8_t> &save, const std::string &name)
+{
+    size_t header_pos = 0, data_pos = 0, data_size = 0;
+    if (!FindBlock(save, name, header_pos, data_pos, data_size))
         return {};
     return std::vector<uint8_t>(save.begin() + data_pos, save.begin() + data_pos + data_size);
 }
@@ -3978,6 +3989,92 @@ TEST_F(GameEntities, TruncatedSaveLeavesTheRunningGameAsItWas)
         EXPECT_EQ(&game.SpriteInfos, services.Sprites.GetSpriteInfos());
         EXPECT_EQ(sprite_bitmap, services.Sprites[slot]);
         EXPECT_EQ(symbols, SymbolCount());
+    }
+    GUI::Context.GameColorDepth = gui_color_depth;
+    GUI::Options.ClipControls = clip_controls;
+}
+
+// A save whose blocks of bytes hold a number that the block's data cannot back is refused while it is read into the
+// second game, with the number named, and the running game goes on as it was (found by the save reader's fuzz target,
+// PLAN.md 5.13; each number is the smallest past the bound): a count of dynamic sprites, of script modules or of RTTI
+// locations larger than the block's bytes can hold, a top sprite slot past the game's sprites by kMaxSavedSlots (65536)
+// or more, a sprite entry's slot above the top one. The
+// readers made their lists as long as these numbers (gigabytes) or looped over them.
+TEST_F(GameEntities, NumbersThatTheBlockCannotBackRefuseTheRestore)
+{
+    Game &game = Game::Current();
+    StartWithSpriteFile();
+    StartForRestore();
+    EmptyScripts scripts(game);
+    ASSERT_TRUE(scripts.IsReady());
+    ASSERT_GT(add_dynamic_sprite(std::make_unique<Bitmap>(4, 4, 32)), 0);
+    const SaveCmpSelection cmp =
+        static_cast<SaveCmpSelection>(kSaveCmp_GameState | kSaveCmp_DynamicSprites | kSaveCmp_Scripts);
+    std::vector<uint8_t> plain;
+    std::string error;
+    ASSERT_TRUE(Save(cmp, plain, error)) << error;
+    const auto int32_at = [](const std::vector<uint8_t> &bytes, size_t pos)
+    {
+        uint32_t value = 0;
+        for (int i = 0; i < 4; ++i)
+            value |= static_cast<uint32_t>(bytes[pos + i]) << (i * 8);
+        return static_cast<int32_t>(value);
+    };
+    struct Damage
+    {
+        const char *Block;
+        size_t Offset; // in the block's data
+        int64_t Value;
+        std::string Message;
+    };
+    std::vector<Damage> damages;
+    size_t header_pos = 0, data_pos = 0, data_size = 0;
+    ASSERT_TRUE(FindBlock(plain, "Dynamic Sprites", header_pos, data_pos, data_size));
+    const int64_t sprite_count = static_cast<int64_t>(data_size / 20 + 1);
+    const int64_t top_slot = static_cast<int64_t>(game.Def().SpriteInfos.size()) + 65536;
+    const int32_t saved_top = int32_at(plain, data_pos + 4);
+    damages.push_back(
+        {"Dynamic Sprites", 0, sprite_count,
+         String::FromFormat("Dynamic sprites: a count of %lld", static_cast<long long>(sprite_count)).GetCStr()});
+    damages.push_back(
+        {"Dynamic Sprites", 4, top_slot,
+         String::FromFormat("Dynamic sprites: a top slot of %lld", static_cast<long long>(top_slot)).GetCStr()});
+    damages.push_back({"Dynamic Sprites", 8, saved_top + 1,
+                       String::FromFormat("Dynamic sprites: entry 0 has slot %d", saved_top + 1).GetCStr()});
+    ASSERT_TRUE(FindBlock(plain, "Script Modules", header_pos, data_pos, data_size));
+    const size_t modules_at = sizeof(int32_t) + static_cast<size_t>(int32_at(plain, data_pos));
+    const int64_t module_count = static_cast<int64_t>(data_size / 8 + 1);
+    damages.push_back(
+        {"Script Modules", modules_at, module_count,
+         String::FromFormat("Script modules: a count of %lld", static_cast<long long>(module_count)).GetCStr()});
+    ASSERT_TRUE(FindBlock(plain, "RTTI", header_pos, data_pos, data_size));
+    const int64_t location_count = static_cast<int64_t>(data_size / 5 + 1);
+    damages.push_back(
+        {"RTTI", 0, location_count,
+         String::FromFormat("RTTI locations: a count of %lld", static_cast<long long>(location_count)).GetCStr()});
+
+    const std::string before = ContentLines(game);
+    const bool clip_controls = GUI::Options.ClipControls;
+    const int gui_color_depth = GUI::Context.GameColorDepth;
+    GUI::Options.ClipControls = true;
+    GUI::Context.GameColorDepth = 32;
+    for (const Damage &damage : damages)
+    {
+        SCOPED_TRACE(damage.Message);
+        std::vector<uint8_t> bytes = plain;
+        ASSERT_TRUE(FindBlock(bytes, damage.Block, header_pos, data_pos, data_size));
+        const size_t at = data_pos + damage.Offset;
+        ASSERT_LE(at + sizeof(int32_t), bytes.size());
+        for (int i = 0; i < 4; ++i)
+            bytes[at + i] = static_cast<uint8_t>(static_cast<uint64_t>(damage.Value) >> (i * 8));
+        Stream in(std::make_unique<VectorStream>(bytes));
+        SavegameDescription desc;
+        HSaveError err = RestoreGameState(&in, SaveDataFormat(), desc, kSaveCmp_All);
+        ASSERT_FALSE(static_cast<bool>(err));
+        EXPECT_NE(std::string::npos, std::string(err->FullMessage().GetCStr()).find(damage.Message))
+            << err->FullMessage().GetCStr();
+        EXPECT_EQ(&game, &Game::Current());
+        EXPECT_EQ(before, ContentLines(game));
     }
     GUI::Context.GameColorDepth = gui_color_depth;
     GUI::Options.ClipControls = clip_controls;

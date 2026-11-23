@@ -13,6 +13,7 @@
 //=============================================================================
 #include "script/dynobj/managed_object_pool.h"
 
+#include <algorithm>
 #include <cassert>
 #include <cinttypes>
 #include <cstring>
@@ -426,6 +427,11 @@ void ManagedObjectPool::WriteImpl(Common::Stream *out) const
     }
 }
 
+// The largest handle that a restore takes (the user's choice, PLAN.md 5.13): the pool's table is as long as the
+// highest handle, and a freed handle is taken again, so the highest one is about the most objects alive at a time; a
+// damaged save's handle made a table of gigabytes. The table of this many handles takes about 200 MB.
+static const int32_t kMaxRestoredHandle = 1 << 22;
+
 int ManagedObjectPool::ReadFromDisk(Stream *in, ICCObjectCollectionReader *reader)
 {
     if (in->ReadInt32() != OBJECT_CACHE_MAGIC_NUMBER)
@@ -457,16 +463,25 @@ int ManagedObjectPool::ReadFromDisk(Stream *in, ICCObjectCollectionReader *reade
             return -1;
         }
         const size_t num_bytes = static_cast<size_t>(saved_size);
-        if (num_bytes > serializeBuffer.size())
+        // read a megabyte at a time, the buffer growing as the bytes arrive: a size that the stream does not back (a
+        // damaged save's: up to 2 GB) made a buffer of that size before the entry was refused as incomplete
+        const size_t max_piece = 1u << 20;
+        size_t read_bytes = 0;
+        while (read_bytes < num_bytes)
         {
-            serializeBuffer.resize(num_bytes);
+            const size_t piece = std::min(num_bytes - read_bytes, max_piece);
+            if (serializeBuffer.size() < read_bytes + piece)
+                serializeBuffer.resize(read_bytes + piece);
+            const size_t got = in->Read(serializeBuffer.data() + read_bytes, piece);
+            read_bytes += got;
+            if (got < piece)
+                break;
         }
-        const size_t read_bytes = in->Read(serializeBuffer.data(), num_bytes);
         // the entry ends with its reference count, read before the entry is given to the reader: a stream that ends
         // before it was cut short (a truncated save), and the reader is never given a partial entry
         int32_t ref_count_le = 0;
         const size_t read_count = in->Read(&ref_count_le, sizeof(ref_count_le));
-        if ((handle < 1) || (typeNameBuffer[0] == 0) || (read_bytes != num_bytes) ||
+        if ((handle < 1) || (handle > kMaxRestoredHandle) || (typeNameBuffer[0] == 0) || (read_bytes != num_bytes) ||
             (read_count != sizeof(ref_count_le)))
         {
             cc_error("Invalid or incomplete object entry (#%d, handle %d)", i, handle);

@@ -279,6 +279,41 @@ TEST_F(ManagedPool, NegativeEntrySizeRefusesTheRead)
         << cc_get_error().ErrorString.GetCStr();
 }
 
+// A handle past the largest that a restore takes (2^22) refuses the read, where the pool's table was made as long as
+// the handle: gigabytes for a damaged save's (found by the save reader's fuzz target, PLAN.md 5.13); the largest passes
+TEST_F(ManagedPool, HandlePastTheLargestRefusesTheRead)
+{
+    for (const int32_t handle : {(1 << 22) + 1, INT32_MAX, 1 << 22})
+    {
+        SCOPED_TRACE(handle);
+        UnknownTypeManager manager;
+        int32_t object = 0;
+        std::vector<uint8_t> saved = SavedPoolOf(&object, &manager);
+        // the pool's header (magic number, version, count: three int32), then the entry's handle
+        const size_t handle_at = 3 * sizeof(int32_t);
+        ASSERT_LT(handle_at + sizeof(int32_t), saved.size());
+        Memory::WriteInt32LE(saved.data() + handle_at, handle);
+        cc_clear_error();
+        AGSDeSerializer reader;
+        Stream in(std::make_unique<VectorStream>(saved));
+        const int result = ccUnserializeAllObjects(&in, &reader);
+        if (handle > (1 << 22))
+        {
+            EXPECT_EQ(-1, result);
+            ASSERT_TRUE(cc_has_error());
+            EXPECT_NE(std::string::npos, std::string(cc_get_error().ErrorString.GetCStr())
+                                             .find(String::FromFormat("handle %d", handle).GetCStr()))
+                << cc_get_error().ErrorString.GetCStr();
+        }
+        else
+        {
+            // the reader refuses it for its type, which no manager reads (UnknownTypeManager): not for its handle
+            EXPECT_EQ(std::string::npos, std::string(cc_get_error().ErrorString.GetCStr()).find("handle"))
+                << cc_get_error().ErrorString.GetCStr();
+        }
+    }
+}
+
 // The restored pool of one static object that the save names by an index (its `id`, `ID` or GUI and control indexes),
 // read into the running game: the handle that the object had in the save
 int32_t RestoreStaticObject(void *object, IScriptObject *manager)

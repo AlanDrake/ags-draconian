@@ -230,6 +230,17 @@ HSaveError ReadFramedData(Stream *in, soff_t data_offset, uint32_t data_size, ui
     return HSaveError::None();
 }
 
+// Fails a saved count of entries that the block's data_size bytes cannot hold, each entry taking at least min_bytes: a
+// reader that makes its list as long as the count before it reads the entries checks the count first
+bool CheckSavedCount(HSaveError &err, int64_t count, soff_t data_size, size_t min_bytes, const char *content_name)
+{
+    if (count >= 0 && count <= data_size / static_cast<soff_t>(min_bytes))
+        return true;
+    err = new SavegameError(kSvgErr_InconsistentFormat, "%s: a count of %lld, which %lld bytes cannot hold.",
+                            content_name, static_cast<long long>(count), static_cast<long long>(data_size));
+    return false;
+}
+
 bool AssertCompatLimit(HSaveError &err, int count, int max_count, const char *content_name)
 {
     if (count > max_count)
@@ -2461,18 +2472,30 @@ HSaveError WriteDynamicSpritesImpl(Stream *out, int match_flags)
     return HSaveError::None();
 }
 
-HSaveError ReadDynamicSpritesImpl(Stream *in, int match_flags)
+HSaveError ReadDynamicSpritesImpl(Stream *in, soff_t data_size, int match_flags)
 {
     HSaveError err;
     const int spr_count = in->ReadInt32();
-    // ensure the sprite set is at least large enough
-    // to accommodate top dynamic sprite index
+    // an entry: its slot, its flags, the bitmap's width, height and depth
+    if (!CheckSavedCount(err, spr_count, data_size, 5 * sizeof(int32_t), "Dynamic sprites"))
+        return err;
+    // ensure the sprite set is at least large enough to accommodate top dynamic sprite index, which is the highest
+    // slot of the entries. A dynamic sprite takes the lowest free slot after the game's sprites, so a slot past them by
+    // kMaxSavedSlots or more was never given: a damaged save's, for which the sprite cache would be made that long
     const int top_index = in->ReadInt32();
+    const int64_t slot_limit = static_cast<int64_t>(Game::Current().Def().SpriteInfos.size()) + kMaxSavedSlots;
+    if (top_index < 1 || top_index >= slot_limit)
+        return new SavegameError(kSvgErr_InconsistentFormat,
+                                 "Dynamic sprites: a top slot of %d (the largest taken: %lld).", top_index,
+                                 static_cast<long long>(slot_limit - 1));
     EngineServices::Current().Sprites.EnlargeTo(top_index);
     for (int i = 0; i < spr_count; ++i)
     {
         int id = in->ReadInt32();
         int flags = in->ReadInt32();
+        if (id < 1 || id > top_index)
+            return new SavegameError(kSvgErr_InconsistentFormat,
+                                     "Dynamic sprites: entry %d has slot %d, outside 1 to %d.", i, id, top_index);
         if ((flags & match_flags) == match_flags)
         {
             std::unique_ptr<Bitmap> image(ReadBitmap(in, false /* not compressed: the block is */));
@@ -2496,16 +2519,14 @@ HSaveError WriteObjectSprites(Stream *out)
     return WriteDynamicSpritesImpl(out, SPF_DYNAMICALLOC | SPF_OBJECTOWNED);
 }
 
-HSaveError ReadDynamicSprites(Stream *in, soff_t /*data_size*/, const PreservedParams & /*pp*/,
-                              RestoredData & /*r_data*/)
+HSaveError ReadDynamicSprites(Stream *in, soff_t data_size, const PreservedParams & /*pp*/, RestoredData & /*r_data*/)
 {
-    return ReadDynamicSpritesImpl(in, SPF_DYNAMICALLOC);
+    return ReadDynamicSpritesImpl(in, data_size, SPF_DYNAMICALLOC);
 }
 
-HSaveError ReadObjectSprites(Stream *in, soff_t /*data_size*/, const PreservedParams & /*pp*/,
-                             RestoredData & /*r_data*/)
+HSaveError ReadObjectSprites(Stream *in, soff_t data_size, const PreservedParams & /*pp*/, RestoredData & /*r_data*/)
 {
-    return ReadDynamicSpritesImpl(in, SPF_DYNAMICALLOC | SPF_OBJECTOWNED);
+    return ReadDynamicSpritesImpl(in, data_size, SPF_DYNAMICALLOC | SPF_OBJECTOWNED);
 }
 
 HSaveError WriteDynamicSurfaces(Stream *out)
@@ -2583,7 +2604,7 @@ HSaveError WriteScriptModules(Stream *out)
     return HSaveError::None();
 }
 
-HSaveError ReadScriptModules(Stream *in, soff_t /*data_size*/, const PreservedParams &pp, RestoredData &r_data)
+HSaveError ReadScriptModules(Stream *in, soff_t data_size, const PreservedParams &pp, RestoredData &r_data)
 {
     HSaveError err;
     // read the global script data segment
@@ -2597,6 +2618,9 @@ HSaveError ReadScriptModules(Stream *in, soff_t /*data_size*/, const PreservedPa
 
     std::vector<bool> modules_match(pp.ScriptModuleNames.size());
     const uint32_t modules_read = in->ReadInt32();
+    // a module: its name's length and its data's length, at least
+    if (!CheckSavedCount(err, modules_read, data_size, 2 * sizeof(int32_t), "Script modules"))
+        return err;
     r_data.DataCounts.ScriptModules = modules_read;
     r_data.DataCounts.ScriptModuleDataSz.resize(modules_read);
     r_data.DataCounts.ScriptModuleNames.resize(modules_read);
@@ -2652,7 +2676,7 @@ HSaveError ReadScriptModules(Stream *in, soff_t /*data_size*/, const PreservedPa
     return HSaveError::None();
 }
 
-HSaveError PrescanScriptModules(Stream *in, soff_t /*data_size*/, const PreservedParams &pp, RestoredData &r_data)
+HSaveError PrescanScriptModules(Stream *in, soff_t data_size, const PreservedParams &pp, RestoredData &r_data)
 {
     HSaveError err;
     uint32_t data_len = in->ReadInt32();
@@ -2663,6 +2687,9 @@ HSaveError PrescanScriptModules(Stream *in, soff_t /*data_size*/, const Preserve
 
     std::vector<bool> modules_match(pp.ScriptModuleNames.size());
     const uint32_t modules_read = in->ReadInt32();
+    // a module: its name's length and its data's length, at least
+    if (!CheckSavedCount(err, modules_read, data_size, 2 * sizeof(int32_t), "Script modules"))
+        return err;
     r_data.DataCounts.ScriptModules = modules_read;
     r_data.DataCounts.ScriptModuleDataSz.resize(modules_read);
     r_data.DataCounts.ScriptModuleNames.resize(modules_read);
@@ -2764,13 +2791,17 @@ HSaveError WriteRTTI(Stream *out)
     return HSaveError::None();
 }
 
-HSaveError ReadRTTI(Stream *in, soff_t /*data_size*/, const PreservedParams & /*pp*/, RestoredData &r_data)
+HSaveError ReadRTTI(Stream *in, soff_t data_size, const PreservedParams & /*pp*/, RestoredData &r_data)
 {
     // Restore the minimal necessary RTTI data, enough to resolve types when restoring a save
     // Create a pseudo-RTTI with "generated" types, and fields only for managed pointers
+    HSaveError err;
     RTTIBuilder rtti_builder;
     char buf[256];
     uint32_t num_locs = in->ReadInt32();
+    // a location: its name (one byte at least), its flags
+    if (!CheckSavedCount(err, num_locs, data_size, 1 + sizeof(int32_t), "RTTI locations"))
+        return err;
     for (uint32_t i = 0; i < num_locs; ++i)
     {
         StrUtil::ReadCStr(buf, in, sizeof(buf));
@@ -2778,6 +2809,9 @@ HSaveError ReadRTTI(Stream *in, soff_t /*data_size*/, const PreservedParams & /*
         rtti_builder.AddLocation(buf, i, flags | RTTI::kLoc_Generated);
     }
     uint32_t num_types = in->ReadInt32();
+    // a type: its name (one byte at least), seven numbers and the count of its managed pointers
+    if (!CheckSavedCount(err, num_types, data_size, 1 + 8 * sizeof(int32_t), "RTTI types"))
+        return err;
     for (uint32_t i = 0; i < num_types; ++i)
     {
         StrUtil::ReadCStr(buf, in, sizeof(buf));
@@ -2790,6 +2824,8 @@ HSaveError ReadRTTI(Stream *in, soff_t /*data_size*/, const PreservedParams & /*
         rtti_builder.AddType(buf, i, loc_id, base_id, parent_id, flags | RTTI::kType_Generated, size, dim_num);
         // Read managed ptrs offsets and generate pseudo-fields for these
         uint32_t num_offs = in->ReadInt32();
+        if (!CheckSavedCount(err, num_offs, data_size, sizeof(int32_t), "RTTI managed pointers"))
+            return err;
         for (uint32_t off_index = 0; off_index < num_offs; ++off_index)
         {
             uint32_t off = in->ReadInt32();

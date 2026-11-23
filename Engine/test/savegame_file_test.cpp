@@ -210,6 +210,65 @@ TEST_F(SavegameFile, DescriptionIsReadBack)
     EXPECT_EQ(desc.Format.GameDataOffset, src.InputStream->GetPosition());
 }
 
+// A description with numbers that only a damaged save holds (found by the save reader's fuzz target, PLAN.md 5.13): a
+// screenshot of a size or depth that no bitmap has is none (the reader asked for its allocation, whose exception ended
+// the engine), a game data version outside the versions is kept as the number it is (the enum has a fixed type, so the number is one of its values), a user text of a negative length is empty (its buffer
+// wrapped around); the rest of the description is read, and the stream is left at the game data
+TEST_F(SavegameFile, DamagedDescriptionNumbersAreReadSafely)
+{
+    const String path = FilePath("agssave.002");
+    const auto screenshot = MakeScreenshot();
+    ASSERT_TRUE(SaveGame(path, "Before the boss", screenshot.get(), kSaveCmp_GameState, false));
+    const std::vector<uint8_t> saved = ReadAllBytes(path);
+    SavegameDescription desc;
+    ASSERT_TRUE(OpenSavegame(path, desc, kSvgDesc_FileFormat));
+    // the environment info: its size, five strings, then the game data version
+    size_t version_pos = static_cast<size_t>(desc.Format.EnvInfoOffset) + sizeof(int32_t);
+    for (int i = 0; i < 5; ++i)
+        version_pos += sizeof(int32_t) + static_cast<size_t>(Int32At(saved, version_pos));
+    // the user description: the text, then the image's flags, then its width, height and depth
+    const size_t text_pos = static_cast<size_t>(desc.Format.UserDescOffset);
+    const size_t image_pos = text_pos + sizeof(int32_t) + static_cast<size_t>(Int32At(saved, text_pos));
+    const size_t width_pos = image_pos + sizeof(int32_t);
+    ASSERT_EQ(screenshot->GetWidth(), Int32At(saved, width_pos));
+
+    const struct
+    {
+        const char *What;
+        size_t Pos;
+        int32_t Value;
+    } damages[] = {{"negative width", width_pos, -5},
+                   {"zero height", width_pos + 4, 0},
+                   {"no such depth", width_pos + 8, 7},
+                   {"too many pixels", width_pos, 0x7FFFFFFF}};
+    for (const auto &damage : damages)
+    {
+        SCOPED_TRACE(damage.What);
+        std::vector<uint8_t> bytes = saved;
+        SetInt32(bytes, damage.Pos, damage.Value);
+        SetInt32(bytes, version_pos, 1232076800);
+        WriteAllBytes(path, bytes);
+        SavegameSource src;
+        SavegameDescription damaged;
+        HSaveError err = OpenSavegame(path, src, damaged, kSvgDesc_All);
+        ASSERT_TRUE(err) << err->FullMessage().GetCStr();
+        EXPECT_EQ(nullptr, damaged.UserImage.get());
+        EXPECT_EQ(1232076800, static_cast<int>(damaged.MainDataVersion));
+        EXPECT_STREQ("Before the boss", damaged.UserText.GetCStr());
+        EXPECT_STREQ("test.ags", damaged.MainDataFilename.GetCStr());
+        ASSERT_TRUE(src.InputStream);
+        EXPECT_EQ(damaged.Format.GameDataOffset, src.InputStream->GetPosition());
+    }
+
+    std::vector<uint8_t> bytes = saved;
+    SetInt32(bytes, text_pos, -1);
+    WriteAllBytes(path, bytes);
+    SavegameDescription damaged;
+    HSaveError err = OpenSavegame(path, damaged, kSvgDesc_All);
+    ASSERT_TRUE(err) << err->FullMessage().GetCStr();
+    EXPECT_STREQ("", damaged.UserText.GetCStr());
+}
+
 // The file starts with the signature of the save format of the revisions, then the revision
 TEST_F(SavegameFile, SignatureAndRevisionAreWritten)
 {
