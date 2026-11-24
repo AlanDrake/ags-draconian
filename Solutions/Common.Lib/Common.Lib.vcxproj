@@ -664,6 +664,7 @@
     <ClInclude Include="..\..\Common\game\game_struct_defines.h" />
     <ClInclude Include="..\..\Common\game\game_version.h" />
     <ClInclude Include="..\..\Common\game\inventory_item_def.h" />
+    <ClInclude Include="..\..\Common\game\script_event_fields.h" />
     <ClInclude Include="..\..\Common\game\scripteventtable.h" />
     <ClInclude Include="..\..\Common\game\main_game_file.h" />
     <ClInclude Include="..\..\Common\game\mouse_cursor_def.h" />

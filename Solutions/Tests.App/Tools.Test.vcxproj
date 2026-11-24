@@ -265,6 +265,7 @@
     <ClInclude Include="..\..\Common\game\inventory_item_def.h" />
     <ClInclude Include="..\..\Common\game\mouse_cursor_def.h" />
     <ClInclude Include="..\..\Common\game\audio_clip_def.h" />
+    <ClInclude Include="..\..\Common\game\script_event_fields.h" />
     <ClInclude Include="..\..\Common\game\scripteventtable.h" />
     <ClInclude Include="..\..\Common\game\view_def.h" />
     <ClInclude Include="..\..\Common\game\words_dictionary.h" />

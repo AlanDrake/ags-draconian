@@ -81,6 +81,7 @@
     <ClInclude Include="..\..\Tools\data\include_utils.h" />
     <ClInclude Include="..\..\Tools\data\sprite_utils.h" />
     <ClInclude Include="..\..\Tools\test\spriteimport_env.h" />
+    <ClInclude Include="..\..\Common\game\script_event_fields.h" />
     <ClInclude Include="..\..\Common\game\scripteventtable.h" />
     <ClInclude Include="..\..\Common\game\view_def.h" />
     <ClInclude Include="..\..\Common\game\words_dictionary.h" />

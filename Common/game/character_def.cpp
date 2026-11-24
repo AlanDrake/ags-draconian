@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "game/game_version.h"
+#include "game/script_event_fields.h"
 #include "util/field_table.h"
 #include "util/stream.h"
 
@@ -55,12 +56,14 @@ constexpr FieldRow<CharacterDef> kCharacterDefFields[] = {
     // the game's name for the character, which scripts link against; a save does not hold it
     Field<&CharacterDef::ScriptName>("ScriptName", FieldRole::FromDefinition),
     Field<&CharacterDef::Name>("Name"),
-    OpaqueField<&CharacterDef::Interactions>("Interactions"),
+    // the event tables, as the script module and the function names (game/script_event_fields.h); a save does not
+    // hold them, the game's start gives the definition's
+    Field<&CharacterDef::Interactions>("Interactions", FieldRole::FromDefinition),
     Field<&CharacterDef::BlendMode>("BlendMode"),
     Field<&CharacterDef::GraphicAnchor>("GraphicAnchor"),
     Field<&CharacterDef::GraphicOffset>("GraphicOffset"),
     Field<&CharacterDef::Properties>("Properties", FieldRole::FromDefinition),
-    OpaqueField<&CharacterDef::Events>("Events"),
+    Field<&CharacterDef::Events>("Events", FieldRole::FromDefinition),
 };
 static_assert(FieldsCoverStruct(kCharacterDefFields), "CharacterDef: a field has no row in kCharacterDefFields");
 

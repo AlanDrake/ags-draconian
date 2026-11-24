@@ -168,6 +168,9 @@
     <ClInclude Include="..\..\Common\data\data_helpers.h">
       <Filter>Common</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Common\game\script_event_fields.h">
+      <Filter>Common</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Common\game\scripteventtable.h">
       <Filter>Common</Filter>
     </ClInclude>

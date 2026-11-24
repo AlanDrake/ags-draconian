@@ -52,6 +52,9 @@ KNOWN = {
     ('Engine/game/game_state.cpp', 'Equal'),
     ('Engine/game/game_state.cpp', 'Alter'),
     ('Engine/game/game_state.cpp', 'Shape'),
+    # the same for an event table's, which the tables of the definitions share
+    ('Common/game/script_event_fields.h', 'Equal'),
+    ('Common/game/script_event_fields.h', 'Shape'),
 }
 HUNK = re.compile(r'^@@ -\S+ \+(\d+)(?:,(\d+))? @@')
 # The first line of a function definition or declaration: at most one level of indentation

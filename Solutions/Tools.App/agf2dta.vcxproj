@@ -62,6 +62,7 @@
     <ClInclude Include="..\..\Common\game\mouse_cursor_def.h" />
     <ClInclude Include="..\..\Common\data\data_helpers.h" />
     <ClInclude Include="..\..\Common\debug\out.h" />
+    <ClInclude Include="..\..\Common\game\script_event_fields.h" />
     <ClInclude Include="..\..\Common\game\scripteventtable.h" />
     <ClInclude Include="..\..\Common\util\bufferedstream.h" />
     <ClInclude Include="..\..\Common\util\cmdlineopts.h" />

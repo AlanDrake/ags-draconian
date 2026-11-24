@@ -775,6 +775,9 @@
     <ClInclude Include="..\..\Common\game\customproperties.h">
       <Filter>Header Files\game</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Common\game\script_event_fields.h">
+      <Filter>Header Files\game</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Common\game\scripteventtable.h">
       <Filter>Header Files\game</Filter>
     </ClInclude>

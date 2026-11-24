@@ -36,6 +36,7 @@ set(TOOLS_COMMON_SOURCES
         ../Common/game/room_def.cpp
         ../Common/game/room_def.h
         ../Common/game/room_limits.h
+        ../Common/game/script_event_fields.h
         ../Common/game/scripteventtable.cpp
         ../Common/game/scripteventtable.h
         ../Common/game/words_dictionary.cpp

@@ -29,6 +29,8 @@
 #include "game/inventory_item_def.h"
 #include "game/mouse_cursor_def.h"
 #include "game/room_def.h"
+#include "game/script_event_fields.h"
+#include "game/scripteventtable.h"
 #include "game/view_def.h"
 #include "gtest/gtest.h"
 #include "util/field_record.h"
@@ -1003,8 +1005,8 @@ TEST(FieldTable, AMapsValueWithATableAltersItsSavedFields)
     EXPECT_EQ(0, cels.begin()->second.Reserved);
 }
 
-// The character's definition: each row names its own member, and the operations reach every one but the two
-// event tables (the saved rows, and the script name, which the definition gives)
+// The character's definition: each row names its own member, and the operations reach every one (the saved rows, and
+// those the definition gives: the script name, the properties and the event tables)
 TEST(FieldTable, CharacterDefHasARowPerField)
 {
     CharacterDef a;
@@ -1013,7 +1015,7 @@ TEST(FieldTable, CharacterDefHasARowPerField)
     EXPECT_EQ("", Lines(DiffFields(a, b)));
     AlterFields(b);
     AlterFields(b, FieldRole::FromDefinition);
-    EXPECT_EQ(CharacterDef::Fields().Count - 2, DiffFields(a, b).size()) << Lines(DiffFields(a, b));
+    EXPECT_EQ(CharacterDef::Fields().Count, DiffFields(a, b).size()) << Lines(DiffFields(a, b));
     EXPECT_EQ(1, b.Baseline - a.Baseline);
     EXPECT_EQ(1, b.get_item_quantity(1));
 }
@@ -1023,7 +1025,7 @@ TEST(FieldTable, CharacterDefHasARowPerField)
 // them against it
 TEST(FieldTable, InventoryItemDefHasARowPerField)
 {
-    ExpectWholeTable<InventoryItemDef>(6, 2, 2);
+    ExpectWholeTable<InventoryItemDef>(6, 4, 0);
 }
 
 TEST(FieldTable, MouseCursorDefHasARowPerField)
@@ -1103,6 +1105,101 @@ TEST(FieldTable, DialogsAlterTheirOptions)
 TEST(FieldTable, FontDefHasARowPerField)
 {
     ExpectWholeTable<FontDef>(0, 13, 0);
+}
+
+namespace
+{
+
+const ScriptEventSchema kTwoEvents = {{
+    {"OnClick", 0},
+    {"OnFrameEvent", 1},
+}};
+
+// A table with a schema of two events: the module "room.asc", a function for the first event and none for the second
+ScriptEventTable MakeEventTable()
+{
+    ScriptEventTable events(&kTwoEvents);
+    events.SetScriptModule("room.asc");
+    events.SetHandler(0, "oKey_Click");
+    return events;
+}
+
+// A list of handlers without a schema: the module "room.asc" and two functions
+ScriptEventHandlers MakeEventHandlers()
+{
+    std::vector<ScriptEventHandler> handlers;
+    handlers.emplace_back(String("hDoor_Look"));
+    handlers.emplace_back(String("hDoor_Use"));
+    ScriptEventHandlers events;
+    events.SetScriptModule("room.asc");
+    events.SetHandlers(handlers);
+    return events;
+}
+
+// An event table equals a copy, also one in which the engine has looked up a handler, and differs from one with another
+// module, another function name or altered; the altered table comes back from its stored form
+template <typename Events>
+void ExpectEventTableValue(const Events &a)
+{
+    using Value = FieldValue<Events>;
+    Events checked = a;
+    EXPECT_TRUE(Value::Equal(a, checked));
+    checked.GetHandler(0).SetChecked(false);
+    EXPECT_TRUE(Value::Equal(a, checked));
+
+    Events other_module = a;
+    other_module.SetScriptModule("other.asc");
+    EXPECT_FALSE(Value::Equal(a, other_module));
+    Events other_function = a;
+    other_function.SetHandler(1, "other_function");
+    EXPECT_FALSE(Value::Equal(a, other_function));
+
+    Events altered = a;
+    Value::Alter(altered);
+    EXPECT_FALSE(Value::Equal(a, altered));
+    EXPECT_EQ(a.GetHandlers().size(), altered.GetHandlers().size());
+
+    RecordSchema schema;
+    const ValueShape shape = Value::Shape(schema);
+    const std::vector<uint8_t> bytes = ValueBytes(altered);
+    RecordInput record(bytes);
+    Events read = a;
+    Value::Read(read, record, shape);
+    EXPECT_TRUE(record.Ok()) << record.Error().GetCStr();
+    EXPECT_TRUE(Value::Equal(altered, read)) << Value::Print(read).GetCStr();
+}
+
+} // namespace
+
+// An event table's value is its script module and its function names, in order: not whether the engine found the
+// functions in the script (game/script_event_fields.h)
+TEST(FieldTable, AnEventTableIsItsModuleAndFunctionNames)
+{
+    ExpectEventTableValue(MakeEventTable());
+    ExpectEventTableValue(MakeEventHandlers());
+    EXPECT_STREQ("[\"room.asc\", \"oKey_Click\", \"\"]",
+                 FieldValue<ScriptEventTable>::Print(MakeEventTable()).GetCStr());
+
+    ScriptEventHandlers altered = MakeEventHandlers();
+    FieldValue<ScriptEventHandlers>::Alter(altered);
+    EXPECT_STREQ("[\"room.asc~\", \"hDoor_Look~\", \"hDoor_Use~\"]",
+                 FieldValue<ScriptEventHandlers>::Print(altered).GetCStr());
+}
+
+// A table without handlers is altered in its module alone
+TEST(FieldTable, AnEventTableWithoutHandlersAltersItsModule)
+{
+    const ScriptEventTable table{};
+    ScriptEventTable altered_table = table;
+    FieldValue<ScriptEventTable>::Alter(altered_table);
+    EXPECT_FALSE(FieldValue<ScriptEventTable>::Equal(table, altered_table));
+    EXPECT_STREQ("[\"~\"]", FieldValue<ScriptEventTable>::Print(altered_table).GetCStr());
+
+    const ScriptEventHandlers handlers{};
+    ScriptEventHandlers altered_handlers = handlers;
+    FieldValue<ScriptEventHandlers>::Alter(altered_handlers);
+    EXPECT_FALSE(FieldValue<ScriptEventHandlers>::Equal(handlers, altered_handlers));
+    EXPECT_STREQ("[\"~\"]", FieldValue<ScriptEventHandlers>::Print(altered_handlers).GetCStr());
 }
 
 // Every value type with a stored form comes back from a record: a base, numbers of every width and sign, enums, floating

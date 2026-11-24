@@ -2373,10 +2373,12 @@ constexpr const char kStartedGame[] = R"(0 NormalView: 0
 0 InventoryQuantity: {}
 0 ScriptName: "cPerson0"
 0 Name: "Person 0"
+0 Interactions: [""]
 0 BlendMode: 0
 0 GraphicAnchor: (0.5, 1)
 0 GraphicOffset: (0, 0)
 0 Properties: {}
+0 Events: ["", "", ""]
 0 Graphic: {TintRed: 0, TintGreen: 0, TintBlue: 0, TintLevel: 0, TintLight: 0, Zoom: 100, Rotation: 0, Pivot: (0.5, 0.5), PivotOffset: (0, 0), ShaderID: 0, ShaderHandle: 0, SpriteWidth: 0, SpriteHeight: 0, Width: 0, Height: 0}
 0 ViewAnim: {Loop: 0, Frame: 0, AnimWait: 0, Anim: {Flow: {Flow: -1, InitialDirection: 0, Direction: 0}, Delay: 0, AudioVolume: 100}}
 0 Move: {MoveListID: 0, MoveListHandle: 0}
@@ -2437,10 +2439,12 @@ constexpr const char kStartedGame[] = R"(0 NormalView: 0
 1 InventoryQuantity: {0: 1, 2: 1}
 1 ScriptName: "cPerson1"
 1 Name: "Person 1"
+1 Interactions: [""]
 1 BlendMode: 0
 1 GraphicAnchor: (0.5, 1)
 1 GraphicOffset: (0, 0)
 1 Properties: {"Colour": "red", "Weight": "11"}
+1 Events: ["", "", ""]
 1 Graphic: {TintRed: 0, TintGreen: 0, TintBlue: 0, TintLevel: 0, TintLight: 0, Zoom: 100, Rotation: 0, Pivot: (0.5, 0.5), PivotOffset: (0, 0), ShaderID: 0, ShaderHandle: 0, SpriteWidth: 0, SpriteHeight: 0, Width: 0, Height: 0}
 1 ViewAnim: {Loop: 0, Frame: 0, AnimWait: 0, Anim: {Flow: {Flow: -1, InitialDirection: 0, Direction: 0}, Delay: 0, AudioVolume: 100}}
 1 Move: {MoveListID: 0, MoveListHandle: 0}
@@ -2501,10 +2505,12 @@ constexpr const char kStartedGame[] = R"(0 NormalView: 0
 2 InventoryQuantity: {}
 2 ScriptName: "cPerson2"
 2 Name: "Person 2"
+2 Interactions: [""]
 2 BlendMode: 0
 2 GraphicAnchor: (0.5, 1)
 2 GraphicOffset: (0, 0)
 2 Properties: {}
+2 Events: ["", "", ""]
 2 Graphic: {TintRed: 0, TintGreen: 0, TintBlue: 0, TintLevel: 0, TintLight: 0, Zoom: 100, Rotation: 0, Pivot: (0.5, 0.5), PivotOffset: (0, 0), ShaderID: 0, ShaderHandle: 0, SpriteWidth: 0, SpriteHeight: 0, Width: 0, Height: 0}
 2 ViewAnim: {Loop: 1, Frame: 0, AnimWait: 0, Anim: {Flow: {Flow: -1, InitialDirection: 0, Direction: 0}, Delay: 0, AudioVolume: 100}}
 2 Move: {MoveListID: 0, MoveListHandle: 0}

@@ -17,6 +17,7 @@
 
 #include "game/common_defines.h"
 #include "game/room_version.h"
+#include "game/script_event_fields.h"
 #include "gfx/gfx_def.h"
 #include "util/field_table.h"
 
@@ -41,8 +42,7 @@ namespace
 // The roles are those of the live entity that starts as a copy of the definition (in the engine: RoomObject,
 // RoomHotspot..., their RebindDefinition, RoomState's and RoomObject's save). Saved: a room state keeps the field
 // between visits and a save holds it. FromDefinition: the room file gives the field again at every load
-// (RebindDefinition), whatever the game did to the live entity's. Opaque: the event tables, which have no comparison
-// yet (PLAN.md 5.9 step 2).
+// (RebindDefinition), whatever the game did to the live entity's; the event tables are among them.
 constexpr FieldRow<RoomObjectBase> kRoomObjectBaseFields[] = {
     // a restored object's id is its index (FinishRestoredRoomObject, savegame_blocks.cpp) until the bind gives the
     // definition's
@@ -57,9 +57,9 @@ constexpr FieldRow<RoomHotspotDef> kRoomHotspotDefFields[] = {
     BaseFields<RoomHotspotDef, RoomObjectBase>("Base"),
     Field<&RoomHotspotDef::Name>("Name"),
     Field<&RoomHotspotDef::Properties>("Properties", FieldRole::FromDefinition),
-    OpaqueField<&RoomHotspotDef::Interactions>("Interactions"),
+    Field<&RoomHotspotDef::Interactions>("Interactions", FieldRole::FromDefinition),
     Field<&RoomHotspotDef::WalkTo>("WalkTo", FieldRole::FromDefinition),
-    OpaqueField<&RoomHotspotDef::Events>("Events"),
+    Field<&RoomHotspotDef::Events>("Events", FieldRole::FromDefinition),
 };
 static_assert(FieldsCoverStruct(kRoomHotspotDefFields), "RoomHotspotDef: a field has no row in kRoomHotspotDefFields");
 
@@ -79,8 +79,8 @@ constexpr FieldRow<RoomObjectDef> kRoomObjectDefFields[] = {
     Field<&RoomObjectDef::GraphicAnchor>("GraphicAnchor"),
     Field<&RoomObjectDef::GraphicOffset>("GraphicOffset"),
     Field<&RoomObjectDef::Properties>("Properties", FieldRole::FromDefinition),
-    OpaqueField<&RoomObjectDef::Interactions>("Interactions"),
-    OpaqueField<&RoomObjectDef::Events>("Events"),
+    Field<&RoomObjectDef::Interactions>("Interactions", FieldRole::FromDefinition),
+    Field<&RoomObjectDef::Events>("Events", FieldRole::FromDefinition),
 };
 static_assert(FieldsCoverStruct(kRoomObjectDefFields), "RoomObjectDef: a field has no row in kRoomObjectDefFields");
 
@@ -91,8 +91,8 @@ constexpr FieldRow<RoomRegionDef> kRoomRegionDefFields[] = {
     Field<&RoomRegionDef::Light>("Light", FieldRole::FromDefinition),
     Field<&RoomRegionDef::Tint>("Tint", FieldRole::FromDefinition),
     Field<&RoomRegionDef::Properties>("Properties", FieldRole::FromDefinition),
-    OpaqueField<&RoomRegionDef::Interactions>("Interactions"),
-    OpaqueField<&RoomRegionDef::Events>("Events"),
+    Field<&RoomRegionDef::Interactions>("Interactions", FieldRole::FromDefinition),
+    Field<&RoomRegionDef::Events>("Events", FieldRole::FromDefinition),
 };
 static_assert(FieldsCoverStruct(kRoomRegionDefFields), "RoomRegionDef: a field has no row in kRoomRegionDefFields");
 

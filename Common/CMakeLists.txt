@@ -74,6 +74,7 @@ target_sources(common
     game/roomstruct.h
     game/audio_clip_def.cpp
     game/audio_clip_def.h
+    game/script_event_fields.h
     game/scripteventtable.cpp
     game/scripteventtable.h
     game/view_def.cpp

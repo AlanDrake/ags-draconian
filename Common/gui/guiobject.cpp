@@ -13,6 +13,7 @@
 //=============================================================================
 #include "gui/guiobject.h"
 
+#include "game/script_event_fields.h"
 #include "gui/guimain.h"
 #include "util/field_table.h"
 
@@ -25,7 +26,8 @@ namespace
 {
 
 // The GUI's roles are those of a game's GUIs and controls in play. FromDefinition: the game file gives it and nothing
-// changes it during play. Opaque: the event table, which has no comparison yet.
+// changes it during play, the event table among them: a restore reads the saved rows into a GUI that the game's start
+// copied from the definition.
 constexpr FieldRow<GUIObjectDef> kGUIObjectDefFields[] = {
     Field<&GUIObjectDef::ID>("ID", FieldRole::FromDefinition),
     Field<&GUIObjectDef::ScriptName>("ScriptName", FieldRole::FromDefinition),
@@ -36,7 +38,7 @@ constexpr FieldRow<GUIObjectDef> kGUIObjectDefFields[] = {
     Field<&GUIObjectDef::ZOrder>("ZOrder"),
     Field<&GUIObjectDef::Opacity>("Opacity"),
     Field<&GUIObjectDef::BlendMode>("BlendMode"),
-    OpaqueField<&GUIObjectDef::Events>("Events"),
+    Field<&GUIObjectDef::Events>("Events", FieldRole::FromDefinition),
     Field<&GUIObjectDef::Properties>("Properties", FieldRole::FromDefinition),
 };
 static_assert(FieldsCoverStruct(kGUIObjectDefFields), "GUIObjectDef: a field has no row in kGUIObjectDefFields");
