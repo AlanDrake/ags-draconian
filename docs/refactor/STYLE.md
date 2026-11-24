@@ -179,7 +179,7 @@ private:
   (`return {"X", kXFields};`). The `static_assert(FieldsCoverStruct(...))`
   under the table fails the build for a field without a row **[enforced]**. A row says what the field is and
   nothing else: its default is the member initializer, and what happens when it changes stays in functions
-  (RUNTIME-SPLIT.md 6). The character's structs have theirs; the others get them as 5.1a splits them.
+  (RUNTIME-SPLIT.md 6). Every `XDef` and `XState` has its table but `RoomDef` and `GameDef`.
 - **A table's name and a row's name are a part of the save format** (PLAN.md 5.12): a save holds a struct as a
   record of its `Saved` rows under those names, so both stay when the C++ type or member is renamed, and no two
   tables have the same name. A change of what a save holds (a `Saved` row added, dropped or renamed, a role
@@ -251,6 +251,13 @@ MSVC is the local compiler; each rule is a CI break it let through (LOG.md task 
 - A target using `std::thread` links `Threads::Threads` (glibc before 2.34) [3.2].
 - No reference to an in-class `static const` without a definition (`EXPECT_EQ(String::NoIndex, x)`):
   GCC and Clang fail to link; write `EXPECT_TRUE(x == String::NoIndex)` [7.1o].
+- A type trait that requires an enum (`std::underlying_type`) is asked of enums only (`if constexpr
+  (std::is_enum_v<T>)`), never in a SFINAE test of any type: GCC 8 fails on `int` instead of discarding the
+  specialization [push of 5.13].
+- No comparison of two different functions' addresses in a constant expression (a `constexpr` table deduplicated by
+  function pointer): GCC before 12 rejects it; make the result `const` [push of 5.13]. GCC 8 and 11 are reproduced
+  locally with the builder image and an `ubuntu:22.04` container in WSL's Docker (LOG.md "The push of 5.1a step 5
+  and 5.13").
 - No fixed-function GL (`glColor4f`) in code built as GLES2 (`ali3dogl.cpp`) outside a desktop `#if` [0.4].
 - Repo-wide edits reach code Windows does not compile (`platform/` other than `windows`, `*_posix.*`,
   `#if` branches) [2.5]: run `prepush.py`'s `emscripten` stage; check macOS, iOS, Android and FreeBSD

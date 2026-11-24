@@ -60,6 +60,92 @@ U.5, U.7, U.9) are only there.
 - **Definition:** move finished tasks' status paragraphs from PLAN.md to `LOG.md`. *Done when:* PLAN.md < 8k tokens.
 - **Result (2026-11-03):** 1372 lines, 114240 bytes (~28.6k tokens) -> 910 lines, 72.1k bytes (~18.0k tokens).
 
+### 0.8 The docs trimmed again
+
+- **Definition** (the review of 2026-11-22): `AGENTS.md` keeps the rules a session must follow and the map of
+  where things are; the account of how the save format, a restore and a restart work moves to
+  `RUNTIME-SPLIT.md`, with a pointer; it takes D8 to D10 and the length of a function. The open items leave
+  "Next up" for `OPEN.md`, one line each, in four groups (for the user to decide, to fix, candidate for
+  upstream, not covered by a test); an item that a later task closed is deleted. The sizes the docs claim are
+  corrected. *Done when:* `AGENTS.md` is under 20 KB and "Next up" under 40 lines; no rule was lost.
+- **Result (2026-11-23), first pass:** `AGENTS.md` 46,780 → 19,951 bytes (474 → 220 lines), without the dates,
+  task ids and "the user, <date>" that no reader acts on. PLAN.md's "Next up" 184 → 22 lines. `OPEN.md` is new.
+- **Second pass, the same day** (the user: "finish the job"), one agent per file:
+  - *PLAN.md* 139.3 → 68.3 KB, 172 dates → 1: a finished task or step is one or two lines with its LOG.md
+    heading; the contract and the decisions state what holds now; a task that is left keeps its definition and
+    "done when". 5.12 ticked. Moved here: "Decisions and contract: history" (below), "2.10: decisions, the order
+    and the definition of item 2", the blocking rectangle's review (under "5.1a step 2"), U.3's status.
+  - *RUNTIME-SPLIT.md* 121.8 → 84.5 KB, 60 dates → 0: each section states the design as the code has it, the
+    rules and the reasons; what is planned is marked "Not built" with its task; the section numbers and the
+    subsection names that code comments cite are kept. What left it and no task entry held is in
+    "RUNTIME-SPLIT.md: the design history that 0.8 took out of it" (near the end of this file).
+  - *OPEN.md* 72 lines of items (17.6 KB): the items of "Next up", those of this file's section "Open items from
+    finished tasks" (its body is now a pointer) and of the tasks' "Left open" and "Found, not fixed" notes, each
+    looked up in the code; "not re-checked" marks the 15 or so that were not. About 45 items of that section
+    were closed already; where the task's entry lacked the record of the fix it got a "Closed since" line.
+  - This file 393.6 → 411.6 KB: it took the history of the other two.
+- **False against the code, corrected** (found by the second pass): RUNTIME-SPLIT.md said that `Game` derives
+  from `GameDef`, that regions and walkable areas have no state struct, that `EngineServices` holds the audio
+  device, the script executor and the plugins, that a restore copies options 40 to 98 and the buttons' offsets,
+  that "Game State" holds every saved row but three (one: `DefaultAudioTypeVolumes`), and that a dynamic sprite's
+  slot is bounded at 2^22 (65,536 above the game's sprites; 2^22 is the managed handle's bound: the first pass
+  had copied it from the old `AGENTS.md`). PLAN.md said that `Common/gui` still has `Savegame` methods (none in
+  `Common/`) and that revision 3 is the lowest read (4). STYLE.md said that only the character's structs have
+  field tables.
+- **Review** (`AGENTS.md` against the old text, rule by rule): eight rules had been cut and were put back in a
+  line each (a tool on an upstream branch mirrors upstream's Editor; the third kind of value no save holds,
+  `KeepAcrossRestore`; the outgoing revision's save written before the revision goes up; a saved value outside
+  a table through a small struct; a byte block's layout change as a branch on the revision; every stage
+  without `--auto` for a repository-wide change; x64 only; the local's name `services`). Left out on purpose,
+  each found elsewhere: the upstream-to-fork type table (`types-5.1a.tsv`), the members of the contexts (the
+  headers, RUNTIME-SPLIT.md 2 and 5), the stage list of `prepush.py` (`--list`), the workflows' job lists.
+- **Open items closed on the way**, with what shows it: the readers that trusted a saved index, the room
+  object's view frame read past a list, the deserializer ending the engine, `SetAudioTypeVolume` (5.13 step 1);
+  the legacy readers' defects (deleted, 5.12 step 5); `ApplyBehaviorOptions`' unused parameter and the
+  `StaticAudioClipArray` global (not in the code); the auto-test game's tag `draconian-auto-test-3` (on the
+  remote). Stale in "Next up" and corrected: `docs/performance/` is committed, and the commits not pushed are
+  5.1a step 5 and 5.13, not 5.11 and 5.12.
+- **Wrongly deleted by the first pass, restored by the second:** the stale googletest comment (the first pass
+  grepped a path that does not exist), `GameDef`'s private members in the middle of the struct.
+- **Not verified:** nothing was built or run, so "still open" is by reading the code. RUNTIME-SPLIT.md was
+  written anew in one piece and read once by the reviewer against its ledger, not compared line by line with
+  the old text; its behaviour claims in section 8 ("The restore, in order", the visible differences) were
+  checked for the order of the main calls only, and section 7's overlap table and the compiler list of
+  `FieldsCoverStruct` are as the old text had them. This file was not trimmed: it is the dated record.
+
+### Decisions and contract: history
+
+Dated notes that PLAN.md's "Compatibility contract" and "Decisions" carried (moved out 2026-11-23; PLAN.md states what holds now).
+
+- **Decisions recorded 2026-10-31** (D1 to D6); D7 onward added later.
+- **C2, savegames.** Until 2026-11-22 the row said: savegames written by 3.99+ engines. The user dropped them (D8,
+  2026-11-22). The decision of 2026-11-15 had been a new format written and the old one read by a legacy routine; 5.12
+  step 5 deleted the reader. Revisions 1 and 2 of the fork's format were written only by development builds of
+  2026-11-18 to 22 and were dropped with the old format (the user, 2026-11-22); PLAN.md's row then said
+  `kSaveRev_LowestSupported` was 3; AGENTS.md says 4 now (the GUI block, revision 4).
+- **C5, editor plugin API.** Left the row on 2026-11-04: a new editor is a big step and the plugin surface
+  (`EditorContentPanel`, `MenuCommand`, `IGUIController`, `IRoomController`, `IAGSEditor`) follows the better design;
+  plugins recompile against the new `AGS.Types` (6.0 step 2, EDITOR-SPLIT.md 3).
+- **`RunAGSGame` (the user, 2026-11-17), the full reasons.** It was the only reason the loaded game file had a shorter
+  life than the process, it was not tested, it refused to run under the editor's debugger, and the value it passed to
+  the next game was lost on the way (upstream `ags4` has the same order of the assignment and the reset; read in the
+  code, not run). The rule as it stands: the import stays registered, a call ends the game with a game error
+  ("running another game file is not supported by this engine"), `game.previous_game_data` is a plain script variable
+  the engine never sets, a save made by another game file is refused (`kSvgErr_GameGuidMismatch`). `agsdefns.sh` is
+  not edited (its text is what an Editor compiles): its comment for the function should say "not supported" when the
+  header is next touched. A relaunch of the engine on the other game file would keep the feature without the
+  in-process reload: "Later", if a game wants it.
+- **D1, 2026-11-08.** The editor follows the engine: the one `.crm` reader is Common's, so after 3.4-2 the editor opens
+  and imports AGS 4.0 projects and rooms only; a 3.x project is upgraded with upstream's 4.0 editor first. Legacy
+  importers are rebuilt, if wanted, after the planned phases (L.1).
+- **D2, 2026-11-09.** iOS has no CI, no Mac and no project file on `ags4`: ignored until the refactor is done (7.3).
+- **D4.** 2026-11-03: upstream plans no cross-platform editor but welcomes the core split (#1092, #3177);
+  a-riddle-fan's `ags-for-mac` (3.6.x, .NET 10 + Avalonia, `AGS.Native` replaced by a CMake C library) is studied
+  before 6.7c. 2026-11-13: the room layer tree (6.9) is the last WinForms UI change, done before 6.8 to avoid
+  designing the room pane twice.
+- **D5, re-decided 2026-11-07 (3.2c):** the hand-written `Solutions/*.vcxproj` stay beside CMake.
+- **D7, revised 2026-11-01 after maintainer review:** it replaced a C# build core that was argued from commit counts.
+
 ### 1.1 Own the auto-test game
 
 - **Definition:** fork `ags-test-games`, pin it in CI, test every Draconian-only feature.
@@ -106,6 +192,13 @@ U.5, U.7, U.9) are only there.
 - **Not verified / left open:** C2 skips the script component and non-default rooms, characters, GUIs, views and
   `DoBefore/AfterRestore`; C3 skips `game.*`/`system.*` offsets and signatures beyond `^N`; C4 has no plugin calling
   every method; `savegame_internal.h` isn't self-contained; the new C++ tests are CMake-only.
+- **Closed since** (record moved from "Open items from finished tasks", 2026-11-23): the uninitialised
+  `DataUtil::GameSettings` (47 `bool`/`int` fields with no initializer, so an absent `Game.agf` element of an
+  older Editor's project left garbage in `agsbuild` and `ReadCustomDataDirectories`): `1bfcbfbb6` (2026-11-12) gives
+  the scalars the Editor's defaults (`AGS.Types/Settings.cs`), `5edb9f059` `GameFPS` 60; only `PixelPerfect` had its
+  default before, after CI failed on it. Open upstream PR #3187 (branch `ags4-tools-2-agfreader`, which took
+  #3147's tests) still had the wrong `EXPECT_FALSE(s.PixelPerfect)` in `AGFReaderBlocks.GameSettingsDefaults`
+  (checked 2026-11-12): the branch `ags4-41-fixes` corrects it.
 
 ### 1.4 Game corpus regression
 
@@ -127,6 +220,10 @@ U.5, U.7, U.9) are only there.
     single `\`.
 - **Lessons:** the parity harness skips `.git`, compiles AGS 4 rooms from sources on both sides, compares the
   `.ags` packages themselves.
+- **Closed since** (record moved from "Open items from finished tasks", 2026-11-23): the `agfreader` crash on a
+  `Game.agf` without `<Settings>` was fixed on 2026-11-12 (`bd10a353f`: `AGFReader::Open` refuses the project,
+  `ReadFields` a missing element; test `AGFReader.OpenReportsMissingSettings` failed before the fix);
+  `StrUtil::Unescape` reading past a trailing `\` is gone with its rewrite in `28badf14b` (U.3, 2026-11-10).
 
 ### 1.5 Coverage, sanitizers and warnings
 
@@ -150,6 +247,9 @@ U.5, U.7, U.9) are only there.
   - Not fixed: `bitmapdata.cpp` 4-bit pixel writing uses mask `4`, shift 0 or 1 (needs `0xF`, 0 or 4).
 - **Lessons:** `/WX`/`-Werror` in the compile database broke clang-tidy; `tidy_diff.py` passes `-Wno-error`.
 - **Left open:** 87 narrowing conversions in `Common` (C4244/C4267 off); the other directories.
+- **Closed since** (record moved from "Open items from finished tasks", 2026-11-23): the 4-bit pixel write of
+  `BitmapData::GetPixel/SetPixel` (mask `4`, shift 0 or 1) uses the mask `0xF` and the shift 0 or 4, `d90b789ab`
+  (2026-11-12, "4.1").
 
 **1.5b Sanitizers, 1.5c Coverage** (`analysis.yml`, `Script/sanitizer_summary.py`, `Script/coverage_summary.py`)
 - Coverage: total 53.7% of 101,506 lines; `Common` 61.6%, `Engine` 47.8% (`gfx` 18.6%, `gui` 8.9%, `plugin` 3.4%),
@@ -498,6 +598,9 @@ U.5, U.7, U.9) are only there.
 - **Not verified / left open:** the installer, the Xcode project; the save-time call of `GetDiskFreeSpaceMB`.
   `ags4-framescript` (local, commit `5fb51ad7d`) not deleted: the agent's `git branch -D` was refused, left to the
   user.
+- **Closed since** (record moved from "Open items from finished tasks", 2026-11-23): `GetDiskFreeSpaceMB` on Windows
+  reports a failed `GetDiskFreeSpaceExW` (returns 100 MB, "unknown", as the other platforms' placeholders do),
+  `96493c8ce` (2026-11-12, "4.1").
 
 ### 3.2a/b Makefiles to CMake
 
@@ -849,6 +952,14 @@ U.5, U.7, U.9) are only there.
   game data wait for every compile).
 - **Left open:** one test project measures parity; translations, 8-bit games and old indexed interactions are
   not exercised.
+- **Closed since** (record moved from "Open items from finished tasks", 2026-11-23): the "left open" notes of 7.1f were
+  closed on 2026-11-12. The private 8-bit game builds byte-identical with the `pre-6.7d` reference editor in all ten
+  variants (`compare_builds.py --editor <reference> --api-header pre-6.7d`, that day's `agsbuild`), once its 63
+  Background palette slots hold what the reference editor writes: that editor loads a room while it builds and writes
+  that room's colours into the slots, and the project's `Game.agf` (saved 2026-11-11) held another room's. Old indexed
+  interactions do not exist in the 4.0 projects the tools read (D1). Found: the editor's `CopyGamePalette` shares the
+  `PaletteEntry` objects with the game, so opening a room changes the game palette and the next save writes it (fork
+  and upstream `ags4`; OPEN.md).
 
 ### 7.1g Drift guard
 
@@ -922,6 +1033,13 @@ U.5, U.7, U.9) are only there.
 - **Lessons:** upstream is C++11; `.compare/helpers/port.py` ports hunks (and converts `xml_fields` rows to plain
   reads), `.compare/helpers/cxx11.py` checks `-std=c++11`. `verify_strict.sh` once reported "ok" with a failed
   test (now fails on any `FAILED`).
+
+*Moved from PLAN.md U.3 "Status" (2026-11-23):* #3187 merged 2026-11-12 (`140b7d7de`); #3188, #3189 open, review round 3
+answered and force-pushed 2026-11-12; rebased on `140b7d7de` and pushed again 2026-11-13 (`d8cf4ef42`, `b75cf43e4`):
+`agfexport` writes `acsetup.cfg` with `IniUtil::WriteToString` again (ivan-mogilko's review: `Merge` on a deleted file
+merges nothing), the game info texts unescaped as upstream's tool has them, the dialog option texts too. *Later (the
+user, 2026-11-13; agreed with ivan-mogilko on #3188):* one line format in `IniUtil`, a separate change off `master`
+(PLAN.md U.3 keeps the definition).
 
 ### U.4 Agent docs upstream
 
@@ -1522,6 +1640,15 @@ plan) and the D3D/OpenGL drivers (they need the GL and emscripten builds to veri
     `std::move`s from a `const` (copies); `moduleRepExecAddr` is written, never read.
   - Not a bug, though reported as one: `WriteBitmap`'s `Seek(end_pos, kSeekEnd)` (`savegame.cpp:234`) would leave a
     hole, but the save is a `BufferedStream`, whose `Seek` clamps to the end; `kSeekBegin` would say what is meant.
+- **Closed since** (record moved from "Open items from finished tasks", 2026-11-23; commits titled "(4.1)", 2026-11-12
+  unless said): voice lip-sync with every voice pack, not only `speech.vox` (`405cb0086`; `4c07f1e11` reads a named
+  pack's lip-sync data from its folder; needs a run in a game); `Speech.SkipStyle` reads back the style that was set
+  (`e036d4ade`); a built-in dialog's push button follows the mouse while pressed (`14c94fcc9`; needs a run in a
+  game); `lzwcompress` stores a back reference as explicit little-endian (`a0085f0fa`); the data writer no longer
+  writes the legacy global messages (`f161028ac`); the unreachable failure check in `ListBox_AddItem` is deleted
+  (`f21086076`); the camelCase parameters of four script API functions (5.2 step 1 had listed
+  `AudioChannel_SetRoomLocation` and `dialog_options_rendering`) are renamed (`9d650c26c`, 2026-11-13); `Game_SetAudioTypeVolume` checks `change_type` before it indexes
+  (`Engine/game/game.cpp`, with a test in `Engine/test/game_entities_test.cpp`; 5.13 step 1).
 
 ### 7.3 Ports
 
@@ -1656,6 +1783,7 @@ plan) and the D3D/OpenGL drivers (they need the GL and emscripten builds to veri
   left in `AudioChannel_SetRoomLocation` and `dialog_options_rendering` (4.1 missed them);
   `Solutions/Engine.App/Engine.App.vcxproj` lists `Engine\main\def_version.h`, which does not exist; the comments
   above the `extern` declarations in `game.h` name the API file that first needed them.
+  Closed since (2026-11-23): the `def_version.h` line is gone from `Engine.App.vcxproj` (`b637b8f35`).
 - **Lessons:** a tool proved on three cases is not proved (the fold broke the build on the ten that were only
   dry-run: names reached through macros, `using` lines left without their header; since then every `[move]` commit
   is built and tested before it is committed); an MSBuild tree from before the moves fails to link
@@ -2440,6 +2568,17 @@ engine.
   a predicate that exists twice is bypassed about thirty times: one definition, and no literal left to
   compare with.
 
+*Moved from PLAN.md 5.1a step 2 (2026-11-23), "For a later review (the user, 2026-11-16): the blocking rectangle's
+shape".* The object keeps the definition's `Rect BlockingRect` (a rectangle is one value; its four `blocking_` copies
+go), the character keeps its four fields (`BlockingX`, `BlockingY`, `BlockingWidth`, `BlockingHeight`) until the review.
+To weigh then: one shape for both types; Common's `Rect` stores left, top, right and bottom with inclusive edges, while
+the room file, the game file, the saves and the script properties have x, y, width and height, where a size below 1
+means "from the sprite"; an x/y/width/height value type would be a third way. (Listed in OPEN.md, "for the user to
+decide".) The wording of PLAN.md's step 2 before the trim also said: today's `RoomObject` repeats its record's fields
+under other names and types (`x`/`X` as `int`/`int32_t`, `num`/`Sprite` as `uint16_t`/`int32_t`, `baseline`/`Baseline` as
+`int16_t`/`int32_t`, four `blocking_` fields against a `Rect`), so deriving from `RoomObjectInfo` removes the copies, and
+each type difference is a behaviour commit with a test.
+
 ### 5.1a step 3: the plain entities
 
 *Definition:* PLAN.md 5.1a step 3: the inventory item, the mouse cursor, the audio clip and its type, the view,
@@ -3162,6 +3301,13 @@ safety net (a worktree at `e22f606f3`, beside the codec), the blocks (main tree,
   speed of the codec (it reads a number a byte per virtual call; a save is not a hot path; time on the corpus
   game is step 2's measurement); macOS, Android, iOS, the Linux builder image's GCC 8; the Xcode project (the
   build-list check only).
+- **Closed since** (record moved from "Open items from finished tasks", 2026-11-23, of 5.1a steps 3 and 4): a
+  custom property map with more than one value and the script timers were written in the hash map's iteration order,
+  so two saves of the same state could differ; a map is stored and printed in the order of its keys now
+  (`FieldValue` of `std::unordered_map`, `Common/util/field_table.h`, `7de5382c8`). The restore that appended the
+  saved parsed words to `GameState::ParsedWords` replaces them: the test `SavegameContent.ParsedWordsAreReplacedByARestore`
+  (`Engine/test/savegame_components_test.cpp`) is enabled (`d9e941aa6` removed its `DISABLED_`). A save's voice flags are two `bool` fields
+  (`HasSpeechVoice`, `IsSpeechVoiceBlocking`), so a save no longer takes any non-zero word as "has voice".
 
 ### 5.12 step 2: a save holds only what differs from a new game
 
@@ -3791,6 +3937,96 @@ no fix of what is undefined and harmless at a cost on a hot path (below).
   only (no CI job runs it; MSVC, GCC and the workflows never compile `save_fuzz.cpp`); the auto-test game, a corpus
   game's restore; GCC's code for `StrUtil`.
 
+### The push of 5.1a step 5 and 5.13
+
+*Definition:* PLAN.md "Next up" row 2: `prepush.py --auto` once, the push of the 20 local commits
+(`bcec2825f`..`e802fe0c2`), one full CI run.
+
+**Status (2026-11-24): done**, pushed with one fix, `4c5646936`. Sonnet 5.5 for the push, Opus 5.5 for the fix.
+
+- **Before the push:** `prepush.py --auto`, every stage passed (`libcxx` and `emscripten` need `--emsdk
+  E:/Programmi/emsdk`, or they report NOT RUN).
+- **The first full run (45415434651) failed in two places**, both from code that MSVC, GCC 13 and Clang accept:
+  - *GCC 8, the six builder-image jobs:* `std::underlying_type<int>` is an error there, not a substitution failure,
+    and 5.13's check that a field's enum has a fixed underlying type (`HasFixedType`, `field_table.h`) asked it of
+    every arithmetic field. `FixedTypeIfEnum` asks it of enums only.
+  - *GCC 11, Ubuntu-Arm64 (`ubuntu-22.04-arm`):* GCC before 12 does not compare the addresses of two different
+    functions in a constant expression, which `DescribeEachOnce` does for `kGuiTypes` (`savegame_blocks.cpp`). There
+    since `6f6ca4a82` (5.12): the light runs do not build Arm64, and no full run had been made since. `kGuiTypes` is
+    `const`, initialized before `kBlocks`, which is defined after it in the same file.
+- **Reproduced and verified locally**, without a CI run: the engine and the tools built with GCC 8 in the builder
+  image (`ghcr.io/alandrake/ags-draconian-linux-builder-image:ags4-amd64`, in WSL's Docker, on a copy of the tree in
+  `/tmp`); every engine and Common source that uses the field tables syntax-checked with GCC 11.4 in an
+  `ubuntu:22.04` container, with the engine's flags from the GCC 8 tree, where HEAD's `savegame_blocks.cpp` failed as
+  in CI. Then `prepush.py --auto`, every stage.
+- **The second full run (45425310175): green**, every job. The macOS workflow is separate and did not run; its
+  scheduled run of 2026-11-23 failed for want of a runner, not in the code.
+- **5.14's test and 0.8's documents followed the same day** (`0cafe463a` and the documents' commit), Fable 5.2 with
+  two Sonnet 5.5 subagents: one ran `prepush.py --auto` on the test's commit (every selected stage passed; `linux`
+  1462 of 1462), one checked the six documents (no private name, no broken link, every `LOG.md "..."` and section
+  citation matched; one stale line of OPEN.md and one absolute path of PLAN.md corrected). No full CI run after
+  them, only the light run of the push, which has no Arm64 job: the committed test was syntax-checked with GCC 11.4
+  as above (the builder image has no googletest and compiles no test).
+- **Not verified:** macOS since 5.11; two test sources (`game_entities_test.cpp`, `savegame_test.cpp`) with GCC 11
+  outside their target (they need its flags; the CI job built them).
+
+### 5.14: the test that guards `ExchangeContents`
+
+*Definition:* PLAN.md 5.14 ("Next up" row 2b): the `static_assert` on `sizeof(Game)` misses a member that lands in
+padding and exists in one build only. A test alters every member of one game (the field tables' `AlterFields` where
+a member has one, by hand for the rest), exchanges with a second game and compares both ways; the assert stays as the
+first, cheaper notice. *Done when:* a member left out of `ExchangeContents` in a scratch build fails the test.
+
+**Status (2026-11-23): done**, `0cafe463a` (committed and pushed 2026-11-24, after `prepush.py --auto`). Fable 5.2 `high` (the plan said Opus 5.5 `high`; the user's remark:
+routine steps to agents), one Sonnet 5.5 subagent for the last verification. The engine's code did not change: the
+work is in `Engine/test/game_entities_test.cpp`.
+
+- **The proof is a scratch build**, not a reading of the test: a local script (`.compare/helpers/514/
+  mutate_exchange.py`, not in the repository) rewrites `game_exchange.cpp` so that each statement that exchanges,
+  rebinds or fixes up something is skipped when an environment variable holds its number (101 statements: the swaps of
+  the three groups, the overlays' four fields, the 17 lists of the pool's rebind, the sprite cache's two calls, the
+  room, the pools, the fix-ups, the scripts' data), builds `engine_full_test` once and runs the two exchange tests
+  once per number. The file is put back by the script, which checks that it holds nothing else.
+- **Before: 19 of 101 unnoticed.** The existing test (`ExchangedGamesHoldEachOthersContents`, of 5.11) changed one
+  thing per group. Not changed at all: the seven GUI lists, `DisplayedRoom`, `LipSync.LoopsPerCharacter` and
+  `CurLinePhoneme`, the overlays' `Animations`, `AnimationOfOverlay` and `FreeAnimationIDs`,
+  `Handles.TouchPointers`, `Videos`. Changed to no effect: the audio clips (their play state has one row, a transient
+  one, and the saved role was altered). Checked too weakly: `Room::SetCurrent` (the test read `Room::Current()` after
+  a `CurrentGameScope` had set it), the cache's `SetDynamicSprites` (both games held their dynamic sprites in the same
+  slots) and `CopyAssetInfos` (both tables held the same infos of the sprite file's sprites).
+- **After: 0 of 101 unnoticed**, each by a failed expectation, none by a crash. `ChangeEveryGroup` now also sets the
+  GUIs' and their controls' values through the script functions (`SetGuiValues`, moved out of the fixture to a free
+  function), alters the clips' transient row, sets the three plain values and the touch pointers' handles, and makes
+  n overlays with their own sprites and an animation each, the last one's removed again (so the three animation
+  fields differ between the games, and the second game has a dynamic sprite in a slot that the first has not).
+  `ContentLines` prints them, and leaves out the infos of the sprite file's sprites, which are the cache's. The test
+  itself: a video's slot without a control in each game (making a control opens the video core; taken away before
+  the games end, since `EndGame` stops the controls), an info of the game aside made stale by hand, the room read
+  before any scope, the cache's slots after the exchange back, and the members that stay expected to stay (the voice
+  pack's lip-sync lines, `ScSystem`, `ScMouse`). The comparisons print the differing lines (`DiffLines`) instead of
+  two whole texts.
+- **Tried and taken out (the user's decision):** a notice for a member *added* later, which the test cannot give (it
+  changes the members it knows, and a new one is equal in both games). A structured binding must have one name per
+  data member, so `const auto &[...77 names...] = *this;` at the end of `ExchangeContents` stops building, with any
+  compiler, when `Game` gains a member, and the same for `OverlayState`, `LipSyncState` and `ScriptHandles`. MSVC,
+  GCC 8.3 (the builder image), GCC 13 and Clang 18 compiled it without a warning (`-Wall -Wextra -Wshadow`); that
+  an added member fails there was not shown (the probe was stopped). Removed: lists of names in the shipped engine's
+  source for a check that says "look here" and nothing more.
+- **What the test does not cover:** a member added to `Game` after today, until someone changes it in
+  `ChangeEveryGroup`: the `static_assert` on the size is the only notice, in the Windows x64 Release build, and it
+  misses a member in padding, one inside another platform's `#if`, and a field added to `OverlayState` (behind a
+  pointer), `LipSyncState` or `ScriptHandles`, which are exchanged field by field (the rule in `AGENTS.md` is all
+  there is). A statement added to `ExchangeContents` later is not proven until the script is run again. A real
+  video control. `LoadedDataVersion` and the two channel counts are equal in both games and are not told from
+  exchanged ones.
+- **Verified** on the final tree (the test file alone changed): `engine_full_test` in the tree without whole-program
+  optimisation, 325 passed and 3 skipped of 328 (the fuzz seeds' writer and two script tests, skipped before too);
+  `prepush.py --auto --quick` (it compares with the pushed branch, so the 20 local commits are in it): `format`,
+  `helpers`, `layers`, `buildlists`, `tidy`, `build`, `headers`, `emscripten`, `linux` (GCC 13: 1462 of 1462),
+  `msbuild`. The 101 runs were made on this test file, with the committed `game_exchange.cpp` plus the switches.
+- **Not verified:** `libcxx` (left by `--quick` for the run before a push); the sanitizers; the test with Clang's or
+  libc++'s standard library beyond what the stages above build; macOS, Android, the builder image's GCC 8.
+
 ### 5.8 step 1: Common's save code into the engine
 
 *Definition:* PLAN.md 5.8 step 1: the `...Savegame` methods of six `Common/game` files go to
@@ -3978,258 +4214,274 @@ user kept it local and took the readings of a busy machine as good enough.
 - **Seen and left:** `refactor_metrics.py --ninja-log` refuses to run in a git worktree (it looks for a
   `.git` directory, and a worktree has a file).
 
+### 2.10: decisions, the order and the definition of item 2
+
+Moved from PLAN.md 2.10 on 2026-11-23 (what it said when it was a plan).
+
+- **2.10 as first written (2026-11-15, RUNTIME-SPLIT.md 9):** a first reading of the ninja log of a full MSVC
+  MinSizeRel build: a file of `Engine/game` costs about 2.4 s plus 1.3 ms per line (no precompiled header, no unity
+  build), so the 46 small files of `script_api/` take 122 s of the directory's 446 s (2.10a: 1.06 ms per line).
+- **(b) as first written:** a precompiled header for the engine targets, unity builds where `compare_objects.py` does
+  not need one object per file (it compares per file, so not in its build). Measured both ways; the user decides.
+  First a trace of what the fixed cost is made of (`-ftime-trace`, `/d1reportTime`): standard and SDL headers argue for
+  a precompiled header (stable content only: std, SDL, gtest for the tests; one CI job built with
+  `CMAKE_DISABLE_PRECOMPILE_HEADERS=ON` so missing includes still fail; phase 5's readings taken without it), game
+  headers for the `game.h` design of 5.1 step 3. Unity builds only for `script_api/`, after phase 5 and against the
+  precompiled header's result.
+- **Not pursued** (the user, 2026-11-15): C++20 modules (the Debian 10 image's GCC 8, the hand-written projects,
+  include-based tools and ports), ThinLTO (Clang only and already CMake's choice there; the slow links are MSVC `/GL` and
+  GCC, which runs `-flto=auto` on 11+), a precompiled header for the vendored libraries (almost all C, built once,
+  ccache).
+- **The order, from what 5.1 step 3 measured** (2026-11-16; BASELINE.md "After 5.1 step 3": the step cost 2.4% of
+  the build, median per object +5%, which the user accepts; the front end alone parses the standard headers in 0.38 s,
+  `game_def.h` or `game_state.h` in about 1.0 s, the three contexts in 1.18 s, of a context user's 3.7 s median).
+- **Item 2 as specified** (Opus 5.5, `high`, before the long series of 5.1a or beside step 1 in a worktree; CMake files
+  only): the precompiled header, stable content only: the standard headers, SDL, Allegro, and the `Common/util` and
+  `platform` basics that every file includes (the trace chooses), gtest for the test targets. Not the game headers: they
+  change in every step of phase 5 and would rebuild everything. CMake targets only (`target_precompile_headers`); the
+  hand-written solutions stay as they are. Guards: one CI job and `prepush.py`'s `headers` stage build without it, so a
+  missing include still fails; `compare_objects.py` and phase 5's BASELINE.md readings are taken without it; GCC 8,
+  Emscripten and the libc++ check must accept it or be excluded, said which. Judged by two clean builds each way on an
+  idle machine (the total and the median against "After 5.1 step 3", and an incremental build after a change to
+  `game_context.h`); the user decides on the numbers. Done 2026-11-16, kept local (the user took the readings of a busy
+  machine as good enough; none was taken on an idle one); see the section above.
+- **Decided against, for compile time** (2026-11-16): holding `Game`'s parts (`Play`, `Viewports`) through reference
+  members to keep `game_state.h` out of the context header. At best it gives back the 26 s that step 3 added (1.5% of
+  the build), for one more pointer load at every use, and item 2 removes more than that for every file. The cost of
+  step 3 is concentrated: 42 of the 95 context users did not see both big headers before and now do; a file that already
+  saw both pays 0.08 s.
+
+### RUNTIME-SPLIT.md: the design history that 0.8 took out of it
+
+RUNTIME-SPLIT.md states the design as built since 2026-11-23. What it held besides (the studies and inventories
+behind each design, the proposals that were replaced, measurements, who decided what and when) is here, as the
+old file had it, where no task entry above already held it.
+
+Each item is as the old file had it, dates included, grouped under the task it belongs to. Items LOG.md already holds
+(checked by grep of a distinctive phrase) are not repeated.
+
+**5.1 (the design study of 2026-11-15, "PLAN.md Next up item 2", reviewed with the user the same day)**
+
+- Sources of the study: the fork's tree at `698243cf2`, three inventory passes (the structs per entity, the save and restore
+  flow, the field overlap between entity types), upstream issue #2058, the wiki draft "AGS 4 Draft: major engine refactor",
+  and the ninja log of the last full MSVC build in `.compare/build`. Names were marked confirmed (the user, 2026-11-15) or
+  proposed; the confirmed ones: the three words `XDef`, `X`, `XState`; fields declared once; the `Room` prefix; `Def` not
+  `Info`; `GUI` for the live GUI class with the helper namespace `AGS::Common::GUI` (196 uses) renamed `GUIUtil` (never
+  built: 5.1a step 5 part 3 is not built); `EngineConfig` for `GameSetup`; `GameState` for what is left of `GamePlayState`,
+  "at the end of the sorting, not before"; `RoomDef` for `RoomData`; the accessors `Game::Current()`, `GameDef::Current()`
+  (never built, not needed), `Room::Current()`, `EngineServices::Current()`.
+- Uses in `Engine/` by a word count at the study: `game` about 1,860, `play` 1,540, `thisroom` 320, `gfxDriver` 270, `guis`
+  265, `objs` 190, `dialog` 180, `charextra` 170, `views` 170, `spriteset` 160, `usetup` 140; `thisgame` in `AGS.Native` 189.
+- The study found: 37 of `CharacterInfo`'s 40 data members change during play and are saved (all but `scrname` and the two
+  event tables); the options and six more fields of `GameSetupStruct`; every frame of every view; dialog option flags and
+  text; the whole of each GUI and control but the id, name, parent and events; in `thisroom` the region light and tint,
+  walk-area scaling, masks and backgrounds. One hidden write: the sprite cache was constructed on a reference to
+  `game.SpriteInfos` and updated it for dynamic sprites.
+- Compile cost: a file about 2.4 s, a line 1.3 ms (MSVC MinSizeRel, fit over the 155 files of `Engine/game`; no precompiled
+  header, no unity build); the 46 files of `script_api/` took 122 s of the 446 s of `Engine/game`. The count "`game/game.h`
+  is included by about 335 files" was the word `game`, include paths counted in; it has 101 includers and 73 files are named
+  `game` or `play`.
+- `EngineServices` (done 2026-11-15) named the graphics driver, platform driver and asset manager by forward declaration;
+  "services that describe the loaded game (the mounted packs, the voice and music flags, the text language) are set again by
+  `RunAGSGame`" was true until `RunAGSGame` went (2026-11-17); the header comment of `engine_services.h` still says "set again
+  when another game is run".
+- The palette decision (2026-11-15): the three graphics drivers read the global palette to convert 8-bit bitmaps
+  (`select_palette(palette)`); they are given a pointer once (`IGraphicsDriver::SetIndexedPalette`); the alternative, a call
+  at each of the ten places that change the palette, was rejected.
+- 5.1 step 3 (2026-11-15) was a transitional shape: `GameSetupStruct` and its base became one struct `GameDef`; `class Game :
+  public GameDef` so that `game.chars[i]` and `game.options[...]` read as before and each use was converted once; the loops'
+  rule (a function that uses a context once inside a loop takes the local; a helper called per entity takes the context as its
+  first parameter) was applied to about 45 functions of the draw and update paths; `GamePlayState` lost the room fields
+  (to `Room`, 2026-11-16) and the viewports and cameras (to `GameViewports`); the compiled scripts, which died at the end of
+  `load_game_file`, are kept until `unload_game` (about 1.6 MB for the auto-test game).
+- 5.1 step 3 compile probe (section 9): "the 120 sources that use the contexts made those files 28% slower to compile (+0.95
+  s each; `Engine` +17%, the whole build +8%; the files without the forced include moved +4%, the noise)". The cost in the end
+  (BASELINE.md "After 5.1 step 3"): 42 of the 95 sources did not see both `game_def.h` and `game_state.h` before and carry 21
+  of the 26 s; a file that already saw both pays 0.08 s. Accepted by the user, 2026-11-16. 5.1a step 1 (2026-11-16) took
+  `game/world/character.h` out of `game_state.h` and the definition's header out of `game_def.h`: of the 451 first-party
+  translation units, 34 see `character.h` where 104 did, and 40 see `character_def.h` where 119 did.
+- The `Def` suffix review: the first draft used `Info`; the review found `GameSetupStruct::GameInfo`. The engine's 557 uses of
+  `CharacterInfo` became `Character` in 5.1a step 1 whatever the suffix; about 25 uses in Common and 5 in the Tools were left to
+  rename.
+- 5.1a's table of "definition today / live today" columns (the state before the split) is not kept: `Font` was the font
+  module's `Font` inside `fonts.cpp`; the audio clip was the definition itself registered as the script handle; hotspot,
+  region, walkable area and walk-behind lived as `HotspotState`, `region_enabled[]`, `WalkareaState`, `walkbehind_base[]`
+  with values in `thisroom`.
+
+**5.1a**
+
+- Step 1 (2026-11-16): `CharacterDef` lost thirteen play-only fields that `ReadFromFile` had long skipped as unused slots
+  (`prevroom`, `wait`, `idleleft`, `activeinv`, the three blink counters, `z`, `walkwait`, `walkwaitcounter`, `loop`, `frame`,
+  `walking`) and three engine-defined methods; it gained `BlendMode`, `GraphicAnchor` and `GraphicOffset`, which the loader
+  read into a side struct `CharDataEx` (gone). The starting values were still assigned in three places
+  (`InitAndRegisterCharacters`, `engine_init_game_settings`, the member initializers: one constructor was 5.11 step 1). The
+  three `[INTERNAL]` bits of `CHF_` stay in the definition's `Flags` because a save holds them there. Measured (MSVC x64 `/O2`):
+  a character is 752 bytes as before (392 + 360 in two arrays, now one); every per-character update and draw function has the
+  same or fewer instructions but `UpdateEffectiveValues` (11 to 12); the state's fields sit at offset 376 and up, so their
+  accesses take a 4-byte displacement.
+- Step 2 (2026-11-16): `RoomDef` went from 26,440 to 23,592 bytes when a walkable area and a walk-behind stopped carrying an
+  empty `Events` table. The object's second copy of its definition's fields went (`x`/`X` `int`/`int32_t`, `num`/`Sprite`
+  `uint16_t`/`int32_t`, `baseline`/`Baseline` `int16_t`/`int32_t`, four `blocking_` fields against a `Rect`); each narrowing is
+  pinned by a test at the limit (the legacy save held 16 bits). With the lists of `RoomDef` made `const` in a scratch build the
+  engine compiled: it did not write them. Shared parts: 24 of the 26 candidate fields went in. Measured: the per-frame
+  functions that touch a room object gained 0 to 4 instructions (one pointer load); `sizeof(RoomObject)` 336 to 608 bytes and
+  `sizeof(RoomState)` 7,136 to 30,608 (the four entity arrays moved into it); the order of the object's members costs nothing
+  a timing run can see (LOG.md "5.1a step 3"). Regions and walkable areas have state structs (`RoomRegionState`,
+  `RoomWalkableAreaState`); the old file said they had none.
+- Step 3 (2026-11-17): proved by scratch builds with the members `const` that the engine wrote no `GameDef` member but the GUI
+  lists (step 5); a live type that holds nothing is an alias; `OPT_GLOBALTALKANIMSPD` is split at start on the live options.
+- Step 4 (2026-11-17): `GameState` has 154 rows: 134 `Saved` (three of them by other save components), 5 `Derived`, 15
+  `Transient`; its eight formerly private members public, guarded by methods; the negative-name switches decision (the user,
+  2026-11-17). `SavegameContent.EveryGameStateFieldIsRestored` alters every saved row, saves, resets, restores and compares.
+- Step 4a (2026-11-17): the paragraphs "`class Game : public GameDef`" and "the live list hides the definition's by name" described
+  the steps; step 4a ended it. 369 reads of the definition were converted, 277 through the local in 100 functions; the two the
+  conversion script missed did not build. Measured (MSVC x64 `/O2`, ten sources, 107,000 instructions): +264 (+0.25%); 97
+  functions grew, nearly all by 1 to 5; 6 shrank; `display_speech` +101 (inlining, once per spoken line); `sizeof(Game)` 76,880
+  to 72,872.
+- Step 5 (the design of 2026-11-22, from an inventory of every member of the GUI classes): the tools never write a GUI through
+  the Common classes (`data_file_writer.cpp` writes the section from its own plain records; the classes only read it back in a
+  test); the users are the engine, the C++/CLI bridge (which builds a `GUIMain` with setters and calls `DrawSelf` and
+  `DrawControls`) and that test. Twelve functions and ten members are declared in Common and defined once per host
+  (`draw_gui_sprite`, `wouttext_outline`, `GUIControl::MarkChanged`, `GUIInvWindow::Draw`...). Decisions of the user, 2026-11-22:
+  the records are protected bases with the accessors kept; no separate definition type for the GUI; part 3 not built; the
+  definition's property values as `Properties` of each `XDef` (character, inventory item, dialog, audio clip, GUI and
+  controls). Three defects ended with the old bytes: the buttons' image offsets in no save, a control's rotation saved as an
+  integer, a list box's top item read and then set to 0. Deleted with part 2: the classes' `...Savegame` methods,
+  `GuiSvgVersion`, the remapping of a save's controls by ranges, `KeepAcrossRestore`'s copy of the buttons' offsets;
+  `GUIMain::_focusCtrl` (nothing read or set it) and the second `_textToDraw` of the button and the list box.
+- `RunAGSGame` removed (the user, 2026-11-17; an exception to C3). What was left of the reload (`ReloadGameForRestore`) served
+  `RetryWithClearGame` alone and was deleted with it in 5.11 step 3.
+
+**5.9**
+
+- The design of 2026-11-16 (with the user), against the real `CharacterDef` (32 fields) and `CharacterState` (52), the tables
+  written and measured first. `FromDefinition` was added with the room's tables (the user, 2026-11-16); until then such a row
+  borrowed `Derived`. The roles were reworded 2026-11-17 (batch `roles`): until then `FromDefinition` and `Transient` each carried
+  two or three meanings. `Transient` came with `GameState`'s table (5.1a step 4, 2026-11-17, the supervisor's proposal): its 15
+  rows there were also the list of what 5.11's restore into a fresh `Game` had to settle, and `AudioClipState::PropertyOverrides`
+  has it too (no save holds an audio clip's values and a restore clears them). Until the list rule (2026-11-17) the rows
+  `ViewDef::Loops`, `ViewLoopDef::Frames` and `DialogDef::Options` were `FromDefinition` and hid their elements.
+- The range policies of the character's setters, why a row holds no range: `AudioPanning`, `AudioSpeed`, the volume, the anchors
+  and the rotation clamp silently; `Opacity`, `Transparency`, `BlinkInterval` and two flags quit; `Scaling` warns and clamps;
+  `Frame`, `Baseline` and the blocking size check nothing.
+- `CharacterDef` needed its event table public (`Events`) and its five defaulted special members deleted to be an aggregate.
+  `FieldsCoverStruct` was checked with MSVC, GCC 13, Clang with libc++ and GCC 8.3.
+- Header cost of the tables: in the header the two character tables cost about 0.13 s on each of the 35 files that include
+  `character.h` (0.85 s without, 0.98 s with, the fastest of 7 compiles of a file that includes only it, MSVC); in the source
+  file once.
+- What the first test showed: the hand-written test checked 20 of the 84 fields; `SavegameContent.EveryCharacterFieldIsRestored`
+  found today's save code loses none of the 73, and with a derived field marked saved it fails with `SpriteWidth: 1 != 0`.
+- The binder's counts (5.9 step 3, not built): 142 property functions of the character, 152 binding rows, 1,015 for all types; 77
+  exact forms (35 return a member, 14 assign one, 28 test or set a flag bit), one called by engine code by name; 65 stay named.
+
+**5.11**
+
+- Step 1 (2026-11-17): what was not yet part of a game's start and left for step 2: the palette (the hardware drivers hold the
+  address of `game.Palette` and draw an 8-bit game's preload image before it is filled; now `SetStartingPalette`), the character
+  fields that `InitAndRegisterCharacters` writes inside the registration, the room context's values, and two readings outside the
+  game (the height of font 0 and the GUI module's colour depth, the same for every `Game` of one definition). A test starts three
+  `Game` objects on one definition and compares them by their field tables.
+- `RestartGame()` without a restart point failed (the automatic first restart point went with the pre-3.6.1 paths). Decided by the
+  user, 2026-11-17: it starts a new game from the `GameDef`, with no save file, a behaviour change.
+- Step 2 (the design of 2026-11-17, from two inventories of the code: what holds an address into `Game`, `Room` or the pool, and
+  every path of a dynamic sprite): the choice of exchanging contents (2026-11-17, the user, of three ways shown as code: exchange
+  the contents, switch the pointer, one game with an in-memory snapshot); the sprite target (the user, 2026-11-16, confirmed
+  2026-11-17 against two smaller ways: the set staying the cache's, which was the first batch on the way, and holding the sprites
+  aside during a restore): a sprite asset service in `EngineServices` for the static sprites alone, the dynamic sprites belonging to
+  `Game`, one lookup in front of both. What was built keeps the cache as the one lookup with the game's set attached.
+- What a restore kept from the running game as step 2 left it (`KeepAcrossRestore`, savegame.cpp, each line with its reason):
+  the `Transient` rows of `GameState` whose comment said so (`RoomChanges`, `IsScreenFadedOut`, the wait's result, the location
+  under the mouse, `DialogRequestResult`, `IsSpeechInPostState`), the gamma (saved, and dropped by the reader on purpose),
+  `StandardGuiTextHeight` and `GameErrorText`, the options that no save held (40 to 98: a save had 0 to 39 and the lip-sync one), the
+  buttons' image offsets (no save held them, a defect for 5.12), and the members of `Game` outside `Play` that no component wrote
+  (`RoomChange`, `Speech`, `TextLayout`, `BuiltinDialogs`, the cursor's state, `Events`, the lip-sync position, the saved screen
+  picture). `Paused`, `IfacePopped` and `MouseOnIface` were not among them: "Game State" held them.
+- An audit of every restored type against its reader (2026-11-17) found one defect on both sides, fixed: the character reader added
+  the saved inventory quantities to the ones the character had, so an item lost before the save came back if the character held it
+  when the save was read (a new game's player starts with its starting items); the reader clears the quantities first.
+- Step 3 (the design of 2026-11-18, from an inventory of every value a restore kept: its writers, readers, what a script sees of it,
+  and what dropping the copy changes). Decisions of the user, 2026-11-18: the process's values leave `Game` (the other way shown was
+  one function that copies them for good); everything else that the list held became a new game's value (shown as the copies and
+  what each change lets a player or a script notice); the scripts' data of a module that the save lacks stays the running game's
+  (against the compiled data); `RetryWithoutComponents` refuses the restore with a message. The supervisor's reading, not the
+  user's words, of why the module data stays: a module added by a patch has the state `game_start` gave it.
+- Step 3, copies that were defects and were fixed by dropping them: a pending `ChangeRoom`'s position and auto-position were applied
+  in the restored game; the location `Mouse.SaveCursorUntilItLeaves` remembered replaced the restored cursor on the first frame;
+  `Events.InLeavesScreen` only hid that `new_room` went on after its leave events with a game that a restore had replaced (it ran the
+  restored game's leave events, wrote into the replaced game's `Room`, which was destroyed, and loaded the old target room; now it
+  returns when `GameRestoredCount` changed). `Play.OverlayCount` went negative because the overlays all had draw index 0.
+- Step 3, four changes a player or script can notice, accepted: `Game.BlockingWaitSkipped` read 0 after a restore until the next wait
+  (since 5.12 step 3 `WaitSkippedBy` and `WaitSkippedByData` are saved); a restore asked for in a room's "before fade-in" event no
+  longer runs `validate_restored_save` and `on_event` as if inside that event; an animated mouse cursor starts at its first frame;
+  the built-in dialogs' row height follows font 0 as loaded now.
+- What the reload deletion removed (5.11 step 3): `ReloadGameForRestore`, `SaveRestoreFeedback`, `RestoreGameStateOptions`,
+  `kSaveRestore_ClearData`, `PreservedParams::GameOptions`, `DialogOptionDef::OriginalText`, `GameState::FreeProperties`. Retired
+  with the split: the "is the game clear" checks, `walkareabackup` as a special case.
+- Step 3's tests: a game exchanged in by a restart equals a newly started one; what `KeepAcrossRestore` left differed from a new
+  game in the options and the buttons' offsets only; the restricted options and a dialog option's text against the definition; the
+  overlays counted.
+
+**5.12**
+
+- The design of 5.12 (2026-11-18, the supervisor; the versioning decided with the user, who also asked about branches), from an
+  inventory of what the seven components with field tables wrote against the rows (every `Saved` row was written but two; about
+  thirty values a save held were members of `Game`, `Room` and the camera and viewport classes, which have no table) and of
+  upstream's versioning: 67 version values in 16 enums, 69 version checks in the readers, 44 of which only read a field that was
+  added, the same release repeated across enums (`_34` in four, `_26` and `_18` in five). The legacy reader kept its 16 enums frozen
+  and a legacy save counted as revision 0; both are gone (step 5).
+- What the rows changed or showed: `CharacterDef::ScriptName` was a `Saved` row that no save held (fixed); a dialog option's `Text`
+  is stored only when a script set it; `HasSpeechVoice` was read as "any bit set" of the word it shares with
+  `IsSpeechVoiceBlocking`; the music library switch and the gamma were written and dropped by the reader (not written any more); the
+  reader ignored the errors of the three property lists.
+- Step 1 (2026-11-18): the loop counter is given to `SavegameBlocks::WriteAll` by its caller (the game ring does not include
+  `main/game_run.h`). Size, on two games with the same state saved by the last old engine and by this one, deflated: the fixture
+  game's restart point 7,850 against 10,331 bytes, a private AGS 4 game's save in one room 26,244 against 28,084; the data shrank
+  (144 KB to 120 KB inflated; the views 23 KB to 10 KB) and the names cost about 2 KB a save after deflate (the Game State block
+  alone 410 to 1,925 bytes: 150 names).
+- Step 2 (2026-11-21): the empty schema was 1.3% of the measured save. The six entity record types take nothing from the
+  configuration, the translation, the fonts or the debug flag.
+- Step 3 (2026-11-21), revision 2 `kSaveRev_ListNames`: became `Saved`: `GameState::WaitSkippedBy`, `WaitSkippedByData`,
+  `LocationNameSaveCursor` (which gives `RestoreCursorModeTo` and `RestoreCursorImageTo`, saved, their meaning),
+  `SwapPortraitLastLastCharacter` (its sibling was saved). `RandomSeed` deleted: it was saved and never applied, and applying it
+  would give the same numbers after every restore of a save. The buttons' image offsets cannot be derived (a stopped button keeps no
+  view, loop or frame). A whole save of revision 1 was made by the last engine that wrote one; the fixtures decision (the user,
+  2026-11-21) keeps such saves on the developer's machine.
+- Step 4 (2026-11-22), revision 3 `kSaveRev_RoomRecords`: the user dropped revisions 1 and 2, which held these blocks as the old
+  format's bytes. The room-name check was measured on a game of 53 rooms: 32 ms with cold files, 6.5 ms afterwards. Corpus save size
+  25,066 to about 25,870 bytes (the block inflated shrank, 6,117 to 4,467).
+- Step 5 (2026-11-22): deleted with the old format: `savegame_components.cpp`, the structs' `ReadFromSavegame` methods and their
+  version enums, the header without a file format block, the flags that said what an old save lacked (`HasOptions`,
+  `HasLoopCounter`), the legacy half of `KeepAcrossRestore`. The "carried" blocks of the first design (the GUI, overlays,
+  AnimatedOverlays, Room States, Loaded Room State, Move Lists as the legacy component's bytes, and the bytes blocks "carried" with
+  their writers leaving the legacy file at the end) were replaced by records in steps 4 and 5 part 2.
+- The first shape of 6a (proposed 2026-11-15, the user): "the current save format need not be kept; old saves are read by a legacy
+  routine"; the legacy reader was the old code in one place (5.8 step 1), never extended, guarded by the `compat_restore` saves and
+  by buffers of the old writers. "Only what differs from the definition needs writing" was first stated as: today every frame of every
+  view and the whole of every GUI go into each save.
+
+**5.13**
+
+- Nothing cut that LOG.md lacks (the old file's 5.13 text is in "The format as it is now", kept).
+
+**Section 11, defects found on the way (2026-11-15)**
+
+Each read in the code on 2026-11-15; the first three were fixed the same day, a test each in
+`Engine/test/savegame_components_test.cpp` (seen failing first; no stream byte changed):
+
+- `CharacterExtras::ReadFromSavegame` read the animation volume into a member nothing else used and rebuilt the animation with a
+  local fixed at 100: the volume was lost on load (`RoomObject` did it correctly); the dead member `cur_audio_volume` is gone.
+- `AnimatedOverlay::ReadFromSavegame` read the wait counter into a local and never assigned `_wait`.
+- `RoomStatus` wrote the counts as hotspots, regions, walk areas, walk-behinds and read them as hotspots, regions, walk-behinds,
+  walk areas; no existing save loads differently: both limits are 16 and have been since the counts came (`ddc9d21b7`, 2024-02;
+  `MAX_WALK_AREAS` went from 15 to 16 a month before), read in the history, not tried with saves.
+- Checked, not defects or open: `init_object_states` assigned `flags` and `baseline` twice (`room.cpp`; the function is gone);
+  `RoomStatus::ReadFromSavegame` did not check the four counts against its fixed arrays (the old reader is gone; the new reader
+  checks every count, 5.13). Still open, and in OPEN.md: `move_object` and `GetObjectIDAtRoom`. Upstream `master` and `ags4` were not
+  checked for these.
+
 ### Open items from finished tasks
 
-*Moved from PLAN.md "Next up" on 2026-11-07* (details in the tasks' sections):
-
-- 0.4: the CodeQL setting, the `D3DCOMPILER_47`/Windows 7 question and the macOS 10.9 deployment target.
-- 1.4: the `agfreader` crash on a project without `<Settings>` (fixed 2026-11-12: `AGFReader::Open` refuses the
-  project, `ReadFields` a missing element; test `AGFReader.OpenReportsMissingSettings` failed before the fix);
-  `StrUtil::Unescape` reading past the end (gone with its rewrite in `28badf14b`, U.3).
-- 1.2: the uninitialised `DataUtil::GameSettings`: 47 `bool`/`int` fields have no initializer, so a `Game.agf` element
-  that is absent (an older Editor's project) leaves garbage in `agsbuild` and `ReadCustomDataDirectories` instead of
-  the default from `AGS.Types/Settings.cs` (several are `true`, so `{}` is not the fix); only `PixelPerfect` got its
-  default, after CI failed on it. The open upstream PR #3187 (branch `ags4-tools-2-agfreader`, which took #3147's tests)
-  still has the wrong `EXPECT_FALSE(s.PixelPerfect)` in `AGFReaderBlocks.GameSettingsDefaults` (checked 2026-11-12).
-- 7.1f's "left open" notes: closed on 2026-11-12. The private 8-bit game builds byte-identical with the `pre-6.7d`
-  reference editor in all ten variants (`compare_builds.py --editor <reference> --api-header pre-6.7d`, today's
-  `agsbuild`), once its 63 Background palette slots hold what the reference editor writes: that editor loads a room
-  while it builds and writes that room's colours into the slots, and the project's `Game.agf` (saved 2026-11-11) held
-  another room's. Old indexed interactions do not exist in the 4.0 projects the tools read (D1). Found: the editor's
-  `CopyGamePalette` shares the `PaletteEntry` objects with the game, so opening a room changes the game palette and
-  the next save writes it (fork and upstream `ags4`; PLAN.md open items).
-- 3.1: the unchecked `GetDiskFreeSpaceExW` result in `AGSWin32::GetDiskFreeSpaceMB`.
-- 1.5a: the 4-bit pixel write in `Common/gfx/bitmapdata.cpp` (wrong mask and shift, untested).
-- 3.4-1's leftovers that are constant now: the write-only `GUI::DataVersion`, the always-on runtime behaviour
-  switches, three dialog option offsets that are always 0, `FindNearestWalkablePoint`'s old method used by tests only.
-- The scripts in a git worktree (2026-11-07): `refactor_metrics.py` refuses to run (`.git` is a file there),
-  `prepush.py`'s `linux` stage cannot fetch from one and its `refs/prepush/worktree` ref is shared with the main
-  checkout, and the `msbuild` stage needs the git-ignored NuGet packages, irrKlang DLLs and the googletest submodule a
-  fresh worktree lacks.
-- 5.1a step 2 (2026-11-16), found while writing its tests, none fixed:
-  - a room object's `FrameOffsetX/Y` are set only while it animates and a save does not hold them, so a
-    restored object that had stopped on a frame with an offset is drawn without it (`update_object_scale`;
-    upstream the same);
-  - `WriteMainBlock` (`Common/game/room_file.cpp`) writes an uninitialised 4x4 stand-in buffer for a room
-    without images, so two writes of such a room differ (real rooms have images; a test gives the room zeroed
-    ones);
-  - `walkbehinds_cropout` indexes its 16 entries with a mask value up to 255 unchecked;
-  - `Walkarea_GetScalingMin/Max` return the stored `ScalingFar`/`ScalingNear` as they are (noted by the batch
-    `net`; to look at when the scaling is next touched);
-  - `RoomState::ReadFromSavegame` trusts the counts a save gives;
-  - upstream candidates from the fixes of this step: the `SetAreaLightLevel` bound, `get_walkbehind_pixel`'s
-    mask, `Object.DestinationX/Y` of an object that has not moved, the walkable area's `FaceDirectionRatio`;
-    from step 3, `ViewFrame.YOffset` returning the x offset; from step 4, the GUI controls' property values
-    kept by a restore;
-  - `RoomObjectState::NoView` is not named as a constant (`kNoView`); `check_build_lists.py --build` on a
-    tree with the precompiled header reports its `cmake_pch.cxx` entries.
-  Closed since: `InventoryItemWidth` has an initializer (step 4), a room object starts at `kNoMoveList`
-  and the two header moves are done (step 3).
-- 5.1a steps 3 and 4 (2026-11-17), found on the way, none fixed:
-  - **a restore appends the saved parsed words** to `GameState::ParsedWords` instead of replacing them
-    (`ReadFromSavegame` uses a back inserter, `DoBeforeRestore` does not clear the list): disabled test
-    `SavegameContent.DISABLED_ParsedWordsAreReplacedByARestore`; likely harmless (the list is rebuilt at
-    every parse), upstream not checked;
-  - **`GameState::OverlayCount` after restoring a save that had overlays**: `remove_all_overlays` brings it
-    to 0 and `ReadOverlays` puts the saved overlays back without counting them, so it is too low and goes
-    negative as they are removed (`reset_drawobj_dynamic_index` then runs while overlays exist). Read from
-    the code, not confirmed by a test; upstream not checked;
-  - the `Transient` fields that a restore into a running game leaves from the game played before:
-    `WaitSkippedBy` and `WaitSkippedByData` (the script's report of how the last wait was skipped),
-    `LastNamedLocation`, `LocationNameSaveCursor`, `IsScreenFadedOut`, `DialogRequestResult`; `RoomChanges`
-    gains one per restore. 5.11's restore into a fresh `Game` settles them;
-  - a save whose voice word says "blocking, no voice" restores as voice and blocking (the read takes any
-    non-zero word as "has voice"); the engine never writes that state;
-  - a custom property map with more than one value is written to a save in the hash map's iteration order
-    (`Properties::WriteValues` over a `std::unordered_map`), which a restored map need not have again: two
-    saves of the same state can differ in the order of a map's entries. Found by a byte test on GCC (with
-    MSVC's library the order happened to come back); the saves are equivalent. The same holds for the script
-    timers. 5.12's format should write such maps sorted;
-  - GUI control property values are read from a save by their index in the save, without the control remap
-    that `ReadGUIControlArray` applies to the controls themselves (seen while reading, not investigated);
-  - `GameState::NoMultiLoopRepeat` (`game.no_multiloop_repeat`): `CHECKME` in the header: only a script can
-    set it; retiring it would make the script variable an unused slot, a script API change for the user;
-  - about ten other script switches of `GameState` that the engine only tests for zero are `int`
-    (`ShowSingleDialogOption`, `GreyOutInventory`, `AutoUseWalkToPoints`...); the three with negative names
-    stay `int` by the user's decision, so these stay too;
-  - `AudioClipDef::IsRepeatingByDefault` is a `char` used as a boolean; `GameDef::IsSpriteValid` has no
-    caller (`Game::IsSpriteValid` hides it); `CharacterDef::ScriptName` is a `Saved` row that no save holds
-    (the character's save test copies it back by hand);
-  - the definition's custom property values are six lists of `GameDef`, not a `Properties` member of each
-    `XDef` as the room's definitions have it (a loader change); the room's play values are lists of
-    `RoomState`, not `PropertyOverrides` of the live room entities; the GUI's two lists are in `GameState`
-    until step 5;
-  - header proposals of the two trims, each a small move of declarations: `CursorRole` out of
-    `mouse_cursor_def.h` (80 translation units would lose it through `game_def.h`), the `HGameFileError`
-    typedefs out of `main_game_file.h` (77; it also frees `guimain.h` and `cc_script.h` from `game_def.h`),
-    `QueuedAudioItem` held by value in `GameState` (it brings `soundclip.h`), `util/keycode.h` in
-    `game_state.h` for one inline helper (131), `screen.h`'s include of `game_state.h`;
-  - `Script/use_context.py --check` cannot read a function template with default template arguments (it
-    reports "use outside a function"); a list row of a field table does not pass its role to its elements
-    (`Loops`, `Frames`, `Options` are `FromDefinition` rows for that reason).
-- 5.1a step 4a (2026-11-17), found on the way, none fixed:
-  - `reload_restore_cmp` is set with the slot when a restore asks for the reload and never read, so the
-    components that the save lacks (`SaveRestoreFeedback::RetryWithoutComponents`) have never reached the second
-    restore (it was `load_new_game_restore_cmp`; upstream not checked). It goes with the reload in 5.11 step 3;
-  - the reload for `RetryWithClearGame` and the refusal of a save made by another game file have no test: both
-    need a running engine (`load_game` is not declared in a header); only the decision
-    (`Feedback.RetryWithClearGame` for a save that holds less than the game) is tested;
-  - `GameState::PreviousGameData` and the script's `game.previous_game_data` are a slot nothing sets; the
-    comment of `RunAGSGame` in `agsdefns.sh` still describes the function as working (the header is not edited
-    outside a script API change, since its text is what an Editor compiles);
-  - `GameState::RoomChanges` is compared by frames up the stack to notice a change of room (`event.cpp`,
-    `script.cpp`), so it must only grow: it is the process's counter kept in the game's state, and
-    a game that is started again has it at 0 (`unload_game`'s `GameState()`; harmless while nothing runs then);
-  - the check of the two name maps (`.compare/helpers/51a5/check_namemap.py`, with its generators) is a local
-    file; it needs `upstream/ags4`, which CI does not fetch. As a script of the repository it would be an
-    on-demand check, to move when the maps next change;
-  - the include question of `defref` (2.10b): `game_context.h` still includes `game_def.h` for `MAX_OPTIONS`,
-    `RGB`, `COLOR_MAP`, `SpriteInfo`, `GameDataVersion` and the GUI types; of 250 engine units 90 see
-    `game_def.h` and 87 the context header; 29 units see both and name no definition member, and would stop
-    seeing `game_def.h` if the context header took what it needs from lighter headers;
-  - every room of the private AGS 4 game logs `ResolveScriptPath: failed to find a match for:
-    $SAVEGAMEDIR$/...` in the corpus run (a file the game looks for in a fresh save directory); the code that
-    prints it was touched in `f47b8ccb4`..`7de2cfe30` only by two renames proven mechanical; not compared with
-    a run of an older build.
-- 5.11 step 1 (2026-11-17), for step 2's design:
-  - the palette is filled by `engine_init_game_settings`, after the graphics mode and the preload image; the
-    Direct3D and OpenGL drivers draw an 8-bit game's preload image through the address of `game.Palette`, which
-    is all black at the first start (read in the code, not run): whether
-    that image is meant to be drawn with a black palette is a question for an 8-bit game with a preload image;
-  - `InitAndRegisterCharacters` writes starting fields of the characters inside the registration (`MoveListID`,
-    `BlinkInterval` 140, `BlinkTimer`, `ID`, `PreviousRoom` -1, `Loop` and `Frame` 0, `WalkWait` -1,
-    `UpdateEffectiveValues`): a `Game` started without the registration lacks them, and `StartGameValues` has
-    to come after it because of `Loop`;
-  - `CharacterState::FullStepX` has the initializer 0 and the start gives `INVALID_X`, because tests move
-    characters they built without a start; the marker as the initializer needs those tests changed first;
-  - a plugin that reads a character or the game state through a script getter in its startup call sees the
-    started values (they were the game file's raw ones until `engine_init_game_settings` ran), and one that
-    wrote them there keeps its write; no plugin in the repository does;
-  - `Paused`, `IfacePopped` and `DisplayedRoom` are assigned by `StartGameValues` although their initializers
-    hold the values, because the restore's reload starts the same `Game` object again; they go with the reload
-    (5.11 step 3);
-  - `StartGameValues` takes the debug mode as a parameter because the command line's `--test` lives in
-    `EngineServices::Debug.Flags`, not in `EngineConfig`.
-- 5.11 step 2 (2026-11-17), found on the way, none fixed unless said:
-  - for the user to decide: `KeepAcrossRestore` (savegame.cpp) lists what a restore takes from the running
-    game because no component holds it; step 3 settles each (keep for good, save in 5.12, or let a restored
-    game start with the new game's value). A script module that the save does not hold keeps the running
-    game's global data, as before; `RuntimeScript::ResetGlobalData` is there if it should start from its
-    compiled data;
-  - a GUI button's image offsets (`GUIButton::_imageXOff/_imageYOff`, set by the button's view animation from
-    its frame) are in no save: a restored button has the running button's (kept on purpose), which is right
-    only for a save of the same moment; the same kind of gap as the room object's frame offsets above (5.12);
-  - a camera's shader is written by the "Game State" component and read back, and `RestoreViewportsAndCameras`
-    never applies it (`cam->SetShader`): a camera loses its shader at a restore (upstream not compared);
-  - `GUITextBasedControl::GetTextOutlineColor` returns `_textColor` (`Common/gui/guitextbasedcontrol.h`);
-  - `InvItems_RegisterDynamicSpriteCallbacks` (inventory_item.cpp) registers the sprite callback under the
-    item's index instead of the item's sprite number, so after a restore an inventory window is not told that
-    an item's dynamic sprite changed (upstream not compared);
-  - `RegisterMissingManagedObjects` registers a text-window GUI that the save's pool lacks with `ccDynamicGUI`,
-    where the start uses `ccDynamicTextWindowGUI`;
-  - `ScriptShaderRegistry::RegisteredNames` is checked and erased and never inserted into, so a shader's name
-    is never made unique;
-  - a forced dispose of `ScriptDynamicSprite` leaves its sprite in the set (`unload_game` relies on the
-    cache's reset, `EndGame` frees the set); `ScriptVideoPlayer::Dispose` ignores `force`;
-  - `SpriteCache::AddSprite` on a cache with no slot returns slot 0, which is reserved (the engine's cache
-    always has the sprite file's sprite 0);
-  - `AGSDeSerializer::Unserialize` ends the engine (`quitprintf`) on an object type it does not know or a
-    negative size, while a save is read aside: an error return would let the game go on; and the plugins'
-    managed-object readers run during that read, which a plugin could notice;
-  - `feedback` is copied out of `RestoreGameState` before the validation runs, so the script's
-    `RetryWithoutComponents` never reached the caller (before step 2 as well); with every restore reading into
-    a new game the reader no longer asks for the reload either: `ScheduleGameReloadForRestore` and what hangs
-    on it cannot be reached and go in step 3; `GameState::FreeProperties` and
-    `RestoreGameStateOptions::IsGameClear` are unused;
-  - the engine's exit code is 0 after it shut down on an error (`restore_flow` judges by the file the game
-    writes); both Direct3D drivers log "Not all of the Direct3D resources have been disposed" (reference count
-    1) at the end of every run, the auto-test game's included;
-  - `restore_flow`'s fixture is rebuilt with an installed AGS 4.0 (the template) and a built editor of the
-    fork (the upgrade of the 4.0.0.29 project): `agsbuild` reads 4.0.0.34 projects only.
-- 5.11 step 3 (2026-11-18), found by the inventory or on the way, none fixed unless the step's entry says so
-  (step 2's items above on `KeepAcrossRestore` and on `feedback` are closed by it):
-  - the script data of a module that the save lacks is the running game's (the user's decision): a pointer
-    variable in it holds a handle of the pool that the restore replaced, which resolves to nothing or to
-    another object, whose count its release then lowers. Possible later: null such handles, or check them
-    against the save's pool;
-  - for 5.12, game state that no save holds: `WaitSkippedBy`/`WaitSkippedByData` (the sibling `WaitSkipType`
-    is saved), the location of `Mouse.SaveCursorUntilItLeaves` (`RestoreCursorModeTo`/`ImageTo` are saved
-    without it), `SwapPortraitLastLastCharacter`, the options 40 to 62 that a script sets (52, 53, 57, 60, 61,
-    62; 59 can follow the saved `ShowSingleDialogOption`; `OPT_GAMEFPS` is wrong after a restore either way:
-    the save holds `FramesPerSecond`, `Game.Speed` reads the option), with 55 and 58 kept from the running
-    game on purpose (`GetPreservedOptions` said so and is deleted), non-blocking videos;
-  - saved and then overwritten by the restore's room load (`load_new_room(room, nullptr)` in
-    `LoadRestoredRoom`, before step 2 as well): `Room::EnteredEdge` (-1), `Room::AnimBackgroundDelay` (the
-    script's `game.anim_background_speed` replaced by the room file's), `Play.BgAnimWait`,
-    `Play.PlayerRegionID`; `LoadRestoredRoom` protects only `GlobalScriptTimer` and `MouseBounds`;
-  - `Play.RandomSeed` is saved and restored and nothing applies it (`srand` runs at the start only);
-  - `SetGameOption(OPT_CLIPGUICONTROLS)` and `SetGameOption(OPT_GAMEFPS)` store the value and change nothing;
-  - `LoadRestoredRoom` indexes `MouseCursors` with the saved cursor id unchecked; the eleven readers of the
-    static script objects (`CCCharacter::Unserialize` and its like, `Engine/game/dynobj/cc_*.cpp`) index the
-    handle lists and the entity lists with the saved index unchecked (found by ASan through a test's save);
-  - a restore keeps the save's `NormalFont`, `SpeechFont` and alignments, so a save made under one
-    translation and restored under another has the first one's (before step 2 as well);
-  - `StandardGuiTextHeight` at the first start is computed before the configured translation's font override
-    is loaded (a restored or restarted game has the right one);
-  - a restore asked for in a leave event runs the room's leave events again inside `SuspendRunningGame`
-    (nested; since step 2);
-  - `RestoredSaveInfo.RetryWithoutComponents` never worked upstream either (the reload restored every
-    component again): a candidate for a bug report; with the second game it could be built (leave the
-    entered game, start another, read the save again without those components);
-  - plugins are not told of a restart from the definition (no event in the plugin API, C4);
-  - `SuspendRunningGame` writes the audio component for a restart, which nothing reads;
-  - `unload_game` resets the game's values one by one so that tests can start a game again in the same
-    object; at shutdown only the releases matter. `#include "script/scriptexecutor.h"` in game.cpp and
-    `game/game_def.h` in savegame_internal.h may be unused; `EnterRestoredGame` takes `pp` for its
-    description alone.
-- 5.12 step 1 (2026-11-18), found on the way, none fixed unless the step's entry says so (of the list above it
-  closed: the options that a script sets and `OPT_GAMEFPS` after a restore, the parsed words appended):
-  - a whole save holds the "Dynamic Sprites" block twice (`kSaveCmp_All` selects both of its handlers; the
-    legacy writer did the same): 19 bytes in the measured saves; by the reader's code both are read with the
-    first handler of the name (read in the code, not run with sprites);
-  - the loop counter is passed to `SavegameBlocks::WriteAll` because the game ring cannot name
-    `get_loop_counter`: it is a process value kept in a save, with no context to be a member of yet;
-  - `AddRecordType<T>` on a schema that already holds T as a part returns the part: a nested whole record of
-    the same type in that block would be written whole against a schema that describes the part (no block
-    does it; `AddRecordTypePart` asserts the other order only);
-  - `SavedFieldsEqual` compares floating-point values with `==` (0 and -0 equal though their bytes differ, a
-    NaN unequal to itself): step 2's "equal to a new game's" inherits it;
-  - no list of all the engine's field tables exists: unique names are checked for the tables the blocks use
-    (`SaveSchema.NoTwoTablesShareAName`) and for the room's;
-  - `SavegameVersion` (the legacy file's version) is an enum without a fixed underlying type that is read
-    from a file, as `SaveRevision` was; no test reads a number outside its range into it;
-  - a list of records keeps the game's length when read, so a dialog's or a view's extra saved elements are
-    read past, as the legacy reader dropped them; with `kSaveRestore_AllowMismatchExtra` (never set) the legacy
-    readers of the entity lists wrote past the game's lists, the blocks read an extra object past;
-  - the legacy data cannot be made again (the writers are deleted): `Engine/test/data/legacy_save` is what
-    guards the legacy reader from now on, with the three whole saves.
-- 5.12 step 2 (2026-11-21): the 0.25 ms that the start of the compared game adds to a save is kept for now
-  and waits for a review (the user; PLAN.md L.4, with the numbers). Found and not fixed: `SaveGameState` returns nothing, so
-  `SaveGame` reports success when a block's writer failed (`WriteAll`'s error is dropped; so it was before the
-  new format). Not looked into: the one view of 84 that differs from a new game's in the measured save.
-- 5.12 step 3 (2026-11-21). Closed by it, of the lists above: the camera's shader (5.11 step 2); the room
-  object's frame offsets after a restore (5.1a step 2); `WaitSkippedBy`, the location of
-  `Mouse.SaveCursorUntilItLeaves`, `SwapPortraitLastLastCharacter`, the four values the restore's room load
-  overwrote, `Play.RandomSeed`, the saved cursor id in `LoadRestoredRoom` (5.11 step 3). Still open from those
-  lists: the buttons' image offsets (with the GUI's records), non-blocking videos, the two `SetGameOption`
-  values that change nothing, the eleven readers of the static script objects. Found and not fixed:
-  - an 8-bit game's palette: `load_new_room` gives the `PAL_BACKGROUND` slots the room file's colours and
-    `on_background_frame_change` copies the frame's palette, so what a script changed there with `SetPalRGB` or
-    `CyclePalette` is lost at a restore. A fix would write the saved slots into the current frame's palette
-    before that call; it waits for an 8-bit fixture;
-  - a restored room object whose saved view, loop, frame or sprite a patched game no longer has: the frame
-    offset is guarded, and `GetObjectIDAtRoom` (the frame's flags), `construct_object_gfx` (draw.cpp),
-    `RoomObject::UpdateCyclingView` with `CycleViewAnim`, and `update_object_scale`'s
-    `game.SpriteInfos[room_obj.Sprite]` read past a list;
-  - `load_new_room` runs the plugins' "enter room" event during a restore's room load;
-  - a disabled object keeps its last frame offset (`update_object_scale` returns before it), which a script
-    reads through `Object.GraphicPosition` and `GraphicBoundBox`; a click handled before the frame's update
-    uses the graphic space of the update before, in size and offset;
-  - the names' check knows no rename: a script name changed by a patch refuses the saves made before it
-    (accepted by the user with the decision). A way out, if a game asks for one: a list of old names per object
-    in the game data, or a script callback that is told the two names;
-  - no test shows the entry edge and the background animation's wait across a restore;
-  - candidates for an upstream PR, the same code on `ags4` (read for the frame offset only; the others not
-    compared): a camera's shader lost at a restore, the region's event after a restore, the frame offset.
-- `Tools/test/directory_test.cpp`'s comment on the MSBuild googletest being older is out of date;
-  `FetchGoogleTest.cmake` still pins 1.8.1 for GCC older than 5, which no builder uses.
+The open items are kept in [OPEN.md](OPEN.md) since 2026-11-23, the one list of them. The items that this section held
+(moved from PLAN.md "Next up" on 2026-11-07 and grown by the tasks up to 5.12 step 3) were checked against the code
+that day: the open ones are in OPEN.md, the closed ones are recorded in their tasks' entries above ("Closed since"
+lines, with the commit or the test).
