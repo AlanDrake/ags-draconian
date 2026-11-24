@@ -2160,7 +2160,8 @@ using GUITextBoxRecords = EntityRecords<GUIObjectDef, GUIObjectState, GUIControl
 using GUIListBoxRecords = EntityRecords<GUIObjectDef, GUIObjectState, GUIControlDef, GUIControlState, GUITextStyleDef,
                                         GUITextStyleState, GUIListBoxDef, GUIListBoxState>;
 
-constexpr auto kGuiTypes =
+// Not constexpr: GCC before 12 does not compare the addresses of two different functions in a constant expression
+const auto kGuiTypes =
     DescribeEachOnce(GUIRecords::DescribeWith(), GUIButtonRecords::DescribeWith(), GUILabelRecords::DescribeWith(),
                      GUIInvWindowRecords::DescribeWith(), GUISliderRecords::DescribeWith(),
                      GUITextBoxRecords::DescribeWith(), GUIListBoxRecords::DescribeWith(&Describe<AnimatingGUIButton>));

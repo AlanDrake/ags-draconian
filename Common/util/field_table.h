@@ -796,6 +796,17 @@ template <typename E>
 struct HasFixedType<E, std::void_t<decltype(E{std::underlying_type_t<E>{}})>> : std::true_type
 {
 };
+
+// Whether a type is not an enum, or an enum with a fixed underlying type. HasFixedType is asked of enums only: GCC 8's
+// std::underlying_type of another type is an error, not a substitution failure
+template <typename V>
+constexpr bool FixedTypeIfEnum()
+{
+    if constexpr (std::is_enum_v<V>)
+        return HasFixedType<V>::value;
+    else
+        return true;
+}
 } // namespace FieldDetail
 
 // Integers, floating-point numbers, bools and enums. An enum has a fixed underlying type: every number of that type is
@@ -805,8 +816,7 @@ struct HasFixedType<E, std::void_t<decltype(E{std::underlying_type_t<E>{}})>> : 
 template <typename V>
 struct FieldValue<V, std::enable_if_t<std::is_arithmetic_v<V> || std::is_enum_v<V>>>
 {
-    static_assert(!std::is_enum_v<V> || FieldDetail::HasFixedType<V>::value,
-                  "a field's enum must have a fixed underlying type (enum E : int)");
+    static_assert(FieldDetail::FixedTypeIfEnum<V>(), "a field's enum must have a fixed underlying type (enum E : int)");
     static bool Equal(const V &a, const V &b) { return a == b; }
     static String Print(const V &value)
     {
