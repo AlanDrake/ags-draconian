@@ -37,6 +37,7 @@ template <typename T>
 struct FieldTable;
 } // namespace Common
 } // namespace AGS
+class Game;
 
 enum CharacterRuntimeFlags
 {
@@ -181,6 +182,13 @@ public:
     void UpdateEffectiveValues();
     // Recalculates the graphic space from the character position and the sprite, scaling and rotation fields
     void UpdateGraphicSpace();
+    // Computes every field that derives from the others (the Derived rows of the field table, and the graphic space):
+    // the effective offset and anchor, the zoom of the offsets, the size of the sprite of the view frame that the
+    // character shows and that frame's offsets (zeros for a frame that the game's views do not have, as for a character
+    // without a view; sprite 0's size for a sprite that the game does not have), then the graphic space. The game must
+    // be the running one: only its sprite table has the sizes of the sprite file's sprites, and the graphic space reads
+    // the frame's flip from Game::Current() (GetViewFrameFlip).
+    void UpdateDerivedValues(const Game &game);
 };
 
 // **** CHARACTER: FUNCTIONS ****
@@ -353,7 +361,6 @@ void Character_SetBlendMode(Character *ch, int blend_mode);
 //=============================================================================
 
 struct EngineServices;
-class Game;
 class MoveList;
 class Room;
 namespace AGS
@@ -454,9 +461,6 @@ void DisplaySpeech(const char *text, int char_id);
 // Moves the text-based lip-sync one step: takes the next letters of the speech text, writes the frame they
 // map to into *talkframeptr and returns the delay before the next step.
 int update_lip_sync(int talkview, int talkloop, int *talkframeptr);
-
-// Recalculate dynamic character properties, e.g. after restoring a game save
-void restore_characters();
 
 // Calculates character's bounding box in room coordinates (takes only in-room transform into account)
 // use_frame_0 optionally tells to use frame 0 of current loop instead of current frame.

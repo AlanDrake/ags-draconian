@@ -1029,6 +1029,15 @@ static void LoadRestoredRoom(EngineServices &services, Game &game, Room &room, R
         ApplyRestoredRoomChanges(game, room, r_data);
 }
 
+// Computes the fields of the restored game's characters that derive from the others (Character::UpdateDerivedValues):
+// the sprite's size, the frame's offsets, the graphic space. Called by EnterRestoredGame. No header declares it: the
+// game entities' test runs it after a restore's exchange, since entering a restored game loads its room file.
+void UpdateRestoredCharacters(Game &game)
+{
+    for (Character &ch : game.Characters)
+        ch.UpdateDerivedValues(game);
+}
+
 // Makes the restored game, which the exchange made the running one, ready to play: the plugins' data and the
 // engine's values that the save holds given, the scripts linked, the room loaded, audio started, shaders, GUIs,
 // viewports, then the script's validation (validate_restored_save) with the restored state live and the plugins'
@@ -1094,7 +1103,9 @@ static HSaveError EnterRestoredGame(const PreservedParams &pp, RestoredData &r_d
 
     adjust_fonts_for_render_mode(game.Options[OPT_ANTIALIASFONTS] != 0);
 
-    restore_characters();
+    // The characters' derived fields: here, where the restored game is the running one (its sprite table is whole) and
+    // its room is loaded
+    UpdateRestoredCharacters(game);
     restore_movelists();
     restore_overlays();
 

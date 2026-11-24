@@ -249,6 +249,37 @@ void Character::UpdateEffectiveValues()
     EffectiveAnchor = is_view_locked() ? ViewAnchor : GraphicAnchor;
 }
 
+void Character::UpdateDerivedValues(const Game &game)
+{
+    UpdateEffectiveValues();
+    OffsetZoom = (game.Options[OPT_SCALECHAROFFSETS] != 0) ? Zoom : 100;
+    // The frame's sprite number is not checked when a save is read ("Views"): one that the game does not have takes
+    // sprite 0, as the scaling does (update_object_scale)
+    const ViewFrame *frame = nullptr;
+    if (View >= 0 && static_cast<size_t>(View) < game.Views.size())
+    {
+        const ViewDef &view = game.Views[View];
+        if (Loop < view.LoopCount && Frame < view.Loops[Loop].FrameCount)
+            frame = &view.Loops[Loop].Frames[Frame];
+    }
+    if (frame)
+    {
+        const SpriteInfo &sprite = game.SpriteInfos[game.IsSpriteValid(frame->Sprite) ? frame->Sprite : 0];
+        SpriteWidth = sprite.Width;
+        SpriteHeight = sprite.Height;
+        FrameOffsetX = frame->OffsetX;
+        FrameOffsetY = frame->OffsetY;
+    }
+    else
+    {
+        SpriteWidth = 0;
+        SpriteHeight = 0;
+        FrameOffsetX = 0;
+        FrameOffsetY = 0;
+    }
+    UpdateGraphicSpace();
+}
+
 // **** CHARACTER: FUNCTIONS ****
 
 // Checks if character is currently playing idle anim, and reset it
@@ -3352,23 +3383,16 @@ void update_character_scale(Game &game, Room &room, int char_id)
         ch.Frame = 0;
     }
 
-    const ViewFrame &vf = game.Views[ch.View].Loops[ch.Loop].Frames[ch.Frame];
-    const int pic = vf.Sprite;
-    int zoom, zoom_offs, scale_width, scale_height;
+    const int pic = game.Views[ch.View].Loops[ch.Loop].Frames[ch.Frame].Sprite;
+    int zoom, scale_width, scale_height;
     update_object_scale(game, room, zoom, scale_width, scale_height, ch.X, ch.Y, pic, ch.Zoom,
                         (ch.Flags & CHF_MANUALSCALING) == 0);
-    zoom_offs = (game.Options[OPT_SCALECHAROFFSETS] != 0) ? zoom : 100;
 
-    // Save calculated properties and recalc GS
+    // Save calculated properties, then the fields derived from them and the others
     ch.Zoom = zoom;
-    ch.SpriteWidth = game.SpriteInfos[pic].Width;
-    ch.SpriteHeight = game.SpriteInfos[pic].Height;
-    ch.FrameOffsetX = vf.OffsetX;
-    ch.FrameOffsetY = vf.OffsetY;
     ch.Width = scale_width;
     ch.Height = scale_height;
-    ch.OffsetZoom = zoom_offs;
-    ch.UpdateGraphicSpace();
+    ch.UpdateDerivedValues(game);
 }
 
 int GetCharIDAtRoom(int x, int y, int hit_options)
@@ -4120,16 +4144,6 @@ int update_lip_sync(int talkview, int talkloop, int *talkframeptr)
 
     talkframeptr[0] = talkframe;
     return talkwait;
-}
-
-void restore_characters()
-{
-    Game &game = Game::Current();
-    const GameDef &game_def = game.Def();
-    for (int i = 0; i < game_def.CharacterCount; ++i)
-    {
-        game.Characters[i].OffsetZoom = (game.Options[OPT_SCALECHAROFFSETS] != 0) ? game.Characters[i].Zoom : 100;
-    }
 }
 
 Rect GetCharacterRoomBBox(int char_id, bool use_frame_0)

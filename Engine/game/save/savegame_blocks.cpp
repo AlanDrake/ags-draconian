@@ -1385,7 +1385,8 @@ bool HasViewFrame(const Game &game, int view, int loop, int frame)
 // to its normal view at the starting loop, without an animation; a character it follows or an item it holds active
 // that the game lacks are none ("Views", read after this block, changes no view's loops or frames). Then the fields
 // derived from the view lock computed again, and no more inventory than the engine keeps, which no row says. A character that the save does not hold has both from the start (StartGameValues:
-// UpdateEffectiveValues, and the inventory list of FillInventoryLists, which stops at MAX_CHAR_INVENTORY).
+// UpdateEffectiveValues, and the inventory list of FillInventoryLists, which stops at MAX_CHAR_INVENTORY). The other
+// derived fields follow once the game is the running one (Character::UpdateDerivedValues, from EnterRestoredGame).
 void FinishRestoredCharacter(const Game &game, Character &ch, size_t index)
 {
     const CharacterDef &def = game.Def().Characters[index];

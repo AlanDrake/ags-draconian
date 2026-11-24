@@ -213,6 +213,9 @@ void RegisterAudioObjects(Game &game);
 // walk-behinds) of the game with the managed pool and keeps their handles in its Handles. Part of StartGameEntities;
 // no header declares it.
 void RegisterRoomEntities(Game &game);
+// savegame.cpp: computes the derived fields of the restored game's characters, as EnterRestoredGame does once the
+// restored game is the running one; no header declares it.
+void UpdateRestoredCharacters(Game &game);
 } // namespace Engine
 } // namespace AGS
 
@@ -4485,6 +4488,126 @@ TEST_F(GameEntities, ComponentsNotRestoredKeepTheRunningGamesState)
     EXPECT_EQ(62, game.MouseCursors[kLookCursor].Sprite);
     EXPECT_EQ(6, game.Views[kFramedView].Loops[1].Frames[1].Delay);
     EXPECT_EQ(DFLG_ON, game.Dialogs[1].Options[1].Flags);
+}
+
+// The Derived rows of T's table, and of the bases named (Bases), in which the object has the value of fresh: a line each
+template <typename T, typename... Bases>
+std::string DerivedRowsAsIn(const T &object, const T &fresh)
+{
+    std::string lines;
+    for (const FieldRow<T> &row : T::Fields())
+    {
+        if (row.Role == FieldRole::Derived && row.Ops && row.Ops->Equal(row.Address(object), row.Address(fresh)))
+            lines += std::string(row.Name) + ": " + row.Ops->Print(row.Address(object)).GetCStr() + "\n";
+    }
+    ((lines += DerivedRowsAsIn<Bases>(static_cast<const Bases &>(object), static_cast<const Bases &>(fresh))), ...);
+    return lines;
+}
+
+// A restore computes the derived fields of every character again (UpdateRestoredCharacters, from EnterRestoredGame,
+// which a test cannot run: it loads the room file). Two characters in the displayed room get theirs from the update
+// (update_character_scale; manual scaling, so that no room's scaling is read): one with a locked view with an offset and
+// an anchor, a flipped frame of a sprite of its own size, a zoom above 100 with OPT_SCALECHAROFFSETS, a Z and a
+// rotation; the other unlocked with a graphic offset, another frame and a zoom below 100. Every derived row of both
+// differs from a new character's, and so does the graphic space. The save is read into a new game, whose characters
+// have a new game's derived fields, and exchanged in (RestoreIntoTheRunningGame); the restore then gives both the saved
+// game's derived fields and graphic space. A character outside the displayed room, which no update reached, gets the
+// size of its frame's sprite and the frame's offsets; once it has no view (View -1), zeros.
+TEST_F(GameEntities, RestoreComputesTheCharactersDerivedFieldsAgain)
+{
+    Game &game = Game::Current();
+    StartWithSpriteFile();
+    StartForRestore();
+    Room &room = Room::Current();
+    ASSERT_EQ(kFileSpriteSize, game.SpriteInfos[2].Width);
+    ASSERT_EQ(kCursorSpriteHeight, game.SpriteInfos[kCursorSprite].Height);
+    // the frames that the characters show, with sprites that the game has (MakeViews gives sprites past its table);
+    // frame 1 of loop 1 is flipped (FrameFlags)
+    game.Views[kFramedView].Loops[1].Frames[1].Sprite = kCursorSprite;
+    game.Views[kFramedView].Loops[0].Frames[1].Sprite = 2;
+    game.Views[kFramedView].Loops[1].Frames[0].Sprite = 3;
+    game.Options[OPT_SCALECHAROFFSETS] = 1;
+    const int displayed_room = 5;
+    game.DisplayedRoom = displayed_room;
+    const int locked = 0, unlocked = 1, outside = 2;
+    for (int i : {locked, unlocked})
+    {
+        Character &ch = game.Characters[i];
+        ch.Room = displayed_room;
+        ch.set_enabled(true);
+        ch.Flags |= CHF_MANUALSCALING;
+        ch.X = 40 + i;
+        ch.Y = 60 + i;
+    }
+    game.Characters[locked].SetLockedView(kFramedView, 1, 1, Pointf(0.25f, 0.75f), Point(5, -6));
+    game.Characters[locked].Zoom = 150;
+    game.Characters[locked].Z = 7;
+    game.Characters[locked].Rotation = 30.f;
+    game.Characters[unlocked].View = kFramedView;
+    game.Characters[unlocked].Loop = 0;
+    game.Characters[unlocked].Frame = 1;
+    game.Characters[unlocked].GraphicOffset = Point(-3, 4);
+    game.Characters[unlocked].Zoom = 50;
+    game.Characters[outside].Room = displayed_room + 1;
+    game.Characters[outside].View = kFramedView;
+    game.Characters[outside].Loop = 1;
+    game.Characters[outside].Frame = 0;
+    for (int i : {locked, unlocked})
+        update_character_scale(game, room, i);
+    const Character fresh{};
+    for (int i : {locked, unlocked})
+    {
+        SCOPED_TRACE(testing::Message() << "character " << i);
+        const Character &ch = game.Characters[i];
+        // a Derived row added later that the fixture leaves at its initializer fails here, by name
+        EXPECT_EQ("",
+                  (DerivedRowsAsIn<CharacterState, GraphicState, ViewAnimState, MoveState, FrameSoundState>(ch, fresh)))
+            << "derived rows with a new character's value";
+        EXPECT_FALSE(fresh.GetGraphicSpace().AABB() == ch.GetGraphicSpace().AABB());
+    }
+    const std::vector<Character> in_room = {game.Characters[locked], game.Characters[unlocked]};
+
+    const SaveCmpSelection cmp =
+        static_cast<SaveCmpSelection>(kSaveCmp_GameState | kSaveCmp_Characters | kSaveCmp_Views);
+    std::vector<uint8_t> saved;
+    std::string error;
+    ASSERT_TRUE(Save(cmp, saved, error)) << error;
+    HSaveError err = RestoreIntoTheRunningGame(saved, cmp);
+    ASSERT_TRUE(err) << err->FullMessage().GetCStr();
+    // the read and the exchange leave the new game's values
+    EXPECT_EQ(0, game.Characters[locked].SpriteWidth);
+    UpdateRestoredCharacters(game);
+    const std::vector<Character> restored = {game.Characters[locked], game.Characters[unlocked]};
+    std::string diff;
+    DiffElements<CharacterDef>("character", in_room, restored, true, diff);
+    DiffElements<CharacterState>("character", in_room, restored, true, diff);
+    EXPECT_EQ("", diff);
+    for (size_t i = 0; i < in_room.size(); ++i)
+    {
+        SCOPED_TRACE(testing::Message() << "character " << i);
+        const GraphicSpace &was = in_room[i].GetGraphicSpace();
+        const GraphicSpace &space = restored[i].GetGraphicSpace();
+        EXPECT_TRUE(was.AABB() == space.AABB());
+        EXPECT_TRUE(was.WorldToLocal(in_room[i].X, in_room[i].Y) == space.WorldToLocal(in_room[i].X, in_room[i].Y));
+    }
+    // outside the displayed room: the size of the frame's sprite (3) and the frame's offsets (frame 2 of MakeViews)
+    const Character &away = game.Characters[outside];
+    EXPECT_EQ(kFileSpriteSize, away.SpriteWidth);
+    EXPECT_EQ(kFileSpriteSize, away.SpriteHeight);
+    EXPECT_EQ(FrameXOffset(2), away.FrameOffsetX);
+    EXPECT_EQ(FrameYOffset(2), away.FrameOffsetY);
+
+    // without a view: no frame, so no sprite size and no frame offsets
+    game.Characters[outside].View = -1;
+    ASSERT_TRUE(Save(cmp, saved, error)) << error;
+    err = RestoreIntoTheRunningGame(saved, cmp);
+    ASSERT_TRUE(err) << err->FullMessage().GetCStr();
+    UpdateRestoredCharacters(game);
+    ASSERT_EQ(-1, away.View);
+    EXPECT_EQ(0, away.SpriteWidth);
+    EXPECT_EQ(0, away.SpriteHeight);
+    EXPECT_EQ(0, away.FrameOffsetX);
+    EXPECT_EQ(0, away.FrameOffsetY);
 }
 
 // The "Plugin Data" block is kept as bytes while a save is read into the new game: no plugin is
