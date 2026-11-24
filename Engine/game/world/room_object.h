@@ -41,6 +41,8 @@ struct RoomObjectState : public GraphicState, public ViewAnimState, public MoveS
     // The custom properties' values that the script set during play (Object.SetProperty); the room file's are the
     // definition's Properties
     AGS::Common::StringIMap PropertyOverrides;
+    // the graphic space of the sprite; RoomObject::UpdateGraphicSpace computes it from the other fields
+    AGS::Common::GraphicSpace Space;
 
     // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
     static AGS::Common::FieldTable<RoomObjectState> Fields();
@@ -58,7 +60,8 @@ public:
     explicit RoomObject(const AGS::Common::RoomObjectDef &def) : RoomObjectDef(def) {}
 
     // The rows of both parts (util/field_table.h): a list of objects is compared and stored element by element. The
-    // graphic space is not a row: it is computed from the other fields (UpdateGraphicSpace).
+    // graphic space is an opaque row of the state: listed, neither compared nor saved, computed from the other fields
+    // (UpdateGraphicSpace).
     static AGS::Common::FieldTable<RoomObject> Fields();
 
     // Takes again from the definition what a room state does not keep between visits, and so what a save does not
@@ -90,7 +93,7 @@ public:
         Anim = ViewAnimateParams(repeat, dir, delay, anim_volume);
     }
 
-    inline const AGS::Common::GraphicSpace &GetGraphicSpace() const { return _graphicSpace; }
+    inline const AGS::Common::GraphicSpace &GetGraphicSpace() const { return Space; }
     void UpdateGraphicSpace();
 
     void UpdateCyclingView(Game &game, int ref_id);
@@ -102,7 +105,4 @@ public:
     void CheckViewFrame();
     // Run the arbitrary frame's event if one is associated and character has a handler
     bool RunFrameEvent(int view, int loop, int frame);
-
-private:
-    AGS::Common::GraphicSpace _graphicSpace;
 };

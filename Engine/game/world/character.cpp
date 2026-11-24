@@ -93,7 +93,7 @@ void Character::UpdateGraphicSpace()
     // of floats (otherwise value precision will be lost in integer division).
     // * OR we might require ADDITIONAL parameter into GS, which is an offset applied UNSCALED.
     const GraphicFlip flip = GetViewFrameFlip(View, Loop, Frame);
-    _graphicSpace = GraphicSpace(
+    Space = GraphicSpace(
         X, Y, EffectiveAnchor,           // origin
         Size(SpriteWidth, SpriteHeight), // source sprite size
         Size(Width, Height),             // destination size (scaled)
@@ -231,6 +231,8 @@ constexpr FieldRow<CharacterState> kCharacterStateFields[] = {
     Field<&CharacterState::Turns>("Turns"),
     Field<&CharacterState::PropertyOverrides>("PropertyOverrides"),
     Field<&CharacterState::OffsetZoom>("OffsetZoom", FieldRole::Derived),
+    // computed by UpdateGraphicSpace; a GraphicSpace has no value operations yet, so an opaque row
+    OpaqueField<&CharacterState::Space>("Space"),
 };
 static_assert(FieldsCoverStruct(kCharacterStateFields), "CharacterState: a field has no row in kCharacterStateFields");
 

@@ -39,8 +39,8 @@ using namespace AGS::Common;
 namespace
 {
 
-// The roles of RoomObject's play state (the definition's part has its rows in room_def.cpp). RoomObject::_graphicSpace
-// is data the live class declares, not a row here: it moves into the state with the character's (PLAN.md 5.9 step 2).
+// The roles of RoomObject's play state (the definition's part has its rows in room_def.cpp). The graphic space is an
+// opaque row: UpdateGraphicSpace computes it, it is not compared and not saved.
 constexpr FieldRow<RoomObjectState> kRoomObjectStateFields[] = {
     // the parts a character has too (entity_state.h; their tables are in object.cpp)
     BaseFields<RoomObjectState, GraphicState>("Graphic"),
@@ -53,12 +53,12 @@ constexpr FieldRow<RoomObjectState> kRoomObjectStateFields[] = {
     Field<&RoomObjectState::FrameOffsetY>("FrameOffsetY", FieldRole::Derived),
     Field<&RoomObjectState::View>("View"),
     Field<&RoomObjectState::PropertyOverrides>("PropertyOverrides"),
+    OpaqueField<&RoomObjectState::Space>("Space"),
 };
 static_assert(FieldsCoverStruct(kRoomObjectStateFields),
               "RoomObjectState: a field has no row in kRoomObjectStateFields");
 
-// The live object's own table: its two parts. No FieldsCoverStruct: the class is no aggregate, and declares no state of
-// its own (the graphic space is computed)
+// The live object's own table: its two parts. No FieldsCoverStruct: the class is no aggregate, and declares no data
 constexpr FieldRow<RoomObject> kRoomObjectFields[] = {
     BaseFields<RoomObject, RoomObjectDef>("Def"),
     BaseFields<RoomObject, RoomObjectState>("State"),
@@ -197,7 +197,7 @@ bool RoomObject::RunFrameEvent(int view, int loop, int frame)
 void RoomObject::UpdateGraphicSpace()
 {
     const GraphicFlip flip = (View != RoomObject::NoView) ? GetViewFrameFlip(View, Loop, Frame, Sprite) : kFlip_None;
-    _graphicSpace =
+    Space =
         GraphicSpace(X, Y, GraphicAnchor,             // origin
                      Size(SpriteWidth, SpriteHeight), // source sprite size
                      Size(Width, Height),             // destination size (scaled)

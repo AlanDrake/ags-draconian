@@ -99,6 +99,8 @@ struct CharacterState : public GraphicState, public ViewAnimState, public MoveSt
     //
     // zoom factor of sprite offsets: the character's zoom if OPT_SCALECHAROFFSETS is set, otherwise 100
     int OffsetZoom = 100;
+    // the graphic space of the sprite; Character::UpdateGraphicSpace computes it from the other fields
+    AGS::Common::GraphicSpace Space;
 
     // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
     static AGS::Common::FieldTable<CharacterState> Fields();
@@ -173,15 +175,12 @@ public:
     void SetFollowing(int follow_who, int distance = 0, int eagerness = 0, bool sort_behind = false);
 
     // Gets the character's graphic space, as of the last UpdateGraphicSpace
-    inline const AGS::Common::GraphicSpace &GetGraphicSpace() const { return _graphicSpace; }
+    inline const AGS::Common::GraphicSpace &GetGraphicSpace() const { return Space; }
 
     // Recalculates the effective offset and anchor: the locked view's if the view is locked, else the sprite's
     void UpdateEffectiveValues();
     // Recalculates the graphic space from the character position and the sprite, scaling and rotation fields
     void UpdateGraphicSpace();
-
-private:
-    AGS::Common::GraphicSpace _graphicSpace;
 };
 
 // **** CHARACTER: FUNCTIONS ****
