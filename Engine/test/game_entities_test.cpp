@@ -105,6 +105,7 @@
 #include "game/audio_clip_type_def.h"
 #include "game/customproperties.h"
 #include "game/dialog/dialog.h"
+#include "game/dialog/lipsync.h"
 #include "game/dialog_def.h"
 #include "game/dynobj/cc_audio_clip.h"
 #include "game/dynobj/cc_region.h"
@@ -309,6 +310,22 @@ std::vector<int> GuiFieldValues(G &game, int g)
             game.GuiListBoxes[g].GetSelectedBgColor(),
             game.GuiSliders[g].GetMaxValue(),
             game.GuiTextBoxes[g].GetTextColor()};
+}
+
+// Sets the fields of GuiField in GUI g of the current game and its controls to GuiValue(g, field, base), through the
+// script functions, on the elements that the script reaches: the GUI by its index, each control by its address in the
+// live list
+void SetGuiValues(int g, int base)
+{
+    Game &game = Game::Current();
+    ScriptGUI gui = GuiObject(g);
+    GUI_SetX(&gui, GuiValue(g, kGuiX, base));
+    Button_SetTextColor(&game.GuiButtons[g], GuiValue(g, kButtonTextColor, base));
+    Label_SetTextColor(&game.GuiLabels[g], GuiValue(g, kLabelTextColor, base));
+    InvWindow_SetItemWidth(&game.GuiInvWindows[g], GuiValue(g, kInvWindowItemWidth, base));
+    ListBox_SetSelectedBackColor(&game.GuiListBoxes[g], GuiValue(g, kListBoxSelectedBgColor, base));
+    Slider_SetMax(&game.GuiSliders[g], GuiValue(g, kSliderMax, base));
+    TextBox_SetTextColor(&game.GuiTextBoxes[g], GuiValue(g, kTextBoxTextColor, base));
 }
 
 // The text a script function returned (nullptr as an empty text)
@@ -627,21 +644,6 @@ protected:
             def.DefaultPalette[i].g = static_cast<unsigned char>(i < 16 ? 20 : (background ? 50 : 2));
             def.DefaultPalette[i].b = static_cast<unsigned char>(i < 16 ? 30 : (background ? 60 : 3));
         }
-    }
-
-    // Sets the fields of GuiField in GUI g and its controls to GuiValue(g, field, base), through the script functions,
-    // on the elements that the script reaches: the GUI by its index, each control by its address in the live list
-    static void SetGuiValues(int g, int base)
-    {
-        Game &game = Game::Current();
-        ScriptGUI gui = GuiObject(g);
-        GUI_SetX(&gui, GuiValue(g, kGuiX, base));
-        Button_SetTextColor(&game.GuiButtons[g], GuiValue(g, kButtonTextColor, base));
-        Label_SetTextColor(&game.GuiLabels[g], GuiValue(g, kLabelTextColor, base));
-        InvWindow_SetItemWidth(&game.GuiInvWindows[g], GuiValue(g, kInvWindowItemWidth, base));
-        ListBox_SetSelectedBackColor(&game.GuiListBoxes[g], GuiValue(g, kListBoxSelectedBgColor, base));
-        Slider_SetMax(&game.GuiSliders[g], GuiValue(g, kSliderMax, base));
-        TextBox_SetTextColor(&game.GuiTextBoxes[g], GuiValue(g, kTextBoxTextColor, base));
     }
 
     // GUI g and its controls, as the script functions give them, have the values that SetGuiValues(g, base) sets
@@ -3513,10 +3515,12 @@ namespace
 {
 
 // Everything a game holds that ExchangeContents exchanges, one line each, its script data image apart: its fields by
-// their tables (FieldLines, the derived ones included), its values that have no table (GameValueLines), the values of
-// the state structs, the lists of handles, its room (by address, and the values RoomStartLines prints), its room
-// states (by address), its overlays, move lists, button animations, script shaders' numbers, videos, its dynamic
-// sprites (by bitmap address, with their infos), the drawing surfaces' handles, its sprite table, its viewports
+// their tables (FieldLines, the derived ones included), its values that have no table (GameValueLines, with the GUIs'
+// and their controls'), the values of the state structs, the lists of handles, its room (by address, and the values
+// RoomStartLines prints), its room states (by address), its overlays and their animations, move lists, button
+// animations, script shaders' numbers, videos (by id), its dynamic sprites (by bitmap address), the drawing surfaces'
+// handles, its sprite table but the sprite file's sprites (the cache's own, IsAssetSprite), its viewports.
+// A member of Game that ExchangeContents exchanges has a line here and a change in ChangeEveryGroup (PLAN.md 5.14).
 std::string ContentLines(Game &game)
 {
     std::ostringstream text;
@@ -3562,7 +3566,8 @@ std::string ContentLines(Game &game)
     text << "Cursor: " << game.Cursor.Mode << "," << game.Cursor.Look << "\n";
     text << "BuiltinDialogs: " << game.BuiltinDialogs.Font << "\n";
     text << "Events: " << game.Events.Queue.size() << "," << game.Events.InLeavesScreen << "\n";
-    text << "LipSync: " << game.LipSync.CurLine << "," << game.LipSync.LoopsPerCharacter << "\n";
+    text << "LipSync: " << game.LipSync.CurLine << "," << game.LipSync.LoopsPerCharacter << ","
+         << game.LipSync.CurLinePhoneme << "\n";
     text << "MainColTable: " << static_cast<int>(game.MainColTable.data[1][2]) << "\n";
     auto list = [&text](const char *name, const std::vector<int> &handles)
     {
@@ -3599,10 +3604,25 @@ std::string ContentLines(Game &game)
             text << "overlay " << id << ": sprite " << over.GetSpriteNum() << " at " << over.GetX() << "\n";
         }
     }
-    text << "MoveLists: " << game.MoveLists.Lists.size() << "\n";
+    for (const AnimatedOverlay &animation : game.Overlays.Animations)
+        text << "overlay animation: of overlay " << animation.GetOverID() << "\n";
+    text << "AnimationOfOverlay:";
+    for (size_t animation : game.Overlays.AnimationOfOverlay)
+        text << " " << (animation == SIZE_MAX ? -1 : static_cast<int>(animation));
+    text << "\nFreeAnimationIDs: " << game.Overlays.FreeAnimationIDs.size();
+    if (!game.Overlays.FreeAnimationIDs.empty())
+        text << ", first " << game.Overlays.FreeAnimationIDs.front();
+    text << "\nMoveLists: " << game.MoveLists.Lists.size() << "\n";
     text << "ButtonAnimations: " << game.ButtonAnimations.size() << "\n";
     text << "ShaderRegistry: " << game.ShaderRegistry.NextShaderIndex << "\n";
-    text << "Videos: " << game.Videos.Controls.size() << "\n";
+    std::vector<int> videos;
+    for (const auto &video : game.Videos.Controls)
+        videos.push_back(video.first);
+    std::sort(videos.begin(), videos.end());
+    text << "Videos:";
+    for (int id : videos)
+        text << " " << id;
+    text << "\n";
     std::vector<std::pair<sprkey_t, Bitmap *>> sprites;
     game.DynamicSprites.ForEachSlot([&sprites](sprkey_t slot, Bitmap *bitmap) { sprites.emplace_back(slot, bitmap); });
     std::sort(sprites.begin(), sprites.end());
@@ -3611,8 +3631,12 @@ std::string ContentLines(Game &game)
     for (const auto &surface : game.DynamicSpriteSurfaces)
         text << "surface of " << surface.first << ": " << surface.second << "\n";
     text << "DynamicSurfaces[0]: " << game.DynamicSurfaces[0].get() << "\n";
+    const SpriteCache &cache = EngineServices::Current().Sprites;
     for (size_t i = 0; i < game.SpriteInfos.size(); ++i)
     {
+        // the sprite file's sprites' infos are the cache's, which writes them into the table attached to it
+        if (cache.IsAssetSprite(static_cast<sprkey_t>(i)))
+            continue;
         const SpriteInfo &info = game.SpriteInfos[i];
         text << "sprite info " << i << ": " << info.Width << "x" << info.Height << "x" << info.ColorDepth << " "
              << info.Flags << "\n";
@@ -3623,11 +3647,14 @@ std::string ContentLines(Game &game)
     return text.str();
 }
 
-// Changes every group of what ExchangeContents exchanges in the game, which must be the current one, by n (1 and 2
-// give two different games): the fields of the tables (AlterFields n times), the values without one, the state
-// structs, the handles of the joysticks, the room and a room state, an overlay with its own dynamic sprite and a
-// dynamic sprite with a drawing surface's handle (the pixels of the colour n), the move lists, the button animations,
-// the shaders' numbers, the viewports
+// Changes every member that ExchangeContents exchanges in the game, which must be the current one, by n (1 and 2
+// give two different games): the fields of the tables (AlterFields n times), the GUIs and their controls, the values
+// without a table, the state structs, the handles of the joysticks and the touch pointers, the room and a room state,
+// n overlays with their own dynamic sprites and an animation each (the last one's removed again, which leaves a free
+// record), n dynamic sprites, the first with a drawing surface's handle (the pixels of the colour n), the move lists,
+// the button animations, the shaders' numbers, the viewports. Two games so changed hold their dynamic sprites in
+// different slots. Not changed here: the videos (a test gives the game a slot without a control, which a game that is
+// ended may not have: making a control opens the video core).
 void ChangeEveryGroup(Game &game, int n)
 {
     ASSERT_EQ(&game, &Game::Current());
@@ -3648,9 +3675,12 @@ void ChangeEveryGroup(Game &game, int n)
         AlterFields(game.Views[kFramedView], FieldRole::Saved);
         for (AudioClipType &type : game.AudioClipTypes)
             AlterFields(type, FieldRole::Saved);
+        // a clip's play state is its property overrides, which the clips' block saves by itself (a transient row)
         for (AudioClip &clip : game.AudioClips)
-            AlterFields<AudioClipState>(clip, FieldRole::Saved);
+            AlterFields<AudioClipState>(clip, FieldRole::Transient);
     }
+    for (int g = 0; g < static_cast<int>(game.Guis.size()); ++g)
+        SetGuiValues(g, 100 * n);
     game.Options[OPT_DIALOGGAP] = 10 * n;
     game.Palette[5].g = static_cast<unsigned char>(n);
     game.MainColTable.data[1][2] = static_cast<unsigned char>(n);
@@ -3675,7 +3705,10 @@ void ChangeEveryGroup(Game &game, int n)
     game.Events.InLeavesScreen = n;
     game.Events.Queue.resize(static_cast<size_t>(n));
     game.LipSync.CurLine = n;
+    game.LipSync.LoopsPerCharacter = n;
+    game.LipSync.CurLinePhoneme = n;
     game.Handles.Joysticks.push_back(100 * n);
+    game.Handles.TouchPointers.push_back(200 * n);
     game.DynamicSurfaces[0] = std::make_unique<Bitmap>(n, n, 32);
     game.GetRoom().BgFrame = n;
     game.GetRoom().WalkableAreasOn[n] = 0;
@@ -3687,22 +3720,36 @@ void ChangeEveryGroup(Game &game, int n)
     }
     game.ShaderRegistry.NextShaderIndex += static_cast<uint32_t>(n);
     game.Viewports.SetUIViewport(RectWH(0, 0, 100 + n, 100));
-    auto pixels = std::make_unique<Bitmap>(8 + n, 8 + n, 32);
-    pixels->Clear(0xFF000000 | static_cast<color_t>(n));
-    const int slot = add_dynamic_sprite(std::move(pixels));
-    ASSERT_GT(slot, 0);
-    game.DynamicSpriteSurfaces.insert(std::make_pair(slot, 1000 * n));
-    add_screen_overlay(false, n, n, OVER_CUSTOM, std::make_unique<Bitmap>(4, 4, 32));
+    for (int i = 0; i < n; ++i)
+    {
+        auto pixels = std::make_unique<Bitmap>(8 + n, 8 + n, 32);
+        pixels->Clear(0xFF000000 | static_cast<color_t>(n));
+        const int slot = add_dynamic_sprite(std::move(pixels));
+        ASSERT_GT(slot, 0);
+        if (i == 0)
+            game.DynamicSpriteSurfaces.insert(std::make_pair(slot, 1000 * n));
+        const int over_id =
+            static_cast<int>(add_screen_overlay(false, n, n, OVER_CUSTOM, std::make_unique<Bitmap>(4, 4, 32)));
+        AddAnimatedOverlay(AnimatedOverlay(over_id, 0u));
+        if (i == n - 1)
+            RemoveAnimatedOverlay(over_id);
+    }
+    // last: nothing above may take the game for one that has a room on screen
+    game.DisplayedRoom = n;
 }
 
 } // namespace
 
-// ExchangeContents gives each of two games started from one definition what the other held, in every group of its
-// members, and a second exchange gives each its own again. The current game's pool then holds the objects that came to
-// it at its own addresses, with the handles that the other game's pool had given them; its player character, its GUIs'
-// controls and its room are its own; the sprite cache reads the dynamic sprites that came to it, the sprite file's
-// sprites keep their infos; the addresses that the engine exports (the handles' lists, the game state, the palette)
-// and the elements' addresses do not move.
+// ExchangeContents gives each of two games started from one definition what the other held, in every member that it
+// exchanges, and a second exchange gives each its own again. The current game's pool then holds the objects that came
+// to it at its own addresses, with the handles that the other game's pool had given them; its player character, its
+// GUIs' controls and its room are its own; the sprite cache reads the dynamic sprites that came to it and no longer
+// those that left, the sprite file's sprites keep the infos that the cache gave them; the addresses that the engine
+// exports (the handles' lists, the game state, the palette) and the elements' addresses do not move; the voice pack's
+// lip-sync lines and the script objects "system" and "mouse" stay.
+// This is the guard of Game::ExchangeContents (PLAN.md 5.14): every statement of it that exchanges, rebinds or fixes
+// up something, taken out, fails this test or ExchangeMovesTheScriptsGlobalData. A member added to Game is changed in
+// ChangeEveryGroup and printed in ContentLines, or expected to stay, here.
 TEST_F(GameEntities, ExchangedGamesHoldEachOthersContents)
 {
     EngineServices &services = EngineServices::Current();
@@ -3723,6 +3770,17 @@ TEST_F(GameEntities, ExchangedGamesHoldEachOthersContents)
         CurrentGameScope scope(second);
         ChangeEveryGroup(second, 2);
     }
+    // a video's slot in each, without a control (making one opens the video core); taken away before the games end
+    first.Videos.Controls.emplace(1, nullptr);
+    second.Videos.Controls.emplace(2, nullptr);
+    // the cache writes a sprite file's sprite's info into the table attached to it, the first game's here: the other
+    // table is stale for a sprite loaded since
+    second.SpriteInfos[kKeepDepthSprite].Width = 0;
+    // what is not the play-through's and stays: the voice pack's lip-sync lines, the script's "system" and "mouse"
+    first.LipSync.Lines.resize(3);
+    first.LipSync.NumLines = 3;
+    first.ScSystem.width = 320;
+    first.ScMouse.x = 7;
     const std::string first_contents = ContentLines(first);
     const std::string second_contents = ContentLines(second);
     ASSERT_NE(first_contents, second_contents);
@@ -3736,6 +3794,13 @@ TEST_F(GameEntities, ExchangedGamesHoldEachOthersContents)
     second.DynamicSprites.ForEachSlot([&second_sprites](sprkey_t slot, Bitmap *bitmap)
                                       { second_sprites.emplace_back(slot, bitmap); });
     ASSERT_FALSE(second_sprites.empty());
+    std::vector<sprkey_t> second_only_slots;
+    for (const auto &sprite : second_sprites)
+    {
+        if (!first.DynamicSprites.Has(sprite.first))
+            second_only_slots.push_back(sprite.first);
+    }
+    ASSERT_FALSE(second_only_slots.empty());
     const int *exported_handles = first.Handles.Characters.data();
     const int *exported_handle = &first.Handles.Characters[1];
     const int *exported_control = &first.Handles.GuiControls[1][0];
@@ -3746,9 +3811,12 @@ TEST_F(GameEntities, ExchangedGamesHoldEachOthersContents)
     const AudioClip *clip = &first.AudioClips[2];
 
     first.ExchangeContents(second);
-    EXPECT_EQ(second_contents, ContentLines(first));
-    EXPECT_EQ(first_contents, ContentLines(second));
+    EXPECT_EQ("", DiffLines(second_contents, ContentLines(first)));
+    EXPECT_EQ("", DiffLines(first_contents, ContentLines(second)));
     EXPECT_EQ(&first, &Game::Current());
+    // the rooms, before anything else makes a game current, which sets Room::Current()
+    EXPECT_EQ(second_room, &first.GetRoom());
+    EXPECT_EQ(&first.GetRoom(), &Room::Current());
     EXPECT_EQ(exported_handles, first.Handles.Characters.data());
     EXPECT_EQ(exported_handle, &first.Handles.Characters[1]);
     EXPECT_EQ(exported_control, &first.Handles.GuiControls[1][0]);
@@ -3777,14 +3845,12 @@ TEST_F(GameEntities, ExchangedGamesHoldEachOthersContents)
         CurrentGameScope scope(second);
         ExpectHandlesResolveInGame(second);
     }
-    // the pointers into the game, the room
+    // the pointers into the game
     EXPECT_EQ(&first.Characters[2], first.PlayerChar);
     EXPECT_EQ(&first.Characters[2], first.Speech.FaceTalkChar);
     EXPECT_EQ(&second.Characters[1], second.Speech.FaceTalkChar);
     for (int g = 0; g < kGuiCount; ++g)
         ExpectGuiLinkedToTheLiveControls(g);
-    EXPECT_EQ(second_room, &first.GetRoom());
-    EXPECT_EQ(&first.GetRoom(), &Room::Current());
     // the sprites
     EXPECT_EQ(&first.SpriteInfos, services.Sprites.GetSpriteInfos());
     for (const auto &sprite : second_sprites)
@@ -3794,13 +3860,27 @@ TEST_F(GameEntities, ExchangedGamesHoldEachOthersContents)
     }
     EXPECT_EQ(kFileSpriteSize, first.SpriteInfos[kKeepDepthSprite].Width);
     EXPECT_TRUE(services.Sprites.IsAssetSprite(kKeepDepthSprite));
+    // what stays
+    EXPECT_EQ(3u, first.LipSync.Lines.size());
+    EXPECT_EQ(3, first.LipSync.NumLines);
+    EXPECT_TRUE(second.LipSync.Lines.empty());
+    EXPECT_EQ(320, first.ScSystem.width);
+    EXPECT_EQ(0, second.ScSystem.width);
+    EXPECT_EQ(7, first.ScMouse.x);
 
     first.ExchangeContents(second);
-    EXPECT_EQ(first_contents, ContentLines(first));
-    EXPECT_EQ(second_contents, ContentLines(second));
+    EXPECT_EQ("", DiffLines(first_contents, ContentLines(first)));
+    EXPECT_EQ("", DiffLines(second_contents, ContentLines(second)));
+    EXPECT_EQ(&first.GetRoom(), &Room::Current());
     ExpectHandlesResolveInGame(first);
     for (int g = 0; g < kGuiCount; ++g)
         ExpectGuiLinkedToTheLiveControls(g);
+    // the cache has given up the slots of the dynamic sprites that went back to the second game
+    for (sprkey_t slot : second_only_slots)
+        EXPECT_FALSE(services.Sprites.DoesSpriteExist(slot)) << "sprite " << slot;
+    EXPECT_EQ(kFileSpriteSize, first.SpriteInfos[kKeepDepthSprite].Width);
+    first.Videos.Controls.clear();
+    second.Videos.Controls.clear();
     EndGame(second);
 }
 
