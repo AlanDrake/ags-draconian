@@ -370,9 +370,25 @@ static_assert(FieldsCoverStruct(kCharacterDefFields), "CharacterDef: a field has
   built or loaded from it (a room's entity at every load of the room, a game's entity at the start of the game), and a
   save does not hold it (a region's light and tint, a walkable area's scaling, the script names). `Derived`: computed
   from other fields, a restore computes it again (a character's `EffectiveOffset`, `EffectiveAnchor`, `SpriteWidth`,
-  `SpriteHeight`, `FrameOffsetX/Y`, `OffsetZoom`). `Transient`: what the running game is doing now; a save does not
-  hold it, and a new game and a restored one have the member's initializer or what the start gives. `Opaque`: not a
-  value that can be compared or stored, listed so that the table is whole (the two event tables for now).
+  `SpriteHeight`, `FrameOffsetX/Y`, `OffsetZoom`: `Character::UpdateDerivedValues`, below). `Transient`: what the
+  running game is doing now; a save does not hold it, and a new game and a restored one have the member's initializer
+  or what the start gives. `Opaque`: not a value that can be compared or stored, listed so that the table is whole (the
+  graphic space of a character, a room object and a GUI object: `Space`, two matrices and a box without a comparison).
+- **The event tables are values** (`Interactions`, `Events` of a character, an inventory item, a room's hotspots,
+  objects and regions, a GUI object): `FromDefinition` rows, compared and altered as the script module and the
+  handlers' function names in order (one `FieldValue` for every type derived from `ScriptEventsBase`,
+  `Common/game/script_event_fields.h`, which a table with such a row includes). A handler's `Enabled` and `Checked`
+  are no part of the value: they are the engine's cache of whether the script has the function, filled as handlers are
+  looked up during play.
+- **One function computes a character's derived fields:** `Character::UpdateDerivedValues(const Game &)` gives the
+  seven `Derived` fields and the graphic space from the other fields, the game's views, sprite table and options. The
+  update calls it for the characters of the displayed room (`update_character_scale`, after the scaling), a restore for
+  every character once the restored game is the running one (`UpdateRestoredCharacters`, from `EnterRestoredGame`).
+  Only the running game can: a game aside has no sizes of the sprite file's sprites in its `SpriteInfos` before the
+  exchange. So the start of a game and the read of a save into the second game compute the view lock's pair alone
+  (`UpdateEffectiveValues`), and a new game's character has the rest from its first update. `GameEntities.
+  RestoreComputesTheCharactersDerivedFieldsAgain` fails for a `Derived` row that the function leaves out. A room
+  object's are still computed in two places (`update_object_scale`, `FinishRestoredRoomObject`; OPEN.md).
 - **A row's role is about the member's own value.** For a member with rows of its own (a struct with a table, or a
   vector, plain array or `std::array` of such structs) `Saved` means "see its own rows", and any other role covers the
   whole member, every field in it at any depth. The comparison, the print and the alteration descend into a base,
@@ -405,7 +421,8 @@ static_assert(FieldsCoverStruct(kCharacterDefFields), "CharacterDef: a field has
   with libc++ and GCC 8.3 (the Debian 10 builder image). So **every `XDef` and `XState` is an aggregate**: no private
   data, no constructor written out, no virtual function. A struct that keeps constructors (`AnimFlowParams`,
   `ViewAnimateParams`) has a table without the count. The count does not tell two rows of one member from two members
-  (`FieldsAreDistinct`, in the tables' tests, does) and does not see a live class's own members. A live class with two
+  (`FieldsAreDistinct`, in the tables' tests, does) and does not see a live class's own members, so the live classes
+  declare none (`Character` and `RoomObject` hold their graphic space in the state). A live class with two
   parts has a table of base rows (`RoomObject`: "Def", "State"), without the count; `RoomState`, `MoveList` and the
   overlays' states (`ScreenOverlayState`, `AnimatedOverlayState`: aggregates that their classes derive from privately,
   `GetState()`) have tables. Not yet: `RoomDef` and `GameDef` (private members, owned buffers; `RoomDef` with 6.7e).
@@ -429,9 +446,10 @@ static_assert(FieldsCoverStruct(kCharacterDefFields), "CharacterDef: a field has
 
 **Not built:**
 
-- *5.9 step 2*, the character whole: `Character::_graphicSpace` into `CharacterState` (the live class declares no
-  data), `GetEvents()` replaced by the member, a `FieldValue` for the two event tables so that they are compared, and
-  the one function that computes the `Derived` fields again, with a test that compares them after a restore.
+- *`GetEvents()` replaced by the member* (a part of 5.9 step 2 as planned): the accessor stays on the definitions,
+  because the game file's reader of the event tables is one template over them and the GUI classes
+  (`ReadScriptEventsTablesForObjects`, `Common/data/data_helpers.h`), and a GUI class holds `Events` in a record that
+  is a protected base.
 - *5.9 step 3*, script properties bound from the member, in the binder: of the character's 142 property functions
   (152 binding rows; all types have 1,015), 77 are exact forms (35 return a member, 14 assign one, 28 test or set a
   flag bit). A function template makes each (`ScMethod<&FieldGetter<Character, &Character::Z>>("Character::get_Z")`:

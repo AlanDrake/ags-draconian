@@ -3967,8 +3967,11 @@ no fix of what is undefined and harmless at a cost on a hot path (below).
   citation matched; one stale line of OPEN.md and one absolute path of PLAN.md corrected). No full CI run after
   them, only the light run of the push, which has no Arm64 job: the committed test was syntax-checked with GCC 11.4
   as above (the builder image has no googletest and compiles no test).
-- **Not verified:** macOS since 5.11; two test sources (`game_entities_test.cpp`, `savegame_test.cpp`) with GCC 11
-  outside their target (they need its flags; the CI job built them).
+- **macOS: tried, no runner** (run 45437171881 on `ee047c058`, as the scheduled run of the day before: "the job was
+  not acquired by Runner of type hosted", GitHub's arm64 capacity). The user closed the row without it: the item is
+  in OPEN.md ("What only CI compiles"), "Next up" rows 2 and 3 are gone, 5.1a is ticked, and 5.15 is row 1.
+- **Not verified:** macOS since 5.11; `savegame_test.cpp` with GCC 11 outside its target (it needs the target's
+  flags; the CI job of the full run built it).
 
 ### 5.14: the test that guards `ExchangeContents`
 
@@ -4164,6 +4167,79 @@ steps left are in PLAN.md 5.9.
 - **Helpers kept** in `.compare/helpers/59`: `classify.py` (the forms of a type's property functions),
   `cc.py` (one source with the build's own command line, timed), `cl.py`, `disasm.py`, `getter.cpp` (the
   generated accessors beside the hand-written ones), `mkprobe.py` (the header-cost probes).
+
+### 5.9 step 2: the character whole
+
+*Definition:* PLAN.md 5.9 step 2, as it stood: `Character::_graphicSpace` into `CharacterState` (the live class
+declares no data), `GetEvents()` replaced by the member (a `[rename]`), a `FieldValue` for the two event tables so
+that they are compared, and the one function that computes the `Derived` fields again, with a test that compares
+them after a restore.
+
+**Status (2026-11-24): done**, `b3a9b4fbd` (the graphic space), `ebb3e3662` (the event tables), `74b0ce710` (the
+derived fields); not pushed. Fable 5.2 `high` for the design and the review, three subagents: Sonnet 5.5 `medium` (the graphic
+space), Opus 5.5 `medium` (the event tables), Opus 5.5 `high` (the derived fields).
+
+- **The graphic space is a member of the state:** `Space`, the last member of `CharacterState` and of
+  `RoomObjectState`, an `Opaque` row as `GUIObjectState::Space` (a `GraphicSpace` is two matrices and a box, without
+  a comparison); `Character` and `RoomObject` declare no data. In each state and not once in the shared
+  `GraphicState`, which is the first base: there it would put 144 bytes between the graphic fields and the view
+  animation's. `compare_objects.py` against the parent: "NOT a purely mechanical change", 14 objects, 51 functions
+  changed, 23 added, 8 removed, and why: the constructors, copies, moves and the `std::vector` helpers of both
+  classes build the member in the state's constructor; six functions of the character (`GetGraphicSpace`,
+  `UpdateGraphicSpace`, `GetCharIDAtRoom`, `prepare_characters_for_drawing`, `Character_GetGraphicPosition` and
+  `GetGraphicBoundBox`) read it 4 bytes earlier, since it fills the padding after `OffsetZoom` (offset 740 of 888
+  bytes, MSVC x64; the size is the same); `RoomObject`'s is where it was (528 of 672) and no function of the object
+  but its constructors changed.
+- **The event tables are compared:** one `FieldValue` for every type derived from `ScriptEventsBase`
+  (`Common/game/script_event_fields.h`, 93 lines, the one new file; in a header of its own because four table
+  sources need it and `scripteventtable.h`, which nearly every file includes, must not bring `field_table.h`). The
+  value is the script module and the handlers' function names in order, compared, printed and stored through the
+  operations of a list of strings; `Enabled` and `Checked` are the engine's cache of whether the script has the
+  function (`script.cpp`) and no part of it. The eleven rows (`Interactions` and `Events` of `CharacterDef`,
+  `InventoryItemDef`, `RoomHotspotDef`, `RoomObjectDef` and `RoomRegionDef`, `Events` of `GUIObjectDef`) went from
+  `Opaque` to `FromDefinition`, each checked in the code: the engine writes no event table during play but that
+  cache and `RoomObject::RebindDefinition`. No save holds them, so the format and `save_schema.txt` did not change.
+  Every test that alters or compares by role now reaches them; none found a difference. Changed expectations: the
+  two row counts of `field_table_test.cpp` and the printed dump `kStartedGame` (six lines).
+- **`Character::UpdateDerivedValues(const Game &)`** computes the effective offset and anchor, `OffsetZoom`, the
+  sprite's size, the frame's offsets and the graphic space; `update_character_scale` calls it in place of its five
+  assignments, a restore for every character (`UpdateRestoredCharacters`, from `EnterRestoredGame`), and
+  `restore_characters()`, which gave `OffsetZoom` alone, is gone. Before, a restored character had a new game's
+  sprite size, frame offsets and graphic space until the first update, and one outside the displayed room until it
+  was shown.
+- **Only the running game can compute them**, which was not in the plan: a game aside holds no sizes of the sprite
+  file's sprites (the exchange carries them over, `CopyAssetInfos`). So neither `StartGameValues` nor the read into
+  the second game calls the function; both keep `UpdateEffectiveValues`, and a new game's character has the rest
+  from its first update, as before.
+- **Behaviour that changed** besides the restore: a frame whose sprite the game does not have (out of range, or a
+  deleted dynamic sprite) gives sprite 0's size, where `update_character_scale` read past the table or took 0 by 0;
+  the scaled size beside it was sprite 0's already (`update_object_scale`). Needed because the "Views" block's
+  reader checks no saved sprite number (OPEN.md) and the restore now reads the size for every character.
+- **The cost in `update_character_scale`**, once per character of the room per frame, counted and not timed (no
+  hot path, D10): one call, the view frame found again (four comparisons), the sprite's validity (four), the
+  effective pair assigned again (two flag tests, two assignments).
+- **The test** `GameEntities.RestoreComputesTheCharactersDerivedFieldsAgain`: two characters of the displayed room
+  get their derived fields from the update, every `Derived` row of both is expected to differ from a new
+  character's (a row added later that the fixture leaves alone fails by name), and after a save, a read aside and the
+  exchange `UpdateRestoredCharacters` gives the saved game's derived fields and graphic space; a character outside
+  the room gets its frame's, one without a view zeros. Proven by taking out, one at a time, the seven statements of
+  the function and the loop: each fails the test. Not caught: the zeros of a character without a view (a new game's
+  are zero already) and the call in `EnterRestoredGame`, which no unit test reaches (it loads the room file and
+  needs the platform driver): the loop is a function for that reason, declared by the test as `RegisterAudioObjects`
+  is.
+- **Not done: `GetEvents()` replaced by the member.** The game file's reader of the event tables is one template
+  over the definitions and the GUI classes (`ReadScriptEventsTablesForObjects`), and a GUI class holds `Events` in a
+  record that is a protected base: the accessor is the interface they share. Decided by the supervisor; the user
+  can overturn it.
+- **Found, not fixed** (OPEN.md): the "Views" reader's unchecked sprite number; a room object's derived fields in
+  two places, a restore giving `SpriteWidth` and `SpriteHeight` the scaled size.
+- **Verified** on the final tree: `prepush.py --auto`, every stage: `format`, `helpers` (the new `FieldValue`'s
+  `Equal` and `Shape` listed in `KNOWN`, as `game_state.cpp`'s), `layers`, `buildlists`, `tidy`, `build` (MSVC
+  Release with whole-program optimisation, 1468 of 1468 tests, `restore_flow` among them), `headers`, `libcxx`,
+  `emscripten`, `linux` (GCC 13, 1465 of 1465), `msbuild` (five solutions, the editor's NUnit tests).
+- **Not verified:** the sanitizers and the fuzz target (no save reader changed); GCC 8 and 11, macOS, Android; the
+  auto-test game on the four renderers (not run); a restored character's derived fields in a real
+  restore beyond `restore_flow` passing; no performance reading.
 
 ### 2.10b item 2: a precompiled header of stable content, kept local
 

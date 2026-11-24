@@ -88,20 +88,20 @@ C2 is the fork's own save format (D8). The saves of upstream's engines, of any v
 
 Kept current as tasks land. Model and effort are recommendations for an AI session. The open items of finished
 tasks are in [OPEN.md](OPEN.md). Done (dates, measurements and bugs found on the way: [LOG.md](LOG.md)): phases
-0–2, 3.1, 3.2 (with 3.2c), 3.3, 3.4-1 to 3.4-4, 3.5, 3.7, 4.1, 5.1 steps 1 to 3, 5.1a steps 1 to 4a, 5.2, 5.3,
-5.8 step 1, 5.9 step 1, 5.11, 5.12, 5.13, 5.14, 2.10a, 2.10b item 2, 6.7a, 6.7d, 6.9, 7.1 (but 7.1n). The fork does not
+0–2, 3.1, 3.2 (with 3.2c), 3.3, 3.4-1 to 3.4-4, 3.5, 3.7, 4.1, 5.1 steps 1 to 3, 5.1a, 5.2, 5.3,
+5.8 step 1, 5.9 steps 1 and 2, 5.11, 5.12, 5.13, 5.14, 2.10a, 2.10b item 2, 6.7a, 6.7d, 6.9, 7.1 (but 7.1n). The fork does not
 wait for upstream review: a fork-only move that would conflict with an open offer is preceded by a tag of the
-pre-move tree for `port.py`. The redesign of the engine closes with rows 2 to 3; after them come 5.15 (the script
+pre-move tree for `port.py`. The redesign of the engine is closed, and everything up to 5.14 is pushed (LOG.md
+"The push of 5.1a step 5 and 5.13"; macOS has built nothing since 5.11, OPEN.md); now come 5.15 (the script
 VM decoded at load, the one step meant to make the engine faster than upstream's), 5.4 to 5.7 and phase 6, and
 no new redesign of the engine is opened before those.
 
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
-| 2 | **A macOS run** (`gh workflow run macos.yml -R AlanDrake/ags-draconian --ref ags4draconianr21`), when the user says. Everything up to 5.14 is pushed, and a full CI run was green on `4c5646936` (LOG.md "The push of 5.1a step 5 and 5.13"); 5.14's test and 0.8's documents went after it, with `prepush.py --auto` and the light run of their push | macOS has seen nothing since 5.11 (the scheduled run of 2026-11-23 got no runner) | the user |
-| 3 | **5.1a step 5 ends with row 2**: part 3 is not built (the GUI classes stay in `Common/gui` with their records; RUNTIME-SPLIT.md 2). Whether the link-time hooks become one host interface is decided when 6.7c is written | The redesign closes here; next is 5.15 | none |
-| 4 | **Steps of phase 5 for subagents, in any order:** 5.9 steps 2 to 4 (step 3 is a converter script and an object comparison); 5.10 (tests that pin each type first, each difference removed is a behaviour commit the user decides); 5.8 step 2 | Each is specified in its section and independent of 5.11 and 5.12 | Sonnet 5.5 or Opus 5.5 subagents, built once per batch; Fable 5.2 `high` supervises |
-| 5 | **4.5 + 3.6 on what had no comment pass** (770 files, ~280k lines): batch 8 is done; next the untouched files most-churned first, then the D3D/OpenGL drivers (with `emscripten` and `linux`), then the compiler's parser by function groups. Brief `.compare/briefs/brief-45-fileset.md` (agents never run `prepush.py`) | The files have their final paths since 5.3 (`moves-5.3.tsv`), and a comment pass is cheaper before 5.1 and 5.2 step 2 edit them again | Sonnet 5.5, `medium`, parallel subagents; the parser plan Fable 5.1 |
-| 6 | **Upstream, when convenient:** the PR of `ags4-41-fixes` (the user opens it); U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192) | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
+| 1 | **5.15 The script VM: bytecode decoded at load.** Design first, with the user: what the decoded form is, and what a plugin or the debugger sees of the old one; the time per instruction is recorded before anything changes | 5.12 and 5.1a step 5, which it waited for, are done; its numbers are part of its definition | Fable 5.2 `high` for the design and the review; subagents for the measurements |
+| 2 | **Steps of phase 5 for subagents, in any order:** 5.9 steps 3 and 4 (step 3 is a converter script and an object comparison); 5.10 (tests that pin each type first, each difference removed is a behaviour commit the user decides); 5.8 step 2 | Each is specified in its section and independent of 5.11 and 5.12 | Sonnet 5.5 or Opus 5.5 subagents, built once per batch; Fable 5.2 `high` supervises |
+| 3 | **4.5 + 3.6 on what had no comment pass** (770 files, ~280k lines): batch 8 is done; next the untouched files most-churned first, then the D3D/OpenGL drivers (with `emscripten` and `linux`), then the compiler's parser by function groups. Brief `.compare/briefs/brief-45-fileset.md` (agents never run `prepush.py`) | The files have their final paths since 5.3 (`moves-5.3.tsv`), and a comment pass is cheaper before 5.1 and 5.2 step 2 edit them again | Sonnet 5.5, `medium`, parallel subagents; the parser plan Fable 5.1 |
+| 4 | **Upstream, when convenient:** the PR of `ags4-41-fixes` (the user opens it); U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192) | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
 
 ---
 
@@ -306,7 +306,7 @@ Each task is a series of small PRs.
 
   *Done when:* `extern decls in Engine .cpp files` = 0 and the top 12 globals are reached only
   through the accessors.
-- [ ] **5.1a Definitions apart from live objects** (RUNTIME-SPLIT.md 2 and 3). Nearly every field the game file
+- [x] **5.1a Definitions apart from live objects** (RUNTIME-SPLIT.md 2 and 3). Nearly every field the game file
   holds is also changed during play and saved (37 of `CharacterInfo`'s 40), so the split is not by field: the
   **definition** (`XDef`, in `Common/game`, a plain struct that reads and writes itself in the game or room file)
   is kept as loaded and never written; `XState` holds the fields that exist only during play; the **live
@@ -328,7 +328,7 @@ Each task is a series of small PRs.
      `GameLoopState`, `PropertyOverrides` on the live objects (LOG.md "5.1a step 4").
   4a. [x] **The definition is no longer the game's base:** `Game` holds its `GameDef` by pointer, a `const` `Def()`,
      `MutableDef()` for the loader and `unload_game`, guarded by `Script/check_layers.py` (LOG.md "5.1a step 4a").
-  5. **GUI** ends at parts 1, 2 and 2b (LOG.md "5.1a step 5 parts 1 and 2"): the classes' data as nineteen records
+  5. [x] **GUI** ends at parts 1, 2 and 2b (LOG.md "5.1a step 5 parts 1 and 2"): the classes' data as nineteen records
      with tables, the save's "GUI" block as records, the properties' play values on the live objects. The rest
      (whole definitions in `GameDef`, the classes in `Engine/game/ui`, the drawing as functions with a host
      interface) is not built, because it adds types and code without a function; the classes stay in
@@ -425,11 +425,12 @@ Each task is a series of small PRs.
   flag bit are bound from the member in the binder; the drift check of `agsdefns.sh` needs no rows.
   1. [x] **The mechanism and the character:** `field_table.h`, the tables of `CharacterDef`, `CharacterState`,
      `AnimFlowParams` and `ViewAnimateParams`, the tests `FieldTable.*` (LOG.md "5.9: the design and step 1").
-  2. **The character whole:** `Character::_graphicSpace` into `CharacterState` (the live class declares no
-     data), `GetEvents()` replaced by the member (a `[rename]`), a `FieldValue` for the two event tables so that
-     they are compared, and the one function that computes the `Derived` fields again, with a test that
-     compares them after a restore (five of the seven are set by the next update, not by the restore: with
-     5.11).
+  2. [x] **The character whole:** the graphic space is a member of the state (`CharacterState::Space`, and
+     `RoomObjectState::Space`; the live classes declare no data), the definitions' event tables are compared
+     (`game/script_event_fields.h`, eleven rows `FromDefinition`), and `Character::UpdateDerivedValues` computes
+     the seven `Derived` fields and the graphic space for the update and for a restore, with a test that compares
+     them after a restore. `GetEvents()` stays: the game file's reader is one template over the definitions and
+     the GUI classes, whose `Events` is behind that accessor (LOG.md "5.9 step 2").
   3. **Script properties bound from the member** (Sonnet 5.5 or Opus 5.5 subagents with a converter script,
      type by type): `FieldGetter`, `FieldSetter`, `FlagGetter`, `FlagSetter` beside the binder, each binding
      proven identical to the function it replaces by comparing the objects (5.2 step 2's method; the MSVC trap
@@ -444,8 +445,8 @@ Each task is a series of small PRs.
      their states, `GameState` (154 rows), the GUI's records, lists of structs compared element by element
      (LOG.md "5.9: the design and step 1", "5.12 steps 4 and 5", "5.1a step 4"; RUNTIME-SPLIT.md 6). Left:
      `RoomDef` (a class that owns pixel buffers and a `UScript` with a hand-written copy: it needs those
-     behind value types or as `Opaque` rows, and no user-declared special members; with 6.7e), `GameDef` itself
-     (private members in its middle, a `unique_ptr`, the GUI lists) and `Character`'s `_graphicSpace` (step 2).
+     behind value types or as `Opaque` rows, and no user-declared special members; with 6.7e) and `GameDef` itself
+     (private members in its middle, a `unique_ptr`, the GUI lists).
   6. The member-pointer trait is written twice (`FieldDetail::MemberPointer`, `XmlDetail::MemberPtr` in
      `Tools/data/xml_fields.h`): one of them, when the tools are next touched.
 

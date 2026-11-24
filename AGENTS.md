@@ -167,7 +167,9 @@ Definitions are in `Common/game/*_def.h`; upstream's names map through `types-5.
   run the fuzz target (`prepush.py --only fuzz`).
 - **A room's live entities** have definition fields that a room state keeps and a save holds, and fields the
   room file gives again at every load (`RebindDefinition`); what can be computed from saved fields is
-  `Derived`, not saved. Shared play fields of a character and a room object: `Engine/game/world/entity_state.h`.
+  `Derived`, not saved. **A character's `Derived` field is computed in `Character::UpdateDerivedValues`**, which the
+  update and a restore call in the running game (a game aside has no sprite sizes); its test fails for a row left
+  out. Shared play fields of a character and a room object: `Engine/game/world/entity_state.h`.
   A custom property's play value is the live object's `PropertyOverrides`, the game file's the definition's
   `Properties`: a lookup takes both (`get_int_property(ch->Properties, ch->PropertyOverrides, ...)`).
 - **Field tables** (RUNTIME-SPLIT.md 6; `Common/util/field_table.h`): **every data member of an `XDef`,
@@ -176,7 +178,7 @@ Definitions are in `Common/game/*_def.h`; upstream's names map through `types-5.
   that is a field's type has a fixed underlying type** (`enum CursorRole : int`). A table's name and rows'
   names are part of the save format and stay when the C++ name changes. Roles: `Saved`, `FromDefinition`,
   `Derived`, `Transient`, `Opaque`. A member of a class type with private data is one row with a `FieldValue`
-  specialization beside the table; a table's rows live in a source that every target using it links. A test
+  specialization beside the table (an event table's is `game/script_event_fields.h`, for the tables that have one); a table's rows live in a source that every target using it links. A test
   that checks a save uses `DiffFields`/`AlterFields`, not field names.
   The GUI classes (`Common/gui`) keep their data in records as protected bases: the engine uses their
   accessors (setters mark the GUI for redraw), the save code and tests `Record<R>()`/`MutableRecord<R>()`.
