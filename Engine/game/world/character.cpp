@@ -1795,22 +1795,22 @@ void Character_SetBlockingWidth(Character *ch, int wid)
 
 int Character_GetBlockingRectX(Character *ch)
 {
-    return Game::Current().Characters[ch->ID].BlockingX;
+    return ch->BlockingX;
 }
 
 void Character_SetBlockingRectX(Character *ch, int x)
 {
-    Game::Current().Characters[ch->ID].BlockingX = x;
+    ch->BlockingX = x;
 }
 
 int Character_GetBlockingRectY(Character *ch)
 {
-    return Game::Current().Characters[ch->ID].BlockingY;
+    return ch->BlockingY;
 }
 
 void Character_SetBlockingRectY(Character *ch, int y)
 {
-    Game::Current().Characters[ch->ID].BlockingY = y;
+    ch->BlockingY = y;
 }
 
 int Character_GetDiagonalWalking(Character *ch)

@@ -694,7 +694,7 @@ void engine_init_game_settings()
     }
     // may as well preload the character gfx
     if (game.PlayerChar->View >= 0)
-        precache_view(game.PlayerChar->View, 0, Character_GetDiagonalWalking(game.PlayerChar) ? 8 : 4);
+        precache_view(game.PlayerChar->View, 0, ((game.PlayerChar->Flags & CHF_NODIAGONAL) == 0) ? 8 : 4);
 
     set_our_eip(-6);
     set_our_eip(-5);
