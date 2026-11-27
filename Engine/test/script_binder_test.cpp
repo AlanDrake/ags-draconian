@@ -15,6 +15,7 @@
 // and of a result that the function's signature selects, and each tag that overrides one.
 #include <cstdint>
 #include <string>
+#include <type_traits>
 
 #include "game/script_api/bindings.h"
 #include "gtest/gtest.h"
@@ -191,6 +192,49 @@ TestObject *Create(int id, const char *text)
     received.Str = text;
     return &test_object;
 }
+
+// A script object whose members are bound as properties: members of a first and of a second base (which is at
+// another offset in the object), a member of a member, and each kind of value
+enum TestMode : uint8_t
+{
+    kTestMode_Off = 0,
+    kTestMode_On = 5
+};
+
+struct TestPoint
+{
+    int X = 0;
+    float Y = 0.F;
+};
+
+struct TestFirstBase
+{
+    int Count = 0;
+    int Flags = 0;
+};
+
+struct TestSecondBase
+{
+    int16_t Width = 0;
+    TestMode Mode = kTestMode_Off;
+    float Scale = 0.F;
+    bool IsShown = false;
+    TestPoint Pos;
+};
+
+struct TestEntity : TestFirstBase, TestSecondBase
+{
+    int Own = 0;
+};
+
+constexpr int kTestFlag = 0x4;
+
+// A flag that is a value of an unscoped enum
+enum TestFlags
+{
+    kTestFlags_Other = 0x1,
+    kTestFlags_Bit = 0x8
+};
 
 } // namespace
 
@@ -371,4 +415,145 @@ TEST(ScriptBinder, FormatsTheTextParameter)
     const ScFnRegister row = ScStaticFormat<&Create>("Test::Create^102", &ReturnObject);
     EXPECT_EQ(row.Fn.SPfn, ScStaticFormatWrapper<&Create>());
     EXPECT_EQ(row.PlFn.Ptr, reinterpret_cast<void *>(&ReturnObject));
+}
+
+TEST(ScriptBinder, FieldGetterReturnsTheMemberAsTheScriptHoldsIt)
+{
+    TestEntity entity;
+    entity.Count = 7;
+    entity.Width = -3;
+    entity.Mode = kTestMode_On;
+    entity.Scale = 1.5F;
+    entity.IsShown = true;
+    entity.Pos.X = 11;
+    entity.Pos.Y = 2.5F;
+    entity.Own = 9;
+    // an int for any integer and an enum, a float, a bool
+    static_assert(std::is_same_v<decltype(&FieldGetter<TestEntity, &TestEntity::Width>), int (*)(TestEntity *)>);
+    static_assert(std::is_same_v<decltype(&FieldGetter<TestEntity, &TestEntity::Mode>), int (*)(TestEntity *)>);
+    static_assert(std::is_same_v<decltype(&FieldGetter<TestEntity, &TestEntity::Scale>), float (*)(TestEntity *)>);
+    static_assert(std::is_same_v<decltype(&FieldGetter<TestEntity, &TestEntity::IsShown>), bool (*)(TestEntity *)>);
+    EXPECT_EQ((FieldGetter<TestEntity, &TestEntity::Count>(&entity)), 7);
+    EXPECT_EQ((FieldGetter<TestEntity, &TestEntity::Own>(&entity)), 9);
+    EXPECT_EQ((FieldGetter<TestEntity, &TestEntity::Width>(&entity)), -3);
+    EXPECT_EQ((FieldGetter<TestEntity, &TestEntity::Mode>(&entity)), 5);
+    EXPECT_EQ((FieldGetter<TestEntity, &TestEntity::Scale>(&entity)), 1.5F);
+    EXPECT_TRUE((FieldGetter<TestEntity, &TestEntity::IsShown>(&entity)));
+    EXPECT_EQ((FieldGetter<TestEntity, &TestEntity::Pos, &TestPoint::X>(&entity)), 11);
+    EXPECT_EQ((FieldGetter<TestEntity, &TestEntity::Pos, &TestPoint::Y>(&entity)), 2.5F);
+
+    // what the VM calls
+    RuntimeScriptValue value = ScMethodWrapper<&FieldGetter<TestEntity, &TestEntity::Width>>()(&entity, nullptr, 0);
+    EXPECT_EQ(value.Type, kScValInteger);
+    EXPECT_EQ(value.IValue, -3);
+    value = ScMethodWrapper<&FieldGetter<TestEntity, &TestEntity::Scale>>()(&entity, nullptr, 0);
+    EXPECT_EQ(value.Type, kScValFloat);
+    EXPECT_EQ(value.FValue, 1.5F);
+    value = ScMethodWrapper<&FieldGetter<TestEntity, &TestEntity::IsShown>>()(&entity, nullptr, 0);
+    EXPECT_EQ(value.Type, kScValInteger);
+    EXPECT_EQ(value.IValue, 1);
+    value = ScMethodWrapper<&FieldGetter<TestEntity, &TestEntity::Pos, &TestPoint::X>>()(&entity, nullptr, 0);
+    EXPECT_EQ(value.IValue, 11);
+}
+
+TEST(ScriptBinder, FieldSetterAssignsTheMemberConverted)
+{
+    TestEntity entity;
+    static_assert(std::is_same_v<decltype(&FieldSetter<TestEntity, &TestEntity::Width>), void (*)(TestEntity *, int)>);
+    static_assert(
+        std::is_same_v<decltype(&FieldSetter<TestEntity, &TestEntity::Scale>), void (*)(TestEntity *, float)>);
+    static_assert(
+        std::is_same_v<decltype(&FieldSetter<TestEntity, &TestEntity::IsShown>), void (*)(TestEntity *, bool)>);
+    FieldSetter<TestEntity, &TestEntity::Count>(&entity, 4);
+    EXPECT_EQ(entity.Count, 4);
+    FieldSetter<TestEntity, &TestEntity::Width>(&entity, 70000); // the int converted to int16_t, as a cast does
+    EXPECT_EQ(entity.Width, static_cast<int16_t>(70000));
+    FieldSetter<TestEntity, &TestEntity::Pos, &TestPoint::Y>(&entity, -0.5F);
+    EXPECT_EQ(entity.Pos.Y, -0.5F);
+    EXPECT_EQ(entity.Count, 4); // nothing else written
+    EXPECT_EQ(entity.Pos.X, 0);
+
+    // what the VM calls
+    const RuntimeScriptValue mode[] = {Int(kTestMode_On)};
+    RuntimeScriptValue value = ScMethodWrapper<&FieldSetter<TestEntity, &TestEntity::Mode>>()(&entity, mode, 1);
+    EXPECT_EQ(entity.Mode, kTestMode_On);
+    EXPECT_EQ(value.Type, kScValInteger);
+    EXPECT_EQ(value.IValue, 0);
+    const RuntimeScriptValue scale[] = {Float(0.25F)};
+    ScMethodWrapper<&FieldSetter<TestEntity, &TestEntity::Scale>>()(&entity, scale, 1);
+    EXPECT_EQ(entity.Scale, 0.25F);
+    const RuntimeScriptValue pointer[] = {Pointer(&test_handle)}; // a bool parameter reads GetAsBool
+    ScMethodWrapper<&FieldSetter<TestEntity, &TestEntity::IsShown>>()(&entity, pointer, 1);
+    EXPECT_TRUE(entity.IsShown);
+    const RuntimeScriptValue x[] = {Int(-8)};
+    value =
+        ScMethodWrapper<&FieldSetter<TestEntity, &TestEntity::Pos, &TestPoint::X>, ScUndefinedResult>()(&entity, x, 1);
+    EXPECT_EQ(entity.Pos.X, -8);
+    EXPECT_EQ(value.Type, kScValUndefined);
+}
+
+TEST(ScriptBinder, FlagGetterTestsOneBitInEitherSense)
+{
+    TestEntity entity;
+    entity.Flags = 0x11;
+    static_assert(
+        std::is_same_v<decltype(&FlagGetter<TestEntity, &TestEntity::Flags, kTestFlag, true>), int (*)(TestEntity *)>);
+    static_assert(std::is_same_v<decltype(&FlagGetter<TestEntity, &TestEntity::Flags, kTestFlag, true, bool>),
+                                 bool (*)(TestEntity *)>);
+    EXPECT_EQ((FlagGetter<TestEntity, &TestEntity::Flags, kTestFlag, true>(&entity)), 0);
+    EXPECT_EQ((FlagGetter<TestEntity, &TestEntity::Flags, kTestFlag, false>(&entity)), 1);
+    entity.Flags |= kTestFlag;
+    EXPECT_EQ((FlagGetter<TestEntity, &TestEntity::Flags, kTestFlag, true>(&entity)), 1);
+    EXPECT_EQ((FlagGetter<TestEntity, &TestEntity::Flags, kTestFlag, false>(&entity)), 0);
+    EXPECT_TRUE((FlagGetter<TestEntity, &TestEntity::Flags, kTestFlag, true, bool>(&entity)));
+    EXPECT_FALSE((FlagGetter<TestEntity, &TestEntity::Flags, kTestFlags_Bit, true, bool>(&entity)));
+    entity.Flags |= kTestFlags_Bit;
+    EXPECT_TRUE((FlagGetter<TestEntity, &TestEntity::Flags, kTestFlags_Bit, true, bool>(&entity)));
+    entity.Flags &= ~kTestFlags_Bit;
+
+    // what the VM calls
+    RuntimeScriptValue value =
+        ScMethodWrapper<&FlagGetter<TestEntity, &TestEntity::Flags, kTestFlag, false, bool>>()(&entity, nullptr, 0);
+    EXPECT_EQ(value.Type, kScValInteger);
+    EXPECT_EQ(value.IValue, 0);
+    value = ScMethodWrapper<&FlagGetter<TestEntity, &TestEntity::Flags, kTestFlag, true>>()(&entity, nullptr, 0);
+    EXPECT_EQ(value.IValue, 1);
+}
+
+TEST(ScriptBinder, FlagSetterSetsOneBitInEitherSense)
+{
+    TestEntity entity;
+    entity.Flags = 0x11;
+    FlagSetter<TestEntity, &TestEntity::Flags, kTestFlag, true>(&entity, 3); // any value but 0 is true
+    EXPECT_EQ(entity.Flags, 0x15);
+    FlagSetter<TestEntity, &TestEntity::Flags, kTestFlag, true>(&entity, 0);
+    EXPECT_EQ(entity.Flags, 0x11);
+    FlagSetter<TestEntity, &TestEntity::Flags, kTestFlag, false>(&entity, 0);
+    EXPECT_EQ(entity.Flags, 0x15);
+    FlagSetter<TestEntity, &TestEntity::Flags, kTestFlag, false>(&entity, 1);
+    EXPECT_EQ(entity.Flags, 0x11);
+
+    // what the VM calls
+    const RuntimeScriptValue zero[] = {Int(0)};
+    ScMethodWrapper<&FlagSetter<TestEntity, &TestEntity::Flags, kTestFlag, false>>()(&entity, zero, 1);
+    EXPECT_EQ(entity.Flags, 0x15);
+    const RuntimeScriptValue pointer[] = {Pointer(&test_handle)}; // a bool parameter reads GetAsBool
+    ScMethodWrapper<&FlagSetter<TestEntity, &TestEntity::Flags, kTestFlag, false, bool>>()(&entity, pointer, 1);
+    EXPECT_EQ(entity.Flags, 0x11);
+    ScMethodWrapper<&FlagSetter<TestEntity, &TestEntity::Flags, kTestFlag, true, bool>>()(&entity, pointer, 1);
+    EXPECT_EQ(entity.Flags, 0x15);
+    FlagSetter<TestEntity, &TestEntity::Flags, kTestFlags_Bit, true>(&entity, 1);
+    EXPECT_EQ(entity.Flags, 0x1D);
+}
+
+TEST(ScriptBinder, RowOfAMemberRegistersTheInstantiationForPlugins)
+{
+    const ScFnRegister row = ScMethod<&FieldGetter<TestEntity, &TestEntity::Width>>("Test::get_Width");
+    EXPECT_EQ(row.Fn.ObjPfn, (ScMethodWrapper<&FieldGetter<TestEntity, &TestEntity::Width>>()));
+    EXPECT_EQ(row.PlFn.Ptr, reinterpret_cast<void *>(&FieldGetter<TestEntity, &TestEntity::Width>));
+    // a plugin calls it as a C function
+    TestEntity entity;
+    entity.Width = 12;
+    auto *plugin_fn = reinterpret_cast<int (*)(TestEntity *)>(row.PlFn.Ptr);
+    EXPECT_EQ(plugin_fn(&entity), 12);
 }

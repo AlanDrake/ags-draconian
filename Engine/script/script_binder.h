@@ -40,6 +40,21 @@
 // code is the one a hand-written wrapper had, with MSVC at /O1 too (an inner helper per call was not inlined there
 // for some functions). The script VM calls these per call instruction, a hot path.
 //
+// A script property that only returns a data member, assigns one, or tests or sets one bit of a flags member has no
+// function written for it: the row binds an instantiation of a template of this file (the end of it), and the tags
+// apply to it as to any function:
+//
+//     ScMethod<&FieldGetter<Character, &Character::Z>>("Character::get_Z"),
+//     ScMethod<&FieldGetter<Character, &Character::Pivot, &Pointf::X>>("Character::get_GraphicPivotX"),
+//     ScMethod<&FlagGetter<Character, &Character::Flags, CHF_NOINTERACT, false>>("Character::get_Clickable"),
+//     ScMethod<&FlagSetter<Character, &Character::Flags, CHF_NOINTERACT, false>>("Character::set_Clickable"),
+//
+// The first argument is the script object's type, which may derive from the member's class (a member of a second
+// base is at another offset in it), then the member, or a path of members for a member of a member. The
+// instantiation is also the plugins' function (C4), a plain C function that takes and returns an int, a float or a
+// bool whatever the member's width, as the hand-written functions did. A row is converted to these only where the
+// instantiation compiles to the code of the function it replaces (Script/bind_fields.py proves it per row).
+//
 //=============================================================================
 #pragma once
 
@@ -52,6 +67,7 @@
 
 #include "script/runtimescriptvalue.h"
 #include "script/script_runtime.h"
+#include "util/member_pointer.h"
 #include "util/string.h"
 
 // The manager of the script objects of type T that bound functions return: a specialisation defines
@@ -291,6 +307,12 @@ struct StaticFunction<R (*)(Args...)>
     template <size_t I>
     using Arg = std::tuple_element_t<I, std::tuple<Args...>>;
 };
+// MSVC without /permissive- deduces an auto parameter given the address of a function template's specialisation
+// (&FieldGetter<...>) as a reference to the function
+template <typename R, typename... Args>
+struct StaticFunction<R (&)(Args...)> : StaticFunction<R (*)(Args...)>
+{
+};
 
 // The bound function's signature, for a function whose first parameter is the object of a script method
 template <typename F>
@@ -306,6 +328,10 @@ struct MethodFunction<R (*)(Self *, Args...)>
     static constexpr size_t kParamCount = sizeof...(Args);
     template <size_t I>
     using Arg = std::tuple_element_t<I, std::tuple<Args...>>;
+};
+template <typename R, typename Self, typename... Args>
+struct MethodFunction<R (&)(Self *, Args...)> : MethodFunction<R (*)(Self *, Args...)>
+{
 };
 
 // The assert of a wrapper: the VM passes at least the parameters the function takes
@@ -417,4 +443,100 @@ template <auto Fn, typename... Tags, typename PluginFn>
 inline ScFnRegister ScMethod(const char *name, PluginFn plugin_fn)
 {
     return ScFnRegister(name, ScMethodWrapper<Fn, Tags...>(), plugin_fn);
+}
+
+//=============================================================================
+//
+// Script properties bound from a data member
+//
+//=============================================================================
+
+namespace ScriptBinderDetail
+{
+
+// The type a script function takes and returns for a member of type V: float for a floating-point member, bool for a
+// bool, int for any other integer or an enum
+template <typename V>
+using ScriptValueOf =
+    std::conditional_t<std::is_floating_point_v<V>, float, std::conditional_t<std::is_same_v<V, bool>, bool, int>>;
+
+template <auto First, auto... Rest>
+struct FirstMemberOf
+{
+    using Class = typename AGS::Common::MemberPointer<decltype(First)>::Class;
+};
+
+// A path of member pointers: the class of the first, the type of the last. Primary templates only, with the last
+// type read from a fold over .*: GCC 8 rejects a partial specialisation on an auto parameter.
+template <auto... Members>
+struct MemberPath
+{
+    static_assert(sizeof...(Members) > 0, "a property is bound from one member or a path of members");
+    using Class = typename FirstMemberOf<Members...>::Class;
+    using Value = std::remove_reference_t<decltype((std::declval<Class &>().*....*Members))>;
+};
+
+// The member that a path reaches from the script object. The object is cast to the first member's class before the
+// member is read: through obj->*Member, MSVC tests the pointer for null when the class is a second base of Object,
+// four instructions more than the hand-written function had.
+template <typename Object, auto... Members>
+inline auto &MemberOf(Object *obj)
+{
+    using Path = MemberPath<Members...>;
+    static_assert(std::is_base_of_v<typename Path::Class, Object>,
+                  "the script object's type does not derive from the member's class");
+    static_assert(std::is_arithmetic_v<typename Path::Value> || std::is_enum_v<typename Path::Value>,
+                  "a member the script cannot hold: a number, a bool or an enum only");
+    return (static_cast<typename Path::Class &>(*obj).*....*Members);
+}
+
+// The flags member of a flag property; the flag is an integer or a value of an unscoped enum
+template <typename Object, auto Member, auto Flag>
+inline auto &FlagsOf(Object *obj)
+{
+    using FlagType = decltype(Flag);
+    static_assert(
+        std::is_integral_v<typename MemberPath<Member>::Value> &&
+            (std::is_integral_v<FlagType> || (std::is_enum_v<FlagType> && std::is_convertible_v<FlagType, int>)),
+        "a flag is a bit of an integer member");
+    return MemberOf<Object, Member>(obj);
+}
+
+} // namespace ScriptBinderDetail
+
+// The member's value: FieldGetter<Character, &Character::Z>, FieldGetter<Character, &Character::Pivot, &Pointf::X>
+template <typename Object, auto... Members>
+inline ScriptBinderDetail::ScriptValueOf<typename ScriptBinderDetail::MemberPath<Members...>::Value>
+FieldGetter(Object *obj)
+{
+    using Result = ScriptBinderDetail::ScriptValueOf<typename ScriptBinderDetail::MemberPath<Members...>::Value>;
+    return static_cast<Result>(ScriptBinderDetail::MemberOf<Object, Members...>(obj));
+}
+
+// Assigns the member, converted to its type as a static_cast does
+template <typename Object, auto... Members>
+inline void
+FieldSetter(Object *obj,
+            ScriptBinderDetail::ScriptValueOf<typename ScriptBinderDetail::MemberPath<Members...>::Value> value)
+{
+    using Value = typename ScriptBinderDetail::MemberPath<Members...>::Value;
+    ScriptBinderDetail::MemberOf<Object, Members...>(obj) = static_cast<Value>(value);
+}
+
+// True when the bit Flag of the member is set (IsSet true) or clear (IsSet false)
+template <typename Object, auto Member, auto Flag, bool IsSet, typename Result = int>
+inline Result FlagGetter(Object *obj)
+{
+    return static_cast<Result>(((ScriptBinderDetail::FlagsOf<Object, Member, Flag>(obj) & Flag) != 0) == IsSet);
+}
+
+// Sets the bit Flag of the member when the value is true (IsSet true) or false (IsSet false), clears it otherwise. The
+// bit is cleared first and then set, the form of the hand-written functions: an if / else compiles to other code.
+template <typename Object, auto Member, auto Flag, bool IsSet, typename Value = int>
+inline void FlagSetter(Object *obj, Value value)
+{
+    auto &flags = ScriptBinderDetail::FlagsOf<Object, Member, Flag>(obj);
+    flags &= ~Flag;
+    if ((value != Value{}) == IsSet)
+        flags |= Flag;
 }
