@@ -170,6 +170,7 @@ target_sources(common
     util/lzw.cpp
     util/lzw.h
     util/math.h
+    util/member_pointer.h
     util/matrix.h
     util/memory.h
     util/memory_compat.h

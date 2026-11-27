@@ -44,6 +44,7 @@
 #include "gfx/gfx_def.h"
 #include "util/error.h"
 #include "util/geometry.h"
+#include "util/member_pointer.h"
 #include "util/string.h"
 
 namespace AGS
@@ -135,15 +136,6 @@ int CompareXmlVersions(const char *a, const char *b);
 
 namespace XmlDetail
 {
-template <typename M>
-struct MemberPtr;
-template <typename C, typename V>
-struct MemberPtr<V C::*>
-{
-    using Class = C;
-    using Value = V;
-};
-
 // Returns the element's text, or an empty string; never null
 const char *ElementText(const tinyxml2::XMLElement *elem);
 Common::HError InvalidValue(const tinyxml2::XMLElement *elem);
@@ -153,7 +145,7 @@ Common::HError NoElement();
 
 // Row reader that parses the element's text into a member, with the parser for its type
 template <auto Member>
-Common::HError Read(const tinyxml2::XMLElement *elem, typename XmlDetail::MemberPtr<decltype(Member)>::Class &obj)
+Common::HError Read(const tinyxml2::XMLElement *elem, typename Common::MemberPointer<decltype(Member)>::Class &obj)
 {
     if (!ParseXmlValue(XmlDetail::ElementText(elem), obj.*Member))
         return XmlDetail::InvalidValue(elem);
@@ -163,7 +155,7 @@ Common::HError Read(const tinyxml2::XMLElement *elem, typename XmlDetail::Member
 // Row reader that parses the element's text into a member, with a custom parser:
 // bool Parse(const char *text, Value &value)
 template <auto Member, auto Parse>
-Common::HError ReadWith(const tinyxml2::XMLElement *elem, typename XmlDetail::MemberPtr<decltype(Member)>::Class &obj)
+Common::HError ReadWith(const tinyxml2::XMLElement *elem, typename Common::MemberPointer<decltype(Member)>::Class &obj)
 {
     if (!Parse(XmlDetail::ElementText(elem), obj.*Member))
         return XmlDetail::InvalidValue(elem);
@@ -174,7 +166,7 @@ Common::HError ReadWith(const tinyxml2::XMLElement *elem, typename XmlDetail::Me
 // HError ReadFn(const tinyxml2::XMLElement *elem, Value &value)
 template <auto Member, auto ReadFn>
 Common::HError ReadElement(const tinyxml2::XMLElement *elem,
-                           typename XmlDetail::MemberPtr<decltype(Member)>::Class &obj)
+                           typename Common::MemberPointer<decltype(Member)>::Class &obj)
 {
     return ReadFn(elem, obj.*Member);
 }

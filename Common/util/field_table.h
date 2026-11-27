@@ -62,6 +62,7 @@
 
 #include "util/field_record.h"
 #include "util/geometry.h"
+#include "util/member_pointer.h"
 #include "util/string.h"
 
 namespace AGS
@@ -155,15 +156,6 @@ bool SavedFieldsEqual(const T &a, const T &b);
 
 namespace FieldDetail
 {
-
-template <typename M>
-struct MemberPointer;
-template <typename C, typename V>
-struct MemberPointer<V C::*>
-{
-    using Class = C;
-    using Value = V;
-};
 
 template <auto Member>
 const void *AddressOf(const typename MemberPointer<decltype(Member)>::Class &object)
@@ -425,7 +417,7 @@ constexpr size_t MaxInitializers()
 template <auto Member>
 constexpr auto Field(const char *name, FieldRole role = FieldRole::Saved)
 {
-    using Pointer = FieldDetail::MemberPointer<decltype(Member)>;
+    using Pointer = MemberPointer<decltype(Member)>;
     return FieldRow<typename Pointer::Class>{
         name, &FieldDetail::AddressOf<Member>, &FieldDetail::kOps<typename Pointer::Value>, role,
         static_cast<uint16_t>(FieldDetail::InitializerCount<typename Pointer::Value>::value)};
@@ -435,7 +427,7 @@ constexpr auto Field(const char *name, FieldRole role = FieldRole::Saved)
 template <auto Member>
 constexpr auto OpaqueField(const char *name)
 {
-    using Pointer = FieldDetail::MemberPointer<decltype(Member)>;
+    using Pointer = MemberPointer<decltype(Member)>;
     return FieldRow<typename Pointer::Class>{
         name, &FieldDetail::AddressOf<Member>, nullptr, FieldRole::Opaque,
         static_cast<uint16_t>(FieldDetail::InitializerCount<typename Pointer::Value>::value)};

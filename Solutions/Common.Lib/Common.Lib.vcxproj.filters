@@ -715,6 +715,9 @@
     <ClInclude Include="..\..\Common\util\math.h">
       <Filter>Header Files\util</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Common\util\member_pointer.h">
+      <Filter>Header Files\util</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Common\util\memory.h">
       <Filter>Header Files\util</Filter>
     </ClInclude>

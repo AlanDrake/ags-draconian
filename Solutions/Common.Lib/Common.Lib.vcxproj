@@ -726,6 +726,7 @@
     <ClInclude Include="..\..\Common\util\ini_util.h" />
     <ClInclude Include="..\..\Common\util\lzw.h" />
     <ClInclude Include="..\..\Common\util\math.h" />
+    <ClInclude Include="..\..\Common\util\member_pointer.h" />
     <ClInclude Include="..\..\Common\util\matrix.h" />
     <ClInclude Include="..\..\Common\util\memory.h" />
     <ClInclude Include="..\..\Common\util\memorystream.h" />

@@ -531,8 +531,7 @@ void Cursor::ReadAllData(DocElem elem, DataUtil::CursorData &data)
 
 // Row reader for an enum member, using one of the string-to-enum readers above
 template <auto Member, auto Convert>
-static HError ReadConverted(const tinyxml2::XMLElement *elem,
-                            typename XmlDetail::MemberPtr<decltype(Member)>::Class &obj)
+static HError ReadConverted(const tinyxml2::XMLElement *elem, typename MemberPointer<decltype(Member)>::Class &obj)
 {
     obj.*Member = Convert(String(XmlDetail::ElementText(elem)));
     return HError::None();
