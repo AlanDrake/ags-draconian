@@ -83,6 +83,7 @@ C2 is the fork's own save format (D8). The saves of upstream's engines, of any v
 | D8 | Saves of other engines (C2) | **Not loaded**: the engine reads the fork's save format only | The legacy reader, its fixtures and its tests are deleted (5.12 step 5); the defects known in it close with it; a save with upstream's signature is refused with a message that says why. A later upstream save version is no concern | 5.12 step 5, 5.13 |
 | D9 | A data-oriented redesign of the engine | **The entity layout stays; the per-element paths are what changes** | No structure of arrays for characters or objects: about 0.1% of a frame to gain (LOG.md "5.1a step 3", the layout benchmark), and scripts and plugins hold their addresses (C3, C4). Where one dispatch, type test or virtual call per element is paid: the script VM (5.15), the software renderer's pixel loops (5.5, after a profile), the save codec (5.12 step 6) | 5.15 |
 | D10 | When performance is measured | **On the user's demand, at milestones:** no benchmark target kept in step with every change, no ledger per step | One task that is run when asked (2.11). **The hot paths keep their check** (they are critical): a change in the script VM, the pixel loops, `Common/util`, the sprite cache or the audio mixing compares the generated code or benchmarks, before and after, as STYLE.md "Performance" says. What is dropped is measuring everything at every commit: a change outside the hot paths says what it could cost and is not timed | 2.11 |
+| D11 | How the script VM tells instructions apart | **The most executed ones by compares, before a `switch` for the rest** (the user, 2026-11-27, after 5.15) | On the i7-4790K measured, under Windows with Hyper-V, the `switch`'s one indirect jump was mispredicted at nearly every instruction (4.4–6.9 ns per dispatch, MSVC and clang-cl); the compares took 1.1–2.9 ns, and with GCC they cost nothing measurable against the `switch` (−2% to +6%). The order of the 14 compares comes from the instruction counts of two games: a new decoded instruction that becomes frequent goes into it, measured. No computed `goto` (MSVC lacks it, STYLE.md forbids new `goto`). The cause on Windows is not established: `.compare/helpers/515/disp_bench.cpp` on another machine would tell (docs/performance/script-vm-decoded.md) | — |
 
 ## Next up
 
@@ -94,12 +95,12 @@ wait for upstream review: a fork-only move that would conflict with an open offe
 pre-move tree for `port.py`. The redesign of the engine is closed, and everything up to 5.14 is pushed (LOG.md
 "The push of 5.1a step 5 and 5.13"; macOS has built nothing since 5.11, OPEN.md); 5.15 (the script VM
 decoded at load, the one step meant to make the engine faster than upstream's) is done and not pushed; now come
-the decisions it left, 5.4 to 5.7 and phase 6, and
+5.16 (the calls into the engine, measured first), 5.4 to 5.7 and phase 6, and
 no new redesign of the engine is opened before those.
 
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
-| 1 | **The decisions 5.15 left** (OPEN.md): whether the compares before the `switch` stay; a decoded call into the engine as the next step of the VM, measured as 5.15 was (`.compare/helpers/515`) | 5.15 is done (LOG.md "5.15"): the games' VM time −44% and −47% with MSVC; calls into the engine are now the larger share of what is left | The user; the next step Opus 5.5 `high` |
+| 1 | **5.16 The script VM: calls into the engine.** Step 1 first: measure what a call costs between the script and the engine function's body, and its share of the games' script time; the user decides on step 2 from those numbers | 5.15 made the rest of the VM 1.8× to 1.9× faster in the games, so the way into the engine is now the larger share of what is left; the harness of 5.15 is ready | Opus 5.5 `high`; the timing build of step 1 a Sonnet 5.5 subagent |
 | 2 | **Steps of phase 5 for subagents, in any order:** 5.9 steps 3 and 4 (step 3 is a converter script and an object comparison); 5.10 (tests that pin each type first, each difference removed is a behaviour commit the user decides); 5.8 step 2 | Each is specified in its section and independent of 5.11 and 5.12 | Sonnet 5.5 or Opus 5.5 subagents, built once per batch; Fable 5.2 `high` supervises |
 | 3 | **4.5 + 3.6 on what had no comment pass** (770 files, ~280k lines): batch 8 is done; next the untouched files most-churned first, then the D3D/OpenGL drivers (with `emscripten` and `linux`), then the compiler's parser by function groups. Brief `.compare/briefs/brief-45-fileset.md` (agents never run `prepush.py`) | The files have their final paths since 5.3 (`moves-5.3.tsv`), and a comment pass is cheaper before 5.1 and 5.2 step 2 edit them again | Sonnet 5.5, `medium`, parallel subagents; the parser plan Fable 5.1 |
 | 4 | **Upstream, when convenient:** the PR of `ags4-41-fixes` (the user opens it); U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192) | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
@@ -505,7 +506,33 @@ Each task is a series of small PRs.
   recorded before and after; every test and both games pass.
   *Status (2026-11-27):* done and committed, not pushed (`docs/performance/script-vm-decoded.md`, LOG.md "5.15").
   The games' VM time per instruction: −47% (the auto-test game) and −44% (the private game), MSVC; the benchmark
-  2.0× to 5.6× faster with GCC. Two decisions are left in OPEN.md.
+  2.0× to 5.6× faster with GCC. The compares before the `switch` stay (D11); calls into the engine are 5.16.
+- [ ] **5.16 The script VM: calls into the engine** (D9; `docs/performance/script-vm-decoded.md` "Not done").
+  After 5.15. A call into the engine is the push of each argument onto the call stack (`SCMD_PUSHREAL`), the
+  count (`SCMD_NUMFUNCARGS`), the import loaded (`kScmd_LitToRegImport`, a lookup of the import table), the object
+  for a method (`SCMD_CALLOBJ`), the call (`SCMD_CALLEXT`) and the drop (`SCMD_SUBREALSTACK`). These instructions
+  are 12–18% of what the two games execute. The call itself still converts every argument to a plain pointer
+  (`DirectPtr`), calls through a function pointer with an array of 32-byte `RuntimeScriptValue`s that the binder
+  unpacks (`script_binder.h`), returns a 32-byte value and tests the error state. 5.15's timing build stops its
+  clock around the call, so its numbers hold none of this.
+  1. **Measure first:** a timing build in the harness of 5.15 (`.compare/helpers/515`) that times the call path
+     apart from the engine function's own body, from `SCMD_CALLEXT` to the function's entry and back, with the
+     instructions that prepare it. Counted by kind: static function, method, plugin function, and the number of
+     arguments. Run on the benchmark (`call-engine`, with a case per kind) and the two games, MSVC. Result: ns
+     per call, and the share of a game's script time spent on the way into the engine and back.
+  2. **Design, with the user, if step 1 shows a share worth it.** What can be decided at load: whether the
+     import is a static function, a method or a plugin function, and its address, written into the code in place
+     of the import's index. The arguments are pushed with other instructions in between, each computed first, so
+     the sequence is not one instruction as `kScmd_LocalRead` is. What can go from each call: the import table's
+     lookup, the type tests of `SCMD_CALLEXT`, the conversion of arguments that are already plain values, copies
+     of 32-byte values. What must not change: the script API's names and signatures (C3); a plugin function is
+     still called with `intptr_t` arguments through `CallPluginFunction` (C4). A change of the binder's
+     signature is free (internal), but it touches every generated wrapper: its compile time and code size are
+     part of the design.
+  3. **Build and measure** as 5.15 was: before and after, the benchmark and both games, MSVC and GCC.
+  *Done when:* step 1's numbers are recorded and the user has decided on step 2; if it is done, its design is
+  agreed, its time per call and the games' script time are recorded before and after, and every test and both
+  games pass.
 
 ## Phase 6: Editor
 

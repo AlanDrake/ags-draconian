@@ -81,7 +81,8 @@ both answers. Both games ran with it, to the end, without one.
   | GCC and Clang, in the WSL2 Linux VM on the same machine | 0.6–1.7 | 0.7–1.0 |
 
   Random order cost about 6.5 ns with both forms. The cause on Windows is not established. Players' machines
-  without Hyper-V may predict the `switch` as Linux does here, and the compares lose nothing there.
+  without Hyper-V may predict the `switch` as Linux does here, and the compares lose nothing there. Kept by the
+  user's decision (2026-11-27).
 
 ## Found on the way
 
@@ -97,8 +98,8 @@ both answers. Both games ran with it, to the end, without one.
 - **Calls into the engine.** Their VM side, the instructions that push the arguments and load the import, got the
   general speed-up. The call itself did not change: each argument is converted to a plain pointer, the function is
   called with an array of 32-byte values, and the binder unpacks them. About 12–18% of executed instructions
-  prepare such calls. A decoded call instruction (the import's function written into the code at load, the push,
-  count, call and drop sequence as one instruction) is the next step to measure.
+  prepare such calls. This is PLAN.md 5.16: first measured (the timing build here stops its clock around the
+  call, so these numbers hold none of it), then designed with the user if it is worth it.
 - Reads of `char` and `short` variables, and of fields of managed objects, still go through the generic paths.
 
 ## Measurements

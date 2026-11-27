@@ -4619,9 +4619,11 @@ measuring tools a Sonnet 5.5 subagent, and the end (the removal, the checks, the
 - **Not verified:** the sanitizers; the D3D and OpenGL renderers with the new VM (the timing runs used the
   Software driver; the VM does not depend on the renderer); macOS (the Xcode project lost `cc_static_array.cpp`, no
   local build reads it); GCC 8 and 11; the games with GCC (only the benchmark).
-- **Left open** (OPEN.md): calls into the engine are as they were. Their VM side got the general speed-up; a decoded
-  call instruction is the next step to measure. Whether the compares before the `switch` stay is the user's call:
-  they were measured on one machine.
+- **Left open:** calls into the engine are as they were. Their VM side got the general speed-up; they are PLAN.md
+  5.16, measured first.
+- **Decided by the user (2026-11-27), PLAN.md D11:** the compares before the `switch` stay. They lose nothing measured anywhere,
+  and gain a lot where the `switch` is mispredicted. The cause on Windows is still unknown; `disp_bench.cpp` on
+  another machine would tell whether it is the Hyper-V setup.
 
 ### Open items from finished tasks
 

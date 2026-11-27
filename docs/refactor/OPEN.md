@@ -8,13 +8,6 @@ items. [PLAN.md](PLAN.md) "Next up" says which tasks are next.
 
 ## For the user to decide
 
-- 5.15: whether the compares before the script VM's `switch` stay. On the one machine measured, the `switch`
-  mispredicted on Windows and not in the Linux VM; the compares cost nothing measurable with GCC
-  (docs/performance/script-vm-decoded.md).
-- 5.15: a decoded call into the engine as the next step. The import's function is written into the code at load,
-  and the push, count, call and drop sequence runs as one instruction; about 12–18% of executed instructions
-  prepare such calls.
-
 - 5.1: `NoMultiLoopRepeat` is a `CHECKME`: retire the script variable (still `GameState::NoMultiLoopRepeat`, script offset 72)?
 - 5.1a: the blocking rectangle's shape.
 - 5.11 step 1: whether an 8-bit game's preload image is meant to be drawn with the all-black palette that the Direct3D and OpenGL drivers hold at the first start (`SetStartingPalette` runs after `show_preload` in `engine.cpp`; read in the code, not run).
