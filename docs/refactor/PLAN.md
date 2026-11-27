@@ -90,7 +90,7 @@ C2 is the fork's own save format (D8). The saves of upstream's engines, of any v
 Kept current as tasks land. Model and effort are recommendations for an AI session. The open items of finished
 tasks are in [OPEN.md](OPEN.md). Done (dates, measurements and bugs found on the way: [LOG.md](LOG.md)): phases
 0–2, 3.1, 3.2 (with 3.2c), 3.3, 3.4-1 to 3.4-4, 3.5, 3.7, 4.1, 5.1 steps 1 to 3, 5.1a, 5.2, 5.3,
-5.8 step 1, 5.9 steps 1 and 2, 5.11, 5.12, 5.13, 5.14, 5.15, 5.16, 2.10a, 2.10b item 2, 6.7a, 6.7d, 6.9, 7.1 (but 7.1n). The fork does not
+5.8 step 1, 5.9 steps 1 to 3 (step 3: the character), 5.11, 5.12, 5.13, 5.14, 5.15, 5.16, 2.10a, 2.10b item 2, 6.7a, 6.7d, 6.9, 7.1 (but 7.1n). The fork does not
 wait for upstream review: a fork-only move that would conflict with an open offer is preceded by a tag of the
 pre-move tree for `port.py`. The redesign of the engine is closed, and everything up to 5.14 is pushed (LOG.md
 "The push of 5.1a step 5 and 5.13"; macOS has built nothing since 5.11, OPEN.md); 5.15 (the script VM
@@ -100,7 +100,7 @@ no new redesign of the engine is opened before those.
 
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
-| 1 | **Steps of phase 5 for subagents, in any order:** 5.9 steps 3 and 4 (step 3 is a converter script and an object comparison); 5.10 (tests that pin each type first, each difference removed is a behaviour commit the user decides); 5.8 step 2 | Each is specified in its section and independent of 5.11 and 5.12 | Sonnet 5.5 or Opus 5.5 subagents, built once per batch; Fable 5.2 `high` supervises |
+| 1 | **Steps of phase 5 for subagents, in any order:** 5.9 step 4 (the drift check of `agsdefns.sh`); 5.10 (tests that pin each type first, each difference removed is a behaviour commit the user decides); 5.8 step 2. 5.9 step 3 is done for the character and not pushed; whether it goes on to the other types is the user's decision (OPEN.md) | Each is specified in its section and independent of 5.11 and 5.12 | Sonnet 5.5 or Opus 5.5 subagents, built once per batch; Fable 5.2 `high` supervises |
 | 2 | **4.5 + 3.6 on what had no comment pass** (770 files, ~280k lines): batch 8 is done; next the untouched files most-churned first, then the D3D/OpenGL drivers (with `emscripten` and `linux`), then the compiler's parser by function groups. Brief `.compare/briefs/brief-45-fileset.md` (agents never run `prepush.py`) | The files have their final paths since 5.3 (`moves-5.3.tsv`), and a comment pass is cheaper before 5.1 and 5.2 step 2 edit them again | Sonnet 5.5, `medium`, parallel subagents; the parser plan Fable 5.1 |
 | 3 | **Upstream, when convenient:** the PR of `ags4-41-fixes` (the user opens it); U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192) | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
 
@@ -432,12 +432,14 @@ Each task is a series of small PRs.
      the seven `Derived` fields and the graphic space for the update and for a restore, with a test that compares
      them after a restore. `GetEvents()` stays: the game file's reader is one template over the definitions and
      the GUI classes, whose `Events` is behind that accessor (LOG.md "5.9 step 2").
-  3. **Script properties bound from the member** (Sonnet 5.5 or Opus 5.5 subagents with a converter script,
-     type by type): `FieldGetter`, `FieldSetter`, `FlagGetter`, `FlagSetter` beside the binder, each binding
-     proven identical to the function it replaces by comparing the objects (5.2 step 2's method; the MSVC trap
-     is in RUNTIME-SPLIT.md 6). The character first: 77 of its 142 property functions, about 500 lines; a
-     function with a check, a clamp or a call after the write stays. The helpers that counted them are in
-     `.compare/helpers/59`.
+  3. [x] **Script properties bound from the member, the character:** `FieldGetter`, `FieldSetter`, `FlagGetter`
+     and `FlagSetter` in `script_binder.h`; `Script/bind_fields.py` converts a type's rows and converts a
+     function only when the template's code is identical to it; 74 of the character's 139 property functions
+     are rows without a function (`character.cpp` and `character.h` 570 lines shorter), each proven in the
+     objects and in the Release executable by `Script/compare_bindings.py` (LOG.md "5.9 step 3"). **The other
+     types wait for the user** (OPEN.md): the tool as it is would convert 6 more functions (`AudioClip`) of
+     855, since their properties resolve a handle, call an accessor or read a context; that needs other
+     templates, not more runs.
   4. **The drift check of `agsdefns.sh`:** the imports the compiler reads from it against
      `Engine/test/data/script_exports.txt` (every import registered, a `readonly` attribute without a setter,
      a registered name that no import declares listed with its reason).
@@ -448,8 +450,8 @@ Each task is a series of small PRs.
      `RoomDef` (a class that owns pixel buffers and a `UScript` with a hand-written copy: it needs those
      behind value types or as `Opaque` rows, and no user-declared special members; with 6.7e) and `GameDef` itself
      (private members in its middle, a `unique_ptr`, the GUI lists).
-  6. The member-pointer trait is written twice (`FieldDetail::MemberPointer`, `XmlDetail::MemberPtr` in
-     `Tools/data/xml_fields.h`): one of them, when the tools are next touched.
+  6. [x] The member-pointer trait is written once, `Common/util/member_pointer.h`, for the field tables, the
+     tools' XML rows and the binder (with step 3).
 
   *Done when:* every `XDef` and `XState` struct has its rows (the build fails for a field without one), and a
   test compares two `Game` objects built from the same `GameDef` as equal.

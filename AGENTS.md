@@ -99,7 +99,12 @@ source file: a global is declared once, in its module's header. **A new script A
 the domain file under `Engine/game/` (declared in its header); one table row in
 `Engine/game/script_api/<type>_api.cpp` (`ScMethod<&Type_Name>("Type::Name^2")` or `ScStatic<...>`; the wrapper
 is generated from the signature by `Engine/script/script_binder.h`, a tag in the row where the script's
-contract differs). The script reads game state by offset (`Engine/game/dynobj/script_game.cpp`).
+contract differs). **A property that only returns or assigns a data member of the script object, or tests or
+sets one bit, has no function:** its row binds the member
+(`ScMethod<&FieldGetter<Character, &Character::Z>>("Character::get_Z")`, `FieldSetter`, `FlagGetter`,
+`FlagSetter`; a check, a clamp or a call after the write needs a function). `Script/bind_fields.py` converts
+existing functions, only where the code stays identical. The script reads game state by offset
+(`Engine/game/dynobj/script_game.cpp`).
 
 **Contexts** (RUNTIME-SPLIT.md 2). A value that lives as long as the process (the configuration
 `EngineConfig`, `ResPaths`, the drivers, the loop flags, and values no save holds such as `GameRestoredCount`)

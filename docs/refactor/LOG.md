@@ -4712,6 +4712,68 @@ The design, the change and the runs are Fable 5.2's; no subagent. Numbers and me
 - **Left open** (OPEN.md): the 1–5% on every other instruction on the i7-4790K and GCC's 1.5–2%; the second
   machine's two states.
 
+### 5.9 step 3: the character's script properties bound from the member
+
+*Definition:* PLAN.md 5.9 step 3: a script property that only returns a data member, assigns one, or tests or
+sets one bit is bound from the member by a function template in the binder, and its hand-written function is
+deleted; each binding proven identical to the function it replaces. The character first.
+
+**Status (2026-11-28): done for the character and committed, not pushed; the other types wait for the user's
+decision** (OPEN.md). The design, a probe of the forms, the review and the GCC checks are Fable 5.2's; the
+templates, the tools and the conversion an Opus 5.5 subagent's from a brief
+(`.compare/briefs/brief-59s3-character.md`); the survey of the other types a Sonnet 5.5 subagent's.
+
+- **Built:** `FieldGetter`, `FieldSetter`, `FlagGetter`, `FlagSetter` in `Engine/script/script_binder.h` (a path
+  of members reaches a member of a member; the result and the parameter are `int`, `float` or `bool`; a
+  `static_assert` for an object that does not derive from the member's class and for a member a script cannot
+  hold); five tests in `script_binder_test.cpp`. `Common/util/member_pointer.h` holds the member-pointer trait
+  once, for the field tables, the tools' XML rows and the binder (5.9 item 6; `compare_objects.py`: mechanical).
+- **The converter, `Script/bind_fields.py`:** recognises a candidate by the form of its body, compiles each
+  candidate beside the row that would replace it with the API file's own compile command at `/O2` and at
+  `/O1 /Ob1`, and converts only a pair with identical code; the function's definition and declaration go.
+- **The character:** 139 property functions behind 149 rows; 78 candidates; **74 converted (78 rows)**;
+  `character.cpp` 426 lines shorter, `character.h` 144, `character_api.cpp` 12 longer (wrapped rows). Not
+  identical, so kept as functions: `Character_SetEnabled` and `SetVisible` (`set_enabled(bool)`),
+  `SetTurnBeforeWalking` and `SetTurnWhenFacing` (an `if`/`else`: a conditional move where the template branches).
+- **Two edits before the conversion, a commit of their own:** `Character_GetBlockingRectX/Y` and their setters
+  read `ch->BlockingX` (they looked the character up again by its ID); `engine.cpp` asks `CHF_NODIAGONAL` where
+  it called `Character_GetDiagonalWalking`.
+- **Proof on the built engine** (`Script/compare_bindings.py`, extended: it now compares the function plugins
+  call too, and pairs a member row through a probe of the row's own template arguments), base the tree before
+  the binder:
+  - MinSizeRel objects: `1526 of 1526 wrappers identical (0 converted), tables unchanged; 78 rows (74 functions)
+    bound from members: plugin functions identical, wrappers identical for 0 rows, the call replaced by the
+    inlined body for 78` (without link-time optimisation the old wrapper called into another object).
+  - Release, LTCG, `ags.exe`: `1526 of 1526 wrappers identical; 78 rows (74 functions) bound from members: plugin
+    functions and wrappers identical`.
+- **GCC:** 13.3 at `-O2` and `-O3`, the converter's probe: 73 of the 74 converted pairs identical;
+  `get_TurnWhenFacing` has `shr` where the hand-written function had `sar`, before the same `and $1`. GCC 8.3
+  (the Debian 10 builder image) accepts the test and the probe (`-fsyntax-only`); no partial specialisation on an
+  `auto` parameter is used.
+- **What the brief had wrong, found on the way:**
+  - The probe that preceded the brief compiled with `/permissive-`; the engine does not, and MSVC then deduces
+    `auto Fn` from `&FieldGetter<...>` as a reference to a function: `StaticFunction` and `MethodFunction` have a
+    specialisation for it.
+  - Pairing rows by their order in the registration function does not work at `/O1` (the compiler hoists and
+    shares the wrappers' loads); the comparison compiles a probe per file instead, cross-checked against the name
+    pairing.
+  - "Called by name anywhere" kept seven getters (`GetX`, `GetY`, `GetZ`, `GetFrame`, `GetLoop`, `GetRoom`,
+    `GetScaling`) because two plugins have variables of those names. A plugin gets the function by its script
+    name (`GetScriptFunctionAddress`), so `Plugins/` is not searched; 67 conversions became 74.
+- **The other types, surveyed** (the converter in dry run on 51 types, and a text classifier of the bodies, 22 of
+  24 right in its last spot check; `.compare/helpers/59/survey/REPORT.md`): 855 property functions, 9 candidates,
+  6 would convert (`AudioClip`); 3 of `GUIControl` fail the probe (`GUIControlDef::Flags` is protected). The
+  others resolve a handle or an id first (90), call an accessor of a class with private data (154), read a
+  context without a script object (122), or do one of those after a validity check of the object (140); 92 return
+  an object, a string or an array.
+- **Verified:** `prepush.py --auto --quick` (`format`, `helpers`, `layers`, `buildlists`, `tidy`, `build` with
+  its tests, `headers`) and the `emscripten` stage (`ags.wasm` linked); the subagent's `ctest` in the tree
+  without link-time optimisation, 1482 passed, before the last seven conversions.
+- **Not verified:** `libcxx`, `linux` and `msbuild` (left for the run before a push); a game run, the auto-test
+  game included; a game with `agsflashlight` or `agspalrender`, which call seven of the converted getters;
+  macOS, iOS, Android.
+- **Left open** (OPEN.md): the decision on the other types; the four flag setters; the converter's limits.
+
 ### Open items from finished tasks
 
 The open items are kept in [OPEN.md](OPEN.md) since 2026-11-23, the one list of them. The items that this section held

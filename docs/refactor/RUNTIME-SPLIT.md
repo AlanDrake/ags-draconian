@@ -441,6 +441,18 @@ static_assert(FieldsCoverStruct(kCharacterDefFields), "CharacterDef: a field has
   field; `EveryGameStateFieldIsRestored` does the same for `GameState`), and the save format (`WriteRecord`,
   `ReadRecord`, `SavedFieldsEqual`; section 6a), which adds the operations per value type, not per row. A row's name is
   a part of the save format since a save holds it: a renamed member keeps its row's name.
+- **Script properties bound from the member** (5.9 step 3, the character): a property that only returns or assigns a
+  member, or tests or sets one bit, is a row with a function template and no function of its own
+  (`ScMethod<&FieldGetter<Character, &Character::Z>>("Character::get_Z")`, `FieldSetter`, `FlagGetter`, `FlagSetter`,
+  `script_binder.h`; a path of members reaches `Pivot.X`). The instantiation is a plain function that takes and returns
+  an `int`, a `float` or a `bool` whatever the member's width, since plugins call it as a C function (C4); the script
+  object's type is a template argument, because a member of the second base is at another offset in `Character`. The
+  template reads through a reference cast to the member's class: through `obj->*Member` MSVC adds a null test of the
+  object, four instructions. A flag setter clears the bit and then sets it, the form most hand-written ones had; an
+  `if`/`else` compiles to other code. A function is converted only when the code is identical (`Script/bind_fields.py`
+  compiles both and compares; `Script/compare_bindings.py` proves the built engine): 74 of the character's 139, four
+  flag setters of another form stay, and what has a check, a clamp, a view number plus one or a call after the write
+  stays a named function.
 - 5.9 is done when every `XDef` and `XState` has its rows (the build fails for a field without one) and a test compares
   two `Game` objects started from one definition as equal (the latter exists, 5.11 step 1).
 
@@ -450,15 +462,12 @@ static_assert(FieldsCoverStruct(kCharacterDefFields), "CharacterDef: a field has
   because the game file's reader of the event tables is one template over them and the GUI classes
   (`ReadScriptEventsTablesForObjects`, `Common/data/data_helpers.h`), and a GUI class holds `Events` in a record that
   is a protected base.
-- *5.9 step 3*, script properties bound from the member, in the binder: of the character's 142 property functions
-  (152 binding rows; all types have 1,015), 77 are exact forms (35 return a member, 14 assign one, 28 test or set a
-  flag bit). A function template makes each (`ScMethod<&FieldGetter<Character, &Character::Z>>("Character::get_Z")`:
-  a plain function returning `int` or `float` whatever the member's width, since plugins call it as a C function), with
-  the script object's type a template argument, because a member of the second base is at another offset in
-  `Character`. The trap: the generated code equals the hand-written function's (`mov eax,[rcx+190h]`, MSVC `/O2`) when
-  the template reads through a reference cast to the member's class; through `obj->*Member` MSVC adds a null test of the
-  object, four instructions. So each conversion is proven by comparing the objects, as 5.2 step 2 was. A function with
-  a check, a clamp, a view number plus one or a call after the write stays a named function (65 of the 142).
+- *Script properties bound from the member, beyond the character* (5.9 step 3 built the character, above): the other
+  51 types have 855 property functions, of which the templates reach 6 (`AudioClip`). The rest resolve a handle or an
+  id to the live object first (90), call an accessor of a class with private data (154, the GUI classes), read a
+  context without a script object (122, `Game`, `Speech`, `DialogOptions`), or do one of those after a validity check
+  of the object (140); counted by a text classifier, 22 of 24 right in its last spot check. Reaching them takes a
+  resolver and accessor templates, which is more than "a member or a bit": not designed.
 - *5.9 step 4*, the drift check of `agsdefns.sh`: no rows needed; it compares the imports the compiler reads from
   `agsdefns.sh` with the registered names (`Engine/test/data/script_exports.txt`).
 - *Layout rows* (5.8 step 3, optional): for the game file only, where C1 freezes order, width and padding, one loop for
