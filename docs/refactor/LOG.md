@@ -4625,6 +4625,93 @@ measuring tools a Sonnet 5.5 subagent, and the end (the removal, the checks, the
   and gain a lot where the `switch` is mispredicted. The cause on Windows is still unknown; `disp_bench.cpp` on
   another machine would tell whether it is the Hyper-V setup.
 
+### 5.16: the script VM, calls into the engine
+
+*Definition:* PLAN.md 5.16: step 1 measures what a call costs between the script and the engine function's body
+and its share of a game's script time; the user decides on step 2 (the call decided at load) from those numbers.
+
+**Status (2026-11-27): step 1 done; a first change tried and rejected; step 2 not designed.** No code change is
+left. The numbers and the method are in `docs/performance/script-vm-engine-calls.md`. The harness and the
+timing build are a Sonnet 5.5 subagent's from a brief (`.compare/briefs/brief-516-step1.md`), the runs and the
+change Opus 5.5 `high`, the review of both and this record Fable 5.2.
+
+- **Measured** (MSVC with whole-program optimisation, i7-4790K): a call costs 27–122 ns in the benchmark, by kind
+  and number of arguments (about 37 ns and 15 per argument for a static function). The path (`SCMD_CALLEXT` to
+  the function's body and back) is 3–16 ns of it, the rest the instructions that prepare the call. The auto-test
+  game makes 534k calls in 19.3M instructions, the private game 7.6M in 355M. The whole call is 18–19% of the
+  auto-test game's script time and 10.6% of the private game's, both low estimates (the document says why); the
+  path alone, measured in the games, is 6.8–8.0% and 5.7%.
+- **A second machine** (the user's laptop: i7-9750H, Windows 10, reached over SSH; builds are copied to it, GCC is
+  built in its WSL2): a call costs 18–69 ns there with MSVC and 7–29 ns with GCC 13.
+- **Tried and rejected:** the five instructions of a call moved from the `switch` into the compare chain (D11).
+  On the i7-4790K a call cost 30–43% less; but every other instruction became about 0.6 ns slower (15–25% in the
+  benchmark's loops) with MSVC on both machines, and GCC showed no difference either way. The disassembly of the
+  linked programs shows why: MSVC allocated the loop's registers differently, and what runs between two script
+  instructions went from 8 machine instructions to 11 (the code pointer reloaded from the stack, a 64-bit
+  constant, a second jump). The tests passed with the change (`ctest -R "Script|restore_flow"`, 122 of 122, and
+  the auto-test game 2414 of 2414 with both builds on the laptop).
+- **D11's open question, half answered:** the dispatch benchmark of 5.15 (`disp_bench.cpp`) gives 1.2–1.5 ns per
+  dispatch through the `switch` on the laptop and 4.5–6.9 ns on the i7-4790K, both under Windows 10 with the
+  hypervisor running. So the hypervisor alone does not cause the misprediction; the i7-4790K with its hypervisor
+  off is not tested.
+- **A check that stays:** `.compare/helpers/516/back_edge.py <exe>` prints that sequence for any linked program,
+  without symbols. A change in `ScriptExecutor::Run`'s loop is looked at there before it is timed.
+- **What was wrong in the measuring, found in the review:**
+  - A clock read around each preparing instruction added about 15 ns per instruction, not the 6 ns of the read:
+    kept as an upper bound only (24–33% for the auto-test game).
+  - The timing build's VM is slower than the real one: it executes about 18 instructions between two script
+    instructions (a counter in memory, a table lookup per instruction), the build without instrumentation 8. So
+    the auto-test game ran 9.1–10.4 ns per instruction in it, against the 8.5–8.8 of 5.15's timing build, and the
+    shares above are divided by too large a script time.
+  - Game timings on the laptop are not used: its benchmark is faster than the desktop's and its game's VM slower
+    (14.0 against 9.2 ns per instruction). Not explained (the runs were a scheduled task, below-normal priority
+    by default; the processor may slow down between frames).
+- **Not verified:** GCC and the games together (GCC ran the benchmark only); the private game on the laptop (run
+  with the rejected change, of no use); `prepush.py` (no code change is left).
+- **Not done:** step 2. A variant of the rejected change that keeps the loop's code was not tried.
+- **For the user to decide:** whether step 2 is designed, later or not at all (PLAN.md 5.16).
+
+**Step 2 (2026-11-27): done and committed, not pushed.** The user asked for a try and kept it after the numbers.
+The design, the change and the runs are Fable 5.2's; no subagent. Numbers and method:
+`docs/performance/script-vm-engine-calls.md` "Step 2".
+
+- **The change:** a call of a function of the engine or of a plugin is one instruction, decided when the imports
+  are resolved (`RuntimeScript::DecodeEngineCall`): `kScmd_CallStatic`, `kScmd_CallMethod`, `kScmd_CallPlugin`
+  stand for the count, the import's load, the call and the drop of the arguments, `kScmd_CallObjMethod` also for
+  `SCMD_CALLOBJ`. The function's address is in the code; the instructions under it keep their cells; a call
+  that is not written as the compilers write it stays compiled. The binder is untouched. Files:
+  `Engine/script/runtimescript.{h,cpp}`, `scriptexecutor.{h,cpp}`, `Common/platform/types.h` (`NOINLINE`), four
+  tests in `script_vm_test.cpp` and `script_bytecode_test.cpp`.
+- **The loop's code decided the form:** with the call's code in the `switch` the back edge had 12 machine
+  instructions, as a function given the instruction's cells 11, as a function given the position 8 (HEAD's).
+- **Measured on the i7-4790K** (a short set at the end, on the user's word; MSVC): a call 16–51% cheaper in the
+  benchmark (20–33 ns; a method with two arguments 74.9 → 41.7 ns); the auto-test game's script time lower in
+  every one of 5 pairs of runs (means −4.9%, medians −2.9%); **every other benchmark case 1–5% slower** (the
+  loop over locals 3.21 → 3.35 ns per instruction) with the same eight instructions on the back edge: where
+  the loop's code lies.
+- **Measured on the second machine** (i7-9750H): MSVC, a call 13–35% cheaper in the benchmark (a method with
+  two arguments 44.4 → 28.9 ns), the other cases unchanged; the auto-test game's script time −4.3% (6 pairs of
+  runs, every pair) and the private game's −3.0% (one run each); instructions −10.6% and −7.7%. GCC: a call
+  1–4 ns cheaper, a plugin's 0.5–1.5 ns dearer, **every other instruction 1.5–2% slower** (the same loop head;
+  the handlers are placed in another order).
+- **What was wrong in the measuring, found on the way:**
+  - The timing build with a count in the loop gave +0.7% and +2.4% for the change: its hook kept a pointer to the
+    instruction's cells in the changed engine only, one more step before every opcode's load. Reported to the
+    user as "no change" before it was found, then withdrawn.
+  - A clock around the whole run that stops in the binder's wrappers counts the bodies of about a hundred
+    functions registered without the binder (`System.Log` writes to the console): 2.5 s for 0.2 s of script.
+  - Used in the end: `AGS_VMOUTER`, no hook in the loop or in a wrapper (a thunk per registered function).
+  - The second machine has a fast and a slow state (about 1.9 times apart) and changes between them within a
+    set of runs; the priority class is not the cause. Pairs of runs are compared within one state.
+- **Verified:** `ctest -R "Script|restore_flow"` 126 of 126; `prepush.py --auto --quick` (the build stage on a
+  second run: the linker was out of memory in the first) and the `emscripten` stage; the auto-test game (2414 of
+  2414) and the private game (53 of 53 rooms) with every engine built, and both with a `DEBUG_CC_EXEC` build;
+  `prepush.py --auto`, once, before the commit.
+- **Not verified:** the private game on the i7-4790K; a game with GCC; the sanitizers, the fuzz
+  target; the private game's timing is one run per engine.
+- **Left open** (OPEN.md): the 1–5% on every other instruction on the i7-4790K and GCC's 1.5–2%; the second
+  machine's two states.
+
 ### Open items from finished tasks
 
 The open items are kept in [OPEN.md](OPEN.md) since 2026-11-23, the one list of them. The items that this section held

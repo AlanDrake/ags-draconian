@@ -83,27 +83,26 @@ C2 is the fork's own save format (D8). The saves of upstream's engines, of any v
 | D8 | Saves of other engines (C2) | **Not loaded**: the engine reads the fork's save format only | The legacy reader, its fixtures and its tests are deleted (5.12 step 5); the defects known in it close with it; a save with upstream's signature is refused with a message that says why. A later upstream save version is no concern | 5.12 step 5, 5.13 |
 | D9 | A data-oriented redesign of the engine | **The entity layout stays; the per-element paths are what changes** | No structure of arrays for characters or objects: about 0.1% of a frame to gain (LOG.md "5.1a step 3", the layout benchmark), and scripts and plugins hold their addresses (C3, C4). Where one dispatch, type test or virtual call per element is paid: the script VM (5.15), the software renderer's pixel loops (5.5, after a profile), the save codec (5.12 step 6) | 5.15 |
 | D10 | When performance is measured | **On the user's demand, at milestones:** no benchmark target kept in step with every change, no ledger per step | One task that is run when asked (2.11). **The hot paths keep their check** (they are critical): a change in the script VM, the pixel loops, `Common/util`, the sprite cache or the audio mixing compares the generated code or benchmarks, before and after, as STYLE.md "Performance" says. What is dropped is measuring everything at every commit: a change outside the hot paths says what it could cost and is not timed | 2.11 |
-| D11 | How the script VM tells instructions apart | **The most executed ones by compares, before a `switch` for the rest** (the user, 2026-11-27, after 5.15) | On the i7-4790K measured, under Windows with Hyper-V, the `switch`'s one indirect jump was mispredicted at nearly every instruction (4.4–6.9 ns per dispatch, MSVC and clang-cl); the compares took 1.1–2.9 ns, and with GCC they cost nothing measurable against the `switch` (−2% to +6%). The order of the 14 compares comes from the instruction counts of two games: a new decoded instruction that becomes frequent goes into it, measured. No computed `goto` (MSVC lacks it, STYLE.md forbids new `goto`). The cause on Windows is not established: `.compare/helpers/515/disp_bench.cpp` on another machine would tell (docs/performance/script-vm-decoded.md) | — |
+| D11 | How the script VM tells instructions apart | **The most executed ones by compares, before a `switch` for the rest** (the user, 2026-11-27, after 5.15) | On the i7-4790K measured, under Windows with Hyper-V, the `switch`'s one indirect jump was mispredicted at nearly every instruction (4.4–6.9 ns per dispatch, MSVC and clang-cl); the compares took 1.1–2.9 ns, and with GCC they cost nothing measurable against the `switch` (−2% to +6%). The order of the 14 compares comes from the instruction counts of two games: a new decoded instruction that becomes frequent goes into it, measured. No computed `goto` (MSVC lacks it, STYLE.md forbids new `goto`). The cause on Windows is not established (docs/performance/script-vm-decoded.md). A second machine (i7-9750H, Windows 10, hypervisor running) predicts the `switch` (1.2–1.5 ns): it is not the hypervisor alone; the i7-4790K with its hypervisor off is not tested. **More compares are not free with MSVC:** five more made every instruction about 0.6 ns slower (5.16, docs/performance/script-vm-engine-calls.md); the loop's generated code is looked at first (`.compare/helpers/516/back_edge.py`) | — |
 
 ## Next up
 
 Kept current as tasks land. Model and effort are recommendations for an AI session. The open items of finished
 tasks are in [OPEN.md](OPEN.md). Done (dates, measurements and bugs found on the way: [LOG.md](LOG.md)): phases
 0–2, 3.1, 3.2 (with 3.2c), 3.3, 3.4-1 to 3.4-4, 3.5, 3.7, 4.1, 5.1 steps 1 to 3, 5.1a, 5.2, 5.3,
-5.8 step 1, 5.9 steps 1 and 2, 5.11, 5.12, 5.13, 5.14, 5.15, 2.10a, 2.10b item 2, 6.7a, 6.7d, 6.9, 7.1 (but 7.1n). The fork does not
+5.8 step 1, 5.9 steps 1 and 2, 5.11, 5.12, 5.13, 5.14, 5.15, 5.16, 2.10a, 2.10b item 2, 6.7a, 6.7d, 6.9, 7.1 (but 7.1n). The fork does not
 wait for upstream review: a fork-only move that would conflict with an open offer is preceded by a tag of the
 pre-move tree for `port.py`. The redesign of the engine is closed, and everything up to 5.14 is pushed (LOG.md
 "The push of 5.1a step 5 and 5.13"; macOS has built nothing since 5.11, OPEN.md); 5.15 (the script VM
-decoded at load, the one step meant to make the engine faster than upstream's) is done and not pushed; now come
-5.16 (the calls into the engine, measured first), 5.4 to 5.7 and phase 6, and
+decoded at load, the one step meant to make the engine faster than upstream's) and 5.16 (a call into the engine
+as one instruction) are done and not pushed; now come 5.4 to 5.7 and phase 6, and
 no new redesign of the engine is opened before those.
 
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
-| 1 | **5.16 The script VM: calls into the engine.** Step 1 first: measure what a call costs between the script and the engine function's body, and its share of the games' script time; the user decides on step 2 from those numbers | 5.15 made the rest of the VM 1.8× to 1.9× faster in the games, so the way into the engine is now the larger share of what is left; the harness of 5.15 is ready | Opus 5.5 `high`; the timing build of step 1 a Sonnet 5.5 subagent |
-| 2 | **Steps of phase 5 for subagents, in any order:** 5.9 steps 3 and 4 (step 3 is a converter script and an object comparison); 5.10 (tests that pin each type first, each difference removed is a behaviour commit the user decides); 5.8 step 2 | Each is specified in its section and independent of 5.11 and 5.12 | Sonnet 5.5 or Opus 5.5 subagents, built once per batch; Fable 5.2 `high` supervises |
-| 3 | **4.5 + 3.6 on what had no comment pass** (770 files, ~280k lines): batch 8 is done; next the untouched files most-churned first, then the D3D/OpenGL drivers (with `emscripten` and `linux`), then the compiler's parser by function groups. Brief `.compare/briefs/brief-45-fileset.md` (agents never run `prepush.py`) | The files have their final paths since 5.3 (`moves-5.3.tsv`), and a comment pass is cheaper before 5.1 and 5.2 step 2 edit them again | Sonnet 5.5, `medium`, parallel subagents; the parser plan Fable 5.1 |
-| 4 | **Upstream, when convenient:** the PR of `ags4-41-fixes` (the user opens it); U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192) | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
+| 1 | **Steps of phase 5 for subagents, in any order:** 5.9 steps 3 and 4 (step 3 is a converter script and an object comparison); 5.10 (tests that pin each type first, each difference removed is a behaviour commit the user decides); 5.8 step 2 | Each is specified in its section and independent of 5.11 and 5.12 | Sonnet 5.5 or Opus 5.5 subagents, built once per batch; Fable 5.2 `high` supervises |
+| 2 | **4.5 + 3.6 on what had no comment pass** (770 files, ~280k lines): batch 8 is done; next the untouched files most-churned first, then the D3D/OpenGL drivers (with `emscripten` and `linux`), then the compiler's parser by function groups. Brief `.compare/briefs/brief-45-fileset.md` (agents never run `prepush.py`) | The files have their final paths since 5.3 (`moves-5.3.tsv`), and a comment pass is cheaper before 5.1 and 5.2 step 2 edit them again | Sonnet 5.5, `medium`, parallel subagents; the parser plan Fable 5.1 |
+| 3 | **Upstream, when convenient:** the PR of `ags4-41-fixes` (the user opens it); U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192) | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
 
 ---
 
@@ -507,7 +506,7 @@ Each task is a series of small PRs.
   *Status (2026-11-27):* done and committed, not pushed (`docs/performance/script-vm-decoded.md`, LOG.md "5.15").
   The games' VM time per instruction: −47% (the auto-test game) and −44% (the private game), MSVC; the benchmark
   2.0× to 5.6× faster with GCC. The compares before the `switch` stay (D11); calls into the engine are 5.16.
-- [ ] **5.16 The script VM: calls into the engine** (D9; `docs/performance/script-vm-decoded.md` "Not done").
+- [x] **5.16 The script VM: calls into the engine** (D9; `docs/performance/script-vm-decoded.md` "Not done").
   After 5.15. A call into the engine is the push of each argument onto the call stack (`SCMD_PUSHREAL`), the
   count (`SCMD_NUMFUNCARGS`), the import loaded (`kScmd_LitToRegImport`, a lookup of the import table), the object
   for a method (`SCMD_CALLOBJ`), the call (`SCMD_CALLEXT`) and the drop (`SCMD_SUBREALSTACK`). These instructions
@@ -533,6 +532,26 @@ Each task is a series of small PRs.
   *Done when:* step 1's numbers are recorded and the user has decided on step 2; if it is done, its design is
   agreed, its time per call and the games' script time are recorded before and after, and every test and both
   games pass.
+  *Status (2026-11-27):* step 1 is done (`docs/performance/script-vm-engine-calls.md`, LOG.md "5.16"): a call
+  costs 27–122 ns with MSVC on the i7-4790K, 18–69 ns on a second machine and 7–29 ns with GCC there; the way into
+  the engine and back is about 20–25% of the auto-test game's script time and 11–14% of the private game's, most
+  of it the preparing instructions, not `SCMD_CALLEXT`. A first change (those instructions in the compare chain)
+  is rejected: calls 30–43% cheaper on the i7-4790K only, every other instruction 15–25% slower with MSVC, because
+  the loop's registers were allocated differently. **Step 2 waits for the user's decision.** What step 1 says for
+  its design: remove instructions from a call (the count, the import load and the drop folded into the call
+  instruction) and do not grow the loop; any change of the loop is looked at with
+  `.compare/helpers/516/back_edge.py` before it is timed; the timing build must count per call, not per
+  instruction, and game timings on the second machine are not trusted yet.
+  *Status of step 2 (2026-11-27): done and committed, not pushed; the user kept it after its numbers.* A call of
+  a function of the engine or of a plugin is one instruction, decided when the imports are resolved (`kScmd_CallStatic`,
+  `kScmd_CallMethod`, `kScmd_CallPlugin`, and `kScmd_CallObjMethod` with the object's instruction; the function's
+  address in the code; `RuntimeScript::DecodeEngineCall`): a method's call is one instruction where it was five.
+  Its code is a function of its own (`ScriptExecutor::CallDecoded`, `NOINLINE`, given the position): in the loop
+  it cost every instruction, as in step 1. With MSVC a call is 16–51% cheaper in the benchmark on the i7-4790K
+  (20–33 ns) and 13–35% on the second machine, and the auto-test game's script time 3–5% lower on both; **every
+  other instruction is 1–5% slower on the i7-4790K** in this build, and 1.5–2% with GCC (where the loop's code
+  lies, with the same instructions in it). The binder is not touched. Tests, both games and `prepush.py --auto`
+  pass. Open (OPEN.md): that cost.
 
 ## Phase 6: Editor
 

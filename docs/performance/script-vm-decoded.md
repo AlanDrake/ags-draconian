@@ -27,6 +27,8 @@ the larger cost was paid by every instruction.
 | `kScmd_LitToRegGlobal`, `..String`, `..Import`, `..Stack` | `SCMD_LITTOREG` with a fixup | the fixup's type; a string's address. A plain `SCMD_LITTOREG` is now a number, no fixup test |
 | `kScmd_LoadSpEntry` | `SCMD_LOADSPOFFS` | the stack entry, counted from the top, and the bytes into it: no walk |
 | `kScmd_LocalRead` | `SCMD_LOADSPOFFS` + `SCMD_MEMREAD` | both as one instruction. It lies over the first; the second keeps its cells, where a jump may still lead |
+| `kScmd_CallStatic`, `..Method`, `..Plugin` | `SCMD_NUMFUNCARGS` + `SCMD_LITTOREG` of an import + `SCMD_CALLEXT`, and the `SCMD_SUBREALSTACK` after it | the function's address and how it is called; the count (5.16, [script-vm-engine-calls.md](script-vm-engine-calls.md)) |
+| `kScmd_CallObjMethod` | `SCMD_CALLOBJ` + `kScmd_CallMethod` | the same, with the object's instruction |
 | `kScmd_Invalid` | an unknown code, or an instruction the code ends in | running it is a script error |
 
 `SCMD_WRITELIT`, the other instruction with a fixup, is rare and still resolves its fixup when it runs.
@@ -99,7 +101,8 @@ both answers. Both games ran with it, to the end, without one.
   general speed-up. The call itself did not change: each argument is converted to a plain pointer, the function is
   called with an array of 32-byte values, and the binder unpacks them. About 12–18% of executed instructions
   prepare such calls. This is PLAN.md 5.16: first measured (the timing build here stops its clock around the
-  call, so these numbers hold none of it), then designed with the user if it is worth it.
+  call, so these numbers hold none of it), then designed with the user if it is worth it. The measurement is in
+  [script-vm-engine-calls.md](script-vm-engine-calls.md).
 - Reads of `char` and `short` variables, and of fields of managed objects, still go through the generic paths.
 
 ## Measurements

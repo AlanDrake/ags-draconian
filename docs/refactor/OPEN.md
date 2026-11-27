@@ -21,6 +21,7 @@ items. [PLAN.md](PLAN.md) "Next up" says which tasks are next.
 - 3.1: the local branch `ags4-framescript` (`5fb51ad7d`, an experiment on frame sounds, on no other branch): delete it?
 - Sprite placement (long-term testing by the user): the software renderer's scaling, hit tests on the truncated scaled size, truncated frame offsets, a camera stretch by integer maths.
 - 5.11 step 3: the script data of a module that the save lacks stays the running game's, so its pointers hold handles of the replaced pool.
+- 5.16: the decoded call into the engine makes every other instruction 1–5% slower on the i7-4790K with MSVC and 1.5–2% with GCC, by where the loop's code lies (the same instructions in it); a call is 20–33 ns cheaper there and the auto-test game's script time 3–5% lower (`docs/performance/script-vm-engine-calls.md` "Step 2"). Keep as it is, or look for a form that leaves the loop where it was; no game was timed with GCC, the private game not on the i7-4790K.
 
 ## To fix (the task that takes it)
 
