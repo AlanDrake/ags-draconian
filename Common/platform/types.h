@@ -44,6 +44,21 @@
 #endif
 #endif
 
+// A function that stays a call wherever it is used, whole-program optimisation included: for code that must not
+// become part of a hot loop's function (it would take registers from the loop)
+#ifndef NOINLINE
+#ifdef _MSC_VER
+#define NOINLINE __declspec(noinline)
+
+#elif defined(__GNUC__) || __has_attribute(__noinline__)
+#define NOINLINE __attribute__((__noinline__))
+
+#else
+#define NOINLINE
+
+#endif
+#endif
+
 // Format compile time guard for printf style variadic functions in AGS
 //
 // NOTE: always mark the format string with AGS_FORMAT_ARG.

@@ -53,6 +53,10 @@ enum ScriptOpArgIsReg
 
 struct ScriptCommandInfo
 {
+    // The most cells an instruction has after its own. A compiled one has three at most; a decoded one that
+    // lies over several compiled instructions has theirs (kScmd_CallObjMethod).
+    static constexpr int kMaxArgs = 8;
+
     constexpr ScriptCommandInfo(const int32_t code, const char *cmdname, const int arg_count,
                                 const ScriptOpArgIsReg arg_is_reg)
         : Code(code),
@@ -66,7 +70,7 @@ struct ScriptCommandInfo
     const int32_t Code = 0;
     const char *CmdName = nullptr;
     const int ArgCount = 0;
-    const bool ArgIsReg[3]{};
+    const bool ArgIsReg[kMaxArgs]{};
 };
 
 // Instructions that only a loaded script has. RuntimeScript writes them over instructions of the compiled script,
@@ -95,6 +99,25 @@ enum DecodedScriptCommand : int32_t
     // It lies over the first of the two; the second stays in its cells, where a jump may still lead. arg1 is
     // kScmd_LoadSpEntry's and arg3 is SCMD_MEMREAD's register; arg2 is the cell of SCMD_MEMREAD itself.
     kScmd_LocalRead,
+    // A call of a function of the engine or of a plugin, with what the compiled script has around it, as one
+    // instruction: SCMD_NUMFUNCARGS (the number of arguments), kScmd_LitToRegImport (the function), SCMD_CALLEXT
+    // (the call) and, after a call with arguments, the SCMD_SUBREALSTACK that takes them off. It lies over the
+    // first of them; the others keep their cells, where a jump may still lead. arg1 is the function's address,
+    // which the compiled instructions look up in the import table at every call; the number of arguments, which
+    // stood there, is in the instruction's own cell (CallArgCountOf), as the script of SCMD_CALLAS is. arg2 to
+    // arg6 are the cells of kScmd_LitToRegImport and SCMD_CALLEXT. SCMD_SUBREALSTACK is not among them: it
+    // stands after the instruction, and the executor steps over it. RuntimeScript::DecodeEngineCall says which
+    // calls become one of these. The instruction says how the function is called:
+    // without an object (a ScriptAPIFunction),
+    kScmd_CallStatic,
+    // with the object that an SCMD_CALLOBJ before it gave (a ScriptAPIObjectFunction),
+    kScmd_CallMethod,
+    // as a function of a plugin (ScriptExecutor::CallPluginFunction), with such an object if there is one.
+    kScmd_CallPlugin,
+    // SCMD_CALLOBJ and the kScmd_CallMethod right after it, as one instruction, which lies over SCMD_CALLOBJ:
+    // arg1 is its register, arg2 the cell of kScmd_CallMethod, arg3 the function's address. With the count in
+    // its own cell too.
+    kScmd_CallObjMethod,
     // What the compiled script has where an instruction should be: a code that is none, or an instruction
     // that the code ends in. Running it is a script error.
     kScmd_Invalid,
@@ -187,6 +210,10 @@ inline constexpr ScriptCommandInfo sccmd_info[kScmd_Count] = {
     ScriptCommandInfo(kScmd_LitToRegStack, "movl.stack", 2, kScOpOneArgIsReg),
     ScriptCommandInfo(kScmd_LoadSpEntry, "load.sp.entry", 1, kScOpNoArgIsReg),
     ScriptCommandInfo(kScmd_LocalRead, "local.read4", 3, kScOpArg3IsReg),
+    ScriptCommandInfo(kScmd_CallStatic, "farcall.static", 6, kScOpNoArgIsReg),
+    ScriptCommandInfo(kScmd_CallMethod, "farcall.method", 6, kScOpNoArgIsReg),
+    ScriptCommandInfo(kScmd_CallPlugin, "farcall.plugin", 6, kScOpNoArgIsReg),
+    ScriptCommandInfo(kScmd_CallObjMethod, "callobj.farcall.method", 8, kScOpArg1IsReg),
     ScriptCommandInfo(kScmd_Invalid, "invalid", 0, kScOpNoArgIsReg),
 };
 
@@ -194,6 +221,19 @@ inline constexpr ScriptCommandInfo sccmd_info[kScmd_Count] = {
 constexpr int32_t CellsOf(int32_t code)
 {
     return 1 + sccmd_info[code].ArgCount;
+}
+
+// The cell of a kScmd_Call* instruction: its code, and above it the number of arguments of the call, in the bits
+// where SCMD_CALLAS has its script. A call with more arguments than kMaxCallArgCount is left as compiled (half of
+// what the bits hold: a cell of 32 bits stays a positive number).
+constexpr int32_t kMaxCallArgCount = INSTANCE_ID_MASK >> 1;
+constexpr intptr_t CallInstruction(DecodedScriptCommand code, int32_t arg_count)
+{
+    return static_cast<intptr_t>(code) | (static_cast<intptr_t>(arg_count) << INSTANCE_ID_SHIFT);
+}
+constexpr int32_t CallArgCountOf(intptr_t cell)
+{
+    return static_cast<int32_t>((cell >> INSTANCE_ID_SHIFT) & INSTANCE_ID_MASK);
 }
 
 // The argument of kScmd_LoadSpEntry: an entry's distance from the top of the stack and an offset into it, in
@@ -357,6 +397,10 @@ private:
     // Using resolved imports array, resolve the IMPORT fixups
     // Also change CALLEXT op-codes to CALLAS when they pertain to a runtime script
     bool ResolveImportFixups();
+    // Writes a kScmd_Call* instruction over the call that the kScmd_LitToRegImport at "load" belongs to, if the
+    // import is a function of the engine or of a plugin and the instructions around it are the ones the
+    // compilers write for its call. Any other call stays as compiled.
+    void DecodeEngineCall(size_t load, const RuntimeScriptValue &function);
 
     // 1024 because we use 10 bits to hold instance number
     static const int32_t MaxLinkedScripts = 1024;

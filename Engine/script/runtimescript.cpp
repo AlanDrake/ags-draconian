@@ -362,13 +362,59 @@ bool RuntimeScript::ResolveImportFixups()
             return false;
         }
         _code[fixup] = import_index;
-        if (IsLitToRegArgument(fixup))
+        const bool is_load = IsLitToRegArgument(fixup);
+        if (is_load)
             _code[fixup - 2] = kScmd_LitToRegImport;
         // If the call is to another script function, then CALLEXT must be replaced with CALLAS
-        if ((import->ScriptID >= 0) && ((_code[fixup + 1] & INSTANCE_ID_REMOVEMASK) == SCMD_CALLEXT))
+        if ((import->ScriptID >= 0) && (fixup + 1 < _code.size()) &&
+            ((_code[fixup + 1] & INSTANCE_ID_REMOVEMASK) == SCMD_CALLEXT))
             _code[fixup + 1] = SCMD_CALLAS | (import->ScriptID << INSTANCE_ID_SHIFT);
+        else if (is_load)
+            DecodeEngineCall(fixup - 2, import->Value);
     }
     return true;
+}
+
+void RuntimeScript::DecodeEngineCall(const size_t load, const RuntimeScriptValue &function)
+{
+    DecodedScriptCommand call = kScmd_Invalid;
+    switch (function.Type)
+    {
+    case kScValStaticFunction: call = kScmd_CallStatic; break;
+    case kScValObjectFunction: call = kScmd_CallMethod; break;
+    case kScValPluginFunction: call = kScmd_CallPlugin; break;
+    default: return; // a variable, or a function of a script
+    }
+
+    // The compilers call an import with these instructions, one after another:
+    //     SCMD_NUMFUNCARGS n; SCMD_LITTOREG ax, <import>; SCMD_CALLEXT ax; SCMD_SUBREALSTACK n (if n > 0)
+    // A call that differs in anything runs as compiled: what the decoded instruction does must be what these do.
+    const size_t count_cells = CellsOf(SCMD_NUMFUNCARGS);
+    const size_t call_at = load + CellsOf(kScmd_LitToRegImport);
+    const size_t after = call_at + CellsOf(SCMD_CALLEXT);
+    if (load < count_cells || after > _checkedCodeSize)
+        return;
+    const size_t count_at = load - count_cells;
+    if (!_instructionStarts[count_at] || _code[count_at] != SCMD_NUMFUNCARGS)
+        return;
+    // one register gets the function's address and then the call's result: nothing is left of the address
+    if (_code[load + 1] != SREG_AX || _code[call_at] != SCMD_CALLEXT || _code[call_at + 1] != SREG_AX)
+        return;
+    const intptr_t arg_count = _code[count_at + 1];
+    if (arg_count < 0 || arg_count > kMaxCallArgCount || function.Ptr == nullptr)
+        return;
+    // the arguments are taken off right after the call, as many as it has
+    if (arg_count > 0 && (after + CellsOf(SCMD_SUBREALSTACK) > _checkedCodeSize || _code[after] != SCMD_SUBREALSTACK ||
+                          _code[after + 1] != arg_count))
+        return;
+
+    _code[count_at] = CallInstruction(call, static_cast<int32_t>(arg_count));
+    _code[count_at + 1] = reinterpret_cast<intptr_t>(function.Ptr);
+    // with the instruction that gives the method its object, if it stands right before
+    const size_t object_cells = CellsOf(SCMD_CALLOBJ);
+    if (call == kScmd_CallMethod && count_at >= object_cells && _instructionStarts[count_at - object_cells] &&
+        _code[count_at - object_cells] == SCMD_CALLOBJ)
+        _code[count_at - object_cells] = CallInstruction(kScmd_CallObjMethod, static_cast<int32_t>(arg_count));
 }
 
 // TODO: it is possible to deduce global var's size at start with

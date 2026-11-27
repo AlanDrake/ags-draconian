@@ -364,3 +364,199 @@ TEST_F(ScriptBytecode, DecodedOffsetBeforeTheStackIsAnError)
     const String err = RunFails({SCMD_THISBASE, 0, SCMD_LOADSPOFFS, 8, SCMD_MEMREAD, SREG_AX, SCMD_RET});
     EXPECT_TRUE(Contains(err, "accessing address before stack's head")) << err.GetCStr();
 }
+
+namespace
+{
+
+// The imports of the hand-assembled calls: a function of the engine without an object and one with
+int BytecodeImportCalls = 0;
+
+RuntimeScriptValue BytecodeTwice(const RuntimeScriptValue *params, int32_t param_count)
+{
+    ++BytecodeImportCalls;
+    return RuntimeScriptValue().SetInt32(param_count > 0 ? params[0].IValue * 2 : -1);
+}
+
+RuntimeScriptValue BytecodeRead(void *self, const RuntimeScriptValue *, int32_t)
+{
+    ++BytecodeImportCalls;
+    return RuntimeScriptValue().SetInt32(*static_cast<const int32_t *>(self));
+}
+
+// Their indexes in a script's list of imports (ScriptBytecodeCalls::Link)
+constexpr int32_t kImportTwice = 0;
+constexpr int32_t kImportRead = 1;
+
+} // namespace
+
+// Fixture for hand-assembled calls of imports: the two functions above are in the import table (simp) for the
+// length of a test, and a script is linked with them.
+class ScriptBytecodeCalls : public ScriptBytecode
+{
+protected:
+    void SetUp() override
+    {
+        ScriptBytecode::SetUp();
+        BytecodeImportCalls = 0;
+        ccAddExternalStaticFunction("BytecodeTwice^1", BytecodeTwice);
+        ccAddExternalObjectFunction("BytecodeData::Read^0", BytecodeRead);
+    }
+
+    void TearDown() override
+    {
+        ccRemoveExternalSymbol("BytecodeTwice^1");
+        ccRemoveExternalSymbol("BytecodeData::Read^0");
+        ScriptBytecode::TearDown();
+    }
+
+    // The code as a linked script, whose imports are kImportTwice and kImportRead and whose global data is one
+    // int of the value 31
+    const RuntimeScript *Link(const std::vector<int32_t> &code, const std::vector<Fixup> &fixups)
+    {
+        const auto compiled = Assemble(code, fixups, {31, 0, 0, 0});
+        compiled->imports = {"BytecodeTwice^1", "BytecodeData::Read^0"};
+        std::unique_ptr<RuntimeScript> script = RuntimeScript::Create(compiled.get());
+        if (!script || !script->ResolveImports(simp))
+        {
+            ADD_FAILURE() << "the script was not linked: " << cc_get_error().ErrorString.GetCStr();
+            return nullptr;
+        }
+        _scripts.push_back(std::move(script));
+        return _scripts.back().get();
+    }
+
+    ScriptExecError RunLinked(const RuntimeScript *script)
+    {
+        return scriptExecutor->Run(&_thread, script, "f", nullptr, 0);
+    }
+};
+
+// The call of an engine function is one instruction once the script is linked; the instructions it stands for
+// keep their cells, so a jump to the second of them runs the rest of the call as compiled.
+TEST_F(ScriptBytecodeCalls, JumpIntoADecodedCallRunsItsInstructions)
+{
+    for (const int32_t falls_through : {0, 1})
+    {
+        const std::vector<int32_t> code = {
+            SCMD_LITTOREG,     SREG_AX, 21,            // 0
+            SCMD_PUSHREAL,     SREG_AX,                // 3: the argument
+            SCMD_LITTOREG,     SREG_AX, falls_through, // 5
+            SCMD_JZ,           2,                      // 8: to 12 when ax is 0
+            SCMD_NUMFUNCARGS,  1,                      // 10
+            SCMD_LITTOREG,     SREG_AX, kImportTwice,  // 12
+            SCMD_CALLEXT,      SREG_AX,                // 15
+            SCMD_SUBREALSTACK, 1,                      // 17
+            SCMD_RET,                                  // 19
+        };
+        const RuntimeScript *script = Link(code, {{14, FIXUP_IMPORT}});
+        ASSERT_NE(nullptr, script);
+        EXPECT_EQ(CallInstruction(kScmd_CallStatic, 1), script->GetCode()[10]);
+        EXPECT_EQ(reinterpret_cast<intptr_t>(&BytecodeTwice), script->GetCode()[11]);
+        EXPECT_EQ(kScmd_LitToRegImport, script->GetCode()[12]);
+        EXPECT_EQ(SCMD_CALLEXT, script->GetCode()[15]);
+        EXPECT_EQ(SCMD_SUBREALSTACK, script->GetCode()[17]);
+        BytecodeImportCalls = 0;
+        ASSERT_EQ(kScExecErr_None, RunLinked(script)) << cc_get_error().ErrorString.GetCStr();
+        EXPECT_EQ(42, scriptExecutor->GetReturnValue());
+        EXPECT_EQ(1, BytecodeImportCalls);
+    }
+}
+
+// A call that is not written as the compilers write it keeps its instructions, and runs as before
+TEST_F(ScriptBytecodeCalls, CallUnlikeTheCompilersStaysCompiled)
+{
+    // the function's address in another register than ax
+    const std::vector<int32_t> other_register = {
+        SCMD_LITTOREG,     SREG_AX, 21,           // 0
+        SCMD_PUSHREAL,     SREG_AX,               // 3
+        SCMD_NUMFUNCARGS,  1,                     // 5
+        SCMD_LITTOREG,     SREG_BX, kImportTwice, // 7
+        SCMD_CALLEXT,      SREG_BX,               // 10
+        SCMD_SUBREALSTACK, 1,                     // 12
+        SCMD_RET,                                 // 14
+    };
+    // more arguments taken off than the call has
+    const std::vector<int32_t> other_drop = {
+        SCMD_LITTOREG,     SREG_AX, 5,            // 0
+        SCMD_PUSHREAL,     SREG_AX,               // 3
+        SCMD_LITTOREG,     SREG_AX, 21,           // 5
+        SCMD_PUSHREAL,     SREG_AX,               // 8
+        SCMD_NUMFUNCARGS,  1,                     // 10
+        SCMD_LITTOREG,     SREG_AX, kImportTwice, // 12
+        SCMD_CALLEXT,      SREG_AX,               // 15
+        SCMD_SUBREALSTACK, 2,                     // 17
+        SCMD_RET,                                 // 19
+    };
+    // the argument left where it is
+    const std::vector<int32_t> no_drop = {
+        SCMD_LITTOREG,    SREG_AX, 21,           // 0
+        SCMD_PUSHREAL,    SREG_AX,               // 3
+        SCMD_NUMFUNCARGS, 1,                     // 5
+        SCMD_LITTOREG,    SREG_AX, kImportTwice, // 7
+        SCMD_CALLEXT,     SREG_AX,               // 10
+        SCMD_RET,                                // 12
+    };
+    const struct
+    {
+        const std::vector<int32_t> &Code;
+        int32_t CountAt;
+    } cases[] = {{other_register, 5}, {other_drop, 10}, {no_drop, 5}};
+    for (const auto &c : cases)
+    {
+        const RuntimeScript *script = Link(c.Code, {{c.CountAt + 4, FIXUP_IMPORT}});
+        ASSERT_NE(nullptr, script);
+        EXPECT_EQ(SCMD_NUMFUNCARGS, script->GetCode()[c.CountAt]);
+        EXPECT_EQ(1, script->GetCode()[c.CountAt + 1]);
+        ASSERT_EQ(kScExecErr_None, RunLinked(script)) << cc_get_error().ErrorString.GetCStr();
+        EXPECT_EQ(42, scriptExecutor->GetReturnValue());
+    }
+    EXPECT_EQ(3, BytecodeImportCalls);
+}
+
+// A method is called with the object that SCMD_CALLOBJ gave; the two are one instruction where they stand
+// together. A function without an object refuses one, and a method refuses to run without: the errors of the
+// compiled instructions.
+TEST_F(ScriptBytecodeCalls, DecodedCallChecksItsObject)
+{
+    const std::vector<int32_t> method = {
+        SCMD_LITTOREG,    SREG_MAR, 0,           // 0: the global variable
+        SCMD_CALLOBJ,     SREG_MAR,              // 3
+        SCMD_NUMFUNCARGS, 0,                     // 5
+        SCMD_LITTOREG,    SREG_AX,  kImportRead, // 7
+        SCMD_CALLEXT,     SREG_AX,               // 10
+        SCMD_RET,                                // 12
+    };
+    const RuntimeScript *script = Link(method, {{2, FIXUP_GLOBALDATA}, {9, FIXUP_IMPORT}});
+    ASSERT_NE(nullptr, script);
+    EXPECT_EQ(CallInstruction(kScmd_CallObjMethod, 0), script->GetCode()[3]);
+    EXPECT_EQ(CallInstruction(kScmd_CallMethod, 0), script->GetCode()[5]);
+    ASSERT_EQ(kScExecErr_None, RunLinked(script)) << cc_get_error().ErrorString.GetCStr();
+    EXPECT_EQ(31, scriptExecutor->GetReturnValue());
+
+    // the same call of a function that takes no object
+    std::vector<int32_t> static_with_object = method;
+    static_with_object[9] = kImportTwice;
+    script = Link(static_with_object, {{2, FIXUP_GLOBALDATA}, {9, FIXUP_IMPORT}});
+    ASSERT_NE(nullptr, script);
+    EXPECT_EQ(SCMD_CALLOBJ, script->GetCode()[3]);
+    EXPECT_EQ(CallInstruction(kScmd_CallStatic, 0), script->GetCode()[5]);
+    EXPECT_EQ(kScExecErr_Generic, RunLinked(script));
+    EXPECT_TRUE(Contains(cc_get_error().ErrorString, "invalid pointer type for object function call"))
+        << cc_get_error().ErrorString.GetCStr();
+    cc_clear_error();
+
+    // the method without the instruction that gives its object
+    const std::vector<int32_t> method_alone = {
+        SCMD_NUMFUNCARGS, 0,                    // 0
+        SCMD_LITTOREG,    SREG_AX, kImportRead, // 2
+        SCMD_CALLEXT,     SREG_AX,              // 5
+        SCMD_RET,                               // 7
+    };
+    script = Link(method_alone, {{4, FIXUP_IMPORT}});
+    ASSERT_NE(nullptr, script);
+    EXPECT_EQ(CallInstruction(kScmd_CallMethod, 0), script->GetCode()[0]);
+    EXPECT_EQ(kScExecErr_Generic, RunLinked(script));
+    EXPECT_TRUE(Contains(cc_get_error().ErrorString, "unexpected object function pointer"))
+        << cc_get_error().ErrorString.GetCStr();
+    EXPECT_EQ(1, BytecodeImportCalls);
+}

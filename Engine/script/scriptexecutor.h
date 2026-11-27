@@ -16,6 +16,7 @@
 #include <deque>
 #include <memory>
 
+#include "platform/types.h"
 #include "script/runtimescript.h"
 #include "util/timer.h"
 
@@ -225,6 +226,15 @@ private:
     // Sets MAR to the stack entry that a decoded instruction at "pc" names (kScmd_LoadSpEntry's argument) and
     // returns the entry; null, with a script error, if the stack does not reach that far
     RuntimeScriptValue *LoadStackEntry(intptr_t entry_arg, int32_t pc);
+    // Runs the kScmd_Call* instruction at "pc": calls a function of the engine or of a plugin with the arguments
+    // on top of func_callstack, takes them off and puts the result into AX. has_object tells if an SCMD_CALLOBJ
+    // before it gave the call an object (kScmd_CallObjMethod gives it itself). Returns the cells from the
+    // instruction to the next one to run; 0, with a script error, if the call failed.
+    // Never inlined, and given the position, not the instruction's cells: as a part of Run's loop, or with a
+    // pointer into the code for an argument, it made every instruction of the loop slower (MSVC kept that pointer
+    // in a register and loaded the code's address again at every instruction; PLAN.md D11,
+    // docs/performance/script-vm-engine-calls.md).
+    NOINLINE int32_t CallDecoded(int32_t pc, FunctionCallStack &func_callstack, bool has_object);
 
     // Function call stack processing
     void PushToFuncCallStack(FunctionCallStack &func_callstack, const RuntimeScriptValue &rval);

@@ -998,3 +998,127 @@ int Recurse(int n)
     EXPECT_EQ(36 * 100 + 53, Call(script, "Calls", {5}));
     EXPECT_EQ(15, Call(script, "Recurse", {5}));
 }
+
+namespace
+{
+
+// Functions for EngineCallsAreDecodedAtLink: of the engine without an object, with one, and of a plugin
+struct TestCounter
+{
+    int32_t Value;
+};
+
+RuntimeScriptValue TestSeven(const RuntimeScriptValue *, int32_t param_count)
+{
+    ++ImportCalls;
+    return RuntimeScriptValue().SetInt32(param_count == 0 ? 7 : -1);
+}
+
+RuntimeScriptValue TestDigits(const RuntimeScriptValue *params, int32_t param_count)
+{
+    ++ImportCalls;
+    if (param_count != 3)
+        return RuntimeScriptValue().SetInt32(-1);
+    return RuntimeScriptValue().SetInt32(params[0].IValue + params[1].IValue * 10 + params[2].IValue * 100);
+}
+
+RuntimeScriptValue TestCounterGet(void *self, const RuntimeScriptValue *, int32_t param_count)
+{
+    ++ImportCalls;
+    return RuntimeScriptValue().SetInt32(param_count == 0 ? static_cast<TestCounter *>(self)->Value : -1);
+}
+
+RuntimeScriptValue TestCounterAdd(void *self, const RuntimeScriptValue *params, int32_t param_count)
+{
+    ++ImportCalls;
+    if (param_count != 2)
+        return RuntimeScriptValue().SetInt32(-1);
+    TestCounter *counter = static_cast<TestCounter *>(self);
+    counter->Value += params[0].IValue * params[1].IValue;
+    return RuntimeScriptValue().SetInt32(counter->Value);
+}
+
+intptr_t TestPluginAdd(intptr_t a, intptr_t b)
+{
+    ++ImportCalls;
+    return a + b;
+}
+
+const char *const kTestCallImports[] = {"TestSeven^0", "TestDigits^3", "TestCounter::Get^0", "TestCounter::Add^2",
+                                        "TestPluginAdd^2"};
+
+} // namespace
+
+// A call of a function of the engine or of a plugin is one instruction once the script is linked
+// (RuntimeScript::DecodeEngineCall): the count of its arguments, the load of the import, the call and the object
+// of a method are not instructions of their own any more, and the calls give what they gave. The instruction that
+// takes the arguments off stays in the code after each call that has some; the executor steps over it.
+TEST_F(ScriptVM, EngineCallsAreDecodedAtLink)
+{
+    ccAddExternalStaticFunction("TestSeven^0", TestSeven);
+    ccAddExternalStaticFunction("TestDigits^3", TestDigits);
+    ccAddExternalObjectFunction("TestCounter::Get^0", TestCounterGet);
+    ccAddExternalObjectFunction("TestCounter::Add^2", TestCounterAdd);
+    ccAddExternalPluginFunction("TestPluginAdd^2", reinterpret_cast<void *>(&TestPluginAdd));
+    const auto *lib = Load("int Triple(int x) { return x * 3; }", "lib");
+    const auto *script = Load(R"(
+import int TestTwice(int x);
+import int TestSeven();
+import int TestDigits(int a, int b, int c);
+import int TestPluginAdd(int a, int b);
+import int Triple(int x);
+struct TestCounter
+{
+    int Value;
+    import int Get();
+    import int Add(int a, int b);
+};
+TestCounter counter;
+int Statics(int v)
+{
+    return TestSeven() + TestDigits(v, TestTwice(v), TestSeven());
+}
+int Methods(int v)
+{
+    counter.Value = v;
+    counter.Add(2, 3);
+    int before = counter.Get();
+    int after = counter.Add(TestTwice(1), counter.Get());
+    return before * 1000 + after;
+}
+int Plugin(int v)
+{
+    return TestPluginAdd(v, 5);
+}
+int Mixed(int v)
+{
+    return Triple(TestTwice(v)) + TestTwice(Triple(v));
+}
+)");
+    for (const char *name : kTestCallImports)
+        ccRemoveExternalSymbol(name);
+    ASSERT_NE(nullptr, lib);
+    ASSERT_NE(nullptr, script);
+
+    EXPECT_EQ(0, CountInstructions(script, SCMD_CALLEXT));
+    EXPECT_EQ(0, CountInstructions(script, SCMD_CALLOBJ));
+    EXPECT_EQ(0, CountInstructions(script, kScmd_CallMethod)); // each with the instruction of its object
+    EXPECT_EQ(4, CountInstructions(script, kScmd_CallObjMethod));
+    EXPECT_EQ(7, CountInstructions(script, kScmd_CallStatic));
+    EXPECT_EQ(1, CountInstructions(script, kScmd_CallPlugin));
+    // the calls of the other script's function are as they were: the count, the load, the call
+    EXPECT_EQ(2, CountInstructions(script, SCMD_CALLAS));
+    EXPECT_EQ(2, CountInstructions(script, SCMD_NUMFUNCARGS));
+    EXPECT_EQ(2, CountInstructions(script, kScmd_LitToRegImport));
+
+    // 7 + (4 + 8 * 10 + 7 * 100)
+    EXPECT_EQ(7 + 784, Call(script, "Statics", {4}));
+    EXPECT_EQ(4, ImportCalls);
+    // 5 + 2 * 3 = 11, then 11 + 2 * 11 = 33
+    EXPECT_EQ(11 * 1000 + 33, Call(script, "Methods", {5}));
+    EXPECT_EQ(4 + 5, ImportCalls);
+    EXPECT_EQ(9, Call(script, "Plugin", {4}));
+    EXPECT_EQ(4 + 5 + 1, ImportCalls);
+    EXPECT_EQ(2 * 3 * 5 + 3 * 5 * 2, Call(script, "Mixed", {5}));
+    EXPECT_EQ(4 + 5 + 1 + 2, ImportCalls);
+}

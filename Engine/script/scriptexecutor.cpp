@@ -670,6 +670,25 @@ inline RuntimeScriptValue *ScriptExecutor::LoadStackEntry(const intptr_t entry_a
     return entry;
 }
 
+// Tells if SCMD_CALLOBJ takes the value for the object of the call that follows
+inline bool CanBeCallObject(const RuntimeScriptValue &value)
+{
+    switch (value.Type)
+    {
+        // This might be a static object, passed to the user-defined extender function
+    case kScValScriptObject:
+    case kScValPluginObject:
+    case kScValPluginArg:
+    case kScValPluginArgPtr:
+        // This might be an object of USER-DEFINED type, calling its MEMBER-FUNCTION.
+        // Note, that this is the only case known when such object is written into reg[SREG_OP];
+        // in any other case that would count as error.
+    case kScValGlobalVar:
+    case kScValStackPtr: return true;
+    default: return false;
+    }
+}
+
 // The instruction at the program counter, read where it lies in the code: nothing is copied out of it
 struct ScriptOperation
 {
@@ -1626,24 +1645,30 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
                 cc_error("!Null pointer referenced");
                 return kScExecErr_Generic;
             }
-            switch (reg1.Type)
+            if (!CanBeCallObject(reg1))
             {
-                // This might be a static object, passed to the user-defined extender function
-            case kScValScriptObject:
-            case kScValPluginObject:
-            case kScValPluginArg:
-            case kScValPluginArgPtr:
-                // This might be an object of USER-DEFINED type, calling its MEMBER-FUNCTION.
-                // Note, that this is the only case known when such object is written into reg[SREG_OP];
-                // in any other case that would count as error.
-            case kScValGlobalVar:
-            case kScValStackPtr: _registers[SREG_OP] = reg1; break;
-            default:
                 cc_error("internal error: SCMD_CALLOBJ argument is not an object of built-in or user-defined type");
                 return kScExecErr_Generic;
             }
+            _registers[SREG_OP] = reg1;
             next_call_needs_object = 1;
             pc += CellsOf(SCMD_CALLOBJ);
+            continue;
+        }
+        case kScmd_CallStatic:
+        case kScmd_CallMethod:
+        case kScmd_CallPlugin:
+        case kScmd_CallObjMethod:
+        {
+            // A call of a function of the engine or of a plugin, as RuntimeScript::DecodeEngineCall found it when
+            // the script was linked. Its code is a function of its own: see CallDecoded's declaration.
+            const int32_t cells = CallDecoded(pc, func_callstack, next_call_needs_object != 0);
+            if (cells == 0)
+                return kScExecErr_Generic;
+            next_call_needs_object = 0;
+            num_args_to_func = -1;
+            was_just_callas = -1;
+            pc += cells;
             continue;
         }
         case SCMD_SHIFTLEFT:
@@ -1993,6 +2018,103 @@ void ScriptExecutor::SetCurrentScript(const RuntimeScript *script)
         _rtti = nullptr;
         _typeidLocal2Global = nullptr;
     }
+}
+
+int32_t ScriptExecutor::CallDecoded(const int32_t pc, FunctionCallStack &func_callstack, bool has_object)
+{
+    const intptr_t *const cells = _code + pc;
+    // What the compiled instructions that the decoded one stands for do, in their order. "call" is the cells of
+    // kScmd_CallStatic, kScmd_CallMethod or kScmd_CallPlugin.
+    const int32_t op = static_cast<int32_t>(cells[0] & INSTANCE_ID_REMOVEMASK);
+    const intptr_t *call = cells;
+    if (op == kScmd_CallObjMethod)
+    {
+        // SCMD_CALLOBJ
+        const auto &reg1 = _registers[cells[1]];
+        if (reg1.IsNull())
+        {
+            cc_error("!Null pointer referenced");
+            return 0;
+        }
+        if (!CanBeCallObject(reg1))
+        {
+            cc_error("internal error: SCMD_CALLOBJ argument is not an object of built-in or user-defined type");
+            return 0;
+        }
+        _registers[SREG_OP] = reg1;
+        has_object = true;
+        call += CellsOf(SCMD_CALLOBJ);
+    }
+
+    // SCMD_NUMFUNCARGS and kScmd_LitToRegImport: the count and the function, both in the code
+    const int32_t arg_count = CallArgCountOf(cells[0]);
+    RuntimeScriptValue *const args = func_callstack.GetHead();
+    if (func_callstack.GetSize() < static_cast<size_t>(arg_count))
+    {
+        cc_error("function callstack underflow");
+        return 0;
+    }
+#if (DEBUG_CC_EXEC)
+    {
+        // what the compiled instruction would find in the import table now
+        const ScriptImport *import = simp.GetByIndex(static_cast<uint32_t>(call[4]));
+        if (!import || import->Value.Ptr != reinterpret_cast<void *>(call[1]))
+        {
+            cc_error("the call of import %" PRIdPTR " was decoded with another function than the import has", call[4]);
+            return 0;
+        }
+    }
+#endif
+
+    // SCMD_CALLEXT
+    _flags &= ~kScExecState_Busy;
+    // Convert pointer arguments to simple types
+    for (RuntimeScriptValue *prval = args + arg_count; --prval >= args;)
+    {
+        prval->DirectPtr();
+    }
+
+    RuntimeScriptValue return_value;
+    if (op == kScmd_CallStatic)
+    {
+        if (has_object)
+            cc_error("invalid pointer type for object function call: %d", kScValStaticFunction);
+        else
+            return_value = reinterpret_cast<ScriptAPIFunction *>(call[1])(args, arg_count);
+    }
+    else if (op == kScmd_CallPlugin)
+    {
+        if (has_object)
+        {
+            RuntimeScriptValue obj_rval = _registers[SREG_OP];
+            obj_rval.DirectPtrObj();
+            return_value = CallPluginFunction(reinterpret_cast<void *>(call[1]), &obj_rval, args, arg_count);
+        }
+        else
+        {
+            return_value = CallPluginFunction(reinterpret_cast<void *>(call[1]), nullptr, args, arg_count);
+        }
+    }
+    else if (has_object)
+    {
+        RuntimeScriptValue obj_rval = _registers[SREG_OP];
+        obj_rval.DirectPtrObj();
+        return_value = reinterpret_cast<ScriptAPIObjectFunction *>(call[1])(obj_rval.Ptr, args, arg_count);
+    }
+    else
+    {
+        cc_error("unexpected object function pointer on SCMD_CALLEXT");
+    }
+
+    if (cc_has_error())
+        return 0;
+
+    _flags |= kScExecState_Busy;
+    _registers[SREG_AX] = return_value;
+    // SCMD_SUBREALSTACK, which stands after a call with arguments
+    func_callstack.PopCount(arg_count);
+    return static_cast<int32_t>(call - cells) + CellsOf(kScmd_CallStatic) +
+           (arg_count > 0 ? CellsOf(SCMD_SUBREALSTACK) : 0);
 }
 
 RuntimeScriptValue ScriptExecutor::CallPluginFunction(void *fn_addr, const RuntimeScriptValue *object,
