@@ -110,7 +110,13 @@ void RuntimeScriptValue::WriteByte(uint8_t val)
         }
         else
         {
+            // An entry that holds a value keeps its size: a parameter of type char is a whole stack cell, which
+            // the caller pushed and takes off again, and the stack is walked and unwound by these sizes. Only a
+            // new local variable's entry, which nothing was written to yet, gets the size of the value (the
+            // compiled code counts that many bytes for it).
+            const int size = RValue->IsValid() ? RValue->Size : static_cast<int>(sizeof(uint8_t));
             RValue->SetUInt8(val); // set RValue as int
+            RValue->Size = size;
         }
         break;
     case kScValScriptObject: this->ObjMgr->WriteInt8(this->Ptr, this->IValue, val); break;
@@ -129,7 +135,10 @@ void RuntimeScriptValue::WriteInt16(int16_t val)
         }
         else
         {
+            // as in WriteByte: a parameter of type short keeps its stack cell
+            const int size = RValue->IsValid() ? RValue->Size : static_cast<int>(sizeof(int16_t));
             RValue->SetInt16(val); // set RValue as int
+            RValue->Size = size;
         }
         break;
     case kScValGlobalVar:

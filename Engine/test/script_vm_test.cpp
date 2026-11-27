@@ -325,6 +325,30 @@ int LocalArray()
     EXPECT_EQ(285, Call(script, "LocalArray"));
 }
 
+// A parameter of type short or char is a whole stack cell, which the caller pushed and takes off after the call.
+// Assigning to it wrote a value of two bytes or one and made the entry that small: the parameters after it were
+// read from the wrong entries, and the caller took one entry too many off its stack.
+TEST_F(ScriptVM, AssigningToANarrowParameterKeepsTheStack)
+{
+    const auto *script = Load(R"(
+int Narrow(int a, short b, char c, int d)
+{
+    b = b + 1;
+    c = c + 1;
+    return a * 1000 + b * 100 + c * 10 + d;
+}
+int Caller(int n)
+{
+    int keep = 7;
+    int result = Narrow(1, 2, 3, n);
+    return result * 10 + keep;
+}
+)");
+    ASSERT_NE(nullptr, script);
+    EXPECT_EQ(1344, Call(script, "Narrow", {1, 2, 3, 4}));
+    EXPECT_EQ(13447, Call(script, "Caller", {4}));
+}
+
 TEST_F(ScriptVM, RecursiveCalls)
 {
     const auto *script = Load(R"(
