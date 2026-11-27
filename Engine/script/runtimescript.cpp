@@ -15,6 +15,8 @@
 
 #include <algorithm>
 #include <cassert>
+#include <unordered_map>
+#include <utility>
 
 #include "debug/out.h"
 #include "script/cc_common.h"
@@ -29,86 +31,6 @@ namespace Engine
 
 using namespace AGS::Common;
 
-const ScriptCommandInfo sccmd_info[CC_NUM_SCCMDS] = {
-    ScriptCommandInfo(0, "NULL", 0, kScOpNoArgIsReg),
-    ScriptCommandInfo(SCMD_ADD, "addi", 2, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_SUB, "subi", 2, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_REGTOREG, "mov", 2, kScOpTwoArgsAreReg),
-    ScriptCommandInfo(SCMD_WRITELIT, "memwritelit", 2, kScOpNoArgIsReg),
-    ScriptCommandInfo(SCMD_RET, "ret", 0, kScOpNoArgIsReg),
-    ScriptCommandInfo(SCMD_LITTOREG, "movl", 2, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_MEMREAD, "memread4", 1, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_MEMWRITE, "memwrite4", 1, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_MULREG, "mul", 2, kScOpTwoArgsAreReg),
-    ScriptCommandInfo(SCMD_DIVREG, "div", 2, kScOpTwoArgsAreReg),
-    ScriptCommandInfo(SCMD_ADDREG, "add", 2, kScOpTwoArgsAreReg),
-    ScriptCommandInfo(SCMD_SUBREG, "sub", 2, kScOpTwoArgsAreReg),
-    ScriptCommandInfo(SCMD_BITAND, "and", 2, kScOpTwoArgsAreReg),
-    ScriptCommandInfo(SCMD_BITOR, "or", 2, kScOpTwoArgsAreReg),
-    ScriptCommandInfo(SCMD_ISEQUAL, "cmpeq", 2, kScOpTwoArgsAreReg),
-    ScriptCommandInfo(SCMD_NOTEQUAL, "cmpne", 2, kScOpTwoArgsAreReg),
-    ScriptCommandInfo(SCMD_GREATER, "gt", 2, kScOpTwoArgsAreReg),
-    ScriptCommandInfo(SCMD_LESSTHAN, "lt", 2, kScOpTwoArgsAreReg),
-    ScriptCommandInfo(SCMD_GTE, "gte", 2, kScOpTwoArgsAreReg),
-    ScriptCommandInfo(SCMD_LTE, "lte", 2, kScOpTwoArgsAreReg),
-    ScriptCommandInfo(SCMD_AND, "land", 2, kScOpTwoArgsAreReg),
-    ScriptCommandInfo(SCMD_OR, "lor", 2, kScOpTwoArgsAreReg),
-    ScriptCommandInfo(SCMD_CALL, "call", 1, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_MEMREADB, "memread1", 1, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_MEMREADW, "memread2", 1, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_MEMWRITEB, "memwrite1", 1, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_MEMWRITEW, "memwrite2", 1, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_JZ, "jzi", 1, kScOpNoArgIsReg),
-    ScriptCommandInfo(SCMD_PUSHREG, "push", 1, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_POPREG, "pop", 1, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_JMP, "jmpi", 1, kScOpNoArgIsReg),
-    ScriptCommandInfo(SCMD_MUL, "muli", 2, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_CALLEXT, "farcall", 1, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_PUSHREAL, "farpush", 1, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_SUBREALSTACK, "farsubsp", 1, kScOpNoArgIsReg),
-    ScriptCommandInfo(SCMD_LINENUM, "sourceline", 1, kScOpNoArgIsReg),
-    ScriptCommandInfo(SCMD_CALLAS, "callscr", 1, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_THISBASE, "thisaddr", 1, kScOpNoArgIsReg),
-    ScriptCommandInfo(SCMD_NUMFUNCARGS, "setfuncargs", 1, kScOpNoArgIsReg),
-    ScriptCommandInfo(SCMD_MODREG, "mod", 2, kScOpTwoArgsAreReg),
-    ScriptCommandInfo(SCMD_XORREG, "xor", 2, kScOpTwoArgsAreReg),
-    ScriptCommandInfo(SCMD_NOTREG, "not", 1, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_SHIFTLEFT, "shl", 2, kScOpTwoArgsAreReg),
-    ScriptCommandInfo(SCMD_SHIFTRIGHT, "shr", 2, kScOpTwoArgsAreReg),
-    ScriptCommandInfo(SCMD_CALLOBJ, "callobj", 1, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_CHECKBOUNDS, "checkbounds", 2, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_MEMWRITEPTR, "memwrite.ptr", 1, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_MEMREADPTR, "memread.ptr", 1, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_MEMZEROPTR, "memwrite.ptr.0", 0, kScOpNoArgIsReg),
-    ScriptCommandInfo(SCMD_MEMINITPTR, "meminit.ptr", 1, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_LOADSPOFFS, "load.sp.offs", 1, kScOpNoArgIsReg),
-    ScriptCommandInfo(SCMD_CHECKNULL, "checknull.ptr", 0, kScOpNoArgIsReg),
-    ScriptCommandInfo(SCMD_FADD, "faddi", 2, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_FSUB, "fsubi", 2, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_FMULREG, "fmul", 2, kScOpTwoArgsAreReg),
-    ScriptCommandInfo(SCMD_FDIVREG, "fdiv", 2, kScOpTwoArgsAreReg),
-    ScriptCommandInfo(SCMD_FADDREG, "fadd", 2, kScOpTwoArgsAreReg),
-    ScriptCommandInfo(SCMD_FSUBREG, "fsub", 2, kScOpTwoArgsAreReg),
-    ScriptCommandInfo(SCMD_FGREATER, "fgt", 2, kScOpTwoArgsAreReg),
-    ScriptCommandInfo(SCMD_FLESSTHAN, "flt", 2, kScOpTwoArgsAreReg),
-    ScriptCommandInfo(SCMD_FGTE, "fgte", 2, kScOpTwoArgsAreReg),
-    ScriptCommandInfo(SCMD_FLTE, "flte", 2, kScOpTwoArgsAreReg),
-    ScriptCommandInfo(SCMD_ZEROMEMORY, "zeromem", 1, kScOpNoArgIsReg),
-    ScriptCommandInfo(SCMD_CREATESTRING, "newstring", 1, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_STRINGSEQUAL, "streq", 2, kScOpTwoArgsAreReg),
-    ScriptCommandInfo(SCMD_STRINGSNOTEQ, "strne", 2, kScOpTwoArgsAreReg),
-    ScriptCommandInfo(SCMD_CHECKNULLREG, "checknull", 1, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_LOOPCHECKOFF, "loopcheckoff", 0, kScOpNoArgIsReg),
-    ScriptCommandInfo(SCMD_MEMZEROPTRND, "memwrite.ptr.0.nd", 0, kScOpNoArgIsReg),
-    ScriptCommandInfo(SCMD_JNZ, "jnzi", 1, kScOpNoArgIsReg),
-    ScriptCommandInfo(SCMD_DYNAMICBOUNDS, "dynamicbounds", 1, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_NEWARRAY, "newarray", 3, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_NEWUSEROBJECT, "newuserobject", 2, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_NEWUSEROBJECT2, "newuserobject2", 3, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_NEWARRAY2, "newarray2", 3, kScOpOneArgIsReg),
-    ScriptCommandInfo(SCMD_DYNAMICCAST, "dynamiccast", 1, kScOpNoArgIsReg),
-};
-
 // FIXME: move to some "script helpers" module
 static int DetermineScriptLine(const std::vector<intptr_t> &code, const int32_t at_pc)
 {
@@ -119,7 +41,7 @@ static int DetermineScriptLine(const std::vector<intptr_t> &code, const int32_t 
     for (uint32_t pc = 0; (pc <= static_cast<uint32_t>(at_pc)) && (pc < code.size()); ++pc)
     {
         const int op = code[pc] & INSTANCE_ID_REMOVEMASK;
-        if (op < 0 || op >= CC_NUM_SCCMDS)
+        if (op < 0 || op >= kScmd_Count)
             return -1;
         if (pc + sccmd_info[op].ArgCount >= code.size())
             return -1;
@@ -330,12 +252,15 @@ bool RuntimeScript::CreateImpl(const ccScript *script)
     }
 
     // Generate runtime data
+    CheckCode();
     if (!CreateGlobalVars())
         return false;
     if (!CreateRuntimeCodeFixups())
         return false;
     if (!ResolveExports())
         return false;
+    // before the imports are resolved (ResolveImports): no instruction has a script's number in its cell yet
+    DecodeStackOffsets();
 
     // Generate lookup tables for script TOC (if available)
     if (_toc)
@@ -437,6 +362,8 @@ bool RuntimeScript::ResolveImportFixups()
             return false;
         }
         _code[fixup] = import_index;
+        if (IsLitToRegArgument(fixup))
+            _code[fixup - 2] = kScmd_LitToRegImport;
         // If the call is to another script function, then CALLEXT must be replaced with CALLAS
         if ((import->ScriptID >= 0) && ((_code[fixup + 1] & INSTANCE_ID_REMOVEMASK) == SCMD_CALLEXT))
             _code[fixup + 1] = SCMD_CALLAS | (import->ScriptID << INSTANCE_ID_SHIFT);
@@ -600,8 +527,287 @@ bool RuntimeScript::CreateRuntimeCodeFixups()
             cc_error_fixups(this, INT32_MAX, "unknown fixup type: %d (fixup num %zu)", fixup_type, i);
             return false;
         }
+
+        // The instruction that loads this value becomes the one that knows which kind it is; an import's is
+        // decided when the imports are resolved (ResolveImportFixups). SCMD_WRITELIT, the other instruction with
+        // a fixup, is rare and asks the fixup's type when it runs (_codeFixups).
+        if (!IsLitToRegArgument(fixup))
+            continue;
+        switch (fixup_type)
+        {
+        case FIXUP_GLOBALDATA: _code[fixup - 2] = kScmd_LitToRegGlobal; break;
+        case FIXUP_STRING:
+            _code[fixup - 2] = kScmd_LitToRegString;
+            _code[fixup] = reinterpret_cast<intptr_t>(_strings.data() + fixup_value);
+            break;
+        case FIXUP_STACK: _code[fixup - 2] = kScmd_LitToRegStack; break;
+        default: break; // a function's address is a number
+        }
     }
     return true;
+}
+
+bool RuntimeScript::IsLitToRegArgument(const int32_t pos) const
+{
+    return pos >= 2 && _instructionStarts[pos - 2] && _code[pos - 2] == SCMD_LITTOREG;
+}
+
+void RuntimeScript::CheckCode()
+{
+    // The compiled script's code is one instruction after another from its start. What stands where an
+    // instruction should be, and is none, becomes kScmd_Invalid; nothing can be said about what follows it (how
+    // many arguments does it have?), so the rest stays as it is. No script of the compilers has one.
+    const size_t code_size = _code.size();
+    _instructionStarts.assign(code_size, false);
+    size_t pc = 0;
+    while (pc < code_size)
+    {
+        _instructionStarts[pc] = true;
+        const intptr_t op = _code[pc];
+        // zero stays: running it reports "instruction 0 is not implemented", as any unknown one would
+        if (op <= 0 || op >= CC_NUM_SCCMDS)
+        {
+            if (op != 0)
+                _code[pc] = kScmd_Invalid;
+            break;
+        }
+        const size_t cells = CellsOf(static_cast<int32_t>(op));
+        if (pc + cells > code_size)
+        {
+            _code[pc] = kScmd_Invalid;
+            break;
+        }
+        pc += cells;
+    }
+    _checkedCodeSize = pc;
+}
+
+namespace
+{
+
+// The stack of a function at one place in its code, as DecodeStackOffsets follows it: the entries the function
+// has pushed since it was entered, newest first, as a chain. The chains are shared, so two places have the same
+// stack exactly when they have the same link.
+struct StackShapes
+{
+    struct Link
+    {
+        int32_t Below; // the link of the entries under this one
+        int32_t Size;  // the entry's size in bytes, as the compiled code counts it
+    };
+    // The function has pushed nothing
+    static constexpr int32_t kEmpty = 0;
+
+    std::vector<Link> Links{{-1, 0}};
+    std::unordered_map<uint64_t, int32_t> Lookup;
+
+    int32_t Push(const int32_t shape, const int32_t size)
+    {
+        const uint64_t key = (static_cast<uint64_t>(shape) << 32) | static_cast<uint32_t>(size);
+        const auto found = Lookup.find(key);
+        if (found != Lookup.end())
+            return found->second;
+        const int32_t link = static_cast<int32_t>(Links.size());
+        Links.push_back({shape, size});
+        Lookup.emplace(key, link);
+        return link;
+    }
+
+    // Gives "shape" the stack after the instruction at "cells", as the executor changes it. Returns false for an
+    // instruction whose change is not followed: one that takes off what the function did not push or not as it
+    // was pushed, and any other that has the stack pointer for a register.
+    bool Apply(const intptr_t *cells, int32_t &shape)
+    {
+        const int32_t op = static_cast<int32_t>(cells[0]);
+        const ScriptCommandInfo &info = sccmd_info[op];
+        const bool on_sp = info.ArgCount > 0 && cells[1] == SREG_SP;
+        const int32_t arg2 = info.ArgCount > 1 ? static_cast<int32_t>(cells[2]) : 0;
+        if (op == SCMD_PUSHREG && !on_sp)
+        {
+            shape = Push(shape, sizeof(int32_t));
+            return true;
+        }
+        if (op == SCMD_POPREG && !on_sp)
+        {
+            // one entry, which the executor takes for a value of four bytes
+            if (shape == kEmpty || Links[shape].Size != sizeof(int32_t))
+                return false;
+            shape = Links[shape].Below;
+            return true;
+        }
+        if (op == SCMD_ADD && on_sp)
+        {
+            // one more entry, of that many bytes, whether it is a value written there before or data
+            if (arg2 <= 0)
+                return false;
+            shape = Push(shape, arg2);
+            return true;
+        }
+        if (op == SCMD_SUB && on_sp)
+        {
+            // whole entries, that many bytes of them
+            int32_t left = arg2;
+            for (; left > 0 && shape != kEmpty; shape = Links[shape].Below)
+                left -= Links[shape].Size;
+            return left == 0;
+        }
+        // A call leaves the stack as it found it (SCMD_CALL: the called function takes the return address off;
+        // SCMD_CALLAS: SCMD_SUBREALSTACK, which follows it, takes the arguments off)
+        for (int i = 0; i < info.ArgCount; ++i)
+        {
+            if (info.ArgIsReg[i] && cells[1 + i] == SREG_SP)
+                return false;
+        }
+        return true;
+    }
+
+    // What ScriptExecutor::GetStackPtrOffsetRw finds "offset" bytes from the top of the stack "shape", as the
+    // argument of kScmd_LoadSpEntry. Under the function's own entries lie the return address and the parameters,
+    // each a pushed value of four bytes. Returns false for a place inside one of these, and for one that the
+    // argument cannot hold: such an instruction is left as compiled.
+    bool FindEntry(const int32_t shape, const int32_t offset, intptr_t &arg) const
+    {
+        if (offset < 0)
+            return false;
+        int32_t entries = 0;
+        int32_t total = 0;
+        for (int32_t link = shape; total < offset && link != kEmpty; link = Links[link].Below)
+        {
+            total += Links[link].Size;
+            entries++;
+        }
+        if (total < offset)
+        {
+            const int32_t under = offset - total;
+            if (under % sizeof(int32_t) != 0)
+                return false;
+            entries += under / sizeof(int32_t);
+            total = offset;
+        }
+        if (entries > kMaxStackEntryArg || total - offset > kMaxStackOffsetArg)
+            return false;
+        arg = StackEntryArg(entries, total - offset);
+        return true;
+    }
+};
+
+// Follows the stack through the function in code[begin, end): which entries it holds at each instruction that
+// can be reached from the function's start. The compilers keep that the same on every path to an instruction,
+// and it is what an offset from the stack pointer counts over. Adds the position and the decoded argument of
+// each SCMD_LOADSPOFFS to "found". Returns false when the stack cannot be followed (two paths that differ, a
+// register other than by ADD and SUB that changes the stack pointer, a jump out of the function): then nothing of
+// the function is decoded, and its instructions walk the stack when they run, as they always did.
+bool FollowStack(const std::vector<intptr_t> &code, const size_t begin, const size_t end, StackShapes &shapes,
+                 std::vector<int32_t> &shape_at, std::vector<std::pair<size_t, intptr_t>> &found)
+{
+    // shape_at, by position in the function: the stack at an instruction that was reached
+    constexpr int32_t kNotReached = -1;
+    constexpr int32_t kNoInstruction = -2; // an argument's cell
+    shape_at.assign(end - begin, kNoInstruction);
+    for (size_t pc = begin; pc < end; pc += CellsOf(static_cast<int32_t>(code[pc])))
+        shape_at[pc - begin] = kNotReached;
+
+    // The places to follow the stack from, with the stack there: the function's start, then each jump's target
+    std::vector<std::pair<size_t, int32_t>> starts{{begin, StackShapes::kEmpty}};
+    const auto jump = [&](const size_t from, const int32_t distance, const int32_t shape)
+    {
+        const int64_t target = static_cast<int64_t>(from) + distance;
+        if (target < static_cast<int64_t>(begin) || target >= static_cast<int64_t>(end))
+            return false;
+        starts.emplace_back(static_cast<size_t>(target), shape);
+        return true;
+    };
+
+    while (!starts.empty())
+    {
+        size_t pc = starts.back().first;
+        int32_t shape = starts.back().second;
+        starts.pop_back();
+        for (;;)
+        {
+            if (pc >= end || shape_at[pc - begin] == kNoInstruction)
+                return false; // the code runs out of the function, or into an argument
+            if (shape_at[pc - begin] != kNotReached)
+            {
+                if (shape_at[pc - begin] != shape)
+                    return false; // two ways here, two stacks
+                break;
+            }
+            shape_at[pc - begin] = shape;
+
+            const int32_t op = static_cast<int32_t>(code[pc]);
+            const size_t next = pc + CellsOf(op);
+            const int32_t arg1 = sccmd_info[op].ArgCount > 0 ? static_cast<int32_t>(code[pc + 1]) : 0;
+            intptr_t entry_arg = 0;
+            if (op == SCMD_LOADSPOFFS && shapes.FindEntry(shape, arg1, entry_arg))
+                found.emplace_back(pc, entry_arg);
+            if (!shapes.Apply(&code[pc], shape))
+                return false;
+            if (op == SCMD_THISBASE && arg1 != static_cast<int32_t>(begin))
+                return false; // another function's
+            if ((op == SCMD_JZ || op == SCMD_JNZ || op == SCMD_JMP) && !jump(next, arg1, shape))
+                return false;
+            if (op == SCMD_RET && shape != StackShapes::kEmpty)
+                return false; // the return address must be on top
+            if (op == SCMD_JMP || op == SCMD_RET)
+                break;
+            pc = next;
+        }
+    }
+    return true;
+}
+
+} // namespace
+
+void RuntimeScript::DecodeStackOffsets()
+{
+    // A function starts where its SCMD_THISBASE says: at that instruction or at the line number before it,
+    // which the compiler writes first. It ends where the next one starts.
+    std::vector<size_t> functions;
+    size_t line_numbers_from = 0; // where the line numbers before the instruction at pc begin
+    for (size_t pc = 0; pc < _checkedCodeSize; pc += CellsOf(static_cast<int32_t>(_code[pc])))
+    {
+        if (_code[pc] == SCMD_LINENUM)
+            continue;
+        if (_code[pc] == SCMD_THISBASE)
+        {
+            const size_t start = static_cast<size_t>(_code[pc + 1]);
+            if (start >= line_numbers_from && start <= pc && (pc - start) % CellsOf(SCMD_LINENUM) == 0)
+                functions.push_back(start);
+        }
+        line_numbers_from = pc + CellsOf(static_cast<int32_t>(_code[pc]));
+    }
+    functions.push_back(_checkedCodeSize);
+
+    StackShapes shapes;
+    std::vector<int32_t> shape_at;
+    std::vector<std::pair<size_t, intptr_t>> found;
+    size_t not_followed = 0;
+    for (size_t i = 0; i + 1 < functions.size(); ++i)
+    {
+        found.clear();
+        if (!FollowStack(_code, functions[i], functions[i + 1], shapes, shape_at, found))
+        {
+            not_followed++;
+            continue;
+        }
+        for (const auto &[pc, arg] : found)
+        {
+#if (DEBUG_CC_EXEC)
+            _compiledStackOffsets[static_cast<int32_t>(pc)] = static_cast<int32_t>(_code[pc + 1]);
+#endif
+            // with the read of the variable that follows it, if one does
+            const size_t next = pc + CellsOf(kScmd_LoadSpEntry);
+            const bool is_read = next < _checkedCodeSize && _code[next] == SCMD_MEMREAD;
+            _code[pc] = is_read ? kScmd_LocalRead : kScmd_LoadSpEntry;
+            _code[pc + 1] = arg;
+        }
+    }
+    if (not_followed > 0)
+    {
+        Debug::Printf(kDbgMsg_Info, "Script %s: the stack of %zu of %zu functions is found as the code runs",
+                      GetScriptName().GetCStr(), not_followed, functions.size() - 1);
+    }
 }
 
 bool RuntimeScript::ResolveExports()

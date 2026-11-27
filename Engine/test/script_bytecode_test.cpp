@@ -14,13 +14,11 @@
 //
 // Hand-assembled bytecode for the script VM: the checks that protect the
 // engine from broken or malicious scripts, which the compiler never emits.
-// Loading (RuntimeScript::Create) refuses bad fixups; running (ScriptExecutor)
-// stops at stack overflow and underflow, unknown instructions, a bad start
-// address, an unbalanced stack, invalid object handles and bad call targets.
-//
-// Some checks exist only in debug builds (DEBUG_CC_EXEC): an opcode beyond the
-// instruction table and code running past its end are not checked in release
-// builds, where they read out of bounds. The tests for them are skipped there.
+// Loading (RuntimeScript::Create) refuses bad fixups, and marks an opcode beyond
+// the instruction table and an instruction that the code ends in; running
+// (ScriptExecutor) stops at those, at stack overflow and underflow, unknown
+// instructions, a bad start address, an unbalanced stack, invalid object
+// handles and bad call targets.
 //
 //=============================================================================
 #include <memory>
@@ -188,22 +186,17 @@ TEST_F(ScriptBytecode, OpcodeZeroIsAnError)
 
 TEST_F(ScriptBytecode, OpcodeBeyondTheTableIsAnError)
 {
-#if DEBUG_CC_EXEC
+    // the first code that is no instruction of a compiled script: a loaded script's own instructions start there
     const String err = RunFails({CC_NUM_SCCMDS, 0, 0, 0, SCMD_RET});
-    EXPECT_TRUE(Contains(err, "invalid instruction 77 found in code stream")) << err.GetCStr();
-#else
-    GTEST_SKIP() << "release builds do not check opcodes (DEBUG_CC_EXEC is off)";
-#endif
+    EXPECT_TRUE(Contains(err, "invalid instruction found in code stream")) << err.GetCStr();
+    const String err_far = RunFails({100000, 0, 0, 0, SCMD_RET});
+    EXPECT_TRUE(Contains(err_far, "invalid instruction found in code stream")) << err_far.GetCStr();
 }
 
 TEST_F(ScriptBytecode, CodeEndingInsideAnInstructionIsAnError)
 {
-#if DEBUG_CC_EXEC
     const String err = RunFails({SCMD_LITTOREG, SREG_AX});
-    EXPECT_TRUE(Contains(err, "unexpected end of code data")) << err.GetCStr();
-#else
-    GTEST_SKIP() << "release builds do not check the end of the code (DEBUG_CC_EXEC is off)";
-#endif
+    EXPECT_TRUE(Contains(err, "the code ends inside an instruction")) << err.GetCStr();
 }
 
 TEST_F(ScriptBytecode, StartBeyondTheCodeIsAnError)
@@ -308,4 +301,66 @@ TEST_F(ScriptBytecode, EveryLinkSlotIsAddressable)
         ASSERT_EQ(scripts.back().get(), RuntimeScript::GetLinkedScript(scripts.back()->GetLinkIndex())) << i;
     }
     EXPECT_EQ(299, scripts.back()->GetLinkIndex());
+}
+
+// Where a local variable lies on the stack is decoded when the script is loaded: SCMD_LOADSPOFFS becomes
+// kScmd_LoadSpEntry, and kScmd_LocalRead when SCMD_MEMREAD follows it. The second instruction of such a pair
+// keeps its cells, so a jump to it runs it alone, with whatever MAR holds.
+TEST_F(ScriptBytecode, JumpIntoADecodedPairRunsItsSecondInstruction)
+{
+    for (const int32_t falls_through : {0, 1})
+    {
+        const std::vector<int32_t> code = {
+            SCMD_THISBASE,   0,                      // 0
+            SCMD_LITTOREG,   SREG_AX, 7,             // 2
+            SCMD_PUSHREG,    SREG_AX,                // 5: the first local variable = 7
+            SCMD_LITTOREG,   SREG_AX, 9,             // 7
+            SCMD_PUSHREG,    SREG_AX,                // 10: the second = 9
+            SCMD_LOADSPOFFS, 8,                      // 12: MAR = the first
+            SCMD_LITTOREG,   SREG_AX, falls_through, // 14
+            SCMD_JZ,         2,                      // 17: to 21 when ax is 0
+            SCMD_LOADSPOFFS, 4,                      // 19: MAR = the second
+            SCMD_MEMREAD,    SREG_AX,                // 21
+            SCMD_SUB,        SREG_SP, 8,             // 23
+            SCMD_RET,                                // 26
+        };
+        const RuntimeScript *script = Create(*Assemble(code));
+        ASSERT_NE(nullptr, script);
+        EXPECT_EQ(kScmd_LoadSpEntry, script->GetCode()[12]);
+        EXPECT_EQ(kScmd_LocalRead, script->GetCode()[19]);
+        EXPECT_EQ(SCMD_MEMREAD, script->GetCode()[21]);
+        ASSERT_EQ(kScExecErr_None, scriptExecutor->Run(&_thread, script, "f", nullptr, 0))
+            << cc_get_error().ErrorString.GetCStr();
+        EXPECT_EQ(falls_through ? 9 : 7, scriptExecutor->GetReturnValue());
+    }
+}
+
+// A function whose stack cannot be followed when it is loaded (here the stack pointer is copied to a register)
+// keeps its instructions, which walk the stack when they run
+TEST_F(ScriptBytecode, FunctionWithAStackNotFollowedKeepsItsInstructions)
+{
+    const std::vector<int32_t> code = {
+        SCMD_THISBASE,   0,                // 0
+        SCMD_LITTOREG,   SREG_AX, 5,       // 2
+        SCMD_PUSHREG,    SREG_AX,          // 5: a local variable = 5
+        SCMD_REGTOREG,   SREG_SP, SREG_BX, // 7
+        SCMD_LOADSPOFFS, 4,                // 10
+        SCMD_MEMREAD,    SREG_AX,          // 12
+        SCMD_SUB,        SREG_SP, 4,       // 14
+        SCMD_RET,                          // 17
+    };
+    const RuntimeScript *script = Create(*Assemble(code));
+    ASSERT_NE(nullptr, script);
+    EXPECT_EQ(SCMD_LOADSPOFFS, script->GetCode()[10]);
+    ASSERT_EQ(kScExecErr_None, scriptExecutor->Run(&_thread, script, "f", nullptr, 0))
+        << cc_get_error().ErrorString.GetCStr();
+    EXPECT_EQ(5, scriptExecutor->GetReturnValue());
+}
+
+// A function that reads a parameter nobody passed: the entry would lie before the stack of this run
+TEST_F(ScriptBytecode, DecodedOffsetBeforeTheStackIsAnError)
+{
+    // offset 8: over the return address, to the first parameter
+    const String err = RunFails({SCMD_THISBASE, 0, SCMD_LOADSPOFFS, 8, SCMD_MEMREAD, SREG_AX, SCMD_RET});
+    EXPECT_TRUE(Contains(err, "accessing address before stack's head")) << err.GetCStr();
 }

@@ -13,8 +13,10 @@
 //=============================================================================
 #pragma once
 #include <memory>
+#include <unordered_map>
 #include <vector>
 
+#include "platform/platform.h"
 #include "script/cc_internal.h" // FIXME: should not be included into this header
 #include "script/cc_reflecthelper.h"
 #include "script/cc_script.h"
@@ -26,6 +28,12 @@ namespace AGS
 {
 namespace Engine
 {
+
+// Script executor debugging flag:
+// enables mistake checks, but slows things down!
+#ifndef DEBUG_CC_EXEC
+#define DEBUG_CC_EXEC (AGS_PLATFORM_DEBUG)
+#endif
 
 // We use 10 bits to hold instance IDs ORed with op-code
 #define INSTANCE_ID_SHIFT      22LL
@@ -45,7 +53,8 @@ enum ScriptOpArgIsReg
 
 struct ScriptCommandInfo
 {
-    ScriptCommandInfo(const int32_t code, const char *cmdname, const int arg_count, const ScriptOpArgIsReg arg_is_reg)
+    constexpr ScriptCommandInfo(const int32_t code, const char *cmdname, const int arg_count,
+                                const ScriptOpArgIsReg arg_is_reg)
         : Code(code),
           CmdName(cmdname),
           ArgCount(arg_count),
@@ -60,8 +69,149 @@ struct ScriptCommandInfo
     const bool ArgIsReg[3]{};
 };
 
-// FIXME: move this elsewhere, make available for both RuntimeScript and ccInstance (script runner)
-extern const ScriptCommandInfo sccmd_info[CC_NUM_SCCMDS];
+// Instructions that only a loaded script has. RuntimeScript writes them over instructions of the compiled script,
+// in the same cells and with as many arguments, so that no position in the code changes (a jump, an export, a
+// debugger's scope, a call stack line all keep their numbers). Each one is an instruction of the compiled script
+// with something decided when the script is loaded that the compiled one finds out every time it runs: which
+// fixup its argument has, where a local variable lies on the stack. What is not decoded runs as it is.
+enum DecodedScriptCommand : int32_t
+{
+    // reg1 = the address of a global variable; arg2 is the address of its ScriptVariable
+    // (SCMD_LITTOREG with FIXUP_GLOBALDATA)
+    kScmd_LitToRegGlobal = CC_NUM_SCCMDS,
+    // reg1 = a string literal; arg2 is its address (SCMD_LITTOREG with FIXUP_STRING)
+    kScmd_LitToRegString,
+    // reg1 = the value of an import; arg2 is its index in the import table (SCMD_LITTOREG with FIXUP_IMPORT)
+    kScmd_LitToRegImport,
+    // reg1 = the address of the stack entry arg2 bytes from the stack's start (SCMD_LITTOREG with FIXUP_STACK)
+    kScmd_LitToRegStack,
+    // MAR = the address of a local variable or a parameter, which SCMD_LOADSPOFFS finds by adding up the sizes
+    // of the stack's entries from the top until it has its argument, a count of bytes. Here arg1 says where
+    // that ends: the entry's distance from the top in entries (StackEntryOf) and the bytes into it
+    // (StackOffsetOf). RuntimeScript::DecodeStackOffsets works both out.
+    kScmd_LoadSpEntry,
+    // MAR = the address of a local variable or a parameter, reg = the four bytes there: kScmd_LoadSpEntry and the
+    // SCMD_MEMREAD that follows it, as one instruction (a quarter of what a game's scripts execute is this pair).
+    // It lies over the first of the two; the second stays in its cells, where a jump may still lead. arg1 is
+    // kScmd_LoadSpEntry's and arg3 is SCMD_MEMREAD's register; arg2 is the cell of SCMD_MEMREAD itself.
+    kScmd_LocalRead,
+    // What the compiled script has where an instruction should be: a code that is none, or an instruction
+    // that the code ends in. Running it is a script error.
+    kScmd_Invalid,
+    // The number of instructions, compiled and decoded
+    kScmd_Count
+};
+
+// The instructions of the bytecode, by their code
+inline constexpr ScriptCommandInfo sccmd_info[kScmd_Count] = {
+    ScriptCommandInfo(0, "NULL", 0, kScOpNoArgIsReg),
+    ScriptCommandInfo(SCMD_ADD, "addi", 2, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_SUB, "subi", 2, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_REGTOREG, "mov", 2, kScOpTwoArgsAreReg),
+    ScriptCommandInfo(SCMD_WRITELIT, "memwritelit", 2, kScOpNoArgIsReg),
+    ScriptCommandInfo(SCMD_RET, "ret", 0, kScOpNoArgIsReg),
+    ScriptCommandInfo(SCMD_LITTOREG, "movl", 2, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_MEMREAD, "memread4", 1, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_MEMWRITE, "memwrite4", 1, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_MULREG, "mul", 2, kScOpTwoArgsAreReg),
+    ScriptCommandInfo(SCMD_DIVREG, "div", 2, kScOpTwoArgsAreReg),
+    ScriptCommandInfo(SCMD_ADDREG, "add", 2, kScOpTwoArgsAreReg),
+    ScriptCommandInfo(SCMD_SUBREG, "sub", 2, kScOpTwoArgsAreReg),
+    ScriptCommandInfo(SCMD_BITAND, "and", 2, kScOpTwoArgsAreReg),
+    ScriptCommandInfo(SCMD_BITOR, "or", 2, kScOpTwoArgsAreReg),
+    ScriptCommandInfo(SCMD_ISEQUAL, "cmpeq", 2, kScOpTwoArgsAreReg),
+    ScriptCommandInfo(SCMD_NOTEQUAL, "cmpne", 2, kScOpTwoArgsAreReg),
+    ScriptCommandInfo(SCMD_GREATER, "gt", 2, kScOpTwoArgsAreReg),
+    ScriptCommandInfo(SCMD_LESSTHAN, "lt", 2, kScOpTwoArgsAreReg),
+    ScriptCommandInfo(SCMD_GTE, "gte", 2, kScOpTwoArgsAreReg),
+    ScriptCommandInfo(SCMD_LTE, "lte", 2, kScOpTwoArgsAreReg),
+    ScriptCommandInfo(SCMD_AND, "land", 2, kScOpTwoArgsAreReg),
+    ScriptCommandInfo(SCMD_OR, "lor", 2, kScOpTwoArgsAreReg),
+    ScriptCommandInfo(SCMD_CALL, "call", 1, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_MEMREADB, "memread1", 1, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_MEMREADW, "memread2", 1, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_MEMWRITEB, "memwrite1", 1, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_MEMWRITEW, "memwrite2", 1, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_JZ, "jzi", 1, kScOpNoArgIsReg),
+    ScriptCommandInfo(SCMD_PUSHREG, "push", 1, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_POPREG, "pop", 1, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_JMP, "jmpi", 1, kScOpNoArgIsReg),
+    ScriptCommandInfo(SCMD_MUL, "muli", 2, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_CALLEXT, "farcall", 1, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_PUSHREAL, "farpush", 1, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_SUBREALSTACK, "farsubsp", 1, kScOpNoArgIsReg),
+    ScriptCommandInfo(SCMD_LINENUM, "sourceline", 1, kScOpNoArgIsReg),
+    ScriptCommandInfo(SCMD_CALLAS, "callscr", 1, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_THISBASE, "thisaddr", 1, kScOpNoArgIsReg),
+    ScriptCommandInfo(SCMD_NUMFUNCARGS, "setfuncargs", 1, kScOpNoArgIsReg),
+    ScriptCommandInfo(SCMD_MODREG, "mod", 2, kScOpTwoArgsAreReg),
+    ScriptCommandInfo(SCMD_XORREG, "xor", 2, kScOpTwoArgsAreReg),
+    ScriptCommandInfo(SCMD_NOTREG, "not", 1, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_SHIFTLEFT, "shl", 2, kScOpTwoArgsAreReg),
+    ScriptCommandInfo(SCMD_SHIFTRIGHT, "shr", 2, kScOpTwoArgsAreReg),
+    ScriptCommandInfo(SCMD_CALLOBJ, "callobj", 1, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_CHECKBOUNDS, "checkbounds", 2, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_MEMWRITEPTR, "memwrite.ptr", 1, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_MEMREADPTR, "memread.ptr", 1, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_MEMZEROPTR, "memwrite.ptr.0", 0, kScOpNoArgIsReg),
+    ScriptCommandInfo(SCMD_MEMINITPTR, "meminit.ptr", 1, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_LOADSPOFFS, "load.sp.offs", 1, kScOpNoArgIsReg),
+    ScriptCommandInfo(SCMD_CHECKNULL, "checknull.ptr", 0, kScOpNoArgIsReg),
+    ScriptCommandInfo(SCMD_FADD, "faddi", 2, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_FSUB, "fsubi", 2, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_FMULREG, "fmul", 2, kScOpTwoArgsAreReg),
+    ScriptCommandInfo(SCMD_FDIVREG, "fdiv", 2, kScOpTwoArgsAreReg),
+    ScriptCommandInfo(SCMD_FADDREG, "fadd", 2, kScOpTwoArgsAreReg),
+    ScriptCommandInfo(SCMD_FSUBREG, "fsub", 2, kScOpTwoArgsAreReg),
+    ScriptCommandInfo(SCMD_FGREATER, "fgt", 2, kScOpTwoArgsAreReg),
+    ScriptCommandInfo(SCMD_FLESSTHAN, "flt", 2, kScOpTwoArgsAreReg),
+    ScriptCommandInfo(SCMD_FGTE, "fgte", 2, kScOpTwoArgsAreReg),
+    ScriptCommandInfo(SCMD_FLTE, "flte", 2, kScOpTwoArgsAreReg),
+    ScriptCommandInfo(SCMD_ZEROMEMORY, "zeromem", 1, kScOpNoArgIsReg),
+    ScriptCommandInfo(SCMD_CREATESTRING, "newstring", 1, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_STRINGSEQUAL, "streq", 2, kScOpTwoArgsAreReg),
+    ScriptCommandInfo(SCMD_STRINGSNOTEQ, "strne", 2, kScOpTwoArgsAreReg),
+    ScriptCommandInfo(SCMD_CHECKNULLREG, "checknull", 1, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_LOOPCHECKOFF, "loopcheckoff", 0, kScOpNoArgIsReg),
+    ScriptCommandInfo(SCMD_MEMZEROPTRND, "memwrite.ptr.0.nd", 0, kScOpNoArgIsReg),
+    ScriptCommandInfo(SCMD_JNZ, "jnzi", 1, kScOpNoArgIsReg),
+    ScriptCommandInfo(SCMD_DYNAMICBOUNDS, "dynamicbounds", 1, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_NEWARRAY, "newarray", 3, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_NEWUSEROBJECT, "newuserobject", 2, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_NEWUSEROBJECT2, "newuserobject2", 3, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_NEWARRAY2, "newarray2", 3, kScOpOneArgIsReg),
+    ScriptCommandInfo(SCMD_DYNAMICCAST, "dynamiccast", 1, kScOpNoArgIsReg),
+    ScriptCommandInfo(kScmd_LitToRegGlobal, "movl.global", 2, kScOpOneArgIsReg),
+    ScriptCommandInfo(kScmd_LitToRegString, "movl.string", 2, kScOpOneArgIsReg),
+    ScriptCommandInfo(kScmd_LitToRegImport, "movl.import", 2, kScOpOneArgIsReg),
+    ScriptCommandInfo(kScmd_LitToRegStack, "movl.stack", 2, kScOpOneArgIsReg),
+    ScriptCommandInfo(kScmd_LoadSpEntry, "load.sp.entry", 1, kScOpNoArgIsReg),
+    ScriptCommandInfo(kScmd_LocalRead, "local.read4", 3, kScOpArg3IsReg),
+    ScriptCommandInfo(kScmd_Invalid, "invalid", 0, kScOpNoArgIsReg),
+};
+
+// The cells an instruction takes in the code: its own and its arguments
+constexpr int32_t CellsOf(int32_t code)
+{
+    return 1 + sccmd_info[code].ArgCount;
+}
+
+// The argument of kScmd_LoadSpEntry: an entry's distance from the top of the stack and an offset into it, in
+// one cell (32 bits where a pointer has them). The stack has far fewer entries and bytes than these hold.
+constexpr int32_t kMaxStackEntryArg = 0xFFFF;
+constexpr int32_t kMaxStackOffsetArg = 0x7FFF;
+constexpr intptr_t StackEntryArg(int32_t entries, int32_t offset)
+{
+    return static_cast<intptr_t>(entries) | (static_cast<intptr_t>(offset) << 16);
+}
+constexpr int32_t StackEntryOf(intptr_t arg)
+{
+    return static_cast<int32_t>(arg & 0xFFFF);
+}
+constexpr int32_t StackOffsetOf(intptr_t arg)
+{
+    return static_cast<int32_t>(arg >> 16);
+}
 
 
 struct ScriptVariable
@@ -174,6 +324,11 @@ public:
     // together (something like ScriptProgram?)
     static const JointRTTI *GetJointRTTI() { return _jointRtti.get(); }
     static const Engine::RTTIHelper *GetRTTIHelper() { return _rttiHelper.get(); }
+#if (DEBUG_CC_EXEC)
+    // The argument that the compiled script's SCMD_LOADSPOFFS had where a kScmd_LoadSpEntry is now: the executor
+    // of a debug build walks the stack as the compiled instruction would, and compares
+    int32_t GetCompiledStackOffset(int32_t pc) const { return _compiledStackOffsets.at(pc); }
+#endif
     // Returns a dictionary that maps local script's typeid to global typeid (in joint RTTI)
     // Requires RTTI
     const std::unordered_map<uint32_t, uint32_t> &GetLocal2GlobalTypeMap() const { return _typeidLocal2Global; }
@@ -189,6 +344,15 @@ private:
     bool CheckFixupInCode(size_t fixup_idx) const;
     bool CreateRuntimeCodeFixups();
     bool ResolveExports();
+    // Reads the compiled code once from its start, instruction by instruction: what it has in place of an
+    // instruction becomes kScmd_Invalid. Sets _checkedCodeSize.
+    void CheckCode();
+    // Tells if the cell at "pos" is the second argument of an SCMD_LITTOREG that the compiled script has
+    bool IsLitToRegArgument(int32_t pos) const;
+    // Follows the stack through every function and writes kScmd_LoadSpEntry over the SCMD_LOADSPOFFS whose
+    // place it knows. A function whose stack it cannot follow keeps its instructions (none of the compilers'
+    // has been seen to).
+    void DecodeStackOffsets();
 
     // Using resolved imports array, resolve the IMPORT fixups
     // Also change CALLEXT op-codes to CALLAS when they pertain to a runtime script
@@ -205,12 +369,22 @@ private:
     std::vector<uint8_t> _globaldata;
     // Executed byte-code. Unlike ccScript's code array which is int32_t, the one
     // in RuntimeScript must be intptr_t to accomodate real pointers placed after
-    // performing fixups.
+    // performing fixups. Some of its instructions are decoded ones (DecodedScriptCommand).
     std::vector<intptr_t> _code;
     std::vector<int32_t> _fixups;      // code array index to fixup (in ints)
     std::vector<uint8_t> _fixupTypes;  // FIXUP_* type per fixup index
     std::vector<int32_t> _fixupValues; // fixup values per fixup index
     std::vector<uint8_t> _codeFixups;  // fixup type per each code entry
+    // The cells from the start of the code that are whole instructions of the compiled script, one after
+    // another (CheckCode): all of it, unless the code is damaged
+    size_t _checkedCodeSize = 0u;
+    // Where in the code the compiled script's instructions start (CheckCode); an instruction with a fixup is
+    // decoded only where one does
+    std::vector<bool> _instructionStarts;
+#if (DEBUG_CC_EXEC)
+    // The compiled arguments of the instructions that DecodeStackOffsets decoded, by their position
+    std::unordered_map<int32_t, int32_t> _compiledStackOffsets;
+#endif
     // Resolved global variables
     std::unordered_map<int32_t, ScriptVariable> _globalvars;
     // Literal string data

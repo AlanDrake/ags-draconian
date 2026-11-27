@@ -19,13 +19,7 @@
 #include "script/runtimescript.h"
 #include "util/timer.h"
 
-// Script executor debugging flag:
-// enables mistake checks, but slows things down!
-#ifndef DEBUG_CC_EXEC
-#define DEBUG_CC_EXEC (AGS_PLATFORM_DEBUG)
-#endif
-
-#if (DEBUG_CC_EXEC)
+#if (DEBUG_CC_EXEC) // script/runtimescript.h
 #include "util/textstreamwriter.h"
 #endif
 
@@ -228,6 +222,9 @@ private:
     // Return stack ptr at given offset from stack tail;
     // Offset is in data bytes; program stack ptr is __not__ changed
     RuntimeScriptValue GetStackPtrOffsetRw(int32_t rw_offset);
+    // Sets MAR to the stack entry that a decoded instruction at "pc" names (kScmd_LoadSpEntry's argument) and
+    // returns the entry; null, with a script error, if the stack does not reach that far
+    RuntimeScriptValue *LoadStackEntry(intptr_t entry_arg, int32_t pc);
 
     // Function call stack processing
     void PushToFuncCallStack(FunctionCallStack &func_callstack, const RuntimeScriptValue &rval);

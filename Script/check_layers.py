@@ -103,7 +103,6 @@ _CRASH = 'crash handler state, read while the process dies'
 EXTERN_ALLOWED = {
     # Constants
     'turnlooporder': _CONSTANT,
-    'sccmd_info': _CONSTANT,
     'UserSavedgamesRootToken': _CONSTANT,
     'GameSavedgamesDirToken': _CONSTANT,
     'GameDataDirToken': _CONSTANT,

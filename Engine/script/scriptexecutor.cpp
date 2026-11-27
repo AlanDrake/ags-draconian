@@ -407,12 +407,6 @@ void ScriptExecutor::NotifyAlive()
 //
 //-----------------------------------------------------------------------------
 
-// Script executor debugging flag:
-// enables mistake checks, but slows things down!
-#ifndef DEBUG_CC_EXEC
-#define DEBUG_CC_EXEC (AGS_PLATFORM_DEBUG)
-#endif
-
 // ASSERT_CC_OP tests for the internal function call return value and
 // returns failure on error. These assertions are slowing things down
 // when executing excessive scripts, and so are disabled in Release build.
@@ -649,30 +643,49 @@ inline bool FixupArgument(RuntimeScriptValue &arg, const int fixup, const uintpt
 // FIXME: get rid of this
 #define MAXNEST 50 // number of recursive function calls allowed
 
-struct ScriptInstruction
+inline RuntimeScriptValue *ScriptExecutor::LoadStackEntry(const intptr_t entry_arg, [[maybe_unused]] const int32_t pc)
 {
-    ScriptInstruction() = default;
-    ScriptInstruction(int code, int instid) : Code(code), InstanceId(instid) {}
+    RuntimeScriptValue *const entry = _registers[SREG_SP].RValue - StackEntryOf(entry_arg);
+    if (entry < _stackBegin)
+    {
+        cc_error("accessing address before stack's head");
+        return nullptr;
+    }
+#if (DEBUG_CC_EXEC)
+    {
+        // what the compiled instruction would find
+        const RuntimeScriptValue walked = GetStackPtrOffsetRw(_current->GetCompiledStackOffset(pc));
+        if (!cc_has_error() && (walked.RValue != entry || walked.IValue != StackOffsetOf(entry_arg)))
+        {
+            cc_error("stack offset %d decoded as entry %d + %d, the stack has it at entry %d + %d",
+                     _current->GetCompiledStackOffset(pc), StackEntryOf(entry_arg), StackOffsetOf(entry_arg),
+                     static_cast<int>(_registers[SREG_SP].RValue - walked.RValue), walked.IValue);
+        }
+        if (cc_has_error())
+            return nullptr;
+    }
+#endif
+    _registers[SREG_MAR].SetStackPtr(entry);
+    _registers[SREG_MAR].IValue = StackOffsetOf(entry_arg);
+    return entry;
+}
 
-    int32_t Code = 0;
-    int32_t InstanceId = 0;
-};
-
+// The instruction at the program counter, read where it lies in the code: nothing is copied out of it
 struct ScriptOperation
 {
-    ScriptInstruction Instruction;
-    RuntimeScriptValue Args[MAX_SCMD_ARGS];
-    int ArgCount = 0;
+    // The instruction's own cell, then one per argument
+    const intptr_t *Cells = nullptr;
 
-    // Helper functions for clarity of intent:
-    // returns argN, 1-based
-    inline const RuntimeScriptValue &Arg1() const { return Args[0]; }
-    inline const RuntimeScriptValue &Arg2() const { return Args[1]; }
-    inline const RuntimeScriptValue &Arg3() const { return Args[2]; }
-    // returns argN as a integer literal
-    inline int Arg1i() const { return Args[0].IValue; }
-    inline int Arg2i() const { return Args[1].IValue; }
-    inline int Arg3i() const { return Args[2].IValue; }
+    // The instruction's code, without the script instance that SCMD_CALLAS keeps in the same cell
+    inline int32_t Opcode() const { return static_cast<int32_t>(Cells[0] & INSTANCE_ID_REMOVEMASK); }
+    inline int32_t InstanceId() const
+    {
+        return static_cast<int32_t>((Cells[0] >> INSTANCE_ID_SHIFT) & INSTANCE_ID_MASK);
+    }
+    // returns argN as a integer literal, 1-based
+    inline int Arg1i() const { return static_cast<int32_t>(Cells[1]); }
+    inline int Arg2i() const { return static_cast<int32_t>(Cells[2]); }
+    inline int Arg3i() const { return static_cast<int32_t>(Cells[3]); }
 };
 
 ScriptExecError ScriptExecutor::Run(int32_t curpc)
@@ -698,7 +711,6 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
     int next_call_needs_object = 0;
     thisbase[0] = 0;
     funcstart[0] = _pc;
-    ScriptOperation codeOp;
     FunctionCallStack func_callstack(16);
     int loopIterationCheckDisabled = 0;
     unsigned loopIterations = 0u;      // any loop iterations (needed for timeout test)
@@ -711,6 +723,13 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
     const auto timeout = std::chrono::milliseconds(_timeoutCheckMs);
     _lastAliveTs = FastClock::now();
 
+    // The program counter of the loop. It is a local, and each instruction adds its own size to it, a
+    // constant, before the loop goes on: the address of the next instruction must not wait for anything read
+    // from memory (a table of sizes, a member), or every instruction waits for the one before it. _pc is only
+    // written, for whatever asks where the script is (an error, a function the script calls, the debugger).
+    const intptr_t *const code = _code;
+    int32_t pc = curpc;
+
     /* Main bytecode execution loop */
     //=====================================================================
     while ((_flags & kScExecState_Aborted) == 0)
@@ -720,59 +739,112 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
         // may lead to a performance loss in script-heavy games.
         // always compare execution speed before applying any major changes!
         //
-        /* Read operation */
-        //=====================================================================
-        codeOp.Instruction.Code = _code[_pc];
-        codeOp.Instruction.InstanceId = (codeOp.Instruction.Code >> INSTANCE_ID_SHIFT) & INSTANCE_ID_MASK;
-        codeOp.Instruction.Code &= INSTANCE_ID_REMOVEMASK; // now this is pure instruction code
-
-        CC_ERROR_IF_RETCODE((codeOp.Instruction.Code < 0 || codeOp.Instruction.Code >= CC_NUM_SCCMDS),
-                            "invalid instruction %d found in code stream", codeOp.Instruction.Code);
-
-        codeOp.ArgCount = sccmd_info[codeOp.Instruction.Code].ArgCount;
-
-        CC_ERROR_IF_RETCODE(static_cast<uint32_t>(_pc + codeOp.ArgCount) >= _codesize,
-                            "unexpected end of code data (%u; %u)", static_cast<uint32_t>(_pc + codeOp.ArgCount),
-                            _codesize);
-
-
-        // Read arguments; use switch as it proved to be faster than the loop
-        switch (codeOp.ArgCount)
-        {
-        case 3:
-            codeOp.Args[2].SetInt32(static_cast<int32_t>(_code[_pc + 3]));
-            /* fall-through */
-        case 2:
-            codeOp.Args[1].SetInt32(static_cast<int32_t>(_code[_pc + 2]));
-            /* fall-through */
-        case 1: codeOp.Args[0].SetInt32(static_cast<int32_t>(_code[_pc + 1])); break;
-        default: break;
-        }
-        //---------------------------------------------------------------------
-        /* End read operation */
-        //=====================================================================
+        _pc = pc;
+        const ScriptOperation instr{code + pc};
 
 #if (DEBUG_CC_EXEC)
         if (dump_opcodes)
         {
-            DumpInstruction(codeOp);
+            DumpInstruction(instr);
         }
 #endif
 
         /* Perform operation */
         //=====================================================================
-        switch (codeOp.Instruction.Code)
+        switch (instr.Opcode())
         {
+        case kScmd_LocalRead:
+        {
+            // kScmd_LoadSpEntry, then SCMD_MEMREAD into reg[arg3]: a value's entry is read as it is, as
+            // ReadValue does after its two switches
+            const RuntimeScriptValue *const entry = LoadStackEntry(instr.Cells[1], pc);
+            if (!entry)
+                return kScExecErr_Generic;
+            auto &reg1 = _registers[instr.Arg3i()];
+            if (entry->Type != kScValData)
+                reg1 = *entry;
+            else
+                reg1 = _registers[SREG_MAR].ReadValue();
+            pc += CellsOf(kScmd_LocalRead);
+            continue;
+        }
         case SCMD_LINENUM:
-            _lineNumber = codeOp.Arg1i();
+        {
+            _lineNumber = instr.Arg1i();
             currentline = _lineNumber;
             if (new_line_hook)
                 new_line_hook(this, currentline);
-            break;
+            pc += CellsOf(SCMD_LINENUM);
+            continue;
+        }
+        case SCMD_PUSHREG:
+        {
+            // Push reg[arg1] value to the stack
+            const auto &reg1 = _registers[instr.Arg1i()];
+            ASSERT_STACK_SPACE_VALS(1);
+            PushValueToStack(reg1);
+            pc += CellsOf(SCMD_PUSHREG);
+            continue;
+        }
+        case SCMD_POPREG:
+        {
+            auto &reg1 = _registers[instr.Arg1i()];
+            ASSERT_STACK_SIZE(1);
+            reg1 = PopValueFromStack();
+            pc += CellsOf(SCMD_POPREG);
+            continue;
+        }
+        case SCMD_LITTOREG:
+        {
+            // A number: the instruction of a value with a fixup is one of the four below (RuntimeScript)
+            auto &reg1 = _registers[instr.Arg1i()];
+            reg1.SetInt32(instr.Arg2i());
+            pc += CellsOf(SCMD_LITTOREG);
+            continue;
+        }
+        case SCMD_JZ:
+        {
+            const auto arg_lit = instr.Arg1i();
+            if (_registers[SREG_AX].IsNull())
+                pc += arg_lit;
+            pc += CellsOf(SCMD_JZ);
+            continue;
+        }
+        case SCMD_REGTOREG:
+        {
+            const auto &reg1 = _registers[instr.Arg1i()];
+            auto &reg2 = _registers[instr.Arg2i()];
+            reg2 = reg1;
+            pc += CellsOf(SCMD_REGTOREG);
+            continue;
+        }
+        case kScmd_LitToRegGlobal:
+        {
+            auto &reg1 = _registers[instr.Arg1i()];
+            ScriptVariable *gl_var = reinterpret_cast<ScriptVariable *>(instr.Cells[2]);
+            assert(gl_var->RValue.IsValid());
+            reg1.SetGlobalVar(&gl_var->RValue);
+            pc += CellsOf(kScmd_LitToRegGlobal);
+            continue;
+        }
+        case kScmd_LitToRegImport:
+        {
+            auto &reg1 = _registers[instr.Arg1i()];
+            const ScriptImport *import = simp.GetByIndex(static_cast<uint32_t>(instr.Cells[2]));
+            if (!import)
+            {
+                cc_error("cannot resolve import, key = %" PRIdPTR, instr.Cells[2]);
+                return kScExecErr_Generic;
+            }
+            assert(import->Value.IsValid());
+            reg1 = import->Value;
+            pc += CellsOf(kScmd_LitToRegImport);
+            continue;
+        }
         case SCMD_ADD:
         {
-            const auto arg_reg = codeOp.Arg1i();
-            const auto arg_lit = codeOp.Arg2i();
+            const auto arg_reg = instr.Arg1i();
+            const auto arg_lit = instr.Arg2i();
             auto &reg1 = _registers[arg_reg];
             // If the the register is SREG_SP, we are allocating new variable on the stack
             if (arg_reg == SREG_SP)
@@ -799,12 +871,70 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             {
                 reg1.IValue += arg_lit;
             }
-            break;
+            pc += CellsOf(SCMD_ADD);
+            continue;
+        }
+        case SCMD_ADDREG:
+        {
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto &reg2 = _registers[instr.Arg2i()];
+            // This may be pointer arithmetics, in which case IValue stores offset from base pointer
+            reg1.IValue += reg2.IValue;
+            pc += CellsOf(SCMD_ADDREG);
+            continue;
+        }
+        case SCMD_MEMREAD:
+        {
+            // Take the data address from reg[MAR] and copy int32_t to reg[arg1]
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto &mar = _registers[SREG_MAR];
+            // Nearly every read is of a variable of the script: a global one, or a local one that is a value
+            // (which is kScmd_LocalRead when the address was loaded just before). What ReadValue does for
+            // these, without the call and its two switches.
+            if (mar.Type == kScValGlobalVar && mar.RValue->Type == kScValData)
+                reg1.SetInt32(ReadInt32LE(mar.GetRValuePtrWithOffset()));
+            else if (mar.Type == kScValStackPtr && mar.RValue->Type != kScValData)
+                reg1 = *mar.RValue;
+            else
+                reg1 = mar.ReadValue();
+            pc += CellsOf(SCMD_MEMREAD);
+            continue;
+        }
+        case kScmd_LoadSpEntry:
+        {
+            // SCMD_LOADSPOFFS with the walk over the stack done when the script was loaded
+            if (!LoadStackEntry(instr.Cells[1], pc))
+                return kScExecErr_Generic;
+            pc += CellsOf(kScmd_LoadSpEntry);
+            continue;
+        }
+        case SCMD_MEMWRITE:
+        {
+            // Take the data address from reg[MAR] and copy there int32_t from reg[arg1]
+            const auto &reg1 = _registers[instr.Arg1i()];
+            const auto &mar = _registers[SREG_MAR];
+            // As in SCMD_MEMREAD: a local variable that is a value, or a global one; what WriteValue does for
+            // these, without the call and its two switches
+            if (mar.Type == kScValStackPtr && mar.RValue->Type != kScValData)
+            {
+                *mar.RValue = reg1;
+                mar.RValue->Size = sizeof(int32_t);
+            }
+            else if (mar.Type == kScValGlobalVar && mar.RValue->Type == kScValData)
+            {
+                WriteInt32LE(mar.GetRValuePtrWithOffset(), reg1.IValue);
+            }
+            else
+            {
+                _registers[SREG_MAR].WriteValue(reg1);
+            }
+            pc += CellsOf(SCMD_MEMWRITE);
+            continue;
         }
         case SCMD_SUB:
         {
-            const auto arg_reg = codeOp.Arg1i();
-            const auto arg_lit = codeOp.Arg2i();
+            const auto arg_reg = instr.Arg1i();
+            const auto arg_lit = instr.Arg2i();
             auto &reg1 = _registers[arg_reg];
             if (reg1.Type == kScValStackPtr)
             {
@@ -829,14 +959,8 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             {
                 reg1.IValue -= arg_lit;
             }
-            break;
-        }
-        case SCMD_REGTOREG:
-        {
-            const auto &reg1 = _registers[codeOp.Arg1i()];
-            auto &reg2 = _registers[codeOp.Arg2i()];
-            reg2 = reg1;
-            break;
+            pc += CellsOf(SCMD_SUB);
+            continue;
         }
         case SCMD_WRITELIT:
         {
@@ -846,10 +970,11 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             // long, or rather int32 due x32 build), written value may normally
             // be only up to 4 bytes large;
             // I guess that's an obsolete way to do WRITE, WRITEW and WRITEB
-            const auto arg_size = codeOp.Arg1i();
-            FixupArgument(codeOp.Args[1], _code_fixups[_pc + 2], _code[_pc + 2], _stackBegin, _strings);
+            const auto arg_size = instr.Arg1i();
+            RuntimeScriptValue arg_value;
+            arg_value.SetInt32(instr.Arg2i());
+            FixupArgument(arg_value, _code_fixups[pc + 2], code[pc + 2], _stackBegin, _strings);
             ASSERT_CC_ERROR();
-            const auto &arg_value = codeOp.Arg2();
             switch (arg_size)
             {
             case sizeof(char): _registers[SREG_MAR].WriteByte(arg_value.IValue); break;
@@ -860,7 +985,8 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
                 break;
             default: cc_error("unexpected data size for WRITELIT op: %d", arg_size); break;
             }
-            break;
+            pc += CellsOf(SCMD_WRITELIT);
+            continue;
         }
         case SCMD_RET:
         {
@@ -870,8 +996,9 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             ASSERT_STACK_SIZE(1);
             RuntimeScriptValue rval = PopValueFromStack();
             curnest--;
-            _pc = rval.IValue;
-            if (_pc == 0)
+            pc = rval.IValue;
+            _pc = pc;
+            if (pc == 0)
             {
                 _returnValue = _registers[SREG_AX].IValue;
                 return kScExecErr_None;
@@ -879,165 +1006,169 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             POP_CALL_STACK();
             continue; // continue so that the PC doesn't get overwritten
         }
-        case SCMD_LITTOREG:
+        case kScmd_LitToRegString:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            FixupArgument(codeOp.Args[1], _code_fixups[_pc + 2], _code[_pc + 2], _stackBegin, _strings);
+            auto &reg1 = _registers[instr.Arg1i()];
+            reg1.SetStringLiteral(reinterpret_cast<const char *>(instr.Cells[2]));
+            pc += CellsOf(kScmd_LitToRegString);
+            continue;
+        }
+        case kScmd_LitToRegStack:
+        {
+            auto &reg1 = _registers[instr.Arg1i()];
+            reg1 = GetStackPtrOffsetFw(_stackBegin, instr.Arg2i());
             ASSERT_CC_ERROR();
-            const auto &arg_value = codeOp.Arg2();
-            reg1 = arg_value;
-            break;
+            pc += CellsOf(kScmd_LitToRegStack);
+            continue;
         }
-        case SCMD_MEMREAD:
-        {
-            // Take the data address from reg[MAR] and copy int32_t to reg[arg1]
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            reg1 = _registers[SREG_MAR].ReadValue();
-            break;
-        }
-        case SCMD_MEMWRITE:
-        {
-            // Take the data address from reg[MAR] and copy there int32_t from reg[arg1]
-            const auto &reg1 = _registers[codeOp.Arg1i()];
-            _registers[SREG_MAR].WriteValue(reg1);
-            break;
-        }
+        case kScmd_Invalid:
+            cc_error("invalid instruction found in code stream, or the code ends inside an instruction");
+            return kScExecErr_Generic;
         case SCMD_LOADSPOFFS:
         {
-            const auto arg_off = codeOp.Arg1i();
+            const auto arg_off = instr.Arg1i();
             _registers[SREG_MAR] = GetStackPtrOffsetRw(arg_off);
             ASSERT_CC_ERROR();
-            break;
+            pc += CellsOf(SCMD_LOADSPOFFS);
+            continue;
         }
         case SCMD_MULREG:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto &reg2 = _registers[codeOp.Arg2i()];
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto &reg2 = _registers[instr.Arg2i()];
             reg1.SetInt32(reg1.IValue * reg2.IValue);
-            break;
+            pc += CellsOf(SCMD_MULREG);
+            continue;
         }
         case SCMD_DIVREG:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto &reg2 = _registers[codeOp.Arg2i()];
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto &reg2 = _registers[instr.Arg2i()];
             if (reg2.IValue == 0)
             {
                 cc_error("!Integer divide by zero");
                 return kScExecErr_Generic;
             }
             reg1.SetInt32(reg1.IValue / reg2.IValue);
-            break;
-        }
-        case SCMD_ADDREG:
-        {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto &reg2 = _registers[codeOp.Arg2i()];
-            // This may be pointer arithmetics, in which case IValue stores offset from base pointer
-            reg1.IValue += reg2.IValue;
-            break;
+            pc += CellsOf(SCMD_DIVREG);
+            continue;
         }
         case SCMD_SUBREG:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto &reg2 = _registers[codeOp.Arg2i()];
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto &reg2 = _registers[instr.Arg2i()];
             // This may be pointer arithmetics, in which case IValue stores offset from base pointer
             reg1.IValue -= reg2.IValue;
-            break;
+            pc += CellsOf(SCMD_SUBREG);
+            continue;
         }
         case SCMD_BITAND:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto &reg2 = _registers[codeOp.Arg2i()];
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto &reg2 = _registers[instr.Arg2i()];
             reg1.SetInt32(reg1.IValue & reg2.IValue);
-            break;
+            pc += CellsOf(SCMD_BITAND);
+            continue;
         }
         case SCMD_BITOR:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto &reg2 = _registers[codeOp.Arg2i()];
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto &reg2 = _registers[instr.Arg2i()];
             reg1.SetInt32(reg1.IValue | reg2.IValue);
-            break;
+            pc += CellsOf(SCMD_BITOR);
+            continue;
         }
         case SCMD_ISEQUAL:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto &reg2 = _registers[codeOp.Arg2i()];
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto &reg2 = _registers[instr.Arg2i()];
             reg1.SetInt32AsBool(reg1 == reg2);
-            break;
+            pc += CellsOf(SCMD_ISEQUAL);
+            continue;
         }
         case SCMD_NOTEQUAL:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto &reg2 = _registers[codeOp.Arg2i()];
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto &reg2 = _registers[instr.Arg2i()];
             reg1.SetInt32AsBool(reg1 != reg2);
-            break;
+            pc += CellsOf(SCMD_NOTEQUAL);
+            continue;
         }
         case SCMD_GREATER:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto &reg2 = _registers[codeOp.Arg2i()];
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto &reg2 = _registers[instr.Arg2i()];
             reg1.SetInt32AsBool(reg1.IValue > reg2.IValue);
-            break;
+            pc += CellsOf(SCMD_GREATER);
+            continue;
         }
         case SCMD_LESSTHAN:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto &reg2 = _registers[codeOp.Arg2i()];
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto &reg2 = _registers[instr.Arg2i()];
             reg1.SetInt32AsBool(reg1.IValue < reg2.IValue);
-            break;
+            pc += CellsOf(SCMD_LESSTHAN);
+            continue;
         }
         case SCMD_GTE:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto &reg2 = _registers[codeOp.Arg2i()];
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto &reg2 = _registers[instr.Arg2i()];
             reg1.SetInt32AsBool(reg1.IValue >= reg2.IValue);
-            break;
+            pc += CellsOf(SCMD_GTE);
+            continue;
         }
         case SCMD_LTE:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto &reg2 = _registers[codeOp.Arg2i()];
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto &reg2 = _registers[instr.Arg2i()];
             reg1.SetInt32AsBool(reg1.IValue <= reg2.IValue);
-            break;
+            pc += CellsOf(SCMD_LTE);
+            continue;
         }
         case SCMD_AND:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto &reg2 = _registers[codeOp.Arg2i()];
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto &reg2 = _registers[instr.Arg2i()];
             reg1.SetInt32AsBool(reg1.IValue && reg2.IValue);
-            break;
+            pc += CellsOf(SCMD_AND);
+            continue;
         }
         case SCMD_OR:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto &reg2 = _registers[codeOp.Arg2i()];
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto &reg2 = _registers[instr.Arg2i()];
             reg1.SetInt32AsBool(reg1.IValue || reg2.IValue);
-            break;
+            pc += CellsOf(SCMD_OR);
+            continue;
         }
         case SCMD_XORREG:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto &reg2 = _registers[codeOp.Arg2i()];
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto &reg2 = _registers[instr.Arg2i()];
             reg1.SetInt32(reg1.IValue ^ reg2.IValue);
-            break;
+            pc += CellsOf(SCMD_XORREG);
+            continue;
         }
         case SCMD_MODREG:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto &reg2 = _registers[codeOp.Arg2i()];
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto &reg2 = _registers[instr.Arg2i()];
             if (reg2.IValue == 0)
             {
                 cc_error("!Integer divide by zero");
                 return kScExecErr_Generic;
             }
             reg1.SetInt32(reg1.IValue % reg2.IValue);
-            break;
+            pc += CellsOf(SCMD_MODREG);
+            continue;
         }
         case SCMD_NOTREG:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
+            auto &reg1 = _registers[instr.Arg1i()];
             reg1 = !(reg1);
-            break;
+            pc += CellsOf(SCMD_NOTREG);
+            continue;
         }
         case SCMD_CALL:
         {
@@ -1052,15 +1183,15 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             PUSH_CALL_STACK();
 
             ASSERT_STACK_SPACE_VALS(1);
-            PushValueToStack(RuntimeScriptValue().SetInt32(_pc + codeOp.ArgCount + 1));
+            PushValueToStack(RuntimeScriptValue().SetInt32(pc + CellsOf(SCMD_CALL)));
 
-            const auto &reg1 = _registers[codeOp.Arg1i()];
+            const auto &reg1 = _registers[instr.Arg1i()];
             if (thisbase[curnest] == 0)
-                _pc = reg1.IValue;
+                pc = reg1.IValue;
             else
             {
-                _pc = funcstart[curnest];
-                _pc += (reg1.IValue - thisbase[curnest]);
+                pc = funcstart[curnest];
+                pc += (reg1.IValue - thisbase[curnest]);
             }
 
             next_call_needs_object = 0;
@@ -1070,70 +1201,53 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
 
             curnest++;
             thisbase[curnest] = 0;
-            funcstart[curnest] = _pc;
+            funcstart[curnest] = pc;
             continue; // continue so that the PC doesn't get overwritten
         }
         case SCMD_MEMREADB:
         {
             // Take the data address from reg[MAR] and copy byte to reg[arg1]
-            auto &reg1 = _registers[codeOp.Arg1i()];
+            auto &reg1 = _registers[instr.Arg1i()];
             reg1.SetUInt8(_registers[SREG_MAR].ReadByte());
-            break;
+            pc += CellsOf(SCMD_MEMREADB);
+            continue;
         }
         case SCMD_MEMREADW:
         {
             // Take the data address from reg[MAR] and copy int16_t to reg[arg1]
-            auto &reg1 = _registers[codeOp.Arg1i()];
+            auto &reg1 = _registers[instr.Arg1i()];
             reg1.SetInt16(_registers[SREG_MAR].ReadInt16());
-            break;
+            pc += CellsOf(SCMD_MEMREADW);
+            continue;
         }
         case SCMD_MEMWRITEB:
         {
             // Take the data address from reg[MAR] and copy there byte from reg[arg1]
-            const auto &reg1 = _registers[codeOp.Arg1i()];
+            const auto &reg1 = _registers[instr.Arg1i()];
             _registers[SREG_MAR].WriteByte(reg1.IValue);
-            break;
+            pc += CellsOf(SCMD_MEMWRITEB);
+            continue;
         }
         case SCMD_MEMWRITEW:
         {
             // Take the data address from reg[MAR] and copy there int16_t from reg[arg1]
-            const auto &reg1 = _registers[codeOp.Arg1i()];
+            const auto &reg1 = _registers[instr.Arg1i()];
             _registers[SREG_MAR].WriteInt16(reg1.IValue);
-            break;
-        }
-        case SCMD_JZ:
-        {
-            const auto arg_lit = codeOp.Arg1i();
-            if (_registers[SREG_AX].IsNull())
-                _pc += arg_lit;
-            break;
+            pc += CellsOf(SCMD_MEMWRITEW);
+            continue;
         }
         case SCMD_JNZ:
         {
-            const auto arg_lit = codeOp.Arg1i();
+            const auto arg_lit = instr.Arg1i();
             if (!_registers[SREG_AX].IsNull())
-                _pc += arg_lit;
-            break;
-        }
-        case SCMD_PUSHREG:
-        {
-            // Push reg[arg1] value to the stack
-            const auto &reg1 = _registers[codeOp.Arg1i()];
-            ASSERT_STACK_SPACE_VALS(1);
-            PushValueToStack(reg1);
-            break;
-        }
-        case SCMD_POPREG:
-        {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            ASSERT_STACK_SIZE(1);
-            reg1 = PopValueFromStack();
-            break;
+                pc += arg_lit;
+            pc += CellsOf(SCMD_JNZ);
+            continue;
         }
         case SCMD_JMP:
         {
-            const auto arg_lit = codeOp.Arg1i();
-            _pc += arg_lit;
+            const auto arg_lit = instr.Arg1i();
+            pc += arg_lit;
 
             // Make sure it's not stuck in a While loop
             if (arg_lit < 0)
@@ -1163,29 +1277,32 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
                     _lastAliveTs = FastClock::now();
                 }
             }
-            break;
+            pc += CellsOf(SCMD_JMP);
+            continue;
         }
         case SCMD_MUL:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto arg_lit = codeOp.Arg2i();
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto arg_lit = instr.Arg2i();
             reg1.IValue *= arg_lit;
-            break;
+            pc += CellsOf(SCMD_MUL);
+            continue;
         }
         case SCMD_CHECKBOUNDS:
         {
-            const auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto arg_lit = codeOp.Arg2i();
+            const auto &reg1 = _registers[instr.Arg1i()];
+            const auto arg_lit = instr.Arg2i();
             if ((reg1.IValue < 0) || (reg1.IValue >= arg_lit))
             {
                 cc_error("!Array index out of bounds (index: %d, bounds: 0..%d)", reg1.IValue, arg_lit - 1);
                 return kScExecErr_Generic;
             }
-            break;
+            pc += CellsOf(SCMD_CHECKBOUNDS);
+            continue;
         }
         case SCMD_DYNAMICBOUNDS:
         {
-            const auto &reg1 = _registers[codeOp.Arg1i()];
+            const auto &reg1 = _registers[instr.Arg1i()];
             void *arr_ptr = _registers[SREG_MAR].GetPtrWithOffset();
             const auto &hdr = CCDynamicArray::GetHeader(arr_ptr);
             if ((reg1.IValue < 0) || (static_cast<uint32_t>(reg1.IValue) >= hdr.TotalSize))
@@ -1202,11 +1319,12 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
                 }
                 return kScExecErr_Generic;
             }
-            break;
+            pc += CellsOf(SCMD_DYNAMICBOUNDS);
+            continue;
         }
         case SCMD_MEMREADPTR:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
+            auto &reg1 = _registers[instr.Arg1i()];
             int32_t handle = _registers[SREG_MAR].ReadInt32();
             // FIXME: make pool return a ready RuntimeScriptValue with these set?
             // or another struct, which may be assigned to RSV
@@ -1215,11 +1333,12 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             ScriptValueType obj_type = ccGetObjectAddressAndManagerFromHandle(handle, object, manager);
             reg1.SetScriptObject(obj_type, object, manager);
             ASSERT_CC_ERROR();
-            break;
+            pc += CellsOf(SCMD_MEMREADPTR);
+            continue;
         }
         case SCMD_MEMWRITEPTR:
         {
-            const auto &reg1 = _registers[codeOp.Arg1i()];
+            const auto &reg1 = _registers[instr.Arg1i()];
             int32_t handle = _registers[SREG_MAR].ReadInt32();
             void *address;
 
@@ -1247,12 +1366,13 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             }
             // Assign always, avoid leaving undefined value
             _registers[SREG_MAR].WriteInt32(newHandle);
-            break;
+            pc += CellsOf(SCMD_MEMWRITEPTR);
+            continue;
         }
         case SCMD_MEMINITPTR:
         {
             void *address;
-            const auto &reg1 = _registers[codeOp.Arg1i()];
+            const auto &reg1 = _registers[instr.Arg1i()];
 
             switch (reg1.Type)
             {
@@ -1274,14 +1394,16 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
 
             ccAddObjectReference(newHandle);
             _registers[SREG_MAR].WriteInt32(newHandle);
-            break;
+            pc += CellsOf(SCMD_MEMINITPTR);
+            continue;
         }
         case SCMD_MEMZEROPTR:
         {
             int32_t handle = _registers[SREG_MAR].ReadInt32();
             ccReleaseObjectReference(handle);
             _registers[SREG_MAR].WriteInt32(0);
-            break;
+            pc += CellsOf(SCMD_MEMZEROPTR);
+            continue;
         }
         case SCMD_MEMZEROPTRND:
         {
@@ -1296,7 +1418,8 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             ccReleaseObjectReference(handle);
             pool.disableDisposeForObject = nullptr;
             _registers[SREG_MAR].WriteInt32(0);
-            break;
+            pc += CellsOf(SCMD_MEMZEROPTRND);
+            continue;
         }
         case SCMD_CHECKNULL:
             if (_registers[SREG_MAR].IsNull())
@@ -1304,27 +1427,30 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
                 cc_error("!Null pointer referenced");
                 return kScExecErr_Generic;
             }
-            break;
+            pc += CellsOf(SCMD_CHECKNULL);
+            continue;
         case SCMD_CHECKNULLREG:
         {
-            const auto &reg1 = _registers[codeOp.Arg1i()];
+            const auto &reg1 = _registers[instr.Arg1i()];
             if (reg1.IsNull())
             {
                 cc_error("!Null string referenced");
                 return kScExecErr_Generic;
             }
-            break;
+            pc += CellsOf(SCMD_CHECKNULLREG);
+            continue;
         }
         case SCMD_NUMFUNCARGS:
         {
-            const auto arg_lit = codeOp.Arg1i();
+            const auto arg_lit = instr.Arg1i();
             num_args_to_func = arg_lit;
-            break;
+            pc += CellsOf(SCMD_NUMFUNCARGS);
+            continue;
         }
         case SCMD_CALLAS:
         {
             // Call to a function in another script
-            const auto &reg1 = _registers[codeOp.Arg1i()];
+            const auto &reg1 = _registers[instr.Arg1i()];
 
             // If there are nested CALLAS calls, the stack might
             // contain 2 calls worth of parameters, so only
@@ -1341,7 +1467,7 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             }
 
             // extract the script ID
-            const int32_t instance_id = codeOp.Instruction.InstanceId;
+            const int32_t instance_id = instr.InstanceId();
             // determine the offset into the code of the instance we want
             const RuntimeScript *next_to_run = RuntimeScript::GetLinkedScript(instance_id);
             uintptr_t callAddr = reg1.PtrU8 - reinterpret_cast<const uint8_t *>(next_to_run->GetCode().data());
@@ -1378,14 +1504,15 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             next_call_needs_object = 0;
             was_just_callas = func_callstack.GetSize();
             num_args_to_func = -1;
-            break;
+            pc += CellsOf(SCMD_CALLAS);
+            continue;
         }
         case SCMD_CALLEXT:
         {
             _flags &= ~kScExecState_Busy;
 
             // Call to a real 'C' code function
-            const auto &reg1 = _registers[codeOp.Arg1i()];
+            const auto &reg1 = _registers[instr.Arg1i()];
 
             was_just_callas = -1;
             if (num_args_to_func < 0)
@@ -1451,20 +1578,22 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             _registers[SREG_AX] = return_value;
             next_call_needs_object = 0;
             num_args_to_func = -1;
-            break;
+            pc += CellsOf(SCMD_CALLEXT);
+            continue;
         }
         case SCMD_PUSHREAL:
         {
-            const auto &reg1 = _registers[codeOp.Arg1i()];
+            const auto &reg1 = _registers[instr.Arg1i()];
             func_callstack.Push(reg1);
-            break;
+            pc += CellsOf(SCMD_PUSHREAL);
+            continue;
         }
         case SCMD_SUBREALSTACK:
         {
             // Drop arg_lit entries from the func_callstack
             // TODO: cannot we just clear the func_callstack right after using it in call op?
             // it does not seem like these values are needed for anything else.
-            const auto arg_lit = codeOp.Arg1i();
+            const auto arg_lit = instr.Arg1i();
             if (func_callstack.GetSize() < static_cast<uint32_t>(arg_lit))
             {
                 cc_error("function callstack underflow");
@@ -1478,12 +1607,13 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
                 PopValuesFromStack(arg_lit);
                 was_just_callas = -1;
             }
-            break;
+            pc += CellsOf(SCMD_SUBREALSTACK);
+            continue;
         }
         case SCMD_CALLOBJ:
         {
             // set the OP register
-            const auto &reg1 = _registers[codeOp.Arg1i()];
+            const auto &reg1 = _registers[instr.Arg1i()];
             if (reg1.IsNull())
             {
                 cc_error("!Null pointer referenced");
@@ -1506,34 +1636,38 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
                 return kScExecErr_Generic;
             }
             next_call_needs_object = 1;
-            break;
+            pc += CellsOf(SCMD_CALLOBJ);
+            continue;
         }
         case SCMD_SHIFTLEFT:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto &reg2 = _registers[codeOp.Arg2i()];
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto &reg2 = _registers[instr.Arg2i()];
             reg1.SetInt32(reg1.IValue << reg2.IValue);
-            break;
+            pc += CellsOf(SCMD_SHIFTLEFT);
+            continue;
         }
         case SCMD_SHIFTRIGHT:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto &reg2 = _registers[codeOp.Arg2i()];
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto &reg2 = _registers[instr.Arg2i()];
             reg1.SetInt32(reg1.IValue >> reg2.IValue);
-            break;
+            pc += CellsOf(SCMD_SHIFTRIGHT);
+            continue;
         }
         case SCMD_THISBASE:
         {
-            const auto arg_lit = codeOp.Arg1i();
+            const auto arg_lit = instr.Arg1i();
             thisbase[curnest] = arg_lit;
-            break;
+            pc += CellsOf(SCMD_THISBASE);
+            continue;
         }
         case SCMD_NEWARRAY:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
+            auto &reg1 = _registers[instr.Arg1i()];
             const int arg_elnum = reg1.IValue;
-            const uint32_t arg_elsize = static_cast<uint32_t>(codeOp.Arg2i());
-            const bool arg_managed = codeOp.Arg3().GetAsBool();
+            const uint32_t arg_elsize = static_cast<uint32_t>(instr.Arg2i());
+            const bool arg_managed = instr.Arg3i() != 0;
             if (arg_elnum < 0)
             {
                 cc_error("Invalid size for dynamic array; requested: %d, range: 0..%d", arg_elnum, INT32_MAX);
@@ -1541,14 +1675,15 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             }
             DynObjectRef ref = CCDynamicArray::CreateOld(static_cast<uint32_t>(arg_elnum), arg_elsize, arg_managed);
             reg1.SetScriptObject(ref.Obj(), ref.Mgr());
-            break;
+            pc += CellsOf(SCMD_NEWARRAY);
+            continue;
         }
         case SCMD_NEWARRAY2:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
+            auto &reg1 = _registers[instr.Arg1i()];
             const int arg_elnum = reg1.IValue;
-            const uint32_t arg_typeid = static_cast<uint32_t>(codeOp.Arg2i());
-            const uint32_t arg_elsize = static_cast<uint32_t>(codeOp.Arg3i());
+            const uint32_t arg_typeid = static_cast<uint32_t>(instr.Arg2i());
+            const uint32_t arg_elsize = static_cast<uint32_t>(instr.Arg3i());
             if (arg_elnum < 0)
             {
                 cc_error("Invalid size for dynamic array; requested: %d, range: 0..%d", arg_elnum, INT32_MAX);
@@ -1561,12 +1696,13 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             const uint32_t global_tid = _typeidLocal2Global->at(arg_typeid);
             DynObjectRef ref = CCDynamicArray::CreateNew(global_tid, static_cast<uint32_t>(arg_elnum), arg_elsize);
             reg1.SetScriptObject(ref.Obj(), ref.Mgr());
-            break;
+            pc += CellsOf(SCMD_NEWARRAY2);
+            continue;
         }
         case SCMD_NEWUSEROBJECT:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const uint32_t arg_size = static_cast<uint32_t>(codeOp.Arg2i());
+            auto &reg1 = _registers[instr.Arg1i()];
+            const uint32_t arg_size = static_cast<uint32_t>(instr.Arg2i());
             if (arg_size > INT32_MAX)
             {
                 cc_error("Invalid size for user object; requested: %u, range: 0..%d", arg_size, INT32_MAX);
@@ -1574,13 +1710,14 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             }
             DynObjectRef ref = ScriptUserObject::Create(RTTI::NoType, arg_size);
             reg1.SetScriptObject(ref.Obj(), ref.Mgr());
-            break;
+            pc += CellsOf(SCMD_NEWUSEROBJECT);
+            continue;
         }
         case SCMD_NEWUSEROBJECT2:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const uint32_t arg_typeid = codeOp.Arg2i();
-            const uint32_t arg_size = codeOp.Arg3i();
+            auto &reg1 = _registers[instr.Arg1i()];
+            const uint32_t arg_typeid = instr.Arg2i();
+            const uint32_t arg_size = instr.Arg3i();
             if (arg_size > INT32_MAX)
             {
                 cc_error("Invalid size for user object; requested: %u, range: 0..%d", arg_size, INT32_MAX);
@@ -1593,7 +1730,8 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             const uint32_t global_tid = _typeidLocal2Global->at(arg_typeid);
             DynObjectRef ref = ScriptUserObject::Create(global_tid, arg_size);
             reg1.SetScriptObject(ref.Obj(), ref.Mgr());
-            break;
+            pc += CellsOf(SCMD_NEWUSEROBJECT2);
+            continue;
         }
         case SCMD_DYNAMICCAST:
         {
@@ -1601,9 +1739,12 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             void *object = reg.Ptr;
             // Null pointer always casts to null pointer
             if (!object)
-                break;
+            {
+                pc += CellsOf(SCMD_DYNAMICCAST);
+                continue;
+            }
 
-            const uint32_t arg_typeid = static_cast<uint32_t>(codeOp.Arg1i());
+            const uint32_t arg_typeid = static_cast<uint32_t>(instr.Arg1i());
             // TODO: this likely may be optimized by doing a fixup,
             // which would replace a local typeid with a global one once the script is loaded;
             assert(_rtti && !_rtti->IsEmpty());
@@ -1626,14 +1767,18 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
                 {
                     // Object's type not found, consider cast failing
                     reg.SetScriptObject(nullptr, nullptr);
-                    break;
+                    pc += CellsOf(SCMD_DYNAMICCAST);
+                    continue;
                 }
                 obj_tid = it_found->second;
             }
 
             // If same type, then the cast is successful
             if (obj_tid == global_tid)
-                break;
+            {
+                pc += CellsOf(SCMD_DYNAMICCAST);
+                continue;
+            }
             // Find out if the requested type is its parent
             const auto *type = &_rtti->GetTypes()[obj_tid];
             bool is_castable = false;
@@ -1649,86 +1794,97 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             // If nothing found, then the cast was a failure, so zero MAR
             if (!is_castable)
                 reg.SetScriptObject(nullptr, nullptr);
-            break;
+            pc += CellsOf(SCMD_DYNAMICCAST);
+            continue;
         }
         case SCMD_FADD:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto arg_lit = codeOp.Arg2i();
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto arg_lit = instr.Arg2i();
             reg1.SetFloat(reg1.FValue + arg_lit); // arg2 was used as int here originally
-            break;
+            pc += CellsOf(SCMD_FADD);
+            continue;
         }
         case SCMD_FSUB:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto arg_lit = codeOp.Arg2i();
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto arg_lit = instr.Arg2i();
             reg1.SetFloat(reg1.FValue - arg_lit); // arg2 was used as int here originally
-            break;
+            pc += CellsOf(SCMD_FSUB);
+            continue;
         }
         case SCMD_FMULREG:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto &reg2 = _registers[codeOp.Arg2i()];
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto &reg2 = _registers[instr.Arg2i()];
             reg1.SetFloat(reg1.FValue * reg2.FValue);
-            break;
+            pc += CellsOf(SCMD_FMULREG);
+            continue;
         }
         case SCMD_FDIVREG:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto &reg2 = _registers[codeOp.Arg2i()];
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto &reg2 = _registers[instr.Arg2i()];
             if (reg2.FValue == 0.0)
             {
                 cc_error("!Floating point divide by zero");
                 return kScExecErr_Generic;
             }
             reg1.SetFloat(reg1.FValue / reg2.FValue);
-            break;
+            pc += CellsOf(SCMD_FDIVREG);
+            continue;
         }
         case SCMD_FADDREG:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto &reg2 = _registers[codeOp.Arg2i()];
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto &reg2 = _registers[instr.Arg2i()];
             reg1.SetFloat(reg1.FValue + reg2.FValue);
-            break;
+            pc += CellsOf(SCMD_FADDREG);
+            continue;
         }
         case SCMD_FSUBREG:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto &reg2 = _registers[codeOp.Arg2i()];
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto &reg2 = _registers[instr.Arg2i()];
             reg1.SetFloat(reg1.FValue - reg2.FValue);
-            break;
+            pc += CellsOf(SCMD_FSUBREG);
+            continue;
         }
         case SCMD_FGREATER:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto &reg2 = _registers[codeOp.Arg2i()];
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto &reg2 = _registers[instr.Arg2i()];
             reg1.SetFloatAsBool(reg1.FValue > reg2.FValue);
-            break;
+            pc += CellsOf(SCMD_FGREATER);
+            continue;
         }
         case SCMD_FLESSTHAN:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto &reg2 = _registers[codeOp.Arg2i()];
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto &reg2 = _registers[instr.Arg2i()];
             reg1.SetFloatAsBool(reg1.FValue < reg2.FValue);
-            break;
+            pc += CellsOf(SCMD_FLESSTHAN);
+            continue;
         }
         case SCMD_FGTE:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto &reg2 = _registers[codeOp.Arg2i()];
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto &reg2 = _registers[instr.Arg2i()];
             reg1.SetFloatAsBool(reg1.FValue >= reg2.FValue);
-            break;
+            pc += CellsOf(SCMD_FGTE);
+            continue;
         }
         case SCMD_FLTE:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto &reg2 = _registers[codeOp.Arg2i()];
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto &reg2 = _registers[instr.Arg2i()];
             reg1.SetFloatAsBool(reg1.FValue <= reg2.FValue);
-            break;
+            pc += CellsOf(SCMD_FLTE);
+            continue;
         }
         case SCMD_ZEROMEMORY:
         {
-            const auto arg_size = codeOp.Arg1i();
+            const auto arg_size = instr.Arg1i();
             // Check if we are zeroing at stack tail
             if (_registers[SREG_MAR] == _registers[SREG_SP])
             {
@@ -1746,20 +1902,22 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
                     _registers[SREG_MAR].Type);
                 return kScExecErr_Generic;
             }
-            break;
+            pc += CellsOf(SCMD_ZEROMEMORY);
+            continue;
         }
         case SCMD_CREATESTRING:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
+            auto &reg1 = _registers[instr.Arg1i()];
             const char *ptr = reinterpret_cast<const char *>(reg1.GetDirectPtr());
             DynObjectRef ref = ScriptString::Create(ptr);
             reg1.SetScriptObject(ref.Obj(), &myScriptStringImpl);
-            break;
+            pc += CellsOf(SCMD_CREATESTRING);
+            continue;
         }
         case SCMD_STRINGSEQUAL:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto &reg2 = _registers[codeOp.Arg2i()];
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto &reg2 = _registers[instr.Arg2i()];
             if ((reg1.IsNull()) || (reg2.IsNull()))
             {
                 cc_error("!Null pointer referenced");
@@ -1771,12 +1929,13 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
                 const char *ptr2 = reinterpret_cast<const char *>(reg2.GetDirectPtr());
                 reg1.SetInt32AsBool(strcmp(ptr1, ptr2) == 0);
             }
-            break;
+            pc += CellsOf(SCMD_STRINGSEQUAL);
+            continue;
         }
         case SCMD_STRINGSNOTEQ:
         {
-            auto &reg1 = _registers[codeOp.Arg1i()];
-            const auto &reg2 = _registers[codeOp.Arg2i()];
+            auto &reg1 = _registers[instr.Arg1i()];
+            const auto &reg2 = _registers[instr.Arg2i()];
             if ((reg1.IsNull()) || (reg2.IsNull()))
             {
                 cc_error("!Null pointer referenced");
@@ -1788,18 +1947,18 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
                 const char *ptr2 = reinterpret_cast<const char *>(reg2.GetDirectPtr());
                 reg1.SetInt32AsBool(strcmp(ptr1, ptr2) != 0);
             }
-            break;
+            pc += CellsOf(SCMD_STRINGSNOTEQ);
+            continue;
         }
         case SCMD_LOOPCHECKOFF:
             if (loopIterationCheckDisabled == 0)
                 loopIterationCheckDisabled++;
-            break;
-        default: cc_error("instruction %d is not implemented", codeOp.Instruction.Code); return kScExecErr_Generic;
+            pc += CellsOf(SCMD_LOOPCHECKOFF);
+            continue;
+        default: cc_error("instruction %d is not implemented", instr.Opcode()); return kScExecErr_Generic;
         }
         /* End perform operation */
         //=====================================================================
-
-        _pc += codeOp.ArgCount + 1;
     }
     return kScExecErr_None;
 }
@@ -1944,8 +2103,13 @@ RuntimeScriptValue ScriptExecutor::CallPluginFunction(void *fn_addr, const Runti
 
 void ScriptExecutor::PushValueToStack(const RuntimeScriptValue &rval)
 {
-    // Write value to the stack tail and advance stack ptr
-    _registers[SREG_SP].WriteValue(rval);
+    // Write value to the stack tail and advance stack ptr. The tail is never a block of data (PushDataToStack
+    // makes one and advances over it; a pop invalidates the entry it leaves), so the entry becomes the value,
+    // of a stack cell's size whatever the value was read from: what WriteValue does there after its switches.
+    RuntimeScriptValue *const tail = _registers[SREG_SP].RValue;
+    assert(tail->Type != kScValData);
+    *tail = rval;
+    tail->Size = sizeof(int32_t);
     _stackdataPtr += sizeof(int32_t); // formality, to keep data ptr consistent
     _registers[SREG_SP].RValue++;
 }
@@ -2063,15 +2227,15 @@ void ScriptExecutor::DumpInstruction(const ScriptOperation &op) const
     // line_num local var should be shared between all the instances
     static int line_num = 0; // FIXME, don't use local static variable
 
-    if (op.Instruction.Code == SCMD_LINENUM)
+    if (op.Opcode() == SCMD_LINENUM)
     {
-        line_num = op.Args[0].IValue;
+        line_num = op.Arg1i();
         return;
     }
 
     _execWriter->WriteFormat("Line %3d, IP:%8d (SP:%p) ", line_num, _pc, _registers[SREG_SP].RValue);
 
-    const ScriptCommandInfo &cmd_info = sccmd_info[op.Instruction.Code];
+    const ScriptCommandInfo &cmd_info = sccmd_info[op.Opcode()];
     _execWriter->WriteString(cmd_info.CmdName);
 
     String value_buf;
@@ -2082,10 +2246,11 @@ void ScriptExecutor::DumpInstruction(const ScriptOperation &op) const
             _execWriter->WriteChar(',');
         }
 
-        RuntimeScriptValue arg = op.Args[i];
+        RuntimeScriptValue arg;
+        arg.SetInt32(static_cast<int32_t>(op.Cells[i + 1]));
         if (cmd_info.ArgIsReg[i])
         {
-            _execWriter->WriteFormat(" %s", regnames[op.Args[i].IValue]);
+            _execWriter->WriteFormat(" %s", regnames[arg.IValue]);
             arg = _registers[arg.IValue];
         }
 

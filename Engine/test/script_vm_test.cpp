@@ -829,3 +829,172 @@ void MakeGarbage(int n)
     EXPECT_EQ(nullptr, pool.HandleToAddress(KeptHandles[0]));
     EXPECT_EQ(nullptr, pool.HandleToAddress(KeptHandles[1]));
 }
+
+namespace
+{
+
+// How many instructions with this code the loaded script has
+int CountInstructions(const RuntimeScript *script, const int32_t code_of)
+{
+    const auto &code = script->GetCode();
+    int count = 0;
+    for (size_t pc = 0; pc < code.size(); pc += CellsOf(static_cast<int32_t>(code[pc] & INSTANCE_ID_REMOVEMASK)))
+    {
+        if ((code[pc] & INSTANCE_ID_REMOVEMASK) == code_of)
+            count++;
+    }
+    return count;
+}
+
+} // namespace
+
+// Where a local variable or a parameter lies on the stack is worked out when the script is loaded
+// (RuntimeScript::DecodeStackOffsets): no instruction is left that walks the stack to find it, in any of the
+// forms the compiler gives a function, and the functions compute what they should. In a debug build the executor
+// also walks the stack at every decoded instruction and compares (DEBUG_CC_EXEC).
+TEST_F(ScriptVM, LocalVariablesAreFoundAtLoad)
+{
+    const auto *script = Load(R"(
+struct Point
+{
+    int X;
+    short Y;
+    char Tag;
+};
+managed struct Box
+{
+    int Value;
+};
+int Params(int a, short b, char c, int d)
+{
+    a = a + 1;
+    d = d + 1;
+    return a * 1000 + b * 100 + c * 10 + d;
+}
+int Scalars(int n)
+{
+    int a;
+    short b = 7;
+    char c;
+    char d = 3;
+    float f = 1.5;
+    int e = n;
+    a = 2;
+    c = 4;
+    if (f > 1.0)
+        e += 1;
+    return a * 10000 + b * 1000 + c * 100 + d * 10 + e;
+}
+int Blocks(int n)
+{
+    int total = 0;
+    for (int i = 0; i < n; i++)
+    {
+        int twice = i * 2;
+        if (twice == 4)
+            continue;
+        {
+            short inner = 1;
+            int more[3];
+            more[2] = twice;
+            total += more[2] + inner;
+        }
+        if (i == 6)
+            break;
+    }
+    int after = 100;
+    do
+    {
+        int step = 1;
+        after -= step;
+    } while (after > 97);
+    return total * 1000 + after;
+}
+int Switch(int n)
+{
+    int result = 0;
+    int pad = 5;
+    switch (n)
+    {
+    case 1:
+        result = 10;
+        break;
+    case 2:
+    {
+        int local = 20;
+        result = local;
+    }
+    case 3:
+        result += 1;
+        break;
+    default:
+        result = pad;
+    }
+    return result;
+}
+int Structs(int n)
+{
+    int before = 1;
+    Point p;
+    int values[4];
+    Point q;
+    int after = 2;
+    p.X = n;
+    p.Y = 3;
+    p.Tag = 4;
+    q.X = p.X + 1;
+    values[1] = 5;
+    values[3] = values[1] + q.X;
+    return before * 100000 + p.X * 10000 + p.Y * 1000 + p.Tag * 100 + values[3] * 10 + after;
+}
+int Pointers(int n)
+{
+    int first = 1;
+    Box *box = new Box;
+    int numbers[] = new int[3];
+    int last = 2;
+    box.Value = n;
+    numbers[2] = box.Value * 2;
+    Box *other = box;
+    return first * 1000 + other.Value * 100 + numbers[2] * 10 + last;
+}
+int Add3(int a, int b, int c)
+{
+    return a + b * 2 + c * 3;
+}
+int Calls(int n)
+{
+    int x = 1;
+    int y = Add3(x, Add3(n, x, 2), (n > 2) ? 3 : 4);
+    int z = (x == 1 && y > 0 || n == 9) ? Add3(y, x, n) : 0;
+    return y * 100 + z;
+}
+int Recurse(int n)
+{
+    int here = n;
+    if (n == 0)
+        return 0;
+    int below = Recurse(n - 1);
+    return here + below;
+}
+)");
+    ASSERT_NE(nullptr, script);
+    EXPECT_EQ(0, CountInstructions(script, SCMD_LOADSPOFFS));
+    // alone, and with the read that follows it
+    EXPECT_GT(CountInstructions(script, kScmd_LoadSpEntry), 30);
+    EXPECT_GT(CountInstructions(script, kScmd_LocalRead), 30);
+
+    EXPECT_EQ(2 * 1000 + 2 * 100 + 3 * 10 + 5, Call(script, "Params", {1, 2, 3, 4}));
+    EXPECT_EQ(2 * 10000 + 7 * 1000 + 4 * 100 + 3 * 10 + 6, Call(script, "Scalars", {5}));
+    // i = 0, 1, 3, 4, 5, 6 add twice + 1
+    EXPECT_EQ((1 + 3 + 7 + 9 + 11 + 13) * 1000 + 97, Call(script, "Blocks", {10}));
+    EXPECT_EQ(10, Call(script, "Switch", {1}));
+    EXPECT_EQ(21, Call(script, "Switch", {2}));
+    EXPECT_EQ(1, Call(script, "Switch", {3}));
+    EXPECT_EQ(5, Call(script, "Switch", {4}));
+    EXPECT_EQ(1 * 100000 + 6 * 10000 + 3 * 1000 + 4 * 100 + 12 * 10 + 2, Call(script, "Structs", {6}));
+    EXPECT_EQ(1 * 1000 + 4 * 100 + 8 * 10 + 2, Call(script, "Pointers", {4}));
+    // y = 1 + (5 + 2 + 6) * 2 + 3 * 3 = 36, z = 36 + 2 + 15 = 53
+    EXPECT_EQ(36 * 100 + 53, Call(script, "Calls", {5}));
+    EXPECT_EQ(15, Call(script, "Recurse", {5}));
+}
