@@ -751,9 +751,13 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
 
         /* Perform operation */
         //=====================================================================
-        switch (instr.Opcode())
-        {
-        case kScmd_LocalRead:
+        // The instructions that scripts execute most, by the counts of two games, are told apart here by
+        // compares, the most frequent first; the switch below, with one indirect jump for all the others, is
+        // for the rest. A processor predicts these conditional jumps from the instructions that ran before;
+        // not every one predicts an indirect jump that way (the one this was measured on did not, and paid
+        // for a wrong guess at nearly every instruction).
+        const int32_t op = instr.Opcode();
+        if (op == kScmd_LocalRead)
         {
             // kScmd_LoadSpEntry, then SCMD_MEMREAD into reg[arg3]: a value's entry is read as it is, as
             // ReadValue does after its two switches
@@ -768,7 +772,7 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             pc += CellsOf(kScmd_LocalRead);
             continue;
         }
-        case SCMD_LINENUM:
+        if (op == SCMD_LINENUM)
         {
             _lineNumber = instr.Arg1i();
             currentline = _lineNumber;
@@ -777,7 +781,7 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             pc += CellsOf(SCMD_LINENUM);
             continue;
         }
-        case SCMD_PUSHREG:
+        if (op == SCMD_PUSHREG)
         {
             // Push reg[arg1] value to the stack
             const auto &reg1 = _registers[instr.Arg1i()];
@@ -786,7 +790,7 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             pc += CellsOf(SCMD_PUSHREG);
             continue;
         }
-        case SCMD_POPREG:
+        if (op == SCMD_POPREG)
         {
             auto &reg1 = _registers[instr.Arg1i()];
             ASSERT_STACK_SIZE(1);
@@ -794,7 +798,7 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             pc += CellsOf(SCMD_POPREG);
             continue;
         }
-        case SCMD_LITTOREG:
+        if (op == SCMD_LITTOREG)
         {
             // A number: the instruction of a value with a fixup is one of the four below (RuntimeScript)
             auto &reg1 = _registers[instr.Arg1i()];
@@ -802,7 +806,7 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             pc += CellsOf(SCMD_LITTOREG);
             continue;
         }
-        case SCMD_JZ:
+        if (op == SCMD_JZ)
         {
             const auto arg_lit = instr.Arg1i();
             if (_registers[SREG_AX].IsNull())
@@ -810,7 +814,7 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             pc += CellsOf(SCMD_JZ);
             continue;
         }
-        case SCMD_REGTOREG:
+        if (op == SCMD_REGTOREG)
         {
             const auto &reg1 = _registers[instr.Arg1i()];
             auto &reg2 = _registers[instr.Arg2i()];
@@ -818,7 +822,7 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             pc += CellsOf(SCMD_REGTOREG);
             continue;
         }
-        case kScmd_LitToRegGlobal:
+        if (op == kScmd_LitToRegGlobal)
         {
             auto &reg1 = _registers[instr.Arg1i()];
             ScriptVariable *gl_var = reinterpret_cast<ScriptVariable *>(instr.Cells[2]);
@@ -827,7 +831,7 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             pc += CellsOf(kScmd_LitToRegGlobal);
             continue;
         }
-        case kScmd_LitToRegImport:
+        if (op == kScmd_LitToRegImport)
         {
             auto &reg1 = _registers[instr.Arg1i()];
             const ScriptImport *import = simp.GetByIndex(static_cast<uint32_t>(instr.Cells[2]));
@@ -841,7 +845,7 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             pc += CellsOf(kScmd_LitToRegImport);
             continue;
         }
-        case SCMD_ADD:
+        if (op == SCMD_ADD)
         {
             const auto arg_reg = instr.Arg1i();
             const auto arg_lit = instr.Arg2i();
@@ -874,7 +878,7 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             pc += CellsOf(SCMD_ADD);
             continue;
         }
-        case SCMD_ADDREG:
+        if (op == SCMD_ADDREG)
         {
             auto &reg1 = _registers[instr.Arg1i()];
             const auto &reg2 = _registers[instr.Arg2i()];
@@ -883,7 +887,7 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             pc += CellsOf(SCMD_ADDREG);
             continue;
         }
-        case SCMD_MEMREAD:
+        if (op == SCMD_MEMREAD)
         {
             // Take the data address from reg[MAR] and copy int32_t to reg[arg1]
             auto &reg1 = _registers[instr.Arg1i()];
@@ -900,7 +904,7 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             pc += CellsOf(SCMD_MEMREAD);
             continue;
         }
-        case kScmd_LoadSpEntry:
+        if (op == kScmd_LoadSpEntry)
         {
             // SCMD_LOADSPOFFS with the walk over the stack done when the script was loaded
             if (!LoadStackEntry(instr.Cells[1], pc))
@@ -908,7 +912,7 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             pc += CellsOf(kScmd_LoadSpEntry);
             continue;
         }
-        case SCMD_MEMWRITE:
+        if (op == SCMD_MEMWRITE)
         {
             // Take the data address from reg[MAR] and copy there int32_t from reg[arg1]
             const auto &reg1 = _registers[instr.Arg1i()];
@@ -931,6 +935,9 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             pc += CellsOf(SCMD_MEMWRITE);
             continue;
         }
+
+        switch (op)
+        {
         case SCMD_SUB:
         {
             const auto arg_reg = instr.Arg1i();
