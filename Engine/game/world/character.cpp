@@ -1124,11 +1124,6 @@ void Character_RemoveTint(Character *ch)
     }
 }
 
-int Character_GetHasExplicitTint(Character *ch)
-{
-    return ch->has_explicit_tint();
-}
-
 void Character_Say(Character *ch, const char *text)
 {
     DisplaySpeechCore(ch->ID, text);
@@ -1237,11 +1232,6 @@ void Character_SetIdleView(Character *ch, int iview, int itime)
     // if they switch to a swimming animation, kick it off immediately
     if (itime == 0)
         ch->ProcessIdleThisTime = true;
-}
-
-bool Character_GetHasExplicitLight(Character *ch)
-{
-    return ch->has_explicit_light();
 }
 
 int Character_GetLightLevel(Character *ch)
@@ -1667,39 +1657,14 @@ int Character_GetAnimating(Character *ch)
     return ch->IsAnimating() ? 1 : 0;
 }
 
-int Character_GetAnimationSpeed(Character *ch)
-{
-    return ch->AnimationDelay;
-}
-
-void Character_SetAnimationSpeed(Character *ch, int new_value)
-{
-    ch->AnimationDelay = new_value;
-}
-
-int Character_GetAudioPanning(Character *ch)
-{
-    return ch->AudioPanning;
-}
-
 void Character_SetAudioPanning(Character *ch, int new_value)
 {
     ch->AudioPanning = Math::Clamp(new_value, -100, 100);
 }
 
-int Character_GetAudioSpeed(Character *ch)
-{
-    return ch->AudioSpeed;
-}
-
 void Character_SetAudioSpeed(Character *ch, int new_value)
 {
     ch->AudioSpeed = std::max(0, new_value);
-}
-
-int Character_GetAudioVolume(Character *ch)
-{
-    return ch->AnimationVolume;
 }
 
 void Character_SetAudioVolume(Character *ch, int new_value)
@@ -1715,16 +1680,6 @@ int Character_GetBaseline(Character *ch)
     }
 
     return ch->Baseline;
-}
-
-void Character_SetBaseline(Character *ch, int baseline)
-{
-    ch->Baseline = baseline;
-}
-
-int Character_GetBlinkInterval(Character *ch)
-{
-    return ch->BlinkInterval;
 }
 
 void Character_SetBlinkInterval(Character *ch, int interval)
@@ -1755,137 +1710,14 @@ void Character_SetBlinkView(Character *ch, int view)
     ch->BlinkView = view - 1;
 }
 
-int Character_GetBlinkWhileThinking(Character *ch)
-{
-    if (ch->Flags & CHF_NOBLINKANDTHINK)
-    {
-        return 0;
-    }
-    return 1;
-}
-
-void Character_SetBlinkWhileThinking(Character *ch, int yesorno)
-{
-    ch->Flags &= ~CHF_NOBLINKANDTHINK;
-    if (yesorno == 0)
-    {
-        ch->Flags |= CHF_NOBLINKANDTHINK;
-    }
-}
-
-int Character_GetBlockingHeight(Character *ch)
-{
-    return ch->BlockingHeight;
-}
-
-void Character_SetBlockingHeight(Character *ch, int hit)
-{
-    ch->BlockingHeight = static_cast<int16_t>(hit);
-}
-
-int Character_GetBlockingWidth(Character *ch)
-{
-    return ch->BlockingWidth;
-}
-
-void Character_SetBlockingWidth(Character *ch, int wid)
-{
-    ch->BlockingWidth = static_cast<int16_t>(wid);
-}
-
-int Character_GetBlockingRectX(Character *ch)
-{
-    return ch->BlockingX;
-}
-
-void Character_SetBlockingRectX(Character *ch, int x)
-{
-    ch->BlockingX = x;
-}
-
-int Character_GetBlockingRectY(Character *ch)
-{
-    return ch->BlockingY;
-}
-
-void Character_SetBlockingRectY(Character *ch, int y)
-{
-    ch->BlockingY = y;
-}
-
-int Character_GetDiagonalWalking(Character *ch)
-{
-    if (ch->Flags & CHF_NODIAGONAL)
-    {
-        return 0;
-    }
-    return 1;
-}
-
-void Character_SetDiagonalWalking(Character *ch, int yesorno)
-{
-    ch->Flags &= ~CHF_NODIAGONAL;
-    if (!yesorno)
-        ch->Flags |= CHF_NODIAGONAL;
-}
-
-int Character_GetClickable(Character *ch)
-{
-    if (ch->Flags & CHF_NOINTERACT)
-    {
-        return 0;
-    }
-    return 1;
-}
-
-void Character_SetClickable(Character *ch, int clickable)
-{
-    ch->Flags &= ~CHF_NOINTERACT;
-    // if they don't want it clickable, set the relevant bit
-    if (clickable == 0)
-    {
-        ch->Flags |= CHF_NOINTERACT;
-    }
-}
-
-int Character_GetID(Character *ch)
-{
-    return ch->ID;
-}
-
 const char *Character_GetScriptName(Character *ch)
 {
     return CreateNewScriptString(Game::Current().Characters[ch->ID].ScriptName);
 }
 
-bool Character_GetEnabled(Character *ch)
-{
-    return ch->is_enabled();
-}
-
 void Character_SetEnabled(Character *ch, bool new_value)
 {
     ch->set_enabled(new_value);
-}
-
-int Character_GetFrame(Character *ch)
-{
-    return ch->Frame;
-}
-
-void Character_SetFrame(Character *ch, int new_value)
-{
-    ch->Frame = new_value;
-}
-
-int Character_GetIdleDelay(Character *ch)
-{
-    return ch->IdleDelay;
-}
-
-int Character_GetIdleTime(Character *ch)
-{
-    return ch->IdleTimeLeft;
 }
 
 int Character_GetIdleView(Character *ch)
@@ -1981,36 +1813,6 @@ void Character_SetIInventoryQuantity(Character *ch, int index, int quant)
     GUIE::MarkInventoryForUpdate(ch->ID, ch->ID == game.PlayerCharacterID);
 }
 
-// [DEPRECATED]
-int Character_GetIgnoreLighting(Character *ch)
-{
-    if (ch->Flags & CHF_NOLIGHTING)
-    {
-        return 1;
-    }
-    return 0;
-}
-
-// [DEPRECATED]
-void Character_SetIgnoreLighting(Character *ch, int yesorno)
-{
-    ch->Flags &= ~CHF_NOLIGHTING;
-    if (yesorno)
-        ch->Flags |= CHF_NOLIGHTING;
-}
-
-int Character_GetManualScaling(Character *ch)
-{
-    return (ch->Flags & CHF_MANUALSCALING) ? 1 : 0;
-}
-
-void Character_SetManualScaling(Character *ch, int yesorno)
-{
-    ch->Flags &= ~CHF_MANUALSCALING;
-    if (yesorno)
-        ch->Flags |= CHF_MANUALSCALING;
-}
-
 int Character_GetInventoryCount(Character *ch)
 {
     return ch->Inventory.size();
@@ -2025,27 +1827,6 @@ ScriptInvItem *Character_GetInventory(Character *ch, int index)
         return nullptr;
     }
     return &Game::Current().ScInvItems[ch->Inventory[index]];
-}
-
-int Character_GetMovementLinkedToAnimation(Character *ch)
-{
-    if (ch->Flags & CHF_ANTIGLIDE)
-    {
-        return 1;
-    }
-    return 0;
-}
-
-void Character_SetMovementLinkedToAnimation(Character *ch, int yesorno)
-{
-    ch->Flags &= ~CHF_ANTIGLIDE;
-    if (yesorno)
-        ch->Flags |= CHF_ANTIGLIDE;
-}
-
-int Character_GetLoop(Character *ch)
-{
-    return ch->Loop;
 }
 
 void Character_SetLoop(Character *ch, int new_value)
@@ -2111,25 +1892,6 @@ int Character_GetNormalView(Character *ch)
     return ch->NormalView + 1;
 }
 
-int Character_GetPreviousRoom(Character *ch)
-{
-    return ch->PreviousRoom;
-}
-
-int Character_GetRoom(Character *ch)
-{
-    return ch->Room;
-}
-
-
-int Character_GetScaleMoveSpeed(Character *ch)
-{
-    if (ch->Flags & CHF_SCALEMOVESPEED)
-    {
-        return 1;
-    }
-    return 0;
-}
 
 void Character_SetScaleMoveSpeed(Character *ch, int yesorno)
 {
@@ -2141,15 +1903,6 @@ void Character_SetScaleMoveSpeed(Character *ch, int yesorno)
         ch->Flags |= CHF_SCALEMOVESPEED;
 }
 
-int Character_GetScaleVolume(Character *ch)
-{
-    if (ch->Flags & CHF_SCALEVOLUME)
-    {
-        return 1;
-    }
-    return 0;
-}
-
 void Character_SetScaleVolume(Character *ch, int yesorno)
 {
     if ((yesorno < 0) || (yesorno > 1))
@@ -2158,11 +1911,6 @@ void Character_SetScaleVolume(Character *ch, int yesorno)
     ch->Flags &= ~CHF_SCALEVOLUME;
     if (yesorno)
         ch->Flags |= CHF_SCALEVOLUME;
-}
-
-int Character_GetScaling(Character *ch)
-{
-    return ch->Zoom;
 }
 
 void Character_SetScaling(Character *ch, int zoomlevel)
@@ -2180,22 +1928,6 @@ void Character_SetScaling(Character *ch, int zoomlevel)
     ch->Zoom = zoom_fixed;
 }
 
-int Character_GetSolid(Character *ch)
-{
-    if (ch->Flags & CHF_NOBLOCKING)
-    {
-        return 0;
-    }
-    return 1;
-}
-
-void Character_SetSolid(Character *ch, int yesorno)
-{
-    ch->Flags &= ~CHF_NOBLOCKING;
-    if (!yesorno)
-        ch->Flags |= CHF_NOBLOCKING;
-}
-
 int Character_GetSpeaking(Character *ch)
 {
     if (get_character_currently_talking() == ch->ID)
@@ -2204,16 +1936,6 @@ int Character_GetSpeaking(Character *ch)
     }
 
     return 0;
-}
-
-int Character_GetSpeechColor(Character *ch)
-{
-    return ch->SpeechColor;
-}
-
-void Character_SetSpeechColor(Character *ch, int ncol)
-{
-    ch->SpeechColor = ncol;
 }
 
 int Character_GetSpeechAnimationDelay(Character *ch)
@@ -2234,16 +1956,6 @@ void Character_SetSpeechAnimationDelay(Character *ch, int delay)
     }
 
     ch->SpeechAnimationDelay = delay;
-}
-
-int Character_GetIdleAnimationDelay(Character *ch)
-{
-    return ch->IdleAnimationDelay;
-}
-
-void Character_SetIdleAnimationDelay(Character *ch, int delay)
-{
-    ch->IdleAnimationDelay = delay;
 }
 
 int Character_GetSpeechView(Character *ch)
@@ -2298,11 +2010,6 @@ void Character_SetThinkView(Character *ch, int view)
     ch->ThinkView = view - 1;
 }
 
-int Character_GetOpacity(Character *ch)
-{
-    return ch->Opacity;
-}
-
 void Character_SetOpacity(Character *ch, int opacity)
 {
     if ((opacity < 0) || (opacity > 255))
@@ -2325,29 +2032,14 @@ void Character_SetTransparency(Character *ch, int trans)
     ch->Opacity = GfxDef::Trans100ToOpacity(trans);
 }
 
-bool Character_GetVisible(Character *ch)
-{
-    return ch->is_visible();
-}
-
 void Character_SetVisible(Character *ch, bool new_value)
 {
     ch->set_visible(new_value);
 }
 
-int Character_GetBlendMode(Character *ch)
-{
-    return ch->BlendMode;
-}
-
 void Character_SetBlendMode(Character *ch, int blend_mode)
 {
     ch->BlendMode = ValidateBlendMode("Character.BlendMode", ch->ScriptName.GetCStr(), blend_mode);
-}
-
-float Character_GetGraphicAnchorX(Character *ch)
-{
-    return ch->GraphicAnchor.X;
 }
 
 void Character_SetGraphicAnchorX(Character *ch, float x)
@@ -2356,31 +2048,16 @@ void Character_SetGraphicAnchorX(Character *ch, float x)
     ch->UpdateEffectiveValues();
 }
 
-float Character_GetGraphicAnchorY(Character *ch)
-{
-    return ch->GraphicAnchor.Y;
-}
-
 void Character_SetGraphicAnchorY(Character *ch, float y)
 {
     ch->GraphicAnchor.Y = Math::Clamp(y, 0.f, 1.f);
     ch->UpdateEffectiveValues();
 }
 
-int Character_GetGraphicOffsetX(Character *ch)
-{
-    return ch->GraphicOffset.X;
-}
-
 void Character_SetGraphicOffsetX(Character *ch, int x)
 {
     ch->GraphicOffset.X = x;
     ch->UpdateEffectiveValues();
-}
-
-int Character_GetGraphicOffsetY(Character *ch)
-{
-    return ch->GraphicOffset.Y;
 }
 
 void Character_SetGraphicOffsetY(Character *ch, int y)
@@ -2400,71 +2077,10 @@ void Character_SetShader(Character *ch, ScriptShaderInstance *shader_inst)
     ch->ShaderHandle = ccReplaceObjectHandle(ch->ShaderHandle, shader_inst);
 }
 
-float Character_GetRotation(Character *ch)
-{
-    return ch->Rotation;
-}
-
 void Character_SetRotation(Character *ch, float degrees)
 {
     ch->Rotation = Math::ClampAngle360(degrees);
     ch->UpdateGraphicSpace();
-}
-
-float Character_GetGraphicPivotX(Character *ch)
-{
-    return ch->Pivot.X;
-}
-
-void Character_SetGraphicPivotX(Character *ch, float pivotx)
-{
-    ch->Pivot.X = pivotx;
-}
-
-float Character_GetGraphicPivotY(Character *ch)
-{
-    return ch->Pivot.Y;
-}
-
-void Character_SetGraphicPivotY(Character *ch, float pivoty)
-{
-    ch->Pivot.Y = pivoty;
-}
-
-int Character_GetGraphicPivotOffsetX(Character *ch)
-{
-    return ch->PivotOffset.X;
-}
-
-void Character_SetGraphicPivotOffsetX(Character *ch, int px)
-{
-    ch->PivotOffset.X = px;
-}
-
-int Character_GetGraphicPivotOffsetY(Character *ch)
-{
-    return ch->PivotOffset.Y;
-}
-
-void Character_SetGraphicPivotOffsetY(Character *ch, int py)
-{
-    ch->PivotOffset.Y = py;
-}
-
-float Character_GetFaceDirectionRatio(Character *ch)
-{
-    return ch->FaceDirectionRatio;
-}
-
-void Character_SetFaceDirectionRatio(Character *ch, float ratio)
-{
-    ch->FaceDirectionRatio = ratio;
-}
-
-int Character_GetTurnBeforeWalking(Character *ch)
-{
-    // NOTE: this flag has inverse meaning
-    return ((ch->Flags & CHF_NOTURNWHENWALK) != 0) ? 0 : 1;
 }
 
 void Character_SetTurnBeforeWalking(Character *ch, int on)
@@ -2474,16 +2090,6 @@ void Character_SetTurnBeforeWalking(Character *ch, int on)
         ch->Flags &= ~CHF_NOTURNWHENWALK;
     else
         ch->Flags |= CHF_NOTURNWHENWALK;
-}
-
-bool Character_GetTurning(Character *ch)
-{
-    return ch->IsTurning();
-}
-
-int Character_GetTurnWhenFacing(Character *ch)
-{
-    return ((ch->Flags & CHF_TURNWHENFACE) != 0) ? 1 : 0;
 }
 
 void Character_SetTurnWhenFacing(Character *ch, int on)
@@ -2499,11 +2105,6 @@ int Character_GetView(Character *ch)
     return ch->View + 1;
 }
 
-int Character_GetWalkSpeedX(Character *ch)
-{
-    return ch->WalkSpeedX;
-}
-
 int Character_GetWalkSpeedY(Character *ch)
 {
     if (ch->WalkSpeedY != UNIFORM_WALK_SPEED)
@@ -2514,31 +2115,16 @@ int Character_GetWalkSpeedY(Character *ch)
     return ch->WalkSpeedX;
 }
 
-int Character_GetX(Character *ch)
-{
-    return ch->X;
-}
-
 void Character_SetX(Character *ch, int new_value)
 {
     ch->X = new_value;
     ch->UpdateGraphicSpace();
 }
 
-int Character_GetY(Character *ch)
-{
-    return ch->Y;
-}
-
 void Character_SetY(Character *ch, int new_value)
 {
     ch->Y = new_value;
     ch->UpdateGraphicSpace();
-}
-
-int Character_GetZ(Character *ch)
-{
-    return ch->Z;
 }
 
 void Character_SetZ(Character *ch, int new_value)
@@ -2567,18 +2153,6 @@ int Character_GetSpeakingFrame(Character *ch)
 
     debug_script_warn("Character.SpeakingFrame: character is not playing a speech animation");
     return -1;
-}
-
-bool Character_GetUseRegionTint(Character *ch)
-{
-    return (ch->Flags & CHF_NOLIGHTING) == 0;
-}
-
-void Character_SetUseRegionTint(Character *ch, int yesorno)
-{
-    ch->Flags &= ~CHF_NOLIGHTING;
-    if (!yesorno)
-        ch->Flags |= CHF_NOLIGHTING;
 }
 
 float Character_GetViewAnchorX(Character *ch)

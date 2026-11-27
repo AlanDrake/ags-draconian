@@ -242,8 +242,6 @@ void Character_LockViewOffsetEx(Character *ch, int view, int xoffs, int yoffs, i
 void Character_LoseInventory(Character *ch, ScriptInvItem *item);
 void Character_PlaceOnWalkableArea(Character *ch);
 void Character_RemoveTint(Character *ch);
-// Character.HasExplicitTint.
-int Character_GetHasExplicitTint(Character *ch);
 void Character_Say(Character *ch, const char *text);
 void Character_SayAt(Character *ch, int x, int y, int width, const char *text);
 ScriptOverlay *Character_SayBackground(Character *ch, const char *text);
@@ -283,79 +281,39 @@ void Character_SetActiveInventory(Character *ch, ScriptInvItem *item);
 // still called by the engine (gui.cpp, savegame.cpp, Character_SetAsPlayer).
 void SetActiveInventory(int item_id);
 int Character_GetAnimating(Character *ch);
-int Character_GetAnimationSpeed(Character *ch);
-void Character_SetAnimationSpeed(Character *ch, int new_value);
 int Character_GetBaseline(Character *ch);
-void Character_SetBaseline(Character *ch, int baseline);
-int Character_GetBlinkInterval(Character *ch);
 void Character_SetBlinkInterval(Character *ch, int interval);
 int Character_GetBlinkView(Character *ch);
 void Character_SetBlinkView(Character *ch, int view);
-int Character_GetBlinkWhileThinking(Character *ch);
-void Character_SetBlinkWhileThinking(Character *ch, int yesorno);
-int Character_GetBlockingHeight(Character *ch);
-void Character_SetBlockingHeight(Character *ch, int hit);
-int Character_GetBlockingWidth(Character *ch);
-void Character_SetBlockingWidth(Character *ch, int wid);
-// Character.DiagonalLoops.
-int Character_GetDiagonalWalking(Character *ch);
-void Character_SetDiagonalWalking(Character *ch, int yesorno);
-int Character_GetClickable(Character *ch);
-void Character_SetClickable(Character *ch, int clickable);
-int Character_GetID(Character *ch);
-int Character_GetFrame(Character *ch);
-void Character_SetFrame(Character *ch, int new_value);
 int Character_GetIdleView(Character *ch);
 // Character.InventoryQuantity[] (an indexed property: the index is the inventory item ID).
 int Character_GetIInventoryQuantity(Character *ch, int index);
 int Character_HasInventory(Character *ch, ScriptInvItem *item);
 void Character_SetIInventoryQuantity(Character *ch, int index, int quant);
-int Character_GetIgnoreLighting(Character *ch);
-void Character_SetIgnoreLighting(Character *ch, int yesorno);
-void Character_SetManualScaling(Character *ch, int yesorno);
-int Character_GetMovementLinkedToAnimation(Character *ch);
-void Character_SetMovementLinkedToAnimation(Character *ch, int yesorno);
-int Character_GetLoop(Character *ch);
 void Character_SetLoop(Character *ch, int new_value);
 int Character_GetMoving(Character *ch);
 // Character.DisplayName, and the obsolete Character.Name, which is registered to the same functions.
 const char *Character_GetName(Character *ch);
 void Character_SetName(Character *ch, const char *name);
 int Character_GetNormalView(Character *ch);
-int Character_GetPreviousRoom(Character *ch);
-int Character_GetRoom(Character *ch);
-int Character_GetScaleMoveSpeed(Character *ch);
 void Character_SetScaleMoveSpeed(Character *ch, int yesorno);
-int Character_GetScaleVolume(Character *ch);
 void Character_SetScaleVolume(Character *ch, int yesorno);
-int Character_GetScaling(Character *ch);
 void Character_SetScaling(Character *ch, int zoomlevel);
-int Character_GetSolid(Character *ch);
-void Character_SetSolid(Character *ch, int yesorno);
 int Character_GetSpeaking(Character *ch);
-int Character_GetSpeechColor(Character *ch);
-void Character_SetSpeechColor(Character *ch, int ncol);
 int Character_GetSpeechAnimationDelay(Character *ch);
 void Character_SetSpeechAnimationDelay(Character *ch, int delay);
 int Character_GetSpeechView(Character *ch);
 void Character_SetSpeechView(Character *ch, int view);
 int Character_GetThinkView(Character *ch);
 void Character_SetThinkView(Character *ch, int view);
-int Character_GetOpacity(Character *ch);
 void Character_SetOpacity(Character *ch, int opacity);
-int Character_GetTurnBeforeWalking(Character *ch);
 void Character_SetTurnBeforeWalking(Character *ch, int on);
 int Character_GetView(Character *ch);
-int Character_GetWalkSpeedX(Character *ch);
 int Character_GetWalkSpeedY(Character *ch);
-int Character_GetX(Character *ch);
 void Character_SetX(Character *ch, int new_value);
-int Character_GetY(Character *ch);
 void Character_SetY(Character *ch, int new_value);
-int Character_GetZ(Character *ch);
 void Character_SetZ(Character *ch, int new_value);
 int Character_GetSpeakingFrame(Character *ch);
-int Character_GetBlendMode(Character *ch);
 void Character_SetBlendMode(Character *ch, int blend_mode);
 
 //=============================================================================
@@ -524,9 +482,6 @@ void Character_LockViewAnchored(Character *ch, int view, float x_anchor, float y
 // Script API: Character::LoseInventoryAt^1
 void Character_LoseInventoryAt(Character *ch, int inv_index);
 
-// Script API: Character::get_HasExplicitLight
-bool Character_GetHasExplicitLight(Character *ch);
-
 // Script API: Character::get_LightLevel
 int Character_GetLightLevel(Character *ch);
 
@@ -572,53 +527,20 @@ bool Character_SetProperty(Character *ch, const char *property, int value);
 // Script API: Character::SetTextProperty^2
 bool Character_SetTextProperty(Character *ch, const char *property, const char *value);
 
-// Script API: Character::get_AudioPanning
-int Character_GetAudioPanning(Character *ch);
-
 // Script API: Character::set_AudioPanning
 void Character_SetAudioPanning(Character *ch, int new_value);
-
-// Script API: Character::get_AudioSpeed
-int Character_GetAudioSpeed(Character *ch);
 
 // Script API: Character::set_AudioSpeed
 void Character_SetAudioSpeed(Character *ch, int new_value);
 
-// Script API: Character::get_AnimationVolume, Character::get_AudioVolume
-int Character_GetAudioVolume(Character *ch);
-
 // Script API: Character::set_AnimationVolume, Character::set_AudioVolume
 void Character_SetAudioVolume(Character *ch, int new_value);
-
-// Script API: Character::get_BlockingRectX
-int Character_GetBlockingRectX(Character *ch);
-
-// Script API: Character::set_BlockingRectX
-void Character_SetBlockingRectX(Character *ch, int x);
-
-// Script API: Character::get_BlockingRectY
-int Character_GetBlockingRectY(Character *ch);
-
-// Script API: Character::set_BlockingRectY
-void Character_SetBlockingRectY(Character *ch, int y);
 
 // Script API: Character::get_ScriptName
 const char *Character_GetScriptName(Character *ch);
 
-// Script API: Character::get_Enabled
-bool Character_GetEnabled(Character *ch);
-
 // Script API: Character::set_Enabled
 void Character_SetEnabled(Character *ch, bool new_value);
-
-// Script API: Character::get_IdleDelay
-int Character_GetIdleDelay(Character *ch);
-
-// Script API: Character::get_IdleTime
-int Character_GetIdleTime(Character *ch);
-
-// Script API: Character::get_ManualScaling
-int Character_GetManualScaling(Character *ch);
 
 // Script API: Character::get_InventoryCount
 int Character_GetInventoryCount(Character *ch);
@@ -632,12 +554,6 @@ int Character_GetDestinationX(Character *ch);
 // Script API: Character::get_DestinationY
 int Character_GetDestinationY(Character *ch);
 
-// Script API: Character::get_IdleAnimationDelay
-int Character_GetIdleAnimationDelay(Character *ch);
-
-// Script API: Character::set_IdleAnimationDelay
-void Character_SetIdleAnimationDelay(Character *ch, int delay);
-
 // Script API: Character::get_Thinking
 bool Character_GetThinking(Character *ch);
 
@@ -650,32 +566,17 @@ int Character_GetTransparency(Character *ch);
 // Script API: Character::set_Transparency
 void Character_SetTransparency(Character *ch, int trans);
 
-// Script API: Character::get_Visible
-bool Character_GetVisible(Character *ch);
-
 // Script API: Character::set_Visible
 void Character_SetVisible(Character *ch, bool new_value);
-
-// Script API: Character::get_GraphicAnchorX
-float Character_GetGraphicAnchorX(Character *ch);
 
 // Script API: Character::set_GraphicAnchorX
 void Character_SetGraphicAnchorX(Character *ch, float x);
 
-// Script API: Character::get_GraphicAnchorY
-float Character_GetGraphicAnchorY(Character *ch);
-
 // Script API: Character::set_GraphicAnchorY
 void Character_SetGraphicAnchorY(Character *ch, float y);
 
-// Script API: Character::get_GraphicOffsetX
-int Character_GetGraphicOffsetX(Character *ch);
-
 // Script API: Character::set_GraphicOffsetX
 void Character_SetGraphicOffsetX(Character *ch, int x);
-
-// Script API: Character::get_GraphicOffsetY
-int Character_GetGraphicOffsetY(Character *ch);
 
 // Script API: Character::set_GraphicOffsetY
 void Character_SetGraphicOffsetY(Character *ch, int y);
@@ -686,56 +587,11 @@ ScriptShaderInstance *Character_GetShader(Character *ch);
 // Script API: Character::set_Shader
 void Character_SetShader(Character *ch, ScriptShaderInstance *shader_inst);
 
-// Script API: Character::get_GraphicRotation
-float Character_GetRotation(Character *ch);
-
 // Script API: Character::set_GraphicRotation
 void Character_SetRotation(Character *ch, float degrees);
 
-// Script API: Character::get_GraphicPivotX
-float Character_GetGraphicPivotX(Character *ch);
-
-// Script API: Character::set_GraphicPivotX
-void Character_SetGraphicPivotX(Character *ch, float pivotx);
-
-// Script API: Character::get_GraphicPivotY
-float Character_GetGraphicPivotY(Character *ch);
-
-// Script API: Character::set_GraphicPivotY
-void Character_SetGraphicPivotY(Character *ch, float pivoty);
-
-// Script API: Character::get_GraphicPivotOffsetX
-int Character_GetGraphicPivotOffsetX(Character *ch);
-
-// Script API: Character::set_GraphicPivotOffsetX
-void Character_SetGraphicPivotOffsetX(Character *ch, int px);
-
-// Script API: Character::get_GraphicPivotOffsetY
-int Character_GetGraphicPivotOffsetY(Character *ch);
-
-// Script API: Character::set_GraphicPivotOffsetY
-void Character_SetGraphicPivotOffsetY(Character *ch, int py);
-
-// Script API: Character::get_FaceDirectionRatio
-float Character_GetFaceDirectionRatio(Character *ch);
-
-// Script API: Character::set_FaceDirectionRatio
-void Character_SetFaceDirectionRatio(Character *ch, float ratio);
-
-// Script API: Character::get_Turning
-bool Character_GetTurning(Character *ch);
-
-// Script API: Character::get_TurnWhenFacing
-int Character_GetTurnWhenFacing(Character *ch);
-
 // Script API: Character::set_TurnWhenFacing
 void Character_SetTurnWhenFacing(Character *ch, int on);
-
-// Script API: Character::get_UseRegionTint
-bool Character_GetUseRegionTint(Character *ch);
-
-// Script API: Character::set_UseRegionTint
-void Character_SetUseRegionTint(Character *ch, int yesorno);
 
 // Script API: Character::get_ViewAnchorX
 float Character_GetViewAnchorX(Character *ch);
