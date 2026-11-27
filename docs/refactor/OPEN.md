@@ -8,6 +8,13 @@ items. [PLAN.md](PLAN.md) "Next up" says which tasks are next.
 
 ## For the user to decide
 
+- 5.15: whether the compares before the script VM's `switch` stay. On the one machine measured, the `switch`
+  mispredicted on Windows and not in the Linux VM; the compares cost nothing measurable with GCC
+  (docs/performance/script-vm-decoded.md).
+- 5.15: a decoded call into the engine as the next step. The import's function is written into the code at load,
+  and the push, count, call and drop sequence runs as one instruction; about 12–18% of executed instructions
+  prepare such calls.
+
 - 5.1: `NoMultiLoopRepeat` is a `CHECKME`: retire the script variable (still `GameState::NoMultiLoopRepeat`, script offset 72)?
 - 5.1a: the blocking rectangle's shape.
 - 5.11 step 1: whether an 8-bit game's preload image is meant to be drawn with the all-black palette that the Direct3D and OpenGL drivers hold at the first start (`SetStartingPalette` runs after `show_preload` in `engine.cpp`; read in the code, not run).
@@ -27,14 +34,14 @@ items. [PLAN.md](PLAN.md) "Next up" says which tasks are next.
 - 1.5: 87 narrowing conversions in `Common` (MSVC's C4244 and C4267 are off there); the other directories are not warning-free.
 - 1.4: the `ReadAllData` wrappers drop `ReadFields`' error, so an invalid value or an unknown element under `UnknownElements::Fail` goes unreported there.
 - 1.3: `Pathfinding::FindNearestWalkablePoint`'s 3.6.2 search misses the bottom row of a square that the mask's top cuts (disabled test `NearestWalkablePoint.DISABLED_FindsTheClosestPixelNearTheTopEdge`; a fix moves characters in existing games); the script's `String.Format` accepts `*` in a placeholder and passes it to `snprintf` (`script_api.cpp`); `GUIControl::IsOverControlImpl` adds the leeway to the left and top only; `GraphicSpace::WorldToLocal` truncates; the Repeat flow of a `MoveList` never shows its last point (pinned by `MoveList.RepeatStartsOverAtTheEnd`).
-- 1.3, not re-checked: no opcode-range or code-end check in Release in the script loop; the joint RTTI matches types without a layout check and never resets; a scaled graphic's bounding box spans the corner pixels' origins; `ccCompileText`'s section-name condition is inverted (also upstream).
+- 1.3, not re-checked: the joint RTTI matches types without a layout check and never resets; a scaled graphic's bounding box spans the corner pixels' origins; `ccCompileText`'s section-name condition is inverted (also upstream).
 - 1.5: `Memory::ReadInt64`'s strict-alignment branch (`Common/util/memory.h`; compiled only where `MEMORY_STRICT_ALIGNMENT` is set) sign-extends bit 31.
 - 2.3: `Engine/game/world/character.cpp`, `Engine/main/update.cpp`, `Common/gui/guiinv.cpp`, `Compiler/script/cc_compiledscript.cpp` and three plugins stay on `<math.h>`/`<stdlib.h>`, because `<cmath>` picks other `abs` overloads.
 - 2.9d: `Windows/setup_ags_build_deps.bat` still builds the x86 libraries and downloads the x86 redistributable.
 - 2.5 (the `format` stage): nothing checks `#pragma once` (the two `resource.h` files of Visual Studio's resource editor lack it).
 - 2.10b item 1: `tools_test` links `common`, any time.
 - 3.4-1: constants left behind: `GUI::DataVersion`, always-on behaviour switches, three dialog option offsets, `FindNearestWalkablePoint`'s old method.
-- 3.5 (the unreachable `kScValStaticArray` branches and `CCStaticObjectArray` go with 5.15): `stream.h`'s big-endian branch does not compile; the `DEBUG_SPRITECACHE` and `DEBUG_PATHFINDER` builds fail; `= delete` or keep the unused copy/move members (`RoomDef` and `RoomStruct`'s conversions from it, `OpenAlSource`, `SDLDecoder`, `Bitmap::operator=`); leftovers that are constant now (`RunEventInModules`' last parameter, the write-only `SPRCACHEFLAG_LOCKED`, `DebugManager::_freeGroupID`).
+- 3.5: `stream.h`'s big-endian branch does not compile; the `DEBUG_SPRITECACHE` and `DEBUG_PATHFINDER` builds fail; `= delete` or keep the unused copy/move members (`RoomDef` and `RoomStruct`'s conversions from it, `OpenAlSource`, `SDLDecoder`, `Bitmap::operator=`); leftovers that are constant now (`RunEventInModules`' last parameter, the write-only `SPRCACHEFLAG_LOCKED`, `DebugManager::_freeGroupID`).
 - 5.2: `Walkbehind_SetBaseline` does not set `Room::WalkBehindBaselinesChanged`, its older twin `SetWalkBehindBase` does; six script API methods only forward to a flat function (`Game_Pause`, `Game_Resume`, `Game_GetSpeed`, `Game_SetSpeed`, `Character_SayAt`, `Walkarea_SetScaling`; only `Game_Pause` re-read); `GUIControl.OwningGUI` is bound with `ScManagedBy<ccDynamicGUIControl>` where it returns a `ScriptGUI *` (probably a defect, kept by its tag).
 - 5.3: the host half of `asset_helper.h`; the layering baseline still holds 92 includes (`main/game_run.h`, `plugin/plugin_engine.h`, some `debug` and `util` files), which later tasks take.
 - 5.1: `util/timer.cpp` is frame pacing that needs the host (five lines of the layers baseline) and belongs in the host ring.

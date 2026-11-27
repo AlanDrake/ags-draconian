@@ -4555,6 +4555,74 @@ Each read in the code on 2026-11-15; the first three were fixed the same day, a 
   checks every count, 5.13). Still open, and in OPEN.md: `move_object` and `GetObjectIDAtRoom`. Upstream `master` and `ags4` were not
   checked for these.
 
+### 5.15: the script VM, bytecode decoded at load
+
+*Definition:* PLAN.md 5.15, as it stood: the script decoded once when it is loaded (fixups resolved, the byte offsets
+of locals rewritten as entry indexes, the kinds of the operands known), the bytecode on disk and the compiler
+unchanged (C3), the unreachable `kScValStaticArray` branches removed, the VM's time per instruction recorded before
+and after on the benchmark and the two games.
+
+**Status (2026-11-27): done**, `f62b56f18` (the `[delete]`), `3213b26c3` (the narrow parameter), `c60b1a910`
+(decoded at load), `3db5317d8` (the compares before the `switch`); not pushed. The design is in
+`docs/performance/script-vm-decoded.md`; the user had the work committed. The design and the code are Fable 5.2 `high`, the
+measuring tools a Sonnet 5.5 subagent, and the end (the removal, the checks, the measurements and the docs) Opus 5.5
+`high` after a change of model.
+
+- **The decoded form:** the loaded copy's own instructions (`DecodedScriptCommand`), written over compiled ones in
+  the same cells, so no position in the code moves:
+  - four forms of `SCMD_LITTOREG` by fixup type;
+  - `SCMD_LOADSPOFFS` as a stack entry and an offset (`kScmd_LoadSpEntry`), and with the `SCMD_MEMREAD` after it as
+    one instruction (`kScmd_LocalRead`);
+  - `kScmd_Invalid` for what is no instruction, checked once at load. Release builds had no such check before
+    (OPEN.md, 1.3).
+
+  The stack is followed through each function at load (`DecodeStackOffsets`). A function it cannot follow stays as
+  compiled; there was none in the two games. Plugins see no bytecode; the debugger reads positions, the stack and
+  the TOC, which did not change.
+- **The executor:**
+  - arguments are read in place, no `RuntimeScriptValue` is built per instruction;
+  - the program counter is a local that each instruction advances by a constant;
+  - script variables are read and written without `ReadValue`/`WriteValue`;
+  - the 14 most executed instructions are told apart by compares before the `switch`.
+- **Why the compares** (not in the plan): on the user's machine (i7-4790K, Windows 10, Hyper-V on), the `switch`'s
+  indirect jump was mispredicted at nearly every instruction. In a small dispatch benchmark, MSVC and clang-cl took
+  4.4–6.9 ns per instruction with the `switch` and 1.1–2.9 ns with compares. In the WSL2 VM on the same machine,
+  GCC and Clang took 0.6–1.7 ns with either. The cause on Windows is not established.
+- **Measured** (MSVC Release with whole-program optimisation, a quiet machine, VM-exclusive time by the time stamp
+  counter): the auto-test game went from 15.9–16.4 to 8.5–8.8 ns per instruction (−47%, 19.3M instructions, 3
+  runs); the private game from 16.8 to 9.4 ns (−44%, 356M instructions, 53 rooms). The benchmark's loops over
+  locals were 3.7× to 5.9× faster (the cost no longer grows with the locals declared before), globals, arrays,
+  structs, floats and branches about 3.3×, calls into the engine 2.6×, calls into another script 2.0×. GCC 13
+  (`-O3`, LTO, in WSL2 on the same machine, the benchmark only) was 2.0× to 5.6× faster. The compares before the
+  `switch` measured −2% to +6% against the `switch` alone, within the noise. The tables are in the document.
+- **Found and fixed:** assigning to a `short` or `char` parameter made its stack entry 1 or 2 bytes long, so the
+  parameters after it were read from the wrong entries and the caller took one entry too many off its stack
+  (`ScriptVM.AssigningToANarrowParameterKeepsTheStack`, which fails without the fix).
+- **Deleted:** `kScValStaticArray`, `CCStaticObjectArray` and `cc_static_array.cpp` (the counting build saw no
+  such value in either game).
+- **Tests added:**
+  - `ScriptVM.LocalVariablesAreFoundAtLoad`: every form of function the compiler gives; no `SCMD_LOADSPOFFS` is
+    left, and the results are right;
+  - the narrow-parameter test above;
+  - three hand-assembled ones in `script_bytecode_test.cpp`: a jump into a decoded pair, a function whose stack
+    cannot be followed, and a decoded offset before the stack;
+  - the two bytecode tests that only debug builds ran now run in Release.
+- **The safety net:** a Release build with `-DDEBUG_CC_EXEC=1` walks the stack as the compiled instruction would at
+  every decoded access and fails on a difference. With it, the auto-test game gave 2414 of 2414 and the private
+  game 53 of 53 rooms, with no difference.
+- **Verified:**
+  - `prepush.py --auto`, then `--rerun-failed` after three findings (an accessor named like `Error::Code`,
+    `sccmd_info` left in `EXTERN_ALLOWED`, `FollowStack`'s nesting): every stage the change needs. Among them
+    `build` (MSVC Release with whole-program optimisation), `linux` (GCC 13, 1470 of 1470), `emscripten`,
+    `libcxx` and `msbuild`;
+  - the auto-test game 3 times and the private game once with each VM, all passed.
+- **Not verified:** the sanitizers; the D3D and OpenGL renderers with the new VM (the timing runs used the
+  Software driver; the VM does not depend on the renderer); macOS (the Xcode project lost `cc_static_array.cpp`, no
+  local build reads it); GCC 8 and 11; the games with GCC (only the benchmark).
+- **Left open** (OPEN.md): calls into the engine are as they were. Their VM side got the general speed-up; a decoded
+  call instruction is the next step to measure. Whether the compares before the `switch` stay is the user's call:
+  they were measured on one machine.
+
 ### Open items from finished tasks
 
 The open items are kept in [OPEN.md](OPEN.md) since 2026-11-23, the one list of them. The items that this section held

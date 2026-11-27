@@ -89,16 +89,17 @@ C2 is the fork's own save format (D8). The saves of upstream's engines, of any v
 Kept current as tasks land. Model and effort are recommendations for an AI session. The open items of finished
 tasks are in [OPEN.md](OPEN.md). Done (dates, measurements and bugs found on the way: [LOG.md](LOG.md)): phases
 0–2, 3.1, 3.2 (with 3.2c), 3.3, 3.4-1 to 3.4-4, 3.5, 3.7, 4.1, 5.1 steps 1 to 3, 5.1a, 5.2, 5.3,
-5.8 step 1, 5.9 steps 1 and 2, 5.11, 5.12, 5.13, 5.14, 2.10a, 2.10b item 2, 6.7a, 6.7d, 6.9, 7.1 (but 7.1n). The fork does not
+5.8 step 1, 5.9 steps 1 and 2, 5.11, 5.12, 5.13, 5.14, 5.15, 2.10a, 2.10b item 2, 6.7a, 6.7d, 6.9, 7.1 (but 7.1n). The fork does not
 wait for upstream review: a fork-only move that would conflict with an open offer is preceded by a tag of the
 pre-move tree for `port.py`. The redesign of the engine is closed, and everything up to 5.14 is pushed (LOG.md
-"The push of 5.1a step 5 and 5.13"; macOS has built nothing since 5.11, OPEN.md); now come 5.15 (the script
-VM decoded at load, the one step meant to make the engine faster than upstream's), 5.4 to 5.7 and phase 6, and
+"The push of 5.1a step 5 and 5.13"; macOS has built nothing since 5.11, OPEN.md); 5.15 (the script VM
+decoded at load, the one step meant to make the engine faster than upstream's) is done and not pushed; now come
+the decisions it left, 5.4 to 5.7 and phase 6, and
 no new redesign of the engine is opened before those.
 
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
-| 1 | **5.15 The script VM: bytecode decoded at load.** Design first, with the user: what the decoded form is, and what a plugin or the debugger sees of the old one; the time per instruction is recorded before anything changes | 5.12 and 5.1a step 5, which it waited for, are done; its numbers are part of its definition | Fable 5.2 `high` for the design and the review; subagents for the measurements |
+| 1 | **The decisions 5.15 left** (OPEN.md): whether the compares before the `switch` stay; a decoded call into the engine as the next step of the VM, measured as 5.15 was (`.compare/helpers/515`) | 5.15 is done (LOG.md "5.15"): the games' VM time −44% and −47% with MSVC; calls into the engine are now the larger share of what is left | The user; the next step Opus 5.5 `high` |
 | 2 | **Steps of phase 5 for subagents, in any order:** 5.9 steps 3 and 4 (step 3 is a converter script and an object comparison); 5.10 (tests that pin each type first, each difference removed is a behaviour commit the user decides); 5.8 step 2 | Each is specified in its section and independent of 5.11 and 5.12 | Sonnet 5.5 or Opus 5.5 subagents, built once per batch; Fable 5.2 `high` supervises |
 | 3 | **4.5 + 3.6 on what had no comment pass** (770 files, ~280k lines): batch 8 is done; next the untouched files most-churned first, then the D3D/OpenGL drivers (with `emscripten` and `linux`), then the compiler's parser by function groups. Brief `.compare/briefs/brief-45-fileset.md` (agents never run `prepush.py`) | The files have their final paths since 5.3 (`moves-5.3.tsv`), and a comment pass is cheaper before 5.1 and 5.2 step 2 edit them again | Sonnet 5.5, `medium`, parallel subagents; the parser plan Fable 5.1 |
 | 4 | **Upstream, when convenient:** the PR of `ags4-41-fixes` (the user opens it); U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192) | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
@@ -489,7 +490,7 @@ Each task is a series of small PRs.
   `ExchangeContents` that exchange, rebind or fix up something fails a test when taken out (19 did not before). The
   test guards the members it changes: a member added later is changed there by hand, and the `static_assert` on the
   size stays the only notice of one (LOG.md "5.14").
-- [ ] **5.15 The script VM: bytecode decoded at load** (D9;
+- [x] **5.15 The script VM: bytecode decoded at load** (D9;
   `docs/performance/script-vm-stack-walk.md`). After 5.12 and 5.1a step 5. Today every instruction builds up
   to three 32-byte `RuntimeScriptValue` arguments, applies its fixups at run time (`FixupArgument`) and reads
   or writes memory through two type switches; `SCMD_LOADSPOFFS` walks the stack. The script is decoded once
@@ -502,6 +503,9 @@ Each task is a series of small PRs.
   are part of its definition, whatever D10 says of the others.
   *Done when:* the design is agreed; the VM's time per instruction on the benchmark and the two games is
   recorded before and after; every test and both games pass.
+  *Status (2026-11-27):* done and committed, not pushed (`docs/performance/script-vm-decoded.md`, LOG.md "5.15").
+  The games' VM time per instruction: −47% (the auto-test game) and −44% (the private game), MSVC; the benchmark
+  2.0× to 5.6× faster with GCC. Two decisions are left in OPEN.md.
 
 ## Phase 6: Editor
 
