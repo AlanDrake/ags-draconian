@@ -1225,11 +1225,6 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
 
             switch (reg1.Type)
             {
-            case kScValStaticArray:
-                //FIXME: return manager type from interface?
-                //CC_ERROR_IF_RETCODE(!reg1.ArrMgr->GetDynamicManager(), "internal error: MEMWRITEPTR argument is not a dynamic object");
-                address = reg1.ArrMgr->GetElementPtr(reg1.Ptr, reg1.IValue);
-                break;
             case kScValScriptObject:
             case kScValPluginObject:
             case kScValPluginArgPtr: address = reg1.Ptr; break;
@@ -1261,11 +1256,6 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
 
             switch (reg1.Type)
             {
-            case kScValStaticArray:
-                //FIXME: return manager type from interface?
-                //CC_ERROR_IF_RETCODE(!reg1.ArrMgr->GetDynamicManager(), "internal error: SCMD_MEMINITPTR argument is not a dynamic object");
-                address = reg1.ArrMgr->GetElementPtr(reg1.Ptr, reg1.IValue);
-                break;
             case kScValScriptObject:
             case kScValPluginObject:
             case kScValPluginArgPtr: address = reg1.Ptr; break;
@@ -1511,12 +1501,6 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
                 // in any other case that would count as error.
             case kScValGlobalVar:
             case kScValStackPtr: _registers[SREG_OP] = reg1; break;
-            case kScValStaticArray:
-                //FIXME: return manager type from interface?
-                //CC_ERROR_IF_RETCODE(!reg1.ArrMgr->GetDynamicManager(), "internal error: SCMD_CALLOBJ argument is not a dynamic object");
-                _registers[SREG_OP].SetScriptObject(reg1.ArrMgr->GetElementPtr(reg1.Ptr, reg1.IValue),
-                                                    reg1.ArrMgr->GetObjectManager());
-                break;
             default:
                 cc_error("internal error: SCMD_CALLOBJ argument is not an object of built-in or user-defined type");
                 return kScExecErr_Generic;
@@ -2121,7 +2105,6 @@ void ScriptExecutor::DumpInstruction(const ScriptOperation &op) const
             case kScValGlobalVar: value_buf.Format("%p", arg.RValue); break;
             case kScValData:
             case kScValCodePtr: value_buf.Format("%p", arg.GetPtrWithOffset()); break;
-            case kScValStaticArray:
             case kScValScriptObject:
             case kScValStaticFunction:
             case kScValObjectFunction:

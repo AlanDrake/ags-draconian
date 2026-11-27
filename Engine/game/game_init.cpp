@@ -79,6 +79,7 @@
 #include "plugin/plugin_engine.h"
 #include "script/cc_common.h"
 #include "script/dynobj/cc_ags_dynamic_object.h"
+#include "script/dynobj/cc_static_array.h"
 #include "script/dynobj/dynobj_manager.h"
 #include "script/script_runtime.h"
 #include "util/common.h"

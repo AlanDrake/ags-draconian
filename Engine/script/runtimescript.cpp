@@ -18,6 +18,7 @@
 
 #include "debug/out.h"
 #include "script/cc_common.h"
+#include "script/dynobj/cc_ags_dynamic_object.h"
 #include "script/script_runtime.h"
 #include "util/memory_compat.h"
 

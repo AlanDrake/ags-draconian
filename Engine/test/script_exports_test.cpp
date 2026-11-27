@@ -53,7 +53,6 @@ const char *KindName(const ScriptImport &imp)
     case kScValStaticFunction: return "function";
     case kScValObjectFunction: return "method";
     case kScValPluginFunction: return "plugin-function";
-    case kScValStaticArray: return "static-array";
     case kScValScriptObject: return "object";
     case kScValPluginObject: return "plugin-object";
     default: return "other";

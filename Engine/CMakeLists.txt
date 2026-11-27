@@ -418,7 +418,6 @@ target_sources(engine
     script/dynobj/cc_dynamic_array.h
     script/dynobj/cc_plugin_object.h
     script/dynobj/cc_script_object.h
-    script/dynobj/cc_static_array.cpp
     script/dynobj/cc_static_array.h
     script/dynobj/dynobj_manager.cpp
     script/dynobj/dynobj_manager.h

@@ -49,7 +49,6 @@
 		2034CAC02A202B8300824C80 /* SDL2.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 2034CAB92A202B0900824C80 /* SDL2.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		20402A682A227C86001C7642 /* cc_script_object.h in Headers */ = {isa = PBXBuildFile; fileRef = 20402A632A227C86001C7642 /* cc_script_object.h */; };
 		20402A692A227C86001C7642 /* cc_static_array.h in Headers */ = {isa = PBXBuildFile; fileRef = 20402A642A227C86001C7642 /* cc_static_array.h */; };
-		20402A6A2A227C86001C7642 /* cc_static_array.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 20402A652A227C86001C7642 /* cc_static_array.cpp */; };
 		20402A6B2A227C86001C7642 /* dynobj_manager.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 20402A662A227C86001C7642 /* dynobj_manager.cpp */; };
 		20402A6C2A227C86001C7642 /* dynobj_manager.h in Headers */ = {isa = PBXBuildFile; fileRef = 20402A672A227C86001C7642 /* dynobj_manager.h */; };
 		20402A712A227CE5001C7642 /* script_mouse.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 20402A6D2A227CE5001C7642 /* script_mouse.cpp */; };
@@ -980,7 +979,6 @@
 		2034CAB92A202B0900824C80 /* SDL2.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SDL2.framework; path = ../../../libsrc/SDL2.framework; sourceTree = "<group>"; };
 		20402A632A227C86001C7642 /* cc_script_object.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = cc_script_object.h; sourceTree = "<group>"; };
 		20402A642A227C86001C7642 /* cc_static_array.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = cc_static_array.h; sourceTree = "<group>"; };
-		20402A652A227C86001C7642 /* cc_static_array.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = cc_static_array.cpp; sourceTree = "<group>"; };
 		20402A662A227C86001C7642 /* dynobj_manager.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = dynobj_manager.cpp; sourceTree = "<group>"; };
 		20402A672A227C86001C7642 /* dynobj_manager.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = dynobj_manager.h; sourceTree = "<group>"; };
 		20402A6D2A227CE5001C7642 /* script_mouse.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = script_mouse.cpp; sourceTree = "<group>"; };
@@ -3698,7 +3696,6 @@
 				526F24401D3B5CC200EF4E1F /* cc_dynamic_array.cpp */,
 				526F24411D3B5CC200EF4E1F /* cc_dynamic_array.h */,
 				20402A632A227C86001C7642 /* cc_script_object.h */,
-				20402A652A227C86001C7642 /* cc_static_array.cpp */,
 				20402A642A227C86001C7642 /* cc_static_array.h */,
 				20402A662A227C86001C7642 /* dynobj_manager.cpp */,
 				20402A672A227C86001C7642 /* dynobj_manager.h */,
@@ -4426,7 +4423,6 @@
 				526F28911D3B5CC300EF4E1F /* soundclip.cpp in Sources */,
 				526F22A91D3B5C4900EF4E1F /* game_def.cpp in Sources */,
 				526F23D11D3B5C4900EF4E1F /* file.cpp in Sources */,
-				20402A6A2A227C86001C7642 /* cc_static_array.cpp in Sources */,
 				526F22B31D3B5C4900EF4E1F /* mouse_cursor_def.cpp in Sources */,
 				526F277B1D3B5CC300EF4E1F /* screen.cpp in Sources */,
 				526F26AA1D3B5CC300EF4E1F /* dialog.cpp in Sources */,

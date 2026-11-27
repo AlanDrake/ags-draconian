@@ -573,7 +573,6 @@
     <ClCompile Include="..\..\Engine\script\cc_reflecthelper.cpp" />
     <ClCompile Include="..\..\Engine\script\dynobj\cc_ags_dynamic_object.cpp" />
     <ClCompile Include="..\..\Engine\script\dynobj\cc_dynamic_array.cpp" />
-    <ClCompile Include="..\..\Engine\script\dynobj\cc_static_array.cpp" />
     <ClCompile Include="..\..\Engine\script\dynobj\dynobj_manager.cpp" />
     <ClCompile Include="..\..\Engine\script\dynobj\managed_object_pool.cpp" />
     <ClCompile Include="..\..\Engine\script\dynobj\script_user_object.cpp" />

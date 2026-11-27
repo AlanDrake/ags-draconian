@@ -855,9 +855,6 @@
     <ClCompile Include="..\..\Engine\game\dynobj\script_game.cpp">
       <Filter>Source Files\game\dynobj</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Engine\script\dynobj\cc_static_array.cpp">
-      <Filter>Source Files\script\dynobj</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\Engine\game\dynobj\script_mouse.cpp">
       <Filter>Source Files\game\dynobj</Filter>
     </ClCompile>

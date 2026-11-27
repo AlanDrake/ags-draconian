@@ -20,7 +20,6 @@
 #include <cassert>
 
 #include "script/dynobj/cc_script_object.h"
-#include "script/dynobj/cc_static_array.h"
 #include "util/memory.h"
 
 struct RuntimeScriptValue;
@@ -46,7 +45,6 @@ enum ScriptValueType
                           // as pointer to local vars must have StackPtr type so that the
                           // stack allocation could work
     kScValStringLiteral,  // as a pointer to literal string (array of chars)
-    kScValStaticArray,    // as a pointer to static global array (of static or dynamic objects)
     kScValScriptObject,   // as a pointer to managed script object
     kScValPluginObject,   // as a pointer to object managed by plugin (similar to
                           // kScValScriptObject, but has backward-compatible limitations)
@@ -112,9 +110,8 @@ public:
     // Once those classes are merged, it will no longer be needed.
     union
     {
-        void *MgrPtr;                // generic object manager pointer
-        IScriptObject *ObjMgr;       // script object manager
-        CCStaticObjectArray *ArrMgr; // static object array manager
+        void *MgrPtr;          // generic object manager pointer
+        IScriptObject *ObjMgr; // script object manager
     };
     // The "real" size of data, either one stored in I/FValue,
     // or the one referenced by Ptr. Used for calculating stack
@@ -374,7 +371,6 @@ public:
                 return *RValue;
             }
         }
-        case kScValStaticArray:
         case kScValScriptObject:
         case kScValPluginObject: return RuntimeScriptValue().SetInt32(this->ObjMgr->ReadInt32(this->Ptr, this->IValue));
         case kScValPluginArg:
@@ -428,7 +424,6 @@ public:
             }
             break;
         }
-        case kScValStaticArray:
         case kScValScriptObject:
         case kScValPluginObject:
         {
