@@ -26,6 +26,7 @@ items. [PLAN.md](PLAN.md) "Next up" says which tasks are next.
 
 ## To fix (the task that takes it)
 
+- F.1: `remove_joystick` (`Engine/game/input/joystick.cpp`) erases a disconnected device without `SDL_GameControllerClose` or `SDL_JoystickClose`: its SDL handle stays open until `SDL_Quit`, once per disconnect (also upstream; read in the code, not run).
 - 1.5: 87 narrowing conversions in `Common` (MSVC's C4244 and C4267 are off there); the other directories are not warning-free.
 - 1.4: the `ReadAllData` wrappers drop `ReadFields`' error, so an invalid value or an unknown element under `UnknownElements::Fail` goes unreported there.
 - 1.3: `Pathfinding::FindNearestWalkablePoint`'s 3.6.2 search misses the bottom row of a square that the mask's top cuts (disabled test `NearestWalkablePoint.DISABLED_FindsTheClosestPixelNearTheTopEdge`; a fix moves characters in existing games); the script's `String.Format` accepts `*` in a placeholder and passes it to `snprintf` (`script_api.cpp`); `GUIControl::IsOverControlImpl` adds the leeway to the left and top only; `GraphicSpace::WorldToLocal` truncates; the Repeat flow of a `MoveList` never shows its last point (pinned by `MoveList.RepeatStartsOverAtTheEnd`).
@@ -87,6 +88,7 @@ items. [PLAN.md](PLAN.md) "Next up" says which tasks are next.
 
 ## Not covered by a test
 
+- F.1: the layer between the rumble request and SDL (the focus callbacks, the stop on a restore and a restart, the Bluetooth hint, a refusal by a real device): tried by hand on two pads, no test has a device.
 - 5.11 steps 2 and 3: the translation's values on a started game; audio, plugin data and videos through a restart or a refused restore; script shaders; an 8-bit game's palette through a restart or a refused restore.
 - 5.12 step 3: the entry edge and the background animation's wait across a restore.
 - 5.9 step 2: the call of `UpdateRestoredCharacters` in `EnterRestoredGame` (no unit test enters a restored game: it loads the room file; the test calls the function after the exchange).

@@ -4774,6 +4774,99 @@ templates, the tools and the conversion an Opus 5.5 subagent's from a brief
   macOS, iOS, Android.
 - **Left open** (OPEN.md): the decision on the other types; the four flag setters; the converter's limits.
 
+### F.1: gamepad vibration
+
+*Definition* (PLAN.md "Features", as it stood when the task ended):
+
+**F.1 Gamepad vibration** (fork only: `upstream/ags4` at `ae63873d2` has none). Three members of the
+script's `Joystick`, at the new script API level `v400_34`:
+
+```c
+/// true if the joystick reports rumble motors (a hint: some drivers report it for every device).
+import readonly attribute bool HasRumble;
+/// Vibrates the two motors, strengths 0.0 to 1.0, for duration_ms milliseconds;
+/// 0 vibrates until StopRumble or the next Rumble call.
+import void Rumble(float low_frequency, float high_frequency, int duration_ms);
+/// Stops the vibration.
+import void StopRumble();
+```
+
+Through `SDL_JoystickRumble` (SDL 2.30.11), so for every joystick and not only where `IsGamepad`; SDL 2 has no
+joystick rumble on Android and in the browser, where `HasRumble` is false and the calls do nothing.
+- **A command the device refuses is asked again** on the following updates, while the request lasts: SDL's raw
+  input driver on Windows refuses a rumble until it has matched the pad to its XInput slot, which takes a button
+  press ("Controller isn't correlated yet"). The first refusal of a request is logged.
+- **A DualShock 4 or DualSense on Bluetooth** cannot rumble in the report mode SDL leaves it in, and reports no
+  motors. The first time a script reads `HasRumble` or calls `Rumble`, the engine sets SDL's hint
+  `SDL_JOYSTICK_HIDAPI_PS4_RUMBLE`, which switches such pads (open ones too) to extended reports. Not at engine
+  start: the switch lasts until the pad is turned off and confuses DirectInput programs started after it, which a
+  game without rumble should not cause. The environment variable of the same name, set to 0, keeps the simple mode.
+- **A call never ends the game.** A strength is clamped to 0–1 (not a number: 0); a negative duration, both
+  strengths 0, a joystick that is gone or has no motors: no vibration, and what was running stops. The last
+  call wins: there is no mixing of two effects.
+- **Time is real time** (milliseconds, as `AudioChannel.PositionMs`), not game loops.
+- **What the script asked for is kept per joystick** (strengths, end time or none) beside the SDL handles, and
+  the motors get it only while the game has the focus and no cutscene is being skipped:
+  - focus lost (suspended or running in the background): the motors stop at once; focus back: what is still
+    in progress goes on. While the game is suspended a timed rumble's clock stands still; while it runs in the
+    background the clock runs.
+  - a cutscene being skipped (`Play.FastForward`): `Rumble` with a duration counts as `StopRumble`; one without
+    is kept and starts when the skip ends.
+  - **the keep-alive:** a running request is sent again every 100 ms, each time for the time left (at most the
+    65 535 ms that SDL keeps an effect; given duration 0, SDL would set no end and stop repeating the command
+    that some pads need every 2 s), with the strengths a step of 2 in 255 off on every other command. Some pads
+    (clones of the DualShock 4) rumble only for a moment after a command that changes the strength, and SDL
+    passes on only a command whose strengths differ from the last. Measured by the user on such a pad through
+    XInput alone, 2026-11-28: one call or the same call on every frame gives an impulse; a change every 16 to
+    150 ms feels continuous, every 250 ms has gaps; a second pad was continuous in every case. The same
+    strengths asked again by the script (a call on every loop) move the end and leave the keep-alive as it was.
+- `PauseGame` changes nothing (the script stops its rumble). A successful restore and `RestartGame` stop every
+  joystick's rumble. Nothing is saved: no save revision, no field row, nothing in `ExchangeContents`.
+- Not in this task: the trigger motors (`SDL_JoystickRumbleTriggers`: Xbox One and Series pads only), a read-back
+  of the state, a configuration key to turn it off, phone vibration.
+
+*Done when:* the three functions are registered and declared under `SCRIPT_API_v400_34` (the level added to the
+engine's enum, the name list, the editor's enum and their tests); a test without a device drives the kept
+request through start, expiry, the keep-alive (which renews a request longer than SDL keeps one), a refusal, focus loss and return in both modes, and a skipped cutscene,
+and reads the commands that would go to SDL; `prepush.py --auto --quick` passes. The vibration itself is tried
+by the user on a controller: nothing here can feel one.
+
+**Status (2026-11-28): done and committed, not pushed.** The comparison with Godot and Unity, the script API, the
+review and the work with the user on the pads are Fable 5.2's (the first proposal Opus 5.5's); the first
+implementation an Opus 5.5 subagent's from a brief.
+
+- **Built:** `RumbleRequest` (`Engine/game/input/joystick.h`), one per joystick beside its SDL handles: what the
+  script asked for, and a function that tells from the time, the focus and a skipped cutscene which command the
+  motors need; `SDL_JoystickRumble` is one call under it. `UpdateJoystickRumble` runs at the end of
+  `update_polled_stuff` (every loop that runs frames calls it) and inside the focus callbacks; a successful restore
+  and a restart stop every joystick. The script API level `v400_34` in the engine's enum, the name list the compiler
+  reads, the editor's enum and `agsdefns.sh`. 20 tests drive the request without a device.
+- **What the user's pads showed** (a DualShock 4 and a clone of the DualShock 4 v2, both on Bluetooth through
+  DS4Windows' virtual Xbox 360 pad; test programs in `.compare/rumbletest`, XInput alone and SDL 2.30.11):
+  - The clone rumbles only for a moment after a command that changes the strength: one `XInputSetState` held for
+    2 s, or the same call on every frame, gives an impulse; a strength that changes every 16 to 150 ms feels
+    continuous, every 250 ms has gaps; a change of 2 in 255 is enough and is not felt. The other pad was continuous
+    in every case. Hence the keep-alive, which replaced a renewal every 60 s (it renews a long request on the way).
+  - SDL passes a command on to the device only if its strengths differ from the last one's: a script that asks again
+    with the same strengths reached nothing on a pad that had stopped by itself.
+  - SDL's raw input driver on Windows refuses a rumble until it has matched the pad to its XInput slot, which takes
+    a button press; the engine took the refusal for a start. It now asks again and logs the first refusal.
+  - `SDL_GameControllerRumble` is `SDL_JoystickRumble` on the same device. SDL repeats a running command every 2 s
+    by itself (`SDL_RUMBLE_RESEND_MS`), which covers pads that end a rumble after some seconds.
+  - On Bluetooth, SDL's own driver for the DualShock 4 reports no motors and refuses the command until the hint
+    `SDL_JOYSTICK_HIDAPI_PS4_RUMBLE` switches the pad to extended reports. The user tried the hint as an
+    environment variable, then set by the engine while the pad was open: both rumble.
+- **Decided on the way:** a negative duration stops instead of counting as "until stopped" (a script that computes
+  the time left would otherwise vibrate for ever); a timed rumble that a cutscene skip catches running is dropped;
+  the level's name is "4.0.0.34 Draconian" in the editor and "4.0.0.34-drac" in the engine's log.
+- **Verified:** `prepush.py --auto --quick` (`format`, `helpers`, `layers`, `buildlists`, `tidy`, `build` with its
+  tests, `headers`, `emscripten`, `msbuild`); a script compiled with `agscc` at `v400_34` and refused at `v400_33`;
+  the user's game with the MSBuild Release engine (the keep-alive through DS4Windows' virtual pad, the hint
+  with the pad addressed directly on Bluetooth).
+- **Not verified:** `libcxx` and `linux` (left for the run before a push); the branch for an SDL older than 2.0.18
+  (the Debian build), never compiled; macOS, Linux and Android with a pad; a DualSense; the auto-test game.
+- **Left open** (OPEN.md): `remove_joystick` never closes the SDL device; what no test covers.
+
 ### Open items from finished tasks
 
 The open items are kept in [OPEN.md](OPEN.md) since 2026-11-23, the one list of them. The items that this section held

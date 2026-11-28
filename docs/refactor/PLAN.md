@@ -90,7 +90,7 @@ C2 is the fork's own save format (D8). The saves of upstream's engines, of any v
 Kept current as tasks land. Model and effort are recommendations for an AI session. The open items of finished
 tasks are in [OPEN.md](OPEN.md). Done (dates, measurements and bugs found on the way: [LOG.md](LOG.md)): phases
 0–2, 3.1, 3.2 (with 3.2c), 3.3, 3.4-1 to 3.4-4, 3.5, 3.7, 4.1, 5.1 steps 1 to 3, 5.1a, 5.2, 5.3,
-5.8 step 1, 5.9 steps 1 to 3 (step 3: the character), 5.11, 5.12, 5.13, 5.14, 5.15, 5.16, 2.10a, 2.10b item 2, 6.7a, 6.7d, 6.9, 7.1 (but 7.1n). The fork does not
+5.8 step 1, 5.9 steps 1 to 3 (step 3: the character), 5.11, 5.12, 5.13, 5.14, 5.15, 5.16, 2.10a, 2.10b item 2, 6.7a, 6.7d, 6.9, 7.1 (but 7.1n), F.1 (gamepad vibration, a feature; not pushed). The fork does not
 wait for upstream review: a fork-only move that would conflict with an open offer is preceded by a tag of the
 pre-move tree for `port.py`. The redesign of the engine is closed, and everything up to 5.14 is pushed (LOG.md
 "The push of 5.1a step 5 and 5.13"; macOS has built nothing since 5.11, OPEN.md); 5.15 (the script VM
@@ -692,6 +692,18 @@ Framework-only.
   `OSX/xcode/AGSKit` keeps its own source list, which no CI job builds (`macos.yml` uses CMake): it is
   kept in step by `Script/check_build_lists.py` (the `buildlists` stage), against the CMake targets.
   *Done when:* CI builds every kept port from CMake, iOS excepted.
+
+---
+
+## Features
+
+New behaviour of the fork, asked for by the user; not part of the refactor and not a redesign of the engine.
+
+- [x] **F.1 Gamepad vibration** (2026-11-28; LOG.md). `Joystick.HasRumble`, `Rumble(low_frequency,
+  high_frequency, duration_ms)` and `StopRumble` at the script API level `v400_34`, the fork's own. The request is
+  kept per joystick and given to the motors while the game has the focus and no cutscene is skipped; a keep-alive
+  every 100 ms sustains it on pads that hold a strength only for a moment; a DualShock 4 or DualSense on Bluetooth
+  is switched to the report mode that can rumble when a script first asks. Tried by the user in a game.
 
 ---
 
