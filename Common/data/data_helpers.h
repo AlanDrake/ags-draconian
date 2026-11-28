@@ -49,7 +49,7 @@ inline constexpr ScriptAPISourceName kScriptAPISourceNames[] = {
     {kScriptAPI_v362, "v362"},       {kScriptAPI_v363, "v363"},       {kScriptAPI_v399, "v399"},
     {kScriptAPI_v400, "v400"},       {kScriptAPI_v400_07, "v400_07"}, {kScriptAPI_v400_14, "v400_14"},
     {kScriptAPI_v400_16, "v400_16"}, {kScriptAPI_v400_18, "v400_18"}, {kScriptAPI_v400_24, "v400_24"},
-    {kScriptAPI_v400_33, "v400_33"},
+    {kScriptAPI_v400_33, "v400_33"}, {kScriptAPI_v400_34, "v400_34"},
 };
 
 inline bool ReadAndAssertCount(Stream *in, const char *objname, uint32_t expected, HError &err)

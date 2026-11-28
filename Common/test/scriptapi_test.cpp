@@ -47,5 +47,5 @@ TEST(ScriptAPINames, NamesMatchTheEditor)
     EXPECT_STREQ("v321", kScriptAPISourceNames[0].Name);
     EXPECT_STREQ("v399", kScriptAPISourceNames[14].Name);
     EXPECT_EQ(kScriptAPI_v399, kScriptAPISourceNames[14].Version);
-    EXPECT_STREQ("v400_33", std::end(kScriptAPISourceNames)[-1].Name);
+    EXPECT_STREQ("v400_34", std::end(kScriptAPISourceNames)[-1].Name);
 }

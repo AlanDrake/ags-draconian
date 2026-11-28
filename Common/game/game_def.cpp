@@ -156,6 +156,7 @@ const char *GetScriptAPIName(ScriptAPIVersion v)
     case kScriptAPI_v400_18: return "4.0.0-alpha22";
     case kScriptAPI_v400_24: return "4.0.0-alpha28";
     case kScriptAPI_v400_33: return "4.0.0-beta";
+    case kScriptAPI_v400_34: return "4.0.0.34-drac";
     default: return "unknown";
     }
 }

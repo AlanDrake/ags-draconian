@@ -218,7 +218,8 @@ enum ScriptAPIVersion
     kScriptAPI_v400_18 = 4000018,
     kScriptAPI_v400_24 = 4000024,
     kScriptAPI_v400_33 = 4000033,
-    kScriptAPI_Current = kScriptAPI_v400_33
+    kScriptAPI_v400_34 = 4000034,
+    kScriptAPI_Current = kScriptAPI_v400_34
 };
 
 // The name of a script API level for the user; the names the game source has are

@@ -59,6 +59,8 @@ namespace AGS.Types
         v400_24 = 4000024,
         [Description("4.0.0 Beta")]
         v400_33 = 4000033,
+        [Description("4.0.0.34 Draconian")]
+        v400_34 = 4000034,
         // Highest constant is used for automatic upgrade to new API when
         // the game is loaded in the newer version of the Editor
         [Description("Latest version")]
