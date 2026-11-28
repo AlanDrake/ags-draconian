@@ -41,6 +41,7 @@
 #include "game/game_def.h"
 #include "game/game_init.h"
 #include "game/game_state.h"
+#include "game/input/joystick.h"
 #include "game/lib/string.h"
 #include "game/render/draw.h"
 #include "game/render/dynamic_sprite.h"
@@ -1302,6 +1303,12 @@ HSaveError RestoreGameState(Stream *in, const SaveDataFormat &format, const Save
         running.ExchangeContents(*incoming);
         ResumeGame(suspended, entered_other_room);
     }
+    else
+    {
+        // the joysticks' rumble is the process's, which no save holds: the restored game starts without one, and a
+        // refused restore keeps the running game's
+        StopJoystickRumble();
+    }
     EndGame(*incoming);
     return err;
 }
@@ -1336,6 +1343,8 @@ HError RestartGameFromDefinition()
     SuspendedGame suspended;
     SuspendRunningGame(kSaveCmp_All, false /* no validation */, suspended);
     running.ExchangeContents(*incoming);
+    // the joysticks' rumble is the process's: the new game starts without one, before its scripts can ask for one
+    StopJoystickRumble();
 
     // 4: the new game entered as the engine's first start enters its game, and the game that was running ended
     EnterNewGame();

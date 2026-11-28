@@ -3941,6 +3941,15 @@ builtin managed struct Joystick {
   import readonly attribute int ButtonCount;
   /// get hat count from the joystick
   import readonly attribute int HatCount;
+#ifdef SCRIPT_API_v400_34
+  /// true if the joystick reports rumble motors (a hint: some drivers report it for every device).
+  import readonly attribute bool HasRumble;
+  /// Vibrates the two motors, strengths 0.0 to 1.0, for duration_ms milliseconds;
+  /// 0 vibrates until StopRumble or the next Rumble call.
+  import void Rumble(float low_frequency, float high_frequency, int duration_ms);
+  /// Stops the vibration.
+  import void StopRumble();
+#endif // SCRIPT_API_v400_34
 };
 #endif // SCRIPT_API_v399
 

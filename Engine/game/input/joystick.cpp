@@ -14,15 +14,24 @@
 #include "game/input/joystick.h"
 
 #include <algorithm>
+#include <cmath>
 #include <vector>
 
 #include "SDL_gamecontroller.h"
+#include "SDL_hints.h"
 #include "SDL_joystick.h"
+#include "SDL_version.h"
 #include "debug/debug_log.h"
 #include "game/game_context.h"
 #include "game/game_struct_defines.h"
 #include "game/lib/string.h"
+#include "platform/base/engine_services.h"
 #include "script/dynobj/dynobj_manager.h"
+#include "util/math.h"
+#include "util/time_util.h"
+
+using namespace AGS::Common;
+using namespace AGS::Engine;
 
 bool is_default_gamepad_skip_button_pressed(eAGSGamepad_Button button)
 {
@@ -130,9 +139,202 @@ struct JoystickImpl
     SDL_Joystick *sdlJoystick = nullptr;
     SDL_JoystickID sdlJoystickID = -1;
     int ButtonCount = 0;
+    RumbleRequest Rumble;
 };
 
 std::vector<JoystickImpl> _joysticks;
+
+// A strength of Joystick.Rumble as SDL takes it
+static uint16_t RumbleStrength(float strength)
+{
+    const float clamped = std::isnan(strength) ? 0.0f : Math::Clamp(strength, 0.0f, 1.0f);
+    return static_cast<uint16_t>(std::lround(clamped * 0xFFFF));
+}
+
+// A strength of a keep-alive command: a step off, away from the end of the range; a motor that is off stays off
+static uint16_t NudgedStrength(uint16_t strength)
+{
+    if (strength == 0)
+        return 0;
+    return (strength >= 0x8000) ? (strength - RumbleRequest::kKeepAliveStep)
+                                : (strength + RumbleRequest::kKeepAliveStep);
+}
+
+void RumbleRequest::Request(float low, float high, int duration_ms, int64_t now_ms, bool is_skipping)
+{
+    const uint16_t new_low = RumbleStrength(low);
+    const uint16_t new_high = RumbleStrength(high);
+    // The same strengths again (a script that asks on every loop) only move the end: the keep-alive goes on as it was,
+    // and the next command has the strengths of the last, which SDL takes as a new end without asking the device
+    if ((new_low != Low) || (new_high != High))
+    {
+        IsNudged = false;
+        KeepAliveMs = now_ms + kKeepAliveMs;
+    }
+    Low = new_low;
+    High = new_high;
+    if (!IsActive() || (duration_ms < 0) || (is_skipping && (duration_ms > 0)))
+    {
+        Stop();
+        return;
+    }
+    IsTimed = duration_ms > 0;
+    EndMs = IsTimed ? ClockMs(now_ms) + duration_ms : 0;
+    IsChanged = true;
+}
+
+void RumbleRequest::Stop()
+{
+    Low = 0;
+    High = 0;
+    IsTimed = false;
+    EndMs = 0;
+    IsRefused = false;
+    IsNudged = false;
+}
+
+std::optional<RumbleCommand> RumbleRequest::Update(int64_t now_ms, bool is_focused, bool is_skipping)
+{
+    const int64_t clock_ms = ClockMs(now_ms);
+    // a timed rumble belongs to the moment it was asked for: one that a skip catches running is dropped, as one asked
+    // for during the skip is
+    if (IsTimed && ((clock_ms >= EndMs) || is_skipping))
+        Stop();
+
+    if (!IsActive() || !is_focused || is_skipping)
+    {
+        if (!IsSent)
+            return std::nullopt;
+        IsSent = false;
+        return RumbleCommand{};
+    }
+    const bool is_keep_alive_due = now_ms >= KeepAliveMs;
+    if (IsSent && !IsChanged && !is_keep_alive_due)
+        return std::nullopt;
+
+    // only a keep-alive alternates the strengths: a command for a changed request, or the first one after the motors
+    // were stopped, has the ones of the last
+    if (IsSent && is_keep_alive_due)
+        IsNudged = !IsNudged;
+    if (!IsSent || is_keep_alive_due)
+        KeepAliveMs = now_ms + kKeepAliveMs;
+    IsSent = true;
+    IsChanged = false;
+    const int64_t remaining_ms = IsTimed ? (EndMs - clock_ms) : kMaxRumbleCommandMs;
+    return RumbleCommand{IsNudged ? NudgedStrength(Low) : Low, IsNudged ? NudgedStrength(High) : High,
+                         static_cast<uint32_t>(std::min(remaining_ms, kMaxRumbleCommandMs))};
+}
+
+bool RumbleRequest::Refused()
+{
+    const bool is_first = !IsRefused;
+    IsRefused = true;
+    IsSent = false;
+    return is_first;
+}
+
+void RumbleRequest::Suspend(int64_t now_ms)
+{
+    if (SuspendedAtMs < 0)
+        SuspendedAtMs = now_ms;
+}
+
+void RumbleRequest::Resume(int64_t now_ms)
+{
+    if (SuspendedAtMs < 0)
+        return;
+    // the motors were stopped with the loss of focus (IsSent is false): the next update sends what remains
+    if (IsTimed)
+        EndMs += now_ms - SuspendedAtMs;
+    SuspendedAtMs = -1;
+}
+
+// The time of the rumble requests: real time, the engine's steady clock
+static int64_t RumbleNowMs()
+{
+    return ToMilliseconds(Clock::now().time_since_epoch());
+}
+
+// Whether SDL reports rumble motors on the joystick: a hint, which some drivers give for every device. An SDL older than
+// 2.0.18 (a system library, debian/rules) cannot tell, and the request goes to the device as for one with motors.
+static bool HasRumbleMotors(SDL_Joystick *sdl_joy)
+{
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+    return SDL_JoystickHasRumble(sdl_joy) == SDL_TRUE;
+#else
+    return sdl_joy != nullptr;
+#endif
+}
+
+// SDL leaves a DualShock 4 or a DualSense on Bluetooth in its simple report mode, in which it cannot rumble (and
+// reports no motors), unless this hint is set; the DualSense follows it while its own hint is not set. The switch lasts
+// until the pad is turned off and confuses DirectInput programs started after it, so it is made only once a script
+// asks about or for rumble, never for a game that has none. SDL's drivers take the hint for the pads that are open too.
+// It does not override the environment variable of the same name, with which a player keeps the simple mode.
+static void AllowBluetoothRumble()
+{
+#ifdef SDL_HINT_JOYSTICK_HIDAPI_PS4_RUMBLE
+    static bool is_allowed = false; // the process's, as the joysticks are
+    if (is_allowed)
+        return;
+    is_allowed = true;
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_PS4_RUMBLE, "1");
+#endif
+}
+
+// Sends the joystick's motors what its rumble request needs now, if anything
+static void SendRumble(JoystickImpl &joy, int64_t now_ms)
+{
+    const bool is_focused = !EngineServices::Current().SwitchedAway;
+    const bool is_skipping = Game::Current().Play.FastForward != 0;
+    const std::optional<RumbleCommand> command = joy.Rumble.Update(now_ms, is_focused, is_skipping);
+    if (!command)
+        return;
+    const bool is_stop = (command->Low == 0) && (command->High == 0);
+    // A refused stop has nothing to stop. A refused start is asked again by the next update: SDL's raw input driver on
+    // Windows takes none before it has matched the pad to its XInput slot, which needs a button press
+    if ((SDL_JoystickRumble(joy.sdlJoystick, command->Low, command->High, command->DurationMs) != 0) && !is_stop &&
+        joy.Rumble.Refused())
+        Debug::Printf("Joystick %d refuses to rumble, asking again: %s", static_cast<int>(joy.sdlJoystickID),
+                      SDL_GetError());
+}
+
+void UpdateJoystickRumble()
+{
+    int64_t now_ms = -1; // read once, and only when a joystick has something to do: this runs on every frame
+    for (JoystickImpl &joy : _joysticks)
+    {
+        if (joy.Rumble.IsIdle())
+            continue;
+        if (now_ms < 0)
+            now_ms = RumbleNowMs();
+        SendRumble(joy, now_ms);
+    }
+}
+
+void SuspendJoystickRumbleClock()
+{
+    const int64_t now_ms = RumbleNowMs();
+    for (JoystickImpl &joy : _joysticks)
+        joy.Rumble.Suspend(now_ms);
+}
+
+void ResumeJoystickRumbleClock()
+{
+    const int64_t now_ms = RumbleNowMs();
+    for (JoystickImpl &joy : _joysticks)
+        joy.Rumble.Resume(now_ms);
+}
+
+void StopJoystickRumble()
+{
+    const int64_t now_ms = RumbleNowMs();
+    for (JoystickImpl &joy : _joysticks)
+    {
+        joy.Rumble.Stop();
+        SendRumble(joy, now_ms);
+    }
+}
 
 void add_joystick(int device_index)
 {
@@ -393,6 +595,38 @@ int Joystick_GetHatCount(ScriptJoystick *joy)
         return 0;
     auto const &joy_impl = _joysticks[joy->GetID()];
     return SDL_JoystickNumHats(joy_impl.sdlJoystick);
+}
+
+bool Joystick_HasRumble(ScriptJoystick *joy)
+{
+    if (joy->IsInvalid())
+        return false;
+    AllowBluetoothRumble();
+    return HasRumbleMotors(_joysticks[joy->GetID()].sdlJoystick);
+}
+
+void Joystick_Rumble(ScriptJoystick *joy, float low_frequency, float high_frequency, int duration_ms)
+{
+    if (joy->IsInvalid())
+        return;
+    AllowBluetoothRumble();
+    JoystickImpl &joy_impl = _joysticks[joy->GetID()];
+    const int64_t now_ms = RumbleNowMs();
+    if (HasRumbleMotors(joy_impl.sdlJoystick))
+        joy_impl.Rumble.Request(low_frequency, high_frequency, duration_ms, now_ms,
+                                Game::Current().Play.FastForward != 0);
+    else
+        joy_impl.Rumble.Stop();
+    SendRumble(joy_impl, now_ms);
+}
+
+void Joystick_StopRumble(ScriptJoystick *joy)
+{
+    if (joy->IsInvalid())
+        return;
+    JoystickImpl &joy_impl = _joysticks[joy->GetID()];
+    joy_impl.Rumble.Stop();
+    SendRumble(joy_impl, RumbleNowMs());
 }
 
 //=============================================================================

@@ -704,6 +704,7 @@ if(AGS_TESTS)
         test/character_turn_test.cpp
         test/game_entities_test.cpp
         test/gui_layout_test.cpp
+        test/joystick_rumble_test.cpp
         test/managed_pool_test.cpp
         test/overlay_test.cpp
         test/room_state_test.cpp

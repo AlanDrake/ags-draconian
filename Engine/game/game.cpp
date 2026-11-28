@@ -41,6 +41,7 @@
 #include "game/game_context.h"
 #include "game/game_def.h"
 #include "game/game_state.h"
+#include "game/input/joystick.h"
 #include "game/inventory_item_def.h"
 #include "game/lib/string.h"
 #include "game/render/draw.h"
@@ -1893,6 +1894,8 @@ void display_switch_out()
     ags_clear_input_state();
     // Always unlock mouse when switching out from the game
     Mouse::UnlockFromWindow();
+    // The motors stop at once: the game loop may not run again before the focus is back (a suspend)
+    UpdateJoystickRumble();
 }
 
 // Called when game loses input focus and must pause until focus is returned
@@ -1902,6 +1905,8 @@ void display_switch_out_suspend()
     Debug::Printf("Suspending the game on switch out");
     services.SwitchingAwayFromGame++;
     services.GameUpdateSuspend = true;
+    // a timed rumble waits for the game, as its audio does
+    SuspendJoystickRumbleClock();
     display_switch_out();
 
     services.Platform->PauseApplication();
@@ -1930,6 +1935,9 @@ void display_switch_in()
     if ((Game::Current().ScSystem.windowed == 0) || services.Config.MouseAutoLock)
         Mouse::TryLockToWindow();
     services.SwitchedAway = false;
+    // what is still in progress goes on; a clock stopped by a suspend first takes the time away
+    ResumeJoystickRumbleClock();
+    UpdateJoystickRumble();
 }
 
 // Called when game gets input focus and must resume after pause

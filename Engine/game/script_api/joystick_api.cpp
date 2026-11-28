@@ -34,7 +34,10 @@ void RegisterJoystickAPI()
                                    ScMethod<&Joystick_GetHat>("Joystick::GetHat^1"),
                                    ScMethod<&Joystick_GetAxisCount>("Joystick::get_AxisCount"),
                                    ScMethod<&Joystick_GetButtonCount>("Joystick::get_ButtonCount"),
-                                   ScMethod<&Joystick_GetHatCount>("Joystick::get_HatCount")};
+                                   ScMethod<&Joystick_GetHatCount>("Joystick::get_HatCount"),
+                                   ScMethod<&Joystick_HasRumble>("Joystick::get_HasRumble"),
+                                   ScMethod<&Joystick_Rumble>("Joystick::Rumble^3"),
+                                   ScMethod<&Joystick_StopRumble>("Joystick::StopRumble^0")};
 
     ccAddExternalFunctions(joystick_api);
 }

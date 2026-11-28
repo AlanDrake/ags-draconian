@@ -903,8 +903,11 @@ Joystick::GetGamepadAxis^2 method plugin
 Joystick::GetHat^1 method plugin
 Joystick::IsButtonDown^1 method plugin
 Joystick::IsGamepadButtonDown^1 method plugin
+Joystick::Rumble^3 method plugin
+Joystick::StopRumble^0 method plugin
 Joystick::get_AxisCount method plugin
 Joystick::get_ButtonCount method plugin
+Joystick::get_HasRumble method plugin
 Joystick::get_HatCount method plugin
 Joystick::get_IsAnyButtonDown method plugin
 Joystick::get_IsConnected method plugin

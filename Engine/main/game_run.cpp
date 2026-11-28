@@ -1701,4 +1701,9 @@ void update_polled_stuff()
 
     if (services.Debug.EditorDebuggingInitialized)
         check_for_messages_from_debugger();
+
+    // Here because every loop that runs frames calls this, the game's (UpdateGameOnce) and the modal ones (a text box,
+    // a fade, the built-in dialogs): a rumble without an end is renewed before SDL ends it, and the motors get what was
+    // kept for them once a cutscene skip ends
+    UpdateJoystickRumble();
 }
