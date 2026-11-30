@@ -917,7 +917,7 @@ void prepare_roomview_frame(Viewport *view)
     RoomCameraDrawData &draw_dat = CameraDrawData[view_index];
     // We use intermediate bitmap to render camera/viewport pair in software mode under these conditions:
     // * camera size and viewport size are different (this may be suboptimal to paint dirty rects stretched,
-    //   and also Allegro backend cannot stretch background of different colour depth).
+    //   and also Allegro backend cannot stretch background of different color depth).
     // * viewport is located outside of the virtual screen (even if partially): subbitmaps cannot contain
     //   regions outside of master bitmap, and we must not clamp surface size to virtual screen because
     //   plugins may want to also use viewport bitmap, therefore it should retain full size.
@@ -1735,7 +1735,7 @@ Bitmap *recycle_bitmap(Bitmap *bimp, int coldep, int wid, int hit, bool make_tra
 
     if (bimp != nullptr)
     {
-        // same colour depth, width and height -> reuse
+        // same color depth, width and height -> reuse
         if ((bimp->GetColorDepth() == coldep) && (bimp->GetWidth() == wid) && (bimp->GetHeight() == hit))
         {
             bimp->ResetClip();
@@ -1895,7 +1895,7 @@ static void apply_tint_or_light(Game &game, ObjTexture &actsp, int light_level, 
                                 int tint_green, int tint_blue, int tint_light, int coldept, Bitmap *blit_from)
 {
     const GameDef &game_def = game.Def();
-    // In a 256-colour game, we cannot do tinting or lightening
+    // In a 256-color game, we cannot do tinting or lightening
     // (but we can do darkening, if light_level < 0)
     if (game_def.BytesPerPixel == 1)
     {
@@ -1903,7 +1903,7 @@ static void apply_tint_or_light(Game &game, ObjTexture &actsp, int light_level, 
             return;
     }
 
-    // we can only do tint/light if the colour depths match
+    // we can only do tint/light if the color depths match
     if (game_def.GetColorDepth() == actsp.Bmp->GetColorDepth())
     {
         std::unique_ptr<Bitmap> oldwas;
@@ -1956,7 +1956,7 @@ static void apply_tint_or_light(Game &game, ObjTexture &actsp, int light_level, 
     }
     else if (blit_from)
     {
-        // sprite colour depth != game colour depth, so don't try and tint
+        // sprite color depth != game color depth, so don't try and tint
         // but we do need to do something, so copy the source
         Bitmap *active_spr = actsp.Bmp.get();
         active_spr->Blit(blit_from, 0, 0, 0, 0, active_spr->GetWidth(), active_spr->GetHeight());
@@ -2363,7 +2363,7 @@ void tint_image(Bitmap *ds, Bitmap *srcimg, int red, int grn, int blu, int light
 
     if (light_level >= 255)
     {
-        // fully colourised
+        // fully colorised
         ds->FillTransparent();
         ds->LitBlendBlt(srcimg, 0, 0, luminance);
     }
@@ -2374,7 +2374,7 @@ void tint_image(Bitmap *ds, Bitmap *srcimg, int red, int grn, int blu, int light
 
         // Copy the image to the new bitmap
         ds->Blit(srcimg, 0, 0, 0, 0, srcimg->GetWidth(), srcimg->GetHeight());
-        // Render the colourised image to a temporary bitmap,
+        // Render the colorised image to a temporary bitmap,
         // then transparently draw it over the original image
         Bitmap *finaltarget =
             BitmapHelper::CreateTransparentBitmap(srcimg->GetWidth(), srcimg->GetHeight(), srcimg->GetColorDepth());
@@ -2590,7 +2590,7 @@ static PBitmap draw_room_background(const Viewport *view)
     // For the sake of software renderer, if there is any kind of camera transform required
     // except screen offset, we tell it to draw on separate bitmap first with zero transformation.
     // There have been few reasons for this in the past, primary being that Allegro does not support
-    // StretchBlt between different colour depths, but that one may be not relevant now.
+    // StretchBlt between different color depths, but that one may be not relevant now.
     // See Also: comment inside ALSoftwareGraphicsDriver::RenderToBackBuffer().
     const int view_index = view->GetID();
     Bitmap *ds = EngineServices::Current().GfxDriver->GetMemoryBackBuffer();
@@ -2607,7 +2607,7 @@ static PBitmap draw_room_background(const Viewport *view)
         set_invalidrects_cameraoffs(view_index, camera->GetRect().Left, camera->GetRect().Top);
 
         // TODO: measure this call. An old note said it took up to 50% of the game CPU time at
-        // high resolutions and colour depths; that was never measured on the current code
+        // high resolutions and color depths; that was never measured on the current code
         update_room_invreg_and_reset(view_index, roomcam_surface, room.BgImages[room.BgFrame].get(), draw_to_camsurf);
     }
 

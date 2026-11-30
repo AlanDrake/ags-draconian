@@ -33,7 +33,7 @@ public:
 
     virtual int GetSamplerStateForStandardSprite();
     virtual void SetSamplerStateForStandardSprite(void *direct3ddevice9);
-    virtual bool NeedToColourEdgeLines();
+    virtual bool NeedToColorEdgeLines();
 
     static const GfxFilterInfo FilterInfo;
 };

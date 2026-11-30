@@ -72,9 +72,9 @@ extern void drawSprite(HDC hdc, int x,int y, int spriteNum, bool flipImage);
 extern void drawSpriteStretch(HDC hdc, int x,int y, int width, int height, int spriteNum, bool flipImage);
 extern void drawViewLoop (HDC hdc, ViewLoop^ loopToDraw, int x, int y, int size, List<int>^ cursel);
 extern SpriteImportResult AddNewSpriteFromBitmap(Bitmap^ bmp, int destColorDepth, int spriteImportMethod,
-    int transColour, bool remapColours, bool useRoomBackgroundColours, bool alphaChannel);
+    int transColor, bool remapColors, bool useRoomBackgroundColors, bool alphaChannel);
 extern SpriteImportResult SetNewSpriteFromBitmap(int slot, Bitmap^ bmp, int destColorDepth,
-    int spriteImportMethod, int transColour, bool remapColours, bool useRoomBackgroundColours, bool alphaChannel);
+    int spriteImportMethod, int transColor, bool remapColors, bool useRoomBackgroundColors, bool alphaChannel);
 extern Bitmap^ getSpriteAsBitmap(int spriteNum);
 extern Bitmap^ getSpriteAsBitmap32bit(int spriteNum, int width, int height);
 extern int crop_sprite_edges(const std::vector<int> &sprites, bool symmetric, Rect *crop_rect = nullptr);
@@ -294,7 +294,7 @@ namespace AGS
 		void NativeMethods::NewGameLoaded(Game ^game, CompileMessages ^errors)
 		{
             _gameTextConverter = gcnew TextConverter(game->TextEncoding);
-			PaletteColoursUpdated(game);
+			PaletteColorsUpdated(game);
             // Update asset library in case there were new asset directories created
             GameDirChanged(game->DirectoryPath);
             // Update native data from the loaded game
@@ -302,7 +302,7 @@ namespace AGS
 			UpdateNativeSpritesToGame(game, errors);
 		}
 
-		void NativeMethods::PaletteColoursUpdated(Game ^game)
+		void NativeMethods::PaletteColorsUpdated(Game ^game)
 		{
             ApplyPalette(game->Palette);
 		}
@@ -517,33 +517,33 @@ namespace AGS
             return 0; // FIXME: not working after moved to open room format
         }
 
-        Sprite^ NativeMethods::AddSpriteFromBitmap(Bitmap^ bmp, int destColorDepth, int spriteImportMethod, int transColour, bool remapColours, bool useRoomBackgroundColours, bool alphaChannel)
+        Sprite^ NativeMethods::AddSpriteFromBitmap(Bitmap^ bmp, int destColorDepth, int spriteImportMethod, int transColor, bool remapColors, bool useRoomBackgroundColors, bool alphaChannel)
         {
-            auto importRes = AddNewSpriteFromBitmap(bmp, destColorDepth, spriteImportMethod, transColour, remapColours, useRoomBackgroundColours, alphaChannel);
+            auto importRes = AddNewSpriteFromBitmap(bmp, destColorDepth, spriteImportMethod, transColor, remapColors, useRoomBackgroundColors, alphaChannel);
             if (importRes.Slot < 0)
                 return nullptr;
             int colDepth = GetSpriteColorDepth(importRes.Slot);
             Sprite^ newSprite = gcnew Sprite(importRes.Slot, bmp->Width, bmp->Height, colDepth, alphaChannel);
             int roomNumber = GetCurrentlyLoadedRoomNumber();
-            if ((colDepth == 8) && (useRoomBackgroundColours) && (roomNumber >= 0))
+            if ((colDepth == 8) && (useRoomBackgroundColors) && (roomNumber >= 0))
             {
-                newSprite->ColoursLockedToRoom = roomNumber;
+                newSprite->ColorsLockedToRoom = roomNumber;
             }
             return newSprite;
         }
 
-        void NativeMethods::ReplaceSpriteWithBitmap(Sprite ^spr, Bitmap^ bmp, int destColorDepth, int spriteImportMethod, int transColour, bool remapColours, bool useRoomBackgroundColours, bool alphaChannel)
+        void NativeMethods::ReplaceSpriteWithBitmap(Sprite ^spr, Bitmap^ bmp, int destColorDepth, int spriteImportMethod, int transColor, bool remapColors, bool useRoomBackgroundColors, bool alphaChannel)
         {
-            auto importRes = SetNewSpriteFromBitmap(spr->Number, bmp, destColorDepth, spriteImportMethod, transColour, remapColours, useRoomBackgroundColours, alphaChannel);
+            auto importRes = SetNewSpriteFromBitmap(spr->Number, bmp, destColorDepth, spriteImportMethod, transColor, remapColors, useRoomBackgroundColors, alphaChannel);
             spr->ColorDepth = GetSpriteColorDepth(spr->Number);
             spr->Width = bmp->Width;
             spr->Height = bmp->Height;
             spr->AlphaChannel = alphaChannel;
-            spr->ColoursLockedToRoom = System::Nullable<int>();
+            spr->ColorsLockedToRoom = System::Nullable<int>();
             int roomNumber = GetCurrentlyLoadedRoomNumber();
-            if ((spr->ColorDepth == 8) && (useRoomBackgroundColours) && (roomNumber >= 0))
+            if ((spr->ColorDepth == 8) && (useRoomBackgroundColors) && (roomNumber >= 0))
             {
-                spr->ColoursLockedToRoom = roomNumber;
+                spr->ColorsLockedToRoom = roomNumber;
             }
         }
 

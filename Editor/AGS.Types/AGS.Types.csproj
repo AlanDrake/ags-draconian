@@ -189,7 +189,7 @@
     <Compile Include="Enums\LipSyncType.cs" />
     <Compile Include="Enums\LogGroup.cs" />
     <Compile Include="Enums\LogLevel.cs" />
-    <Compile Include="Enums\PaletteColourType.cs" />
+    <Compile Include="Enums\PaletteColorType.cs" />
     <Compile Include="Enums\RoomAreaMaskType.cs" />
     <Compile Include="Enums\RoomTransitionStyle.cs" />
     <Compile Include="Enums\ScreenRotationMode.cs" />

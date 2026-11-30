@@ -51,14 +51,14 @@ int Button_GetGraphic(GUIButton *btn);
 // Button.MouseOverGraphic, NormalGraphic and PushedGraphic: sprite slots. A setter turns a negative slot into 0, logs
 // the change, stops the button's animation and registers the button for the slot's sprite-change notifications.
 // Setting NormalGraphic to a slot other than 0 also resizes the button to the sprite's size; 0 makes it a plain
-// coloured button.
+// colored button.
 int Button_GetMouseOverGraphic(GUIButton *btn);
 void Button_SetMouseOverGraphic(GUIButton *btn, int slot);
 int Button_GetNormalGraphic(GUIButton *btn);
 void Button_SetNormalGraphic(GUIButton *btn, int slot);
 int Button_GetPushedGraphic(GUIButton *btn);
 void Button_SetPushedGraphic(GUIButton *btn, int slot);
-// Button.TextColor: the colour of the button's text.
+// Button.TextColor: the color of the button's text.
 int Button_GetTextColor(GUIButton *btn);
 void Button_SetTextColor(GUIButton *btn, int color);
 

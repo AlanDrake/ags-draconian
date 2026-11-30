@@ -114,10 +114,10 @@ static void DrawingSurface_DrawImageImpl(ScriptDrawingSurface *surface, Bitmap *
     if (src->GetColorDepth() != ds->GetColorDepth())
     {
         if (sprite_id >= 0)
-            debug_script_warn("DrawImage: Sprite %d colour depth %d-bit not same as destination depth %d-bit",
+            debug_script_warn("DrawImage: Sprite %d color depth %d-bit not same as destination depth %d-bit",
                               sprite_id, src->GetColorDepth(), ds->GetColorDepth());
         else
-            debug_script_warn("DrawImage: Source image colour depth %d-bit not same as destination depth %d-bit",
+            debug_script_warn("DrawImage: Source image color depth %d-bit not same as destination depth %d-bit",
                               src->GetColorDepth(), ds->GetColorDepth());
     }
     if ((alpha < 0) || (alpha > 255))
@@ -233,14 +233,14 @@ void DrawingSurface_BlendSurface(ScriptDrawingSurface *target, ScriptDrawingSurf
                                  src_width, src_height, -1);
 }
 
-void DrawingSurface_SetDrawingColor(ScriptDrawingSurface *surface, int new_colour)
+void DrawingSurface_SetDrawingColor(ScriptDrawingSurface *surface, int new_color)
 {
-    // ScriptDrawingSurface::SetDrawingColor converts the colour for the surface's bitmap, so it needs one
+    // ScriptDrawingSurface::SetDrawingColor converts the color for the surface's bitmap, so it needs one
     if (!AssertBitmapSurface(surface->GetBitmapSurface(), "DrawingSurface.DrawingColor"))
     {
         return;
     }
-    surface->SetDrawingColor(new_colour);
+    surface->SetDrawingColor(new_color);
 }
 
 int DrawingSurface_GetDrawingColor(ScriptDrawingSurface *surface)
@@ -281,20 +281,20 @@ int DrawingSurface_GetColorDepth(ScriptDrawingSurface *surface)
     return ds ? ds->GetColorDepth() : 0;
 }
 
-void DrawingSurface_Clear(ScriptDrawingSurface *surface, int colour)
+void DrawingSurface_Clear(ScriptDrawingSurface *surface, int color)
 {
     // clear is always done in solid mode
     Bitmap *ds = AssertBitmapSurface(surface->StartDrawing(), "DrawingSurface.Clear");
     if (!ds)
         return;
     int allegro_color;
-    if (colour == SCR_COLOR_TRANSPARENT)
+    if (color == SCR_COLOR_TRANSPARENT)
     {
         allegro_color = ds->GetMaskColor();
     }
     else
     {
-        allegro_color = ds->GetCompatibleColor(colour);
+        allegro_color = ds->GetCompatibleColor(color);
     }
     ds->Fill(allegro_color);
     surface->FinishedDrawing();

@@ -172,7 +172,7 @@ namespace AGS.Types
             set { _gameId = value; }
         }
 
-        [Description("Colour depth of the room background, in bits per pixel")]
+        [Description("Color depth of the room background, in bits per pixel")]
         [Category("Visual")]
         [ReadOnly(true)]
         public int ColorDepth

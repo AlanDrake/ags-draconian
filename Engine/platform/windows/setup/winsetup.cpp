@@ -122,7 +122,7 @@ INT_PTR WinSetupDialog::OnInitDialog()
     _winCfg.LoadCommon(_cfgIn);
 
     // Native resolution test
-    if (_winCfg.GameResolution.IsNull() || _winCfg.GameColourDepth == 0)
+    if (_winCfg.GameResolution.IsNull() || _winCfg.GameColorDepth == 0)
         MessageBox(_hwnd,
                    "Essential information about the game is missing in the configuration file. Setup program may be "
                    "unable to deduce graphic modes properly.",

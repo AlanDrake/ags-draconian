@@ -57,7 +57,7 @@ namespace AGS.Types
             set { _onChange = value; }
         }
 
-        [Description("Colour of the slider's handle")]
+        [Description("Color of the slider's handle")]
         [Category("Appearance")]
         [Editor(typeof(ColorUIEditor), typeof(System.Drawing.Design.UITypeEditor))]
         [TypeConverter(typeof(CustomColorConverter))]
@@ -68,7 +68,7 @@ namespace AGS.Types
             set { _handleColor = value; }
         }
 
-        [Description("Colour of the border shadow used by slider")]
+        [Description("Color of the border shadow used by slider")]
         [Category("Appearance")]
         [Editor(typeof(ColorUIEditor), typeof(System.Drawing.Design.UITypeEditor))]
         [TypeConverter(typeof(CustomColorConverter))]

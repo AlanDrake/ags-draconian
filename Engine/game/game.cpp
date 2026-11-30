@@ -1084,7 +1084,7 @@ int Game_GetColorFromRGBA(int red, int green, int blue, int alpha)
     if ((red < 0) || (red > 255) || (green < 0) || (green > 255) || (blue < 0) || (blue > 255) || (alpha < 0) ||
         (alpha > 255))
     {
-        debug_script_warn("GetColorFromRGB: colour values must be 0-255");
+        debug_script_warn("GetColorFromRGB: color values must be 0-255");
         red = Math::Clamp(red, 0, 255);
         green = Math::Clamp(green, 0, 255);
         blue = Math::Clamp(blue, 0, 255);

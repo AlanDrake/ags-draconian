@@ -49,7 +49,7 @@ struct RoomBuildGame
     int DefaultRoomMaskResolution = 1;
     int ColorDepth = 32;      // in bits
     int TextCodePage = 65001; // the game text encoding
-    // The game palette: the backgrounds of 8-bit rooms take its game-wide colours
+    // The game palette: the backgrounds of 8-bit rooms take its game-wide colors
     std::vector<PaletteEntryData> Palette;
     // Cursor interaction events (the editor's InteractionSchema): cursor ID and event UID,
     // for every cursor that creates an event, in cursor order

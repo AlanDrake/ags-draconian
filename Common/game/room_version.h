@@ -23,7 +23,7 @@
 9:  intermediate v2 alpha releases
 10:  v2 alpha-7 release
 11:  final v2.00 release
-12:  v2.08, to add colour depth byte
+12:  v2.08, to add color depth byte
 13:  v2.14, add walkarea light levels
 14:  v2.4, fixed so it saves walkable area 15
 15:  v2.41, supports NewInteraction

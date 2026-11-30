@@ -550,7 +550,7 @@ public:
     {
         Game &game = Game::Current();
         if (game.Def().BytesPerPixel == 1)
-            quit("!Cannot use crossfade screen transition in 256-colour games");
+            quit("!Cannot use crossfade screen transition in 256-color games");
 
         _services.Screen.IsFadedOut = false; // force all game elements to draw
         _view = game.Viewports.GetMainViewport();
@@ -617,8 +617,8 @@ public:
         _view = game.Viewports.GetMainViewport();
         _sprTrans = game.Viewports.GetGlobalTransform(_services.GfxDriver->RequiresFullRedrawEachFrame());
         // An 8-bit frame of the room that ends is drawn in the palette of the room that comes:
-        // its pixels are remapped to the nearest colours there, so that both rooms show in
-        // colours of their own during the dissolve (index 0 stays the transparent one)
+        // its pixels are remapped to the nearest colors there, so that both rooms show in
+        // colors of their own during the dissolve (index 0 stays the transparent one)
         Bitmap *saved_frame = _services.Screen.SavedViewportBitmap.get();
         if (saved_frame && (saved_frame->GetColorDepth() == 8))
         {

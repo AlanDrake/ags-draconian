@@ -22,10 +22,10 @@ using AGSString = AGS::Common::String;
 using AGSStream = AGS::Common::Stream;
 
 extern AGSBitmap *CreateBlockFromBitmap(System::Drawing::Bitmap ^bmp, RGB *imgpal, int *srcPalLen,
-    bool fixColourDepth, bool importAlpha, bool keepTransparency, bool fixPalette, int *originalColDepth);
+    bool fixColorDepth, bool importAlpha, bool keepTransparency, bool fixPalette, int *originalColDepth);
 extern AGSBitmap *CreateNativeBitmap(System::Drawing::Bitmap ^bmp, int spriteImportMethod,
-    int transColour, bool remapColours,
-    bool useRoomBackgroundColours, bool alphaChannel, int *flags);
+    int transColor, bool remapColors,
+    bool useRoomBackgroundColors, bool alphaChannel, int *flags);
 
 namespace AGS
 {
@@ -63,16 +63,16 @@ void SpriteFileWriter::Begin(int store_flags, AGS::Types::SpriteCompression comp
 void SpriteFileWriter::WriteBitmap(System::Drawing::Bitmap ^image)
 {
     RGB imgPalBuf[256];
-    int importedColourDepth = 0;
-    std::unique_ptr<AGSBitmap> native_bmp(CreateBlockFromBitmap(image, imgPalBuf, nullptr, true, true /* FIXME */, true, true, &importedColourDepth));
+    int importedColorDepth = 0;
+    std::unique_ptr<AGSBitmap> native_bmp(CreateBlockFromBitmap(image, imgPalBuf, nullptr, true, true /* FIXME */, true, true, &importedColorDepth));
     _nativeWriter->WriteBitmap(native_bmp->GetBitmapData());
 }
 
 void SpriteFileWriter::WriteBitmap(System::Drawing::Bitmap ^image, AGS::Types::SpriteImportTransparency transparency,
-    int transColour, bool remapColours, bool useRoomBackgroundColours, bool alphaChannel)
+    int transColor, bool remapColors, bool useRoomBackgroundColors, bool alphaChannel)
 {
-    std::unique_ptr<AGSBitmap> native_bmp(CreateNativeBitmap(image, (int)transparency, transColour,
-        remapColours, useRoomBackgroundColours, alphaChannel, nullptr));
+    std::unique_ptr<AGSBitmap> native_bmp(CreateNativeBitmap(image, (int)transparency, transColor,
+        remapColors, useRoomBackgroundColors, alphaChannel, nullptr));
     _nativeWriter->WriteBitmap(native_bmp->GetBitmapData());
 }
 

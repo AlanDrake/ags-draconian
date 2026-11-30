@@ -33,20 +33,20 @@ namespace AGS.Editor
             this.groupImportOptions = new System.Windows.Forms.GroupBox();
             this.chkRoomBackground = new System.Windows.Forms.CheckBox();
             this.chkRemapCols = new System.Windows.Forms.CheckBox();
-            this.groupTransColour = new System.Windows.Forms.GroupBox();
+            this.groupTransColor = new System.Windows.Forms.GroupBox();
             this.udTransColorIndex = new System.Windows.Forms.NumericUpDown();
             this.panelBottomRight = new System.Windows.Forms.Panel();
             this.panelTopRight = new System.Windows.Forms.Panel();
             this.panelBottomLeft = new System.Windows.Forms.Panel();
             this.panelIndex0 = new System.Windows.Forms.Panel();
             this.panelTopLeft = new System.Windows.Forms.Panel();
-            this.radTransColourNone = new System.Windows.Forms.RadioButton();
-            this.radTransColourLeaveAsIs = new System.Windows.Forms.RadioButton();
-            this.radTransColourBottomRightPixel = new System.Windows.Forms.RadioButton();
-            this.radTransColourTopRightPixel = new System.Windows.Forms.RadioButton();
-            this.radTransColourBottomLeftPixel = new System.Windows.Forms.RadioButton();
-            this.radTransColourTopLeftPixel = new System.Windows.Forms.RadioButton();
-            this.radTransColourIndex = new System.Windows.Forms.RadioButton();
+            this.radTransColorNone = new System.Windows.Forms.RadioButton();
+            this.radTransColorLeaveAsIs = new System.Windows.Forms.RadioButton();
+            this.radTransColorBottomRightPixel = new System.Windows.Forms.RadioButton();
+            this.radTransColorTopRightPixel = new System.Windows.Forms.RadioButton();
+            this.radTransColorBottomLeftPixel = new System.Windows.Forms.RadioButton();
+            this.radTransColorTopLeftPixel = new System.Windows.Forms.RadioButton();
+            this.radTransColorIndex = new System.Windows.Forms.RadioButton();
             this.btnClose = new System.Windows.Forms.Button();
             this.btnImport = new System.Windows.Forms.Button();
             this.chkTiled = new System.Windows.Forms.CheckBox();
@@ -74,7 +74,7 @@ namespace AGS.Editor
             this.btnImportAll = new System.Windows.Forms.Button();
             this.cmbImportColorDepth = new System.Windows.Forms.ComboBox();
             this.groupImportOptions.SuspendLayout();
-            this.groupTransColour.SuspendLayout();
+            this.groupTransColor.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.udTransColorIndex)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.zoomSlider)).BeginInit();
             this.groupSelection.SuspendLayout();
@@ -121,27 +121,27 @@ namespace AGS.Editor
             this.chkRemapCols.Text = "Remap palette (8-bit image only)";
             this.chkRemapCols.UseVisualStyleBackColor = true;
             // 
-            // groupTransColour
+            // groupTransColor
             // 
-            this.groupTransColour.Controls.Add(this.udTransColorIndex);
-            this.groupTransColour.Controls.Add(this.panelBottomRight);
-            this.groupTransColour.Controls.Add(this.panelTopRight);
-            this.groupTransColour.Controls.Add(this.panelBottomLeft);
-            this.groupTransColour.Controls.Add(this.panelIndex0);
-            this.groupTransColour.Controls.Add(this.panelTopLeft);
-            this.groupTransColour.Controls.Add(this.radTransColourNone);
-            this.groupTransColour.Controls.Add(this.radTransColourLeaveAsIs);
-            this.groupTransColour.Controls.Add(this.radTransColourBottomRightPixel);
-            this.groupTransColour.Controls.Add(this.radTransColourTopRightPixel);
-            this.groupTransColour.Controls.Add(this.radTransColourBottomLeftPixel);
-            this.groupTransColour.Controls.Add(this.radTransColourTopLeftPixel);
-            this.groupTransColour.Controls.Add(this.radTransColourIndex);
-            this.groupTransColour.Location = new System.Drawing.Point(12, 108);
-            this.groupTransColour.Name = "groupTransColour";
-            this.groupTransColour.Size = new System.Drawing.Size(224, 192);
-            this.groupTransColour.TabIndex = 6;
-            this.groupTransColour.TabStop = false;
-            this.groupTransColour.Text = "Transparent colour";
+            this.groupTransColor.Controls.Add(this.udTransColorIndex);
+            this.groupTransColor.Controls.Add(this.panelBottomRight);
+            this.groupTransColor.Controls.Add(this.panelTopRight);
+            this.groupTransColor.Controls.Add(this.panelBottomLeft);
+            this.groupTransColor.Controls.Add(this.panelIndex0);
+            this.groupTransColor.Controls.Add(this.panelTopLeft);
+            this.groupTransColor.Controls.Add(this.radTransColorNone);
+            this.groupTransColor.Controls.Add(this.radTransColorLeaveAsIs);
+            this.groupTransColor.Controls.Add(this.radTransColorBottomRightPixel);
+            this.groupTransColor.Controls.Add(this.radTransColorTopRightPixel);
+            this.groupTransColor.Controls.Add(this.radTransColorBottomLeftPixel);
+            this.groupTransColor.Controls.Add(this.radTransColorTopLeftPixel);
+            this.groupTransColor.Controls.Add(this.radTransColorIndex);
+            this.groupTransColor.Location = new System.Drawing.Point(12, 108);
+            this.groupTransColor.Name = "groupTransColor";
+            this.groupTransColor.Size = new System.Drawing.Size(224, 192);
+            this.groupTransColor.TabIndex = 6;
+            this.groupTransColor.TabStop = false;
+            this.groupTransColor.Text = "Transparent color";
             // 
             // udTransColorIndex
             // 
@@ -196,77 +196,77 @@ namespace AGS.Editor
             this.panelTopLeft.Size = new System.Drawing.Size(62, 17);
             this.panelTopLeft.TabIndex = 9;
             // 
-            // radTransColourNone
+            // radTransColorNone
             // 
-            this.radTransColourNone.AutoSize = true;
-            this.radTransColourNone.Location = new System.Drawing.Point(6, 43);
-            this.radTransColourNone.Name = "radTransColourNone";
-            this.radTransColourNone.Size = new System.Drawing.Size(105, 17);
-            this.radTransColourNone.TabIndex = 7;
-            this.radTransColourNone.Text = "No transparency";
-            this.radTransColourNone.UseVisualStyleBackColor = true;
+            this.radTransColorNone.AutoSize = true;
+            this.radTransColorNone.Location = new System.Drawing.Point(6, 43);
+            this.radTransColorNone.Name = "radTransColorNone";
+            this.radTransColorNone.Size = new System.Drawing.Size(105, 17);
+            this.radTransColorNone.TabIndex = 7;
+            this.radTransColorNone.Text = "No transparency";
+            this.radTransColorNone.UseVisualStyleBackColor = true;
             // 
-            // radTransColourLeaveAsIs
+            // radTransColorLeaveAsIs
             // 
-            this.radTransColourLeaveAsIs.AutoSize = true;
-            this.radTransColourLeaveAsIs.Checked = true;
-            this.radTransColourLeaveAsIs.Location = new System.Drawing.Point(6, 20);
-            this.radTransColourLeaveAsIs.Name = "radTransColourLeaveAsIs";
-            this.radTransColourLeaveAsIs.Size = new System.Drawing.Size(79, 17);
-            this.radTransColourLeaveAsIs.TabIndex = 6;
-            this.radTransColourLeaveAsIs.TabStop = true;
-            this.radTransColourLeaveAsIs.Text = "Leave as-is";
-            this.radTransColourLeaveAsIs.UseVisualStyleBackColor = true;
+            this.radTransColorLeaveAsIs.AutoSize = true;
+            this.radTransColorLeaveAsIs.Checked = true;
+            this.radTransColorLeaveAsIs.Location = new System.Drawing.Point(6, 20);
+            this.radTransColorLeaveAsIs.Name = "radTransColorLeaveAsIs";
+            this.radTransColorLeaveAsIs.Size = new System.Drawing.Size(79, 17);
+            this.radTransColorLeaveAsIs.TabIndex = 6;
+            this.radTransColorLeaveAsIs.TabStop = true;
+            this.radTransColorLeaveAsIs.Text = "Leave as-is";
+            this.radTransColorLeaveAsIs.UseVisualStyleBackColor = true;
             // 
-            // radTransColourBottomRightPixel
+            // radTransColorBottomRightPixel
             // 
-            this.radTransColourBottomRightPixel.AutoSize = true;
-            this.radTransColourBottomRightPixel.Location = new System.Drawing.Point(5, 158);
-            this.radTransColourBottomRightPixel.Name = "radTransColourBottomRightPixel";
-            this.radTransColourBottomRightPixel.Size = new System.Drawing.Size(110, 17);
-            this.radTransColourBottomRightPixel.TabIndex = 12;
-            this.radTransColourBottomRightPixel.Text = "Bottom-right pixel";
-            this.radTransColourBottomRightPixel.UseVisualStyleBackColor = true;
+            this.radTransColorBottomRightPixel.AutoSize = true;
+            this.radTransColorBottomRightPixel.Location = new System.Drawing.Point(5, 158);
+            this.radTransColorBottomRightPixel.Name = "radTransColorBottomRightPixel";
+            this.radTransColorBottomRightPixel.Size = new System.Drawing.Size(110, 17);
+            this.radTransColorBottomRightPixel.TabIndex = 12;
+            this.radTransColorBottomRightPixel.Text = "Bottom-right pixel";
+            this.radTransColorBottomRightPixel.UseVisualStyleBackColor = true;
             // 
-            // radTransColourTopRightPixel
+            // radTransColorTopRightPixel
             // 
-            this.radTransColourTopRightPixel.AutoSize = true;
-            this.radTransColourTopRightPixel.Location = new System.Drawing.Point(5, 135);
-            this.radTransColourTopRightPixel.Name = "radTransColourTopRightPixel";
-            this.radTransColourTopRightPixel.Size = new System.Drawing.Size(94, 17);
-            this.radTransColourTopRightPixel.TabIndex = 11;
-            this.radTransColourTopRightPixel.Text = "Top-right pixel";
-            this.radTransColourTopRightPixel.UseVisualStyleBackColor = true;
+            this.radTransColorTopRightPixel.AutoSize = true;
+            this.radTransColorTopRightPixel.Location = new System.Drawing.Point(5, 135);
+            this.radTransColorTopRightPixel.Name = "radTransColorTopRightPixel";
+            this.radTransColorTopRightPixel.Size = new System.Drawing.Size(94, 17);
+            this.radTransColorTopRightPixel.TabIndex = 11;
+            this.radTransColorTopRightPixel.Text = "Top-right pixel";
+            this.radTransColorTopRightPixel.UseVisualStyleBackColor = true;
             // 
-            // radTransColourBottomLeftPixel
+            // radTransColorBottomLeftPixel
             // 
-            this.radTransColourBottomLeftPixel.AutoSize = true;
-            this.radTransColourBottomLeftPixel.Location = new System.Drawing.Point(5, 112);
-            this.radTransColourBottomLeftPixel.Name = "radTransColourBottomLeftPixel";
-            this.radTransColourBottomLeftPixel.Size = new System.Drawing.Size(104, 17);
-            this.radTransColourBottomLeftPixel.TabIndex = 10;
-            this.radTransColourBottomLeftPixel.Text = "Bottom-left pixel";
-            this.radTransColourBottomLeftPixel.UseVisualStyleBackColor = true;
+            this.radTransColorBottomLeftPixel.AutoSize = true;
+            this.radTransColorBottomLeftPixel.Location = new System.Drawing.Point(5, 112);
+            this.radTransColorBottomLeftPixel.Name = "radTransColorBottomLeftPixel";
+            this.radTransColorBottomLeftPixel.Size = new System.Drawing.Size(104, 17);
+            this.radTransColorBottomLeftPixel.TabIndex = 10;
+            this.radTransColorBottomLeftPixel.Text = "Bottom-left pixel";
+            this.radTransColorBottomLeftPixel.UseVisualStyleBackColor = true;
             // 
-            // radTransColourTopLeftPixel
+            // radTransColorTopLeftPixel
             // 
-            this.radTransColourTopLeftPixel.AutoSize = true;
-            this.radTransColourTopLeftPixel.Location = new System.Drawing.Point(5, 89);
-            this.radTransColourTopLeftPixel.Name = "radTransColourTopLeftPixel";
-            this.radTransColourTopLeftPixel.Size = new System.Drawing.Size(88, 17);
-            this.radTransColourTopLeftPixel.TabIndex = 9;
-            this.radTransColourTopLeftPixel.Text = "Top-left pixel";
-            this.radTransColourTopLeftPixel.UseVisualStyleBackColor = true;
+            this.radTransColorTopLeftPixel.AutoSize = true;
+            this.radTransColorTopLeftPixel.Location = new System.Drawing.Point(5, 89);
+            this.radTransColorTopLeftPixel.Name = "radTransColorTopLeftPixel";
+            this.radTransColorTopLeftPixel.Size = new System.Drawing.Size(88, 17);
+            this.radTransColorTopLeftPixel.TabIndex = 9;
+            this.radTransColorTopLeftPixel.Text = "Top-left pixel";
+            this.radTransColorTopLeftPixel.UseVisualStyleBackColor = true;
             // 
-            // radTransColourIndex
+            // radTransColorIndex
             // 
-            this.radTransColourIndex.AutoSize = true;
-            this.radTransColourIndex.Location = new System.Drawing.Point(5, 66);
-            this.radTransColourIndex.Name = "radTransColourIndex";
-            this.radTransColourIndex.Size = new System.Drawing.Size(92, 17);
-            this.radTransColourIndex.TabIndex = 8;
-            this.radTransColourIndex.Text = "Palette index:";
-            this.radTransColourIndex.UseVisualStyleBackColor = true;
+            this.radTransColorIndex.AutoSize = true;
+            this.radTransColorIndex.Location = new System.Drawing.Point(5, 66);
+            this.radTransColorIndex.Name = "radTransColorIndex";
+            this.radTransColorIndex.Size = new System.Drawing.Size(92, 17);
+            this.radTransColorIndex.TabIndex = 8;
+            this.radTransColorIndex.Text = "Palette index:";
+            this.radTransColorIndex.UseVisualStyleBackColor = true;
             // 
             // btnClose
             // 
@@ -606,7 +606,7 @@ namespace AGS.Editor
             this.Controls.Add(this.btnImportAll);
             this.Controls.Add(this.groupSelection);
             this.Controls.Add(this.btnImport);
-            this.Controls.Add(this.groupTransColour);
+            this.Controls.Add(this.groupTransColor);
             this.Controls.Add(this.lblImageDescription);
             this.Controls.Add(this.btnClose);
             this.Controls.Add(this.cmbFilenames);
@@ -623,8 +623,8 @@ namespace AGS.Editor
             this.Load += new System.EventHandler(this.SpriteImportWindow_Load);
             this.groupImportOptions.ResumeLayout(false);
             this.groupImportOptions.PerformLayout();
-            this.groupTransColour.ResumeLayout(false);
-            this.groupTransColour.PerformLayout();
+            this.groupTransColor.ResumeLayout(false);
+            this.groupTransColor.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)(this.udTransColorIndex)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.zoomSlider)).EndInit();
             this.groupSelection.ResumeLayout(false);
@@ -654,14 +654,14 @@ namespace AGS.Editor
         private System.Windows.Forms.Button btnImport;
         private System.Windows.Forms.Button btnClose;
         private System.Windows.Forms.ComboBox cmbFilenames;
-        private System.Windows.Forms.GroupBox groupTransColour;
-        private System.Windows.Forms.RadioButton radTransColourNone;
-        private System.Windows.Forms.RadioButton radTransColourLeaveAsIs;
-        private System.Windows.Forms.RadioButton radTransColourBottomRightPixel;
-        private System.Windows.Forms.RadioButton radTransColourTopRightPixel;
-        private System.Windows.Forms.RadioButton radTransColourBottomLeftPixel;
-        private System.Windows.Forms.RadioButton radTransColourTopLeftPixel;
-        private System.Windows.Forms.RadioButton radTransColourIndex;
+        private System.Windows.Forms.GroupBox groupTransColor;
+        private System.Windows.Forms.RadioButton radTransColorNone;
+        private System.Windows.Forms.RadioButton radTransColorLeaveAsIs;
+        private System.Windows.Forms.RadioButton radTransColorBottomRightPixel;
+        private System.Windows.Forms.RadioButton radTransColorTopRightPixel;
+        private System.Windows.Forms.RadioButton radTransColorBottomLeftPixel;
+        private System.Windows.Forms.RadioButton radTransColorTopLeftPixel;
+        private System.Windows.Forms.RadioButton radTransColorIndex;
         private System.Windows.Forms.Panel panelBottomRight;
         private System.Windows.Forms.Panel panelBottomLeft;
         private System.Windows.Forms.Panel panelIndex0;

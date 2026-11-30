@@ -22,7 +22,7 @@ extern "C"
 }
 
 
-// Take hue and saturation of blend colour, luminance of image
+// Take hue and saturation of blend color, luminance of image
 uint32_t _myblender_color32_light(uint32_t x, uint32_t y, uint32_t n)
 {
     float xh, xs, xv;
@@ -42,7 +42,7 @@ uint32_t _myblender_color32_light(uint32_t x, uint32_t y, uint32_t n)
     return makeacol32(r, g, b, geta32(y));
 }
 
-// Take hue and saturation of blend colour, luminance of image
+// Take hue and saturation of blend color, luminance of image
 uint32_t _myblender_color32(uint32_t x, uint32_t y, uint32_t /*n*/)
 {
     float xh, xs, xv;

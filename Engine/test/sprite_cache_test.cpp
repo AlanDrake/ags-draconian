@@ -57,7 +57,7 @@ color_t SpriteColor(int index)
 // Fixture for the engine's sprite cache. The engine state it touches, all reset in TearDown:
 // - EngineServices::Sprites: given the game's sprite table and the engine's callbacks (init_sprite_cache; they stay
 //   attached, as in the engine), opens a sprite file made in memory, with sprites 0..9, each filled with its own
-//   colour; the cache limit is changed by the tests
+//   color; the cache limit is changed by the tests
 // - game.SpriteInfos: filled from the sprite file
 // - game.BytesPerPixel: 32-bit, so the engine's sprite initialization keeps the sprites as they are
 // - EngineServices::GfxDriver: a software driver, not initialized: sprite initialization only asks it for the

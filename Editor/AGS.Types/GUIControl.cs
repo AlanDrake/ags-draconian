@@ -281,7 +281,7 @@ namespace AGS.Types
             set { Opacity = TypesHelper.Trans100ToAlpha255(value); }
         }
 
-        [Description("Alpha opacity of the Control, from 0 (invisible) to 255 (solid). Does not work with 8-bit colour games.")]
+        [Description("Alpha opacity of the Control, from 0 (invisible) to 255 (solid). Does not work with 8-bit color games.")]
         [Category("Appearance")]
         public int Opacity
         {

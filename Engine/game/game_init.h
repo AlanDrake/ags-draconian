@@ -68,7 +68,7 @@ HGameInitError InitGameState(const Common::LoadedGameEntities &ents, GameDataVer
 // (CurrentGameScope). Nothing of the process is written: the script system's symbols, the fonts, the draw caches, the
 // GUI module, the audio, the plugins are the engine's (InitGameState). Reads the definition, the configuration, the
 // sprite cache, the translation in use, and two values outside the game that are the same for every game of one
-// definition: the height of font 0 and GUI::Context's colour depth.
+// definition: the height of font 0 and GUI::Context's color depth.
 Common::HError StartGame(Game &game, const EngineConfig &config, bool debug_mode);
 // Makes the game that a restart started from its definition (StartGame) and made the running one (ExchangeContents)
 // ready to play, as the engine's first start makes its game: the randomizer seeded, the scripts linked again (the
@@ -107,10 +107,10 @@ void StartFromDefinitions(Game &game);
 // follows what it holds: FillInventoryLists), and three of the members' initializers again (the tests start a Game
 // again in the same object after unload_game, which does not reset them). Writes nothing but the game. Reads the
 // game, its definition, the configuration, and two values outside them: the height of font 0 (the font module: the
-// game's fonts must be loaded) and the GUI's colour depth (GUI::GetStandardColor: InitGameState sets it from the
+// game's fonts must be loaded) and the GUI's color depth (GUI::GetStandardColor: InitGameState sets it from the
 // definition before). InitGameState calls it once the fonts are loaded.
 void StartGameValues(Game &game, const EngineConfig &config, bool debug_mode);
-// Gives the game the palette it starts with: the definition's colours, but those of the rooms' backgrounds
+// Gives the game the palette it starts with: the definition's colors, but those of the rooms' backgrounds
 // (PAL_BACKGROUND), which a room gives when it is loaded. The engine's start calls it in engine_init_game_settings, after
 // the preload image (an 8-bit game's is drawn with this palette, which is still black then).
 void SetStartingPalette(Game &game);

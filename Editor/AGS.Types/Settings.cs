@@ -16,7 +16,7 @@ namespace AGS.Types
         // TODO: reimplement the handling of property value changes in the Editor assembly
         // so that relying on property labels is no longer necessary!
         public const string PROPERTY_GAME_NAME = "Game title";
-        public const string PROPERTY_COLOUR_DEPTH = "Colour depth";
+        public const string PROPERTY_COLOR_DEPTH = "Color depth";
         public const string PROPERTY_RESOLUTION = "Resolution";
         public const string PROPERTY_TEXT_FORMAT = "Text format";
         public const string PROPERTY_TEXT_LANGUAGE = "Text language";
@@ -225,8 +225,8 @@ namespace AGS.Types
 			set { _guid = new Guid(value); }
 		}
 
-        [DisplayName(PROPERTY_COLOUR_DEPTH)]
-        [Description("The colour depth of the game (higher gives better colour quality, but slower performance)")]
+        [DisplayName(PROPERTY_COLOR_DEPTH)]
+        [Description("The color depth of the game (higher gives better color quality, but slower performance)")]
         [Category("(Basic properties)")]
         [DefaultValue(GameColorDepth.TrueColor)]
         [TypeConverter(typeof(EnumTypeConverter))]
@@ -546,8 +546,8 @@ namespace AGS.Types
             set { _inventoryHotspotMarker.Image = value; }
         }
 
-        [DisplayName("Inventory item cursor hotspot marker dot colour")]
-        [Description("The colour of the central dot of the crosshair")]
+        [DisplayName("Inventory item cursor hotspot marker dot color")]
+        [Description("The color of the central dot of the crosshair")]
         [Category("Inventory")]
         [DefaultValue(0)]
         [Editor(typeof(ColorUIEditor), typeof(System.Drawing.Design.UITypeEditor))]
@@ -559,8 +559,8 @@ namespace AGS.Types
             set { _inventoryHotspotMarker.DotColor = value; }
         }
 
-        [DisplayName("Inventory item cursor hotspot marker crosshair colour")]
-        [Description("The colour of the crosshair bars")]
+        [DisplayName("Inventory item cursor hotspot marker crosshair color")]
+        [Description("The color of the crosshair bars")]
         [Category("Inventory")]
         [DefaultValue(0)]
         [Editor(typeof(ColorUIEditor), typeof(System.Drawing.Design.UITypeEditor))]

@@ -358,8 +358,8 @@ public:
     // values are Def().Options (what the engine reads before StartFromDefinitions, at startup, is there).
     int Options[GameDef::MAX_OPTIONS] = {0};
     // The values of the game that the script changes, which a save holds: the player character's id, the sprite
-    // of the dialog options' bullet (0 for none), the inventory cursor's hotspot marker (its sprite, dot colour
-    // and cross colour), and the lip-sync frame of the letters that no frame lists
+    // of the dialog options' bullet (0 for none), the inventory cursor's hotspot marker (its sprite, dot color
+    // and cross color), and the lip-sync frame of the letters that no frame lists
     int PlayerCharacterID = -1;
     int DialogBulletSprite = 0;
     int InventoryCursorHotspotSprite = 0;
@@ -436,7 +436,7 @@ public:
     // The scripts' global data of a game that is not the running one (game/script.h); the running game's is in its
     // script instances (Scripts). ExchangeContents moves it between the two.
     ScriptDataImage &ScriptData;
-    // The values behind the script's System properties (screen size, colour depth, OS...)
+    // The values behind the script's System properties (screen size, color depth, OS...)
     ScriptSystem ScSystem;
     // Managed handles of the game entities' script objects
     ScriptHandles Handles;

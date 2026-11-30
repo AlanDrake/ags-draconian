@@ -327,7 +327,7 @@ TEST(AgfElements, TablesReadEverythingTheEditorWrites)
 // not open a file, so they do not depend on the project format version.
 //
 // Notes on the XML used here:
-// - Colours are written in decimal, not as the 0xAARRGGBB of the Editor.
+// - Colors are written in decimal, not as the 0xAARRGGBB of the Editor.
 // - Opacity is 0-255 (the Editor of this fork writes <Opacity> and not <Transparency>).
 //-----------------------------------------------------------------------------
 
@@ -1742,10 +1742,10 @@ TEST_F(AGFReaderBlocks, GamePalette)
     pal.resize(4);
     AGF::ReadGamePalette(pal, game);
 
-    // The entry out of the 256 colours is ignored
+    // The entry out of the 256 colors is ignored
     ASSERT_EQ(4u, pal.size());
-    EXPECT_EQ(DataUtil::kPaletteColourType_Gamewide, pal[0].ColourType);
-    EXPECT_EQ(DataUtil::kPaletteColourType_Background, pal[2].ColourType);
+    EXPECT_EQ(DataUtil::kPaletteColorType_Gamewide, pal[0].ColorType);
+    EXPECT_EQ(DataUtil::kPaletteColorType_Background, pal[2].ColorType);
     EXPECT_EQ(168, pal[2].Red);
     EXPECT_EQ(84, pal[2].Green);
     EXPECT_EQ(42, pal[2].Blue);
@@ -1822,7 +1822,7 @@ TEST_F(AGFReaderBlocks, Sprites)
     EXPECT_EQ(24, town->ColorDepth);
     EXPECT_FALSE(town->AlphaChannel);
     EXPECT_STREQ("Sprites/Backgrounds/town.png", town->SourceFile.GetCStr());
-    EXPECT_EQ(DataUtil::kSpriteImport_LeaveAsIs, town->TransparentColour);
+    EXPECT_EQ(DataUtil::kSpriteImport_LeaveAsIs, town->TransparentColor);
 
     EXPECT_EQ(16, hero->Width);
     EXPECT_EQ(24, hero->Height);
@@ -1837,12 +1837,12 @@ TEST_F(AGFReaderBlocks, Sprites)
     EXPECT_EQ(3, hero->ImportFrame);
     EXPECT_TRUE(hero->RemapToGamePalette);
     EXPECT_TRUE(hero->RemapToRoomPalette);
-    EXPECT_EQ(DataUtil::kSpriteImport_TopLeft, hero->TransparentColour);
-    EXPECT_EQ(5, hero->TransparentColourIndex);
+    EXPECT_EQ(DataUtil::kSpriteImport_TopLeft, hero->TransparentColor);
+    EXPECT_EQ(5, hero->TransparentColorIndex);
 
     // A sprite without a source has the defaults
     EXPECT_STREQ("", bare->SourceFile.GetCStr());
-    EXPECT_EQ(DataUtil::kSpriteImport_LeaveAsIs, bare->TransparentColour);
+    EXPECT_EQ(DataUtil::kSpriteImport_LeaveAsIs, bare->TransparentColor);
 }
 
 TEST_F(AGFReaderBlocks, Plugins)

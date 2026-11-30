@@ -141,7 +141,7 @@ void FixupSaveDirectory(GameDef &game);
 // * encoded 32-bit A8R8G8B8 in 32-bit game.
 // is_bg parameter lets differentiate the meaning of certain special numeric values
 // between "background" and "foreground" color, depending on a context.
-int RemapFromLegacyColourNumber(const GameDef &game, int color, bool is_bg = false);
+int RemapFromLegacyColorNumber(const GameDef &game, int color, bool is_bg = false);
 
 } // namespace Common
 } // namespace AGS

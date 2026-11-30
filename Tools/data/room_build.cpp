@@ -105,8 +105,8 @@ String MakeRoomBuildGameKey(const RoomBuildGame &game)
     AppendKey(key, static_cast<int>(palette.size()));
     for (const auto &entry : palette)
     {
-        const auto &[colour_type, red, green, blue] = entry;
-        AppendKey(key, static_cast<int>(colour_type));
+        const auto &[color_type, red, green, blue] = entry;
+        AppendKey(key, static_cast<int>(color_type));
         AppendKey(key, red);
         AppendKey(key, green);
         AppendKey(key, blue);
@@ -480,13 +480,13 @@ static HError LoadMask(const String &room_dir, const char *name, int max_areas, 
         }
     }
     if (invalid)
-        warnings.push_back(String::FromFormat("%s uses colours beyond the first %d palette entries; those pixels "
+        warnings.push_back(String::FromFormat("%s uses colors beyond the first %d palette entries; those pixels "
                                               "were cleared to no area",
                                               filename.GetCStr(), max_areas));
     return HError::None();
 }
 
-// The number of colours in a PNG file's palette; 0 if it has none or is not a PNG file
+// The number of colors in a PNG file's palette; 0 if it has none or is not a PNG file
 static size_t ReadPngPaletteLength(const String &filename)
 {
     static const uint8_t png_signature[8] = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
@@ -520,16 +520,16 @@ static size_t ReadPngPaletteLength(const String &filename)
     }
 }
 
-// Gives the background of an 8-bit room the game-wide colours of the game palette, as the editor
+// Gives the background of an 8-bit room the game-wide colors of the game palette, as the editor
 // does when it loads one (RoomsComponent.LoadBackground, PaletteUtilities.RemapBackground with the
-// exact palette); the other slots keep the image's colours. Only the slots the image's palette has
+// exact palette); the other slots keep the image's colors. Only the slots the image's palette has
 // are set: the ones past it stay black.
-static void SetGamewideColours(Palette &pal, size_t pal_length, const std::vector<PaletteEntryData> &game_pal)
+static void SetGamewideColors(Palette &pal, size_t pal_length, const std::vector<PaletteEntryData> &game_pal)
 {
     const size_t count = std::min({pal_length, game_pal.size(), pal.size()});
     for (size_t i = 0; i < count; ++i)
     {
-        if (game_pal[i].ColourType == kPaletteColourType_Gamewide)
+        if (game_pal[i].ColorType == kPaletteColorType_Gamewide)
         {
             pal[i].r = static_cast<uint8_t>(game_pal[i].Red);
             pal[i].g = static_cast<uint8_t>(game_pal[i].Green);
@@ -556,7 +556,7 @@ HError LoadRoomImages(const String &room_dir, const RoomXml &room, const RoomBui
             return err;
         if (room.ColorDepth == 8 && PixelFormatIndexed(image.GetFormat()))
         {
-            SetGamewideColours(pal, ReadPngPaletteLength(filename), game.Palette);
+            SetGamewideColors(pal, ReadPngPaletteLength(filename), game.Palette);
         }
         RoomBgFrame frame;
         err = ConvertRoomBackgroundForGame(image, &pal, frame.GraphicBuf, converted_pal, game.ColorDepth);
@@ -575,7 +575,7 @@ HError LoadRoomImages(const String &room_dir, const RoomXml &room, const RoomBui
 
     data.BgFrameCount = static_cast<uint32_t>(backgrounds.size());
     data.BgFrames = std::move(backgrounds);
-    // the room's colour depth and palette are the first background's
+    // the room's color depth and palette are the first background's
     data.BackgroundBPP = data.BgFrames[0].GraphicBuf.GetBytesPerPixel();
     std::copy(std::begin(data.BgFrames[0].Palette), std::end(data.BgFrames[0].Palette), std::begin(data.Palette));
 

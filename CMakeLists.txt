@@ -72,9 +72,9 @@ if(AGS_USE_LOCAL_SDL2)
     message(WARNING "Your local SDL2 may require SDL2.dll or other dynamic library to be installed.")
 endif()
 
-# Tools like ninja don't have a pseudo-terminal so compilers assume no coloured output
-option (AGS_FORCE_COLOURED_OUTPUT "Always produce ANSI-coloured output (GNU/Clang only)." OFF)
-if (${AGS_FORCE_COLOURED_OUTPUT})
+# Tools like ninja don't have a pseudo-terminal so compilers assume no colored output
+option (AGS_FORCE_COLORED_OUTPUT "Always produce ANSI-colored output (GNU/Clang only)." OFF)
+if (${AGS_FORCE_COLORED_OUTPUT})
     if ("${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU")
         add_compile_options (-fdiagnostics-color=always)
     elseif ("${CMAKE_CXX_COMPILER_ID}" MATCHES "Clang")

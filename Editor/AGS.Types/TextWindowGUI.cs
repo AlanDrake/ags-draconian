@@ -33,7 +33,7 @@ namespace AGS.Types
             get { return 100; }
         }
 
-		[Description("Colour of the text when drawn on this text window")]
+		[Description("Color of the text when drawn on this text window")]
 		[Category("Appearance")]
         [Editor(typeof(ColorUIEditor), typeof(System.Drawing.Design.UITypeEditor))]
         [TypeConverter(typeof(CustomColorConverter))]

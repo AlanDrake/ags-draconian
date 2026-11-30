@@ -18,7 +18,7 @@ public:
     bool SupportsExtendedCharacters(int fontNumber) override;
     int GetTextWidth(const char *text, int fontNumber) override;
     int GetTextHeight(const char *text, int fontNumber) override;
-    void RenderText(const char *text, int fontNumber, BITMAP *destination, int x, int y, int colour) override;
+    void RenderText(const char *text, int fontNumber, BITMAP *destination, int x, int y, int color) override;
     void AdjustYCoordinateForFont(int *ycoord, int fontNumber) override {}
     void EnsureTextValidForFont(char *text, int fontNumber) override;
     // IAGSFontRenderer2 implementation

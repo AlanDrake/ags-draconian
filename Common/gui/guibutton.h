@@ -188,7 +188,7 @@ public:
                    int yoff = 0);
     void SetImageFlags(SpriteTransformFlags flags);
     void SetImageFlip(GraphicFlip flip);
-    // The placeholder and the unnamed flag, from the text; the current image and colours, from the state; then the
+    // The placeholder and the unnamed flag, from the text; the current image and colors, from the state; then the
     // control's own
     void UpdateDerivedValues() override;
 

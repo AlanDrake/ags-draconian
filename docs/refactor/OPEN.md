@@ -80,7 +80,7 @@ items. [PLAN.md](PLAN.md) "Next up" says which tasks are next.
 - Same code in upstream (5.12 step 3): the camera's shader, the region event after a restore, the frame offset.
 - 5.11 step 3: `RestoredSaveInfo.RetryWithoutComponents` never worked upstream either: a bug report.
 - 6.9, both also on upstream `ags4`: every loaded room's hotspots and regions subscribe to `InteractionSchema.Instance.Changed` and are never detached; `IRoomController.GetAreaMaskPixel` checks `x > mask.Width` and `y > mask.Height` (should be `>=`) and copies the whole mask for each pixel.
-- The editor writes the last-opened room's colours into the game palette (`RoomsComponent.CopyGamePalette`, 7.1f): fixed in the fork only for build parity (`PaletteEntry.Clone`); upstream `ags4` has the same line, low priority.
+- The editor writes the last-opened room's colors into the game palette (`RoomsComponent.CopyGamePalette`, 7.1f): fixed in the fork only for build parity (`PaletteEntry.Clone`); upstream `ags4` has the same line, low priority.
 - The D3D9 half-pixel fix, prepared as `ags4-d3d9-halfpixel` (`docs/UPSTREAM.md`).
 - 1.2: the branch `ags4-save-roundtrip` (#2814) is not sent (`docs/UPSTREAM.md`).
 - U.8 (PLAN.md "Next up" row 4): the fixes of 1.5b-2 (the sanitizer runs) offered upstream.

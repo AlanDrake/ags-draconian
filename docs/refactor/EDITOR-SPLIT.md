@@ -19,7 +19,7 @@ excluded, or rewritten by a regex at build time, every case listed in its `docs/
 | `src/AGS.Editor.Avalonia` | 10,259 lines (C# + axaml) | the UI |
 | `src/AGS.Imaging`, `AGS.Native.Interop` | 371 + 1,709 lines | `IImage`/`IDrawingContext`/`PixelImage`; P/Invoke wrappers (`NativeRoom.cs` 617, `NativeGuiRenderer.cs` 213) |
 | `native/shim` (`libagsnative`) | 3,072 lines, 72 exported C functions | CMake `SHARED` library over `AGS::Common`, C++14 (see §4) |
-| `native/patches` | 4 unified diffs | upstream bugs found while porting; three are merged in upstream `ags4` and in the fork (#3144 mask colour, #3163 `agsbuild` string race, #3164 `CopyPixelsRegion`); the fourth is the file-based debugger (#3162, open) |
+| `native/patches` | 4 unified diffs | upstream bugs found while porting; three are merged in upstream `ags4` and in the fork (#3144 mask color, #3163 `agsbuild` string race, #3164 `CopyPixelsRegion`); the fourth is the file-based debugger (#3162, open) |
 | tests | 81 `[Fact]` + 8 `[Theory]` methods in 4 projects | against a real game (Bernard-SP); rooms re-saved byte-stable; the GUI test only checks size and that opaque pixels exist, no comparison with the Windows editor's pixels |
 
 The author's position (#3177, 2026-10-30): not offered upstream as is; waits for a stable 4.0 before

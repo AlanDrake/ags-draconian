@@ -900,8 +900,8 @@ builtin managed struct ViewFrame {
 };
 
 builtin managed struct DrawingSurface {
-  /// Clears the surface to the specified colour, or transparent if you do not specify a colour.
-  import void Clear(int colour=COLOR_TRANSPARENT);
+  /// Clears the surface to the specified color, or transparent if you do not specify a color.
+  import void Clear(int color=COLOR_TRANSPARENT);
   /// Creates a copy of the surface.
   import DrawingSurface* CreateCopy();
   /// Draws a filled circle onto the surface with its center at (x,y).
@@ -939,7 +939,7 @@ builtin managed struct DrawingSurface {
 #endif // !SCRIPT_API_v361
   /// Draws a filled triangle onto the surface.
   import void DrawTriangle(int x1, int y1, int x2, int y2, int x3, int y3);
-  /// Gets the colour of a single pixel on the surface.
+  /// Gets the color of a single pixel on the surface.
   import int  GetPixel(int x, int y);
   /// Tells AGS that you have finished drawing onto the surface.
   import void Release();
@@ -973,14 +973,14 @@ builtin managed struct DrawingSurface {
   /// Flood-fills the continuous area of the same color, starting at the given coordinates.
   import void FloodFill(int x, int y);
 #endif // SCRIPT_API_v400_33
-  /// Gets/sets the current AGS Colour Number that will be used for drawing onto this surface.
+  /// Gets/sets the current AGS Color Number that will be used for drawing onto this surface.
   import attribute int DrawingColor;
   /// Gets the height of this surface.
   readonly import attribute int Height;
   /// Gets the width of the surface.
   readonly import attribute int Width;
 #ifdef SCRIPT_API_v363
-  /// Gets the colour depth of this surface, in bits per pixel (8, 16, 32).
+  /// Gets the color depth of this surface, in bits per pixel (8, 16, 32).
   readonly import attribute int ColorDepth;
   /// Checks whether this drawing surface is currently valid and is linked to an actual image source.
   import readonly attribute bool Valid;
@@ -1016,7 +1016,7 @@ builtin struct Room {
   import static DrawingSurface* GetDrawingSurfaceForBackground(int backgroundNumber=SCR_NO_VALUE);
   /// Gets the Y co-ordinate of the bottom edge of the room.
   readonly import static attribute int BottomEdge;
-  /// Gets the colour depth of the room background.
+  /// Gets the color depth of the room background.
   readonly import static attribute int ColorDepth;
   /// Gets the height of the room background.
   readonly import static attribute int Height;
@@ -1430,9 +1430,9 @@ builtin managed struct Overlay {
   import static Overlay* CreateGraphical(int x, int y, int slot);  // $AUTOCOMPLETESTATICONLY$ $AUTOCOMPLETENOINHERIT$
 #endif // !SCRIPT_API_v360
   /// Creates an overlay that displays some text.
-  import static Overlay* CreateTextual(int x, int y, int width, FontType, int colour, __format const string text, ...);  // $AUTOCOMPLETESTATICONLY$ $AUTOCOMPLETENOINHERIT$
+  import static Overlay* CreateTextual(int x, int y, int width, FontType, int color, __format const string text, ...);  // $AUTOCOMPLETESTATICONLY$ $AUTOCOMPLETENOINHERIT$
   /// Changes the text on the overlay.
-  import void SetText(int width, FontType, int colour, __format const string text, ...);
+  import void SetText(int width, FontType, int color, __format const string text, ...);
   /// Removes the overlay from the screen.
   import void Remove();
   /// Checks whether this overlay is currently valid.
@@ -1445,7 +1445,7 @@ builtin managed struct Overlay {
   /// Creates an overlay that displays a sprite inside the room.
   import static Overlay* CreateRoomGraphical(int x, int y, int slot, bool clone = false);  // $AUTOCOMPLETESTATICONLY$ $AUTOCOMPLETENOINHERIT$
   /// Creates an overlay that displays some text inside the room.
-  import static Overlay* CreateRoomTextual(int x, int y, int width, FontType, int colour, __format const string text, ...);  // $AUTOCOMPLETESTATICONLY$ $AUTOCOMPLETENOINHERIT$
+  import static Overlay* CreateRoomTextual(int x, int y, int width, FontType, int color, __format const string text, ...);  // $AUTOCOMPLETESTATICONLY$ $AUTOCOMPLETENOINHERIT$
   /// Gets whether this overlay is located inside the room, as opposed to the screen layer.
   import readonly attribute bool InRoom;
   /// Gets/sets the width of this overlay. Resizing overlay will scale its image.
@@ -1490,13 +1490,13 @@ builtin managed struct Overlay {
   import Point*[] GetGraphicPosition();
   /// Gets overlay graphic's axis-aligned bounding box in either screen or room coordinates (depending on which overlay this is). Returns a dynamic array of 4 Points, one per graphic's corner, in the order: LT, RT, RB, LB.
   import Point*[] GetGraphicBoundBox();
-  /// Removes an existing colour tint or light level from this overlay.
+  /// Removes an existing color tint or light level from this overlay.
   import void RemoveTint();
   /// Sets the light level for this overlay, from -255 to 255 (negative values darken the sprite, positive brighten the sprite).
   import void SetLightLevel(int light_level);
   /// Sets this overlay's horizontal and vertical scaling
   import void SetScale(float x, float y);
-  /// Tints the overlay to the specified colour. RGB values must be in 0-255 range, saturation and luminance in 0-255 range.
+  /// Tints the overlay to the specified color. RGB values must be in 0-255 range, saturation and luminance in 0-255 range.
   import void Tint(int red, int green, int blue, int saturation, int luminance);
 
   /// Gets/sets whether overlay should resize itself whenever its graphic changes.
@@ -1523,15 +1523,15 @@ builtin managed struct Overlay {
   readonly import attribute bool HasLightLevel;
   /// Gets the individual light level for this overlay.
   readonly import attribute int  LightLevel;
-  /// Gets the Blue component of this overlay's colour tint.
+  /// Gets the Blue component of this overlay's color tint.
   readonly import attribute int  TintBlue;
-  /// Gets the Green component of this overlay's colour tint.
+  /// Gets the Green component of this overlay's color tint.
   readonly import attribute int  TintGreen;
-  /// Gets the Red component of this overlay's colour tint.
+  /// Gets the Red component of this overlay's color tint.
   readonly import attribute int  TintRed;
-  /// Gets the Saturation of this overlay's colour tint.
+  /// Gets the Saturation of this overlay's color tint.
   readonly import attribute int  TintSaturation;
-  /// Gets the Luminance of this overlay's colour tint.
+  /// Gets the Luminance of this overlay's color tint.
   readonly import attribute int  TintLuminance;
   /// Gets/sets the flip direction of this overlay.
   import attribute eFlipDirection Flip;
@@ -1614,9 +1614,9 @@ builtin managed struct DynamicSprite {
   import void Rotate(int angle, int width=SCR_NO_VALUE, int height=SCR_NO_VALUE);
   /// Saves the sprite to a image file of any supported format.
   import int  SaveToFile(const string filename);
-  /// Permanently tints the sprite to the specified colour. RGB values must be in 0-255 range, saturation and luminance in 0-255 range.
+  /// Permanently tints the sprite to the specified color. RGB values must be in 0-255 range, saturation and luminance in 0-255 range.
   import void Tint(int red, int green, int blue, int saturation, int luminance);
-  /// Gets the colour depth of this sprite, in bits per pixel (8, 16, 32).
+  /// Gets the color depth of this sprite, in bits per pixel (8, 16, 32).
   readonly import attribute int ColorDepth;
   /// Gets the sprite number of this dynamic sprite, which you can use to display it in the game.
   readonly import attribute int Graphic;
@@ -1629,15 +1629,15 @@ builtin managed struct DynamicSprite {
 // Palette FX
 /// Fades the screen in from black to the normal palette.
 import void FadeIn(int speed);
-/// Fades the screen out to the current fade colour.
+/// Fades the screen out to the current fade color.
 import void FadeOut(int speed);
 /// Cycles the palette entries between start and end. (8-bit games only)
 import void CyclePalette(int start, int end);
-/// Changes the RGB colour of a palette slot. (8-bit games only)
+/// Changes the RGB color of a palette slot. (8-bit games only)
 import void SetPalRGB(int slot, int r, int g, int b);
 /// Updates the screen with manual changes to the palette. (8-bit games only)
 import void UpdatePalette();
-/// Tints the whole screen to the specified colour. RGB values must be in 0-255 range.
+/// Tints the whole screen to the specified color. RGB values must be in 0-255 range.
 import void TintScreen (int red, int green, int blue);
 /// Sets an ambient tint that affects all objects and characters in the room. RGB values must be in 0-255 range, saturation and luminance in 0-255 range.
 import void SetAmbientTint(int red, int green, int blue, int saturation, int luminance);
@@ -1655,7 +1655,7 @@ import void ShakeScreenBackground(int delay, int amount, int length);
 import void SetScreenTransition(TransitionStyle);
 /// Changes the room transition style for the next room change only.
 import void SetNextScreenTransition(TransitionStyle);
-/// Changes the colour to which the screen fades out with a FadeOut call.
+/// Changes the color to which the screen fades out with a FadeOut call.
 import void SetFadeColor(int red, int green, int blue);
 /// Checks whether an event handler is registered to handle clicking at the specified location on the screen.
 import int  IsInteractionAvailable (int x, int y, CursorMode);
@@ -1893,14 +1893,14 @@ builtin managed struct Label extends GUIControl {
   import attribute FontType Font;
   /// Gets/sets the text that is shown on the label.
   import attribute String Text;
-  /// Gets/sets the colour in which the label text is drawn.
+  /// Gets/sets the color in which the label text is drawn.
   import attribute int  TextColor;
 #ifdef SCRIPT_API_v350
   /// Gets/sets label's text alignment.
   import attribute Alignment TextAlignment;
 #endif // SCRIPT_API_v350
 #ifdef SCRIPT_API_v363
-  /// Gets/sets the colour of the text's outline (used if the text's font has outline).
+  /// Gets/sets the color of the text's outline (used if the text's font has outline).
   import attribute int  TextOutlineColor;
 #endif // SCRIPT_API_v363
 };
@@ -1926,7 +1926,7 @@ builtin managed struct Button extends GUIControl {
   import attribute int  NormalGraphic;
   /// Gets/sets the image that is shown when the button is pressed
   import attribute int  PushedGraphic;
-  /// Gets/sets the colour in which the button text is drawn.
+  /// Gets/sets the color in which the button text is drawn.
   import attribute int  TextColor;
   /// Gets/sets the text to be drawn on the button.
   import attribute String Text;
@@ -1971,7 +1971,7 @@ builtin managed struct Button extends GUIControl {
   import attribute int PushedTextColor;
   /// Gets/sets the color used for drawing border's shade effect.
   import attribute int BorderShadeColor;
-  /// Gets/sets the colour of the text's outline (used if the text's font has outline).
+  /// Gets/sets the color of the text's outline (used if the text's font has outline).
   import attribute int TextOutlineColor;
   /// Gets if the button is currently hovered over by the mouse cursor.
   import readonly attribute bool IsHighlighted;
@@ -2021,7 +2021,7 @@ builtin managed struct TextBox extends GUIControl {
 #ifdef SCRIPT_API_v363
   /// Gets/sets text box's text alignment.
   import attribute Alignment TextAlignment;
-  /// Gets/sets the colour of the text's outline (used if the text's font has outline).
+  /// Gets/sets the color of the text's outline (used if the text's font has outline).
   import attribute int  TextOutlineColor;
 #endif // SCRIPT_API_v363
 };
@@ -2108,7 +2108,7 @@ builtin managed struct ListBox extends GUIControl {
   import attribute HorizontalAlignment TextAlignment;
   /// Gets/sets regular list item's text color
   import attribute int  TextColor;
-  /// Gets/sets the colour of the list item text's outline (used if the item's font has outline).
+  /// Gets/sets the color of the list item text's outline (used if the item's font has outline).
   import attribute int  TextOutlineColor;
 #endif // SCRIPT_API_v350
 #ifdef SCRIPT_API_v363
@@ -2331,17 +2331,17 @@ builtin managed struct Region {
   readonly import attribute int ID;
   /// Gets/sets the light level for this region. Valid values are from -255 to 255 (negative values darken the sprite, positive brighten the sprite).
   import attribute int  LightLevel;
-  /// Gets whether a colour tint is set for this region.
+  /// Gets whether a color tint is set for this region.
   readonly import attribute bool TintEnabled;
-  /// Gets the Blue component of this region's colour tint.
+  /// Gets the Blue component of this region's color tint.
   readonly import attribute int  TintBlue;
-  /// Gets the Green component of this region's colour tint.
+  /// Gets the Green component of this region's color tint.
   readonly import attribute int  TintGreen;
-  /// Gets the Red component of this region's colour tint.
+  /// Gets the Red component of this region's color tint.
   readonly import attribute int  TintRed;
-  /// Gets the Saturation of this region's colour tint.
+  /// Gets the Saturation of this region's color tint.
   readonly import attribute int  TintSaturation;
-  /// Gets the Luminance of this region's colour tint.
+  /// Gets the Luminance of this region's color tint.
   readonly import attribute int  TintLuminance;
 #ifdef SCRIPT_API_v3507
   /// Returns the region at the specified position on the screen.
@@ -2784,7 +2784,7 @@ builtin struct System {
   readonly import static attribute AudioChannel *AudioChannels[];   // $AUTOCOMPLETESTATICONLY$
   /// Gets the number of audio channels supported by AGS.
   readonly import static attribute int  AudioChannelCount;   // $AUTOCOMPLETESTATICONLY$
-  /// Gets the colour depth that the game is running at, in bits per pixel (8, 16, 32).
+  /// Gets the color depth that the game is running at, in bits per pixel (8, 16, 32).
   readonly import static attribute int  ColorDepth;
   /// Gets/sets the gamma correction level.
   import static attribute int  Gamma;
@@ -2882,7 +2882,7 @@ builtin managed struct Object {
   import void StopAnimating();
   /// Stops any currently running move on the object.
   import void StopMoving();
-  /// Tints the object to the specified colour. RGB values must be in 0-255 range, saturation and luminance in 0-255 range.
+  /// Tints the object to the specified color. RGB values must be in 0-255 range, saturation and luminance in 0-255 range.
   import void Tint(int red, int green, int blue, int saturation, int luminance);
   /// Gets whether the object is currently animating.
   readonly import attribute bool Animating;
@@ -2942,15 +2942,15 @@ builtin managed struct Object {
   readonly import attribute bool HasExplicitTint;
   /// Gets the individual light level for this object.
   readonly import attribute int  LightLevel;
-  /// Gets the Blue component of this object's colour tint.
+  /// Gets the Blue component of this object's color tint.
   readonly import attribute int  TintBlue;
-  /// Gets the Green component of this object's colour tint.
+  /// Gets the Green component of this object's color tint.
   readonly import attribute int  TintGreen;
-  /// Gets the Red component of this object's colour tint.
+  /// Gets the Red component of this object's color tint.
   readonly import attribute int  TintRed;
-  /// Gets the Saturation of this object's colour tint.
+  /// Gets the Saturation of this object's color tint.
   readonly import attribute int  TintSaturation;
-  /// Gets the Luminance of this object's colour tint.
+  /// Gets the Luminance of this object's color tint.
   readonly import attribute int  TintLuminance;
 #ifdef SCRIPT_API_v3507
   /// Returns the object at the specified position within this room.
@@ -3109,7 +3109,7 @@ builtin managed struct Character {
   import void Move(int x, int y, BlockingStyle=eNoBlock, WalkWhere=eWalkableAreas);
   /// Moves the character to the nearest walkable area.
   import void PlaceOnWalkableArea();
-  /// Removes an existing colour tint from the character.
+  /// Removes an existing color tint from the character.
   import void RemoveTint();
   /// Runs one of the character's interaction events.
   import void RunInteraction(CursorMode);
@@ -3136,7 +3136,7 @@ builtin managed struct Character {
   import void StopMoving();
   /// The specified text is displayed in a thought-bubble GUI.
   import void Think(__format const string message, ...);
-  /// Tints the character to the specified colour. RGB values must be in 0-255 range, saturation and luminance in 0-255 range.
+  /// Tints the character to the specified color. RGB values must be in 0-255 range, saturation and luminance in 0-255 range.
   import void Tint(int red, int green, int blue, int saturation, int luminance);
   /// Unlocks the view after an animation has finished.
   import void UnlockView(StopMovementStyle=eStopMoving);
@@ -3216,7 +3216,7 @@ builtin managed struct Character {
   readonly import attribute int SpeakingFrame;
   /// Gets/sets the character's speech animation delay (only if not using global setting).
   import attribute int  SpeechAnimationDelay;
-  /// Gets/sets the character's speech text colour.
+  /// Gets/sets the character's speech text color.
   import attribute int  SpeechColor;
   /// Gets/sets the character's speech view.
   import attribute int  SpeechView;
@@ -3258,15 +3258,15 @@ builtin managed struct Character {
   readonly import attribute bool HasExplicitLight;
   /// Gets the individual light level for this character.
   readonly import attribute int  LightLevel;
-  /// Gets the Blue component of this character's colour tint.
+  /// Gets the Blue component of this character's color tint.
   readonly import attribute int  TintBlue;
-  /// Gets the Green component of this character's colour tint.
+  /// Gets the Green component of this character's color tint.
   readonly import attribute int  TintGreen;
-  /// Gets the Red component of this character's colour tint.
+  /// Gets the Red component of this character's color tint.
   readonly import attribute int  TintRed;
-  /// Gets the Saturation of this character's colour tint.
+  /// Gets the Saturation of this character's color tint.
   readonly import attribute int  TintSaturation;
-  /// Gets the Luminance of this character's colour tint.
+  /// Gets the Luminance of this character's color tint.
   readonly import attribute int  TintLuminance;
 #ifdef SCRIPT_API_v3507
   /// Returns the character at the specified position within this room.
@@ -3398,7 +3398,7 @@ builtin struct Game {
   import static bool   ChangeTranslation(const string newName);
   /// Returns true the first time this command is called with this token.
   import static bool   DoOnceOnly(const string token);
-  /// Gets the AGS Colour Number for the specified RGB colour.
+  /// Gets the AGS Color Number for the specified RGB color.
   import static int    GetColorFromRGB(int red, int green, int blue);
   /// Gets the number of frames in the specified view loop.
   import static int    GetFrameCountForLoop(int view, int loop);
@@ -3559,7 +3559,7 @@ builtin struct Game {
   import static readonly attribute bool IsSpriteDynamic[];
 #endif // SCRIPT_API_v363
 #ifdef SCRIPT_API_v400
-  /// Gets the AGS Colour Number for the specified RGBA colour.
+  /// Gets the AGS Color Number for the specified RGBA color.
   import static int    GetColorFromRGBA(int red, int green, int blue, int alpha);
   /// Gets/sets the default y/x ratio of character's facing directions, determining directional loop selection for all Characters in game.
   import static attribute float FaceDirectionRatio;

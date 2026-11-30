@@ -101,10 +101,10 @@ namespace AGS.Editor
                 ColorPalette pal = bmp.Palette;
                 for (int i = 0; i < Factory.AGSEditor.CurrentGame.Palette.Length; i++)
                 {
-                    pal.Entries[i] = Factory.AGSEditor.CurrentGame.Palette[i].Colour;
+                    pal.Entries[i] = Factory.AGSEditor.CurrentGame.Palette[i].Color;
                 }
                 // The palette needs to be re-set onto the bitmap to force it
-                // to update its internal storage of the colours
+                // to update its internal storage of the colors
                 bmp.Palette = pal;
                 bmp.Save(filename, ImageFormat.Bmp);
             }
@@ -135,7 +135,7 @@ namespace AGS.Editor
                 Bitmap bmp = new Bitmap(filename);
                 if (!bmp.IsIndexed())
                 {
-                    throw new AGSEditorException("Selected bitmap file is not a 256-colour bitmap. Only 8-bit images can have a palette imported.");
+                    throw new AGSEditorException("Selected bitmap file is not a 256-color bitmap. Only 8-bit images can have a palette imported.");
                 }
                 for (int i = 0; i < newPalette.Length; i++)
                 {
@@ -915,7 +915,7 @@ namespace AGS.Editor
                     pal.Entries[i] = palette[i];
                 }
                 // The palette needs to be re-set onto the bitmap to force it
-                // to update its internal storage of the colours
+                // to update its internal storage of the colors
                 bmp.Palette = pal;
             }
 
@@ -937,7 +937,7 @@ namespace AGS.Editor
             Color[] palette = new Color[paletteEntries.Length];
             for (int i = 0; i < paletteEntries.Length; i++)
             {
-                palette[i] = paletteEntries[i].Colour;
+                palette[i] = paletteEntries[i].Color;
             }
 
             List<Sprite> newSprites = new List<Sprite>();

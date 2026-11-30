@@ -11,10 +11,10 @@ namespace AGS.Editor
         private readonly string[] TIPS_OF_THE_DAY = new string[] { 
             "You can right-click some selected sprites in the Sprite Manager, and use the Assign to View option to quickly add them to a view.",
             "You can right-click on a variable in the script editor and choose 'Go To Definition' to see where it was defined.",
-            "In 256-colour games, you can right-click on the palette to export or replace it.",
+            "In 256-color games, you can right-click on the palette to export or replace it.",
             "Use the drop-down list at the top of the script editor to easily navigate through the script.",
             "The <a href=\"help:Global variables\">Global Variables</a> pane allows you to easily create variables that are shared between all your scripts.",
-            "Alpha-channel sprites allow you to have much smoother edges, but only work in 32-bit colour games.",
+            "Alpha-channel sprites allow you to have much smoother edges, but only work in 32-bit color games.",
             "The <a href=\"https://www.adventuregamestudio.co.uk/forums/\">AGS Forums</a> has several script modules and plugins that you can download to easily implement features in your game.",
             "The <a href=\"https://www.adventuregamestudio.co.uk/wiki/\">AGS Wiki</a> has lots of scripting tips. Why not contribute some yourself?",
             "To contribute to AGS development, check out <a href=\"https://github.com/adventuregamestudio\">AGS on GitHub.</a>",

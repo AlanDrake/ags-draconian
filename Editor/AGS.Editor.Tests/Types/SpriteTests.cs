@@ -87,15 +87,15 @@ namespace AGS.Types
         [TestCase(0)]
         [TestCase(1)]
         [TestCase(int.MaxValue)]
-        public void GetsAndSetsColoursLockedToRoom(int? coloursLockedToRoom)
+        public void GetsAndSetsColorsLockedToRoom(int? colorsLockedToRoom)
         {
-            _sprite.ColoursLockedToRoom = coloursLockedToRoom;
-            Assert.That(_sprite.ColoursLockedToRoom, Is.EqualTo(coloursLockedToRoom));
+            _sprite.ColorsLockedToRoom = colorsLockedToRoom;
+            Assert.That(_sprite.ColorsLockedToRoom, Is.EqualTo(colorsLockedToRoom));
 
-            if (coloursLockedToRoom == null)
-                Assert.That(_sprite.ColoursLockedToRoomDescription, Is.EqualTo("(None)"));
+            if (colorsLockedToRoom == null)
+                Assert.That(_sprite.ColorsLockedToRoomDescription, Is.EqualTo("(None)"));
             else
-                Assert.That(_sprite.ColoursLockedToRoomDescription, Is.EqualTo(coloursLockedToRoom.ToString()));
+                Assert.That(_sprite.ColorsLockedToRoomDescription, Is.EqualTo(colorsLockedToRoom.ToString()));
         }
 
         [TestCase(0)]
@@ -158,10 +158,10 @@ namespace AGS.Types
         [TestCase(SpriteImportTransparency.BottomRight)]
         [TestCase(SpriteImportTransparency.LeaveAsIs)]
         [TestCase(SpriteImportTransparency.NoTransparency)]
-        public void GetsAndSetsTransparentColour(SpriteImportTransparency transparentColour)
+        public void GetsAndSetsTransparentColor(SpriteImportTransparency transparentColor)
         {
-            _sprite.TransparentColour = transparentColour;
-            Assert.That(_sprite.TransparentColour, Is.EqualTo(transparentColour));
+            _sprite.TransparentColor = transparentColor;
+            Assert.That(_sprite.TransparentColor, Is.EqualTo(transparentColor));
         }
 
         [TestCase(false)]
@@ -214,7 +214,7 @@ namespace AGS.Types
             Assert.That(_sprite.Height, Is.EqualTo(height));
             Assert.That(_sprite.ColorDepth, Is.EqualTo(colorDepth));
             Assert.That(_sprite.AlphaChannel, Is.EqualTo(alphaChannel));
-            Assert.That(_sprite.ColoursLockedToRoom, Is.EqualTo(colorsLockedToRoom));
+            Assert.That(_sprite.ColorsLockedToRoom, Is.EqualTo(colorsLockedToRoom));
             Assert.That(_sprite.SourceFile, Is.EqualTo(filename));
             Assert.That(_sprite.ImportColorDepth, Is.EqualTo(importColorDepth));
             Assert.That(_sprite.OffsetX, Is.EqualTo(offsetX));
@@ -225,7 +225,7 @@ namespace AGS.Types
             Assert.That(_sprite.Frame, Is.EqualTo(frame));
             Assert.That(_sprite.RemapToGamePalette, Is.EqualTo(remapToGamePalette));
             Assert.That(_sprite.RemapToRoomPalette, Is.EqualTo(remapToRoomPalette));
-            Assert.That(_sprite.TransparentColour, Is.EqualTo(importMethod));
+            Assert.That(_sprite.TransparentColor, Is.EqualTo(importMethod));
         }
 
         [TestCase(1, 25, 75, 8, false, 1, "sprite1.bmp", SpriteImportColorDepth.Indexed8Bit, 1, 1, 1, 1, false, 1, false, false, SpriteImportTransparency.BottomLeft)]
@@ -240,7 +240,7 @@ namespace AGS.Types
             _sprite.Height = height;
             _sprite.ColorDepth = colorDepth;
             _sprite.AlphaChannel = alphaChannel;
-            _sprite.ColoursLockedToRoom = colorsLockedToRoom;
+            _sprite.ColorsLockedToRoom = colorsLockedToRoom;
             _sprite.SourceFile = filename;
             _sprite.OffsetX = offsetX;
             _sprite.OffsetY = offsetY;
@@ -250,7 +250,7 @@ namespace AGS.Types
             _sprite.Frame = frame;
             _sprite.RemapToGamePalette = remapToGamePalette;
             _sprite.RemapToRoomPalette = remapToRoomPalette;
-            _sprite.TransparentColour = importMethod;
+            _sprite.TransparentColor = importMethod;
             _sprite.ImportColorDepth = importColorDepth;
             XmlDocument doc = _sprite.ToXmlDocument();
 
@@ -259,7 +259,7 @@ namespace AGS.Types
             Assert.That(doc.SelectSingleNode("/Sprite").Attributes["Height"].InnerText, Is.EqualTo(_sprite.Height.ToString()));
             Assert.That(doc.SelectSingleNode("/Sprite").Attributes["ColorDepth"].InnerText, Is.EqualTo(_sprite.ColorDepth.ToString()));
             Assert.That(doc.SelectSingleNode("/Sprite").Attributes["AlphaChannel"].InnerText, Is.EqualTo(_sprite.AlphaChannel.ToString()));
-            Assert.That(doc.SelectSingleNode("/Sprite").Attributes["ColoursLockedToRoom"].InnerText, Is.EqualTo(_sprite.ColoursLockedToRoom.ToString()));
+            Assert.That(doc.SelectSingleNode("/Sprite").Attributes["ColoursLockedToRoom"].InnerText, Is.EqualTo(_sprite.ColorsLockedToRoom.ToString()));
 
             Assert.That(doc.SelectSingleNode("/Sprite/Source/FileName").InnerText, Is.EqualTo(_sprite.SourceFile.ToString()));
             Assert.That(doc.SelectSingleNode("/Sprite/Source/ImportColorDepth").InnerText, Is.EqualTo(_sprite.ImportColorDepth.ToString()));
@@ -271,7 +271,7 @@ namespace AGS.Types
             Assert.That(doc.SelectSingleNode("/Sprite/Source/Frame").InnerText, Is.EqualTo(_sprite.Frame.ToString()));
             Assert.That(doc.SelectSingleNode("/Sprite/Source/RemapToGamePalette").InnerText, Is.EqualTo(_sprite.RemapToGamePalette.ToString()));
             Assert.That(doc.SelectSingleNode("/Sprite/Source/RemapToRoomPalette").InnerText, Is.EqualTo(_sprite.RemapToRoomPalette.ToString()));
-            Assert.That(doc.SelectSingleNode("/Sprite/Source/ImportMethod").InnerText, Is.EqualTo(_sprite.TransparentColour.ToString()));
+            Assert.That(doc.SelectSingleNode("/Sprite/Source/ImportMethod").InnerText, Is.EqualTo(_sprite.TransparentColor.ToString()));
         }
     }
 }

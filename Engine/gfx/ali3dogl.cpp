@@ -341,7 +341,7 @@ bool OGLGraphicsDriver::IsModeSupported(const DisplayMode &mode)
     }
     if (mode.ColorDepth != 32)
     {
-        SDL_SetError("Display colour depth not supported: %d", mode.ColorDepth);
+        SDL_SetError("Display color depth not supported: %d", mode.ColorDepth);
         return false;
     }
     return true;
@@ -2201,7 +2201,7 @@ void OGLGraphicsDriver::UpdateTexture(Texture *txdata, const Bitmap *bitmap, boo
 {
     const int color_depth = bitmap->GetColorDepth();
     if (bitmap->GetColorDepth() != txdata->Res.ColorDepth)
-        throw Ali3DException("UpdateDDBFromBitmap: mismatched colour depths");
+        throw Ali3DException("UpdateDDBFromBitmap: mismatched color depths");
     if (txdata->Res.Width != bitmap->GetWidth() || txdata->Res.Height != bitmap->GetHeight())
         throw Ali3DException("UpdateDDBFromBitmap: mismatched bitmap size");
 
@@ -2287,7 +2287,7 @@ IDriverDependantBitmap *OGLGraphicsDriver::CreateDDB()
 IDriverDependantBitmap *OGLGraphicsDriver::CreateDDB(int width, int height, int color_depth, int txflags)
 {
     if (color_depth != GetCompatibleBitmapFormat(color_depth))
-        throw Ali3DException("CreateDDB: bitmap colour depth not supported");
+        throw Ali3DException("CreateDDB: bitmap color depth not supported");
     OGLBitmap *ddb = new OGLBitmap(width, height, color_depth, txflags);
     ddb->SetTexture(std::shared_ptr<OGLTexture>(
         reinterpret_cast<OGLTexture *>(CreateTexture(width, height, color_depth, txflags))));
@@ -2306,7 +2306,7 @@ IDriverDependantBitmap *OGLGraphicsDriver::CreateDDB(std::shared_ptr<Texture> tx
 IDriverDependantBitmap *OGLGraphicsDriver::CreateRenderTargetDDB(int width, int height, int color_depth, int txflags)
 {
     if (color_depth != GetCompatibleBitmapFormat(color_depth))
-        throw Ali3DException("CreateDDB: bitmap colour depth not supported");
+        throw Ali3DException("CreateDDB: bitmap color depth not supported");
 
     txflags |= kTxFlags_RenderTarget;
     auto txdata =

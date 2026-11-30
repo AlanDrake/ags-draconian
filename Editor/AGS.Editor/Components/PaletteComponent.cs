@@ -21,7 +21,7 @@ namespace AGS.Editor.Components
         {
             Init();
             _guiController.RegisterIcon(ICON_KEY, Resources.ResourceManager.GetIcon("iconpal.ico"));
-            _guiController.ProjectTree.AddTreeRoot(this, TOP_LEVEL_COMMAND_ID, "Colours", ICON_KEY);
+            _guiController.ProjectTree.AddTreeRoot(this, TOP_LEVEL_COMMAND_ID, "Colors", ICON_KEY);
         }
 
         private void Init()
@@ -32,7 +32,7 @@ namespace AGS.Editor.Components
 
         private void RecreateDocument()
         {
-            _document = new ContentDocument(_palEditor, "Colours", this, ICON_KEY,
+            _document = new ContentDocument(_palEditor, "Colors", this, ICON_KEY,
                 ConstructPropertyObjectList());
         }
 
@@ -56,14 +56,14 @@ namespace AGS.Editor.Components
         {
             if (propertyName == PaletteEntry.PROPERTY_COLOR_TYPE)
             {
-                // ensure the sprite remapping code knows which colours are available
+                // ensure the sprite remapping code knows which colors are available
                 Factory.NativeProxy.GameSettingsChanged(_agsEditor.CurrentGame);
             }
             else if (propertyName == PaletteEntry.PROPERTY_COLOR_RGB)
             {
                 // ensure that any currently open room backgrounds are repainted
-                // using the new colours
-                Factory.NativeProxy.PaletteColoursChanged(_agsEditor.CurrentGame);
+                // using the new colors
+                Factory.NativeProxy.PaletteColorsChanged(_agsEditor.CurrentGame);
             }
         }
 

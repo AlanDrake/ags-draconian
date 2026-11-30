@@ -22,7 +22,7 @@ namespace AGS.Types
             if (context.PropertyDescriptor.PropertyType == typeof(Color))
                 return (Color)value;
             else if (context.PropertyDescriptor.PropertyType == typeof(int))
-                return AGSColor.ColorMapper.MapAgsColourNumberToRgbColor((int)value);
+                return AGSColor.ColorMapper.MapAgsColorNumberToRgbColor((int)value);
             else
                 return Color.Black; // or throw?
         }
@@ -32,7 +32,7 @@ namespace AGS.Types
             if (context.PropertyDescriptor.PropertyType == typeof(Color))
                 return color;
             else if (context.PropertyDescriptor.PropertyType == typeof(int))
-                return AGSColor.ColorMapper.MapRgbColorToAgsColourNumber(color);
+                return AGSColor.ColorMapper.MapRgbColorToAgsColorNumber(color);
             else
                 return null;
         }

@@ -1472,13 +1472,13 @@ DataUtil::LipSyncType ReadLipSyncType(const String &value)
     return StrUtil::ParseEnum(value, kLipSyncTypeNames, DataUtil::kLipSync_None);
 }
 
-static DataUtil::PaletteColourType ReadColourType(const String &value)
+static DataUtil::PaletteColorType ReadColorType(const String &value)
 {
     switch (StrUtil::ParseEnum(value, kPaletteTypeNames, 0))
     {
-    case 1: return DataUtil::kPaletteColourType_Background;
+    case 1: return DataUtil::kPaletteColorType_Background;
     case 0:
-    default: return DataUtil::kPaletteColourType_Gamewide;
+    default: return DataUtil::kPaletteColorType_Gamewide;
     }
 }
 
@@ -1828,7 +1828,7 @@ void ReadGamePalette(std::vector<DataUtil::PaletteEntryData> &pal_data, DocElem 
         if (pal_data.size() <= static_cast<uint8_t>(index))
             pal_data.resize(index + 1);
         auto &data = pal_data[index];
-        data.ColourType = ReadColourType(ValueParser::ReadAttributeString(entry, "Type", "Gamewide"));
+        data.ColorType = ReadColorType(ValueParser::ReadAttributeString(entry, "Type", "Gamewide"));
         data.Red = ValueParser::ReadAttributeInt(entry, "Red");
         data.Green = ValueParser::ReadAttributeInt(entry, "Green");
         data.Blue = ValueParser::ReadAttributeInt(entry, "Blue");
@@ -1848,13 +1848,13 @@ static const XmlField<DataUtil::SpriteData> kSpriteSourceFields[] = {
     {"ImportAsTile", Read<&DataUtil::SpriteData::ImportAsTile>},
     {"ImportColorDepth", ReadWith<&DataUtil::SpriteData::ImportColorDepth, ParseSpriteImportColorDepth>},
     {"ImportHeight", Read<&DataUtil::SpriteData::ImportHeight>},
-    {"ImportMethod", ReadConverted<&DataUtil::SpriteData::TransparentColour, ReadSpriteImportTransparency>},
+    {"ImportMethod", ReadConverted<&DataUtil::SpriteData::TransparentColor, ReadSpriteImportTransparency>},
     {"ImportWidth", Read<&DataUtil::SpriteData::ImportWidth>},
     {"OffsetX", Read<&DataUtil::SpriteData::ImportOffsetX>},
     {"OffsetY", Read<&DataUtil::SpriteData::ImportOffsetY>},
     {"RemapToGamePalette", Read<&DataUtil::SpriteData::RemapToGamePalette>},
     {"RemapToRoomPalette", Read<&DataUtil::SpriteData::RemapToRoomPalette>},
-    {"TransparentColorIndex", Read<&DataUtil::SpriteData::TransparentColourIndex>},
+    {"TransparentColorIndex", Read<&DataUtil::SpriteData::TransparentColorIndex>},
 };
 
 static HError ReadSpriteSource(const tinyxml2::XMLElement *elem, DataUtil::SpriteData &data)
@@ -1880,7 +1880,7 @@ static void GetAllSprites(std::vector<DataUtil::SpriteData> &sprites, DocElem ro
         data.ColorDepth = ValueParser::ReadAttributeInt(sprite, "ColorDepth", 0);
         data.Resolution = ReadSpriteImportResolution(ValueParser::ReadAttributeString(sprite, "Resolution", "Real"));
         data.AlphaChannel = ValueParser::ReadAttributeBool(sprite, "AlphaChannel");
-        data.ColoursLockedToRoom = ValueParser::ReadAttributeInt(sprite, "ColoursLockedToRoom", 0);
+        data.ColorsLockedToRoom = ValueParser::ReadAttributeInt(sprite, "ColoursLockedToRoom", 0);
         ReadFields(sprite, data, kSpriteFields, UnknownElements::Report);
         sprites.push_back(data);
     }

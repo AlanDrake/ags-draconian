@@ -277,22 +277,22 @@ void DeleteRoomDir(const String &dir)
 std::vector<PaletteEntryData> MakeGamePalette()
 {
     std::vector<PaletteEntryData> pal(3);
-    pal[0] = {kPaletteColourType_Gamewide, 0, 0, 0};
-    pal[1] = {kPaletteColourType_Gamewide, 10, 20, 30};
-    pal[2] = {kPaletteColourType_Background, 1, 1, 1};
+    pal[0] = {kPaletteColorType_Gamewide, 0, 0, 0};
+    pal[1] = {kPaletteColorType_Gamewide, 10, 20, 30};
+    pal[2] = {kPaletteColorType_Background, 1, 1, 1};
     return pal;
 }
 
-void ExpectColour(const RGB &colour, int r, int g, int b)
+void ExpectColor(const RGB &color, int r, int g, int b)
 {
-    EXPECT_EQ(r, colour.r);
-    EXPECT_EQ(g, colour.g);
-    EXPECT_EQ(b, colour.b);
+    EXPECT_EQ(r, color.r);
+    EXPECT_EQ(g, color.g);
+    EXPECT_EQ(b, color.b);
 }
 
 } // namespace
 
-TEST(RoomBuild, EightBitBackgroundsTakeTheGamewideColours)
+TEST(RoomBuild, EightBitBackgroundsTakeTheGamewideColors)
 {
     const String dir = MakeRoomDir("room_build_test_8bit");
     RGB pal[256] = {};
@@ -315,17 +315,17 @@ TEST(RoomBuild, EightBitBackgroundsTakeTheGamewideColours)
     std::vector<String> warnings;
     HError err = LoadRoomImages(dir, room, game, data, warnings);
     ASSERT_TRUE(err) << err->FullMessage().GetCStr();
-    // The pixels stay; the game-wide slots have the game's colours, the others the image's
+    // The pixels stay; the game-wide slots have the game's colors, the others the image's
     EXPECT_EQ(1, data.BackgroundBPP);
     EXPECT_EQ(2u, data.BgFrameCount);
     EXPECT_EQ(1, data.BgFrames[0].GraphicBuf.GetLine(0)[0]);
     EXPECT_EQ(2, data.BgFrames[0].GraphicBuf.GetLine(0)[1]);
-    ExpectColour(data.Palette[1], 10, 20, 30);
-    ExpectColour(data.Palette[2], 200, 210, 220);
+    ExpectColor(data.Palette[1], 10, 20, 30);
+    ExpectColor(data.Palette[2], 200, 210, 220);
     // each frame has its palette
-    ExpectColour(data.BgFrames[0].Palette[2], 200, 210, 220);
-    ExpectColour(data.BgFrames[1].Palette[1], 10, 20, 30);
-    ExpectColour(data.BgFrames[1].Palette[2], 50, 60, 70);
+    ExpectColor(data.BgFrames[0].Palette[2], 200, 210, 220);
+    ExpectColor(data.BgFrames[1].Palette[1], 10, 20, 30);
+    ExpectColor(data.BgFrames[1].Palette[2], 50, 60, 70);
 
     // In a 32-bit game the editor does the same to a room saved as 8-bit, then converts it
     game.ColorDepth = 32;
@@ -339,7 +339,7 @@ TEST(RoomBuild, EightBitBackgroundsTakeTheGamewideColours)
     ASSERT_TRUE(LoadRoomImages(dir, room, game, data, warnings));
     EXPECT_EQ(0xFF646E78u, reinterpret_cast<const uint32_t *>(data.BgFrames[0].GraphicBuf.GetLine(0))[0]);
 
-    // A true-colour background cannot go into an 8-bit game
+    // A true-color background cannot go into an 8-bit game
     ASSERT_TRUE(ImageFile::SaveImage(ClearBuffer(2, 2, kPxFmt_A8R8G8B8), false, nullptr,
                                      Path::ConcatPaths(dir, "background0.png")));
     game.ColorDepth = 8;
@@ -347,9 +347,9 @@ TEST(RoomBuild, EightBitBackgroundsTakeTheGamewideColours)
     DeleteRoomDir(dir);
 }
 
-TEST(RoomBuild, GamewideColoursStopAtTheImagePalette)
+TEST(RoomBuild, GamewideColorsStopAtTheImagePalette)
 {
-    // An 8-bit PNG, 2x2, pixels 0 1 / 1 0, with a palette of two colours: 10 20 30 and 40 50 60
+    // An 8-bit PNG, 2x2, pixels 0 1 / 1 0, with a palette of two colors: 10 20 30 and 40 50 60
     static const uint8_t png[] = {
         0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00,
         0x00, 0x02, 0x00, 0x00, 0x00, 0x02, 0x08, 0x03, 0x00, 0x00, 0x00, 0x45, 0x68, 0xFD, 0x16, 0x00, 0x00, 0x00,
@@ -370,17 +370,17 @@ TEST(RoomBuild, GamewideColoursStopAtTheImagePalette)
     RoomBuildGame game = MakeGame();
     game.ColorDepth = 8;
     game.Palette.resize(4);
-    game.Palette[1] = {kPaletteColourType_Gamewide, 1, 2, 3};
-    game.Palette[3] = {kPaletteColourType_Gamewide, 7, 8, 9};
-    game.Palette[0].ColourType = kPaletteColourType_Background;
+    game.Palette[1] = {kPaletteColorType_Gamewide, 1, 2, 3};
+    game.Palette[3] = {kPaletteColorType_Gamewide, 7, 8, 9};
+    game.Palette[0].ColorType = kPaletteColorType_Background;
     RoomDef data;
     std::vector<String> warnings;
     HError err = LoadRoomImages(dir, room, game, data, warnings);
     ASSERT_TRUE(err) << err->FullMessage().GetCStr();
     EXPECT_EQ(1, data.BgFrames[0].GraphicBuf.GetLine(0)[1]);
-    ExpectColour(data.Palette[0], 10, 20, 30); // the image's
-    ExpectColour(data.Palette[1], 1, 2, 3);    // game-wide
-    ExpectColour(data.Palette[3], 0, 0, 0);    // game-wide, but past the image's palette: left black
+    ExpectColor(data.Palette[0], 10, 20, 30); // the image's
+    ExpectColor(data.Palette[1], 1, 2, 3);    // game-wide
+    ExpectColor(data.Palette[3], 0, 0, 0);    // game-wide, but past the image's palette: left black
     DeleteRoomDir(dir);
 }
 
@@ -409,7 +409,7 @@ TEST(RoomBuild, EverySettingChangesTheGameKey)
     changed[12].PropertySchema[0].AppliesToHotspots = false;
     changed[13].PropertySchema[0].Translated = true;
     changed[14].PropertySchema.emplace_back();
-    changed[15].Palette[0].ColourType = kPaletteColourType_Locked;
+    changed[15].Palette[0].ColorType = kPaletteColorType_Locked;
     changed[16].Palette[0].Blue = 1;
     for (size_t i = 0; i < changed.size(); ++i)
     {

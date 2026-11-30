@@ -600,7 +600,7 @@ void WriteGameSetupStructBase(const DataUtil::GameData &game, const CompiledData
 
     for (int i = 0; i < 256; ++i)
         out->WriteByte(i < static_cast<int>(game.Palette.size()) &&
-                               game.Palette[i].ColourType == DataUtil::kPaletteColourType_Background
+                               game.Palette[i].ColorType == DataUtil::kPaletteColorType_Background
                            ? 2
                            : 0);
     for (int i = 0; i < 256; ++i)
@@ -1251,7 +1251,7 @@ void WriteExt363Dialogs(Stream *out, const DataUtil::GameData &game)
 // The AGS 4 extensions
 
 // Reserved space after the blend mode of characters, GUIs and GUI controls:
-// colour options (flags, tint RGB, light level) and transform options
+// color options (flags, tint RGB, light level) and transform options
 static void WriteReservedColorAndTransformOptions(Stream *out)
 {
     out->WriteByteCount(0, 3 * sizeof(int32_t));

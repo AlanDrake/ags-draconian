@@ -1239,7 +1239,7 @@ namespace AGS.Editor
             newControl.Parent = _gui;
             newControl.ID = _gui.Controls.Count;
             // Default GUI colors are set as palette indexes, remap them to proper colors
-            Tasks.RemapGUIColours(newControl, Factory.AGSEditor.CurrentGame, GameColorDepth.Palette);
+            Tasks.RemapGUIColors(newControl, Factory.AGSEditor.CurrentGame, GameColorDepth.Palette);
             _gui.Controls.Add(newControl);
             SelectControl(newControl);
             _selected.Clear();

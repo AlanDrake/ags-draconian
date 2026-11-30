@@ -77,7 +77,7 @@ Audio clips
 Added few more game options.
 
 44 : 3.3.1
-Added custom dialog option highlight colour.
+Added custom dialog option highlight color.
 
 45 : 3.4.0.1
 Support for custom game resolution.

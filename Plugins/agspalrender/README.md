@@ -1,4 +1,4 @@
-# [MODULE] PALgorithms 0.01: Fancy Palette Effects for 256 Colour Mode (AGS3.1.2)
+# [MODULE] PALgorithms 0.01: Fancy Palette Effects for 256 Color Mode (AGS3.1.2)
 
 https://www.adventuregamestudio.co.uk/forums/index.php?topic=42741.msg567134#msg567134
 

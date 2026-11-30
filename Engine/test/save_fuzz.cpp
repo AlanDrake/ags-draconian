@@ -80,7 +80,7 @@ struct FuzzGame
             abort();
         Scripts = std::make_unique<TestGame::EmptyScripts>(*Running);
         // what a test sets around a read into a new game (ReadIntoNewGame): the controls clipped, so that no font or
-        // sprite is measured, and the GUI's colour depth, which the start reads
+        // sprite is measured, and the GUI's color depth, which the start reads
         GUI::Options.ClipControls = true;
         GUI::Context.GameColorDepth = 32;
     }

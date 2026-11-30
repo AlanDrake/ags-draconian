@@ -34,7 +34,7 @@ public:
 
     int GetSamplerStateForStandardSprite() override;
     void SetSamplerStateForStandardSprite(void *direct3ddevice9) override;
-    bool NeedToColourEdgeLines() override;
+    bool NeedToColorEdgeLines() override;
 
     static const GfxFilterInfo FilterInfo;
 };

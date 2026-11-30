@@ -20,7 +20,7 @@
 #include "game/ui/gui_dialog_defines.h"
 #include "platform/types.h"
 
-// Colours of the built-in dialogs' windows and push buttons (colour indexes).
+// Colors of the built-in dialogs' windows and push buttons (color indexes).
 constexpr int kWindowBackgroundColor = COL254;
 constexpr int kPushButtonDarkColor = COL255;
 constexpr int kPushButtonLightColor = COL253;

@@ -7,7 +7,7 @@ namespace AGS.Types
 {
     public interface IColorMapper
     {
-        int MapRgbColorToAgsColourNumber(Color rgbColor);
-        Color MapAgsColourNumberToRgbColor(int agsColourNumber);
+        int MapRgbColorToAgsColorNumber(Color rgbColor);
+        Color MapAgsColorNumberToRgbColor(int agsColorNumber);
     }
 }

@@ -40,7 +40,7 @@ int DynamicSprite_GetColorDepth(ScriptDynamicSprite *dynsprite);
 void DynamicSprite_Resize(ScriptDynamicSprite *dynsprite, int width, int height);
 // "direction" is a script FlipDirection value.
 void DynamicSprite_Flip(ScriptDynamicSprite *dynsprite, int direction);
-// Merges the transparency of another sprite of the same size and colour depth into this one.
+// Merges the transparency of another sprite of the same size and color depth into this one.
 void DynamicSprite_CopyTransparencyMask(ScriptDynamicSprite *dynsprite, int source_sprite);
 // Makes the canvas "width" x "height", with the old image placed at (x, y); the new area is transparent.
 void DynamicSprite_ChangeCanvasSize(ScriptDynamicSprite *dynsprite, int width, int height, int x, int y);

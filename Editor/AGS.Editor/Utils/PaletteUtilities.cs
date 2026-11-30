@@ -27,9 +27,9 @@ namespace AGS.Editor
         {
             var srcPalette = bmp.Palette;
             foreach (PaletteEntry global in dstPalette.Where(
-                p => (p.Index < srcPalette.Entries.Length) && (p.ColourType == PaletteColourType.Background)))
+                p => (p.Index < srcPalette.Entries.Length) && (p.ColorType == PaletteColorType.Background)))
             {
-                dstPalette[global.Index].Colour = srcPalette.Entries[global.Index];
+                dstPalette[global.Index].Color = srcPalette.Entries[global.Index];
             }
         }
 
@@ -46,7 +46,7 @@ namespace AGS.Editor
 
             foreach (PaletteEntry global in srcPalette)
             {
-                palette.Entries[global.Index] = Color.FromArgb(255, global.Colour);
+                palette.Entries[global.Index] = Color.FromArgb(255, global.Color);
             }
 
             bmp.Palette = palette; // Get Bitmap.Palette is deep copy so we need to set it back
@@ -64,9 +64,9 @@ namespace AGS.Editor
             ColorPalette palette = scene.Palette;
             /*
             // Unconditionally copy any Locked colors to the bitmap palette
-            foreach (var color in gamePalette.Where(p => p.ColourType == PaletteColourType.Locked))
+            foreach (var color in gamePalette.Where(p => p.ColorType == PaletteColorType.Locked))
             {
-                palette.Entries[color.Index] = color.Colour;
+                palette.Entries[color.Index] = color.Color;
             }
             */
 
@@ -76,9 +76,9 @@ namespace AGS.Editor
                 // We should still copy all the Game-wide slots over,
                 // otherwise the user will get false picture in the Editor.
                 foreach (var color in gamePalette.Where(
-                    p => (p.Index < palette.Entries.Length) && (p.ColourType == PaletteColourType.Gamewide)))
+                    p => (p.Index < palette.Entries.Length) && (p.ColorType == PaletteColorType.Gamewide)))
                 {
-                    palette.Entries[color.Index] = color.Colour;
+                    palette.Entries[color.Index] = color.Color;
                 }
                 scene.Palette = palette;
                 colorsImage = 0; // just reset them, no use in this case
@@ -89,8 +89,8 @@ namespace AGS.Editor
             // Now do palette remap...
             // Find how many slots there are reserved for backgrounds
             // NOTE: this was counting non-Gamewide in original code, meaning this counts Bg + Locked
-            int bgSlotCount = gamePalette.Count(p => p.ColourType != PaletteColourType.Gamewide);
-            // Find which colours from the image palette are actually used
+            int bgSlotCount = gamePalette.Count(p => p.ColorType != PaletteColorType.Gamewide);
+            // Find which colors from the image palette are actually used
             var pixels = scene.GetRawData();
             int[] slotUsed = new int[256];
             int usedSlotCount = 0;
@@ -115,7 +115,7 @@ namespace AGS.Editor
                 srcColors[i] = Color.FromArgb(0xFF, 0, 0, 0);
             }
 
-            // Count and remember the unique colours in the image
+            // Count and remember the unique colors in the image
             // We have to do this separately, because some of the palette colors could be duplicates.
             Color[] uniqueColors = new Color[256];
             int uniqueColorCount = 0;
@@ -157,17 +157,17 @@ namespace AGS.Editor
             // Create new set of colors for the final mapping
             Color[] finalColors = new Color[256];
             // Clear the game-wide color slots, so that they are not used during following remap
-            foreach (var color in gamePalette.Where(p => p.ColourType == PaletteColourType.Gamewide))
+            foreach (var color in gamePalette.Where(p => p.ColorType == PaletteColorType.Gamewide))
             {
                 finalColors[color.Index] = Color.Black;
             }
-            // Fill the background slots in the palette with the unique colours
+            // Fill the background slots in the palette with the unique colors
             // Start from end of palette and work backwards
             for (int uc = 0, slot = 255; (uc < uniqueColorCount) && (slot >= 0); ++uc, --slot)
             {
                 // find the next background slot for this unique color
                 for (; (slot >= 0) &&
-                    (gamePalette[slot].ColourType != PaletteColourType.Background);
+                    (gamePalette[slot].ColorType != PaletteColorType.Background);
                     --slot) ;
 
                 if (slot >= 0)
@@ -178,9 +178,9 @@ namespace AGS.Editor
 
             /*
             // Copy any Locked colors over the final palette
-            foreach (var color in gamePalette.Where(p => p.ColourType == PaletteColourType.Locked))
+            foreach (var color in gamePalette.Where(p => p.ColorType == PaletteColorType.Locked))
             {
-                finalColors[color.Index] = color.Colour;
+                finalColors[color.Index] = color.Color;
             }
             */
 

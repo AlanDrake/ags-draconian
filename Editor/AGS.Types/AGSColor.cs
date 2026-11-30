@@ -18,14 +18,14 @@ namespace AGS.Types
 
         public AGSColor(Color rgbColor)
         {
-            _agsColorNumber = ColorMapper.MapRgbColorToAgsColourNumber(rgbColor);
+            _agsColorNumber = ColorMapper.MapRgbColorToAgsColorNumber(rgbColor);
         }
 
         public int ColorNumber { get { return _agsColorNumber; } }
 
         public Color ToRgb()
         {
-            return ColorMapper.MapAgsColourNumberToRgbColor(_agsColorNumber);
+            return ColorMapper.MapAgsColorNumberToRgbColor(_agsColorNumber);
         }
     }
 }

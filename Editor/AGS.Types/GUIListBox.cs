@@ -68,7 +68,7 @@ namespace AGS.Types
             set { _textAlignment = value; }
         }
 
-        [Description("Colour of the text")]
+        [Description("Color of the text")]
         [Category("Appearance")]
         [Editor(typeof(ColorUIEditor), typeof(System.Drawing.Design.UITypeEditor))]
         [TypeConverter(typeof(CustomColorConverter))]
@@ -79,7 +79,7 @@ namespace AGS.Types
             set { _textColor = value; }
         }
 
-        [Description("Colour of the text's outline (applied if the font has one)")]
+        [Description("Color of the text's outline (applied if the font has one)")]
         [Category("Appearance")]
         [Editor(typeof(ColorUIEditor), typeof(System.Drawing.Design.UITypeEditor))]
         [TypeConverter(typeof(CustomColorConverter))]
@@ -89,7 +89,7 @@ namespace AGS.Types
             set { _textOutlineColor = value; }
         }
 
-        [Description("Selected item's text colour")]
+        [Description("Selected item's text color")]
         [Category("Appearance")]
         [Editor(typeof(ColorUIEditor), typeof(System.Drawing.Design.UITypeEditor))]
         [TypeConverter(typeof(CustomColorConverter))]
@@ -100,7 +100,7 @@ namespace AGS.Types
             set { _selectedTextColor = value; }
         }
 
-        [Description("Selected item's background colour")]
+        [Description("Selected item's background color")]
         [Category("Appearance")]
         [Editor(typeof(ColorUIEditor), typeof(System.Drawing.Design.UITypeEditor))]
         [TypeConverter(typeof(CustomColorConverter))]

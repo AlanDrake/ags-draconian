@@ -51,7 +51,7 @@ struct WinConfig : public GameConfig
     Common::String VersionString;
     Common::String DataDirectory;
     Size GameResolution;
-    int GameColourDepth;
+    int GameColorDepth;
     Common::String DefaultLanguageName; // human-readable title for the "default language" selection
 
     WinConfig();

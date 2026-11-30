@@ -82,7 +82,7 @@ enum GuiField
 // The custom properties of the game's schema: a number and a text, with their defaults. The definition gives element 1
 // of every kind values of its own and the other elements none.
 const char *const kNumberProperty = "Weight";
-const char *const kTextProperty = "Colour";
+const char *const kTextProperty = "Color";
 const int kNumberDefault = 7;
 const char *const kTextDefault = "grey";
 const int kNumberOfElement1 = 11;
@@ -154,7 +154,7 @@ void MakeViews(GameDef &def);
 
 // Starts a game as a new game starts (StartGame), made the current one for the time of it: the current game (the
 // caller empties the pool first) or a game aside, the current game staying the current one. The GUIs' controls are
-// clipped to their rectangles, so that no font or sprite is measured, and GUI::Context's colour depth is set
+// clipped to their rectangles, so that no font or sprite is measured, and GUI::Context's color depth is set
 // (StartGameValues reads it, as FinishStart sets it); both are put back.
 Common::HError StartWholeGame(Game &game);
 

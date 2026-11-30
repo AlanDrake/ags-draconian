@@ -20,7 +20,7 @@
 // The caller rebuilds what the process derived from the game that was running, which this file does not touch: the
 // draw and texture caches (the objects' and the GUIs' textures, the room's background, the camera draw data, the
 // sprite notification map SpriteNotifyMap and the textures of the dynamic sprites' slots), the graphics driver's
-// palette contents (it keeps the address of Game::Palette) and Allegro's colour map contents (color_map), GUI::Context's
+// palette contents (it keeps the address of Game::Palette) and Allegro's color map contents (color_map), GUI::Context's
 // values, the audio channels, the mouse cursor's graphic, the window title, the room's script exports and entity
 // names in the script system, the pathfinder and the walk-behind columns.
 //
@@ -98,7 +98,7 @@ void SwapOverlays(OverlayState &a, OverlayState &b)
     std::swap(a.FreeAnimationIDs, b.FreeAnimationIDs);
 }
 
-// Exchanges two colour maps in place: 64 KB, which a temporary copy would take on the stack
+// Exchanges two color maps in place: 64 KB, which a temporary copy would take on the stack
 void SwapColorMaps(COLOR_MAP &a, COLOR_MAP &b)
 {
     unsigned char *data_a = &a.data[0][0];

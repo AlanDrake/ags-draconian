@@ -175,7 +175,7 @@ void DynamicSprite_CopyTransparencyMask(ScriptDynamicSprite *dynsprite, int sour
 
     if (dst->GetColorDepth() != src->GetColorDepth())
     {
-        quit("!DynamicSprite.CopyTransparencyMask: sprites are not the same colour depth");
+        quit("!DynamicSprite.CopyTransparencyMask: sprites are not the same color depth");
     }
 
     // merge the source's transparency (alpha channel or mask) into the dynamic sprite

@@ -627,7 +627,7 @@ namespace AGS.Editor
         // Probably creating a new resized bitmap is not a good thing anyway,
         // could be better to return a original bitmap, and position & size it into respective control
         // using Graphics methods (which also may use accelerated transforms).
-        public static Bitmap GetBitmapForSpriteResizedKeepingAspectRatio(Sprite sprite, int width, int height, bool centreInNewCanvas, bool drawOutline, Color backgroundColour)
+        public static Bitmap GetBitmapForSpriteResizedKeepingAspectRatio(Sprite sprite, int width, int height, bool centreInNewCanvas, bool drawOutline, Color backgroundColor)
         {
             Size newSize = ResizeKeepingAspectRatio(new Size(sprite.Width, sprite.Height), new Size(width, height));
 
@@ -635,7 +635,7 @@ namespace AGS.Editor
 
             using (Graphics g = Graphics.FromImage(newBmp))
             {
-                g.Clear(backgroundColour);
+                g.Clear(backgroundColor);
                 int x = 0, y = 0;
 
                 using (Bitmap bitmapToDraw = Factory.NativeProxy.GetSpriteBitmapAs32Bit(sprite.Number, newSize.Width, newSize.Height))
@@ -734,7 +734,7 @@ namespace AGS.Editor
                     if (sprite.PixelFormat == PixelFormat.Format16bppRgb565)
                     {
                         Sprite gameSprite = Factory.AGSEditor.CurrentGame.RootSpriteFolder.FindSpriteByID(spriteSlot, true);
-                        if (gameSprite.TransparentColour != SpriteImportTransparency.NoTransparency)
+                        if (gameSprite.TransparentColor != SpriteImportTransparency.NoTransparency)
                             sprite32bppAlpha.MakeTransparent();
                     }
 
@@ -805,7 +805,7 @@ namespace AGS.Editor
             }
         }
 
-        public static Bitmap CreateCopyOfBitmapPreservingColourDepth(Bitmap source)
+        public static Bitmap CreateCopyOfBitmapPreservingColorDepth(Bitmap source)
         {
             Bitmap newImage = new Bitmap(source.Width, source.Height, source.PixelFormat);
 
@@ -833,7 +833,7 @@ namespace AGS.Editor
                     destPal.Entries[i] = sourcePal.Entries[i];
                 }
                 // The palette needs to be re-set onto the bitmap to force it
-                // to update its internal storage of the colours
+                // to update its internal storage of the colors
                 newImage.Palette = destPal;
             }
 

@@ -32,7 +32,7 @@ using namespace AGS::Engine;
 //
 //=============================================================================
 
-// ScriptOverlay* (int x, int y, int width, int font, int colour, const char* text, ...)
+// ScriptOverlay* (int x, int y, int width, int font, int color, const char* text, ...)
 ScriptOverlay *ScPl_Overlay_CreateTextual(int x, int y, int width, int font, int text_color, const char *text, ...)
 {
     API_PLUGIN_SCRIPT_SPRINTF(text);

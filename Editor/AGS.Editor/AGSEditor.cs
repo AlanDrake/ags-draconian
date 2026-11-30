@@ -965,14 +965,14 @@ namespace AGS.Editor
             if ((_game.Settings.ColorDepth == GameColorDepth.Palette) && !DoesGraphicDriverSupportPaletteEffects(_game.DefaultSetup.GraphicsDriver))
             {
                 errors.Add(new CompileWarning(
-                    string.Format("{0} selected as a default graphics driver may not be well suited for a 256-colour game. Consider Software driver instead.",
+                    string.Format("{0} selected as a default graphics driver may not be well suited for a 256-color game. Consider Software driver instead.",
                         Types.Utilities.GetEnumValueDescription(_game.DefaultSetup.GraphicsDriver))));
             }
 
 			if ((_game.Settings.ColorDepth == GameColorDepth.Palette) &&
 				(_game.Settings.RoomTransition == RoomTransitionStyle.CrossFade))
 			{
-				errors.Add(new CompileError("You cannot use the CrossFade room transition with 256-colour games"));
+				errors.Add(new CompileError("You cannot use the CrossFade room transition with 256-color games"));
 			}
 
 			if ((_game.Settings.DialogOptionsGUI < 0) ||

@@ -594,8 +594,8 @@ namespace AGS.Types
             PaletteEntry[] palette = new PaletteEntry[PALETTE_SIZE];
             for (int i = 0; i < palette.Length; i++)
             {
-                palette[i] = new PaletteEntry(i, _palette[i].Colour);
-                palette[i].ColourType = _palette[i].ColourType;
+                palette[i] = new PaletteEntry(i, _palette[i].Color);
+                palette[i].ColorType = _palette[i].ColorType;
             }
 
             if (parentOfPaletteNode.SelectSingleNode("Palette") == null)
@@ -604,11 +604,11 @@ namespace AGS.Types
             foreach (XmlNode palNode in SerializeUtils.GetChildNodes(parentOfPaletteNode, "Palette"))
             {
                 PaletteEntry paletteEntry = palette[Convert.ToInt32(palNode.Attributes["Index"].InnerText)];
-                paletteEntry.Colour = Color.FromArgb(
+                paletteEntry.Color = Color.FromArgb(
                     Convert.ToInt32(palNode.Attributes["Red"].InnerText),
                     Convert.ToInt32(palNode.Attributes["Green"].InnerText),
                     Convert.ToInt32(palNode.Attributes["Blue"].InnerText));
-                paletteEntry.ColourType = (PaletteColourType)Enum.Parse(typeof(PaletteColourType), palNode.Attributes["Type"].InnerText);
+                paletteEntry.ColorType = (PaletteColorType)Enum.Parse(typeof(PaletteColorType), palNode.Attributes["Type"].InnerText);
             }
             return palette;
         }
@@ -622,10 +622,10 @@ namespace AGS.Types
             {
                 writer.WriteStartElement("PaletteEntry");
                 writer.WriteAttributeString("Index", i.ToString());
-                writer.WriteAttributeString("Type", entry.ColourType.ToString());
-                writer.WriteAttributeString("Red", entry.Colour.R.ToString());
-                writer.WriteAttributeString("Green", entry.Colour.G.ToString());
-                writer.WriteAttributeString("Blue", entry.Colour.B.ToString());
+                writer.WriteAttributeString("Type", entry.ColorType.ToString());
+                writer.WriteAttributeString("Red", entry.Color.R.ToString());
+                writer.WriteAttributeString("Green", entry.Color.G.ToString());
+                writer.WriteAttributeString("Blue", entry.Color.B.ToString());
                 writer.WriteEndElement();
                 i++;
             }
@@ -1108,27 +1108,27 @@ namespace AGS.Types
             byte[] rawPalette = new byte[768];
             for (int i = 0; i < _palette.Length; i++)
             {
-                rawPalette[i * 3] = (byte)(_palette[i].Colour.R);
-                rawPalette[i * 3 + 1] = (byte)(_palette[i].Colour.G);
-                rawPalette[i * 3 + 2] = (byte)(_palette[i].Colour.B);
+                rawPalette[i * 3] = (byte)(_palette[i].Color.R);
+                rawPalette[i * 3 + 1] = (byte)(_palette[i].Color.G);
+                rawPalette[i * 3 + 2] = (byte)(_palette[i].Color.B);
             }
             return rawPalette;
         }
 
-        public void SetPaletteFromRawPAL(byte[] rawPalette, bool resetColourTypes)
+        public void SetPaletteFromRawPAL(byte[] rawPalette, bool resetColorTypes)
         {
             for (int i = 0; i < _palette.Length; i++)
             {
                 _palette[i] = new PaletteEntry(i, Color.FromArgb(rawPalette[i * 3], rawPalette[i * 3 + 1], rawPalette[i * 3 + 2]));
-                if (resetColourTypes)
+                if (resetColorTypes)
                 {
                     if (i <= 41)
                     {
-                        _palette[i].ColourType = PaletteColourType.Gamewide;
+                        _palette[i].ColorType = PaletteColorType.Gamewide;
                     }
                     else
                     {
-                        _palette[i].ColourType = PaletteColourType.Background;
+                        _palette[i].ColorType = PaletteColorType.Background;
                     }
                 }
             }

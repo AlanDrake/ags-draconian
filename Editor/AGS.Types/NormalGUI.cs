@@ -173,7 +173,7 @@ namespace AGS.Types
             set { _zorder = value; }
         }
 
-		[Description("Colour of the GUI border")]
+		[Description("Color of the GUI border")]
 		[Category("Appearance")]
         [Editor(typeof(ColorUIEditor), typeof(System.Drawing.Design.UITypeEditor))]
         [TypeConverter(typeof(CustomColorConverter))]
@@ -192,7 +192,7 @@ namespace AGS.Types
             set { Opacity = TypesHelper.Trans100ToAlpha255(value); }
         }
 
-        [Description("Opacity of the GUI, from 0 (invisible) to 255 (solid). Does not work with 8-bit colour games.")]
+        [Description("Opacity of the GUI, from 0 (invisible) to 255 (solid). Does not work with 8-bit color games.")]
         [Category("Appearance")]
         public int Opacity
         {

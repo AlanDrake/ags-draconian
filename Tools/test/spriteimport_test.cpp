@@ -190,9 +190,9 @@ PixelBuffer ImportDefault8Sprite(const GameColorSettings *use_color_set, const R
     if (room_pal_cache)
     {
         sprite.RemapToRoomPalette = true;
-        sprite.ColoursLockedToRoom = room_to_use;
+        sprite.ColorsLockedToRoom = room_to_use;
     }
-    sprite.TransparentColour = trans;
+    sprite.TransparentColor = trans;
     const auto *src_data = image.GetData();
     HError err = ConvertSpriteForGame(image, &pal, dest, set, room_pal_cache, sprite);
     EXPECT_TRUE(err);
@@ -218,7 +218,7 @@ PixelBuffer ImportDefault16Sprite(GameColorDepth convert_to_depth = kGameColorDe
     auto set = GetDefColorSet16();
     set.ColorDepth = convert_to_depth;
     SpriteData sprite = GetDefImport(4, 4, 16);
-    sprite.TransparentColour = trans;
+    sprite.TransparentColor = trans;
     const auto *src_data = image.GetData();
     HError err = ConvertSpriteForGame(image, nullptr, dest, set, nullptr, sprite);
     EXPECT_TRUE(err);
@@ -238,7 +238,7 @@ PixelBuffer ImportDefault32Sprite(GameColorDepth convert_to_depth = kGameColorDe
     auto set = GetDefColorSet32();
     set.ColorDepth = convert_to_depth;
     SpriteData sprite = GetDefImport(4, 4, 32);
-    sprite.TransparentColour = trans;
+    sprite.TransparentColor = trans;
     const auto *src_data = image.GetData();
     HError err = ConvertSpriteForGame(image, nullptr, dest, set, nullptr, sprite);
     EXPECT_TRUE(err);
@@ -444,7 +444,7 @@ TEST(SpriteImport, Transparency32To16LeaveAsIs)
     auto set = GetDefColorSet32();
     set.ColorDepth = kGameColorDepth_HighColor;
     SpriteData sprite = GetDefImport(4, 4, 32);
-    sprite.TransparentColour = kSpriteImport_LeaveAsIs;
+    sprite.TransparentColor = kSpriteImport_LeaveAsIs;
     HError err = ConvertSpriteForGame(image, nullptr, dest, set, nullptr, sprite);
     ASSERT_TRUE(err);
     ASSERT_EQ(kPxFmt_R5G6B5, dest.GetFormat());
@@ -806,7 +806,7 @@ TEST(SpriteImport, Import8RemapToRoomPalette)
     color_set.Palette[16] = {0, 0, 0};
     // Give some color slots to the room background
     for (int i = 10; i < PAL_SIZE; ++i)
-        color_set.PalUses[i] = kPaletteColourType_Background;
+        color_set.PalUses[i] = kPaletteColorType_Background;
 
     // Convert to Allegro 4's 16-bit RGB palette
     for (auto &p : color_set.Palette)

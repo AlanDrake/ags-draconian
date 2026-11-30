@@ -76,7 +76,7 @@ and update loops; it was measured at a few instructions a function (LOG.md "5.1a
   (`init_sprite_cache`), and `Game::SetCurrent` attaches another game's table (section 8, "Dynamic sprites").
 - **The palette is game state**: a save holds it, so it is `Game::Palette`. The graphics drivers convert 8-bit
   bitmaps through a pointer given once, when the driver is created (`IGraphicsDriver::SetIndexedPalette`), and the
-  game changes the colours in place. No call at each place that changes it, no copy that could go stale.
+  game changes the colors in place. No call at each place that changes it, no copy that could go stale.
 - **The draw caches** (textures per character, object, GUI, overlay) are derived from a `Game` and belong to neither
   context: they stay with the render code and are rebuilt when a `Game` becomes current.
 - **Globals that stay** are listed with a reason in `Script/check_layers.py` (`EXTERN_ALLOWED`): constants, the
@@ -212,7 +212,7 @@ a failed restore leaves the running game untouched, and tests build a `Game` on 
 
 - **Every data member of the GUI classes is a field of a plain record with a table**, one `Def` (what the game file
   holds) and one `State` (what exists only during play) per level of the hierarchy: `GUIObjectDef/State`,
-  `GUIDef/GUIState` (`GUIMain`), `GUIControlDef/State`, `GUITextStyleDef/State` (font, colours, alignment),
+  `GUIDef/GUIState` (`GUIMain`), `GUIControlDef/State`, `GUITextStyleDef/State` (font, colors, alignment),
   `GUITextDef`, `GUIButtonDef/State`, `GUILabelState`, `GUIInvWindowDef/State`, `GUIListBoxDef/State`,
   `GUISliderDef/State`, `GUITextBoxDef`: nineteen records, in the classes' headers, their tables in the classes'
   sources. The classes stay in `Common/gui` (the editor's bridge draws previews from them) and derive from their
@@ -222,11 +222,11 @@ a failed restore leaves the running game untouched, and tests build a `Game` on 
   each of the eleven classes declares the two. **A field added to a GUI class is a field of its level's record with a
   row, never a member of the class.** Three rows are `Opaque` for want of value operations (`GUIObjectState::Space`,
   `GUIDef::ControlRefs`, `GUIState::Controls`).
-- **Roles**: `Saved` is what a script or the play changes (position, size, colours, flags, text, images, a list box's
+- **Roles**: `Saved` is what a script or the play changes (position, size, colors, flags, text, images, a list box's
   items, selection and top item, a slider's values, the control under the mouse and the pressed one, `Activated`, the
   transform, the shader, a button's image offsets, `PropertyOverrides`); `FromDefinition` the id, script name, a
   control's parent, a GUI's control references, a button's click action, a text box's flags; `Derived` the caches
-  (current image and colours, metrics, the text to draw, the draw order), computed again after a restore by
+  (current image and colors, metrics, the text to draw, the draw order), computed again after a restore by
   `UpdateDerivedValues()`, one virtual per level; `Transient` the input and redraw state (`Pushed`, `MouseOver`,
   `WasFocused`, `Changed`...).
 - **`Game` holds live copies of the GUIs and controls** (`Guis`, `GuiButtons`, `GuiInvWindows`, `GuiLabels`,
@@ -521,7 +521,7 @@ legacy reader, no `ReadFromSavegame` method and no version per component.
 The signature `AGS Draconian saved game` (`SavegameSource::Signature`; upstream's is `UpstreamSignature`, so that an
 upstream engine says "not an AGS save" instead of misreading the file), then the header: the revision, the file
 format block (`SavegameFileFormat`: its size, flags and the offsets of the environment info, the user description and
-the game data), the environment info (engine, version, game GUID, game name, game file, data version, colour depth,
+the game data), the environment info (engine, version, game GUID, game name, game file, data version, color depth,
 unique id), the user's text and image, so that a save list shows any save. Then `<Blocks>`, the blocks, `</Blocks>`.
 A block is a name tag, a header of four `int32` (the header's size, the flags, whose one bit is deflate, the data's size,
 its size inflated), the data and the closing tag; a block the selection leaves out is read past by its size, and a name
@@ -786,7 +786,7 @@ cache marks the slots of the attached set in its slot table and answers `operato
 stays the one lookup for every sprite number** (a dynamic sprite's number is valid wherever a sprite number is, C3); the
 sprite file's sprites keep the cache's storage, limit and eviction (an asset cache that lasts as long as the game file and
 holds nothing a save needs). `SpriteCache::SwitchGameSprites(table, set)` attaches another game's pair and carries the
-asset sprites' infos over (the cache writes a sprite's size and colour depth into the attached table when it is first
+asset sprites' infos over (the cache writes a sprite's size and color depth into the attached table when it is first
 loaded, so a table that was not attached is stale). The save's reader puts a sprite into the set of the game aside, which
 notifies nobody; the textures of dynamic slots are dropped when a game is suspended. The original target was a separate
 sprite asset service in `EngineServices` for the static sprites with a lookup in front of both; what is built is the

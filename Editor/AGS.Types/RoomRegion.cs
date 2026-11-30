@@ -64,7 +64,7 @@ namespace AGS.Types
             set { _scriptName = Utilities.ValidateScriptName(value); }
         }
 
-        [Description("Use a coloured tint for characters and objects on this region, rather than adjusting their brightness")]
+        [Description("Use a colored tint for characters and objects on this region, rather than adjusting their brightness")]
         [Category("Lighting")]
         [DefaultValue(false)]
         [RefreshProperties(RefreshProperties.All)]
@@ -107,7 +107,7 @@ namespace AGS.Types
             set { _blueTint = value; }
         }
 
-        [Description("The saturation of the region tint (1=minimal tint, 255=fully colourize)")]
+        [Description("The saturation of the region tint (1=minimal tint, 255=fully colorize)")]
         [Category("Lighting")]
         [DefaultValue(127)]
         public int TintSaturation
@@ -116,7 +116,7 @@ namespace AGS.Types
             set
             {
                 if (value == 0)
-                    throw new ArgumentOutOfRangeException("Saturation cannot be 0, disable colour tint instead");
+                    throw new ArgumentOutOfRangeException("Saturation cannot be 0, disable color tint instead");
                 _tintAmount = value;
             }
         }

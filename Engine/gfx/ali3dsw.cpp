@@ -72,7 +72,7 @@ bool SDLRendererGraphicsDriver::IsModeSupported(const DisplayMode &mode)
     }
     if (mode.ColorDepth != 32)
     {
-        SDL_SetError("Display colour depth not supported: %d", mode.ColorDepth);
+        SDL_SetError("Display color depth not supported: %d", mode.ColorDepth);
         return false;
     }
     return true;

@@ -34,12 +34,12 @@ namespace AGS.Editor
             this.groupBox2 = new System.Windows.Forms.GroupBox();
             this.label6 = new System.Windows.Forms.Label();
             this.lblPaletteIntro = new System.Windows.Forms.Label();
-            this.colourFinderPage = new System.Windows.Forms.TabPage();
+            this.colorFinderPage = new System.Windows.Forms.TabPage();
             this.groupBox1 = new System.Windows.Forms.GroupBox();
             this.panel1 = new System.Windows.Forms.Panel();
             this.label1 = new System.Windows.Forms.Label();
             this.panel2 = new System.Windows.Forms.Panel();
-            this.txtLegacyColourNumber = new System.Windows.Forms.TextBox();
+            this.txtLegacyColorNumber = new System.Windows.Forms.TextBox();
             this.label7 = new System.Windows.Forms.Label();
             this.label5 = new System.Windows.Forms.Label();
             this.txtCommaSeparated = new System.Windows.Forms.TextBox();
@@ -47,14 +47,14 @@ namespace AGS.Editor
             this.txtWebColor = new System.Windows.Forms.TextBox();
             this.label3 = new System.Windows.Forms.Label();
             this.btnColorDialog = new System.Windows.Forms.Button();
-            this.txtColourNumber = new System.Windows.Forms.TextBox();
+            this.txtColorNumber = new System.Windows.Forms.TextBox();
             this.label2 = new System.Windows.Forms.Label();
             this.palettePanel = new AGS.Editor.BufferedPanel();
-            this.blockOfColour = new AGS.Editor.BufferedPanel();
+            this.blockOfColor = new AGS.Editor.BufferedPanel();
             this.tabControl.SuspendLayout();
             this.palettePage.SuspendLayout();
             this.groupBox2.SuspendLayout();
-            this.colourFinderPage.SuspendLayout();
+            this.colorFinderPage.SuspendLayout();
             this.groupBox1.SuspendLayout();
             this.panel1.SuspendLayout();
             this.panel2.SuspendLayout();
@@ -63,7 +63,7 @@ namespace AGS.Editor
             // tabControl
             // 
             this.tabControl.Controls.Add(this.palettePage);
-            this.tabControl.Controls.Add(this.colourFinderPage);
+            this.tabControl.Controls.Add(this.colorFinderPage);
             this.tabControl.Location = new System.Drawing.Point(3, 3);
             this.tabControl.Name = "tabControl";
             this.tabControl.SelectedIndex = 0;
@@ -101,7 +101,7 @@ namespace AGS.Editor
             this.label6.Name = "label6";
             this.label6.Size = new System.Drawing.Size(397, 26);
             this.label6.TabIndex = 2;
-            this.label6.Text = "Click in the grid below to select a colour. Control-click to select additional co" +
+            this.label6.Text = "Click in the grid below to select a color. Control-click to select additional co" +
     "lours; Shift-click to select a range.  Right click to import/export.";
             // 
             // lblPaletteIntro
@@ -115,16 +115,16 @@ namespace AGS.Editor
             this.lblPaletteIntro.Text = "This palette information will only be used for drawing any 8-bit graphics that yo" +
     "u may have imported.";
             // 
-            // colourFinderPage
+            // colorFinderPage
             // 
-            this.colourFinderPage.Controls.Add(this.groupBox1);
-            this.colourFinderPage.Location = new System.Drawing.Point(4, 22);
-            this.colourFinderPage.Name = "colourFinderPage";
-            this.colourFinderPage.Padding = new System.Windows.Forms.Padding(3);
-            this.colourFinderPage.Size = new System.Drawing.Size(447, 423);
-            this.colourFinderPage.TabIndex = 1;
-            this.colourFinderPage.Text = "Colour Finder";
-            this.colourFinderPage.UseVisualStyleBackColor = true;
+            this.colorFinderPage.Controls.Add(this.groupBox1);
+            this.colorFinderPage.Location = new System.Drawing.Point(4, 22);
+            this.colorFinderPage.Name = "colorFinderPage";
+            this.colorFinderPage.Padding = new System.Windows.Forms.Padding(3);
+            this.colorFinderPage.Size = new System.Drawing.Size(447, 423);
+            this.colorFinderPage.TabIndex = 1;
+            this.colorFinderPage.Text = "Color Finder";
+            this.colorFinderPage.UseVisualStyleBackColor = true;
             // 
             // groupBox1
             // 
@@ -135,7 +135,7 @@ namespace AGS.Editor
             this.groupBox1.Size = new System.Drawing.Size(435, 411);
             this.groupBox1.TabIndex = 1;
             this.groupBox1.TabStop = false;
-            this.groupBox1.Text = "Colour Finder";
+            this.groupBox1.Text = "Color Finder";
             // 
             // panel1
             // 
@@ -156,7 +156,7 @@ namespace AGS.Editor
             // 
             // panel2
             // 
-            this.panel2.Controls.Add(this.txtLegacyColourNumber);
+            this.panel2.Controls.Add(this.txtLegacyColorNumber);
             this.panel2.Controls.Add(this.label7);
             this.panel2.Controls.Add(this.label5);
             this.panel2.Controls.Add(this.txtCommaSeparated);
@@ -164,23 +164,23 @@ namespace AGS.Editor
             this.panel2.Controls.Add(this.txtWebColor);
             this.panel2.Controls.Add(this.label3);
             this.panel2.Controls.Add(this.btnColorDialog);
-            this.panel2.Controls.Add(this.blockOfColour);
-            this.panel2.Controls.Add(this.txtColourNumber);
+            this.panel2.Controls.Add(this.blockOfColor);
+            this.panel2.Controls.Add(this.txtColorNumber);
             this.panel2.Controls.Add(this.label2);
             this.panel2.Location = new System.Drawing.Point(6, 168);
             this.panel2.Name = "panel2";
             this.panel2.Size = new System.Drawing.Size(420, 237);
             this.panel2.TabIndex = 23;
             // 
-            // txtLegacyColourNumber
+            // txtLegacyColorNumber
             // 
-            this.txtLegacyColourNumber.Location = new System.Drawing.Point(207, 90);
-            this.txtLegacyColourNumber.MaxLength = 0;
-            this.txtLegacyColourNumber.Name = "txtLegacyColourNumber";
-            this.txtLegacyColourNumber.Size = new System.Drawing.Size(99, 21);
-            this.txtLegacyColourNumber.TabIndex = 32;
-            this.txtLegacyColourNumber.Text = "0";
-            this.txtLegacyColourNumber.TextChanged += new System.EventHandler(this.txtLegacyColourNumber_TextChanged);
+            this.txtLegacyColorNumber.Location = new System.Drawing.Point(207, 90);
+            this.txtLegacyColorNumber.MaxLength = 0;
+            this.txtLegacyColorNumber.Name = "txtLegacyColorNumber";
+            this.txtLegacyColorNumber.Size = new System.Drawing.Size(99, 21);
+            this.txtLegacyColorNumber.TabIndex = 32;
+            this.txtLegacyColorNumber.Text = "0";
+            this.txtLegacyColorNumber.TextChanged += new System.EventHandler(this.txtLegacyColorNumber_TextChanged);
             // 
             // label7
             // 
@@ -189,7 +189,7 @@ namespace AGS.Editor
             this.label7.Name = "label7";
             this.label7.Size = new System.Drawing.Size(168, 13);
             this.label7.TabIndex = 31;
-            this.label7.Text = "Legacy (AGS 3.*) Colour number:\r\n";
+            this.label7.Text = "Legacy (AGS 3.*) Color number:\r\n";
             // 
             // label5
             // 
@@ -244,19 +244,19 @@ namespace AGS.Editor
             this.btnColorDialog.Name = "btnColorDialog";
             this.btnColorDialog.Size = new System.Drawing.Size(96, 21);
             this.btnColorDialog.TabIndex = 25;
-            this.btnColorDialog.Text = "Find Colour...";
+            this.btnColorDialog.Text = "Find Color...";
             this.btnColorDialog.UseVisualStyleBackColor = true;
             this.btnColorDialog.Click += new System.EventHandler(this.btnColorDialog_Click);
             // 
-            // txtColourNumber
+            // txtColorNumber
             // 
-            this.txtColourNumber.Location = new System.Drawing.Point(207, 10);
-            this.txtColourNumber.MaxLength = 10;
-            this.txtColourNumber.Name = "txtColourNumber";
-            this.txtColourNumber.Size = new System.Drawing.Size(99, 21);
-            this.txtColourNumber.TabIndex = 23;
-            this.txtColourNumber.Text = "0";
-            this.txtColourNumber.TextChanged += new System.EventHandler(this.txtColourNumber_TextChanged);
+            this.txtColorNumber.Location = new System.Drawing.Point(207, 10);
+            this.txtColorNumber.MaxLength = 10;
+            this.txtColorNumber.Name = "txtColorNumber";
+            this.txtColorNumber.Size = new System.Drawing.Size(99, 21);
+            this.txtColorNumber.TabIndex = 23;
+            this.txtColorNumber.Text = "0";
+            this.txtColorNumber.TextChanged += new System.EventHandler(this.txtColorNumber_TextChanged);
             // 
             // label2
             // 
@@ -265,7 +265,7 @@ namespace AGS.Editor
             this.label2.Name = "label2";
             this.label2.Size = new System.Drawing.Size(158, 13);
             this.label2.TabIndex = 22;
-            this.label2.Text = "Colour number (0xAARRGGBB):";
+            this.label2.Text = "Color number (0xAARRGGBB):";
             // 
             // palettePanel
             // 
@@ -276,13 +276,13 @@ namespace AGS.Editor
             this.palettePanel.Paint += new System.Windows.Forms.PaintEventHandler(this.palettePanel_Paint);
             this.palettePanel.MouseDown += new System.Windows.Forms.MouseEventHandler(this.palettePanel_MouseDown);
             // 
-            // blockOfColour
+            // blockOfColor
             // 
-            this.blockOfColour.Location = new System.Drawing.Point(13, 131);
-            this.blockOfColour.Name = "blockOfColour";
-            this.blockOfColour.Size = new System.Drawing.Size(395, 47);
-            this.blockOfColour.TabIndex = 24;
-            this.blockOfColour.Paint += new System.Windows.Forms.PaintEventHandler(this.blockOfColour_Paint);
+            this.blockOfColor.Location = new System.Drawing.Point(13, 131);
+            this.blockOfColor.Name = "blockOfColor";
+            this.blockOfColor.Size = new System.Drawing.Size(395, 47);
+            this.blockOfColor.TabIndex = 24;
+            this.blockOfColor.Paint += new System.Windows.Forms.PaintEventHandler(this.blockOfColor_Paint);
             // 
             // PaletteEditor
             // 
@@ -297,7 +297,7 @@ namespace AGS.Editor
             this.palettePage.ResumeLayout(false);
             this.groupBox2.ResumeLayout(false);
             this.groupBox2.PerformLayout();
-            this.colourFinderPage.ResumeLayout(false);
+            this.colorFinderPage.ResumeLayout(false);
             this.groupBox1.ResumeLayout(false);
             this.panel1.ResumeLayout(false);
             this.panel2.ResumeLayout(false);
@@ -312,12 +312,12 @@ namespace AGS.Editor
         private System.Windows.Forms.TabPage palettePage;
         private System.Windows.Forms.GroupBox groupBox2;
         private System.Windows.Forms.Label lblPaletteIntro;
-        private System.Windows.Forms.TabPage colourFinderPage;
+        private System.Windows.Forms.TabPage colorFinderPage;
         private System.Windows.Forms.GroupBox groupBox1;
         private BufferedPanel palettePanel;
         private System.Windows.Forms.Label label6;
         private System.Windows.Forms.Panel panel2;
-        private System.Windows.Forms.TextBox txtLegacyColourNumber;
+        private System.Windows.Forms.TextBox txtLegacyColorNumber;
         private System.Windows.Forms.Label label7;
         private System.Windows.Forms.Label label5;
         private System.Windows.Forms.TextBox txtCommaSeparated;
@@ -325,8 +325,8 @@ namespace AGS.Editor
         private System.Windows.Forms.TextBox txtWebColor;
         private System.Windows.Forms.Label label3;
         private System.Windows.Forms.Button btnColorDialog;
-        private BufferedPanel blockOfColour;
-        private System.Windows.Forms.TextBox txtColourNumber;
+        private BufferedPanel blockOfColor;
+        private System.Windows.Forms.TextBox txtColorNumber;
         private System.Windows.Forms.Label label2;
         private System.Windows.Forms.Panel panel1;
         private System.Windows.Forms.Label label1;

@@ -31,7 +31,7 @@ public:
     bool SupportsExtendedCharacters(int fontNumber) override;
     int GetTextWidth(const char *text, int fontNumber) override;
     int GetTextHeight(const char *text, int fontNumber) override;
-    void RenderText(const char *text, int fontNumber, BITMAP *destination, int x, int y, int colour) override;
+    void RenderText(const char *text, int fontNumber, BITMAP *destination, int x, int y, int color) override;
     void AdjustYCoordinateForFont(int *ycoord, int fontNumber) override;
     void EnsureTextValidForFont(char *text, int fontNumber) override;
 
@@ -63,10 +63,10 @@ public:
     virtual ~WFNFontRenderer() = default;
 
 private:
-    void RenderTextInternal(const char *text, int font_number, BITMAP *destination, int x, int y, int colour,
+    void RenderTextInternal(const char *text, int font_number, BITMAP *destination, int x, int y, int color,
                             bool silhouette);
 
-    void BuildPaletteShadeColors(int colour, int base_shade, color_t shade_colors[16]) const;
+    void BuildPaletteShadeColors(int color, int base_shade, color_t shade_colors[16]) const;
 
     struct FontData
     {

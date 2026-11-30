@@ -44,12 +44,12 @@ struct GameColorSettings
 {
     GameColorDepth ColorDepth = kGameColorDepth_Undefined;
     AGS::Common::Palette Palette;
-    std::array<PaletteColourType, PAL_SIZE> PalUses;
+    std::array<PaletteColorType, PAL_SIZE> PalUses;
 
     GameColorSettings()
     {
         std::fill(Palette.begin(), Palette.end(), RGB{0, 0, 0, 0});
-        std::fill(PalUses.begin(), PalUses.end(), kPaletteColourType_Gamewide);
+        std::fill(PalUses.begin(), PalUses.end(), kPaletteColorType_Gamewide);
     }
 };
 
@@ -60,7 +60,7 @@ typedef std::map<int, std::unique_ptr<Palette>> RoomPaletteCache;
 
 // Merges game and room palettes into the destination paletter, according to the "pal uses" rules
 void MergePalettes(Palette &dest_pal, const Palette &game_pal, const Palette &room_pal,
-                   const std::array<PaletteColourType, PAL_SIZE> &pal_uses);
+                   const std::array<PaletteColorType, PAL_SIZE> &pal_uses);
 // Converts image in accordance to the sprite specs.
 // The final image will be located in dst_image.
 // If no format conversion is necessary, then moves original image to dst_image,

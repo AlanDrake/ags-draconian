@@ -119,12 +119,12 @@ namespace AGS.Editor
         {
             get
             {
-                if (radTransColourIndex.Checked) { return SpriteImportTransparency.PaletteIndex; };
-                if (radTransColourTopLeftPixel.Checked) { return SpriteImportTransparency.TopLeft; };
-                if (radTransColourBottomLeftPixel.Checked) { return SpriteImportTransparency.BottomLeft; };
-                if (radTransColourTopRightPixel.Checked) { return SpriteImportTransparency.TopRight; };
-                if (radTransColourBottomRightPixel.Checked) { return SpriteImportTransparency.BottomRight; };
-                if (radTransColourNone.Checked) { return SpriteImportTransparency.NoTransparency; };
+                if (radTransColorIndex.Checked) { return SpriteImportTransparency.PaletteIndex; };
+                if (radTransColorTopLeftPixel.Checked) { return SpriteImportTransparency.TopLeft; };
+                if (radTransColorBottomLeftPixel.Checked) { return SpriteImportTransparency.BottomLeft; };
+                if (radTransColorTopRightPixel.Checked) { return SpriteImportTransparency.TopRight; };
+                if (radTransColorBottomRightPixel.Checked) { return SpriteImportTransparency.BottomRight; };
+                if (radTransColorNone.Checked) { return SpriteImportTransparency.NoTransparency; };
                 return SpriteImportTransparency.LeaveAsIs;
             }
 
@@ -133,35 +133,35 @@ namespace AGS.Editor
                 switch(value)
                 {
                     case SpriteImportTransparency.PaletteIndex0:
-                        radTransColourIndex.Checked = true;
+                        radTransColorIndex.Checked = true;
                         udTransColorIndex.Value = 0;
                         break;
                     case SpriteImportTransparency.PaletteIndex:
-                        radTransColourIndex.Checked = true;
+                        radTransColorIndex.Checked = true;
                         break;
                     case SpriteImportTransparency.TopLeft:
-                        radTransColourTopLeftPixel.Checked = true;
+                        radTransColorTopLeftPixel.Checked = true;
                         break;
                     case SpriteImportTransparency.BottomLeft:
-                        radTransColourBottomLeftPixel.Checked = true;
+                        radTransColorBottomLeftPixel.Checked = true;
                         break;
                     case SpriteImportTransparency.TopRight:
-                        radTransColourTopRightPixel.Checked = true;
+                        radTransColorTopRightPixel.Checked = true;
                         break;
                     case SpriteImportTransparency.BottomRight:
-                        radTransColourBottomRightPixel.Checked = true;
+                        radTransColorBottomRightPixel.Checked = true;
                         break;
                     case SpriteImportTransparency.NoTransparency:
-                        radTransColourNone.Checked = true;
+                        radTransColorNone.Checked = true;
                         break;
                     default:
-                        radTransColourLeaveAsIs.Checked = true;
+                        radTransColorLeaveAsIs.Checked = true;
                         break;
                 }
             }
         }
 
-        public int TransparentColourIndex
+        public int TransparentColorIndex
         {
             get { return (int)udTransColorIndex.Value; }
             set { udTransColorIndex.Value = value; }
@@ -221,8 +221,8 @@ namespace AGS.Editor
             InitControls(); // extra init
 
             // set defaults from the old sprite
-            SpriteImportMethod = replace.TransparentColour;
-            TransparentColourIndex = replace.TransparentColourIndex;
+            SpriteImportMethod = replace.TransparentColor;
+            TransparentColorIndex = replace.TransparentColorIndex;
             SelectionOffset = new Point(replace.OffsetX, replace.OffsetY);
             SelectionSize = new Size(replace.Width, replace.Height);
             ImportColorDepth = replace.ImportColorDepth;
@@ -259,7 +259,7 @@ namespace AGS.Editor
 
             // set defaults from the old sprite
             Sprite previous = replaces[0];
-            SpriteImportMethod = previous.TransparentColour;
+            SpriteImportMethod = previous.TransparentColor;
             SelectionOffset = new Point(previous.OffsetX, previous.OffsetY);
             SelectionSize = new Size(previous.Width, previous.Height);
             ImportColorDepth = previous.ImportColorDepth;
@@ -295,8 +295,8 @@ namespace AGS.Editor
             InitControls(); // extra init
 
             // set defaults from the old sprite
-            SpriteImportMethod = replace.TransparentColour;
-            TransparentColourIndex = replace.TransparentColourIndex;
+            SpriteImportMethod = replace.TransparentColor;
+            TransparentColorIndex = replace.TransparentColorIndex;
             SelectionOffset = new Point(replace.OffsetX, replace.OffsetY);
             SelectionSize = new Size(replace.Width, replace.Height);
             ImportColorDepth = replace.ImportColorDepth;
@@ -337,7 +337,7 @@ namespace AGS.Editor
                 this.SpriteImportMethod = SpriteImportTransparency.LeaveAsIs;
             }
 
-            // enable or disable things based on the colour depth
+            // enable or disable things based on the color depth
             chkRoomBackground.Enabled = gameUsesIndexedPalette;
 
             // if tiling direction hasn't been set yet, just take the first option
@@ -394,13 +394,13 @@ namespace AGS.Editor
             scrollWindowSizer.Height = 0;
             previewPanel.Controls.Add(scrollWindowSizer);
 
-            // update colour preview
-            panelIndex0.BackColor = GetRefPaletteColor(this.TransparentColourIndex);
+            // update color preview
+            panelIndex0.BackColor = GetRefPaletteColor(this.TransparentColorIndex);
 
             previewPanel.Refresh();
         }
 
-        private void updateCornerColours(Point point, Size size)
+        private void updateCornerColors(Point point, Size size)
         {
             if (size.Width > 0 && size.Height > 0)
             {
@@ -474,8 +474,8 @@ namespace AGS.Editor
                 {
                     if (first)
                     {
-                        // update colours based on the selection
-                        updateCornerColours(rect.Location, rect.Size);
+                        // update colors based on the selection
+                        updateCornerColors(rect.Location, rect.Size);
                         first = false;
                     }
 
@@ -490,8 +490,8 @@ namespace AGS.Editor
             }
             else
             {
-                // if not tiling, reset the colours
-                updateCornerColours(new Point(0, 0), new Size(image.Width, image.Height));
+                // if not tiling, reset the colors
+                updateCornerColors(new Point(0, 0), new Size(image.Width, image.Height));
             }
         }
 
@@ -515,7 +515,7 @@ namespace AGS.Editor
             {
 
                 SpriteTools.ReplaceSprites(replace, image, new SpriteImportOptions(ImportColorDepth, RemapToGamePalette,
-                    UseBackgroundSlots, SpriteImportMethod, TransparentColourIndex, filename, 0), spritesheet/*, originalPalette*/);
+                    UseBackgroundSlots, SpriteImportMethod, TransparentColorIndex, filename, 0), spritesheet/*, originalPalette*/);
             }
             catch (AGSEditorException ex)
             {
@@ -545,12 +545,12 @@ namespace AGS.Editor
                 {
                     // in the interest of speed, import the existing bitmap if the file has a single frame
                     SpriteTools.ImportNewSprites(folder, image, new SpriteImportOptions(ImportColorDepth, RemapToGamePalette,
-                        UseBackgroundSlots, SpriteImportMethod, TransparentColourIndex, filename, 0), spritesheet, originalPalette);
+                        UseBackgroundSlots, SpriteImportMethod, TransparentColorIndex, filename, 0), spritesheet, originalPalette);
                 }
                 else
                 {
                     SpriteTools.ImportNewSprites(folder, new SpriteImportOptions(ImportColorDepth, RemapToGamePalette,
-                        UseBackgroundSlots, SpriteImportMethod, TransparentColourIndex, filename), spritesheet);
+                        UseBackgroundSlots, SpriteImportMethod, TransparentColorIndex, filename), spritesheet);
                 }
             }
             catch (AGSEditorException ex)
@@ -748,8 +748,8 @@ namespace AGS.Editor
 
         private void udTransColorIndex_ValueChanged(object sender, EventArgs e)
         {
-            panelIndex0.BackColor = GetRefPaletteColor(this.TransparentColourIndex);
-            radTransColourIndex.Checked = true;
+            panelIndex0.BackColor = GetRefPaletteColor(this.TransparentColorIndex);
+            radTransColorIndex.Checked = true;
         }
 
         private void SpriteImportWindow_Load(object sender, EventArgs e)

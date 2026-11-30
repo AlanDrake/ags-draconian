@@ -89,7 +89,7 @@ void RemoveRoomEntityNames(const Room &room);
 void SuspendRoom();
 // Builds again what the engine derives from the loaded room of the current game, as the room's load builds it, without
 // changing the game: the room script's exports and the entities' names (ExportRoomEntityNames), the walk-behinds'
-// columns, the anti-aliasing colour table and the light table of an 8-bit game (color_map, rgb_map), the pathfinder,
+// columns, the anti-aliasing color table and the light table of an 8-bit game (color_map, rgb_map), the pathfinder,
 // the room's draw data; the screen, the background, the cursor and the GUIs are marked to be drawn again, and the
 // palette of a game of more than 8 bits is given to the driver (an 8-bit game's comes with the fade-in). The reverse of
 // SuspendRoom.

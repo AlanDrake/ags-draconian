@@ -19,24 +19,24 @@ namespace AGS.Editor.Utils
         // but is used here for the purpose of code consistency.
         // It is meant to be automatically adjusted during sprite import.
         public bool ImportAlpha;
-        public bool RemapColours;
+        public bool RemapColors;
         public bool UseRoomBackground;
         public SpriteImportTransparency Transparency;
-        public int TransparentColourIndex;
+        public int TransparentColorIndex;
         public string Filename;
         public int Frame;
         public Rectangle Selection;
         public bool Tile;
 
-        public SpriteImportOptions(SpriteImportColorDepth colorDepth, bool remapColours, bool useRoomBackground,
+        public SpriteImportOptions(SpriteImportColorDepth colorDepth, bool remapColors, bool useRoomBackground,
             SpriteImportTransparency transparency, int transIndex, string filename, int frame, Rectangle selection, bool tile)
         {
             ImportColorDepth = colorDepth;
             ImportAlpha = true; // auto-enable by default, will be adjusted during sprite import
-            RemapColours = remapColours;
+            RemapColors = remapColors;
             UseRoomBackground = useRoomBackground;
             Transparency = transparency;
-            TransparentColourIndex = transIndex;
+            TransparentColorIndex = transIndex;
             Filename = filename;
             Frame = frame;
             Selection = selection;
@@ -46,17 +46,17 @@ namespace AGS.Editor.Utils
         /// <summary>
         /// Initializes only most basic options.
         /// </summary>
-        public SpriteImportOptions(SpriteImportColorDepth colorDepth, bool remapColours, bool useRoomBackground, SpriteImportTransparency transparency, int transIndex)
-            : this(colorDepth, remapColours, useRoomBackground, transparency, transIndex, "", 0, Rectangle.Empty, false)
+        public SpriteImportOptions(SpriteImportColorDepth colorDepth, bool remapColors, bool useRoomBackground, SpriteImportTransparency transparency, int transIndex)
+            : this(colorDepth, remapColors, useRoomBackground, transparency, transIndex, "", 0, Rectangle.Empty, false)
         {
         }
 
         /// <summary>
         /// Initializes options with a filename and optional frame (for multi-frame image formats).
         /// </summary>
-        public SpriteImportOptions(SpriteImportColorDepth colorDepth, bool remapColours, bool useRoomBackground,
+        public SpriteImportOptions(SpriteImportColorDepth colorDepth, bool remapColors, bool useRoomBackground,
             SpriteImportTransparency transparency, int transIndex, string filename, int frame = 0)
-            : this(colorDepth, remapColours, useRoomBackground, transparency, transIndex, filename, frame, Rectangle.Empty, false)
+            : this(colorDepth, remapColors, useRoomBackground, transparency, transIndex, filename, frame, Rectangle.Empty, false)
         {
         }
 
@@ -64,8 +64,8 @@ namespace AGS.Editor.Utils
         /// Initializes options by copying existing options.
         /// </summary>
         public SpriteImportOptions(SpriteImportOptions baseOptions)
-            : this(baseOptions.ImportColorDepth, baseOptions.RemapColours, baseOptions.UseRoomBackground, baseOptions.Transparency,
-                  baseOptions.TransparentColourIndex, baseOptions.Filename, baseOptions.Frame, baseOptions.Selection, baseOptions.Tile)
+            : this(baseOptions.ImportColorDepth, baseOptions.RemapColors, baseOptions.UseRoomBackground, baseOptions.Transparency,
+                  baseOptions.TransparentColorIndex, baseOptions.Filename, baseOptions.Frame, baseOptions.Selection, baseOptions.Tile)
         {
         }
 
@@ -73,8 +73,8 @@ namespace AGS.Editor.Utils
         /// Initializes options by copying existing options and applying new filename and frame.
         /// </summary>
         public SpriteImportOptions(SpriteImportOptions baseOptions, string filename, int frame = 0)
-            : this(baseOptions.ImportColorDepth, baseOptions.RemapColours, baseOptions.UseRoomBackground, baseOptions.Transparency,
-                  baseOptions.TransparentColourIndex, filename, frame, Rectangle.Empty, false)
+            : this(baseOptions.ImportColorDepth, baseOptions.RemapColors, baseOptions.UseRoomBackground, baseOptions.Transparency,
+                  baseOptions.TransparentColorIndex, filename, frame, Rectangle.Empty, false)
         {
         }
 
@@ -82,8 +82,8 @@ namespace AGS.Editor.Utils
         /// Initializes options by copying existing options and applying new tile selection.
         /// </summary>
         public SpriteImportOptions(SpriteImportOptions baseOptions, Rectangle selection, bool tile)
-            : this(baseOptions.ImportColorDepth, baseOptions.RemapColours, baseOptions.UseRoomBackground, baseOptions.Transparency,
-                  baseOptions.TransparentColourIndex, baseOptions.Filename, baseOptions.Frame, selection, tile)
+            : this(baseOptions.ImportColorDepth, baseOptions.RemapColors, baseOptions.UseRoomBackground, baseOptions.Transparency,
+                  baseOptions.TransparentColorIndex, baseOptions.Filename, baseOptions.Frame, selection, tile)
         {
         }
     }
@@ -124,7 +124,7 @@ namespace AGS.Editor.Utils
             // a .NET bug when it's loaded from a stream. Therefore we need
             // to make a fresh copy.
             Bitmap oldBmp = loadedBmp;
-            loadedBmp = Utilities.CreateCopyOfBitmapPreservingColourDepth(loadedBmp);
+            loadedBmp = Utilities.CreateCopyOfBitmapPreservingColorDepth(loadedBmp);
             oldBmp.Dispose();
 
             if ((System.IO.Path.GetExtension(fileName).ToLower() == ".gif") &&
@@ -352,9 +352,9 @@ namespace AGS.Editor.Utils
         private static void SetSpriteImportOptions(Sprite sprite, SpriteImportOptions options)
         {
             sprite.ImportColorDepth = options.ImportColorDepth;
-            sprite.TransparentColour = options.Transparency;
-            sprite.TransparentColourIndex = options.TransparentColourIndex;
-            sprite.RemapToGamePalette = options.RemapColours;
+            sprite.TransparentColor = options.Transparency;
+            sprite.TransparentColorIndex = options.TransparentColorIndex;
+            sprite.RemapToGamePalette = options.RemapColors;
             sprite.RemapToRoomPalette = options.UseRoomBackground;
             sprite.SourceFile = Utilities.GetRelativeToProjectPath(options.Filename);
             sprite.Frame = options.Frame;
@@ -382,17 +382,17 @@ namespace AGS.Editor.Utils
             // and even then - if using alpha channel (remap won't work with alpha)
             if (!bmp.IsIndexed() && !finOptions.ImportAlpha)
             {
-                finOptions.RemapColours = false;
+                finOptions.RemapColors = false;
                 finOptions.UseRoomBackground = false;
             }
             else
             {
-                finOptions.RemapColours = options.RemapColours;
+                finOptions.RemapColors = options.RemapColors;
                 finOptions.UseRoomBackground = options.UseRoomBackground;
             }
 
             finOptions.Transparency = options.Transparency;
-            finOptions.TransparentColourIndex = options.TransparentColourIndex;
+            finOptions.TransparentColorIndex = options.TransparentColorIndex;
             // Fixup transparency styles if they are invalid for this bitmap format
             if (!bmp.IsIndexed())
             {
@@ -400,7 +400,7 @@ namespace AGS.Editor.Utils
                     finOptions.Transparency == SpriteImportTransparency.PaletteIndex)
                 {
                     finOptions.Transparency = SpriteImportTransparency.LeaveAsIs;
-                    finOptions.TransparentColourIndex = 0;
+                    finOptions.TransparentColorIndex = 0;
                 }
             }
 
@@ -410,8 +410,8 @@ namespace AGS.Editor.Utils
                  finOptions.Transparency == SpriteImportTransparency.PaletteIndex)
                 && refPalette != null)
             {
-                Color col = options.TransparentColourIndex >= 0 && options.TransparentColourIndex < refPalette.Length
-                    ? refPalette[options.TransparentColourIndex]
+                Color col = options.TransparentColorIndex >= 0 && options.TransparentColorIndex < refPalette.Length
+                    ? refPalette[options.TransparentColorIndex]
                     : Color.Transparent;
 
                 int foundIndex = -1;
@@ -426,12 +426,12 @@ namespace AGS.Editor.Utils
 
                 if (foundIndex >= 0)
                 {
-                    finOptions.TransparentColourIndex = foundIndex;
+                    finOptions.TransparentColorIndex = foundIndex;
                 }
                 else
                 {
                     finOptions.Transparency = SpriteImportTransparency.NoTransparency;
-                    finOptions.TransparentColourIndex = 0;
+                    finOptions.TransparentColorIndex = 0;
                 }
             }
 
@@ -443,8 +443,8 @@ namespace AGS.Editor.Utils
             SpriteImportOptions finOptions = AdjustImportParams(bmp, options, refPalette);
 
             Factory.NativeProxy.ReplaceSpriteWithBitmap(sprite, bmp, finOptions.ImportColorDepth,
-                finOptions.Transparency, finOptions.TransparentColourIndex,
-                finOptions.RemapColours, finOptions.UseRoomBackground, finOptions.ImportAlpha);
+                finOptions.Transparency, finOptions.TransparentColorIndex,
+                finOptions.RemapColors, finOptions.UseRoomBackground, finOptions.ImportAlpha);
             SetSpriteImportOptions(sprite, options);
         }
 
@@ -516,8 +516,8 @@ namespace AGS.Editor.Utils
             SpriteImportOptions finOptions = AdjustImportParams(bmp, options, refPalette);
 
             // do import
-            Sprite sprite = Factory.NativeProxy.CreateSpriteFromBitmap(bmp, finOptions.ImportColorDepth, finOptions.Transparency, finOptions.TransparentColourIndex,
-                finOptions.RemapColours, finOptions.UseRoomBackground, finOptions.ImportAlpha);
+            Sprite sprite = Factory.NativeProxy.CreateSpriteFromBitmap(bmp, finOptions.ImportColorDepth, finOptions.Transparency, finOptions.TransparentColorIndex,
+                finOptions.RemapColors, finOptions.UseRoomBackground, finOptions.ImportAlpha);
             // save import options
             SetSpriteImportOptions(sprite, options);
             // add sprite to the project
@@ -785,7 +785,7 @@ namespace AGS.Editor.Utils
 
             bitmap.UnlockBits(bitmapData);
 
-            // set colours
+            // set colors
             ColorPalette palette = bitmap.Palette;
             palette.Entries[0] = Color.FromArgb(0, 0, 0);
             palette.Entries[1] = Color.FromArgb(85, 85, 255);
@@ -912,12 +912,12 @@ namespace AGS.Editor.Utils
             {
                 // Adjust the sprite's settings, in case we need to fixup anything
                 var options = new SpriteImportOptions(sprite.ImportColorDepth, sprite.RemapToGamePalette, sprite.RemapToRoomPalette,
-                    sprite.TransparentColour, sprite.TransparentColourIndex);
+                    sprite.TransparentColor, sprite.TransparentColorIndex);
                 SpriteImportOptions finOptions = AdjustImportParams(bmp, options, originalPalette);
 
                 // Generate and write raw bitmap using final options
-                writer.WriteBitmap(bmp, finOptions.Transparency, finOptions.TransparentColourIndex,
-                    finOptions.RemapColours, finOptions.UseRoomBackground, finOptions.ImportAlpha);
+                writer.WriteBitmap(bmp, finOptions.Transparency, finOptions.TransparentColorIndex,
+                    finOptions.RemapColors, finOptions.UseRoomBackground, finOptions.ImportAlpha);
                 bmp.Dispose();
                 return;
             }

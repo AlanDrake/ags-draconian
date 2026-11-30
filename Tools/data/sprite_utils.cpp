@@ -210,7 +210,7 @@ static void ConvertPaletteToGameFormat(BitmapData &bm_data, const int game_color
         if (i >= pal_len)
         {
             // BMP files can have an arbitrary palette size, fill any
-            // missing colours with transparent black
+            // missing colors with transparent black
             dst_pal[i].r = 0;
             dst_pal[i].g = 0;
             dst_pal[i].b = 0;
@@ -456,7 +456,7 @@ static HError ConvertToGameCompatible(PixelBuffer &src, PixelBuffer &dst, const 
 
     if ((game_color_depth == 8) && (src_depth > 8))
     {
-        return new Error("Cannot import a hi-colour or true-colour image into a 256-colour game.");
+        return new Error("Cannot import a hi-color or true-color image into a 256-color game.");
     }
 
     // Convert pixels to the format, supported by the bitmap library.
@@ -510,7 +510,7 @@ static HError ConvertToGameCompatible(PixelBuffer &src, PixelBuffer &dst, const 
     return HError::None();
 }
 
-// Removes all transparency pixels (change them to a close non-trnasparent colour)
+// Removes all transparency pixels (change them to a close non-trnasparent color)
 // TODO: should be a part of PixelOp namespace
 static void RemoveTransparency(BitmapData &bm_data, const int transcol)
 {
@@ -616,7 +616,7 @@ static void SortOutTransparency(BitmapData &bm_data, const SpriteImportTranspare
 
 // Adjusts 8-bit sprite's palette
 static void SortOutPalette(BitmapData &bm_data, Palette &pal, const Palette &game_pal,
-                           const std::array<PaletteColourType, PAL_SIZE> &paluses, bool use_bg_slots, int transcol)
+                           const std::array<PaletteColorType, PAL_SIZE> &paluses, bool use_bg_slots, int transcol)
 {
     // Ensure that transparent color is index 0
     if (transcol != 0)
@@ -630,7 +630,7 @@ static void SortOutPalette(BitmapData &bm_data, Palette &pal, const Palette &gam
     {
         if (use_bg_slots) // use either slots
             dst_pal[i] = game_pal[i];
-        else if (paluses[i] == kPaletteColourType_Background) // else ignore background slots
+        else if (paluses[i] == kPaletteColorType_Background) // else ignore background slots
             PaletteOp::SetRGB(dst_pal, i, 0, 0, 0);
         else
             dst_pal[i] = game_pal[i];
@@ -639,11 +639,11 @@ static void SortOutPalette(BitmapData &bm_data, Palette &pal, const Palette &gam
 }
 
 void MergePalettes(Palette &dest_pal, const Palette &game_pal, const Palette &room_pal,
-                   const std::array<PaletteColourType, PAL_SIZE> &pal_uses)
+                   const std::array<PaletteColorType, PAL_SIZE> &pal_uses)
 {
     std::copy(game_pal.begin(), game_pal.end(), dest_pal.begin());
     for (size_t i = 0; i < PAL_SIZE; ++i)
-        if (pal_uses[i] == kPaletteColourType_Background)
+        if (pal_uses[i] == kPaletteColorType_Background)
             dest_pal[i] = room_pal[i];
 }
 
@@ -677,8 +677,8 @@ HError ConvertSpriteForGame(PixelBuffer &image, const Palette *pal, PixelBuffer 
     const int src_color_depth = image.GetColorDepth();
 
     Palette img_pal_buf;
-    const SpriteImportTransparency sprite_trans = sprite.TransparentColour;
-    const int trans_color = sprite.TransparentColourIndex;
+    const SpriteImportTransparency sprite_trans = sprite.TransparentColor;
+    const int trans_color = sprite.TransparentColorIndex;
     const bool keep_trans = (sprite_trans != kSpriteImport_NoTransparency);
     const bool fix_palette =
         (sprite_trans != kSpriteImport_PaletteIndex0) && (sprite_trans != kSpriteImport_PaletteIndex);
@@ -713,9 +713,9 @@ HError ConvertSpriteForGame(PixelBuffer &image, const Palette *pal, PixelBuffer 
         {
             // Merge game and room palettes
             Palette *room_pal = nullptr;
-            if ((sprite.ColoursLockedToRoom >= 0) && room_cache)
+            if ((sprite.ColorsLockedToRoom >= 0) && room_cache)
             {
-                auto it_pal = room_cache->find(sprite.ColoursLockedToRoom);
+                auto it_pal = room_cache->find(sprite.ColorsLockedToRoom);
                 if (it_pal != room_cache->end())
                     room_pal = it_pal->second.get();
             }

@@ -263,7 +263,7 @@ void GUIListBox::Draw(Bitmap *ds, int x, int y)
             text_color = ds->GetCompatibleColor(SelectedTextColor);
             if (SelectedBackColor != 0)
             {
-                // draw the SelectedItem item bar (if colour not transparent)
+                // draw the SelectedItem item bar (if color not transparent)
                 const color_t draw_color = ds->GetCompatibleColor(SelectedBackColor);
                 ds->FillRect(Rect(at_x, at_y, right_x, at_y + RowHeight - 1), draw_color);
             }

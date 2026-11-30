@@ -20,13 +20,13 @@ namespace AGS.Editor
 
         private bool _noUpdates = false;
         private List<int> _selectedIndexes = new List<int>();
-        private TabPage _colourFinder;
+        private TabPage _colorFinder;
         private Color _currentColor = Color.Black;
 
         public PaletteEditor()
         {
             InitializeComponent();
-            _colourFinder = tabControl.TabPages[1];
+            _colorFinder = tabControl.TabPages[1];
             Factory.GUIController.OnPropertyObjectChanged += GUIController_OnPropertyObjectChanged;
             _selectedIndexes.Add(0);
             GameChanged();
@@ -40,7 +40,7 @@ namespace AGS.Editor
 
         protected override string OnGetHelpKeyword()
         {
-            return "Colours Editor";
+            return "Colors Editor";
         }
         
         public void GameChanged()
@@ -49,17 +49,17 @@ namespace AGS.Editor
             {
                 lblPaletteIntro.Text = "Your game's palette is shown below.";
                 tabControl.SelectedTab = tabControl.TabPages[0];
-                if (tabControl.TabPages.Contains(_colourFinder))
+                if (tabControl.TabPages.Contains(_colorFinder))
                 {
-                    tabControl.TabPages.Remove(_colourFinder);
+                    tabControl.TabPages.Remove(_colorFinder);
                 }
             }
             else
             {
                 lblPaletteIntro.Text = "This palette information will only be used for drawing any 8-bit graphics that you may have imported.";
-                if (!tabControl.TabPages.Contains(_colourFinder))
+                if (!tabControl.TabPages.Contains(_colorFinder))
                 {
-                    tabControl.TabPages.Add(_colourFinder);
+                    tabControl.TabPages.Add(_colorFinder);
                 }
                 tabControl.SelectedTab = tabControl.TabPages[1];
             }
@@ -72,12 +72,12 @@ namespace AGS.Editor
             UpdatePropertyGrid();
         }
 
-        private void txtColourNumber_TextChanged(object sender, EventArgs e)
+        private void txtColorNumber_TextChanged(object sender, EventArgs e)
         {
             if (!_noUpdates)
             {
-                _currentColor = AGS.Types.Utilities.ColorFromARGBHex(txtColourNumber.Text);
-                UpdateColor(txtColourNumber);
+                _currentColor = AGS.Types.Utilities.ColorFromARGBHex(txtColorNumber.Text);
+                UpdateColor(txtColorNumber);
             }
         }
 
@@ -101,26 +101,26 @@ namespace AGS.Editor
             }
         }
 
-        private void txtLegacyColourNumber_TextChanged(object sender, EventArgs e)
+        private void txtLegacyColorNumber_TextChanged(object sender, EventArgs e)
         {
             if (!_noUpdates)
             {
                 int oldValue = 0;
-                int.TryParse(txtLegacyColourNumber.Text, out oldValue);
-                int newValue = ColorMapper.RemapFromLegacyColourNumber(oldValue,
+                int.TryParse(txtLegacyColorNumber.Text, out oldValue);
+                int newValue = ColorMapper.RemapFromLegacyColorNumber(oldValue,
                     Factory.AGSEditor.CurrentGame.Palette,
                     Factory.AGSEditor.CurrentGame.Settings.ColorDepth, false);
                 _currentColor = Color.FromArgb(newValue);
-                UpdateColor(txtLegacyColourNumber);
+                UpdateColor(txtLegacyColorNumber);
             }
         }
 
         private void UpdateColor(TextBox ignoreText = null)
         {
             _noUpdates = true;
-            if (ignoreText != txtColourNumber)
+            if (ignoreText != txtColorNumber)
             {
-                txtColourNumber.Text = $"0x{AGS.Types.Utilities.ColorToARGBInt32(_currentColor).ToString("X8")}";
+                txtColorNumber.Text = $"0x{AGS.Types.Utilities.ColorToARGBInt32(_currentColor).ToString("X8")}";
             }
             if (ignoreText != txtWebColor)
             {
@@ -144,19 +144,19 @@ namespace AGS.Editor
                     txtCommaSeparated.Text = $"{_currentColor.R}, {_currentColor.G}, {_currentColor.B}, {_currentColor.A}";
                 }
             }
-            if (ignoreText != txtLegacyColourNumber)
+            if (ignoreText != txtLegacyColorNumber)
             {
-                txtLegacyColourNumber.Text =
-                    ColorMapper.MapRgbColorToLegacyColourNumber(_currentColor,
+                txtLegacyColorNumber.Text =
+                    ColorMapper.MapRgbColorToLegacyColorNumber(_currentColor,
                     Factory.AGSEditor.CurrentGame.Palette,
                     Factory.AGSEditor.CurrentGame.Settings.ColorDepth).ToString();
             }
 
-            blockOfColour.Invalidate();
+            blockOfColor.Invalidate();
             _noUpdates = false;
         }
 
-        private void blockOfColour_Paint(object sender, PaintEventArgs e)
+        private void blockOfColor_Paint(object sender, PaintEventArgs e)
         {
             AGS.Types.Utilities.PaintColorBlock(_currentColor, e.Graphics, e.ClipRectangle);
         }
@@ -176,14 +176,14 @@ namespace AGS.Editor
                     int textXpos = 25 - (int)e.Graphics.MeasureString(i.ToString(), this.Font).Width;
                     e.Graphics.DrawString(i.ToString(), this.Font, Brushes.Black, textXpos, y + 3);
                 }
-                if (game.Palette[i].ColourType == PaletteColourType.Background)
+                if (game.Palette[i].ColorType == PaletteColorType.Background)
                 {
                     e.Graphics.FillRectangle(Brushes.Black, x, y, 20, 20);
                     e.Graphics.DrawString("X", boldFont, Brushes.White, x + 5, y + 3);
                 }
                 else
                 {
-                    Color thisColor = game.Palette[i].Colour;
+                    Color thisColor = game.Palette[i].Color;
                     e.Graphics.FillRectangle(new SolidBrush(thisColor), x, y, 20, 20);
                 }
                 if (_selectedIndexes.Contains(i))
@@ -194,7 +194,7 @@ namespace AGS.Editor
             }
         }
 
-        private void ToggleColourSelected(int selectedIndex)
+        private void ToggleColorSelected(int selectedIndex)
         {
             if (_selectedIndexes.Contains(selectedIndex))
             {
@@ -264,7 +264,7 @@ namespace AGS.Editor
                 }
                 else if (Utilities.IsControlPressed())
                 {
-                    ToggleColourSelected(selectedIndex);
+                    ToggleColorSelected(selectedIndex);
                 }
                 else if (Utilities.IsShiftPressed())
                 {
@@ -309,11 +309,11 @@ namespace AGS.Editor
                     {
                         for (int i = 0; i < newPalette.Length; i++)
                         {
-                            newPalette[i].ColourType = Factory.AGSEditor.CurrentGame.Palette[i].ColourType;
+                            newPalette[i].ColorType = Factory.AGSEditor.CurrentGame.Palette[i].ColorType;
                             Factory.AGSEditor.CurrentGame.Palette[i] = newPalette[i];
                         }
                         palettePanel.Invalidate();
-                        Factory.NativeProxy.PaletteColoursChanged(Factory.AGSEditor.CurrentGame);
+                        Factory.NativeProxy.PaletteColorsChanged(Factory.AGSEditor.CurrentGame);
                     }
                 }
             }
@@ -325,7 +325,7 @@ namespace AGS.Editor
                     for (int i = 0; i < _selectedIndexes.Count; i++)
                     {
                         int palIndex = _selectedIndexes[i];
-                        newPalette[palIndex].ColourType = Factory.AGSEditor.CurrentGame.Palette[palIndex].ColourType;
+                        newPalette[palIndex].ColorType = Factory.AGSEditor.CurrentGame.Palette[palIndex].ColorType;
                         Factory.AGSEditor.CurrentGame.Palette[palIndex] = newPalette[palIndex];
                     }
                     palettePanel.Invalidate();
@@ -423,10 +423,10 @@ namespace AGS.Editor
         private void LoadColorTheme(ColorTheme t)
         {
             t.ControlHelper(this, "palette");
-            t.ControlHelper(colourFinderPage, "palette/color-finder");
+            t.ControlHelper(colorFinderPage, "palette/color-finder");
             t.ControlHelper(palettePage, "palette/palette-page");
             t.GroupBoxHelper(groupBox1, "palette/color-finder");
-            t.TextBoxHelper(txtColourNumber, "palette/color-finder/color-number-box");
+            t.TextBoxHelper(txtColorNumber, "palette/color-finder/color-number-box");
             t.ButtonHelper(btnColorDialog, "palette/color-finder/btn-color-dialog");
             t.GroupBoxHelper(groupBox2, "palette/palette-page");
 

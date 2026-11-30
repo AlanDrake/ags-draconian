@@ -652,18 +652,18 @@ static int write_dialog_options(Bitmap *dst, int at_x, int at_y, int area_width,
         if ((topic->Options[items[item_index].OptionID].Flags & DFLG_HASBEENCHOSEN) &&
             (game.Play.ReadDialogOptionColor >= 0))
         {
-            // 'read' colour
+            // 'read' color
             text_color = dst->GetCompatibleColor(game.Play.ReadDialogOptionColor);
         }
         else
         {
-            // 'unread' colour
+            // 'unread' color
             text_color = dst->GetCompatibleColor(game.PlayerChar->SpeechColor);
         }
 
         if (mouse_over_item == item_index)
         {
-            // If the normal colour is the same as highlight col, then fallback to another
+            // If the normal color is the same as highlight col, then fallback to another
             // TODO: don't use hardcoded color 13 as a fallback; maybe don't do this fallback at all?
             if (text_color == dst->GetCompatibleColor(selected_color))
                 text_color = GUI::GetStandardColorForBitmap(13);

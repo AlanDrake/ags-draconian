@@ -112,7 +112,7 @@ struct GameState
     int GlobalSpeechAnimationDelay = 0; // animation speed of talking anims; script: game.talkanim_speed
     // script: game.inv_item_wid, game.inv_item_hit
     int InventoryItemWidth = 40, InventoryItemHeight = 22; // set by SetInvDimensions
-    int TextShadowColor = 0;     // colour of outline fonts (default black); script: game.text_shadow_color
+    int TextShadowColor = 0;     // color of outline fonts (default black); script: game.text_shadow_color
     int SwapPortraitSide = 0;    // sierra-style speech swap sides; script: game.swap_portrait
     int SpeechTextWindowGui = 0; // textwindow used for sierra-style speech; script: game.speech_text_gui
     // script: game.following_room_timer
@@ -184,7 +184,7 @@ struct GameState
     // script: Speech.DisplayPostTimeMs
     int SpeechDisplayPostTimeMs = 0;     // keep speech text/portrait on screen after text/voice has finished playing;
                                          // no speech animation is supposed to be played at this time
-    int DialogOptionsHighlightColor = 0; // The colour used for highlighted (hovered over) text in dialog options
+    int DialogOptionsHighlightColor = 0; // The color used for highlighted (hovered over) text in dialog options
     int PlayerRegionID = 0;              // player's current region
     int CheckInteractionOnly = 0;
     int BgAnimWait = 0;

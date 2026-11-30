@@ -73,7 +73,7 @@ namespace AGS.Editor.Components
                 newItem.DisplayName = "New character";
                 newItem.StartingRoom = -1;
                 // Default Character colors are set as palette indexes, remap them to proper colors
-                Tasks.RemapCharacterColours(newItem, _agsEditor.CurrentGame, GameColorDepth.Palette);
+                Tasks.RemapCharacterColors(newItem, _agsEditor.CurrentGame, GameColorDepth.Palette);
                 AddNewCharacter(newItem, "cChar");
             }
             else if (controlID == COMMAND_IMPORT)

@@ -27,12 +27,12 @@ using SysBitmap = System::Drawing::Bitmap;
 
 extern SysBitmap^ ConvertBlockToBitmap32(AGSBitmap *todraw, int width, int height, bool opaque);
 extern SysBitmap^ ConvertBlockToBitmap(AGSBitmap *todraw);
-AGSBitmap *CreateOpaqueNativeBitmap(SysBitmap ^bmp, RGB *imgpal, bool fixColourDepth, bool keepTransparency, int *originalColDepth);
+AGSBitmap *CreateOpaqueNativeBitmap(SysBitmap ^bmp, RGB *imgpal, bool fixColorDepth, bool keepTransparency, int *originalColDepth);
 extern void convert_room_from_native(const RoomStruct &rs, AGS::Types::Room ^room, System::Text::Encoding ^defEncoding);
 extern void convert_room_to_native(Room ^room, RoomStruct &rs);
 extern AGSString load_room_file(RoomStruct &rs, const AGSString &filename);
 extern void SetNativeRoomBackground(RoomStruct &room, int backgroundNumber, SysBitmap ^bmp);
-extern void validate_mask(AGSBitmap *toValidate, const char *name, int maxColour);
+extern void validate_mask(AGSBitmap *toValidate, const char *name, int maxColor);
 
 
 namespace AGS

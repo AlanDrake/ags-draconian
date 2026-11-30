@@ -143,7 +143,7 @@ public:
     virtual bool SupportsExtendedCharacters(int fontNumber) = 0;
     virtual int GetTextWidth(const char *text, int fontNumber) = 0;
     virtual int GetTextHeight(const char *text, int fontNumber) = 0;
-    virtual void RenderText(const char *text, int fontNumber, BITMAP *destination, int x, int y, int colour) = 0;
+    virtual void RenderText(const char *text, int fontNumber, BITMAP *destination, int x, int y, int color) = 0;
     virtual void AdjustYCoordinateForFont(int *ycoord, int fontNumber) = 0;
     virtual void EnsureTextValidForFont(char *text, int fontNumber) = 0;
 
@@ -361,7 +361,7 @@ public:
     // *** BELOW ARE INTERFACE VERSION 3 AND ABOVE ONLY
     // get the virtual screen
     AGSIFUNC(BITMAP *) GetVirtualScreen();
-    // write text to the screen in the specified font and colour
+    // write text to the screen in the specified font and color
     AGSIFUNC(void) DrawText(int32 x, int32 y, int32 font, int32 color, char *text);
     // get screen dimensions
     AGSIFUNC(void) GetScreenDimensions(int32 *width, int32 *height, int32 *coldepth);
@@ -441,7 +441,7 @@ public:
     AGSIFUNC(int) GetWalkbehindBaseline(int32 walkbehind);
     // get the address of a script function
     AGSIFUNC(void *) GetScriptFunctionAddress(const char *funcName);
-    // get the transparent colour of a bitmap
+    // get the transparent color of a bitmap
     AGSIFUNC(int) GetBitmapTransparentColor(BITMAP *);
     // get the character scaling level at a particular point
     AGSIFUNC(int) GetAreaScaling(int32 x, int32 y);
@@ -449,7 +449,7 @@ public:
     AGSIFUNC(int) IsGamePaused();
 
     // *** BELOW ARE INTERFACE VERSION 10 AND ABOVE ONLY
-    // get the raw pixel value to use for the specified AGS colour
+    // get the raw pixel value to use for the specified AGS color
     AGSIFUNC(int) GetRawPixelColor(int32 color);
 
     // *** BELOW ARE INTERFACE VERSION 11 AND ABOVE ONLY
@@ -473,7 +473,7 @@ public:
     // get the various components of a pixel
     AGSIFUNC(void)
     GetRawColorComponents(int32 coldepth, int32 color, int32 *red, int32 *green, int32 *blue, int32 *alpha);
-    // make a pixel colour from the supplied components
+    // make a pixel color from the supplied components
     AGSIFUNC(int) MakeRawColorPixel(int32 coldepth, int32 red, int32 green, int32 blue, int32 alpha);
     // get whether the font is TTF or SCI
     AGSIFUNC(int) GetFontType(int32 fontNum);

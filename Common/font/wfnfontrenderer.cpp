@@ -117,21 +117,21 @@ static int RenderChar(Bitmap *ds, const int at_x, const int at_y, const Rect &cl
                       const int scale, const color_t text_color, bool alpha_blend, const color_t *shade_colors,
                       const uint8_t base_shade, bool silhouette);
 
-void WFNFontRenderer::RenderText(const char *text, int font_number, BITMAP *destination, int x, int y, int colour)
+void WFNFontRenderer::RenderText(const char *text, int font_number, BITMAP *destination, int x, int y, int color)
 {
-    RenderTextInternal(text, font_number, destination, x, y, colour, _stencilMode);
+    RenderTextInternal(text, font_number, destination, x, y, color, _stencilMode);
 }
 
-void WFNFontRenderer::BuildPaletteShadeColors(int colour, int base_shade, color_t shade_colors[16]) const
+void WFNFontRenderer::BuildPaletteShadeColors(int color, int base_shade, color_t shade_colors[16]) const
 {
     PALETTE current_palette;
     get_palette(current_palette);
-    const int base_palette_index = colour & 0xFF;
+    const int base_palette_index = color & 0xFF;
 
     const RGB &base = current_palette[base_palette_index];
 
     shade_colors[0] = 0;
-    shade_colors[base_shade] = colour;
+    shade_colors[base_shade] = color;
 
     // Collect palette colors that match the base hue.
     struct PaletteShade
@@ -192,7 +192,7 @@ void WFNFontRenderer::BuildPaletteShadeColors(int colour, int base_shade, color_
             for (int shade = darker ? base_shade - 1 : base_shade + 1; darker ? shade >= 1 : shade <= 15;
                  shade += darker ? -1 : 1)
             {
-                shade_colors[shade] = colour;
+                shade_colors[shade] = color;
             }
             return;
         }
@@ -245,7 +245,7 @@ void WFNFontRenderer::BuildPaletteShadeColors(int colour, int base_shade, color_
 }
 
 void WFNFontRenderer::RenderTextInternal(const char *text, int font_number, BITMAP *destination, int x, int y,
-                                         int colour, bool silhouette)
+                                         int color, bool silhouette)
 {
     const WFNFont *font = _fontData[font_number].Font.get();
     const FontRenderParams &params = _fontData[font_number].Params;
@@ -254,7 +254,7 @@ void WFNFontRenderer::RenderTextInternal(const char *text, int font_number, BITM
     Bitmap ds(destination, true);
 
     // Check if this is a alpha-blending case, and init corresponding draw mode
-    const bool alpha_blend = (ds.GetColorDepth() == 32) && ((geta32(colour) != 0xFF) || (_blendMode != kBlend_Normal));
+    const bool alpha_blend = (ds.GetColorDepth() == 32) && ((geta32(color) != 0xFF) || (_blendMode != kBlend_Normal));
     if (alpha_blend)
     {
         drawing_mode(DRAW_MODE_TRANS, nullptr, 0, 0);
@@ -271,7 +271,7 @@ void WFNFontRenderer::RenderTextInternal(const char *text, int font_number, BITM
 
     if (!silhouette && font->GetBitsPerPixel() == 4 && ds.GetColorDepth() == 8)
     {
-        BuildPaletteShadeColors(colour, base_shade, shade_colors);
+        BuildPaletteShadeColors(color, base_shade, shade_colors);
         shade_lookup = shade_colors;
     }
 
@@ -282,9 +282,9 @@ void WFNFontRenderer::RenderTextInternal(const char *text, int font_number, BITM
     {
         const WFNChar &wfn_char = font->GetChar(code);
         x += char_spacing + (wfn_char.BitsPerPixel == 4
-                                 ? RenderChar<4>(&ds, x, y, clip, wfn_char, params.SizeMultiplier, colour, alpha_blend,
+                                 ? RenderChar<4>(&ds, x, y, clip, wfn_char, params.SizeMultiplier, color, alpha_blend,
                                                  shade_lookup, base_shade, silhouette)
-                                 : RenderChar<1>(&ds, x, y, clip, wfn_char, params.SizeMultiplier, colour, alpha_blend,
+                                 : RenderChar<1>(&ds, x, y, clip, wfn_char, params.SizeMultiplier, color, alpha_blend,
                                                  shade_lookup, base_shade, silhouette));
     }
 

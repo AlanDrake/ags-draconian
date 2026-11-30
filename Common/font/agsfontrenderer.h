@@ -30,7 +30,7 @@ public:
     virtual int GetTextWidth(const char *text, int fontNumber) = 0;
     // Get actual height of the given line of text
     virtual int GetTextHeight(const char *text, int fontNumber) = 0;
-    virtual void RenderText(const char *text, int fontNumber, BITMAP *destination, int x, int y, int colour) = 0;
+    virtual void RenderText(const char *text, int fontNumber, BITMAP *destination, int x, int y, int color) = 0;
     virtual void AdjustYCoordinateForFont(int *ycoord, int fontNumber) = 0;
     virtual void EnsureTextValidForFont(char *text, int fontNumber) = 0;
 

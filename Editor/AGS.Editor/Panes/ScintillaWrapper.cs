@@ -229,7 +229,7 @@ namespace AGS.Editor
             this.scintillaControl1.Styles[Style.CallTip].ForeColor = Color.Black;
             this.scintillaControl1.Styles[Style.CallTip].BackColor = Color.LightGoldenrodYellow;
 
-            // override the selected text colour
+            // override the selected text color
             this.scintillaControl1.SetSelectionForeColor(true, Color.FromArgb(255, 255, 255));
             this.scintillaControl1.SetSelectionBackColor(true, Color.FromArgb(0, 34, 130));
 

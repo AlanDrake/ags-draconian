@@ -42,9 +42,9 @@ struct PS_OUTPUT
 sampler2D Tex0;
 
 // tintHSV: parameters from AGS engine
-// [0] = tint colour H
-// [1] = tint colour S
-// [2] = tint colour V
+// [0] = tint color H
+// [1] = tint color S
+// [2] = tint color V
 // [3] = tint saturation
 const float4 tintHSV: register( c0 );
 // [0] = object transparency
@@ -64,7 +64,7 @@ PS_OUTPUT main( in PS_INPUT In )
 	float lum = GetValue(pixel);
 	lum = max(lum - (1.0 - transparency[1]), 0.0);
 	
-	// scale the colour by the luma, alpha blend it with the tint
+	// scale the color by the luma, alpha blend it with the tint
 	Out.Color = (hsv_to_rgb(float3(tintHSV[0],tintHSV[1],lum)) * amount + pixel*(1-amount)); 
 	Out.Color[3] = pixel[3] * transparency[0];
 

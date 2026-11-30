@@ -47,7 +47,7 @@ namespace Native
 			void NewGameLoaded(Game^ game, CompileMessages ^errors);
 			void SaveGame(Game^ game);
 			void GameSettingsChanged(Game^ game);
-            void PaletteColoursUpdated(Game ^game);
+            void PaletteColorsUpdated(Game ^game);
 			void ApplyPalette(cli::array<PaletteEntry^> ^palette);
 			void DrawGUI(int hDC, int x, int y, GUI^ gui, int resolutionFactor, float scale, int controlTransparency, int selectedControl);
 			void DrawSprite(int hDC, int x, int y, int width, int height, int spriteNum, bool flipImage);
@@ -65,8 +65,8 @@ namespace Native
                 int dc_atx, int dc_aty, int dc_width, int dc_height,
                 int text_atx, int text_aty, int max_width, float scaling);
 			void DrawViewLoop(int hdc, ViewLoop^ loopToDraw, int x, int y, int size, List<int>^ cursel);
-			Sprite^ AddSpriteFromBitmap(Bitmap^ bmp, int destColorDepth, int spriteImportMethod, int transColour, bool remapColours, bool useRoomBackgroundColours, bool alphaChannel);
-			void ReplaceSpriteWithBitmap(Sprite ^spr, Bitmap^ bmp, int destColorDepth, int spriteImportMethod, int transColour, bool remapColours, bool useRoomBackgroundColours, bool alphaChannel);
+			Sprite^ AddSpriteFromBitmap(Bitmap^ bmp, int destColorDepth, int spriteImportMethod, int transColor, bool remapColors, bool useRoomBackgroundColors, bool alphaChannel);
+			void ReplaceSpriteWithBitmap(Sprite ^spr, Bitmap^ bmp, int destColorDepth, int spriteImportMethod, int transColor, bool remapColors, bool useRoomBackgroundColors, bool alphaChannel);
             Bitmap^ GetSpriteBitmap(int spriteSlot);
             Bitmap^ GetSpriteBitmapAs32Bit(int spriteSlot, int width, int height);
 			void DeleteSprite(int spriteSlot);

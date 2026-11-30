@@ -95,14 +95,14 @@ namespace AGS.Editor.Components
                 Size gameRes = _agsEditor.CurrentGame.Settings.CustomResolution;
                 GUI newGUI = new NormalGUI(Math.Min(gameRes.Width, GUI_DEFAULT_WIDTH_MAX), Math.Min(gameRes.Height, GUI_DEFAULT_HEIGHT_MAX));
                 // Default GUI colors are set as palette indexes, remap them to proper colors
-                Tasks.RemapGUIColours(newGUI, _agsEditor.CurrentGame, GameColorDepth.Palette);
+                Tasks.RemapGUIColors(newGUI, _agsEditor.CurrentGame, GameColorDepth.Palette);
                 AddNewGUI(newGUI, "gGui");
             }
             else if (controlID == COMMAND_NEW_TEXTWINDOW)
             {
                 GUI newGUI = new TextWindowGUI();
                 // Default GUI colors are set as palette indexes, remap them to proper colors
-                Tasks.RemapGUIColours(newGUI, _agsEditor.CurrentGame, GameColorDepth.Palette);
+                Tasks.RemapGUIColors(newGUI, _agsEditor.CurrentGame, GameColorDepth.Palette);
                 AddNewGUI(newGUI, "gGui");
             }
             else if (controlID == COMMAND_IMPORT_GUI)

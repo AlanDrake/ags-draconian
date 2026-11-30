@@ -17,10 +17,10 @@ namespace AGS.Types
         private int _colorDepth;
         private bool _alphaChannel;
         private string _sourceFile = string.Empty;
-        private int? _coloursLockedToRoom = null;
+        private int? _colorsLockedToRoom = null;
         private int _frame = 0;
-        private SpriteImportTransparency _tranparentColour = SpriteImportTransparency.LeaveAsIs;
-        private int _transparentColourIndex = 0;
+        private SpriteImportTransparency _tranparentColor = SpriteImportTransparency.LeaveAsIs;
+        private int _transparentColorIndex = 0;
         private int _offsetX;
         private int _offsetY;
         private int _importWidth;
@@ -84,7 +84,7 @@ namespace AGS.Types
             get { return "" + ((_width * _height * ((_colorDepth + 1) / 8)) / 1024) + " KB"; }
         }
 
-        [Description("The colour depth of the sprite, in bits per pixel")]
+        [Description("The color depth of the sprite, in bits per pixel")]
         [ReadOnly(true)]
         [Category("Appearance")]
         public int ColorDepth
@@ -128,18 +128,18 @@ namespace AGS.Types
         }
 
 		[Browsable(false)]
-		public int? ColoursLockedToRoom
+		public int? ColorsLockedToRoom
 		{
-			get { return _coloursLockedToRoom; }
-			set { _coloursLockedToRoom = value; }
+			get { return _colorsLockedToRoom; }
+			set { _colorsLockedToRoom = value; }
 		}
 
 		[Description("The room number that this sprite's palette is locked against. It will look wrong if used in other rooms.")]
 		[Category("Appearance")]
 		[DisplayName("PaletteLockedToRoom")]
-		public string ColoursLockedToRoomDescription
+		public string ColorsLockedToRoomDescription
 		{
-			get { return (_coloursLockedToRoom.HasValue) ? _coloursLockedToRoom.Value.ToString() : "(None)"; }
+			get { return (_colorsLockedToRoom.HasValue) ? _colorsLockedToRoom.Value.ToString() : "(None)"; }
 		}
 
         [Description("The horizontal offset within the source file")]
@@ -191,23 +191,23 @@ namespace AGS.Types
             set { _frame = value; }
         }
 
-        [Description("The method used for processing transparent colours")]
+        [Description("The method used for processing transparent colors")]
         [Category("Import")]
-        public SpriteImportTransparency TransparentColour
+        public SpriteImportTransparency TransparentColor
         {
-            get { return _tranparentColour; }
-            set { _tranparentColour = value; }
+            get { return _tranparentColor; }
+            set { _tranparentColor = value; }
         }
 
-        [Description("Palette index treated as a transparent colour")]
+        [Description("Palette index treated as a transparent color")]
         [Category("Import")]
-        public int TransparentColourIndex
+        public int TransparentColorIndex
         {
-            get { return _transparentColourIndex; }
-            set { _transparentColourIndex = value; }
+            get { return _transparentColorIndex; }
+            set { _transparentColorIndex = value; }
         }
 
-        [Description("Remap colours to game palette")]
+        [Description("Remap colors to game palette")]
         [Category("Import")]
         public bool RemapToGamePalette
         {
@@ -215,7 +215,7 @@ namespace AGS.Types
             set { _remapToGamePalette = value; }
         }
 
-        [Description("Remap colours to room palette")]
+        [Description("Remap colors to room palette")]
         [Category("Import")]
         public bool RemapToRoomPalette
         {
@@ -237,7 +237,7 @@ namespace AGS.Types
 
             if (node.Attributes["ColoursLockedToRoom"] != null)
             {
-                _coloursLockedToRoom = Convert.ToInt32(node.Attributes["ColoursLockedToRoom"].InnerText);
+                _colorsLockedToRoom = Convert.ToInt32(node.Attributes["ColoursLockedToRoom"].InnerText);
             }
 
             if (node.SelectSingleNode("Source") != null)
@@ -254,7 +254,7 @@ namespace AGS.Types
                     _frame = Convert.ToInt32(SerializeUtils.GetElementString(sourceNode, "Frame"));
                     _remapToGamePalette = Convert.ToBoolean(SerializeUtils.GetElementString(sourceNode, "RemapToGamePalette"));
                     _remapToRoomPalette = Convert.ToBoolean(SerializeUtils.GetElementString(sourceNode, "RemapToRoomPalette"));
-                    _tranparentColour = (SpriteImportTransparency)Enum.Parse(typeof(SpriteImportTransparency), SerializeUtils.GetElementString(sourceNode, "ImportMethod"));
+                    _tranparentColor = (SpriteImportTransparency)Enum.Parse(typeof(SpriteImportTransparency), SerializeUtils.GetElementString(sourceNode, "ImportMethod"));
                 }
                 catch (InvalidDataException)
                 {
@@ -286,11 +286,11 @@ namespace AGS.Types
                 // added in XML Version 3060209
                 try
                 {
-                    _transparentColourIndex = Convert.ToInt32(SerializeUtils.GetElementString(sourceNode, "TransparentColorIndex"));
+                    _transparentColorIndex = Convert.ToInt32(SerializeUtils.GetElementString(sourceNode, "TransparentColorIndex"));
                 }
                 catch (InvalidDataException)
                 {
-                    _transparentColourIndex = 0;
+                    _transparentColorIndex = 0;
                 }
 
                 // added in XML version 4.00.00.07
@@ -314,9 +314,9 @@ namespace AGS.Types
             writer.WriteAttributeString("ColorDepth", _colorDepth.ToString());
             writer.WriteAttributeString("AlphaChannel", _alphaChannel.ToString());
 
-            if (_coloursLockedToRoom.HasValue)
+            if (_colorsLockedToRoom.HasValue)
             {
-                writer.WriteAttributeString("ColoursLockedToRoom", _coloursLockedToRoom.Value.ToString());
+                writer.WriteAttributeString("ColoursLockedToRoom", _colorsLockedToRoom.Value.ToString());
             }
 
             writer.WriteStartElement("Source"); // start source
@@ -330,8 +330,8 @@ namespace AGS.Types
             writer.WriteElementString("Frame", _frame.ToString());
             writer.WriteElementString("RemapToGamePalette", _remapToGamePalette.ToString());
             writer.WriteElementString("RemapToRoomPalette", _remapToRoomPalette.ToString());
-            writer.WriteElementString("ImportMethod", _tranparentColour.ToString());
-            writer.WriteElementString("TransparentColorIndex", _transparentColourIndex.ToString());
+            writer.WriteElementString("ImportMethod", _tranparentColor.ToString());
+            writer.WriteElementString("TransparentColorIndex", _transparentColorIndex.ToString());
             writer.WriteEndElement(); // end source
 
             writer.WriteEndElement();

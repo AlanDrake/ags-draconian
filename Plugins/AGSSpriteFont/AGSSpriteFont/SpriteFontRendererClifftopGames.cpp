@@ -17,7 +17,7 @@ bool SpriteFontRendererClifftopGames::SupportsExtendedCharacters(int fontNumber)
 }
 
 void SpriteFontRendererClifftopGames::RenderText(const char *text, int fontNumber, BITMAP *destination, int x, int y,
-                                                 int colour)
+                                                 int color)
 {
     SpriteFont *font = getFontFor(fontNumber);
     //BITMAP *vScreen = _engine->GetVirtualScreen();
@@ -32,14 +32,14 @@ void SpriteFontRendererClifftopGames::RenderText(const char *text, int fontNumbe
         int column = c % font->Columns;
         BITMAP *src = _engine->GetSpriteGraphic(font->SpriteNumber);
         Draw(src, destination, x + (i * font->CharWidth), y, column * font->CharWidth, row * font->CharHeight,
-             font->CharWidth, font->CharHeight, colour);
+             font->CharWidth, font->CharHeight, color);
     }
 
     //_engine->SetVirtualScreen(vScreen);
 }
 
 void SpriteFontRendererClifftopGames::Draw(BITMAP *src, BITMAP *dest, int destx, int desty, int srcx, int srcy,
-                                           int width, int height, int colour)
+                                           int width, int height, int color)
 {
     int32 srcWidth = 0, srcHeight = 0, destWidth = 0, destHeight = 0, srcColDepth = 0, destColDepth = 0;
 
@@ -68,9 +68,9 @@ void SpriteFontRendererClifftopGames::Draw(BITMAP *src, BITMAP *dest, int destx,
     int starty = MAX(0, (-1 * desty));
 
     int srca, srcr, srcg, srcb, desta, destr, destg, destb, finalr, finalg, finalb, finala, col, col_r, col_g, col_b;
-    col_r = getr32(colour);
-    col_g = getg32(colour);
-    col_b = getb32(colour);
+    col_r = getr32(color);
+    col_g = getg32(color);
+    col_b = getb32(color);
 
     for (int x = startx; x < width; x++)
     {

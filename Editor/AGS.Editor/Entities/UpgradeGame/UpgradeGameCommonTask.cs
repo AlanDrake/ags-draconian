@@ -382,14 +382,14 @@ namespace AGS.Editor
                 ConvertLinebreakInTextProperties(game);
             }
 
-            // Update all the ColourNumber property values in game
+            // Update all the ColorNumber property values in game
             if (xmlVersionIndex < AGSEditor.AGS_4_0_0_XML_VERSION_INDEX_COLORS_32BIT)
             {
-                RemapLegacyColourProperties(game);
+                RemapLegacyColorProperties(game);
             }
             else if (xmlVersionIndex < 4000014)
             {
-                RemapOpaqueColourProperties(game);
+                RemapOpaqueColorProperties(game);
             }
 
             // Update viewframes
@@ -512,12 +512,12 @@ namespace AGS.Editor
         /// <summary>
         /// Remaps historical 16-bit R6G5B6 values to proper 32-bit ARGB.
         /// </summary>
-        private static void RemapLegacyColourProperties(Game game)
+        private static void RemapLegacyColorProperties(Game game)
         {
-            Tasks.RemapColourProperty remapColor = (color, isBg) => {
-                return ColorMapper.RemapFromLegacyColourNumber(color, game.Palette, game.Settings.ColorDepth, isBg);
+            Tasks.RemapColorProperty remapColor = (color, isBg) => {
+                return ColorMapper.RemapFromLegacyColorNumber(color, game.Palette, game.Settings.ColorDepth, isBg);
             };
-            Tasks.RemapColourProperties(game, remapColor);
+            Tasks.RemapColorProperties(game, remapColor);
         }
 
         /// <summary>
@@ -525,14 +525,14 @@ namespace AGS.Editor
         /// This method has a nuance: the background colors of value 0 are treated as "transparent",
         /// while foreground colors of value 0 are treated as "black".
         /// </summary>
-        private static void RemapOpaqueColourProperties(Game game)
+        private static void RemapOpaqueColorProperties(Game game)
         {
-            Tasks.RemapColourProperty remapColor = (color, isBg) => {
+            Tasks.RemapColorProperty remapColor = (color, isBg) => {
                 if (isBg && (color == 0))
                     return 0;
                 return ColorMapper.MakeOpaque(color, game.Settings.ColorDepth);
             };
-            Tasks.RemapColourProperties(game, remapColor);
+            Tasks.RemapColorProperties(game, remapColor);
         }
 
         /// <summary>
@@ -568,9 +568,9 @@ namespace AGS.Editor
 
                 if (remapOldColors)
                 {
-                    but.BackgroundColor = ColorMapper.PaletteToToAgsColourNumberDirect(palette, but.BackgroundColor);
-                    but.BorderColor = ColorMapper.PaletteToToAgsColourNumberDirect(palette, but.BorderColor);
-                    but.BorderShadeColor = ColorMapper.PaletteToToAgsColourNumberDirect(palette, but.BorderShadeColor);
+                    but.BackgroundColor = ColorMapper.PaletteToToAgsColorNumberDirect(palette, but.BackgroundColor);
+                    but.BorderColor = ColorMapper.PaletteToToAgsColorNumberDirect(palette, but.BorderColor);
+                    but.BorderShadeColor = ColorMapper.PaletteToToAgsColorNumberDirect(palette, but.BorderShadeColor);
                 }
             }
             else if (control is GUIListBox)
@@ -592,10 +592,10 @@ namespace AGS.Editor
 
                 if (remapOldColors)
                 {
-                    slider.BackgroundColor = ColorMapper.PaletteToToAgsColourNumberDirect(palette, slider.BackgroundColor);
-                    slider.BorderColor = ColorMapper.PaletteToToAgsColourNumberDirect(palette, slider.BorderColor);
-                    slider.HandleColor = ColorMapper.PaletteToToAgsColourNumberDirect(palette, slider.HandleColor);
-                    slider.BorderShadeColor = ColorMapper.PaletteToToAgsColourNumberDirect(palette, slider.BorderShadeColor);
+                    slider.BackgroundColor = ColorMapper.PaletteToToAgsColorNumberDirect(palette, slider.BackgroundColor);
+                    slider.BorderColor = ColorMapper.PaletteToToAgsColorNumberDirect(palette, slider.BorderColor);
+                    slider.HandleColor = ColorMapper.PaletteToToAgsColorNumberDirect(palette, slider.HandleColor);
+                    slider.BorderShadeColor = ColorMapper.PaletteToToAgsColorNumberDirect(palette, slider.BorderShadeColor);
                 }
             }
             else if (control is GUITextBox)

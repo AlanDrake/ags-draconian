@@ -1173,7 +1173,7 @@ TEST_F(SavegameContent, ParsedWordsAreReplacedByARestore)
 TEST_F(SavegameContent, SameStateGivesTheSameBytesWhateverTheOrderOfItsMaps)
 {
     Game &game = Game::Current();
-    const char *const names[] = {"Mood", "Age", "Zest", "Colour", "Badge"};
+    const char *const names[] = {"Mood", "Age", "Zest", "Color", "Badge"};
     const int timers[] = {1000, 0, 5, 1};
     const SaveCmpSelection blocks =
         static_cast<SaveCmpSelection>(kSaveCmp_GameState | kSaveCmp_Characters | kSaveCmp_InvItems);

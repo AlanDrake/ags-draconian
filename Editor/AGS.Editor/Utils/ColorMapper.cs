@@ -17,31 +17,31 @@ namespace AGS.Editor
 
         #region IColorMapper
 
-        public int MapRgbColorToAgsColourNumber(Color rgbColor)
+        public int MapRgbColorToAgsColorNumber(Color rgbColor)
         {
             // For 8-bit games find the nearest matching palette index
             if (_editor.CurrentGame.Settings.ColorDepth == GameColorDepth.Palette)
             {
-                return FindNearestColourInGamePalette(rgbColor, _editor.CurrentGame.Palette);
+                return FindNearestColorInGamePalette(rgbColor, _editor.CurrentGame.Palette);
             }
             // Otherwise compose a 32-bit ARGB
-            return ColorToAgsColourNumberDirect(rgbColor);
+            return ColorToAgsColorNumberDirect(rgbColor);
         }
 
-        public Color MapAgsColourNumberToRgbColor(int agsColorNumber)
+        public Color MapAgsColorNumberToRgbColor(int agsColorNumber)
         {
             // For 8-bit games treat the color number as a palette index
             if (_editor.CurrentGame.Settings.ColorDepth == GameColorDepth.Palette)
             {
                 if (agsColorNumber < 0 || agsColorNumber >= _editor.CurrentGame.Palette.Length)
                 {
-                    // don't attempt to map invalid 8-bit colour numbers
+                    // don't attempt to map invalid 8-bit color numbers
                     return Color.FromArgb(0);
                 }
-                return _editor.CurrentGame.Palette[agsColorNumber].Colour;
+                return _editor.CurrentGame.Palette[agsColorNumber].Color;
             }
             // Otherwise treat number as a 32-bit ARGB
-            return AgsColourNumberToColorDirect(agsColorNumber);
+            return AgsColorNumberToColorDirect(agsColorNumber);
         }
 
         #endregion
@@ -49,7 +49,7 @@ namespace AGS.Editor
         /// <summary>
         /// Converts RGB Color to a AGS color number directly, without use of palette or "special" entries.
         /// </summary>
-        public static int ColorToAgsColourNumberDirect(Color color)
+        public static int ColorToAgsColorNumberDirect(Color color)
         {
             return color.B | (color.G << 8) | (color.R << 16) | (color.A << 24);
         }
@@ -57,7 +57,7 @@ namespace AGS.Editor
         /// <summary>
         /// Converts AGS color number to RGB Color directly, without use of palette or "special" entries.
         /// </summary>
-        public static Color AgsColourNumberToColorDirect(int agsColorNumber)
+        public static Color AgsColorNumberToColorDirect(int agsColorNumber)
         {
             return Color.FromArgb(
                 (agsColorNumber >> 24) & 0xff,
@@ -66,9 +66,9 @@ namespace AGS.Editor
                 agsColorNumber & 0xff);
         }
 
-        public static int PaletteToToAgsColourNumberDirect(PaletteEntry[] palette, int index)
+        public static int PaletteToToAgsColorNumberDirect(PaletteEntry[] palette, int index)
         {
-            return ColorToAgsColourNumberDirect(palette[index].Colour);
+            return ColorToAgsColorNumberDirect(palette[index].Color);
         }
 
         /// <summary>
@@ -76,7 +76,7 @@ namespace AGS.Editor
         /// Any non-zero alpha value is ignored; any color with zero alpha is treated as the
         /// same "transparent color" palette entry
         /// </summary>
-        public static int FindNearestColourInGamePalette(Color rgbColor, PaletteEntry[] palette)
+        public static int FindNearestColorInGamePalette(Color rgbColor, PaletteEntry[] palette)
         {
             // Special case: ARGB colors with zero alpha are converted to transparent entry 0
             if (rgbColor.A == 0)
@@ -87,9 +87,9 @@ namespace AGS.Editor
 
             foreach (PaletteEntry entry in palette)
             {
-                int thisDistance = Math.Abs(entry.Colour.R - rgbColor.R) +
-                                   Math.Abs(entry.Colour.G - rgbColor.G) +
-                                   Math.Abs(entry.Colour.B - rgbColor.B);
+                int thisDistance = Math.Abs(entry.Color.R - rgbColor.R) +
+                                   Math.Abs(entry.Color.G - rgbColor.G) +
+                                   Math.Abs(entry.Color.B - rgbColor.B);
 
                 if (thisDistance < nearestDistance)
                 {
@@ -104,35 +104,35 @@ namespace AGS.Editor
         /// <summary>
         /// Remaps a color number between two game depths.
         /// </summary>
-        public static int RemapColourNumberToDepth(int colourNumber, PaletteEntry[] palette,
+        public static int RemapColorNumberToDepth(int colorNumber, PaletteEntry[] palette,
             GameColorDepth gameColorDepth, GameColorDepth oldColorDepth)
         {
             // If depth settings are identical, then simply return same color
             if (gameColorDepth == oldColorDepth)
-                return colourNumber;
+                return colorNumber;
 
             // First get a rgb Color from the old color number
             Color rgbColor;
             if (oldColorDepth == GameColorDepth.Palette)
             {
-                if (colourNumber >= 0 && colourNumber < palette.Length)
-                    rgbColor = palette[colourNumber].Colour;
+                if (colorNumber >= 0 && colorNumber < palette.Length)
+                    rgbColor = palette[colorNumber].Color;
                 else
                     rgbColor = Color.FromArgb(0);
             }
             else
             {
-                rgbColor = AgsColourNumberToColorDirect(colourNumber);
+                rgbColor = AgsColorNumberToColorDirect(colorNumber);
             }
 
             // Then generate a new color number for the new depth setting
             if (gameColorDepth == GameColorDepth.Palette)
             {
-                return FindNearestColourInGamePalette(rgbColor, palette);
+                return FindNearestColorInGamePalette(rgbColor, palette);
             }
             else
             {
-                return ColorToAgsColourNumberDirect(rgbColor);
+                return ColorToAgsColorNumberDirect(rgbColor);
             }
         }
 
@@ -165,55 +165,55 @@ namespace AGS.Editor
         };
 
         /// <summary>
-        /// Generates a new colour number value from a legacy number.
+        /// Generates a new color number value from a legacy number.
         /// </summary>
-        public static int RemapFromLegacyColourNumber(int legacyColourNumber, PaletteEntry[] palette, GameColorDepth gameColorDepth, bool isBackgroundColor)
+        public static int RemapFromLegacyColorNumber(int legacyColorNumber, PaletteEntry[] palette, GameColorDepth gameColorDepth, bool isBackgroundColor)
         {
             // For 8-bit games simply treat the color number as a palette index
             if (gameColorDepth == GameColorDepth.Palette)
             {
-                return legacyColourNumber;
+                return legacyColorNumber;
             }
 
             // Special color number 0 is treated depending on its purpose:
             // * background color becomes fully transparent;
             // * foreground color becomes opaque black
-            if (legacyColourNumber == 0)
+            if (legacyColorNumber == 0)
             {
                 return isBackgroundColor ? 0 : (0 | (0xFF << 24));
             }
 
             // Special color numbers 1-31 were always interpreted as palette indexes;
             // for them we compose a 32-bit ARGB from the palette entry
-            if ((legacyColourNumber > 0) && (legacyColourNumber < 32))
+            if ((legacyColorNumber > 0) && (legacyColorNumber < 32))
             {
-                var rgbColor = palette[legacyColourNumber].Colour;
+                var rgbColor = palette[legacyColorNumber].Color;
                 return rgbColor.B | (rgbColor.G << 8) | (rgbColor.R << 16) | (0xFF << 24); // always opaque
             }
 
             // The rest is a R5G6B5 color; we convert it to a proper 32-bit ARGB;
             // color is always opaque when ported from legacy projects
-            byte red = RGBScale5[(legacyColourNumber >> 11) & 0x1f];
-            byte green = RGBScale6[(legacyColourNumber >> 5) & 0x3f];
-            byte blue = RGBScale5[(legacyColourNumber) & 0x1f];
+            byte red = RGBScale5[(legacyColorNumber >> 11) & 0x1f];
+            byte green = RGBScale6[(legacyColorNumber >> 5) & 0x3f];
+            byte blue = RGBScale5[(legacyColorNumber) & 0x1f];
             return blue | (green << 8) | (red << 16) | (0xFF << 24);
         }
 
         /// <summary>
         /// Generates a legacy (AGS 3.*) color number from a Color.
         /// </summary>
-        public static int MapRgbColorToLegacyColourNumber(Color rgbColor, PaletteEntry[] palette, GameColorDepth gameColorDepth)
+        public static int MapRgbColorToLegacyColorNumber(Color rgbColor, PaletteEntry[] palette, GameColorDepth gameColorDepth)
         {
             int green = rgbColor.G;
 
             if (rgbColor.R == 0 && rgbColor.G == 0 && rgbColor.B > 0)
             {
-                // make sure the colour number doesn't end up being a special EGA colour
+                // make sure the color number doesn't end up being a special EGA color
                 green = 4;
             }
             else if (gameColorDepth == GameColorDepth.Palette)
             {
-                return FindNearestColourInGamePalette(rgbColor, palette);
+                return FindNearestColorInGamePalette(rgbColor, palette);
             }
 
             // Generate a 16-bit R5G6R5 color number
@@ -221,7 +221,7 @@ namespace AGS.Editor
         }
 
         /// <summary>
-        /// Makes a opaque colour number value from a number which presumably may not have an alpha component.
+        /// Makes a opaque color number value from a number which presumably may not have an alpha component.
         /// </summary>
         public static int MakeOpaque(int colorNumber, GameColorDepth gameColorDepth)
         {

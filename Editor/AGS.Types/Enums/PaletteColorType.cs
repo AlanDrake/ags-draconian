@@ -4,7 +4,7 @@ using System.Text;
 
 namespace AGS.Types
 {
-    public enum PaletteColourType
+    public enum PaletteColorType
     {
         Gamewide = 0,
         //Locked = 1, // not used since AGS 3.*

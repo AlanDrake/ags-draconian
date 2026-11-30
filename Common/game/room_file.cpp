@@ -424,7 +424,7 @@ HError ReadExt399(RoomDef *room, Stream *in, RoomFileVersion /*data_ver*/)
     for (auto &obj : room->Objects)
     {
         obj.BlendMode = (BlendMode)in->ReadInt32();
-        // Reserved for colour options
+        // Reserved for color options
         in->Seek(sizeof(int32_t) * 4); // flags, transparency, tint rbgs, light level
         // Reserved for transform options (see list in savegame format)
         in->Seek(sizeof(int32_t) * 11);
@@ -993,7 +993,7 @@ void WriteExt399(const RoomDef *room, Stream *out)
     for (const auto &obj : room->Objects)
     {
         out->WriteInt32(obj.BlendMode);
-        // Reserved for colour options
+        // Reserved for color options
         out->WriteByteCount(0, sizeof(int32_t) * 4); // flags, transparency, tint rgbs, light level
         // Reserved for transform options (see list in savegame format)
         out->WriteByteCount(0, sizeof(int32_t) * 11);

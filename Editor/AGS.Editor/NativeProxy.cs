@@ -64,9 +64,9 @@ namespace AGS.Editor
             _native.GameSettingsChanged(game);
         }
 
-        public void PaletteColoursChanged(Game game)
+        public void PaletteColorsChanged(Game game)
         {
-            _native.PaletteColoursUpdated(game);
+            _native.PaletteColorsUpdated(game);
         }
 
         public void ApplyPalette(PaletteEntry[] palette)
@@ -156,21 +156,21 @@ namespace AGS.Editor
 			}
         }
 
-        public Sprite CreateSpriteFromBitmap(Bitmap bmp, SpriteImportColorDepth dstColorDepth, SpriteImportTransparency transparency, int transColour,
-            bool remapColours, bool useRoomBackgroundColours, bool alphaChannel)
+        public Sprite CreateSpriteFromBitmap(Bitmap bmp, SpriteImportColorDepth dstColorDepth, SpriteImportTransparency transparency, int transColor,
+            bool remapColors, bool useRoomBackgroundColors, bool alphaChannel)
         {
             lock (_spriteSetLock)
             {
-                return _native.AddSpriteFromBitmap(bmp, (int)dstColorDepth, (int)transparency, transColour, remapColours, useRoomBackgroundColours, alphaChannel);
+                return _native.AddSpriteFromBitmap(bmp, (int)dstColorDepth, (int)transparency, transColor, remapColors, useRoomBackgroundColors, alphaChannel);
             }
         }
 
         public void ReplaceSpriteWithBitmap(Sprite spr, Bitmap bmp, SpriteImportColorDepth dstColorDepth,
-            SpriteImportTransparency transparency, int transColour, bool remapColours, bool useRoomBackgroundColours, bool alphaChannel)
+            SpriteImportTransparency transparency, int transColor, bool remapColors, bool useRoomBackgroundColors, bool alphaChannel)
         {
             lock (_spriteSetLock)
             {
-                _native.ReplaceSpriteWithBitmap(spr, bmp, (int)dstColorDepth, (int)transparency, transColour, remapColours, useRoomBackgroundColours, alphaChannel);
+                _native.ReplaceSpriteWithBitmap(spr, bmp, (int)dstColorDepth, (int)transparency, transColor, remapColors, useRoomBackgroundColors, alphaChannel);
             }
         }
 

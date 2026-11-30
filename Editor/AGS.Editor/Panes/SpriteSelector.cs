@@ -651,7 +651,7 @@ namespace AGS.Editor
             }
         }
 
-        private int GetDesktopColourDepth()
+        private int GetDesktopColorDepth()
         {
             Graphics desktopHandle = Graphics.FromHwnd(IntPtr.Zero);
             Bitmap desktopBitmap = new Bitmap(1, 1, desktopHandle);
@@ -810,10 +810,10 @@ namespace AGS.Editor
                 Sprite sprite = FindSpriteByNumber(_spriteNumberOnMenuActivation);
                 Bitmap bmp = Factory.NativeProxy.GetSpriteBitmap(sprite.Number);
 
-                if (GetDesktopColourDepth() < 32 &&
+                if (GetDesktopColorDepth() < 32 &&
                     (bmp.PixelFormat == PixelFormat.Format32bppArgb || bmp.PixelFormat == PixelFormat.Format32bppRgb))
                 {
-                    if (Factory.GUIController.ShowQuestion("Your desktop colour depth is lower than this image. You may lose image detail if you copy this to the clipboard. Do you want to go ahead?") != DialogResult.Yes)
+                    if (Factory.GUIController.ShowQuestion("Your desktop color depth is lower than this image. You may lose image detail if you copy this to the clipboard. Do you want to go ahead?") != DialogResult.Yes)
                     {
                         bmp.Dispose();
                         return;
@@ -948,7 +948,7 @@ namespace AGS.Editor
                     // take the alpha channel preference from the specified import option
                     // (instead of using whether the old sprite has an alpha channel)
                     SpriteTools.ReplaceSprite(spr, new SpriteImportOptions(spr.ImportColorDepth, spr.RemapToGamePalette,
-                        spr.RemapToRoomPalette, spr.TransparentColour, spr.TransparentColourIndex, spr.SourceFile, spr.Frame), spritesheet);
+                        spr.RemapToRoomPalette, spr.TransparentColor, spr.TransparentColorIndex, spr.SourceFile, spr.Frame), spritesheet);
                 }
                 catch (Exception ex)
                 {
@@ -1031,12 +1031,12 @@ namespace AGS.Editor
                 Bitmap newBmp = new Bitmap(fileName);
                 if (newBmp.IsIndexed() != bmp.IsIndexed())
                 {
-                    Factory.GUIController.ShowMessage("The colour depth of the image has changed. You cannot change this with an in-place edit.", MessageBoxIcon.Warning);
+                    Factory.GUIController.ShowMessage("The color depth of the image has changed. You cannot change this with an in-place edit.", MessageBoxIcon.Warning);
                 }
                 else
                 {
-                    Factory.NativeProxy.ReplaceSpriteWithBitmap(sprite, newBmp, sprite.ImportColorDepth, sprite.TransparentColour,
-                        sprite.TransparentColourIndex, sprite.RemapToGamePalette, sprite.RemapToRoomPalette, sprite.AlphaChannel);
+                    Factory.NativeProxy.ReplaceSpriteWithBitmap(sprite, newBmp, sprite.ImportColorDepth, sprite.TransparentColor,
+                        sprite.TransparentColorIndex, sprite.RemapToGamePalette, sprite.RemapToRoomPalette, sprite.AlphaChannel);
                     RefreshSpriteDisplay();
                 }
                 newBmp.Dispose();

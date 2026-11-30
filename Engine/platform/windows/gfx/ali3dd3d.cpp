@@ -73,7 +73,7 @@ static void RectToRECT(const Rect &in_rc, D3DRECT &out_rc)
     out_rc.y2 = in_rc.Bottom + 1;
 }
 
-// Convert a colour depth into the corresponding D3D pixel format
+// Convert a color depth into the corresponding D3D pixel format
 static D3DFORMAT ColorDepthToD3DFormat(int color_depth, bool want_alpha)
 {
     if (want_alpha)
@@ -102,7 +102,7 @@ static D3DFORMAT ColorDepthToD3DFormat(int color_depth, bool want_alpha)
     }
 }
 
-// Convert a D3D pixel format to colour depth (bits per pixel).
+// Convert a D3D pixel format to color depth (bits per pixel).
 // TODO: this is currently an inversion of ColorDepthToD3DFormat;
 // check later if more formats should be handled.
 static int D3DFormatToColorDepth(D3DFORMAT format)
@@ -2124,7 +2124,7 @@ void D3DGraphicsDriver::UpdateTextureRegion(D3DTextureTile *tile, const Bitmap *
         throw Ali3DException("Unable to lock texture");
     }
 
-    bool usingLinearFiltering = _filter->NeedToColourEdgeLines() || (_smoothScaling && !opaque);
+    bool usingLinearFiltering = _filter->NeedToColorEdgeLines() || (_smoothScaling && !opaque);
     uint8_t *memPtr = static_cast<uint8_t *>(lockedRegion.pBits);
 
     if (opaque)
@@ -2146,7 +2146,7 @@ void D3DGraphicsDriver::UpdateTexture(Texture *txdata, const Bitmap *bitmap, boo
 {
     const int color_depth = bitmap->GetColorDepth();
     if (bitmap->GetColorDepth() != txdata->Res.ColorDepth)
-        throw Ali3DException("UpdateDDBFromBitmap: mismatched colour depths");
+        throw Ali3DException("UpdateDDBFromBitmap: mismatched color depths");
     if (txdata->Res.Width != bitmap->GetWidth() || txdata->Res.Height != bitmap->GetHeight())
         throw Ali3DException("UpdateDDBFromBitmap: mismatched bitmap size");
 
@@ -2220,7 +2220,7 @@ IDriverDependantBitmap *D3DGraphicsDriver::CreateDDB()
 IDriverDependantBitmap *D3DGraphicsDriver::CreateDDB(int width, int height, int color_depth, int txflags)
 {
     if (color_depth != GetCompatibleBitmapFormat(color_depth))
-        throw Ali3DException("CreateDDB: bitmap colour depth not supported");
+        throw Ali3DException("CreateDDB: bitmap color depth not supported");
     D3DBitmap *ddb = new D3DBitmap(width, height, color_depth, txflags);
     ddb->SetTexture(std::shared_ptr<D3DTexture>(
         reinterpret_cast<D3DTexture *>(CreateTexture(width, height, color_depth, txflags))));
@@ -2239,7 +2239,7 @@ IDriverDependantBitmap *D3DGraphicsDriver::CreateDDB(std::shared_ptr<Texture> tx
 IDriverDependantBitmap *D3DGraphicsDriver::CreateRenderTargetDDB(int width, int height, int color_depth, int txflags)
 {
     if (color_depth != GetCompatibleBitmapFormat(color_depth))
-        throw Ali3DException("CreateDDB: bitmap colour depth not supported");
+        throw Ali3DException("CreateDDB: bitmap color depth not supported");
 
     txflags |= kTxFlags_RenderTarget;
     auto txdata =

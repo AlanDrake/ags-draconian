@@ -58,25 +58,25 @@ namespace AGS.Types
             if (ColorMode == GameColorDepth.Palette)
                 return int.Parse(value);
             Color color = ColorFromString(value);
-            return AGSColor.ColorMapper.MapRgbColorToAgsColourNumber(color);
+            return AGSColor.ColorMapper.MapRgbColorToAgsColorNumber(color);
         }
 
         public static int AgsColorNumberFromRGBString(string value)
         {
             Color color = ColorFromString(value);
-            return AGSColor.ColorMapper.MapRgbColorToAgsColourNumber(color);
+            return AGSColor.ColorMapper.MapRgbColorToAgsColorNumber(color);
         }
 
         public static string AgsColorNumberToString(int value)
         {
             if (ColorMode == GameColorDepth.Palette)
                 return value.ToString();
-            return ColorToString(AGSColor.ColorMapper.MapAgsColourNumberToRgbColor(value));
+            return ColorToString(AGSColor.ColorMapper.MapAgsColorNumberToRgbColor(value));
         }
 
         public static string AgsColorNumberToRGBString(int value)
         {
-            return ColorToString(AGSColor.ColorMapper.MapAgsColourNumberToRgbColor(value));
+            return ColorToString(AGSColor.ColorMapper.MapAgsColorNumberToRgbColor(value));
         }
     }
 }

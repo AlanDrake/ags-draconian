@@ -26,7 +26,7 @@ ivan-mogilko, 22 ericoporto, 9 a-riddle-fan); 123 issues closed.
 | execution order: #1144, #1155, #2821 | open |
 | inventory item IDs 0-based | open |
 | remove old compiler (#3172); non-parallel compile option (#3178) | proposed 2026-10 |
-| colour remapping via attributes (#3168) | proposed |
+| color remapping via attributes (#3168) | proposed |
 
 ## 4.0 final (selection)
 
@@ -35,7 +35,7 @@ standalone new-compiler builds #2328 · custom properties as extender attributes
 hard error leaning) · AutoComplete via compiler parser #3155 · screen-res render targets #2750 ·
 multidim dynamic array creation #2758 · new-compiler bugs #2809 #2981 #3004 · local coords #2867 ·
 room rebuild on array-size change #2915 · save room without recompile #3060 · font reload #3062 ·
-D3D11 testing #3115 · colour conversion tests #3167
+D3D11 testing #3115 · color conversion tests #3167
 
 ## Build tools (#2316, milestone "AGS 3: Minimal standalone tool set", 9 open)
 

@@ -639,52 +639,52 @@ namespace AGS.Editor
             }
         }
 
-        public delegate int RemapColourProperty(int color, bool isBackgroundColor = false);
+        public delegate int RemapColorProperty(int color, bool isBackgroundColor = false);
 
         /// <summary>
         /// Remaps all color properties in game from old color depth to a new color depth;
         /// for example: from palette mode to 32-bit mode, or other way.
         /// </summary>
-        public static void RemapColourPropertiesOnDepthChange(Game game, GameColorDepth oldColorDepth)
+        public static void RemapColorPropertiesOnDepthChange(Game game, GameColorDepth oldColorDepth)
         {
-            RemapColourProperty remapColor = (color, isBg) => { return ColorMapper.RemapColourNumberToDepth(color, game.Palette, game.Settings.ColorDepth, oldColorDepth); };
-            RemapColourProperties(game, remapColor);
+            RemapColorProperty remapColor = (color, isBg) => { return ColorMapper.RemapColorNumberToDepth(color, game.Palette, game.Settings.ColorDepth, oldColorDepth); };
+            RemapColorProperties(game, remapColor);
         }
 
         /// <summary>
         /// Remaps color properties in particular Character from old color depth to a new color depth;
         /// for example: from palette mode to 32-bit mode, or other way.
         /// </summary>
-        public static void RemapCharacterColours(Character character, Game game, GameColorDepth oldColorDepth)
+        public static void RemapCharacterColors(Character character, Game game, GameColorDepth oldColorDepth)
         {
-            RemapColourProperty remapColor = (color, isBg) => { return ColorMapper.RemapColourNumberToDepth(color, game.Palette, game.Settings.ColorDepth, oldColorDepth); };
-            RemapColourProperties(character, remapColor);
+            RemapColorProperty remapColor = (color, isBg) => { return ColorMapper.RemapColorNumberToDepth(color, game.Palette, game.Settings.ColorDepth, oldColorDepth); };
+            RemapColorProperties(character, remapColor);
         }
 
         /// <summary>
         /// Remaps color properties in particular GUI from old color depth to a new color depth;
         /// for example: from palette mode to 32-bit mode, or other way.
         /// </summary>
-        public static void RemapGUIColours(GUI gui, Game game, GameColorDepth oldColorDepth)
+        public static void RemapGUIColors(GUI gui, Game game, GameColorDepth oldColorDepth)
         {
-            RemapColourProperty remapColor = (color, isBg) => { return ColorMapper.RemapColourNumberToDepth(color, game.Palette, game.Settings.ColorDepth, oldColorDepth); };
-            RemapColourProperties(gui, remapColor);
+            RemapColorProperty remapColor = (color, isBg) => { return ColorMapper.RemapColorNumberToDepth(color, game.Palette, game.Settings.ColorDepth, oldColorDepth); };
+            RemapColorProperties(gui, remapColor);
         }
 
         /// <summary>
         /// Remaps color properties in particular GUI control from old color depth to a new color depth;
         /// for example: from palette mode to 32-bit mode, or other way.
         /// </summary>
-        public static void RemapGUIColours(GUIControl guiControl, Game game, GameColorDepth oldColorDepth)
+        public static void RemapGUIColors(GUIControl guiControl, Game game, GameColorDepth oldColorDepth)
         {
-            RemapColourProperty remapColor = (color, isBg) => { return ColorMapper.RemapColourNumberToDepth(color, game.Palette, game.Settings.ColorDepth, oldColorDepth); };
-            RemapColourProperties(guiControl, remapColor);
+            RemapColorProperty remapColor = (color, isBg) => { return ColorMapper.RemapColorNumberToDepth(color, game.Palette, game.Settings.ColorDepth, oldColorDepth); };
+            RemapColorProperties(guiControl, remapColor);
         }
 
         /// <summary>
         /// Remaps all color properties in game using provided delegate.
         /// </summary>
-        public static void RemapColourProperties(Game game, RemapColourProperty remapColor)
+        public static void RemapColorProperties(Game game, RemapColorProperty remapColor)
         {
             var settings = game.Settings;
             settings.InventoryHotspotMarkerCrosshairColor = remapColor(settings.InventoryHotspotMarkerCrosshairColor);
@@ -692,21 +692,21 @@ namespace AGS.Editor
 
             foreach (var c in game.Characters)
             {
-                RemapColourProperties(c, remapColor);
+                RemapColorProperties(c, remapColor);
             }
 
             foreach (var gui in game.GUIs)
             {
-                RemapColourProperties(gui, remapColor);
+                RemapColorProperties(gui, remapColor);
             }
         }
 
-        private static void RemapColourProperties(Character character, RemapColourProperty remapColor)
+        private static void RemapColorProperties(Character character, RemapColorProperty remapColor)
         {
             character.SpeechColor = remapColor(character.SpeechColor);
         }
 
-        private static void RemapColourProperties(GUI gui, RemapColourProperty remapColor)
+        private static void RemapColorProperties(GUI gui, RemapColorProperty remapColor)
         {
             gui.BackgroundColor = remapColor(gui.BackgroundColor, isBackgroundColor: true);
             if (gui is NormalGUI)
@@ -723,11 +723,11 @@ namespace AGS.Editor
 
             foreach (var ctrl in gui.Controls)
             {
-                RemapColourProperties(ctrl, remapColor);
+                RemapColorProperties(ctrl, remapColor);
             }
         }
 
-        private static void RemapColourProperties(GUIControl guiControl, RemapColourProperty remapColor)
+        private static void RemapColorProperties(GUIControl guiControl, RemapColorProperty remapColor)
         {
             // TODO: instead of hard-coding every single Color property, which is very bug prone,
             // assign a custom attribute to them, and use reflection: gather all properties with this

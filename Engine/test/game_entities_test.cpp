@@ -744,7 +744,7 @@ protected:
     // Reads the components of the save into a new game on the fixture's game's definition as RestoreGameState does
     // (ReadSaveIntoGame: the new game started aside, cleared for the restore, the components that the selection leaves
     // out read from the running game, the save read). The new game's start clips the GUIs' controls and needs the GUI's
-    // colour depth, as StartWholeGame; both are put back. Reads the global script's data size: the caller gives the game
+    // color depth, as StartWholeGame; both are put back. Reads the global script's data size: the caller gives the game
     // one (EmptyScripts). The save's format is this engine's unless format says another (a save of an earlier revision).
     static HSaveError ReadIntoNewGame(const std::vector<uint8_t> &buf, SaveCmpSelection cmp, RestoredData &r_data,
                                       Game &incoming, const SaveDataFormat &format = SaveDataFormat())
@@ -855,7 +855,7 @@ protected:
     // Finishes the start as the engine does after what the fixture's start (StartGame) does of InitGameState: the
     // game's starting values (StartGameValues, with no fonts loaded: font 0 is 0 high), then engine_init_game_settings.
     // Puts back the globals that the latter sets outside the fixture's contexts: the GUI options, the GUI data version,
-    // Allegro's palette and text format. The GUI's colour depth is set for them, as InitGameState sets it before
+    // Allegro's palette and text format. The GUI's color depth is set for them, as InitGameState sets it before
     // (GUI::GetStandardColor asserts it).
     static void FinishStart()
     {
@@ -898,7 +898,7 @@ protected:
 
     // Starts the baseline of a save on the current game's definition as SaveGameState starts it (StartSaveBaseline: the
     // start of the game that a restore reads into). The new game's start clips the GUIs' controls and needs the GUI's
-    // colour depth, as StartWholeGame; both are put back. The caller ends it (EndGame).
+    // color depth, as StartWholeGame; both are put back. The caller ends it (EndGame).
     static std::unique_ptr<Game> StartBaseline()
     {
         const bool clip_controls = GUI::Options.ClipControls;
@@ -1466,7 +1466,7 @@ TEST_F(GameEntities, GameOptionsSetByTheScript)
     ExpectDefinitionAsMade();
 }
 
-// The dialog bullet, the inventory cursor's hotspot sprite, colour and cross colour, and the player character, as the
+// The dialog bullet, the inventory cursor's hotspot sprite, color and cross color, and the player character, as the
 // script sets them
 TEST_F(GameEntities, GameValuesSetByTheScript)
 {
@@ -2446,7 +2446,7 @@ constexpr const char kStartedGame[] = R"(0 NormalView: 0
 1 BlendMode: 0
 1 GraphicAnchor: (0.5, 1)
 1 GraphicOffset: (0, 0)
-1 Properties: {"Colour": "red", "Weight": "11"}
+1 Properties: {"Color": "red", "Weight": "11"}
 1 Events: ["", "", ""]
 1 Graphic: {TintRed: 0, TintGreen: 0, TintBlue: 0, TintLevel: 0, TintLight: 0, Zoom: 100, Rotation: 0, Pivot: (0.5, 0.5), PivotOffset: (0, 0), ShaderID: 0, ShaderHandle: 0, SpriteWidth: 0, SpriteHeight: 0, Width: 0, Height: 0}
 1 ViewAnim: {Loop: 0, Frame: 0, AnimWait: 0, Anim: {Flow: {Flow: -1, InitialDirection: 0, Direction: 0}, Delay: 0, AudioVolume: 100}}
@@ -2914,7 +2914,7 @@ TEST_F(GameEntities, PropertySetDuringPlayIsTheElementsOwn)
 
         EXPECT_TRUE(kind.SetNumber(1, "WEIGHT", 13));
         EXPECT_EQ(13, kind.GetNumber(1, "weight"));
-        EXPECT_EQ("blue", kind.GetText(1, "COLOUR"));
+        EXPECT_EQ("blue", kind.GetText(1, "COLOR"));
 
         for (int i = 0; i < kind.Count; ++i)
             EXPECT_EQ(kind.Definition(made, i), kind.Definition(game_def, i)) << "element " << i;
@@ -3660,7 +3660,7 @@ std::string ContentLines(Game &game)
 // give two different games): the fields of the tables (AlterFields n times), the GUIs and their controls, the values
 // without a table, the state structs, the handles of the joysticks and the touch pointers, the room and a room state,
 // n overlays with their own dynamic sprites and an animation each (the last one's removed again, which leaves a free
-// record), n dynamic sprites, the first with a drawing surface's handle (the pixels of the colour n), the move lists,
+// record), n dynamic sprites, the first with a drawing surface's handle (the pixels of the color n), the move lists,
 // the button animations, the shaders' numbers, the viewports. Two games so changed hold their dynamic sprites in
 // different slots. Not changed here: the videos (a test gives the game a slot without a control, which a game that is
 // ended may not have: making a control opens the video core).
@@ -5532,7 +5532,7 @@ protected:
     // Restores the save into the running game as the engine does (RestoreGameState), or prescans it (PrescanSaveState),
     // and expects the refusal of a save that does not fit the game: the error kSvgErr_GameContentAssertion with that
     // message, and the running game as it was. The caller gives the game a global script (EmptyScripts). A restore's new
-    // game clips the GUIs' controls and needs the GUI's colour depth, as StartWholeGame; both are put back.
+    // game clips the GUIs' controls and needs the GUI's color depth, as StartWholeGame; both are put back.
     static void ExpectRefusedAsNotFittingTheGame(const std::vector<uint8_t> &saved, SaveCmpSelection cmp,
                                                  const std::string &message, bool prescan)
     {
@@ -6171,7 +6171,7 @@ RoomState AsRestored(const RoomState &state)
     return restored;
 }
 
-// A bitmap of the size and depth, cleared to the colour
+// A bitmap of the size and depth, cleared to the color
 std::shared_ptr<Bitmap> FilledBitmap(int width, int height, int color_depth, color_t color)
 {
     auto bitmap = std::make_shared<Bitmap>(width, height, color_depth);

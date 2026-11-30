@@ -54,7 +54,7 @@ void WinConfig::SetDefaults()
 
     DataDirectory = ".";
     GameResolution = Size();
-    GameColourDepth = 0;
+    GameColorDepth = 0;
 
     Display.Filter.ID = "StdScale";
     Display.DriverID = "D3D9";
@@ -77,7 +77,7 @@ void WinConfig::LoadMeta(const ConfigTree &cfg)
 {
     GameResolution.Width = CfgReadInt(cfg, "gameproperties", "resolution_width", GameResolution.Width);
     GameResolution.Height = CfgReadInt(cfg, "gameproperties", "resolution_height", GameResolution.Height);
-    GameColourDepth = CfgReadInt(cfg, "gameproperties", "resolution_bpp", GameColourDepth);
+    GameColorDepth = CfgReadInt(cfg, "gameproperties", "resolution_bpp", GameColorDepth);
 
     // Setup program meta
     Title = CfgReadString(cfg, "misc", "titletext", Title);
@@ -126,7 +126,7 @@ INT_PTR BasicPageDialog::OnInitDialog()
 
     SetText(_hGameResolutionText,
             STR(String::FromFormat("Native game resolution: %d x %d x %d", _winCfg.GameResolution.Width,
-                                   _winCfg.GameResolution.Height, _winCfg.GameColourDepth)));
+                                   _winCfg.GameResolution.Height, _winCfg.GameColorDepth)));
 
     FillDisplayList();
     FillGfxDriverList();
@@ -495,7 +495,7 @@ void BasicPageDialog::InitDriverDescFromFactory(const String &id)
     drv_desc->Id = gfx_driver->GetDriverID();
     drv_desc->UserName = gfx_driver->GetDriverName();
     drv_desc->UseColorDepth =
-        gfx_driver->GetDisplayDepthForNativeDepth(_winCfg.GameColourDepth ? _winCfg.GameColourDepth : 32);
+        gfx_driver->GetDisplayDepthForNativeDepth(_winCfg.GameColorDepth ? _winCfg.GameColorDepth : 32);
 
     UpdateDriverModes(drv_desc.get());
 

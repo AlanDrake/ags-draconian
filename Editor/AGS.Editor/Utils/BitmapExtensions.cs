@@ -749,7 +749,7 @@ namespace AGS.Editor
             Bitmap resizedNonIndexed = new Bitmap(canvasWidth, canvasHeight, PixelFormat.Format32bppArgb);
             using (Graphics graphics = Graphics.FromImage(resizedNonIndexed))
             {
-                graphics.Clear(Factory.AGSEditor.CurrentGame.Palette[0].Colour); // Clear to the default palette 0 color
+                graphics.Clear(Factory.AGSEditor.CurrentGame.Palette[0].Color); // Clear to the default palette 0 color
 
                 // TODO: It might be better to do bicubic and then adjust the color distance function so that it handles interpolations in alpha better?
                 graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor; 

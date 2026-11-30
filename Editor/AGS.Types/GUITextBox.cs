@@ -52,7 +52,7 @@ namespace AGS.Types
             set { _onActivate = value; }
         }
 
-        [Description("Colour of the text")]
+        [Description("Color of the text")]
         [Category("Appearance")]
         [Editor(typeof(ColorUIEditor), typeof(System.Drawing.Design.UITypeEditor))]
         [TypeConverter(typeof(CustomColorConverter))]
@@ -63,7 +63,7 @@ namespace AGS.Types
             set { _textColor = value; }
         }
 
-        [Description("Colour of the text's outline (applied if the font has one)")]
+        [Description("Color of the text's outline (applied if the font has one)")]
         [Category("Appearance")]
         [Editor(typeof(ColorUIEditor), typeof(System.Drawing.Design.UITypeEditor))]
         [TypeConverter(typeof(CustomColorConverter))]

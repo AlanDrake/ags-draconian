@@ -89,15 +89,15 @@ namespace AGS.Editor
 
                 DeleteAllCompiledTranslations();
             }
-            else if (e.ChangedItem.Label == AGS.Types.Settings.PROPERTY_COLOUR_DEPTH)
+            else if (e.ChangedItem.Label == AGS.Types.Settings.PROPERTY_COLOR_DEPTH)
             {
-                if (Factory.GUIController.ShowQuestion("Changing the game colour depth can invalidate your existing sprites and room backgrounds. Are you sure you want to continue?") == DialogResult.No)
+                if (Factory.GUIController.ShowQuestion("Changing the game color depth can invalidate your existing sprites and room backgrounds. Are you sure you want to continue?") == DialogResult.No)
                 {
                     Factory.AGSEditor.CurrentGame.Settings.ColorDepth = (GameColorDepth)e.OldValue;
                 }
                 else
                 {
-                    Tasks.RemapColourPropertiesOnDepthChange(Factory.AGSEditor.CurrentGame, (GameColorDepth)e.OldValue);
+                    Tasks.RemapColorPropertiesOnDepthChange(Factory.AGSEditor.CurrentGame, (GameColorDepth)e.OldValue);
                     Factory.Events.OnGameSettingsChanged();
                 }
             }

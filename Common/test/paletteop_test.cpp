@@ -73,7 +73,7 @@ int ColorDistance(const RGB &c, int r, int g, int b)
     return dg * dg * 14 * 14 + dr * dr * 8 * 8 + db * db * 3 * 3;
 }
 
-// A palette of pseudo-random 8-bit colours; index 0 is black, as in AGS games
+// A palette of pseudo-random 8-bit colors; index 0 is black, as in AGS games
 void MakeTestPalette(PALETTE pal, unsigned seed)
 {
     pal[0] = RGB{0, 0, 0, 0};
@@ -91,7 +91,7 @@ void MakeTestPalette(PALETTE pal, unsigned seed)
 struct RgbMapQuality
 {
     int ZeroCells = 0;  // cells that chose index 0
-    int WorseCells = 0; // cells whose colour is farther than bestfit_color's
+    int WorseCells = 0; // cells whose color is farther than bestfit_color's
 };
 
 RgbMapQuality MeasureRgbMap(const RGB_MAP &map, const PALETTE pal)
@@ -132,7 +132,7 @@ TEST(PaletteMatch, RgbTableAfterBestfitColor)
         RGB_MAP map;
         create_rgb_table(&map, pal, nullptr);
 
-        // The fill is an approximation: a cell may get a colour a little farther than the nearest
+        // The fill is an approximation: a cell may get a color a little farther than the nearest
         // (measured on these palettes: 0.8-1% of cells), never index 0 unless it is pink
         const RgbMapQuality quality = MeasureRgbMap(map, pal);
         EXPECT_EQ(quality.ZeroCells, 0) << "only a pink index 0 may be chosen; seed " << seed;

@@ -596,7 +596,7 @@ void VideoMemoryGraphicsDriver::BitmapToVideoMemLinearImpl(const Bitmap *bitmap,
 
             if (is_color_mask<T>(src_color))
             {
-                // set to transparent, but use the colour from the neighbouring
+                // set to transparent, but use the color from the neighbouring
                 // pixel to stop the linear filter doing colored outlines
                 T red = 0, green = 0, blue = 0, divisor = 0;
                 if (x > 0)
@@ -625,7 +625,7 @@ void VideoMemoryGraphicsDriver::BitmapToVideoMemLinearImpl(const Bitmap *bitmap,
                 idst[x] = VMEMCOLOR_RGBA(algetr<T>(src_color), algetg<T>(src_color), algetb<T>(src_color), 0xFF);
                 if (lastPixelWasTransparent)
                 {
-                    // update the colour of the previous transparent pixel, to
+                    // update the color of the previous transparent pixel, to
                     // stop colored outlines when linear filtering
                     idst[x - 1] = idst[x] & 0x00FFFFFF;
                     lastPixelWasTransparent = false;

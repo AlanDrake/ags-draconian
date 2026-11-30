@@ -479,7 +479,7 @@ namespace AGS.Editor
 		{
 			if (source.PixelFormat != PixelFormat.Format8bppIndexed)
 			{
-				throw new AGSEditorException("This function only works with 8-bit images; use built-in .net routines for higher colour depths");
+				throw new AGSEditorException("This function only works with 8-bit images; use built-in .net routines for higher color depths");
 			}
 			int bytesPerPixel = 1;
 			Bitmap paddedBmp = new Bitmap(newWidth, newHeight, source.PixelFormat);
@@ -512,7 +512,7 @@ namespace AGS.Editor
 				destPalette.Entries[i] = sourcePalette.Entries[i];
 			}
 			// The palette needs to be re-set onto the bitmap to force it
-			// to update its internal storage of the colours
+			// to update its internal storage of the colors
 			paddedBmp.Palette = destPalette;
 
 			source.Dispose();
@@ -538,7 +538,7 @@ namespace AGS.Editor
 
                     if ((Factory.AGSEditor.CurrentGame.Settings.ColorDepth == GameColorDepth.Palette) && (bmp.GetColorDepth() > 8))
                     {
-                        Factory.GUIController.ShowMessage("You cannot import a hi-colour or true-colour image into a 256-colour game.", MessageBoxIcon.Warning);
+                        Factory.GUIController.ShowMessage("You cannot import a hi-color or true-color image into a 256-color game.", MessageBoxIcon.Warning);
                         doImport = false;
                     }
                     else if ((bmp.Width != _room.Width) || (bmp.Height != _room.Height))
@@ -1118,7 +1118,7 @@ namespace AGS.Editor
             t.ButtonHelper(btnDelete, "room-editor/btn-delete");
             t.ButtonHelper(btnExport, "room-editor/btn-export");
 
-            // Themes made for the breadcrumb bar have its drop-down colours
+            // Themes made for the breadcrumb bar have its drop-down colors
             t.SetColor(new string[] { "room-editor/tree/background", "room-editor/combo-view-type/drop-down/background",
                 "sprite-selector/tree/background" }, c => _layerTreeView.BackColor = c);
             t.SetColor(new string[] { "room-editor/tree/foreground", "room-editor/combo-view-type/drop-down/foreground",

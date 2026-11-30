@@ -157,7 +157,7 @@ namespace AGS.Types
             set { _colorStyle = value; }
         }
 
-        [Description("Colour of the button's border shadow")]
+        [Description("Color of the button's border shadow")]
         [Category("Appearance")]
         [Editor(typeof(ColorUIEditor), typeof(System.Drawing.Design.UITypeEditor))]
         [TypeConverter(typeof(CustomColorConverter))]
@@ -168,7 +168,7 @@ namespace AGS.Types
             set { _borderShadeColor = value; }
         }
 
-        [Description("Colour of the button text")]
+        [Description("Color of the button text")]
         [Category("Appearance")]
         [Editor(typeof(ColorUIEditor), typeof(System.Drawing.Design.UITypeEditor))]
         [TypeConverter(typeof(CustomColorConverter))]
@@ -179,7 +179,7 @@ namespace AGS.Types
             set { _textColor = value; }
         }
 
-        [Description("Colour of the button text's outline (applied if the font has one)")]
+        [Description("Color of the button text's outline (applied if the font has one)")]
         [Category("Appearance")]
         [Editor(typeof(ColorUIEditor), typeof(System.Drawing.Design.UITypeEditor))]
         [TypeConverter(typeof(CustomColorConverter))]
@@ -189,7 +189,7 @@ namespace AGS.Types
             set { _textOutlineColor = value; }
         }
 
-        [Description("Colour of the button's background when the player moves their mouse over the button")]
+        [Description("Color of the button's background when the player moves their mouse over the button")]
         [Category("Appearance")]
         [Editor(typeof(ColorUIEditor), typeof(System.Drawing.Design.UITypeEditor))]
         [TypeConverter(typeof(CustomColorConverter))]
@@ -200,7 +200,7 @@ namespace AGS.Types
             set { _mouseoverBackgroundColor = value; }
         }
 
-        [Description("Colour of the button's background when the player clicks the button")]
+        [Description("Color of the button's background when the player clicks the button")]
         [Category("Appearance")]
         [Editor(typeof(ColorUIEditor), typeof(System.Drawing.Design.UITypeEditor))]
         [TypeConverter(typeof(CustomColorConverter))]
@@ -211,7 +211,7 @@ namespace AGS.Types
             set { _pushedBackgroundColor = value; }
         }
 
-        [Description("Colour of the button's border when the player moves their mouse over the button")]
+        [Description("Color of the button's border when the player moves their mouse over the button")]
         [Category("Appearance")]
         [Editor(typeof(ColorUIEditor), typeof(System.Drawing.Design.UITypeEditor))]
         [TypeConverter(typeof(CustomColorConverter))]
@@ -222,7 +222,7 @@ namespace AGS.Types
             set { _mouseoverBorderColor = value; }
         }
 
-        [Description("Colour of the button's border when the player clicks the button")]
+        [Description("Color of the button's border when the player clicks the button")]
         [Category("Appearance")]
         [Editor(typeof(ColorUIEditor), typeof(System.Drawing.Design.UITypeEditor))]
         [TypeConverter(typeof(CustomColorConverter))]
@@ -233,7 +233,7 @@ namespace AGS.Types
             set { _pushedBorderColor = value; }
         }
 
-        [Description("Colour of the button text when the player moves their mouse over the button")]
+        [Description("Color of the button text when the player moves their mouse over the button")]
         [Category("Appearance")]
         [Editor(typeof(ColorUIEditor), typeof(System.Drawing.Design.UITypeEditor))]
         [TypeConverter(typeof(CustomColorConverter))]
@@ -244,7 +244,7 @@ namespace AGS.Types
             set { _mouseoverTextColor = value; }
         }
 
-        [Description("Colour of the button text when the player clicks the button")]
+        [Description("Color of the button text when the player clicks the button")]
         [Category("Appearance")]
         [Editor(typeof(ColorUIEditor), typeof(System.Drawing.Design.UITypeEditor))]
         [TypeConverter(typeof(CustomColorConverter))]

@@ -160,7 +160,7 @@ VariableWidthFont *VariableWidthSpriteFontRenderer::getFontFor(int fontNum)
 }
 
 void VariableWidthSpriteFontRenderer::RenderText(const char *text, int fontNumber, BITMAP *destination, int x, int y,
-                                                 int colour)
+                                                 int color)
 {
     VariableWidthFont *font = getFontFor(fontNumber);
     int totalWidth = 0;

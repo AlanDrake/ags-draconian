@@ -27,7 +27,7 @@
 // property DrawingSurface.<Name> (get_<Name> and set_<Name>). surface is the script surface the function is called
 // on. A comment tells where the script name differs. The functions that draw, read pixels or report the size warn in
 // the script log and do nothing (a getter returns 0 or nullptr) when the surface is not valid: its source image was
-// disposed or Release() was called. Colours are script colour numbers. The outline variants of the Draw functions are
+// disposed or Release() was called. Colors are script color numbers. The outline variants of the Draw functions are
 // not declared here.
 
 // Gives the surface back to its source (room background or mask, dynamic sprite, or a copy made by CreateCopy, which
@@ -42,34 +42,34 @@ ScriptDrawingSurface *DrawingSurface_CreateCopy(ScriptDrawingSurface *surface);
 void DrawingSurface_DrawSurface(ScriptDrawingSurface *target, ScriptDrawingSurface *source, int alpha, int dst_x,
                                 int dst_y, int dst_width, int dst_height, int src_x, int src_y, int src_width,
                                 int src_height);
-// DrawingSurface.DrawingColor: the colour number the script set, which the drawing functions use. Setting it on a
-// surface that is not valid warns and keeps the old colour.
-void DrawingSurface_SetDrawingColor(ScriptDrawingSurface *surface, int new_colour);
+// DrawingSurface.DrawingColor: the color number the script set, which the drawing functions use. Setting it on a
+// surface that is not valid warns and keeps the old color.
+void DrawingSurface_SetDrawingColor(ScriptDrawingSurface *surface, int new_color);
 int DrawingSurface_GetDrawingColor(ScriptDrawingSurface *surface);
 // DrawingSurface.Height and DrawingSurface.Width: the size of the image, 0 if the surface is not valid.
 int DrawingSurface_GetHeight(ScriptDrawingSurface *surface);
 int DrawingSurface_GetWidth(ScriptDrawingSurface *surface);
-// Fills the whole surface with the colour, replacing the pixels whatever the blend mode; SCR_COLOR_TRANSPARENT fills
-// with the transparent mask colour.
-void DrawingSurface_Clear(ScriptDrawingSurface *surface, int colour);
-// Filled shapes in the drawing colour and blend mode, in surface coordinates: a circle, a rectangle with the given
+// Fills the whole surface with the color, replacing the pixels whatever the blend mode; SCR_COLOR_TRANSPARENT fills
+// with the transparent mask color.
+void DrawingSurface_Clear(ScriptDrawingSurface *surface, int color);
+// Filled shapes in the drawing color and blend mode, in surface coordinates: a circle, a rectangle with the given
 // corners, a triangle with the given corners.
 void DrawingSurface_DrawCircle(ScriptDrawingSurface *surface, int x, int y, int radius);
 void DrawingSurface_DrawRectangle(ScriptDrawingSurface *surface, int x1, int y1, int x2, int y2);
 void DrawingSurface_DrawTriangle(ScriptDrawingSurface *surface, int x1, int y1, int x2, int y2, int x3, int y3);
-// Draws the text at x, y in the drawing colour and blend mode, applying the text direction.
+// Draws the text at x, y in the drawing color and blend mode, applying the text direction.
 void DrawingSurface_DrawString(ScriptDrawingSurface *surface, int x, int y, int font, const char *text);
 // Breaks msg into lines no wider than width and draws them one under another from y, aligned inside the span from x to
-// x + width - 1; a voice-over token at the start of msg is skipped. The outline colour is the speech text shadow colour
+// x + width - 1; a voice-over token at the start of msg is skipped. The outline color is the speech text shadow color
 // (game.Play.TextShadowColor).
 void DrawingSurface_DrawStringWrapped(ScriptDrawingSurface *surface, int x, int y, int width, int font, int alignment,
                                       const char *msg);
 // Draws a line; a thickness above 1 is made of thickness * thickness one-pixel lines, each offset by whole pixels
 // around the given line.
 void DrawingSurface_DrawLine(ScriptDrawingSurface *surface, int fromx, int fromy, int tox, int toy, int thickness);
-// Sets one pixel to the drawing colour, blended with the old one if the blend mode and colour call for alpha blending.
+// Sets one pixel to the drawing color, blended with the old one if the blend mode and color call for alpha blending.
 void DrawingSurface_DrawPixel(ScriptDrawingSurface *surface, int x, int y);
-// Returns the pixel's colour as a script colour number, 0 if the surface is not valid.
+// Returns the pixel's color as a script color number, 0 if the surface is not valid.
 int DrawingSurface_GetPixel(ScriptDrawingSurface *surface, int x, int y);
 
 // Script API: DrawingSurface::DrawImage^10

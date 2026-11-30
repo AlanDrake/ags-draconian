@@ -297,7 +297,7 @@ static const uint8_t RGBScale6[64]{0,   4,   8,   12,  16,  20,  24,  28,  32,  
 // Remaps color number from legacy to new format:
 // * palette index in 8-bit game,
 // * encoded 32-bit A8R8G8B8 in 32-bit game.
-int RemapFromLegacyColourNumber(const GameDef &game, int color, bool is_bg)
+int RemapFromLegacyColorNumber(const GameDef &game, int color, bool is_bg)
 {
     if (game.BytesPerPixel == 1)
         return color; // keep palette index
@@ -331,9 +331,9 @@ void UpgradeGame(GameDef &game, GameDataVersion data_ver)
     // 32-bit color properties
     if (data_ver < kGameVersion_400_09)
     {
-        game.InventoryCursorHotspotColor = RemapFromLegacyColourNumber(game, game.InventoryCursorHotspotColor);
+        game.InventoryCursorHotspotColor = RemapFromLegacyColorNumber(game, game.InventoryCursorHotspotColor);
         game.InventoryCursorHotspotCrossColor =
-            RemapFromLegacyColourNumber(game, game.InventoryCursorHotspotCrossColor);
+            RemapFromLegacyColorNumber(game, game.InventoryCursorHotspotCrossColor);
     }
     // NOTE: OPT_GAMEFPS appeared in 4.0.0.14 (3.6.2.12 on the 3.x branch);
     // the older 4.x game data defaults to 40 fps
@@ -399,7 +399,7 @@ void UpgradeCharacters(GameDef &game, GameDataVersion data_ver)
     {
         for (int i = 0; i < char_count; i++)
         {
-            chars[i].SpeechColor = RemapFromLegacyColourNumber(game, chars[i].SpeechColor);
+            chars[i].SpeechColor = RemapFromLegacyColorNumber(game, chars[i].SpeechColor);
         }
     }
 
@@ -463,31 +463,31 @@ void UpgradeGUI(GameDef &game, GameDataVersion data_ver)
     {
         for (auto &gui : game.Guis)
         {
-            gui.SetBgColor(RemapFromLegacyColourNumber(game, gui.GetBgColor(), true));
-            gui.SetFgColor(RemapFromLegacyColourNumber(game, gui.GetFgColor(), !gui.IsTextWindow()
+            gui.SetBgColor(RemapFromLegacyColorNumber(game, gui.GetBgColor(), true));
+            gui.SetFgColor(RemapFromLegacyColorNumber(game, gui.GetFgColor(), !gui.IsTextWindow()
                                                        /* right, treat border as background for normal gui */));
         }
 
         for (auto &btn : game.GuiButtons)
         {
-            btn.SetTextColor(RemapFromLegacyColourNumber(game, btn.GetTextColor()));
+            btn.SetTextColor(RemapFromLegacyColorNumber(game, btn.GetTextColor()));
         }
 
         for (auto &lbl : game.GuiLabels)
         {
-            lbl.SetTextColor(RemapFromLegacyColourNumber(game, lbl.GetTextColor()));
+            lbl.SetTextColor(RemapFromLegacyColorNumber(game, lbl.GetTextColor()));
         }
 
         for (auto &list : game.GuiListBoxes)
         {
-            list.SetTextColor(RemapFromLegacyColourNumber(game, list.GetTextColor()));
-            list.SetSelectedBgColor(RemapFromLegacyColourNumber(game, list.GetSelectedBgColor(), true));
-            list.SetSelectedTextColor(RemapFromLegacyColourNumber(game, list.GetSelectedTextColor()));
+            list.SetTextColor(RemapFromLegacyColorNumber(game, list.GetTextColor()));
+            list.SetSelectedBgColor(RemapFromLegacyColorNumber(game, list.GetSelectedBgColor(), true));
+            list.SetSelectedTextColor(RemapFromLegacyColorNumber(game, list.GetSelectedTextColor()));
         }
 
         for (auto &tbox : game.GuiTextBoxes)
         {
-            tbox.SetTextColor(RemapFromLegacyColourNumber(game, tbox.GetTextColor()));
+            tbox.SetTextColor(RemapFromLegacyColorNumber(game, tbox.GetTextColor()));
         }
     }
 
@@ -671,7 +671,7 @@ void GameDataExtReader::ReadGUIControlExtGraphics(Stream *in, GUIControl &obj)
         opacity = GfxDef::Trans100ToAlpha255(opacity);
     obj.SetOpacity(opacity);
     obj.SetBlendMode(static_cast<BlendMode>(in->ReadInt32()));
-    // Reserved for colour options
+    // Reserved for color options
     _in->Seek(sizeof(int32_t) * 3); // flags + tint rgbs + light level
     // Reserved for transform options (see list in savegame format)
     _in->Seek(sizeof(int32_t) * 11);
@@ -964,7 +964,7 @@ HError GameDataExtReader::ReadBlock(Stream *in, int /*block_id*/, const String &
         for (size_t i = 0; i < (size_t)_ents.Game.CharacterCount; ++i)
         {
             _ents.Game.Characters[i].BlendMode = (BlendMode)_in->ReadInt32();
-            // Reserved for colour options
+            // Reserved for color options
             _in->Seek(sizeof(int32_t) * 3); // flags + tint rgbs + light level
             // Reserved for transform options (see brief list in savegame format)
             _in->Seek(sizeof(int32_t) * 11);
@@ -974,7 +974,7 @@ HError GameDataExtReader::ReadBlock(Stream *in, int /*block_id*/, const String &
         for (size_t i = 0; i < _ents.Game.Guis.size(); ++i)
         {
             _ents.Game.Guis[i].SetBlendMode((BlendMode)_in->ReadInt32());
-            // Reserved for colour options
+            // Reserved for color options
             _in->Seek(sizeof(int32_t) * 3); // flags + tint rgbs + light level
             // Reserved for transform options (see list in savegame format)
             _in->Seek(sizeof(int32_t) * 11);

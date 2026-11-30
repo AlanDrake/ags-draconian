@@ -154,7 +154,7 @@ String GetSavegameErrorText(SavegameErrorType err)
     case kSvgErr_GameContentAssertion: return "Saved content does not match current game.";
     case kSvgErr_InconsistentData: return "Inconsistent save data, or file is corrupted.";
     case kSvgErr_InconsistentPlugin: return "One of the game plugins did not restore its game data correctly.";
-    case kSvgErr_DifferentColorDepth: return "Saved with the engine running at a different colour depth.";
+    case kSvgErr_DifferentColorDepth: return "Saved with the engine running at a different color depth.";
     case kSvgErr_GameObjectInitFailed: return "Game object initialization failed after save restoration.";
     case kSvgErr_ComponentUncompressedSizeMismatch: return "Uncompressed component data size mismatch.";
     case kSvgErr_InternalError: return "Internal program error.";

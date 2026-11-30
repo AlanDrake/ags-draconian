@@ -538,7 +538,7 @@ namespace AGS.Editor
 
                     if (!bmp.IsIndexed())
                     {
-                    Factory.GUIController.ShowMessage("This is not a valid mask bitmap. Masks must be indexed colour images (1-, 4-, or 8-bit) that use the first colours in the palette to draw the room areas.", MessageBoxIcon.Warning);
+                    Factory.GUIController.ShowMessage("This is not a valid mask bitmap. Masks must be indexed color images (1-, 4-, or 8-bit) that use the first colors in the palette to draw the room areas.", MessageBoxIcon.Warning);
                         return;
                     }
 
@@ -846,7 +846,7 @@ namespace AGS.Editor
         private void FillAreaOntoMask(int x, int y)
         {
             Point point = new Point(x, y);
-            Color color = Factory.AGSEditor.CurrentGame.Palette[_drawingWithArea].Colour;
+            Color color = Factory.AGSEditor.CurrentGame.Palette[_drawingWithArea].Color;
             double scale = _room.GetMaskScale(MaskToDraw);
 
             using (Bitmap mask = _roomController.GetMask(MaskToDraw))

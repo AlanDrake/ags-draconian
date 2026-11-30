@@ -46,7 +46,7 @@ void D3DGfxFilter::SetSamplerStateForStandardSprite(void *direct3ddevice9)
     d3d9->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
 }
 
-bool D3DGfxFilter::NeedToColourEdgeLines()
+bool D3DGfxFilter::NeedToColorEdgeLines()
 {
     return false;
 }

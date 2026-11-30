@@ -2585,7 +2585,7 @@ void D3D11GraphicsDriver::UpdateTextureRegion(D3D11TextureTile *tile, const Bitm
         throw Ali3DException("Unable to map texture");
     }
 
-    bool usingLinearFiltering = (_filter && _filter->NeedToColourEdgeLines()) || (_smoothScaling && !opaque);
+    bool usingLinearFiltering = (_filter && _filter->NeedToColorEdgeLines()) || (_smoothScaling && !opaque);
     uint8_t *memPtr = static_cast<uint8_t *>(mapped.pData);
 
     if (opaque)
@@ -2607,7 +2607,7 @@ void D3D11GraphicsDriver::UpdateTexture(Texture *txdata, const Bitmap *bitmap, b
 {
     const int color_depth = bitmap->GetColorDepth();
     if (bitmap->GetColorDepth() != txdata->Res.ColorDepth)
-        throw Ali3DException("UpdateDDBFromBitmap: mismatched colour depths");
+        throw Ali3DException("UpdateDDBFromBitmap: mismatched color depths");
     if (txdata->Res.Width != bitmap->GetWidth() || txdata->Res.Height != bitmap->GetHeight())
         throw Ali3DException("UpdateDDBFromBitmap: mismatched bitmap size");
 
@@ -2663,7 +2663,7 @@ IDriverDependantBitmap *D3D11GraphicsDriver::CreateDDB()
 IDriverDependantBitmap *D3D11GraphicsDriver::CreateDDB(int width, int height, int color_depth, int txflags)
 {
     if (color_depth != GetCompatibleBitmapFormat(color_depth))
-        throw Ali3DException("CreateDDB: bitmap colour depth not supported");
+        throw Ali3DException("CreateDDB: bitmap color depth not supported");
     D3D11Bitmap *ddb = new D3D11Bitmap(width, height, color_depth, txflags);
     ddb->SetTexture(std::shared_ptr<D3D11Texture>(
         reinterpret_cast<D3D11Texture *>(CreateTexture(width, height, color_depth, txflags))));
@@ -2673,7 +2673,7 @@ IDriverDependantBitmap *D3D11GraphicsDriver::CreateDDB(int width, int height, in
 IDriverDependantBitmap *D3D11GraphicsDriver::CreateDDB(std::shared_ptr<Texture> txdata, int txflags)
 {
     if (txdata->Res.ColorDepth != GetCompatibleBitmapFormat(txdata->Res.ColorDepth))
-        throw Ali3DException("CreateDDB: bitmap colour depth not supported");
+        throw Ali3DException("CreateDDB: bitmap color depth not supported");
     // Use the existing texture directly, do not allocate a new one
     D3D11Bitmap *ddb = new D3D11Bitmap(txdata->Res.Width, txdata->Res.Height, txdata->Res.ColorDepth, txflags);
     ddb->SetTexture(std::static_pointer_cast<D3D11Texture>(txdata));
@@ -2683,7 +2683,7 @@ IDriverDependantBitmap *D3D11GraphicsDriver::CreateDDB(std::shared_ptr<Texture> 
 IDriverDependantBitmap *D3D11GraphicsDriver::CreateRenderTargetDDB(int width, int height, int color_depth, int txflags)
 {
     if (color_depth != GetCompatibleBitmapFormat(color_depth))
-        throw Ali3DException("CreateDDB: bitmap colour depth not supported");
+        throw Ali3DException("CreateDDB: bitmap color depth not supported");
 
     txflags |= kTxFlags_RenderTarget;
     auto txdata = std::shared_ptr<D3D11Texture>(

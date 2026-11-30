@@ -872,7 +872,7 @@ void load_new_room(int room_id, Character *ch)
             game.Palette[pal_index] = room.Palette[pal_index];
         else
         {
-            // copy the game-wide colours into the room palette
+            // copy the game-wide colors into the room palette
             for (size_t i = 0; i < room.BgFrameCount; ++i)
                 room.BgFrames[i].Palette[pal_index] = game.Palette[pal_index];
         }
@@ -1355,7 +1355,7 @@ void on_background_frame_change()
     // get the new frame's palette
     memcpy(game.Palette, room.BgFrames[room.BgFrame].Palette, sizeof(RGB) * 256);
 
-    // hi-colour, update the palette. It won't have an immediate effect
+    // hi-color, update the palette. It won't have an immediate effect
     // but will be drawn properly when the screen fades in
     if (game_def.BytesPerPixel > 1)
         setpal();
@@ -1367,7 +1367,7 @@ void on_background_frame_change()
     if (room.BgFrames[room.BgFrame].IsPaletteShared)
         return;
 
-    // 256-colours, tell it to update the palette (will actually be done as
+    // 256-colors, tell it to update the palette (will actually be done as
     // close as possible to the screen update to prevent flicker problem)
     if (game_def.BytesPerPixel == 1)
         room.BgJustChanged = 1;

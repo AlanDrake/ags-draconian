@@ -7,17 +7,17 @@ namespace AGS.Types
     public class PaletteEntryTests
     {
         [Test]
-        public void Clone_CopiesIndexColourAndType()
+        public void Clone_CopiesIndexColorAndType()
         {
             PaletteEntry entry = new PaletteEntry(7, Color.FromArgb(10, 20, 30));
-            entry.ColourType = PaletteColourType.Gamewide;
+            entry.ColorType = PaletteColorType.Gamewide;
 
             PaletteEntry copy = entry.Clone();
 
             Assert.AreNotSame(entry, copy);
             Assert.AreEqual(7, copy.Index);
-            Assert.AreEqual(Color.FromArgb(10, 20, 30), copy.Colour);
-            Assert.AreEqual(PaletteColourType.Gamewide, copy.ColourType);
+            Assert.AreEqual(Color.FromArgb(10, 20, 30), copy.Color);
+            Assert.AreEqual(PaletteColorType.Gamewide, copy.ColorType);
         }
 
         [Test]
@@ -26,11 +26,11 @@ namespace AGS.Types
             PaletteEntry entry = new PaletteEntry(3, Color.Red);
 
             PaletteEntry copy = entry.Clone();
-            copy.Colour = Color.Blue;
-            copy.ColourType = PaletteColourType.Gamewide;
+            copy.Color = Color.Blue;
+            copy.ColorType = PaletteColorType.Gamewide;
 
-            Assert.AreEqual(Color.Red, entry.Colour);
-            Assert.AreEqual(PaletteColourType.Background, entry.ColourType);
+            Assert.AreEqual(Color.Red, entry.Color);
+            Assert.AreEqual(PaletteColorType.Background, entry.ColorType);
         }
     }
 }

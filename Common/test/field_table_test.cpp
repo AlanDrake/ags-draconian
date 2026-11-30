@@ -72,7 +72,7 @@ struct Sample : Kind
     int16_t Small = -1;
     char Letter = 0;
     bool Flag = false;
-    Paint Colour = kPaint_Red;
+    Paint Color = kPaint_Red;
     String Name = {};
     Pointf Anchor = Pointf(0.5f, 1.f);
     Point Offset;
@@ -168,7 +168,7 @@ constexpr FieldRow<Sample> kSampleFields[] = {
     Field<&Sample::Small>("Small"),
     Field<&Sample::Letter>("Letter"),
     Field<&Sample::Flag>("Flag"),
-    Field<&Sample::Colour>("Colour"),
+    Field<&Sample::Color>("Color"),
     Field<&Sample::Name>("Name"),
     Field<&Sample::Anchor>("Anchor"),
     Field<&Sample::Offset>("Offset", FieldRole::Derived),
@@ -295,7 +295,7 @@ struct Stored : Kind
     uint32_t Unsigned = 0;
     uint64_t Large = UINT64_MAX - 1;
     bool Flag = false;
-    Paint Colour = kPaint_Red;
+    Paint Color = kPaint_Red;
     Mode Switch = Mode::Off;
     float Ratio = 0.5f;
     double Precise = 0.25;
@@ -333,7 +333,7 @@ constexpr FieldRow<Stored> kStoredFields[] = {
     Field<&Stored::Unsigned>("Unsigned"),
     Field<&Stored::Large>("Large"),
     Field<&Stored::Flag>("Flag"),
-    Field<&Stored::Colour>("Colour"),
+    Field<&Stored::Color>("Color"),
     Field<&Stored::Switch>("Switch"),
     Field<&Stored::Ratio>("Ratio"),
     Field<&Stored::Precise>("Precise"),
@@ -788,7 +788,7 @@ TEST(FieldTable, AlterChangesEverySavedFieldAndNoOther)
     EXPECT_EQ(a.Cache, b.Cache);
     EXPECT_EQ((std::vector<int>{1}), b.List);
     EXPECT_EQ(1, b.Map[1]);
-    EXPECT_EQ(kPaint_Green, b.Colour);
+    EXPECT_EQ(kPaint_Green, b.Color);
 }
 
 TEST(FieldTable, DerivedFieldsAreComparedOnRequest)
@@ -813,7 +813,7 @@ TEST(FieldTable, PrintsContainersInOneOrder)
     Sample a;
     a.Map = {{9, 1}, {2, 5}, {4, 7}};
     a.List = {3, 1};
-    EXPECT_STREQ("{Kind: {Flow: 0}, Number: 0, Small: -1, Letter: 0, Flag: 0, Colour: 0, Name: \"\", "
+    EXPECT_STREQ("{Kind: {Flow: 0}, Number: 0, Small: -1, Letter: 0, Flag: 0, Color: 0, Name: \"\", "
                  "Anchor: (0.5, 1), Offset: (0, 0), List: [3, 1], Map: {2: 5, 4: 7, 9: 1}, Fixed: [0, 0, 0], "
                  "Corners: [(0, 0), (0, 0)], Nested: {Count: 1, Ratio: 2}}",
                  PrintFields(a).GetCStr());
@@ -836,12 +836,12 @@ TEST(FieldTable, RectanglesAndMapsWithoutCase)
     EXPECT_TRUE(Size(31, 41) == other_size);
     EXPECT_STREQ("(31, 41)", FieldValue<Size>::Print(other_size).GetCStr());
 
-    StringIMap tags = {{"Weight", "1"}, {"Colour", "red"}};
-    StringIMap same_tags = {{"WEIGHT", "1"}, {"colour", "red"}};
+    StringIMap tags = {{"Weight", "1"}, {"Color", "red"}};
+    StringIMap same_tags = {{"WEIGHT", "1"}, {"color", "red"}};
     EXPECT_TRUE(FieldValue<StringIMap>::Equal(tags, same_tags));
-    same_tags["colour"] = "Red";
+    same_tags["color"] = "Red";
     EXPECT_FALSE(FieldValue<StringIMap>::Equal(tags, same_tags));
-    EXPECT_STREQ("{\"Colour\": \"red\", \"Weight\": \"1\"}", FieldValue<StringIMap>::Print(tags).GetCStr());
+    EXPECT_STREQ("{\"Color\": \"red\", \"Weight\": \"1\"}", FieldValue<StringIMap>::Print(tags).GetCStr());
     FieldValue<StringIMap>::Alter(tags);
     EXPECT_EQ(3u, tags.size());
 }
@@ -1440,7 +1440,7 @@ TEST(FieldRecord, SchemaPrintsItsTypes)
                                  "    Small: Int\n"
                                  "    Letter: Int\n"
                                  "    Flag: Int\n"
-                                 "    Colour: Int\n"
+                                 "    Color: Int\n"
                                  "    Name: String\n"
                                  "    Anchor: List<Float>\n"
                                  "    List: List<Int>\n"

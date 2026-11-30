@@ -144,7 +144,7 @@ HError GatherSpriteSpecsFromAgf(const String &src_agf, std::vector<SpriteData> &
         game_color_opts.Palette[i].g = pal_entries[i].Green;
         game_color_opts.Palette[i].b = pal_entries[i].Blue;
         game_color_opts.Palette[i].a = 255;
-        game_color_opts.PalUses[i] = pal_entries[i].ColourType;
+        game_color_opts.PalUses[i] = pal_entries[i].ColorType;
     }
     AGF::ReadRoomList(room_list, reader.GetGameRoot());
     return HError::None();

@@ -28,7 +28,7 @@
 // iterations of changes. Originally it was meant to perform full transform
 // of dirty rects right away, but later I realized it won't work that way
 // because a) Allegro does not support scaling bitmaps over destination with
-// different colour depth (which may be a case when running 16-bit game),
+// different color depth (which may be a case when running 16-bit game),
 // and b) Allegro does not support scaling and rotating of sprites with
 // blending and lighting at the same time which means that room objects have
 // to be drawn upon non-scaled background first. Possibly some of the code
@@ -407,7 +407,7 @@ void invalidate_rect_global(int x1, int y1, int x2, int y2)
 
 // Note that this function is denied to perform any kind of scaling or other transformation
 // other than blitting with offset. This is mainly because destination could be a 32-bit virtual screen
-// while room background was 16-bit and Allegro lib does not support stretching between colour depths.
+// while room background was 16-bit and Allegro lib does not support stretching between color depths.
 // The no_transform flag here means essentially "no offset", and indicates that the function
 // must blit src on ds at 0;0. Otherwise, actual Viewport offset is used.
 void update_invalid_region(Bitmap *ds, Bitmap *src, const DirtyRects &rects, bool no_transform)

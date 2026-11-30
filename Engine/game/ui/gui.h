@@ -20,7 +20,7 @@
 class Game;
 
 // Script API functions of the GUI struct. The Get/Set pairs read and write the GUI property of the same name
-// (the Set ones of the colour and padding pair apply to the matching kind of GUI only, see below).
+// (the Set ones of the color and padding pair apply to the matching kind of GUI only, see below).
 // A ScriptGUI wraps a GUI index; the GUI itself is Game::Guis[sgui->id].
 // Returns the same GUI if it is a text window, otherwise nullptr.
 ScriptGUI *GUI_AsTextWindow(ScriptGUI *sgui);
@@ -59,7 +59,7 @@ void GUI_SetBackgroundGraphic(ScriptGUI *sgui, int sprite);
 int GUI_GetBackgroundGraphic(ScriptGUI *sgui);
 void GUI_SetBackgroundColor(ScriptGUI *sgui, int color);
 int GUI_GetBackgroundColor(ScriptGUI *sgui);
-// Border color: ignored for text windows (the colour is then the text color).
+// Border color: ignored for text windows (the color is then the text color).
 void GUI_SetBorderColor(ScriptGUI *sgui, int color);
 int GUI_GetBorderColor(ScriptGUI *sgui);
 // Text color: text windows only, ignored for normal GUIs (which read back 0).

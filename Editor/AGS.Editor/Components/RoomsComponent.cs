@@ -35,9 +35,9 @@ namespace AGS.Editor.Components
 
         private const string ROOM_ICON = "RoomsIcon";
         private const string ROOM_ICON_UNLOADED = "RoomIcon";
-        private const string ROOM_ICON_LOADED = "RoomColourIcon";
+        private const string ROOM_ICON_LOADED = "RoomColorIcon";
         private const string ROOM_ICON_SAVE_UNLOADED = "RoomIconSaving";
-        private const string ROOM_ICON_SAVE_LOADED = "RoomColourIconSaving";
+        private const string ROOM_ICON_SAVE_LOADED = "RoomColorIconSaving";
         private const string SCRIPT_ICON = "ScriptIcon";
 
         // First (lowest) room number to suggest to the user
@@ -1201,7 +1201,7 @@ namespace AGS.Editor.Components
         {
             if (room.ColorDepth > 8 && _agsEditor.CurrentGame.Settings.ColorDepth == GameColorDepth.Palette)
             {
-                errors.Add(new CompileWarning("This room is hi-color, but your game is currently 256-colour. You will not be able to use this room in this game."));
+                errors.Add(new CompileWarning("This room is hi-color, but your game is currently 256-color. You will not be able to use this room in this game."));
             }
         }
 
@@ -2103,7 +2103,7 @@ namespace AGS.Editor.Components
                 if (Factory.AGSEditor.Settings.RemapPalettizedBackgrounds &&
                     (colorsImage > colorsLimit))
                 {
-                    _guiController.ShowMessage($"The image uses more colors ({colorsImage}) than palette slots allocated to backgrounds ({colorsLimit}). Some colours will be lost.",
+                    _guiController.ShowMessage($"The image uses more colors ({colorsImage}) than palette slots allocated to backgrounds ({colorsLimit}). Some colors will be lost.",
                         MessageBoxIconType.Information);
                 }
             }
@@ -2279,13 +2279,13 @@ namespace AGS.Editor.Components
                         paletteDrawing.Entries[i] = Color.FromArgb(gray, gray, gray);
                     }
 
-                    // Highlight the currently selected area colour
+                    // Highlight the currently selected area color
                     // NOTE: we're using default game palette for displaying masks
                     if (selectedArea > 0)
                     {
-                        // if a bright colour, use it, else, draw in red
+                        // if a bright color, use it, else, draw in red
                         paletteDrawing.Entries[selectedArea] = selectedArea < 15 && selectedArea != 7 && selectedArea != 8
-                            ? _agsEditor.CurrentGame.Palette[selectedArea].Colour
+                            ? _agsEditor.CurrentGame.Palette[selectedArea].Color
                             : Color.FromArgb(255, 0, 0);
                     }
                 }
@@ -2419,7 +2419,7 @@ namespace AGS.Editor.Components
         private void CopyGamePalette()
         {
             // The room palette has its own entries: loading a room's background changes
-            // the colours in it, and that must not reach the game palette
+            // the colors in it, and that must not reach the game palette
             PaletteEntry[] gamePalette = Factory.AGSEditor.CurrentGame.Palette;
             _roomPalette = new PaletteEntry[gamePalette.Length];
             for (int i = 0; i < gamePalette.Length; i++)
@@ -2614,10 +2614,10 @@ namespace AGS.Editor.Components
             if (invalidPixel)
             {
                 _guiController.ShowMessage(
-                    $"Invalid colours were found in the {type} mask. They have now been removed." +
+                    $"Invalid colors were found in the {type} mask. They have now been removed." +
                     "\n\nWhen drawing a mask in an external paint package, you need to make" +
-                    "sure that the image is set as 256-colour (Indexed Palette), and that" +
-                    "you use the first 16 colours in the palette for drawing your areas. Palette " +
+                    "sure that the image is set as 256-color (Indexed Palette), and that" +
+                    "you use the first 16 colors in the palette for drawing your areas. Palette " +
                     "entry 0 corresponds to No Area, palette index 1 corresponds to area 1, and " +
                     "so forth.",
                     MessageBoxIcon.Information);

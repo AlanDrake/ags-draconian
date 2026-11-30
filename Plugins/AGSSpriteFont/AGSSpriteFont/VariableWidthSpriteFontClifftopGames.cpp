@@ -15,7 +15,7 @@ VariableWidthSpriteFontRendererClifftopGames::VariableWidthSpriteFontRendererCli
 VariableWidthSpriteFontRendererClifftopGames::~VariableWidthSpriteFontRendererClifftopGames(void) = default;
 
 void VariableWidthSpriteFontRendererClifftopGames::RenderText(const char *text, int fontNumber, BITMAP *destination,
-                                                              int x, int y, int colour)
+                                                              int x, int y, int color)
 {
     VariableWidthFont *font = getFontFor(fontNumber);
     int totalWidth = 0;
@@ -26,7 +26,7 @@ void VariableWidthSpriteFontRendererClifftopGames::RenderText(const char *text, 
 
         BITMAP *src = _engine->GetSpriteGraphic(font->SpriteNumber);
         Draw(src, destination, x + totalWidth, y, font->characters[c].X, font->characters[c].Y,
-             font->characters[c].Width, font->characters[c].Height, colour);
+             font->characters[c].Width, font->characters[c].Height, color);
         totalWidth += font->characters[c].Width;
         if (text[i] != ' ')
             totalWidth += font->Spacing;
@@ -35,7 +35,7 @@ void VariableWidthSpriteFontRendererClifftopGames::RenderText(const char *text, 
 
 
 void VariableWidthSpriteFontRendererClifftopGames::Draw(BITMAP *src, BITMAP *dest, int destx, int desty, int srcx,
-                                                        int srcy, int width, int height, int colour)
+                                                        int srcy, int width, int height, int color)
 {
     int32 srcWidth, srcHeight, destWidth, destHeight, srcColDepth, destColDepth;
 
@@ -64,9 +64,9 @@ void VariableWidthSpriteFontRendererClifftopGames::Draw(BITMAP *src, BITMAP *des
     int starty = MAX(0, (-1 * desty));
 
     int srca, srcr, srcg, srcb, desta, destr, destg, destb, finalr, finalg, finalb, finala, col, col_r, col_g, col_b;
-    col_r = getr32(colour);
-    col_g = getg32(colour);
-    col_b = getb32(colour);
+    col_r = getr32(color);
+    col_g = getg32(color);
+    col_b = getb32(color);
 
     for (int x = startx; x < width; x++)
     {

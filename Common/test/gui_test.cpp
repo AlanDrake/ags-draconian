@@ -73,7 +73,7 @@ TEST(GUI, ControlsHoldTheirRecords)
 
 TEST(GUI, TextOutlineColorIsNotTheTextColor)
 {
-    // the getter returned the text's colour (upstream's too): a script read back TextColor from TextOutlineColor
+    // the getter returned the text's color (upstream's too): a script read back TextColor from TextOutlineColor
     GUILabel label;
     label.SetTextColor(5);
     label.SetTextOutlineColor(9);

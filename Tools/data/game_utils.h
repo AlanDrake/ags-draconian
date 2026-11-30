@@ -75,11 +75,11 @@ enum GUIPopupStyle
     kGUIPopupStyle_Persistent = 3
 };
 
-enum PaletteColourType
+enum PaletteColorType
 {
-    kPaletteColourType_Gamewide = 0,
-    kPaletteColourType_Locked = 1, // commonly unused
-    kPaletteColourType_Background = 2
+    kPaletteColorType_Gamewide = 0,
+    kPaletteColorType_Locked = 1, // commonly unused
+    kPaletteColorType_Background = 2
 };
 
 enum SkipSpeechStyle
@@ -155,21 +155,21 @@ enum SpriteImportResolution
 
 enum SpriteImportTransparency
 {
-    // Pixels of palette index 0 will be transparent (256-colour games only)
+    // Pixels of palette index 0 will be transparent (256-color games only)
     kSpriteImport_PaletteIndex0 = 0,
-    // The top-left pixel will be the transparent colour for this sprite
+    // The top-left pixel will be the transparent color for this sprite
     kSpriteImport_TopLeft,
-    // The bottom-left pixel will be the transparent colour for this sprite
+    // The bottom-left pixel will be the transparent color for this sprite
     kSpriteImport_BottomLeft,
-    // The top-right pixel will be the transparent colour for this sprite
+    // The top-right pixel will be the transparent color for this sprite
     kSpriteImport_TopRight,
-    // The bottom-right pixel will be the transparent colour for this sprite
+    // The bottom-right pixel will be the transparent color for this sprite
     kSpriteImport_BottomRight,
-    // AGS will leave the sprite's pixels as they are. Any pixels that match the AGS Transparent Colour will be invisible.
+    // AGS will leave the sprite's pixels as they are. Any pixels that match the AGS Transparent Color will be invisible.
     kSpriteImport_LeaveAsIs,
-    // AGS will remove all transparent pixels by changing them to a very similar non-transparent colour
+    // AGS will remove all transparent pixels by changing them to a very similar non-transparent color
     kSpriteImport_NoTransparency,
-    // Pixels of chosen palette index will be transparent (256-colour games only)
+    // Pixels of chosen palette index will be transparent (256-color games only)
     kSpriteImport_PaletteIndex
 };
 
@@ -333,15 +333,15 @@ struct SpriteData
     // Import settings
     String SourceFile;
     bool ImportAlphaChannel = false;
-    int ColoursLockedToRoom = -1;
+    int ColorsLockedToRoom = -1;
     int ImportOffsetX = 0;
     int ImportOffsetY = 0;
     int ImportWidth = 0;
     int ImportHeight = 0;
     bool ImportAsTile = false;
     int ImportFrame = 0;
-    SpriteImportTransparency TransparentColour = kSpriteImport_LeaveAsIs;
-    int TransparentColourIndex = 0;
+    SpriteImportTransparency TransparentColor = kSpriteImport_LeaveAsIs;
+    int TransparentColorIndex = 0;
     bool RemapToGamePalette = false;
     bool RemapToRoomPalette = false;
     // SpriteImportColorDepth: 0 converts to the game's depth, 8 keeps the image 8-bit
@@ -350,7 +350,7 @@ struct SpriteData
 
 struct PaletteEntryData
 {
-    PaletteColourType ColourType = kPaletteColourType_Gamewide;
+    PaletteColorType ColorType = kPaletteColorType_Gamewide;
     int Red{};
     int Green{};
     int Blue{};

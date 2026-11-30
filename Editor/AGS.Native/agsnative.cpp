@@ -1020,7 +1020,7 @@ void drawGUIAt(HDC hdc, int x, int y, int x1, int y1, int x2, int y2, int resolu
 #define SIMP_NONE       6
 #define SIMP_INDEX      7
 
-// Removes all transparency pixels (change them to a close non-trnasparent colour)
+// Removes all transparency pixels (change them to a close non-trnasparent color)
 void remove_transparency(AGSBitmap *toimp, const int transcol)
 {
     int changeTransparencyTo;
@@ -1039,13 +1039,13 @@ void remove_transparency(AGSBitmap *toimp, const int transcol)
     }
 }
 
-void make_color_transparent(AGSBitmap *toimp, const RGB *itspal, int importedColourDepth, const int transcol)
+void make_color_transparent(AGSBitmap *toimp, const RGB *itspal, int importedColorDepth, const int transcol)
 {
     int bitmapMaskColor = toimp->GetMaskColor();
     int replaceWithCol = 16;
     if (toimp->GetColorDepth() > 8)
     {
-        if (importedColourDepth == 8)
+        if (importedColorDepth == 8)
             replaceWithCol = makecol_depth(toimp->GetColorDepth(), itspal[0].r, itspal[0].g, itspal[0].b);
         else
             replaceWithCol = 0;
@@ -1065,7 +1065,7 @@ void make_color_transparent(AGSBitmap *toimp, const RGB *itspal, int importedCol
 
 // Adjusts sprite's transparency using the chosen method
 void sort_out_transparency(AGSBitmap *toimp, int sprite_import_method, int trans_index,
-    const RGB *itspal, int importedColourDepth, int &transcol)
+    const RGB *itspal, int importedColorDepth, int &transcol)
 {
     if (sprite_import_method == SIMP_LEAVEALONE)
     {
@@ -1101,7 +1101,7 @@ void sort_out_transparency(AGSBitmap *toimp, int sprite_import_method, int trans
     case SIMP_INDEX:
         assert(trans_index >= 0 && trans_index < 256);
         trans_index = (trans_index >= 0 && trans_index < 256) ? trans_index : 0;
-        if (importedColourDepth == 8)
+        if (importedColorDepth == 8)
         {
             if (toimp->GetColorDepth() == 8)
                 transcol = trans_index;
@@ -1120,7 +1120,7 @@ void sort_out_transparency(AGSBitmap *toimp, int sprite_import_method, int trans
         break;
     }
 
-    make_color_transparent(toimp, itspal, importedColourDepth, transcol);
+    make_color_transparent(toimp, itspal, importedColorDepth, transcol);
 }
 
 // Adjusts 8-bit sprite's palette
@@ -1128,7 +1128,7 @@ void sort_out_palette(Common::Bitmap *toimp, RGB*itspal, bool useBgSlots, int tr
 {
   set_palette_range(palette, 0, 255, 0);
   if ((thisgame.BytesPerPixel == 1) && (itspal != NULL)) { 
-    // 256-colour mode only
+    // 256-color mode only
     if (transcol!=0)
       itspal[transcol] = itspal[0];
     PaletteOp::SetRGB(itspal, 0,0,0,0); // set index 0 to black
@@ -1145,7 +1145,7 @@ void sort_out_palette(Common::Bitmap *toimp, RGB*itspal, bool useBgSlots, int tr
     PaletteOp::Remap(bm_data, itspal, oldpale);
     set_palette_range(palette, 0, 255, 0);
   }
-  else if (toimp->GetColorDepth() == 8) {  // hi-colour game
+  else if (toimp->GetColorDepth() == 8) {  // hi-color game
     set_palette(itspal);
   }
 }
@@ -1190,7 +1190,7 @@ HAGSError reset_sprite_file(const AGSString &spritefile, const AGSString &indexf
     return HAGSError::None();
 }
 
-void validate_mask(Common::Bitmap *toValidate, const char *name, int maxColour) {
+void validate_mask(Common::Bitmap *toValidate, const char *name, int maxColor) {
   if ((toValidate == NULL) || (toValidate->GetColorDepth() != 8)) {
     quit("Invalid mask passed to validate_mask");
     return;
@@ -1200,7 +1200,7 @@ void validate_mask(Common::Bitmap *toValidate, const char *name, int maxColour) 
   int x, y;
   for (y = 0; y < toValidate->GetHeight(); y++) {
     for (x = 0; x < toValidate->GetWidth(); x++) {
-      if (toValidate->GetScanLine(y)[x] >= maxColour) {
+      if (toValidate->GetScanLine(y)[x] >= maxColor) {
         errFound = true;
         toValidate->GetScanLineForWriting(y)[x] = 0;
       }
@@ -1209,12 +1209,12 @@ void validate_mask(Common::Bitmap *toValidate, const char *name, int maxColour) 
 
   if (errFound) {
 	AGSString err = AGSString::FromFormat(
-       "Invalid colours were found in the %s mask. They have now been removed."
+       "Invalid colors were found in the %s mask. They have now been removed."
        "\n\nWhen drawing a mask in an external image editor, you need to make "
-       "sure that the image is set as 256-colour (Indexed Palette), and that "
-       "you use the first %d colours in the palette for drawing %s. Palette "
+       "sure that the image is set as 256-color (Indexed Palette), and that "
+       "you use the first %d colors in the palette for drawing %s. Palette "
        "entry 0 corresponds to No Area, palette index 1 corresponds to area 1, and "
-       "so forth.", name, maxColour, name);
+       "so forth.", name, maxColor, name);
 	MessageBox(NULL, err.GetCStr(), "Mask Error", MB_OK | MB_ICONWARNING);
   }
 }
@@ -1268,9 +1268,9 @@ AGSString load_room_file(RoomStruct &rs, const AGSString &filename)
       return err->FullMessage();
   rs = RoomStruct(std::move(room_data));
 
-  // Update room palette with gamewide colours
+  // Update room palette with gamewide colors
   copy_global_palette_to_room_palette(rs);
-  // Update current global palette with room background colours
+  // Update current global palette with room background colors
   copy_room_palette_to_global_palette(rs);
   for (size_t i = 0; i < rs.Objects.size(); ++i) {
     // change invalid objects to blue cup
@@ -1551,7 +1551,7 @@ void GameUpdated(Game ^game, bool forceUpdate)
 
   // ensure that the sprite import knows about pal slots 
   for (int i = 0; i < 256; i++) {
-	if (game->Palette[i]->ColourType == PaletteColourType::Background)
+	if (game->Palette[i]->ColorType == PaletteColorType::Background)
 	{
 	  thisgame.PaletteUses[i] = PAL_BACKGROUND;
 	}
@@ -1787,7 +1787,7 @@ static void ConvertPaletteToNativeFormat(AGSBitmap *dst, RGB *imgpal, cli::array
         if (i >= bmpPalette->Length)
         {
             // BMP files can have an arbitrary palette size, fill any
-            // missing colours with transparent black
+            // missing colors with transparent black
             imgpal[i].r = 0;
             imgpal[i].g = 0;
             imgpal[i].b = 0;
@@ -1813,7 +1813,7 @@ void Convert8BitARGBTo32(const AGSBitmap *src, const RGB *imgpal, AGSBitmap *dst
 static void ReplaceTransparentWithMask32(AGSBitmap *bmp);
 
 AGSBitmap *CreateBlockFromBitmap(System::Drawing::Bitmap ^bmp, RGB *imgpal, int *srcPalLen,
-    bool fixColourDepth, int destColorDepth, bool importAlpha, bool keepTransparency, bool fixPalette, int *originalColDepth)
+    bool fixColorDepth, int destColorDepth, bool importAlpha, bool keepTransparency, bool fixPalette, int *originalColDepth)
 {
     // We do the bitmap creation in two steps:
     // First we unpack the pixels from the src bitmap to a buffer,
@@ -1846,14 +1846,14 @@ AGSBitmap *CreateBlockFromBitmap(System::Drawing::Bitmap ^bmp, RGB *imgpal, int 
     case PixelFormat::Format48bppRgb:
     case PixelFormat::Format64bppArgb:
     case PixelFormat::Format64bppPArgb:
-        throw gcnew AGSEditorException("The source image is 48-bit or 64-bit colour. AGS does not support images with a colour depth higher than 32-bit. Make sure that your paint program is set to produce 32-bit images (8-bit per channel), not 48-bit images (16-bit per channel).");
+        throw gcnew AGSEditorException("The source image is 48-bit or 64-bit color. AGS does not support images with a color depth higher than 32-bit. Make sure that your paint program is set to produce 32-bit images (8-bit per channel), not 48-bit images (16-bit per channel).");
     default:
         throw gcnew AGSEditorException(System::String::Format("Unsupported pixel format: \"{0}\"", bmp->PixelFormat.ToString()));
     }
 
     if ((thisgame.BytesPerPixel == 1) && (src_depth > 8))
     {
-        throw gcnew AGSEditorException("You cannot import a hi-colour or true-colour image into a 256-colour game.");
+        throw gcnew AGSEditorException("You cannot import a hi-color or true-color image into a 256-color game.");
     }
 
     if (srcPalLen)
@@ -1882,9 +1882,9 @@ AGSBitmap *CreateBlockFromBitmap(System::Drawing::Bitmap ^bmp, RGB *imgpal, int 
     // If game's color depth is not set (e.g. native game data is not initialized), then keep the source depth
     const int game_depth = thisgame.GetColorDepth();
     const int final_depth = destColorDepth > 0 ? destColorDepth : (game_depth > 0 ? game_depth : res_depth);
-    const bool needToFixColourDepth = (res_depth != final_depth) && (fixColourDepth);
+    const bool needToFixColorDepth = (res_depth != final_depth) && (fixColorDepth);
 
-    if (needToFixColourDepth)
+    if (needToFixColorDepth)
     {
         std::unique_ptr<AGSBitmap> spriteAtRightDepth(
             Common::BitmapHelper::CreateBitmap(tempsprite->GetWidth(), tempsprite->GetHeight(), final_depth));
@@ -1995,15 +1995,15 @@ static void Convert8BitARGBTo32(const AGSBitmap *src, const RGB *imgpal, AGSBitm
 }
 
 Common::Bitmap *CreateBlockFromBitmap(System::Drawing::Bitmap ^bmp, RGB *imgpal, int *srcPalLen,
-    bool fixColourDepth, bool importAlpha, bool keepTransparency, bool fixPalette, int *originalColDepth)
+    bool fixColorDepth, bool importAlpha, bool keepTransparency, bool fixPalette, int *originalColDepth)
 {
-    return CreateBlockFromBitmap(bmp, imgpal, srcPalLen, fixColourDepth, 0, importAlpha, keepTransparency, fixPalette, originalColDepth);
+    return CreateBlockFromBitmap(bmp, imgpal, srcPalLen, fixColorDepth, 0, importAlpha, keepTransparency, fixPalette, originalColDepth);
 }
 
 Common::Bitmap *CreateOpaqueNativeBitmap(System::Drawing::Bitmap^ bmp,
-    RGB *imgpal, bool fixColourDepth, bool keepTransparency, int *originalColDepth)
+    RGB *imgpal, bool fixColorDepth, bool keepTransparency, int *originalColDepth)
 {
-    Common::Bitmap *newbmp = CreateBlockFromBitmap(bmp, imgpal, nullptr, fixColourDepth, false /* don't import alpha */,
+    Common::Bitmap *newbmp = CreateBlockFromBitmap(bmp, imgpal, nullptr, fixColorDepth, false /* don't import alpha */,
         keepTransparency, false /* don't fix palette*/, originalColDepth);
     BitmapHelper::MakeOpaque(newbmp);
     return newbmp;
@@ -2052,18 +2052,18 @@ static bool DoesBitmapHaveAlpha(System::Drawing::Bitmap ^bm)
     return false;
 }
 
-AGSBitmap *CreateNativeBitmap(System::Drawing::Bitmap^ bmp, int destColorDepth, int spriteImportMethod, int transColour,
-    bool remapColours, bool useRoomBackgroundColours, bool alphaChannel, int *out_flags)
+AGSBitmap *CreateNativeBitmap(System::Drawing::Bitmap^ bmp, int destColorDepth, int spriteImportMethod, int transColor,
+    bool remapColors, bool useRoomBackgroundColors, bool alphaChannel, int *out_flags)
 {
     // Safety check: if requested alpha channel, test if bitmap contains one
     alphaChannel = alphaChannel && (thisgame.BytesPerPixel == 4) && DoesBitmapHaveAlpha(bmp);
 
     RGB imgPalBuf[256];
-    int importedColourDepth = 0;
+    int importedColorDepth = 0;
     const bool keep_trans = (spriteImportMethod != SIMP_NONE);
     const bool fix_palette = (spriteImportMethod != SIMP_INDEX0) && (spriteImportMethod != SIMP_INDEX);
     AGSBitmap *tempsprite = CreateBlockFromBitmap(bmp, imgPalBuf, nullptr, true /* fix color depth */, destColorDepth,
-        alphaChannel, keep_trans, fix_palette, &importedColourDepth);
+        alphaChannel, keep_trans, fix_palette, &importedColorDepth);
 
     if (!tempsprite)
         return nullptr;
@@ -2088,11 +2088,11 @@ AGSBitmap *CreateNativeBitmap(System::Drawing::Bitmap^ bmp, int destColorDepth, 
     }
 
     int transcol = 0;
-    sort_out_transparency(tempsprite, spriteImportMethod, transColour, imgPalBuf, importedColourDepth, transcol);
+    sort_out_transparency(tempsprite, spriteImportMethod, transColor, imgPalBuf, importedColorDepth, transcol);
     if (tempsprite->GetColorDepth() == 8)
     {
-        if (remapColours)
-            sort_out_palette(tempsprite, imgPalBuf, useRoomBackgroundColours, transcol);
+        if (remapColors)
+            sort_out_palette(tempsprite, imgPalBuf, useRoomBackgroundColors, transcol);
     }
 
     if (out_flags)
@@ -2100,31 +2100,31 @@ AGSBitmap *CreateNativeBitmap(System::Drawing::Bitmap^ bmp, int destColorDepth, 
     return tempsprite;
 }
 
-AGSBitmap *CreateNativeBitmap(System::Drawing::Bitmap ^bmp, int spriteImportMethod, int transColour,
-    bool remapColours, bool useRoomBackgroundColours, bool alphaChannel, int *out_flags)
+AGSBitmap *CreateNativeBitmap(System::Drawing::Bitmap ^bmp, int spriteImportMethod, int transColor,
+    bool remapColors, bool useRoomBackgroundColors, bool alphaChannel, int *out_flags)
 {
-    return CreateNativeBitmap(bmp, 0, spriteImportMethod, transColour, remapColours,
-        useRoomBackgroundColours, alphaChannel, out_flags);
+    return CreateNativeBitmap(bmp, 0, spriteImportMethod, transColor, remapColors,
+        useRoomBackgroundColors, alphaChannel, out_flags);
 }
 
 SpriteImportResult AddNewSpriteFromBitmap(System::Drawing::Bitmap^ bmp, int destColorDepth,
-    int spriteImportMethod, int transColour, bool remapColours, bool useRoomBackgroundColours, bool alphaChannel)
+    int spriteImportMethod, int transColor, bool remapColors, bool useRoomBackgroundColors, bool alphaChannel)
 {
     int flags = 0;
-    std::unique_ptr<AGSBitmap> tempsprite(CreateNativeBitmap(bmp, spriteImportMethod, transColour,
-        remapColours, useRoomBackgroundColours, alphaChannel, &flags));
+    std::unique_ptr<AGSBitmap> tempsprite(CreateNativeBitmap(bmp, spriteImportMethod, transColor,
+        remapColors, useRoomBackgroundColors, alphaChannel, &flags));
 
     int slot = AddNewSprite(tempsprite, flags);
     return SpriteImportResult(slot);
 }
 
 SpriteImportResult SetNewSpriteFromBitmap(int slot, System::Drawing::Bitmap^ bmp,
-    int destColorDepth, int spriteImportMethod, int transColour,
-    bool remapColours, bool useRoomBackgroundColours, bool alphaChannel)
+    int destColorDepth, int spriteImportMethod, int transColor,
+    bool remapColors, bool useRoomBackgroundColors, bool alphaChannel)
 {
     int flags = 0;
-    std::unique_ptr<AGSBitmap> tempsprite(CreateNativeBitmap(bmp, destColorDepth, spriteImportMethod, transColour,
-        remapColours, useRoomBackgroundColours, alphaChannel, &flags));
+    std::unique_ptr<AGSBitmap> tempsprite(CreateNativeBitmap(bmp, destColorDepth, spriteImportMethod, transColor,
+        remapColors, useRoomBackgroundColors, alphaChannel, &flags));
     SetNewSprite(slot, std::move(tempsprite), flags);
     return SpriteImportResult(slot);
 }
@@ -2266,11 +2266,11 @@ System::Drawing::Bitmap^ getSpriteAsBitmap32bit(int spriteNum, int width, int he
 
 void ApplyPalette(cli::array<PaletteEntry^>^ newPalette) 
 {  
-	for each (PaletteEntry ^colour in newPalette) 
+	for each (PaletteEntry ^color in newPalette) 
 	{
-		palette[colour->Index].r = colour->Colour.R;
-		palette[colour->Index].g = colour->Colour.G;
-		palette[colour->Index].b = colour->Colour.B;
+		palette[color->Index].r = color->Color.R;
+		palette[color->Index].g = color->Color.G;
+		palette[color->Index].b = color->Color.B;
 	}
 	set_palette(palette);
 }

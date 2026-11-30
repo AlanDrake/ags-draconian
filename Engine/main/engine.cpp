@@ -678,7 +678,7 @@ void engine_init_game_settings()
     // 8-bit game's preload image (show_preload) with the game's palette (SetIndexedPalette keeps its address), which is
     // still all black there at the first start; a plugin's startup (pl_startup_plugins) can read it (GetPalette)
     SetStartingPalette(game);
-    // Allegro's palette starts all black; colours are matched against it (makecol8)
+    // Allegro's palette starts all black; colors are matched against it (makecol8)
     setpal();
 
     for (int i = 0; i < game_def.MouseCursorCount; i++)

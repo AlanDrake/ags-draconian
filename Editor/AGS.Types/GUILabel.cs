@@ -46,7 +46,7 @@ namespace AGS.Types
             set { _textAlign = value; }
         }
 
-        [Description("Colour of the label text")]
+        [Description("Color of the label text")]
         [Category("Appearance")]
         [Editor(typeof(ColorUIEditor), typeof(System.Drawing.Design.UITypeEditor))]
         [TypeConverter(typeof(CustomColorConverter))]
@@ -57,7 +57,7 @@ namespace AGS.Types
             set { _textColor = value; }
         }
 
-        [Description("Colour of the label text's outline (applied if the font has one)")]
+        [Description("Color of the label text's outline (applied if the font has one)")]
         [Category("Appearance")]
         [Editor(typeof(ColorUIEditor), typeof(System.Drawing.Design.UITypeEditor))]
         [TypeConverter(typeof(CustomColorConverter))]
