@@ -392,6 +392,12 @@ void remove_joystick(int instance_id)
             handles.erase(handles.begin() + index);
         }
 
+        // SDL keeps a device open until it is closed, also after it was unplugged; closing the game controller closes
+        // its joystick, which stops a running rumble
+        if (it->sdlGameController)
+            SDL_GameControllerClose(it->sdlGameController);
+        else
+            SDL_JoystickClose(it->sdlJoystick);
         _joysticks.erase(it);
     }
 
