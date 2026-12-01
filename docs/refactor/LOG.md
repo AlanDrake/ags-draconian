@@ -5324,6 +5324,45 @@ with whole-program optimization (`.compare/55/span/`); only the table change wen
   timed.
 - **Left** (OPEN.md): a short way for opaque source pixels, Dodge's own divisions.
 
+### 5.5 step 4: the Editor's GDI drawing and the tools' inline glue; the push
+
+*Definition:* PLAN.md 5.5 step 4. The user (2026-12-01): of the decisions left, the small part now; then the
+push with a full CI run.
+
+**Status (2026-12-02): done and pushed.** Designed, reviewed and verified by Fable 5.2; one subagent from a brief
+(`.compare/briefs/brief-55-gdi.md`, report `.compare/55/handoff-gdi.md`), Opus 5.5 `medium`, in the main tree.
+
+- **The tools' glue** (`[move]`): `Tools/data/minallegro_inline.c`, which gives the tools' partial build of the
+  library the out-of-line copies of its inline color functions, lies in `libsrc/allegro/src/` unchanged;
+  `Tools/CMakeLists.txt` names its place.
+- **The Editor's drawing:** `agsnative.cpp` called four functions of the library's `win/gdi.c` (eight calls).
+  They are behind `BitmapHelper::CreateGdiPalette`, `SelectPaletteIntoGdi`, `DrawToGdi` and `StretchToGdi`,
+  Windows only, declared in `gfx/bitmap.h` with `void *` for the device context and the palette handle and
+  defined in `gfx/allegrobitmap.cpp`, which includes `winalleg.h` after its last existing function. No new
+  class, no new source file. Each function holds the call the Editor made.
+- **What the brief had wrong:** the palette the Editor passes is its own global, not the library's current
+  one, so the two palette functions take it; the library copies a palette's channels to GDI unscaled (no step
+  from 6 to 8 bits); Common's `platform/windows/windows.h` leaves Windows' `RGB` macro defined, which the
+  first MSBuild run met as 16 errors in a Common header, so `agsnative.cpp` undefines it as `winalleg.h` did.
+- **Tests** (`bitmapdata_test.cpp`, Windows only, `BitmapHelper.*Gdi*`, four): a 32-bit bitmap drawn at an
+  offset and stretched to twice its size into a memory device context, read back pixel by pixel with the
+  pixels around it; a GDI palette's entries; the palette selected into a device context and made current.
+- **Hot path** (`allegrobitmap.cpp`): `ags.exe` of two builds with whole-program optimization, MSVC, before
+  and after (`.compare/55/gdi/cmp_sections.py`, `cmp_disasm.py`): `.pdata` byte for byte the same; 1,519,510
+  instructions, of which 15,077 differ in the address of a datum and none in anything else.
+- **`allegro.h includes`:** 6 to 4. Three files include the library's headers (`bitmapdata.h`,
+  `allegrobitmap.h`, `blender.cpp`, which has two lines: the library's internal header refuses to come before
+  `allegro.h`), and `allegrobitmap.cpp` its `winalleg.h` on Windows. The target of 3 counts lines and is one
+  short; no first-party file outside `Common/gfx` includes the library.
+- **Verified:** `prepush.py --auto` (the first run stopped at `tidy` on a constant's name in the new test;
+  then all of `format`, `helpers`, `layers`, `buildlists`, `tidy`, `build`, `headers`, `libcxx`, `emscripten`,
+  `linux` with 1,662 tests, `msbuild` with the Editor's NUnit tests); `compare_objects.py` on the `[move]`.
+- **Not verified:** the Editor's previews (sprites, GUIs, fonts, rooms) were not looked at on a screen.
+- **The push:** `ags4draconianr21` from `ee047c058`, 60 commits (everything since 5.9 step 2), and one full CI
+  run (`ci.yml` with `full=true`); its result is read at the next session.
+- **Found, not fixed** (OPEN.md): a palette handle cut to an `int`; the library's current palette changed by
+  every preview; the `RGB` macro left by Common's Windows header.
+
 ### Open items from finished tasks
 
 The open items are kept in [OPEN.md](OPEN.md) since 2026-11-23, the one list of them. The items that this section held

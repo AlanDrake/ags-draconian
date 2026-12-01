@@ -90,17 +90,17 @@ C2 is the fork's own save format (D8). The saves of upstream's engines, of any v
 Kept current as tasks land. Model and effort are recommendations for an AI session. The open items of finished
 tasks are in [OPEN.md](OPEN.md). Done (dates, measurements and bugs found on the way: [LOG.md](LOG.md)): phases
 0–2, 3.1, 3.2 (with 3.2c), 3.3, 3.4-1 to 3.4-4, 3.5, 3.7, 4.1, 5.1 steps 1 to 3, 5.1a, 5.2, 5.3,
-5.5 steps 1 to 3 (not pushed), 5.8, 5.9 steps 1 to 4 (step 3: the character, where it stops), 5.10 (closed with three operations left as copies), 5.11, 5.12, 5.13, 5.14, 5.15, 5.16, 2.10a, 2.10b item 2, 6.7a, 6.7d, 6.9, 7.1 (but 7.1n), F.1 (gamepad vibration, a feature; not pushed). Not pushed either: the commits of 2026-12-01 (5.9 step 4, 5.8 step 2, 5.10, the script API level floor; LOG.md "The commits of 2026-12-01", "The script API level floor"). Left of 5.9: step 5 (`RoomDef`, with 6.7e, and `GameDef`). The fork does not
+5.5 steps 1 to 4, 5.8, 5.9 steps 1 to 4 (step 3: the character, where it stops), 5.10 (closed with three operations left as copies), 5.11, 5.12, 5.13, 5.14, 5.15, 5.16, 2.10a, 2.10b item 2, 6.7a, 6.7d, 6.9, 7.1 (but 7.1n), F.1 (gamepad vibration, a feature). The commits of 2026-12-01 (5.9 step 4, 5.8 step 2, 5.10, the script API level floor): LOG.md "The commits of 2026-12-01", "The script API level floor". Left of 5.9: step 5 (`RoomDef`, with 6.7e, and `GameDef`). The fork does not
 wait for upstream review: a fork-only move that would conflict with an open offer is preceded by a tag of the
-pre-move tree for `port.py`. The redesign of the engine is closed, and everything up to 5.14 is pushed (LOG.md
-"The push of 5.1a step 5 and 5.13"; macOS has built nothing since 5.11, OPEN.md); 5.15 (the script VM
+pre-move tree for `port.py`. The redesign of the engine is closed, and everything up to 5.5 step 4 is pushed (2026-12-01, with a full CI run: LOG.md
+"5.5 step 4"; macOS has built nothing since 5.11, OPEN.md); 5.15 (the script VM
 decoded at load, the one step meant to make the engine faster than upstream's) and 5.16 (a call into the engine
-as one instruction) are done and not pushed; now come 5.4 to 5.7 and phase 6, and
+as one instruction) are done; now come 5.4 to 5.7 and phase 6, and
 no new redesign of the engine is opened before those.
 
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
-| 1 | **5.5 step 4: the user's decisions** (5.5 steps 1 to 3 are done, 2026-12-01, not pushed; LOG.md "5.5 step 1", "5.5 step 3"): the own `Bitmap` backend, the Editor's GDI drawing, the library's unreached sources | The profile's one hot path is 1.4 to 2.1 times faster and a loop per span adds nothing to it; the remaining use of Allegro is the pixel side that the backend decision is about | The user; then Opus 5.5 `high` subagents from briefs, Fable 5.2 supervises |
+| 1 | **5.5 step 5: the user's decisions, later** (5.5 steps 1 to 4 are done and pushed, 2026-12-01; LOG.md "5.5 step 1", "5.5 step 3", "5.5 step 4"; the user took only step 4 of them for now): the own `Bitmap` backend, the library's unreached sources. Until then row 2 | The profile's one hot path is 1.4 to 2.1 times faster and a loop per span adds nothing to it; the remaining use of Allegro is the pixel side that the backend decision is about | The user; then Opus 5.5 `high` subagents from briefs, Fable 5.2 supervises |
 | 2 | **4.5 + 3.6 on what had no comment pass** (770 files, ~280k lines): batch 8 is done; next the untouched files most-churned first, then the D3D/OpenGL drivers (with `emscripten` and `linux`), then the compiler's parser by function groups. Brief `.compare/briefs/brief-45-fileset.md` (agents never run `prepush.py`) | The files have their final paths since 5.3 (`moves-5.3.tsv`), and a comment pass is cheaper before 5.1 and 5.2 step 2 edit them again | Sonnet 5.5, `medium`, parallel subagents; the parser plan Fable 5.1 |
 | 3 | **Upstream, when convenient:** the PR of `ags4-41-fixes` (the user opens it); U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192) | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
 
@@ -395,10 +395,10 @@ Each task is a series of small PRs.
   through a function pointer per pixel (`Common/gfx/allegrobitmap.cpp`, the single-pixel path read; the blit
   and sprite loops not yet). Profile the auto-test game and the corpus game on the software renderer first;
   loops per span replace the per-pixel call only where the profile shows the cost.
-  1. [x] **Includes, text, paths, blender setup, start-up** (2026-12-01, not pushed; LOG.md "5.5 step 1"). The
+  1. [x] **Includes, text, paths, blender setup, start-up** (2026-12-01; LOG.md "5.5 step 1"). The
      count of includes understated the use: 44 files included an Allegro header, 74 used its identifiers, most
      through `gfx/bitmap.h`. Now 5 files include one: `Common/gfx/bitmapdata.h` (`RGB`, `PALETTE`, the
-     constants), `allegrobitmap.h` (`BITMAP`), `blender.cpp`, and two left for the user (step 4). No first-party
+     constants), `allegrobitmap.h` (`BITMAP`), `blender.cpp`, and two that step 4 took off the list. No first-party
      code calls Allegro's text or file-name functions: text is read by `Utf8` (the `...Lenient` functions give
      what Allegro's decoder gave, proven over every sequence), paths by `Path`; a blender is set through
      `gfx/blender.h`, the library started and the pixel formats set through `BitmapHelper`. No new class.
@@ -406,20 +406,26 @@ Each task is a series of small PRs.
      thread's busy samples are in blenders called per pixel, all through one path (`TransBlendBlt`,
      `_linear_draw_trans_sprite32`); nothing in the auto-test game or an 8-bit game. The condition for a loop per
      span is met for that path.
-  3. [x] **The blenders' divisions; the loop per span measured and not taken** (2026-12-01, not pushed; LOG.md
+  3. [x] **The blenders' divisions; the loop per span measured and not taken** (2026-12-01; LOG.md
      "5.5 step 3"). The cost of that path is not the call per pixel (about 1 ns of 6 to 34) but the divisions by
      an alpha inside the blenders. They are multiplications by a table entry now, with the same result for every
      input: 1.4 to 2.1 times faster per pixel with MSVC and GCC, and the private game's engine CPU time on the
      software renderer 29% lower. A loop per span on top of it changed that time by less than the difference
      between two takes, so `TransBlendBlt` keeps Allegro's loop.
-  4. [ ] **For the user** (OPEN.md "For the user to decide"): the Editor's GDI drawing and the tools' inline
-     glue (5 including files to 3); whether `gfx/bitmap.h` stops showing `allegro.h` to the 60 files that use
+  4. [x] **The Editor's GDI drawing and the tools' inline glue** (2026-12-01; LOG.md "5.5 step 4"). The
+     Editor draws its previews through four Windows-only functions of `BitmapHelper` (`CreateGdiPalette`,
+     `SelectPaletteIntoGdi`, `DrawToGdi`, `StretchToGdi`), each holding the library call the Editor made;
+     the glue file of the tools' partial build of the library lies beside the library. Three files include
+     `allegro.h` or a header under it, all in `Common/gfx`; `allegrobitmap.cpp` includes `winalleg.h` on
+     Windows for the four functions.
+  5. [ ] **For the user, later** (OPEN.md "For the user to decide"; on 2026-12-01 the user took only step 4): whether `gfx/bitmap.h` stops showing `allegro.h` to the 60 files that use
      `RGB`, `BITMAP`, the global palette, the color makers, `PACKFILE` and the FLIC decoder through it (the own
      backend: `Bitmap` would hold its size and lines itself, the types get fork names); the
      library's sources that nothing reaches any more (`unicode.c`, 3,221 lines, and the path half of `file.c`
      are held only by `install_allegro`'s one `usetc` and by unreached functions).
-  *Done when:* `allegro.h includes` ≤ 3 (42 before step 1, 6 after it: the metric counts lines, and
-  `blender.cpp` and `agsnative.cpp` have two each).
+  *Done when:* `allegro.h includes` ≤ 3 (42 before step 1, 6 after it, 4 after step 4: three files, and the
+  metric counts lines; `blender.cpp` has two, its second being the library's internal header, which
+  refuses to come before `allegro.h`).
 - [ ] **5.6 Error handling.** The 179 `quit("...")` calls in subsystems become `HError` returns
   propagated to the main loop, starting with file and asset loading.
 - [ ] **5.7 C leftovers.** Fixed `char[N]` buffers (123) and `sprintf`/`strcpy`/`strcat` (63) → `String`;

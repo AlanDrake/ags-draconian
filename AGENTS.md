@@ -85,8 +85,9 @@ Entry points, in reading order:
   as v399, `agscc` and `agsbuild` refuse one. The engine still registers what a game compiled at a lower level
   imports (C1, C3; `script_api_drift.txt` lists those names).
 - **Allegro is behind `Common/gfx`** (PLAN.md 5.5): only `gfx/bitmapdata.h` (`RGB`, `PALETTE`), `gfx/allegrobitmap.h`
-  (`BITMAP`) and `gfx/blender.cpp` include its headers (and, until decided, the Editor's `agsnative.cpp` and
-  `Tools/data/minallegro_inline.c`); no other file gets such an include. Text is read by `Utf8` (`util/utf8.h`;
+  (`BITMAP`) and `gfx/blender.cpp` include its headers, and `gfx/allegrobitmap.cpp` its `winalleg.h` on Windows
+  (the Editor draws to GDI through `BitmapHelper::DrawToGdi` and its three neighbours); no other file gets
+  such an include. Text is read by `Utf8` (`util/utf8.h`;
   the `...Lenient` functions read as the script's strings, the parser and the text renderer always did, bad
   bytes included: C3), paths by `Path`; a blender is set through `gfx/blender.h`, the library started and the
   pixel formats set through `BitmapHelper` (`SetArgbPixelFormats` assigns constants on purpose). Upstream's
