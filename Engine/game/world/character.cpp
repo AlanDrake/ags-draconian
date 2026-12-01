@@ -3007,21 +3007,10 @@ int GetCharIDAtRoom(int x, int y, int hit_options)
 
 Rect get_char_blocking_rect(Game &game, int char_id)
 {
-    Character *ch = &game.Characters[char_id];
-
-    int width;
-    if (ch->BlockingWidth < 1)
-    {
-        width = GetCharacterWidth(game, char_id) - 4;
-    }
-    else
-        width = ch->BlockingWidth;
-
-    int x = ch->X - width / 2 + game.Characters[ch->ID].BlockingX;
-    int y1 = ch->get_blocking_top() + game.Characters[ch->ID].BlockingY;
-    int y2 = ch->get_blocking_bottom() + game.Characters[ch->ID].BlockingY;
-
-    return Rect(x, y1, x + width - 1, y2);
+    const Character &ch = game.Characters[char_id];
+    // the character's width is asked only for the default, since it warns about a character without a frame
+    const int default_width = (ch.BlockingWidth < 1) ? GetCharacterWidth(game, char_id) : 0;
+    return BlockingRectAt(ch.X, ch.Y, default_width, ch.BlockingWidth, ch.BlockingHeight, ch.BlockingX, ch.BlockingY);
 }
 
 int check_click_on_character(int x, int y, int mood)

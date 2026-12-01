@@ -7367,8 +7367,8 @@ TEST_F(GameEntities, GuiScaleTakesAnyFactor)
 
 // The blocking rectangle of a character (D20, D21): centred on X, BlockingWidth wide or, below 1, the character's
 // width minus 4 (its Width, else its frame's sprite, else 4); BlockingHeight rows from Y - BlockingHeight / 2, or 6
-// rows (Y - 2 to Y + 3) when below 1; moved by BlockingX and BlockingY. The object's covers one row fewer by default and
-// for an odd height, and is centred on X + Width / 2.
+// rows (Y - 2 to Y + 3) when below 1; moved by BlockingX and BlockingY. The object's has the same rows and is centred
+// on X + Width / 2.
 TEST_F(GameEntities, CharacterBlockingRectRows)
 {
     Game &game = Game::Current();

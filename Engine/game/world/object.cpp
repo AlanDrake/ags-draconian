@@ -1601,35 +1601,13 @@ void update_object_scale(Game &game, Room &room, int obj_id)
 
 Rect get_object_blocking_rect(Room &room, int obj_id)
 {
-    RoomObject *room_obj = &room.Objects[obj_id];
-
-    int width;
-    if (room_obj->BlockingRect.GetWidth() < 1)
-    {
-        width = room_obj->Width - 4;
-    }
-    else
-        width = room_obj->BlockingRect.GetWidth();
-
-    int x = room_obj->X + (room_obj->Width / 2) - width / 2 + room_obj->BlockingRect.Left;
-
-    int y1, y2;
-    if (room_obj->BlockingRect.GetHeight() > 0)
-    {
-        y1 = room_obj->Y - room_obj->BlockingRect.GetHeight() / 2;
-    }
-    else
-        y1 = room_obj->Y - 2;
-    if (room_obj->BlockingRect.GetHeight() > 0)
-    {
-        y2 = room_obj->Y + room_obj->BlockingRect.GetHeight() / 2;
-    }
-    else
-        y2 = room_obj->Y + 3;
-    y1 += room_obj->BlockingRect.Top;
-    y2 += room_obj->BlockingRect.Top;
-
-    return RectWH(x, y1, width, y2 - y1);
+    const RoomObject &room_obj = room.Objects[obj_id];
+    // the object's width, or its sprite's before the first update scales it; the centre is under the sprite drawn
+    // with the object's default anchor
+    const int obj_width = room_obj.get_width();
+    const Rect &blocking = room_obj.BlockingRect;
+    return BlockingRectAt(room_obj.X + obj_width / 2, room_obj.Y, obj_width, blocking.GetWidth(), blocking.GetHeight(),
+                          blocking.Left, blocking.Top);
 }
 
 int is_pos_in_sprite(Game &game, int x, int y, int arx, int ary, Bitmap *sprit, int spww, int sphh,

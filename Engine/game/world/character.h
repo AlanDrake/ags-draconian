@@ -117,9 +117,7 @@ public:
     // Starts a character from its definition
     explicit Character(const CharacterDef &def) : CharacterDef(def) {}
 
-    int get_baseline() const;        // return baseline, or Y if not set
-    int get_blocking_top() const;    // return Y - BlockingHeight/2
-    int get_blocking_bottom() const; // return Y + BlockingHeight/2
+    int get_baseline() const; // return baseline, or Y if not set
 
     // Gets current character's movelist id
     inline int get_movelist_id() const { return MoveListID; }
@@ -397,8 +395,8 @@ AGS::Common::Bitmap *GetCharacterSourceImage(Game &game, EngineServices &service
 void update_character_scale(Game &game, Room &room, int char_id);
 // Get character ID at the given room coordinates
 int GetCharIDAtRoom(int x, int y, int hit_options);
-// Returns the character's blocking rectangle in room coordinates: the blocking width (by default the sprite's
-// width less 4) and the blocking top and bottom, with the blocking offsets applied.
+// Returns the character's blocking rectangle in room coordinates (BlockingRectAt): centred on X, the blocking width
+// (by default the character's width less 4) and height, with the blocking offsets applied.
 Rect get_char_blocking_rect(Game &game, int char_id);
 // Runs the interaction for the cursor mode (mood) on the character at the given room position, if there is one;
 // returns 1 if there was a character, otherwise 0.

@@ -39,26 +39,6 @@ int Character::get_baseline() const
     return Baseline;
 }
 
-int Character::get_blocking_top() const
-{
-    if (BlockingHeight > 0)
-    {
-        return Y - BlockingHeight / 2;
-    }
-    return Y - 2;
-}
-
-int Character::get_blocking_bottom() const
-{
-    // the blocking_bottom should be 1 less than the top + height
-    // since the code does <= checks on it rather than < checks
-    if (BlockingHeight > 0)
-    {
-        return (Y + (BlockingHeight + 1) / 2) - 1;
-    }
-    return Y + 3;
-}
-
 // Tests if frame reached or exceeded the loop, and resets frame back
 // to either 1st walking frame if character is walking, or frame 0 otherwise
 // (or if there's less than 2 frames in the current loop).

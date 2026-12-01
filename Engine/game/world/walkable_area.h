@@ -45,6 +45,10 @@ int get_area_scaling(Room &room, int area_id, int y);
 void scale_sprite_size(Game &game, int sprite_id, int zoom_level, int *new_width, int *new_height);
 // Erases the room-coordinate rectangle area from the temporary walkable bitmap (see prepare_walkable_areas).
 void remove_walkable_areas_from_temp(Room &room, const Rect &area);
+// The rectangle that a solid character or object blocks for walking (get_char_blocking_rect,
+// get_object_blocking_rect): width wide (default_width - 4 when below 1) and centred on centre_x, height rows from
+// y - height / 2 (6 rows, y - 2 to y + 3, when below 1), moved by offset_x and offset_y.
+Rect BlockingRectAt(int centre_x, int y, int default_width, int width, int height, int offset_x, int offset_y);
 // Returns the walkable mask with the blocking rectangles of the other characters and the solid objects in the
 // room erased from it, for the pathfinder. Pass the moving character's ID, or -1 for none (then every
 // enabled blocking character and solid object counts); a rectangle the moving character stands in is left

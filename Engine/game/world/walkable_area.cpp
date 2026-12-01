@@ -115,6 +115,17 @@ void remove_walkable_areas_from_temp(Room &room, const Rect &area)
     room.WalkableAreasTemp->FillRect(mask_area, 0);
 }
 
+Rect BlockingRectAt(int centre_x, int y, int default_width, int width, int height, int offset_x, int offset_y)
+{
+    if (width < 1)
+        width = default_width - 4;
+    const int x = centre_x - width / 2 + offset_x;
+    // the bottom row is inclusive, since the code does <= checks on it rather than < checks: height rows in all
+    const int top = ((height > 0) ? (y - height / 2) : (y - 2)) + offset_y;
+    const int bottom = ((height > 0) ? (y + (height + 1) / 2 - 1) : (y + 3)) + offset_y;
+    return Rect(x, top, x + width - 1, bottom);
+}
+
 // TODO: possibly optimize this by caching and/or knowing if walkable area changed since the last call?
 // Copies the walkable mask to room.WalkableAreasTemp and cuts out the blocking rectangles of the enabled,
 // blocking characters (other than source_char_id) and of the solid objects in the current room, except the

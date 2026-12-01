@@ -1431,6 +1431,22 @@ TEST_F(ObjectFrameOffset, ViewFrameSetWithoutAnimatingHasItsOffsetAtTheNextUpdat
     EXPECT_EQ(kFrame0Offset, OffsetAfterUpdate());
 }
 
+// D21: an object not yet scaled (Width 0) has the blocking rectangle of its sprite's width (10 here: 6 wide by
+// default, centred on X + 5), as a character without a size has its frame's
+TEST_F(ObjectFrameOffset, UnscaledObjectBlockingRectHasItsSpriteWidth)
+{
+    BindRoomState(_room);
+    RoomObject &room_obj = _state.Objects[0];
+    room_obj.X = 100;
+    room_obj.Y = 50;
+    room_obj.Sprite = kFrameSprite;
+    room_obj.Width = 0;
+    room_obj.BlockingRect = RectWH(0, 0, 0, 0);
+    EXPECT_EQ(Rect(102, 48, 107, 53), get_object_blocking_rect(_room, 0));
+    room_obj.BlockingRect = RectWH(0, 0, 4, 0);
+    EXPECT_EQ(Rect(103, 48, 106, 53), get_object_blocking_rect(_room, 0));
+}
+
 // Object.Graphic shows a plain sprite (the object has no view any more): no frame offset, after an animation too
 TEST_F(ObjectFrameOffset, GraphicSetAfterAViewFrameHasNoOffset)
 {
@@ -2049,11 +2065,10 @@ TEST_F(LoadedRoom, RegionLightLevelIsClamped)
     }
 }
 
-// The blocking rectangle of an object (D20, D21): centred on X + Width / 2, BlockingRect's width wide or, below 1, the
-// object's Width minus 4 (no fallback: an object whose Width is 0 gets -4); from Y - height / 2 to Y + height / 2, so
-// height rows when the height is even and height - 1 when it is odd, or 5 rows (Y - 2 to Y + 2) when the height is
-// below 1; moved by BlockingRect's left and top. The character's covers 6 rows by default and height rows always, and
-// is centred on X.
+// The blocking rectangle of an object (D20): the rows of a character's, BlockingRect's height from Y - height / 2 (for
+// an odd height too), or 6 rows (Y - 2 to Y + 3) when the height is below 1; BlockingRect's width wide or, below 1,
+// the object's Width minus 4; centred on X + Width / 2 (under the sprite drawn with the object's default anchor; the
+// character's is centred on X); moved by BlockingRect's left and top.
 TEST_F(LoadedRoom, ObjectBlockingRectRows)
 {
     BindRoomState(_room);
@@ -2068,23 +2083,19 @@ TEST_F(LoadedRoom, ObjectBlockingRectRows)
         Rect Expected;
     };
     const Case cases[] = {
-        {"default", RectWH(0, 0, 0, 0), Rect(102, 48, 117, 52)},
+        {"default", RectWH(0, 0, 0, 0), Rect(102, 48, 117, 53)},
         {"even height", RectWH(0, 0, 0, 10), Rect(102, 45, 117, 54)},
-        {"odd height", RectWH(0, 0, 0, 11), Rect(102, 45, 117, 54)},
-        {"even width", RectWH(0, 0, 30, 0), Rect(95, 48, 124, 52)},
-        {"odd width", RectWH(0, 0, 31, 0), Rect(95, 48, 125, 52)},
-        {"offsets", RectWH(3, -2, 0, 0), Rect(105, 46, 120, 50)},
+        {"odd height", RectWH(0, 0, 0, 11), Rect(102, 45, 117, 55)},
+        {"one row", RectWH(0, 0, 0, 1), Rect(102, 50, 117, 50)},
+        {"even width", RectWH(0, 0, 30, 0), Rect(95, 48, 124, 53)},
+        {"odd width", RectWH(0, 0, 31, 0), Rect(95, 48, 125, 53)},
+        {"offsets", RectWH(3, -2, 0, 0), Rect(105, 46, 120, 51)},
     };
     for (const Case &c : cases)
     {
         room_obj.BlockingRect = c.Blocking;
         EXPECT_EQ(c.Expected, get_object_blocking_rect(_room, 0)) << c.What;
     }
-    room_obj.Width = 0;
-    room_obj.BlockingRect = RectWH(0, 0, 0, 0);
-    const Rect no_width = get_object_blocking_rect(_room, 0);
-    EXPECT_EQ(102, no_width.Left);
-    EXPECT_EQ(-4, no_width.GetWidth());
 }
 
 // D12: an object's move along a path starts on the path's first point forwards and on its last point backwards, as a
