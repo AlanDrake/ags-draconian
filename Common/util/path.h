@@ -64,6 +64,9 @@ int ComparePaths(const String &path1, const String &path2);
 String GetDirectoryPath(const String &path);
 // Tells if the path points to the parent path's location or lower directory;
 // return FALSE if the path points to outside of the parent location.
+// Both are made absolute first (MakeAbsolutePath) and compared with case. A parent without a
+// separator at the end is taken as a file in its folder; a name that ends in ".." below the
+// parent counts as a step out of it.
 bool IsSameOrSubDir(const String &parent, const String &path);
 // Tells if the path is relative.
 bool IsRelativePath(const String &path);
@@ -76,7 +79,9 @@ void FixupPath(String &path);
 // Fixups path and removes trailing slash
 String MakePathNoSlash(const String &path);
 // Converts any path to an absolute path; relative paths are assumed to
-// refer to the current working directory.
+// refer to the current working directory (on Windows, of the drive they name).
+// The result has '/' separators, no "." or ".." name but at the end, and on Windows
+// a lower case drive letter; an empty path stays empty. Nothing in the path needs to exist.
 String MakeAbsolutePath(const String &path);
 // Creates path by combining directory, file name and extension
 String MakePath(const String &parent, const String &filename, const String &ext);

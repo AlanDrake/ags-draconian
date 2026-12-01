@@ -18,8 +18,6 @@
 #if AGS_PLATFORM_OS_WINDOWS
 #include "platform/windows/windows.h"
 
-#include <allegro/file.h>
-#include <allegro/unicode.h>
 #include <shellapi.h>
 
 #include "util/path.h"
@@ -56,9 +54,6 @@ std::vector<String> SplitWindowsCommandLine(const wchar_t *command_line)
 std::vector<String> InitProgramArgs(int argc, const char *const argv[])
 {
 #if AGS_PLATFORM_OS_WINDOWS
-    // As the engine and the editor do: otherwise Allegro's canonicalize_filename, behind
-    // Path::MakeAbsolutePath, reads the current directory in the ANSI code page
-    set_filename_encoding(U_UNICODE);
     std::vector<String> args = SplitWindowsCommandLine(GetCommandLineW());
     if (!args.empty())
     {

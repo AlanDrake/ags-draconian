@@ -13,11 +13,19 @@
 //=============================================================================
 #include "util/path.h"
 
-#include <allegro/file.h>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
 
 #include "platform/platform.h"
 #if AGS_PLATFORM_OS_WINDOWS
 #include "platform/windows/windows.h"
+
+#include <direct.h>
+#else
+#include <pwd.h>
+
+#include "util/directory.h"
 #endif
 #include "util/file.h"
 #include "util/stdio_compat.h"
@@ -138,24 +146,189 @@ String GetDirectoryPath(const String &path)
     return "./";
 }
 
+namespace
+{
+
+// The absolute form of a path that MakeAbsolutePath returns and IsSameOrSubDir compares. A relative path is
+// appended to the current directory (on Windows that of the drive it names); both separators become '/' and a
+// run of them one; "/./" becomes "/", and "/../" takes the name before it with it, never the root or a drive;
+// a "." or ".." at the end stays. A path that starts with '#' counts as absolute. On Windows the result starts
+// with the drive letter in lower case and ':', the current drive's when the path names none ('`' when the
+// current directory is a UNC path); elsewhere, but on Android and iOS, a leading "~" or "~user" is that home
+// directory. Names keep their case.
+String MakeCanonicalPath(const String &path)
+{
+    const char *name = path.GetCStr();
+    String result;
+    bool is_relative = true;
+#if AGS_PLATFORM_OS_WINDOWS
+    const auto lower_ascii = [](char c) { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; };
+    int drive = -1; // 0 is A
+    const char letter = lower_ascii(name[0]);
+    if (letter >= 'a' && letter <= 'z' && name[1] == ':')
+    {
+        drive = letter - 'a';
+        name += 2;
+    }
+    else
+    {
+        drive = _getdrive() - 1;
+    }
+    result.AppendChar(static_cast<char>('a' + drive));
+    result.AppendChar(':');
+#elif !AGS_PLATFORM_OS_ANDROID && !AGS_PLATFORM_OS_IOS
+    if (name[0] == '~')
+    {
+        const char *tail = name + 1;
+        const char *home = nullptr;
+        if (*tail == '/' || *tail == 0)
+        {
+            home = getenv("HOME");
+        }
+        else
+        {
+            const char *user_end = strchr(tail, '/');
+            if (!user_end)
+            {
+                user_end = tail + strlen(tail);
+            }
+            const passwd *user = getpwnam(String(tail, static_cast<size_t>(user_end - tail)).GetCStr());
+            if (user && user->pw_dir)
+            {
+                home = user->pw_dir;
+                tail = user_end;
+            }
+        }
+        // Without a home directory "~" is a name
+        if (home)
+        {
+            result = home;
+            name = tail;
+            is_relative = false;
+        }
+    }
+#endif
+
+    if (is_relative && name[0] != '/' && name[0] != PATH_ALT_SEPARATOR && name[0] != '#')
+    {
+#if AGS_PLATFORM_OS_WINDOWS
+        // _wgetdcwd's drive 0 is the current one, 1 is A
+        String dir;
+        wchar_t *wdir = _wgetdcwd(drive + 1, nullptr, MAX_PATH_SZ);
+        if (wdir)
+        {
+            dir = WidePathToUTF8(wdir);
+            free(wdir);
+        }
+#else
+        String dir = Directory::GetCurrentDirectory();
+#endif
+        const char last = dir.GetLast();
+        if (dir.IsEmpty() ||
+            (last != '/' && last != PATH_ALT_SEPARATOR && last != PATH_DEVICE_SEPARATOR && last != '#'))
+        {
+            dir.AppendChar('/');
+        }
+#if AGS_PLATFORM_OS_WINDOWS
+        // The drive is in the result already
+        const char dir_letter = lower_ascii(dir.GetAt(0));
+        if (dir_letter >= 'a' && dir_letter <= 'z' && dir.GetAt(1) == ':')
+        {
+            dir.ClipLeft(2);
+        }
+#endif
+        result.Append(dir);
+    }
+    result.Append(name);
+
+    result.Replace('\\', '/');
+    result.MergeSequences('/');
+    for (size_t at = result.FindString("/./"); at != String::NoIndex; at = result.FindString("/./", at))
+    {
+        result.ClipMid(at, 2);
+    }
+    for (size_t at = result.FindString("/../"); at != String::NoIndex; at = result.FindString("/../"))
+    {
+        // What stays ends at the separator before the name that "/../" takes, or at the character after a
+        // drive's ':', or at the first character
+        const char *cstr = result.GetCStr();
+        size_t keep_last = 0;
+        for (size_t i = at; i-- > 1;)
+        {
+            if (cstr[i] == '/')
+            {
+                keep_last = i;
+                break;
+            }
+            if (cstr[i] == PATH_DEVICE_SEPARATOR)
+            {
+                keep_last = i + 1;
+                break;
+            }
+        }
+        size_t keep = keep_last + 1;
+        while (keep < at && (static_cast<unsigned char>(cstr[keep]) & 0xC0) == 0x80)
+        {
+            ++keep; // the rest of a UTF-8 character
+        }
+        result.ClipMid(keep, at + 4 - keep);
+    }
+    return result;
+}
+
+} // namespace
+
 bool IsSameOrSubDir(const String &parent, const String &path)
 {
-    char can_parent[MAX_PATH_SZ];
-    char can_path[MAX_PATH_SZ];
-    char relative[MAX_PATH_SZ];
-    // canonicalize_filename treats "." as "./." (file in working dir)
-    const char *use_parent = parent == "." ? "./" : parent.GetCStr();
-    const char *use_path = path == "." ? "./" : path.GetCStr();
-    canonicalize_filename(can_parent, use_parent, MAX_PATH_SZ);
-    canonicalize_filename(can_path, use_path, MAX_PATH_SZ);
-    const char *pstr = make_relative_filename(relative, can_parent, can_path, MAX_PATH_SZ);
-    if (!pstr)
-        return false;
-    for (pstr = strstr(pstr, ".."); pstr && *pstr; pstr = strstr(pstr, ".."))
+    // "." as it is would be a file named "." in the current directory
+    const String abs_parent = MakeCanonicalPath(parent == "." ? "./" : parent);
+    const String abs_path = MakeCanonicalPath(path == "." ? "./" : path);
+    // Each one's folder ends at its last separator (on Windows also at a drive's ':'): a parent without a
+    // separator at the end is a file in its folder
+    const auto folder_length = [](const String &p)
     {
-        pstr += 2;
-        if (*pstr == '/' || *pstr == '\\' || *pstr == 0)
+        size_t length = 0;
+        for (size_t i = 0; i < p.GetLength(); ++i)
+        {
+            if (p[i] == '/' || p[i] == PATH_DEVICE_SEPARATOR)
+            {
+                length = i + 1;
+            }
+        }
+        return length;
+    };
+    const size_t parent_folder = folder_length(abs_parent);
+    const size_t path_folder = folder_length(abs_path);
+    // The folders compared exactly (with case), up to their first difference
+    size_t common = 0;
+    size_t after_separator = 0; // after the last separator they have in common; 0 if none
+    for (; common < parent_folder && common < path_folder && abs_parent[common] == abs_path[common]; ++common)
+    {
+        if (abs_parent[common] == '/')
+        {
+            after_separator = common + 1;
+        }
+    }
+    if (after_separator == 0)
+    {
+        return false;
+    }
+    // A name of the parent's folder that the path does not share is a step out of it
+    for (size_t i = after_separator; common < parent_folder && i < parent_folder; ++i)
+    {
+        if (abs_parent[i] == '/')
+        {
             return false;
+        }
+    }
+    // So is a name that ends in ".." on the way from there to the path
+    for (const char *step = strstr(abs_path.GetCStr() + after_separator, ".."); step; step = strstr(step, ".."))
+    {
+        step += 2;
+        if (*step == '/' || *step == 0)
+        {
+            return false;
+        }
     }
     return true;
 }
@@ -222,13 +395,8 @@ String MakeAbsolutePath(const String &path)
     {
         return "";
     }
-    // canonicalize_filename treats "." as "./." (file in working dir)
-    String abs_path = path == "." ? "./" : path;
-    char buf[MAX_PATH_SZ];
-    canonicalize_filename(buf, abs_path.GetCStr(), MAX_PATH_SZ);
-    abs_path = buf;
-    FixupPath(abs_path);
-    return abs_path;
+    // "." as it is would keep a "/." at the end
+    return MakeCanonicalPath(path == "." ? "./" : path);
 }
 
 String &AppendPath(String &path, const String &child)
