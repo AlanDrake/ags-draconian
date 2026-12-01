@@ -150,6 +150,9 @@ TEST(TraUtils, WriteTRAIsReadByTheEngine)
     ASSERT_EQ(2u, words.size());
     EXPECT_EQ(5, words.find("guarda")->second);
     EXPECT_EQ(5, words.find("osserva")->second);
+    // the game's words of a parser word ID are kept as its source reference
+    ASSERT_EQ(1u, tra.ParserDictSourceRef.size());
+    EXPECT_STREQ("look", tra.ParserDictSourceRef[5].GetCStr());
     EXPECT_EQ(2, tra.NormalFont);
     EXPECT_EQ(-1, tra.SpeechFont);
     EXPECT_EQ(kTextDirection_RTL, tra.RightToLeft);
@@ -228,7 +231,22 @@ TEST(TraUtils, WritePOAsTheEditor)
     // the texts are escaped, and a "\r" is kept
     EXPECT_TRUE(po.FindString("\nmsgid \"Back\\\\slash \\\"quoted\\\"\\r\\n\\001 end\"\nmsgstr \"Tab\\there\"\n") !=
                 String::NoIndex);
-    // one entry per parser word ID, with a placeholder text the PO reader keeps apart
+    // one entry per parser word ID, with the game's words of its source reference
+    EXPECT_TRUE(po.FindString("\nmsgctxt \"PARSERWORD:5\"\nmsgid \"look\"\nmsgstr \"guarda, osserva\"\n") !=
+                String::NoIndex);
+}
+
+TEST(TraUtils, WritePOWithoutParserSourceRef)
+{
+    Translation tra = MakeTestTranslation();
+    tra.ParserDictSourceRef.clear();
+    String po;
+    for (const uint8_t c : WriteTestPO(tra))
+    {
+        if (c != '\r')
+            po.AppendChar(static_cast<char>(c));
+    }
+    // without the source reference, a placeholder text the PO reader keeps apart
     EXPECT_TRUE(po.FindString("\nmsgctxt \"PARSERWORD:5\"\nmsgid \"??? (word 5)\"\nmsgstr \"guarda, osserva\"\n") !=
                 String::NoIndex);
 }
@@ -246,6 +264,7 @@ TEST(TraUtils, WritePOCompilesToTheSameTranslation)
     EXPECT_STREQ(tra.GameName.GetCStr(), again.GameName.GetCStr());
     EXPECT_EQ(tra.Dict, again.Dict);
     EXPECT_EQ(tra.ParserDict.GetWords(), again.ParserDict.GetWords());
+    EXPECT_EQ(tra.ParserDictSourceRef, again.ParserDictSourceRef);
     EXPECT_EQ(tra.NormalFont, again.NormalFont);
     EXPECT_EQ(tra.SpeechFont, again.SpeechFont);
     EXPECT_EQ(tra.RightToLeft, again.RightToLeft);

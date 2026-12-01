@@ -167,6 +167,17 @@ HError ReadTraBlock(Translation &tra, Stream *in, TraFileBlock block, const Stri
         tra.ParserDict.ReadFromFile(in);
         return HError::None();
     }
+    else if (ext_id.CompareNoCase("ext_parsersrcref") == 0)
+    {
+        uint32_t word_count = static_cast<uint32_t>(in->ReadInt32());
+        for (uint32_t i = 0; i < word_count; ++i)
+        {
+            uint16_t word_id = static_cast<uint16_t>(in->ReadInt16());
+            String word = ReadStringDecrypt(in);
+            tra.ParserDictSourceRef[word_id] = word;
+        }
+        return HError::None();
+    }
 
     return new TraFileError(kTraFileErr_UnknownBlockType, "Type: %s", ext_id.GetCStr());
 }

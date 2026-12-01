@@ -122,6 +122,9 @@ struct Translation : TranslationOptions
     StringMap Dict;
     // Optional text parser's words dictionary (translation for text parser)
     WordsDictionary ParserDict;
+    // Optional reference for the text parser's words: the game's words of each translated word ID
+    // ("ext_parsersrcref"). Not used at runtime: it lets a compiled translation be turned back into its source
+    std::unordered_map<uint16_t, String> ParserDictSourceRef;
 };
 
 

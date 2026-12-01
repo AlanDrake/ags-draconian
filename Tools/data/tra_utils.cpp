@@ -656,8 +656,9 @@ HError WritePO(const Translation &tra, std::unique_ptr<Stream> &&out)
         WritePOEntry(sw, "", entry.first, entry.second);
 
     // The Text Parser's words, one entry per word ID with its translations separated by commas, as the
-    // editor reads them. The TRA has no game words: each entry gets a placeholder unique to its ID,
-    // because a PO reader keeps one entry per text
+    // editor reads them. The game's words are in the TRA only if it has the source reference
+    // ("ext_parsersrcref"); otherwise each entry gets a placeholder unique to its ID, because a PO
+    // reader keeps one entry per text
     std::map<int, std::set<String>> words_by_id;
     for (const auto &word : tra.ParserDict.GetWords())
         words_by_id[word.second].insert(word.first);
@@ -670,8 +671,12 @@ HError WritePO(const Translation &tra, std::unique_ptr<Stream> &&out)
                 value.Append(", ");
             value.Append(word);
         }
+        String key = String::FromFormat("??? (word %d)", words.first);
+        const auto src_ref = tra.ParserDictSourceRef.find(static_cast<uint16_t>(words.first));
+        if (src_ref != tra.ParserDictSourceRef.end() && !src_ref->second.IsEmpty())
+            key = src_ref->second;
         WritePOEntry(sw, String::FromFormat("%s%c%d", ANNOTATE_PARSERWORD.GetCStr(), ANNOTATE_SEPARATOR, words.first),
-                     String::FromFormat("??? (word %d)", words.first), value);
+                     key, value);
     }
     if (!sorted_dict.empty() || !words_by_id.empty())
         sw.WriteLine("");
@@ -703,6 +708,7 @@ HError WriteTRA(const TranslationSource &src, std::unique_ptr<Stream> &&out)
     // the translation's keys must match the game's texts (Translation.UnescapeText)
     std::vector<std::pair<String, String>> lines;
     std::vector<std::pair<String, uint16_t>> parser_words;
+    std::vector<std::pair<uint16_t, String>> parser_source_ref; // the game's words of each translated word ID
     for (const auto &entry : src.Entries)
     {
         if (entry.Value.IsEmpty() || entry.Obsolete || entry.Fuzzy)
@@ -710,13 +716,14 @@ HError WriteTRA(const TranslationSource &src, std::unique_ptr<Stream> &&out)
         if (entry.ParserWordID >= 0)
         {
             parser_words.emplace_back(StrUtil::Unescape(entry.Value, true), entry.ParserWordID);
+            parser_source_ref.emplace_back(entry.ParserWordID, StrUtil::Unescape(entry.Key, true));
         }
         else
         {
             lines.emplace_back(StrUtil::Unescape(entry.Key, true), StrUtil::Unescape(entry.Value, true));
         }
     }
-    if (lines.empty())
+    if (lines.empty() && parser_words.empty())
         printf("WARNING: input translation did not appear to have any translated lines.\n");
 
     Stream *s = out.get();
@@ -765,6 +772,19 @@ HError WriteTRA(const TranslationSource &src, std::unique_ptr<Stream> &&out)
                 {
                     WriteStringEncrypt(out, word.first.GetCStr());
                     out->WriteInt16(word.second);
+                }
+            },
+            flags, s);
+        // The game's words of each entry: no use at runtime, a TRA is turned back into its source with them
+        WriteExtBlock(
+            "ext_parsersrcref",
+            [&](Stream *out)
+            {
+                out->WriteInt32(static_cast<int32_t>(parser_source_ref.size()));
+                for (const auto &ref : parser_source_ref)
+                {
+                    out->WriteInt16(ref.first);
+                    WriteStringEncrypt(out, ref.second.GetCStr());
                 }
             },
             flags, s);
