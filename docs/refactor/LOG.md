@@ -5265,6 +5265,65 @@ tree's `.tidy/dev`, one lock for all builds), their diffs applied to the main tr
 - **Found, not fixed** (OPEN.md): ten defects of the script's string functions and the parser, four quirks of
   the two `Path` functions, three of the mobile and web platform files.
 
+### 5.5 step 3: the blenders' divisions by table; the loop per span measured and not taken
+
+*Definition:* PLAN.md 5.5 "With it" (D9). The user (2026-12-01): the machine is free, try whether the loop per
+span is worth doing and measure.
+
+**Status (2026-12-01): done**, not pushed. Fable 5.2, no subagent. The experiment ran in a worktree with a build
+with whole-program optimization (`.compare/55/span/`); only the table change went into the main tree.
+
+- **The loop per span is not where the time is.** The experiment gave `blender.h` a function that blends a row
+  of 32-bit pixels with the blender inlined per blend mode, and `GfxUtil::DrawSpriteBlend` a switch to it,
+  proven equal to `TransBlendBlt` over 12.6 million pixels. Per pixel of a 256×256 sprite (MSVC, best of 7) it
+  saved about 1 ns: 1 to 5% for the modes that blend, Multiply and Exclusion slightly slower, and only the
+  three Copy modes gained (1.8 to 3.8 times, from 1.4 ns). A blender that blends costs 6 to 34 ns per pixel,
+  and what it spends them on is integer division by a value that is not a constant: one in the Alpha blender
+  (`0x10000 / alpha`), six in `_blender_mask_alpha32`, which every other mode ends in (each color twice by the
+  final alpha).
+- **The change** (`Common/gfx/blender.cpp`): two tables built at compile time, `0x10000 / d` for a d of 1 to
+  256, and a reciprocal `2^32 / d + 1` for a d of 1 to 255, with which `(n * reciprocal) >> 32` is `n / d` for
+  every n below 0x10000 (checked for every n and d; the dividends here are at most 255 × 255). The results are
+  those of the divisions for every input.
+- **One difference in behaviour:** a source and a destination pixel that both have alpha 0, in a mode other
+  than Alpha and the Copy modes, divided by zero; the result is transparent black now.
+- **Tests** (`bitmapdata_test.cpp`, `Blender.*`): Add drawn through `SetBlender` and `TransBlendBlt` against
+  its definition with the divisions written out, for every pair of alphas and every channel value (16.7
+  million pixels; every seventh pair at the other opacity); the Alpha blender against its definition for
+  every pair of alphas at nine opacities; the result for two pixels without alpha. The first two passed on
+  the blenders as they were, with MSVC and GCC, before the change.
+- **Per pixel** (the main tree before and after, whole-program optimization, a 256×256 sprite onto a 32-bit
+  bitmap through `TransBlendBlt`, ns per source pixel, best of 7 takes of 100 draws, opaque sprite; a sprite
+  with an alpha gradient reads the same, one with a quarter of its pixels masked out about a quarter less):
+
+  | Mode | MSVC before | after | | GCC 13 before | after | |
+  |---|---|---|---|---|---|---|
+  | Alpha | 7.60 | 5.08 | 1.50× | 7.80 | 4.98 | 1.57× |
+  | Add | 25.15 | 14.68 | 1.71× | 26.94 | 13.07 | 2.06× |
+  | Darken | 27.56 | 17.34 | 1.59× | 28.40 | 17.00 | 1.67× |
+  | Lighten | 27.52 | 17.28 | 1.59× | 28.29 | 16.75 | 1.69× |
+  | Multiply | 25.01 | 14.33 | 1.75× | 25.40 | 15.75 | 1.61× |
+  | Screen | 28.33 | 16.34 | 1.73× | 27.65 | 16.06 | 1.72× |
+  | Burn | 26.64 | 18.22 | 1.46× | 25.07 | 13.58 | 1.85× |
+  | Subtract | 27.36 | 16.81 | 1.63× | 26.53 | 15.33 | 1.73× |
+  | Exclusion | 27.53 | 17.14 | 1.61× | 29.10 | 16.11 | 1.81× |
+  | Dodge | 34.36 | 24.35 | 1.41× | 35.40 | 24.48 | 1.45× |
+  | Copy, CopyRGB, CopyAlpha | 1.40 | 1.39 | 1.0× | 1.41 to 1.65 | 1.44 to 1.47 | 0.98 to 1.12× |
+
+- **In a game** (the private AGS 4 game on the Software driver, windowed, nothing else running; CPU time of
+  the process per second of game, summed over 27 rooms, two takes each, the experiment's executables): as it
+  was 4,633 and 4,804 ms; with the tables 3,259 and 3,459 (28.8% less); with the tables and the loop per span
+  3,278 and 3,516 (28.0% less). Two takes of one build differ by 4 to 7%, so the loop per span adds nothing
+  that can be read; a room gains between 6 and 49%.
+- **Verified:** `prepush.py --auto` (`format`, `helpers`, `layers`, `buildlists`, `tidy`, `build`, `headers`,
+  `libcxx`, `emscripten`, `linux` (1,662 tests), `msbuild`); the auto-test game on Software, Direct3D 9,
+  Direct3D 11 and OpenGL, 2,414 of 2,414 each. GCC refused the first form (`-Werror=shadow`: a lambda's
+  parameter named as the function's, which MSVC accepts).
+- **Not verified:** the private game's rooms were not compared picture by picture after the change (the
+  equality is proven on the blenders' inputs instead); no game was timed with GCC; Clang's code was not
+  timed.
+- **Left** (OPEN.md): a short way for opaque source pixels, Dodge's own divisions.
+
 ### Open items from finished tasks
 
 The open items are kept in [OPEN.md](OPEN.md) since 2026-11-23, the one list of them. The items that this section held
