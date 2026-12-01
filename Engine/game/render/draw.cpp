@@ -17,7 +17,6 @@
 #include <cmath>
 #include <cstdio>
 
-#include "aastr.h"
 #include "debug/debug_log.h"
 #include "debug/debugger.h"
 #include "device/sys_events.h"
@@ -1926,7 +1925,7 @@ static void apply_tint_or_light(Game &game, ObjTexture &actsp, int light_level, 
         }
         else
         {
-            // the RGB values passed to set_trans_blender decide whether it will darken
+            // the RGB values passed to set_my_trans_blender decide whether it will darken
             // or lighten sprites ( <128=darken, >128=lighten). The parameter passed
             // to LitBlendBlt defines how much it will be darkened/lightened by.
 
@@ -2357,9 +2356,9 @@ void tint_image(Bitmap *ds, Bitmap *srcimg, int red, int grn, int blu, int light
     // when light is being adjusted and when it is not.
     // If luminance >= 255, then normal brightness, otherwise darken
     if (luminance >= 255)
-        set_blender_mode(nullptr, nullptr, _myblender_color32, red, grn, blu, 0);
+        SetColorizeBlender(red, grn, blu);
     else
-        set_blender_mode(nullptr, nullptr, _myblender_color32_light, red, grn, blu, 0);
+        SetColorizeDimBlender(red, grn, blu);
 
     if (light_level >= 255)
     {

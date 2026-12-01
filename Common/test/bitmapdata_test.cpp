@@ -12,7 +12,9 @@
 //
 //=============================================================================
 #include <cstring>
+#include <memory>
 
+#include "gfx/bitmap.h"
 #include "gfx/bitmapdata.h"
 #include "gtest/gtest.h"
 
@@ -113,4 +115,63 @@ TEST(BitmapData, GetSetPixel4Bit)
     EXPECT_EQ(buf.GetData()[0], 0x30);
     EXPECT_EQ(buf.GetPixel(0, 0), 0x3u);
     EXPECT_EQ(buf.GetPixel(1, 0), 0x0u);
+}
+
+TEST(Bitmap, RewrapPixelsPointsAWrapperAtOtherPixels)
+{
+    uint32_t first[2 * 2] = {};
+    BitmapData first_data(reinterpret_cast<uint8_t *>(first), sizeof(first), 2 * 4, 2, 2, kPxFmt_A8R8G8B8);
+    Bitmap wrapper(Bitmap::PixelObjectPtr(nullptr, nullptr), first_data, true);
+    ASSERT_FALSE(wrapper.IsNull());
+
+    // the second buffer has a longer line than the bitmap's width
+    uint32_t second[3 * 2] = {};
+    BitmapData second_data(reinterpret_cast<uint8_t *>(second), sizeof(second), 3 * 4, 2, 2, kPxFmt_A8R8G8B8);
+    ASSERT_TRUE(wrapper.RewrapPixels(second_data));
+    EXPECT_EQ(wrapper.GetData(), reinterpret_cast<uint8_t *>(second));
+    EXPECT_EQ(wrapper.GetPitch(), 3 * 4);
+
+    Bitmap src(2, 2, 32);
+    src.Fill(0x11223344);
+    wrapper.Blit(&src, 0, 0, 0, 0, 2, 2);
+    const uint32_t expect_second[3 * 2] = {0x11223344, 0x11223344, 0, 0x11223344, 0x11223344, 0};
+    for (size_t i = 0; i < 3 * 2; ++i)
+        EXPECT_EQ(second[i], expect_second[i]) << "at " << i;
+    for (size_t i = 0; i < 2 * 2; ++i)
+        EXPECT_EQ(first[i], 0u) << "at " << i;
+
+    // another size is refused, the wrapper keeps its pixels
+    uint32_t larger[3 * 3] = {};
+    BitmapData larger_data(reinterpret_cast<uint8_t *>(larger), sizeof(larger), 3 * 4, 3, 3, kPxFmt_A8R8G8B8);
+    EXPECT_FALSE(wrapper.RewrapPixels(larger_data));
+    EXPECT_EQ(wrapper.GetData(), reinterpret_cast<uint8_t *>(second));
+
+    // a bitmap that owns its pixels is refused
+    Bitmap owner(2, 2, 32);
+    const uint8_t *owner_pixels = owner.GetData();
+    EXPECT_FALSE(owner.RewrapPixels(first_data));
+    EXPECT_EQ(owner.GetData(), owner_pixels);
+}
+
+TEST(BitmapHelper, CreateConvertedCopyKeepsOrConvertsTheMask)
+{
+    // 32-bit: the mask color, a color that converts to the 16-bit mask color, another color
+    Bitmap src(3, 1, 32);
+    src.PutPixel(0, 0, 0x00FF00FF);
+    src.PutPixel(1, 0, 0xFFFF02FF);
+    src.PutPixel(2, 0, 0xFF102030);
+
+    std::unique_ptr<Bitmap> kept(BitmapHelper::CreateConvertedCopy(&src, 16, true));
+    ASSERT_TRUE(kept);
+    ASSERT_EQ(kept->GetColorDepth(), 16);
+    EXPECT_EQ(kept->GetPixel(0, 0), 0xF81F);
+    EXPECT_NE(kept->GetPixel(1, 0), 0xF81F);
+    EXPECT_EQ(kept->GetPixel(2, 0), 0x1106);
+
+    std::unique_ptr<Bitmap> converted(BitmapHelper::CreateConvertedCopy(&src, 16, false));
+    ASSERT_TRUE(converted);
+    ASSERT_EQ(converted->GetColorDepth(), 16);
+    EXPECT_EQ(converted->GetPixel(0, 0), 0xF81F);
+    EXPECT_EQ(converted->GetPixel(1, 0), 0xF81F);
+    EXPECT_EQ(converted->GetPixel(2, 0), 0x1106);
 }

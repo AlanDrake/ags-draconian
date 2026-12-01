@@ -95,6 +95,10 @@ public:
     // BitmapData is used to pass pixel buffer pointer and metrics, while PixelObjectPtr
     // stores *something* that ought to be deleted using its own function.
     bool WrapPixelObject(PixelObjectPtr &&data_obj, BitmapData &bm_data, bool shared_data);
+    // Points a bitmap that wraps pixels it does not own at other pixels of the same color depth and
+    // size, without an allocation; returns false and changes nothing if the bitmap owns its pixels,
+    // is a sub-bitmap, or the format, size or buffer length do not fit.
+    bool RewrapPixels(BitmapData &bm_data);
     // Deallocate bitmap
     void Destroy();
 

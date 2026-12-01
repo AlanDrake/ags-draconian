@@ -380,8 +380,8 @@ private:
     SDL_Texture *_screenTex = nullptr;
     bool _isDirectX = false;     // records if created DirectX based renderer
     int _fullscreenDisplay = -1; // a display where exclusive fullscreen was created
-    // BITMAP struct for wrapping screen texture locked pixels, so that we may use blit()
-    BITMAP *_fakeTexBitmap = nullptr;
+    // Wraps the locked pixels of the screen texture, so that the virtual screen is copied with one Blit
+    Bitmap _texPixels;
     unsigned char *_lastTexPixels = nullptr;
     int _lastTexPitch = -1;
 

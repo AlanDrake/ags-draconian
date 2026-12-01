@@ -16,13 +16,15 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <stack>
-
-#include <allegro/internal/aintern.h> // for blenders
+#include <vector>
 
 #include "device/sys_events.h"
 #include "gfx/ali3dexception.h"
-#include "gfx/blender.h" // for blenders
+#include "gfx/bitmap.h"
+#include "gfx/bitmapdata.h"
+#include "gfx/blender.h"
 #include "gfx/gfx_util.h"
 #include "gfx/gfxfilter_aa_sdl_renderer.h"
 #include "gfx/gfxfilter_sdl_renderer.h"
@@ -233,17 +235,13 @@ void SDLRendererGraphicsDriver::CreateVirtualScreen()
     if (_filter)
         SDL_SetTextureScaleMode(_screenTex, _filter->GetScaleMode());
 
-    // Fake bitmap that will wrap over texture pixels for simplier conversion
-    _fakeTexBitmap = create_bitmap_placeholder(32, vscreen_w, vscreen_h, nullptr);
-
     _lastTexPixels = nullptr;
     _lastTexPitch = -1;
 }
 
 void SDLRendererGraphicsDriver::DestroyVirtualScreen()
 {
-    destroy_bitmap(_fakeTexBitmap);
-    _fakeTexBitmap = nullptr;
+    _texPixels.Destroy();
     if (_screenTex != nullptr)
     {
         SDL_DestroyTexture(_screenTex);
@@ -635,9 +633,9 @@ void SDLRendererGraphicsDriver::RenderToBackBuffer()
         const int color = abs(_gamma - (_gamma > 100 ? 100 : 0)) * 255 / 100;
 
         if (_gamma > 100)
-            set_blender_mode(nullptr, nullptr, _blender_add24, 255, 255, 255, color);
+            SetGammaBrightenBlender(color);
         else
-            set_blender_mode(nullptr, nullptr, _my_blender_burn24, 0, 0, 0, 255 - color);
+            SetGammaDarkenBlender(255 - color);
 
         virtualScreen->TransBlendBlt(virtualScreen, 0, 0);
     }
@@ -665,7 +663,7 @@ size_t SDLRendererGraphicsDriver::RenderSpriteBatch(const ALSpriteBatch &batch, 
         else if (sprite.ddb == reinterpret_cast<ALSoftwareBitmap *>(DRAWENTRY_TINT))
         {
             // draw screen tint fx
-            set_trans_blender(_tint_red, _tint_green, _tint_blue, 0);
+            SetTintBlender(_tint_red, _tint_green, _tint_blue);
             surface->LitBlendBlt(surface, 0, 0, 128);
             continue;
         }
@@ -712,18 +710,24 @@ void SDLRendererGraphicsDriver::BlitToTexture()
     }
 
     // Because the virtual screen may be of any color depth,
-    // we wrap texture pixels in a fake bitmap here and call
+    // we wrap texture pixels in a bitmap here and call
     // standard blit operation, for simplicity sake.
     const int vwidth = virtualScreen->GetWidth();
     const int vheight = virtualScreen->GetHeight();
     if ((_lastTexPixels != pixels) || (_lastTexPitch != pitch))
     {
-        attach_bitmap_data(_fakeTexBitmap, pixels, pitch * vheight, pitch, nullptr);
-        _lastTexPixels = (unsigned char *)pixels;
+        int tex_w = 0, tex_h = 0;
+        SDL_QueryTexture(_screenTex, nullptr, nullptr, &tex_w, &tex_h);
+        BitmapData tex_data(static_cast<uint8_t *>(pixels), static_cast<size_t>(pitch) * tex_h, pitch, tex_w, tex_h,
+                            kPxFmt_A8R8G8B8);
+        // A wrapper of the same size is pointed at the new pixels without an allocation
+        if (!_texPixels.RewrapPixels(tex_data))
+            _texPixels.WrapPixelObject(Bitmap::PixelObjectPtr(nullptr, nullptr), tex_data, true);
+        _lastTexPixels = static_cast<unsigned char *>(pixels);
         _lastTexPitch = pitch;
     }
 
-    blit(virtualScreen->GetAllegroBitmap(), _fakeTexBitmap, 0, 0, 0, 0, vwidth, vheight);
+    _texPixels.Blit(virtualScreen, 0, 0, 0, 0, vwidth, vheight);
 
     SDL_UnlockTexture(_screenTex);
 }

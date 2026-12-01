@@ -72,6 +72,12 @@ Bitmap *CreateSubBitmap(Bitmap *src, const Rect &rc);
 // Creates a plain copy of the given bitmap, optionally converting to a different color depth;
 // pass color depth 0 to keep the original one.
 Bitmap *CreateBitmapCopy(const Bitmap *src, int color_depth = 0);
+// Creates a copy of the given bitmap converted to the given color depth, with every conversion
+// between depths enabled and no dithering (CreateBitmapCopy converts by the program's global
+// setting instead). With keep_mask, a pixel of the source's mask color becomes the copy's mask
+// color, and another color that would convert to it gets a replacement; without, the mask color
+// is converted as any other color.
+Bitmap *CreateConvertedCopy(const Bitmap *src, int color_depth, bool keep_mask);
 
 // Creates Bitmap of wanted color depth from a raw pixel array of a (possibly different)
 // specified color depth.

@@ -87,6 +87,16 @@ Bitmap *CreateBitmapCopy(const Bitmap *src, int color_depth)
     return bitmap;
 }
 
+Bitmap *CreateConvertedCopy(const Bitmap *src, int color_depth, bool keep_mask)
+{
+    // The conversion of a blit between color depths is a global setting: set for this copy only
+    const int old_conv = get_color_conversion();
+    set_color_conversion((COLORCONV_KEEP_TRANS * keep_mask) | COLORCONV_TOTAL);
+    Bitmap *bitmap = CreateBitmapCopy(src, color_depth);
+    set_color_conversion(old_conv);
+    return bitmap;
+}
+
 Bitmap *CreateBitmapFromPixels(int width, int height, int dst_color_depth, const uint8_t *pixels,
                                const int src_col_depth, const int src_pitch)
 {

@@ -32,8 +32,6 @@
 void set_alpha_blender();
 */
 
-uint32_t _myblender_color32(uint32_t x, uint32_t y, uint32_t n);
-uint32_t _myblender_color32_light(uint32_t x, uint32_t y, uint32_t n);
 // Customizable alpha blender that uses the supplied alpha value as src alpha,
 // and preserves destination's alpha channel (if there was one);
 void set_my_trans_blender(int r, int g, int b, int a);
@@ -47,31 +45,28 @@ uint32_t _argb2argb_blender(uint32_t src_col, uint32_t dst_col, uint32_t src_alp
 // Sets argb2argb for 32-bit mode, and provides appropriate funcs for blending 32-bit onto 15/16/24-bit destination
 void set_argb2any_blender();
 
-// ===============================
-// [AVD] Custom blenders for software BlendMode implementation
-uint32_t _blender_mask_alpha32(uint32_t blender_result, uint32_t x, uint32_t y, uint32_t n);
-uint32_t _my_blender_dodge24(uint32_t x, uint32_t y, uint32_t n);
-uint32_t _my_blender_burn24(uint32_t x, uint32_t y, uint32_t n);
-uint32_t _my_blender_lighten24(uint32_t x, uint32_t y, uint32_t n);
-uint32_t _my_blender_darken24(uint32_t x, uint32_t y, uint32_t n);
-uint32_t _my_blender_exclusion24(uint32_t x, uint32_t y, uint32_t n);
-uint32_t _my_blender_subtract24(uint32_t x, uint32_t y, uint32_t n);
-
-uint32_t _blender_masked_add32(uint32_t x, uint32_t y, uint32_t n);
-uint32_t _blender_masked_dodge32(uint32_t x, uint32_t y, uint32_t n);
-uint32_t _blender_masked_burn32(uint32_t x, uint32_t y, uint32_t n);
-uint32_t _blender_masked_lighten32(uint32_t x, uint32_t y, uint32_t n);
-uint32_t _blender_masked_darken32(uint32_t x, uint32_t y, uint32_t n);
-uint32_t _blender_masked_exclusion32(uint32_t x, uint32_t y, uint32_t n);
-uint32_t _blender_masked_subtract32(uint32_t x, uint32_t y, uint32_t n);
-uint32_t _blender_masked_screen32(uint32_t x, uint32_t y, uint32_t n);
-uint32_t _blender_masked_multiply32(uint32_t x, uint32_t y, uint32_t n);
-// ===============================
-
 namespace AGS
 {
 namespace Common
 {
 typedef uint32_t (*PfnBlenderCb)(uint32_t x, uint32_t y, uint32_t n);
+
+// For TransBlendBlt: draws the source over the destination at the given opacity (0-255);
+// the result has no alpha.
+void SetOpacityBlender(int opacity);
+// For LitBlendBlt: mixes the source with the given color, by the amount the blit is given.
+void SetTintBlender(int r, int g, int b);
+// For LitBlendBlt: gives the source the hue and saturation of the given color, keeps its
+// luminance and its alpha (32-bit only).
+void SetColorizeBlender(int r, int g, int b);
+// For LitBlendBlt: as SetColorizeBlender, and lowers the luminance by 255 minus the amount
+// the blit is given.
+void SetColorizeDimBlender(int r, int g, int b);
+// For TransBlendBlt of a 24- or 32-bit image over itself: the fake gamma above 100,
+// adds the image to itself by the given amount (0-255).
+void SetGammaBrightenBlender(int amount);
+// For TransBlendBlt of a 24- or 32-bit image over itself: the fake gamma below 100,
+// mixes the image with its own burn by the given amount (0-255).
+void SetGammaDarkenBlender(int amount);
 } // namespace Common
 } // namespace AGS

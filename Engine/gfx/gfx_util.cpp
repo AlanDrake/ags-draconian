@@ -14,10 +14,12 @@
 
 #include "gfx/gfx_util.h"
 
-#include <allegro/internal/aintern.h> // for blenders
+#include <memory>
 
+#include "gfx/bitmap.h"
 #include "gfx/blender.h"
-#include "platform/platform.h"
+#include "gfx/gfx_def.h"
+#include "util/geometry.h"
 
 namespace AGS
 {
@@ -31,16 +33,8 @@ namespace GfxUtil
 
 Bitmap *ConvertBitmap(const Bitmap *src, int dst_color_depth, bool keep_mask)
 {
-    int src_col_depth = src->GetColorDepth();
-    if (src_col_depth != dst_color_depth)
-    {
-        int old_conv = get_color_conversion();
-        // TODO: find out what is this, and why do we need to call this every time (do we?)
-        set_color_conversion((COLORCONV_KEEP_TRANS * keep_mask) | COLORCONV_TOTAL);
-        Bitmap *dst = BitmapHelper::CreateBitmapCopy(src, dst_color_depth);
-        set_color_conversion(old_conv);
-        return dst;
-    }
+    if (src->GetColorDepth() != dst_color_depth)
+        return BitmapHelper::CreateConvertedCopy(src, dst_color_depth, keep_mask);
     return const_cast<Bitmap *>(src);
 }
 
@@ -88,7 +82,7 @@ void DrawSpriteWithTransparency(Bitmap *ds, const Bitmap *sprite, int x, int y, 
 
     if ((alpha < 0xFF) && (surface_depth > 8) && (sprite_depth > 8))
     {
-        set_trans_blender(0, 0, 0, alpha);
+        SetOpacityBlender(alpha);
         ds->TransBlendBlt(sprite, x, y);
     }
     else

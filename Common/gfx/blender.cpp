@@ -299,5 +299,35 @@ bool SetBlender(BlendMode blend_mode, int alpha)
     return true;
 }
 
+void SetOpacityBlender(int opacity)
+{
+    set_trans_blender(0, 0, 0, opacity);
+}
+
+void SetTintBlender(int r, int g, int b)
+{
+    set_trans_blender(r, g, b, 0);
+}
+
+void SetColorizeBlender(int r, int g, int b)
+{
+    set_blender_mode(nullptr, nullptr, _myblender_color32, r, g, b, 0);
+}
+
+void SetColorizeDimBlender(int r, int g, int b)
+{
+    set_blender_mode(nullptr, nullptr, _myblender_color32_light, r, g, b, 0);
+}
+
+void SetGammaBrightenBlender(int amount)
+{
+    set_blender_mode(nullptr, nullptr, _blender_add24, 255, 255, 255, amount);
+}
+
+void SetGammaDarkenBlender(int amount)
+{
+    set_blender_mode(nullptr, nullptr, _my_blender_burn24, 0, 0, 0, amount);
+}
+
 } // namespace Common
 } // namespace AGS

@@ -28,6 +28,7 @@
 #include "game/render/draw.h"
 #include "gfx/bitmap.h"
 #include "gfx/bitmapdata.h"
+#include "gfx/blender.h"
 #include "gfx/graphicsdriver.h"
 #include "main/game_run.h"
 #include "platform/base/agsplatformdriver.h"
@@ -301,7 +302,7 @@ public:
         if (_game.Def().BytesPerPixel > 1)
         {
             _bmpBuff->Fill(_clearCol);
-            set_trans_blender(0, 0, 0, _fadein ? _alpha : 255 - _alpha);
+            SetOpacityBlender(_fadein ? _alpha : 255 - _alpha);
             _bmpBuff->TransBlendBlt(_bmpFrame.get(), _view.Left, _view.Top);
             render_to_screen();
         }

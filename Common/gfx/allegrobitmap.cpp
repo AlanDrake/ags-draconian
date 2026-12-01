@@ -223,6 +223,18 @@ bool Bitmap::WrapPixelObject(PixelObjectPtr &&data_obj, BitmapData &bm_data, boo
     return true;
 }
 
+bool Bitmap::RewrapPixels(BitmapData &bm_data)
+{
+    if (!_alBitmap || _ownPixelData || _pixelData || IsSubBitmap() || bm_data.GetColorDepth() != GetColorDepth() ||
+        bm_data.GetWidth() != GetWidth() || bm_data.GetHeight() != GetHeight())
+        return false;
+    if (!attach_bitmap_data(_alBitmap, bm_data.GetData(), bm_data.GetDataSize(), bm_data.GetStride(), nullptr))
+        return false;
+    _alBitmap->dat_sz = bm_data.GetDataSize();
+    _alBitmap->pitch = bm_data.GetStride();
+    return true;
+}
+
 void Bitmap::Destroy()
 {
     if (_alBitmap && _isBmOwner)
