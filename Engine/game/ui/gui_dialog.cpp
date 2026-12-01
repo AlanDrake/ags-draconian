@@ -154,7 +154,7 @@ int loadgamedialog(int min_slot, int max_slot)
             if (mes.id == ctrlok)
             {
                 int cursel = CSCISendControlMessage(ctrllist, CLB_GETCURSEL, 0, 0);
-                if ((cursel >= numsaves) | (cursel < 0))
+                if ((cursel >= numsaves) || (cursel < 0))
                     lpTemp = nullptr;
                 else
                 {

@@ -876,7 +876,7 @@ int Character_IsCollidingWithChar(Character *ch, Character *other)
     int xps1 = ch->X - w1 / 2;
     int xps2 = other->X - w2 / 2;
 
-    if ((xps1 >= xps2 - w1) & (xps1 <= xps2 + w2))
+    if ((xps1 >= xps2 - w1) && (xps1 <= xps2 + w2))
         return 1;
     return 0;
 }

@@ -919,7 +919,7 @@ void load_new_room(int room_id, Character *ch)
     }
 
     // A room with a valid number has its own saveable RoomState, any other one (e.g. the intro) uses room.TempState
-    if ((room_id >= 0) & (room_id < MAX_ROOMS))
+    if ((room_id >= 0) && (room_id < MAX_ROOMS))
         room.SetState(GetRoomState(room_id));
     else
         room.SetState(&room.TempState);
@@ -1006,7 +1006,7 @@ void load_new_room(int room_id, Character *ch)
     game.RoomChange.Loop = SCR_NO_VALUE;
     game.RoomChange.PlaceOnWalkable = false;
 
-    if ((game.RoomChange.Pos > 0) & (ch != nullptr))
+    if ((game.RoomChange.Pos > 0) && (ch != nullptr))
     {
         if (game.RoomChange.Pos >= 4000)
         {

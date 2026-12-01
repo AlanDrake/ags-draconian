@@ -111,9 +111,9 @@ int MyListBox::pressedon(int mx, int my)
 {
     if (mx > x + wid - ARROWWIDTH)
     {
-        if ((my - y < hit / 2) & (topitem > 0))
+        if ((my - y < hit / 2) && (topitem > 0))
             topitem--;
-        else if ((my - y > hit / 2) & (topitem + numonscreen < items))
+        else if ((my - y > hit / 2) && (topitem + numonscreen < items))
             topitem++;
     }
     else
@@ -189,7 +189,7 @@ int MyListBox::processmessage(int mcode, int wParam, intptr_t ipParam)
         if (selected >= items)
             selected = items - 1;
 
-        if ((selected < topitem) & (selected >= 0))
+        if ((selected < topitem) && (selected >= 0))
             topitem = selected;
 
         if (topitem + numonscreen <= selected)

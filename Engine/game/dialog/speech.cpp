@@ -350,7 +350,7 @@ void Speech_SetUseGlobalSpeechAnimationDelay(int delay)
 
 void Speech_SetVoiceMode(int newmod)
 {
-    if ((newmod < kSpeech_First) | (newmod > kSpeech_Last))
+    if ((newmod < kSpeech_First) || (newmod > kSpeech_Last))
         quitprintf("!SetVoiceMode: invalid mode number %d", newmod);
     if (EngineServices::Current().Config.Access.SpeechMode == kSpeech_None)
         Game::Current().Play.SpeechVoiceMode = (SpeechMode)newmod;

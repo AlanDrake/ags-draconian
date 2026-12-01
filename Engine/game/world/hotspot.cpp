@@ -38,7 +38,7 @@ using namespace AGS::Engine;
 
 void DisableHotspot(int hsnum)
 {
-    if ((hsnum < 1) | (hsnum >= MAX_ROOM_HOTSPOTS))
+    if ((hsnum < 1) || (hsnum >= MAX_ROOM_HOTSPOTS))
         quit("!DisableHotspot: invalid hotspot specified");
     Room::Current().Hotspots[hsnum].IsEnabled = false;
     debug_script_log("Hotspot %d disabled", hsnum);
@@ -46,7 +46,7 @@ void DisableHotspot(int hsnum)
 
 void EnableHotspot(int hsnum)
 {
-    if ((hsnum < 1) | (hsnum >= MAX_ROOM_HOTSPOTS))
+    if ((hsnum < 1) || (hsnum >= MAX_ROOM_HOTSPOTS))
         quit("!EnableHotspot: invalid hotspot specified");
     Room::Current().Hotspots[hsnum].IsEnabled = true;
     debug_script_log("Hotspot %d re-enabled", hsnum);

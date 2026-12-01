@@ -1207,7 +1207,7 @@ void InterfaceOn(int ifn)
 {
     EngineServices &services = EngineServices::Current();
     Game &game = Game::Current();
-    if ((ifn < 0) | (ifn >= game.Def().GuiCount))
+    if ((ifn < 0) || (ifn >= game.Def().GuiCount))
         quit("!GUIOn: invalid GUI specified");
 
     EndSkippingUntilCharStops();
@@ -1229,7 +1229,7 @@ void InterfaceOn(int ifn)
 void InterfaceOff(int ifn)
 {
     Game &game = Game::Current();
-    if ((ifn < 0) | (ifn >= game.Def().GuiCount))
+    if ((ifn < 0) || (ifn >= game.Def().GuiCount))
         quit("!GUIOff: invalid GUI specified");
     if (!game.Guis[ifn].IsVisible())
     {
@@ -1300,7 +1300,7 @@ int IsInterfaceEnabled()
 void SetTextWindowGUI(int guinum)
 {
     Game &game = Game::Current();
-    if ((guinum < -1) | (guinum >= game.Def().GuiCount))
+    if ((guinum < -1) || (guinum >= game.Def().GuiCount))
         quit("!SetTextWindowGUI: invalid GUI number");
 
     if (guinum < 0)
