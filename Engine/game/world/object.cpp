@@ -1362,10 +1362,13 @@ void move_object(int obj_id, const std::vector<Point> *path, int tox, int toy, i
             return;
         }
 
-        room_obj.X = path->front().X;
-        room_obj.Y = path->front().Y;
-        tox = path->back().X;
-        toy = path->back().Y;
+        // the object starts where its move list does: the path's last point for a backward move
+        const Point &start = run_params.IsForward() ? path->front() : path->back();
+        const Point &dest = run_params.IsForward() ? path->back() : path->front();
+        room_obj.X = start.X;
+        room_obj.Y = start.Y;
+        tox = dest.X;
+        toy = dest.Y;
     }
     else if ((tox == room_obj.X) && (toy == room_obj.Y))
     {
@@ -1390,10 +1393,12 @@ void move_object(int obj_id, const std::vector<Point> *path, int tox, int toy, i
                                              ignwal, run_params);
     }
 
-    // If successful, then start moving
+    // If successful, then start moving; a move in progress ends as at its end: its list is removed and the script's
+    // MotionPath of it becomes invalid
     if (path_result)
     {
-        room.Objects[obj_id].MoveListID = add_movelist(std::move(new_mlist));
+        room_obj.OnStopMoving();
+        room_obj.MoveListID = add_movelist(std::move(new_mlist));
     }
 }
 

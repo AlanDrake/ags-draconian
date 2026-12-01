@@ -48,10 +48,12 @@
 #include <vector>
 
 #include "game/customproperties.h"
+#include "game/dynobj/script_motion_path.h"
 #include "game/dynobj/script_objects.h"
 #include "game/game.h"
 #include "game/game_context.h"
 #include "game/game_struct_defines.h"
+#include "game/navigation/pathfinder_script.h"
 #include "game/render/screen_overlay.h"
 #include "game/save/savegame.h"
 #include "game/save/savegame_blocks.h"
@@ -70,6 +72,8 @@
 #include "game/world/walkable_area.h"
 #include "gfx/bitmap.h"
 #include "gtest/gtest.h"
+#include "script/dynobj/dynobj_manager.h"
+#include "script/dynobj/script_user_object.h"
 #include "test_game.h"
 #include "util/field_record.h"
 #include "util/field_table.h"
@@ -2083,9 +2087,9 @@ TEST_F(LoadedRoom, ObjectBlockingRectRows)
     EXPECT_EQ(-4, no_width.GetWidth());
 }
 
-// D12: an object's move along a path puts the object on the path's first point, also backwards; the first game loop
-// then steps from the list's start, which for a backward path is its last point (a speed of 2)
-TEST_F(LoadedRoom, ObjectPathMoveStartsOnTheFirstPointBothWays)
+// D12: an object's move along a path starts on the path's first point forwards and on its last point backwards, as a
+// character's does; the first game loop steps from there (a speed of 2)
+TEST_F(LoadedRoom, ObjectPathMoveStartsOnItsFirstPoint)
 {
     BindRoomState(_room);
     ScriptObject obj;
@@ -2096,15 +2100,36 @@ TEST_F(LoadedRoom, ObjectPathMoveStartsOnTheFirstPointBothWays)
     move_object(0, &path, 0, 0, 2, true, RunPathParams(kAnimFlow_Once, kAnimDirForward));
     EXPECT_TRUE(room_obj.IsMoving());
     EXPECT_EQ(Point(10, 20), Point(room_obj.X, room_obj.Y));
+    EXPECT_EQ(20, Object_GetDestinationX(&obj));
     room_obj.UpdateCyclingView(game, 0);
     EXPECT_EQ(Point(12, 20), Point(room_obj.X, room_obj.Y));
     Object_StopMoving(&obj);
     move_object(0, &path, 0, 0, 2, true, RunPathParams(kAnimFlow_Once, kAnimDirBackward));
     EXPECT_TRUE(room_obj.IsMoving());
-    EXPECT_EQ(Point(10, 20), Point(room_obj.X, room_obj.Y));
+    EXPECT_EQ(Point(20, 20), Point(room_obj.X, room_obj.Y));
     room_obj.UpdateCyclingView(game, 0);
     EXPECT_EQ(Point(18, 20), Point(room_obj.X, room_obj.Y));
     Object_StopMoving(&obj);
+}
+
+// D12: a backward move along a path of three points starts on the last one and ends on the first, through the middle
+TEST_F(LoadedRoom, ObjectBackwardPathMoveEndsOnTheFirstPoint)
+{
+    BindRoomState(_room);
+    Game &game = Game::Current();
+    RoomObject &room_obj = _state.Objects[0];
+    const std::vector<Point> path = {{10, 20}, {20, 20}, {20, 30}};
+    move_object(0, &path, 0, 0, 2, true, RunPathParams(kAnimFlow_Once, kAnimDirBackward));
+    EXPECT_EQ(Point(20, 30), Point(room_obj.X, room_obj.Y));
+    bool passed_middle = false;
+    for (int i = 0; i < 20 && room_obj.IsMoving(); ++i)
+    {
+        room_obj.UpdateCyclingView(game, 0);
+        passed_middle |= (Point(room_obj.X, room_obj.Y) == Point(20, 20));
+    }
+    EXPECT_FALSE(room_obj.IsMoving());
+    EXPECT_TRUE(passed_middle);
+    EXPECT_EQ(Point(10, 20), Point(room_obj.X, room_obj.Y));
 }
 
 // An object's move runs to the path's end; then the move list and the script's MotionPath are released
@@ -2166,9 +2191,10 @@ TEST_F(LoadedRoom, ObjectDegeneratePathKeepsTheMove)
     }
 }
 
-// D14: a second move during a move starts on the new path and leaves the first move list allocated (OPEN.md "5.1",
-// the leak); the character releases it
-TEST_F(LoadedRoom, ObjectSecondMoveLeavesTheFirstListAllocated)
+// D14: a second move during a move starts on the new path and releases the first, as the character's does: its list
+// is removed and the script's MotionPath of it reads Valid false. A MotionPath that the script made itself
+// (MotionPath.Create) is no object's move and stays as it is.
+TEST_F(LoadedRoom, ObjectSecondMoveReleasesTheFirst)
 {
     BindRoomState(_room);
     ScriptObject obj;
@@ -2178,17 +2204,44 @@ TEST_F(LoadedRoom, ObjectSecondMoveLeavesTheFirstListAllocated)
     const int lists_before = MoveListsInUse();
     const std::vector<Point> first = {{10, 20}, {20, 20}};
     const std::vector<Point> second = {{30, 40}, {40, 40}};
+    ScriptMotionPath *own_path = MotionPath_Create(ScriptStructHelpers::CreateArrayOfPoints({{1, 2}, {3, 4}}).Obj(),
+                                                   1.f, 1.f, kAnimFlow_Once, kAnimDirForward);
+    ASSERT_NE(nullptr, own_path);
+    ASSERT_EQ(lists_before + 1, MoveListsInUse());
+
     move_object(0, &first, 0, 0, 2, true, RunPathParams(kAnimFlow_Once, kAnimDirForward));
     room_obj.UpdateCyclingView(game, 0);
-    const int first_id = room_obj.MoveListID;
+    ScriptMotionPath *first_path = Object_GetMotionPath(&obj);
+    ASSERT_NE(nullptr, first_path);
+    // the script's variable holds the MotionPath beyond the move
+    const int first_handle = ccGetObjectHandleFromAddress(first_path);
+    ccAddObjectReference(first_handle);
+    EXPECT_TRUE(MotionPath_GetValid(first_path));
+    EXPECT_EQ(lists_before + 2, MoveListsInUse());
+
     move_object(0, &second, 0, 0, 2, true, RunPathParams(kAnimFlow_Once, kAnimDirForward));
     EXPECT_TRUE(room_obj.IsMoving());
-    EXPECT_NE(first_id, room_obj.MoveListID);
     EXPECT_EQ(Point(30, 40), Point(room_obj.X, room_obj.Y));
-    EXPECT_NE(nullptr, get_movelist(first_id));
     EXPECT_EQ(lists_before + 2, MoveListsInUse());
+    EXPECT_FALSE(MotionPath_GetValid(first_path));
+    ScriptMotionPath *second_path = Object_GetMotionPath(&obj);
+    ASSERT_NE(nullptr, second_path);
+    EXPECT_NE(first_handle, ccGetObjectHandleFromAddress(second_path));
+    EXPECT_TRUE(MotionPath_GetValid(second_path));
+    EXPECT_EQ(30, MotionPath_GetStageX(second_path, 0));
+    EXPECT_TRUE(MotionPath_GetValid(own_path));
+    EXPECT_EQ(1, MotionPath_GetStageX(own_path, 0));
+
     Object_StopMoving(&obj);
-    remove_movelist(first_id);
+    ccReleaseObjectReference(first_handle);
+    EXPECT_EQ(lists_before + 1, MoveListsInUse());
+    // the script's own list stays after its MotionPath goes (not released here: the test removes it)
+    std::vector<MoveList> &lists = get_movelists();
+    for (size_t i = 0; i < lists.size(); ++i)
+    {
+        if (&lists[i] == own_path->GetMoveList())
+            remove_movelist(static_cast<uint32_t>(i));
+    }
 }
 
 // Object.StopMoving ends a move where the object is, and releases the list
