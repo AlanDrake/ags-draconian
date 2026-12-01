@@ -2129,13 +2129,13 @@ void D3DGraphicsDriver::UpdateTextureRegion(D3DTextureTile *tile, const Bitmap *
         throw Ali3DException("Unable to lock texture");
     }
 
-    bool usingLinearFiltering = _filter->NeedToColorEdgeLines() || (_smoothScaling && !opaque);
+    bool using_linear_filtering = _filter->NeedToColorEdgeLines() || (_smoothScaling && !opaque);
     uint8_t *memPtr = static_cast<uint8_t *>(lockedRegion.pBits);
 
     if (opaque)
         BitmapToVideoMemOpaque(bitmap, tile, memPtr, lockedRegion.Pitch);
     else
-        BitmapToVideoMem(bitmap, tile, memPtr, lockedRegion.Pitch, usingLinearFiltering);
+        BitmapToVideoMem(bitmap, tile, memPtr, lockedRegion.Pitch, using_linear_filtering);
 
     texture->UnlockRect(0);
 }

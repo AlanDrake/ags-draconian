@@ -103,9 +103,9 @@ SpriteFont *SpriteFontRenderer::getFontFor(int fontNum)
 }
 
 
-void SpriteFontRenderer::RenderText(const char *text, int fontNumber, BITMAP *destination, int x, int y, int color)
+void SpriteFontRenderer::RenderText(const char *text, int font_number, BITMAP *destination, int x, int y, int /*color*/)
 {
-    SpriteFont *font = getFontFor(fontNumber);
+    SpriteFont *font = getFontFor(font_number);
     //BITMAP *vScreen = _engine->GetVirtualScreen();
 
     //_engine->SetVirtualScreen(destination);

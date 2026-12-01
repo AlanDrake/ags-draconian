@@ -2590,13 +2590,13 @@ void D3D11GraphicsDriver::UpdateTextureRegion(D3D11TextureTile *tile, const Bitm
         throw Ali3DException("Unable to map texture");
     }
 
-    bool usingLinearFiltering = (_filter && _filter->NeedToColorEdgeLines()) || (_smoothScaling && !opaque);
+    bool using_linear_filtering = (_filter && _filter->NeedToColorEdgeLines()) || (_smoothScaling && !opaque);
     uint8_t *memPtr = static_cast<uint8_t *>(mapped.pData);
 
     if (opaque)
         BitmapToVideoMemOpaque(bitmap, tile, memPtr, mapped.RowPitch);
     else
-        BitmapToVideoMem(bitmap, tile, memPtr, mapped.RowPitch, usingLinearFiltering);
+        BitmapToVideoMem(bitmap, tile, memPtr, mapped.RowPitch, using_linear_filtering);
 
     _context->Unmap(tile->texture.get(), 0);
 }

@@ -143,7 +143,7 @@ public:
     virtual bool SupportsExtendedCharacters(int fontNumber) = 0;
     virtual int GetTextWidth(const char *text, int fontNumber) = 0;
     virtual int GetTextHeight(const char *text, int fontNumber) = 0;
-    virtual void RenderText(const char *text, int fontNumber, BITMAP *destination, int x, int y, int color) = 0;
+    virtual void RenderText(const char *text, int font_number, BITMAP *destination, int x, int y, int color) = 0;
     virtual void AdjustYCoordinateForFont(int *ycoord, int fontNumber) = 0;
     virtual void EnsureTextValidForFont(char *text, int fontNumber) = 0;
 
