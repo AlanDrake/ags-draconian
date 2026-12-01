@@ -100,7 +100,7 @@ no new redesign of the engine is opened before those.
 
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
-| 1 | **The user's decisions that phase 5 waits for** (OPEN.md "For the user to decide"): the five script API defects that 5.9 step 4 found (each a change of `agsdefns.sh` or of a registration); 5.9 step 3 beyond the character; whether 5.10 is closed as it stands (three operations are not shared, by the code's measure) | 5.8 is closed and 5.10's decisions are made; what is left of 5.9 and 5.10 starts from these answers | The user; then Opus 5.5 subagents, Fable 5.2 `high` supervises |
+| 1 | **The user's decisions that phase 5 waits for** (OPEN.md "For the user to decide"): 5.9 step 3 beyond the character; whether 5.10 is closed as it stands (three operations are not shared, by the code's measure). Decided and done on 2026-12-01, not committed: the five script API defects that 5.9 step 4 found (the level floor v399; LOG.md "The script API level floor") | 5.8 is closed and 5.10's decisions are made; what is left of 5.9 and 5.10 starts from these answers | The user; then Opus 5.5 subagents, Fable 5.2 `high` supervises |
 | 2 | **4.5 + 3.6 on what had no comment pass** (770 files, ~280k lines): batch 8 is done; next the untouched files most-churned first, then the D3D/OpenGL drivers (with `emscripten` and `linux`), then the compiler's parser by function groups. Brief `.compare/briefs/brief-45-fileset.md` (agents never run `prepush.py`) | The files have their final paths since 5.3 (`moves-5.3.tsv`), and a comment pass is cheaper before 5.1 and 5.2 step 2 edit them again | Sonnet 5.5, `medium`, parallel subagents; the parser plan Fable 5.1 |
 | 3 | **Upstream, when convenient:** the PR of `ags4-41-fixes` (the user opens it); U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192) | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
 
@@ -447,9 +447,12 @@ Each task is a series of small PRs.
   4. [x] **The drift check of `agsdefns.sh`:** `ScriptApiHeader.*` in `compiler_test` compiles the header in
      every configuration a project can choose and compares its imports with
      `Engine/test/data/script_exports.txt` (every import registered, a `readonly` attribute without a setter,
-     every registered name declared); the 89 names that fail today are in
+     every registered name declared); the names that fail are in
      `Engine/test/data/script_api_drift.txt`, each under its reason, and the list is exact. Five defects of the
-     header and the registrations found, none fixed (OPEN.md; LOG.md "5.9 step 4").
+     header and the registrations found (LOG.md "5.9 step 4"), decided by the user and fixed on 2026-12-01: a
+     project is built at the level v399 or higher and the header has no gate below it, `Dialog`'s property
+     functions are its methods, `Game.UseNativeCoordinates` is gone, `Object.LightLevel` stays readonly (LOG.md
+     "The script API level floor").
   5. **Each struct as 5.1a splits it**, its rows written when its fields have their final names. Done: the
      room's entities and shared parts, `RoomState`, `MoveList`, the overlays' states, the ten plain definitions,
      their states, `GameState` (154 rows), the GUI's records, lists of structs compared element by element
@@ -783,7 +786,8 @@ Wanted, but not before phases 3–7 are done; nothing is kept in the code to mak
   reference conversion output taken from the pre-3.4-2 editor (tag it before deleting).
   *Done when:* the 3.6.3 fixture project opens, builds and runs; the converted sources match the
   reference output; the tool runs in the Linux CI job.
-- [ ] **L.2 Script API compatibility** (with the API level floor, open item 3.4-4; not designed yet). Two
+- [ ] **L.2 Script API compatibility** (a project is built at the level v399 or higher since 2026-12-01, LOG.md
+  "The script API level floor"; this is the way up for an older script; not designed yet). Two
   candidates, alone or together:
   - *Script shims:* AGS script modules on the side. A removed or renamed API gets a drop-in
     with the old name; one whose meaning or range changed (Transparency 0-100, tint ranges) gets a new

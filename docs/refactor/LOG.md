@@ -5128,6 +5128,50 @@ design and review Fable 5.2's.
   Debian 10 builder's GCC 8, which only CI compiles.
 - The snapshots `refs/wip/n1/*` are deleted, but `510-3-tint-reverted` (the tint attempt, kept for reading).
 
+### The script API level floor: the five defects of 5.9 step 4, decided
+
+*2026-12-01, not committed.* The user's answers to the five defects that the drift check found (OPEN.md "For the
+user to decide" held them): "no header below v399", the `Dialog` property functions fixed,
+`Game.UseNativeCoordinates` removed, the other unregistered imports removed, `Object.LightLevel` kept readonly.
+
+- **A project is built at the level v399 or higher.** `agsdefns.sh` has no conditional on a lower level: every
+  `SCRIPT_API_v321` to `v363` gate is resolved as defined, every `SCRIPT_COMPAT_` of those levels as undefined
+  (4,129 lines to 3,773; `.compare/helpers/floor399/resolve_gates.py`). The proof of that step: the old and the
+  new header, preprocessed by a second small evaluator, give the same lines in each of the 5,760 configurations
+  left (9 levels by the compatibility levels at or below each by 7 switches). The level v399 did not compile
+  either: `enum ColorFormat` lost its v400 gate and the `walkarea` and `walkbehind` arrays got one.
+- **The compiler's macros are as before** for a script that tests one: `agscc` defines `SCRIPT_API_` of every
+  level up to the project's, the lower ones included, and `SCRIPT_COMPAT_` from the compatibility level up. Only
+  what `-A` and `-C` take changed: a level below v399 is refused with its own message, and so is a `Game.agf` that
+  names one by `agsbuild`, before any task (`kLowestProjectScriptAPI` and `ScriptAPIFromSourceName` in
+  `data_helpers.h`, which the data file writer's own lookup became). Run by hand: `agscc -A v350` and `agsbuild`
+  on a copy of the tools' sample project with `ScriptCompatLevel` v350.
+- **The Editor:** `ScriptAPIVersion` has no member below `v399`; a project that names one is read as `v399` by 14
+  `DeserializeConvertValue` attributes, without a message (OPEN.md). `Game.SetScriptAPIForOldProject` is deleted
+  with its call: it chose a level for a project older than 3.4.1, which the Editor cannot open.
+- **The engine is not changed.** It registers what a game compiled at a lower level imports (C1, C3): the 30
+  names that only the removed branches declared are in `script_api_drift.txt` under that reason (all in the
+  4.0.0.30 exports). For a project whose compatibility level was v363 or lower the header no longer declares
+  `SetGameSpeed`, `GetGameSpeed`, `PauseGame`, `UnPauseGame`, `IsGamePaused`, `UpdateInventory`,
+  `Button.TextPaddingHorizontal` and `TextPaddingVertical`, `Object.AnimationVolume`, `Character.AnimationVolume`
+  and `Character.IgnoreLighting`; the rest are older argument forms that an API level below v363 selected.
+- **The other four:** `Dialog.GetProperty`, `GetTextProperty`, `SetProperty` and `SetTextProperty` are declared
+  inside `struct Dialog` (they were global functions that linked to nothing); `Game.UseNativeCoordinates` is taken
+  out of the header; `Overlay.CreateGraphical(x, y, slot)` went with the branch for the levels below v360, and no
+  other import of the header is unregistered (the six entity arrays that stay in the list are registered when a
+  game starts, not by `setup_script_exports`). `Object.LightLevel` stays readonly: `Character` and `Overlay`
+  declare theirs readonly beside a `SetLightLevel` method, as `Object` does, and only `Region`, which has no such
+  method, has a writable one; `Object::set_LightLevel` stays registered (4.0.0.30 exports) and listed.
+- **The drift list** went from 89 names to 94: 15 levels that did not compile, 6 unregistered imports and the 4
+  `Dialog` names out, the 30 names above in. `ScriptApiHeader.*` compiles the header in 24 configurations (the 9
+  levels, the highest with the lowest compatibility level, two without the compiler's extensions, each with the
+  switches on and off); the synthetic ones that left one old level's macro undefined are gone with the branches
+  they reached.
+- **Not done:** the autocompletion of a user's script still shows a block under `#ifndef SCRIPT_API_v350` or
+  `#ifdef SCRIPT_COMPAT_v350`, which is never compiled (`ScintillaWrapper.ShouldShowThis` skips a level name it
+  does not know); upstream's markers in the header (`#ifdef SCRIPT_API_v400 fixme!!!`, the `#endif` comments that
+  name another level) are as they were.
+
 ### Open items from finished tasks
 
 The open items are kept in [OPEN.md](OPEN.md) since 2026-11-23, the one list of them. The items that this section held

@@ -79,8 +79,11 @@ Entry points, in reading order:
   game option for a project at the level "Highest" and cannot build one that calls `Joystick.Rumble`, OPEN.md).
 - Windows 7+ only; PSP is gone (`eOS_PSP` and the `"psp"` config name stay). Game data from 3.99 on, rooms
   from 4.0 on (`kGameVersion_LowSupported`, `kRoomVersion_LowSupport`; the `v363_objects` block and LZW
-  backgrounds stay, 4.0 rooms use them); the editor opens 4.0+ projects only. The script API is still at
-  upstream's minimum.
+  backgrounds stay, 4.0 rooms use them); the editor opens 4.0+ projects only. **A project is
+  built at the script API level v399 or higher** (`kLowestProjectScriptAPI`, `data_helpers.h`): `agsdefns.sh` has no
+  gate on a lower level (upstream's has; a ported declaration loses such a gate), the Editor reads a lower level
+  as v399, `agscc` and `agsbuild` refuse one. The engine still registers what a game compiled at a lower level
+  imports (C1, C3; `script_api_drift.txt` lists those names).
 - CMake and the hand-written Windows solutions are the build systems (no Makefiles but `Plugins/agslua`'s and
   `Plugins/agspalrender`'s).
 - The engine's layout and names are the fork's own: upstream's paths map to the fork's through
