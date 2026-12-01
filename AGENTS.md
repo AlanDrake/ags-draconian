@@ -69,10 +69,14 @@ Entry points, in reading order:
 - Games build through the C++ tools (`agsbuild` → `agf2dta`, `agscc`, `crmbuild`, `po2tra`, `agspak`; `--json`
   for diagnostics; `ci/corpus/run.py` runs a private game through every room), and so does the Editor:
   `docs/context/repository.md`'s `DataFileWriter.cs` steps do not apply, a project property the engine needs
-  goes to `Tools/data/agfreader.cpp` and `data_file_writer.cpp` only. `Script/compare_builds.py` proves byte
+  goes to `Tools/data/agfreader.cpp` and `data_file_writer.cpp` only. A record of the game file writes itself
+  (`WriteToFile` beside `ReadFromFile` in `Common/game`: characters, inventory items, cursors, views, audio clips and
+  their types) and the tools convert their project struct to it (`MakeViewDef`); the header, the GUIs and the
+  extension blocks stay written by hand in `data_file_writer.cpp` (PLAN.md L.5: the tools cannot link a `GameDef`). `Script/compare_builds.py` proves byte
   parity between the Editor's build and `agsbuild`, and with the reference editor of the tag `pre-6.7d`
   (`--editor <reference> --api-header pre-6.7d`, since an editor compiles with its own `agsdefns.sh`;
-  `--tools-editor` cannot be compared with it).
+  `--tools-editor` cannot be compared with it; since the script API level `v400_34` that run differs in one
+  game option for a project at the level "Highest" and cannot build one that calls `Joystick.Rumble`, OPEN.md).
 - Windows 7+ only; PSP is gone (`eOS_PSP` and the `"psp"` config name stay). Game data from 3.99 on, rooms
   from 4.0 on (`kGameVersion_LowSupported`, `kRoomVersion_LowSupport`; the `v363_objects` block and LZW
   backgrounds stay, 4.0 rooms use them); the editor opens 4.0+ projects only. The script API is still at
@@ -100,7 +104,10 @@ source file: a global is declared once, in its module's header. **A new script A
 the domain file under `Engine/game/` (declared in its header); one table row in
 `Engine/game/script_api/<type>_api.cpp` (`ScMethod<&Type_Name>("Type::Name^2")` or `ScStatic<...>`; the wrapper
 is generated from the signature by `Engine/script/script_binder.h`, a tag in the row where the script's
-contract differs). **A property that only returns or assigns a data member of the script object, or tests or
+contract differs); its declaration in `agsdefns.sh` with it: `ScriptApiHeader.*` (`compiler_test`) compares the
+header's imports with `Engine/test/data/script_exports.txt`, and a name registered and not declared, or declared and
+not registered, fails unless `Engine/test/data/script_api_drift.txt` lists it under its reason (the list is exact:
+a name that is fixed is taken out of it). **A property that only returns or assigns a data member of the script object, or tests or
 sets one bit, has no function:** its row binds the member
 (`ScMethod<&FieldGetter<Character, &Character::Z>>("Character::get_Z")`, `FieldSetter`, `FlagGetter`,
 `FlagSetter`; a check, a clamp or a call after the write needs a function). `Script/bind_fields.py` converts

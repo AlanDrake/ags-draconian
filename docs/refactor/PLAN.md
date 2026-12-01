@@ -90,7 +90,7 @@ C2 is the fork's own save format (D8). The saves of upstream's engines, of any v
 Kept current as tasks land. Model and effort are recommendations for an AI session. The open items of finished
 tasks are in [OPEN.md](OPEN.md). Done (dates, measurements and bugs found on the way: [LOG.md](LOG.md)): phases
 0–2, 3.1, 3.2 (with 3.2c), 3.3, 3.4-1 to 3.4-4, 3.5, 3.7, 4.1, 5.1 steps 1 to 3, 5.1a, 5.2, 5.3,
-5.8 step 1, 5.9 steps 1 to 3 (step 3: the character), 5.11, 5.12, 5.13, 5.14, 5.15, 5.16, 2.10a, 2.10b item 2, 6.7a, 6.7d, 6.9, 7.1 (but 7.1n), F.1 (gamepad vibration, a feature; not pushed). The fork does not
+5.8, 5.9 steps 1 to 4 (step 3: the character), 5.11, 5.12, 5.13, 5.14, 5.15, 5.16, 2.10a, 2.10b item 2, 6.7a, 6.7d, 6.9, 7.1 (but 7.1n), F.1 (gamepad vibration, a feature; not pushed); in part: 5.10 steps 1 to 5 (the pins, the interaction dispatch, the user's decisions D1 to D21, the shared animation tick and blocking rectangle, the scale as a float factor). Not pushed either: the commits of 2026-12-01 (5.9 step 4, 5.8 step 2, 5.10; LOG.md "The commits of 2026-12-01"). The fork does not
 wait for upstream review: a fork-only move that would conflict with an open offer is preceded by a tag of the
 pre-move tree for `port.py`. The redesign of the engine is closed, and everything up to 5.14 is pushed (LOG.md
 "The push of 5.1a step 5 and 5.13"; macOS has built nothing since 5.11, OPEN.md); 5.15 (the script VM
@@ -100,7 +100,7 @@ no new redesign of the engine is opened before those.
 
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
-| 1 | **Steps of phase 5 for subagents, in any order:** 5.9 step 4 (the drift check of `agsdefns.sh`); 5.10 (tests that pin each type first, each difference removed is a behaviour commit the user decides); 5.8 step 2. 5.9 step 3 is done for the character and not pushed; whether it goes on to the other types is the user's decision (OPEN.md) | Each is specified in its section and independent of 5.11 and 5.12 | Sonnet 5.5 or Opus 5.5 subagents, built once per batch; Fable 5.2 `high` supervises |
+| 1 | **The user's decisions that phase 5 waits for** (OPEN.md "For the user to decide"): the five script API defects that 5.9 step 4 found (each a change of `agsdefns.sh` or of a registration); 5.9 step 3 beyond the character; whether 5.10 is closed as it stands (three operations are not shared, by the code's measure) | 5.8 is closed and 5.10's decisions are made; what is left of 5.9 and 5.10 starts from these answers | The user; then Opus 5.5 subagents, Fable 5.2 `high` supervises |
 | 2 | **4.5 + 3.6 on what had no comment pass** (770 files, ~280k lines): batch 8 is done; next the untouched files most-churned first, then the D3D/OpenGL drivers (with `emscripten` and `linux`), then the compiler's parser by function groups. Brief `.compare/briefs/brief-45-fileset.md` (agents never run `prepush.py`) | The files have their final paths since 5.3 (`moves-5.3.tsv`), and a comment pass is cheaper before 5.1 and 5.2 step 2 edit them again | Sonnet 5.5, `medium`, parallel subagents; the parser plan Fable 5.1 |
 | 3 | **Upstream, when convenient:** the PR of `ags4-41-fixes` (the user opens it); U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192) | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
 
@@ -401,21 +401,25 @@ Each task is a series of small PRs.
 - [ ] **5.7 C leftovers.** Fixed `char[N]` buffers (123) and `sprintf`/`strcpy`/`strcat` (63) → `String`;
   `new[]`/`delete[]` (76) and `malloc`/`free` (51) → containers or smart pointers, except at
   commented C API boundaries (plugin API, SDL, OpenAL).
-- [ ] **5.8 Each format described once, in its layer** (RUNTIME-SPLIT.md 4). A component describes itself in
+- [x] **5.8 Each format described once, in its layer** (RUNTIME-SPLIT.md 4). A component describes itself in
   the formats that live with it: the game file through the record's own methods, and the save format through its
   field rows (5.9, 5.12). No step here adds a file (a file costs about 2.4 s to compile, 2.10).
   1. [x] Common's save code gathered into the engine's save directory (LOG.md "5.8 step 1"); the file
      `savegame_components.cpp` it went to is gone since 5.12 step 5, and no `Savegame` method is left in
      `Common/`: the GUI's went when the "GUI" block became records (5.1a step 5 part 2).
-  2. **The game file's missing writers into Common**, beside their readers, as methods on the records (as
-     characters, inventory items and cursors have them): views first, then the header, written by hand in the
-     tools today. `Tools/data/data_file_writer.cpp` becomes the conversion from the project structs to a
-     `GameDef`. Proved by `compare_builds.py`; a new read-then-write test in Common guards C1 without the
-     engine. After 5.1 step 3; the GUI part after 5.1a step 5.
+  2. [x] **The game file's writers in Common, for the records the tools can link:** characters, inventory items,
+     cursors, views, audio clip types and audio clips write themselves (`WriteToFile` beside each reader; the
+     tools convert their project struct and call it; every `game28.dta` of eight projects byte for byte as
+     before; `GameCompatRecord.*` and `GameCompat.RecordsAreWrittenAsTheyWereRead` guard C1 without the engine;
+     LOG.md "5.8 step 2"). **The header, the GUIs and the extension blocks stay written by hand in
+     `Tools/data/data_file_writer.cpp`** (the user, 2026-12-01): their writers would be methods of `GameDef` and
+     of the GUI classes, and the tools cannot link a `GameDef`, which holds the GUI classes by value; the
+     tools' round-trip tests and the build parity guard the two sides. The way to the rest is L.5.
   3. Optional: layout rows for the game file (RUNTIME-SPLIT.md 6), when a record's code is touched anyway.
 
-  *Done when:* no `Savegame` method is left in `Common/` (met); `data_file_writer.cpp` writes no stream; build parity holds; the engine's and Common's file counts are not
-  higher than before.
+  *Done when:* no `Savegame` method is left in `Common/`; every record of the game file that the tools can link
+  has its writer beside its reader; build parity holds; the engine's and Common's file counts are not higher
+  than before. (Until 2026-12-01 it asked that `data_file_writer.cpp` write no stream: L.5.)
 - [ ] **5.9 Field tables** (RUNTIME-SPLIT.md 6). One row per data member of a struct, in its source file
   (`Field<&CharacterDef::Baseline>("Baseline")`, `Common/util/field_table.h`), in the style of `xml_fields.h` and
   `script_binder.h`. From the rows: comparison and dump of two objects (tests, the check of a restore, later an
@@ -440,9 +444,12 @@ Each task is a series of small PRs.
      types wait for the user** (OPEN.md): the tool as it is would convert 6 more functions (`AudioClip`) of
      855, since their properties resolve a handle, call an accessor or read a context; that needs other
      templates, not more runs.
-  4. **The drift check of `agsdefns.sh`:** the imports the compiler reads from it against
+  4. [x] **The drift check of `agsdefns.sh`:** `ScriptApiHeader.*` in `compiler_test` compiles the header in
+     every configuration a project can choose and compares its imports with
      `Engine/test/data/script_exports.txt` (every import registered, a `readonly` attribute without a setter,
-     a registered name that no import declares listed with its reason).
+     every registered name declared); the 89 names that fail today are in
+     `Engine/test/data/script_api_drift.txt`, each under its reason, and the list is exact. Five defects of the
+     header and the registrations found, none fixed (OPEN.md; LOG.md "5.9 step 4").
   5. **Each struct as 5.1a splits it**, its rows written when its fields have their final names. Done: the
      room's entities and shared parts, `RoomState`, `MoveList`, the overlays' states, the ten plain definitions,
      their states, `GameState` (154 rows), the GUI's records, lists of structs compared element by element
@@ -463,6 +470,48 @@ Each task is a series of small PRs.
   "none" values, default anchors, which setters mark the object changed), so each part starts with tests that
   pin today's behaviour per type (ground rule 3), and each difference removed is a behaviour commit the user
   decides. The script functions stay per type (C3) and call the shared code.
+  1. [x] **Today's behaviour pinned per type** (74 tests: `GameInteractions.*`, `GameAnimations.*`,
+     `ObjectAnimation.*`, `OverlayAnimation.*` and new ones in `LoadedRoom.*` and `OverlayLayout.*`; a script
+     fixture whose functions record that they ran, `RecordingScripts`), from an inventory of the five operations
+     read in the code (LOG.md "5.10 step 1"). Not pinned: every `quit`, the cursor's animation, frame sounds,
+     what needs the pathfinder or the masks.
+  2. [x] **The `Run...Interaction` dispatch once** (`RememberUsedInventory`, `RunModeInteraction`,
+     `IsInteractionAvailableFor` in `game/event.cpp`; the four callers 116 lines before, 17 and 61 shared after);
+     `RunRegionInteraction` is no cursor dispatch and stays, the global `IsInteractionAvailable(x, y, mode)` keeps
+     its copy (not pinned: it needs masks).
+  3. [x] **The differences between the types, decided by the user (2026-12-01)**, each a behaviour change with its
+     pinned test (the numbers are the tests' `D<n>`; LOG.md "5.10 step 2"):
+
+     | # | The difference that was | Now, for every type |
+     |---|---|---|
+     | D1 | after `OnceAndReset` a button and an overlay stayed on the last frame | the frame where the animation stopped is shown: the loop's first one (the getters after the end, and the button's lost mouse-over and pushed graphics, are as they were) |
+     | D2 | an object, a button and an overlay ran a frame's sound and event at every step | only when the step changed the frame number, as a character (a step into the next loop on the same number runs nothing) |
+     | D6 | a disabled character with a bad loop quit; a character without a view quit | a refused `Character.Animate` warns and changes nothing, as an object's (a button's and an overlay's view is an argument: an invalid one quits as before) |
+     | D7 | `Object.AudioSpeed` kept a negative value | clamped to 0 |
+     | D9 | the animation wait was 16 bits on objects and buttons | an `int` |
+     | D12 | `Object.MovePath(eBackwards)` put the object on the path's first point | on its last, where the move starts |
+     | D13 | a request that goes nowhere (a null array, a path of one point or of two equal ones, a destination where it stands) left an object's move going | it stops the move in progress, as a character's |
+     | D14 | a second `Object.Move` left the first move list allocated and `Object.MotionPath` on it | the move in progress is released when the new one starts |
+     | D15 | `Object.SetLightLevel` was not clamped | clamped to ±255 |
+     | D19 | `Button.GraphicFlip` kept the low bits of any number | validated, as `Overlay.Flip` |
+     | D20, D21 | an object's blocking rectangle was one row shorter by default and for an odd height, and -4 wide before its first scaling | the character's rows (Y-2..Y+3 by default, the set height exactly); the sprite's width as the fallback |
+
+     Kept as they are: D16 (the overlay's zeroed tint values), D17 for overlays and GUIs (any scale factor,
+     negatives too). By type, no decision: D3, D4, D5, D10, D22, D23. Not seen by a script or a player: D8, D11,
+     D18.
+  4. [x] **One implementation where the decisions allow it:** the view animation's tick of objects, buttons and
+     overlays (`StepViewAnim` beside `CycleViewAnim`; the character keeps its own: speech, idle and its wait at the
+     end sit inside it) and the blocking rectangle (`BlockingRectAt`, `walkable_area.cpp`;
+     `Character::get_blocking_top` and `get_blocking_bottom` are gone).
+  5. [x] **D17, the scale of characters and objects as a float factor** (the user, 2026-12-01: "all scales in
+     float, 1.0 is 100%"; LOG.md "5.10 step 3"): `GraphicState::Scale` and the character's `OffsetScale` (were
+     `Zoom`, `OffsetZoom`, a percent). **The base only:** every consumer keeps its integer arithmetic on the
+     nearest whole percent (`ScalePercent`, `ScaleFromPercent`, `entity_state.h`), the area scaling and the
+     script's `Scaling` stay whole percents, a manual scale stays 1 to 32767 percent, so nothing a player or a
+     script sees changed. Save revision 5; revision 4 is refused. What uses the fraction is F.2.
+  6. **Left, by the code's measure:** the tint family (one implementation was longer than the copies), the two
+     move starts (too different), the animation's start (no line saved). "5.10 defect 3":
+     `IsInteractionAvailable` writes `game.usedinv` although nothing runs (one line in `RememberUsedInventory`).
   *Done when:* each operation above has one implementation; the pinned tests pass or their change is recorded.
 - [x] **5.11 Restore into a second `Game`; a new game from `GameDef`** (RUNTIME-SPLIT.md 8): `GameState()` and
   `StartGameValues` are a new game's starting state (LOG.md "5.11 step 1, first batch" and "second batch"); a
@@ -704,6 +753,14 @@ New behaviour of the fork, asked for by the user; not part of the refactor and n
   kept per joystick and given to the motors while the game has the focus and no cutscene is skipped; a keep-alive
   every 100 ms sustains it on pads that hold a strength only for a moment; a DualShock 4 or DualSense on Bluetooth
   is switched to the report mode that can rumble when a script first asks. Tried by the user in a game.
+- [ ] **F.2 Positions and scale with a fraction** (the user, 2026-12-01; planned, not designed). The scale of
+  characters and objects is a float factor since 5.10 step 3, used as a whole percent everywhere. What is wanted,
+  for a walk that moves and scales smoothly: the positions of characters and objects as floats inside the engine
+  (the script's `x`, `y` stay `int`, C3), a switch per entity for rounding to whole pixels, the area scaling on
+  the exact line between an area's two edges, and what a scale of 0 or below means (a manual scale is clamped to
+  1 to 32767 percent today). Facts for the design: `.compare/n1/zoom-float-inventory.md` (the consumers of the
+  scale, what each would do with a fraction, the hardware renderers' integer ratio, the `int16` scaled size) and
+  OPEN.md "Sprite placement".
 
 ---
 
@@ -747,6 +804,21 @@ Wanted, but not before phases 3–7 are done; nothing is kept in the code to mak
   and the baseline cannot differ; a baseline kept between saves (it depends only on the definition, the
   configuration and the translation in use); the cost on a game with many more views and GUIs than the one
   measured. The timer and the runner are local (`.compare/helpers/512/apply_timer.py`, `time_save.py`).
+- [ ] **L.5 A `GameDef` that is data only, and with it one writer of the game file** (the user, 2026-12-01: noted
+  for the future; not designed). `GameDef` holds the GUI classes by value (`Guis`, `GuiButtons` and the five other
+  control lists), the one place where a definition's list holds the live class: so a tool cannot make a
+  `GameDef` without the GUI classes' drawing code, fonts and bitmaps (`tools_test` links about 20 more Common
+  sources and `common_stubs.cpp` to read back what the tools wrote), and the header, the GUIs and the
+  extension blocks, about 950 of `Tools/data/data_file_writer.cpp`'s 1,590 lines, are written by hand
+  beside readers that live in Common (5.8 step 2). The way: `GameDef` holds the GUI's definition records (plain
+  data since 5.1a step 5) and the engine builds the live GUI classes from them, as it does for every other
+  entity; then `WriteGameData` mirrors `ReadGameData` in `main_game_file.cpp`, `GameDef::WriteToFile` writes the
+  header, and the tools convert the project structs to a `GameDef`. Not sized: the form that leaves the GUI
+  classes and their drawing in Common, built from the records (5.1a step 5 priced the larger one, the classes
+  moved into the engine, at about 25 types and 600 to 1,000 lines, and the user stopped there). **When it pays:**
+  with 6.7c, when the editor's native bridge, which draws GUI previews from these classes, is replaced; or when
+  the GUI's or the extension blocks' format changes often. A separate header record that `GameDef` derives from
+  (considered and not taken) would be made pointless by this.
 
 ---
 

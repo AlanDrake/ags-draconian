@@ -4867,6 +4867,267 @@ implementation an Opus 5.5 subagent's from a brief.
   (the Debian build), never compiled; macOS, Linux and Android with a pad; a DualSense; the auto-test game.
 - **Left open** (OPEN.md): `remove_joystick` never closes the SDL device; what no test covers.
 
+### 5.9 step 4: the drift check of `agsdefns.sh`
+
+*Definition:* PLAN.md 5.9 step 4: the imports the compiler reads from `agsdefns.sh` against the names the engine
+registers (`Engine/test/data/script_exports.txt`): every import registered, a `readonly` attribute without a
+setter, a registered name that no import declares listed with its reason.
+
+**Status (2026-12-01): done**, `6244253e2` (not pushed; built while the user was away). The design and the
+review are Fable 5.2's, the test a Sonnet 5.5 subagent's from a brief (`.compare/briefs/brief-n1-59s4-drift.md`).
+
+- **Built:** `Compiler/test/script_api_header_test.cpp`, 13 tests `ScriptApiHeader.*` in `compiler_test` (and
+  `Compiler.Lib.Test`); the three files' paths reach it as compile definitions. The header is compiled in 62
+  configurations: the 23 script API levels each with its own compatibility level and the highest with the lowest,
+  each with the switches (`STRICT`, `STRICT_STRINGS`, `STRICT_AUDIO`, `NEW_DIALOGOPTS_API`, `NEW_KEYINPUT_API`) all
+  defined and all undefined, and seven made-up ones that reach the `#else` and `#ifndef` branches which only the
+  levels that do not compile would reach. The import names are the compiler's own: a compile option,
+  `SCOPT_KEEPUNUSEDIMPORTS` (off by default; `Common/script/cc_common.h`, one test in `cs_parser.cpp`), keeps the
+  names that `Parse_BlankOutUnusedImports` empties. The checks are functions over sets of names, each with a test on
+  made-up names; `TestedMacrosAreTheOnesTheConfigurationsSet` fails when the header tests a macro no configuration
+  sets (246 conditionals test 24 macros; each of the 255 sides that hold code is compiled in some configuration).
+- **Numbers:** 1,600 import names in the union, 1,648 registered names, 347 `readonly` attributes; the whole of
+  `compiler_test` 612 tests (599 before), `ScriptApiHeader.*` 1.0 s in one process, 6.5 s under `ctest`.
+- **The list, `Engine/test/data/script_api_drift.txt`** (exact: a name that stops failing must be taken out; every
+  name under a reason with its evidence): 15 levels at which the header does not compile, 12 names declared and
+  not registered, 1 `readonly` attribute with a setter, 61 names registered and not declared (old forms that the
+  4.0.0.30 release exports and a later header dropped, names registered without `^N`, the compiler's own
+  `__Builtin_DynamicArray` imports).
+- **Found, not fixed** (each a script API change, OPEN.md): the header does not compile at the levels v321 to
+  v399 (`agscc -A v321 -C v321` confirms it; a type used below the level that declares it); `Dialog`'s four
+  property functions are declared after the struct's closing brace (also upstream); `Game.UseNativeCoordinates` is
+  declared and not registered (also upstream); `Overlay.CreateGraphical` with three arguments below v360;
+  `Object::set_LightLevel` registered for a `readonly` attribute.
+- `Script/prepush.py` needed no row: a change of `agsdefns.sh`, of `script_exports.txt` or of the list selects
+  `build` (whose `ctest` runs `compiler_test`) and `msbuild` under `--auto`.
+
+### 5.8 step 2: the game file's writers into Common, views and audio
+
+*Definition:* PLAN.md 5.8 step 2: the game file's missing writers into Common beside their readers, as methods on
+the records; `Tools/data/data_file_writer.cpp` becomes the conversion from the project structs to a `GameDef`.
+
+**The user's decision (2026-12-01): the step ends here.** The header, the GUIs and the extension blocks stay written by hand in the tools; a `GameDef` that is data only, which would let the tools link it and give the whole file one writer, is noted as PLAN.md L.5.
+
+**Status (2026-12-01): done for views, audio clip types and audio clips**, `254ee4a1c` (not pushed). An Opus 5.5 subagent from a brief (`.compare/briefs/brief-n1-58s2-writers.md`), reviewed by Fable 5.2.
+
+- **Built:** `ViewFrameDef`, `ViewLoopDef`, `ViewDef`, `AudioClipTypeDef` and `AudioClipDef::WriteToFile`, each
+  `const` and directly after its reader, in its order and with its comments on padding and reserved slots;
+  `MouseCursorDef::WriteToFile` is `const`. In the tools `WriteView`, `WriteAudioType` and `WriteAudioClip` are
+  gone: `MakeViewDef`, `MakeAudioClipTypeDef` and `MakeAudioClipDef` return the record, `CompiledData::Views`
+  holds one `ViewDef` per view ID (an empty one where no view has the ID), and the frame event names
+  (`v400_viewevents`) are written from the same records. `data_file_writer.cpp` 1,593 lines before, 1,590 after.
+  `view_def.cpp`, `audio_clip_def.cpp` and `audio_clip_type_def.cpp` moved from `tools_test`'s own list into
+  `libtools` and into the two MSBuild projects that compile the writer (`agf2dta`, `crmbuild`). No file added.
+- **Proof:** every `game28.dta` that `agf2dta` writes is byte for byte what the tool built before the first edit
+  wrote, for eight projects: the tools' test `Game.agf`, the auto-test game, a private AGS 4 game, a private 8-bit
+  game and four edge-case copies (short palette, 8-bit sprites in a hi-color game, no script module).
+- **Tests:** seven `GameCompatRecord.*` from the field rows (every field altered, written, read back, compared
+  with `DiffFields`; each names the fields the file part lacks), for the three records that already had a
+  writer too; `GameCompat.RecordsAreWrittenAsTheyWereRead` walks the main data of the two released game files in
+  `Common/test/data/compat` in `ReadGameData`'s order and expects each record's writer to give the bytes between
+  the stream positions around its reader (inventory items, cursors, views, audio types; the characters by
+  read-write-read-write, since those files hold the legacy inventory array). A reserved slot written as 1 made it
+  fail on every view and audio type. The round-trip tests of `tools_test` keep their assertions.
+- **Where it stopped:** the header's writer is `GameDef::ReadFromFile`'s twin, and the tools do not link a
+  `GameDef`: `libtools` has no `game_def.cpp`, and `GameDef` holds the GUI classes by value. A probe (reverted)
+  with `game_def.cpp` in `libtools` linked with MSVC Release but for `GetMainGameFileErrorText`; the GUI classes'
+  virtual functions would bring `Common/gui`, fonts and bitmaps into every tool where the optimiser does not drop
+  them (Debug and GCC not built). The comment above `WriteGui` in `data_file_writer.cpp` records the same wall.
+- **Found:** since F.1 the parity run against the `pre-6.7d` reference editor cannot pass for a project at the
+  script API level "Highest" (`OPT_BASESCRIPTAPI` 4000034 against 4000033: the only difference of the auto-test
+  game and of the private 8-bit game, in all ten variants) nor build a project that calls `Joystick.Rumble`; the
+  tool built before the first edit gives the same result for all 20 variants (OPEN.md).
+
+### 5.10 step 1: the inventory, the pins and the interaction dispatch
+
+*Definition:* PLAN.md 5.10: one implementation each of the logic that the entity types repeat; each part starts
+with tests that pin today's behaviour per type, and each difference removed is a behaviour commit the user
+decides.
+
+**Status (2026-12-01): the behaviour pinned and the interaction dispatch shared**, `3de35a7b2` (the tests) and `2107a6644` (the
+dispatch), not pushed; the other parts waited for the user's decisions (step 2). Two Opus 5.5 subagents: a read-only inventory (`.compare/n1/510-inventory.md`, 540 lines, every statement
+with `file:line`), then the tests and the code in a worktree, from briefs
+(`.compare/briefs/brief-n1-510-inventory.md`, `brief-n1-510-pins.md`); design and review Fable 5.2's.
+
+- **The inventory:** per operation a table of behaviour points by type, 23 numbered differences, the shared form
+  with the lines it would replace, and what a test needs. Where RUNTIME-SPLIT.md 7 was wrong it is corrected: "not
+  moving" is 0 for both types; the object's blocking rectangle is centred too and one row shorter; there is no
+  `Character_SetBaseline`; `RunRegionInteraction` is no cursor dispatch; the setters' range checks are not all
+  the same.
+- **The pins, 74 tests** (`engine_full_test` 362 before, 436 after): `GameInteractions.*` (what a cursor mode runs
+  on a character, an object, a hotspot and an inventory item, in the check-only mode and in real runs, in what
+  order, `unhandled_event` with its arguments, a handler that changes the room), `GameAnimations.*`,
+  `ObjectAnimation.*`, `OverlayAnimation.*` (start, wait, step, the ends of `Once`, `OnceAndReset` and `Repeat`,
+  a one-frame loop's events), the tint, light, scale and flip rules per type, both blocking rectangles row by
+  row, path moves forward and backward, degenerate paths, a second move, the end of a move. Fixtures in
+  `Engine/test/test_game.h`: `RecordingScripts` (a global and a room script assembled by hand, whose exported
+  functions record their name through an import; `save_fuzz` links the file without the compiler),
+  `MakeAnimationView`, `MoveListsInUse`. `move_object` is declared in `object.h`; no other engine code changed
+  for the pins.
+- **The dispatch:** `RememberUsedInventory`, `RunModeInteraction` and `IsInteractionAvailableFor`
+  (`Engine/game/event.cpp`, beside `AssertCursorValidForEvent`); the four callers keep their entity check, their
+  `ObjectEvent` and, for the hotspot, the walk between the two calls: 116 lines before, 17 and 61 shared after. No
+  expectation of the pins was edited for it.
+- **Written and reverted:** the tint family of characters and objects as one implementation was longer than the
+  copies (+95, −77 code lines: a getter is one line already, storing a tint needs a struct for its arguments);
+  kept for reading as `refs/wip/n1/510-3-tint-reverted`.
+- **The inventory against the code, found by the tests:** `Button.GraphicFlip` keeps the two low bits of any
+  number (7 and -1 read back as both, 4 as none); a script cannot pass an empty path (`ResolveArrayOfPoints`
+  refuses an empty array), the case that exists is a null one.
+- **Found, not fixed** (OPEN.md): the defects of the inventory's list and two the tests met
+  (`CharacterState::FullStepX` starts at 0 where "none" is `INVALID_X`; `move_character_impl` reads an empty path's
+  ends before it tests for one).
+
+**The three steps together (2026-12-01):**
+
+- **Verified** on the three steps in one tree (2026-12-01): `prepush.py --auto --quick`, then the stages it leaves
+  out (`--auto --skip` of the ones that had passed): `format`, `helpers`, `layers`, `buildlists`, `tidy`, `build`
+  (`ctest` 1,598), `headers`, `libcxx` (349 headers), `emscripten`, `linux` (GCC in WSL, `ctest` 1,595), `msbuild`
+  (5 solutions: `Compiler.Lib.Test` 612, `Common.Lib.Test` 226, `Engine.App.Test` 52, `Engine.Full.Test` 436,
+  `Tools.Test` 268; the Editor's NUnit tests).
+- **The first run failed on the commit before these steps** (`ed63b74cf`, the spelling "color"): two files left
+  unformatted (`Common/game/main_game_file.cpp`, `Engine/game/render/drawing_surface.cpp`) and seven `tidy`
+  findings on lines it touched (the parameter `fontNumber` of four `RenderText` declarations and definitions,
+  renamed on those lines only, with the line of `Engine/test/data/plugin_api.txt`; the local
+  `usingLinearFiltering` of the two Direct3D drivers; an unused `color` parameter in two functions of
+  `AGSSpriteFont`). Fixed in two commits of their own, `cf33a1590` (`[format]`) and `b90939477` (`[rename]`), and in the steps'
+  commits the steps' own eight findings (`emplace_back` in two test
+  files, `NOLINTNEXTLINE(bugprone-exception-escape)` on three structs of the new compiler test).
+- **Not verified:** the parity with the `pre-6.7d` reference editor (it cannot pass since F.1, above; the proof of
+  5.8 step 2 is the unchanged bytes of eight projects); the auto-test game and the corpus run (no engine code but
+  the interaction dispatch changed, which the ten `GameInteractions` tests cover; no game was run); `sanitizers`,
+  `fuzz`; macOS, iOS, Android, FreeBSD and the Debian 10 builder's GCC 8, which only CI compiles.
+
+### 5.10 step 2: the user's decisions, the animation tick and the blocking rectangle
+
+*Definition:* PLAN.md 5.10: each difference between the entity types that is removed is a behaviour commit the
+user decides; then one implementation of what the types do alike.
+
+**Status (2026-12-01): done**, five commits, not pushed: `8a106913d` (D15, D7, D19, D9), `56e8f4a54` (D12, D14), `94704f6e6` (D6, D1,
+D2 and the shared tick), `b127b2051` (D20, D21 and the shared rectangle), `fd0a27634` (D13); thirteen snapshots, one per step,
+each built and tested, were grouped into them. The user decided D1, D2, D6,
+D7, D9, D12 to D15, D19, D20 and D21 on the table of step 1 (PLAN.md 5.10 has the outcome); an Opus 5.5 subagent
+made the changes from a brief (`.compare/briefs/brief-n1-510-decisions.md`, with D1, D13, D20 and D21 sent to it
+as they were decided), Fable 5.2 reviewed.
+
+- **Eleven behaviour changes**, each with the pin of step 1 turned to the new rule (renamed where its name said
+  the old one) and a case added where the rule has an edge: `Object.SetLightLevel` clamps (D15);
+  `Object.AudioSpeed` clamps below 0 (D7); `Button.GraphicFlip` goes through `ValidateFlip` (D19); the animation
+  wait is an `int` on objects and buttons (D9: the save schema did not change, a row's integer is stored the
+  same whatever its width); a backward path move of an object starts on the path's last point (D12); a move of
+  an object that starts releases the one in progress, `RoomObject::OnStopMoving` (D14: its list is removed, its
+  script `MotionPath` reads `Valid` false; a path made with `MotionPath.Create` is untouched; a list has one user,
+  read in `move_object`, `move_character_impl`, `MotionPath_Create` and the two `...GetMotionPath`); a disabled
+  character's and a character without a view's `Animate` warns and changes nothing (D6: the view is tested after
+  the idle view is unlocked, which can give the normal view back); a button and an animated overlay show the
+  frame where their animation stopped (D1); an object, a button and an overlay run a frame's sound and event only
+  when the step changed the frame number, the character's condition (D2: it compares the number only, so a step
+  into the next loop on the same number runs nothing; pinned for all four); an object's blocking rectangle has
+  the character's rows, and its sprite's width before the object is first scaled (D20, D21: `get_width()`, also
+  for the centre, so such an object's rectangle is under its sprite and no longer centred on X); a move request
+  of an object that goes nowhere stops its move in progress (D13: a null or unresolvable array, a path of fewer
+  than two points or of two equal ones, a destination where it stands; no route found is as before).
+- **Two shared implementations**, no expectation changed for either: `StepViewAnim` and `ViewAnimStep`
+  (`object.cpp`, beside `CycleViewAnim`) for the ticks of the object, the button and the overlay (41 code lines
+  before, 37 after; the button's next wait is now set before its frame event runs, as the object's was); the
+  character keeps its tick (its speech and lip-sync branches sit between the wait and the step, its wait takes
+  the idle delay and is set at the end too). `BlockingRectAt` (`walkable_area.cpp`) for both rectangles (+17, -54
+  code lines); `Character::get_blocking_top` and `get_blocking_bottom` are gone.
+- **Numbers:** `engine_full_test` 437 tests before, 446 after; `script_exports.txt` and `save_schema.txt`
+  unchanged.
+- **Verified:** `prepush.py --auto --quick` (`format`, `helpers`, `layers`, `buildlists`, `tidy`, `build` with
+  `ctest` 1,607, `headers`, `emscripten`, `msbuild`). **Not verified** at this step: `libcxx` and `linux` (run with
+  the commits, below); no game was run (the auto-test game ran with step 3), so that a button, an overlay or an object in a real game shows and sounds as
+  the tests say is not seen or heard; the auto-test game, which may hold a test of one of the eleven old
+  behaviours.
+- **For D17** (the user: "all scales in float, at least internally"): a read-only inventory of the zoom of
+  characters and objects (`.compare/n1/zoom-float-inventory.md`, an Opus 5.5 subagent): where it is computed (the
+  area formula truncates twice), its 26 consumers, the script and plugin side, the save rows, and two
+  representations with their measured effect on whole percents (a float percent: none; a float factor: 769 of
+  819,200 size and zoom pairs lose a pixel unless each consumer rounds back to a percent). Waiting for the user:
+  the unit, and whether the area scaling becomes exact (OPEN.md).
+- **Found, not fixed** (OPEN.md): `Object.DestinationX/Y` and `Character.DestinationX/Y` give a backward path
+  move's start; a `MotionPath.Create` path never frees its list; `ABut_CheckViewFrame` keeps a reference across a
+  frame event; `Character.IsCollidingWithObject` differs between the software and the hardware renderers.
+
+### 5.10 step 3: the scale of characters and room objects as a float factor
+
+*Definition:* PLAN.md 5.10 D17, as the user decided it on 2026-12-01: "all scales in float, at least internally",
+"1.0 is 100%"; the range of a manual scale is planned with a later step, and so is everything that would use a
+fraction (positions as floats, a rounding switch per entity: F.2).
+
+**Status (2026-12-01): done**, `d936d3830` (the `[rename]`) and `ad3b1560c`, not pushed. An Opus 5.5 subagent's inventory
+(`.compare/n1/zoom-float-inventory.md`) and, from a brief (`.compare/briefs/brief-n1-scale-float.md`), the change;
+design and review Fable 5.2's.
+
+- **The inventory:** the zoom is computed every loop by `update_object_scale`; the area formula truncates twice
+  (the position to 101 steps of the area's height, then the percent); 26 consumers, of which only the three
+  hardware renderers draw at the exact `zoom/100`, the others go through the truncated `Width`/`Height`. Measured
+  for whole percents: through a float percent 0 of 4,096,000 (size, zoom) pairs differ from today; through a
+  float factor multiplied directly 769 of 819,200 lose a pixel (a 100 px sprite at 117% is 116 with `1.17f`).
+  Hence the design: the factor is stored, and each consumer goes back to the whole percent.
+- **A `[rename]` first:** `GraphicState::Zoom` to `Scale`, `CharacterState::OffsetZoom` to `OffsetScale`
+  (`Script/rename_fields.py`: 37 and 6 references; `compare_objects.py`: "681 object(s) identical, 0 differ in
+  bytes but not in code, 3 differ" (three test files, whose macros print the names), "RESULT: mechanical change:
+  no code generation differences").
+- **Then the type and the unit:** `float Scale = 1.f`, `float OffsetScale = 1.f`; `ScalePercent` (the nearest
+  whole percent, `std::lround`) and `ScaleFromPercent` in `entity_state.h`; the scaled sprite size, the draw
+  offsets, `GetEffectiveY`, the software cache key and the hardware ratio (`SetScaleRatio(percent, 100)`),
+  `wantMoveNow`, the frame sound's volume and the debug print keep their integer arithmetic on
+  `ScalePercent(...)`; the two `update_..._scale` functions convert where the field is written; the area side
+  (`get_area_scaling`, `GetScalingAt`, `SetAreaScaling`, the plugin's `GetAreaScaling`) stays an `int` percent.
+  `Character.Scaling` is a function again (`Character_GetScaling`: a plugin calls it as returning `int`, and a
+  row bound from the member would return the float); `script_exports.txt` unchanged.
+- **The save:** revision 5 (`kSaveRev_ScaleFactor`), the row `Scale: Float` in three tables of
+  `save_schema.txt`; revision 4 is refused (`kSaveRev_LowestSupported` is 5: the user needs no save of it read).
+- **Tests:** `EntityScale.EveryWholePercentComesBack` (-32768 to 32767), `SpriteScaledByAWholePercentHasTheIntegerSize`
+  (1 to 1000 percent by 4,096 sprite sizes against the integer formula), `EffectiveYScalesZByTheWholePercent`; the
+  5.10 pins of manual scaling pass with their expectations unchanged; `engine_full_test` 446 tests before, 449
+  after.
+- **One value differs:** an area scaling above 32767 percent, which only a room file can hold, wrapped in the
+  `int16` field and is kept as it is now (OPEN.md).
+- **Verified:** `prepush.py --auto --quick` (`format`, `helpers`, `layers`, `buildlists`, `tidy`, `build` with
+  `ctest` 1,610, `headers`, `emscripten`, `msbuild`; the first run stopped at one `tidy` finding, a local
+  constant's name in a new test); the auto-test game built with these tools and run with this engine on Software,
+  Direct3D 9, Direct3D 11 and OpenGL: 2,414 of 2,414 on each (it also runs the eleven behaviour changes of step
+  2 in a game); `prepush.py --only fuzz --fuzz-seconds 600`: no finding (3,042 inputs in the corpus).
+- **Not verified** at this step: `libcxx` and `linux` (run with the commits, below); the corpus run of a private
+  game;
+  performance (one `std::lround` per entity per update and per draw, outside the hot paths of AGENTS.md, not
+  measured); macOS, iOS, Android, FreeBSD and the Debian 10 builder's GCC 8, which only CI compiles.
+
+### The commits of 2026-12-01: the series and what was verified under it
+
+**Status (2026-12-01): committed, not pushed**: thirteen code commits, `cf33a1590` to `ad3b1560c`, and one of documents.
+
+- **The branch had moved.** Between the last snapshot and the commits the branch gained the twelve upstream
+  picks of 2026-12-01 (`59f456964` to `9da7fc5e0`) under the uncommitted work. Six files are both's
+  (`Common/script/cc_common.h`, `Engine/game/render/draw.cpp`, `Engine/game/world/character.cpp`, `hotspot.cpp`,
+  the two Direct3D drivers); the working tree held their three-way merge without a conflict (each compared
+  with `git merge-file`'s result). Nothing verified at the steps had the picks under it, so the checks below were
+  run again on the merged tree before the commits.
+- **Cut from the snapshots** (`.compare/n1/cut_commits.py`): each commit is made on the snapshots' base
+  `ed63b74cf` and then merged onto the tip (`git merge-tree --merge-base`, a cherry-pick without a working
+  tree). Every merge was clean, each commit has the same list of files on both bases, and the last tree is the
+  working tree but for the documents. **The commits in between were not built on the new base**: the
+  snapshots were, on the old one.
+- **The series:** `cf33a1590` `[format]` and `b90939477` `[rename]`, what `prepush.py` found in `ed63b74cf` (together
+  against their parent, `compare_objects.py`: "683 object(s) identical, 0 differ in bytes but not in code, 0
+  differ, 0 added, 0 removed", "RESULT: mechanical change: no code generation differences"); `6244253e2` the drift check
+  (5.9 step 4); `254ee4a1c` the writers (5.8 step 2); `3de35a7b2` the pins and `2107a6644` the dispatch (5.10 step 1); `8a106913d`, `56e8f4a54`, `94704f6e6`, `b127b2051`
+  and `fd0a27634` the user's decisions with the two shared implementations (5.10 step 2); `d936d3830` the `[rename]` and `ad3b1560c` the
+  float scale (5.10 step 3).
+- **Verified on the merged tree, before the commits:** `prepush.py --auto --quick` (`format`, `helpers`, `layers`,
+  `buildlists`, `tidy`, `build` with `ctest` 1,611, `headers`, `emscripten`, `msbuild`), then the stages it leaves
+  out (`libcxx`, 349 headers; `linux`, GCC in WSL, `ctest` 1,608; `msbuild`, 5 solutions and the Editor's NUnit
+  tests); the auto-test game built with these tools and run with this engine on Software, Direct3D 9, Direct3D
+  11 and OpenGL: 2,414 of 2,414 on each.
+- **Not verified:** the commits one by one (above); the save fuzz target on the merged tree (600 s without a
+  finding at step 3, before the picks, which add one derived value after a restore); the corpus run of a private
+  game; the parity with the `pre-6.7d` reference editor (OPEN.md "To fix"); macOS, iOS, Android, FreeBSD and the
+  Debian 10 builder's GCC 8, which only CI compiles.
+- The snapshots `refs/wip/n1/*` are deleted, but `510-3-tint-reverted` (the tint attempt, kept for reading).
+
 ### Open items from finished tasks
 
 The open items are kept in [OPEN.md](OPEN.md) since 2026-11-23, the one list of them. The items that this section held

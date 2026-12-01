@@ -311,7 +311,7 @@ project files --tools--> game data --engine, at load--> GameDef --construct--> G
 | Format | Written by | Read by | Code lives | Described by |
 |---|---|---|---|---|
 | Project files (`Game.agf`, `Rooms/<n>/data.xml`; C5) | the Editor | the Editor, the tools | `Editor/AGS.Types`, `Tools/data` | C# properties; the XML rows of `xml_fields.h` |
-| Game file (C1) | the tools: project structs to the file | the engine at startup, into `GameDef` | `Common/game` | each `XDef` record's own `ReadFromFile` (and `WriteToFile` for characters, inventory items, cursors); the block structure in `main_game_file.cpp` |
+| Game file (C1) | the tools: project structs to the file | the engine at startup, into `GameDef` | `Common/game` | each `XDef` record's own `ReadFromFile` (and `WriteToFile` for characters, inventory items, cursors, views, audio clip types and audio clips); the block structure in `main_game_file.cpp` |
 | Room file (C1) | the tools (`crmbuild`) | the engine when a room loads, into `RoomDef` | `Common/game/room_file*.cpp` | that module |
 | Savestate | the engine | the engine, into a second `Game` built from the `GameDef` | one writer and reader of every block in `Engine/game/save/savegame_blocks.cpp` | each record's field rows (section 6) in the struct's source file, and a function on the live class for what rows cannot say (handles, the derived fields to compute again); section 6a |
 
@@ -320,10 +320,17 @@ is, not how a save stores it, and the tools can use the same rows to dump or com
 methods of the Common records and the engine structs are gone (5.8 step 1, 5.12). No step adds a file per component
 (a file costs 2.4 s to compile).
 
-**Not built (5.8 step 2):** the game file's missing writers (views, the header; the GUIs after the GUI's records) into
-Common beside their readers, as methods on the records, and `Tools/data/data_file_writer.cpp` becoming the conversion
-from the project structs to a `GameDef`, proved by `compare_builds.py`. Today the tools write those parts by hand
-from their own plain records.
+**The game file's writers (5.8 step 2), as far as built:** a record that the tools write has `WriteToFile` beside its
+`ReadFromFile`, the mirror of it (same order, the same padding and reserved slots), and the tools convert their project
+struct to the record and call it (`MakeViewDef`, `MakeAudioClipDef` in `Tools/data/data_file_writer.cpp`): characters,
+inventory items, cursors, views, audio clip types and audio clips. A reader that is not the inverse of the file is
+written from what the record keeps (an empty loop's extra frame is not written; a clip's ID is the file's).
+`GameCompat.RecordsAreWrittenAsTheyWereRead` reads the released game files of `Common/test/data/compat` and expects
+each record's writer to give the bytes it was read from. **Not built:** the header (`GameDef::ReadFromFile`'s twin),
+the GUIs and the extension blocks, which the tools write by hand: their writers would be methods of `GameDef` and of
+the GUI classes, and the tools cannot link a `GameDef`, which holds the GUI classes by value. They stay so (the
+user, 2026-12-01); the way to one writer of the whole file is a `GameDef` that holds the GUI's records and no GUI class
+(PLAN.md L.5).
 
 ## 5. Where `GamePlayState` went
 
@@ -370,7 +377,7 @@ static_assert(FieldsCoverStruct(kCharacterDefFields), "CharacterDef: a field has
   built or loaded from it (a room's entity at every load of the room, a game's entity at the start of the game), and a
   save does not hold it (a region's light and tint, a walkable area's scaling, the script names). `Derived`: computed
   from other fields, a restore computes it again (a character's `EffectiveOffset`, `EffectiveAnchor`, `SpriteWidth`,
-  `SpriteHeight`, `FrameOffsetX/Y`, `OffsetZoom`: `Character::UpdateDerivedValues`, below). `Transient`: what the
+  `SpriteHeight`, `FrameOffsetX/Y`, `OffsetScale`: `Character::UpdateDerivedValues`, below). `Transient`: what the
   running game is doing now; a save does not hold it, and a new game and a restored one have the member's initializer
   or what the start gives. `Opaque`: not a value that can be compared or stored, listed so that the table is whole (the
   graphic space of a character, a room object and a GUI object: `Space`, two matrices and a box without a comparison).
@@ -468,8 +475,12 @@ static_assert(FieldsCoverStruct(kCharacterDefFields), "CharacterDef: a field has
   context without a script object (122, `Game`, `Speech`, `DialogOptions`), or do one of those after a validity check
   of the object (140); counted by a text classifier, 22 of 24 right in its last spot check. Reaching them takes a
   resolver and accessor templates, which is more than "a member or a bit": not designed.
-- *5.9 step 4*, the drift check of `agsdefns.sh`: no rows needed; it compares the imports the compiler reads from
-  `agsdefns.sh` with the registered names (`Engine/test/data/script_exports.txt`).
+- *5.9 step 4*, the drift check of `agsdefns.sh`, is built and needs no rows: `ScriptApiHeader.*` (`compiler_test`)
+  compiles the header in every configuration a project can choose (each script API level, the strictness switches;
+  the compiler keeps the names of unused imports under `SCOPT_KEEPUNUSEDIMPORTS`) and compares the imports with the
+  registered names (`Engine/test/data/script_exports.txt`): every import registered, no setter registered for a
+  `readonly` attribute, every registered name declared. What fails today is `Engine/test/data/script_api_drift.txt`,
+  each name under its reason; the list is exact, so a fixed name must be taken out of it.
 - *Layout rows* (5.8 step 3, optional): for the game file only, where C1 freezes order, width and padding, one loop for
   the reader and one for the writer so the two cannot disagree (`Int32<&CharacterDef::NormalView>()`, `Skip(2)`); saves
   need none. One plain property of a character is written by hand in twelve places in upstream's code (C# property,
@@ -491,8 +502,8 @@ legacy reader, no `ReadFromSavegame` method and no version per component.
   `UpgradeRestoredGame(Game &, SaveRevision saved)`, `savegame.cpp`, none today), a new layout of a hand-written
   block (a branch on the revision in that block's reader, which is given it, none today). The engine refuses a
   revision above its own, as it refused a newer component: without the bump on an added row an older build would read
-  a newer save and drop what it does not know. The engine reads from `kSaveRev_LowestSupported` (4, `kSaveRev_GuiRecords`)
-  to `kSaveRev_Current`; revisions 1 to 3 were development builds' and are refused with a message that says why. The
+  a newer save and drop what it does not know. The engine reads from `kSaveRev_LowestSupported` (5, `kSaveRev_ScaleFactor`)
+  to `kSaveRev_Current`; revisions 1 to 4 were development builds' and are refused with a message that says why. The
   reason for one number: upstream had 67 version values in 16 enums, 69 version checks in the readers, 44 of which only
   read a field that was added, and the same release repeated across the enums since a change of meaning cuts across
   components.
@@ -687,16 +698,16 @@ The overlap between entity types, by meaning, from a field-by-field comparison:
 
 | Part | Fields | Who has it | State of the logic |
 |---|---|---|---|
-| Identity and interaction | id, script name, name, events, custom properties | room entities share `RoomObjectBase`; characters, inventory items and GUI objects repeat it | properties share helpers; the four `Run...Interaction` functions are near-identical copies |
-| Graphic properties | tint (5 values and flags), opacity, blend mode, rotation, pivot, shader | characters, room objects, overlays; GUI objects have four of them | setters are copies with the same range checks; only blend-mode validation is shared |
-| View animation | view, loop, frame, wait, `ViewAnimateParams` | characters, room objects, animated buttons, animated overlays | all call `CycleViewAnim`; the wrappers are copies that differ at the end of an animation; the cursor has its own loop |
+| Identity and interaction | id, script name, name, events, custom properties | room entities share `RoomObjectBase`; characters, inventory items and GUI objects repeat it | properties share helpers; the cursor-mode dispatch of characters, objects, hotspots and inventory items is one function (`RunModeInteraction`, `game/event.cpp`); the region's is no cursor dispatch |
+| Graphic properties | tint (5 values and flags), opacity, blend mode, rotation, pivot, shader | characters, room objects, overlays; GUI objects have four of them | setters are copies with the same range checks; only blend-mode validation is shared (one implementation of the tint family was longer than the copies) |
+| View animation | view, loop, frame, wait, `ViewAnimateParams` | characters, room objects, animated buttons, animated overlays | objects, buttons and overlays tick through `StepViewAnim` (the wait, `CycleViewAnim`, the next wait; a frame's sound and event only when the frame number changed); the character has its own tick (speech, idle); the cursor has its own loop |
 | Movement | move list slot and handle | characters, room objects | both call `do_movelist_move`; the stage loop is copied |
-| Blocking rectangle | x, y, width, height | characters, room objects | centred on the character, left-anchored on the object |
-| Frame sound | volume, panning, speed | characters, room objects | shared (`CheckViewFrame`) |
+| Blocking rectangle | x, y, width, height | characters, room objects | one function, `BlockingRectAt`: centred under the sprite in both (on `X`, and on `X + Width/2` for the object, whose default anchor is its left edge), the set height in rows, 6 rows by default |
+| Frame sound | volume, panning, speed | characters, room objects | the call is shared (`CheckViewFrame`); the volume, panning and speed passed follow each type's properties |
 
 **The data is shared** (5.1a step 2): the play fields that a character and a room object both have are declared once in
 `Engine/game/world/entity_state.h` as plain aggregates with tables and bases of `CharacterState` and `RoomObjectState`:
-`GraphicState` (tint, zoom, rotation, pivot, shader, sprite size, drawn size), `ViewAnimState` (`Loop`, `Frame`,
+`GraphicState` (tint, scale, rotation, pivot, shader, sprite size, drawn size; the scale is a float factor that every consumer reads as its nearest whole percent, `ScalePercent`, until F.2 uses the fraction), `ViewAnimState` (`Loop`, `Frame`,
 `AnimWait`, `Anim`), `MoveState` (`MoveListID`, `MoveListHandle`, `kNoMoveList`, the one predicate `IsMoving()`),
 `FrameSoundState` (volume, panning, speed). `FrameOffsetX/Y` stayed in each struct. The blocking rectangle is not shared:
 the object has a `Rect`, the character four fields (PLAN.md 5.1a step 2, "for a later review"). The view, the opacity,
@@ -705,14 +716,19 @@ part is one nested record**, written by its rows wherever it is used (section 6a
 
 **What differs under the same name, each a behaviour question**: scale (percent as `int16` on characters and objects, a
 float factor on overlays and GUIs); flag polarity (`CHF_NOINTERACT`, `NOBLOCKING`, `MANUALSCALING`, `NOLIGHTING` against
-the positive `OBJF_` forms); "none" values (no view is -1, `UINT16_MAX` or a quit; not moving is 0 on characters, -1 or 0 on
-objects); default anchor ((0.5, 1), (0, 1), (0, 0)); setter side effects (`SetObjectBaseline` marks the object changed and
-`Character_SetBaseline` does not; the object's light level is not clamped).
+the positive `OBJF_` forms); "none" values (no view is -1, `UINT16_MAX` or a quit; not moving is 0 on both,
+`MoveState::kNoMoveList`); default anchor ((0.5, 1), (0, 1), (0, 0)); setter side effects (`SetObjectBaseline` marks the
+object changed and the character's baseline is bound from the member). The differences in behaviour that a script
+could see were read in the code, pinned by tests and decided by the user: PLAN.md 5.10's table (D1 to D21).
 
-**Not built (5.10), the logic**: one implementation each of the view animation tick and its start, the move along a path,
-the graphic property setters, the blocking rectangle and the `Run...Interaction` dispatch. Each part starts with tests
-that pin today's behaviour per type (ground rule 3), and each difference removed is a behaviour commit the user decides.
-The script functions stay per type (C3) and call the shared code. Part names are chosen when the second type is split.
+**The logic (5.10)**: today's behaviour of the five operations is pinned per type, differences included (74 tests; a
+script fixture, `RecordingScripts` in `Engine/test/test_game.h`, whose functions record that they ran), and the
+`Run...Interaction` dispatch is one implementation (`RememberUsedInventory`, `RunModeInteraction`,
+`IsInteractionAvailableFor`): each type keeps its entity check, its `ObjectEvent` and, for the hotspot, its walk
+between the used item and the handlers. With the differences decided, the view animation's tick (`StepViewAnim`) and the blocking rectangle
+(`BlockingRectAt`) are one implementation each. **Not built**: the tint family (one implementation was longer than
+the copies), the two move starts (too different for one function) and the scale of characters and objects as a
+float (PLAN.md 5.10 item 5). The script functions stay per type (C3) and call the shared code.
 
 ## 8. Restore and reset with two instances (5.11)
 
