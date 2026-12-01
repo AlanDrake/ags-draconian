@@ -63,8 +63,8 @@ size_t Stream::ReadAndConvertArrayOfUInt24(uint8_t *buffer, size_t count)
     for (size_t i = 0; i < count; ++i, buffer += 3)
     {
         uint8_t temp = buffer[0];
-        buffer[0] = buffer[3];
-        buffer[3] = temp;
+        buffer[0] = buffer[2];
+        buffer[2] = temp;
     }
     return count;
 }
@@ -82,7 +82,7 @@ size_t Stream::ReadAndConvertArrayOfFloat32(float *buffer, size_t count)
 size_t Stream::WriteAndConvertArrayOfInt16(const int16_t *buffer, size_t count)
 {
     size_t elem;
-    for (elem = 0; elem < count && !EOS(); ++elem, ++buffer)
+    for (elem = 0; elem < count; ++elem, ++buffer)
     {
         int16_t val = *buffer;
         val = BBOp::SwapBytesInt16(val);
@@ -97,7 +97,7 @@ size_t Stream::WriteAndConvertArrayOfInt16(const int16_t *buffer, size_t count)
 size_t Stream::WriteAndConvertArrayOfInt32(const int32_t *buffer, size_t count)
 {
     size_t elem;
-    for (elem = 0; elem < count && !EOS(); ++elem, ++buffer)
+    for (elem = 0; elem < count; ++elem, ++buffer)
     {
         int32_t val = *buffer;
         val = BBOp::SwapBytesInt32(val);
@@ -112,7 +112,7 @@ size_t Stream::WriteAndConvertArrayOfInt32(const int32_t *buffer, size_t count)
 size_t Stream::WriteAndConvertArrayOfInt64(const int64_t *buffer, size_t count)
 {
     size_t elem;
-    for (elem = 0; elem < count && !EOS(); ++elem, ++buffer)
+    for (elem = 0; elem < count; ++elem, ++buffer)
     {
         int64_t val = *buffer;
         val = BBOp::SwapBytesInt64(val);
@@ -129,7 +129,7 @@ size_t Stream::WriteAndConvertArrayOfUInt24(const uint8_t *buffer, size_t count)
     size_t elem;
     uint8_t elem_buf[3];
     // NOTE: count is number of 3-byte elements
-    for (elem = 0; elem < count && !EOS(); ++elem, buffer += 3)
+    for (elem = 0; elem < count; ++elem, buffer += 3)
     {
         elem_buf[0] = buffer[2];
         elem_buf[1] = buffer[1];
@@ -145,7 +145,7 @@ size_t Stream::WriteAndConvertArrayOfUInt24(const uint8_t *buffer, size_t count)
 size_t Stream::WriteAndConvertArrayOfFloat32(const float *buffer, size_t count)
 {
     size_t elem;
-    for (elem = 0; elem < count && !EOS(); ++elem, ++buffer)
+    for (elem = 0; elem < count; ++elem, ++buffer)
     {
         float val = *buffer;
         val = BBOp::SwapBytesFloat32(val);
