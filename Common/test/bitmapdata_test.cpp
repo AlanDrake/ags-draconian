@@ -11,6 +11,8 @@
 // https://opensource.org/license/artistic-2-0/
 //
 //=============================================================================
+#include "platform/windows/windows.h"
+
 #include <algorithm>
 #include <cstring>
 #include <memory>
@@ -316,3 +318,196 @@ TEST(Blender, AlphaGivesWhatItsDefinitionGives)
     }
     EXPECT_EQ(wrong, 0u) << "of " << compared;
 }
+
+#if AGS_PLATFORM_OS_WINDOWS
+//-----------------------------------------------------------------------------
+// Drawing to a GDI device context, as the Editor's previews do. These tests pin the argument order and
+// the color order.
+//-----------------------------------------------------------------------------
+
+// A memory device context with a top-down 32-bit DIB section selected into it, every pixel kBackground
+struct GdiSurface
+{
+    static constexpr uint32_t kBackground = 0x00ABCDEF;
+
+    GdiSurface(int width, int height) : Width(width), Height(height)
+    {
+        BITMAPINFO info = {};
+        info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        info.bmiHeader.biWidth = width;
+        info.bmiHeader.biHeight = -height;
+        info.bmiHeader.biPlanes = 1;
+        info.bmiHeader.biBitCount = 32;
+        info.bmiHeader.biCompression = BI_RGB;
+        void *bits = nullptr;
+        Section = CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+        Bits = static_cast<uint32_t *>(bits);
+        Dc = CreateCompatibleDC(nullptr);
+        if (Section && Dc)
+        {
+            OldBitmap = SelectObject(Dc, Section);
+            std::fill(Bits, Bits + width * height, kBackground);
+        }
+    }
+
+    ~GdiSurface()
+    {
+        if (Dc)
+        {
+            if (OldBitmap)
+                SelectObject(Dc, OldBitmap);
+            SelectPalette(Dc, static_cast<HPALETTE>(GetStockObject(DEFAULT_PALETTE)), FALSE);
+            DeleteDC(Dc);
+        }
+        if (Section)
+            DeleteObject(Section);
+    }
+
+    bool IsValid() const { return Section && Dc && OldBitmap; }
+
+    // The pixel as 0xRRGGBB; the fourth byte of a 32-bit DIB is not a color
+    uint32_t Pixel(int x, int y) const
+    {
+        GdiFlush();
+        return Bits[y * Width + x] & 0x00FFFFFFu;
+    }
+
+    const int Width;
+    const int Height;
+    HDC Dc = nullptr;
+    HBITMAP Section = nullptr;
+    HGDIOBJ OldBitmap = nullptr;
+    uint32_t *Bits = nullptr;
+};
+
+// The Editor's pixel formats (A8R8G8B8) for the test's time; other tests read the library's defaults
+struct EditorPixelFormats
+{
+    EditorPixelFormats() { BitmapHelper::SetArgbPixelFormats(); }
+    ~EditorPixelFormats()
+    {
+        set_rgb_shifts(Shifts[0], Shifts[1], Shifts[2], Shifts[3], Shifts[4], Shifts[5], Shifts[6], Shifts[7],
+                       Shifts[8], Shifts[9], Shifts[10], Shifts[11], Shifts[12]);
+    }
+
+    const int Shifts[13] = {_rgb_r_shift_15, _rgb_g_shift_15, _rgb_b_shift_15, _rgb_r_shift_16, _rgb_g_shift_16,
+                            _rgb_b_shift_16, _rgb_r_shift_24, _rgb_g_shift_24, _rgb_b_shift_24, _rgb_r_shift_32,
+                            _rgb_g_shift_32, _rgb_b_shift_32, _rgb_a_shift_32};
+};
+
+// A 3x2 32-bit bitmap whose red, green and blue differ from each other and from every other pixel's
+static uint32_t GdiTestColor(int x, int y)
+{
+    return 0xFF000000u | ((0x11u + 0x40u * x) << 16) | ((0x22u + 0x60u * y) << 8) | (0x33u + 0x10u * x + 0x30u * y);
+}
+
+static void FillGdiTestBitmap(Bitmap &bmp)
+{
+    for (int y = 0; y < bmp.GetHeight(); ++y)
+        for (int x = 0; x < bmp.GetWidth(); ++x)
+            bmp.PutPixel(x, y, GdiTestColor(x, y));
+}
+
+TEST(BitmapHelper, DrawToGdiCopiesEachPixelAtTheOffset)
+{
+    EditorPixelFormats formats;
+    Bitmap src(3, 2, 32);
+    FillGdiTestBitmap(src);
+    GdiSurface surface(7, 5);
+    ASSERT_TRUE(surface.IsValid());
+
+    BitmapHelper::DrawToGdi(surface.Dc, &src, 2, 1);
+    for (int y = 0; y < surface.Height; ++y)
+    {
+        for (int x = 0; x < surface.Width; ++x)
+        {
+            const bool inside = x >= 2 && x < 2 + 3 && y >= 1 && y < 1 + 2;
+            const uint32_t expect = inside ? GdiTestColor(x - 2, y - 1) & 0x00FFFFFFu : GdiSurface::kBackground;
+            EXPECT_EQ(surface.Pixel(x, y), expect) << "at " << x << "," << y;
+        }
+    }
+}
+
+TEST(BitmapHelper, StretchToGdiRepeatsEachPixel)
+{
+    EditorPixelFormats formats;
+    Bitmap src(3, 2, 32);
+    FillGdiTestBitmap(src);
+    GdiSurface surface(9, 6);
+    ASSERT_TRUE(surface.IsValid());
+
+    // twice the size: each pixel becomes a 2x2 block
+    BitmapHelper::StretchToGdi(surface.Dc, &src, 1, 1, 6, 4);
+    for (int y = 0; y < surface.Height; ++y)
+    {
+        for (int x = 0; x < surface.Width; ++x)
+        {
+            const bool inside = x >= 1 && x < 1 + 6 && y >= 1 && y < 1 + 4;
+            const uint32_t expect =
+                inside ? GdiTestColor((x - 1) / 2, (y - 1) / 2) & 0x00FFFFFFu : GdiSurface::kBackground;
+            EXPECT_EQ(surface.Pixel(x, y), expect) << "at " << x << "," << y;
+        }
+    }
+}
+
+// Channels across the whole byte range: a GDI palette gets each channel unchanged, so a palette of
+// 6-bit channels (0-63) gives a GDI palette of 0-63 as well, not one scaled to 0-255
+static void FillGdiTestPalette(PALETTE pal)
+{
+    for (int i = 0; i < PAL_SIZE; ++i)
+    {
+        pal[i].r = static_cast<unsigned char>(i);
+        pal[i].g = static_cast<unsigned char>(255 - i);
+        pal[i].b = static_cast<unsigned char>(i * 7);
+        pal[i].a = 0;
+    }
+}
+
+static void ExpectGdiPaletteEntries(HPALETTE hpal, const PALETTE pal)
+{
+    PALETTEENTRY entries[PAL_SIZE] = {};
+    ASSERT_EQ(GetPaletteEntries(hpal, 0, PAL_SIZE, entries), static_cast<UINT>(PAL_SIZE));
+    for (int i = 0; i < PAL_SIZE; ++i)
+    {
+        EXPECT_EQ(entries[i].peRed, pal[i].r) << "at " << i;
+        EXPECT_EQ(entries[i].peGreen, pal[i].g) << "at " << i;
+        EXPECT_EQ(entries[i].peBlue, pal[i].b) << "at " << i;
+        EXPECT_EQ(entries[i].peFlags, 0) << "at " << i;
+    }
+}
+
+TEST(BitmapHelper, CreateGdiPaletteCopiesTheChannels)
+{
+    PALETTE pal;
+    FillGdiTestPalette(pal);
+    HPALETTE hpal = static_cast<HPALETTE>(BitmapHelper::CreateGdiPalette(pal));
+    ASSERT_NE(hpal, nullptr);
+    ExpectGdiPaletteEntries(hpal, pal);
+    DeleteObject(hpal);
+}
+
+TEST(BitmapHelper, SelectPaletteIntoGdiSelectsTheColorsAndMakesThemCurrent)
+{
+    PALETTE pal;
+    FillGdiTestPalette(pal);
+    GdiSurface surface(1, 1);
+    ASSERT_TRUE(surface.IsValid());
+
+    BitmapHelper::SelectPaletteIntoGdi(surface.Dc, pal);
+    PALETTE current;
+    memcpy(current, _current_palette, sizeof(PALETTE));
+    // the current palette before the call; other tests read it
+    unselect_palette();
+
+    HPALETTE selected = static_cast<HPALETTE>(GetCurrentObject(surface.Dc, OBJ_PAL));
+    ASSERT_NE(selected, nullptr);
+    EXPECT_NE(selected, static_cast<HPALETTE>(GetStockObject(DEFAULT_PALETTE)));
+    ExpectGdiPaletteEntries(selected, pal);
+    for (int i = 0; i < PAL_SIZE; ++i)
+    {
+        EXPECT_EQ(current[i].r, pal[i].r) << "at " << i;
+        EXPECT_EQ(current[i].g, pal[i].g) << "at " << i;
+        EXPECT_EQ(current[i].b, pal[i].b) << "at " << i;
+    }
+}
+#endif // AGS_PLATFORM_OS_WINDOWS

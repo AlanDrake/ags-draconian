@@ -21,6 +21,7 @@
 #include <aastr.h>
 
 #include "debug/assert.h"
+#include "platform/platform.h"
 #include "util/filestream.h"
 
 namespace AGS
@@ -629,3 +630,40 @@ Bitmap *CreateRawBitmapWrapper(BITMAP *al_bmp)
 
 } // namespace Common
 } // namespace AGS
+
+#if AGS_PLATFORM_OS_WINDOWS
+// Included last, so that the macros of windows.h reach only the functions below
+#include <winalleg.h>
+
+namespace AGS
+{
+namespace Common
+{
+namespace BitmapHelper
+{
+
+void *CreateGdiPalette(RGB *palette)
+{
+    return convert_palette_to_hpalette(palette);
+}
+
+void SelectPaletteIntoGdi(void *hdc, RGB *palette)
+{
+    set_palette_to_hdc(static_cast<HDC>(hdc), palette);
+}
+
+void DrawToGdi(void *hdc, Bitmap *src, int x, int y)
+{
+    blit_to_hdc(src->GetAllegroBitmap(), static_cast<HDC>(hdc), 0, 0, x, y, src->GetWidth(), src->GetHeight());
+}
+
+void StretchToGdi(void *hdc, Bitmap *src, int x, int y, int width, int height)
+{
+    stretch_blit_to_hdc(src->GetAllegroBitmap(), static_cast<HDC>(hdc), 0, 0, src->GetWidth(), src->GetHeight(), x, y,
+                        width, height);
+}
+
+} // namespace BitmapHelper
+} // namespace Common
+} // namespace AGS
+#endif // AGS_PLATFORM_OS_WINDOWS

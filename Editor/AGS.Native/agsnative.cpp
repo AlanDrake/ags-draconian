@@ -19,10 +19,8 @@ extern "C" bool Scintilla_RegisterClasses(void *hInstance);
 
 #define NOMINMAX
 #include "agsnative.h"
-#include <allegro.h>
-#include <winalleg.h>
-#undef CreateFile
-#undef DeleteFile
+#include "platform/windows/windows.h"
+#undef RGB // the color type of the Common headers below, which use it as RGB (*pal)[256]
 #include <algorithm>
 #include "util/common.h" // quit
 #include "game/game_def.h"
@@ -223,7 +221,7 @@ int GetSpriteColorDepth(int slot) {
 }
 
 int GetPaletteAsHPalette() {
-  return (int)convert_palette_to_hpalette(palette);
+  return (int)BitmapHelper::CreateGdiPalette(palette);
 }
 
 void change_sprite_number(int oldNumber, int newNumber) {
@@ -586,9 +584,9 @@ void draw_gui_sprite_flipped(Common::Bitmap *ds, int x, int y,
 }
 
 void drawBlock (HDC hdc, Common::Bitmap *todraw, int x, int y) {
-  set_palette_to_hdc (hdc, palette);
+  BitmapHelper::SelectPaletteIntoGdi (hdc, palette);
   // FIXME later
-  blit_to_hdc (todraw->GetAllegroBitmap(), hdc, 0,0,x,y,todraw->GetWidth(),todraw->GetHeight());
+  BitmapHelper::DrawToGdi (hdc, todraw, x, y);
 }
 
 // CLNUP temporarily forced doubleSize to 2, it will get scaled up in the font preview, but not in the GUIs
@@ -883,10 +881,10 @@ void shutdown_native()
 
 void drawBlockScaledAt (HDC hdc, Common::Bitmap *todraw ,int x, int y, float scaleFactor) {
   if (todraw->GetColorDepth () == 8)
-    set_palette_to_hdc (hdc, palette);
+    BitmapHelper::SelectPaletteIntoGdi (hdc, palette);
 
-  stretch_blit_to_hdc (todraw->GetAllegroBitmap(), hdc, 0,0,todraw->GetWidth(),todraw->GetHeight(),
-    x,y,todraw->GetWidth() * scaleFactor, todraw->GetHeight() * scaleFactor);
+  BitmapHelper::StretchToGdi (hdc, todraw,
+    x,y,static_cast<int>(todraw->GetWidth() * scaleFactor), static_cast<int>(todraw->GetHeight() * scaleFactor));
 }
 
 void drawSprite(HDC hdc, int x, int y, int spriteNum, bool flipImage) {
@@ -914,7 +912,7 @@ void drawSpriteStretch(HDC hdc, int x, int y, int width, int height, int spriteN
   Common::Bitmap *tempBlock = NULL;
 	
   if (todraw->GetColorDepth () == 8)
-    set_palette_to_hdc (hdc, palette);
+    BitmapHelper::SelectPaletteIntoGdi (hdc, palette);
 
   int hdcBpp = GetDeviceCaps(hdc, BITSPIXEL);
   if (hdcBpp != todraw->GetColorDepth())
@@ -927,10 +925,10 @@ void drawSpriteStretch(HDC hdc, int x, int y, int width, int height, int spriteN
     Common::Bitmap* flipped = Common::BitmapHelper::CreateBitmap(todraw->GetWidth(), todraw->GetHeight(), todraw->GetColorDepth());
     flipped->FillTransparent();
     flipped->FlipBlt(todraw, 0, 0, Common::kFlip_Horizontal);
-    stretch_blit_to_hdc(flipped->GetAllegroBitmap(), hdc, 0, 0, flipped->GetWidth(), flipped->GetHeight(), x, y, width, height);
+    BitmapHelper::StretchToGdi(hdc, flipped, x, y, width, height);
     delete flipped;
   } else {
-    stretch_blit_to_hdc(todraw->GetAllegroBitmap(), hdc, 0, 0, todraw->GetWidth(), todraw->GetHeight(), x, y, width, height);
+    BitmapHelper::StretchToGdi(hdc, todraw, x, y, width, height);
   }
 
   delete tempBlock;

@@ -42,6 +42,7 @@ enum BitmapMaskOption
 // Declare the actual bitmap class
 #include "gfx/allegrobitmap.h"
 #include "gfx/bitmapdata.h"
+#include "platform/platform.h"
 #include "util/string.h"
 
 namespace AGS
@@ -189,6 +190,27 @@ inline void SetArgbPixelFormats()
 // alpha to a lower depth: LoadBitmap without a wanted depth converts an image to the default color depth
 // only where its conversion is allowed (the library allows all of them by default).
 void SetColorConversionWithoutPaletteOrAlphaLoss();
+
+#if AGS_PLATFORM_OS_WINDOWS
+// Drawing to a GDI device context, for the Editor's previews. A device context (HDC) and a GDI palette
+// (HPALETTE) are void * here, so that this header does not need windows.h. A palette is 256 entries whose
+// channels go to GDI unchanged (no scaling).
+
+// A new GDI palette (HPALETTE) of the 256 colors, null if it could not be made; the caller deletes it
+// (DeleteObject).
+void *CreateGdiPalette(RGB *palette);
+// Puts the 256 colors into one GDI palette kept for the process (made at the first call, deleted when the
+// bitmap library shuts down), selects it into the device context (HDC) as a foreground palette and realizes
+// it. The colors also become the current palette: the one that DrawToGdi and StretchToGdi give an 8-bit
+// bitmap's colors from, and that the library's color conversions read.
+void SelectPaletteIntoGdi(void *hdc, RGB *palette);
+// Copies the whole bitmap, unscaled, to x, y of the device context (HDC); an 8-bit bitmap takes its colors
+// from the current palette. Each call converts the bitmap to a device-independent bitmap of its own.
+void DrawToGdi(void *hdc, Bitmap *src, int x, int y);
+// Draws the whole bitmap stretched to the rectangle x, y, width, height of the device context (HDC), with
+// the device context's stretch mode; as DrawToGdi otherwise.
+void StretchToGdi(void *hdc, Bitmap *src, int x, int y, int width, int height);
+#endif // AGS_PLATFORM_OS_WINDOWS
 
 } // namespace BitmapHelper
 
