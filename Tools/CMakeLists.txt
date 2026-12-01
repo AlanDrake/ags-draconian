@@ -129,7 +129,7 @@ set(TOOLS_MINIMAL_ALLEGRO_SOURCES
         ../libsrc/allegro/src/color.c
         ../libsrc/allegro/src/file.c
         ../libsrc/allegro/src/unicode.c
-        data/minallegro_inline.c)
+        ../libsrc/allegro/src/minallegro_inline.c)
 if(WIN32)
     list(APPEND TOOLS_MINIMAL_ALLEGRO_SOURCES ../libsrc/allegro/src/win/wfile.c)
 else()
