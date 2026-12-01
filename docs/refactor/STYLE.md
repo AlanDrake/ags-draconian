@@ -211,7 +211,7 @@ reviews of upstream PR #3190 asked for the same thing: a private `UnescapeText` 
 |---|---|
 | escape and unescape, quotes, key=value, split keeping quoted parts, wildcards, number parsing, enum names, length-prefixed and C strings in streams | `util/string_utils.h` (`StrUtil`) |
 | trim, split, replace, compare without case, starts and ends with, sections | `util/string.h` (`String`), `util/string_compat.h` |
-| UTF-8 decode, encode, step, lower case | `util/utf8.h` (`Utf8`), `StrUtil::ConvertUtf8To*` |
+| UTF-8 decode, encode, step, lower and upper case, white space; count, skip, compare and find as the script's strings read text (`...Lenient`) | `util/utf8.h` (`Utf8`), `StrUtil::ConvertUtf8To*` |
 | join, parent, file name, extension, compare and fix up paths | `util/path.h` (`Path`) |
 | exists, delete, copy, open, temporary files, list and create directories | `util/file.h` (`File`), `util/directory.h` (`Directory`) |
 | read or write a text file by lines, a buffer as a stream | `util/textstreamreader.h`, `textstreamwriter.h`, `memorystream.h` |

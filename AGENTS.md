@@ -84,6 +84,13 @@ Entry points, in reading order:
   gate on a lower level (upstream's has; a ported declaration loses such a gate), the Editor reads a lower level
   as v399, `agscc` and `agsbuild` refuse one. The engine still registers what a game compiled at a lower level
   imports (C1, C3; `script_api_drift.txt` lists those names).
+- **Allegro is behind `Common/gfx`** (PLAN.md 5.5): only `gfx/bitmapdata.h` (`RGB`, `PALETTE`), `gfx/allegrobitmap.h`
+  (`BITMAP`) and `gfx/blender.cpp` include its headers (and, until decided, the Editor's `agsnative.cpp` and
+  `Tools/data/minallegro_inline.c`); no other file gets such an include. Text is read by `Utf8` (`util/utf8.h`;
+  the `...Lenient` functions read as the script's strings, the parser and the text renderer always did, bad
+  bytes included: C3), paths by `Path`; a blender is set through `gfx/blender.h`, the library started and the
+  pixel formats set through `BitmapHelper` (`SetArgbPixelFormats` assigns constants on purpose). Upstream's
+  `ustr*`, `ugetc`, `set_uformat` and `canonicalize_filename` calls have no counterpart here.
 - CMake and the hand-written Windows solutions are the build systems (no Makefiles but `Plugins/agslua`'s and
   `Plugins/agspalrender`'s).
 - The engine's layout and names are the fork's own: upstream's paths map to the fork's through

@@ -5172,6 +5172,99 @@ user to decide" held them): "no header below v399", the `Dialog` property functi
   does not know); upstream's markers in the header (`#ifdef SCRIPT_API_v400 fixme!!!`, the `#endif` comments that
   name another level) are as they were.
 
+### 5.9 step 3 and 5.10: the user's last two decisions of phase 5
+
+*2026-12-01.* The binding of script properties from the member stops at the character: `AudioClip`'s 6
+convertible functions stay functions, and no template for the other forms (a handle resolved, an accessor
+called, a context read) is written. 5.10 is closed as it stands: the tint family, the two move starts and the
+animation's start keep their copies (one implementation was not shorter); "5.10 defect 3" moved to OPEN.md.
+What is left of 5.9 is step 5 (`RoomDef`, `GameDef`).
+
+### 5.5 step 1: Allegro's includes, text, paths and blender setup; the software renderer's profile
+
+*Definition:* PLAN.md 5.5. The user (2026-12-01): as many agents as needed, functions into `BitmapHelper` and the
+other existing homes, a new class only after asking (none was needed).
+
+**Status (2026-12-01): step 1 and the profile done**, `5a4665dde` (paths), `75db0b6d5` (text), `2a534eed0`
+(blenders), `6cb673097` (includes and start-up), not pushed. Designed, reviewed and verified by Fable 5.2; six subagents from briefs
+(`.compare/briefs/brief-55-*.md`, reports `.compare/55/handoff-*.md`): `unicode` and `paths` Opus 5.5 `high`,
+`blenders`, `system` and `profile` Opus 5.5 `medium`, `includes` Sonnet 5.5 `medium`. Three batches ran in
+worktrees with build trees of their own (`.compare/helpers/55/build_wt55.py`: the third-party sources of the main
+tree's `.tidy/dev`, one lock for all builds), their diffs applied to the main tree after review.
+
+- **The inventory first** (`.compare/55/alleg_inv.py`): 44 first-party files included an Allegro header, and 74
+  outside `Common/gfx`'s own four files, the tests and the plugins used its identifiers, most through
+  `gfx/bitmap.h`, which includes `allegro.h`. The plan's count of includes understated the use. So the step took
+  what is not about pixels off Allegro for good (text, paths, the file-name encoding) and put the setup calls
+  behind functions of `Common/gfx`; what uses `RGB`, `BITMAP`, the global palette, the color makers, `PACKFILE`
+  and the FLIC decoder through `gfx/bitmap.h` is as it was: 60 files (the decision on an own backend, PLAN.md).
+- **Includes:** 44 files to 5. `Common/gfx/bitmapdata.h` (the types and constants), `allegrobitmap.h` (`BITMAP`),
+  `blender.cpp` (`allegro.h` and the internal blender header: two lines); left for the user,
+  `Editor/AGS.Native/agsnative.cpp` (`allegro.h` and `winalleg.h`: it draws to GDI with Allegro, 8 calls) and
+  `Tools/data/minallegro_inline.c` (out-of-line copies of `color.inl` for the tools' partial build of the
+  library under GCC). `allegro.h includes` of `refactor_metrics.py`, which counts lines: 42 to 6.
+- **Text** (`unicode`): the 55 calls of `unicode.h` in 7 files are calls of `Utf8`. `Utf8::GetChar` validates and
+  gives U+FFFD where Allegro's decoder takes the bits as they come, and a script sees the difference (C3), so
+  `utf8.h` got a group that reads as Allegro did: `ReadCharLenient`, `PeekCharLenient`, `LeadByteLength`,
+  `CharCountLenient`, `SkipCharsLenient`, `CompareLenient`, `FindLenient`, `MapCharsInPlaceLenient`, and
+  `IsSpace` and `ToUpper` (its table in `string_utils.cpp`); `usetc` and `ucwidth` are the existing `SetChar` and
+  `Validate`. Proof, a temporary test beside Allegro's functions, 0 differences: decoding over every sequence
+  of 1 to 3 bytes (16,843,008) and 272,435,456 longer ones, encoding and width over every `int32`, the case
+  mappings and the white-space test over every code point, the ten string functions over 200,000 random texts
+  with broken, overlong and surrogate forms. Kept tests: `script_text_test.cpp` (new: 17 of the script's string
+  functions, 2 of the parser), 6 of the font text code, 10 of the new functions, the `%c` cases of
+  `scsprintf_test.cpp`; all were seen passing on the code before the change.
+- **Paths** (`paths`): `Path::MakeAbsolutePath` and `IsSameOrSubDir` without `canonicalize_filename` and
+  `make_relative_filename` (a file-local `MakeCanonicalPath`); 8 pins, passing before and after on Windows and,
+  run by the supervisor in WSL against the old and the new code, on Linux (8 of 8 each). Differences, all
+  meant: a path longer than 1,024 bytes is not cut; `$HOME` and a user's directory are read as UTF-8, not
+  Latin-1; a program that never set the file-name encoding reads the current directory as UTF-16.
+- **Blender setup and the software driver** (`blenders`): six functions in `gfx/blender.h`
+  (`SetOpacityBlender`, `SetTintBlender`, `SetColorizeBlender`, `SetColorizeDimBlender`,
+  `SetGammaBrightenBlender`, `SetGammaDarkenBlender`), each the old call moved; 18 blender functions that only
+  the engine's setup calls had named are no longer declared in the header; the driver's raw `BITMAP` over the
+  screen texture is a `Bitmap` re-pointed by the new `Bitmap::RewrapPixels`; the color conversion flags around a
+  copy are `BitmapHelper::CreateConvertedCopy`.
+- **Start-up** (`system`): `set_uformat`, `set_filename_encoding` and the `allegro_errno` lines are gone (UTF-8
+  is the library's initial format, and nothing first-party reaches a function that reads either setting: the
+  list is in the batch's report); `BitmapHelper::StartBitmapLibrary`, `ShutdownBitmapLibrary`,
+  `SetArgbPixelFormats` (seven copies of one `set_rgb_shifts` call and the engine's twelve assignments) and
+  `SetColorConversionWithoutPaletteOrAlphaLoss`.
+- **A cost found and removed** (`.compare/55/cmp_exe_funcs.py`, two builds with whole-program optimization and
+  debug information): with the pixel formats set through `set_rgb_shifts(...)`, a dozen pixel functions were 2
+  to 6 instructions longer and `_blender_masked_add32` called `_blender_add24` instead of holding it. The
+  engine had assigned the shifts as literals; green and alpha get the value they start with, MSVC then treats
+  them as constants in every blender, and a store of a parameter's value ends that. `SetArgbPixelFormats`
+  assigns constants, with a comment; after it the 49 blender, color and blended-sprite-loop functions of the
+  executable are instruction for instruction those of the build before the task (14 differ in an address or
+  in a jump target's name only). Red and blue are not constants in either build: Allegro's initial values
+  have them the other way round (OPEN.md).
+- **The profile** (`profile`; D9; `.compare/55/profile/`, a sampler in Python over dbghelp, checked on a program
+  with a known split; a build with whole-program optimization; each profile taken twice). Shares of the main
+  thread's samples outside the frame limiter's sleep, Software driver: the private AGS 4 game (53 rooms) 56 to
+  58% in the blenders called per pixel, about 4% in Allegro's loops, 16 to 17% in the copy to the texture and
+  the present, 7 to 8% in the script VM; the auto-test game 0.2 to 0.5% in the blenders, 10 to 16% present,
+  23 to 28% script VM; the private 8-bit game no blender sample (its main thread sleeps 97% of the time). Every
+  blended sample takes one path, `GfxUtil::DrawSpriteBlend`, `Bitmap::TransBlendBlt`,
+  `_linear_draw_trans_sprite32`, a blender: `_blender_mask_alpha32` (reached from a `_blender_masked_*32`),
+  `_argb2argb_blender`, `_blender_masked_add32`. No sample in `draw_lit_sprite`, the translucent primitives or
+  `Bitmap::BlendPixel`. The bound of what a loop per span could save there: 60 to 61% of the busy samples of
+  that game. Shares of samples, taken while other builds ran: no timing.
+- **Verified:** `prepush.py --auto` (the first run stopped at `tidy` with 20 findings: 19 on the 18 lines where a
+  batch had added `static` to the blender functions, one in a new test; the keyword taken off again, the code is
+  the same either way): `format`, `helpers`, `layers`, `buildlists`, `tidy`, `build`, `headers`, `libcxx`,
+  `emscripten`, `linux` (1,659 tests), `msbuild` (5 solutions, the Editor's NUnit); `ctest` in the batch tree
+  1,663; the auto-test game on Software, Direct3D 9, Direct3D 11 and OpenGL, 2,414 of 2,414 each; the private
+  AGS 4 game through its 53 rooms on Software, all pass; the private 8-bit game 8 of 9 (the ninth is a room
+  numbered 0, which `--startr 0` does not select: the runner's limit, OPEN.md).
+- **Not verified:** `acpland.cpp`, `acplios.cpp` and `jni_helper.cpp` (Android, iOS: an include and five lines
+  taken out, read only), macOS; the same comparison of the pixel functions with GCC's link-time optimization
+  (the engine's stores are the statements it had, plus one that assigns alpha its initial value); the text
+  functions were not timed (an inline function in place of two or three calls through pointers per character);
+  `sanitizers` and `fuzz` not run (no save code changed).
+- **Found, not fixed** (OPEN.md): ten defects of the script's string functions and the parser, four quirks of
+  the two `Path` functions, three of the mobile and web platform files.
+
 ### Open items from finished tasks
 
 The open items are kept in [OPEN.md](OPEN.md) since 2026-11-23, the one list of them. The items that this section held
