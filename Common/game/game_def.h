@@ -22,8 +22,6 @@
 #include <memory>
 #include <vector>
 
-#include <allegro.h> // RGB
-
 #include "game/audio_clip_def.h"
 #include "game/customproperties.h"
 #include "game/game_struct_defines.h"
@@ -31,6 +29,7 @@
 #include "game/main_game_file.h" // TODO: constants to separate header or split out reading functions
 #include "game/mouse_cursor_def.h"
 #include "game/scripteventtable.h"
+#include "gfx/bitmapdata.h"
 #include "gui/guidefines.h"
 #include "gui/guimain.h"
 #include "script/cc_script.h"

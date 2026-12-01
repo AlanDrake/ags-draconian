@@ -15,7 +15,6 @@
 // Script bindings registered by RegisterListBoxAPI().
 //
 //=============================================================================
-#include <allegro.h>
 
 #include "game/script_api/bindings.h"
 #include "game/ui/list_box.h"

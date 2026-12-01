@@ -175,3 +175,18 @@ TEST(BitmapHelper, CreateConvertedCopyKeepsOrConvertsTheMask)
     EXPECT_EQ(converted->GetPixel(1, 0), 0xF81F);
     EXPECT_EQ(converted->GetPixel(2, 0), 0x1106);
 }
+
+TEST(BitmapHelper, SetArgbPixelFormatsPutsRedInTheHighBits)
+{
+    const int shifts[] = {_rgb_r_shift_15, _rgb_g_shift_15, _rgb_b_shift_15, _rgb_r_shift_16, _rgb_g_shift_16,
+                          _rgb_b_shift_16, _rgb_r_shift_24, _rgb_g_shift_24, _rgb_b_shift_24, _rgb_r_shift_32,
+                          _rgb_g_shift_32, _rgb_b_shift_32, _rgb_a_shift_32};
+    BitmapHelper::SetArgbPixelFormats();
+    EXPECT_EQ(makecol15(0xFF, 0x80, 0x08), 0x7E01);
+    EXPECT_EQ(makecol16(0xFF, 0x80, 0x08), 0xFC01);
+    EXPECT_EQ(makecol24(0x10, 0x20, 0x30), 0x102030);
+    EXPECT_EQ(static_cast<uint32_t>(makeacol32(0x10, 0x20, 0x30, 0x40)), 0x40102030u);
+    // Other tests of this program read the library's default formats
+    set_rgb_shifts(shifts[0], shifts[1], shifts[2], shifts[3], shifts[4], shifts[5], shifts[6], shifts[7], shifts[8],
+                   shifts[9], shifts[10], shifts[11], shifts[12]);
+}

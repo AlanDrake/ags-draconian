@@ -24,7 +24,6 @@
 //=============================================================================
 #pragma once
 
-#include <allegro.h>
 
 #include "game/room_limits.h"
 #include "game/scripteventtable.h"

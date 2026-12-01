@@ -102,8 +102,6 @@
 #include <type_traits>
 #include <vector>
 
-#include <allegro.h> // get_palette, set_palette_range, get_uformat, set_uformat
-
 #include "data/assetmanager.h"
 #include "game/anim_flow.h"
 #include "game/audio/audio_clip.h"
@@ -864,7 +862,7 @@ protected:
     // Finishes the start as the engine does after what the fixture's start (StartGame) does of InitGameState: the
     // game's starting values (StartGameValues, with no fonts loaded: font 0 is 0 high), then engine_init_game_settings.
     // Puts back the globals that the latter sets outside the fixture's contexts: the GUI options, the GUI data version,
-    // Allegro's palette and text format. The GUI's color depth is set for them, as InitGameState sets it before
+    // the bitmap library's palette. The GUI's color depth is set for them, as InitGameState sets it before
     // (GUI::GetStandardColor asserts it).
     static void FinishStart()
     {
@@ -873,7 +871,6 @@ protected:
         const auto gui_options = GUI::Options;
         const GameDataVersion gui_data_version = GUI::DataVersion;
         const int gui_color_depth = GUI::Context.GameColorDepth;
-        const int text_format = get_uformat();
         PALETTE palette;
         get_palette(palette);
 
@@ -882,7 +879,6 @@ protected:
         engine_init_game_settings();
 
         set_palette_range(palette, 0, PAL_SIZE - 1, 0);
-        set_uformat(text_format);
         GUI::Context.GameColorDepth = gui_color_depth;
         GUI::DataVersion = gui_data_version;
         GUI::Options = gui_options;

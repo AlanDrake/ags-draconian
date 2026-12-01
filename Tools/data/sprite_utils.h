@@ -17,8 +17,6 @@
 #include <regex>
 #include <vector>
 
-#include <allegro.h>
-
 #include "data/game_utils.h"
 #include "gfx/bitmapdata.h"
 #include "gfx/sprite_file.h"

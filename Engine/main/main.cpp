@@ -22,8 +22,6 @@
 #include <memory>
 #include <set>
 
-#include <allegro.h> // allegro_exit
-
 #include "ac/def_version.h"
 #include "data/assetmanager.h"
 #include "debug/debug_log.h"
@@ -69,10 +67,6 @@ void main_init(int argc, char *argv[])
 {
     EngineServices &services = EngineServices::Current();
     set_our_eip(-999);
-
-    // Init libraries: set text encoding
-    set_uformat(U_UTF8);
-    set_filename_encoding(U_UNICODE);
 
     services.Version = Version(ACI_VERSION_STR " " SPECIAL_VERSION);
 #if defined(BUILD_STR)

@@ -14,6 +14,8 @@
 #include "gfx/bitmap.h"
 
 #include <array>
+#include <cerrno>
+#include <cstdlib>
 #include <memory>
 
 #include "gfx/image_file.h"
@@ -366,6 +368,21 @@ void BlitAllegroBitmap(Bitmap *dst, int x, int y, BITMAP *src, bool transparent)
     {
         dst->Blit(&wrapper, 0, 0, x, y, wrapper.GetWidth(), wrapper.GetHeight());
     }
+}
+
+bool StartBitmapLibrary()
+{
+    return install_allegro(SYSTEM_NONE, &errno, atexit) == 0;
+}
+
+void ShutdownBitmapLibrary()
+{
+    allegro_exit();
+}
+
+void SetColorConversionWithoutPaletteOrAlphaLoss()
+{
+    set_color_conversion(COLORCONV_MOST | COLORCONV_EXPAND_256);
 }
 
 } // namespace BitmapHelper

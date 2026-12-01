@@ -12,9 +12,9 @@
 //
 //=============================================================================
 #include "SpriteFileWriter_NET.h"
-#include <allegro.h>
 #include "NativeUtils.h"
 #include "gfx/bitmap.h"
+#include "gfx/bitmapdata.h"
 #include "util/file.h"
 
 using AGSBitmap = AGS::Common::Bitmap;

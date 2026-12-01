@@ -21,7 +21,6 @@
 #include <chrono>
 #include <stdio.h>
 
-#include <allegro.h>
 #include <emscripten.h>
 
 #include "SDL.h"

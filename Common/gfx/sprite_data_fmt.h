@@ -20,7 +20,6 @@
 //
 //=============================================================================
 #pragma once
-#include <allegro.h> // PALETTE
 
 #include "gfx/bitmapdata.h"
 #include "platform/types.h"

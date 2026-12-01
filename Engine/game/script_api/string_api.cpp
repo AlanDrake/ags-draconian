@@ -15,7 +15,6 @@
 // Script bindings registered by RegisterStringAPI().
 //
 //=============================================================================
-#include <allegro.h>
 
 #include "game/lib/string.h"
 #include "game/script_api/bindings.h"

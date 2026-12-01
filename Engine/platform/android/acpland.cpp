@@ -14,11 +14,12 @@
 #include "platform/platform.h"
 
 #if AGS_PLATFORM_OS_ANDROID
+#include <cstdarg>
+#include <cstdlib>
 #include <ctype.h>
 #include <stdio.h>
 
 #include <SDL.h>
-#include <allegro.h>
 #include <android/asset_manager_jni.h>
 #include <android/log.h>
 #include <jni.h>

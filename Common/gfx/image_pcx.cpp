@@ -16,7 +16,6 @@
 // Based on the work by Shawn Hargreaves, from Allegro 4 lib.
 //
 //=============================================================================
-#include <allegro.h>
 
 #include "gfx/bitmapdata.h"
 #include "util/stream.h"

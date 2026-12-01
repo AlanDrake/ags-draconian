@@ -14,7 +14,6 @@
 #include "platform/platform.h"
 
 #if AGS_PLATFORM_OS_ANDROID
-#include <allegro.h>
 #include <jni.h>
 
 #include "game/main_game_file.h"
@@ -25,17 +24,7 @@ extern "C" JNIEXPORT jstring JNICALL
 Java_uk_co_adventuregamestudio_runtime_NativeHelper_findGameDataInDirectory(JNIEnv *env, jobject object, jstring path)
 {
     auto cpath = env->GetStringUTFChars(path, nullptr);
-    // We have to configure parts of allegro lib because
-    // - we call al_find* during the search
-    // - allegro might not have been initialised yet
-    int tmp_errno = 0;
-    int *orig_allegro_errno = allegro_errno;
-    allegro_errno = &tmp_errno;
-    set_filename_encoding(U_UNICODE);
-
     auto result_str = FindGameData(cpath);
-
-    allegro_errno = orig_allegro_errno;
     env->ReleaseStringUTFChars(path, cpath);
 
     if (result_str.IsEmpty())

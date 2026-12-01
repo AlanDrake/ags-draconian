@@ -14,11 +14,12 @@
 #include "platform/platform.h"
 
 #if AGS_PLATFORM_OS_IOS
+#include <cstdlib>
 #include <ctype.h>
 #include <stdio.h>
 
 #include <SDL.h>
-#include <allegro.h>
+#include <unistd.h>
 
 #include "main/config.h"
 #include "platform/base/agsplatformdriver.h"

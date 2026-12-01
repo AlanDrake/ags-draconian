@@ -16,7 +16,9 @@
 // Based on the work by Seymour Shlien and Jonas Petersen, from Allegro 4 lib.
 //
 //=============================================================================
-#include <allegro.h>
+
+#include <cstdlib>
+#include <cstring>
 
 #include "gfx/bitmapdata.h"
 #include "util/memory.h"

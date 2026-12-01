@@ -30,6 +30,7 @@
 #include "game/video/video.h"
 #include "game/world/walk_behind.h"
 #include "gfx/ali3dexception.h"
+#include "gfx/bitmap.h"
 #include "gfx/graphicsdriver.h"
 #include "gui/guiinv.h"
 #include "gui/guimain.h"
@@ -81,21 +82,8 @@ void engine_pre_gfxmode_driver_cleanup()
 // Setup color conversion parameters
 void engine_setup_color_conversions(int /* display_color_depth */)
 {
-    // RGB shifts for Allegro's pixel data
-    _rgb_r_shift_32 = 16;
-    _rgb_g_shift_32 = 8;
-    _rgb_b_shift_32 = 0;
-    _rgb_r_shift_24 = 16;
-    _rgb_g_shift_24 = 8;
-    _rgb_b_shift_24 = 0;
-    _rgb_r_shift_16 = 11;
-    _rgb_g_shift_16 = 5;
-    _rgb_b_shift_16 = 0;
-    _rgb_r_shift_15 = 10;
-    _rgb_g_shift_15 = 5;
-    _rgb_b_shift_15 = 0;
-
-    set_color_conversion(COLORCONV_MOST | COLORCONV_EXPAND_256);
+    BitmapHelper::SetArgbPixelFormats();
+    BitmapHelper::SetColorConversionWithoutPaletteOrAlphaLoss();
 }
 
 // Setup drawing modes and color conversions;

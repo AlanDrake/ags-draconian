@@ -15,12 +15,11 @@
 // Builds a room file from the room sources of an AGS 4 project.
 //
 //=============================================================================
-#include <allegro.h>
-
 #include "ac/def_version.h"
 #include "data/agfreader.h"
 #include "data/room_build.h"
 #include "game/room_file.h"
+#include "gfx/bitmap.h"
 #include "script/cc_script.h"
 #include "util/cmdlineopts.h"
 #include "util/file.h"
@@ -211,8 +210,8 @@ int main(int argc, char *argv[])
     }
     const bool verbose = cmdargs.Opt.count("-v") || cmdargs.Opt.count("--verbose");
 
-    // Allegro RGB shifts, which image loading and color conversion use
-    set_rgb_shifts(10, 5, 0, 11, 5, 0, 16, 8, 0, 16, 8, 0, 24);
+    // The pixel layout, which image loading and color conversion use
+    BitmapHelper::SetArgbPixelFormats();
 
     const String room_dir = Path::ConcatPaths(Path::GetParent(Path::MakeAbsolutePath(agf_file)),
                                               String::FromFormat("Rooms/%d", room_number));

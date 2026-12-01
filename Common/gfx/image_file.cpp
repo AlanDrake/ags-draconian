@@ -13,8 +13,9 @@
 //=============================================================================
 #include "gfx/image_file.h"
 
-#include <allegro.h>
+#include <cstring>
 
+#include "gfx/bitmapdata.h"
 #include "util/file.h"
 #include "util/path.h"
 #include "util/stream.h"

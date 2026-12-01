@@ -16,15 +16,14 @@
 // Engine initialization
 //
 
-#include <cerrno>
 #include <cstdio>
+#include <cstdlib>
 #include <stdexcept>
 
 #include "platform/platform.h"
 #if AGS_PLATFORM_OS_WINDOWS
 #include <process.h> // _spawnl
 #endif
-#include <allegro.h> // allegro_install and _exit
 
 #include "data/assetmanager.h"
 #include "debug/debug_log.h"
@@ -58,6 +57,7 @@
 #include "game/world/object.h"
 #include "game/world/room_context.h"
 #include "game/world/view_frame.h"
+#include "gfx/bitmap.h"
 #include "gfx/ddb.h"
 #include "gfx/gfxdriverfactory.h"
 #include "gfx/graphicsdriver.h"
@@ -109,8 +109,7 @@ bool engine_init_backend()
     }
     sys_evt_register_ags_events();
 
-    // Initialize stripped allegro library
-    if (install_allegro(SYSTEM_NONE, &errno, atexit))
+    if (!BitmapHelper::StartBitmapLibrary())
     {
         services.Platform->DisplayAlert("Internal error: unable to initialize stripped Allegro 4 library.");
         return false;
@@ -662,8 +661,6 @@ void engine_init_game_settings()
         services.SeparateMusicLib = false;
     }
 
-    // Since 4.0 AGS engine always works in UTF-8 mode
-    set_uformat(U_UTF8);
     String game_encoding;
     if (game.Options[OPT_GAMETEXTENCODING] == 65001) // utf-8 codepage number
         game_encoding = "UTF-8";

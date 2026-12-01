@@ -16,8 +16,8 @@
 
 #if AGS_PLATFORM_IS_XDG_UNIX
 #include <cstdio>
+#include <cstdlib>
 
-#include <allegro.h>
 #include <pwd.h>
 #include <sys/stat.h>
 #include <unistd.h>

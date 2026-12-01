@@ -19,8 +19,6 @@
 
 #include <cstdio>
 
-#include <allegro.h> // find files, allegro_exit
-
 #include "data/assetmanager.h"
 #include "debug/agseditordebugger.h"
 #include "debug/debug_log.h"
@@ -253,7 +251,7 @@ void quit(const char *quitmsg)
     // WARNING: no Allegro objects should remain in memory after this,
     // if their destruction is called later, program will crash!
     shutdown_font_renderer();
-    allegro_exit();
+    BitmapHelper::ShutdownBitmapLibrary();
     sys_main_shutdown();
 
     services.Platform->PostBackendExit();

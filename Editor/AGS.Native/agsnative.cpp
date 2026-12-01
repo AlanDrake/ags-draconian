@@ -661,10 +661,6 @@ void DrawFontAt(HDC hdc, int fontnum, bool only_valid_chars,
     const color_t text_color = is_shaded_wfn ?
         makeacol32(136, 136, 136, 255) :
         tempblock->GetCompatibleColor(15); // fixed white color
-    const int old_uformat = get_uformat();
-    const int want_uformat = U_UTF8;
-    if (old_uformat != want_uformat)
-        set_uformat(want_uformat);
     for (int i = first_cell; i < char_count; ++i)
     {
         const int c = only_valid_chars ? (*char_codes)[i] : i;
@@ -677,8 +673,6 @@ void DrawFontAt(HDC hdc, int fontnum, bool only_valid_chars,
             draw_aty + char_row * (cell_h + cell_space_y) + char_off.Y,
             fontnum, text_color, uchar);
     }
-    if (old_uformat != want_uformat)
-        set_uformat(old_uformat);
 
     if (scaling != 1.f)
         drawBlockScaledAt(hdc, tempblock.get(), dc_atx, dc_aty, scaling);
@@ -713,9 +707,7 @@ void DrawTextUsingFontAt(HDC hdc, const AGSString &text, int fontnum, bool right
     {
         for (size_t rr = 0; rr < lines.Count(); rr++)
         {
-            (get_uformat() == U_UTF8) ?
-                lines[rr].ReverseUTF8() :
-                lines[rr].Reverse();
+            lines[rr].ReverseUTF8();
         }
     }
 
@@ -851,16 +843,13 @@ int get_adjusted_spriteheight(int spr) {
 
 void setup_color_conversions()
 {
-    // Init Allegro RGB shifts; necessary for doing color conversions
-    set_rgb_shifts(10, 5, 0, 11, 5, 0, 16, 8, 0, 16, 8, 0, 24);
+    // The pixel layout; necessary for doing color conversions
+    BitmapHelper::SetArgbPixelFormats();
 }
 
 bool initialize_native()
 {
-    // Set text encoding and init allegro
-    set_uformat(U_UTF8);
-    set_filename_encoding(U_UNICODE);
-    install_allegro(SYSTEM_NONE, &errno, atexit);
+    BitmapHelper::StartBitmapLibrary();
     setup_color_conversions();
 
     AssetMgr.reset(new AssetManager());
@@ -888,7 +877,7 @@ void shutdown_native()
     // We must dispose all native bitmaps before shutting down the library
     shutdown_font_renderer();
     spriteset.Reset();
-    allegro_exit();
+    BitmapHelper::ShutdownBitmapLibrary();
     AssetMgr.reset();
 }
 
@@ -1538,7 +1527,6 @@ void GameFontUpdated(Game ^game, int fontNumber, bool forceUpdate);
 
 void GameUpdated(Game ^game, bool forceUpdate)
 {
-  set_uformat(U_UTF8);
   // TODO: this function may get called when only one item is added/removed or edited;
   // probably it would be best to split it up into several callbacks at some point.
   thisgame.BytesPerPixel = (int)game->Settings->ColorDepth;

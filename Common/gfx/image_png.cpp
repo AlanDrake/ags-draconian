@@ -19,7 +19,6 @@
 //=============================================================================
 #include <cstring>
 
-#include <allegro.h>
 // TODO: may create a separate header for including stb_image.h
 // with these predeclared flags
 #define STBI_NO_STDIO

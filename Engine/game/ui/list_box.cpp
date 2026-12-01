@@ -14,9 +14,8 @@
 #include "game/ui/list_box.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <vector>
-
-#include <allegro.h> // find files
 
 #include "data/assetmanager.h"
 #include "debug/debug_log.h"

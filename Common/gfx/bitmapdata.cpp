@@ -16,8 +16,6 @@
 // if this dependency will cause trouble (e.g. for tools).
 #include "gfx/bitmapdata.h"
 
-#include <allegro.h>
-
 #include "util/memory.h"
 
 namespace AGS

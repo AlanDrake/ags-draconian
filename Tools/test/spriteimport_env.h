@@ -13,8 +13,8 @@
 //=============================================================================
 #pragma once
 
-#include <allegro.h>
-
+#include "gfx/bitmap.h"
+#include "gfx/bitmapdata.h"
 #include "gtest/gtest.h"
 
 class SpriteImportEnv : public ::testing::Environment
@@ -22,8 +22,8 @@ class SpriteImportEnv : public ::testing::Environment
 public:
     void SetUp() override
     {
-        // Init Allegro RGB shifts; necessary for doing color conversions
-        set_rgb_shifts(10, 5, 0, 11, 5, 0, 16, 8, 0, 16, 8, 0, 24);
+        // The pixel layout, which image loading and color conversion use
+        AGS::Common::BitmapHelper::SetArgbPixelFormats();
         // Force internal "bestfit" table to initialize, as our tests may be
         // run in parallel, having it initialized during the test may cause
         // race condition.

@@ -20,6 +20,7 @@
 #include "game/room_def.h"
 #include "game/room_file.h"
 #include "game/room_file_blocks.h"
+#include "gfx/bitmap.h"
 #include "gfx/image_file.h"
 #include "script/cc_script.h"
 #include "util/file.h"
@@ -94,8 +95,8 @@ const CstrArr<kNumContentTypes> &GetContentNames()
 
 void Init()
 {
-    // Init Allegro RGB shifts; necessary for doing color conversions
-    set_rgb_shifts(10, 5, 0, 11, 5, 0, 16, 8, 0, 16, 8, 0, 24);
+    // The pixel layout, which image loading and color conversion use
+    BitmapHelper::SetArgbPixelFormats();
 }
 
 HRoomFileError ReadOnlyScriptNames(RoomDataExt &room, std::unique_ptr<Stream> &&in, RoomFileVersion data_ver)

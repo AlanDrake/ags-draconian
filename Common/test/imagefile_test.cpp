@@ -15,8 +15,7 @@
 #include <memory>
 #include <vector>
 
-#include <allegro.h>
-
+#include "gfx/bitmapdata.h"
 #include "gfx/image_file.h"
 #include "gtest/gtest.h"
 #include "util/memorystream.h"

@@ -13,9 +13,9 @@
 //=============================================================================
 #include "commands.h"
 
-#include <allegro.h>
-
 #include "data/sprite_utils.h"
+#include "gfx/bitmap.h"
+#include "gfx/bitmapdata.h"
 #include "gfx/image_file.h"
 #include "gfx/sprite_file.h"
 #include "util/directory.h"
@@ -31,8 +31,8 @@ namespace SpritePak
 
 void Init()
 {
-    // Init Allegro RGB shifts; necessary for doing color conversions
-    set_rgb_shifts(10, 5, 0, 11, 5, 0, 16, 8, 0, 16, 8, 0, 24);
+    // The pixel layout, which image loading and color conversion use
+    BitmapHelper::SetArgbPixelFormats();
 }
 
 static HError OpenSpriteFile(SpriteFile &reader, const String &sprite_file, const String &index_file,

@@ -12,7 +12,6 @@
 //
 //=============================================================================
 #include "SpriteFileReader_NET.h"
-#include <allegro.h>
 #include "NativeUtils.h"
 #include "gfx/bitmap.h"
 #include "util/file.h"

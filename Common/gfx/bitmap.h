@@ -157,6 +157,39 @@ void ReadPixelsFromMemory(Bitmap *dst, const uint8_t *src_buffer, const size_t s
 // if "transparent" is set, the pixels of the mask color are skipped, otherwise they are copied.
 void BlitAllegroBitmap(Bitmap *dst, int x, int y, BITMAP *src, bool transparent);
 
+// Starts the bitmap library under Bitmap: its errors go to the calling thread's errno, and
+// ShutdownBitmapLibrary is registered to run at the program's exit. Returns false on failure.
+bool StartBitmapLibrary();
+// Releases what the bitmap library holds. A bitmap destroyed after it crashes the program.
+void ShutdownBitmapLibrary();
+// Sets the layout of the 15, 16, 24 and 32-bit pixels which every program of this repository reads and
+// writes: 0xAARRGGBB, 0xRRGGBB, RGB 5:6:5 and RGB 5:5:5, red in the high bits. The image readers and
+// writers, the conversions between color depths and the color functions use it. Inline: the tools link
+// the pixel functions of the library without the Bitmap class.
+// Each shift is assigned as a constant, not passed through set_rgb_shifts: where a shift only ever gets
+// the value it starts with (green and alpha), a build with whole-program optimization puts that constant
+// into the blenders that run per pixel, which a store of a parameter's value prevents.
+inline void SetArgbPixelFormats()
+{
+    _rgb_r_shift_15 = 10;
+    _rgb_g_shift_15 = 5;
+    _rgb_b_shift_15 = 0;
+    _rgb_r_shift_16 = 11;
+    _rgb_g_shift_16 = 5;
+    _rgb_b_shift_16 = 0;
+    _rgb_r_shift_24 = 16;
+    _rgb_g_shift_24 = 8;
+    _rgb_b_shift_24 = 0;
+    _rgb_r_shift_32 = 16;
+    _rgb_g_shift_32 = 8;
+    _rgb_b_shift_32 = 0;
+    _rgb_a_shift_32 = 24;
+}
+// Allows every conversion between color depths except those to 8-bit and those of a 32-bit bitmap with
+// alpha to a lower depth: LoadBitmap without a wanted depth converts an image to the default color depth
+// only where its conversion is allowed (the library allows all of them by default).
+void SetColorConversionWithoutPaletteOrAlphaLoss();
+
 } // namespace BitmapHelper
 
 } // namespace Common

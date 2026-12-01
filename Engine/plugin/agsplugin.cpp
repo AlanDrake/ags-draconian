@@ -13,8 +13,6 @@
 //=============================================================================
 #include <vector>
 
-#include <allegro.h>
-
 #include "game/world/room_state.h"
 #include "platform/platform.h"
 #if AGS_PLATFORM_OS_WINDOWS
