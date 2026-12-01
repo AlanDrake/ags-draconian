@@ -401,17 +401,15 @@ void Button_SetPushedTextColor(GUIButton *btn, int color)
 bool UpdateAnimatingButton(Game &game, int bu)
 {
     AnimatingGUIButton &abtn = game.ButtonAnimations[bu];
-    if (abtn.Wait > 0)
-    {
-        abtn.Wait--;
+    const ViewAnimStep step = StepViewAnim(game, abtn.View, abtn.Loop, abtn.Frame, abtn.Anim, abtn.Wait);
+    if (step == ViewAnimStep::Wait)
         return true;
-    }
-    if (!CycleViewAnim(game, abtn.View, abtn.Loop, abtn.Frame, abtn.Anim))
-        return false;
-
-    ABut_CheckViewFrame(abtn);
-    abtn.Wait = abtn.Anim.Delay + game.Views[abtn.View].Loops[abtn.Loop].Frames[abtn.Frame].Delay;
-    return true;
+    // the button shows the frame, also the one where the animation stopped (the first one after OnceAndReset)
+    if (step == ViewAnimStep::NewFrame)
+        ABut_CheckViewFrame(abtn);
+    else
+        UpdateButtonState(abtn);
+    return step != ViewAnimStep::End;
 }
 
 void StopButtonAnimation(int idx)

@@ -197,6 +197,18 @@ int SetFirstAnimFrame(int view, int loop, int sframe, AnimFlowDirection dir);
 // AnimationFlowParams may be modified if direction changes, according to flow style;
 // returns whether the animation should continue.
 bool CycleViewAnim(Game &game, int view, uint16_t &o_loop, uint16_t &o_frame, AnimFlowParams &anim_params);
+// What one game loop of a view animation did (StepViewAnim)
+enum class ViewAnimStep
+{
+    Wait,      // counted the wait down
+    SameFrame, // moved to a frame of the same number (a one-frame loop again, or the next loop's)
+    NewFrame,  // moved to a frame of another number: the one whose sound and event run
+    End        // ended, on the frame where CycleViewAnim left loop and frame
+};
+// One game loop of the view animation of an object, a button or an overlay: counts the wait down, or moves loop and
+// frame on (CycleViewAnim) and, while the animation goes on, sets the next wait to the animation's delay plus the
+// frame's. The caller shows the frame and runs its sound and event (only on NewFrame, as a character's tick does).
+ViewAnimStep StepViewAnim(Game &game, int view, uint16_t &loop, uint16_t &frame, ViewAnimateParams &anim, int &wait);
 
 // Tests if the standard move/walk parameters are in valid range, if not then clamps them and
 // reports a script warning. BLOCKING, IN_BACKGROUND, ANYWHERE and WALKABLE_AREAS are converted to 1 or 0.

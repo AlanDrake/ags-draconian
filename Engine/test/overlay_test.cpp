@@ -612,14 +612,29 @@ TEST_F(OverlayAnimation, OnceEndsOnTheLastFrame)
     EXPECT_EQ(kFirstSprite + 1, Sprite());
 }
 
-// D1: an overlay's OnceAndReset animation ends as Once does: the first frame is not shown, the last stays
-TEST_F(OverlayAnimation, OnceAndResetEndsOnTheLastFrame)
+// D1: an overlay's OnceAndReset animation ends on its first frame, which is shown, as a character's, an object's and a
+// button's; the animation is reset as at the end of Once (View reads 0, Loop and Frame 0)
+TEST_F(OverlayAnimation, OnceAndResetEndsOnTheFirstFrame)
 {
     Animate(0, 0, kAnimFlow_OnceAndReset);
     Tick(kLoopsToTheEnd);
     EXPECT_FALSE(AnimatedOverlay_GetAnimating(_scriptOver.get()));
     EXPECT_EQ(0, AnimatedOverlay_GetView(_scriptOver.get()));
     EXPECT_EQ(0, AnimatedOverlay_GetFrame(_scriptOver.get()));
+    EXPECT_EQ(kFirstSprite, Sprite());
+}
+
+// D1: a backward OnceAndReset animation starts on the loop's last frame and ends there, which is shown
+TEST_F(OverlayAnimation, BackwardOnceAndResetEndsOnTheLastFrame)
+{
+    AnimatedOverlay_Animate(_scriptOver.get(), kView + 1, 0, 0, kAnimFlow_OnceAndReset, 0 /* not blocking */,
+                            kAnimDirBackward, 0, 100);
+    EXPECT_EQ(1, AnimatedOverlay_GetFrame(_scriptOver.get()));
+    Tick(kLoopsToTheEnd - 1);
+    EXPECT_TRUE(AnimatedOverlay_GetAnimating(_scriptOver.get()));
+    EXPECT_EQ(kFirstSprite, Sprite());
+    Tick(1);
+    EXPECT_FALSE(AnimatedOverlay_GetAnimating(_scriptOver.get()));
     EXPECT_EQ(kFirstSprite + 1, Sprite());
 }
 
@@ -634,8 +649,8 @@ TEST_F(OverlayAnimation, RepeatStartsAgain)
     EXPECT_EQ(kFirstSprite, Sprite());
 }
 
-// D2: an overlay's repeating animation of a one-frame loop stays on the frame; it asks for the frame's sound at every
-// step (no frame event: the overlay has none), which only the audio system would show: not pinned
+// D2: an overlay's repeating animation of a one-frame loop stays on the frame; it asks for the frame's sound only at
+// the start, as every type (no frame event: the overlay has none), which only the audio system would show: not pinned
 TEST_F(OverlayAnimation, OneFrameLoopStaysOnItsFrame)
 {
     Animate(1, 0, kAnimFlow_Repeat);
@@ -644,5 +659,20 @@ TEST_F(OverlayAnimation, OneFrameLoopStaysOnItsFrame)
     EXPECT_EQ(1, AnimatedOverlay_GetLoop(_scriptOver.get()));
     EXPECT_EQ(0, AnimatedOverlay_GetFrame(_scriptOver.get()));
     EXPECT_EQ(0, Wait());
+    EXPECT_EQ(kFirstSprite + 2, Sprite());
+}
+
+// D2: a step from a one-frame loop into the next loop (RunNextLoop) keeps the frame number 0: the overlay shows the
+// next loop's frame (its sound is not asked for, as for every type: not pinned)
+TEST_F(OverlayAnimation, StepIntoTheNextLoopOnTheSameFrameNumberShowsItsFrame)
+{
+    auto &first_loop = Game::Current().Views[kView].Loops[0];
+    first_loop.FrameCount = 1;
+    first_loop.Flags = LOOPFLAG_RUNNEXTLOOP;
+    Animate(0, 0, kAnimFlow_Once);
+    Tick(kAnimFrameDelay0 + 1);
+    EXPECT_TRUE(AnimatedOverlay_GetAnimating(_scriptOver.get()));
+    EXPECT_EQ(1, AnimatedOverlay_GetLoop(_scriptOver.get()));
+    EXPECT_EQ(0, AnimatedOverlay_GetFrame(_scriptOver.get()));
     EXPECT_EQ(kFirstSprite + 2, Sprite());
 }

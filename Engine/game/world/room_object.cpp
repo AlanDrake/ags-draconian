@@ -132,28 +132,21 @@ void RoomObject::UpdateCyclingView(Game &game, int ref_id)
         return;
     if (View == RoomObject::NoView)
         return;
-    if (AnimWait > 0)
-    {
-        AnimWait--;
+    const ViewAnimStep step = StepViewAnim(game, View, Loop, Frame, Anim, AnimWait);
+    if (step == ViewAnimStep::Wait)
         return;
-    }
-
-    if (!CycleViewAnim(game, View, Loop, Frame, Anim))
-    {
+    if (step == ViewAnimStep::End)
         Anim = ViewAnimateParams();
-    }
 
-    ViewFrame *vfptr = &game.Views[View].Loops[Loop].Frames[Frame];
-    if (vfptr->Sprite > UINT16_MAX)
-        debug_script_warn("Object's (id %d) sprite %d is outside of internal range (%d), reset to 0", ref_id,
-                          vfptr->Sprite, UINT16_MAX);
-    Sprite = Math::InRangeOrDef<uint16_t>(vfptr->Sprite, 0);
+    // the object shows the frame, also the one where the animation stopped (the first one after OnceAndReset)
+    const int sprite = game.Views[View].Loops[Loop].Frames[Frame].Sprite;
+    if (sprite > UINT16_MAX)
+        debug_script_warn("Object's (id %d) sprite %d is outside of internal range (%d), reset to 0", ref_id, sprite,
+                          UINT16_MAX);
+    Sprite = Math::InRangeOrDef<uint16_t>(sprite, 0);
 
-    if (!is_animating())
-        return;
-
-    AnimWait = Anim.Delay + vfptr->Delay;
-    CheckViewFrame();
+    if (step == ViewAnimStep::NewFrame)
+        CheckViewFrame();
 }
 
 void RoomObject::OnStopMoving()

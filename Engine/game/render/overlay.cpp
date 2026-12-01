@@ -1059,14 +1059,11 @@ void UpdateOverlayAnimations()
         if (aover.GetPauseWithGame() && IsGamePaused())
             continue;
 
-        if (aover.UpdateOnce(game))
-        {
-            UpdateOverlayState(game, aover);
-        }
-        else
-        {
+        // the overlay shows the frame, also the one where the animation stopped (the first one after OnceAndReset)
+        const bool goes_on = aover.UpdateOnce(game);
+        UpdateOverlayState(game, aover);
+        if (!goes_on)
             aover.Reset();
-        }
     }
 }
 

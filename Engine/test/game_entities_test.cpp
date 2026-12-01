@@ -7546,8 +7546,8 @@ TEST_F(GameAnimations, CharacterAnimationOnceEndsOnTheLastFrame)
 }
 
 // D1: a character's OnceAndReset animation ends on its first frame, which is shown (Loop and Frame) and whose event
-// runs again (the frame number changed: D2). The object shows the first frame without its event; the button and the
-// overlay stay on the last frame.
+// runs again (the frame number changed: D2). The object, the button and the overlay show the first frame without its
+// event.
 TEST_F(GameAnimations, CharacterAnimationOnceAndResetEndsOnTheFirstFrame)
 {
     ASSERT_TRUE(_scripts->IsReady());
@@ -7578,7 +7578,7 @@ TEST_F(GameAnimations, CharacterAnimationRepeatStartsAgain)
 }
 
 // D2: a character's repeating animation of a one-frame loop runs the frame's event (and asks for its sound) only at the
-// start: a step that keeps the frame number does not. The object and the button run it at every step.
+// start: a step that keeps the frame number does not, for every type
 TEST_F(GameAnimations, CharacterOneFrameLoopRunsItsEventOnlyAtTheStart)
 {
     ASSERT_TRUE(_scripts->IsReady());
@@ -7591,7 +7591,26 @@ TEST_F(GameAnimations, CharacterOneFrameLoopRunsItsEventOnlyAtTheStart)
     EXPECT_EQ((std::vector<std::string>{"cPerson0_FrameEvent(1,0)"}), Calls());
 }
 
-// D6: a disabled character does not animate (a warning); its loop is checked first, a bad one quits (not run here)
+// D2: a step from a one-frame loop into the next loop (RunNextLoop) keeps the frame number 0: the character is on the
+// next loop and the frame's event does not run (the rule compares the frame number only)
+TEST_F(GameAnimations, CharacterStepIntoTheNextLoopOnTheSameFrameNumberRunsNoEvent)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    Game &game = Game::Current();
+    auto &first_loop = game.Views[kFramedView].Loops[0];
+    first_loop.FrameCount = 1;
+    first_loop.Flags = LOOPFLAG_RUNNEXTLOOP;
+    Character &ch = game.Characters[0];
+    AnimateCharacter(0, 0, kAnimFlow_Once);
+    TickCharacter(kAnimFrameDelay0 + 1);
+    EXPECT_TRUE(ch.IsAnimating());
+    EXPECT_EQ(1, ch.Loop);
+    EXPECT_EQ(0, ch.Frame);
+    EXPECT_EQ((std::vector<std::string>{"cPerson0_FrameEvent(0,0)"}), Calls());
+}
+
+// D6: a disabled character does not animate (a warning) before anything else happens to it, as a disabled object: an
+// idling character stays idling, and a bad loop is not checked (no quit)
 TEST_F(GameAnimations, CharacterDisabledDoesNotAnimate)
 {
     ASSERT_TRUE(_scripts->IsReady());
@@ -7599,6 +7618,23 @@ TEST_F(GameAnimations, CharacterDisabledDoesNotAnimate)
     ch.set_enabled(false);
     AnimateCharacter(0, 0, kAnimFlow_Once);
     EXPECT_FALSE(ch.IsAnimating());
+    ch.IdleTimeLeft = -1; // idling
+    AnimateCharacter(99 /* no such loop */, 0, kAnimFlow_Once);
+    EXPECT_FALSE(ch.IsAnimating());
+    EXPECT_TRUE(ch.is_idling());
+    EXPECT_EQ(kFramedView, ch.View);
+    EXPECT_TRUE(Calls().empty());
+}
+
+// D6: a character without a view does not animate (a warning), as an object without one
+TEST_F(GameAnimations, CharacterWithoutAViewDoesNotAnimate)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    Character &ch = Game::Current().Characters[0];
+    ch.View = -1;
+    AnimateCharacter(0, 0, kAnimFlow_Once);
+    EXPECT_FALSE(ch.IsAnimating());
+    EXPECT_EQ(-1, ch.View);
     EXPECT_TRUE(Calls().empty());
 }
 
@@ -7679,8 +7715,9 @@ TEST_F(GameAnimations, ButtonAnimationOnceEndsOnTheLastFrame)
     EXPECT_EQ((std::vector<std::string>{"button0_FrameEvent(0,0)", "button0_FrameEvent(0,1)"}), Calls());
 }
 
-// D1: a button's OnceAndReset animation ends as Once does: the first frame is not shown, the last stays, no event
-TEST_F(GameAnimations, ButtonAnimationOnceAndResetEndsOnTheLastFrame)
+// D1: a button's OnceAndReset animation ends on its first frame, which is shown, as a character's and an object's; its
+// record goes as at the end of Once (View, Loop and Frame read 0), and no event runs at the end
+TEST_F(GameAnimations, ButtonAnimationOnceAndResetEndsOnTheFirstFrame)
 {
     ASSERT_TRUE(_scripts->IsReady());
     Game &game = Game::Current();
@@ -7690,7 +7727,9 @@ TEST_F(GameAnimations, ButtonAnimationOnceAndResetEndsOnTheLastFrame)
     EXPECT_TRUE(game.ButtonAnimations.empty());
     EXPECT_EQ(0, Button_GetAnimView(&btn));
     EXPECT_EQ(0, Button_GetAnimFrame(&btn));
-    EXPECT_EQ(kFirstSprite + 1, btn.GetNormalImage());
+    EXPECT_EQ(kFirstSprite, btn.GetNormalImage());
+    EXPECT_EQ(0, btn.GetMouseOverImage());
+    EXPECT_EQ(0, btn.GetPushedImage());
     EXPECT_EQ((std::vector<std::string>{"button0_FrameEvent(0,0)", "button0_FrameEvent(0,1)"}), Calls());
 }
 
@@ -7710,9 +7749,9 @@ TEST_F(GameAnimations, ButtonAnimationRepeatStartsAgain)
         Calls());
 }
 
-// D2: a button's repeating animation of a one-frame loop runs the frame's event (and asks for its sound) at every
-// step; the character only at the start
-TEST_F(GameAnimations, ButtonOneFrameLoopRunsItsEventAtEveryStep)
+// D2: a button's repeating animation of a one-frame loop runs the frame's event (and asks for its sound) only at the
+// start, as a character's
+TEST_F(GameAnimations, ButtonOneFrameLoopRunsItsEventOnlyAtTheStart)
 {
     ASSERT_TRUE(_scripts->IsReady());
     Game &game = Game::Current();
@@ -7720,7 +7759,25 @@ TEST_F(GameAnimations, ButtonOneFrameLoopRunsItsEventAtEveryStep)
     TickButtons(3);
     ASSERT_EQ(1u, game.ButtonAnimations.size());
     EXPECT_EQ(0, game.ButtonAnimations[0].Frame);
-    EXPECT_EQ((std::vector<std::string>(4, "button0_FrameEvent(1,0)")), Calls());
+    EXPECT_EQ((std::vector<std::string>{"button0_FrameEvent(1,0)"}), Calls());
+}
+
+// D2: a step from a one-frame loop into the next loop (RunNextLoop) keeps the frame number 0: the button shows the
+// next loop's frame and its event does not run, as for a character
+TEST_F(GameAnimations, ButtonStepIntoTheNextLoopOnTheSameFrameNumberRunsNoEvent)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    Game &game = Game::Current();
+    auto &first_loop = game.Views[kFramedView].Loops[0];
+    first_loop.FrameCount = 1;
+    first_loop.Flags = LOOPFLAG_RUNNEXTLOOP;
+    AnimateButton(0, 0, kAnimFlow_Once);
+    TickButtons(kAnimFrameDelay0 + 1);
+    ASSERT_EQ(1u, game.ButtonAnimations.size());
+    EXPECT_EQ(1, game.ButtonAnimations[0].Loop);
+    EXPECT_EQ(0, game.ButtonAnimations[0].Frame);
+    EXPECT_EQ(kFirstSprite + 2, game.GuiButtons[0].GetNormalImage());
+    EXPECT_EQ((std::vector<std::string>{"button0_FrameEvent(0,0)"}), Calls());
 }
 
 // D12: a character's move along a path starts on the path's first point forwards and on its last point backwards; the

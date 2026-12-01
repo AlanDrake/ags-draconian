@@ -450,16 +450,10 @@ bool AnimatedOverlay::UpdateOnce(Game &game)
     if (!Anim.IsValid())
         return false;
 
-    if (AnimWait > 0)
-    {
-        AnimWait--;
-        return true;
-    }
-    if (!CycleViewAnim(game, View, Loop, Frame, Anim))
-        return false;
-    CheckViewFrame(View, Loop, Frame, Anim.AudioVolume);
-    AnimWait = Anim.Delay + game.Views[View].Loops[Loop].Frames[Frame].Delay;
-    return true;
+    const ViewAnimStep step = StepViewAnim(game, View, Loop, Frame, Anim, AnimWait);
+    if (step == ViewAnimStep::NewFrame)
+        CheckViewFrame(View, Loop, Frame, Anim.AudioVolume);
+    return step != ViewAnimStep::End;
 }
 
 void AnimatedOverlay::Reset()

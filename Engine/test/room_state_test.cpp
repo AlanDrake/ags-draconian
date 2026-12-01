@@ -2359,8 +2359,8 @@ TEST_F(ObjectAnimation, OnceEndsOnTheLastFrame)
     EXPECT_EQ((std::vector<std::string>{"oThing0_FrameEvent(0,0)", "oThing0_FrameEvent(0,1)"}), Calls());
 }
 
-// D1: an object's OnceAndReset animation ends on its first frame, which is shown (Frame, Graphic), without its event;
-// the character also runs the event, the button and the overlay stay on the last frame
+// D1: an object's OnceAndReset animation ends on its first frame, which is shown (Frame, Graphic), without its event,
+// as a button's and an overlay's; the character also runs the event
 TEST_F(ObjectAnimation, OnceAndResetEndsOnTheFirstFrame)
 {
     ASSERT_TRUE(_scripts->IsReady());
@@ -2390,20 +2390,37 @@ TEST_F(ObjectAnimation, RepeatStartsAgain)
         Calls());
 }
 
-// D2: an object's repeating animation of a one-frame loop runs the frame's event (and asks for its sound) at every
-// step; the character only at the start
-TEST_F(ObjectAnimation, OneFrameLoopRunsItsEventAtEveryStep)
+// D2: an object's repeating animation of a one-frame loop runs the frame's event (and asks for its sound) only at the
+// start: a step that keeps the frame number does not, as for a character
+TEST_F(ObjectAnimation, OneFrameLoopRunsItsEventOnlyAtTheStart)
 {
     ASSERT_TRUE(_scripts->IsReady());
     Animate(1, 0, kAnimFlow_Repeat);
     Tick(3);
     EXPECT_EQ(1, Object_GetAnimating(&_obj));
     EXPECT_EQ(0, Object_GetFrame(&_obj));
-    EXPECT_EQ((std::vector<std::string>(4, "oThing0_FrameEvent(1,0)")), Calls());
+    EXPECT_EQ((std::vector<std::string>{"oThing0_FrameEvent(1,0)"}), Calls());
 }
 
-// D6: a disabled object, or one without a view, does not animate (a warning, before the loop is checked); a disabled
-// character's bad loop quits
+// D2: a step from a one-frame loop into the next loop (RunNextLoop) keeps the frame number 0: the next loop's frame is
+// shown and its event does not run, as for a character
+TEST_F(ObjectAnimation, StepIntoTheNextLoopOnTheSameFrameNumberRunsNoEvent)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    auto &first_loop = Game::Current().Views[0].Loops[0];
+    first_loop.FrameCount = 1;
+    first_loop.Flags = LOOPFLAG_RUNNEXTLOOP;
+    Animate(0, 0, kAnimFlow_Once);
+    Tick(kAnimFrameDelay0 + 1);
+    EXPECT_EQ(1, Object_GetAnimating(&_obj));
+    EXPECT_EQ(1, Object_GetLoop(&_obj));
+    EXPECT_EQ(0, Object_GetFrame(&_obj));
+    EXPECT_EQ(kFirstSprite + 2, Object_GetGraphic(&_obj));
+    EXPECT_EQ((std::vector<std::string>{"oThing0_FrameEvent(0,0)"}), Calls());
+}
+
+// D6: a disabled object, or one without a view, does not animate (a warning, before the loop is checked), as a
+// character
 TEST_F(ObjectAnimation, DisabledOrViewlessObjectDoesNotAnimate)
 {
     ASSERT_TRUE(_scripts->IsReady());

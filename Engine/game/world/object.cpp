@@ -1966,6 +1966,20 @@ bool CycleViewAnim(Game &game, int view, uint16_t &o_loop, uint16_t &o_frame, An
     return !is_done; // have we finished animating?
 }
 
+ViewAnimStep StepViewAnim(Game &game, int view, uint16_t &loop, uint16_t &frame, ViewAnimateParams &anim, int &wait)
+{
+    if (wait > 0)
+    {
+        wait--;
+        return ViewAnimStep::Wait;
+    }
+    const uint16_t old_frame = frame;
+    if (!CycleViewAnim(game, view, loop, frame, anim))
+        return ViewAnimStep::End;
+    wait = anim.Delay + game.Views[view].Loops[loop].Frames[frame].Delay;
+    return (frame != old_frame) ? ViewAnimStep::NewFrame : ViewAnimStep::SameFrame;
+}
+
 void ValidateMoveParams(const char *apiname, const char *objname, int &blocking, int &ignwal)
 {
     if (blocking == BLOCKING)

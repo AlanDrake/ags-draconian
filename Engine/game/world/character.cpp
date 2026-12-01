@@ -414,19 +414,28 @@ void Character_AddWaypoint(Character *ch, int x, int y)
 void Character_Animate(Character *ch, int loop, int delay, int repeat, int blocking, int direction, int sframe,
                        int volume)
 {
-    // If idle view in progress for the character, stop the idle anim;
-    // do this prior to the loop check, as the view may switch back to NormalView here
-    stop_character_idling(ch);
-
-    ValidateViewAnimVLF("Character.Animate", ch->ScriptName.GetCStr(), ch->View, loop, sframe);
-    ValidateViewAnimParams("Character.Animate", ch->ScriptName.GetCStr(), blocking, repeat, direction);
-
+    // a refused animation changes nothing, as an object's: a disabled character keeps its idling and its loop is
+    // not checked
     if (!ch->is_enabled())
     {
         debug_script_warn("%s: character %s is turned off, cannot run animation", "Character.Animate",
                           ch->ScriptName.GetCStr());
         return;
     }
+
+    // If idle view in progress for the character, stop the idle anim;
+    // do this prior to the loop check, as the view may switch back to NormalView here
+    stop_character_idling(ch);
+
+    if (ch->View < 0)
+    {
+        debug_script_warn("%s: character %s has not been assigned a view", "Character.Animate",
+                          ch->ScriptName.GetCStr());
+        return;
+    }
+
+    ValidateViewAnimVLF("Character.Animate", ch->ScriptName.GetCStr(), ch->View, loop, sframe);
+    ValidateViewAnimParams("Character.Animate", ch->ScriptName.GetCStr(), blocking, repeat, direction);
 
     animate_character(ch, loop, delay, repeat, direction, sframe, volume);
 
