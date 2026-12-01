@@ -31,13 +31,14 @@
 // TODO: this flag might have to be removed as it makes inconsistent rules for distinct scripts
 #define SCOPT_NOIMPORTOVERRIDE 0x0020 // do not allow an import to be re-declared
 //#define SCOPT_LEFTTORIGHT 0x40   // left-to-right operator precedance (DEPRECATED)
-#define SCOPT_OLDSTRINGS      0x0080 // allow old-style strings
-#define SCOPT_UTF8            0x0100 // UTF-8 text mode
-#define SCOPT_RTTI            0x0200 // generate and export RTTI
-#define SCOPT_RTTIOPS         0x0400 // enable syntax & opcodes that require RTTI to work
-#define SCOPT_SCRIPT_TOC      0x0800 // generate and export ScriptTOC
-#define SCOPT_NOAUTOPTRIMPORT 0x1000 // object pointers in imports must be declared explicitly
-#define SCOPT_HIGHEST         SCOPT_NOAUTOPTRIMPORT
+#define SCOPT_OLDSTRINGS        0x0080 // allow old-style strings
+#define SCOPT_UTF8              0x0100 // UTF-8 text mode
+#define SCOPT_RTTI              0x0200 // generate and export RTTI
+#define SCOPT_RTTIOPS           0x0400 // enable syntax & opcodes that require RTTI to work
+#define SCOPT_SCRIPT_TOC        0x0800 // generate and export ScriptTOC
+#define SCOPT_NOAUTOPTRIMPORT   0x1000 // object pointers in imports must be declared explicitly
+#define SCOPT_KEEPUNUSEDIMPORTS 0x2000 // keep the names of imports that no code uses (for a check of a header)
+#define SCOPT_HIGHEST           SCOPT_KEEPUNUSEDIMPORTS
 
 extern void ccSetOption(int optbit, int on);
 extern int ccGetOption(int optbit);

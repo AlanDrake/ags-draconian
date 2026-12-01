@@ -1,0 +1,123 @@
+## header does not compile
+# The header uses StringCompareStyle (String::IndexOf, line 786) below v350, where it declares it (line 503).
+v321
+v330
+v334
+v335
+v340
+v341
+# The header uses HitTestOptions (GetLocationType, line 1159) below v363, where it declares it (line 597).
+v350
+v3507
+v351
+v360
+v36026
+v361
+v362
+# The header uses ColorFormat (DynamicSprite::CreateFromDrawingSurface, line 1582) below v400, where it declares it (line 1568).
+v363
+v399
+## declared, not registered
+# Declared by agsdefns.sh (line 3470, `readonly import static attribute bool UseNativeCoordinates`) and by upstream's header; no engine registers it (upstream's registration was dropped in 9221ea54c, 2023-05-15, when the registrations became tables) and the 4.0.0.30 release does not export it: a script that reads it fails to link.
+Game::get_UseNativeCoordinates^0
+# Dialog's four property functions are declared after the closing brace of the struct (agsdefns.sh lines 2480-2487, the same in upstream's header), so they are global functions; the engine registers them as Dialog::GetProperty^1 and the like (Engine/game/script_api/dialog_api.cpp, listed under "registered, not declared"): a call of Dialog.GetProperty on a dialog does not compile, a call of the global function fails to link.
+GetProperty^1
+GetTextProperty^1
+SetProperty^2
+SetTextProperty^2
+# Declared for the script API levels below v360 (agsdefns.sh line 1430, after `#else`); the engine registers Overlay::CreateGraphical^4 and ^5 only (Engine/game/script_api/overlay_api.cpp), as the 4.0.0.30 release does.
+Overlay::CreateGraphical^3
+# The entity arrays that a game registers when it starts (Engine/game/game_init.cpp lines 369-373 and 415), not by setup_script_exports, which is what the snapshot lists; the 4.0.0.30 list leaves them out for the same reason.
+hotspot
+object
+player
+region
+walkarea
+walkbehind
+## readonly with a setter
+# In the 4.0.0.30 release exports; registered since f1f689021 (2016-10-25, "Character and Object properties for getting tint values"); the header declares Object.LightLevel readonly in every version and Character has no setter registered; the setter looks left over, or the attribute was meant to be writable (Object.SetLightLevel is registered too).
+Object::set_LightLevel
+## registered, not declared
+# in the 4.0.0.30 release exports, so a game compiled by an older editor may import this form; the header declares it up to 8f870cba0 (2025-11-23) and not from b6d517b46 on (Merge tag 'v3.6.3.4' into ags4).
+AudioChannel::SetRoomLocation^2
+# registered "for compatibility with Ahmet Kamil's (aka Gord10) custom engine" (Engine/game/script_api/audio_channel_api.cpp); in the 4.0.0.30 release exports; no version of the header declares it.
+AudioChannel::SetSpeed^1
+# in the 4.0.0.30 release exports, so a game compiled by an older editor may import this form; the header declares it up to e751dfde5 (2022-09-20) and not from f99625c6d on (Merge pull request #1809 from ivan-mogilko/ags4--removedeprecated360).
+Button::Animate^4
+# in the 4.0.0.30 release exports, so a game compiled by an older editor may import this form; the header declares it up to fdc8cf154 (2022-04-17) and not from 44a517155 on (Merge tag 'v.3.6.0.25' into ags4-merge).
+Button::Animate^7
+Character::Animate^5
+Object::Animate^5
+# in the 4.0.0.30 release exports, so a game compiled by an older editor may import this form; the header declares it up to cbbcda470 (2017-05-01) and not from 6c6b21790 on (Removing old script functions part 1).
+Button::GetText^1
+Button::SetText^1
+Character::GetPropertyText^2
+File::ReadRawLine^1
+File::ReadString^1
+Hotspot::GetPropertyText^2
+InventoryItem::GetPropertyText^2
+InventoryItem::SetName^1
+Label::GetText^1
+Label::SetText^1
+ListBox::GetItemText^2
+ListBox::SetItemText^2
+Object::GetPropertyText^2
+TextBox::GetText^1
+TextBox::SetText^1
+# in the 4.0.0.30 release exports, so a game compiled by an older editor may import this form; the header declares it up to 334dd7684 (2013-10-20) and not from c6e1812eb on (Engine + Editor: Added an optional "direction" parameter to Character).
+Character::ChangeRoom^3
+# in the 4.0.0.30 release exports, so a game compiled by an older editor may import this form; the header declares it up to 32777204e (2026-06-02) and not from c3a794752 on (Merge branch 'master' into ags4).
+Character::GetAtRoomXY^2
+Character::GetAtScreenXY^2
+GUI::GetAtScreenXY^2
+GUIControl::GetAtScreenXY^2
+Hotspot::GetAtRoomXY^2
+Hotspot::GetAtScreenXY^2
+InventoryItem::GetAtScreenXY^2
+Object::GetAtRoomXY^2
+Object::GetAtScreenXY^2
+Region::GetAtRoomXY^2
+Region::GetAtScreenXY^2
+# in the 4.0.0.30 release exports, so a game compiled by an older editor may import this form; the header declares it up to 2ba790294 (2016-08-22) and not from 6bc87a144 on (Merge pull request #362 from monkey0506/unlock_view_with_movement).
+Character::LockView^1
+Character::UnlockView^0
+# in the 4.0.0.30 release exports; the header declared these four inside Dialog up to 5b8877c13 (2026-02-03), and from 57bd23794 on (Merge tag v3.6.3.8 into ags4) they stand after its closing brace, as global functions (see "declared, not registered").
+Dialog::GetProperty^1
+Dialog::GetTextProperty^1
+Dialog::SetProperty^2
+Dialog::SetTextProperty^2
+# in the 4.0.0.30 release exports, so a game compiled by an older editor may import this form; the header declares it up to a38ea78df (2026-07-05) and not from e6810ccbb on (Merge branch 'master' into ags4).
+DrawingSurface::SetPixel^3
+# in the 4.0.0.30 release exports, so a game compiled by an older editor may import this form; the header declares it up to 3067e4c32 (2026-08-22) and not from 717e9dbac on (Merge commit '5bf13b5ea3c887a82df93f0d501ffbcf818b854b' into ags4).
+Game::GetLocationName^2
+# the 4.0.0.30 release exports the name without "^N", so a game compiled by an older editor may import this form; the header declares it up to 3067e4c32 (2026-08-22) and not from 717e9dbac on (Merge commit '5bf13b5ea3c887a82df93f0d501ffbcf818b854b' into ags4).
+Game::SimulateKeyPress^1
+GetLocationType^2
+# registered without an argument count, as the 4.0.0.30 release does (the name is in its exports): it links an import of the name that no exact "^N" registration answers; the header declares the function with a count.
+GetLocationType
+GetWalkableAreaAt
+InputBox
+InterfaceOff
+InterfaceOn
+SaveScreenShot
+SkipWait
+# in the 4.0.0.30 release exports, so a game compiled by an older editor may import this form; the header declares it up to 0d25106e0 (2024-11-24) and not from 0e0da7aaf on (Merge tag 'v3.6.2.3' into ags4).
+ListBox::FillSaveGameList^2
+# in the 4.0.0.30 release exports, so a game compiled by an older editor may import this form; the header declares it up to 2f5e52d30 (2021-11-29) and not from f40a3dcca on (Merge tag 'v.3.6.0.16' into ags4).
+Mouse::ChangeModeView^2
+# in the 4.0.0.30 release exports; the header declares Object.LightLevel readonly, so no setter is declared (see "readonly with a setter").
+Object::set_LightLevel
+# in the 4.0.0.30 release exports, so a game compiled by an older editor may import this form; the header declares it up to 31aff8cf6 (2023-04-17) and not from cf574815f on (Script API: from Overlay.Create* removed useless "transparent" arg).
+Overlay::CreateGraphical^5
+Overlay::CreateRoomGraphical^5
+# in the 4.0.0.30 release exports, so a game compiled by an older editor may import this form; the header declares it up to 295b17950 (2015-02-04) and not from 277eae3a9 on (Script API: added luminance parameter to Region.Tint()).
+Region::Tint^4
+# in the 4.0.0.30 release exports, so a game compiled by an older editor may import this form; the header declares it up to 93c59e1a2 (2025-11-23) and not from 8f870cba0 on (Merge tag 'v3.6.3.3' into ags4).
+SkipWait^0
+# in the 4.0.0.30 release exports, so a game compiled by an older editor may import this form; the header declares it up to ee2a31f68 (2024-08-12) and not from df49f1937 on (Merge pull request #2498 from ericoporto/add-string-index-of-extra-par).
+String::IndexOf^1
+# in the 4.0.0.30 release exports as a second name of System.Version (Engine/game/script_api/system_api.cpp); no version of the header declares a type SystemInfo.
+SystemInfo::get_Version
+# imported by the compiler for the Length of a dynamic array (Compiler/script/cs_parser.cpp, _builtinDynArrayLength), declared by no header; in the 4.0.0.30 release exports.
+__Builtin_DynamicArray::get_Length
+__Builtin_DynamicArrayLength^1

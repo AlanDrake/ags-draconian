@@ -72,6 +72,12 @@
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup>
+    <!-- The files that the script API header test reads, as absolute paths with forward slashes for a C string -->
+    <AgsScriptApiHeaderPath>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\..\Editor\AGS.Editor\Resources\agsdefns.sh').Replace('\', '/'))</AgsScriptApiHeaderPath>
+    <AgsEngineTestDataDir>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\..\Engine\test\data').Replace('\', '/'))</AgsEngineTestDataDir>
+    <AgsScriptApiHeaderTestDefines>SCRIPT_API_HEADER="$(AgsScriptApiHeaderPath)";SCRIPT_EXPORTS_SNAPSHOT="$(AgsEngineTestDataDir)/script_exports.txt";SCRIPT_API_DRIFT_LIST="$(AgsEngineTestDataDir)/script_api_drift.txt"</AgsScriptApiHeaderTestDefines>
+  </PropertyGroup>
+  <PropertyGroup>
     <_ProjectFileVersion>14.0.25431.1</_ProjectFileVersion>
     <OutDir>$(AgsTestOutDir)</OutDir>
     <IntDir>$(AgsObjDir)</IntDir>
@@ -92,7 +98,7 @@
     <ClCompile>
       <Optimization>Disabled</Optimization>
       <AdditionalIncludeDirectories>..\..\Common;..\..\Compiler;..\..\Common\libsrc\googletest\googletest\include;..\..\Common\libsrc\googletest\googletest;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>WIN32;_DEBUG;_CONSOLE;_SILENCE_TR1_NAMESPACE_DEPRECATION_WARNING;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;_DEBUG;_CONSOLE;_SILENCE_TR1_NAMESPACE_DEPRECATION_WARNING;$(AgsScriptApiHeaderTestDefines);%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <MinimalRebuild>true</MinimalRebuild>
       <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
@@ -112,7 +118,7 @@
     <ClCompile>
       <Optimization>Disabled</Optimization>
       <AdditionalIncludeDirectories>..\..\Common;..\..\Compiler;..\..\Common\libsrc\googletest\googletest\include;..\..\Common\libsrc\googletest\googletest;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>WIN32;_DEBUG;_CONSOLE;_SILENCE_TR1_NAMESPACE_DEPRECATION_WARNING;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;_DEBUG;_CONSOLE;_SILENCE_TR1_NAMESPACE_DEPRECATION_WARNING;$(AgsScriptApiHeaderTestDefines);%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
       <PrecompiledHeader>
@@ -132,7 +138,7 @@
       <Optimization>MaxSpeed</Optimization>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <AdditionalIncludeDirectories>..\..\Common;..\..\Compiler;..\..\Common\libsrc\googletest\googletest\include;..\..\Common\libsrc\googletest\googletest;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>WIN32;NDEBUG;_CONSOLE;_SILENCE_TR1_NAMESPACE_DEPRECATION_WARNING;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_CONSOLE;_SILENCE_TR1_NAMESPACE_DEPRECATION_WARNING;$(AgsScriptApiHeaderTestDefines);%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <PrecompiledHeader />
@@ -154,7 +160,7 @@
       <Optimization>MaxSpeed</Optimization>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <AdditionalIncludeDirectories>..\..\Common;..\..\Compiler;..\..\Common\libsrc\googletest\googletest\include;..\..\Common\libsrc\googletest\googletest;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>WIN32;NDEBUG;_CONSOLE;_SILENCE_TR1_NAMESPACE_DEPRECATION_WARNING;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_CONSOLE;_SILENCE_TR1_NAMESPACE_DEPRECATION_WARNING;$(AgsScriptApiHeaderTestDefines);%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <PrecompiledHeader>
@@ -191,6 +197,7 @@
     <ClCompile Include="..\..\Compiler\test\cc_parser_test_1.cpp" />
     <ClCompile Include="..\..\Compiler\test\cc_parser_test_lib.cpp" />
     <ClCompile Include="..\..\Compiler\test\cc_scanner_test.cpp" />
+    <ClCompile Include="..\..\Compiler\test\script_api_header_test.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\Compiler\test\cc_bytecode_test_lib.h" />

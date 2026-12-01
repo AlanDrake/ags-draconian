@@ -15,6 +15,9 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="..\..\Compiler\test\script_api_header_test.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Compiler\test\cc_internallist_test.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

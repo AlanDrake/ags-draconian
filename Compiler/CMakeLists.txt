@@ -70,7 +70,8 @@ set(COMPILER_TEST_SOURCES
         test/cc_parser_test_lib.h
         test/cc_scanner_test.cpp
         test/cc_symboltable_test.cpp
-        test/preprocessor_test.cpp)
+        test/preprocessor_test.cpp
+        test/script_api_header_test.cpp)
 
 #-----------------------------------------------------------------------------#
 # Minimal Allegro config
@@ -146,6 +147,14 @@ if(AGS_TESTS)
             C_EXTENSIONS NO
             INTERPROCEDURAL_OPTIMIZATION FALSE
             )
+    # The script API header against the names the engine registers (test/script_api_header_test.cpp)
+    get_filename_component(SCRIPT_API_HEADER_PATH
+            "${CMAKE_CURRENT_SOURCE_DIR}/../Editor/AGS.Editor/Resources/agsdefns.sh" ABSOLUTE)
+    get_filename_component(ENGINE_TEST_DATA_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/test/data" ABSOLUTE)
+    target_compile_definitions(compiler_test PRIVATE
+            SCRIPT_API_HEADER="${SCRIPT_API_HEADER_PATH}"
+            SCRIPT_EXPORTS_SNAPSHOT="${ENGINE_TEST_DATA_PATH}/script_exports.txt"
+            SCRIPT_API_DRIFT_LIST="${ENGINE_TEST_DATA_PATH}/script_api_drift.txt")
     ags_precompile_headers(compiler_test GTEST)
     target_link_libraries(
             compiler_test

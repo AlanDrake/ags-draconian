@@ -7403,7 +7403,8 @@ void AGS::Parser::Parse()
 
         if (FlagIsSet(_options, SCOPT_EXPORTALL))
             Parse_ExportAllFunctions();
-        Parse_BlankOutUnusedImports();
+        if (!FlagIsSet(_options, SCOPT_KEEPUNUSEDIMPORTS))
+            Parse_BlankOutUnusedImports();
         return Parse_CheckFixupSanity();
     }
     catch (CompilingError &)
