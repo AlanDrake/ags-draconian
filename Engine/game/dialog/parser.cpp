@@ -168,16 +168,16 @@ uint16_t TextParser::FindWordInDictionary(const String &lookfor) const
 
 int TextParser::PeekNextChar(Utf8StringView &text_ptr) const
 {
-    return ugetc(text_ptr.Ptr);
+    return Utf8::PeekCharLenient(text_ptr.Ptr);
 }
 
 int TextParser::SkipWhitespace(Utf8StringView &text_ptr) const
 {
     int text_char = 0;
     Utf8StringView prev_ptr = text_ptr;
-    for (prev_ptr = text_ptr, text_char = ugetxc(&text_ptr.Ptr), ++text_ptr.CharIndex;
+    for (prev_ptr = text_ptr, text_char = Utf8::ReadCharLenient(text_ptr.Ptr), ++text_ptr.CharIndex;
          std::isspace<wchar_t>(text_char, _loc);
-         prev_ptr = text_ptr, text_char = ugetxc(&text_ptr.Ptr), ++text_ptr.CharIndex)
+         prev_ptr = text_ptr, text_char = Utf8::ReadCharLenient(text_ptr.Ptr), ++text_ptr.CharIndex)
         ;
     text_ptr = prev_ptr;
     return text_char;
@@ -215,8 +215,9 @@ String TextParser::ReadWord(Utf8StringView &text_ptr) const
     Utf8StringView begin_ptr = text_ptr;
     Utf8StringView prev_ptr = text_ptr;
     int text_char = 0;
-    for (prev_ptr = text_ptr, text_char = ugetxc(&text_ptr.Ptr), ++text_ptr.CharIndex; IsValidWordChar(text_char);
-         prev_ptr = text_ptr, text_char = ugetxc(&text_ptr.Ptr), ++text_ptr.CharIndex)
+    for (prev_ptr = text_ptr, text_char = Utf8::ReadCharLenient(text_ptr.Ptr), ++text_ptr.CharIndex;
+         IsValidWordChar(text_char);
+         prev_ptr = text_ptr, text_char = Utf8::ReadCharLenient(text_ptr.Ptr), ++text_ptr.CharIndex)
         ;
     text_ptr = prev_ptr;
     return String(begin_ptr.Ptr, text_ptr.Ptr - begin_ptr.Ptr);
@@ -315,7 +316,7 @@ bool TextParser::ParsePattern(const String &src_text, ParsedPattern &pattern, si
         else if (!IsValidWordChar(text_char))
         {
             char uch[Utf8::UtfSz + 1]{};
-            usetc(uch, text_char);
+            Utf8::SetChar(text_char, uch, Utf8::UtfSz);
             debug_script_warn("TextParser: unexpected '%s' at index %zu\n\tText: %s", uch, text_char_index,
                               src_text.GetCStr());
             return false;

@@ -481,14 +481,14 @@ size_t split_lines(const char *todis, SplitLines &lines, int wii, int fonnt, siz
         if (*scan_ptr == '\n')
         {
             split_at = scan_ptr;
-            ugetxc(&scan_ptr); // advance by char
+            Utf8::ReadCharLenient(scan_ptr); // advance by char
             // otherwise, see if we are too wide
         }
         else
         {
             // copy next character to the test buffer and calculate its width
             char uch[Utf8::UtfSz + 1]{};
-            usetc(uch, ugetxc(&scan_ptr)); // this advances scan_ptr
+            Utf8::SetChar(Utf8::ReadCharLenient(scan_ptr), uch, Utf8::UtfSz); // this advances scan_ptr
             test_buf.append(uch);
             if (get_text_width_outlined(test_buf.c_str(), fonnt) > wii)
             {
@@ -525,7 +525,7 @@ size_t split_lines(const char *todis, SplitLines &lines, int wii, int fonnt, siz
             theline = split_at;
             // skip the space or new line that caused the line break
             if ((*theline == ' ') || (*theline == '\n'))
-                ugetxc(&theline); // advance by char
+                Utf8::ReadCharLenient(theline); // advance by char
             scan_ptr = theline;
             prev_ptr = theline;
             last_whitespace = nullptr;

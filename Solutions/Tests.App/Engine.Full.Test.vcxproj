@@ -50,6 +50,7 @@
     <ClCompile Include="..\..\Engine\test\script_binder_test.cpp" />
     <ClCompile Include="..\..\Engine\test\script_bytecode_test.cpp" />
     <ClCompile Include="..\..\Engine\test\script_exports_test.cpp" />
+    <ClCompile Include="..\..\Engine\test\script_text_test.cpp" />
     <ClCompile Include="..\..\Engine\test\script_vm_test.cpp" />
     <ClCompile Include="..\..\Engine\test\sprite_cache_test.cpp" />
     <ClCompile Include="..\..\Engine\test\test_game.cpp" />

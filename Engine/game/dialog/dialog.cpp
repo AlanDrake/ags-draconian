@@ -55,6 +55,7 @@
 #include "util/common.h"
 #include "util/field_table.h"
 #include "util/keycode.h"
+#include "util/utf8.h"
 
 using namespace AGS::Common;
 using namespace AGS::Engine;
@@ -1507,16 +1508,13 @@ bool DialogOptionsState::RunKey(const KeyInput &key_input)
         if ((ags_key == eAGSKeyCodeF3) || ((ags_key == eAGSKeyCodeSpace) && (parserInput->GetText().GetLength() == 0)))
         {
             // write previous contents into textbox (F3 or Space when box is empty)
-            size_t last_len = ustrlen(game.Play.LastParserEntry);
-            size_t cur_len = ustrlen(parserInput->GetText().GetCStr());
+            size_t last_len = Utf8::CharCountLenient(game.Play.LastParserEntry);
+            size_t cur_len = Utf8::CharCountLenient(parserInput->GetText().GetCStr());
             // Like F3 in a DOS command line: the typed text is taken to be the start of the previous entry,
             // and only the rest of the previous entry is appended (it is not checked to be a real prefix)
             if (cur_len < last_len)
             {
-                const char *entry = game.Play.LastParserEntry;
-                // TODO: utility function for advancing N utf-8 chars
-                for (size_t i = 0; i < cur_len; ++i)
-                    ugetxc(&entry);
+                const char *entry = Utf8::SkipCharsLenient(game.Play.LastParserEntry, cur_len);
                 parserInput->SetText(String::FromFormat("%s%s", parserInput->GetText().GetCStr(), entry));
             }
             needRedraw = true;

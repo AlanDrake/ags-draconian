@@ -25,6 +25,7 @@
 #include "gfx/blender.h"
 #include "util/common.h" // our_eip
 #include "util/stream.h"
+#include "util/utf8.h"
 
 using namespace AGS::Common;
 
@@ -84,7 +85,7 @@ int WFNFontRenderer::GetTextWidth(const char *text, int fontNumber)
     int text_width = 0;
     int char_count = 0;
 
-    for (int code = ugetxc(&text); code; code = ugetxc(&text))
+    for (int code = Utf8::ReadCharLenient(text); code; code = Utf8::ReadCharLenient(text))
     {
         text_width += font->GetChar(code).Width;
         char_count++;
@@ -102,7 +103,7 @@ int WFNFontRenderer::GetTextHeight(const char *text, int fontNumber)
     const FontRenderParams &params = _fontData[fontNumber].Params;
     int max_height = 0;
 
-    for (int code = ugetxc(&text); code; code = ugetxc(&text))
+    for (int code = Utf8::ReadCharLenient(text); code; code = Utf8::ReadCharLenient(text))
     {
         const uint16_t height = font->GetChar(code).Height;
         max_height = std::max(max_height, static_cast<int>(height));
@@ -278,7 +279,7 @@ void WFNFontRenderer::RenderTextInternal(const char *text, int font_number, BITM
     // NOTE: allegro's putpixel ignores clipping (optimization),
     // so we'll have to accomodate for that ourselves
     Rect clip = ds.GetClip();
-    for (int code = ugetxc(&text); code; code = ugetxc(&text))
+    for (int code = Utf8::ReadCharLenient(text); code; code = Utf8::ReadCharLenient(text))
     {
         const WFNChar &wfn_char = font->GetChar(code);
         x += char_spacing + (wfn_char.BitsPerPixel == 4

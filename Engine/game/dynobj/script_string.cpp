@@ -13,14 +13,15 @@
 //=============================================================================
 #include "game/dynobj/script_string.h"
 
+#include <cassert>
 #include <cstdlib>
 #include <cstring>
-
-#include <allegro.h>
+#include <utility>
 
 #include "game/lib/string.h"
 #include "script/dynobj/dynobj_manager.h"
 #include "util/stream.h"
+#include "util/utf8.h"
 
 using namespace AGS::Common;
 
@@ -59,7 +60,7 @@ void ScriptString::Unserialize(int index, Stream *in, size_t /*data_sz*/)
     text_ptr[len] = 0;           // for safety
     Header &hdr = reinterpret_cast<Header &>(*buf);
     hdr.Length = len;
-    hdr.ULength = ustrlen(text_ptr);
+    hdr.ULength = static_cast<uint32_t>(Utf8::CharCountLenient(text_ptr));
     hdr.LastCharIdx = 0u;
     hdr.LastCharOff = 0u;
     ccRegisterUnserializedObject(index, text_ptr, this);
@@ -94,8 +95,8 @@ DynObjectRef ScriptString::Create(const char *text)
     if (!text)
         return DynObjectRef();
 
-    int len, ulen;
-    ustrlen2(text, &len, &ulen);
+    size_t len;
+    const size_t ulen = Utf8::CharCountLenient(text, len);
     auto buf = CreateBuffer(len, ulen);
     memcpy(buf.Get(), text, len + 1);
     return CreateObject(buf._buf.release());
@@ -111,10 +112,10 @@ DynObjectRef ScriptString::Create(Buffer &&strbuf)
     {
         // NOTE: we use this as an opportunity to recalc Length too, as this
         // costs us no extra time, but lets fixup in case there's a '0' in the middle
-        int len, ulen;
-        ustrlen2(text_ptr, &len, &ulen);
-        header->Length = len;
-        header->ULength = ulen;
+        size_t len;
+        const size_t ulen = Utf8::CharCountLenient(text_ptr, len);
+        header->Length = static_cast<uint32_t>(len);
+        header->ULength = static_cast<uint32_t>(ulen);
     }
     return CreateObject(buf);
 }

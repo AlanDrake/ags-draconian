@@ -73,6 +73,9 @@
     <ClCompile Include="..\..\Engine\test\script_exports_test.cpp">
       <Filter>Test</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Engine\test\script_text_test.cpp">
+      <Filter>Test</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Engine\test\script_vm_test.cpp">
       <Filter>Test</Filter>
     </ClCompile>

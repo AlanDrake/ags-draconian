@@ -14,9 +14,13 @@
 #include "game/lib/string.h"
 
 #include <algorithm>
+#include <cassert>
 #include <cctype>
-
-#include <allegro.h>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <utility>
+#include <vector>
 
 #include "debug/debug_log.h"
 #include "font/fonts.h"
@@ -65,15 +69,15 @@ size_t GetStringCharOff(const char *this_string, int index)
     auto &header = ScriptString::GetHeader((void *)this_string);
     assert((index >= 0) && (static_cast<uint32_t>(index) < header.ULength));
 
-    int off;
+    size_t off;
     if (header.LastCharIdx <= index)
     {
-        off = uoffset(this_string + header.LastCharOff, index - header.LastCharIdx) + header.LastCharOff;
+        off = Utf8::SkipCharsLenient(this_string + header.LastCharOff, index - header.LastCharIdx) - this_string;
     }
-    // TODO: support faster reverse iteration too? that would require reverse-dir uoffset
+    // TODO: support faster reverse iteration too? that would require skipping characters backwards
     else
     {
-        off = uoffset(this_string, index);
+        off = Utf8::SkipCharsLenient(this_string, index) - this_string;
     }
     // NOTE: works up to 64k chars/bytes, then stops; this is intentional to save a bit of mem
     if (off <= UINT16_MAX)
@@ -114,12 +118,11 @@ const char *String_Join(void *arrobj, const char *separator)
         separator = "";
     }
 
-    int sep_len, sep_ulen;
-    ustrlen2(separator, &sep_len, &sep_ulen);
+    size_t sep_len;
+    const size_t sep_ulen = Utf8::CharCountLenient(separator, sep_len);
 
-    int total_len, total_ulen;
-    total_len = 0;
-    total_ulen = 0;
+    size_t total_len = 0;
+    size_t total_ulen = 0;
     for (uint32_t i = 0; i < count; ++i)
     {
         auto address = static_cast<const char *>(items[i]);
@@ -162,8 +165,8 @@ const char *String_Copy(const char *src_string)
 const char *String_Append(const char *this_string, const char *extra_text)
 {
     const auto &header = ScriptString::GetHeader(this_string);
-    int str2_len, str2_ulen;
-    ustrlen2(extra_text, &str2_len, &str2_ulen);
+    size_t str2_len;
+    const size_t str2_ulen = Utf8::CharCountLenient(extra_text, str2_len);
     auto buf = ScriptString::CreateBuffer(header.Length + str2_len, header.ULength + str2_ulen);
     memcpy(buf.Get(), this_string, header.Length);
     memcpy(buf.Get() + header.Length, extra_text, str2_len + 1);
@@ -174,7 +177,7 @@ const char *String_AppendChar(const char *this_string, int extra_char)
 {
     char chr[5]{};
     const auto &header = ScriptString::GetHeader(this_string);
-    size_t new_chw = usetc(chr, extra_char);
+    size_t new_chw = Utf8::SetChar(extra_char, chr, Utf8::UtfSz);
     auto buf = ScriptString::CreateBuffer(header.Length + new_chw, header.ULength + 1);
     memcpy(buf.Get(), this_string, header.Length);
     memcpy(buf.Get() + header.Length, chr, new_chw + 1);
@@ -187,11 +190,13 @@ const char *String_ReplaceCharAt(const char *this_string, int index, int new_cha
     if ((index < 0) || ((size_t)index >= header.ULength))
         quit("!String.ReplaceCharAt: index outside range of string");
 
-    size_t off = uoffset(this_string, index);
-    int old_char = ugetc(this_string + off);
-    size_t old_chw = ucwidth(old_char);
+    size_t off = Utf8::SkipCharsLenient(this_string, index) - this_string;
+    // The bytes replaced are as many as the character read takes when written (C3, script ABI): an overlong or a
+    // broken sequence leaves some of its bytes
+    Utf8::Rune old_char = Utf8::PeekCharLenient(this_string + off);
+    size_t old_chw = Utf8::Validate(&old_char, 0);
     char new_chr[5]{};
-    size_t new_chw = usetc(new_chr, new_char);
+    size_t new_chw = Utf8::SetChar(new_char, new_chr, Utf8::UtfSz);
     size_t new_len = header.Length + new_chw - old_chw;
     auto buf = ScriptString::CreateBuffer(new_len, header.ULength); // text length is the same
     memcpy(buf.Get(), this_string, off);
@@ -205,7 +210,7 @@ const char *String_Reverse(const char *this_string)
     // TODO: this copies the string into a String, reverses it, and copies it again into a script string;
     // reversing in place in a script string buffer would copy once
     String str = this_string;
-    (get_uformat() == U_UTF8) ? str.ReverseUTF8() : str.Reverse();
+    str.ReverseUTF8();
     return CreateNewScriptString(str);
 }
 
@@ -217,19 +222,21 @@ const char *String_Truncate(const char *this_string, int length)
     if ((size_t)length >= header.ULength)
         return this_string;
 
-    size_t new_len = uoffset(this_string, length);
+    size_t new_len = Utf8::SkipCharsLenient(this_string, length) - this_string;
     auto buf = ScriptString::CreateBuffer(new_len, length); // arg is a text length
     memcpy(buf.Get(), this_string, new_len);
     buf.Get()[new_len] = 0;
     return CreateNewScriptString(std::move(buf));
 }
 
+// Steps over white space; a step is as long as the character read takes when written (C3, script ABI), which for an
+// overlong form is shorter than the bytes it was read from
 const char *TrimFront(const char *front, const char *back)
 {
-    for (int c = ugetc(front); front != back && uisspace(c);)
+    for (Utf8::Rune c = Utf8::PeekCharLenient(front); front != back && Utf8::IsSpace(c);)
     {
-        front += ucwidth(c);
-        c = ugetc(front);
+        front += Utf8::Validate(&c, 0);
+        c = Utf8::PeekCharLenient(front);
     }
     return front;
 }
@@ -237,11 +244,11 @@ const char *TrimFront(const char *front, const char *back)
 const char *TrimBack(const char *front, const char *back)
 {
     const char *prev = Utf8::BackOneChar(back, front);
-    for (int c = ugetc(prev); prev != front && uisspace(c);)
+    for (Utf8::Rune c = Utf8::PeekCharLenient(prev); prev != front && Utf8::IsSpace(c);)
     {
         back = prev;
         prev = Utf8::BackOneChar(prev, front);
-        c = ugetc(prev);
+        c = Utf8::PeekCharLenient(prev);
     }
     return back;
 }
@@ -278,8 +285,8 @@ const char *String_Substring(const char *this_string, int index, int length)
     if ((index < 0) || ((size_t)index > header.ULength))
         quit("!String.Substring: invalid index");
     size_t sub_len = std::min<uint32_t>(length, header.ULength - index);
-    size_t start = uoffset(this_string, index);
-    size_t end = uoffset(this_string + start, sub_len) + start;
+    size_t start = Utf8::SkipCharsLenient(this_string, index) - this_string;
+    size_t end = Utf8::SkipCharsLenient(this_string + start, sub_len) - this_string;
     size_t copylen = end - start;
 
     auto buf = ScriptString::CreateBuffer(copylen, sub_len);
@@ -306,7 +313,7 @@ int String_CompareTo(const char *this_string, const char *other_string, int comp
         if (case_sensitive)
             return strcmp(this_string, other_string);
         else
-            return ustricmp(this_string, other_string);
+            return Utf8::CompareLenient(this_string, other_string, SIZE_MAX, true);
     }
 }
 
@@ -320,7 +327,8 @@ int String_StartsWith(const char *this_string, const char *check_for_string, int
     }
     else
     {
-        return (ustrnicmp(this_string, check_for_string, ustrlen(check_for_string)) == 0) ? 1 : 0;
+        const size_t check_ulen = Utf8::CharCountLenient(check_for_string);
+        return (Utf8::CompareLenient(this_string, check_for_string, check_ulen, true) == 0) ? 1 : 0;
     }
 }
 
@@ -341,7 +349,9 @@ int String_EndsWith(const char *this_string, const char *check_for_string, int c
     }
     else
     {
-        return (ustricmp(this_string + (header.Length - check_len), check_for_string) == 0) ? 1 : 0;
+        return (Utf8::CompareLenient(this_string + (header.Length - check_len), check_for_string, SIZE_MAX, true) == 0)
+                   ? 1
+                   : 0;
     }
 }
 
@@ -354,23 +364,22 @@ const char *String_Replace(const char *this_string, const char *look_for_text, c
     const auto &this_header = ScriptString::GetHeader(this_string);
     // For case-sensitive search select simple ascii "strstr", for strict byte-to-byte comparison;
     // For case-insensitive search select no-case unicode-compatible variant
-    typedef const char *(*fn_strstr)(const char *, const char *);
-    fn_strstr pfn_strstr =
-        case_sensitive ? reinterpret_cast<fn_strstr>(ags_strstr) : reinterpret_cast<fn_strstr>(ustrcasestr);
-    int match_len, match_ulen;
-    ustrlen2(look_for_text, &match_len, &match_ulen);
+    const auto find = [case_sensitive](const char *str, const char *what) -> const char *
+    { return case_sensitive ? ags_strstr(str, what) : Utf8::FindLenient(str, what, true); };
+    size_t match_len;
+    const size_t match_ulen = Utf8::CharCountLenient(look_for_text, match_len);
 
     // Record positions of matches
     std::vector<size_t> matches; // TODO: use optimized container to avoid extra allocs on heap
-    for (const char *match_ptr = pfn_strstr(this_string, look_for_text); match_ptr;
-         matches.push_back(match_ptr - this_string), match_ptr = pfn_strstr(match_ptr + match_len, look_for_text))
+    for (const char *match_ptr = find(this_string, look_for_text); match_ptr;
+         matches.push_back(match_ptr - this_string), match_ptr = find(match_ptr + match_len, look_for_text))
         ;
 
     if (matches.size() == 0)
         return this_string; // nothing to replace, return original string
 
-    int replace_len, replace_ulen;
-    ustrlen2(replace_with_text, &replace_len, &replace_ulen);
+    size_t replace_len;
+    const size_t replace_ulen = Utf8::CharCountLenient(replace_with_text, replace_len);
     size_t final_len = this_header.Length - match_len * matches.size() + replace_len * matches.size();
     size_t final_ulen = this_header.ULength - match_ulen * matches.size() + replace_ulen * matches.size();
     auto buf = ScriptString::CreateBuffer(final_len, final_ulen);
@@ -394,7 +403,7 @@ const char *String_LowerCase(const char *this_string)
     const auto &header = ScriptString::GetHeader(this_string);
     auto buf = ScriptString::CreateBuffer(header.Length, header.ULength);
     memcpy(buf.Get(), this_string, header.Length + 1);
-    ustrlwr(buf.Get());
+    Utf8::MapCharsInPlaceLenient(buf.Get(), Utf8::ToLower);
     return CreateNewScriptString(std::move(buf));
 }
 
@@ -403,7 +412,7 @@ const char *String_UpperCase(const char *this_string)
     const auto &header = ScriptString::GetHeader(this_string);
     auto buf = ScriptString::CreateBuffer(header.Length, header.ULength);
     memcpy(buf.Get(), this_string, header.Length + 1);
-    ustrupr(buf.Get());
+    Utf8::MapCharsInPlaceLenient(buf.Get(), Utf8::ToUpper);
     return CreateNewScriptString(std::move(buf));
 }
 
@@ -489,8 +498,8 @@ int String_GetChars(const char *this_string, int index)
     if ((index < 0) || (static_cast<uint32_t>(index) >= header.ULength))
         return 0;
 
-    int off = GetStringCharOff(this_string, index);
-    return ugetc(this_string + off);
+    size_t off = GetStringCharOff(this_string, index);
+    return Utf8::PeekCharLenient(this_string + off);
 }
 
 int String_AsInt(const char *str)
@@ -532,27 +541,29 @@ int String_IndexOf(const char *this_string, const char *look_for_text, bool case
 
     // Use GetStringCharOff to possibly speed up start offset search in utf-8
     size_t start = GetStringCharOff(this_string, start_index);
+    // FIXME: the end offset is found from the start but used as an offset from the beginning of the text, so with a
+    // start index the range searched is not the one asked for (pinned in script_text_test.cpp)
     size_t end = (start_index + count == header.ULength)
                      ? header.Length
-                     : uoffset(this_string + start, count); // end offset searched from the found start
+                     : Utf8::SkipCharsLenient(this_string + start, count) - (this_string + start);
 
     auto this_tmp_buf = StrUtil::Substring(this_string, start, end - start);
     auto look_tmp_buf = StrUtil::Duplicate(look_for_text);
 
     if (!case_sensitive)
     {
-        ustrlwr(this_tmp_buf.get());
-        ustrlwr(look_tmp_buf.get());
+        Utf8::MapCharsInPlaceLenient(this_tmp_buf.get(), Utf8::ToLower);
+        Utf8::MapCharsInPlaceLenient(look_tmp_buf.get(), Utf8::ToLower);
     }
 
-    char *offs = ustrstr(this_tmp_buf.get(), look_tmp_buf.get());
+    const char *found = Utf8::FindLenient(this_tmp_buf.get(), look_tmp_buf.get(), false);
 
     // return -1 if it can't find it
-    if (offs == nullptr)
+    if (found == nullptr)
         return -1;
 
-    *offs = 0;
-    return start_index + ustrlen(this_tmp_buf.get());
+    this_tmp_buf[found - this_tmp_buf.get()] = 0;
+    return start_index + static_cast<int>(Utf8::CharCountLenient(this_tmp_buf.get()));
 }
 
 int String_IndexOf1(const char *s1, const char *s2)

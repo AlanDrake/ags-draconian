@@ -575,4 +575,180 @@ inline int StrCmpNoCase(const char *cstr1, const char *cstr2)
     }
 }
 
+// Unicode-aware version of the ANSI toupper() function, for the scripts ToLower maps; a code without an upper case
+// is returned as it is. No mapping is longer in UTF-8 than the code it maps. Defined in string_utils.cpp.
+Rune ToUpper(Rune c);
+
+// Tests for white space: the ASCII white space characters and the Unicode space separators U+1680, U+2000 to U+200A,
+// U+2028, U+202F and U+3000 (not U+00A0, U+0085 or U+205F)
+inline bool IsSpace(Rune c)
+{
+    return (c == ' ') || (c == '\t') || (c == '\r') || (c == '\n') || (c == '\f') || (c == '\v') || (c == 0x1680) ||
+           ((c >= 0x2000) && (c <= 0x200A)) || (c == 0x2028) || (c == 0x202F) || (c == 0x3000);
+}
+
+//-----------------------------------------------------------------------------
+// Lenient reading. The functions below read text as the script's String
+// methods, the text parser and the text renderer read it, and give the same
+// result for whatever bytes a game's text holds (C3, script ABI). Unlike
+// GetChar they take no length (a text ends at a character that reads as 0)
+// and check only what they must:
+// - a lead byte announces as many bytes as it has leading 1 bits (0xFF
+//   announces eight); their bits are taken whatever form they make, so an
+//   overlong form reads as the character it encodes;
+// - a sequence that a byte breaks (a byte that is not a continuation byte, the
+//   terminator included) reads as '^', and reading goes on at that byte;
+// - a continuation byte without a lead byte reads as its low six bits, so
+//   0x80 reads as 0, the end of the text;
+// - a value past U+10FFFF or a surrogate reads as U+FFFD (RuneInvalid).
+// These run per character in String.Chars[], String.Length, the parser and
+// the text renderer: they stay inline and read each byte once.
+//-----------------------------------------------------------------------------
+
+// Reads the character at ptr and advances ptr past the bytes read: past the character, or to the byte that broke
+// its sequence
+inline Rune ReadCharLenient(const char *&ptr)
+{
+    const unsigned char *s = reinterpret_cast<const unsigned char *>(ptr);
+    // The value is built in 32 unsigned bits: a lead byte 0xFE or 0xFF announces more bits than they hold, and the
+    // value they make is whatever their low 32 bits say
+    uint32_t c = *s++;
+    if (c & 0x80)
+    {
+        int n = 1;
+        while (c & (0x80u >> n))
+            n++;
+        c &= (1u << (8 - n)) - 1;
+        while (--n > 0)
+        {
+            const uint32_t t = *s;
+            if ((t & 0xC0) != 0x80)
+            {
+                ptr = reinterpret_cast<const char *>(s);
+                return '^';
+            }
+            ++s;
+            c = (c << 6) | (t & 0x3F);
+        }
+    }
+    ptr = reinterpret_cast<const char *>(s);
+    const Rune r = static_cast<Rune>(c);
+    return ((r < 0) || (r > 0x10FFFF) || ((r >= 0xD800) && (r <= 0xDFFF))) ? RuneInvalid : r;
+}
+
+// Reads the character at ptr (see ReadCharLenient)
+inline Rune PeekCharLenient(const char *ptr)
+{
+    return ReadCharLenient(ptr);
+}
+
+// The number of bytes that c announces as a lead byte: 1 for an ASCII byte and for a continuation byte, up to 8
+// for 0xFF. A text stepped through by this length can be stepped past its end by a lead byte near the end.
+inline size_t LeadByteLength(char c)
+{
+    const unsigned char b = static_cast<unsigned char>(c);
+    size_t n = 1;
+    if (b & 0x80)
+    {
+        while (b & (0x80u >> n))
+            n++;
+    }
+    return n;
+}
+
+// Counts the characters before the first one that reads as 0. byte_len receives the number of bytes read, that
+// character's included, less one: the text's length when it ends at its terminator.
+inline size_t CharCountLenient(const char *str, size_t &byte_len)
+{
+    const char *ptr = str;
+    size_t count = 0;
+    while (ReadCharLenient(ptr))
+        count++;
+    byte_len = static_cast<size_t>(ptr - str) - 1;
+    return count;
+}
+
+// Counts the characters before the first one that reads as 0
+inline size_t CharCountLenient(const char *str)
+{
+    size_t byte_len;
+    return CharCountLenient(str, byte_len);
+}
+
+// Returns the position count characters on from str, or that of the first character that reads as 0 if there are
+// fewer characters before it
+inline const char *SkipCharsLenient(const char *str, size_t count)
+{
+    for (; count > 0; --count)
+    {
+        const char *last = str;
+        if (!ReadCharLenient(str))
+            return last;
+    }
+    return str;
+}
+
+// Compares at most max_chars characters of two texts by their codes, with no_case after ToLower; a pair that reads
+// as 0 ends the comparison. Returns the difference of the first pair that differs, or 0.
+inline int CompareLenient(const char *str1, const char *str2, size_t max_chars, bool no_case)
+{
+    if (max_chars == 0)
+        return 0;
+    for (;;)
+    {
+        Rune c1 = ReadCharLenient(str1);
+        Rune c2 = ReadCharLenient(str2);
+        if (no_case)
+        {
+            c1 = ToLower(c1);
+            c2 = ToLower(c2);
+        }
+        if (c1 != c2)
+            return c1 - c2;
+        if ((c1 == 0) || (--max_chars == 0))
+            return 0;
+    }
+}
+
+// Finds what in str: the first position at which CompareLenient finds what's characters. The positions tried are
+// str and those LeadByteLength steps to from it, up to one whose character reads as 0; an empty what is found at
+// the first position, unless str's first character reads as 0. Returns nullptr if there is none.
+inline const char *FindLenient(const char *str, const char *what, bool no_case)
+{
+    const size_t what_len = CharCountLenient(what);
+    for (; PeekCharLenient(str) != 0; str += LeadByteLength(*str))
+    {
+        if (CompareLenient(str, what, what_len, no_case) == 0)
+            return str;
+    }
+    return nullptr;
+}
+
+// Maps the characters of str in place with map (ToLower, ToUpper) up to the first one that reads as 0. A character
+// that map changes is written over as many bytes as its lead byte announces, and the rest of the text moves when its
+// new form is shorter or longer: a text that may get longer needs the room (ToLower and ToUpper never make a form
+// longer). The next character is read where the written one ends, or LeadByteLength on from an unchanged one: the
+// bytes that a broken sequence's lead byte announces are passed over.
+inline void MapCharsInPlaceLenient(char *str, Rune (*map)(Rune))
+{
+    for (Rune c = PeekCharLenient(str); c != 0; c = PeekCharLenient(str))
+    {
+        const Rune mapped = map(c);
+        if (mapped != c)
+        {
+            const size_t old_len = LeadByteLength(*str);
+            Rune encoded = mapped;
+            const size_t new_len = Validate(&encoded, 0); // the length SetChar writes
+            if (new_len != old_len)
+            {
+                size_t rest_len;
+                CharCountLenient(str + old_len, rest_len);
+                memmove(str + new_len, str + old_len, rest_len + 1);
+            }
+            SetChar(mapped, str, UtfSz);
+        }
+        str += LeadByteLength(*str);
+    }
+}
+
 } // namespace Utf8

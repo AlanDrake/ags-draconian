@@ -212,6 +212,12 @@ TEST(ScSprintf, Characters)
     // characters above ASCII are written in UTF-8 (the engine's text mode in a Unicode game)
     EXPECT_EQ("[\xC3\xA9]", ScFormat("[%c]", {Int(0xE9)}));
     EXPECT_EQ("[\xE2\x98\xBA]", ScFormat("[%c]", {Int(0x263A)}));
+    EXPECT_EQ("[\xC2\x80][\xDF\xBF][\xE0\xA0\x80]", ScFormat("[%c][%c][%c]", {Int(0x80), Int(0x7FF), Int(0x800)}));
+    EXPECT_EQ("[\xF0\x9F\x98\x80][\xF4\x8F\xBF\xBF]", ScFormat("[%c][%c]", {Int(0x1F600), Int(0x10FFFF)}));
+    // a code that is not a character is written as U+FFFD; 0 writes nothing
+    EXPECT_EQ("[\xEF\xBF\xBD][\xEF\xBF\xBD][\xEF\xBF\xBD]",
+              ScFormat("[%c][%c][%c]", {Int(0xD800), Int(0x110000), Int(-1)}));
+    EXPECT_EQ("[]", ScFormat("[%c]", {Int(0)}));
 }
 
 TEST(ScSprintf, StringsWithWidthAndPrecision)

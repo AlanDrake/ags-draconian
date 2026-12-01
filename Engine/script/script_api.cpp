@@ -13,15 +13,16 @@
 //=============================================================================
 #include "script/script_api.h"
 
+#include <algorithm>
+#include <cassert>
 #include <cstdio>
 #include <cstring>
-
-#include <allegro.h>
 
 #include "debug/debug_log.h"
 #include "game/game_version.h"
 #include "script/cc_common.h"
 #include "script/runtimescriptvalue.h"
+#include "util/utf8.h"
 
 using namespace AGS::Common;
 
@@ -273,7 +274,7 @@ size_t ScriptSprintf(char *buffer, size_t buf_length, const char *format, const 
                                       arg_idx + 1, format);
                 int chr = GetArgInt(sc_args, varg_ptr, arg_idx);
                 char cbuf[5]{};
-                usetc(cbuf, chr);
+                Utf8::SetChar(chr, cbuf, Utf8::UtfSz);
                 snprintf_res = snprintf(out_ptr, avail_outbuf, "%s", cbuf);
                 break;
             }
