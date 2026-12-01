@@ -262,7 +262,10 @@ void ApplyTranslation(Game &game)
     if (trans_name.IsEmpty())
         return;
     if (trans.NormalFont >= 0)
+    {
         game.Play.NormalFont = ValidateFontNumber("SetNormalFont", trans.NormalFont);
+        game.Play.StandardGuiTextHeight = get_font_height_outlined(game.Play.NormalFont) + 1;
+    }
     if (trans.SpeechFont >= 0)
         game.Play.SpeechFont = ValidateFontNumber("SetSpeechFont", trans.SpeechFont);
     if (trans.RightToLeft != kTextDirection_Default)

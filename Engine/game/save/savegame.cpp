@@ -1025,6 +1025,8 @@ static void LoadRestoredRoom(EngineServices &services, Game &game, Room &room, R
     services.Sprites.PrecacheSprite(game.MouseCursors[r_data.CursorID].Sprite);
 
     services.Platform->SetWindowTitle(game.Play.GameName);
+    // derived from the normal font, which the save holds (Game_SetNormalFont)
+    game.Play.StandardGuiTextHeight = get_font_height_outlined(game.Play.NormalFont) + 1;
 
     if (game.DisplayedRoom >= 0)
         ApplyRestoredRoomChanges(game, room, r_data);

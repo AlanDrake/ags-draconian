@@ -13,6 +13,7 @@
 //=============================================================================
 #include "game/ui/my_list_box.h"
 
+#include <cstdint>
 #include <cstring>
 
 #include "font/fonts.h"
@@ -25,6 +26,7 @@
 #include "platform/base/engine_config.h"
 #include "util/common.h"
 #include "util/keycode.h"
+#include "util/string_compat.h"
 
 using namespace AGS::Common;
 
@@ -40,14 +42,11 @@ MyListBox::MyListBox(int left, int top, int width, int height, int text_height)
     items = 0;
     topitem = 0;
     selected = -1;
-    memset(itemnames, 0, sizeof(itemnames));
 }
 
 void MyListBox::clearlist()
 {
-    for (int item_id = 0; item_id < items; item_id++)
-        free(itemnames[item_id]);
-
+    itemnames.clear();
     items = 0;
 }
 
@@ -102,7 +101,7 @@ void MyListBox::draw(Bitmap *ds)
         else
             text_color = GUI::GetStandardColorForBitmap(0);
 
-        wouttextxy(ds, x + 2, item_y, game.BuiltinDialogs.ButtonFont, text_color, itemnames[item_id]);
+        wouttextxy(ds, x + 2, item_y, game.BuiltinDialogs.ButtonFont, text_color, itemnames[item_id].GetCStr());
     }
     wid = old_width;
 }
@@ -128,12 +127,11 @@ int MyListBox::pressedon(int mx, int my)
     return 0;
 }
 
-void MyListBox::additem(char *text)
+void MyListBox::additem(const char *text)
 {
-    if (items >= MAXLISTITEM)
-        quit("!CSCIUSER16: Too many items added to listbox");
-    itemnames[items] = static_cast<char *>(malloc(strlen(text) + 1));
-    strcpy(itemnames[items], text);
+    if (items == INT32_MAX)
+        quit("Too many items added to listbox control on a built-in window");
+    itemnames.emplace_back(text);
     items++;
     needredraw = 1;
 }
@@ -142,7 +140,7 @@ int MyListBox::processmessage(int mcode, int wParam, intptr_t ipParam)
 {
     if (mcode == CLB_ADDITEM)
     {
-        additem(reinterpret_cast<char *>(ipParam));
+        additem(reinterpret_cast<const char *>(ipParam));
     }
     else if (mcode == CLB_CLEAR)
         clearlist();
@@ -159,15 +157,20 @@ int MyListBox::processmessage(int mcode, int wParam, intptr_t ipParam)
             topitem = (selected + 1) - numonscreen;
     }
     else if (mcode == CLB_GETTEXT)
-        strcpy(reinterpret_cast<char *>(ipParam), itemnames[wParam]);
+    {
+        ags_strncpy_s(reinterpret_cast<char *>(ipParam), GUI_GETTEXT_BUFFER_LEN, itemnames[wParam].GetCStr(),
+                      itemnames[wParam].GetLength());
+    }
     else if (mcode == CLB_SETTEXT)
     {
-        if (wParam < items)
-            free(itemnames[wParam]);
-
-        char *new_text = reinterpret_cast<char *>(ipParam);
-        itemnames[wParam] = static_cast<char *>(malloc(strlen(new_text) + 2));
-        strcpy(itemnames[wParam], new_text);
+        if (wParam >= 0 && static_cast<size_t>(wParam) >= itemnames.size())
+        {
+            additem(reinterpret_cast<const char *>(ipParam));
+        }
+        else if (wParam >= 0)
+        {
+            itemnames[wParam] = reinterpret_cast<const char *>(ipParam);
+        }
     }
     else if (mcode == CTB_KEYPRESS)
     {
@@ -199,7 +202,9 @@ int MyListBox::processmessage(int mcode, int wParam, intptr_t ipParam)
         Game::Current().BuiltinDialogs.PostedMessage = CM_SELCHANGE;
     }
     else
+    {
         return -1;
+    }
 
     return 0;
 }

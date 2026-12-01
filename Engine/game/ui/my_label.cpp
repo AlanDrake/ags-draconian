@@ -28,12 +28,12 @@ using namespace AGS::Common;
 
 MyLabel::MyLabel(int left, int top, int width, const char *label, int text_height)
 {
-    snprintf(text, sizeof(text), "%s", label);
     x = left;
     y = top;
     wid = width;
     textheight = text_height;
     hit = textheight;
+    text = label;
 }
 
 void MyLabel::draw(Bitmap *ds)
@@ -42,7 +42,7 @@ void MyLabel::draw(Bitmap *ds)
     int line_y = y;
     color_t text_color = GUI::GetStandardColorForBitmap(0);
 
-    const char *draw_text = skip_voiceover_token(text);
+    const char *draw_text = skip_voiceover_token(text.GetCStr());
     if (break_up_text_into_lines(draw_text, Lines, wid, game.BuiltinDialogs.Font) == 0)
         return;
     for (size_t line_id = 0; line_id < Lines.Count(); line_id++)

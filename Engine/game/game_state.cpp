@@ -206,7 +206,8 @@ constexpr FieldRow<GameState> kGameStateFields[] = {
     Field<&GameState::SpeechVolume>("SpeechVolume"),
     Field<&GameState::NormalFont>("NormalFont"),
     Field<&GameState::SpeechFont>("SpeechFont"),
-    // the height of font 0 as loaded when the game starts (StartGameValues)
+    // the height of the normal font plus 1, given when the game starts (StartGameValues) and when the normal font
+    // changes (Game_SetNormalFont, ApplyTranslation)
     Field<&GameState::StandardGuiTextHeight>("StandardGuiTextHeight", FieldRole::Derived),
     Field<&GameState::WaitSkipType>("WaitSkipType"),
     Field<&GameState::SwapPortraitLastCharacter>("SwapPortraitLastCharacter"),

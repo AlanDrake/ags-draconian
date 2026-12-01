@@ -19,14 +19,18 @@
 
 #include "game/ui/gui_dialog_defines.h"
 #include "platform/types.h"
+#include "util/geometry.h"
 
 // Colors of the built-in dialogs' windows and push buttons (color indexes).
 constexpr int kWindowBackgroundColor = COL254;
 constexpr int kPushButtonDarkColor = COL255;
 constexpr int kPushButtonLightColor = COL253;
 
+// Sets the screen size that the windows and controls created after it are scaled to: their positions and sizes are
+// given in 320x200 coordinates.
+void CSCISetScreenRes(const Size &screen_res);
 // Opens a window on the GUI screen and returns its id; the area drawn is 2 pixels larger than
-// the given one on each side. Quits if 5 windows are already open. Pair with CSCIEraseWindow.
+// the given one on each side. Pair with CSCIEraseWindow, the last window opened first.
 int CSCIDrawWindow(int x, int y, int width, int height);
 // Closes the window of the given id, returns to the window below it, and clears the GUI screen.
 void CSCIEraseWindow(int win_id);
@@ -34,17 +38,11 @@ void CSCIEraseWindow(int win_id);
 // returns 0 always. Return and Escape give CM_COMMAND with the id of the default or cancel
 // control (-1 if there is none), other keys go to the listbox or textbox of the top window.
 int CSCIWaitMessage(CSCIMessage *msg);
-// Creates a control in the top window, draws it and returns its id (1 or more). The position
-// is relative to the window; for a push button, width -1 means the title's width plus 20.
-// Quits if 19 controls exist already or the type (low byte of typeandflags) is unknown.
+// Creates a control in the top window, draws it and returns its id (0 or more; an id is not given again after its
+// control is deleted). The position is relative to the window; for a push button, width -1 means the title's width
+// plus 20. Quits if the type (low byte of typeandflags) is unknown.
 int CSCICreateControl(int typeandflags, int x, int y, int width, int height, const char *title);
-// Deletes the control of the given id; an id that has no control is ignored.
+// Deletes the control of the given id; an id whose control was deleted is ignored.
 void CSCIDeleteControl(int ctrl_id);
-// Sends a message to a control and returns its answer, or -1 if no control has this id.
+// Sends a message to a control and returns its answer, or -1 if the control of this id was deleted.
 int CSCISendControlMessage(int ctrl_id, int msg, int w_param, intptr_t ip_param);
-// Returns the "pressed on" result of the first control (by id) under the mouse cursor and
-// records its id in controlid; 0 if mouse input is disabled or no control is hit.
-int checkcontrols();
-// Returns the id of the first control of the top window that has any of the flags in flag_mask
-// in its type and flags, or -1.
-int finddefaultcontrol(int flag_mask);

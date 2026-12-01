@@ -575,7 +575,7 @@ void StartGameValues(Game &game, const EngineConfig &config, bool debug_mode)
     game.IfacePopped = -1;
     game.DisplayedRoom = -10;
     game.Play.FadeEffect = game.Options[OPT_FADETYPE];
-    game.Play.StandardGuiTextHeight = get_font_height_outlined(0) + 1;
+    game.Play.StandardGuiTextHeight = get_font_height_outlined(game.Play.NormalFont) + 1;
     if (game_def.GameInfo.count("dev_error_text") > 0)
         game.Play.SetGameErrorText(game_def.GameInfo.at("dev_error_text"));
 

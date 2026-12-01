@@ -15,12 +15,13 @@
 #pragma once
 
 #include "game/ui/new_control.h"
+#include "util/string.h"
 
 // A static text label of the legacy built-in dialogs (see csci_dialog.cpp): the text is broken into lines to
 // the control's width and drawn in the dialog font.
 struct MyLabel : public NewControl
 {
-    char text[150];
+    AGS::Common::String text;
     int textheight; // TODO: use font instead
 
     // The height of the control is the text height: it is not recomputed for more than one line.

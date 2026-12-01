@@ -15,9 +15,8 @@
 
 #include <algorithm>
 #include <cctype> //isdigit()
+#include <cstdint>
 #include <cstdio>
-
-#include <allegro.h> // find files
 
 #include "debug/debug_log.h"
 #include "game/game.h"
@@ -45,8 +44,9 @@ int windowPosX, windowPosY, windowPosWidth, windowPosHeight;
 Bitmap *windowBuffer;
 IDriverDependantBitmap *dialogDDB;
 
+// FIXME: refactor, dont use global buffer variables!
 char *lpTemp, *lpTemp2;
-char bufTemp[260], buffer2[260]; // FIXME: refactor, dont use global buffer variables!
+char bufTemp[GUI_GETTEXT_BUFFER_LEN], buffer2[GUI_GETTEXT_BUFFER_LEN];
 int numsaves = 0, toomanygames;
 std::vector<int> filenumbers;
 std::vector<time_t> filedates;
@@ -132,7 +132,9 @@ int loadgamedialog(int min_slot, int max_slot)
     const int wnd_height = 120;
     const int boxleft = myscrnwid / 2 - wnd_width / 2;
     const int boxtop = myscrnhit / 2 - wnd_height / 2;
-    const int buttonhit = Game::Current().Play.StandardGuiTextHeight + 5;
+    const int buttonhit = 10 + 5;
+
+    CSCISetScreenRes(Game::Current().Def().GetGameRes());
 
     int handl = CSCIDrawWindow(boxleft, boxtop, wnd_width, wnd_height);
     int ctrlok = CSCICreateControl(CNT_PUSHBUTTON | CNF_DEFAULT, 135, 5, 60, 10, GUIDialog_Strings[MSG_RESTORE]);
@@ -148,7 +150,7 @@ int loadgamedialog(int min_slot, int max_slot)
     int toret = -1;
     while (1)
     {
-        CSCIWaitMessage(&mes); //printf("mess: %d, id %d ",mes.code,mes.id);
+        CSCIWaitMessage(&mes);
         if (mes.code == CM_COMMAND)
         {
             if (mes.id == ctrlok)
@@ -183,16 +185,16 @@ int loadgamedialog(int min_slot, int max_slot)
 
 int savegamedialog(int min_slot, int max_slot)
 {
-    char okbuttontext[50];
-    strcpy(okbuttontext, GUIDialog_Strings[MSG_SAVEBUTTON]);
-    char labeltext[200];
-    strcpy(labeltext, GUIDialog_Strings[MSG_SAVEDIALOG]);
+    const char *okbuttontext = GUIDialog_Strings[MSG_SAVEBUTTON];
+    const char *labeltext = GUIDialog_Strings[MSG_SAVEDIALOG];
     const int wnd_width = 200;
     const int wnd_height = 120;
     const int boxleft = myscrnwid / 2 - wnd_width / 2;
     const int boxtop = myscrnhit / 2 - wnd_height / 2;
-    const int buttonhit = Game::Current().Play.StandardGuiTextHeight + 5;
+    const int buttonhit = 10 + 5;
     int labeltop = 5;
+
+    CSCISetScreenRes(Game::Current().Def().GetGameRes());
 
     int handl = CSCIDrawWindow(boxleft, boxtop, wnd_width, wnd_height);
     int ctrlcancel =
@@ -204,13 +206,14 @@ int savegamedialog(int min_slot, int max_slot)
     preparesavegamelist(ctrllist, min_slot, max_slot);
     if (toomanygames)
     {
-        strcpy(okbuttontext, GUIDialog_Strings[MSG_REPLACE]);
-        strcpy(labeltext, GUIDialog_Strings[MSG_MUSTREPLACE]);
+        okbuttontext = GUIDialog_Strings[MSG_REPLACE];
+        labeltext = GUIDialog_Strings[MSG_MUSTREPLACE];
         labeltop = 2;
     }
     else
         ctrltbox = CSCICreateControl(CNT_TEXTBOX, 10, 29, 120, 0, nullptr);
 
+    // created once its caption is known: "Replace" when the save folder is full
     int ctrlok = CSCICreateControl(CNT_PUSHBUTTON | CNF_DEFAULT, 135, 5, 60, 10, okbuttontext);
     int ctrltex1 = CSCICreateControl(CNT_LABEL, 10, labeltop, 120, 0, labeltext);
     CSCIMessage mes;
@@ -226,7 +229,7 @@ int savegamedialog(int min_slot, int max_slot)
     int toret = -1;
     while (1)
     {
-        CSCIWaitMessage(&mes); //printf("mess: %d, id %d ",mes.code,mes.id);
+        CSCIWaitMessage(&mes);
         if (mes.code == CM_COMMAND)
         {
             if (mes.id == ctrlok)
@@ -237,7 +240,7 @@ int savegamedialog(int min_slot, int max_slot)
                 if (numsaves > 0)
                     CSCISendControlMessage(ctrllist, CLB_GETTEXT, cursell, (intptr_t)&bufTemp[0]);
                 else
-                    strcpy(bufTemp, "_NOSAVEGAMENAME");
+                    ags_strncpy_s(bufTemp, sizeof(bufTemp), "_NOSAVEGAMENAME", SIZE_MAX);
 
                 if (toomanygames)
                 {
@@ -359,13 +362,16 @@ String enterstringwindow(const char *prompttext)
 {
     const int wnd_width = 200;
     const int wnd_height = 40;
-    const int boxleft = 60, boxtop = 80;
+    const int boxleft = myscrnwid / 2 - wnd_width / 2;
+    const int boxtop = myscrnhit / 2 - wnd_height / 2;
     int wantCancel = 0;
     if (prompttext[0] == '!')
     {
         wantCancel = 1;
         prompttext++;
     }
+
+    CSCISetScreenRes(Game::Current().Def().GetGameRes());
 
     int handl = CSCIDrawWindow(boxleft, boxtop, wnd_width, wnd_height);
     int ctrlok = CSCICreateControl(CNT_PUSHBUTTON | CNF_DEFAULT, 135, 5, 60, 10, "OK");
@@ -408,13 +414,13 @@ int enternumberwindow(const char *prompttext)
 
 int roomSelectorWindow(int currentRoom, const std::map<int, String> &roomNames)
 {
-    char labeltext[200];
-    strcpy(labeltext, GUIDialog_Strings[MSG_SAVEDIALOG]);
     const int wnd_width = 240;
     const int wnd_height = 160;
     const int boxleft = myscrnwid / 2 - wnd_width / 2;
     const int boxtop = myscrnhit / 2 - wnd_height / 2;
     const int labeltop = 5;
+
+    CSCISetScreenRes(Game::Current().Def().GetGameRes());
 
     int handl = CSCIDrawWindow(boxleft, boxtop, wnd_width, wnd_height);
     int ctrllist = CSCICreateControl(CNT_LISTBOX, 10, 40, 220, 100, nullptr);
@@ -447,7 +453,7 @@ int roomSelectorWindow(int currentRoom, const std::map<int, String> &roomNames)
     int toret = -1;
     while (1)
     {
-        CSCIWaitMessage(&mes); //printf("mess: %d, id %d ",mes.code,mes.id);
+        CSCIWaitMessage(&mes);
         if (mes.code == CM_COMMAND)
         {
             if (mes.id == ctrlok)
@@ -484,12 +490,14 @@ int roomSelectorWindow(int currentRoom, const std::map<int, String> &roomNames)
     return toret;
 }
 
-int myscimessagebox(const char *lpprompt, char *btn1, char *btn2)
+int myscimessagebox(const char *lpprompt, const char *btn1, const char *btn2)
 {
     const int wnd_width = 240 - 80;
     const int wnd_height = 120 - 80;
-    const int boxleft = 80;
-    const int boxtop = 80;
+    const int boxleft = myscrnwid / 2 - wnd_width / 2;
+    const int boxtop = myscrnhit / 2 - wnd_height / 2;
+
+    CSCISetScreenRes(Game::Current().Def().GetGameRes());
 
     int windl = CSCIDrawWindow(boxleft, boxtop, wnd_width, wnd_height);
     int lbl1 = CSCICreateControl(CNT_LABEL, 10, 5, 150, 0, lpprompt);
@@ -528,8 +536,6 @@ int myscimessagebox(const char *lpprompt, char *btn1, char *btn2)
 
 int quitdialog()
 {
-    char quitbut[50], playbut[50];
-    strcpy(quitbut, GUIDialog_Strings[MSG_QUITBUTTON]);
-    strcpy(playbut, GUIDialog_Strings[MSG_PLAYBUTTON]);
-    return myscimessagebox(GUIDialog_Strings[MSG_QUITDIALOG], quitbut, playbut);
+    return myscimessagebox(GUIDialog_Strings[MSG_QUITDIALOG], GUIDialog_Strings[MSG_QUITBUTTON],
+                           GUIDialog_Strings[MSG_PLAYBUTTON]);
 }

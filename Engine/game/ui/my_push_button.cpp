@@ -39,7 +39,7 @@ MyPushButton::MyPushButton(int left, int top, int width, int height, const char 
     wid = width;
     hit = height + 1;
     state = 0;
-    snprintf(text, sizeof(text), "%s", caption);
+    text = caption;
 }
 
 void MyPushButton::draw(Bitmap *ds)
@@ -61,8 +61,9 @@ void MyPushButton::draw(Bitmap *ds)
 
     ds->DrawLine(Line(x, y, x + wid - 1, y), draw_color);
     ds->DrawLine(Line(x, y, x, y + hit - 1), draw_color);
-    wouttextxy(ds, x + (wid / 2 - get_text_width(text, game.BuiltinDialogs.ButtonFont) / 2), y + 2,
-               game.BuiltinDialogs.ButtonFont, text_color, text);
+    wouttextxy(ds, x + (wid / 2 - get_text_width(text.GetCStr(), game.BuiltinDialogs.ButtonFont) / 2),
+               y + 1 + hit / 2 - get_font_height_outlined(game.BuiltinDialogs.ButtonFont) / 2,
+               game.BuiltinDialogs.ButtonFont, text_color, text.GetCStr());
     if (typeandflags & CNF_DEFAULT)
         draw_color = GUI::GetStandardColorForBitmap(0);
     else

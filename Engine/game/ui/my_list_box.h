@@ -14,17 +14,19 @@
 
 #pragma once
 
+#include <vector>
+
 #include "game/ui/new_control.h"
+#include "util/string.h"
 
-#define MAXLISTITEM 300
-#define ARROWWIDTH  8
+#define ARROWWIDTH 8
 
-// A list box of the legacy built-in dialogs: up to MAXLISTITEM items in rows of textheight pixels,
+// A list box of the legacy built-in dialogs: items in rows of textheight pixels,
 // with a scroll arrow pair of ARROWWIDTH pixels at the right. Handles the CLB_* messages and CTB_KEYPRESS.
 struct MyListBox : public NewControl
 {
     int items, topitem, numonscreen, selected;
-    char *itemnames[MAXLISTITEM];
+    std::vector<AGS::Common::String> itemnames;
     int textheight; // TODO: use font instead
 
     MyListBox(int left, int top, int width, int height, int text_height);
@@ -34,7 +36,7 @@ struct MyListBox : public NewControl
 
     void draw(AGS::Common::Bitmap *ds) override;
     int pressedon(int mx, int my) override;
-    // Appends a copy of the text; quits when MAXLISTITEM items are already there.
-    void additem(char *text);
+    // Appends a copy of the text; quits when INT32_MAX items are already there.
+    void additem(const char *text);
     int processmessage(int mcode, int wParam, intptr_t ipParam) override;
 };

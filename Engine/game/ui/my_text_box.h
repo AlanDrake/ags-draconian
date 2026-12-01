@@ -15,13 +15,13 @@
 #pragma once
 
 #include "game/ui/new_control.h"
+#include "util/string.h"
 
-#define TEXTBOX_MAXLEN 49
-// A single-line text box of the legacy built-in dialogs: a framed field holding up to TEXTBOX_MAXLEN characters
-// and a trailing "_" as the cursor. Handles CTB_SETTEXT, CTB_GETTEXT and CTB_KEYPRESS.
+// A single-line text box of the legacy built-in dialogs: a framed field holding as many characters as its width
+// shows and a trailing "_" as the cursor. Handles CTB_SETTEXT, CTB_GETTEXT and CTB_KEYPRESS.
 struct MyTextBox : public NewControl
 {
-    char text[TEXTBOX_MAXLEN + 1];
+    AGS::Common::String text;
     int textheight; // TODO: use font instead
 
     MyTextBox(int left, int top, int width, const char *initial_text, int text_height);

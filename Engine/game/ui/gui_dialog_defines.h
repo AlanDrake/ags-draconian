@@ -76,6 +76,8 @@
 // TextBox messages
 #define CTB_GETTEXT 1
 #define CTB_SETTEXT 2
+// Helper constants
+#define GUI_GETTEXT_BUFFER_LEN 260 // the size of the buffer that CLB_GETTEXT and CTB_GETTEXT write to
 
 #define CTB_KEYPRESS 91
 

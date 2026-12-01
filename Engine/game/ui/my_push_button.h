@@ -15,11 +15,12 @@
 #pragma once
 
 #include "game/ui/new_control.h"
+#include "util/string.h"
 
 // A push button of the legacy built-in dialogs: draws a raised or pressed frame and a centred caption.
 struct MyPushButton : public NewControl
 {
-    char text[50];
+    AGS::Common::String text;
     MyPushButton(int left, int top, int width, int height, const char *caption);
     void draw(AGS::Common::Bitmap *ds) override;
     // Runs the press until the left mouse button is released, redrawing when the state changes;

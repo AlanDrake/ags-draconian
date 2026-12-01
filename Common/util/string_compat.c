@@ -71,6 +71,9 @@ int ags_strncpy_s(char *dest, size_t dest_sz, const char *src, size_t count)
     const char *psrc;
     const char *src_end;
     char *pdst;
+    // SIZE_MAX means the whole source string; resolved first, the overlap tests below add count to a pointer
+    if (src && count == SIZE_MAX)
+        count = strlen(src);
     assert(dest && dest_sz > 0 && ((dest + dest_sz - 1 < src) || (dest > src + count)));
     if (!dest || dest_sz == 0 || ((dest <= src) && (dest + dest_sz - 1 >= src)) ||
         ((src <= dest) && (src + count - 1 >= dest)))

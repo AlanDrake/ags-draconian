@@ -1138,8 +1138,10 @@ void Game_SetSpeechFont(int font)
 
 void Game_SetNormalFont(int font)
 {
+    Game &game = Game::Current();
     font = ValidateFontNumber("SetNormalFont", font);
-    Game::Current().Play.NormalFont = font;
+    game.Play.NormalFont = font;
+    game.Play.StandardGuiTextHeight = get_font_height_outlined(game.Play.NormalFont) + 1;
 }
 
 int Game_GetSpeed()

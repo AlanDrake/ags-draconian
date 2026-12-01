@@ -23,6 +23,7 @@
 #include "gfx/bitmap.h"
 #include "gui/guimain.h"
 #include "util/keycode.h"
+#include "util/string_compat.h"
 
 using namespace AGS::Common;
 
@@ -31,10 +32,7 @@ MyTextBox::MyTextBox(int left, int top, int width, const char *initial_text, int
     x = left;
     y = top;
     wid = width;
-    if (initial_text != nullptr)
-        strcpy(text, initial_text);
-    else
-        text[0] = 0;
+    text = initial_text;
 
     textheight = text_height;
     hit = textheight + 1;
@@ -49,11 +47,11 @@ void MyTextBox::draw(Bitmap *ds)
     draw_color = GUI::GetStandardColorForBitmap(0);
     ds->DrawRect(Rect(x, y, x + wid, y + hit), draw_color);
     color_t text_color = GUI::GetStandardColorForBitmap(0);
-    wouttextxy(ds, x + 2, y + 1, game.BuiltinDialogs.ButtonFont, text_color, text);
+    wouttextxy(ds, x + 2, y + 1, game.BuiltinDialogs.ButtonFont, text_color, text.GetCStr());
 
     char cursor[2] = "_";
-    wouttextxy(ds, x + 2 + get_text_width(text, game.BuiltinDialogs.ButtonFont), y + 1, game.BuiltinDialogs.ButtonFont,
-               text_color, cursor);
+    wouttextxy(ds, x + 2 + get_text_width(text.GetCStr(), game.BuiltinDialogs.ButtonFont), y + 1,
+               game.BuiltinDialogs.ButtonFont, text_color, cursor);
     ds->ResetClip();
 }
 
@@ -67,40 +65,38 @@ int MyTextBox::processmessage(int mcode, int wParam, intptr_t ipParam)
     Game &game = Game::Current();
     if (mcode == CTB_SETTEXT)
     {
-        snprintf(text, sizeof(text), "%s", reinterpret_cast<const char *>(ipParam));
+        text = reinterpret_cast<const char *>(ipParam);
         needredraw = 1;
     }
     else if (mcode == CTB_GETTEXT)
-        strcpy(reinterpret_cast<char *>(ipParam),
-               text); // TODO: the caller's buffer size is not known, so this can overflow it
+    {
+        ags_strncpy_s(reinterpret_cast<char *>(ipParam), GUI_GETTEXT_BUFFER_LEN, text.GetCStr(), text.GetLength());
+    }
     else if (mcode == CTB_KEYPRESS)
     {
         // NOTE: this deprecated control does not support UTF-8
         int key = wParam;
         int uchar = static_cast<int>(ipParam);
-        size_t len = strlen(text);
         if (key == eAGSKeyCodeBackspace)
         {
-            if (len > 0)
-                text[len - 1] = 0;
+            text.ClipRight(1);
             drawandmouse();
             return 0;
         }
 
-        if (len >= TEXTBOX_MAXLEN - 1)
-            return 0; // buffer full
         if (uchar == 0)
             return 0; // not a textual event
         if ((uchar >= 128) && (!font_supports_extended_characters(game.BuiltinDialogs.ButtonFont)))
             return 0; // unsupported letter
-        if (get_text_width(text, game.BuiltinDialogs.ButtonFont) >= wid - 5)
+        if (get_text_width(text.GetCStr(), game.BuiltinDialogs.ButtonFont) >= wid - 5)
             return 0; // not enough control space
-        text[len] = uchar;
-        text[len + 1] = 0;
+        text.AppendChar(uchar);
         drawandmouse();
     }
     else
+    {
         return -1;
+    }
 
     return 0;
 }
