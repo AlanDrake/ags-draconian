@@ -52,6 +52,26 @@ inline constexpr ScriptAPISourceName kScriptAPISourceNames[] = {
     {kScriptAPI_v400_33, "v400_33"}, {kScriptAPI_v400_34, "v400_34"},
 };
 
+// The lowest level a project can be built at: agsdefns.sh declares nothing that only a lower one has. The
+// compiler still defines the SCRIPT_API_* macros of the lower levels, for the scripts that test them, and
+// never their SCRIPT_COMPAT_* macros. A game compiled at a lower level still runs (contract C1), which is why
+// the list above and the enum keep them.
+inline constexpr ScriptAPISourceName kLowestProjectScriptAPI = {kScriptAPI_v399, "v399"};
+
+// The level that a project's setting names: a name of the list, or "Highest" for the current one;
+// kScriptAPI_Undefined for any other text
+inline ScriptAPIVersion ScriptAPIFromSourceName(const String &name)
+{
+    if (name.CompareNoCase("Highest") == 0)
+        return kScriptAPI_Current;
+    for (const ScriptAPISourceName &api : kScriptAPISourceNames)
+    {
+        if (name.CompareNoCase(api.Name) == 0)
+            return api.Version;
+    }
+    return kScriptAPI_Undefined;
+}
+
 inline bool ReadAndAssertCount(Stream *in, const char *objname, uint32_t expected, HError &err)
 {
     uint32_t count = in->ReadInt32();

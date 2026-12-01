@@ -9,6 +9,10 @@
 // Lower bound depends on defined SCRIPT_COMPAT_vXXX macros. For every
 // macro defined the deprecated API contents that were still active in
 // corresponding version are kept enabled; otherwise these are disabled.
+//
+// The lowest version is v399: this header tests no macro of an older one.
+// The compiler defines SCRIPT_API_vXXX of every older version and
+// SCRIPT_COMPAT_vXXX of none, for the scripts that test them.
 
 // Define a module name, that will help runtime engine to match its types.
 #module ags
@@ -180,7 +184,6 @@ enum RepeatStyle {
   eRepeatAlternate = 4
 };
 
-#ifdef SCRIPT_API_v350
 enum Alignment {
   eAlignNone          = 0,
 
@@ -215,7 +218,6 @@ enum HorizontalAlignment {
   // eq eAlignTopRight
   eAlignRight = 4
 };
-#endif // SCRIPT_API_v350
 
 enum LocationType {
   eLocationNothing = 0,
@@ -277,7 +279,6 @@ enum VideoSkipStyle
   eVideoSkipAnyKeyOrMouse = 3
 };
 
-#ifdef SCRIPT_API_v363
 enum VideoPlayStyle
 {
   eVideoPlayDefault = 0,
@@ -285,7 +286,6 @@ enum VideoPlayStyle
   eVideoPlayNoAudio = 10,
   eVideoPlayAudioAndDontMuteGame = 20
 };
-#endif // SCRIPT_API_v363
 
 enum eKeyCode
 {
@@ -404,23 +404,18 @@ enum eKeyCode
   eKeyPageDown = 381,
   eKeyInsert = 382,
   eKeyDelete = 383,
-#ifdef SCRIPT_API_v360
   eKeyShiftLeft = 403, 
   eKeyShiftRight = 404, 
   eKeyCtrlLeft = 405, 
   eKeyCtrlRight = 406,
   eKeyAltLeft = 407,
   eKeyAltRight = 420,
-#endif // SCRIPT_API_v360
   eKeyF11 = 433,
   eKeyF12 = 434,
 
-#ifdef SCRIPT_API_v36026
   eKeyCodeMask = 0x0FFF
-#endif // SCRIPT_API_v36026
 };
 
-#ifdef SCRIPT_API_v360
 enum eKeyMod
 {
   eKeyModNone       = 0,
@@ -438,7 +433,6 @@ enum eKeyMod
 
   eKeyModMask       = 0x00FF0000
 };
-#endif // SCRIPT_API_v360
 
 #ifdef SCRIPT_API_v400_33
 // Remember: managedbase class must be the first fully-declared managed type,
@@ -451,11 +445,9 @@ managedbase struct Anything {
 };
 #endif
 
-#ifdef SCRIPT_API_v3507
 managed struct Point {
 	int x, y;
 };
-#endif // SCRIPT_API_v3507
 
 #define CHARID int  // $AUTOCOMPLETEIGNORE$
 struct ColorType {
@@ -499,7 +491,6 @@ enum CharacterDirection {
   eDirectionNone = SCR_NO_VALUE
 };
 
-#ifdef SCRIPT_API_v350
 enum StringCompareStyle
 {
   // NOTE: these constants values are chosen to be a combination of flags:
@@ -508,10 +499,8 @@ enum StringCompareStyle
 
   eCaseInsensitive = 0,
   eCaseSensitive = 1,
-#ifdef SCRIPT_API_v363
   eCaseInsensitiveLocaleAware = 2,
   eCaseSensitiveLocaleAware = 3,
-#endif // SCRIPT_API_v363
 };
 
 enum SortStyle
@@ -519,9 +508,7 @@ enum SortStyle
   eNonSorted = 0,
   eSorted = 1
 };
-#endif // SCRIPT_API_v350
 
-#ifdef SCRIPT_API_v360
 enum LogLevel
 {
   eLogAlert = 1,
@@ -531,9 +518,7 @@ enum LogLevel
   eLogInfo = 5,
   eLogDebug = 6
 };
-#endif // SCRIPT_API_v360
 
-#ifdef SCRIPT_API_v36026
 enum InputType
 {
   eInputNone     = 0x00000000,
@@ -548,9 +533,7 @@ enum InputType
 #endif
   eInputAny      = 0xFF000000
 };
-#endif // SCRIPT_API_v36026
 
-#ifdef SCRIPT_API_v362
 enum RenderLayer
 {
   eRenderLayerNone      = 0x00000000,
@@ -582,9 +565,7 @@ enum SortDirection
   eSortAscending		= 1,
   eSortDescending		= 2
 };
-#endif // SCRIPT_API_v362
 
-#ifdef SCRIPT_API_v363
 enum DialogOptionsNumbering
 {
   eDialogOptNumbers_Disabled  = -1,
@@ -627,7 +608,6 @@ enum DialogOptionsDrawMode
   eDialogOptDraw_Standard      = 1,
   eDialogOptDraw_Custom        = 2,
 };
-#endif // SCRIPT_API_v363
 
 enum EventType {
   eEventLeaveRoom		= 1,
@@ -639,25 +619,17 @@ enum EventType {
   eEventAddInventory	= 7,
   eEventLoseInventory	= 8,
   eEventRestoreGame		= 9,
-#ifdef SCRIPT_API_v36026
   eEventEnterRoomAfterFadein = 10,
-#endif // SCRIPT_API_v36026
-#ifdef SCRIPT_API_v361
   eEventLeaveRoomAfterFadeout = 11,
   eEventGameSaved		= 12,
-#endif // SCRIPT_API_v361
-#ifdef SCRIPT_API_v362
   eEventDialogStart		= 13,
   eEventDialogStop		= 14,
   eEventDialogRun		= 15,
   eEventDialogOptionsOpen = 16,
   eEventDialogOptionsClose = 17,
   eEventSavesScanComplete = 18,
-#endif // SCRIPT_API_v362
 
-#ifdef SCRIPT_API_v362
   eEventUserEvent		= 10000
-#endif // SCRIPT_API_v362
 };
 
 #ifdef SCRIPT_API_v399
@@ -740,14 +712,12 @@ enum StringSplitOptions {
 };
 #endif // SCRIPT_API_v400
 
-#ifdef SCRIPT_API_v350
 enum GUIPopupStyle {
   eGUIPopupNormal = 0,
   eGUIPopupMouseYPos = 1,
   eGUIPopupModal = 2,
   eGUIPopupPersistent = 3
 };
-#endif // SCRIPT_API_v350
 
 enum BlockingStyle {
   eBlock = 919,
@@ -794,7 +764,6 @@ internalstring autoptr builtin managed struct String {
   import String  Truncate(int length);
   /// Returns an upper-cased version of this string.
   import String  UpperCase();
-#ifdef SCRIPT_API_v350
   /// Compares this string to the other string.
   import int     CompareTo(const string otherString, StringCompareStyle style = eCaseInsensitive);
   /// Checks whether this string ends with the specified text.
@@ -803,11 +772,8 @@ internalstring autoptr builtin managed struct String {
   import String  Replace(const string lookForText, const string replaceWithText, StringCompareStyle style = eCaseInsensitive);
   /// Checks whether this string starts with the specified text.
   import bool    StartsWith(const string startsWithText, StringCompareStyle style = eCaseInsensitive);
-#endif // SCRIPT_API_v350
-#ifdef SCRIPT_API_v363
   /// Returns a reversed copy of this string.
   import String  Reverse();
-#endif // SCRIPT_API_v363
   /// Converts the string to a float.
   readonly import attribute float AsFloat;
   /// Converts the string to an integer.
@@ -818,7 +784,6 @@ internalstring autoptr builtin managed struct String {
   readonly import attribute int Length;
 };
 
-#ifdef SCRIPT_API_v350
 builtin managed struct Dictionary
 {
   /// Creates a new empty Dictionary of the given properties.
@@ -870,7 +835,6 @@ builtin managed struct Set
   /// Creates a dynamic array filled with items in same order as they are stored in the Set.
   import String[] GetItemsAsArray();
 };
-#endif // SCRIPT_API_v350
 
 builtin managed struct AudioClip;
 
@@ -906,14 +870,12 @@ builtin managed struct DrawingSurface {
   import DrawingSurface* CreateCopy();
   /// Draws a filled circle onto the surface with its center at (x,y).
   import void DrawCircle(int x, int y, int radius);
-#ifdef SCRIPT_API_v360
   /// Draws a sprite onto the surface with its top-left corner at (x,y).
   import void DrawImage(int x, int y, int spriteSlot, int alpha=255, int width=SCR_NO_VALUE, int height=SCR_NO_VALUE,
 						int cut_x=0, int cut_y=0, int cut_width=SCR_NO_VALUE, int cut_height=SCR_NO_VALUE);
   /// Draws the specified surface onto this surface.
   import void DrawSurface(DrawingSurface *surfaceToDraw, int alpha=255, int x=0, int y=0, int width=SCR_NO_VALUE, int height=SCR_NO_VALUE,
 						int cut_x=0, int cut_y=0, int cut_width=SCR_NO_VALUE, int cut_height=SCR_NO_VALUE);
-#endif // SCRIPT_API_v360
 #ifdef SCRIPT_API_v399
   /// Blends a sprite onto the surface with its top-left corner at (x,y).
   import void BlendImage(int x, int y, int spriteSlot, BlendMode mode, int alpha=255, int width=SCR_NO_VALUE, int height=SCR_NO_VALUE,
@@ -930,20 +892,14 @@ builtin managed struct DrawingSurface {
   import void DrawRectangle(int x1, int y1, int x2, int y2);
   /// Draws the specified text to the surface.
   import void DrawString(int x, int y, FontType, __format const string text, ...);
-#ifdef SCRIPT_API_v361
   /// Draws the text to the surface, wrapping it at the specified width.
   import void DrawStringWrapped(int x, int y, int width, FontType, HorizontalAlignment, __format const string text, ...);
-#else // !SCRIPT_API_v361
-  /// Draws the text to the surface, wrapping it at the specified width.
-  import void DrawStringWrapped(int x, int y, int width, FontType, HorizontalAlignment, const string text);
-#endif // !SCRIPT_API_v361
   /// Draws a filled triangle onto the surface.
   import void DrawTriangle(int x1, int y1, int x2, int y2, int x3, int y3);
   /// Gets the color of a single pixel on the surface.
   import int  GetPixel(int x, int y);
   /// Tells AGS that you have finished drawing onto the surface.
   import void Release();
-#ifdef SCRIPT_API_v363
 /// Returns a dynamic array of bytes, containing a copy of this surface's pixels from the specified region, in respective format.
   import char[] GetPixelsCopy(int x = 0, int y = 0, int width = -1, int height = -1);
   /// Returns a dynamic array of ints, containing a copy of this surface's pixels from the specified region, in 32-bit ARGB format.
@@ -952,7 +908,6 @@ builtin managed struct DrawingSurface {
   import void SetPixels(char pixels[], int x = 0, int y = 0, int width = -1, int height = -1);
   /// Pastes an array of pixels onto the surface at the specified position. The image must have a 32-bit color depth (ARGB format).
   import void SetPixels32(int pixels[], int x = 0, int y = 0, int width = -1, int height = -1);
-#endif // SCRIPT_API_v363
 #ifdef SCRIPT_API_v400_33
   /// Draws a arc (a segment of a circle's boundary) with a center at (x,y).
   import void DrawArc(int x, int y, int radius, int angle1, int angle2);
@@ -979,22 +934,18 @@ builtin managed struct DrawingSurface {
   readonly import attribute int Height;
   /// Gets the width of the surface.
   readonly import attribute int Width;
-#ifdef SCRIPT_API_v363
   /// Gets the color depth of this surface, in bits per pixel (8, 16, 32).
   readonly import attribute int ColorDepth;
   /// Checks whether this drawing surface is currently valid and is linked to an actual image source.
   import readonly attribute bool Valid;
-#endif // SCRIPT_API_v363
 #ifdef SCRIPT_API_v400
   /// Gets/sets the current BlendMode that will be used for drawing onto this surface.
   import attribute BlendMode BlendMode;
 #endif // SCRIPT_API_v400
 };
 
-#ifdef SCRIPT_API_v3507
 builtin managed struct Camera;
 builtin managed struct Viewport;
-#endif // SCRIPT_API_v3507
 
 builtin managed struct Hotspot;
 builtin managed struct Object;
@@ -1038,16 +989,12 @@ builtin struct Room {
   import static bool SetTextProperty(const string property, const string value);
   /// Performs default processing of a mouse click at the specified co-ordinates.
   import static void ProcessClick(int x, int y, CursorMode);
-#ifdef SCRIPT_API_v360
   /// Checks if the specified room exists
   import static bool Exists(int room);   // $AUTOCOMPLETESTATICONLY$
-#endif // SCRIPT_API_v360
-#ifdef SCRIPT_API_v362
   /// Finds the nearest position on any walkable area, close to the given coordinates. Returns null if no walkable area is found.
   import static Point* NearestWalkableArea(int x, int y);   // $AUTOCOMPLETESTATICONLY$
   /// Gets the number of backgrounds in this room.
   import static readonly attribute int BackgroundCount;
-#endif // SCRIPT_API_v362
 #ifdef SCRIPT_API_v400
   /// Gets the current Room's number
   import static readonly attribute int Number; // $AUTOCOMPLETESTATICONLY$
@@ -1098,13 +1045,8 @@ builtin struct Parser {
 import void Display(__format const string message, ...);
 /// Displays the text in a standard text window at the specified location.
 import void DisplayAt(int x, int y, int width, __format const string message, ...);
-#ifdef SCRIPT_API_v361
 /// Displays the text in a standard text window at the specified y-coordinate.
 import void DisplayAtY (int y, __format const string message, ...);
-#else // !SCRIPT_API_v361
-/// Displays the text in a standard text window at the specified y-coordinate.
-import void DisplayAtY (int y, const string message);
-#endif // !SCRIPT_API_v361
 /// Displays a message in a text window with a title, used for speech in SCI0 games.
 import void DisplayTopBar(int y, int textColor, int backColor, const string title, __format const string text, ...);
 /// Resets the room state back to how it was initially set up in the editor.
@@ -1115,12 +1057,6 @@ import int  HasPlayerBeenInRoom(int roomNumber);
 import void AbortGame(__format const string message, ...);
 /// Quits the game, optionally showing a confirmation dialog.
 import void QuitGame(int promptUser);
-#ifdef SCRIPT_COMPAT_v363
-/// Changes the current game speed.
-import void SetGameSpeed(int framesPerSecond);
-/// Gets the current game speed.
-import int  GetGameSpeed();
-#endif // SCRIPT_COMPAT_v363
 /// Changes a game option; see the manual for details.
 import int  SetGameOption(int option, int value);
 /// Gets the current value of a game option.
@@ -1145,12 +1081,10 @@ import void RestartGame();
 import void SaveGameSlot(int slot, const string description, int sprite = -1);
 /// Restores the game saved to the specified game slot.
 import void RestoreGameSlot(int slot);
-#ifdef SCRIPT_API_v362
 /// Copies the save game from one slot to another, overwriting a save if one was already present at a new slot.
 import void CopySaveSlot(int old_slot, int new_slot);
 /// Moves the save game from one slot to another, overwriting a save if one was already present at a new slot.
 import void MoveSaveSlot(int old_slot, int new_slot);
-#endif // SCRIPT_API_v362
 /// Deletes the specified save game.
 import void DeleteSaveSlot(int slot);
 /// Sets this as the point at which the game will be restarted.
@@ -1158,18 +1092,14 @@ import void SetRestartPoint();
 /// Gets what type of thing is in the room at the specified co-ordinates.
 import LocationType GetLocationType(int x, int y, HitTestOptions hitOptions = eHit_Interactable);
 #ifdef SCRIPT_COMPAT_v399
-#ifdef SCRIPT_API_v3507
 /// Returns which walkable area is at the specified position on screen.
 import int  GetWalkableAreaAtScreen(int screenX, int screenY);
 /// Returns which walkable area is at the specified position within the room.
 import int  GetWalkableAreaAtRoom(int roomX, int roomY);
-#endif // SCRIPT_API_v3507
-#ifdef SCRIPT_API_v360
 /// Gets the drawing surface for the 8-bit walkable mask
 import DrawingSurface* GetDrawingSurfaceForWalkableArea();
 /// Gets the drawing surface for the 8-bit walk-behind mask
 import DrawingSurface* GetDrawingSurfaceForWalkbehind();
-#endif // SCRIPT_API_v360
 #endif // SCRIPT_COMPAT_v399
 /// Returns the scaling level at the specified position within the room.
 import int  GetScalingAt (int x, int y);
@@ -1179,10 +1109,8 @@ import void DisableInterface();
 import void EnableInterface();
 /// Checks whether the player interface is currently enabled.
 import int  IsInterfaceEnabled();
-#ifdef SCRIPT_API_v362
 /// Triggers the standard "on_event" script callback, passing EventType and a number of optional parameters
 import void SendEvent(EventType, int data1=0, int data2=0, int data3=0, int data4=0);
-#endif
 
 builtin struct Mouse {
   /// Changes the sprite for the specified mouse cursor.
@@ -1227,18 +1155,14 @@ builtin struct Mouse {
   import static void Click(MouseButton);
   /// Returns whether the specified mouse cursor is currently enabled.
   import static bool IsModeEnabled(CursorMode);
-#ifdef SCRIPT_API_v36026
   /// Gets/sets whether the mouse cursor will be automatically locked in the game window.
   import static attribute bool AutoLock;
-#endif // SCRIPT_API_v36026
-#ifdef SCRIPT_API_v363
   /// Gets the active hotspot for the specified mouse cursor.
   import static Point* GetModeHotspot(CursorMode);
   /// Checks whether any mouse button is currently pressed.
   import static bool IsAnyButtonDown();
   /// Gets/sets whether the mouse input is enabled. This restricts receiving input from both actual mouse device, and any mouse input emulation.
   import static attribute bool Enabled;
-#endif
 #ifdef SCRIPT_API_v400_18
   /// Gets/sets the shader applied to the mouse cursor.
   import static attribute ShaderInstance* CursorShader;
@@ -1257,10 +1181,6 @@ import int  GetTextHeight(const string text, FontType, int width);
 import int  GetFontHeight(FontType);
 /// Gets the default step between two lines of text for the specified font
 import int  GetFontLineSpacing(FontType);
-#ifdef SCRIPT_COMPAT_v363
-/// Refreshes the on-screen inventory display.
-import void UpdateInventory();
-#endif // SCRIPT_COMPAT_v363
 /// From within dialog_request, tells AGS not to return to the dialog after this function ends.
 import void StopDialog();
 /// Determines whether two objects or characters are overlapping each other.
@@ -1270,10 +1190,8 @@ import int  AreThingsOverlapping(int thing1, int thing2);
 import void SetTimer(int timerID, int timeout);
 /// Returns true the first time this is called after the timer expires.
 import bool IsTimerExpired(int timerID);
-#ifdef SCRIPT_API_v362
 /// Returns the specified timer's time value; returns 0 if timer is not running, and 1 if it's expiring.
 import int  GetTimerPos(int timerID);
-#endif // SCRIPT_API_v362
 /// Sets whether the game can continue to run in the background if the player switches to another application.
 import void SetMultitaskingMode (int mode);
 /// Converts a floating point value to an integer.
@@ -1331,17 +1249,12 @@ builtin managed struct File {
   import int Seek(int offset, FileSeek origin = eSeekCurrent);
   /// Gets current cursor position inside the file.
   readonly import attribute int Position;
-#ifdef SCRIPT_API_v36026
   /// Writes a raw 32-bit integer to the file.
   import void WriteRawInt(int value);
-#endif // SCRIPT_API_v36026
-#ifdef SCRIPT_API_v361
   /// Resolves the script path into the system filepath; for diagnostic purposes only.
   import static String ResolvePath(const string filename);   // $AUTOCOMPLETESTATICONLY$
   /// Gets the path to opened file.
   readonly import attribute String Path;
-#endif // SCRIPT_API_v361
-#ifdef SCRIPT_API_v362
   /// Creates a copy of an existing file; if there's already a file with the new name then it will be overwritten
   import static bool Copy(const string old_filename, const string new_filename);   // $AUTOCOMPLETESTATICONLY$
   /// Retrieves specified file's last write time; returns null if file does not exist
@@ -1362,19 +1275,16 @@ builtin managed struct File {
   import int    ReadRawBytes(char bytes[], int index, int count);
   /// Writes up to "count" number of bytes from the provided dynamic array, starting with certain index. Returns actual number of written bytes.
   import int    WriteRawBytes(char bytes[], int index, int count);
-#endif // SCRIPT_API_v362
   int reserved[2];   // $AUTOCOMPLETEIGNORE$
 };
 
 builtin managed struct InventoryItem {
   /// Returns the inventory item at the specified location.
   import static InventoryItem* GetAtScreenXY(int x, int y, HitTestOptions guiHitOptions = eHit_Interactable, HitTestOptions invHitOptions = eHit_Interactable); // $AUTOCOMPLETESTATICONLY$
-#ifdef SCRIPT_API_v361
   #ifdef SCRIPT_COMPAT_v400_24
   /// Gets the inventory item by its script name
   import static InventoryItem* GetByName(const string scriptName); // $AUTOCOMPLETESTATICONLY$
   #endif // SCRIPT_COMPAT_v400_24
-#endif // SCRIPT_API_v361
 #ifdef SCRIPT_API_v400_33
   /// Gets the inventory item by its script name
   import static InventoryItem* GetByScriptName(const string scriptName); // $AUTOCOMPLETESTATICONLY$
@@ -1405,30 +1315,21 @@ builtin managed struct InventoryItem {
   import bool SetProperty(const string property, int value);
   /// Sets a text custom property for this item.
   import bool SetTextProperty(const string property, const string value);
-#ifdef SCRIPT_API_v361
   /// Gets the script name of the inventory item.
   import readonly attribute String ScriptName;
-#endif // SCRIPT_API_v361
-#ifdef SCRIPT_API_v363
   /// Gets/sets the hotspot x position used for the cursor when this item is active
   import attribute int CursorHotspotX;
   /// Gets/sets the hotspot y position used for the cursor when this item is active
   import attribute int CursorHotspotY;
   /// Gets/sets the automatic alignment of a cursor's hotspot (relative to the cursor's image)
   import attribute Alignment CursorHotspotAlignment;
-#endif
 
   readonly int reserved[2];   // $AUTOCOMPLETEIGNORE$
 };
 
 builtin managed struct Overlay {
-#ifdef SCRIPT_API_v360
   /// Creates an overlay that displays a sprite.
   import static Overlay* CreateGraphical(int x, int y, int slot, bool clone = false);  // $AUTOCOMPLETESTATICONLY$ $AUTOCOMPLETENOINHERIT$
-#else // !SCRIPT_API_v360
-  /// Creates an overlay that displays a sprite.
-  import static Overlay* CreateGraphical(int x, int y, int slot);  // $AUTOCOMPLETESTATICONLY$ $AUTOCOMPLETENOINHERIT$
-#endif // !SCRIPT_API_v360
   /// Creates an overlay that displays some text.
   import static Overlay* CreateTextual(int x, int y, int width, FontType, int color, __format const string text, ...);  // $AUTOCOMPLETESTATICONLY$ $AUTOCOMPLETENOINHERIT$
   /// Changes the text on the overlay.
@@ -1441,7 +1342,6 @@ builtin managed struct Overlay {
   import attribute int X;
   /// Gets/sets the Y position on the screen where this overlay is displayed.
   import attribute int Y;
-#ifdef SCRIPT_API_v360
   /// Creates an overlay that displays a sprite inside the room.
   import static Overlay* CreateRoomGraphical(int x, int y, int slot, bool clone = false);  // $AUTOCOMPLETESTATICONLY$ $AUTOCOMPLETENOINHERIT$
   /// Creates an overlay that displays some text inside the room.
@@ -1466,19 +1366,14 @@ builtin managed struct Overlay {
 #endif // SCRIPT_COMPAT_v400_24
   /// Gets/sets the overlay's z-order relative to other overlays and on-screen objects.
   import attribute int ZOrder;
-#endif // SCRIPT_API_v360
-#ifdef SCRIPT_API_v362
   /// Sets this overlay's position, and optionally its size.
   import void SetPosition(int x, int y, int width = 0, int height = 0);
   /// Changes the size of the overlay.
   import void SetSize(int width, int height);
-#endif // SCRIPT_API_v362
-#ifdef SCRIPT_API_v363
   /// Gets/sets a textual description of this overlay.
   import attribute String Text;
   /// Gets/sets whether this overlay is visible.
   import attribute bool Visible;
-#endif // #ifdef SCRIPT_API_v363
 #ifdef SCRIPT_API_v399
   /// Gets/sets the blending mode of this overlay.
   import attribute BlendMode BlendMode;
@@ -1568,14 +1463,12 @@ builtin managed struct AnimatedOverlay extends Overlay
 };
 #endif // SCRIPT_API_v400_24
 
-#ifdef SCRIPT_API_v400
 enum ColorFormat
 {
   /// Tells to use default game color depth
   eColorFmt_Default = 0,
   eColorFmt_8bit    = 8
 };
-#endif // SCRIPT_API_v400
 
 builtin managed struct DynamicSprite {
   /// Creates a blank dynamic sprite of the specified size.
@@ -1591,11 +1484,7 @@ builtin managed struct DynamicSprite {
   /// Creates a dynamic sprite from a save game screenshot.
   import static DynamicSprite* CreateFromSaveGame(int slot, int width, int height);  // $AUTOCOMPLETESTATICONLY$
   /// Creates a dynamic sprite as a copy of the current screen.
-#ifdef SCRIPT_API_v362
   import static DynamicSprite* CreateFromScreenShot(int width=0, int height=0, RenderLayer layer=eRenderLayerAll);  // $AUTOCOMPLETESTATICONLY$
-#else // !SCRIPT_API_v362
-  import static DynamicSprite* CreateFromScreenShot(int width=0, int height=0);  // $AUTOCOMPLETESTATICONLY$
-#endif // !SCRIPT_API_v362
   /// Changes the size of the sprite, but does not resize the image.
   import void ChangeCanvasSize(int width, int height, int x = 0, int y = 0);
   /// Copies the transparency mask and/or alpha channel from the specified sprite onto this dynamic sprite.
@@ -1665,19 +1554,12 @@ import void DisableGroundLevelAreas(int disableTints);
 import void EnableGroundLevelAreas();
 /// Plays a FLI/FLC animation.
 import void PlayFlic(int flcNumber, int options);
-#ifdef SCRIPT_API_v363
 /// Plays a video file of any supported format.
 import void PlayVideo(const string filename, VideoSkipStyle, VideoPlayStyle style);
-#else // !SCRIPT_API_v363
-/// Plays a video file of any supported format.
-import void PlayVideo(const string filename, VideoSkipStyle, int flags);
-#endif // !SCRIPT_API_v363
 /// Sets an ambient light level that affects all objects and characters in the room, from -255 to 255 (negative values darken the sprite, positive brighten the sprite).
 import void SetAmbientLightLevel(int light_level);
-#ifdef SCRIPT_API_v362
 /// Gets the baseline of the specified walk-behind area.
 import int GetWalkBehindBase(int area);
-#endif // SCRIPT_API_v362
 
 #ifdef SCRIPT_COMPAT_v399
 /// Removes the specified walkable area from the room.
@@ -1696,37 +1578,20 @@ import int  IsSpeechVoxAvailable();
 import void SetSpeechVolume(int volume);
 /// Checks whether a AUDIO.VOX file was found.
 import int  IsMusicVoxAvailable();
-#ifdef SCRIPT_API_v362
 /// Saves a screenshot of the current game position to a file.
 import int  SaveScreenShot(const string filename, int width=0, int height=0, RenderLayer layer=eRenderLayerAll);
-#else // !SCRIPT_API_v362
-/// Saves a screenshot of the current game position to a file.
-import int  SaveScreenShot(const string filename);
-#endif // !SCRIPT_API_v362
-#ifdef SCRIPT_COMPAT_v363
-/// Pauses the game, which stops all animations and movement.
-import void PauseGame();
-/// Resumes the game after it was paused earlier.
-import void UnPauseGame();
-/// Returns whether the game is currently paused.
-import int  IsGamePaused();
-#endif // SCRIPT_COMPAT_v363
 /// Blocks the script for the specified number of game loops.
 import void Wait(int waitLoops);
 /// Blocks the script for the specified number of game loops, unless a key is pressed.
 import int  WaitKey(int waitLoops = -1);
 /// Blocks the script for the specified number of game loops, unless a key is pressed or the mouse is clicked.
 import int  WaitMouseKey(int waitLoops = -1);
-#ifdef SCRIPT_API_v360
 /// Blocks the script for the specified number of game loops, unless the mouse is clicked.
 import int  WaitMouse(int waitLoops = -1);
 /// Cancels current Wait function, regardless of its type, if one was active at the moment.
 import void SkipWait(int resultValue = 0);
-#endif // SCRIPT_API_v360
-#ifdef SCRIPT_API_v36026
 /// Blocks the script for the specified number of game loops, unless a input is issued. Input are flags, and can be combined using bitwise operators.
 import int  WaitInput(InputType inputs, int waitLoops = -1);
-#endif // SCRIPT_API_v36026
 /// Checks whether the specified key is currently held down.
 import bool IsKeyPressed(eKeyCode);
 import void FlipScreen(eFlipDirection way);
@@ -1743,24 +1608,18 @@ import void SetTextWindowGUI (int gui);
 // Internal function used in GUIID macro generation
 import int  FindGUIID(const string);  // $AUTOCOMPLETEIGNORE$
 
-#ifdef SCRIPT_API_v3507
 /// Skip current cutscene (if one is currently in progress)
 import void SkipCutscene();
-#endif // SCRIPT_API_v3507
-#ifdef SCRIPT_API_v363
 /// Gets a dynamic arrays of keys that are currently held down.
 import eKeyCode[] GetPressedKeys();
 /// Checks whether any key is currently held down.
 import bool IsAnyKeyPressed();
-#endif // SCRIPT_API_v363
 
-#ifdef SCRIPT_API_v363
 enum GUIButtonColorStyle {
   eGUIButtonDefault = 0,
   eGUIButtonDynamic = 1,
   eGUIButtonDynamicFlat = 2
 };
-#endif // SCRIPT_API_v363
 // forward-declare these so that they can be returned by GUIControl class
 builtin managed struct GUI;
 builtin managed struct Label;
@@ -1770,21 +1629,17 @@ builtin managed struct TextBox;
 builtin managed struct InvWindow;
 builtin managed struct ListBox;
 builtin managed struct Character;
-#ifdef SCRIPT_API_v350
 builtin managed struct TextWindowGUI;
-#endif // SCRIPT_API_v350
 
 builtin managed struct GUIControl {
   /// Brings this control to the front of the z-order, in front of all other controls.
   import void BringToFront();
   /// Gets the GUI Control that is visible at the specified location on the screen, or null.
   import static GUIControl* GetAtScreenXY(int x, int y, HitTestOptions guiHitOptions = eHit_Interactable, HitTestOptions controlHitOptions = eHit_Interactable); // $AUTOCOMPLETESTATICONLY$  $AUTOCOMPLETENOINHERIT$
-#ifdef SCRIPT_API_v361
   #ifdef SCRIPT_COMPAT_v400_24
   /// Gets the GUI Control by its script name
   import static GUIControl* GetByName(const string scriptName); // $AUTOCOMPLETESTATICONLY$
   #endif // SCRIPT_COMPAT_v400_24
-#endif // SCRIPT_API_v361
 #ifdef SCRIPT_API_v400_33
   /// Gets the GUI Control by its script name
   import static GUIControl* GetByScriptName(const string scriptName); // $AUTOCOMPLETESTATICONLY$
@@ -1827,19 +1682,14 @@ builtin managed struct GUIControl {
   import attribute int  Y;
   /// Gets/sets the control's z-order relative to other controls within the same owning GUI.
   import attribute int  ZOrder;
-#ifdef SCRIPT_API_v360
   /// Gets/sets the control's opacity.
   import attribute int Opacity;
-#endif // SCRIPT_API_v360
 #ifdef SCRIPT_COMPAT_v400_24
   /// [OBSOLETE] Gets/sets the control's transparency, 0-100; use Opacity.
   import attribute int Transparency;
 #endif // SCRIPT_COMPAT_v400_24
-#ifdef SCRIPT_API_v361
   /// Gets the script name of this control.
   import readonly attribute String ScriptName;
-#endif // SCRIPT_API_v361
-#ifdef SCRIPT_API_v363
   /// Gets/sets the control's background color.
   import attribute int BackgroundColor;
   /// Gets/sets the control's border color.
@@ -1856,7 +1706,6 @@ builtin managed struct GUIControl {
   import attribute int PaddingY;
   /// Gets/sets whether this control will have its text automatically translated when a game translation is active.
   import attribute bool Translated;
-#endif // SCRIPT_API_v363
 #ifdef SCRIPT_API_v400
   /// Gets control's graphical position in parent GUI coordinates. Returns a dynamic array of 4 Points, one per graphic's corner, in the order: LT, RT, RB, LB.
   import Point*[] GetGraphicPosition();
@@ -1895,21 +1744,15 @@ builtin managed struct Label extends GUIControl {
   import attribute String Text;
   /// Gets/sets the color in which the label text is drawn.
   import attribute int  TextColor;
-#ifdef SCRIPT_API_v350
   /// Gets/sets label's text alignment.
   import attribute Alignment TextAlignment;
-#endif // SCRIPT_API_v350
-#ifdef SCRIPT_API_v363
   /// Gets/sets the color of the text's outline (used if the text's font has outline).
   import attribute int  TextOutlineColor;
-#endif // SCRIPT_API_v363
 };
 
 builtin managed struct Button extends GUIControl {
-#ifdef SCRIPT_API_v360
   /// Animates the button graphic using the specified view loop.
   import void Animate(int view, int loop, int delay, RepeatStyle=eOnce, BlockingStyle=eNoBlock, Direction=eForwards, int frame=0, int volume=100);
-#endif // SCRIPT_API_v360
 #ifdef SCRIPT_API_v400_24
   // Triggers custom frame event, if this frame has one, and runs registered event handler. Returns if this frame has an event.
   import bool RunFrameEvent(int view, int loop, int frame);
@@ -1940,21 +1783,10 @@ builtin managed struct Button extends GUIControl {
   readonly import attribute int  Loop;
   /// Gets the current view number during an animation.
   readonly import attribute int  View;
-#ifdef SCRIPT_API_v350
   /// Gets/sets text alignment inside the button.
   import attribute Alignment TextAlignment;
-#endif // SCRIPT_API_v350
-#ifdef SCRIPT_API_v362
   /// Gets/sets whether the button will wrap its text.
   import attribute bool WrapText;
-#ifdef SCRIPT_COMPAT_v363
-  /// Gets/sets amount of padding, restricting the text from left and right
-  import attribute int TextPaddingHorizontal;
-  /// Gets/sets amount of padding, restricting the text from top and bottom
-  import attribute int TextPaddingVertical;
-#endif // SCRIPT_COMPAT_v363
-#endif // SCRIPT_API_v362
-#ifdef SCRIPT_API_v363
   /// Gets/sets the button's color style
   import attribute GUIButtonColorStyle ColorStyle;
   /// Gets/sets the main button color used when the player moves the mouse over the button
@@ -1977,7 +1809,6 @@ builtin managed struct Button extends GUIControl {
   import readonly attribute bool IsHighlighted;
   /// Gets if the button is currently pushed down.
   import readonly attribute bool IsPushed;
-#endif
 #ifdef SCRIPT_API_v400
   /// Gets/sets the flip direction of the button's graphic
   import attribute eFlipDirection GraphicFlip;
@@ -1997,12 +1828,10 @@ builtin managed struct Slider extends GUIControl {
   import attribute int  Min;
   /// Gets/sets the current value of the slider.
   import attribute int  Value;
-#ifdef SCRIPT_API_v363
   /// Gets/sets the inner color of the slider's handle
   import attribute int  HandleColor;
   /// Gets/sets the color used for drawing border's shade effect.
   import attribute int  BorderShadeColor;
-#endif // SCRIPT_API_v363
 };
 
 builtin managed struct TextBox extends GUIControl {
@@ -2012,18 +1841,10 @@ builtin managed struct TextBox extends GUIControl {
   import attribute String Text;
   /// Gets/sets the color of the text in the text box.
   import attribute int TextColor;
-#ifdef SCRIPT_API_v350
-#ifndef SCRIPT_API_v363
-  /// Gets/sets whether the border around the text box is shown.
-  import attribute bool ShowBorder;
-#endif // SCRIPT_COMPAT_v363
-#endif // SCRIPT_API_v350
-#ifdef SCRIPT_API_v363
   /// Gets/sets text box's text alignment.
   import attribute Alignment TextAlignment;
   /// Gets/sets the color of the text's outline (used if the text's font has outline).
   import attribute int  TextOutlineColor;
-#endif // SCRIPT_API_v363
 };
 
 builtin managed struct InvWindow extends GUIControl {
@@ -2054,19 +1875,12 @@ builtin managed struct ListBox extends GUIControl {
   import bool AddItem(const string text);
   /// Removes all the items from the list.
   import void Clear();
-#ifdef SCRIPT_API_v362
   /// Fills the list box with all the filenames that match the specified file mask.
   import void FillDirList(const string fileMask, FileSortStyle fileSortStyle = eFileSort_Name, SortDirection sortDirection = eSortAscending);
   /// Fills the list box with the current user's saved games in the given range of slots. Returns true if all slots in range are occupied.
   import bool FillSaveGameList(int min_slot = 0, int max_slot = 99, SaveGameSortStyle saveSortStyle = eSaveGameSort_Time, SortDirection sortDirection = eSortDescending);
   /// Fills the list box with the current user's saved games using the array of slot indexes.
   import void FillSaveGameSlots(int save_slots[], SaveGameSortStyle saveSortStyle = eSaveGameSort_None, SortDirection sortDirection = eSortNoDirection);
-#else // !SCRIPT_API_v362
-  /// Fills the list box with all the filenames that match the specified file mask.
-  import void FillDirList(const string fileMask);
-  /// Fills the list box with the current user's saved games in the given range of slots.
-  import int  FillSaveGameList();
-#endif // !SCRIPT_API_v362
   /// Gets the item index at the specified screen co-ordinates, if they lie within the list box.
   import int  GetItemAtLocation(int x, int y);
   /// Inserts a new item before the specified index.
@@ -2091,11 +1905,6 @@ builtin managed struct ListBox extends GUIControl {
   import attribute int  SelectedIndex;
   /// Gets/sets the first visible item in the list.
   import attribute int  TopItem;
-#ifdef SCRIPT_API_v350
-#ifndef SCRIPT_API_v363
-  /// Gets/sets whether the border around the list box is shown.
-  import attribute bool ShowBorder;
-#endif // SCRIPT_COMPAT_v363
   /// Sorts the ListBox in alphabetic order
   import void SortItems(StringCompareStyle, SortDirection);
   /// Gets/sets whether the clickable scroll arrows are shown.
@@ -2110,11 +1919,8 @@ builtin managed struct ListBox extends GUIControl {
   import attribute int  TextColor;
   /// Gets/sets the color of the list item text's outline (used if the item's font has outline).
   import attribute int  TextOutlineColor;
-#endif // SCRIPT_API_v350
-#ifdef SCRIPT_API_v363
   /// Gets a list's row height in pixels. This depends on the list's text font and extra item padding.
   import readonly attribute int RowHeight;
-#endif // SCRIPT_API_v363
 };
 
 builtin managed struct GUI {
@@ -2122,20 +1928,16 @@ builtin managed struct GUI {
   import void Centre();
   /// Gets the topmost GUI visible on the screen at the specified co-ordinates.
   import static GUI* GetAtScreenXY(int x, int y, HitTestOptions hitOptions = eHit_Interactable); // $AUTOCOMPLETESTATICONLY$
-#ifdef SCRIPT_API_v361
   #ifdef SCRIPT_COMPAT_v400_24
   /// Gets the GUI by its script name
   import static GUI* GetByName(const string scriptName); // $AUTOCOMPLETESTATICONLY$
   #endif // SCRIPT_COMPAT_v400_24
-#endif // SCRIPT_API_v361
 #ifdef SCRIPT_API_v400_33
   /// Gets the GUI by its script name
   import static GUI* GetByScriptName(const string scriptName); // $AUTOCOMPLETESTATICONLY$
 #endif // SCRIPT_API_v400_33
-#ifdef SCRIPT_API_v363
   /// Returns the first found active TextBox control; which is the one that receives key and text input right now.
   import static TextBox* GetActiveTextInputControl(); // $AUTOCOMPLETESTATICONLY$
-#endif // SCRIPT_API_v363
   /// Moves the GUI to have its top-left corner at the specified position.
   import void SetPosition(int x, int y);
   /// Changes the size of the GUI.
@@ -2172,7 +1974,6 @@ builtin managed struct GUI {
   import void Click(MouseButton);
   /// Performs default processing of a mouse click at the specified co-ordinates.
   import static void ProcessClick(int x, int y, MouseButton);
-#ifdef SCRIPT_API_v350
   /// Gets/sets the background color.
   import attribute int  BackgroundColor;
   /// Gets/sets the border color. Not applicable to TextWindow GUIs.
@@ -2183,15 +1984,10 @@ builtin managed struct GUI {
   import attribute GUIPopupStyle PopupStyle;
   /// Gets/sets the Y co-ordinate at which the GUI will appear when using MouseYPos popup style.
   import attribute int  PopupYPos;
-#endif // SCRIPT_API_v350
-#ifdef SCRIPT_API_v351
   /// Gets if this GUI is currently active on screen. In certain cases this is different than reading Visible property.
   import readonly attribute bool Shown;
-#endif // SCRIPT_API_v351
-#ifdef SCRIPT_API_v361
   /// Gets the script name of this GUI.
   import readonly attribute String ScriptName;
-#endif // SCRIPT_API_v361
 #ifdef SCRIPT_API_v399
   /// Gets/sets the blending mode for this GUI.
   import attribute BlendMode BlendMode;
@@ -2230,13 +2026,11 @@ builtin managed struct GUI {
   readonly int reserved[2];   // $AUTOCOMPLETEIGNORE$
 };
 
-#ifdef SCRIPT_API_v350
 builtin managed struct TextWindowGUI extends GUI {
   /// Gets/sets the text color.
   import attribute int  TextColor;
   /// Gets/sets the amount of padding, in pixels, surrounding the text in the TextWindow.
   import attribute int  TextPadding;
-#ifdef SCRIPT_API_v363
   /// Gets the sprite number used for this TextWindow's left border
   import readonly attribute int LeftGraphic;
   /// Gets the sprite number used for this TextWindow's top-left corner
@@ -2253,19 +2047,15 @@ builtin managed struct TextWindowGUI extends GUI {
   import readonly attribute int BottomGraphic;
   /// Gets the sprite number used for this TextWindow's bottom-left corner
   import readonly attribute int BottomLeftGraphic;
-#endif // SCRIPT_API_v363
 };
-#endif // SCRIPT_API_v350
 
 builtin managed struct Hotspot {
   /// Gets the hotspot that is at the specified position on the screen.
   import static Hotspot* GetAtScreenXY(int x, int y, HitTestOptions hitOptions = eHit_Interactable); // $AUTOCOMPLETESTATICONLY$
-#ifdef SCRIPT_API_v361
   #ifdef SCRIPT_COMPAT_v400_24
   /// Gets the hotspot by its script name
   import static Hotspot* GetByName(const string scriptName); // $AUTOCOMPLETESTATICONLY$
   #endif // SCRIPT_COMPAT_v400_24
-#endif // SCRIPT_API_v361
 #ifdef SCRIPT_API_v400_33
   /// Gets the hotspot by its script name
   import static Hotspot* GetByScriptName(const string scriptName); // $AUTOCOMPLETESTATICONLY$
@@ -2298,18 +2088,12 @@ builtin managed struct Hotspot {
   import bool SetProperty(const string property, int value);
   /// Sets a text custom property for this hotspot.
   import bool SetTextProperty(const string property, const string value);
-#ifdef SCRIPT_API_v3507
   /// Returns the hotspot at the specified position within this room.
   import static Hotspot* GetAtRoomXY(int x, int y, HitTestOptions hitOptions = eHit_Interactable); // $AUTOCOMPLETESTATICONLY$
-#endif // SCRIPT_API_v3507
-#ifdef SCRIPT_API_v360
   /// Gets the drawing surface for the 8-bit hotspots mask
   import static DrawingSurface* GetDrawingSurface();     // $AUTOCOMPLETESTATICONLY$
-#endif // SCRIPT_API_v360
-#ifdef SCRIPT_API_v361
   /// Gets the script name of this hotspot.
   import readonly attribute String ScriptName;
-#endif // SCRIPT_API_v361
 
   int reserved[2];   // $AUTOCOMPLETEIGNORE$
 };
@@ -2343,14 +2127,10 @@ builtin managed struct Region {
   readonly import attribute int  TintSaturation;
   /// Gets the Luminance of this region's color tint.
   readonly import attribute int  TintLuminance;
-#ifdef SCRIPT_API_v3507
   /// Returns the region at the specified position on the screen.
   import static Region* GetAtScreenXY(int x, int y, HitTestOptions hitOptions = eHit_Interactable); // $AUTOCOMPLETESTATICONLY$
-#endif // SCRIPT_API_v3507
-#ifdef SCRIPT_API_v360
   /// Gets the drawing surface for the 8-bit regions mask
   import static DrawingSurface* GetDrawingSurface();  // $AUTOCOMPLETESTATICONLY$
-#endif // SCRIPT_API_v360
 #ifdef SCRIPT_API_v400
   /// Gets an integer custom property for this region.
   import int  GetProperty(const string property);
@@ -2422,12 +2202,10 @@ builtin managed struct Walkbehind {
 #endif // SCRIPT_API_v400
 
 builtin managed struct Dialog {
-#ifdef SCRIPT_API_v361
   #ifdef SCRIPT_COMPAT_v400_24
   /// Gets the dialog by its script name
   import static Dialog* GetByName(const string scriptName); // $AUTOCOMPLETESTATICONLY$
   #endif // SCRIPT_COMPAT_v400_24
-#endif // SCRIPT_API_v361
 #ifdef SCRIPT_API_v400_33
   /// Gets the dialog by its script name
   import static Dialog* GetByScriptName(const string scriptName); // $AUTOCOMPLETESTATICONLY$
@@ -2452,11 +2230,8 @@ builtin managed struct Dialog {
   readonly import attribute bool ShowTextParser;
   /// Manually marks whether the option was chosen before or not.
   import void SetHasOptionBeenChosen(int option, bool chosen);
-#ifdef SCRIPT_API_v361
   /// Gets the script name of this dialog.
   import readonly attribute String ScriptName;
-#endif // SCRIPT_API_v361
-#ifdef SCRIPT_API_v362
   /// Stop the currently running dialog.
   import static void Stop(); // $AUTOCOMPLETESTATICONLY$
   /// Gets the currently running dialog, returns null if no dialog is run
@@ -2465,7 +2240,14 @@ builtin managed struct Dialog {
   import static readonly attribute int ExecutedOption; // $AUTOCOMPLETESTATICONLY$
   /// Gets if the dialog options are currently displayed on screen
   import static readonly attribute bool AreOptionsDisplayed; // $AUTOCOMPLETESTATICONLY$
-#endif // SCRIPT_API_v362
+  /// Gets an integer custom property for this dialog.
+  import int  GetProperty(const string property);
+  /// Gets a text custom property for this dialog.
+  import String GetTextProperty(const string property);
+  /// Sets an integer custom property for this dialog.
+  import bool SetProperty(const string property, int value);
+  /// Sets a text custom property for this dialog.
+  import bool SetTextProperty(const string property, const string value);
 #ifdef SCRIPT_API_v400 fixme!!!!!!!!!!!
   /// Runs the dialog starting from the certain option's script rather than the entry point
   import void StartOption(int option);
@@ -2476,17 +2258,6 @@ builtin managed struct Dialog {
   int reserved[2];   // $AUTOCOMPLETEIGNORE$
 };
 
-#ifdef SCRIPT_API_v363
-  /// Gets an integer custom property for this dialog.
-  import int  GetProperty(const string property);
-  /// Gets a text custom property for this dialog.
-  import String GetTextProperty(const string property);
-  /// Sets an integer custom property for this dialog.
-  import bool SetProperty(const string property, int value);
-  /// Sets a text custom property for this dialog.
-  import bool SetTextProperty(const string property, const string value);
-#endif // SCRIPT_API_v400
-#ifdef SCRIPT_API_v363 fixme????? move up
 struct DialogOptions
 {
   /// Gets if the dialog options are currently displayed on screen
@@ -2540,7 +2311,6 @@ struct DialogOptions
   /// Gets the height of the particular item in dialog options. The item index is in range from 0 to (ItemCount - 1).
   import static readonly attribute int ItemHeight[]; // $AUTOCOMPLETESTATICONLY$
 };
-#endif // SCRIPT_API_v363
 
 builtin struct Maths {
   /// Calculates the Arc Cosine of the specified value.
@@ -2592,12 +2362,10 @@ builtin struct Maths {
 builtin managed struct DateTime {
   /// Gets the current date and time on the player's system.
   readonly import static attribute DateTime* Now;   // $AUTOCOMPLETESTATICONLY$
-#ifdef SCRIPT_API_v362
   /// Creates DateTime object from the provided date and time; returns invalid object if year is below 1970 or above 2038, or any other value is invalid
   import static DateTime* CreateFromDate(int year, int month, int day, int hour = 0, int minute = 0, int second = 0);   // $AUTOCOMPLETESTATICONLY$
   /// Creates DateTime object from the provided raw time value (in seconds); returns invalid object if rawTime is negative
   import static DateTime* CreateFromRawTime(int rawTime);   // $AUTOCOMPLETESTATICONLY$
-#endif // SCRIPT_API_v362
   /// Gets the Year component of the date.
   readonly import attribute int Year;
   /// Gets the Month (1-12) component of the date.
@@ -2610,10 +2378,8 @@ builtin managed struct DateTime {
   readonly import attribute int Minute;
   /// Gets the Second (0-59) component of the time.
   readonly import attribute int Second;
-#ifdef SCRIPT_API_v363
   /// Gets the Millisecond (0-999) component of the time.
   readonly import attribute int Millisecond;
-#endif // SCRIPT_API_v363
   /// Gets the raw time value (in seconds), useful for calculating elapsed time periods.
   readonly import attribute int RawTime;
 };
@@ -2670,31 +2436,23 @@ builtin managed struct AudioChannel {
   import attribute int Volume;
   /// The speed of playing, in clip milliseconds per second (1000 is default).
   import attribute int Speed;
-#ifdef SCRIPT_API_v360
   /// Pauses the playback on this channel.
   import void Pause();
   /// Resumes the paused playback on this channel.
   import void Resume();
   /// Whether this channel is currently paused.
   readonly import attribute bool IsPaused;
-#endif // SCRIPT_API_v360
-#ifdef SCRIPT_API_v36026
   /// Changes playback to continue from the specified position in milliseconds.
   import void SeekMs(int position);
-#endif // SCRIPT_API_v36026
-#ifdef SCRIPT_API_v363
   /// Gets which audio type current played clip is representing, or -1 if no clip is being played.
   import readonly attribute AudioType PlayingType;
-#endif // SCRIPT_API_v363
 };
 
 builtin managed struct AudioClip {
-#ifdef SCRIPT_API_v361
   #ifdef SCRIPT_COMPAT_v400_24
   /// Gets the audio clip by its script name
   import static AudioClip* GetByName(const string scriptName); // $AUTOCOMPLETESTATICONLY$
   #endif // SCRIPT_COMPAT_v400_24
-#endif // SCRIPT_API_v361
 #ifdef SCRIPT_API_v400_33
   /// Gets the audio clip by its script name
   import static AudioClip* GetByScriptName(const string scriptName); // $AUTOCOMPLETESTATICONLY$
@@ -2705,14 +2463,10 @@ builtin managed struct AudioClip {
   import AudioChannel* PlayFrom(int position, AudioPriority=SCR_NO_VALUE, RepeatStyle=SCR_NO_VALUE);
   /// Plays this audio clip, or queues it if all channels are busy.
   import AudioChannel* PlayQueued(AudioPriority=SCR_NO_VALUE, RepeatStyle=SCR_NO_VALUE);
-#ifdef SCRIPT_API_v360
   /// Plays this audio clip, explicitly putting it on the particular channel.
   import AudioChannel* PlayOnChannel(int chan, AudioPriority=SCR_NO_VALUE, RepeatStyle=SCR_NO_VALUE);
-#endif // SCRIPT_API_v360
-#ifdef SCRIPT_API_v363
   /// Plays this audio clip using certain AudioType settings, and optionally putting it on a particular channel.
   import AudioChannel* PlayAsType(AudioType type, int chan=SCR_NO_VALUE, AudioPriority=SCR_NO_VALUE, RepeatStyle=SCR_NO_VALUE);
-#endif // SCRIPT_API_v363
   /// Stops all currently playing instances of this audio clip.
   import void Stop();
   /// Gets the file type of the sound.
@@ -2721,22 +2475,16 @@ builtin managed struct AudioClip {
   readonly import attribute bool IsAvailable;
   /// Gets the audio type that this clip belongs to.
   readonly import attribute AudioType Type;
-#ifdef SCRIPT_API_v350
   /// Gets the clip's ID number.
   readonly import attribute int ID;
-#endif // SCRIPT_API_v350
-#ifdef SCRIPT_API_v361
   /// Gets the script name of this clip.
   import readonly attribute String ScriptName;
-#endif // SCRIPT_API_v361
-#ifdef SCRIPT_API_v363
   /// Gets the clips's default priority, which was set in the editor.
   import readonly attribute int DefaultPriority;
   /// Gets the clips's default repeat style, which was set in the editor.
   import readonly attribute RepeatStyle DefaultRepeat;
   /// Gets the clip's default volume, which was set in the editor.
   import readonly attribute int DefaultVolume;
-#endif // SCRIPT_API_v363
 #ifdef SCRIPT_API_v400
   /// Gets an integer custom property for this item.
   import int  GetProperty(const string property);
@@ -2750,7 +2498,6 @@ builtin managed struct AudioClip {
 };
 
 
-#ifdef SCRIPT_API_v362
 // Engine value constant name pattern:
 // ENGINE_VALUE_<I,II,S,SI>_NAME, where
 //   I - integer, II - indexed integer, S - string, SI - indexed string.
@@ -2775,7 +2522,6 @@ enum EngineValueID {
   ENGINE_VALUE_I_FPS,
   ENGINE_VALUE_LAST                      // in case user wants to iterate them
 };
-#endif // SCRIPT_API_v362
 
 builtin struct System {
   /// Gets whether Caps Lock is currently on.
@@ -2810,52 +2556,36 @@ builtin struct System {
   readonly import static attribute bool HasInputFocus;
   /// Gets a report about the runtime engine the game is running under.
   readonly import static attribute String RuntimeInfo;
-#ifdef SCRIPT_API_v341
   /// Gets/sets whether sprites are rendered at screen resolution or native game resolution.
   import static attribute bool RenderAtScreenResolution;
-#endif // SCRIPT_API_v341
-#ifdef SCRIPT_API_v351
   /// Saves current runtime settings into configuration file
   import static void SaveConfigToFile();
-#endif // SCRIPT_API_v351
-#ifdef SCRIPT_API_v360
   /// Prints message
   import static void Log(LogLevel level, __format const string format, ...);    // $AUTOCOMPLETESTATICONLY$
-#endif // SCRIPT_API_v360
-#ifdef SCRIPT_API_v362
   /// Gets a runtime engine value represented as integer by the given identifier; is meant for diagnostic purposes only
   import static int GetEngineInteger(EngineValueID value, int index = 0); // $AUTOCOMPLETESTATICONLY$
   /// Gets a runtime engine string by the given identifier; is meant for diagnostic purposes only
   import static String GetEngineString(EngineValueID value, int index = 0); // $AUTOCOMPLETESTATICONLY$
   /// Gets/sets whether the engine displays the FPS counter
   import static attribute bool DisplayFPS; // $AUTOCOMPLETESTATICONLY$
-#endif // SCRIPT_API_v362
-#ifdef SCRIPT_API_v363
   /// Gets current real game's FPS; this may or not match the game's speed property.
   import static readonly attribute int FPS;
   /// Gets the name of the current game's locale. Locale is used for certain text operations, such as locale-aware string comparison.
   import static readonly attribute String LocaleName;
-#endif // #ifdef SCRIPT_API_v363
 };
 
 builtin managed struct Object {
   /// Animates the object using its current view.
   import void Animate(int loop, int delay, RepeatStyle=eOnce, BlockingStyle=eBlock, Direction=eForwards
-#ifdef SCRIPT_API_v3507
     , int frame=0
-#endif  
-#ifdef SCRIPT_API_v360
     , int volume=100
-#endif
   );
   /// Gets the object that is on the screen at the specified co-ordinates.
   import static Object* GetAtScreenXY(int x, int y, HitTestOptions hitOptions = eHit_Interactable); // $AUTOCOMPLETESTATICONLY$
-#ifdef SCRIPT_API_v361
   #ifdef SCRIPT_COMPAT_v400_24
   /// Gets the object by its script name
   import static Object* GetByName(const string scriptName); // $AUTOCOMPLETESTATICONLY$
   #endif // SCRIPT_COMPAT_v400_24
-#endif // SCRIPT_API_v361
 #ifdef SCRIPT_API_v400_33
   /// Gets the object by its script name
   import static Object* GetByScriptName(const string scriptName); // $AUTOCOMPLETESTATICONLY$
@@ -2874,10 +2604,8 @@ builtin managed struct Object {
   import void RunInteraction(CursorMode);
   /// Instantly moves the object to have its bottom-left at the new co-ordinates.
   import void SetPosition(int x, int y);
-#ifdef SCRIPT_API_v360
   /// Sets the object to use the specified view, ahead of doing an animation.
   import void SetView(int view, int loop=0, int frame=0);
-#endif // SCRIPT_API_v360
   /// Stops any currently running animation on the object.
   import void StopAnimating();
   /// Stops any currently running move on the object.
@@ -2952,30 +2680,18 @@ builtin managed struct Object {
   readonly import attribute int  TintSaturation;
   /// Gets the Luminance of this object's color tint.
   readonly import attribute int  TintLuminance;
-#ifdef SCRIPT_API_v3507
   /// Returns the object at the specified position within this room.
   import static Object* GetAtRoomXY(int x, int y, HitTestOptions hitOptions = eHit_Interactable); // $AUTOCOMPLETESTATICONLY$
-#endif // SCRIPT_API_v3507
-#ifdef SCRIPT_API_v360
   /// Gets/sets whether the object uses manually specified scaling instead of using walkable area scaling.
   import attribute bool ManualScaling;
   /// Gets/sets the object's current scaling level.
   import attribute int  Scaling;
-#endif // SCRIPT_API_v360
-#ifdef SCRIPT_API_v361
-#ifdef SCRIPT_COMPAT_v363
-  /// Gets/sets the volume modifier (0-100) of frame-linked sounds for this object.
-  import attribute int  AnimationVolume;
-#endif // SCRIPT_COMPAT_v363
   /// Gets the script name of this object.
   import readonly attribute String ScriptName;
-#endif // SCRIPT_API_v361
-#ifdef SCRIPT_API_v362
   /// Gets the X coordinate of the object's final moving destination; or current position if object is not moving.
   readonly import attribute int DestinationX;
   /// Gets the Y coordinate of the object's final moving destination; or current position if object is not moving.
   readonly import attribute int DestinationY;
-#endif // SCRIPT_API_v362
 #ifdef SCRIPT_API_v399
   /// Gets/sets the blending mode for this object.
   import attribute BlendMode BlendMode;
@@ -2984,7 +2700,6 @@ builtin managed struct Object {
   /// Gets/sets whether the object uses region tinting.
   import attribute bool UseRegionTint;
 #endif
-#ifdef SCRIPT_API_v363
   /// Gets/sets the panning (-100 - +100) of frame-linked sounds for this object.
   import attribute int  AudioPanning;
   /// Gets/sets the speed of frame-linked sounds for this object.
@@ -2995,7 +2710,6 @@ builtin managed struct Object {
   import attribute int  BlockingRectX;
   /// Gets/sets the relative y offset of a blocking area of the object.
   import attribute int  BlockingRectY;
-#endif // SCRIPT_API_v363
 #ifdef SCRIPT_API_v400
   /// Gets position of the object's graphic in room coordinates. Returns a dynamic array of 4 Points, one per graphic's corner, in the order: LT, RT, RB, LB.
   import Point*[] GetGraphicPosition();
@@ -3048,12 +2762,8 @@ builtin managed struct Character {
   import void AddWaypoint(int x, int y);
   /// Animates the character using its current locked view.
   import void Animate(int loop, int delay, RepeatStyle=eOnce, BlockingStyle=eBlock, Direction=eForwards
-#ifdef SCRIPT_API_v3507
     , int frame=0
-#endif
-#ifdef SCRIPT_API_v360
     , int volume=100
-#endif
   );
   /// Moves the character to another room. If this is the player character, the game will also switch to that room.
   import void ChangeRoom(int room, int x=SCR_NO_VALUE, int y=SCR_NO_VALUE, CharacterDirection direction=eDirectionNone);
@@ -3071,12 +2781,10 @@ builtin managed struct Character {
   import void FollowCharacter(Character*, int dist=10, int eagerness=97);
   /// Returns the character that is at the specified position on the screen.
   import static Character* GetAtScreenXY(int x, int y, HitTestOptions hitOptions = eHit_Interactable); // $AUTOCOMPLETESTATICONLY$
-#ifdef SCRIPT_API_v361
   #ifdef SCRIPT_COMPAT_v400_24
   /// Gets the character by its script name
   import static Character* GetByName(const string scriptName); // $AUTOCOMPLETESTATICONLY$
   #endif // SCRIPT_COMPAT_v400_24
-#endif // SCRIPT_API_v361
 #ifdef SCRIPT_API_v400_33
   /// Gets the character by its script name
   import static Character* GetByScriptName(const string scriptName); // $AUTOCOMPLETESTATICONLY$
@@ -3101,10 +2809,8 @@ builtin managed struct Character {
   import void LockViewOffset(int view, int xOffset, int yOffset, StopMovementStyle=eStopMoving);
   /// Removes the item from this character's inventory.
   import void LoseInventory(InventoryItem *item);
-#ifdef SCRIPT_API_v363
   /// Removes an item at the given index of this character's inventory. This also lets remove particular instance in case character owns duplicates of the same inventory item.
   import void LoseInventoryAt(int inventoryIndex);
-#endif // SCRIPT_API_v363
   /// Moves the character to the destination, without playing his walking animation.
   import void Move(int x, int y, BlockingStyle=eNoBlock, WalkWhere=eWalkableAreas);
   /// Moves the character to the nearest walkable area.
@@ -3115,17 +2821,10 @@ builtin managed struct Character {
   import void RunInteraction(CursorMode);
   /// Says the specified text using the character's speech settings.
   import void Say(__format const string message, ...);
-#ifdef SCRIPT_API_v361
   /// Says the specified text at the specified position on the screen using the character's speech settings.
   import void SayAt(int x, int y, int width, __format const string message, ...);
   /// Displays the text as lucasarts-style speech but does not block the game.
   import Overlay* SayBackground(__format const string message, ...);
-#else // !SCRIPT_API_v361
-  /// Says the specified text at the specified position on the screen using the character's speech settings.
-  import void SayAt(int x, int y, int width, const string message);
-  /// Displays the text as lucasarts-style speech but does not block the game.
-  import Overlay* SayBackground(const string message);
-#endif // !SCRIPT_API_v361
   /// Makes this character the player character.
   import void SetAsPlayer();
   /// Changes the character's idle view.
@@ -3174,10 +2873,6 @@ builtin managed struct Character {
   readonly import attribute int ID;
   /// Gets the character's idle view (-1 if none).
   readonly import attribute int IdleView;
-#ifdef SCRIPT_COMPAT_v360
-  /// Gets/sets whether the character ignores region tints and lighting.
-  import attribute bool IgnoreLighting;
-#endif // SCRIPT_COMPAT_v340
   /// Accesses the number of each inventory item that the character currently has.
   import attribute int  InventoryQuantity[];
   /// Gets/sets the character's current loop number within its current view.
@@ -3268,31 +2963,18 @@ builtin managed struct Character {
   readonly import attribute int  TintSaturation;
   /// Gets the Luminance of this character's color tint.
   readonly import attribute int  TintLuminance;
-#ifdef SCRIPT_API_v3507
   /// Returns the character at the specified position within this room.
   import static Character* GetAtRoomXY(int x, int y, HitTestOptions hitOptions = eHit_Interactable); // $AUTOCOMPLETESTATICONLY$
-#endif // SCRIPT_API_v3507
-#ifdef SCRIPT_API_v360
-#ifdef SCRIPT_COMPAT_v363
-  /// Gets/sets the volume modifier (0-100) of frame-linked sounds for this character.
-  import attribute int  AnimationVolume;
-#endif // SCRIPT_COMPAT_v363
   /// Gets/sets the character's idle animation delay.
   import attribute int  IdleAnimationDelay;
-#endif // SCRIPT_API_v360
-#ifdef SCRIPT_API_v361
   /// Gets the script name of this character.
   import readonly attribute String ScriptName;
-#endif // SCRIPT_API_v361
-#ifdef SCRIPT_API_v362
   /// Moves the character in a straight line as far as possible towards the co-ordinates, without walking animation. Useful for keyboard movement.
   import void MoveStraight(int x, int y, BlockingStyle=eNoBlock);
   /// Gets/sets whether the character turns on the spot when ordered to face the new standing direction.
   import attribute bool TurnWhenFacing;
   /// Gets the character this character is following
   readonly import attribute Character* Following;
-#endif // SCRIPT_API_v362
-#ifdef SCRIPT_API_v363
   /// Gets/sets the panning (-100 - +100) of frame-linked sounds for this character.
   import attribute int  AudioPanning;
   /// Gets/sets the speed of frame-linked sounds for this character.
@@ -3313,7 +2995,6 @@ builtin managed struct Character {
   import readonly attribute InventoryItem* Inventory[];
   /// Gets whether the object is currently turning, which is either turning on spot by command, or turning while walking.
   import readonly attribute bool Turning;
-#endif // SCRIPT_API_v363
 #ifdef SCRIPT_API_v400
   /// Moves the character along the path, ignoring walkable areas, without playing his walking animation.
   import void MovePath(Point*[], BlockingStyle=eNoBlock, RepeatStyle=eOnce, Direction=eForwards);
@@ -3466,49 +3147,36 @@ builtin struct Game {
   import static attribute int TextReadingSpeed;
   /// Gets name of the currently active translation.
   readonly import static attribute String TranslationFilename;
-  /// Gets whether the game is using native co-ordinates.
-  readonly import static attribute bool UseNativeCoordinates;
   /// Gets the number of views in the game.
   readonly import static attribute int ViewCount;
-#ifdef SCRIPT_API_v340
   /// Returns true if the given plugin is currently loaded.
   import static bool   IsPluginLoaded(const string name);
   /// Gets the number of audio clips in the game.
   readonly import static attribute int AudioClipCount;
   /// Accesses the audio clips collection.
   readonly import static attribute AudioClip *AudioClips[];
-#endif // SCRIPT_API_v340
-#ifdef SCRIPT_API_v350
   /// Play speech voice-over in non-blocking mode, optionally apply music and sound volume reduction
   import static AudioChannel* PlayVoiceClip(Character*, int cue, bool as_speech = true);
   /// Simulate a keypress on the keyboard.
   import static void   SimulateKeyPress(eKeyCode key, eKeyMod mod = eKeyModNone);
-#endif // SCRIPT_API_v350
-#ifdef SCRIPT_API_v3507
   /// Gets the primary camera
   import static readonly attribute Camera *Camera;
   /// Gets the Camera by index.
   import static readonly attribute Camera *Cameras[];
   /// Gets the number of cameras.
   import static readonly attribute int CameraCount;
-#endif // SCRIPT_API_v3507
-#ifdef SCRIPT_API_v360
   /// Changes the active voice-over pack.
   import static bool   ChangeSpeechVox(const string newName);
   /// Gets the code which describes how was the last blocking state skipped by a user (or autotimer).
   import static readonly attribute int BlockingWaitSkipped;
   /// Gets name of the currently active voice-over pack.
   import static readonly attribute String SpeechVoxFilename;
-#endif // SCRIPT_API_v360
-#ifdef SCRIPT_API_v361
   /// Resets all of the "DoOnceOnly" token states
   import static void   ResetDoOnceOnly();
   /// Preloads and caches a single sprite.
   import static void   PrecacheSprite(int sprnum);
   /// Preloads and caches sprites and linked sounds for a view, within a selected range of loops.
   import static void   PrecacheView(int view, int first_loop, int last_loop);
-#endif // SCRIPT_API_v361
-#ifdef SCRIPT_API_v362
   /// Gets the write time of the specified save game slot.
   import static DateTime* GetSaveSlotTime(int saveSlot);
   /// Returns a dynamic array, containing indexes of found save slots in the range between "min_slot" and "max_slot"
@@ -3517,8 +3185,6 @@ builtin struct Game {
   import static void   ScanSaveSlots(int valid_slots[], int min_slot, int max_slot, SaveGameSortStyle saveSortStyle = eSaveGameSort_None, SortDirection sortDirection = eSortNoDirection, int user_param = 0);
   /// Gets whether the game is currently running inside a Wait() call.
   import static readonly attribute bool InBlockingWait;
-#endif // SCRIPT_API_v362
-#ifdef SCRIPT_API_v363
   /// Returns the default crossfade speed of the specified audio type, in volume units per step (1 - 100). Value 0 disables crossfade.
   import static int GetAudioTypeCrossfadeSpeed(AudioType);
   /// Returns the volume drop applied to the specified audio type when speech is played
@@ -3557,7 +3223,6 @@ builtin struct Game {
   import static readonly attribute int TopSpriteNumber;
   /// Gets whether the given sprite is a dynamic sprite created in script (otherwise it is a regular sprite stored in game data).
   import static readonly attribute bool IsSpriteDynamic[];
-#endif // SCRIPT_API_v363
 #ifdef SCRIPT_API_v400
   /// Gets the AGS Color Number for the specified RGBA color.
   import static int    GetColorFromRGBA(int red, int green, int blue, int alpha);
@@ -3574,7 +3239,6 @@ builtin struct Game {
 #endif // SCRIPT_API_v400
 };
 
-#ifdef SCRIPT_API_v363
 builtin struct GameInfo {
   /// Gets the game's title
   import static readonly attribute String Title;
@@ -3591,7 +3255,6 @@ builtin struct GameInfo {
   /// Gets the game's release version, represented as "X.Y.Z.W" string
   import static readonly attribute String Version;
 };
-#endif
 
 builtin struct GameState {
   readonly int  unused__1; // $AUTOCOMPLETEIGNORE$
@@ -3674,9 +3337,7 @@ builtin struct GameState {
   };
   
 enum SkipSpeechStyle {
-#ifdef SCRIPT_API_v360
   eSkipNone         = -1,
-#endif // SCRIPT_API_v360
   eSkipKeyMouseTime = 0,
   eSkipKeyTime      = 1,
   eSkipTime         = 2,
@@ -3711,25 +3372,18 @@ builtin struct Speech {
   import static attribute bool            UseGlobalSpeechAnimationDelay;
   /// Gets/sets whether voice and/or text are used in the game.
   import static attribute eVoiceMode      VoiceMode;
-#ifdef SCRIPT_API_v360
   /// Gets the overlay representing displayed blocking text, or null if no such text none is displayed at the moment.
   import static readonly attribute Overlay* TextOverlay;
   /// Gets the overlay representing displayed portrait, or null if it is not displayed at the moment.
   import static readonly attribute Overlay* PortraitOverlay;
-#endif // SCRIPT_API_v360
-#ifdef SCRIPT_API_v362
   /// Gets the currently speaking Character (only works for blocking speech).
   import static readonly attribute Character* SpeakingCharacter;
-#endif; // SCRIPT_API_v362
-#ifdef SCRIPT_API_v363
   /// Gets/sets whether the speech's timeout must always be at least as long as text's reading time in the "voice and text" mode (otherwise skips speech as soon as the voice ends).
   import static attribute bool AlwaysWaitForText;
   /// Gets/sets default z-order for all the future blocking speech overlays (TextOverlay and PortraitOverlay).
   import static attribute int OverlayZOrder;
-#endif
 };
 
-#ifdef SCRIPT_API_v3507
 builtin managed struct Camera {
   /// Gets/sets the X position of this camera in the room.
   import attribute int X;
@@ -3824,17 +3478,11 @@ builtin struct Screen {
   import static attribute ShaderInstance* Shader;
 #endif // SCRIPT_API_v400_18
 
-#ifdef SCRIPT_API_v36026
   /// Returns the point in room which is displayed at the given screen coordinates.
   import static Point *ScreenToRoomPoint(int sx, int sy, bool restrictToViewport = false);
-#else // !SCRIPT_API_v36026
-  /// Returns the point in room which is displayed at the given screen coordinates.
-  import static Point *ScreenToRoomPoint(int sx, int sy);
-#endif // !SCRIPT_API_v36026
   /// Returns the point on screen corresponding to the given room coordinates relative to the main viewport.
   import static Point *RoomToScreenPoint(int rx, int ry);
 };
-#endif // SCRIPT_API_v3507
 
 enum SaveComponentSelection
 {
@@ -3848,7 +3496,6 @@ enum SaveComponentSelection
     eSaveCmp_Plugins        = 0x00002000
 };
 
-#ifdef SCRIPT_API_v362
 builtin managed struct RestoredSaveInfo {
   /// Gets/sets whether this game's save should be cancelled.
   import attribute bool Cancel;
@@ -3901,15 +3548,12 @@ builtin managed struct RestoredSaveInfo {
   /// Gets the total size of each of the script module's data (variables), in bytes, present in this save.
   import readonly attribute int ScriptModuleDataSizes[];
 };
-#endif
 
-#ifdef SCRIPT_API_v363
 builtin struct Utils {
   import static void SortStrings(String stringArr[], StringCompareStyle, SortDirection);
   import static void SortInts(int intArr[], SortDirection);
   import static void SortFloats(float floatArr[], SortDirection);
 };
-#endif // SCRIPT_API_v363
 
 #ifdef SCRIPT_API_v399
 builtin managed struct Joystick {
@@ -4121,8 +3765,10 @@ import readonly Character *player;
 import readonly Object *object[AGS_MAX_OBJECTS];
 import readonly Hotspot *hotspot[AGS_MAX_HOTSPOTS];
 import readonly Region *region[AGS_MAX_REGIONS];
+#ifdef SCRIPT_API_v400
 import readonly WalkableArea *walkarea[AGS_MAX_WALKABLE_AREAS];
 import readonly Walkbehind *walkbehind[AGS_MAX_WALKBEHINDS];
+#endif // SCRIPT_API_v400
 
 #undef CursorMode
 #undef FontType

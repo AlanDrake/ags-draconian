@@ -49,3 +49,27 @@ TEST(ScriptAPINames, NamesMatchTheEditor)
     EXPECT_EQ(kScriptAPI_v399, kScriptAPISourceNames[14].Version);
     EXPECT_STREQ("v400_34", std::end(kScriptAPISourceNames)[-1].Name);
 }
+
+TEST(ScriptAPINames, LowestProjectLevelIsInTheList)
+{
+    bool found = false;
+    for (const auto &api : kScriptAPISourceNames)
+    {
+        found |= api.Version == AGS::Common::kLowestProjectScriptAPI.Version &&
+                 std::strcmp(api.Name, AGS::Common::kLowestProjectScriptAPI.Name) == 0;
+    }
+    EXPECT_TRUE(found);
+}
+
+TEST(ScriptAPINames, LevelOfASettingsText)
+{
+    using AGS::Common::ScriptAPIFromSourceName;
+    EXPECT_EQ(ScriptAPIFromSourceName("Highest"), kScriptAPI_Current);
+    EXPECT_EQ(ScriptAPIFromSourceName("v399"), kScriptAPI_v399);
+    EXPECT_EQ(ScriptAPIFromSourceName("V400_34"), kScriptAPI_v400_34);
+    // A level below the lowest a project can be built at is still a level: the tools tell it from a typo
+    EXPECT_EQ(ScriptAPIFromSourceName("v350"), kScriptAPI_v350);
+    EXPECT_LT(ScriptAPIFromSourceName("v363"), AGS::Common::kLowestProjectScriptAPI.Version);
+    EXPECT_EQ(ScriptAPIFromSourceName("v3"), kScriptAPI_Undefined);
+    EXPECT_EQ(ScriptAPIFromSourceName(""), kScriptAPI_Undefined);
+}

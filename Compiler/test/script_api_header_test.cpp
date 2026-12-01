@@ -33,7 +33,6 @@
 #include <set>
 #include <sstream>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "data/data_helpers.h"
@@ -222,56 +221,38 @@ struct Configuration
     bool Switches;      // STRICT, STRICT_STRINGS, STRICT_AUDIO, NEW_DIALOGOPTS_API, NEW_KEYINPUT_API
     bool Extensions;    // the compiler's SCRIPT_EXT_ macros
     bool Synthetic;
-    size_t ApiOff; // the level of which the macro SCRIPT_API_ stays undefined, or kLevelCount
-    // Declarations put before the header: the header uses an enum below the level that declares it
-    // (eKeyMod by Game::SimulateKeyPress at v350, declared from v360), which does not compile where the
-    // macro of the declaring level is the one left undefined
-    const char *Prelude = "";
 };
 
 const size_t kLevelCount = sizeof(kScriptAPISourceNames) / sizeof(kScriptAPISourceNames[0]);
 
-size_t LevelIndex(const char *name)
+// The lowest level a project can be built at (kLowestProjectScriptAPI): the compiler defines the SCRIPT_API_
+// macros of the levels below it in every configuration and their SCRIPT_COMPAT_ macros in none
+size_t LowestLevel()
 {
-    for (size_t level = 0; level < kLevelCount; ++level)
-    {
-        if (std::string(kScriptAPISourceNames[level].Name) == name)
-            return level;
-    }
-    return kLevelCount;
+    size_t level = 0;
+    while (level < kLevelCount && kScriptAPISourceNames[level].Version != kLowestProjectScriptAPI.Version)
+        ++level;
+    return level;
 }
 
-// Real: each level with the compatibility level of the same name, and the highest level with the lowest
-// compatibility level. Synthetic, which the header needs for the branches that it keeps for the levels under
-// v400 (the old forms of functions after #else, the #ifndef blocks), where it does not compile as it is: the
-// compiler's extensions undefined, which the compiler of this repository never does but which the header
-// tests, and every level's macro but one defined. Each with the switches all defined and all undefined.
+// Real: each level a project can have with the compatibility level of the same name, and the highest level
+// with the lowest compatibility level. Synthetic: the compiler's extensions undefined, which the compiler of
+// this repository never does but which the header tests. Each with the switches all defined and all undefined.
 std::vector<Configuration> Configurations()
 {
+    const size_t first = LowestLevel();
     const size_t last = kLevelCount - 1;
     std::vector<Configuration> configs;
     for (const bool switches : {true, false})
     {
-        for (size_t level = 0; level < kLevelCount; ++level)
+        for (size_t level = first; level < kLevelCount; ++level)
         {
-            configs.push_back({kScriptAPISourceNames[level].Name, level, level, switches, true, false, kLevelCount});
+            configs.push_back({kScriptAPISourceNames[level].Name, level, level, switches, true, false});
         }
-        configs.push_back({"highest level, lowest compatibility", last, 0, switches, true, false, kLevelCount});
+        configs.push_back({"highest level, lowest compatibility", last, first, switches, true, false});
+        configs.push_back({"highest level, lowest compatibility, no extensions", last, first, switches, false, true});
         configs.push_back(
-            {"highest level, lowest compatibility, no extensions", last, 0, switches, false, true, kLevelCount});
-        configs.push_back({std::string(kScriptAPISourceNames[last].Name) + ", no extensions", last, last, switches,
-                           false, true, kLevelCount});
-        const std::pair<const char *, const char *> without[] = {
-            {"v360", "enum eKeyMod { eKeyModNone = 0 };\n"},
-            {"v36026", "enum InputType { eInputNone = 0 };\n"},
-            {"v361", ""},
-            {"v362", "enum SortDirection { eSortNoDirection = 0, eSortAscending = 1, eSortDescending = 2 };\n"},
-            {"v363", "enum HitTestOptions { eHit_Any = 0, eHit_Interactable = 1 };\n"}};
-        for (const auto &off : without)
-        {
-            configs.push_back({std::string("highest level but ") + off.first, last, 0, switches, true, true,
-                               LevelIndex(off.first), off.second});
-        }
+            {std::string(kScriptAPISourceNames[last].Name) + ", no extensions", last, last, switches, false, true});
     }
     return configs;
 }
@@ -313,14 +294,14 @@ HeaderImports CompileHeader(const std::string &header, const Configuration &conf
     }
     for (size_t level = 0; level < kLevelCount; ++level)
     {
-        if (level <= config.ApiLevel && level != config.ApiOff)
+        if (level <= config.ApiLevel)
             pp.DefineMacro((std::string("SCRIPT_API_") + kScriptAPISourceNames[level].Name).c_str(), "1");
         if (level >= config.CompatLevel)
             pp.DefineMacro((std::string("SCRIPT_COMPAT_") + kScriptAPISourceNames[level].Name).c_str(), "1");
     }
 
-    const std::string text = std::string(pp.Preprocess(config.Prelude + header, "agsdefns.sh").GetCStr()) +
-                             pp.Preprocess("", "Script.asc").GetCStr();
+    const std::string text =
+        std::string(pp.Preprocess(header, "agsdefns.sh").GetCStr()) + pp.Preprocess("", "Script.asc").GetCStr();
     const uint64_t options =
         (config.Switches ? 0 : SCOPT_OLDSTRINGS) | SCOPT_UTF8 | SCOPT_RTTI | SCOPT_RTTIOPS | SCOPT_KEEPUNUSEDIMPORTS;
 

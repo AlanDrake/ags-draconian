@@ -475,8 +475,6 @@ namespace AGS.Editor
 
             System.Version editorVersion = new System.Version(AGS.Types.Version.AGS_EDITOR_VERSION);
             System.Version projectVersion = game.SavedXmlEditorVersion;
-            if (projectVersion == null || projectVersion < editorVersion)
-                game.SetScriptAPIForOldProject();
 #pragma warning restore 0612, 0618
 
             if (projectVersion == null)

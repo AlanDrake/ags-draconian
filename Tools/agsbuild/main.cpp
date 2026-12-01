@@ -31,6 +31,7 @@
 #include "build_cache.h"
 #include "commandline.h"
 #include "data/agfreader.h"
+#include "data/data_helpers.h"
 #include "diagnostics.h"
 #include "package_files.h"
 #include "pipedprocess.h"
@@ -350,6 +351,19 @@ static HError ReadProject(const BuildOptions &bopts, ProjectData &project)
     agscc_opts.GameCompilerVersion.TrimRight(); // no special version
     agscc_opts.ApiVersion = opts.ScriptAPIVersion;
     agscc_opts.CompatVersion = opts.ScriptCompatLevel;
+    // A level that the script API header no longer has is said once, before any script is compiled
+    for (const String *level : {&opts.ScriptAPIVersion, &opts.ScriptCompatLevel})
+    {
+        const ScriptAPIVersion version = ScriptAPIFromSourceName(*level);
+        if (version != kScriptAPI_Undefined && version < kLowestProjectScriptAPI.Version)
+        {
+            return new Error(String::FromFormat(
+                "The project's %s is %s, and the lowest script API level a game can be built at is %s. Open the "
+                "project in the Editor, which raises it, or change the setting in Game.agf",
+                level == &opts.ScriptAPIVersion ? "ScriptAPIVersion" : "ScriptCompatLevel", level->GetCStr(),
+                kLowestProjectScriptAPI.Name));
+        }
+    }
     // These settings are obsolete: the editor no longer saves them and always uses these values
     agscc_opts.EnforcePost262Scripting = true;
     agscc_opts.EnforceNewAudio = true;

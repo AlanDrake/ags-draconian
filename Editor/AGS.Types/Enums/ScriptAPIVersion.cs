@@ -5,42 +5,30 @@ using System.Text;
 
 namespace AGS.Types
 {
+    // The levels below 3.99 are gone: the script API header declares nothing that only they have.
+    // A project that names one is read as the lowest level there is.
     /// <summary>
     /// Defines a version of Script API, corresponding to particular AGS release
     /// </summary>
+    [DeserializeConvertValue("v321", "v399")]
+    [DeserializeConvertValue("v330", "v399")]
+    [DeserializeConvertValue("v334", "v399")]
+    [DeserializeConvertValue("v335", "v399")]
+    [DeserializeConvertValue("v340", "v399")]
+    [DeserializeConvertValue("v341", "v399")]
+    [DeserializeConvertValue("v350", "v399")]
+    [DeserializeConvertValue("v3507", "v399")]
+    [DeserializeConvertValue("v351", "v399")]
+    [DeserializeConvertValue("v360", "v399")]
+    [DeserializeConvertValue("v36026", "v399")]
+    [DeserializeConvertValue("v361", "v399")]
+    [DeserializeConvertValue("v362", "v399")]
+    [DeserializeConvertValue("v363", "v399")]
     public enum ScriptAPIVersion
     {
-        [Description("3.2.1")]
-        v321 = 0,
-        [Description("3.3.0")]
-        v330 = 1,
-        [Description("3.3.4")]
-        v334 = 2,
-        [Description("3.3.5")]
-        v335 = 3,
-        [Description("3.4.0")]
-        v340 = 4,
-        [Description("3.4.1")]
-        v341 = 5,
-        [Description("3.5.0 Alpha")]
-        v350 = 6,
-        [Description("3.5.0 Final")]
-        v3507 = 7,
-        [Description("3.5.1")]
-        v351 = 8,
         // Define API constant value as AGS version represented as NN,NN,NN,NN:
         // e.g. 3.6.0     is 03,06,00,00 (3060000),
         //      4.12.3.25 is 04,12,03,25 (4120325), and so on
-        [Description("3.6.0 Alpha")]
-        v360 = 3060000,
-        [Description("3.6.0 Final")]
-        v36026 = 3060026,
-        [Description("3.6.1")]
-        v361 = 3060100,
-        [Description("3.6.2")]
-        v362 = 3060200,
-        [Description("3.6.3")]
-        v363 = 3060300,
         // TODO: invent better names for 399/400 versions, for user convenience;
         // maybe hide some of the early alpha values from selection?
         [Description("3.99.x Alpha")]

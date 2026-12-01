@@ -19,6 +19,7 @@
 
 #include "ac/def_version.h"
 #include "compiler.h"
+#include "data/data_helpers.h"
 #include "util/cmdlineopts.h"
 #include "util/path.h"
 
@@ -66,23 +67,42 @@ struct ParsedOptions
     }
 };
 
+// The levels that -A and -C take: the names of the list from the lowest a project can be built at, and
+// "Highest". The names are matched as written (the macros are made of them).
 bool IsApiVersionValid(const String &api_version)
 {
     for (auto v : GetScriptAPIs())
     {
         if (api_version == v)
-            return true;
+            return ScriptAPIFromSourceName(api_version) >= kLowestProjectScriptAPI.Version;
     }
     return false;
+}
+
+// Tells why a level is refused. One below the lowest gets its own message: a project of an older version
+// may still name it.
+void PrintInvalidAPIVersion(const String &api_version)
+{
+    const ScriptAPIVersion level = ScriptAPIFromSourceName(api_version);
+    if (level != kScriptAPI_Undefined && level < kLowestProjectScriptAPI.Version)
+    {
+        std::cerr << "Error: the script API level " << api_version.GetCStr()
+                  << " is not supported any more, the lowest is " << kLowestProjectScriptAPI.Name << std::endl;
+    }
+    else
+    {
+        std::cerr << "Error: invalid API version " << api_version.GetCStr() << std::endl;
+    }
 }
 
 void PrintAPIVersions()
 {
     printf("Valid API values to use with -A and -C options:\n");
-    std::vector<const char *> apis = GetScriptAPIs();
     bool first = true;
-    for (auto api : apis)
+    for (auto api : GetScriptAPIs())
     {
+        if (!IsApiVersionValid(api))
+            continue;
         if (!first)
             printf(", ");
         printf("%s", api);
@@ -171,7 +191,7 @@ ParsedOptions parser_to_compiler_opts(const ParseResult &parseResult)
         {
             if (!IsApiVersionValid(opt_with_value.second))
             {
-                std::cerr << "Error: invalid API version " << opt_with_value.second.GetCStr() << std::endl;
+                PrintInvalidAPIVersion(opt_with_value.second);
                 PrintAPIVersions();
                 return ParsedOptions(-1);
             }
@@ -183,7 +203,7 @@ ParsedOptions parser_to_compiler_opts(const ParseResult &parseResult)
         {
             if (!IsApiVersionValid(opt_with_value.second))
             {
-                std::cerr << "Error: invalid API version " << opt_with_value.second.GetCStr() << std::endl;
+                PrintInvalidAPIVersion(opt_with_value.second);
                 PrintAPIVersions();
                 return ParsedOptions(-1);
             }

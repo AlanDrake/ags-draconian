@@ -1144,48 +1144,5 @@ namespace AGS.Types
             SetPaletteFromRawPAL(rawPalette, true);
         }
 
-        public void SetScriptAPIForOldProject()
-        {
-            System.Version firstCompatibleVersion = new System.Version("3.4.0");
-            System.Version firstVersionWithHighestConst = new System.Version("3.4.1");
-            // Try to find corresponding ScriptAPI for older version game project that did not have such setting
-            System.Version projectVersion = _savedXmlEditorVersion;
-
-            if (projectVersion == null)
-            {
-                _settings.ScriptCompatLevel = ScriptAPIVersion.v321;
-            }
-            else
-            {
-                // We adjust compatibility setting in following situations:
-                // *) project is older than the compatibility setting itself
-                if (projectVersion < firstCompatibleVersion)
-                {
-                    // TODO: Description attribute of ScriptAPIVersion enum is not reliable
-                    // source of the corresponding project version. Find some other way to
-                    // automate this, like a custom attribute (otherwise it may be difficult
-                    // to maintain in long term).
-                    string[] versions = new string[] { "3.2.1", "3.3.0", "3.3.4", "3.3.5", "3.4.0" };
-                    // Find the first version equal or higher than project's one.
-                    int last_value = (int)ScriptAPIVersion.Highest;
-                    for (int i = 0; i < versions.Length; ++i)
-                    {
-                        System.Version v = new System.Version(versions[i]);
-                        if (projectVersion < v)
-                            break;
-                        last_value = i;
-                        if (projectVersion == v)
-                            break;
-                    }
-                    _settings.ScriptCompatLevel = (ScriptAPIVersion)last_value;
-                }
-                // Convert API 3.4.0 into Highest constant if the game was made in AGS 3.4.0
-                if (projectVersion < firstVersionWithHighestConst && _settings.ScriptAPIVersion == ScriptAPIVersion.v340)
-                {
-                    _settings.ScriptAPIVersion = ScriptAPIVersion.Highest;
-                }
-            }
-        }
-
     }
 }

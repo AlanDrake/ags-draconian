@@ -514,15 +514,8 @@ int ParseGameTextEncodingCodePage(const String &value)
 
 int ParseScriptApiVersion(const String &value)
 {
-    if (value.CompareNoCase("Highest") == 0)
-        return kScriptAPI_Current;
-
-    for (const auto &api : kScriptAPISourceNames)
-    {
-        if (value.CompareNoCase(api.Name) == 0)
-            return api.Version;
-    }
-    return kScriptAPI_Current; // unknown name: assume the newest level, as before
+    const ScriptAPIVersion level = ScriptAPIFromSourceName(value);
+    return level == kScriptAPI_Undefined ? kScriptAPI_Current : level; // unknown name: the newest level
 }
 
 int ParseSplitResources(const String &value)
