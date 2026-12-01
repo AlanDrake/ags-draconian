@@ -43,6 +43,7 @@ struct ViewFrameDef
     static AGS::Common::FieldTable<ViewFrameDef> Fields();
 
     void ReadFromFile(AGS::Common::Stream *in);
+    void WriteToFile(AGS::Common::Stream *out) const;
 };
 
 #define LOOPFLAG_RUNNEXTLOOP 1
@@ -67,6 +68,8 @@ struct ViewLoopDef
     bool RunNextLoop() const;
     void ReadFromFile(AGS::Common::Stream *in);
     void ReadFrames(AGS::Common::Stream *in);
+    // Writes the frame count and the frames that the count says, not the extra frame of an empty loop
+    void WriteToFile(AGS::Common::Stream *out) const;
 };
 
 struct ViewDef
@@ -82,4 +85,5 @@ struct ViewDef
 
     void Initialize(int loop_count);
     void ReadFromFile(AGS::Common::Stream *in);
+    void WriteToFile(AGS::Common::Stream *out) const;
 };

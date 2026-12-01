@@ -36,4 +36,5 @@ struct AudioClipTypeDef
     static AGS::Common::FieldTable<AudioClipTypeDef> Fields();
 
     void ReadFromFile(AGS::Common::Stream *in);
+    void WriteToFile(AGS::Common::Stream *out) const;
 };

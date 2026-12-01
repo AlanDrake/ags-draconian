@@ -60,7 +60,7 @@ void MouseCursorDef::ReadFromFile(Stream *in)
     in->Seek(3); // alignment padding to int32
 }
 
-void MouseCursorDef::WriteToFile(Stream *out)
+void MouseCursorDef::WriteToFile(Stream *out) const
 {
     out->WriteInt32(Sprite);
     out->WriteInt16(HotspotX);

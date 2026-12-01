@@ -63,5 +63,5 @@ struct MouseCursorDef
     static AGS::Common::FieldTable<MouseCursorDef> Fields();
 
     void ReadFromFile(AGS::Common::Stream *in);
-    void WriteToFile(AGS::Common::Stream *out);
+    void WriteToFile(AGS::Common::Stream *out) const;
 };

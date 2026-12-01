@@ -92,6 +92,19 @@ void ViewFrameDef::ReadFromFile(Stream *in)
     in->ReadInt32(); // reserved 1
 }
 
+void ViewFrameDef::WriteToFile(Stream *out) const
+{
+    out->WriteInt32(Sprite);
+    out->WriteInt16(OffsetX);
+    out->WriteInt16(OffsetY);
+    out->WriteInt16(Delay);
+    out->WriteInt16(0); // alignment padding to int32
+    out->WriteInt32(Flags);
+    out->WriteInt32(LinkedAudio);
+    out->WriteInt32(0); // reserved 1
+    out->WriteInt32(0); // reserved 1
+}
+
 bool ViewLoopDef::RunNextLoop() const
 {
     return (Flags & LOOPFLAG_RUNNEXTLOOP);
@@ -120,6 +133,16 @@ void ViewLoopDef::ReadFrames(Stream *in)
     }
 }
 
+void ViewLoopDef::WriteToFile(Stream *out) const
+{
+    out->WriteInt16(static_cast<int16_t>(FrameCount));
+    out->WriteInt32(Flags);
+    for (int i = 0; i < FrameCount; ++i)
+    {
+        Frames[i].WriteToFile(out);
+    }
+}
+
 void ViewDef::Initialize(int loop_count)
 {
     LoopCount = loop_count;
@@ -133,5 +156,15 @@ void ViewDef::ReadFromFile(Stream *in)
     for (int i = 0; i < LoopCount; i++)
     {
         Loops[i].ReadFromFile(in);
+    }
+}
+
+void ViewDef::WriteToFile(Stream *out) const
+{
+    out->WriteInt16(static_cast<int16_t>(LoopCount));
+
+    for (int i = 0; i < LoopCount; i++)
+    {
+        Loops[i].WriteToFile(out);
     }
 }

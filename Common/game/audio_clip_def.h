@@ -77,4 +77,5 @@ public:
     static const char *GetExtFromAudioFileType(AudioFileType filetype);
 
     void ReadFromFile(AGS::Common::Stream *in);
+    void WriteToFile(AGS::Common::Stream *out) const;
 };

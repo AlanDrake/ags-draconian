@@ -36,6 +36,7 @@
 #include "ac/def_version.h"
 #include "data/data_helpers.h"
 #include "game/audio_clip_def.h"
+#include "game/audio_clip_type_def.h"
 #include "game/character_def.h"
 #include "game/customproperties.h"
 #include "game/dialog_def.h"
@@ -77,9 +78,6 @@ static std::vector<const DataUtil::ViewData *> GetViewsByID(const DataUtil::Game
     }
     return views;
 }
-
-CompiledData::CompiledData(const DataUtil::GameData &game) : ViewsByID(GetViewsByID(game)) {}
-
 
 bool ParseResolution(const String &text, int &width, int &height)
 {
@@ -169,27 +167,38 @@ int GetAudioID(const DataUtil::GameData &game, int fixed_index)
     return -1;
 }
 
-// Read by ViewDef::ReadFromFile() in Common/game/view_def.cpp, called from
-// ReadViews() in Common/game/main_game_file.cpp.
-void WriteView(Stream *out, const DataUtil::GameData &game, const DataUtil::ViewData &view)
+ViewDef MakeViewDef(const DataUtil::GameData &game, const DataUtil::ViewData &view)
 {
-    out->WriteInt16(static_cast<int16_t>(view.Loops.size()));
-    for (const auto &loop : view.Loops)
+    ViewDef def;
+    def.Initialize(static_cast<int>(view.Loops.size()));
+    for (size_t l = 0; l < view.Loops.size(); ++l)
     {
-        out->WriteInt16(static_cast<int16_t>(loop.Frames.size()));
-        out->WriteInt32(loop.RunNextLoop ? LOOPFLAG_RUNNEXTLOOP : 0);
-        for (const auto &frame : loop.Frames)
+        const DataUtil::ViewLoopData &loop = view.Loops[l];
+        ViewLoopDef &loop_def = def.Loops[l];
+        loop_def.Initialize(static_cast<int>(loop.Frames.size()));
+        loop_def.Flags = loop.RunNextLoop ? LOOPFLAG_RUNNEXTLOOP : 0;
+        for (size_t f = 0; f < loop.Frames.size(); ++f)
         {
-            out->WriteInt32(frame.Image);
-            out->WriteInt16(static_cast<int16_t>(frame.XOffset));
-            out->WriteInt16(static_cast<int16_t>(frame.YOffset));
-            out->WriteInt16(static_cast<int16_t>(frame.Delay));
-            out->WriteInt16(0); // struct alignment padding
-            out->WriteInt32(GfxDef::GetFlagsFromFlip(frame.Flip));
-            out->WriteInt32(GetAudioID(game, frame.Sound));
-            out->WriteInt32(0);
-            out->WriteInt32(0);
+            const DataUtil::ViewFrameData &frame = loop.Frames[f];
+            ViewFrameDef &frame_def = loop_def.Frames[f];
+            frame_def.Sprite = frame.Image;
+            frame_def.OffsetX = static_cast<int16_t>(frame.XOffset);
+            frame_def.OffsetY = static_cast<int16_t>(frame.YOffset);
+            frame_def.Delay = static_cast<int16_t>(frame.Delay);
+            frame_def.Flags = GfxDef::GetFlagsFromFlip(frame.Flip);
+            frame_def.LinkedAudio = GetAudioID(game, frame.Sound);
+            frame_def.EventName = frame.EventName;
         }
+    }
+    return def;
+}
+
+CompiledData::CompiledData(const DataUtil::GameData &game) : ViewsByID(GetViewsByID(game)), Views(ViewsByID.size())
+{
+    for (size_t i = 0; i < ViewsByID.size(); ++i)
+    {
+        if (ViewsByID[i])
+            Views[i] = MakeViewDef(game, *ViewsByID[i]);
     }
 }
 
@@ -459,37 +468,31 @@ void WriteGuiListBox(Stream *out, const DataUtil::GUIListBoxData &list_box)
     out->WriteInt32(list_box.SelectedBackgroundColor);
 }
 
-// Read by AudioClipTypeDef::ReadFromFile() in Common/game/audio_clip_type_def.cpp.
-void WriteAudioType(Stream *out, const DataUtil::AudioTypeData &type, int id)
+AudioClipTypeDef MakeAudioClipTypeDef(const DataUtil::AudioTypeData &type, int id)
 {
-    out->WriteInt32(id);
-    out->WriteInt32(type.MaxChannels);
-    out->WriteInt32(type.VolumeReductionWhileSpeechPlaying);
-    out->WriteInt32(type.Crossfade);
-    out->WriteInt32(0);
+    AudioClipTypeDef def;
+    def.ID = id;
+    def.ReservedChannels = type.MaxChannels;
+    def.VolumeReductionWhileSpeechPlaying = type.VolumeReductionWhileSpeechPlaying;
+    def.CrossfadeSpeed = type.Crossfade;
+    return def;
 }
 
-// Read by AudioClipDef::ReadFromFile() in
-// Common/game/audio_clip_def.cpp.
-void WriteAudioClip(Stream *out, const DataUtil::AudioClipData &ref, int index)
+AudioClipDef MakeAudioClipDef(const DataUtil::AudioClipData &ref, int index)
 {
+    AudioClipDef clip;
+    clip.ID = ref.ID >= 0 ? ref.ID : index;
+    // the file holds 29 bytes of the name and a terminator; "v361_objnames" holds the whole name
     const String &name = ref.ScriptName.IsEmpty() ? ref.TypeName : ref.ScriptName;
-    out->WriteInt32(ref.ID >= 0 ? ref.ID : index);
-    String script_name = name;
-    if (script_name.GetLength() > 29)
-        script_name = script_name.Left(29);
-    String file_name = ref.CacheFileName;
-    StrUtil::WriteFixedString(script_name, 30, out);
-    StrUtil::WriteFixedString(file_name, 15, out);
-    out->WriteInt8(ref.BundlingType);
-    out->WriteInt8(ref.Type);
-    out->WriteInt8(ref.FileType);
-    out->WriteInt8(ref.Repeat ? 1 : 0);
-    out->WriteInt8(0); // alignment padding to int16
-    out->WriteInt16(ref.Priority);
-    out->WriteInt16(ref.Volume);
-    out->WriteInt16(0); // alignment padding to int32
-    out->WriteInt32(0); // reserved
+    clip.ScriptName = name.Left(LEGACY_AUDIOCLIP_SCRIPTNAMELENGTH - 1);
+    clip.FileName = ref.CacheFileName;
+    clip.BundlingType = static_cast<uint8_t>(ref.BundlingType);
+    clip.Type = static_cast<uint8_t>(ref.Type);
+    clip.FileType = static_cast<AudioFileType>(ref.FileType);
+    clip.IsRepeatingByDefault = ref.Repeat ? 1 : 0;
+    clip.DefaultPriority = static_cast<short>(ref.Priority);
+    clip.DefaultVolume = static_cast<short>(ref.Volume);
+    return clip;
 }
 
 // Read inline by GameDef::read_room_names() in
@@ -779,15 +782,10 @@ void WriteTextParserDictionary(const DataUtil::GameData &game, Stream *out)
 
 // Read by ReadViews() in Common/game/main_game_file.cpp, which calls
 // ViewDef::ReadFromFile().
-void WriteViewsBlock(const DataUtil::GameData &game, const CompiledData &data, Stream *out)
+void WriteViewsBlock(const CompiledData &data, Stream *out)
 {
-    for (const auto *view : data.ViewsByID)
-    {
-        if (view)
-            WriteView(out, game, *view);
-        else
-            out->WriteInt16(0); // no view with this ID: no loops
-    }
+    for (const ViewDef &view : data.Views)
+        view.WriteToFile(out);
 }
 
 // Read by GameDef::read_characters()/ReadCharacters() in
@@ -930,13 +928,13 @@ void WriteAudioBlock(const DataUtil::GameData &game, Stream *out)
     out->WriteInt32(audio_type_count);
     DataUtil::AudioTypeData voice_type;
     voice_type.MaxChannels = 1;
-    WriteAudioType(out, voice_type, 0);
+    MakeAudioClipTypeDef(voice_type, 0).WriteToFile(out);
     for (size_t i = 0; i < game.AudioTypes.size(); ++i)
-        WriteAudioType(out, game.AudioTypes[i], static_cast<int>(i) + 1);
+        MakeAudioClipTypeDef(game.AudioTypes[i], static_cast<int>(i) + 1).WriteToFile(out);
 
     out->WriteInt32(static_cast<int32_t>(game.AudioClips.size()));
     for (size_t i = 0; i < game.AudioClips.size(); ++i)
-        WriteAudioClip(out, game.AudioClips[i], static_cast<int>(i));
+        MakeAudioClipDef(game.AudioClips[i], static_cast<int>(i)).WriteToFile(out);
 
     out->WriteInt32(0); // [DEPRECATED]
 }
@@ -1438,17 +1436,16 @@ void WriteExt400EventTables(Stream *out, const DataUtil::GameData &game)
 // laid out like the views block
 void WriteExt400ViewFrameEvents(Stream *out, const CompiledData &data)
 {
-    out->WriteInt32(static_cast<int32_t>(data.ViewsByID.size()));
-    for (const auto *view : data.ViewsByID)
+    out->WriteInt32(static_cast<int32_t>(data.Views.size()));
+    for (const ViewDef &view : data.Views)
     {
-        out->WriteInt32(view ? static_cast<int32_t>(view->Loops.size()) : 0);
-        if (!view)
-            continue;
-        for (const auto &loop : view->Loops)
+        out->WriteInt32(view.LoopCount);
+        for (int l = 0; l < view.LoopCount; ++l)
         {
-            out->WriteInt32(static_cast<int32_t>(loop.Frames.size()));
-            for (const auto &frame : loop.Frames)
-                StrUtil::WriteCStr(frame.EventName, out);
+            const ViewLoopDef &loop = view.Loops[l];
+            out->WriteInt32(loop.FrameCount);
+            for (int f = 0; f < loop.FrameCount; ++f)
+                StrUtil::WriteCStr(loop.Frames[f].EventName, out);
         }
     }
 }
@@ -1573,7 +1570,7 @@ HError WriteGameData28(const GameData &game, std::unique_ptr<Stream> &&out)
     WriteCursorBlock(game, stream);
     WriteInteractionScriptsBlock(game, stream);
     WriteTextParserDictionary(game, stream);
-    WriteViewsBlock(game, data, stream);
+    WriteViewsBlock(data, stream);
     WriteCharactersBlock(game, stream);
     WriteLipSyncBlock(game, stream);
     WriteGuiBlock(game, stream);

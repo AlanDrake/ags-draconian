@@ -98,3 +98,19 @@ void AudioClipDef::ReadFromFile(Stream *in)
     in->ReadInt16(); // alignment padding to int32
     in->ReadInt32(); // reserved
 }
+
+void AudioClipDef::WriteToFile(Stream *out) const
+{
+    out->WriteInt32(ID);
+    ScriptName.WriteCount(out, LEGACY_AUDIOCLIP_SCRIPTNAMELENGTH);
+    FileName.WriteCount(out, LEGACY_AUDIOCLIP_FILENAMELENGTH);
+    out->WriteInt8(static_cast<int8_t>(BundlingType));
+    out->WriteInt8(static_cast<int8_t>(Type));
+    out->WriteInt8(static_cast<int8_t>(FileType));
+    out->WriteInt8(IsRepeatingByDefault);
+    out->WriteInt8(0); // alignment padding to int16
+    out->WriteInt16(DefaultPriority);
+    out->WriteInt16(DefaultVolume);
+    out->WriteInt16(0); // alignment padding to int32
+    out->WriteInt32(0); // reserved
+}

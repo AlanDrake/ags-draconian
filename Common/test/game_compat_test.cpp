@@ -23,14 +23,17 @@
 #include <cstdint>
 #include <iterator>
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
 #include "data/assetmanager.h"
 #include "game/audio_clip_def.h"
+#include "game/audio_clip_type_def.h"
 #include "game/character_def.h"
 #include "game/dialog_def.h"
 #include "game/game_def.h"
+#include "game/inventory_item_def.h"
 #include "game/main_game_file.h"
 #include "game/mouse_cursor_def.h"
 #include "game/room_def.h"
@@ -40,6 +43,8 @@
 #include "gtest/gtest.h"
 #include "gui/guimain.h"
 #include "script/cc_common.h"
+#include "script/cc_script.h"
+#include "util/field_table.h"
 #include "util/file.h"
 #include "util/memorystream.h"
 #include "util/path.h"
@@ -157,6 +162,157 @@ TEST_P(GameCompat, Room)
     EXPECT_STREQ(room.Hotspots[1].ScriptName.GetCStr(), "hGlowingOrb");
     EXPECT_EQ(room.Objects.size(), 0u);
     ASSERT_TRUE(room.CompiledScript);
+}
+
+namespace
+{
+
+// The bytes that a record's writer gives
+template <typename T>
+std::vector<uint8_t> WrittenBytes(const T &record)
+{
+    std::vector<uint8_t> data;
+    {
+        Stream out(std::make_unique<VectorStream>(data, kStream_Write));
+        record.WriteToFile(&out);
+    }
+    return data;
+}
+
+} // namespace
+
+// The guard of C1 that needs no engine: each record of a released editor's game file, read by its reader and written
+// again by its writer, gives the bytes it was read from. The main game data is read here in the order of ReadGameData,
+// with the readers it calls, so that the position before and after each record is known.
+TEST_P(GameCompat, RecordsAreWrittenAsTheyWereRead)
+{
+    const CompatFixture &fx = GetParam();
+    AssetManager mgr;
+    ASSERT_EQ(mgr.AddLibrary(FixturePackage(fx)), kAssetNoError) << FixturePackage(fx).GetCStr();
+    MainGameSource src;
+    HGameFileError err = OpenMainGameFileFromDefaultAsset(src, &mgr);
+    ASSERT_TRUE(err) << err->FullMessage().GetCStr();
+    const GameDataVersion data_ver = src.DataVersion;
+    // the main game data after the file header, in memory
+    const soff_t header_size = src.InputStream->GetPosition();
+    std::vector<uint8_t> data(static_cast<size_t>(src.InputStream->GetLength() - header_size));
+    src.InputStream->Read(data.data(), data.size());
+    Stream in(std::make_unique<VectorStream>(data));
+
+    // Expects the record's writer to give the bytes from begin to where its reader stopped
+    auto expect_written_as_read = [&](const auto &record, soff_t begin, const char *what, size_t index)
+    {
+        const std::vector<uint8_t> read(data.begin() + begin, data.begin() + in.GetPosition());
+        EXPECT_EQ(read, WrittenBytes(record)) << what << " " << index;
+    };
+
+    GameDef game;
+    GameDef::SerializeInfo info;
+    game.ReadFromFile(&in, data_ver, info);
+    game.read_savegame_info(&in, data_ver);
+    game.read_font_infos(&in, data_ver);
+    in.Seek(in.ReadInt32()); // the sprite flags, a byte each (ReadSpriteFlags)
+
+    game.InventoryItems.resize(game.InventoryItemCount);
+    for (size_t i = 0; i < game.InventoryItems.size(); ++i)
+    {
+        const soff_t begin = in.GetPosition();
+        game.InventoryItems[i].ReadFromFile(&in, data_ver);
+        expect_written_as_read(game.InventoryItems[i], begin, "inventory item", i);
+    }
+    game.MouseCursors.resize(game.MouseCursorCount);
+    for (size_t i = 0; i < game.MouseCursors.size(); ++i)
+    {
+        const soff_t begin = in.GetPosition();
+        game.MouseCursors[i].ReadFromFile(&in);
+        expect_written_as_read(game.MouseCursors[i], begin, "cursor", i);
+    }
+
+    HError inter_err = game.read_interaction_scripts(&in, data_ver);
+    ASSERT_TRUE(inter_err) << inter_err->FullMessage().GetCStr();
+    if (info.HasWordsDict)
+        game.read_words_dictionary(&in);
+    if (info.HasCCScript)
+    {
+        // the global script, the dialog script, then the script modules (TryReadScript, ReadScriptModules)
+        for (const char *script : {"global script", "dialog script"})
+            ASSERT_TRUE(UScript(ccScript::CreateFromStream(&in))) << script;
+        const int count = in.ReadInt32();
+        for (int i = 0; i < count; ++i)
+            ASSERT_TRUE(UScript(ccScript::CreateFromStream(&in))) << "script module " << i;
+    }
+
+    game.Views.resize(game.ViewCount);
+    for (size_t i = 0; i < game.Views.size(); ++i)
+    {
+        const soff_t begin = in.GetPosition();
+        game.Views[i].ReadFromFile(&in);
+        expect_written_as_read(game.Views[i], begin, "view", i);
+    }
+
+    // The fixtures' characters are older than the data version 4.0.0.33 and hold the legacy inventory array, which the
+    // current format left out: their written bytes cannot be those of the file. The record is written, read back as
+    // the current version, and written again: the two writes must be equal.
+    ASSERT_LT(data_ver, kGameVersion_400_33);
+    for (int i = 0; i < game.CharacterCount; ++i)
+    {
+        CharacterDef ch;
+        ch.ReadFromFile(&in, data_ver);
+        if (i == 0)
+            EXPECT_STREQ("cEgo", ch.ScriptName.GetCStr()); // the reads are in step with the file
+        const std::vector<uint8_t> first = WrittenBytes(ch);
+        Stream first_in(std::make_unique<VectorStream>(first));
+        CharacterDef read_back;
+        read_back.ReadFromFile(&first_in, kGameVersion_Current);
+        EXPECT_EQ(first_in.GetLength(), first_in.GetPosition()) << "character " << i;
+        EXPECT_EQ(first, WrittenBytes(read_back)) << "character " << i;
+    }
+
+    game.read_lipsync(&in, data_ver);
+    if (data_ver < kGameVersion_400_33)
+        game.skip_messages(&in, info.HasMessages, data_ver);
+    for (int i = 0; i < game.DialogCount; ++i)
+    {
+        DialogDef dialog;
+        dialog.ReadFromFile_v321(&in);
+    }
+    GUIRefCollection guictrl_refs(game.GuiButtons, game.GuiInvWindows, game.GuiLabels, game.GuiListBoxes,
+                                  game.GuiSliders, game.GuiTextBoxes);
+    GuiVersion gui_version{};
+    HError gui_err = GUI::ReadGUI(game.Guis, data_ver, gui_version, guictrl_refs, &in);
+    ASSERT_TRUE(gui_err) << gui_err->FullMessage().GetCStr();
+    // the plugins (ReadPlugins): the block's version, then each plugin's name and data
+    ASSERT_EQ(1, in.ReadInt32());
+    const int plugin_count = in.ReadInt32();
+    for (int i = 0; i < plugin_count; ++i)
+    {
+        String::FromStream(&in);
+        in.Seek(in.ReadInt32());
+    }
+    err = game.read_customprops(&in, data_ver);
+    ASSERT_TRUE(err) << err->FullMessage().GetCStr();
+
+    // the audio block (GameDef::read_audio)
+    const int type_count = in.ReadInt32();
+    for (int i = 0; i < type_count; ++i)
+    {
+        const soff_t begin = in.GetPosition();
+        AudioClipTypeDef type;
+        type.ReadFromFile(&in);
+        expect_written_as_read(type, begin, "audio type", i);
+    }
+    const int clip_count = in.ReadInt32(); // none in the fixtures: GameCompatRecord.AudioClip* checks the clip
+    for (int i = 0; i < clip_count; ++i)
+    {
+        const soff_t begin = in.GetPosition();
+        AudioClipDef clip;
+        clip.ReadFromFile(&in);
+        expect_written_as_read(clip, begin, "audio clip", i);
+    }
+    in.ReadInt32(); // [DEPRECATED]
+    game.read_room_names(&in, data_ver);
+    // the reads are in step with the file: the main data ends where the extensions begin
+    EXPECT_EQ(static_cast<soff_t>(info.ExtensionOffset), header_size + in.GetPosition());
 }
 
 INSTANTIATE_TEST_SUITE_P(Releases, GameCompat, ::testing::ValuesIn(CompatFixtures),
@@ -437,4 +593,135 @@ TEST(RoomOptions, PlayerCharacterByteRoundTrip)
         ASSERT_TRUE(err) << err->FullMessage().GetCStr();
         EXPECT_EQ(read.Options.ShowPlayerCharacter, !is_hidden);
     }
+}
+
+namespace
+{
+
+// Changes every field of an object, of every role (AlterFields)
+template <typename T>
+void AlterEveryField(T &object)
+{
+    for (FieldRole role : {FieldRole::Saved, FieldRole::FromDefinition, FieldRole::Derived, FieldRole::Transient})
+        AlterFields(object, role);
+}
+
+// Writes the record, reads it back with read(record, stream) and returns the names of the fields that came back
+// different (DiffFields' lines up to the colon)
+template <typename T, typename Read>
+std::vector<std::string> FieldsTheFileLacks(const T &record, Read read)
+{
+    const std::vector<uint8_t> data = WrittenBytes(record);
+    Stream in(std::make_unique<VectorStream>(data));
+    T read_back;
+    read(read_back, &in);
+    EXPECT_EQ(in.GetLength(), in.GetPosition()) << "the reader stops before the end of the record";
+    std::vector<std::string> names;
+    for (const String &line : DiffFields(record, read_back))
+        names.emplace_back(line.Left(line.FindChar(':')).GetCStr());
+    return names;
+}
+
+} // namespace
+
+// The writers of the game file's records, from their field rows: a record with every field altered is written and read
+// back, and comes back equal but for the fields that the record's part of the file does not hold, each named here with
+// the reason. A field narrower in the file than in the record is altered to a value that fits.
+
+TEST(GameCompatRecord, CharacterWritesWhatItReads)
+{
+    CharacterDef ch;
+    AlterEveryField(ch);
+    const std::vector<std::string> lacking = {
+        "InventoryQuantity", // in the extension "v400_charinv"
+        "Interactions",      // in the extension "v362_interevent2"
+        "BlendMode",         // in the extension "ext_ags399"
+        "GraphicAnchor",     // in the extension "v400_charopts2"
+        "GraphicOffset",     // in the extension "v400_charopts2"
+        "Properties",        // in the custom properties block
+        "Events",            // in the extension "v400_eventtables"
+    };
+    EXPECT_EQ(lacking,
+              FieldsTheFileLacks(ch, [](CharacterDef &c, Stream *in) { c.ReadFromFile(in, kGameVersion_Current); }));
+}
+
+TEST(GameCompatRecord, InventoryItemWritesWhatItReads)
+{
+    InventoryItemDef item;
+    AlterEveryField(item);
+    const std::vector<std::string> lacking = {
+        "Properties",   // in the custom properties block
+        "Interactions", // in the extension "v362_interevent2"
+        "Events",       // in the extension "v400_eventtables"
+    };
+    EXPECT_EQ(lacking, FieldsTheFileLacks(item, [](InventoryItemDef &i, Stream *in)
+                                          { i.ReadFromFile(in, kGameVersion_Current); }));
+}
+
+TEST(GameCompatRecord, MouseCursorWritesWhatItReads)
+{
+    MouseCursorDef cursor;
+    AlterEveryField(cursor);
+    const std::vector<std::string> lacking = {
+        "Role",           // in the extension "v400_eventtables"
+        "AnimationDelay", // in the extension "v360_cursors"
+    };
+    EXPECT_EQ(lacking, FieldsTheFileLacks(cursor, [](MouseCursorDef &c, Stream *in) { c.ReadFromFile(in); }));
+}
+
+TEST(GameCompatRecord, ViewWritesWhatItReads)
+{
+    ViewDef view;
+    view.Initialize(2);
+    view.Loops[0].Initialize(2);
+    view.Loops[1].Initialize(1);
+    AlterEveryField(view);
+    // the counts are the lists' lengths in the file
+    view.LoopCount = static_cast<int>(view.Loops.size());
+    for (ViewLoopDef &loop : view.Loops)
+        loop.FrameCount = static_cast<int>(loop.Frames.size());
+    const std::vector<std::string> lacking = {
+        // never in the file: reserved slots, written as zeros
+        "Loops[0].Frames[0].ReservedForFuture",
+        // in the extension "v400_viewevents"
+        "Loops[0].Frames[0].EventName",
+        "Loops[0].Frames[1].ReservedForFuture",
+        "Loops[0].Frames[1].EventName",
+        "Loops[1].Frames[0].ReservedForFuture",
+        "Loops[1].Frames[0].EventName",
+    };
+    EXPECT_EQ(lacking, FieldsTheFileLacks(view, [](ViewDef &v, Stream *in) { v.ReadFromFile(in); }));
+}
+
+TEST(GameCompatRecord, AudioClipTypeWritesWhatItReads)
+{
+    AudioClipTypeDef type;
+    AlterEveryField(type);
+    EXPECT_EQ(std::vector<std::string>(),
+              FieldsTheFileLacks(type, [](AudioClipTypeDef &t, Stream *in) { t.ReadFromFile(in); }));
+}
+
+TEST(GameCompatRecord, AudioClipWritesWhatItReads)
+{
+    AudioClipDef clip;
+    AlterEveryField(clip);
+    const std::vector<std::string> lacking = {
+        "Properties", // in the extension "v400_customprops"
+    };
+    EXPECT_EQ(lacking, FieldsTheFileLacks(clip, [](AudioClipDef &c, Stream *in) { c.ReadFromFile(in); }));
+}
+
+// An empty loop keeps one frame for safety (ViewLoopDef::Initialize); the file holds none
+TEST(GameCompatRecord, EmptyLoopWritesNoFrame)
+{
+    ViewDef view;
+    view.Initialize(1);
+    view.Loops[0].Initialize(0);
+    ASSERT_EQ(1u, view.Loops[0].Frames.size());
+    const std::vector<uint8_t> data = WrittenBytes(view);
+    EXPECT_EQ(2u + 2u + 4u, data.size()); // the loop count, the frame count and the loop's flags
+    Stream in(std::make_unique<VectorStream>(data));
+    ViewDef read_back;
+    read_back.ReadFromFile(&in);
+    EXPECT_TRUE(DiffFields(view, read_back).empty());
 }

@@ -52,3 +52,12 @@ void AudioClipTypeDef::ReadFromFile(Stream *in)
     CrossfadeSpeed = in->ReadInt32();
     in->ReadInt32(); // reserved
 }
+
+void AudioClipTypeDef::WriteToFile(Stream *out) const
+{
+    out->WriteInt32(ID);
+    out->WriteInt32(ReservedChannels);
+    out->WriteInt32(VolumeReductionWhileSpeechPlaying);
+    out->WriteInt32(CrossfadeSpeed);
+    out->WriteInt32(0); // reserved
+}

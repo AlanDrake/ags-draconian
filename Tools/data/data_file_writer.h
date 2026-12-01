@@ -18,6 +18,9 @@
 #include <vector>
 
 #include "data/game_utils.h"
+#include "game/audio_clip_def.h"
+#include "game/audio_clip_type_def.h"
+#include "game/view_def.h"
 #include "util/error.h"
 #include "util/stream.h"
 
@@ -39,6 +42,8 @@ struct CompiledData
     // Views by ID, as the editor writes them: slot i holds the view with ID i + 1, or null;
     // the list runs up to the highest view ID
     std::vector<const DataUtil::ViewData *> ViewsByID;
+    // The views as the game file holds them, in the same slots; an empty view where ViewsByID has none
+    std::vector<ViewDef> Views;
 
     explicit CompiledData(const DataUtil::GameData &game);
 };
@@ -51,12 +56,12 @@ void WriteInventoryItem(Stream *out, const DataUtil::InventoryItemData &item);
 void WriteCursor(Stream *out, const DataUtil::CursorData &cursor);
 // Writes the text parser's word dictionary
 void WriteTextParserDictionary(const DataUtil::GameData &game, Stream *out);
-// Writes one view with its loops and frames
-void WriteView(Stream *out, const DataUtil::GameData &game, const DataUtil::ViewData &view);
-// Writes one audio clip type
-void WriteAudioType(Stream *out, const DataUtil::AudioTypeData &type, int id);
-// Writes one audio clip
-void WriteAudioClip(Stream *out, const DataUtil::AudioClipData &clip, int index);
+// Makes the game file's record of one view, with its loops and frames
+ViewDef MakeViewDef(const DataUtil::GameData &game, const DataUtil::ViewData &view);
+// Makes the game file's record of one audio clip type, which has the given ID
+AudioClipTypeDef MakeAudioClipTypeDef(const DataUtil::AudioTypeData &type, int id);
+// Makes the game file's record of one audio clip; a clip without an ID gets its index
+AudioClipDef MakeAudioClipDef(const DataUtil::AudioClipData &clip, int index);
 // Writes the "v363_dialogsnew" extension payload: the dialog topics
 void WriteExt363Dialogs(Stream *out, const DataUtil::GameData &game);
 // Writes a custom property schema
@@ -71,7 +76,7 @@ int ParseGameTextEncodingCodePage(const Common::String &value);
 // that their count, ordering and reserved-slot framing may be unit-tested.
 void WriteInventoryBlock(const DataUtil::GameData &game, Stream *out);
 void WriteCursorBlock(const DataUtil::GameData &game, Stream *out);
-void WriteViewsBlock(const DataUtil::GameData &game, const CompiledData &data, Stream *out);
+void WriteViewsBlock(const CompiledData &data, Stream *out);
 void WriteCharactersBlock(const DataUtil::GameData &game, Stream *out);
 void WriteCustomPropertiesBlock(const DataUtil::GameData &game, Stream *out);
 void WriteAudioBlock(const DataUtil::GameData &game, Stream *out);

@@ -380,7 +380,7 @@ TEST(DataFileWriter, RoundTripView)
 
     std::vector<uint8_t> buffer;
     auto out = std::make_unique<Stream>(std::make_unique<VectorStream>(buffer, kStream_Write));
-    DataFileWriter::WriteView(out.get(), game, view);
+    DataFileWriter::MakeViewDef(game, view).WriteToFile(out.get());
     out.reset();
 
     auto in = std::make_unique<Stream>(std::make_unique<VectorStream>(buffer));
@@ -415,7 +415,7 @@ TEST(DataFileWriter, RoundTripViewsBlock)
 
     std::vector<uint8_t> buffer;
     auto out = std::make_unique<Stream>(std::make_unique<VectorStream>(buffer, kStream_Write));
-    DataFileWriter::WriteViewsBlock(game, DataFileWriter::CompiledData(game), out.get());
+    DataFileWriter::WriteViewsBlock(DataFileWriter::CompiledData(game), out.get());
     out.reset();
     auto in = std::make_unique<Stream>(std::make_unique<VectorStream>(buffer));
 
@@ -468,7 +468,7 @@ TEST(DataFileWriter, RoundTripAudioType)
 
     std::vector<uint8_t> buffer;
     auto out = std::make_unique<Stream>(std::make_unique<VectorStream>(buffer, kStream_Write));
-    DataFileWriter::WriteAudioType(out.get(), type, 4);
+    DataFileWriter::MakeAudioClipTypeDef(type, 4).WriteToFile(out.get());
     out.reset();
 
     auto in = std::make_unique<Stream>(std::make_unique<VectorStream>(buffer));
@@ -496,7 +496,7 @@ TEST(DataFileWriter, RoundTripAudioClip)
 
     std::vector<uint8_t> buffer;
     auto out = std::make_unique<Stream>(std::make_unique<VectorStream>(buffer, kStream_Write));
-    DataFileWriter::WriteAudioClip(out.get(), clip, 0);
+    DataFileWriter::MakeAudioClipDef(clip, 0).WriteToFile(out.get());
     out.reset();
 
     auto in = std::make_unique<Stream>(std::make_unique<VectorStream>(buffer));

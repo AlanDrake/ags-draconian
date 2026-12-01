@@ -24,6 +24,9 @@
     <ClCompile Include="..\..\Common\game\character_def.cpp" />
     <ClCompile Include="..\..\Common\game\inventory_item_def.cpp" />
     <ClCompile Include="..\..\Common\game\mouse_cursor_def.cpp" />
+    <ClCompile Include="..\..\Common\game\audio_clip_def.cpp" />
+    <ClCompile Include="..\..\Common\game\audio_clip_type_def.cpp" />
+    <ClCompile Include="..\..\Common\game\view_def.cpp" />
     <ClCompile Include="..\..\Common\game\scripteventtable.cpp" />
     <ClCompile Include="..\..\Common\game\words_dictionary.cpp" />
     <ClCompile Include="..\..\Common\util\bufferedstream.cpp" />
@@ -60,6 +63,9 @@
     <ClInclude Include="..\..\Common\ac\def_version.h" />
     <ClInclude Include="..\..\Common\game\inventory_item_def.h" />
     <ClInclude Include="..\..\Common\game\mouse_cursor_def.h" />
+    <ClInclude Include="..\..\Common\game\audio_clip_def.h" />
+    <ClInclude Include="..\..\Common\game\audio_clip_type_def.h" />
+    <ClInclude Include="..\..\Common\game\view_def.h" />
     <ClInclude Include="..\..\Common\data\data_helpers.h" />
     <ClInclude Include="..\..\Common\debug\out.h" />
     <ClInclude Include="..\..\Common\game\script_event_fields.h" />
