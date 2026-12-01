@@ -160,9 +160,10 @@ void update_object_scale(Game &game, Room &room, int &res_zoom, int &res_width, 
 Rect get_object_blocking_rect(Room &room, int obj_id);
 // Starts the object's move along the path (the object put on the path's first point, or on its last one for a backward
 // move) or, without one, along a route from where it stands to tox, toy that the pathfinder finds on the walkable
-// areas; speed is the speed on both axes, ignwal a move that ignores the walkable areas. An empty path, a destination
-// where the object stands or no route starts nothing and leaves a move in progress going; a move that starts releases
-// the one in progress (RoomObject::OnStopMoving).
+// areas; speed is the speed on both axes, ignwal a move that ignores the walkable areas. A move that starts releases
+// the one in progress (RoomObject::OnStopMoving); a path of fewer than two points or of two equal ones (the object put
+// on its start), or a destination where the object stands, starts nothing and stops the move in progress, as a
+// character's; no route starts nothing and leaves the move in progress going.
 void move_object(int obj_id, const std::vector<Point> *path, int tox, int toy, int speed, bool ignwal,
                  const RunPathParams &run_params);
 // Tells if the point x,y hits the sprite sprit: it is inside the area arx,ary,spww,sphh and, if the pixel-perfect

@@ -2168,37 +2168,59 @@ TEST_F(LoadedRoom, ObjectPathMoveEndsAndReleasesItsList)
     EXPECT_EQ(lists_before, MoveListsInUse());
 }
 
-// D13: an empty path, or a destination where the object stands, starts nothing and the move in progress goes on; a
-// path of one point or of two equal points starts a move of one game loop (the character stops instead)
-TEST_F(LoadedRoom, ObjectDegeneratePathKeepsTheMove)
+// D13: a request that goes nowhere starts nothing and stops the move in progress, as a character's: an empty path (the
+// object stays where it is), a path of one point or of two equal points (the object put on the point, by the
+// direction's start), and a destination where the object stands; the list is released, the script's MotionPath of it
+// reads Valid false
+TEST_F(LoadedRoom, ObjectDegeneratePathStopsTheMove)
 {
     BindRoomState(_room);
     ScriptObject obj;
     obj.id = 0;
     Game &game = Game::Current();
     RoomObject &room_obj = _state.Objects[0];
+    const int lists_before = MoveListsInUse();
     const std::vector<Point> moving = {{10, 20}, {20, 20}};
-    move_object(0, &moving, 0, 0, 2, true, RunPathParams(kAnimFlow_Once, kAnimDirForward));
-    room_obj.UpdateCyclingView(game, 0);
-    const int list_id = room_obj.MoveListID;
+    const auto start_moving = [&]()
+    {
+        move_object(0, &moving, 0, 0, 2, true, RunPathParams(kAnimFlow_Once, kAnimDirForward));
+        room_obj.UpdateCyclingView(game, 0);
+        ASSERT_TRUE(room_obj.IsMoving());
+        ASSERT_EQ(Point(12, 20), Point(room_obj.X, room_obj.Y));
+    };
+
+    start_moving();
+    ScriptMotionPath *motion_path = Object_GetMotionPath(&obj);
+    ASSERT_NE(nullptr, motion_path);
+    // the script's variable holds the MotionPath beyond the move
+    const int motion_handle = ccGetObjectHandleFromAddress(motion_path);
+    ccAddObjectReference(motion_handle);
     const std::vector<Point> empty;
     move_object(0, &empty, 0, 0, 2, true, RunPathParams(kAnimFlow_Once, kAnimDirForward));
-    EXPECT_EQ(list_id, room_obj.MoveListID);
+    EXPECT_FALSE(room_obj.IsMoving());
     EXPECT_EQ(Point(12, 20), Point(room_obj.X, room_obj.Y));
+    EXPECT_EQ(lists_before, MoveListsInUse());
+    EXPECT_FALSE(MotionPath_GetValid(motion_path));
+    ccReleaseObjectReference(motion_handle);
+
+    // a destination where the object stands: no route is asked for
+    start_moving();
     move_object(0, nullptr, 12, 20, 2, true, RunPathParams::DefaultOnce());
-    EXPECT_EQ(list_id, room_obj.MoveListID);
+    EXPECT_FALSE(room_obj.IsMoving());
     EXPECT_EQ(Point(12, 20), Point(room_obj.X, room_obj.Y));
-    Object_StopMoving(&obj);
+    EXPECT_EQ(lists_before, MoveListsInUse());
 
     const std::vector<std::vector<Point>> degenerate = {{{15, 25}}, {{15, 25}, {15, 25}}};
     for (const std::vector<Point> &path : degenerate)
     {
-        move_object(0, &path, 0, 0, 2, true, RunPathParams(kAnimFlow_Once, kAnimDirForward));
-        EXPECT_TRUE(room_obj.IsMoving()) << path.size();
-        EXPECT_EQ(Point(15, 25), Point(room_obj.X, room_obj.Y)) << path.size();
-        room_obj.UpdateCyclingView(game, 0);
-        EXPECT_FALSE(room_obj.IsMoving()) << path.size();
-        EXPECT_EQ(Point(15, 25), Point(room_obj.X, room_obj.Y)) << path.size();
+        for (AnimFlowDirection dir : {kAnimDirForward, kAnimDirBackward})
+        {
+            start_moving();
+            move_object(0, &path, 0, 0, 2, true, RunPathParams(kAnimFlow_Once, dir));
+            EXPECT_FALSE(room_obj.IsMoving()) << path.size() << " " << dir;
+            EXPECT_EQ(Point(15, 25), Point(room_obj.X, room_obj.Y)) << path.size() << " " << dir;
+            EXPECT_EQ(lists_before, MoveListsInUse()) << path.size() << " " << dir;
+        }
     }
 }
 
@@ -2446,19 +2468,21 @@ TEST_F(ObjectAnimation, DisabledOrViewlessObjectDoesNotAnimate)
     EXPECT_TRUE(Calls().empty());
 }
 
-// D13: Object.MovePath with no path (null, or an array that does not resolve to points) warns and the move in progress
-// goes on; the character's stops
-TEST_F(LoadedRoom, ObjectMovePathWithoutAPathKeepsTheMove)
+// D13: Object.MovePath with no path (null, or an array that does not resolve to points) warns and stops the move in
+// progress where the object is, as Character.MovePath does
+TEST_F(LoadedRoom, ObjectMovePathWithoutAPathStopsTheMove)
 {
     BindRoomState(_room);
+    Game &game = Game::Current();
     RoomObject &room_obj = _state.Objects[0];
     ScriptObject obj;
     obj.id = 0;
+    const int lists_before = MoveListsInUse();
     const std::vector<Point> path = {{10, 20}, {20, 20}};
     move_object(0, &path, 0, 0, 2, true, RunPathParams(kAnimFlow_Once, kAnimDirForward));
-    const int list_id = room_obj.MoveListID;
+    room_obj.UpdateCyclingView(game, 0);
     Object_MovePath(&obj, nullptr, 2, 0 /* not blocking */, kAnimFlow_Once, kAnimDirForward);
-    EXPECT_TRUE(room_obj.IsMoving());
-    EXPECT_EQ(list_id, room_obj.MoveListID);
-    Object_StopMoving(&obj);
+    EXPECT_FALSE(room_obj.IsMoving());
+    EXPECT_EQ(Point(12, 20), Point(room_obj.X, room_obj.Y));
+    EXPECT_EQ(lists_before, MoveListsInUse());
 }

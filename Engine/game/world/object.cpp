@@ -980,6 +980,8 @@ void Object_DoMove(ScriptObject *obj, const char *api_name, void *path_arr, int 
         if (!path_arr || !ScriptStructHelpers::ResolveArrayOfPoints(path_arr, path))
         {
             debug_script_warn("%s: path is null, or failed to resolve array of points", api_name);
+            // a move in progress stops, as a character's does
+            room.Objects[obj->id].OnStopMoving();
             return;
         }
         move_object(obj->id, &path, 0, 0, speed, ignwal != 0,
@@ -1354,24 +1356,30 @@ void move_object(int obj_id, const std::vector<Point> *path, int tox, int toy, i
 {
     Room &room = Room::Current();
     RoomObject &room_obj = room.Objects[obj_id];
+    // A request that goes nowhere stops a move in progress, as a character's does: a path of fewer than two points or
+    // of two equal ones (the object is put on its start all the same), or a destination where the object stands
     if (path)
     {
-        if (path->empty())
+        if (!path->empty())
         {
-            debug_script_log("MoveObject: path is empty for object %d, not moving", obj_id);
+            // the object starts where its move list does: the path's last point for a backward move
+            const Point &start = run_params.IsForward() ? path->front() : path->back();
+            const Point &dest = run_params.IsForward() ? path->back() : path->front();
+            room_obj.X = start.X;
+            room_obj.Y = start.Y;
+            tox = dest.X;
+            toy = dest.Y;
+        }
+        if ((path->size() < 2) || ((path->size() == 2) && ((*path)[0] == (*path)[1])))
+        {
+            room_obj.OnStopMoving();
+            debug_script_log("MoveObject: path of object %d is empty or goes nowhere, not moving", obj_id);
             return;
         }
-
-        // the object starts where its move list does: the path's last point for a backward move
-        const Point &start = run_params.IsForward() ? path->front() : path->back();
-        const Point &dest = run_params.IsForward() ? path->back() : path->front();
-        room_obj.X = start.X;
-        room_obj.Y = start.Y;
-        tox = dest.X;
-        toy = dest.Y;
     }
     else if ((tox == room_obj.X) && (toy == room_obj.Y))
     {
+        room_obj.OnStopMoving();
         debug_script_log("MoveObject: object %d already at destination, not moving", obj_id);
         return;
     }

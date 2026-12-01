@@ -7819,7 +7819,7 @@ TEST_F(GameAnimations, CharacterPathMoveEndsAndReleasesItsList)
 }
 
 // D13: a path of one point or of two equal points, or a destination where the character stands, stops a move in
-// progress (the character on the path's point); the object goes on moving
+// progress (the character on the path's point), as an object's
 TEST_F(GameAnimations, CharacterDegeneratePathStopsTheMove)
 {
     Game &game = Game::Current();
@@ -7872,7 +7872,7 @@ TEST_F(GameAnimations, CharacterStopMovingStopsWhereItIs)
 }
 
 // D13: Character.MovePath with no path (null, or an array that does not resolve to points) warns and stops a move in
-// progress; the object's goes on
+// progress, as Object.MovePath does
 TEST_F(GameAnimations, CharacterMovePathWithoutAPathStopsTheMove)
 {
     Character &ch = Game::Current().Characters[0];
