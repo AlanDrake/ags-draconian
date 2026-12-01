@@ -943,38 +943,17 @@ void RunObjectInteraction(int obj_id, int mood)
     if (!AssertCursorValidForEvent("Object.RunInteraction", mood))
         return;
 
-    // Cursor mode must match the event index in "Interactions" table
-    const int evnt = (game.MouseCursors[mood].Flags & MCF_EVENT) != 0 ? mood : -1;
-    const int anyclick_evt = kRoomObjectEvent_AnyClick;
-
-    // For USE verb: remember active inventory
-    if (game.Def().HasCursorRole(mood, kCursorRole_UseInv))
-    {
-        game.Play.UsedInventory = game.PlayerChar->ActiveInventory;
-    }
-
+    RememberUsedInventory(game, mood);
     const auto obj_evt =
         ObjectEvent(kScTypeRoom, LOCTYPE_OBJ, obj_id,
                     RuntimeScriptValue().SetScriptObject(&game.ScObjects[obj_id], &ccDynamicObject), mood);
-    if ((evnt >= 0) &&
-        run_event_script(obj_evt, &room.Objects[obj_id].Interactions, evnt, &room.Objects[obj_id].GetEvents(),
-                         anyclick_evt, true /* do unhandled event */) < 0)
-        return; // game state changed, don't do "any click"
-    // any click on obj
-    run_event_script(obj_evt, &room.Objects[obj_id].GetEvents(), anyclick_evt);
+    RunModeInteraction(game, obj_evt, room.Objects[obj_id].Interactions, room.Objects[obj_id].GetEvents(),
+                       kRoomObjectEvent_AnyClick, mood);
 }
 
 bool Object_IsInteractionAvailable(ScriptObject *obj, int mood)
 {
-    Game &game = Game::Current();
-    game.Play.CheckInteractionOnly = 1;
-    RunObjectInteraction(obj->id, mood);
-    // In the check-only mode run_event_script runs no handler, but sets CheckInteractionOnly to 2
-    // if it found one (for the event, or for "any click")
-    // TODO: return the check result from run_event_script, instead of passing it through game.Play.CheckInteractionOnly
-    int ciwas = game.Play.CheckInteractionOnly;
-    game.Play.CheckInteractionOnly = 0;
-    return (ciwas == 2);
+    return IsInteractionAvailableFor(Game::Current(), [obj, mood]() { RunObjectInteraction(obj->id, mood); });
 }
 
 void Object_DoMove(ScriptObject *obj, const char *api_name, void *path_arr, int x, int y, bool use_path, int speed,

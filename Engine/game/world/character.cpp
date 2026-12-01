@@ -941,12 +941,7 @@ int Character_IsCollidingWithObject(Character *ch, ScriptObject *obj)
 
 bool Character_IsInteractionAvailable(Character *ch, int mood)
 {
-    Game &game = Game::Current();
-    game.Play.CheckInteractionOnly = 1;
-    Character_RunInteraction(ch, mood);
-    int ciwas = game.Play.CheckInteractionOnly;
-    game.Play.CheckInteractionOnly = 0;
-    return (ciwas == 2);
+    return IsInteractionAvailableFor(Game::Current(), [ch, mood]() { Character_RunInteraction(ch, mood); });
 }
 
 void Character_LockViewImpl(Character *ch, const char *api_name, int view, int loop, int frame, const Pointf &anchor,
@@ -1524,28 +1519,11 @@ void Character_RunInteraction(Character *ch, int mood)
     if (!AssertCursorValidForEvent("Character.RunInteraction", mood))
         return;
 
-    // Cursor mode must match the event index in "Interactions" table,
-    // except when it does not have a "event" flag
-    // TODO: do we need extra flag telling if to trigger "any click" for this mode?
-    const int evnt = (game.MouseCursors[mood].Flags & MCF_EVENT) != 0 ? mood : -1;
-    const int anyclick_evt = kCharacterEvent_AnyClick;
-
-    // For USE verb: remember active inventory
-    if (game.Def().HasCursorRole(mood, kCursorRole_UseInv))
-    {
-        game.Play.UsedInventory = game.PlayerChar->ActiveInventory;
-    }
-
+    RememberUsedInventory(game, mood);
     const auto obj_evt = ObjectEvent(kScTypeGame, LOCTYPE_CHAR, ch->ID,
                                      RuntimeScriptValue().SetScriptObject(ch, &ccDynamicCharacter), mood);
-    if ((evnt >= 0) &&
-        run_event_script(obj_evt, &game.Characters[ch->ID].Interactions, evnt, &game.Characters[ch->ID].GetEvents(),
-                         anyclick_evt, true /* do unhandled event */) < 0)
-    {
-        return; // game state changed, don't do "any click"
-    }
-    // any click on char
-    run_event_script(obj_evt, &game.Characters[ch->ID].GetEvents(), anyclick_evt);
+    RunModeInteraction(game, obj_evt, game.Characters[ch->ID].Interactions, game.Characters[ch->ID].GetEvents(),
+                       kCharacterEvent_AnyClick, mood);
 }
 
 void *Character_GetGraphicPosition(Character *ch)

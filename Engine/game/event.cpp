@@ -22,10 +22,12 @@
 #include "game/game_context.h"
 #include "game/game_def.h"
 #include "game/game_state.h"
+#include "game/mouse_cursor_def.h"
 #include "game/render/draw.h"
 #include "game/render/screen.h"
 #include "game/script.h"
 #include "game/ui/gui.h"
+#include "game/world/character.h"
 #include "game/world/hotspot.h"
 #include "game/world/region.h"
 #include "game/world/room.h"
@@ -295,4 +297,34 @@ bool AssertCursorValidForEvent(const char *api_name, int mode)
         return false;
     }
     return true;
+}
+
+void RememberUsedInventory(Game &game, int mode)
+{
+    if (game.Def().HasCursorRole(mode, kCursorRole_UseInv))
+        game.Play.UsedInventory = game.PlayerChar->ActiveInventory;
+}
+
+void RunModeInteraction(Game &game, const ObjectEvent &obj_evt, ScriptEventsBase &interactions,
+                        ScriptEventsBase &events, int any_click_event, int mode)
+{
+    // Cursor mode must match the event index in "Interactions" table,
+    // except when it does not have a "event" flag
+    // TODO: do we need extra flag telling if to trigger "any click" for this mode?
+    if (((game.MouseCursors[mode].Flags & MCF_EVENT) != 0) &&
+        (run_event_script(obj_evt, &interactions, mode, &events, any_click_event, true /* do unhandled event */) < 0))
+        return; // game state changed, don't do "any click"
+    run_event_script(obj_evt, &events, any_click_event);
+}
+
+bool IsInteractionAvailableFor(Game &game, const std::function<void()> &run)
+{
+    game.Play.CheckInteractionOnly = 1;
+    run();
+    // In the check-only mode run_event_script runs no handler, but sets CheckInteractionOnly to 2
+    // if it found one (for the event, or for "any click")
+    // TODO: return the check result from run_event_script, instead of passing it through game.Play.CheckInteractionOnly
+    const bool found = game.Play.CheckInteractionOnly == 2;
+    game.Play.CheckInteractionOnly = 0;
+    return found;
 }

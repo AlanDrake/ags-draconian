@@ -17,10 +17,22 @@
 //=============================================================================
 #pragma once
 
+#include <functional>
+
 #include "game/runtime_defines.h"
 #include "script/runtimescriptvalue.h"
 #include "util/keycode.h" // eAGSMouseButton
 #include "util/string.h"
+
+namespace AGS
+{
+namespace Common
+{
+class ScriptEventsBase;
+} // namespace Common
+} // namespace AGS
+class Game;
+struct ObjectEvent;
 
 
 // AGS Game event types,
@@ -204,6 +216,23 @@ void processallevents();
 void ClaimEvent();
 // Tests that a given interaction mode is valid and has a event associated with it
 bool AssertCursorValidForEvent(const char *api_name, int mode);
+
+// The dispatch of a cursor mode's interaction that characters, room objects, hotspots and inventory items share (their
+// Run...Interaction functions): each checks its entity and the mode (AssertCursorValidForEvent), remembers the used
+// item, makes its ObjectEvent and runs the handlers; the hotspot walks the player to it in between.
+//
+// A "use inventory" mode remembers the player's active item (game.usedinv): also in the check-only mode, where nothing
+// runs (a defect kept as it is: 5.10)
+void RememberUsedInventory(Game &game, int mode);
+// Runs the mode's handler in interactions when the mode's cursor has MCF_EVENT (the mode is the handler's index), or,
+// when there is neither it nor an "any click" handler in events, unhandled_event; then the "any click" handler, also
+// after the mode's, unless the room changed or (check-only mode) a handler was found. The mode must be a valid one
+// (AssertCursorValidForEvent).
+void RunModeInteraction(Game &game, const ObjectEvent &obj_evt, AGS::Common::ScriptEventsBase &interactions,
+                        AGS::Common::ScriptEventsBase &events, int any_click_event, int mode);
+// Runs run, a dispatch, in the check-only mode (game.Play.CheckInteractionOnly: run_event_script runs no handler and
+// notes that it found one), and leaves the mode: true if a handler would have run
+bool IsInteractionAvailableFor(Game &game, const std::function<void()> &run);
 
 enum ScriptCallbackPropagation
 {

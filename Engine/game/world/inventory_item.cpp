@@ -262,25 +262,12 @@ void RunInventoryInteraction(int item_id, int mood)
     if (!AssertCursorValidForEvent("InventoryItem.RunInteraction", mood))
         return;
 
-    // Cursor mode must match the event index in "Interactions" table
-    const int evnt = (game.MouseCursors[mood].Flags & MCF_EVENT) != 0 ? mood : -1;
-    const int anyclick_evt = kInventoryEvent_AnyClick;
-
-    // For USE verb: remember active inventory
-    if (game_def.HasCursorRole(mood, kCursorRole_UseInv))
-    {
-        game.Play.UsedInventory = game.PlayerChar->ActiveInventory;
-    }
-
+    RememberUsedInventory(game, mood);
     const auto obj_evt =
         ObjectEvent(kScTypeGame, LOCTYPE_INVITEM, item_id,
                     RuntimeScriptValue().SetScriptObject(&game.ScInvItems[item_id], &ccDynamicInv), mood);
-    if ((evnt >= 0) &&
-        run_event_script(obj_evt, &game.InventoryItems[item_id].Interactions, evnt,
-                         &game.InventoryItems[item_id].GetEvents(), anyclick_evt, true /* do unhandled event */) < 0)
-        return; // game state changed, don't do "any click"
-    // any click on inv item
-    run_event_script(obj_evt, &game.InventoryItems[item_id].GetEvents(), anyclick_evt);
+    RunModeInteraction(game, obj_evt, game.InventoryItems[item_id].Interactions,
+                       game.InventoryItems[item_id].GetEvents(), kInventoryEvent_AnyClick, mood);
 }
 
 static int IsInventoryInteractionAvailable(int item_id, int mood)
@@ -289,17 +276,7 @@ static int IsInventoryInteractionAvailable(int item_id, int mood)
     if ((item_id < 0) || (item_id >= game.Def().InventoryItemCount))
         quit("!IsInventoryInteractionAvailable: invalid inventory number");
 
-    game.Play.CheckInteractionOnly = 1;
-
-    RunInventoryInteraction(item_id, mood);
-
-    int result = game.Play.CheckInteractionOnly;
-    game.Play.CheckInteractionOnly = 0;
-
-    if (result == 2)
-        return 1;
-
-    return 0;
+    return IsInteractionAvailableFor(game, [item_id, mood]() { RunInventoryInteraction(item_id, mood); }) ? 1 : 0;
 }
 
 void InventoryItem_RunInteraction(ScriptInvItem *item, int mood)

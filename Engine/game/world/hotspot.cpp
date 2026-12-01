@@ -161,16 +161,9 @@ void RunHotspotInteraction(int hotspothere, int mood)
     if (!AssertCursorValidForEvent("Hotspot.RunInteraction", mood))
         return;
 
-    // Cursor mode must match the event index in "Interactions" table
-    const int evnt = (game.MouseCursors[mood].Flags & MCF_EVENT) != 0 ? mood : -1;
-    const int anyclick_evt = kHotspotEvent_AnyClick;
+    RememberUsedInventory(game, mood);
 
-    // For USE verb: remember active inventory
-    if (game_def.HasCursorRole(mood, kCursorRole_UseInv))
-    {
-        game.Play.UsedInventory = game.PlayerChar->ActiveInventory;
-    }
-
+    // the walk to the hotspot comes between the used item and the handlers: it runs game loops
     if ((game.Options[OPT_WALKONLOOK] == 0) && (game_def.HasCursorRole(mood, kCursorRole_Look)))
         ;
     else if (game.Play.AutoUseWalkToPoints == 0)
@@ -181,22 +174,13 @@ void RunHotspotInteraction(int hotspothere, int mood)
     const auto obj_evt =
         ObjectEvent(kScTypeRoom, LOCTYPE_HOTSPOT, hotspothere,
                     RuntimeScriptValue().SetScriptObject(&game.ScHotspots[hotspothere], &ccDynamicHotspot), mood);
-    if ((evnt >= 0) &&
-        run_event_script(obj_evt, &room.Hotspots[hotspothere].Interactions, evnt,
-                         &room.Hotspots[hotspothere].GetEvents(), anyclick_evt, true /* do unhandled event */) < 0)
-        return; // game state changed, don't do "any click"
-    // any click on hotspot
-    run_event_script(obj_evt, &room.Hotspots[hotspothere].GetEvents(), anyclick_evt);
+    RunModeInteraction(game, obj_evt, room.Hotspots[hotspothere].Interactions, room.Hotspots[hotspothere].GetEvents(),
+                       kHotspotEvent_AnyClick, mood);
 }
 
 bool Hotspot_IsInteractionAvailable(ScriptHotspot *hhot, int mood)
 {
-    Game &game = Game::Current();
-    game.Play.CheckInteractionOnly = 1;
-    RunHotspotInteraction(hhot->id, mood);
-    int ciwas = game.Play.CheckInteractionOnly;
-    game.Play.CheckInteractionOnly = 0;
-    return (ciwas == 2);
+    return IsInteractionAvailableFor(Game::Current(), [hhot, mood]() { RunHotspotInteraction(hhot->id, mood); });
 }
 
 void Hotspot_RunInteraction(ScriptHotspot *hss, int mood)
