@@ -85,6 +85,33 @@ void set_my_trans_blender(int r, int g, int b, int a)
     set_blender_mode(nullptr, nullptr, _myblender_alpha_trans24, r, g, b, a);
 }
 
+namespace
+{
+
+// The quotients that the blenders of the blend modes need per pixel, as tables: a division by a
+// value that is not a constant costs more than the rest of such a blender together
+struct BlendDivisionTables
+{
+    // Quotient64k[d] is 0x10000 / d, for a d of 1 to 256
+    uint32_t Quotient64k[257];
+    // (n * Reciprocal[d]) >> 32 is n / d for every n below 0x10000 and every d of 1 to 255: the
+    // reciprocal is 2^32 / d rounded up, and its error times n stays below one step of the quotient.
+    // A d of 0 gives 0.
+    uint64_t Reciprocal[256];
+
+    constexpr BlendDivisionTables() : Quotient64k(), Reciprocal()
+    {
+        for (uint32_t d = 1; d <= 256; ++d)
+            Quotient64k[d] = 0x10000u / d;
+        for (uint32_t d = 1; d < 256; ++d)
+            Reciprocal[d] = (static_cast<uint64_t>(1) << 32) / d + 1;
+    }
+};
+
+constexpr BlendDivisionTables kBlendDivision;
+
+} // namespace
+
 FORCEINLINE uint32_t argb2argb_blend_core(uint32_t src_col, uint32_t dst_col, uint32_t src_alpha)
 {
     uint32_t dst_g, dst_alpha;
@@ -109,7 +136,7 @@ FORCEINLINE uint32_t argb2argb_blend_core(uint32_t src_col, uint32_t dst_col, ui
     // src_alpha is now the final alpha factor made for being multiplied by,
     // instead of divided by: this makes it possible to use it in faster
     // calculation below
-    src_alpha = /* 256 * 256 == */ 0x10000 / dst_alpha;
+    src_alpha = /* 256 * 256 / dst_alpha == */ kBlendDivision.Quotient64k[dst_alpha];
 
     // setting up final color hues
     dst_g = (dst_g * src_alpha / 256) & 0x00FF00;
@@ -172,14 +199,17 @@ uint32_t blender_src_copyalpha(uint32_t x, uint32_t y, uint32_t /*n*/)
 
 uint32_t _blender_mask_alpha32(uint32_t blender_result, uint32_t x, uint32_t y, uint32_t n)
 {
-    // TODO: there may be ways to optimize following, reducing amount of division ops
     const uint32_t src_alpha = geta32(x);
     const uint32_t dst_alpha = geta32(y);
     const uint32_t inv_src_a = 255 - src_alpha;
     const uint32_t fin_a = 255 - (255 - src_alpha) * (255 - dst_alpha) / 255;
-    const uint32_t r = getr24(blender_result) * src_alpha / fin_a + inv_src_a * getr24(y) / fin_a;
-    const uint32_t g = getg24(blender_result) * src_alpha / fin_a + inv_src_a * getg24(y) / fin_a;
-    const uint32_t b = getb24(blender_result) * src_alpha / fin_a + inv_src_a * getb24(y) / fin_a;
+    // Each color is (result * src_alpha) / fin_a + (inv_src_a * destination) / fin_a; both products
+    // are at most 255 * 255. A fin_a of 0 (both alphas 0) gives transparent black.
+    const uint64_t by_fin_a = kBlendDivision.Reciprocal[fin_a];
+    const auto divide = [by_fin_a](uint32_t product) { return static_cast<uint32_t>((product * by_fin_a) >> 32); };
+    const uint32_t r = divide(getr24(blender_result) * src_alpha) + divide(inv_src_a * getr24(y));
+    const uint32_t g = divide(getg24(blender_result) * src_alpha) + divide(inv_src_a * getg24(y));
+    const uint32_t b = divide(getb24(blender_result) * src_alpha) + divide(inv_src_a * getb24(y));
 
     return makeacol32(r, g, b, fin_a);
 }

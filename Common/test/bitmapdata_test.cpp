@@ -11,11 +11,15 @@
 // https://opensource.org/license/artistic-2-0/
 //
 //=============================================================================
+#include <algorithm>
 #include <cstring>
 #include <memory>
+#include <random>
 
 #include "gfx/bitmap.h"
 #include "gfx/bitmapdata.h"
+#include "gfx/blender.h"
+#include "gfx/gfx_def.h"
 #include "gtest/gtest.h"
 
 using namespace AGS::Common;
@@ -189,4 +193,126 @@ TEST(BitmapHelper, SetArgbPixelFormatsPutsRedInTheHighBits)
     // Other tests of this program read the library's default formats
     set_rgb_shifts(shifts[0], shifts[1], shifts[2], shifts[3], shifts[4], shifts[5], shifts[6], shifts[7], shifts[8],
                    shifts[9], shifts[10], shifts[11], shifts[12]);
+}
+
+//-----------------------------------------------------------------------------
+// The blenders of the software renderer's blend modes, against their definitions.
+// The definitions below divide; the blenders may compute the quotients another way
+// and must give the same pixels.
+//-----------------------------------------------------------------------------
+
+// kBlend_Add: the destination plus the source scaled by n, then mixed by the source's alpha into a
+// pixel that has both alphas combined
+static uint32_t BlendAddByDefinition(uint32_t x, uint32_t y, uint32_t n)
+{
+    const int add_r = std::min<int>(getr24(y) + getr24(x) * n / 256, 255);
+    const int add_g = std::min<int>(getg24(y) + getg24(x) * n / 256, 255);
+    const int add_b = std::min<int>(getb24(y) + getb24(x) * n / 256, 255);
+    const uint32_t added = makecol24(add_r, add_g, add_b);
+    const uint32_t src_alpha = geta32(x);
+    const uint32_t dst_alpha = geta32(y);
+    const uint32_t inv_src_a = 255 - src_alpha;
+    const uint32_t fin_a = 255 - (255 - src_alpha) * (255 - dst_alpha) / 255;
+    const uint32_t r = getr24(added) * src_alpha / fin_a + inv_src_a * getr24(y) / fin_a;
+    const uint32_t g = getg24(added) * src_alpha / fin_a + inv_src_a * getg24(y) / fin_a;
+    const uint32_t b = getb24(added) * src_alpha / fin_a + inv_src_a * getb24(y) / fin_a;
+    return makeacol32(r, g, b, fin_a);
+}
+
+// kBlend_Normal: the source over the destination by the source's alpha (scaled by n when n is not 0),
+// the destination's color weighted by its own alpha, and both alphas combined
+static uint32_t BlendAlphaByDefinition(uint32_t src_col, uint32_t dst_col, uint32_t src_alpha)
+{
+    if (src_alpha > 0)
+        src_alpha = geta32(src_col) * ((src_alpha & 0xFF) + 1) / 256;
+    else
+        src_alpha = geta32(src_col);
+    if (src_alpha == 0)
+        return dst_col;
+    src_alpha++;
+    uint32_t dst_alpha = geta32(dst_col);
+    if (dst_alpha)
+        dst_alpha++;
+    uint32_t dst_g = (dst_col & 0x00FF00) * dst_alpha / 256;
+    dst_col = (dst_col & 0xFF00FF) * dst_alpha / 256;
+    dst_g = (((src_col & 0x00FF00) - (dst_g & 0x00FF00)) * src_alpha / 256 + dst_g) & 0x00FF00;
+    dst_col = (((src_col & 0xFF00FF) - (dst_col & 0xFF00FF)) * src_alpha / 256 + dst_col) & 0xFF00FF;
+    dst_alpha = 256 - (256 - src_alpha) * (256 - dst_alpha) / 256;
+    src_alpha = 0x10000 / dst_alpha;
+    dst_g = (dst_g * src_alpha / 256) & 0x00FF00;
+    dst_col = (dst_col * src_alpha / 256) & 0xFF00FF;
+    return dst_col | dst_g | (--dst_alpha << 24);
+}
+
+// Every pair of a source and a destination alpha, and with each every value of a color channel: with
+// an n of 0 the mix divides (channel * source alpha) and (channel * (255 - source alpha)) by the
+// combined alpha, which is every quotient the masked blend modes compute. The pair (0, 0) has a combined
+// alpha of 0 and is left out.
+TEST(Blender, AddDrawsWhatItsDefinitionGives)
+{
+    Bitmap src(256, 1, 32);
+    Bitmap dst(256, 1, 32);
+    size_t wrong = 0, compared = 0;
+    for (const uint32_t n : {0u, 255u})
+    {
+        // the whole range for the mix; every seventh pair of alphas for the sum
+        const uint32_t step = (n == 0) ? 1 : 7;
+        for (uint32_t sa = 0; sa < 256; sa += step)
+        {
+            for (uint32_t da = (sa == 0) ? 1 : 0; da < 256; da += step)
+            {
+                uint32_t expected[256];
+                uint32_t *src_line = reinterpret_cast<uint32_t *>(src.GetScanLineForWriting(0));
+                uint32_t *dst_line = reinterpret_cast<uint32_t *>(dst.GetScanLineForWriting(0));
+                for (uint32_t c = 0; c < 256; ++c)
+                {
+                    // a gray is never the mask color, which the blit skips
+                    src_line[c] = makeacol32(c, c, c, sa);
+                    dst_line[c] = makeacol32(c, 255 - c, c ^ 0xAA, da);
+                    expected[c] = BlendAddByDefinition(src_line[c], dst_line[c], n);
+                }
+                ASSERT_TRUE(SetBlender(kBlend_Add, n));
+                dst.TransBlendBlt(&src, 0, 0);
+                for (uint32_t c = 0; c < 256; ++c)
+                    wrong += dst_line[c] != expected[c];
+                compared += 256;
+            }
+        }
+    }
+    EXPECT_EQ(wrong, 0u) << "of " << compared;
+}
+
+// The definition divides by the combined alpha, which is 0 here
+TEST(Blender, AddOfTwoPixelsWithoutAlphaIsTransparentBlack)
+{
+    Bitmap src(1, 1, 32);
+    Bitmap dst(1, 1, 32);
+    src.PutPixel(0, 0, makeacol32(10, 20, 30, 0));
+    dst.PutPixel(0, 0, makeacol32(40, 50, 60, 0));
+    ASSERT_TRUE(SetBlender(kBlend_Add, 255));
+    dst.TransBlendBlt(&src, 0, 0);
+    EXPECT_EQ(static_cast<uint32_t>(dst.GetPixel(0, 0)), static_cast<uint32_t>(makeacol32(0, 0, 0, 0)));
+}
+
+TEST(Blender, AlphaGivesWhatItsDefinitionGives)
+{
+    std::mt19937 rng(5505);
+    size_t wrong = 0, compared = 0;
+    for (const uint32_t n : {0u, 1u, 2u, 64u, 127u, 128u, 200u, 254u, 255u})
+    {
+        for (uint32_t sa = 0; sa < 256; ++sa)
+        {
+            for (uint32_t da = 0; da < 256; ++da)
+            {
+                for (int i = 0; i < 6; ++i)
+                {
+                    const uint32_t x = (rng() & 0x00FFFFFFu) | (sa << 24);
+                    const uint32_t y = (rng() & 0x00FFFFFFu) | (da << 24);
+                    wrong += _argb2argb_blender(x, y, n) != BlendAlphaByDefinition(x, y, n);
+                    ++compared;
+                }
+            }
+        }
+    }
+    EXPECT_EQ(wrong, 0u) << "of " << compared;
 }
