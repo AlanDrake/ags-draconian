@@ -152,7 +152,7 @@ void RoomObject::UpdateCyclingView(Game &game, int ref_id)
     if (!is_animating())
         return;
 
-    AnimWait = static_cast<int16_t>(Anim.Delay + vfptr->Delay); // 16 bits: the legacy save format
+    AnimWait = Anim.Delay + vfptr->Delay;
     CheckViewFrame();
 }
 

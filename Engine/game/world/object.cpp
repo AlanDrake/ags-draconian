@@ -13,6 +13,8 @@
 //=============================================================================
 #include "game/world/object.h"
 
+#include <algorithm>
+
 #include "debug/debug_log.h"
 #include "game/dynobj/cc_object.h"
 #include "game/dynobj/script_motion_path.h"
@@ -474,7 +476,7 @@ void Object_SetAudioSpeed(ScriptObject *obj, int new_value)
     {
         return;
     }
-    Room::Current().Objects[obj->id].AudioSpeed = new_value;
+    Room::Current().Objects[obj->id].AudioSpeed = std::max(0, new_value);
 }
 
 int Object_GetAudioVolume(ScriptObject *obj)
@@ -576,8 +578,7 @@ void AnimateObjectImpl(int obj_id, int loop, int spdd, int rept, int direction, 
     room_obj.Loop = (uint16_t)loop;
     room_obj.Frame =
         (uint16_t)SetFirstAnimFrame(room_obj.View, loop, sframe, static_cast<AnimFlowDirection>(direction));
-    // 16 bits: the legacy save format
-    room_obj.AnimWait = static_cast<int16_t>(spdd + game.Views[room_obj.View].Loops[loop].Frames[room_obj.Frame].Delay);
+    room_obj.AnimWait = spdd + game.Views[room_obj.View].Loops[loop].Frames[room_obj.Frame].Delay;
     int pic = game.Views[room_obj.View].Loops[loop].Frames[room_obj.Frame].Sprite;
     room_obj.Sprite = Math::InRangeOrDef<uint16_t>(pic, 0);
     if (pic > UINT16_MAX)
@@ -832,7 +833,7 @@ void Object_SetLightLevel(ScriptObject *obj, int light_level)
     }
 
     int obj_id = obj->id;
-    room.Objects[obj_id].TintLight = light_level;
+    room.Objects[obj_id].TintLight = Math::Clamp(light_level, -255, 255);
     room.Objects[obj_id].Flags &= ~OBJF_HASTINT;
     room.Objects[obj_id].Flags |= OBJF_HASLIGHT;
 }

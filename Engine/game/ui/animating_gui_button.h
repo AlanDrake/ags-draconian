@@ -41,7 +41,7 @@ struct AnimatingGUIButton
     uint16_t Loop = 0;
     uint16_t Frame = 0;
     ViewAnimateParams Anim;
-    short Wait = 0; // game loops left before the next frame
+    int Wait = 0; // game loops left before the next frame
 
     // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
     static AGS::Common::FieldTable<AnimatingGUIButton> Fields();

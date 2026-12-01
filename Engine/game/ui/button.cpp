@@ -215,7 +215,7 @@ int Button_GetGraphicFlip(GUIButton *btn)
 
 void Button_SetGraphicFlip(GUIButton *btn, int flip)
 {
-    btn->SetImageFlip((GraphicFlip)flip);
+    btn->SetImageFlip(ValidateFlip("Button.GraphicFlip", flip));
 }
 
 bool Button_GetIsHighlighted(GUIButton *btn)

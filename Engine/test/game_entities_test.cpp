@@ -7275,8 +7275,7 @@ TEST_F(GameEntities, CharacterLightLevelTakesTheLightFlagAndKeepsTheTintValues)
     EXPECT_EQ(0, Character_GetTintLuminance(&ch));
 }
 
-// D15: Character.SetLightLevel clamps to -255..255, as the overlay and the region do; the object stores the value in
-// 16 bits unclamped
+// D15: Character.SetLightLevel clamps to -255..255, as the object, the overlay and the region do
 TEST_F(GameEntities, CharacterLightLevelIsClamped)
 {
     Character &ch = Game::Current().Characters[0];
@@ -7326,7 +7325,7 @@ TEST_F(GameEntities, CharacterScalingNeedsManualScalingAndIsClamped)
     }
 }
 
-// D7: Character.AudioSpeed below 0 becomes 0; the object's keeps it
+// D7: Character.AudioSpeed below 0 becomes 0, as the object's does
 TEST_F(GameEntities, CharacterAudioSpeedBelowZeroIsZero)
 {
     Character &ch = Game::Current().Characters[0];
@@ -7336,16 +7335,13 @@ TEST_F(GameEntities, CharacterAudioSpeedBelowZeroIsZero)
     EXPECT_EQ(1500, ch.AudioSpeed);
 }
 
-// D19: Button.GraphicFlip takes any number and keeps its two low bits (GetFlagsFromFlip): 7 reads back as both,
-// 4 as none, -1 as both; Overlay.Flip warns and takes none for a value outside the enum
-TEST_F(GameEntities, ButtonGraphicFlipKeepsTheLowBitsOfAnyValue)
+// D19: Button.GraphicFlip warns and takes none for a value outside the enum, as Overlay.Flip does
+TEST_F(GameEntities, ButtonGraphicFlipOutsideTheEnumIsNone)
 {
     GUIButton &btn = Game::Current().GuiButtons[0];
-    const std::pair<int, int> cases[] = {{kFlip_Vertical, kFlip_Vertical},
-                                         {7, kFlip_Both},
-                                         {4, kFlip_None},
-                                         {-1, kFlip_Both},
-                                         {kFlip_Horizontal, kFlip_Horizontal}};
+    const std::pair<int, int> cases[] = {
+        {kFlip_Vertical, kFlip_Vertical},     {7, kFlip_None}, {kFlip_Both, kFlip_Both}, {4, kFlip_None},
+        {kFlip_Horizontal, kFlip_Horizontal}, {-1, kFlip_None}};
     for (const auto &c : cases)
     {
         Button_SetGraphicFlip(&btn, c.first);
@@ -7502,8 +7498,8 @@ protected:
     std::unique_ptr<RecordingScripts> _scripts;
 };
 
-// The start of a character's animation: the first frame, its wait (the delay plus the frame's, an int: D9, the object
-// and the button keep 16 bits), and the frame's event
+// The start of a character's animation: the first frame, its wait (the delay plus the frame's, an int: D9, as every
+// type's), and the frame's event
 TEST_F(GameAnimations, CharacterAnimationStartsOnItsFirstFrame)
 {
     ASSERT_TRUE(_scripts->IsReady());
@@ -7606,7 +7602,7 @@ TEST_F(GameAnimations, CharacterDisabledDoesNotAnimate)
     EXPECT_TRUE(Calls().empty());
 }
 
-// The start of a button's animation: the first frame and its wait (the delay plus the frame's, a short: D9), the
+// The start of a button's animation: the first frame and its wait (the delay plus the frame's, an int: D9), the
 // frame's event, and the frame's sprite as the normal image with the mouse-over and pushed images 0 (D10)
 TEST_F(GameAnimations, ButtonAnimationStartsOnItsFirstFrame)
 {
@@ -7630,7 +7626,20 @@ TEST_F(GameAnimations, ButtonAnimationStartsOnItsFirstFrame)
     // an animation of a button that animates replaces it
     AnimateButton(0, 40000, kAnimFlow_Once);
     ASSERT_EQ(1u, game.ButtonAnimations.size());
-    EXPECT_EQ(40000 + kAnimFrameDelay0 - 65536, game.ButtonAnimations[0].Wait);
+    EXPECT_EQ(40000 + kAnimFrameDelay0, game.ButtonAnimations[0].Wait);
+}
+
+// D9: a button's animation wait is an int at every frame too
+TEST_F(GameAnimations, ButtonAnimationWaitHoldsAnInt)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    Game &game = Game::Current();
+    AnimateButton(0, 40000, kAnimFlow_Once);
+    ASSERT_EQ(1u, game.ButtonAnimations.size());
+    game.ButtonAnimations[0].Wait = 0;
+    TickButtons(1);
+    EXPECT_EQ(1, game.ButtonAnimations[0].Frame);
+    EXPECT_EQ(40000 + kAnimFrameDelay1, game.ButtonAnimations[0].Wait);
 }
 
 // A game loop of a button's animation counts the wait down; at 0 the next loop steps to the next frame, sets the next

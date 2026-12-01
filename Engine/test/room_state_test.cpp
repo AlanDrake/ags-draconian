@@ -1307,9 +1307,9 @@ protected:
     int _wasNumViews = 0;
 };
 
-// An object's animation wait stays within 16 bits, as the legacy save format holds it: a delay above INT16_MAX wraps
-// when the animation starts and at every frame, and the save keeps the wrapped value
-TEST_F(LoadedRoomWithView, ObjectAnimWaitWrapsAt16Bits)
+// D9: an object's animation wait is an int, as every type's: a delay above INT16_MAX is kept when the animation starts
+// and at every frame, and the save keeps it
+TEST_F(LoadedRoomWithView, ObjectAnimWaitHoldsAnInt)
 {
     BindRoomState(_room);
     RoomObject &obj = _state.Objects[0];
@@ -1318,15 +1318,19 @@ TEST_F(LoadedRoomWithView, ObjectAnimWaitWrapsAt16Bits)
     obj0.id = 0;
     Object_Animate(&obj0, 0, 40000, kAnimFlow_Repeat, 0 /* not blocking */, kAnimDirForward, 0, 100);
     EXPECT_EQ(0, obj.Frame);
-    EXPECT_EQ(40000 + 3 - 65536, obj.AnimWait);
-    // a wait below 1 shows the next frame at the next update, which takes the next wait in 16 bits too
+    EXPECT_EQ(40000 + 3, obj.AnimWait);
+    // the wait counts down one per game loop; at 0 the next update shows the next frame and takes its wait
+    obj.UpdateCyclingView(Game::Current(), 0);
+    EXPECT_EQ(0, obj.Frame);
+    EXPECT_EQ(40000 + 2, obj.AnimWait);
+    obj.AnimWait = 0;
     obj.UpdateCyclingView(Game::Current(), 0);
     EXPECT_EQ(1, obj.Frame);
-    EXPECT_EQ(40000 + 5 - 65536, obj.AnimWait);
+    EXPECT_EQ(40000 + 5, obj.AnimWait);
 
     RoomState restored;
     ASSERT_TRUE(ReadState(WriteState(_state), restored));
-    EXPECT_EQ(40000 + 5 - 65536, restored.Objects[0].AnimWait);
+    EXPECT_EQ(40000 + 5, restored.Objects[0].AnimWait);
 }
 
 // Fixture: LoadedRoomWithView whose two frames have offsets of their own (kFrame0Offset, kFrame1Offset) and show sprite
@@ -1950,15 +1954,14 @@ TEST_F(LoadedRoom, ObjectLightLevelTakesTheLightFlagAndKeepsTheTintValues)
     EXPECT_EQ(0, Object_GetTintLuminance(&obj));
 }
 
-// D15: Object.SetLightLevel stores any value unclamped in the 16 bits of TintLight: 300 reads back 300, 70000 reads
-// back 4464 (70000 - 65536). The character, the overlay and the region clamp to -255..255.
-TEST_F(LoadedRoom, ObjectLightLevelIsNotClamped)
+// D15: Object.SetLightLevel clamps to -255..255, as the character's, the overlay's and the region's do
+TEST_F(LoadedRoom, ObjectLightLevelIsClamped)
 {
     BindRoomState(_room);
     ScriptObject obj;
     obj.id = 0;
-    const std::pair<int, int> cases[] = {{-256, -256}, {-255, -255}, {255, 255},
-                                         {256, 256},   {300, 300},   {70000, 70000 - 65536}};
+    const std::pair<int, int> cases[] = {{-70000, -255}, {-256, -255}, {-255, -255}, {255, 255},
+                                         {256, 255},     {300, 255},   {70000, 255}};
     for (const auto &c : cases)
     {
         Object_SetLightLevel(&obj, c.first);
@@ -2014,17 +2017,21 @@ TEST_F(LoadedRoom, ObjectScalingNeedsManualScalingAndIsClamped)
     }
 }
 
-// D7: Object.AudioSpeed keeps a value below 0; the character's becomes 0
-TEST_F(LoadedRoom, ObjectAudioSpeedBelowZeroIsKept)
+// D7: Object.AudioSpeed below 0 becomes 0, as the character's does
+TEST_F(LoadedRoom, ObjectAudioSpeedBelowZeroIsZero)
 {
     BindRoomState(_room);
     ScriptObject obj;
     obj.id = 0;
     Object_SetAudioSpeed(&obj, -5);
-    EXPECT_EQ(-5, Object_GetAudioSpeed(&obj));
+    EXPECT_EQ(0, Object_GetAudioSpeed(&obj));
+    Object_SetAudioSpeed(&obj, 0);
+    EXPECT_EQ(0, Object_GetAudioSpeed(&obj));
+    Object_SetAudioSpeed(&obj, 1500);
+    EXPECT_EQ(1500, Object_GetAudioSpeed(&obj));
 }
 
-// D15: Region.LightLevel clamps to -255..255, as the character's and the overlay's do; the object's does not
+// D15: Region.LightLevel clamps to -255..255, as the character's, the object's and the overlay's do
 TEST_F(LoadedRoom, RegionLightLevelIsClamped)
 {
     BindRoomState(_room);
@@ -2251,8 +2258,8 @@ protected:
     std::unique_ptr<RecordingScripts> _scripts;
 };
 
-// The start of an object's animation: the first frame, its wait (the delay plus the frame's, 16 bits: D9, pinned by
-// LoadedRoomWithView.ObjectAnimWaitWrapsAt16Bits), its sprite as the object's Graphic (D10), and the frame's event
+// The start of an object's animation: the first frame, its wait (the delay plus the frame's, an int: D9, pinned by
+// LoadedRoomWithView.ObjectAnimWaitHoldsAnInt), its sprite as the object's Graphic (D10), and the frame's event
 TEST_F(ObjectAnimation, StartsOnItsFirstFrame)
 {
     ASSERT_TRUE(_scripts->IsReady());

@@ -62,9 +62,7 @@ struct ViewAnimState
 {
     uint16_t Loop = 0;
     uint16_t Frame = 0;
-    // Game loops left before the next frame of an animation. A room object's stays within 16 bits, as the legacy
-    // save format holds it (PLAN.md 5.12): the code that sets it narrows the value.
-    int AnimWait = 0;
+    int AnimWait = 0; // game loops left before the next frame of an animation
     ViewAnimateParams Anim;
 
     // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted

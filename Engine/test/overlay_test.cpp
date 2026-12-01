@@ -452,7 +452,7 @@ TEST_F(OverlayLayout, OverlayLightLevelZeroesTheTintValues)
     remove_all_overlays();
 }
 
-// D15: Overlay.SetLightLevel clamps to -255..255, as the character and the region do; the object does not
+// D15: Overlay.SetLightLevel clamps to -255..255, as the character, the object and the region do
 TEST_F(OverlayLayout, OverlayLightLevelIsClamped)
 {
     ScriptOverlay script_over(AddScriptOverlay());
@@ -500,8 +500,7 @@ TEST_F(OverlayLayout, OverlayScaleTakesAnyFactor)
     remove_all_overlays();
 }
 
-// D19: Overlay.Flip warns and takes none for a value outside the enum; Button.GraphicFlip keeps the low bits of any
-// value
+// D19: Overlay.Flip warns and takes none for a value outside the enum, as Button.GraphicFlip does
 TEST_F(OverlayLayout, OverlayFlipOutsideTheEnumIsNone)
 {
     ScriptOverlay script_over(AddScriptOverlay());
