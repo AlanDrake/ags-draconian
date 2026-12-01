@@ -144,7 +144,7 @@ void ExpectSameObject(const RoomObject &expected, const RoomObject &actual, bool
     EXPECT_EQ(expected.TintBlue, actual.TintBlue);
     EXPECT_EQ(expected.TintLevel, actual.TintLevel);
     EXPECT_EQ(expected.TintLight, actual.TintLight);
-    EXPECT_EQ(expected.Zoom, actual.Zoom);
+    EXPECT_EQ(expected.Scale, actual.Scale);
     EXPECT_EQ(expected.Pivot, actual.Pivot);
     EXPECT_EQ(expected.PivotOffset, actual.PivotOffset);
     EXPECT_EQ(expected.SpriteWidth, actual.SpriteWidth);
@@ -179,7 +179,7 @@ void SetSavedFields(RoomObject &obj, int seed)
     obj.TintBlue = static_cast<int16_t>(13 + seed);
     obj.TintLevel = static_cast<int16_t>(14 + seed);
     obj.TintLight = static_cast<int16_t>(15 + seed);
-    obj.Zoom = static_cast<int16_t>(80 + seed);
+    obj.Scale = static_cast<int16_t>(80 + seed);
     obj.Width = static_cast<int16_t>(33 + seed);
     obj.Height = static_cast<int16_t>(44 + seed);
     obj.SpriteWidth = obj.Width;
@@ -576,7 +576,7 @@ TEST_F(LoadedRoom, FirstVisitTakesTheDefinition)
         EXPECT_EQ(RoomObject::NoView, obj.View);
         EXPECT_FALSE(obj.IsMoving());
         EXPECT_FALSE(obj.is_animating());
-        EXPECT_EQ(100, obj.Zoom);
+        EXPECT_EQ(100, obj.Scale);
         EXPECT_TRUE(obj.PropertyOverrides.empty());
     }
     for (int i = 0; i < MAX_ROOM_HOTSPOTS; ++i)
@@ -2023,7 +2023,7 @@ TEST_F(LoadedRoom, ObjectScalingNeedsManualScalingAndIsClamped)
     Object_SetManualScaling(&obj, false);
     EXPECT_FALSE(Object_GetManualScaling(&obj));
     EXPECT_NE(0, room_obj.Flags & OBJF_USEROOMSCALING);
-    room_obj.Zoom = 100;
+    room_obj.Scale = 100;
     Object_SetScaling(&obj, 50);
     EXPECT_EQ(100, Object_GetScaling(&obj));
     Object_SetManualScaling(&obj, true);

@@ -1103,7 +1103,7 @@ int Object_GetScaling(ScriptObject *obj)
     {
         return 0;
     }
-    return Room::Current().Objects[obj->id].Zoom;
+    return Room::Current().Objects[obj->id].Scale;
 }
 
 void Object_SetScaling(ScriptObject *obj, int zoomlevel)
@@ -1118,11 +1118,11 @@ void Object_SetScaling(ScriptObject *obj, int zoomlevel)
         debug_script_warn("Object.Scaling: cannot set property unless ManualScaling is enabled");
         return;
     }
-    int zoom_fixed = Math::Clamp(zoomlevel, 1, (int)(INT16_MAX)); // RoomObject::Zoom is int16
+    int zoom_fixed = Math::Clamp(zoomlevel, 1, (int)(INT16_MAX)); // RoomObject::Scale is int16
     if (zoomlevel != zoom_fixed)
         debug_script_warn("Object.Scaling: scaling level must be between 1 and %d%%, asked for: %d", (int)(INT16_MAX),
                           zoomlevel);
-    room.Objects[obj->id].Zoom = zoom_fixed;
+    room.Objects[obj->id].Scale = zoom_fixed;
 }
 
 void Object_SetSolid(ScriptObject *obj, int solid)
@@ -1581,10 +1581,10 @@ void update_object_scale(Game &game, Room &room, int obj_id)
 
     int zoom, scale_width, scale_height;
     update_object_scale(game, room, zoom, scale_width, scale_height, room_obj.X, room_obj.Y, room_obj.Sprite,
-                        room_obj.Zoom, (room_obj.Flags & OBJF_USEROOMSCALING) != 0);
+                        room_obj.Scale, (room_obj.Flags & OBJF_USEROOMSCALING) != 0);
 
     // Save calculated properties and recalc GS
-    room_obj.Zoom = zoom;
+    room_obj.Scale = zoom;
     room_obj.SpriteWidth = game.SpriteInfos[room_obj.Sprite].Width;
     room_obj.SpriteHeight = game.SpriteInfos[room_obj.Sprite].Height;
     // The offset of the view frame that the object shows, animating or not, as a character's; none for a plain sprite
@@ -1831,7 +1831,7 @@ constexpr FieldRow<GraphicState> kGraphicStateFields[] = {
     Field<&GraphicState::TintBlue>("TintBlue"),
     Field<&GraphicState::TintLevel>("TintLevel"),
     Field<&GraphicState::TintLight>("TintLight"),
-    Field<&GraphicState::Zoom>("Zoom"),
+    Field<&GraphicState::Scale>("Zoom"),
     Field<&GraphicState::Rotation>("Rotation"),
     Field<&GraphicState::Pivot>("Pivot"),
     Field<&GraphicState::PivotOffset>("PivotOffset"),

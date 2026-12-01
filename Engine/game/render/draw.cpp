@@ -2286,7 +2286,7 @@ bool construct_object_gfx(Game &game, Room &room, EngineServices &services, int 
     const int sprite_id = services.Sprites.DoesSpriteExist(obj.Sprite) ? obj.Sprite : 0;
 
     ObjectCache objsrc(sprite_id, obj.TintRed, obj.TintGreen, obj.TintBlue, obj.TintLevel, obj.TintLight, 0 /* skip */,
-                       obj.Zoom, obj.Rotation, kFlip_None /* skip */, obj.X, obj.Y);
+                       obj.Scale, obj.Rotation, kFlip_None /* skip */, obj.X, obj.Y);
     objsrc.pivotx = obj.Pivot.X + (static_cast<float>(obj.PivotOffset.X) / obj.Width);
     objsrc.pivoty = obj.Pivot.Y + (static_cast<float>(obj.PivotOffset.Y) / obj.Height);
 
@@ -2334,8 +2334,8 @@ void prepare_objects_for_drawing()
         // also see fixme comment to GraphicSpace struct.
         // FIXME: can't we just use anything saved (e.g. when updating GraphicSpace) here?
         // why do we have to recalculate these offsets in multiple places?!!
-        const int objx = obj.X + (obj.FrameOffsetX + obj.GraphicOffset.X) * obj.Zoom / 100;
-        const int objy = obj.Y + (obj.FrameOffsetY + obj.GraphicOffset.Y) * obj.Zoom / 100;
+        const int objx = obj.X + (obj.FrameOffsetX + obj.GraphicOffset.X) * obj.Scale / 100;
+        const int objy = obj.Y + (obj.FrameOffsetY + obj.GraphicOffset.Y) * obj.Scale / 100;
         add_to_sprite_list(actsp.Ddb, objx, objy, aabb, usebasel, actsp.DrawIndex);
     }
 }
@@ -2397,7 +2397,7 @@ bool construct_char_gfx(Game &game, Room &room, EngineServices &services, int ch
     const ViewFrame *vf = &game.Views[ch.View].Loops[ch.Loop].Frames[ch.Frame];
     const int pic = services.Sprites.DoesSpriteExist(vf->Sprite) ? vf->Sprite : 0;
 
-    ObjectCache chsrc(pic, ch.TintRed, ch.TintGreen, ch.TintBlue, ch.TintLevel, ch.TintLight, 0 /* skip */, ch.Zoom,
+    ObjectCache chsrc(pic, ch.TintRed, ch.TintGreen, ch.TintBlue, ch.TintLevel, ch.TintLight, 0 /* skip */, ch.Scale,
                       ch.Rotation, kFlip_None /* skip */, ch.X, ch.Y);
     chsrc.pivotx = ch.Pivot.X + (static_cast<float>(ch.PivotOffset.X) / ch.Width);
     chsrc.pivoty = ch.Pivot.Y + (static_cast<float>(ch.PivotOffset.Y) / ch.Height);
@@ -2451,8 +2451,8 @@ void prepare_characters_for_drawing()
         // also see fixme comment to GraphicSpace struct.
         // FIXME: can't we just use anything saved (e.g. when updating GraphicSpace) here?
         // why do we have to recalculate these offsets in multiple places?!!
-        const int charx = ch.X + (ch.FrameOffsetX + ch.EffectiveOffset.X) * ch.OffsetZoom / 100;
-        const int chary = ch.Y + (-ch.Z + ch.FrameOffsetY + ch.EffectiveOffset.Y) * ch.OffsetZoom / 100;
+        const int charx = ch.X + (ch.FrameOffsetX + ch.EffectiveOffset.X) * ch.OffsetScale / 100;
+        const int chary = ch.Y + (-ch.Z + ch.FrameOffsetY + ch.EffectiveOffset.Y) * ch.OffsetScale / 100;
         add_to_sprite_list(actsp.Ddb, charx, chary, aabb, usebasel, actsp.DrawIndex);
     }
 }

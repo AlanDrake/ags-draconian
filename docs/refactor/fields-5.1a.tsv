@@ -70,8 +70,8 @@ CharacterExtras	frame_xoff	CharacterState	FrameOffsetX
 CharacterExtras	frame_yoff	CharacterState	FrameOffsetY
 CharacterExtras	width	GraphicState	Width
 CharacterExtras	height	GraphicState	Height
-CharacterExtras	zoom	GraphicState	Zoom
-CharacterExtras	zoom_offs	CharacterState	OffsetZoom
+CharacterExtras	zoom	GraphicState	Scale
+CharacterExtras	zoom_offs	CharacterState	OffsetScale
 CharacterExtras	xwas	CharacterState	FullStepX
 CharacterExtras	ywas	CharacterState	FullStepY
 CharacterExtras	tint_r	GraphicState	TintRed
@@ -113,7 +113,7 @@ RoomObject	tint_g	GraphicState	TintGreen
 RoomObject	tint_b	GraphicState	TintBlue
 RoomObject	tint_level	GraphicState	TintLevel
 RoomObject	tint_light	GraphicState	TintLight
-RoomObject	zoom	GraphicState	Zoom
+RoomObject	zoom	GraphicState	Scale
 RoomObject	pivot	GraphicState	Pivot
 RoomObject	pivot_offset	GraphicState	PivotOffset
 RoomObject	spr_width	GraphicState	SpriteWidth

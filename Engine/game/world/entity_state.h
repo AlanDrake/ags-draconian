@@ -42,7 +42,7 @@ struct GraphicState
     int16_t TintBlue = 0;
     int16_t TintLevel = 0;             // script: TintSaturation
     int16_t TintLight = 0;             // script: TintLuminance, and LightLevel when the entity has a light
-    int16_t Zoom = 100;                // zoom level, either manual or from the current area; script: Scaling
+    int16_t Scale = 100;               // zoom level, either manual or from the current area; script: Scaling
     float Rotation = 0.f;              // script: GraphicRotation
     Pointf Pivot = Pointf(0.5f, 0.5f); // relative rotation pivot; default: center
     Point PivotOffset;                 // relative rotation pivot offset (in pixels)

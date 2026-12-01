@@ -87,7 +87,7 @@ const char *text_lips_text = nullptr;
 
 void Character::UpdateGraphicSpace()
 {
-    // TODO: OffsetZoom is not applied to EffectiveOffset here, while draw.cpp scales the offsets by it on its own.
+    // TODO: OffsetScale is not applied to EffectiveOffset here, while draw.cpp scales the offsets by it on its own.
     // To apply it here, either:
     // * AABB should *divide* graphical offset by zoom, which may only work if AABB is made
     // of floats (otherwise value precision will be lost in integer division).
@@ -132,12 +132,12 @@ void Character::ResetAnimating()
 
 int Character::GetEffectiveY() const
 {
-    return Y - (Z * OffsetZoom) / 100;
+    return Y - (Z * OffsetScale) / 100;
 }
 
 int Character::GetFrameSoundVolume() const
 {
-    return ::CalcFrameSoundVolume(AnimationVolume, Anim.AudioVolume, (Flags & CHF_SCALEVOLUME) ? Zoom : 100);
+    return ::CalcFrameSoundVolume(AnimationVolume, Anim.AudioVolume, (Flags & CHF_SCALEVOLUME) ? Scale : 100);
 }
 
 void Character::SetLockedView(int new_view, int new_loop, int new_frame, const Pointf &anchor, const Point &off)
@@ -230,7 +230,7 @@ constexpr FieldRow<CharacterState> kCharacterStateFields[] = {
     Field<&CharacterState::RuntimeFlags>("RuntimeFlags"),
     Field<&CharacterState::Turns>("Turns"),
     Field<&CharacterState::PropertyOverrides>("PropertyOverrides"),
-    Field<&CharacterState::OffsetZoom>("OffsetZoom", FieldRole::Derived),
+    Field<&CharacterState::OffsetScale>("OffsetZoom", FieldRole::Derived),
     // computed by UpdateGraphicSpace; a GraphicSpace has no value operations yet, so an opaque row
     OpaqueField<&CharacterState::Space>("Space"),
 };
@@ -252,7 +252,7 @@ void Character::UpdateEffectiveValues()
 void Character::UpdateDerivedValues(const Game &game)
 {
     UpdateEffectiveValues();
-    OffsetZoom = (game.Options[OPT_SCALECHAROFFSETS] != 0) ? Zoom : 100;
+    OffsetScale = (game.Options[OPT_SCALECHAROFFSETS] != 0) ? Scale : 100;
     // The frame's sprite number is not checked when a save is read ("Views"): one that the game does not have takes
     // sprite 0, as the scaling does (update_object_scale)
     const ViewFrame *frame = nullptr;
@@ -1907,12 +1907,12 @@ void Character_SetScaling(Character *ch, int zoomlevel)
         debug_script_warn("Character.Scaling: cannot set property unless ManualScaling is enabled");
         return;
     }
-    int zoom_fixed = Math::Clamp(zoomlevel, 1, (int)(INT16_MAX)); // Character::Zoom is int16
+    int zoom_fixed = Math::Clamp(zoomlevel, 1, (int)(INT16_MAX)); // Character::Scale is int16
     if (zoomlevel != zoom_fixed)
         debug_script_warn("Character.Scaling: scaling level must be between 1 and %d%%, asked for: %d",
                           (int)(INT16_MAX), zoomlevel);
 
-    ch->Zoom = zoom_fixed;
+    ch->Scale = zoom_fixed;
 }
 
 int Character_GetSpeaking(Character *ch)
@@ -2721,7 +2721,7 @@ void MoveCharacterToHotspot(int char_id, int hotsp)
 int wantMoveNow(Character *ch)
 {
     // check most likely case first
-    if ((ch->Zoom == 100) || ((ch->Flags & CHF_SCALEMOVESPEED) == 0))
+    if ((ch->Scale == 100) || ((ch->Flags & CHF_SCALEMOVESPEED) == 0))
     {
         return 1;
     }
@@ -2736,7 +2736,7 @@ int wantMoveNow(Character *ch)
     }
 
     // scaling 170-200%, move 175% speed
-    if (ch->Zoom >= 170)
+    if (ch->Scale >= 170)
     {
         if ((ch->WalkWaitCounter % 4) >= 1)
         {
@@ -2746,7 +2746,7 @@ int wantMoveNow(Character *ch)
             return 1;
     }
     // scaling 140-170%, move 150% speed
-    else if (ch->Zoom >= 140)
+    else if (ch->Scale >= 140)
     {
         if ((ch->WalkWaitCounter % 2) == 1)
         {
@@ -2756,7 +2756,7 @@ int wantMoveNow(Character *ch)
             return 1;
     }
     // scaling 115-140%, move 125% speed
-    else if (ch->Zoom >= 115)
+    else if (ch->Scale >= 115)
     {
         if ((ch->WalkWaitCounter % 4) >= 3)
         {
@@ -2766,10 +2766,10 @@ int wantMoveNow(Character *ch)
             return 1;
     }
     // scaling 80-120%, normal speed
-    else if (ch->Zoom >= 80)
+    else if (ch->Scale >= 80)
         return 1;
     // scaling 60-80%, move 75% speed
-    if (ch->Zoom >= 60)
+    if (ch->Scale >= 60)
     {
         if ((ch->WalkWaitCounter % 4) >= 1)
         {
@@ -2784,7 +2784,7 @@ int wantMoveNow(Character *ch)
         }
     }
     // scaling 30-60%, move 50% speed
-    else if (ch->Zoom >= 30)
+    else if (ch->Scale >= 30)
     {
         if ((ch->WalkWaitCounter % 2) == 1)
         {
@@ -2946,11 +2946,11 @@ void update_character_scale(Game &game, Room &room, int char_id)
 
     const int pic = game.Views[ch.View].Loops[ch.Loop].Frames[ch.Frame].Sprite;
     int zoom, scale_width, scale_height;
-    update_object_scale(game, room, zoom, scale_width, scale_height, ch.X, ch.Y, pic, ch.Zoom,
+    update_object_scale(game, room, zoom, scale_width, scale_height, ch.X, ch.Y, pic, ch.Scale,
                         (ch.Flags & CHF_MANUALSCALING) == 0);
 
     // Save calculated properties, then the fields derived from them and the others
-    ch.Zoom = zoom;
+    ch.Scale = zoom;
     ch.Width = scale_width;
     ch.Height = scale_height;
     ch.UpdateDerivedValues(game);
@@ -3703,7 +3703,7 @@ Rect GetCharacterRoomBBox(int char_id, bool use_frame_0)
     const Character &ch = game.Characters[char_id];
     int frame = use_frame_0 ? 0 : ch.Frame;
     int pic = game.Views[ch.View].Loops[ch.Loop].Frames[frame].Sprite;
-    scale_sprite_size(game, pic, ch.Zoom, &width, &height);
+    scale_sprite_size(game, pic, ch.Scale, &width, &height);
     return RectWH(ch.X - width / 2, ch.Y - height, width, height);
 }
 

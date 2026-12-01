@@ -26,7 +26,7 @@
 class Game;
 
 // The play state of a room object: what exists only while the game runs. RoomObject holds it with its definition. The
-// parts a character has too are its bases (entity_state.h): the graphic fields (tint, Zoom, Rotation, the sprite's
+// parts a character has too are its bases (entity_state.h): the graphic fields (tint, Scale, Rotation, the sprite's
 // size...), the view animation (Loop, Frame, AnimWait, Anim), the move list and the frame sounds' volume, panning and
 // speed. It is never made on its own: RoomObject holds it.
 struct RoomObjectState : public GraphicState, public ViewAnimState, public MoveState, public FrameSoundState

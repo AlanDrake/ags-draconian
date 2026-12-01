@@ -4548,14 +4548,14 @@ TEST_F(GameEntities, RestoreComputesTheCharactersDerivedFieldsAgain)
         ch.Y = 60 + i;
     }
     game.Characters[locked].SetLockedView(kFramedView, 1, 1, Pointf(0.25f, 0.75f), Point(5, -6));
-    game.Characters[locked].Zoom = 150;
+    game.Characters[locked].Scale = 150;
     game.Characters[locked].Z = 7;
     game.Characters[locked].Rotation = 30.f;
     game.Characters[unlocked].View = kFramedView;
     game.Characters[unlocked].Loop = 0;
     game.Characters[unlocked].Frame = 1;
     game.Characters[unlocked].GraphicOffset = Point(-3, 4);
-    game.Characters[unlocked].Zoom = 50;
+    game.Characters[unlocked].Scale = 50;
     game.Characters[outside].Room = displayed_room + 1;
     game.Characters[outside].View = kFramedView;
     game.Characters[outside].Loop = 1;
@@ -7312,16 +7312,16 @@ TEST_F(GameEntities, CharacterScalingNeedsManualScalingAndIsClamped)
 {
     Character &ch = Game::Current().Characters[0];
     ch.Flags &= ~CHF_MANUALSCALING;
-    ch.Zoom = 100;
+    ch.Scale = 100;
     Character_SetScaling(&ch, 50);
-    EXPECT_EQ(100, ch.Zoom);
+    EXPECT_EQ(100, ch.Scale);
     // Character.ManualScaling is the flag itself (a FlagSetter row)
     ch.Flags |= CHF_MANUALSCALING;
     const std::pair<int, int> cases[] = {{50, 50}, {0, 1}, {1, 1}, {-5, 1}, {32767, 32767}, {32768, 32767}};
     for (const auto &c : cases)
     {
         Character_SetScaling(&ch, c.first);
-        EXPECT_EQ(c.second, ch.Zoom) << c.first;
+        EXPECT_EQ(c.second, ch.Scale) << c.first;
     }
 }
 

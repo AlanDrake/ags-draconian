@@ -47,7 +47,7 @@ enum CharacterRuntimeFlags
 };
 
 // The play state of a character: what exists only while the game runs. Character holds it with its definition. The
-// parts a room object has too are its bases (entity_state.h): the graphic fields (tint, Zoom, Rotation, the sprite's
+// parts a room object has too are its bases (entity_state.h): the graphic fields (tint, Scale, Rotation, the sprite's
 // size...), the view animation (Loop, Frame, AnimWait, Anim), the move list and the frame sounds' volume, panning
 // and speed.
 struct CharacterState : public GraphicState, public ViewAnimState, public MoveState, public FrameSoundState
@@ -99,7 +99,7 @@ struct CharacterState : public GraphicState, public ViewAnimState, public MoveSt
     // and other factors), and hence are not serialized.
     //
     // zoom factor of sprite offsets: the character's zoom if OPT_SCALECHAROFFSETS is set, otherwise 100
-    int OffsetZoom = 100;
+    int OffsetScale = 100;
     // the graphic space of the sprite; Character::UpdateGraphicSpace computes it from the other fields
     AGS::Common::GraphicSpace Space;
 
@@ -154,7 +154,7 @@ public:
     // Get current effective graphic offset, which may be either a freely assigned offset
     // or an offset from the temporarily locked view
     Point GetEffectiveGraphicOffset() const { return EffectiveOffset; }
-    // Get visual Y position, which is calculated as Y - Z (Z scaled by OffsetZoom)
+    // Get visual Y position, which is calculated as Y - Z (Z scaled by OffsetScale)
     int GetEffectiveY() const;
     // Calculate wanted frame sound volume based on multiple factors
     int GetFrameSoundVolume() const;
