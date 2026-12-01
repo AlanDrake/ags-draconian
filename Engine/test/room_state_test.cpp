@@ -29,11 +29,15 @@
 // visit's round trip of every field of the five entities, by their field tables;
 // a room state's table, every saved field at every depth, and the record round
 // trip of a room state, a move list and an overlay's and an animation's states.
+// PLAN.md 5.10's pins, as they are: a room object's tint, light, scaling, audio
+// speed, blocking rectangle, move along a path and view animation (its frame
+// events through a room script that records them, RecordingScripts), and a
+// region's light level.
 // The room is made by hand: no room file is read.
 //
 // Not tested: load_new_room itself (it reads the room file and the room
-// script), and RoomObject::RunFrameEvent (observing which handler runs needs a
-// room script).
+// script), RoomObject::RunFrameEvent, and a move that needs the pathfinder or
+// the walkable areas (Object.Move, a path that is not ignwal).
 //
 //=============================================================================
 #include <algorithm>
@@ -66,6 +70,7 @@
 #include "game/world/walkable_area.h"
 #include "gfx/bitmap.h"
 #include "gtest/gtest.h"
+#include "test_game.h"
 #include "util/field_record.h"
 #include "util/field_table.h"
 #include "util/memorystream.h"
@@ -1842,4 +1847,530 @@ TEST(RoomStateFields, MoveListAndOverlayRecordsRoundTrip)
     AnimatedOverlayState read_anim;
     EXPECT_EQ("", RecordRoundTrip(anim, read_anim));
     EXPECT_EQ("", Lines(DiffFields(anim, read_anim)));
+}
+
+//=============================================================================
+// PLAN.md 5.10: the graphic properties, the blocking rectangle, the move and the view animation of room objects, and
+// a region's light, pinned as they are; the characters', buttons' and GUIs' are in game_entities_test.cpp, the
+// overlays' in overlay_test.cpp. The differences between the types are numbered D<n> as PLAN.md 5.10 lists them.
+//=============================================================================
+
+namespace
+{
+
+// Calls Object.Tint with argument arg (red, green, blue, saturation, luminance) made value and the others 10 to 50
+void ObjectTintWithOne(ScriptObject *obj, int arg, int value)
+{
+    int args[5] = {10, 20, 30, 40, 50};
+    args[arg] = value;
+    Object_Tint(obj, args[0], args[1], args[2], args[3], args[4]);
+}
+
+} // namespace
+
+// Object.Tint takes each of its five values in 0..255; a value just outside (-1, 256) makes it ignore the call: a
+// warning, no value stored, no flag changed. The same rule for characters and overlays (their tests).
+TEST_F(LoadedRoom, ObjectTintIgnoresAValueOutside0To255)
+{
+    BindRoomState(_room);
+    RoomObject &room_obj = _state.Objects[0];
+    ScriptObject obj;
+    obj.id = 0;
+    for (int arg = 0; arg < 5; ++arg)
+    {
+        SCOPED_TRACE(testing::Message() << "argument " << arg);
+        for (int value : {-1, 256})
+        {
+            room_obj.Flags &= ~(OBJF_HASTINT | OBJF_HASLIGHT);
+            room_obj.TintRed = room_obj.TintGreen = room_obj.TintBlue = room_obj.TintLevel = room_obj.TintLight = 0;
+            ObjectTintWithOne(&obj, arg, value);
+            EXPECT_EQ(0, room_obj.Flags & (OBJF_HASTINT | OBJF_HASLIGHT)) << value;
+            EXPECT_EQ(0, room_obj.TintRed + room_obj.TintGreen + room_obj.TintBlue + room_obj.TintLevel +
+                             room_obj.TintLight)
+                << value;
+        }
+        for (int value : {0, 255})
+        {
+            room_obj.Flags &= ~(OBJF_HASTINT | OBJF_HASLIGHT);
+            ObjectTintWithOne(&obj, arg, value);
+            EXPECT_EQ(OBJF_HASTINT, room_obj.Flags & (OBJF_HASTINT | OBJF_HASLIGHT)) << value;
+            const int stored[5] = {room_obj.TintRed, room_obj.TintGreen, room_obj.TintBlue, room_obj.TintLevel,
+                                   room_obj.TintLight};
+            EXPECT_EQ(value, stored[arg]);
+        }
+    }
+}
+
+// Object.Tint stores the five values, sets the tint's flag and clears the light's; the getters give the values while
+// the tint is on, LightLevel 0
+TEST_F(LoadedRoom, ObjectTintStoresTheValuesAndTakesTheTintFlag)
+{
+    BindRoomState(_room);
+    RoomObject &room_obj = _state.Objects[0];
+    ScriptObject obj;
+    obj.id = 0;
+    Object_SetLightLevel(&obj, 60);
+    Object_Tint(&obj, 1, 2, 3, 4, 5);
+    EXPECT_EQ(OBJF_HASTINT, room_obj.Flags & (OBJF_HASTINT | OBJF_HASLIGHT));
+    EXPECT_TRUE(Object_HasExplicitTint(&obj));
+    EXPECT_FALSE(Object_HasExplicitLight(&obj));
+    EXPECT_EQ(1, room_obj.TintRed);
+    EXPECT_EQ(5, room_obj.TintLight);
+    EXPECT_EQ(1, Object_GetTintRed(&obj));
+    EXPECT_EQ(2, Object_GetTintGreen(&obj));
+    EXPECT_EQ(3, Object_GetTintBlue(&obj));
+    EXPECT_EQ(4, Object_GetTintSaturation(&obj));
+    EXPECT_EQ(5, Object_GetTintLuminance(&obj));
+    EXPECT_EQ(0, Object_GetLightLevel(&obj));
+}
+
+// Object.SetLightLevel stores the light in TintLight, sets the light's flag and clears the tint's; the tint's other
+// values stay (D16: the overlay zeroes them), and the tint getters give 0
+TEST_F(LoadedRoom, ObjectLightLevelTakesTheLightFlagAndKeepsTheTintValues)
+{
+    BindRoomState(_room);
+    RoomObject &room_obj = _state.Objects[0];
+    ScriptObject obj;
+    obj.id = 0;
+    Object_Tint(&obj, 1, 2, 3, 4, 5);
+    Object_SetLightLevel(&obj, 60);
+    EXPECT_EQ(OBJF_HASLIGHT, room_obj.Flags & (OBJF_HASTINT | OBJF_HASLIGHT));
+    EXPECT_FALSE(Object_HasExplicitTint(&obj));
+    EXPECT_TRUE(Object_HasExplicitLight(&obj));
+    EXPECT_EQ(60, room_obj.TintLight);
+    EXPECT_EQ(1, room_obj.TintRed);
+    EXPECT_EQ(2, room_obj.TintGreen);
+    EXPECT_EQ(3, room_obj.TintBlue);
+    EXPECT_EQ(4, room_obj.TintLevel);
+    EXPECT_EQ(60, Object_GetLightLevel(&obj));
+    EXPECT_EQ(0, Object_GetTintRed(&obj));
+    EXPECT_EQ(0, Object_GetTintGreen(&obj));
+    EXPECT_EQ(0, Object_GetTintBlue(&obj));
+    EXPECT_EQ(0, Object_GetTintSaturation(&obj));
+    EXPECT_EQ(0, Object_GetTintLuminance(&obj));
+}
+
+// D15: Object.SetLightLevel stores any value unclamped in the 16 bits of TintLight: 300 reads back 300, 70000 reads
+// back 4464 (70000 - 65536). The character, the overlay and the region clamp to -255..255.
+TEST_F(LoadedRoom, ObjectLightLevelIsNotClamped)
+{
+    BindRoomState(_room);
+    ScriptObject obj;
+    obj.id = 0;
+    const std::pair<int, int> cases[] = {{-256, -256}, {-255, -255}, {255, 255},
+                                         {256, 256},   {300, 300},   {70000, 70000 - 65536}};
+    for (const auto &c : cases)
+    {
+        Object_SetLightLevel(&obj, c.first);
+        EXPECT_EQ(c.second, Object_GetLightLevel(&obj)) << c.first;
+    }
+}
+
+// Object.RemoveTint clears the tint's and the light's flags and keeps the values; on an object without either it
+// changes nothing (a warning)
+TEST_F(LoadedRoom, ObjectRemoveTintClearsBothFlags)
+{
+    BindRoomState(_room);
+    RoomObject &room_obj = _state.Objects[0];
+    ScriptObject obj;
+    obj.id = 0;
+    Object_Tint(&obj, 1, 2, 3, 4, 5);
+    Object_RemoveTint(&obj);
+    EXPECT_EQ(0, room_obj.Flags & (OBJF_HASTINT | OBJF_HASLIGHT));
+    EXPECT_EQ(1, room_obj.TintRed);
+    EXPECT_EQ(5, room_obj.TintLight);
+    Object_SetLightLevel(&obj, 60);
+    Object_RemoveTint(&obj);
+    EXPECT_EQ(0, room_obj.Flags & (OBJF_HASTINT | OBJF_HASLIGHT));
+    EXPECT_EQ(60, room_obj.TintLight);
+    const int flags = room_obj.Flags;
+    Object_RemoveTint(&obj);
+    EXPECT_EQ(flags, room_obj.Flags);
+}
+
+// D17: Object.Scaling is refused without ManualScaling (a warning); with it, it is clamped to 1..32767 with a warning,
+// as the character's. Object.ManualScaling is the negative flag OBJF_USEROOMSCALING (D18: setting it also marks the
+// object changed for the software renderer's cache, which no test here sees).
+TEST_F(LoadedRoom, ObjectScalingNeedsManualScalingAndIsClamped)
+{
+    BindRoomState(_room);
+    RoomObject &room_obj = _state.Objects[0];
+    ScriptObject obj;
+    obj.id = 0;
+    Object_SetManualScaling(&obj, false);
+    EXPECT_FALSE(Object_GetManualScaling(&obj));
+    EXPECT_NE(0, room_obj.Flags & OBJF_USEROOMSCALING);
+    room_obj.Zoom = 100;
+    Object_SetScaling(&obj, 50);
+    EXPECT_EQ(100, Object_GetScaling(&obj));
+    Object_SetManualScaling(&obj, true);
+    EXPECT_TRUE(Object_GetManualScaling(&obj));
+    EXPECT_EQ(0, room_obj.Flags & OBJF_USEROOMSCALING);
+    const std::pair<int, int> cases[] = {{50, 50}, {0, 1}, {1, 1}, {-5, 1}, {32767, 32767}, {32768, 32767}};
+    for (const auto &c : cases)
+    {
+        Object_SetScaling(&obj, c.first);
+        EXPECT_EQ(c.second, Object_GetScaling(&obj)) << c.first;
+    }
+}
+
+// D7: Object.AudioSpeed keeps a value below 0; the character's becomes 0
+TEST_F(LoadedRoom, ObjectAudioSpeedBelowZeroIsKept)
+{
+    BindRoomState(_room);
+    ScriptObject obj;
+    obj.id = 0;
+    Object_SetAudioSpeed(&obj, -5);
+    EXPECT_EQ(-5, Object_GetAudioSpeed(&obj));
+}
+
+// D15: Region.LightLevel clamps to -255..255, as the character's and the overlay's do; the object's does not
+TEST_F(LoadedRoom, RegionLightLevelIsClamped)
+{
+    BindRoomState(_room);
+    ScriptRegion region;
+    region.id = 1;
+    const std::pair<int, int> cases[] = {{-256, -255}, {-255, -255}, {255, 255}, {256, 255}, {300, 255}, {70000, 255}};
+    for (const auto &c : cases)
+    {
+        Region_SetLightLevel(&region, c.first);
+        EXPECT_EQ(c.second, Region_GetLightLevel(&region)) << c.first;
+    }
+}
+
+// The blocking rectangle of an object (D20, D21): centred on X + Width / 2, BlockingRect's width wide or, below 1, the
+// object's Width minus 4 (no fallback: an object whose Width is 0 gets -4); from Y - height / 2 to Y + height / 2, so
+// height rows when the height is even and height - 1 when it is odd, or 5 rows (Y - 2 to Y + 2) when the height is
+// below 1; moved by BlockingRect's left and top. The character's covers 6 rows by default and height rows always, and
+// is centred on X.
+TEST_F(LoadedRoom, ObjectBlockingRectRows)
+{
+    BindRoomState(_room);
+    RoomObject &room_obj = _state.Objects[0];
+    room_obj.X = 100;
+    room_obj.Y = 50;
+    room_obj.Width = 20;
+    struct Case
+    {
+        const char *What;
+        Rect Blocking; // offsets and size
+        Rect Expected;
+    };
+    const Case cases[] = {
+        {"default", RectWH(0, 0, 0, 0), Rect(102, 48, 117, 52)},
+        {"even height", RectWH(0, 0, 0, 10), Rect(102, 45, 117, 54)},
+        {"odd height", RectWH(0, 0, 0, 11), Rect(102, 45, 117, 54)},
+        {"even width", RectWH(0, 0, 30, 0), Rect(95, 48, 124, 52)},
+        {"odd width", RectWH(0, 0, 31, 0), Rect(95, 48, 125, 52)},
+        {"offsets", RectWH(3, -2, 0, 0), Rect(105, 46, 120, 50)},
+    };
+    for (const Case &c : cases)
+    {
+        room_obj.BlockingRect = c.Blocking;
+        EXPECT_EQ(c.Expected, get_object_blocking_rect(_room, 0)) << c.What;
+    }
+    room_obj.Width = 0;
+    room_obj.BlockingRect = RectWH(0, 0, 0, 0);
+    const Rect no_width = get_object_blocking_rect(_room, 0);
+    EXPECT_EQ(102, no_width.Left);
+    EXPECT_EQ(-4, no_width.GetWidth());
+}
+
+// D12: an object's move along a path puts the object on the path's first point, also backwards; the first game loop
+// then steps from the list's start, which for a backward path is its last point (a speed of 2)
+TEST_F(LoadedRoom, ObjectPathMoveStartsOnTheFirstPointBothWays)
+{
+    BindRoomState(_room);
+    ScriptObject obj;
+    obj.id = 0;
+    Game &game = Game::Current();
+    RoomObject &room_obj = _state.Objects[0];
+    const std::vector<Point> path = {{10, 20}, {20, 20}};
+    move_object(0, &path, 0, 0, 2, true, RunPathParams(kAnimFlow_Once, kAnimDirForward));
+    EXPECT_TRUE(room_obj.IsMoving());
+    EXPECT_EQ(Point(10, 20), Point(room_obj.X, room_obj.Y));
+    room_obj.UpdateCyclingView(game, 0);
+    EXPECT_EQ(Point(12, 20), Point(room_obj.X, room_obj.Y));
+    Object_StopMoving(&obj);
+    move_object(0, &path, 0, 0, 2, true, RunPathParams(kAnimFlow_Once, kAnimDirBackward));
+    EXPECT_TRUE(room_obj.IsMoving());
+    EXPECT_EQ(Point(10, 20), Point(room_obj.X, room_obj.Y));
+    room_obj.UpdateCyclingView(game, 0);
+    EXPECT_EQ(Point(18, 20), Point(room_obj.X, room_obj.Y));
+    Object_StopMoving(&obj);
+}
+
+// An object's move runs to the path's end; then the move list and the script's MotionPath are released
+TEST_F(LoadedRoom, ObjectPathMoveEndsAndReleasesItsList)
+{
+    BindRoomState(_room);
+    Game &game = Game::Current();
+    RoomObject &room_obj = _state.Objects[0];
+    ScriptObject obj;
+    obj.id = 0;
+    const int lists_before = MoveListsInUse();
+    const std::vector<Point> path = {{10, 20}, {20, 20}};
+    move_object(0, &path, 0, 0, 2, true, RunPathParams(kAnimFlow_Once, kAnimDirForward));
+    ASSERT_NE(nullptr, Object_GetMotionPath(&obj));
+    EXPECT_GT(room_obj.MoveListHandle, 0);
+    EXPECT_EQ(lists_before + 1, MoveListsInUse());
+    for (int i = 0; i < 4; ++i)
+        room_obj.UpdateCyclingView(game, 0);
+    EXPECT_TRUE(room_obj.IsMoving());
+    room_obj.UpdateCyclingView(game, 0);
+    EXPECT_FALSE(room_obj.IsMoving());
+    EXPECT_EQ(Point(20, 20), Point(room_obj.X, room_obj.Y));
+    EXPECT_EQ(MoveState::kNoMoveList, room_obj.MoveListID);
+    EXPECT_EQ(0, room_obj.MoveListHandle);
+    EXPECT_EQ(lists_before, MoveListsInUse());
+}
+
+// D13: an empty path, or a destination where the object stands, starts nothing and the move in progress goes on; a
+// path of one point or of two equal points starts a move of one game loop (the character stops instead)
+TEST_F(LoadedRoom, ObjectDegeneratePathKeepsTheMove)
+{
+    BindRoomState(_room);
+    ScriptObject obj;
+    obj.id = 0;
+    Game &game = Game::Current();
+    RoomObject &room_obj = _state.Objects[0];
+    const std::vector<Point> moving = {{10, 20}, {20, 20}};
+    move_object(0, &moving, 0, 0, 2, true, RunPathParams(kAnimFlow_Once, kAnimDirForward));
+    room_obj.UpdateCyclingView(game, 0);
+    const int list_id = room_obj.MoveListID;
+    const std::vector<Point> empty;
+    move_object(0, &empty, 0, 0, 2, true, RunPathParams(kAnimFlow_Once, kAnimDirForward));
+    EXPECT_EQ(list_id, room_obj.MoveListID);
+    EXPECT_EQ(Point(12, 20), Point(room_obj.X, room_obj.Y));
+    move_object(0, nullptr, 12, 20, 2, true, RunPathParams::DefaultOnce());
+    EXPECT_EQ(list_id, room_obj.MoveListID);
+    EXPECT_EQ(Point(12, 20), Point(room_obj.X, room_obj.Y));
+    Object_StopMoving(&obj);
+
+    const std::vector<std::vector<Point>> degenerate = {{{15, 25}}, {{15, 25}, {15, 25}}};
+    for (const std::vector<Point> &path : degenerate)
+    {
+        move_object(0, &path, 0, 0, 2, true, RunPathParams(kAnimFlow_Once, kAnimDirForward));
+        EXPECT_TRUE(room_obj.IsMoving()) << path.size();
+        EXPECT_EQ(Point(15, 25), Point(room_obj.X, room_obj.Y)) << path.size();
+        room_obj.UpdateCyclingView(game, 0);
+        EXPECT_FALSE(room_obj.IsMoving()) << path.size();
+        EXPECT_EQ(Point(15, 25), Point(room_obj.X, room_obj.Y)) << path.size();
+    }
+}
+
+// D14: a second move during a move starts on the new path and leaves the first move list allocated (OPEN.md "5.1",
+// the leak); the character releases it
+TEST_F(LoadedRoom, ObjectSecondMoveLeavesTheFirstListAllocated)
+{
+    BindRoomState(_room);
+    ScriptObject obj;
+    obj.id = 0;
+    Game &game = Game::Current();
+    RoomObject &room_obj = _state.Objects[0];
+    const int lists_before = MoveListsInUse();
+    const std::vector<Point> first = {{10, 20}, {20, 20}};
+    const std::vector<Point> second = {{30, 40}, {40, 40}};
+    move_object(0, &first, 0, 0, 2, true, RunPathParams(kAnimFlow_Once, kAnimDirForward));
+    room_obj.UpdateCyclingView(game, 0);
+    const int first_id = room_obj.MoveListID;
+    move_object(0, &second, 0, 0, 2, true, RunPathParams(kAnimFlow_Once, kAnimDirForward));
+    EXPECT_TRUE(room_obj.IsMoving());
+    EXPECT_NE(first_id, room_obj.MoveListID);
+    EXPECT_EQ(Point(30, 40), Point(room_obj.X, room_obj.Y));
+    EXPECT_NE(nullptr, get_movelist(first_id));
+    EXPECT_EQ(lists_before + 2, MoveListsInUse());
+    Object_StopMoving(&obj);
+    remove_movelist(first_id);
+}
+
+// Object.StopMoving ends a move where the object is, and releases the list
+TEST_F(LoadedRoom, ObjectStopMovingStopsWhereItIs)
+{
+    BindRoomState(_room);
+    Game &game = Game::Current();
+    RoomObject &room_obj = _state.Objects[0];
+    ScriptObject obj;
+    obj.id = 0;
+    const int lists_before = MoveListsInUse();
+    const std::vector<Point> path = {{10, 20}, {20, 20}};
+    move_object(0, &path, 0, 0, 2, true, RunPathParams(kAnimFlow_Once, kAnimDirForward));
+    room_obj.UpdateCyclingView(game, 0);
+    Object_StopMoving(&obj);
+    EXPECT_FALSE(room_obj.IsMoving());
+    EXPECT_EQ(Point(12, 20), Point(room_obj.X, room_obj.Y));
+    EXPECT_EQ(lists_before, MoveListsInUse());
+}
+
+// Fixture: LoadedRoomWithView whose view is the animation view of the 5.10 tests (MakeAnimationView, sprites 10 to
+// 12), with object 0 on it after the first visit; the object's frame events are a function of a room script that
+// records them (RecordingScripts). The engine globals it touches besides LoadedRoomWithView's: those of
+// RecordingScripts, put back by its destruction.
+class ObjectAnimation : public LoadedRoomWithView
+{
+protected:
+    static constexpr int kFirstSprite = 10;
+    // The game loops from the start of an animation of loop 0 with no delay of its own to its end: the first frame's
+    // wait, the step, the second frame's wait, the step that ends it
+    static constexpr int kLoopsToTheEnd = kAnimFrameDelay0 + 1 + kAnimFrameDelay1 + 1;
+
+    void SetUp() override
+    {
+        LoadedRoomWithView::SetUp();
+        Game &game = Game::Current();
+        MakeAnimationView(game.Views[0], kFirstSprite);
+        BindRoomState(_room);
+        _state.Objects[0].View = 0;
+        _state.Objects[0].GetEvents().SetHandler(kRoomObjectEvent_OnFrameEvent, "oThing0_FrameEvent");
+        _scripts = std::make_unique<RecordingScripts>(game, std::vector<std::string>{},
+                                                      std::vector<std::string>{"oThing0_FrameEvent"});
+        _obj.id = 0;
+    }
+
+    void TearDown() override
+    {
+        _scripts.reset();
+        LoadedRoomWithView::TearDown();
+    }
+
+    void Animate(int loop, int delay, AnimFlowStyle flow)
+    {
+        Object_Animate(&_obj, loop, delay, flow, 0 /* not blocking */, kAnimDirForward, 0, 100);
+    }
+
+    // n game loops of the object's animation, as update_cycling_views runs them
+    void Tick(int n)
+    {
+        for (int i = 0; i < n; ++i)
+            _state.Objects[0].UpdateCyclingView(Game::Current(), 0);
+    }
+
+    std::vector<std::string> Calls() const { return _scripts->Calls(); }
+
+    ScriptObject _obj;
+    std::unique_ptr<RecordingScripts> _scripts;
+};
+
+// The start of an object's animation: the first frame, its wait (the delay plus the frame's, 16 bits: D9, pinned by
+// LoadedRoomWithView.ObjectAnimWaitWrapsAt16Bits), its sprite as the object's Graphic (D10), and the frame's event
+TEST_F(ObjectAnimation, StartsOnItsFirstFrame)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    const RoomObject &room_obj = _state.Objects[0];
+    Animate(0, 2, kAnimFlow_Once);
+    EXPECT_EQ(1, Object_GetAnimating(&_obj));
+    EXPECT_EQ(0, room_obj.Loop);
+    EXPECT_EQ(0, room_obj.Frame);
+    EXPECT_EQ(2 + kAnimFrameDelay0, room_obj.AnimWait);
+    EXPECT_EQ(kFirstSprite, Object_GetGraphic(&_obj));
+    EXPECT_EQ((std::vector<std::string>{"oThing0_FrameEvent(0,0)"}), Calls());
+}
+
+// A game loop of an object's animation counts the wait down; at 0 the next loop steps to the next frame, sets the next
+// wait, shows the frame and runs its event
+TEST_F(ObjectAnimation, WaitsThenSteps)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    const RoomObject &room_obj = _state.Objects[0];
+    Animate(0, 0, kAnimFlow_Once);
+    Tick(kAnimFrameDelay0);
+    EXPECT_EQ(0, room_obj.Frame);
+    EXPECT_EQ(0, room_obj.AnimWait);
+    Tick(1);
+    EXPECT_EQ(1, room_obj.Frame);
+    EXPECT_EQ(kAnimFrameDelay1, room_obj.AnimWait);
+    EXPECT_EQ(kFirstSprite + 1, Object_GetGraphic(&_obj));
+    EXPECT_EQ((std::vector<std::string>{"oThing0_FrameEvent(0,0)", "oThing0_FrameEvent(0,1)"}), Calls());
+}
+
+// D1: an object's Once animation ends on its last frame, which View, Loop, Frame and Graphic keep; no event at the end
+TEST_F(ObjectAnimation, OnceEndsOnTheLastFrame)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    Animate(0, 0, kAnimFlow_Once);
+    Tick(kLoopsToTheEnd - 1);
+    EXPECT_EQ(1, Object_GetAnimating(&_obj));
+    Tick(1);
+    EXPECT_EQ(0, Object_GetAnimating(&_obj));
+    EXPECT_EQ(1, Object_GetView(&_obj));
+    EXPECT_EQ(0, Object_GetLoop(&_obj));
+    EXPECT_EQ(1, Object_GetFrame(&_obj));
+    EXPECT_EQ(kFirstSprite + 1, Object_GetGraphic(&_obj));
+    EXPECT_EQ((std::vector<std::string>{"oThing0_FrameEvent(0,0)", "oThing0_FrameEvent(0,1)"}), Calls());
+}
+
+// D1: an object's OnceAndReset animation ends on its first frame, which is shown (Frame, Graphic), without its event;
+// the character also runs the event, the button and the overlay stay on the last frame
+TEST_F(ObjectAnimation, OnceAndResetEndsOnTheFirstFrame)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    Animate(0, 0, kAnimFlow_OnceAndReset);
+    Tick(kLoopsToTheEnd);
+    EXPECT_EQ(0, Object_GetAnimating(&_obj));
+    EXPECT_EQ(1, Object_GetView(&_obj));
+    EXPECT_EQ(0, Object_GetLoop(&_obj));
+    EXPECT_EQ(0, Object_GetFrame(&_obj));
+    EXPECT_EQ(kFirstSprite, Object_GetGraphic(&_obj));
+    EXPECT_EQ((std::vector<std::string>{"oThing0_FrameEvent(0,0)", "oThing0_FrameEvent(0,1)"}), Calls());
+}
+
+// An object's Repeat animation goes on from the first frame, with its wait, its sprite and its event
+TEST_F(ObjectAnimation, RepeatStartsAgain)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    const RoomObject &room_obj = _state.Objects[0];
+    Animate(0, 0, kAnimFlow_Repeat);
+    Tick(kLoopsToTheEnd);
+    EXPECT_EQ(1, Object_GetAnimating(&_obj));
+    EXPECT_EQ(0, room_obj.Frame);
+    EXPECT_EQ(kAnimFrameDelay0, room_obj.AnimWait);
+    EXPECT_EQ(kFirstSprite, Object_GetGraphic(&_obj));
+    EXPECT_EQ(
+        (std::vector<std::string>{"oThing0_FrameEvent(0,0)", "oThing0_FrameEvent(0,1)", "oThing0_FrameEvent(0,0)"}),
+        Calls());
+}
+
+// D2: an object's repeating animation of a one-frame loop runs the frame's event (and asks for its sound) at every
+// step; the character only at the start
+TEST_F(ObjectAnimation, OneFrameLoopRunsItsEventAtEveryStep)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    Animate(1, 0, kAnimFlow_Repeat);
+    Tick(3);
+    EXPECT_EQ(1, Object_GetAnimating(&_obj));
+    EXPECT_EQ(0, Object_GetFrame(&_obj));
+    EXPECT_EQ((std::vector<std::string>(4, "oThing0_FrameEvent(1,0)")), Calls());
+}
+
+// D6: a disabled object, or one without a view, does not animate (a warning, before the loop is checked); a disabled
+// character's bad loop quits
+TEST_F(ObjectAnimation, DisabledOrViewlessObjectDoesNotAnimate)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    RoomObject &room_obj = _state.Objects[0];
+    room_obj.Flags &= ~OBJF_ENABLED;
+    Animate(0, 0, kAnimFlow_Once);
+    EXPECT_FALSE(room_obj.is_animating());
+    room_obj.Flags |= OBJF_ENABLED;
+    room_obj.View = RoomObject::NoView;
+    Animate(0, 0, kAnimFlow_Once);
+    EXPECT_FALSE(room_obj.is_animating());
+    EXPECT_TRUE(Calls().empty());
+}
+
+// D13: Object.MovePath with no path (null, or an array that does not resolve to points) warns and the move in progress
+// goes on; the character's stops
+TEST_F(LoadedRoom, ObjectMovePathWithoutAPathKeepsTheMove)
+{
+    BindRoomState(_room);
+    RoomObject &room_obj = _state.Objects[0];
+    ScriptObject obj;
+    obj.id = 0;
+    const std::vector<Point> path = {{10, 20}, {20, 20}};
+    move_object(0, &path, 0, 0, 2, true, RunPathParams(kAnimFlow_Once, kAnimDirForward));
+    const int list_id = room_obj.MoveListID;
+    Object_MovePath(&obj, nullptr, 2, 0 /* not blocking */, kAnimFlow_Once, kAnimDirForward);
+    EXPECT_TRUE(room_obj.IsMoving());
+    EXPECT_EQ(list_id, room_obj.MoveListID);
+    Object_StopMoving(&obj);
 }

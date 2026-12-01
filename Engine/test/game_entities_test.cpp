@@ -45,6 +45,12 @@
 // ExchangeContents gives each game the other's contents, in every group of its
 // members, and keeps the addresses that the engine exports; the scripts' global
 // data goes between the script instances and the other game's image.
+// PLAN.md 5.10's pins, per type and as they are: the Run...Interaction dispatch
+// of a character, a room object, a hotspot and an inventory item, and
+// RunRegionInteraction, with scripts whose functions record what runs
+// (RecordingScripts); a character's tint, light, scaling, audio speed, blocking
+// rectangle, view animation and move along a path; a button's view animation
+// and flip; a GUI's and a control's scale.
 // The game is made by hand, in a Game (with its Room) and an EngineServices of
 // the fixture's own: no game file is read.
 //
@@ -150,9 +156,11 @@
 #include "game/video/video.h"
 #include "game/view_def.h"
 #include "game/world/character.h"
+#include "game/world/hotspot.h"
 #include "game/world/inventory_item.h"
 #include "game/world/move_list.h"
 #include "game/world/object.h"
+#include "game/world/region.h"
 #include "game/world/room.h"
 #include "game/world/room_context.h"
 #include "game/world/room_state.h"
@@ -6832,4 +6840,980 @@ TEST_F(RoomSaveBlocks, RoomFileNamesAreReadThroughTheAssetManager)
 
     File::DeleteFile(path);
     Directory::DeleteDirectory(dir);
+}
+
+//=============================================================================
+// PLAN.md 5.10, the Run...Interaction dispatch: what a cursor mode runs on a character, a room object, a hotspot and an
+// inventory item, pinned per type before one implementation replaces the four. The differences between the types are
+// numbered D<n> and the defects found on the way "5.10 defect <n>", as PLAN.md 5.10 lists them.
+//=============================================================================
+
+namespace
+{
+
+// The name of the script function of an entity's handler: <prefix>_<what>
+std::string HandlerName(const std::string &prefix, const char *what)
+{
+    return prefix + "_" + what;
+}
+
+// One kind of entity that a cursor mode interacts with: how a test gives it handlers, and runs or checks its
+// interaction for a cursor mode
+struct InteractionTarget
+{
+    const char *Type;
+    std::string Prefix;                // of its handlers' names
+    int LocationType;                  // what unhandled_event is given
+    ScriptEventHandlers *Interactions; // by cursor mode
+    ScriptEventsBase *Events;          // the "any click" event among them
+    int AnyClickEvent;
+    std::function<void(int mode)> Run;
+    std::function<bool(int mode)> IsAvailable;
+
+    // The handlers: a function for each cursor mode when with_modes, one for the "any click" event when
+    // with_any_click; the others none. A handler named is looked up in the script when it is first asked for.
+    void GiveHandlers(bool with_modes, bool with_any_click) const
+    {
+        const char *const mode_names[kCursorCount] = {"Pointer", "Look", "UseInv", "BadView"};
+        std::vector<ScriptEventHandler> handlers;
+        for (const char *name : mode_names)
+            handlers.emplace_back(with_modes ? String(HandlerName(Prefix, name).c_str()) : String());
+        Interactions->SetHandlers(handlers);
+        Events->SetHandler(AnyClickEvent, with_any_click ? String(HandlerName(Prefix, "AnyClick").c_str()) : String());
+    }
+
+    // The functions that the handlers name, for RecordingScripts
+    std::vector<std::string> Functions() const
+    {
+        std::vector<std::string> names;
+        for (const char *name : {"Pointer", "Look", "UseInv", "AnyClick"})
+            names.push_back(HandlerName(Prefix, name));
+        return names;
+    }
+};
+
+const int kInteractionObjectCount = 2;
+
+} // namespace
+
+// Fixture: GameEntities whose room has a visited state with kInteractionObjectCount objects, and four entities whose
+// handlers are functions of scripts that record what runs (RecordingScripts): character 0 and inventory item 1 in the
+// global script, object 1 and hotspot 1 (and region 1's events) in the room script, unhandled_event in the global
+// script. The player has item 2 active. AutoUseWalkToPoints is 0, so that a hotspot's interaction does not walk the
+// player (which needs a pathfinder) but in the test that says otherwise. The engine globals it touches besides
+// GameEntities': the script executor and threads and the import of RecordingScripts, put back by its destruction;
+// the room's state is the fixture's own, unbound in TearDown.
+class GameInteractions : public GameEntities
+{
+protected:
+    void SetUp() override
+    {
+        GameEntities::SetUp();
+        Game &game = Game::Current();
+        Room &room = Room::Current();
+        RoomDef &room_def = room;
+        room_def.Objects.resize(kInteractionObjectCount);
+        for (int i = 0; i < kInteractionObjectCount; ++i)
+            room_def.Objects[i].ID = i;
+        room.SetState(&_state);
+        BindRoomState(room);
+        game.Play.AutoUseWalkToPoints = 0;
+        game.PlayerChar->ActiveInventory = 2;
+
+        // the script objects are the test's: the fixture's game registers none (RegisterRoomEntities, RegisterInvItems)
+        _targets = {
+            {"character", "cPerson0", LOCTYPE_CHAR, &game.Characters[0].Interactions, &game.Characters[0].GetEvents(),
+             kCharacterEvent_AnyClick, [&game](int mode) { Character_RunInteraction(&game.Characters[0], mode); },
+             [&game](int mode) { return Character_IsInteractionAvailable(&game.Characters[0], mode); }},
+            {"object", "oThing1", LOCTYPE_OBJ, &room.Objects[1].Interactions, &room.Objects[1].GetEvents(),
+             kRoomObjectEvent_AnyClick,
+             [](int mode)
+             {
+                 ScriptObject obj;
+                 obj.id = 1;
+                 Object_RunInteraction(&obj, mode);
+             },
+             [](int mode)
+             {
+                 ScriptObject obj;
+                 obj.id = 1;
+                 return Object_IsInteractionAvailable(&obj, mode);
+             }},
+            {"hotspot", "hHotspot1", LOCTYPE_HOTSPOT, &room.Hotspots[1].Interactions, &room.Hotspots[1].GetEvents(),
+             kHotspotEvent_AnyClick, [](int mode) { RunHotspotInteraction(1, mode); },
+             [](int mode)
+             {
+                 ScriptHotspot hotspot;
+                 hotspot.id = 1;
+                 return Hotspot_IsInteractionAvailable(&hotspot, mode);
+             }},
+            {"inventory item", "iItem1", LOCTYPE_INVITEM, &game.InventoryItems[1].Interactions,
+             &game.InventoryItems[1].GetEvents(), kInventoryEvent_AnyClick,
+             [](int mode) { RunInventoryInteraction(1, mode); },
+             [](int mode)
+             {
+                 ScriptInvItem item;
+                 item.id = 1;
+                 return InventoryItem_CheckInteractionAvailable(&item, mode) != 0;
+             }},
+        };
+        std::vector<std::string> global_functions = {"unhandled_event"};
+        std::vector<std::string> room_functions;
+        for (const InteractionTarget &target : _targets)
+        {
+            const bool in_room = target.LocationType == LOCTYPE_OBJ || target.LocationType == LOCTYPE_HOTSPOT;
+            for (const std::string &name : target.Functions())
+                (in_room ? room_functions : global_functions).push_back(name);
+        }
+        for (const char *event : {"Standing", "WalkOn", "WalkOff"})
+            room_functions.push_back(HandlerName("region1", event));
+        _scripts = std::make_unique<RecordingScripts>(game, global_functions, room_functions);
+    }
+
+    void TearDown() override
+    {
+        _scripts.reset();
+        Game::Current().Play.CheckInteractionOnly = 0;
+        Room::Current().SetState(nullptr);
+        GameEntities::TearDown();
+    }
+
+    // What ran since the last RunWith or CheckWith: the functions, in their order
+    std::vector<std::string> Calls() const { return _scripts->Calls(); }
+
+    // Runs the target's interaction for the mode with new handlers (GiveHandlers); returns what ran
+    std::vector<std::string> RunWith(const InteractionTarget &target, bool with_modes, bool with_any_click, int mode)
+    {
+        target.GiveHandlers(with_modes, with_any_click);
+        _scripts->ClearCalls();
+        target.Run(mode);
+        return Calls();
+    }
+
+    // Checks the target's interaction for the mode with new handlers (IsInteractionAvailable): no script function
+    // runs, and the check-only mode is left
+    bool CheckWith(const InteractionTarget &target, bool with_modes, bool with_any_click, int mode)
+    {
+        target.GiveHandlers(with_modes, with_any_click);
+        _scripts->ClearCalls();
+        const bool available = target.IsAvailable(mode);
+        EXPECT_EQ(0, Game::Current().Play.CheckInteractionOnly);
+        EXPECT_TRUE(Calls().empty());
+        return available;
+    }
+
+    RoomState _state;
+    std::vector<InteractionTarget> _targets;
+    std::unique_ptr<RecordingScripts> _scripts;
+};
+
+// The recording scripts run in the engine as a game's do: a function of the global script by name, with the
+// engine's arguments (unhandled_event takes two)
+TEST_F(GameInteractions, RecordingScriptsRecordWhatRuns)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    RuntimeScriptValue params[] = {RuntimeScriptValue().SetInt32(3), RuntimeScriptValue().SetInt32(1)};
+    RunScriptFunctionAuto(kScTypeGame, "unhandled_event", 2, params);
+    RunScriptFunctionAuto(kScTypeGame, "cPerson0_Look", 0, nullptr);
+    RunScriptFunctionAuto(kScTypeRoom, "oThing1_Look", 0, nullptr);
+    EXPECT_EQ((std::vector<std::string>{"unhandled_event(3,1)", "cPerson0_Look", "oThing1_Look"}), Calls());
+}
+
+// IsInteractionAvailable runs the dispatch in the check-only mode: true when a handler of the mode, or of "any click",
+// would run; false for a mode whose cursor has no MCF_EVENT unless "any click" has a handler, and for an invalid mode;
+// no script function runs and CheckInteractionOnly is 0 afterwards (CheckWith). The same for the four types.
+TEST_F(GameInteractions, CheckOnlyModeFindsTheModeOrAnyClickHandler)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    for (const InteractionTarget &target : _targets)
+    {
+        SCOPED_TRACE(target.Type);
+        EXPECT_TRUE(CheckWith(target, true, true, kLookCursor));
+        EXPECT_TRUE(CheckWith(target, true, false, kLookCursor));
+        EXPECT_TRUE(CheckWith(target, false, true, kLookCursor));
+        EXPECT_FALSE(CheckWith(target, false, false, kLookCursor));
+        // the pointer has no MCF_EVENT: its own handler is not looked at
+        EXPECT_FALSE(CheckWith(target, true, false, kPointerCursor));
+        EXPECT_TRUE(CheckWith(target, true, true, kPointerCursor));
+        EXPECT_TRUE(CheckWith(target, false, true, kPointerCursor));
+        // a mode outside the cursors: a warning, nothing found
+        EXPECT_FALSE(CheckWith(target, true, true, kCursorCount));
+        EXPECT_FALSE(CheckWith(target, true, true, -1));
+    }
+}
+
+// 5.10 defect 3, pinned as it is: the check-only mode writes game.Play.UsedInventory for a "use inventory" mode
+// although nothing runs; another mode leaves it, and so does an invalid one. The same for the four types.
+TEST_F(GameInteractions, CheckOnlyModeWritesTheUsedInventory)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    Game &game = Game::Current();
+    for (const InteractionTarget &target : _targets)
+    {
+        SCOPED_TRACE(target.Type);
+        game.Play.UsedInventory = -5;
+        CheckWith(target, true, true, kLookCursor);
+        EXPECT_EQ(-5, game.Play.UsedInventory);
+        CheckWith(target, true, true, kUseInvCursor);
+        EXPECT_EQ(2, game.Play.UsedInventory);
+        game.Play.UsedInventory = -5;
+        CheckWith(target, true, true, kCursorCount);
+        EXPECT_EQ(-5, game.Play.UsedInventory);
+    }
+}
+
+// A real run: the mode's handler, then the "any click" handler, also after a handled mode; only "any click" when the
+// mode has no handler; unhandled_event (the location type, the mode) when neither has one. The same for the four types.
+TEST_F(GameInteractions, ModeHandlerThenAnyClickRun)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    for (const InteractionTarget &target : _targets)
+    {
+        SCOPED_TRACE(target.Type);
+        const std::string look = HandlerName(target.Prefix, "Look");
+        const std::string any_click = HandlerName(target.Prefix, "AnyClick");
+        EXPECT_EQ((std::vector<std::string>{look, any_click}), RunWith(target, true, true, kLookCursor));
+        EXPECT_EQ((std::vector<std::string>{look}), RunWith(target, true, false, kLookCursor));
+        EXPECT_EQ((std::vector<std::string>{any_click}), RunWith(target, false, true, kLookCursor));
+        const std::string unhandled =
+            String::FromFormat("unhandled_event(%d,%d)", target.LocationType, kLookCursor).GetCStr();
+        EXPECT_EQ((std::vector<std::string>{unhandled}), RunWith(target, false, false, kLookCursor));
+    }
+}
+
+// A mode whose cursor has no MCF_EVENT runs only the "any click" handler, never the mode's own, and no unhandled_event
+// when there is no "any click" handler; an invalid mode runs nothing. The same for the four types.
+TEST_F(GameInteractions, ModeWithoutEventFlagRunsOnlyAnyClick)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    for (const InteractionTarget &target : _targets)
+    {
+        SCOPED_TRACE(target.Type);
+        const std::string any_click = HandlerName(target.Prefix, "AnyClick");
+        EXPECT_EQ((std::vector<std::string>{any_click}), RunWith(target, true, true, kPointerCursor));
+        EXPECT_EQ((std::vector<std::string>{}), RunWith(target, true, false, kPointerCursor));
+        EXPECT_EQ((std::vector<std::string>{}), RunWith(target, false, false, kPointerCursor));
+        EXPECT_EQ((std::vector<std::string>{}), RunWith(target, true, true, kCursorCount));
+        EXPECT_EQ((std::vector<std::string>{}), RunWith(target, false, false, -1));
+    }
+}
+
+// A mode handler that changes the room ends the dispatch: no "any click" after it. The same for the four types.
+TEST_F(GameInteractions, RoomChangedByTheModeHandlerSkipsAnyClick)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    for (const InteractionTarget &target : _targets)
+    {
+        SCOPED_TRACE(target.Type);
+        const std::string look = HandlerName(target.Prefix, "Look");
+        const std::string any_click = HandlerName(target.Prefix, "AnyClick");
+        _scripts->ChangeRoomIn(look);
+        EXPECT_EQ((std::vector<std::string>{look}), RunWith(target, true, true, kLookCursor));
+        // a room change in the "any click" handler: it is the last to run anyway
+        _scripts->ChangeRoomIn(any_click);
+        EXPECT_EQ((std::vector<std::string>{look, any_click}), RunWith(target, true, true, kLookCursor));
+    }
+}
+
+// A "use inventory" mode whose cursor has MCF_EVENT remembers the player's active item and runs its handler, then the
+// "any click" handler; without handlers, unhandled_event gets the mode. The same for the four types.
+TEST_F(GameInteractions, UseInventoryModeRemembersTheItem)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    Game &game = Game::Current();
+    game.MouseCursors[kUseInvCursor].Flags |= MCF_EVENT;
+    for (const InteractionTarget &target : _targets)
+    {
+        SCOPED_TRACE(target.Type);
+        game.Play.UsedInventory = -5;
+        EXPECT_EQ(
+            (std::vector<std::string>{HandlerName(target.Prefix, "UseInv"), HandlerName(target.Prefix, "AnyClick")}),
+            RunWith(target, true, true, kUseInvCursor));
+        EXPECT_EQ(2, game.Play.UsedInventory);
+        const std::string unhandled =
+            String::FromFormat("unhandled_event(%d,%d)", target.LocationType, kUseInvCursor).GetCStr();
+        EXPECT_EQ((std::vector<std::string>{unhandled}), RunWith(target, false, false, kUseInvCursor));
+    }
+}
+
+// unhandled_event for hotspot 0 (no hotspot) is given the location type "nothing" (run_unhandled_event)
+TEST_F(GameInteractions, HotspotZeroIsNoLocationForUnhandledEvent)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    RunHotspotInteraction(0, kLookCursor);
+    EXPECT_EQ((std::vector<std::string>{
+                  String::FromFormat("unhandled_event(%d,%d)", LOCTYPE_NOTHING, kLookCursor).GetCStr()}),
+              Calls());
+}
+
+// D22: a hotspot walks the player to its walk-to point between remembering the used item and its handlers (not in
+// the look mode without OPT_WALKONLOOK, nor without AutoUseWalkToPoints, nor in the walk mode); the other three types
+// do not walk. The check-only mode does not walk either.
+TEST_F(GameInteractions, HotspotCheckOnlyModeDoesNotWalk)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    Game &game = Game::Current();
+    Room &room = Room::Current();
+    game.Play.AutoUseWalkToPoints = 1;
+    room.Hotspots[1].WalkTo = Point(50, 60);
+    game.PlayerChar->Room = game.DisplayedRoom;
+    const int x = game.PlayerChar->X;
+    const int y = game.PlayerChar->Y;
+    EXPECT_TRUE(CheckWith(_targets[2], true, true, kPointerCursor));
+    EXPECT_FALSE(game.PlayerChar->IsMoving());
+    EXPECT_EQ(x, game.PlayerChar->X);
+    EXPECT_EQ(y, game.PlayerChar->Y);
+}
+
+// D23: RunRegionInteraction runs the region's event of that number and nothing else: no "any click", and no
+// unhandled_event when the region has no handler for it
+TEST_F(GameInteractions, RegionInteractionRunsItsEventOnly)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    Room &room = Room::Current();
+    room.Regions[1].GetEvents().SetHandler(kRegionEvent_Standing, "region1_Standing");
+    room.Regions[1].GetEvents().SetHandler(kRegionEvent_WalkOn, "region1_WalkOn");
+    room.Regions[1].GetEvents().SetHandler(kRegionEvent_WalkOff, "");
+    RunRegionInteraction(1, kRegionEvent_WalkOn);
+    EXPECT_EQ((std::vector<std::string>{"region1_WalkOn"}), Calls());
+    _scripts->ClearCalls();
+    RunRegionInteraction(1, kRegionEvent_WalkOff);
+    EXPECT_EQ((std::vector<std::string>{}), Calls());
+}
+
+//=============================================================================
+// PLAN.md 5.10, the graphic properties, the view animation, the blocking rectangle and the move of characters, and
+// the view animation, the flip and the scale of GUI buttons and GUIs, pinned per type as they are; the room objects'
+// are in room_state_test.cpp, the overlays' in overlay_test.cpp
+//=============================================================================
+
+namespace
+{
+
+// The arguments of Tint (red, green, blue, saturation, luminance) other than the one a case changes
+const int kTintArguments[5] = {10, 20, 30, 40, 50};
+
+// Calls tint(red, green, blue, saturation, luminance) with argument arg made value and the others kTintArguments
+template <typename Tint>
+void TintWithOne(Tint tint, int arg, int value)
+{
+    int args[5];
+    std::copy(std::begin(kTintArguments), std::end(kTintArguments), args);
+    args[arg] = value;
+    tint(args[0], args[1], args[2], args[3], args[4]);
+}
+
+} // namespace
+
+// Character.Tint takes each of its five values in 0..255; a value just outside (-1, 256) makes it ignore the call: a
+// warning, no value stored, no flag changed. The same rule for objects and overlays (their tests).
+TEST_F(GameEntities, CharacterTintIgnoresAValueOutside0To255)
+{
+    Character &ch = Game::Current().Characters[0];
+    auto tint = [&ch](int r, int g, int b, int s, int l) { Character_Tint(&ch, r, g, b, s, l); };
+    for (int arg = 0; arg < 5; ++arg)
+    {
+        SCOPED_TRACE(testing::Message() << "argument " << arg);
+        for (int value : {-1, 256})
+        {
+            ch.Flags &= ~(CHF_HASTINT | CHF_HASLIGHT);
+            ch.TintRed = ch.TintGreen = ch.TintBlue = ch.TintLevel = ch.TintLight = 0;
+            TintWithOne(tint, arg, value);
+            EXPECT_EQ(0, ch.Flags & (CHF_HASTINT | CHF_HASLIGHT)) << value;
+            EXPECT_EQ(0, ch.TintRed + ch.TintGreen + ch.TintBlue + ch.TintLevel + ch.TintLight) << value;
+        }
+        for (int value : {0, 255})
+        {
+            ch.Flags &= ~(CHF_HASTINT | CHF_HASLIGHT);
+            TintWithOne(tint, arg, value);
+            EXPECT_EQ(CHF_HASTINT, ch.Flags & (CHF_HASTINT | CHF_HASLIGHT)) << value;
+            const int stored[5] = {ch.TintRed, ch.TintGreen, ch.TintBlue, ch.TintLevel, ch.TintLight};
+            EXPECT_EQ(value, stored[arg]);
+        }
+    }
+}
+
+// Character.Tint stores the five values, sets the tint's flag and clears the light's; the getters give the values
+// while the tint is on, LightLevel 0
+TEST_F(GameEntities, CharacterTintStoresTheValuesAndTakesTheTintFlag)
+{
+    Character &ch = Game::Current().Characters[0];
+    Character_SetLightLevel(&ch, 60);
+    Character_Tint(&ch, 1, 2, 3, 4, 5);
+    EXPECT_EQ(CHF_HASTINT, ch.Flags & (CHF_HASTINT | CHF_HASLIGHT));
+    EXPECT_EQ(1, ch.TintRed);
+    EXPECT_EQ(2, ch.TintGreen);
+    EXPECT_EQ(3, ch.TintBlue);
+    EXPECT_EQ(4, ch.TintLevel);
+    EXPECT_EQ(5, ch.TintLight);
+    EXPECT_EQ(1, Character_GetTintRed(&ch));
+    EXPECT_EQ(2, Character_GetTintGreen(&ch));
+    EXPECT_EQ(3, Character_GetTintBlue(&ch));
+    EXPECT_EQ(4, Character_GetTintSaturation(&ch));
+    EXPECT_EQ(5, Character_GetTintLuminance(&ch));
+    EXPECT_EQ(0, Character_GetLightLevel(&ch));
+}
+
+// Character.SetLightLevel stores the light in TintLight, sets the light's flag and clears the tint's; the tint's other
+// values stay in the character (D16: the overlay zeroes them), and the tint getters give 0
+TEST_F(GameEntities, CharacterLightLevelTakesTheLightFlagAndKeepsTheTintValues)
+{
+    Character &ch = Game::Current().Characters[0];
+    Character_Tint(&ch, 1, 2, 3, 4, 5);
+    Character_SetLightLevel(&ch, 60);
+    EXPECT_EQ(CHF_HASLIGHT, ch.Flags & (CHF_HASTINT | CHF_HASLIGHT));
+    EXPECT_EQ(60, ch.TintLight);
+    EXPECT_EQ(1, ch.TintRed);
+    EXPECT_EQ(2, ch.TintGreen);
+    EXPECT_EQ(3, ch.TintBlue);
+    EXPECT_EQ(4, ch.TintLevel);
+    EXPECT_EQ(60, Character_GetLightLevel(&ch));
+    EXPECT_EQ(0, Character_GetTintRed(&ch));
+    EXPECT_EQ(0, Character_GetTintGreen(&ch));
+    EXPECT_EQ(0, Character_GetTintBlue(&ch));
+    EXPECT_EQ(0, Character_GetTintSaturation(&ch));
+    EXPECT_EQ(0, Character_GetTintLuminance(&ch));
+}
+
+// D15: Character.SetLightLevel clamps to -255..255, as the overlay and the region do; the object stores the value in
+// 16 bits unclamped
+TEST_F(GameEntities, CharacterLightLevelIsClamped)
+{
+    Character &ch = Game::Current().Characters[0];
+    const std::pair<int, int> cases[] = {{-256, -255}, {-255, -255}, {255, 255}, {256, 255}, {300, 255}, {70000, 255}};
+    for (const auto &c : cases)
+    {
+        Character_SetLightLevel(&ch, c.first);
+        EXPECT_EQ(c.second, Character_GetLightLevel(&ch)) << c.first;
+    }
+}
+
+// Character.RemoveTint clears the tint's and the light's flags and keeps the values; on a character without either it
+// changes nothing (a warning)
+TEST_F(GameEntities, CharacterRemoveTintClearsBothFlags)
+{
+    Character &ch = Game::Current().Characters[0];
+    Character_Tint(&ch, 1, 2, 3, 4, 5);
+    Character_RemoveTint(&ch);
+    EXPECT_EQ(0, ch.Flags & (CHF_HASTINT | CHF_HASLIGHT));
+    EXPECT_EQ(1, ch.TintRed);
+    EXPECT_EQ(5, ch.TintLight);
+    Character_SetLightLevel(&ch, 60);
+    Character_RemoveTint(&ch);
+    EXPECT_EQ(0, ch.Flags & (CHF_HASTINT | CHF_HASLIGHT));
+    EXPECT_EQ(60, ch.TintLight);
+    const int flags = ch.Flags;
+    Character_RemoveTint(&ch);
+    EXPECT_EQ(flags, ch.Flags);
+}
+
+// D17: Character.Scaling is refused without ManualScaling (a warning); with it, it is clamped to 1..32767 with a
+// warning. The object's is the same; the overlay and the GUI take any factor, 0 and negatives included.
+TEST_F(GameEntities, CharacterScalingNeedsManualScalingAndIsClamped)
+{
+    Character &ch = Game::Current().Characters[0];
+    ch.Flags &= ~CHF_MANUALSCALING;
+    ch.Zoom = 100;
+    Character_SetScaling(&ch, 50);
+    EXPECT_EQ(100, ch.Zoom);
+    // Character.ManualScaling is the flag itself (a FlagSetter row)
+    ch.Flags |= CHF_MANUALSCALING;
+    const std::pair<int, int> cases[] = {{50, 50}, {0, 1}, {1, 1}, {-5, 1}, {32767, 32767}, {32768, 32767}};
+    for (const auto &c : cases)
+    {
+        Character_SetScaling(&ch, c.first);
+        EXPECT_EQ(c.second, ch.Zoom) << c.first;
+    }
+}
+
+// D7: Character.AudioSpeed below 0 becomes 0; the object's keeps it
+TEST_F(GameEntities, CharacterAudioSpeedBelowZeroIsZero)
+{
+    Character &ch = Game::Current().Characters[0];
+    Character_SetAudioSpeed(&ch, -5);
+    EXPECT_EQ(0, ch.AudioSpeed);
+    Character_SetAudioSpeed(&ch, 1500);
+    EXPECT_EQ(1500, ch.AudioSpeed);
+}
+
+// D19: Button.GraphicFlip takes any number and keeps its two low bits (GetFlagsFromFlip): 7 reads back as both,
+// 4 as none, -1 as both; Overlay.Flip warns and takes none for a value outside the enum
+TEST_F(GameEntities, ButtonGraphicFlipKeepsTheLowBitsOfAnyValue)
+{
+    GUIButton &btn = Game::Current().GuiButtons[0];
+    const std::pair<int, int> cases[] = {{kFlip_Vertical, kFlip_Vertical},
+                                         {7, kFlip_Both},
+                                         {4, kFlip_None},
+                                         {-1, kFlip_Both},
+                                         {kFlip_Horizontal, kFlip_Horizontal}};
+    for (const auto &c : cases)
+    {
+        Button_SetGraphicFlip(&btn, c.first);
+        EXPECT_EQ(c.second, Button_GetGraphicFlip(&btn)) << c.first;
+    }
+}
+
+// D17: a GUI's and a control's scale take any factor, 0 and negatives included
+TEST_F(GameEntities, GuiScaleTakesAnyFactor)
+{
+    ScriptGUI gui = GuiObject(0);
+    GUIControl *control = &Game::Current().GuiButtons[0];
+    for (float factor : {2.f, 0.f, -1.5f})
+    {
+        GUI_SetScale(&gui, factor, factor);
+        EXPECT_EQ(factor, GUI_GetScaleX(&gui));
+        EXPECT_EQ(factor, GUI_GetScaleY(&gui));
+        GUIControl_SetScale(control, factor, factor);
+        EXPECT_EQ(factor, GUIControl_GetScaleX(control));
+        EXPECT_EQ(factor, GUIControl_GetScaleY(control));
+    }
+}
+
+// The blocking rectangle of a character (D20, D21): centred on X, BlockingWidth wide or, below 1, the character's
+// width minus 4 (its Width, else its frame's sprite, else 4); BlockingHeight rows from Y - BlockingHeight / 2, or 6
+// rows (Y - 2 to Y + 3) when below 1; moved by BlockingX and BlockingY. The object's covers one row fewer by default and
+// for an odd height, and is centred on X + Width / 2.
+TEST_F(GameEntities, CharacterBlockingRectRows)
+{
+    Game &game = Game::Current();
+    Character &ch = game.Characters[0];
+    ch.X = 100;
+    ch.Y = 50;
+    ch.Width = 20;
+    struct Case
+    {
+        const char *What;
+        int Width, Height, OffsetX, OffsetY;
+        Rect Expected;
+    };
+    const Case cases[] = {
+        {"default", 0, 0, 0, 0, Rect(92, 48, 107, 53)},     {"even height", 0, 10, 0, 0, Rect(92, 45, 107, 54)},
+        {"odd height", 0, 11, 0, 0, Rect(92, 45, 107, 55)}, {"even width", 30, 0, 0, 0, Rect(85, 48, 114, 53)},
+        {"odd width", 31, 0, 0, 0, Rect(85, 48, 115, 53)},  {"offsets", 0, 0, 3, -2, Rect(95, 46, 110, 51)},
+    };
+    for (const Case &c : cases)
+    {
+        ch.BlockingWidth = static_cast<int16_t>(c.Width);
+        ch.BlockingHeight = static_cast<int16_t>(c.Height);
+        ch.BlockingX = static_cast<int16_t>(c.OffsetX);
+        ch.BlockingY = static_cast<int16_t>(c.OffsetY);
+        EXPECT_EQ(c.Expected, get_char_blocking_rect(game, 0)) << c.What;
+    }
+    // no size and no view: a width of 4 (a warning), so the default is 0 wide
+    ch.Width = 0;
+    ch.View = -1;
+    ch.BlockingWidth = 0;
+    ch.BlockingHeight = 0;
+    ch.BlockingX = 0;
+    ch.BlockingY = 0;
+    EXPECT_EQ(0, get_char_blocking_rect(game, 0).GetWidth());
+}
+
+namespace
+{
+
+// The first sprite of the animation view of GameAnimations
+const int kFirstSprite = 10;
+// The game loops from the start of an animation of loop 0 with no delay of its own to its end: the first frame's
+// wait, the step, the second frame's wait, the step that ends it
+const int kLoopsToTheEnd = kAnimFrameDelay0 + 1 + kAnimFrameDelay1 + 1;
+
+} // namespace
+
+// Fixture: GameEntities with the animation view of the 5.10 tests (MakeAnimationView, sprites 10 to 12) in place of
+// the live framed view; character 0 enabled, in the displayed room, on that view, with a walk speed of 2; the frame
+// events of character 0 and button 0 are functions of a global script that records them (RecordingScripts). The
+// engine globals it touches besides GameEntities': those of RecordingScripts, put back by its destruction.
+class GameAnimations : public GameEntities
+{
+protected:
+    void SetUp() override
+    {
+        GameEntities::SetUp();
+        Game &game = Game::Current();
+        MakeAnimationView(game.Views[kFramedView], kFirstSprite);
+        Character &ch = game.Characters[0];
+        ch.set_enabled(true);
+        ch.Room = 0;
+        game.DisplayedRoom = 0;
+        ch.View = kFramedView;
+        ch.Loop = 0;
+        ch.Frame = 0;
+        ch.WalkSpeedX = 2;
+        ch.WalkSpeedY = 2;
+        // no half step pending, as StartGame gives it
+        ch.FullStepX = INVALID_X;
+        ch.GetEvents().SetHandler(kCharacterEvent_OnFrameEvent, "cPerson0_FrameEvent");
+        game.GuiButtons[0].GetEvents().SetHandler(kButtonEvent_OnFrameEvent, "button0_FrameEvent");
+        _scripts = std::make_unique<RecordingScripts>(
+            game, std::vector<std::string>{"cPerson0_FrameEvent", "button0_FrameEvent"}, std::vector<std::string>{});
+    }
+
+    void TearDown() override
+    {
+        _scripts.reset();
+        Game::Current().ButtonAnimations.clear();
+        GameEntities::TearDown();
+    }
+
+    std::vector<std::string> Calls() const { return _scripts->Calls(); }
+
+    // n game loops of the character's animation and move, as update_character_move_and_anim runs them
+    static void TickCharacter(int n)
+    {
+        Game &game = Game::Current();
+        for (int i = 0; i < n; ++i)
+        {
+            int doing_nothing = 1;
+            UpdateCharacterMoving(game, &game.Characters[0], doing_nothing);
+            UpdateCharacterAnimating(game, &game.Characters[0], doing_nothing);
+        }
+    }
+
+    // n game loops of the buttons' animations, as GameUpdatePersistentAnimations runs them
+    static void TickButtons(int n)
+    {
+        Game &game = Game::Current();
+        for (int t = 0; t < n; ++t)
+        {
+            for (size_t i = 0; i < game.ButtonAnimations.size(); ++i)
+            {
+                if (!UpdateAnimatingButton(game, static_cast<int>(i)))
+                {
+                    StopButtonAnimation(static_cast<int>(i));
+                    i--;
+                }
+            }
+        }
+    }
+
+    static void AnimateCharacter(int loop, int delay, AnimFlowStyle flow)
+    {
+        Character_Animate(&Game::Current().Characters[0], loop, delay, flow, 0 /* not blocking */, kAnimDirForward, 0,
+                          100);
+    }
+
+    static void AnimateButton(int loop, int delay, AnimFlowStyle flow)
+    {
+        Button_Animate(&Game::Current().GuiButtons[0], kFramedView + 1, loop, delay, flow, 0 /* not blocking */,
+                       kAnimDirForward, 0, 100);
+    }
+
+    std::unique_ptr<RecordingScripts> _scripts;
+};
+
+// The start of a character's animation: the first frame, its wait (the delay plus the frame's, an int: D9, the object
+// and the button keep 16 bits), and the frame's event
+TEST_F(GameAnimations, CharacterAnimationStartsOnItsFirstFrame)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    Character &ch = Game::Current().Characters[0];
+    AnimateCharacter(0, 2, kAnimFlow_Once);
+    EXPECT_TRUE(ch.IsAnimating());
+    EXPECT_EQ(0, ch.Loop);
+    EXPECT_EQ(0, ch.Frame);
+    EXPECT_EQ(2 + kAnimFrameDelay0, ch.AnimWait);
+    EXPECT_EQ((std::vector<std::string>{"cPerson0_FrameEvent(0,0)"}), Calls());
+    AnimateCharacter(0, 40000, kAnimFlow_Once);
+    EXPECT_EQ(40000 + kAnimFrameDelay0, ch.AnimWait);
+}
+
+// A game loop of a character's animation counts the wait down; at 0 the next loop steps to the next frame, sets the
+// next wait and runs the frame's event
+TEST_F(GameAnimations, CharacterAnimationWaitsThenSteps)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    Character &ch = Game::Current().Characters[0];
+    AnimateCharacter(0, 0, kAnimFlow_Once);
+    TickCharacter(kAnimFrameDelay0);
+    EXPECT_EQ(0, ch.Frame);
+    EXPECT_EQ(0, ch.AnimWait);
+    TickCharacter(1);
+    EXPECT_EQ(1, ch.Frame);
+    EXPECT_EQ(kAnimFrameDelay1, ch.AnimWait);
+    EXPECT_EQ((std::vector<std::string>{"cPerson0_FrameEvent(0,0)", "cPerson0_FrameEvent(0,1)"}), Calls());
+}
+
+// D1: a character's Once animation ends on its last frame, which Loop and Frame keep
+TEST_F(GameAnimations, CharacterAnimationOnceEndsOnTheLastFrame)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    Character &ch = Game::Current().Characters[0];
+    AnimateCharacter(0, 0, kAnimFlow_Once);
+    TickCharacter(kLoopsToTheEnd - 1);
+    EXPECT_TRUE(ch.IsAnimating());
+    TickCharacter(1);
+    EXPECT_FALSE(ch.IsAnimating());
+    EXPECT_EQ(0, ch.Loop);
+    EXPECT_EQ(1, ch.Frame);
+    EXPECT_EQ((std::vector<std::string>{"cPerson0_FrameEvent(0,0)", "cPerson0_FrameEvent(0,1)"}), Calls());
+}
+
+// D1: a character's OnceAndReset animation ends on its first frame, which is shown (Loop and Frame) and whose event
+// runs again (the frame number changed: D2). The object shows the first frame without its event; the button and the
+// overlay stay on the last frame.
+TEST_F(GameAnimations, CharacterAnimationOnceAndResetEndsOnTheFirstFrame)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    Character &ch = Game::Current().Characters[0];
+    AnimateCharacter(0, 0, kAnimFlow_OnceAndReset);
+    TickCharacter(kLoopsToTheEnd);
+    EXPECT_FALSE(ch.IsAnimating());
+    EXPECT_EQ(0, ch.Loop);
+    EXPECT_EQ(0, ch.Frame);
+    EXPECT_EQ(
+        (std::vector<std::string>{"cPerson0_FrameEvent(0,0)", "cPerson0_FrameEvent(0,1)", "cPerson0_FrameEvent(0,0)"}),
+        Calls());
+}
+
+// A character's Repeat animation goes on from the first frame, with its wait and its event
+TEST_F(GameAnimations, CharacterAnimationRepeatStartsAgain)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    Character &ch = Game::Current().Characters[0];
+    AnimateCharacter(0, 0, kAnimFlow_Repeat);
+    TickCharacter(kLoopsToTheEnd);
+    EXPECT_TRUE(ch.IsAnimating());
+    EXPECT_EQ(0, ch.Frame);
+    EXPECT_EQ(kAnimFrameDelay0, ch.AnimWait);
+    EXPECT_EQ(
+        (std::vector<std::string>{"cPerson0_FrameEvent(0,0)", "cPerson0_FrameEvent(0,1)", "cPerson0_FrameEvent(0,0)"}),
+        Calls());
+}
+
+// D2: a character's repeating animation of a one-frame loop runs the frame's event (and asks for its sound) only at the
+// start: a step that keeps the frame number does not. The object and the button run it at every step.
+TEST_F(GameAnimations, CharacterOneFrameLoopRunsItsEventOnlyAtTheStart)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    Character &ch = Game::Current().Characters[0];
+    AnimateCharacter(1, 0, kAnimFlow_Repeat);
+    TickCharacter(3);
+    EXPECT_TRUE(ch.IsAnimating());
+    EXPECT_EQ(1, ch.Loop);
+    EXPECT_EQ(0, ch.Frame);
+    EXPECT_EQ((std::vector<std::string>{"cPerson0_FrameEvent(1,0)"}), Calls());
+}
+
+// D6: a disabled character does not animate (a warning); its loop is checked first, a bad one quits (not run here)
+TEST_F(GameAnimations, CharacterDisabledDoesNotAnimate)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    Character &ch = Game::Current().Characters[0];
+    ch.set_enabled(false);
+    AnimateCharacter(0, 0, kAnimFlow_Once);
+    EXPECT_FALSE(ch.IsAnimating());
+    EXPECT_TRUE(Calls().empty());
+}
+
+// The start of a button's animation: the first frame and its wait (the delay plus the frame's, a short: D9), the
+// frame's event, and the frame's sprite as the normal image with the mouse-over and pushed images 0 (D10)
+TEST_F(GameAnimations, ButtonAnimationStartsOnItsFirstFrame)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    Game &game = Game::Current();
+    GUIButton &btn = game.GuiButtons[0];
+    btn.SetMouseOverImage(7);
+    btn.SetPushedImage(8);
+    AnimateButton(0, 2, kAnimFlow_Once);
+    ASSERT_EQ(1u, game.ButtonAnimations.size());
+    EXPECT_EQ(0, game.ButtonAnimations[0].Loop);
+    EXPECT_EQ(0, game.ButtonAnimations[0].Frame);
+    EXPECT_EQ(2 + kAnimFrameDelay0, game.ButtonAnimations[0].Wait);
+    EXPECT_EQ(kFramedView + 1, Button_GetAnimView(&btn));
+    EXPECT_EQ(0, Button_GetAnimLoop(&btn));
+    EXPECT_EQ(0, Button_GetAnimFrame(&btn));
+    EXPECT_EQ(kFirstSprite, btn.GetNormalImage());
+    EXPECT_EQ(0, btn.GetMouseOverImage());
+    EXPECT_EQ(0, btn.GetPushedImage());
+    EXPECT_EQ((std::vector<std::string>{"button0_FrameEvent(0,0)"}), Calls());
+    // an animation of a button that animates replaces it
+    AnimateButton(0, 40000, kAnimFlow_Once);
+    ASSERT_EQ(1u, game.ButtonAnimations.size());
+    EXPECT_EQ(40000 + kAnimFrameDelay0 - 65536, game.ButtonAnimations[0].Wait);
+}
+
+// A game loop of a button's animation counts the wait down; at 0 the next loop steps to the next frame, sets the next
+// wait, runs the frame's event and shows the frame
+TEST_F(GameAnimations, ButtonAnimationWaitsThenSteps)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    Game &game = Game::Current();
+    AnimateButton(0, 0, kAnimFlow_Once);
+    TickButtons(kAnimFrameDelay0);
+    ASSERT_EQ(1u, game.ButtonAnimations.size());
+    EXPECT_EQ(0, game.ButtonAnimations[0].Frame);
+    EXPECT_EQ(0, game.ButtonAnimations[0].Wait);
+    TickButtons(1);
+    EXPECT_EQ(1, game.ButtonAnimations[0].Frame);
+    EXPECT_EQ(kAnimFrameDelay1, game.ButtonAnimations[0].Wait);
+    EXPECT_EQ(kFirstSprite + 1, game.GuiButtons[0].GetNormalImage());
+    EXPECT_EQ((std::vector<std::string>{"button0_FrameEvent(0,0)", "button0_FrameEvent(0,1)"}), Calls());
+}
+
+// D1: at the end of a button's Once animation its record goes: View, Loop and Frame read 0, and the button keeps the
+// last frame's sprite as its normal image (D10)
+TEST_F(GameAnimations, ButtonAnimationOnceEndsOnTheLastFrame)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    Game &game = Game::Current();
+    GUIButton &btn = game.GuiButtons[0];
+    AnimateButton(0, 0, kAnimFlow_Once);
+    TickButtons(kLoopsToTheEnd - 1);
+    EXPECT_EQ(1u, game.ButtonAnimations.size());
+    TickButtons(1);
+    EXPECT_TRUE(game.ButtonAnimations.empty());
+    EXPECT_EQ(0, Button_GetAnimView(&btn));
+    EXPECT_EQ(0, Button_GetAnimLoop(&btn));
+    EXPECT_EQ(0, Button_GetAnimFrame(&btn));
+    EXPECT_EQ(kFirstSprite + 1, btn.GetNormalImage());
+    EXPECT_EQ((std::vector<std::string>{"button0_FrameEvent(0,0)", "button0_FrameEvent(0,1)"}), Calls());
+}
+
+// D1: a button's OnceAndReset animation ends as Once does: the first frame is not shown, the last stays, no event
+TEST_F(GameAnimations, ButtonAnimationOnceAndResetEndsOnTheLastFrame)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    Game &game = Game::Current();
+    GUIButton &btn = game.GuiButtons[0];
+    AnimateButton(0, 0, kAnimFlow_OnceAndReset);
+    TickButtons(kLoopsToTheEnd);
+    EXPECT_TRUE(game.ButtonAnimations.empty());
+    EXPECT_EQ(0, Button_GetAnimView(&btn));
+    EXPECT_EQ(0, Button_GetAnimFrame(&btn));
+    EXPECT_EQ(kFirstSprite + 1, btn.GetNormalImage());
+    EXPECT_EQ((std::vector<std::string>{"button0_FrameEvent(0,0)", "button0_FrameEvent(0,1)"}), Calls());
+}
+
+// A button's Repeat animation goes on from the first frame, with its wait, its event and its sprite
+TEST_F(GameAnimations, ButtonAnimationRepeatStartsAgain)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    Game &game = Game::Current();
+    AnimateButton(0, 0, kAnimFlow_Repeat);
+    TickButtons(kLoopsToTheEnd);
+    ASSERT_EQ(1u, game.ButtonAnimations.size());
+    EXPECT_EQ(0, game.ButtonAnimations[0].Frame);
+    EXPECT_EQ(kAnimFrameDelay0, game.ButtonAnimations[0].Wait);
+    EXPECT_EQ(kFirstSprite, game.GuiButtons[0].GetNormalImage());
+    EXPECT_EQ(
+        (std::vector<std::string>{"button0_FrameEvent(0,0)", "button0_FrameEvent(0,1)", "button0_FrameEvent(0,0)"}),
+        Calls());
+}
+
+// D2: a button's repeating animation of a one-frame loop runs the frame's event (and asks for its sound) at every
+// step; the character only at the start
+TEST_F(GameAnimations, ButtonOneFrameLoopRunsItsEventAtEveryStep)
+{
+    ASSERT_TRUE(_scripts->IsReady());
+    Game &game = Game::Current();
+    AnimateButton(1, 0, kAnimFlow_Repeat);
+    TickButtons(3);
+    ASSERT_EQ(1u, game.ButtonAnimations.size());
+    EXPECT_EQ(0, game.ButtonAnimations[0].Frame);
+    EXPECT_EQ((std::vector<std::string>(4, "button0_FrameEvent(1,0)")), Calls());
+}
+
+// D12: a character's move along a path starts on the path's first point forwards and on its last point backwards; the
+// first game loop steps from there (a walk speed of 2)
+TEST_F(GameAnimations, CharacterPathMoveStartsOnItsFirstPoint)
+{
+    Character &ch = Game::Current().Characters[0];
+    const std::vector<Point> path = {{10, 20}, {20, 20}};
+    move_character(&ch, path, false /* no walk animation */, RunPathParams(kAnimFlow_Once, kAnimDirForward));
+    EXPECT_TRUE(ch.IsMoving());
+    EXPECT_EQ(Point(10, 20), Point(ch.X, ch.Y));
+    EXPECT_EQ(20, Character_GetDestinationX(&ch));
+    TickCharacter(1);
+    EXPECT_EQ(Point(12, 20), Point(ch.X, ch.Y));
+    move_character(&ch, path, false, RunPathParams(kAnimFlow_Once, kAnimDirBackward));
+    EXPECT_TRUE(ch.IsMoving());
+    EXPECT_EQ(Point(20, 20), Point(ch.X, ch.Y));
+    TickCharacter(1);
+    EXPECT_EQ(Point(18, 20), Point(ch.X, ch.Y));
+}
+
+// A character's move runs to the path's end; then the move list and the script's MotionPath are released
+TEST_F(GameAnimations, CharacterPathMoveEndsAndReleasesItsList)
+{
+    Game &game = Game::Current();
+    Character &ch = game.Characters[0];
+    move_character(&ch, {{10, 20}, {20, 20}}, false, RunPathParams(kAnimFlow_Once, kAnimDirForward));
+    ASSERT_NE(nullptr, Character_GetMotionPath(&ch));
+    EXPECT_GT(ch.MoveListHandle, 0);
+    EXPECT_EQ(1, MoveListsInUse());
+    TickCharacter(4);
+    EXPECT_TRUE(ch.IsMoving());
+    TickCharacter(1);
+    EXPECT_FALSE(ch.IsMoving());
+    EXPECT_EQ(Point(20, 20), Point(ch.X, ch.Y));
+    EXPECT_EQ(MoveState::kNoMoveList, ch.MoveListID);
+    EXPECT_EQ(0, ch.MoveListHandle);
+    EXPECT_EQ(0, MoveListsInUse());
+}
+
+// D13: a path of one point or of two equal points, or a destination where the character stands, stops a move in
+// progress (the character on the path's point); the object goes on moving
+TEST_F(GameAnimations, CharacterDegeneratePathStopsTheMove)
+{
+    Game &game = Game::Current();
+    Character &ch = game.Characters[0];
+    const std::vector<Point> moving = {{10, 20}, {20, 20}};
+    const std::vector<std::vector<Point>> degenerate = {{{15, 25}}, {{15, 25}, {15, 25}}};
+    for (const std::vector<Point> &path : degenerate)
+    {
+        move_character(&ch, moving, false, RunPathParams(kAnimFlow_Once, kAnimDirForward));
+        TickCharacter(1);
+        ASSERT_TRUE(ch.IsMoving());
+        move_character(&ch, path, false, RunPathParams(kAnimFlow_Once, kAnimDirForward));
+        EXPECT_FALSE(ch.IsMoving()) << path.size();
+        EXPECT_EQ(Point(15, 25), Point(ch.X, ch.Y)) << path.size();
+        EXPECT_EQ(0, MoveListsInUse()) << path.size();
+    }
+    move_character(&ch, moving, false, RunPathParams(kAnimFlow_Once, kAnimDirForward));
+    TickCharacter(1);
+    ASSERT_TRUE(ch.IsMoving());
+    move_character(&ch, ch.X, ch.Y, true /* ignore walls */, false);
+    EXPECT_FALSE(ch.IsMoving());
+    EXPECT_EQ(Point(12, 20), Point(ch.X, ch.Y));
+}
+
+// D14: a second move during a move stops the first (its list is released) and starts on the new path
+TEST_F(GameAnimations, CharacterSecondMoveReplacesTheFirst)
+{
+    Game &game = Game::Current();
+    Character &ch = game.Characters[0];
+    move_character(&ch, {{10, 20}, {20, 20}}, false, RunPathParams(kAnimFlow_Once, kAnimDirForward));
+    TickCharacter(1);
+    move_character(&ch, {{30, 40}, {40, 40}}, false, RunPathParams(kAnimFlow_Once, kAnimDirForward));
+    EXPECT_TRUE(ch.IsMoving());
+    EXPECT_EQ(Point(30, 40), Point(ch.X, ch.Y));
+    EXPECT_EQ(40, Character_GetDestinationX(&ch));
+    EXPECT_EQ(1, MoveListsInUse());
+}
+
+// Character.StopMoving ends a move where the character is, and releases the list
+TEST_F(GameAnimations, CharacterStopMovingStopsWhereItIs)
+{
+    Game &game = Game::Current();
+    Character &ch = game.Characters[0];
+    move_character(&ch, {{10, 20}, {20, 20}}, false, RunPathParams(kAnimFlow_Once, kAnimDirForward));
+    TickCharacter(1);
+    Character_StopMoving(&ch);
+    EXPECT_FALSE(ch.IsMoving());
+    EXPECT_EQ(Point(12, 20), Point(ch.X, ch.Y));
+    EXPECT_EQ(0, MoveListsInUse());
+}
+
+// D13: Character.MovePath with no path (null, or an array that does not resolve to points) warns and stops a move in
+// progress; the object's goes on
+TEST_F(GameAnimations, CharacterMovePathWithoutAPathStopsTheMove)
+{
+    Character &ch = Game::Current().Characters[0];
+    move_character(&ch, {{10, 20}, {20, 20}}, false, RunPathParams(kAnimFlow_Once, kAnimDirForward));
+    TickCharacter(1);
+    ASSERT_TRUE(ch.IsMoving());
+    Character_MovePath(&ch, nullptr, 0 /* not blocking */, kAnimFlow_Once, kAnimDirForward);
+    EXPECT_FALSE(ch.IsMoving());
+    EXPECT_EQ(Point(12, 20), Point(ch.X, ch.Y));
 }

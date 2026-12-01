@@ -20,10 +20,12 @@
 #include "game/character_def.h"
 #include "game/customproperties.h"
 #include "game/dialog_def.h"
+#include "game/game.h"
 #include "game/game_init.h"
 #include "game/inventory_item_def.h"
 #include "game/script.h"
 #include "game/view_def.h"
+#include "game/world/move_list.h"
 #include "gui/guibutton.h"
 #include "gui/guiinv.h"
 #include "gui/guilabel.h"
@@ -32,7 +34,10 @@
 #include "gui/guislider.h"
 #include "gui/guitextbox.h"
 #include "platform/base/engine_services.h"
+#include "script/cc_internal.h"
 #include "script/runtimescript.h"
+#include "script/script_runtime.h"
+#include "script/systemimports.h"
 #include "util/string.h"
 #include "util/string_types.h"
 
@@ -246,6 +251,35 @@ void MakeViews(GameDef &def)
     def.Views[kEmptyView].Loops[0].Initialize(0);
 }
 
+void MakeAnimationView(ViewDef &view, int first_sprite)
+{
+    view.Initialize(2);
+    view.Loops[0].Initialize(2);
+    view.Loops[1].Initialize(1);
+    const int delays[] = {kAnimFrameDelay0, kAnimFrameDelay1, 0};
+    int n = 0;
+    for (int loop = 0; loop < 2; ++loop)
+    {
+        for (ViewFrameDef &frame : view.Loops[loop].Frames)
+        {
+            frame = ViewFrameDef();
+            frame.Sprite = first_sprite + n;
+            frame.Delay = static_cast<int16_t>(delays[n]);
+            frame.LinkedAudio = -1;
+            frame.EventName = String::FromFormat("frame%d", n);
+            ++n;
+        }
+    }
+}
+
+int MoveListsInUse()
+{
+    int count = 0;
+    for (uint32_t i = 1; i < get_movelists().size(); ++i)
+        count += get_movelist(i) != nullptr;
+    return count;
+}
+
 HError StartWholeGame(Game &game)
 {
     const bool clip_controls = GUI::Options.ClipControls;
@@ -278,6 +312,135 @@ EmptyScripts::~EmptyScripts()
 bool EmptyScripts::IsReady() const
 {
     return _game.Scripts.Global != nullptr;
+}
+
+namespace
+{
+
+const char *const kRecordImport = "TestRecordCall^3";
+const char *const kUnhandledEvent = "unhandled_event";
+const char *const kFrameEventSuffix = "_FrameEvent";
+
+// The two parameters that a recording function passes on, by their index, and the number of parameters it declares:
+// unhandled_event's two (the location type, the mode); a view frame event's loop and frame (its parameters are the
+// object, the view, the loop, the frame and the event's name: RunViewFrameEvent); none for the others
+struct RecordedArguments
+{
+    int First = -1;
+    int Second = -1;
+    int Declared = 0;
+};
+
+RecordedArguments RecordedArgumentsOf(const std::string &name)
+{
+    if (name == kUnhandledEvent)
+        return {0, 1, 2};
+    const std::string suffix = kFrameEventSuffix;
+    if (name.size() > suffix.size() && name.compare(name.size() - suffix.size(), suffix.size(), suffix) == 0)
+        return {2, 3, 5};
+    return {};
+}
+
+// Assembles a script of the recording functions names[first] to names[first + count - 1]: function i calls the import
+// (index 0 of the script's imports) as TestRecordCall(i, a, b), a and b the parameters that RecordedArgumentsOf names,
+// else 0. Each function starts with SCMD_THISBASE as the compiler writes one, and calls the import with the
+// instructions the compiler writes for a call (ScriptBytecodeCalls).
+void AssembleRecording(ccScript &script, const char *script_name, const std::vector<std::string> &names, size_t first,
+                       size_t count)
+{
+    script = ccScript();
+    script.scriptname = script_name;
+    script.imports = {kRecordImport};
+    for (size_t i = first; i < first + count; ++i)
+    {
+        const int32_t start = static_cast<int32_t>(script.code.size());
+        const RecordedArguments args = RecordedArgumentsOf(names[i]);
+        std::vector<int32_t> &code = script.code;
+        code.insert(code.end(), {SCMD_THISBASE, start});
+        // the import's arguments are pushed from the last: b, a, the index; parameter n of the function lies 8 + 4 * n
+        // bytes below the stack's top, over the return address
+        for (const int param : {args.Second, args.First})
+        {
+            if (param >= 0)
+                code.insert(code.end(), {SCMD_LOADSPOFFS, 8 + 4 * param, SCMD_MEMREAD, SREG_AX});
+            else
+                code.insert(code.end(), {SCMD_LITTOREG, SREG_AX, 0});
+            code.insert(code.end(), {SCMD_PUSHREAL, SREG_AX});
+        }
+        code.insert(code.end(), {SCMD_LITTOREG, SREG_AX, static_cast<int32_t>(i), SCMD_PUSHREAL, SREG_AX,
+                                 SCMD_NUMFUNCARGS, 3, SCMD_LITTOREG, SREG_AX, 0});
+        script.fixups.push_back(static_cast<int32_t>(code.size()) - 1);
+        script.fixuptypes.push_back(FIXUP_IMPORT);
+        code.insert(code.end(), {SCMD_CALLEXT, SREG_AX, SCMD_SUBREALSTACK, 3, SCMD_LITTOREG, SREG_AX, 0, SCMD_RET});
+        script.exports.emplace_back(String::FromFormat("%s$%d", names[i].c_str(), args.Declared).GetCStr());
+        script.export_addr.push_back((EXPORT_FUNCTION << 24) | start);
+    }
+    script.sectionNames.emplace_back(script_name);
+    script.sectionOffsets.push_back(0);
+}
+
+// A script of the recording functions, linked with the import
+PRuntimeScript LinkRecording(const ccScript &compiled)
+{
+    std::shared_ptr<RuntimeScript> script = RuntimeScript::Create(&compiled);
+    if (!script || !script->ResolveImports(simp))
+        return nullptr;
+    return script;
+}
+
+} // namespace
+
+RecordingScripts *RecordingScripts::_current = nullptr;
+
+RecordingScripts::RecordingScripts(Game &for_game, const std::vector<std::string> &global_functions,
+                                   const std::vector<std::string> &room_functions)
+    : _game(for_game),
+      _wasExecutor(std::move(scriptExecutor))
+{
+    _names = global_functions;
+    _names.insert(_names.end(), room_functions.begin(), room_functions.end());
+    InitScriptExec();
+    ccAddExternalStaticFunction(kRecordImport, Record);
+    _current = this;
+    Room &room = Room::Current();
+    _wasGlobal = std::move(_game.Scripts.Global);
+    _wasRoomScript = std::move(room.Script);
+    AssembleRecording(_globalScript, "GlobalScript.asc", _names, 0, global_functions.size());
+    AssembleRecording(_roomScript, "room1.asc", _names, global_functions.size(), room_functions.size());
+    _game.Scripts.Global = LinkRecording(_globalScript);
+    room.Script = LinkRecording(_roomScript);
+}
+
+RecordingScripts::~RecordingScripts()
+{
+    _game.Scripts.Global = std::move(_wasGlobal);
+    Room::Current().Script = std::move(_wasRoomScript);
+    _current = nullptr;
+    ccRemoveExternalSymbol(kRecordImport);
+    ShutdownScriptExec();
+    scriptExecutor = std::move(_wasExecutor);
+}
+
+bool RecordingScripts::IsReady() const
+{
+    return _game.Scripts.Global != nullptr && Room::Current().Script != nullptr;
+}
+
+RuntimeScriptValue RecordingScripts::Record(const RuntimeScriptValue *params, int32_t param_count)
+{
+    RecordingScripts *scripts = _current;
+    if (!scripts || param_count < 3 || params[0].IValue < 0 ||
+        static_cast<size_t>(params[0].IValue) >= scripts->_names.size())
+        return RuntimeScriptValue().SetInt32(0);
+    const std::string &name = scripts->_names[static_cast<size_t>(params[0].IValue)];
+    if (RecordedArgumentsOf(name).Declared > 0)
+        scripts->_calls.emplace_back(
+            String::FromFormat("%s(%d,%d)", name.c_str(), params[1].IValue, params[2].IValue).GetCStr());
+    else
+        scripts->_calls.push_back(name);
+    if (name == scripts->_roomChangingFunction)
+        EngineServices::Current().RoomChangeCount++;
+    return RuntimeScriptValue().SetInt32(0);
 }
 
 } // namespace TestGame

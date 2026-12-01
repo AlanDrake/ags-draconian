@@ -13,10 +13,13 @@
 //=============================================================================
 #pragma once
 
+#include <vector>
+
 #include "game/common_defines.h"
 #include "game/dynobj/script_objects.h"
 #include "game/runtime_defines.h"
 #include "gfx/gfx_def.h"
+#include "util/geometry.h"
 
 namespace AGS
 {
@@ -153,6 +156,13 @@ void update_object_scale(Game &game, Room &room, int &res_zoom, int &res_width, 
 // as wide as its BlockingRect (the object's width minus 4 if unset) and as tall (5 pixels around its Y if
 // unset), centred on the object's X, then shifted by the BlockingRect's left and top.
 Rect get_object_blocking_rect(Room &room, int obj_id);
+// Starts the object's move along the path (the object put on the path's first point, whatever the direction) or,
+// without one, along a route from where it stands to tox, toy that the pathfinder finds on the walkable areas; speed is
+// the speed on both axes, ignwal a move that ignores the walkable areas. An empty path, a destination where the object
+// stands or no route starts nothing and leaves a move in progress going; a new move replaces one in progress without
+// releasing its move list.
+void move_object(int obj_id, const std::vector<Point> *path, int tox, int toy, int speed, bool ignwal,
+                 const RunPathParams &run_params);
 // Tells if the point x,y hits the sprite sprit: it is inside the area arx,ary,spww,sphh and, if the pixel-perfect
 // game option is on, the sprite's pixel there is not transparent (sprite_flags mirror the pixel lookup).
 // x,y and arx,ary must be in the same space; the callers pass a point already converted to the object's local

@@ -14,21 +14,27 @@
 //
 // The game that the engine's tests and the save reader's fuzz target make by
 // hand: its definition (MakeDefinition: of each entity two or more, with values
-// of their own), its start as a new game starts (StartWholeGame), and an empty
-// global script (EmptyScripts). No game file is read.
+// of their own), its start as a new game starts (StartWholeGame), an empty
+// global script (EmptyScripts), and scripts whose functions record that they
+// ran (RecordingScripts). No game file is read.
 //
 //=============================================================================
 #pragma once
 
 #include <memory>
+#include <string>
 #include <type_traits>
+#include <vector>
 
 #include "game/game_context.h"
 #include "game/game_def.h"
+#include "game/view_def.h"
+#include "game/world/room_context.h"
 #include "gfx/gfx_def.h"
 #include "gui/guicontrol.h"
 #include "gui/guidefines.h"
 #include "script/cc_script.h"
+#include "script/runtimescriptvalue.h"
 #include "script/scriptexecutor.h"
 #include "util/error.h"
 
@@ -152,6 +158,16 @@ void MakeCustomProperties(GameDef &def);
 // The views of MakeDefinition: in the framed view, frame n of FramePic(n)... with an event name "step<n>"
 void MakeViews(GameDef &def);
 
+// The view animation of the tests that pin it per type (PLAN.md 5.10), the same for every type: loop 0 of two frames,
+// of sprites first_sprite and first_sprite + 1 and delays kAnimFrameDelay0 and kAnimFrameDelay1, and loop 1 of one
+// frame, of sprite first_sprite + 2 and delay 0; every frame without a sound and with an event name. The view's loops
+// are replaced.
+const int kAnimFrameDelay0 = 3;
+const int kAnimFrameDelay1 = 5;
+void MakeAnimationView(ViewDef &view, int first_sprite);
+// The number of the current game's move lists in use (get_movelist finds them), for the tests of the moves
+int MoveListsInUse();
+
 // Starts a game as a new game starts (StartGame), made the current one for the time of it: the current game (the
 // caller empties the pool first) or a game aside, the current game staying the current one. The GUIs' controls are
 // clipped to their rectangles, so that no font or sprite is measured, and GUI::Context's color depth is set
@@ -175,6 +191,50 @@ private:
     Game &_game;
     std::unique_ptr<ScriptExecutor> _wasExecutor;
     ccScript _script;
+};
+
+// A global script and a room script whose functions record that they ran, for the tests of which script functions the
+// engine runs and in what order. One exported function for each name given, which calls the test's import
+// "TestRecordCall^3" with its own index; "unhandled_event" also gives its two arguments (the location type and the
+// cursor mode), and a name ending in "_FrameEvent" (a view frame's event) the loop and the frame it is given.
+// Assembled by hand: the programs that link this file have no script compiler. Installed as the game's
+// global script and the current room's script, with the script executor and the script threads that a game's start
+// makes (InitScriptExec): run_event_script runs them through RunScriptFunction as in a game. The destructor puts the
+// executor and the two scripts back, drops the threads (no test program has them otherwise), and removes the import.
+class RecordingScripts
+{
+public:
+    RecordingScripts(Game &for_game, const std::vector<std::string> &global_functions,
+                     const std::vector<std::string> &room_functions);
+    ~RecordingScripts();
+
+    RecordingScripts(const RecordingScripts &) = delete;
+    RecordingScripts &operator=(const RecordingScripts &) = delete;
+
+    bool IsReady() const;
+    // The functions that ran since the start or the last ClearCalls, in their order: the name, or
+    // "unhandled_event(<what>,<mode>)", "<name>_FrameEvent(<loop>,<frame>)"
+    const std::vector<std::string> &Calls() const { return _calls; }
+    void ClearCalls() { _calls.clear(); }
+    // The function that, each time it runs, counts a room change (EngineServices::RoomChangeCount) as a script that
+    // changed the room does: what runs after it in the same event is skipped
+    void ChangeRoomIn(const std::string &function) { _roomChangingFunction = function; }
+
+private:
+    static RuntimeScriptValue Record(const RuntimeScriptValue *params, int32_t param_count);
+
+    // The instance whose scripts run: the import is a plain function
+    static RecordingScripts *_current;
+
+    Game &_game;
+    std::vector<std::string> _names; // the global script's functions, then the room script's
+    std::vector<std::string> _calls;
+    std::string _roomChangingFunction;
+    std::unique_ptr<ScriptExecutor> _wasExecutor;
+    PRuntimeScript _wasGlobal;
+    PRuntimeScript _wasRoomScript;
+    ccScript _globalScript;
+    ccScript _roomScript;
 };
 
 } // namespace TestGame

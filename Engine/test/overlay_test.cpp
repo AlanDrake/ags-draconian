@@ -17,12 +17,17 @@
 // where speech is placed above a character (autoposition_overlay), including
 // the clamping at the screen edges and the camera scroll; the tables of an
 // overlay's and an animation's states, and the live objects made of them.
+// PLAN.md 5.10's pins, as they are: an overlay's tint, light, scale and flip
+// through its script functions, and an animated overlay's view animation.
 //
 //=============================================================================
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "game/anim_flow.h"
+#include "game/dynobj/script_overlay.h"
 #include "game/game.h"
 #include "game/game_context.h"
 #include "game/game_def.h"
@@ -38,6 +43,7 @@
 #include "gfx/sprite_cache.h"
 #include "gtest/gtest.h"
 #include "platform/base/engine_services.h"
+#include "test_game.h"
 #include "util/field_table.h"
 
 using namespace AGS::Common;
@@ -353,4 +359,291 @@ TEST(OverlayState, OverlayOfAStateDerivesTheScaledSize)
     EXPECT_EQ("", FieldLines(DiffFields(anim_state, anim.GetState())));
     EXPECT_EQ(anim_state.OverlayID, anim.GetOverID());
     EXPECT_EQ(anim_state.Loop, anim.GetLoop());
+}
+
+//=============================================================================
+// PLAN.md 5.10: an overlay's tint, light, scale and flip through its script functions, and an animated overlay's view
+// animation, pinned as they are; the characters', buttons' and GUIs' are in game_entities_test.cpp, the room objects'
+// in room_state_test.cpp. The differences between the types are numbered D<n> as PLAN.md 5.10 lists them.
+//=============================================================================
+
+namespace
+{
+
+// An overlay of sprite kSprite20x10 in the screen layer of the current game; its script object is one of the test's,
+// not in the managed pool
+int AddScriptOverlay()
+{
+    return static_cast<int>(add_screen_overlay(false, 10, 10, OVER_CUSTOM, kSprite20x10));
+}
+
+} // namespace
+
+// Overlay.Tint takes each of its five values in 0..255; a value just outside (-1, 256) makes it ignore the call: a
+// warning, no flag changed. The same rule for characters and objects (their tests).
+TEST_F(OverlayLayout, OverlayTintIgnoresAValueOutside0To255)
+{
+    ScriptOverlay script_over(AddScriptOverlay());
+    for (int arg = 0; arg < 5; ++arg)
+    {
+        SCOPED_TRACE(testing::Message() << "argument " << arg);
+        for (int value : {-1, 256})
+        {
+            Overlay_RemoveTint(&script_over);
+            int args[5] = {10, 20, 30, 40, 50};
+            args[arg] = value;
+            Overlay_Tint(&script_over, args[0], args[1], args[2], args[3], args[4]);
+            EXPECT_FALSE(Overlay_GetHasTint(&script_over)) << value;
+            EXPECT_FALSE(Overlay_GetHasLight(&script_over)) << value;
+        }
+        for (int value : {0, 255})
+        {
+            Overlay_RemoveTint(&script_over);
+            int args[5] = {10, 20, 30, 40, 50};
+            args[arg] = value;
+            Overlay_Tint(&script_over, args[0], args[1], args[2], args[3], args[4]);
+            EXPECT_TRUE(Overlay_GetHasTint(&script_over)) << value;
+            const int stored[5] = {Overlay_GetTintRed(&script_over), Overlay_GetTintGreen(&script_over),
+                                   Overlay_GetTintBlue(&script_over), Overlay_GetTintSaturation(&script_over),
+                                   Overlay_GetTintLuminance(&script_over)};
+            EXPECT_EQ(value, stored[arg]);
+        }
+    }
+    remove_all_overlays();
+}
+
+// Overlay.Tint stores the five values, sets the tint's flag and clears the light's; the getters give the values while
+// the tint is on, LightLevel 0
+TEST_F(OverlayLayout, OverlayTintStoresTheValuesAndTakesTheTintFlag)
+{
+    ScriptOverlay script_over(AddScriptOverlay());
+    Overlay_SetLightLevel(&script_over, 60);
+    Overlay_Tint(&script_over, 1, 2, 3, 4, 5);
+    EXPECT_TRUE(Overlay_GetHasTint(&script_over));
+    EXPECT_FALSE(Overlay_GetHasLight(&script_over));
+    EXPECT_EQ(1, Overlay_GetTintRed(&script_over));
+    EXPECT_EQ(2, Overlay_GetTintGreen(&script_over));
+    EXPECT_EQ(3, Overlay_GetTintBlue(&script_over));
+    EXPECT_EQ(4, Overlay_GetTintSaturation(&script_over));
+    EXPECT_EQ(5, Overlay_GetTintLuminance(&script_over));
+    EXPECT_EQ(0, Overlay_GetLightLevel(&script_over));
+    remove_all_overlays();
+}
+
+// D16: Overlay.SetLightLevel sets the light's flag, clears the tint's, and zeroes the tint's color and level, which the
+// character and the object keep; through the getters the two look the same (0 without the tint's flag)
+TEST_F(OverlayLayout, OverlayLightLevelZeroesTheTintValues)
+{
+    const int over_id = AddScriptOverlay();
+    ScriptOverlay script_over(over_id);
+    Overlay_Tint(&script_over, 1, 2, 3, 4, 5);
+    Overlay_SetLightLevel(&script_over, 60);
+    EXPECT_FALSE(Overlay_GetHasTint(&script_over));
+    EXPECT_TRUE(Overlay_GetHasLight(&script_over));
+    EXPECT_EQ(60, Overlay_GetLightLevel(&script_over));
+    const ScreenOverlay &over = *get_overlay(over_id);
+    EXPECT_EQ(0, over.GetTintR());
+    EXPECT_EQ(0, over.GetTintG());
+    EXPECT_EQ(0, over.GetTintB());
+    EXPECT_EQ(0, over.GetTintLevel());
+    EXPECT_EQ(60, over.GetTintLight());
+    EXPECT_EQ(0, Overlay_GetTintRed(&script_over));
+    EXPECT_EQ(0, Overlay_GetTintLuminance(&script_over));
+    remove_all_overlays();
+}
+
+// D15: Overlay.SetLightLevel clamps to -255..255, as the character and the region do; the object does not
+TEST_F(OverlayLayout, OverlayLightLevelIsClamped)
+{
+    ScriptOverlay script_over(AddScriptOverlay());
+    const std::pair<int, int> cases[] = {{-256, -255}, {-255, -255}, {255, 255}, {256, 255}, {300, 255}, {70000, 255}};
+    for (const auto &c : cases)
+    {
+        Overlay_SetLightLevel(&script_over, c.first);
+        EXPECT_EQ(c.second, Overlay_GetLightLevel(&script_over)) << c.first;
+    }
+    remove_all_overlays();
+}
+
+// Overlay.RemoveTint clears the tint's and the light's flags, also on an overlay without either (no warning, unlike
+// the character and the object)
+TEST_F(OverlayLayout, OverlayRemoveTintClearsBothFlags)
+{
+    ScriptOverlay script_over(AddScriptOverlay());
+    Overlay_Tint(&script_over, 1, 2, 3, 4, 5);
+    Overlay_RemoveTint(&script_over);
+    EXPECT_FALSE(Overlay_GetHasTint(&script_over));
+    EXPECT_FALSE(Overlay_GetHasLight(&script_over));
+    Overlay_SetLightLevel(&script_over, 60);
+    Overlay_RemoveTint(&script_over);
+    EXPECT_FALSE(Overlay_GetHasTint(&script_over));
+    EXPECT_FALSE(Overlay_GetHasLight(&script_over));
+    Overlay_RemoveTint(&script_over);
+    EXPECT_FALSE(Overlay_GetHasTint(&script_over));
+    remove_all_overlays();
+}
+
+// D17: an overlay's scale takes any factor, 0 and negatives included, with no check; the character and the object
+// refuse a scaling without ManualScaling and clamp it to 1..32767 percent
+TEST_F(OverlayLayout, OverlayScaleTakesAnyFactor)
+{
+    const int over_id = AddScriptOverlay();
+    ScriptOverlay script_over(over_id);
+    for (float factor : {2.f, 0.f, -1.5f})
+    {
+        Overlay_SetScale(&script_over, factor, factor);
+        EXPECT_EQ(factor, Overlay_GetScaleX(&script_over));
+        EXPECT_EQ(factor, Overlay_GetScaleY(&script_over));
+    }
+    // a negative factor gives a negative scaled size
+    EXPECT_EQ(Size(-30, -15), get_overlay(over_id)->GetScaledSize());
+    remove_all_overlays();
+}
+
+// D19: Overlay.Flip warns and takes none for a value outside the enum; Button.GraphicFlip keeps the low bits of any
+// value
+TEST_F(OverlayLayout, OverlayFlipOutsideTheEnumIsNone)
+{
+    ScriptOverlay script_over(AddScriptOverlay());
+    const std::pair<int, int> cases[] = {
+        {kFlip_Vertical, kFlip_Vertical}, {7, kFlip_None}, {4, kFlip_None}, {kFlip_Both, kFlip_Both}, {-1, kFlip_None}};
+    for (const auto &c : cases)
+    {
+        Overlay_SetFlip(&script_over, c.first);
+        EXPECT_EQ(c.second, Overlay_GetFlip(&script_over)) << c.first;
+    }
+    remove_all_overlays();
+}
+
+// Fixture: OverlayLayout with view 1, the animation view of the 5.10 tests (MakeAnimationView on the fixture's sprites
+// 1 to 3), and an animated overlay of the current game with its script object (one of the test's, not in the managed
+// pool). The engine globals it touches besides OverlayLayout's, reset in TearDown: the game's overlays and their
+// animations, the definition's view count.
+class OverlayAnimation : public OverlayLayout
+{
+protected:
+    static constexpr int kView = 1;
+    static constexpr int kFirstSprite = kSprite20x10;
+    // The game loops from the start of an animation of loop 0 with no delay of its own to its end: the first frame's
+    // wait, the step, the second frame's wait, the step that ends it
+    static constexpr int kLoopsToTheEnd = kAnimFrameDelay0 + 1 + kAnimFrameDelay1 + 1;
+
+    void SetUp() override
+    {
+        OverlayLayout::SetUp();
+        Game &game = Game::Current();
+        game.Views.resize(2);
+        MakeAnimationView(game.Views[kView], kFirstSprite);
+        _wasViewCount = game.Def().ViewCount;
+        game.MutableDef().ViewCount = 2;
+        _overID = AddScriptOverlay();
+        CreateAnimatedOverlay(_overID, false);
+        _scriptOver = std::make_unique<ScriptAnimatedOverlay>(_overID);
+    }
+
+    void TearDown() override
+    {
+        remove_all_overlays();
+        Game::Current().MutableDef().ViewCount = _wasViewCount;
+        OverlayLayout::TearDown();
+    }
+
+    void Animate(int loop, int delay, AnimFlowStyle flow)
+    {
+        AnimatedOverlay_Animate(_scriptOver.get(), kView + 1, loop, delay, flow, 0 /* not blocking */, kAnimDirForward,
+                                0, 100);
+    }
+
+    // n game loops of the overlays' animations, as GameUpdatePersistentAnimations runs them
+    static void Tick(int n)
+    {
+        for (int i = 0; i < n; ++i)
+            UpdateOverlayAnimations();
+    }
+
+    int Wait() const { return GetOverlayAnimation(_overID)->GetState().AnimWait; }
+    int Sprite() const { return get_overlay(_overID)->GetSpriteNum(); }
+
+    int _overID = -1;
+    std::unique_ptr<ScriptAnimatedOverlay> _scriptOver;
+    int _wasViewCount = 0;
+};
+
+// The start of an overlay's animation: the first frame, its wait (the delay plus the frame's, an int: D9) and its
+// sprite
+TEST_F(OverlayAnimation, StartsOnItsFirstFrame)
+{
+    Animate(0, 2, kAnimFlow_Once);
+    EXPECT_TRUE(AnimatedOverlay_GetAnimating(_scriptOver.get()));
+    EXPECT_EQ(kView + 1, AnimatedOverlay_GetView(_scriptOver.get()));
+    EXPECT_EQ(0, AnimatedOverlay_GetLoop(_scriptOver.get()));
+    EXPECT_EQ(0, AnimatedOverlay_GetFrame(_scriptOver.get()));
+    EXPECT_EQ(2 + kAnimFrameDelay0, Wait());
+    EXPECT_EQ(kFirstSprite, Sprite());
+    Animate(0, 40000, kAnimFlow_Once);
+    EXPECT_EQ(40000 + kAnimFrameDelay0, Wait());
+}
+
+// A game loop of an overlay's animation counts the wait down; at 0 the next loop steps to the next frame, sets the
+// next wait and shows the frame
+TEST_F(OverlayAnimation, WaitsThenSteps)
+{
+    Animate(0, 0, kAnimFlow_Once);
+    Tick(kAnimFrameDelay0);
+    EXPECT_EQ(0, AnimatedOverlay_GetFrame(_scriptOver.get()));
+    EXPECT_EQ(0, Wait());
+    Tick(1);
+    EXPECT_EQ(1, AnimatedOverlay_GetFrame(_scriptOver.get()));
+    EXPECT_EQ(kAnimFrameDelay1, Wait());
+    EXPECT_EQ(kFirstSprite + 1, Sprite());
+}
+
+// D1: at the end of an overlay's Once animation the animation is reset: View reads 0, Loop and Frame 0; the overlay
+// keeps the last frame's sprite
+TEST_F(OverlayAnimation, OnceEndsOnTheLastFrame)
+{
+    Animate(0, 0, kAnimFlow_Once);
+    Tick(kLoopsToTheEnd - 1);
+    EXPECT_TRUE(AnimatedOverlay_GetAnimating(_scriptOver.get()));
+    Tick(1);
+    EXPECT_FALSE(AnimatedOverlay_GetAnimating(_scriptOver.get()));
+    EXPECT_EQ(0, AnimatedOverlay_GetView(_scriptOver.get()));
+    EXPECT_EQ(0, AnimatedOverlay_GetLoop(_scriptOver.get()));
+    EXPECT_EQ(0, AnimatedOverlay_GetFrame(_scriptOver.get()));
+    EXPECT_EQ(kFirstSprite + 1, Sprite());
+}
+
+// D1: an overlay's OnceAndReset animation ends as Once does: the first frame is not shown, the last stays
+TEST_F(OverlayAnimation, OnceAndResetEndsOnTheLastFrame)
+{
+    Animate(0, 0, kAnimFlow_OnceAndReset);
+    Tick(kLoopsToTheEnd);
+    EXPECT_FALSE(AnimatedOverlay_GetAnimating(_scriptOver.get()));
+    EXPECT_EQ(0, AnimatedOverlay_GetView(_scriptOver.get()));
+    EXPECT_EQ(0, AnimatedOverlay_GetFrame(_scriptOver.get()));
+    EXPECT_EQ(kFirstSprite + 1, Sprite());
+}
+
+// An overlay's Repeat animation goes on from the first frame, with its wait and its sprite
+TEST_F(OverlayAnimation, RepeatStartsAgain)
+{
+    Animate(0, 0, kAnimFlow_Repeat);
+    Tick(kLoopsToTheEnd);
+    EXPECT_TRUE(AnimatedOverlay_GetAnimating(_scriptOver.get()));
+    EXPECT_EQ(0, AnimatedOverlay_GetFrame(_scriptOver.get()));
+    EXPECT_EQ(kAnimFrameDelay0, Wait());
+    EXPECT_EQ(kFirstSprite, Sprite());
+}
+
+// D2: an overlay's repeating animation of a one-frame loop stays on the frame; it asks for the frame's sound at every
+// step (no frame event: the overlay has none), which only the audio system would show: not pinned
+TEST_F(OverlayAnimation, OneFrameLoopStaysOnItsFrame)
+{
+    Animate(1, 0, kAnimFlow_Repeat);
+    Tick(3);
+    EXPECT_TRUE(AnimatedOverlay_GetAnimating(_scriptOver.get()));
+    EXPECT_EQ(1, AnimatedOverlay_GetLoop(_scriptOver.get()));
+    EXPECT_EQ(0, AnimatedOverlay_GetFrame(_scriptOver.get()));
+    EXPECT_EQ(0, Wait());
+    EXPECT_EQ(kFirstSprite + 2, Sprite());
 }

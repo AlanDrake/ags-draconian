@@ -977,9 +977,6 @@ bool Object_IsInteractionAvailable(ScriptObject *obj, int mood)
     return (ciwas == 2);
 }
 
-void move_object(int obj_id, const std::vector<Point> *path, int tox, int toy, int speed, bool ignwal,
-                 const RunPathParams &run_params);
-
 void Object_DoMove(ScriptObject *obj, const char *api_name, void *path_arr, int x, int y, bool use_path, int speed,
                    int blocking, int ignwal, int repeat = kAnimFlow_Once, int direction = FORWARDS)
 {
