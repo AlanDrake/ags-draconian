@@ -332,8 +332,7 @@ void UpgradeGame(GameDef &game, GameDataVersion data_ver)
     if (data_ver < kGameVersion_400_09)
     {
         game.InventoryCursorHotspotColor = RemapFromLegacyColorNumber(game, game.InventoryCursorHotspotColor);
-        game.InventoryCursorHotspotCrossColor =
-            RemapFromLegacyColorNumber(game, game.InventoryCursorHotspotCrossColor);
+        game.InventoryCursorHotspotCrossColor = RemapFromLegacyColorNumber(game, game.InventoryCursorHotspotCrossColor);
     }
     // NOTE: OPT_GAMEFPS appeared in 4.0.0.14 (3.6.2.12 on the 3.x branch);
     // the older 4.x game data defaults to 40 fps
@@ -465,7 +464,7 @@ void UpgradeGUI(GameDef &game, GameDataVersion data_ver)
         {
             gui.SetBgColor(RemapFromLegacyColorNumber(game, gui.GetBgColor(), true));
             gui.SetFgColor(RemapFromLegacyColorNumber(game, gui.GetFgColor(), !gui.IsTextWindow()
-                                                       /* right, treat border as background for normal gui */));
+                                                      /* right, treat border as background for normal gui */));
         }
 
         for (auto &btn : game.GuiButtons)

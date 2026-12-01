@@ -114,8 +114,8 @@ static void DrawingSurface_DrawImageImpl(ScriptDrawingSurface *surface, Bitmap *
     if (src->GetColorDepth() != ds->GetColorDepth())
     {
         if (sprite_id >= 0)
-            debug_script_warn("DrawImage: Sprite %d color depth %d-bit not same as destination depth %d-bit",
-                              sprite_id, src->GetColorDepth(), ds->GetColorDepth());
+            debug_script_warn("DrawImage: Sprite %d color depth %d-bit not same as destination depth %d-bit", sprite_id,
+                              src->GetColorDepth(), ds->GetColorDepth());
         else
             debug_script_warn("DrawImage: Source image color depth %d-bit not same as destination depth %d-bit",
                               src->GetColorDepth(), ds->GetColorDepth());
