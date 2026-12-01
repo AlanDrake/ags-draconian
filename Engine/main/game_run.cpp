@@ -608,7 +608,7 @@ bool run_service_key_controls(KeyInput &out_key)
                 game.Characters[listed_char_id].IdleTimeLeft, game.Characters[listed_char_id].IsMoving() ? "yes" : "no",
                 game.Characters[listed_char_id].IsAnimating() ? "yes" : "no", game.Characters[listed_char_id].Following,
                 game.Characters[listed_char_id].Flags, game.Characters[listed_char_id].AnimWait,
-                game.Characters[listed_char_id].Scale);
+                ScalePercent(game.Characters[listed_char_id].Scale));
         }
         DisplayMB(buffer.GetCStr());
         return false;

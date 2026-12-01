@@ -20,6 +20,7 @@
 //=============================================================================
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 
 #include "game/anim_flow.h"
@@ -34,6 +35,20 @@ struct FieldTable;
 } // namespace Common
 } // namespace AGS
 
+// The scale of an entity (GraphicState::Scale) as the whole percent that the script, the walkable areas and every
+// size and position computed from the scale use, the nearest one: a factor of a whole percent is not exact in a float
+// (1.17f is below 1.17), so truncating it would lose a percent
+inline int ScalePercent(float scale)
+{
+    return static_cast<int>(std::lround(scale * 100.f));
+}
+
+// The factor of a scale given in percent
+inline float ScaleFromPercent(int percent)
+{
+    return static_cast<float>(percent) / 100.f;
+}
+
 // How the entity is drawn: its tint or light, scaling, rotation, shader and the size of its sprite
 struct GraphicState
 {
@@ -42,7 +57,8 @@ struct GraphicState
     int16_t TintBlue = 0;
     int16_t TintLevel = 0;             // script: TintSaturation
     int16_t TintLight = 0;             // script: TintLuminance, and LightLevel when the entity has a light
-    int16_t Scale = 100;               // zoom level, either manual or from the current area; script: Scaling
+    float Scale = 1.f;                 // the scale as a factor (1 = 100%), manual or from the current area; script:
+                                       // Scaling, in percent
     float Rotation = 0.f;              // script: GraphicRotation
     Pointf Pivot = Pointf(0.5f, 0.5f); // relative rotation pivot; default: center
     Point PivotOffset;                 // relative rotation pivot offset (in pixels)

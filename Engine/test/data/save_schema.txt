@@ -1,4 +1,4 @@
-revision 4
+revision 5
 [Game Info]
 GameInfo
     GameInfo: Map<String, String>
@@ -281,7 +281,7 @@ GraphicState
     TintBlue: Int
     TintLevel: Int
     TintLight: Int
-    Zoom: Int
+    Scale: Float
     Rotation: Float
     Pivot: List<Float>
     PivotOffset: List<Int>
@@ -549,7 +549,7 @@ GraphicState
     TintBlue: Int
     TintLevel: Int
     TintLight: Int
-    Zoom: Int
+    Scale: Float
     Rotation: Float
     Pivot: List<Float>
     PivotOffset: List<Int>
@@ -661,7 +661,7 @@ GraphicState
     TintBlue: Int
     TintLevel: Int
     TintLight: Int
-    Zoom: Int
+    Scale: Float
     Rotation: Float
     Pivot: List<Float>
     PivotOffset: List<Int>

@@ -98,8 +98,8 @@ struct CharacterState : public GraphicState, public ViewAnimState, public MoveSt
     // Following fields are derivatives of the above (calculated from these
     // and other factors), and hence are not serialized.
     //
-    // zoom factor of sprite offsets: the character's zoom if OPT_SCALECHAROFFSETS is set, otherwise 100
-    int OffsetScale = 100;
+    // the scale of the sprite offsets as a factor: the character's Scale if OPT_SCALECHAROFFSETS is set, otherwise 1
+    float OffsetScale = 1.f;
     // the graphic space of the sprite; Character::UpdateGraphicSpace computes it from the other fields
     AGS::Common::GraphicSpace Space;
 
@@ -296,6 +296,8 @@ void Character_SetName(Character *ch, const char *name);
 int Character_GetNormalView(Character *ch);
 void Character_SetScaleMoveSpeed(Character *ch, int yesorno);
 void Character_SetScaleVolume(Character *ch, int yesorno);
+// Script API: Character::get_Scaling, the scale in whole percent
+int Character_GetScaling(Character *ch);
 void Character_SetScaling(Character *ch, int zoomlevel);
 int Character_GetSpeaking(Character *ch);
 int Character_GetSpeechAnimationDelay(Character *ch);

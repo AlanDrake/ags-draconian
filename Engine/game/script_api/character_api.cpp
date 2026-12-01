@@ -206,7 +206,7 @@ void RegisterCharacterAPI(ScriptAPIVersion /*base_api*/, ScriptAPIVersion /*comp
         ScMethod<&Character_SetScaleMoveSpeed>("Character::set_ScaleMoveSpeed"),
         ScMethod<&FlagGetter<Character, &Character::Flags, CHF_SCALEVOLUME, true>>("Character::get_ScaleVolume"),
         ScMethod<&Character_SetScaleVolume>("Character::set_ScaleVolume"),
-        ScMethod<&FieldGetter<Character, &Character::Scale>>("Character::get_Scaling"),
+        ScMethod<&Character_GetScaling>("Character::get_Scaling"),
         ScMethod<&Character_SetScaling>("Character::set_Scaling"),
         ScMethod<&Character_GetScriptName>("Character::get_ScriptName"),
         ScMethod<&FlagGetter<Character, &Character::Flags, CHF_NOBLOCKING, false>>("Character::get_Solid"),

@@ -67,12 +67,15 @@ enum SaveRevision : int32_t
                               // script names of the rooms' entities, which a restore checks; not read any more
     kSaveRev_GuiRecords = 4,  // the GUIs, their controls and the button animations as records, with the script names
                               // of the GUIs and controls, which a restore checks; the custom properties' play values of
-                              // a GUI and a control in its record (PropertyOverrides)
-    kSaveRev_Current = kSaveRev_GuiRecords,
+                              // a GUI and a control in its record (PropertyOverrides); not read any more
+    kSaveRev_ScaleFactor = 5, // the scale of a character and a room object as a factor, "Scale" (a float, 1 = 100%),
+                              // in the place of the whole percent "Zoom" (an int16)
+    kSaveRev_Current = kSaveRev_ScaleFactor,
     // The lowest revision that this engine reads: a save of a lower one is refused, as one above kSaveRev_Current is
     // (the user, 2026-11-22: the revisions before the room states' records were development builds' only; revision 3
-    // holds the "GUI" block as the classes' bytes, whose reader is gone)
-    kSaveRev_LowestSupported = kSaveRev_GuiRecords
+    // holds the "GUI" block as the classes' bytes, whose reader is gone; the user, 2026-12-01: revision 4 holds the
+    // scale as a percent under another name and type, which is not read)
+    kSaveRev_LowestSupported = kSaveRev_ScaleFactor
 };
 
 // Error codes for save restoration routine

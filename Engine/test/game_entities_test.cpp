@@ -165,6 +165,7 @@
 #include "game/world/room_context.h"
 #include "game/world/room_state.h"
 #include "game/world/view_frame.h"
+#include "game/world/walkable_area.h"
 #include "gfx/bitmap.h"
 #include "gfx/bitmapdata.h"
 #include "gfx/gfx_def.h"
@@ -2390,7 +2391,7 @@ constexpr const char kStartedGame[] = R"(0 NormalView: 0
 0 GraphicOffset: (0, 0)
 0 Properties: {}
 0 Events: ["", "", ""]
-0 Graphic: {TintRed: 0, TintGreen: 0, TintBlue: 0, TintLevel: 0, TintLight: 0, Zoom: 100, Rotation: 0, Pivot: (0.5, 0.5), PivotOffset: (0, 0), ShaderID: 0, ShaderHandle: 0, SpriteWidth: 0, SpriteHeight: 0, Width: 0, Height: 0}
+0 Graphic: {TintRed: 0, TintGreen: 0, TintBlue: 0, TintLevel: 0, TintLight: 0, Scale: 1, Rotation: 0, Pivot: (0.5, 0.5), PivotOffset: (0, 0), ShaderID: 0, ShaderHandle: 0, SpriteWidth: 0, SpriteHeight: 0, Width: 0, Height: 0}
 0 ViewAnim: {Loop: 0, Frame: 0, AnimWait: 0, Anim: {Flow: {Flow: -1, InitialDirection: 0, Direction: 0}, Delay: 0, AudioVolume: 100}}
 0 Move: {MoveListID: 0, MoveListHandle: 0}
 0 FrameSound: {AnimationVolume: 100, AudioPanning: 0, AudioSpeed: 1000}
@@ -2422,7 +2423,7 @@ constexpr const char kStartedGame[] = R"(0 NormalView: 0
 0 RuntimeFlags: 0
 0 Turns: 0
 0 PropertyOverrides: {}
-0 OffsetZoom: 100
+0 OffsetScale: 1
 1 NormalView: 0
 1 SpeechView: 0
 1 View: -1
@@ -2456,7 +2457,7 @@ constexpr const char kStartedGame[] = R"(0 NormalView: 0
 1 GraphicOffset: (0, 0)
 1 Properties: {"Color": "red", "Weight": "11"}
 1 Events: ["", "", ""]
-1 Graphic: {TintRed: 0, TintGreen: 0, TintBlue: 0, TintLevel: 0, TintLight: 0, Zoom: 100, Rotation: 0, Pivot: (0.5, 0.5), PivotOffset: (0, 0), ShaderID: 0, ShaderHandle: 0, SpriteWidth: 0, SpriteHeight: 0, Width: 0, Height: 0}
+1 Graphic: {TintRed: 0, TintGreen: 0, TintBlue: 0, TintLevel: 0, TintLight: 0, Scale: 1, Rotation: 0, Pivot: (0.5, 0.5), PivotOffset: (0, 0), ShaderID: 0, ShaderHandle: 0, SpriteWidth: 0, SpriteHeight: 0, Width: 0, Height: 0}
 1 ViewAnim: {Loop: 0, Frame: 0, AnimWait: 0, Anim: {Flow: {Flow: -1, InitialDirection: 0, Direction: 0}, Delay: 0, AudioVolume: 100}}
 1 Move: {MoveListID: 0, MoveListHandle: 0}
 1 FrameSound: {AnimationVolume: 100, AudioPanning: 0, AudioSpeed: 1000}
@@ -2488,7 +2489,7 @@ constexpr const char kStartedGame[] = R"(0 NormalView: 0
 1 RuntimeFlags: 0
 1 Turns: 0
 1 PropertyOverrides: {}
-1 OffsetZoom: 100
+1 OffsetScale: 1
 2 NormalView: 0
 2 SpeechView: 0
 2 View: 1
@@ -2522,7 +2523,7 @@ constexpr const char kStartedGame[] = R"(0 NormalView: 0
 2 GraphicOffset: (0, 0)
 2 Properties: {}
 2 Events: ["", "", ""]
-2 Graphic: {TintRed: 0, TintGreen: 0, TintBlue: 0, TintLevel: 0, TintLight: 0, Zoom: 100, Rotation: 0, Pivot: (0.5, 0.5), PivotOffset: (0, 0), ShaderID: 0, ShaderHandle: 0, SpriteWidth: 0, SpriteHeight: 0, Width: 0, Height: 0}
+2 Graphic: {TintRed: 0, TintGreen: 0, TintBlue: 0, TintLevel: 0, TintLight: 0, Scale: 1, Rotation: 0, Pivot: (0.5, 0.5), PivotOffset: (0, 0), ShaderID: 0, ShaderHandle: 0, SpriteWidth: 0, SpriteHeight: 0, Width: 0, Height: 0}
 2 ViewAnim: {Loop: 1, Frame: 0, AnimWait: 0, Anim: {Flow: {Flow: -1, InitialDirection: 0, Direction: 0}, Delay: 0, AudioVolume: 100}}
 2 Move: {MoveListID: 0, MoveListHandle: 0}
 2 FrameSound: {AnimationVolume: 100, AudioPanning: 0, AudioSpeed: 1000}
@@ -2554,7 +2555,7 @@ constexpr const char kStartedGame[] = R"(0 NormalView: 0
 2 RuntimeFlags: 0
 2 Turns: 0
 2 PropertyOverrides: {}
-2 OffsetZoom: 100
+2 OffsetScale: 1
 Options: [1, 0 x21, 1, 0 x8, 1, 0 x67, 1]
 Palette: [(10, 20, 30) x16, (0, 0, 0) x224, (1, 2, 3) x16]
 Paused: 0
@@ -4548,14 +4549,14 @@ TEST_F(GameEntities, RestoreComputesTheCharactersDerivedFieldsAgain)
         ch.Y = 60 + i;
     }
     game.Characters[locked].SetLockedView(kFramedView, 1, 1, Pointf(0.25f, 0.75f), Point(5, -6));
-    game.Characters[locked].Scale = 150;
+    game.Characters[locked].Scale = ScaleFromPercent(150);
     game.Characters[locked].Z = 7;
     game.Characters[locked].Rotation = 30.f;
     game.Characters[unlocked].View = kFramedView;
     game.Characters[unlocked].Loop = 0;
     game.Characters[unlocked].Frame = 1;
     game.Characters[unlocked].GraphicOffset = Point(-3, 4);
-    game.Characters[unlocked].Scale = 50;
+    game.Characters[unlocked].Scale = ScaleFromPercent(50);
     game.Characters[outside].Room = displayed_room + 1;
     game.Characters[outside].View = kFramedView;
     game.Characters[outside].Loop = 1;
@@ -7312,17 +7313,82 @@ TEST_F(GameEntities, CharacterScalingNeedsManualScalingAndIsClamped)
 {
     Character &ch = Game::Current().Characters[0];
     ch.Flags &= ~CHF_MANUALSCALING;
-    ch.Scale = 100;
+    ch.Scale = 1.f;
     Character_SetScaling(&ch, 50);
-    EXPECT_EQ(100, ch.Scale);
+    EXPECT_EQ(100, Character_GetScaling(&ch));
     // Character.ManualScaling is the flag itself (a FlagSetter row)
     ch.Flags |= CHF_MANUALSCALING;
     const std::pair<int, int> cases[] = {{50, 50}, {0, 1}, {1, 1}, {-5, 1}, {32767, 32767}, {32768, 32767}};
     for (const auto &c : cases)
     {
         Character_SetScaling(&ch, c.first);
-        EXPECT_EQ(c.second, ch.Scale) << c.first;
+        EXPECT_EQ(c.second, Character_GetScaling(&ch)) << c.first;
     }
+}
+
+// D17: the scale is a factor (GraphicState::Scale), which the script and every size and position read as the nearest
+// whole percent (ScalePercent): every percent that an int16 held comes back as itself, the manual range 1 to 32767 and
+// the negative ones that an area's scaling can give (its far and near values are int16 percent minus 100)
+TEST(EntityScale, EveryWholePercentComesBack)
+{
+    int wrong = 0, first_wrong = 0;
+    for (int percent = INT16_MIN; percent <= INT16_MAX; ++percent)
+    {
+        if (ScalePercent(ScaleFromPercent(percent)) != percent && wrong++ == 0)
+            first_wrong = percent;
+    }
+    EXPECT_EQ(0, wrong) << "first: " << first_wrong;
+    EXPECT_EQ(1.f, ScaleFromPercent(100));
+}
+
+// D17: the size of a sprite scaled by a whole percent, through the factor that the entity holds, is the integer formula's
+// (truncated, at least 1) for every percent 1 to 1000 and every sprite size 1 to 4096 (a factor multiplied as a float
+// would lose a pixel, at 117% of 100 pixels among others)
+TEST_F(GameEntities, SpriteScaledByAWholePercentHasTheIntegerSize)
+{
+    Game &game = Game::Current();
+    const std::vector<SpriteInfo> kept = game.SpriteInfos;
+    const int size_count = 4096;
+    game.SpriteInfos.clear();
+    for (int i = 0; i < size_count; ++i)
+        game.SpriteInfos.emplace_back(i + 1, size_count - i, 32, 0u);
+    int wrong = 0;
+    std::string first_wrong;
+    for (int percent = 1; percent <= 1000; ++percent)
+    {
+        const float scale = ScaleFromPercent(percent);
+        for (int sprite = 0; sprite < size_count; ++sprite)
+        {
+            const int w = game.SpriteInfos[sprite].Width, h = game.SpriteInfos[sprite].Height;
+            int width = 0, height = 0;
+            scale_sprite_size(game, sprite, ScalePercent(scale), &width, &height);
+            if ((width != std::max(1, (w * percent) / 100) || height != std::max(1, (h * percent) / 100)) &&
+                wrong++ == 0)
+                first_wrong = std::to_string(w) + "x" + std::to_string(h) + " at " + std::to_string(percent);
+        }
+    }
+    game.SpriteInfos = kept;
+    EXPECT_EQ(0, wrong) << "first: " << first_wrong;
+}
+
+// D17: a character's Z is raised by the scale of its offsets (OffsetScale) as the integer formula does, truncated, for
+// every whole percent 1 to 1000 and Z from -200 to 200
+TEST_F(GameEntities, EffectiveYScalesZByTheWholePercent)
+{
+    Character ch;
+    ch.Y = 500;
+    int wrong = 0;
+    for (int percent = 1; percent <= 1000; ++percent)
+    {
+        ch.OffsetScale = ScaleFromPercent(percent);
+        for (int z = -200; z <= 200; ++z)
+        {
+            ch.Z = z;
+            if (ch.GetEffectiveY() != 500 - (z * percent) / 100)
+                ++wrong;
+        }
+    }
+    EXPECT_EQ(0, wrong);
 }
 
 // D7: Character.AudioSpeed below 0 becomes 0, as the object's does

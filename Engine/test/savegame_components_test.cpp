@@ -337,7 +337,7 @@ protected:
             ch.set_item_quantity(4, 1);
             ch.set_item_quantity(9, 7);
             ch.Inventory = {1, 4, 9};
-            ch.Scale = 80;
+            ch.Scale = ScaleFromPercent(80);
             ch.TintRed = 10;
             ch.TintLevel = 50;
             ch.Following = 0;
@@ -413,7 +413,7 @@ TEST_F(SavegameContent, CharactersAndItemsAreRestored)
         EXPECT_EQ(7, ch.get_item_quantity(9));
         EXPECT_EQ(0, ch.get_item_quantity(2));
         EXPECT_EQ((std::vector<int>{1, 4, 9}), game.Characters[i].Inventory);
-        EXPECT_EQ(80, game.Characters[i].Scale);
+        EXPECT_EQ(ScaleFromPercent(80), game.Characters[i].Scale);
         EXPECT_EQ(10, game.Characters[i].TintRed);
         EXPECT_EQ(50, game.Characters[i].TintLevel);
         EXPECT_STREQ("angry", game.Characters[i].PropertyOverrides["Mood"].GetCStr());
