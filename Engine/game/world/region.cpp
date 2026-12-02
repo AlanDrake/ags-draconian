@@ -51,12 +51,12 @@ int GetRegionIDAtRoom(Room &room, int x, int y, int hit_options)
     if (y < 0)
         y = 0;
 
-    int hsthere = room.RegionMask->GetPixel(x, y);
-    if (hsthere <= 0 || hsthere >= MAX_ROOM_REGIONS)
+    int region_id = room.RegionMask->GetPixel(x, y);
+    if (region_id <= 0 || region_id >= MAX_ROOM_REGIONS)
         return 0;
-    if (((hit_options & kHit_Interactable) != 0) && (room.Regions[hsthere].IsEnabled == 0))
+    if (((hit_options & kHit_Interactable) != 0) && (room.Regions[region_id].IsEnabled == 0))
         return 0;
-    return hsthere;
+    return region_id;
 }
 
 ScriptRegion *Region_GetAtRoomXY(int x, int y, int hit_options)
@@ -106,51 +106,51 @@ void SetAreaLightLevel(int area, int brightness)
     }
 }
 
-void Region_SetLightLevel(ScriptRegion *ssr, int brightness)
+void Region_SetLightLevel(ScriptRegion *region, int brightness)
 {
-    SetAreaLightLevel(ssr->id, brightness);
+    SetAreaLightLevel(region->id, brightness);
 }
 
-int Region_GetLightLevel(ScriptRegion *ssr)
+int Region_GetLightLevel(ScriptRegion *region)
 {
-    return Room::Current().Regions[ssr->id].GetLightLevel();
+    return Room::Current().Regions[region->id].GetLightLevel();
 }
 
-const char *Region_GetScriptName(ScriptRegion *ssr)
+const char *Region_GetScriptName(ScriptRegion *region)
 {
-    return CreateNewScriptString(Room::Current().Regions[ssr->id].ScriptName);
+    return CreateNewScriptString(Room::Current().Regions[region->id].ScriptName);
 }
 
-int Region_GetTintEnabled(ScriptRegion *srr)
+int Region_GetTintEnabled(ScriptRegion *region)
 {
-    if (Room::Current().Regions[srr->id].Tint & 0xFF000000)
+    if (Room::Current().Regions[region->id].Tint & 0xFF000000)
         return 1;
     return 0;
 }
 
-int Region_GetTintRed(ScriptRegion *srr)
+int Region_GetTintRed(ScriptRegion *region)
 {
-    return Room::Current().Regions[srr->id].Tint & 0x000000ff;
+    return Room::Current().Regions[region->id].Tint & 0x000000ff;
 }
 
-int Region_GetTintGreen(ScriptRegion *srr)
+int Region_GetTintGreen(ScriptRegion *region)
 {
-    return (Room::Current().Regions[srr->id].Tint >> 8) & 0x000000ff;
+    return (Room::Current().Regions[region->id].Tint >> 8) & 0x000000ff;
 }
 
-int Region_GetTintBlue(ScriptRegion *srr)
+int Region_GetTintBlue(ScriptRegion *region)
 {
-    return (Room::Current().Regions[srr->id].Tint >> 16) & 0x000000ff;
+    return (Room::Current().Regions[region->id].Tint >> 16) & 0x000000ff;
 }
 
-int Region_GetTintSaturation(ScriptRegion *srr)
+int Region_GetTintSaturation(ScriptRegion *region)
 {
-    return (Room::Current().Regions[srr->id].Tint >> 24) & 0xFF;
+    return (Room::Current().Regions[region->id].Tint >> 24) & 0xFF;
 }
 
-int Region_GetTintLuminance(ScriptRegion *srr)
+int Region_GetTintLuminance(ScriptRegion *region)
 {
-    return Room::Current().Regions[srr->id].GetTintLuminance();
+    return Room::Current().Regions[region->id].GetTintLuminance();
 }
 
 void SetRegionTint(int area, int red, int green, int blue, int amount, int luminance = 255)
@@ -181,55 +181,55 @@ void SetRegionTint(int area, int red, int green, int blue, int amount, int lumin
     }
 }
 
-void Region_Tint(ScriptRegion *srr, int red, int green, int blue, int amount, int luminance)
+void Region_Tint(ScriptRegion *region, int red, int green, int blue, int amount, int luminance)
 {
-    SetRegionTint(srr->id, red, green, blue, amount, luminance);
+    SetRegionTint(region->id, red, green, blue, amount, luminance);
 }
 
-void Region_TintNoLum(ScriptRegion *srr, int red, int green, int blue, int amount)
+void Region_TintNoLum(ScriptRegion *region, int red, int green, int blue, int amount)
 {
-    SetRegionTint(srr->id, red, green, blue, amount);
+    SetRegionTint(region->id, red, green, blue, amount);
 }
 
-void DisableRegion(int hsnum)
+void DisableRegion(int region_id)
 {
-    if ((hsnum < 0) || (hsnum >= MAX_ROOM_REGIONS))
+    if ((region_id < 0) || (region_id >= MAX_ROOM_REGIONS))
         quit("!DisableRegion: invalid region specified");
 
-    Room::Current().Regions[hsnum].IsEnabled = 0;
-    debug_script_log("Region %d disabled", hsnum);
+    Room::Current().Regions[region_id].IsEnabled = 0;
+    debug_script_log("Region %d disabled", region_id);
 }
 
-void EnableRegion(int hsnum)
+void EnableRegion(int region_id)
 {
-    if ((hsnum < 0) || (hsnum >= MAX_ROOM_REGIONS))
+    if ((region_id < 0) || (region_id >= MAX_ROOM_REGIONS))
         quit("!EnableRegion: invalid region specified");
 
-    Room::Current().Regions[hsnum].IsEnabled = 1;
-    debug_script_log("Region %d enabled", hsnum);
+    Room::Current().Regions[region_id].IsEnabled = 1;
+    debug_script_log("Region %d enabled", region_id);
 }
 
-void Region_SetEnabled(ScriptRegion *ssr, int enable)
+void Region_SetEnabled(ScriptRegion *region, int enable)
 {
     if (enable)
-        EnableRegion(ssr->id);
+        EnableRegion(region->id);
     else
-        DisableRegion(ssr->id);
+        DisableRegion(region->id);
 }
 
-int Region_GetEnabled(ScriptRegion *ssr)
+int Region_GetEnabled(ScriptRegion *region)
 {
-    return Room::Current().Regions[ssr->id].IsEnabled;
+    return Room::Current().Regions[region->id].IsEnabled;
 }
 
-int Region_GetID(ScriptRegion *ssr)
+int Region_GetID(ScriptRegion *region)
 {
-    return ssr->id;
+    return region->id;
 }
 
-void RunRegionInteraction(int regnum, int mood)
+void RunRegionInteraction(int region_id, int mood)
 {
-    if ((regnum < 0) || (regnum >= MAX_ROOM_REGIONS))
+    if ((region_id < 0) || (region_id >= MAX_ROOM_REGIONS))
         quit("!RunRegionInteraction: invalid region specified");
     if ((mood < kRegionEvent_Standing) || (mood > kRegionEvent_WalkOff))
         quit("!RunRegionInteraction: invalid event specified");
@@ -237,47 +237,47 @@ void RunRegionInteraction(int regnum, int mood)
     // Regions do not react to cursor modes, but this function
     // was historically executing special region events (see RegionEventID)
     const auto obj_evt = ObjectEvent(
-        kScTypeRoom, RuntimeScriptValue().SetScriptObject(&Game::Current().ScRegions[regnum], &ccDynamicRegion));
-    run_event_script(obj_evt, &Room::Current().Regions[regnum].GetEvents(), mood);
+        kScTypeRoom, RuntimeScriptValue().SetScriptObject(&Game::Current().ScRegions[region_id], &ccDynamicRegion));
+    run_event_script(obj_evt, &Room::Current().Regions[region_id].GetEvents(), mood);
 }
 
-void Region_RunInteraction(ScriptRegion *ssr, int mood)
+void Region_RunInteraction(ScriptRegion *region, int mood)
 {
-    RunRegionInteraction(ssr->id, mood);
+    RunRegionInteraction(region->id, mood);
 }
 
-int Region_GetProperty(ScriptRegion *ssr, const char *property)
-{
-    Room &room = Room::Current();
-    return get_int_property(room.Regions[ssr->id].Properties, room.Regions[ssr->id].PropertyOverrides, property);
-}
-
-const char *Region_GetTextProperty(ScriptRegion *ssr, const char *property)
+int Region_GetProperty(ScriptRegion *region, const char *property)
 {
     Room &room = Room::Current();
-    return get_text_property_dynamic_string(room.Regions[ssr->id].Properties, room.Regions[ssr->id].PropertyOverrides,
-                                            property);
+    return get_int_property(room.Regions[region->id].Properties, room.Regions[region->id].PropertyOverrides, property);
 }
 
-bool Region_SetProperty(ScriptRegion *ssr, const char *property, int value)
+const char *Region_GetTextProperty(ScriptRegion *region, const char *property)
 {
-    return set_int_property(Room::Current().Regions[ssr->id].PropertyOverrides, property, value);
+    Room &room = Room::Current();
+    return get_text_property_dynamic_string(room.Regions[region->id].Properties,
+                                            room.Regions[region->id].PropertyOverrides, property);
 }
 
-bool Region_SetTextProperty(ScriptRegion *ssr, const char *property, const char *value)
+bool Region_SetProperty(ScriptRegion *region, const char *property, int value)
 {
-    return set_text_property(Room::Current().Regions[ssr->id].PropertyOverrides, property, value);
+    return set_int_property(Room::Current().Regions[region->id].PropertyOverrides, property, value);
 }
 
-void DisableGroundLevelAreas(int alsoEffects)
+bool Region_SetTextProperty(ScriptRegion *region, const char *property, const char *value)
+{
+    return set_text_property(Room::Current().Regions[region->id].PropertyOverrides, property, value);
+}
+
+void DisableGroundLevelAreas(int also_effects)
 {
     Game &game = Game::Current();
-    if ((alsoEffects < 0) || (alsoEffects > 1))
+    if ((also_effects < 0) || (also_effects > 1))
         quit("!DisableGroundLevelAreas: invalid parameter: must be 0 or 1");
 
     game.Play.GroundLevelAreasDisabled = GLED_INTERACTION;
 
-    if (alsoEffects)
+    if (also_effects)
         game.Play.GroundLevelAreasDisabled |= GLED_EFFECTS;
 
     debug_script_log("Ground-level areas disabled");

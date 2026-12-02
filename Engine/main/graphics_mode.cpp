@@ -473,8 +473,8 @@ bool graphics_mode_init_any(const GraphicResolution &game_res, const DisplayMode
         *init_desktop_size = device_size;
 
     WindowSetup ws = setup.Windowed ? setup.WinSetup : setup.FsSetup;
-    FrameScaleDef gameframe = setup.Windowed ? setup.WinGameFrame : setup.FsGameFrame;
-    const String scale_option = make_scaling_option(gameframe);
+    FrameScaleDef game_frame = setup.Windowed ? setup.WinGameFrame : setup.FsGameFrame;
+    const String scale_option = make_scaling_option(game_frame);
     Debug::Printf(kDbgMsg_Info, "Graphic settings: driver: %s, windowed: %s, screen size: %d x %d, game scale: %s",
                   setup.DriverID.GetCStr(), setup.Windowed ? "yes" : "no", ws.Size.Width, ws.Size.Height,
                   scale_option.GetCStr());
@@ -569,16 +569,17 @@ bool graphics_mode_set_dm(const DisplayMode &dm)
         return false;
     }
 
-    DisplayMode rdm = services.GfxDriver->GetDisplayMode();
-    ActiveDisplaySetting &setting = rdm.IsWindowed() ? SavedWindowedSetting : SavedFullscreenSetting;
-    setting.Dm = rdm;
+    DisplayMode actual_dm = services.GfxDriver->GetDisplayMode();
+    ActiveDisplaySetting &setting = actual_dm.IsWindowed() ? SavedWindowedSetting : SavedFullscreenSetting;
+    setting.Dm = actual_dm;
     Debug::Printf(kDbgMsg_Info, "Graphics driver set: %s", services.GfxDriver->GetDriverName());
-    Debug::Printf(kDbgMsg_Info, "Graphics mode set: %d x %d (%d-bit) %s, on display %d", rdm.Width, rdm.Height,
-                  rdm.ColorDepth,
-                  rdm.IsWindowed() ? "windowed" : (rdm.IsRealFullscreen() ? "fullscreen" : "fullscreen desktop"),
+    Debug::Printf(kDbgMsg_Info, "Graphics mode set: %d x %d (%d-bit) %s, on display %d", actual_dm.Width,
+                  actual_dm.Height, actual_dm.ColorDepth,
+                  actual_dm.IsWindowed() ? "windowed"
+                                         : (actual_dm.IsRealFullscreen() ? "fullscreen" : "fullscreen desktop"),
                   setting.Dm.DisplayIndex);
-    Debug::Printf(kDbgMsg_Info, "Graphics mode set: refresh rate (optional): %d, vsync: %d", rdm.RefreshRate,
-                  rdm.Vsync);
+    Debug::Printf(kDbgMsg_Info, "Graphics mode set: refresh rate (optional): %d, vsync: %d", actual_dm.RefreshRate,
+                  actual_dm.Vsync);
     uint64_t tex_mem = services.GfxDriver->GetAvailableTextureMemory();
     if (tex_mem > 0u)
         Debug::Printf("Graphics driver texture memory (approx): %" PRIu64 " KB", tex_mem / 1024u);

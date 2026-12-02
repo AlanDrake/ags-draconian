@@ -229,7 +229,7 @@ Bitmap *VideoMemoryGraphicsDriver::GetMemoryBackBuffer()
     return nullptr;
 }
 
-void VideoMemoryGraphicsDriver::SetMemoryBackBuffer(Bitmap * /*backBuffer*/)
+void VideoMemoryGraphicsDriver::SetMemoryBackBuffer(Bitmap * /*back_buffer*/)
 { // do nothing, video-memory drivers don't use main back buffer, only stage bitmaps they pass to plugins
 }
 
@@ -241,7 +241,7 @@ Bitmap *VideoMemoryGraphicsDriver::GetStageBackBuffer(bool mark_dirty)
     return GetStageScreenRaw(_rendSpriteBatch);
 }
 
-void VideoMemoryGraphicsDriver::SetStageBackBuffer(Bitmap *backBuffer)
+void VideoMemoryGraphicsDriver::SetStageBackBuffer(Bitmap *back_buffer)
 { // do nothing, video-memory drivers don't support this
 }
 
@@ -516,8 +516,8 @@ void VideoMemoryGraphicsDriver::BitmapToVideoMemImpl(const Bitmap *bitmap, const
         const uint8_t *scanline_at = bitmap->GetScanLine(y + t_y);
         for (int x = 0; x < t_width; x++)
         {
-            auto srcData = (const T *)&scanline_at[(x + t_x) * sizeof(T)];
-            const T src_color = srcData[0];
+            auto src_data = (const T *)&scanline_at[(x + t_x) * sizeof(T)];
+            const T src_color = src_data[0];
             if (HasAlpha)
             {
                 idst[x] = VMEMCOLOR_RGBA(algetr<T>(src_color), algetg<T>(src_color), algetb<T>(src_color),
@@ -556,8 +556,8 @@ void VideoMemoryGraphicsDriver::BitmapToVideoMemOpaqueImpl(const Bitmap *bitmap,
         const uint8_t *scanline_at = bitmap->GetScanLine(y + t_y);
         for (int x = 0; x < t_width; x++)
         {
-            auto srcData = (const T *)&scanline_at[(x + t_x) * sizeof(T)];
-            const T src_color = srcData[0];
+            auto src_data = (const T *)&scanline_at[(x + t_x) * sizeof(T)];
+            const T src_color = src_data[0];
             idst[x] = VMEMCOLOR_RGBA(algetr<T>(src_color), algetg<T>(src_color), algetb<T>(src_color), 0xFF);
         }
         idst += idst_pitch;
@@ -580,19 +580,19 @@ void VideoMemoryGraphicsDriver::BitmapToVideoMemLinearImpl(const Bitmap *bitmap,
     const int src_bpp = sizeof(T);
     const int idst_pitch = dst_pitch * sizeof(uint8_t) / sizeof(uint32_t); // destination is always 32-bit
     auto idst = reinterpret_cast<uint32_t *>(dst_ptr);
-    bool lastPixelWasTransparent = false;
+    bool last_pixel_was_transparent = false;
 
     for (int y = 0; y < t_height; y++)
     {
-        lastPixelWasTransparent = false;
+        last_pixel_was_transparent = false;
         const uint8_t *scanline_before = (y > 0) ? bitmap->GetScanLine(y + t_y - 1) : nullptr;
         const uint8_t *scanline_at = bitmap->GetScanLine(y + t_y);
         const uint8_t *scanline_after = (y < t_height - 1) ? bitmap->GetScanLine(y + t_y + 1) : nullptr;
 
         for (int x = 0; x < t_width; x++)
         {
-            auto srcData = (const T *)&scanline_at[(x + t_x) * src_bpp];
-            const T src_color = srcData[0];
+            auto src_data = (const T *)&scanline_at[(x + t_x) * src_bpp];
+            const T src_color = src_data[0];
 
             if (is_color_mask<T>(src_color))
             {
@@ -600,9 +600,9 @@ void VideoMemoryGraphicsDriver::BitmapToVideoMemLinearImpl(const Bitmap *bitmap,
                 // pixel to stop the linear filter doing colored outlines
                 T red = 0, green = 0, blue = 0, divisor = 0;
                 if (x > 0)
-                    get_pixel_if_not_transparent<T>(&srcData[-1], &red, &green, &blue, &divisor);
+                    get_pixel_if_not_transparent<T>(&src_data[-1], &red, &green, &blue, &divisor);
                 if (x < t_width - 1)
-                    get_pixel_if_not_transparent<T>(&srcData[1], &red, &green, &blue, &divisor);
+                    get_pixel_if_not_transparent<T>(&src_data[1], &red, &green, &blue, &divisor);
                 if (y > 0)
                     get_pixel_if_not_transparent<T>((const T *)&scanline_before[(x + t_x) * src_bpp], &red, &green,
                                                     &blue, &divisor);
@@ -613,7 +613,7 @@ void VideoMemoryGraphicsDriver::BitmapToVideoMemLinearImpl(const Bitmap *bitmap,
                     idst[x] = VMEMCOLOR_RGBA(red / divisor, green / divisor, blue / divisor, 0);
                 else
                     idst[x] = 0;
-                lastPixelWasTransparent = true;
+                last_pixel_was_transparent = true;
             }
             else if (HasAlpha)
             {
@@ -623,12 +623,12 @@ void VideoMemoryGraphicsDriver::BitmapToVideoMemLinearImpl(const Bitmap *bitmap,
             else
             {
                 idst[x] = VMEMCOLOR_RGBA(algetr<T>(src_color), algetg<T>(src_color), algetb<T>(src_color), 0xFF);
-                if (lastPixelWasTransparent)
+                if (last_pixel_was_transparent)
                 {
                     // update the color of the previous transparent pixel, to
                     // stop colored outlines when linear filtering
                     idst[x - 1] = idst[x] & 0x00FFFFFF;
-                    lastPixelWasTransparent = false;
+                    last_pixel_was_transparent = false;
                 }
             }
         }
@@ -637,12 +637,12 @@ void VideoMemoryGraphicsDriver::BitmapToVideoMemLinearImpl(const Bitmap *bitmap,
 }
 
 void VideoMemoryGraphicsDriver::BitmapToVideoMem(const Bitmap *bitmap, const TextureTile *tile, uint8_t *dst_ptr,
-                                                 const int dst_pitch, const bool usingLinearFiltering)
+                                                 const int dst_pitch, const bool use_linear_filtering)
 {
     switch (bitmap->GetColorDepth())
     {
     case 8:
-        if (usingLinearFiltering)
+        if (use_linear_filtering)
         {
             BitmapToVideoMemLinearImpl<uint8_t, false>(bitmap, tile, dst_ptr, dst_pitch);
         }
@@ -652,7 +652,7 @@ void VideoMemoryGraphicsDriver::BitmapToVideoMem(const Bitmap *bitmap, const Tex
         }
         break;
     case 16:
-        if (usingLinearFiltering)
+        if (use_linear_filtering)
         {
             BitmapToVideoMemLinearImpl<uint16_t, false>(bitmap, tile, dst_ptr, dst_pitch);
         }
@@ -662,7 +662,7 @@ void VideoMemoryGraphicsDriver::BitmapToVideoMem(const Bitmap *bitmap, const Tex
         }
         break;
     case 32:
-        if (usingLinearFiltering)
+        if (use_linear_filtering)
         {
             BitmapToVideoMemLinearImpl<uint32_t, true>(bitmap, tile, dst_ptr, dst_pitch);
         }

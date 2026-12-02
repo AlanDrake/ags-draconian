@@ -55,22 +55,22 @@ using namespace AGS::Engine;
 
 bool handledErrorInEditor;
 
-void quit_tell_editor_debugger(const String &qmsg, QuitReason qreason)
+void quit_tell_editor_debugger(const String &message, QuitReason reason)
 {
     EngineServices &services = EngineServices::Current();
     if (services.Debug.EditorDebuggingInitialized)
     {
-        if (qreason & kQuitKind_GameException)
-            handledErrorInEditor = send_exception_to_debugger(qmsg.GetCStr());
+        if (reason & kQuitKind_GameException)
+            handledErrorInEditor = send_exception_to_debugger(message.GetCStr());
         send_state_to_debugger("EXIT");
         services.Debug.EditorDebugger->Shutdown();
     }
 }
 
-void quit_check_dynamic_sprites(QuitReason qreason)
+void quit_check_dynamic_sprites(QuitReason reason)
 {
     Game &game = Game::Current();
-    if ((qreason & kQuitKind_NormalExit) && (EngineServices::Current().CheckDynamicSpritesAtExit) &&
+    if ((reason & kQuitKind_NormalExit) && (EngineServices::Current().CheckDynamicSpritesAtExit) &&
         (game.Options[OPT_DEBUGMODE] != 0))
     {
         // Check that the dynamic sprites have been deleted;
@@ -96,30 +96,30 @@ void quit_shutdown_audio()
 // * errmsg  - a simple error message.
 // * fullmsg - a combined message to post into the engine output (stdout, log),
 //             may include custom user text, explanation of error, callstack, etc.
-QuitReason quit_check_for_error_state(const char *qmsg, const String &error_text, const String &game_version,
-                                      String &errmsg, String &fullmsg)
+QuitReason quit_check_for_error_state(const char *message, const String &error_text, const String &game_version,
+                                      String &error_message, String &full_message)
 {
-    QuitReason qreason;
+    QuitReason reason;
     String error_is;
     String error_kind;
-    if (qmsg[0] == '|')
+    if (message[0] == '|')
     {
-        qreason = kQuit_GameRequest; // no error
+        reason = kQuit_GameRequest; // no error
     }
-    else if (qmsg[0] == '!')
+    else if (message[0] == '!')
     {
-        qmsg++;
+        message++;
 
-        if (qmsg[0] == '|')
+        if (message[0] == '|')
         {
-            qmsg++;
-            qreason = kQuit_UserAbort;
+            message++;
+            reason = kQuit_UserAbort;
             error_is = "Abort key pressed.";
         }
-        else if (qmsg[0] == '?')
+        else if (message[0] == '?')
         {
-            qmsg++;
-            qreason = kQuit_ScriptAbort;
+            message++;
+            reason = kQuit_ScriptAbort;
             error_is = !error_text.IsEmpty() ? error_text
                                              : "A fatal error was reported by the game script. "
                                                "Please contact the game author for support.";
@@ -127,7 +127,7 @@ QuitReason quit_check_for_error_state(const char *qmsg, const String &error_text
         }
         else
         {
-            qreason = kQuit_GameError;
+            reason = kQuit_GameError;
             error_is = !error_text.IsEmpty()
                            ? error_text
                            : "A game error has occurred. Please contact the game author for support, as this is "
@@ -135,17 +135,17 @@ QuitReason quit_check_for_error_state(const char *qmsg, const String &error_text
             error_kind = "Game script or data error.";
         }
 
-        errmsg = qmsg;
+        error_message = message;
     }
-    else if (qmsg[0] == '%')
+    else if (message[0] == '%')
     {
-        qmsg++;
+        message++;
         error_is = !error_text.IsEmpty()
                        ? error_text
                        : "A game warning has occured, while this game is configured to treat warnings as errors.";
         error_kind = "Game script or data error.";
-        errmsg = qmsg;
-        qreason = kQuit_GameWarning;
+        error_message = message;
+        reason = kQuit_GameWarning;
     }
     else
     {
@@ -155,39 +155,39 @@ QuitReason quit_check_for_error_state(const char *qmsg, const String &error_text
                          "If the problem persists, contact the game author for support or post these details on the "
                          "AGS Technical Forum.\n";
         error_kind = "Internal engine error.";
-        errmsg = qmsg;
-        qreason = kQuit_FatalError;
+        error_message = message;
+        reason = kQuit_FatalError;
     }
 
     // Display an error, unless it's a normal game exit request
-    if (qreason != kQuit_GameRequest)
+    if (reason != kQuit_GameRequest)
     {
-        fullmsg = error_is;
+        full_message = error_is;
         // Combine error with extra information, unless it was aborted by player's request
-        if (qreason != kQuit_UserAbort)
+        if (reason != kQuit_UserAbort)
         {
             // Add extra note about the nature of error if there's a custom error text;
             // this is in case game's or engine's devs will require extra clarification
             if (!error_text.IsEmpty())
-                fullmsg.AppendFmt("\n\n%s", error_kind.GetCStr());
+                full_message.AppendFmt("\n\n%s", error_kind.GetCStr());
             else
-                fullmsg.AppendFmt("\n");
+                full_message.AppendFmt("\n");
 
-            fullmsg.AppendFmt("\nAGS engine version: %s", EngineServices::Current().Version.LongString.GetCStr());
+            full_message.AppendFmt("\nAGS engine version: %s", EngineServices::Current().Version.LongString.GetCStr());
             if (!game_version.IsEmpty())
-                fullmsg.AppendFmt("\nGame version: %s", game_version.GetCStr());
-            if (!errmsg.IsEmpty())
-                fullmsg.AppendFmt("\n\nError: %s", errmsg.GetCStr());
+                full_message.AppendFmt("\nGame version: %s", game_version.GetCStr());
+            if (!error_message.IsEmpty())
+                full_message.AppendFmt("\n\nError: %s", error_message.GetCStr());
         }
 
         // Print callstack even when player aborted the game by a hotkey,
         // because it may be done e.g. when the script is stuck in an endless loop somewhere.
         String callstack = cc_get_err_callstack();
         if (!callstack.IsEmpty())
-            fullmsg.AppendFmt("\n\n%s", callstack.GetCStr());
+            full_message.AppendFmt("\n\n%s", callstack.GetCStr());
     }
 
-    return qreason;
+    return reason;
 }
 
 // quit - exits the engine, shutting down everything gracefully
@@ -197,7 +197,7 @@ QuitReason quit_check_for_error_state(const char *qmsg, const String &error_text
 // message. If it begins with anything else, it is treated as an internal
 // error.
 // "!|" is a special code used to mean that the player has aborted (Alt+X)
-void quit(const char *quitmsg)
+void quit(const char *quit_message)
 {
     EngineServices &services = EngineServices::Current();
     Game &game = Game::Current();
@@ -207,20 +207,20 @@ void quit(const char *quitmsg)
     // Generate two error message: simple and full.
     // Simple is used to pass into debugger (IDE), full is reported with alert
     // popup and printed to the log.
-    String errmsg, fullmsg;
+    String error_message, full_message;
     // the game's version, if its file gives one (read without adding the key to the definition's map)
     const String game_version = game_def.GameInfo.count("version") > 0 ? game_def.GameInfo.at("version") : String();
-    QuitReason qreason =
-        quit_check_for_error_state(quitmsg, game.Play.GetGameErrorText(), game_version, errmsg, fullmsg);
+    QuitReason reason = quit_check_for_error_state(quit_message, game.Play.GetGameErrorText(), game_version,
+                                                   error_message, full_message);
 
 #if defined(AGS_AUTO_WRITE_USER_CONFIG)
-    if (qreason & kQuitKind_NormalExit)
+    if (reason & kQuitKind_NormalExit)
         save_config_file();
 #endif // AGS_AUTO_WRITE_USER_CONFIG
 
     handledErrorInEditor = false;
 
-    quit_tell_editor_debugger(errmsg, qreason);
+    quit_tell_editor_debugger(error_message, reason);
 
     set_our_eip(9900);
 
@@ -230,7 +230,7 @@ void quit(const char *quitmsg)
     set_our_eip(9908);
 
     // Release game data and unregister assets
-    quit_check_dynamic_sprites(qreason);
+    quit_check_dynamic_sprites(reason);
     shutdown_game_state();
     unload_game();
     services.Assets.reset();
@@ -242,9 +242,9 @@ void quit(const char *quitmsg)
     services.Platform->PreBackendExit();
 
     // On abnormal exit: display the message (at this point the window still exists)
-    if ((qreason & kQuitKind_NormalExit) == 0 && !handledErrorInEditor)
+    if ((reason & kQuitKind_NormalExit) == 0 && !handledErrorInEditor)
     {
-        services.Platform->DisplayAlert("%s", fullmsg.GetCStr());
+        services.Platform->DisplayAlert("%s", full_message.GetCStr());
     }
 
     // release backed library

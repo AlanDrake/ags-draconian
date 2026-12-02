@@ -272,53 +272,53 @@ static void WriteMemReadInstruction(String &mem_inst, const RTTI::Type &type, ui
 {
     // Using hardcoded type names here, is there another way?...
     // TODO: perhaps generate a table of basic types, avoid testing name every time
-    char typec;
-    uint32_t typesz;
+    char type_char;
+    uint32_t type_size;
     if ((f_flags & RTTI::kField_ManagedPtr) != 0)
     {
-        typec = 'h';
-        typesz = 4; // managed handle int32, must be resolved
+        type_char = 'h';
+        type_size = 4; // managed handle int32, must be resolved
     }
     else if ((f_flags & RTTI::kField_Array) != 0)
     {
-        typec = 'd';
-        typesz = f_elem_count * type.size; // static array
+        type_char = 'd';
+        type_size = f_elem_count * type.size; // static array
     }
     else if (strcmp(type.name, "char") == 0)
     {
-        typec = 'i';
-        typesz = 1;
+        type_char = 'i';
+        type_size = 1;
     }
     else if (strcmp(type.name, "short") == 0)
     {
-        typec = 'i';
-        typesz = 2;
+        type_char = 'i';
+        type_size = 2;
     }
     else if (strcmp(type.name, "int") == 0)
     {
-        typec = 'i';
-        typesz = 4;
+        type_char = 'i';
+        type_size = 4;
     }
     else if (strcmp(type.name, "float") == 0)
     {
-        typec = 'f';
-        typesz = 4;
+        type_char = 'f';
+        type_size = 4;
     }
     else if (strcmp(type.name, "string") == 0)
     {
-        typec = 's';
-        typesz = 200; // old-style string of fixed size
+        type_char = 's';
+        type_size = 200; // old-style string of fixed size
     }
     else
     {
-        typec = 'd';
-        typesz = type.size; // plain data or unknown type
+        type_char = 'd';
+        type_size = type.size; // plain data or unknown type
     }
 
     if (direct_obj)
-        mem_inst.AppendFmt(">,%c%u", typec, typesz);
+        mem_inst.AppendFmt(">,%c%u", type_char, type_size);
     else
-        mem_inst.AppendFmt("%u,%c%u", f_offset, typec, typesz);
+        mem_inst.AppendFmt("%u,%c%u", f_offset, type_char, type_size);
 }
 
 // Writes (appends) a memory read instruction for array element into the provided string
@@ -496,33 +496,33 @@ struct FieldInfo
 static HError ParseScriptVariable(const String &field_ref, const ScriptExecutor *exec, const RTTI &rtti,
                                   MemoryReference &mem_ref, FieldInfo &next_field_info)
 {
-    MemoryVariable memvar;
+    MemoryVariable mem_var;
     // First try local data
-    if (!TryGetLocalVariable(field_ref, exec, memvar))
+    if (!TryGetLocalVariable(field_ref, exec, mem_var))
     {
         // Then try script's global variable;
         // this includes imported symbols from other scripts, plugins or engine
-        if (!TryGetGlobalVariable(field_ref, exec, memvar))
+        if (!TryGetGlobalVariable(field_ref, exec, mem_var))
         {
             return new Error(String::FromFormat("Variable not found in the current scope: '%s'", field_ref.GetCStr()));
         }
     }
 
     // Add found variable to the instruction list
-    const auto &var = *memvar.Variable;
+    const auto &var = *mem_var.Variable;
     // resolve local script's type to a global type index
     // TODO: this should be resolved after loading script, similar to RTTI!
     const RuntimeScript *top_inst = exec->GetRunningScript();
-    const auto *l2gtypes = &top_inst->GetLocal2GlobalTypeMap();
-    auto type_it = l2gtypes->find(var.f_typeid);
-    if (type_it == l2gtypes->end())
+    const auto *local_to_global_types = &top_inst->GetLocal2GlobalTypeMap();
+    auto type_it = local_to_global_types->find(var.f_typeid);
+    if (type_it == local_to_global_types->end())
         return new Error(String::FromFormat("Type info not found for variable: '%s'", field_ref.GetCStr()));
     uint32_t g_typeid = type_it->second;
     const RTTI::Type &field_type = rtti.GetTypes()[g_typeid];
     WriteMemReadInstruction(mem_ref.Instruction, field_type, var.f_flags, var.num_elems, true, 0u);
-    mem_ref.MemPtr = memvar.MemoryPtr;
-    mem_ref.ObjMgr = memvar.ObjMgr;
-    mem_ref.MemSize = memvar.MemorySize;
+    mem_ref.MemPtr = mem_var.MemoryPtr;
+    mem_ref.ObjMgr = mem_var.ObjMgr;
+    mem_ref.MemSize = mem_var.MemorySize;
     next_field_info = FieldInfo(&field_type, var.f_flags, var.num_elems);
     return HError::None();
 }

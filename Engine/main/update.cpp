@@ -55,13 +55,13 @@ using namespace AGS::Engine;
 
 // Receives and modifies movelist_id and entity coordinates
 // Returns whether to there's a need to update the sprite due to a change in direction
-MoveResult do_movelist_move(Game &game, short &mslot, int &pos_x, int &pos_y, bool do_step)
+MoveResult do_movelist_move(Game &game, short &movelist_id, int &pos_x, int &pos_y, bool do_step)
 {
-    assert(mslot > MoveState::kNoMoveList);
-    if (mslot <= MoveState::kNoMoveList)
+    assert(movelist_id > MoveState::kNoMoveList);
+    if (movelist_id <= MoveState::kNoMoveList)
         return kMoveResult_Abort;
 
-    MoveList &cmls = *get_movelist(game, mslot);
+    MoveList &cmls = *get_movelist(game, movelist_id);
     const int old_stage = cmls.GetStage();
     MoveResult move_result = kMoveResult_Continue;
     if (cmls.Forward(do_step))
@@ -76,8 +76,8 @@ MoveResult do_movelist_move(Game &game, short &mslot, int &pos_x, int &pos_y, bo
         pos_x = cmls.GetCurrentPos().X;
         pos_y = cmls.GetCurrentPos().Y;
         // reset MoveList, and tell moving object to stop
-        remove_movelist(mslot);
-        mslot = MoveState::kNoMoveList;
+        remove_movelist(movelist_id);
+        movelist_id = MoveState::kNoMoveList;
         move_result = kMoveResult_Done;
     }
     return move_result;
@@ -112,13 +112,13 @@ void update_player_view()
     if (game.PlayerChar->Flags & CHF_FIXVIEW)
         return; // view is locked
 
-    int onwalkarea = get_walkable_area_at_character(game.PlayerCharacterID);
-    if (onwalkarea < 0)
+    int walk_area_id = get_walkable_area_at_character(game.PlayerCharacterID);
+    if (walk_area_id < 0)
         return; // error?
 
-    int areaview = room.WalkAreas[onwalkarea].PlayerView;
-    if (areaview > 0)
-        game.PlayerChar->View = areaview - 1; // convert to 0-based id
+    int area_view = room.WalkAreas[walk_area_id].PlayerView;
+    if (area_view > 0)
+        game.PlayerChar->View = area_view - 1; // convert to 0-based id
     else if (room.Options.PlayerView > 0)
         game.PlayerChar->View = room.Options.PlayerView - 1; // convert to 0-based id
     else
@@ -131,12 +131,12 @@ void update_character_move_and_anim(std::vector<int> &following_as_sheep)
     const GameDef &game_def = game.Def();
     Room &room = Room::Current();
     // move & animate characters
-    for (int aa = 0; aa < game_def.CharacterCount; aa++)
+    for (int char_id = 0; char_id < game_def.CharacterCount; char_id++)
     {
-        if (!game.Characters[aa].is_enabled())
+        if (!game.Characters[char_id].is_enabled())
             continue;
 
-        Character *ch = &game.Characters[aa];
+        Character *ch = &game.Characters[char_id];
 
         UpdateCharacterMoveAndAnim(game, room, ch, following_as_sheep);
     }
@@ -276,7 +276,7 @@ void update_sierra_speech()
     // Update sierra-style portrait (if active)
     if ((game.Speech.FaceTalking >= 0) && (game.Play.FastForward == 0))
     {
-        int updatedFrame = 0;
+        int updated_frame = 0;
 
         if ((game.Speech.FaceTalkChar->BlinkView > 0) && (game.Speech.FaceTalkAllowBlink))
         {
@@ -288,7 +288,7 @@ void update_sierra_speech()
                 {
                     game.Speech.FaceTalkChar->BlinkFrame = 0;
                     game.Speech.FaceTalkChar->BlinkTimer = -1;
-                    updatedFrame = 2;
+                    updated_frame = 2;
                 }
             }
             else if (game.Speech.FaceTalkChar->BlinkTimer < 0)
@@ -302,7 +302,7 @@ void update_sierra_speech()
                     // time to advance to next frame
                     game.Speech.FaceTalkChar->BlinkTimer = -1;
                     game.Speech.FaceTalkChar->BlinkFrame++;
-                    updatedFrame = 2;
+                    updated_frame = 2;
                     if (game.Speech.FaceTalkChar->BlinkFrame >=
                         game.Views[game.Speech.FaceTalkChar->BlinkView].Loops[game.Speech.FaceTalkBlinkLoop].FrameCount)
                     {
@@ -388,17 +388,17 @@ void update_sierra_speech()
 
         if (game.Speech.FaceTalkFrame != old_facetalkframe)
         {
-            updatedFrame |= 1;
+            updated_frame |= 1;
         }
 
         // is_text_overlay might be 0 if it was only just destroyed this loop
-        if ((updatedFrame) && (game.Play.TextOverlayID > 0))
+        if ((updated_frame) && (game.Play.TextOverlayID > 0))
         {
             const int frame_vol = game.Speech.FaceTalkChar->GetFrameSoundVolume();
-            if (updatedFrame & 1)
+            if (updated_frame & 1)
                 CheckViewFrame(game.Speech.FaceTalkView, game.Speech.FaceTalkLoop, game.Speech.FaceTalkFrame,
                                frame_vol);
-            if (updatedFrame & 2)
+            if (updated_frame & 2)
                 CheckViewFrame(game.Speech.FaceTalkChar->BlinkView, game.Speech.FaceTalkBlinkLoop,
                                game.Speech.FaceTalkChar->BlinkFrame, frame_vol);
 

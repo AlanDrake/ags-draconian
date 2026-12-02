@@ -98,21 +98,21 @@ public:
     void ReleaseTextureData();
 
     bool GetUseResampler() const override { return _useResampler; }
-    void SetStretch(int width, int height, bool useResampler) override
+    void SetStretch(int width, int height, bool use_resampler) override
     {
         _scaledSize = Size(width, height);
-        _useResampler = useResampler;
+        _useResampler = use_resampler;
     }
     // Rotation is set in degrees clockwise, stored converted to radians
     void SetRotation(float degrees) override { _rotation = -Common::Math::DegreesToRadians(degrees); }
 
     D3DBitmap() = default;
 
-    D3DBitmap(int width, int height, int colDepth, int txflags)
+    D3DBitmap(int width, int height, int color_depth, int txflags)
     {
         _size = Size(width, height);
         _scaledSize = _size;
-        _colDepth = colDepth;
+        _colDepth = color_depth;
         _txFlags = txflags;
     }
 
@@ -274,7 +274,7 @@ private:
 class D3DGfxModeList final : public IGfxModeList
 {
 public:
-    D3DGfxModeList(const D3DPtr &direct3d, int display_index, D3DFORMAT d3dformat);
+    D3DGfxModeList(const D3DPtr &direct3d, int display_index, D3DFORMAT d3d_format);
     ~D3DGfxModeList() override = default;
 
     int GetModeCount() const override { return _modeCount; }
@@ -374,7 +374,7 @@ public:
     void RenderSpritesAtScreenResolution(bool enabled) override { _renderAtScreenRes = enabled; };
     void UseSmoothScaling(bool enabled) override { _smoothScaling = enabled; }
     bool SupportsGammaControl() override;
-    void SetGamma(int newGamma) override;
+    void SetGamma(int new_gamma) override;
 
     ///////////////////////////////////////////////////////
     // Texture management
@@ -432,7 +432,7 @@ public:
     void DrawSprite(int x, int y, IDriverDependantBitmap *ddb) override { DrawSprite(x, y, x, y, ddb); }
     // Adds sprite to the active batch, providing it's origin position and auxiliary
     // position of the left-top image corner in the same coordinate space
-    void DrawSprite(int ox, int oy, int ltx, int lty, IDriverDependantBitmap *bitmap) override;
+    void DrawSprite(int ox, int oy, int ltx, int lty, IDriverDependantBitmap *ddb) override;
     // Adds a render event, which runs a callback with the given parameters, to the active batch
     void AddRenderEvent(int evt, int param) override;
     // Adds fade overlay fx to the active batch
@@ -449,7 +449,7 @@ public:
     // Rendering and presenting
     //
     // Clears the screen rectangle. The coordinates are expected in the **native game resolution**.
-    void ClearRectangle(int x1, int y1, int x2, int y2, RGB *colorToUse) override;
+    void ClearRectangle(int x1, int y1, int x2, int y2, RGB *color_to_use) override;
     // Renders draw lists and presents to screen.
     void Render() override;
     // Renders and presents with additional final offset and flip.
@@ -460,7 +460,7 @@ public:
     void RenderToBackBuffer() override;
 
     // Clears screen rect, coordinates are expected in display resolution
-    void ClearScreenRect(const Rect &r, RGB *colorToUse);
+    void ClearScreenRect(const Rect &r, RGB *color_to_use);
 
     ///////////////////////////////////////////////////////
     // Additional operations
@@ -576,9 +576,9 @@ private:
         BackbufferState &operator=(BackbufferState &&state) = default;
     };
 
-    void RenderAndPresent(bool clearDrawListAfterwards);
-    void RenderImpl(bool clearDrawListAfterwards);
-    void RenderToSurface(BackbufferState *state, bool clearDrawListAfterwards);
+    void RenderAndPresent(bool clear_draw_lists);
+    void RenderImpl(bool clear_draw_lists);
+    void RenderToSurface(BackbufferState *state, bool clear_draw_lists);
     // Set current backbuffer state, which properties are used when refering to backbuffer
     void SetBackbufferState(BackbufferState *state, bool clear);
     // Sets a Direct3D viewport for the current render target, and the half-pixel
@@ -592,13 +592,13 @@ private:
     // TODO: find a good way to merge with SetRenderTarget
     void SetRenderTarget(const D3DSpriteBatch *batch, Size &surface_sz, bool clear);
     // Assigns shader constants for post fx (rendering final game image)
-    void SetupPostFx(D3DBitmap *surface, const BackbufferState &bufferstate);
+    void SetupPostFx(D3DBitmap *surface, const BackbufferState &backbuffer_state);
     void RenderSpriteBatches();
     size_t RenderSpriteBatch(const D3DSpriteBatch &batch, size_t from, const Size &rend_sz);
-    void RenderSprite(const D3DDrawListEntry *entry, const glm::mat4 &matGlobal, const SpriteColorTransform &color,
+    void RenderSprite(const D3DDrawListEntry *entry, const glm::mat4 &global_matrix, const SpriteColorTransform &color,
                       const Size &rend_sz);
     // Renders given texture onto the current render target
-    void RenderTexture(D3DBitmap *bitmap, int draw_x, int draw_y, const glm::mat4 &matGlobal,
+    void RenderTexture(D3DBitmap *bitmap, int draw_x, int draw_y, const glm::mat4 &global_matrix,
                        const SpriteColorTransform &color, const Size &rend_sz);
     // Cleans up render state after rendering a scene
     void PostRenderCleanup();

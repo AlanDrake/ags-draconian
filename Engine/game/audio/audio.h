@@ -68,28 +68,28 @@ struct AudioPlayback
 
 
 void calculate_reserved_channel_count();
-int get_playback_start_volume(const AudioPlayback &aplay);
-void start_fading_in_new_track_if_applicable(int fadeInChannel, const AudioPlayback &aplay);
-void stop_or_fade_out_channel(int fadeOutChannel, int fadeInChannel = -1, const AudioPlayback &aplay = {});
+int get_playback_start_volume(const AudioPlayback &audio_playback);
+void start_fading_in_new_track_if_applicable(int fade_in_channel, const AudioPlayback &audio_playback);
+void stop_or_fade_out_channel(int fade_out_channel, int fade_in_channel = -1, const AudioPlayback &audio_playback = {});
 std::unique_ptr<SoundClip> load_sound_clip(const AudioClipDef *audio_clip, bool repeat);
-std::unique_ptr<SoundClip> load_sound_clip(const AGS::Common::String &filename, uint8_t bundleType, bool repeat);
-std::unique_ptr<SoundClip> load_sound_clip(const AudioPlayback &aplay, bool repeat);
+std::unique_ptr<SoundClip> load_sound_clip(const AGS::Common::String &filename, uint8_t bundle_type, bool repeat);
+std::unique_ptr<SoundClip> load_sound_clip(const AudioPlayback &audio_playback, bool repeat);
 ScriptAudioChannel *play_audio_clip_on_channel(const AudioClipDef *clip, int channel, int priority, int repeat,
-                                               int fromOffset = 0, std::unique_ptr<SoundClip> &&cachedClip = nullptr);
+                                               int from_offset = 0, std::unique_ptr<SoundClip> &&cached_clip = nullptr);
 ScriptAudioChannel *play_sound_on_channel(std::unique_ptr<SoundClip> &&sound, int channel, int priority, int repeat,
-                                          int fromOffset);
-ScriptAudioChannel *play_audio_clip_direct(const AudioPlayback &aplay, int channel, int priority, int repeat,
-                                           int fromOffset = 0, std::unique_ptr<SoundClip> &&cachedClip = nullptr);
-void remove_clips_of_type_from_queue(int audioType);
-void update_queued_clips_volume(int audioType, int new_vol);
+                                          int from_offset);
+ScriptAudioChannel *play_audio_clip_direct(const AudioPlayback &audio_playback, int channel, int priority, int repeat,
+                                           int from_offset = 0, std::unique_ptr<SoundClip> &&cached_clip = nullptr);
+void remove_clips_of_type_from_queue(int audio_type);
+void update_queued_clips_volume(int audio_type, int new_vol);
 // Checks if speech voice-over is currently playing, and reapply volume drop to all other active clips
 void update_volume_drop_if_voiceover();
 ScriptAudioChannel *play_audio_clip(const AudioClipDef *clip, int priority, int repeat, int from_offset = 0,
-                                    bool queueIfNoChannel = false);
-ScriptAudioChannel *play_audio_clip_by_index(int audioClipIndex);
-ScriptAudioChannel *play_audio_clip(const AudioPlayback &aplay, int channel, int priority, int repeat,
-                                    int fromOffset = 0, bool queueIfNoChannel = false);
-void stop_and_destroy_channel(int chid);
+                                    bool queue_if_no_channel = false);
+ScriptAudioChannel *play_audio_clip_by_index(int audio_clip_index);
+ScriptAudioChannel *play_audio_clip(const AudioPlayback &audio_playback, int channel, int priority, int repeat,
+                                    int from_offset = 0, bool queue_if_no_channel = false);
+void stop_and_destroy_channel(int channel_id);
 
 //=============================================================================
 
@@ -103,7 +103,7 @@ void shutdown_sound();
 //=============================================================================
 
 // add/remove the volume drop to the audio channels while speech is playing
-void apply_volume_drop_modifier(bool applyModifier);
+void apply_volume_drop_modifier(bool apply_modifier);
 // syncs logical audio channels with the audio backend state
 void sync_audio_playback();
 void update_audio_system_on_game_loop();

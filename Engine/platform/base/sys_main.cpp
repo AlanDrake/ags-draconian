@@ -141,11 +141,11 @@ bool sys_get_desktop_resolution(int display_index, int &width, int &height)
     return true;
 }
 
-void sys_get_desktop_modes(int display_index, std::vector<AGS::Engine::DisplayMode> &dms, int color_depth)
+void sys_get_desktop_modes(int display_index, std::vector<AGS::Engine::DisplayMode> &display_modes, int color_depth)
 {
     SDL_DisplayMode mode;
     const int count = SDL_GetNumDisplayModes(display_index);
-    dms.clear();
+    display_modes.clear();
     for (int i = 0; i < count; ++i)
     {
         if (SDL_GetDisplayMode(display_index, i, &mode) != 0)
@@ -153,8 +153,8 @@ void sys_get_desktop_modes(int display_index, std::vector<AGS::Engine::DisplayMo
             Debug::Printf(kDbgMsg_Error, "SDL_GetDisplayMode failed: %s", SDL_GetError());
             continue;
         }
-        const int bitsdepth = SDL_BITSPERPIXEL(mode.format);
-        if ((color_depth == 0) || (bitsdepth != color_depth))
+        const int mode_depth = SDL_BITSPERPIXEL(mode.format);
+        if ((color_depth == 0) || (mode_depth != color_depth))
         {
             continue;
         }
@@ -162,9 +162,9 @@ void sys_get_desktop_modes(int display_index, std::vector<AGS::Engine::DisplayMo
         dm.DisplayIndex = display_index;
         dm.Width = mode.w;
         dm.Height = mode.h;
-        dm.ColorDepth = bitsdepth;
+        dm.ColorDepth = mode_depth;
         dm.RefreshRate = mode.refresh_rate;
-        dms.push_back(dm);
+        display_modes.push_back(dm);
     }
 }
 
@@ -450,12 +450,12 @@ void sys_window_center(int display_index)
     if (SDL_GetDisplayUsableBounds(display_index, &bounds) != 0)
         return;
     int w = 0, h = 0;
-    int bx1 = 0, by1 = 0, bx2 = 0, by2 = 0;
+    int border_left = 0, border_top = 0, border_right = 0, border_bottom = 0;
     SDL_GetWindowSize(window, &w, &h);
-    SDL_GetWindowBordersSize(window, &by1, &bx1, &by2, &bx2);
+    SDL_GetWindowBordersSize(window, &border_top, &border_left, &border_bottom, &border_right);
     // CHECKME: SDL_SetWindowPosition aligns the client rect to this pos???
-    int x = bounds.x + bx1 + (bounds.w - (w + bx1 + bx2)) / 2;
-    int y = bounds.y + by1 + (bounds.h - (h + by1 + by2)) / 2;
+    int x = bounds.x + border_left + (bounds.w - (w + border_left + border_right)) / 2;
+    int y = bounds.y + border_top + (bounds.h - (h + border_top + border_bottom)) / 2;
     SDL_SetWindowPosition(window, x, y);
 #else // !AGS_SUPPORT_MULTIDISPLAY
     SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
@@ -488,10 +488,10 @@ void *sys_win_get_window()
 {
     if (!window)
         return nullptr;
-    SDL_SysWMinfo wmInfo;
-    SDL_VERSION(&wmInfo.version);
-    SDL_GetWindowWMInfo(window, &wmInfo);
-    HWND hwnd = wmInfo.info.win.window;
+    SDL_SysWMinfo wm_info;
+    SDL_VERSION(&wm_info.version);
+    SDL_GetWindowWMInfo(window, &wm_info);
+    HWND hwnd = wm_info.info.win.window;
     return hwnd;
 }
 #endif

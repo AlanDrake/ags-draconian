@@ -120,9 +120,9 @@ static void DetermineAppDataFolder()
 {
     if (win32AppDataDirectory.IsValid())
         return; // already set
-    WCHAR unicodePath[MAX_PATH_SZ];
-    SHGetSpecialFolderPathW(nullptr, unicodePath, CSIDL_COMMON_APPDATA, FALSE);
-    win32AppDataDirectory = FSLocation(Path::WidePathToUTF8(unicodePath), "Adventure Game Studio");
+    WCHAR wide_path[MAX_PATH_SZ];
+    SHGetSpecialFolderPathW(nullptr, wide_path, CSIDL_COMMON_APPDATA, FALSE);
+    win32AppDataDirectory = FSLocation(Path::WidePathToUTF8(wide_path), "Adventure Game Studio");
 }
 
 static void DetermineSavedGamesFolder()
@@ -130,14 +130,14 @@ static void DetermineSavedGamesFolder()
     if (win32SavedGamesDirectory.IsValid())
         return; // already discovered
 
-    String parentDir, agsDir;
+    String parent_dir, ags_dir;
     PWSTR path = nullptr;
     if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_SAVEDGAMES, 0, nullptr, &path)))
-        parentDir = Path::WidePathToUTF8(path);
+        parent_dir = Path::WidePathToUTF8(path);
     // the caller must free the buffer even if the call failed
     CoTaskMemFree(path);
 
-    win32SavedGamesDirectory = FSLocation(parentDir, agsDir);
+    win32SavedGamesDirectory = FSLocation(parent_dir, ags_dir);
 }
 
 static void DetermineAppOutputDirectory()
@@ -155,10 +155,10 @@ static void DetermineAppOutputDirectory()
     // ...otherwise try local exe's dir, hoping that it's writeable
     else
     {
-        WCHAR theexename[MAX_PATH_SZ];
-        GetModuleFileNameW(nullptr, theexename, MAX_PATH_SZ);
-        PathRemoveFileSpecW(theexename);
-        win32OutputDirectory = FSLocation(Path::WidePathToUTF8(theexename));
+        WCHAR exe_path[MAX_PATH_SZ];
+        GetModuleFileNameW(nullptr, exe_path, MAX_PATH_SZ);
+        PathRemoveFileSpecW(exe_path);
+        win32OutputDirectory = FSLocation(Path::WidePathToUTF8(exe_path));
     }
 }
 
@@ -304,24 +304,24 @@ void AGSWin32::WriteStdErr(AGS_FORMAT_STRING_ARG const char *fmt, ...)
 
 void AGSWin32::WriteStdOutImpl(FILE *file, const char *prefix, AGS_FORMAT_STRING_ARG const char *fmt, va_list args)
 {
-    va_list args_cpy;
-    va_copy(args_cpy, args);
+    va_list args_copy;
+    va_copy(args_copy, args);
     if (_isDebuggerPresent)
     {
         // Add "AGS:" prefix when outputting to debugger, to make it clear that this
         // is a text from the program log
         char buf[2048];
         char *pbuf = buf + snprintf(buf, sizeof(buf), "%s", prefix);
-        vsnprintf(pbuf, sizeof(buf) - (pbuf - buf), fmt, args_cpy);
+        vsnprintf(pbuf, sizeof(buf) - (pbuf - buf), fmt, args_copy);
         OutputDebugString(buf);
         OutputDebugString("\n");
     }
     else
     {
-        vfprintf(file, fmt, args_cpy);
+        vfprintf(file, fmt, args_copy);
         fprintf(file, "\n");
     }
-    va_end(args_cpy);
+    va_end(args_copy);
 }
 
 void AGSWin32::DisplayMessageBox(const char *text)
@@ -350,9 +350,9 @@ Size AGSWin32::ValidateWindowSize(int display_index, const Size &sz, bool border
     // This is the maximal size that OS can reliably resize the window to (including any frame)
     const Size max_win(GetSystemMetrics(SM_CXMAXTRACK), GetSystemMetrics(SM_CYMAXTRACK));
     // This is the size of window's non-client area (frame, caption, etc)
-    LONG winstyle = borderless ? WS_POPUP : (WS_SYSMENU | WS_CAPTION | WS_MINIMIZEBOX);
+    LONG win_style = borderless ? WS_POPUP : (WS_SYSMENU | WS_CAPTION | WS_MINIMIZEBOX);
     SetRectEmpty(&nc_rc);
-    AdjustWindowRect(&nc_rc, winstyle, FALSE);
+    AdjustWindowRect(&nc_rc, win_style, FALSE);
     // Calculate the clamped size
     Size win_ceil(std::min(bounds_rc.w, (max_win.Width)), std::min(bounds_rc.h, (max_win.Height)));
     win_ceil = win_ceil - Size(nc_rc.right - nc_rc.left, nc_rc.bottom - nc_rc.top);

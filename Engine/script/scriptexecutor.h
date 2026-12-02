@@ -185,10 +185,10 @@ public:
 
 private:
     // Begin executing the given script starting from the given bytecode index
-    ScriptExecError Run(const RuntimeScript *script, int32_t curpc, const RuntimeScriptValue *params,
+    ScriptExecError Run(const RuntimeScript *script, int32_t start_pc, const RuntimeScriptValue *params,
                         size_t param_count);
     // Begin executing latest run script starting from the given bytecode index
-    ScriptExecError Run(int32_t curpc);
+    ScriptExecError Run(int32_t start_pc);
 
     // Switches to the new script thread;
     // if there was any thread currently in running, then saves its state and

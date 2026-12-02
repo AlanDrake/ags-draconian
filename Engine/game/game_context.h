@@ -350,9 +350,10 @@ public:
     std::multimap<int, int> DynamicSpriteSurfaces;
     // Tells if the given sprite exists, by the live table (Def().IsSpriteValid reads the definition's table: the game
     // file's flags, no sizes)
-    bool IsSpriteValid(int sprnum) const
+    bool IsSpriteValid(int sprite_id) const
     {
-        return (sprnum >= 0) && (static_cast<size_t>(sprnum) < SpriteInfos.size()) && SpriteInfos[sprnum].IsValid();
+        return (sprite_id >= 0) && (static_cast<size_t>(sprite_id) < SpriteInfos.size()) &&
+               SpriteInfos[sprite_id].IsValid();
     }
     // The game options (OPT_*), as the script and the engine change them; a save holds them. The definition's
     // values are Def().Options (what the engine reads before StartFromDefinitions, at startup, is there).

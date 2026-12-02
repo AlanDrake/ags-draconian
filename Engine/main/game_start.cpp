@@ -89,8 +89,8 @@ void initialize_start_and_play_game(int override_start_room, const String &load_
 
         RunGameUntilAborted();
     }
-    catch (Ali3DException gfxException)
+    catch (Ali3DException gfx_exception)
     {
-        quit(gfxException.Message.GetCStr());
+        quit(gfx_exception.Message.GetCStr());
     }
 }

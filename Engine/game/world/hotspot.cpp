@@ -36,43 +36,43 @@
 using namespace AGS::Common;
 using namespace AGS::Engine;
 
-void DisableHotspot(int hsnum)
+void DisableHotspot(int hotspot_id)
 {
-    if ((hsnum < 1) || (hsnum >= MAX_ROOM_HOTSPOTS))
+    if ((hotspot_id < 1) || (hotspot_id >= MAX_ROOM_HOTSPOTS))
         quit("!DisableHotspot: invalid hotspot specified");
-    Room::Current().Hotspots[hsnum].IsEnabled = false;
-    debug_script_log("Hotspot %d disabled", hsnum);
+    Room::Current().Hotspots[hotspot_id].IsEnabled = false;
+    debug_script_log("Hotspot %d disabled", hotspot_id);
 }
 
-void EnableHotspot(int hsnum)
+void EnableHotspot(int hotspot_id)
 {
-    if ((hsnum < 1) || (hsnum >= MAX_ROOM_HOTSPOTS))
+    if ((hotspot_id < 1) || (hotspot_id >= MAX_ROOM_HOTSPOTS))
         quit("!EnableHotspot: invalid hotspot specified");
-    Room::Current().Hotspots[hsnum].IsEnabled = true;
-    debug_script_log("Hotspot %d re-enabled", hsnum);
+    Room::Current().Hotspots[hotspot_id].IsEnabled = true;
+    debug_script_log("Hotspot %d re-enabled", hotspot_id);
 }
 
-void Hotspot_SetEnabled(ScriptHotspot *hss, int new_value)
+void Hotspot_SetEnabled(ScriptHotspot *hotspot, int new_value)
 {
     if (new_value)
-        EnableHotspot(hss->id);
+        EnableHotspot(hotspot->id);
     else
-        DisableHotspot(hss->id);
+        DisableHotspot(hotspot->id);
 }
 
-int Hotspot_GetEnabled(ScriptHotspot *hss)
+int Hotspot_GetEnabled(ScriptHotspot *hotspot)
 {
-    return Room::Current().Hotspots[hss->id].IsEnabled ? 1 : 0;
+    return Room::Current().Hotspots[hotspot->id].IsEnabled ? 1 : 0;
 }
 
-int Hotspot_GetID(ScriptHotspot *hss)
+int Hotspot_GetID(ScriptHotspot *hotspot)
 {
-    return hss->id;
+    return hotspot->id;
 }
 
-const char *Hotspot_GetScriptName(ScriptHotspot *hss)
+const char *Hotspot_GetScriptName(ScriptHotspot *hotspot)
 {
-    return CreateNewScriptString(Room::Current().Hotspots[hss->id].ScriptName);
+    return CreateNewScriptString(Room::Current().Hotspots[hotspot->id].ScriptName);
 }
 
 int GetHotspotPointX(int hotspot)
@@ -99,14 +99,14 @@ int GetHotspotPointY(int hotspot)
     return room.Hotspots[hotspot].WalkTo.Y;
 }
 
-int Hotspot_GetWalkToX(ScriptHotspot *hss)
+int Hotspot_GetWalkToX(ScriptHotspot *hotspot)
 {
-    return GetHotspotPointX(hss->id);
+    return GetHotspotPointX(hotspot->id);
 }
 
-int Hotspot_GetWalkToY(ScriptHotspot *hss)
+int Hotspot_GetWalkToY(ScriptHotspot *hotspot)
 {
-    return GetHotspotPointY(hss->id);
+    return GetHotspotPointY(hotspot->id);
 }
 
 ScriptHotspot *Hotspot_GetAtRoomXY(int x, int y, int hit_options)
@@ -138,22 +138,22 @@ ScriptHotspot *Hotspot_GetByName(const char *name)
     return static_cast<ScriptHotspot *>(ccGetScriptObjectAddress(name, ccDynamicHotspot.GetType()));
 }
 
-const char *Hotspot_GetName_New(ScriptHotspot *hss)
+const char *Hotspot_GetName_New(ScriptHotspot *hotspot)
 {
-    if ((hss->id < 0) || (hss->id >= MAX_ROOM_HOTSPOTS))
+    if ((hotspot->id < 0) || (hotspot->id >= MAX_ROOM_HOTSPOTS))
         quit("!Hotspot.Name: invalid hotspot number");
-    return CreateNewScriptString(Room::Current().Hotspots[hss->id].Name);
+    return CreateNewScriptString(Room::Current().Hotspots[hotspot->id].Name);
 }
 
-void Hotspot_SetName(ScriptHotspot *hss, const char *new_name)
+void Hotspot_SetName(ScriptHotspot *hotspot, const char *new_name)
 {
-    if ((hss->id < 0) || (hss->id >= MAX_ROOM_HOTSPOTS))
+    if ((hotspot->id < 0) || (hotspot->id >= MAX_ROOM_HOTSPOTS))
         quit("!Hotspot.Name: invalid hotspot number");
-    Room::Current().Hotspots[hss->id].Name = new_name;
+    Room::Current().Hotspots[hotspot->id].Name = new_name;
     GUIE::MarkSpecialLabelsForUpdate(kLabelMacro_Overhotspot);
 }
 
-void RunHotspotInteraction(int hotspothere, int mood)
+void RunHotspotInteraction(int hotspot_id, int mood)
 {
     Game &game = Game::Current();
     const GameDef &game_def = game.Def();
@@ -169,62 +169,64 @@ void RunHotspotInteraction(int hotspothere, int mood)
     else if (game.Play.AutoUseWalkToPoints == 0)
         ;
     else if ((!game_def.HasCursorRole(mood, kCursorRole_Walk)) && (game.Play.CheckInteractionOnly == 0))
-        MoveCharacterToHotspot(game.PlayerCharacterID, hotspothere);
+        MoveCharacterToHotspot(game.PlayerCharacterID, hotspot_id);
 
     const auto obj_evt =
-        ObjectEvent(kScTypeRoom, LOCTYPE_HOTSPOT, hotspothere,
-                    RuntimeScriptValue().SetScriptObject(&game.ScHotspots[hotspothere], &ccDynamicHotspot), mood);
-    RunModeInteraction(game, obj_evt, room.Hotspots[hotspothere].Interactions, room.Hotspots[hotspothere].GetEvents(),
+        ObjectEvent(kScTypeRoom, LOCTYPE_HOTSPOT, hotspot_id,
+                    RuntimeScriptValue().SetScriptObject(&game.ScHotspots[hotspot_id], &ccDynamicHotspot), mood);
+    RunModeInteraction(game, obj_evt, room.Hotspots[hotspot_id].Interactions, room.Hotspots[hotspot_id].GetEvents(),
                        kHotspotEvent_AnyClick, mood);
 }
 
-bool Hotspot_IsInteractionAvailable(ScriptHotspot *hhot, int mood)
+bool Hotspot_IsInteractionAvailable(ScriptHotspot *hotspot, int mood)
 {
-    return IsInteractionAvailableFor(Game::Current(), [hhot, mood]() { RunHotspotInteraction(hhot->id, mood); });
+    return IsInteractionAvailableFor(Game::Current(), [hotspot, mood]() { RunHotspotInteraction(hotspot->id, mood); });
 }
 
-void Hotspot_RunInteraction(ScriptHotspot *hss, int mood)
+void Hotspot_RunInteraction(ScriptHotspot *hotspot, int mood)
 {
-    RunHotspotInteraction(hss->id, mood);
+    RunHotspotInteraction(hotspot->id, mood);
 }
 
-int Hotspot_GetProperty(ScriptHotspot *hss, const char *property)
-{
-    Room &room = Room::Current();
-    return get_int_property(room.Hotspots[hss->id].Properties, room.Hotspots[hss->id].PropertyOverrides, property);
-}
-
-void Hotspot_GetPropertyText(ScriptHotspot *hss, const char *property, char *bufer)
+int Hotspot_GetProperty(ScriptHotspot *hotspot, const char *property)
 {
     Room &room = Room::Current();
-    get_text_property(room.Hotspots[hss->id].Properties, room.Hotspots[hss->id].PropertyOverrides, property, bufer);
+    return get_int_property(room.Hotspots[hotspot->id].Properties, room.Hotspots[hotspot->id].PropertyOverrides,
+                            property);
 }
 
-const char *Hotspot_GetTextProperty(ScriptHotspot *hss, const char *property)
+void Hotspot_GetPropertyText(ScriptHotspot *hotspot, const char *property, char *bufer)
 {
     Room &room = Room::Current();
-    return get_text_property_dynamic_string(room.Hotspots[hss->id].Properties, room.Hotspots[hss->id].PropertyOverrides,
-                                            property);
+    get_text_property(room.Hotspots[hotspot->id].Properties, room.Hotspots[hotspot->id].PropertyOverrides, property,
+                      bufer);
 }
 
-bool Hotspot_SetProperty(ScriptHotspot *hss, const char *property, int value)
+const char *Hotspot_GetTextProperty(ScriptHotspot *hotspot, const char *property)
 {
-    return set_int_property(Room::Current().Hotspots[hss->id].PropertyOverrides, property, value);
+    Room &room = Room::Current();
+    return get_text_property_dynamic_string(room.Hotspots[hotspot->id].Properties,
+                                            room.Hotspots[hotspot->id].PropertyOverrides, property);
 }
 
-bool Hotspot_SetTextProperty(ScriptHotspot *hss, const char *property, const char *value)
+bool Hotspot_SetProperty(ScriptHotspot *hotspot, const char *property, int value)
 {
-    return set_text_property(Room::Current().Hotspots[hss->id].PropertyOverrides, property, value);
+    return set_int_property(Room::Current().Hotspots[hotspot->id].PropertyOverrides, property, value);
 }
 
-int GetHotspotIDAtRoom(int xpp, int ypp, int hit_options)
+bool Hotspot_SetTextProperty(ScriptHotspot *hotspot, const char *property, const char *value)
+{
+    return set_text_property(Room::Current().Hotspots[hotspot->id].PropertyOverrides, property, value);
+}
+
+int GetHotspotIDAtRoom(int x, int y, int hit_options)
 {
     Room &room = Room::Current();
     const bool only_clickable = (hit_options & kHit_Interactable) != 0;
-    int onhs = room.HotspotMask->GetPixel(room_to_mask_coord(room, xpp), room_to_mask_coord(room, ypp));
-    if (onhs <= 0 || onhs >= MAX_ROOM_HOTSPOTS)
+    int hotspot_id = room.HotspotMask->GetPixel(room_to_mask_coord(room, x), room_to_mask_coord(room, y));
+    if (hotspot_id <= 0 || hotspot_id >= MAX_ROOM_HOTSPOTS)
         return 0;
-    if (only_clickable && !room.Hotspots[onhs].IsEnabled)
+    if (only_clickable && !room.Hotspots[hotspot_id].IsEnabled)
         return 0;
-    return onhs;
+    return hotspot_id;
 }

@@ -115,13 +115,13 @@ void RoomObject::UpdateCyclingView(Game &game, int ref_id)
         return;
     if (IsMoving())
     {
-        MoveList &mlist = *get_movelist(game, MoveListID);
+        MoveList &move_list = *get_movelist(game, MoveListID);
         // If we support smooth walk, then keep moving even across multiple stages,
         // until all the "current move" is not depleted OR until we have to turn.
-        for (MoveResult mresult = kMoveResult_Continue;
-             ((mresult = do_movelist_move(game, MoveListID, X, Y, mresult == kMoveResult_Continue)) ==
+        for (MoveResult move_result = kMoveResult_Continue;
+             ((move_result = do_movelist_move(game, MoveListID, X, Y, move_result == kMoveResult_Continue)) ==
               kMoveResult_NextStage) &&
-             !Math::IsFloatZero(mlist.StageSteps);)
+             !Math::IsFloatZero(move_list.StageSteps);)
         {
         }
 
@@ -174,17 +174,17 @@ int RoomObject::GetFrameSoundVolume() const
 
 void RoomObject::CheckViewFrame()
 {
-    ObjectEvent objevt(kScTypeRoom,
-                       RuntimeScriptValue().SetScriptObject(&Game::Current().ScObjects[ID], &ccDynamicObject));
-    ::CheckViewFrame(View, Loop, Frame, GetFrameSoundVolume(), AudioPanning, AudioSpeed, objevt, &GetEvents(),
+    ObjectEvent obj_event(kScTypeRoom,
+                          RuntimeScriptValue().SetScriptObject(&Game::Current().ScObjects[ID], &ccDynamicObject));
+    ::CheckViewFrame(View, Loop, Frame, GetFrameSoundVolume(), AudioPanning, AudioSpeed, obj_event, &GetEvents(),
                      kRoomObjectEvent_OnFrameEvent);
 }
 
 bool RoomObject::RunFrameEvent(int view, int loop, int frame)
 {
-    ObjectEvent objevt(kScTypeRoom,
-                       RuntimeScriptValue().SetScriptObject(&Game::Current().ScObjects[ID], &ccDynamicObject));
-    return ::RunViewFrameEvent(view, loop, frame, objevt, &GetEvents(), kRoomObjectEvent_OnFrameEvent);
+    ObjectEvent obj_event(kScTypeRoom,
+                          RuntimeScriptValue().SetScriptObject(&Game::Current().ScObjects[ID], &ccDynamicObject));
+    return ::RunViewFrameEvent(view, loop, frame, obj_event, &GetEvents(), kRoomObjectEvent_OnFrameEvent);
 }
 
 void RoomObject::UpdateGraphicSpace()

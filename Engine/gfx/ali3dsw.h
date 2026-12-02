@@ -58,8 +58,8 @@ public:
     // Rotation is set in degrees clockwise
     void SetRotation(float rotation) override { _rotation = rotation; }
     // Software renderer expects DDBs to have tint already applied
-    void SetLightLevel(int /*lightLevel*/) override {}
-    void SetTint(int /*red*/, int /*green*/, int /*blue*/, int /*tintSaturation*/) override {}
+    void SetLightLevel(int /*light_level*/) override {}
+    void SetTint(int /*red*/, int /*green*/, int /*blue*/, int /*tint_saturation*/) override {}
 
     ALSoftwareBitmap() = default;
 
@@ -211,7 +211,7 @@ public:
     // Tells if driver supports gamma control
     bool SupportsGammaControl() override;
     // Sets gamma level
-    void SetGamma(int newGamma) override;
+    void SetGamma(int new_gamma) override;
 
     ///////////////////////////////////////////////////////
     // Texture management
@@ -307,7 +307,7 @@ public:
     // Rendering and presenting
     //
     // Clears the screen rectangle. The coordinates are expected in the **native game resolution**.
-    void ClearRectangle(int x1, int y1, int x2, int y2, RGB *colorToUse) override;
+    void ClearRectangle(int x1, int y1, int x2, int y2, RGB *color_to_use) override;
     // Renders draw lists and presents to screen.
     void Render() override;
     // Renders and presents with additional final offset and flip.
@@ -328,11 +328,11 @@ public:
     // Returns the virtual screen. Will return NULL if renderer does not support memory backbuffer.
     Bitmap *GetMemoryBackBuffer() override;
     // Sets custom backbuffer bitmap to render to.
-    void SetMemoryBackBuffer(Bitmap *backBuffer) override;
+    void SetMemoryBackBuffer(Bitmap *back_buffer) override;
     // Returns memory backbuffer for the current rendering stage (or base virtual screen if called outside of render pass).
     Bitmap *GetStageBackBuffer(bool mark_dirty) override;
     // Sets custom backbuffer bitmap to render current render stage to.
-    void SetStageBackBuffer(Bitmap *backBuffer) override;
+    void SetStageBackBuffer(Bitmap *back_buffer) override;
     // Retrieves 3 transform matrixes for the current rendering stage: world (model), view and projection.
     bool GetStageMatrixes(RenderMatrixes & /*rm*/) override { return false; /* not supported */ }
 

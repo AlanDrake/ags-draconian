@@ -60,9 +60,9 @@ volatile int game_paused_in_debugger = 0;
 
 HWND editor_window_handle = nullptr;
 
-IAGSEditorDebugger *GetEditorDebugger(const char *instanceToken)
+IAGSEditorDebugger *GetEditorDebugger(const char *instance_token)
 {
-    return new NamedPipesAGSDebugger(instanceToken);
+    return new NamedPipesAGSDebugger(instance_token);
 }
 
 #endif
@@ -72,22 +72,22 @@ int eip_guinum, eip_guiobj;
 void send_message_to_debugger(IAGSEditorDebugger *ide_debugger,
                               const std::vector<std::pair<String, String>> &tag_values, const String &command)
 {
-    String messageToSend =
+    String message =
         String::FromFormat(R"(<?xml version="1.0" encoding="UTF-8"?><Debugger Command="%s">)", command.GetCStr());
 #if AGS_PLATFORM_OS_WINDOWS
-    messageToSend.Append(String::FromFormat("  <EngineWindow>%" PRIdPTR "</EngineWindow> ",
-                                            reinterpret_cast<intptr_t>(sys_win_get_window())));
+    message.Append(String::FromFormat("  <EngineWindow>%" PRIdPTR "</EngineWindow> ",
+                                      reinterpret_cast<intptr_t>(sys_win_get_window())));
 #endif
 
     for (const auto &tag_value : tag_values)
     {
-        messageToSend.AppendFmt("  <%s><![CDATA[%s]]></%s> ", tag_value.first.GetCStr(), tag_value.second.GetCStr(),
-                                tag_value.first.GetCStr());
+        message.AppendFmt("  <%s><![CDATA[%s]]></%s> ", tag_value.first.GetCStr(), tag_value.second.GetCStr(),
+                          tag_value.first.GetCStr());
     }
 
-    messageToSend.Append("</Debugger>\n");
+    message.Append("</Debugger>\n");
 
-    ide_debugger->SendMessageToEditor(messageToSend.GetCStr());
+    ide_debugger->SendMessageToEditor(message.GetCStr());
 }
 
 class DebuggerLogOutputTarget : public AGS::Common::IOutputHandler
@@ -184,21 +184,21 @@ static std::unique_ptr<IOutputHandler> create_log_output(const String &name, con
 // Parses a string where each character defines a single log group; returns list of real group names.
 std::vector<String> parse_log_multigroup(const String &group_str)
 {
-    std::vector<String> grplist;
+    std::vector<String> group_list;
     for (size_t i = 0; i < group_str.GetLength(); ++i)
     {
         switch (group_str[i])
         {
-        case 'm': grplist.emplace_back("main"); break;
-        case 'g': grplist.emplace_back("game"); break;
-        case 's': grplist.emplace_back("script"); break;
-        case 'c': grplist.emplace_back("sprcache"); break;
-        case 'o': grplist.emplace_back("manobj"); break;
-        case 'l': grplist.emplace_back("sdl"); break;
-        case 'p': grplist.emplace_back("plugin"); break;
+        case 'm': group_list.emplace_back("main"); break;
+        case 'g': group_list.emplace_back("game"); break;
+        case 's': group_list.emplace_back("script"); break;
+        case 'c': group_list.emplace_back("sprcache"); break;
+        case 'o': group_list.emplace_back("manobj"); break;
+        case 'l': group_list.emplace_back("sdl"); break;
+        case 'p': group_list.emplace_back("plugin"); break;
         }
     }
-    return grplist;
+    return group_list;
 }
 
 MessageType get_messagetype_from_string(const String &option)
@@ -232,29 +232,29 @@ static void apply_log_config(const ConfigTree &cfg, const String &log_id, bool d
         const auto options = value.Split(',');
         for (const auto &opt : options)
         {
-            String groupname = opt.LeftSection(':');
-            MessageType msgtype = kDbgMsg_All;
-            if (opt.GetLength() >= groupname.GetLength() + 1)
+            String group_name = opt.LeftSection(':');
+            MessageType message_type = kDbgMsg_All;
+            if (opt.GetLength() >= group_name.GetLength() + 1)
             {
-                String msglevel = opt.Mid(groupname.GetLength() + 1);
-                msglevel.Trim();
-                if (msglevel.GetLength() > 0)
-                    msgtype = get_messagetype_from_string(msglevel);
+                String message_level = opt.Mid(group_name.GetLength() + 1);
+                message_level.Trim();
+                if (message_level.GetLength() > 0)
+                    message_type = get_messagetype_from_string(message_level);
             }
-            groupname.Trim();
-            if (groupname.CompareNoCase("all") == 0 || groupname.IsEmpty())
+            group_name.Trim();
+            if (group_name.CompareNoCase("all") == 0 || group_name.IsEmpty())
             {
-                def_verbosity = msgtype;
+                def_verbosity = message_type;
             }
-            else if (groupname[0u] != '+')
+            else if (group_name[0u] != '+')
             {
-                group_filters.push_back(std::make_pair(groupname, msgtype));
+                group_filters.push_back(std::make_pair(group_name, message_type));
             }
             else
             {
-                const auto groups = parse_log_multigroup(groupname);
+                const auto groups = parse_log_multigroup(group_name);
                 for (const auto &g : groups)
-                    group_filters.push_back(std::make_pair(g, msgtype));
+                    group_filters.push_back(std::make_pair(g, message_type));
             }
         }
     }
@@ -355,19 +355,19 @@ void shutdown_debug()
 void debug_script_event(MessageType mt, const String &msg)
 {
     Game &game = Game::Current();
-    String locinfo;
+    String location;
     if (game.DisplayedRoom >= 0)
-        locinfo.AppendFmt("(room:%d)", game.DisplayedRoom);
+        location.AppendFmt("(room:%d)", game.DisplayedRoom);
     // Generate the full log message, prepending current script location
     if (scriptExecutor && scriptExecutor->GetRunningScript())
     {
-        const auto &scriptname = scriptExecutor->GetRunningScript()->GetSectionOrScriptName(scriptExecutor->GetPC());
-        scriptname.IsEmpty() ? locinfo.AppendFmt("[?:%d]", currentline)
-                             : locinfo.AppendFmt("[%s:%d]", scriptname.GetCStr(), currentline);
+        const auto &script_name = scriptExecutor->GetRunningScript()->GetSectionOrScriptName(scriptExecutor->GetPC());
+        script_name.IsEmpty() ? location.AppendFmt("[?:%d]", currentline)
+                              : location.AppendFmt("[%s:%d]", script_name.GetCStr(), currentline);
     }
 
     static const char *msgtype[kNumDbgMsg] = {"", "[ALERT]", "[FATAL]", "[ERROR]", "[WARN]", "", ""};
-    Debug::Printf(kDbgGroup_Game, mt, "%s%s %s", locinfo.GetCStr(), msgtype[mt], msg.GetCStr());
+    Debug::Printf(kDbgGroup_Game, mt, "%s%s %s", location.GetCStr(), msgtype[mt], msg.GetCStr());
 
     // A (possibly) temporary solution to making script errors stand out more to the game developer or testers:
     // if the game is compiled in debug mode, then quit on script error events.
@@ -390,21 +390,21 @@ struct Breakpoint
 
 std::vector<Breakpoint> breakpoints;
 
-bool send_state_to_debugger(const String &msg, const String &errorMsg)
+bool send_state_to_debugger(const String &msg, const String &error_message)
 {
     // Get either saved callstack from a script error, or current execution point
-    String callStack = (!errorMsg.IsEmpty() && cc_has_error()) ? cc_get_error().CallStack : cc_get_callstack();
-    if (callStack.IsEmpty())
+    String call_stack = (!error_message.IsEmpty() && cc_has_error()) ? cc_get_error().CallStack : cc_get_callstack();
+    if (call_stack.IsEmpty())
         return false;
 
-    std::vector<std::pair<String, String>> scipt_info = {{"ScriptState", callStack}};
+    std::vector<std::pair<String, String>> script_info = {{"ScriptState", call_stack}};
 
-    if (!errorMsg.IsEmpty())
+    if (!error_message.IsEmpty())
     {
-        scipt_info.emplace_back("ErrorMessage", errorMsg);
+        script_info.emplace_back("ErrorMessage", error_message);
     }
 
-    send_message_to_debugger(EngineServices::Current().Debug.EditorDebugger, scipt_info, msg);
+    send_message_to_debugger(EngineServices::Current().Debug.EditorDebugger, script_info, msg);
     return true;
 }
 
@@ -467,44 +467,44 @@ DebuggerResponse check_for_messages_from_debugger()
             return kDbgResponse_Empty;
         }
 
-        const char *msgPtr = &msg[17];
+        const char *msg_ptr = &msg[17];
         DebuggerResponse response = kDbgResponse_Ok;
 
-        if (strncmp(msgPtr, "START", 5) == 0)
+        if (strncmp(msg_ptr, "START", 5) == 0)
         {
 #if AGS_PLATFORM_OS_WINDOWS
-            const char *windowHandle = strstr(msgPtr, "EditorWindow") + 14;
-            editor_window_handle = reinterpret_cast<HWND>(atoi(windowHandle));
+            const char *window_handle = strstr(msg_ptr, "EditorWindow") + 14;
+            editor_window_handle = reinterpret_cast<HWND>(atoi(window_handle));
 #endif
             Debug::Printf(kDbgMsg_Info, "Debugger: session start");
         }
-        else if (strncmp(msgPtr, "READY", 5) == 0)
+        else if (strncmp(msg_ptr, "READY", 5) == 0)
         {
             response = kDbgResponse_Ready;
         }
-        else if ((strncmp(msgPtr, "SETBREAK", 8) == 0) || (strncmp(msgPtr, "DELBREAK", 8) == 0))
+        else if ((strncmp(msg_ptr, "SETBREAK", 8) == 0) || (strncmp(msg_ptr, "DELBREAK", 8) == 0))
         {
-            bool isDelete = (msgPtr[0] == 'D');
+            bool is_delete = (msg_ptr[0] == 'D');
             // Format:  SETBREAK $scriptname$lineNumber$
-            msgPtr += 10;
-            char scriptNameBuf[sizeof(Breakpoint::scriptName)]{};
-            for (size_t i = 0; msgPtr[0] != '$'; ++msgPtr, ++i)
+            msg_ptr += 10;
+            char script_name_buf[sizeof(Breakpoint::scriptName)]{};
+            for (size_t i = 0; msg_ptr[0] != '$'; ++msg_ptr, ++i)
             {
-                if (i < sizeof(scriptNameBuf) - 1)
-                    scriptNameBuf[i] = msgPtr[0];
+                if (i < sizeof(script_name_buf) - 1)
+                    script_name_buf[i] = msg_ptr[0];
             }
-            msgPtr++;
+            msg_ptr++;
 
-            int lineNumber = atoi(msgPtr);
+            int line_number = atoi(msg_ptr);
 
-            if (isDelete)
+            if (is_delete)
             {
                 for (size_t i = 0; i < breakpoints.size(); ++i)
                 {
-                    if ((breakpoints[i].lineNumber == lineNumber) &&
-                        (strcmp(breakpoints[i].scriptName, scriptNameBuf) == 0))
+                    if ((breakpoints[i].lineNumber == line_number) &&
+                        (strcmp(breakpoints[i].scriptName, script_name_buf) == 0))
                     {
-                        Debug::Printf("Debugger: breakpoint del at %s : %d", scriptNameBuf, lineNumber);
+                        Debug::Printf("Debugger: breakpoint del at %s : %d", script_name_buf, line_number);
                         breakpoints.erase(breakpoints.begin() + i);
                         break;
                     }
@@ -513,26 +513,26 @@ DebuggerResponse check_for_messages_from_debugger()
             else
             {
                 Breakpoint bp;
-                snprintf(bp.scriptName, sizeof(Breakpoint::scriptName), "%s", scriptNameBuf);
-                bp.lineNumber = lineNumber;
+                snprintf(bp.scriptName, sizeof(Breakpoint::scriptName), "%s", script_name_buf);
+                bp.lineNumber = line_number;
                 breakpoints.push_back(bp);
-                Debug::Printf("Debugger: breakpoint set at %s : %d", scriptNameBuf, lineNumber);
+                Debug::Printf("Debugger: breakpoint set at %s : %d", script_name_buf, line_number);
             }
         }
-        else if (strncmp(msgPtr, "RESUME", 6) == 0)
+        else if (strncmp(msg_ptr, "RESUME", 6) == 0)
         {
             Debug::Printf("Debugger: resume engine");
             game_paused_in_debugger = 0;
             response = kDbgResponse_Resume;
         }
-        else if (strncmp(msgPtr, "STEP", 4) == 0)
+        else if (strncmp(msg_ptr, "STEP", 4) == 0)
         {
             Debug::Printf("Debugger: step script");
             game_paused_in_debugger = 0;
             services.Debug.BreakOnNextScriptStep = 1;
             response = kDbgResponse_Step;
         }
-        else if (strncmp(msgPtr, "EXIT", 4) == 0)
+        else if (strncmp(msg_ptr, "EXIT", 4) == 0)
         {
             Debug::Printf(kDbgMsg_Info, "Debugger: shutdown engine");
             services.WantExit = true;
@@ -540,10 +540,10 @@ DebuggerResponse check_for_messages_from_debugger()
             services.CheckDynamicSpritesAtExit = 0;
             response = kDbgResponse_Exit;
         }
-        else if (strncmp(msgPtr, "GETVAR", 6) == 0)
+        else if (strncmp(msg_ptr, "GETVAR", 6) == 0)
         {
             // Format:  GETMEM $requestID$variableChain$
-            const char *req_id_str = strstr(msgPtr + 6, "$");
+            const char *req_id_str = strstr(msg_ptr + 6, "$");
             if (!req_id_str)
             {
                 free(msg);
@@ -648,8 +648,8 @@ void scriptDebugHook(ScriptExecutor *exec, int linenum)
     if (services.PluginsWantingDebugHooks > 0)
     {
         // a plugin is handling the debugging
-        String scname = exec->GetRunningScript()->GetScriptName();
-        pl_run_plugin_debug_hooks(scname.GetCStr(), linenum);
+        String script_name = exec->GetRunningScript()->GetScriptName();
+        pl_run_plugin_debug_hooks(script_name.GetCStr(), linenum);
         return;
     }
 
@@ -661,10 +661,10 @@ void scriptDebugHook(ScriptExecutor *exec, int linenum)
         return;
     }
 
-    String scriptName = exec->GetRunningScript()->GetSectionName(exec->GetPC());
+    String section_name = exec->GetRunningScript()->GetSectionName(exec->GetPC());
     for (const auto &breakpoint : breakpoints)
     {
-        if ((breakpoint.lineNumber == linenum) && (scriptName.Compare(breakpoint.scriptName) == 0))
+        if ((breakpoint.lineNumber == linenum) && (section_name.Compare(breakpoint.scriptName) == 0))
         {
             break_into_debugger();
             break;
@@ -680,10 +680,10 @@ void check_debug_keys()
     {
         // do the run-time script debugging
 
-        const Uint8 *ks = SDL_GetKeyboardState(nullptr);
-        if ((!ks[SDL_SCANCODE_SCROLLLOCK]) && (scrlockWasDown))
+        const Uint8 *keyboard_state = SDL_GetKeyboardState(nullptr);
+        if ((!keyboard_state[SDL_SCANCODE_SCROLLLOCK]) && (scrlockWasDown))
             scrlockWasDown = 0;
-        else if ((ks[SDL_SCANCODE_SCROLLLOCK]) && (!scrlockWasDown))
+        else if ((keyboard_state[SDL_SCANCODE_SCROLLLOCK]) && (!scrlockWasDown))
         {
             EngineServices::Current().Debug.BreakOnNextScriptStep = 1;
             scrlockWasDown = 1;

@@ -108,12 +108,12 @@ void set_inv_item_cursorpic(int item_id, int sprite)
     }
 }
 
-static void set_inv_item_cursorhotspot(int item_id, int hx, int hy, FrameAlignment align)
+static void set_inv_item_cursorhotspot(int item_id, int hotspot_x, int hotspot_y, FrameAlignment align)
 {
     Game &game = Game::Current();
     auto &item = game.InventoryItems[item_id];
-    item.CursorHotspotX = hx;
-    item.CursorHotspotY = hy;
+    item.CursorHotspotX = hotspot_x;
+    item.CursorHotspotY = hotspot_y;
     item.CursorHotspotAlignment = align;
 
     // The cursor image may include hotspot marker, therefore update cursor image
@@ -124,13 +124,13 @@ static void set_inv_item_cursorhotspot(int item_id, int hx, int hy, FrameAlignme
     }
 }
 
-bool AssertInvItem(const char *apiname, int item_id)
+bool AssertInvItem(const char *api_name, int item_id)
 {
     Game &game = Game::Current();
     const GameDef &game_def = game.Def();
     if ((item_id >= 0) && (item_id < game_def.InventoryItemCount))
         return true;
-    debug_script_warn("%s: invalid inventory id %d (range is 0..%d)", apiname, item_id,
+    debug_script_warn("%s: invalid inventory id %d (range is 0..%d)", api_name, item_id,
                       game_def.InventoryItemCount - 1);
     return false;
 }
@@ -212,27 +212,27 @@ const char *InventoryItem_GetScriptName(ScriptInvItem *item)
     return CreateNewScriptString(Game::Current().Def().InventoryItemScriptNames[item->id]);
 }
 
-int GetInvAt(int x, int y, int gui_hitoptions, int inv_hitoptions)
+int GetInvAt(int x, int y, int gui_hit_options, int inv_hit_options)
 {
     Game &game = Game::Current();
-    int gui_id = GetGUIAt(x, y, gui_hitoptions);
+    int gui_id = GetGUIAt(x, y, gui_hit_options);
     if (gui_id >= 0)
     {
-        int control_id = game.Guis[gui_id].FindControlAt(x, y, 0, inv_hitoptions & kHit_Interactable);
+        int control_id = game.Guis[gui_id].FindControlAt(x, y, 0, inv_hit_options & kHit_Interactable);
         GUIObject *control = game.Guis[gui_id].GetControl(control_id);
         if (control && (game.Guis[gui_id].GetControlType(control_id) == kGUIInvWindow))
         {
-            const int inv_atx = x - game.Guis[gui_id].GetX() - control->GetX();
-            const int inv_aty = y - game.Guis[gui_id].GetY() - control->GetY();
-            return InvWindow_GetItemAtXY(static_cast<GUIInvWindow *>(control), inv_atx, inv_aty);
+            const int control_x = x - game.Guis[gui_id].GetX() - control->GetX();
+            const int control_y = y - game.Guis[gui_id].GetY() - control->GetY();
+            return InvWindow_GetItemAtXY(static_cast<GUIInvWindow *>(control), control_x, control_y);
         }
     }
     return -1;
 }
 
-ScriptInvItem *InventoryItem_GetAtScreenXY(int x, int y, int gui_hitoptions, int inv_hitoptions)
+ScriptInvItem *InventoryItem_GetAtScreenXY(int x, int y, int gui_hit_options, int inv_hit_options)
 {
-    int item_id = GetInvAt(x, y, gui_hitoptions, inv_hitoptions);
+    int item_id = GetInvAt(x, y, gui_hit_options, inv_hit_options);
     if (item_id <= 0)
         return nullptr;
     return &Game::Current().ScInvItems[item_id];

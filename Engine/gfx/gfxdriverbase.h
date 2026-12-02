@@ -253,7 +253,7 @@ public:
     void SetOrigin(float originx, float originy) override { _origin = Pointf(originx, originy); }
     Size GetStretch() const override { return _scaledSize; }
     bool GetUseResampler() const override { return false; }
-    void SetStretch(int width, int height, bool /*useResampler*/) override { _scaledSize = Size(width, height); }
+    void SetStretch(int width, int height, bool /*use_resampler*/) override { _scaledSize = Size(width, height); }
     void SetScaleRatio(int num, int den) override
     {
         _scaleNum = (num > 0 && den > 0) ? num : 0;
@@ -271,22 +271,22 @@ public:
     void SetAlpha(int alpha) override { _alpha = alpha; }
     int GetLightLevel() const override { return _lightLevel; }
     void SetLightLevel(int light_level) override { _lightLevel = light_level; }
-    void GetTint(int &red, int &green, int &blue, int &tintSaturation) const override
+    void GetTint(int &red, int &green, int &blue, int &tint_saturation) const override
     {
         red = _red;
         green = _green;
         blue = _blue;
-        tintSaturation = _tintSaturation;
+        tint_saturation = _tintSaturation;
     }
-    void SetTint(int red, int green, int blue, int tintSaturation) override
+    void SetTint(int red, int green, int blue, int tint_saturation) override
     {
         _red = red;
         _green = green;
         _blue = blue;
-        _tintSaturation = tintSaturation;
+        _tintSaturation = tint_saturation;
     }
     Common::BlendMode GetBlendMode() const override { return _blendMode; }
-    void SetBlendMode(Common::BlendMode blendMode) override { _blendMode = blendMode; }
+    void SetBlendMode(Common::BlendMode blend_mode) override { _blendMode = blend_mode; }
     IShaderInstance *GetShader() const override { return _shader; }
     void SetShader(IShaderInstance *shader_inst) override { _shader = shader_inst; }
 
@@ -468,15 +468,15 @@ public:
     // Additional operations
     //
     Bitmap *GetMemoryBackBuffer() override;
-    void SetMemoryBackBuffer(Bitmap *backBuffer) override;
+    void SetMemoryBackBuffer(Bitmap *back_buffer) override;
     Bitmap *GetStageBackBuffer(bool mark_dirty) override;
-    void SetStageBackBuffer(Bitmap *backBuffer) override;
+    void SetStageBackBuffer(Bitmap *back_buffer) override;
     bool GetStageMatrixes(RenderMatrixes &rm) override;
 
 protected:
     // Prepares bitmap to be applied to the texture, copies pixels to the provided buffer
     void BitmapToVideoMem(const Bitmap *bitmap, const TextureTile *tile, uint8_t *dst_ptr, const int dst_pitch,
-                          const bool usingLinearFiltering);
+                          const bool use_linear_filtering);
     // Same but optimized for opaque source bitmaps which ignore transparent "mask color"
     void BitmapToVideoMemOpaque(const Bitmap *bitmap, const TextureTile *tile, uint8_t *dst_ptr, const int dst_pitch);
 

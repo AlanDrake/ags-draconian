@@ -206,9 +206,9 @@ static int main_process_cmdline(ConfigTree &cfg, int argc, char *argv[])
 {
     EngineServices &services = EngineServices::Current();
     int datafile_argv = 0;
-    for (int ee = 1; ee < argc; ++ee)
+    for (int arg_id = 1; arg_id < argc; ++arg_id)
     {
-        const char *arg = argv[ee];
+        const char *arg = argv[arg_id];
         //
         // Startup options
         //
@@ -224,10 +224,10 @@ static int main_process_cmdline(ConfigTree &cfg, int argc, char *argv[])
         {
             services.Debug.Flags |= DBG_REGONLY;
         }
-        else if ((ags_stricmp(arg, "--startr") == 0) && (ee < argc - 1))
+        else if ((ags_stricmp(arg, "--startr") == 0) && (arg_id < argc - 1))
         {
-            services.OverrideStartRoom = atoi(argv[ee + 1]);
-            ee++;
+            services.OverrideStartRoom = atoi(argv[arg_id + 1]);
+            arg_id++;
         }
         else if (ags_stricmp(arg, "--noexceptionhandler") == 0)
         {
@@ -237,37 +237,37 @@ static int main_process_cmdline(ConfigTree &cfg, int argc, char *argv[])
         {
             services.JustRunSetup = true;
         }
-        else if ((ags_stricmp(arg, "--loadsavedgame") == 0) && (argc > ee + 1))
+        else if ((ags_stricmp(arg, "--loadsavedgame") == 0) && (argc > arg_id + 1))
         {
-            services.LoadSaveGameOnStartup = argv[ee + 1];
-            ee++;
+            services.LoadSaveGameOnStartup = argv[arg_id + 1];
+            arg_id++;
         }
-        else if ((ags_stricmp(arg, "--enabledebugger") == 0) && (argc > ee + 1))
+        else if ((ags_stricmp(arg, "--enabledebugger") == 0) && (argc > arg_id + 1))
         {
             snprintf(services.Debug.EditorDebuggerInstanceToken, sizeof(services.Debug.EditorDebuggerInstanceToken),
-                     "%s", argv[ee + 1]);
+                     "%s", argv[arg_id + 1]);
             services.Debug.EditorDebuggingEnabled = 1;
             cfg["graphics"]["windowed"] = "1";
-            ee++;
+            arg_id++;
         }
-        else if (ags_stricmp(arg, "--conf") == 0 && (argc > ee + 1))
+        else if (ags_stricmp(arg, "--conf") == 0 && (argc > arg_id + 1))
         {
-            services.Config.UserConfPath = argv[++ee];
+            services.Config.UserConfPath = argv[++arg_id];
         }
         else if (ags_stricmp(arg, "--localuserconf") == 0)
         {
             services.Config.UserConfDir = ".";
         }
-        else if ((ags_stricmp(arg, "--user-conf-dir") == 0) && (argc > ee + 1))
+        else if ((ags_stricmp(arg, "--user-conf-dir") == 0) && (argc > arg_id + 1))
         {
-            services.Config.UserConfDir = argv[++ee];
+            services.Config.UserConfDir = argv[++arg_id];
         }
-        else if (ags_stricmp(arg, "--runfromide") == 0 && (argc > ee + 2))
+        else if (ags_stricmp(arg, "--runfromide") == 0 && (argc > arg_id + 2))
         {
-            services.Config.OptInstallDir = argv[ee + 1];
-            String opt_dirs = argv[ee + 2];
+            services.Config.OptInstallDir = argv[arg_id + 1];
+            String opt_dirs = argv[arg_id + 2];
             parse_asset_dirs(opt_dirs, services.Config.OptDataDirs);
-            ee += 2;
+            arg_id += 2;
         }
         else if (ags_stricmp(arg, "--clear-cache-on-room-change") == 0)
         {
@@ -283,25 +283,25 @@ static int main_process_cmdline(ConfigTree &cfg, int argc, char *argv[])
         //
         // Config overrides
         //
-        else if ((ags_stricmp(arg, "--user-data-dir") == 0) && (argc > ee + 1))
-            cfg["misc"]["user_data_dir"] = argv[++ee];
-        else if ((ags_stricmp(arg, "--shared-data-dir") == 0) && (argc > ee + 1))
-            cfg["misc"]["shared_data_dir"] = argv[++ee];
+        else if ((ags_stricmp(arg, "--user-data-dir") == 0) && (argc > arg_id + 1))
+            cfg["misc"]["user_data_dir"] = argv[++arg_id];
+        else if ((ags_stricmp(arg, "--shared-data-dir") == 0) && (argc > arg_id + 1))
+            cfg["misc"]["shared_data_dir"] = argv[++arg_id];
         else if (ags_stricmp(arg, "--windowed") == 0)
             cfg["graphics"]["windowed"] = "1";
         else if (ags_stricmp(arg, "--fullscreen") == 0)
             cfg["graphics"]["windowed"] = "0";
-        else if ((ags_stricmp(arg, "--gfxdriver") == 0) && (argc > ee + 1))
-            cfg["graphics"]["driver"] = argv[++ee];
-        else if ((ags_stricmp(arg, "--gfxfilter") == 0) && (argc > ee + 1))
+        else if ((ags_stricmp(arg, "--gfxdriver") == 0) && (argc > arg_id + 1))
+            cfg["graphics"]["driver"] = argv[++arg_id];
+        else if ((ags_stricmp(arg, "--gfxfilter") == 0) && (argc > arg_id + 1))
         {
-            cfg["graphics"]["filter"] = argv[++ee];
-            if (argc > ee + 1 && argv[ee + 1][0] != '-')
+            cfg["graphics"]["filter"] = argv[++arg_id];
+            if (argc > arg_id + 1 && argv[arg_id + 1][0] != '-')
             {
                 // NOTE: we make an assumption here that if user provides scaling
                 // multiplier, then it's meant to be applied to windowed mode only;
                 // Otherwise the scaling style is applied to both.
-                String scale_value = argv[++ee];
+                String scale_value = argv[++arg_id];
                 int scale_mul = StrUtil::StringToInt(scale_value);
                 if (scale_mul > 0)
                 {
@@ -315,12 +315,12 @@ static int main_process_cmdline(ConfigTree &cfg, int argc, char *argv[])
                 }
             }
         }
-        else if ((ags_stricmp(arg, "--display") == 0) && (argc > ee + 1))
-            cfg["graphics"]["display"] = argv[++ee];
-        else if ((ags_stricmp(arg, "--audiodriver") == 0) && (argc > ee + 1))
-            cfg["sound"]["driver"] = argv[++ee];
-        else if ((ags_stricmp(arg, "--translation") == 0) && (argc > ee + 1))
-            cfg["language"]["translation"] = argv[++ee];
+        else if ((ags_stricmp(arg, "--display") == 0) && (argc > arg_id + 1))
+            cfg["graphics"]["display"] = argv[++arg_id];
+        else if ((ags_stricmp(arg, "--audiodriver") == 0) && (argc > arg_id + 1))
+            cfg["sound"]["driver"] = argv[++arg_id];
+        else if ((ags_stricmp(arg, "--translation") == 0) && (argc > arg_id + 1))
+            cfg["language"]["translation"] = argv[++arg_id];
         else if (ags_stricmp(arg, "--no-translation") == 0)
             cfg["language"]["translation"] = "";
         else if (ags_stricmp(arg, "--background") == 0)
@@ -347,16 +347,16 @@ static int main_process_cmdline(ConfigTree &cfg, int argc, char *argv[])
             services.Debug.Flags |= DBG_NOSCRIPT;
         else if (ags_stricmp(arg, "--novideo") == 0)
             services.Debug.Flags |= DBG_NOVIDEO;
-        else if (ags_stricmp(arg, "--rotation") == 0 && (argc > ee + 1))
-            cfg["graphics"]["rotation"] = argv[++ee];
+        else if (ags_stricmp(arg, "--rotation") == 0 && (argc > arg_id + 1))
+            cfg["graphics"]["rotation"] = argv[++arg_id];
         else if (ags_strnicmp(arg, "--log-", 6) == 0 && arg[6] != 0)
         {
-            String logarg = arg + 6;
-            size_t split_at = logarg.FindChar('=');
+            String log_arg = arg + 6;
+            size_t split_at = log_arg.FindChar('=');
             if (split_at != String::NoIndex)
-                cfg["log"][logarg.Left(split_at)] = logarg.Mid(split_at + 1);
+                cfg["log"][log_arg.Left(split_at)] = log_arg.Mid(split_at + 1);
             else
-                cfg["log"][logarg] = "";
+                cfg["log"][log_arg] = "";
         }
         else if (ags_strnicmp(arg, "--sdl-log", 9) == 0 && arg[9] == '=')
         {
@@ -376,7 +376,7 @@ static int main_process_cmdline(ConfigTree &cfg, int argc, char *argv[])
         // Special case: data file location
         //
         else if (arg[0] != '-')
-            datafile_argv = ee;
+            datafile_argv = arg_id;
     }
 
     if (datafile_argv > 0)

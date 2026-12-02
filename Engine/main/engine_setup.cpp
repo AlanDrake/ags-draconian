@@ -159,11 +159,11 @@ void engine_post_gfxmode_setup(const Size &init_desktop, const DisplayMode &old_
     DisplayMode dm = services.GfxDriver->GetDisplayMode();
     // If color depth has changed (or graphics mode was inited for the
     // very first time), we also need to recreate bitmaps
-    bool has_driver_changed = old_dm.ColorDepth != dm.ColorDepth;
+    bool has_color_depth_changed = old_dm.ColorDepth != dm.ColorDepth;
 
     engine_setup_scsystem_screen(dm);
     engine_post_gfxmode_driver_setup();
-    if (has_driver_changed)
+    if (has_color_depth_changed)
     {
         engine_post_gfxmode_draw_setup(dm);
     }

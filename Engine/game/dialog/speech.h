@@ -17,7 +17,7 @@
 #include "util/string.h"
 
 // Converts a script-facing skip style to a combination of SKIP_* flags (game/runtime_defines.h).
-int user_to_internal_skip_speech(SkipSpeechStyle userval);
+int user_to_internal_skip_speech(SkipSpeechStyle user_value);
 // Converts SKIP_* flags to a skip style: the style that has exactly the timer, key and mouse flags
 // of the input. Any other flag (gamepad, touch) leaves the input unmatched, and the result is then
 // kSkipSpeechTime if the timer flag is set, otherwise kSkipSpeechNone.
@@ -94,7 +94,7 @@ void Speech_SetPortraitY(int y);
 int Speech_GetStyle();
 
 // Script API: Speech::set_Style
-void Speech_SetStyle(int newstyle);
+void Speech_SetStyle(int new_style);
 
 // Script API: Speech::get_SkipStyle
 SkipSpeechStyle Speech_GetSkipStyle();
@@ -121,7 +121,7 @@ int Speech_GetUseGlobalSpeechAnimationDelay();
 void Speech_SetUseGlobalSpeechAnimationDelay(int delay);
 
 // Script API: Speech::set_VoiceMode
-void Speech_SetVoiceMode(int newmod);
+void Speech_SetVoiceMode(int new_mode);
 
 // Script API: Speech::get_VoiceMode
 int Speech_GetVoiceMode();
@@ -141,8 +141,8 @@ bool play_voice_speech(int char_id, int cue_id);
 // char_id is a character index, -1 for the narrator; returns false if no voice was played
 bool play_voice_nonblocking(int char_id, int cue_id, bool as_speech);
 // Play voice-over clip in non-blocking manner, as a given audio type, optionally selecting an explicit channel
-// (chan is -1 to pick any); returns the channel played on, or null if no voice was played
-const ScriptAudioChannel *play_voice_clip_as_type(int char_id, int cue_id, int type, int chan, int priority,
+// (channel_id is -1 to pick any); returns the channel played on, or null if no voice was played
+const ScriptAudioChannel *play_voice_clip_as_type(int char_id, int cue_id, int type, int channel_id, int priority,
                                                   int repeat);
 // Stop voice-over for the active speech and reset relevant data
 void stop_voice_speech();

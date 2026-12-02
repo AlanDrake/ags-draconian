@@ -352,9 +352,9 @@ bool OGLGraphicsDriver::SupportsGammaControl()
     return true;
 }
 
-void OGLGraphicsDriver::SetGamma(int newGamma)
+void OGLGraphicsDriver::SetGamma(int new_gamma)
 {
-    _gamma = newGamma;
+    _gamma = new_gamma;
 }
 
 void OGLGraphicsDriver::SetGraphicsFilter(POGLFilter filter)
@@ -996,13 +996,13 @@ void OGLGraphicsDriver::OutputShaderLog(GLuint obj_id, const String &shader_name
     if (log_len == 0 && !as_error)
         return;
 
-    std::vector<GLchar> errorLog(log_len);
+    std::vector<GLchar> error_log(log_len);
     if (log_len > 0)
     {
         if (is_shader)
-            glGetShaderInfoLog(obj_id, log_len, &log_len, errorLog.data());
+            glGetShaderInfoLog(obj_id, log_len, &log_len, error_log.data());
         else
-            glGetProgramInfoLog(obj_id, log_len, &log_len, errorLog.data());
+            glGetProgramInfoLog(obj_id, log_len, &log_len, error_log.data());
     }
 
     const MessageType mt = as_error ? kDbgMsg_Error : kDbgMsg_Debug;
@@ -1010,10 +1010,10 @@ void OGLGraphicsDriver::OutputShaderLog(GLuint obj_id, const String &shader_name
         Debug::Printf(mt, "ERROR: OpenGL: shader \"%s\" %s:", shader_name.GetCStr(), step_name);
     else
         Debug::Printf(mt, "OpenGL: shader \"%s\" %s:", shader_name.GetCStr(), step_name);
-    if (errorLog.size() > 0)
+    if (error_log.size() > 0)
     {
         Debug::Printf(mt, "----------------------------------------");
-        Debug::Printf(mt, "%s", errorLog.data());
+        Debug::Printf(mt, "%s", error_log.data());
         Debug::Printf(mt, "----------------------------------------");
     }
     else
@@ -1197,7 +1197,7 @@ OGLGraphicsDriver::~OGLGraphicsDriver()
     OGLGraphicsDriver::UnInit();
 }
 
-void OGLGraphicsDriver::ClearRectangle(int /*x1*/, int /*y1*/, int /*x2*/, int /*y2*/, RGB * /*colorToUse*/)
+void OGLGraphicsDriver::ClearRectangle(int /*x1*/, int /*y1*/, int /*x2*/, int /*y2*/, RGB * /*color_to_use*/)
 {
     // NOTE: this function is practically useless at the moment, because OGL redraws whole game frame each time
 }
@@ -1280,15 +1280,15 @@ bool OGLGraphicsDriver::GetCopyOfScreenIntoBitmap(Bitmap *destination, const Rec
                  buffer.data());
 
     // Now convert from OGL RGBA to Allegro RGBA pixel format
-    uint8_t *sourcePtr = buffer.data();
+    uint8_t *src_ptr = buffer.data();
     for (int y = destination->GetHeight() - 1; y >= 0; y--)
     {
-        unsigned int *destPtr = reinterpret_cast<unsigned int *>(&destination->GetScanLineForWriting(y)[0]);
+        unsigned int *dst_ptr = reinterpret_cast<unsigned int *>(&destination->GetScanLineForWriting(y)[0]);
         for (int dx = 0, sx = 0; dx < destination->GetWidth(); ++dx, sx = dx * bpp)
         {
-            destPtr[dx] = makeacol32(sourcePtr[sx + 0], sourcePtr[sx + 1], sourcePtr[sx + 2], sourcePtr[sx + 3]);
+            dst_ptr[dx] = makeacol32(src_ptr[sx + 0], src_ptr[sx + 1], src_ptr[sx + 2], src_ptr[sx + 3]);
         }
-        sourcePtr += copy_from.GetWidth() * bpp;
+        src_ptr += copy_from.GetWidth() * bpp;
     }
 
     return true;
@@ -1321,38 +1321,39 @@ void OGLGraphicsDriver::Render(IDriverDependantBitmap *target)
     is_redrawing = false;
 }
 
-void OGLGraphicsDriver::RenderSprite(const OGLDrawListEntry *drawListEntry, const glm::mat4 &projection,
-                                     const glm::mat4 &matGlobal, const SpriteColorTransform &color, const Size &rend_sz)
+void OGLGraphicsDriver::RenderSprite(const OGLDrawListEntry *entry, const glm::mat4 &projection,
+                                     const glm::mat4 &global_matrix, const SpriteColorTransform &color,
+                                     const Size &rend_sz)
 {
-    RenderTexture(drawListEntry->ddb, drawListEntry->x, drawListEntry->y, projection, matGlobal, color, rend_sz);
+    RenderTexture(entry->ddb, entry->x, entry->y, projection, global_matrix, color, rend_sz);
 }
 
-void OGLGraphicsDriver::RenderTexture(OGLBitmap *bmpToDraw, int draw_x, int draw_y, const glm::mat4 &projection,
-                                      const glm::mat4 &matGlobal, const SpriteColorTransform &color,
+void OGLGraphicsDriver::RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y, const glm::mat4 &projection,
+                                      const glm::mat4 &global_matrix, const SpriteColorTransform &color,
                                       const Size &rend_sz)
 {
-    const int alpha = (color.Alpha * bmpToDraw->GetAlpha()) / 255;
+    const int alpha = (color.Alpha * bitmap->GetAlpha()) / 255;
     const int invalpha = 255 - alpha;
 
     const OGLShader::ProgramData *program = nullptr;
 
     int tint_r, tint_g, tint_b, tint_sat, light_lev;
-    bmpToDraw->GetTint(tint_r, tint_g, tint_b, tint_sat);
-    light_lev = bmpToDraw->GetLightLevel();
+    bitmap->GetTint(tint_r, tint_g, tint_b, tint_sat);
+    light_lev = bitmap->GetLightLevel();
     const bool do_tint = tint_sat > 0 && _tintShader->GetData().Program > 0;
     const bool do_light = tint_sat == 0 && light_lev != 0 && _lightShader->GetData().Program > 0;
-    if (bmpToDraw->GetShader())
+    if (bitmap->GetShader())
     {
         // Use custom shader
-        OGLShaderInstance *shaderinst = (OGLShaderInstance *)bmpToDraw->GetShader();
-        program = &shaderinst->GetShaderData();
+        OGLShaderInstance *shader_inst = (OGLShaderInstance *)bitmap->GetShader();
+        program = &shader_inst->GetShaderData();
         glUseProgram(program->Program);
 
         // Apply custom constants
         // TODO: investigate if there's a more optimal way to do this,
         // something similar to how Direct3D applies all constants as a buffer.
         // See: https://www.khronos.org/opengl/wiki/Uniform_Buffer_Object
-        for (const auto &c : shaderinst->GetConstantData())
+        for (const auto &c : shader_inst->GetConstantData())
         {
             switch (c.Size)
             {
@@ -1364,7 +1365,7 @@ void OGLGraphicsDriver::RenderTexture(OGLBitmap *bmpToDraw, int draw_x, int draw
             }
         }
 
-        const auto &samplers = shaderinst->GetShaderSamplers();
+        const auto &samplers = shader_inst->GetShaderSamplers();
         for (uint32_t i = 1u; i < samplers.size(); ++i)
         {
             if (program->Texture[i] > 0)
@@ -1425,7 +1426,7 @@ void OGLGraphicsDriver::RenderTexture(OGLBitmap *bmpToDraw, int draw_x, int draw
     else
     {
         const OGLShader *shader;
-        switch (bmpToDraw->GetBlendMode())
+        switch (bitmap->GetBlendMode())
         {
         case kBlend_Darken:
         case kBlend_Multiply:
@@ -1451,46 +1452,46 @@ void OGLGraphicsDriver::RenderTexture(OGLBitmap *bmpToDraw, int draw_x, int draw
     }
 
     glUniform1i(program->Texture[0], 0);
-    glUniform2f(program->TextureDim[0], bmpToDraw->GetWidth(), bmpToDraw->GetHeight());
+    glUniform2f(program->TextureDim[0], bitmap->GetWidth(), bitmap->GetHeight());
     glUniform1f(program->Alpha, alpha / 255.0f);
 
     // The whole sprite's quad, placed by its origin
     float quad_x, quad_y, width, height;
-    bmpToDraw->GetQuad(draw_x, draw_y, quad_x, quad_y, width, height);
-    float xProportion = width / (float)bmpToDraw->GetWidth();
-    float yProportion = height / (float)bmpToDraw->GetHeight();
+    bitmap->GetQuad(draw_x, draw_y, quad_x, quad_y, width, height);
+    float x_proportion = width / (float)bitmap->GetWidth();
+    float y_proportion = height / (float)bitmap->GetHeight();
 
-    const auto *txdata = bmpToDraw->GetTexture();
+    const auto *txdata = bitmap->GetTexture();
     for (size_t ti = 0; ti < txdata->_numTiles; ++ti)
     {
-        width = txdata->_tiles[ti].width * xProportion;
-        height = txdata->_tiles[ti].height * yProportion;
-        float xOffs, yOffs;
-        if ((bmpToDraw->GetFlip() & kFlip_Horizontal) != 0)
-            xOffs = (bmpToDraw->GetWidth() - (txdata->_tiles[ti].x + txdata->_tiles[ti].width)) * xProportion;
+        width = txdata->_tiles[ti].width * x_proportion;
+        height = txdata->_tiles[ti].height * y_proportion;
+        float x_offset, y_offset;
+        if ((bitmap->GetFlip() & kFlip_Horizontal) != 0)
+            x_offset = (bitmap->GetWidth() - (txdata->_tiles[ti].x + txdata->_tiles[ti].width)) * x_proportion;
         else
-            xOffs = txdata->_tiles[ti].x * xProportion;
-        if ((bmpToDraw->GetFlip() & kFlip_Vertical) != 0)
-            yOffs = (bmpToDraw->GetHeight() - (txdata->_tiles[ti].y + txdata->_tiles[ti].height)) * yProportion;
+            x_offset = txdata->_tiles[ti].x * x_proportion;
+        if ((bitmap->GetFlip() & kFlip_Vertical) != 0)
+            y_offset = (bitmap->GetHeight() - (txdata->_tiles[ti].y + txdata->_tiles[ti].height)) * y_proportion;
         else
-            yOffs = txdata->_tiles[ti].y * yProportion;
-        float this_x = quad_x + xOffs;
-        float this_y = quad_y + yOffs;
+            y_offset = txdata->_tiles[ti].y * y_proportion;
+        float this_x = quad_x + x_offset;
+        float this_y = quad_y + y_offset;
 
         //Setup translation and scaling matrices
-        float widthToScale = width;
-        float heightToScale = height;
-        if ((bmpToDraw->GetFlip() & kFlip_Horizontal) != 0)
+        float scaled_width = width;
+        float scaled_height = height;
+        if ((bitmap->GetFlip() & kFlip_Horizontal) != 0)
         {
             // The usual transform changes 0..1 into 0..width
             // So first negate it (which changes 0..w into -w..0)
-            widthToScale = -widthToScale;
+            scaled_width = -scaled_width;
             // and now shift it over to make it 0..w again
             this_x += width;
         }
-        if ((bmpToDraw->GetFlip() & kFlip_Vertical) != 0)
+        if ((bitmap->GetFlip() & kFlip_Vertical) != 0)
         {
-            heightToScale = -heightToScale;
+            scaled_height = -scaled_height;
             this_y += height;
         }
         // Center inside a rendering rect
@@ -1499,9 +1500,9 @@ void OGLGraphicsDriver::RenderTexture(OGLBitmap *bmpToDraw, int draw_x, int draw
         this_y = (rend_sz.Height / 2.0f) - this_y; // inverse axis
 
         // Setup rotation and pivot
-        float rotZ = bmpToDraw->GetRotation();
-        const Pointf &pivot = bmpToDraw->GetPivot();
-        float pivotX = -(widthToScale * pivot.X), pivotY = (heightToScale * pivot.Y);
+        float rot_z = bitmap->GetRotation();
+        const Pointf &pivot = bitmap->GetPivot();
+        float pivot_x = -(scaled_width * pivot.X), pivot_y = (scaled_height * pivot.Y);
 
         //
         // IMPORTANT: in OpenGL order of transformation is REVERSE to the order of commands!
@@ -1511,16 +1512,16 @@ void OGLGraphicsDriver::RenderTexture(OGLBitmap *bmpToDraw, int draw_x, int draw
         transform = glmex::translate(transform, rend_sz.Width / 2.0f, rend_sz.Height / 2.0f);
 
         // Global batch transform
-        transform = transform * matGlobal;
+        transform = transform * global_matrix;
         // Self sprite transform (first scale, then rotate and then translate, reversed)
-        transform = glmex::transform2d(transform, this_x, this_y, widthToScale, heightToScale, rotZ, pivotX, pivotY);
+        transform = glmex::transform2d(transform, this_x, this_y, scaled_width, scaled_height, rot_z, pivot_x, pivot_y);
 
         glUniformMatrix4fv(program->MVPMatrix, 1, GL_FALSE, glm::value_ptr(transform));
 
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, txdata->_tiles[ti].texture);
 
-        if ((_smoothScaling) && bmpToDraw->GetUseResampler() && (bmpToDraw->GetSizeToRender() != bmpToDraw->GetSize()))
+        if ((_smoothScaling) && bitmap->GetUseResampler() && (bitmap->GetSizeToRender() != bitmap->GetSize()))
         {
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -1551,7 +1552,7 @@ void OGLGraphicsDriver::RenderTexture(OGLBitmap *bmpToDraw, int draw_x, int draw
         }
 
         // Treat special render modes
-        switch (bmpToDraw->GetRenderHint())
+        switch (bitmap->GetRenderHint())
         {
         case kTxHint_PremulAlpha:
             glBlendColor(alpha / 255.0f, alpha / 255.0f, alpha / 255.0f, 1.f);
@@ -1562,7 +1563,7 @@ void OGLGraphicsDriver::RenderTexture(OGLBitmap *bmpToDraw, int draw_x, int draw
 
         // FIXME: user blend modes break the above special blend necessary for rendering RT textures
         // Blend modes
-        switch (bmpToDraw->GetBlendMode())
+        switch (bitmap->GetBlendMode())
         {
         case kBlend_Normal:
             // blend mode is always NORMAL at this point
@@ -1638,7 +1639,7 @@ void OGLGraphicsDriver::RenderTexture(OGLBitmap *bmpToDraw, int draw_x, int draw
     */
 
         // workaround: extra render pass for the blend modes that cannot be achieved with one
-        switch (bmpToDraw->GetBlendMode())
+        switch (bitmap->GetBlendMode())
         {
         case kBlend_Dodge:
             // since the dodge is only half strength we can get a closer approx by drawing it twice
@@ -1671,21 +1672,21 @@ void OGLGraphicsDriver::PostRenderCleanup()
     glUseProgram(0);
 }
 
-void OGLGraphicsDriver::RenderAndPresent(bool clearDrawListAfterwards)
+void OGLGraphicsDriver::RenderAndPresent(bool clear_draw_lists)
 {
-    RenderImpl(clearDrawListAfterwards);
+    RenderImpl(clear_draw_lists);
     SDL_GL_SwapWindow(_sdlWindow);
 }
 
-void OGLGraphicsDriver::RenderImpl(bool clearDrawListAfterwards)
+void OGLGraphicsDriver::RenderImpl(bool clear_draw_lists)
 {
     if (_doRenderToTexture)
     {
-        RenderToSurface(&_nativeBackbuffer, clearDrawListAfterwards);
+        RenderToSurface(&_nativeBackbuffer, clear_draw_lists);
     }
     else
     {
-        RenderToSurface(&_screenBackbuffer, clearDrawListAfterwards);
+        RenderToSurface(&_screenBackbuffer, clear_draw_lists);
     }
 
     if (_doRenderToTexture)
@@ -1699,7 +1700,7 @@ void OGLGraphicsDriver::RenderImpl(bool clearDrawListAfterwards)
     }
 }
 
-void OGLGraphicsDriver::RenderToSurface(BackbufferState *state, bool clearDrawListAfterwards)
+void OGLGraphicsDriver::RenderToSurface(BackbufferState *state, bool clear_draw_lists)
 {
     SetBackbufferState(state, true);
     // Save Projection
@@ -1710,7 +1711,7 @@ void OGLGraphicsDriver::RenderToSurface(BackbufferState *state, bool clearDrawLi
     glFinish();
     PostRenderCleanup();
 
-    if (clearDrawListAfterwards)
+    if (clear_draw_lists)
     {
         BackupDrawLists();
         ClearDrawLists();
@@ -1792,15 +1793,16 @@ void OGLGraphicsDriver::SetRenderTarget(const OGLSpriteBatch *batch, Size &surfa
     }
 }
 
-void OGLGraphicsDriver::SetupPostFx(OGLBitmap *surface, const BackbufferState &bufferstate)
+void OGLGraphicsDriver::SetupPostFx(OGLBitmap *surface, const BackbufferState &backbuffer_state)
 {
     OGLShaderInstance *shader = static_cast<OGLShaderInstance *>(surface->GetShader());
     if (!shader)
         return;
 
     glUseProgram(shader->GetShaderData().Program);
-    glUniform2f(shader->GetShaderData().OutputDim, bufferstate.Scaling.X.ScaleDistance(surface->GetWidthToRender()),
-                bufferstate.Scaling.Y.ScaleDistance(surface->GetHeightToRender()));
+    glUniform2f(shader->GetShaderData().OutputDim,
+                backbuffer_state.Scaling.X.ScaleDistance(surface->GetWidthToRender()),
+                backbuffer_state.Scaling.Y.ScaleDistance(surface->GetHeightToRender()));
 }
 
 void OGLGraphicsDriver::RenderSpriteBatches()
@@ -1923,8 +1925,8 @@ size_t OGLGraphicsDriver::RenderSpriteBatch(const OGLSpriteBatch &batch, size_t 
             int sx, sy;
             if (auto *ddb = DoSpriteEvtCallback(e.x, 0, sx, sy))
             {
-                auto stageEntry = OGLDrawListEntry((OGLBitmap *)ddb, batch.ID, sx, sy);
-                RenderSprite(&stageEntry, projection, batch.Matrix, batch.Color, surface_size);
+                auto stage_entry = OGLDrawListEntry((OGLBitmap *)ddb, batch.ID, sx, sy);
+                RenderSprite(&stage_entry, projection, batch.Matrix, batch.Color, surface_size);
             }
             break;
         default: RenderSprite(&e, projection, batch.Matrix, batch.Color, surface_size); break;
@@ -1964,11 +1966,11 @@ void OGLGraphicsDriver::InitSpriteBatch(size_t index, const SpriteBatchDesc &des
     model = glmex::translate(model, -scaled_offx, -(-scaled_offy));
     // Inverse transformation, because it should affect the textures drawn within this batch,
     // and these should be transitioned opposite to the scene's transition.
-    const float pivotx = -rt_size.Width * 0.5f + desc.SizeRef.Width * desc.Transform.Pivot.X;
-    const float pivoty = -rt_size.Height * 0.5f + desc.SizeRef.Height * desc.Transform.Pivot.Y;
-    const glm::mat4 msrt = glmex::make_inv_transform2d((float)desc.Transform.X, (float)-desc.Transform.Y,
-                                                       desc.Transform.ScaleX, desc.Transform.ScaleY,
-                                                       Math::DegreesToRadians(desc.Transform.Rotate), pivotx, -pivoty);
+    const float pivot_x = -rt_size.Width * 0.5f + desc.SizeRef.Width * desc.Transform.Pivot.X;
+    const float pivot_y = -rt_size.Height * 0.5f + desc.SizeRef.Height * desc.Transform.Pivot.Y;
+    const glm::mat4 msrt = glmex::make_inv_transform2d(
+        (float)desc.Transform.X, (float)-desc.Transform.Y, desc.Transform.ScaleX, desc.Transform.ScaleY,
+        Math::DegreesToRadians(desc.Transform.Rotate), pivot_x, -pivot_y);
     model = model * msrt;
 
     // Also create separate viewport transformation matrix:
@@ -1977,7 +1979,7 @@ void OGLGraphicsDriver::InitSpriteBatch(size_t index, const SpriteBatchDesc &des
     glm::mat4 mat_viewport =
         glmex::make_transform2d((float)desc.Transform.X, (float)desc.Transform.Y, desc.Transform.ScaleX,
                                 desc.Transform.ScaleY, // CHECKME: rotation args here
-                                Math::DegreesToRadians(desc.Transform.Rotate), pivotx, -pivoty);
+                                Math::DegreesToRadians(desc.Transform.Rotate), pivot_x, -pivot_y);
     glm::mat4 vp_flip_off =
         glmex::translate(rt_size.Width * ((1.f - flip_sx) * 0.5f), rt_size.Height * ((1.f - flip_sy) * 0.5f));
     mat_viewport = mflip * mat_viewport;
@@ -2114,38 +2116,38 @@ void OGLGraphicsDriver::DestroyDDB(IDriverDependantBitmap *ddb)
 
 void OGLGraphicsDriver::UpdateTextureRegion(OGLTextureTile *tile, const Bitmap *bitmap, bool opaque)
 {
-    const int textureWidth = tile->allocWidth;
-    const int textureHeight = tile->allocHeight;
+    const int texture_width = tile->allocWidth;
+    const int texture_height = tile->allocHeight;
 
-    int tilex = 0, tiley = 0, tileWidth = tile->width, tileHeight = tile->height;
-    if (textureWidth > tile->width)
+    int tile_x = 0, tile_y = 0, tile_width = tile->width, tile_height = tile->height;
+    if (texture_width > tile->width)
     {
-        int texxoff = std::min(textureWidth - tile->width - 1, 1);
-        tilex = texxoff;
-        tileWidth += 1 + texxoff;
+        int tex_off_x = std::min(texture_width - tile->width - 1, 1);
+        tile_x = tex_off_x;
+        tile_width += 1 + tex_off_x;
     }
-    if (textureHeight > tile->height)
+    if (texture_height > tile->height)
     {
-        int texyoff = std::min(textureHeight - tile->height - 1, 1);
-        tiley = texyoff;
-        tileHeight += 1 + texyoff;
+        int tex_off_y = std::min(texture_height - tile->height - 1, 1);
+        tile_y = tex_off_y;
+        tile_height += 1 + tex_off_y;
     }
 
-    const bool usingLinearFiltering = _filter->UseLinearFiltering() || (_smoothScaling && !opaque);
-    uint8_t *origPtr = new uint8_t[sizeof(int) * tileWidth * tileHeight];
-    const int pitch = tileWidth * sizeof(int);
-    uint8_t *memPtr = origPtr + pitch * tiley + tilex * sizeof(int);
+    const bool use_linear_filtering = _filter->UseLinearFiltering() || (_smoothScaling && !opaque);
+    uint8_t *orig_ptr = new uint8_t[sizeof(int) * tile_width * tile_height];
+    const int pitch = tile_width * sizeof(int);
+    uint8_t *mem_ptr = orig_ptr + pitch * tile_y + tile_x * sizeof(int);
 
-    TextureTile fixedTile;
-    fixedTile.x = tile->x;
-    fixedTile.y = tile->y;
-    fixedTile.width = std::min(tile->width, tileWidth);
-    fixedTile.height = std::min(tile->height, tileHeight);
+    TextureTile fixed_tile;
+    fixed_tile.x = tile->x;
+    fixed_tile.y = tile->y;
+    fixed_tile.width = std::min(tile->width, tile_width);
+    fixed_tile.height = std::min(tile->height, tile_height);
 
     if (opaque)
-        BitmapToVideoMemOpaque(bitmap, &fixedTile, memPtr, pitch);
+        BitmapToVideoMemOpaque(bitmap, &fixed_tile, mem_ptr, pitch);
     else
-        BitmapToVideoMem(bitmap, &fixedTile, memPtr, pitch, usingLinearFiltering);
+        BitmapToVideoMem(bitmap, &fixed_tile, mem_ptr, pitch, use_linear_filtering);
 
     // Mimic the behaviour of GL_CLAMP_TO_EDGE for the tile edges
     // NOTE: on some platforms GL_CLAMP_TO_EDGE does not work with the version of OpenGL we're using.
@@ -2153,47 +2155,48 @@ void OGLGraphicsDriver::UpdateTextureRegion(OGLTextureTile *tile, const Bitmap *
     // Info on CLAMP types:
     // https://docs.gl/gl2/glTexParameter
     // https://stackoverflow.com/questions/56823126/how-is-gl-clamp-in-opengl-different-from-gl-clamp-to-edge
-    if (tile->width < tileWidth)
+    if (tile->width < tile_width)
     {
-        if (tilex > 0)
+        if (tile_x > 0)
         {
-            for (int y = 0; y < tileHeight; y++)
+            for (int y = 0; y < tile_height; y++)
             {
-                unsigned int *edge_left_col = (unsigned int *)(origPtr + y * pitch + (tilex - 1) * sizeof(int));
-                unsigned int *bm_left_col = (unsigned int *)(origPtr + y * pitch + (tilex) * sizeof(int));
+                unsigned int *edge_left_col = (unsigned int *)(orig_ptr + y * pitch + (tile_x - 1) * sizeof(int));
+                unsigned int *bm_left_col = (unsigned int *)(orig_ptr + y * pitch + (tile_x) * sizeof(int));
                 *edge_left_col = *bm_left_col & 0x00FFFFFF;
             }
         }
-        for (int y = 0; y < tileHeight; y++)
+        for (int y = 0; y < tile_height; y++)
         {
-            unsigned int *edge_right_col = (unsigned int *)(origPtr + y * pitch + (tilex + tile->width) * sizeof(int));
+            unsigned int *edge_right_col =
+                (unsigned int *)(orig_ptr + y * pitch + (tile_x + tile->width) * sizeof(int));
             unsigned int *bm_right_col = edge_right_col - 1;
             *edge_right_col = *bm_right_col & 0x00FFFFFF;
         }
     }
-    if (tile->height < tileHeight)
+    if (tile->height < tile_height)
     {
-        if (tiley > 0)
+        if (tile_y > 0)
         {
-            unsigned int *edge_top_row = (unsigned int *)(origPtr + pitch * (tiley - 1));
-            unsigned int *bm_top_row = (unsigned int *)(origPtr + pitch * (tiley));
-            for (int x = 0; x < tileWidth; x++)
+            unsigned int *edge_top_row = (unsigned int *)(orig_ptr + pitch * (tile_y - 1));
+            unsigned int *bm_top_row = (unsigned int *)(orig_ptr + pitch * (tile_y));
+            for (int x = 0; x < tile_width; x++)
             {
                 edge_top_row[x] = bm_top_row[x] & 0x00FFFFFF;
             }
         }
-        unsigned int *edge_bottom_row = (unsigned int *)(origPtr + pitch * (tiley + tile->height));
-        unsigned int *bm_bottom_row = (unsigned int *)(origPtr + pitch * (tiley + tile->height - 1));
-        for (int x = 0; x < tileWidth; x++)
+        unsigned int *edge_bottom_row = (unsigned int *)(orig_ptr + pitch * (tile_y + tile->height));
+        unsigned int *bm_bottom_row = (unsigned int *)(orig_ptr + pitch * (tile_y + tile->height - 1));
+        for (int x = 0; x < tile_width; x++)
         {
             edge_bottom_row[x] = bm_bottom_row[x] & 0x00FFFFFF;
         }
     }
 
     glBindTexture(GL_TEXTURE_2D, tile->texture);
-    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, tileWidth, tileHeight, GL_RGBA, GL_UNSIGNED_BYTE, origPtr);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, tile_width, tile_height, GL_RGBA, GL_UNSIGNED_BYTE, orig_ptr);
 
-    delete[] origPtr;
+    delete[] orig_ptr;
 }
 
 void OGLGraphicsDriver::UpdateDDBFromBitmap(IDriverDependantBitmap *ddb, const Bitmap *bitmap)
@@ -2217,10 +2220,10 @@ void OGLGraphicsDriver::UpdateTexture(Texture *txdata, const Bitmap *bitmap, boo
     if (use_palette)
         select_palette(_indexedPalette);
 
-    auto *ogldata = reinterpret_cast<OGLTexture *>(txdata);
-    for (size_t i = 0; i < ogldata->_numTiles; ++i)
+    auto *ogl_data = reinterpret_cast<OGLTexture *>(txdata);
+    for (size_t i = 0; i < ogl_data->_numTiles; ++i)
     {
-        UpdateTextureRegion(&ogldata->_tiles[i], bitmap, opaque);
+        UpdateTextureRegion(&ogl_data->_tiles[i], bitmap, opaque);
     }
 
     if (use_palette)
@@ -2266,22 +2269,22 @@ uint64_t OGLGraphicsDriver::GetAvailableTextureMemory()
 
 void OGLGraphicsDriver::AdjustSizeToNearestSupportedByCard(int *width, int *height)
 {
-    int allocatedWidth = *width, allocatedHeight = *height;
+    int allocated_width = *width, allocated_height = *height;
 
     // NOTE: we might consider texture atlases in the future, for greater optimization
     if (!_glCapsNonPowerOfTwo)
     {
         int pow2;
-        for (pow2 = 2; pow2 < allocatedWidth; pow2 <<= 1)
+        for (pow2 = 2; pow2 < allocated_width; pow2 <<= 1)
             ;
-        allocatedWidth = pow2;
-        for (pow2 = 2; pow2 < allocatedHeight; pow2 <<= 1)
+        allocated_width = pow2;
+        for (pow2 = 2; pow2 < allocated_height; pow2 <<= 1)
             ;
-        allocatedHeight = pow2;
+        allocated_height = pow2;
     }
 
-    *width = allocatedWidth;
-    *height = allocatedHeight;
+    *width = allocated_width;
+    *height = allocated_height;
 }
 
 IDriverDependantBitmap *OGLGraphicsDriver::CreateDDB()
@@ -2343,50 +2346,50 @@ Texture *OGLGraphicsDriver::CreateTexture(int width, int height, int color_depth
 {
     assert(width > 0);
     assert(height > 0);
-    int allocatedWidth = width;
-    int allocatedHeight = height;
-    AdjustSizeToNearestSupportedByCard(&allocatedWidth, &allocatedHeight);
+    int allocated_width = width;
+    int allocated_height = height;
+    AdjustSizeToNearestSupportedByCard(&allocated_width, &allocated_height);
     const bool as_render_target = (txflags & kTxFlags_RenderTarget) != 0;
 
     // Calculate how many textures will be necessary to
     // store this image
-    int MaxTextureWidth = 512;
-    int MaxTextureHeight = 512;
-    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &MaxTextureWidth);
-    MaxTextureHeight = MaxTextureWidth;
+    int max_texture_width = 512;
+    int max_texture_height = 512;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &max_texture_width);
+    max_texture_height = max_texture_width;
 
-    int tilesAcross = 1, tilesDown = 1;
+    int tiles_across = 1, tiles_down = 1;
     if (as_render_target)
     {
         // For render target - just limit the size by the max texture size
-        allocatedWidth = std::min(allocatedWidth, MaxTextureWidth);
-        allocatedHeight = std::min(allocatedHeight, MaxTextureHeight);
+        allocated_width = std::min(allocated_width, max_texture_width);
+        allocated_height = std::min(allocated_height, max_texture_height);
     }
     else
     {
-        tilesAcross = (allocatedWidth + MaxTextureWidth - 1) / MaxTextureWidth;
-        tilesDown = (allocatedHeight + MaxTextureHeight - 1) / MaxTextureHeight;
-        assert(tilesAcross > 0);
-        assert(tilesDown > 0);
-        tilesAcross = std::max(1, tilesAcross);
-        tilesDown = std::max(1, tilesDown);
+        tiles_across = (allocated_width + max_texture_width - 1) / max_texture_width;
+        tiles_down = (allocated_height + max_texture_height - 1) / max_texture_height;
+        assert(tiles_across > 0);
+        assert(tiles_down > 0);
+        tiles_across = std::max(1, tiles_across);
+        tiles_down = std::max(1, tiles_down);
     }
 
-    int tileWidth = width / tilesAcross;
-    int lastTileExtraWidth = width % tilesAcross;
-    int tileHeight = height / tilesDown;
-    int lastTileExtraHeight = height % tilesDown;
-    int tileAllocatedWidth = tileWidth;
-    int tileAllocatedHeight = tileHeight;
+    int tile_width = width / tiles_across;
+    int last_tile_extra_width = width % tiles_across;
+    int tile_height = height / tiles_down;
+    int last_tile_extra_height = height % tiles_down;
+    int tile_allocated_width = tile_width;
+    int tile_allocated_height = tile_height;
 
-    AdjustSizeToNearestSupportedByCard(&tileAllocatedWidth, &tileAllocatedHeight);
+    AdjustSizeToNearestSupportedByCard(&tile_allocated_width, &tile_allocated_height);
 
     auto *txdata = new OGLTexture(GraphicResolution(width, height, color_depth), as_render_target);
-    int numTiles = tilesAcross * tilesDown;
-    OGLTextureTile *tiles = new OGLTextureTile[numTiles];
+    int num_tiles = tiles_across * tiles_down;
+    OGLTextureTile *tiles = new OGLTextureTile[num_tiles];
     OGLCUSTOMVERTEX *vertices = nullptr;
 
-    if ((!as_render_target) && (numTiles == 1) && (allocatedWidth == width) && (allocatedHeight == height))
+    if ((!as_render_target) && (num_tiles == 1) && (allocated_width == width) && (allocated_height == height))
     {
         // use default whole-image vertices
     }
@@ -2394,34 +2397,34 @@ Texture *OGLGraphicsDriver::CreateTexture(int width, int height, int color_depth
     {
         // The texture is not the same as the bitmap, so create some custom vertices
         // so that only the relevant portion of the texture is rendered
-        txdata->_vertex = vertices = new OGLCUSTOMVERTEX[numTiles * 4];
+        txdata->_vertex = vertices = new OGLCUSTOMVERTEX[num_tiles * 4];
     }
 
-    for (int x = 0; x < tilesAcross; x++)
+    for (int x = 0; x < tiles_across; x++)
     {
-        for (int y = 0; y < tilesDown; y++)
+        for (int y = 0; y < tiles_down; y++)
         {
-            OGLTextureTile *thisTile = &tiles[y * tilesAcross + x];
-            int thisAllocatedWidth = tileAllocatedWidth;
-            int thisAllocatedHeight = tileAllocatedHeight;
-            thisTile->x = x * tileWidth;
-            thisTile->y = y * tileHeight;
-            thisTile->width = tileWidth;
-            thisTile->height = tileHeight;
-            if (x == tilesAcross - 1)
+            OGLTextureTile *this_tile = &tiles[y * tiles_across + x];
+            int this_allocated_width = tile_allocated_width;
+            int this_allocated_height = tile_allocated_height;
+            this_tile->x = x * tile_width;
+            this_tile->y = y * tile_height;
+            this_tile->width = tile_width;
+            this_tile->height = tile_height;
+            if (x == tiles_across - 1)
             {
-                thisTile->width += lastTileExtraWidth;
-                thisAllocatedWidth = thisTile->width;
-                AdjustSizeToNearestSupportedByCard(&thisAllocatedWidth, &thisAllocatedHeight);
+                this_tile->width += last_tile_extra_width;
+                this_allocated_width = this_tile->width;
+                AdjustSizeToNearestSupportedByCard(&this_allocated_width, &this_allocated_height);
             }
-            if (y == tilesDown - 1)
+            if (y == tiles_down - 1)
             {
-                thisTile->height += lastTileExtraHeight;
-                thisAllocatedHeight = thisTile->height;
-                AdjustSizeToNearestSupportedByCard(&thisAllocatedWidth, &thisAllocatedHeight);
+                this_tile->height += last_tile_extra_height;
+                this_allocated_height = this_tile->height;
+                AdjustSizeToNearestSupportedByCard(&this_allocated_width, &this_allocated_height);
             }
-            thisTile->allocWidth = thisAllocatedWidth;
-            thisTile->allocHeight = thisAllocatedHeight;
+            this_tile->allocWidth = this_allocated_width;
+            this_tile->allocHeight = this_allocated_height;
 
             // Render targets has to be inverted compared to the default vertices,
             // in order to make their contents appear correct on screen (double invertion).
@@ -2432,54 +2435,54 @@ Texture *OGLGraphicsDriver::CreateTexture(int width, int height, int color_depth
                     vertices[i] = defaultVertices[i];
                 vertices[0].position.y = -1.f;
                 vertices[1].position.y = -1.f;
-                vertices[1].tu = (float)thisTile->width / (float)thisAllocatedWidth;
+                vertices[1].tu = (float)this_tile->width / (float)this_allocated_width;
                 vertices[2].position.y = 0.f;
-                vertices[2].tv = (float)thisTile->height / (float)thisAllocatedHeight;
+                vertices[2].tv = (float)this_tile->height / (float)this_allocated_height;
                 vertices[3].position.y = 0.f;
-                vertices[3].tu = (float)thisTile->width / (float)thisAllocatedWidth;
-                vertices[3].tv = (float)thisTile->height / (float)thisAllocatedHeight;
+                vertices[3].tu = (float)this_tile->width / (float)this_allocated_width;
+                vertices[3].tv = (float)this_tile->height / (float)this_allocated_height;
             }
             else if (vertices != nullptr)
             {
-                const int texxoff = (thisAllocatedWidth - thisTile->width) > 1 ? 1 : 0;
-                const int texyoff = (thisAllocatedHeight - thisTile->height) > 1 ? 1 : 0;
+                const int tex_off_x = (this_allocated_width - this_tile->width) > 1 ? 1 : 0;
+                const int tex_off_y = (this_allocated_height - this_tile->height) > 1 ? 1 : 0;
                 for (int vidx = 0; vidx < 4; vidx++)
                 {
-                    int i = (y * tilesAcross + x) * 4 + vidx;
+                    int i = (y * tiles_across + x) * 4 + vidx;
                     vertices[i] = defaultVertices[vidx];
                     if (vertices[i].tu > 0.0)
                     {
-                        vertices[i].tu = (float)(texxoff + thisTile->width) / (float)thisAllocatedWidth;
+                        vertices[i].tu = (float)(tex_off_x + this_tile->width) / (float)this_allocated_width;
                     }
                     else
                     {
-                        vertices[i].tu = (float)(texxoff) / (float)thisAllocatedWidth;
+                        vertices[i].tu = (float)(tex_off_x) / (float)this_allocated_width;
                     }
                     if (vertices[i].tv > 0.0)
                     {
-                        vertices[i].tv = (float)(texyoff + thisTile->height) / (float)thisAllocatedHeight;
+                        vertices[i].tv = (float)(tex_off_y + this_tile->height) / (float)this_allocated_height;
                     }
                     else
                     {
-                        vertices[i].tv = (float)(texyoff) / (float)thisAllocatedHeight;
+                        vertices[i].tv = (float)(tex_off_y) / (float)this_allocated_height;
                     }
                 }
             }
 
-            glGenTextures(1, &thisTile->texture);
-            glBindTexture(GL_TEXTURE_2D, thisTile->texture);
+            glGenTextures(1, &this_tile->texture);
+            glBindTexture(GL_TEXTURE_2D, this_tile->texture);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP);
             // NOTE: pay attention that the texture format depends on the **display mode**'s format,
             // rather than source bitmap's color depth!
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, thisAllocatedWidth, thisAllocatedHeight, 0, GL_RGBA,
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, this_allocated_width, this_allocated_height, 0, GL_RGBA,
                          GL_UNSIGNED_BYTE, nullptr);
         }
     }
 
-    txdata->_numTiles = numTiles;
+    txdata->_numTiles = num_tiles;
     txdata->_tiles = tiles;
     return txdata;
 }
@@ -2627,20 +2630,20 @@ void OGLGraphicsDriver::RenderSoftwareGamma()
     // Soft Gamma
     if (_gamma != 100 && !is_redrawing)
     {
-        const Rect &_viewportRect = _currentBackbuffer->Viewport;
+        const Rect &viewport_rect = _currentBackbuffer->Viewport;
         const Size &surface_sz = _currentBackbuffer->SurfSize;
 
         const int color = abs(_gamma - (_gamma > 100 ? 100 : 0)) * 255 / 100;
 
-        OGLBitmap *d3db_gamma = static_cast<OGLBitmap *>(MakeFx(color, color, color));
+        OGLBitmap *gamma_ddb = static_cast<OGLBitmap *>(MakeFx(color, color, color));
 
         const OGLShader::ProgramData *program = &_tintShader->GetData();
 
         glm::mat4 transform = _currentBackbuffer->Projection;
-        transform = glmex::translate(transform, _viewportRect.GetWidth() / 2.0f, _viewportRect.GetHeight() / 2.0f);
+        transform = glmex::translate(transform, viewport_rect.GetWidth() / 2.0f, viewport_rect.GetHeight() / 2.0f);
         transform = transform * glmex::identity();
         transform = glmex::transform2d(transform, -surface_sz.Width / 2, surface_sz.Height / 2,
-                                       _viewportRect.GetWidth(), _viewportRect.GetHeight(), 0, 0, 0);
+                                       viewport_rect.GetWidth(), viewport_rect.GetHeight(), 0, 0, 0);
 
         glUniformMatrix4fv(program->MVPMatrix, 1, GL_FALSE, glm::value_ptr(transform));
 
@@ -2649,7 +2652,7 @@ void OGLGraphicsDriver::RenderSoftwareGamma()
         glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
 #endif
 
-        glBindTexture(GL_TEXTURE_2D, d3db_gamma->GetTexture()->_tiles->texture);
+        glBindTexture(GL_TEXTURE_2D, gamma_ddb->GetTexture()->_tiles->texture);
         glEnable(GL_BLEND);
 
         if (_gamma > 100)

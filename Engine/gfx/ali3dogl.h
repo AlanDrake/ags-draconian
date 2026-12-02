@@ -91,21 +91,21 @@ public:
     void DetachData() override { _data = nullptr; }
 
     bool GetUseResampler() const override { return _useResampler; }
-    void SetStretch(int width, int height, bool useResampler) override
+    void SetStretch(int width, int height, bool use_resampler) override
     {
         _scaledSize = Size(width, height);
-        _useResampler = useResampler;
+        _useResampler = use_resampler;
     }
     // Rotation is set in degrees clockwise, stored converted to radians
     void SetRotation(float degrees) override { _rotation = -Common::Math::DegreesToRadians(degrees); }
 
     OGLBitmap() = default;
 
-    OGLBitmap(int width, int height, int colDepth, int txflags)
+    OGLBitmap(int width, int height, int color_depth, int txflags)
     {
         _size = Size(width, height);
         _scaledSize = _size;
-        _colDepth = colDepth;
+        _colDepth = color_depth;
         _txFlags = txflags;
     }
 
@@ -372,7 +372,7 @@ public:
     void RenderSpritesAtScreenResolution(bool enabled) override;
     void UseSmoothScaling(bool enabled) override { _smoothScaling = enabled; }
     bool SupportsGammaControl() override;
-    void SetGamma(int newGamma) override;
+    void SetGamma(int new_gamma) override;
 
     ///////////////////////////////////////////////////////
     // Texture management
@@ -446,7 +446,7 @@ public:
     // Rendering and presenting
     //
     // Clears the screen rectangle. The coordinates are expected in the **native game resolution**.
-    void ClearRectangle(int x1, int y1, int x2, int y2, RGB *colorToUse) override;
+    void ClearRectangle(int x1, int y1, int x2, int y2, RGB *color_to_use) override;
     // Renders draw lists and presents to screen.
     void Render() override;
     // Renders and presents with additional final offset and flip.
@@ -574,9 +574,9 @@ private:
         ~BackbufferState() = default;
     };
 
-    void RenderAndPresent(bool clearDrawListAfterwards);
-    void RenderImpl(bool clearDrawListAfterwards);
-    void RenderToSurface(BackbufferState *state, bool clearDrawListAfterwards);
+    void RenderAndPresent(bool clear_draw_lists);
+    void RenderImpl(bool clear_draw_lists);
+    void RenderToSurface(BackbufferState *state, bool clear_draw_lists);
     // Set current backbuffer state, which properties are used when refering to backbuffer
     // TODO: find a good way to merge with SetRenderTarget
     void SetBackbufferState(BackbufferState *state, bool clear);
@@ -588,15 +588,15 @@ private:
     void SetRenderTarget(const OGLSpriteBatch *batch, Size &surface_sz, Size &rend_sz, glm::mat4 &projection,
                          bool clear);
     // Assigns shader constants for post fx (rendering final game image)
-    void SetupPostFx(OGLBitmap *surface, const BackbufferState &bufferstate);
+    void SetupPostFx(OGLBitmap *surface, const BackbufferState &backbuffer_state);
     void RenderSpriteBatches();
     size_t RenderSpriteBatch(const OGLSpriteBatch &batch, size_t from, const glm::mat4 &projection,
                              const Size &rend_sz);
-    void RenderSprite(const OGLDrawListEntry *entry, const glm::mat4 &projection, const glm::mat4 &matGlobal,
+    void RenderSprite(const OGLDrawListEntry *entry, const glm::mat4 &projection, const glm::mat4 &global_matrix,
                       const SpriteColorTransform &color, const Size &rend_sz);
     // Renders given texture onto the current render target
-    void RenderTexture(OGLBitmap *bmpToDraw, int draw_x, int draw_y, const glm::mat4 &projection,
-                       const glm::mat4 &matGlobal, const SpriteColorTransform &color, const Size &rend_sz);
+    void RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y, const glm::mat4 &projection,
+                       const glm::mat4 &global_matrix, const SpriteColorTransform &color, const Size &rend_sz);
     // Cleans up render state after rendering a scene
     void PostRenderCleanup();
 

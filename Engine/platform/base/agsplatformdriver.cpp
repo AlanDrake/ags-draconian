@@ -80,24 +80,24 @@ const char *AGSPlatformDriver::GetDiskWriteAccessTroubleshootingText()
 
 void AGSPlatformDriver::DisplayAlert(AGS_FORMAT_STRING_ARG const char *text, ...)
 {
-    char displbuf[2048];
+    char message_buf[2048];
     va_list ap;
     va_start(ap, text);
-    vsnprintf(displbuf, sizeof(displbuf), text, ap);
+    vsnprintf(message_buf, sizeof(message_buf), text, ap);
     va_end(ap);
 
     // Print alert to the log system, to let other outputs receive it;
     // but use a dirty method to avoid duplicate message in stdout/stderr
     auto old_stdout = _writeStdOut;
     _writeStdOut = nullptr;
-    Debug::Printf(kDbgMsg_Alert, "%s", displbuf);
+    Debug::Printf(kDbgMsg_Alert, "%s", message_buf);
     _writeStdOut = old_stdout;
 
     // Always write to either stderr or stdout, even if message boxes are enabled.
-    (this->*_writeStdOut)("%s", displbuf);
+    (this->*_writeStdOut)("%s", message_buf);
 
     if (_guiMode)
-        DisplayMessageBox(displbuf);
+        DisplayMessageBox(message_buf);
 }
 
 void AGSPlatformDriver::WriteStdOut(AGS_FORMAT_STRING_ARG const char *fmt, ...)
@@ -221,20 +221,20 @@ void AGSPlatformDriver::Shutdown()
 void AGSPlatformDriver::Delay(int millis)
 {
     auto now = Clock::now();
-    auto delayUntil = now + std::chrono::milliseconds(millis);
+    auto delay_until = now + std::chrono::milliseconds(millis);
 
     for (;;)
     {
-        if (now >= delayUntil)
+        if (now >= delay_until)
         {
             break;
         }
 
-        auto duration = std::min<std::chrono::nanoseconds>(delayUntil - now, MaximumDelayBetweenPolling);
+        auto duration = std::min<std::chrono::nanoseconds>(delay_until - now, MaximumDelayBetweenPolling);
         std::this_thread::sleep_for(duration);
         now = Clock::now(); // update now
 
-        if (now >= delayUntil)
+        if (now >= delay_until)
         {
             break;
         }

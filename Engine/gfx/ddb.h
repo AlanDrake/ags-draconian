@@ -98,7 +98,7 @@ public:
     virtual void SetOrigin(float originx, float originy) = 0;
     virtual Size GetStretch() const = 0;
     virtual bool GetUseResampler() const = 0;
-    virtual void SetStretch(int width, int height, bool useResampler = true) = 0;
+    virtual void SetStretch(int width, int height, bool use_resampler = true) = 0;
     // Sets an exact scale as a ratio of whole numbers (a zoom percent over 100), or 0 for none.
     // With it the texture is drawn at its size times the scale and placed by its origin texel
     // (Common::GetSpriteQuadEdge), which keeps differently sized animation frames from drifting;
@@ -114,13 +114,13 @@ public:
     virtual Pointf GetPivot() const = 0;
     virtual void SetPivot(float pivotx, float pivoty) = 0;
     virtual int GetAlpha() const = 0;
-    virtual void SetAlpha(int alpha) = 0;                                                 // 0-255
-    virtual int GetLightLevel() const = 0;                                                // -255-255
-    virtual void SetLightLevel(int light_level) = 0;                                      // -255-255
-    virtual void GetTint(int &red, int &green, int &blue, int &tintSaturation) const = 0; // 0-255
-    virtual void SetTint(int red, int green, int blue, int tintSaturation) = 0;           // 0-255
+    virtual void SetAlpha(int alpha) = 0;                                                  // 0-255
+    virtual int GetLightLevel() const = 0;                                                 // -255-255
+    virtual void SetLightLevel(int light_level) = 0;                                       // -255-255
+    virtual void GetTint(int &red, int &green, int &blue, int &tint_saturation) const = 0; // 0-255
+    virtual void SetTint(int red, int green, int blue, int tint_saturation) = 0;           // 0-255
     virtual Common::BlendMode GetBlendMode() const = 0;
-    virtual void SetBlendMode(Common::BlendMode blendMode) = 0;
+    virtual void SetBlendMode(Common::BlendMode blend_mode) = 0;
     virtual IShaderInstance *GetShader() const = 0;
     virtual void SetShader(IShaderInstance *shader_inst) = 0;
 

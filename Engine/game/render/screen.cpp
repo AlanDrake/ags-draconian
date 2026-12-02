@@ -147,10 +147,10 @@ protected:
 class ScreenFade : public ScreenTransition
 {
 public:
-    ScreenFade(bool fade_in, int speed, int fader, int fadeg, int fadeb)
+    ScreenFade(bool fade_in, int speed, int fade_red, int fade_green, int fade_blue)
         : ScreenTransition(kScrTran_Fade, fade_in, speed)
     {
-        _fadeColor = makecol(fader, fadeg, fadeb);
+        _fadeColor = makecol(fade_red, fade_green, fade_blue);
     }
 
     // Begin the state, initialize and prepare any resources
@@ -217,13 +217,13 @@ private:
 class ScreenFadeSoftware : public ScreenTransition
 {
 public:
-    ScreenFadeSoftware(PALETTE *fadein_pal, bool fade_in, int speed, int fader, int fadeg, int fadeb)
+    ScreenFadeSoftware(PALETTE *fadein_pal, bool fade_in, int speed, int fade_red, int fade_green, int fade_blue)
         : ScreenTransition(kScrTran_Fade, fade_in, speed),
           _fadeInPal(fadein_pal)
     {
-        _fadeCol.r = fader;
-        _fadeCol.g = fadeg;
-        _fadeCol.b = fadeb;
+        _fadeCol.r = fade_red;
+        _fadeCol.g = fade_green;
+        _fadeCol.b = fade_blue;
     }
 
     // Begin the state, initialize and prepare any resources
@@ -366,10 +366,10 @@ private:
 class ScreenBoxOut : public ScreenTransition
 {
 public:
-    ScreenBoxOut(bool fade_in, int speed, int fader = 0, int fadeg = 0, int fadeb = 0)
+    ScreenBoxOut(bool fade_in, int speed, int fade_red = 0, int fade_green = 0, int fade_blue = 0)
         : ScreenTransition(kScrTran_Boxout, fade_in, speed)
     {
-        _fadeColor = makecol(fader, fadeg, fadeb);
+        _fadeColor = makecol(fade_red, fade_green, fade_blue);
     }
 
     // Begin the state, initialize and prepare any resources
@@ -461,10 +461,10 @@ private:
 class ScreenBoxOutSoftware : public ScreenTransition
 {
 public:
-    ScreenBoxOutSoftware(bool fade_in, int speed, int fader = 0, int fadeg = 0, int fadeb = 0)
+    ScreenBoxOutSoftware(bool fade_in, int speed, int fade_red = 0, int fade_green = 0, int fade_blue = 0)
         : ScreenTransition(kScrTran_Boxout, fade_in, speed)
     {
-        _fadeColor = makecol(fader, fadeg, fadeb);
+        _fadeColor = makecol(fade_red, fade_green, fade_blue);
     }
 
     // Begin the state, initialize and prepare any resources
@@ -502,17 +502,17 @@ public:
         {
             _boxWidth = Math::Clamp(_boxWidth, 0, _view.GetWidth());
             _boxHeight = Math::Clamp(_boxHeight, 0, _view.GetHeight());
-            int srcx = _view.GetWidth() / 2 - _boxWidth / 2;
-            int srcy = _view.GetHeight() / 2 - _boxHeight / 2;
-            _bmpBuff->Blit(_bmpFrame.get(), srcx, srcy, _view.Left + srcx, _view.Top + srcy, _boxWidth, _boxHeight);
+            int src_x = _view.GetWidth() / 2 - _boxWidth / 2;
+            int src_y = _view.GetHeight() / 2 - _boxHeight / 2;
+            _bmpBuff->Blit(_bmpFrame.get(), src_x, src_y, _view.Left + src_x, _view.Top + src_y, _boxWidth, _boxHeight);
             render_to_screen();
         }
         else
         {
-            int hcentre = _view.GetWidth() / 2;
-            int vcentre = _view.GetHeight() / 2;
-            _bmpFrame->FillRect(Rect(hcentre - _boxWidth / 2, vcentre - _boxHeight / 2, hcentre + _boxWidth / 2,
-                                     vcentre + _boxHeight / 2),
+            int center_x = _view.GetWidth() / 2;
+            int center_y = _view.GetHeight() / 2;
+            _bmpFrame->FillRect(Rect(center_x - _boxWidth / 2, center_y - _boxHeight / 2, center_x + _boxWidth / 2,
+                                     center_y + _boxHeight / 2),
                                 _fadeColor);
             _bmpBuff->Fill(_fadeColor);
             _bmpBuff->Blit(_bmpFrame.get(), _view.Left, _view.Top);
@@ -704,33 +704,34 @@ void run_screen_transition(ScreenTransitionStyle style, bool fade_in, int speed)
         return; // already in the wanted state
 
     const bool software_mode = services.GfxDriver->UsesMemoryBackBuffer();
-    std::unique_ptr<ScreenTransition> scrtr;
+    std::unique_ptr<ScreenTransition> transition;
     switch (style)
     {
     case kScrTran_Fade:
-        scrtr.reset(software_mode
-                        ? (ScreenTransition *)new ScreenFadeSoftware(&game.Palette, fade_in, speed,
-                                                                     game.Play.FadeColorRed, game.Play.FadeColorGreen,
-                                                                     game.Play.FadeColorBlue)
-                        : (ScreenTransition *)new ScreenFade(fade_in, speed, game.Play.FadeColorRed,
-                                                             game.Play.FadeColorGreen, game.Play.FadeColorBlue));
+        transition.reset(
+            software_mode
+                ? (ScreenTransition *)new ScreenFadeSoftware(&game.Palette, fade_in, speed, game.Play.FadeColorRed,
+                                                             game.Play.FadeColorGreen, game.Play.FadeColorBlue)
+                : (ScreenTransition *)new ScreenFade(fade_in, speed, game.Play.FadeColorRed, game.Play.FadeColorGreen,
+                                                     game.Play.FadeColorBlue));
         break;
     case kScrTran_Boxout:
-        scrtr.reset(software_mode
-                        ? (ScreenTransition *)new ScreenBoxOutSoftware(
-                              fade_in, speed, game.Play.FadeColorRed, game.Play.FadeColorGreen, game.Play.FadeColorBlue)
-                        : (ScreenTransition *)new ScreenBoxOut(fade_in, speed, game.Play.FadeColorRed,
-                                                               game.Play.FadeColorGreen, game.Play.FadeColorBlue));
+        transition.reset(software_mode
+                             ? (ScreenTransition *)new ScreenBoxOutSoftware(fade_in, speed, game.Play.FadeColorRed,
+                                                                            game.Play.FadeColorGreen,
+                                                                            game.Play.FadeColorBlue)
+                             : (ScreenTransition *)new ScreenBoxOut(fade_in, speed, game.Play.FadeColorRed,
+                                                                    game.Play.FadeColorGreen, game.Play.FadeColorBlue));
         break;
-    case kScrTran_Crossfade: scrtr.reset(new ScreenCrossfade(fade_in, speed)); break;
-    case kScrTran_Dissolve: scrtr.reset(new ScreenDissolve(fade_in, speed)); break;
+    case kScrTran_Crossfade: transition.reset(new ScreenCrossfade(fade_in, speed)); break;
+    case kScrTran_Dissolve: transition.reset(new ScreenDissolve(fade_in, speed)); break;
     default: return;
     }
 
-    scrtr->Begin();
-    while (scrtr->Run())
+    transition->Begin();
+    while (transition->Run())
         ;
-    scrtr->End();
+    transition->End();
 
     if (should_blackout_on_transition(style))
         services.Screen.IsFadedOut = !fade_in;
@@ -916,22 +917,22 @@ void Screen_SetShader(ScriptShaderInstance *shader_inst)
                               ccReplaceObjectHandle(game.Play.GetScreenShaderHandle(), shader_inst));
 }
 
-ScriptUserObject *Screen_ScreenToRoomPoint(int scrx, int scry, bool restrict)
+ScriptUserObject *Screen_ScreenToRoomPoint(int screen_x, int screen_y, bool restrict)
 {
-    VpPoint vpt = Game::Current().Viewports.ScreenToRoom(scrx, scry, restrict);
+    VpPoint vpt = Game::Current().Viewports.ScreenToRoom(screen_x, screen_y, restrict);
     if (vpt.second < 0)
         return nullptr;
     return ScriptStructHelpers::CreatePoint(vpt.first.X, vpt.first.Y);
 }
 
-ScriptUserObject *Screen_ScreenToRoomPoint2(int scrx, int scry)
+ScriptUserObject *Screen_ScreenToRoomPoint2(int screen_x, int screen_y)
 {
-    return Screen_ScreenToRoomPoint(scrx, scry, true);
+    return Screen_ScreenToRoomPoint(screen_x, screen_y, true);
 }
 
-ScriptUserObject *Screen_RoomToScreenPoint(int roomx, int roomy)
+ScriptUserObject *Screen_RoomToScreenPoint(int room_x, int room_y)
 {
-    Point pt = Game::Current().Viewports.RoomToScreen(roomx, roomy);
+    Point pt = Game::Current().Viewports.RoomToScreen(room_x, room_y);
     return ScriptStructHelpers::CreatePoint(pt.X, pt.Y);
 }
 
@@ -1050,23 +1051,23 @@ void ShakeScreenBackground(int delay, int amount, int length)
     game.Play.ShakeScreenLength = length;
 }
 
-void TintScreen(int red, int grn, int blu)
+void TintScreen(int red, int green, int blue)
 {
     Game &game = Game::Current();
-    if ((red < 0) || (grn < 0) || (blu < 0) || (red > 255) || (grn > 255) || (blu > 255))
+    if ((red < 0) || (green < 0) || (blue < 0) || (red > 255) || (green > 255) || (blue > 255))
         quit("!TintScreen: RGB values must be 0-255");
 
     invalidate_screen();
 
-    if ((red == 0) && (grn == 0) && (blu == 0))
+    if ((red == 0) && (green == 0) && (blue == 0))
     {
         game.Play.ScreenTint = -1;
         return;
     }
-    game.Play.ScreenTint = red + (grn << 8) + (blu << 16);
+    game.Play.ScreenTint = red + (green << 8) + (blue << 16);
 }
 
-void FadeOut(int sppd)
+void FadeOut(int speed)
 {
     EndSkippingUntilCharStops();
 
@@ -1076,32 +1077,32 @@ void FadeOut(int sppd)
         return;
     }
 
-    if (sppd <= 0)
-        sppd = 16;
+    if (speed <= 0)
+        speed = 16;
 
     // FIXME: we have to sync audio here explicitly, because FadeOut
     // does not call any game update function while it works
     sync_audio_playback();
-    run_fade_out_effect(kScrTran_Fade, sppd);
+    run_fade_out_effect(kScrTran_Fade, speed);
     sync_audio_playback();
 }
 
-void SetScreenTransition(int newtrans)
+void SetScreenTransition(int new_transition)
 {
-    if ((newtrans < 0) || (newtrans >= kNumScrTransitions))
+    if ((new_transition < 0) || (new_transition >= kNumScrTransitions))
         quit("!SetScreenTransition: invalid transition type");
 
-    Game::Current().Play.FadeEffect = newtrans;
+    Game::Current().Play.FadeEffect = new_transition;
 
     debug_script_log("Screen transition changed");
 }
 
-void SetNextScreenTransition(int newtrans)
+void SetNextScreenTransition(int new_transition)
 {
-    if ((newtrans < 0) || (newtrans >= kNumScrTransitions))
+    if ((new_transition < 0) || (new_transition >= kNumScrTransitions))
         quit("!SetNextScreenTransition: invalid transition type");
 
-    Game::Current().Play.NextScreenTransition = newtrans;
+    Game::Current().Play.NextScreenTransition = new_transition;
 
     debug_script_log("SetNextScreenTransition engaged");
 }
@@ -1117,7 +1118,7 @@ void SetFadeColor(int red, int green, int blue)
     game.Play.FadeColorBlue = blue;
 }
 
-void FadeIn(int sppd)
+void FadeIn(int speed)
 {
     EndSkippingUntilCharStops();
 
@@ -1127,8 +1128,8 @@ void FadeIn(int sppd)
         return;
     }
 
-    if (sppd <= 0)
-        sppd = 16;
+    if (speed <= 0)
+        speed = 16;
 
     // Update drawables, prepare them for the transition-in
     // in case this is called after the game state change but before any update was run
@@ -1136,6 +1137,6 @@ void FadeIn(int sppd)
     // FIXME: we have to sync audio here explicitly, because FadeIn
     // does not call any game update function while it works
     sync_audio_playback();
-    run_fade_in_effect(kScrTran_Fade, sppd);
+    run_fade_in_effect(kScrTran_Fade, speed);
     sync_audio_playback();
 }

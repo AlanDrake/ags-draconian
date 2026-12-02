@@ -111,82 +111,82 @@ void Mouse_SetBounds(int x1, int y1, int x2, int y2)
     Mouse::SetMoveLimit(game.Play.MouseBounds);
 }
 
-void set_cursor_look(int newcurs, bool force_update)
+void set_cursor_look(int cursor_id, bool force_update)
 {
     Game &game = Game::Current();
     const GameDef &game_def = game.Def();
-    if (newcurs < 0 || newcurs >= game_def.MouseCursorCount)
+    if (cursor_id < 0 || cursor_id >= game_def.MouseCursorCount)
         return;
 
-    const int hotspotx = game.MouseCursors[newcurs].HotspotX, hotspoty = game.MouseCursors[newcurs].HotspotY;
+    const int hotspot_x = game.MouseCursors[cursor_id].HotspotX, hotspot_y = game.MouseCursors[cursor_id].HotspotY;
 
     // if it's same cursor and there's animation in progress, then don't assign a new pic just yet
-    if (!force_update && newcurs == game.Cursor.Look && game.MouseCursors[newcurs].View >= 0 &&
+    if (!force_update && cursor_id == game.Cursor.Look && game.MouseCursors[cursor_id].View >= 0 &&
         (game.Cursor.Frame > 0 || game.Cursor.Delay > 0))
     {
         return;
     }
 
     // reset animation timing only if it's another cursor
-    if (newcurs != game.Cursor.Look)
+    if (cursor_id != game.Cursor.Look)
     {
-        game.Cursor.Look = newcurs;
+        game.Cursor.Look = cursor_id;
         game.Cursor.Frame = 0;
         game.Cursor.Delay = 0;
     }
 
     // Assign new pic
-    const int cur_pic = game.MouseCursors[newcurs].Sprite;
+    const int cur_pic = game.MouseCursors[cursor_id].Sprite;
     set_new_cursor_graphic(cur_pic);
-    game.Cursor.HotX = hotspotx, game.Cursor.HotY = hotspoty;
+    game.Cursor.HotX = hotspot_x, game.Cursor.HotY = hotspot_y;
 
     // If it's inventory cursor, draw hotspot crosshair sprite upon it
-    if (game_def.HasCursorRole(newcurs, kCursorRole_UseInv) && (cur_pic > 0) &&
+    if (game_def.HasCursorRole(cursor_id, kCursorRole_UseInv) && (cur_pic > 0) &&
         ((game.InventoryCursorHotspotColor != 0) || (game.InventoryCursorHotspotSprite > 0)))
     {
         const int hotspot_sprite = game.InventoryCursorHotspotSprite;
         Rect hotspot_rc;
         if (hotspot_sprite > 0)
         {
-            hotspot_rc = RectWH(hotspotx - game.SpriteInfos[hotspot_sprite].Width / 2,
-                                hotspoty - game.SpriteInfos[hotspot_sprite].Height / 2,
+            hotspot_rc = RectWH(hotspot_x - game.SpriteInfos[hotspot_sprite].Width / 2,
+                                hotspot_y - game.SpriteInfos[hotspot_sprite].Height / 2,
                                 game.SpriteInfos[hotspot_sprite].Width, game.SpriteInfos[hotspot_sprite].Height);
         }
         else
         {
-            hotspot_rc = RectWH(hotspotx - 1, hotspoty - 1, 3, 3);
+            hotspot_rc = RectWH(hotspot_x - 1, hotspot_y - 1, 3, 3);
         }
 
         // Create a copy of the cursor and put the hotspot dot onto it
         Rect cursor_rc = RectWH(Size(game.SpriteInfos[cur_pic].Width, game.SpriteInfos[cur_pic].Height));
-        int offx = -std::min(0, hotspot_rc.Left);
-        int offy = -std::min(0, hotspot_rc.Top);
+        int offset_x = -std::min(0, hotspot_rc.Left);
+        int offset_y = -std::min(0, hotspot_rc.Top);
         Rect full_rc = SumRects(cursor_rc, hotspot_rc);
         std::unique_ptr<Bitmap> gen_cursor(
             BitmapHelper::CreateTransparentBitmap(full_rc.GetWidth(), full_rc.GetHeight()));
-        gen_cursor->Blit(EngineServices::Current().Sprites[cur_pic], offx, offy);
+        gen_cursor->Blit(EngineServices::Current().Sprites[cur_pic], offset_x, offset_y);
 
         if (hotspot_sprite > 0)
         {
             draw_sprite_slot_support_alpha(
-                gen_cursor.get(), hotspotx + offx - game.SpriteInfos[hotspot_sprite].Width / 2,
-                hotspoty + offy - game.SpriteInfos[hotspot_sprite].Height / 2, hotspot_sprite);
+                gen_cursor.get(), hotspot_x + offset_x - game.SpriteInfos[hotspot_sprite].Width / 2,
+                hotspot_y + offset_y - game.SpriteInfos[hotspot_sprite].Height / 2, hotspot_sprite);
         }
         else
         {
-            gen_cursor->PutPixel(hotspotx, hotspoty, MakeColor(game.InventoryCursorHotspotColor));
+            gen_cursor->PutPixel(hotspot_x, hotspot_y, MakeColor(game.InventoryCursorHotspotColor));
             if (game.InventoryCursorHotspotCrossColor != 0)
             {
-                const int outercol = MakeColor(game.InventoryCursorHotspotCrossColor);
-                gen_cursor->PutPixel(hotspotx + offx + 1, hotspoty + offy, outercol);
-                gen_cursor->PutPixel(hotspotx + offx, hotspoty + offy + 1, outercol);
-                gen_cursor->PutPixel(hotspotx + offx - 1, hotspoty + offy, outercol);
-                gen_cursor->PutPixel(hotspotx + offx, hotspoty + offy - 1, outercol);
+                const int outer_color = MakeColor(game.InventoryCursorHotspotCrossColor);
+                gen_cursor->PutPixel(hotspot_x + offset_x + 1, hotspot_y + offset_y, outer_color);
+                gen_cursor->PutPixel(hotspot_x + offset_x, hotspot_y + offset_y + 1, outer_color);
+                gen_cursor->PutPixel(hotspot_x + offset_x - 1, hotspot_y + offset_y, outer_color);
+                gen_cursor->PutPixel(hotspot_x + offset_x, hotspot_y + offset_y - 1, outer_color);
             }
         }
 
         game.Cursor.GState.SetImage(std::move(gen_cursor));
-        game.Cursor.HotX = hotspotx + offx, game.Cursor.HotY = hotspoty + offy;
+        game.Cursor.HotX = hotspot_x + offset_x, game.Cursor.HotY = hotspot_y + offset_y;
     }
 }
 
@@ -200,9 +200,9 @@ int Mouse_GetCursor()
     return Game::Current().Cursor.Look;
 }
 
-void Mouse_SetCursor(int newcurs)
+void Mouse_SetCursor(int cursor_id)
 {
-    set_cursor_look(newcurs);
+    set_cursor_look(cursor_id);
 }
 
 void Mouse_SetDefaultCursor()
@@ -211,85 +211,85 @@ void Mouse_SetDefaultCursor()
 }
 
 // permanently change cursor graphic
-void Mouse_ChangeCursorGraphic(int curs, int newslot)
+void Mouse_ChangeCursorGraphic(int cursor_id, int new_slot)
 {
     Game &game = Game::Current();
     const GameDef &game_def = game.Def();
-    if ((curs < 0) || (curs >= game_def.MouseCursorCount))
+    if ((cursor_id < 0) || (cursor_id >= game_def.MouseCursorCount))
         quit("!ChangeCursorGraphic: invalid mouse cursor");
 
-    if (game_def.HasCursorRole(curs, kCursorRole_UseInv) && (game.Options[OPT_FIXEDINVCURSOR] == 0))
+    if (game_def.HasCursorRole(cursor_id, kCursorRole_UseInv) && (game.Options[OPT_FIXEDINVCURSOR] == 0))
         debug_script_warn("Mouse.ChangeModeGraphic should not be used on the Inventory cursor when the cursor is "
                           "linked to the active inventory item");
 
-    if (game.MouseCursors[curs].Sprite != newslot)
+    if (game.MouseCursors[cursor_id].Sprite != new_slot)
     {
-        game.MouseCursors[curs].Sprite = newslot;
-        EngineServices::Current().Sprites.PrecacheSprite(newslot);
+        game.MouseCursors[cursor_id].Sprite = new_slot;
+        EngineServices::Current().Sprites.PrecacheSprite(new_slot);
     }
 
-    if (curs == game.Cursor.Mode)
-        set_cursor_look(curs);
+    if (cursor_id == game.Cursor.Mode)
+        set_cursor_look(cursor_id);
 }
 
-int Mouse_GetModeGraphic(int curs)
+int Mouse_GetModeGraphic(int cursor_id)
 {
     Game &game = Game::Current();
-    if ((curs < 0) || (curs >= game.Def().MouseCursorCount))
+    if ((cursor_id < 0) || (cursor_id >= game.Def().MouseCursorCount))
         quit("!Mouse.GetModeGraphic: invalid mouse cursor");
 
-    return game.MouseCursors[curs].Sprite;
+    return game.MouseCursors[cursor_id].Sprite;
 }
 
-void Mouse_ChangeCursorHotspot(int curs, int x, int y)
+void Mouse_ChangeCursorHotspot(int cursor_id, int x, int y)
 {
     Game &game = Game::Current();
-    if ((curs < 0) || (curs >= game.Def().MouseCursorCount))
+    if ((cursor_id < 0) || (cursor_id >= game.Def().MouseCursorCount))
         quit("!ChangeCursorHotspot: invalid mouse cursor");
-    game.MouseCursors[curs].HotspotX = x;
-    game.MouseCursors[curs].HotspotY = y;
-    if (curs == game.Cursor.Look)
+    game.MouseCursors[cursor_id].HotspotX = x;
+    game.MouseCursors[cursor_id].HotspotY = y;
+    if (cursor_id == game.Cursor.Look)
         set_cursor_look(game.Cursor.Look);
 }
 
-ScriptUserObject *Mouse_GetModeHotspot(int curs)
+ScriptUserObject *Mouse_GetModeHotspot(int cursor_id)
 {
     Game &game = Game::Current();
-    if ((curs < 0) || (curs >= game.Def().MouseCursorCount))
+    if ((cursor_id < 0) || (cursor_id >= game.Def().MouseCursorCount))
         quit("!GetModeHotspot: invalid mouse cursor");
-    int x = game.MouseCursors[curs].HotspotX;
-    int y = game.MouseCursors[curs].HotspotY;
+    int x = game.MouseCursors[cursor_id].HotspotX;
+    int y = game.MouseCursors[cursor_id].HotspotY;
     return ScriptStructHelpers::CreatePoint(x, y);
 }
 
-void Mouse_ChangeModeView(int curs, int newview, int delay)
+void Mouse_ChangeModeView(int cursor_id, int new_view, int delay)
 {
     Game &game = Game::Current();
-    if ((curs < 0) || (curs >= game.Def().MouseCursorCount))
+    if ((cursor_id < 0) || (cursor_id >= game.Def().MouseCursorCount))
         quit("!Mouse.ChangeModeView: invalid mouse cursor");
 
-    newview--; // convert to 0-based view index
+    new_view--; // convert to 0-based view index
 
-    if (newview != game.MouseCursors[curs].View)
+    if (new_view != game.MouseCursors[cursor_id].View)
     {
-        game.MouseCursors[curs].View = newview;
-        if (newview >= 0)
+        game.MouseCursors[cursor_id].View = new_view;
+        if (new_view >= 0)
         {
-            precache_view(newview);
+            precache_view(new_view);
         }
     }
 
     if (delay != SCR_NO_VALUE)
-        game.MouseCursors[curs].AnimationDelay = delay;
+        game.MouseCursors[cursor_id].AnimationDelay = delay;
 
     // If it's a current cursor, then force view update
-    if (curs == game.Cursor.Look)
+    if (cursor_id == game.Cursor.Look)
         game.Cursor.Delay = 0;
 }
 
-void Mouse_ChangeModeView2(int curs, int newview)
+void Mouse_ChangeModeView2(int cursor_id, int new_view)
 {
-    Mouse_ChangeModeView(curs, newview, SCR_NO_VALUE);
+    Mouse_ChangeModeView(cursor_id, new_view, SCR_NO_VALUE);
 }
 
 void Mouse_SetNextCursor()
@@ -302,20 +302,20 @@ void Mouse_SetPreviousCursor()
     set_cursor_mode(find_previous_enabled_cursor(Game::Current().Cursor.Mode - 1));
 }
 
-void set_cursor_mode(int newmode)
+void set_cursor_mode(int new_mode)
 {
     Game &game = Game::Current();
     const GameDef &game_def = game.Def();
-    if ((newmode < 0) || (newmode >= game_def.MouseCursorCount))
+    if ((new_mode < 0) || (new_mode >= game_def.MouseCursorCount))
         return;
 
-    if (game.MouseCursors[newmode].Flags & MCF_DISABLED)
+    if (game.MouseCursors[new_mode].Flags & MCF_DISABLED)
     {
-        find_next_enabled_cursor(newmode);
+        find_next_enabled_cursor(new_mode);
         return;
     }
 
-    if (game_def.HasCursorRole(newmode, kCursorRole_UseInv))
+    if (game_def.HasCursorRole(new_mode, kCursorRole_UseInv))
     {
         if (game.PlayerChar->ActiveInventory == -1)
         {
@@ -326,9 +326,9 @@ void set_cursor_mode(int newmode)
     }
 
     if (game.Cursor.Mode !=
-        newmode) // TODO: actually prevent from running any action here if cursor + ActiveInventory did not change?
-        debug_script_log("Cursor mode set to %d", newmode);
-    game.Cursor.Mode = newmode;
+        new_mode) // TODO: actually prevent from running any action here if cursor + ActiveInventory did not change?
+        debug_script_log("Cursor mode set to %d", new_mode);
+    game.Cursor.Mode = new_mode;
     set_default_cursor_look();
 }
 
@@ -360,65 +360,65 @@ bool is_current_cursor_look(CursorRole role)
     return game.MouseCursors[game.Cursor.Look].Role == role;
 }
 
-void Mouse_SetCursorMode(int newmode)
+void Mouse_SetCursorMode(int new_mode)
 {
-    set_cursor_mode(newmode);
+    set_cursor_mode(new_mode);
 }
 
-void enable_cursor_mode(int modd)
+void enable_cursor_mode(int mode)
 {
     Game &game = Game::Current();
     const GameDef &game_def = game.Def();
-    if (modd < 0 || modd >= game_def.MouseCursorCount)
+    if (mode < 0 || mode >= game_def.MouseCursorCount)
         return;
 
-    game.MouseCursors[modd].Flags &= ~MCF_DISABLED;
+    game.MouseCursors[mode].Flags &= ~MCF_DISABLED;
     // now search the interfaces for related buttons to re-enable
-    int uu, ww;
+    int gui_id, control_id;
 
-    for (uu = 0; uu < game_def.GuiCount; uu++)
+    for (gui_id = 0; gui_id < game_def.GuiCount; gui_id++)
     {
-        for (ww = 0; ww < game.Guis[uu].GetControlCount(); ww++)
+        for (control_id = 0; control_id < game.Guis[gui_id].GetControlCount(); control_id++)
         {
-            if (game.Guis[uu].GetControlType(ww) != kGUIButton)
+            if (game.Guis[gui_id].GetControlType(control_id) != kGUIButton)
                 continue;
-            GUIButton *gbpt = static_cast<GUIButton *>(game.Guis[uu].GetControl(ww));
-            if (gbpt->GetClickAction(kGUIClickLeft) != kGUIAction_SetMode)
+            GUIButton *btn = static_cast<GUIButton *>(game.Guis[gui_id].GetControl(control_id));
+            if (btn->GetClickAction(kGUIClickLeft) != kGUIAction_SetMode)
                 continue;
-            if (gbpt->GetClickData(kGUIClickLeft) != modd)
+            if (btn->GetClickData(kGUIClickLeft) != mode)
                 continue;
-            gbpt->SetEnabled(true);
+            btn->SetEnabled(true);
         }
     }
 }
 
-void disable_cursor_mode(int modd)
+void disable_cursor_mode(int mode)
 {
     Game &game = Game::Current();
     const GameDef &game_def = game.Def();
-    if (modd < 0 || modd >= game_def.MouseCursorCount)
+    if (mode < 0 || mode >= game_def.MouseCursorCount)
         return;
 
-    game.MouseCursors[modd].Flags |= MCF_DISABLED;
+    game.MouseCursors[mode].Flags |= MCF_DISABLED;
     // now search the interfaces for related buttons to kill
-    int uu, ww;
+    int gui_id, control_id;
 
-    for (uu = 0; uu < game_def.GuiCount; uu++)
+    for (gui_id = 0; gui_id < game_def.GuiCount; gui_id++)
     {
-        for (ww = 0; ww < game.Guis[uu].GetControlCount(); ww++)
+        for (control_id = 0; control_id < game.Guis[gui_id].GetControlCount(); control_id++)
         {
-            if (game.Guis[uu].GetControlType(ww) != kGUIButton)
+            if (game.Guis[gui_id].GetControlType(control_id) != kGUIButton)
                 continue;
-            GUIButton *gbpt = static_cast<GUIButton *>(game.Guis[uu].GetControl(ww));
-            if (gbpt->GetClickAction(kGUIClickLeft) != kGUIAction_SetMode)
+            GUIButton *btn = static_cast<GUIButton *>(game.Guis[gui_id].GetControl(control_id));
+            if (btn->GetClickAction(kGUIClickLeft) != kGUIAction_SetMode)
                 continue;
-            if (gbpt->GetClickData(kGUIClickLeft) != modd)
+            if (btn->GetClickData(kGUIClickLeft) != mode)
                 continue;
-            gbpt->SetEnabled(false);
+            btn->SetEnabled(false);
         }
     }
-    if (game.Cursor.Mode == modd)
-        find_next_enabled_cursor(modd);
+    if (game.Cursor.Mode == mode)
+        find_next_enabled_cursor(mode);
 }
 
 void Mouse_EnableCursorMode(int mode)
@@ -437,20 +437,20 @@ void Mouse_Refresh()
     update_script_mouse_coords();
 }
 
-void Mouse_SetPosition(int newx, int newy)
+void Mouse_SetPosition(int new_x, int new_y)
 {
     const Rect &viewport = Game::Current().Viewports.GetMainViewport();
 
-    if (newx < 0)
-        newx = 0;
-    if (newy < 0)
-        newy = 0;
-    if (newx >= viewport.GetWidth())
-        newx = viewport.GetWidth() - 1;
-    if (newy >= viewport.GetHeight())
-        newy = viewport.GetHeight() - 1;
+    if (new_x < 0)
+        new_x = 0;
+    if (new_y < 0)
+        new_y = 0;
+    if (new_x >= viewport.GetWidth())
+        new_x = viewport.GetWidth() - 1;
+    if (new_y >= viewport.GetHeight())
+        new_y = viewport.GetHeight() - 1;
 
-    Mouse::SetPosition(Point(newx, newy));
+    Mouse::SetPosition(Point(new_x, new_y));
     Mouse_Refresh();
 }
 
@@ -581,16 +581,16 @@ void update_script_mouse_coords()
     }
 }
 
-void update_inv_cursor(int invnum)
+void update_inv_cursor(int item_id)
 {
     Game &game = Game::Current();
-    if ((game.Options[OPT_FIXEDINVCURSOR] == 0) && (invnum > 0))
+    if ((game.Options[OPT_FIXEDINVCURSOR] == 0) && (item_id > 0))
     {
-        int cursor_sprite = game.InventoryItems[invnum].CursorSprite;
+        int cursor_sprite = game.InventoryItems[item_id].CursorSprite;
 
         // Fall back to the inventory pic if no cursor pic is defined.
         if (cursor_sprite == 0)
-            cursor_sprite = game.InventoryItems[invnum].Sprite;
+            cursor_sprite = game.InventoryItems[item_id].Sprite;
 
         const int useinv_cursor = game.Def().GetModeUseInv();
         if (useinv_cursor < 0)
@@ -603,52 +603,52 @@ void update_inv_cursor(int invnum)
 
         Rect spr_rc = RectWH(Size(game.SpriteInfos[cursor_sprite].Width, game.SpriteInfos[cursor_sprite].Height));
         Point pt = AlignInRect(
-            spr_rc, Point(game.InventoryItems[invnum].CursorHotspotX, game.InventoryItems[invnum].CursorHotspotY),
-            game.InventoryItems[invnum].CursorHotspotAlignment);
+            spr_rc, Point(game.InventoryItems[item_id].CursorHotspotX, game.InventoryItems[item_id].CursorHotspotY),
+            game.InventoryItems[item_id].CursorHotspotAlignment);
         mcur.HotspotX = pt.X;
         mcur.HotspotY = pt.Y;
     }
 }
 
-void set_new_cursor_graphic(int spriteslot)
+void set_new_cursor_graphic(int sprite_slot)
 {
     Game &game = Game::Current();
-    if (spriteslot < 1)
+    if (sprite_slot < 1)
     {
         game.Cursor.GState.SetImage(
             std::unique_ptr<Bitmap>(BitmapHelper::CreateTransparentBitmap(1, 1, game.Def().GetColorDepth())));
     }
     else
     {
-        game.Cursor.GState.SetSpriteNum(spriteslot);
+        game.Cursor.GState.SetSpriteNum(sprite_slot);
     }
 }
 
-bool is_standard_cursor_enabled(int curs)
+bool is_standard_cursor_enabled(int cursor_id)
 {
     Game &game = Game::Current();
-    if ((game.MouseCursors[curs].Flags & MCF_DISABLED) == 0)
+    if ((game.MouseCursors[cursor_id].Flags & MCF_DISABLED) == 0)
     {
         // inventory cursor, and they have an active item
-        if (game.Def().HasCursorRole(curs, kCursorRole_UseInv))
+        if (game.Def().HasCursorRole(cursor_id, kCursorRole_UseInv))
         {
             if (game.PlayerChar->ActiveInventory > 0)
                 return true;
         }
         // standard cursor that's not disabled, go with it
-        else if (game.MouseCursors[curs].Flags & MCF_STANDARD)
+        else if (game.MouseCursors[cursor_id].Flags & MCF_STANDARD)
             return true;
     }
     return false;
 }
 
-int find_next_enabled_cursor(int startwith)
+int find_next_enabled_cursor(int start_at)
 {
     Game &game = Game::Current();
     const GameDef &game_def = game.Def();
-    if (startwith >= game_def.MouseCursorCount)
-        startwith = 0;
-    int testing = startwith;
+    if (start_at >= game_def.MouseCursorCount)
+        start_at = 0;
+    int testing = start_at;
     do
     {
         if (is_standard_cursor_enabled(testing))
@@ -656,21 +656,21 @@ int find_next_enabled_cursor(int startwith)
         testing++;
         if (testing >= game_def.MouseCursorCount)
             testing = 0;
-    } while (testing != startwith);
+    } while (testing != start_at);
 
-    if (testing != startwith)
+    if (testing != start_at)
         set_cursor_mode(testing);
 
     return testing;
 }
 
-int find_previous_enabled_cursor(int startwith)
+int find_previous_enabled_cursor(int start_at)
 {
     Game &game = Game::Current();
     const GameDef &game_def = game.Def();
-    if (startwith < 0)
-        startwith = game_def.MouseCursorCount - 1;
-    int testing = startwith;
+    if (start_at < 0)
+        start_at = game_def.MouseCursorCount - 1;
+    int testing = start_at;
     do
     {
         if (is_standard_cursor_enabled(testing))
@@ -678,9 +678,9 @@ int find_previous_enabled_cursor(int startwith)
         testing--;
         if (testing < 0)
             testing = game_def.MouseCursorCount - 1;
-    } while (testing != startwith);
+    } while (testing != start_at);
 
-    if (testing != startwith)
+    if (testing != start_at)
         set_cursor_mode(testing);
 
     return testing;

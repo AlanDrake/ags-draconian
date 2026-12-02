@@ -41,12 +41,12 @@ static String VoicePakName;
 static String VoiceAssetPath;
 
 
-int user_to_internal_skip_speech(SkipSpeechStyle userval)
+int user_to_internal_skip_speech(SkipSpeechStyle user_value)
 {
     // NOTE: After Gamepad and Touch controls were implemented,
     // we treat "Skip by key" as "by key or gamepad button"
     // and "Skip by mouse" as "by mouse or touch".
-    switch (userval)
+    switch (user_value)
     {
     case kSkipSpeechNone: return SKIP_NONE;
     case kSkipSpeechKeyMouseTime:
@@ -294,11 +294,11 @@ int Speech_GetStyle()
     return Game::Current().Options[OPT_SPEECHTYPE];
 }
 
-void Speech_SetStyle(int newstyle)
+void Speech_SetStyle(int new_style)
 {
-    if ((newstyle < 0) || (newstyle > 3))
+    if ((new_style < 0) || (new_style > 3))
         quit("!SetSpeechStyle: must use a SPEECH_* constant as parameter");
-    Game::Current().Options[OPT_SPEECHTYPE] = newstyle;
+    Game::Current().Options[OPT_SPEECHTYPE] = new_style;
 }
 
 SkipSpeechStyle Speech_GetSkipStyle()
@@ -348,12 +348,12 @@ void Speech_SetUseGlobalSpeechAnimationDelay(int delay)
     Game::Current().Options[OPT_GLOBALTALKANIMSPD] = delay;
 }
 
-void Speech_SetVoiceMode(int newmod)
+void Speech_SetVoiceMode(int new_mode)
 {
-    if ((newmod < kSpeech_First) || (newmod > kSpeech_Last))
-        quitprintf("!SetVoiceMode: invalid mode number %d", newmod);
+    if ((new_mode < kSpeech_First) || (new_mode > kSpeech_Last))
+        quitprintf("!SetVoiceMode: invalid mode number %d", new_mode);
     if (EngineServices::Current().Config.Access.SpeechMode == kSpeech_None)
-        Game::Current().Play.SpeechVoiceMode = (SpeechMode)newmod;
+        Game::Current().Play.SpeechVoiceMode = (SpeechMode)new_mode;
 }
 
 int Speech_GetVoiceMode()
@@ -409,12 +409,12 @@ static AssetPath find_voice_clip(const String &voice_name)
     // TODO: perhaps a better algorithm, allow any extension / sound format?
     // e.g. make a hashmap matching a voice name to a asset name
     std::array<const char *, 4> exts = {{"mp3", "ogg", "wav", "flac"}};
-    AssetPath apath = get_voice_over_assetpath(voice_name);
+    AssetPath asset_path = get_voice_over_assetpath(voice_name);
     bool found = false;
     for (auto *ext : exts)
     {
-        apath.Name.Format("%s.%s", voice_name.GetCStr(), ext);
-        found = services.Assets->DoesAssetExist(apath);
+        asset_path.Name.Format("%s.%s", voice_name.GetCStr(), ext);
+        found = services.Assets->DoesAssetExist(asset_path);
         if (found)
             break;
     }
@@ -425,7 +425,7 @@ static AssetPath find_voice_clip(const String &voice_name)
         return AssetPath();
     }
 
-    return apath;
+    return asset_path;
 }
 
 // Play voice-over clip on the speech channel, first stopping whatever plays there;
@@ -435,14 +435,14 @@ static bool play_voice_clip_on_channel(const String &voice_name)
 {
     stop_and_destroy_channel(SCHAN_SPEECH);
 
-    AssetPath apath = find_voice_clip(voice_name);
-    if (!apath)
+    AssetPath asset_path = find_voice_clip(voice_name);
+    if (!asset_path)
         return false;
 
-    std::unique_ptr<SoundClip> voice_clip(load_sound_clip(apath, "", false));
+    std::unique_ptr<SoundClip> voice_clip(load_sound_clip(asset_path, "", false));
     if (voice_clip != nullptr)
     {
-        voice_clip->fileName = apath.Name;
+        voice_clip->fileName = asset_path.Name;
         voice_clip->bundlingType = kAudioBundle_SpeechVox;
         voice_clip->set_volume255(Game::Current().Play.SpeechVolume);
         if (!voice_clip->play())
@@ -543,22 +543,23 @@ bool play_voice_nonblocking(int char_id, int cue_id, bool as_speech)
     return play_voice_clip_impl(voice_file, as_speech, false);
 }
 
-const ScriptAudioChannel *play_voice_clip_as_type(int char_id, int cue_id, int type, int chan, int priority, int repeat)
+const ScriptAudioChannel *play_voice_clip_as_type(int char_id, int cue_id, int type, int channel_id, int priority,
+                                                  int repeat)
 {
     // don't play voice if we're skipping a cutscene (fast-forward) or the voice-over is not available
     if (!Game::Current().Play.ShouldPlayVoiceSpeechNonBlocking())
         return nullptr;
 
     String voice_file = get_cue_filename(char_id, cue_id);
-    AssetPath apath = find_voice_clip(voice_file);
-    if (!apath)
+    AssetPath asset_path = find_voice_clip(voice_file);
+    if (!asset_path)
         return nullptr;
 
     AudioClipDef sc_clip; // pass temp dummy clip (the playback reads only the definition)
-    sc_clip.FileName = apath.Name;
-    sc_clip.FileType = AudioClipDef::GetAudioFileTypeFromExt(Path::GetFileExtension(apath.Name).GetCStr());
+    sc_clip.FileName = asset_path.Name;
+    sc_clip.FileType = AudioClipDef::GetAudioFileTypeFromExt(Path::GetFileExtension(asset_path.Name).GetCStr());
     sc_clip.BundlingType = kAudioBundle_SpeechVox;
-    return play_audio_clip(AudioPlayback(&sc_clip, type), chan, priority, repeat, 0, false);
+    return play_audio_clip(AudioPlayback(&sc_clip, type), channel_id, priority, repeat, 0, false);
 }
 
 void stop_voice_speech()

@@ -798,7 +798,7 @@ bool D3D11GraphicsDriver::SupportsGammaControl()
     return caps.NumGammaControlPoints > 0;
 }
 
-void D3D11GraphicsDriver::SetGamma(int newGamma)
+void D3D11GraphicsDriver::SetGamma(int new_gamma)
 {
     if (!_swapChain)
         return;
@@ -816,7 +816,7 @@ void D3D11GraphicsDriver::SetGamma(int newGamma)
     const UINT points = std::min<UINT>(caps.NumGammaControlPoints, 1025u);
     for (UINT i = 0; i < points; ++i)
     {
-        const float v = std::min(1.f, caps.ControlPointPositions[i] * newGamma / 100.f);
+        const float v = std::min(1.f, caps.ControlPointPositions[i] * new_gamma / 100.f);
         gamma.GammaCurve[i] = {v, v, v};
     }
     output->SetGammaControl(&gamma);
@@ -1432,27 +1432,27 @@ D3D11GraphicsDriver::~D3D11GraphicsDriver()
     D3D11GraphicsDriver::UnInit();
 }
 
-void D3D11GraphicsDriver::ClearRectangle(int x1, int y1, int x2, int y2, RGB *colorToUse)
+void D3D11GraphicsDriver::ClearRectangle(int x1, int y1, int x2, int y2, RGB *color_to_use)
 {
     // NOTE: this function is practically useless at the moment, because D3D redraws whole game frame each time
     if (!_device)
         return;
     Rect r(x1, y1, x2, y2);
     r = _scaling.ScaleRange(r);
-    ClearScreenRect(r, colorToUse);
+    ClearScreenRect(r, color_to_use);
 }
 
-void D3D11GraphicsDriver::ClearScreenRect(const Rect &r, RGB *colorToUse)
+void D3D11GraphicsDriver::ClearScreenRect(const Rect &r, RGB *color_to_use)
 {
     if (!_context || !_backbufferView)
         return;
 
     float color[4] = {0.f, 0.f, 0.f, 0.f};
-    if (colorToUse != nullptr)
+    if (color_to_use != nullptr)
     {
-        color[0] = colorToUse->r / 255.f;
-        color[1] = colorToUse->g / 255.f;
-        color[2] = colorToUse->b / 255.f;
+        color[0] = color_to_use->r / 255.f;
+        color[1] = color_to_use->g / 255.f;
+        color[2] = color_to_use->b / 255.f;
         color[3] = 1.f;
     }
 
@@ -1637,10 +1637,10 @@ void D3D11GraphicsDriver::Render(IDriverDependantBitmap *target)
     _currentBackbuffer = nullptr; // "backbuffer" is a local object
 }
 
-void D3D11GraphicsDriver::RenderSprite(const D3D11DrawListEntry *drawListEntry, const glm::mat4 &matGlobal,
+void D3D11GraphicsDriver::RenderSprite(const D3D11DrawListEntry *entry, const glm::mat4 &batch_matrix,
                                        const SpriteColorTransform &color, const Size &rend_sz)
 {
-    RenderTexture(drawListEntry->ddb, drawListEntry->x, drawListEntry->y, matGlobal, color, rend_sz);
+    RenderTexture(entry->ddb, entry->x, entry->y, batch_matrix, color, rend_sz);
 }
 
 void D3D11GraphicsDriver::UploadPSConstants(const float *data, size_t byte_size)
@@ -1688,20 +1688,20 @@ ID3D11BlendState *D3D11GraphicsDriver::GetBlendState(const D3D11BlendDesc &desc)
     return res.first->second.get();
 }
 
-void D3D11GraphicsDriver::RenderTexture(D3D11Bitmap *bmpToDraw, int draw_x, int draw_y, const glm::mat4 &matGlobal,
+void D3D11GraphicsDriver::RenderTexture(D3D11Bitmap *bitmap, int draw_x, int draw_y, const glm::mat4 &batch_matrix,
                                         const SpriteColorTransform &color, const Size &rend_sz)
 {
-    const int alpha = (color.Alpha * bmpToDraw->GetAlpha()) / 255;
-    const int invalpha = 255 - alpha;
+    const int alpha = (color.Alpha * bitmap->GetAlpha()) / 255;
+    const int inv_alpha = 255 - alpha;
     int tint_r, tint_g, tint_b, tint_sat, light_lev;
-    bmpToDraw->GetTint(tint_r, tint_g, tint_b, tint_sat);
-    light_lev = bmpToDraw->GetLightLevel();
+    bitmap->GetTint(tint_r, tint_g, tint_b, tint_sat);
+    light_lev = bitmap->GetLightLevel();
     const bool do_tint = tint_sat > 0 && _tintShader && _tintShader->IsValid();
-    const auto blend_mode = bmpToDraw->GetBlendMode();
+    const auto blend_mode = bitmap->GetBlendMode();
     // Blend modes that have to read the destination are computed by the standard
     // pixel shader. Custom shaders and the tint shader cannot do this, so they keep
     // using the (approximate) fixed blend states below.
-    const int shader_blend_id = (!bmpToDraw->GetShader() && !do_tint && _curRTV) ? ShaderBlendModeID(blend_mode) : 0;
+    const int shader_blend_id = (!bitmap->GetShader() && !do_tint && _curRTV) ? ShaderBlendModeID(blend_mode) : 0;
     const bool shader_blend = shader_blend_id > 0;
 
     //-------------------------------------------------------------------------
@@ -1714,7 +1714,7 @@ void D3D11GraphicsDriver::RenderTexture(D3D11Bitmap *bmpToDraw, int draw_x, int 
     bool alpha_test = true;
 
     // Treat special render modes
-    switch (bmpToDraw->GetRenderHint())
+    switch (bitmap->GetRenderHint())
     {
     case kTxHint_PremulAlpha:
         blend_factor[0] = blend_factor[1] = blend_factor[2] = alpha / 255.f;
@@ -1799,22 +1799,22 @@ void D3D11GraphicsDriver::RenderTexture(D3D11Bitmap *bmpToDraw, int draw_x, int 
     bool use_aux_textures = false;
     ID3D11ShaderResourceView *aux_srv[D3D11Shader::SamplersCap - 1] = {};
 
-    if (bmpToDraw->GetShader())
+    if (bitmap->GetShader())
     {
         // Use custom shader
-        D3D11ShaderInstance *shaderinst = (D3D11ShaderInstance *)bmpToDraw->GetShader();
-        const D3D11Shader::ProgramData *program = &shaderinst->GetShaderData();
+        D3D11ShaderInstance *shader_inst = (D3D11ShaderInstance *)bitmap->GetShader();
+        const D3D11Shader::ProgramData *program = &shader_inst->GetShaderData();
         ps = program->ShaderPtr.get();
 
         // FIXME: figure out a better approach to getting writeable internal array's pointer?
-        float *data = shaderinst->GetConstantData();
+        float *data = shader_inst->GetConstantData();
         data[program->Time.Off] = _globalShaderConst.Time;
         data[program->GameFrame.Off] = static_cast<float>(_globalShaderConst.GameFrame);
-        data[program->TextureDim[0].Off + 0] = static_cast<float>(bmpToDraw->GetWidth());
-        data[program->TextureDim[0].Off + 1] = static_cast<float>(bmpToDraw->GetHeight());
+        data[program->TextureDim[0].Off + 0] = static_cast<float>(bitmap->GetWidth());
+        data[program->TextureDim[0].Off + 1] = static_cast<float>(bitmap->GetHeight());
         data[program->Alpha.Off] = alpha / 255.0f;
 
-        const auto &samplers = shaderinst->GetShaderSamplers();
+        const auto &samplers = shader_inst->GetShaderSamplers();
         for (uint32_t i = 1u; i < samplers.size(); ++i)
         {
             aux_srv[i - 1] = samplers[i].SRV;
@@ -1825,7 +1825,7 @@ void D3D11GraphicsDriver::RenderTexture(D3D11Bitmap *bmpToDraw, int draw_x, int 
 
         // NOTE: the custom data should already be inside ConstantData buffer
         ps_data = data;
-        ps_data_size = shaderinst->GetConstantDataSize() * sizeof(float);
+        ps_data_size = shader_inst->GetConstantDataSize() * sizeof(float);
     }
     else if (do_tint)
     {
@@ -1844,27 +1844,27 @@ void D3D11GraphicsDriver::RenderTexture(D3D11Bitmap *bmpToDraw, int draw_x, int 
     {
         // Alpha transparency OR light effect: emulates fixed function texture stages
         ps = _psStandard.get();
-        float useTintRed = 255.f, useTintGreen = 255.f, useTintBlue = 255.f;
+        float factor_r = 255.f, factor_g = 255.f, factor_b = 255.f;
         float color_op = 0.f; // modulate
 
         if ((light_lev >= -255) && (light_lev < 0))
         {
-            useTintRed = 255 + light_lev;
-            useTintGreen = useTintRed;
-            useTintBlue = useTintRed;
+            factor_r = 255 + light_lev;
+            factor_g = factor_r;
+            factor_b = factor_r;
         }
         else if (light_lev > 0)
         {
             // ideally we would use a multi-stage operation here
             // because we need to do TEXTURE + (TEXTURE x LIGHT)
             color_op = 1.f; // add
-            useTintRed = light_lev;
-            useTintGreen = useTintRed;
-            useTintBlue = useTintRed;
+            factor_r = light_lev;
+            factor_g = factor_r;
+            factor_b = factor_r;
         }
-        ps_consts[0] = useTintRed / 255.f;
-        ps_consts[1] = useTintGreen / 255.f;
-        ps_consts[2] = useTintBlue / 255.f;
+        ps_consts[0] = factor_r / 255.f;
+        ps_consts[1] = factor_g / 255.f;
+        ps_consts[2] = factor_b / 255.f;
         ps_consts[3] = alpha / 255.f;
 
         if (shader_blend)
@@ -1874,7 +1874,7 @@ void D3D11GraphicsDriver::RenderTexture(D3D11Bitmap *bmpToDraw, int draw_x, int 
             ps_consts[7] = (float)shader_blend_id;
             ps_consts[8] = alpha / 255.f;
             ps_consts[9] = _rtHasAlpha ? 1.f : 0.f;
-            ps_consts[10] = (bmpToDraw->GetRenderHint() == kTxHint_PremulAlpha) ? 1.f : 0.f;
+            ps_consts[10] = (bitmap->GetRenderHint() == kTxHint_PremulAlpha) ? 1.f : 0.f;
         }
         else
         {
@@ -1889,7 +1889,7 @@ void D3D11GraphicsDriver::RenderTexture(D3D11Bitmap *bmpToDraw, int draw_x, int 
                 // fade to white
                 // FIXME burn is imperfect due to blend mode, darker than normal even when transparent
                 color_op = 2.f; // add smooth
-                ps_consts[0] = ps_consts[1] = ps_consts[2] = ps_consts[3] = invalpha / 255.f;
+                ps_consts[0] = ps_consts[1] = ps_consts[2] = ps_consts[3] = inv_alpha / 255.f;
                 break;
             case kBlend_Lighten:
             case kBlend_Screen:
@@ -1920,7 +1920,7 @@ void D3D11GraphicsDriver::RenderTexture(D3D11Bitmap *bmpToDraw, int draw_x, int 
     // Sampler
     //-------------------------------------------------------------------------
     const bool use_linear =
-        (_smoothScaling) && bmpToDraw->GetUseResampler() && bmpToDraw->GetSizeToRender() != bmpToDraw->GetSize();
+        (_smoothScaling) && bitmap->GetUseResampler() && bitmap->GetSizeToRender() != bitmap->GetSize();
     ID3D11SamplerState *sampler =
         (use_linear || _currentBackbuffer->LinearFilter) ? _samplerLinear.get() : _samplerPoint.get();
     _context->PSSetSamplers(0, 1, &sampler);
@@ -1928,44 +1928,44 @@ void D3D11GraphicsDriver::RenderTexture(D3D11Bitmap *bmpToDraw, int draw_x, int 
     //-------------------------------------------------------------------------
     // Geometry: draw each texture tile as a quad
     //-------------------------------------------------------------------------
-    const auto *txdata = bmpToDraw->GetTexture();
+    const auto *txdata = bitmap->GetTexture();
 
     // The whole sprite's quad, placed by its origin
     float quad_x, quad_y, width, height;
-    bmpToDraw->GetQuad(draw_x, draw_y, quad_x, quad_y, width, height);
-    float xProportion = width / (float)bmpToDraw->GetWidth();
-    float yProportion = height / (float)bmpToDraw->GetHeight();
+    bitmap->GetQuad(draw_x, draw_y, quad_x, quad_y, width, height);
+    float x_ratio = width / (float)bitmap->GetWidth();
+    float y_ratio = height / (float)bitmap->GetHeight();
 
     for (size_t ti = 0; ti < txdata->_tiles.size(); ++ti)
     {
-        width = txdata->_tiles[ti].width * xProportion;
-        height = txdata->_tiles[ti].height * yProportion;
-        float xOffs, yOffs;
-        if ((bmpToDraw->GetFlip() & kFlip_Horizontal) != 0)
-            xOffs = (bmpToDraw->GetWidth() - (txdata->_tiles[ti].x + txdata->_tiles[ti].width)) * xProportion;
+        width = txdata->_tiles[ti].width * x_ratio;
+        height = txdata->_tiles[ti].height * y_ratio;
+        float x_offset, y_offset;
+        if ((bitmap->GetFlip() & kFlip_Horizontal) != 0)
+            x_offset = (bitmap->GetWidth() - (txdata->_tiles[ti].x + txdata->_tiles[ti].width)) * x_ratio;
         else
-            xOffs = txdata->_tiles[ti].x * xProportion;
-        if ((bmpToDraw->GetFlip() & kFlip_Vertical) != 0)
-            yOffs = (bmpToDraw->GetHeight() - (txdata->_tiles[ti].y + txdata->_tiles[ti].height)) * yProportion;
+            x_offset = txdata->_tiles[ti].x * x_ratio;
+        if ((bitmap->GetFlip() & kFlip_Vertical) != 0)
+            y_offset = (bitmap->GetHeight() - (txdata->_tiles[ti].y + txdata->_tiles[ti].height)) * y_ratio;
         else
-            yOffs = txdata->_tiles[ti].y * yProportion;
-        float this_x = quad_x + xOffs;
-        float this_y = quad_y + yOffs;
+            y_offset = txdata->_tiles[ti].y * y_ratio;
+        float this_x = quad_x + x_offset;
+        float this_y = quad_y + y_offset;
 
         //Setup translation and scaling matrices
-        float widthToScale = width;
-        float heightToScale = height;
-        if ((bmpToDraw->GetFlip() & kFlip_Horizontal) != 0)
+        float scale_width = width;
+        float scale_height = height;
+        if ((bitmap->GetFlip() & kFlip_Horizontal) != 0)
         {
             // The usual transform changes 0..1 into 0..width
             // So first negate it (which changes 0..w into -w..0)
-            widthToScale = -widthToScale;
+            scale_width = -scale_width;
             // and now shift it over to make it 0..w again
             this_x += width;
         }
-        if ((bmpToDraw->GetFlip() & kFlip_Vertical) != 0)
+        if ((bitmap->GetFlip() & kFlip_Vertical) != 0)
         {
-            heightToScale = -heightToScale;
+            scale_height = -scale_height;
             this_y += height;
         }
         // Center inside a rendering rect
@@ -1974,16 +1974,16 @@ void D3D11GraphicsDriver::RenderTexture(D3D11Bitmap *bmpToDraw, int draw_x, int 
         this_y = (rend_sz.Height / 2.0f) - this_y; // inverse axis
 
         // Setup rotation and pivot
-        float rotZ = bmpToDraw->GetRotation();
-        const Pointf &pivot = bmpToDraw->GetPivot();
-        float pivotX = -(widthToScale * pivot.X), pivotY = (heightToScale * pivot.Y);
+        float rotation = bitmap->GetRotation();
+        const Pointf &pivot = bitmap->GetPivot();
+        float pivot_x = -(scale_width * pivot.X), pivot_y = (scale_height * pivot.Y);
 
         // Self sprite transform (first scale, then rotate and then translate, reversed);
         // NOTE: no half-pixel offset here, unlike in Direct3D 9
         glm::mat4 transform =
-            glmex::make_transform2d(this_x, this_y, widthToScale, heightToScale, rotZ, pivotX, pivotY);
+            glmex::make_transform2d(this_x, this_y, scale_width, scale_height, rotation, pivot_x, pivot_y);
         // Global batch transform
-        transform = matGlobal * transform;
+        transform = batch_matrix * transform;
 
         const glm::mat4 wvp = _curProjection * transform;
         UploadVSConstants(wvp);
@@ -2108,21 +2108,21 @@ void D3D11GraphicsDriver::Present()
     // NOTE: DXGI_STATUS_OCCLUDED (window is hidden / fullscreen lost) is not an error
 }
 
-void D3D11GraphicsDriver::RenderAndPresent(bool clearDrawListAfterwards)
+void D3D11GraphicsDriver::RenderAndPresent(bool clear_draw_lists)
 {
-    RenderImpl(clearDrawListAfterwards);
+    RenderImpl(clear_draw_lists);
     Present();
 }
 
-void D3D11GraphicsDriver::RenderImpl(bool clearDrawListAfterwards)
+void D3D11GraphicsDriver::RenderImpl(bool clear_draw_lists)
 {
     if (_renderAtScreenRes)
     {
-        RenderToSurface(&_screenBackbuffer, clearDrawListAfterwards);
+        RenderToSurface(&_screenBackbuffer, clear_draw_lists);
     }
     else
     {
-        RenderToSurface(&_nativeBackbuffer, clearDrawListAfterwards);
+        RenderToSurface(&_nativeBackbuffer, clear_draw_lists);
     }
 
     if (!_renderAtScreenRes)
@@ -2136,7 +2136,7 @@ void D3D11GraphicsDriver::RenderImpl(bool clearDrawListAfterwards)
     }
 }
 
-void D3D11GraphicsDriver::RenderToSurface(BackbufferState *state, bool clearDrawListAfterwards)
+void D3D11GraphicsDriver::RenderToSurface(BackbufferState *state, bool clear_draw_lists)
 {
     SetBackbufferState(state, true);
 
@@ -2144,7 +2144,7 @@ void D3D11GraphicsDriver::RenderToSurface(BackbufferState *state, bool clearDraw
     RenderSpriteBatches();
     PostRenderCleanup();
 
-    if (clearDrawListAfterwards)
+    if (clear_draw_lists)
     {
         BackupDrawLists();
         ClearDrawLists();
@@ -2265,15 +2265,15 @@ void D3D11GraphicsDriver::SetRenderTarget(const D3D11SpriteBatch *batch, Size &r
     }
 }
 
-void D3D11GraphicsDriver::SetupPostFx(D3D11Bitmap *surface, const BackbufferState &bufferstate)
+void D3D11GraphicsDriver::SetupPostFx(D3D11Bitmap *surface, const BackbufferState &buffer_state)
 {
     D3D11ShaderInstance *shader = static_cast<D3D11ShaderInstance *>(surface->GetShader());
     if (!shader)
         return;
 
     shader->SetShaderConstantF2(shader->GetShaderData().OutputDim.Index,
-                                bufferstate.Scaling.X.ScaleDistance(surface->GetWidthToRender()),
-                                bufferstate.Scaling.Y.ScaleDistance(surface->GetHeightToRender()));
+                                buffer_state.Scaling.X.ScaleDistance(surface->GetWidthToRender()),
+                                buffer_state.Scaling.Y.ScaleDistance(surface->GetHeightToRender()));
 }
 
 void D3D11GraphicsDriver::RenderSpriteBatches()
@@ -2395,8 +2395,8 @@ size_t D3D11GraphicsDriver::RenderSpriteBatch(const D3D11SpriteBatch &batch, siz
             int sx, sy;
             if (auto *ddb = DoSpriteEvtCallback(e.x, reinterpret_cast<intptr_t>(_device.get()), sx, sy))
             {
-                auto stageEntry = D3D11DrawListEntry((D3D11Bitmap *)ddb, batch.ID, sx, sy);
-                RenderSprite(&stageEntry, batch.Matrix, batch.Color, rend_sz);
+                auto stage_entry = D3D11DrawListEntry((D3D11Bitmap *)ddb, batch.ID, sx, sy);
+                RenderSprite(&stage_entry, batch.Matrix, batch.Color, rend_sz);
             }
             break;
         default: RenderSprite(&e, batch.Matrix, batch.Color, rend_sz); break;
@@ -2413,14 +2413,14 @@ void D3D11GraphicsDriver::InitSpriteBatch(size_t index, const SpriteBatchDesc &d
         desc.RenderTarget ? Size(desc.RenderTarget->GetWidth(), desc.RenderTarget->GetHeight()) : _srcRect.GetSize();
 
     // Create transformation matrix for this batch
-    const float pivotx = -rt_size.Width * 0.5f + desc.SizeRef.Width * desc.Transform.Pivot.X;
-    const float pivoty = -rt_size.Height * 0.5f + desc.SizeRef.Height * desc.Transform.Pivot.Y;
+    const float pivot_x = -rt_size.Width * 0.5f + desc.SizeRef.Width * desc.Transform.Pivot.X;
+    const float pivot_y = -rt_size.Height * 0.5f + desc.SizeRef.Height * desc.Transform.Pivot.Y;
 
     // Inverse transformation, because it should affect the textures drawn within this batch,
     // and these should be transitioned opposite to the scene's transition.
-    const glm::mat4 msrt = glmex::make_inv_transform2d((float)desc.Transform.X, (float)-desc.Transform.Y,
-                                                       desc.Transform.ScaleX, desc.Transform.ScaleY,
-                                                       Math::DegreesToRadians(desc.Transform.Rotate), pivotx, -pivoty);
+    const glm::mat4 msrt = glmex::make_inv_transform2d(
+        (float)desc.Transform.X, (float)-desc.Transform.Y, desc.Transform.ScaleX, desc.Transform.ScaleY,
+        Math::DegreesToRadians(desc.Transform.Rotate), pivot_x, -pivot_y);
     // Translate scaled node into Top-Left screen coordinates
     const float scaled_offx = rt_size.Width * ((1.f - desc.Transform.ScaleX) * 0.5f);
     const float scaled_offy = rt_size.Height * ((1.f - desc.Transform.ScaleY) * 0.5f);
@@ -2446,9 +2446,9 @@ void D3D11GraphicsDriver::InitSpriteBatch(size_t index, const SpriteBatchDesc &d
     // Also create separate viewport transformation matrix:
     // it will use a slightly different set of transforms,
     // because the viewport's coordinates origin is different from sprites.
-    glm::mat4 mat_viewport =
-        glmex::make_transform2d((float)desc.Transform.X, (float)desc.Transform.Y, desc.Transform.ScaleX,
-                                desc.Transform.ScaleY, Math::DegreesToRadians(desc.Transform.Rotate), pivotx, -pivoty);
+    glm::mat4 mat_viewport = glmex::make_transform2d((float)desc.Transform.X, (float)desc.Transform.Y,
+                                                     desc.Transform.ScaleX, desc.Transform.ScaleY,
+                                                     Math::DegreesToRadians(desc.Transform.Rotate), pivot_x, -pivot_y);
     glm::mat4 vp_flip_off =
         glmex::translate(rt_size.Width * ((1.f - flip_sx) * 0.5f), rt_size.Height * ((1.f - flip_sy) * 0.5f));
     mat_viewport = mflip * mat_viewport;
@@ -2591,12 +2591,12 @@ void D3D11GraphicsDriver::UpdateTextureRegion(D3D11TextureTile *tile, const Bitm
     }
 
     bool using_linear_filtering = (_filter && _filter->NeedToColorEdgeLines()) || (_smoothScaling && !opaque);
-    uint8_t *memPtr = static_cast<uint8_t *>(mapped.pData);
+    uint8_t *mem_ptr = static_cast<uint8_t *>(mapped.pData);
 
     if (opaque)
-        BitmapToVideoMemOpaque(bitmap, tile, memPtr, mapped.RowPitch);
+        BitmapToVideoMemOpaque(bitmap, tile, mem_ptr, mapped.RowPitch);
     else
-        BitmapToVideoMem(bitmap, tile, memPtr, mapped.RowPitch, using_linear_filtering);
+        BitmapToVideoMem(bitmap, tile, mem_ptr, mapped.RowPitch, using_linear_filtering);
 
     _context->Unmap(tile->texture.get(), 0);
 }
@@ -2714,47 +2714,47 @@ Texture *D3D11GraphicsDriver::CreateTexture(int width, int height, int color_dep
     const bool opaque = (txflags & kTxFlags_Opaque) != 0;
     const int max_size = static_cast<int>(_maxTextureSize);
 
-    int tilesAcross = 1, tilesDown = 1;
+    int tiles_across = 1, tiles_down = 1;
     if (!as_render_target)
     {
         // Calculate how many textures will be necessary to store this image
-        tilesAcross = std::max(1, (width + max_size - 1) / max_size);
-        tilesDown = std::max(1, (height + max_size - 1) / max_size);
+        tiles_across = std::max(1, (width + max_size - 1) / max_size);
+        tiles_down = std::max(1, (height + max_size - 1) / max_size);
     }
 
-    const int tileWidth = width / tilesAcross;
-    const int lastTileExtraWidth = width % tilesAcross;
-    const int tileHeight = height / tilesDown;
-    const int lastTileExtraHeight = height % tilesDown;
+    const int tile_width = width / tiles_across;
+    const int last_tile_extra_width = width % tiles_across;
+    const int tile_height = height / tiles_down;
+    const int last_tile_extra_height = height % tiles_down;
 
     auto *txdata = new D3D11Texture(GraphicResolution(width, height, color_depth), as_render_target);
-    std::vector<D3D11TextureTile> tiles(tilesAcross * tilesDown);
+    std::vector<D3D11TextureTile> tiles(tiles_across * tiles_down);
 
     // NOTE: pay attention that the texture format does not depend on the source
     // bitmap's color depth: everything is kept in 32-bit
     const DXGI_FORMAT texture_fmt = TextureFormat(opaque);
 
-    for (int x = 0; x < tilesAcross; x++)
+    for (int x = 0; x < tiles_across; x++)
     {
-        for (int y = 0; y < tilesDown; y++)
+        for (int y = 0; y < tiles_down; y++)
         {
-            D3D11TextureTile *thisTile = &tiles[y * tilesAcross + x];
-            thisTile->x = x * tileWidth;
-            thisTile->y = y * tileHeight;
-            thisTile->width = tileWidth;
-            thisTile->height = tileHeight;
-            if (x == tilesAcross - 1)
-                thisTile->width += lastTileExtraWidth;
-            if (y == tilesDown - 1)
-                thisTile->height += lastTileExtraHeight;
+            D3D11TextureTile *tile = &tiles[y * tiles_across + x];
+            tile->x = x * tile_width;
+            tile->y = y * tile_height;
+            tile->width = tile_width;
+            tile->height = tile_height;
+            if (x == tiles_across - 1)
+                tile->width += last_tile_extra_width;
+            if (y == tiles_down - 1)
+                tile->height += last_tile_extra_height;
             // Direct3D 10+ has no restrictions on texture sizes, so allocate exactly what's needed;
             // this also means texture coordinates of every tile always span 0..1
-            thisTile->allocWidth = thisTile->width;
-            thisTile->allocHeight = thisTile->height;
+            tile->allocWidth = tile->width;
+            tile->allocHeight = tile->height;
 
             D3D11_TEXTURE2D_DESC td = {};
-            td.Width = thisTile->width;
-            td.Height = thisTile->height;
+            td.Width = tile->width;
+            td.Height = tile->height;
             td.MipLevels = 1;
             td.ArraySize = 1;
             td.Format = texture_fmt;
@@ -2772,7 +2772,7 @@ Texture *D3D11GraphicsDriver::CreateTexture(int width, int height, int color_dep
                 td.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
             }
 
-            HRESULT hr = _device->CreateTexture2D(&td, nullptr, thisTile->texture.Acquire());
+            HRESULT hr = _device->CreateTexture2D(&td, nullptr, tile->texture.Acquire());
             if (FAILED(hr))
             {
                 delete txdata;
@@ -2780,7 +2780,7 @@ Texture *D3D11GraphicsDriver::CreateTexture(int width, int height, int color_dep
                     String::FromFormat("ID3D11Device::CreateTexture2D(X=%d, Y=%d, FMT=%d) failed: error code 0x%08X",
                                        td.Width, td.Height, (int)texture_fmt, (unsigned)hr));
             }
-            hr = _device->CreateShaderResourceView(thisTile->texture.get(), nullptr, thisTile->srv.Acquire());
+            hr = _device->CreateShaderResourceView(tile->texture.get(), nullptr, tile->srv.Acquire());
             if (FAILED(hr))
             {
                 delete txdata;
@@ -2789,7 +2789,7 @@ Texture *D3D11GraphicsDriver::CreateTexture(int width, int height, int color_dep
             }
             if (as_render_target)
             {
-                hr = _device->CreateRenderTargetView(thisTile->texture.get(), nullptr, thisTile->rtv.Acquire());
+                hr = _device->CreateRenderTargetView(tile->texture.get(), nullptr, tile->rtv.Acquire());
                 if (FAILED(hr))
                 {
                     delete txdata;

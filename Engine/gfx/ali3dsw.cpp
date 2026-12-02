@@ -134,16 +134,16 @@ bool SDLRendererGraphicsDriver::SetDisplayMode(const DisplayMode &mode)
 
         _hasGamma = SDL_GetWindowGammaRamp(window, _defaultGammaRed, _defaultGammaGreen, _defaultGammaBlue) == 0;
 
-        Uint32 rendererFlags = SDL_RENDERER_ACCELERATED;
+        Uint32 renderer_flags = SDL_RENDERER_ACCELERATED;
         if (mode.Vsync)
         {
-            rendererFlags |= SDL_RENDERER_PRESENTVSYNC;
+            renderer_flags |= SDL_RENDERER_PRESENTVSYNC;
         }
         // Disable SDL_HINT_RENDER_BATCHING, causes issues with certain monitor setups
         // See SDL2 issue https://github.com/libsdl-org/SDL/issues/7838
         // (arguably we do not benefit from batching, because we only draw 1 final texture).
         SDL_SetHint(SDL_HINT_RENDER_BATCHING, "0");
-        _renderer = SDL_CreateRenderer(window, -1, rendererFlags);
+        _renderer = SDL_CreateRenderer(window, -1, renderer_flags);
 
         SDL_RendererInfo rinfo{};
         if (SDL_GetRendererInfo(_renderer, &rinfo) == 0)
@@ -155,7 +155,7 @@ bool SDLRendererGraphicsDriver::SetDisplayMode(const DisplayMode &mode)
                 Debug::Printf("\t- %s", SDL_GetPixelFormatName(rinfo.texture_formats[i]));
             }
             // NOTE: SDL_RendererInfo::flags only contains VSYNC if it was requested
-            if (rendererFlags & SDL_RENDERER_PRESENTVSYNC)
+            if (renderer_flags & SDL_RENDERER_PRESENTVSYNC)
             {
                 _capsVsync = (rinfo.flags & SDL_RENDERER_PRESENTVSYNC) != 0;
                 if (!_capsVsync)
@@ -280,7 +280,7 @@ bool SDLRendererGraphicsDriver::SetRenderFrame(const Rect &dst_rect)
     return !_dstRect.IsEmpty();
 }
 
-void SDLRendererGraphicsDriver::ClearRectangle(int /*x1*/, int /*y1*/, int /*x2*/, int /*y2*/, RGB * /*colorToUse*/)
+void SDLRendererGraphicsDriver::ClearRectangle(int /*x1*/, int /*y1*/, int /*x2*/, int /*y2*/, RGB * /*color_to_use*/)
 {
     // TODO: but maybe is not necessary, as we use SDL_Renderer with accelerated gfx here?
     // See SDL_RenderDrawRect
@@ -312,7 +312,7 @@ bool SDLRendererGraphicsDriver::SupportsGammaControl()
     return true;
 }
 
-void SDLRendererGraphicsDriver::SetGamma(int newGamma)
+void SDLRendererGraphicsDriver::SetGamma(int new_gamma)
 {
     /*
   if (!_hasGamma) { return; }
@@ -322,16 +322,16 @@ void SDLRendererGraphicsDriver::SetGamma(int newGamma)
   Uint16 gamma_blue[256];
 
   for (int i = 0; i < 256; i++) {
-    gamma_red[i] = std::min(((int)_defaultGammaRed[i] * newGamma) / 100, 0xffff);
-    gamma_green[i] = std::min(((int)_defaultGammaGreen[i] * newGamma) / 100, 0xffff);
-    gamma_blue[i] = std::min(((int)_defaultGammaBlue[i] * newGamma) / 100, 0xffff);
+    gamma_red[i] = std::min(((int)_defaultGammaRed[i] * new_gamma) / 100, 0xffff);
+    gamma_green[i] = std::min(((int)_defaultGammaGreen[i] * new_gamma) / 100, 0xffff);
+    gamma_blue[i] = std::min(((int)_defaultGammaBlue[i] * new_gamma) / 100, 0xffff);
   }
 
-  _gamma = newGamma;
+  _gamma = new_gamma;
 
   SDL_SetWindowGammaRamp(sys_get_window(), gamma_red, gamma_green, gamma_blue);
   */
-    _gamma = newGamma;
+    _gamma = new_gamma;
 }
 
 int SDLRendererGraphicsDriver::GetCompatibleBitmapFormat(int color_depth)
@@ -365,8 +365,8 @@ IDriverDependantBitmap *SDLRendererGraphicsDriver::CreateRenderTargetDDB(int wid
 
 void SDLRendererGraphicsDriver::UpdateDDBFromBitmap(IDriverDependantBitmap *ddb, const Bitmap *bitmap)
 {
-    ALSoftwareBitmap *alSwBmp = (ALSoftwareBitmap *)ddb;
-    alSwBmp->SetBitmap(const_cast<Bitmap *>(bitmap));
+    ALSoftwareBitmap *al_sw_bmp = (ALSoftwareBitmap *)ddb;
+    al_sw_bmp->SetBitmap(const_cast<Bitmap *>(bitmap));
 }
 
 void SDLRendererGraphicsDriver::DestroyDDB(IDriverDependantBitmap *bitmap)
@@ -666,8 +666,8 @@ size_t SDLRendererGraphicsDriver::RenderSpriteBatch(const ALSpriteBatch &batch, 
         ALSoftwareBitmap *bitmap = sprite.ddb;
         // A sprite entry provides us with the "top-left" image's position here,
         // disregarding sprite origin, because we expect an already transformed
-        int drawAtX = sprite.x + surf_offx;
-        int drawAtY = sprite.y + surf_offy;
+        int draw_at_x = sprite.x + surf_offx;
+        int draw_at_y = sprite.y + surf_offy;
 
         const int alpha = bitmap->GetAlpha();
         const bool is_opaque = bitmap->IsOpaque();
@@ -681,14 +681,14 @@ size_t SDLRendererGraphicsDriver::RenderSpriteBatch(const ALSpriteBatch &batch, 
         }
         else if (is_opaque && bitmap->GetBlendMode() == 0)
         {
-            surface->Blit(native_bmp, 0, 0, drawAtX, drawAtY, native_bmp->GetWidth(), native_bmp->GetHeight());
+            surface->Blit(native_bmp, 0, 0, draw_at_x, draw_at_y, native_bmp->GetWidth(), native_bmp->GetHeight());
             // TODO: we need to also support non-masked translucent blend, but...
             // Allegro 4 **does not have such function ready** :( (only masked blends, where it skips magenta pixels);
             // I am leaving this problem for the future, as coincidentally software mode does not need this atm.
         }
         else
         {
-            GfxUtil::DrawSpriteBlend(surface, Point(drawAtX, drawAtY), native_bmp, bitmap->GetBlendMode(), alpha);
+            GfxUtil::DrawSpriteBlend(surface, Point(draw_at_x, draw_at_y), native_bmp, bitmap->GetBlendMode(), alpha);
         }
     }
     return from;
@@ -784,13 +784,13 @@ Bitmap *SDLRendererGraphicsDriver::GetMemoryBackBuffer()
     return virtualScreen;
 }
 
-void SDLRendererGraphicsDriver::SetMemoryBackBuffer(Bitmap *backBuffer)
+void SDLRendererGraphicsDriver::SetMemoryBackBuffer(Bitmap *back_buffer)
 {
     // We need to also test internal AL BITMAP pointer, because we may receive it raw from plugin,
     // in which case the Bitmap object may be a different wrapper over our own virtual screen.
-    if (backBuffer && (backBuffer->GetAllegroBitmap() != _origVirtualScreen->GetAllegroBitmap()))
+    if (back_buffer && (back_buffer->GetAllegroBitmap() != _origVirtualScreen->GetAllegroBitmap()))
     {
-        virtualScreen = backBuffer;
+        virtualScreen = back_buffer;
     }
     else
     {
@@ -815,14 +815,14 @@ Bitmap *SDLRendererGraphicsDriver::GetStageBackBuffer(bool /*mark_dirty*/)
     return _stageVirtualScreen;
 }
 
-void SDLRendererGraphicsDriver::SetStageBackBuffer(Bitmap *backBuffer)
+void SDLRendererGraphicsDriver::SetStageBackBuffer(Bitmap *back_buffer)
 {
     Bitmap *cur_stage =
         (_rendSpriteBatch == UINT32_MAX) ? virtualScreen : _spriteBatches[_rendSpriteBatch].Surface.get();
     // We need to also test internal AL BITMAP pointer, because we may receive it raw from plugin,
     // in which case the Bitmap object may be a different wrapper over our own virtual screen.
-    if (backBuffer && (backBuffer->GetAllegroBitmap() != cur_stage->GetAllegroBitmap()))
-        _stageVirtualScreen = backBuffer;
+    if (back_buffer && (back_buffer->GetAllegroBitmap() != cur_stage->GetAllegroBitmap()))
+        _stageVirtualScreen = back_buffer;
     else
         _stageVirtualScreen = cur_stage;
 }

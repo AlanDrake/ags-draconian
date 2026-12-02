@@ -77,10 +77,10 @@ int AudioClip_GetDefaultRepeat(AudioClip *clip);
 int AudioClip_GetDefaultVolume(AudioClip *clip);
 
 // Script API: AudioClip::PlayOnChannel^3
-ScriptAudioChannel *AudioClip_PlayOnChannel(AudioClip *clip, int chan, int priority, int repeat);
+ScriptAudioChannel *AudioClip_PlayOnChannel(AudioClip *clip, int channel_id, int priority, int repeat);
 
 // Script API: AudioClip::PlayAsType^4
-ScriptAudioChannel *AudioClip_PlayAsType(AudioClip *clip, int type, int chan, int priority, int repeat);
+ScriptAudioChannel *AudioClip_PlayAsType(AudioClip *clip, int type, int channel_id, int priority, int repeat);
 
 // Script API: AudioClip::GetProperty^1
 int AudioClip_GetProperty(AudioClip *clip, const char *property);

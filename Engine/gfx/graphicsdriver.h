@@ -265,7 +265,7 @@ public:
     // Tells if driver supports gamma control
     virtual bool SupportsGammaControl() = 0;
     // Sets gamma level
-    virtual void SetGamma(int newGamma) = 0;
+    virtual void SetGamma(int new_gamma) = 0;
     // Sets values for global shader constants;
     // these will be applied to all shaders at the next render pass.
     virtual void SetGlobalShaderConstants(const GlobalShaderConstants &constants) = 0;
@@ -295,7 +295,7 @@ public:
                                                           int txflags = kTxFlags_RenderTarget) = 0;
     // Updates DBB using the given bitmap; if bitmap has a different resolution,
     // then creates a new texture data and attaches to DDB
-    virtual void UpdateDDBFromBitmap(IDriverDependantBitmap *bitmapToUpdate, const Bitmap *bitmap) = 0;
+    virtual void UpdateDDBFromBitmap(IDriverDependantBitmap *bitmap_to_update, const Bitmap *bitmap) = 0;
     // Destroy the DDB; note that this does not dispose the texture unless there's no more refs to it
     virtual void DestroyDDB(IDriverDependantBitmap *bitmap) = 0;
 
@@ -394,7 +394,7 @@ public:
     // Rendering and presenting
     //
     // Clears the screen rectangle. The coordinates are expected in the **native game resolution**.
-    virtual void ClearRectangle(int x1, int y1, int x2, int y2, RGB *colorToUse) = 0;
+    virtual void ClearRectangle(int x1, int y1, int x2, int y2, RGB *color_to_use) = 0;
     // Renders draw lists and presents to screen.
     virtual void Render() = 0;
     // Renders and presents with additional final offset and flip.
@@ -426,14 +426,14 @@ public:
     // Sets custom backbuffer bitmap to render to.
     // Passing NULL pointer will tell renderer to switch back to its original virtual screen.
     // Note that only software renderer supports this.
-    virtual void SetMemoryBackBuffer(Bitmap *backBuffer) = 0;
+    virtual void SetMemoryBackBuffer(Bitmap *back_buffer) = 0;
     // Returns memory backbuffer for the current rendering stage (or base virtual screen if called outside of render pass).
     // All renderers should support this.
     virtual Bitmap *GetStageBackBuffer(bool mark_dirty = false) = 0;
     // Sets custom backbuffer bitmap to render current render stage to.
     // Passing NULL pointer will tell renderer to switch back to its original stage buffer.
     // Note that only software renderer supports this.
-    virtual void SetStageBackBuffer(Bitmap *backBuffer) = 0;
+    virtual void SetStageBackBuffer(Bitmap *back_buffer) = 0;
     // Retrieves 3 transform matrixes for the current rendering stage: world (model), view and projection.
     // These matrixes will be filled in accordance to the renderer's compatible format;
     // returns false if renderer does not use matrixes (not a 3D renderer).

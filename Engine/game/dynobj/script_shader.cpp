@@ -55,21 +55,21 @@ ScriptShaderProgram::ScriptShaderProgram(const String &filename) : _filename(fil
 /*static*/ String ScriptShaderProgram::MakeName(const String &filepath)
 {
     const std::unordered_set<String> &registered_names = Game::Current().ShaderRegistry.RegisteredNames;
-    String namebase = Path::GetFilenameNoExt(filepath);
-    String usename = namebase;
-    if (registered_names.count(namebase) > 0)
+    String name_base = Path::GetFilenameNoExt(filepath);
+    String result = name_base;
+    if (registered_names.count(name_base) > 0)
     {
         for (uint32_t i = 0; i < UINT32_MAX; ++i)
         {
-            String tryname = String::FromFormat("%s#%u", namebase.GetCStr(), i);
-            if (registered_names.count(tryname) == 0)
+            String try_name = String::FromFormat("%s#%u", name_base.GetCStr(), i);
+            if (registered_names.count(try_name) == 0)
             {
-                usename = tryname;
+                result = try_name;
                 break;
             }
         }
     }
-    return usename;
+    return result;
 }
 
 /*static */ void ScriptShaderProgram::ResetFreeIndexes()
@@ -274,16 +274,16 @@ void ScriptShaderInstance::Unserialize(int index, Stream *in, size_t data_sz)
     _id = in->ReadInt32();
     _shaderHandle = in->ReadInt32();
     // Constant data
-    size_t constdata_sz = in->ReadInt32();
-    _constData.resize(constdata_sz);
+    size_t constant_count = in->ReadInt32();
+    _constData.resize(constant_count);
     for (auto &c : _constData)
     {
         c.Size = in->ReadInt32();
         in->Read(c.Val, sizeof(float) * 4);
     }
     // Textures
-    size_t textures_sz = in->ReadInt32();
-    _textures.resize(textures_sz);
+    size_t texture_count = in->ReadInt32();
+    _textures.resize(texture_count);
     for (auto &t : _textures)
     {
         t = in->ReadInt32();

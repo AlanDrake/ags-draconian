@@ -260,10 +260,10 @@ void D3DShaderInstance::SetShaderSampler(uint32_t sampler_index, std::shared_ptr
     _samplers[sampler_index] = std::dynamic_pointer_cast<D3DTexture>(tex);
 }
 
-D3DGfxModeList::D3DGfxModeList(const D3DPtr &direct3d, int display_index, D3DFORMAT d3dformat)
+D3DGfxModeList::D3DGfxModeList(const D3DPtr &direct3d, int display_index, D3DFORMAT d3d_format)
     : _direct3d(direct3d),
       _displayIndex(display_index),
-      _pixelFormat(d3dformat)
+      _pixelFormat(d3d_format)
 {
     _adapterIndex = SDL_Direct3D9GetAdapterIndex(display_index);
     _modeCount = _direct3d->GetAdapterModeCount(_adapterIndex, _pixelFormat);
@@ -470,14 +470,14 @@ bool D3DGraphicsDriver::IsModeSupported(const DisplayMode &mode)
         return true;
     }
 
-    D3DFORMAT pixelFormat = ColorDepthToD3DFormat(mode.ColorDepth, false /* opaque */);
+    D3DFORMAT pixel_format = ColorDepthToD3DFormat(mode.ColorDepth, false /* opaque */);
     D3DDISPLAYMODE d3d_mode;
 
     const UINT use_adapter = SDL_Direct3D9GetAdapterIndex(mode.DisplayIndex);
-    int mode_count = direct3d->GetAdapterModeCount(use_adapter, pixelFormat);
+    int mode_count = direct3d->GetAdapterModeCount(use_adapter, pixel_format);
     for (int i = 0; i < mode_count; i++)
     {
-        if (FAILED(direct3d->EnumAdapterModes(use_adapter, pixelFormat, i, &d3d_mode)))
+        if (FAILED(direct3d->EnumAdapterModes(use_adapter, pixel_format, i, &d3d_mode)))
         {
             SDL_SetError("IDirect3D9::EnumAdapterModes failed");
             return false;
@@ -506,12 +506,12 @@ bool D3DGraphicsDriver::SupportsGammaControl()
     return true;
 }
 
-void D3DGraphicsDriver::SetGamma(int newGamma)
+void D3DGraphicsDriver::SetGamma(int new_gamma)
 {
     /*
   for (int i = 0; i < 256; i++) 
   {
-    int newValue = ((int)defaultgammaramp.red[i] * newGamma) / 100;
+    int newValue = ((int)defaultgammaramp.red[i] * new_gamma) / 100;
     if (newValue >= 65535)
       newValue = 65535;
     currentgammaramp.red[i] = newValue;
@@ -521,7 +521,7 @@ void D3DGraphicsDriver::SetGamma(int newGamma)
 
   direct3ddevice->SetGammaRamp(0, D3DSGR_NO_CALIBRATION, &currentgammaramp);
   */
-    _gamma = newGamma;
+    _gamma = new_gamma;
 }
 
 void D3DGraphicsDriver::ResetDeviceIfNecessary()
@@ -703,37 +703,37 @@ void D3DGraphicsDriver::InitializeD3DState()
     material.Diffuse.b = 1.0f;
     direct3ddevice->SetMaterial(&material);
 
-    D3DLIGHT9 d3dLight;
-    ZeroMemory(&d3dLight, sizeof(D3DLIGHT9));
+    D3DLIGHT9 d3d_light;
+    ZeroMemory(&d3d_light, sizeof(D3DLIGHT9));
 
     // Set up a white point light.
-    d3dLight.Type = D3DLIGHT_DIRECTIONAL;
-    d3dLight.Diffuse.r = 1.0f;
-    d3dLight.Diffuse.g = 1.0f;
-    d3dLight.Diffuse.b = 1.0f;
-    d3dLight.Diffuse.a = 1.0f;
-    d3dLight.Ambient.r = 1.0f;
-    d3dLight.Ambient.g = 1.0f;
-    d3dLight.Ambient.b = 1.0f;
-    d3dLight.Specular.r = 1.0f;
-    d3dLight.Specular.g = 1.0f;
-    d3dLight.Specular.b = 1.0f;
+    d3d_light.Type = D3DLIGHT_DIRECTIONAL;
+    d3d_light.Diffuse.r = 1.0f;
+    d3d_light.Diffuse.g = 1.0f;
+    d3d_light.Diffuse.b = 1.0f;
+    d3d_light.Diffuse.a = 1.0f;
+    d3d_light.Ambient.r = 1.0f;
+    d3d_light.Ambient.g = 1.0f;
+    d3d_light.Ambient.b = 1.0f;
+    d3d_light.Specular.r = 1.0f;
+    d3d_light.Specular.g = 1.0f;
+    d3d_light.Specular.b = 1.0f;
 
     // Position it high in the scene and behind the user.
     // Remember, these coordinates are in world space, so
     // the user could be anywhere in world space, too.
     // For the purposes of this example, assume the user
     // is at the origin of world space.
-    d3dLight.Direction.x = 0.0f;
-    d3dLight.Direction.y = 0.0f;
-    d3dLight.Direction.z = 1.0f;
+    d3d_light.Direction.x = 0.0f;
+    d3d_light.Direction.y = 0.0f;
+    d3d_light.Direction.z = 1.0f;
 
     // Don't attenuate.
-    d3dLight.Attenuation0 = 1.0f;
-    d3dLight.Range = 1000.0f;
+    d3d_light.Attenuation0 = 1.0f;
+    d3d_light.Range = 1000.0f;
 
     // Set the property information for the first light.
-    direct3ddevice->SetLight(0, &d3dLight);
+    direct3ddevice->SetLight(0, &d3d_light);
     direct3ddevice->LightEnable(0, TRUE);
 
     // Set gamma
@@ -930,13 +930,13 @@ void D3DGraphicsDriver::RecreateRenderTargets()
 
 bool D3DGraphicsDriver::CreateStandardShaders()
 {
-    const int requiredPSMajorVersion = 2;
-    const int requiredPSMinorVersion = 0;
+    const int required_ps_major_version = 2;
+    const int required_ps_minor_version = 0;
 
-    if (direct3ddevicecaps.PixelShaderVersion < D3DPS_VERSION(requiredPSMajorVersion, requiredPSMinorVersion))
+    if (direct3ddevicecaps.PixelShaderVersion < D3DPS_VERSION(required_ps_major_version, required_ps_minor_version))
     {
-        SDL_SetError("Graphics card does not support Pixel Shader %d.%d", requiredPSMajorVersion,
-                     requiredPSMinorVersion);
+        SDL_SetError("Graphics card does not support Pixel Shader %d.%d", required_ps_major_version,
+                     required_ps_minor_version);
         previousError = SDL_GetError();
         return false;
     }
@@ -963,16 +963,16 @@ bool D3DGraphicsDriver::CreateShaderProgram(D3DShader::ProgramData &prg, const S
 bool D3DGraphicsDriver::CreateShaderProgramFromResource(D3DShader::ProgramData &prg, const String &name,
                                                         const char *resource_name)
 {
-    HMODULE exeHandle = GetModuleHandle(nullptr);
-    HRSRC hRes = FindResource(exeHandle, resource_name, "DATA");
-    if (hRes)
+    HMODULE exe_handle = GetModuleHandle(nullptr);
+    HRSRC res_handle = FindResource(exe_handle, resource_name, "DATA");
+    if (res_handle)
     {
-        HGLOBAL hGlobal = LoadResource(exeHandle, hRes);
-        if (hGlobal)
+        HGLOBAL global_handle = LoadResource(exe_handle, res_handle);
+        if (global_handle)
         {
-            const uint8_t *data_ptr = static_cast<const uint8_t *>(LockResource(hGlobal));
+            const uint8_t *data_ptr = static_cast<const uint8_t *>(LockResource(global_handle));
             bool result = CreateShaderProgram(prg, name, data_ptr);
-            UnlockResource(hGlobal);
+            UnlockResource(global_handle);
             return result;
         }
     }
@@ -1153,24 +1153,24 @@ D3DGraphicsDriver::~D3DGraphicsDriver()
     D3DGraphicsDriver::UnInit();
 }
 
-void D3DGraphicsDriver::ClearRectangle(int x1, int y1, int x2, int y2, RGB *colorToUse)
+void D3DGraphicsDriver::ClearRectangle(int x1, int y1, int x2, int y2, RGB *color_to_use)
 {
     // NOTE: this function is practically useless at the moment, because D3D redraws whole game frame each time
     if (!direct3ddevice)
         return;
     Rect r(x1, y1, x2, y2);
     r = _scaling.ScaleRange(r);
-    ClearScreenRect(r, colorToUse);
+    ClearScreenRect(r, color_to_use);
 }
 
-void D3DGraphicsDriver::ClearScreenRect(const Rect &r, RGB *colorToUse)
+void D3DGraphicsDriver::ClearScreenRect(const Rect &r, RGB *color_to_use)
 {
-    D3DRECT rectToClear;
-    RectToRECT(r, rectToClear);
-    DWORD colorDword = 0;
-    if (colorToUse != nullptr)
-        colorDword = D3DCOLOR_XRGB(colorToUse->r, colorToUse->g, colorToUse->b);
-    direct3ddevice->Clear(1, &rectToClear, D3DCLEAR_TARGET, colorDword, 0.5f, 0);
+    D3DRECT clear_rect;
+    RectToRECT(r, clear_rect);
+    DWORD clear_color = 0;
+    if (color_to_use != nullptr)
+        clear_color = D3DCOLOR_XRGB(color_to_use->r, color_to_use->g, color_to_use->b);
+    direct3ddevice->Clear(1, &clear_rect, D3DCLEAR_TARGET, clear_color, 0.5f, 0);
 }
 
 void D3DGraphicsDriver::GetCopyOfScreenIntoDDB(IDriverDependantBitmap *target, uint32_t batch_skip_filter)
@@ -1263,10 +1263,10 @@ bool D3DGraphicsDriver::GetCopyOfScreenIntoBitmap(Bitmap *destination, const Rec
         // TODO: pick this out as a method that converts texture (any texture) to bitmap
         RECT copy_from_rc;
         RectToRECT(copy_from, copy_from_rc);
-        D3DLOCKED_RECT lockedRect;
+        D3DLOCKED_RECT locked_rect;
         D3DSURFACE_DESC surf_desc;
         surface->GetDesc(&surf_desc);
-        if (surface->LockRect(&lockedRect, &copy_from_rc, D3DLOCK_READONLY) != D3D_OK)
+        if (surface->LockRect(&locked_rect, &copy_from_rc, D3DLOCK_READONLY) != D3D_OK)
         {
             throw Ali3DException("IDirect3DSurface9::LockRect failed");
         }
@@ -1275,14 +1275,15 @@ bool D3DGraphicsDriver::GetCopyOfScreenIntoBitmap(Bitmap *destination, const Rec
         // then fill it with opaqueness while copying pixels, otherwise plain copy data
         if (D3DFormatHasAlpha(surf_desc.Format))
         {
-            BitmapHelper::ReadPixelsFromMemory(destination, static_cast<uint8_t *>(lockedRect.pBits), lockedRect.Pitch);
+            BitmapHelper::ReadPixelsFromMemory(destination, static_cast<uint8_t *>(locked_rect.pBits),
+                                               locked_rect.Pitch);
         }
         else
         {
             // TODO: pick this out as a separate utility function
             // NOTE: this is currently hardcoded to read from a 32-bit offscreen surface
             const int bpp = destination->GetBPP();
-            uint8_t *src_ptr = static_cast<uint8_t *>(lockedRect.pBits);
+            uint8_t *src_ptr = static_cast<uint8_t *>(locked_rect.pBits);
             for (int y = 0; y < destination->GetHeight(); ++y)
             {
                 uint32_t *dst_ptr = reinterpret_cast<uint32_t *>(destination->GetScanLineForWriting(y));
@@ -1290,7 +1291,7 @@ bool D3DGraphicsDriver::GetCopyOfScreenIntoBitmap(Bitmap *destination, const Rec
                 {
                     dst_ptr[dx] = makeacol32(src_ptr[sx + 2], src_ptr[sx + 1], src_ptr[sx + 0], 0xFF /* opaque */);
                 }
-                src_ptr += lockedRect.Pitch;
+                src_ptr += locked_rect.Pitch;
             }
         }
 
@@ -1328,40 +1329,40 @@ void D3DGraphicsDriver::Render(IDriverDependantBitmap *target)
     is_redrawing = false;
 }
 
-void D3DGraphicsDriver::RenderSprite(const D3DDrawListEntry *drawListEntry, const glm::mat4 &matGlobal,
+void D3DGraphicsDriver::RenderSprite(const D3DDrawListEntry *entry, const glm::mat4 &global_matrix,
                                      const SpriteColorTransform &color, const Size &rend_sz)
 {
-    RenderTexture(drawListEntry->ddb, drawListEntry->x, drawListEntry->y, matGlobal, color, rend_sz);
+    RenderTexture(entry->ddb, entry->x, entry->y, global_matrix, color, rend_sz);
 }
 
-void D3DGraphicsDriver::RenderTexture(D3DBitmap *bmpToDraw, int draw_x, int draw_y, const glm::mat4 &matGlobal,
+void D3DGraphicsDriver::RenderTexture(D3DBitmap *bitmap, int draw_x, int draw_y, const glm::mat4 &global_matrix,
                                       const SpriteColorTransform &color, const Size &rend_sz)
 {
     HRESULT hr;
 
-    const int alpha = (color.Alpha * bmpToDraw->GetAlpha()) / 255;
+    const int alpha = (color.Alpha * bitmap->GetAlpha()) / 255;
     const int invalpha = 255 - alpha;
     int tint_r, tint_g, tint_b, tint_sat, light_lev;
-    bmpToDraw->GetTint(tint_r, tint_g, tint_b, tint_sat);
-    light_lev = bmpToDraw->GetLightLevel();
+    bitmap->GetTint(tint_r, tint_g, tint_b, tint_sat);
+    light_lev = bitmap->GetLightLevel();
     const bool do_tint = tint_sat > 0 && _tintShader->GetData().ShaderPtr;
 
-    if (bmpToDraw->GetShader())
+    if (bitmap->GetShader())
     {
         // Use custom shader
-        D3DShaderInstance *shaderinst = (D3DShaderInstance *)bmpToDraw->GetShader();
-        const D3DShader::ProgramData *program = &shaderinst->GetShaderData();
+        D3DShaderInstance *shader_inst = (D3DShaderInstance *)bitmap->GetShader();
+        const D3DShader::ProgramData *program = &shader_inst->GetShaderData();
         direct3ddevice->SetPixelShader(program->ShaderPtr.get());
 
         // FIXME: figure out a better approach to getting writeable internal array's pointer?
-        float *data = shaderinst->GetConstantData();
+        float *data = shader_inst->GetConstantData();
         data[program->Time.Off] = _globalShaderConst.Time;
         data[program->GameFrame.Off] = static_cast<float>(_globalShaderConst.GameFrame);
-        data[program->TextureDim[0].Off + 0] = static_cast<float>(bmpToDraw->GetWidth());
-        data[program->TextureDim[0].Off + 1] = static_cast<float>(bmpToDraw->GetHeight());
+        data[program->TextureDim[0].Off + 0] = static_cast<float>(bitmap->GetWidth());
+        data[program->TextureDim[0].Off + 1] = static_cast<float>(bitmap->GetHeight());
         data[program->Alpha.Off] = alpha / 255.0f;
 
-        const auto &samplers = shaderinst->GetShaderSamplers();
+        const auto &samplers = shader_inst->GetShaderSamplers();
         for (uint32_t i = 1u; i < samplers.size(); ++i)
         {
             direct3ddevice->SetTexture(i, samplers[i].TexPtr);
@@ -1370,7 +1371,7 @@ void D3DGraphicsDriver::RenderTexture(D3DBitmap *bmpToDraw, int draw_x, int draw
         }
 
         // NOTE: the custom data should already be inside ConstantData buffer
-        direct3ddevice->SetPixelShaderConstantF(0u, data, shaderinst->GetConstantDataSize() / D3DShader::ConstantSize);
+        direct3ddevice->SetPixelShaderConstantF(0u, data, shader_inst->GetConstantDataSize() / D3DShader::ConstantSize);
     }
     else if (do_tint)
     {
@@ -1396,31 +1397,31 @@ void D3DGraphicsDriver::RenderTexture(D3DBitmap *bmpToDraw, int draw_x, int draw
     {
         // Alpha transparency OR light effect
         direct3ddevice->SetPixelShader(NULL);
-        int useTintRed = 255;
-        int useTintGreen = 255;
-        int useTintBlue = 255;
-        int textureColorOp = D3DTOP_MODULATE;
+        int use_tint_red = 255;
+        int use_tint_green = 255;
+        int use_tint_blue = 255;
+        int texture_color_op = D3DTOP_MODULATE;
 
         if ((light_lev >= -255) && (light_lev < 0))
         {
-            useTintRed = 255 + light_lev;
-            useTintGreen = useTintRed;
-            useTintBlue = useTintRed;
+            use_tint_red = 255 + light_lev;
+            use_tint_green = use_tint_red;
+            use_tint_blue = use_tint_red;
         }
         else if (light_lev > 0)
         {
             // ideally we would use a multi-stage operation here
             // because we need to do TEXTURE + (TEXTURE x LIGHT)
             // but is it worth having to set the device to 2-stage?
-            textureColorOp = D3DTOP_ADD;
-            useTintRed = light_lev;
-            useTintGreen = useTintRed;
-            useTintBlue = useTintRed;
+            texture_color_op = D3DTOP_ADD;
+            use_tint_red = light_lev;
+            use_tint_green = use_tint_red;
+            use_tint_blue = use_tint_red;
         }
 
         direct3ddevice->SetRenderState(D3DRS_TEXTUREFACTOR,
-                                       D3DCOLOR_RGBA(useTintRed, useTintGreen, useTintBlue, alpha));
-        direct3ddevice->SetTextureStageState(0, D3DTSS_COLOROP, textureColorOp);
+                                       D3DCOLOR_RGBA(use_tint_red, use_tint_green, use_tint_blue, alpha));
+        direct3ddevice->SetTextureStageState(0, D3DTSS_COLOROP, texture_color_op);
         direct3ddevice->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
         direct3ddevice->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_TFACTOR);
 
@@ -1439,7 +1440,7 @@ void D3DGraphicsDriver::RenderTexture(D3DBitmap *bmpToDraw, int draw_x, int draw
         }
     }
 
-    const auto *txdata = bmpToDraw->GetTexture();
+    const auto *txdata = bitmap->GetTexture();
     if (txdata->_vertex == nullptr)
     {
         hr = direct3ddevice->SetStreamSource(0, vertexbuffer.get(), 0, sizeof(CUSTOMVERTEX));
@@ -1455,40 +1456,40 @@ void D3DGraphicsDriver::RenderTexture(D3DBitmap *bmpToDraw, int draw_x, int draw
 
     // The whole sprite's quad, placed by its origin
     float quad_x, quad_y, width, height;
-    bmpToDraw->GetQuad(draw_x, draw_y, quad_x, quad_y, width, height);
-    float xProportion = width / (float)bmpToDraw->GetWidth();
-    float yProportion = height / (float)bmpToDraw->GetHeight();
+    bitmap->GetQuad(draw_x, draw_y, quad_x, quad_y, width, height);
+    float x_proportion = width / (float)bitmap->GetWidth();
+    float y_proportion = height / (float)bitmap->GetHeight();
 
     for (size_t ti = 0; ti < txdata->_tiles.size(); ++ti)
     {
-        width = txdata->_tiles[ti].width * xProportion;
-        height = txdata->_tiles[ti].height * yProportion;
-        float xOffs, yOffs;
-        if ((bmpToDraw->GetFlip() & kFlip_Horizontal) != 0)
-            xOffs = (bmpToDraw->GetWidth() - (txdata->_tiles[ti].x + txdata->_tiles[ti].width)) * xProportion;
+        width = txdata->_tiles[ti].width * x_proportion;
+        height = txdata->_tiles[ti].height * y_proportion;
+        float x_offset, y_offset;
+        if ((bitmap->GetFlip() & kFlip_Horizontal) != 0)
+            x_offset = (bitmap->GetWidth() - (txdata->_tiles[ti].x + txdata->_tiles[ti].width)) * x_proportion;
         else
-            xOffs = txdata->_tiles[ti].x * xProportion;
-        if ((bmpToDraw->GetFlip() & kFlip_Vertical) != 0)
-            yOffs = (bmpToDraw->GetHeight() - (txdata->_tiles[ti].y + txdata->_tiles[ti].height)) * yProportion;
+            x_offset = txdata->_tiles[ti].x * x_proportion;
+        if ((bitmap->GetFlip() & kFlip_Vertical) != 0)
+            y_offset = (bitmap->GetHeight() - (txdata->_tiles[ti].y + txdata->_tiles[ti].height)) * y_proportion;
         else
-            yOffs = txdata->_tiles[ti].y * yProportion;
-        float this_x = quad_x + xOffs;
-        float this_y = quad_y + yOffs;
+            y_offset = txdata->_tiles[ti].y * y_proportion;
+        float this_x = quad_x + x_offset;
+        float this_y = quad_y + y_offset;
 
         //Setup translation and scaling matrices
-        float widthToScale = width;
-        float heightToScale = height;
-        if ((bmpToDraw->GetFlip() & kFlip_Horizontal) != 0)
+        float scaled_width = width;
+        float scaled_height = height;
+        if ((bitmap->GetFlip() & kFlip_Horizontal) != 0)
         {
             // The usual transform changes 0..1 into 0..width
             // So first negate it (which changes 0..w into -w..0)
-            widthToScale = -widthToScale;
+            scaled_width = -scaled_width;
             // and now shift it over to make it 0..w again
             this_x += width;
         }
-        if ((bmpToDraw->GetFlip() & kFlip_Vertical) != 0)
+        if ((bitmap->GetFlip() & kFlip_Vertical) != 0)
         {
-            heightToScale = -heightToScale;
+            scaled_height = -scaled_height;
             this_y += height;
         }
         // Center inside a rendering rect
@@ -1497,18 +1498,18 @@ void D3DGraphicsDriver::RenderTexture(D3DBitmap *bmpToDraw, int draw_x, int draw
         this_y = (rend_sz.Height / 2.0f) - this_y; // inverse axis
 
         // Setup rotation and pivot
-        float rotZ = bmpToDraw->GetRotation();
-        const Pointf &pivot = bmpToDraw->GetPivot();
-        float pivotX = -(widthToScale * pivot.X), pivotY = (heightToScale * pivot.Y);
+        float rot_z = bitmap->GetRotation();
+        const Pointf &pivot = bitmap->GetPivot();
+        float pivot_x = -(scaled_width * pivot.X), pivot_y = (scaled_height * pivot.Y);
 
         // Self sprite transform (first scale, then rotate and then translate, reversed)
         glm::mat4 transform =
-            glmex::make_transform2d(this_x, this_y, widthToScale, heightToScale, rotZ, pivotX, pivotY);
+            glmex::make_transform2d(this_x, this_y, scaled_width, scaled_height, rot_z, pivot_x, pivot_y);
         // Global batch transform, then the half-pixel offset of the render target,
         // which must be applied last, in the target's own pixels
-        transform = glmex::translate(-_pixelRenderXOffset, _pixelRenderYOffset) * matGlobal * transform;
+        transform = glmex::translate(-_pixelRenderXOffset, _pixelRenderYOffset) * global_matrix * transform;
 
-        if ((_smoothScaling) && bmpToDraw->GetUseResampler() && bmpToDraw->GetSizeToRender() != bmpToDraw->GetSize())
+        if ((_smoothScaling) && bitmap->GetUseResampler() && bitmap->GetSizeToRender() != bitmap->GetSize())
         {
             direct3ddevice->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
             direct3ddevice->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
@@ -1523,7 +1524,7 @@ void D3DGraphicsDriver::RenderTexture(D3DBitmap *bmpToDraw, int draw_x, int draw
         direct3ddevice->SetTexture(0, txdata->_tiles[ti].texture.get());
 
         // Treat special render modes
-        switch (bmpToDraw->GetRenderHint())
+        switch (bitmap->GetRenderHint())
         {
         case kTxHint_PremulAlpha:
             direct3ddevice->SetRenderState(D3DRS_BLENDFACTOR, D3DCOLOR_RGBA(alpha, alpha, alpha, 255));
@@ -1534,7 +1535,7 @@ void D3DGraphicsDriver::RenderTexture(D3DBitmap *bmpToDraw, int draw_x, int draw
 
         // FIXME: user blend modes break the above special blend for RT textures
         // Blend modes
-        switch (bmpToDraw->GetBlendMode())
+        switch (bitmap->GetBlendMode())
         {
         case kBlend_Normal:
             // blend mode is always NORMAL at this point
@@ -1589,7 +1590,7 @@ void D3DGraphicsDriver::RenderTexture(D3DBitmap *bmpToDraw, int draw_x, int draw
 
         // allow transparency with blending modes
         // darken/lighten the base sprite so a higher transparency value makes it trasparent
-        switch (bmpToDraw->GetBlendMode())
+        switch (bitmap->GetBlendMode())
         {
         case kBlend_Darken:
         case kBlend_Multiply:
@@ -1611,7 +1612,7 @@ void D3DGraphicsDriver::RenderTexture(D3DBitmap *bmpToDraw, int draw_x, int draw
         }
 
         // workaround: extra render pass for the blend modes that cannot be achieved with one
-        switch (bmpToDraw->GetBlendMode())
+        switch (bitmap->GetBlendMode())
         {
         case kBlend_Dodge:
             // since the dodge is only half strength we can get a closer approx by drawing it twice
@@ -1646,21 +1647,21 @@ void D3DGraphicsDriver::PostRenderCleanup()
     direct3ddevice->SetPixelShader(nullptr);
 }
 
-void D3DGraphicsDriver::RenderAndPresent(bool clearDrawListAfterwards)
+void D3DGraphicsDriver::RenderAndPresent(bool clear_draw_lists)
 {
-    RenderImpl(clearDrawListAfterwards);
+    RenderImpl(clear_draw_lists);
     direct3ddevice->Present(NULL, NULL, NULL, NULL);
 }
 
-void D3DGraphicsDriver::RenderImpl(bool clearDrawListAfterwards)
+void D3DGraphicsDriver::RenderImpl(bool clear_draw_lists)
 {
     if (_renderAtScreenRes)
     {
-        RenderToSurface(&_screenBackbuffer, clearDrawListAfterwards);
+        RenderToSurface(&_screenBackbuffer, clear_draw_lists);
     }
     else
     {
-        RenderToSurface(&_nativeBackbuffer, clearDrawListAfterwards);
+        RenderToSurface(&_nativeBackbuffer, clear_draw_lists);
     }
 
     if (!_renderAtScreenRes)
@@ -1677,7 +1678,7 @@ void D3DGraphicsDriver::RenderImpl(bool clearDrawListAfterwards)
     }
 }
 
-void D3DGraphicsDriver::RenderToSurface(BackbufferState *state, bool clearDrawListAfterwards)
+void D3DGraphicsDriver::RenderToSurface(BackbufferState *state, bool clear_draw_lists)
 {
     SetBackbufferState(state, true);
 
@@ -1699,7 +1700,7 @@ void D3DGraphicsDriver::RenderToSurface(BackbufferState *state, bool clearDrawLi
     direct3ddevice->EndScene();
     PostRenderCleanup();
 
-    if (clearDrawListAfterwards)
+    if (clear_draw_lists)
     {
         BackupDrawLists();
         ClearDrawLists();
@@ -1798,15 +1799,15 @@ void D3DGraphicsDriver::SetRenderTarget(const D3DSpriteBatch *batch, Size &rend_
     }
 }
 
-void D3DGraphicsDriver::SetupPostFx(D3DBitmap *surface, const BackbufferState &bufferstate)
+void D3DGraphicsDriver::SetupPostFx(D3DBitmap *surface, const BackbufferState &backbuffer_state)
 {
     D3DShaderInstance *shader = static_cast<D3DShaderInstance *>(surface->GetShader());
     if (!shader)
         return;
 
     shader->SetShaderConstantF2(shader->GetShaderData().OutputDim.Index,
-                                bufferstate.Scaling.X.ScaleDistance(surface->GetWidthToRender()),
-                                bufferstate.Scaling.Y.ScaleDistance(surface->GetHeightToRender()));
+                                backbuffer_state.Scaling.X.ScaleDistance(surface->GetWidthToRender()),
+                                backbuffer_state.Scaling.Y.ScaleDistance(surface->GetHeightToRender()));
 }
 
 void D3DGraphicsDriver::RenderSpriteBatches()
@@ -1927,8 +1928,8 @@ size_t D3DGraphicsDriver::RenderSpriteBatch(const D3DSpriteBatch &batch, size_t 
             int sx, sy;
             if (auto *ddb = DoSpriteEvtCallback(e.x, reinterpret_cast<intptr_t>(direct3ddevice.get()), sx, sy))
             {
-                auto stageEntry = D3DDrawListEntry((D3DBitmap *)ddb, batch.ID, sx, sy);
-                RenderSprite(&stageEntry, batch.Matrix, batch.Color, rend_sz);
+                auto stage_entry = D3DDrawListEntry((D3DBitmap *)ddb, batch.ID, sx, sy);
+                RenderSprite(&stage_entry, batch.Matrix, batch.Color, rend_sz);
             }
             break;
         default: RenderSprite(&e, batch.Matrix, batch.Color, rend_sz); break;
@@ -1945,14 +1946,14 @@ void D3DGraphicsDriver::InitSpriteBatch(size_t index, const SpriteBatchDesc &des
         desc.RenderTarget ? Size(desc.RenderTarget->GetWidth(), desc.RenderTarget->GetHeight()) : _srcRect.GetSize();
 
     // Create transformation matrix for this batch
-    const float pivotx = -rt_size.Width * 0.5f + desc.SizeRef.Width * desc.Transform.Pivot.X;
-    const float pivoty = -rt_size.Height * 0.5f + desc.SizeRef.Height * desc.Transform.Pivot.Y;
+    const float pivot_x = -rt_size.Width * 0.5f + desc.SizeRef.Width * desc.Transform.Pivot.X;
+    const float pivot_y = -rt_size.Height * 0.5f + desc.SizeRef.Height * desc.Transform.Pivot.Y;
 
     // Inverse transformation, because it should affect the textures drawn within this batch,
     // and these should be transitioned opposite to the scene's transition.
-    const glm::mat4 msrt = glmex::make_inv_transform2d((float)desc.Transform.X, (float)-desc.Transform.Y,
-                                                       desc.Transform.ScaleX, desc.Transform.ScaleY,
-                                                       Math::DegreesToRadians(desc.Transform.Rotate), pivotx, -pivoty);
+    const glm::mat4 msrt = glmex::make_inv_transform2d(
+        (float)desc.Transform.X, (float)-desc.Transform.Y, desc.Transform.ScaleX, desc.Transform.ScaleY,
+        Math::DegreesToRadians(desc.Transform.Rotate), pivot_x, -pivot_y);
     // Translate scaled node into Top-Left screen coordinates
     const float scaled_offx = rt_size.Width * ((1.f - desc.Transform.ScaleX) * 0.5f);
     const float scaled_offy = rt_size.Height * ((1.f - desc.Transform.ScaleY) * 0.5f);
@@ -1978,9 +1979,9 @@ void D3DGraphicsDriver::InitSpriteBatch(size_t index, const SpriteBatchDesc &des
     // Also create separate viewport transformation matrix:
     // it will use a slightly different set of transforms,
     // because the viewport's coordinates origin is different from sprites.
-    glm::mat4 mat_viewport =
-        glmex::make_transform2d((float)desc.Transform.X, (float)desc.Transform.Y, desc.Transform.ScaleX,
-                                desc.Transform.ScaleY, Math::DegreesToRadians(desc.Transform.Rotate), pivotx, -pivoty);
+    glm::mat4 mat_viewport = glmex::make_transform2d((float)desc.Transform.X, (float)desc.Transform.Y,
+                                                     desc.Transform.ScaleX, desc.Transform.ScaleY,
+                                                     Math::DegreesToRadians(desc.Transform.Rotate), pivot_x, -pivot_y);
     glm::mat4 vp_flip_off =
         glmex::translate(rt_size.Width * ((1.f - flip_sx) * 0.5f), rt_size.Height * ((1.f - flip_sy) * 0.5f));
     mat_viewport = mflip * mat_viewport;
@@ -2122,20 +2123,20 @@ void D3DGraphicsDriver::UpdateTextureRegion(D3DTextureTile *tile, const Bitmap *
 {
     auto &texture = tile->texture;
 
-    D3DLOCKED_RECT lockedRegion;
-    HRESULT hr = texture->LockRect(0, &lockedRegion, NULL, D3DLOCK_NOSYSLOCK | D3DLOCK_DISCARD);
+    D3DLOCKED_RECT locked_region;
+    HRESULT hr = texture->LockRect(0, &locked_region, NULL, D3DLOCK_NOSYSLOCK | D3DLOCK_DISCARD);
     if (hr != D3D_OK)
     {
         throw Ali3DException("Unable to lock texture");
     }
 
     bool using_linear_filtering = _filter->NeedToColorEdgeLines() || (_smoothScaling && !opaque);
-    uint8_t *memPtr = static_cast<uint8_t *>(lockedRegion.pBits);
+    uint8_t *mem_ptr = static_cast<uint8_t *>(locked_region.pBits);
 
     if (opaque)
-        BitmapToVideoMemOpaque(bitmap, tile, memPtr, lockedRegion.Pitch);
+        BitmapToVideoMemOpaque(bitmap, tile, mem_ptr, locked_region.Pitch);
     else
-        BitmapToVideoMem(bitmap, tile, memPtr, lockedRegion.Pitch, using_linear_filtering);
+        BitmapToVideoMem(bitmap, tile, mem_ptr, locked_region.Pitch, using_linear_filtering);
 
     texture->UnlockRect(0);
 }
@@ -2188,33 +2189,33 @@ uint64_t D3DGraphicsDriver::GetAvailableTextureMemory()
 
 void D3DGraphicsDriver::AdjustSizeToNearestSupportedByCard(int *width, int *height)
 {
-    int allocatedWidth = *width, allocatedHeight = *height;
+    int allocated_width = *width, allocated_height = *height;
 
     if (direct3ddevicecaps.TextureCaps & D3DPTEXTURECAPS_POW2)
     {
         int pow2;
-        for (pow2 = 2; pow2 < allocatedWidth; pow2 <<= 1)
+        for (pow2 = 2; pow2 < allocated_width; pow2 <<= 1)
             ;
-        allocatedWidth = pow2;
-        for (pow2 = 2; pow2 < allocatedHeight; pow2 <<= 1)
+        allocated_width = pow2;
+        for (pow2 = 2; pow2 < allocated_height; pow2 <<= 1)
             ;
-        allocatedHeight = pow2;
+        allocated_height = pow2;
     }
 
     if (direct3ddevicecaps.TextureCaps & D3DPTEXTURECAPS_SQUAREONLY)
     {
-        if (allocatedWidth > allocatedHeight)
+        if (allocated_width > allocated_height)
         {
-            allocatedHeight = allocatedWidth;
+            allocated_height = allocated_width;
         }
         else
         {
-            allocatedWidth = allocatedHeight;
+            allocated_width = allocated_height;
         }
     }
 
-    *width = allocatedWidth;
-    *height = allocatedHeight;
+    *width = allocated_width;
+    *height = allocated_height;
 }
 
 IDriverDependantBitmap *D3DGraphicsDriver::CreateDDB()
@@ -2269,9 +2270,9 @@ Texture *D3DGraphicsDriver::CreateTexture(int width, int height, int color_depth
 {
     assert(width > 0);
     assert(height > 0);
-    int allocatedWidth = width;
-    int allocatedHeight = height;
-    AdjustSizeToNearestSupportedByCard(&allocatedWidth, &allocatedHeight);
+    int allocated_width = width;
+    int allocated_height = height;
+    AdjustSizeToNearestSupportedByCard(&allocated_width, &allocated_height);
 
     // Render targets must have D3DUSAGE_RENDERTARGET flag and be
     // created in a D3DPOOL_DEFAULT
@@ -2279,38 +2280,38 @@ Texture *D3DGraphicsDriver::CreateTexture(int width, int height, int color_depth
     const int texture_use = as_render_target ? D3DUSAGE_RENDERTARGET : 0;
     const D3DPOOL texture_pool = as_render_target ? D3DPOOL_DEFAULT : D3DPOOL_MANAGED;
 
-    int tilesAcross = 1, tilesDown = 1;
+    int tiles_across = 1, tiles_down = 1;
     if (as_render_target)
     {
         // For render target - just limit the size by the max texture size
-        allocatedWidth = std::min<DWORD>(allocatedWidth, direct3ddevicecaps.MaxTextureWidth);
-        allocatedHeight = std::min<DWORD>(allocatedHeight, direct3ddevicecaps.MaxTextureHeight);
+        allocated_width = std::min<DWORD>(allocated_width, direct3ddevicecaps.MaxTextureWidth);
+        allocated_height = std::min<DWORD>(allocated_height, direct3ddevicecaps.MaxTextureHeight);
     }
     else
     {
         // Calculate how many textures will be necessary to store this image
-        tilesAcross = (allocatedWidth + direct3ddevicecaps.MaxTextureWidth - 1) / direct3ddevicecaps.MaxTextureWidth;
-        tilesDown = (allocatedHeight + direct3ddevicecaps.MaxTextureHeight - 1) / direct3ddevicecaps.MaxTextureHeight;
-        assert(tilesAcross > 0);
-        assert(tilesDown > 0);
-        tilesAcross = std::max(1, tilesAcross);
-        tilesDown = std::max(1, tilesDown);
+        tiles_across = (allocated_width + direct3ddevicecaps.MaxTextureWidth - 1) / direct3ddevicecaps.MaxTextureWidth;
+        tiles_down = (allocated_height + direct3ddevicecaps.MaxTextureHeight - 1) / direct3ddevicecaps.MaxTextureHeight;
+        assert(tiles_across > 0);
+        assert(tiles_down > 0);
+        tiles_across = std::max(1, tiles_across);
+        tiles_down = std::max(1, tiles_down);
     }
 
-    int tileWidth = width / tilesAcross;
-    int lastTileExtraWidth = width % tilesAcross;
-    int tileHeight = height / tilesDown;
-    int lastTileExtraHeight = height % tilesDown;
-    int tileAllocatedWidth = tileWidth;
-    int tileAllocatedHeight = tileHeight;
-    AdjustSizeToNearestSupportedByCard(&tileAllocatedWidth, &tileAllocatedHeight);
+    int tile_width = width / tiles_across;
+    int last_tile_extra_width = width % tiles_across;
+    int tile_height = height / tiles_down;
+    int last_tile_extra_height = height % tiles_down;
+    int tile_allocated_width = tile_width;
+    int tile_allocated_height = tile_height;
+    AdjustSizeToNearestSupportedByCard(&tile_allocated_width, &tile_allocated_height);
 
     auto *txdata = new D3DTexture(GraphicResolution(width, height, color_depth), as_render_target);
-    const int numTiles = tilesAcross * tilesDown;
-    std::vector<D3DTextureTile> tiles(numTiles);
+    const int num_tiles = tiles_across * tiles_down;
+    std::vector<D3DTextureTile> tiles(num_tiles);
     CUSTOMVERTEX *vertices = nullptr;
 
-    if ((numTiles == 1) && (allocatedWidth == width) && (allocatedHeight == height))
+    if ((num_tiles == 1) && (allocated_width == width) && (allocated_height == height))
     {
         // use default whole-image vertices
     }
@@ -2318,15 +2319,15 @@ Texture *D3DGraphicsDriver::CreateTexture(int width, int height, int color_depth
     {
         // The texture is not the same as the bitmap, so create some custom vertices
         // so that only the relevant portion of the texture is rendered
-        int vertexBufferSize = numTiles * 4 * sizeof(CUSTOMVERTEX);
-        HRESULT hr = direct3ddevice->CreateVertexBuffer(vertexBufferSize, 0, D3DFVF_CUSTOMVERTEX, D3DPOOL_MANAGED,
+        int vertex_buffer_size = num_tiles * 4 * sizeof(CUSTOMVERTEX);
+        HRESULT hr = direct3ddevice->CreateVertexBuffer(vertex_buffer_size, 0, D3DFVF_CUSTOMVERTEX, D3DPOOL_MANAGED,
                                                         txdata->_vertex.Acquire(), NULL);
 
         if (hr != D3D_OK)
         {
             throw Ali3DException(String::FromFormat(
                 "Direct3DDevice9::CreateVertexBuffer(Length=%d) for texture failed: error code 0x%08X",
-                vertexBufferSize, hr));
+                vertex_buffer_size, hr));
         }
 
         if (txdata->_vertex->Lock(0, 0, (void **)&vertices, D3DLOCK_DISCARD) != D3D_OK)
@@ -2335,45 +2336,45 @@ Texture *D3DGraphicsDriver::CreateTexture(int width, int height, int color_depth
         }
     }
 
-    for (int x = 0; x < tilesAcross; x++)
+    for (int x = 0; x < tiles_across; x++)
     {
-        for (int y = 0; y < tilesDown; y++)
+        for (int y = 0; y < tiles_down; y++)
         {
-            D3DTextureTile *thisTile = &tiles[y * tilesAcross + x];
-            int thisAllocatedWidth = tileAllocatedWidth;
-            int thisAllocatedHeight = tileAllocatedHeight;
-            thisTile->x = x * tileWidth;
-            thisTile->y = y * tileHeight;
-            thisTile->width = tileWidth;
-            thisTile->height = tileHeight;
-            if (x == tilesAcross - 1)
+            D3DTextureTile *this_tile = &tiles[y * tiles_across + x];
+            int this_allocated_width = tile_allocated_width;
+            int this_allocated_height = tile_allocated_height;
+            this_tile->x = x * tile_width;
+            this_tile->y = y * tile_height;
+            this_tile->width = tile_width;
+            this_tile->height = tile_height;
+            if (x == tiles_across - 1)
             {
-                thisTile->width += lastTileExtraWidth;
-                thisAllocatedWidth = thisTile->width;
-                AdjustSizeToNearestSupportedByCard(&thisAllocatedWidth, &thisAllocatedHeight);
+                this_tile->width += last_tile_extra_width;
+                this_allocated_width = this_tile->width;
+                AdjustSizeToNearestSupportedByCard(&this_allocated_width, &this_allocated_height);
             }
-            if (y == tilesDown - 1)
+            if (y == tiles_down - 1)
             {
-                thisTile->height += lastTileExtraHeight;
-                thisAllocatedHeight = thisTile->height;
-                AdjustSizeToNearestSupportedByCard(&thisAllocatedWidth, &thisAllocatedHeight);
+                this_tile->height += last_tile_extra_height;
+                this_allocated_height = this_tile->height;
+                AdjustSizeToNearestSupportedByCard(&this_allocated_width, &this_allocated_height);
             }
-            thisTile->allocWidth = thisAllocatedWidth;
-            thisTile->allocHeight = thisAllocatedHeight;
+            this_tile->allocWidth = this_allocated_width;
+            this_tile->allocHeight = this_allocated_height;
 
             if (vertices != nullptr)
             {
                 for (int vidx = 0; vidx < 4; vidx++)
                 {
-                    int i = (y * tilesAcross + x) * 4 + vidx;
+                    int i = (y * tiles_across + x) * 4 + vidx;
                     vertices[i] = defaultVertices[vidx];
                     if (vertices[i].tu > 0.0)
                     {
-                        vertices[i].tu = (float)thisTile->width / (float)thisAllocatedWidth;
+                        vertices[i].tu = (float)this_tile->width / (float)this_allocated_width;
                     }
                     if (vertices[i].tv > 0.0)
                     {
-                        vertices[i].tv = (float)thisTile->height / (float)thisAllocatedHeight;
+                        vertices[i].tv = (float)this_tile->height / (float)this_allocated_height;
                     }
                 }
             }
@@ -2381,13 +2382,13 @@ Texture *D3DGraphicsDriver::CreateTexture(int width, int height, int color_depth
             // NOTE: pay attention that the texture format depends on the **display mode**'s color format,
             // rather than source bitmap's color depth!
             D3DFORMAT texture_fmt = ColorDepthToD3DFormat(_mode.ColorDepth, (txflags & kTxFlags_Opaque) == 0);
-            HRESULT hr = direct3ddevice->CreateTexture(thisAllocatedWidth, thisAllocatedHeight, 1, texture_use,
-                                                       texture_fmt, texture_pool, thisTile->texture.Acquire(), NULL);
+            HRESULT hr = direct3ddevice->CreateTexture(this_allocated_width, this_allocated_height, 1, texture_use,
+                                                       texture_fmt, texture_pool, this_tile->texture.Acquire(), NULL);
             if (hr != D3D_OK)
             {
                 throw Ali3DException(
                     String::FromFormat("Direct3DDevice9::CreateTexture(X=%d, Y=%d, FMT=%d) failed: error code 0x%08X",
-                                       thisAllocatedWidth, thisAllocatedHeight, texture_fmt, hr));
+                                       this_allocated_width, this_allocated_height, texture_fmt, hr));
             }
         }
     }
@@ -2586,14 +2587,14 @@ bool D3DGraphicsFactory::Init()
     }
 
     typedef IDirect3D9 *WINAPI D3D9CreateFn(UINT);
-    D3D9CreateFn *lpDirect3DCreate9 = (D3D9CreateFn *)_library.GetFunctionAddress("Direct3DCreate9");
-    if (!lpDirect3DCreate9)
+    D3D9CreateFn *create_direct3d = (D3D9CreateFn *)_library.GetFunctionAddress("Direct3DCreate9");
+    if (!create_direct3d)
     {
         _library.Unload();
         SDL_SetError("Entry point not found in d3d9.dll");
         return false;
     }
-    _direct3d.Attach(lpDirect3DCreate9(D3D_SDK_VERSION));
+    _direct3d.Attach(create_direct3d(D3D_SDK_VERSION));
     if (!_direct3d)
     {
         _library.Unload();
@@ -2601,12 +2602,12 @@ bool D3DGraphicsFactory::Init()
         return false;
     }
 
-    D3DADAPTER_IDENTIFIER9 adapterid;
-    _direct3d->GetAdapterIdentifier(D3DADAPTER_DEFAULT, 0, &adapterid);
+    D3DADAPTER_IDENTIFIER9 adapter_id;
+    _direct3d->GetAdapterIdentifier(D3DADAPTER_DEFAULT, 0, &adapter_id);
     String adapter_info = String::FromFormat(
-        "\tDriver: %s, v%d.%d.%d.%d\n\tDescription: %s", adapterid.Driver, HIWORD(adapterid.DriverVersion.HighPart),
-        LOWORD(adapterid.DriverVersion.HighPart), HIWORD(adapterid.DriverVersion.LowPart),
-        LOWORD(adapterid.DriverVersion.LowPart), adapterid.Description);
+        "\tDriver: %s, v%d.%d.%d.%d\n\tDescription: %s", adapter_id.Driver, HIWORD(adapter_id.DriverVersion.HighPart),
+        LOWORD(adapter_id.DriverVersion.HighPart), HIWORD(adapter_id.DriverVersion.LowPart),
+        LOWORD(adapter_id.DriverVersion.LowPart), adapter_id.Description);
     Debug::Printf(kDbgMsg_Info, "Direct3D adapter info:\n%s", adapter_info.GetCStr());
     return true;
 }
@@ -2616,12 +2617,12 @@ void D3DGraphicsDriver::RenderSoftwareGamma()
     // Soft Gamma
     if (_gamma != 100 && !is_redrawing)
     {
-        const Rect &_viewportRect = _currentBackbuffer->Viewport;
+        const Rect &viewport_rect = _currentBackbuffer->Viewport;
         const Size &surface_sz = _currentBackbuffer->SurfSize;
         const int color = abs(_gamma - (_gamma > 100 ? 100 : 0)) * 255 / 100;
 
-        D3DBitmap *d3db_gamma = static_cast<D3DBitmap *>(MakeFx(color, color, color));
-        d3db_gamma->SetStretch(surface_sz.Width, surface_sz.Height, false);
+        D3DBitmap *gamma_ddb = static_cast<D3DBitmap *>(MakeFx(color, color, color));
+        gamma_ddb->SetStretch(surface_sz.Width, surface_sz.Height, false);
 
         if (_gamma > 100)
         {
@@ -2635,7 +2636,7 @@ void D3DGraphicsDriver::RenderSoftwareGamma()
             direct3ddevice->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
             direct3ddevice->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ZERO);
         }
-        RenderTexture(d3db_gamma, 0, 0, glmex::identity(), SpriteColorTransform(), _srcRect.GetSize());
+        RenderTexture(gamma_ddb, 0, 0, glmex::identity(), SpriteColorTransform(), _srcRect.GetSize());
 
         direct3ddevice->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
         direct3ddevice->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);

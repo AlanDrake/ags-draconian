@@ -59,7 +59,8 @@ bool sys_get_desktop_resolution(int &width, int &height);
 // Queries current desktop resolution from the requested display.
 bool sys_get_desktop_resolution(int display_index, int &width, int &height);
 // Queries supported desktop modes.
-void sys_get_desktop_modes(int display_index, std::vector<AGS::Engine::DisplayMode> &dms, int color_depth = 0);
+void sys_get_desktop_modes(int display_index, std::vector<AGS::Engine::DisplayMode> &display_modes,
+                           int color_depth = 0);
 // Sets output driver for the backend's renderer
 // TODO: consider make part of the SDLRendererGraphicsDriver later
 void sys_renderer_set_output(const String &name);

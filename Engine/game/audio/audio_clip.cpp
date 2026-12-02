@@ -120,35 +120,35 @@ ScriptAudioChannel *AudioClip_PlayQueued(AudioClip *clip, int priority, int repe
     return play_audio_clip(clip, priority, repeat, 0, true);
 }
 
-ScriptAudioChannel *AudioClip_PlayOnChannel(AudioClip *clip, int chan, int priority, int repeat)
+ScriptAudioChannel *AudioClip_PlayOnChannel(AudioClip *clip, int channel_id, int priority, int repeat)
 {
     Game &game = Game::Current();
-    if (chan < NUM_SPEECH_CHANS || chan >= game.GameChannelCount)
-        quitprintf("!AudioClip.PlayOnChannel: invalid channel %d, the range is %d - %d", chan, NUM_SPEECH_CHANS,
+    if (channel_id < NUM_SPEECH_CHANS || channel_id >= game.GameChannelCount)
+        quitprintf("!AudioClip.PlayOnChannel: invalid channel %d, the range is %d - %d", channel_id, NUM_SPEECH_CHANS,
                    game.GameChannelCount - 1);
     if (priority == SCR_NO_VALUE)
         priority = clip->DefaultPriority;
     if (repeat == SCR_NO_VALUE)
         repeat = clip->IsRepeatingByDefault != 0;
-    return play_audio_clip_on_channel(clip, chan, priority, repeat);
+    return play_audio_clip_on_channel(clip, channel_id, priority, repeat);
 }
 
-ScriptAudioChannel *AudioClip_PlayAsType(AudioClip *clip, int type, int chan, int priority, int repeat)
+ScriptAudioChannel *AudioClip_PlayAsType(AudioClip *clip, int type, int channel_id, int priority, int repeat)
 {
     Game &game = Game::Current();
     if (type <= AUDIOTYPE_SPEECH || static_cast<uint32_t>(type) >= game.AudioClipTypes.size())
         quitprintf("!AudioClip.PlayAsType: invalid audio type %d, the range is %u - %u", type, AUDIOTYPE_SPEECH + 1,
                    static_cast<uint32_t>(game.AudioClipTypes.size() - 1));
-    if (chan != SCR_NO_VALUE && (chan < NUM_SPEECH_CHANS || chan >= game.GameChannelCount))
-        quitprintf("!AudioClip.PlayAsType: invalid channel %d, the range is %d - %d", chan, NUM_SPEECH_CHANS,
+    if (channel_id != SCR_NO_VALUE && (channel_id < NUM_SPEECH_CHANS || channel_id >= game.GameChannelCount))
+        quitprintf("!AudioClip.PlayAsType: invalid channel %d, the range is %d - %d", channel_id, NUM_SPEECH_CHANS,
                    game.GameChannelCount - 1);
-    if (chan == SCR_NO_VALUE)
-        chan = -1;
+    if (channel_id == SCR_NO_VALUE)
+        channel_id = -1;
     if (priority == SCR_NO_VALUE)
         priority = clip->DefaultPriority;
     if (repeat == SCR_NO_VALUE)
         repeat = clip->IsRepeatingByDefault != 0;
-    return play_audio_clip(AudioPlayback(clip, type), chan, priority, repeat);
+    return play_audio_clip(AudioPlayback(clip, type), channel_id, priority, repeat);
 }
 
 int AudioClip_GetProperty(AudioClip *clip, const char *property)

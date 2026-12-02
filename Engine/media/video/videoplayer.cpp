@@ -407,16 +407,16 @@ void VideoPlayer::BufferVideo()
     // Try to retrieve one video frame from decoder
     const bool must_conv =
         (_targetSize != _frameSize || _targetDepth != _frameDepth || ((_flags & kVideo_AccumFrame) != 0));
-    Bitmap *usebuf = must_conv ? _vframeBuf.get() : target_frame.get();
+    Bitmap *use_buf = must_conv ? _vframeBuf.get() : target_frame.get();
     float frame_ts = -1.f;
-    if (!NextVideoFrame(usebuf, frame_ts))
+    if (!NextVideoFrame(use_buf, frame_ts))
     {
         // failed to get frame, so move prepared target frame into the pool for now
         _videoFramePool.push(std::move(target_frame));
         return;
     }
 
-    const auto decoded_frame_sz = usebuf->GetDataSize();
+    const auto decoded_frame_sz = use_buf->GetDataSize();
     // Convert frame_ts to our playback speed
     frame_ts = frame_ts * _targetFrameTime / _frameTime;
 #if (VIDEO_DEBUG_VERBOSE)
@@ -432,14 +432,14 @@ void VideoPlayer::BufferVideo()
         // Use intermediate true-color buffer if necessary
         if (_hicolBuf)
         {
-            _hicolBuf->Blit(usebuf);
-            usebuf = _hicolBuf.get();
+            _hicolBuf->Blit(use_buf);
+            use_buf = _hicolBuf.get();
         }
 
         if (_targetSize == _frameSize)
-            target_frame->Blit(usebuf);
+            target_frame->Blit(use_buf);
         else
-            target_frame->StretchBlt(usebuf, RectWH(_targetSize));
+            target_frame->StretchBlt(use_buf, RectWH(_targetSize));
     }
 
     const auto input_dur_ms = ToMillisecondsF(Clock::now() - input_start);
@@ -468,33 +468,33 @@ void VideoPlayer::BufferAudio()
         return; // queue limit reached
 
     // Get one frame from the pool, if present, otherwise allocate a new one
-    std::unique_ptr<SoundBuffer> aframe;
+    std::unique_ptr<SoundBuffer> audio_frame;
     if (_audioFramePool.empty())
     {
-        aframe.reset(new SoundBuffer());
+        audio_frame.reset(new SoundBuffer());
     }
     else
     {
-        aframe = std::move(_audioFramePool.top());
+        audio_frame = std::move(_audioFramePool.top());
         _audioFramePool.pop();
     }
 
     const auto input_start = Clock::now();
 
-    if (!NextAudioFrame(*aframe))
+    if (!NextAudioFrame(*audio_frame))
     {
         // failed to get frame, so move prepared frame into the pool for now
-        _audioFramePool.push(std::move(aframe));
+        _audioFramePool.push(std::move(audio_frame));
         return;
     }
 
     const auto input_dur_ms = ToMillisecondsF(Clock::now() - input_start);
 
     // Stats
-    assert(aframe);
+    assert(audio_frame);
     _stats.AudioIn.Frames++;
-    _stats.AudioIn.TotalDataSz += aframe->Size();
-    _stats.AudioIn.TotalDurMs += aframe->DurationMs();
+    _stats.AudioIn.TotalDataSz += audio_frame->Size();
+    _stats.AudioIn.TotalDurMs += audio_frame->DurationMs();
     _stats.AudioIn.TotalTime += static_cast<uint64_t>(input_dur_ms);
     _stats.AudioIn.AvgTimePerFrame = static_cast<double>(_stats.AudioIn.TotalTime) / _stats.AudioIn.Frames;
     _stats.AudioIn.MaxTimePerFrame = std::max(_stats.AudioIn.MaxTimePerFrame, input_dur_ms);
@@ -503,8 +503,8 @@ void VideoPlayer::BufferAudio()
     _stats.BufferedAudioAcum += _audioQueueDurMs;
 
     // Push final frame to the queue
-    _audioQueueDurMs += aframe->DurationMs();
-    _audioFrameQueue.push_back(std::move(aframe));
+    _audioQueueDurMs += audio_frame->DurationMs();
+    _audioFrameQueue.push_back(std::move(audio_frame));
 }
 
 void VideoPlayer::UpdateStats()
@@ -683,16 +683,16 @@ bool VideoPlayer::ProcessAudio()
     // Push as many frames as audio output can take at once
     do
     {
-        auto aframe = std::move(_audioFrameQueue.front());
+        auto audio_frame = std::move(_audioFrameQueue.front());
         _audioFrameQueue.pop_front();
-        assert(aframe);
+        assert(audio_frame);
 
-        if (_audioOut->PutData(*aframe) > 0u)
+        if (_audioOut->PutData(*audio_frame) > 0u)
         {
             // Stats
             _stats.AudioOut.Frames++;
-            _stats.AudioOut.TotalDataSz += aframe->Size();
-            _stats.AudioOut.TotalDurMs += aframe->DurationMs();
+            _stats.AudioOut.TotalDataSz += audio_frame->Size();
+            _stats.AudioOut.TotalDurMs += audio_frame->DurationMs();
             const float play_dur = ToMillisecondsF(_playbackDuration);
             const float audio_pos = _audioPosMs;
             const float audio_diff = audio_pos - play_dur;
@@ -701,14 +701,14 @@ bool VideoPlayer::ProcessAudio()
             _stats.AudioTimingDiffs.second = std::max<float>(_stats.AudioTimingDiffs.second, audio_diff);
 
             // Push used frame back to the pool
-            _audioQueueDurMs -= aframe->DurationMs();
+            _audioQueueDurMs -= audio_frame->DurationMs();
             assert(_audioQueueDurMs >= 0.f);
-            _audioFramePool.push(std::move(aframe));
+            _audioFramePool.push(std::move(audio_frame));
         }
         else
         {
             // Cannot play more right now, put back to the queue (in front!)
-            _audioFrameQueue.push_front(std::move(aframe));
+            _audioFrameQueue.push_front(std::move(audio_frame));
             break;
         }
     } while (!_audioFrameQueue.empty());

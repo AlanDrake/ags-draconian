@@ -42,7 +42,7 @@ enum MoveResult
 // position to sync with the current progress.
 // TODO: do not reset mslot in this function, reset externally instead.
 // The move list is the game's (Game::MoveLists).
-MoveResult do_movelist_move(Game &game, short &mslot, int &pos_x, int &pos_y, bool do_step);
+MoveResult do_movelist_move(Game &game, short &movelist_id, int &pos_x, int &pos_y, bool do_step);
 // Update various things on the game frame:
 // moves and animates objects, updates timers, etc.
 void update_game_objects();

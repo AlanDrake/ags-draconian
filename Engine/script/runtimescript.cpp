@@ -302,8 +302,8 @@ bool RuntimeScript::ResolveImports(const SystemImports &simp)
     // To allow real-time import use, the sequence of imports in 'imports[]'
     // and 'resolved_imports[]' should not be modified.
 
-    const size_t numimports = _imports.size();
-    if (numimports == 0)
+    const size_t import_count = _imports.size();
+    if (import_count == 0)
     {
         // [PGB] AFAICS there's nothing wrong with not having any imports, and
         // it doesn't lead to trouble. However, if it turns out that we do need
@@ -312,7 +312,7 @@ bool RuntimeScript::ResolveImports(const SystemImports &simp)
     }
 
     auto &resolved_imports = _resolvedImports;
-    resolved_imports.resize(numimports);
+    resolved_imports.resize(import_count);
     size_t errors = 0, last_err_idx = 0;
     for (size_t import_idx = 0; import_idx < _imports.size(); ++import_idx)
     {
@@ -351,8 +351,8 @@ bool RuntimeScript::ResolveImportFixups()
             continue;
 
         uint32_t const fixup = _fixups[fixup_idx];
-        int32_t const fixupValue = _fixupValues[fixup_idx];
-        uint32_t const import_index = resolved_imports[fixupValue];
+        int32_t const fixup_value = _fixupValues[fixup_idx];
+        uint32_t const import_index = resolved_imports[fixup_value];
         ScriptImport const *import = simp.GetByIndex(import_index);
         if (!import)
         {

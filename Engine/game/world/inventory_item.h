@@ -51,8 +51,8 @@ public:
     explicit InventoryItem(const InventoryItemDef &def) : InventoryItemDef(def) {}
 };
 
-// Tells if item_id is a valid inventory item index; if not, writes a script warning naming apiname.
-bool AssertInvItem(const char *apiname, int item_id);
+// Tells if item_id is a valid inventory item index; if not, writes a script warning naming api_name.
+bool AssertInvItem(const char *api_name, int item_id);
 
 // Sets the sprite of the item's cursor; refreshes the cursor if this item is the one in use.
 void InventoryItem_SetCursorGraphic(ScriptInvItem *item, int sprite);
@@ -84,7 +84,7 @@ void InventoryItem_GetPropertyText(ScriptInvItem *item, const char *property, ch
 const char *InventoryItem_GetTextProperty(ScriptInvItem *item, const char *property);
 // Returns the index of the item shown at the screen position by an inventory window control, -1 if none.
 // The hit options say which GUIs and which controls count.
-int GetInvAt(int x, int y, int gui_hitoptions, int inv_hitoptions);
+int GetInvAt(int x, int y, int gui_hit_options, int inv_hit_options);
 
 // Sets the sprite of the item's cursor; refreshes the cursor if this item is the one in use.
 void set_inv_item_cursorpic(int item_id, int sprite);
@@ -114,7 +114,7 @@ void InventoryItem_SetCursorHotspotY(ScriptInvItem *item, int hotspot_y);
 const char *InventoryItem_GetScriptName(ScriptInvItem *item);
 
 // Script API: InventoryItem::GetAtScreenXY^4
-ScriptInvItem *InventoryItem_GetAtScreenXY(int x, int y, int gui_hitoptions, int inv_hitoptions);
+ScriptInvItem *InventoryItem_GetAtScreenXY(int x, int y, int gui_hit_options, int inv_hit_options);
 
 // Script API: InventoryItem::GetAtScreenXY^2
 ScriptInvItem *InventoryItem_GetAtScreenXY2(int x, int y);

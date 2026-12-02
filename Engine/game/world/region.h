@@ -22,22 +22,22 @@
 class Room;
 
 int GetRegionIDAtRoom(Room &room, int x, int y, int hit_options);
-void Region_SetLightLevel(ScriptRegion *ssr, int brightness);
-int Region_GetLightLevel(ScriptRegion *ssr);
-int Region_GetTintEnabled(ScriptRegion *srr);
-int Region_GetTintRed(ScriptRegion *srr);
-int Region_GetTintGreen(ScriptRegion *srr);
-int Region_GetTintBlue(ScriptRegion *srr);
-int Region_GetTintSaturation(ScriptRegion *srr);
-int Region_GetTintLuminance(ScriptRegion *srr);
-void Region_Tint(ScriptRegion *srr, int red, int green, int blue, int amount, int luminance);
-void Region_SetEnabled(ScriptRegion *ssr, int enable);
-int Region_GetEnabled(ScriptRegion *ssr);
-int Region_GetID(ScriptRegion *ssr);
-void Region_RunInteraction(ScriptRegion *ssr, int mood);
-void RunRegionInteraction(int regnum, int mood);
+void Region_SetLightLevel(ScriptRegion *region, int brightness);
+int Region_GetLightLevel(ScriptRegion *region);
+int Region_GetTintEnabled(ScriptRegion *region);
+int Region_GetTintRed(ScriptRegion *region);
+int Region_GetTintGreen(ScriptRegion *region);
+int Region_GetTintBlue(ScriptRegion *region);
+int Region_GetTintSaturation(ScriptRegion *region);
+int Region_GetTintLuminance(ScriptRegion *region);
+void Region_Tint(ScriptRegion *region, int red, int green, int blue, int amount, int luminance);
+void Region_SetEnabled(ScriptRegion *region, int enable);
+int Region_GetEnabled(ScriptRegion *region);
+int Region_GetID(ScriptRegion *region);
+void Region_RunInteraction(ScriptRegion *region, int mood);
+void RunRegionInteraction(int region_id, int mood);
 
-void DisableGroundLevelAreas(int alsoEffects);
+void DisableGroundLevelAreas(int also_effects);
 void EnableGroundLevelAreas();
 
 void generate_light_table();
@@ -58,19 +58,19 @@ ScriptRegion *Region_GetAtScreenXY2(int x, int y);
 ScriptRegion *Region_GetByName(const char *name);
 
 // Script API: Region::get_ScriptName
-const char *Region_GetScriptName(ScriptRegion *ssr);
+const char *Region_GetScriptName(ScriptRegion *region);
 
 // Script API: Region::Tint^4
-void Region_TintNoLum(ScriptRegion *srr, int red, int green, int blue, int amount);
+void Region_TintNoLum(ScriptRegion *region, int red, int green, int blue, int amount);
 
 // Script API: Region::GetProperty^1
-int Region_GetProperty(ScriptRegion *ssr, const char *property);
+int Region_GetProperty(ScriptRegion *region, const char *property);
 
 // Script API: Region::GetTextProperty^1
-const char *Region_GetTextProperty(ScriptRegion *ssr, const char *property);
+const char *Region_GetTextProperty(ScriptRegion *region, const char *property);
 
 // Script API: Region::SetProperty^2
-bool Region_SetProperty(ScriptRegion *ssr, const char *property, int value);
+bool Region_SetProperty(ScriptRegion *region, const char *property, int value);
 
 // Script API: Region::SetTextProperty^2
-bool Region_SetTextProperty(ScriptRegion *ssr, const char *property, const char *value);
+bool Region_SetTextProperty(ScriptRegion *region, const char *property, const char *value);

@@ -19,27 +19,27 @@
 
 #include "game/dynobj/script_objects.h"
 
-void Hotspot_SetEnabled(ScriptHotspot *hss, int new_value);
-int Hotspot_GetEnabled(ScriptHotspot *hss);
-int Hotspot_GetID(ScriptHotspot *hss);
-int Hotspot_GetWalkToX(ScriptHotspot *hss);
+void Hotspot_SetEnabled(ScriptHotspot *hotspot, int new_value);
+int Hotspot_GetEnabled(ScriptHotspot *hotspot);
+int Hotspot_GetID(ScriptHotspot *hotspot);
+int Hotspot_GetWalkToX(ScriptHotspot *hotspot);
 ;
-int Hotspot_GetWalkToY(ScriptHotspot *hss);
-const char *Hotspot_GetName_New(ScriptHotspot *hss);
-bool Hotspot_IsInteractionAvailable(ScriptHotspot *hhot, int mood);
-void Hotspot_RunInteraction(ScriptHotspot *hss, int mood);
-void RunHotspotInteraction(int hotspothere, int mood);
+int Hotspot_GetWalkToY(ScriptHotspot *hotspot);
+const char *Hotspot_GetName_New(ScriptHotspot *hotspot);
+bool Hotspot_IsInteractionAvailable(ScriptHotspot *hotspot, int mood);
+void Hotspot_RunInteraction(ScriptHotspot *hotspot, int mood);
+void RunHotspotInteraction(int hotspot_id, int mood);
 
-int Hotspot_GetProperty(ScriptHotspot *hss, const char *property);
-void Hotspot_GetPropertyText(ScriptHotspot *hss, const char *property, char *bufer);
-const char *Hotspot_GetTextProperty(ScriptHotspot *hss, const char *property);
+int Hotspot_GetProperty(ScriptHotspot *hotspot, const char *property);
+void Hotspot_GetPropertyText(ScriptHotspot *hotspot, const char *property, char *buffer);
+const char *Hotspot_GetTextProperty(ScriptHotspot *hotspot, const char *property);
 
 // Gets hotspot ID at the given room coordinates;
 // if hotspot is disabled or non-existing, returns 0 (no area)
 int GetHotspotIDAtRoom(int x, int y, int hit_options);
 
 // Script API: Hotspot::get_ScriptName
-const char *Hotspot_GetScriptName(ScriptHotspot *hss);
+const char *Hotspot_GetScriptName(ScriptHotspot *hotspot);
 
 // Script API: Hotspot::GetAtRoomXY^3
 ScriptHotspot *Hotspot_GetAtRoomXY(int x, int y, int hit_options);
@@ -57,10 +57,10 @@ ScriptHotspot *Hotspot_GetAtScreenXY2(int x, int y);
 ScriptHotspot *Hotspot_GetByName(const char *name);
 
 // Script API: Hotspot::set_DisplayName, Hotspot::set_Name
-void Hotspot_SetName(ScriptHotspot *hss, const char *new_name);
+void Hotspot_SetName(ScriptHotspot *hotspot, const char *new_name);
 
 // Script API: Hotspot::SetProperty^2
-bool Hotspot_SetProperty(ScriptHotspot *hss, const char *property, int value);
+bool Hotspot_SetProperty(ScriptHotspot *hotspot, const char *property, int value);
 
 // Script API: Hotspot::SetTextProperty^2
-bool Hotspot_SetTextProperty(ScriptHotspot *hss, const char *property, const char *value);
+bool Hotspot_SetTextProperty(ScriptHotspot *hotspot, const char *property, const char *value);

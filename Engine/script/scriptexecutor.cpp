@@ -54,9 +54,9 @@ static String FormatCallStack(const ScriptExecPosition &pos, const std::deque<Sc
     uint32_t lines_done = 0u;
     for (auto it = callstack.crbegin(); it != callstack.crend() && (lines_done < max_lines); ++lines_done, ++it)
     {
-        String lineBuffer =
+        String line_buffer =
             String::FromFormat("from \"%s\", line %d\n", it->Script->GetSectionName(it->PC).GetCStr(), it->LineNumber);
-        buffer.Append(lineBuffer);
+        buffer.Append(line_buffer);
         if (lines_done == max_lines - 1)
             buffer.Append("(and more...)\n");
     }
@@ -504,15 +504,15 @@ void ScriptExecutor::NotifyAlive()
     _callstack.pop_back();
 
 
-ScriptExecError ScriptExecutor::Run(const RuntimeScript *script, int32_t curpc, const RuntimeScriptValue *params,
+ScriptExecError ScriptExecutor::Run(const RuntimeScript *script, int32_t start_pc, const RuntimeScriptValue *params,
                                     size_t param_count)
 {
     const bool is_nested_run = _current != nullptr;
     const RuntimeScript *was_running = _current;
-    const int oldpc = _pc;
-    const int oldlinenum = _lineNumber;
-    RuntimeScriptValue *const oldstack_begin = _stackBegin;
-    uint8_t *const oldstackdata_begin = _stackdataBegin;
+    const int old_pc = _pc;
+    const int old_line_number = _lineNumber;
+    RuntimeScriptValue *const old_stack_begin = _stackBegin;
+    uint8_t *const old_stackdata_begin = _stackdataBegin;
 
     if (is_nested_run)
     {
@@ -531,8 +531,8 @@ ScriptExecError ScriptExecutor::Run(const RuntimeScript *script, int32_t curpc, 
     SetCurrentScript(script);
     _stackBegin = _registers[SREG_SP].RValue;
     _stackdataBegin = _stackdataPtr;
-    const RuntimeScriptValue oldstack = _registers[SREG_SP];
-    const uint8_t *const oldstackdata = _stackdataPtr;
+    const RuntimeScriptValue old_stack = _registers[SREG_SP];
+    const uint8_t *const old_stackdata = _stackdataPtr;
 
     // object pointer needs to start zeroed
     _registers[SREG_OP].SetScriptObject(nullptr, nullptr);
@@ -546,7 +546,7 @@ ScriptExecError ScriptExecutor::Run(const RuntimeScript *script, int32_t curpc, 
     // Push placeholder for the return value (it will be popped before ret)
     PushValueToStack(RuntimeScriptValue().SetInt32(0));
 
-    const ScriptExecError reterr = Run(curpc);
+    const ScriptExecError reterr = Run(start_pc);
 
     if (reterr != kScExecErr_None)
         return reterr;
@@ -557,7 +557,7 @@ ScriptExecError ScriptExecutor::Run(const RuntimeScript *script, int32_t curpc, 
     {
         ASSERT_STACK_SIZE(param_count);
         PopValuesFromStack(param_count);
-        ASSERT_STACK_UNWINDED(oldstack, oldstackdata);
+        ASSERT_STACK_UNWINDED(old_stack, old_stackdata);
     }
 
     if (is_nested_run)
@@ -566,10 +566,10 @@ ScriptExecError ScriptExecutor::Run(const RuntimeScript *script, int32_t curpc, 
     }
 
     SetCurrentScript(was_running); // switch back to the previous script
-    _pc = oldpc;
-    _lineNumber = oldlinenum;
-    _stackBegin = oldstack_begin;
-    _stackdataBegin = oldstackdata_begin;
+    _pc = old_pc;
+    _lineNumber = old_line_number;
+    _stackBegin = old_stack_begin;
+    _stackdataBegin = old_stackdata_begin;
 
     return cc_has_error() ? kScExecErr_Generic : kScExecErr_None;
 }
@@ -707,12 +707,12 @@ struct ScriptOperation
     inline int Arg3i() const { return static_cast<int32_t>(Cells[3]); }
 };
 
-ScriptExecError ScriptExecutor::Run(int32_t curpc)
+ScriptExecError ScriptExecutor::Run(int32_t start_pc)
 {
-    _pc = curpc;
+    _pc = start_pc;
     _returnValue = -1;
 
-    if ((curpc < 0) || (static_cast<uint32_t>(curpc) >= _codesize))
+    if ((start_pc < 0) || (static_cast<uint32_t>(start_pc) >= _codesize))
     {
         cc_error("specified code offset is not valid");
         return kScExecErr_Generic;
@@ -720,20 +720,20 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
 
     // TODO: many of these local vars should be made ScriptExecutor's private members,
     // and also have duplicates in ScriptThread, where they are copied from on Run
-    // and copied back after Run. Noteably: thisbase, func_callstack, was_just_callas etc.
+    // and copied back after Run. Noteably: this_base, func_callstack, was_just_callas etc.
     // This will be required if we support thread suspending.
-    int32_t thisbase[MAXNEST];
-    int32_t funcstart[MAXNEST];
+    int32_t this_base[MAXNEST];
+    int32_t func_start[MAXNEST];
     int was_just_callas = -1;
-    int curnest = 0;
+    int nest_level = 0;
     int num_args_to_func = -1;
     int next_call_needs_object = 0;
-    thisbase[0] = 0;
-    funcstart[0] = _pc;
+    this_base[0] = 0;
+    func_start[0] = _pc;
     FunctionCallStack func_callstack(16);
-    int loopIterationCheckDisabled = 0;
-    unsigned loopIterations = 0u;      // any loop iterations (needed for timeout test)
-    unsigned loopCheckIterations = 0u; // loop iterations accumulated only if check is enabled
+    int loop_iteration_check_disabled = 0;
+    unsigned loop_iterations = 0u;       // any loop iterations (needed for timeout test)
+    unsigned loop_check_iterations = 0u; // loop iterations accumulated only if check is enabled
 
 #if DEBUG_CC_EXEC
     const bool dump_opcodes = (ccGetOption(SCOPT_DEBUGRUN) != 0) && (_execWriter != nullptr);
@@ -747,7 +747,7 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
     // from memory (a table of sizes, a member), or every instruction waits for the one before it. _pc is only
     // written, for whatever asks where the script is (an error, a function the script calls, the debugger).
     const intptr_t *const code = _code;
-    int32_t pc = curpc;
+    int32_t pc = start_pc;
 
     /* Main bytecode execution loop */
     //=====================================================================
@@ -1016,12 +1016,12 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
         }
         case SCMD_RET:
         {
-            if (loopIterationCheckDisabled > 0)
-                loopIterationCheckDisabled--;
+            if (loop_iteration_check_disabled > 0)
+                loop_iteration_check_disabled--;
 
             ASSERT_STACK_SIZE(1);
             RuntimeScriptValue rval = PopValueFromStack();
-            curnest--;
+            nest_level--;
             pc = rval.IValue;
             _pc = pc;
             if (pc == 0)
@@ -1200,7 +1200,7 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
         {
             // Call another function within same script, just save PC
             // and continue from there
-            if (curnest >= MAXNEST - 1)
+            if (nest_level >= MAXNEST - 1)
             {
                 cc_error("!call stack overflow, recursive call problem?");
                 return kScExecErr_Generic;
@@ -1212,22 +1212,22 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             PushValueToStack(RuntimeScriptValue().SetInt32(pc + CellsOf(SCMD_CALL)));
 
             const auto &reg1 = _registers[instr.Arg1i()];
-            if (thisbase[curnest] == 0)
+            if (this_base[nest_level] == 0)
                 pc = reg1.IValue;
             else
             {
-                pc = funcstart[curnest];
-                pc += (reg1.IValue - thisbase[curnest]);
+                pc = func_start[nest_level];
+                pc += (reg1.IValue - this_base[nest_level]);
             }
 
             next_call_needs_object = 0;
 
-            if (loopIterationCheckDisabled)
-                loopIterationCheckDisabled++;
+            if (loop_iteration_check_disabled)
+                loop_iteration_check_disabled++;
 
-            curnest++;
-            thisbase[curnest] = 0;
-            funcstart[curnest] = pc;
+            nest_level++;
+            this_base[nest_level] = 0;
+            func_start[nest_level] = pc;
             continue; // continue so that the PC doesn't get overwritten
         }
         case SCMD_MEMREADB:
@@ -1278,22 +1278,22 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             // Make sure it's not stuck in a While loop
             if (arg_lit < 0)
             {
-                ++loopIterations;
+                ++loop_iterations;
                 if (_flags & kScExecState_Alive)
                 { // was notified still running, don't do anything
                     _flags &= ~kScExecState_Alive;
-                    loopIterations = 0u;
-                    loopCheckIterations = 0u;
+                    loop_iterations = 0u;
+                    loop_check_iterations = 0u;
                 }
-                else if ((loopIterationCheckDisabled == 0) && (_maxWhileLoops > 0) &&
-                         (++loopCheckIterations > _maxWhileLoops))
+                else if ((loop_iteration_check_disabled == 0) && (_maxWhileLoops > 0) &&
+                         (++loop_check_iterations > _maxWhileLoops))
                 {
                     cc_error("!Script appears to be hung (a while loop ran %d times). The problem may be in a calling "
                              "function; check the call stack.",
-                             loopCheckIterations);
+                             loop_check_iterations);
                     return kScExecErr_Generic;
                 }
-                else if ((loopIterations & 0x3FF) == 0 && // test each 1024 loops (arbitrary)
+                else if ((loop_iterations & 0x3FF) == 0 && // test each 1024 loops (arbitrary)
                          (std::chrono::duration_cast<std::chrono::milliseconds>(FastClock::now() - _lastAliveTs) >
                           timeout))
                 { // minimal timeout occured
@@ -1339,8 +1339,8 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
                 }
                 else
                 {
-                    int elementSize = (hdr.TotalSize / hdr.ElemCount);
-                    cc_error("!Array index out of bounds (index: %d, bounds: 0..%d)", reg1.IValue / elementSize,
+                    int element_size = (hdr.TotalSize / hdr.ElemCount);
+                    cc_error("!Array index out of bounds (index: %d, bounds: 0..%d)", reg1.IValue / element_size,
                              hdr.ElemCount - 1);
                 }
                 return kScExecErr_Generic;
@@ -1381,17 +1381,17 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
                 break;
             }
 
-            int32_t newHandle = ccGetObjectHandleFromAddress(address);
-            if (newHandle == -1)
+            int32_t new_handle = ccGetObjectHandleFromAddress(address);
+            if (new_handle == -1)
                 return kScExecErr_Generic;
 
-            if (handle != newHandle)
+            if (handle != new_handle)
             {
                 ccReleaseObjectReference(handle);
-                ccAddObjectReference(newHandle);
+                ccAddObjectReference(new_handle);
             }
             // Assign always, avoid leaving undefined value
-            _registers[SREG_MAR].WriteInt32(newHandle);
+            _registers[SREG_MAR].WriteInt32(new_handle);
             pc += CellsOf(SCMD_MEMWRITEPTR);
             continue;
         }
@@ -1414,12 +1414,12 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             }
 
             // like memwriteptr, but doesn't attempt to free the old one
-            int32_t newHandle = ccGetObjectHandleFromAddress(address);
-            if (newHandle == -1)
+            int32_t new_handle = ccGetObjectHandleFromAddress(address);
+            if (new_handle == -1)
                 return kScExecErr_Generic;
 
-            ccAddObjectReference(newHandle);
-            _registers[SREG_MAR].WriteInt32(newHandle);
+            ccAddObjectReference(new_handle);
+            _registers[SREG_MAR].WriteInt32(new_handle);
             pc += CellsOf(SCMD_MEMINITPTR);
             continue;
         }
@@ -1496,19 +1496,19 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             const int32_t instance_id = instr.InstanceId();
             // determine the offset into the code of the instance we want
             const RuntimeScript *next_to_run = RuntimeScript::GetLinkedScript(instance_id);
-            uintptr_t callAddr = reg1.PtrU8 - reinterpret_cast<const uint8_t *>(next_to_run->GetCode().data());
-            if (callAddr % sizeof(uintptr_t) != 0)
+            uintptr_t call_addr = reg1.PtrU8 - reinterpret_cast<const uint8_t *>(next_to_run->GetCode().data());
+            if (call_addr % sizeof(uintptr_t) != 0)
             {
                 cc_error("call address not aligned");
                 return kScExecErr_Generic;
             }
-            callAddr /= sizeof(uintptr_t); // size of code elements
+            call_addr /= sizeof(uintptr_t); // size of code elements
 
             PUSH_CALL_STACK();
             const RuntimeScript *was_running = _current;
-            const int oldpc = _pc;
-            const RuntimeScriptValue oldstack = _registers[SREG_SP];
-            const uint8_t *const oldstackdata = _stackdataPtr;
+            const int old_pc = _pc;
+            const RuntimeScriptValue old_stack = _registers[SREG_SP];
+            const uint8_t *const old_stackdata = _stackdataPtr;
 
             // Push placeholder for the return value (it will be popped before ret)
             PushValueToStack(RuntimeScriptValue().SetInt32(0));
@@ -1518,15 +1518,15 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             // TODO: rewrite executor impl here to NOT have any nested Run calls;
             // instead continue same loop, just like in SCMD_CALL,
             // but push "current script" on SCMD_CALLAS and pop "current script" on SCMD_RET.
-            if (Run(static_cast<int32_t>(callAddr)))
+            if (Run(static_cast<int32_t>(call_addr)))
                 return kScExecErr_Generic;
 
             if ((_flags & kScExecState_Aborted) == 0)
-                ASSERT_STACK_UNWINDED(oldstack, oldstackdata);
+                ASSERT_STACK_UNWINDED(old_stack, old_stackdata);
 
             POP_CALL_STACK();
             SetCurrentScript(was_running); // switch back to the previous script
-            _pc = oldpc;
+            _pc = old_pc;
             next_call_needs_object = 0;
             was_just_callas = func_callstack.GetSize();
             num_args_to_func = -1;
@@ -1690,7 +1690,7 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
         case SCMD_THISBASE:
         {
             const auto arg_lit = instr.Arg1i();
-            thisbase[curnest] = arg_lit;
+            this_base[nest_level] = arg_lit;
             pc += CellsOf(SCMD_THISBASE);
             continue;
         }
@@ -1983,8 +1983,8 @@ ScriptExecError ScriptExecutor::Run(int32_t curpc)
             continue;
         }
         case SCMD_LOOPCHECKOFF:
-            if (loopIterationCheckDisabled == 0)
-                loopIterationCheckDisabled++;
+            if (loop_iteration_check_disabled == 0)
+                loop_iteration_check_disabled++;
             pc += CellsOf(SCMD_LOOPCHECKOFF);
             continue;
         default: cc_error("instruction %d is not implemented", instr.Opcode()); return kScExecErr_Generic;
