@@ -29,7 +29,6 @@ namespace Common
 // Mask option for blitting one bitmap on another
 enum BitmapMaskOption
 {
-    // Plain copies bitmap pixels
     kBitmap_Copy,
     // Consider mask color fully transparent and do not copy pixels having it
     kBitmap_Transparency
@@ -62,7 +61,6 @@ namespace BitmapHelper
 // color depth will be used (as previously set for the system).
 // Creates a new bitmap of the given format; the pixel contents are undefined.
 Bitmap *CreateBitmap(int width, int height, int color_depth = 0);
-// Creates a new bitmap and clears it with the transparent color
 Bitmap *CreateTransparentBitmap(int width, int height, int color_depth = 0);
 // Create Bitmap and attach prepared pixel buffer
 Bitmap *CreateBitmap(PixelBuffer &&pxbuf);
@@ -88,7 +86,7 @@ Bitmap *CreateConvertedCopy(const Bitmap *src, int color_depth, bool keep_mask);
 Bitmap *CreateBitmapFromPixels(int width, int height, int dst_color_depth, const uint8_t *pixels,
                                const int src_col_depth, const int src_pitch);
 
-// Write a bitmap into a file; supported formats currently are: BMP, PCX.
+// Write a bitmap into a file; supported formats currently are: BMP, PCX, PNG.
 // FIXME: skip_alpha parameter is added as a hotfix, to be able to reduce
 // image file size when writing 32-bit images which are known to be opaque (like screenshots).
 // Normally this should be replaced with a "destination pixel format OR color depth" parameter.
@@ -98,7 +96,7 @@ inline bool SaveToFile(const Bitmap *bmp, const char *filename, const RGB *pal =
     return SaveToFile(bmp, filename, false, pal);
 }
 // Reads a bitmap from the stream, using file extension as a format hint;
-// supported formats currently are : BMP, PCX.
+// supported formats currently are: BMP, PCX, PNG.
 // Optionally instructs to convert to the bitmap of certain color depth.
 // Optionally assigns a source pixel format, for informational purposes.
 // Optionally fills in a palette, if one was found in the file.
@@ -109,7 +107,7 @@ inline Bitmap *LoadBitmap(Stream *in, const String &ext, PixelFormat *src_fmt = 
     return LoadBitmap(in, ext, 0, src_fmt, pal);
 }
 // Write a bitmap to the stream, optionally along with the palette.
-// Usese file extension as a format hint. Supported formats currently are: BMP, PCX.
+// Uses file extension as a format hint. Supported formats currently are: BMP, PCX, PNG.
 bool SaveBitmap(const Bitmap *bmp, bool skip_alpha, const RGB *pal, Stream *out, const String &ext);
 inline bool SaveBitmap(const Bitmap *bmp, Stream *out, const String &ext)
 {
@@ -127,10 +125,9 @@ void AllocateBitmapAndSubBitmap(Bitmap *parent, Bitmap *child, int sub_width, in
 //
 // Makes the given bitmap opaque (full alpha), while keeping pixel RGB unchanged.
 void MakeOpaque(Bitmap *bmp);
-// Makes the given bitmap opaque (full alpha), while keeping pixel RGB unchanged.
-// Skips mask color (leaves it with zero alpha).
+// As MakeOpaque, but skips mask color (leaves it with zero alpha).
 void MakeOpaqueSkipMask(Bitmap *bmp);
-// Runs over a bitmap and replaces all instances of one color value with another
+// Replaces color1 with color2
 void ReplaceColor(Bitmap *bmp, int color1, int color2);
 // Replaces pixels with alpha <= threshold with standard mask color.
 void ReplaceAlphaWithRGBMask(Bitmap *bmp, int alpha_threshold);

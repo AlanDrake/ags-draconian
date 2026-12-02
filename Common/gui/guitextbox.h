@@ -22,7 +22,7 @@ namespace AGS
 namespace Common
 {
 
-// Slider event indexes;
+// TextBox event indexes;
 // these are used after resolving events map read from game file
 enum TextBoxEventID
 {
@@ -61,7 +61,6 @@ public:
     int GetTextBoxFlags() const { return TextBoxFlags; }
 
     // Script Events
-    // Gets a events schema corresponding to this object's type
     static const ScriptEventSchema &GetEventSchema() { return GUITextBox::_eventSchema; }
     const ScriptEventSchema *GetTypeEventSchema() const override { return &GUITextBox::_eventSchema; }
 
@@ -76,13 +75,11 @@ public:
     void ReadFromFile(Stream *in, GuiVersion gui_version) override;
     void ReadFromFile_Ext363(Stream *in, GuiVersion gui_version) override;
 
-    // Upgrades the GUI control to default looks for 3.6.3
     void SetDefaultLooksFor363() override;
 
 private:
     void DrawTextBoxContents(Bitmap *ds, int x, int y);
 
-    // Script events schema
     static ScriptEventSchema _eventSchema;
 };
 

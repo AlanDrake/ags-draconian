@@ -27,7 +27,6 @@ namespace AGS
 namespace Common
 {
 
-// GraphicFlip tells how to flip (mirror) a sprite
 enum GraphicFlip
 {
     kFlip_None = 0x0,
@@ -129,30 +128,25 @@ inline int Value100ToValue250(const int value100)
     return (value100 * 25) / 10;
 }
 
-// Converts value from range of 250 to range of 100
 inline int Value250ToValue100(const int value250)
 {
     return (value250 * 10) / 25;
 }
 
-// Converts value from range of 100 to range of 255
 inline int Value100ToValue255(const int value100)
 {
     return (value100 * 255) / 100;
 }
 
-// Converts value from range of 250 to range of 255
 inline int Value250ToValue255(const int value250)
 {
     return (value250 * 255) / 250;
 }
 
-// Converts percentage of transparency into alpha
 inline int Trans100ToAlpha255(const int transparency)
 {
     return ((100 - transparency) * 255) / 100;
 }
-// Converts alpha into percentage of transparency
 inline int Alpha255ToTrans100(const int alpha)
 {
     return 100 - ((alpha * 100) / 255);
@@ -170,7 +164,7 @@ inline int Alpha250ToTrans100(const int alpha)
     return 100 - ((alpha * 10) / 25);
 }
 
-// Convert correct 100-ranged transparency into legacy 255-ranged
+// Converts 100-ranged transparency into legacy 255-ranged
 // transparency; legacy inconsistent transparency value range:
 // 0   = opaque,
 // 255 = invisible,
@@ -187,8 +181,6 @@ inline int Trans100ToLegacyTrans255(const int transparency)
     }
 }
 
-// Convert legacy 255-ranged "incorrect" transparency into proper
-// 100-ranged transparency.
 inline int LegacyTrans255ToTrans100(const int legacy_transparency)
 {
     switch (legacy_transparency)
@@ -217,7 +209,6 @@ inline int LegacyTrans100ToAlpha255(const int legacy_transparency)
     }
 }
 
-// Convert legacy 255-ranged transparency into proper 255-ranged alpha
 inline int LegacyTrans255ToAlpha255(const int legacy_transparency)
 {
     switch (legacy_transparency)
@@ -230,7 +221,6 @@ inline int LegacyTrans255ToAlpha255(const int legacy_transparency)
     }
 }
 
-// Convert 255-ranged alpha into legacy 255-ranged transparency
 inline int Alpha255ToLegacyTrans255(const int alpha)
 {
     switch (alpha)
@@ -258,8 +248,7 @@ inline int OpacityToTrans100(const int opacity)
     return trans < 0 ? 0 : trans;
 }
 
-// Convert Alignment to the graphic anchor, which is a
-// normalized relative coordinates in [0; 1] range
+// The anchor is in normalized relative coordinates, [0; 1] range
 inline Pointf GetGraphicAnchorFromAlignment(FrameAlignment align)
 {
     float x;

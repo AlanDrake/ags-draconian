@@ -56,22 +56,18 @@ enum RoomFileErrorType
 enum RoomFileBlock
 {
     kRoomFblk_None = 0,
-    // Main room data
     kRoomFblk_Main = 1,
     // Room script text source (was present in older room formats)
     kRoomFblk_Script = 2,
     // Old versions of compiled script (no longer supported)
     kRoomFblk_CompScript = 3,
     kRoomFblk_CompScript2 = 4,
-    // Names of the room objects
     kRoomFblk_ObjectNames = 5,
     // Secondary room backgrounds
     kRoomFblk_AnimBg = 6,
-    // Contemporary compiled script
+    // The compiled script that rooms hold now
     kRoomFblk_CompScript3 = 7,
-    // Custom properties
     kRoomFblk_Properties = 8,
-    // Script names of the room objects
     kRoomFblk_ObjectScNames = 9,
     // End of room data tag
     kRoomFile_EOF = 0xFF,
@@ -90,16 +86,13 @@ typedef std::unique_ptr<Stream> UStream;
 // RoomDataSource defines a successfully opened room file
 struct RoomDataSource
 {
-    // Signature of the current room format
     static const String Signature;
 
-    // Name of the asset file
+    // Empty when the stream does not come from a file
     String Filename;
-    // Room file format version
     RoomFileVersion DataVersion = kRoomVersion_Undefined;
-    // Tool identifier (like version) this game was compiled with
+    // The tool (and its version) that compiled the room
     String CompiledWith;
-    // A ponter to the opened stream
     UStream InputStream;
 
     RoomDataSource() = default;
@@ -111,16 +104,14 @@ struct RoomDataSource
     }
 };
 
-// Auxiliary room data, not commonly needed for running the room at runtime,
-// but may be required for importing design-time data or other.
+// Room data that running the room does not need
 class RoomDataAux
 {
 public:
     String ScriptText;
 };
 
-// Full room data, includes both runtime and design-time data,
-// including obsolete data from 2.x editors
+// A room together with its auxiliary data
 class RoomDataExt : public RoomDef, public RoomDataAux
 {
 };
@@ -128,21 +119,18 @@ class RoomDataExt : public RoomDef, public RoomDataAux
 
 // Opens room data for reading from the file; on success assigns a stream to RoomDataSource
 HRoomFileError OpenRoomFile(const String &filename, RoomDataSource &src);
-// Opens room data for reading from the arbitrary stream found in RoomDataSource
+// Reads the header of the stream that src already holds
 HRoomFileError OpenRoomFile(RoomDataSource &src);
-// Reads room data
 HRoomFileError ReadRoomData(RoomDef *room, std::unique_ptr<Stream> &&in, RoomFileVersion data_ver);
 // Reads room data and fills in auxiliary data, if one is found in the stream.
 HRoomFileError ReadRoomData(RoomDataExt *room, std::unique_ptr<Stream> &&in, RoomFileVersion data_ver);
-// Applies necessary updates, conversions and fixups to the loaded data
-// making it compatible with current engine
+// Fixes up the loaded data and converts what older room versions stored differently
 HRoomFileError UpdateRoomData(RoomDef *room, RoomFileVersion data_ver, const std::vector<SpriteInfo> *sprite_infos);
-// Loads new room data into the given RoomDef object and upgrade it to the latest version
+// Frees and resets room, then reads it and calls UpdateRoomData
 HRoomFileError LoadRoom(RoomDef *room, std::unique_ptr<Stream> &&in, const std::vector<SpriteInfo> *sprite_infos);
-// Writes all room data to the stream
+// Only kRoomVersion_Current can be written; room_aux may be null
 HRoomFileError WriteRoomData(const RoomDef *room, const RoomDataAux *room_aux, Stream *out, RoomFileVersion data_ver,
                              const String &compiled_with);
-// Writes all extended room data to the stream
 HRoomFileError WriteRoomData(const RoomDataExt *room, Stream *out, RoomFileVersion data_ver,
                              const String &compiled_with);
 
@@ -150,24 +138,22 @@ HRoomFileError WriteRoomData(const RoomDataExt *room, Stream *out, RoomFileVersi
 // Helper functions for the non-standard room file reading.
 //
 
-// Additional reading options that let skip certain data.
-// Purposed mainly for the cli tools that perform individual data extraction;
-// helps to reduce operation time and memory consumption (fwiw).
+// Reading options for the tools that extract a part of a room
 struct RoomReadOptions
 {
     bool PartialRead = false;   // tells to ignore if a block is not fully read
     bool SkipImageData = false; // tells to skip room images (backgrounds, masks)
 };
 
-// Reads room data from the only specified room file blocks
+// Reads only the listed blocks and skips the rest; an extension block is listed as
+// {kRoomFblk_None, "<extension id>"}
 HRoomFileError ReadRoomData(RoomDef *room, RoomDataAux *room_aux, std::unique_ptr<Stream> &&in,
                             RoomFileVersion data_ver,
                             const std::vector<std::pair<RoomFileBlock, String>> &blocks_to_read,
                             const RoomReadOptions &read_opts);
 
-// Extracts text script from the room file, if it's available.
-// Historically, text sources were kept inside packed room files before AGS 3.*.
-// FIXME: this is only used by 3.x Editor when importing pre-3.x rooms, remove in 4.x.
+// Extracts the script's source text from the room file, if it has one;
+// the Editor's load_room_script (Editor/AGS.Native/agsnative.cpp) calls it
 HRoomFileError ExtractScriptText(String &script, std::unique_ptr<Stream> &&in, RoomFileVersion data_ver);
 
 } // namespace Common

@@ -69,9 +69,7 @@ public:
 
     void SetScriptName(const std::string &name);
 
-    // write the script to disk (after compiling)
     void Write(AGS::Common::Stream *out) const;
-    // read back a script written with Write
     bool Read(AGS::Common::Stream *in);
 };
 

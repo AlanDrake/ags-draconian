@@ -22,8 +22,7 @@ namespace AGS
 namespace Common
 {
 
-// Defines button placeholder mode; the mode is set
-// depending on special tags found in button text
+// Set from the tags (INV), (INVNS) and (INVSHR) in the button's text
 enum GUIButtonPlaceholder : int
 {
     kButtonPlace_None,
@@ -98,7 +97,6 @@ struct GUIButtonState
     color_t CurrentBackColor = 0;
     color_t CurrentBorderColor = 0;
     color_t CurrentTextColor = 0;
-    // type of content placeholder, if any
     GUIButtonPlaceholder Placeholder = kButtonPlace_None;
     // A flag indicating unnamed button; this is a convenience trick:
     // buttons are created named "New Button" in the editor, and users
@@ -112,7 +110,6 @@ struct GUIButtonState
 class GUIButton : public GUITextFieldControl, protected GUIButtonDef, protected GUIButtonState
 {
 public:
-    // Default text padding
     static const int DefaultHorPadding = 1;
     static const int DefaultVerPadding = 1;
 
@@ -177,7 +174,6 @@ public:
     bool IsPushed() const { return MouseOver && Pushed; }
 
     // Script Events
-    // Gets a events schema corresponding to this object's type
     static const ScriptEventSchema &GetEventSchema() { return GUIButton::_eventSchema; }
     const ScriptEventSchema *GetTypeEventSchema() const override { return &GUIButton::_eventSchema; }
 
@@ -202,31 +198,24 @@ public:
     void ReadFromFile(Stream *in, GuiVersion gui_version) override;
     void ReadFromFile_Ext363(Stream *in, GuiVersion gui_version) override;
 
-    // Upgrades the GUI control to default looks for 3.6.3
     void SetDefaultLooksFor363() override;
 
-    // Notifies this object about a sprite being modified
     void OnSpriteUpdate(int sprite_num) override;
 
 private:
-    // Reports that any of the basic colors have changed;
-    // the button will update its current colors depending on its state
+    // The button updates its current colors
     void OnColorsChanged() override;
-    // Reports that the new text is set
     void OnTextChanged() override;
-    // Reports that the text color has changed
     void OnTextColorChanged() override;
 
     void DrawImageButton(Bitmap *ds, int x, int y, bool draw_disabled);
     void DrawText(Bitmap *ds, int x, int y, bool draw_disabled);
     void DrawTextButton(Bitmap *ds, int x, int y, bool draw_disabled);
     void PrepareTextToDraw();
-    // Update current image and colors depending on the button's state
     void UpdateCurrentImage();
     void SetCurrentImage(int image, SpriteTransformFlags flags, int x_offset, int y_offset);
     void SetCurrentColors(int bg_color, int border_color, int text_color);
 
-    // Script events schema
     static ScriptEventSchema _eventSchema;
 };
 

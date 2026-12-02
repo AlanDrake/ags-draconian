@@ -44,7 +44,7 @@ namespace Common
 
 static void cpackbitl(const uint8_t *line, size_t size, Stream *out)
 {
-    size_t cnt = 0; // bytes encoded
+    size_t cnt = 0; // elements encoded
 
     while (cnt < size)
     {
@@ -79,12 +79,12 @@ static void cpackbitl(const uint8_t *line, size_t size, Stream *out)
             out->Write(line + i, j - i + 1);
             cnt += j - i + 1;
         }
-    } // end while
+    }
 }
 
 static void cpackbitl16(const uint16_t *line, size_t size, Stream *out)
 {
-    size_t cnt = 0; // bytes encoded
+    size_t cnt = 0; // elements encoded
 
     while (cnt < size)
     {
@@ -96,7 +96,7 @@ static void cpackbitl16(const uint16_t *line, size_t size, Stream *out)
             j_max = size - 1;
 
         if (static_cast<uint32_t>(i) == size - 1)
-        { //......last byte alone
+        { //......last element alone
             out->WriteInt8(0);
             out->WriteInt16(line[i]);
             cnt++;
@@ -119,12 +119,12 @@ static void cpackbitl16(const uint16_t *line, size_t size, Stream *out)
             out->WriteArray(line + i, j - i + 1, 2);
             cnt += j - i + 1;
         }
-    } // end while
+    }
 }
 
 static void cpackbitl32(const uint32_t *line, size_t size, Stream *out)
 {
-    size_t cnt = 0; // bytes encoded
+    size_t cnt = 0; // elements encoded
 
     while (cnt < size)
     {
@@ -136,7 +136,7 @@ static void cpackbitl32(const uint32_t *line, size_t size, Stream *out)
             j_max = size - 1;
 
         if (static_cast<uint32_t>(i) == size - 1)
-        { //......last byte alone
+        { //......last element alone
             out->WriteInt8(0);
             out->WriteInt32(line[i]);
             cnt++;
@@ -159,7 +159,7 @@ static void cpackbitl32(const uint32_t *line, size_t size, Stream *out)
             out->WriteArray(line + i, j - i + 1, 4);
             cnt += j - i + 1;
         }
-    } // end while
+    }
 }
 
 static int cunpackbitl(uint8_t *line, size_t size, Stream *in)
@@ -206,7 +206,7 @@ static int cunpackbitl(uint8_t *line, size_t size, Stream *in)
 
 static int cunpackbitl16(uint16_t *line, size_t size, Stream *in)
 {
-    size_t n = 0; // number of bytes decoded
+    size_t n = 0; // number of elements decoded
 
     while (n < size)
     {
@@ -248,7 +248,7 @@ static int cunpackbitl16(uint16_t *line, size_t size, Stream *in)
 
 static int cunpackbitl32(uint32_t *line, size_t size, Stream *in)
 {
-    size_t n = 0; // number of bytes decoded
+    size_t n = 0; // number of elements decoded
 
     while (n < size)
     {
@@ -300,6 +300,7 @@ bool rle_compress(const uint8_t *data, size_t data_sz, int image_bpp, Stream *ou
     return true;
 }
 
+// FIXME: always returns true, also when the data does not fit the buffer (the -1 of cunpackbitl is dropped)
 bool rle_decompress(uint8_t *data, size_t data_sz, int image_bpp, Stream *in)
 {
     switch (image_bpp)

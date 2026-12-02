@@ -12,8 +12,7 @@
 //
 //=============================================================================
 //
-// This unit provides functions for reading and writing compiled translation
-// file.
+// This unit provides functions for reading compiled translation file.
 //
 //=============================================================================
 #pragma once
@@ -62,14 +61,13 @@ enum TextDirectionMode
     kTextDirection_RTL = 2
 };
 
-// Miscellaneous translation flags
 enum TraOptionFlags
 {
     // Translate Parser.Said input automatically
     kTraOpt_AutoTranslateSaid = 0x0001
 };
 
-// Flag-set specifies which of the font info's fields are valid
+// Tells which of the font info's fields are valid
 enum FontFieldFlags
 {
     kFontField_None = 0,
@@ -107,11 +105,11 @@ struct TranslationOptions
     String EncodingHint;
     String GameEncodingHint;
     String LanguageHint;
-    int NormalFont = -1;                                    // replacement for normal font, or -1 for default
-    int SpeechFont = -1;                                    // replacement for speech font, or -1 for default
-    TextDirectionMode RightToLeft = kTextDirection_Default; // r2l text mode
-    int OptFlags = 0;                                       // misc translation options
-    StringMap StrOptions;                                   // to store extended options with string values
+    int NormalFont = -1; // replacement for normal font, or -1 for default
+    int SpeechFont = -1; // replacement for speech font, or -1 for default
+    TextDirectionMode RightToLeft = kTextDirection_Default;
+    int OptFlags = 0;     // TraOptionFlags
+    StringMap StrOptions; // options with string values, by name
     std::unordered_map<int, FontOverride> FontOverrides;
 };
 
@@ -130,7 +128,6 @@ struct Translation : TranslationOptions
 
 // Parses translation data and tests whether it matches the given game
 HError TestTraGameID(int game_uid, const String &game_name, std::unique_ptr<Stream> &&in);
-// Reads full translation data from the provided stream
 HError ReadTraData(Translation &tra, std::unique_ptr<Stream> &&in);
 
 } // namespace Common

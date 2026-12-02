@@ -126,9 +126,8 @@ struct GUIState
     Point MouseWasAt = {-1, -1};  // last mouse cursor position
     bool ControlsChanged = false; // flag tells that GUI controls have changed position or image
     bool IsPolling = false;       // inside the polling process
-    // Array of child control references (not exclusively owned!)
+    // Not exclusively owned!
     std::vector<GUIControl *> Controls;
-    // Sorted array of controls in z-order.
     std::vector<int> ControlDrawOrder;
 
     // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
@@ -159,9 +158,7 @@ public:
     }
 
     // Properties
-    // Tells if GUI is enabled
     bool IsEnabled() const override { return true /* GUIMain is always enabled */; }
-    // Tells if GUI will react on clicking on it
     bool IsClickable() const override { return (Flags & kGUIMain_Clickable) != 0; }
     // Tells if GUI's visibility is overridden and it won't be displayed on
     // screen regardless of Visible property (until concealed mode is off).
@@ -170,10 +167,8 @@ public:
     // Normally Visible property determines whether GUI is allowed to be seen,
     // but there may be other settings that override it.
     bool IsDisplayed() const { return IsVisible() && !IsConcealed(); }
-    // Tells if given coordinates are within interactable area of gui
     // NOTE: this currently tests for actual visibility and Clickable property
     bool IsInteractableAt(int x, int y) const;
-    // Tells if gui is a text window
     bool IsTextWindow() const { return (Flags & kGUIMain_TextWindow) != 0; }
     // Tells if GUI is *allowed* to be displayed and interacted with.
     // This does not necessarily mean that it is displayed right now, because
@@ -181,14 +176,11 @@ public:
     // For example GUI with kGUIPopupMouseY style will not be shown unless
     // mouse cursor is at certain position on screen.
     bool IsVisible() const override { return (Flags & kGUIMain_Visible) != 0; }
-    // Sets whether GUI is enabled or disabled
     void SetEnabled(bool on) override { /* GUIMain is always enabled */ }
-    // Sets whether GUI should react to player clicking on it
     void SetClickable(bool on) override;
     // Override GUI visibility; when in concealed mode GUI won't show up
     // even if Visible = true
     void SetConceal(bool on);
-    // Sets whether GUI is allowed to be displayed on screen
     void SetVisible(bool on) override;
 
     // Background color; 0 means that the background is not filled
@@ -197,7 +189,7 @@ public:
     // Foreground color: the border color of a normal GUI, the text color of a text window
     int GetFgColor() const { return ForegroundColor; }
     void SetFgColor(int color);
-    // Background sprite index; 0 or less means no image
+    // 0 or less means no image
     int GetBgImage() const { return BackgroundImage; }
     void SetBgImage(int image);
     GUIPopupStyle GetPopupStyle() const { return PopupStyle; }
@@ -209,45 +201,32 @@ public:
     int GetPadding() const { return Padding; }
     void SetPadding(int padding);
 
-    // Attempts to change control's zorder; returns if zorder changed
+    // Returns if zorder changed
     bool SetControlZOrder(int index, int z_order);
-    // Changes GUI style to the text window or back
     void SetTextWindow(bool on);
-    // Sets highlighted control index
     void SetHighlightControl(int control_index);
 
     // Script Events
-    // Gets a events schema corresponding to this object's type
     static const ScriptEventSchema &GetEventSchema() { return GUIMain::_eventSchema; }
     const ScriptEventSchema *GetTypeEventSchema() const override { return &GUIMain::_eventSchema; }
 
-    // Notifies this object about a sprite being modified
     void OnSpriteUpdate(int sprite_num) override;
 
-    // Tells if GUI controls have graphically changed recently
     bool HasControlsChanged() const { return ControlsChanged; }
-    // Marks GUI as having any of its controls changed its looks.
     void MarkControlChanged();
-    // Clears changed flag
     void ClearChanged() override;
-    // Notify GUI about any of its controls changing its location.
     void NotifyControlPosition();
-    // Notify GUI about one of its controls changing its interactive state.
     void NotifyControlState(int ctrl_id, bool mark_changed);
-    // Resets control-under-mouse detection.
     void ResetOverControl();
 
-    // Finds a control under given screen coordinates, returns control's child ID.
+    // Returns control's child ID.
     // Optionally allows extra leeway (offset in all directions) to let the user grab tiny controls.
     // Optionally only allows clickable controls, ignoring non-clickable ones.
     int FindControlAt(int at_x, int at_y, int leeway = 0, bool must_be_clickable = true) const;
     // Returns the last control which was under mouse cursor, or -1 if none
     int GetControlUnderMouse() const;
-    // Gets the number of the GUI child controls
     int GetControlCount() const;
-    // Gets control by its child's index
     GUIControl *GetControl(int index) const;
-    // Gets child control's type, looks up with child's index
     GUIControlType GetControlType(int index) const;
     // Gets child control's global ID, looks up with child's index
     int GetControlID(int index) const;
@@ -262,22 +241,20 @@ public:
     void RemoveAllControls();
 
     // Operations
-    // Moves the control to the top of the z-order; returns if z-order changed
+    // Returns if z-order changed
     bool BringControlToFront(int index);
     // Draws the GUI's own background and border, without controls
     void DrawSelf(Bitmap *ds);
-    // Draws the GUI with all its visible controls
     void DrawWithControls(Bitmap *ds);
     // Draws only the visible controls, in the z-order
     void DrawControls(Bitmap *ds);
-    // Polls GUI state, providing current cursor (mouse) coordinates.
     // If GUI has focus, then it will trigger OnEnter events for controls.
     void Poll(int mx, int my, bool has_focus);
     // Reconnects this GUIMain with the child controls from the global guiobject collection
     HError RebuildArray(GUIRefCollection &gui_objs);
     // Rebuilds the draw order of controls from their z-order values
     void ResortZOrder();
-    // Moves the control to the bottom of the z-order; returns if z-order changed
+    // Returns if z-order changed
     bool SendControlToBack(int index);
 
     // Events
@@ -290,7 +267,6 @@ public:
     void UpdateDerivedValues() override;
 
     // Serialization
-    // Reads the GUI from the game data
     void ReadFromFile(Stream *in, GuiVersion gui_version);
 
 private:
@@ -300,15 +276,12 @@ private:
     // Resets control under mouse and/or pressed by mouse
     void ResetActiveControl();
 
-    // Script events schema
     static ScriptEventSchema _eventSchema;
 };
 
 
-// Global GUI options
 struct GuiOptions
 {
-    // Clip GUI control's contents to the control's rectangle
     bool ClipControls = true;
     // How the GUI controls are drawn when the interface is disabled.
     // This parameter is normally checked only when the *individual* gui control
@@ -316,9 +289,7 @@ struct GuiOptions
     // If you need to check the global interface disabled state,
     // then refer to GuiContext::DisabledState instead.
     GuiDisableStyle DisabledStyle = kGuiDis_Unchanged;
-    // Whether draw disabled effect over inventory windows
     bool GreyOutInvWindow = false;
-    // Whether to graphically outline GUI controls
     bool OutlineControls = false;
 
     //
@@ -335,9 +306,8 @@ class SpriteCache;
 struct GuiContext
 {
 public:
-    // Game's native color depth, in bits per pixel, saved for the GUI reference
+    // In bits per pixel
     int GameColorDepth = 0;
-    // Working in software drawing mode
     bool SoftwareRender = false;
     // Name of locale to use for the text collation (where applicable)
     String TextLocaleName;
@@ -354,7 +324,6 @@ public:
     int GuiExcludedFromDisabled = -1;
     int GuiControlExcludedFromDisabled = -1;
     // Resolved macro values for the label:
-    // A title of the game
     String GameTitle;
     // A label from the object under the cursor
     String Overhotspot;
@@ -381,13 +350,12 @@ extern GuiVersion GameGuiVersion;
 extern GuiOptions Options;
 extern GuiContext Context;
 
-// Tells if the game interface is currently in disabled state
 inline bool IsEnabledState()
 {
     return GUI::Context.DisabledState == kGuiDis_Undefined;
 }
 
-// Tells if the GUI should be drawn, taking global disabled interface state into account
+// Takes global disabled interface state into account
 inline bool IsGUIVisible(const GUIMain *gui)
 {
     return gui->IsDisplayed() &&
@@ -398,20 +366,19 @@ inline bool IsGUIVisible(const GUIMain *gui)
             !((GUI::Context.DisabledState == kGuiDis_Off) && (gui->GetPopupStyle() != kGUIPopupNoAutoRemove)));
 }
 
-// Tells if the gui control should be excluded from the disabled state check
 inline bool IsExcludedFromDisabled(const GUIControl *control)
 {
     return (control->GetID() == GUI::Context.GuiControlExcludedFromDisabled) &&
            (control->GetParentID() == GUI::Context.GuiExcludedFromDisabled);
 }
 
-// Tells if the gui control is considered enabled, taking global disabled interface state into account
+// Takes global disabled interface state into account
 inline bool IsGUIEnabled(const GUIObject *object)
 {
     return object->IsEnabled() && (GUI::Context.DisabledState == kGuiDis_Undefined);
 }
 
-// Tells if the gui control is considered visible, taking global disabled interface state into account
+// Takes global disabled interface state into account
 inline bool IsGUIVisible(const GUIControl *control)
 {
     return control->IsVisible() &&
@@ -424,7 +391,6 @@ inline bool IsGUIVisible(const GUIControl *control)
              !(!control->IsEnabled() && (GUI::Options.DisabledStyle == kGuiDis_Blackout))));
 }
 
-// Tells if the gui control should be drawn with disabled effect
 inline bool ShouldDrawDisabled(const GUIControl *control)
 {
     return
@@ -436,8 +402,7 @@ inline bool ShouldDrawDisabled(const GUIControl *control)
          (!control->IsEnabled() && (GUI::Options.DisabledStyle == kGuiDis_Greyout)));
 }
 
-// Tells if the inventory window should be drawn with disabled effect;
-// this is a special handling for inventory window, which has its own setting in the engine
+// This is a special handling for inventory window, which has its own setting in the engine
 inline bool ShouldDrawDisabled(const GUIInvWindow *inv)
 {
     // If either whole interface is disabled with "grey out" style,
@@ -465,22 +430,15 @@ int GetStandardColor(int index);
 //     bitmap->GetCompatibleColor(GUI::GetStandardColor(index));
 int GetStandardColorForBitmap(int index);
 
-// Applies current text direction setting (may depend on multiple factors)
+// May depend on multiple factors
 String ApplyTextDirection(const String &text);
-// Calculates the text's draw position, given the alignment
-// optionally returns the real graphical rect that the text would occupy
+// Optionally returns the real graphical rect that the text would occupy
 Rect CalcTextPosition(const String &text, int font, const Rect &frame, FrameAlignment align, Rect *gr_rect = nullptr);
 // Calculates the text's draw position and horizontal extent,
 // using strictly horizontal alignment
 Line CalcTextPositionHor(const String &text, int font, int x1, int x2, int y, FrameAlignment align);
-// Calculates the graphical rect that the text would occupy
-// if drawn at the given coordinates
 Rect CalcTextGraphicalRect(const String &text, int font, const Point &at);
-// Calculates the graphical rect that the text would occupy
-// if drawn aligned to the given frame
 Rect CalcTextGraphicalRect(const String &text, int font, const Rect &frame, FrameAlignment align);
-// Calculates the graphical rect that the multiline text would occupy
-// if drawn aligned to the given frame
 Rect CalcTextGraphicalRect(const std::vector<String> &text, size_t item_count, int font, int line_spacing,
                            const Rect &frame, FrameAlignment align, bool limit_by_frame = true);
 // Returns max potential negative offset position of a font's glyphs.
@@ -491,10 +449,8 @@ int CalcFontGraphicalHExtent(int font);
 Line CalcFontGraphicalVExtent(int font);
 // Draw standard "shading" effect over rectangle
 void DrawDisabledEffect(Bitmap *ds, const Rect &rc);
-// Draw text aligned inside rectangle
 void DrawTextAligned(Bitmap *ds, const String &text, int font, color_t text_color, color_t outline_color,
                      const Rect &frame, FrameAlignment align);
-// Draw text aligned horizontally inside given bounds
 void DrawTextAlignedHor(Bitmap *ds, const String &text, int font, color_t text_color, color_t outline_color, int x1,
                         int x2, int y, FrameAlignment align);
 void DrawTextAlignedHor(Bitmap *ds, const String &text, int font, color_t text_color, color_t outline_color,
@@ -505,9 +461,7 @@ void DrawTextLinesAligned(Bitmap *ds, const std::vector<String> &text, size_t it
                           color_t text_color, color_t outline_color, const Rect &frame, FrameAlignment align,
                           bool limit_by_frame = true);
 
-// Parses the string and returns combination of label macro flags
 GUILabelMacro FindLabelMacros(const String &text);
-// Resolves macro tokens found in gui text, returns a new string where the macros are replaced by values
 String ResolveMacroTokens(const String &text);
 // Applies text transformation necessary for rendering, in accordance to the
 // current game settings, such as right-to-left render, and anything else
@@ -517,11 +471,10 @@ String TransformTextForDrawing(const String &text, bool translate, bool apply_di
 size_t SplitLinesForDrawing(const String &text, bool apply_direction, SplitLines &lines, int font, int width,
                             size_t max_lines = -1);
 
-// Reads all GUIs and their controls. Fills guis, gui_objs arrays and gui_version on success.
+// Fills guis, gui_objs arrays and gui_version on success.
 HError ReadGUI(std::vector<GUIMain> &guis, const GameDataVersion data_ver, GuiVersion &gui_version,
                GUIRefCollection &gui_objs, Stream *in);
 
-// Rebuilds GUIs, connecting them to the child controls in memory.
 HError RebuildGUI(std::vector<GUIMain> &guis, GUIRefCollection &gui_objs);
 
 // Exclude the given gui control from disabled state. This means that it will not

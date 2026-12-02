@@ -394,8 +394,7 @@ void GUISlider::ReadFromFile(Stream *in, GuiVersion gui_version)
     MinValue = std::min(MinValue, MaxValue);
     Value = Math::Clamp(Value, MinValue, MaxValue);
 
-    //UpdateMetrics();
-    //UpdateGraphicSpace(); // can't do here, because sprite infos may not be loaded yet
+    // No UpdateMetrics or UpdateGraphicSpace here: the sprite sizes may not be loaded yet
 }
 
 void GUISlider::ReadFromFile_Ext363(Stream *in, GuiVersion gui_version)

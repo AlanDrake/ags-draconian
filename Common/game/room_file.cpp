@@ -31,7 +31,6 @@
 #include "util/memorystream.h"
 #include "util/string_utils.h"
 
-// default number of hotspots to read from the room file
 #define MIN_ROOM_HOTSPOTS             20
 #define LEGACY_ROOM_PASSWORD_LENGTH   11
 #define ROOM_MESSAGE_FLAG_DISPLAYNEXT 200
@@ -83,7 +82,6 @@ String GetRoomBlockName(RoomFileBlock id)
     }
 }
 
-// Read base room object's fields
 void ReadRoomObjectBase(RoomObjectDef &obj, Stream *in)
 {
     obj.Sprite = (uint16_t)in->ReadInt16();
@@ -97,10 +95,9 @@ void ReadRoomObjectBase(RoomObjectDef &obj, Stream *in)
     obj.Flags |= (OBJF_VISIBLE)*on;
 }
 
-// Write base room object's fields
 void WriteRoomObjectBase(const RoomObjectDef &obj, Stream *out)
 {
-    // TODO: expand serialization into 32-bit values at least for the sprite index!!
+    // TODO: the sprite index and the coordinates are 16-bit in the file, a bigger sprite index is cut
     out->WriteInt16((uint16_t)obj.Sprite);
     out->WriteInt16((int16_t)obj.X);
     out->WriteInt16((int16_t)obj.Y);
@@ -108,7 +105,6 @@ void WriteRoomObjectBase(const RoomObjectDef &obj, Stream *out)
     out->WriteInt16(0); // [OBSOLETE], old enabled + visible flag
 }
 
-// Main room data
 HError ReadMainBlock(RoomDef *room, Stream *in, RoomFileVersion data_ver, const RoomReadOptions &read_opts)
 {
     room->BackgroundBPP = in->ReadInt32();
@@ -214,9 +210,6 @@ HError ReadMainBlock(RoomDef *room, Stream *in, RoomFileVersion data_ver, const 
     for (auto &obj : room->Objects)
         obj.Flags |= static_cast<uint16_t>(in->ReadInt16());
 
-    // NOTE: we read MaskResolution here, but in old room formats this field
-    // corresponds to "legacy resolution". Today we re-apply this value in
-    // UpdateRoomData() under certain conditions.
     room->MaskResolution = in->ReadInt16();
     room->WalkAreaCount = in->ReadInt32();
     if (room->WalkAreaCount > MAX_WALK_AREAS)
@@ -300,7 +293,6 @@ HError ReadScriptBlock(String &buf, Stream *in, RoomFileVersion /*data_ver*/)
     return HError::None();
 }
 
-// Compiled room script
 HError ReadCompSc3Block(RoomDef *room, Stream *in, RoomFileVersion /*data_ver*/)
 {
     room->CompiledScript.reset(ccScript::CreateFromStream(in));
@@ -309,7 +301,6 @@ HError ReadCompSc3Block(RoomDef *room, Stream *in, RoomFileVersion /*data_ver*/)
     return HError::None();
 }
 
-// Room object names
 HError ReadObjNamesBlock(RoomDef *room, Stream *in, RoomFileVersion /*data_ver*/)
 {
     size_t name_count = static_cast<uint8_t>(in->ReadInt8());
@@ -325,7 +316,6 @@ HError ReadObjNamesBlock(RoomDef *room, Stream *in, RoomFileVersion /*data_ver*/
     return HError::None();
 }
 
-// Room object script names
 HError ReadObjScNamesBlock(RoomDef *room, Stream *in, RoomFileVersion /*data_ver*/)
 {
     size_t name_count = static_cast<uint8_t>(in->ReadInt8());
@@ -372,7 +362,6 @@ HError ReadAnimBgBlock(RoomDef *room, Stream *in, RoomFileVersion data_ver)
     return HError::None();
 }
 
-// Read custom properties
 HError ReadPropertiesBlock(RoomDef *room, Stream *in, RoomFileVersion /*data_ver*/)
 {
     int prop_ver = in->ReadInt32();
@@ -425,7 +414,7 @@ HError ReadExt399(RoomDef *room, Stream *in, RoomFileVersion /*data_ver*/)
     {
         obj.BlendMode = (BlendMode)in->ReadInt32();
         // Reserved for color options
-        in->Seek(sizeof(int32_t) * 4); // flags, transparency, tint rbgs, light level
+        in->Seek(sizeof(int32_t) * 4); // flags, transparency, tint rgbs, light level
         // Reserved for transform options (see list in savegame format)
         in->Seek(sizeof(int32_t) * 11);
     }
@@ -556,7 +545,6 @@ HError ReadExt_400_AreaNames(RoomDef *room, Stream *in, RoomFileVersion /*data_v
     }
     // NOTE: Hotspot names and script names are written in the Main block,
     // so they are skipped here.
-    //
     if (!ReadAndAssertCount(in, "regions", MAX_ROOM_REGIONS, err))
         return err;
     for (uint8_t i = 0; i < MAX_ROOM_REGIONS; ++i)
@@ -658,7 +646,7 @@ HError ReadRoomBlock(RoomDef *room, RoomDataAux *room_aux, Stream *in, RoomFileB
 
 const String RoomDataSource::Signature = "AGS Room File v2";
 
-// Read room data header and check that we support this format
+// Also checks that the version is supported
 HRoomFileError ReadRoomHeader(RoomDataSource &src)
 {
     Stream *in = src.InputStream.get();
@@ -703,9 +691,7 @@ void WriteRoomHeader(Stream *out, RoomFileVersion data_ver, const String &compil
 
 HRoomFileError OpenRoomFile(const String &filename, RoomDataSource &src)
 {
-    // Cleanup source struct
     src = RoomDataSource();
-    // Try to open room file
     auto in = File::OpenFileRead(filename);
     if (in == nullptr)
         return new RoomFileError(kRoomFileErr_FileOpenFailed, "Filename: %s.", filename.GetCStr());
@@ -752,16 +738,14 @@ HRoomFileError UpdateRoomData(RoomDef *room, RoomFileVersion data_ver, const std
     for (int id = 0; id < MAX_WALK_BEHINDS; ++id)
         room->WalkBehinds[id].ID = id;
 
-    // if they set a continiously scaled area where the top
-    // and bottom zoom levels are identical, set it as a normal
-    // scaled area
+    // A continuously scaled area with the same zoom at the top and the bottom is a normally scaled one
     for (uint32_t i = 0; i < room->WalkAreaCount; ++i)
     {
         if (room->WalkAreas[i].ScalingFar == room->WalkAreas[i].ScalingNear)
             room->WalkAreas[i].ScalingNear = NOT_VECTOR_SCALED;
     }
 
-    // sync bpalettes[0] with room.pal
+    // The first background frame uses the room's palette
     memcpy(room->BgFrames[0].Palette, room->Palette, sizeof(RGB) * 256);
 
     if (data_ver < kRoomVersion_400_24)
@@ -1098,7 +1082,6 @@ void WriteExt_400_AreaNames(const RoomDef *room, Stream *out)
     }
     // NOTE: Hotspot names and script names are written in the Main block,
     // so they are skipped here.
-    //
     out->WriteInt32(MAX_ROOM_REGIONS);
     for (uint8_t i = 0; i < MAX_ROOM_REGIONS; ++i)
     {

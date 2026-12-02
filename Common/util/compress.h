@@ -33,15 +33,18 @@ namespace Common
 // RLE compression
 bool rle_compress(const uint8_t *data, size_t data_sz, int image_bpp, Stream *out);
 bool rle_decompress(uint8_t *data, size_t data_sz, int image_bpp, Stream *in);
-// Packs a 8-bit bitmap using RLE compression, and writes into stream along with the palette
+// Packs a 8-bit bitmap using RLE compression, and writes into stream along with the palette;
+// the palette is always written, as zeroes if pal is null
 void save_rle_bitmap8(Stream *out, const BitmapData &bmdata, const RGB (*pal)[256] = nullptr);
-// Reads a 8-bit bitmap with palette from the stream and unpacks from RLE
+// The palette is skipped if pal is null; returns an empty buffer if the size is not positive
 PixelBuffer load_rle_bitmap8(Stream *in, RGB (*pal)[256] = nullptr);
 
 // LZW compression
 bool lzw_compress(const uint8_t *data, size_t data_sz, int image_bpp, Stream *out);
+// data_sz is the size after decompression, in_sz the compressed size in the stream
 bool lzw_decompress(uint8_t *data, size_t data_sz, int image_bpp, Stream *in, size_t in_sz);
-// Loads bitmap decompressing data using LZW algorithm
+// dst_bpp is in bytes; a palette is stored as full 4-byte RGB entries, unlike the RLE format's;
+// pal may be null to skip it
 PixelBuffer load_lzw(Stream *in, int dst_bpp, RGB (*pal)[256] = nullptr);
 
 // Deflate compression

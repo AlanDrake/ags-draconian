@@ -59,33 +59,26 @@ public:
     static const size_t NoIndex = SIZE_MAX;
     static const String NoString;
 
-    // Standard constructor: intialize empty string
     String();
-    // Copy constructor
     String(const String &);
-    // Move constructor
     String(String &&);
-    // Initialize with std::string
     String(const std::string &str);
-    // Initialize with C-string
     String(const char *cstr);
     // Initialize by copying up to N chars from C-string, or up to the first null-terminator,
     // whichever comes first; never reads past N chars (the buffer may be unterminated)
     String(const char *cstr, size_t length);
-    // Initialize by filling N chars with certain value
     String(char c, size_t count);
     ~String();
 
-    // Get underlying C-string for reading; this method guarantees valid C-string
+    // Never null, always null-terminated
     inline const char *GetCStr() const { return _cstr; }
-    // Get character count
+    // The length in bytes (not UTF-8 characters), without the terminator
     inline size_t GetLength() const { return _len; }
-    // Know if the string is empty (has no meaningful characters)
     inline bool IsEmpty() const { return _len == 0; }
     // Tells if the string is either empty or has only whitespace characters
     bool IsNullOrSpace() const;
 
-    // Those getters are for tests only, hence if AGS_PLATFORM_DEBUG
+    // Those getters are for tests only, hence if AGS_PLATFORM_TEST
 #if AGS_PLATFORM_TEST
     inline const char *GetBuffer() const { return _buf; }
 
@@ -119,14 +112,13 @@ public:
     // String analysis methods
     //-------------------------------------------------------------------------
 
-    // Compares with given string
     int Compare(const String &str) const { return Compare(str._cstr); }
     int Compare(const char *cstr) const;
     int CompareNoCase(const String &str) const { return CompareNoCase(str._cstr); }
     int CompareNoCase(const char *cstr) const;
     int CompareUtf8NoCase(const String &str) const { return CompareUtf8NoCase(str._cstr); }
     int CompareUtf8NoCase(const char *cstr) const;
-    // Compares the leftmost part of this string with given string
+    // With count NoIndex, as many characters are compared as the given string has
     int CompareLeft(const String &str, size_t count = NoIndex) const
     {
         return CompareLeft(str._cstr, count != NoIndex ? count : str._len);
@@ -137,7 +129,6 @@ public:
         return CompareLeftNoCase(str._cstr, count != NoIndex ? count : str._len);
     }
     int CompareLeftNoCase(const char *cstr, size_t count = NoIndex) const;
-    // Compares any part of this string with given string
     int CompareMid(const String &str, size_t from, size_t count = NoIndex) const
     {
         return CompareMid(str._cstr, from, count != NoIndex ? count : str._len);
@@ -148,7 +139,6 @@ public:
         return CompareMidNoCase(str._cstr, from, count != NoIndex ? count : str._len);
     }
     int CompareMidNoCase(const char *cstr, size_t from, size_t count = NoIndex) const;
-    // Compares the rightmost part of this string with given C-string
     int CompareRight(const String &str, size_t count = NoIndex) const
     {
         return CompareRight(str._cstr, count != NoIndex ? count : str._len);
@@ -205,11 +195,11 @@ public:
     // even if there are no separating chars.
     bool FindSection(char separator, size_t first, size_t last, bool exclude_first_sep, bool exclude_last_sep,
                      size_t &from, size_t &to) const;
-    // Search for a first section containing given text.
-    // Returns first character index, or NoIndex is failed.
+    // Finds the first section equal to the given text;
+    // returns its first character index, or NoIndex if there is none.
     size_t FindSection(const String &section_text, char separator, bool case_insensitive = false) const;
 
-    // Get Nth character with bounds check (as opposed to subscript operator)
+    // Gives 0 for an index out of range (as opposed to the subscript operator)
     inline char GetAt(size_t index) const { return (index < _len) ? _cstr[index] : 0; }
     inline char GetLast() const { return (_len > 0) ? _cstr[_len - 1] : 0; }
 
@@ -243,17 +233,12 @@ public:
     // Reads up to N chars from stream
     static String FromStreamCount(Stream *in, size_t count);
 
-    // Creates a lowercased copy of the string
     String Lower() const;
 
-    // Creates a lowercased copy of the utf-8 string
     String LowerUTF8() const;
 
-    // Extract N leftmost characters as a new string
     String Left(size_t count) const;
-    // Extract up to N characters starting from given index
     String Mid(size_t from, size_t count = NoIndex) const;
-    // Extract N rightmost characters
     String Right(size_t count) const;
 
     // Extract leftmost part, separated by the given char; if no separator was
@@ -278,7 +263,6 @@ public:
     void Reserve(size_t max_length);
 
     // Append* methods add content at the string's end, increasing its length
-    // Appends another string to this string
     void Append(const String &str);
     void Append(const char *cstr)
     {
@@ -286,19 +270,14 @@ public:
         Append(str);
     }
     void Append(const char *cstr, size_t len);
-    // Appends a single character
+    // A 0 character is ignored
     void AppendChar(char c);
-    // Appends a formatted string
     void AppendFmt(AGS_FORMAT_STRING_ARG const char *fcstr, ...) AGS_FORMAT_STRING_OBJECT(1);
     void AppendFmtv(AGS_FORMAT_STRING_ARG const char *fcstr, va_list argptr) AGS_FORMAT_STRING_OBJECT_V(1);
     // Clip* methods decrease the string, removing defined part
-    // Cuts off leftmost N characters
     void ClipLeft(size_t count);
-    // Cuts out N characters starting from given index
     void ClipMid(size_t from, size_t count = NoIndex);
-    // Cuts off rightmost N characters
     void ClipRight(size_t count);
-    // Sets string length to zero
     void Empty();
     // Makes a new string by filling N chars with certain value
     void FillString(char c, size_t count);
@@ -310,25 +289,21 @@ public:
     // if string must be truncated to zero length, but retain the allocated
     // memory, call Empty() instead.
     void Free();
-    // Convert string to lowercase equivalent
     void MakeLower();
-    // Convert string to uppercase equivalent
     void MakeUpper();
-    // Convert utf-8 string to lowercase equivalent
     void MakeLowerUTF8();
-    // Merges sequences of same characters into one
+    // Merges runs of c into one character; 0 means runs of any character
     void MergeSequences(char c = 0);
     // Prepend* methods add content before the string's head, increasing its length
-    // Prepends another string to this string
     void Prepend(const String &str);
     void Prepend(const char *cstr)
     {
         String str = String::Wrapper(cstr);
         Prepend(str);
     }
-    // Replaces all occurences of one character with another character
+    // Replaces all occurrences of one character with another character
     void Replace(char what, char with);
-    // Replaces all occurences of one substring with another substring
+    // Replaces all occurrences of one substring with another substring
     void Replace(const String &what, const String &with);
     void Replace(const char *what, const char *with)
     {
@@ -343,13 +318,11 @@ public:
         String str = String::Wrapper(cstr);
         ReplaceMid(from, count, str);
     }
-    // Reverses the string
     void Reverse();
-    // Reverse the multibyte unicode string
-    // FIXME: name? invent some consistent naming for necessary multibyte funcs,
-    // proper utf8 support where necessary
+    // Reverses the string by its UTF-8 characters, not bytes
     void ReverseUTF8();
-    // Overwrite the Nth character of the string; does not change string's length
+    // Overwrites the Nth character; does not change string's length.
+    // Ignored for an index out of range and for a 0 character
     void SetAt(size_t index, char c);
     // Makes a new string by copying up to N chars from C-string, or up to the first
     // null-terminator, whichever comes first; never reads past N chars, so the buffer
@@ -357,11 +330,8 @@ public:
     void SetString(const char *cstr, size_t length = NoIndex);
     // For all Trim functions, if given character value is 0, all whitespace
     // characters (space, tabs, CRLF) are removed.
-    // Remove heading and trailing characters from the string
     void Trim(char c = 0);
-    // Remove heading characters from the string;
     void TrimLeft(char c = 0);
-    // Remove trailing characters from the string
     void TrimRight(char c = 0);
 
     //-------------------------------------------------------------------------
@@ -370,7 +340,6 @@ public:
 
     // Assign String by sharing data reference
     String &operator=(const String &str);
-    // Move operator
     String &operator=(String &&str);
     // Assign std::string by copying contents
     String &operator=(const std::string &str);
@@ -410,7 +379,7 @@ private:
 
     // Internal String data
     char *_cstr; // pointer to actual string data; always valid, never null
-    size_t _len; // valid string length, in characters, excluding null-term
+    size_t _len; // valid string length, in bytes, excluding null-term
 
     // Header of a reference-counted buffer
     struct BufHeader

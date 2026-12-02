@@ -83,7 +83,6 @@ public:
     int GetItemIndexAt(int at_x, int at_y);
 
     // Script Events
-    // Gets a events schema corresponding to this object's type
     static const ScriptEventSchema &GetEventSchema() { return ScriptEventTable::DefaultSchema(); }
     const ScriptEventSchema *GetTypeEventSchema() const override { return &ScriptEventTable::DefaultSchema(); }
 
@@ -102,7 +101,6 @@ public:
     void ReadFromFile_Ext363(Stream *in, GuiVersion gui_version) override;
 
 private:
-    // Internal control's region (content region) was resized
     void OnContentRectChanged() override;
 
     void CalculateNumCells();

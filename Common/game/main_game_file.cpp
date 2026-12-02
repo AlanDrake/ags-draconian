@@ -102,7 +102,6 @@ bool IsMainGameLibrary(const String &filename)
     return false;
 }
 
-// Scans given directory for game data libraries, returns first found or none.
 // Tracks files with standard AGS package names:
 // - *.ags is a standard cross-platform file pattern for AGS games,
 // - ac2game.dat is a legacy file name for very old games,
@@ -130,7 +129,6 @@ String FindGameData(const String &path)
     return "";
 }
 
-// Begins reading main game file from a generic stream
 static HGameFileError OpenMainGameFileBase(MainGameSource &src)
 {
     Stream *in = src.InputStream.get();
@@ -167,9 +165,7 @@ static HGameFileError OpenMainGameFileBase(MainGameSource &src)
 
 HGameFileError OpenMainGameFile(const String &filename, MainGameSource &src)
 {
-    // Cleanup source struct
     src = MainGameSource();
-    // Try to open given file
     auto in = File::OpenFileRead(filename);
     if (!in)
         return new MainGameFileError(kMGFErr_FileOpenFailed, "Tried filename: %s.", filename.GetCStr());
@@ -180,9 +176,7 @@ HGameFileError OpenMainGameFile(const String &filename, MainGameSource &src)
 
 HGameFileError OpenMainGameFileFromDefaultAsset(MainGameSource &src, AssetManager *mgr)
 {
-    // Cleanup source struct
     src = MainGameSource();
-    // Try to find and open main game file
     String filename = MainGameSource::DefaultFilename_v3;
     auto in = mgr->OpenAsset(filename);
     if (!in)
@@ -374,10 +368,8 @@ void UpgradeFonts(GameDef &game, GameDataVersion data_ver)
     }
 }
 
-// Convert audio data to the current version
 void UpgradeAudio(GameDef &game, LoadedGameEntities &ents, GameDataVersion data_ver) {}
 
-// Convert character data to the current version
 void UpgradeCharacters(GameDef &game, GameDataVersion data_ver)
 {
     const int char_count = game.CharacterCount;
@@ -590,7 +582,6 @@ HGameFileError ReadSpriteFlags(LoadedGameEntities &ents, Stream *in, GameDataVer
 }
 
 
-// GameDataExtReader reads main game data's extension blocks
 class GameDataExtReader : public DataExtReader
 {
 public:

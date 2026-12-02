@@ -71,7 +71,6 @@ namespace AGS
 namespace Common
 {
 
-// GUIMain's style and behavior flags
 enum GUIMainFlags
 {
     kGUIMain_Clickable = 0x0001,
@@ -84,7 +83,6 @@ enum GUIMainFlags
     kGUIMain_DefFlags = kGUIMain_Clickable | kGUIMain_Visible
 };
 
-// GUIMain's style of getting displayed on screen
 enum GUIPopupStyle : int
 {
     // Normal GUI
@@ -110,7 +108,6 @@ enum GUITextWindowBorder
     kTW_Bottom = 7
 };
 
-// The type of GUIControl
 enum GUIControlType
 {
     kGUIControlUndefined = -1,
@@ -123,7 +120,6 @@ enum GUIControlType
     kGUIControlTypeNum
 };
 
-// GUIControl general style and behavior flags
 enum GUIControlFlags
 {
     kGUICtrl_Default = 0x0001, // only button (not used in practice)
@@ -133,11 +129,11 @@ enum GUIControlFlags
     kGUICtrl_Visible = 0x0010,
     kGUICtrl_Clip = 0x0020, // only button
     kGUICtrl_Clickable = 0x0040,
-    kGUICtrl_Translated = 0x0080, // 3.3.0.1132
-    kGUICtrl_WrapText = 0x0100,   // 3.6.2
-    kGUICtrl_ShowBorder = 0x0200, // 3.6.3
-    kGUICtrl_SolidBack = 0x0400,  // 3.6.3
-    kGUICtrl_Deleted = 0x8000,    // unused (probably remains from the old editor?)
+    kGUICtrl_Translated = 0x0080,
+    kGUICtrl_WrapText = 0x0100,
+    kGUICtrl_ShowBorder = 0x0200,
+    kGUICtrl_SolidBack = 0x0400,
+    kGUICtrl_Deleted = 0x8000, // unused (probably remains from the old editor?)
 
     kGUICtrl_DefFlags = kGUICtrl_Enabled | kGUICtrl_Visible | kGUICtrl_Clickable | kGUICtrl_Translated,
 };
@@ -160,7 +156,6 @@ enum GUILabelMacro : int
     kLabelMacro_All = 0xFFFF
 };
 
-// GUIListBox style and behavior flags
 enum GUIListBoxFlags
 {
     kListBox_ShowBorder = 0x01, // [DEPRECATED], use kGUICtrl_ShowBorder instead
@@ -170,7 +165,6 @@ enum GUIListBoxFlags
     kListBox_DefFlags = kListBox_ShowBorder | kListBox_ShowArrows
 };
 
-// GUITextBox style and behavior flags
 enum GUITextBoxFlags
 {
     kTextBox_ShowBorder = 0x0001, // [DEPRECATED], use kGUICtrl_ShowBorder instead
@@ -178,11 +172,10 @@ enum GUITextBoxFlags
     kTextBox_DefFlags = kTextBox_ShowBorder
 };
 
-// Style of GUI drawing in disabled state
 enum GuiDisableStyle
 {
     kGuiDis_Undefined = -1, // this is for marking not-disabled state
-    kGuiDis_Greyout = 0,    // paint "gisabled" effect over controls
+    kGuiDis_Greyout = 0,    // paint the "disabled" effect over controls
     kGuiDis_Blackout = 1,   // invisible controls (but guis are shown)
     kGuiDis_Unchanged = 2,  // no change, display normally
     kGuiDis_Off = 3         // fully invisible guis

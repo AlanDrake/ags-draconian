@@ -51,11 +51,9 @@ public:
     }
 
     // Properties
-    // Gets which macro are contained within label's text
     GUILabelMacro GetTextMacros() const { return TextMacro; }
 
     // Script Events
-    // Gets a events schema corresponding to this object's type
     static const ScriptEventSchema &GetEventSchema() { return ScriptEventTable::DefaultSchema(); }
     const ScriptEventSchema *GetTypeEventSchema() const override { return &ScriptEventTable::DefaultSchema(); }
 
@@ -70,7 +68,6 @@ public:
     void ReadFromFile_Ext363(Stream *in, GuiVersion gui_version) override;
 
 private:
-    // Reports that the new text is set
     void OnTextChanged() override;
 
     // Transforms the Text property to a drawn text, applies translation,

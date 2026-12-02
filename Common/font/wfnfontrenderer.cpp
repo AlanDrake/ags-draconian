@@ -29,7 +29,6 @@
 
 using namespace AGS::Common;
 
-// Compare a palette color's hue with the base color.
 // RGB components use Allegro's 0-63 range.
 static bool IsCompatibleWFNHue(const RGB &base, const RGB &candidate)
 {
@@ -254,7 +253,7 @@ void WFNFontRenderer::RenderTextInternal(const char *text, int font_number, BITM
     const int char_spacing = _fontData[font_number].CharacterSpacing;
     Bitmap ds(destination, true);
 
-    // Check if this is a alpha-blending case, and init corresponding draw mode
+    // Check if this is an alpha-blending case, and init corresponding draw mode
     const bool alpha_blend = (ds.GetColorDepth() == 32) && ((geta32(color) != 0xFF) || (_blendMode != kBlend_Normal));
     if (alpha_blend)
     {
@@ -277,7 +276,7 @@ void WFNFontRenderer::RenderTextInternal(const char *text, int font_number, BITM
     }
 
     // NOTE: allegro's putpixel ignores clipping (optimization),
-    // so we'll have to accomodate for that ourselves
+    // so we'll have to accommodate for that ourselves
     Rect clip = ds.GetClip();
     for (int code = Utf8::ReadCharLenient(text); code; code = Utf8::ReadCharLenient(text))
     {

@@ -69,10 +69,10 @@ int TTFFontRenderer::GetTextHeight(const char * /*text*/, int font_number)
 
 void TTFFontRenderer::RenderText(const char *text, int font_number, BITMAP *destination, int x, int y, int color)
 {
-    if (y > destination->cb) // optimisation
+    if (y > destination->cb) // below the clip: nothing to draw
         return;
 
-    // Check if this is a alpha-blending case, and init corresponding draw mode
+    // Check if this is an alpha-blending case, and init corresponding draw mode
     const bool is_indexed_dst = (bitmap_color_depth(destination) == 8);
     const bool alpha_blend =
         (bitmap_color_depth(destination) == 32) && ((geta32(color) != 0xFF) || (_blendMode != kBlend_Normal));
@@ -140,7 +140,6 @@ bool TTFFontRenderer::IsBitmapFont()
     return false;
 }
 
-// Loads a TTF font of a certain size
 static TTF_Font *LoadTTF(std::unique_ptr<Stream> &&in, int font_size)
 {
     SDL_RWops *rw = SDL2Util::OpenRWops(std::move(in));
@@ -148,7 +147,7 @@ static TTF_Font *LoadTTF(std::unique_ptr<Stream> &&in, int font_size)
     return font;
 }
 
-// Fill the FontMetrics struct from the given ALFONT
+// Fills the FontMetrics from the given font
 static void FillMetrics(TTF_Font *font, int nominal_size, FontMetrics *metrics)
 {
     metrics->NominalHeight = nominal_size;

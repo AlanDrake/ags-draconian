@@ -92,7 +92,6 @@ void GUILabel::UpdateDerivedValues()
 
 void GUILabel::OnTextChanged()
 {
-    // Check for macros within text
     TextMacro = GUI::FindLabelMacros(Text);
 }
 

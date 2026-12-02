@@ -52,7 +52,6 @@ enum PixelFormat
     kPxFmt_X8R8G8B8, // 32-bit RGB with no valid alpha
 };
 
-// Returns bits-per-pixel from format
 inline int PixelFormatToPixelBits(PixelFormat fmt)
 {
     switch (fmt)
@@ -196,13 +195,13 @@ public:
 
     inline PixelFormat GetFormat() const { return _format; }
     inline bool HasAlphaChannel() const { return _format == kPxFmt_A8R8G8B8; }
-    // Gets color depth in bits per pixel
+    // In bits per pixel
     inline int GetColorDepth() const { return _bitsPerPixel; }
     inline int GetBytesPerPixel() const { return (_bitsPerPixel + 7) / 8; }
     inline int GetWidth() const { return _width; }
     inline int GetHeight() const { return _height; }
     inline Size GetSize() const { return Size(_width, _height); }
-    // Gets the total size of the pixel data buffer, in bytes
+    // In bytes
     inline size_t GetDataSize() const { return _dataSize; }
     // Gets the length of a single bitmap line, in bytes;
     // this line may have extra padding beyond the bitmap's width
@@ -253,7 +252,6 @@ protected:
 class PixelBuffer : public BitmapData
 {
 public:
-    // Constructs an empty pixel buffer
     PixelBuffer() = default;
     // Constructs a pixel buffer for the given image size and pixel format
     PixelBuffer(int width, int height, PixelFormat fmt) : BitmapData(width, height, fmt)
@@ -316,7 +314,6 @@ private:
 };
 
 
-// Various operations with the pixel buffers: copying, converting, etc.
 namespace PixelOp
 {
 // Copy pixel data from one memory buffer to another. It is required that the
@@ -354,11 +351,12 @@ PixelBuffer CopyPixelsRegion(const BitmapData &bm_data, const int src_x, const i
 // and dest pixel format. The destination buffer must be properly allocated
 //     (see GetDataSizeForPixelFormat()).
 // Returns result, fails if conversion not supported.
-// WARNING: the only conversion supported currently are:
+// WARNING: the only conversions supported currently are:
 //          * 1-bit     => 8-bit
 //          * 4-bit     => 8-bit
-//          * 16-bit    => 24-bit
-//          * 16-bit    => 32-bit
+//          * 16-bit    => 24-bit, 32-bit
+//          * 24-bit    => 16-bit, 32-bit
+//          * 32-bit    => 16-bit, 24-bit
 //          add more common conversions later!
 // FIXME: this might require a mask color parameter when converting from non-32bit
 // to 32-bit ARGB, because otherwise the non-32bit mask color might end up opaque
@@ -387,8 +385,7 @@ void CopySwapRGBA(const uint8_t *src_buffer, int src_r_shift, int src_g_shift, i
 
 // Makes the given image opaque (full alpha), while keeping RGB unchanged.
 void MakeOpaque(BitmapData &bm_data);
-// Makes the given image opaque (full alpha), while keeping RGB values unchanged.
-// Skips mask color (leaves it with zero alpha).
+// As MakeOpaque, but skips mask color (leaves it with zero alpha).
 void MakeOpaqueSkipMask(BitmapData &bm_data);
 // Replaces pixels with alpha <= threshold with standard mask color.
 void ReplaceAlphaWithRGBMask(BitmapData &bm_data, int alpha_threshold = 0);
@@ -408,7 +405,6 @@ inline void WritePixelData(const BitmapData &bm_data, Stream *out)
 }
 } // namespace PixelOp
 
-// Various operations with palette
 namespace PaletteOp
 {
 inline void SetRGB(Palette &pal, int index, uint8_t r, uint8_t g, uint8_t b, uint8_t a = 0xFF)

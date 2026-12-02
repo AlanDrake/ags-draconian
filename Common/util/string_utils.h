@@ -39,8 +39,7 @@ enum ConversionError
     kOutOfRange // the resulting value is out of range
 };
 
-// Note: this is used when parsing arbitrary text or script.
-// Tells if this character may be a part of a script symbol
+// A letter, a digit or an underscore; used when parsing arbitrary text as well as script
 inline bool IsScriptWordChar(char c)
 {
     return ((c >= 'A') && (c <= 'Z')) || ((c >= 'a') && (c <= 'z')) || ((c >= '0') && (c <= '9')) || (c == '_');
@@ -64,20 +63,18 @@ inline int LexographicalCompareNoCase(const char *cstr1, const char *cstr2, cons
     return LexographicalCompareNoCase(String::Wrapper(cstr1), String::Wrapper(cstr2), locale_name);
 }
 
-// Constructs a string 'compare' predicate purposed for the certain case described by parameters
+// locale_name matters in unicode mode only: nullptr gives a comparison that is not locale-aware,
+// an empty name the default locale
 std::unique_ptr<IStrCmp> GetStrCmpImplFor(bool unicode, bool nocase, const char *locale_name = nullptr);
-// Constructs a string 'equal' predicate purposed for the certain case described by parameters
 inline StrEqAuto GetStrEqAutoFor(bool unicode, bool nocase, const char *locale_name = nullptr)
 {
     return StrEqAuto(GetStrCmpImplFor(unicode, nocase, locale_name));
 }
-// Constructs a string 'less' predicate purposed for the certain case described by parameters
 inline StrLessAuto GetStrLessAutoFor(bool unicode, bool nocase, const char *locale_name = nullptr)
 {
     return StrLessAuto(GetStrCmpImplFor(unicode, nocase, locale_name));
 }
 
-// Convert integer to string, by printing its value
 String IntToString(int val);
 // Tries to convert whole string into integer value;
 // returns def_val on failure
@@ -107,7 +104,7 @@ String EscapeUnescapedQuotes(const String &s);
 // Converts a classic wildcard search pattern into C++11 compatible regex pattern
 String WildcardToRegex(const String &wildcard);
 
-// Remove double quotes from the string
+// Removes the double quotes at both ends of the string, not those inside it
 inline String Undoublequote(const String &s)
 {
     String und = s;
@@ -115,8 +112,7 @@ inline String Undoublequote(const String &s)
     return und;
 }
 
-// Serialize and unserialize unterminated string prefixed with 32-bit length;
-// length is presented as 32-bit integer integer
+// A string stored as a 32-bit length and its bytes, without a terminator
 String ReadString(Stream *in);
 void SkipString(Stream *in);
 void WriteString(const String &s, Stream *out);
@@ -127,20 +123,17 @@ void WriteString(const char *cstr, size_t len, Stream *out);
 void WriteFixedString(const String &s, size_t len, Stream *out);
 void WriteFixedString(const char *cstr, size_t len, Stream *out);
 
-// Serialize and unserialize string as c-string (null-terminated sequence)
+// A string stored as a c-string (null-terminated sequence)
 //
-// Reads a null-terminated string until getting a null-terminator.
+// A string longer than buf_limit is cut, the rest of it is read and dropped.
 String ReadCStr(Stream *in, size_t buf_limit = 5 * 1024 * 1024);
-// Reads a null-terminated string until getting a null-terminator.
-// writes into the buffer up to the buf_limit.
+// Writes into the buffer up to buf_limit bytes, the terminator included.
 // Note that this will keep reading the stream out until 0 is read,
 // even if buffer is already full.
-// Guarantees that output buffer will contain a null-terminator.
+// Guarantees that output buffer will contain a null-terminator (unless buf_limit is 0).
 void ReadCStr(char *buf, Stream *in, size_t buf_limit);
-// Reads N characters into the provided buffer.
-// Guarantees that output buffer will contain a null-terminator.
+// Reads count bytes into the provided buffer; the last of them is replaced by a null-terminator.
 void ReadCStrCount(char *buf, Stream *in, size_t count);
-// Variant of above, that allocates std::string.
 // Buffer is hard-limited to 1024 bytes, including null-terminator.
 std::string ReadCStrAsStdString(Stream *in);
 void WriteCStr(const char *cstr, Stream *out);
@@ -236,7 +229,7 @@ size_t ConvertWstrToUtf8(const wchar_t *wcstr, char *out_mbstr, size_t out_sz);
 size_t ConvertWstrToUtf8(const wchar_t *wcstr, std::vector<char> &out_mbstr);
 // Creates a copy of a c string similar to strdup
 std::unique_ptr<char[]> Duplicate(const char *cstr);
-// Creates a substring with a partial copy of a c string
+// start and length are clamped to the string
 std::unique_ptr<char[]> Substring(const char *cstr, size_t start, size_t length);
 
 // Applies text directon using LTR and RTL instructions. Allows to have LTR and RTL

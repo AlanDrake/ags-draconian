@@ -301,11 +301,10 @@ bool HasAnyFiles(const String &dir_path)
 
 
 #if AGS_PLATFORM_OS_WINDOWS
-// Converts from WinAPI's FILETIME struct to a C time_t
 static time_t FileTime2time_t(const FILETIME &ft)
 {
     // A FILETIME is the number of 100-nanosecond intervals since January 1, 1601.
-    // A time_t is the number of 1 - second intervals since January 1, 1970.
+    // A time_t is the number of 1-second intervals since January 1, 1970.
     // https://docs.microsoft.com/en-us/windows/win32/sysinfo/converting-a-time-t-value-to-a-file-time
     ULARGE_INTEGER ull;
     ull.LowPart = ft.dwLowDateTime;
@@ -445,7 +444,7 @@ const FileEntry &DirectoryIterator::GetEntry() const
     // On Android, we may have found an entry in AAssetDir instead
     if (!_i->ent)
     {
-        // CHECKME: can AAsset report time?
+        // The time of an APK asset is not known, 0 stands for it
         _fileEntry = FileEntry(_current, true, false, 0 /* ?? */);
         return _fileEntry;
     }

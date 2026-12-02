@@ -43,7 +43,6 @@ public:
     // data with a custom deleter function.
     typedef std::unique_ptr<void, PixelObjectDeleter> PixelObjectPtr;
 
-    // Construct empty bitmap
     Bitmap();
     // Construct bitmap of certain format; its initial pixel values will be undefined
     Bitmap(int width, int height, int color_depth = 0);
@@ -55,9 +54,7 @@ public:
     // BitmapData is used to pass pixel buffer pointer and metrics, while PixelObjectPtr
     // stores *something* that ought to be deleted using its own function.
     Bitmap(PixelObjectPtr &&data_obj, BitmapData &bm_data, bool shared_data);
-    // Copy-constructor: constructs a full Bitmap copy
     Bitmap(const Bitmap &bmp);
-    // Move-constructor: moves pixel data from another bitmap
     Bitmap(Bitmap &&bmp);
     ~Bitmap();
 
@@ -75,7 +72,6 @@ public:
     // some global color depth setting; not sure if this is OK to use for generic class,
     // revise this in future
     bool Create(int width, int height, int color_depth = 0);
-    // Create Bitmap and clear to transparent color
     bool CreateTransparent(int width, int height, int color_depth = 0);
     // Create Bitmap and attach prepared pixel buffer
     bool Create(PixelBuffer &&pxbuf);
@@ -99,7 +95,6 @@ public:
     // size, without an allocation; returns false and changes nothing if the bitmap owns its pixels,
     // is a sub-bitmap, or the format, size or buffer length do not fit.
     bool RewrapPixels(BitmapData &bm_data);
-    // Deallocate bitmap
     void Destroy();
 
     // FIXME: skip_alpha parameter is added as a hotfix, to be able to reduce
@@ -125,7 +120,6 @@ public:
 
     inline const BITMAP *GetAllegroBitmap() const { return _alBitmap; }
 
-    // Is this a subbitmap, referencing a part of another, bigger one?
     inline bool IsSubBitmap() const { return is_sub_bitmap(_alBitmap) != 0; }
     // Do both bitmaps share same data (usually: subbitmaps, or parent/subbitmap)
     inline bool IsSameBitmap(Bitmap *other) const { return is_same_bitmap(_alBitmap, other->_alBitmap) != 0; }
@@ -136,29 +130,26 @@ public:
     inline int GetWidth() const { return _alBitmap->w; }
     inline int GetHeight() const { return _alBitmap->h; }
     inline Size GetSize() const { return Size(_alBitmap->w, _alBitmap->h); }
-    // Get sub-bitmap's offset position within its parent
     inline Point GetSubOffset() const { return Point(_alBitmap->x_ofs, _alBitmap->y_ofs); }
-    // Get color depth in bits-per-pixel (8, 16, 32, etc)
+    // In bits per pixel (8, 16, 32, etc)
     inline int GetColorDepth() const { return bitmap_color_depth(_alBitmap); }
-    // Get color depth in bytes per pixel (1, 2, 4, etc)
+    // In bytes per pixel (1, 2, 4, etc), not bits
     inline int GetBPP() const { return (GetColorDepth() + 7) / 8; }
 
-    // Gets size of Bitmap's pixel data, in bytes
+    // In bytes
     inline int GetDataSize() const { return _alBitmap->dat_sz; }
-    // Gets pitch (a single scaneline) length in bytes
+    // The length of a scanline in bytes
     inline int GetPitch() const { return _alBitmap->pitch; }
 
-    // Gets a pointer to underlying graphic data
     inline const unsigned char *GetData() const { return _alBitmap->line[0]; }
 
-    // Get scanline for direct reading
     inline const unsigned char *GetScanLine(int index) const
     {
         assert(index >= 0 && index < GetHeight());
         return _alBitmap->line[index];
     }
 
-    // Get bitmap data wrapped in a PixelBuffer struct
+    // The pixels as a non-owning BitmapData
     inline const BitmapData GetBitmapData() const
     {
         return BitmapData(GetData(), GetDataSize(), GetPitch(), GetWidth(), GetHeight(),
@@ -174,7 +165,7 @@ public:
     //=========================================================================
     // Colors
     //=========================================================================
-    // Get bitmap's mask color (transparent color)
+    // The transparent color
     inline color_t GetMaskColor() const { return bitmap_mask_color(_alBitmap); }
 
     // Converts AGS color-index into RGB color compatible with the bitmap format.
@@ -183,7 +174,6 @@ public:
     //=========================================================================
     // Helpers
     //=========================================================================
-    // Tells if the given point lies within the bitmap bounds
     inline bool IsOnBitmap(int x, int y) const { return x >= 0 && y >= 0 && x < GetWidth() && y < GetHeight(); }
 
     //=========================================================================
@@ -197,16 +187,14 @@ public:
     //=========================================================================
     // Blitting operations (drawing one bitmap over another)
     //=========================================================================
-    // Draw other bitmap over current one
     void Blit(const Bitmap *src, int dst_x = 0, int dst_y = 0, BitmapMaskOption mask = kBitmap_Copy);
     void Blit(const Bitmap *src, int src_x, int src_y, int dst_x, int dst_y, int width, int height,
               BitmapMaskOption mask = kBitmap_Copy);
     // Draw other bitmap in a masked mode (kBitmap_Transparency)
     void MaskedBlit(const Bitmap *src, int dst_x = 0, int dst_y = 0);
-    // Draw other bitmap, stretching or shrinking its size to given values
     void StretchBlt(const Bitmap *src, const Rect &dst_rc, BitmapMaskOption mask = kBitmap_Copy);
     void StretchBlt(const Bitmap *src, const Rect &src_rc, const Rect &dst_rc, BitmapMaskOption mask = kBitmap_Copy);
-    // Antia-aliased stretch-blit
+    // Anti-aliased stretch-blit
     void AAStretchBlt(const Bitmap *src, const Rect &dst_rc, BitmapMaskOption mask = kBitmap_Copy);
     // TODO: find more general way to call these operations, probably require pointer to Blending data struct?
     // Draw bitmap using translucency preset
@@ -252,17 +240,14 @@ public:
     void FillPie(int x, int y, int radius, int angle1, int angle2, color_t color);
     void FillRect(const Rect &rc, color_t color);
     void FillTriangle(const Triangle &tr, color_t color);
-    // Fills the whole bitmap with given color
     void Fill(color_t color);
     void FillTransparent();
-    // Floodfills an enclosed area, starting at point
     void FloodFill(int x, int y, color_t color);
 
     //=========================================================================
     // Direct access operations
     //=========================================================================
     // TODO: think how to increase safety over this (some fixed memory buffer class with iterator?)
-    // Gets scanline for directly writing into it
     inline unsigned char *GetScanLineForWriting(int index)
     {
         assert(index >= 0 && index < GetHeight());

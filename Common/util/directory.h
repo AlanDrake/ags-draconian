@@ -57,7 +57,7 @@ struct FileEntry
 
 namespace Directory
 {
-// Creates new directory (if it does not exist)
+// Succeeds also if the directory already exists
 bool CreateDirectory(const String &path);
 // Makes sure all the sub-directories in the path are created. Parent path is
 // not touched, and function must fail if parent path is not accessible.
@@ -70,18 +70,14 @@ bool DeleteDirectory(const String &path);
 // also when there was none. On failure stops at the first entry that could not be deleted, and
 // gives its path in failed_path, if asked. A path to a file is not deleted, and is a failure.
 bool DeleteDirectoryTree(const String &path, String *failed_path = nullptr);
-// Gets current working directory
 String GetCurrentDirectory();
 
 // TODO: support wildcard arg with multiple patterns (comma-separated?).
 
-// Get list of subdirs found in the given directory
+// GetDirs and GetFiles append entry names (not paths) to the list, and do not clear it
 void GetDirs(const String &dir_path, std::vector<String> &dirs);
-// Get list of files found in the given directory
 void GetFiles(const String &dir_path, std::vector<String> &files);
-// Get list of file entries in the given directory using wildcard pattern
 void GetFiles(const String &dir_path, std::vector<FileEntry> &files, const String &wildcard);
-// Tells whether there are any files in the given directory
 bool HasAnyFiles(const String &dir_path);
 } // namespace Directory
 
@@ -183,7 +179,6 @@ public:
     FindFile(FindFile &&ff) = default;
     ~FindFile() = default;
 
-    // Open FindFile with the given search parameters
     static FindFile Open(const String &path, const String &wildcard, bool do_files, bool do_dirs,
                          size_t max_level = SIZE_MAX);
     static FindFile Open(const String &path, const std::regex &regex, bool do_files, bool do_dirs,

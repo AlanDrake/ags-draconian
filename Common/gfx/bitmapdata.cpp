@@ -417,9 +417,8 @@ void ReplaceAlphaWithRGBMask(BitmapData &bm_data, int alpha_threshold)
 
 void ReadPixelData(Stream *in, uint8_t *dst_buf, const int width, const int height, const int bpp, const int pitch)
 {
-    // CHECKME: using ReadArrayOfN below does not seem right. These methods do endinaness swap.
-    // But these are byte buffers with pixel data, which interpretation depends on pixel format,
-    // and they are to be read using bit masks and shifts.
+    // The pixels are stored as little-endian integers; on a big-endian host ReadArrayOfN
+    // converts them to host order, which the masks and shifts of a pixel format work on.
 
     // Read in lines, because in general case bitmap's pitch != w * bpp
     for (int y = 0, xoff = 0; y < height; ++y, xoff += pitch)
@@ -438,9 +437,8 @@ void ReadPixelData(Stream *in, uint8_t *dst_buf, const int width, const int heig
 void WritePixelData(Stream *out, const uint8_t *src_buf, const int width, const int height, const int bpp,
                     const int pitch)
 {
-    // CHECKME: using WriteArrayOfN below does not seem right. These methods do endinaness swap.
-    // But these are byte buffers with pixel data, which interpretation depends on pixel format,
-    // and they are to be read using bit masks and shifts.
+    // The pixels are stored as little-endian integers; on a big-endian host WriteArrayOfN
+    // converts them from host order.
 
     // Write in lines, because in general case bitmap's pitch != w * bpp
     for (int y = 0, xoff = 0; y < height; ++y, xoff += pitch)

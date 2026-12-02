@@ -68,7 +68,6 @@ protected:
 // Font render params, mainly for dealing with various compatibility issues.
 struct FontRenderParams
 {
-    // Font's render multiplier
     int SizeMultiplier = 1;
     int LoadMode = 0; // contains font flags from FFLG_LOADMODEMASK
 };
@@ -113,7 +112,6 @@ public:
 
     // Tells if this is a bitmap font (otherwise it's a vector font)
     virtual bool IsBitmapFont() = 0;
-    // Load font, applying extended font rendering parameters
     virtual bool LoadFromDiskEx(int fontNumber, int fontSize, const String &filename, const FontRenderParams *params,
                                 FontMetrics *metrics) = 0;
     // Fill FontMetrics struct; note that it may be left cleared if this is not supported
@@ -130,7 +128,6 @@ public:
     virtual void SetCharacterSpacing(int fontNumber, int spacing) = 0;
     // Set blend mode which will be applied to all the following text renders
     virtual void SetBlendMode(AGS::Common::BlendMode blend_mode) = 0;
-    // Enable or disable rendering text as a solid-color outline stencil.
     virtual void SetStencilMode(bool enabled) = 0;
 
 protected:

@@ -95,7 +95,6 @@ struct PointT
         X = x;
         Y = y;
     }
-    // Cast from another Point<R>
     template <typename R>
     PointT(const PointT<R> &pt)
     {
@@ -103,7 +102,6 @@ struct PointT
         Y = static_cast<T>(pt.Y);
     }
 
-    // Cast from another Point<R>
     template <typename R>
     Pt &operator=(const PointT<R> &pt)
     {
@@ -192,7 +190,6 @@ struct Line
     }
 };
 
-// Helper factory functions
 inline Line HLine(int x1, int x2, int y)
 {
     return Line(x1, y, x2, y);
@@ -228,7 +225,6 @@ struct Size
                     AGSMath::Clamp(sz.Height, floor.Height, ceil.Height));
     }
 
-    // Indicates if current size exceeds other size by any metric
     inline bool ExceedsByAny(const Size &size) const { return Width > size.Width || Height > size.Height; }
 
     inline bool operator==(const Size &size) const { return Width == size.Width && Height == size.Height; }
@@ -263,6 +259,8 @@ struct Size
     }
 };
 
+// Left, Top, Right and Bottom are inclusive: the width is Right - Left + 1, and the default rect is empty (Right and
+// Bottom are -1).
 // TODO: consider making Rect have right-bottom coordinate with +1 offset
 // to comply with many other libraries (i.e. Right - Left == Width)
 // FIXME: protect fields (avoid mailformed rects).
@@ -361,7 +359,6 @@ struct Rect
     inline Rect operator*(int mult) const { return Rect(Left * mult, Top * mult, Right * mult, Bottom * mult); }
 };
 
-// Helper factory function
 inline Rect RectWH(int x, int y, int width, int height)
 {
     return Rect(x, y, x + width - 1, y + height - 1);
@@ -425,15 +422,13 @@ struct Circle
 };
 
 
-// Calculates a distance between two points
+// FIXME: `^ 2` is a bitwise XOR, not a square
 inline float DistanceBetween(const Point &p1, const Point &p2)
 {
     return static_cast<float>(std::sqrt(((p2.X - p1.X) ^ 2) + ((p2.Y - p1.Y) ^ 2)));
 }
 
-// Tells if two rectangles intersect (overlap) at least partially
 bool AreRectsIntersecting(const Rect &r1, const Rect &r2);
-// Tells if the item is completely inside place
 bool IsRectInsideRect(const Rect &place, const Rect &item);
 // Calculates a distance between two axis-aligned rectangles, returns 0 if they intersect
 float DistanceBetween(const Rect &r1, const Rect &r2);
@@ -444,9 +439,7 @@ int AlignInHRange(int frame_x1, int frame_x2, int item_offx, int item_width, Fra
 // Align an item of certain height in the given vertical frame, where frame is defined
 // by *inclusive* coordinates on a y-axis; returns item's Y position
 int AlignInVRange(int frame_y1, int frame_y2, int item_offy, int item_height, FrameAlignment align);
-// Align an item in the given frame, returns item's position as rectangle
 Rect AlignInRect(const Rect &frame, const Rect &item, FrameAlignment align);
-// Align a point in the given frame, returns resulting position
 Point AlignInRect(const Rect &frame, const Point &pt, FrameAlignment align);
 
 Size ProportionalStretch(int dest_w, int dest_h, int item_w, int item_h);
@@ -456,13 +449,12 @@ Rect OffsetRect(const Rect &r, const Point off);
 Rect CenterInRect(const Rect &place, const Rect &item);
 Rect ClampToRect(const Rect &place, const Rect &item);
 Rect PlaceInRect(const Rect &place, const Rect &item, const RectPlacement &placement);
-// Sum two rectangles, the result is the rectangle bounding them both
+// The result is the rectangle bounding them both
 Rect SumRects(const Rect &r1, const Rect &r2);
-// Intersect two rectangles, the resolt is the rectangle bounding their intersection.
-// If there are no intersections, then the returned rect is empty.
+// The result is the intersection of the rectangles; it is empty if they do not intersect.
 Rect IntersectRects(const Rect &r1, const Rect &r2);
 
-// Calculates the size of a rectangle necessary to accomodate the rect of original size
+// Calculates the size of a rectangle necessary to accommodate the rect of original size
 // if it were rotated by the given angle (in degrees)
 Size RotateSize(Size sz, float degrees);
 // RotateSize, one larger on an axis where its parity differs from sz's: an image turned about its centre into

@@ -98,13 +98,11 @@ public:
     void SetHandleOffset(int offset);
     int GetBorderShadeColor() const { return BorderShadeColor; }
     void SetBorderShadeColor(int color);
-    // Tells if the slider is horizontal (otherwise - vertical)
     bool IsHorizontal() const;
     // Compatibility: sliders are not clipped as of 3.6.0
     bool IsContentClipped() const override { return false; }
 
     // Script Events
-    // Gets a events schema corresponding to this object's type
     static const ScriptEventSchema &GetEventSchema() { return GUISlider::_eventSchema; }
     const ScriptEventSchema *GetTypeEventSchema() const override { return &GUISlider::_eventSchema; }
 
@@ -123,23 +121,17 @@ public:
     void ReadFromFile(Stream *in, GuiVersion gui_version) override;
     void ReadFromFile_Ext363(Stream *in, GuiVersion gui_version) override;
 
-    // Upgrades the GUI control to default looks for 3.6.3
     void SetDefaultLooksFor363() override;
 
-    // Notifies this object about a sprite being modified
     void OnSpriteUpdate(int sprite_num) override;
 
 private:
-    // Overridable routine to determine whether the coordinates is over the control;
-    // coordinates are guaranteed to be transformed to the control's local cs
+    // The coordinates are in the control's local space
     bool IsOverControlImpl(int x, int y, int leeway) const override;
-    // Internal control's region (content region) was resized
     void OnContentRectChanged() override;
 
-    // Updates dynamic metrics and positions of elements
     void UpdateMetrics();
 
-    // Script events schema
     static ScriptEventSchema _eventSchema;
 };
 

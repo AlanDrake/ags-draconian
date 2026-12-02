@@ -49,7 +49,7 @@ protected:
 // What the game file holds for every GUI and GUI control
 struct GUIObjectDef
 {
-    int ID = -1;       // GUI object's identifier
+    int ID = -1;
     String ScriptName; // script name
     int X = 0;
     int Y = 0;
@@ -147,22 +147,16 @@ public:
     void SetZOrder(int zorder);
 
     // Script Events
-    // Gets a events schema corresponding to this object's type
     virtual const ScriptEventSchema *GetTypeEventSchema() const { return nullptr; }
     // Gets a (optional) script module which contains handlers
     // for this object's events
     const String &GetScriptModule() const { return Events.GetScriptModule(); }
-    // Sets a script module for this object's events
     void SetScriptModule(const String &script_module);
-    // Provides a script events table
     const ScriptEventTable &GetEvents() const { return Events; }
     ScriptEventTable &GetEvents() { return Events; }
-    // Gets a particular event's handler by event's index
     String GetEventHandler(uint32_t event) const;
-    // Sets a particular event's handler by event's index;
-    // this function succeeds only if this index is found in the events schema
+    // Succeeds only if the index is in the events schema
     void SetEventHandler(uint32_t event, const String &fn_name);
-    // Remap old-format events into new event table
     virtual void RemapOldEvents();
 
     // Custom properties: the values that the script set during play
@@ -170,7 +164,6 @@ public:
     const StringIMap &GetPropertyOverrides() const { return PropertyOverrides; }
     StringIMap &GetPropertyOverrides() { return PropertyOverrides; }
 
-    // Returns GUI object's graphic space params
     inline const GraphicSpace &GetGraphicSpace() const { return Space; }
 
     // Operations
@@ -182,10 +175,8 @@ public:
     // TODO: get OnKey/Mouse events into this parent class too
     //
 
-    // Notifies this object about a sprite being modified
     void OnSpriteUpdate(int sprite_num) override { /* do nothing */ }
 
-    // Tells if object has graphically changed recently
     bool HasChanged() const { return Changed; }
     // TODO: hide these Mark* methods under protected, they should not be exposed,
     // unless there's a clear need.
@@ -199,10 +190,8 @@ public:
     virtual void MarkPositionChanged(bool self_changed, bool transform_changed);
     // Marks object has its visual state changed (transparency, blend mode, etc)
     virtual void MarkVisualStateChanged();
-    // Clears changed flag
     virtual void ClearChanged();
 
-    // Recalculate graphic space using current object properties
     void UpdateGraphicSpace();
     // Computes again every field derived from the others, as after a restore, which gives the saved fields alone: here
     // the graphic space; each class adds its own, before its base's (the graphic space measures what the others give)
@@ -211,8 +200,7 @@ public:
 protected:
     GUIObject(const ScriptEventSchema *schema);
 
-    // Object was resized; derived classes may override this and implement
-    // their own additional handling
+    // Derived classes override this to add their own handling
     virtual void OnResized();
 };
 

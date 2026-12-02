@@ -33,40 +33,30 @@ class RoomStruct : public RoomDef
 {
 public:
     RoomStruct() = default;
-    // Construct a RoomStruct object by copying data from RoomDef
     RoomStruct(const RoomDef &room_data);
-    // Construct a RoomStruct object by moving (owning) data from RoomDef
     RoomStruct(RoomDef &&room_data);
     ~RoomStruct();
 
-    // Reinitialize RoomStruct by copying data from RoomDef
     RoomStruct &operator=(const RoomDef &room_data);
-    // Reinitialize RoomStruct by moving (owning) data from RoomDef
     RoomStruct &operator=(RoomDef &&room_data);
 
-    // Initializes bitmaps from RoomDef's pixel buffers.
-    // CHECKME: this should be a private method; currently only accessed by a
-    // (possibly temporary) code in the Editor.
+    // Makes the bitmaps from the pixel buffers of the RoomDef part, moving the buffers out of it.
+    // TODO: could be private: only the constructors and assignments call it.
     void InitBitmaps();
-    // Releases room resources
     void Free();
 
     Bitmap *GetBackgroundImage(int index) const;
     void SetBackgroundImage(int index, std::unique_ptr<Bitmap> &&bmp, PALETTE *bg_palette = nullptr);
 
-    // Gets bitmap of particular mask layer
     Bitmap *GetMask(RoomAreaMask mask) const;
-    // Assigns bitmap for the particular mask layer
     void SetMask(RoomAreaMask mask, std::unique_ptr<Bitmap> &&bmp);
     // Copies contents of a provided bitmap onto the particular mask layer;
     // this is done by blitting; if bitmap is of different size than the room's mask,
     // then it's either cropped or remaining unfilled parts are erased to zero.
     void CopyMask(RoomAreaMask mask, const Bitmap *bitmap);
 
-    // Background bitmaps
     std::vector<PBitmap> BgImages;
 
-    // Region masks
     PBitmap HotspotMask;
     PBitmap RegionMask;
     PBitmap WalkAreaMask;

@@ -45,7 +45,6 @@ namespace AGS
 namespace Common
 {
 
-// Error codes for main game file reading
 enum MainGameFileErrorType
 {
     kMGFErr_NoError,
@@ -67,7 +66,6 @@ enum MainGameFileErrorType
     kMGFErr_ExtUnknown,
 };
 
-// Returns the message text for a main game file error code
 String GetMainGameFileErrorText(MainGameFileErrorType err);
 
 typedef TypedCodeError<MainGameFileErrorType, GetMainGameFileErrorText> MainGameFileError;
@@ -80,19 +78,16 @@ struct MainGameSource
     // Standard main game file names for 3.* and 2.* games respectively
     static const String DefaultFilename_v3;
     static const String DefaultFilename_v2;
-    // Signature of the current game format
     static const String Signature;
 
     // Name of the asset file
     String Filename;
-    // Game file format version
     GameDataVersion DataVersion;
     // Tool identifier (like version) this game was compiled with
     String CompiledWith;
     // Extended engine capabilities required by the game; their primary use
     // currently is to let "alternate" game formats indicate themselves
     std::set<String> Caps;
-    // A pointer to the opened stream
     UStream InputStream;
 
     MainGameSource();
@@ -117,13 +112,11 @@ struct LoadedGameEntities
 
 class AssetManager;
 
-// Tells if the given path (library filename) contains main game file
 bool IsMainGameLibrary(const String &filename);
-// Scans given directory path for a package containing main game data, returns first found or none.
+// Returns the first found, or none
 String FindGameData(const String &path);
-// Opens main game file for reading from an arbitrary file
 HGameFileError OpenMainGameFile(const String &filename, MainGameSource &src);
-// Opens main game file for reading using the current Asset Manager (uses default asset name)
+// Uses the default asset name
 HGameFileError OpenMainGameFileFromDefaultAsset(MainGameSource &src, AssetManager *mgr);
 // Reads game data, applies necessary conversions to match current format version
 HGameFileError ReadGameData(LoadedGameEntities &ents, std::unique_ptr<Stream> &&in, GameDataVersion data_ver,
@@ -134,7 +127,6 @@ void PreReadGameData(GameDef &game, std::unique_ptr<Stream> &&in, GameDataVersio
 // Applies necessary updates, conversions and fixups to the loaded data
 // making it compatible with current engine
 HGameFileError UpdateGameData(LoadedGameEntities &ents, GameDataVersion data_ver);
-// Ensures that the game saves directory path is valid
 void FixupSaveDirectory(GameDef &game);
 // Remaps color number from legacy to new format:
 // * palette index in 8-bit game,

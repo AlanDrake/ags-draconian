@@ -50,7 +50,7 @@ struct GUIListBoxDef
 // What a list box has only during play
 struct GUIListBoxState
 {
-    // CHECKME: why int16?
+    // TODO: why int16_t? GetSavedGameIndex returns int
     std::vector<int16_t> SavedGameIndex;
     int SelectedItem = -1;
     int TopItem = 0;
@@ -94,9 +94,7 @@ public:
     // Tells if this list box should display scrollbar (arrows) when
     // there's more items than can fit into the control
     bool ShouldShowScrollArrows() const;
-    // Tells if the arrows are shown currently
     bool AreArrowsShown() const;
-    // Tells if the given x coordinate is located over a scrollbar
     bool IsPosOnScrollbar(int x) const;
     uint32_t GetItemCount() const { return Items.size(); }
     String GetItem(int index) const;
@@ -115,7 +113,6 @@ public:
     void SetItemText(int index, const String &text);
 
     // Script Events
-    // Gets a events schema corresponding to this object's type
     static const ScriptEventSchema &GetEventSchema() { return GUIListBox::_eventSchema; }
     const ScriptEventSchema *GetTypeEventSchema() const override { return &GUIListBox::_eventSchema; }
 
@@ -139,21 +136,16 @@ public:
     void ReadFromFile(Stream *in, GuiVersion gui_version) override;
     void ReadFromFile_Ext363(Stream *in, GuiVersion gui_version) override;
 
-    // Upgrades the GUI control to default looks for 3.6.3
     void SetDefaultLooksFor363() override;
 
 private:
-    // Internal control's region (content region) was resized
     void OnContentRectChanged() override;
-    // Reports that the text font has changed
     void OnTextFontChanged() override;
 
-    // Updates dynamic metrics such as row height and others
     void UpdateMetrics();
     // Applies translation
     void PrepareTextToDraw(const String &text);
 
-    // Script events schema
     static ScriptEventSchema _eventSchema;
 };
 

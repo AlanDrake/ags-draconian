@@ -28,7 +28,6 @@ namespace Common
 namespace ImageFile
 {
 
-// A image format read and write function pointer prototypes
 typedef PixelBuffer (*LoadImageFmt)(Stream *in, PixelFormat *src_fmt, RGB *pal);
 // FIXME: skip_alpha parameter is added as a hotfix, to be able to reduce
 // image file size when writing 32-bit sprites without alpha. Normally this

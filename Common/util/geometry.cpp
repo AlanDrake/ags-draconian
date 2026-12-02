@@ -143,7 +143,7 @@ Size RotateSize(Size sz, float degrees)
     // and 0..90 is the same as 180..90
     if (fixed_angle > 90)
         fixed_angle = 180 - fixed_angle;
-    // useAngle is now between 0 and 90 (otherwise the sin/cos stuff doesn't work)
+    // the angle is now between 0 and 90 (otherwise the sin/cos stuff doesn't work)
     const double rads = AGSMath::DegreesToRadians(fixed_angle);
     const double sinv = sin(rads);
     const double cosv = cos(rads);

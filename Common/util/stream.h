@@ -83,16 +83,15 @@ public:
     virtual bool GetError() const = 0;
     // Returns the total stream's length in bytes
     virtual soff_t GetLength() const = 0;
-    // Returns stream's position
     virtual soff_t GetPosition() const = 0;
 
-    // Reads number of bytes into the provided buffer
+    // Returns the number of bytes read
     virtual size_t Read(void *buffer, size_t len) = 0;
     // ReadByte conforms to standard C fgetc behavior:
     // - on success returns an *unsigned char* packed in the int32
     // - on failure (EOS or other error), returns -1
     virtual int32_t ReadByte() = 0;
-    // Writes number of bytes from the provided buffer
+    // Returns the number of bytes written
     virtual size_t Write(const void *buffer, size_t len) = 0;
     // WriteByte conforms to standard C fputc behavior:
     // - on success, returns the written unsigned char packed in the int32
@@ -101,9 +100,7 @@ public:
     // Seeks to offset from the origin;
     // returns the new position in stream, or -1 on error.
     virtual soff_t Seek(soff_t offset, StreamSeek origin = kSeekCurrent) = 0;
-    // Flush stream buffer to the underlying device
     virtual bool Flush() = 0;
-    // Closes the stream
     virtual void Close() = 0;
 
     // Closes the stream and deallocates the object memory.
@@ -146,15 +143,8 @@ public:
     //-----------------------------------------------------
     // Default implementation of IStreamBase
     //-----------------------------------------------------
-    // Returns an optional path of a stream's source, such as a filepath;
-    // primarily for diagnostic purposes
     const char *GetPath() const override { return _path.GetCStr(); }
-    // Tells which mode the stream is working in, which defines
-    // supported io operations, such as reading, writing, seeking, etc.
-    // Invalid streams return kStream_None to indicate that they are not functional.
     StreamMode GetMode() const override { return kStream_None; }
-    // Tells if there were errors during previous io operation(s);
-    // the call to GetError() *resets* the error record.
     bool GetError() const override { return false; }
 
 protected:
@@ -219,18 +209,14 @@ public:
     // Tells if there were errors during previous io operation(s);
     // the call to GetError() *resets* the error record.
     bool GetError() const { return _base->GetError(); }
-    // Returns the total stream's length in bytes
     soff_t GetLength() const { return _base->GetLength(); }
-    // Returns stream's position
     soff_t GetPosition() const { return _base->GetPosition(); }
 
-    // Reads number of bytes into the provided buffer
     size_t Read(void *buffer, size_t len) { return _base->Read(buffer, len); }
     // ReadByte conforms to standard C fgetc behavior:
     // - on success returns an *unsigned char* packed in the int32
     // - on failure (EOS or other error), returns -1
     int32_t ReadByte() { return _base->ReadByte(); }
-    // Writes number of bytes from the provided buffer
     size_t Write(const void *buffer, size_t len) { return _base->Write(buffer, len); }
     // WriteByte conforms to standard C fputc behavior:
     // - on success, returns the written unsigned char packed in the int32
@@ -239,9 +225,7 @@ public:
     // Seeks to offset from the origin;
     // returns the new position in stream, or -1 on error.
     soff_t Seek(soff_t offset, StreamSeek origin = kSeekCurrent) { return _base->Seek(offset, origin); }
-    // Flush stream buffer to the underlying device
     bool Flush() { return _base->Flush(); }
-    // Closes the stream
     void Close() { return _base->Close(); }
 
     //-------------------------------------------------------------------------
@@ -440,9 +424,9 @@ public:
 #endif
     }
 
-    // Read out a number of bytes
+    // Reads and discards count bytes; returns how many were read
     size_t ReadByteCount(size_t count);
-    // Fill the requested number of bytes with particular value
+    // Writes count bytes of value b; returns how many were written
     size_t WriteByteCount(uint8_t b, size_t count);
 
 private:
@@ -466,10 +450,8 @@ private:
 
 // StreamSection wraps another streambase and restricts its access to
 // a particular range of offsets of the base stream.
-// StreamSection may own or not own the base stream, depending on
-// constructor you used to create one.
-// For a non-owning StreamSection, the base stream must stay in memory
-// for as long as there's at least one "section" refering it.
+// The section does not own the base stream (its only constructor takes a plain pointer),
+// which must stay in memory for as long as there's at least one "section" referring it.
 //
 // TODO: consider making this a parent of BufferedStream;
 // but be aware of impl differences in Read/Write/Seek.
@@ -502,7 +484,7 @@ private:
     void Open(IStreamBase *base);
     void OpenSection(IStreamBase *base, soff_t start_pos, soff_t end_pos);
 
-    // Stores IStreamBase object in case of a given ownership
+    // Never set: the section does not own its base stream
     std::unique_ptr<IStreamBase> _ownBase;
     // TODO: use smart pointer without deletion? e.g. unique_ptr with no-op deleter
     IStreamBase *_base = nullptr;

@@ -45,7 +45,6 @@ struct Font
     IAGSFontRendererInternal *RendererInt = nullptr;
     // A file this font's data was loaded from
     String Filename;
-    // Font's general properties
     FontDef Info;
     // Values received from the renderer and saved for the reference
     FontMetrics Metrics;
@@ -134,7 +133,6 @@ bool is_font_loaded(int font_number)
     return assert_font_renderer(font_number);
 }
 
-// Finish font's initialization
 static void font_post_init(int font_number)
 {
     Font &font = fonts[font_number];
@@ -443,7 +441,6 @@ SplitLines Lines;
 }
 } // namespace AGS
 
-// Break up the text into lines
 size_t split_lines(const char *text, SplitLines &lines, int width, int font_number, size_t max_lines)
 {
     lines.Reset();
@@ -589,7 +586,7 @@ bool load_font_size(int font_number, const String &filename, const FontDef &font
 
     Font &font = fonts[font_number];
     // TODO: make a font renderer factory which can iterate over a list of font renderers,
-    // trying them in a sequnce, prioritizing one that matches file extension.
+    // trying them in a sequence, prioritizing one that matches file extension.
     if (ttfRenderer->LoadFromDiskEx(font_number, font_info.Size, font_info.SourceFileName, &params, &metrics))
     {
         font.Renderer = ttfRenderer.get();

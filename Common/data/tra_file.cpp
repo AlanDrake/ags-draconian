@@ -58,7 +58,6 @@ String GetTraBlockName(TraFileBlock id)
 
 HError OpenTraFile(Stream *in)
 {
-    // Test the file signature
     char signature_buf[16] = {0};
     in->Read(signature_buf, 15);
     if (ags_stricmp(TRASignature, signature_buf) != 0)
@@ -136,7 +135,7 @@ HError ReadTraBlock(Translation &tra, Stream *in, TraFileBlock block, const Stri
         tra.NormalFont = in->ReadInt32();
         tra.SpeechFont = in->ReadInt32();
         tra.RightToLeft = static_cast<TextDirectionMode>(in->ReadInt32());
-        // 3.6.3.10 expansion
+        // the flags are missing in a shorter block
         if (block_len > (3 * sizeof(int32_t)))
         {
             tra.OptFlags = in->ReadInt32();
@@ -183,7 +182,6 @@ HError ReadTraBlock(Translation &tra, Stream *in, TraFileBlock block, const Stri
 }
 
 
-// TRABlockReader reads whole TRA data, block by block
 class TRABlockReader : public DataExtReader
 {
 public:

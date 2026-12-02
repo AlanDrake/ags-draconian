@@ -52,7 +52,6 @@ public:
     void GetValidCharCodes(int font_number, std::vector<int> &char_codes) override;
     void SetCharacterSpacing(int font_number, int spacing) override;
     void SetBlendMode(AGS::Common::BlendMode blend_mode) override;
-    // Enable or disable solid-color stencil rendering.
     void SetStencilMode(bool enabled) override { _stencilMode = enabled; }
 
     int GetFontBitsPerPixel(int font_number) const;

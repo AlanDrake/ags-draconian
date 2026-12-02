@@ -45,33 +45,29 @@ void font_recalc_metrics(int font_number);
 bool is_any_font_loaded();
 bool is_font_loaded(int font_number);
 bool is_bitmap_font(int font_number);
-// Enables or disables stencil mode for the specified font.
 // Returns false if the font number is invalid or no internal renderer is available.
 bool set_font_stencil_mode(int font_number, bool enabled);
 // Returns 1 or 4 for WFN fonts, or 0 for other fonts.
 int get_wfn_font_bits_per_pixel(int font_number);
 bool font_supports_extended_characters(int font_number);
-// Gets font's topmost available char code;
-// returns -1 if this information is not available
+// Returns -1 if this information is not available
 int get_font_topmost_char_code(int font_number);
-// Gets font's valid character codes;
-// this means character codes for which this font has glyphs
+// The character codes for which the font has glyphs
 const std::vector<int> *get_font_valid_char_codes(int font_number);
-// Get font's name, if it's available, otherwise returns empty string
+// Empty if the font has no name
 const char *get_font_name(int font_number);
-// Calculate actual width of a line of text
 int get_text_width(const char *text, int font_number);
-// Get the maximal width of the line of text, with corresponding outlining
+// Including the outline
 int get_text_width_outlined(const char *text, int font_number);
 // Get font's height; this value is used for logical arrangement of UI elements;
 // note that this value may depend on font settings, and return either nominal
 // import size, or real font's height, or a user-supplied custom value.
 int get_font_height(int font_number);
-// Get the height of the given font with corresponding outlining
+// Including the outline
 int get_font_height_outlined(int font_number);
-// Get the real dont's height as reported by the font file
+// The height that the font file reports
 int get_font_real_height(int font_number);
-// Gets the surface height of the given font with corresponding outlining
+// The surface height (the full graphical extent), including the outline
 int get_font_surface_height_outlined(int font_number);
 // Get font's maximal horizontal extent: this means the farthest horizontal positions
 // of any glyph, relative to the "pen" position.
@@ -83,51 +79,37 @@ std::pair<int, int> get_font_surface_hextent(int font_number);
 std::pair<int, int> get_font_surface_vextent(int font_number);
 // Get font's glyphs max bounding box, in pixels relative to the "pen" position.
 Rect get_font_glyph_bbox(int font_number);
-// Get font's line spacing
 int get_font_linespacing(int font_number);
-// Get font's outline type
 int get_font_outline(int font_number);
 // Gets the total maximal height of the given number of lines printed with the given font;
 // note this accounts for the font's setting which may either tell to use nominal
 // or real graphical height of a font.
 int get_text_lines_height(int font_number, size_t line_count);
-// Set font's outline type
 void set_font_outline(int font_number, int outline_type, enum FontDef::AutoOutlineStyle style = FontDef::kSquared,
                       int thickness = 1);
-// Assigns FontDef to the font
 void set_fontinfo(int font_number, const FontDef &font_info);
-// Gets the general font properties
 FontDef get_fontinfo(int font_number);
-// Gets the file used to load this font
 AGS::Common::String get_font_file(int font_number);
-// Loads a font from disk
 bool load_font_size(int font_number, const FontDef &font_info);
-// Loads a font from disk using an explicit filename
 bool load_font_size(int font_number, const AGS::Common::String &filename, const FontDef &font_info);
 // Loads a font from disk, reads metrics, and disposes a font
 bool load_font_metrics(const AGS::Common::String &filename, int pixel_size, FontMetrics &metrics);
-// Allocates two outline stencil buffers, or returns previously creates ones;
+// Allocates two outline stencil buffers, or returns the ones created before;
 // these buffers are owned by the font, they should not be deleted by the caller.
 void alloc_font_outline_buffers(int font_number, AGS::Common::Bitmap **text_stencil,
                                 AGS::Common::Bitmap **outline_stencil, int text_width, int text_height,
                                 int color_depth);
-// Perform necessary adjustments on all fonts in case the text render mode changed (anti-aliasing etc)
 void adjust_fonts_for_render_mode(bool aa_mode);
-// Free particular font's data
 void freefont(int font_number);
-// Free all fonts data
 void free_all_fonts();
 
-// Outputs a single line of text on the defined position on bitmap, using defined font, color and parameters
 void wouttextxy(AGS::Common::Bitmap *ds, int x, int y, int font_number, color_t text_color, const char *text);
-// Outputs a single line of text, using blend mode
 void wouttextxy(AGS::Common::Bitmap *ds, int x, int y, int font_number, color_t text_color,
                 AGS::Common::BlendMode blend_mode, const char *text);
 // Renders text as a solid-color stencil when supported by the font renderer.
 void wouttextxy_stencil(AGS::Common::Bitmap *ds, int x, int y, int font_number, color_t text_color,
                         AGS::Common::BlendMode blend_mode, const char *text);
 
-// Tells if the text should be antialiased when possible
 bool ShouldAntiAliasText();
 
 // SplitLines class represents a list of lines and is meant to reduce
