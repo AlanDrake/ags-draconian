@@ -258,9 +258,8 @@ void DynamicSprite_Rotate(ScriptDynamicSprite *dynsprite, int angle, int width, 
     Bitmap *sprite = EngineServices::Current().Sprites[dynsprite->slot];
     std::unique_ptr<Bitmap> new_pic(BitmapHelper::CreateTransparentBitmap(width, height, sprite->GetColorDepth()));
 
-    // rotate the sprite about its centre
-    // (+ width%2 fixes one pixel offset problem)
-    new_pic->RotateBlt(sprite, width / 2 + width % 2, height / 2, src_width / 2, src_height / 2, angle);
+    // rotate the sprite about its centre, onto the centre of the new bitmap
+    new_pic->RotateBlt(sprite, static_cast<float>(angle));
 
     // replace the bitmap in the sprite set
     add_dynamic_sprite(dynsprite->slot, std::move(new_pic));

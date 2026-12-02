@@ -145,6 +145,27 @@ public:
     // Get axis-aligned bounding box, in the world coordinates
     inline const Rect &AABB() const { return _AABB; }
 
+    // Where the software renderer puts the left-top of the graphic turned about its centre into an image of
+    // image_size (Bitmap::RotateBlt), so that its centre lands where the hardware renderers put the centre: they
+    // turn the unturned graphic about pivot, relative to the graphic as their IDriverDependantBitmap::SetPivot
+    // takes it, and mirrored on a flipped axis. The AABB's corner is not that place: it bounds the corner
+    // pixels, not the turned image, and the image drawn there moved by up to two pixels as it turned.
+    Point TurnedImagePos(const Size &image_size, const Pointf &pivot = Pointf(.5f, .5f)) const
+    {
+        const float px = (_flip & kFlip_Horizontal) ? 1.f - pivot.X : pivot.X;
+        const float py = (_flip & kFlip_Vertical) ? 1.f - pivot.Y : pivot.Y;
+        const double rad = Math::DegreesToRadians(_rotation);
+        const double c = std::cos(rad), s = std::sin(rad);
+        const double pivot_x = _graphicLeft + _graphicWidth * px;
+        const double pivot_y = _graphicTop + _graphicHeight * py;
+        // the centre, relative to the pivot, turned clockwise (the Y axis points down)
+        const double dx = _graphicWidth * (0.5 - px), dy = _graphicHeight * (0.5 - py);
+        const double centre_x = pivot_x + c * dx - s * dy;
+        const double centre_y = pivot_y + s * dx + c * dy;
+        return Point(static_cast<int>(std::floor(centre_x - image_size.Width / 2.0 + 0.5)),
+                     static_cast<int>(std::floor(centre_y - image_size.Height / 2.0 + 0.5)));
+    }
+
     // Converts world coordinate into local object space
     inline Point WorldToLocal(int x, int y) const
     {
@@ -211,11 +232,24 @@ private:
         // Make the graphical AABB (note: have to translate to the local coord center first)
         //const Rect local_g_aabb = Rect::MoveBy(g_aabb, -local_srcx, -local_srcy);
         _AABB = glmex::full_transform(g_aabb, L2WTransform);
+        // the unturned graphic where the renderers draw it: the origin texel on the position
+        // (BaseDDB::GetQuad); world_x above is that position less (dst_w - 1) * origin, unrounded
+        _graphicLeft =
+            ox - GetSpriteOriginTexel(dst_w, origin.X, (flip & kFlip_Horizontal) != 0, rule) + g_aabb.Left * sx;
+        _graphicTop = oy - GetSpriteOriginTexel(dst_h, origin.Y, (flip & kFlip_Vertical) != 0, rule) + g_aabb.Top * sy;
+        _graphicWidth = g_aabb.GetWidth() * sx;
+        _graphicHeight = g_aabb.GetHeight() * sy;
+        _rotation = rot;
+        _flip = flip;
     }
 
     glm::mat4 W2LTransform = glm::mat4(1.0); // transform from world to local space
     glm::mat4 L2WTransform = glm::mat4(1.0); // transform from local to world space
     Rect _AABB;                              // axis-aligned bounding box
+    // the unturned graphic (g_aabb), as the renderers place it, and its turn: TurnedImagePos
+    float _graphicLeft = 0.f, _graphicTop = 0.f, _graphicWidth = 0.f, _graphicHeight = 0.f;
+    float _rotation = 0.f;
+    GraphicFlip _flip = kFlip_None;
 };
 
 } // namespace Common

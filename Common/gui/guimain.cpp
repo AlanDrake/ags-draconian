@@ -389,17 +389,15 @@ void GUIMain::DrawControls(Bitmap *ds)
                 temp_bmp2.StretchBlt(src_bmp, RectWH(scaled_rc.GetSize()));
                 src_bmp = &temp_bmp2;
             }
+            Point control_at = control->GetGraphicSpace().AABB().GetLT();
             if (control->GetRotation() != 0.f)
             {
-                const Size rot_sz = RotateSize(src_bmp->GetSize(), control->GetRotation());
+                const Size rot_sz = RotateSizeKeepingParity(src_bmp->GetSize(), control->GetRotation());
                 temp_bmp3.CreateTransparent(rot_sz.Width, rot_sz.Height);
-                // (+ width%2 fixes one pixel offset problem)
-                temp_bmp3.RotateBlt(src_bmp, rot_sz.Width / 2 + rot_sz.Width % 2, rot_sz.Height / 2,
-                                    src_bmp->GetWidth() / 2, src_bmp->GetHeight() / 2,
-                                    control->GetRotation()); // clockwise
+                temp_bmp3.RotateBlt(src_bmp, control->GetRotation()); // clockwise, about the centre
                 src_bmp = &temp_bmp3;
+                control_at = control->GetGraphicSpace().TurnedImagePos(rot_sz);
             }
-            Point control_at = control->GetGraphicSpace().AABB().GetLT();
             draw_gui_sprite(ds, control_at.X, control_at.Y, src_bmp, control->GetBlendMode(), control->GetOpacity());
         }
 

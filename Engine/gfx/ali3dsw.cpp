@@ -455,8 +455,13 @@ void SDLRendererGraphicsDriver::InitSpriteBatch(size_t index, const SpriteBatchD
     // If there's a rotation tranform: prepare a helper surface
     if (transform.Rotate != 0.f)
     {
-        int max_size = std::max(batch.Surface->GetWidth(), batch.Surface->GetHeight());
-        Size rot_sz = RotateSize(Size(max_size, max_size), (int)transform.Rotate);
+        // the surface turned within a square around it, of the surface's parity on each axis: the surface's part
+        // of it, cut around the centre, is then on whole pixels
+        const Size surf_sz = batch.Surface->GetSize();
+        const int max_size = std::max(surf_sz.Width, surf_sz.Height);
+        const Size square = RotateSize(Size(max_size, max_size), transform.Rotate);
+        const Size rot_sz(square.Width + ((square.Width - surf_sz.Width) & 1),
+                          square.Height + ((square.Height - surf_sz.Height) & 1));
         if (batch.HelpSurface == nullptr || batch.HelpSurface->GetSize() != rot_sz)
             batch.HelpSurface.reset(new Bitmap(rot_sz.Width, rot_sz.Height));
     }
@@ -601,9 +606,7 @@ void SDLRendererGraphicsDriver::RenderToBackBuffer()
                     dst_w = helpsurf->GetWidth();
                     dst_h = helpsurf->GetHeight();
                     helpsurf->Clear(0); // TODO: check later, might create problems with multi-viewports
-                    // (+ width%2 fixes one pixel offset problem)
-                    helpsurf->RotateBlt(surface, dst_w / 2 + dst_w % 2, dst_h / 2, src_w / 2, src_h / 2,
-                                        (int)rotate); // clockwise
+                    helpsurf->RotateBlt(surface, rotate); // clockwise, about the centre
                     blit_from = helpsurf;
                 }
                 parent_surf->StretchBlt(blit_from,

@@ -397,11 +397,13 @@ void Bitmap::FlipBlt(const Bitmap *src, int dst_x, int dst_y, GraphicFlip flip)
     }
 }
 
-void Bitmap::RotateBlt(const Bitmap *src, int dst_x, int dst_y, int pivot_x, int pivot_y, int angle)
+void Bitmap::RotateBlt(const Bitmap *src, float angle)
 {
-    fixed_t al_angle = ToAllegroAngle(angle);
+    // the centres in 16.16 (w << 15 is w / 2), and the angle in 1/256 turns, not rounded to whole ones
     BITMAP *al_src_bmp = src->_alBitmap;
-    pivot_sprite(_alBitmap, al_src_bmp, dst_x, dst_y, pivot_x, pivot_y, al_angle);
+    _alBitmap->vtable->pivot_scaled_sprite_flip(_alBitmap, al_src_bmp, _alBitmap->w << 15, _alBitmap->h << 15,
+                                                al_src_bmp->w << 15, al_src_bmp->h << 15, ftofix(angle * 256.0 / 360.0),
+                                                itofix(1), FALSE);
 }
 
 //=============================================================================

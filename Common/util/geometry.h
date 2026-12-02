@@ -464,7 +464,10 @@ Rect IntersectRects(const Rect &r1, const Rect &r2);
 
 // Calculates the size of a rectangle necessary to accomodate the rect of original size
 // if it were rotated by the given angle (in degrees)
-Size RotateSize(Size sz, int degrees);
+Size RotateSize(Size sz, float degrees);
+// RotateSize, one larger on an axis where its parity differs from sz's: an image turned about its centre into
+// a bitmap of that size keeps its centre on the same fraction of a pixel (the software renderer's turns)
+Size RotateSizeKeepingParity(Size sz, float degrees);
 
 //} // namespace Common
 //} // namespace AGS

@@ -216,10 +216,9 @@ public:
     // TODO: generic "draw transformed" function? What about mask option?
     // TODO: "flip self" function
     void FlipBlt(const Bitmap *src, int dst_x, int dst_y, GraphicFlip flip);
-    // Draws rotated bitmap, using angle given in degrees.
-    // Warning: does not resize destination bitmap; if it's not large enough
-    // then the resulting image may end up cropped.
-    void RotateBlt(const Bitmap *src, int dst_x, int dst_y, int pivot_x, int pivot_y, int angle);
+    // Draws src turned clockwise by angle degrees about its centre, with its centre on this bitmap's centre
+    // (both exact, half a pixel included). Does not resize this bitmap: one smaller than RotateSize() crops it.
+    void RotateBlt(const Bitmap *src, float angle);
 
     //=========================================================================
     // Pixel operations

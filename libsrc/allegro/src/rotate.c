@@ -306,10 +306,18 @@ void _parallelogram_map(BITMAP *bmp, BITMAP *spr, fixed xs[4], fixed ys[4],
       return;
 
    /* Bottom clipping. */
+   /* AGS: without sub-pixel accuracy a pixel is drawn when its centre is
+      inside the sprite, an edge through the centre counting only on the top
+      and on the left (as Direct3D and OpenGL draw): the scanlines from
+      ceil(y - 0.5), which (y + 0x7fff) >> 16 is, to the one before the
+      bottom's. Rounding with + 0x8000 dropped both the top and the bottom
+      row of a sprite whose edges fall on pixel centres (one half a pixel
+      off the grid, as a 31x50 sprite is at a quarter turn about its
+      centre). */
    if (sub_pixel_accuracy)
       clip_bottom_i = (bottom_bmp_y + 0xffff) >> 16;
    else
-      clip_bottom_i = (bottom_bmp_y + 0x8000) >> 16;
+      clip_bottom_i = (bottom_bmp_y + 0x7fff) >> 16;
    if (bmp->clip) {
       if (clip_bottom_i > bmp->cb)
 	 clip_bottom_i = bmp->cb;
@@ -322,7 +330,7 @@ void _parallelogram_map(BITMAP *bmp, BITMAP *spr, fixed xs[4], fixed ys[4],
    if (sub_pixel_accuracy)
       bmp_y_i = top_bmp_y >> 16;
    else
-      bmp_y_i = (top_bmp_y + 0x8000) >> 16;
+      bmp_y_i = (top_bmp_y + 0x7fff) >> 16;
    if (bmp->clip) {
       if (bmp_y_i < bmp->ct)
 	 bmp_y_i = bmp->ct;
@@ -352,7 +360,12 @@ void _parallelogram_map(BITMAP *bmp, BITMAP *spr, fixed xs[4], fixed ys[4],
    l_spr_y = top_spr_y + fixmul(extra_scanline_fraction, l_spr_dy);
 
    /* Calculate left loop bound. */
-   l_bmp_y_bottom_i = (left_bmp_y + 0x8000) >> 16;
+   /* AGS: the scanline through a corner takes the edge below it, rounded as
+      the first scanline is, so that a flat top edge is never followed. */
+   if (sub_pixel_accuracy)
+      l_bmp_y_bottom_i = (left_bmp_y + 0x8000) >> 16;
+   else
+      l_bmp_y_bottom_i = (left_bmp_y + 0x7fff) >> 16;
    if (l_bmp_y_bottom_i > clip_bottom_i)
       l_bmp_y_bottom_i = clip_bottom_i;
 
@@ -372,7 +385,10 @@ void _parallelogram_map(BITMAP *bmp, BITMAP *spr, fixed xs[4], fixed ys[4],
    #endif
 
    /* Calculate right loop bound. */
-   r_bmp_y_bottom_i = (right_bmp_y + 0x8000) >> 16;
+   if (sub_pixel_accuracy)
+      r_bmp_y_bottom_i = (right_bmp_y + 0x8000) >> 16;
+   else
+      r_bmp_y_bottom_i = (right_bmp_y + 0x7fff) >> 16;
 
    /* Get dx and dy, the offsets to add to the source coordinates as we move
       one pixel rightwards along a scanline. This formula can be derived by
@@ -418,7 +434,7 @@ void _parallelogram_map(BITMAP *bmp, BITMAP *spr, fixed xs[4], fixed ys[4],
 	 if (sub_pixel_accuracy)
 	    l_bmp_y_bottom_i = (bottom_bmp_y + 0xffff) >> 16;
 	 else
-	    l_bmp_y_bottom_i = (bottom_bmp_y + 0x8000) >> 16;
+	    l_bmp_y_bottom_i = (bottom_bmp_y + 0x7fff) >> 16;
 	 if (l_bmp_y_bottom_i > clip_bottom_i)
 	    l_bmp_y_bottom_i = clip_bottom_i;
       }
@@ -448,10 +464,13 @@ void _parallelogram_map(BITMAP *bmp, BITMAP *spr, fixed xs[4], fixed ys[4],
       }
 
       /* Make left bmp coordinate be an integer and clip it. */
+      /* AGS: from ceil(x - 0.5) on the left to the pixel before the right's
+	 (see Bottom clipping); + 0x8000 and - 0x8000 took the right edge
+	 instead of the left one. */
       if (sub_pixel_accuracy)
 	 l_bmp_x_rounded = l_bmp_x;
       else
-	 l_bmp_x_rounded = (l_bmp_x + 0x8000) & ~0xffff;
+	 l_bmp_x_rounded = (l_bmp_x + 0x7fff) & ~0xffff;
       if (l_bmp_x_rounded < clip_left)
 	 l_bmp_x_rounded = clip_left;
 
@@ -463,17 +482,19 @@ void _parallelogram_map(BITMAP *bmp, BITMAP *spr, fixed xs[4], fixed ys[4],
 			   fixmul((l_bmp_x_rounded - l_bmp_x), spr_dy);
       }
       else {
+	 /* AGS: sample at the pixel's centre, 0x8000 (was 0x7fff, which put
+	    a pixel on the left edge outside a sprite drawn right to left). */
 	 l_spr_x_rounded = l_spr_x +
-			   fixmul(l_bmp_x_rounded + 0x7fff - l_bmp_x, spr_dx);
+			   fixmul(l_bmp_x_rounded + 0x8000 - l_bmp_x, spr_dx);
 	 l_spr_y_rounded = l_spr_y +
-			   fixmul(l_bmp_x_rounded + 0x7fff - l_bmp_x, spr_dy);
+			   fixmul(l_bmp_x_rounded + 0x8000 - l_bmp_x, spr_dy);
       }
 
       /* Make right bmp coordinate be an integer and clip it. */
       if (sub_pixel_accuracy)
 	 r_bmp_x_rounded = r_bmp_x;
       else
-	 r_bmp_x_rounded = (r_bmp_x - 0x8000) & ~0xffff;
+	 r_bmp_x_rounded = (r_bmp_x - 0x8001) & ~0xffff;
       if (r_bmp_x_rounded > clip_right)
 	 r_bmp_x_rounded = clip_right;
 

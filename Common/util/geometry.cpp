@@ -136,10 +136,10 @@ Rect IntersectRects(const Rect &r1, const Rect &r2)
                 std::min(r1.Bottom, r2.Bottom));
 }
 
-Size RotateSize(Size sz, int degrees)
+Size RotateSize(Size sz, float degrees)
 {
     // 1 degree = 181 degrees in terms of x/y size, so % 180
-    int fixangle = degrees % 180;
+    double fixangle = std::fmod(std::fabs(degrees), 180.0);
     // and 0..90 is the same as 180..90
     if (fixangle > 90)
         fixangle = 180 - fixangle;
@@ -150,6 +150,12 @@ Size RotateSize(Size sz, int degrees)
     const int width = (int)(cosv * (double)sz.Width + sinv * (double)sz.Height);
     const int height = (int)(sinv * (double)sz.Width + cosv * (double)sz.Height);
     return Size(width, height);
+}
+
+Size RotateSizeKeepingParity(Size sz, float degrees)
+{
+    const Size rot_sz = RotateSize(sz, degrees);
+    return Size(rot_sz.Width + ((rot_sz.Width - sz.Width) & 1), rot_sz.Height + ((rot_sz.Height - sz.Height) & 1));
 }
 
 //} // namespace Common

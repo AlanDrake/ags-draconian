@@ -13,10 +13,14 @@
 //=============================================================================
 #include <cmath>
 #include <map>
+#include <memory>
+#include <string>
 
+#include "gfx/bitmap.h"
 #include "gfx/gfx_def.h"
 #include "gfx/graphicspace.h"
 #include "gtest/gtest.h"
+#include "util/geometry.h"
 
 using namespace AGS::Common;
 
@@ -215,4 +219,173 @@ TEST(GfxDef, Trans100OverOpacity)
         const int t = GfxDef::OpacityToTrans100(a);
         EXPECT_TRUE(t >= 0 && t <= 100) << a;
     }
+}
+
+namespace
+{
+
+// A sprite whose every pixel has its own colour: its x in the low byte (+ 1), its y in the next
+// (allegro's rotation writes its error number: the library is started, as a program does)
+std::unique_ptr<Bitmap> NumberedSprite(int w, int h)
+{
+    static const bool started = BitmapHelper::StartBitmapLibrary();
+    EXPECT_TRUE(started);
+    std::unique_ptr<Bitmap> bmp(new Bitmap(w, h, 32));
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x)
+            bmp->PutPixel(x, y, 0xFF000000 | (y << 8) | (x + 1));
+    return bmp;
+}
+
+} // namespace
+
+TEST(SpriteRotation, SizeKeepsTheParity)
+{
+    EXPECT_EQ(Size(50, 31), RotateSize(Size(31, 50), 90.f));
+    EXPECT_EQ(Size(51, 32), RotateSizeKeepingParity(Size(31, 50), 90.f));
+    EXPECT_EQ(Size(31, 50), RotateSizeKeepingParity(Size(31, 50), 180.f));
+    EXPECT_EQ(Size(50, 50), RotateSizeKeepingParity(Size(50, 50), 270.f));
+    // a fraction of a degree counts: 115.8 and 117.1
+    EXPECT_EQ(115, RotateSize(Size(100, 100), 10.f).Width);
+    EXPECT_EQ(117, RotateSize(Size(100, 100), 10.9f).Width);
+}
+
+// A quarter, half and three quarter turn into a bitmap of the turned size move every pixel to its place and
+// leave none out (RotateBlt's pivots were whole pixels, half a pixel off for an odd size)
+TEST(SpriteRotation, RightAnglesMoveEveryPixel)
+{
+    for (const Size sz : {Size(4, 3), Size(5, 3), Size(4, 4), Size(5, 5), Size(1, 7), Size(31, 50)})
+    {
+        const int w = sz.Width, h = sz.Height;
+        const std::unique_ptr<Bitmap> src = NumberedSprite(w, h);
+        for (const int angle : {90, 180, 270})
+        {
+            const Size rot_sz = RotateSize(sz, static_cast<float>(angle));
+            ASSERT_EQ((angle == 180) ? sz : Size(h, w), rot_sz) << w << "x" << h << " " << angle;
+            Bitmap rot(rot_sz.Width, rot_sz.Height, 32);
+            rot.ClearTransparent();
+            rot.RotateBlt(src.get(), static_cast<float>(angle));
+            int wrong = 0;
+            for (int y = 0; y < rot_sz.Height; ++y)
+                for (int x = 0; x < rot_sz.Width; ++x)
+                {
+                    // clockwise, the Y axis down
+                    const int sx = (angle == 90) ? y : (angle == 180) ? (w - 1 - x) : (w - 1 - y);
+                    const int sy = (angle == 90) ? (h - 1 - x) : (angle == 180) ? (h - 1 - y) : x;
+                    wrong += rot.GetPixel(x, y) != src->GetPixel(sx, sy);
+                }
+            EXPECT_EQ(0, wrong) << w << "x" << h << " turned by " << angle;
+        }
+    }
+}
+
+namespace
+{
+
+// What a GPU draws of a sprite numbered as NumberedSprite, turned clockwise by angle about the centre cx,cy of
+// its quad: a pixel whose centre is inside, an edge through the centre counting on the top and the left (the
+// centre nudged right and down), takes the nearest texel. Says whether the software renderer's colour sw (0
+// outside) is that: on a texel edge, where a GPU's precision decides, either texel is.
+bool AsGpuDraws(color_t sw, int x, int y, const Size &sprite, double cx, double cy, double angle)
+{
+    const int w = sprite.Width, h = sprite.Height;
+    const double rad = Math::DegreesToRadians(angle);
+    const double c = std::cos(rad), s = std::sin(rad);
+    // the inverse turn
+    const auto to_sprite = [&](double px, double py, double &sx, double &sy)
+    {
+        sx = c * (px - cx) + s * (py - cy) + w / 2.0;
+        sy = -s * (px - cx) + c * (py - cy) + h / 2.0;
+    };
+    double tx, ty, sx, sy;
+    to_sprite(x + 0.5 + 1e-7, y + 0.5 + 1e-9, tx, ty);
+    const bool inside = tx > 0.0 && tx < w && ty > 0.0 && ty < h;
+    if (!inside || !sw)
+        return inside == (sw != 0);
+    to_sprite(x + 0.5, y + 0.5, sx, sy);
+    const auto texel_matches = [](int got, double at, int len)
+    {
+        const auto clamp = [len](int t) { return std::min(len - 1, std::max(0, t)); };
+        const int edge = static_cast<int>(std::round(at));
+        if (std::fabs(at - edge) < 1e-6)
+            return got == clamp(edge - 1) || got == clamp(edge); // either texel beside the edge
+        return got == clamp(static_cast<int>(std::floor(at)));
+    };
+    return texel_matches(static_cast<int>(sw & 0xFF) - 1, sx, w) && texel_matches((sw >> 8) & 0xFF, sy, h);
+}
+
+} // namespace
+
+// The software renderer turns a sprite about its centre into a bitmap of RotateSizeKeepingParity and draws it
+// at TurnedImagePos: it must draw what the hardware renderers draw, which turn the quad about its centre. The
+// corner of the AABB moved the image by up to two pixels as it turned, and allegro, where the edges fell on
+// pixel centres (31x50 at a quarter turn), dropped both the first and the last row.
+TEST(SpriteRotation, TurnedImageDrawsWhatTheGpuDraws)
+{
+    const int ox = 200, oy = 300;
+    for (const Size sz : {Size(31, 50), Size(32, 50), Size(20, 21)})
+    {
+        const int w = sz.Width, h = sz.Height;
+        const std::unique_ptr<Bitmap> src = NumberedSprite(w, h);
+        for (const Pointf origin : {Pointf(.5f, 1.f), Pointf(0.f, 0.f)})
+        {
+            const int left = ox - GetSpriteOriginTexel(w, origin.X, false, kOriginRule_MirrorAround);
+            const int top = oy - GetSpriteOriginTexel(h, origin.Y, false, kOriginRule_MirrorAround);
+            const double cx = left + w / 2.0, cy = top + h / 2.0;
+            float worst_angle = 0.f;
+            int worst_pixels = 0, right_angle_pixels = 0;
+            for (int half_degrees = 1; half_degrees < 720; ++half_degrees)
+            {
+                const float angle = half_degrees / 2.f;
+                const GraphicSpace gs(ox, oy, origin, sz, sz, RectWH(sz), angle, Pointf(.5f, .5f), Point(),
+                                      kOriginRule_MirrorAround, kFlip_None);
+                const Size rot_sz = RotateSizeKeepingParity(sz, angle);
+                Bitmap rot(rot_sz.Width, rot_sz.Height, 32);
+                rot.ClearTransparent();
+                rot.RotateBlt(src.get(), angle);
+                const Point at = gs.TurnedImagePos(rot_sz);
+                // the pixels, with a margin around the image
+                int differ = 0;
+                for (int y = at.Y - 2; y < at.Y + rot_sz.Height + 2; ++y)
+                    for (int x = at.X - 2; x < at.X + rot_sz.Width + 2; ++x)
+                    {
+                        const bool in_bmp =
+                            x >= at.X && y >= at.Y && x < at.X + rot_sz.Width && y < at.Y + rot_sz.Height;
+                        const color_t px = in_bmp ? rot.GetPixel(x - at.X, y - at.Y) : rot.GetMaskColor();
+                        differ += !AsGpuDraws((px == rot.GetMaskColor()) ? 0 : px, x, y, sz, cx, cy, angle);
+                    }
+                if (half_degrees % 180 == 0)
+                    right_angle_pixels += differ;
+                if (differ > worst_pixels)
+                {
+                    worst_pixels = differ;
+                    worst_angle = angle;
+                }
+            }
+            const std::string what = std::to_string(w) + "x" + std::to_string(h) + " origin " +
+                                     std::to_string(origin.X) + "," + std::to_string(origin.Y);
+            // at a right angle exactly; at the others, the few pixels whose centre is within allegro's 16.16
+            // precision of an edge (8 of 1550 at most, 31x50 at 89.5 degrees)
+            EXPECT_EQ(0, right_angle_pixels) << what;
+            EXPECT_LE(worst_pixels, (w + h) / 8) << what << ", at " << worst_angle << " degrees";
+        }
+    }
+}
+
+// The hardware renderers turn the quad about its pivot, mirrored on a flipped axis
+TEST(SpriteRotation, TurnedImageTurnsAboutThePivot)
+{
+    // a 20x10 sprite at 100,100 by its left-top, turned a quarter about its left-top: the centre, 10,5 from
+    // the pivot, goes 5 to the left and 10 down, to 95,110; the 10x20 image around it starts at 90,100
+    const GraphicSpace gs(100, 100, Pointf(), Size(20, 10), Size(20, 10), RectWH(0, 0, 20, 10), 90.f);
+    EXPECT_EQ(Point(90, 100), gs.TurnedImagePos(Size(10, 20), Pointf(0.f, 0.f)));
+    // the centre pivot keeps the centre at 110,105
+    EXPECT_EQ(Point(105, 95), gs.TurnedImagePos(Size(10, 20)));
+    // flipped horizontally, the pivot is the right-top: the centre, -10,5 from it, goes to 120-5,100-10
+    const GraphicSpace flipped(100, 100, Pointf(), Size(20, 10), Size(20, 10), RectWH(0, 0, 20, 10), 90.f,
+                               Pointf(.5f, .5f), Point(), kOriginRule_Classic, kFlip_Horizontal);
+    EXPECT_EQ(Point(110, 80), flipped.TurnedImagePos(Size(10, 20), Pointf(0.f, 0.f)));
+    // the graphic's offset moves the pivot with the image, as the hardware renderers draw it
+    const GraphicSpace offset(100, 100, Pointf(), Size(20, 10), Size(20, 10), RectWH(3, 4, 20, 10), 90.f);
+    EXPECT_EQ(Point(93, 104), offset.TurnedImagePos(Size(10, 20), Pointf(0.f, 0.f)));
 }

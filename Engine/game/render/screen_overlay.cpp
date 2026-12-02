@@ -420,7 +420,7 @@ void ScreenOverlay::UpdateGraphicSpace(EngineServices &services)
                        ScaledSize,
                        // real graphical aabb (maybe with extra offsets)
                        RectWH(SpriteOffset.X, SpriteOffset.Y, pic->GetWidth(), pic->GetHeight()), Rotation, Pivot,
-                       PivotOffset);
+                       PivotOffset, kOriginRule_Classic, GetFlip());
 }
 
 int ScreenOverlay::UpdateTimeout()
