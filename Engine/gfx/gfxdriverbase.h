@@ -119,6 +119,8 @@ public:
     Size GetNativeSize() const override;
     bool IsRenderFrameValid() const override;
     Rect GetRenderDestination() const override;
+    const GfxFilterInfo *GetGraphicsFilter() const override;
+    void SetGraphicsFilter(const GfxFilterInfo *filter);
 
     ///////////////////////////////////////////////////////
     // Miscellaneous setup
@@ -173,7 +175,7 @@ protected:
     // Called when new render frame is set
     virtual void OnSetRenderFrame(const Rect &dst_rect);
     // Called when the new filter is set
-    virtual void OnSetFilter();
+    virtual void OnSetFilter() {}
 
     void OnScalingChanged();
 
@@ -189,12 +191,12 @@ protected:
 
     void BeginSpriteBatch(const SpriteBatchDesc &desc);
 
-    DisplayMode _mode;     // display mode settings
-    Rect _srcRect;         // rendering source rect
-    int _srcColorDepth;    // rendering source color depth (in bits per pixel)
-    Rect _dstRect;         // rendering destination rect
-    Rect _filterRect;      // filter scaling destination rect (before final scaling)
-    PlaneScaling _scaling; // native -> render dest coordinate transformation
+    DisplayMode _mode;                      // display mode settings
+    Rect _srcRect;                          // rendering source rect
+    int _srcColorDepth;                     // rendering source color depth (in bits per pixel)
+    Rect _dstRect;                          // rendering destination rect
+    const GfxFilterInfo *_filter = nullptr; // nullptr until a filter is set
+    PlaneScaling _scaling;                  // native -> render dest coordinate transformation
 
     // Capability flags
     bool _capsVsync = false; // is vsync available

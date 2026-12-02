@@ -32,8 +32,7 @@
 #include "device/sys_events.h"
 #include "gfx/ali3dexception.h"
 #include "gfx/gfx_def.h"
-#include "gfx/gfxfilter_aad3d.h"
-#include "gfx/gfxfilter_d3d.h"
+#include "gfx/gfxfilter.h"
 #include "platform/base/agsplatformdriver.h"
 #include "platform/base/sys_main.h"
 #include "platform/windows/gfx/ali3dd3d.h"
@@ -733,18 +732,16 @@ void D3DGraphicsDriver::SetupViewport()
     assert(hr == D3D_OK);
     _screenBackbuffer =
         BackbufferState(std::move(backbuffer), Size(_mode.Width, _mode.Height), _srcRect.GetSize(), _dstRect, mat_ortho,
-                        _scaling, _filter ? _filter->GetSamplerStateForStandardSprite() : D3DTEXF_POINT);
+                        _scaling, _filter && _filter->Linear ? D3DTEXF_LINEAR : D3DTEXF_POINT);
 
     // View and Projection matrixes are currently fixed in Direct3D renderer
     _stageMatrixes.View = identity;
     _stageMatrixes.Projection = mat_ortho;
 }
 
-void D3DGraphicsDriver::SetGraphicsFilter(PD3DFilter filter)
+void D3DGraphicsDriver::OnSetFilter()
 {
-    _filter = filter;
-    _screenBackbuffer.Filter = _filter->GetSamplerStateForStandardSprite();
-    OnSetFilter();
+    _screenBackbuffer.Filter = _filter->Linear ? D3DTEXF_LINEAR : D3DTEXF_POINT;
 }
 
 bool D3DGraphicsDriver::SetDisplayMode(const DisplayMode &mode)
@@ -1083,11 +1080,6 @@ int D3DGraphicsDriver::GetDisplayDepthForNativeDepth(int /*native_color_depth*/)
 IGfxModeList *D3DGraphicsDriver::GetSupportedModeList(int display_index, int color_depth)
 {
     return new D3DGfxModeList(direct3d, display_index, ColorDepthToD3DFormat(color_depth, false /* opaque */));
-}
-
-PGfxFilter D3DGraphicsDriver::GetGraphicsFilter() const
-{
-    return _filter;
 }
 
 void D3DGraphicsDriver::UnInit()
@@ -2087,7 +2079,7 @@ void D3DGraphicsDriver::UpdateTextureRegion(D3DTextureTile *tile, const Bitmap *
         throw Ali3DException("Unable to lock texture");
     }
 
-    bool using_linear_filtering = _filter->NeedToColorEdgeLines() || (_smoothScaling && !opaque);
+    bool using_linear_filtering = (_filter && _filter->Linear) || (_smoothScaling && !opaque);
     uint8_t *mem_ptr = static_cast<uint8_t *>(locked_region.pBits);
 
     if (opaque)
@@ -2479,26 +2471,6 @@ D3DGraphicsFactory::~D3DGraphicsFactory()
     _factory = nullptr;
 }
 
-size_t D3DGraphicsFactory::GetFilterCount() const
-{
-    return 2;
-}
-
-const GfxFilterInfo *D3DGraphicsFactory::GetFilterInfo(size_t index) const
-{
-    switch (index)
-    {
-    case 0: return &D3DGfxFilter::FilterInfo;
-    case 1: return &AAD3DGfxFilter::FilterInfo;
-    default: return nullptr;
-    }
-}
-
-String D3DGraphicsFactory::GetDefaultFilterID() const
-{
-    return D3DGfxFilter::FilterInfo.Id;
-}
-
 /* static */ D3DGraphicsFactory *D3DGraphicsFactory::GetFactory()
 {
     if (!_factory)
@@ -2521,15 +2493,6 @@ D3DGraphicsDriver *D3DGraphicsFactory::EnsureDriverCreated()
         _driver = new D3DGraphicsDriver(_factory->_direct3d);
     }
     return _driver;
-}
-
-D3DGfxFilter *D3DGraphicsFactory::CreateFilter(const String &id)
-{
-    if (D3DGfxFilter::FilterInfo.Id.CompareNoCase(id) == 0)
-        return new D3DGfxFilter();
-    else if (AAD3DGfxFilter::FilterInfo.Id.CompareNoCase(id) == 0)
-        return new AAD3DGfxFilter();
-    return nullptr;
 }
 
 bool D3DGraphicsFactory::Init()

@@ -32,7 +32,7 @@ namespace AGS
 namespace Engine
 {
 
-template <class TGfxDriverClass, class TGfxFilterClass>
+template <class TGfxDriverClass>
 class GfxDriverFactoryBase : public IGfxDriverFactory
 {
 protected:
@@ -54,33 +54,33 @@ public:
         _driver = nullptr;
     }
 
-    // FIXME: replace with CreateFilter and make a public IGraphicsDriver.SetFilter
-    PGfxFilter SetFilter(const String &id, String &filter_error) override
+    size_t GetFilterCount() const override { return GetGfxFilterCount(); }
+
+    const GfxFilterInfo *GetFilterInfo(size_t index) const override { return GetGfxFilterInfo(index); }
+
+    String GetDefaultFilterID() const override { return GetGfxFilterInfo(0)->Id; }
+
+    const GfxFilterInfo *SetFilter(const String &id, String &filter_error) override
     {
         TGfxDriverClass *driver = EnsureDriverCreated();
         if (!driver)
         {
             filter_error = "Graphics driver was not created";
-            return PGfxFilter();
+            return nullptr;
         }
 
         const int color_depth = driver->GetDisplayMode().ColorDepth;
         if (color_depth == 0)
         {
             filter_error = "Graphics mode is not set";
-            return PGfxFilter();
+            return nullptr;
         }
 
-        std::shared_ptr<TGfxFilterClass> filter(CreateFilter(id));
+        const GfxFilterInfo *filter = FindGfxFilter(id);
         if (!filter)
         {
             filter_error = "Filter does not exist";
-            return PGfxFilter();
-        }
-
-        if (!filter->Initialize(color_depth, filter_error))
-        {
-            return PGfxFilter();
+            return nullptr;
         }
 
         driver->SetGraphicsFilter(filter);
@@ -91,7 +91,6 @@ protected:
     GfxDriverFactoryBase() : _driver(nullptr) {}
 
     virtual TGfxDriverClass *EnsureDriverCreated() = 0;
-    virtual TGfxFilterClass *CreateFilter(const String &id) = 0;
 
     TGfxDriverClass *_driver;
 };

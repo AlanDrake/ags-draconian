@@ -35,9 +35,7 @@ namespace Engine
 using Common::String;
 using Common::StringV;
 class IGraphicsDriver;
-class IGfxFilter;
 struct GfxFilterInfo;
-typedef std::shared_ptr<IGfxFilter> PGfxFilter;
 
 
 class IGfxDriverFactory
@@ -63,7 +61,7 @@ public:
     virtual String GetDefaultFilterID() const = 0;
 
     // Assign specified filter to graphics driver
-    virtual PGfxFilter SetFilter(const String &id, String &filter_error) = 0;
+    virtual const GfxFilterInfo *SetFilter(const String &id, String &filter_error) = 0;
 };
 
 // Query the available graphics factory names

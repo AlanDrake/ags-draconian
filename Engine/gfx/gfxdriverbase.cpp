@@ -17,7 +17,6 @@
 #include "gfx/ali3dexception.h"
 #include "gfx/bitmap.h"
 #include "gfx/gfx_util.h"
-#include "gfx/gfxfilter.h"
 #include "gfx/graphicspace.h"
 
 using namespace AGS::Common;
@@ -183,11 +182,6 @@ void GraphicsDriverBase::OnModeReleased()
 
 void GraphicsDriverBase::OnScalingChanged()
 {
-    PGfxFilter filter = GetGraphicsFilter();
-    if (filter)
-        _filterRect = filter->SetTranslation(_srcRect.GetSize(), _dstRect);
-    else
-        _filterRect = Rect();
     _scaling.Init(_srcRect.GetSize(), _dstRect);
 }
 
@@ -204,9 +198,15 @@ void GraphicsDriverBase::OnSetRenderFrame(const Rect &dst_rect)
     OnScalingChanged();
 }
 
-void GraphicsDriverBase::OnSetFilter()
+void GraphicsDriverBase::SetGraphicsFilter(const GfxFilterInfo *filter)
 {
-    _filterRect = GetGraphicsFilter()->SetTranslation(Size(_srcRect.GetSize()), _dstRect);
+    _filter = filter;
+    OnSetFilter();
+}
+
+const GfxFilterInfo *GraphicsDriverBase::GetGraphicsFilter() const
+{
+    return _filter;
 }
 
 

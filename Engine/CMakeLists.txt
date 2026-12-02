@@ -330,21 +330,8 @@ target_sources(engine
     gfx/gfxdriverfactory.cpp
     gfx/gfxdriverfactory.h
     gfx/gfxdriverfactorybase.h
+    gfx/gfxfilter.cpp
     gfx/gfxfilter.h
-    gfx/gfxfilter_aad3d.cpp
-    gfx/gfxfilter_aad3d.h
-    gfx/gfxfilter_aaogl.cpp
-    gfx/gfxfilter_aaogl.h
-    gfx/gfxfilter_d3d.cpp
-    gfx/gfxfilter_d3d.h
-    gfx/gfxfilter_ogl.cpp
-    gfx/gfxfilter_ogl.h
-    gfx/gfxfilter_scaling.cpp
-    gfx/gfxfilter_scaling.h
-    gfx/gfxfilter_sdl_renderer.cpp
-    gfx/gfxfilter_sdl_renderer.h
-    gfx/gfxfilter_aa_sdl_renderer.cpp
-    gfx/gfxfilter_aa_sdl_renderer.h
     gfx/gfxmodelist.h
     gfx/graphicsdriver.h
     gfx/ogl_headers.h

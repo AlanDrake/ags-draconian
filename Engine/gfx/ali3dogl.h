@@ -23,7 +23,6 @@
 #include "gfx/ddb.h"
 #include "gfx/gfxdriverbase.h"
 #include "gfx/gfxdriverfactorybase.h"
-#include "gfx/gfxfilter_ogl.h"
 #include "gfx/ogl_headers.h"
 #include "glm/glm.hpp"
 #include "util/string.h"
@@ -326,10 +325,7 @@ public:
     int GetDisplayDepthForNativeDepth(int native_color_depth) const override;
     IGfxModeList *GetSupportedModeList(int display_index, int color_depth) override;
     bool IsModeSupported(const DisplayMode &mode) override;
-    PGfxFilter GetGraphicsFilter() const override;
 
-    typedef std::shared_ptr<OGLGfxFilter> POGLFilter;
-    void SetGraphicsFilter(POGLFilter filter);
     void UnInit();
 
     ///////////////////////////////////////////////////////
@@ -533,7 +529,6 @@ private:
     SDL_GLContext _sdlGlContext = nullptr;
     OGLCUSTOMVERTEX defaultVertices[4];
     bool _smoothScaling = false;
-    POGLFilter _filter{};
 
     // Built-in shaders
     // TODO: RAII-wrapper for IGraphicShader / OGLShader pointer
@@ -591,20 +586,16 @@ private:
 };
 
 
-class OGLGraphicsFactory : public GfxDriverFactoryBase<OGLGraphicsDriver, OGLGfxFilter>
+class OGLGraphicsFactory : public GfxDriverFactoryBase<OGLGraphicsDriver>
 {
 public:
     ~OGLGraphicsFactory() override;
 
-    size_t GetFilterCount() const override;
-    const GfxFilterInfo *GetFilterInfo(size_t index) const override;
-    String GetDefaultFilterID() const override;
 
     static OGLGraphicsFactory *GetFactory();
 
 private:
     OGLGraphicsDriver *EnsureDriverCreated() override;
-    OGLGfxFilter *CreateFilter(const String &id) override;
 
     static OGLGraphicsFactory *_factory;
 };

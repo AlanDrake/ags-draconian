@@ -33,8 +33,7 @@
 #include "device/sys_events.h"
 #include "gfx/ali3dexception.h"
 #include "gfx/gfx_def.h"
-#include "gfx/gfxfilter_aad3d.h"
-#include "gfx/gfxfilter_d3d.h"
+#include "gfx/gfxfilter.h"
 #include "platform/base/agsplatformdriver.h"
 #include "platform/base/sys_main.h"
 #include "platform/windows/gfx/ali3dd3d11.h"
@@ -52,8 +51,6 @@ namespace D3D11
 {
 
 using namespace Common;
-using D3D::D3DGfxFilter;
-using D3D::AAD3DGfxFilter;
 
 //=============================================================================
 //
@@ -267,15 +264,6 @@ static bool DXGIFormatHasAlpha(DXGI_FORMAT format)
     case DXGI_FORMAT_R8G8B8A8_UNORM: return true;
     default: return false;
     }
-}
-
-// Scaling filter classes are shared with the Direct3D 9 renderer, and report
-// their setting using D3DTEXTUREFILTERTYPE (D3DTEXF_POINT = 1, D3DTEXF_LINEAR = 2).
-// We do not want to include d3d9 headers here, so keep the value locally.
-static const int FilterValue_Linear = 2;
-static inline bool IsLinearFilterValue(int filter_value)
-{
-    return filter_value == FilterValue_Linear;
 }
 
 // Texture slot used for the copy of the render target in shader-side blending;
@@ -1100,20 +1088,17 @@ void D3D11GraphicsDriver::SetupViewport()
 
     SetD3DViewport(_dstRect);
 
-    _screenBackbuffer =
-        BackbufferState(_backbufferView, Size(_mode.Width, _mode.Height), _srcRect.GetSize(), _dstRect, mat_ortho,
-                        _scaling, _filter ? IsLinearFilterValue(_filter->GetSamplerStateForStandardSprite()) : false);
+    _screenBackbuffer = BackbufferState(_backbufferView, Size(_mode.Width, _mode.Height), _srcRect.GetSize(), _dstRect,
+                                        mat_ortho, _scaling, _filter && _filter->Linear);
 
     // View and Projection matrixes are currently fixed in Direct3D renderer
     _stageMatrixes.View = identity;
     _stageMatrixes.Projection = mat_ortho;
 }
 
-void D3D11GraphicsDriver::SetGraphicsFilter(PD3D11Filter filter)
+void D3D11GraphicsDriver::OnSetFilter()
 {
-    _filter = filter;
-    _screenBackbuffer.LinearFilter = IsLinearFilterValue(_filter->GetSamplerStateForStandardSprite());
-    OnSetFilter();
+    _screenBackbuffer.LinearFilter = _filter->Linear;
 }
 
 bool D3D11GraphicsDriver::SetDisplayMode(const DisplayMode &mode)
@@ -1381,11 +1366,6 @@ int D3D11GraphicsDriver::GetDisplayDepthForNativeDepth(int /*native_color_depth*
 IGfxModeList *D3D11GraphicsDriver::GetSupportedModeList(int display_index, int /*color_depth*/)
 {
     return new D3D11GfxModeList(_api.Factory, display_index, DXGI_FORMAT_B8G8R8A8_UNORM);
-}
-
-PGfxFilter D3D11GraphicsDriver::GetGraphicsFilter() const
-{
-    return _filter;
 }
 
 void D3D11GraphicsDriver::UnInit()
@@ -2580,7 +2560,7 @@ void D3D11GraphicsDriver::UpdateTextureRegion(D3D11TextureTile *tile, const Bitm
         throw Ali3DException("Unable to map texture");
     }
 
-    bool using_linear_filtering = (_filter && _filter->NeedToColorEdgeLines()) || (_smoothScaling && !opaque);
+    bool using_linear_filtering = (_filter && _filter->Linear) || (_smoothScaling && !opaque);
     uint8_t *mem_ptr = static_cast<uint8_t *>(mapped.pData);
 
     if (opaque)
@@ -2926,26 +2906,6 @@ D3D11GraphicsFactory::~D3D11GraphicsFactory()
     _factory = nullptr;
 }
 
-size_t D3D11GraphicsFactory::GetFilterCount() const
-{
-    return 2;
-}
-
-const GfxFilterInfo *D3D11GraphicsFactory::GetFilterInfo(size_t index) const
-{
-    switch (index)
-    {
-    case 0: return &D3DGfxFilter::FilterInfo;
-    case 1: return &AAD3DGfxFilter::FilterInfo;
-    default: return nullptr;
-    }
-}
-
-String D3D11GraphicsFactory::GetDefaultFilterID() const
-{
-    return D3DGfxFilter::FilterInfo.Id;
-}
-
 /* static */ D3D11GraphicsFactory *D3D11GraphicsFactory::GetFactory()
 {
     if (!_factory)
@@ -2967,15 +2927,6 @@ D3D11GraphicsDriver *D3D11GraphicsFactory::EnsureDriverCreated()
         _driver = new D3D11GraphicsDriver(_factory->_api);
     }
     return _driver;
-}
-
-D3DGfxFilter *D3D11GraphicsFactory::CreateFilter(const String &id)
-{
-    if (D3DGfxFilter::FilterInfo.Id.CompareNoCase(id) == 0)
-        return new D3DGfxFilter();
-    else if (AAD3DGfxFilter::FilterInfo.Id.CompareNoCase(id) == 0)
-        return new AAD3DGfxFilter();
-    return nullptr;
 }
 
 bool D3D11GraphicsFactory::Init()

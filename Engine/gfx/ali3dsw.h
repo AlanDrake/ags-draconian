@@ -30,7 +30,6 @@
 #include "gfx/ddb.h"
 #include "gfx/gfxdriverbase.h"
 #include "gfx/gfxdriverfactorybase.h"
-#include "gfx/gfxfilter_sdl_renderer.h"
 #include "platform/platform.h"
 #include "util/math.h"
 
@@ -172,10 +171,6 @@ public:
     int GetDisplayDepthForNativeDepth(int native_color_depth) const override;
     IGfxModeList *GetSupportedModeList(int display_index, int color_depth) override;
     bool IsModeSupported(const DisplayMode &mode) override;
-    PGfxFilter GetGraphicsFilter() const override;
-
-    typedef std::shared_ptr<SDLRendererGfxFilter> PSDLRenderFilter;
-    void SetGraphicsFilter(PSDLRenderFilter filter);
     void UnInit();
 
     ///////////////////////////////////////////////////////
@@ -298,13 +293,12 @@ private:
     // Renders single sprite batch on the precreated surface
     size_t RenderSpriteBatch(const ALSpriteBatch &batch, size_t from, Common::Bitmap *surface, int surf_offx,
                              int surf_offy);
+    void OnSetFilter() override;
     // Copy raw screen bitmap pixels to the SDL texture
     void BlitToTexture();
     // Render SDL texture on screen
     void Present(int xoff = 0, int yoff = 0, Common::GraphicFlip flip = Common::kFlip_None);
 
-
-    PSDLRenderFilter _filter;
 
     bool _hasGamma = false;
     Uint16 _defaultGammaRed[256]{};
@@ -340,20 +334,16 @@ private:
 };
 
 
-class SDLRendererGraphicsFactory : public GfxDriverFactoryBase<SDLRendererGraphicsDriver, SDLRendererGfxFilter>
+class SDLRendererGraphicsFactory : public GfxDriverFactoryBase<SDLRendererGraphicsDriver>
 {
 public:
     ~SDLRendererGraphicsFactory() override;
 
-    size_t GetFilterCount() const override;
-    const GfxFilterInfo *GetFilterInfo(size_t index) const override;
-    String GetDefaultFilterID() const override;
 
     static SDLRendererGraphicsFactory *GetFactory();
 
 private:
     SDLRendererGraphicsDriver *EnsureDriverCreated() override;
-    SDLRendererGfxFilter *CreateFilter(const String &id) override;
 
     static SDLRendererGraphicsFactory *_factory;
 };

@@ -111,11 +111,7 @@
 		5120B10C2E7A000300589E91 /* savegame_blocks.h in Headers */ = {isa = PBXBuildFile; fileRef = 5120B10C2E7A000100589E91 /* savegame_blocks.h */; };
 		5120B10C2E7A000400589E91 /* savegame_blocks.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5120B10C2E7A000200589E91 /* savegame_blocks.cpp */; };
 		20522A6C28E8F92100589E91 /* viewport.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 20522A6728E8F92000589E91 /* viewport.cpp */; };
-		20522A7328E8F94100589E91 /* gfxfilter_aaogl.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 20522A6E28E8F94000589E91 /* gfxfilter_aaogl.cpp */; };
-		20522A7428E8F94100589E91 /* gfxfilter_aaogl.h in Headers */ = {isa = PBXBuildFile; fileRef = 20522A6F28E8F94000589E91 /* gfxfilter_aaogl.h */; };
-		20522A7528E8F94100589E91 /* gfxfilter_sdl_renderer.h in Headers */ = {isa = PBXBuildFile; fileRef = 20522A7028E8F94000589E91 /* gfxfilter_sdl_renderer.h */; };
 		20522A7628E8F94100589E91 /* ogl_headers.h in Headers */ = {isa = PBXBuildFile; fileRef = 20522A7128E8F94100589E91 /* ogl_headers.h */; };
-		20522A7728E8F94100589E91 /* gfxfilter_sdl_renderer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 20522A7228E8F94100589E91 /* gfxfilter_sdl_renderer.cpp */; };
 		20522A8228E8F98400589E91 /* khrplatform.h in Headers */ = {isa = PBXBuildFile; fileRef = 20522A7C28E8F98400589E91 /* khrplatform.h */; };
 		20522A8328E8F98400589E91 /* glad.h in Headers */ = {isa = PBXBuildFile; fileRef = 20522A7E28E8F98400589E91 /* glad.h */; };
 		20522A8428E8F98400589E91 /* glad.c in Sources */ = {isa = PBXBuildFile; fileRef = 20522A8028E8F98400589E91 /* glad.c */; };
@@ -706,14 +702,7 @@
 		526F27BE1D3B5CC300EF4E1F /* gfxdriverfactory.h in Headers */ = {isa = PBXBuildFile; fileRef = 526F25401D3B5CC300EF4E1F /* gfxdriverfactory.h */; };
 		526F27BF1D3B5CC300EF4E1F /* gfxdriverfactorybase.h in Headers */ = {isa = PBXBuildFile; fileRef = 526F25411D3B5CC300EF4E1F /* gfxdriverfactorybase.h */; };
 		526F27C01D3B5CC300EF4E1F /* gfxfilter.h in Headers */ = {isa = PBXBuildFile; fileRef = 526F25421D3B5CC300EF4E1F /* gfxfilter.h */; };
-		526F27C11D3B5CC300EF4E1F /* gfxfilter_aad3d.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 526F25431D3B5CC300EF4E1F /* gfxfilter_aad3d.cpp */; };
-		526F27C21D3B5CC300EF4E1F /* gfxfilter_aad3d.h in Headers */ = {isa = PBXBuildFile; fileRef = 526F25441D3B5CC300EF4E1F /* gfxfilter_aad3d.h */; };
-		526F27C51D3B5CC300EF4E1F /* gfxfilter_d3d.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 526F25471D3B5CC300EF4E1F /* gfxfilter_d3d.cpp */; };
-		526F27C61D3B5CC300EF4E1F /* gfxfilter_d3d.h in Headers */ = {isa = PBXBuildFile; fileRef = 526F25481D3B5CC300EF4E1F /* gfxfilter_d3d.h */; };
-		526F27C91D3B5CC300EF4E1F /* gfxfilter_ogl.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 526F254B1D3B5CC300EF4E1F /* gfxfilter_ogl.cpp */; };
-		526F27CA1D3B5CC300EF4E1F /* gfxfilter_ogl.h in Headers */ = {isa = PBXBuildFile; fileRef = 526F254C1D3B5CC300EF4E1F /* gfxfilter_ogl.h */; };
-		526F27CB1D3B5CC300EF4E1F /* gfxfilter_scaling.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 526F254D1D3B5CC300EF4E1F /* gfxfilter_scaling.cpp */; };
-		526F27CC1D3B5CC300EF4E1F /* gfxfilter_scaling.h in Headers */ = {isa = PBXBuildFile; fileRef = 526F254E1D3B5CC300EF4E1F /* gfxfilter_scaling.h */; };
+		E7680CC12F0A000100F864E2 /* gfxfilter.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E7680CC02F0A000100F864E2 /* gfxfilter.cpp */; };
 		526F27CD1D3B5CC300EF4E1F /* gfxmodelist.h in Headers */ = {isa = PBXBuildFile; fileRef = 526F254F1D3B5CC300EF4E1F /* gfxmodelist.h */; };
 		526F27CE1D3B5CC300EF4E1F /* graphicsdriver.h in Headers */ = {isa = PBXBuildFile; fileRef = 526F25501D3B5CC300EF4E1F /* graphicsdriver.h */; };
 		526F27D01D3B5CC300EF4E1F /* animating_gui_button.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 526F25531D3B5CC300EF4E1F /* animating_gui_button.cpp */; };
@@ -904,8 +893,6 @@
 		E524CF849D9D07D61F7BE4F7 /* pathfinder_api.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 51E1CF2E40A59235C72231C2 /* pathfinder_api.cpp */; };
 		E5AFC0CBE3EF27B67DAF3D15 /* ftlzw.c in Sources */ = {isa = PBXBuildFile; fileRef = 580CEEFC7CC2866BD52241C0 /* ftlzw.c */; };
 		E7680CB62F09E80D00F864E2 /* indexedobjectpool.h in Headers */ = {isa = PBXBuildFile; fileRef = E7680CB52F09E80D00F864E2 /* indexedobjectpool.h */; };
-		E7680CB92F09E84100F864E2 /* gfxfilter_aa_sdl_renderer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E7680CB82F09E84100F864E2 /* gfxfilter_aa_sdl_renderer.cpp */; };
-		E7680CBA2F09E84100F864E2 /* gfxfilter_aa_sdl_renderer.h in Headers */ = {isa = PBXBuildFile; fileRef = E7680CB72F09E84100F864E2 /* gfxfilter_aa_sdl_renderer.h */; };
 		E7680CBC2F09E88E00F864E2 /* time_util.h in Headers */ = {isa = PBXBuildFile; fileRef = E7680CBB2F09E88E00F864E2 /* time_util.h */; };
 		E8DCDEC5471B780F31CBEF49 /* gui_control_api.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 79F1D96EE84BF138CF11ABD2 /* gui_control_api.cpp */; };
 		E9C3C25FD4106E33698ECC35 /* save_info_api.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A178F253A054B9335DC79857 /* save_info_api.cpp */; };
@@ -1041,11 +1028,7 @@
 		5120B10C2E7A000100589E91 /* savegame_blocks.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = savegame_blocks.h; sourceTree = "<group>"; };
 		5120B10C2E7A000200589E91 /* savegame_blocks.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = savegame_blocks.cpp; sourceTree = "<group>"; };
 		20522A6728E8F92000589E91 /* viewport.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = viewport.cpp; sourceTree = "<group>"; };
-		20522A6E28E8F94000589E91 /* gfxfilter_aaogl.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = gfxfilter_aaogl.cpp; sourceTree = "<group>"; };
-		20522A6F28E8F94000589E91 /* gfxfilter_aaogl.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = gfxfilter_aaogl.h; sourceTree = "<group>"; };
-		20522A7028E8F94000589E91 /* gfxfilter_sdl_renderer.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = gfxfilter_sdl_renderer.h; sourceTree = "<group>"; };
 		20522A7128E8F94100589E91 /* ogl_headers.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ogl_headers.h; sourceTree = "<group>"; };
-		20522A7228E8F94100589E91 /* gfxfilter_sdl_renderer.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = gfxfilter_sdl_renderer.cpp; sourceTree = "<group>"; };
 		20522A7C28E8F98400589E91 /* khrplatform.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = khrplatform.h; sourceTree = "<group>"; };
 		20522A7E28E8F98400589E91 /* glad.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = glad.h; sourceTree = "<group>"; };
 		20522A8028E8F98400589E91 /* glad.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = glad.c; sourceTree = "<group>"; };
@@ -1637,14 +1620,7 @@
 		526F25401D3B5CC300EF4E1F /* gfxdriverfactory.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = gfxdriverfactory.h; sourceTree = "<group>"; };
 		526F25411D3B5CC300EF4E1F /* gfxdriverfactorybase.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = gfxdriverfactorybase.h; sourceTree = "<group>"; };
 		526F25421D3B5CC300EF4E1F /* gfxfilter.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = gfxfilter.h; sourceTree = "<group>"; };
-		526F25431D3B5CC300EF4E1F /* gfxfilter_aad3d.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = gfxfilter_aad3d.cpp; sourceTree = "<group>"; };
-		526F25441D3B5CC300EF4E1F /* gfxfilter_aad3d.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = gfxfilter_aad3d.h; sourceTree = "<group>"; };
-		526F25471D3B5CC300EF4E1F /* gfxfilter_d3d.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = gfxfilter_d3d.cpp; sourceTree = "<group>"; };
-		526F25481D3B5CC300EF4E1F /* gfxfilter_d3d.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = gfxfilter_d3d.h; sourceTree = "<group>"; };
-		526F254B1D3B5CC300EF4E1F /* gfxfilter_ogl.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = gfxfilter_ogl.cpp; sourceTree = "<group>"; };
-		526F254C1D3B5CC300EF4E1F /* gfxfilter_ogl.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = gfxfilter_ogl.h; sourceTree = "<group>"; };
-		526F254D1D3B5CC300EF4E1F /* gfxfilter_scaling.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = gfxfilter_scaling.cpp; sourceTree = "<group>"; };
-		526F254E1D3B5CC300EF4E1F /* gfxfilter_scaling.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = gfxfilter_scaling.h; sourceTree = "<group>"; };
+		E7680CC02F0A000100F864E2 /* gfxfilter.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = gfxfilter.cpp; sourceTree = "<group>"; };
 		526F254F1D3B5CC300EF4E1F /* gfxmodelist.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = gfxmodelist.h; sourceTree = "<group>"; };
 		526F25501D3B5CC300EF4E1F /* graphicsdriver.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = graphicsdriver.h; sourceTree = "<group>"; };
 		526F25531D3B5CC300EF4E1F /* animating_gui_button.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = animating_gui_button.cpp; sourceTree = "<group>"; };
@@ -1849,8 +1825,6 @@
 		E66ACDBAF47E6525354BEBB7 /* script_motion_path.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = script_motion_path.cpp; sourceTree = "<group>"; };
 		E6EA0E08841D08B1EB9560A1 /* ftmm.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = ftmm.c; sourceTree = "<group>"; };
 		E7680CB52F09E80D00F864E2 /* indexedobjectpool.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = indexedobjectpool.h; sourceTree = "<group>"; };
-		E7680CB72F09E84100F864E2 /* gfxfilter_aa_sdl_renderer.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = gfxfilter_aa_sdl_renderer.h; sourceTree = "<group>"; };
-		E7680CB82F09E84100F864E2 /* gfxfilter_aa_sdl_renderer.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = gfxfilter_aa_sdl_renderer.cpp; sourceTree = "<group>"; };
 		E7680CBB2F09E88E00F864E2 /* time_util.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = time_util.h; sourceTree = "<group>"; };
 		EA3A995E0318FA27444FFE36 /* sdf.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = sdf.c; sourceTree = "<group>"; };
 		EDEB122D2278EC35051B875C /* cc_reflect.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = cc_reflect.cpp; sourceTree = "<group>"; };
@@ -3059,12 +3033,6 @@
 		526F25301D3B5CC300EF4E1F /* gfx */ = {
 			isa = PBXGroup;
 			children = (
-				E7680CB72F09E84100F864E2 /* gfxfilter_aa_sdl_renderer.h */,
-				E7680CB82F09E84100F864E2 /* gfxfilter_aa_sdl_renderer.cpp */,
-				20522A6E28E8F94000589E91 /* gfxfilter_aaogl.cpp */,
-				20522A6F28E8F94000589E91 /* gfxfilter_aaogl.h */,
-				20522A7228E8F94100589E91 /* gfxfilter_sdl_renderer.cpp */,
-				20522A7028E8F94000589E91 /* gfxfilter_sdl_renderer.h */,
 				20522A7128E8F94100589E91 /* ogl_headers.h */,
 				526F25311D3B5CC300EF4E1F /* ali3dexception.h */,
 				526F25321D3B5CC300EF4E1F /* ali3dogl.cpp */,
@@ -3081,14 +3049,7 @@
 				526F25401D3B5CC300EF4E1F /* gfxdriverfactory.h */,
 				526F25411D3B5CC300EF4E1F /* gfxdriverfactorybase.h */,
 				526F25421D3B5CC300EF4E1F /* gfxfilter.h */,
-				526F25431D3B5CC300EF4E1F /* gfxfilter_aad3d.cpp */,
-				526F25441D3B5CC300EF4E1F /* gfxfilter_aad3d.h */,
-				526F25471D3B5CC300EF4E1F /* gfxfilter_d3d.cpp */,
-				526F25481D3B5CC300EF4E1F /* gfxfilter_d3d.h */,
-				526F254B1D3B5CC300EF4E1F /* gfxfilter_ogl.cpp */,
-				526F254C1D3B5CC300EF4E1F /* gfxfilter_ogl.h */,
-				526F254D1D3B5CC300EF4E1F /* gfxfilter_scaling.cpp */,
-				526F254E1D3B5CC300EF4E1F /* gfxfilter_scaling.h */,
+				E7680CC02F0A000100F864E2 /* gfxfilter.cpp */,
 				526F254F1D3B5CC300EF4E1F /* gfxmodelist.h */,
 				526F25501D3B5CC300EF4E1F /* graphicsdriver.h */,
 			);
@@ -3797,12 +3758,9 @@
 				526F275D1D3B5CC300EF4E1F /* mouse.h in Headers */,
 				20522A0728E8F7FE00589E91 /* cc_internal.h in Headers */,
 				526F27661D3B5CC300EF4E1F /* parser.h in Headers */,
-				E7680CBA2F09E84100F864E2 /* gfxfilter_aa_sdl_renderer.h in Headers */,
 				2052299928E8EAE700589E91 /* keycode.h in Headers */,
-				20522A7528E8F94100589E91 /* gfxfilter_sdl_renderer.h in Headers */,
 				526F22CE1D3B5C4900EF4E1F /* fonts.h in Headers */,
 				20E161282C09479A00538E45 /* smart_ptr.h in Headers */,
-				526F27CA1D3B5CC300EF4E1F /* gfxfilter_ogl.h in Headers */,
 				20522A9028E8FD6000589E91 /* plugin_engine.h in Headers */,
 				526F27AB1D3B5CC300EF4E1F /* logfile.h in Headers */,
 				526F27A11D3B5CC300EF4E1F /* agseditordebugger.h in Headers */,
@@ -3882,7 +3840,6 @@
 				20E6840D28F20C7300B95C00 /* misc.h in Headers */,
 				526F269F1D3B5CC300EF4E1F /* button.h in Headers */,
 				20E6823A28F1D2B400B95C00 /* tables.h in Headers */,
-				526F27CC1D3B5CC300EF4E1F /* gfxfilter_scaling.h in Headers */,
 				526F26E91D3B5CC300EF4E1F /* script_overlay.h in Headers */,
 				20522A5528E8F8CB00589E91 /* path_helper.h in Headers */,
 				526F276A1D3B5CC300EF4E1F /* properties.h in Headers */,
@@ -3978,7 +3935,6 @@
 				20E6840A28F20C7300B95C00 /* codebook.h in Headers */,
 				526F27911D3B5CC300EF4E1F /* text_box.h in Headers */,
 				20E6828628F1D32D00B95C00 /* openalsource.h in Headers */,
-				20522A7428E8F94100589E91 /* gfxfilter_aaogl.h in Headers */,
 				20522A1F28E8F81C00589E91 /* memorystream.h in Headers */,
 				526F26B71D3B5CC300EF4E1F /* all_dynamic_classes.h in Headers */,
 				20E683C528F20C7200B95C00 /* window.h in Headers */,
@@ -4021,7 +3977,6 @@
 				20E683E028F20C7200B95C00 /* bitrate.h in Headers */,
 				2034CAAB2A201E4F00824C80 /* SDL_sound.h in Headers */,
 				20522A8328E8F98400589E91 /* glad.h in Headers */,
-				526F27C21D3B5CC300EF4E1F /* gfxfilter_aad3d.h in Headers */,
 				526F22EA1D3B5C4900EF4E1F /* guiobject.h in Headers */,
 				5120B10C2E7A000300589E91 /* savegame_blocks.h in Headers */,
 				20522A7628E8F94100589E91 /* ogl_headers.h in Headers */,
@@ -4073,7 +4028,6 @@
 				20E6811428F1C98400B95C00 /* apeg.h in Headers */,
 				20522A2228E8F81C00589E91 /* error.h in Headers */,
 				2034CAA92A201E4F00824C80 /* SDL_sound_internal.h in Headers */,
-				526F27C61D3B5CC300EF4E1F /* gfxfilter_d3d.h in Headers */,
 				526F22F01D3B5C4900EF4E1F /* aautil.h in Headers */,
 				526F27BE1D3B5CC300EF4E1F /* gfxdriverfactory.h in Headers */,
 				526F23EA1D3B5C4900EF4E1F /* string.h in Headers */,
@@ -4283,6 +4237,7 @@
 				526F28971D3B5CC300EF4E1F /* agsplatformdriver.cpp in Sources */,
 				526F2C011D3B5CC300EF4E1F /* engine_services.cpp in Sources */,
 				526F27BD1D3B5CC300EF4E1F /* gfxdriverfactory.cpp in Sources */,
+				E7680CC12F0A000100F864E2 /* gfxfilter.cpp in Sources */,
 				526F281C1D3B5CC300EF4E1F /* ogg.c in Sources */,
 				526F27DA1D3B5CC300EF4E1F /* my_label.cpp in Sources */,
 				20E683D228F20C7200B95C00 /* floor0.c in Sources */,
@@ -4292,7 +4247,6 @@
 				20522A5F28E8F8DD00589E91 /* sys_events.cpp in Sources */,
 				526F26D11D3B5CC300EF4E1F /* cc_region.cpp in Sources */,
 				526F28051D3B5CC300EF4E1F /* adisplay.c in Sources */,
-				526F27C11D3B5CC300EF4E1F /* gfxfilter_aad3d.cpp in Sources */,
 				526F26E81D3B5CC300EF4E1F /* script_overlay.cpp in Sources */,
 				526F280A1D3B5CC300EF4E1F /* decode_1to1.c in Sources */,
 				202609862E438AB4001A87E5 /* ags_palrender.cpp in Sources */,
@@ -4300,7 +4254,6 @@
 				20E6853128F2219B00B95C00 /* AGSSpriteFont.cpp in Sources */,
 				526F22A21D3B5C4900EF4E1F /* common.cpp in Sources */,
 				526F28071D3B5CC300EF4E1F /* aaudio.c in Sources */,
-				526F27C51D3B5CC300EF4E1F /* gfxfilter_d3d.cpp in Sources */,
 				526F276D1D3B5CC300EF4E1F /* region.cpp in Sources */,
 				2052299728E8EAE700589E91 /* keycode.cpp in Sources */,
 				526F275E1D3B5CC300EF4E1F /* move_list.cpp in Sources */,
@@ -4371,8 +4324,6 @@
 				526F288D1D3B5CC300EF4E1F /* sound.cpp in Sources */,
 				20E67D6728F1BDE000B95C00 /* math.c in Sources */,
 				526F28CE1D3B5CC300EF4E1F /* systemimports.cpp in Sources */,
-				20522A7728E8F94100589E91 /* gfxfilter_sdl_renderer.cpp in Sources */,
-				E7680CB92F09E84100F864E2 /* gfxfilter_aa_sdl_renderer.cpp in Sources */,
 				20E6826228F1D2C400B95C00 /* tables.c in Sources */,
 				20E6828128F1D32D00B95C00 /* audio_core.cpp in Sources */,
 				20E683F628F20C7300B95C00 /* mdct.c in Sources */,
@@ -4509,7 +4460,6 @@
 				20E67D7E28F1BDE000B95C00 /* vtable8.c in Sources */,
 				20E681FE28F1D2A800B95C00 /* SDL_sound_wav.c in Sources */,
 				20E681F928F1D2A800B95C00 /* SDL_sound_midi.c in Sources */,
-				20522A7328E8F94100589E91 /* gfxfilter_aaogl.cpp in Sources */,
 				20E683DC28F20C7200B95C00 /* sharedbook.c in Sources */,
 				20E6822328F1D2B400B95C00 /* load_okt.c in Sources */,
 				20E684E928F20E0700B95C00 /* decode.c in Sources */,
@@ -4532,7 +4482,6 @@
 				526F23181D3B5C4900EF4E1F /* aautil.c in Sources */,
 				52F5D84F1DA120A0006F8F4B /* character_def.cpp in Sources */,
 				526F277F1D3B5CC300EF4E1F /* slider.cpp in Sources */,
-				526F27C91D3B5CC300EF4E1F /* gfxfilter_ogl.cpp in Sources */,
 				526F28691D3B5CC300EF4E1F /* main.cpp in Sources */,
 				526F26D31D3B5CC300EF4E1F /* cc_serializer.cpp in Sources */,
 				526F22BC1D3B5C4900EF4E1F /* view_def.cpp in Sources */,
@@ -4602,7 +4551,6 @@
 				526F28A31D3B5CC300EF4E1F /* libc.c in Sources */,
 				526F27691D3B5CC300EF4E1F /* properties.cpp in Sources */,
 				526F27DC1D3B5CC300EF4E1F /* my_list_box.cpp in Sources */,
-				526F27CB1D3B5CC300EF4E1F /* gfxfilter_scaling.cpp in Sources */,
 				526F27711D3B5CC300EF4E1F /* room.cpp in Sources */,
 				526F27D01D3B5CC300EF4E1F /* animating_gui_button.cpp in Sources */,
 				20E684B328F20CC700B95C00 /* quant.c in Sources */,

@@ -26,8 +26,6 @@
 #include "gfx/ali3dexception.h"
 #include "gfx/ali3dogl.h"
 #include "gfx/gfx_def.h"
-#include "gfx/gfxfilter_aaogl.h"
-#include "gfx/gfxfilter_ogl.h"
 #include "platform/base/agsplatformdriver.h"
 #include "platform/base/sys_main.h"
 #include "util/matrix.h"
@@ -355,12 +353,6 @@ bool OGLGraphicsDriver::SupportsGammaControl()
 void OGLGraphicsDriver::SetGamma(int new_gamma)
 {
     _gamma = new_gamma;
-}
-
-void OGLGraphicsDriver::SetGraphicsFilter(POGLFilter filter)
-{
-    _filter = filter;
-    OnSetFilter();
 }
 
 void OGLGraphicsDriver::SetBlendOpUniform(GLenum blend_op, GLenum src_factor, GLenum dst_factor)
@@ -1055,9 +1047,11 @@ void OGLGraphicsDriver::SetupViewport()
 
     Rect viewport = TopDownRect(_dstRect, device_screen_physical_height);
     auto projection = glm::ortho(0.0f, (float)_srcRect.GetWidth(), 0.0f, (float)_srcRect.GetHeight(), 0.0f, 1.0f);
-    int txfilter = GL_NEAREST, txclamp = GL_CLAMP;
-    if (_filter)
-        _filter->GetFilteringForStandardSprite(txfilter, txclamp);
+    const bool linear = _filter && _filter->Linear;
+    // Linear: prevent sprite pixels mixing with "texture border" pixels sometimes
+    // See: https://stackoverflow.com/questions/56823126/how-is-gl-clamp-in-opengl-different-from-gl-clamp-to-edge
+    const int txfilter = linear ? GL_LINEAR : GL_NEAREST;
+    const int txclamp = linear ? GL_CLAMP_TO_EDGE : GL_CLAMP;
     _screenBackbuffer = BackbufferState(_screenFramebuffer, Size(_mode.Width, _mode.Height), _srcRect.GetSize(),
                                         viewport, projection, _scaling, txfilter, txclamp);
 }
@@ -1154,11 +1148,6 @@ IGfxModeList *OGLGraphicsDriver::GetSupportedModeList(int display_index, int col
         }
     }
     return new OGLDisplayModeList(modes);
-}
-
-PGfxFilter OGLGraphicsDriver::GetGraphicsFilter() const
-{
-    return _filter;
 }
 
 void OGLGraphicsDriver::ReleaseDisplayMode()
@@ -2101,7 +2090,7 @@ void OGLGraphicsDriver::UpdateTextureRegion(OGLTextureTile *tile, const Bitmap *
         tile_height += 1 + tex_off_y;
     }
 
-    const bool use_linear_filtering = _filter->UseLinearFiltering() || (_smoothScaling && !opaque);
+    const bool use_linear_filtering = (_filter && _filter->Linear) || (_smoothScaling && !opaque);
     uint8_t *orig_ptr = new uint8_t[sizeof(int) * tile_width * tile_height];
     const int pitch = tile_width * sizeof(int);
     uint8_t *mem_ptr = orig_ptr + pitch * tile_y + tile_x * sizeof(int);
@@ -2552,26 +2541,6 @@ OGLGraphicsFactory::~OGLGraphicsFactory()
     _factory = nullptr;
 }
 
-size_t OGLGraphicsFactory::GetFilterCount() const
-{
-    return 2;
-}
-
-const GfxFilterInfo *OGLGraphicsFactory::GetFilterInfo(size_t index) const
-{
-    switch (index)
-    {
-    case 0: return &OGLGfxFilter::FilterInfo;
-    case 1: return &AAOGLGfxFilter::FilterInfo;
-    default: return nullptr;
-    }
-}
-
-String OGLGraphicsFactory::GetDefaultFilterID() const
-{
-    return OGLGfxFilter::FilterInfo.Id;
-}
-
 /* static */ OGLGraphicsFactory *OGLGraphicsFactory::GetFactory()
 {
     if (!_factory)
@@ -2584,15 +2553,6 @@ OGLGraphicsDriver *OGLGraphicsFactory::EnsureDriverCreated()
     if (!_driver)
         _driver = new OGLGraphicsDriver();
     return _driver;
-}
-
-OGLGfxFilter *OGLGraphicsFactory::CreateFilter(const String &id)
-{
-    if (OGLGfxFilter::FilterInfo.Id.CompareNoCase(id) == 0)
-        return new OGLGfxFilter();
-    else if (AAOGLGfxFilter::FilterInfo.Id.CompareNoCase(id) == 0)
-        return new AAOGLGfxFilter();
-    return nullptr;
 }
 
 void OGLGraphicsDriver::RenderSoftwareGamma()

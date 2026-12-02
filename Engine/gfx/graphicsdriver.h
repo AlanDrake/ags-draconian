@@ -40,8 +40,7 @@ typedef std::shared_ptr<Bitmap> PBitmap;
 namespace Engine
 {
 
-class IGfxFilter;
-typedef std::shared_ptr<IGfxFilter> PGfxFilter;
+struct GfxFilterInfo;
 using Common::Bitmap;
 using Common::PBitmap;
 
@@ -216,8 +215,8 @@ public:
     // Gets a list of supported fullscreen display modes
     virtual IGfxModeList *GetSupportedModeList(int display_index, int color_depth) = 0;
     virtual bool IsModeSupported(const DisplayMode &mode) = 0;
-    // TODO: add SetGraphicsFilter, see IGfxDriverFactory.SetFilter
-    virtual PGfxFilter GetGraphicsFilter() const = 0;
+    // Returns nullptr until a filter is set, see IGfxDriverFactory::SetFilter
+    virtual const GfxFilterInfo *GetGraphicsFilter() const = 0;
 
     ///////////////////////////////////////////////////////
     // Miscellaneous setup

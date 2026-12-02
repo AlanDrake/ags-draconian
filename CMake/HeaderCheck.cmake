@@ -80,7 +80,6 @@ function(ags_add_header_checks)
     set(common_excludes "^libsrc/" "^libinclude/" "^test[0-9]*/" "^util/library_(windows|posix|dummy)\\.h$")
     if(NOT WIN32)
         list(APPEND common_excludes "^util/smart_ptr\\.h$") # COM helper
-        list(APPEND common_excludes "^gfx/gfxfilter_(aa)?d3d") # Direct3D filters, which #error elsewhere
     endif()
 
     if(AGS_BUILD_ENGINE)

@@ -35,7 +35,6 @@
 #include "gfx/ddb.h"
 #include "gfx/gfxdriverbase.h"
 #include "gfx/gfxdriverfactorybase.h"
-#include "gfx/gfxfilter_d3d.h"
 #include "util/library.h"
 #include "util/math.h"
 #include "util/smart_ptr.h"
@@ -327,10 +326,6 @@ public:
     int GetDisplayDepthForNativeDepth(int native_color_depth) const override;
     IGfxModeList *GetSupportedModeList(int display_index, int color_depth) override;
     bool IsModeSupported(const DisplayMode &mode) override;
-    PGfxFilter GetGraphicsFilter() const override;
-
-    typedef std::shared_ptr<D3DGfxFilter> PD3DFilter;
-    void SetGraphicsFilter(PD3DFilter filter);
     void UnInit();
 
     ///////////////////////////////////////////////////////
@@ -404,6 +399,7 @@ public:
 
 protected:
     bool SetVsyncImpl(bool vsync, bool &vsync_res) override;
+    void OnSetFilter() override;
 
     IDriverDependantBitmap *CreateDDB(std::shared_ptr<Texture> txdata, int txflags) override;
 
@@ -529,8 +525,6 @@ private:
     void SetBlendOpAlpha(D3DBLENDOP blend_op, D3DBLEND src_factor, D3DBLEND dst_factor);
 
 
-    PD3DFilter _filter;
-
     D3DPtr direct3d;
     D3DPRESENT_PARAMETERS d3dpp;
     D3DDevicePtr direct3ddevice;
@@ -590,14 +584,11 @@ private:
 };
 
 
-class D3DGraphicsFactory : public GfxDriverFactoryBase<D3DGraphicsDriver, D3DGfxFilter>
+class D3DGraphicsFactory : public GfxDriverFactoryBase<D3DGraphicsDriver>
 {
 public:
     ~D3DGraphicsFactory() override;
 
-    size_t GetFilterCount() const override;
-    const GfxFilterInfo *GetFilterInfo(size_t index) const override;
-    String GetDefaultFilterID() const override;
 
     static D3DGraphicsFactory *GetFactory();
 
@@ -605,7 +596,6 @@ private:
     D3DGraphicsFactory() = default;
 
     D3DGraphicsDriver *EnsureDriverCreated() override;
-    D3DGfxFilter *CreateFilter(const String &id) override;
 
     bool Init();
 

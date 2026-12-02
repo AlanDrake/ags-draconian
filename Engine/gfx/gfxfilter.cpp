@@ -11,33 +11,40 @@
 // https://opensource.org/license/artistic-2-0/
 //
 //=============================================================================
-//
-// SDL software renderer Linear filter. Technically a non-op, as SDL_Renderer
-// does the job.
-//
-//=============================================================================
-#pragma once
+#include "gfx/gfxfilter.h"
 
-#include "gfx/gfxfilter_sdl_renderer.h"
+#include <iterator>
 
 namespace AGS
 {
 namespace Engine
 {
-namespace ALSW
-{
 
-class SDLRendererAAGfxFilter : public SDLRendererGfxFilter
-{
-public:
-    const GfxFilterInfo &GetInfo() const override;
-
-    SDL_ScaleMode GetScaleMode() const override;
-    void InitSDLHint() const override;
-
-    static const GfxFilterInfo FilterInfo;
+// The first one is the default
+static const GfxFilterInfo kGfxFilters[] = {
+    {"StdScale", "Nearest-neighbour", false},
+    {"Linear", "Linear interpolation", true},
 };
 
-} // namespace ALSW
+size_t GetGfxFilterCount()
+{
+    return std::size(kGfxFilters);
+}
+
+const GfxFilterInfo *GetGfxFilterInfo(size_t index)
+{
+    return index < std::size(kGfxFilters) ? &kGfxFilters[index] : nullptr;
+}
+
+const GfxFilterInfo *FindGfxFilter(const String &id)
+{
+    for (const GfxFilterInfo &filter : kGfxFilters)
+    {
+        if (filter.Id.CompareNoCase(id) == 0)
+            return &filter;
+    }
+    return nullptr;
+}
+
 } // namespace Engine
 } // namespace AGS

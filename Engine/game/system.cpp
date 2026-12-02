@@ -286,9 +286,9 @@ bool GetEngineString(AGS::Common::String &value, EngineValueID value_id, int ind
         value = "";
         if (services.GfxDriver)
         {
-            auto filter = services.GfxDriver->GetGraphicsFilter();
+            const GfxFilterInfo *filter = services.GfxDriver->GetGraphicsFilter();
             if (filter)
-                value = filter->GetInfo().Name;
+                value = filter->Name;
         }
         return true;
     default:
@@ -347,7 +347,7 @@ String GetRuntimeInfo()
     const GameDef &game_def = game.Def();
     DisplayMode mode = services.GfxDriver->GetDisplayMode();
     Rect render_frame = services.GfxDriver->GetRenderDestination();
-    PGfxFilter filter = services.GfxDriver->GetGraphicsFilter();
+    const GfxFilterInfo *filter = services.GfxDriver->GetGraphicsFilter();
     const size_t total_normspr = services.Sprites.GetCacheSize();
     const size_t total_lockspr = services.Sprites.GetLockedSize();
     const size_t total_extspr = services.Sprites.GetExternalSize();
@@ -365,7 +365,7 @@ String GetRuntimeInfo()
         get_engine_name(), get_engine_version_and_build().GetCStr(), game_def.GetGameRes().Width,
         game_def.GetGameRes().Height, game_def.GetColorDepth(), mode.Width, mode.Height, mode.ColorDepth,
         (mode.IsWindowed() ? " W" : (mode.IsRealFullscreen() ? " F" : " FD")), services.GfxDriver->GetDriverName(),
-        filter->GetInfo().Name.GetCStr(), render_frame.GetWidth(), render_frame.GetHeight(), total_normspr / 1024,
+        filter->Name.GetCStr(), render_frame.GetWidth(), render_frame.GetHeight(), total_normspr / 1024,
         max_normspr / 1024, norm_spr_filled, total_lockspr / 1024, total_extspr / 1024, total_txcached / 1024,
         max_txcached / 1024, tx_filled);
     if (services.SeparateMusicLib)

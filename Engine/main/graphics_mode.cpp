@@ -114,7 +114,7 @@ bool graphics_mode_set_filter_any(const GfxFilterSetup &setup)
         if (!graphics_mode_set_filter(def_filter))
             return false;
     }
-    Debug::Printf("Using gfx filter: %s", GfxFactory->GetDriver()->GetGraphicsFilter()->GetInfo().Id.GetCStr());
+    Debug::Printf("Using gfx filter: %s", GfxFactory->GetDriver()->GetGraphicsFilter()->Id.GetCStr());
     return true;
 }
 
@@ -424,13 +424,13 @@ void display_gfx_mode_error(const Size &game_size, const WindowSetup &ws, const 
     services.ProperExit = 1;
 
     String main_error;
-    PGfxFilter filter = services.GfxDriver ? services.GfxDriver->GetGraphicsFilter() : PGfxFilter();
+    const GfxFilterInfo *filter = services.GfxDriver ? services.GfxDriver->GetGraphicsFilter() : nullptr;
     Size wanted_screen;
     if (!ws.Size.IsNull())
         main_error.Format("There was a problem initializing graphics mode %d x %d (%d-bit), or finding nearest "
                           "compatible mode, with game size %d x %d and filter '%s'.",
                           ws.Size.Width, ws.Size.Height, color_depth, game_size.Width, game_size.Height,
-                          filter ? filter->GetInfo().Id.GetCStr() : "Undefined");
+                          filter ? filter->Id.GetCStr() : "Undefined");
     else
         main_error.Format("There was a problem finding and/or creating valid graphics mode for game size %d x %d "
                           "(%d-bit) and requested filter '%s'.",
@@ -637,15 +637,15 @@ bool graphics_mode_set_filter(const String &filter_id)
         return false;
 
     String filter_error;
-    PGfxFilter filter = GfxFactory->SetFilter(filter_id, filter_error);
+    const GfxFilterInfo *filter = GfxFactory->SetFilter(filter_id, filter_error);
     if (!filter)
     {
         Debug::Printf(kDbgMsg_Error, "Unable to set graphics filter '%s'. Error: %s", filter_id.GetCStr(),
                       filter_error.GetCStr());
         return false;
     }
-    Rect filter_rect = filter->GetDestination();
-    Debug::Printf("Graphics filter set: '%s', filter dest (%d, %d, %d, %d : %d x %d)", filter->GetInfo().Id.GetCStr(),
+    Rect filter_rect = GfxFactory->GetDriver()->GetRenderDestination();
+    Debug::Printf("Graphics filter set: '%s', filter dest (%d, %d, %d, %d : %d x %d)", filter->Id.GetCStr(),
                   filter_rect.Left, filter_rect.Top, filter_rect.Right, filter_rect.Bottom, filter_rect.GetWidth(),
                   filter_rect.GetHeight());
     return true;

@@ -26,8 +26,7 @@
 #include "gfx/bitmapdata.h"
 #include "gfx/blender.h"
 #include "gfx/gfx_util.h"
-#include "gfx/gfxfilter_aa_sdl_renderer.h"
-#include "gfx/gfxfilter_sdl_renderer.h"
+#include "gfx/gfxfilter.h"
 #include "platform/base/agsplatformdriver.h"
 #include "platform/base/sys_main.h"
 #include "util/string_compat.h"
@@ -101,18 +100,16 @@ IGfxModeList *SDLRendererGraphicsDriver::GetSupportedModeList(int display_index,
     return new SDLRendererGfxModeList(modes);
 }
 
-PGfxFilter SDLRendererGraphicsDriver::GetGraphicsFilter() const
+static SDL_ScaleMode GetScaleMode(const GfxFilterInfo &filter)
 {
-    return _filter;
+    return filter.Linear ? SDL_ScaleModeLinear : SDL_ScaleModeNearest;
 }
 
-void SDLRendererGraphicsDriver::SetGraphicsFilter(PSDLRenderFilter filter)
+void SDLRendererGraphicsDriver::OnSetFilter()
 {
-    _filter = filter;
-    _filter->InitSDLHint();
+    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, _filter->Linear ? "linear" : "nearest");
     if (_screenTex)
-        SDL_SetTextureScaleMode(_screenTex, _filter->GetScaleMode());
-    OnSetFilter();
+        SDL_SetTextureScaleMode(_screenTex, GetScaleMode(*_filter));
 }
 
 bool SDLRendererGraphicsDriver::SetDisplayMode(const DisplayMode &mode)
@@ -233,7 +230,7 @@ void SDLRendererGraphicsDriver::CreateVirtualScreen()
     _screenTex =
         SDL_CreateTexture(_renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, vscreen_w, vscreen_h);
     if (_filter)
-        SDL_SetTextureScaleMode(_screenTex, _filter->GetScaleMode());
+        SDL_SetTextureScaleMode(_screenTex, GetScaleMode(*_filter));
 
     _lastTexPixels = nullptr;
     _lastTexPitch = -1;
@@ -864,26 +861,6 @@ SDLRendererGraphicsFactory::~SDLRendererGraphicsFactory()
     _factory = nullptr;
 }
 
-size_t SDLRendererGraphicsFactory::GetFilterCount() const
-{
-    return 2;
-}
-
-const GfxFilterInfo *SDLRendererGraphicsFactory::GetFilterInfo(size_t index) const
-{
-    switch (index)
-    {
-    case 0: return &SDLRendererGfxFilter::FilterInfo;
-    case 1: return &SDLRendererAAGfxFilter::FilterInfo;
-    default: return nullptr;
-    }
-}
-
-String SDLRendererGraphicsFactory::GetDefaultFilterID() const
-{
-    return SDLRendererGfxFilter::FilterInfo.Id;
-}
-
 /* static */ SDLRendererGraphicsFactory *SDLRendererGraphicsFactory::GetFactory()
 {
     if (!_factory)
@@ -896,15 +873,6 @@ SDLRendererGraphicsDriver *SDLRendererGraphicsFactory::EnsureDriverCreated()
     if (!_driver)
         _driver = new SDLRendererGraphicsDriver();
     return _driver;
-}
-
-SDLRendererGfxFilter *SDLRendererGraphicsFactory::CreateFilter(const String &id)
-{
-    if (SDLRendererGfxFilter::FilterInfo.Id.CompareNoCase(id) == 0)
-        return new SDLRendererGfxFilter();
-    if (SDLRendererAAGfxFilter::FilterInfo.Id.CompareNoCase(id) == 0)
-        return new SDLRendererAAGfxFilter();
-    return nullptr;
 }
 
 } // namespace ALSW

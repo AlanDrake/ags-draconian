@@ -38,7 +38,6 @@ EXCLUDE = re.compile(r'^(Common|Engine|Tools|Compiler)/(libsrc/|libinclude/|test
                      r'|^Compiler/script/'
                      r'|/util/library_(windows|posix|dummy)\.h$'
                      r'|^Common/util/smart_ptr\.h$'
-                     r'|^Engine/gfx/gfxfilter_(aa)?d3d'
                      r'|^Engine/platform/(android|bsd|ios|linux|osx|windows)/')
 
 
