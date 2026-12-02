@@ -228,7 +228,7 @@ static void ReadSpecialTags(TranslationSource &src, const String &line)
     }
     else if (key == TEXT_DIRECTION_TAG)
     {
-        String direction_text = value;
+        const String &direction_text = value;
         if (direction_text == TAG_DIRECTION_LEFT)
         {
             tra.RightToLeft = kTextDirection_LTR;

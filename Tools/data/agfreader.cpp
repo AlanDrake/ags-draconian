@@ -2272,7 +2272,7 @@ void ReadRoomList(std::vector<std::pair<int, String>> &room_list, DocElem root)
     rooms.GetAll(root, elems);
     for (const auto &elem : elems)
     {
-        room_list.push_back(std::make_pair(room.ReadNumber(elem), room.ReadDescription(elem)));
+        room_list.emplace_back(room.ReadNumber(elem), room.ReadDescription(elem));
     }
     // by number, as the editor lists them, whatever the folders
     std::stable_sort(room_list.begin(), room_list.end(),
