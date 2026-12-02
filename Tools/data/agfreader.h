@@ -146,11 +146,11 @@ protected:
     // list_elem - name of the list element, cannot be null;
     // type_elem - name of the object element; pass null if exact name should
     //     be ignored: this is useful if the list contains multiple types;
-    void GetAllElems(DocElem root, std::vector<DocElem> &elems, const char *folder_elem, const char *list_elem,
+    void GetAllElems(DocElem game_root, std::vector<DocElem> &elems, const char *folder_elem, const char *list_elem,
                      const char *type_elem);
     // Special case of above: when the root elem and list elem have different names;
     // root_elem - name of the topmost list element, cannot be null;
-    void GetAllElems(DocElem root, std::vector<DocElem> &elems, const char *root_elem, const char *folder_elem,
+    void GetAllElems(DocElem game_root, std::vector<DocElem> &elems, const char *root_elem, const char *folder_elem,
                      const char *list_elem, const char *type_elem);
 
 private:
@@ -567,13 +567,13 @@ void ReadRoomList(std::vector<std::pair<int, String>> &room_list, DocElem root);
 // Reads an ordered list of script module names (their order determines dependency).
 void ReadScriptList(std::vector<String> &script_list, DocElem root);
 // Reads an ordered list of script header module names (their order determines dependency).
-void ReadScriptHeaderList(std::vector<String> &script_list, DocElem root);
+void ReadScriptHeaderList(std::vector<String> &header_list, DocElem root);
 // Reads game palette settings
 void ReadGamePalette(std::vector<DataUtil::PaletteEntryData> &pal_data, DocElem root);
 // Reads a list of all the sprite import specs from the game data
 void ReadSpriteList(std::vector<DataUtil::SpriteData> &sprites, DocElem root);
 // Reads a list of translation names.
-void ReadTranslationList(std::vector<String> &trs_list, DocElem root);
+void ReadTranslationList(std::vector<String> &translation_list, DocElem root);
 
 } // namespace AGF
 } // namespace AGS

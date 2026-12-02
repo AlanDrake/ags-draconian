@@ -142,26 +142,26 @@ HError AGFReader::Open(const char *filename)
     if (!_doc->RootElement() || strcmp(_doc->RootElement()->Name(), XML_ROOT_NODE_NAME))
         return new Error("Not a valid AGS game project");
 
-    const char *attr_filever = _doc->RootElement()->Attribute(XML_ATTRIBUTE_VERSION);
-    if (!attr_filever)
+    const char *attr_file_version = _doc->RootElement()->Attribute(XML_ATTRIBUTE_VERSION);
+    if (!attr_file_version)
         return new Error("Game.agf format version is missing");
-    const char *attr_editorver = _doc->RootElement()->Attribute(XML_ATTRIBUTE_EDITOR_VERSION);
-    _editorVersion = attr_editorver ? attr_editorver : "";
+    const char *attr_editor_version = _doc->RootElement()->Attribute(XML_ATTRIBUTE_EDITOR_VERSION);
+    _editorVersion = attr_editor_version ? attr_editor_version : "";
     _projectDir = Path::GetParent(Path::MakeAbsolutePath(filename));
-    Debug::Printf("AGFReader: opened %s,\n format: %s\n saved by AGS %s", filename, attr_filever,
-                  attr_editorver ? attr_editorver : "unknown");
+    Debug::Printf("AGFReader: opened %s,\n format: %s\n saved by AGS %s", filename, attr_file_version,
+                  attr_editor_version ? attr_editor_version : "unknown");
 
-    if (strcmp(attr_filever, LEGACY_XML_VERSION_TAG) == 0)
+    if (strcmp(attr_file_version, LEGACY_XML_VERSION_TAG) == 0)
         return new Error("Game.agf was saved by an older AGS Editor (format index %d). Open and save the project "
                          "in the current Editor first.",
                          _doc->RootElement()->IntAttribute(XML_ATTRIBUTE_VERSION_INDEX));
-    if (CompareXmlVersions(attr_filever, OLDEST_READABLE_XML_VERSION) < 0)
+    if (CompareXmlVersions(attr_file_version, OLDEST_READABLE_XML_VERSION) < 0)
         return new Error("Game.agf format %s is older than these tools can read (%s). Open and save the project in "
                          "the current Editor first.",
-                         attr_filever, OLDEST_READABLE_XML_VERSION);
-    if (CompareXmlVersions(attr_filever, LATEST_XML_VERSION) > 0)
-        return new Error("Game.agf format %s is newer than these tools support (%s). Update the tools.", attr_filever,
-                         LATEST_XML_VERSION);
+                         attr_file_version, OLDEST_READABLE_XML_VERSION);
+    if (CompareXmlVersions(attr_file_version, LATEST_XML_VERSION) > 0)
+        return new Error("Game.agf format %s is newer than these tools support (%s). Update the tools.",
+                         attr_file_version, LATEST_XML_VERSION);
 
     DocElem game = _doc->RootElement()->FirstChildElement("Game");
     if (!game)
@@ -287,9 +287,9 @@ const char *ValueParser::ReadString(DocElem elem, const char *field, const char 
 {
     if (!elem)
         return def_value;
-    DocElem name_f = elem->FirstChildElement(field);
-    if (name_f && name_f->GetText())
-        return name_f->GetText();
+    DocElem name_elem = elem->FirstChildElement(field);
+    if (name_elem && name_elem->GetText())
+        return name_elem->GetText();
     return def_value;
 }
 
@@ -297,9 +297,9 @@ int ValueParser::ReadInt(DocElem elem, const char *field, int def_value)
 {
     if (!elem)
         return def_value;
-    DocElem name_f = elem->FirstChildElement(field);
+    DocElem name_elem = elem->FirstChildElement(field);
     int value;
-    if (name_f && name_f->GetText() && ParseXmlValue(name_f->GetText(), value))
+    if (name_elem && name_elem->GetText() && ParseXmlValue(name_elem->GetText(), value))
         return value;
     return def_value;
 }
@@ -1176,10 +1176,10 @@ void ReadAllEntityRefs(std::vector<DataUtil::EntityRef> &ents, EntityListParser 
 {
     std::vector<DocElem> elems;
     list_parser.GetAll(root, elems);
-    for (const auto &el : elems)
+    for (const auto &elem : elems)
     {
         DataUtil::EntityRef ent;
-        ReadEntityRef(ent, parser, el);
+        ReadEntityRef(ent, parser, elem);
         ents.push_back(ent);
     }
 }
@@ -1195,16 +1195,16 @@ static void ReadGUI(DataUtil::GUIData &gui_data, AGF::DocElem elem)
 
     std::vector<DocElem> elems;
     controls.GetAll(elem, elems);
-    for (const auto &el : elems)
+    for (const auto &control_elem : elems)
     {
-        String type = control.ReadType(el);
+        String type = control.ReadType(control_elem);
         if (type == "Button")
         {
             auto data = std::make_shared<DataUtil::GUIButtonData>();
-            ReadEntityRef(*data, control, el);
-            control.ReadAllData(el, *data);
-            control.ReadButtonData(el, *data);
-            if (strcmp(el->Name(), "GUITextWindowEdge") == 0)
+            ReadEntityRef(*data, control, control_elem);
+            control.ReadAllData(control_elem, *data);
+            control.ReadButtonData(control_elem, *data);
+            if (strcmp(control_elem->Name(), "GUITextWindowEdge") == 0)
             {
                 data->IsTextWindowEdge = true;
                 data->ClickAction = "RunScript";
@@ -1216,41 +1216,41 @@ static void ReadGUI(DataUtil::GUIData &gui_data, AGF::DocElem elem)
         else if (type == "Label")
         {
             auto data = std::make_shared<DataUtil::GUILabelData>();
-            ReadEntityRef(*data, control, el);
-            control.ReadAllData(el, *data);
-            control.ReadLabelData(el, *data);
+            ReadEntityRef(*data, control, control_elem);
+            control.ReadAllData(control_elem, *data);
+            control.ReadLabelData(control_elem, *data);
             gui_data.Controls.push_back(data);
         }
         else if (type == "InvWindow")
         {
             auto data = std::make_shared<DataUtil::GUIInventoryData>();
-            ReadEntityRef(*data, control, el);
-            control.ReadAllData(el, *data);
-            control.ReadInventoryData(el, *data);
+            ReadEntityRef(*data, control, control_elem);
+            control.ReadAllData(control_elem, *data);
+            control.ReadInventoryData(control_elem, *data);
             gui_data.Controls.push_back(data);
         }
         else if (type == "ListBox")
         {
             auto data = std::make_shared<DataUtil::GUIListBoxData>();
-            ReadEntityRef(*data, control, el);
-            control.ReadAllData(el, *data);
-            control.ReadListBoxData(el, *data);
+            ReadEntityRef(*data, control, control_elem);
+            control.ReadAllData(control_elem, *data);
+            control.ReadListBoxData(control_elem, *data);
             gui_data.Controls.push_back(data);
         }
         else if (type == "Slider")
         {
             auto data = std::make_shared<DataUtil::GUISliderData>();
-            ReadEntityRef(*data, control, el);
-            control.ReadAllData(el, *data);
-            control.ReadSliderData(el, *data);
+            ReadEntityRef(*data, control, control_elem);
+            control.ReadAllData(control_elem, *data);
+            control.ReadSliderData(control_elem, *data);
             gui_data.Controls.push_back(data);
         }
         else if (type == "TextBox")
         {
             auto data = std::make_shared<DataUtil::GUITextBoxData>();
-            ReadEntityRef(*data, control, el);
-            control.ReadAllData(el, *data);
-            control.ReadTextBoxData(el, *data);
+            ReadEntityRef(*data, control, control_elem);
+            control.ReadAllData(control_elem, *data);
+            control.ReadTextBoxData(control_elem, *data);
             gui_data.Controls.push_back(data);
         }
     }
@@ -1284,8 +1284,8 @@ static const XmlField<DataUtil::DialogRef> kDialogFields[] = {
 
 static void ReadDialog(DataUtil::DialogRef &dialog, AGFReader &reader, AGF::DocElem dialog_ref)
 {
-    AGF::Dialog p_dialog;
-    ReadEntityRef(dialog, p_dialog, dialog_ref);
+    AGF::Dialog dialog_parser;
+    ReadEntityRef(dialog, dialog_parser, dialog_ref);
     DocElem elem = reader.GetDialogData(dialog_ref);
     if (!elem)
         return;
@@ -1350,48 +1350,48 @@ int GlobalVariable::ReadArraySize(DocElem elem)
 
 void ReadGlobalVariables(std::vector<DataUtil::Variable> &vars, DocElem root)
 {
-    AGF::GlobalVariables glvars;
+    AGF::GlobalVariables list;
     std::vector<AGF::DocElem> var_elems;
-    glvars.GetAll(root, var_elems);
+    list.GetAll(root, var_elems);
     if (var_elems.size() == 0)
         return;
 
-    AGF::GlobalVariable glvar;
-    for (const auto &el : var_elems)
+    AGF::GlobalVariable parser;
+    for (const auto &elem : var_elems)
     {
         DataUtil::Variable var;
-        var.Type = glvar.ReadType(el);
-        var.Name = glvar.ReadScriptName(el);
-        var.Value = glvar.ReadDefaultValue(el);
-        var.ArrayType = glvar.ReadArrayType(el);
-        var.ArraySize = glvar.ReadArraySize(el);
+        var.Type = parser.ReadType(elem);
+        var.Name = parser.ReadScriptName(elem);
+        var.Value = parser.ReadDefaultValue(elem);
+        var.ArrayType = parser.ReadArrayType(elem);
+        var.ArraySize = parser.ReadArraySize(elem);
         vars.push_back(var);
     }
 }
 
 void ReadCustomPropertySchema(std::vector<DataUtil::CustomPropertySchemaItem> &schema, DocElem root)
 {
-    AGF::CustomPropertySchema props;
+    AGF::CustomPropertySchema list;
     AGF::CustomPropertySchemaItem parser;
     std::vector<AGF::DocElem> prop_elems;
-    props.GetAll(root, prop_elems);
+    list.GetAll(root, prop_elems);
     if (prop_elems.size() == 0)
         return;
 
-    for (const auto &el : prop_elems)
+    for (const auto &elem : prop_elems)
     {
         DataUtil::CustomPropertySchemaItem prop;
-        parser.ReadAllData(el, prop);
+        parser.ReadAllData(elem, prop);
         schema.push_back(prop);
     }
 }
 
 void ReadGameSettings(DataUtil::GameSettings &opt, DocElem elem)
 {
-    AGF::Game p_game;
-    AGF::GameSettings p_set;
-    DocElem set_elem = p_game.GetSettings(elem);
-    p_set.ReadAllData(set_elem, opt);
+    AGF::Game game_parser;
+    AGF::GameSettings settings_parser;
+    DocElem set_elem = game_parser.GetSettings(elem);
+    settings_parser.ReadAllData(set_elem, opt);
 }
 
 static DataUtil::FontOutlineStyle ReadFontOutlineStyle(const String &value)
@@ -1614,13 +1614,13 @@ static HError ReadPropertyList(const tinyxml2::XMLElement *list, std::vector<Dat
 // Rectangle "x,y,width,height" into the character's blocking rectangle
 static HError ReadBlockingRect(const tinyxml2::XMLElement *elem, DataUtil::CharacterData &data)
 {
-    XmlRect r;
-    if (!ParseXmlValue(XmlDetail::ElementText(elem), r))
+    XmlRect rect;
+    if (!ParseXmlValue(XmlDetail::ElementText(elem), rect))
         return XmlDetail::InvalidValue(elem);
-    data.BlockingX = r.X;
-    data.BlockingY = r.Y;
-    data.BlockingWidth = r.Width;
-    data.BlockingHeight = r.Height;
+    data.BlockingX = rect.X;
+    data.BlockingY = rect.Y;
+    data.BlockingWidth = rect.Width;
+    data.BlockingHeight = rect.Height;
     return HError::None();
 }
 
@@ -1969,11 +1969,11 @@ void ReadGameData(DataUtil::GameData &game, AGFReader &reader)
         AGF::Cursor cursor;
         std::vector<AGF::DocElem> elems;
         cursors.GetAll(root, elems);
-        for (const auto &el : elems)
+        for (const auto &elem : elems)
         {
             DataUtil::CursorData data;
-            ReadEntityRef(data, cursor, el);
-            cursor.ReadAllData(el, data);
+            ReadEntityRef(data, cursor, elem);
+            cursor.ReadAllData(elem, data);
             game.Cursors.push_back(data);
         }
         SortByID(game.Cursors);
@@ -1983,10 +1983,10 @@ void ReadGameData(DataUtil::GameData &game, AGFReader &reader)
         AGF::Dialogs dialogs;
         std::vector<AGF::DocElem> elems;
         dialogs.GetAll(root, elems);
-        for (const auto &el : elems)
+        for (const auto &elem : elems)
         {
             DataUtil::DialogRef dialog;
-            ReadDialog(dialog, reader, el);
+            ReadDialog(dialog, reader, elem);
             game.Dialogs.push_back(dialog);
         }
     }
@@ -2013,10 +2013,10 @@ void ReadGameData(DataUtil::GameData &game, AGFReader &reader)
         AGF::GUIControl control;
         std::vector<AGF::DocElem> elems;
         guis.GetAll(root, elems);
-        for (const auto &el : elems)
+        for (const auto &elem : elems)
         {
             DataUtil::GUIData gui_data;
-            ReadGUI(gui_data, el);
+            ReadGUI(gui_data, elem);
             game.GUI.push_back(gui_data);
         }
         SortByID(game.GUI); // folders may list them in another order
@@ -2024,15 +2024,15 @@ void ReadGameData(DataUtil::GameData &game, AGFReader &reader)
     // Inventory items
     {
         AGF::Inventory inventory;
-        AGF::InventoryItem invitem;
+        AGF::InventoryItem item;
         std::vector<AGF::DocElem> elems;
         inventory.GetAll(root, elems);
-        for (const auto &el : elems)
+        for (const auto &elem : elems)
         {
             DataUtil::InventoryItemData data;
-            ReadEntityRef(data, invitem, el);
-            invitem.ReadAllData(el, data);
-            ReadInteractions(el, data.ScriptModule, data.InteractionEvents);
+            ReadEntityRef(data, item, elem);
+            item.ReadAllData(elem, data);
+            ReadInteractions(elem, data.ScriptModule, data.InteractionEvents);
             game.Inventory.push_back(data);
         }
         SortByID(game.Inventory);
@@ -2069,8 +2069,8 @@ void ReadGameData(DataUtil::GameData &game, AGFReader &reader)
         game.ParserWords.push_back(word);
     }
 
-    if (DocElem lipsync = root->FirstChildElement("LipSync"))
-        ReadFields(lipsync, game, kLipSyncFields, UnknownElements::Report);
+    if (DocElem lip_sync = root->FirstChildElement("LipSync"))
+        ReadFields(lip_sync, game, kLipSyncFields, UnknownElements::Report);
 
     game.Palette.resize(256);
     ReadGamePalette(game.Palette, root);
@@ -2193,33 +2193,33 @@ void ReadGameRef(DataUtil::GameRef &game, AGFReader &reader)
 
 void ReadRuntimeSetup(DataUtil::RuntimeSetup &setup, DocElem elem)
 {
-    AGF::Game p_game;
-    AGF::RuntimeSetup p_set;
-    DocElem set_elem = p_game.GetDefaultSetup(elem);
-    p_set.ReadAllData(set_elem, setup);
+    AGF::Game game_parser;
+    AGF::RuntimeSetup setup_parser;
+    DocElem set_elem = game_parser.GetDefaultSetup(elem);
+    setup_parser.ReadAllData(set_elem, setup);
 }
 
 void ReadAudioClips(std::vector<DataUtil::AudioClipData> &clips, DocElem root)
 {
-    AGF::AudioClips aclips;
-    AGF::AudioClip aclip;
-    std::vector<DocElem> aclip_els;
-    aclips.GetAll(root, aclip_els);
-    for (const auto &a_el : aclip_els)
+    AGF::AudioClips list;
+    AGF::AudioClip parser;
+    std::vector<DocElem> elems;
+    list.GetAll(root, elems);
+    for (const auto &elem : elems)
     {
-        DataUtil::AudioClipData adata;
-        ReadEntityRef(adata, aclip, a_el);
-        aclip.ReadAllData(a_el, adata);
-        clips.push_back(adata);
+        DataUtil::AudioClipData data;
+        ReadEntityRef(data, parser, elem);
+        parser.ReadAllData(elem, data);
+        clips.push_back(data);
     }
 }
 
 void ReadCustomDataDirectories(std::vector<String> &dirs, DocElem root)
 {
-    AGF::Game p_game;
-    AGF::GameSettings p_set;
+    AGF::Game game_parser;
+    AGF::GameSettings settings_parser;
     DataUtil::GameSettings set;
-    p_set.ReadAllData(p_game.GetSettings(root), set);
+    settings_parser.ReadAllData(game_parser.GetSettings(root), set);
     const auto game_dirs = set.CustomDataDir.Split(',');
     dirs.clear();
     for (const auto &dir : game_dirs)
@@ -2231,11 +2231,11 @@ void ReadFontList(std::vector<int> &font_list, DocElem root)
 {
     AGF::Fonts fonts;
     AGF::Font font;
-    std::vector<DocElem> font_els;
-    fonts.GetAll(root, font_els);
-    for (const auto &t : font_els)
+    std::vector<DocElem> elems;
+    fonts.GetAll(root, elems);
+    for (const auto &elem : elems)
     {
-        font_list.push_back(font.ReadID(t));
+        font_list.push_back(font.ReadID(elem));
     }
 }
 
@@ -2256,11 +2256,11 @@ void ReadPluginList(std::vector<String> &plugin_list, DocElem root)
 {
     AGF::Plugins plugins;
     AGF::Plugin plugin;
-    std::vector<DocElem> pl_els;
-    plugins.GetAll(root, pl_els);
-    for (const auto &pl : pl_els)
+    std::vector<DocElem> elems;
+    plugins.GetAll(root, elems);
+    for (const auto &elem : elems)
     {
-        plugin_list.push_back(plugin.ReadFileName(pl));
+        plugin_list.push_back(plugin.ReadFileName(elem));
     }
 }
 
@@ -2268,11 +2268,11 @@ void ReadRoomList(std::vector<std::pair<int, String>> &room_list, DocElem root)
 {
     AGF::Rooms rooms;
     AGF::Room room;
-    std::vector<DocElem> room_els;
-    rooms.GetAll(root, room_els);
-    for (const auto &r : room_els)
+    std::vector<DocElem> elems;
+    rooms.GetAll(root, elems);
+    for (const auto &elem : elems)
     {
-        room_list.push_back(std::make_pair(room.ReadNumber(r), room.ReadDescription(r)));
+        room_list.push_back(std::make_pair(room.ReadNumber(elem), room.ReadDescription(elem)));
     }
     // by number, as the editor lists them, whatever the folders
     std::stable_sort(room_list.begin(), room_list.end(),
@@ -2282,33 +2282,33 @@ void ReadRoomList(std::vector<std::pair<int, String>> &room_list, DocElem root)
 
 void ReadScriptList(std::vector<String> &script_list, DocElem root)
 {
-    AGF::ScriptModules scmodules;
-    AGF::ScriptWithHeader scmodule;
-    AGF::ScriptElem scelem;
+    AGF::ScriptModules list;
+    AGF::ScriptWithHeader module_parser;
+    AGF::ScriptElem file_parser;
     std::vector<DocElem> modules;
-    scmodules.GetAll(root, modules);
-    for (const auto &m : modules)
+    list.GetAll(root, modules);
+    for (const auto &module_elem : modules)
     {
-        DocElem body = scmodule.GetBody(m);
+        DocElem body = module_parser.GetBody(module_elem);
         if (!body)
             continue;
-        script_list.push_back(scelem.ReadFilename(body));
+        script_list.push_back(file_parser.ReadFilename(body));
     }
 }
 
-void ReadScriptHeaderList(std::vector<String> &headers_list, DocElem root)
+void ReadScriptHeaderList(std::vector<String> &header_list, DocElem root)
 {
-    AGF::ScriptModules scmodules;
-    AGF::ScriptWithHeader scmodule;
-    AGF::ScriptElem scelem;
+    AGF::ScriptModules list;
+    AGF::ScriptWithHeader module_parser;
+    AGF::ScriptElem file_parser;
     std::vector<DocElem> modules;
-    scmodules.GetAll(root, modules);
-    for (const auto &m : modules)
+    list.GetAll(root, modules);
+    for (const auto &module_elem : modules)
     {
-        DocElem header = scmodule.GetHeader(m);
+        DocElem header = module_parser.GetHeader(module_elem);
         if (!header)
             continue;
-        headers_list.push_back(scelem.ReadFilename(header));
+        header_list.push_back(file_parser.ReadFilename(header));
     }
 }
 
@@ -2317,15 +2317,15 @@ void ReadSpriteList(std::vector<DataUtil::SpriteData> &sprites, DocElem root)
     GetAllSprites(sprites, root);
 }
 
-void ReadTranslationList(std::vector<String> &trs_list, DocElem root)
+void ReadTranslationList(std::vector<String> &translation_list, DocElem root)
 {
     AGF::Translations translations;
     AGF::Translation translation;
-    std::vector<DocElem> trs_els;
-    translations.GetAll(root, trs_els);
-    for (const auto &t : trs_els)
+    std::vector<DocElem> elems;
+    translations.GetAll(root, elems);
+    for (const auto &elem : elems)
     {
-        trs_list.push_back(translation.ReadName(t));
+        translation_list.push_back(translation.ReadName(elem));
     }
 }
 

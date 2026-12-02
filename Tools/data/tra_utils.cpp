@@ -80,7 +80,7 @@ static int ParseFontN(const String &line)
     return -1;
 }
 
-static bool ParseFontOverride(const String &line, FontOverride &fover)
+static bool ParseFontOverride(const String &line, FontOverride &font_override)
 {
     // Format:
     //    [FontN;]Property1=Value1;Property2=Value2;Property3=Value3;...
@@ -91,7 +91,7 @@ static bool ParseFontOverride(const String &line, FontOverride &fover)
     {
         options.push_back(StrUtil::GetKeyValue(sec, OPTION_SEPARATOR));
     }
-    FontDef finfo;
+    FontDef font_def;
     int fields = kFontField_None;
     for (const auto &opt : options)
     {
@@ -100,44 +100,44 @@ static bool ParseFontOverride(const String &line, FontOverride &fover)
 
         if (key == "Font")
         {
-            finfo.ID = StrUtil::StringToInt(value);
+            font_def.ID = StrUtil::StringToInt(value);
         }
         else if (key.StartsWith("Font"))
         {
             int re_font_number = ParseFontN(key);
             if (re_font_number >= 0)
-                finfo.ID = re_font_number;
+                font_def.ID = re_font_number;
         }
         else if (key == "File")
         {
-            finfo.AssetFileName = value;
+            font_def.AssetFileName = value;
         }
         else if (key == "Size")
         {
-            finfo.Size = StrUtil::StringToInt(value);
+            font_def.Size = StrUtil::StringToInt(value);
             fields |= kFontField_Size;
         }
         else if (key == "SizeMultiplier")
         {
-            finfo.SizeMultiplier = StrUtil::StringToInt(value);
+            font_def.SizeMultiplier = StrUtil::StringToInt(value);
             fields |= kFontField_Size;
         }
         else if (key == "Outline")
         {
             if (value == "NONE")
             {
-                finfo.Outline = FONT_OUTLINE_NONE;
+                font_def.Outline = FONT_OUTLINE_NONE;
             }
             else if (value == "AUTO")
             {
-                finfo.Outline = FONT_OUTLINE_AUTO;
+                font_def.Outline = FONT_OUTLINE_AUTO;
             }
             else
             {
                 int out_font_id = ParseFontN(value);
                 if (out_font_id >= 0)
                 {
-                    finfo.Outline = out_font_id;
+                    font_def.Outline = out_font_id;
                 }
             }
             fields |= kFontField_OutlineStyle;
@@ -146,62 +146,62 @@ static bool ParseFontOverride(const String &line, FontOverride &fover)
         {
             if (value == "SQUARED")
             {
-                finfo.AutoOutlineStyle = FontDef::kSquared;
+                font_def.AutoOutlineStyle = FontDef::kSquared;
             }
             else if (value == "ROUND")
             {
-                finfo.AutoOutlineStyle = FontDef::kRounded;
+                font_def.AutoOutlineStyle = FontDef::kRounded;
             }
             fields |= kFontField_AutoOutlineStyle;
         }
         else if (key == "AutoOutlineThickness")
         {
-            finfo.AutoOutlineThickness = StrUtil::StringToInt(value);
+            font_def.AutoOutlineThickness = StrUtil::StringToInt(value);
             fields |= kFontField_AutoOutlineThickness;
         }
         else if (key == "HeightDefinition")
         {
             if (value == "NOMINAL")
             {
-                finfo.SetHeightFlags(FFLG_LOGICALNOMINALHEIGHT);
+                font_def.SetHeightFlags(FFLG_LOGICALNOMINALHEIGHT);
             }
             else if (value == "REAL")
             {
-                finfo.SetHeightFlags(0 /* use real height */);
+                font_def.SetHeightFlags(0 /* use real height */);
             }
             else if (value == "CUSTOM")
             {
-                finfo.SetHeightFlags(FFLG_LOGICALCUSTOMHEIGHT);
+                font_def.SetHeightFlags(FFLG_LOGICALCUSTOMHEIGHT);
             }
             fields |= kFontField_HeightDefinition;
         }
         else if (key == "CustomHeight")
         {
-            finfo.CustomHeight = StrUtil::StringToInt(value);
+            font_def.CustomHeight = StrUtil::StringToInt(value);
             fields |= kFontField_HeightDefinition;
         }
         else if (key == "VerticalOffset")
         {
-            finfo.OffsetY = StrUtil::StringToInt(value);
+            font_def.OffsetY = StrUtil::StringToInt(value);
             fields |= kFontField_VerticalOffset;
         }
         else if (key == "LineSpacing")
         {
-            finfo.LineSpacing = StrUtil::StringToInt(value);
+            font_def.LineSpacing = StrUtil::StringToInt(value);
             fields |= kFontField_LineSpacing;
         }
         else if (key == "CharacterSpacing")
         {
-            finfo.CharacterSpacing = StrUtil::StringToInt(value);
+            font_def.CharacterSpacing = StrUtil::StringToInt(value);
             fields |= kFontField_CharacterSpacing;
         }
     }
 
     // Adjust font flags based on the read parameters
-    if (finfo.Size == 0)
-        finfo.Flags |= FFLG_SIZEMULTIPLIER;
+    if (font_def.Size == 0)
+        font_def.Flags |= FFLG_SIZEMULTIPLIER;
 
-    fover = FontOverride(finfo, static_cast<FontFieldFlags>(fields));
+    font_override = FontOverride(font_def, static_cast<FontFieldFlags>(fields));
     return true;
 }
 
@@ -229,12 +229,12 @@ static void ReadSpecialTags(TranslationSource &src, const String &line)
     }
     else if (key == TEXT_DIRECTION_TAG)
     {
-        String directionText = value;
-        if (directionText == TAG_DIRECTION_LEFT)
+        String direction_text = value;
+        if (direction_text == TAG_DIRECTION_LEFT)
         {
             tra.RightToLeft = kTextDirection_LTR;
         }
-        else if (directionText == TAG_DIRECTION_RIGHT)
+        else if (direction_text == TAG_DIRECTION_RIGHT)
         {
             tra.RightToLeft = kTextDirection_RTL;
         }
@@ -270,87 +270,87 @@ static void ReadSpecialTags(TranslationSource &src, const String &line)
         int font_id = ParseFontN(key);
         if ((font_id >= 0) && (tra.FontOverrides.count(font_id) == 0))
         {
-            FontOverride fover;
-            if (ParseFontOverride(value, fover))
+            FontOverride font_override;
+            if (ParseFontOverride(value, font_override))
             {
-                tra.FontOverrides[font_id] = fover;
+                tra.FontOverrides[font_id] = font_override;
                 src.FontOverrideOrder.push_back(font_id);
             }
         }
     }
 }
 
-static void WriteFontOverrides(const TranslationOptions &tra, TextStreamWriter &sw)
+static void WriteFontOverrides(const TranslationOptions &tra, TextStreamWriter &text_writer)
 {
     // in the order of the fonts, the translation keeps them in a hash map
     const std::map<int, FontOverride> sorted_overrides(tra.FontOverrides.begin(), tra.FontOverrides.end());
-    for (const auto &font_over : sorted_overrides)
+    for (const auto &entry : sorted_overrides)
     {
         String font_line;
-        int fontIndex = font_over.first;
-        const FontOverride &fover = font_over.second;
-        const FontDef &finfo = fover.Finfo;
-        const int fields = fover.Fields;
-        font_line.AppendFmt("# $Font%d=", fontIndex);
+        int font_id = entry.first;
+        const FontOverride &font_override = entry.second;
+        const FontDef &font_def = font_override.Finfo;
+        const int fields = font_override.Fields;
+        font_line.AppendFmt("# $Font%d=", font_id);
         // The font override's source is defined either as another font's index, or font file
-        if (finfo.ID >= 0)
-            font_line.AppendFmt("Font%d;", finfo.ID);
-        else if (!finfo.AssetFileName.IsEmpty())
-            font_line.AppendFmt("File=%s;", finfo.AssetFileName.GetCStr());
+        if (font_def.ID >= 0)
+            font_line.AppendFmt("Font%d;", font_def.ID);
+        else if (!font_def.AssetFileName.IsEmpty())
+            font_line.AppendFmt("File=%s;", font_def.AssetFileName.GetCStr());
 
         //
         // Use fields value to know which properties have been specified
         //
 
-        if ((fields & kFontField_Size) && finfo.Size > 0)
-            font_line.AppendFmt("Size=%d;", finfo.Size);
-        if ((fields & kFontField_Size) && finfo.SizeMultiplier > 1)
-            font_line.AppendFmt("SizeMultiplier=%d;", finfo.SizeMultiplier);
+        if ((fields & kFontField_Size) && font_def.Size > 0)
+            font_line.AppendFmt("Size=%d;", font_def.Size);
+        if ((fields & kFontField_Size) && font_def.SizeMultiplier > 1)
+            font_line.AppendFmt("SizeMultiplier=%d;", font_def.SizeMultiplier);
 
         if (fields & kFontField_OutlineStyle)
         {
-            if (finfo.Outline == FONT_OUTLINE_NONE)
+            if (font_def.Outline == FONT_OUTLINE_NONE)
                 font_line.Append("Outline=NONE;");
-            else if (finfo.Outline == FONT_OUTLINE_AUTO)
+            else if (font_def.Outline == FONT_OUTLINE_AUTO)
                 font_line.Append("Outline=AUTO;");
-            else if (finfo.Outline >= 0)
-                font_line.AppendFmt("Outline=Font%d;", finfo.Outline);
+            else if (font_def.Outline >= 0)
+                font_line.AppendFmt("Outline=Font%d;", font_def.Outline);
         }
 
         if (fields & kFontField_AutoOutlineStyle)
         {
-            if (finfo.AutoOutlineStyle == FontDef::kSquared)
+            if (font_def.AutoOutlineStyle == FontDef::kSquared)
                 font_line.Append("AutoOutline=SQUARED;");
-            else if (finfo.AutoOutlineStyle == FontDef::kRounded)
+            else if (font_def.AutoOutlineStyle == FontDef::kRounded)
                 font_line.Append("AutoOutline=ROUND;");
         }
 
         if (fields & kFontField_AutoOutlineThickness)
-            font_line.AppendFmt("AutoOutlineThickness=%d;", finfo.AutoOutlineThickness);
+            font_line.AppendFmt("AutoOutlineThickness=%d;", font_def.AutoOutlineThickness);
 
         if (fields & kFontField_HeightDefinition)
         {
-            if ((finfo.Flags & FFLG_LOGICALCUSTOMHEIGHT) != 0)
+            if ((font_def.Flags & FFLG_LOGICALCUSTOMHEIGHT) != 0)
                 font_line.Append("HeightDefinition=CUSTOM;");
-            else if ((finfo.Flags & FFLG_LOGICALNOMINALHEIGHT) != 0)
+            else if ((font_def.Flags & FFLG_LOGICALNOMINALHEIGHT) != 0)
                 font_line.Append("HeightDefinition=NOMINAL;");
-            else if ((finfo.Flags & FFLG_LOGICALNOMINALHEIGHT) == 0)
+            else if ((font_def.Flags & FFLG_LOGICALNOMINALHEIGHT) == 0)
                 font_line.Append("HeightDefinition=REAL;");
 
-            if ((finfo.Flags & FFLG_LOGICALCUSTOMHEIGHT) != 0)
+            if ((font_def.Flags & FFLG_LOGICALCUSTOMHEIGHT) != 0)
             {
-                font_line.AppendFmt("CustomHeight=%d;", finfo.CustomHeight);
+                font_line.AppendFmt("CustomHeight=%d;", font_def.CustomHeight);
             }
         }
 
-        if ((fields & kFontField_VerticalOffset) && finfo.OffsetY != 0)
-            font_line.AppendFmt("VerticalOffset=%d;", finfo.OffsetY);
-        if ((fields & kFontField_LineSpacing) && finfo.LineSpacing != 0)
-            font_line.AppendFmt("LineSpacing=%d;", finfo.LineSpacing);
-        if ((fields & kFontField_CharacterSpacing) && finfo.CharacterSpacing != 0)
-            font_line.AppendFmt("CharacterSpacing=%d;", finfo.CharacterSpacing);
+        if ((fields & kFontField_VerticalOffset) && font_def.OffsetY != 0)
+            font_line.AppendFmt("VerticalOffset=%d;", font_def.OffsetY);
+        if ((fields & kFontField_LineSpacing) && font_def.LineSpacing != 0)
+            font_line.AppendFmt("LineSpacing=%d;", font_def.LineSpacing);
+        if ((fields & kFontField_CharacterSpacing) && font_def.CharacterSpacing != 0)
+            font_line.AppendFmt("CharacterSpacing=%d;", font_def.CharacterSpacing);
 
-        sw.WriteLine(font_line);
+        text_writer.WriteLine(font_line);
     }
 }
 
@@ -384,11 +384,11 @@ static bool ParsePOLine(const String &line, String &keyword, String &text, int &
     keyword = "";
     plural_index = -1;
     size_t at = 0;
-    for (const char *kw : kKeywords)
+    for (const char *candidate : kKeywords)
     {
-        if (line.StartsWith(kw))
+        if (line.StartsWith(candidate))
         {
-            keyword = kw;
+            keyword = candidate;
             at = keyword.GetLength();
             break;
         }
@@ -436,7 +436,7 @@ HError ReadPO(TranslationSource &src, std::unique_ptr<Stream> &&in)
         kSkipping // ignoring unsupported or malformed data until the next keyword
     };
 
-    TextStreamReader sr(std::move(in));
+    TextStreamReader text_reader(std::move(in));
     std::unordered_map<String, size_t> index;
     ParseState state = kNewEntry;
     POEntry po;
@@ -470,9 +470,9 @@ HError ReadPO(TranslationSource &src, std::unique_ptr<Stream> &&in)
         has_context = has_msgid = has_msgstr = false;
     };
 
-    while (!sr.EOS())
+    while (!text_reader.EOS())
     {
-        String line = sr.ReadLine();
+        String line = text_reader.ReadLine();
         line.Trim();
 
         // Obsolete entries are commented out with "#~", but otherwise have the regular syntax;
@@ -590,70 +590,72 @@ HError ReadPO(TranslationSource &src, std::unique_ptr<Stream> &&in)
 
 // The texts are escaped for a PO string (Translation.EscapeText). Unlike the editor, a "\r" stays
 // "\r": the texts come from the game, and must still match it once compiled again
-static void WritePOEntry(TextStreamWriter &sw, const String &context, const String &key, const String &value)
+static void WritePOEntry(TextStreamWriter &text_writer, const String &context, const String &key, const String &value)
 {
-    sw.WriteLine("");
+    text_writer.WriteLine("");
     if (!context.IsEmpty())
-        sw.WriteLineFormat("msgctxt \"%s\"", context.GetCStr());
-    sw.WriteLineFormat("msgid \"%s\"", StrUtil::Escape(key).GetCStr());
-    sw.WriteLineFormat("msgstr \"%s\"", StrUtil::Escape(value).GetCStr());
+        text_writer.WriteLineFormat("msgctxt \"%s\"", context.GetCStr());
+    text_writer.WriteLineFormat("msgid \"%s\"", StrUtil::Escape(key).GetCStr());
+    text_writer.WriteLineFormat("msgstr \"%s\"", StrUtil::Escape(value).GetCStr());
 }
 
 HError WritePO(const Translation &tra, std::unique_ptr<Stream> &&out)
 {
-    TextStreamWriter sw(std::move(out));
+    TextStreamWriter text_writer(std::move(out));
 
     // The header of the editor's PO (Translation.SaveDataImpl)
     const String encoding = tra.EncodingHint.IsEmpty() ? "ASCII" : tra.EncodingHint;
     String lang_hint = tra.LanguageHint;
     lang_hint.Replace('-', '_');
-    sw.WriteLine("# AGS TRANSLATION SOURCE FILE");
-    sw.WriteLine("# This is a PO file generated according to the gettext specifications.");
-    sw.WriteLine("# Special characters such as %%s symbolise things within the game,");
-    sw.WriteLine("# so should be left in an appropriate place in the message.");
-    sw.WriteLine("# ");
-    sw.WriteLine("# Game identification: this lets game to detect a translation meant");
-    sw.WriteLine("# for another game. These may be left blank too.");
-    sw.WriteLineFormat("# $GameID=%s", (tra.GameUid != 0 ? String::FromFormat("%d", tra.GameUid).GetCStr() : ""));
-    sw.WriteLineFormat("# $GameName=%s", tra.GameName.GetCStr());
-    sw.WriteLine("# ** Translation settings are below");
-    sw.WriteLine("# ** Leave them as \"DEFAULT\" to use the game settings");
-    sw.WriteLine("# The normal font to use - DEFAULT or font number");
-    sw.WriteLineFormat("# $NormalFont=%s", WriteOptionalInt(tra.NormalFont).GetCStr());
-    sw.WriteLine("# The speech font to use - DEFAULT or font number");
-    sw.WriteLineFormat("# $SpeechFont=%s", WriteOptionalInt(tra.SpeechFont).GetCStr());
-    sw.WriteLine("# Text direction - DEFAULT, LEFT or RIGHT");
-    sw.WriteLineFormat(
+    text_writer.WriteLine("# AGS TRANSLATION SOURCE FILE");
+    text_writer.WriteLine("# This is a PO file generated according to the gettext specifications.");
+    text_writer.WriteLine("# Special characters such as %%s symbolise things within the game,");
+    text_writer.WriteLine("# so should be left in an appropriate place in the message.");
+    text_writer.WriteLine("# ");
+    text_writer.WriteLine("# Game identification: this lets game to detect a translation meant");
+    text_writer.WriteLine("# for another game. These may be left blank too.");
+    text_writer.WriteLineFormat("# $GameID=%s",
+                                (tra.GameUid != 0 ? String::FromFormat("%d", tra.GameUid).GetCStr() : ""));
+    text_writer.WriteLineFormat("# $GameName=%s", tra.GameName.GetCStr());
+    text_writer.WriteLine("# ** Translation settings are below");
+    text_writer.WriteLine("# ** Leave them as \"DEFAULT\" to use the game settings");
+    text_writer.WriteLine("# The normal font to use - DEFAULT or font number");
+    text_writer.WriteLineFormat("# $NormalFont=%s", WriteOptionalInt(tra.NormalFont).GetCStr());
+    text_writer.WriteLine("# The speech font to use - DEFAULT or font number");
+    text_writer.WriteLineFormat("# $SpeechFont=%s", WriteOptionalInt(tra.SpeechFont).GetCStr());
+    text_writer.WriteLine("# Text direction - DEFAULT, LEFT or RIGHT");
+    text_writer.WriteLineFormat(
         "# $TextDirection=%s",
         ((tra.RightToLeft == kTextDirection_RTL)
              ? TAG_DIRECTION_RIGHT.GetCStr()
              : ((tra.RightToLeft == kTextDirection_Default) ? TAG_DEFAULT.GetCStr() : TAG_DIRECTION_LEFT.GetCStr())));
-    sw.WriteLine("# Text encoding hint - ASCII or UTF-8");
-    sw.WriteLineFormat("# $Encoding=%s", encoding.GetCStr());
-    sw.WriteLine("# Text language, use standard locale strings, like 'en', 'en_US', etc");
-    sw.WriteLineFormat("# $Language=%s", lang_hint.GetCStr());
-    sw.WriteLine("# Whether engine should translate Parser.Said strings automatically - ON or OFF");
-    sw.WriteLineFormat("# $AutoTranslateParserSaid=%s",
-                       ((tra.OptFlags & kTraOpt_AutoTranslateSaid) != 0) ? TAG_ON.GetCStr() : TAG_OFF.GetCStr());
-    WriteFontOverrides(tra, sw);
-    sw.WriteLine("#  ");
-    sw.WriteLine("# ** IT IS SUGGESTED TO USE A THIRD-PARTY TOOL TO EDIT THIS FILE");
+    text_writer.WriteLine("# Text encoding hint - ASCII or UTF-8");
+    text_writer.WriteLineFormat("# $Encoding=%s", encoding.GetCStr());
+    text_writer.WriteLine("# Text language, use standard locale strings, like 'en', 'en_US', etc");
+    text_writer.WriteLineFormat("# $Language=%s", lang_hint.GetCStr());
+    text_writer.WriteLine("# Whether engine should translate Parser.Said strings automatically - ON or OFF");
+    text_writer.WriteLineFormat("# $AutoTranslateParserSaid=%s", ((tra.OptFlags & kTraOpt_AutoTranslateSaid) != 0)
+                                                                     ? TAG_ON.GetCStr()
+                                                                     : TAG_OFF.GetCStr());
+    WriteFontOverrides(tra, text_writer);
+    text_writer.WriteLine("#  ");
+    text_writer.WriteLine("# ** IT IS SUGGESTED TO USE A THIRD-PARTY TOOL TO EDIT THIS FILE");
     // The source language is not in the TRA
-    sw.WriteLine("msgid \"\"");
-    sw.WriteLine("msgstr \"\"");
-    sw.WriteLine("\"Last-Translator: \\n\"");
-    sw.WriteLine("\"Language-Team: \\n\"");
-    sw.WriteLineFormat("\"Language: %s\\n\"", StrUtil::Escape(lang_hint).GetCStr());
-    sw.WriteLine("\"MIME-Version: 1.0\\n\"");
-    sw.WriteLineFormat("\"Content-Type: text/plain; charset=%s\\n\"",
-                       (encoding == "ASCII" ? "ISO-8859-1" : encoding.GetCStr()));
-    sw.WriteLine("\"Content-Transfer-Encoding: 8bit\\n\"");
-    sw.WriteLine("\"X-Generator: po2tra\\n\"");
+    text_writer.WriteLine("msgid \"\"");
+    text_writer.WriteLine("msgstr \"\"");
+    text_writer.WriteLine("\"Last-Translator: \\n\"");
+    text_writer.WriteLine("\"Language-Team: \\n\"");
+    text_writer.WriteLineFormat("\"Language: %s\\n\"", StrUtil::Escape(lang_hint).GetCStr());
+    text_writer.WriteLine("\"MIME-Version: 1.0\\n\"");
+    text_writer.WriteLineFormat("\"Content-Type: text/plain; charset=%s\\n\"",
+                                (encoding == "ASCII" ? "ISO-8859-1" : encoding.GetCStr()));
+    text_writer.WriteLine("\"Content-Transfer-Encoding: 8bit\\n\"");
+    text_writer.WriteLine("\"X-Generator: po2tra\\n\"");
 
     // The texts in their order, the translation keeps them in a hash map
     const std::map<String, String> sorted_dict(tra.Dict.begin(), tra.Dict.end());
     for (const auto &entry : sorted_dict)
-        WritePOEntry(sw, "", entry.first, entry.second);
+        WritePOEntry(text_writer, "", entry.first, entry.second);
 
     // The Text Parser's words, one entry per word ID with its translations separated by commas, as the
     // editor reads them. The game's words are in the TRA only if it has the source reference
@@ -675,11 +677,12 @@ HError WritePO(const Translation &tra, std::unique_ptr<Stream> &&out)
         const auto src_ref = tra.ParserDictSourceRef.find(static_cast<uint16_t>(words.first));
         if (src_ref != tra.ParserDictSourceRef.end() && !src_ref->second.IsEmpty())
             key = src_ref->second;
-        WritePOEntry(sw, String::FromFormat("%s%c%d", ANNOTATE_PARSERWORD.GetCStr(), ANNOTATE_SEPARATOR, words.first),
-                     key, value);
+        WritePOEntry(text_writer,
+                     String::FromFormat("%s%c%d", ANNOTATE_PARSERWORD.GetCStr(), ANNOTATE_SEPARATOR, words.first), key,
+                     value);
     }
     if (!sorted_dict.empty() || !words_by_id.empty())
-        sw.WriteLine("");
+        text_writer.WriteLine("");
     return HError::None();
 }
 
@@ -726,8 +729,8 @@ HError WriteTRA(const TranslationSource &src, std::unique_ptr<Stream> &&out)
     if (lines.empty() && parser_words.empty())
         printf("WARNING: input translation did not appear to have any translated lines.\n");
 
-    Stream *s = out.get();
-    s->Write("AGSTranslation", sizeof("AGSTranslation")); // with the terminator
+    Stream *stream = out.get();
+    stream->Write("AGSTranslation", sizeof("AGSTranslation")); // with the terminator
     const int flags = kDataExt_NumID32 | kDataExt_File32;
     WriteExtBlock(
         kTraFblk_GameID, "",
@@ -736,7 +739,7 @@ HError WriteTRA(const TranslationSource &src, std::unique_ptr<Stream> &&out)
             out->WriteInt32(tra.GameUid);
             WriteEncryptedText(tra.GameName, out);
         },
-        flags, s);
+        flags, stream);
     WriteExtBlock(
         kTraFblk_Dict, "",
         [&](Stream *out)
@@ -749,7 +752,7 @@ HError WriteTRA(const TranslationSource &src, std::unique_ptr<Stream> &&out)
             WriteEncryptedText("", out);
             WriteEncryptedText("", out);
         },
-        flags, s);
+        flags, stream);
     if (!parser_words.empty())
     {
         // In the format of the game data's words dictionary; an entry may list several words
@@ -774,7 +777,7 @@ HError WriteTRA(const TranslationSource &src, std::unique_ptr<Stream> &&out)
                     out->WriteInt16(word.second);
                 }
             },
-            flags, s);
+            flags, stream);
         // The game's words of each entry: no use at runtime, a TRA is turned back into its source with them
         WriteExtBlock(
             "ext_parsersrcref",
@@ -787,7 +790,7 @@ HError WriteTRA(const TranslationSource &src, std::unique_ptr<Stream> &&out)
                     WriteStringEncrypt(out, ref.second.GetCStr());
                 }
             },
-            flags, s);
+            flags, stream);
     }
     WriteExtBlock(
         kTraFblk_TextOpts, "",
@@ -798,7 +801,7 @@ HError WriteTRA(const TranslationSource &src, std::unique_ptr<Stream> &&out)
             out->WriteInt32(tra.RightToLeft);
             out->WriteInt32(tra.OptFlags);
         },
-        flags, s);
+        flags, stream);
     WriteExtBlock(
         "ext_sopts",
         [&](Stream *out)
@@ -809,7 +812,7 @@ HError WriteTRA(const TranslationSource &src, std::unique_ptr<Stream> &&out)
             StrUtil::WriteString("language", out);
             StrUtil::WriteString(tra.LanguageHint, out);
         },
-        flags, s);
+        flags, stream);
     if (!src.FontOverrideOrder.empty())
     {
         WriteExtBlock(
@@ -821,34 +824,34 @@ HError WriteTRA(const TranslationSource &src, std::unique_ptr<Stream> &&out)
                 out->WriteInt32(kGameVersion_Current);
                 for (const int font_id : src.FontOverrideOrder)
                 {
-                    const FontOverride &fover = tra.FontOverrides.at(font_id);
-                    const FontDef &finfo = fover.Finfo;
-                    out->WriteInt32(font_id);  // font to override
-                    out->WriteInt32(finfo.ID); // replacement font ID (or -1 if determined by its filename)
-                    out->WriteInt32(static_cast<uint32_t>(fover.Fields)); // which font fields are valid
-                    out->WriteInt32(0);                                   // reserved
+                    const FontOverride &font_override = tra.FontOverrides.at(font_id);
+                    const FontDef &font_def = font_override.Finfo;
+                    out->WriteInt32(font_id);     // font to override
+                    out->WriteInt32(font_def.ID); // replacement font ID (or -1 if determined by its filename)
+                    out->WriteInt32(static_cast<uint32_t>(font_override.Fields)); // which font fields are valid
+                    out->WriteInt32(0);                                           // reserved
                     // The font info format of the game data, as in Common/data/tra_file.cpp
-                    out->WriteInt32(finfo.Flags);
-                    if ((finfo.Flags & FFLG_SIZEMULTIPLIER) == 0)
-                        out->WriteInt32(finfo.Size * finfo.SizeMultiplier);
+                    out->WriteInt32(font_def.Flags);
+                    if ((font_def.Flags & FFLG_SIZEMULTIPLIER) == 0)
+                        out->WriteInt32(font_def.Size * font_def.SizeMultiplier);
                     else
-                        out->WriteInt32(finfo.SizeMultiplier);
-                    out->WriteInt32(finfo.Outline);
-                    out->WriteInt32(finfo.OffsetY);
-                    out->WriteInt32(finfo.LineSpacing);
-                    out->WriteInt32(finfo.AutoOutlineThickness);
-                    out->WriteInt32(finfo.AutoOutlineStyle);
-                    out->WriteInt32(finfo.CharacterSpacing);
-                    out->WriteInt32(finfo.CustomHeight);
+                        out->WriteInt32(font_def.SizeMultiplier);
+                    out->WriteInt32(font_def.Outline);
+                    out->WriteInt32(font_def.OffsetY);
+                    out->WriteInt32(font_def.LineSpacing);
+                    out->WriteInt32(font_def.AutoOutlineThickness);
+                    out->WriteInt32(font_def.AutoOutlineStyle);
+                    out->WriteInt32(font_def.CharacterSpacing);
+                    out->WriteInt32(font_def.CustomHeight);
                     out->WriteInt32(0); // reserved
                     out->WriteInt32(0);
-                    StrUtil::WriteString(finfo.AssetFileName, out);
+                    StrUtil::WriteString(font_def.AssetFileName, out);
                 }
             },
-            flags, s);
+            flags, stream);
     }
-    s->WriteInt32(kTraFile_EOF);
-    s->WriteInt32(0);
+    stream->WriteInt32(kTraFile_EOF);
+    stream->WriteInt32(0);
     return HError::None();
 }
 
