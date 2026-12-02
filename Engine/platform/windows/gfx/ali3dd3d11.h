@@ -585,7 +585,8 @@ private:
     };
 
     void RenderAndPresent(bool clear_draw_lists);
-    void RenderImpl(bool clear_draw_lists);
+    // for_display: the frame goes to the screen (and gets the gamma); a copy of the screen is rendered without it
+    void RenderImpl(bool clear_draw_lists, bool for_display);
     void RenderToSurface(BackbufferState *state, bool clear_draw_lists);
     void Present();
     // Set current backbuffer state, which properties are used when refering to backbuffer
@@ -606,8 +607,12 @@ private:
     size_t RenderSpriteBatch(const D3D11SpriteBatch &batch, size_t from, const Size &rend_sz);
     void RenderSprite(const D3D11DrawListEntry *entry, const glm::mat4 &batch_matrix, const SpriteColorTransform &color,
                       const Size &rend_sz);
+    // Draws the gamma, a whole-screen gray, over the frame on the screen backbuffer
+    void RenderSoftwareGamma();
+    // blend_override: the blend state to use in place of the one that the bitmap's blend mode gives
     void RenderTexture(D3D11Bitmap *bitmap, int draw_x, int draw_y, const glm::mat4 &batch_matrix,
-                       const SpriteColorTransform &color, const Size &rend_sz);
+                       const SpriteColorTransform &color, const Size &rend_sz,
+                       const D3D11BlendDesc *blend_override = nullptr);
     // Cleans up render state after rendering a scene
     void PostRenderCleanup();
     // Copies the area of the current render target that the given quad (unit quad
@@ -643,8 +648,8 @@ private:
     ComPtr<ID3D11RasterizerState> _rsScissor;
     std::unordered_map<uint32_t, ComPtr<ID3D11BlendState>> _blendStates;
 
-    // Gamma
-    bool _gammaSupported = false;
+    // Gamma, in percents: a display adjustment drawn on the frame that goes to the screen only
+    int _gamma = 100;
 
     // Texture for rendering in native resolution
     D3D11Bitmap *_nativeSurface = nullptr;

@@ -62,8 +62,6 @@ namespace OGL
 
 using namespace AGS::Common;
 
-bool is_redrawing = false; // used to avoid reapplying gamma correction
-
 // Converts rectangle in top->down coordinates into OpenGL's native bottom->up coordinates
 Rect TopDownRect(const Rect &rect, int surface_height)
 {
@@ -1240,14 +1238,17 @@ bool OGLGraphicsDriver::GetCopyOfScreenIntoBitmap(Bitmap *destination, const Rec
 
     // If we are rendering sprites at the screen resolution, and requested native res,
     // re-render last frame to the native surface
-    // Also force re-render last frame if we require batch filtering
-    if ((at_native_res && !_doRenderToTexture) || (batch_skip_filter != 0))
+    // Also force re-render last frame if we require batch filtering, or if the screen holds the gamma
+    // (the gamma is a display adjustment, a copy has none)
+    bool rerendered = false;
+    if ((at_native_res && !_doRenderToTexture) || (batch_skip_filter != 0) || (!at_native_res && _gamma != 100))
     {
         bool old_render_res = _doRenderToTexture;
         _doRenderToTexture = at_native_res;
         RedrawLastFrame(batch_skip_filter);
-        RenderImpl(true);
+        RenderImpl(true, false /* not for display */);
         _doRenderToTexture = old_render_res;
+        rerendered = true;
     }
 
     if (at_native_res)
@@ -1257,8 +1258,9 @@ bool OGLGraphicsDriver::GetCopyOfScreenIntoBitmap(Bitmap *destination, const Rec
     else
     {
         // TODO: check if selecting GL_FRONT is still needed when reading the screen
+        // The frame that was just re-rendered is in the back buffer, not shown yet
 #if !AGS_OPENGL_ES2
-        glReadBuffer(GL_FRONT);
+        glReadBuffer(rerendered ? GL_BACK : GL_FRONT);
 #endif
     }
 
@@ -1297,7 +1299,7 @@ void OGLGraphicsDriver::Render(int /*xoff*/, int /*yoff*/, GraphicFlip /*flip*/)
 
 void OGLGraphicsDriver::RenderToBackBuffer()
 {
-    RenderImpl(true);
+    RenderImpl(true, true);
 }
 
 void OGLGraphicsDriver::Render(IDriverDependantBitmap *target)
@@ -1309,7 +1311,6 @@ void OGLGraphicsDriver::Render(IDriverDependantBitmap *target)
                         glm::ortho(0.0f, (float)surf_sz.Width, 0.0f, (float)surf_sz.Height, 0.0f, 1.0f), PlaneScaling(),
                         GL_NEAREST, GL_CLAMP);
     RenderToSurface(&backbuffer, true);
-    is_redrawing = false;
 }
 
 void OGLGraphicsDriver::RenderSprite(const OGLDrawListEntry *entry, const glm::mat4 &projection,
@@ -1321,7 +1322,7 @@ void OGLGraphicsDriver::RenderSprite(const OGLDrawListEntry *entry, const glm::m
 
 void OGLGraphicsDriver::RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y, const glm::mat4 &projection,
                                       const glm::mat4 &global_matrix, const SpriteColorTransform &color,
-                                      const Size &rend_sz)
+                                      const Size &rend_sz, const BlendOpState *blend_override)
 {
     const int alpha = (color.Alpha * bitmap->GetAlpha()) / 255;
     const int invalpha = 255 - alpha;
@@ -1597,6 +1598,9 @@ void OGLGraphicsDriver::RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y,
         // NOTE: the Darken, Multiply, Burn, Lighten, Screen, Exclusion and Dodge modes get their transparency
         // from the fade-by-alpha shaders chosen above: glTexEnvi does not work together with a shader
 
+        if (blend_override)
+            SetBlendOpUniform(blend_override->Op, blend_override->Src, blend_override->Dst);
+
         // workaround: extra render pass for the blend modes that cannot be achieved with one
         switch (bitmap->GetBlendMode())
         {
@@ -1632,11 +1636,11 @@ void OGLGraphicsDriver::PostRenderCleanup()
 
 void OGLGraphicsDriver::RenderAndPresent(bool clear_draw_lists)
 {
-    RenderImpl(clear_draw_lists);
+    RenderImpl(clear_draw_lists, true);
     SDL_GL_SwapWindow(_sdlWindow);
 }
 
-void OGLGraphicsDriver::RenderImpl(bool clear_draw_lists)
+void OGLGraphicsDriver::RenderImpl(bool clear_draw_lists, bool for_display)
 {
     if (_doRenderToTexture)
     {
@@ -1656,6 +1660,13 @@ void OGLGraphicsDriver::RenderImpl(bool clear_draw_lists)
                       _srcRect.GetSize());
         glFinish();
     }
+
+    // The screen backbuffer holds the whole frame now; the gamma is drawn on a frame that is shown only
+    if (for_display)
+    {
+        RenderSoftwareGamma();
+        glFinish();
+    }
 }
 
 void OGLGraphicsDriver::RenderToSurface(BackbufferState *state, bool clear_draw_lists)
@@ -1664,7 +1675,6 @@ void OGLGraphicsDriver::RenderToSurface(BackbufferState *state, bool clear_draw_
     _stageMatrixes.Projection = _currentBackbuffer->Projection;
     UpdateGlobalShaderArgValues();
     RenderSpriteBatches();
-    RenderSoftwareGamma();
     glFinish();
     PostRenderCleanup();
 
@@ -2028,7 +2038,6 @@ void OGLGraphicsDriver::FilterSpriteBatches(uint32_t skip_filter)
 
 void OGLGraphicsDriver::RedrawLastFrame(uint32_t skip_filter)
 {
-    is_redrawing = true;
     RestoreDrawLists();
     FilterSpriteBatches(skip_filter);
 }
@@ -2557,48 +2566,17 @@ OGLGraphicsDriver *OGLGraphicsFactory::EnsureDriverCreated()
 
 void OGLGraphicsDriver::RenderSoftwareGamma()
 {
-    if (_gamma != 100 && !is_redrawing)
-    {
-        const Rect &viewport_rect = _currentBackbuffer->Viewport;
-        const Size &surface_sz = _currentBackbuffer->SurfSize;
+    if (_gamma == 100)
+        return;
 
-        const int color = abs(_gamma - (_gamma > 100 ? 100 : 0)) * 255 / 100;
+    // Above 100 the frame is lightened (adds its own color times the gray), below 100 darkened (multiplies by the gray)
+    const int color = abs(_gamma - (_gamma > 100 ? 100 : 0)) * 255 / 100;
+    OGLBitmap *gamma_ddb = static_cast<OGLBitmap *>(MakeFx(color, color, color));
+    gamma_ddb->SetStretch(_srcRect.GetWidth(), _srcRect.GetHeight(), false);
 
-        OGLBitmap *gamma_ddb = static_cast<OGLBitmap *>(MakeFx(color, color, color));
-
-        const OGLShader::ProgramData *program = &_tintShader->GetData();
-
-        glm::mat4 transform = _currentBackbuffer->Projection;
-        transform = glmex::translate(transform, viewport_rect.GetWidth() / 2.0f, viewport_rect.GetHeight() / 2.0f);
-        transform = transform * glmex::identity();
-        transform = glmex::transform2d(transform, -surface_sz.Width / 2, surface_sz.Height / 2,
-                                       viewport_rect.GetWidth(), viewport_rect.GetHeight(), 0, 0, 0);
-
-        glUniformMatrix4fv(program->MVPMatrix, 1, GL_FALSE, glm::value_ptr(transform));
-
-        glDisable(GL_BLEND);
-#if !AGS_OPENGL_ES2 // glColor4f is not available on OpenGL ES2
-        glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
-#endif
-
-        glBindTexture(GL_TEXTURE_2D, gamma_ddb->GetTexture()->_tiles->texture);
-        glEnable(GL_BLEND);
-
-        if (_gamma > 100)
-        {
-            SetBlendOpUniform(GL_FUNC_ADD, GL_DST_COLOR, GL_ONE);
-        }
-        else
-        {
-            SetBlendOpUniform(GL_FUNC_ADD, GL_DST_COLOR, GL_ZERO);
-        }
-
-        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-
-        SetBlendOpUniform(GL_FUNC_ADD, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
-        glUseProgram(0);
-    }
+    const BlendOpState blend(GL_FUNC_ADD, GL_DST_COLOR, _gamma > 100 ? GL_ONE : GL_ZERO);
+    RenderTexture(gamma_ddb, 0, 0, _currentBackbuffer->Projection, glmex::identity(), SpriteColorTransform(),
+                  _srcRect.GetSize(), &blend);
 }
 
 } // namespace OGL

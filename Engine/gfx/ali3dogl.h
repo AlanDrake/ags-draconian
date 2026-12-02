@@ -494,7 +494,8 @@ private:
     };
 
     void RenderAndPresent(bool clear_draw_lists);
-    void RenderImpl(bool clear_draw_lists);
+    // for_display: the frame goes to the screen (and gets the gamma); a copy of the screen is rendered without it
+    void RenderImpl(bool clear_draw_lists, bool for_display);
     void RenderToSurface(BackbufferState *state, bool clear_draw_lists);
     // TODO: find a good way to merge with SetRenderTarget
     void SetBackbufferState(BackbufferState *state, bool clear);
@@ -512,8 +513,11 @@ private:
                              const Size &rend_sz);
     void RenderSprite(const OGLDrawListEntry *entry, const glm::mat4 &projection, const glm::mat4 &global_matrix,
                       const SpriteColorTransform &color, const Size &rend_sz);
+    struct BlendOpState;
+    // blend_override: the blend to use in place of the one that the bitmap's blend mode gives
     void RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y, const glm::mat4 &projection,
-                       const glm::mat4 &global_matrix, const SpriteColorTransform &color, const Size &rend_sz);
+                       const glm::mat4 &global_matrix, const SpriteColorTransform &color, const Size &rend_sz,
+                       const BlendOpState *blend_override = nullptr);
     void PostRenderCleanup();
 
     void SetBlendOpUniform(GLenum blend_op, GLenum src_factor, GLenum dst_factor);
@@ -582,6 +586,7 @@ private:
     // Saved current blend settings exclusive for alpha channel; for convenience,
     // because GL does not have functions for setting ONLY RGB or ONLY alpha ops.
     BlendOpState _blendAlpha{};
+    // Draws the gamma, a whole-screen gray, over the frame on the screen backbuffer
     void RenderSoftwareGamma();
 };
 

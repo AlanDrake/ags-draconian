@@ -772,41 +772,13 @@ bool D3D11GraphicsDriver::IsModeSupported(const DisplayMode &mode)
 
 bool D3D11GraphicsDriver::SupportsGammaControl()
 {
-    if (!_swapChain || !_mode.IsRealFullscreen())
-        return false;
-
-    // Gamma ramp may only be set on an output which is in exclusive fullscreen
-    ComPtr<IDXGIOutput> output;
-    if (FAILED(_swapChain->GetContainingOutput(output.Acquire())) || !output)
-        return false;
-    DXGI_GAMMA_CONTROL_CAPABILITIES caps = {};
-    if (FAILED(output->GetGammaControlCapabilities(&caps)))
-        return false;
-    return caps.NumGammaControlPoints > 0;
+    return true;
 }
 
 void D3D11GraphicsDriver::SetGamma(int new_gamma)
 {
-    if (!_swapChain)
-        return;
-    ComPtr<IDXGIOutput> output;
-    if (FAILED(_swapChain->GetContainingOutput(output.Acquire())) || !output)
-        return;
-    DXGI_GAMMA_CONTROL_CAPABILITIES caps = {};
-    if (FAILED(output->GetGammaControlCapabilities(&caps)) || caps.NumGammaControlPoints == 0)
-        return;
-
-    // Same as in D3D9 backend: scale the default (linear) ramp by the gamma percentage
-    DXGI_GAMMA_CONTROL gamma = {};
-    gamma.Scale = {1.f, 1.f, 1.f};
-    gamma.Offset = {0.f, 0.f, 0.f};
-    const UINT points = std::min<UINT>(caps.NumGammaControlPoints, 1025u);
-    for (UINT i = 0; i < points; ++i)
-    {
-        const float v = std::min(1.f, caps.ControlPointPositions[i] * new_gamma / 100.f);
-        gamma.GammaCurve[i] = {v, v, v};
-    }
-    output->SetGammaControl(&gamma);
+    // Does not change the monitor's gamma ramp: the gamma is applied by RenderSoftwareGamma
+    _gamma = new_gamma;
 }
 
 void D3D11GraphicsDriver::CheckDeviceState()
@@ -1554,13 +1526,14 @@ bool D3D11GraphicsDriver::GetCopyOfScreenIntoBitmap(Bitmap *destination, const R
 
     // If we are rendering sprites at the screen resolution, and requested native res,
     // re-render last frame to the native surface;
-    // Also force re-render last frame if we require batch filtering
-    if ((at_native_res && _renderAtScreenRes) || (batch_skip_filter != 0))
+    // Also force re-render last frame if we require batch filtering, or if the screen holds the gamma
+    // (the gamma is a display adjustment, a copy has none)
+    if ((at_native_res && _renderAtScreenRes) || (batch_skip_filter != 0) || (!at_native_res && _gamma != 100))
     {
         bool old_render_res = _renderAtScreenRes;
         _renderAtScreenRes = !at_native_res;
         RedrawLastFrame(batch_skip_filter);
-        RenderImpl(true);
+        RenderImpl(true, false /* not for display */);
         _renderAtScreenRes = old_render_res;
     }
 
@@ -1599,7 +1572,7 @@ void D3D11GraphicsDriver::Render(int /*xoff*/, int /*yoff*/, GraphicFlip /*flip*
 void D3D11GraphicsDriver::RenderToBackBuffer()
 {
     CheckDeviceState();
-    RenderImpl(true);
+    RenderImpl(true, true);
 }
 
 void D3D11GraphicsDriver::Render(IDriverDependantBitmap *target)
@@ -1666,7 +1639,8 @@ ID3D11BlendState *D3D11GraphicsDriver::GetBlendState(const D3D11BlendDesc &desc)
 }
 
 void D3D11GraphicsDriver::RenderTexture(D3D11Bitmap *bitmap, int draw_x, int draw_y, const glm::mat4 &batch_matrix,
-                                        const SpriteColorTransform &color, const Size &rend_sz)
+                                        const SpriteColorTransform &color, const Size &rend_sz,
+                                        const D3D11BlendDesc *blend_override)
 {
     const int alpha = (color.Alpha * bitmap->GetAlpha()) / 255;
     const int inv_alpha = 255 - alpha;
@@ -1760,7 +1734,7 @@ void D3D11GraphicsDriver::RenderTexture(D3D11Bitmap *bitmap, int draw_x, int dra
         blend.RGB = D3D11BlendFunc(D3D11_BLEND_OP_ADD, D3D11_BLEND_ONE, D3D11_BLEND_ZERO);
         blend.Alpha = D3D11BlendFunc(D3D11_BLEND_OP_ADD, D3D11_BLEND_ONE, D3D11_BLEND_ZERO);
     }
-    _context->OMSetBlendState(GetBlendState(blend), blend_factor, 0xFFFFFFFF);
+    _context->OMSetBlendState(GetBlendState(blend_override ? *blend_override : blend), blend_factor, 0xFFFFFFFF);
 
     //-------------------------------------------------------------------------
     // Pixel shader and its constants
@@ -2081,11 +2055,11 @@ void D3D11GraphicsDriver::Present()
 
 void D3D11GraphicsDriver::RenderAndPresent(bool clear_draw_lists)
 {
-    RenderImpl(clear_draw_lists);
+    RenderImpl(clear_draw_lists, true);
     Present();
 }
 
-void D3D11GraphicsDriver::RenderImpl(bool clear_draw_lists)
+void D3D11GraphicsDriver::RenderImpl(bool clear_draw_lists, bool for_display)
 {
     if (_renderAtScreenRes)
     {
@@ -2105,6 +2079,13 @@ void D3D11GraphicsDriver::RenderImpl(bool clear_draw_lists)
         // Unbind the native texture, as it will be a render target next time
         PostRenderCleanup();
     }
+
+    // The screen backbuffer holds the whole frame now; the gamma is drawn on a frame that is shown only
+    if (for_display)
+    {
+        RenderSoftwareGamma();
+        PostRenderCleanup();
+    }
 }
 
 void D3D11GraphicsDriver::RenderToSurface(BackbufferState *state, bool clear_draw_lists)
@@ -2121,6 +2102,23 @@ void D3D11GraphicsDriver::RenderToSurface(BackbufferState *state, bool clear_dra
         ClearDrawLists();
     }
     ResetFxPool();
+}
+
+void D3D11GraphicsDriver::RenderSoftwareGamma()
+{
+    if (_gamma == 100)
+        return;
+
+    // Above 100 the frame is lightened (adds its own color times the gray), below 100 darkened (multiplies by the gray)
+    const int color = abs(_gamma - (_gamma > 100 ? 100 : 0)) * 255 / 100;
+    D3D11Bitmap *gamma_ddb = static_cast<D3D11Bitmap *>(MakeFx(color, color, color));
+    gamma_ddb->SetStretch(_srcRect.GetWidth(), _srcRect.GetHeight(), false);
+
+    D3D11BlendDesc blend;
+    blend.RGB =
+        D3D11BlendFunc(D3D11_BLEND_OP_ADD, D3D11_BLEND_DEST_COLOR, _gamma > 100 ? D3D11_BLEND_ONE : D3D11_BLEND_ZERO);
+    blend.Alpha = blend.RGB;
+    RenderTexture(gamma_ddb, 0, 0, glmex::identity(), SpriteColorTransform(), _srcRect.GetSize(), &blend);
 }
 
 void D3D11GraphicsDriver::ApplyBaseState()
