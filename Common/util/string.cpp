@@ -691,17 +691,17 @@ void String::MakeLowerUTF8()
 {
     if (_len != 0)
     {
-        const size_t newsize = Utf8::CStrToLower(_cstr, nullptr, 0u);
-        if (newsize == _len + 1)
+        const size_t new_size = Utf8::CStrToLower(_cstr, nullptr, 0u);
+        if (new_size == _len + 1)
         {
             BecomeUnique();
-            Utf8::CStrToLower(_cstr, _cstr, newsize);
+            Utf8::CStrToLower(_cstr, _cstr, new_size);
         }
         else
         {
             String temp = *this; // TODO: we might benefit from a separate StringBuffer object
-            Create(newsize - 1);
-            Utf8::CStrToLower(temp.GetCStr(), _cstr, newsize);
+            Create(new_size - 1);
+            Utf8::CStrToLower(temp.GetCStr(), _cstr, new_size);
         }
     }
 }
@@ -825,7 +825,7 @@ void String::ReverseUTF8()
         return; // nothing to reverse if 1 char or less
     // TODO: may this be optimized to not alloc new buffer?
     // otherwise, allocate a proper String data buf and replace existing
-    char *newstr = new char[_len + 1];
+    char *new_str = new char[_len + 1];
     for (char *fw = _cstr, *fw2 = _cstr + 1, *bw = _cstr + _len - 1, *bw2 = _cstr + _len;
          fw <= bw; // FIXME: <= catches odd middle char, optimize?
          fw = fw2++, bw2 = bw--)
@@ -837,15 +837,15 @@ void String::ReverseUTF8()
         for (; (bw > fw) && ((*bw & 0xC0) == 0x80); --bw)
             ;
         // put these in opposite sides on the new buffer
-        char *fw_place = newstr + (_cstr + _len - bw2);
-        char *bw_place = newstr + _len - (fw2 - _cstr);
+        char *fw_place = new_str + (_cstr + _len - bw2);
+        char *bw_place = new_str + _len - (fw2 - _cstr);
         memcpy(fw_place, bw, bw2 - bw);
         if (fw != bw) // FIXME, optimize?
             memcpy(bw_place, fw, fw2 - fw);
     }
-    newstr[_len] = 0;
-    SetString(newstr);
-    delete[] newstr;
+    new_str[_len] = 0;
+    SetString(new_str);
+    delete[] new_str;
 }
 
 void String::SetAt(size_t index, char c)

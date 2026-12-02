@@ -35,7 +35,7 @@ TTFFontRenderer::~TTFFontRenderer()
     TTF_Quit();
 }
 
-void TTFFontRenderer::AdjustYCoordinateForFont(int *ycoord, int /*fontNumber*/)
+void TTFFontRenderer::AdjustYCoordinateForFont(int *ycoord, int /*font_number*/)
 {
     // TTF fonts already have space at the top, so try to remove the gap
     // TODO: adding -1 was here before (check the comment above),
@@ -45,29 +45,29 @@ void TTFFontRenderer::AdjustYCoordinateForFont(int *ycoord, int /*fontNumber*/)
     ycoord[0]--;
 }
 
-void TTFFontRenderer::EnsureTextValidForFont(char * /*text*/, int /*fontNumber*/)
+void TTFFontRenderer::EnsureTextValidForFont(char * /*text*/, int /*font_number*/)
 {
     // do nothing, TTF can handle all characters
 }
 
-int TTFFontRenderer::GetTextWidth(const char *text, int fontNumber)
+int TTFFontRenderer::GetTextWidth(const char *text, int font_number)
 {
     int w = 0;
-    TTF_SizeUTF8(_fontData[fontNumber].Font, text, &w, nullptr);
+    TTF_SizeUTF8(_fontData[font_number].Font, text, &w, nullptr);
     return w;
 }
 
-int TTFFontRenderer::GetTextHeight(const char * /*text*/, int fontNumber)
+int TTFFontRenderer::GetTextHeight(const char * /*text*/, int font_number)
 {
     // Compatibility mode: if we required to return "nominal font height",
     // then return the requested Point-size the font was loaded with.
-    if ((_fontData[fontNumber].Params.LoadMode & FFLG_LOGICALNOMINALHEIGHT) != 0)
-        return _fontData[fontNumber].SizePt;
+    if ((_fontData[font_number].Params.LoadMode & FFLG_LOGICALNOMINALHEIGHT) != 0)
+        return _fontData[font_number].SizePt;
     else
-        return TTF_FontHeight(_fontData[fontNumber].Font);
+        return TTF_FontHeight(_fontData[font_number].Font);
 }
 
-void TTFFontRenderer::RenderText(const char *text, int fontNumber, BITMAP *destination, int x, int y, int color)
+void TTFFontRenderer::RenderText(const char *text, int font_number, BITMAP *destination, int x, int y, int color)
 {
     if (y > destination->cb) // optimisation
         return;
@@ -86,9 +86,9 @@ void TTFFontRenderer::RenderText(const char *text, int fontNumber, BITMAP *desti
 
     SDL_Surface *surf = nullptr;
     if (text_smooth)
-        surf = TTF_RenderUTF8_Blended(_fontData[fontNumber].Font, text, fg);
+        surf = TTF_RenderUTF8_Blended(_fontData[font_number].Font, text, fg);
     else
-        surf = TTF_RenderUTF8_Solid(_fontData[fontNumber].Font, text, fg);
+        surf = TTF_RenderUTF8_Solid(_fontData[font_number].Font, text, fg);
 
     if (!surf)
         return;
@@ -130,9 +130,9 @@ void TTFFontRenderer::RenderText(const char *text, int fontNumber, BITMAP *desti
     }
 }
 
-bool TTFFontRenderer::LoadFromDisk(int fontNumber, int fontSize)
+bool TTFFontRenderer::LoadFromDisk(int font_number, int font_size)
 {
-    return LoadFromDiskEx(fontNumber, fontSize, String::FromFormat("agsfnt%d.ttf", fontNumber), nullptr, nullptr);
+    return LoadFromDiskEx(font_number, font_size, String::FromFormat("agsfnt%d.ttf", font_number), nullptr, nullptr);
 }
 
 bool TTFFontRenderer::IsBitmapFont()
@@ -157,17 +157,17 @@ static void FillMetrics(TTF_Font *font, int nominal_size, FontMetrics *metrics)
     std::pair<int, int> vextent;
     Rect bbox;
     {
-        int minx, maxx, miny, maxy;
-        TTF_GetFontBBox(font, &minx, &maxx, &miny, &maxy);
+        int min_x, max_x, min_y, max_y;
+        TTF_GetFontBBox(font, &min_x, &max_x, &min_y, &max_y);
         // FreeType's BBOX is calculated relative to font's baseline, with Y axis pointing up.
         // Here we recalculate that into our BBOX relative to the top-left "pen" position, with Y axis pointing down.
-        int real_face_extent_asc = (int)maxy;
-        int real_face_extent_desc = -(int)miny;
+        int real_face_extent_asc = (int)max_y;
+        int real_face_extent_desc = -(int)min_y;
         int face_ascender = TTF_FontAscent(font);
         int top = face_ascender - real_face_extent_asc; // may be negative
         int bottom = face_ascender + real_face_extent_desc;
         vextent = std::make_pair(top, bottom);
-        bbox = Rect(minx, top, maxx, bottom);
+        bbox = Rect(min_x, top, max_x, bottom);
     }
     // Fix vertical extent to be *not less* than realheight
     metrics->VExtent = vextent;
@@ -185,54 +185,54 @@ TTF_Font *TTFFontRenderer::LoadTTF(const AGS::Common::String &filename, int font
     return ::LoadTTF(std::move(in), font_size);
 }
 
-bool TTFFontRenderer::LoadFromDiskEx(int fontNumber, int fontSize, const String &filename,
+bool TTFFontRenderer::LoadFromDiskEx(int font_number, int font_size, const String &filename,
                                      const FontRenderParams *params, FontMetrics *metrics)
 {
-    if (fontSize <= 0)
-        fontSize = 8; // compatibility fix
+    if (font_size <= 0)
+        font_size = 8; // compatibility fix
     assert(params);
     FontRenderParams f_params = params ? *params : FontRenderParams();
     if (f_params.SizeMultiplier > 1)
-        fontSize *= f_params.SizeMultiplier;
+        font_size *= f_params.SizeMultiplier;
 
-    TTF_Font *font = LoadTTF(filename, fontSize);
+    TTF_Font *font = LoadTTF(filename, font_size);
     if (!font)
         return false;
 
-    _fontData[fontNumber].Font = font;
-    _fontData[fontNumber].SizePt = fontSize;
-    _fontData[fontNumber].Params = f_params;
+    _fontData[font_number].Font = font;
+    _fontData[font_number].SizePt = font_size;
+    _fontData[font_number].Params = f_params;
     if (metrics)
-        FillMetrics(font, fontSize, metrics);
+        FillMetrics(font, font_size, metrics);
     return true;
 }
 
-const char *TTFFontRenderer::GetFontName(int fontNumber)
+const char *TTFFontRenderer::GetFontName(int font_number)
 {
-    return TTF_FontFaceFamilyName(_fontData[fontNumber].Font);
+    return TTF_FontFaceFamilyName(_fontData[font_number].Font);
 }
 
-int TTFFontRenderer::GetFontHeight(int fontNumber)
+int TTFFontRenderer::GetFontHeight(int font_number)
 {
-    return TTF_FontHeight(_fontData[fontNumber].Font);
+    return TTF_FontHeight(_fontData[font_number].Font);
 }
 
-void TTFFontRenderer::GetFontMetrics(int fontNumber, FontMetrics *metrics)
+void TTFFontRenderer::GetFontMetrics(int font_number, FontMetrics *metrics)
 {
-    FillMetrics(_fontData[fontNumber].Font, _fontData[fontNumber].SizePt, metrics);
+    FillMetrics(_fontData[font_number].Font, _fontData[font_number].SizePt, metrics);
 }
 
-void TTFFontRenderer::AdjustFontForAntiAlias(int /*fontNumber*/, bool /*aa_mode*/) {}
+void TTFFontRenderer::AdjustFontForAntiAlias(int /*font_number*/, bool /*aa_mode*/) {}
 
 void TTFFontRenderer::SetBlendMode(BlendMode blend_mode)
 {
     _blendMode = blend_mode;
 }
 
-void TTFFontRenderer::GetCharCodeRange(int fontNumber, std::pair<int, int> *char_codes)
+void TTFFontRenderer::GetCharCodeRange(int font_number, std::pair<int, int> *char_codes)
 {
     int first_charcode = -1, last_charcode = -1;
-    TTF_Font *font = _fontData[fontNumber].Font;
+    TTF_Font *font = _fontData[font_number].Font;
     Uint32 c = TTF_GetFirstFontChar(font);
     if (c != UINT32_MAX)
     {
@@ -245,27 +245,27 @@ void TTFFontRenderer::GetCharCodeRange(int fontNumber, std::pair<int, int> *char
     *char_codes = std::make_pair(first_charcode, last_charcode);
 }
 
-void TTFFontRenderer::GetValidCharCodes(int fontNumber, std::vector<int> &char_codes)
+void TTFFontRenderer::GetValidCharCodes(int font_number, std::vector<int> &char_codes)
 {
-    TTF_Font *font = _fontData[fontNumber].Font;
+    TTF_Font *font = _fontData[font_number].Font;
     for (Uint32 c = TTF_GetFirstFontChar(font); c != UINT32_MAX; c = TTF_GetNextFontChar(font, c))
     {
         char_codes.push_back(c);
     }
 }
 
-void TTFFontRenderer::SetCharacterSpacing(int fontNumber, int spacing)
+void TTFFontRenderer::SetCharacterSpacing(int font_number, int spacing)
 {
-    if (_fontData.find(fontNumber) != _fontData.end())
+    if (_fontData.find(font_number) != _fontData.end())
     {
-        TTF_SetFontCharSpacing(_fontData[fontNumber].Font, spacing);
+        TTF_SetFontCharSpacing(_fontData[font_number].Font, spacing);
     }
 }
 
-void TTFFontRenderer::FreeMemory(int fontNumber)
+void TTFFontRenderer::FreeMemory(int font_number)
 {
-    TTF_CloseFont(_fontData[fontNumber].Font);
-    _fontData.erase(fontNumber);
+    TTF_CloseFont(_fontData[font_number].Font);
+    _fontData.erase(font_number);
 }
 
 bool TTFFontRenderer::MeasureFontOfPixelHeight(const String &filename, int pixel_height, FontMetrics *metrics)

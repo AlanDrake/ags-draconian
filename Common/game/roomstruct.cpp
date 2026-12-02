@@ -83,7 +83,7 @@ Bitmap *RoomStruct::GetBackgroundImage(int index) const
     return BgImages[index].get();
 }
 
-void RoomStruct::SetBackgroundImage(int index, std::unique_ptr<Bitmap> &&bmp, PALETTE *bgpal)
+void RoomStruct::SetBackgroundImage(int index, std::unique_ptr<Bitmap> &&bmp, PALETTE *bg_palette)
 {
     assert(index >= 0 && index < MAX_ROOM_BGFRAMES);
     if (index < 0 || index >= MAX_ROOM_BGFRAMES)
@@ -95,10 +95,10 @@ void RoomStruct::SetBackgroundImage(int index, std::unique_ptr<Bitmap> &&bmp, PA
     if (BgImages.size() < BgFrameCount)
         BgImages.resize(BgFrameCount);
     BgImages[index] = std::move(bmp);
-    if (bgpal)
+    if (bg_palette)
     {
         BgFrames[index].IsPaletteShared = false;
-        memcpy(BgFrames[index].Palette, *bgpal, sizeof(*bgpal));
+        memcpy(BgFrames[index].Palette, *bg_palette, sizeof(*bg_palette));
     }
 }
 

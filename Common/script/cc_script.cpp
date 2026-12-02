@@ -182,8 +182,8 @@ bool ccScript::Read(Stream *in)
     char gotsig[5]{};
     in->Read(gotsig, 4);
 
-    int fileVer = in->ReadInt32();
-    if ((strcmp(gotsig, scfilesig) != 0) || (fileVer > SCOM_VERSION_CURRENT))
+    int file_version = in->ReadInt32();
+    if ((strcmp(gotsig, scfilesig) != 0) || (file_version > SCOM_VERSION_CURRENT))
     {
         cc_error("file was not written by ccScript::Write or seek position is incorrect");
         return false;
@@ -236,7 +236,7 @@ bool ccScript::Read(Stream *in)
         export_addr[n] = in->ReadInt32();
     }
 
-    if (fileVer >= SCOM_VERSION_SECTIONS)
+    if (file_version >= SCOM_VERSION_SECTIONS)
     {
         // read in the Sections
         const uint32_t numsections = in->ReadInt32();
@@ -252,7 +252,7 @@ bool ccScript::Read(Stream *in)
     //-------------------------------------------------------------------------
     // Extended data
     //-------------------------------------------------------------------------
-    if (fileVer >= SCOM_VERSION_EXT)
+    if (file_version >= SCOM_VERSION_EXT)
     {
         ScriptExtReader reader(*this, std::unique_ptr<Stream>(in));
         HError err = reader.Read();

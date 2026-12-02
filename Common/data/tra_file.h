@@ -90,7 +90,7 @@ enum FontFieldFlags
 struct FontOverride
 {
     FontOverride() = default;
-    FontOverride(const FontDef &finfo, FontFieldFlags fields) : Finfo(finfo), Fields(fields) {}
+    FontOverride(const FontDef &font_def, FontFieldFlags fields) : Finfo(font_def), Fields(fields) {}
 
     FontDef Finfo;
     FontFieldFlags Fields = kFontField_None;

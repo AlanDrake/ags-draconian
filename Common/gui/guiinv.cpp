@@ -63,12 +63,12 @@ GUIInvWindow::GUIInvWindow() : GUIControl(&ScriptEventTable::DefaultSchema())
     CalculateNumCells();
 }
 
-void GUIInvWindow::SetItemDimensions(int itemw, int itemh)
+void GUIInvWindow::SetItemDimensions(int item_width, int item_height)
 {
-    if (ItemWidth != itemw || ItemHeight != itemh)
+    if (ItemWidth != item_width || ItemHeight != item_height)
     {
-        ItemWidth = itemw;
-        ItemHeight = itemh;
+        ItemWidth = item_width;
+        ItemHeight = item_height;
         CalculateNumCells();
         MarkChanged();
     }

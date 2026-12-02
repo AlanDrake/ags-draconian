@@ -34,15 +34,15 @@ class RoomStruct : public RoomDef
 public:
     RoomStruct() = default;
     // Construct a RoomStruct object by copying data from RoomDef
-    RoomStruct(const RoomDef &src);
+    RoomStruct(const RoomDef &room_data);
     // Construct a RoomStruct object by moving (owning) data from RoomDef
-    RoomStruct(RoomDef &&src);
+    RoomStruct(RoomDef &&room_data);
     ~RoomStruct();
 
     // Reinitialize RoomStruct by copying data from RoomDef
-    RoomStruct &operator=(const RoomDef &src);
+    RoomStruct &operator=(const RoomDef &room_data);
     // Reinitialize RoomStruct by moving (owning) data from RoomDef
-    RoomStruct &operator=(RoomDef &&src);
+    RoomStruct &operator=(RoomDef &&room_data);
 
     // Initializes bitmaps from RoomDef's pixel buffers.
     // CHECKME: this should be a private method; currently only accessed by a
@@ -52,7 +52,7 @@ public:
     void Free();
 
     Bitmap *GetBackgroundImage(int index) const;
-    void SetBackgroundImage(int index, std::unique_ptr<Bitmap> &&bmp, PALETTE *bgpal = nullptr);
+    void SetBackgroundImage(int index, std::unique_ptr<Bitmap> &&bmp, PALETTE *bg_palette = nullptr);
 
     // Gets bitmap of particular mask layer
     Bitmap *GetMask(RoomAreaMask mask) const;

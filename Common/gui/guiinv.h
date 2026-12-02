@@ -69,9 +69,9 @@ public:
     // Properties
     int GetItemWidth() const { return ItemWidth; }
     int GetItemHeight() const { return ItemHeight; }
-    void SetItemWidth(int itemw) { SetItemDimensions(itemw, ItemHeight); }
-    void SetItemHeight(int itemh) { SetItemDimensions(ItemWidth, itemh); }
-    void SetItemDimensions(int itemw, int itemh);
+    void SetItemWidth(int item_width) { SetItemDimensions(item_width, ItemHeight); }
+    void SetItemHeight(int item_height) { SetItemDimensions(ItemWidth, item_height); }
+    void SetItemDimensions(int item_width, int item_height);
     int GetRowCount() const { return RowCount; }
     int GetColCount() const { return ColumnCount; }
     int GetTopItem() const { return TopItem; }

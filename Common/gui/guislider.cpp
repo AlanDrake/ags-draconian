@@ -70,22 +70,22 @@ GUISlider::GUISlider() : GUIControl(&GUISlider::_eventSchema)
     BorderColor = 15;
 }
 
-void GUISlider::SetMinValue(int minval)
+void GUISlider::SetMinValue(int min_value)
 {
-    if (MinValue != minval)
+    if (MinValue != min_value)
     {
-        MinValue = minval;
+        MinValue = min_value;
         MaxValue = std::max(MinValue, MaxValue);
         Value = Math::Clamp(Value, MinValue, MaxValue);
         MarkChanged();
     }
 }
 
-void GUISlider::SetMaxValue(int maxval)
+void GUISlider::SetMaxValue(int max_value)
 {
-    if (MaxValue != maxval)
+    if (MaxValue != max_value)
     {
-        MaxValue = maxval;
+        MaxValue = max_value;
         MinValue = std::min(MinValue, MaxValue);
         Value = Math::Clamp(Value, MinValue, MaxValue);
         MarkChanged();
@@ -212,7 +212,7 @@ void GUISlider::UpdateMetrics()
     Rect bar;
     Rect handle;
     int handle_range;
-    Rect handle_gfrange;
+    Rect handle_graph_range;
     if (IsHorizontal()) // horizontal slider
     {
         // Value pos is a coordinate corresponding to current slider's value
@@ -224,9 +224,9 @@ void GUISlider::UpdateMetrics()
                         handle_sz.Width, handle_sz.Height);
         // add custom handle offset
         handle = Rect::MoveBy(handle, 0, HandleOffset);
-        handle_gfrange = Rect((bar.Left + 2) - (handle_sz.Width / 2) + 0 - 1, handle.Top,
-                              (bar.Left + 2) - (handle_sz.Width / 2) + handle_range - 1 + (handle_sz.Width - 1),
-                              handle.Top + handle_sz.Height - 1);
+        handle_graph_range = Rect((bar.Left + 2) - (handle_sz.Width / 2) + 0 - 1, handle.Top,
+                                  (bar.Left + 2) - (handle_sz.Width / 2) + handle_range - 1 + (handle_sz.Width - 1),
+                                  handle.Top + handle_sz.Height - 1);
     }
     // vertical slider
     else
@@ -239,7 +239,7 @@ void GUISlider::UpdateMetrics()
                         handle_sz.Width, handle_sz.Height);
         // add custom handle offset
         handle = Rect::MoveBy(handle, HandleOffset, 0);
-        handle_gfrange =
+        handle_graph_range =
             Rect(handle.Left, (bar.Top + 2) - (handle_sz.Height / 2) + 0 - 1, handle.Left + handle_sz.Width - 1,
                  (bar.Top + 2) - (handle_sz.Height / 2) + handle_range - 1 + (handle_sz.Height - 1));
     }
@@ -247,7 +247,7 @@ void GUISlider::UpdateMetrics()
     CachedBar = bar;
     CachedHandle = handle;
     HandleRange = std::max(1, handle_range);
-    HandleGraphRange = handle_gfrange;
+    HandleGraphRange = handle_graph_range;
 }
 
 void GUISlider::Draw(Bitmap *ds, int x, int y)

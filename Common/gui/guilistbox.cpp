@@ -200,10 +200,10 @@ int GUIListBox::AddItem(const String &text)
     return AddItem(text, -1);
 }
 
-int GUIListBox::AddItem(const String &text, int save)
+int GUIListBox::AddItem(const String &text, int save_slot)
 {
     Items.push_back(text);
-    SavedGameIndex.push_back(save);
+    SavedGameIndex.push_back(save_slot);
     MarkChanged();
     return Items.size() - 1;
 }
@@ -239,13 +239,13 @@ void GUIListBox::Draw(Bitmap *ds, int x, int y)
                           x + ScrollbarRect.Right, y + ScrollbarRect.Bottom),
                      draw_color);
 
-        const int xstrt = x + ScrollbarRect.Left + 1;
+        const int x_start = x + ScrollbarRect.Left + 1;
         // Up arrow
-        int ystrt = y + ScrollbarRect.Top + 3;
-        ds->FillTriangle(Triangle(xstrt, ystrt + 5, xstrt + 4, ystrt + 5, xstrt + 2, ystrt), draw_color);
+        int y_start = y + ScrollbarRect.Top + 3;
+        ds->FillTriangle(Triangle(x_start, y_start + 5, x_start + 4, y_start + 5, x_start + 2, y_start), draw_color);
         // Down arrow
-        ystrt = (y + ScrollbarRect.Bottom - 3) - 5;
-        ds->FillTriangle(Triangle(xstrt, ystrt, xstrt + 4, ystrt, xstrt + 2, ystrt + 5), draw_color);
+        y_start = (y + ScrollbarRect.Bottom - 3) - 5;
+        ds->FillTriangle(Triangle(x_start, y_start, x_start + 4, y_start, x_start + 2, y_start + 5), draw_color);
     }
 
     const Rect items_rc = Rect::MoveBy(ItemsRect, x, y);
@@ -312,10 +312,10 @@ void GUIListBox::RemoveItem(int index)
     MarkChanged();
 }
 
-void GUIListBox::SortItems(bool nocase, bool locale_aware, bool ascending)
+void GUIListBox::SortItems(bool ignore_case, bool locale_aware, bool ascending)
 {
     auto str_less =
-        StrUtil::GetStrLessAutoFor(true, nocase, locale_aware ? GUI::Context.TextLocaleName.GetCStr() : nullptr);
+        StrUtil::GetStrLessAutoFor(true, ignore_case, locale_aware ? GUI::Context.TextLocaleName.GetCStr() : nullptr);
     if (ascending)
         std::sort(Items.begin(), Items.end(), str_less);
     else

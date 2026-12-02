@@ -153,7 +153,7 @@ public:
     // for this object's events
     const String &GetScriptModule() const { return Events.GetScriptModule(); }
     // Sets a script module for this object's events
-    void SetScriptModule(const String &scmodule);
+    void SetScriptModule(const String &script_module);
     // Provides a script events table
     const ScriptEventTable &GetEvents() const { return Events; }
     ScriptEventTable &GetEvents() { return Events; }

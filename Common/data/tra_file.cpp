@@ -59,9 +59,9 @@ String GetTraBlockName(TraFileBlock id)
 HError OpenTraFile(Stream *in)
 {
     // Test the file signature
-    char sigbuf[16] = {0};
-    in->Read(sigbuf, 15);
-    if (ags_stricmp(TRASignature, sigbuf) != 0)
+    char signature_buf[16] = {0};
+    in->Read(signature_buf, 15);
+    if (ags_stricmp(TRASignature, signature_buf) != 0)
         return new TraFileError(kTraFileErr_SignatureFailed);
     return HError::None();
 }
@@ -75,32 +75,32 @@ static HError ReadFontOverrides(Translation &tra, Stream *in)
 
     for (uint32_t i = 0; i < override_count; ++i)
     {
-        FontDef finfo;
+        FontDef font_def;
         const int override_index = in->ReadInt32();
         // ID >= 0 means a replacement is based on another game font
         // ID < 0 means a replacement is based on a font file
-        finfo.ID = in->ReadInt32();
+        font_def.ID = in->ReadInt32();
         FontFieldFlags fields = static_cast<FontFieldFlags>(in->ReadInt32());
         in->ReadInt32(); // reserved
 
         // This corresponds to the standard font info format in game data
         uint32_t flags = in->ReadInt32();
-        finfo.Size = in->ReadInt32();
-        finfo.Outline = in->ReadInt32();
-        finfo.OffsetY = in->ReadInt32();
-        finfo.LineSpacing = std::max(0, in->ReadInt32());
-        finfo.SetFlags(flags);
+        font_def.Size = in->ReadInt32();
+        font_def.Outline = in->ReadInt32();
+        font_def.OffsetY = in->ReadInt32();
+        font_def.LineSpacing = std::max(0, in->ReadInt32());
+        font_def.SetFlags(flags);
         // This corresponds to the "v360_fonts" extension in game data
-        finfo.AutoOutlineThickness = in->ReadInt32();
-        finfo.AutoOutlineStyle = static_cast<enum FontDef::AutoOutlineStyle>(in->ReadInt32());
-        finfo.CharacterSpacing = in->ReadInt32();
-        finfo.CustomHeight = in->ReadInt32();
+        font_def.AutoOutlineThickness = in->ReadInt32();
+        font_def.AutoOutlineStyle = static_cast<enum FontDef::AutoOutlineStyle>(in->ReadInt32());
+        font_def.CharacterSpacing = in->ReadInt32();
+        font_def.CustomHeight = in->ReadInt32();
         in->ReadInt32(); // reserved
         in->ReadInt32();
         // This is matching the 4.* font extension ("v400_fontfiles" ext)
-        finfo.AssetFileName = StrUtil::ReadString(in);
+        font_def.AssetFileName = StrUtil::ReadString(in);
 
-        tra.FontOverrides[override_index] = FontOverride(finfo, fields);
+        tra.FontOverrides[override_index] = FontOverride(font_def, fields);
     }
     return HError::None();
 }

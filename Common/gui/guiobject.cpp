@@ -171,9 +171,9 @@ void GUIObject::SetShader(int shader_id, int shader_handle)
     ShaderHandle = shader_handle;
 }
 
-void GUIObject::SetScriptModule(const String &scmodule)
+void GUIObject::SetScriptModule(const String &script_module)
 {
-    Events.SetScriptModule(scmodule);
+    Events.SetScriptModule(script_module);
 }
 
 String GUIObject::GetEventHandler(uint32_t event) const

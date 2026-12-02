@@ -130,9 +130,9 @@ inline int Value100ToValue250(const int value100)
 }
 
 // Converts value from range of 250 to range of 100
-inline int Value250ToValue100(const int value100)
+inline int Value250ToValue100(const int value250)
 {
-    return (value100 * 10) / 25;
+    return (value250 * 10) / 25;
 }
 
 // Converts value from range of 100 to range of 255

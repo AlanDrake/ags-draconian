@@ -115,7 +115,7 @@ private:
     // Internal data type, platform-dependent
     struct Internal;
 
-    DirectoryIterator(const String &path, Internal &&diint);
+    DirectoryIterator(const String &path, Internal &&internal);
 
     std::unique_ptr<Internal> _i;
     String _dirPath;

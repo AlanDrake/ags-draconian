@@ -332,8 +332,8 @@ public:
     void Replace(const String &what, const String &with);
     void Replace(const char *what, const char *with)
     {
-        String whats = String::Wrapper(what), withs = String::Wrapper(with);
-        Replace(whats, withs);
+        String what_str = String::Wrapper(what), with_str = String::Wrapper(with);
+        Replace(what_str, with_str);
     }
     // Replaces particular substring with another substring; new substring
     // may have different length

@@ -184,8 +184,8 @@ public:
     // Operations
     Rect CalcGraphicRect(bool clipped) override;
     void Draw(Bitmap *ds, int x = 0, int y = 0) override;
-    void SetImages(int normal, int over, int pushed, SpriteTransformFlags flags = kSprTf_None, int xoff = 0,
-                   int yoff = 0);
+    void SetImages(int normal, int over, int pushed, SpriteTransformFlags flags = kSprTf_None, int x_offset = 0,
+                   int y_offset = 0);
     void SetImageFlags(SpriteTransformFlags flags);
     void SetImageFlip(GraphicFlip flip);
     // The placeholder and the unnamed flag, from the text; the current image and colors, from the state; then the
@@ -223,7 +223,7 @@ private:
     void PrepareTextToDraw();
     // Update current image and colors depending on the button's state
     void UpdateCurrentImage();
-    void SetCurrentImage(int image, SpriteTransformFlags flags, int xoff, int yoff);
+    void SetCurrentImage(int image, SpriteTransformFlags flags, int x_offset, int y_offset);
     void SetCurrentColors(int bg_color, int border_color, int text_color);
 
     // Script events schema

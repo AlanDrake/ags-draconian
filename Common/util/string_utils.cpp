@@ -89,9 +89,9 @@ std::unique_ptr<IStrCmp> StrUtil::GetStrCmpImplFor(bool unicode, bool nocase, co
     }
 }
 
-String StrUtil::IntToString(int d)
+String StrUtil::IntToString(int val)
 {
-    return String::FromFormat("%d", d);
+    return String::FromFormat("%d", val);
 }
 
 inline int StringToIntImpl(const String &s, int radix, int def_val)

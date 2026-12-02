@@ -428,11 +428,11 @@ int get_font_linespacing(int font_number)
     return fonts[font_number].LineSpacingCalc;
 }
 
-int get_text_lines_height(int font_number, size_t numlines)
+int get_text_lines_height(int font_number, size_t line_count)
 {
-    if (!assert_font_number(font_number) || numlines == 0)
+    if (!assert_font_number(font_number) || line_count == 0)
         return 0;
-    return fonts[font_number].LineSpacingCalc * (numlines - 1) + get_font_height_with_outline(font_number);
+    return fonts[font_number].LineSpacingCalc * (line_count - 1) + get_font_height_with_outline(font_number);
 }
 
 namespace AGS
@@ -444,7 +444,7 @@ SplitLines Lines;
 } // namespace AGS
 
 // Break up the text into lines
-size_t split_lines(const char *todis, SplitLines &lines, int wii, int fonnt, size_t max_lines)
+size_t split_lines(const char *text, SplitLines &lines, int width, int font_number, size_t max_lines)
 {
     lines.Reset();
 
@@ -454,8 +454,8 @@ size_t split_lines(const char *todis, SplitLines &lines, int wii, int fonnt, siz
     // in this case we perhaps could use custom ITERATOR types that read
     // and write utf8 chars in std::strings or similar containers.
     test_buf.clear();
-    const char *theline = todis;           // sub-line ptr
-    const char *scan_ptr = theline;        // a moving scan pos
+    const char *line_start = text;         // sub-line ptr
+    const char *scan_ptr = line_start;     // a moving scan pos
     const char *prev_ptr = scan_ptr;       // previous scan pos
     const char *last_whitespace = nullptr; // last found whitespace
 
@@ -464,7 +464,7 @@ size_t split_lines(const char *todis, SplitLines &lines, int wii, int fonnt, siz
         if (*scan_ptr == 0)
         {
             // end of the text, add the last line if necessary
-            if (scan_ptr > theline)
+            if (scan_ptr > line_start)
             {
                 lines.Add(test_buf.c_str());
             }
@@ -490,7 +490,7 @@ size_t split_lines(const char *todis, SplitLines &lines, int wii, int fonnt, siz
             char uch[Utf8::UtfSz + 1]{};
             Utf8::SetChar(Utf8::ReadCharLenient(scan_ptr), uch, Utf8::UtfSz); // this advances scan_ptr
             test_buf.append(uch);
-            if (get_text_width_outlined(test_buf.c_str(), fonnt) > wii)
+            if (get_text_width_outlined(test_buf.c_str(), font_number) > width)
             {
                 // line is too wide, order the split
                 if (last_whitespace)
@@ -505,14 +505,14 @@ size_t split_lines(const char *todis, SplitLines &lines, int wii, int fonnt, siz
         if (split_at != nullptr)
         {
             // check if even one char cannot fit...
-            if (split_at == theline && !((*theline == ' ') || (*theline == '\n')))
+            if (split_at == line_start && !((*line_start == ' ') || (*line_start == '\n')))
             {
                 // cannot split with current width restriction
                 lines.Reset();
                 break;
             }
             // add this line, saved into the test buffer
-            test_buf.resize(split_at - theline); // cut the buffer at the split index
+            test_buf.resize(split_at - line_start); // cut the buffer at the split index
             lines.Add(test_buf.c_str());
             test_buf.clear();
             // check if too many lines
@@ -522,24 +522,24 @@ size_t split_lines(const char *todis, SplitLines &lines, int wii, int fonnt, siz
                 break;
             }
             // the next line starts from the split point
-            theline = split_at;
+            line_start = split_at;
             // skip the space or new line that caused the line break
-            if ((*theline == ' ') || (*theline == '\n'))
-                Utf8::ReadCharLenient(theline); // advance by char
-            scan_ptr = theline;
-            prev_ptr = theline;
+            if ((*line_start == ' ') || (*line_start == '\n'))
+                Utf8::ReadCharLenient(line_start); // advance by char
+            scan_ptr = line_start;
+            prev_ptr = line_start;
             last_whitespace = nullptr;
         }
     }
     return lines.Count();
 }
 
-void set_fontinfo(int font_number, const FontDef &finfo)
+void set_fontinfo(int font_number, const FontDef &font_info)
 {
     if (!assert_font_number(font_number))
         return;
 
-    fonts[font_number].Info = finfo;
+    fonts[font_number].Info = font_info;
     font_post_init(font_number);
 }
 

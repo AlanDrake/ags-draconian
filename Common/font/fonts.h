@@ -90,12 +90,12 @@ int get_font_outline(int font_number);
 // Gets the total maximal height of the given number of lines printed with the given font;
 // note this accounts for the font's setting which may either tell to use nominal
 // or real graphical height of a font.
-int get_text_lines_height(int font_number, size_t numlines);
+int get_text_lines_height(int font_number, size_t line_count);
 // Set font's outline type
 void set_font_outline(int font_number, int outline_type, enum FontDef::AutoOutlineStyle style = FontDef::kSquared,
                       int thickness = 1);
 // Assigns FontDef to the font
-void set_fontinfo(int font_number, const FontDef &finfo);
+void set_fontinfo(int font_number, const FontDef &font_info);
 // Gets the general font properties
 FontDef get_fontinfo(int font_number);
 // Gets the file used to load this font

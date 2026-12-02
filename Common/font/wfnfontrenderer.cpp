@@ -67,21 +67,21 @@ static bool IsCompatibleWFNHue(const RGB &base, const RGB &candidate)
     return difference <= pi / 4.0f;
 }
 
-void WFNFontRenderer::AdjustYCoordinateForFont(int * /*ycoord*/, int /*fontNumber*/)
+void WFNFontRenderer::AdjustYCoordinateForFont(int * /*ycoord*/, int /*font_number*/)
 {
     // Do nothing
 }
 
-void WFNFontRenderer::EnsureTextValidForFont(char *text, int fontNumber)
+void WFNFontRenderer::EnsureTextValidForFont(char *text, int font_number)
 {
     // Do nothing
 }
 
-int WFNFontRenderer::GetTextWidth(const char *text, int fontNumber)
+int WFNFontRenderer::GetTextWidth(const char *text, int font_number)
 {
-    const WFNFont *font = _fontData[fontNumber].Font.get();
-    const FontRenderParams &params = _fontData[fontNumber].Params;
-    const int char_spacing = _fontData[fontNumber].CharacterSpacing;
+    const WFNFont *font = _fontData[font_number].Font.get();
+    const FontRenderParams &params = _fontData[font_number].Params;
+    const int char_spacing = _fontData[font_number].CharacterSpacing;
     int text_width = 0;
     int char_count = 0;
 
@@ -97,10 +97,10 @@ int WFNFontRenderer::GetTextWidth(const char *text, int fontNumber)
     return text_width;
 }
 
-int WFNFontRenderer::GetTextHeight(const char *text, int fontNumber)
+int WFNFontRenderer::GetTextHeight(const char *text, int font_number)
 {
-    const WFNFont *font = _fontData[fontNumber].Font.get();
-    const FontRenderParams &params = _fontData[fontNumber].Params;
+    const WFNFont *font = _fontData[font_number].Font.get();
+    const FontRenderParams &params = _fontData[font_number].Params;
     int max_height = 0;
 
     for (int code = Utf8::ReadCharLenient(text); code; code = Utf8::ReadCharLenient(text))
@@ -303,8 +303,8 @@ static int RenderChar(Bitmap *ds, const int at_x, const int at_y, const Rect &cl
     static_assert(Bpp == 1 || Bpp == 4, "WFN glyphs are 1 or 4 bits per pixel");
     const int width = wfn_char.Width;
     const int height = wfn_char.Height;
-    const unsigned char *actdata = wfn_char.Data;
-    const size_t bytewid = wfn_char.GetRowByteCount();
+    const unsigned char *glyph_data = wfn_char.Data;
+    const size_t row_byte_count = wfn_char.GetRowByteCount();
     [[maybe_unused]] const int depth = ds->GetColorDepth();
 
     int sx = std::max(at_x, clip.Left), ex = clip.Right + 1;
@@ -321,7 +321,7 @@ static int RenderChar(Bitmap *ds, const int at_x, const int at_y, const Rect &cl
 
             if constexpr (Bpp == 4)
             {
-                const uint8_t packed = actdata[h * bytewid + (w / 2)];
+                const uint8_t packed = glyph_data[h * row_byte_count + (w / 2)];
                 const uint8_t shade = (w & 1) ? (packed & 0x0F) : (packed >> 4);
 
                 if (shade != 0)
@@ -356,7 +356,7 @@ static int RenderChar(Bitmap *ds, const int at_x, const int at_y, const Rect &cl
             }
             else
             {
-                draw_pixel = (actdata[h * bytewid + (w / 8)] & (0x80 >> (w % 8))) != 0;
+                draw_pixel = (glyph_data[h * row_byte_count + (w / 8)] & (0x80 >> (w % 8))) != 0;
             }
 
             if (draw_pixel)
@@ -380,9 +380,9 @@ static int RenderChar(Bitmap *ds, const int at_x, const int at_y, const Rect &cl
     return width * scale;
 }
 
-bool WFNFontRenderer::LoadFromDisk(int fontNumber, int fontSize)
+bool WFNFontRenderer::LoadFromDisk(int font_number, int font_size)
 {
-    return LoadFromDiskEx(fontNumber, fontSize, String::FromFormat("agsfnt%d.wfn", fontNumber), nullptr, nullptr);
+    return LoadFromDiskEx(font_number, font_size, String::FromFormat("agsfnt%d.wfn", font_number), nullptr, nullptr);
 }
 
 bool WFNFontRenderer::IsBitmapFont()
@@ -390,20 +390,20 @@ bool WFNFontRenderer::IsBitmapFont()
     return true;
 }
 
-int WFNFontRenderer::GetFontHeight(int fontNumber)
+int WFNFontRenderer::GetFontHeight(int font_number)
 {
-    return _fontData[fontNumber].Font->GetHeight(); // return real height
+    return _fontData[font_number].Font->GetHeight(); // return real height
 }
 
-bool WFNFontRenderer::LoadFromDiskEx(int fontNumber, int /*fontSize*/, const String &filename,
+bool WFNFontRenderer::LoadFromDiskEx(int font_number, int /*font_size*/, const String &filename,
                                      const FontRenderParams *params, FontMetrics *metrics)
 {
-    auto ffi = _amgr->OpenAsset(filename);
-    if (!ffi)
+    auto in = _amgr->OpenAsset(filename);
+    if (!in)
         return false;
 
     std::unique_ptr<WFNFont> font(new WFNFont());
-    WFNError err = font->ReadFromFile(ffi.get());
+    WFNError err = font->ReadFromFile(in.get());
     if (err == kWFNErr_HasBadCharacters)
     {
         Debug::Printf(kDbgMsg_Warn,
@@ -422,11 +422,11 @@ bool WFNFontRenderer::LoadFromDiskEx(int fontNumber, int /*fontSize*/, const Str
         return false;
     }
 
-    _fontData[fontNumber].Font = std::move(font);
-    _fontData[fontNumber].Params = params ? *params : FontRenderParams();
-    _fontData[fontNumber].CharacterSpacing = 0;
+    _fontData[font_number].Font = std::move(font);
+    _fontData[font_number].Params = params ? *params : FontRenderParams();
+    _fontData[font_number].CharacterSpacing = 0;
     if (metrics)
-        GetFontMetrics(fontNumber, metrics);
+        GetFontMetrics(font_number, metrics);
     return true;
 }
 
@@ -435,17 +435,17 @@ void WFNFontRenderer::SetBlendMode(BlendMode blend_mode)
     _blendMode = blend_mode;
 }
 
-void WFNFontRenderer::GetFontMetrics(int fontNumber, FontMetrics *metrics)
+void WFNFontRenderer::GetFontMetrics(int font_number, FontMetrics *metrics)
 {
-    const WFNFont *font = _fontData[fontNumber].Font.get();
-    const int size_mult = _fontData[fontNumber].Params.SizeMultiplier;
+    const WFNFont *font = _fontData[font_number].Font.get();
+    const int size_mult = _fontData[font_number].Params.SizeMultiplier;
     // Use this magic string to calculate a "nominal height" for WFN.
     // This is very silly, but has to be done for compatibility reasons.
     // WFN's "real height" may be bit higher because it may contain occasional larger glyphs.
     // TODO: this has to be changed in a future version (AGS 4?) because there's
     // no real guarantee that the font even has these letters in it.
     const char *height_test_string = "ZHwypgfjqhkilIK";
-    metrics->NominalHeight = GetTextHeight(height_test_string, fontNumber);
+    metrics->NominalHeight = GetTextHeight(height_test_string, font_number);
     metrics->RealHeight = font->GetHeight() * size_mult;
     metrics->LogicalHeight = metrics->NominalHeight; // just set to default here
     metrics->BBox = font->GetBBox() * size_mult;
@@ -455,17 +455,17 @@ void WFNFontRenderer::GetFontMetrics(int fontNumber, FontMetrics *metrics)
     metrics->VExtent.second = std::max(metrics->RealHeight - 1, metrics->VExtent.second);
 }
 
-void WFNFontRenderer::GetCharCodeRange(int fontNumber, std::pair<int, int> *char_codes)
+void WFNFontRenderer::GetCharCodeRange(int font_number, std::pair<int, int> *char_codes)
 {
-    if (_fontData[fontNumber].Font->GetCharCount() == 0)
+    if (_fontData[font_number].Font->GetCharCount() == 0)
         *char_codes = std::make_pair(0, 0);
     else
-        *char_codes = std::make_pair(0, static_cast<int>(_fontData[fontNumber].Font->GetCharCount() - 1));
+        *char_codes = std::make_pair(0, static_cast<int>(_fontData[font_number].Font->GetCharCount() - 1));
 }
 
-void WFNFontRenderer::GetValidCharCodes(int fontNumber, std::vector<int> &char_codes)
+void WFNFontRenderer::GetValidCharCodes(int font_number, std::vector<int> &char_codes)
 {
-    const WFNFont *font = _fontData[fontNumber].Font.get();
+    const WFNFont *font = _fontData[font_number].Font.get();
     for (size_t i = 0; i < font->GetCharCount(); ++i)
     {
         if (font->GetChar(i).IsValid())
@@ -473,21 +473,21 @@ void WFNFontRenderer::GetValidCharCodes(int fontNumber, std::vector<int> &char_c
     }
 }
 
-void WFNFontRenderer::FreeMemory(int fontNumber)
+void WFNFontRenderer::FreeMemory(int font_number)
 {
-    _fontData.erase(fontNumber);
+    _fontData.erase(font_number);
 }
 
-bool WFNFontRenderer::SupportsExtendedCharacters(int fontNumber)
+bool WFNFontRenderer::SupportsExtendedCharacters(int font_number)
 {
-    return _fontData[fontNumber].Font->GetCharCount() > 128;
+    return _fontData[font_number].Font->GetCharCount() > 128;
 }
 
-void WFNFontRenderer::SetCharacterSpacing(int fontNumber, int spacing)
+void WFNFontRenderer::SetCharacterSpacing(int font_number, int spacing)
 {
-    if (_fontData.find(fontNumber) != _fontData.end())
+    if (_fontData.find(font_number) != _fontData.end())
     {
-        _fontData[fontNumber].CharacterSpacing = spacing;
+        _fontData[font_number].CharacterSpacing = spacing;
     }
 }
 

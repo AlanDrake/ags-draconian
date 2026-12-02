@@ -136,9 +136,9 @@ HRoomFileError ReadRoomData(RoomDef *room, std::unique_ptr<Stream> &&in, RoomFil
 HRoomFileError ReadRoomData(RoomDataExt *room, std::unique_ptr<Stream> &&in, RoomFileVersion data_ver);
 // Applies necessary updates, conversions and fixups to the loaded data
 // making it compatible with current engine
-HRoomFileError UpdateRoomData(RoomDef *room, RoomFileVersion data_ver, const std::vector<SpriteInfo> *sprinfos);
+HRoomFileError UpdateRoomData(RoomDef *room, RoomFileVersion data_ver, const std::vector<SpriteInfo> *sprite_infos);
 // Loads new room data into the given RoomDef object and upgrade it to the latest version
-HRoomFileError LoadRoom(RoomDef *room, std::unique_ptr<Stream> &&in, const std::vector<SpriteInfo> *sprinfos);
+HRoomFileError LoadRoom(RoomDef *room, std::unique_ptr<Stream> &&in, const std::vector<SpriteInfo> *sprite_infos);
 // Writes all room data to the stream
 HRoomFileError WriteRoomData(const RoomDef *room, const RoomDataAux *room_aux, Stream *out, RoomFileVersion data_ver,
                              const String &compiled_with);

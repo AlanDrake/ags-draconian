@@ -139,12 +139,12 @@ Rect IntersectRects(const Rect &r1, const Rect &r2)
 Size RotateSize(Size sz, float degrees)
 {
     // 1 degree = 181 degrees in terms of x/y size, so % 180
-    double fixangle = std::fmod(std::fabs(degrees), 180.0);
+    double fixed_angle = std::fmod(std::fabs(degrees), 180.0);
     // and 0..90 is the same as 180..90
-    if (fixangle > 90)
-        fixangle = 180 - fixangle;
+    if (fixed_angle > 90)
+        fixed_angle = 180 - fixed_angle;
     // useAngle is now between 0 and 90 (otherwise the sin/cos stuff doesn't work)
-    const double rads = AGSMath::DegreesToRadians(fixangle);
+    const double rads = AGSMath::DegreesToRadians(fixed_angle);
     const double sinv = sin(rads);
     const double cosv = cos(rads);
     const int width = (int)(cosv * (double)sz.Width + sinv * (double)sz.Height);

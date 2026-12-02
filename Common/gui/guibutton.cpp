@@ -326,14 +326,14 @@ void GUIButton::SetPushedImage(int image)
     UpdateCurrentImage();
 }
 
-void GUIButton::SetImages(int normal, int over, int pushed, SpriteTransformFlags flags, int xoff, int yoff)
+void GUIButton::SetImages(int normal, int over, int pushed, SpriteTransformFlags flags, int x_offset, int y_offset)
 {
     NormalImage = normal;
     MouseOverImage = over;
     PushedImage = pushed;
     ImageFlags = flags;
-    ImageOffsetX = xoff;
-    ImageOffsetY = yoff;
+    ImageOffsetX = x_offset;
+    ImageOffsetY = y_offset;
     UpdateCurrentImage();
 }
 
@@ -355,16 +355,16 @@ void GUIButton::UpdateDerivedValues()
     GUITextFieldControl::UpdateDerivedValues();
 }
 
-void GUIButton::SetCurrentImage(int32_t new_image, SpriteTransformFlags flags, int xoff, int yoff)
+void GUIButton::SetCurrentImage(int32_t new_image, SpriteTransformFlags flags, int x_offset, int y_offset)
 {
-    if (CurrentImage == new_image && CurrentImageFlags == flags && CurrentImageOffsetX == xoff &&
-        CurrentImageOffsetY == yoff)
+    if (CurrentImage == new_image && CurrentImageFlags == flags && CurrentImageOffsetX == x_offset &&
+        CurrentImageOffsetY == y_offset)
         return;
 
     CurrentImage = new_image;
     CurrentImageFlags = flags;
-    CurrentImageOffsetX = xoff;
-    CurrentImageOffsetY = yoff;
+    CurrentImageOffsetX = x_offset;
+    CurrentImageOffsetY = y_offset;
     MarkChanged();
 }
 
@@ -431,7 +431,7 @@ void GUIButton::UpdateCurrentImage()
 {
     int new_image = CurrentImage;
     SpriteTransformFlags new_flags = ImageFlags;
-    int new_xoff = 0, new_yoff = 0;
+    int new_x_offset = 0, new_y_offset = 0;
     int new_bg_color = CurrentBackColor;
     int new_border_color = CurrentBorderColor;
     int new_text_color = CurrentTextColor;
@@ -449,8 +449,8 @@ void GUIButton::UpdateCurrentImage()
     else
     {
         new_image = NormalImage;
-        new_xoff = ImageOffsetX;
-        new_yoff = ImageOffsetY;
+        new_x_offset = ImageOffsetX;
+        new_y_offset = ImageOffsetY;
     }
 
     if (MouseOver && Pushed && is_dynamic_color)
@@ -472,7 +472,7 @@ void GUIButton::UpdateCurrentImage()
         new_text_color = TextColor;
     }
 
-    SetCurrentImage(new_image, new_flags, new_xoff, new_yoff);
+    SetCurrentImage(new_image, new_flags, new_x_offset, new_y_offset);
     SetCurrentColors(new_bg_color, new_border_color, new_text_color);
 }
 

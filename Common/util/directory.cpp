@@ -155,8 +155,8 @@ std::vector<TreeEntry> ListTreeEntries(const String &dir)
     std::vector<TreeEntry> entries;
 #if AGS_PLATFORM_OS_WINDOWS
     WIN32_FIND_DATAW fdata{};
-    HANDLE ff = FindFirstFileW(ToWidePath(String::FromFormat("%s/*", dir.GetCStr())).data(), &fdata);
-    if (ff == INVALID_HANDLE_VALUE)
+    HANDLE find_handle = FindFirstFileW(ToWidePath(String::FromFormat("%s/*", dir.GetCStr())).data(), &fdata);
+    if (find_handle == INVALID_HANDLE_VALUE)
     {
         return entries;
     }
@@ -169,8 +169,8 @@ std::vector<TreeEntry> ListTreeEntries(const String &dir)
         std::vector<char> name;
         StrUtil::ConvertWstrToUtf8(fdata.cFileName, name);
         entries.push_back({String(name.data()), KindFromAttributes(fdata.dwFileAttributes)});
-    } while (FindNextFileW(ff, &fdata));
-    FindClose(ff);
+    } while (FindNextFileW(find_handle, &fdata));
+    FindClose(find_handle);
 #else
     DIR *dir_handle = opendir(dir.GetCStr());
     if (!dir_handle)
@@ -318,20 +318,20 @@ static time_t FileTime2time_t(const FILETIME &ft)
 struct DirectoryIterator::Internal
 {
     Internal() = default;
-    Internal(Internal &&diint)
+    Internal(Internal &&internal)
     {
 #if AGS_PLATFORM_OS_WINDOWS
-        ff = diint.ff;
-        fdata = diint.fdata;
-        diint.ff = nullptr;
+        ff = internal.ff;
+        fdata = internal.fdata;
+        internal.ff = nullptr;
 #else
-        dir = diint.dir;
-        ent = diint.ent;
-        diint.dir = nullptr;
-        diint.ent = nullptr;
+        dir = internal.dir;
+        ent = internal.ent;
+        internal.dir = nullptr;
+        internal.ent = nullptr;
 #endif
 #if AGS_PLATFORM_OS_ANDROID
-        aadir = std::move(diint.aadir);
+        aadir = std::move(internal.aadir);
 #endif
     }
 
@@ -362,8 +362,8 @@ struct DirectoryIterator::Internal
 
 DirectoryIterator::DirectoryIterator() {}
 
-DirectoryIterator::DirectoryIterator(const String &path, Internal &&diint)
-    : _i(new Internal(std::move(diint))),
+DirectoryIterator::DirectoryIterator(const String &path, Internal &&internal)
+    : _i(new Internal(std::move(internal))),
       _dirPath(path)
 {
 }
@@ -389,7 +389,7 @@ DirectoryIterator &DirectoryIterator::operator=(DirectoryIterator &&di)
 
 DirectoryIterator DirectoryIterator::Open(const String &path)
 {
-    Internal diint;
+    Internal internal;
 #if (AGS_PLATFORM_OS_WINDOWS)
     if (!ags_directory_exists(path.GetCStr()))
         return {}; // return invalid object
@@ -399,9 +399,9 @@ DirectoryIterator DirectoryIterator::Open(const String &path)
     wchar_t wpattern[MAX_PATH_SZ];
     snprintf(pattern, sizeof(pattern), "%s/%s", path.GetCStr(), "*");
     StrUtil::ConvertUtf8ToWstr(pattern, wpattern, sizeof(wpattern));
-    HANDLE hFind = FindFirstFileW(wpattern, &diint.fdata);
+    HANDLE find_handle = FindFirstFileW(wpattern, &internal.fdata);
     // Keep going even if this is an invalid handle, we will fail at Next()
-    diint.ff = hFind;
+    internal.ff = find_handle;
 #elif (AGS_PLATFORM_OS_ANDROID)
     // Android can opendir, but also has a AAssetDir,
     // which reads virtual file list from APK
@@ -409,17 +409,17 @@ DirectoryIterator DirectoryIterator::Open(const String &path)
     std::unique_ptr<AndroidADir> aadir(new AndroidADir(path));
     if (!dir && !*aadir) // test for valid aadir
         return {};       // return invalid object
-    diint.dir = dir;
-    diint.aadir = std::move(aadir);
+    internal.dir = dir;
+    internal.aadir = std::move(aadir);
 #else
     // On POSIX use standard opendir/readdir
     DIR *dir = opendir(path.GetCStr());
     if (!dir)
         return {}; // return invalid object
-    diint.dir = dir;
+    internal.dir = dir;
 #endif // POSIX
 
-    DirectoryIterator di(path, std::move(diint));
+    DirectoryIterator di(path, std::move(internal));
     di.Next(); // get first valid entry
     return di; // we return a valid object even if nothing was found
 }
@@ -468,13 +468,13 @@ bool DirectoryIterator::Next()
     _current.Empty();
     _fileEntry = FileEntry(); // reset entry cache
 #if AGS_PLATFORM_OS_WINDOWS
-    const auto ff = _i->ff;
+    const auto find_handle = _i->ff;
     auto &fdata = _i->fdata;
     char filename[MAX_PATH_SZ];
     // If we already have an entry opened at this point, then check that first;
     // if it's not valid then continue searching;
-    for (!_i->processed || (fdata.cFileName[0] = 0, FindNextFileW(ff, &fdata)); fdata.cFileName[0] != 0;
-         fdata.cFileName[0] = 0, FindNextFileW(ff, &fdata))
+    for (!_i->processed || (fdata.cFileName[0] = 0, FindNextFileW(find_handle, &fdata)); fdata.cFileName[0] != 0;
+         fdata.cFileName[0] = 0, FindNextFileW(find_handle, &fdata))
     {
         _i->processed = true;
         // Always skip "." and ".."

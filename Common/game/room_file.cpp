@@ -168,8 +168,8 @@ HError ReadMainBlock(RoomDef *room, Stream *in, RoomFileVersion data_ver, const 
         ReadRoomObjectBase(obj, in);
 
     // Legacy interaction variables (were cut out)
-    size_t localvar_count = in->ReadInt32();
-    if (localvar_count > 0)
+    size_t local_var_count = in->ReadInt32();
+    if (local_var_count > 0)
         return new RoomFileError(kRoomFileErr_IncompatibleEngine, "Interaction variables are no longer supported.");
 
     room->RegionCount = in->ReadInt32();
@@ -251,8 +251,8 @@ HError ReadMainBlock(RoomDef *room, Stream *in, RoomFileVersion data_ver, const 
     room->GameID = in->ReadInt32();
 
     // Very old format legacy room animations (FullAnimation)
-    size_t fullanim_count = in->ReadInt16();
-    if (fullanim_count > 0)
+    size_t full_anim_count = in->ReadInt16();
+    if (full_anim_count > 0)
         return new RoomFileError(kRoomFileErr_IncompatibleEngine, "Room animations are no longer supported.");
 
     // NOTE: this WA value was written for the second time here, for some weird reason
@@ -738,7 +738,7 @@ HRoomFileError ReadRoomData(RoomDataExt *room, std::unique_ptr<Stream> &&in, Roo
     return ReadRoomData(room, room, std::move(in), data_ver);
 }
 
-HRoomFileError UpdateRoomData(RoomDef *room, RoomFileVersion data_ver, const std::vector<SpriteInfo> * /*sprinfos*/)
+HRoomFileError UpdateRoomData(RoomDef *room, RoomFileVersion data_ver, const std::vector<SpriteInfo> * /*sprite_infos*/)
 {
     // Enforce sequential numeric IDs
     for (int id = 0; id < room->Objects.size(); ++id)
@@ -784,7 +784,7 @@ HRoomFileError UpdateRoomData(RoomDef *room, RoomFileVersion data_ver, const std
     return HRoomFileError::None();
 }
 
-HRoomFileError LoadRoom(RoomDef *room, std::unique_ptr<Stream> &&in, const std::vector<SpriteInfo> *sprinfos)
+HRoomFileError LoadRoom(RoomDef *room, std::unique_ptr<Stream> &&in, const std::vector<SpriteInfo> *sprite_infos)
 {
     room->Free();
     room->InitDefaults();
@@ -795,7 +795,7 @@ HRoomFileError LoadRoom(RoomDef *room, std::unique_ptr<Stream> &&in, const std::
     {
         err = ReadRoomData(room, std::move(src.InputStream), src.DataVersion);
         if (err)
-            err = UpdateRoomData(room, src.DataVersion, sprinfos);
+            err = UpdateRoomData(room, src.DataVersion, sprite_infos);
     }
     return err;
 }
@@ -1119,8 +1119,8 @@ void WriteExt_400_AreaNames(const RoomDef *room, Stream *out)
 void WriteAux_ScriptBlock(const RoomDataAux *room_aux, Stream *out)
 {
     std::vector<uint8_t> data;
-    Stream mems(std::make_unique<VectorStream>(data, kStream_Write));
-    WriteStringEncrypt(&mems, room_aux->ScriptText.GetCStr(), true /* room script requires inverse operation */);
+    Stream mem_stream(std::make_unique<VectorStream>(data, kStream_Write));
+    WriteStringEncrypt(&mem_stream, room_aux->ScriptText.GetCStr(), true /* room script requires inverse operation */);
 
     WriteRoomBlock(kRoomFblk_Script, data, out);
 }

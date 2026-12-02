@@ -26,31 +26,31 @@ class WFNFontRenderer : public IAGSFontRendererInternal
 {
 public:
     // IAGSFontRenderer implementation
-    bool LoadFromDisk(int fontNumber, int fontSize) override;
-    void FreeMemory(int fontNumber) override;
-    bool SupportsExtendedCharacters(int fontNumber) override;
-    int GetTextWidth(const char *text, int fontNumber) override;
-    int GetTextHeight(const char *text, int fontNumber) override;
-    void RenderText(const char *text, int fontNumber, BITMAP *destination, int x, int y, int color) override;
-    void AdjustYCoordinateForFont(int *ycoord, int fontNumber) override;
-    void EnsureTextValidForFont(char *text, int fontNumber) override;
+    bool LoadFromDisk(int font_number, int font_size) override;
+    void FreeMemory(int font_number) override;
+    bool SupportsExtendedCharacters(int font_number) override;
+    int GetTextWidth(const char *text, int font_number) override;
+    int GetTextHeight(const char *text, int font_number) override;
+    void RenderText(const char *text, int font_number, BITMAP *destination, int x, int y, int color) override;
+    void AdjustYCoordinateForFont(int *ycoord, int font_number) override;
+    void EnsureTextValidForFont(char *text, int font_number) override;
 
     // IAGSFontRenderer2 implementation
     int GetVersion() override { return 26; /* first compatible engine API version */ }
     const char *GetRendererName() override { return "WFNFontRenderer"; }
-    const char *GetFontName(int /*fontNumber*/) override { return ""; }
-    int GetFontHeight(int fontNumber) override;
-    int GetLineSpacing(int fontNumber) override { return 0; /* no specific spacing */ }
+    const char *GetFontName(int /*font_number*/) override { return ""; }
+    int GetFontHeight(int font_number) override;
+    int GetLineSpacing(int font_number) override { return 0; /* no specific spacing */ }
 
     // IAGSFontRendererInternal implementation
     bool IsBitmapFont() override;
-    bool LoadFromDiskEx(int fontNumber, int fontSize, const String &filename, const FontRenderParams *params,
+    bool LoadFromDiskEx(int font_number, int font_size, const String &filename, const FontRenderParams *params,
                         FontMetrics *metrics) override;
-    void GetFontMetrics(int fontNumber, FontMetrics *metrics) override;
-    void AdjustFontForAntiAlias(int /*fontNumber*/, bool /*aa_mode*/) override { /* do nothing */ }
-    void GetCharCodeRange(int fontNumber, std::pair<int, int> *char_codes) override;
-    void GetValidCharCodes(int fontNumber, std::vector<int> &char_codes) override;
-    void SetCharacterSpacing(int fontNumber, int spacing) override;
+    void GetFontMetrics(int font_number, FontMetrics *metrics) override;
+    void AdjustFontForAntiAlias(int /*font_number*/, bool /*aa_mode*/) override { /* do nothing */ }
+    void GetCharCodeRange(int font_number, std::pair<int, int> *char_codes) override;
+    void GetValidCharCodes(int font_number, std::vector<int> &char_codes) override;
+    void SetCharacterSpacing(int font_number, int spacing) override;
     void SetBlendMode(AGS::Common::BlendMode blend_mode) override;
     // Enable or disable solid-color stencil rendering.
     void SetStencilMode(bool enabled) override { _stencilMode = enabled; }

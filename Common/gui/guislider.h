@@ -83,9 +83,9 @@ public:
 
     // Properties
     int GetMinValue() const { return MinValue; }
-    void SetMinValue(int minval);
+    void SetMinValue(int min_value);
     int GetMaxValue() const { return MaxValue; }
-    void SetMaxValue(int maxval);
+    void SetMaxValue(int max_value);
     int GetValue() const { return Value; }
     void SetValue(int value);
     int GetBgImage() const { return BackgroundImage; }

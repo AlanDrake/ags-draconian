@@ -51,9 +51,9 @@ static void cpackbitl(const uint8_t *line, size_t size, Stream *out)
         // IMPORTANT: the algorithm below requires signed operations
         int i = static_cast<int32_t>(cnt);
         int j = i + 1;
-        int jmax = i + 126;
-        if (static_cast<uint32_t>(jmax) >= size)
-            jmax = size - 1;
+        int j_max = i + 126;
+        if (static_cast<uint32_t>(j_max) >= size)
+            j_max = size - 1;
 
         if (static_cast<uint32_t>(i) == size - 1)
         { //......last byte alone
@@ -63,7 +63,7 @@ static void cpackbitl(const uint8_t *line, size_t size, Stream *out)
         }
         else if (line[i] == line[j])
         { //....run
-            while ((j < jmax) && (line[j] == line[j + 1]))
+            while ((j < j_max) && (line[j] == line[j + 1]))
                 j++;
 
             out->WriteInt8(i - j);
@@ -72,7 +72,7 @@ static void cpackbitl(const uint8_t *line, size_t size, Stream *out)
         }
         else
         { //.............................sequence
-            while ((j < jmax) && (line[j] != line[j + 1]))
+            while ((j < j_max) && (line[j] != line[j + 1]))
                 j++;
 
             out->WriteInt8(j - i);
@@ -91,9 +91,9 @@ static void cpackbitl16(const uint16_t *line, size_t size, Stream *out)
         // IMPORTANT: the algorithm below requires signed operations
         int i = cnt;
         int j = i + 1;
-        int jmax = i + 126;
-        if (static_cast<uint32_t>(jmax) >= size)
-            jmax = size - 1;
+        int j_max = i + 126;
+        if (static_cast<uint32_t>(j_max) >= size)
+            j_max = size - 1;
 
         if (static_cast<uint32_t>(i) == size - 1)
         { //......last byte alone
@@ -103,7 +103,7 @@ static void cpackbitl16(const uint16_t *line, size_t size, Stream *out)
         }
         else if (line[i] == line[j])
         { //....run
-            while ((j < jmax) && (line[j] == line[j + 1]))
+            while ((j < j_max) && (line[j] == line[j + 1]))
                 j++;
 
             out->WriteInt8(i - j);
@@ -112,7 +112,7 @@ static void cpackbitl16(const uint16_t *line, size_t size, Stream *out)
         }
         else
         { //.............................sequence
-            while ((j < jmax) && (line[j] != line[j + 1]))
+            while ((j < j_max) && (line[j] != line[j + 1]))
                 j++;
 
             out->WriteInt8(j - i);
@@ -131,9 +131,9 @@ static void cpackbitl32(const uint32_t *line, size_t size, Stream *out)
         // IMPORTANT: the algorithm below requires signed operations
         int i = cnt;
         int j = i + 1;
-        int jmax = i + 126;
-        if (static_cast<uint32_t>(jmax) >= size)
-            jmax = size - 1;
+        int j_max = i + 126;
+        if (static_cast<uint32_t>(j_max) >= size)
+            j_max = size - 1;
 
         if (static_cast<uint32_t>(i) == size - 1)
         { //......last byte alone
@@ -143,7 +143,7 @@ static void cpackbitl32(const uint32_t *line, size_t size, Stream *out)
         }
         else if (line[i] == line[j])
         { //....run
-            while ((j < jmax) && (line[j] == line[j + 1]))
+            while ((j < j_max) && (line[j] == line[j + 1]))
                 j++;
 
             out->WriteInt8(i - j);
@@ -152,7 +152,7 @@ static void cpackbitl32(const uint32_t *line, size_t size, Stream *out)
         }
         else
         { //.............................sequence
-            while ((j < jmax) && (line[j] != line[j + 1]))
+            while ((j < j_max) && (line[j] != line[j + 1]))
                 j++;
 
             out->WriteInt8(j - i);
@@ -168,15 +168,15 @@ static int cunpackbitl(uint8_t *line, size_t size, Stream *in)
 
     while (n < size)
     {
-        int ix = in->ReadByte(); // get index byte
+        int header_byte = in->ReadByte(); // get index byte
 
-        signed char cx = ix;
-        if (cx == -128)
-            cx = 0;
+        signed char header = header_byte;
+        if (header == -128)
+            header = 0;
 
-        if (cx < 0)
+        if (header < 0)
         { //.............run
-            int i = 1 - cx;
+            int i = 1 - header;
             char c = in->ReadInt8();
             while (i--)
             {
@@ -189,7 +189,7 @@ static int cunpackbitl(uint8_t *line, size_t size, Stream *in)
         }
         else
         { //.....................seq
-            int i = cx + 1;
+            int i = header + 1;
             while (i--)
             {
                 // test for buffer overflow
@@ -210,15 +210,15 @@ static int cunpackbitl16(uint16_t *line, size_t size, Stream *in)
 
     while (n < size)
     {
-        int ix = in->ReadByte(); // get index byte
+        int header_byte = in->ReadByte(); // get index byte
 
-        signed char cx = ix;
-        if (cx == -128)
-            cx = 0;
+        signed char header = header_byte;
+        if (header == -128)
+            header = 0;
 
-        if (cx < 0)
+        if (header < 0)
         { //.............run
-            int i = 1 - cx;
+            int i = 1 - header;
             unsigned short c = in->ReadInt16();
             while (i--)
             {
@@ -231,7 +231,7 @@ static int cunpackbitl16(uint16_t *line, size_t size, Stream *in)
         }
         else
         { //.....................seq
-            int i = cx + 1;
+            int i = header + 1;
             while (i--)
             {
                 // test for buffer overflow
@@ -252,15 +252,15 @@ static int cunpackbitl32(uint32_t *line, size_t size, Stream *in)
 
     while (n < size)
     {
-        int ix = in->ReadByte(); // get index byte
+        int header_byte = in->ReadByte(); // get index byte
 
-        signed char cx = ix;
-        if (cx == -128)
-            cx = 0;
+        signed char header = header_byte;
+        if (header == -128)
+            header = 0;
 
-        if (cx < 0)
+        if (header < 0)
         { //.............run
-            int i = 1 - cx;
+            int i = 1 - header;
             unsigned int c = in->ReadInt32();
             while (i--)
             {
@@ -273,7 +273,7 @@ static int cunpackbitl32(uint32_t *line, size_t size, Stream *in)
         }
         else
         { //.....................seq
-            int i = cx + 1;
+            int i = header + 1;
             while (i--)
             {
                 // test for buffer overflow
@@ -325,12 +325,12 @@ void save_rle_bitmap8(Stream *out, const BitmapData &bmdata, const RGB (*pal)[25
         out->WriteByteCount(0, 256 * 3);
         return;
     }
-    const RGB *ppal = *pal;
+    const RGB *pal_entries = *pal;
     for (int i = 0; i < 256; ++i)
     {
-        out->WriteInt8(ppal[i].r);
-        out->WriteInt8(ppal[i].g);
-        out->WriteInt8(ppal[i].b);
+        out->WriteInt8(pal_entries[i].r);
+        out->WriteInt8(pal_entries[i].g);
+        out->WriteInt8(pal_entries[i].b);
     }
 }
 
@@ -352,12 +352,12 @@ PixelBuffer load_rle_bitmap8(Stream *in, RGB (*pal)[256])
         in->Seek(3 * 256);
         return pxbuf;
     }
-    RGB *ppal = *pal;
+    RGB *pal_entries = *pal;
     for (int i = 0; i < 256; ++i)
     {
-        ppal[i].r = in->ReadInt8();
-        ppal[i].g = in->ReadInt8();
-        ppal[i].b = in->ReadInt8();
+        pal_entries[i].r = in->ReadInt8();
+        pal_entries[i].g = in->ReadInt8();
+        pal_entries[i].b = in->ReadInt8();
     }
     return pxbuf;
 }
@@ -407,13 +407,13 @@ PixelBuffer load_lzw(Stream *in, int dst_bpp, RGB (*pal)[256])
     const soff_t end_pos = in->GetPosition() + comp_sz;
 
     // First decompress data into the memory buffer
-    std::vector<uint8_t> inbuf(comp_sz);
-    std::vector<uint8_t> membuf(uncomp_sz);
-    in->Read(inbuf.data(), comp_sz);
-    lzwexpand(inbuf.data(), comp_sz, membuf.data(), uncomp_sz);
+    std::vector<uint8_t> in_buf(comp_sz);
+    std::vector<uint8_t> mem_buf(uncomp_sz);
+    in->Read(in_buf.data(), comp_sz);
+    lzwexpand(in_buf.data(), comp_sz, mem_buf.data(), uncomp_sz);
 
     // Open same buffer for reading and get params and pixels
-    Stream mem_in(std::make_unique<VectorStream>(membuf));
+    Stream mem_in(std::make_unique<VectorStream>(mem_buf));
     const int src_stride = mem_in.ReadInt32();
     const int height = mem_in.ReadInt32();
     if (src_stride <= 0 || height <= 0)
@@ -445,13 +445,13 @@ bool z_deflate(Stream *input, Stream *output)
         return false;
     }
 
-    uint8_t inbuf[1024];
+    uint8_t in_buf[1024];
     uint8_t outbuf[1024];
 
-    stream.avail_in = input->Read(inbuf, sizeof(inbuf));
+    stream.avail_in = input->Read(in_buf, sizeof(in_buf));
     while (stream.avail_in > 0)
     {
-        stream.next_in = (Bytef *)inbuf;
+        stream.next_in = (Bytef *)in_buf;
         int flush = input->EOS() ? Z_FINISH : Z_NO_FLUSH;
 
         do
@@ -464,7 +464,7 @@ bool z_deflate(Stream *input, Stream *output)
             output->Write(outbuf, have);
         } while (stream.avail_out == 0);
 
-        stream.avail_in = input->Read(inbuf, sizeof(inbuf));
+        stream.avail_in = input->Read(in_buf, sizeof(in_buf));
     }
 
     (void)deflateEnd(&stream);
