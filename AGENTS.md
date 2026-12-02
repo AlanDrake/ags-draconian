@@ -20,7 +20,7 @@ Entry points, in reading order:
 - **The user decides.** Do not commit, push, open PRs/issues or post comments unless asked each
   time; no `Co-Authored-By` or tool trailers in commits. Work one PLAN.md task at a time; end a
   task by updating its status and "Next up", then stop.
-- **One kind of change per commit** (`[format]`, `[rename]`, `[move]`, `[delete]`, or behaviour),
+- **One kind of change per commit** (`[format]`, `[rename]`, `[move]`, `[delete]`, or behavior),
   titles `Program: [kind] what (task id)`; mechanical commits are verified with
   `python Script/compare_objects.py` (STYLE.md "Commits").
 - **The compatibility contract C1-C6 in PLAN.md is frozen** (3.99+ game data, this fork's saves, script
@@ -45,6 +45,8 @@ Entry points, in reading order:
   copy with one case added, no second reader or writer of a format (`Script/check_helpers.py` reports them).
 - **A long function is not debt:** split for reuse, a test of its own or less shared state, never for a line
   count or into helpers called once (STYLE.md "Functions and control flow").
+- **American English** in code, comments, docs and commit messages (`color`, `behavior`, `initialize`),
+  as in the code's identifiers.
 - Private game projects used as a corpus never appear in the repo.
 - Upstream work (`U.x` tasks) is done in the worktree `../ags4-upstream` on branches off `upstream/ags4`, in
   **upstream's style and C++11**, without fork-only features (`docs/context/workflows.md` "Submit"); a tool
@@ -86,7 +88,7 @@ Entry points, in reading order:
   imports (C1, C3; `script_api_drift.txt` lists those names).
 - **Allegro is behind `Common/gfx`** (PLAN.md 5.5): only `gfx/bitmapdata.h` (`RGB`, `PALETTE`), `gfx/allegrobitmap.h`
   (`BITMAP`) and `gfx/blender.cpp` include its headers, and `gfx/allegrobitmap.cpp` its `winalleg.h` on Windows
-  (the Editor draws to GDI through `BitmapHelper::DrawToGdi` and its three neighbours); no other file gets
+  (the Editor draws to GDI through `BitmapHelper::DrawToGdi` and its three neighbors); no other file gets
   such an include. Text is read by `Utf8` (`util/utf8.h`;
   the `...Lenient` functions read as the script's strings, the parser and the text renderer always did, bad
   bytes included: C3), paths by `Path`; a blender is set through `gfx/blender.h`, the library started and the
