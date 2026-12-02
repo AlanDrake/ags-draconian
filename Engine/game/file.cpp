@@ -935,7 +935,6 @@ static int ags_pf_ferror(void *userdata)
     return ((AGS_PACKFILE_OBJ *)userdata)->stream->GetError() ? 1 : 0;
 }
 
-// Custom PACKFILE callback table
 static PACKFILE_VTABLE ags_packfile_vtable = {ags_pf_fclose, ags_pf_getc,  ags_pf_ungetc, ags_pf_fread, ags_pf_putc,
                                               ags_pf_fwrite, ags_pf_fseek, ags_pf_feof,   ags_pf_ferror};
 

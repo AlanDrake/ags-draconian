@@ -93,7 +93,8 @@ int GetHotspotPointY(int hotspot)
     if ((hotspot < 0) || (hotspot >= MAX_ROOM_HOTSPOTS))
         quit("!GetHotspotPointY: invalid hotspot");
 
-    if (room.Hotspots[hotspot].WalkTo.X < 1) // TODO: there was "x" here, why?
+    // TODO: tests X for the Y value too: a walk-to point at (0, y) reads as unset
+    if (room.Hotspots[hotspot].WalkTo.X < 1)
         return -1;
 
     return room.Hotspots[hotspot].WalkTo.Y;

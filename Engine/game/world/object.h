@@ -33,7 +33,7 @@ struct EngineServices;
 class Game;
 class Room;
 
-// Tells if the object ID is valid (in the current room)
+// Valid in the current room
 bool IsValidObject(int obj_id);
 // Asserts the object ID is valid in the current room,
 // if not then prints a warning to the log; returns assertion result
@@ -85,7 +85,6 @@ void Object_Animate(ScriptObject *obj, int loop, int delay, int repeat, int bloc
                     int volume = 100);
 // Object.StopAnimating: stops the animation, the object keeps its current frame.
 void Object_StopAnimating(ScriptObject *obj);
-// Object.StopMoving: stops the object's move.
 void Object_StopMoving(ScriptObject *obj);
 void Object_SetVisible(ScriptObject *obj, bool on);
 // Object.View is 1-based and 0 if the object has no view; Loop and Frame are 0 then too.

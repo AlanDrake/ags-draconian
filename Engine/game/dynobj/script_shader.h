@@ -31,7 +31,7 @@ public:
     const static uint32_t SecondaryTextureCount = 4u;
     static const char *TypeID;
 
-    // Gets next free index for the script shader, from the current game's registry (Game::ShaderRegistry)
+    // The next free index for a script shader, from the current game's registry (Game::ShaderRegistry)
     static uint32_t GetFreeIndex();
     // Generates a shader name from the filepath, unique among the names in the current game's registry
     // TODO: move this elsewhere?
@@ -55,8 +55,8 @@ public:
 
     uint32_t GetConstantCount() const { return _constantTable.size(); }
     const String GetConstantName(uint32_t index);
-    // Register a constant name, allocate data index;
-    // if such constant is already known, then returns existing index
+    // Registers a constant name and allocates its data index;
+    // a name that is already known returns its existing index
     uint32_t SetConstant(const String &name);
 
     const char *GetType() override;

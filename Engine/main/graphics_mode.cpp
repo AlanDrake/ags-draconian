@@ -39,7 +39,7 @@
 #include "platform/base/sys_main.h"
 #include "platform/platform.h"
 
-// Don't try to figure out the window size on the these ports because the port resizes itself.
+// Don't try to figure out the window size on these ports because the port resizes itself.
 #if AGS_PLATFORM_MOBILE
 #define USE_SIMPLE_GFX_INIT
 #endif
@@ -55,7 +55,6 @@ IGfxDriverFactory *GfxFactory = nullptr;
 // If particular mode is modified, e.g. by script command, related config should be overwritten.
 ActiveDisplaySetting SavedFullscreenSetting;
 ActiveDisplaySetting SavedWindowedSetting;
-// Current frame scaling setup
 FrameScaleDef CurFrameSetup;
 
 
@@ -101,7 +100,6 @@ bool create_gfx_driver(const String &gfx_driver_id)
     return true;
 }
 
-// Set requested graphics filter, or default filter if the requested one failed
 bool graphics_mode_set_filter_any(const GfxFilterSetup &setup)
 {
     Debug::Printf("Requested gfx filter: %s", setup.ID.GetCStr());
@@ -249,11 +247,9 @@ static int validate_display_index(int display_index)
     return display_index;
 }
 
-// Find closest possible compatible display mode and initialize it
 static bool try_init_compatible_mode(const DisplayMode &dm)
 {
     const Size &screen_size = Size(dm.Width, dm.Height);
-    // Find nearest compatible mode and init that
     Debug::Printf("Attempt to find nearest supported resolution for screen size %d x %d (%d-bit) %s, on display %d",
                   dm.Width, dm.Height, dm.ColorDepth, dm.IsWindowed() ? "windowed" : "fullscreen", dm.DisplayIndex);
     const Size device_size = get_max_display_size(dm.DisplayIndex, dm.IsWindowed());
@@ -264,17 +260,14 @@ static bool try_init_compatible_mode(const DisplayMode &dm)
     std::unique_ptr<IGfxModeList> modes(
         EngineServices::Current().GfxDriver->GetSupportedModeList(dm.DisplayIndex, dm.ColorDepth));
 
-    // Windowed mode
     if (dm.IsWindowed())
     {
         // If windowed mode, make the resolution stay in the generally supported limits
         dm_compat.Width = std::min(dm_compat.Width, device_size.Width);
         dm_compat.Height = std::min(dm_compat.Height, device_size.Height);
     }
-    // Fullscreen mode
     else
     {
-        // Try to find any compatible mode from the list of available ones
         bool mode_found = false;
         if (modes.get())
             mode_found =
@@ -302,23 +295,19 @@ static bool try_init_compatible_mode(const DisplayMode &dm)
     return result;
 }
 
-// Try to find and initialize compatible display mode as close to given setup as possible
 static bool try_init_mode_using_setup(const GraphicResolution &game_res, const WindowSetup &ws, const int col_depth,
                                       const FrameScaleDef frame, const GfxFilterSetup &filter,
                                       const DisplayParamsEx &params)
 {
-    // We determine the requested size of the screen using setup options
     const Size screen_size = precalc_screen_size(game_res, params.DisplayIndex, ws, frame);
     DisplayMode dm(GraphicResolution(screen_size.Width, screen_size.Height, col_depth), ws.Mode, params.DisplayIndex,
                    params.RefreshRate, params.VSync);
     if (!try_init_compatible_mode(dm))
         return false;
 
-    // Set up native size and render frame
     if (!graphics_mode_set_native_res(game_res) || !graphics_mode_set_render_frame(frame))
         return false;
 
-    // Set up graphics filter
     if (!graphics_mode_set_filter_any(filter))
         return false;
     return true;
@@ -357,7 +346,8 @@ void log_out_driver_modes(const int display_index, const int color_depth)
 }
 
 // Create requested graphics driver and try to find and initialize compatible display mode as close to user setup as possible;
-// if the given setup fails, gets default setup for the opposite type of mode (fullscreen/windowed) and tries that instead.
+// if the given setup fails, tries the setup for the opposite type of mode (fullscreen/windowed),
+// unless the editor debugger is attached.
 static bool create_gfx_driver_and_init_mode_any(const String &gfx_driver_id, const GraphicResolution &game_res,
                                                 const DisplayModeSetup &setup, const ColorDepthOption &color_depth)
 {
@@ -369,7 +359,6 @@ static bool create_gfx_driver_and_init_mode_any(const String &gfx_driver_id, con
 
     const int use_col_depth =
         color_depth.Forced ? color_depth.Bits : services.GfxDriver->GetDisplayDepthForNativeDepth(color_depth.Bits);
-    // Log out supported driver modes
     log_out_driver_modes(setup.DisplayIndex, use_col_depth);
 
     bool windowed = setup.Windowed;
@@ -497,7 +486,6 @@ bool graphics_mode_init_any(const GraphicResolution &game_res, const DisplayMode
         Debug::Printf(kDbgMsg_Error, "Requested graphics driver '%s' not found, will try existing drivers instead",
                       setup.DriverID.GetCStr());
 
-    // Fixup display setup if necessary
     DisplayModeSetup use_setup = setup;
     use_setup.DisplayIndex = use_display_index;
 
@@ -516,7 +504,7 @@ bool graphics_mode_init_any(const GraphicResolution &game_res, const DisplayMode
             break;
         graphics_mode_shutdown();
     }
-    // If all possibilities failed, display error message and quit
+    // If all possibilities failed, display an error message
     if (!result)
     {
         display_gfx_mode_error(game_res, ws, color_depth.Bits, use_setup.Filter);
@@ -544,7 +532,6 @@ bool graphics_mode_set_dm_any(const Size &game_size, const WindowSetup &ws, cons
 {
     const int use_display_index = validate_display_index(params.DisplayIndex);
 
-    // We determine the requested size of the screen using setup options
     const Size screen_size = precalc_screen_size(game_size, use_display_index, ws, frame);
     DisplayMode dm(GraphicResolution(screen_size.Width, screen_size.Height, color_depth.Bits), ws.Mode,
                    use_display_index, params.RefreshRate, params.VSync);
@@ -609,7 +596,6 @@ bool graphics_mode_update_render_frame()
     Rect dst_rect = services.GfxDriver->GetRenderDestination();
     Debug::Printf("Render frame set, render dest (%d, %d, %d, %d : %d x %d)", dst_rect.Left, dst_rect.Top,
                   dst_rect.Right, dst_rect.Bottom, dst_rect.GetWidth(), dst_rect.GetHeight());
-    // init game scaling transformation
     services.GameScaling.Init(native_size, services.GfxDriver->GetRenderDestination());
     return true;
 }
@@ -669,7 +655,7 @@ void graphics_mode_on_window_changed(const Size &sz)
 {
     EngineServices &services = EngineServices::Current();
     if (!services.GfxDriver)
-        return; // nothing to update
+        return;
     release_drawobj_rendertargets();
     services.GfxDriver->UpdateDeviceScreen(sz);
     graphics_mode_update_render_frame();

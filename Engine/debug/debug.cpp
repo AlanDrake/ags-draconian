@@ -96,10 +96,7 @@ public:
     DebuggerLogOutputTarget(IAGSEditorDebugger *ide_debugger) : _ideDebugger(ide_debugger) {};
     ~DebuggerLogOutputTarget() override {};
 
-    void OnRegister() override
-    {
-        // do nothing
-    }
+    void OnRegister() override {}
 
     void PrintMessage(const DebugMessage &msg) override
     {
@@ -142,7 +139,6 @@ void SDL_Log_Output(void * /*userdata*/, int category, SDL_LogPriority priority,
 // Log configuration
 // ----------------------------------------------------------------------------
 
-// Create a new log output by ID
 static std::unique_ptr<IOutputHandler> create_log_output(const String &name, const String &dir = "",
                                                          const String &filename = "",
                                                          LogFile::OpenMode open_mode = LogFile::kLogFile_Overwrite)
@@ -348,7 +344,6 @@ void apply_debug_config(const ConfigTree &cfg, bool finalize)
 
 void shutdown_debug()
 {
-    // Shutdown output subsystem
     DbgMgr.UnregisterAll();
 }
 
@@ -542,7 +537,7 @@ DebuggerResponse check_for_messages_from_debugger()
         }
         else if (strncmp(msg_ptr, "GETVAR", 6) == 0)
         {
-            // Format:  GETMEM $requestID$variableChain$
+            // Format:  GETVAR $requestID$variableChain$
             const char *req_id_str = strstr(msg_ptr + 6, "$");
             if (!req_id_str)
             {
@@ -636,7 +631,7 @@ void break_into_debugger()
 
 int scrDebugWait = 0;
 
-// allow LShift to single-step,  RShift to pause flow
+// Called for each script line: runs plugin debug hooks, or breaks on a requested step or at a breakpoint
 void scriptDebugHook(ScriptExecutor *exec, int linenum)
 {
     EngineServices &services = EngineServices::Current();
@@ -678,8 +673,7 @@ void check_debug_keys()
 {
     if (Game::Current().Play.DebugMode)
     {
-        // do the run-time script debugging
-
+        // ScrollLock requests a step: break on the next script step
         const Uint8 *keyboard_state = SDL_GetKeyboardState(nullptr);
         if ((!keyboard_state[SDL_SCANCODE_SCROLLLOCK]) && (scrlockWasDown))
             scrlockWasDown = 0;

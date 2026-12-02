@@ -76,7 +76,6 @@ void GUIControl_SetY(GUIControl *control, int y);
 // GUIControl.ZOrder: the control's place in the drawing order of its GUI; setting it reorders the GUI's controls.
 int GUIControl_GetZOrder(GUIControl *control);
 void GUIControl_SetZOrder(GUIControl *control, int zorder);
-// GUIControl.SetPosition: sets X and Y.
 void GUIControl_SetPosition(GUIControl *control, int x, int y);
 // GUIControl.Width and Height, SetSize: the control's size; SetSize is a script error that ends the game if either
 // side is less than 2, the setters of one side do not check.

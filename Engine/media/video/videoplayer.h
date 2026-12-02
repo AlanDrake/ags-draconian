@@ -102,7 +102,6 @@ public:
     void SetTargetFrame(const Size &target_sz);
     // Begins or resumes playback
     void Play();
-    // Pauses playback
     void Pause();
     // Stops the playback, releasing any resources
     void Stop();
@@ -118,24 +117,18 @@ public:
     const Size &GetFrameSize() const { return _frameSize; }
     int GetTargetDepth() const { return _targetDepth; }
     const Size &GetTargetSize() const { return _targetSize; }
-    // Get suggested video framerate (frames per second)
+    // The suggested framerate, in frames per second
     float GetFramerate() const { return _frameRate; }
-    // Tells if video playback is looping
     bool IsLooping() const { return (_flags & kVideo_Loop) != 0; }
-    // Get current playback state
     PlaybackState GetPlayState() const { return _playState; }
-    // Gets duration, in ms
     float GetDurationMs() const { return _durationMs; }
-    // Gets playback position, in ms
     float GetPositionMs() const { return _posMs; }
-    // Gets current video frame index
     uint32_t GetFrameIndex() const { return _frameIndex; }
 
     void SetSpeed(float speed);
     void SetVolume(float volume);
     void SetLooping(bool loop) { _flags = (_flags & ~kVideo_Loop) | (kVideo_Loop * loop); }
 
-    // Retrieve the currently prepared video frame
     std::unique_ptr<Common::Bitmap> GetReadyFrame();
     // Retrieve a dummy clear frame, may be used as a temp placeholder
     std::unique_ptr<Common::Bitmap> GetEmptyFrame();
@@ -158,7 +151,6 @@ protected:
     };
     // Closes the video, implementation-specific
     virtual void CloseImpl() {};
-    // Rewind to the start
     virtual bool RewindImpl() { return false; }
     // Retrieves next video frame, implementation-specific
     virtual bool NextVideoFrame(Common::Bitmap *dst, float &ts) { return false; };
@@ -212,15 +204,12 @@ private:
 
     // Rewind the stream to start and reset playback pos
     bool Rewind();
-    // Resume after pause
     void ResumeImpl();
     // Read and queue video frames
     void BufferVideo();
     // Read and queue audio frames
     void BufferAudio();
-    // Update statistic records
     void UpdateStats();
-    // Update playback timing
     void UpdatePlayTime();
     // Tries to synchronize video and audio outputs
     void SyncVideoAudio();
@@ -237,7 +226,6 @@ private:
     bool ProcessAudio();
     // Updates the video playback, prepares next video & audio frames for the render
     bool PollImpl();
-    // Prints accumulated statistics into the log
     void PrintStats(bool close);
 
     // Parameters
@@ -271,13 +259,11 @@ private:
     // also may be adjusted when the playback speed changes or for synchronization
     // purposes.
     Clock::time_point _startTs;
-    Clock::time_point _pollTs;      // timestamp of the last Poll in autoplay mode
-    bool _resetStartTime = false;   // an instruction to reset start ts on the next poll
-    Clock::time_point _pauseTs;     // time when the playback was paused
-    uint32_t _inputFrameCount = 0u; // how many frames received on input
-    float _inputAudioDurMs = 0.f;   // how much audio received on input
-    //float _nextVideoTs = 0.f; // expected next video timestamp for output
-    //float _nextAudioTs = 0.f; // expected next audio timestamp for output
+    Clock::time_point _pollTs;         // timestamp of the last Poll in autoplay mode
+    bool _resetStartTime = false;      // an instruction to reset start ts on the next poll
+    Clock::time_point _pauseTs;        // time when the playback was paused
+    uint32_t _inputFrameCount = 0u;    // how many frames received on input
+    float _inputAudioDurMs = 0.f;      // how much audio received on input
     Clock::duration _playbackDuration; // playback time passed since start timestamp
     float _playbackDurationMs = 0.f;
     // Audio

@@ -209,8 +209,7 @@ struct EventState
     bool InEntersScreen = false;
     // used to report a mistake in "enter room" event
     bool DoneAsError = false;
-    // while running "before fade-out" script event, stores a next room number
-    // CHECKME: InLeavesScreen seems to be not used for anything?
+    // while running "before fade-out" script event, stores a next room number (NewRoom changes it), -1 otherwise
     int InLeavesScreen = -1;
 };
 
@@ -391,8 +390,7 @@ public:
     // Pause nesting level, above 0 while the game is paused.
     int Paused = 0;
     // Data format version of the loaded game; kGameVersion_Undefined until load_game_file has read the whole
-    // game data (gamedataver is set earlier, by the preload of the game's description)
-    // TODO: get rid of this member, use gamedataver
+    // game data
     GameDataVersion LoadedDataVersion = kGameVersion_Undefined;
 
     // The script objects of the game entities are registered in the managed pool by address once per game: they

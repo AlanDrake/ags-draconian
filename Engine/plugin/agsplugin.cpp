@@ -532,7 +532,6 @@ int IAGSEngine::GetBitmapTransparentColor(BITMAP *bmp)
 {
     return bitmap_mask_color(bmp);
 }
-// get the character scaling level at a particular point
 int IAGSEngine::GetAreaScaling(int32 x, int32 y)
 {
     return GetScalingAt(x, y);
@@ -667,7 +666,6 @@ int IAGSEngine::IsSpriteAlphaBlended(int32 slot)
     return 0;
 }
 
-// disable AGS's sound engine
 void IAGSEngine::DisableSound()
 {
     shutdown_sound();

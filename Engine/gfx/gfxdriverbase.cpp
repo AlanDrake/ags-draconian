@@ -497,7 +497,7 @@ void get_pixel_if_not_transparent(const T *pixel, T *red, T *green, T *blue, T *
 
 
 // Template helper function which converts bitmap to a video memory buffer,
-// applies transparency and optionally copyies the source alpha channel (if available).
+// applies transparency and optionally copies the source alpha channel (if available).
 template <typename T, bool HasAlpha>
 void VideoMemoryGraphicsDriver::BitmapToVideoMemImpl(const Bitmap *bitmap, const TextureTile *tile, uint8_t *dst_ptr,
                                                      const int dst_pitch)

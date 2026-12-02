@@ -33,20 +33,16 @@ class Game;
 class AudioChans
 {
 public:
-    // Gets a clip from the channel
     static SoundClip *GetChannel(int index);
     // Gets a clip from the channel but only if it's in playback state
     static SoundClip *GetChannelIfPlaying(int index);
-    // Assign new clip to the channel
     static SoundClip *SetChannel(int index, std::unique_ptr<SoundClip> &&playback);
     // Move clip from one channel to another, clearing the first channel
     static SoundClip *MoveChannel(int to, int from);
-    // Deletes any clip and frees the channel
     static void DeleteClipOnChannel(int index);
 
     // Tells if channel has got a clip; does not care about its state
     static inline bool ChannelHasClip(int index) { return GetChannel(index) != nullptr; }
-    // Tells if channel has got a clip and clip is in playback state
     static inline bool ChannelIsPlaying(int index) { return GetChannelIfPlaying(index) != nullptr; }
 
 private:
@@ -95,7 +91,6 @@ void stop_and_destroy_channel(int channel_id);
 
 int get_volume_adjusted_for_distance(Game &game, int volume, int snd_x, int snd_y, int snd_max_dist);
 void update_directional_sound_vol();
-// Tells if the audio type is allowed to play with regards to current sound config
 bool is_audiotype_allowed_to_play(AudioFileType type);
 void stop_all_sound_and_music();
 void shutdown_sound();

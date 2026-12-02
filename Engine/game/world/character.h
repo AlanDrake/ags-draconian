@@ -114,12 +114,10 @@ class Character : public CharacterDef, public CharacterState
 {
 public:
     Character() = default;
-    // Starts a character from its definition
     explicit Character(const CharacterDef &def) : CharacterDef(def) {}
 
     int get_baseline() const; // return baseline, or Y if not set
 
-    // Gets current character's movelist id
     inline int get_movelist_id() const { return MoveListID; }
     inline bool is_idling() const { return (IdleTimeLeft < 0); }
 
@@ -127,25 +125,19 @@ public:
     bool IsTurning() const { return (RuntimeFlags & kCharf_Turning) != 0; }
     bool IsTurningClockwise() const { return IsTurning() && (RuntimeFlags & kCharf_TurningCCW) == 0; }
     bool IsTurningCounterClockwise() const { return IsTurning() && (RuntimeFlags & kCharf_TurningCCW) != 0; }
-    // Starts (on) or stops turning; turning with no steps (turn_steps <= 0) is stopped
+    // Turning with no steps (turn_steps <= 0) is stopped
     void SetTurning(bool on, bool ccw, int turn_steps);
     // Counts one turning step; stops turning when none are left
     void DecrementTurning();
-    // Stops turning at once
     void StopTurning() { SetTurning(false, false, 0); }
 
-    // Tells whether the character has a view animation set up
     bool IsAnimating() const { return Anim.IsValid(); }
-    // Tells whether the animation repeats
     bool IsAnimatingRepeatedly() const { return Anim.IsRepeating(); }
-    // Gets the animation delay
     int GetAnimDelay() const { return Anim.Delay; }
     // NOTE: has to return non-const for CycleViewAnim :/
     // this may be solved by having a base class that handles animation, e.g. ViewBasedObject
     ViewAnimateParams &GetAnimParams() { return Anim; }
-    // Sets up a view animation
     void SetAnimating(AnimFlowStyle flow, AnimFlowDirection dir, int delay, int anim_volume = 100);
-    // Clears the view animation
     void ResetAnimating();
 
     // Get current effective graphic anchor, which may be either a freely assigned anchor
@@ -156,7 +148,6 @@ public:
     Point GetEffectiveGraphicOffset() const { return EffectiveOffset; }
     // Get visual Y position, which is calculated as Y - Z (Z scaled by OffsetScale)
     int GetEffectiveY() const;
-    // Calculate wanted frame sound volume based on multiple factors
     int GetFrameSoundVolume() const;
     // Set locked view with anchor and offset; also sets the character's view, loop and frame
     void SetLockedView(int new_view, int new_loop, int new_frame, const Pointf &anchor = Pointf(),
@@ -195,7 +186,6 @@ public:
 // reach through the binding registered in RegisterCharacterAPI (character_api.cpp). A comment
 // tells where the script name differs, or the function is not a script function at all.
 
-// Tells if the character ID is valid
 bool IsValidCharacter(int char_id);
 // Asserts the character ID is valid,
 // if not then prints a warning to the log; returns assertion result
@@ -329,7 +319,6 @@ class Bitmap;
 }
 } // namespace AGS
 
-// Configures and starts character animation.
 void animate_character(Character *ch, int loop, int sppd, int rept, int direction = 0, int sframe = 0,
                        int volume = 100);
 // Clears the character's animation state, which stops the animation started by animate_character
@@ -353,7 +342,6 @@ void start_character_turning(Character *ch, int use_loop, bool use_diagloops);
 // Sets the loop of a walking character according to the direction of its current move, either right away or,
 // when the game turns characters while they walk, by turning it step by step. Does nothing if the move has no speed.
 void fix_player_sprite(Character *ch, const MoveList &cmls);
-// Check whether two characters have walked into each other
 int has_hit_another_character(Game &game, int source_char);
 // Does the next move from the character's movelist.
 // Returns 1 if the character is now waiting for another one to move, otherwise 0.
@@ -395,7 +383,6 @@ AGS::Common::Bitmap *GetCharacterSourceImage(Game &game, EngineServices &service
 // Deduces the character's scale, accounting for both manual scaling and the room region effects;
 // calculates the resulting sprite size. Does nothing for a disabled character or one in another room.
 void update_character_scale(Game &game, Room &room, int char_id);
-// Get character ID at the given room coordinates
 int GetCharIDAtRoom(int x, int y, int hit_options);
 // Returns the character's blocking rectangle in room coordinates (BlockingRectAt): centred on X, the blocking width
 // (by default the character's width less 4) and height, with the blocking offsets applied.

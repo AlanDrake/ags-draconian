@@ -24,16 +24,13 @@ using AGS::Common::GUISlider;
 // Sets the upper limit of the slider's range; lowers the minimum too if it
 // would exceed the new maximum, and clamps the current value into the range.
 void Slider_SetMax(GUISlider *slider, int max_value);
-// Returns the upper limit of the slider's range.
 int Slider_GetMax(GUISlider *slider);
 // Sets the lower limit of the slider's range; raises the maximum too if it
 // would fall below the new minimum, and clamps the current value into the range.
 void Slider_SetMin(GUISlider *slider, int min_value);
-// Returns the lower limit of the slider's range.
 int Slider_GetMin(GUISlider *slider);
 // Sets the slider's value, clamped into its range.
 void Slider_SetValue(GUISlider *slider, int value);
-// Returns the slider's current value.
 int Slider_GetValue(GUISlider *slider);
 // Returns the sprite number of the slider's background, or 0 if it has none.
 int Slider_GetBackgroundGraphic(GUISlider *slider);

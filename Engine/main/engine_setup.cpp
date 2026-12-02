@@ -63,13 +63,11 @@ void engine_adjust_for_rotation_settings()
     }
 }
 
-// Setup gfx driver callbacks and options
 void engine_post_gfxmode_driver_setup()
 {
     EngineServices::Current().GfxDriver->SetCallbackOnSpriteEvt(GfxDriverSpriteEvtCallback);
 }
 
-// Reset gfx driver callbacks
 void engine_pre_gfxmode_driver_cleanup()
 {
     EngineServices &services = EngineServices::Current();
@@ -79,7 +77,6 @@ void engine_pre_gfxmode_driver_cleanup()
     release_drawobj_rendertargets();
 }
 
-// Setup color conversion parameters
 void engine_setup_color_conversions(int /* display_color_depth */)
 {
     BitmapHelper::SetArgbPixelFormats();
@@ -90,17 +87,15 @@ void engine_setup_color_conversions(int /* display_color_depth */)
 // they depend primarily on gfx driver capabilities and new color depth
 void engine_post_gfxmode_draw_setup(const DisplayMode &dm)
 {
-    engine_setup_color_conversions(dm.ColorDepth); // CLNUP proabably remove
+    engine_setup_color_conversions(dm.ColorDepth); // TODO: the color depth is unused: drop the parameter
     init_draw_method();
 }
 
-// Cleanup auxiliary drawing objects
 void engine_pre_gfxmode_draw_cleanup()
 {
     dispose_draw_method();
 }
 
-// Setup mouse control mode and graphic area
 void engine_post_gfxmode_mouse_setup(const Size &init_desktop)
 {
     EngineServices &services = EngineServices::Current();
@@ -137,7 +132,6 @@ void engine_post_gfxmode_mouse_setup(const Size &init_desktop)
         Mouse::TryLockToWindow();
 }
 
-// Reset mouse controls before changing gfx mode
 void engine_pre_gfxmode_mouse_cleanup()
 {
     // Always disable mouse control and unlock mouse when releasing down gfx mode
@@ -145,7 +139,6 @@ void engine_pre_gfxmode_mouse_cleanup()
     Mouse::UnlockFromWindow();
 }
 
-// Fill in Game::ScSystem with display mode parameters
 void engine_setup_scsystem_screen(const DisplayMode &dm)
 {
     Game &game = Game::Current();
@@ -191,7 +184,6 @@ void engine_pre_gfxsystem_shutdown()
 void on_coordinates_scaling_changed()
 {
     Game &game = Game::Current();
-    // Reset mouse graphic area and bounds
     Mouse::UpdateGraphicArea();
     // If mouse bounds do not have valid values yet, then limit cursor to viewport
     if (game.Play.MouseBounds.IsEmpty())

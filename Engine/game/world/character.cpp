@@ -2483,7 +2483,6 @@ void fix_player_sprite(Character *ch, const MoveList &cmls)
     start_character_turning(ch, use_loop, should_use_diagloops(ch, false /* allow 1 frame in loops */));
 }
 
-// Check whether two characters have walked into each other
 int has_hit_another_character(Game &game, int source_char)
 {
     const GameDef &game_def = game.Def();

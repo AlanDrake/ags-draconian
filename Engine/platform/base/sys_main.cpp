@@ -27,7 +27,7 @@
 using namespace AGS::Common;
 using namespace AGS::Engine;
 
-// TODO: prehaps refactor the whole sys_main into the singleton class at some point
+// TODO: perhaps refactor the whole sys_main into the singleton class at some point
 struct SysMainInfo
 {
     // Indicates which subsystems did we initialize
@@ -211,7 +211,7 @@ bool sys_audio_init(const String &driver_name)
     bool res = false;
     // If user config contained a driver request, then apply one for a try;
     // then try to initialize audio driver, with either requested driver name,
-    // or a driver name set by an enviroment variable, or default driver.
+    // or a driver name set by an environment variable, or default driver.
     if (!driver_name.IsEmpty())
     {
         Debug::Printf("Requested audio driver: %s", driver_name.GetCStr());
@@ -297,8 +297,7 @@ SDL_Window *sys_window_create(const char *window_title, int display_index, int w
     window = SDL_CreateWindow(window_title, SDL_WINDOWPOS_CENTERED_DISPLAY(display_index),
                               SDL_WINDOWPOS_CENTERED_DISPLAY(display_index), w, h, flags);
 #if (AGS_SUPPORT_MULTIDISPLAY)
-    // CHECKME: this is done because SDL2 has some bug(s) during
-    // centering. See: https://github.com/libsdl-org/SDL/issues/6875
+    // SDL2 has bugs when centering a window, see: https://github.com/libsdl-org/SDL/issues/6875
     // TODO: SDL2 docs mentioned that on some systems the window border size
     // may be known only after the window is displayed, which means that
     // this may have to be called with a short delay (but how to know when?)
@@ -440,12 +439,9 @@ void sys_window_center(int display_index)
 #if (AGS_SUPPORT_MULTIDISPLAY)
     if (display_index < 0)
         display_index = SDL_GetWindowDisplayIndex(window);
-    // CHECKME:
-    // There seem to be a bug in SDL2 where it either does not assume
-    // the working area & taskbars when centering the window, or ignores
-    // the size of the window borders.
-    // Until that is fixed, try centering it ourselves
-    // See: https://github.com/libsdl-org/SDL/issues/6875
+    // SDL2 either does not assume the working area & taskbars when centering
+    // the window, or ignores the size of the window borders;
+    // so center it ourselves, see: https://github.com/libsdl-org/SDL/issues/6875
     SDL_Rect bounds;
     if (SDL_GetDisplayUsableBounds(display_index, &bounds) != 0)
         return;
@@ -453,7 +449,7 @@ void sys_window_center(int display_index)
     int border_left = 0, border_top = 0, border_right = 0, border_bottom = 0;
     SDL_GetWindowSize(window, &w, &h);
     SDL_GetWindowBordersSize(window, &border_top, &border_left, &border_bottom, &border_right);
-    // CHECKME: SDL_SetWindowPosition aligns the client rect to this pos???
+    // TODO: confirm that SDL_SetWindowPosition places the client rect (not the frame) at this position
     int x = bounds.x + border_left + (bounds.w - (w + border_left + border_right)) / 2;
     int y = bounds.y + border_top + (bounds.h - (h + border_top + border_bottom)) / 2;
     SDL_SetWindowPosition(window, x, y);

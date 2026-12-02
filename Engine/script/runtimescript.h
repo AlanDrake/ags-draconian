@@ -286,7 +286,6 @@ public:
     RuntimeScript() = default;
     ~RuntimeScript();
 
-    // Create new RuntimeScript instance from the given loaded script data
     static std::unique_ptr<RuntimeScript> Create(const ccScript *script);
     // Gets RuntimeScript by its linking ID
     // FIXME: move this to another class that contains all linked scripts
@@ -313,28 +312,21 @@ public:
         }
     };
 
-    // Get this script's name
     const String &GetScriptName() const;
     // Returns the index that this script is assigned on linking stage
     int32_t GetLinkIndex() const { return _linkIndex; }
-    // Get a readonly access to the script's bytecode
     const std::vector<intptr_t> &GetCode() const { return _code; }
-    // Get a readonly access to the bytecode fixups
     const std::vector<uint8_t> &GetCodeFixups() const { return _codeFixups; }
-    // Get a readonly access to the global script data
     const std::vector<uint8_t> &GetGlobalData() const { return _globaldata; }
-    // Get a readonly access to the script's literal strings
     const std::vector<char> &GetStrings() const { return _strings; }
-    // Get a readonly access to the script's export names
     const std::vector<String> &GetExports() const { return _exports; }
-    // Get a readonly access to the resolved exports
     const std::vector<ResolvedExport> &GetResolvedExports() const { return _resolvedExports; }
     // Get script section's name at a given bytecode offset
     const String &GetSectionName(int32_t offset) const;
     // Get either script section's name at a given bytecode offset,
     // or script name, if the former is not specified
     const String &GetSectionOrScriptName(int32_t offset) const;
-    // Get an optional table of contents for this script
+    // The table of contents, null if the script has none
     const ScriptTOC *GetTOC() const { return _toc.get(); }
     const RTTI *GetRTTI() const { return _rtti.get(); }
 
@@ -352,9 +344,7 @@ public:
     // the one this instance was created from (its data has the same size). The global variables keep their addresses.
     void ResetGlobalData(const ccScript &script);
 
-    // Adds this script's exports to the symbol table
     void RegisterExports(SystemImports &simp);
-    // Removes this script's exports from the symbol table
     void UnRegisterExports(SystemImports &simp);
     // Links this script to others, resolving import/exports
     bool ResolveImports(const SystemImports &simp);
@@ -406,13 +396,11 @@ private:
     static const int32_t MaxLinkedScripts = 1024;
     static RuntimeScript *_linkedScripts[MaxLinkedScripts];
 
-    // This script's name
     String _scriptname;
     int32_t _linkIndex = -1;
-    // Script's global data (for global variables)
     std::vector<uint8_t> _globaldata;
     // Executed byte-code. Unlike ccScript's code array which is int32_t, the one
-    // in RuntimeScript must be intptr_t to accomodate real pointers placed after
+    // in RuntimeScript must be intptr_t to accommodate real pointers placed after
     // performing fixups. Some of its instructions are decoded ones (DecodedScriptCommand).
     std::vector<intptr_t> _code;
     std::vector<int32_t> _fixups;      // code array index to fixup (in ints)
@@ -429,15 +417,11 @@ private:
     // The compiled arguments of the instructions that DecodeStackOffsets decoded, by their position
     std::unordered_map<int32_t, int32_t> _compiledStackOffsets;
 #endif
-    // Resolved global variables
     std::unordered_map<int32_t, ScriptVariable> _globalvars;
-    // Literal string data
     std::vector<char> _strings;
-    // This script's import names
     std::vector<String> _imports;
     // Array of real import indexes used in script
     std::vector<uint32_t> _resolvedImports;
-    // This script's export names
     std::vector<String> _exports;
     // Export addresses: high byte is type; low 24-bits are offset in bytecode
     std::vector<int32_t> _exportAddr;

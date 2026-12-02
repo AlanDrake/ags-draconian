@@ -93,8 +93,8 @@ void quit_shutdown_audio()
 
 // Parses the quit message; returns:
 // * QuitReason - which is a code of the reason we're quitting (game error, etc);
-// * errmsg  - a simple error message.
-// * fullmsg - a combined message to post into the engine output (stdout, log),
+// * error_message - a simple error message.
+// * full_message - a combined message to post into the engine output (stdout, log),
 //             may include custom user text, explanation of error, callstack, etc.
 QuitReason quit_check_for_error_state(const char *message, const String &error_text, const String &game_version,
                                       String &error_message, String &full_message)
@@ -247,7 +247,7 @@ void quit(const char *quit_message)
         services.Platform->DisplayAlert("%s", full_message.GetCStr());
     }
 
-    // release backed library
+    // release the backend library
     // WARNING: no Allegro objects should remain in memory after this,
     // if their destruction is called later, program will crash!
     shutdown_font_renderer();

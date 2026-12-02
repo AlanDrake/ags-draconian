@@ -1158,8 +1158,6 @@ static HSaveError EnterRestoredGame(const PreservedParams &pp, RestoredData &r_d
     return HSaveError::None();
 }
 
-// Fixes up a requested component selection, in case we must override or
-// substitute something internally.
 static SaveCmpSelection FixupCmpSelection(SaveCmpSelection select_cmp)
 {
     // If kSaveCmp_DynamicSprites is not set, then set kSaveCmp_ObjectSprites,

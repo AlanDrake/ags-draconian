@@ -36,7 +36,6 @@ int DynamicSprite_GetGraphic(ScriptDynamicSprite *dynsprite);
 int DynamicSprite_GetWidth(ScriptDynamicSprite *dynsprite);
 int DynamicSprite_GetHeight(ScriptDynamicSprite *dynsprite);
 int DynamicSprite_GetColorDepth(ScriptDynamicSprite *dynsprite);
-// Stretches the sprite to the new size.
 void DynamicSprite_Resize(ScriptDynamicSprite *dynsprite, int width, int height);
 // "direction" is a script FlipDirection value.
 void DynamicSprite_Flip(ScriptDynamicSprite *dynsprite, int direction);

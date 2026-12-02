@@ -59,15 +59,11 @@ struct EngineServices;
 class Game;
 class Room;
 
-// Initializes drawing methods and optimisation
 void init_draw_method();
-// Initializes global game drawing resources
 void init_game_drawdata();
 // Initializes drawing resources upon entering new room
 void init_room_drawdata();
-// Disposes resources related to the current drawing methods
 void dispose_draw_method();
-// Disposes global game drawing resources
 void dispose_game_drawdata();
 // Disposes any temporary resources on leaving current room
 void dispose_room_drawdata();
@@ -81,9 +77,7 @@ void clear_drawobj_cache(bool keep_sprite_callbacks);
 void release_drawobj_rendertargets();
 // Updates drawing settings depending on main viewport's size and position on screen
 void on_mainviewport_changed();
-// Notifies that a new room viewport was created
 void on_roomviewport_created(int index);
-// Notifies that a new room viewport was deleted
 void on_roomviewport_deleted(int index);
 // Updates drawing settings if room viewport's position or size has changed
 void on_roomviewport_changed(Viewport *view);
@@ -104,9 +98,7 @@ void reset_drawobj_for_overlay(int objnum);
 
 // Add a callback to be run when a dynamic sprite is changed
 uint32_t add_sprite_changed_callback(int sprnum, AGS::Common::ISpriteUser *user);
-// Remove a previously registered sprite changed callback
 void remove_sprite_changed_callback(int sprnum, AGS::Common::ISpriteUser *user);
-// Replace one sprite callback with another for the given ISpriteUser object
 void replace_sprite_changed_callback(int old_sprnum, int new_sprnum, AGS::Common::ISpriteUser *user);
 // Marks all game objects which reference this sprite for redraw; does nothing for a game aside
 // (Game::IsCurrentAside), whose sprites are drawn nowhere
@@ -116,13 +108,10 @@ void notify_sprite_changed(int sprnum, bool deleted);
 // size of locked items (included into cur_size),
 // size of external items (excluded from cur_size)
 void texturecache_get_state(size_t &max_size, size_t &cur_size, size_t &locked_size, size_t &ext_size);
-// Returns current cache size
 size_t texturecache_get_size();
-// Completely resets texture cache
 void texturecache_clear();
 // Update shared and cached texture from the sprite's pixels
 void update_shared_texture(uint32_t sprite_id);
-// Remove a texture from cache
 void clear_shared_texture(uint32_t sprite_id);
 // Prepares a texture for the given sprite and stores in the cache
 std::shared_ptr<AGS::Engine::Texture> texturecache_precache(uint32_t sprite_id);
@@ -130,7 +119,6 @@ std::shared_ptr<AGS::Engine::Texture> texturecache_precache(uint32_t sprite_id);
 // Adds a custom shader to the collection at the desired index;
 // if there's any shader on that index then it will get disposed of
 void add_custom_shader(AGS::Engine::IGraphicShader *shader, uint32_t at_index);
-// Gets a custom shader by its index
 AGS::Engine::IGraphicShader *get_custom_shader(uint32_t sh_index);
 // Deletes a custom shader; this also deletes their instances. Does nothing for a game aside (Game::IsCurrentAside): the
 // driver's shaders are the running game's
@@ -138,7 +126,6 @@ void delete_custom_shader(uint32_t shader_id);
 // Adds a custom shader instance to the collection at the desired index;
 // if there's any shader instance on that index then it will get disposed of
 void add_shader_instance(AGS::Engine::IShaderInstance *shader_instance, uint32_t at_index);
-// Gets a shader instance by its index
 AGS::Engine::IShaderInstance *get_shader_instance(uint32_t shinst_index);
 // Deletes a custom shader instance; does nothing for a game aside (Game::IsCurrentAside), as delete_custom_shader
 void delete_shader_instance(uint32_t shader_inst_id);
@@ -153,9 +140,7 @@ AGS::Common::Bitmap *initialize_sprite(AGS::Common::sprkey_t index, AGS::Common:
 // Run after a sprite was loaded and adjusted for the game
 void post_init_sprite(AGS::Common::sprkey_t index);
 
-// marks whole screen as needing a redraw
 void invalidate_screen();
-// marks certain rectangle on screen as needing a redraw
 // in_room flag tells how to interpret the coordinates: as in-room coords or screen viewport coordinates.
 void invalidate_rect(int x1, int y1, int x2, int y2, bool in_room);
 
@@ -184,7 +169,6 @@ AGS::Engine::IDriverDependantBitmap *recycle_render_target(EngineServices &servi
                                                            AGS::Engine::IDriverDependantBitmap *ddb, int width,
                                                            int height, int col_depth, bool opaque = false);
 
-// Draw everything
 void render_graphics(AGS::Engine::IDriverDependantBitmap *extra_bitmap = nullptr, int extra_x = 0, int extra_y = 0);
 // Construct game scene, scheduling drawing list for the renderer
 void construct_game_scene(bool full_redraw = false);
@@ -227,7 +211,6 @@ void draw_gui_sprite_flipped(AGS::Common::Bitmap *ds, int x, int y, AGS::Common:
                              AGS::Common::BlendMode blend_mode = AGS::Common::kBlend_Normal, int alpha = 0xFF,
                              AGS::Common::GraphicFlip flip = AGS::Common::kFlip_None);
 
-// Render game on screen
 void render_to_screen();
 // Gfx driver callback: lets the plugins initialize their graphics hooks for the driver
 void GfxDriverOnInitCallback(void *data);
@@ -247,12 +230,9 @@ bool GfxDriverSpriteEvtCallback(int evt, intptr_t data);
 bool construct_object_gfx(Game &game, Room &room, EngineServices &services, int obj_id, bool force_software);
 // Same as above for a character: creates the actsps image of character char_id
 bool construct_char_gfx(Game &game, Room &room, EngineServices &services, int char_id, bool force_software);
-// Returns a cached character image prepared for the render
 AGS::Common::Bitmap *get_cached_character_image(int char_id);
-// Returns a cached object image prepared for the render
 AGS::Common::Bitmap *get_cached_object_image(int obj_id);
-// Adds a walk-behind sprite to the list for the given slot
-// (reuses existing texture if possible)
+// Reuses existing texture if possible
 void add_walkbehind_image(size_t index, AGS::Common::Bitmap *bmp, int x, int y);
 // Clears black game borders in legacy letterbox mode (CLNUP?)
 void clear_letterbox_borders();
@@ -260,7 +240,6 @@ void clear_letterbox_borders();
 // Draws the outlined text and marks its rectangle as needing a redraw
 void draw_and_invalidate_text(AGS::Common::Bitmap *ds, int x1, int y1, int font, color_t text_color, const char *text);
 
-// Applies the game palette to the screen
 void setpal();
 
 // Creates bitmap of a format compatible with the gfxdriver;

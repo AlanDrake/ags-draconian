@@ -35,7 +35,6 @@ namespace Engine
 {
 
 
-// Error codes for initializing the game
 enum GameInitErrorType
 {
     kGameInitErr_NoError,
@@ -47,7 +46,6 @@ enum GameInitErrorType
     kGameInitErr_ScriptInitFailed
 };
 
-// Returns the message for a game init error code
 Common::String GetGameInitErrorText(GameInitErrorType err);
 
 typedef Common::TypedCodeError<GameInitErrorType, GetGameInitErrorText> GameInitError;
@@ -127,12 +125,11 @@ void SetStartingRoomValues(Room &room);
 // graphics driver, which hold the running game's by the same numbers. The video thread is stopped after it if the
 // running game has no video. The game can be destroyed after it while another is the current one.
 void EndGame(Game &game);
-// Applies accessibility options, some of them may override game settings
+// Some of them may override game settings
 void ApplyAccessibilityOptions(GameState &play, const EngineConfig &setup);
 // Applies configurable behavior options for this game, which are the runtime behavior switches (the engine's
 // defaults, plus the overrides from the config); the caller gives the GUIs the text direction switch (GUI::Options)
 void ApplyBehaviorOptions(GameState &play, const EngineConfig &setup);
-// Prints behavior options to the log
 void PrintBehaviorOptions(const GameState &play);
 
 // Registers any persistent script objects that are missing from the managed pool,

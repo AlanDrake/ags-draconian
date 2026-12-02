@@ -136,7 +136,6 @@ void RegisterAudioObjects(Game &game)
     }
 }
 
-// Registers the characters
 static void RegisterCharacters(Game &game)
 {
     const GameDef &game_def = game.Def();

@@ -104,7 +104,6 @@ std::unique_ptr<RTTIHelper> RuntimeScript::_rttiHelper;
         return nullptr;
     }
 
-    // Join RTTI
     if (!RuntimeScript::_jointRtti)
         RuntimeScript::_jointRtti.reset(new JointRTTI());
     if (!RuntimeScript::_rttiHelper)
@@ -295,19 +294,13 @@ void RuntimeScript::UnRegisterExports(SystemImports &simp)
 
 bool RuntimeScript::ResolveImports(const SystemImports &simp)
 {
-    // Script keeps the information of what imports are used as an array of names.
-    // When an import is referenced in the code, it's addressed by its index in this
-    // array. Different scripts have differing arrays of imports; indexes
-    // into 'imports[]' are NOT unique and relative to the respective script only.
-    // To allow real-time import use, the sequence of imports in 'imports[]'
-    // and 'resolved_imports[]' should not be modified.
+    // The code addresses an import by its index in _imports, which is relative to this script only (scripts have
+    // different arrays). The sequence of _imports and _resolvedImports must not change, as the code holds the indexes.
 
     const size_t import_count = _imports.size();
     if (import_count == 0)
     {
-        // [PGB] AFAICS there's nothing wrong with not having any imports, and
-        // it doesn't lead to trouble. However, if it turns out that we do need
-        // to return 'false' here, we should also report why with a 'Debug::Printf()' call.
+        // A script without imports is fine
         return true;
     }
 
@@ -448,7 +441,7 @@ bool RuntimeScript::CreateGlobalVars()
             const int32_t data_addr = BBOp::Int32FromLE(*(int32_t *)&globaldata[glvar.ScAddress]);
             if (glvar.ScAddress - data_addr != 200 /* size of old AGS string */)
             {
-                // CHECKME: probably replace with mere warning in the log?
+                // TODO: a warning in the log may be enough here
                 cc_error("unexpected old-style string's alignment");
                 return false;
             }

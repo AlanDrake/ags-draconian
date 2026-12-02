@@ -308,29 +308,12 @@ void SDLRendererGraphicsDriver::UnInit()
 
 bool SDLRendererGraphicsDriver::SupportsGammaControl()
 {
-    //return _hasGamma;
     return true;
 }
 
 void SDLRendererGraphicsDriver::SetGamma(int new_gamma)
 {
-    /*
-  if (!_hasGamma) { return; }
-
-  Uint16 gamma_red[256];
-  Uint16 gamma_green[256];
-  Uint16 gamma_blue[256];
-
-  for (int i = 0; i < 256; i++) {
-    gamma_red[i] = std::min(((int)_defaultGammaRed[i] * new_gamma) / 100, 0xffff);
-    gamma_green[i] = std::min(((int)_defaultGammaGreen[i] * new_gamma) / 100, 0xffff);
-    gamma_blue[i] = std::min(((int)_defaultGammaBlue[i] * new_gamma) / 100, 0xffff);
-  }
-
-  _gamma = new_gamma;
-
-  SDL_SetWindowGammaRamp(sys_get_window(), gamma_red, gamma_green, gamma_blue);
-  */
+    // No gamma ramp is set: the gamma is applied by a blend in RenderToBackBuffer
     _gamma = new_gamma;
 }
 
@@ -485,8 +468,7 @@ void SDLRendererGraphicsDriver::AddRenderEvent(int evt, int param)
 
 void SDLRendererGraphicsDriver::SetScreenFade(int /*red*/, int /*green*/, int /*blue*/)
 {
-    // TODO: was not necessary atm
-    // TODO: checkme later
+    // Nothing to do: draw.cpp adds the global fade fx for hardware-accelerated renderers
 }
 
 void SDLRendererGraphicsDriver::SetScreenTint(int red, int green, int blue)

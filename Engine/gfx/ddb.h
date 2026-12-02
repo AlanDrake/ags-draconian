@@ -57,11 +57,9 @@ protected:
 };
 
 
-// TextureFlags mark special texture behavior
 enum TextureFlags
 {
     kTxFlags_None = 0,
-    // Texture is used as a render target
     kTxFlags_RenderTarget = 0x0001,
     // Texture should be treated as "opaque", which affects how the input bitmap
     // is converted to texture pixels.

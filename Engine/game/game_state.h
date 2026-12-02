@@ -30,7 +30,6 @@
 #include "util/string_types.h"
 #include "util/timer.h"
 
-// Forward declaration
 namespace AGS
 {
 namespace Common
@@ -79,7 +78,6 @@ public:
     // Counts all the running timers down by one tick; a timer stops at 1 and stays there until it is checked
     void Update();
 
-    // Stops all the timers
     void Clear() { _timers.clear(); }
     // Puts a timer back from a save: the same as Start, but a timer that Start would refuse is skipped
     // without an assertion (a save may hold any value)
@@ -105,7 +103,7 @@ struct GameState
     int UsedMode = 0;                   // set by ProcessClick to last cursor mode used; script: game.used_mode
     int UserInterfaceDisabledCount = 0; // >0 while in cutscene/etc; script: game.disabled_user_interface
     int GlobalScriptTimer = -1;         // obsolete; counts down each update while above 0; script: game.gscript_timer
-    int DebugMode = 0;                  // whether we're in debug mode
+    int DebugMode = 0;
     int MessageTimeLeft = -1;           // time left for auto-remove messages; script: game.messagetime
     int UsedInventory = 0;              // inventory item last used; script: game.usedinv
     int TextReadingSpeed = 15;          // how quickly text is removed; script: game.text_speed
@@ -185,13 +183,13 @@ struct GameState
     int SpeechDisplayPostTimeMs = 0;     // keep speech text/portrait on screen after text/voice has finished playing;
                                          // no speech animation is supposed to be played at this time
     int DialogOptionsHighlightColor = 0; // The color used for highlighted (hovered over) text in dialog options
-    int PlayerRegionID = 0;              // player's current region
+    int PlayerRegionID = 0;
     int CheckInteractionOnly = 0;
     int BgAnimWait = 0;
     short WaitCounter = 0;     // script: Game.BlockingWaitCounter
     char WaitSkippedBy = 0;    // tells how last blocking wait was skipped
     int WaitSkippedByData = 0; // extended data telling how last blocking wait was skipped
-    Rect MouseBounds;          // mouse cursor bounds
+    Rect MouseBounds;
     int FadeEffect = 0;
     int AudioMasterVolume = 100; // in 0-100
     short ScreenFlip = 0;
@@ -253,7 +251,6 @@ struct GameState
     int DialogOptionsGuiX = -1;
     // GUI position for dialog options, -1 to use default pos
     int DialogOptionsGuiY = -1;
-    // Horizontal alignment of dialog options texts
     HorAlignment DialogOptionsTextAlignment = kHAlignLeft;
     // Font of dialog options texts, if FONT_UNDEFINED then use "normal font"
     int DialogOptionsFont = FONT_UNDEFINED;
@@ -262,7 +259,6 @@ struct GameState
 
     // Dynamic speech state
     //
-    // Tells whether there is a voice-over played during current speech
     bool HasSpeechVoice = false;
     // Tells whether the voice was played in blocking mode;
     // atm blocking speech handles itself, and we only need to finalize
@@ -340,7 +336,6 @@ struct GameState
     // switched it off
     bool ShouldRepeatMultiLoop() const { return NoMultiLoopRepeat == 0; }
 
-    // Tells if the mouse cursor should be drawn on screen
     bool ShouldDrawMouseCursor() const { return IsMouseInputEnabled && IsMouseCursorShown; }
 
     //
@@ -352,7 +347,6 @@ struct GameState
     bool IsIgnoringInput() const;
     // Sets ignore input state, for the given time; if there's one already, chooses max timeout
     void SetIgnoreInput(int timeout_ms);
-    // Clears ignore input state
     void ClearIgnoreInput();
 
     //
@@ -362,7 +356,6 @@ struct GameState
     bool IsInWait() const;
     // Set how the last blocking wait was skipped; ends the wait (resets the wait counter)
     void SetWaitSkipResult(int skipped_by, int data = 0);
-    // Ends the wait as skipped by the given key press
     void SetWaitKeySkip(const KeyInput &key_input)
     {
         SetWaitSkipResult(SKIP_KEYPRESS, AGSKeyToScriptKey(key_input.Key) | key_input.Mod);
@@ -381,7 +374,6 @@ struct GameState
     //
     // Voice speech management
     //
-    // Tells if there's a blocking voice speech playing right now
     bool IsBlockingVoiceSpeech() const;
     // Tells whether we have to finalize voice speech when stopping or reusing the channel
     bool IsNonBlockingVoiceSpeech() const;

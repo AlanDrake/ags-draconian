@@ -270,7 +270,6 @@ static bool ResolveMemory(const MemoryReference &mem_ref, const size_t parse_at,
 static void WriteMemReadInstruction(String &mem_inst, const RTTI::Type &type, uint32_t f_flags, uint32_t f_elem_count,
                                     bool direct_obj, uint32_t f_offset)
 {
-    // Using hardcoded type names here, is there another way?...
     // TODO: perhaps generate a table of basic types, avoid testing name every time
     char type_char;
     uint32_t type_size;
@@ -528,7 +527,7 @@ static HError ParseScriptVariable(const String &field_ref, const ScriptExecutor 
 }
 
 // Parses a field name of a given type, writes memory read instruction into "mem_ref",
-// assigns the found field's type into provided "field_type".
+// assigns the found field's type into "next_field_info".
 // Returns success if field was found, failure otherwise.
 static HError ParseTypeField(const String &field_ref, const RTTI &rtti, const FieldInfo &field_info,
                              MemoryReference &mem_ref, FieldInfo &next_field_info)
@@ -658,7 +657,7 @@ static HError VariableRefToMemoryRef(const String &var_ref, const ScriptExecutor
             if (!last_field_info.Type)
                 return new Error("Parse error"); // access member without type
 
-            // Try getting a member of the last found type; save field's type into "next_type"
+            // Try getting a member of the last found type; save field's type into "next_field_info"
             HError err = ParseTypeField(item, rtti, last_field_info, mem_ref, next_field_info);
             if (!err)
                 return err;

@@ -35,12 +35,12 @@ enum MoveResult
 // increments the progress by 1.0.
 // If reached the stage's end, then does not make a step forward, but may still
 // increment progress by the amount that was "unused" by the previous stage.
-// If reached end of path, then *resets* mslot
+// If reached end of path, then *resets* movelist_id
 // NOTE: in smooth move mode, when the next path's segment is reached,
 // will carry over remaining progress onto the next segment. Otherwise won't.
 // do_step tells whether advance along the path, otherwise only updates the
 // position to sync with the current progress.
-// TODO: do not reset mslot in this function, reset externally instead.
+// TODO: do not reset movelist_id in this function, reset externally instead.
 // The move list is the game's (Game::MoveLists).
 MoveResult do_movelist_move(Game &game, short &movelist_id, int &pos_x, int &pos_y, bool do_step);
 // Update various things on the game frame:
@@ -49,6 +49,6 @@ void update_game_objects();
 
 // Tells if a voice lipsyncing is currently active (enabled and speech playing)
 bool has_voice_lipsync();
-// Updates speech animation frame in accordance to a voice-based lipsync,
-// returns if there was any active voice-based lipsync running, or not
+// Returns the speech animation frame that the voice-based lipsync gives at the current voice position,
+// or the given frame if no voice-based lipsync is running
 int update_voice_lipsync(int frame);

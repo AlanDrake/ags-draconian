@@ -49,7 +49,7 @@ enum ScriptExecState
     kScExecState_Alive = 0x08,   // updated periodically to confirm that script exec isn't stuck
 };
 
-// ScriptPosition defines position in the executed script
+// A position in the executed script
 struct ScriptExecPosition
 {
     const RuntimeScript *Script = nullptr;
@@ -114,9 +114,7 @@ public:
 private:
     void Alloc();
 
-    // An arbitrary name for this script thread
     String _name;
-    // Saved registers
     RuntimeScriptValue _registers[CC_NUM_REGISTERS];
     // Data stack, contains function args, local variables, temporary values
     std::vector<RuntimeScriptValue> _stack;
@@ -126,7 +124,6 @@ private:
     std::deque<ScriptExecPosition> _callstack; // deque for easier iterating over
     // Latest recorded script position, used when thread gets suspended
     ScriptExecPosition _pos;
-    // Tells if this thread is currently in use
     bool _inUse = false;
     // Stack state
     size_t _stackBeginOff = 0u;
@@ -160,17 +157,13 @@ public:
     bool IsRunning() const { return (_flags & kScExecState_Running) != 0; }
     // Tells if the executor is busy running bytecode, and cannot start a nested run right now
     bool IsBusy() const { return (_flags & kScExecState_Busy) != 0; }
-    // Get the currently used script thread
     ScriptThread *GetRunningThread() const { return _thread; }
-    // Get the currently executed script
     const RuntimeScript *GetRunningScript() const { return _current; }
     // Get current program pointer (position in bytecode)
     int GetPC() const { return _pc; }
-    // Get the script's execution position
     void GetScriptPosition(ScriptPosition &script_pos) const;
     // Gets the top entry of this instance's stack
     const RuntimeScriptValue *GetCurrentStack() const { return _registers[SREG_SP].RValue; }
-    // Get latest return value
     int GetReturnValue() const { return _returnValue; }
     // FIXME: this is a hack, required for dialog script; redo this later!
     void SetReturnValue(int val) { _returnValue = val; }
@@ -199,9 +192,7 @@ private:
     void PopThread();
     // Assigns thread state to the ScriptExecutor
     void SelectThread(ScriptThread *thread);
-    // Saves ScriptExecutor's state to the active thread
     void SaveThreadState();
-    // Reset current thread's state
     void ResetThreadState();
 
     // Sets current script and fast-access pointers
@@ -241,11 +232,8 @@ private:
     void PopFromFuncCallStack(FunctionCallStack &func_callstack, int32_t num_entries);
 
 #if (DEBUG_CC_EXEC)
-    // Opens log for dumping execution steps
     void OpenExecLog();
-    // Closes execution log
     void CloseExecLog();
-    // Writes a arbitrary line of text into the log
     void WriteString(const String &text) const;
     // Formats instruction into string output
     void DumpInstruction(const ScriptOperation &op) const;

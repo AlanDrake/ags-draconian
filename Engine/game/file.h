@@ -77,7 +77,6 @@ int File_Seek(sc_File *file, int offset, int origin);
 int File_GetEOF(sc_File *file);
 // 1 after a stream error.
 int File_GetError(sc_File *file);
-// The current position in the file.
 int File_GetPosition(sc_File *file);
 // Fills a list of filenames found using given pattern; sorts the resulting list.
 // The filenames *do not* contain any parent paths, strictly names of files.

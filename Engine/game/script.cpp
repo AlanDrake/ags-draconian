@@ -59,7 +59,6 @@ std::unique_ptr<ScriptThread> scriptThreadMain;
 std::unique_ptr<ScriptThread> scriptThreadNonBlocking;
 std::stack<std::unique_ptr<ScriptThread>> scriptThreadCallbacks;
 
-// Run a script function on a non-blocking script thread
 static bool DoRunScriptFuncCantBlock(const RuntimeScript *script, NonBlockingScriptFunction *func_to_run,
                                      bool has_func);
 
@@ -95,7 +94,6 @@ void run_function_on_non_blocking_thread(NonBlockingScriptFunction *func_to_run)
         DoRunScriptFuncCantBlock(Room::Current().Script.get(), func_to_run, func_to_run->RoomHasFunction);
 }
 
-// Reports a warning in case a requested event handler function was not run
 // TODO: find a way to pass event's name too, but they are not clearly defined as strings inside the engine atm...
 static void WarnEventFunctionNotFound(const ScriptFunctionRef &fn_ref, bool in_room)
 {

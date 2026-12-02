@@ -133,28 +133,20 @@ void on_background_frame_change();
 // Clear the current room pointer if room status is no longer valid
 void croom_ptr_clear();
 
-// Retrieves a DrawingSurface object, connected to the given room background.
 ScriptDrawingSurface *get_room_bg_surface(uint32_t bg_index);
-// Retrieves a DrawingSurface object, connected to the given room mask.
 ScriptDrawingSurface *get_room_mask_surface(RoomAreaMask mask);
-// Attaches drawing surface handle to the room background.
-// This method is used when unserializing drawing surfaces from the game save.
+// Used when unserializing drawing surfaces from the game save.
 void attach_room_bg_surface(uint32_t bg_index, int surface_handle);
-// Attaches drawing surface handle to the room mask.
-// This method is used when unserializing drawing surfaces from the game save.
+// Used when unserializing drawing surfaces from the game save.
 void attach_room_mask_surface(RoomAreaMask mask, int surface_handle);
 // Detaches all drawing surfaces related to the room background and masks.
 // This invalidates DrawingSurface script object(s), and erases a bg-surface reference.
 void detach_room_bg_surfaces();
-// Notifies room that its background's drawing surface was released
 void on_room_bg_surface_release(uint32_t bg_index, bool modified);
-// Notifies room that its mask's drawing surface was released
 void on_room_mask_surface_release(RoomAreaMask mask, bool modified);
 // Creates the room pathfinder object, if it does not exist yet
 void init_room_pathfinder();
-// Destroys the room pathfinder object
 void dispose_room_pathfinder();
-// Gets current room's pathfinder object
 AGS::Engine::MaskRouteFinder *get_room_pathfinder();
 
 // Following functions convert coordinates between room resolution and region mask.
@@ -163,10 +155,7 @@ AGS::Engine::MaskRouteFinder *get_room_pathfinder();
 // In legacy upscale mode (and generally pre-3.* high-res games) things are more
 // complicated, as first we need to make an additional conversion between data coords
 // and upscale game coordinates.
-//
-// coordinate conversion (room) ---> (room mask)
 int room_to_mask_coord(Room &room, int coord);
-// coordinate conversion (room mask) ---> (room)
 int mask_to_room_coord(Room &room, int coord);
 
 class ScriptPathfinder;

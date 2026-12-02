@@ -151,7 +151,6 @@ void RoomObject::UpdateCyclingView(Game &game, int ref_id)
 
 void RoomObject::OnStopMoving()
 {
-    // Release movelist
     if (IsMoving())
     {
         remove_movelist(MoveListID);
@@ -165,7 +164,6 @@ void RoomObject::OnStopMoving()
     }
 }
 
-// Calculate wanted frame sound volume based on multiple factors
 int RoomObject::GetFrameSoundVolume() const
 {
     // NOTE: room objects don't have "scale volume" flag at the moment

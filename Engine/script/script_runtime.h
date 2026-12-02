@@ -58,7 +58,7 @@ struct ScFnRegister
     }
 };
 
-// Following two functions register engine API symbols for script and plugins.
+// These functions register engine API symbols for script and plugins.
 // Calls from script is handled by specific "translator" functions, which
 // unpack script interpreter's values into the real arguments and call the
 // actual engine's function. For plugins we have to provide actual engine
@@ -75,7 +75,6 @@ bool ccAddExternalScriptObjectHandle(const String &name, void *ptr);
 bool ccAddExternalScriptSymbol(const String &name, const RuntimeScriptValue &prval, AGS::Engine::RuntimeScript *script);
 // Remove the script access to a variable or function in your program
 void ccRemoveExternalSymbol(const String &name);
-// Remove all external symbols, allowing you to start from scratch
 void ccRemoveAllSymbols();
 
 // Registers an array of static functions

@@ -17,9 +17,7 @@
 #include "util/geometry.h"
 #include "util/ini_util.h"
 
-// Returns the engine's descriptive name
 const char *get_engine_name();
-// Returns the engine's full version string
 const char *get_engine_version();
 // Returns the full version string with the build info (if any), the pointer size and the byte order
 AGS::Common::String get_engine_version_and_build();
@@ -43,7 +41,7 @@ bool engine_try_set_gfxmode_any(const DisplayModeSetup &setup);
 bool engine_try_switch_windowed_gfxmode();
 // Update graphic renderer and render frame when window size changes
 void engine_on_window_changed(const Size &size);
-// Shutdown graphics mode (used before shutting down the application)
+// Used before shutting down the application
 void engine_shutdown_gfxmode();
 
 // (Re-)Assign all known asset search paths to the AssetManager

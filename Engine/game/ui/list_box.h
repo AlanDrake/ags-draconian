@@ -26,7 +26,6 @@ using AGS::Common::GUIListBox;
 int ListBox_AddItem(GUIListBox *listbox, const char *text);
 // Inserts an item at the index (0 to the item count); returns 1 on success, 0 if the index is out of range.
 int ListBox_InsertItemAt(GUIListBox *listbox, int index, const char *text);
-// Removes all items.
 void ListBox_Clear(GUIListBox *listbox);
 // Replaces the items with the names of the files matching the mask, sorted by name.
 void ListBox_FillDirList(GUIListBox *listbox, const char *file_mask);
@@ -49,9 +48,7 @@ const char *ListBox_GetItems(GUIListBox *listbox, int index);
 void ListBox_SetItemText(GUIListBox *listbox, int index, const char *new_text);
 // Removes the item; quits on an invalid index.
 void ListBox_RemoveItem(GUIListBox *listbox, int index);
-// Returns the number of items.
 int ListBox_GetItemCount(GUIListBox *listbox);
-// Returns the font number of the items.
 int ListBox_GetFont(GUIListBox *listbox);
 // Sets the font number of the items (validated).
 void ListBox_SetFont(GUIListBox *listbox, int new_font);
@@ -59,11 +56,9 @@ void ListBox_SetFont(GUIListBox *listbox, int new_font);
 int ListBox_GetSelectedIndex(GUIListBox *listbox);
 // Selects the item (-1 for none; an invalid index also selects none), scrolling it into view.
 void ListBox_SetSelectedIndex(GUIListBox *listbox, int new_index);
-// Returns the index of the first item shown.
 int ListBox_GetTopItem(GUIListBox *listbox);
 // Scrolls so that the item is the first shown; an index out of range is clamped to 0 to the item count, with a warning.
 void ListBox_SetTopItem(GUIListBox *listbox, int item);
-// Returns the number of rows that fit in the list box.
 int ListBox_GetRowCount(GUIListBox *listbox);
 // Scrolls down by one item, unless the last item is already shown.
 void ListBox_ScrollDown(GUIListBox *listbox);

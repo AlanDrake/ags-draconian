@@ -36,8 +36,6 @@ using AGS::Common::ScriptEventsBase;
 #define REP_EXEC_ALWAYS_NAME      "repeatedly_execute_always"
 #define REP_EXEC_NAME             "repeatedly_execute"
 
-// ObjectEvent - a struct holds data of the object's interaction event,
-// such as object's reference and accompanying parameters
 struct ObjectEvent
 {
     // Script type (i.e. game or room);
@@ -46,29 +44,23 @@ struct ObjectEvent
     // Interacted object type, defined as a LOCTYPE_*;
     // this is used for running "unhandled event"
     int ObjectTypeID = LOCTYPE_NOTHING;
-    // Interacted object's ID
     int ObjectID = 0;
-    // Event parameters
     size_t ParamCount = 0u;
     RuntimeScriptValue Params[MAX_SCRIPT_EVT_PARAMS];
 
     ObjectEvent() = default;
-    // An event without additional parameters
     ObjectEvent(ScriptType sc_type) : ScType(sc_type) {}
-    // An interaction event without additional parameters
     ObjectEvent(ScriptType sc_type, int object_type_id, int obj_id)
         : ScType(sc_type),
           ObjectTypeID(object_type_id),
           ObjectID(obj_id)
     {
     }
-    // An event with a dynamic object reference
     ObjectEvent(ScriptType sc_type, const RuntimeScriptValue &dyn_obj) : ScType(sc_type)
     {
         ParamCount = 1u;
         Params[0] = dyn_obj;
     }
-    // An interaction event with a dynamic object reference
     ObjectEvent(ScriptType sc_type, int object_type_id, int obj_id, const RuntimeScriptValue &dyn_obj)
         : ScType(sc_type),
           ObjectTypeID(object_type_id),
@@ -77,7 +69,6 @@ struct ObjectEvent
         ParamCount = 1u;
         Params[0] = dyn_obj;
     }
-    // An event with a dynamic object reference and interaction mode
     ObjectEvent(ScriptType sc_type, int object_type_id, int obj_id, const RuntimeScriptValue &dyn_obj, int mode)
         : ScType(sc_type),
           ObjectTypeID(object_type_id),
@@ -148,7 +139,6 @@ enum RunScFuncResult
 // Returns the room script for the room type; otherwise the module with the given name, or the global
 // script if the name is empty or its own. Returns null if there is no such module (or no room script).
 AGS::Engine::RuntimeScript *GetScriptInstance(ScriptType sc_type, const String &script_module = {});
-// Tests if a function exists in the given script module
 bool DoesScriptFunctionExist(const AGS::Engine::RuntimeScript *script, const String &fn_name);
 // Tests if a function exists in any of the regular script modules or the global script, *except* room script
 bool DoesScriptFunctionExistInModules(const String &fn_name);
@@ -198,11 +188,9 @@ HError CreateRuntimeScripts(const ccScript *global_script, const std::vector<ccS
 // Link all script modules into a single program,
 // registers script exports in a global symbol table
 HError LinkGlobalScripts();
-// Cancel any running scripts
 void AbortAllScripts();
 // Unlinks scripts, unregister script exports
 void UnlinkAllScripts();
-// Delete only the current room script instance
 void FreeRoomScript();
 // Deletes all the global scripts and modules;
 // this frees all of the bytecode and runtime script memory.
@@ -224,9 +212,8 @@ bool get_script_position(AGS::Engine::ScriptPosition &script_pos);
 // Formats the call stack of the running script, at most 'max_lines' lines; empty if there is no executor
 String cc_get_callstack(int max_lines = INT_MAX);
 
-// Tells if there's a script running right now
 bool is_inside_script();
-// Gets current ExecutingScript object (null if no script function is running)
+// Null if no script function is running
 ExecutingScript *get_executingscript();
 
 // The game's scripts and the script callbacks that run on the non-blocking thread (Game::Scripts)

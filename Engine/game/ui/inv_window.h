@@ -37,15 +37,10 @@ int InvWindow_GetItemWidth(GUIInvWindow *guii);
 void InvWindow_SetItemHeight(GUIInvWindow *guii, int new_height);
 // Returns the height of one item cell in pixels.
 int InvWindow_GetItemHeight(GUIInvWindow *guii);
-// Sets the index of the first inventory item shown.
 void InvWindow_SetTopItem(GUIInvWindow *guii, int topitem);
-// Returns the index of the first inventory item shown.
 int InvWindow_GetTopItem(GUIInvWindow *guii);
-// Returns the number of item columns.
 int InvWindow_GetItemsPerRow(GUIInvWindow *guii);
-// Returns the number of items in the shown character's inventory.
 int InvWindow_GetItemCount(GUIInvWindow *guii);
-// Returns the number of item rows.
 int InvWindow_GetRowCount(GUIInvWindow *guii);
 // Scrolls down by one row, if there are items beyond the last visible row.
 void InvWindow_ScrollDown(GUIInvWindow *guii);

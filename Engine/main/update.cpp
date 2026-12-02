@@ -53,8 +53,6 @@ using namespace AGS::Common;
 using namespace AGS::Engine;
 
 
-// Receives and modifies movelist_id and entity coordinates
-// Returns whether to there's a need to update the sprite due to a change in direction
 MoveResult do_movelist_move(Game &game, short &movelist_id, int &pos_x, int &pos_y, bool do_step)
 {
     assert(movelist_id > MoveState::kNoMoveList);
@@ -97,14 +95,12 @@ void update_cycling_views()
 {
     Game &game = Game::Current();
     Room &room = Room::Current();
-    // update graphics for object if cycling view
     for (uint32_t i = 0; i < room.State->Objects.size(); ++i)
     {
         room.Objects[i].UpdateCyclingView(game, i);
     }
 }
 
-// Updates the view of the player character
 void update_player_view()
 {
     Game &game = Game::Current();
@@ -130,7 +126,6 @@ void update_character_move_and_anim(std::vector<int> &following_as_sheep)
     Game &game = Game::Current();
     const GameDef &game_def = game.Def();
     Room &room = Room::Current();
-    // move & animate characters
     for (int char_id = 0; char_id < game_def.CharacterCount; char_id++)
     {
         if (!game.Characters[char_id].is_enabled())
@@ -145,7 +140,6 @@ void update_character_move_and_anim(std::vector<int> &following_as_sheep)
 void update_following_exactly_characters(const std::vector<int> &following_as_sheep)
 {
     Game &game = Game::Current();
-    // update location of all following_exactly characters
     for (size_t i = 0; i < following_as_sheep.size(); ++i)
     {
         Character *ch = &game.Characters[following_as_sheep[i]];
@@ -156,7 +150,6 @@ void update_following_exactly_characters(const std::vector<int> &following_as_sh
 
 void update_overlay_timers()
 {
-    // update overlay timers
     auto &overs = get_overlays();
     for (auto &over : overs)
     {
@@ -245,7 +238,6 @@ int update_voice_lipsync(int frame)
     if (voice_pos_ms < 0)
         return frame; // no change
 
-    // check voice lip sync
     if (game.LipSync.CurLinePhoneme >= game.LipSync.Lines[game.LipSync.CurLine].numPhonemes)
     {
         // the lip-sync has finished, so just stay idle
@@ -450,7 +442,7 @@ void update_sierra_speech()
             // Make sure overlay texture will get updated on screen
             game_sprite_updated(face_over->GetSpriteNum());
             face_over->MarkChanged();
-        } // end if updatedFrame
+        }
     }
 }
 

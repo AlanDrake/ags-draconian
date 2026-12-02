@@ -59,7 +59,6 @@ struct OGLTextureTile : public TextureTile
     unsigned int texture = 0;
 };
 
-// Full OpenGL texture data
 struct OGLTexture : Texture
 {
     OGLCUSTOMVERTEX *_vertex = nullptr;
@@ -76,9 +75,7 @@ class OGLBitmap final : public BaseDDB
 {
 public:
     uint32_t GetRefID() const override { return _data->ID; }
-    // Tells if this DDB has an actual render data assigned to it.
     bool IsValid() const override { return _data != nullptr; }
-    // Attaches new texture data, sets basic render rules
     void AttachData(std::shared_ptr<Texture> txdata, int txflags) override
     {
         _data = std::static_pointer_cast<OGLTexture>(txdata);
@@ -87,7 +84,6 @@ public:
         _colDepth = _data->Res.ColorDepth;
         _txFlags = txflags;
     }
-    // Detach any internal texture data from this DDB, make this an empty object
     void DetachData() override { _data = nullptr; }
 
     bool GetUseResampler() const override { return _useResampler; }
@@ -124,11 +120,9 @@ public:
     }
 
 private:
-    // OpenGL texture data
     std::shared_ptr<OGLTexture> _data;
     // Optional frame buffer object (for rendering onto a texture)
     GLuint _fbo = 0u;
-    // Render parameters
     TextureRenderHint _renderHint = kTxHint_Normal;
     bool _useResampler = false;
 };
@@ -136,17 +130,10 @@ private:
 class OGLShader final : public BaseShader
 {
 public:
-    // Get a number of registered constants
     uint32_t GetConstantCount() override;
-    // Get a registered constant's name, by its sequential index
     String GetConstantName(uint32_t iter_index) override;
-    // Get a registered constant's location, by its sequential index;
-    // returns UINT32_MAX if no such constant exists
     uint32_t GetConstantByIndex(uint32_t iter_index) override;
-    // Looks up for the constant in a shader. Returns a valid index if such shader is registered,
-    // and constant is present in that shader, or UINT32_MAX on failure.
     uint32_t GetConstantByName(const String &const_name) override;
-    // Reset all shader constants to zero
     void ResetConstants() override;
 
     // A cap of the number of constants that we support (0..N)
@@ -158,7 +145,6 @@ public:
     // note that zero index is reserved for the main texture, so unused
     static const uint32_t SamplersCap = 4u;
 
-    // Shader data wrapped in a struct, for easier referencing
     struct ProgramData
     {
         GLuint Program = 0u;
@@ -213,21 +199,16 @@ public:
     OGLShaderInstance(OGLShader *shader, const String &name);
     ~OGLShaderInstance() override = default;
 
-    // Returns a IGraphicShader referenced by this shader instance
     IGraphicShader *GetShader() override { return _shader; }
 
-    // Sets shader constant, using constant's index (returned by GetShaderConstant)
     void SetShaderConstantF(uint32_t const_index, float value) override;
     void SetShaderConstantF2(uint32_t const_index, float x, float y) override;
     void SetShaderConstantF3(uint32_t const_index, float x, float y, float z) override;
     void SetShaderConstantF4(uint32_t const_index, float x, float y, float z, float w) override;
 
-    // Gets the allocated size of the constants data
     size_t GetConstantDataSize() override;
-    // Gets array of constants data, where each constant is represented as 4 floats
     void GetConstantData(std::vector<float> &data) override;
 
-    // Sets a texture as a shader sampler using a zero-based index
     void SetShaderSampler(uint32_t sampler_index, std::shared_ptr<Texture> tex) override;
 
     struct ConstantValue
@@ -274,10 +255,8 @@ private:
     std::vector<Sampler> _samplers;
 };
 
-// OGL renderer's sprite batch
 struct OGLSpriteBatch : VMSpriteBatch
 {
-    // Add anything OGL specific here
     // Optional render target's frame buffer
     uint32_t Fbo = 0u;
 
@@ -329,36 +308,24 @@ public:
     ///////////////////////////////////////////////////////
     // Identification
     //
-    // Gets graphic driver's identifier
     const char *GetDriverID() override { return "OGL"; }
-    // Gets graphic driver's "friendly name"
     const char *GetDriverName() override { return "OpenGL"; }
 
     ///////////////////////////////////////////////////////
     // Attributes
     //
-    // Tells if this gfx driver requires releasing render targets
-    // in case of display mode change or reset.
     bool ShouldReleaseRenderTargets() override { return false; }
 
     ///////////////////////////////////////////////////////
     // Mode initialization
     //
-    // Initialize given display mode
     bool SetDisplayMode(const DisplayMode &mode) override;
-    // Updates previously set display mode, accomodating to the new screen size
     void UpdateDeviceScreen(const Size &screen_size) override;
-    // Set the size of the native image size
     bool SetNativeResolution(const GraphicResolution &native_res) override;
-    // Set game render frame and translation
     bool SetRenderFrame(const Rect &dst_rect) override;
-    // Report which display's color depth option is best suited for the given native color depth
     int GetDisplayDepthForNativeDepth(int native_color_depth) const override;
-    // Gets a list of supported fullscreen display modes
     IGfxModeList *GetSupportedModeList(int display_index, int color_depth) override;
-    // Tells if the given display mode supported
     bool IsModeSupported(const DisplayMode &mode) override;
-    // Gets currently set scaling filter
     PGfxFilter GetGraphicsFilter() const override;
 
     typedef std::shared_ptr<OGLGfxFilter> POGLFilter;
@@ -377,98 +344,62 @@ public:
     ///////////////////////////////////////////////////////
     // Texture management
     //
-    // Gets closest recommended bitmap format (currently - only color depth) for the given original format.
     int GetCompatibleBitmapFormat(int color_depth) override;
-    // Returns available texture memory in bytes, or 0 if this query is not supported
     uint64_t GetAvailableTextureMemory() override;
-    // Creates a "raw" DDB, without pixel initialization.
     IDriverDependantBitmap *CreateDDB() override;
-    // Creates a "raw" DDB, without pixel initialization.
     IDriverDependantBitmap *CreateDDB(int width, int height, int color_depth, int txflags) override;
-    // Creates DDB intended to be used as a render target (allow render other DDBs on it).
     IDriverDependantBitmap *CreateRenderTargetDDB(int width, int height, int color_depth, int txflags) override;
-    // Updates DBB using the given bitmap
     void UpdateDDBFromBitmap(IDriverDependantBitmap *ddb, const Bitmap *bitmap) override;
-    // Destroy the DDB; note that this does not dispose the texture unless there's no more refs to it
     void DestroyDDB(IDriverDependantBitmap *ddb) override;
 
-    // Create texture data with the given parameters
     Texture *CreateTexture(int width, int height, int color_depth, int txflags) override;
-    // Update texture data from the given bitmap
     void UpdateTexture(Texture *txdata, const Bitmap *bitmap, bool opaque) override;
-    // Retrieve shared texture data object from the given DDB
     std::shared_ptr<Texture> GetTexture(IDriverDependantBitmap *ddb) override;
 
     ///////////////////////////////////////////////////////
     // Shader management
     //
-    // Returns the expected file extension for the precompiled shader
     const char *GetShaderPrecompiledExtension() override { return ""; }
-    // Returns the expected file extension for the shader source
     const char *GetShaderSourceExtension() override { return "glsl"; }
-    // Returns the expected file extension for the shader definition file
     const char *GetShaderDefinitionExtension() override { return ""; }
-    // Creates shader program from the source code, registers it under given name,
-    // returns IGraphicShader, or null on failure.
     IGraphicShader *CreateShaderProgram(const String &name, const char *fragment_shader_src,
                                         const ShaderDefinition *def) override;
-    // Creates shader program from the compiled data, registers it under given name,
-    // returns IGraphicShader, or null on failure.
     IGraphicShader *CreateShaderProgram(const String &name, const std::vector<uint8_t> &compiled_data,
                                         const ShaderDefinition *def) override;
-    // Deletes particular shader program.
     void DeleteShaderProgram(IGraphicShader *shader) override;
-    // Creates shader instance for the given shader.
     IShaderInstance *CreateShaderInstance(IGraphicShader *shader, const String &name) override;
-    // Deletes particular shader instance
     void DeleteShaderInstance(IShaderInstance *shader_inst) override;
 
     ///////////////////////////////////////////////////////
     // Preparing a scene
     //
-    // Adds sprite to the active batch, providing it's origin position
     void DrawSprite(int x, int y, IDriverDependantBitmap *ddb) override { DrawSprite(x, y, x, y, ddb); }
-    // Adds sprite to the active batch, providing it's origin position and auxiliary
-    // position of the left-top image corner in the same coordinate space
     void DrawSprite(int ox, int oy, int ltx, int lty, IDriverDependantBitmap *ddb) override;
-    // Adds a render event, which runs a callback with the given parameters, to the active batch
     void AddRenderEvent(int evt, int param) override;
-    // Adds fade overlay fx to the active batch
     void SetScreenFade(int red, int green, int blue) override;
-    // Adds tint overlay fx to the active batch
     void SetScreenTint(int red, int green, int blue) override;
-    // Sets a shader to be applied to the whole screen as a post fx
     void SetScreenShader(IShaderInstance *shinst) override;
-    // Redraw last draw lists, optionally filtering specific batches
     void RedrawLastFrame(uint32_t batch_skip_filter) override;
 
     ///////////////////////////////////////////////////////
     // Rendering and presenting
     //
-    // Clears the screen rectangle. The coordinates are expected in the **native game resolution**.
     void ClearRectangle(int x1, int y1, int x2, int y2, RGB *color_to_use) override;
-    // Renders draw lists and presents to screen.
     void Render() override;
-    // Renders and presents with additional final offset and flip.
     void Render(int xoff, int yoff, Common::GraphicFlip flip) override;
-    // Renders draw lists onto the provided texture.
     void Render(IDriverDependantBitmap *target) override;
-    // Renders draw lists to backbuffer, but does not call present.
     void RenderToBackBuffer() override;
 
     ///////////////////////////////////////////////////////
     // Additional operations
     //
-    // Copies contents of the game screen into the DDB.
     void GetCopyOfScreenIntoDDB(IDriverDependantBitmap *target, uint32_t batch_skip_filter = 0u) override;
-    // Copies contents of the last rendered game frame into bitmap using simple blit or pixel copy.
     bool GetCopyOfScreenIntoBitmap(Bitmap *destination, const Rect *src_rect, bool at_native_res,
                                    GraphicResolution *want_fmt, uint32_t batch_skip_filter = 0u) override;
 
 protected:
     bool SetVsyncImpl(bool vsync, bool &vsync_res) override;
 
-    // Create DDB using preexisting texture data
     IDriverDependantBitmap *CreateDDB(std::shared_ptr<Texture> txdata, int txflags) override;
 
     size_t GetLastDrawEntryIndex() override { return _spriteList.size(); }
@@ -479,24 +410,20 @@ private:
     //
     // Sets up GL objects not related to particular display mode
     bool FirstTimeInit();
-    // Initializes Gl rendering context
+    // Creates the window and GL context, unless the window is already an OpenGL one
     bool InitGlScreen(const DisplayMode &mode);
     bool CreateWindowAndGlContext(const DisplayMode &mode);
     void DeleteWindowAndGlContext();
-    // Sets up general rendering parameters
     void InitGlParams(const DisplayMode &mode);
     void SetupDefaultVertices();
     void CreateVirtualScreen();
     void SetupViewport();
-    // Test if rendering to texture is supported
     void TestRenderToTexture();
-    // Create shader programs for sprite tinting and changing light level
+    // Returns false if any of the standard shaders failed to compile
     bool CreateStandardShaders();
-    // Delete all shader programs
     void DeleteShaders();
     // Configure native resolution render target, that is used in render-to-texture mode
     void SetupNativeTarget();
-    // Unset parameters and release resources related to the display mode
     void ReleaseDisplayMode();
 
     int _gamma;
@@ -510,7 +437,6 @@ private:
     ///////////////////////////////////////////////////////
     // Shader management: implementation
     //
-    // Compiles and links shader program, using provided vertex and fragment shaders
     bool CreateShaderProgram(OGLShader::ProgramData &prg, const String &name, const char *vertex_shader_src,
                              const char *fragment_shader_src);
     void AssignBaseShaderArgs(OGLShader::ProgramData &prg);
@@ -531,11 +457,8 @@ private:
     //
     void InitSpriteBatch(size_t index, const SpriteBatchDesc &desc) override;
     void ResetAllBatches() override;
-    // Backup all draw lists in the temp storage
     void BackupDrawLists();
-    // Restore draw lists from the temp storage
     void RestoreDrawLists();
-    // Deletes draw list backups
     void ClearDrawBackups();
     // Mark certain sprite batches to be skipped at the next render
     void FilterSpriteBatches(uint32_t skip_filter);
@@ -577,7 +500,6 @@ private:
     void RenderAndPresent(bool clear_draw_lists);
     void RenderImpl(bool clear_draw_lists);
     void RenderToSurface(BackbufferState *state, bool clear_draw_lists);
-    // Set current backbuffer state, which properties are used when refering to backbuffer
     // TODO: find a good way to merge with SetRenderTarget
     void SetBackbufferState(BackbufferState *state, bool clear);
     // Sets the scissor (render clip), clip rect is passed in the "native" coordinates.
@@ -594,13 +516,10 @@ private:
                              const Size &rend_sz);
     void RenderSprite(const OGLDrawListEntry *entry, const glm::mat4 &projection, const glm::mat4 &global_matrix,
                       const SpriteColorTransform &color, const Size &rend_sz);
-    // Renders given texture onto the current render target
     void RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y, const glm::mat4 &projection,
                        const glm::mat4 &global_matrix, const SpriteColorTransform &color, const Size &rend_sz);
-    // Cleans up render state after rendering a scene
     void PostRenderCleanup();
 
-    // Sets uniform blend settings, same for both RGB and alpha component
     void SetBlendOpUniform(GLenum blend_op, GLenum src_factor, GLenum dst_factor);
     // Sets blend settings for RGB only, and keeps previously set alpha blend settings
     void SetBlendOpRGB(GLenum rgb_op, GLenum srgb_factor, GLenum drgb_factor);
@@ -631,7 +550,6 @@ private:
 
     // Final fbo, depends on platform we run on
     GLint _screenFramebuffer = 0u;
-    // Capability flags
     bool _glCapsNonPowerOfTwo = false;
     // These two flags define whether driver can, and should (respectively)
     // render sprites to texture, and then texture to screen, as opposed to
@@ -647,7 +565,6 @@ private:
 
     // Sprite batches (parent scene nodes)
     OGLSpriteBatches _spriteBatches;
-    // List of sprites to render
     std::vector<OGLDrawListEntry> _spriteList;
     // TODO: these draw list backups are needed only for the fade-in/out effects
     // find out if it's possible to reimplement these effects in main drawing routine.

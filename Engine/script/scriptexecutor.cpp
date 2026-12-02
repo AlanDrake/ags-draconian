@@ -41,7 +41,6 @@ namespace AGS
 namespace Engine
 {
 
-// A helper function, formatting provided script pos and callstack into a human-readable text
 static String FormatCallStack(const ScriptExecPosition &pos, const std::deque<ScriptExecPosition> &callstack,
                               uint32_t max_lines)
 {
@@ -77,7 +76,6 @@ ScriptThread::ScriptThread(const String &name) : _name(name)
 
 void ScriptThread::Alloc()
 {
-    // Create a stack
     // The size of a stack is quite an arbitrary choice; there's no way to deduce number of stack
     // entries needed without knowing amount of local variables (at least)
     _stack.resize(CC_STACK_SIZE);
@@ -407,9 +405,8 @@ void ScriptExecutor::NotifyAlive()
 //
 //-----------------------------------------------------------------------------
 
-// ASSERT_CC_OP tests for the internal function call return value and
-// returns failure on error. These assertions are slowing things down
-// when executing excessive scripts, and so are disabled in Release build.
+// CC_ERROR_IF* and ASSERT_CC_ERROR test for an error of an internal call and return failure. They slow
+// down a script-heavy game, and so are only in a DEBUG_CC_EXEC build.
 #if (DEBUG_CC_EXEC)
 
 #define CC_ERROR_IF(COND, ERROR, ...)   \
@@ -612,8 +609,6 @@ inline bool FixupArgument(RuntimeScriptValue &arg, const int fixup, const uintpt
     }
         return true;
     case FIXUP_FUNCTION:
-        // originally commented -- CHECKME: could this be used in very old versions of AGS?
-        //      code[fixup] += (long)&code[0];
         // This is a program counter value, presumably will be used as SCMD_CALL argument
         arg.SetInt32(static_cast<int32_t>(code));
         return true;
@@ -1297,8 +1292,7 @@ ScriptExecError ScriptExecutor::Run(int32_t start_pc)
                          (std::chrono::duration_cast<std::chrono::milliseconds>(FastClock::now() - _lastAliveTs) >
                           timeout))
                 { // minimal timeout occured
-                    // NOTE: removed timeout_abort check for now: was working *logically* wrong;
-                    // at least let user to manipulate the game window
+                    // The script is not aborted on _timeoutAbortMs; the game window only gets its events
                     sys_evt_process_pending();
                     _lastAliveTs = FastClock::now();
                 }
@@ -1439,7 +1433,7 @@ ScriptExecError ScriptExecutor::Run(int32_t start_pc)
             // for returning a String (or other pointer) from a custom function.
             // Note: we might be freeing a dynamic array which contains the DisableDispose
             // object, that will be handled inside the recursive call to SubRef.
-            // CHECKME!! what type of data may reg1 point to?
+            // TODO: AX's pointer is taken whatever the type of its value; which types can it hold here?
             pool.disableDisposeForObject = _registers[SREG_AX].Ptr;
             ccReleaseObjectReference(handle);
             pool.disableDisposeForObject = nullptr;
@@ -1480,7 +1474,8 @@ ScriptExecError ScriptExecutor::Run(int32_t start_pc)
 
             // If there are nested CALLAS calls, the stack might
             // contain 2 calls worth of parameters, so only
-            // push args for this call (??? - CHECKME)
+            // push args for this call
+            // TODO: with no argument count given, the whole func_callstack is pushed; is that right for nested calls?
             if (num_args_to_func < 0)
             {
                 num_args_to_func = func_callstack.GetSize();

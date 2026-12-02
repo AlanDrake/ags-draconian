@@ -104,7 +104,7 @@ struct SpriteDrawListEntry
 
 
 // GraphicsDriverBase - is the parent class for all graphics drivers in AGS,
-// that incapsulates the most common functionality.
+// that encapsulates the most common functionality.
 class GraphicsDriverBase : public IGraphicsDriver
 {
 public:
@@ -113,29 +113,20 @@ public:
     ///////////////////////////////////////////////////////
     // Mode initialization
     //
-    // Gets if a graphics mode was initialized
     bool IsModeSet() const override;
-    // Gets the currently set display mode
     DisplayMode GetDisplayMode() const override;
-    // Tells if a native image size is properly set
     bool IsNativeSizeValid() const override;
-    // Gets currently set native image size
     Size GetNativeSize() const override;
-    // Tells if render frame is properly set
     bool IsRenderFrameValid() const override;
-    // Gets currently set render frame
     Rect GetRenderDestination() const override;
 
     ///////////////////////////////////////////////////////
-    // Miscelaneous setup
+    // Miscellaneous setup
     //
-    // Set the display mode initialization callback.
     void SetCallbackOnInit(GFXDRV_CLIENTCALLBACKINITGFX callback) override { _initGfxCallback = callback; }
-    // Set the sprite event callback.
     void SetCallbackOnSpriteEvt(GFXDRV_CLIENTCALLBACKEVT callback) override { _spriteEvtCallback = callback; }
     // Toggles vertical sync mode, if renderer supports one; returns the *new state*.
     bool SetVsync(bool enabled) override;
-    // Tells if the renderer currently has vsync enabled.
     bool GetVsync() const override;
     // Sets the 256 colors that 8-bit bitmaps are converted to textures with; not owned.
     void SetIndexedPalette(const RGB *palette) override { _indexedPalette = palette; }
@@ -158,7 +149,6 @@ public:
     // Begins a sprite batch which will be rendered on a target texture.
     void BeginSpriteBatch(IDriverDependantBitmap *render_target, const Rect &viewport, const SpriteTransform &transform,
                           Common::GraphicFlip flip, uint32_t filter_flags) override;
-    // Ends current sprite batch
     void EndSpriteBatch() override;
     // Clears all sprite batches, resets batch counter
     void ClearDrawLists() override;
@@ -195,7 +185,6 @@ protected:
     virtual void InitSpriteBatch(size_t index, const SpriteBatchDesc &desc) = 0;
     // Gets the index of a last draw entry (sprite)
     virtual size_t GetLastDrawEntryIndex() = 0;
-    // Clears sprite lists
     virtual void ResetAllBatches() = 0;
 
     void BeginSpriteBatch(const SpriteBatchDesc &desc);
@@ -429,9 +418,7 @@ public:
     ///////////////////////////////////////////////////////
     // Attributes
     //
-    // Tells if this gfx driver has to redraw whole scene each time
     bool RequiresFullRedrawEachFrame() override { return true; }
-    // Tells if this gfx driver uses GPU to transform sprites
     bool HasAcceleratedTransform() override { return true; }
     // Tells if this gfx driver draws on a virtual screen before rendering on real screen.
     // NOTE: although we do use ours, we do not let engine draw upon it;
@@ -440,9 +427,8 @@ public:
     bool UsesMemoryBackBuffer() override { return false; }
 
     ///////////////////////////////////////////////////////
-    // Miscelaneous setup
+    // Miscellaneous setup
     //
-    // Sets values for global shader constants
     // TODO: think how this could be moved to IGraphicShader;
     // had to leave this in gfx driver class right now, because it's more convenient to apply constants...
     void SetGlobalShaderConstants(const GlobalShaderConstants &constants) override;
@@ -453,9 +439,7 @@ public:
     // Creates new DDB and copy bitmap contents over
     IDriverDependantBitmap *CreateDDBFromBitmap(const Bitmap *bitmap, int txflags = kTxFlags_None) override;
 
-    // Create texture data with the given parameters
     Texture *CreateTexture(int width, int height, int color_depth, int txflags = kTxFlags_None) override = 0;
-    // Create texture and initialize its pixels from the given bitmap
     Texture *CreateTexture(const Bitmap *bmp, int txflags = kTxFlags_None) override;
 
     ///////////////////////////////////////////////////////
@@ -498,11 +482,8 @@ protected:
     // or nullptr if this entry should be skipped.
     IDriverDependantBitmap *DoSpriteEvtCallback(int evt, intptr_t data, int &x, int &y);
 
-    // Prepare and get fx item from the pool
     IDriverDependantBitmap *MakeFx(int r, int g, int b);
-    // Resets fx pool counter
     void ResetFxPool();
-    // Disposes all items in the fx pool
     void DestroyFxPool();
 
     // Stage matrixes are used to let plugins with hardware acceleration know model matrix;

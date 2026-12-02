@@ -107,7 +107,6 @@ enum SavegameErrorType
     kNumSavegameError
 };
 
-// Returns the message for a savegame error code
 String GetSavegameErrorText(SavegameErrorType err);
 
 typedef TypedCodeError<SavegameErrorType, GetSavegameErrorText> SavegameError;
@@ -152,14 +151,11 @@ struct SavegameSource
     static const String Signature;
     static const String UpstreamSignature;
 
-    // Name of the savefile
     String Filename;
     // The format of the game data and its number
     SaveDataFormat DataFormat;
-    // A pointer to the opened stream
     std::unique_ptr<Stream> InputStream;
 
-    // File format block of the save
     SavegameFileFormat Format;
 };
 
@@ -179,17 +175,12 @@ enum SavegameDescElem
 // it was created in, and custom data provided by user
 struct SavegameDescription
 {
-    // Savegame's slot number
     int Slot = -1;
-    // Name of the engine that saved the game
     String EngineName;
-    // Version of the engine that saved the game
     Version EngineVersion;
-    // Guid of the game which made this save
     String GameGuid;
     // Legacy uniqueid of the game, for use in older games with no GUID
     int LegacyID = 0;
-    // Title of the game which made this save
     String GameTitle;
     // Name of the main data file used; this is needed to properly
     // load saves made by "minigames"
@@ -201,7 +192,6 @@ struct SavegameDescription
     // properly restore dynamic graphics from the save
     int ColorDepth = 0;
 
-    // Save file format
     SavegameFileFormat Format;
 
     String UserText;
@@ -262,7 +252,6 @@ enum SaveCmpSelection
 };
 
 
-// Tests if this savegame file exists
 // NOTE: this function is a pure formality now, made in case we'll have something
 // like a virtual save files at some point (so you can't use File::IsFile).
 bool DoesSavegameExist(const String &filename);
@@ -308,14 +297,12 @@ std::unique_ptr<Stream> StartSavegame(const String &filename, const String &user
 // 'compress' deflates each block
 void SaveGameState(Stream *out, SaveCmpSelection select_cmp, bool compress);
 
-// Reads savegame's description out of the given file
 HSaveError ReadSaveDescription(const String &filename, SavegameDescription &desc,
                                SavegameDescElem elems = kSvgDesc_All);
 // Restores the components of select_cmp from the given file (RestoreGameState): an error means that the game that was
 // running goes on.
 HSaveError RestoreSavegame(const String &filename, SaveCmpSelection select_cmp);
 
-// Writes a save file, using user description, and optionally restricting game data to selected components;
 // 'compress_data' deflates the components that support it (sets kSvgFmt_DeflateComponents)
 HSaveError SaveGame(const String &filename, const String &user_text, const Bitmap *user_image,
                     SaveCmpSelection select_cmp, bool compress_data = false);

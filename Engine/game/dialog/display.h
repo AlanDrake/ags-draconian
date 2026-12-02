@@ -23,7 +23,6 @@
 #include "util/string.h"
 
 
-// The general type and behavior of the displayed text
 enum DisplayTextType
 {
     kDisplayText_MessageBox,   // a super-blocking message box
@@ -31,7 +30,6 @@ enum DisplayTextType
     kDisplayText_NormalOverlay // a custom text overlay
 };
 
-// More specific visual look of the displayed text
 enum DisplayTextStyle
 {
     kDisplayTextStyle_MessageBox, // standard message box
@@ -64,7 +62,6 @@ enum DisplayTextPosition
     kDisplayTextPos_ClampToScreenHeight = 0x0020,
 };
 
-// Whether displayed text is allowed to be shrunk
 enum DisplayTextShrink
 {
     kDisplayTextShrink_None,
@@ -72,7 +69,6 @@ enum DisplayTextShrink
     kDisplayTextShrink_Right
 };
 
-// Various options for displaying a text on screen
 struct DisplayTextLooks
 {
     DisplayTextStyle Style = kDisplayTextStyle_TextWindow;
@@ -117,7 +113,6 @@ struct DisplayVars
     DisplayVars(int linespacing, int full_text_height) : Linespacing(linespacing), FullTextHeight(full_text_height) {}
 };
 
-// Cast text coordinates received from the script to DisplayTextPosition
 DisplayTextPosition get_textpos_from_scriptcoords(int x, int y, bool for_speech);
 // Generates a textual image from the given text and parameters;
 // see display_main's comment below for parameters description.
@@ -144,7 +139,6 @@ ScreenOverlay *display_main(int x, int y, int width, const char *text, const Top
                             color_t text_color, int autoplace_at_char = -1, bool roomlayer = false);
 // Displays a standard blocking message box at a given position
 void display_at(int x, int y, int width, const char *text, const TopBarSettings *topbar);
-// Cleans up display message state
 void post_display_cleanup();
 // Tests the given string for the voice-over tags and plays cue clip for the given character;
 // will assign replacement string, which will be blank string if game is in "voice-only" mode
@@ -159,7 +153,6 @@ int GetTextDisplayLength(const char *text);
 // when game.Play.BackgroundSpeechGameSpeed is set.
 // Also stores the lipsync frame duration in the game's lip-sync state (the `Game::LipSync` member), its `LoopsPerCharacter`.
 int GetTextDisplayTime(const char *text, int can_be_relative = 0);
-// Draw an (optionally) outlined text
 void wouttext_outline(AGS::Common::Bitmap *ds, int x, int y, int font, color_t text_color, color_t outline_color,
                       AGS::Common::BlendMode blend_mode, const char *text);
 // Draw an (optionally) outlined text, using default outline color
@@ -167,7 +160,6 @@ void wouttext_outline(AGS::Common::Bitmap *ds, int x, int y, int font, color_t t
                       AGS::Common::BlendMode blend_mode, const char *text);
 // Draw an (optionally) outlined text, using default outline color and normal blend mode
 void wouttext_outline(AGS::Common::Bitmap *ds, int x, int y, int font, color_t text_color, const char *text);
-// Draw an (optionally) outlined text using a horizontal alignment
 void wouttext_aligned(AGS::Common::Bitmap *ds, int x, int y, int area_width, int font, color_t text_color,
                       int outline_color, const char *text, HorAlignment align);
 // Draw an (optionally) outlined text using a horizontal alignment and default outline color
@@ -184,7 +176,6 @@ int get_but_pic(AGS::Common::GUIMain *gui, AGS::Common::GUITextWindowBorder bord
 void draw_button_background(AGS::Common::Bitmap *ds, int x1, int y1, int x2, int y2, AGS::Common::GUIMain *gui);
 // Calculates the width that the left and right border of the text window GUI take up
 int get_textwindow_border_width(int gui_id);
-// Gets the height of the text window's top border
 int get_textwindow_top_border_height(int gui_id);
 // draw_text_window: draws the normal or custom text window
 // creates and returns a new bitmap

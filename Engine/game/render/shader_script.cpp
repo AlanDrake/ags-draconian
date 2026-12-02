@@ -86,7 +86,7 @@ IGraphicShader *TryCreateShaderFromSource(const String &name, const String &file
 IGraphicShader *CreateShaderProgram(const String &name, const String &filename)
 {
     EngineServices &services = EngineServices::Current();
-    // Software renderer does not support shaders, so return a dummy shader program
+    // The software renderer has no shaders
     if (!services.GfxDriver->HasAcceleratedTransform())
     {
         return nullptr;
@@ -264,8 +264,8 @@ void ShaderInstance_SetConstantFX(ScriptShaderInstance *sc_shinst, const char *n
     float sc_val[4] = {x, y, z, w};
     sc_shinst->SetConstantData(sc_index, sc_val, size);
 
-    // Now try getting the actual shader and apply the constant according
-    // to their constants table
+    // Now try getting the actual shader instance and apply the constant to it,
+    // if the real shader has such a constant
     IShaderInstance *shader_inst = get_shader_instance(sc_shinst->GetID());
     if (!shader_inst || !shader_inst->GetShader())
         return;
@@ -305,8 +305,7 @@ void ShaderInstance_SetTexture(ScriptShaderInstance *sc_shinst, int index, int s
     // do this regardless of whether such sampler is supported in the real shader or not.
     sc_shinst->SetTexture(index, sprite);
 
-    // Now try getting the actual shader and apply the constant according
-    // to their constants table
+    // Now try getting the actual shader instance and apply the texture to it
     IShaderInstance *shader_inst = get_shader_instance(sc_shinst->GetID());
     if (!shader_inst || !shader_inst->GetShader())
         return;

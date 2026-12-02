@@ -282,7 +282,6 @@ static void AllowBluetoothRumble()
 #endif
 }
 
-// Sends the joystick's motors what its rumble request needs now, if anything
 static void SendRumble(JoystickImpl &joy, int64_t now_ms)
 {
     const bool is_focused = !EngineServices::Current().SwitchedAway;

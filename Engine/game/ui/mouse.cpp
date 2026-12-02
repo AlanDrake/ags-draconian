@@ -210,7 +210,6 @@ void Mouse_SetDefaultCursor()
     set_default_cursor_look();
 }
 
-// permanently change cursor graphic
 void Mouse_ChangeCursorGraphic(int cursor_id, int new_slot)
 {
     Game &game = Game::Current();

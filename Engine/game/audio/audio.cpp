@@ -102,7 +102,7 @@ void calculate_reserved_channel_count()
 int get_playback_start_volume(const AudioPlayback &audio_playback)
 {
     Game &game = Game::Current();
-    // Accoring to the existing rules, audio type's volume, if set at runtime,
+    // According to the existing rules, audio type's volume, if set at runtime,
     // will override the clip's own default volume.
     if (game.Play.DefaultAudioTypeVolumes[audio_playback.AudioType] >= 0)
         return game.Play.DefaultAudioTypeVolumes[audio_playback.AudioType];
@@ -203,9 +203,8 @@ static int find_free_audio_channel(const AudioPlayback &audio_playback, int prio
             lowest_priority_id = i;
         }
         // NOTE: This is a "hack" for starting queued clips;
-        // since having a new audio system (3.6.0 onwards), the audio timing
-        // changed a little, and queued sounds have to start bit earlier
-        // if we want them to sound seamless with the previous clips.
+        // the audio timing of the current audio system differs a little, and queued sounds
+        // have to start a bit earlier to sound seamless with the previous clips.
         // TODO: investigate better solutions? may require reimplementation of the sound queue.
         if (for_queue && (playback->sourceClipType == audio_playback.AudioType))
         { // try to start queued sounds 1 frame earlier
@@ -360,7 +359,7 @@ static void audio_update_polled_stuff()
     }
 }
 
-// Applies a volume drop modifier to the clip, in accordance to its audio type
+// The drop is set by the clip's audio type
 static void apply_volume_drop_to_clip(SoundClip *playback)
 {
     int audio_type = playback->sourceClipType;
@@ -427,13 +426,8 @@ ScriptAudioChannel *play_audio_clip_direct(const AudioPlayback &audio_playback, 
     {
         playback->set_mute(true);
 
-        // CHECKME!!
-        // [IKM] According to the 3.2.1 logic the clip will restore
-        // its value after cutscene, but only if originalVolAsPercentage
-        // is not zeroed. Something I am not sure about: why does it
-        // disable the clip under condition that there's more than one
-        // channel for this audio type? It does not even check if
-        // anything of this type is currently playing.
+        // TODO: the clip is silenced unless its audio type reserves exactly one channel, whatever else of this
+        // type is playing; the reason is not known
         if (game.AudioClipTypes[audio_playback.AudioType].ReservedChannels != 1)
             playback->set_volume100(0);
     }
@@ -569,7 +563,6 @@ void stop_and_destroy_channel(int channel_id)
         game.Play.CrossfadingInChannel = 0;
     if (game.Play.CrossfadingOutChannel == channel_id)
         game.Play.CrossfadingOutChannel = 0;
-    // don't update 'crossFading' here as it is updated in all the cross-fading functions.
 }
 
 
@@ -672,7 +665,6 @@ void process_scheduled_music_update()
 // end scheduled music update functions
 //=============================================================================
 
-// add/remove the volume drop to the audio channels while speech is playing
 void apply_volume_drop_modifier(bool apply_modifier)
 {
     Game &game = Game::Current();

@@ -119,7 +119,6 @@ public:
 
     ~ScreenTransition() override { _services.Screen.SavedViewportBitmap.reset(); }
 
-    // Update the state during a game tick
     bool Run() override
     {
         if (!RunImpl())
@@ -153,7 +152,6 @@ public:
         _fadeColor = makecol(fade_red, fade_green, fade_blue);
     }
 
-    // Begin the state, initialize and prepare any resources
     void Begin() override
     {
         Game &game = Game::Current();
@@ -176,9 +174,7 @@ public:
 
         _alpha = 1;
     }
-    // End the state, release all resources
     void End() override { EngineServices::Current().GfxDriver->DestroyDDB(_fade); }
-    // Draw the state
     void Draw() override
     {
         // Construct scene in order: game screen, fade fx, post game overlay.
@@ -195,7 +191,6 @@ public:
         _services.GfxDriver->EndSpriteBatch();
         render_to_screen();
     }
-    // Update the state during a game tick
     bool RunImpl() override
     {
         if (_alpha >= 255)
@@ -226,7 +221,6 @@ public:
         _fadeCol.b = fade_blue;
     }
 
-    // Begin the state, initialize and prepare any resources
     void Begin() override
     {
         EngineServices &services = EngineServices::Current();
@@ -284,7 +278,6 @@ public:
                 _dynamicPal[c] = (*_srcPal)[c];
         }
     }
-    // End the state, release all resources
     void End() override
     {
         if (Game::Current().Def().BytesPerPixel > 1)
@@ -296,7 +289,6 @@ public:
             set_palette_range(*_destPal, _rangeFrom, _rangeTo, TRUE);
         }
     }
-    // Draw the state
     void Draw() override
     {
         if (_game.Def().BytesPerPixel > 1)
@@ -311,7 +303,6 @@ public:
             render_to_screen();
         }
     }
-    // Update the state during a game tick
     bool RunImpl() override
     {
         if (_game.Def().BytesPerPixel > 1)
@@ -372,7 +363,6 @@ public:
         _fadeColor = makecol(fade_red, fade_green, fade_blue);
     }
 
-    // Begin the state, initialize and prepare any resources
     void Begin() override
     {
         EngineServices &services = EngineServices::Current();
@@ -399,7 +389,6 @@ public:
         _boxWidth = _speed;
         _boxHeight = _yspeed;
     }
-    // End the state, release all resources
     void End() override
     {
         EngineServices &services = EngineServices::Current();
@@ -409,7 +398,6 @@ public:
                 services.GfxDriver->DestroyDDB(_fade[i]);
         }
     }
-    // Draw the state
     void Draw() override
     {
         // NOTE: for backwards compatibility we have to redraw last frame
@@ -436,7 +424,6 @@ public:
         _services.GfxDriver->EndSpriteBatch();
         render_to_screen();
     }
-    // Update the state during a game tick
     bool RunImpl() override
     {
         if (_boxWidth >= _view.GetWidth())
@@ -467,7 +454,6 @@ public:
         _fadeColor = makecol(fade_red, fade_green, fade_blue);
     }
 
-    // Begin the state, initialize and prepare any resources
     void Begin() override
     {
         Game &game = Game::Current();
@@ -493,9 +479,7 @@ public:
             _bmpBuff->Clear(_fadeColor);
         }
     }
-    // End the state, release all resources
     void End() override { invalidate_screen(); }
-    // Draw the state
     void Draw() override
     {
         if (_fadein)
@@ -519,7 +503,6 @@ public:
             render_to_screen();
         }
     }
-    // Update the state during a game tick
     bool RunImpl() override
     {
         const int target_width = _fadein ? _bmpBuff->GetWidth() : _view.GetWidth();
@@ -546,7 +529,6 @@ class ScreenCrossfade : public ScreenTransition
 public:
     ScreenCrossfade(bool fade_in, int speed) : ScreenTransition(kScrTran_Crossfade, fade_in, speed) {}
 
-    // Begin the state, initialize and prepare any resources
     void Begin() override
     {
         Game &game = Game::Current();
@@ -564,7 +546,6 @@ public:
 
         _alpha = 254;
     }
-    // End the state, release all resources
     void End() override
     {
         _services.Screen.SavedViewportBitmap.reset();
@@ -572,7 +553,6 @@ public:
         set_palette_range(Game::Current().Palette, 0, 255, 0);
         _services.GfxDriver->DestroyDDB(_shot_ddb);
     }
-    // Draw the state
     void Draw() override
     {
         // do the crossfade
@@ -588,7 +568,6 @@ public:
         }
         render_to_screen();
     }
-    // Update the state during a game tick
     bool RunImpl() override
     {
         // TODO: implement speed parameter, currently unused
@@ -610,7 +589,6 @@ class ScreenDissolve : public ScreenTransition
 public:
     ScreenDissolve(bool fade_in, int speed) : ScreenTransition(kScrTran_Dissolve, fade_in, speed) {}
 
-    // Begin the state, initialize and prepare any resources
     void Begin() override
     {
         Game &game = Game::Current();
@@ -631,7 +609,6 @@ public:
         _shot_ddb = get_frame_for_transition_in(false /* transparent */);
         _step = 0;
     }
-    // End the state, release all resources
     void End() override
     {
         _services.Screen.SavedViewportBitmap.reset();
@@ -639,7 +616,6 @@ public:
         set_palette_range(Game::Current().Palette, 0, 255, 0);
         _services.GfxDriver->DestroyDDB(_shot_ddb);
     }
-    // Draw the state
     void Draw() override
     {
         construct_game_scene(true);
@@ -649,7 +625,6 @@ public:
         _services.GfxDriver->EndSpriteBatch();
         render_to_screen();
     }
-    // Update the state during a game tick
     bool RunImpl() override
     {
         if (_step >= 16)
@@ -680,7 +655,6 @@ private:
     SpriteTransform _sprTrans;
 };
 
-// Tells if we should use instant transition effect, based certain conditions
 inline bool should_instant_transition(ScreenTransitionStyle style)
 {
     return (style == kScrTran_Instant) ||
@@ -947,8 +921,6 @@ class ShakeScreenState : public GameLoopState
 public:
     ShakeScreenState(int severe) : _severe(severe) {}
 
-    // Begin the state, initialize and prepare any resources;
-    // returns if the state should continue, or ends instantly
     void Begin() override
     {
         // TODO: support shaking room viewport separately
@@ -974,8 +946,6 @@ public:
             _services.GfxDriver->RenderToBackBuffer();
         }
     }
-    // End the state, does final actions, releases all resources;
-    // should NOT be called if Begin returned FALSE.
     void End() override
     {
         if (!_services.GfxDriver->RequiresFullRedrawEachFrame())
@@ -988,10 +958,7 @@ public:
         _game.Play.ShakeScreenDelay = 0;
         _game.Play.ShakeScreenAmount = 0;
     }
-    // Draw the state
     void Draw() override {}
-    // Update the state during a game tick;
-    // returns whether should continue to run state loop, or stop
     bool Run() override
     {
         // TODO: split implementations into two state classes?

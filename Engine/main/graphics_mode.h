@@ -27,9 +27,8 @@ using AGS::Common::GraphicResolution;
 using AGS::Engine::DisplayMode;
 using AGS::Engine::WindowMode;
 
-// Gets desktop size for the given display
 Size get_desktop_size(int display_index);
-// Gets desktop size for the displays that hosts game window
+// Gets desktop size for the display that hosts the game window
 Size get_desktop_size();
 
 namespace AGS
@@ -69,22 +68,17 @@ bool graphics_mode_init_any(const GraphicResolution &game_res, const DisplayMode
                             const ColorDepthOption &color_depth, Size *init_desktop_size);
 // Return last saved display mode of the given kind
 ActiveDisplaySetting graphics_mode_get_last_setting(bool windowed);
-// Creates graphics driver of given id
 bool graphics_mode_create_renderer(const String &driver_id);
 // Try to find and initialize compatible display mode as close to given setup as possible
 bool graphics_mode_set_dm_any(const Size &game_size, const WindowSetup &ws, const ColorDepthOption &color_depth,
                               const FrameScaleDef frame, const DisplayParamsEx &params);
-// Set the display mode with given parameters
 bool graphics_mode_set_dm(const AGS::Engine::DisplayMode &dm);
-// Set the native image size
 bool graphics_mode_set_native_res(const GraphicResolution &native_res);
-// Get current render frame setup
 FrameScaleDef graphics_mode_get_render_frame();
-// Set the render frame position inside the window
+// Sets how the native image is scaled into the window, and updates the render frame
 bool graphics_mode_set_render_frame(const FrameScaleDef frame);
 // Set requested graphics filter, or default filter if the requested one failed
 bool graphics_mode_set_filter_any(const GfxFilterSetup &setup);
-// Set the scaling filter with given ID
 bool graphics_mode_set_filter(const String &filter_id);
 // Update graphic renderer and render frame when window size changes
 void graphics_mode_on_window_changed(const Size &sz);

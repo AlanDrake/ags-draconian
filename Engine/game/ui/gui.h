@@ -122,9 +122,7 @@ namespace Engine
 {
 namespace GUIE
 {
-// Mark all existing GUI for redraw
 void MarkAllGUIForUpdate(bool redraw, bool reset_over_ctrl);
-// Mark all translatable GUI controls for redraw
 void MarkForTranslationUpdate();
 // Mark all GUI which use the given font for recalculate/redraw;
 // pass -1 to update all the textual controls together
@@ -135,8 +133,7 @@ void MarkSpecialLabelsForUpdate(AGS::Common::GUILabelMacro macro);
 // also marks buttons with inventory icon mode;
 // pass char_id = -1 to update all inventory windows at once.
 void MarkInventoryForUpdate(int char_id, bool is_player);
-// Mark all *disabled* GUI controls for redraw;
-// this function is used when the "disabled style" changes at runtime
+// Used when the "disabled style" changes at runtime
 void MarkDisabledGUIForUpdate();
 } // namespace GUIE
 } // namespace Engine
@@ -259,9 +256,7 @@ ScriptUserObject *GUI_GUIToScreenPoint(ScriptGUI *sgui, int gui_x, int gui_y, bo
 // This is an internal script function, and is undocumented.
 // It is used by the editor's automatic macro generation.
 int FindGUIID(const char *GUIName);
-// Sets GUI visible property on
 void InterfaceOn(int ifn);
-// Sets GUI visible property off
 void InterfaceOff(int ifn);
 
 void DisableInterface();

@@ -31,7 +31,6 @@
 #include "util/string.h"
 #include "util/string_types.h"
 
-// Forward declaration
 namespace AGS
 {
 namespace Common
@@ -196,13 +195,10 @@ float get_game_speed();
 void setup_for_dialog(int use_font);
 // Ends what setup_for_dialog did: restores the cursor and redraws the screen.
 void restore_after_dialog();
-// Returns the directory the game saves are read from and written to.
 AGS::Common::String get_save_game_directory();
 // Returns the suffix added to the names of save files ("agssave.NNN" + suffix).
 AGS::Common::String get_save_game_suffix();
-// Sets the suffix added to the names of save files.
 void set_save_game_suffix(const AGS::Common::String &suffix);
-// Returns full path to the save for the given slot number
 AGS::Common::String get_save_game_path(int slot);
 // Parses an input filepath and retrieves final path and respective save slot number, if possible.
 // * if input contains a number, then creates a path to the save file with that number;
@@ -212,7 +208,6 @@ AGS::Common::String get_save_game_path(int slot);
 // * else uses input directly, whether relative to the current directory or absolute.
 // Returns true on success.
 bool get_save_filepath_and_slot(const AGS::Common::String &input_savepath, AGS::Common::String &filepath, int &slot);
-// Try calling built-in restore game dialog;
 // NOTE: this is a script command; may be aborted according to the game & room settings
 void restore_game_dialog();
 // The same for a range of slots: max_slot is replaced by the config's override (EngineServices::Config.Override.MaxSaveSlot) if set.
@@ -221,7 +216,6 @@ void restore_game_dialog2(int min_slot, int max_slot);
 // Unconditionally display a built-in restore game dialog; restores the save the player chose. Returns true if the
 // player chose one.
 bool do_restore_game_dialog(int min_slot, int max_slot, int use_font);
-// Try calling built-in save game dialog;
 // NOTE: this is a script command; may be aborted according to the game & room settings
 void save_game_dialog();
 // The same for a range of slots: max_slot is replaced by the config's override (EngineServices::Config.Override.MaxSaveSlot) if set.
@@ -232,7 +226,6 @@ void save_game_dialog2(int min_slot, int max_slot);
 bool do_save_game_dialog(int min_slot, int max_slot, int use_font);
 // Forgets all the tokens given to Game.DoOnceOnly.
 void free_do_once_tokens();
-// Shuts down game's running state objects
 void shutdown_game_state();
 // Frees all the memory associated with the game, and leaves the engine's game as a game without a definition: called at
 // shutdown (quit), and by the tests that start a game again in the same object
@@ -261,9 +254,7 @@ bool try_restore_save(const AGS::Common::String &path, int slot, bool startup = 
 // SavesScanComplete script event with user_param.
 void prescan_save_slots(int dest_arr_handle, int min_slot, int max_slot, int save_sort, int sort_dir, int user_param);
 
-// Returns true while a cutscene is running.
 bool is_in_cutscene();
-// Returns how the running cutscene may be skipped.
 CutsceneSkipStyle get_cutscene_skipstyle();
 // Starts fast-forwarding the cutscene: removes a popped up GUI and the text message shown now.
 void start_skipping_cutscene();
@@ -322,9 +313,7 @@ class MoveList;
 // Allocates a movelist slot and moves data over; returns new movelist's index,
 // or 0 if not possible to allocate one.
 uint32_t add_movelist(MoveList &&move_list);
-// Allocates a movelist slot at the given index and assigns new data.
 uint32_t add_movelist(MoveList &&move_list, uint32_t at_index);
-// Removes a movelist, frees the occupied slot
 void remove_movelist(uint32_t index);
 // Returns movelist by its index, or null if no such valid movelist exists; the first form is for the updates and
 // draws of each moving entity, which have the game at hand
@@ -333,7 +322,6 @@ MoveList *get_movelist(uint32_t index);
 // Restores movelists, e.g. after restoring a game save: movelists are put into the slots the save had, so this
 // rebuilds the list of free slots.
 void restore_movelists();
-// Returns a ref to movelists vector, useful for iterating over them;
 // TODO: only the save writer uses this, change it to return a const reference
 std::vector<MoveList> &get_movelists();
 // Releases a script movelist's reference and invalidates the script object.
@@ -671,13 +659,12 @@ void FillSaveList(std::vector<SaveListItem> &saves, unsigned bot_index, unsigned
 // slots may be listed in any order, and post-sorting is only optional
 void FillSaveList(const std::vector<int> &slots, std::vector<SaveListItem> &saves, bool get_description,
                   ScriptSaveGameSortStyle save_sort = kScSaveGameSort_None, ScriptSortDirection sort_dir = kScSortNone);
-// Find the latest save slot, returns the slot index or -1 at failure
+// Returns -1 at failure
 int GetLastSaveSlot();
 // Pauses the game; pauses nest, each PauseGame needs its own UnPauseGame.
 void PauseGame();
 // Undoes one PauseGame; does nothing if the game is not paused.
 void UnPauseGame();
-// Returns 1 if the game is paused, else 0.
 int IsGamePaused();
 // The script function that once ran another game file. Kept registered so that a compiled game still links; the engine
 // runs one game file only, so a call quits with a game error. The arguments are ignored.
@@ -714,7 +701,6 @@ void StartCutscene(int skip_mode);
 // Ends the cutscene and stops its fast-forwarding; quits if there is no cutscene. Returns nonzero if the player
 // skipped it.
 int EndCutscene();
-// Tell the game to skip current cutscene
 void SkipCutscene();
 
 // ShowInputBox assumes a string buffer of MAX_MAXSTRLEN

@@ -121,15 +121,13 @@ public:
     virtual bool FullscreenSupported() { return true; }
     // Returns command line argument in a UTF-8 format
     virtual AGS::Common::String GetCommandArg(size_t arg_index);
-    // Returns a IOutputHandler implementation that prints to this platform's stdout
     virtual std::unique_ptr<AGS::Common::IOutputHandler> GetStdOut();
 
     // Gets the only platform driver instance, creates one if necessary
     static AGSPlatformDriver *GetDriver();
-    // Shuts down and deletes the platform driver
     static void Shutdown();
 
-    // Store command line arguments for the future use
+    // Keeps the pointers, not copies: argv must outlive the driver
     void SetCommandArgs(const char *const argv[], size_t argc);
     // Set whether PrintMessage should output to stdout or stderr
     void SetOutputToErr(bool on);

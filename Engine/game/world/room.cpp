@@ -1506,12 +1506,10 @@ MaskRouteFinder *get_room_pathfinder()
     return room_pathfinder.get();
 }
 
-// coordinate conversion (room) ---> (room mask)
 int room_to_mask_coord(Room &room, int coord)
 {
     return coord / room.MaskResolution;
 }
-// coordinate conversion (room mask) ---> (room)
 int mask_to_room_coord(Room &room, int coord)
 {
     return coord * room.MaskResolution;

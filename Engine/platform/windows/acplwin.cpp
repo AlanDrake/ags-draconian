@@ -80,21 +80,17 @@ struct AGSWin32 : AGSPlatformDriver
     Size ValidateWindowSize(int display_index, const Size &sz, bool borderless) const override;
     SDL_Surface *CreateWindowIcon() override;
 
-    // Returns command line argument in a UTF-8 format
     String GetCommandArg(size_t arg_index) override;
 
 private:
     void WriteStdOutImpl(FILE *file, const char *prefix, AGS_FORMAT_STRING_ARG const char *fmt, va_list args)
         AGS_FORMAT_STRING_OBJECT_V(3);
 
-    bool _isDebuggerPresent;         // indicates if the win app is running in the context of a debugger
-    bool _isAttachedToParentConsole; // indicates if the win app is attached to the parent console
+    bool _isDebuggerPresent;
+    bool _isAttachedToParentConsole;
 };
 
-AGSWin32::AGSWin32() : _isDebuggerPresent(::IsDebuggerPresent() != FALSE), _isAttachedToParentConsole(false)
-{
-    // Do nothing.
-}
+AGSWin32::AGSWin32() : _isDebuggerPresent(::IsDebuggerPresent() != FALSE), _isAttachedToParentConsole(false) {}
 
 AGSWin32::~AGSWin32()
 {
@@ -149,7 +145,7 @@ static void DetermineAppOutputDirectory()
     // Use system save dir if it's found
     if (win32SavedGamesDirectory.IsValid())
     {
-        // Use "AGS" subdir inside a standard save directory
+        // Use "Adventure Game Studio" subdir inside a standard save directory
         win32OutputDirectory = win32SavedGamesDirectory.Concat("Adventure Game Studio");
     }
     // ...otherwise try local exe's dir, hoping that it's writeable
@@ -275,7 +271,6 @@ eScriptSystemOSID AGSWin32::GetSystemOSID()
 
 void AGSWin32::PostBackendExit()
 {
-    // Release the timer setting
     timeEndPeriod(win32TimerPeriod);
 }
 
@@ -370,8 +365,8 @@ SDL_Surface *AGSWin32::CreateWindowIcon()
 
 String AGSWin32::GetCommandArg(size_t arg_index)
 {
-    // On MS Windows the regular cmdargs are represented in ASCII,
-    // therefore we must retrieve widechar variants using WinAPI
+    // On MS Windows the regular cmdargs are in the ANSI code page,
+    // therefore we must retrieve widechar variants using WinAPI to get UTF-8
     int wargc;
     LPWSTR *wargv = CommandLineToArgvW(GetCommandLineW(), &wargc);
     if (!wargv)

@@ -74,7 +74,6 @@
 using namespace AGS::Common;
 using namespace AGS::Engine;
 
-// Checks if wait mode should continue until condition is met
 static bool ShouldStayInWaitMode();
 
 struct GameTimer
@@ -933,7 +932,6 @@ static void GameUpdateCheckControls()
     }
 }
 
-// Check room edges triggers
 static void GameUpdateCheckRoomEdges()
 {
     Game &game = Game::Current();
@@ -1501,7 +1499,6 @@ bool IsInBlockingAction()
     return restrict_until != nullptr;
 }
 
-// Checks if wait mode should continue until condition is met
 // TODO: should be a private method of GameLoopUntilState; it is only called by GameLoopUntilState::Run()
 // (hence the declaration at the top of the file, the class being defined before this function)
 static bool ShouldStayInWaitMode()

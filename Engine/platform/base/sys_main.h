@@ -34,7 +34,6 @@ struct SystemConfig;
 // should be called before anything else backend related.
 // Returns 0 on success, non-0 on failure.
 int sys_main_init(/*config*/);
-// Set system config.
 void sys_set_config(const SystemConfig &cfg);
 // Configure the display size reference for the event handling system
 void sys_set_display_size_ref(const Size &mode);
@@ -47,9 +46,7 @@ void sys_set_background_mode(bool on);
 
 // Display utilities.
 //
-// Gets number of available displays.
 int sys_get_display_count();
-// Tells if the given display index valid (exists).
 bool sys_is_display_valid(int display_index);
 // Queries the display index on which the window is currently positioned.
 // Returns default display index in case window does not exist yet, or on any error.
@@ -69,44 +66,36 @@ void sys_renderer_set_output(const String &name);
 //
 // Tries to init the audio backend; optionally requests particular driver
 bool sys_audio_init(const String &driver_name = "");
-// Shutdown audio backend
 void sys_audio_shutdown();
 
 // Window utilities.
 //
 struct SDL_Window;
-// Create a new single game window.
+// Creates the game window, destroying the previous one if any.
 SDL_Window *sys_window_create(const char *window_title, int display_index, int w, int h, AGS::Engine::WindowMode mode,
                               int ex_flags = 0);
 // Returns current game window, if one exists, or null.
 SDL_Window *sys_get_window();
 // Changes the window style for the given mode (fullscreen / windowed).
 void sys_window_set_style(AGS::Engine::WindowMode mode, Size size = Size());
-// Brings the game window to front
 void sys_window_bring_to_front();
-// Set new window size; optionally center new window on screen
+// Returns true if the window got exactly this size
 bool sys_window_set_size(int w, int h, bool center);
-// Centers the window on screen, optionally choose the display to position on
+// Centers the window on screen; display_index -1 means the display the window is on
 void sys_window_center(int display_index = -1);
 // Reduces window's size to fit into the said display bounds, and repositions to the display's center
 void sys_window_fit_in_display(int display_index);
-// Shows or hides system cursor when it's in the game window
 void sys_window_show_cursor(bool on);
-// Locks on unlocks mouse inside the window.
+// Locks or unlocks mouse inside the window.
 // Returns new state of the mouse lock.
 bool sys_window_lock_mouse(bool on);
 bool sys_window_lock_mouse(bool on, const Rect &bounds);
-// Sets mouse position within the game window
 void sys_window_set_mouse(int x, int y);
-// Destroy current game window, if one exists.
 void sys_window_destroy();
-// Set window title text.
 void sys_window_set_title(const char *title);
-// Set window icon.
 // TODO: this is a placeholder, until we figure out the best way to set icon with SDL on wanted systems.
 void sys_window_set_icon();
 
 #if AGS_PLATFORM_OS_WINDOWS
-// Returns game window's handle.
 void *sys_win_get_window();
 #endif

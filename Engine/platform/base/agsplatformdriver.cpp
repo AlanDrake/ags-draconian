@@ -137,7 +137,6 @@ void AGSPlatformDriver::YieldCPU()
     // NOTE: this is called yield, but if we actually yield instead of delay,
     // we get a massive increase in CPU usage.
     this->Delay(1);
-    //std::this_thread::yield();
 }
 
 SetupReturnValue AGSPlatformDriver::RunSetup(const ConfigTree & /*cfg_in*/, const ConfigTree & /*def_cfg_in*/,
@@ -178,10 +177,7 @@ public:
     {
     }
 
-    void OnRegister() override
-    {
-        // do nothing
-    }
+    void OnRegister() override {}
 
     void PrintMessage(const Common::DebugMessage &msg) override
     {
@@ -232,15 +228,13 @@ void AGSPlatformDriver::Delay(int millis)
 
         auto duration = std::min<std::chrono::nanoseconds>(delay_until - now, MaximumDelayBetweenPolling);
         std::this_thread::sleep_for(duration);
-        now = Clock::now(); // update now
+        now = Clock::now();
 
         if (now >= delay_until)
         {
             break;
         }
 
-        // don't allow it to check for debug messages, since this Delay()
-        // call might be from within a debugger polling loop
-        now = Clock::now(); // update now
+        now = Clock::now();
     }
 }

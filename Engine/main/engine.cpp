@@ -347,7 +347,6 @@ void engine_locate_audio_pak()
     }
 }
 
-// Assign asset locations to the AssetManager
 void engine_assign_assetpaths()
 {
     EngineServices &services = EngineServices::Current();
@@ -805,7 +804,6 @@ HError define_gamedata_location_checkall(String &data_path, String &startup_dir)
 #endif
 }
 
-// Define location of the game data
 bool define_gamedata_location()
 {
     EngineServices &services = EngineServices::Current();

@@ -403,10 +403,8 @@ RoomAreaMask debugRoomMask = kRoomAreaNone;
 ObjTexture debugRoomMaskObj;
 int debugMoveListChar = -1;
 ObjTexture debugMoveListObj;
-// Mouse cursor texture
 ObjTexture cursor_tx;
 
-// Custom Shaders collection
 // TODO: RAII wrapper around IGraphicShader and IShaderInstance,
 // should dispose using EngineServices::GfxDriver->DeleteShaderProgram etc.
 std::vector<IGraphicShader *> customShaders;
@@ -422,7 +420,6 @@ std::vector<Point> overcache;
 
 // Room background sprite; dispose_room_background_ddb destroys it when the room is unloaded
 static IDriverDependantBitmap *roomBackgroundBmp = nullptr;
-// Whether room bg was modified
 bool current_background_is_dirty = false;
 
 
@@ -1677,14 +1674,12 @@ static bool spritelistentry_less(const SpriteListEntry &e1, const SpriteListEntr
     return (e1.Z < e2.Z) || ((e1.Z == e2.Z) && (e1.DrawIndex < e2.DrawIndex));
 }
 
-// copy the sorted sprites into the Things To Draw list
 static void draw_sprite_list()
 {
     std::sort(sprlist.begin(), sprlist.end(), spritelistentry_less);
     thingsToDrawList.insert(thingsToDrawList.end(), sprlist.begin(), sprlist.end());
 }
 
-// Push the gathered list of sprites into the active graphic renderer
 void put_sprite_list_on_screen(bool in_room);
 //
 //------------------------------------------------------------------------
@@ -1743,7 +1738,6 @@ void draw_gui_sprite_flipped(Bitmap *ds, int x, int y, Bitmap *sprite, BlendMode
     }
 }
 
-// Avoid freeing and reallocating the memory if possible
 Bitmap *recycle_bitmap(Bitmap *bimp, int coldep, int wid, int hit, bool make_transparent)
 {
     assert(wid > 0 && hit > 0);
@@ -2490,7 +2484,6 @@ void add_walkbehind_image(size_t index, Common::Bitmap *bmp, int x, int y)
 }
 
 
-// Add active room overlays to the sprite list
 static void add_roomovers_for_drawing()
 {
     auto &overs = get_overlays();
@@ -2930,7 +2923,6 @@ void draw_gui_and_overlays()
     set_our_eip(1099);
 }
 
-// Push the gathered list of sprites into the active graphic renderer
 void put_sprite_list_on_screen(bool in_room)
 {
     EngineServices &services = EngineServices::Current();
@@ -2973,7 +2965,6 @@ void GfxDriverOnInitCallback(void *data)
     pl_run_plugin_init_gfx_hooks(EngineServices::Current().GfxDriver->GetDriverID(), data);
 }
 
-// Renders room viewport: hardware gfx driver version
 static void construct_roomview_hw(const Viewport *viewport)
 {
     EngineServices &services = EngineServices::Current();
@@ -3043,7 +3034,6 @@ static void construct_roomview_hw(const Viewport *viewport)
     }
 }
 
-// Renders room viewport: software gfx driver version
 static void construct_roomview_sw(const Viewport *viewport)
 {
     EngineServices &services = EngineServices::Current();
@@ -3116,7 +3106,6 @@ static void construct_room_view()
     clear_draw_list();
 }
 
-// Schedule ui rendering
 static void construct_ui_view()
 {
     EngineServices &services = EngineServices::Current();
@@ -3455,7 +3444,6 @@ void update_room_debug()
     }
 }
 
-// Draw everything
 void render_graphics(IDriverDependantBitmap *extra_bitmap, int extra_x, int extra_y)
 {
     EngineServices &services = EngineServices::Current();

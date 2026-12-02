@@ -553,7 +553,7 @@ void OGLGraphicsDriver::DeleteWindowAndGlContext()
 
 inline bool CanDoFrameBuffer()
 {
-// this has to be redone because it's too confusing
+// TODO: untangle the nested #if branches
 #if AGS_OPENGL_ES2
     return true;
 #else
@@ -669,9 +669,11 @@ void main()
 // (Engine/resource/tintshaderLegacy.fx).
 
 // Uniforms:
-// textID - texture index (usually 0),
-// tintHSV - tint color in HSV,
-// tintAmnTrsLum - tint parameters: amount, translucence (alpha), luminance.
+// iTexture - the sprite texture,
+// iAlpha - the global alpha,
+// iTintHSV - tint color in HSV,
+// iTintAmount - tint amount,
+// iTintLuminance - tint luminance.
 
 static const auto tint_fragment_shader_src = ""
 #if AGS_OPENGL_ES2
@@ -733,9 +735,9 @@ void main()
 // If that will ever become a real problem, we can easily split this shader in two.
 
 // Uniforms:
-// textID - texture index (usually 0),
-// light - light level,
-// alpha - color alpha value.
+// iTexture - the sprite texture,
+// iAlpha - the global alpha,
+// iLight - light level.
 
 static const auto light_fragment_shader_src = ""
 #if AGS_OPENGL_ES2
@@ -762,7 +764,7 @@ void main()
 }
 )EOS";
 
-// blend hack 1: darken to simulate transparency as a replacement to glTexEnvi for blend mode workarounds
+// Blend mode workaround: fades to black by alpha (see RenderTexture)
 static const auto darkenbyalpha_fragment_shader_src = ""
 #if AGS_OPENGL_ES2
                                                       "#version 100 \n"
@@ -784,7 +786,7 @@ void main()
 )EOS";
 
 
-// blend hack 2: lighten  to simulate transparency as a replacement to glTexEnvi for blend mode workarounds
+// Blend mode workaround: fades to white by alpha (see RenderTexture)
 static const auto lightenbyalpha_fragment_shader_src = ""
 #if AGS_OPENGL_ES2
                                                        "#version 100 \n"
@@ -919,7 +921,7 @@ bool OGLGraphicsDriver::CreateShaderProgram(OGLShader::ProgramData &prg, const S
     glAttachShader(program, fragment_shader);
     glLinkProgram(program);
     glGetProgramiv(program, GL_LINK_STATUS, &result);
-    // NOTE: that linker will also repeat warnings from the vertext and fragment shaders
+    // NOTE: the linker will also repeat warnings from the vertex and fragment shaders
     OutputShaderLog(program, name, "program linking", false, result == GL_FALSE);
     if (result == GL_FALSE)
     {
@@ -1265,7 +1267,7 @@ bool OGLGraphicsDriver::GetCopyOfScreenIntoBitmap(Bitmap *destination, const Rec
     }
     else
     {
-        // CHECKME: is this condition still relevant?
+        // TODO: check if selecting GL_FRONT is still needed when reading the screen
 #if !AGS_OPENGL_ES2
         glReadBuffer(GL_FRONT);
 #endif
@@ -1279,7 +1281,7 @@ bool OGLGraphicsDriver::GetCopyOfScreenIntoBitmap(Bitmap *destination, const Rec
     glReadPixels(copy_from.Left, copy_from.Top, copy_from.GetWidth(), copy_from.GetHeight(), GL_RGBA, GL_UNSIGNED_BYTE,
                  buffer.data());
 
-    // Now convert from OGL RGBA to Allegro RGBA pixel format
+    // Now convert from OGL RGBA to the bitmap's 32-bit format, the rows go bottom to top
     uint8_t *src_ptr = buffer.data();
     for (int y = destination->GetHeight() - 1; y >= 0; y--)
     {
@@ -1567,23 +1569,20 @@ void OGLGraphicsDriver::RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y,
         {
         case kBlend_Normal:
             // blend mode is always NORMAL at this point
-            // SetBlendOpRGB(GL_FUNC_ADD, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); // ALPHA
             break;
         case kBlend_Add: SetBlendOpRGB(GL_FUNC_ADD, GL_SRC_ALPHA, GL_ONE); break; // ADD (transparency = strength)
 #ifdef GL_MIN
-        case kBlend_Darken: SetBlendOpRGB(GL_MIN, GL_ONE, GL_ONE); break; // DARKEN
+        case kBlend_Darken: SetBlendOpRGB(GL_MIN, GL_ONE, GL_ONE); break;
 #endif
 #ifdef GL_MAX
-        case kBlend_Lighten: SetBlendOpRGB(GL_MAX, GL_ONE, GL_ONE); break; // LIGHTEN
+        case kBlend_Lighten: SetBlendOpRGB(GL_MAX, GL_ONE, GL_ONE); break;
 #endif
-        case kBlend_Multiply: SetBlendOpRGB(GL_FUNC_ADD, GL_ZERO, GL_SRC_COLOR); break;        // MULTIPLY
-        case kBlend_Screen: SetBlendOpRGB(GL_FUNC_ADD, GL_ONE, GL_ONE_MINUS_SRC_COLOR); break; // SCREEN
+        case kBlend_Multiply: SetBlendOpRGB(GL_FUNC_ADD, GL_ZERO, GL_SRC_COLOR); break;
+        case kBlend_Screen: SetBlendOpRGB(GL_FUNC_ADD, GL_ONE, GL_ONE_MINUS_SRC_COLOR); break;
         case kBlend_Subtract:
             SetBlendOpRGB(GL_FUNC_REVERSE_SUBTRACT, GL_SRC_ALPHA, GL_ONE);
             break; // SUBTRACT (transparency = strength)
-        case kBlend_Exclusion:
-            SetBlendOpRGB(GL_FUNC_ADD, GL_ONE_MINUS_DST_COLOR, GL_ONE_MINUS_SRC_COLOR);
-            break; // EXCLUSION
+        case kBlend_Exclusion: SetBlendOpRGB(GL_FUNC_ADD, GL_ONE_MINUS_DST_COLOR, GL_ONE_MINUS_SRC_COLOR); break;
         // APPROXIMATIONS (need pixel shaders)
         case kBlend_Burn:
             SetBlendOpRGB(GL_FUNC_SUBTRACT, GL_DST_COLOR, GL_ONE_MINUS_DST_COLOR);
@@ -1606,37 +1605,8 @@ void OGLGraphicsDriver::RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y,
         default: break;
         }
 
-        // WORKAROUNDS - BEGIN
-        /*
-    // 2025-03-25@AVD: Reimplemented as _darkenbyAlphaShader and _darkenbyAlphaShader to match D3D output.
-    // Currently, OGL always uses a shader here, which can't be mixed with glTexEnvi this way.
-
-    // allow transparency with blending modes
-    // darken/lighten the base sprite so a higher transparency value makes it trasparent
-    switch (bmpToDraw->GetBlendMode())
-    {
-    case kBlend_Darken:
-    case kBlend_Multiply:
-    case kBlend_Burn: // burn is imperfect due to blend mode, darker than normal even when trasparent
-        // fade to white
-#if !AGS_OPENGL_ES2 // glTexEnvi and glColor4f are not available on OpenGL ES2, need to rewrite the code here
-        glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_ADD);
-        glColor4f(invalpha / 255.f, invalpha / 255.f, invalpha / 255.f, invalpha / 255.f);
-#endif // !AGS_OPENGL_ES2
-        break;
-    case kBlend_Lighten:
-    case kBlend_Screen:
-    case kBlend_Exclusion:
-    case kBlend_Dodge:
-#if !AGS_OPENGL_ES2
-        glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
-        glColor4f(alpha / 255.f, alpha / 255f, alpha / 255.f, alpha / 255.f);
-#endif // !AGS_OPENGL_ES2
-        break;
-    default:
-        break;
-    }
-    */
+        // NOTE: the Darken, Multiply, Burn, Lighten, Screen, Exclusion and Dodge modes get their transparency
+        // from the fade-by-alpha shaders chosen above: glTexEnvi does not work together with a shader
 
         // workaround: extra render pass for the blend modes that cannot be achieved with one
         switch (bitmap->GetBlendMode())
@@ -1647,7 +1617,6 @@ void OGLGraphicsDriver::RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y,
             break;
         default: break;
         }
-        // BLENDMODES WORKAROUNDS - END
 
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 
@@ -1703,7 +1672,6 @@ void OGLGraphicsDriver::RenderImpl(bool clear_draw_lists)
 void OGLGraphicsDriver::RenderToSurface(BackbufferState *state, bool clear_draw_lists)
 {
     SetBackbufferState(state, true);
-    // Save Projection
     _stageMatrixes.Projection = _currentBackbuffer->Projection;
     UpdateGlobalShaderArgValues();
     RenderSpriteBatches();
@@ -1808,7 +1776,7 @@ void OGLGraphicsDriver::SetupPostFx(OGLBitmap *surface, const BackbufferState &b
 void OGLGraphicsDriver::RenderSpriteBatches()
 {
     assert(_currentBackbuffer);
-    // Close unended batches, and issue a warning
+    // Unended batches are a bug: assert, then close them anyway
     assert(_actSpriteBatch == UINT32_MAX);
     while (_actSpriteBatch != UINT32_MAX)
         EndSpriteBatch();
@@ -1873,7 +1841,7 @@ void OGLGraphicsDriver::RenderSpriteBatches()
             _rendSpriteBatch = batch.ID;
             cur_spr = RenderSpriteBatch(batch, cur_spr, use_projection, rend_sz);
             // at this point cur_spr iterator is updated past the last sprite in a sequence;
-            // this may be the end of batch, but also may be the a begginning of a sub-batch
+            // this may be the end of batch, but also may be a beginning of a sub-batch
         }
 
         // Test if we're exiting current batch (and not going into nested ones):
@@ -1978,7 +1946,7 @@ void OGLGraphicsDriver::InitSpriteBatch(size_t index, const SpriteBatchDesc &des
     // because the viewport's coordinates origin is different from sprites.
     glm::mat4 mat_viewport =
         glmex::make_transform2d((float)desc.Transform.X, (float)desc.Transform.Y, desc.Transform.ScaleX,
-                                desc.Transform.ScaleY, // CHECKME: rotation args here
+                                desc.Transform.ScaleY, // TODO: verify the rotation arguments of this transform
                                 Math::DegreesToRadians(desc.Transform.Rotate), pivot_x, -pivot_y);
     glm::mat4 vp_flip_off =
         glmex::translate(rt_size.Width * ((1.f - flip_sx) * 0.5f), rt_size.Height * ((1.f - flip_sy) * 0.5f));
@@ -2627,7 +2595,6 @@ OGLGfxFilter *OGLGraphicsFactory::CreateFilter(const String &id)
 
 void OGLGraphicsDriver::RenderSoftwareGamma()
 {
-    // Soft Gamma
     if (_gamma != 100 && !is_redrawing)
     {
         const Rect &viewport_rect = _currentBackbuffer->Viewport;
@@ -2670,12 +2637,10 @@ void OGLGraphicsDriver::RenderSoftwareGamma()
 
         glUseProgram(0);
     }
-
-    // Soft Gamma - End
 }
 
 } // namespace OGL
 } // namespace Engine
 } // namespace AGS
 
-#endif // AGS_OPENGL_DRIVER
+#endif // AGS_HAS_OPENGL

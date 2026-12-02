@@ -42,9 +42,7 @@ public:
 
     // Maps a symbol name to linear index
     void Add(const String &name, uint32_t index);
-    // Removes a symbol name
     void Remove(const String &name);
-    // Clears the map, removes all entries
     void Clear();
     // Gets an index of a symbol with ** exact ** name match;
     // returns UINT32_MAX on failure
@@ -56,7 +54,7 @@ public:
 
 private:
     // Note we can't use a hash-map here, because we sometimes need to search
-    // by partial keys, so sorting is cruicial
+    // by partial keys, so sorting is crucial
     std::map<String, uint32_t> _lookup;
 };
 
@@ -82,7 +80,6 @@ struct ScriptImport
     // Numeric index of a runtime script to which this import belongs
     int32_t ScriptID = -1;
     ScriptValueHint ValueHint = kScValHint_Unknown;
-    // Fast access reference to the script
     const RuntimeScript *ScriptPtr = nullptr;
 };
 
@@ -94,14 +91,11 @@ class SystemImports
 public:
     SystemImports() = default;
 
-    // Adds a resolved import under given name
     uint32_t Add(const String &name, const RuntimeScriptValue &value, const RuntimeScript *script,
                  ScriptValueHint val_hint = kScValHint_Unknown);
-    // Removes an import
     void Remove(const String &name);
     // Removes all imports registered for the given script instance
     void RemoveScriptExports(const RuntimeScript *script);
-    // Clears the map, removes all entries
     void Clear();
     // Gets an import by exact name match
     const ScriptImport *GetByName(const String &name) const;

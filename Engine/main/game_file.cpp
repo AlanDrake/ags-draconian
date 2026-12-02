@@ -53,7 +53,6 @@ const String DialogScriptObj = "__DialogScripts.o";
 const String ScriptModulesList = "ScriptModules.lst";
 
 
-// Test if engine supports extended capabilities required to run the game
 bool test_game_caps(const std::set<String> &caps, std::set<String> &failed_caps)
 {
     // Currently we support nothing special
@@ -61,7 +60,6 @@ bool test_game_caps(const std::set<String> &caps, std::set<String> &failed_caps)
     return caps.size() == 0;
 }
 
-// Forms a simple list of capability names
 String get_caps_list(const std::set<String> &caps)
 {
     String caps_list;
@@ -80,7 +78,6 @@ HGameFileError game_file_first_open(MainGameSource &src)
     HGameFileError err = OpenMainGameFileFromDefaultAsset(src, EngineServices::Current().Assets.get());
     if (err || err->Code() == kMGFErr_SignatureFailed || err->Code() == kMGFErr_FormatVersionNotSupported)
     {
-        // Log data description for debugging
         Debug::Printf(kDbgMsg_Info, "Opened game data file: %s", src.Filename.GetCStr());
         Debug::Printf(kDbgMsg_Info, "Game data version: %d", src.DataVersion);
         Debug::Printf(kDbgMsg_Info, "Compiled with: %s", src.CompiledWith.GetCStr());
@@ -90,11 +87,9 @@ HGameFileError game_file_first_open(MainGameSource &src)
             Debug::Printf(kDbgMsg_Info, "Requested engine caps: %s", caps_list.GetCStr());
         }
     }
-    // Quit in case of error
     if (!err)
         return err;
 
-    // Test the extended caps
     std::set<String> failed_caps;
     if (!test_game_caps(src.Caps, failed_caps))
     {
@@ -147,9 +142,7 @@ UScript TryLoadScriptAsset(UScript &&existing_script, const String &script_obj_n
 // in the already loaded game data.
 void TryLoadGameScripts(GameDef &game_def)
 {
-    // Global script
     game_def.GlobalScript = TryLoadScriptAsset(std::move(game_def.GlobalScript), GlobalScriptObj, false);
-    // Dialog script
     game_def.DialogScript = TryLoadScriptAsset(std::move(game_def.DialogScript), DialogScriptObj, false);
     // Script modules
     // First load a modules list
@@ -189,14 +182,11 @@ HError load_game_file()
         return err;
 
     //-------------------------------------------------------------------------
-    // Data overrides: for compatibility mode and custom engine support
-    // NOTE: this must be done before UpdateGameData, or certain adjustments
+    // The data version must be known before UpdateGameData, or certain adjustments
     // won't be applied correctly.
     if (src.DataVersion == kGameVersion_Undefined)
         return new GameInitError(kGameInitErr_UnknownDataVersion);
     game.LoadedDataVersion = src.DataVersion;
-
-    // ...
 
     //-------------------------------------------------------------------------
 

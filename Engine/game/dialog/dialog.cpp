@@ -769,7 +769,6 @@ public:
     void Begin() override;
     // End the state, release all resources
     void End() override;
-    // Draw the state
     void Draw() override;
     // Update the state during a game tick
     bool Run() override;
@@ -794,7 +793,6 @@ private:
     bool RunKey(const KeyInput &key_input);
     // Process single mouse event; returns if handled
     bool RunMouse(eAGSMouseButton button, int x, int y);
-    // Process mouse wheel scroll
     bool RunMouseWheel(int wheel);
 
 
@@ -1771,7 +1769,6 @@ public:
     // TODO: a hack, see also the comment below
     ScriptPosition &GetSavedDialogRequestScPos() { return _savedDialogRequestScriptPos; }
 
-    // Runs Dialog state
     void Run();
     // Requests a start of another dialog after current dialog script is completed.
     // This request is scheduled and performed as soon as dialog state receives control.

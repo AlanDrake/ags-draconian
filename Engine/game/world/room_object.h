@@ -73,12 +73,8 @@ public:
     int get_height() const;
     int get_baseline() const;
 
-    // Tells if the "enabled" flag is set
     inline bool is_enabled() const { return (Flags & OBJF_ENABLED) != 0; }
-    // Tells if the "visible" flag is set
     inline bool is_visible() const { return (Flags & OBJF_VISIBLE) != 0; }
-    // Tells if the object is actually meant to be displayed on screen;
-    // this combines both "enabled" and "visible" factors.
     inline bool is_displayed() const { return is_enabled() && is_visible(); }
     inline bool has_explicit_light() const { return (Flags & OBJF_HASLIGHT) != 0; }
     inline bool has_explicit_tint() const { return (Flags & OBJF_HASTINT) != 0; }
@@ -98,11 +94,9 @@ public:
 
     void UpdateCyclingView(Game &game, int ref_id);
     void OnStopMoving();
-    // Calculate wanted frame sound volume based on multiple factors
     int GetFrameSoundVolume() const;
-    // Process the current animation frame for the room object:
-    // play linked sounds, and so forth.
+    // Plays the current frame's linked sound and runs its frame event
     void CheckViewFrame();
-    // Run the arbitrary frame's event if one is associated and character has a handler
+    // Runs the given frame's event, if one is linked and the object has a handler
     bool RunFrameEvent(int view, int loop, int frame);
 };

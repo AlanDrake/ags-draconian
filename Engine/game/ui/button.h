@@ -58,7 +58,6 @@ int Button_GetNormalGraphic(GUIButton *btn);
 void Button_SetNormalGraphic(GUIButton *btn, int slot);
 int Button_GetPushedGraphic(GUIButton *btn);
 void Button_SetPushedGraphic(GUIButton *btn, int slot);
-// Button.TextColor: the color of the button's text.
 int Button_GetTextColor(GUIButton *btn);
 void Button_SetTextColor(GUIButton *btn, int color);
 

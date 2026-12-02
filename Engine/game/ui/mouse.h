@@ -39,9 +39,9 @@ void Mouse_Refresh();
 // Mouse_SetCursor: changes visual appearance to specified cursor
 void Mouse_SetCursor(int cursor_id);
 int Mouse_GetCursor();
-// set_default_cursor: resets visual appearance to current mode (walk, look, etc);
+// Mouse_SetDefaultCursor: resets visual appearance to current mode (walk, look, etc);
 void Mouse_SetDefaultCursor();
-// set_cursor_mode: changes mode and appearance
+// Mouse_SetCursorMode: changes mode and appearance
 void Mouse_SetCursorMode(int new_mode);
 void Mouse_EnableCursorMode(int mode);
 void Mouse_DisableCursorMode(int mode);
@@ -56,13 +56,11 @@ void Mouse_SimulateClick(int button_id);
 
 void enable_cursor_mode(int mode);
 void disable_cursor_mode(int mode);
-// Set new current cursor mode
 void set_cursor_mode(int new_mode);
 // Set new current cursor mode to the first found mode with the given Role;
 // if none found, then sets to the fallback_mode
 void set_cursor_mode_with_role(CursorRole role, int fallback_mode = 0);
 
-// Tells if current mode has this standard role
 bool is_current_cursor_mode(CursorRole role);
 // Tells if current cursor *look* belongs to a cursor with this standard role
 bool is_current_cursor_look(CursorRole role);

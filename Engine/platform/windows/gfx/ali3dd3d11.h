@@ -12,7 +12,7 @@
 //
 //=============================================================================
 //
-// Direct3D 11 graphics factory
+// Direct3D 11 graphics driver
 //
 // Ported from the Direct3D 9 renderer (ali3dd3d.h). Main differences:
 //  - no fixed-function pipeline: all rendering goes through a vertex shader
@@ -105,7 +105,6 @@ struct D3D11TextureTile : public TextureTile
     D3D11RTVPtr rtv; // only for render targets
 };
 
-// Full Direct3D texture data
 struct D3D11Texture : Texture
 {
     std::vector<D3D11TextureTile> _tiles;
@@ -120,9 +119,7 @@ class D3D11Bitmap final : public BaseDDB
 {
 public:
     uint32_t GetRefID() const override { return _data->ID; }
-    // Tells if this DDB has an actual render data assigned to it.
     bool IsValid() const override { return _data != nullptr; }
-    // Attaches new texture data, sets basic render rules
     void AttachData(std::shared_ptr<Texture> txdata, int txflags) override
     {
         _data = std::static_pointer_cast<D3D11Texture>(txdata);
@@ -131,7 +128,6 @@ public:
         _colDepth = _data->Res.ColorDepth;
         _txFlags = txflags;
     }
-    // Detach any internal texture data from this DDB, make this an empty object
     void DetachData() override { _data = nullptr; }
 
     bool GetUseResampler() const override { return _useResampler; }
@@ -188,9 +184,7 @@ public:
     D3D11Shader(const String &name, const D3D11Shader &copy_shader);
     ~D3D11Shader() override = default;
 
-    // Get a number of registered constants
     uint32_t GetConstantCount() override;
-    // Get a registered constant's name, by its sequential index
     String GetConstantName(uint32_t iter_index) override;
     // Get a registered constant's location, by its sequential index;
     // returns UINT32_MAX if no such constant exists
@@ -198,7 +192,6 @@ public:
     // Looks up for the constant in a shader. Returns a valid index if such shader is registered,
     // and constant is present in that shader, or UINT32_MAX on failure.
     uint32_t GetConstantByName(const String &const_name) override;
-    // Reset all shader constants to zero
     void ResetConstants() override;
 
     // A single constant register size *in floats*
@@ -266,25 +259,20 @@ public:
     D3D11ShaderInstance(D3D11Shader *shader, const String &name);
     ~D3D11ShaderInstance() override = default;
 
-    // Returns a IGraphicShader referenced by this shader instance
     IGraphicShader *GetShader() override { return _shader; }
 
-    // Sets shader constant, using constant's index (returned by GetShaderConstant)
     void SetShaderConstantF(uint32_t const_index, float value) override;
     void SetShaderConstantF2(uint32_t const_index, float x, float y) override;
     void SetShaderConstantF3(uint32_t const_index, float x, float y, float z) override;
     void SetShaderConstantF4(uint32_t const_index, float x, float y, float z, float w) override;
 
-    // Gets the allocated size of the constants data
     size_t GetConstantDataSize() override;
-    // Gets array of constants data, where each constant is represented as 4 floats
     void GetConstantData(std::vector<float> &data) override;
 
     const D3D11Shader::ProgramData &GetShaderData() const { return _shader->GetData(); }
     float *GetConstantData() { return _constantData.data(); }
     size_t GetConstantDataSize() const { return _constantData.size(); }
 
-    // Sets a texture as a shader sampler using a zero-based index
     void SetShaderSampler(uint32_t sampler_index, std::shared_ptr<Texture> tex) override;
 
     struct Sampler
@@ -389,37 +377,25 @@ public:
     ///////////////////////////////////////////////////////
     // Identification
     //
-    // Gets graphic driver's identifier
     const char *GetDriverID() override { return "D3D11"; }
-    // Gets graphic driver's "friendly name"
     const char *GetDriverName() override { return "Direct3D 11"; }
 
     ///////////////////////////////////////////////////////
     // Attributes
     //
-    // Tells if this gfx driver requires releasing render targets
-    // in case of display mode change or reset.
-    // Direct3D 11 resources survive display mode changes.
+    // Direct3D 11 resources survive display mode changes
     bool ShouldReleaseRenderTargets() override { return false; }
 
     ///////////////////////////////////////////////////////
     // Mode initialization
     //
-    // Initialize given display mode
     bool SetDisplayMode(const DisplayMode &mode) override;
-    // Updates previously set display mode, accomodating to the new screen size
     void UpdateDeviceScreen(const Size &screen_sz) override;
-    // Set the size of the native image size
     bool SetNativeResolution(const GraphicResolution &native_res) override;
-    // Set game render frame and translation
     bool SetRenderFrame(const Rect &dst_rect) override;
-    // Report which display's color depth option is best suited for the given native color depth
     int GetDisplayDepthForNativeDepth(int native_color_depth) const override;
-    // Gets a list of supported fullscreen display modes
     IGfxModeList *GetSupportedModeList(int display_index, int color_depth) override;
-    // Tells if the given display mode supported
     bool IsModeSupported(const DisplayMode &mode) override;
-    // Gets currently set scaling filter
     PGfxFilter GetGraphicsFilter() const override;
 
     typedef std::shared_ptr<D3D::D3DGfxFilter> PD3D11Filter;
@@ -438,37 +414,26 @@ public:
     ///////////////////////////////////////////////////////
     // Texture management
     //
-    // Gets closest recommended bitmap format (currently - only color depth) for the given original format.
     int GetCompatibleBitmapFormat(int color_depth) override;
-    // Returns available texture memory in bytes, or 0 if this query is not supported
     uint64_t GetAvailableTextureMemory() override;
     // Creates a "raw" DDB, without pixel initialization.
     IDriverDependantBitmap *CreateDDB() override;
     // Creates a "raw" DDB, without pixel initialization.
     IDriverDependantBitmap *CreateDDB(int width, int height, int color_depth, int txflags) override;
-    // Creates DDB intended to be used as a render target (allow render other DDBs on it).
     IDriverDependantBitmap *CreateRenderTargetDDB(int width, int height, int color_depth, int txflags) override;
-    // Updates DBB using the given bitmap.
     void UpdateDDBFromBitmap(IDriverDependantBitmap *ddb, const Bitmap *bitmap) override;
-    // Destroy the DDB; note that this does not dispose the texture unless there's no more refs to it
     void DestroyDDB(IDriverDependantBitmap *ddb) override;
 
-    // Create texture data with the given parameters
     Texture *CreateTexture(int width, int height, int color_depth, int txflags) override;
-    // Update texture data from the given bitmap
     void UpdateTexture(Texture *txdata, const Bitmap *bitmap, bool opaque) override;
-    // Retrieve shared texture data object from the given DDB
     std::shared_ptr<Texture> GetTexture(IDriverDependantBitmap *ddb) override;
 
     ///////////////////////////////////////////////////////
     // Shader management
     //
-    // Returns the expected file extension for the precompiled shader;
-    // NOTE: this is compiled DXBC (shader model 4+), not compatible with the Direct3D 9 ".fxo".
+    // Precompiled shaders are compiled DXBC (shader model 4+), not compatible with the Direct3D 9 ".fxo"
     const char *GetShaderPrecompiledExtension() override { return "cso"; }
-    // Returns the expected file extension for the shader source
     const char *GetShaderSourceExtension() override { return "hlsl"; }
-    // Returns the expected file extension for the shader definition file
     const char *GetShaderDefinitionExtension() override { return "d3ddef"; }
     // Creates shader program from the source code, registers it under given name,
     // returns IGraphicShader, or null on failure.
@@ -478,63 +443,47 @@ public:
     // returns IGraphicShader, or null on failure.
     IGraphicShader *CreateShaderProgram(const String &name, const std::vector<uint8_t> &compiled_data,
                                         const ShaderDefinition *def) override;
-    // Deletes particular shader program.
     void DeleteShaderProgram(IGraphicShader *shader) override;
-    // Creates shader instance for the given shader.
     IShaderInstance *CreateShaderInstance(IGraphicShader *shader, const String &name) override;
-    // Deletes particular shader instance
     void DeleteShaderInstance(IShaderInstance *shader_inst) override;
 
     ///////////////////////////////////////////////////////
     // Preparing a scene
     //
-    // Adds sprite to the active batch, providing it's origin position
     void DrawSprite(int x, int y, IDriverDependantBitmap *ddb) override { DrawSprite(x, y, x, y, ddb); }
     // Adds sprite to the active batch, providing it's origin position and auxiliary
     // position of the left-top image corner in the same coordinate space
     void DrawSprite(int ox, int oy, int ltx, int lty, IDriverDependantBitmap *bitmap) override;
-    // Adds a render event, which runs a callback with the given parameters, to the active batch
     void AddRenderEvent(int evt, int param) override;
-    // Adds fade overlay fx to the active batch
     void SetScreenFade(int red, int green, int blue) override;
     // Adds tint overlay fx to the active batch
     // TODO: redesign this to allow various post-fx per sprite batch?
     void SetScreenTint(int red, int green, int blue) override;
-    // Sets a shader to be applied to the whole screen as a post fx
     void SetScreenShader(IShaderInstance *shinst) override;
-    // Redraw saved draw lists, optionally filtering specific batches
     void RedrawLastFrame(uint32_t batch_skip_filter) override;
 
     ///////////////////////////////////////////////////////
     // Rendering and presenting
     //
-    // Clears the screen rectangle. The coordinates are expected in the **native game resolution**.
     void ClearRectangle(int x1, int y1, int x2, int y2, RGB *color_to_use) override;
-    // Renders draw lists and presents to screen.
     void Render() override;
-    // Renders and presents with additional final offset and flip.
     void Render(int xoff, int yoff, Common::GraphicFlip flip) override;
-    // Renders draw lists onto the provided texture.
     void Render(IDriverDependantBitmap *target) override;
-    // Renders draw lists to backbuffer, but does not call present.
     void RenderToBackBuffer() override;
 
-    // Clears screen rect, coordinates are expected in display resolution
+    // The coordinates are in display resolution
     void ClearScreenRect(const Rect &r, RGB *color_to_use);
 
     ///////////////////////////////////////////////////////
     // Additional operations
     //
-    // Copies contents of the game screen into the DDB
     void GetCopyOfScreenIntoDDB(IDriverDependantBitmap *target, uint32_t batch_skip_filter = 0u) override;
-    // Copies contents of the last rendered game frame into bitmap using simple blit or pixel copy.
     bool GetCopyOfScreenIntoBitmap(Bitmap *destination, const Rect *src_rect, bool at_native_res,
                                    GraphicResolution *want_fmt, uint32_t batch_skip_filter = 0u) override;
 
 protected:
     bool SetVsyncImpl(bool vsync, bool &vsync_res) override;
 
-    // Create DDB using preexisting texture
     IDriverDependantBitmap *CreateDDB(std::shared_ptr<Texture> txdata, int txflags) override;
 
     size_t GetLastDrawEntryIndex() override { return _spriteList.size(); }
@@ -543,7 +492,6 @@ private:
     ///////////////////////////////////////////////////////
     // Mode initialization: implementation
     //
-    // Called after new mode was successfully initialized
     void OnModeSet(const DisplayMode &mode) override;
     bool CreateDisplayMode(const DisplayMode &mode);
     // Creates D3D11 device, immediate context and a windowed swap chain
@@ -605,11 +553,8 @@ private:
     //
     void InitSpriteBatch(size_t index, const SpriteBatchDesc &desc) override;
     void ResetAllBatches() override;
-    // Backup all draw lists in the temp storage
     void BackupDrawLists();
-    // Restore draw lists from the temp storage
     void RestoreDrawLists();
-    // Deletes draw list backups
     void ClearDrawBackups();
     // Mark certain sprite batches to be skipped at the next render
     void FilterSpriteBatches(uint32_t skip_filter);
@@ -651,7 +596,6 @@ private:
     void SetBackbufferState(BackbufferState *state, bool clear);
     // Binds pipeline state which is common for all the sprite drawing
     void ApplyBaseState();
-    // Sets a Direct3D viewport for the current render target.
     void SetD3DViewport(const Rect &rc);
     // Sets the scissor (render clip), clip rect is passed in the "native" coordinates.
     // Optionally pass render_on_texture if the rendering is done to texture, in native coords,
@@ -666,7 +610,6 @@ private:
     size_t RenderSpriteBatch(const D3D11SpriteBatch &batch, size_t from, const Size &rend_sz);
     void RenderSprite(const D3D11DrawListEntry *entry, const glm::mat4 &batch_matrix, const SpriteColorTransform &color,
                       const Size &rend_sz);
-    // Renders given texture onto the current render target
     void RenderTexture(D3D11Bitmap *bitmap, int draw_x, int draw_y, const glm::mat4 &batch_matrix,
                        const SpriteColorTransform &color, const Size &rend_sz);
     // Cleans up render state after rendering a scene

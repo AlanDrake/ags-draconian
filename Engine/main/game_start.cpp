@@ -71,8 +71,7 @@ void initialize_start_and_play_game(int override_start_room, const String &load_
 {
     Game &game = Game::Current();
     try
-    { // BEGIN try for ALI3DEXception
-
+    {
         set_cursor_mode_with_role(kCursorRole_Walk);
 
         if (override_start_room)

@@ -50,10 +50,8 @@ struct OverlayState
     std::queue<size_t> FreeAnimationIDs;
 };
 
-// Gets an actual ScreenOverlay object given its index;
 // validate object, send an error to the logging system on failure
 ScreenOverlay *GetOverlayValidate(const char *apiname, int over_id);
-// Gets an actual ScreenOverlay object from its ScriptOverlay reference;
 // validate object, send an error to the logging system on failure
 inline ScreenOverlay *GetOverlayValidate(const char *apiname, ScriptOverlay *script_over)
 {
@@ -76,7 +74,7 @@ int Overlay_GetX(ScriptOverlay *script_over);
 void Overlay_SetX(ScriptOverlay *script_over, int new_x);
 int Overlay_GetY(ScriptOverlay *script_over);
 void Overlay_SetY(ScriptOverlay *script_over, int new_y);
-// Overlay.Valid: tells if the overlay still exists
+// Overlay.Valid
 int Overlay_GetValid(ScriptOverlay *script_over);
 // Overlay.CreateGraphical: creates an overlay in the screen layer showing the sprite;
 // returns nullptr if the sprite does not exist
@@ -118,7 +116,6 @@ void remove_all_overlays();
 // of their ids, the draw indexes counted from the start again, and the game's count of overlays
 // (GameState::OverlayCount) made the number it has
 void restore_overlays();
-// Returns a ref to overlays list, useful for iterating over them
 // TODO: this should be a CONST ref (if any at all), strictly for reading, but external code writes
 // through it: game.cpp clears it, savegame_blocks.cpp restores it, update.cpp updates the
 // timeouts, game_run.cpp and character.cpp call non-const members
@@ -134,7 +131,6 @@ size_t AddAnimatedOverlay(AnimatedOverlay &&aover);
 void BeginAnimateOverlay(int over_id, int view, int loop, int frame, const ViewAnimateParams &params);
 // Returns the animations list; records of the removed animations stay in it as empty ones
 const std::vector<AnimatedOverlay> &GetAnimatedOverlays();
-// Tells if the overlay with the given ID is animating now
 bool IsOverlayAnimating(int over_id);
 // Returns the overlay's animation, or nullptr if it has none
 AnimatedOverlay *GetOverlayAnimation(int over_id);

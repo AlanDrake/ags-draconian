@@ -73,7 +73,6 @@ static void RectToRECT(const Rect &in_rc, D3DRECT &out_rc)
     out_rc.y2 = in_rc.Bottom + 1;
 }
 
-// Convert a color depth into the corresponding D3D pixel format
 static D3DFORMAT ColorDepthToD3DFormat(int color_depth, bool want_alpha)
 {
     if (want_alpha)
@@ -102,7 +101,7 @@ static D3DFORMAT ColorDepthToD3DFormat(int color_depth, bool want_alpha)
     }
 }
 
-// Convert a D3D pixel format to color depth (bits per pixel).
+// Returns the color depth in bits per pixel, 0 for an unknown format.
 // TODO: this is currently an inversion of ColorDepthToD3DFormat;
 // check later if more formats should be handled.
 static int D3DFormatToColorDepth(D3DFORMAT format)
@@ -116,11 +115,10 @@ static int D3DFormatToColorDepth(D3DFORMAT format)
     case D3DFMT_R8G8B8: return 32;
     case D3DFMT_A8R8G8B8:
     case D3DFMT_X8R8G8B8: return 32;
-    default: return 0; // unknown
+    default: return 0;
     }
 }
 
-// Tells if the pixel format contains valid alpha channel.
 // TODO: this is a very formal implementation, might review this later.
 static bool D3DFormatHasAlpha(D3DFORMAT format)
 {
@@ -288,7 +286,6 @@ bool D3DGfxModeList::GetMode(int index, DisplayMode &mode) const
 }
 
 
-// The custom FVF, which describes the custom vertex structure.
 #define D3DFVF_CUSTOMVERTEX (D3DFVF_XYZ | D3DFVF_NORMAL | D3DFVF_TEX1)
 
 D3DGraphicsDriver::D3DGraphicsDriver(const D3DPtr &d3d)
@@ -340,7 +337,6 @@ void D3DGraphicsDriver::SetupDefaultVertices()
     defaultVertices[0].normal.x = 0.0f;
     defaultVertices[0].normal.y = 0.0f;
     defaultVertices[0].normal.z = -1.0f;
-    //defaultVertices[0].color=0xffffffff;
     defaultVertices[0].tu = 0.0;
     defaultVertices[0].tv = 0.0;
     defaultVertices[1].position.x = 1.0f;
@@ -349,7 +345,6 @@ void D3DGraphicsDriver::SetupDefaultVertices()
     defaultVertices[1].normal.x = 0.0f;
     defaultVertices[1].normal.y = 0.0f;
     defaultVertices[1].normal.z = -1.0f;
-    //defaultVertices[1].color=0xffffffff;
     defaultVertices[1].tu = 1.0;
     defaultVertices[1].tv = 0.0;
     defaultVertices[2].position.x = 0.0f;
@@ -358,7 +353,6 @@ void D3DGraphicsDriver::SetupDefaultVertices()
     defaultVertices[2].normal.x = 0.0f;
     defaultVertices[2].normal.y = 0.0f;
     defaultVertices[2].normal.z = -1.0f;
-    //defaultVertices[2].color=0xffffffff;
     defaultVertices[2].tu = 0.0;
     defaultVertices[2].tv = 1.0;
     defaultVertices[3].position.x = 1.0f;
@@ -367,7 +361,6 @@ void D3DGraphicsDriver::SetupDefaultVertices()
     defaultVertices[3].normal.x = 0.0f;
     defaultVertices[3].normal.y = 0.0f;
     defaultVertices[3].normal.z = -1.0f;
-    //defaultVertices[3].color=0xffffffff;
     defaultVertices[3].tu = 1.0;
     defaultVertices[3].tv = 1.0;
 }
@@ -496,31 +489,12 @@ bool D3DGraphicsDriver::IsModeSupported(const DisplayMode &mode)
 
 bool D3DGraphicsDriver::SupportsGammaControl()
 {
-    /*
-  if ((direct3ddevicecaps.Caps2 & D3DCAPS2_FULLSCREENGAMMA) == 0)
-    return false;
-
-  if (!_mode.IsRealFullscreen())
-    return false;
-  */
     return true;
 }
 
 void D3DGraphicsDriver::SetGamma(int new_gamma)
 {
-    /*
-  for (int i = 0; i < 256; i++) 
-  {
-    int newValue = ((int)defaultgammaramp.red[i] * new_gamma) / 100;
-    if (newValue >= 65535)
-      newValue = 65535;
-    currentgammaramp.red[i] = newValue;
-    currentgammaramp.green[i] = newValue;
-    currentgammaramp.blue[i] = newValue;
-  }
-
-  direct3ddevice->SetGammaRamp(0, D3DSGR_NO_CALIBRATION, &currentgammaramp);
-  */
+    // Does not change the gamma ramp: the gamma is applied by RenderSoftwareGamma
     _gamma = new_gamma;
 }
 
@@ -594,7 +568,7 @@ bool D3DGraphicsDriver::CreateDisplayMode(const DisplayMode &mode)
     d3dpp.BackBufferCount = 1;
     d3dpp.MultiSampleType = D3DMULTISAMPLE_NONE;
     // THIS MUST BE SWAPEFFECT_COPY FOR PlayVideo TO WORK
-    d3dpp.SwapEffect = D3DSWAPEFFECT_COPY; //D3DSWAPEFFECT_DISCARD;
+    d3dpp.SwapEffect = D3DSWAPEFFECT_COPY;
     d3dpp.hDeviceWindow = hwnd;
     d3dpp.Windowed = mode.IsRealFullscreen() ? FALSE : TRUE;
     d3dpp.EnableAutoDepthStencil = FALSE;
@@ -605,11 +579,9 @@ bool D3DGraphicsDriver::CreateDisplayMode(const DisplayMode &mode)
     else
         d3dpp.PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;
 
-    /* If full screen, specify the refresh rate */
-    // TODO find a way to avoid the wrong refreshrate to be set on mode.RefreshRate
-    // for now it's best to let it set automatically, so we prevent alt tab delays due to mismatching refreshrates
-    //if ((d3dpp.Windowed == FALSE) && (mode.RefreshRate > 0))
-    //  d3dpp.FullScreen_RefreshRateInHz = mode.RefreshRate;
+    // NOTE: the refresh rate is left to the driver (D3DPRESENT_RATE_DEFAULT), because a mismatching one
+    // causes alt-tab delays
+    // TODO: find a way to avoid the wrong refresh rate being set on mode.RefreshRate
 
     if (_initGfxCallback != nullptr)
         _initGfxCallback(&d3dpp);
@@ -679,7 +651,6 @@ void D3DGraphicsDriver::InitializeD3DState()
 {
     direct3ddevice->Clear(0, NULL, D3DCLEAR_TARGET, D3DCOLOR_RGBA(0, 0, 0, 255), 0.5f, 0);
 
-    // set the render flags.
     direct3ddevice->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
 
     direct3ddevice->SetRenderState(D3DRS_LIGHTING, true);
@@ -697,8 +668,8 @@ void D3DGraphicsDriver::InitializeD3DState()
     direct3ddevice->SetFVF(D3DFVF_CUSTOMVERTEX);
 
     D3DMATERIAL9 material;
-    ZeroMemory(&material, sizeof(material)); //zero memory ( NEW )
-    material.Diffuse.r = 1.0f;               //diffuse color ( NEW )
+    ZeroMemory(&material, sizeof(material));
+    material.Diffuse.r = 1.0f;
     material.Diffuse.g = 1.0f;
     material.Diffuse.b = 1.0f;
     direct3ddevice->SetMaterial(&material);
@@ -706,7 +677,7 @@ void D3DGraphicsDriver::InitializeD3DState()
     D3DLIGHT9 d3d_light;
     ZeroMemory(&d3d_light, sizeof(D3DLIGHT9));
 
-    // Set up a white point light.
+    // Set up a white directional light.
     d3d_light.Type = D3DLIGHT_DIRECTIONAL;
     d3d_light.Diffuse.r = 1.0f;
     d3d_light.Diffuse.g = 1.0f;
@@ -719,24 +690,16 @@ void D3DGraphicsDriver::InitializeD3DState()
     d3d_light.Specular.g = 1.0f;
     d3d_light.Specular.b = 1.0f;
 
-    // Position it high in the scene and behind the user.
-    // Remember, these coordinates are in world space, so
-    // the user could be anywhere in world space, too.
-    // For the purposes of this example, assume the user
-    // is at the origin of world space.
     d3d_light.Direction.x = 0.0f;
     d3d_light.Direction.y = 0.0f;
     d3d_light.Direction.z = 1.0f;
 
-    // Don't attenuate.
     d3d_light.Attenuation0 = 1.0f;
     d3d_light.Range = 1000.0f;
 
-    // Set the property information for the first light.
     direct3ddevice->SetLight(0, &d3d_light);
     direct3ddevice->LightEnable(0, TRUE);
 
-    // Set gamma
     direct3ddevice->SetGammaRamp(0, D3DSGR_NO_CALIBRATION, &currentgammaramp);
 
     // If we already have a render frame configured, then setup viewport immediately
@@ -763,7 +726,6 @@ void D3DGraphicsDriver::SetupViewport()
     // Clear the screen before setting a viewport.
     ClearScreenRect(RectWH(0, 0, _mode.Width, _mode.Height), nullptr);
 
-    // Set Viewport.
     SetD3DViewport(_dstRect, _srcRect.GetSize());
 
     D3DSurfacePtr backbuffer;
@@ -837,7 +799,6 @@ void D3DGraphicsDriver::CreateVirtualScreen()
     if (!IsModeSet() || !IsNativeSizeValid())
         return;
 
-    // Set up native surface
     // TODO: maybe not do this always, but only allocate if necessary
     // when render option is set, or temporarily for making a screenshot.
     if (_nativeSurface)
@@ -1052,8 +1013,7 @@ void D3DGraphicsDriver::AssignBaseShaderArgs(D3DShader::ProgramData &prg, const 
     if (def)
     {
         prg.Constants = def->Constants;
-        // Allocate a buffer big enough to contain all constants;
-        // cap the register amount for safety
+        // Cap the register index for safety, and order the constants by register
         for (auto &cc : prg.Constants)
         {
             if (cc.second > reg_cap)
@@ -1539,21 +1499,18 @@ void D3DGraphicsDriver::RenderTexture(D3DBitmap *bitmap, int draw_x, int draw_y,
         {
         case kBlend_Normal:
             // blend mode is always NORMAL at this point
-            // SetBlendOpRGB(D3DBLENDOP_ADD, D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA); // ALPHA
             break;
         case kBlend_Add:
             SetBlendOpRGB(D3DBLENDOP_ADD, D3DBLEND_SRCALPHA, D3DBLEND_ONE);
             break; // ADD (transparency = strength)
-        case kBlend_Darken: SetBlendOpRGB(D3DBLENDOP_MIN, D3DBLEND_ONE, D3DBLEND_ONE); break;         // DARKEN
-        case kBlend_Lighten: SetBlendOpRGB(D3DBLENDOP_MAX, D3DBLEND_ONE, D3DBLEND_ONE); break;        // LIGHTEN
-        case kBlend_Multiply: SetBlendOpRGB(D3DBLENDOP_ADD, D3DBLEND_ZERO, D3DBLEND_SRCCOLOR); break; // MULTIPLY
-        case kBlend_Screen: SetBlendOpRGB(D3DBLENDOP_ADD, D3DBLEND_ONE, D3DBLEND_INVSRCCOLOR); break; // SCREEN
+        case kBlend_Darken: SetBlendOpRGB(D3DBLENDOP_MIN, D3DBLEND_ONE, D3DBLEND_ONE); break;
+        case kBlend_Lighten: SetBlendOpRGB(D3DBLENDOP_MAX, D3DBLEND_ONE, D3DBLEND_ONE); break;
+        case kBlend_Multiply: SetBlendOpRGB(D3DBLENDOP_ADD, D3DBLEND_ZERO, D3DBLEND_SRCCOLOR); break;
+        case kBlend_Screen: SetBlendOpRGB(D3DBLENDOP_ADD, D3DBLEND_ONE, D3DBLEND_INVSRCCOLOR); break;
         case kBlend_Subtract:
             SetBlendOpRGB(D3DBLENDOP_REVSUBTRACT, D3DBLEND_SRCALPHA, D3DBLEND_ONE);
             break; // SUBTRACT (transparency = strength)
-        case kBlend_Exclusion:
-            SetBlendOpRGB(D3DBLENDOP_ADD, D3DBLEND_INVDESTCOLOR, D3DBLEND_INVSRCCOLOR);
-            break; // EXCLUSION
+        case kBlend_Exclusion: SetBlendOpRGB(D3DBLENDOP_ADD, D3DBLEND_INVDESTCOLOR, D3DBLEND_INVSRCCOLOR); break;
         // APPROXIMATIONS (need pixel shaders)
         case kBlend_Burn:
             SetBlendOpRGB(D3DBLENDOP_SUBTRACT, D3DBLEND_DESTCOLOR, D3DBLEND_INVDESTCOLOR);
@@ -1813,7 +1770,7 @@ void D3DGraphicsDriver::SetupPostFx(D3DBitmap *surface, const BackbufferState &b
 void D3DGraphicsDriver::RenderSpriteBatches()
 {
     assert(_currentBackbuffer);
-    // Close unended batches, and issue a warning
+    // Unended batches are a bug: assert, then close them anyway
     assert(_actSpriteBatch == UINT32_MAX);
     while (_actSpriteBatch != UINT32_MAX)
         EndSpriteBatch();
@@ -1877,7 +1834,7 @@ void D3DGraphicsDriver::RenderSpriteBatches()
             _rendSpriteBatch = batch.ID;
             cur_spr = RenderSpriteBatch(batch, cur_spr, rend_sz);
             // at this point cur_spr iterator is updated past the last sprite in a sequence;
-            // this may be the end of batch, but also may be the a begginning of a sub-batch
+            // this may be the end of batch, but also may be a beginning of a sub-batch
         }
 
         // Test if we're exiting current batch (and not going into nested ones):
@@ -2614,7 +2571,6 @@ bool D3DGraphicsFactory::Init()
 
 void D3DGraphicsDriver::RenderSoftwareGamma()
 {
-    // Soft Gamma
     if (_gamma != 100 && !is_redrawing)
     {
         const Rect &viewport_rect = _currentBackbuffer->Viewport;
@@ -2641,8 +2597,6 @@ void D3DGraphicsDriver::RenderSoftwareGamma()
         direct3ddevice->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
         direct3ddevice->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
     }
-
-    // Soft Gamma - End
 }
 
 } // namespace D3D

@@ -259,7 +259,6 @@ static DXGI_FORMAT TextureFormat(bool opaque)
     return opaque ? DXGI_FORMAT_B8G8R8X8_UNORM : DXGI_FORMAT_B8G8R8A8_UNORM;
 }
 
-// Tells if the pixel format contains valid alpha channel.
 static bool DXGIFormatHasAlpha(DXGI_FORMAT format)
 {
     switch (format)
@@ -702,7 +701,7 @@ bool D3D11GraphicsDriver::CreateDeviceObjects()
             SDL_SetError("Failed to create sampler state");
             return false;
         }
-        // Extra shader samplers used D3D9 defaults: point filter, wrap addressing
+        // Extra shader samplers use the D3D9 defaults: point filter, wrap addressing
         sd.Filter = D3D11_FILTER_MIN_MAG_MIP_POINT;
         sd.AddressU = sd.AddressV = sd.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
         hr = _device->CreateSamplerState(&sd, _samplerAux.Acquire());
@@ -917,7 +916,7 @@ bool D3D11GraphicsDriver::CreateDeviceAndSwapChain(void *hwnd, int display_index
     sd.SwapEffect = DXGI_SWAP_EFFECT_SEQUENTIAL;
     sd.Flags = DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
 
-    // NOTE: plugins that used to receive D3DPRESENT_PARAMETERS now receive DXGI_SWAP_CHAIN_DESC
+    // NOTE: plugins receive DXGI_SWAP_CHAIN_DESC here (Direct3D 9: D3DPRESENT_PARAMETERS)
     if (_initGfxCallback != nullptr)
         _initGfxCallback(&sd);
 
@@ -1090,7 +1089,6 @@ void D3D11GraphicsDriver::SetupViewport()
     const float src_width = _srcRect.GetWidth();
     const float src_height = _srcRect.GetHeight();
 
-    // Setup orthographic projection matrix
     glm::mat4 identity(1.f);
     glm::mat4 mat_ortho = glmex::ortho_d3d(src_width, src_height);
 
@@ -1100,7 +1098,6 @@ void D3D11GraphicsDriver::SetupViewport()
     // Clear the screen before setting a viewport.
     ClearScreenRect(RectWH(0, 0, _mode.Width, _mode.Height), nullptr);
 
-    // Set Viewport.
     SetD3DViewport(_dstRect);
 
     _screenBackbuffer =
@@ -1732,29 +1729,25 @@ void D3D11GraphicsDriver::RenderTexture(D3D11Bitmap *bitmap, int draw_x, int dra
         break;
     case kBlend_Add:
         blend.RGB = D3D11BlendFunc(D3D11_BLEND_OP_ADD, D3D11_BLEND_SRC_ALPHA, D3D11_BLEND_ONE);
-        break; // ADD (transparency = strength)
-    case kBlend_Darken:
-        blend.RGB = D3D11BlendFunc(D3D11_BLEND_OP_MIN, D3D11_BLEND_ONE, D3D11_BLEND_ONE);
-        break; // DARKEN
-    case kBlend_Lighten:
-        blend.RGB = D3D11BlendFunc(D3D11_BLEND_OP_MAX, D3D11_BLEND_ONE, D3D11_BLEND_ONE);
-        break; // LIGHTEN
+        break; // transparency = strength
+    case kBlend_Darken: blend.RGB = D3D11BlendFunc(D3D11_BLEND_OP_MIN, D3D11_BLEND_ONE, D3D11_BLEND_ONE); break;
+    case kBlend_Lighten: blend.RGB = D3D11BlendFunc(D3D11_BLEND_OP_MAX, D3D11_BLEND_ONE, D3D11_BLEND_ONE); break;
     case kBlend_Multiply:
         blend.RGB = D3D11BlendFunc(D3D11_BLEND_OP_ADD, D3D11_BLEND_ZERO, D3D11_BLEND_SRC_COLOR);
-        break; // MULTIPLY
+        break;
     case kBlend_Screen:
         blend.RGB = D3D11BlendFunc(D3D11_BLEND_OP_ADD, D3D11_BLEND_ONE, D3D11_BLEND_INV_SRC_COLOR);
-        break; // SCREEN
+        break;
     case kBlend_Subtract:
         blend.RGB = D3D11BlendFunc(D3D11_BLEND_OP_REV_SUBTRACT, D3D11_BLEND_SRC_ALPHA, D3D11_BLEND_ONE);
-        break; // SUBTRACT (transparency = strength)
+        break; // transparency = strength
     case kBlend_Exclusion:
         blend.RGB = D3D11BlendFunc(D3D11_BLEND_OP_ADD, D3D11_BLEND_INV_DEST_COLOR, D3D11_BLEND_INV_SRC_COLOR);
-        break; // EXCLUSION
+        break;
     // APPROXIMATIONS (need pixel shaders)
     case kBlend_Burn:
         blend.RGB = D3D11BlendFunc(D3D11_BLEND_OP_SUBTRACT, D3D11_BLEND_DEST_COLOR, D3D11_BLEND_INV_DEST_COLOR);
-        break; // LINEAR BURN (approximation)
+        break; // approximation of linear burn
     case kBlend_Dodge:
         blend.RGB = D3D11BlendFunc(D3D11_BLEND_OP_ADD, D3D11_BLEND_DEST_COLOR, D3D11_BLEND_ONE);
         break; // fake color dodge (half strength of the real thing)
@@ -1801,7 +1794,6 @@ void D3D11GraphicsDriver::RenderTexture(D3D11Bitmap *bitmap, int draw_x, int dra
 
     if (bitmap->GetShader())
     {
-        // Use custom shader
         D3D11ShaderInstance *shader_inst = (D3D11ShaderInstance *)bitmap->GetShader();
         const D3D11Shader::ProgramData *program = &shader_inst->GetShaderData();
         ps = program->ShaderPtr.get();
@@ -1829,7 +1821,6 @@ void D3D11GraphicsDriver::RenderTexture(D3D11Bitmap *bitmap, int draw_x, int dra
     }
     else if (do_tint)
     {
-        // Use Tinting pixel shader
         rgb_to_hsv(tint_r, tint_g, tint_b, &ps_consts[0], &ps_consts[1], &ps_consts[2]);
         ps_consts[0] /= 360.0f; // In HSV, Hue is 0-360
         ps_consts[3] = (float)tint_sat / 255.0f;
@@ -1880,7 +1871,7 @@ void D3D11GraphicsDriver::RenderTexture(D3D11Bitmap *bitmap, int draw_x, int dra
         {
             // BLENDMODES WORKAROUNDS - BEGIN (blend states can only approximate these)
             // allow transparency with blending modes
-            // darken/lighten the base sprite so a higher transparency value makes it trasparent
+            // darken/lighten the base sprite so a higher transparency value makes it transparent
             switch (blend_mode)
             {
             case kBlend_Darken:
@@ -2343,7 +2334,7 @@ void D3D11GraphicsDriver::RenderSpriteBatches()
             _rendSpriteBatch = batch.ID;
             cur_spr = RenderSpriteBatch(batch, cur_spr, rend_sz);
             // at this point cur_spr iterator is updated past the last sprite in a sequence;
-            // this may be the end of batch, but also may be the a begginning of a sub-batch
+            // this may be the end of batch, but also may also be a beginning of a sub-batch
         }
 
         // Test if we're exiting current batch (and not going into nested ones):
@@ -2391,7 +2382,7 @@ size_t D3D11GraphicsDriver::RenderSpriteBatch(const D3D11SpriteBatch &batch, siz
         {
         case DRAWENTRY_STAGECALLBACK:
             // raw-draw plugin support
-            // NOTE: the plugins now receive ID3D11Device*, rather than IDirect3DDevice9*
+            // NOTE: the plugins receive ID3D11Device* (Direct3D 9: IDirect3DDevice9*)
             int sx, sy;
             if (auto *ddb = DoSpriteEvtCallback(e.x, reinterpret_cast<intptr_t>(_device.get()), sx, sy))
             {
@@ -2482,7 +2473,6 @@ void D3D11GraphicsDriver::InitSpriteBatch(size_t index, const SpriteBatchDesc &d
         viewport = RectWH(rt_size);
     }
 
-    // Assign the new spritebatch
     if (_spriteBatches.size() <= index)
         _spriteBatches.resize(index + 1);
     _spriteBatches[index] =

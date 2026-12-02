@@ -56,17 +56,14 @@ bool AssertInvItem(const char *api_name, int item_id);
 
 // Sets the sprite of the item's cursor; refreshes the cursor if this item is the one in use.
 void InventoryItem_SetCursorGraphic(ScriptInvItem *item, int sprite);
-// Returns the sprite of the item's cursor.
 int InventoryItem_GetCursorGraphic(ScriptInvItem *item);
 // Sets the item's sprite and marks the inventory GUIs for update.
 void InventoryItem_SetGraphic(ScriptInvItem *item, int sprite);
 // Sets the item's display name; quits if the item is invalid.
 void InventoryItem_SetName(ScriptInvItem *item, const char *new_name);
-// Returns the item's index.
 int InventoryItem_GetID(ScriptInvItem *item);
 // Returns the item's display name as a new script string.
 const char *InventoryItem_GetName_New(ScriptInvItem *item);
-// Returns the item's sprite.
 int InventoryItem_GetGraphic(ScriptInvItem *item);
 // Runs the item's event for the cursor mode, then its any-click event.
 void InventoryItem_RunInteraction(ScriptInvItem *item, int mood);
