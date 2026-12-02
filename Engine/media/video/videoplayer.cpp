@@ -471,7 +471,7 @@ void VideoPlayer::BufferAudio()
     std::unique_ptr<SoundBuffer> audio_frame;
     if (_audioFramePool.empty())
     {
-        audio_frame.reset(new SoundBuffer());
+        audio_frame = std::make_unique<SoundBuffer>();
     }
     else
     {

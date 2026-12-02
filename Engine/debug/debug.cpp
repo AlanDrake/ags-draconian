@@ -244,13 +244,13 @@ static void apply_log_config(const ConfigTree &cfg, const String &log_id, bool d
             }
             else if (group_name[0u] != '+')
             {
-                group_filters.push_back(std::make_pair(group_name, message_type));
+                group_filters.emplace_back(group_name, message_type);
             }
             else
             {
                 const auto groups = parse_log_multigroup(group_name);
                 for (const auto &g : groups)
-                    group_filters.push_back(std::make_pair(g, message_type));
+                    group_filters.emplace_back(g, message_type);
             }
         }
     }

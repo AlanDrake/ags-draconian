@@ -1012,7 +1012,7 @@ void OGLGraphicsDriver::OutputShaderLog(GLuint obj_id, const String &shader_name
         Debug::Printf(mt, "ERROR: OpenGL: shader \"%s\" %s:", shader_name.GetCStr(), step_name);
     else
         Debug::Printf(mt, "OpenGL: shader \"%s\" %s:", shader_name.GetCStr(), step_name);
-    if (error_log.size() > 0)
+    if (!error_log.empty())
     {
         Debug::Printf(mt, "----------------------------------------");
         Debug::Printf(mt, "%s", error_log.data());
@@ -1347,7 +1347,7 @@ void OGLGraphicsDriver::RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y,
     if (bitmap->GetShader())
     {
         // Use custom shader
-        OGLShaderInstance *shader_inst = (OGLShaderInstance *)bitmap->GetShader();
+        OGLShaderInstance *shader_inst = static_cast<OGLShaderInstance *>(bitmap->GetShader());
         program = &shader_inst->GetShaderData();
         glUseProgram(program->Program);
 
@@ -1893,7 +1893,7 @@ size_t OGLGraphicsDriver::RenderSpriteBatch(const OGLSpriteBatch &batch, size_t 
             int sx, sy;
             if (auto *ddb = DoSpriteEvtCallback(e.x, 0, sx, sy))
             {
-                auto stage_entry = OGLDrawListEntry((OGLBitmap *)ddb, batch.ID, sx, sy);
+                auto stage_entry = OGLDrawListEntry(static_cast<OGLBitmap *>(ddb), batch.ID, sx, sy);
                 RenderSprite(&stage_entry, projection, batch.Matrix, batch.Color, surface_size);
             }
             break;
@@ -2129,15 +2129,17 @@ void OGLGraphicsDriver::UpdateTextureRegion(OGLTextureTile *tile, const Bitmap *
         {
             for (int y = 0; y < tile_height; y++)
             {
-                unsigned int *edge_left_col = (unsigned int *)(orig_ptr + y * pitch + (tile_x - 1) * sizeof(int));
-                unsigned int *bm_left_col = (unsigned int *)(orig_ptr + y * pitch + (tile_x) * sizeof(int));
+                unsigned int *edge_left_col =
+                    reinterpret_cast<unsigned int *>(orig_ptr + y * pitch + (tile_x - 1) * sizeof(int));
+                unsigned int *bm_left_col =
+                    reinterpret_cast<unsigned int *>(orig_ptr + y * pitch + (tile_x) * sizeof(int));
                 *edge_left_col = *bm_left_col & 0x00FFFFFF;
             }
         }
         for (int y = 0; y < tile_height; y++)
         {
             unsigned int *edge_right_col =
-                (unsigned int *)(orig_ptr + y * pitch + (tile_x + tile->width) * sizeof(int));
+                reinterpret_cast<unsigned int *>(orig_ptr + y * pitch + (tile_x + tile->width) * sizeof(int));
             unsigned int *bm_right_col = edge_right_col - 1;
             *edge_right_col = *bm_right_col & 0x00FFFFFF;
         }
@@ -2146,15 +2148,15 @@ void OGLGraphicsDriver::UpdateTextureRegion(OGLTextureTile *tile, const Bitmap *
     {
         if (tile_y > 0)
         {
-            unsigned int *edge_top_row = (unsigned int *)(orig_ptr + pitch * (tile_y - 1));
-            unsigned int *bm_top_row = (unsigned int *)(orig_ptr + pitch * (tile_y));
+            unsigned int *edge_top_row = reinterpret_cast<unsigned int *>(orig_ptr + pitch * (tile_y - 1));
+            unsigned int *bm_top_row = reinterpret_cast<unsigned int *>(orig_ptr + pitch * (tile_y));
             for (int x = 0; x < tile_width; x++)
             {
                 edge_top_row[x] = bm_top_row[x] & 0x00FFFFFF;
             }
         }
-        unsigned int *edge_bottom_row = (unsigned int *)(orig_ptr + pitch * (tile_y + tile->height));
-        unsigned int *bm_bottom_row = (unsigned int *)(orig_ptr + pitch * (tile_y + tile->height - 1));
+        unsigned int *edge_bottom_row = reinterpret_cast<unsigned int *>(orig_ptr + pitch * (tile_y + tile->height));
+        unsigned int *bm_bottom_row = reinterpret_cast<unsigned int *>(orig_ptr + pitch * (tile_y + tile->height - 1));
         for (int x = 0; x < tile_width; x++)
         {
             edge_bottom_row[x] = bm_bottom_row[x] & 0x00FFFFFF;

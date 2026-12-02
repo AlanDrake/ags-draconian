@@ -697,8 +697,8 @@ void run_screen_transition(ScreenTransitionStyle style, bool fade_in, int speed)
                              : (ScreenTransition *)new ScreenBoxOut(fade_in, speed, game.Play.FadeColorRed,
                                                                     game.Play.FadeColorGreen, game.Play.FadeColorBlue));
         break;
-    case kScrTran_Crossfade: transition.reset(new ScreenCrossfade(fade_in, speed)); break;
-    case kScrTran_Dissolve: transition.reset(new ScreenDissolve(fade_in, speed)); break;
+    case kScrTran_Crossfade: transition = std::make_unique<ScreenCrossfade>(fade_in, speed); break;
+    case kScrTran_Dissolve: transition = std::make_unique<ScreenDissolve>(fade_in, speed); break;
     default: return;
     }
 

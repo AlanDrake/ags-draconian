@@ -1310,7 +1310,7 @@ void D3DGraphicsDriver::RenderTexture(D3DBitmap *bitmap, int draw_x, int draw_y,
     if (bitmap->GetShader())
     {
         // Use custom shader
-        D3DShaderInstance *shader_inst = (D3DShaderInstance *)bitmap->GetShader();
+        D3DShaderInstance *shader_inst = static_cast<D3DShaderInstance *>(bitmap->GetShader());
         const D3DShader::ProgramData *program = &shader_inst->GetShaderData();
         direct3ddevice->SetPixelShader(program->ShaderPtr.get());
 
@@ -1885,7 +1885,7 @@ size_t D3DGraphicsDriver::RenderSpriteBatch(const D3DSpriteBatch &batch, size_t 
             int sx, sy;
             if (auto *ddb = DoSpriteEvtCallback(e.x, reinterpret_cast<intptr_t>(direct3ddevice.get()), sx, sy))
             {
-                auto stage_entry = D3DDrawListEntry((D3DBitmap *)ddb, batch.ID, sx, sy);
+                auto stage_entry = D3DDrawListEntry(static_cast<D3DBitmap *>(ddb), batch.ID, sx, sy);
                 RenderSprite(&stage_entry, batch.Matrix, batch.Color, rend_sz);
             }
             break;
@@ -2081,7 +2081,7 @@ void D3DGraphicsDriver::UpdateTextureRegion(D3DTextureTile *tile, const Bitmap *
     auto &texture = tile->texture;
 
     D3DLOCKED_RECT locked_region;
-    HRESULT hr = texture->LockRect(0, &locked_region, NULL, D3DLOCK_NOSYSLOCK | D3DLOCK_DISCARD);
+    HRESULT hr = texture->LockRect(0, &locked_region, nullptr, D3DLOCK_NOSYSLOCK | D3DLOCK_DISCARD);
     if (hr != D3D_OK)
     {
         throw Ali3DException("Unable to lock texture");
@@ -2339,8 +2339,9 @@ Texture *D3DGraphicsDriver::CreateTexture(int width, int height, int color_depth
             // NOTE: pay attention that the texture format depends on the **display mode**'s color format,
             // rather than source bitmap's color depth!
             D3DFORMAT texture_fmt = ColorDepthToD3DFormat(_mode.ColorDepth, (txflags & kTxFlags_Opaque) == 0);
-            HRESULT hr = direct3ddevice->CreateTexture(this_allocated_width, this_allocated_height, 1, texture_use,
-                                                       texture_fmt, texture_pool, this_tile->texture.Acquire(), NULL);
+            HRESULT hr =
+                direct3ddevice->CreateTexture(this_allocated_width, this_allocated_height, 1, texture_use, texture_fmt,
+                                              texture_pool, this_tile->texture.Acquire(), nullptr);
             if (hr != D3D_OK)
             {
                 throw Ali3DException(
@@ -2544,7 +2545,7 @@ bool D3DGraphicsFactory::Init()
     }
 
     typedef IDirect3D9 *WINAPI D3D9CreateFn(UINT);
-    D3D9CreateFn *create_direct3d = (D3D9CreateFn *)_library.GetFunctionAddress("Direct3DCreate9");
+    D3D9CreateFn *create_direct3d = reinterpret_cast<D3D9CreateFn *>(_library.GetFunctionAddress("Direct3DCreate9"));
     if (!create_direct3d)
     {
         _library.Unload();

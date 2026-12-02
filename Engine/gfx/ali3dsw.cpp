@@ -348,7 +348,7 @@ IDriverDependantBitmap *SDLRendererGraphicsDriver::CreateRenderTargetDDB(int wid
 
 void SDLRendererGraphicsDriver::UpdateDDBFromBitmap(IDriverDependantBitmap *ddb, const Bitmap *bitmap)
 {
-    ALSoftwareBitmap *al_sw_bmp = (ALSoftwareBitmap *)ddb;
+    ALSoftwareBitmap *al_sw_bmp = static_cast<ALSoftwareBitmap *>(ddb);
     al_sw_bmp->SetBitmap(const_cast<Bitmap *>(bitmap));
 }
 

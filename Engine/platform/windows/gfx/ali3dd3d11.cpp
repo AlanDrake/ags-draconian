@@ -1794,7 +1794,7 @@ void D3D11GraphicsDriver::RenderTexture(D3D11Bitmap *bitmap, int draw_x, int dra
 
     if (bitmap->GetShader())
     {
-        D3D11ShaderInstance *shader_inst = (D3D11ShaderInstance *)bitmap->GetShader();
+        D3D11ShaderInstance *shader_inst = static_cast<D3D11ShaderInstance *>(bitmap->GetShader());
         const D3D11Shader::ProgramData *program = &shader_inst->GetShaderData();
         ps = program->ShaderPtr.get();
 
@@ -2386,7 +2386,7 @@ size_t D3D11GraphicsDriver::RenderSpriteBatch(const D3D11SpriteBatch &batch, siz
             int sx, sy;
             if (auto *ddb = DoSpriteEvtCallback(e.x, reinterpret_cast<intptr_t>(_device.get()), sx, sy))
             {
-                auto stage_entry = D3D11DrawListEntry((D3D11Bitmap *)ddb, batch.ID, sx, sy);
+                auto stage_entry = D3D11DrawListEntry(static_cast<D3D11Bitmap *>(ddb), batch.ID, sx, sy);
                 RenderSprite(&stage_entry, batch.Matrix, batch.Color, rend_sz);
             }
             break;
