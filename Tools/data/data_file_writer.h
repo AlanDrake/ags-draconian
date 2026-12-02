@@ -48,25 +48,17 @@ struct CompiledData
     explicit CompiledData(const DataUtil::GameData &game);
 };
 
-// Writes one character's CharacterDef record
 void WriteCharacter(Stream *out, const DataUtil::GameData &game, const DataUtil::CharacterData &character, int index);
-// Writes one inventory item record
 void WriteInventoryItem(Stream *out, const DataUtil::InventoryItemData &item);
-// Writes one mouse cursor record
 void WriteCursor(Stream *out, const DataUtil::CursorData &cursor);
-// Writes the text parser's word dictionary
 void WriteTextParserDictionary(const DataUtil::GameData &game, Stream *out);
-// Makes the game file's record of one view, with its loops and frames
 ViewDef MakeViewDef(const DataUtil::GameData &game, const DataUtil::ViewData &view);
-// Makes the game file's record of one audio clip type, which has the given ID
 AudioClipTypeDef MakeAudioClipTypeDef(const DataUtil::AudioTypeData &type, int id);
-// Makes the game file's record of one audio clip; a clip without an ID gets its index
+// A clip without an ID gets its index
 AudioClipDef MakeAudioClipDef(const DataUtil::AudioClipData &clip, int index);
 // Writes the "v363_dialogsnew" extension payload: the dialog topics
 void WriteExt363Dialogs(Stream *out, const DataUtil::GameData &game);
-// Writes a custom property schema
 void WritePropertySchemaBlock(Stream *out, const std::vector<DataUtil::CustomPropertySchemaItem> &schema);
-// Writes one object's custom property values
 void WritePropertyValues(Stream *out, const std::vector<DataUtil::CustomPropertyValue> &properties);
 // Returns the code page of the game text encoding setting ("UTF-8" or "ANSI")
 int ParseGameTextEncodingCodePage(const Common::String &value);
@@ -116,7 +108,6 @@ namespace DataUtil
 using AGS::Common::HError;
 using AGS::Common::Stream;
 
-// Serializes the game data to the game28.dta format.
 HError WriteGameData28(const GameData &game, std::unique_ptr<Stream> &&out);
 
 } // namespace DataUtil

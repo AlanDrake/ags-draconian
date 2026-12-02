@@ -226,7 +226,7 @@ void EntityListParser::GetAllElems(DocElem game_root, std::vector<DocElem> &elem
         return;
     DocElem node = list_root;
     if (folder_elem)
-    { // Get the main folder
+    {
         node = node->FirstChildElement(folder_elem);
         if (!node)
             return;
@@ -242,7 +242,7 @@ void EntityListParser::GetAllElems(DocElem game_root, std::vector<DocElem> &elem
         return;
     DocElem node = list_root;
     if (folder_elem)
-    { // Get the main folder
+    {
         node = node->FirstChildElement(folder_elem);
         if (!node)
             return;
@@ -1162,7 +1162,7 @@ void ReadEntityRef(DataUtil::EntityRef &ent, EntityParser &parser, DocElem elem)
     ent.TypeName = parser.ReadType(elem);
     ent.ID = parser.ReadID(elem);
     String name = parser.ReadScriptName(elem);
-    // Remove any non-alphanumeric characters from the script name
+    // Keep only the characters that a script name may have
     for (size_t c = 0; c < name.GetLength(); ++c)
     {
         if (!StrUtil::IsScriptWordChar(name[c]))
@@ -2059,7 +2059,7 @@ void ReadGameData(DataUtil::GameData &game, AGFReader &reader)
                 game.Views[view.ID - 1] = view;
     }
 
-    // Parser dictionary, lip-sync, global messages, palette and sprite flags.
+    // Parser words, lip sync, palette, sprites and plugins
     std::vector<DocElem> elems;
     CollectElements(root->FirstChildElement("TextParser"), "TextParserWord", elems);
     for (DocElem elem : elems)

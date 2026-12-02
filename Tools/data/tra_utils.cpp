@@ -85,7 +85,6 @@ static bool ParseFontOverride(const String &line, FontOverride &font_override)
     // Format:
     //    [FontN;]Property1=Value1;Property2=Value2;Property3=Value3;...
     const auto sections = line.Split(';');
-    // This is a new font generation
     std::vector<std::pair<String, String>> options;
     for (const auto &sec : sections)
     {

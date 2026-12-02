@@ -321,8 +321,8 @@ struct FontData : EntityRef
 struct SpriteData
 {
     int Slot = -1;
-    // CHECKME: these are duplicating ImportWidth/Height, and seem to be
-    // just for a quick reference in Game.agf? need to double check their use.
+    // TODO: Width, Height, ColorDepth, Resolution and AlphaChannel are read from the <Sprite> attributes, but
+    // no tool uses them (spriteimport reads ImportWidth and ImportHeight)
     int Width = 0;
     int Height = 0;
     int ColorDepth = 0; // bits per pixel
@@ -558,7 +558,6 @@ struct Variable
     int ArraySize = 0;
 };
 
-// Game settings
 struct GameSettings
 {
     bool AllowRelativeAssetResolutions = false;

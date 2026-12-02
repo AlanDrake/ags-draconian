@@ -91,7 +91,7 @@ private:
     std::map<String, std::unique_ptr<Document>> _dialogDocs;
 };
 
-// Helper class, providing static methods for reading values from a doc element
+// Reads values from a doc element
 class ValueParser
 {
 protected:
@@ -99,8 +99,7 @@ protected:
     ~ValueParser() = default;
 
 public:
-    // Helper functions for reading certain field;
-    // all of them return default value if the field cannot be read
+    // All return def_value when the element or the field is missing or cannot be read
     static const char *ReadString(DocElem elem, const char *field, const char *def_value = "");
     static int ReadInt(DocElem elem, const char *field, int def_value = 0);
 
@@ -110,18 +109,16 @@ public:
     static bool ReadAttributeBool(DocElem elem, const char *field, bool def_value = false);
 };
 
-// EntityParser: parent class meant for parsing a game entity
 class EntityParser : public ValueParser
 {
 public:
     EntityParser() = default;
     virtual ~EntityParser() = default;
 
-    // Read name of entity's type
     virtual String ReadType(DocElem elem) = 0;
-    // Read entity's numeric ID (aka index)
+    // The numeric ID (aka index)
     virtual int ReadID(DocElem elem) = 0;
-    // Read entity's script name (may be null)
+    // May be empty
     virtual String ReadScriptName(DocElem elem) = 0;
 };
 
@@ -136,7 +133,6 @@ public:
     EntityListParser() = default;
     virtual ~EntityListParser() = default;
 
-    // Returns a collection of nodes referencing object data
     virtual void GetAll(DocElem root, std::vector<DocElem> &elems) = 0;
 
 protected:
@@ -154,7 +150,6 @@ protected:
                      const char *list_elem, const char *type_elem);
 
 private:
-    // Internal implementation of recursive subfolder parsing
     void GetElemsRecursive(DocElem folder, std::vector<DocElem> &elems, const char *folder_elem, const char *list_elem,
                            const char *type_elem);
 };
@@ -528,51 +523,35 @@ const std::vector<KnownElements> &GetKnownElements();
 // Helper functions
 //
 
-// exposing to enable testing
-// Convert serialized (string) enum names to their internal values (ints).
+// Convert serialized (string) enum names to their internal values (ints); exposed for the tests
 DataUtil::SkipSpeechStyle ReadSkipSpeech(const String &value);
 DataUtil::LipSyncType ReadLipSyncType(const String &value);
 
-// Read entity reference data using given parser from the given doc element
 void ReadEntityRef(DataUtil::EntityRef &ent, EntityParser &parser, DocElem elem);
-// Reads a group of entity ref data using given list and entity parsers
-// from the given doc root element.
 void ReadAllEntityRefs(std::vector<DataUtil::EntityRef> &ents, EntityListParser &list_parser, EntityParser &parser,
                        DocElem root);
-// Reads global variables defined inside the game project from the given doc root element.
 void ReadGlobalVariables(std::vector<DataUtil::Variable> &vars, DocElem root);
-// Reads custom property schema definitions from the given doc root element.
 void ReadCustomPropertySchema(std::vector<DataUtil::CustomPropertySchemaItem> &schema, DocElem root);
-// Reads game settings from the given doc root element.
 void ReadGameSettings(DataUtil::GameSettings &opt, DocElem root);
-// Reads full game reference data using AGFReader
+// Reads only the entity references, not the entities' data
 void ReadGameRef(DataUtil::GameRef &game, AGFReader &reader);
-// Reads full game data required for serializing a compiled game.
 void ReadGameData(DataUtil::GameData &game, AGFReader &reader);
-// Reads default runtime game setup data
 void ReadRuntimeSetup(DataUtil::RuntimeSetup &setup, DocElem root);
-// Reads a list of audio clips for this project
 void ReadAudioClips(std::vector<DataUtil::AudioClipData> &clips, DocElem root);
-// Reads a list of custom asset directories for this project
 void ReadCustomDataDirectories(std::vector<String> &dirs, DocElem root);
-// Reads a list of font IDs.
-// In 3.x AGS project the font items do not provide explicit filenames, so one has to rely on IDs.
+// Reads the IDs of the fonts; ReadFontFileList reads their files
 void ReadFontList(std::vector<int> &font_list, DocElem root);
 // Reads the names of the font files, which AGS 4 projects keep in the Fonts folder
 void ReadFontFileList(std::vector<String> &font_files, DocElem root);
-// Reads a list of plugins registered for this game project.
 void ReadPluginList(std::vector<String> &plugin_list, DocElem root);
-// Reads a list of room ID and descriptions found in the game document.
+// Reads the room numbers and descriptions, in the order of the numbers
 void ReadRoomList(std::vector<std::pair<int, String>> &room_list, DocElem root);
-// Reads an ordered list of script module names (their order determines dependency).
+// The order of the modules determines their dependencies
 void ReadScriptList(std::vector<String> &script_list, DocElem root);
-// Reads an ordered list of script header module names (their order determines dependency).
+// The order of the headers determines their dependencies
 void ReadScriptHeaderList(std::vector<String> &header_list, DocElem root);
-// Reads game palette settings
 void ReadGamePalette(std::vector<DataUtil::PaletteEntryData> &pal_data, DocElem root);
-// Reads a list of all the sprite import specs from the game data
 void ReadSpriteList(std::vector<DataUtil::SpriteData> &sprites, DocElem root);
-// Reads a list of translation names.
 void ReadTranslationList(std::vector<String> &translation_list, DocElem root);
 
 } // namespace AGF
