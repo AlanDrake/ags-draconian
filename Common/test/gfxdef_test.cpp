@@ -372,20 +372,42 @@ TEST(SpriteRotation, TurnedImageDrawsWhatTheGpuDraws)
     }
 }
 
-// The hardware renderers turn the quad about its pivot, mirrored on a flipped axis
-TEST(SpriteRotation, TurnedImageTurnsAboutThePivot)
+// The transform turns the graphic as the hardware renderers draw it (IDriverDependantBitmap::SetPivot): about
+// the pivot relative to the graphic, its offset in pixels of the scaled size, mirrored on a flipped axis.
+// TurnedImagePos tells where its centre goes.
+TEST(SpriteRotation, TransformTurnsAboutThePivotAsTheRenderersDo)
 {
+    const Size sz(20, 10);
+    const Pointf left_top(0.f, 0.f);
     // a 20x10 sprite at 100,100 by its left-top, turned a quarter about its left-top: the centre, 10,5 from
     // the pivot, goes 5 to the left and 10 down, to 95,110; the 10x20 image around it starts at 90,100
-    const GraphicSpace gs(100, 100, Pointf(), Size(20, 10), Size(20, 10), RectWH(0, 0, 20, 10), 90.f);
-    EXPECT_EQ(Point(90, 100), gs.TurnedImagePos(Size(10, 20), Pointf(0.f, 0.f)));
+    const GraphicSpace gs(100, 100, Pointf(), sz, sz, RectWH(sz), 90.f, left_top);
+    EXPECT_EQ(Point(90, 100), gs.TurnedImagePos(Size(10, 20)));
     // the centre pivot keeps the centre at 110,105
-    EXPECT_EQ(Point(105, 95), gs.TurnedImagePos(Size(10, 20)));
+    const GraphicSpace centred(100, 100, Pointf(), sz, sz, RectWH(sz), 90.f);
+    EXPECT_EQ(Point(105, 95), centred.TurnedImagePos(Size(10, 20)));
     // flipped horizontally, the pivot is the right-top: the centre, -10,5 from it, goes to 120-5,100-10
-    const GraphicSpace flipped(100, 100, Pointf(), Size(20, 10), Size(20, 10), RectWH(0, 0, 20, 10), 90.f,
-                               Pointf(.5f, .5f), Point(), kOriginRule_Classic, kFlip_Horizontal);
-    EXPECT_EQ(Point(110, 80), flipped.TurnedImagePos(Size(10, 20), Pointf(0.f, 0.f)));
-    // the graphic's offset moves the pivot with the image, as the hardware renderers draw it
-    const GraphicSpace offset(100, 100, Pointf(), Size(20, 10), Size(20, 10), RectWH(3, 4, 20, 10), 90.f);
-    EXPECT_EQ(Point(93, 104), offset.TurnedImagePos(Size(10, 20), Pointf(0.f, 0.f)));
+    const GraphicSpace flipped(100, 100, Pointf(), sz, sz, RectWH(sz), 90.f, left_top, Point(), kOriginRule_Classic,
+                               kFlip_Horizontal);
+    EXPECT_EQ(Point(110, 80), flipped.TurnedImagePos(Size(10, 20)));
+    // the graphic's offset moves the pivot with the image
+    const GraphicSpace offset(100, 100, Pointf(), sz, sz, RectWH(3, 4, 20, 10), 90.f, left_top);
+    EXPECT_EQ(Point(93, 104), offset.TurnedImagePos(Size(10, 20)));
+    // scaled to 40x20, the pivot offset 4,0 stays 4 pixels: the pivot at 104,100, the centre 16,10 from it
+    // goes to 94,116, the 20x40 image starts at 84,96 (with the offset scaled, 8: 88,92)
+    const GraphicSpace scaled(100, 100, Pointf(), sz, Size(40, 20), RectWH(sz), 90.f, left_top, Point(4, 0));
+    EXPECT_EQ(Point(84, 96), scaled.TurnedImagePos(Size(20, 40)));
+}
+
+// A hit test reads the texel drawn on the pixel: a 32x10 sprite with its bottom centre at 100,100 is drawn from
+// 85,91 (the origin texel 15 on the position), its last column at 116. The transform began half a pixel right
+// of it and took the last column for the one before.
+TEST(SpriteRotation, HitTestReadsTheDrawnTexel)
+{
+    const Size sz(32, 10);
+    const GraphicSpace gs(100, 100, Pointf(.5f, 1.f), sz, sz, RectWH(sz), 0.f, Pointf(.5f, .5f), Point(),
+                          kOriginRule_MirrorAround, kFlip_None);
+    EXPECT_EQ(Point(0, 0), gs.WorldToLocal(85, 91));
+    EXPECT_EQ(Point(31, 9), gs.WorldToLocal(116, 100));
+    EXPECT_EQ(Rect(85, 91, 116, 100), gs.AABB());
 }

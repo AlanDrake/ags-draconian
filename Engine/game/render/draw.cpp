@@ -1650,21 +1650,19 @@ static void add_to_sprite_list(IDriverDependantBitmap *ddb, int x, int y, const 
 }
 
 // The box in which the software renderer draws an entity's image of image_size: an image turned about its
-// centre where the hardware renderers put that centre, turning about pivot (GraphicSpace::TurnedImagePos);
-// any other image, and every image on the hardware renderers, at the corner of the AABB.
-static Rect SpriteDrawBox(const GraphicSpace &gs, float rotation, const Size &image_size,
-                          const Pointf &pivot = Pointf(.5f, .5f))
+// centre where the hardware renderers put that centre (GraphicSpace::TurnedImagePos); any other image, and
+// every image on the hardware renderers, at the corner of the AABB.
+static Rect SpriteDrawBox(const GraphicSpace &gs, float rotation, const Size &image_size)
 {
     if (!drawstate.SoftwareRender || (rotation == 0.f))
         return gs.AABB();
-    const Point at = gs.TurnedImagePos(image_size, pivot);
+    const Point at = gs.TurnedImagePos(image_size);
     return RectWH(at.X, at.Y, image_size.Width, image_size.Height);
 }
 
-static Rect SpriteDrawBox(const GraphicSpace &gs, float rotation, const IDriverDependantBitmap *ddb,
-                          const Pointf &pivot = Pointf(.5f, .5f))
+static Rect SpriteDrawBox(const GraphicSpace &gs, float rotation, const IDriverDependantBitmap *ddb)
 {
-    return SpriteDrawBox(gs, rotation, Size(ddb->GetWidth(), ddb->GetHeight()), pivot);
+    return SpriteDrawBox(gs, rotation, Size(ddb->GetWidth(), ddb->GetHeight()));
 }
 
 static void add_to_sprite_list(IDriverDependantBitmap *spp, int x, int y, int zorder, uint32_t id = 0u)
@@ -2337,8 +2335,7 @@ void prepare_objects_for_drawing()
         // Generate raw bitmap in ObjTexture and store parameters in ObjectCache.
         const bool actsp_modified = !construct_object_gfx(game, room, services, obj_id, false);
         // we must use actual image's top-left position here
-        const Rect aabb = SpriteDrawBox(obj.GetGraphicSpace(), obj.Rotation, hw_accel ? Size() : actsp.Bmp->GetSize(),
-                                        Pointf(objsav.pivotx, objsav.pivoty));
+        const Rect aabb = SpriteDrawBox(obj.GetGraphicSpace(), obj.Rotation, hw_accel ? Size() : actsp.Bmp->GetSize());
         const int imgx = aabb.Left;
         const int imgy = aabb.Top;
         // Prepare the object texture
@@ -2452,8 +2449,7 @@ void prepare_characters_for_drawing()
         // Generate raw bitmap in ObjTexture and store parameters in ObjectCache.
         const bool actsp_modified = !construct_char_gfx(game, room, services, char_id, false);
         // we must use actual image's top-left position here
-        const Rect aabb = SpriteDrawBox(ch.GetGraphicSpace(), ch.Rotation, hw_accel ? Size() : actsp.Bmp->GetSize(),
-                                        Pointf(chsav.pivotx, chsav.pivoty));
+        const Rect aabb = SpriteDrawBox(ch.GetGraphicSpace(), ch.Rotation, hw_accel ? Size() : actsp.Bmp->GetSize());
         const int imgx = aabb.Left;
         const int imgy = aabb.Top;
         // Prepare the object texture
@@ -2510,8 +2506,7 @@ static void add_roomovers_for_drawing()
             continue; // skip fully transparent
         const Point draw_pos = over.GetDrawPos();
         IDriverDependantBitmap *ddb = overtxs[over.GetID()].Ddb;
-        add_to_sprite_list(ddb, draw_pos.X, draw_pos.Y,
-                           SpriteDrawBox(over.GetGraphicSpace(), over.GetRotation(), ddb, over.GetEffectivePivot()),
+        add_to_sprite_list(ddb, draw_pos.X, draw_pos.Y, SpriteDrawBox(over.GetGraphicSpace(), over.GetRotation(), ddb),
                            over.GetZOrder(), overtxs[over.GetID()].DrawIndex);
     }
 }
@@ -2809,8 +2804,7 @@ void draw_gui_and_overlays()
             continue; // skip fully transparent
         const Point draw_pos = over.GetDrawPos();
         IDriverDependantBitmap *ddb = overtxs[over.GetID()].Ddb;
-        add_to_sprite_list(ddb, draw_pos.X, draw_pos.Y,
-                           SpriteDrawBox(over.GetGraphicSpace(), over.GetRotation(), ddb, over.GetEffectivePivot()),
+        add_to_sprite_list(ddb, draw_pos.X, draw_pos.Y, SpriteDrawBox(over.GetGraphicSpace(), over.GetRotation(), ddb),
                            over.GetZOrder(), overtxs[over.GetID()].DrawIndex);
     }
 
@@ -3198,9 +3192,8 @@ static void construct_overlays()
                                        true);
                         use_cache->Blit(use_bmp);
                     }
-                    const Point draw_pos = SpriteDrawBox(over.GetGraphicSpace(), over.GetRotation(),
-                                                         use_cache->GetSize(), over.GetEffectivePivot())
-                                               .GetLT();
+                    const Point draw_pos =
+                        SpriteDrawBox(over.GetGraphicSpace(), over.GetRotation(), use_cache->GetSize()).GetLT();
                     walkbehinds_cropout(room, use_cache.get(), draw_pos.X, draw_pos.Y, over.GetZOrder());
                     use_bmp = use_cache.get();
                 }

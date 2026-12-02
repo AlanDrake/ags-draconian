@@ -104,10 +104,11 @@ public:
     //          this is used to separate additional offsets for the object gfx,
     //          in case its image exceeds the "logical" rectangle.
     // rot      - rotation, clockwise, in degrees
-    // pivot    - pivot of rotation, in *relative* position (center is default)
-    // pivot_off - extra pivot offset, in local coordinates (zero is default)
+    // pivot    - pivot of rotation, relative to the graphic (g_aabb; center is default), mirrored on a flipped axis
+    // pivot_off - extra pivot offset, in pixels of the scaled size (zero is default)
     // rule, flip - which texel the origin puts on the position (GetSpriteOriginTexel), as the
-    //          renderers draw the sprite; the flip only matters to kOriginRule_MirrorAround
+    //          renderers draw the sprite (the flip matters to kOriginRule_MirrorAround), and the flip of
+    //          the pivot
     GraphicSpace(const int ox, const int oy, const Pointf &origin, const Size &src_size, const Size &dst_size,
                  const Rect &g_aabb, const float rot, const Pointf pivot = Pointf(.5f, .5f),
                  const Point pivot_off = Point(), const SpriteOriginRule rule = kOriginRule_Classic,
@@ -128,8 +129,8 @@ public:
     //          in case its image exceeds the "logical" rectangle.
     // sx,sy    - scaling factors (along x and y axes)
     // rot      - rotation, clockwise, in degrees
-    // pivot    - pivot of rotation, in *relative* position (center is default)
-    // pivot_off - extra pivot offset, in local coordinates (zero is default)
+    // pivot    - pivot of rotation, relative to the graphic (g_aabb; center is default), mirrored on a flipped axis
+    // pivot_off - extra pivot offset, in pixels of the scaled size (zero is default)
     GraphicSpace(const int ox, const int oy, const Pointf &origin, const Size &src_size, const Rect &g_aabb,
                  const float sx, const float sy, const float rot, const Pointf pivot = Pointf(.5f, .5f),
                  const Point pivot_off = Point())
@@ -146,24 +147,13 @@ public:
     inline const Rect &AABB() const { return _AABB; }
 
     // Where the software renderer puts the left-top of the graphic turned about its centre into an image of
-    // image_size (Bitmap::RotateBlt), so that its centre lands where the hardware renderers put the centre: they
-    // turn the unturned graphic about pivot, relative to the graphic as their IDriverDependantBitmap::SetPivot
-    // takes it, and mirrored on a flipped axis. The AABB's corner is not that place: it bounds the corner
-    // pixels, not the turned image, and the image drawn there moved by up to two pixels as it turned.
-    Point TurnedImagePos(const Size &image_size, const Pointf &pivot = Pointf(.5f, .5f)) const
+    // image_size (Bitmap::RotateBlt): its centre goes where the transform puts the graphic's centre, as the
+    // hardware renderers do. The AABB's corner is not that place: it bounds the corner pixels, not the turned
+    // image, and the image drawn there moved by up to two pixels as it turned.
+    Point TurnedImagePos(const Size &image_size) const
     {
-        const float px = (_flip & kFlip_Horizontal) ? 1.f - pivot.X : pivot.X;
-        const float py = (_flip & kFlip_Vertical) ? 1.f - pivot.Y : pivot.Y;
-        const double rad = Math::DegreesToRadians(_rotation);
-        const double c = std::cos(rad), s = std::sin(rad);
-        const double pivot_x = _graphicLeft + _graphicWidth * px;
-        const double pivot_y = _graphicTop + _graphicHeight * py;
-        // the centre, relative to the pivot, turned clockwise (the Y axis points down)
-        const double dx = _graphicWidth * (0.5 - px), dy = _graphicHeight * (0.5 - py);
-        const double centre_x = pivot_x + c * dx - s * dy;
-        const double centre_y = pivot_y + s * dx + c * dy;
-        return Point(static_cast<int>(std::floor(centre_x - image_size.Width / 2.0 + 0.5)),
-                     static_cast<int>(std::floor(centre_y - image_size.Height / 2.0 + 0.5)));
+        return Point(static_cast<int>(std::floor(_graphicCentre.X - image_size.Width / 2.f + 0.5f)),
+                     static_cast<int>(std::floor(_graphicCentre.Y - image_size.Height / 2.f + 0.5f)));
     }
 
     // Converts world coordinate into local object space
@@ -207,22 +197,29 @@ private:
               const Rect &g_aabb, const float sx, const float sy, const float rot, const Pointf pivot,
               const Point pivot_off, const SpriteOriginRule rule, const GraphicFlip flip)
     {
-        // the corner below lands where the classic rule puts it; move it to the texel that the
-        // renderers put on the origin with this rule (GetSpriteOriginTexel), which may be the other one
+        // The sprite as the renderers draw it. Its left-top: the origin texel on the position, by the rule
+        // (BaseDDB::GetQuad); it was the position less (dst_w - 1) * origin, unrounded, half a pixel right of
+        // the drawn sprite for an even size, so a hit test took its last column for the one before.
         const int dst_w = std::abs(dst_size.Width);
         const int dst_h = std::abs(dst_size.Height);
-        const int off_x = GetSpriteOriginTexel(dst_w, origin.X, false, kOriginRule_Classic) -
-                          GetSpriteOriginTexel(dst_w, origin.X, (flip & kFlip_Horizontal) != 0, rule);
-        const int off_y = GetSpriteOriginTexel(dst_h, origin.Y, false, kOriginRule_Classic) -
-                          GetSpriteOriginTexel(dst_h, origin.Y, (flip & kFlip_Vertical) != 0, rule);
-        const float world_x = static_cast<float>(ox) - (dst_w - 1) * origin.X + off_x;
-        const float world_y = static_cast<float>(oy) - (dst_h - 1) * origin.Y + off_y;
+        const bool flip_x = (flip & kFlip_Horizontal) != 0;
+        const bool flip_y = (flip & kFlip_Vertical) != 0;
+        const float world_x = static_cast<float>(ox - GetSpriteOriginTexel(dst_w, origin.X, flip_x, rule));
+        const float world_y = static_cast<float>(oy - GetSpriteOriginTexel(dst_h, origin.Y, flip_y, rule));
         const float sx_inv = std::fabs(sx) < std::numeric_limits<float>::epsilon() ? 0.f : 1.f / sx;
         const float sy_inv = std::fabs(sy) < std::numeric_limits<float>::epsilon() ? 0.f : 1.f / sy;
-        // Pivot is relative to the local coordinate center;
-        // here is calculated in coordinates of the *destination* rectangle (post-scaling)
-        const float pivotx = (dst_size.Width) * pivot.X + pivot_off.X * sx;
-        const float pivoty = (dst_size.Height) * pivot.Y + pivot_off.Y * sy;
+        // Its pivot, as IDriverDependantBitmap::SetPivot takes it: relative to the graphic (g_aabb, the offsets
+        // included), the offset in pixels of the scaled size, mirrored on a flipped axis. It was relative to
+        // the sprite without its offsets, the offset scaled, never mirrored: a hit test turned elsewhere.
+        float rel_x = pivot.X + (dst_w != 0 ? static_cast<float>(pivot_off.X) / dst_w : 0.f);
+        float rel_y = pivot.Y + (dst_h != 0 ? static_cast<float>(pivot_off.Y) / dst_h : 0.f);
+        if (flip_x)
+            rel_x = 1.f - rel_x;
+        if (flip_y)
+            rel_y = 1.f - rel_y;
+        // in the destination rectangle (post-scaling), from the local origin
+        const float pivotx = (g_aabb.Left + g_aabb.GetWidth() * rel_x) * sx;
+        const float pivoty = (g_aabb.Top + g_aabb.GetHeight() * rel_y) * sy;
         // World->local transform
         W2LTransform = glmex::make_inv_transform2d(-world_x, -world_y, sx_inv, sy_inv,
                                                    static_cast<float>(-Math::DegreesToRadians(rot)), pivotx, pivoty);
@@ -232,24 +229,16 @@ private:
         // Make the graphical AABB (note: have to translate to the local coord center first)
         //const Rect local_g_aabb = Rect::MoveBy(g_aabb, -local_srcx, -local_srcy);
         _AABB = glmex::full_transform(g_aabb, L2WTransform);
-        // the unturned graphic where the renderers draw it: the origin texel on the position
-        // (BaseDDB::GetQuad); world_x above is that position less (dst_w - 1) * origin, unrounded
-        _graphicLeft =
-            ox - GetSpriteOriginTexel(dst_w, origin.X, (flip & kFlip_Horizontal) != 0, rule) + g_aabb.Left * sx;
-        _graphicTop = oy - GetSpriteOriginTexel(dst_h, origin.Y, (flip & kFlip_Vertical) != 0, rule) + g_aabb.Top * sy;
-        _graphicWidth = g_aabb.GetWidth() * sx;
-        _graphicHeight = g_aabb.GetHeight() * sy;
-        _rotation = rot;
-        _flip = flip;
+        // the centre of the graphic, in continuous coordinates: TurnedImagePos
+        const glm::vec4 centre =
+            L2WTransform * glmex::vec4(g_aabb.Left + g_aabb.GetWidth() / 2.f, g_aabb.Top + g_aabb.GetHeight() / 2.f);
+        _graphicCentre = Pointf(centre.x, centre.y);
     }
 
     glm::mat4 W2LTransform = glm::mat4(1.0); // transform from world to local space
     glm::mat4 L2WTransform = glm::mat4(1.0); // transform from local to world space
     Rect _AABB;                              // axis-aligned bounding box
-    // the unturned graphic (g_aabb), as the renderers place it, and its turn: TurnedImagePos
-    float _graphicLeft = 0.f, _graphicTop = 0.f, _graphicWidth = 0.f, _graphicHeight = 0.f;
-    float _rotation = 0.f;
-    GraphicFlip _flip = kFlip_None;
+    Pointf _graphicCentre;                   // the graphic's centre (TurnedImagePos)
 };
 
 } // namespace Common
