@@ -1040,6 +1040,8 @@ namespace AGS.Editor
                 _mainForm.OnPropertyObjectChanged += _mainForm_OnPropertyObjectChanged;
                 _mainForm.OnActiveDocumentChanged += _mainForm_OnActiveDocumentChanged;
                 _mainForm.OnMainWindowActivated += _mainForm_OnMainWindowActivated;
+                _interactiveTasks.TestGameStarting += () => _mainForm.SetGameRunning(true);
+                _interactiveTasks.TestGameFinished += () => _mainForm.SetGameRunning(false);
                 _menuManager.OnMenuClick += _mainForm_OnMenuClick;
                 AutoComplete.BackgroundCacheUpdateStatusChanged += AutoComplete_BackgroundCacheUpdateStatusChanged;
 				SystemEvents.DisplaySettingsChanged += SystemEvents_DisplaySettingsChanging;

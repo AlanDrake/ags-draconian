@@ -587,5 +587,22 @@ namespace AGS.Editor
             t.SetColor("status-strip/background", c => statusStrip.BackColor = c);
             t.SetColor("status-strip/foreground", c => statusStrip.ForeColor = c);
         }
+
+        /// <summary>
+        /// Colors the status bar while a test run of the game goes on, as Visual Studio does while it
+        /// debugs: its own orange, or the theme's "status-strip/game-running" colors. The VS2015 base
+        /// themes draw the status text in their palette's color, so the foreground applies to VS2005 only.
+        /// </summary>
+        public void SetGameRunning(bool running)
+        {
+            statusStrip.BackColor = running ? Color.FromArgb(0xCA, 0x51, 0x00) : Color.Empty;
+            statusStrip.ForeColor = running ? Color.White : Color.Empty;
+            string path = running ? "status-strip/game-running" : "status-strip";
+            Factory.GUIController.ColorThemes.Apply(t =>
+            {
+                t.SetColor(path + "/background", c => statusStrip.BackColor = c);
+                t.SetColor(path + "/foreground", c => statusStrip.ForeColor = c);
+            });
+        }
     }
 }
