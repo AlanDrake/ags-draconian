@@ -267,7 +267,13 @@ def plan(changed, build):
         if path.endswith(SOURCES):
             (files if full in database else skipped).append(path)
         elif os.path.splitext(path)[0] not in stems:
-            files.append(path)
+            # A header goes through its own source where the database has one: handed over alone, a header that
+            # another header it includes includes again (bitmap.h and allegrobitmap.h) is read twice, since
+            # #pragma once does not guard the main file, and nothing in it is checked.
+            stem = os.path.splitext(path)[0]
+            own = [stem + ext for ext in SOURCES
+                   if os.path.normcase(os.path.normpath(os.path.join(REPO, stem + ext))) in database]
+            files.append(own[0] if own else path)
     return files, skipped
 
 
