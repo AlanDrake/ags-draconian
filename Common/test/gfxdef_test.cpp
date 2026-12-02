@@ -279,6 +279,26 @@ TEST(SpriteRotation, RightAnglesMoveEveryPixel)
     }
 }
 
+// Turned about another point (the software camera turns about its pivot): a quarter turn about the left-top,
+// put on the right-top of the turned bitmap, is the turn about the centre
+TEST(SpriteRotation, TurnAboutAPivot)
+{
+    for (const Size sz : {Size(4, 3), Size(5, 3), Size(31, 50)})
+    {
+        const std::unique_ptr<Bitmap> src = NumberedSprite(sz.Width, sz.Height);
+        Bitmap about_centre(sz.Height, sz.Width, 32), about_corner(sz.Height, sz.Width, 32);
+        about_centre.ClearTransparent();
+        about_corner.ClearTransparent();
+        about_centre.RotateBlt(src.get(), 90.f);
+        about_corner.RotateBlt(src.get(), Pointf(0.f, 0.f), Pointf(static_cast<float>(sz.Height), 0.f), 90.f);
+        int wrong = 0;
+        for (int y = 0; y < sz.Width; ++y)
+            for (int x = 0; x < sz.Height; ++x)
+                wrong += about_centre.GetPixel(x, y) != about_corner.GetPixel(x, y);
+        EXPECT_EQ(0, wrong) << sz.Width << "x" << sz.Height;
+    }
+}
+
 namespace
 {
 

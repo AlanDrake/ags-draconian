@@ -455,15 +455,10 @@ void SDLRendererGraphicsDriver::InitSpriteBatch(size_t index, const SpriteBatchD
     // If there's a rotation tranform: prepare a helper surface
     if (transform.Rotate != 0.f)
     {
-        // the surface turned within a square around it, of the surface's parity on each axis: the surface's part
-        // of it, cut around the centre, is then on whole pixels
+        // the surface's size: the surface is turned about its pivot in place (RenderToBackBuffer)
         const Size surf_sz = batch.Surface->GetSize();
-        const int max_size = std::max(surf_sz.Width, surf_sz.Height);
-        const Size square = RotateSize(Size(max_size, max_size), transform.Rotate);
-        const Size rot_sz(square.Width + ((square.Width - surf_sz.Width) & 1),
-                          square.Height + ((square.Height - surf_sz.Height) & 1));
-        if (batch.HelpSurface == nullptr || batch.HelpSurface->GetSize() != rot_sz)
-            batch.HelpSurface.reset(new Bitmap(rot_sz.Width, rot_sz.Height));
+        if (batch.HelpSurface == nullptr || batch.HelpSurface->GetSize() != surf_sz)
+            batch.HelpSurface = std::make_unique<Bitmap>(surf_sz.Width, surf_sz.Height);
     }
     batch.Viewport = viewport;
     batch.Transform = transform;
@@ -595,23 +590,20 @@ void SDLRendererGraphicsDriver::RenderToBackBuffer()
             if (surface && !batch.IsParentRegion)
             {
                 Bitmap *blit_from = surface;
-                const int src_w = surface->GetWidth();
-                const int src_h = surface->GetHeight();
-                int dst_w = surface->GetWidth();
-                int dst_h = surface->GetHeight();
                 const float rotate = batch_desc.Transform.Rotate;
                 if (rotate != 0.f)
                 {
+                    // turned clockwise about the pivot, which stays where it is: the hardware renderers' point
+                    // SizeRef * Pivot, the surface being the camera's size (it was turned about its centre)
                     Bitmap *helpsurf = batch.HelpSurface.get();
-                    dst_w = helpsurf->GetWidth();
-                    dst_h = helpsurf->GetHeight();
+                    const Pointf pivot(surface->GetWidth() * batch_desc.Transform.Pivot.X,
+                                       surface->GetHeight() * batch_desc.Transform.Pivot.Y);
                     helpsurf->Clear(0); // TODO: check later, might create problems with multi-viewports
-                    helpsurf->RotateBlt(surface, rotate); // clockwise, about the centre
+                    helpsurf->RotateBlt(surface, pivot, pivot, rotate);
                     blit_from = helpsurf;
                 }
-                parent_surf->StretchBlt(blit_from,
-                                        RectWH((dst_w - src_w) / 2, (dst_h - src_h) / 2, src_w, src_h), // source rect
-                                        viewport,                                                       // destination
+                parent_surf->StretchBlt(blit_from, RectWH(blit_from->GetSize()), // source rect
+                                        viewport,                                // destination
                                         batch.Opaque ? kBitmap_Copy : kBitmap_Transparency);
             }
 

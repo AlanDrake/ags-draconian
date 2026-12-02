@@ -399,10 +399,15 @@ void Bitmap::FlipBlt(const Bitmap *src, int dst_x, int dst_y, GraphicFlip flip)
 
 void Bitmap::RotateBlt(const Bitmap *src, float angle)
 {
-    // the centres in 16.16 (w << 15 is w / 2), and the angle in 1/256 turns, not rounded to whole ones
-    BITMAP *al_src_bmp = src->_alBitmap;
-    _alBitmap->vtable->pivot_scaled_sprite_flip(_alBitmap, al_src_bmp, _alBitmap->w << 15, _alBitmap->h << 15,
-                                                al_src_bmp->w << 15, al_src_bmp->h << 15, ftofix(angle * 256.0 / 360.0),
+    RotateBlt(src, Pointf(src->GetWidth() / 2.f, src->GetHeight() / 2.f), Pointf(GetWidth() / 2.f, GetHeight() / 2.f),
+              angle);
+}
+
+void Bitmap::RotateBlt(const Bitmap *src, const Pointf &src_pivot, const Pointf &dst_pivot, float angle)
+{
+    // the pivots in 16.16, and the angle in 1/256 turns, not rounded to whole ones
+    _alBitmap->vtable->pivot_scaled_sprite_flip(_alBitmap, src->_alBitmap, ftofix(dst_pivot.X), ftofix(dst_pivot.Y),
+                                                ftofix(src_pivot.X), ftofix(src_pivot.Y), ftofix(angle * 256.0 / 360.0),
                                                 itofix(1), FALSE);
 }
 

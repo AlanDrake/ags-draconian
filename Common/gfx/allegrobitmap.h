@@ -219,6 +219,9 @@ public:
     // Draws src turned clockwise by angle degrees about its centre, with its centre on this bitmap's centre
     // (both exact, half a pixel included). Does not resize this bitmap: one smaller than RotateSize() crops it.
     void RotateBlt(const Bitmap *src, float angle);
+    // Draws src turned clockwise by angle degrees about its point src_pivot, which lands on dst_pivot of this
+    // bitmap (in pixels from the left-top corners, fractions kept: the centre of a w-wide bitmap is w / 2).
+    void RotateBlt(const Bitmap *src, const Pointf &src_pivot, const Pointf &dst_pivot, float angle);
 
     //=========================================================================
     // Pixel operations
