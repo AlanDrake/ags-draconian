@@ -13,6 +13,8 @@
 //=============================================================================
 #include "game/render/drawing_surface.h"
 
+#include <algorithm>
+
 #include "debug/debug_log.h"
 #include "font/fonts.h"
 #include "game/dialog/display.h"
@@ -582,12 +584,15 @@ void DrawingSurface_SetPixelsImpl(ScriptDrawingSurface *surface, void *arrobj, i
         width = ds->GetWidth();
     if (height < 0)
         height = ds->GetHeight();
+    if (width == 0 || height == 0)
+        return;
     const auto &arr_header = CCDynamicArray::GetHeader(arrobj);
     const uint8_t *arr_ptr = static_cast<uint8_t *>(arrobj);
     const int src_pitch = width * ds->GetBPP();
     const int dst_pitch = ds->GetWidth() * ds->GetBPP();
+    // The array's rows are `width` pixels long; the surface takes what fits right of x and below y
     const int copy_width = std::min(width, ds->GetWidth() - x);
-    const int copy_height = std::min(height, std::min<int>(arr_header.TotalSize / (src_pitch), ds->GetHeight()));
+    const int copy_height = std::min({height, static_cast<int>(arr_header.TotalSize / src_pitch), ds->GetHeight() - y});
     PixelOp::CopyPixelsRegion(arr_ptr, ds->GetBPP(), src_pitch, 0, 0, copy_width, copy_height, ds->GetDataForWriting(),
                               dst_pitch, x, y);
     surface->FinishedDrawing();
