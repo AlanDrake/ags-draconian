@@ -294,8 +294,21 @@ change. What the first case taught is marked [1.5b-3] (LOG.md).
 
 ### Comments
 
-- Say **why**, or what isn't obvious; don't repeat the code. Every public function and class gets a
-  plain `//` block above its declaration in the header (no Doxygen needed).
+- Say **why**, or what isn't obvious; don't repeat the code. **A declaration gets a comment only when it has
+  a contract its name and signature do not show** (a plain `//` block above it in the header, no Doxygen): a
+  sentinel, unit or range (`0 means no image`, `in game ticks`), ownership or lifetime (`the caller frees it`,
+  `valid until the next room load`), a precondition or order, a side effect a caller would not expect (`also
+  marks the GUI for redraw`), what happens on failure, or why. A function without a comment is normal.
+  *The test:* cover the comment and read the declaration; if the comment could have been written from the name
+  and signature alone, it goes (`// Tells if the point lies within the bitmap` over `IsOnBitmap(x, y)`).
+  - **Trim rather than keep or delete:** `// Get bitmap's mask color (transparent color)` becomes
+    `// The transparent color`.
+  - **Doubt cuts both ways:** an existing comment one is unsure of stays (it may be the only place that says a
+    case exists); a new one one is unsure of is not written.
+  - **No comment for symmetry:** one function of a group needing a comment does not give its neighbors one.
+  - A comment that only makes up for a bad name stays, and the name is reported (4.2 renames functions).
+  - Section banners stay (the user, 2026-12-02), as do field comments that give a unit, a sentinel or the
+    script's name.
 - **Worth a comment:** an order or invariant the code depends on, a tie to code elsewhere, something
   kept for the compatibility contract (name it: "C3, script ABI"), a hot path that was measured. The
   best one says what breaks if the line changes.

@@ -101,8 +101,8 @@ no new redesign of the engine is opened before those.
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
 | 1 | **5.5 step 5: the user's decisions, later** (5.5 steps 1 to 4 are done and pushed, 2026-12-01; LOG.md "5.5 step 1", "5.5 step 3", "5.5 step 4"; the user took only step 4 of them for now): the own `Bitmap` backend, the library's unreached sources. Until then row 2 | The profile's one hot path is 1.4 to 2.1 times faster and a loop per span adds nothing to it; the remaining use of Allegro is the pixel side that the backend decision is about | The user; then Opus 5.5 `high` subagents from briefs, Fable 5.2 supervises |
-| 2 | **4.5 + 3.6 on what had no comment pass** (770 files, ~280k lines): batch 8 is done; next the untouched files most-churned first, then the D3D/OpenGL drivers (with `emscripten` and `linux`), then the compiler's parser by function groups. Brief `.compare/briefs/brief-45-fileset.md` (agents never run `prepush.py`) | The files have their final paths since 5.3 (`moves-5.3.tsv`), and a comment pass is cheaper before 5.1 and 5.2 step 2 edit them again | Sonnet 5.5, `medium`, parallel subagents; the parser plan Fable 5.1 |
-| 3 | **Upstream, when convenient:** the PR of `ags4-41-fixes` (the user opens it); U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192) | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
+| 2 | **4.5 + 3.6 on what had no comment pass**: batch 9 is done (2026-12-02, LOG.md "Batch 9": the 66 most-churned file pairs outside the compiler and the tests, the D3D/OpenGL drivers, and the files of batches 1 to 8 again under the new comment rules). Left: about 350 less-churned pairs (`.compare/helpers/b9/rank.py`), the tests, `Plugins/agspalrender` (after 7.2), and the compiler (`Compiler/`), which waits for a plan by function groups. Brief `.compare/briefs/brief-45-batch9.md` (agents never run `prepush.py`) | Comments that say what a declaration's signature does not, nothing for the obvious (STYLE.md "Comments", 2026-12-02) | Sonnet 5.5, `medium`, parallel subagents, Opus 5.5 supervises; the compiler's plan Fable 5.2 |
+| 3 | **Upstream, when convenient:** U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192); `ags4-41-fixes` (#3227) is merged | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
 
 ---
 
@@ -273,8 +273,9 @@ optionally a `[comments]` commit.
   `Engine/platform/base/agsplatformdriver.cpp`, `Tools/agsbuild/taskmanager.cpp`: at least 65 files by a scan for
   names of ten or more lowercase letters with no underscore (shorter ones, such as `guibutton`, are missed).
 - [ ] **4.5 Comments.** For each file of 4.1: remove history notes and author tags, fix comments
-  describing old behaviour (DOS, palettes in 32-bit paths, removed functions, old versions), add a
-  header comment to every public function. Each top-level directory gets a `README.md`: purpose,
+  describing old behaviour (DOS, palettes in 32-bit paths, removed functions, old versions), comment a
+  declaration whose contract its signature does not show and delete the comments that repeat a name or the code
+  (STYLE.md "Comments"; the user, 2026-12-02: no comment for the obvious). Each top-level directory gets a `README.md`: purpose,
   entry points, what must not depend on it. *Part done:* `Engine/README.md` (the rings, entry points,
   one line per directory) and `Engine/game/README.md` (the subfolders, where new code goes, the rules for script
   bindings) carry the engine; the other top-level directories stay open.

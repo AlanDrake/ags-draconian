@@ -1650,6 +1650,43 @@ plan) and the D3D/OpenGL drivers (they need the GL and emscripten builds to veri
   `AudioChannel_SetRoomLocation` and `dialog_options_rendering`) are renamed (`9d650c26c`, 2026-11-13); `Game_SetAudioTypeVolume` checks `change_type` before it indexes
   (`Engine/game/game.cpp`, with a test in `Engine/test/game_entities_test.cpp`; 5.13 step 1).
 
+**Batch 9, 4.5 + 3.6 under new comment rules** (2026-12-02; PLAN.md "Next up" 2; Sonnet 5.5 `medium` agents, Opus 5.5
+supervising; brief `.compare/briefs/brief-45-batch9.md`, sets and findings `.compare/briefs/batch9-*.md`).
+- **The rule changed first** (the user, with Fable 5.2's proposal): "a header comment on every public function" had
+  produced comments that repeat the name (`// Draws the GUI with all its visible controls` over `DrawWithControls()`).
+  STYLE.md "Comments" now says a declaration gets a comment only for a contract its name and signature do not show
+  (sentinel, unit, ownership, precondition, unexpected side effect, failure, why), with a test (could it be written from
+  the signature alone?) and four rules (trim to the fact; an existing comment one doubts stays, a new one is not
+  written; no comment for symmetry; a comment that only makes up for a bad name stays and the name is reported).
+  Section banners all stay (the user). Existing obvious comments, upstream's included, go in the files a pass opens.
+- **Files:** those with no `[comment]` commit, 787 files (~225k lines) on `e79c50eff`, ranked by commits since 2024
+  (`.compare/helpers/b9/untouched.py`, `rank.py`): the 66 most-churned file pairs outside the compiler and the tests in
+  seven sets (GUI controls and fonts; room and translation files with `Tools/data`; start-up, main loop and platform
+  base; the driver bases, the software driver and `Common/gfx`; `Common/util`; the script runtime; the world, audio,
+  screen, game context and memory inspector), then the OpenGL, Direct3D 9 and 11 drivers and the script shaders (two
+  sets), and the 74 files batches 1 to 8 had commented under the old rule (two sets, delete or trim only).
+- **Method:** one worktree per set (four at once; a finished set's worktree, with its warm `.compare/` build, took the
+  next), each set one commit per program and kind, each proved by `compare_objects.py`; the supervisor read every
+  diff against the rules. The 26 commits were stacked (`b9-renames`, `b9-all`; every set's files on the stack equal
+  to its branch) and landed as six: one `[rename]` and one `[comment]` for Common, Engine and Tools, each
+  `compare_objects.py`-identical against its parent.
+- **Result:** parameter and local names spelled out in about 2,200 lines (`mslot` -> `movelist_id`, `hsnum` -> `hotspot_id`,
+  `bmpToDraw` -> `bitmap`; parameters of `SetGamma`, `ClearRectangle` and `SetStretch` in the base and every override);
+  comments: about 1,540 lines deleted and 360 written, most of the deletions name repeats, overrides' copies of their
+  base's comments and commented-out code; stale facts corrected (a function said to return a bool returns a frame, one
+  said to quit returns false, `CopyConvert`'s conversions, the shader uniforms), CHECKMEs answered or made precise TODOs.
+- **Verification:** the tidy gate flagged 25 findings of old code on renamed lines (C-style casts in the drivers,
+  `make_unique`, `emplace_back`, `nullptr`, `empty()`, a needless copy): fixed in an Engine and a Tools commit after the
+  six, as batch 8 did; and `tidy_diff.py` could not analyse `bitmap.h` and `allegrobitmap.h`, which include each other,
+  handed over alone: a header now goes through its own source (a Script commit). A deleted comment left two `#define`s
+  of `runtime_defines.h` for clang-format to align: restored in the Engine comment commit. `prepush.py --auto` then
+  passed every stage: format, helpers, layers, tidy, build, headers, libcxx (349 headers), emscripten (`ags.wasm`, the
+  Linux branches' syntax check), linux (ctest 1668/1668), msbuild (5 solutions, Editor NUnit). Not run: macOS, iOS,
+  Android, the auto-test game.
+- **Found, not fixed:** OPEN.md "4.5 batch 9" (the room file's region count against its interactions, the script
+  shaders' serialize size, module statics with game state in `audio.cpp` and `speech.cpp`, and about 25 smaller ones);
+  names for 4.2.
+
 ### 7.3 Ports
 
 - **Result (2026-11-09; a slice of 7.3, the other ports open):** `Script/check_build_lists.py` reads
