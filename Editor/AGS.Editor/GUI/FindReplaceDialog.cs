@@ -21,7 +21,6 @@ namespace AGS.Editor
         private const string LOOK_IN_CURRENT_DOCUMENT = "Current Document";
         private const string LOOK_IN_CURRENT_PROJECT = "Current Project";
 
-        private static string _lastSelectedLookIn;
         private static bool _lastSelectedCaseSensitive;
 
         public FindReplaceDialog(string defaultSearchText, 
@@ -39,7 +38,6 @@ namespace AGS.Editor
 
             cmbLookIn.Items.Add(LOOK_IN_CURRENT_DOCUMENT);
             cmbLookIn.Items.Add(LOOK_IN_CURRENT_PROJECT);
-            cmbLookIn.Text = _lastSelectedLookIn ?? LOOK_IN_CURRENT_DOCUMENT;
 
             chkCaseSensitive.Checked = _lastSelectedCaseSensitive;
             
@@ -62,6 +60,11 @@ namespace AGS.Editor
                     default:
                         return LookInDocumentType.CurrentDocument;
                 }
+            }
+            set
+            {
+                cmbLookIn.Text = value == LookInDocumentType.CurrentProject
+                    ? LOOK_IN_CURRENT_PROJECT : LOOK_IN_CURRENT_DOCUMENT;
             }
         }
 
@@ -179,7 +182,6 @@ namespace AGS.Editor
 
         private void onFormClosed(object sender, FormClosedEventArgs e)
         {
-            _lastSelectedLookIn = cmbLookIn.Text;
             _lastSelectedCaseSensitive = chkCaseSensitive.Checked;
         }
 

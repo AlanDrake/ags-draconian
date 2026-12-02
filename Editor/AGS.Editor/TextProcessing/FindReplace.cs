@@ -142,9 +142,12 @@ namespace AGS.Editor.TextProcessing
             {
                 _dialog = new FindReplaceDialog(_lastSearchText,
                     _lastReplaceText, this);
-                _dialog.ShowingReplaceDialog = showReplace;
-                _dialog.ShowingAllDialog = showAll;
-            }            
+            }
+            // The command decides the mode and the scope, also of a dialog already open:
+            // Find All and Replace All search the project, as Find in Files does elsewhere.
+            _dialog.ShowingReplaceDialog = showReplace;
+            _dialog.ShowingAllDialog = showAll;
+            _dialog.LookIn = showAll ? LookInDocumentType.CurrentProject : LookInDocumentType.CurrentDocument;
         }
 
         private bool IsUserRegrets(bool replace, bool showAll)

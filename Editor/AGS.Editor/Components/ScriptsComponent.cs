@@ -60,7 +60,7 @@ namespace AGS.Editor.Components
             _guiController.RegisterIcon("WordWrapIcon", Resources.ResourceManager.GetIcon("word-wrap.ico"));
 
             MenuCommands commands = new MenuCommands(GUIController.FILE_MENU_ID, 250);
-            commands.Commands.Add(new MenuCommand(COMMAND_OPEN_GLOBAL_HEADER, "Open GlobalS&cript.ash", Keys.Control | Keys.Shift | Keys.H, "MenuIconGlobalHeader"));
+            commands.Commands.Add(new MenuCommand(COMMAND_OPEN_GLOBAL_HEADER, "Open GlobalS&cript.ash", "MenuIconGlobalHeader"));
             commands.Commands.Add(new MenuCommand(COMMAND_OPEN_GLOBAL_SCRIPT, "Open Glo&balScript.asc", Keys.Control | Keys.Shift | Keys.G, "MenuIconGlobalScript"));
             _guiController.AddMenuItems(this, commands);
 
