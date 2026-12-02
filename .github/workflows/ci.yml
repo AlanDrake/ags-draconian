@@ -839,18 +839,19 @@ jobs:
           del /s /q *.pdb *.xml
 
       # The editor builds games with agsbuild and the tools it runs, which ship next to it with the
-      # script API header (docs/refactor/PLAN.md, 6.7d-7); the header is copied by the editor's build
+      # script API header (docs/refactor/PLAN.md, 6.7d-7); the header is copied by the editor's build.
+      # Downloaded outside the checkout, so nothing deletes it: deleting it right after the copy failed
+      # with "The directory is not empty" (something on the runner still held a new .exe)
       - name: Download x64 Tools binaries
         uses: actions/download-artifact@v8
         with:
           name: windows-tools-binaries-x64
-          path: tmp_win_tools
+          path: ${{ runner.temp }}/win-tools
 
       - name: Put the tools next to the editor
         shell: pwsh
         run: |
-          Copy-Item tmp_win_tools\x64\Release\*.exe Solutions\.build\x64\Release\
-          Remove-Item -Recurse -Force tmp_win_tools
+          Copy-Item "${{ runner.temp }}\win-tools\x64\Release\*.exe" Solutions\.build\x64\Release\
           foreach ($tool in 'agsbuild','agf2dta','agf2dlgasc','agfexport','agscc','agspak','crmbuild','crmpak','po2tra','spriteimport') {
             if (-not (Test-Path "Solutions\.build\x64\Release\$tool.exe")) { throw "$tool.exe is missing" }
           }
