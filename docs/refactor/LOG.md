@@ -5400,6 +5400,44 @@ push with a full CI run.
 - **Found, not fixed** (OPEN.md): a palette handle cut to an `int`; the library's current palette changed by
   every preview; the `RGB` macro left by Common's Windows header.
 
+### 5.17 steps 1 to 3a: the screenshot comparison, the filters as data, D3D11's gamma and shaders
+
+Planned and started 2026-12-02 (the user: retire D3D9, filters as data, gamma as in the other renderers). Agents
+from briefs (`.compare/briefs/brief-517-*.md`): step 1 Opus 5.5 `high`, steps 2 and 3a Sonnet 5.5 `medium`; the
+laptop (`ssh ags-laptop`, i7-9750H, UHD 630 and GTX 1660 Ti) built step 3a and took the second baselines
+(`.compare/laptop/build_on_laptop.sh`, `cmake_job.cmd`, `msbuild_job.sh`).
+
+- **Measured before** (function bodies compared by name): D3D9, D3D11 and OpenGL share 74 member functions, about
+  5,850 lines in the three copies; 21 identical (about 390 lines), 616 lines at least 0.85 alike in all three,
+  1,585 at 0.70; D3D9 and D3D11 alone 1,264 lines at 0.85; `RenderTexture` (about 300 lines each) 0.40 to 0.55.
+- **Step 1, the screenshot comparison** (`.compare/render-matrix/`, references in `.compare/render-refs/`, local
+  only): a game made from the auto-test project at `draconian-auto-test-3` with 82 scenes (the 13 blend modes on
+  sprites, objects and GUIs; tint and light on overlays and objects, ambient tint and light; flips, rotation about a
+  pivot, scaling up and down with smooth scaling on and off, opacity, GUIs, text, shaders with a second texture,
+  render to texture through camera shaders, fades, `TintScreen`, gamma, camera zoom and rotation, the read-back
+  functions), each shot natively and at screen resolution, on Software, D3D9, D3D11 and OpenGL with both filters:
+  164 shots per hardware configuration, 128 on Software. Two runs identical on the desktop (RTX 4060) and on the
+  laptop (UHD 630); a full run takes 72 to 80 s. Not reachable by a screenshot: the screen mid-fade, the final
+  stretch in native mode, `Screen.Shader` and the gamma (drawn on the presented frame). The laptop's OpenGL
+  screen-resolution shots are black while the laptop is locked or its display is off (OpenGL read the front buffer).
+  Against Software (desktop, largest channel difference): D3D11's nine shader blend modes 3 or less (Dodge 65), D3D9
+  and OpenGL 185 to 248; Copy and CopyAlpha 255 on all three; object tint D3D11 95, D3D9 and OpenGL 2.
+- **Step 2, the filters as data** (`1a613cae1`): 15 files, 749 lines, to `gfxfilter.h`/`.cpp`; 37 files, +113
+  -1,088. Screenshots identical on both machines.
+- **Step 3a** (`f43e5efdf`): D3D11's fake gamma, by the user's choice, a display adjustment in D3D11 and OpenGL (drawn
+  on the screen frame only, not in render textures nor read-backs). Found on the way: D3D9's and OpenGL's redraw flag
+  kept the gamma off after the first fade-out until something rendered to a texture; OpenGL's gamma drew with no program
+  bound; OpenGL read a re-rendered frame from the stale front buffer. Checked by capturing the window (`PrintWindow`):
+  (79,128,0) gives (39,64,0) at gamma 50 and (118,192,0) at 150 on D3D11 and OpenGL. Screenshots identical on both
+  machines but for OpenGL's two layer read-backs at screen resolution, now equal to D3D11's.
+- **Found by step 1** (the agent's report): `DrawingSurface.SetPixels` wrote past the bitmap below `y` and divided by
+  zero for a width of 0 (`da93e48e5`, with a test; upstream has it); the software renderer crashes on a tinted or lit
+  screen overlay without a transform and draws no room under a rotated camera; the crash handler ignores
+  `--no-message-box`; the UI-layer read-back is black on the hardware renderers; OpenGL ignores the Linear filter
+  at screen resolution (it takes the filter only in `SetupViewport`). OPEN.md, PLAN.md 5.17 step 3c.
+- **Verified:** `prepush.py --auto` (tidy, build, headers, libcxx, emscripten, linux 1,668 tests, msbuild);
+  `engine_full_test`. **Not verified:** the Xcode project (CI only); macOS, Android, iOS.
+
 ### Open items from finished tasks
 
 The open items are kept in [OPEN.md](OPEN.md) since 2026-11-23, the one list of them. The items that this section held

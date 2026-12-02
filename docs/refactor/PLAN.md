@@ -96,11 +96,12 @@ pre-move tree for `port.py`. The redesign of the engine is closed, and everythin
 "5.5 step 4"; macOS has built nothing since 5.11, OPEN.md); 5.15 (the script VM
 decoded at load, the one step meant to make the engine faster than upstream's) and 5.16 (a call into the engine
 as one instruction) are done; now come 5.4 to 5.7 and phase 6, and
-no new redesign of the engine is opened before those.
+no new redesign of the engine is opened before those. 5.17 (the graphics drivers) comes first: a cleanup of the
+host ring, not a redesign. 5.5 step 5 is postponed by the user (2026-12-01), not waiting on a decision.
 
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
-| 1 | **5.5 step 5: the user's decisions, later** (5.5 steps 1 to 4 are done and pushed, 2026-12-01; LOG.md "5.5 step 1", "5.5 step 3", "5.5 step 4"; the user took only step 4 of them for now): the own `Bitmap` backend, the library's unreached sources. Until then row 2 | The profile's one hot path is 1.4 to 2.1 times faster and a loop per span adds nothing to it; the remaining use of Allegro is the pixel side that the backend decision is about | The user; then Opus 5.5 `high` subagents from briefs, Fable 5.2 supervises |
+| 1 | **5.17 The graphics drivers** (planned 2026-12-02; steps 1, 2 and 3a done the same day, LOG.md "5.17 steps 1 to 3a"): next step 3b, D3D11's recovery after a removed device (brief `.compare/briefs/brief-517-3b-recovery.md`; the user first, as agreed for 2026-12-03: Windows' optional Graphics Tools feature on the laptop for `dxcap -forcetdr`, admin for disabling the adapter and for running `.compare/laptop/setup-laptop.ps1` again, and the fullscreen checks of #3115 at the machine), then 3c (the renderer defects step 1 found), D3D9 deleted, the code of D3D11 and OpenGL shared; then F.3 | 1,264 to 1,585 lines alike between the drivers and 15 filter files for one bit; D3D11 replaces D3D9 only once it recovers as D3D9 does; before 4.4 renames these files | Steps 1, 3 and 5: Opus 5.5 `high`; steps 2 and 4: Sonnet 5.5 `medium`, Opus 5.5 reviews |
 | 2 | **4.5 + 3.6 on what had no comment pass**: batch 9 is done (2026-12-02, LOG.md "Batch 9": the 66 most-churned file pairs outside the compiler and the tests, the D3D/OpenGL drivers, and the files of batches 1 to 8 again under the new comment rules). Left: about 350 less-churned pairs (`.compare/helpers/b9/rank.py`), the tests, `Plugins/agspalrender` (after 7.2), and the compiler (`Compiler/`), which waits for a plan by function groups. Brief `.compare/briefs/brief-45-batch9.md` (agents never run `prepush.py`) | Comments that say what a declaration's signature does not, nothing for the obvious (STYLE.md "Comments", 2026-12-02) | Sonnet 5.5, `medium`, parallel subagents, Opus 5.5 supervises; the compiler's plan Fable 5.2 |
 | 3 | **Upstream, when convenient:** U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192); `ags4-41-fixes` (#3227) is merged | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
 
@@ -419,7 +420,7 @@ Each task is a series of small PRs.
      the glue file of the tools' partial build of the library lies beside the library. Three files include
      `allegro.h` or a header under it, all in `Common/gfx`; `allegrobitmap.cpp` includes `winalleg.h` on
      Windows for the four functions.
-  5. [ ] **For the user, later** (OPEN.md "For the user to decide"; on 2026-12-01 the user took only step 4): whether `gfx/bitmap.h` stops showing `allegro.h` to the 60 files that use
+  5. [ ] **Postponed by the user** (2026-12-01, after steps 1 to 4; not in "Next up"): whether `gfx/bitmap.h` stops showing `allegro.h` to the 60 files that use
      `RGB`, `BITMAP`, the global palette, the color makers, `PACKFILE` and the FLIC decoder through it (the own
      backend: `Bitmap` would hold its size and lines itself, the types get fork names); the
      library's sources that nothing reaches any more (`unicode.c`, 3,221 lines, and the path half of `file.c`
@@ -638,6 +639,81 @@ Each task is a series of small PRs.
   other instruction is 1–5% slower on the i7-4790K** in this build, and 1.5–2% with GCC (where the loop's code
   lies, with the same instructions in it). The binder is not touched. Tests, both games and `prepush.py --auto`
   pass. Open (OPEN.md): that cost.
+- [ ] **5.17 The graphics drivers: the filters as data, D3D9 retired, the shared code once** (the user,
+  2026-12-02). Measured (2026-12-02, function bodies compared by name): the three hardware drivers share 74
+  member functions, about 5,850 lines in the three copies; 21 are identical in all three (about 390 lines), 616
+  lines are at least 0.85 alike in all three and 1,585 at least 0.70; D3D9 and D3D11 alone share 1,264 lines at
+  0.85; `RenderTexture` (about 300 lines in each) is 0.40 to 0.55 alike. The filters are 15 files, 749 lines: a
+  nearest and a linear class per renderer (D3D11 uses D3D9's) whose only content is an id, a name and whether the
+  sampling is linear. `SetFilteringForStandardSprite` and `SetSamplerStateForStandardSprite` have no caller,
+  `UseLinearFiltering` and `NeedToColorEdgeLines` ask the same thing, `SetTranslation` returns its argument
+  (`_filterRect` is written and never read), and `Initialize`, `UnInitialize`, `MinScale`, `MaxScale` and
+  `ScalingGfxFilter::_scaling` do nothing; the four factories repeat the filter list.
+  1. [x] **The screenshot comparison first** (ground rule 3; done 2026-12-02, LOG.md "5.17 steps 1 to 3a"). The auto-test game's 70 or so screenshot checks cover
+     texture updates, GUI, text and overlays, not tint, light level, blend modes, rotation, shaders, fades, gamma
+     or render targets. A local scene matrix (`.compare/render-matrix`): every blend mode; tint at saturation 0,
+     128 and 255 with luminance; light levels from -255 to 255; the four flips; rotation about a pivot; nearest
+     and linear filter with smooth scaling on and off; opacity; a custom shader with constants and a second
+     sampler; render to texture; `FadeOut`, `TintScreen`; gamma below and above 100 in a window; camera zoom; the
+     screen read back at native and window size. Each case is saved per renderer (`--windowed --background`, an
+     absolute `--user-data-dir`) and compared byte for byte with the baseline engine's; a case that differs
+     between two baseline runs is left out. The references stay in `.compare/render-refs/`, never in the
+     repository (they depend on the GPU and its driver). D3D11's exact blend modes are compared with Software's.
+     Brief: `.compare/briefs/brief-517-1-matrix.md`; the laptop (`ssh ags-laptop`, Intel UHD 630) gives a second set.
+  2. [x] **The filters as data** (the user's choice; `1a613cae1`, 2026-12-02): `GfxFilterInfo` gains `Linear`; the two infos (`StdScale`,
+     `Linear`: config values, C6) are one table in `gfxfilter.cpp`; no filter classes; the factory's filter
+     functions once, in `GfxDriverFactoryBase`; each driver turns `Linear` into its API's value in one place
+     (D3D11 no longer tests D3D9's constants). 15 files to 2; the build lists (CMake, `Solutions`,
+     `OSX/xcode/AGSKit`). Checked: the matrix with both filters, the setup dialog's list, `gfx_filter=Linear`
+     from the config, the `emscripten` and `linux` stages (GLES2). Brief: `.compare/briefs/brief-517-2-filters.md`.
+  3. [ ] **D3D11 does what D3D9 does** (upstream #3115 and the code, 2026-12-02). *3a done* (`f43e5efdf`): the
+     gamma below; the gamma is, by the user's choice, a display adjustment in D3D11 and OpenGL,
+     drawn on the screen frame only (not in render textures, screenshots or the fade's snapshot).
+     - *The fake gamma* (`RenderSoftwareGamma`, as D3D9 and OpenGL have it; the user): the hardware gamma ramp,
+       which works in exclusive fullscreen only, goes.
+     - *Recovery after the device is removed* (the user: as D3D9 recovers). What D3D9's reset handles (leaving
+       exclusive fullscreen, a locked screen, another program's mode change) does not lose a D3D11 device: the
+       swap chain leaves fullscreen and must return to it, which is tested, not coded. What removes a D3D11
+       device (a GPU hang, a driver update or crash, a disabled adapter) loses every resource, and D3D11 has no
+       managed pool that keeps a copy as D3D9's does; today it throws and the game ends. Recovery: the device,
+       the swap chain and the device objects made again; the driver's own textures (screen, render targets,
+       effects) made again in place, empty, as D3D9 makes its render targets; the render loop catches the
+       driver's exception, as it does `Ali3DFullscreenLostException`, drops the draw caches as a restore does
+       (`clear_drawobj_cache(false)`, `texturecache_clear()`), so every sprite's texture is made again from its
+       bitmap, and retries the frame. Tested with `dxcap -forcetdr` and an adapter disabled and enabled while a
+       game runs.
+     - *Tested*, as #3115 asks: render targets across a window resize, a fullscreen toggle and a DPI change;
+       alt-tab, a locked screen and Remote Desktop in exclusive fullscreen.
+     - Kept: feature level 10.0 as the floor (a DX9-class GPU falls back to OpenGL or Software); a partial
+       `ClearRectangle` skipped without D3D 11.1 (every frame is redrawn).
+     Briefs: `.compare/briefs/brief-517-3a-gamma-shaders.md` (the gamma), `brief-517-3b-recovery.md`.
+     *3c, found by step 1's comparison* (the renderers' own defects, before D3D9 goes): D3D11's tint is its own
+     (object tint 95 from Software, D3D9 and OpenGL 2) and must match D3D9's; OpenGL takes the filter only in
+     `SetupViewport`, so the Linear filter does nothing at screen resolution (it is set after the viewport); OpenGL's
+     screen read-back at screen resolution reads the front buffer (black while the session is locked or the display
+     off: re-render and read the back buffer, as for the gamma); the UI-layer read-back (`eRenderLayerUI`) is black
+     on the hardware renderers.
+  4. **D3D9 deleted** (`[delete]`, about 3,240 lines with `tintshader.*` and its setup entry), so step 5 shares
+     between two drivers and nothing between D3D9 and D3D11. With it, not before (while D3D9 exists, `D3D9` means
+     D3D9): the default on Windows becomes D3D11 (`config_defaults`, the order of `GetGfxDriverFactoryNames`);
+     `D3D9` in an `acsetup.cfg` or a project is read as D3D11 (C5, C6); CI's Windows jobs run D3D11 (a probe
+     branch, then one full run). Upstream's D3D9 commits become "not taken" in `docs/UPSTREAM.md`.
+  5. **The shared code of D3D11 and OpenGL:** a class template between `VideoMemoryGraphicsDriver` and the
+     drivers (`VideoMemoryDriverT<TDriver, TBitmap, TBatch>`) holds the draw lists, their backups and the
+     functions alike in both; a per-sprite hook reaches the driver through the template parameter, not a new
+     virtual call; the `Bitmap` classes' common members go to `BaseDDB`. Then `RenderTexture`: what to draw (the
+     shader, the tint and light constants, the alpha, each tile's quad, flip and transform, the area under the
+     quad that a blend mode reads) is computed once; each driver issues its own calls and keeps its blend states.
+     Before it: upstream's pending renderer fixes taken, the tree before the moves tagged for `port.py`, the moves
+     in a `.tsv`. Proof: the matrix and a per-function compare of the Release `ags.exe` (`.compare/55`), MSVC and
+     GCC; `RenderTexture` runs per sprite and frame (STYLE.md "Performance"), so its generated code or a frame
+     time on a scene with many sprites is compared before and after.
+  6. The software renderer shares only the draw-list bookkeeping: looked at last, taken only where it is the
+     same code.
+  Then F.3, then 4.4's renames of the `Engine/gfx` files, so that they move once.
+  *Done when:* one filter table; no D3D9; D3D11 has the fake gamma and recovers from a removed device; what the
+  two drivers share exists once; the matrix and the auto-test game pass on Software, D3D11 and OpenGL.
+  *Status (2026-12-02):* steps 1, 2 and 3a done (LOG.md "5.17 steps 1 to 3a"); next 3b (recovery), then 3c.
 
 ## Phase 6: Editor
 
@@ -796,6 +872,14 @@ New behaviour of the fork, asked for by the user; not part of the refactor and n
   1 to 32767 percent today). Facts for the design: `.compare/n1/zoom-float-inventory.md` (the consumers of the
   scale, what each would do with a fraction, the hardware renderers' integer ratio, the `int16` scaled size) and
   OPEN.md "Sprite placement".
+- [ ] **F.3 Exact blend modes on OpenGL** (the user, 2026-12-02; after 5.17). OpenGL draws the blend modes
+  with fixed blend states and fade-by-alpha shaders, approximations as D3D9's are (Dodge drawn twice, Burn darker
+  than it should be); D3D11 draws nine of them exactly (Add, Darken, Lighten, Multiply, Screen, Burn, Subtract,
+  Exclusion, Dodge: the area under the quad is copied into a scratch texture that the standard pixel shader
+  reads; a custom shader or the tint keeps the approximation). After 5.17 step 5 the area, the mode table and the
+  formulas exist once; OpenGL adds the copy (`glCopyTexSubImage2D`, in GLES2 too) and the GLSL, the formulas
+  shared with the HLSL by macros. Checked against Software in 5.17's matrix; the cost of a copy per blended
+  sprite and `mediump` precision in Burn and Dodge measured on GLES2 (Web).
 
 ---
 
