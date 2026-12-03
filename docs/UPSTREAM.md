@@ -61,6 +61,12 @@ merge resolved them differently. The picked lines go through the fork's clang-ti
 2026-11-07 review's findings (braces, local names, a using-directive) were fixed in five mechanical
 commits after the picks (`9fb5ad0c3` to `33e85fb26`, objects identical by `compare_objects.py`).
 
+The renderer files (`Engine/gfx`, `Engine/platform/windows/gfx`, `Engine/resource`) are reviewed through `165b08e78` on
+`ags4` and `cfb132e96` on `master` (2026-12-03, before PLAN.md 5.17 step 5): no commit since `2d5b4c97b` touches them,
+every earlier one has a row, and the only open PR that does is the fork's own #3119. Step 5 moved the functions the
+two hardware drivers shared into `Engine/gfx/videomemorydriver.h` and `gfxdriverbase.cpp` (tag `pre-5.17-5` for the
+tree before): `docs/refactor/moves-5.17.tsv` lists them, and `port.py where` names an upstream hunk that falls in one.
+
 A change that touches files the fork has reformatted is taken as a 3-way merge rather than a
 cherry-pick (2026-11-11, #3184): clang-format upstream's file at the last reviewed commit and at the
 tip with the fork's `.clang-format`, then `git merge-file` the fork's file against the two; the

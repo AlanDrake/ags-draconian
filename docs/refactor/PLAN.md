@@ -101,7 +101,7 @@ host ring, not a redesign. 5.5 step 5 is postponed by the user (2026-12-01), not
 
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
-| 1 | **5.17 The graphics drivers** (planned 2026-12-02; steps 1, 2 and 3a done the same day, LOG.md "5.17 steps 1 to 3a"; 3b, D3D11's recovery after a removed device and its return to exclusive fullscreen, 2026-12-03, LOG.md "5.17 step 3b"; 3c, the renderer defects step 1 found, the same day, LOG.md "5.17 step 3c"; 4, D3D9 deleted, the same day, LOG.md "5.17 step 4", CI green on a probe branch): next step 5, the code of D3D11 and OpenGL shared; then F.3 | 1,264 to 1,585 lines alike between the drivers and 15 filter files for one bit; D3D11 replaces D3D9 only once it recovers as D3D9 does; before 4.4 renames these files | Step 5: Opus 5.5 `high` |
+| 1 | **5.17 The graphics drivers** (planned 2026-12-02; steps 1, 2 and 3a done the same day, LOG.md "5.17 steps 1 to 3a"; 3b, D3D11's recovery after a removed device and its return to exclusive fullscreen, 2026-12-03, LOG.md "5.17 step 3b"; 3c, the renderer defects step 1 found, the same day, LOG.md "5.17 step 3c"; 4, D3D9 deleted, the same day, LOG.md "5.17 step 4", CI green on a probe branch; 5, the code of D3D11 and OpenGL shared, the same day, LOG.md "5.17 step 5"): next step 6, what the software renderer shares of the draw-list bookkeeping (only where it is the same code; `.compare/helpers/517/alike.py` and `compare_objects.py --alias` are the tools); then F.3, the exact blend modes on OpenGL on the shared table and area | 1,264 to 1,585 lines alike between the drivers and 15 filter files for one bit; D3D11 replaces D3D9 only once it recovers as D3D9 does; before 4.4 renames these files | Step 6: Sonnet 5.5 `high`; F.3: Opus 5.5 `high` |
 | 2 | **4.5 + 3.6 on what had no comment pass**: batch 9 is done (2026-12-02, LOG.md "Batch 9": the 66 most-churned file pairs outside the compiler and the tests, the D3D/OpenGL drivers, and the files of batches 1 to 8 again under the new comment rules). Left: about 350 less-churned pairs (`.compare/helpers/b9/rank.py`), the tests, `Plugins/agspalrender` (after 7.2), and the compiler (`Compiler/`), which waits for a plan by function groups. Brief `.compare/briefs/brief-45-batch9.md` (agents never run `prepush.py`) | Comments that say what a declaration's signature does not, nothing for the obvious (STYLE.md "Comments", 2026-12-02) | Sonnet 5.5, `medium`, parallel subagents, Opus 5.5 supervises; the compiler's plan Fable 5.2 |
 | 3 | **Upstream, when convenient:** U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192); `ags4-41-fixes` (#3227) is merged | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
 
@@ -709,7 +709,7 @@ Each task is a series of small PRs.
      `release_drawobj_rendertargets`); `D3D9` is read as D3D11 by the engine's
      `load_common_config`, the Editor's `GraphicsDriver` conversion and the tools' `MakeGfxDriverConfig`. CI's
      Windows jobs ran Direct3D 11 on the probe branch `probe-5.17-4`, every job green.
-  5. **The shared code of D3D11 and OpenGL:** a class template between `VideoMemoryGraphicsDriver` and the
+  5. [x] **The shared code of D3D11 and OpenGL:** a class template between `VideoMemoryGraphicsDriver` and the
      drivers (`VideoMemoryDriverT<TDriver, TBitmap, TBatch>`) holds the draw lists, their backups and the
      functions alike in both; a per-sprite hook reaches the driver through the template parameter, not a new
      virtual call; the `Bitmap` classes' common members go to `BaseDDB`. Then `RenderTexture`: what to draw (the
@@ -719,13 +719,18 @@ Each task is a series of small PRs.
      in a `.tsv`. Proof: the matrix and a per-function compare of the Release `ags.exe` (`.compare/55`), MSVC and
      GCC; `RenderTexture` runs per sprite and frame (STYLE.md "Performance"), so its generated code or a frame
      time on a scene with many sprites is compared before and after.
+     *Done* (2026-12-03, LOG.md "5.17 step 5"; the user chose the bitmaps' common members in a template
+     `VideoMemoryDDB<TTexture>` between `BaseDDB` and the two hardware bitmaps, so the software bitmap keeps its
+     layout, and `RenderTexture`'s shared part as data the drivers read, the blend modes as one table
+     `kBlendModeDraws`): `Engine/gfx/videomemorydriver.h`; upstream had no renderer fix pending; the moves in
+     `docs/refactor/moves-5.17.tsv`, read by `port.py where`; the tree before them is the tag `pre-5.17-5`.
   6. The software renderer shares only the draw-list bookkeeping: looked at last, taken only where it is the
      same code.
   Then F.3, then 4.4's renames of the `Engine/gfx` files, so that they move once.
   *Done when:* one filter table; no D3D9; D3D11 has the fake gamma and recovers from a removed device; what the
   two drivers share exists once; the matrix and the auto-test game pass on Software, D3D11 and OpenGL.
-  *Status (2026-12-03):* steps 1 to 4 done (LOG.md "5.17 steps 1 to 3a", "5.17 step 3b", "5.17 step 3c",
-  "5.17 step 4"); next 5.
+  *Status (2026-12-03):* steps 1 to 5 done (LOG.md "5.17 steps 1 to 3a", "5.17 step 3b", "5.17 step 3c",
+  "5.17 step 4", "5.17 step 5"); next 6.
 
 ## Phase 6: Editor
 

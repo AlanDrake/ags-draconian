@@ -5585,6 +5585,81 @@ console: neither DISM nor `dxcap` works from the SSH session, which has no full 
   three Windows jobs ran the auto-test on Direct3D 11 ("Graphics driver set: Direct3D 11", 0 failed, on the
   runners' adapter: no fallback to OpenGL). **Not verified:** macOS (`macos.yml` was not run), iOS.
 
+### 5.17 step 5: the shared code of D3D11 and OpenGL
+
+2026-12-03, Opus 5.5 `high` (Fable 5.2 checked the plan before the work; no agent). The user chose, from code shown
+side by side: the bitmaps' common members in a template between `BaseDDB` and the two hardware bitmaps (not in
+`BaseDDB`, which the software bitmap shares), and `RenderTexture`'s shared part as data the drivers read, with the
+blend modes as one table. Work kept as snapshot refs (`refs/wip/517-5/1` to `6`), cut into commits on the user's word.
+
+- **Upstream first:** no renderer commit since the last review on `ags4` or `master`, every earlier one in the ledger,
+  no open PR but the fork's own #3119 (`docs/UPSTREAM.md`).
+- **Measured before** (`.compare/helpers/517/alike.py`: member functions paired by name, the prefixes `D3D11` and
+  `OGL` read as one, bodies compared line by line): 93 functions in both drivers, 2,707 lines in the two copies; 27
+  identical (266 lines), 32 at least 0.85 alike (412), 41 at 0.70 (763); `RenderTexture` 0.25. After step 5: 67 in both,
+  9 identical (68 lines, the shader classes' and two one-line functions), 19 at 0.70 (217).
+- **OpenGL, behavior** (snapshot 1): `CreateDDB(txdata)` made a texture of the sprite's size and freed it at once (once
+  per new DDB of a sprite whose texture the cache holds); `DestroyDDB` read the texture of a detached DDB without D3D11's
+  null test. Upstream has both (OPEN.md).
+- **Same output** (snapshot 2): OpenGL's texture tiles in a `std::vector`; OpenGL keeps its projection and surface size
+  as members, as D3D11 does, so `SetRenderTarget`, `SetScissor`, `RenderSpriteBatch`, `RenderSprite` and
+  `RenderTexture` have D3D11's signatures; `InitSpriteBatch` in D3D11's order of the same products (the flip matrix
+  has only +-1 on its diagonal); the batches and backbuffer states give `GetTarget()`, the batches `ResetTarget()`; two
+  hooks, `ResetScissor` and `GetStageCallbackData`. Then every function bound for the template read the same in both.
+- **The proof tool** (snapshot 3): `compare_objects.py --alias <file>` undecorates the names in the function pools
+  (dbghelp) and rewrites them by rules (`VideoMemoryDriverT<D3D11GraphicsDriver,...>::` read as
+  `D3D11GraphicsDriver::`), so a function moved into a base compares with itself; two identical copies that became one
+  are "merged"; `--mask-displacements` reads member offsets (memory displacements, `add`/`sub` of an immediate to a
+  register) as one value. Self-tests added. In a funclet's name undname scopes the enclosing function's parameter
+  types by its class: the alias file has rules for that spelling (`.compare/helpers/517/alias-517-5.txt`).
+- **`[move]` layout** (snapshot 4): in each driver the members that move became its first data members in the bases'
+  order (`_gamma` first, for `VideoMemoryGraphicsDriver`, which ends on a `size_t`), `OGLBitmap::_fbo` last.
+  `compare_objects.py --mask-displacements`: only constructors, destructors, their unwind funclets and the functions
+  that inline a constructor (`CreateDDB`, `CreateRenderTargetDDB`, `EnsureDriverCreated`) differ.
+- **`[move]`** (snapshot 5): `Engine/gfx/videomemorydriver.h` with `VideoMemoryDDB<TTexture>` (the texture, render
+  hint, resampler flag and their 10 accessors) and `VideoMemoryDriverT<TDriver, TBitmap, TBatch>` (the six draw-list
+  members and `_nativeSurface`, 20 functions: the draw lists, their backups and filter, `InitSpriteBatch`,
+  `RenderSpriteBatches`, `RenderSpriteBatch`, the DDB functions, the screen fade, tint and shader); the template
+  reaches the driver through `static_cast<TDriver *>(this)` (the driver declares it its friend); bodies out of the
+  class, so not inline under the compare build's `/Ob1`. `VideoMemoryGraphicsDriver` took `_gamma` and five functions
+  of no driver type (`Render()`, `GetCompatibleBitmapFormat`, `GetDisplayDepthForNativeDepth`,
+  `SupportsGammaControl`, `SetGamma`). `compare_objects.py --alias`: 73 functions renamed by the aliases, identical;
+  5 merged (two identical copies to one); what differs is constructors and destructors (the bases' are new, the
+  D3D11 driver's constructor has six fewer unwind funclets) and the six `CreateDDB` and two `CreateRenderTargetDDB`
+  that inline a bitmap constructor (the same stores, the vtable pointer's last). A `TDriver &drv` local in
+  `RenderSpriteBatch` changed its stack frame; the direct `static_cast` form compiles to the old code. 422 and 421
+  lines left the two `.cpp`.
+- **`RenderTexture`** (snapshot 6): `DescribeSprite` (alpha, tint as HSV and amount, light level, the blend mode's
+  row, the linear sampler, the sprite's quad and its ratios) and `GetTileQuad` (one tile's position, signed size,
+  rotation and pivot) in the template, the blend modes in `kBlendModeDraws` (blend functions in neither API's terms,
+  the alpha test, the second draw of Dodge, the fade the blend state cannot do, D3D11's shader formula id), each driver
+  with two lookup arrays of its constants (GLES2 without `GL_MIN`/`GL_MAX` keeps Darken and Lighten as Normal);
+  `GetQuadArea` (gfxdriverbase) gives the area under a quad that D3D11's exact blend modes copy, for F.3's OpenGL.
+  OpenGL's double divisions (`/ 360.0`, `/ 255.0`) became float ones: the same float result (a double rounding of
+  a quotient of floats is harmless).
+- **Generated code, Release with LTO** (MSVC `/O2`, `.compare/55/cmp_exe_funcs.py` and
+  `.compare/helpers/517/exe_calls.py`; GCC 13 `-O3`, WSL, `.compare/helpers/517/gcc_render_fns.py`). With the shared
+  description MSVC stopped inlining `BaseDDB::GetQuad` into `RenderTexture` (its one call was now in `DescribeSprite`):
+  one call more per sprite; defined in its class it was still called (MSVC's choice, not visibility). The user asked
+  for it inlined on this path, unmeasured as it was: `GetQuad` is `FORCEINLINE` in `gfxdriverbase.h`, and with it MSVC
+  also inlines `GetSpriteQuadEdge` and `GetSpriteOriginTexel`, calls before. MSVC `RenderTexture`: D3D11 813 to 629
+  instructions, 32 to 28 calls; OpenGL 834 to 650, 77 to 54 (the blend switch's inlined `SetBlendOpRGB`s);
+  `RenderSpriteBatches` D3D11 441 both, OpenGL 416 to 337. GCC OpenGL `RenderTexture` 1,924 to 1,817 instructions
+  (1,813 before `FORCEINLINE`), the same direct calls (`GetQuad` inlined before and after), 99 to 67 GL call sites. `DescribeSprite` and
+  `GetTileQuad` are inlined by both compilers. No frame time measured: the per-sprite code is shorter with fewer
+  calls on both compilers.
+- **Checked:** the render matrix on the desktop (RTX 4060; D3D11 and OpenGL after snapshots 2 and 6, all three with the
+  Release LTO build) and on the laptop (UHD 630, the snapshot-6 Release LTO build copied there, its own engine put
+  back), both filters, identical to `render-refs/*/6e3cd0072`; the auto-test game, 2414 of 2414 on Software, D3D11 and
+  OpenGL. `port.py where` on an old camera fix (`c64e3ed03`) names its hunks in `InitSpriteBatch` of both drivers.
+- **Verified:** `prepush.py --auto` on the laptop (`.compare/laptop/prepush_on_laptop.sh`): format, helpers, layers,
+  buildlists, tidy (its first run asked `using` for three typedefs and the `k` prefix for the six lookup arrays, both
+  fixed), build with its tests, headers, libcxx, emscripten (GLES2), `linux` (1675 of 1675 tests), and `msbuild` (the
+  5 solutions and the Editor's NUnit tests, 633 passed and 25 skipped of 658). The laptop builds the Editor's solution
+  since this step: the user had its missing prerequisites installed (the .NET Framework 4.7 targeting pack and 4.8 SDK
+  of the VS Build Tools, the NuGet packages restored, the irrKlang references copied from the desktop). **Not verified:** macOS, Android, iOS (OpenGL is shared with them; the `emscripten` stage
+  compiles GLES2); CI (the user is asked for a probe branch).
+
 ### Open items from finished tasks
 
 The open items are kept in [OPEN.md](OPEN.md) since 2026-11-23, the one list of them. The items that this section held

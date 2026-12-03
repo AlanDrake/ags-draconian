@@ -1,0 +1,96 @@
+# PLAN.md 5.17 step 5: what moved out of the two hardware drivers into their bases (the tree before is
+# the tag pre-5.17-5). Read by .compare/helpers/port.py (where), which names the upstream hunks that fall
+# in one of these functions. Paths are upstream's and the fork's alike (5.3 moved none of these files).
+# Columns: kind, old name, source, destination, new name, note.
+function	D3D11GraphicsDriver::RenderSpriteBatches	Engine/platform/windows/gfx/ali3dd3d11.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::RenderSpriteBatches	
+function	D3D11GraphicsDriver::RenderSpriteBatch	Engine/platform/windows/gfx/ali3dd3d11.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::RenderSpriteBatch	
+function	D3D11GraphicsDriver::InitSpriteBatch	Engine/platform/windows/gfx/ali3dd3d11.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::InitSpriteBatch	
+function	D3D11GraphicsDriver::ResetAllBatches	Engine/platform/windows/gfx/ali3dd3d11.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::ResetAllBatches	
+function	D3D11GraphicsDriver::ClearDrawBackups	Engine/platform/windows/gfx/ali3dd3d11.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::ClearDrawBackups	
+function	D3D11GraphicsDriver::BackupDrawLists	Engine/platform/windows/gfx/ali3dd3d11.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::BackupDrawLists	
+function	D3D11GraphicsDriver::RestoreDrawLists	Engine/platform/windows/gfx/ali3dd3d11.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::RestoreDrawLists	
+function	D3D11GraphicsDriver::FilterSpriteBatches	Engine/platform/windows/gfx/ali3dd3d11.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::FilterSpriteBatches	
+function	D3D11GraphicsDriver::RedrawLastFrame	Engine/platform/windows/gfx/ali3dd3d11.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::RedrawLastFrame	
+function	D3D11GraphicsDriver::DrawSprite	Engine/platform/windows/gfx/ali3dd3d11.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::DrawSprite	every overload
+function	D3D11GraphicsDriver::AddRenderEvent	Engine/platform/windows/gfx/ali3dd3d11.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::AddRenderEvent	
+function	D3D11GraphicsDriver::DestroyDDB	Engine/platform/windows/gfx/ali3dd3d11.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::DestroyDDB	
+function	D3D11GraphicsDriver::UpdateDDBFromBitmap	Engine/platform/windows/gfx/ali3dd3d11.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::UpdateDDBFromBitmap	
+function	D3D11GraphicsDriver::UpdateTexture	Engine/platform/windows/gfx/ali3dd3d11.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::UpdateTexture	
+function	D3D11GraphicsDriver::CreateDDB	Engine/platform/windows/gfx/ali3dd3d11.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::CreateDDB	every overload
+function	D3D11GraphicsDriver::GetTexture	Engine/platform/windows/gfx/ali3dd3d11.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::GetTexture	
+function	D3D11GraphicsDriver::SetScreenFade	Engine/platform/windows/gfx/ali3dd3d11.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::SetScreenFade	
+function	D3D11GraphicsDriver::SetScreenTint	Engine/platform/windows/gfx/ali3dd3d11.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::SetScreenTint	
+function	D3D11GraphicsDriver::SetScreenShader	Engine/platform/windows/gfx/ali3dd3d11.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::SetScreenShader	
+function	D3D11GraphicsDriver::GetLastDrawEntryIndex	Engine/platform/windows/gfx/ali3dd3d11.h	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::GetLastDrawEntryIndex	
+function	D3D11GraphicsDriver::GetCompatibleBitmapFormat	Engine/platform/windows/gfx/ali3dd3d11.cpp	Engine/gfx/gfxdriverbase.cpp	VideoMemoryGraphicsDriver::GetCompatibleBitmapFormat	
+function	D3D11GraphicsDriver::GetDisplayDepthForNativeDepth	Engine/platform/windows/gfx/ali3dd3d11.cpp	Engine/gfx/gfxdriverbase.cpp	VideoMemoryGraphicsDriver::GetDisplayDepthForNativeDepth	
+function	D3D11GraphicsDriver::SupportsGammaControl	Engine/platform/windows/gfx/ali3dd3d11.cpp	Engine/gfx/gfxdriverbase.cpp	VideoMemoryGraphicsDriver::SupportsGammaControl	
+function	D3D11GraphicsDriver::SetGamma	Engine/platform/windows/gfx/ali3dd3d11.cpp	Engine/gfx/gfxdriverbase.cpp	VideoMemoryGraphicsDriver::SetGamma	
+function	D3D11GraphicsDriver::Render	Engine/platform/windows/gfx/ali3dd3d11.cpp	Engine/gfx/gfxdriverbase.cpp	VideoMemoryGraphicsDriver::Render	Render() only; Render(xoff, yoff, flip) and Render(target) stay
+member	D3D11GraphicsDriver::_spriteBatches	Engine/platform/windows/gfx/ali3dd3d11.h	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::_spriteBatches	
+member	D3D11GraphicsDriver::_spriteList	Engine/platform/windows/gfx/ali3dd3d11.h	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::_spriteList	
+member	D3D11GraphicsDriver::_backupBatchDescs	Engine/platform/windows/gfx/ali3dd3d11.h	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::_backupBatchDescs	
+member	D3D11GraphicsDriver::_backupBatchRange	Engine/platform/windows/gfx/ali3dd3d11.h	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::_backupBatchRange	
+member	D3D11GraphicsDriver::_backupBatches	Engine/platform/windows/gfx/ali3dd3d11.h	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::_backupBatches	
+member	D3D11GraphicsDriver::_backupSpriteList	Engine/platform/windows/gfx/ali3dd3d11.h	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::_backupSpriteList	
+member	D3D11GraphicsDriver::_nativeSurface	Engine/platform/windows/gfx/ali3dd3d11.h	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::_nativeSurface	
+member	D3D11GraphicsDriver::_gamma	Engine/platform/windows/gfx/ali3dd3d11.h	Engine/gfx/gfxdriverbase.h	VideoMemoryGraphicsDriver::_gamma	
+member	D3D11Bitmap::GetRefID	Engine/platform/windows/gfx/ali3dd3d11.h	Engine/gfx/videomemorydriver.h	VideoMemoryDDB::GetRefID	and the constructor of the size
+member	D3D11Bitmap::IsValid	Engine/platform/windows/gfx/ali3dd3d11.h	Engine/gfx/videomemorydriver.h	VideoMemoryDDB::IsValid	
+member	D3D11Bitmap::AttachData	Engine/platform/windows/gfx/ali3dd3d11.h	Engine/gfx/videomemorydriver.h	VideoMemoryDDB::AttachData	
+member	D3D11Bitmap::DetachData	Engine/platform/windows/gfx/ali3dd3d11.h	Engine/gfx/videomemorydriver.h	VideoMemoryDDB::DetachData	
+member	D3D11Bitmap::GetUseResampler	Engine/platform/windows/gfx/ali3dd3d11.h	Engine/gfx/videomemorydriver.h	VideoMemoryDDB::GetUseResampler	
+member	D3D11Bitmap::SetStretch	Engine/platform/windows/gfx/ali3dd3d11.h	Engine/gfx/videomemorydriver.h	VideoMemoryDDB::SetStretch	
+member	D3D11Bitmap::SetRotation	Engine/platform/windows/gfx/ali3dd3d11.h	Engine/gfx/videomemorydriver.h	VideoMemoryDDB::SetRotation	
+member	D3D11Bitmap::GetTexture	Engine/platform/windows/gfx/ali3dd3d11.h	Engine/gfx/videomemorydriver.h	VideoMemoryDDB::GetTexture	
+member	D3D11Bitmap::GetSharedTexture	Engine/platform/windows/gfx/ali3dd3d11.h	Engine/gfx/videomemorydriver.h	VideoMemoryDDB::GetSharedTexture	
+member	D3D11Bitmap::GetRenderHint	Engine/platform/windows/gfx/ali3dd3d11.h	Engine/gfx/videomemorydriver.h	VideoMemoryDDB::GetRenderHint	
+member	D3D11Bitmap::_data	Engine/platform/windows/gfx/ali3dd3d11.h	Engine/gfx/videomemorydriver.h	VideoMemoryDDB::_data	
+member	D3D11Bitmap::_renderHint	Engine/platform/windows/gfx/ali3dd3d11.h	Engine/gfx/videomemorydriver.h	VideoMemoryDDB::_renderHint	
+member	D3D11Bitmap::_useResampler	Engine/platform/windows/gfx/ali3dd3d11.h	Engine/gfx/videomemorydriver.h	VideoMemoryDDB::_useResampler	
+function	OGLGraphicsDriver::RenderSpriteBatches	Engine/gfx/ali3dogl.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::RenderSpriteBatches	
+function	OGLGraphicsDriver::RenderSpriteBatch	Engine/gfx/ali3dogl.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::RenderSpriteBatch	
+function	OGLGraphicsDriver::InitSpriteBatch	Engine/gfx/ali3dogl.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::InitSpriteBatch	
+function	OGLGraphicsDriver::ResetAllBatches	Engine/gfx/ali3dogl.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::ResetAllBatches	
+function	OGLGraphicsDriver::ClearDrawBackups	Engine/gfx/ali3dogl.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::ClearDrawBackups	
+function	OGLGraphicsDriver::BackupDrawLists	Engine/gfx/ali3dogl.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::BackupDrawLists	
+function	OGLGraphicsDriver::RestoreDrawLists	Engine/gfx/ali3dogl.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::RestoreDrawLists	
+function	OGLGraphicsDriver::FilterSpriteBatches	Engine/gfx/ali3dogl.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::FilterSpriteBatches	
+function	OGLGraphicsDriver::RedrawLastFrame	Engine/gfx/ali3dogl.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::RedrawLastFrame	
+function	OGLGraphicsDriver::DrawSprite	Engine/gfx/ali3dogl.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::DrawSprite	every overload
+function	OGLGraphicsDriver::AddRenderEvent	Engine/gfx/ali3dogl.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::AddRenderEvent	
+function	OGLGraphicsDriver::DestroyDDB	Engine/gfx/ali3dogl.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::DestroyDDB	
+function	OGLGraphicsDriver::UpdateDDBFromBitmap	Engine/gfx/ali3dogl.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::UpdateDDBFromBitmap	
+function	OGLGraphicsDriver::UpdateTexture	Engine/gfx/ali3dogl.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::UpdateTexture	
+function	OGLGraphicsDriver::CreateDDB	Engine/gfx/ali3dogl.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::CreateDDB	every overload
+function	OGLGraphicsDriver::GetTexture	Engine/gfx/ali3dogl.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::GetTexture	
+function	OGLGraphicsDriver::SetScreenFade	Engine/gfx/ali3dogl.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::SetScreenFade	
+function	OGLGraphicsDriver::SetScreenTint	Engine/gfx/ali3dogl.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::SetScreenTint	
+function	OGLGraphicsDriver::SetScreenShader	Engine/gfx/ali3dogl.cpp	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::SetScreenShader	
+function	OGLGraphicsDriver::GetLastDrawEntryIndex	Engine/gfx/ali3dogl.h	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::GetLastDrawEntryIndex	
+function	OGLGraphicsDriver::GetCompatibleBitmapFormat	Engine/gfx/ali3dogl.cpp	Engine/gfx/gfxdriverbase.cpp	VideoMemoryGraphicsDriver::GetCompatibleBitmapFormat	
+function	OGLGraphicsDriver::GetDisplayDepthForNativeDepth	Engine/gfx/ali3dogl.cpp	Engine/gfx/gfxdriverbase.cpp	VideoMemoryGraphicsDriver::GetDisplayDepthForNativeDepth	
+function	OGLGraphicsDriver::SupportsGammaControl	Engine/gfx/ali3dogl.cpp	Engine/gfx/gfxdriverbase.cpp	VideoMemoryGraphicsDriver::SupportsGammaControl	
+function	OGLGraphicsDriver::SetGamma	Engine/gfx/ali3dogl.cpp	Engine/gfx/gfxdriverbase.cpp	VideoMemoryGraphicsDriver::SetGamma	
+function	OGLGraphicsDriver::Render	Engine/gfx/ali3dogl.cpp	Engine/gfx/gfxdriverbase.cpp	VideoMemoryGraphicsDriver::Render	Render() only; Render(xoff, yoff, flip) and Render(target) stay
+member	OGLGraphicsDriver::_spriteBatches	Engine/gfx/ali3dogl.h	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::_spriteBatches	
+member	OGLGraphicsDriver::_spriteList	Engine/gfx/ali3dogl.h	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::_spriteList	
+member	OGLGraphicsDriver::_backupBatchDescs	Engine/gfx/ali3dogl.h	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::_backupBatchDescs	
+member	OGLGraphicsDriver::_backupBatchRange	Engine/gfx/ali3dogl.h	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::_backupBatchRange	
+member	OGLGraphicsDriver::_backupBatches	Engine/gfx/ali3dogl.h	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::_backupBatches	
+member	OGLGraphicsDriver::_backupSpriteList	Engine/gfx/ali3dogl.h	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::_backupSpriteList	
+member	OGLGraphicsDriver::_nativeSurface	Engine/gfx/ali3dogl.h	Engine/gfx/videomemorydriver.h	VideoMemoryDriverT::_nativeSurface	
+member	OGLGraphicsDriver::_gamma	Engine/gfx/ali3dogl.h	Engine/gfx/gfxdriverbase.h	VideoMemoryGraphicsDriver::_gamma	
+member	OGLBitmap::GetRefID	Engine/gfx/ali3dogl.h	Engine/gfx/videomemorydriver.h	VideoMemoryDDB::GetRefID	and the constructor of the size
+member	OGLBitmap::IsValid	Engine/gfx/ali3dogl.h	Engine/gfx/videomemorydriver.h	VideoMemoryDDB::IsValid	
+member	OGLBitmap::AttachData	Engine/gfx/ali3dogl.h	Engine/gfx/videomemorydriver.h	VideoMemoryDDB::AttachData	
+member	OGLBitmap::DetachData	Engine/gfx/ali3dogl.h	Engine/gfx/videomemorydriver.h	VideoMemoryDDB::DetachData	
+member	OGLBitmap::GetUseResampler	Engine/gfx/ali3dogl.h	Engine/gfx/videomemorydriver.h	VideoMemoryDDB::GetUseResampler	
+member	OGLBitmap::SetStretch	Engine/gfx/ali3dogl.h	Engine/gfx/videomemorydriver.h	VideoMemoryDDB::SetStretch	
+member	OGLBitmap::SetRotation	Engine/gfx/ali3dogl.h	Engine/gfx/videomemorydriver.h	VideoMemoryDDB::SetRotation	
+member	OGLBitmap::GetTexture	Engine/gfx/ali3dogl.h	Engine/gfx/videomemorydriver.h	VideoMemoryDDB::GetTexture	
+member	OGLBitmap::GetSharedTexture	Engine/gfx/ali3dogl.h	Engine/gfx/videomemorydriver.h	VideoMemoryDDB::GetSharedTexture	
+member	OGLBitmap::GetRenderHint	Engine/gfx/ali3dogl.h	Engine/gfx/videomemorydriver.h	VideoMemoryDDB::GetRenderHint	
+member	OGLBitmap::_data	Engine/gfx/ali3dogl.h	Engine/gfx/videomemorydriver.h	VideoMemoryDDB::_data	
+member	OGLBitmap::_renderHint	Engine/gfx/ali3dogl.h	Engine/gfx/videomemorydriver.h	VideoMemoryDDB::_renderHint	
+member	OGLBitmap::_useResampler	Engine/gfx/ali3dogl.h	Engine/gfx/videomemorydriver.h	VideoMemoryDDB::_useResampler	
