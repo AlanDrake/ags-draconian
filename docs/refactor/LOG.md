@@ -5740,6 +5740,23 @@ has sprites after it (OPEN.md).
   padded tiles and render targets need other texture coordinates). The matrix identical before and after on both
   drivers, D3D11 also through 13 forced device removals; the auto-test game 2414 of 2414 on all three renderers.
 
+### 4.4: the graphics driver files renamed
+
+2026-12-03, a Sonnet 5.5 `medium` agent, Opus 5.5 supervising.
+
+- **What:** 18 files to snake_case after their main class, by `Script/apply_moves.py` with the new map
+  `docs/refactor/moves-4.4.tsv`: 16 in `Engine/gfx` (`ali3dogl` → `ogl_graphics_driver`, `ali3dsw` →
+  `sdl_renderer_graphics_driver`, `gfxdriverbase` → `graphics_driver_base`, `graphicsdriver.h` → `graphics_driver.h`,
+  `videomemorydriver.h` → `video_memory_driver.h`, the `gfx*` files to `gfx_*`, `ali3dexception.h` →
+  `ali3d_exception.h`) and the Direct3D 11 driver (`ali3dd3d11` → `d3d11_graphics_driver`). `ddb.h`, `display_setup.h`,
+  `gfx_util.*` and `ogl_headers.h` keep their names. 83 includes in 53 files, `Engine/CMakeLists.txt`,
+  `Engine.App.vcxproj` and its `.filters` (18 items each, filters kept), the Xcode project, `lsan.supp`; the living
+  documents (AGENTS.md, STYLE.md, OPEN.md) follow, the history and `docs/context/` (upstream's names) do not.
+  `port.py` maps upstream paths through `moves-5.3.tsv` then `moves-4.4.tsv`, and the 5.17 destinations through 4.4.
+- **Checked:** `compare_objects.py HEAD --map docs/refactor/moves-4.4.tsv`: 674 objects identical, 6 moved with
+  identical code (mechanical). `prepush.py --auto` on the laptop, every stage the files need, `msbuild` (5 solutions),
+  `linux` (1677 tests), `emscripten` and `libcxx` included: all passed. Not compiled: macOS, iOS, Android.
+
 ### Open items from finished tasks
 
 The open items are kept in [OPEN.md](OPEN.md) since 2026-11-23, the one list of them. The items that this section held
