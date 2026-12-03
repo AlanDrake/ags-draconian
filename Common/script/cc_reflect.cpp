@@ -1106,7 +1106,7 @@ static void FmtField(String &s, const RTTI::Type *t, uint32_t f_flags, const cha
 
 String PrintScriptTOC(const ScriptTOC &toc, const char *script_name)
 {
-    const auto global_vars = toc.GetGlobalVariables();
+    const auto &global_vars = toc.GetGlobalVariables();
     const auto funcs = toc.GetFunctions();
     const auto local_vars = toc.GetLocalVariables();
 

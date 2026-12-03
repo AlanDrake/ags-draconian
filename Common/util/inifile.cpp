@@ -201,7 +201,7 @@ void IniFile::Read(std::unique_ptr<Stream> &&in)
             if (str_end == str_at)
                 continue; // inappropriate data or empty string
             StrPos name_pos(str_at - cstr, str_end - cstr);
-            _sections.push_back(SectionDef(line, name_pos));
+            _sections.emplace_back(line, name_pos);
             cur_section = &_sections.back();
         }
         else

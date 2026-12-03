@@ -110,7 +110,9 @@ inline size_t SetChar(Rune rune, char *dst, size_t dst_len)
 // Takes a utf8 string pointer and advances it one char forward, unless it hits the end of the string
 inline const char *ForwardOneChar(const char *str, const char *end)
 {
-    for (; str < end && ((*(++str) & 0xC0) == 0x80);)
+    // The step in the condition is kept: the same loop written with the step in its body compiles to another
+    // block layout with GCC (13.3, -O2 and -O3), on a hot path
+    for (; str < end && ((*(++str) & 0xC0) == 0x80);) // NOLINT(bugprone-inc-dec-in-conditions)
         ;
     return str;
 }
@@ -118,7 +120,8 @@ inline const char *ForwardOneChar(const char *str, const char *end)
 // Takes a utf8 string pointer and rolls it back one char, unless it hits the head of same string
 inline const char *BackOneChar(const char *str, const char *front)
 {
-    for (; str > front && ((*(--str) & 0xC0) == 0x80);)
+    // The step stays in the condition, as in ForwardOneChar
+    for (; str > front && ((*(--str) & 0xC0) == 0x80);) // NOLINT(bugprone-inc-dec-in-conditions)
         ;
     return str;
 }
