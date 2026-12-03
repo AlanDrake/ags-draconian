@@ -219,6 +219,9 @@ protected:
     // The index of a currently rendered sprite batch
     // (or -1 / UINT32_MAX if we are outside of the render pass)
     uint32_t _rendSpriteBatch;
+    // The draw lists are the last frame's backup, restored to draw it again and perhaps with batches skipped
+    // (a read-back of some layers): rendering them does not back them up again, until they are cleared
+    bool _drawListsRestored = false;
 };
 
 

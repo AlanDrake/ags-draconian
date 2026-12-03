@@ -1249,6 +1249,13 @@ bool D3DGraphicsDriver::GetCopyOfScreenIntoBitmap(Bitmap *destination, const Rec
 
         surface->UnlockRect();
     }
+    // The surface read holds the frame without the skipped batches: the whole frame is drawn again, so that a
+    // read-back that does not draw reads the screen
+    if (batch_skip_filter != 0)
+    {
+        RedrawLastFrame(0u);
+        RenderImpl(true);
+    }
     return true;
 }
 
@@ -1651,7 +1658,8 @@ void D3DGraphicsDriver::RenderToSurface(BackbufferState *state, bool clear_draw_
 
     if (clear_draw_lists)
     {
-        BackupDrawLists();
+        if (!_drawListsRestored)
+            BackupDrawLists();
         ClearDrawLists();
     }
     ResetFxPool();
@@ -2003,6 +2011,7 @@ void D3DGraphicsDriver::RestoreDrawLists()
     _spriteBatches = _backupBatches;
     _spriteList = _backupSpriteList;
     _actSpriteBatch = UINT32_MAX;
+    _drawListsRestored = true;
 }
 
 void D3DGraphicsDriver::FilterSpriteBatches(uint32_t skip_filter)

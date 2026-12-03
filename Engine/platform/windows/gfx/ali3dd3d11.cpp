@@ -196,13 +196,10 @@ float4 main(PSInput i) : SV_Target
 }
 )HLSL";
 
-// Tints a sprite: hue and saturation are taken from the tint color, while the
-// brightness of the original pixel is preserved. Result is blended with the
-// original pixel using the tint amount, then light level is applied.
-//
-// NOTE: this is written from scratch, because the Direct3D 9 renderer used a
-// precompiled shader stored as an exe resource. Replace with the original
-// HLSL source if you need bit-exact tinting.
+// Tints a sprite as Direct3D 9's tintshader.fx and OpenGL's tint shader do: the
+// tint color's hue and saturation take the brightest channel of the pixel, less
+// what the light level takes away, as their value; the result is blended with the
+// original pixel by the tint amount. The light level reaches only the tinted part.
 static const char *TintPixelShaderSrc = R"HLSL(
 cbuffer PSConstants : register(b0)
 {
@@ -227,9 +224,9 @@ float3 hsv2rgb(float3 c)
 float4 main(PSInput i) : SV_Target
 {
     float4 t = uTex.Sample(uSamp, i.uv);
-    float lum = max(t.r, max(t.g, t.b));
+    float lum = max(max(t.r, max(t.g, t.b)) - (1.0 - uAlphaLight.y), 0.0);
     float3 tinted = hsv2rgb(float3(uTintHSV.x, uTintHSV.y, lum));
-    float3 c = lerp(t.rgb, tinted, uTintHSV.w) * uAlphaLight.y;
+    float3 c = tinted * uTintHSV.w + t.rgb * (1.0 - uTintHSV.w);
     float a = t.a * uAlphaLight.x;
     clip((uAlphaLight.z > 0.5) ? (a - 0.5 / 255.0) : 1.0);
     return float4(saturate(c), a);
@@ -1781,6 +1778,13 @@ bool D3D11GraphicsDriver::GetCopyOfScreenIntoBitmap(Bitmap *destination, const R
     }
 
     ReadTextureIntoBitmap(src_tex.get(), copy_from, force_opaque, destination);
+    // The surface read holds the frame without the skipped batches: the whole frame is drawn again, so that a
+    // read-back that does not draw reads the screen
+    if (batch_skip_filter != 0)
+    {
+        RedrawLastFrame(0u);
+        RenderImpl(true, false /* not for display */);
+    }
     return true;
 }
 
@@ -2347,7 +2351,8 @@ void D3D11GraphicsDriver::RenderToSurface(BackbufferState *state, bool clear_dra
 
     if (clear_draw_lists)
     {
-        BackupDrawLists();
+        if (!_drawListsRestored)
+            BackupDrawLists();
         ClearDrawLists();
     }
     ResetFxPool();
@@ -2738,6 +2743,7 @@ void D3D11GraphicsDriver::RestoreDrawLists()
     _spriteBatches = _backupBatches;
     _spriteList = _backupSpriteList;
     _actSpriteBatch = UINT32_MAX;
+    _drawListsRestored = true;
 }
 
 void D3D11GraphicsDriver::FilterSpriteBatches(uint32_t skip_filter)

@@ -161,6 +161,7 @@ void GraphicsDriverBase::ClearDrawLists()
     _actSpriteBatch = UINT32_MAX;
     _spriteBatchDesc.clear();
     _spriteBatchRange.clear();
+    _drawListsRestored = false;
 }
 
 void GraphicsDriverBase::OnInit() {}

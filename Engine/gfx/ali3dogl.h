@@ -395,6 +395,7 @@ public:
 
 protected:
     bool SetVsyncImpl(bool vsync, bool &vsync_res) override;
+    void OnSetFilter() override;
 
     IDriverDependantBitmap *CreateDDB(std::shared_ptr<Texture> txdata, int txflags) override;
 

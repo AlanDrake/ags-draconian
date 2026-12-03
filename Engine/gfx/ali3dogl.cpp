@@ -1054,6 +1054,12 @@ void OGLGraphicsDriver::SetupViewport()
                                         viewport, projection, _scaling, txfilter, txclamp);
 }
 
+void OGLGraphicsDriver::OnSetFilter()
+{
+    // the engine sets the filter after the display mode: the screen's backbuffer takes it again
+    SetupViewport();
+}
+
 bool OGLGraphicsDriver::SetDisplayMode(const DisplayMode &mode)
 {
     ReleaseDisplayMode();
@@ -1236,19 +1242,17 @@ bool OGLGraphicsDriver::GetCopyOfScreenIntoBitmap(Bitmap *destination, const Rec
         return false;
     }
 
-    // If we are rendering sprites at the screen resolution, and requested native res,
-    // re-render last frame to the native surface
-    // Also force re-render last frame if we require batch filtering, or if the screen holds the gamma
-    // (the gamma is a display adjustment, a copy has none)
-    bool rerendered = false;
-    if ((at_native_res && !_doRenderToTexture) || (batch_skip_filter != 0) || (!at_native_res && _gamma != 100))
+    // If we are rendering sprites at the screen resolution, re-render last frame: to the native surface if
+    // native res is requested, else to the back buffer, as the front buffer is not ours to read (black while the
+    // session is locked or the display is off) and the shown frame holds the gamma, which a copy has none of.
+    // Also force re-render last frame if we require batch filtering
+    if (!_doRenderToTexture || (batch_skip_filter != 0))
     {
         bool old_render_res = _doRenderToTexture;
         _doRenderToTexture = at_native_res;
         RedrawLastFrame(batch_skip_filter);
         RenderImpl(true, false /* not for display */);
         _doRenderToTexture = old_render_res;
-        rerendered = true;
     }
 
     if (at_native_res)
@@ -1257,10 +1261,8 @@ bool OGLGraphicsDriver::GetCopyOfScreenIntoBitmap(Bitmap *destination, const Rec
     }
     else
     {
-        // TODO: check if selecting GL_FRONT is still needed when reading the screen
-        // The frame that was just re-rendered is in the back buffer, not shown yet
 #if !AGS_OPENGL_ES2
-        glReadBuffer(rerendered ? GL_BACK : GL_FRONT);
+        glReadBuffer(GL_BACK);
 #endif
     }
 
@@ -1272,18 +1274,28 @@ bool OGLGraphicsDriver::GetCopyOfScreenIntoBitmap(Bitmap *destination, const Rec
     glReadPixels(copy_from.Left, copy_from.Top, copy_from.GetWidth(), copy_from.GetHeight(), GL_RGBA, GL_UNSIGNED_BYTE,
                  buffer.data());
 
-    // Now convert from OGL RGBA to the bitmap's 32-bit format, the rows go bottom to top
+    // Now convert from OGL RGBA to the bitmap's 32-bit format, the rows go bottom to top;
+    // the screen's alpha channel holds junk (or nothing), so a copy of it is opaque
+    const bool force_opaque = !at_native_res;
     uint8_t *src_ptr = buffer.data();
     for (int y = destination->GetHeight() - 1; y >= 0; y--)
     {
         unsigned int *dst_ptr = reinterpret_cast<unsigned int *>(&destination->GetScanLineForWriting(y)[0]);
         for (int dx = 0, sx = 0; dx < destination->GetWidth(); ++dx, sx = dx * bpp)
         {
-            dst_ptr[dx] = makeacol32(src_ptr[sx + 0], src_ptr[sx + 1], src_ptr[sx + 2], src_ptr[sx + 3]);
+            dst_ptr[dx] =
+                makeacol32(src_ptr[sx + 0], src_ptr[sx + 1], src_ptr[sx + 2], force_opaque ? 0xFF : src_ptr[sx + 3]);
         }
         src_ptr += copy_from.GetWidth() * bpp;
     }
 
+    // The surface read holds the frame without the skipped batches: the whole frame is drawn again, so that a
+    // read-back that does not draw reads the screen
+    if (batch_skip_filter != 0)
+    {
+        RedrawLastFrame(0u);
+        RenderImpl(true, false /* not for display */);
+    }
     return true;
 }
 
@@ -1680,7 +1692,8 @@ void OGLGraphicsDriver::RenderToSurface(BackbufferState *state, bool clear_draw_
 
     if (clear_draw_lists)
     {
-        BackupDrawLists();
+        if (!_drawListsRestored)
+            BackupDrawLists();
         ClearDrawLists();
     }
     ResetFxPool();
@@ -2019,6 +2032,7 @@ void OGLGraphicsDriver::RestoreDrawLists()
     _spriteBatches = _backupBatches;
     _spriteList = _backupSpriteList;
     _actSpriteBatch = UINT32_MAX;
+    _drawListsRestored = true;
 }
 
 void OGLGraphicsDriver::FilterSpriteBatches(uint32_t skip_filter)
