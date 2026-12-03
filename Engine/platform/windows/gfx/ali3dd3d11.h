@@ -294,14 +294,6 @@ private:
     std::vector<DXGI_MODE_DESC> _modes;
 };
 
-// Vertex used for drawing all the sprites: a unit quad, which is transformed by the
-// world matrix in the vertex shader.
-struct D3D11Vertex
-{
-    float x, y, z; // The position.
-    float u, v;    // The texture coordinates.
-};
-
 // D3D11 renderer's sprite batch
 struct D3D11SpriteBatch : VMSpriteBatch
 {
@@ -621,8 +613,6 @@ private:
 
     // Pipeline objects
     ComPtr<ID3D11VertexShader> _vertexShader;
-    ComPtr<ID3D11InputLayout> _inputLayout;
-    D3D11BufferPtr _vertexBuffer;    // unit quad
     D3D11BufferPtr _vsConstBuffer;   // world-view-projection
     D3D11BufferPtr _psConstBuffer;   // pixel shader constants (any shader)
     D3D11PixelShaderPtr _psStandard; // replaces the fixed function texturing

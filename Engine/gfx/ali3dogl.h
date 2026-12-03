@@ -371,7 +371,6 @@ private:
     bool CreateWindowAndGlContext(const DisplayMode &mode);
     void DeleteWindowAndGlContext();
     void InitGlParams(const DisplayMode &mode);
-    void SetupDefaultVertices();
     void CreateVirtualScreen();
     void SetupViewport();
     void TestRenderToTexture();
@@ -488,7 +487,6 @@ private:
     bool _firstTimeInit = false;
     SDL_Window *_sdlWindow = nullptr;
     SDL_GLContext _sdlGlContext = nullptr;
-    OGLCUSTOMVERTEX defaultVertices[4];
     bool _smoothScaling = false;
 
     // Built-in shaders

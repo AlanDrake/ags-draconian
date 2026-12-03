@@ -261,6 +261,15 @@ void OGLShaderInstance::SetShaderSampler(uint32_t sampler_index, std::shared_ptr
 }
 
 
+// The unit quad a sprite is drawn with (a triangle strip): the whole texture; a texture whose tiles are padded
+// or a render target has its own vertices (OGLTexture::_vertex), made from these
+static const OGLCUSTOMVERTEX kDefaultVertices[4] = {
+    {{0.0f, 0.0f}, 0.0f, 0.0f},
+    {{1.0f, 0.0f}, 1.0f, 0.0f},
+    {{0.0f, -1.0f}, 0.0f, 1.0f},
+    {{1.0f, -1.0f}, 1.0f, 1.0f},
+};
+
 OGLGraphicsDriver::OGLGraphicsDriver()
 {
     device_screen_physical_width = 0;
@@ -270,36 +279,12 @@ OGLGraphicsDriver::OGLGraphicsDriver()
     _nativeSurface = nullptr;
     _canRenderToTexture = false;
     _doRenderToTexture = false;
-    SetupDefaultVertices();
 
     // Shifts comply to GL_RGBA
     _vmem_r_shift_32 = 0;
     _vmem_g_shift_32 = 8;
     _vmem_b_shift_32 = 16;
     _vmem_a_shift_32 = 24;
-}
-
-void OGLGraphicsDriver::SetupDefaultVertices()
-{
-    defaultVertices[0].position.x = 0.0f;
-    defaultVertices[0].position.y = 0.0f;
-    defaultVertices[0].tu = 0.0;
-    defaultVertices[0].tv = 0.0;
-
-    defaultVertices[1].position.x = 1.0f;
-    defaultVertices[1].position.y = 0.0f;
-    defaultVertices[1].tu = 1.0;
-    defaultVertices[1].tv = 0.0;
-
-    defaultVertices[2].position.x = 0.0f;
-    defaultVertices[2].position.y = -1.0f;
-    defaultVertices[2].tu = 0.0;
-    defaultVertices[2].tv = 1.0;
-
-    defaultVertices[3].position.x = 1.0f;
-    defaultVertices[3].position.y = -1.0f;
-    defaultVertices[3].tu = 1.0;
-    defaultVertices[3].tv = 1.0;
 }
 
 void OGLGraphicsDriver::UpdateDeviceScreen(const Size & /*screen_size*/)
@@ -1588,9 +1573,9 @@ void OGLGraphicsDriver::RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y,
         else
         {
             glVertexAttribPointer(program->A_Position, 2, GL_FLOAT, GL_FALSE, sizeof(OGLCUSTOMVERTEX),
-                                  &(defaultVertices[0].position));
+                                  &(kDefaultVertices[0].position));
             glVertexAttribPointer(program->A_TexCoord, 2, GL_FLOAT, GL_FALSE, sizeof(OGLCUSTOMVERTEX),
-                                  &(defaultVertices[0].tu));
+                                  &(kDefaultVertices[0].tu));
         }
 
         // Treat special render modes
@@ -2085,7 +2070,7 @@ Texture *OGLGraphicsDriver::CreateTexture(int width, int height, int color_depth
             if (as_render_target)
             {
                 for (int i = 0; i < 4; ++i)
-                    vertices[i] = defaultVertices[i];
+                    vertices[i] = kDefaultVertices[i];
                 vertices[0].position.y = -1.f;
                 vertices[1].position.y = -1.f;
                 vertices[1].tu = (float)this_tile->width / (float)this_allocated_width;
@@ -2102,7 +2087,7 @@ Texture *OGLGraphicsDriver::CreateTexture(int width, int height, int color_depth
                 for (int vidx = 0; vidx < 4; vidx++)
                 {
                     int i = (y * tiles_across + x) * 4 + vidx;
-                    vertices[i] = defaultVertices[vidx];
+                    vertices[i] = kDefaultVertices[vidx];
                     if (vertices[i].tu > 0.0)
                     {
                         vertices[i].tu = (float)(tex_off_x + this_tile->width) / (float)this_allocated_width;

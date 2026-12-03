@@ -59,19 +59,15 @@ using namespace Common;
 //
 //=============================================================================
 
-// Transforms a unit quad using a combined world-view-projection matrix.
-// The matrix is uploaded exactly as glm keeps it (column-major), which
-// matches HLSL default packing of float4x4.
+// Makes the unit quad from the vertex index (no vertex buffer: a sprite is drawn as a triangle strip of 4
+// vertices) and transforms it by a combined world-view-projection matrix. The corners are (0,0), (1,0), (0,-1),
+// (1,-1), the texture coordinates (0,0) to (1,1): a texture tile is allocated at exactly its size, so the whole
+// texture is drawn. The matrix is uploaded exactly as glm keeps it (column-major), which matches HLSL default
+// packing of float4x4.
 static const char *VertexShaderSrc = R"HLSL(
 cbuffer VSConstants : register(b0)
 {
     float4x4 uWVP;
-};
-
-struct VSInput
-{
-    float3 pos : POSITION;
-    float2 uv  : TEXCOORD0;
 };
 
 // NOTE: SV_Position is deliberately declared LAST here, not first.
@@ -89,11 +85,12 @@ struct VSOutput
     float4 pos : SV_Position;
 };
 
-VSOutput main(VSInput i)
+VSOutput main(uint id : SV_VertexID)
 {
+    float2 corner = float2((float)(id & 1), (float)(id >> 1));
     VSOutput o;
-    o.pos = mul(uWVP, float4(i.pos, 1.0));
-    o.uv = i.uv;
+    o.pos = mul(uWVP, float4(corner.x, -corner.y, 0.0, 1.0));
+    o.uv = corner;
     return o;
 }
 )HLSL";
@@ -439,15 +436,6 @@ bool D3D11GfxModeList::GetMode(int index, DisplayMode &mode) const
 }
 
 
-// Default whole-texture quad; texture tiles are always allocated to have exactly
-// the tile's size, so this is also suitable for all the tiles.
-static const D3D11Vertex DefaultVertices[4] = {
-    {0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
-    {1.0f, 0.0f, 0.0f, 1.0f, 0.0f},
-    {0.0f, -1.0f, 0.0f, 0.0f, 1.0f},
-    {1.0f, -1.0f, 0.0f, 1.0f, 1.0f},
-};
-
 D3D11GraphicsDriver::D3D11GraphicsDriver(const D3D11Api &api) : _api(api)
 {
     // Shifts comply to DXGI_FORMAT_B8G8R8A8_UNORM
@@ -559,7 +547,7 @@ bool D3D11GraphicsDriver::CreateDeviceObjects()
     HRESULT hr;
     const UINT compile_flags = D3DCOMPILE_OPTIMIZATION_LEVEL3;
 
-    // Vertex shader and input layout
+    // Vertex shader: it makes the quad itself, so there is no vertex buffer or input layout
     ComPtr<ID3DBlob> vs_blob = CompileShader(VertexShaderSrc, "SpriteVS", "main", "vs_4_0", compile_flags, true);
     if (!vs_blob)
     {
@@ -571,18 +559,6 @@ bool D3D11GraphicsDriver::CreateDeviceObjects()
     if (FAILED(hr))
     {
         SDL_SetError("Failed to create the vertex shader: 0x%08X", (unsigned)hr);
-        return false;
-    }
-
-    const D3D11_INPUT_ELEMENT_DESC layout[] = {
-        {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0},
-        {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 12, D3D11_INPUT_PER_VERTEX_DATA, 0},
-    };
-    hr = _device->CreateInputLayout(layout, 2, vs_blob->GetBufferPointer(), vs_blob->GetBufferSize(),
-                                    _inputLayout.Acquire());
-    if (FAILED(hr))
-    {
-        SDL_SetError("Failed to create the input layout: 0x%08X", (unsigned)hr);
         return false;
     }
 
@@ -600,22 +576,6 @@ bool D3D11GraphicsDriver::CreateDeviceObjects()
     {
         SDL_SetError("Failed to create the standard pixel shader: 0x%08X", (unsigned)hr);
         return false;
-    }
-
-    // Vertex buffer with a unit quad
-    {
-        D3D11_BUFFER_DESC bd = {};
-        bd.ByteWidth = sizeof(DefaultVertices);
-        bd.Usage = D3D11_USAGE_IMMUTABLE;
-        bd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
-        D3D11_SUBRESOURCE_DATA init = {};
-        init.pSysMem = DefaultVertices;
-        hr = _device->CreateBuffer(&bd, &init, _vertexBuffer.Acquire());
-        if (FAILED(hr))
-        {
-            SDL_SetError("Failed to create vertex buffer: 0x%08X", (unsigned)hr);
-            return false;
-        }
     }
 
     // Constant buffers
@@ -706,9 +666,7 @@ void D3D11GraphicsDriver::ReleaseDeviceObjects()
     _samplerPoint = nullptr;
     _psConstBuffer = nullptr;
     _vsConstBuffer = nullptr;
-    _vertexBuffer = nullptr;
     _psStandard = nullptr;
-    _inputLayout = nullptr;
     _vertexShader = nullptr;
 }
 
@@ -2183,12 +2141,7 @@ void D3D11GraphicsDriver::ApplyBaseState()
 {
     // Everything that stays the same for all the sprites;
     // this is re-applied each time as some of the calls (like resizing swap chain) reset the state.
-    const UINT stride = sizeof(D3D11Vertex);
-    const UINT offset = 0;
-    ID3D11Buffer *vb = _vertexBuffer.get();
-    _context->IASetInputLayout(_inputLayout.get());
     _context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
-    _context->IASetVertexBuffers(0, 1, &vb, &stride, &offset);
     _context->VSSetShader(_vertexShader.get(), nullptr, 0);
     ID3D11Buffer *cb = _vsConstBuffer.get();
     _context->VSSetConstantBuffers(0, 1, &cb);
