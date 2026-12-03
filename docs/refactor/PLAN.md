@@ -90,7 +90,7 @@ C2 is the fork's own save format (D8). The saves of upstream's engines, of any v
 Kept current as tasks land. Model and effort are recommendations for an AI session. The open items of finished
 tasks are in [OPEN.md](OPEN.md). Done (dates, measurements and bugs found on the way: [LOG.md](LOG.md)): phases
 0–2, 3.1, 3.2 (with 3.2c), 3.3, 3.4-1 to 3.4-4, 3.5, 3.7, 4.1, 5.1 steps 1 to 3, 5.1a, 5.2, 5.3,
-5.5 steps 1 to 4, 5.8, 5.9 steps 1 to 4 (step 3: the character, where it stops), 5.10 (closed with three operations left as copies), 5.11, 5.12, 5.13, 5.14, 5.15, 5.16, 2.10a, 2.10b item 2, 6.7a, 6.7d, 6.9, 7.1 (but 7.1n), F.1 (gamepad vibration, a feature). The commits of 2026-12-01 (5.9 step 4, 5.8 step 2, 5.10, the script API level floor): LOG.md "The commits of 2026-12-01", "The script API level floor". Left of 5.9: step 5 (`RoomDef`, with 6.7e, and `GameDef`). The fork does not
+5.5 steps 1 to 4, 5.8, 5.9 steps 1 to 4 (step 3: the character, where it stops), 5.10 (closed with three operations left as copies), 5.11, 5.12, 5.13, 5.14, 5.15, 5.16, 2.10a, 2.10b item 2, 6.7a, 6.7d, 6.9, 7.1 (but 7.1n), F.1 (gamepad vibration, a feature), 5.17, F.3 (but its run on GLES2). The commits of 2026-12-01 (5.9 step 4, 5.8 step 2, 5.10, the script API level floor): LOG.md "The commits of 2026-12-01", "The script API level floor". Left of 5.9: step 5 (`RoomDef`, with 6.7e, and `GameDef`). The fork does not
 wait for upstream review: a fork-only move that would conflict with an open offer is preceded by a tag of the
 pre-move tree for `port.py`. The redesign of the engine is closed, and everything up to 5.5 step 4 is pushed (2026-12-01, with a full CI run: LOG.md
 "5.5 step 4"; macOS has built nothing since 5.11, OPEN.md); 5.15 (the script VM
@@ -101,7 +101,7 @@ host ring, not a redesign. 5.5 step 5 is postponed by the user (2026-12-01), not
 
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
-| 1 | **5.17 The graphics drivers** (planned 2026-12-02; steps 1, 2 and 3a done the same day, LOG.md "5.17 steps 1 to 3a"; 3b, D3D11's recovery after a removed device and its return to exclusive fullscreen, 2026-12-03, LOG.md "5.17 step 3b"; 3c, the renderer defects step 1 found, the same day, LOG.md "5.17 step 3c"; 4, D3D9 deleted, the same day, LOG.md "5.17 step 4", CI green on a probe branch; 5, the code of D3D11 and OpenGL shared, the same day, LOG.md "5.17 step 5"; 6, the software renderer looked at, nothing taken, the same day, LOG.md "5.17 step 6"): next F.3, the exact blend modes on OpenGL on the shared table and area | 1,264 to 1,585 lines alike between the drivers and 15 filter files for one bit; D3D11 replaces D3D9 only once it recovers as D3D9 does; before 4.4 renames these files | F.3: Opus 5.5 `high` |
+| 1 | **The commits since the last push** (5.17, done 2026-12-03, and F.3, LOG.md "F.3"): a probe branch's CI run (OpenGL is shared with macOS, iOS and Android, which no local build compiles; F.3's blend shader is GLSL that only a GPU compiles), then `prepush.py --auto` and the push; F.3's run on GLES2 (Web) when convenient (OPEN.md). Then 4.4's renames of the `Engine/gfx` files, so that they move once | D3D11's and OpenGL's code shared and their blend modes exact; the renames waited for 5.17 | The push: the user; the renames: Sonnet 5.5 `medium` |
 | 2 | **4.5 + 3.6 on what had no comment pass**: batch 9 is done (2026-12-02, LOG.md "Batch 9": the 66 most-churned file pairs outside the compiler and the tests, the D3D/OpenGL drivers, and the files of batches 1 to 8 again under the new comment rules). Left: about 350 less-churned pairs (`.compare/helpers/b9/rank.py`), the tests, `Plugins/agspalrender` (after 7.2), and the compiler (`Compiler/`), which waits for a plan by function groups. Brief `.compare/briefs/brief-45-batch9.md` (agents never run `prepush.py`) | Comments that say what a declaration's signature does not, nothing for the obvious (STYLE.md "Comments", 2026-12-02) | Sonnet 5.5, `medium`, parallel subagents, Opus 5.5 supervises; the compiler's plan Fable 5.2 |
 | 3 | **Upstream, when convenient:** U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192); `ags4-41-fixes` (#3227) is merged | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
 
@@ -639,7 +639,7 @@ Each task is a series of small PRs.
   other instruction is 1–5% slower on the i7-4790K** in this build, and 1.5–2% with GCC (where the loop's code
   lies, with the same instructions in it). The binder is not touched. Tests, both games and `prepush.py --auto`
   pass. Open (OPEN.md): that cost.
-- [ ] **5.17 The graphics drivers: the filters as data, D3D9 retired, the shared code once** (the user,
+- [x] **5.17 The graphics drivers: the filters as data, D3D9 retired, the shared code once** (the user,
   2026-12-02). Measured (2026-12-02, function bodies compared by name): the three hardware drivers share 74
   member functions, about 5,850 lines in the three copies; 21 are identical in all three (about 390 lines), 616
   lines are at least 0.85 alike in all three and 1,585 at least 0.70; D3D9 and D3D11 alone share 1,264 lines at
@@ -731,8 +731,8 @@ Each task is a series of small PRs.
   Then F.3, then 4.4's renames of the `Engine/gfx` files, so that they move once.
   *Done when:* one filter table; no D3D9; D3D11 has the fake gamma and recovers from a removed device; what the
   two drivers share exists once; the matrix and the auto-test game pass on Software, D3D11 and OpenGL.
-  *Status (2026-12-03):* steps 1 to 6 done (LOG.md "5.17 steps 1 to 3a", "5.17 step 3b", "5.17 step 3c",
-  "5.17 step 4", "5.17 step 5", "5.17 step 6"); next F.3.
+  *Status (2026-12-03):* done, steps 1 to 6 (LOG.md "5.17 steps 1 to 3a", "5.17 step 3b", "5.17 step 3c",
+  "5.17 step 4", "5.17 step 5", "5.17 step 6"); F.3 followed (LOG.md "F.3").
 
 ## Phase 6: Editor
 
@@ -899,6 +899,12 @@ New behaviour of the fork, asked for by the user; not part of the refactor and n
   formulas exist once; OpenGL adds the copy (`glCopyTexSubImage2D`, in GLES2 too) and the GLSL, the formulas
   shared with the HLSL by macros. Checked against Software in 5.17's matrix; the cost of a copy per blended
   sprite and `mediump` precision in Burn and Dodge measured on GLES2 (Web).
+  *Status (2026-12-03, LOG.md "F.3"):* done on the desktop: `kBlendShaderSrc` (`videomemorydriver.h`) holds the
+  formulas and the blend with the destination once, in GLSL's names (the HLSL defines `vec3`, `vec4`, `mix`);
+  OpenGL's blend program and `CopyBlendDestination`; OpenGL's nine modes identical to D3D11's in the matrix. Before
+  it, D3D11's built-in shaders went back to being compiled at start (history rewritten: with D3D9 gone there is no
+  reason to precompile them, the user). Left: the run on GLES2 (Web), OPEN.md; the shader asks `highp` where the
+  GPU has it.
 
 ---
 

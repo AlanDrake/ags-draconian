@@ -5696,6 +5696,44 @@ three lambdas (about 40 fewer, after the two entering tests are reconciled) were
 Found on the way, read and not run: the software renderer's entering test misses an empty nested batch whose parent
 has sprites after it (OPEN.md).
 
+### F.3: exact blend modes on OpenGL
+
+2026-12-03, Opus 5.5 (no agent).
+
+- **First, history rewritten** (the user: with D3D9 gone there is no reason to precompile shaders, and the mistake is
+  not to stay in the history). 5.17 step 3a had made D3D11's built-in shaders precompiled bytecode (fxc, headers,
+  a script and a test of their hashes) so that D3D11 ran without `d3dcompiler_47.dll` as D3D9 did. The 19 commits
+  from that one on were replayed without it (`.compare/helpers/517/rewrite/`: `replay.py`, then `redocs.py`):
+  3a keeps the fake gamma only, 3c's tint fix is in `TintPixelShaderSrc`, the docs and messages name the new hashes,
+  the tag `pre-5.17-5` moved; the old tip is `refs/wip/pre-rewrite-517/old-tip`. The code differs from the old tip
+  by the precompile only; D3D11 renders the matrix identical to `render-refs/*/6e3cd0072`, both filters;
+  `prepush.py --auto --quick` on the laptop passed. Without the DLL (Windows 7 without its update) D3D11 does not
+  start and the engine falls back to OpenGL.
+- **The shared code:** `kBlendShaderSrc` (`videomemorydriver.h`, beside `kBlendModeDraws`, whose `ShaderFormula` it
+  reads): `BlendColor` (the nine formulas) and `BlendWithDestination` (the destination unpremultiplied, the formula,
+  the texel's alpha as `_blender_mask_alpha32` weights it), in GLSL's names; D3D11's standard pixel shader is compiled
+  from `#define vec3 float3`, `vec4`, `mix lerp`, the shared code and its own `main`. D3D11 renders the matrix
+  identical to the references.
+- **OpenGL:** a "Blend" program (`CreateBlendShader`; null if it does not compile, and the modes keep their blend
+  states and fade shaders) with the light level as D3D11 takes it; `CopyBlendDestination` copies the area under each
+  tile (`GetQuadArea`, rows turned for GL) with `glCopyTexSubImage2D` into a scratch texture at the framebuffer's
+  coordinates, on unit 4, read at `gl_FragCoord`; the scratch is RGB where a GLES2 framebuffer has no alpha (GLES2
+  copies only into a format with no more channels); the blend state replaces the framebuffer's color and alpha. As
+  on D3D11, a custom shader or a tint keeps the approximation. On GLES2 the program asks `highp` where the GPU has it
+  (Burn and Dodge divide). Darken and Lighten no longer need `GL_MIN`/`GL_MAX` where the program draws them.
+- **Checked:** the matrix (RTX 4060): OpenGL's 11 blend cases (011 to 019, 025, 026) identical to D3D11's at both
+  filters and sizes, everything else of OpenGL identical to the references; the differences left between OpenGL
+  and D3D11 are those of the references, pixel for pixel. Against Software: every mode within 3 but Dodge (65, as
+  D3D11) and Copy, CopyAlpha (255, all hardware renderers, OPEN.md); before, OpenGL was 185 to 248 off. The
+  auto-test game, 2414 of 2414 on Software, D3D11 and OpenGL. `engine_full_test`.
+- **Generated code** (MSVC Release with LTO, `/O2`, `.compare/55/cmp_exe_funcs.py`, `.compare/helpers/517/exe_calls.py`,
+  `rt_diff.py`, exes in `exe-f3-before/`, `exe-f3-after/`): OpenGL's `RenderTexture` 650 to 747 instructions, 54 to
+  65 calls, every added call in the blend branch; a sprite without a formula pays four tests that choose the
+  path, two tests per tile and two more XMM registers saved. D3D11's `RenderTexture` differs only in a constant
+  table's address, OpenGL's `RenderSpriteBatches` in member offsets. Not compared: GCC. No frame time measured.
+- **Not verified:** GLES2: the `emscripten` stage compiles the C++, nothing here compiles its GLSL (`#version 100`,
+  the precision branch) or measures the copy per blended sprite on a tiled GPU (OPEN.md); macOS, iOS, Android.
+
 ### Open items from finished tasks
 
 The open items are kept in [OPEN.md](OPEN.md) since 2026-11-23, the one list of them. The items that this section held
