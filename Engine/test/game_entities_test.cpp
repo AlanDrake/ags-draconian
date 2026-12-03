@@ -4724,7 +4724,7 @@ TEST_F(GameEntities, StartedGameListsTheStartingItems)
     EndGame(second);
 }
 
-// The overlays of a restored game are read without being counted (ReadOverlays): restore_overlays counts them
+// The overlays of a restored game are read without being counted (ReadOverlaysBlock): restore_overlays counts them
 // (GameState::OverlayCount), so that removing them all brings the count to 0, not below it
 TEST_F(GameEntities, RestoredOverlaysAreCounted)
 {
