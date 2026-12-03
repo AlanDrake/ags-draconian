@@ -121,9 +121,9 @@ HError ReadScriptEventsTablesForObjects(TObjIter begin, TObjIter end, const char
 // Reads ScriptEventSchema and ScriptEventsTables for an object list.
 // This is a variant for the objects stored in a std::vector
 template <typename TObj>
-HError ReadScriptEventsTablesForObjects(std::vector<TObj> &objs, const char *object_name, Stream *in)
+HError ReadScriptEventsTablesForObjects(std::vector<TObj> &objects, const char *object_name, Stream *in)
 {
-    return ReadScriptEventsTablesForObjects<TObj, typename std::vector<TObj>::iterator>(objs.begin(), objs.end(),
+    return ReadScriptEventsTablesForObjects<TObj, typename std::vector<TObj>::iterator>(objects.begin(), objects.end(),
                                                                                         object_name, in);
 }
 
@@ -131,10 +131,10 @@ HError ReadScriptEventsTablesForObjects(std::vector<TObj> &objs, const char *obj
 // This is a variant for the objects stored in a C-style array.
 // TODO: store these in a vector too at some point, and remove this variant.
 template <typename TObj, size_t ObjListSize>
-HError ReadScriptEventsTablesForObjects(TObj (&objs)[ObjListSize], size_t obj_count, const char *object_name,
+HError ReadScriptEventsTablesForObjects(TObj (&objects)[ObjListSize], size_t obj_count, const char *object_name,
                                         Stream *in)
 {
-    return ReadScriptEventsTablesForObjects<TObj, TObj *>(objs, objs + obj_count, object_name, in);
+    return ReadScriptEventsTablesForObjects<TObj, TObj *>(objects, objects + obj_count, object_name, in);
 }
 
 // Searches the input string for the macro placeholder surrounded by '@',
