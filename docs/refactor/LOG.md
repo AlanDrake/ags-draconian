@@ -5506,6 +5506,40 @@ console: neither DISM nor `dxcap` works from the SSH session, which has no full 
   headers, msbuild; libcxx and emscripten with `--emsdk`). **Not verified:** the `linux` stage (left for the run
   before a push); macOS, Android, iOS (the driver is Windows only; the engine side is shared).
 
+### 5.17 step 3c: the renderers' own defects that the screenshot comparison found
+
+2026-12-03, Opus 5.5 `high` (no agent). Each defect measured in the references first (`render-refs/*/8be4ae911`).
+
+- **D3D11's tint** (`TintPixelShaderSrc` in `ali3dd3d11.cpp`): the shader written for D3D11 blended the tinted color
+  with the pixel and then multiplied both by the light level; D3D9's `tintshader.fx` and OpenGL take the light level off
+  the pixel's value before the HSV conversion and leave the pixel's own share alone. Now D3D9's formula: the five tint
+  cases (033 to 038, up to 95 apart) are identical to D3D9's at both sizes and filters, on both machines.
+- **OpenGL's Linear filter at screen resolution** (`ali3dogl.cpp`): the engine sets the filter after the display mode,
+  and OpenGL read it only in `SetupViewport`, so all 82 screen-resolution shots were the same with both filters. An
+  `OnSetFilter` that calls `SetupViewport`, as D3D9 and D3D11 set their screen's filter there: the Linear shots now
+  equal D3D9's but for the blend-mode cases, which OpenGL approximates.
+- **OpenGL's screen read-back** reads the back buffer of a frame drawn again (`RenderImpl(..., not for display)`)
+  every time, never `GL_FRONT` (black while the session is locked or the display off; 79 of the laptop's 82 shots at
+  screen resolution were); it is opaque, as D3D11's (the Intel driver's back buffer has an alpha channel, whose junk
+  made the shots differ from the desktop's by up to 64 in alpha, and by up to 50 in color where the copy is drawn
+  again, case 166).
+- **The read-back of some layers** (`SaveScreenShot(..., layer)`, `DynamicSprite.CreateFromScreenShot`, a save's
+  screenshot with `OPT_SAVESCREENSHOTLAYER`) on D3D9, D3D11 and OpenGL: the frame drawn again for it ended with
+  `BackupDrawLists()`, so its filtered lists became the last frame, and a second layer read-back skipped everything
+  (case 165, the UI layer after the room layer: black). `GraphicsDriverBase::_drawListsRestored`, set by
+  `RestoreDrawLists` and cleared by `ClearDrawLists`, keeps a drawn-again frame out of the backup. A layer read-back
+  also left its partial frame on the native surface or the back buffer, which a read-back that does not draw reads
+  (case 167): it now draws the whole last frame again after its copy, one more render per layer read-back.
+- **Checked** (desktop, RTX 4060; laptop, UHD 630, the build copied there): the render matrix, every configuration
+  against the references; what changed is only the cases above. Two desktop runs identical; D3D11 with 41 device
+  resets identical to it without them; on the laptop the read-backs equal the desktop's within 1 and no
+  screen-resolution shot is black but the fade's. The software renderer still ignores the layers (OPEN.md).
+- **Not measured:** the render a layer read-back adds (once per call; not on a path of every frame).
+- **Verified:** `prepush.py --auto --quick` (format, helpers, layers, buildlists, tidy, build with its tests,
+  headers, libcxx and emscripten with `--emsdk`, msbuild); the auto-test game, 2414 of 2414 on Software, D3D9, D3D11
+  and OpenGL. **Not verified:** the `linux` stage (left for the run before a push; the OpenGL change is shared with
+  Linux and GLES2, which emscripten compiled); macOS, Android, iOS.
+
 ### Open items from finished tasks
 
 The open items are kept in [OPEN.md](OPEN.md) since 2026-11-23, the one list of them. The items that this section held
