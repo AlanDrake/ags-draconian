@@ -32,8 +32,7 @@ using AGS::Common::String;
 // Marker that tells compiler to reset code parsing counters (line number, etc)
 extern const char *NEW_SCRIPT_MARKER;
 
-// A generic compilation message struct, may contain an error or any other
-// type of message (warning, info).
+// Error tells an error from any other type of message (warning, info)
 struct CompileMessage
 {
     bool Error;

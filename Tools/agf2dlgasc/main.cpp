@@ -24,7 +24,7 @@ int main(int argc, char *argv[])
     if (cmdargs.HelpRequested)
     {
         printf("%s\n", HELP_STRING);
-        return 0; // display help and bail out
+        return 0;
     }
     if (cmdargs.PosArgs.size() < 2)
     {

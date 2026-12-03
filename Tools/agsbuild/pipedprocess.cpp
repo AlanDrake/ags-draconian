@@ -236,7 +236,7 @@ HError PipedProcess::CreateProcess()
     if (stderr_pipe)
         SetHandleInformation(_hStdErrPipeRead, HANDLE_FLAG_INHERIT, 0);
     // NOTE: we only check the pipe result to know if we should dispose of it.
-    // if pipe failed, we still can run the process, although we won't see it's output
+    // if pipe failed, we still can run the process, although we won't see its output
     if (stdout_pipe || stderr_pipe)
     {
         si.dwFlags |= STARTF_USESTDHANDLES;
@@ -436,7 +436,6 @@ HError PipedProcess::RunProcessSync(std::vector<uint8_t> *stdout_data)
     do
     {
         wait_pid = waitpid(_cpid, &wstatus, WNOHANG);
-        //printf("waitpid -- wstatus = %d\n", wstatus);
         if (_stdOutPipe[0] != 0)
             ReadFromPipe(_stdOutPipe[0], stdout_data, true);
         if (_stdErrPipe[0] != 0)
@@ -446,7 +445,7 @@ HError PipedProcess::RunProcessSync(std::vector<uint8_t> *stdout_data)
     if (WIFEXITED(wstatus))
         _exitCode = static_cast<int8_t>(WEXITSTATUS(wstatus));
     else if (WIFSIGNALED(wstatus))
-        _exitCode = WTERMSIG(wstatus); // FIXME: separate code variable
+        _exitCode = WTERMSIG(wstatus); // FIXME: a signal number and an exit code share one value
 #endif
     return HError::None();
 }
@@ -462,7 +461,7 @@ void PipedProcess::WaitForProcessSync()
     if (WIFEXITED(wstatus))
         _exitCode = static_cast<int8_t>(WEXITSTATUS(wstatus));
     else if (WIFSIGNALED(wstatus))
-        _exitCode = WTERMSIG(wstatus); // FIXME: separate code variable
+        _exitCode = WTERMSIG(wstatus); // FIXME: a signal number and an exit code share one value
 #endif
 }
 

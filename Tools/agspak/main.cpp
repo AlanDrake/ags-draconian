@@ -151,7 +151,7 @@ int DoCommand(const CmdLineOpts::ParseResult &cmdargs)
     size_t part_size_mb = 0;
 
     // a include pattern file that should be inside the input-dir
-    // TO-DO: support nested include pattern files in input-dir
+    // TODO: support nested include pattern files in input-dir
     String pattern_file;
     std::vector<std::pair<String, bool>> work_dirs;
     work_dirs.push_back(std::make_pair(work_dir, do_subdirs));

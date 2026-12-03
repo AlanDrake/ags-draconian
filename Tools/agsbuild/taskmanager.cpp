@@ -104,7 +104,7 @@ std::vector<String> Task::GetOutputData() const
 String Task::GetLogBuffer() const
 {
     std::lock_guard<std::mutex> lock(_mutex);
-    _logBuffer.push_back(0); // for safety
+    _logBuffer.push_back(0); // the String below reads it as a C string
     return String(reinterpret_cast<const char *>(_logBuffer.data()));
 }
 
@@ -351,20 +351,8 @@ HError TaskPipedProcess::RunProcess(size_t *output_start)
 
         if (_params.OutputToStdOut)
         {
-            data.push_back(0); // safety fix
+            data.push_back(0); // the String below reads it as a C string
             _outputData.push_back(String(reinterpret_cast<const char *>(data.data())));
-            /* TODO: ?
-            // We assume that the output is a list of strings, separated by linebreaks.
-            // Then we assume that there's a second kind of separator: an empty line;
-            // and this separator divides the list in groups, each group goes into its
-            // own output.
-            String data_s = reinterpret_cast<const char*>(data.data());
-            data_s.Replace("\r\n", "\n");
-            _outputData = data_s.Split("\n\n"); // split by two consecutive linebreaks
-            // Edge case: first group is empty
-            if (data_s.GetLength() > 0 && data_s[0] == '\n')
-                _outputData.insert(_outputData.begin(), String());
-            */
         }
     }
 
@@ -638,7 +626,7 @@ bool TaskManager::UpdateTaskState(bool &has_any_task_finished)
                 _doneTasks[name] = std::move(_runTasks[name]);
                 _runTasks.erase(name);
 
-                // Move cancelleed tasks to "done" collection
+                // Move cancelled tasks to "done" collection
                 MoveTasks(cancel_tasks, _pendingTasks, _doneTasks);
             }
 

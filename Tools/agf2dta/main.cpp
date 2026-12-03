@@ -33,7 +33,7 @@ int main(int argc, char *argv[])
     if (parse_result.HelpRequested)
     {
         printf("%s\n", HELP_STRING);
-        return 0; // display help and bail out
+        return 0;
     }
     if (parse_result.PosArgs.size() < 2)
     {
@@ -82,7 +82,6 @@ int main(int argc, char *argv[])
     // Set the main game data struct values from Game.agf
     //-----------------------------------------------------------------------//
 
-    // TODO: Refactor to use this approach instead, for now we are just replicating DataFileWriter.cs approach instead
 
     //-----------------------------------------------------------------------//
     // Write main game data file to game28.dta

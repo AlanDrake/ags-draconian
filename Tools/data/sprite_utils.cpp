@@ -195,7 +195,6 @@ static void NormalizePaletteTransparency(BitmapData &bm_data, Palette &dst_pal, 
     }
 }
 
-// Converts imported image's palette to the native AGS format
 static void ConvertPaletteToGameFormat(BitmapData &bm_data, const int game_color_depth, const Palette &src_pal,
                                        Palette &dst_pal, bool normalize_trans)
 {
@@ -288,7 +287,6 @@ static void Convert8BitToHiColorImpl(const uint8_t *src_buf, const uint8_t *src_
     }
 }
 
-// Converts 8-bit pixel data with RGB palette to either 16-bit or 32-bit buffer.
 // TODO: this should be a part of PixelOp::CopyConvert
 // TODO: rewrite as a template function, having respective integer type as pixel size.
 static void Convert8BitToHiColor(const BitmapData &src, const Palette &src_pal, PixelBuffer &dst,
@@ -335,7 +333,6 @@ static void Convert8BitToHiColor(const BitmapData &src, const Palette &src_pal, 
     }
 }
 
-// Converts 8-bit pixel data with ARGB palette to 32-bit buffer.
 // TODO: this should be a part of PixelOp::CopyConvert
 static void Convert8BitARGBTo32(const BitmapData &src, const Palette &src_pal, PixelBuffer &dst)
 {
@@ -384,8 +381,8 @@ static void FixMaskColorImpl(const uint8_t *src_buf, const uint8_t *src_end, uin
     }
 }
 
-// Converts between two standard non-indexed formats (16 <-> 32 bit),
-// optionally convert mask color from src to dest format, otherwise mask color *may* become normal color.
+// Converts between 16 and 32 bit; the mask color is converted too if keep_transparency, otherwise it *may*
+// become a normal color.
 // TODO: this should be a part of PixelOp::CopyConvert
 static void ConvertAndFixMaskColor(const BitmapData &src, PixelBuffer &dst, const bool keep_transparency)
 {
@@ -510,15 +507,12 @@ static HError ConvertToGameCompatible(PixelBuffer &src, PixelBuffer &dst, const 
     return HError::None();
 }
 
-// Removes all transparency pixels (change them to a close non-trnasparent color)
+// Removes all transparency pixels (change them to a close non-transparent color)
 // TODO: should be a part of PixelOp namespace
 static void RemoveTransparency(BitmapData &bm_data, const int transcol)
 {
-    // FIXME: this replacement is kind of non-sensical for arbitrary image; by the looks of its code
-    // is purposed for 8-bit paletted image, where color 0 is replaced with color 16 which is also "black".
-    // Then, for hi-res color depth, IIRC there was a function in Allegro called something like
-    // "best_color_match" or similar, which may be of better use here, instead of "transcol - 1".
-    // (unless I am confusing this with something else...)
+    // FIXME: the replacement makes sense for an 8-bit paletted image only (color 0 becomes color 16, which
+    // is also black); for other depths "transcol - 1" is an arbitrary neighbor of the mask color, not a close color
     int r_color;
     if (transcol == 0)
         r_color = 16;
@@ -562,7 +556,6 @@ static void MakeColorTransparent(BitmapData &bm_data, const Palette &src_pal, in
     }
 }
 
-// Adjusts sprite's transparency using the chosen method
 static void SortOutTransparency(BitmapData &bm_data, const SpriteImportTransparency sprite_trans, int trans_index,
                                 const Palette &src_pal, const int src_color_depth, int &transcol)
 {
@@ -614,7 +607,6 @@ static void SortOutTransparency(BitmapData &bm_data, const SpriteImportTranspare
     MakeColorTransparent(bm_data, src_pal, src_color_depth, transcol);
 }
 
-// Adjusts 8-bit sprite's palette
 static void SortOutPalette(BitmapData &bm_data, Palette &pal, const Palette &game_pal,
                            const std::array<PaletteColorType, PAL_SIZE> &paluses, bool use_bg_slots, int transcol)
 {

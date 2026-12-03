@@ -43,7 +43,6 @@ tinyxml2::XMLError LoadXmlFile(tinyxml2::XMLDocument &doc, const String &filenam
     return result;
 }
 
-// Returns the text without leading and trailing whitespace
 static String Trimmed(const char *text)
 {
     String s = text;

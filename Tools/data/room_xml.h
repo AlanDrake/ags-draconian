@@ -166,7 +166,6 @@ struct RoomXml
 // Reads room sources from a data.xml document, and upgrades values saved by older
 // editors the way the editor does when it loads the room
 Common::HError ReadRoomXml(const tinyxml2::XMLDocument &doc, RoomXml &room);
-// Reads room sources from a data.xml file
 Common::HError ReadRoomXmlFile(const String &filename, RoomXml &room);
 
 } // namespace DataUtil

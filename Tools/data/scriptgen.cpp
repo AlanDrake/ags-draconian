@@ -168,7 +168,6 @@ String MakeGameAutoScriptHeader(const GameRef &game)
 // _GlobalVariables.ash/asc
 //-----------------------------------------------------------------------------
 
-// Array brackets of a variable's name
 static String MakeArraySuffix(const Variable &var)
 {
     switch (var.ArrayType)

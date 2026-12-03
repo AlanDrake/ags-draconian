@@ -14,7 +14,7 @@
 //
 // AGS game build utility.
 // Uses a collection of AGS cli tools, compiles and builds the generic game
-// package, using AGS game project and miscelaneous project files as input.
+// package, using AGS game project and miscellaneous project files as input.
 //
 //=============================================================================
 #include <algorithm>
@@ -111,10 +111,8 @@ struct BuildOptions
     String TempDir;
     // Final output directory for deploying game build
     String OutDir;
-    // Should we recreate spitefile by importing sprites from source image files,
-    // even if one already exists.
+    // Import the sprite file from the source images even if one exists
     bool ReimportSprites = false;
-    // Should we reimport all audio clips
     bool ReimportAudio = false;
     // Delete intermediate files on successful completion
     bool Cleanup = false;
@@ -388,7 +386,7 @@ static HError ReadProject(const BuildOptions &bopts, ProjectData &project)
     AGF::ReadScriptHeaderList(project.scm_header_list, reader.GetGameRoot());
     AGF::ReadTranslationList(project.tra_list, reader.GetGameRoot());
 
-    // FIXME: this is bit ugly, we only need to know if there will be a GlobalVariables script, is there a better way?
+    // TODO: only whether there is a GlobalVariables script is needed here; reading every variable is more than that
     std::vector<DataUtil::Variable> vars;
     AGF::ReadGlobalVariables(vars, reader.GetGameRoot());
     project.has_globalvar_script = !vars.empty();
@@ -406,7 +404,6 @@ static void Report(Diag::Severity level, const String &message)
     Diag::EmitDiagnostic(diag);
 }
 
-// Export all the necessary information
 static void AddExportTasks(BuildContext &ctx)
 {
     const String tool_agfexport = Path::MakeExePath(ctx.sys_dir, ToolAgfExport);
@@ -687,7 +684,6 @@ static void AddCompiledRoomTasks(BuildContext &ctx)
     ctx.taskmgr.AddTask(std::unique_ptr<Task>(
         new TaskMoveFiles("copy-rooms", &ctx.taskmgr, copy_rooms, FileMoveOp::Copy, false /* no skip */)));
 
-    // Add tasks for each room
     for (const auto &room_file : ctx.room_list_crm)
     {
         const String room_asc = Path::ReplaceExtension(room_file, "asc");
@@ -726,7 +722,6 @@ static void AddCompiledRoomTasks(BuildContext &ctx)
     }
 }
 
-// Compile translations
 static void AddTranslationTasks(BuildContext &ctx)
 {
     const String tool_po2tra = Path::MakeExePath(ctx.sys_dir, ToolPo2Tra);
@@ -1240,7 +1235,6 @@ HError BuildWithTaskManager(const BuildOptions &bopts)
     if (!err)
         return err;
 
-    // TODO: get number of threads from command line
     TaskManager taskmgr(Math::Clamp(bopts.TaskThreads, BuildOptions::MinThreads, BuildOptions::MaxThreads),
                         bopts.Verbose);
     BuildContext ctx(bopts, taskmgr);
@@ -1598,7 +1592,8 @@ static int RunBuild(const std::vector<String> &args)
     HError err = BuildWithTaskManager(bopts);
 
     //-------------------------------------------------------------------------
-    // Cleanup: the default folder stays after a build unless asked, a failed one's always
+    // Cleanup: the default folder is deleted only after a successful build, and only if asked; a failed
+    // build's files stay to be looked into
     //-------------------------------------------------------------------------
     String failed_path;
     if (err && bopts.Cleanup && bopts.OwnTempDir && !Directory::DeleteDirectoryTree(bopts.TempDir, &failed_path))

@@ -111,10 +111,7 @@ String DialogScriptConverter::ConvertLine(const String &line)
     return ConvertDialogScript(line);
 }
 
-// NOTE: original CJ's comment:
-// We need this hideously complicated function because we don't
-// want to replace it if "this" appears inside a string, hence
-// we can't just use a simple regex
+// "this" is replaced only outside a string, which a simple regex cannot tell
 String DialogScriptConverter::ConvertRealScript(const String &src_line)
 {
     String line = src_line;
@@ -227,7 +224,6 @@ String DialogScriptConverter::ConvertDialogScript(const String &src_line)
 
 String DialogScriptConverter::ProcessCmdGotoDialog(const String &line)
 {
-    //Match result = Regex.Match(dlgScriptCommand, @"^goto-dialog\s*(\w+)$", RegexOptions.IgnoreCase);
     const std::regex regex("^goto-dialog\\s*(\\w+)$", std::regex_constants::icase);
     std::cmatch mr;
     if (!std::regex_match(line.GetCStr(), mr, regex))
@@ -257,7 +253,6 @@ String DialogScriptConverter::ProcessCmdGotoDialog(const String &line)
 
 String DialogScriptConverter::ProcessOptionOnOff(const String &line, const char *option_state)
 {
-    //Match result = Regex.Match(dlgScriptCommand, @"^option-(on|off(\-forever)?)\s*(\d+)$", RegexOptions.IgnoreCase);
     const std::regex regex("^option-(on|off(\\-forever)?)\\s*(\\d+)$", std::regex_constants::icase);
     std::cmatch mr;
     if (!std::regex_match(line.GetCStr(), mr, regex))

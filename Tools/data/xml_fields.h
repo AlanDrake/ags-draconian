@@ -58,7 +58,6 @@ namespace AGF
 // that error, as it does the errors of reading and parsing.
 tinyxml2::XMLError LoadXmlFile(tinyxml2::XMLDocument &doc, const Common::String &filename);
 
-// Reads one XML element into the object
 template <typename T>
 using XmlFieldReader = Common::HError (*)(const tinyxml2::XMLElement *elem, T &obj);
 
@@ -171,7 +170,6 @@ Common::HError ReadElement(const tinyxml2::XMLElement *elem,
     return ReadFn(elem, obj.*Member);
 }
 
-// Tells whether the table has a row for the element
 template <typename T, size_t N>
 bool IsListed(const XmlField<T> (&fields)[N], const char *element)
 {
@@ -183,7 +181,6 @@ bool IsListed(const XmlField<T> (&fields)[N], const char *element)
     return false;
 }
 
-// Fills the object from the child elements of elem, using the table;
 // known_elsewhere tells the elements that another table reads from the same element
 template <typename T, size_t N>
 Common::HError ReadFields(const tinyxml2::XMLElement *elem, T &obj, const XmlField<T> (&fields)[N],

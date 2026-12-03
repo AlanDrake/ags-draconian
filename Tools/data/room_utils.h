@@ -23,7 +23,6 @@ namespace DataUtil
 {
 using AGS::Common::String;
 
-// Script names found in the room data
 struct RoomScriptNames
 {
     std::vector<String> ObjectNames;

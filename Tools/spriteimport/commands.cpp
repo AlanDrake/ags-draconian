@@ -239,14 +239,14 @@ HError CutSpritesAndWrite(const String &src_file, const std::vector<SpriteData> 
             else
             {
                 // A sprite that cannot be imported is left empty, and the import goes on: a warning
-                writer.WriteSprite({}, sprite.Slot); // write empty slot to spritefile
+                writer.WriteSprite({}, sprite.Slot);
                 printf("Warning: failed to convert the sprite %d for the game: %s\n", sprite.Slot,
                        err->FullMessage().GetCStr());
             }
         }
         else
         {
-            writer.WriteSprite({}, sprite.Slot); // write empty slot to spritefile
+            writer.WriteSprite({}, sprite.Slot);
             printf("Warning: failed to cut the sprite's %d tile (%d,%d,%d,%d)\n", sprite.Slot, sprite.ImportOffsetX,
                    sprite.ImportOffsetY, sprite.ImportWidth, sprite.ImportHeight);
         }
@@ -394,7 +394,7 @@ int Command_Import(const String &src_agf, const String &dst_path, const CommandO
         return -1;
     }
 
-    // CHECKME: do we need to provide a separate cmd arg for this?
+    // TODO: an option for the source directory; now it is always the one of Game.agf
     const String src_dir = Path::GetParent(src_agf);
 
     std::multimap<String, SpriteData> source_to_sprite;

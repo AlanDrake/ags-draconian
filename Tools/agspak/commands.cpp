@@ -79,7 +79,7 @@ static HError CopyAssetLibraryIntoFile(const String &pak_file, const String &dst
 }
 
 // Checks the presence of a asset library in the given file and cuts it out.
-// If there's no library found in the file, the does no changes.
+// If there's no library found in the file, it does no changes.
 // If library is appended to the file, then cuts it off.
 // If the whole file is a library, then it becomes zero size.
 static HError CutAssetLibrary(const String &pak_file, bool verbose)
@@ -114,7 +114,7 @@ static HError CutAssetLibrary(const String &pak_file, bool verbose)
     return HError::None();
 }
 
-// Makes the list of assets from a single input directory, applying pattern list and/or rules from pattern file.
+// Applies the pattern list and/or the rules of the pattern file.
 // Fills a map of asset-name -> filepath pairs.
 static HError MakeAssetMapFromADir(const String &asset_dir, StringIMap &asset_map,
                                    const std::vector<String> &pattern_list, const String &pattern_file, bool do_subdirs,
@@ -163,9 +163,7 @@ static HError MakeAssetMapFromADir(const String &asset_dir, StringIMap &asset_ma
     return HError::None();
 }
 
-// Configure the full asset library table of contents, by searching in all
-// the provided input directories, and picking files according to the pattern
-// list and/or pattern file.
+// Searches all the input directories, like MakeAssetMapFromADir.
 // Fills a map of asset-name -> filepath pairs.
 static HError PrepareAssetLibrary(AssetLibInfo &lib, const std::vector<std::pair<String, bool>> &src_dirs,
                                   const String &dst_pak, StringIMap &asset_map, const std::vector<String> &pattern_list,
@@ -226,7 +224,7 @@ static HError PrepareAssetLibrary(AssetLibInfo &lib, const std::vector<std::pair
         return new Error("No valid assets found in any of the provided input location(s)");
     }
 
-    soff_t part_size_b = part_size_mb * 1024 * 1024; // MB to bytes
+    soff_t part_size_b = part_size_mb * 1024 * 1024;
     err = MakeAssetLib(lib, lib_basefile, asset_map, part_size_b);
     if (!err)
         return err;

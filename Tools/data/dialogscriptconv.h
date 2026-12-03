@@ -31,7 +31,6 @@ using AGS::Common::String;
 
 extern const char *DialogScriptDefault;
 
-// DialogScriptConverter converts dialog script into the real AGS script
 class DialogScriptConverter
 {
 public:

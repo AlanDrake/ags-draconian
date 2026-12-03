@@ -53,13 +53,11 @@ struct GameColorSettings
 
 using Palette = AGS::Common::Palette;
 
-// A cache of room background palettes
 typedef std::map<int, std::unique_ptr<Palette>> RoomPaletteCache;
 
-// Merges game and room palettes into the destination paletter, according to the "pal uses" rules
+// Merges game and room palettes into the destination palette, according to the "pal uses" rules
 void MergePalettes(Palette &dest_pal, const Palette &game_pal, const Palette &room_pal,
                    const std::array<PaletteColorType, PAL_SIZE> &pal_uses);
-// Converts image in accordance to the sprite specs.
 // The final image will be located in dst_image.
 // If no format conversion is necessary, then moves original image to dst_image,
 // however, the pixel values may still be changed even then (transparency conversion).

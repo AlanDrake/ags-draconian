@@ -402,7 +402,7 @@ static HError LoadImageFile(const String &filename, PixelBuffer &image, Palette 
     return HError::None();
 }
 
-// Scales an 8-bit mask to the given size, taking the nearest pixel
+// Takes the nearest pixel
 static PixelBuffer ScaleMask(const PixelBuffer &mask, int width, int height)
 {
     PixelBuffer scaled(width, height, kPxFmt_Indexed8);

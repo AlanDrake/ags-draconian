@@ -56,14 +56,12 @@ struct RoomBuildGame
     std::vector<CustomPropertySchemaItem> PropertySchema;
 };
 
-// Reads the game settings that building a room needs from Game.agf
 Common::HError ReadRoomBuildGame(AGF::AGFReader &reader, RoomBuildGame &game);
 
 // A text made of every value of the settings, which differs whenever a setting differs: rooms
 // built with settings of the same key are the same
 String MakeRoomBuildGameKey(const RoomBuildGame &game);
 
-// Collects the names that the room script header declares
 RoomScriptNames GetRoomScriptNames(const RoomXml &room);
 
 // Fills room data from the room sources, without images and script. Applies the fixups the
