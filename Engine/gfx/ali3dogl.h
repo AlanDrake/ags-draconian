@@ -18,6 +18,7 @@
 #pragma once
 
 #include <memory>
+#include <vector>
 
 #include "gfx/bitmap.h"
 #include "gfx/ddb.h"
@@ -61,8 +62,7 @@ struct OGLTextureTile : public TextureTile
 struct OGLTexture : Texture
 {
     OGLCUSTOMVERTEX *_vertex = nullptr;
-    OGLTextureTile *_tiles = nullptr;
-    size_t _numTiles = 0;
+    std::vector<OGLTextureTile> _tiles;
 
     OGLTexture(const GraphicResolution &res, bool rt) : Texture(res, rt) {}
     OGLTexture(uint32_t id, const GraphicResolution &res, bool rt) : Texture(id, res, rt) {}
@@ -270,6 +270,16 @@ struct OGLSpriteBatch : VMSpriteBatch
         : VMSpriteBatch(id, render_target, view, matrix, vp_matrix, color),
           Fbo(render_target ? render_target->GetFbo() : 0u)
     {
+    }
+
+    // The render target to draw to, 0 for the current backbuffer
+    GLuint GetTarget() const { return Fbo; }
+    // The render target was deleted: the batch is not drawn
+    void ResetTarget()
+    {
+        RenderTarget = nullptr;
+        Fbo = 0u;
+        Skip = true;
     }
 };
 
@@ -487,6 +497,8 @@ private:
         {
         }
         ~BackbufferState() = default;
+
+        GLuint GetTarget() const { return Fbo; }
     };
 
     void RenderAndPresent(bool clear_draw_lists);
@@ -496,23 +508,25 @@ private:
     // TODO: find a good way to merge with SetRenderTarget
     void SetBackbufferState(BackbufferState *state, bool clear);
     // Sets the scissor (render clip), clip rect is passed in the "native" coordinates.
-    // Optionally pass surface_size if the rendering is done to texture, in native coords,
+    // render_on_texture: the rendering is done to a texture of the current surface size, in native coords;
     // otherwise we assume it is set on a whole screen, scaled to the screen coords.
-    void SetScissor(const Rect &clip, bool render_on_texture, const Size &surface_size);
+    void SetScissor(const Rect &clip, bool render_on_texture);
+    // Turns the scissor off, after the sprite batches
+    void ResetScissor() { glDisable(GL_SCISSOR_TEST); }
     // Configures rendering mode for the render target, depending on its properties
-    void SetRenderTarget(const OGLSpriteBatch *batch, Size &surface_sz, Size &rend_sz, glm::mat4 &projection,
-                         bool clear);
+    void SetRenderTarget(const OGLSpriteBatch *batch, Size &rend_sz, bool clear);
     // Assigns shader constants for post fx (rendering final game image)
     void SetupPostFx(OGLBitmap *surface, const BackbufferState &backbuffer_state);
     void RenderSpriteBatches();
-    size_t RenderSpriteBatch(const OGLSpriteBatch &batch, size_t from, const glm::mat4 &projection,
-                             const Size &rend_sz);
-    void RenderSprite(const OGLDrawListEntry *entry, const glm::mat4 &projection, const glm::mat4 &global_matrix,
-                      const SpriteColorTransform &color, const Size &rend_sz);
+    size_t RenderSpriteBatch(const OGLSpriteBatch &batch, size_t from, const Size &rend_sz);
+    void RenderSprite(const OGLDrawListEntry *entry, const glm::mat4 &batch_matrix, const SpriteColorTransform &color,
+                      const Size &rend_sz);
+    // What a plugin's stage callback receives as its data: nothing for OpenGL
+    intptr_t GetStageCallbackData() const { return 0; }
     struct BlendOpState;
     // blend_override: the blend to use in place of the one that the bitmap's blend mode gives
-    void RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y, const glm::mat4 &projection,
-                       const glm::mat4 &global_matrix, const SpriteColorTransform &color, const Size &rend_sz,
+    void RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y, const glm::mat4 &batch_matrix,
+                       const SpriteColorTransform &color, const Size &rend_sz,
                        const BlendOpState *blend_override = nullptr);
     void PostRenderCleanup();
 
@@ -557,6 +571,9 @@ private:
     BackbufferState _screenBackbuffer;
     BackbufferState _nativeBackbuffer;
     BackbufferState *_currentBackbuffer = nullptr;
+    // Projection matrix and size of the currently set render target
+    glm::mat4 _curProjection;
+    Size _curSurfaceSize;
 
     // Sprite batches (parent scene nodes)
     OGLSpriteBatches _spriteBatches;

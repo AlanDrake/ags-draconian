@@ -2522,10 +2522,9 @@ void D3D11GraphicsDriver::RenderSpriteBatches()
     // For these we save their IDs in a stack (rt_parents).
     // The top of the stack lets us know which batch's RT we are using.
     std::stack<uint32_t> rt_parents;
-    ID3D11RenderTargetView *back_buffer = _currentBackbuffer->View.get();
-    assert(back_buffer);
-    ID3D11RenderTargetView *cur_rt = back_buffer; // current render target
-    Size rend_sz = _currentBackbuffer->RendSize;  // current rt surface size
+    const auto back_buffer = _currentBackbuffer->GetTarget();
+    auto cur_rt = back_buffer;                   // current render target
+    Size rend_sz = _currentBackbuffer->RendSize; // current rt surface size
 
     const size_t last_batch_to_rend = _spriteBatchDesc.size() - 1;
     for (size_t cur_bat = 0u, last_bat = 0u, cur_spr = 0u; last_bat <= last_batch_to_rend;)
@@ -2548,7 +2547,7 @@ void D3D11GraphicsDriver::RenderSpriteBatches()
         {
             // If render target is different in this batch, then set it up
             const auto &rt_parent = _spriteBatches[rt_parents.top()];
-            ID3D11RenderTargetView *want_rt = rt_parent.RenderView ? rt_parent.RenderView.get() : back_buffer;
+            const auto want_rt = rt_parent.GetTarget() ? rt_parent.GetTarget() : back_buffer;
             if (cur_rt != want_rt)
             {
                 cur_rt = want_rt;
@@ -2592,7 +2591,7 @@ void D3D11GraphicsDriver::RenderSpriteBatches()
     SetRenderTarget(nullptr, rend_sz, false);
     _rendSpriteBatch = UINT32_MAX;
     _stageMatrixes.World = _spriteBatches[0].Matrix;
-    _context->RSSetState(_rsNoScissor.get());
+    ResetScissor();
 }
 
 size_t D3D11GraphicsDriver::RenderSpriteBatch(const D3D11SpriteBatch &batch, size_t from, const Size &rend_sz)
@@ -2614,9 +2613,8 @@ size_t D3D11GraphicsDriver::RenderSpriteBatch(const D3D11SpriteBatch &batch, siz
         {
         case DRAWENTRY_STAGECALLBACK:
             // raw-draw plugin support
-            // NOTE: the plugins receive ID3D11Device* (Direct3D 9: IDirect3DDevice9*)
             int sx, sy;
-            if (auto *ddb = DoSpriteEvtCallback(e.x, reinterpret_cast<intptr_t>(_device.get()), sx, sy))
+            if (auto *ddb = DoSpriteEvtCallback(e.x, GetStageCallbackData(), sx, sy))
             {
                 auto stage_entry = D3D11DrawListEntry(static_cast<D3D11Bitmap *>(ddb), batch.ID, sx, sy);
                 RenderSprite(&stage_entry, batch.Matrix, batch.Color, rend_sz);
@@ -2788,11 +2786,7 @@ void D3D11GraphicsDriver::DestroyDDB(IDriverDependantBitmap *ddb)
         for (auto &backup_rt : _backupBatches)
         {
             if (backup_rt.RenderTarget == ddb)
-            {
-                backup_rt.RenderTarget = nullptr;
-                backup_rt.RenderView = nullptr;
-                backup_rt.Skip = true;
-            }
+                backup_rt.ResetTarget();
         }
     }
     // Remove deleted DDB from spritelist backup

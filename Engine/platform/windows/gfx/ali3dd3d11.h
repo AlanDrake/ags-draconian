@@ -356,6 +356,16 @@ struct D3D11SpriteBatch : VMSpriteBatch
         if (render_target)
             RenderView = render_target->GetRenderTargetView();
     }
+
+    // The render target to draw to, null for the current backbuffer
+    ID3D11RenderTargetView *GetTarget() const { return RenderView.get(); }
+    // The render target was deleted: the batch is not drawn
+    void ResetTarget()
+    {
+        RenderTarget = nullptr;
+        RenderView = nullptr;
+        Skip = true;
+    }
 };
 
 typedef SpriteDrawListEntry<D3D11Bitmap> D3D11DrawListEntry;
@@ -613,6 +623,8 @@ private:
 
         BackbufferState &operator=(const BackbufferState &state) = default;
         BackbufferState &operator=(BackbufferState &&state) = default;
+
+        ID3D11RenderTargetView *GetTarget() const { return View.get(); }
     };
 
     void RenderAndPresent(bool clear_draw_lists);
@@ -629,6 +641,8 @@ private:
     // Optionally pass render_on_texture if the rendering is done to texture, in native coords,
     // otherwise we assume it is set on a whole screen, scaled to the screen coords.
     void SetScissor(const Rect &clip, bool render_on_texture = false);
+    // Turns the scissor off, after the sprite batches
+    void ResetScissor() { _context->RSSetState(_rsNoScissor.get()); }
     // Configures rendering mode for the render target, depending on its properties
     // TODO: find a good way to merge with SetRenderTarget
     void SetRenderTarget(const D3D11SpriteBatch *batch, Size &surface_sz, bool clear);
@@ -638,6 +652,8 @@ private:
     size_t RenderSpriteBatch(const D3D11SpriteBatch &batch, size_t from, const Size &rend_sz);
     void RenderSprite(const D3D11DrawListEntry *entry, const glm::mat4 &batch_matrix, const SpriteColorTransform &color,
                       const Size &rend_sz);
+    // What a plugin's stage callback receives as its data: the ID3D11Device (Direct3D 9 gave IDirect3DDevice9)
+    intptr_t GetStageCallbackData() const { return reinterpret_cast<intptr_t>(_device.get()); }
     // Draws the gamma, a whole-screen gray, over the frame on the screen backbuffer
     void RenderSoftwareGamma();
     // blend_override: the blend state to use in place of the one that the bitmap's blend mode gives

@@ -71,12 +71,8 @@ Rect TopDownRect(const Rect &rect, int surface_height)
 
 OGLTexture::~OGLTexture()
 {
-    if (_tiles)
-    {
-        for (size_t i = 0; i < _numTiles; ++i)
-            glDeleteTextures(1, &(_tiles[i].texture));
-        delete[] _tiles;
-    }
+    for (auto &tile : _tiles)
+        glDeleteTextures(1, &tile.texture);
     if (_vertex)
     {
         delete[] _vertex;
@@ -87,8 +83,8 @@ size_t OGLTexture::GetMemSize() const
 {
     // FIXME: a proper size in video memory, check OpenGL docs
     size_t sz = 0u;
-    for (size_t i = 0; i < _numTiles; ++i)
-        sz += _tiles[i].allocWidth * _tiles[i].allocHeight * 4;
+    for (const auto &tile : _tiles)
+        sz += tile.allocWidth * tile.allocHeight * 4;
     return sz;
 }
 
@@ -1221,7 +1217,7 @@ void OGLGraphicsDriver::GetCopyOfScreenIntoDDB(IDriverDependantBitmap *target, u
                             PlaneScaling(), GL_NEAREST, GL_CLAMP);
         SetBackbufferState(&backbuffer, true);
         SetupPostFx(_nativeSurface, backbuffer);
-        RenderTexture(_nativeSurface, 0, 0, backbuffer.Projection, glmex::identity(), SpriteColorTransform(), surf_sz);
+        RenderTexture(_nativeSurface, 0, 0, glmex::identity(), SpriteColorTransform(), surf_sz);
     }
 }
 
@@ -1325,16 +1321,15 @@ void OGLGraphicsDriver::Render(IDriverDependantBitmap *target)
     RenderToSurface(&backbuffer, true);
 }
 
-void OGLGraphicsDriver::RenderSprite(const OGLDrawListEntry *entry, const glm::mat4 &projection,
-                                     const glm::mat4 &global_matrix, const SpriteColorTransform &color,
-                                     const Size &rend_sz)
+void OGLGraphicsDriver::RenderSprite(const OGLDrawListEntry *entry, const glm::mat4 &batch_matrix,
+                                     const SpriteColorTransform &color, const Size &rend_sz)
 {
-    RenderTexture(entry->ddb, entry->x, entry->y, projection, global_matrix, color, rend_sz);
+    RenderTexture(entry->ddb, entry->x, entry->y, batch_matrix, color, rend_sz);
 }
 
-void OGLGraphicsDriver::RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y, const glm::mat4 &projection,
-                                      const glm::mat4 &global_matrix, const SpriteColorTransform &color,
-                                      const Size &rend_sz, const BlendOpState *blend_override)
+void OGLGraphicsDriver::RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y, const glm::mat4 &batch_matrix,
+                                      const SpriteColorTransform &color, const Size &rend_sz,
+                                      const BlendOpState *blend_override)
 {
     const int alpha = (color.Alpha * bitmap->GetAlpha()) / 255;
     const int invalpha = 255 - alpha;
@@ -1466,7 +1461,7 @@ void OGLGraphicsDriver::RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y,
     float y_proportion = height / (float)bitmap->GetHeight();
 
     const auto *txdata = bitmap->GetTexture();
-    for (size_t ti = 0; ti < txdata->_numTiles; ++ti)
+    for (size_t ti = 0; ti < txdata->_tiles.size(); ++ti)
     {
         width = txdata->_tiles[ti].width * x_proportion;
         height = txdata->_tiles[ti].height * y_proportion;
@@ -1511,12 +1506,12 @@ void OGLGraphicsDriver::RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y,
         //
         // IMPORTANT: in OpenGL order of transformation is REVERSE to the order of commands!
         //
-        glm::mat4 transform = projection;
+        glm::mat4 transform = _curProjection;
         // Origin is at the middle of the surface
         transform = glmex::translate(transform, rend_sz.Width / 2.0f, rend_sz.Height / 2.0f);
 
         // Global batch transform
-        transform = transform * global_matrix;
+        transform = transform * batch_matrix;
         // Self sprite transform (first scale, then rotate and then translate, reversed)
         transform = glmex::transform2d(transform, this_x, this_y, scaled_width, scaled_height, rot_z, pivot_x, pivot_y);
 
@@ -1668,8 +1663,7 @@ void OGLGraphicsDriver::RenderImpl(bool clear_draw_lists, bool for_display)
         // Draw native texture on a real backbuffer
         SetBackbufferState(&_screenBackbuffer, true);
         SetupPostFx(_nativeSurface, _screenBackbuffer);
-        RenderTexture(_nativeSurface, 0, 0, _screenBackbuffer.Projection, glmex::identity(), SpriteColorTransform(),
-                      _srcRect.GetSize());
+        RenderTexture(_nativeSurface, 0, 0, glmex::identity(), SpriteColorTransform(), _srcRect.GetSize());
         glFinish();
     }
 
@@ -1702,6 +1696,8 @@ void OGLGraphicsDriver::RenderToSurface(BackbufferState *state, bool clear_draw_
 void OGLGraphicsDriver::SetBackbufferState(BackbufferState *state, bool clear)
 {
     _currentBackbuffer = state;
+    _curProjection = state->Projection;
+    _curSurfaceSize = state->SurfSize;
     glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, state->Fbo);
     const Rect &viewport = _currentBackbuffer->Viewport;
     glViewport(viewport.Left, viewport.Top, viewport.GetWidth(), viewport.GetHeight());
@@ -1716,33 +1712,33 @@ void OGLGraphicsDriver::SetBackbufferState(BackbufferState *state, bool clear)
     }
 }
 
-void OGLGraphicsDriver::SetScissor(const Rect &clip, bool render_on_texture, const Size &surface_size)
+void OGLGraphicsDriver::SetScissor(const Rect &clip, bool render_on_texture)
 {
     // Adjust a clipping rect to either whole screen, or a target texture
     Rect scissor;
     if (!clip.IsEmpty())
     {
         scissor = render_on_texture ? clip : _currentBackbuffer->Scaling.ScaleRange(clip);
-        int surface_h = render_on_texture ? surface_size.Height : _currentBackbuffer->SurfSize.Height;
+        int surface_h = render_on_texture ? _curSurfaceSize.Height : _currentBackbuffer->SurfSize.Height;
         scissor = TopDownRect(scissor, surface_h);
     }
     else
     {
-        scissor = render_on_texture ? RectWH(surface_size) : _currentBackbuffer->Viewport;
+        scissor = render_on_texture ? RectWH(_curSurfaceSize) : _currentBackbuffer->Viewport;
     }
     glScissor(scissor.Left, scissor.Top, scissor.GetWidth(), scissor.GetHeight());
 }
 
-void OGLGraphicsDriver::SetRenderTarget(const OGLSpriteBatch *batch, Size &surface_sz, Size &rend_sz,
-                                        glm::mat4 &projection, bool clear)
+void OGLGraphicsDriver::SetRenderTarget(const OGLSpriteBatch *batch, Size &rend_sz, bool clear)
 {
     if (batch && batch->RenderTarget)
     {
         // Assign an arbitrary render target, and setup render params
         glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, batch->Fbo);
-        surface_sz = Size(batch->RenderTarget->GetWidth(), batch->RenderTarget->GetHeight());
+        const Size surface_sz = Size(batch->RenderTarget->GetWidth(), batch->RenderTarget->GetHeight());
+        _curSurfaceSize = surface_sz;
         rend_sz = surface_sz;
-        projection = glm::ortho(0.0f, (float)surface_sz.Width, 0.0f, (float)surface_sz.Height, 0.0f, 1.0f);
+        _curProjection = glm::ortho(0.0f, (float)surface_sz.Width, 0.0f, (float)surface_sz.Height, 0.0f, 1.0f);
         glViewport(0, 0, surface_sz.Width, surface_sz.Height);
         // Configure rules for merging sprite alpha values onto a
         // render target, which also contains alpha channel.
@@ -1753,9 +1749,9 @@ void OGLGraphicsDriver::SetRenderTarget(const OGLSpriteBatch *batch, Size &surfa
     else
     {
         glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, _currentBackbuffer->Fbo);
-        surface_sz = _currentBackbuffer->SurfSize;
+        _curSurfaceSize = _currentBackbuffer->SurfSize;
         rend_sz = _currentBackbuffer->RendSize;
-        projection = _currentBackbuffer->Projection;
+        _curProjection = _currentBackbuffer->Projection;
         const Rect &viewport = _currentBackbuffer->Viewport;
         glViewport(viewport.Left, viewport.Top, viewport.GetWidth(), viewport.GetHeight());
         glScissor(viewport.Left, viewport.Top, viewport.GetWidth(), viewport.GetHeight());
@@ -1807,12 +1803,10 @@ void OGLGraphicsDriver::RenderSpriteBatches()
     // some of them may be rendered to a separate texture instead.
     // For these we save their IDs in a stack (rt_parents).
     // The top of the stack lets us know which batch's RT we are using.
-    std::stack<unsigned> rt_parents;
-    unsigned int back_buffer = _currentBackbuffer->Fbo;
-    unsigned cur_rt = back_buffer; // current render target
-    Size surface_sz = _currentBackbuffer->SurfSize;
-    Size rend_sz = _currentBackbuffer->RendSize;
-    glm::mat4 use_projection = _currentBackbuffer->Projection;
+    std::stack<uint32_t> rt_parents;
+    const auto back_buffer = _currentBackbuffer->GetTarget();
+    auto cur_rt = back_buffer;                   // current render target
+    Size rend_sz = _currentBackbuffer->RendSize; // current rt surface size
 
     const size_t last_batch_to_rend = _spriteBatchDesc.size() - 1;
     for (size_t cur_bat = 0u, last_bat = 0u, cur_spr = 0u; last_bat <= last_batch_to_rend;)
@@ -1835,11 +1829,11 @@ void OGLGraphicsDriver::RenderSpriteBatches()
         {
             // If render target is different in this batch, then set it up
             const auto &rt_parent = _spriteBatches[rt_parents.top()];
-            if (((rt_parent.Fbo > 0u) && (cur_rt != rt_parent.Fbo)) ||
-                ((rt_parent.Fbo == 0u) && (cur_rt != back_buffer)))
+            const auto want_rt = rt_parent.GetTarget() ? rt_parent.GetTarget() : back_buffer;
+            if (cur_rt != want_rt)
             {
-                cur_rt = (rt_parent.Fbo > 0u) ? rt_parent.Fbo : back_buffer;
-                SetRenderTarget(&rt_parent, surface_sz, rend_sz, use_projection, new_batch);
+                cur_rt = want_rt;
+                SetRenderTarget(&rt_parent, rend_sz, new_batch);
             }
         }
 
@@ -1848,10 +1842,10 @@ void OGLGraphicsDriver::RenderSpriteBatches()
         if ((cur_spr < _spriteList.size()) && (cur_bat == _spriteList[cur_spr].node))
         {
             // Now set clip (scissor), and render sprites
-            SetScissor(batch.Viewport, (cur_rt != back_buffer), surface_sz);
+            SetScissor(batch.Viewport, (cur_rt != back_buffer));
             _stageMatrixes.World = batch.Matrix;
             _rendSpriteBatch = batch.ID;
-            cur_spr = RenderSpriteBatch(batch, cur_spr, use_projection, rend_sz);
+            cur_spr = RenderSpriteBatch(batch, cur_spr, rend_sz);
             // at this point cur_spr iterator is updated past the last sprite in a sequence;
             // this may be the end of batch, but also may be a beginning of a sub-batch
         }
@@ -1876,14 +1870,13 @@ void OGLGraphicsDriver::RenderSpriteBatches()
         }
     }
 
-    SetRenderTarget(nullptr, surface_sz, rend_sz, use_projection, false);
+    SetRenderTarget(nullptr, rend_sz, false);
     _rendSpriteBatch = UINT32_MAX;
     _stageMatrixes.World = _spriteBatches[0].Matrix;
-    glDisable(GL_SCISSOR_TEST);
+    ResetScissor();
 }
 
-size_t OGLGraphicsDriver::RenderSpriteBatch(const OGLSpriteBatch &batch, size_t from, const glm::mat4 &projection,
-                                            const Size &surface_size)
+size_t OGLGraphicsDriver::RenderSpriteBatch(const OGLSpriteBatch &batch, size_t from, const Size &rend_sz)
 {
     if (batch.Skip)
     {
@@ -1903,13 +1896,13 @@ size_t OGLGraphicsDriver::RenderSpriteBatch(const OGLSpriteBatch &batch, size_t 
         case DRAWENTRY_STAGECALLBACK:
             // raw-draw plugin support
             int sx, sy;
-            if (auto *ddb = DoSpriteEvtCallback(e.x, 0, sx, sy))
+            if (auto *ddb = DoSpriteEvtCallback(e.x, GetStageCallbackData(), sx, sy))
             {
                 auto stage_entry = OGLDrawListEntry(static_cast<OGLBitmap *>(ddb), batch.ID, sx, sy);
-                RenderSprite(&stage_entry, projection, batch.Matrix, batch.Color, surface_size);
+                RenderSprite(&stage_entry, batch.Matrix, batch.Color, rend_sz);
             }
             break;
-        default: RenderSprite(&e, projection, batch.Matrix, batch.Color, surface_size); break;
+        default: RenderSprite(&e, batch.Matrix, batch.Color, rend_sz); break;
         }
     }
     return from;
@@ -1923,7 +1916,20 @@ void OGLGraphicsDriver::InitSpriteBatch(size_t index, const SpriteBatchDesc &des
         desc.RenderTarget ? Size(desc.RenderTarget->GetWidth(), desc.RenderTarget->GetHeight()) : _srcRect.GetSize();
 
     // Create transformation matrix for this batch
-    // NOTE: in OpenGL order of transformation is REVERSE to the order of commands!
+    const float pivot_x = -rt_size.Width * 0.5f + desc.SizeRef.Width * desc.Transform.Pivot.X;
+    const float pivot_y = -rt_size.Height * 0.5f + desc.SizeRef.Height * desc.Transform.Pivot.Y;
+
+    // Inverse transformation, because it should affect the textures drawn within this batch,
+    // and these should be transitioned opposite to the scene's transition.
+    const glm::mat4 msrt = glmex::make_inv_transform2d(
+        (float)desc.Transform.X, (float)-desc.Transform.Y, desc.Transform.ScaleX, desc.Transform.ScaleY,
+        Math::DegreesToRadians(desc.Transform.Rotate), pivot_x, -pivot_y);
+    // Translate scaled node into Top-Left screen coordinates
+    const float scaled_offx = rt_size.Width * ((1.f - desc.Transform.ScaleX) * 0.5f);
+    const float scaled_offy = rt_size.Height * ((1.f - desc.Transform.ScaleY) * 0.5f);
+    glm::mat4 model = glmex::translate(-scaled_offx, -(-scaled_offy));
+    model = model * msrt;
+
     // Apply node flip: this is implemented as a negative scaling.
     // TODO: find out if possible to merge with normal scale
     float flip_sx = 1.f, flip_sy = 1.f;
@@ -1938,28 +1944,14 @@ void OGLGraphicsDriver::InitSpriteBatch(size_t index, const SpriteBatchDesc &des
     default: break;
     }
     glm::mat4 mflip = glmex::scale(flip_sx, flip_sy);
-    glm::mat4 model = mflip;
-
-    // Translate scaled node into Top-Left screen coordinates
-    const float scaled_offx = rt_size.Width * ((1.f - desc.Transform.ScaleX) * 0.5f);
-    const float scaled_offy = rt_size.Height * ((1.f - desc.Transform.ScaleY) * 0.5f);
-    model = glmex::translate(model, -scaled_offx, -(-scaled_offy));
-    // Inverse transformation, because it should affect the textures drawn within this batch,
-    // and these should be transitioned opposite to the scene's transition.
-    const float pivot_x = -rt_size.Width * 0.5f + desc.SizeRef.Width * desc.Transform.Pivot.X;
-    const float pivot_y = -rt_size.Height * 0.5f + desc.SizeRef.Height * desc.Transform.Pivot.Y;
-    const glm::mat4 msrt = glmex::make_inv_transform2d(
-        (float)desc.Transform.X, (float)-desc.Transform.Y, desc.Transform.ScaleX, desc.Transform.ScaleY,
-        Math::DegreesToRadians(desc.Transform.Rotate), pivot_x, -pivot_y);
-    model = model * msrt;
+    model = mflip * model;
 
     // Also create separate viewport transformation matrix:
     // it will use a slightly different set of transforms,
     // because the viewport's coordinates origin is different from sprites.
-    glm::mat4 mat_viewport =
-        glmex::make_transform2d((float)desc.Transform.X, (float)desc.Transform.Y, desc.Transform.ScaleX,
-                                desc.Transform.ScaleY, // TODO: verify the rotation arguments of this transform
-                                Math::DegreesToRadians(desc.Transform.Rotate), pivot_x, -pivot_y);
+    glm::mat4 mat_viewport = glmex::make_transform2d((float)desc.Transform.X, (float)desc.Transform.Y,
+                                                     desc.Transform.ScaleX, desc.Transform.ScaleY,
+                                                     Math::DegreesToRadians(desc.Transform.Rotate), pivot_x, -pivot_y);
     glm::mat4 vp_flip_off =
         glmex::translate(rt_size.Width * ((1.f - flip_sx) * 0.5f), rt_size.Height * ((1.f - flip_sy) * 0.5f));
     mat_viewport = mflip * mat_viewport;
@@ -2077,14 +2069,10 @@ void OGLGraphicsDriver::DestroyDDB(IDriverDependantBitmap *ddb)
         for (auto &backup_rt : _backupBatches)
         {
             if (backup_rt.RenderTarget == ddb)
-            {
-                backup_rt.RenderTarget = nullptr;
-                backup_rt.Fbo = 0u;
-                backup_rt.Skip = true;
-            }
+                backup_rt.ResetTarget();
         }
     }
-    // Remove deleted DDB from backups
+    // Remove deleted DDB from spritelist backup
     for (auto &backup_spr : _backupSpriteList)
     {
         if (backup_spr.ddb == ddb)
@@ -2202,9 +2190,9 @@ void OGLGraphicsDriver::UpdateTexture(Texture *txdata, const Bitmap *bitmap, boo
         select_palette(_indexedPalette);
 
     auto *ogl_data = reinterpret_cast<OGLTexture *>(txdata);
-    for (size_t i = 0; i < ogl_data->_numTiles; ++i)
+    for (auto &tile : ogl_data->_tiles)
     {
-        UpdateTextureRegion(&ogl_data->_tiles[i], bitmap, opaque);
+        UpdateTextureRegion(&tile, bitmap, opaque);
     }
 
     if (use_palette)
@@ -2368,7 +2356,7 @@ Texture *OGLGraphicsDriver::CreateTexture(int width, int height, int color_depth
 
     auto *txdata = new OGLTexture(GraphicResolution(width, height, color_depth), as_render_target);
     int num_tiles = tiles_across * tiles_down;
-    OGLTextureTile *tiles = new OGLTextureTile[num_tiles];
+    txdata->_tiles.resize(num_tiles);
     OGLCUSTOMVERTEX *vertices = nullptr;
 
     if ((!as_render_target) && (num_tiles == 1) && (allocated_width == width) && (allocated_height == height))
@@ -2386,7 +2374,7 @@ Texture *OGLGraphicsDriver::CreateTexture(int width, int height, int color_depth
     {
         for (int y = 0; y < tiles_down; y++)
         {
-            OGLTextureTile *this_tile = &tiles[y * tiles_across + x];
+            OGLTextureTile *this_tile = &txdata->_tiles[y * tiles_across + x];
             int this_allocated_width = tile_allocated_width;
             int this_allocated_height = tile_allocated_height;
             this_tile->x = x * tile_width;
@@ -2464,8 +2452,6 @@ Texture *OGLGraphicsDriver::CreateTexture(int width, int height, int color_depth
         }
     }
 
-    txdata->_numTiles = num_tiles;
-    txdata->_tiles = tiles;
     return txdata;
 }
 
@@ -2589,8 +2575,7 @@ void OGLGraphicsDriver::RenderSoftwareGamma()
     gamma_ddb->SetStretch(_srcRect.GetWidth(), _srcRect.GetHeight(), false);
 
     const BlendOpState blend(GL_FUNC_ADD, GL_DST_COLOR, _gamma > 100 ? GL_ONE : GL_ZERO);
-    RenderTexture(gamma_ddb, 0, 0, _currentBackbuffer->Projection, glmex::identity(), SpriteColorTransform(),
-                  _srcRect.GetSize(), &blend);
+    RenderTexture(gamma_ddb, 0, 0, glmex::identity(), SpriteColorTransform(), _srcRect.GetSize(), &blend);
 }
 
 } // namespace OGL
