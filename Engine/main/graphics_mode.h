@@ -18,7 +18,7 @@
 #pragma once
 
 #include "gfx/display_setup.h"
-#include "gfx/gfxdefines.h"
+#include "gfx/gfx_defines.h"
 #include "util/scaling.h"
 #include "util/string.h"
 

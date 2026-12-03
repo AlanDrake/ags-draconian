@@ -25,7 +25,7 @@
 
 #include "SDL.h"
 #include "game/system.h"
-#include "gfx/graphicsdriver.h"
+#include "gfx/graphics_driver.h"
 #include "main/engine.h"
 #include "platform/base/agsplatformdriver.h"
 #include "platform/base/engine_services.h"

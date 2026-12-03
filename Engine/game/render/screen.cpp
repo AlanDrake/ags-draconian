@@ -29,7 +29,7 @@
 #include "gfx/bitmap.h"
 #include "gfx/bitmapdata.h"
 #include "gfx/blender.h"
-#include "gfx/graphicsdriver.h"
+#include "gfx/graphics_driver.h"
 #include "main/game_run.h"
 #include "platform/base/agsplatformdriver.h"
 #include "platform/base/engine_services.h"

@@ -16,7 +16,7 @@
 // Direct3D 9 driver in an acsetup.cfg or on the command line is read as Direct3D 11 (C6).
 //
 //=============================================================================
-#include "gfx/gfxdriverfactory.h"
+#include "gfx/gfx_driver_factory.h"
 #include "gtest/gtest.h"
 #include "main/config.h"
 #include "platform/platform.h"

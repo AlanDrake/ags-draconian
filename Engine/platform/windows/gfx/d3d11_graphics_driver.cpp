@@ -28,12 +28,12 @@
 
 #include "debug/out.h"
 #include "device/sys_events.h"
-#include "gfx/ali3dexception.h"
+#include "gfx/ali3d_exception.h"
 #include "gfx/gfx_def.h"
-#include "gfx/gfxfilter.h"
+#include "gfx/gfx_filter.h"
 #include "platform/base/agsplatformdriver.h"
 #include "platform/base/sys_main.h"
-#include "platform/windows/gfx/ali3dd3d11.h"
+#include "platform/windows/gfx/d3d11_graphics_driver.h"
 #include "util/matrix.h"
 #include "util/timer.h"
 

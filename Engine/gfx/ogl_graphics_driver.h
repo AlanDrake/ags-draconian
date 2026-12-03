@@ -22,10 +22,10 @@
 
 #include "gfx/bitmap.h"
 #include "gfx/ddb.h"
-#include "gfx/gfxdriverbase.h"
-#include "gfx/gfxdriverfactorybase.h"
+#include "gfx/gfx_driver_factory_base.h"
+#include "gfx/graphics_driver_base.h"
 #include "gfx/ogl_headers.h"
-#include "gfx/videomemorydriver.h"
+#include "gfx/video_memory_driver.h"
 #include "glm/glm.hpp"
 #include "util/string.h"
 #include "util/version.h"

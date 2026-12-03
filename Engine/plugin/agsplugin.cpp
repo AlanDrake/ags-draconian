@@ -48,7 +48,7 @@
 #include "game/world/walkable_area.h"
 #include "gfx/bitmap.h"
 #include "gfx/gfx_util.h"
-#include "gfx/graphicsdriver.h"
+#include "gfx/graphics_driver.h"
 #include "gfx/sprite_cache.h"
 #include "main/engine.h"
 #include "main/game_run.h"

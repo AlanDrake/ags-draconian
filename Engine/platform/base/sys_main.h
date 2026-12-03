@@ -21,7 +21,7 @@
 
 #include <vector>
 
-#include "gfx/gfxdefines.h"
+#include "gfx/gfx_defines.h"
 #include "platform/platform.h"
 #include "util/string.h"
 

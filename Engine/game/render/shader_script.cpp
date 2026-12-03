@@ -20,7 +20,7 @@
 #include "debug/debug_log.h"
 #include "game/dynobj/script_shader.h"
 #include "game/render/draw.h"
-#include "gfx/graphicsdriver.h"
+#include "gfx/graphics_driver.h"
 #include "platform/base/engine_services.h"
 #include "script/dynobj/dynobj_manager.h"
 #include "util/ini_util.h"

@@ -31,7 +31,7 @@
 #include "game/render/screen.h"
 #include "game/ui/mouse.h"
 #include "game/world/character.h"
-#include "gfx/ali3dexception.h"
+#include "gfx/ali3d_exception.h"
 #include "main/game_run.h"
 #include "media/audio/audio_system.h"
 #include "platform/base/engine_config.h"

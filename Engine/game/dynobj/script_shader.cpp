@@ -15,7 +15,7 @@
 
 #include "game/game_context.h"
 #include "game/render/draw.h"
-#include "gfx/graphicsdriver.h"
+#include "gfx/graphics_driver.h"
 #include "script/dynobj/dynobj_manager.h"
 #include "util/path.h"
 #include "util/stl_utils.h"

@@ -21,7 +21,7 @@
 #     #0 calloc  #1..#3 <unknown module> (libEGL)
 #     #4 SDL_EGL_InitializeOffscreen  #5 OFFSCREEN_GLES_LoadLibrary  #6 SDL_GL_LoadLibrary
 #     #7 SDL_RecreateWindow  #8 GL_CreateRenderer  #9 SDL_CreateRenderer
-#     #10 SDLRendererGraphicsDriver::SetDisplayMode  Engine/gfx/ali3dsw.cpp:146
+#     #10 SDLRendererGraphicsDriver::SetDisplayMode  Engine/gfx/sdl_renderer_graphics_driver.cpp:146
 leak:SDL_EGL_InitializeOffscreen
 
 # The first draw call through that OpenGL renderer makes Mesa's software rasteriser allocate two blocks of
@@ -29,7 +29,7 @@ leak:SDL_EGL_InitializeOffscreen
 #   Indirect leak of 56 byte(s) in 1 object(s) allocated from:    (twice)
 #     #0 calloc  #1..#16 <unknown module> (Mesa)
 #     #17 GL_RunCommandQueue  #18 FlushRenderCommands  #19 FlushRenderCommandsIfNotBatching
-#     #20 SDL_RenderCopyF  ...  SDLRendererGraphicsDriver::Present  Engine/gfx/ali3dsw.cpp:762
+#     #20 SDL_RenderCopyF  ...  SDLRendererGraphicsDriver::Present  Engine/gfx/sdl_renderer_graphics_driver.cpp:762
 leak:GL_RunCommandQueue
 
 # Opening an audio device with SDL's ALSA driver: libasound allocates its configuration (2049 blocks,

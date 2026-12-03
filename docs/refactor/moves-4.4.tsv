@@ -1,0 +1,21 @@
+# PLAN.md 4.4: file renames of Engine/gfx and the Windows Direct3D 11 driver. Read by Script/apply_moves.py and by port.py after moves-5.3.tsv.
+# old path<TAB>new path<TAB>note. Paths are relative to the repository root. The old path is the fork's path before 4.4,
+# which for these files is upstream's too.
+Engine/gfx/ali3dexception.h	Engine/gfx/ali3d_exception.h
+Engine/gfx/ali3dogl.cpp	Engine/gfx/ogl_graphics_driver.cpp
+Engine/gfx/ali3dogl.h	Engine/gfx/ogl_graphics_driver.h
+Engine/gfx/ali3dsw.cpp	Engine/gfx/sdl_renderer_graphics_driver.cpp
+Engine/gfx/ali3dsw.h	Engine/gfx/sdl_renderer_graphics_driver.h
+Engine/gfx/gfxdefines.h	Engine/gfx/gfx_defines.h
+Engine/gfx/gfxdriverbase.cpp	Engine/gfx/graphics_driver_base.cpp
+Engine/gfx/gfxdriverbase.h	Engine/gfx/graphics_driver_base.h
+Engine/gfx/gfxdriverfactory.cpp	Engine/gfx/gfx_driver_factory.cpp
+Engine/gfx/gfxdriverfactory.h	Engine/gfx/gfx_driver_factory.h
+Engine/gfx/gfxdriverfactorybase.h	Engine/gfx/gfx_driver_factory_base.h
+Engine/gfx/gfxfilter.cpp	Engine/gfx/gfx_filter.cpp
+Engine/gfx/gfxfilter.h	Engine/gfx/gfx_filter.h
+Engine/gfx/gfxmodelist.h	Engine/gfx/gfx_mode_list.h
+Engine/gfx/graphicsdriver.h	Engine/gfx/graphics_driver.h
+Engine/gfx/videomemorydriver.h	Engine/gfx/video_memory_driver.h
+Engine/platform/windows/gfx/ali3dd3d11.cpp	Engine/platform/windows/gfx/d3d11_graphics_driver.cpp
+Engine/platform/windows/gfx/ali3dd3d11.h	Engine/platform/windows/gfx/d3d11_graphics_driver.h

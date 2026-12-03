@@ -35,7 +35,7 @@
 #include "game/video/video.h"
 #include "game/world/room.h"
 #include "gfx/bitmap.h"
-#include "gfx/graphicsdriver.h"
+#include "gfx/graphics_driver.h"
 #include "gfx/sprite_cache.h"
 #include "main/config.h"
 #include "main/engine.h"

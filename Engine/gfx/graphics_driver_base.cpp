@@ -11,14 +11,14 @@
 // https://opensource.org/license/artistic-2-0/
 //
 //=============================================================================
-#include "gfx/gfxdriverbase.h"
+#include "gfx/graphics_driver_base.h"
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
 
 #include "debug/out.h"
-#include "gfx/ali3dexception.h"
+#include "gfx/ali3d_exception.h"
 #include "gfx/bitmap.h"
 #include "gfx/gfx_util.h"
 #include "gfx/graphicspace.h"

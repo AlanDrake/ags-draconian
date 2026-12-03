@@ -17,9 +17,9 @@
 
 #include <set>
 
-#include "gfx/gfxdriverfactory.h"
-#include "gfx/gfxfilter.h"
-#include "gfx/graphicsdriver.h"
+#include "gfx/gfx_driver_factory.h"
+#include "gfx/gfx_filter.h"
+#include "gfx/graphics_driver.h"
 #include "main/config.h"
 #include "platform/base/agsplatformdriver.h"
 #include "platform/base/sys_main.h"

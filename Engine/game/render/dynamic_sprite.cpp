@@ -27,7 +27,7 @@
 #include "game/world/object.h"
 #include "game/world/room.h"
 #include "game/world/room_context.h"
-#include "gfx/graphicsdriver.h"
+#include "gfx/graphics_driver.h"
 #include "gfx/sprite_cache.h"
 #include "gui/guibutton.h"
 #include "platform/base/engine_services.h"

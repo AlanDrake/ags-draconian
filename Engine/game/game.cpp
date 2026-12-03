@@ -72,7 +72,7 @@
 #include "game/world/walk_behind.h"
 #include "game/world/walkable_area.h"
 #include "gfx/bitmap.h"
-#include "gfx/graphicsdriver.h"
+#include "gfx/graphics_driver.h"
 #include "gfx/sprite_cache.h"
 #include "gui/guibutton.h"
 #include "gui/guiinv.h"

@@ -27,7 +27,7 @@
 #include "game/world/room_context.h"
 #include "game/world/room_state.h"
 #include "gfx/bitmap.h"
-#include "gfx/graphicsdriver.h"
+#include "gfx/graphics_driver.h"
 #include "script/script_runtime.h"
 
 

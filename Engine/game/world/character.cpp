@@ -55,7 +55,7 @@
 #include "game/world/view_frame.h"
 #include "game/world/walkable_area.h"
 #include "gfx/gfx_def.h"
-#include "gfx/graphicsdriver.h"
+#include "gfx/graphics_driver.h"
 #include "gfx/sprite_cache.h"
 #include "gui/guimain.h"
 #include "main/game_run.h"

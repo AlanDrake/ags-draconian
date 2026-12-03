@@ -65,7 +65,7 @@
 #include "game/world/room_state.h"
 #include "gfx/bitmap.h"
 #include "gfx/ddb.h"
-#include "gfx/graphicsdriver.h"
+#include "gfx/graphics_driver.h"
 #include "gfx/sprite_cache.h"
 #include "gui/guibutton.h"
 #include "main/engine.h"

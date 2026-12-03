@@ -23,7 +23,7 @@
 
 #include "gfx/ddb.h"
 #include "gfx/gfx_def.h"
-#include "gfx/graphicsdriver.h"
+#include "gfx/graphics_driver.h"
 #include "gfx/graphicspace.h"
 #include "platform/types.h"
 #include "util/resourcecache.h"

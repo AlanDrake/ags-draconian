@@ -25,7 +25,7 @@
 #include "game/world/character.h"
 #include "game/world/room.h"
 #include "game/world/room_context.h"
-#include "gfx/graphicsdriver.h"
+#include "gfx/graphics_driver.h"
 #include "script/dynobj/dynobj_manager.h"
 
 using namespace AGS::Common;

@@ -22,9 +22,9 @@
 
 #include "debug/out.h"
 #include "device/sys_events.h"
-#include "gfx/ali3dexception.h"
-#include "gfx/ali3dogl.h"
+#include "gfx/ali3d_exception.h"
 #include "gfx/gfx_def.h"
+#include "gfx/ogl_graphics_driver.h"
 #include "platform/base/agsplatformdriver.h"
 #include "platform/base/sys_main.h"
 #include "util/matrix.h"

@@ -29,7 +29,7 @@
 #include "game/ui/mouse.h"
 #include "game/ui/my_controls.h"
 #include "gfx/bitmap.h"
-#include "gfx/graphicsdriver.h"
+#include "gfx/graphics_driver.h"
 #include "gui/guimain.h"
 #include "main/game_run.h"
 #include "media/audio/audio_system.h"

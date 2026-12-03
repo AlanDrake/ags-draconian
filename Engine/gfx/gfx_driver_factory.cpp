@@ -12,17 +12,17 @@
 //
 //=============================================================================
 #define NOMINMAX
-#include "gfx/gfxdriverfactory.h"
+#include "gfx/gfx_driver_factory.h"
 
-#include "gfx/ali3dsw.h"
+#include "gfx/sdl_renderer_graphics_driver.h"
 #include "platform/platform.h"
 
 #if AGS_HAS_OPENGL
-#include "gfx/ali3dogl.h"
+#include "gfx/ogl_graphics_driver.h"
 #endif
 
 #if AGS_HAS_DIRECT3D11
-#include "platform/windows/gfx/ali3dd3d11.h"
+#include "platform/windows/gfx/d3d11_graphics_driver.h"
 #endif
 
 namespace AGS

@@ -315,27 +315,27 @@ target_sources(engine
     game/world/walk_behind.h
     game/world/walkable_area.cpp
     game/world/walkable_area.h
-    gfx/ali3dexception.h
-    gfx/ali3dogl.cpp
-    gfx/ali3dogl.h
-    gfx/ali3dsw.cpp
-    gfx/ali3dsw.h
+    gfx/ali3d_exception.h
     gfx/ddb.h
     gfx/display_setup.h
+    gfx/gfx_defines.h
+    gfx/gfx_driver_factory.cpp
+    gfx/gfx_driver_factory.h
+    gfx/gfx_driver_factory_base.h
+    gfx/gfx_filter.cpp
+    gfx/gfx_filter.h
+    gfx/gfx_mode_list.h
     gfx/gfx_util.cpp
     gfx/gfx_util.h
-    gfx/gfxdefines.h
-    gfx/gfxdriverbase.cpp
-    gfx/gfxdriverbase.h
-    gfx/gfxdriverfactory.cpp
-    gfx/gfxdriverfactory.h
-    gfx/gfxdriverfactorybase.h
-    gfx/gfxfilter.cpp
-    gfx/gfxfilter.h
-    gfx/gfxmodelist.h
-    gfx/graphicsdriver.h
+    gfx/graphics_driver.h
+    gfx/graphics_driver_base.cpp
+    gfx/graphics_driver_base.h
+    gfx/ogl_graphics_driver.cpp
+    gfx/ogl_graphics_driver.h
     gfx/ogl_headers.h
-    gfx/videomemorydriver.h
+    gfx/sdl_renderer_graphics_driver.cpp
+    gfx/sdl_renderer_graphics_driver.h
+    gfx/video_memory_driver.h
     main/config.cpp
     main/config.h
     main/engine.cpp
@@ -438,7 +438,7 @@ target_sources(engine
 
     platform/windows/acplwin.cpp
     platform/windows/debug/namedpipesagsdebugger.cpp
-    platform/windows/gfx/ali3dd3d11.cpp
+    platform/windows/gfx/d3d11_graphics_driver.cpp
     platform/windows/setup/winsetup.cpp
     platform/windows/setup/winsetup.h
     platform/windows/setup/winapihelpers.cpp

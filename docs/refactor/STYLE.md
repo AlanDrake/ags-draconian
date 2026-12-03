@@ -258,7 +258,7 @@ MSVC is the local compiler; each rule is a CI break it let through (LOG.md task 
   function pointer): GCC before 12 rejects it; make the result `const` [push of 5.13]. GCC 8 and 11 are reproduced
   locally with the builder image and an `ubuntu:22.04` container in WSL's Docker (LOG.md "The push of 5.1a step 5
   and 5.13").
-- No fixed-function GL (`glColor4f`) in code built as GLES2 (`ali3dogl.cpp`) outside a desktop `#if` [0.4].
+- No fixed-function GL (`glColor4f`) in code built as GLES2 (`ogl_graphics_driver.cpp`) outside a desktop `#if` [0.4].
 - Repo-wide edits reach code Windows does not compile (`platform/` other than `windows`, `*_posix.*`,
   `#if` branches) [2.5]: run `prepush.py`'s `emscripten` stage; check macOS, iOS, Android and FreeBSD
   code by hand.

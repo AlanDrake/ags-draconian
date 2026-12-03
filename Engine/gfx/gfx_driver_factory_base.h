@@ -24,8 +24,8 @@
 
 #include <vector>
 
-#include "gfx/gfxdriverfactory.h"
-#include "gfx/gfxfilter.h"
+#include "gfx/gfx_driver_factory.h"
+#include "gfx/gfx_filter.h"
 
 namespace AGS
 {

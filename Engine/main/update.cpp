@@ -40,7 +40,7 @@
 #include "game/world/view_frame.h"
 #include "game/world/walkable_area.h"
 #include "gfx/bitmap.h"
-#include "gfx/graphicsdriver.h"
+#include "gfx/graphics_driver.h"
 #include "gfx/sprite_cache.h"
 #include "main/game_run.h"
 #include "media/audio/audio_system.h"

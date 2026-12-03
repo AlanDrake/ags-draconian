@@ -28,8 +28,8 @@
 
 #include "gfx/bitmap.h"
 #include "gfx/ddb.h"
-#include "gfx/gfxdriverbase.h"
-#include "gfx/gfxdriverfactorybase.h"
+#include "gfx/gfx_driver_factory_base.h"
+#include "gfx/graphics_driver_base.h"
 #include "platform/platform.h"
 #include "util/math.h"
 

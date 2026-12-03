@@ -102,7 +102,7 @@ Entry points, in reading order:
 - CMake and the hand-written Windows solutions are the build systems (no Makefiles but `Plugins/agslua`'s and
   `Plugins/agspalrender`'s).
 - The engine's layout and names are the fork's own: upstream's paths map to the fork's through
-  `docs/refactor/moves-5.3.tsv` (old `global_*.cpp` functions: `fold-5.3.tsv`), fields and types through
+  `docs/refactor/moves-5.3.tsv` then `moves-4.4.tsv` (old `global_*.cpp` functions: `fold-5.3.tsv`), fields and types through
   `fields-5.1a.tsv` and `types-5.1a.tsv`; `port.py where <commit or range>` prints them as hints. A later
   rename or move of a field or type changes its line by hand.
 

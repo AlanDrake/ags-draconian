@@ -35,7 +35,7 @@
 #include "game/world/room_state.h"
 #include "gfx/bitmap.h"
 #include "gfx/ddb.h"
-#include "gfx/graphicsdriver.h"
+#include "gfx/graphics_driver.h"
 #include "main/game_run.h"
 #include "media/audio/audio_system.h"
 #include "platform/base/agsplatformdriver.h"

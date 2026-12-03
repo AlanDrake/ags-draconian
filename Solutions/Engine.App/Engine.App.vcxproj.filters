@@ -450,22 +450,22 @@
     <ClCompile Include="..\..\Engine\game\dynobj\script_view_frame.cpp">
       <Filter>Source Files\game\dynobj</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Engine\gfx\ali3dogl.cpp">
+    <ClCompile Include="..\..\Engine\gfx\ogl_graphics_driver.cpp">
       <Filter>Source Files\gfx</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Engine\gfx\ali3dsw.cpp">
+    <ClCompile Include="..\..\Engine\gfx\sdl_renderer_graphics_driver.cpp">
       <Filter>Source Files\gfx</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Engine\gfx\gfx_util.cpp">
       <Filter>Source Files\gfx</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Engine\gfx\gfxdriverbase.cpp">
+    <ClCompile Include="..\..\Engine\gfx\graphics_driver_base.cpp">
       <Filter>Source Files\gfx</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Engine\gfx\gfxdriverfactory.cpp">
+    <ClCompile Include="..\..\Engine\gfx\gfx_driver_factory.cpp">
       <Filter>Source Files\gfx</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Engine\gfx\gfxfilter.cpp">
+    <ClCompile Include="..\..\Engine\gfx\gfx_filter.cpp">
       <Filter>Source Files\gfx</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Engine\game\ui\animating_gui_button.cpp">
@@ -921,7 +921,7 @@
     <ClCompile Include="..\..\Engine\game\lib\utils_script.cpp">
       <Filter>Source Files\game\lib</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Engine\platform\windows\gfx\ali3dd3d11.cpp">
+    <ClCompile Include="..\..\Engine\platform\windows\gfx\d3d11_graphics_driver.cpp">
       <Filter>Source Files\gfx</Filter>
     </ClCompile>
   </ItemGroup>
@@ -1190,13 +1190,13 @@
     <ClInclude Include="..\..\Engine\plugin\plugin_engine.h">
       <Filter>Header Files\plugin</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Engine\gfx\ali3dexception.h">
+    <ClInclude Include="..\..\Engine\gfx\ali3d_exception.h">
       <Filter>Header Files\gfx</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Engine\gfx\ali3dogl.h">
+    <ClInclude Include="..\..\Engine\gfx\ogl_graphics_driver.h">
       <Filter>Header Files\gfx</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Engine\gfx\ali3dsw.h">
+    <ClInclude Include="..\..\Engine\gfx\sdl_renderer_graphics_driver.h">
       <Filter>Header Files\gfx</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Engine\gfx\ddb.h">
@@ -1208,25 +1208,25 @@
     <ClInclude Include="..\..\Engine\gfx\gfx_util.h">
       <Filter>Header Files\gfx</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Engine\gfx\gfxdefines.h">
+    <ClInclude Include="..\..\Engine\gfx\gfx_defines.h">
       <Filter>Header Files\gfx</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Engine\gfx\gfxdriverbase.h">
+    <ClInclude Include="..\..\Engine\gfx\graphics_driver_base.h">
       <Filter>Header Files\gfx</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Engine\gfx\gfxdriverfactory.h">
+    <ClInclude Include="..\..\Engine\gfx\gfx_driver_factory.h">
       <Filter>Header Files\gfx</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Engine\gfx\gfxdriverfactorybase.h">
+    <ClInclude Include="..\..\Engine\gfx\gfx_driver_factory_base.h">
       <Filter>Header Files\gfx</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Engine\gfx\gfxfilter.h">
+    <ClInclude Include="..\..\Engine\gfx\gfx_filter.h">
       <Filter>Header Files\gfx</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Engine\gfx\gfxmodelist.h">
+    <ClInclude Include="..\..\Engine\gfx\gfx_mode_list.h">
       <Filter>Header Files\gfx</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Engine\gfx\graphicsdriver.h">
+    <ClInclude Include="..\..\Engine\gfx\graphics_driver.h">
       <Filter>Header Files\gfx</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Engine\script\executingscript.h">
@@ -1454,7 +1454,7 @@
     <ClInclude Include="..\..\Engine\gfx\ogl_headers.h">
       <Filter>Header Files\gfx</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Engine\gfx\videomemorydriver.h">
+    <ClInclude Include="..\..\Engine\gfx\video_memory_driver.h">
       <Filter>Header Files\gfx</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Engine\game\render\viewport.h">
@@ -1649,7 +1649,7 @@
     <ClInclude Include="..\..\Engine\game\render\viewport_script.h">
       <Filter>Header Files\game\render</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Engine\platform\windows\gfx\ali3dd3d11.h">
+    <ClInclude Include="..\..\Engine\platform\windows\gfx\d3d11_graphics_driver.h">
       <Filter>Header Files\gfx</Filter>
     </ClInclude>
   </ItemGroup>

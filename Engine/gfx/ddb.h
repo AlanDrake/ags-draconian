@@ -25,7 +25,7 @@
 
 #include "gfx/bitmap.h"
 #include "gfx/gfx_def.h"
-#include "gfx/gfxdefines.h"
+#include "gfx/gfx_defines.h"
 
 
 namespace AGS

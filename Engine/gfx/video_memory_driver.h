@@ -26,9 +26,9 @@
 #include <utility>
 #include <vector>
 
-#include "gfx/ali3dexception.h"
+#include "gfx/ali3d_exception.h"
 #include "gfx/bitmap.h"
-#include "gfx/gfxdriverbase.h"
+#include "gfx/graphics_driver_base.h"
 #include "util/math.h"
 #include "util/matrix.h"
 

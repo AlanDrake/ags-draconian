@@ -12,7 +12,7 @@
 //
 //=============================================================================
 #define NOMINMAX
-#include "gfx/ali3dsw.h"
+#include "gfx/sdl_renderer_graphics_driver.h"
 
 #include <algorithm>
 #include <array>
@@ -21,12 +21,12 @@
 #include <vector>
 
 #include "device/sys_events.h"
-#include "gfx/ali3dexception.h"
+#include "gfx/ali3d_exception.h"
 #include "gfx/bitmap.h"
 #include "gfx/bitmapdata.h"
 #include "gfx/blender.h"
+#include "gfx/gfx_filter.h"
 #include "gfx/gfx_util.h"
-#include "gfx/gfxfilter.h"
 #include "platform/base/agsplatformdriver.h"
 #include "platform/base/sys_main.h"
 #include "util/string_compat.h"

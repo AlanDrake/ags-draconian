@@ -51,9 +51,9 @@
 #undef BITMAP
 #include "gfx/bitmap.h"
 #include "gfx/ddb.h"
-#include "gfx/gfxdriverbase.h"
-#include "gfx/gfxdriverfactorybase.h"
-#include "gfx/videomemorydriver.h"
+#include "gfx/gfx_driver_factory_base.h"
+#include "gfx/graphics_driver_base.h"
+#include "gfx/video_memory_driver.h"
 #include "util/library.h"
 #include "util/math.h"
 #include "util/smart_ptr.h"

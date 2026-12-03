@@ -43,7 +43,7 @@
 #include "game/world/walkable_area.h"
 #include "gfx/bitmap.h"
 #include "gfx/gfx_def.h"
-#include "gfx/graphicsdriver.h"
+#include "gfx/graphics_driver.h"
 #include "main/game_run.h"
 #include "platform/base/engine_services.h"
 #include "script/dynobj/dynobj_manager.h"

@@ -13,7 +13,7 @@
 //=============================================================================
 #pragma once
 
-#include "gfx/gfxdefines.h"
+#include "gfx/gfx_defines.h"
 #include "util/geometry.h"
 
 // Setup engine after the graphics mode has changed

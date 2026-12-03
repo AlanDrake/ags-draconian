@@ -26,7 +26,7 @@
 #include "game/render/draw.h"
 #include "game/ui/csci_dialog.h"
 #include "gfx/bitmap.h"
-#include "gfx/graphicsdriver.h"
+#include "gfx/graphics_driver.h"
 #include "main/game_run.h"
 #include "platform/base/engine_services.h"
 #include "util/common.h"

@@ -17,7 +17,7 @@
 //=============================================================================
 #pragma once
 
-#include "gfx/gfxdefines.h"
+#include "gfx/gfx_defines.h"
 #include "util/geometry.h"
 #include "util/string.h"
 

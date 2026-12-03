@@ -11,26 +11,40 @@
 // https://opensource.org/license/artistic-2-0/
 //
 //=============================================================================
-//
-// Supported graphics mode interface
-//
-//=============================================================================
-#pragma once
+#include "gfx/gfx_filter.h"
 
-#include "gfx/gfxdefines.h"
+#include <iterator>
 
 namespace AGS
 {
 namespace Engine
 {
 
-class IGfxModeList
-{
-public:
-    virtual ~IGfxModeList() = default;
-    virtual int GetModeCount() const = 0;
-    virtual bool GetMode(int index, DisplayMode &mode) const = 0;
+// The first one is the default
+static const GfxFilterInfo kGfxFilters[] = {
+    {"StdScale", "Nearest-neighbour", false},
+    {"Linear", "Linear interpolation", true},
 };
+
+size_t GetGfxFilterCount()
+{
+    return std::size(kGfxFilters);
+}
+
+const GfxFilterInfo *GetGfxFilterInfo(size_t index)
+{
+    return index < std::size(kGfxFilters) ? &kGfxFilters[index] : nullptr;
+}
+
+const GfxFilterInfo *FindGfxFilter(const String &id)
+{
+    for (const GfxFilterInfo &filter : kGfxFilters)
+    {
+        if (filter.Id.CompareNoCase(id) == 0)
+            return &filter;
+    }
+    return nullptr;
+}
 
 } // namespace Engine
 } // namespace AGS

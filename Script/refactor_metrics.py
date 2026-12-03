@@ -225,7 +225,7 @@ def dead_candidates(raw, cpp, files):
         if f.endswith(('.h', '.hpp')):
             header_tokens.update(set(toks))
         if f.endswith(('.cpp', '.c')) and f.startswith(def_roots) and '/test' not in f:
-            # a raw string holds shader code, whose functions are not C++ (rgb2hsv in ali3dogl.cpp)
+            # a raw string holds shader code, whose functions are not C++ (rgb2hsv in ogl_graphics_driver.cpp)
             lines = RAW_STRING_RE.sub(lambda m: '\n' * m.group(0).count('\n'), txt).split('\n')
             for i, line in enumerate(lines):
                 dm = DEF_RE.match(line)

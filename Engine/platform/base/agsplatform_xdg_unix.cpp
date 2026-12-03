@@ -22,7 +22,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#include "gfx/gfxdefines.h"
+#include "gfx/gfx_defines.h"
 #include "platform/base/agsplatform_xdg_unix.h"
 #include "util/string.h"
 

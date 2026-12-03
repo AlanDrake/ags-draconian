@@ -22,8 +22,8 @@
 #include <vector>
 
 #include "game/game_struct_defines.h"
-#include "gfx/gfxfilter.h"
-#include "gfx/gfxmodelist.h"
+#include "gfx/gfx_filter.h"
+#include "gfx/gfx_mode_list.h"
 #include "main/graphics_mode.h"
 #include "platform/base/engine_config.h"
 #include "platform/windows/setup/winpagedialog.h"

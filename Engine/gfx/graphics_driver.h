@@ -23,8 +23,8 @@
 #include "gfx/bitmapdata.h"
 #include "gfx/ddb.h"
 #include "gfx/gfx_def.h"
-#include "gfx/gfxdefines.h"
-#include "gfx/gfxmodelist.h"
+#include "gfx/gfx_defines.h"
+#include "gfx/gfx_mode_list.h"
 #include "util/geometry.h"
 #include "util/string_types.h"
 

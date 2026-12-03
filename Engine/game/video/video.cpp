@@ -30,7 +30,7 @@
 #include "game/input/joystick.h"
 #include "game/render/draw.h"
 #include "game/render/dynamic_sprite.h"
-#include "gfx/graphicsdriver.h"
+#include "gfx/graphics_driver.h"
 #include "gfx/sprite_cache.h"
 #include "main/game_run.h"
 #include "media/video/video_core.h"
