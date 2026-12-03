@@ -64,6 +64,19 @@ Moves (MSVC only, needs dumpbin):
     String literals, globals and their initial values are not compared either.
   * Without dumpbin (GCC and Clang builds) the tool says that it cannot give a move verdict.
 
+Moves into another class (MSVC only): a function moved from a class into its base, a class template
+included, changes its symbol name, in its own label and in every call. --alias <file> gives the rewrite: each line
+"regex<TAB>replacement" (Python's re.sub; # comments), applied to the undecorated names (dbghelp
+UnDecorateSymbolName, without access specifiers and member kinds) of the function labels and of the symbols the
+code names, on both sides; the differing objects then go to the function pools above even when nothing moved
+between objects. With an alias, a counted function whose copies before all had one code and that now has fewer
+copies of that same code is "merged" (two identical copies became one, in a base class); the verdict says so and
+counts it as mechanical. --mask-displacements reads every displacement of a memory operand ([rcx+0A8h]) and every
+immediate added to or subtracted from a 64-bit register (add rcx,550h: a member's address) as one value: for a
+commit that only reorders data members, the code must be the same but for the offsets, constructors and
+destructors aside (they initialize and destroy the members in their new order). A weaker proof: name what else it
+relies on, a class layout dump, in the commit message.
+
     python Script/compare_objects.py --self-test   # the pool comparison and the --map parser
 """
 import argparse
@@ -205,6 +218,53 @@ def normalise_names(text):
     return re.sub(r'\?A0x[0-9a-f]{8}', '?A0x', text)
 
 
+# --mask-displacements: a reordering of data members changes the displacements of memory operands, nothing else
+MASK_DISPLACEMENTS = False
+# --alias: [(compiled regex, replacement)] applied to undecorated symbol names in the function pools
+ALIASES = []
+# UnDecorateSymbolName flags: UNDNAME_NO_ACCESS_SPECIFIERS | UNDNAME_NO_MEMBER_TYPE (a function moved into a base
+# keeps its code, not its "private:" or "virtual")
+UNDNAME_FLAGS = 0x0080 | 0x0200
+_undecorated = {}
+
+
+def undecorate(name):
+    """The undecorated form of an MSVC decorated name (dbghelp), or the name itself if it is not one."""
+    if name not in _undecorated:
+        import ctypes  # Windows only, as dumpbin is
+        fn = ctypes.windll.dbghelp.UnDecorateSymbolName
+        fn.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint32, ctypes.c_uint32]
+        buf = ctypes.create_string_buffer(8192)
+        n = fn(name.encode(), buf, len(buf), UNDNAME_FLAGS)
+        _undecorated[name] = buf.value.decode(errors='replace') if n else name
+    return _undecorated[name]
+
+
+def apply_aliases(text):
+    """Every decorated name in a label or a line of code, undecorated and rewritten by the --alias rules."""
+    if not ALIASES:
+        return text
+
+    def one(m):
+        name = undecorate(m.group(0))
+        for rx, repl in ALIASES:
+            name = rx.sub(repl, name)
+        return '{' + name + '}'
+    return re.sub(r'(?<![\w$])\?[\w?@$<>]+', one, text)
+
+
+def parse_aliases(text):
+    rules = []
+    for n, line in enumerate(text.splitlines(), 1):
+        if not line.strip() or line.lstrip().startswith('#'):
+            continue
+        fields = line.split('\t')
+        if len(fields) != 2:
+            sys.exit(f'--alias line {n}: expected "regex<TAB>replacement", got {line!r}')
+        rules.append((re.compile(fields[0]), fields[1]))
+    return rules
+
+
 def disassembly_functions(dumpbin, env, obj_path):
     """The code of an object as a list of (function label, instructions), without addresses."""
     text = dumpbin_text(dumpbin, env, obj_path, '/disasm:nobytes')
@@ -231,6 +291,9 @@ def disassembly_functions(dumpbin, env, obj_path):
             continue
         line = re.sub(r'^[0-9A-F]{8}:\s*', '', line)
         line = re.sub(r'\b[0-9A-F]{8}\b', 'ADDR', line)  # jump targets and offsets inside the object
+        if MASK_DISPLACEMENTS:  # a member's offset, read through a pointer or added to it (this + offset)
+            line = re.sub(r'([+-])[0-9A-F]+h?\]', r'\1DISP]', line)
+            line = re.sub(r'^((?:add|sub)\s+r\w+,)[0-9A-F]+h?$', r'\1DISP', line)
         found[-1][1].append(line)
     return found
 
@@ -326,23 +389,28 @@ def pool_functions(dumpbin, env, objects):
             if label == '<start>' and all(line.startswith('File Type:') for line in lines):
                 continue  # dumpbin's header, not a function
             symbol = label[:-1].split(' (', 1)[0]
-            items.append((name, label, tuple(lines), kinds.get(symbol, True)))
+            counted = kinds.get(symbol, True)
+            if ALIASES:  # the label is the rewritten name alone: its demangled twin keeps the old class
+                label = apply_aliases(symbol) + ':'
+                lines = [apply_aliases(line) for line in lines]
+            items.append((name, label, tuple(lines), counted))
     return items
 
 
-def compare_pools(old, new):
+def compare_pools(old, new, merge=False):
     """Compares two pools of (object, label, code, counted) items. A label is counted when any of its copies is:
     its codes must match as a multiset, else (inline functions) as a set. Returns a dict of lists:
     'moved' [(label, old objects, new objects)] for counted functions found in other objects than before,
     'copies' [label] for inline functions found in other objects than before, and 'changed', 'added',
-    'removed' [(label, old objects, new objects)] for the differences."""
+    'removed' [(label, old objects, new objects)] for the differences. With merge, 'merged' [(label, old objects,
+    new objects)] for counted functions whose copies all had one code before and have fewer copies of it now."""
     def by_label(items):
         found = {}
         for obj, label, code, counted in items:
             found.setdefault(label, []).append((obj, code, counted))
         return found
     before, after = by_label(old), by_label(new)
-    result = {key: [] for key in ('moved', 'copies', 'changed', 'added', 'removed')}
+    result = {key: [] for key in ('moved', 'copies', 'merged', 'changed', 'added', 'removed')}
     for label in sorted(set(before) | set(after)):
         a, b = before.get(label, []), after.get(label, [])
         counted = any(c for _, _, c in a + b)
@@ -356,6 +424,8 @@ def compare_pools(old, new):
                 result['moved'].append(entry)
             elif not counted and set(objs_a) != set(objs_b):
                 result['copies'].append(label)
+        elif merge and counted and b and len(set(codes_a)) == 1 and set(codes_a) == set(codes_b) and len(b) < len(a):
+            result['merged'].append(entry)
         elif a and b and set(codes_a) != set(codes_b):
             result['changed'].append(entry)
         elif len(b) > len(a):
@@ -368,7 +438,8 @@ def compare_pools(old, new):
 def move_verdict(dumpbin, env, old_objects, new_objects, files_moved):
     """For a [move] commit: pools the functions of [(object name, object path)] on each side and compares the
     pools. Prints the moves and the differences; returns True when functions only moved."""
-    pools = compare_pools(pool_functions(dumpbin, env, old_objects), pool_functions(dumpbin, env, new_objects))
+    pools = compare_pools(pool_functions(dumpbin, env, old_objects), pool_functions(dumpbin, env, new_objects),
+                          merge=bool(ALIASES))
     print('\nfunctions between objects:')
     groups = collections.Counter((', '.join(a), ', '.join(b)) for _, a, b in pools['moved'])
     for (a, b), n in sorted(groups.items()):
@@ -376,15 +447,20 @@ def move_verdict(dumpbin, env, old_objects, new_objects, files_moved):
     if pools['copies']:
         print(f'  {len(pools["copies"])} inline functions have their copies in other objects than before '
               '(same code; inline copies are compared by code, not by number)')
+    for label, a, b in pools['merged']:
+        print(f'  merged: {label} ({len(a)} copies of one code -> {len(b)})')
     for title in ('changed', 'added', 'removed'):
         for label, a, b in pools[title]:
             print(f'  {title}: {label}')
             print(f'    before: {", ".join(a) or "-"}; after: {", ".join(b) or "-"}')
-    moved, changed, added, removed = (len(pools[k]) for k in ('moved', 'changed', 'added', 'removed'))
+    moved, merged, changed, added, removed = (len(pools[k]) for k in ('moved', 'merged', 'changed', 'added',
+                                                                       'removed'))
     if not changed and not added and not removed:
         files = f'{files_moved} objects moved, code identical; ' if files_moved else ''
-        print(f'\nRESULT: move: {files}{moved} functions moved between objects, 0 changed, 0 added, 0 removed '
-              '(mechanical)')
+        renamed = (f', {len(ALIASES)} alias rules applied, {merged} functions merged into one copy'
+                   if ALIASES else '')
+        print(f'\nRESULT: move: {files}{moved} functions moved between objects{renamed}, 0 changed, 0 added, '
+              '0 removed (mechanical)')
         return True
     print(f'\n{moved} functions moved, {changed} changed, {added} added, {removed} removed')
     return False
@@ -466,6 +542,16 @@ def self_test():
     assert [m[0] for m in r['changed']] == ['inl:'], r
     r = compare_pools(old, old[:2])
     assert [m[0] for m in r['removed']] == ['inl:'], r
+    # merged: two identical counted copies became one (an alias rewrote both names to the base's)
+    two = [('a.cpp', 'B::F:', a, True), ('b.cpp', 'B::F:', a, True)]
+    r = compare_pools(two, two[:1], merge=True)
+    assert [m[0] for m in r['merged']] == ['B::F:'] and not r['removed'], r
+    r = compare_pools(two, two[:1])
+    assert [m[0] for m in r['removed']] == ['B::F:'], r
+    r = compare_pools([two[0], ('b.cpp', 'B::F:', b, True)], two[:1], merge=True)
+    assert not r['merged'], r
+    m = parse_aliases('# comment\nOld::\tNew::\n')
+    assert len(m) == 1 and m[0][0].sub(m[0][1], 'ns::Old::f') == 'ns::New::f', m
     m = parse_map('# comment\n\nEngine/ac/a.cpp\tEngine/game/b.cpp\r\nEngine\\ac\\c.h\tEngine/x/c.h\n')
     assert m == {'Engine/ac/a.cpp': 'Engine/game/b.cpp', 'Engine/ac/c.h': 'Engine/x/c.h'}, m
     before = {'e/engine.dir/ac/a.cpp.obj': ('1', 'Engine/ac/a.cpp'), 'e/t.dir/ac/a.cpp.obj': ('1', 'Engine/ac/a.cpp')}
@@ -493,8 +579,17 @@ def main():
                     help='where the worktree and build directory live (default: %(default)s)')
     ap.add_argument('--clean', action='store_true', help='delete the build directory first')
     ap.add_argument('--map', help='file of moved sources, "old path<TAB>new path" per line; wins over git')
+    ap.add_argument('--alias', help='file of symbol rewrites, "regex<TAB>replacement" per line, applied to the '
+                    'undecorated names of the function pools (functions moved into another class)')
+    ap.add_argument('--mask-displacements', action='store_true',
+                    help='read memory operand displacements as one value (a commit that reorders data members)')
     ap.add_argument('--self-test', action='store_true', help='test the pool comparison and the --map parser')
     args = ap.parse_args()
+    global MASK_DISPLACEMENTS, ALIASES
+    MASK_DISPLACEMENTS = args.mask_displacements
+    if args.alias:
+        with open(args.alias, encoding='utf-8') as fh:
+            ALIASES = parse_aliases(fh.read())
     if args.self_test:
         return self_test()
     if not args.base:
@@ -588,7 +683,7 @@ def main():
             if deleted_only:
                 return 0
         # A [move] commit moves functions between objects: the same functions, in other objects
-        if added or pairs or functions_added:
+        if added or pairs or functions_added or ALIASES:
             if not dumpbin:
                 print('\nno move verdict: comparing functions between objects needs dumpbin, so an MSVC build; '
                       'this build cannot prove a move')
