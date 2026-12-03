@@ -216,9 +216,7 @@ TEST(DataFileWriter, RoundTripCharacter)
     EXPECT_EQ(4, loaded.WalkSpeedX);
     EXPECT_NE(0, loaded.Flags & CHF_SCALEMOVESPEED);
     EXPECT_NE(0, loaded.Flags & CHF_TURNWHENFACE);
-    // TODO: expand this test to be able to check character inventory;
-    // in 4.x it's now written in "v400_charinv" extension
-    //EXPECT_EQ(1, loaded.invq[2]);
+    // TODO: check the character's inventory, which the game file holds in the "v400_charinv" extension
     EXPECT_STREQ("Hero of \"Fairy land\"", loaded.Name.GetCStr());
     EXPECT_STREQ("cHero", loaded.ScriptName.GetCStr());
     EXPECT_EQ(-4, loaded.BlockingX);
@@ -770,7 +768,8 @@ TEST(DataFileWriter, RoundTripSpriteFlags)
 {
     DataUtil::GameData game;
 
-    // FIXME: proper AGS 4 test
+    // TODO: the fixture still gives the sprites 3.x import resolutions (kSpriteImport_Real, HighRes); only
+    // ImportColorDepth reaches the flags (WriteSpriteFlags)
     game.Sprites = {{1, 0, 0, 0, DataUtil::kSpriteImport_Real, true},
                     {3, 0, 0, 0, DataUtil::kSpriteImport_HighRes, false}};
     game.Sprites[1].ImportColorDepth = 8; // Indexed8Bit
