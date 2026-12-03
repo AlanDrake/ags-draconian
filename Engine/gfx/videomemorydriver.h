@@ -160,6 +160,41 @@ inline constexpr BlendModeDraw kBlendModeDraws[Common::kNumBlendModes] = {
      0},
 };
 
+// The blend modes that a pixel shader computes from a copy of the destination, the same code for both hardware
+// drivers: BlendColor takes BlendModeDraw::ShaderFormula as its mode. Written with GLSL's names; the HLSL defines
+// vec3, vec4 and mix as its own before it. Follows the software renderer (Common/gfx/blender.cpp):
+//  - d is the destination color, s the source color, n the sprite's alpha;
+//  - each result is mix(d, op(s, d), n); Add is d + s * n instead;
+//  - BlendWithDestination then weights the result by the texel's own alpha, as _blender_mask_alpha32 does.
+inline constexpr char kBlendShaderSrc[] = R"SHADER(
+vec3 BlendColor(int mode, vec3 d, vec3 s, float n)
+{
+    if (mode == 1) return min(d + s * n, 1.0);                                          // Add
+    if (mode == 2) return mix(d, min(s, d), n);                                         // Darken
+    if (mode == 3) return mix(d, max(s, d), n);                                         // Lighten
+    if (mode == 4) return mix(d, s * d, n);                                             // Multiply
+    if (mode == 5) return mix(d, 1.0 - (1.0 - s) * (1.0 - d), n);                       // Screen
+    if (mode == 6) return mix(d, clamp(s + d - 1.0, 0.0, 1.0), n);                      // Burn (linear)
+    if (mode == 7) return mix(d, clamp(d - s, 0.0, 1.0), n);                            // Subtract
+    if (mode == 8) return mix(d, s + d - 2.0 * s * d, n);                               // Exclusion
+    return mix(d, clamp(d / max(1.0 - s, 1.0 / 255.0), 0.0, 1.0), n);                   // Dodge
+}
+
+// c: the sprite's color (lit, not premultiplied), sa: its texel's alpha, n: the sprite's alpha, d4: the destination
+// pixel; has_alpha: the target holds premultiplied colors and an alpha channel (a render target)
+vec4 BlendWithDestination(int mode, vec3 c, float sa, float n, vec4 d4, bool has_alpha)
+{
+    vec3 d = d4.rgb;
+    if (has_alpha)
+        d = (d4.a > 0.0) ? clamp(d4.rgb / d4.a, 0.0, 1.0) : vec3(0.0, 0.0, 0.0);
+    vec3 r = BlendColor(mode, d, c, n);
+    // the result stays premultiplied on a target that has alpha
+    vec3 rgb = r * sa + d * (1.0 - sa);
+    float a_out = has_alpha ? (1.0 - (1.0 - sa) * (1.0 - d4.a)) : d4.a;
+    return vec4(rgb, a_out);
+}
+)SHADER";
+
 // What a sprite is drawn with, the same for both hardware drivers: VideoMemoryDriverT::DescribeSprite fills it once
 // per sprite; each driver turns it into its shader, constants and blend state
 struct SpriteDraw

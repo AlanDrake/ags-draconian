@@ -337,7 +337,8 @@ bool OGLGraphicsDriver::IsModeSupported(const DisplayMode &mode)
     return true;
 }
 
-// GLES2 may have no MIN and MAX blend equations: Darken and Lighten draw as Normal there (0: no blend state)
+// GLES2 may have no MIN and MAX blend equations: where the blend shader does not draw Darken and Lighten (a custom
+// shader, a tint), they draw as Normal there (0: no blend state)
 #ifdef GL_MIN
 static const GLenum kGLBlendMin = GL_MIN;
 #else
@@ -599,6 +600,7 @@ bool OGLGraphicsDriver::CreateStandardShaders()
     _lightShader.reset(CreateLightShader(_transparencyShader.get()));
     _darkenbyAlphaShader.reset(CreateDarkenByAlphaShader(_transparencyShader.get()));
     _lightenByAlphaShader.reset(CreateLightenByAlphaShader(_transparencyShader.get()));
+    _blendShader.reset(CreateBlendShader());
     return _transparencyShader->IsValid() && _tintShader->IsValid() && _lightShader->IsValid() &&
            _darkenbyAlphaShader->IsValid() && _lightenByAlphaShader->IsValid();
 }
@@ -610,6 +612,7 @@ void OGLGraphicsDriver::DeleteShaders()
     _lightShader = nullptr;
     _darkenbyAlphaShader = nullptr;
     _lightenByAlphaShader = nullptr;
+    _blendShader = nullptr;
 }
 
 
@@ -802,6 +805,58 @@ void main()
 }
 )EOS";
 
+// The blend modes that read the destination: what D3D11's standard pixel shader does for them. Its source is
+// blend_fragment_shader_version, the shared kBlendShaderSrc and blend_fragment_shader_src; on GLES2 at the highest
+// precision the GPU has, as Burn and Dodge divide.
+static const char *blend_fragment_shader_version =
+#if AGS_OPENGL_ES2
+    "#version 100 \n"
+    "#ifdef GL_FRAGMENT_PRECISION_HIGH \n"
+    "precision highp float; \n"
+    "#else \n"
+    "precision mediump float; \n"
+    "#endif \n";
+#else
+    "#version 120 \n";
+#endif
+
+// Uniforms:
+// iTexture - the sprite texture,
+// iDstTexture - the copy of the framebuffer under the sprite, at the framebuffer's coordinates (CopyBlendDestination),
+// iDstSize - the copy's size,
+// iAlpha - the sprite's alpha,
+// iBlendMode - BlendModeDraw::ShaderFormula,
+// iLightOp, iLightFactor - the light level: 0 multiplies the color by the factor, 1 adds the factor,
+// iHasAlpha - 1 where the framebuffer holds premultiplied colors and alpha (a render target),
+// iPremul - 1 for a premultiplied sprite texture.
+static const char *blend_fragment_shader_src = R"EOS(
+uniform sampler2D   iTexture;
+uniform sampler2D   iDstTexture;
+uniform vec2        iDstSize;
+uniform float       iAlpha;
+uniform int         iBlendMode;
+uniform float       iLightOp;
+uniform float       iLightFactor;
+uniform float       iHasAlpha;
+uniform float       iPremul;
+
+varying vec2        vTexCoord;
+
+void main()
+{
+    vec4 t = texture2D(iTexture, vTexCoord);
+    // a premultiplied sprite has to be converted back before it can be blended
+    if (iPremul > 0.5 && t.a > 0.0)
+        t.rgb /= t.a;
+    vec3 c = (iLightOp < 0.5) ? t.rgb * iLightFactor : clamp(t.rgb + iLightFactor, 0.0, 1.0);
+    // nothing to draw if the sprite is fully transparent
+    if (t.a * iAlpha < 0.5 / 255.0)
+        discard;
+    vec4 d4 = texture2D(iDstTexture, gl_FragCoord.xy / iDstSize);
+    gl_FragColor = BlendWithDestination(iBlendMode, c, t.a, iAlpha, d4, iHasAlpha > 0.5);
+}
+)EOS";
+
 
 OGLShader *OGLGraphicsDriver::CreateTransparencyShader(const OGLShader *fallback_shader)
 {
@@ -880,6 +935,24 @@ OGLShader *OGLGraphicsDriver::CreateLightenByAlphaShader(const OGLShader *fallba
         return new OGLShader("LightenByAlpha", *fallback_shader);
     }
     return new OGLShader("LightenByAlpha");
+}
+
+OGLShader *OGLGraphicsDriver::CreateBlendShader()
+{
+    const String src =
+        String::FromFormat("%s%s%s", blend_fragment_shader_version, kBlendShaderSrc, blend_fragment_shader_src);
+    OGLShader::ProgramData prg;
+    if (!CreateShaderProgram(prg, "Blend", default_vertex_shader_src, src.GetCStr()))
+        return nullptr;
+    AssignBaseShaderArgs(prg);
+    prg.DstTexture = glGetUniformLocation(prg.Program, "iDstTexture");
+    prg.DstSize = glGetUniformLocation(prg.Program, "iDstSize");
+    prg.BlendMode = glGetUniformLocation(prg.Program, "iBlendMode");
+    prg.LightOp = glGetUniformLocation(prg.Program, "iLightOp");
+    prg.LightFactor = glGetUniformLocation(prg.Program, "iLightFactor");
+    prg.HasAlpha = glGetUniformLocation(prg.Program, "iHasAlpha");
+    prg.Premul = glGetUniformLocation(prg.Program, "iPremul");
+    return new OGLShader("Blend", std::move(prg));
 }
 
 bool OGLGraphicsDriver::CreateShaderProgram(OGLShader::ProgramData &prg, const String &name,
@@ -1181,6 +1254,12 @@ void OGLGraphicsDriver::UnInit()
     }
 
     DeleteShaders();
+    for (auto &scratch : _blendScratch)
+    {
+        if (scratch.Tex)
+            glDeleteTextures(1, &scratch.Tex);
+        scratch = BlendScratch();
+    }
     DeleteWindowAndGlContext();
     sys_window_destroy();
 }
@@ -1337,6 +1416,10 @@ void OGLGraphicsDriver::RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y,
     const OGLShader::ProgramData *program = nullptr;
     const bool do_tint = draw.TintSat > 0 && _tintShader->GetData().Program > 0;
     const bool do_light = draw.TintSat == 0 && light_lev != 0 && _lightShader->GetData().Program > 0;
+    // Blend modes that have to read the destination are computed by the blend shader, as D3D11 does. Custom
+    // shaders and the tint shader cannot do this, so they keep the (approximate) blend states below.
+    const int shader_blend_id = (!bitmap->GetShader() && !do_tint && _blendShader) ? mode.ShaderFormula : 0;
+    const bool shader_blend = shader_blend_id > 0;
     if (bitmap->GetShader())
     {
         // Use custom shader
@@ -1383,6 +1466,28 @@ void OGLGraphicsDriver::RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y,
         glUniform3f(program->TintHSV, draw.TintHSV[0], draw.TintHSV[1], draw.TintHSV[2]);
         glUniform1f(program->TintAmount, draw.TintAmount);
         glUniform1f(program->TintLuminance, luminance);
+    }
+    else if (shader_blend)
+    {
+        program = &_blendShader->GetData();
+        // The light level as D3D11's standard pixel shader takes it
+        float light_op = 0.f, light_factor = 1.f;
+        if ((light_lev >= -255) && (light_lev < 0))
+        {
+            light_factor = (255 + light_lev) / 255.f;
+        }
+        else if (light_lev > 0)
+        {
+            light_op = 1.f;
+            light_factor = light_lev / 255.f;
+        }
+        glUseProgram(program->Program);
+        glUniform1i(program->BlendMode, shader_blend_id);
+        glUniform1f(program->LightOp, light_op);
+        glUniform1f(program->LightFactor, light_factor);
+        glUniform1f(program->HasAlpha, _rtHasAlpha ? 1.f : 0.f);
+        glUniform1f(program->Premul, (bitmap->GetRenderHint() == kTxHint_PremulAlpha) ? 1.f : 0.f);
+        glUniform1i(program->DstTexture, BlendDestUnit);
     }
     else if (do_light)
     {
@@ -1446,6 +1551,15 @@ void OGLGraphicsDriver::RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y,
 
         glUniformMatrix4fv(program->MVPMatrix, 1, GL_FALSE, glm::value_ptr(transform));
 
+        if (shader_blend)
+        {
+            // Give the blend shader the current contents of the area it is about to replace
+            const Size dst_size = CopyBlendDestination(transform);
+            if (dst_size.IsNull())
+                continue; // this tile is completely off the framebuffer
+            glUniform2f(program->DstSize, (float)dst_size.Width, (float)dst_size.Height);
+        }
+
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, txdata->_tiles[ti].texture);
 
@@ -1491,21 +1605,24 @@ void OGLGraphicsDriver::RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y,
 
         // FIXME: user blend modes break the above special blend necessary for rendering RT textures
         // Blend modes
-        if (mode.SetsAlpha)
+        if (shader_blend) // the shader gives the final color and alpha: they replace the framebuffer's
+            SetBlendOpRGBAlpha(GL_FUNC_ADD, GL_ONE, GL_ZERO, GL_FUNC_ADD, GL_ONE, GL_ZERO);
+        else if (mode.SetsAlpha)
             SetBlendOpRGBAlpha(kGLBlendOps[mode.RGB.Op], kGLBlendFactors[mode.RGB.Src], kGLBlendFactors[mode.RGB.Dst],
                                kGLBlendOps[mode.Alpha.Op], kGLBlendFactors[mode.Alpha.Src],
                                kGLBlendFactors[mode.Alpha.Dst]);
         else if (mode.SetsRGB && kGLBlendOps[mode.RGB.Op] != 0)
             SetBlendOpRGB(kGLBlendOps[mode.RGB.Op], kGLBlendFactors[mode.RGB.Src], kGLBlendFactors[mode.RGB.Dst]);
 
-        // NOTE: the Darken, Multiply, Burn, Lighten, Screen, Exclusion and Dodge modes get their transparency
-        // from the fade-by-alpha shaders chosen above: glTexEnvi does not work together with a shader
+        // NOTE: without the blend shader, the Darken, Multiply, Burn, Lighten, Screen, Exclusion and Dodge modes get
+        // their transparency from the fade-by-alpha shaders chosen above: glTexEnvi does not work together with a
+        // shader
 
         if (blend_override)
             SetBlendOpUniform(blend_override->Op, blend_override->Src, blend_override->Dst);
 
         // workaround: extra render pass for the blend modes that cannot be achieved with one
-        if (mode.Twice)
+        if (mode.Twice && !shader_blend)
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
@@ -1518,10 +1635,54 @@ void OGLGraphicsDriver::RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y,
     glUseProgram(0);
 }
 
+Size OGLGraphicsDriver::CopyBlendDestination(const glm::mat4 &wvp)
+{
+    // The part of the framebuffer covered by the quad; GetQuadArea counts rows from the top, GL from the bottom
+    GLint vp[4];
+    glGetIntegerv(GL_VIEWPORT, vp);
+    const Size target = _curSurfaceSize;
+    const Rect area = GetQuadArea(wvp, RectWH(vp[0], target.Height - (vp[1] + vp[3]), vp[2], vp[3]), target);
+    if (area.IsEmpty())
+        return Size();
+    const int copy_y = target.Height - 1 - area.Bottom;
+
+#if AGS_OPENGL_ES2
+    GLint alpha_bits = 0;
+    glGetIntegerv(GL_ALPHA_BITS, &alpha_bits);
+    const bool fb_alpha = alpha_bits > 0;
+#else
+    const bool fb_alpha = true; // desktop GL copies a framebuffer without alpha as opaque
+#endif
+    // The scratch texture keeps the framebuffer's coordinates, so the shader reads it at gl_FragCoord
+    BlendScratch &scratch = _blendScratch[fb_alpha ? 1 : 0];
+    glActiveTexture(GL_TEXTURE0 + BlendDestUnit);
+    if (!scratch.Tex || scratch.Width < target.Width || scratch.Height < target.Height)
+    {
+        if (!scratch.Tex)
+            glGenTextures(1, &scratch.Tex);
+        scratch.Width = std::max(scratch.Width, target.Width);
+        scratch.Height = std::max(scratch.Height, target.Height);
+        const GLenum format = fb_alpha ? GL_RGBA : GL_RGB;
+        glBindTexture(GL_TEXTURE_2D, scratch.Tex);
+        glTexImage2D(GL_TEXTURE_2D, 0, format, scratch.Width, scratch.Height, 0, format, GL_UNSIGNED_BYTE, nullptr);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    }
+    else
+    {
+        glBindTexture(GL_TEXTURE_2D, scratch.Tex);
+    }
+    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, area.Left, copy_y, area.Left, copy_y, area.GetWidth(), area.GetHeight());
+    glActiveTexture(GL_TEXTURE0);
+    return Size(scratch.Width, scratch.Height);
+}
+
 void OGLGraphicsDriver::PostRenderCleanup()
 {
     // Reset textures in all stages which we use in shaders, etc
-    for (uint32_t i = 0; i < 4; ++i)
+    for (uint32_t i = 0; i <= BlendDestUnit; ++i)
     {
         glActiveTexture(GL_TEXTURE0 + i);
         glBindTexture(GL_TEXTURE_2D, 0);
@@ -1588,6 +1749,7 @@ void OGLGraphicsDriver::SetBackbufferState(BackbufferState *state, bool clear)
     _currentBackbuffer = state;
     _curProjection = state->Projection;
     _curSurfaceSize = state->SurfSize;
+    _rtHasAlpha = false;
     glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, state->Fbo);
     const Rect &viewport = _currentBackbuffer->Viewport;
     glViewport(viewport.Left, viewport.Top, viewport.GetWidth(), viewport.GetHeight());
@@ -1649,6 +1811,7 @@ void OGLGraphicsDriver::SetRenderTarget(const OGLSpriteBatch *batch, Size &rend_
         SetBlendOpUniform(GL_FUNC_ADD, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         _rtBlendAlpha = BlendOpState(GL_FUNC_ADD, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     }
+    _rtHasAlpha = (batch && batch->RenderTarget);
 
     if (clear)
     {

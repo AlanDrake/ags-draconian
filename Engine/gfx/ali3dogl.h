@@ -138,6 +138,14 @@ public:
         GLuint TintAmount = 0;
         GLuint TintLuminance = 0;
         GLuint LightingAmount = 0;
+        // the blend shader's (CreateBlendShader)
+        GLuint DstTexture = 0;
+        GLuint DstSize = 0;
+        GLuint BlendMode = 0;
+        GLuint LightOp = 0;
+        GLuint LightFactor = 0;
+        GLuint HasAlpha = 0;
+        GLuint Premul = 0;
 
         // Constants table: maps constant name to the register
         // in the compiled shader
@@ -397,6 +405,9 @@ private:
     OGLShader *CreateLightShader(const OGLShader *fallback_shader);
     OGLShader *CreateDarkenByAlphaShader(const OGLShader *fallback_shader);
     OGLShader *CreateLightenByAlphaShader(const OGLShader *fallback_shader);
+    // The blend modes that read the destination (kBlendShaderSrc); null if it does not compile, and those modes
+    // keep the approximation of their blend state
+    OGLShader *CreateBlendShader();
 
     ///////////////////////////////////////////////////////
     // Rendering and presenting: implementation
@@ -460,6 +471,10 @@ private:
     void RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y, const glm::mat4 &batch_matrix,
                        const SpriteColorTransform &color, const Size &rend_sz,
                        const BlendOpState *blend_override = nullptr);
+    // Copies the area of the current framebuffer that the quad (the unit quad transformed by wvp) is going to cover
+    // into a scratch texture at the same coordinates, bound to BlendDestUnit, for the blend shader to read;
+    // returns the scratch texture's size, or an empty size if the quad covers nothing
+    Size CopyBlendDestination(const glm::mat4 &wvp);
     void PostRenderCleanup();
 
     void SetBlendOpUniform(GLenum blend_op, GLenum src_factor, GLenum dst_factor);
@@ -483,6 +498,17 @@ private:
     std::unique_ptr<OGLShader> _lightShader;
     std::unique_ptr<OGLShader> _darkenbyAlphaShader;
     std::unique_ptr<OGLShader> _lightenByAlphaShader;
+    std::unique_ptr<OGLShader> _blendShader;
+    // The texture unit of the blend shader's copy of the destination
+    static const GLuint BlendDestUnit = 4u;
+    // Copies of the framebuffer under a sprite, for the blend shader; indexed by whether the copied framebuffer
+    // has alpha (GLES2 copies only into a format with no more channels than the framebuffer's)
+    struct BlendScratch
+    {
+        GLuint Tex = 0u;
+        int Width = 0, Height = 0;
+    };
+    BlendScratch _blendScratch[2];
     // Custom shader references: these are currently required for updating global constants
     std::vector<OGLShader *> _customShaders;
 
@@ -503,6 +529,8 @@ private:
     // Projection matrix and size of the currently set render target
     glm::mat4 _curProjection;
     Size _curSurfaceSize;
+    // The current render target holds premultiplied colors and an alpha channel (a batch's render target)
+    bool _rtHasAlpha = false;
 
     // Saved blend settings
     struct BlendOpState

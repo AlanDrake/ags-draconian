@@ -128,26 +128,6 @@ struct PSInput
     float4 pos : SV_Position;
 };
 
-// Blend modes that cannot be expressed with a fixed blend state.
-// These follow the software renderer (Common/gfx/blender.cpp):
-//  - d is the destination color, s is the source color, n is the sprite alpha;
-//  - each result is lerp(d, op(s, d), n); Add is d + s * n instead;
-//  - the caller then weights the result by the texel's own alpha.
-float3 BlendColor(int mode, float3 d, float3 s, float n)
-{
-    float3 r;
-    if (mode == 1)      r = min(d + s * n, 1.0);                          // Add
-    else if (mode == 2) r = lerp(d, min(s, d), n);                        // Darken
-    else if (mode == 3) r = lerp(d, max(s, d), n);                        // Lighten
-    else if (mode == 4) r = lerp(d, s * d, n);                            // Multiply
-    else if (mode == 5) r = lerp(d, 1.0 - (1.0 - s) * (1.0 - d), n);      // Screen
-    else if (mode == 6) r = lerp(d, saturate(s + d - 1.0), n);            // Burn (linear)
-    else if (mode == 7) r = lerp(d, saturate(d - s), n);                  // Subtract
-    else if (mode == 8) r = lerp(d, s + d - 2.0 * s * d, n);              // Exclusion
-    else                r = lerp(d, saturate(d / max(1.0 - s, 1.0 / 255.0)), n); // Dodge
-    return r;
-}
-
 float4 main(PSInput i) : SV_Target
 {
     float4 t = uTex.Sample(uSamp, i.uv);
@@ -172,26 +152,15 @@ float4 main(PSInput i) : SV_Target
         return float4(c, a);
     }
 
-    // Shader-side blending: nothing to draw if the sprite is fully transparent
-    float sa = t.a;
-    float n = uBlend.x;
-    clip(sa * n - 0.5 / 255.0);
-
+    // Shader-side blending (kBlendShaderSrc): nothing to draw if the sprite is fully transparent
+    clip(t.a * uBlend.x - 0.5 / 255.0);
     float4 d4 = uDst.Load(int3((int2)i.pos.xy, 0));
-    bool has_alpha = uBlend.y > 0.5;
-    // Render targets keep premultiplied colors, so convert the destination back
-    float3 d = d4.rgb;
-    if (has_alpha)
-        d = (d4.a > 0.0) ? saturate(d4.rgb / d4.a) : float3(0.0, 0.0, 0.0);
-
-    float3 r = BlendColor(mode, d, c, n);
-    // Same mask step as _blender_mask_alpha32: weight by the texel's alpha,
-    // the result stays premultiplied on targets that have alpha.
-    float3 rgb = r * sa + d * (1.0 - sa);
-    float a_out = has_alpha ? (1.0 - (1.0 - sa) * (1.0 - d4.a)) : d4.a;
-    return float4(rgb, a_out);
+    return BlendWithDestination(mode, c, t.a, uBlend.x, d4, uBlend.y > 0.5);
 }
 )HLSL";
+
+// HLSL's names for the GLSL names of the code both drivers' shaders share (kBlendShaderSrc)
+static const char *GlslNamesInHlsl = "#define vec3 float3\n#define vec4 float4\n#define mix lerp\n";
 
 // Tints a sprite as Direct3D 9's tintshader.fx and OpenGL's tint shader do: the
 // tint color's hue and saturation take the brightest channel of the pixel, less
@@ -617,8 +586,9 @@ bool D3D11GraphicsDriver::CreateDeviceObjects()
         return false;
     }
 
-    // Standard pixel shader
-    ComPtr<ID3DBlob> ps_blob = CompileShader(StandardPixelShaderSrc, "SpritePS", "main", "ps_4_0", compile_flags, true);
+    // Standard pixel shader, after the blend code it shares with OpenGL
+    const String ps_src = String::FromFormat("%s%s%s", GlslNamesInHlsl, kBlendShaderSrc, StandardPixelShaderSrc);
+    ComPtr<ID3DBlob> ps_blob = CompileShader(ps_src.GetCStr(), "SpritePS", "main", "ps_4_0", compile_flags, true);
     if (!ps_blob)
     {
         SDL_SetError("Failed to compile the standard pixel shader");
