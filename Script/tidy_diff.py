@@ -256,6 +256,24 @@ def find_clang_tidy(explicit):
     return None
 
 
+def header_args(build):
+    """clang-tidy's extra arguments for a header handed over alone: read as C++, with exceptions."""
+    # clang-tidy takes a header's command from a source of a similar name in the database, which can be a C source
+    # (stl_utils.h and string_types.h were read as C and not analysed); MSVC's command of a C source has no /EHsc,
+    # and a C++ one without it rejects a try (string_types.h). A GCC-style driver enables exceptions for C++ itself.
+    with open(os.path.join(build, 'compile_commands.json'), encoding='utf-8') as f:
+        entry = json.load(f)[0]
+    command = entry['command'] if 'command' in entry else ''
+    if 'arguments' in entry:
+        compiler = entry['arguments'][0]
+    elif command.startswith('"'):
+        compiler = command[1:command.index('"', 1)]  # a quoted path: MSVC's is under "Visual Studio"
+    else:
+        compiler = command.split()[0]
+    msvc = os.path.splitext(os.path.basename(compiler))[0].lower() in ('cl', 'clang-cl')
+    return ['--extra-arg-before=-xc++'] + (['--extra-arg=-EHsc'] if msvc else [])
+
+
 def plan(changed, build):
     """The files to hand to clang-tidy: sources of the compile database, and headers nothing else covers."""
     with open(os.path.join(build, 'compile_commands.json'), encoding='utf-8') as f:
@@ -277,13 +295,14 @@ def plan(changed, build):
     return files, skipped
 
 
-def run_one(tidy, build, path, line_filter):
+def run_one(tidy, build, path, line_filter, lone_header_args):
     # -Wno-error: a build with warnings as errors (AGS_WARNINGS_AS_ERRORS) must not turn clang's own
     # warnings, such as an MSVC or GCC flag it does not use, into errors that stop the analysis.
     # -fno-delayed-template-parsing: with an MSVC compile database clang parses a template's body only when it is
     # instantiated, so a header handed over on its own had its templates skipped, and CI's GCC database found what
     # the local run did not (a branch clone in field_table.h, 2026-11-17). A GCC database has it off already.
-    cmd = [tidy, '-p', build, '--quiet', line_filter, '--checks=' + DECLARED_CHECK,
+    lang = lone_header_args if path.endswith(HEADERS) else []
+    cmd = [tidy, '-p', build, '--quiet', line_filter, '--checks=' + DECLARED_CHECK, *lang,
            '--extra-arg=-Wno-unknown-warning-option', '--extra-arg=-Wno-error', '--extra-arg=-fno-color-diagnostics',
            '--extra-arg=-fno-delayed-template-parsing', path]
     r = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True, encoding='utf-8', errors='replace')
@@ -334,7 +353,8 @@ def main():
     broken = []
     legacy = BaseFunctions(texts)
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        futures = [pool.submit(run_one, tidy, build, p, line_filter) for p in files]
+        lone = header_args(build)
+        futures = [pool.submit(run_one, tidy, build, p, line_filter, lone) for p in files]
         for fut in futures:
             path, out, err, code = fut.result()
             parsed = False
