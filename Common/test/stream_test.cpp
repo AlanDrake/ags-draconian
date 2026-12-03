@@ -272,7 +272,7 @@ TEST(Stream, DataStreamSection)
         out.WriteByte(static_cast<uint8_t>(i));
     out.Close();
     //-------------------------------------------------------------------------
-    // Read data back using SectionStreams
+    // Read data back using StreamSection
     VectorStream in(membuf, kStream_Read);
     StreamSection sect1(&in, 4, 6);
     ASSERT_TRUE(sect1.CanRead());

@@ -53,8 +53,7 @@ TEST(SpriteFileWriter, WriteAndIndex)
 
     ASSERT_EQ(index.GetCount(), 11);
     ASSERT_EQ(index.GetLastSlot(), 10);
-    // FIXME: these should be hidden behind the getters,
-    // but then we'd need factory methods for SpriteIndex struct
+    // TODO: SpriteFileIndex's lists are public; getters would need factory methods to fill them
     ASSERT_EQ(index.Widths.size(), 11);
     ASSERT_EQ(index.Heights.size(), 11);
     ASSERT_EQ(index.Offsets.size(), 11);

@@ -48,8 +48,8 @@ void WriteDeflatedData(const std::vector<uint8_t> *src_buf, size_t src_size_byte
     auto deflate_s =
         std::make_unique<DeflateStream>(std::make_unique<VectorStream>(zip_buf, kStream_Write), kStream_Write);
     deflated_bytes = static_cast<size_t>(CopyStream(mem_src.get(), deflate_s.get()));
-    // TODO: this is really bad, stream should auto-finalize on destruct, investigate and fix
-    deflate_s->Finalize(); // explicitly finalize
+    // TODO: DeflateStream does not finalize on destruction (CloseOnDisposal), so the test calls Finalize
+    deflate_s->Finalize();
 }
 
 void TestDeflateStream(const std::vector<uint8_t> src_buf)
