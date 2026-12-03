@@ -5674,6 +5674,28 @@ blend modes as one table. Work kept as snapshot refs (`refs/wip/517-5/1` to `6`)
   of the VS Build Tools, the NuGet packages restored, the irrKlang references copied from the desktop). **Not verified:** macOS, Android, iOS (OpenGL is shared with them; the `emscripten` stage
   compiles GLES2); CI (the user is asked for a probe branch).
 
+### 5.17 step 6: what the software renderer shares
+
+2026-12-03, Opus 5.5 `high` (read in the code; no agent, no code change). `GraphicsDriverBase` already holds what the
+three drivers do alike with the draw lists: the batch descriptions, their sprite ranges, `BeginSpriteBatch`,
+`EndSpriteBatch`, `ClearDrawLists`. Compared with `VideoMemoryDriverT` (`videomemorydriver.h`), `ali3dsw.cpp` has:
+
+- **The same code:** `AddRenderEvent` (2 lines), `GetLastDrawEntryIndex` (1), `CreateDDB()` (1), each an override over
+  `_spriteList` or the bitmap type, whose element type differs per driver (`SpriteDrawListEntry<ALSoftwareBitmap>`).
+- **Alike, not the same:** `DrawSprite` (the left-top corner, not the origin), `ResetAllBatches` (keeps the batches,
+  whose surfaces it caches), `DestroyDDB` (no backups), `SetScreenTint` (keeps the color, adds a `DRAWENTRY_TINT` entry),
+  `SetScreenFade` (empty: `draw.cpp` adds the fade for the hardware drivers only), `InitSpriteBatch` (surfaces, not
+  matrices).
+- **The same loop with other bodies:** the walk over the batch tree in `RenderToBackBuffer` and `RenderSpriteBatches`
+  (the same exit test and advance; what is done on entering and leaving a batch differs, and so does the test for
+  entering one: `cur_bat == last_bat` against `cur_spr <= _spriteBatchRange[cur_bat].first`).
+
+The user chose, from three options shown as code, to take nothing: the draw list in `GraphicsDriverBase` with a
+`BaseDDB *` entry (about 15 lines fewer, one virtual fewer, five casts where the drivers draw) and a shared walk with
+three lambdas (about 40 fewer, after the two entering tests are reconciled) were not worth their change.
+Found on the way, read and not run: the software renderer's entering test misses an empty nested batch whose parent
+has sprites after it (OPEN.md).
+
 ### Open items from finished tasks
 
 The open items are kept in [OPEN.md](OPEN.md) since 2026-11-23, the one list of them. The items that this section held
