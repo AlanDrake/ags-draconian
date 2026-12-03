@@ -398,6 +398,23 @@ struct D3D11BlendDesc
 
 class D3D11GraphicsDriver : public VideoMemoryGraphicsDriver
 {
+    // First, in this order: the next commit moves them into the base classes (_gamma into
+    // VideoMemoryGraphicsDriver, the rest into VideoMemoryDriverT) at the same offsets
+    // Gamma, in percents: a display adjustment drawn on the frame that goes to the screen only
+    int _gamma = 100;
+    // Sprite batches (parent scene nodes)
+    D3D11SpriteBatches _spriteBatches;
+    // List of sprites to render
+    std::vector<D3D11DrawListEntry> _spriteList;
+    // TODO: these draw list backups are needed only for the fade-in/out effects
+    // find out if it's possible to reimplement these effects in main drawing routine.
+    SpriteBatchDescs _backupBatchDescs;
+    std::vector<std::pair<size_t, size_t>> _backupBatchRange;
+    D3D11SpriteBatches _backupBatches;
+    std::vector<D3D11DrawListEntry> _backupSpriteList;
+    // Texture for rendering in native resolution
+    D3D11Bitmap *_nativeSurface = nullptr;
+
 public:
     D3D11GraphicsDriver(const D3D11Api &api);
     ~D3D11GraphicsDriver() override;
@@ -708,11 +725,6 @@ private:
     ComPtr<ID3D11RasterizerState> _rsScissor;
     std::unordered_map<uint32_t, ComPtr<ID3D11BlendState>> _blendStates;
 
-    // Gamma, in percents: a display adjustment drawn on the frame that goes to the screen only
-    int _gamma = 100;
-
-    // Texture for rendering in native resolution
-    D3D11Bitmap *_nativeSurface = nullptr;
     int _fullscreenDisplay = -1; // a display where exclusive fullscreen was created
     bool _smoothScaling = false;
     bool _renderAtScreenRes = false;
@@ -727,18 +739,6 @@ private:
     BackbufferState _screenBackbuffer;
     BackbufferState _nativeBackbuffer;
     const BackbufferState *_currentBackbuffer = nullptr;
-
-    // Sprite batches (parent scene nodes)
-    D3D11SpriteBatches _spriteBatches;
-    // List of sprites to render
-    std::vector<D3D11DrawListEntry> _spriteList;
-    // TODO: these draw list backups are needed only for the fade-in/out effects
-    // find out if it's possible to reimplement these effects in main drawing routine.
-    // TODO: if not above, refactor and implement Desc backup in the base class
-    SpriteBatchDescs _backupBatchDescs;
-    std::vector<std::pair<size_t, size_t>> _backupBatchRange;
-    D3D11SpriteBatches _backupBatches;
-    std::vector<D3D11DrawListEntry> _backupSpriteList;
 
     // Saved alpha channel blend settings for the current render target
     D3D11BlendFunc _rtBlendAlpha{};

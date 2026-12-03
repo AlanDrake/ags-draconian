@@ -271,7 +271,6 @@ OGLGraphicsDriver::OGLGraphicsDriver()
     _nativeSurface = nullptr;
     _canRenderToTexture = false;
     _doRenderToTexture = false;
-    _gamma = 100;
     SetupDefaultVertices();
 
     // Shifts comply to GL_RGBA

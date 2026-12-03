@@ -120,10 +120,10 @@ public:
 
 private:
     std::shared_ptr<OGLTexture> _data;
-    // Optional frame buffer object (for rendering onto a texture)
-    GLuint _fbo = 0u;
     TextureRenderHint _renderHint = kTxHint_Normal;
     bool _useResampler = false;
+    // Optional frame buffer object (for rendering onto a texture)
+    GLuint _fbo = 0u;
 };
 
 class OGLShader final : public BaseShader
@@ -310,6 +310,23 @@ private:
 
 class OGLGraphicsDriver : public VideoMemoryGraphicsDriver
 {
+    // First, in this order: the next commit moves them into the base classes (_gamma into
+    // VideoMemoryGraphicsDriver, the rest into VideoMemoryDriverT) at the same offsets
+    // Gamma, in percents: a display adjustment drawn on the frame that goes to the screen only
+    int _gamma = 100;
+    // Sprite batches (parent scene nodes)
+    OGLSpriteBatches _spriteBatches;
+    // List of sprites to render
+    std::vector<OGLDrawListEntry> _spriteList;
+    // TODO: these draw list backups are needed only for the fade-in/out effects
+    // find out if it's possible to reimplement these effects in main drawing routine.
+    SpriteBatchDescs _backupBatchDescs;
+    std::vector<std::pair<size_t, size_t>> _backupBatchRange;
+    OGLSpriteBatches _backupBatches;
+    std::vector<OGLDrawListEntry> _backupSpriteList;
+    // Texture for rendering in native resolution
+    OGLBitmap *_nativeSurface = nullptr;
+
 public:
     OGLGraphicsDriver();
     ~OGLGraphicsDriver() override;
@@ -427,8 +444,6 @@ private:
     // Configure native resolution render target, that is used in render-to-texture mode
     void SetupNativeTarget();
     void ReleaseDisplayMode();
-
-    int _gamma;
 
     ///////////////////////////////////////////////////////
     // Texture management: implementation
@@ -565,26 +580,12 @@ private:
     // rendering to screen directly. This is known as supersampling mode
     bool _canRenderToTexture{};
     bool _doRenderToTexture{};
-    // Texture for rendering in native resolution
-    OGLBitmap *_nativeSurface = nullptr;
-
     BackbufferState _screenBackbuffer;
     BackbufferState _nativeBackbuffer;
     BackbufferState *_currentBackbuffer = nullptr;
     // Projection matrix and size of the currently set render target
     glm::mat4 _curProjection;
     Size _curSurfaceSize;
-
-    // Sprite batches (parent scene nodes)
-    OGLSpriteBatches _spriteBatches;
-    std::vector<OGLDrawListEntry> _spriteList;
-    // TODO: these draw list backups are needed only for the fade-in/out effects
-    // find out if it's possible to reimplement these effects in main drawing routine.
-    // TODO: if not above, refactor and implement Desc backup in the base class
-    SpriteBatchDescs _backupBatchDescs;
-    std::vector<std::pair<size_t, size_t>> _backupBatchRange;
-    OGLSpriteBatches _backupBatches;
-    std::vector<OGLDrawListEntry> _backupSpriteList;
 
     // Saved blend settings
     struct BlendOpState
