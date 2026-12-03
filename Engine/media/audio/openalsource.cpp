@@ -188,6 +188,7 @@ size_t OpenAlSource::PutData(const SoundBufferPtr &data)
     _queued++;
     _predictTs = data.Timestamp() >= 0.f ? (data.Timestamp() + dur_ms) : (_predictTs + dur_ms);
     // Push buffer record
+    // NOLINTNEXTLINE(modernize-use-emplace): emplace_back would change the generated code of this audio path
     _bufferRecords.push_back(BufferRecord(use_timestamp, dur_ms, _speed));
     return data.Size();
 }

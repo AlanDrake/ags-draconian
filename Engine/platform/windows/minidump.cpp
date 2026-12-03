@@ -71,7 +71,7 @@ void CreateMiniDump(EXCEPTION_POINTERS *pep)
         return;
     }
 
-    _MiniDumpWriteDump = (MINIDUMPWRITEDUMP)GetProcAddress(dll_handle, "MiniDumpWriteDump");
+    _MiniDumpWriteDump = reinterpret_cast<MINIDUMPWRITEDUMP>(GetProcAddress(dll_handle, "MiniDumpWriteDump"));
     if (_MiniDumpWriteDump == nullptr)
     {
         FreeLibrary(dll_handle);

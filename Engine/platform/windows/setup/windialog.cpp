@@ -40,7 +40,7 @@ INT_PTR WinDialog::ShowModal(WinDialog *dialog, HWND parent_hwnd)
 // Loads and locks a dialog template resource
 DLGTEMPLATE *DoLockDlgRes(HINSTANCE hinstance, LPCWSTR resource_name)
 {
-    HRSRC hrsrc = FindResourceW(nullptr, resource_name, (LPCWSTR)RT_DIALOG);
+    HRSRC hrsrc = FindResourceW(nullptr, resource_name, reinterpret_cast<LPCWSTR>(RT_DIALOG));
     HGLOBAL hglb = LoadResource(hinstance, hrsrc);
     return (DLGTEMPLATE *)LockResource(hglb);
 }
@@ -52,8 +52,10 @@ void WinDialog::CreateModeless(HWND parent_hwnd)
         return;
 
     HINSTANCE hinst = GetModuleHandleW(nullptr);
-    DLGTEMPLATE *dialog_template = DoLockDlgRes(hinst, (LPCWSTR)GetTemplateID());
-    CreateDialogIndirectParamW(hinst, dialog_template, parent_hwnd, (DLGPROC)WinDialog::DialogProc, (LONG_PTR)this);
+    DLGTEMPLATE *dialog_template =
+        DoLockDlgRes(hinst, reinterpret_cast<LPCWSTR>(static_cast<ULONG_PTR>(GetTemplateID())));
+    CreateDialogIndirectParamW(hinst, dialog_template, parent_hwnd, WinDialog::DialogProc,
+                               reinterpret_cast<LONG_PTR>(this));
 }
 
 void WinDialog::Show(HWND insert_after, const Rect &pos)
@@ -78,14 +80,14 @@ INT_PTR CALLBACK WinDialog::DialogProc(HWND dialog_hwnd, UINT msg, WPARAM wparam
         SetWindowLongPtrW(dialog_hwnd, GWLP_USERDATA, lparam);
         if (lparam != NULL)
         {
-            dlg = (WinDialog *)lparam;
+            dlg = reinterpret_cast<WinDialog *>(lparam);
             dlg->_hwnd = dialog_hwnd;
             return dlg->OnDialogEvent(msg, wparam, lparam);
         }
         return FALSE;
     default:
         // Retrieve a bound dialog object from HWND and call OnDialogEvent()
-        dlg = (WinDialog *)GetWindowLongPtrW(dialog_hwnd, GWLP_USERDATA);
+        dlg = reinterpret_cast<WinDialog *>(GetWindowLongPtrW(dialog_hwnd, GWLP_USERDATA));
         if (dlg)
             return dlg->OnDialogEvent(msg, wparam, lparam);
         return FALSE;

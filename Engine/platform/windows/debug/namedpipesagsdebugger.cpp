@@ -83,7 +83,7 @@ char *NamedPipesAGSDebugger::GetNextMessage()
 
     if (bytes_available > 0)
     {
-        char *buffer = (char *)malloc(bytes_available + 1);
+        char *buffer = static_cast<char *>(malloc(bytes_available + 1));
         DWORD bytes_read = 0;
         ReadFile(_hPipeReading, buffer, bytes_available, &bytes_read, nullptr);
         buffer[bytes_read] = 0;

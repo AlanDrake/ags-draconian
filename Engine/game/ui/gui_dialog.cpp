@@ -219,11 +219,11 @@ int savegamedialog(int min_slot, int max_slot)
 
     lpTemp = nullptr;
     if (numsaves > 0)
-        CSCISendControlMessage(list_id, CLB_GETTEXT, 0, (intptr_t)&buffer2[0]);
+        CSCISendControlMessage(list_id, CLB_GETTEXT, 0, reinterpret_cast<intptr_t>(&buffer2[0]));
     else
         buffer2[0] = 0;
 
-    CSCISendControlMessage(textbox_id, CTB_SETTEXT, 0, (intptr_t)&buffer2[0]);
+    CSCISendControlMessage(textbox_id, CTB_SETTEXT, 0, reinterpret_cast<intptr_t>(&buffer2[0]));
 
     int result = -1;
     while (1)
@@ -234,10 +234,10 @@ int savegamedialog(int min_slot, int max_slot)
             if (msg.id == ok_id)
             {
                 int selected = CSCISendControlMessage(list_id, CLB_GETCURSEL, 0, 0);
-                CSCISendControlMessage(textbox_id, CTB_GETTEXT, 0, (intptr_t)&buffer2[0]);
+                CSCISendControlMessage(textbox_id, CTB_GETTEXT, 0, reinterpret_cast<intptr_t>(&buffer2[0]));
 
                 if (numsaves > 0)
-                    CSCISendControlMessage(list_id, CLB_GETTEXT, selected, (intptr_t)&bufTemp[0]);
+                    CSCISendControlMessage(list_id, CLB_GETTEXT, selected, reinterpret_cast<intptr_t>(&bufTemp[0]));
                 else
                     ags_strncpy_s(bufTemp, sizeof(bufTemp), "_NOSAVEGAMENAME", SIZE_MAX);
 
@@ -259,7 +259,7 @@ int savegamedialog(int min_slot, int max_slot)
                         CSCIWaitMessage(&confirm_msg);
                     } while (confirm_msg.code != CM_COMMAND);
 
-                    CSCISendControlMessage(text1_id, CTB_GETTEXT, 0, (intptr_t)&buffer2[0]);
+                    CSCISendControlMessage(text1_id, CTB_GETTEXT, 0, reinterpret_cast<intptr_t>(&buffer2[0]));
                     CSCIDeleteControl(confirm_cancel_id);
                     CSCIDeleteControl(confirm_ok_id);
                     CSCIDeleteControl(text1_id);
@@ -319,8 +319,8 @@ int savegamedialog(int min_slot, int max_slot)
             int selected = CSCISendControlMessage(list_id, CLB_GETCURSEL, 0, 0);
             if (selected >= 0)
             {
-                CSCISendControlMessage(list_id, CLB_GETTEXT, selected, (intptr_t)&buffer2[0]);
-                CSCISendControlMessage(textbox_id, CTB_SETTEXT, 0, (intptr_t)&buffer2[0]);
+                CSCISendControlMessage(list_id, CLB_GETTEXT, selected, reinterpret_cast<intptr_t>(&buffer2[0]));
+                CSCISendControlMessage(textbox_id, CTB_SETTEXT, 0, reinterpret_cast<intptr_t>(&buffer2[0]));
             }
         }
     }
@@ -347,7 +347,8 @@ void preparesavegamelist(int list_id, int min_slot, int max_slot)
     filedates.resize(saves.size());
     for (numsaves = 0; (size_t)numsaves < saves.size(); ++numsaves)
     {
-        CSCISendControlMessage(list_id, CLB_ADDITEM, 0, (intptr_t)saves[numsaves].Description.GetCStr());
+        CSCISendControlMessage(list_id, CLB_ADDITEM, 0,
+                               reinterpret_cast<intptr_t>(saves[numsaves].Description.GetCStr()));
         filenumbers[numsaves] = saves[numsaves].Slot;
         filedates[numsaves] = saves[numsaves].FileTime;
     }
@@ -388,7 +389,7 @@ String enterstringwindow(const char *prompt_text)
             if (msg.id == cancel_id)
                 buffer2[0] = 0;
             else
-                CSCISendControlMessage(textbox_id, CTB_GETTEXT, 0, (intptr_t)&buffer2[0]);
+                CSCISendControlMessage(textbox_id, CTB_GETTEXT, 0, reinterpret_cast<intptr_t>(&buffer2[0]));
             break;
         }
     }
@@ -430,7 +431,7 @@ int roomSelectorWindow(int current_room, const std::map<int, String> &room_names
     for (const auto &name : room_names)
     {
         snprintf(buff, sizeof(buff), "%3d %s", name.first, name.second.GetCStr());
-        CSCISendControlMessage(list_id, CLB_ADDITEM, 0, (intptr_t)&buff[0]);
+        CSCISendControlMessage(list_id, CLB_ADDITEM, 0, reinterpret_cast<intptr_t>(&buff[0]));
         if (name.first == current_room)
         {
             CSCISendControlMessage(list_id, CLB_SETCURSEL, cur_sel, 0);
@@ -446,7 +447,7 @@ int roomSelectorWindow(int current_room, const std::map<int, String> &room_names
     buffer2[0] = 0;
 
     int textbox_id = CSCICreateControl(CNT_TEXTBOX, 10, 29, 120, 0, nullptr);
-    CSCISendControlMessage(textbox_id, CTB_SETTEXT, 0, (intptr_t)&buffer2[0]);
+    CSCISendControlMessage(textbox_id, CTB_SETTEXT, 0, reinterpret_cast<intptr_t>(&buffer2[0]));
 
     int result = -1;
     while (1)
@@ -456,7 +457,7 @@ int roomSelectorWindow(int current_room, const std::map<int, String> &room_names
         {
             if (msg.id == ok_id)
             {
-                CSCISendControlMessage(textbox_id, CTB_GETTEXT, 0, (intptr_t)&buffer2[0]);
+                CSCISendControlMessage(textbox_id, CTB_GETTEXT, 0, reinterpret_cast<intptr_t>(&buffer2[0]));
                 if (isdigit(buffer2[0]))
                 {
                     result = atoi(buffer2);
@@ -474,7 +475,7 @@ int roomSelectorWindow(int current_room, const std::map<int, String> &room_names
             {
                 int room_index = room_item_index[selected];
                 snprintf(buffer2, sizeof(buffer2), "%d", room_index);
-                CSCISendControlMessage(textbox_id, CTB_SETTEXT, 0, (intptr_t)&buffer2[0]);
+                CSCISendControlMessage(textbox_id, CTB_SETTEXT, 0, reinterpret_cast<intptr_t>(&buffer2[0]));
             }
         }
     }

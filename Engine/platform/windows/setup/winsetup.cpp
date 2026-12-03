@@ -157,7 +157,7 @@ INT_PTR WinSetupDialog::OnDialogEvent(UINT msg, WPARAM wparam, LPARAM lparam)
     switch (msg)
     {
     case WM_NOTIFY:
-        switch (((LPNMHDR)lparam)->code)
+        switch ((reinterpret_cast<LPNMHDR>(lparam))->code)
         {
         case TCN_SELCHANGE:
             // Select another page on the tab control

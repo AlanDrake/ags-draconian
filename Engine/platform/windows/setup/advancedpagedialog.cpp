@@ -124,7 +124,7 @@ INT_PTR AdvancedPageDialog::OnDialogEvent(UINT msg, WPARAM wparam, LPARAM lparam
     switch (msg)
     {
     case WM_HSCROLL:
-        if ((HWND)lparam == _hMouseSpeed)
+        if (reinterpret_cast<HWND>(lparam) == _hMouseSpeed)
             UpdateMouseSpeedText();
         return TRUE;
     default: return FALSE;
@@ -418,7 +418,7 @@ INT_PTR AccessibilityPageDialog::OnDialogEvent(UINT msg, WPARAM wparam, LPARAM l
     switch (msg)
     {
     case WM_HSCROLL:
-        if ((HWND)lparam == _hTextReadSpeed)
+        if (reinterpret_cast<HWND>(lparam) == _hTextReadSpeed)
             UpdateTextReadSpeed();
         return TRUE;
     default: return FALSE;
