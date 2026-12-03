@@ -31,13 +31,13 @@ using namespace AGS::Engine;
 
 ScriptMaskPathfinder *ScriptMaskPathfinder::CreateFromMaskSprite(int mask_sprite)
 {
-    ScriptMaskPathfinder *pathfind = new ScriptMaskPathfinder();
-    pathfind->_finder = Pathfinding::CreateDefaultMaskPathfinder();
-    pathfind->_maskSprite = mask_sprite;
+    ScriptMaskPathfinder *pathfinder = new ScriptMaskPathfinder();
+    pathfinder->_finder = Pathfinding::CreateDefaultMaskPathfinder();
+    pathfinder->_maskSprite = mask_sprite;
     if (mask_sprite > 0)
-        pathfind->_finder->SetWalkableArea(EngineServices::Current().Sprites[mask_sprite]);
-    ccRegisterManagedObject(pathfind, pathfind);
-    return pathfind;
+        pathfinder->_finder->SetWalkableArea(EngineServices::Current().Sprites[mask_sprite]);
+    ccRegisterManagedObject(pathfinder, pathfinder);
+    return pathfinder;
 }
 
 IRouteFinder *ScriptMaskPathfinder::GetRouteFinder()
@@ -93,10 +93,10 @@ void ScriptMaskPathfinder::Serialize(const void *address, Stream *out)
 
 RoomPathfinder *RoomPathfinder::Create()
 {
-    RoomPathfinder *pathfind = new RoomPathfinder();
-    pathfind->_finder = get_room_pathfinder();
-    ccRegisterManagedObject(pathfind, pathfind);
-    return pathfind;
+    RoomPathfinder *pathfinder = new RoomPathfinder();
+    pathfinder->_finder = get_room_pathfinder();
+    ccRegisterManagedObject(pathfinder, pathfinder);
+    return pathfinder;
 }
 
 IRouteFinder *RoomPathfinder::GetRouteFinder()

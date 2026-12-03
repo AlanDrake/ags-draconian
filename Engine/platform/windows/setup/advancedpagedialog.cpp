@@ -113,18 +113,18 @@ INT_PTR AdvancedPageDialog::OnInitDialog()
     return FALSE; // notify WinAPI that we set focus ourselves
 }
 
-INT_PTR AdvancedPageDialog::OnDialogEvent(UINT uMsg, WPARAM wParam, LPARAM lParam)
+INT_PTR AdvancedPageDialog::OnDialogEvent(UINT msg, WPARAM wparam, LPARAM lparam)
 {
     // First try the generic handlers in the base class
-    if (WinDialog::OnDialogEvent(uMsg, wParam, lParam) == TRUE)
+    if (WinDialog::OnDialogEvent(msg, wparam, lparam) == TRUE)
         return TRUE;
 
     // Handle any uncommon messages that do not have corresponding
     // methods in the WinDialog class
-    switch (uMsg)
+    switch (msg)
     {
     case WM_HSCROLL:
-        if ((HWND)lParam == _hMouseSpeed)
+        if ((HWND)lparam == _hMouseSpeed)
             UpdateMouseSpeedText();
         return TRUE;
     default: return FALSE;
@@ -407,18 +407,18 @@ INT_PTR AccessibilityPageDialog::OnInitDialog()
     return FALSE; // notify WinAPI that we set focus ourselves
 }
 
-INT_PTR AccessibilityPageDialog::OnDialogEvent(UINT uMsg, WPARAM wParam, LPARAM lParam)
+INT_PTR AccessibilityPageDialog::OnDialogEvent(UINT msg, WPARAM wparam, LPARAM lparam)
 {
     // First try the generic handlers in the base class
-    if (WinDialog::OnDialogEvent(uMsg, wParam, lParam) == TRUE)
+    if (WinDialog::OnDialogEvent(msg, wparam, lparam) == TRUE)
         return TRUE;
 
     // Handle any uncommon messages that do not have corresponding
     // methods in the WinDialog class
-    switch (uMsg)
+    switch (msg)
     {
     case WM_HSCROLL:
-        if ((HWND)lParam == _hTextReadSpeed)
+        if ((HWND)lparam == _hTextReadSpeed)
             UpdateTextReadSpeed();
         return TRUE;
     default: return FALSE;

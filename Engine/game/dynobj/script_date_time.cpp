@@ -40,16 +40,16 @@ ScriptDateTime::ScriptDateTime(const ClockTimePoint &time)
 
 /* static */ ScriptDateTime *ScriptDateTime::FromStdTime(const time_t &time)
 {
-    ScriptDateTime *sdt = new ScriptDateTime();
-    sdt->SetTime(SystemClock::from_time_t(time));
-    return sdt;
+    ScriptDateTime *date_time = new ScriptDateTime();
+    date_time->SetTime(SystemClock::from_time_t(time));
+    return date_time;
 }
 
 /* static */ ScriptDateTime *ScriptDateTime::FromRawTime(int raw_time)
 {
-    ScriptDateTime *sdt = new ScriptDateTime();
-    sdt->SetTime(ClockTimePoint(std::chrono::seconds(raw_time)));
-    return sdt;
+    ScriptDateTime *date_time = new ScriptDateTime();
+    date_time->SetTime(ClockTimePoint(std::chrono::seconds(raw_time)));
+    return date_time;
 }
 
 /* static */ ScriptDateTime *ScriptDateTime::FromFullDate(int year, int month, int day, int hour, int minute,
@@ -68,31 +68,31 @@ ScriptDateTime::ScriptDateTime(const ClockTimePoint &time)
         /* .tm_year = */ year - 1900,
     };
     tm.tm_isdst = -1; // use DST value from local time zone
-    ScriptDateTime *sdt = new ScriptDateTime();
-    sdt->SetTime(std::chrono::system_clock::from_time_t(std::mktime(&tm)));
-    return sdt;
+    ScriptDateTime *date_time = new ScriptDateTime();
+    date_time->SetTime(std::chrono::system_clock::from_time_t(std::mktime(&tm)));
+    return date_time;
 }
 
 void ScriptDateTime::SetTime(const ClockTimePoint &time)
 {
     // NOTE: subject to year 2038 problem due to shoving seconds since epoch into an int32
-    std::time_t ttime = SystemClock::to_time_t(time);
-    std::tm *newtime = std::localtime(&ttime);
-    const auto rawtime = std::chrono::duration_cast<std::chrono::seconds>(time.time_since_epoch()).count();
-    if (newtime == nullptr || rawtime < 0 || rawtime > INT32_MAX)
+    std::time_t time_sec = SystemClock::to_time_t(time);
+    std::tm *local_time = std::localtime(&time_sec);
+    const auto raw_time = std::chrono::duration_cast<std::chrono::seconds>(time.time_since_epoch()).count();
+    if (local_time == nullptr || raw_time < 0 || raw_time > INT32_MAX)
     {
         debug_script_warn("DateTime: failed to initialize, bad input or date is in unsupported range");
         return;
     }
 
-    _rawtime = static_cast<int32_t>(rawtime);
+    _rawtime = static_cast<int32_t>(raw_time);
     _msSinceSecond = std::chrono::duration_cast<std::chrono::milliseconds>(time.time_since_epoch()).count() % 1000;
-    _hour = newtime->tm_hour;
-    _minute = newtime->tm_min;
-    _second = newtime->tm_sec;
-    _day = newtime->tm_mday;
-    _month = newtime->tm_mon + 1;
-    _year = newtime->tm_year + 1900;
+    _hour = local_time->tm_hour;
+    _minute = local_time->tm_min;
+    _second = local_time->tm_sec;
+    _day = local_time->tm_mday;
+    _month = local_time->tm_mon + 1;
+    _year = local_time->tm_year + 1900;
 }
 
 size_t ScriptDateTime::CalcSerializeSize(const void * /*address*/)

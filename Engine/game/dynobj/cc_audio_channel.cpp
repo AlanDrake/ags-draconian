@@ -34,8 +34,8 @@ size_t CCAudioChannel::CalcSerializeSize(const void * /*address*/)
 
 void CCAudioChannel::Serialize(const void *address, Stream *out)
 {
-    const ScriptAudioChannel *ach = static_cast<const ScriptAudioChannel *>(address);
-    out->WriteInt32(ach->id);
+    const ScriptAudioChannel *channel = static_cast<const ScriptAudioChannel *>(address);
+    out->WriteInt32(channel->id);
 }
 
 void CCAudioChannel::Unserialize(int index, Stream *in, size_t /*data_sz*/)

@@ -37,13 +37,13 @@ size_t CCGUI::CalcSerializeSize(const void * /*address*/)
 
 void CCGUI::Serialize(const void *address, Stream *out)
 {
-    const ScriptGUI *shh = static_cast<const ScriptGUI *>(address);
-    out->WriteInt32(shh->id);
+    const ScriptGUI *gui = static_cast<const ScriptGUI *>(address);
+    out->WriteInt32(gui->id);
 }
 
 void CCGUI::Unserialize(int index, Stream *in, size_t /*data_sz*/)
 {
     Game &game = Game::Current();
-    int num = in->ReadInt32();
-    RegisterRestoredStaticObject(index, game.ScGuis, game.Handles.Guis, num, this);
+    int gui_id = in->ReadInt32();
+    RegisterRestoredStaticObject(index, game.ScGuis, game.Handles.Guis, gui_id, this);
 }

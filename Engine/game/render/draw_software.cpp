@@ -222,13 +222,13 @@ void set_invalidrects_cameraoffs(int view_index, int x, int y)
         RoomCamRects[view_index].SetSurfaceOffsets(x, y);
     }
 
-    int &posxwas = RoomCamPositions[view_index].first;
-    int &posywas = RoomCamPositions[view_index].second;
-    if ((x != posxwas) || (y != posywas))
+    int &old_cam_x = RoomCamPositions[view_index].first;
+    int &old_cam_y = RoomCamPositions[view_index].second;
+    if ((x != old_cam_x) || (y != old_cam_y))
     {
         invalidate_all_camera_rects(view_index);
-        posxwas = x;
-        posywas = y;
+        old_cam_x = x;
+        old_cam_y = y;
     }
 }
 
@@ -265,15 +265,15 @@ void invalidate_rect_on_surf(int x1, int y1, int x2, int y2, DirtyRects &rects)
 
     int a;
 
-    const Size &surfsz = rects.SurfaceSize;
+    const Size &surf_size = rects.SurfaceSize;
 
-    if (x1 >= surfsz.Width || y1 >= surfsz.Height || x2 < 0 || y2 < 0)
+    if (x1 >= surf_size.Width || y1 >= surf_size.Height || x2 < 0 || y2 < 0)
         return;
 
-    if (x2 >= surfsz.Width)
-        x2 = surfsz.Width - 1;
-    if (y2 >= surfsz.Height)
-        y2 = surfsz.Height - 1;
+    if (x2 >= surf_size.Width)
+        x2 = surf_size.Width - 1;
+    if (y2 >= surf_size.Height)
+        y2 = surf_size.Height - 1;
     if (x1 < 0)
         x1 = 0;
     if (y1 < 0)
@@ -281,73 +281,73 @@ void invalidate_rect_on_surf(int x1, int y1, int x2, int y2, DirtyRects &rects)
     rects.NumDirtyRegions++;
 
     // ** Span code
-    std::vector<IRRow> &dirtyRow = rects.DirtyRows;
-    int s, foundOne;
+    std::vector<IRRow> &dirty_rows = rects.DirtyRows;
+    int s, found_one;
     // add this rect to the list for this row
     for (a = y1; a <= y2; a++)
     {
-        foundOne = 0;
-        for (s = 0; s < dirtyRow[a].numSpans; s++)
+        found_one = 0;
+        for (s = 0; s < dirty_rows[a].numSpans; s++)
         {
-            if (dirtyRow[a].span[s].mergeSpan(x1, x2))
+            if (dirty_rows[a].span[s].mergeSpan(x1, x2))
             {
-                foundOne = 1;
+                found_one = 1;
                 break;
             }
         }
-        if (foundOne)
+        if (found_one)
         {
             // we were merged into a span, so we're ok
             int t;
             // check whether now two of the spans overlap each other
             // in which case merge them
-            for (s = 0; s < dirtyRow[a].numSpans; s++)
+            for (s = 0; s < dirty_rows[a].numSpans; s++)
             {
-                for (t = s + 1; t < dirtyRow[a].numSpans; t++)
+                for (t = s + 1; t < dirty_rows[a].numSpans; t++)
                 {
-                    if (dirtyRow[a].span[s].mergeSpan(dirtyRow[a].span[t].x1, dirtyRow[a].span[t].x2))
+                    if (dirty_rows[a].span[s].mergeSpan(dirty_rows[a].span[t].x1, dirty_rows[a].span[t].x2))
                     {
-                        dirtyRow[a].numSpans--;
-                        for (int u = t; u < dirtyRow[a].numSpans; u++)
-                            dirtyRow[a].span[u] = dirtyRow[a].span[u + 1];
+                        dirty_rows[a].numSpans--;
+                        for (int u = t; u < dirty_rows[a].numSpans; u++)
+                            dirty_rows[a].span[u] = dirty_rows[a].span[u + 1];
                         break;
                     }
                 }
             }
         }
-        else if (dirtyRow[a].numSpans < MAX_SPANS_PER_ROW)
+        else if (dirty_rows[a].numSpans < MAX_SPANS_PER_ROW)
         {
-            dirtyRow[a].span[dirtyRow[a].numSpans].x1 = x1;
-            dirtyRow[a].span[dirtyRow[a].numSpans].x2 = x2;
-            dirtyRow[a].numSpans++;
+            dirty_rows[a].span[dirty_rows[a].numSpans].x1 = x1;
+            dirty_rows[a].span[dirty_rows[a].numSpans].x2 = x2;
+            dirty_rows[a].numSpans++;
         }
         else
         {
             // didn't fit in an existing span, and there are none spare
-            int nearestDist = 99999, nearestWas = -1, extendLeft = 0;
+            int nearest_dist = 99999, nearest_index = -1, extend_left = 0;
             // find the nearest span, and enlarge that to include this rect
-            for (s = 0; s < dirtyRow[a].numSpans; s++)
+            for (s = 0; s < dirty_rows[a].numSpans; s++)
             {
-                int tleft = dirtyRow[a].span[s].x1 - x2;
-                if ((tleft > 0) && (tleft < nearestDist))
+                int tleft = dirty_rows[a].span[s].x1 - x2;
+                if ((tleft > 0) && (tleft < nearest_dist))
                 {
-                    nearestDist = tleft;
-                    nearestWas = s;
-                    extendLeft = 1;
+                    nearest_dist = tleft;
+                    nearest_index = s;
+                    extend_left = 1;
                 }
-                int tright = x1 - dirtyRow[a].span[s].x2;
-                if ((tright > 0) && (tright < nearestDist))
+                int tright = x1 - dirty_rows[a].span[s].x2;
+                if ((tright > 0) && (tright < nearest_dist))
                 {
-                    nearestDist = tright;
-                    nearestWas = s;
-                    extendLeft = 0;
+                    nearest_dist = tright;
+                    nearest_index = s;
+                    extend_left = 0;
                 }
             }
-            assert(nearestWas >= 0);
-            if (extendLeft)
-                dirtyRow[a].span[nearestWas].x1 = x1;
+            assert(nearest_index >= 0);
+            if (extend_left)
+                dirty_rows[a].span[nearest_index].x1 = x1;
             else
-                dirtyRow[a].span[nearestWas].x2 = x2;
+                dirty_rows[a].span[nearest_index].x2 = x2;
         }
     }
     // ** End span code
@@ -429,7 +429,7 @@ void update_invalid_region(Bitmap *ds, Bitmap *src, const DirtyRects &rects, boo
     }
     else
     {
-        const std::vector<IRRow> &dirtyRow = rects.DirtyRows;
+        const std::vector<IRRow> &dirty_rows = rects.DirtyRows;
         const int surf_height = rects.SurfaceSize.Height;
         // TODO: is this IsMemoryBitmap check is still relevant?
         // If bitmaps properties match and no transform required other than linear offset
@@ -441,7 +441,7 @@ void update_invalid_region(Bitmap *ds, Bitmap *src, const DirtyRects &rects, boo
             {
                 const uint8_t *src_scanline = src->GetScanLine(i + src_y);
                 uint8_t *dst_scanline = ds->GetScanLineForWriting(i + dst_y);
-                const IRRow &dirty_row = dirtyRow[i];
+                const IRRow &dirty_row = dirty_rows[i];
                 for (int k = 0; k < dirty_row.numSpans; k++)
                 {
                     int tx1 = dirty_row.span[k].x1;
@@ -455,20 +455,20 @@ void update_invalid_region(Bitmap *ds, Bitmap *src, const DirtyRects &rects, boo
         else
         {
             // do fast copy without transform
-            for (int i = 0, rowsInOne = 1; i < surf_height; i += rowsInOne, rowsInOne = 1)
+            for (int i = 0, rows_in_one = 1; i < surf_height; i += rows_in_one, rows_in_one = 1)
             {
                 // if there are rows with identical masks, do them all in one go
                 // TODO: what is this for? may this be done at the invalidate_rect merge step?
-                while ((i + rowsInOne < surf_height) &&
-                       (memcmp(&dirtyRow[i], &dirtyRow[i + rowsInOne], sizeof(IRRow)) == 0))
-                    rowsInOne++;
+                while ((i + rows_in_one < surf_height) &&
+                       (memcmp(&dirty_rows[i], &dirty_rows[i + rows_in_one], sizeof(IRRow)) == 0))
+                    rows_in_one++;
 
-                const IRRow &dirty_row = dirtyRow[i];
+                const IRRow &dirty_row = dirty_rows[i];
                 for (int k = 0; k < dirty_row.numSpans; k++)
                 {
                     int tx1 = dirty_row.span[k].x1;
                     int tx2 = dirty_row.span[k].x2;
-                    ds->Blit(src, tx1 + src_x, i + src_y, tx1 + dst_x, i + dst_y, (tx2 - tx1) + 1, rowsInOne);
+                    ds->Blit(src, tx1 + src_x, i + src_y, tx1 + dst_x, i + dst_y, (tx2 - tx1) + 1, rows_in_one);
                 }
             }
         }
@@ -485,22 +485,22 @@ void update_invalid_region(Bitmap *ds, color_t fill_color, const DirtyRects &rec
     }
     else
     {
-        const std::vector<IRRow> &dirtyRow = rects.DirtyRows;
+        const std::vector<IRRow> &dirty_rows = rects.DirtyRows;
         const int surf_height = rects.SurfaceSize.Height;
         {
             const PlaneScaling &tf = rects.Room2Screen;
-            for (int i = 0, rowsInOne = 1; i < surf_height; i += rowsInOne, rowsInOne = 1)
+            for (int i = 0, rows_in_one = 1; i < surf_height; i += rows_in_one, rows_in_one = 1)
             {
                 // if there are rows with identical masks, do them all in one go
                 // TODO: what is this for? may this be done at the invalidate_rect merge step?
-                while ((i + rowsInOne < surf_height) &&
-                       (memcmp(&dirtyRow[i], &dirtyRow[i + rowsInOne], sizeof(IRRow)) == 0))
-                    rowsInOne++;
+                while ((i + rows_in_one < surf_height) &&
+                       (memcmp(&dirty_rows[i], &dirty_rows[i + rows_in_one], sizeof(IRRow)) == 0))
+                    rows_in_one++;
 
-                const IRRow &dirty_row = dirtyRow[i];
+                const IRRow &dirty_row = dirty_rows[i];
                 for (int k = 0; k < dirty_row.numSpans; k++)
                 {
-                    Rect src_r(dirty_row.span[k].x1, i, dirty_row.span[k].x2, i + rowsInOne - 1);
+                    Rect src_r(dirty_row.span[k].x1, i, dirty_row.span[k].x2, i + rows_in_one - 1);
                     Rect dst_r = tf.ScaleRange(src_r);
                     ds->FillRect(dst_r, fill_color);
                 }

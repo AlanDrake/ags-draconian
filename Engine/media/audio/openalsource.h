@@ -39,7 +39,7 @@ public:
     // Initializes Al source for the given format; if there's no direct format equivalent
     // found, setups a resampler.
     OpenAlSource(SDL_AudioFormat format, int channels, int freq);
-    OpenAlSource(OpenAlSource &&src);
+    OpenAlSource(OpenAlSource &&other);
     ~OpenAlSource();
 
     // Deletes the AL buffers that sources have used and returned; they are kept for reuse until then.
@@ -100,7 +100,12 @@ private:
         float Duration = 0.f;
         float Speed = 0.f; // associated playback speed
         BufferRecord() = default;
-        BufferRecord(float ts, float dur, float sp) : Timestamp(ts), Duration(dur), Speed(sp) {}
+        BufferRecord(float timestamp, float duration, float speed)
+            : Timestamp(timestamp),
+              Duration(duration),
+              Speed(speed)
+        {
+        }
     };
     // Playback parameters related to the queued buffers
     std::deque<BufferRecord> _bufferRecords;

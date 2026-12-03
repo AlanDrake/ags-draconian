@@ -33,25 +33,25 @@ bool SDLResampler::Setup(SDL_AudioFormat src_fmt, int src_chans, int src_rate, S
                              static_cast<uint8_t>(dst_chans), dst_rate) >= 0;
 }
 
-const void *SDLResampler::Convert(const void *data, size_t sz, size_t &out_sz)
+const void *SDLResampler::Convert(const void *data, size_t size, size_t &out_size)
 {
     if (_cvt.needed == 0)
     { // no conversion necessary, return the input pointer
-        out_sz = sz;
+        out_size = size;
         return data;
     }
     // Reallocate if necessary and perform the conversion
-    if (_buf.size() < sz * _cvt.len_mult)
+    if (_buf.size() < size * _cvt.len_mult)
     {
-        size_t len = sz * _cvt.len_mult;
+        size_t len = size * _cvt.len_mult;
         _buf.resize(len);
     }
     _cvt.buf = _buf.data();
-    _cvt.len = _cvt.len_cvt = sz;
-    SDL_memcpy(_cvt.buf, data, sz);
+    _cvt.len = _cvt.len_cvt = size;
+    SDL_memcpy(_cvt.buf, data, size);
     if (SDL_ConvertAudio(&_cvt) < 0)
         return nullptr;
-    out_sz = _cvt.len_cvt;
+    out_size = _cvt.len_cvt;
     return _buf.data();
 }
 
@@ -74,13 +74,13 @@ SDLDecoder::SDLDecoder(std::unique_ptr<Stream> in, const AGS::Common::String &ex
 {
 }
 
-SDLDecoder::SDLDecoder(SDLDecoder &&dec)
+SDLDecoder::SDLDecoder(SDLDecoder &&other)
 {
-    _sampleData = (std::move(dec._sampleData));
-    _rwops = std::move(dec._rwops);
-    dec._rwops = nullptr;
-    _sampleExt = std::move(dec._sampleExt);
-    _repeat = dec._repeat;
+    _sampleData = (std::move(other._sampleData));
+    _rwops = std::move(other._rwops);
+    other._rwops = nullptr;
+    _sampleExt = std::move(other._sampleExt);
+    _repeat = other._repeat;
 }
 
 bool SDLDecoder::Open(float pos_ms)
@@ -139,16 +139,16 @@ SoundBufferPtr SDLDecoder::GetData()
     if (!_sample || _EOS)
         return SoundBufferPtr();
     float old_pos = _posMs;
-    size_t sz = 0;
+    size_t size = 0;
     do
     {
-        sz = Sound_Decode(_sample.get());
-        _posBytes += sz;
+        size = Sound_Decode(_sample.get());
+        _posBytes += size;
         _posMs = SoundHelper::MillisecondsFromBytes(_posBytes, _sample->desired.format, _sample->desired.channels,
                                                     _sample->desired.rate);
         // If we reached end of stream, or read less than the buffer size
         // (in which case it may also be decode error), then finish playing
-        if ((_sample->flags & SOUND_SAMPLEFLAG_EOF) || (sz < _sample->buffer_size))
+        if ((_sample->flags & SOUND_SAMPLEFLAG_EOF) || (size < _sample->buffer_size))
         {
             _EOS = true;
             if ((_sample->flags & SOUND_SAMPLEFLAG_ERROR) != 0)
@@ -161,9 +161,9 @@ SoundBufferPtr SDLDecoder::GetData()
                 _posMs = 0.f;
             }
         }
-    } while (!_EOS && (sz == 0));
-    return SoundBufferPtr(_sample->buffer, sz, old_pos,
-                          SoundHelper::MillisecondsFromBytes(sz, _sample->desired.format, _sample->desired.channels,
+    } while (!_EOS && (size == 0));
+    return SoundBufferPtr(_sample->buffer, size, old_pos,
+                          SoundHelper::MillisecondsFromBytes(size, _sample->desired.format, _sample->desired.channels,
                                                              _sample->desired.rate));
 }
 

@@ -220,9 +220,9 @@ void ScreenOverlay::SetBlendMode(Common::BlendMode blend_mode)
     BlendMode = blend_mode;
 }
 
-void ScreenOverlay::SetZOrder(int zorder)
+void ScreenOverlay::SetZOrder(int z_order)
 {
-    ZOrder = zorder;
+    ZOrder = z_order;
 }
 
 void ScreenOverlay::ResetImage(bool reset_size)
@@ -266,37 +266,37 @@ void ScreenOverlay::SetImage(std::unique_ptr<Common::Bitmap> pic)
     MarkChanged();
 }
 
-void ScreenOverlay::SetImage(std::unique_ptr<Common::Bitmap> pic, int offx, int offy)
+void ScreenOverlay::SetImage(std::unique_ptr<Common::Bitmap> pic, int offset_x, int offset_y)
 {
     SetImage(std::move(pic));
     if (Sprite > 0)
     {
-        SpriteOffset = Point(offx, offy);
+        SpriteOffset = Point(offset_x, offset_y);
     }
 }
 
-void ScreenOverlay::SetSpriteNum(int sprnum)
+void ScreenOverlay::SetSpriteNum(int sprite_id)
 {
     Game &game = Game::Current();
     ResetImage(IsAutoSize());
 
-    assert(sprnum >= 0 && static_cast<uint32_t>(sprnum) < game.SpriteInfos.size());
-    if (sprnum < 0 || static_cast<uint32_t>(sprnum) >= game.SpriteInfos.size())
+    assert(sprite_id >= 0 && static_cast<uint32_t>(sprite_id) < game.SpriteInfos.size());
+    if (sprite_id < 0 || static_cast<uint32_t>(sprite_id) >= game.SpriteInfos.size())
         return;
 
     Flags |= kOver_SpriteShared;
-    Sprite = sprnum;
+    Sprite = sprite_id;
     if (IsAutoSize())
         ResizeToImage();
     MarkChanged();
 }
 
-void ScreenOverlay::SetSpriteNum(int sprnum, int offx, int offy)
+void ScreenOverlay::SetSpriteNum(int sprite_id, int offset_x, int offset_y)
 {
-    SetSpriteNum(sprnum);
+    SetSpriteNum(sprite_id);
     if (Sprite > 0)
     {
-        SpriteOffset = Point(offx, offy);
+        SpriteOffset = Point(offset_x, offset_y);
     }
 }
 
@@ -367,14 +367,14 @@ void ScreenOverlay::SetAsSpeech(int char_id, int timeout)
 
 ScriptOverlay *ScreenOverlay::CreateScriptObject()
 {
-    ScriptOverlay *scover = new ScriptOverlay(ID);
-    ScriptHandle = ccRegisterManagedObject(scover, scover);
-    return scover;
+    ScriptOverlay *script_overlay = new ScriptOverlay(ID);
+    ScriptHandle = ccRegisterManagedObject(script_overlay, script_overlay);
+    return script_overlay;
 }
 
-void ScreenOverlay::AssignScriptObject(ScriptOverlay *scover)
+void ScreenOverlay::AssignScriptObject(ScriptOverlay *script_overlay)
 {
-    ScriptHandle = ccRegisterManagedObject(scover, scover);
+    ScriptHandle = ccRegisterManagedObject(script_overlay, script_overlay);
 }
 
 void ScreenOverlay::DetachScriptObject()
@@ -387,12 +387,12 @@ void ScreenOverlay::DisposeScriptObject()
     if (ScriptHandle <= 0)
         return; // invalid handle
 
-    ScriptOverlay *scover = static_cast<ScriptOverlay *>(ccGetObjectAddressFromHandle(ScriptHandle));
-    if (scover)
+    ScriptOverlay *script_overlay = static_cast<ScriptOverlay *>(ccGetObjectAddressFromHandle(ScriptHandle));
+    if (script_overlay)
     {
         // Invalidate script object: this is required in case the object will
         // remain in script mem after disconnecting overlay from it
-        scover->Invalidate();
+        script_overlay->Invalidate();
         ccAttemptDisposeObject(ScriptHandle);
         ScriptHandle = 0;
     }

@@ -93,22 +93,22 @@ int SoundClip::posms_to_pos(int pos_ms)
     }
 }
 
-int SoundClip::pos_to_posms(int pos_)
+int SoundClip::pos_to_posms(int position)
 {
     switch (soundType)
     {
     case eAudioFileWAV: // Pos is in samples
-        return static_cast<int>((static_cast<int64_t>(pos_) * 1000) / freq);
+        return static_cast<int>((static_cast<int64_t>(position) * 1000) / freq);
     case eAudioFileMIDI:                                  /* TODO: reimplement */
     case eAudioFileMOD: /* TODO: reimplement */ return 0; /* better say that it does not work than return wrong value */
-    default: return pos_;
+    default: return position;
     }
 }
 
-void SoundClip::seek(int pos_)
+void SoundClip::seek(int position)
 {
     // TODO: we probably would need a separate implementation eventually
-    seek_ms(pos_to_posms(pos_));
+    seek_ms(pos_to_posms(position));
 }
 
 void SoundClip::seek_ms(int pos_ms)
@@ -123,8 +123,8 @@ void SoundClip::seek_ms(int pos_ms)
     // need to reimplement seeking to a position which units
     // are defined according to the sound type
     player->Seek((float)pos_ms);
-    float posms_f = player->GetPositionMs();
-    posMs = static_cast<int>(posms_f);
+    float pos_ms_f = player->GetPositionMs();
+    posMs = static_cast<int>(pos_ms_f);
     pos = posms_to_pos(posMs);
 }
 
@@ -170,8 +170,8 @@ bool SoundClip::update()
     }
 
     PlaybackState core_state = player->GetPlayStateNormal();
-    float posms_f = player->GetPositionMs();
-    posMs = static_cast<int>(posms_f);
+    float pos_ms_f = player->GetPositionMs();
+    posMs = static_cast<int>(pos_ms_f);
     pos = posms_to_pos(posMs);
     if (state == core_state || IsPlaybackDone(core_state))
     {

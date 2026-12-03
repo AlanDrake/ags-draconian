@@ -254,12 +254,12 @@ int GetSelectedTab(HWND hwnd)
 //
 //=============================================================================
 
-int CALLBACK BrowseCallbackProc(HWND hwnd, UINT uMsg, LPARAM /*lParam*/, LPARAM lpData)
+int CALLBACK BrowseCallbackProc(HWND hwnd, UINT msg, LPARAM /*lparam*/, LPARAM data)
 {
-    if (uMsg == BFFM_INITIALIZED)
+    if (msg == BFFM_INITIALIZED)
     {
         // Set initial selection
-        SendMessage(hwnd, BFFM_SETSELECTION, TRUE, (LPARAM)lpData);
+        SendMessage(hwnd, BFFM_SETSELECTION, TRUE, (LPARAM)data);
     }
     return 0;
 }

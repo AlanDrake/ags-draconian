@@ -215,14 +215,14 @@ public:
     void SetPivot(const Pointf &pivot);
     void SetPivotOffset(const Point &pivot_offset);
     // Assigns a shader to overlay
-    void SetZOrder(int zorder);
+    void SetZOrder(int z_order);
     // Assigns an exclusive image to this overlay; the image will be stored as a dynamic sprite
     // in a sprite cache, but owned by this overlay and therefore disposed at its disposal
     void SetImage(std::unique_ptr<AGS::Common::Bitmap> pic);
-    void SetImage(std::unique_ptr<AGS::Common::Bitmap> pic, int offx, int offy);
+    void SetImage(std::unique_ptr<AGS::Common::Bitmap> pic, int offset_x, int offset_y);
     // Assigns a shared sprite to this overlay
-    void SetSpriteNum(int sprnum);
-    void SetSpriteNum(int sprnum, int offx, int offy);
+    void SetSpriteNum(int sprite_id);
+    void SetSpriteNum(int sprite_id, int offset_x, int offset_y);
     // Sets this overlay's description
     void SetText(const AGS::Common::String &text);
     // Assigns flip setting
@@ -247,7 +247,7 @@ public:
     ScriptOverlay *CreateScriptObject();
     // Registers the provided script object, and attaches to this overlay
     // TODO: revise this, not a particularly secure design.
-    void AssignScriptObject(ScriptOverlay *scover);
+    void AssignScriptObject(ScriptOverlay *script_overlay);
     // Resets script object handle (script object will remain in script memory)
     void DetachScriptObject();
     // Sets a callback to run whenever overlay's Dispose method is called

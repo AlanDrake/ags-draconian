@@ -27,7 +27,7 @@ private:
     void SendAcknowledgement();
 
 public:
-    NamedPipesAGSDebugger(const char *instanceToken);
+    NamedPipesAGSDebugger(const char *instance_token);
     bool Initialize() override;
     void Shutdown() override;
     bool SendMessageToEditor(const char *message) override;

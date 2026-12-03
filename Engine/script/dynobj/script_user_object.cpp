@@ -142,13 +142,13 @@ Point ScriptStructHelpers::ResolvePoint(void *managed_point)
     return Point(obj->ReadInt32(managed_point, 0), obj->ReadInt32(managed_point, sizeof(int32_t)));
 }
 
-bool ScriptStructHelpers::ResolveArrayOfPoints(const void *arrobj, std::vector<Point> &points)
+bool ScriptStructHelpers::ResolveArrayOfPoints(const void *array_object, std::vector<Point> &points)
 {
-    std::vector<void *> mpoints{};
-    if (!DynamicArrayHelpers::ResolvePointerArray(arrobj, mpoints) || mpoints.empty())
+    std::vector<void *> managed_points{};
+    if (!DynamicArrayHelpers::ResolvePointerArray(array_object, managed_points) || managed_points.empty())
         return false; // failed to resolve or null-size array (?)
-    for (const auto &mpt : mpoints)
-        points.push_back(ScriptStructHelpers::ResolvePoint(mpt));
+    for (const auto &managed_point : managed_points)
+        points.push_back(ScriptStructHelpers::ResolvePoint(managed_point));
     return true;
 }
 

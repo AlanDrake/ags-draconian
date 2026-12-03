@@ -195,10 +195,10 @@ struct AGSEvent
     AGSEvent(const AGSEvent_NewRoom &evt) : Type(kAGSEvent_NewRoom), Data(evt) {}
 };
 
-void run_claimable_event(const AGS::Common::String &tsname, bool includeRoom, int numParams,
-                         const RuntimeScriptValue *params, bool *eventWasClaimed);
+void run_claimable_event(const AGS::Common::String &tsname, bool include_room, int num_params,
+                         const RuntimeScriptValue *params, bool *was_claimed);
 // runs the global script on_event function, passing a number of integer parameters
-void run_on_event(AGSScriptEventType evtype, int data1 = 0, int data2 = 0, int data3 = 0, int data4 = 0);
+void run_on_event(AGSScriptEventType event_type, int data1 = 0, int data2 = 0, int data3 = 0, int data4 = 0);
 void run_room_event(int id);
 // event list functions
 // schedules event to be run on the next events processing
@@ -210,7 +210,7 @@ void setevent(const AGSEvent &evt);
 // it was fired from insides of other event processing.
 // The proper solution would be to do the event processing overhaul in AGS.
 void force_event(const AGSEvent &evt);
-void process_event(const AGSEvent *evp);
+void process_event(const AGSEvent *evt);
 void processallevents();
 // end event list functions
 void ClaimEvent();

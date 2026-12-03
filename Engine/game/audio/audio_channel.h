@@ -24,18 +24,18 @@ class AudioClip;
 int AudioChannel_GetID(ScriptAudioChannel *channel);
 int AudioChannel_GetIsPlaying(ScriptAudioChannel *channel);
 int AudioChannel_GetPanning(ScriptAudioChannel *channel);
-void AudioChannel_SetPanning(ScriptAudioChannel *channel, int newPanning);
+void AudioChannel_SetPanning(ScriptAudioChannel *channel, int new_panning);
 AudioClip *AudioChannel_GetPlayingClip(ScriptAudioChannel *channel);
 int AudioChannel_GetPlayingType(ScriptAudioChannel *channel);
 int AudioChannel_GetPosition(ScriptAudioChannel *channel);
 int AudioChannel_GetPositionMs(ScriptAudioChannel *channel);
 int AudioChannel_GetLengthMs(ScriptAudioChannel *channel);
 int AudioChannel_GetVolume(ScriptAudioChannel *channel);
-int AudioChannel_SetVolume(ScriptAudioChannel *channel, int newVolume);
+int AudioChannel_SetVolume(ScriptAudioChannel *channel, int new_volume);
 void AudioChannel_Stop(ScriptAudioChannel *channel);
-void AudioChannel_Seek(ScriptAudioChannel *channel, int newPosition);
-void AudioChannel_SeekMs(ScriptAudioChannel *channel, int newPosition);
-void AudioChannel_SetRoomLocation(ScriptAudioChannel *channel, int xPos, int yPos, int maxDist);
+void AudioChannel_Seek(ScriptAudioChannel *channel, int new_position);
+void AudioChannel_SeekMs(ScriptAudioChannel *channel, int new_position);
+void AudioChannel_SetRoomLocation(ScriptAudioChannel *channel, int x, int y, int max_distance);
 
 // Script API: AudioChannel::get_IsPaused
 bool AudioChannel_GetIsPaused(ScriptAudioChannel *channel);

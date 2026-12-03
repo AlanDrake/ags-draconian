@@ -36,13 +36,13 @@ size_t CCHotspot::CalcSerializeSize(const void * /*address*/)
 
 void CCHotspot::Serialize(const void *address, Stream *out)
 {
-    const ScriptHotspot *shh = static_cast<const ScriptHotspot *>(address);
-    out->WriteInt32(shh->id);
+    const ScriptHotspot *hotspot = static_cast<const ScriptHotspot *>(address);
+    out->WriteInt32(hotspot->id);
 }
 
 void CCHotspot::Unserialize(int index, Stream *in, size_t /*data_sz*/)
 {
     Game &game = Game::Current();
-    int num = in->ReadInt32();
-    RegisterRestoredStaticObject(index, game.ScHotspots, game.Handles.Hotspots, num, this);
+    int hotspot_id = in->ReadInt32();
+    RegisterRestoredStaticObject(index, game.ScHotspots, game.Handles.Hotspots, hotspot_id, this);
 }

@@ -19,10 +19,10 @@
 
 #include "game/words_dictionary.h"
 
-int Parser_FindWordID(const char *wordToFind);
+int Parser_FindWordID(const char *word_to_find);
 const char *Parser_SaidUnknownWord();
 void ParseText(const char *text);
-int Parser_Said(const char *checkwords);
+int Parser_Said(const char *check_words);
 
 //=============================================================================
 
@@ -40,7 +40,7 @@ public:
     typedef std::vector<std::pair<uint16_t, PatternItemFlags>> ParsedPattern;
 
     virtual ~ITextParser() = default;
-    virtual uint16_t FindWordInDictionary(const AGS::Common::String &lookfor) const = 0;
+    virtual uint16_t FindWordInDictionary(const AGS::Common::String &look_for) const = 0;
     // Parses a simple sentence, e.g. a user input, and converts it to the word ID list
     virtual bool ParseSentence(const AGS::Common::String &src_text, ParsedSentence &words, size_t max_words,
                                AGS::Common::String *bad_parsed_word) = 0;

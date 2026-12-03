@@ -570,14 +570,14 @@ void VideoMemoryDriverT<TDriver, TBitmap, TBatch>::InitSpriteBatch(size_t index,
 
     // Inverse transformation, because it should affect the textures drawn within this batch,
     // and these should be transitioned opposite to the scene's transition.
-    const glm::mat4 msrt =
+    const glm::mat4 inv_transform =
         glmex::make_inv_transform2d((float)desc.Transform.X, (float)-desc.Transform.Y, desc.Transform.ScaleX,
                                     desc.Transform.ScaleY, DegreesToRadians(desc.Transform.Rotate), pivot_x, -pivot_y);
     // Translate scaled node into Top-Left screen coordinates
-    const float scaled_offx = rt_size.Width * ((1.f - desc.Transform.ScaleX) * 0.5f);
-    const float scaled_offy = rt_size.Height * ((1.f - desc.Transform.ScaleY) * 0.5f);
-    glm::mat4 model = glmex::translate(-scaled_offx, -(-scaled_offy));
-    model = model * msrt;
+    const float scaled_off_x = rt_size.Width * ((1.f - desc.Transform.ScaleX) * 0.5f);
+    const float scaled_off_y = rt_size.Height * ((1.f - desc.Transform.ScaleY) * 0.5f);
+    glm::mat4 model = glmex::translate(-scaled_off_x, -(-scaled_off_y));
+    model = model * inv_transform;
 
     // Apply node flip: this is implemented as a negative scaling.
     // TODO: find out if possible to merge with normal scale
@@ -592,8 +592,8 @@ void VideoMemoryDriverT<TDriver, TBitmap, TBatch>::InitSpriteBatch(size_t index,
         break;
     default: break;
     }
-    glm::mat4 mflip = glmex::scale(flip_sx, flip_sy);
-    model = mflip * model;
+    glm::mat4 flip_matrix = glmex::scale(flip_sx, flip_sy);
+    model = flip_matrix * model;
 
     // Also create separate viewport transformation matrix:
     // it will use a slightly different set of transforms,
@@ -603,7 +603,7 @@ void VideoMemoryDriverT<TDriver, TBitmap, TBatch>::InitSpriteBatch(size_t index,
                                 desc.Transform.ScaleY, DegreesToRadians(desc.Transform.Rotate), pivot_x, -pivot_y);
     glm::mat4 vp_flip_off =
         glmex::translate(rt_size.Width * ((1.f - flip_sx) * 0.5f), rt_size.Height * ((1.f - flip_sy) * 0.5f));
-    mat_viewport = mflip * mat_viewport;
+    mat_viewport = flip_matrix * mat_viewport;
     mat_viewport = vp_flip_off * mat_viewport;
 
     // Apply parent batch's settings, if preset;

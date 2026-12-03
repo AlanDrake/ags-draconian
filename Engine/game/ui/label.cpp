@@ -25,62 +25,62 @@ using namespace AGS::Common;
 
 // ** LABEL FUNCTIONS
 
-const char *Label_GetText_New(GUILabel *labl)
+const char *Label_GetText_New(GUILabel *label)
 {
-    return CreateNewScriptString(labl->GetText());
+    return CreateNewScriptString(label->GetText());
 }
 
-void Label_GetText(GUILabel *labl, char *buffer)
+void Label_GetText(GUILabel *label, char *buffer)
 {
-    snprintf(buffer, MAX_MAXSTRLEN, "%s", labl->GetText().GetCStr());
+    snprintf(buffer, MAX_MAXSTRLEN, "%s", label->GetText().GetCStr());
 }
 
-void Label_SetText(GUILabel *labl, const char *newtx)
+void Label_SetText(GUILabel *label, const char *new_text)
 {
-    if (labl->GetText() != newtx)
+    if (label->GetText() != new_text)
     {
-        labl->SetText(newtx);
+        label->SetText(new_text);
     }
 }
 
-int Label_GetTextAlignment(GUILabel *labl)
+int Label_GetTextAlignment(GUILabel *label)
 {
-    return labl->GetTextAlignment();
+    return label->GetTextAlignment();
 }
 
-void Label_SetTextAlignment(GUILabel *labl, int align)
+void Label_SetTextAlignment(GUILabel *label, int align)
 {
     FrameAlignment use_align = (FrameAlignment)align;
-    labl->SetTextAlignment(use_align);
+    label->SetTextAlignment(use_align);
 }
 
-int Label_GetTextColor(GUILabel *labl)
+int Label_GetTextColor(GUILabel *label)
 {
-    return labl->GetTextColor();
+    return label->GetTextColor();
 }
 
-void Label_SetTextColor(GUILabel *labl, int color)
+void Label_SetTextColor(GUILabel *label, int color)
 {
-    labl->SetTextColor(color);
+    label->SetTextColor(color);
 }
 
-int Label_GetTextOutlineColor(GUILabel *labl)
+int Label_GetTextOutlineColor(GUILabel *label)
 {
-    return labl->GetTextOutlineColor();
+    return label->GetTextOutlineColor();
 }
 
-void Label_SetTextOutlineColor(GUILabel *labl, int color)
+void Label_SetTextOutlineColor(GUILabel *label, int color)
 {
-    labl->SetTextOutlineColor(color);
+    label->SetTextOutlineColor(color);
 }
 
-int Label_GetFont(GUILabel *labl)
+int Label_GetFont(GUILabel *label)
 {
-    return labl->GetFont();
+    return label->GetFont();
 }
 
-void Label_SetFont(GUILabel *guil, int fontnum)
+void Label_SetFont(GUILabel *label, int font_id)
 {
-    fontnum = ValidateFontNumber("Label.Font", fontnum);
-    guil->SetFont(fontnum);
+    font_id = ValidateFontNumber("Label.Font", font_id);
+    label->SetFont(font_id);
 }

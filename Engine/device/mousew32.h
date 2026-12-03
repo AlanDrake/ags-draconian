@@ -46,7 +46,7 @@ void SetTouch2MouseMode(TouchMouseEmulation mode, bool relative, float speed);
 // Set the mouse2touch emulation mode
 void SetMouse2Touch(bool enable);
 // Set base speed factor, which would serve as a mouse speed unit
-void SetSpeedUnit(float f);
+void SetSpeedUnit(float unit);
 // Get base speed factor
 float GetSpeedUnit();
 // Set speed factors

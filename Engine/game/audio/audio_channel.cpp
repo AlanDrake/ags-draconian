@@ -64,16 +64,16 @@ int AudioChannel_GetPanning(ScriptAudioChannel *channel)
     return 0;
 }
 
-void AudioChannel_SetPanning(ScriptAudioChannel *channel, int newPanning)
+void AudioChannel_SetPanning(ScriptAudioChannel *channel, int new_panning)
 {
-    if ((newPanning < -100) || (newPanning > 100))
-        quitprintf("!AudioChannel.Panning: panning value must be between -100 and 100 (passed=%d)", newPanning);
+    if ((new_panning < -100) || (new_panning > 100))
+        quitprintf("!AudioChannel.Panning: panning value must be between -100 and 100 (passed=%d)", new_panning);
 
     auto *playback = AudioChans::GetChannelIfPlaying(channel->id);
 
     if (playback)
     {
-        playback->set_panning(newPanning);
+        playback->set_panning(new_panning);
     }
 }
 
@@ -140,16 +140,16 @@ int AudioChannel_GetVolume(ScriptAudioChannel *channel)
     return 0;
 }
 
-int AudioChannel_SetVolume(ScriptAudioChannel *channel, int newVolume)
+int AudioChannel_SetVolume(ScriptAudioChannel *channel, int new_volume)
 {
-    if ((newVolume < 0) || (newVolume > 100))
-        quitprintf("!AudioChannel.Volume: new value out of range (supplied: %d, range: 0..100)", newVolume);
+    if ((new_volume < 0) || (new_volume > 100))
+        quitprintf("!AudioChannel.Volume: new value out of range (supplied: %d, range: 0..100)", new_volume);
 
     auto *playback = AudioChans::GetChannelIfPlaying(channel->id);
 
     if (playback)
     {
-        playback->set_volume100(newVolume);
+        playback->set_volume100(new_volume);
     }
     return 0;
 }
@@ -201,46 +201,46 @@ void AudioChannel_Resume(ScriptAudioChannel *channel)
     }
 }
 
-void AudioChannel_Seek(ScriptAudioChannel *channel, int newPosition)
+void AudioChannel_Seek(ScriptAudioChannel *channel, int new_position)
 {
-    if (newPosition < 0)
-        quitprintf("!AudioChannel.Seek: invalid seek position %d", newPosition);
+    if (new_position < 0)
+        quitprintf("!AudioChannel.Seek: invalid seek position %d", new_position);
 
     auto *playback = AudioChans::GetChannelIfPlaying(channel->id);
     if (playback)
     {
-        playback->seek(newPosition);
+        playback->seek(new_position);
     }
 }
 
-void AudioChannel_SeekMs(ScriptAudioChannel *channel, int newPosition)
+void AudioChannel_SeekMs(ScriptAudioChannel *channel, int new_position)
 {
-    if (newPosition < 0)
-        quitprintf("!AudioChannel.SeekMs: invalid seek position %d", newPosition);
+    if (new_position < 0)
+        quitprintf("!AudioChannel.SeekMs: invalid seek position %d", new_position);
 
     auto *playback = AudioChans::GetChannelIfPlaying(channel->id);
     if (playback)
     {
-        playback->seek_ms(newPosition);
+        playback->seek_ms(new_position);
     }
 }
 
-void AudioChannel_SetRoomLocation(ScriptAudioChannel *channel, int xPos, int yPos, int maxDist)
+void AudioChannel_SetRoomLocation(ScriptAudioChannel *channel, int x, int y, int max_distance)
 {
     Room &room = Room::Current();
     auto *playback = AudioChans::GetChannelIfPlaying(channel->id);
 
     if (playback)
     {
-        if ((maxDist < 1) || (room.Width <= maxDist))
+        if ((max_distance < 1) || (room.Width <= max_distance))
         {
-            maxDist = ((xPos > room.Width / 2) ? xPos : (room.Width - xPos)) - AMBIENCE_FULL_DIST;
+            max_distance = ((x > room.Width / 2) ? x : (room.Width - x)) - AMBIENCE_FULL_DIST;
         }
 
-        playback->xSource = (xPos > 0) ? xPos : -1;
-        playback->ySource = yPos;
-        playback->maximumPossibleDistanceAway = maxDist;
-        if (xPos > 0)
+        playback->xSource = (x > 0) ? x : -1;
+        playback->ySource = y;
+        playback->maximumPossibleDistanceAway = max_distance;
+        if (x > 0)
         {
             update_directional_sound_vol();
         }

@@ -58,7 +58,9 @@ struct AudioFrameRecord
     float DurationMs = 0.f;
 
     AudioFrameRecord() = default;
-    AudioFrameRecord(size_t sz, float ts, float dur_ms) : Size(sz), Timestamp(ts), DurationMs(dur_ms) {}
+    AudioFrameRecord(size_t size, float timestamp, float dur_ms) : Size(size), Timestamp(timestamp), DurationMs(dur_ms)
+    {
+    }
 };
 
 // A thin *non-owning* wrapper over a array containing constant sound data;
@@ -68,7 +70,9 @@ struct SoundBufferPtr
 {
 public:
     SoundBufferPtr() = default;
-    SoundBufferPtr(const void *data, size_t sz, float ts = -1.f, float dur_ms = 0.f) : _data(data), _rec(sz, ts, dur_ms)
+    SoundBufferPtr(const void *data, size_t size, float timestamp = -1.f, float dur_ms = 0.f)
+        : _data(data),
+          _rec(size, timestamp, dur_ms)
     {
     }
     SoundBufferPtr(const SoundBufferPtr &buf) = default;
@@ -91,18 +95,18 @@ protected:
 struct SoundBuffer final : SoundBufferPtr
 {
     SoundBuffer() = default;
-    SoundBuffer(size_t sz, float ts = -1.f, float dur_ms = 0.f)
+    SoundBuffer(size_t size, float timestamp = -1.f, float dur_ms = 0.f)
     {
-        _buf.resize(sz);
+        _buf.resize(size);
         _data = _buf.data();
-        _rec = AudioFrameRecord(sz, ts, dur_ms);
+        _rec = AudioFrameRecord(size, timestamp, dur_ms);
     }
-    SoundBuffer(const void *data, size_t sz, float ts = -1.f, float dur_ms = 0.f)
+    SoundBuffer(const void *data, size_t size, float timestamp = -1.f, float dur_ms = 0.f)
     {
-        _buf.resize(sz);
+        _buf.resize(size);
         _data = _buf.data();
-        memcpy(_buf.data(), data, sz);
-        _rec = AudioFrameRecord(sz, ts, dur_ms);
+        memcpy(_buf.data(), data, size);
+        _rec = AudioFrameRecord(size, timestamp, dur_ms);
     }
     SoundBuffer(const SoundBuffer &buf) : SoundBufferPtr() { *this = buf; }
     SoundBuffer(SoundBuffer &&buf) noexcept
@@ -121,18 +125,18 @@ struct SoundBuffer final : SoundBufferPtr
         return *this;
     }
 
-    void AssignData(const void *data, size_t sz, float ts = -1.f, float dur_ms = 0.f)
+    void AssignData(const void *data, size_t size, float timestamp = -1.f, float dur_ms = 0.f)
     {
-        if (_buf.size() != sz)
+        if (_buf.size() != size)
         {
-            _buf.resize(sz);
+            _buf.resize(size);
             _data = _buf.data();
         }
-        memcpy(_buf.data(), data, sz);
-        _rec = AudioFrameRecord(sz, ts, dur_ms);
+        memcpy(_buf.data(), data, size);
+        _rec = AudioFrameRecord(size, timestamp, dur_ms);
     }
 
-    void SetTimestamp(float ts) { _rec.Timestamp = ts; }
+    void SetTimestamp(float timestamp) { _rec.Timestamp = timestamp; }
 
 private:
     std::vector<uint8_t> _buf;
@@ -164,7 +168,7 @@ public:
     // memory containing resulting data, and fills out_sz with output length value;
     // note that if no conversion is required it does not perform any operation
     // whatsoever and returns the input pointer.
-    const void *Convert(const void *data, size_t sz, size_t &out_sz);
+    const void *Convert(const void *data, size_t size, size_t &out_size);
 
 private:
     SDL_AudioCVT _cvt{};
@@ -180,7 +184,7 @@ public:
     SDLDecoder(std::shared_ptr<std::vector<uint8_t>> &data, const String &ext_hint, bool repeat);
     // Initializes decoder with an input stream
     SDLDecoder(const std::unique_ptr<Stream> in, const String &ext_hint, bool repeat);
-    SDLDecoder(SDLDecoder &&dec);
+    SDLDecoder(SDLDecoder &&other);
     ~SDLDecoder() = default;
 
     // Tells if the decoder is in a valid state, ready to work

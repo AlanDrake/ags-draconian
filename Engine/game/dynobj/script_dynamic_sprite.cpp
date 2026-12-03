@@ -55,8 +55,8 @@ void ScriptDynamicSprite::Unserialize(int index, Stream *in, size_t /*data_sz*/)
     ccRegisterUnserializedObject(index, this, this);
 }
 
-ScriptDynamicSprite::ScriptDynamicSprite(int theSlot)
+ScriptDynamicSprite::ScriptDynamicSprite(int sprite_id)
 {
-    slot = theSlot;
+    slot = sprite_id;
     ccRegisterManagedObject(this, this);
 }

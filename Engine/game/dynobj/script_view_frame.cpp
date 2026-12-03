@@ -50,11 +50,11 @@ void ScriptViewFrame::Unserialize(int index, Stream *in, size_t /*data_sz*/)
     ccRegisterUnserializedObject(index, this, this);
 }
 
-ScriptViewFrame::ScriptViewFrame(int p_view, int p_loop, int p_frame)
+ScriptViewFrame::ScriptViewFrame(int view_id, int loop_id, int frame_id)
 {
-    view = p_view;
-    loop = p_loop;
-    frame = p_frame;
+    view = view_id;
+    loop = loop_id;
+    frame = frame_id;
 }
 
 ScriptViewFrame::ScriptViewFrame()

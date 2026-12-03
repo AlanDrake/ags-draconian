@@ -124,49 +124,49 @@ void refresh_gui_screen()
     render_graphics(dialogDDB, windowPosX, windowPosY);
 }
 
-void preparesavegamelist(int ctrllist, int min_slot, int max_slot);
+void preparesavegamelist(int list_id, int min_slot, int max_slot);
 
 int loadgamedialog(int min_slot, int max_slot)
 {
     const int wnd_width = 200;
     const int wnd_height = 120;
-    const int boxleft = myscrnwid / 2 - wnd_width / 2;
-    const int boxtop = myscrnhit / 2 - wnd_height / 2;
-    const int buttonhit = 10 + 5;
+    const int box_left = myscrnwid / 2 - wnd_width / 2;
+    const int box_top = myscrnhit / 2 - wnd_height / 2;
+    const int button_height = 10 + 5;
 
     CSCISetScreenRes(Game::Current().Def().GetGameRes());
 
-    int handl = CSCIDrawWindow(boxleft, boxtop, wnd_width, wnd_height);
-    int ctrlok = CSCICreateControl(CNT_PUSHBUTTON | CNF_DEFAULT, 135, 5, 60, 10, GUIDialog_Strings[MSG_RESTORE]);
-    int ctrlcancel =
-        CSCICreateControl(CNT_PUSHBUTTON | CNF_CANCEL, 135, 5 + buttonhit, 60, 10, GUIDialog_Strings[MSG_CANCEL]);
-    int ctrllist = CSCICreateControl(CNT_LISTBOX, 10, 30, 120, 80, nullptr);
-    int ctrltex1 = CSCICreateControl(CNT_LABEL, 10, 5, 120, 0, GUIDialog_Strings[MSG_SELECTLOAD]);
-    CSCISendControlMessage(ctrllist, CLB_CLEAR, 0, 0);
+    int window_handle = CSCIDrawWindow(box_left, box_top, wnd_width, wnd_height);
+    int ok_id = CSCICreateControl(CNT_PUSHBUTTON | CNF_DEFAULT, 135, 5, 60, 10, GUIDialog_Strings[MSG_RESTORE]);
+    int cancel_id =
+        CSCICreateControl(CNT_PUSHBUTTON | CNF_CANCEL, 135, 5 + button_height, 60, 10, GUIDialog_Strings[MSG_CANCEL]);
+    int list_id = CSCICreateControl(CNT_LISTBOX, 10, 30, 120, 80, nullptr);
+    int label_id = CSCICreateControl(CNT_LABEL, 10, 5, 120, 0, GUIDialog_Strings[MSG_SELECTLOAD]);
+    CSCISendControlMessage(list_id, CLB_CLEAR, 0, 0);
 
-    preparesavegamelist(ctrllist, min_slot, max_slot);
-    CSCIMessage mes;
+    preparesavegamelist(list_id, min_slot, max_slot);
+    CSCIMessage msg;
     lpTemp = nullptr;
-    int toret = -1;
+    int result = -1;
     while (1)
     {
-        CSCIWaitMessage(&mes);
-        if (mes.code == CM_COMMAND)
+        CSCIWaitMessage(&msg);
+        if (msg.code == CM_COMMAND)
         {
-            if (mes.id == ctrlok)
+            if (msg.id == ok_id)
             {
-                int cursel = CSCISendControlMessage(ctrllist, CLB_GETCURSEL, 0, 0);
-                if ((cursel >= numsaves) || (cursel < 0))
+                int selected = CSCISendControlMessage(list_id, CLB_GETCURSEL, 0, 0);
+                if ((selected >= numsaves) || (selected < 0))
                     lpTemp = nullptr;
                 else
                 {
-                    toret = filenumbers[cursel];
-                    String path = get_save_game_path(toret);
+                    result = filenumbers[selected];
+                    String path = get_save_game_path(result);
                     ags_strncpy_s(bufTemp, sizeof(bufTemp), path.GetCStr(), path.GetLength());
                     lpTemp = &bufTemp[0];
                 }
             }
-            else if (mes.id == ctrlcancel)
+            else if (msg.id == cancel_id)
             {
                 lpTemp = nullptr;
             }
@@ -175,167 +175,167 @@ int loadgamedialog(int min_slot, int max_slot)
         }
     }
 
-    CSCIDeleteControl(ctrltex1);
-    CSCIDeleteControl(ctrllist);
-    CSCIDeleteControl(ctrlok);
-    CSCIDeleteControl(ctrlcancel);
-    CSCIEraseWindow(handl);
-    return toret;
+    CSCIDeleteControl(label_id);
+    CSCIDeleteControl(list_id);
+    CSCIDeleteControl(ok_id);
+    CSCIDeleteControl(cancel_id);
+    CSCIEraseWindow(window_handle);
+    return result;
 }
 
 int savegamedialog(int min_slot, int max_slot)
 {
-    const char *okbuttontext = GUIDialog_Strings[MSG_SAVEBUTTON];
-    const char *labeltext = GUIDialog_Strings[MSG_SAVEDIALOG];
+    const char *ok_button_text = GUIDialog_Strings[MSG_SAVEBUTTON];
+    const char *label_text = GUIDialog_Strings[MSG_SAVEDIALOG];
     const int wnd_width = 200;
     const int wnd_height = 120;
-    const int boxleft = myscrnwid / 2 - wnd_width / 2;
-    const int boxtop = myscrnhit / 2 - wnd_height / 2;
-    const int buttonhit = 10 + 5;
-    int labeltop = 5;
+    const int box_left = myscrnwid / 2 - wnd_width / 2;
+    const int box_top = myscrnhit / 2 - wnd_height / 2;
+    const int button_height = 10 + 5;
+    int label_top = 5;
 
     CSCISetScreenRes(Game::Current().Def().GetGameRes());
 
-    int handl = CSCIDrawWindow(boxleft, boxtop, wnd_width, wnd_height);
-    int ctrlcancel =
-        CSCICreateControl(CNT_PUSHBUTTON | CNF_CANCEL, 135, 5 + buttonhit, 60, 10, GUIDialog_Strings[MSG_CANCEL]);
-    int ctrllist = CSCICreateControl(CNT_LISTBOX, 10, 40, 120, 80, nullptr);
-    int ctrltbox = 0;
+    int window_handle = CSCIDrawWindow(box_left, box_top, wnd_width, wnd_height);
+    int cancel_id =
+        CSCICreateControl(CNT_PUSHBUTTON | CNF_CANCEL, 135, 5 + button_height, 60, 10, GUIDialog_Strings[MSG_CANCEL]);
+    int list_id = CSCICreateControl(CNT_LISTBOX, 10, 40, 120, 80, nullptr);
+    int textbox_id = 0;
 
-    CSCISendControlMessage(ctrllist, CLB_CLEAR, 0, 0); // clear the list box
-    preparesavegamelist(ctrllist, min_slot, max_slot);
+    CSCISendControlMessage(list_id, CLB_CLEAR, 0, 0); // clear the list box
+    preparesavegamelist(list_id, min_slot, max_slot);
     if (toomanygames)
     {
-        okbuttontext = GUIDialog_Strings[MSG_REPLACE];
-        labeltext = GUIDialog_Strings[MSG_MUSTREPLACE];
-        labeltop = 2;
+        ok_button_text = GUIDialog_Strings[MSG_REPLACE];
+        label_text = GUIDialog_Strings[MSG_MUSTREPLACE];
+        label_top = 2;
     }
     else
-        ctrltbox = CSCICreateControl(CNT_TEXTBOX, 10, 29, 120, 0, nullptr);
+        textbox_id = CSCICreateControl(CNT_TEXTBOX, 10, 29, 120, 0, nullptr);
 
     // created once its caption is known: "Replace" when the save folder is full
-    int ctrlok = CSCICreateControl(CNT_PUSHBUTTON | CNF_DEFAULT, 135, 5, 60, 10, okbuttontext);
-    int ctrltex1 = CSCICreateControl(CNT_LABEL, 10, labeltop, 120, 0, labeltext);
-    CSCIMessage mes;
+    int ok_id = CSCICreateControl(CNT_PUSHBUTTON | CNF_DEFAULT, 135, 5, 60, 10, ok_button_text);
+    int label_id = CSCICreateControl(CNT_LABEL, 10, label_top, 120, 0, label_text);
+    CSCIMessage msg;
 
     lpTemp = nullptr;
     if (numsaves > 0)
-        CSCISendControlMessage(ctrllist, CLB_GETTEXT, 0, (intptr_t)&buffer2[0]);
+        CSCISendControlMessage(list_id, CLB_GETTEXT, 0, (intptr_t)&buffer2[0]);
     else
         buffer2[0] = 0;
 
-    CSCISendControlMessage(ctrltbox, CTB_SETTEXT, 0, (intptr_t)&buffer2[0]);
+    CSCISendControlMessage(textbox_id, CTB_SETTEXT, 0, (intptr_t)&buffer2[0]);
 
-    int toret = -1;
+    int result = -1;
     while (1)
     {
-        CSCIWaitMessage(&mes);
-        if (mes.code == CM_COMMAND)
+        CSCIWaitMessage(&msg);
+        if (msg.code == CM_COMMAND)
         {
-            if (mes.id == ctrlok)
+            if (msg.id == ok_id)
             {
-                int cursell = CSCISendControlMessage(ctrllist, CLB_GETCURSEL, 0, 0);
-                CSCISendControlMessage(ctrltbox, CTB_GETTEXT, 0, (intptr_t)&buffer2[0]);
+                int selected = CSCISendControlMessage(list_id, CLB_GETCURSEL, 0, 0);
+                CSCISendControlMessage(textbox_id, CTB_GETTEXT, 0, (intptr_t)&buffer2[0]);
 
                 if (numsaves > 0)
-                    CSCISendControlMessage(ctrllist, CLB_GETTEXT, cursell, (intptr_t)&bufTemp[0]);
+                    CSCISendControlMessage(list_id, CLB_GETTEXT, selected, (intptr_t)&bufTemp[0]);
                 else
                     ags_strncpy_s(bufTemp, sizeof(bufTemp), "_NOSAVEGAMENAME", SIZE_MAX);
 
                 if (toomanygames)
                 {
-                    int nwhand = CSCIDrawWindow(boxleft + 5, boxtop + 20, 190, 65);
-                    int lbl1 = CSCICreateControl(CNT_LABEL, 15, 5, 160, 0, GUIDialog_Strings[MSG_REPLACEWITH1]);
-                    int lbl2 = CSCICreateControl(CNT_LABEL, 25, 14, 160, 0, bufTemp);
-                    int lbl3 = CSCICreateControl(CNT_LABEL, 15, 25, 160, 0, GUIDialog_Strings[MSG_REPLACEWITH2]);
-                    int txt1 = CSCICreateControl(CNT_TEXTBOX, 15, 35, 160, 0, bufTemp);
-                    int btnOk =
+                    int confirm_window_handle = CSCIDrawWindow(box_left + 5, box_top + 20, 190, 65);
+                    int label1_id = CSCICreateControl(CNT_LABEL, 15, 5, 160, 0, GUIDialog_Strings[MSG_REPLACEWITH1]);
+                    int label2_id = CSCICreateControl(CNT_LABEL, 25, 14, 160, 0, bufTemp);
+                    int label3_id = CSCICreateControl(CNT_LABEL, 15, 25, 160, 0, GUIDialog_Strings[MSG_REPLACEWITH2]);
+                    int text1_id = CSCICreateControl(CNT_TEXTBOX, 15, 35, 160, 0, bufTemp);
+                    int confirm_ok_id =
                         CSCICreateControl(CNT_PUSHBUTTON | CNF_DEFAULT, 25, 50, 60, 10, GUIDialog_Strings[MSG_REPLACE]);
-                    int btnCancel =
+                    int confirm_cancel_id =
                         CSCICreateControl(CNT_PUSHBUTTON | CNF_CANCEL, 95, 50, 60, 10, GUIDialog_Strings[MSG_CANCEL]);
 
-                    CSCIMessage cmes;
+                    CSCIMessage confirm_msg;
                     do
                     {
-                        CSCIWaitMessage(&cmes);
-                    } while (cmes.code != CM_COMMAND);
+                        CSCIWaitMessage(&confirm_msg);
+                    } while (confirm_msg.code != CM_COMMAND);
 
-                    CSCISendControlMessage(txt1, CTB_GETTEXT, 0, (intptr_t)&buffer2[0]);
-                    CSCIDeleteControl(btnCancel);
-                    CSCIDeleteControl(btnOk);
-                    CSCIDeleteControl(txt1);
-                    CSCIDeleteControl(lbl3);
-                    CSCIDeleteControl(lbl2);
-                    CSCIDeleteControl(lbl1);
-                    CSCIEraseWindow(nwhand);
+                    CSCISendControlMessage(text1_id, CTB_GETTEXT, 0, (intptr_t)&buffer2[0]);
+                    CSCIDeleteControl(confirm_cancel_id);
+                    CSCIDeleteControl(confirm_ok_id);
+                    CSCIDeleteControl(text1_id);
+                    CSCIDeleteControl(label3_id);
+                    CSCIDeleteControl(label2_id);
+                    CSCIDeleteControl(label1_id);
+                    CSCIEraseWindow(confirm_window_handle);
                     bufTemp[0] = 0;
 
-                    if (cmes.id == btnCancel)
+                    if (confirm_msg.id == confirm_cancel_id)
                     {
                         lpTemp = nullptr;
                         break;
                     }
                     else
-                        toret = filenumbers[cursell];
+                        result = filenumbers[selected];
                 }
                 else if (strcmp(buffer2, bufTemp) != 0)
                 { // create a new game (description different)
-                    int highestnum = 0;
+                    int highest_num = 0;
                     for (int pp = 0; pp < numsaves; pp++)
                     {
-                        if (filenumbers[pp] > highestnum)
-                            highestnum = filenumbers[pp];
+                        if (filenumbers[pp] > highest_num)
+                            highest_num = filenumbers[pp];
                     }
 
-                    if (highestnum > 90)
+                    if (highest_num > 90)
                         quit("Save game directory overflow");
 
-                    toret = highestnum + 1;
-                    String path = get_save_game_path(toret);
+                    result = highest_num + 1;
+                    String path = get_save_game_path(result);
                     ags_strncpy_s(bufTemp, sizeof(bufTemp), path.GetCStr(), path.GetLength());
                 }
                 else
                 {
-                    toret = filenumbers[cursell];
+                    result = filenumbers[selected];
                     bufTemp[0] = 0;
                 }
 
                 if (bufTemp[0] == 0)
                 {
-                    String path = get_save_game_path(toret);
+                    String path = get_save_game_path(result);
                     ags_strncpy_s(bufTemp, sizeof(bufTemp), path.GetCStr(), path.GetLength());
                 }
 
                 lpTemp = &bufTemp[0];
                 lpTemp2 = &buffer2[0];
             }
-            else if (mes.id == ctrlcancel)
+            else if (msg.id == cancel_id)
             {
                 lpTemp = nullptr;
             }
             break;
         }
-        else if (mes.code == CM_SELCHANGE)
+        else if (msg.code == CM_SELCHANGE)
         {
-            int cursel = CSCISendControlMessage(ctrllist, CLB_GETCURSEL, 0, 0);
-            if (cursel >= 0)
+            int selected = CSCISendControlMessage(list_id, CLB_GETCURSEL, 0, 0);
+            if (selected >= 0)
             {
-                CSCISendControlMessage(ctrllist, CLB_GETTEXT, cursel, (intptr_t)&buffer2[0]);
-                CSCISendControlMessage(ctrltbox, CTB_SETTEXT, 0, (intptr_t)&buffer2[0]);
+                CSCISendControlMessage(list_id, CLB_GETTEXT, selected, (intptr_t)&buffer2[0]);
+                CSCISendControlMessage(textbox_id, CTB_SETTEXT, 0, (intptr_t)&buffer2[0]);
             }
         }
     }
 
-    CSCIDeleteControl(ctrltbox);
-    CSCIDeleteControl(ctrltex1);
-    CSCIDeleteControl(ctrllist);
-    CSCIDeleteControl(ctrlok);
-    CSCIDeleteControl(ctrlcancel);
-    CSCIEraseWindow(handl);
-    return toret;
+    CSCIDeleteControl(textbox_id);
+    CSCIDeleteControl(label_id);
+    CSCIDeleteControl(list_id);
+    CSCIDeleteControl(ok_id);
+    CSCIDeleteControl(cancel_id);
+    CSCIEraseWindow(window_handle);
+    return result;
 }
 
-void preparesavegamelist(int ctrllist, int min_slot, int max_slot)
+void preparesavegamelist(int list_id, int min_slot, int max_slot)
 {
     max_slot = std::min(max_slot, TOP_SAVESLOT);
     min_slot = std::min(max_slot, std::max(0, min_slot));
@@ -348,171 +348,171 @@ void preparesavegamelist(int ctrllist, int min_slot, int max_slot)
     filedates.resize(saves.size());
     for (numsaves = 0; (size_t)numsaves < saves.size(); ++numsaves)
     {
-        CSCISendControlMessage(ctrllist, CLB_ADDITEM, 0, (intptr_t)saves[numsaves].Description.GetCStr());
+        CSCISendControlMessage(list_id, CLB_ADDITEM, 0, (intptr_t)saves[numsaves].Description.GetCStr());
         filenumbers[numsaves] = saves[numsaves].Slot;
         filedates[numsaves] = saves[numsaves].FileTime;
     }
     // "toomanygames" if the whole range of slots is occupied
     toomanygames = saves.size() >= static_cast<uint32_t>(max_slot - min_slot);
     // Select the first item
-    CSCISendControlMessage(ctrllist, CLB_SETCURSEL, 0, 0);
+    CSCISendControlMessage(list_id, CLB_SETCURSEL, 0, 0);
 }
 
-String enterstringwindow(const char *prompttext)
+String enterstringwindow(const char *prompt_text)
 {
     const int wnd_width = 200;
     const int wnd_height = 40;
-    const int boxleft = myscrnwid / 2 - wnd_width / 2;
-    const int boxtop = myscrnhit / 2 - wnd_height / 2;
-    int wantCancel = 0;
-    if (prompttext[0] == '!')
+    const int box_left = myscrnwid / 2 - wnd_width / 2;
+    const int box_top = myscrnhit / 2 - wnd_height / 2;
+    int want_cancel = 0;
+    if (prompt_text[0] == '!')
     {
-        wantCancel = 1;
-        prompttext++;
+        want_cancel = 1;
+        prompt_text++;
     }
 
     CSCISetScreenRes(Game::Current().Def().GetGameRes());
 
-    int handl = CSCIDrawWindow(boxleft, boxtop, wnd_width, wnd_height);
-    int ctrlok = CSCICreateControl(CNT_PUSHBUTTON | CNF_DEFAULT, 135, 5, 60, 10, "OK");
-    int ctrlcancel = -1;
-    if (wantCancel)
-        ctrlcancel = CSCICreateControl(CNT_PUSHBUTTON | CNF_CANCEL, 135, 20, 60, 10, GUIDialog_Strings[MSG_CANCEL]);
-    int ctrltbox = CSCICreateControl(CNT_TEXTBOX, 10, 29, 120, 0, nullptr);
-    int ctrltex1 = CSCICreateControl(CNT_LABEL, 10, 5, 120, 0, prompttext);
-    CSCIMessage mes;
+    int window_handle = CSCIDrawWindow(box_left, box_top, wnd_width, wnd_height);
+    int ok_id = CSCICreateControl(CNT_PUSHBUTTON | CNF_DEFAULT, 135, 5, 60, 10, "OK");
+    int cancel_id = -1;
+    if (want_cancel)
+        cancel_id = CSCICreateControl(CNT_PUSHBUTTON | CNF_CANCEL, 135, 20, 60, 10, GUIDialog_Strings[MSG_CANCEL]);
+    int textbox_id = CSCICreateControl(CNT_TEXTBOX, 10, 29, 120, 0, nullptr);
+    int label_id = CSCICreateControl(CNT_LABEL, 10, 5, 120, 0, prompt_text);
+    CSCIMessage msg;
 
     while (1)
     {
-        CSCIWaitMessage(&mes);
-        if (mes.code == CM_COMMAND)
+        CSCIWaitMessage(&msg);
+        if (msg.code == CM_COMMAND)
         {
-            if (mes.id == ctrlcancel)
+            if (msg.id == cancel_id)
                 buffer2[0] = 0;
             else
-                CSCISendControlMessage(ctrltbox, CTB_GETTEXT, 0, (intptr_t)&buffer2[0]);
+                CSCISendControlMessage(textbox_id, CTB_GETTEXT, 0, (intptr_t)&buffer2[0]);
             break;
         }
     }
 
-    CSCIDeleteControl(ctrltex1);
-    CSCIDeleteControl(ctrltbox);
-    CSCIDeleteControl(ctrlok);
-    if (wantCancel)
-        CSCIDeleteControl(ctrlcancel);
-    CSCIEraseWindow(handl);
+    CSCIDeleteControl(label_id);
+    CSCIDeleteControl(textbox_id);
+    CSCIDeleteControl(ok_id);
+    if (want_cancel)
+        CSCIDeleteControl(cancel_id);
+    CSCIEraseWindow(window_handle);
     return buffer2;
 }
 
-int enternumberwindow(const char *prompttext)
+int enternumberwindow(const char *prompt_text)
 {
-    String input = enterstringwindow(prompttext);
+    String input = enterstringwindow(prompt_text);
     if (input.IsEmpty())
         return -9999;
     return input.ToInt();
 }
 
-int roomSelectorWindow(int currentRoom, const std::map<int, String> &roomNames)
+int roomSelectorWindow(int current_room, const std::map<int, String> &room_names)
 {
     const int wnd_width = 240;
     const int wnd_height = 160;
-    const int boxleft = myscrnwid / 2 - wnd_width / 2;
-    const int boxtop = myscrnhit / 2 - wnd_height / 2;
-    const int labeltop = 5;
+    const int box_left = myscrnwid / 2 - wnd_width / 2;
+    const int box_top = myscrnhit / 2 - wnd_height / 2;
+    const int label_top = 5;
 
     CSCISetScreenRes(Game::Current().Def().GetGameRes());
 
-    int handl = CSCIDrawWindow(boxleft, boxtop, wnd_width, wnd_height);
-    int ctrllist = CSCICreateControl(CNT_LISTBOX, 10, 40, 220, 100, nullptr);
-    int ctrlcancel = CSCICreateControl(CNT_PUSHBUTTON | CNF_CANCEL, 80, 145, 60, 10, "Cancel");
+    int window_handle = CSCIDrawWindow(box_left, box_top, wnd_width, wnd_height);
+    int list_id = CSCICreateControl(CNT_LISTBOX, 10, 40, 220, 100, nullptr);
+    int cancel_id = CSCICreateControl(CNT_PUSHBUTTON | CNF_CANCEL, 80, 145, 60, 10, "Cancel");
 
-    CSCISendControlMessage(ctrllist, CLB_CLEAR, 0, 0); // clear the list box
+    CSCISendControlMessage(list_id, CLB_CLEAR, 0, 0); // clear the list box
     int cur_sel = 0;
     std::map<int, int> room_item_index;
-    for (const auto &name : roomNames)
+    for (const auto &name : room_names)
     {
         snprintf(buff, sizeof(buff), "%3d %s", name.first, name.second.GetCStr());
-        CSCISendControlMessage(ctrllist, CLB_ADDITEM, 0, (intptr_t)&buff[0]);
-        if (name.first == currentRoom)
+        CSCISendControlMessage(list_id, CLB_ADDITEM, 0, (intptr_t)&buff[0]);
+        if (name.first == current_room)
         {
-            CSCISendControlMessage(ctrllist, CLB_SETCURSEL, cur_sel, 0);
+            CSCISendControlMessage(list_id, CLB_SETCURSEL, cur_sel, 0);
         }
         room_item_index[cur_sel++] = name.first;
     }
 
-    int ctrlok = CSCICreateControl(CNT_PUSHBUTTON | CNF_DEFAULT, 10, 145, 60, 10, "OK");
-    int ctrltex1 = CSCICreateControl(CNT_LABEL, 10, labeltop, 180, 0, "Choose which room to go to:");
-    CSCIMessage mes;
+    int ok_id = CSCICreateControl(CNT_PUSHBUTTON | CNF_DEFAULT, 10, 145, 60, 10, "OK");
+    int label_id = CSCICreateControl(CNT_LABEL, 10, label_top, 180, 0, "Choose which room to go to:");
+    CSCIMessage msg;
 
     lpTemp = nullptr;
     buffer2[0] = 0;
 
-    int ctrltbox = CSCICreateControl(CNT_TEXTBOX, 10, 29, 120, 0, nullptr);
-    CSCISendControlMessage(ctrltbox, CTB_SETTEXT, 0, (intptr_t)&buffer2[0]);
+    int textbox_id = CSCICreateControl(CNT_TEXTBOX, 10, 29, 120, 0, nullptr);
+    CSCISendControlMessage(textbox_id, CTB_SETTEXT, 0, (intptr_t)&buffer2[0]);
 
-    int toret = -1;
+    int result = -1;
     while (1)
     {
-        CSCIWaitMessage(&mes);
-        if (mes.code == CM_COMMAND)
+        CSCIWaitMessage(&msg);
+        if (msg.code == CM_COMMAND)
         {
-            if (mes.id == ctrlok)
+            if (msg.id == ok_id)
             {
-                CSCISendControlMessage(ctrltbox, CTB_GETTEXT, 0, (intptr_t)&buffer2[0]);
+                CSCISendControlMessage(textbox_id, CTB_GETTEXT, 0, (intptr_t)&buffer2[0]);
                 if (isdigit(buffer2[0]))
                 {
-                    toret = atoi(buffer2);
+                    result = atoi(buffer2);
                 }
             }
-            else if (mes.id == ctrlcancel)
+            else if (msg.id == cancel_id)
             {
             }
             break;
         }
-        else if (mes.code == CM_SELCHANGE)
+        else if (msg.code == CM_SELCHANGE)
         {
-            int cursel = CSCISendControlMessage(ctrllist, CLB_GETCURSEL, 0, 0);
-            if (cursel >= 0)
+            int selected = CSCISendControlMessage(list_id, CLB_GETCURSEL, 0, 0);
+            if (selected >= 0)
             {
-                int room_index = room_item_index[cursel];
+                int room_index = room_item_index[selected];
                 snprintf(buffer2, sizeof(buffer2), "%d", room_index);
-                CSCISendControlMessage(ctrltbox, CTB_SETTEXT, 0, (intptr_t)&buffer2[0]);
+                CSCISendControlMessage(textbox_id, CTB_SETTEXT, 0, (intptr_t)&buffer2[0]);
             }
         }
     }
 
-    CSCIDeleteControl(ctrltbox);
-    CSCIDeleteControl(ctrltex1);
-    CSCIDeleteControl(ctrllist);
-    CSCIDeleteControl(ctrlok);
-    CSCIDeleteControl(ctrlcancel);
-    CSCIEraseWindow(handl);
-    return toret;
+    CSCIDeleteControl(textbox_id);
+    CSCIDeleteControl(label_id);
+    CSCIDeleteControl(list_id);
+    CSCIDeleteControl(ok_id);
+    CSCIDeleteControl(cancel_id);
+    CSCIEraseWindow(window_handle);
+    return result;
 }
 
-int myscimessagebox(const char *lpprompt, const char *btn1, const char *btn2)
+int myscimessagebox(const char *prompt_text, const char *first_text, const char *second_text)
 {
     const int wnd_width = 240 - 80;
     const int wnd_height = 120 - 80;
-    const int boxleft = myscrnwid / 2 - wnd_width / 2;
-    const int boxtop = myscrnhit / 2 - wnd_height / 2;
+    const int box_left = myscrnwid / 2 - wnd_width / 2;
+    const int box_top = myscrnhit / 2 - wnd_height / 2;
 
     CSCISetScreenRes(Game::Current().Def().GetGameRes());
 
-    int windl = CSCIDrawWindow(boxleft, boxtop, wnd_width, wnd_height);
-    int lbl1 = CSCICreateControl(CNT_LABEL, 10, 5, 150, 0, lpprompt);
-    int btflag = CNT_PUSHBUTTON;
+    int window_handle = CSCIDrawWindow(box_left, box_top, wnd_width, wnd_height);
+    int label1_id = CSCICreateControl(CNT_LABEL, 10, 5, 150, 0, prompt_text);
+    int button_flags = CNT_PUSHBUTTON;
 
-    if (btn2 == nullptr)
-        btflag |= CNF_DEFAULT | CNF_CANCEL;
+    if (second_text == nullptr)
+        button_flags |= CNF_DEFAULT | CNF_CANCEL;
     else
-        btflag |= CNF_DEFAULT;
+        button_flags |= CNF_DEFAULT;
 
-    int btnQuit = CSCICreateControl(btflag, 10, 25, 60, 10, btn1);
-    int btnPlay = 0;
+    int quit_id = CSCICreateControl(button_flags, 10, 25, 60, 10, first_text);
+    int play_id = 0;
 
-    if (btn2 != nullptr)
-        btnPlay = CSCICreateControl(CNT_PUSHBUTTON | CNF_CANCEL, 85, 25, 60, 10, btn2);
+    if (second_text != nullptr)
+        play_id = CSCICreateControl(CNT_PUSHBUTTON | CNF_CANCEL, 85, 25, 60, 10, second_text);
 
     smes.code = 0;
 
@@ -521,14 +521,14 @@ int myscimessagebox(const char *lpprompt, const char *btn1, const char *btn2)
         CSCIWaitMessage(&smes);
     } while (smes.code != CM_COMMAND);
 
-    if (btnPlay)
-        CSCIDeleteControl(btnPlay);
+    if (play_id)
+        CSCIDeleteControl(play_id);
 
-    CSCIDeleteControl(btnQuit);
-    CSCIDeleteControl(lbl1);
-    CSCIEraseWindow(windl);
+    CSCIDeleteControl(quit_id);
+    CSCIDeleteControl(label1_id);
+    CSCIEraseWindow(window_handle);
 
-    if (smes.id == btnQuit)
+    if (smes.id == quit_id)
         return 1;
 
     return 0;

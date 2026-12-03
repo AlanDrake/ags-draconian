@@ -42,32 +42,32 @@ void CCGUIControl::Serialize(const void *address, Stream *out)
 
 void CCGUIControl::Unserialize(int index, Stream *in, size_t /*data_sz*/)
 {
-    const int guinum = in->ReadInt32();
-    const int objnum = in->ReadInt32();
-    RegisterRestored(index, guinum, objnum, this);
+    const int gui_id = in->ReadInt32();
+    const int control_id = in->ReadInt32();
+    RegisterRestored(index, gui_id, control_id, this);
 }
 
 void CCGUIControl::UnserializeAnyClass(int index, Stream *in)
 {
-    const int guinum = in->ReadInt32();
-    const int objnum = in->ReadInt32();
-    RegisterRestored(index, guinum, objnum, nullptr);
+    const int gui_id = in->ReadInt32();
+    const int control_id = in->ReadInt32();
+    RegisterRestored(index, gui_id, control_id, nullptr);
 }
 
-void CCGUIControl::RegisterRestored(int index, int guinum, int objnum, IScriptObject *manager)
+void CCGUIControl::RegisterRestored(int index, int gui_id, int control_id, IScriptObject *manager)
 {
     Game &game = Game::Current();
-    if (guinum < 0 || static_cast<size_t>(guinum) >= game.Guis.size() ||
-        static_cast<size_t>(guinum) >= game.Handles.GuiControls.size())
+    if (gui_id < 0 || static_cast<size_t>(gui_id) >= game.Guis.size() ||
+        static_cast<size_t>(gui_id) >= game.Handles.GuiControls.size())
         return;
-    const GUIMain &gui = game.Guis[guinum];
-    GUIControl *control = gui.GetControl(objnum);
-    std::vector<int> &handles = game.Handles.GuiControls[guinum];
-    if (!control || static_cast<size_t>(objnum) >= handles.size())
+    const GUIMain &gui = game.Guis[gui_id];
+    GUIControl *control = gui.GetControl(control_id);
+    std::vector<int> &handles = game.Handles.GuiControls[gui_id];
+    if (!control || static_cast<size_t>(control_id) >= handles.size())
         return;
     if (!manager)
     {
-        switch (gui.GetControlType(objnum))
+        switch (gui.GetControlType(control_id))
         {
         case kGUIButton: manager = &ccDynamicGUIButton; break;
         case kGUILabel: manager = &ccDynamicGUILabel; break;
@@ -78,5 +78,5 @@ void CCGUIControl::RegisterRestored(int index, int guinum, int objnum, IScriptOb
         default: return;
         }
     }
-    handles[objnum] = ccRegisterUnserializedPersistentObject(index, control, manager);
+    handles[control_id] = ccRegisterUnserializedPersistentObject(index, control, manager);
 }

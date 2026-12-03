@@ -52,27 +52,27 @@ void walkbehinds_generate_sprites()
     const Bitmap *mask = room.WalkBehindMask.get();
     const Bitmap *bg = room.BgImages[room.BgFrame].get();
 
-    const int coldepth = bg->GetColorDepth();
-    Bitmap wbbmp; // temp buffer
+    const int color_depth = bg->GetColorDepth();
+    Bitmap wb_bitmap; // temp buffer
     // Iterate through walk-behinds and generate a texture for each of them
     for (int wb = 1 /* 0 is "no area" */; wb < MAX_WALK_BEHINDS; ++wb)
     {
         const Rect pos = walkBehindAABB[wb];
         if (pos.Right > 0)
         {
-            wbbmp.CreateTransparent(pos.GetWidth(), pos.GetHeight(), coldepth);
+            wb_bitmap.CreateTransparent(pos.GetWidth(), pos.GetHeight(), color_depth);
             // Copy over all solid pixels belonging to this WB area
             const int sx = pos.Left, ex = pos.Right, sy = pos.Top, ey = pos.Bottom;
             for (int y = sy; y <= ey; ++y)
             {
                 const uint8_t *check_line = mask->GetScanLine(y);
                 const uint8_t *src_line = bg->GetScanLine(y);
-                uint8_t *dst_line = wbbmp.GetScanLineForWriting(y - sy);
+                uint8_t *dst_line = wb_bitmap.GetScanLineForWriting(y - sy);
                 for (int x = sx; x <= ex; ++x)
                 {
                     if (check_line[x] != wb)
                         continue;
-                    switch (coldepth)
+                    switch (color_depth)
                     {
                     case 8: dst_line[(x - sx)] = src_line[x]; break;
                     case 16:
@@ -88,7 +88,7 @@ void walkbehinds_generate_sprites()
                 }
             }
             // Add to walk-behinds image list
-            add_walkbehind_image(wb, &wbbmp, pos.Left, pos.Top);
+            add_walkbehind_image(wb, &wb_bitmap, pos.Left, pos.Top);
         }
     }
 
@@ -97,43 +97,45 @@ void walkbehinds_generate_sprites()
 
 // Edits the given game object's sprite, cutting out pixels covered by walk-behinds;
 // returns whether any pixels were updated;
-bool walkbehinds_cropout(Room &room, Bitmap *sprit, int sprx, int spry, int basel)
+bool walkbehinds_cropout(Room &room, Bitmap *sprite, int sprite_x, int sprite_y, int baseline)
 {
     if (room.NoWalkBehindsAtAll)
         return false;
 
-    const int maskcol = sprit->GetMaskColor();
-    const int spcoldep = sprit->GetColorDepth();
+    const int mask_color = sprite->GetMaskColor();
+    const int color_depth = sprite->GetColorDepth();
     // taken once: the pixel writes below may alias anything, which would make the loop read the list's address again
     const RoomWalkBehind *walk_behinds = room.WalkBehinds;
 
     bool pixels_changed = false;
     // pass along the sprite's pixels, but skip those that lie outside the mask
-    for (int x = std::max(0, 0 - sprx); (x < sprit->GetWidth()) && (x + sprx < room.WalkBehindMask->GetWidth()); ++x)
+    for (int x = std::max(0, 0 - sprite_x);
+         (x < sprite->GetWidth()) && (x + sprite_x < room.WalkBehindMask->GetWidth()); ++x)
     {
         // select the WB column at this x
-        const auto &wbcol = walkBehindCols[x + sprx];
+        const auto &wb_column = walkBehindCols[x + sprite_x];
         // skip if no area, or sprite lies outside of all areas in this column
-        if ((!wbcol.Exists) || (wbcol.Y2 <= spry) || (wbcol.Y1 > spry + sprit->GetHeight()))
+        if ((!wb_column.Exists) || (wb_column.Y2 <= sprite_y) || (wb_column.Y1 > sprite_y + sprite->GetHeight()))
             continue;
 
         // ensure we only check within the valid areas (between Y1 and Y2)
         // we assume that Y1 and Y2 are always within the mask
-        for (int y = std::max(0, wbcol.Y1 - spry); (y < sprit->GetHeight()) && (y + spry < wbcol.Y2); ++y)
+        for (int y = std::max(0, wb_column.Y1 - sprite_y); (y < sprite->GetHeight()) && (y + sprite_y < wb_column.Y2);
+             ++y)
         {
-            const int wb = room.WalkBehindMask->GetScanLine(y + spry)[x + sprx];
+            const int wb = room.WalkBehindMask->GetScanLine(y + sprite_y)[x + sprite_x];
             if (wb < 1)
                 continue; // "no area"
-            if (walk_behinds[wb].Baseline <= basel)
+            if (walk_behinds[wb].Baseline <= baseline)
                 continue;
 
             pixels_changed = true;
-            uint8_t *dst_line = sprit->GetScanLineForWriting(y);
-            switch (spcoldep)
+            uint8_t *dst_line = sprite->GetScanLineForWriting(y);
+            switch (color_depth)
             {
-            case 8: dst_line[x] = maskcol; break;
-            case 16: reinterpret_cast<uint16_t *>(dst_line)[x] = maskcol; break;
-            case 32: reinterpret_cast<uint32_t *>(dst_line)[x] = maskcol; break;
+            case 8: dst_line[x] = mask_color; break;
+            case 16: reinterpret_cast<uint16_t *>(dst_line)[x] = mask_color; break;
+            case 32: reinterpret_cast<uint32_t *>(dst_line)[x] = mask_color; break;
             default: assert(0); break;
             }
         }
@@ -157,20 +159,20 @@ void walkbehinds_recalc()
     walkBehindCols.resize(mask->GetWidth());
     for (int col = 0; col < mask->GetWidth(); ++col)
     {
-        auto &wbcol = walkBehindCols[col];
+        auto &wb_column = walkBehindCols[col];
         for (int y = 0; y < mask->GetHeight(); ++y)
         {
             int wb = mask->GetScanLine(y)[col];
             // Valid areas start with index 1, 0 = no area
             if ((wb >= 1) && (wb < MAX_WALK_BEHINDS))
             {
-                if (!wbcol.Exists)
+                if (!wb_column.Exists)
                 {
-                    wbcol.Y1 = y;
-                    wbcol.Exists = true;
+                    wb_column.Y1 = y;
+                    wb_column.Exists = true;
                     room.NoWalkBehindsAtAll = false;
                 }
-                wbcol.Y2 = y + 1; // +1 to allow bottom line of screen to work (CHECKME??)
+                wb_column.Y2 = y + 1; // +1 to allow bottom line of screen to work (CHECKME??)
                 // resize the bounding rect
                 walkBehindAABB[wb].Left = std::min(col, walkBehindAABB[wb].Left);
                 walkBehindAABB[wb].Top = std::min(y, walkBehindAABB[wb].Top);
@@ -231,32 +233,32 @@ const char *Walkbehind_GetScriptName(ScriptWalkbehind *wb)
 
 #include "script/script_runtime.h"
 
-void SetWalkBehindBase(int wa, int bl)
+void SetWalkBehindBase(int wb_id, int baseline)
 {
     Room &room = Room::Current();
-    if ((wa < 1) || (wa >= MAX_WALK_BEHINDS))
+    if ((wb_id < 1) || (wb_id >= MAX_WALK_BEHINDS))
     {
-        debug_script_error("SetWalkBehindBase: invalid walk-behind area specified: %d, range is 1..%d", wa,
+        debug_script_error("SetWalkBehindBase: invalid walk-behind area specified: %d, range is 1..%d", wb_id,
                            MAX_WALK_BEHINDS - 1);
         return;
     }
 
-    if (bl != room.WalkBehinds[wa].Baseline)
+    if (baseline != room.WalkBehinds[wb_id].Baseline)
     {
         room.WalkBehindBaselinesChanged = true;
-        room.WalkBehinds[wa].Baseline = static_cast<int16_t>(bl); // 16 bits, as before
-        debug_script_log("Walk-behind %d baseline changed to %d", wa, bl);
+        room.WalkBehinds[wb_id].Baseline = static_cast<int16_t>(baseline); // 16 bits, as before
+        debug_script_log("Walk-behind %d baseline changed to %d", wb_id, baseline);
     }
 }
 
-int GetWalkBehindBase(int wa)
+int GetWalkBehindBase(int wb_id)
 {
-    if ((wa < 1) || (wa >= MAX_WALK_BEHINDS))
+    if ((wb_id < 1) || (wb_id >= MAX_WALK_BEHINDS))
     {
-        debug_script_error("SetWalkBehindBase: invalid walk-behind area specified: %d, range is 1..%d", wa,
+        debug_script_error("SetWalkBehindBase: invalid walk-behind area specified: %d, range is 1..%d", wb_id,
                            MAX_WALK_BEHINDS - 1);
         return 0;
     }
 
-    return Room::Current().WalkBehinds[wa].Baseline;
+    return Room::Current().WalkBehinds[wb_id].Baseline;
 }

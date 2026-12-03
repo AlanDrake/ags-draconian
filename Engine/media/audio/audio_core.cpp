@@ -106,12 +106,12 @@ void audio_core_init()
     // SDL_Sound
     Sound_Init();
     Debug::Printf(kDbgMsg_Info, "Supported sound decoders:");
-    for (const auto **dec = Sound_AvailableDecoders(); *dec; ++dec)
+    for (const auto **decoder = Sound_AvailableDecoders(); *decoder; ++decoder)
     {
         String buf;
-        for (const auto **ext = (*dec)->extensions; *ext; ++ext)
+        for (const auto **ext = (*decoder)->extensions; *ext; ++ext)
             buf.AppendFmt("%s,", *ext);
-        Debug::Printf(kDbgMsg_Info, " - %s : %s", (*dec)->description, buf.GetCStr());
+        Debug::Printf(kDbgMsg_Info, " - %s : %s", (*decoder)->description, buf.GetCStr());
     }
 
     g_acore.audio_core_thread_running = true;
@@ -161,11 +161,11 @@ void audio_core_shutdown()
 // AUDIO CORE CONFIG
 // -------------------------------------------------------------------------------------------------
 
-void audio_core_set_master_volume(float newvol)
+void audio_core_set_master_volume(float new_volume)
 {
     // TODO: review this later; how do we apply master volume
     // if we use alternate audio output (e.g. from plugin)?
-    alListenerf(AL_GAIN, newvol);
+    alListenerf(AL_GAIN, new_volume);
     dump_al_errors();
 }
 
@@ -182,7 +182,7 @@ static int avail_slot_id()
 static int audio_core_slot_init(std::unique_ptr<SDLDecoder> decoder)
 {
     auto handle = avail_slot_id();
-    std::lock_guard<std::mutex> lk(g_acore.mixer_mutex_m);
+    std::lock_guard<std::mutex> lock(g_acore.mixer_mutex_m);
     g_acore.slots_[handle] = std::make_unique<AudioPlayer>(handle, std::move(decoder));
     g_acore.mixer_cv.notify_all();
     return handle;
@@ -206,16 +206,16 @@ int audio_core_slot_init(std::unique_ptr<Stream> in, const String &extension_hin
 
 AudioPlayerLock audio_core_get_player(int slot_handle)
 {
-    std::unique_lock<std::mutex> ulk(g_acore.mixer_mutex_m);
+    std::unique_lock<std::mutex> lock(g_acore.mixer_mutex_m);
     auto it = g_acore.slots_.find(slot_handle);
     if (it == g_acore.slots_.end())
-        return AudioPlayerLock(nullptr, std::move(ulk), &g_acore.mixer_cv);
-    return AudioPlayerLock(it->second.get(), std::move(ulk), &g_acore.mixer_cv);
+        return AudioPlayerLock(nullptr, std::move(lock), &g_acore.mixer_cv);
+    return AudioPlayerLock(it->second.get(), std::move(lock), &g_acore.mixer_cv);
 }
 
 void audio_core_slot_stop(int slot_handle)
 {
-    std::lock_guard<std::mutex> lk(g_acore.mixer_mutex_m);
+    std::lock_guard<std::mutex> lock(g_acore.mixer_mutex_m);
     auto it = g_acore.slots_.find(slot_handle);
     if (it == g_acore.slots_.end())
         return;
@@ -251,13 +251,13 @@ void audio_core_entry_poll()
 #if !defined(AGS_DISABLE_THREADS)
 static void audio_core_entry()
 {
-    std::unique_lock<std::mutex> lk(g_acore.mixer_mutex_m);
+    std::unique_lock<std::mutex> lock(g_acore.mixer_mutex_m);
 
     while (g_acore.audio_core_thread_running)
     {
         audio_core_entry_poll();
 
-        g_acore.mixer_cv.wait_for(lk, std::chrono::milliseconds(50));
+        g_acore.mixer_cv.wait_for(lock, std::chrono::milliseconds(50));
     }
 }
 #endif

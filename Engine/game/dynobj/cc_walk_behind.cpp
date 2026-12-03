@@ -35,13 +35,13 @@ size_t CCWalkbehind::CalcSerializeSize(const void * /*address*/)
 
 void CCWalkbehind::Serialize(const void *address, Stream *out)
 {
-    const ScriptWalkbehind *shh = static_cast<const ScriptWalkbehind *>(address);
-    out->WriteInt32(shh->id);
+    const ScriptWalkbehind *walkbehind = static_cast<const ScriptWalkbehind *>(address);
+    out->WriteInt32(walkbehind->id);
 }
 
 void CCWalkbehind::Unserialize(int index, Stream *in, size_t /*data_sz*/)
 {
     Game &game = Game::Current();
-    int num = in->ReadInt32();
-    RegisterRestoredStaticObject(index, game.ScWalkBehinds, game.Handles.WalkBehinds, num, this);
+    int walkbehind_id = in->ReadInt32();
+    RegisterRestoredStaticObject(index, game.ScWalkBehinds, game.Handles.WalkBehinds, walkbehind_id, this);
 }

@@ -46,19 +46,19 @@ void CCCharacter::Serialize(const void *address, Stream *out)
 void CCCharacter::Unserialize(int index, Stream *in, size_t /*data_sz*/)
 {
     Game &game = Game::Current();
-    int num = in->ReadInt32();
-    RegisterRestoredStaticObject(index, game.Characters, game.Handles.Characters, num, this);
+    int char_id = in->ReadInt32();
+    RegisterRestoredStaticObject(index, game.Characters, game.Handles.Characters, char_id, this);
 }
 
 uint8_t CCCharacter::ReadInt8(const void *address, intptr_t offset)
 {
     // The only supported variable remaining in 3.4.*
-    const Character *ci = static_cast<const Character *>(address);
+    const Character *ch = static_cast<const Character *>(address);
     const int on_offset = 28 * sizeof(int32_t) /* first var group */
                           + 301 * sizeof(int16_t) /* inventory */ + sizeof(int16_t) * 2 /* two shorts */ +
                           40 /* name */ + 20 /* scrname */;
     if (offset == on_offset)
-        return (ci->Flags & CHF_ENABLED) != 0;
+        return (ch->Flags & CHF_ENABLED) != 0;
     cc_error("ScriptCharacter: unsupported 'char' variable offset %" PRIdPTR, offset);
     return 0;
 }
@@ -66,12 +66,12 @@ uint8_t CCCharacter::ReadInt8(const void *address, intptr_t offset)
 void CCCharacter::WriteInt8(void *address, intptr_t offset, uint8_t val)
 {
     // The only supported variable remaining in 3.4.*
-    Character *ci = static_cast<Character *>(address);
+    Character *ch = static_cast<Character *>(address);
     const int on_offset = 28 * sizeof(int32_t) /* first var group */
                           + 301 * sizeof(int16_t) /* inventory */ + sizeof(int16_t) * 2 /* two shorts */ +
                           40 /* name */ + 20 /* scrname */;
     if (offset == on_offset)
-        ci->Flags = (ci->Flags & ~CHF_ENABLED) | ((CHF_ENABLED | CHF_VISIBLE) * val);
+        ch->Flags = (ch->Flags & ~CHF_ENABLED) | ((CHF_ENABLED | CHF_VISIBLE) * val);
     else
         cc_error("ScriptCharacter: unsupported 'char' variable offset %" PRIdPTR, offset);
 }

@@ -27,7 +27,7 @@ public:
     void Unserialize(int index, AGS::Common::Stream *in, size_t data_sz) override;
 
     ScriptDynamicSprite() = default;
-    ScriptDynamicSprite(int slot);
+    ScriptDynamicSprite(int sprite_id);
 
 protected:
     // Calculate and return required space for serialization, in bytes

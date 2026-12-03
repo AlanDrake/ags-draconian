@@ -35,13 +35,13 @@ size_t CCWalkableArea::CalcSerializeSize(const void * /*address*/)
 
 void CCWalkableArea::Serialize(const void *address, Stream *out)
 {
-    const ScriptWalkableArea *shh = static_cast<const ScriptWalkableArea *>(address);
-    out->WriteInt32(shh->id);
+    const ScriptWalkableArea *area = static_cast<const ScriptWalkableArea *>(address);
+    out->WriteInt32(area->id);
 }
 
 void CCWalkableArea::Unserialize(int index, Stream *in, size_t /*data_sz*/)
 {
     Game &game = Game::Current();
-    int num = in->ReadInt32();
-    RegisterRestoredStaticObject(index, game.ScWalkableAreas, game.Handles.WalkableAreas, num, this);
+    int area_id = in->ReadInt32();
+    RegisterRestoredStaticObject(index, game.ScWalkableAreas, game.Handles.WalkableAreas, area_id, this);
 }

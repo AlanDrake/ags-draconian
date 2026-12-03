@@ -30,8 +30,8 @@ const size_t DEFAULT_SOUNDCACHESIZE_KB = 1024u * 32; // 32 MB
 // Sets sound loading and caching rules:
 // * max_loadatonce - threshold in bytes for loading sounds immediately, vs streaming
 // * max_cachesize - sound cache limit, in bytes
-void soundcache_set_rules(size_t max_loadatonce, size_t max_cachesize);
+void soundcache_set_rules(size_t max_load_at_once, size_t max_cache_size);
 void soundcache_clear();
-void soundcache_precache(const AssetPath &apath);
+void soundcache_precache(const AssetPath &asset_path);
 
-std::unique_ptr<SoundClip> load_sound_clip(const AssetPath &apath, const char *extension_hint, bool loop);
+std::unique_ptr<SoundClip> load_sound_clip(const AssetPath &asset_path, const char *extension_hint, bool loop);

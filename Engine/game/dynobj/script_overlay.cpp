@@ -35,10 +35,10 @@ int ScriptOverlay::Dispose(void * /*address*/, bool force)
     // with that handle later
     if (_overlayID >= 0)
     {
-        auto *over = get_overlay(_overlayID);
-        if (over)
+        auto *overlay = get_overlay(_overlayID);
+        if (overlay)
         {
-            over->DetachScriptObject();
+            overlay->DetachScriptObject();
         }
     }
 

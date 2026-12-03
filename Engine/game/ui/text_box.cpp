@@ -24,72 +24,72 @@
 
 // ** TEXT BOX FUNCTIONS
 
-const char *TextBox_GetText_New(GUITextBox *texbox)
+const char *TextBox_GetText_New(GUITextBox *textbox)
 {
-    return CreateNewScriptString(texbox->GetText());
+    return CreateNewScriptString(textbox->GetText());
 }
 
-void TextBox_GetText(GUITextBox *texbox, char *buffer)
+void TextBox_GetText(GUITextBox *textbox, char *buffer)
 {
-    snprintf(buffer, MAX_MAXSTRLEN, "%s", texbox->GetText().GetCStr());
+    snprintf(buffer, MAX_MAXSTRLEN, "%s", textbox->GetText().GetCStr());
 }
 
-void TextBox_SetText(GUITextBox *texbox, const char *newtex)
+void TextBox_SetText(GUITextBox *textbox, const char *new_text)
 {
-    texbox->SetText(newtex);
+    textbox->SetText(new_text);
 }
 
-int TextBox_GetTextAlignment(GUITextBox *guit)
+int TextBox_GetTextAlignment(GUITextBox *textbox)
 {
-    return guit->GetTextAlignment();
+    return textbox->GetTextAlignment();
 }
 
-void TextBox_SetTextAlignment(GUITextBox *guit, int align)
+void TextBox_SetTextAlignment(GUITextBox *textbox, int align)
 {
-    guit->SetTextAlignment(static_cast<FrameAlignment>(align));
+    textbox->SetTextAlignment(static_cast<FrameAlignment>(align));
 }
 
-int TextBox_GetTextColor(GUITextBox *guit)
+int TextBox_GetTextColor(GUITextBox *textbox)
 {
-    return guit->GetTextColor();
+    return textbox->GetTextColor();
 }
 
-void TextBox_SetTextColor(GUITextBox *guit, int color)
+void TextBox_SetTextColor(GUITextBox *textbox, int color)
 {
-    guit->SetTextColor(color);
+    textbox->SetTextColor(color);
 }
 
-int TextBox_GetTextOutlineColor(GUITextBox *guit)
+int TextBox_GetTextOutlineColor(GUITextBox *textbox)
 {
-    return guit->GetTextOutlineColor();
+    return textbox->GetTextOutlineColor();
 }
 
-void TextBox_SetTextOutlineColor(GUITextBox *guit, int color)
+void TextBox_SetTextOutlineColor(GUITextBox *textbox, int color)
 {
-    guit->SetTextOutlineColor(color);
+    textbox->SetTextOutlineColor(color);
 }
 
-int TextBox_GetFont(GUITextBox *guit)
+int TextBox_GetFont(GUITextBox *textbox)
 {
-    return guit->GetFont();
+    return textbox->GetFont();
 }
 
-void TextBox_SetFont(GUITextBox *guit, int fontnum)
+void TextBox_SetFont(GUITextBox *textbox, int font_id)
 {
-    fontnum = ValidateFontNumber("TextBox.Font", fontnum);
-    guit->SetFont(fontnum);
+    font_id = ValidateFontNumber("TextBox.Font", font_id);
+    textbox->SetFont(font_id);
 }
 
-bool TextBox_GetShowBorder(GUITextBox *guit)
+bool TextBox_GetShowBorder(GUITextBox *textbox)
 {
-    return guit->IsShowBorder();
+    return textbox->IsShowBorder();
 }
 
-void TextBox_SetShowBorder(GUITextBox *guit, bool on)
+void TextBox_SetShowBorder(GUITextBox *textbox, bool on)
 {
-    if (guit->IsShowBorder() != on)
+    if (textbox->IsShowBorder() != on)
     {
-        guit->SetShowBorder(on);
-        guit->MarkChanged();
+        textbox->SetShowBorder(on);
+        textbox->MarkChanged();
     }
 }

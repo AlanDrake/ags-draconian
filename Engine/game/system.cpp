@@ -104,11 +104,11 @@ int System_GetVsync()
     return Game::Current().ScSystem.vsync;
 }
 
-void System_SetVsync(int newValue)
+void System_SetVsync(int new_value)
 {
     if (EngineServices::Current().GfxDriver->DoesSupportVsyncToggle())
     {
-        System_SetVSyncInternal(newValue != 0);
+        System_SetVSyncInternal(new_value != 0);
     }
 }
 
@@ -139,19 +139,19 @@ int System_GetGamma()
     return EngineServices::Current().GammaAdjustment;
 }
 
-void System_SetGamma(int newValue)
+void System_SetGamma(int new_value)
 {
     EngineServices &services = EngineServices::Current();
-    if ((newValue < 0) || (newValue > 200))
-        quitprintf("!System.Gamma: value must be between 0-200 (not %d)", newValue);
+    if ((new_value < 0) || (new_value > 200))
+        quitprintf("!System.Gamma: value must be between 0-200 (not %d)", new_value);
 
-    if (services.GammaAdjustment != newValue)
+    if (services.GammaAdjustment != new_value)
     {
-        debug_script_log("Gamma control set to %d", newValue);
-        services.GammaAdjustment = newValue;
+        debug_script_log("Gamma control set to %d", new_value);
+        services.GammaAdjustment = new_value;
 
         if (services.GfxDriver->SupportsGammaControl())
-            services.GfxDriver->SetGamma(newValue);
+            services.GfxDriver->SetGamma(new_value);
     }
 }
 
@@ -175,25 +175,25 @@ int System_GetVolume()
     return Game::Current().Play.AudioMasterVolume;
 }
 
-void System_SetVolume(int newvol)
+void System_SetVolume(int new_volume)
 {
     Game &game = Game::Current();
-    if ((newvol < 0) || (newvol > 100))
+    if ((new_volume < 0) || (new_volume > 100))
         quit("!System.Volume: invalid volume - must be from 0-100");
 
-    if (newvol == game.Play.AudioMasterVolume)
+    if (new_volume == game.Play.AudioMasterVolume)
         return;
 
-    game.Play.AudioMasterVolume = newvol;
-    auto newvol_f = static_cast<float>(newvol) / 100.0;
-    audio_core_set_master_volume(newvol_f);
+    game.Play.AudioMasterVolume = new_volume;
+    auto new_volume_f = static_cast<float>(new_volume) / 100.0;
+    audio_core_set_master_volume(new_volume_f);
 }
 
 const char *System_GetRuntimeInfo()
 {
-    String runtimeInfo = GetRuntimeInfo();
+    String runtime_info = GetRuntimeInfo();
 
-    return CreateNewScriptString(runtimeInfo.GetCStr());
+    return CreateNewScriptString(runtime_info.GetCStr());
 }
 
 int System_GetRenderAtScreenResolution()
@@ -294,10 +294,10 @@ bool GetEngineString(AGS::Common::String &value, EngineValueID value_id, int ind
     default:
         // Attempt to retrieve an integer value and print that into string
         {
-            int ival = 0;
-            if (GetEngineInteger(ival, value_id, index))
+            int int_value = 0;
+            if (GetEngineInteger(int_value, value_id, index))
             {
-                value = String::FromFormat("%d", ival);
+                value = String::FromFormat("%d", int_value);
                 return true;
             }
         }
@@ -356,7 +356,7 @@ String GetRuntimeInfo()
     size_t max_txcached, total_txcached, total_txlocked, total_txext;
     texturecache_get_state(max_txcached, total_txcached, total_txlocked, total_txext);
     const unsigned tx_filled = max_txcached > 0 ? (uint64_t)total_txcached * 100 / max_txcached : 0;
-    String runtimeInfo = String::FromFormat(
+    String runtime_info = String::FromFormat(
         "%s\nEngine version %s\n"
         "Game resolution %d x %d (%d-bit)\n"
         "Running %d x %d at %d-bit%s\nGFX: %s; %s\nDraw frame %d x %d\n"
@@ -369,16 +369,16 @@ String GetRuntimeInfo()
         max_normspr / 1024, norm_spr_filled, total_lockspr / 1024, total_extspr / 1024, total_txcached / 1024,
         max_txcached / 1024, tx_filled);
     if (services.SeparateMusicLib)
-        runtimeInfo.Append("\nAUDIO.VOX enabled");
+        runtime_info.Append("\nAUDIO.VOX enabled");
     if (services.VoiceAvail)
-        runtimeInfo.Append("\nSPEECH.VOX enabled");
+        runtime_info.Append("\nSPEECH.VOX enabled");
     if (get_translation_tree().size() > 0)
     {
-        runtimeInfo.Append("\nUsing translation ");
-        runtimeInfo.Append(get_translation_name());
+        runtime_info.Append("\nUsing translation ");
+        runtime_info.Append(get_translation_name());
     }
 
-    return runtimeInfo;
+    return runtime_info;
 }
 
 void SetMultitasking(int mode)

@@ -239,15 +239,15 @@ DynObjectRef DynamicArrayHelpers::CreateScriptArray(std::vector<DynObjectRef> &&
     return arr;
 }
 
-bool DynamicArrayHelpers::ResolveFloatArray(const void *arrobj, std::vector<float> &floats)
+bool DynamicArrayHelpers::ResolveFloatArray(const void *array_object, std::vector<float> &floats)
 {
-    assert(arrobj);
-    if (!arrobj)
+    assert(array_object);
+    if (!array_object)
         return false;
 
     floats.clear();
-    const auto &header = CCDynamicArray::GetHeader(arrobj);
-    const float *data = static_cast<const float *>(arrobj);
+    const auto &header = CCDynamicArray::GetHeader(array_object);
+    const float *data = static_cast<const float *>(array_object);
     floats.reserve(header.GetElemCount());
     for (uint32_t i = 0; i < header.GetElemCount(); ++i)
     {
@@ -256,19 +256,19 @@ bool DynamicArrayHelpers::ResolveFloatArray(const void *arrobj, std::vector<floa
     return true;
 }
 
-bool DynamicArrayHelpers::ResolvePointerArray(const void *arrobj, std::vector<void *> &objects)
+bool DynamicArrayHelpers::ResolvePointerArray(const void *array_object, std::vector<void *> &objects)
 {
-    assert(arrobj);
-    if (!arrobj)
+    assert(array_object);
+    if (!array_object)
         return false;
 
     objects.clear();
-    const auto &header = CCDynamicArray::GetHeader(arrobj);
+    const auto &header = CCDynamicArray::GetHeader(array_object);
     assert(header.IsPointerArray());
     if (!header.IsPointerArray())
         return false;
 
-    const uint32_t *handles = static_cast<const uint32_t *>(arrobj);
+    const uint32_t *handles = static_cast<const uint32_t *>(array_object);
     objects.reserve(header.GetElemCount());
     for (uint32_t i = 0; i < header.GetElemCount(); ++i)
     {
@@ -277,19 +277,19 @@ bool DynamicArrayHelpers::ResolvePointerArray(const void *arrobj, std::vector<vo
     return true;
 }
 
-bool DynamicArrayHelpers::ResolvePointerArray(const void *arrobj, std::vector<DynObjectRef> &objects)
+bool DynamicArrayHelpers::ResolvePointerArray(const void *array_object, std::vector<DynObjectRef> &objects)
 {
-    assert(arrobj);
-    if (!arrobj)
+    assert(array_object);
+    if (!array_object)
         return false;
 
     objects.clear();
-    const auto &header = CCDynamicArray::GetHeader(arrobj);
+    const auto &header = CCDynamicArray::GetHeader(array_object);
     assert(header.IsPointerArray());
     if (!header.IsPointerArray())
         return false;
 
-    const uint32_t *handles = static_cast<const uint32_t *>(arrobj);
+    const uint32_t *handles = static_cast<const uint32_t *>(array_object);
     objects.reserve(header.GetElemCount());
     for (uint32_t i = 0; i < header.GetElemCount(); ++i)
     {

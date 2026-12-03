@@ -63,13 +63,13 @@ const std::array<ScriptEventCallback, kTS_Num> ScriptEventCb = {{
 }};
 
 
-void run_claimable_event(const String &tsname, bool includeRoom, int numParams, const RuntimeScriptValue *params,
-                         bool *eventWasClaimed)
+void run_claimable_event(const String &tsname, bool include_room, int num_params, const RuntimeScriptValue *params,
+                         bool *was_claimed)
 {
     EngineServices &services = EngineServices::Current();
     Game &game = Game::Current();
     Room &room = Room::Current();
-    *eventWasClaimed = true;
+    *was_claimed = true;
     // Run the room script function, and if it is not claimed,
     // then run the main one
     // We need to remember the EngineServices::EventClaimed's state, in case
@@ -77,9 +77,9 @@ void run_claimable_event(const String &tsname, bool includeRoom, int numParams, 
     int event_claimed_old_value = services.EventClaimed;
     services.EventClaimed = EVENT_INPROGRESS;
 
-    if (includeRoom && room.Script)
+    if (include_room && room.Script)
     {
-        RunScriptFunction(room.Script.get(), tsname, numParams, params);
+        RunScriptFunction(room.Script.get(), tsname, num_params, params);
         if (services.EventClaimed == EVENT_CLAIMED)
         {
             services.EventClaimed = event_claimed_old_value;
@@ -90,7 +90,7 @@ void run_claimable_event(const String &tsname, bool includeRoom, int numParams, 
     // run script modules
     for (auto &module_script : game.Scripts.Modules)
     {
-        RunScriptFunction(module_script.get(), tsname, numParams, params);
+        RunScriptFunction(module_script.get(), tsname, num_params, params);
         if (services.EventClaimed == EVENT_CLAIMED)
         {
             services.EventClaimed = event_claimed_old_value;
@@ -99,13 +99,13 @@ void run_claimable_event(const String &tsname, bool includeRoom, int numParams, 
     }
 
     services.EventClaimed = event_claimed_old_value;
-    *eventWasClaimed = false;
+    *was_claimed = false;
 }
 
 // runs the global script on_event function
-void run_on_event(AGSScriptEventType evtype, int data1, int data2, int data3, int data4)
+void run_on_event(AGSScriptEventType event_type, int data1, int data2, int data3, int data4)
 {
-    RuntimeScriptValue params[]{evtype, data1, data2, data3, data4};
+    RuntimeScriptValue params[]{event_type, data1, data2, data3, data4};
     RunScriptFunctionAuto(kScTypeGame, "on_event", 5, params);
 }
 
@@ -129,7 +129,7 @@ void force_event(const AGSEvent &evt)
         setevent(evt);
 }
 
-void process_event(const AGSEvent *evp)
+void process_event(const AGSEvent *evt)
 {
     EngineServices &services = EngineServices::Current();
     Game &game = Game::Current();
@@ -137,10 +137,10 @@ void process_event(const AGSEvent *evp)
     const int room_was = services.RoomChangeCount;
 
     RuntimeScriptValue rval_null;
-    if (evp->Type == kAGSEvent_Script)
+    if (evt->Type == kAGSEvent_Script)
     {
         cc_clear_error();
-        const auto &ts = evp->Data.Script;
+        const auto &ts = evt->Data.Script;
         if (ts.CbType < kTS_None || ts.CbType >= kTS_Num)
         { // invalid type, internal error?
             quit("process_event: kAGSEvent_Script: unknown callback type");
@@ -149,13 +149,13 @@ void process_event(const AGSEvent *evp)
         RuntimeScriptValue params[3]{ts.Arg1, ts.Arg2, ts.Arg3};
         RunScriptFunctionAuto(kScTypeGame, ScriptEventCb[ts.CbType].FnName, ScriptEventCb[ts.CbType].ArgCount, params);
     }
-    else if (evp->Type == kAGSEvent_NewRoom)
+    else if (evt->Type == kAGSEvent_NewRoom)
     {
-        NewRoom(evp->Data.Newroom.RoomID);
+        NewRoom(evt->Data.Newroom.RoomID);
     }
-    else if (evp->Type == kAGSEvent_Object)
+    else if (evt->Type == kAGSEvent_Object)
     {
-        const auto &obj = evp->Data.Object;
+        const auto &obj = evt->Data.Object;
         ScriptEventsBase *obj_events = nullptr;
         ObjectEvent obj_evt;
 
@@ -226,13 +226,13 @@ void process_event(const AGSEvent *evp)
         if ((obj.ObjEvType == kObjEventType_Room) && (obj.ObjEvent == kRoomEvent_BeforeFadein))
             game.Events.InEntersScreen = false;
     }
-    else if (evp->Type == kAGSEvent_FadeIn)
+    else if (evt->Type == kAGSEvent_FadeIn)
     {
         current_fade_in_effect();
     }
-    else if (evp->Type == kAGSEvent_GUI)
+    else if (evt->Type == kAGSEvent_GUI)
     {
-        const auto &gui = evp->Data.Gui;
+        const auto &gui = evt->Data.Gui;
         process_interface_click(gui.GuiID, gui.GuiObjID, gui.Mbtn);
     }
     else
@@ -256,15 +256,15 @@ void processallevents()
     // and they must NOT be processed here, but instead discarded at the end
     // of this function; otherwise game may glitch.
     // TODO: need to redesign engine events system?
-    std::vector<AGSEvent> evtcopy = game.Events.Queue;
+    std::vector<AGSEvent> events_copy = game.Events.Queue;
 
     const int room_was = services.RoomChangeCount;
 
     inside_processevent++;
 
-    for (size_t i = 0; i < evtcopy.size(); ++i)
+    for (size_t i = 0; i < events_copy.size(); ++i)
     {
-        process_event(&evtcopy[i]);
+        process_event(&events_copy[i]);
 
         if (room_was != services.RoomChangeCount)
             break; // changed room, so discard other events

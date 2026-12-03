@@ -37,7 +37,7 @@ private:
                             int target_depth) override;
     void CloseImpl() override;
     // Retrieves next video frame, implementation-specific
-    bool NextVideoFrame(Common::Bitmap *dst, float &ts) override;
+    bool NextVideoFrame(Common::Bitmap *dst, float &timestamp) override;
     // Checks the next video frame in stream and returns its timestamp.
     float PeekVideoFrame() override;
     // Drop next video frame from stream.

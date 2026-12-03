@@ -62,9 +62,9 @@ int ViewFrame_GetGraphic(ScriptViewFrame *svf)
     return Game::Current().Views[svf->view].Loops[svf->loop].Frames[svf->frame].Sprite;
 }
 
-void ViewFrame_SetGraphic(ScriptViewFrame *svf, int newPic)
+void ViewFrame_SetGraphic(ScriptViewFrame *svf, int new_sprite)
 {
-    Game::Current().Views[svf->view].Loops[svf->loop].Frames[svf->frame].Sprite = newPic;
+    Game::Current().Views[svf->view].Loops[svf->loop].Frames[svf->frame].Sprite = new_sprite;
 }
 
 AudioClip *ViewFrame_GetLinkedAudio(ScriptViewFrame *svf)
@@ -79,11 +79,11 @@ AudioClip *ViewFrame_GetLinkedAudio(ScriptViewFrame *svf)
 
 void ViewFrame_SetLinkedAudio(ScriptViewFrame *svf, AudioClip *clip)
 {
-    int newSoundIndex = -1;
+    int new_sound_index = -1;
     if (clip != nullptr)
-        newSoundIndex = clip->ID;
+        new_sound_index = clip->ID;
 
-    Game::Current().Views[svf->view].Loops[svf->loop].Frames[svf->frame].LinkedAudio = newSoundIndex;
+    Game::Current().Views[svf->view].Loops[svf->loop].Frames[svf->frame].LinkedAudio = new_sound_index;
 }
 
 int ViewFrame_GetSpeed(ScriptViewFrame *svf)
@@ -101,9 +101,9 @@ int ViewFrame_GetXOffset(ScriptViewFrame *svf)
     return Game::Current().Views[svf->view].Loops[svf->loop].Frames[svf->frame].OffsetX;
 }
 
-void ViewFrame_SetXOffset(ScriptViewFrame *svf, int xoff)
+void ViewFrame_SetXOffset(ScriptViewFrame *svf, int x_offset)
 {
-    Game::Current().Views[svf->view].Loops[svf->loop].Frames[svf->frame].OffsetX = xoff;
+    Game::Current().Views[svf->view].Loops[svf->loop].Frames[svf->frame].OffsetX = x_offset;
 }
 
 int ViewFrame_GetYOffset(ScriptViewFrame *svf)
@@ -111,9 +111,9 @@ int ViewFrame_GetYOffset(ScriptViewFrame *svf)
     return Game::Current().Views[svf->view].Loops[svf->loop].Frames[svf->frame].OffsetY;
 }
 
-void ViewFrame_SetYOffset(ScriptViewFrame *svf, int yoff)
+void ViewFrame_SetYOffset(ScriptViewFrame *svf, int y_offset)
 {
-    Game::Current().Views[svf->view].Loops[svf->loop].Frames[svf->frame].OffsetY = yoff;
+    Game::Current().Views[svf->view].Loops[svf->loop].Frames[svf->frame].OffsetY = y_offset;
 }
 
 int ViewFrame_GetView(ScriptViewFrame *svf)

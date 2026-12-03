@@ -20,24 +20,24 @@
 #include "game/dynobj/script_dialog_options_rendering.h"
 #include "game/dynobj/script_objects.h"
 
-int DialogOptionsRendering_GetX(ScriptDialogOptionsRendering *dlgOptRender);
-void DialogOptionsRendering_SetX(ScriptDialogOptionsRendering *dlgOptRender, int newX);
-int DialogOptionsRendering_GetY(ScriptDialogOptionsRendering *dlgOptRender);
-void DialogOptionsRendering_SetY(ScriptDialogOptionsRendering *dlgOptRender, int newY);
-int DialogOptionsRendering_GetWidth(ScriptDialogOptionsRendering *dlgOptRender);
-void DialogOptionsRendering_SetWidth(ScriptDialogOptionsRendering *dlgOptRender, int newWidth);
-int DialogOptionsRendering_GetHeight(ScriptDialogOptionsRendering *dlgOptRender);
-void DialogOptionsRendering_SetHeight(ScriptDialogOptionsRendering *dlgOptRender, int newHeight);
-int DialogOptionsRendering_GetParserTextboxX(ScriptDialogOptionsRendering *dlgOptRender);
-void DialogOptionsRendering_SetParserTextboxX(ScriptDialogOptionsRendering *dlgOptRender, int newX);
-int DialogOptionsRendering_GetParserTextboxY(ScriptDialogOptionsRendering *dlgOptRender);
-void DialogOptionsRendering_SetParserTextboxY(ScriptDialogOptionsRendering *dlgOptRender, int newY);
-int DialogOptionsRendering_GetParserTextboxWidth(ScriptDialogOptionsRendering *dlgOptRender);
-void DialogOptionsRendering_SetParserTextboxWidth(ScriptDialogOptionsRendering *dlgOptRender, int newWidth);
-ScriptDialog *DialogOptionsRendering_GetDialogToRender(ScriptDialogOptionsRendering *dlgOptRender);
-ScriptDrawingSurface *DialogOptionsRendering_GetSurface(ScriptDialogOptionsRendering *dlgOptRender);
-int DialogOptionsRendering_GetActiveOptionID(ScriptDialogOptionsRendering *dlgOptRender);
-void DialogOptionsRendering_SetActiveOptionID(ScriptDialogOptionsRendering *dlgOptRender, int activeOptionID);
+int DialogOptionsRendering_GetX(ScriptDialogOptionsRendering *opt_render);
+void DialogOptionsRendering_SetX(ScriptDialogOptionsRendering *opt_render, int new_x);
+int DialogOptionsRendering_GetY(ScriptDialogOptionsRendering *opt_render);
+void DialogOptionsRendering_SetY(ScriptDialogOptionsRendering *opt_render, int new_y);
+int DialogOptionsRendering_GetWidth(ScriptDialogOptionsRendering *opt_render);
+void DialogOptionsRendering_SetWidth(ScriptDialogOptionsRendering *opt_render, int new_width);
+int DialogOptionsRendering_GetHeight(ScriptDialogOptionsRendering *opt_render);
+void DialogOptionsRendering_SetHeight(ScriptDialogOptionsRendering *opt_render, int new_height);
+int DialogOptionsRendering_GetParserTextboxX(ScriptDialogOptionsRendering *opt_render);
+void DialogOptionsRendering_SetParserTextboxX(ScriptDialogOptionsRendering *opt_render, int new_x);
+int DialogOptionsRendering_GetParserTextboxY(ScriptDialogOptionsRendering *opt_render);
+void DialogOptionsRendering_SetParserTextboxY(ScriptDialogOptionsRendering *opt_render, int new_y);
+int DialogOptionsRendering_GetParserTextboxWidth(ScriptDialogOptionsRendering *opt_render);
+void DialogOptionsRendering_SetParserTextboxWidth(ScriptDialogOptionsRendering *opt_render, int new_width);
+ScriptDialog *DialogOptionsRendering_GetDialogToRender(ScriptDialogOptionsRendering *opt_render);
+ScriptDrawingSurface *DialogOptionsRendering_GetSurface(ScriptDialogOptionsRendering *opt_render);
+int DialogOptionsRendering_GetActiveOptionID(ScriptDialogOptionsRendering *opt_render);
+void DialogOptionsRendering_SetActiveOptionID(ScriptDialogOptionsRendering *opt_render, int active_option_id);
 
 // Script API: DialogOptionsRenderingInfo::Update^0
 void DialogOptionsRendering_Update(ScriptDialogOptionsRendering *opt_render);

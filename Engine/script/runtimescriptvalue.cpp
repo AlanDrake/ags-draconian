@@ -189,9 +189,9 @@ RuntimeScriptValue &RuntimeScriptValue::DirectPtr()
 {
     if (Type == kScValGlobalVar || Type == kScValStackPtr)
     {
-        int ival = IValue;
+        int offset = IValue;
         *this = *RValue;
-        IValue += ival;
+        IValue += offset;
     }
 
     if (Ptr)
@@ -215,14 +215,14 @@ RuntimeScriptValue &RuntimeScriptValue::DirectPtrObj()
 void *RuntimeScriptValue::GetDirectPtr() const
 {
     const RuntimeScriptValue *temp_val = this;
-    int ival = temp_val->IValue;
+    int offset = temp_val->IValue;
     if (temp_val->Type == kScValGlobalVar || temp_val->Type == kScValStackPtr)
     {
         temp_val = temp_val->RValue;
-        ival += temp_val->IValue;
+        offset += temp_val->IValue;
     }
     if (temp_val->Type == kScValScriptObject)
-        return temp_val->ObjMgr->GetFieldPtr(temp_val->Ptr, ival);
+        return temp_val->ObjMgr->GetFieldPtr(temp_val->Ptr, offset);
     else
-        return temp_val->PtrU8 + ival;
+        return temp_val->PtrU8 + offset;
 }

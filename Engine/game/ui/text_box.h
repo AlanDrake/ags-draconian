@@ -21,28 +21,28 @@
 
 using AGS::Common::GUITextBox;
 
-const char *TextBox_GetText_New(GUITextBox *texbox);
-void TextBox_GetText(GUITextBox *texbox, char *buffer);
-void TextBox_SetText(GUITextBox *texbox, const char *newtex);
-int TextBox_GetTextColor(GUITextBox *guit);
-void TextBox_SetTextColor(GUITextBox *guit, int colr);
-int TextBox_GetFont(GUITextBox *guit);
-void TextBox_SetFont(GUITextBox *guit, int fontnum);
+const char *TextBox_GetText_New(GUITextBox *textbox);
+void TextBox_GetText(GUITextBox *textbox, char *buffer);
+void TextBox_SetText(GUITextBox *textbox, const char *new_text);
+int TextBox_GetTextColor(GUITextBox *textbox);
+void TextBox_SetTextColor(GUITextBox *textbox, int color);
+int TextBox_GetFont(GUITextBox *textbox);
+void TextBox_SetFont(GUITextBox *textbox, int font_id);
 
 // Script API: TextBox::get_TextAlignment
-int TextBox_GetTextAlignment(GUITextBox *guit);
+int TextBox_GetTextAlignment(GUITextBox *textbox);
 
 // Script API: TextBox::set_TextAlignment
-void TextBox_SetTextAlignment(GUITextBox *guit, int align);
+void TextBox_SetTextAlignment(GUITextBox *textbox, int align);
 
 // Script API: TextBox::get_TextOutlineColor
-int TextBox_GetTextOutlineColor(GUITextBox *guit);
+int TextBox_GetTextOutlineColor(GUITextBox *textbox);
 
 // Script API: TextBox::set_TextOutlineColor
-void TextBox_SetTextOutlineColor(GUITextBox *guit, int color);
+void TextBox_SetTextOutlineColor(GUITextBox *textbox, int color);
 
 // Script API: TextBox::get_ShowBorder
-bool TextBox_GetShowBorder(GUITextBox *guit);
+bool TextBox_GetShowBorder(GUITextBox *textbox);
 
 // Script API: TextBox::set_ShowBorder
-void TextBox_SetShowBorder(GUITextBox *guit, bool on);
+void TextBox_SetShowBorder(GUITextBox *textbox, bool on);

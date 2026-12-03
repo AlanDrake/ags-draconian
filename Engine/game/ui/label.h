@@ -21,22 +21,22 @@
 
 using AGS::Common::GUILabel;
 
-const char *Label_GetText_New(GUILabel *labl);
-void Label_GetText(GUILabel *labl, char *buffer);
-void Label_SetText(GUILabel *labl, const char *newtx);
-int Label_GetTextColor(GUILabel *labl);
-void Label_SetTextColor(GUILabel *labl, int colr);
-int Label_GetFont(GUILabel *labl);
-void Label_SetFont(GUILabel *guil, int fontnum);
+const char *Label_GetText_New(GUILabel *label);
+void Label_GetText(GUILabel *label, char *buffer);
+void Label_SetText(GUILabel *label, const char *new_text);
+int Label_GetTextColor(GUILabel *label);
+void Label_SetTextColor(GUILabel *label, int color);
+int Label_GetFont(GUILabel *label);
+void Label_SetFont(GUILabel *label, int font_id);
 
 // Script API: Label::get_TextAlignment
-int Label_GetTextAlignment(GUILabel *labl);
+int Label_GetTextAlignment(GUILabel *label);
 
 // Script API: Label::set_TextAlignment
-void Label_SetTextAlignment(GUILabel *labl, int align);
+void Label_SetTextAlignment(GUILabel *label, int align);
 
 // Script API: Label::get_TextOutlineColor
-int Label_GetTextOutlineColor(GUILabel *labl);
+int Label_GetTextOutlineColor(GUILabel *label);
 
 // Script API: Label::set_TextOutlineColor
-void Label_SetTextOutlineColor(GUILabel *labl, int color);
+void Label_SetTextOutlineColor(GUILabel *label, int color);

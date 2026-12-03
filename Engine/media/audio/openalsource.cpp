@@ -83,13 +83,13 @@ OpenAlSource::OpenAlSource(SDL_AudioFormat format, int channels, int freq)
     _resampler.Setup(_inputFmt, _recvFmt);
 }
 
-OpenAlSource::OpenAlSource(OpenAlSource &&src)
+OpenAlSource::OpenAlSource(OpenAlSource &&other)
 {
-    _inputFmt = src._inputFmt;
-    _recvFmt = src._recvFmt;
-    _alFormat = src._alFormat;
-    _source = src._source;
-    src._source = 0;
+    _inputFmt = other._inputFmt;
+    _recvFmt = other._recvFmt;
+    _alFormat = other._alFormat;
+    _source = other._source;
+    other._source = 0;
 }
 
 OpenAlSource::~OpenAlSource()
@@ -168,16 +168,16 @@ size_t OpenAlSource::PutData(const SoundBufferPtr &data)
 
     SoundBufferPtr input_buf = data;
     // use provided timestamp, or calc our own
-    const float use_ts = data.Timestamp() >= 0.f ? data.Timestamp() : _predictTs;
+    const float use_timestamp = data.Timestamp() >= 0.f ? data.Timestamp() : _predictTs;
     const float dur_ms =
         SoundHelper::MillisecondsFromBytes(data.Size(), _inputFmt.format, _inputFmt.channels, _inputFmt.rate);
     if (_resampler.HasConversion())
     {
-        size_t conv_sz;
-        const void *conv = _resampler.Convert(data.Data(), data.Size(), conv_sz);
-        if (conv)
+        size_t converted_size;
+        const void *converted = _resampler.Convert(data.Data(), data.Size(), converted_size);
+        if (converted)
         {
-            input_buf = SoundBufferPtr(conv, conv_sz);
+            input_buf = SoundBufferPtr(converted, converted_size);
         }
     }
     // Fill the buffer and queue into AL; note that the al's buffer is auto-resizing
@@ -188,7 +188,7 @@ size_t OpenAlSource::PutData(const SoundBufferPtr &data)
     _queued++;
     _predictTs = data.Timestamp() >= 0.f ? (data.Timestamp() + dur_ms) : (_predictTs + dur_ms);
     // Push buffer record
-    _bufferRecords.push_back(BufferRecord(use_ts, dur_ms, _speed));
+    _bufferRecords.push_back(BufferRecord(use_timestamp, dur_ms, _speed));
     return data.Size();
 }
 

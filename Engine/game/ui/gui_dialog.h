@@ -41,10 +41,10 @@ void clear_gui_screen();
 void refresh_gui_screen();
 int loadgamedialog(int min_slot, int max_slot);
 int savegamedialog(int min_slot, int max_slot);
-AGS::Common::String enterstringwindow(const char *prompttext);
-int enternumberwindow(const char *prompttext);
-int roomSelectorWindow(int currentRoom, const std::map<int, AGS::Common::String> &roomNames);
-int myscimessagebox(const char *lpprompt, const char *btn1, const char *btn2);
+AGS::Common::String enterstringwindow(const char *prompt_text);
+int enternumberwindow(const char *prompt_text);
+int roomSelectorWindow(int current_room, const std::map<int, AGS::Common::String> &room_names);
+int myscimessagebox(const char *prompt_text, const char *first_text, const char *second_text);
 int quitdialog();
 
 // last string value in gui dialog.

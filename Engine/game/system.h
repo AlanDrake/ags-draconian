@@ -28,16 +28,16 @@ int System_GetNumLock();
 int System_GetCapsLock();
 int System_GetScrollLock();
 int System_GetVsync();
-void System_SetVsync(int newValue);
+void System_SetVsync(int new_value);
 void System_SetVSyncInternal(bool vsync);
 int System_GetWindowed();
 int System_GetSupportsGammaControl();
 int System_GetGamma();
-void System_SetGamma(int newValue);
+void System_SetGamma(int new_value);
 int System_GetAudioChannelCount();
 ScriptAudioChannel *System_GetAudioChannels(int index);
 int System_GetVolume();
-void System_SetVolume(int newvol);
+void System_SetVolume(int new_volume);
 const char *System_GetRuntimeInfo();
 
 // Engine value constants match the declarations in script API.

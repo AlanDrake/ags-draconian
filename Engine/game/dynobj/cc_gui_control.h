@@ -34,7 +34,7 @@ protected:
 private:
     // Registers the control under `manager`, or (null) under the manager of its class; a control that the game no
     // longer has registers nothing, as RegisterRestoredStaticObject does
-    static void RegisterRestored(int index, int guinum, int objnum, IScriptObject *manager);
+    static void RegisterRestored(int index, int gui_id, int control_id, IScriptObject *manager);
 };
 
 //

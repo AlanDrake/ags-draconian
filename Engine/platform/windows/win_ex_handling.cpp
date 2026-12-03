@@ -85,7 +85,7 @@ int initialize_engine_with_exception_handling(int(initialize_engine)(const AGS::
 #endif // USE_CUSTOM_EXCEPTION_HANDLER
 
 
-int malloc_fail_handler(size_t amountwanted)
+int malloc_fail_handler(size_t amount_wanted)
 {
     EngineServices &services = EngineServices::Current();
     char *cur = tempmsg;
@@ -97,7 +97,7 @@ int malloc_fail_handler(size_t amountwanted)
 #endif
     free(printfworkingspace);
 
-    cur += snprintf(cur, end - cur, "Out of memory: failed to allocate %zu bytes (at PP=%d)\n\n", amountwanted,
+    cur += snprintf(cur, end - cur, "Out of memory: failed to allocate %zu bytes (at PP=%d)\n\n", amount_wanted,
                     get_our_eip());
 
     const size_t total_normspr = services.Sprites.GetCacheSize();

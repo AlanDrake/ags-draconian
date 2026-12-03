@@ -60,9 +60,9 @@ int32_t ccRegisterUnserializedPersistentObject(int handle, void *object, IScript
 // register the object, unless it's already registered; returns its handle
 int32_t ccRegisterPersistentObjectIfMissing(void *object, IScriptObject *callback)
 {
-    int32_t handl = pool.AddressToHandle(object);
-    if (handl != 0)
-        return handl;
+    int32_t handle = pool.AddressToHandle(object);
+    if (handle != 0)
+        return handle;
     return ccRegisterPersistentObject(object, callback);
 }
 
@@ -97,16 +97,16 @@ int32_t ccGetObjectHandleFromAddress(void *address)
     if (address == nullptr)
         return 0;
 
-    int32_t handl = pool.AddressToHandle(address);
+    int32_t handle = pool.AddressToHandle(address);
 
-    ManagedObjectLog("Line %d WritePtr: %08X to %d", currentline, address, handl);
+    ManagedObjectLog("Line %d WritePtr: %08X to %d", currentline, address, handle);
 
-    if (handl == 0)
+    if (handle == 0)
     {
         cc_error("Pointer cast failure: the object being pointed to is not in the managed object pool");
         return -1;
     }
-    return handl;
+    return handle;
 }
 
 void *ccGetObjectAddressFromHandle(int32_t handle)

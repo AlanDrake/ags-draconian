@@ -35,13 +35,13 @@ size_t CCInventory::CalcSerializeSize(const void * /*address*/)
 
 void CCInventory::Serialize(const void *address, Stream *out)
 {
-    const ScriptInvItem *shh = static_cast<const ScriptInvItem *>(address);
-    out->WriteInt32(shh->id);
+    const ScriptInvItem *item = static_cast<const ScriptInvItem *>(address);
+    out->WriteInt32(item->id);
 }
 
 void CCInventory::Unserialize(int index, Stream *in, size_t /*data_sz*/)
 {
     Game &game = Game::Current();
-    const int num = in->ReadInt32();
-    RegisterRestoredStaticObject(index, game.ScInvItems, game.Handles.InvItems, num, this);
+    const int item_id = in->ReadInt32();
+    RegisterRestoredStaticObject(index, game.ScInvItems, game.Handles.InvItems, item_id, this);
 }

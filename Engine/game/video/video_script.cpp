@@ -226,7 +226,7 @@ void VideoPlayer_SetVolume(ScriptVideoPlayer *sc_video, int volume)
 
 //=============================================================================
 
-void PlayFlic(int numb, int scr_flags)
+void PlayFlic(int flic_number, int scr_flags)
 {
     EndSkippingUntilCharStops();
     if (Game::Current().Play.FastForward)
@@ -272,9 +272,9 @@ void PlayFlic(int numb, int scr_flags)
     // it seems like existing games featured FLICs with over-top FPS,
     // but limited it to ~60 FPS using vsync.
 
-    HError err = play_flc_video(numb, video_flags, state_flags, skip);
+    HError err = play_flc_video(flic_number, video_flags, state_flags, skip);
     if (!err)
-        debug_script_warn("Failed to play FLIC %d: %s", numb, err->FullMessage().GetCStr());
+        debug_script_warn("Failed to play FLIC %d: %s", flic_number, err->FullMessage().GetCStr());
 }
 
 void PlayVideo(const char *name, int skip, int scr_flags)

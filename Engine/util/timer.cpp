@@ -81,10 +81,10 @@ void WaitForNextFrame()
 #endif
 
     const auto now = Clock::now();
-    const auto frameDuration = GetFrameDuration();
+    const auto frame_duration = GetFrameDuration();
 
     // early exit if we're trying to maximise framerate
-    if (frameDuration <= std::chrono::milliseconds::zero())
+    if (frame_duration <= std::chrono::milliseconds::zero())
     {
         last_tick_time = next_frame_timestamp;
         next_frame_timestamp = now;
@@ -99,7 +99,7 @@ void WaitForNextFrame()
     }
 
     // jump ahead if we're lagging
-    if (next_frame_timestamp < (now - MAXIMUM_FALL_BEHIND * frameDuration))
+    if (next_frame_timestamp < (now - MAXIMUM_FALL_BEHIND * frame_duration))
     {
         next_frame_timestamp = now;
     }
@@ -116,7 +116,7 @@ void WaitForNextFrame()
     }
 
     last_tick_time = next_frame_timestamp;
-    next_frame_timestamp += frameDuration;
+    next_frame_timestamp += frame_duration;
 
     // suspend while the game is being switched out
     while (services.GameUpdateSuspend && (!services.WantExit) && (!services.AbortEngine))

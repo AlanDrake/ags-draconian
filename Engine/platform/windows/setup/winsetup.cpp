@@ -63,7 +63,7 @@ protected:
     UINT GetTemplateID() const override { return IDD_SETUP; }
 
     // Event handlers
-    INT_PTR OnDialogEvent(UINT uMsg, WPARAM wParam, LPARAM lParam) override;
+    INT_PTR OnDialogEvent(UINT msg, WPARAM wparam, LPARAM lparam) override;
     INT_PTR OnInitDialog() override;
     INT_PTR OnCommand(WORD id) override;
 
@@ -146,18 +146,18 @@ INT_PTR WinSetupDialog::OnInitDialog()
     return FALSE; // notify WinAPI that we set focus ourselves
 }
 
-INT_PTR WinSetupDialog::OnDialogEvent(UINT uMsg, WPARAM wParam, LPARAM lParam)
+INT_PTR WinSetupDialog::OnDialogEvent(UINT msg, WPARAM wparam, LPARAM lparam)
 {
     // First try the generic handlers in the base class
-    if (WinDialog::OnDialogEvent(uMsg, wParam, lParam) == TRUE)
+    if (WinDialog::OnDialogEvent(msg, wparam, lparam) == TRUE)
         return TRUE;
 
     // Handle any uncommon messages that do not have corresponding
     // methods in the WinDialog class
-    switch (uMsg)
+    switch (msg)
     {
     case WM_NOTIFY:
-        switch (((LPNMHDR)lParam)->code)
+        switch (((LPNMHDR)lparam)->code)
         {
         case TCN_SELCHANGE:
             // Select another page on the tab control

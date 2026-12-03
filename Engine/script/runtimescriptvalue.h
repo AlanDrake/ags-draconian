@@ -238,11 +238,11 @@ public:
         return *this;
     }
 
-    inline RuntimeScriptValue &SetGlobalVar(RuntimeScriptValue *glvar_value)
+    inline RuntimeScriptValue &SetGlobalVar(RuntimeScriptValue *global_value)
     {
         Type = kScValGlobalVar;
         IValue = 0;
-        RValue = glvar_value;
+        RValue = global_value;
         MgrPtr = nullptr;
         Size = 4;
         return *this;

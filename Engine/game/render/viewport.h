@@ -79,7 +79,7 @@ public:
     Pointf GetPivot() const;
     void SetPivot(const Pointf &pivot);
     Point GetPivotOffset() const;
-    void SetPivotOffset(const Point &pivot_off);
+    void SetPivotOffset(const Point &pivot_offset);
     Pointf GetEffectivePivot() const;
     int GetShaderID() const { return _shaderID; }
     int GetShaderHandle() const { return _shaderHandle; }
@@ -173,7 +173,7 @@ public:
     // Gets the order viewport is displayed on screen
     int GetZOrder() const { return _zorder; }
     // Sets the viewport's z-order on screen
-    void SetZOrder(int zorder);
+    void SetZOrder(int z_order);
 
     int GetShaderID() const { return _shaderID; }
     int GetShaderHandle() const { return _shaderHandle; }
@@ -193,10 +193,10 @@ public:
 
     // Converts room coordinates to the game screen coordinates through this viewport;
     // if clipping is on, the function will fail for room coordinates outside of camera
-    VpPoint RoomToScreen(int roomx, int roomy, bool clip = false) const;
+    VpPoint RoomToScreen(int room_x, int room_y, bool clip = false) const;
     // Converts game screen coordinates to the room coordinates through this viewport;
     // if clipping is on, the function will fail for screen coordinates outside of viewport
-    VpPoint ScreenToRoom(int scrx, int scry, bool clip = false) const;
+    VpPoint ScreenToRoom(int screen_x, int screen_y, bool clip = false) const;
 
     // Following functions tell if this viewport has changed recently
     inline bool HasChangedPosition() const { return _hasChangedPosition; }

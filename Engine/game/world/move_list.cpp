@@ -215,9 +215,9 @@ float MoveList::GetStageProgress() const
 Pointf MoveList::CalcCurrentPos() const
 {
     const float move_dir_factor = RunParams.IsForward() ? 1.f : -1.f;
-    const float xpermove = StageSpeeds[Stage].X * move_dir_factor;
-    const float ypermove = StageSpeeds[Stage].Y * move_dir_factor;
-    return Pointf(StageStart.X + (xpermove * StageSteps), StageStart.Y + (ypermove * StageSteps));
+    const float x_per_move = StageSpeeds[Stage].X * move_dir_factor;
+    const float y_per_move = StageSpeeds[Stage].Y * move_dir_factor;
+    return Pointf(StageStart.X + (x_per_move * StageSteps), StageStart.Y + (y_per_move * StageSteps));
 }
 
 float MoveList::CalcStagePartsNum(uint32_t stage) const
@@ -235,13 +235,13 @@ float MoveList::CalcPartsFromProgress(uint32_t stage, float progress) const
     const Point &stage_end = Path[stage + 1];
 
     progress = Math::Clamp(progress, 0.f, 1.f);
-    const float xparts = (StageSpeeds[stage].X != 0.f)
-                             ? std::fabs(((stage_end.X - Path[stage].X) * progress) / StageSpeeds[stage].X)
-                             : 0.f;
-    const float yparts = (StageSpeeds[stage].Y != 0.f)
-                             ? std::fabs(((stage_end.Y - Path[stage].Y) * progress) / StageSpeeds[stage].Y)
-                             : 0.f;
-    return std::max(xparts, yparts);
+    const float x_parts = (StageSpeeds[stage].X != 0.f)
+                              ? std::fabs(((stage_end.X - Path[stage].X) * progress) / StageSpeeds[stage].X)
+                              : 0.f;
+    const float y_parts = (StageSpeeds[stage].Y != 0.f)
+                              ? std::fabs(((stage_end.Y - Path[stage].Y) * progress) / StageSpeeds[stage].Y)
+                              : 0.f;
+    return std::max(x_parts, y_parts);
 }
 
 bool MoveList::OnProgressChanged(float step)
@@ -249,24 +249,24 @@ bool MoveList::OnProgressChanged(float step)
     const int cur_stage = Stage;
     const int tar_pos_stage = RunParams.IsForward() ? (Stage + 1) : (Stage);
     const float move_dir_factor = RunParams.IsForward() ? 1.f : -1.f;
-    const float xpermove = StageSpeeds[cur_stage].X * move_dir_factor;
-    const float ypermove = StageSpeeds[cur_stage].Y * move_dir_factor;
+    const float x_per_move = StageSpeeds[cur_stage].X * move_dir_factor;
+    const float y_per_move = StageSpeeds[cur_stage].Y * move_dir_factor;
     const Point target = Path[tar_pos_stage];
 
     // Calculate next positions
-    const float max_xps = StageStart.X + (xpermove * StageSteps);
-    const float max_yps = StageStart.Y + (ypermove * StageSteps);
-    const float old_xps = StageStart.X + (xpermove * (StageSteps - step)),
-                old_yps = StageStart.Y + (ypermove * (StageSteps - step));
+    const float max_x_pos = StageStart.X + (x_per_move * StageSteps);
+    const float max_y_pos = StageStart.Y + (y_per_move * StageSteps);
+    const float old_x_pos = StageStart.X + (x_per_move * (StageSteps - step)),
+                old_y_pos = StageStart.Y + (y_per_move * (StageSteps - step));
 
     // FIXME: use round to nearest here?
-    int xps = static_cast<int>(max_xps), yps = static_cast<int>(max_yps);
+    int x_pos = static_cast<int>(max_x_pos), y_pos = static_cast<int>(max_y_pos);
     // Check if finished either horizontal or vertical movement;
     // snap to the target (in case run over)
-    if (((xpermove > 0) && (xps >= target.X)) || ((xpermove < 0) && (xps <= target.X)))
-        xps = target.X;
-    if (((ypermove > 0) && (yps >= target.Y)) || ((ypermove < 0) && (yps <= target.Y)))
-        yps = target.Y;
+    if (((x_per_move > 0) && (x_pos >= target.X)) || ((x_per_move < 0) && (x_pos <= target.X)))
+        x_pos = target.X;
+    if (((y_per_move > 0) && (y_pos >= target.Y)) || ((y_per_move < 0) && (y_pos <= target.Y)))
+        y_pos = target.Y;
 
     // NOTE: since we're using floats now, let's assume that xps and yps will
     // reach target with proper timing, in accordance to their speeds.
@@ -274,14 +274,16 @@ bool MoveList::OnProgressChanged(float step)
     // we may restore one of the old fixups, like, snap at a remaining 1 px.
 
     // Handle end of move stage
-    if (xps == target.X && yps == target.Y)
+    if (x_pos == target.X && y_pos == target.Y)
     {
         // this stage is done, go on to the next stage, or stop
         if (NextStage())
         {
             // Smooth out next stage transition by carrying over remaining % of the previous move
-            const float frac_complete_x = (max_xps != old_xps) ? (xps - old_xps) / (max_xps - old_xps) : 1.f;
-            const float frac_complete_y = (max_yps != old_yps) ? (yps - old_yps) / (max_yps - old_yps) : 1.f;
+            const float frac_complete_x =
+                (max_x_pos != old_x_pos) ? (x_pos - old_x_pos) / (max_x_pos - old_x_pos) : 1.f;
+            const float frac_complete_y =
+                (max_y_pos != old_y_pos) ? (y_pos - old_y_pos) / (max_y_pos - old_y_pos) : 1.f;
             const float lost_frac = std::max(1.f - frac_complete_x, 1.f - frac_complete_y);
             StageSteps += lost_frac;
             return true; // proceed to the next stage
@@ -293,7 +295,7 @@ bool MoveList::OnProgressChanged(float step)
     }
     else
     {
-        CurrentPos = Point(xps, yps);
+        CurrentPos = Point(x_pos, y_pos);
         return true;
     }
 }
@@ -377,15 +379,15 @@ inline float InputSpeedToVelocity(float speed_val)
 }
 
 // Calculates velocity vector length from x/y speed components
-inline float CalcMoveSpeedAtAngle(float speed_x, float speed_y, float xdist, float ydist)
+inline float CalcMoveSpeedAtAngle(float speed_x, float speed_y, float dist_x, float dist_y)
 {
     float use_move_speed;
     // short circuit degenerate "simple" cases
-    if (xdist == 0.f || speed_x == 0.f)
+    if (dist_x == 0.f || speed_x == 0.f)
     {
         use_move_speed = speed_y;
     }
-    else if (ydist == 0.f || speed_y == 0.f || speed_x == speed_y)
+    else if (dist_y == 0.f || speed_y == 0.f || speed_x == speed_y)
     {
         use_move_speed = speed_x;
     }
@@ -407,7 +409,7 @@ inline float CalcMoveSpeedAtAngle(float speed_x, float speed_y, float xdist, flo
         // x, and then solving back for y. The velocity is then computed by Pithagora's theorem.
         float a_squared = speed_x * speed_x;
         float b_squared = speed_y * speed_y;
-        float m_squared = (ydist * ydist) / (xdist * xdist);
+        float m_squared = (dist_y * dist_y) / (dist_x * dist_x);
         float v_squared = (a_squared * b_squared * (1.f + m_squared)) / (b_squared + a_squared * m_squared);
         use_move_speed = sqrtf(v_squared);
     }
@@ -433,60 +435,60 @@ static void CalculateMoveStage(MoveList &mls, uint32_t index, float move_speed_x
         return;
     }
 
-    int ourx = mls.Path[index].X;
-    int oury = mls.Path[index].Y;
-    int destx = mls.Path[index + 1].X;
-    int desty = mls.Path[index + 1].Y;
+    int start_x = mls.Path[index].X;
+    int start_y = mls.Path[index].Y;
+    int dest_x = mls.Path[index + 1].X;
+    int dest_y = mls.Path[index + 1].Y;
 
     // Special case for vertical and horizontal movements
-    if (ourx == destx)
+    if (start_x == dest_x)
     {
         mls.StageSpeeds[index].X = 0.f;
         mls.StageSpeeds[index].Y = move_speed_y;
-        if (desty < oury)
+        if (dest_y < start_y)
         {
             mls.StageSpeeds[index].Y = -mls.StageSpeeds[index].Y;
         }
         return;
     }
 
-    if (oury == desty)
+    if (start_y == dest_y)
     {
         mls.StageSpeeds[index].X = move_speed_x;
         mls.StageSpeeds[index].Y = 0.f;
-        if (destx < ourx)
+        if (dest_x < start_x)
         {
             mls.StageSpeeds[index].X = -mls.StageSpeeds[index].X;
         }
         return;
     }
 
-    float xdist = abs(ourx - destx);
-    float ydist = abs(oury - desty);
+    float dist_x = abs(start_x - dest_x);
+    float dist_y = abs(start_y - dest_y);
 
-    float use_move_speed = CalcMoveSpeedAtAngle(move_speed_x, move_speed_y, xdist, ydist);
-    float angl = atan(ydist / xdist);
+    float use_move_speed = CalcMoveSpeedAtAngle(move_speed_x, move_speed_y, dist_x, dist_y);
+    float angle = atan(dist_y / dist_x);
 
     // now, since new opp=hyp*sin, work out the Y step size
-    float newymove = use_move_speed * sin(angl);
+    float new_y_move = use_move_speed * sin(angle);
 
     // since adj=hyp*cos, work out X step size
-    float newxmove = use_move_speed * cos(angl);
+    float new_x_move = use_move_speed * cos(angle);
 
     // validate that the computed movement isn't larger than the set maxima
-    assert(newxmove <= move_speed_x && newymove <= move_speed_y);
+    assert(new_x_move <= move_speed_x && new_y_move <= move_speed_y);
 
-    if (destx < ourx)
+    if (dest_x < start_x)
     {
-        newxmove = -newxmove;
+        new_x_move = -new_x_move;
     }
-    if (desty < oury)
+    if (dest_y < start_y)
     {
-        newymove = -newymove;
+        new_y_move = -new_y_move;
     }
 
-    mls.StageSpeeds[index].X = newxmove;
-    mls.StageSpeeds[index].Y = newymove;
+    mls.StageSpeeds[index].X = new_x_move;
+    mls.StageSpeeds[index].Y = new_y_move;
 }
 
 static bool CalculateMoveList(MoveList &mls, const std::vector<Point> &path, float move_speed_x, float move_speed_y,
@@ -576,10 +578,10 @@ bool AddWaypointDirect(MoveList &mls, int x, int y, float move_speed_x, float mo
 
 void RecalculateMoveSpeeds(MoveList &mls, float old_speed_x, float old_speed_y, float new_speed_x, float new_speed_y)
 {
-    const float old_movspeed_x = InputSpeedToVelocity(old_speed_x);
-    const float old_movspeed_y = InputSpeedToVelocity(old_speed_y);
-    const float new_movspeed_x = InputSpeedToVelocity(new_speed_x);
-    const float new_movspeed_y = InputSpeedToVelocity(new_speed_y);
+    const float old_move_speed_x = InputSpeedToVelocity(old_speed_x);
+    const float old_move_speed_y = InputSpeedToVelocity(old_speed_y);
+    const float new_move_speed_x = InputSpeedToVelocity(new_speed_x);
+    const float new_move_speed_y = InputSpeedToVelocity(new_speed_y);
     // save current stage's step lengths, for later StageSteps' update
     const Pointf old_stage_permove = mls.StageSpeeds[mls.Stage];
 
@@ -588,26 +590,26 @@ void RecalculateMoveSpeeds(MoveList &mls, float old_speed_x, float old_speed_y, 
     {
         // First three cases where the speed is a plain factor, therefore
         // we may simply divide on old one and multiple on a new one
-        if ((old_movspeed_x == old_movspeed_y) &&
-                (new_movspeed_x == new_movspeed_y) // diagonal move at straight 45 degrees
-            || (mls.StageSpeeds[i].X == 0)         // straight vertical move
-            || (mls.StageSpeeds[i].Y == 0))        // straight horizontal move
+        if ((old_move_speed_x == old_move_speed_y) &&
+                (new_move_speed_x == new_move_speed_y) // diagonal move at straight 45 degrees
+            || (mls.StageSpeeds[i].X == 0)             // straight vertical move
+            || (mls.StageSpeeds[i].Y == 0))            // straight horizontal move
         {
-            mls.StageSpeeds[i].X = (mls.StageSpeeds[i].X * new_movspeed_x) / old_movspeed_x;
-            mls.StageSpeeds[i].Y = (mls.StageSpeeds[i].Y * new_movspeed_y) / old_movspeed_y;
+            mls.StageSpeeds[i].X = (mls.StageSpeeds[i].X * new_move_speed_x) / old_move_speed_x;
+            mls.StageSpeeds[i].Y = (mls.StageSpeeds[i].Y * new_move_speed_y) / old_move_speed_y;
         }
         else
         {
             // Move at angle has adjusted speed factor, which we must recalculate first
-            int ourx = mls.Path[i].X;
-            int oury = mls.Path[i].Y;
-            int destx = mls.Path[i + 1].X;
-            int desty = mls.Path[i + 1].Y;
+            int start_x = mls.Path[i].X;
+            int start_y = mls.Path[i].Y;
+            int dest_x = mls.Path[i + 1].X;
+            int dest_y = mls.Path[i + 1].Y;
 
-            float xdist = abs(ourx - destx);
-            float ydist = abs(oury - desty);
-            float old_speed_at_angle = CalcMoveSpeedAtAngle(old_movspeed_x, old_movspeed_y, xdist, ydist);
-            float new_speed_at_angle = CalcMoveSpeedAtAngle(new_movspeed_x, new_movspeed_y, xdist, ydist);
+            float dist_x = abs(start_x - dest_x);
+            float dist_y = abs(start_y - dest_y);
+            float old_speed_at_angle = CalcMoveSpeedAtAngle(old_move_speed_x, old_move_speed_y, dist_x, dist_y);
+            float new_speed_at_angle = CalcMoveSpeedAtAngle(new_move_speed_x, new_move_speed_y, dist_x, dist_y);
 
             mls.StageSpeeds[i].X = (mls.StageSpeeds[i].X * new_speed_at_angle) / old_speed_at_angle;
             mls.StageSpeeds[i].Y = (mls.StageSpeeds[i].Y * new_speed_at_angle) / old_speed_at_angle;

@@ -56,11 +56,11 @@ private:
 static size_t MaxLoadAtOnce = DEFAULT_SOUNDLOADATONCE_KB;
 static SoundCache SndCache;
 
-void soundcache_set_rules(size_t max_loadatonce, size_t max_cachesize)
+void soundcache_set_rules(size_t max_load_at_once, size_t max_cache_size)
 {
-    MaxLoadAtOnce = max_loadatonce;
-    SndCache.SetMaxCacheSize(max_cachesize);
-    Debug::Printf("Sound cache set: %zu KB", max_cachesize / 1024);
+    MaxLoadAtOnce = max_load_at_once;
+    SndCache.SetMaxCacheSize(max_cache_size);
+    Debug::Printf("Sound cache set: %zu KB", max_cache_size / 1024);
 }
 
 void soundcache_clear()
@@ -68,56 +68,56 @@ void soundcache_clear()
     SndCache.Clear();
 }
 
-void soundcache_precache(const AssetPath &apath)
+void soundcache_precache(const AssetPath &asset_path)
 {
     if (SndCache.GetMaxCacheSize() == 0)
         return; // cache is disabled
-    if (SndCache.Exists(apath.Name))
+    if (SndCache.Exists(asset_path.Name))
         return; // already in cache
-    auto s_in = EngineServices::Current().Assets->OpenAsset(apath);
+    auto s_in = EngineServices::Current().Assets->OpenAsset(asset_path);
     if (!s_in)
         return; // failed to open asset
     size_t asset_size = static_cast<size_t>(s_in->GetLength());
     if (asset_size > MaxLoadAtOnce)
         return; // too big for the cache
     // Read and put into the cache
-    auto sounddata = std::make_shared<std::vector<uint8_t>>(asset_size);
-    s_in->Read(sounddata->data(), asset_size);
-    SndCache.Put(apath.Name, sounddata);
+    auto sound_data = std::make_shared<std::vector<uint8_t>>(asset_size);
+    s_in->Read(sound_data->data(), asset_size);
+    SndCache.Put(asset_path.Name, sound_data);
 }
 
-std::unique_ptr<SoundClip> load_sound_clip(const AssetPath &apath, const char *extension_hint, bool loop)
+std::unique_ptr<SoundClip> load_sound_clip(const AssetPath &asset_path, const char *extension_hint, bool loop)
 {
     size_t asset_size;
     std::unique_ptr<Stream> s_in;
-    auto sounddata = SndCache.Get(apath.Name);
-    if (sounddata)
+    auto sound_data = SndCache.Get(asset_path.Name);
+    if (sound_data)
     {
-        asset_size = sounddata->size();
+        asset_size = sound_data->size();
     }
     else
     {
-        s_in = EngineServices::Current().Assets->OpenAsset(apath);
+        s_in = EngineServices::Current().Assets->OpenAsset(asset_path);
         if (!s_in)
             return nullptr;
         asset_size = static_cast<size_t>(s_in->GetLength());
     }
 
-    const auto asset_ext = AGS::Common::Path::GetFileExtension(apath.Name);
+    const auto asset_ext = AGS::Common::Path::GetFileExtension(asset_path.Name);
     const auto ext_hint = asset_ext.IsEmpty() ? String(extension_hint) : asset_ext;
 
     int slot{};
     // If sound data was cached, or asset's size is small enough to load at once,
     // then load/use it and update the cache if necessary
-    if (sounddata || asset_size <= MaxLoadAtOnce)
+    if (sound_data || asset_size <= MaxLoadAtOnce)
     {
-        if (!sounddata)
+        if (!sound_data)
         {
-            sounddata.reset(new std::vector<uint8_t>(asset_size));
-            s_in->Read(sounddata->data(), asset_size);
-            SndCache.Put(apath.Name, sounddata);
+            sound_data.reset(new std::vector<uint8_t>(asset_size));
+            s_in->Read(sound_data->data(), asset_size);
+            SndCache.Put(asset_path.Name, sound_data);
         }
-        slot = audio_core_slot_init(sounddata, ext_hint, loop);
+        slot = audio_core_slot_init(sound_data, ext_hint, loop);
     }
     // Otherwise, if asset's size is too large, start streaming
     else

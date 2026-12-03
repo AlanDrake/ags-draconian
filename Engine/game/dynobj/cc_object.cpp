@@ -36,13 +36,13 @@ size_t CCObject::CalcSerializeSize(const void * /*address*/)
 
 void CCObject::Serialize(const void *address, Stream *out)
 {
-    const ScriptObject *shh = static_cast<const ScriptObject *>(address);
-    out->WriteInt32(shh->id);
+    const ScriptObject *obj = static_cast<const ScriptObject *>(address);
+    out->WriteInt32(obj->id);
 }
 
 void CCObject::Unserialize(int index, Stream *in, size_t /*data_sz*/)
 {
     Game &game = Game::Current();
-    int num = in->ReadInt32();
-    RegisterRestoredStaticObject(index, game.ScObjects, game.Handles.Objects, num, this);
+    int obj_id = in->ReadInt32();
+    RegisterRestoredStaticObject(index, game.ScObjects, game.Handles.Objects, obj_id, this);
 }

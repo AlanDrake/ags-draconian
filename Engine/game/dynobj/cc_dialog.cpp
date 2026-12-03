@@ -36,13 +36,13 @@ size_t CCDialog::CalcSerializeSize(const void * /*address*/)
 
 void CCDialog::Serialize(const void *address, Stream *out)
 {
-    const ScriptDialog *shh = static_cast<const ScriptDialog *>(address);
-    out->WriteInt32(shh->id);
+    const ScriptDialog *dialog = static_cast<const ScriptDialog *>(address);
+    out->WriteInt32(dialog->id);
 }
 
 void CCDialog::Unserialize(int index, Stream *in, size_t /*data_sz*/)
 {
     Game &game = Game::Current();
-    int num = in->ReadInt32();
-    RegisterRestoredStaticObject(index, game.ScDialogs, game.Handles.Dialogs, num, this);
+    int dialog_id = in->ReadInt32();
+    RegisterRestoredStaticObject(index, game.ScDialogs, game.Handles.Dialogs, dialog_id, this);
 }

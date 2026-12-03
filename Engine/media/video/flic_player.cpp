@@ -34,8 +34,8 @@ HError FlicPlayer::OpenImpl(std::unique_ptr<Common::Stream> data_stream, const S
                             int /*target_depth*/)
 {
     data_stream->Seek(8);
-    const int fliwidth = data_stream->ReadInt16();
-    const int fliheight = data_stream->ReadInt16();
+    const int fli_width = data_stream->ReadInt16();
+    const int fli_height = data_stream->ReadInt16();
     data_stream->Seek(0, kSeekBegin);
 
     PACKFILE *pf = PackfileFromStream(std::move(data_stream));
@@ -46,12 +46,12 @@ HError FlicPlayer::OpenImpl(std::unique_ptr<Common::Stream> data_stream, const S
     }
     _pf = pf;
 
-    Debug::Printf("FlicPlayer: opened video: %dx%d 8-bit, fps: %d", fliwidth, fliheight, 1000 / fli_speed);
+    Debug::Printf("FlicPlayer: opened video: %dx%d 8-bit, fps: %d", fli_width, fli_height, 1000 / fli_speed);
 
     get_palette_range(_oldpal, 0, 255);
 
     _frameDepth = 8;
-    _frameSize = Size(fliwidth, fliheight);
+    _frameSize = Size(fli_width, fli_height);
     _frameRate = 1000.f / fli_speed;
     _frameTime = fli_speed;
     _frameCount = static_cast<uint32_t>(fli_frame_count);
@@ -78,9 +78,9 @@ void FlicPlayer::CloseImpl()
     set_palette_range(_oldpal, 0, 255, 0);
 }
 
-bool FlicPlayer::NextVideoFrame(Bitmap *dst, float &ts)
+bool FlicPlayer::NextVideoFrame(Bitmap *dst, float &timestamp)
 {
-    ts = -1.f; // reset in case of error
+    timestamp = -1.f; // reset in case of error
 
     // actual FLI playback state, base on original Allegro 4's do_play_fli
 
@@ -99,7 +99,7 @@ bool FlicPlayer::NextVideoFrame(Bitmap *dst, float &ts)
              1 + fli_bmp_dirty_to - fli_bmp_dirty_from);
     }
 
-    ts = _videoFramesDecoded * _frameTime;
+    timestamp = _videoFramesDecoded * _frameTime;
     _videoFramesDecoded++;
     reset_fli_variables();
     return true;

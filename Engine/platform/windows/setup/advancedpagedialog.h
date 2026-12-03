@@ -45,7 +45,7 @@ protected:
 
     // Event handlers
     INT_PTR OnInitDialog() override;
-    INT_PTR OnDialogEvent(UINT uMsg, WPARAM wParam, LPARAM lParam) override;
+    INT_PTR OnDialogEvent(UINT msg, WPARAM wparam, LPARAM lparam) override;
 
 private:
     static const int MouseSpeedMin = 1;
@@ -138,7 +138,7 @@ protected:
 
     // Event handlers
     INT_PTR OnInitDialog() override;
-    INT_PTR OnDialogEvent(UINT uMsg, WPARAM wParam, LPARAM lParam) override;
+    INT_PTR OnDialogEvent(UINT msg, WPARAM wparam, LPARAM lparam) override;
     INT_PTR OnCommand(WORD id) override;
 
 private:

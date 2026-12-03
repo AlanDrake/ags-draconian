@@ -49,7 +49,7 @@ void walkbehinds_recalc();
 void walkbehinds_generate_sprites();
 // Edits the given game object's sprite, cutting out pixels covered by walk-behinds;
 // returns whether any pixels were updated
-bool walkbehinds_cropout(Room &room, AGS::Common::Bitmap *sprit, int sprx, int spry, int basel);
+bool walkbehinds_cropout(Room &room, AGS::Common::Bitmap *sprite, int sprite_x, int sprite_y, int baseline);
 
 struct ScriptWalkbehind;
 
@@ -74,5 +74,5 @@ void Walkbehind_SetBaseline(ScriptWalkbehind *wb, int baseline);
 // Script API: Walkbehind::get_ScriptName
 const char *Walkbehind_GetScriptName(ScriptWalkbehind *wb);
 
-void SetWalkBehindBase(int wa, int bl);
-int GetWalkBehindBase(int wa);
+void SetWalkBehindBase(int wb_id, int baseline);
+int GetWalkBehindBase(int wb_id);

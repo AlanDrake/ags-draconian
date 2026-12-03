@@ -379,10 +379,10 @@ static bool video_check_user_input(VideoSkipType skip)
     {
         if (type == kInputKeyboard)
         {
-            KeyInput ki;
-            if (run_service_key_controls(ki) && !IsAGSServiceKey(ki.Key))
+            KeyInput key_input;
+            if (run_service_key_controls(key_input) && !IsAGSServiceKey(key_input.Key))
             {
-                if ((ki.Key == eAGSKeyCodeEscape) && (skip == VideoSkipEscape))
+                if ((key_input.Key == eAGSKeyCodeEscape) && (skip == VideoSkipEscape))
                     return true; // skip on Escape key
                 if (skip >= VideoSkipAnyKey)
                     return true; // skip on any key
@@ -390,15 +390,15 @@ static bool video_check_user_input(VideoSkipType skip)
         }
         else if (type == kInputMouse)
         {
-            eAGSMouseButton mbut;
-            if (run_service_mb_controls(mbut) && (skip == VideoSkipKeyOrMouse))
+            eAGSMouseButton mouse_button;
+            if (run_service_mb_controls(mouse_button) && (skip == VideoSkipKeyOrMouse))
                 return true; // skip on mouse click
         }
         else if (type == kInputGamepad)
         {
-            GamepadInput gbut;
-            if (run_service_gamepad_controls(gbut) && (skip == VideoSkipAnyKey) &&
-                is_default_gamepad_skip_button_pressed(gbut.Button))
+            GamepadInput gamepad_input;
+            if (run_service_gamepad_controls(gamepad_input) && (skip == VideoSkipAnyKey) &&
+                is_default_gamepad_skip_button_pressed(gamepad_input.Button))
                 return true; // skip on ABXY
         }
     }
@@ -434,19 +434,19 @@ static HError video_single_run(const String &asset_name, int video_flags, int st
     return HError::None();
 }
 
-HError play_flc_video(int numb, int video_flags, int state_flags, VideoSkipType skip)
+HError play_flc_video(int flic_number, int video_flags, int state_flags, VideoSkipType skip)
 {
     EngineServices &services = EngineServices::Current();
     // Try couple of various filename formats
-    String flicname = String::FromFormat("flic%d.flc", numb);
-    if (!services.Assets->DoesAssetExist(flicname))
+    String flic_name = String::FromFormat("flic%d.flc", flic_number);
+    if (!services.Assets->DoesAssetExist(flic_name))
     {
-        flicname.Format("flic%d.fli", numb);
-        if (!services.Assets->DoesAssetExist(flicname))
-            return new Error("FLIC animation flic%d.flc nor flic%d.fli were found", numb, numb);
+        flic_name.Format("flic%d.fli", flic_number);
+        if (!services.Assets->DoesAssetExist(flic_name))
+            return new Error("FLIC animation flic%d.flc nor flic%d.fli were found", flic_number, flic_number);
     }
 
-    return video_single_run(flicname, video_flags, state_flags, skip);
+    return video_single_run(flic_name, video_flags, state_flags, skip);
 }
 
 HError play_theora_video(const String &name, int video_flags, int state_flags, VideoSkipType skip)

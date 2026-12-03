@@ -102,7 +102,7 @@ enum VideoSkipType
 AGS::Common::HError play_theora_video(const AGS::Common::String &name, int video_flags, int state_flags,
                                       AGS::Engine::VideoSkipType skip);
 // Start a blocking FLIC playback
-AGS::Common::HError play_flc_video(int numb, int video_flags, int state_flags, AGS::Engine::VideoSkipType skip);
+AGS::Common::HError play_flc_video(int flic_number, int video_flags, int state_flags, AGS::Engine::VideoSkipType skip);
 // Pause the active blocking video
 void video_single_pause();
 // Resume the active blocking video

@@ -42,42 +42,42 @@ String trans_name;
 String trans_filename;
 Translation trans;
 
-FontDef construct_font_override(const FontDef *base_finfo, const FontDef &finfo, int fields)
+FontDef construct_font_override(const FontDef *base_font_def, const FontDef &font_def, int fields)
 {
-    if (base_finfo)
+    if (base_font_def)
     {
-        FontDef out_info = *base_finfo;
+        FontDef out_font_def = *base_font_def;
         if (fields & kFontField_Size)
         {
-            out_info.Size = finfo.Size;
-            out_info.SizeMultiplier = finfo.SizeMultiplier;
+            out_font_def.Size = font_def.Size;
+            out_font_def.SizeMultiplier = font_def.SizeMultiplier;
         }
         if (fields & kFontField_OutlineStyle)
-            out_info.Outline = finfo.Outline;
+            out_font_def.Outline = font_def.Outline;
         if (fields & kFontField_AutoOutlineStyle)
-            out_info.AutoOutlineStyle = finfo.AutoOutlineStyle;
+            out_font_def.AutoOutlineStyle = font_def.AutoOutlineStyle;
         if (fields & kFontField_AutoOutlineThickness)
-            out_info.AutoOutlineThickness = finfo.AutoOutlineThickness;
+            out_font_def.AutoOutlineThickness = font_def.AutoOutlineThickness;
         if (fields & kFontField_VerticalOffset)
-            out_info.OffsetY = finfo.OffsetY;
+            out_font_def.OffsetY = font_def.OffsetY;
         if (fields & kFontField_LineSpacing)
-            out_info.LineSpacing = finfo.LineSpacing;
+            out_font_def.LineSpacing = font_def.LineSpacing;
         if (fields & kFontField_CharacterSpacing)
-            out_info.CharacterSpacing = finfo.CharacterSpacing;
+            out_font_def.CharacterSpacing = font_def.CharacterSpacing;
         if (fields & kFontField_TTFMetricsFixup)
-            out_info.Flags = (out_info.Flags & ~FFLG_ASCENDERFIXUP) | (finfo.Flags & FFLG_ASCENDERFIXUP);
+            out_font_def.Flags = (out_font_def.Flags & ~FFLG_ASCENDERFIXUP) | (font_def.Flags & FFLG_ASCENDERFIXUP);
         if (fields & kFontField_HeightDefinition)
         {
-            out_info.Flags = (out_info.Flags & ~FFLG_FONTHEIGHTMASK) | (finfo.Flags & FFLG_FONTHEIGHTMASK);
-            out_info.CustomHeight = finfo.CustomHeight;
+            out_font_def.Flags = (out_font_def.Flags & ~FFLG_FONTHEIGHTMASK) | (font_def.Flags & FFLG_FONTHEIGHTMASK);
+            out_font_def.CustomHeight = font_def.CustomHeight;
         }
         // FIXME: this is hacky, figure out a better method to update internal fields based on flags
-        out_info.SetFlags(out_info.Flags);
-        return out_info;
+        out_font_def.SetFlags(out_font_def.Flags);
+        return out_font_def;
     }
     else
     {
-        return finfo;
+        return font_def;
     }
 }
 
@@ -88,20 +88,20 @@ void init_font_overrides(const Translation &trans)
     for (const auto &font_override : trans.FontOverrides)
     {
         const int font_id = font_override.first;
-        const auto &fover = font_override.second;
-        const auto &finfo = fover.Finfo;
-        const auto &fields = fover.Fields;
+        const auto &override_data = font_override.second;
+        const auto &font_def = override_data.Finfo;
+        const auto &fields = override_data.Fields;
         // If FontID is available, this means we should copy another existing font,
         // otherwise use FontDef properties to load a new font
-        const int use_font_id = finfo.ID;
+        const int use_font_id = font_def.ID;
         if (use_font_id >= 0)
         {
             if (static_cast<uint32_t>(use_font_id) < game_def.Fonts.size())
             {
                 Debug::Printf("Init font's %d override using replacement font %d and provided parameters", font_id,
                               use_font_id);
-                FontDef use_finfo = construct_font_override(&game_def.Fonts[use_font_id], finfo, fields);
-                load_game_font(font_id, use_finfo, game.LoadedDataVersion);
+                FontDef use_font_def = construct_font_override(&game_def.Fonts[use_font_id], font_def, fields);
+                load_game_font(font_id, use_font_def, game.LoadedDataVersion);
             }
             else
             {
@@ -109,12 +109,12 @@ void init_font_overrides(const Translation &trans)
                               font_id, use_font_id);
             }
         }
-        else if (!finfo.AssetFileName.IsEmpty())
+        else if (!font_def.AssetFileName.IsEmpty())
         {
             Debug::Printf("Init font's %d override using file %s and provided parameters", font_id,
-                          finfo.AssetFileName.GetCStr());
-            FontDef use_finfo = construct_font_override(nullptr, finfo, fields);
-            load_game_font(font_id, use_finfo, game.LoadedDataVersion);
+                          font_def.AssetFileName.GetCStr());
+            FontDef use_font_def = construct_font_override(nullptr, font_def, fields);
+            load_game_font(font_id, use_font_def, game.LoadedDataVersion);
         }
         else
         {
@@ -314,14 +314,14 @@ const char *get_translation(const char *text)
         return ""; // don't try translating an empty line
 
     // check if a plugin wants to translate it - if so, return that
-    const char *pl_result =
+    const char *plugin_result =
         reinterpret_cast<const char *>(pl_run_plugin_hooks(kPluginEvt_TranslateText, reinterpret_cast<intptr_t>(text)));
-    if (pl_result)
-        return pl_result;
+    if (plugin_result)
+        return plugin_result;
 
-    const auto &transtree = get_translation_tree();
-    const auto it = transtree.find(String::Wrapper(text));
-    if (it != transtree.end())
+    const auto &trans_tree = get_translation_tree();
+    const auto it = trans_tree.find(String::Wrapper(text));
+    if (it != trans_tree.end())
         return it->second.GetCStr();
     // return the original text
     return text;

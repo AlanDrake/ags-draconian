@@ -29,12 +29,12 @@
 
 using namespace AGS::Common;
 
-int Parser_FindWordID(const char *wordToFind)
+int Parser_FindWordID(const char *word_to_find)
 {
     uint16_t word_id = WordsDictionary::INVALIDWORD;
     auto *parser = GetBaseTextParser();
     if (parser)
-        word_id = parser->FindWordInDictionary(String::Wrapper(wordToFind));
+        word_id = parser->FindWordInDictionary(String::Wrapper(word_to_find));
     return word_id != WordsDictionary::INVALIDWORD ? word_id : -1;
 }
 
@@ -60,7 +60,7 @@ void ParseText(const char *text)
 // Said: call with argument for example "get apple"; we then check
 // word by word if it matches (using dictonary ID equivalence to match
 // synonyms). Returns 1 if it does, 0 if not.
-int Parser_Said(const char *checkwords)
+int Parser_Said(const char *check_words)
 {
     Game &game = Game::Current();
     ITextParser *parser = nullptr;
@@ -69,7 +69,7 @@ int Parser_Said(const char *checkwords)
     // must parse the input using base word dictionary.
     if (game.Options[OPT_AUTOTRANSPARSERSAID])
     {
-        checkwords = get_translation(checkwords);
+        check_words = get_translation(check_words);
         parser = GetTranslationTextParser();
     }
     else
@@ -81,7 +81,7 @@ int Parser_Said(const char *checkwords)
         return 0;
 
     ITextParser::ParsedPattern pattern;
-    if (parser->ParsePattern(checkwords, pattern, MAX_PARSED_WORDS, nullptr))
+    if (parser->ParsePattern(check_words, pattern, MAX_PARSED_WORDS, nullptr))
     {
         return parser->MatchPattern(game.Play.ParsedWords, pattern) ? 1 : 0;
     }
@@ -95,7 +95,7 @@ class TextParser : public ITextParser
 public:
     TextParser(const WordsDictionary *dict, bool is_unicode, const String &locale_name);
 
-    uint16_t FindWordInDictionary(const String &lookfor) const override;
+    uint16_t FindWordInDictionary(const String &look_for) const override;
     // Parses a simple sentence, e.g. a user input, and converts it to the word ID list
     bool ParseSentence(const String &src_text, ParsedSentence &words, size_t max_words,
                        String *bad_parsed_word) override;
@@ -155,12 +155,12 @@ TextParser::TextParser(const WordsDictionary *dict, bool is_unicode, const Strin
 {
 }
 
-uint16_t TextParser::FindWordInDictionary(const String &lookfor) const
+uint16_t TextParser::FindWordInDictionary(const String &look_for) const
 {
     if (_dict == nullptr)
         return WordsDictionary::INVALIDWORD;
 
-    uint16_t word_id = _dict->FindWord(lookfor);
+    uint16_t word_id = _dict->FindWord(look_for);
     if (word_id != WordsDictionary::INVALIDWORD)
         return word_id;
     return WordsDictionary::INVALIDWORD;

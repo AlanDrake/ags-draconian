@@ -45,7 +45,7 @@ private:
     void CloseImpl() override;
     bool RewindImpl() override;
     // Retrieves next video frame, implementation-specific
-    bool NextVideoFrame(Common::Bitmap *dst, float &ts) override;
+    bool NextVideoFrame(Common::Bitmap *dst, float &timestamp) override;
     // Retrieves next audio frame, implementation-specific
     bool NextAudioFrame(SoundBuffer &audio_buf) override;
     // Checks the next video frame in stream and returns its timestamp.

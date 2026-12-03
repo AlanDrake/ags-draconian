@@ -208,9 +208,9 @@ void Mouse::SetMouse2Touch(bool enable)
     SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, enable ? "1" : "0");
 }
 
-void Mouse::SetSpeedUnit(float f)
+void Mouse::SetSpeedUnit(float unit)
 {
-    SpeedUnit = f;
+    SpeedUnit = unit;
     Speed = SpeedVal / SpeedUnit;
 }
 

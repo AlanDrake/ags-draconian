@@ -21,30 +21,30 @@
 
 void NamedPipesAGSDebugger::SendAcknowledgement()
 {
-    DWORD bytesWritten;
-    WriteFile(_hPipeSending, "MSGACK", 6, &bytesWritten, nullptr);
+    DWORD bytes_written;
+    WriteFile(_hPipeSending, "MSGACK", 6, &bytes_written, nullptr);
 }
 
 
-NamedPipesAGSDebugger::NamedPipesAGSDebugger(const char *instanceToken)
+NamedPipesAGSDebugger::NamedPipesAGSDebugger(const char *instance_token)
 {
     _hPipeSending = nullptr;
     _hPipeReading = nullptr;
-    _instanceToken = instanceToken;
+    _instanceToken = instance_token;
 }
 
 bool NamedPipesAGSDebugger::Initialize()
 {
     // can't use a single duplex pipe as it was deadlocking
-    char pipeNameBuffer[MAX_PATH_SZ];
-    WCHAR wpipeNameBuf[MAX_PATH_SZ];
-    snprintf(pipeNameBuffer, MAX_PATH_SZ, "\\\\.\\pipe\\AGSEditorDebuggerGameToEd%s", _instanceToken);
-    MultiByteToWideChar(CP_UTF8, 0, pipeNameBuffer, -1, wpipeNameBuf, MAX_PATH_SZ);
-    _hPipeSending = CreateFileW(wpipeNameBuf, GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    char pipe_name[MAX_PATH_SZ];
+    WCHAR wide_pipe_name[MAX_PATH_SZ];
+    snprintf(pipe_name, MAX_PATH_SZ, "\\\\.\\pipe\\AGSEditorDebuggerGameToEd%s", _instanceToken);
+    MultiByteToWideChar(CP_UTF8, 0, pipe_name, -1, wide_pipe_name, MAX_PATH_SZ);
+    _hPipeSending = CreateFileW(wide_pipe_name, GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
 
-    snprintf(pipeNameBuffer, MAX_PATH_SZ, "\\\\.\\pipe\\AGSEditorDebuggerEdToGame%s", _instanceToken);
-    MultiByteToWideChar(CP_UTF8, 0, pipeNameBuffer, -1, wpipeNameBuf, MAX_PATH_SZ);
-    _hPipeReading = CreateFileW(wpipeNameBuf, GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    snprintf(pipe_name, MAX_PATH_SZ, "\\\\.\\pipe\\AGSEditorDebuggerEdToGame%s", _instanceToken);
+    MultiByteToWideChar(CP_UTF8, 0, pipe_name, -1, wide_pipe_name, MAX_PATH_SZ);
+    _hPipeReading = CreateFileW(wide_pipe_name, GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
 
     if ((_hPipeReading == INVALID_HANDLE_VALUE) || (_hPipeSending == INVALID_HANDLE_VALUE))
         return false;
@@ -64,29 +64,29 @@ void NamedPipesAGSDebugger::Shutdown()
 
 bool NamedPipesAGSDebugger::SendMessageToEditor(const char *message)
 {
-    DWORD bytesWritten;
-    return (WriteFile(_hPipeSending, message, strlen(message), &bytesWritten, nullptr) != 0);
+    DWORD bytes_written;
+    return (WriteFile(_hPipeSending, message, strlen(message), &bytes_written, nullptr) != 0);
 }
 
 bool NamedPipesAGSDebugger::IsMessageAvailable()
 {
-    DWORD bytesAvailable = 0;
-    PeekNamedPipe(_hPipeReading, nullptr, 0, nullptr, &bytesAvailable, nullptr);
+    DWORD bytes_available = 0;
+    PeekNamedPipe(_hPipeReading, nullptr, 0, nullptr, &bytes_available, nullptr);
 
-    return (bytesAvailable > 0);
+    return (bytes_available > 0);
 }
 
 char *NamedPipesAGSDebugger::GetNextMessage()
 {
-    DWORD bytesAvailable = 0;
-    PeekNamedPipe(_hPipeReading, nullptr, 0, nullptr, &bytesAvailable, nullptr);
+    DWORD bytes_available = 0;
+    PeekNamedPipe(_hPipeReading, nullptr, 0, nullptr, &bytes_available, nullptr);
 
-    if (bytesAvailable > 0)
+    if (bytes_available > 0)
     {
-        char *buffer = (char *)malloc(bytesAvailable + 1);
-        DWORD bytesRead = 0;
-        ReadFile(_hPipeReading, buffer, bytesAvailable, &bytesRead, nullptr);
-        buffer[bytesRead] = 0;
+        char *buffer = (char *)malloc(bytes_available + 1);
+        DWORD bytes_read = 0;
+        ReadFile(_hPipeReading, buffer, bytes_available, &bytes_read, nullptr);
+        buffer[bytes_read] = 0;
 
         SendAcknowledgement();
         return buffer;

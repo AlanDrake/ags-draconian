@@ -41,7 +41,7 @@ struct ObjectEvent;
 
 int ViewFrame_GetFlipped(ScriptViewFrame *svf);
 int ViewFrame_GetGraphic(ScriptViewFrame *svf);
-void ViewFrame_SetGraphic(ScriptViewFrame *svf, int newPic);
+void ViewFrame_SetGraphic(ScriptViewFrame *svf, int new_sprite);
 AudioClip *ViewFrame_GetLinkedAudio(ScriptViewFrame *svf);
 void ViewFrame_SetLinkedAudio(ScriptViewFrame *svf, AudioClip *clip);
 int ViewFrame_GetSpeed(ScriptViewFrame *svf);
@@ -86,10 +86,10 @@ void ViewFrame_SetSpeed(ScriptViewFrame *svf, int speed);
 int ViewFrame_GetXOffset(ScriptViewFrame *svf);
 
 // Script API: ViewFrame::set_XOffset
-void ViewFrame_SetXOffset(ScriptViewFrame *svf, int xoff);
+void ViewFrame_SetXOffset(ScriptViewFrame *svf, int x_offset);
 
 // Script API: ViewFrame::get_YOffset
 int ViewFrame_GetYOffset(ScriptViewFrame *svf);
 
 // Script API: ViewFrame::set_YOffset
-void ViewFrame_SetYOffset(ScriptViewFrame *svf, int yoff);
+void ViewFrame_SetYOffset(ScriptViewFrame *svf, int y_offset);

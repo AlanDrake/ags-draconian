@@ -60,9 +60,9 @@ ScriptViewport *Viewport_Unserialize(int handle, Stream *in, size_t /*data_sz*/)
     const int id = in->ReadInt32();
     if (id >= 0)
     {
-        auto scview = Game::Current().Viewports.RegisterRoomViewport(id, handle);
-        if (scview)
-            return scview;
+        auto script_viewport = Game::Current().Viewports.RegisterRoomViewport(id, handle);
+        if (script_viewport)
+            return script_viewport;
     }
     return new ScriptViewport(-1); // make invalid reference
 }

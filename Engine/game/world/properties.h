@@ -27,7 +27,7 @@ using AGS::Common::StringIMap;
 // Lastly, if the key is still not found, then the default schema value is
 // returned for the given property.
 int get_int_property(const StringIMap &st_prop, const StringIMap &rt_prop, const char *property);
-void get_text_property(const StringIMap &st_prop, const StringIMap &rt_prop, const char *property, char *bufer);
+void get_text_property(const StringIMap &st_prop, const StringIMap &rt_prop, const char *property, char *buffer);
 const char *get_text_property_dynamic_string(const StringIMap &st_prop, const StringIMap &rt_prop,
                                              const char *property);
 

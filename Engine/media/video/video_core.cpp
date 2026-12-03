@@ -94,7 +94,7 @@ static int avail_slot_id()
 static int video_core_slot_init(std::unique_ptr<VideoPlayer> player)
 {
     auto handle = avail_slot_id();
-    std::lock_guard<std::mutex> lk(g_vcore.poll_mutex_m);
+    std::lock_guard<std::mutex> lock(g_vcore.poll_mutex_m);
     g_vcore.slots_[handle] = std::move(player);
     g_vcore.poll_cv.notify_all();
     return handle;
@@ -129,16 +129,16 @@ int video_core_slot_init(std::unique_ptr<Stream> in, const String &name, const S
 
 VideoPlayerLock video_core_get_player(int slot_handle)
 {
-    std::unique_lock<std::mutex> ulk(g_vcore.poll_mutex_m);
+    std::unique_lock<std::mutex> lock(g_vcore.poll_mutex_m);
     auto it = g_vcore.slots_.find(slot_handle);
     if (it == g_vcore.slots_.end())
-        return VideoPlayerLock(nullptr, std::move(ulk), &g_vcore.poll_cv);
-    return VideoPlayerLock(it->second.get(), std::move(ulk), &g_vcore.poll_cv);
+        return VideoPlayerLock(nullptr, std::move(lock), &g_vcore.poll_cv);
+    return VideoPlayerLock(it->second.get(), std::move(lock), &g_vcore.poll_cv);
 }
 
 void video_core_slot_stop(int slot_handle)
 {
-    std::lock_guard<std::mutex> lk(g_vcore.poll_mutex_m);
+    std::lock_guard<std::mutex> lock(g_vcore.poll_mutex_m);
     g_vcore.slots_[slot_handle]->Stop();
     g_vcore.slots_.erase(slot_handle);
     g_vcore.poll_cv.notify_all();
@@ -168,13 +168,13 @@ void video_core_entry_poll()
 #if !defined(AGS_DISABLE_THREADS)
 static void video_core_entry()
 {
-    std::unique_lock<std::mutex> lk(g_vcore.poll_mutex_m);
+    std::unique_lock<std::mutex> lock(g_vcore.poll_mutex_m);
 
     while (g_vcore.video_core_thread_running)
     {
         video_core_entry_poll();
 
-        g_vcore.poll_cv.wait_for(lk, std::chrono::milliseconds(8));
+        g_vcore.poll_cv.wait_for(lock, std::chrono::milliseconds(8));
     }
 }
 #endif // !AGS_DISABLE_THREADS

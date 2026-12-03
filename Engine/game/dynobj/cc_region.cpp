@@ -35,13 +35,13 @@ size_t CCRegion::CalcSerializeSize(const void * /*address*/)
 
 void CCRegion::Serialize(const void *address, Stream *out)
 {
-    const ScriptRegion *shh = static_cast<const ScriptRegion *>(address);
-    out->WriteInt32(shh->id);
+    const ScriptRegion *region = static_cast<const ScriptRegion *>(address);
+    out->WriteInt32(region->id);
 }
 
 void CCRegion::Unserialize(int index, Stream *in, size_t /*data_sz*/)
 {
     Game &game = Game::Current();
-    int num = in->ReadInt32();
-    RegisterRestoredStaticObject(index, game.ScRegions, game.Handles.Regions, num, this);
+    int region_id = in->ReadInt32();
+    RegisterRestoredStaticObject(index, game.ScRegions, game.Handles.Regions, region_id, this);
 }

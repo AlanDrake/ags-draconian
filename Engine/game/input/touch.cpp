@@ -101,13 +101,13 @@ ScriptTouchPointer *Touch_GetTouchPointers(int pointer_id)
         return static_cast<ScriptTouchPointer *>(ccGetObjectAddressFromHandle(handles[pointer_id]));
     }
 
-    auto *tpointer = new ScriptTouchPointer(pointer_id);
-    const int handle = ccRegisterManagedObject(tpointer, tpointer);
+    auto *script_pointer = new ScriptTouchPointer(pointer_id);
+    const int handle = ccRegisterManagedObject(script_pointer, script_pointer);
     ccAddObjectReference(handle); // add internal ref
     if (handles.size() <= static_cast<size_t>(pointer_id))
         handles.resize(static_cast<size_t>(pointer_id) + 1);
     handles[pointer_id] = handle;
-    return tpointer;
+    return script_pointer;
 }
 
 bool ValidateTouchPointer(ScriptTouchPointer *tp, const char *apiname)

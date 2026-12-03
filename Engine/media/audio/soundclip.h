@@ -67,7 +67,7 @@ public:
     void pause();
     void resume();
     // Seeks to the position, where pos units depend on the audio type
-    void seek(int pos);
+    void seek(int position);
     // Seeks to the position in milliseconds
     void seek_ms(int pos_ms);
     // Synchronize this SoundClip with the audio subsystem:
@@ -152,9 +152,9 @@ public:
         paramsChanged = true;
     }
 
-    inline void set_panning(int newPanning)
+    inline void set_panning(int new_panning)
     {
-        panning = AGS::Common::Math::Clamp(newPanning, -100, 100);
+        panning = AGS::Common::Math::Clamp(new_panning, -100, 100);
         paramsChanged = true;
     }
 
@@ -175,7 +175,7 @@ private:
     }
 
     int posms_to_pos(int pos_ms);
-    int pos_to_posms(int pos);
+    int pos_to_posms(int position);
 
     // audio core slot handle
     const int slot_;

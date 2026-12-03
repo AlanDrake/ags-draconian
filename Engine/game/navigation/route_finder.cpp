@@ -85,9 +85,9 @@ bool MaskRouteFinder::FindNearestWalkablePoint(const Point &from_pt, Point &dst_
     return result;
 }
 
-void MaskRouteFinder::SetWalkableArea(const Bitmap *walkablearea, int coord_scale)
+void MaskRouteFinder::SetWalkableArea(const Bitmap *walkable_area, int coord_scale)
 {
-    _walkablearea = walkablearea;
+    _walkablearea = walkable_area;
     assert(coord_scale > 0);
     _coordScale = std::max(1, coord_scale);
     OnSetWalkableArea();

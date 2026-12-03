@@ -106,18 +106,18 @@ int32_t ManagedObjectPool::SubRefCheckDispose(int32_t handle)
     } // already disposed / disposing
 
     o.refCount--;
-    const auto newRefCount = o.refCount;
-    const auto canBeDisposed =
+    const auto new_ref_count = o.refCount;
+    const auto can_be_disposed =
         ((o.gcRefCount & ManagedObject::GC_FLAG_EXCLUDED) == 0) && (o.addr != disableDisposeForObject);
-    if (canBeDisposed && o.refCount <= 0)
+    if (can_be_disposed && o.refCount <= 0)
     {
         gcUsedList.erase(o.gcItUsed);
         Remove(o);
     }
     // object could be removed at this point, don't use any values.
-    ManagedObjectLog("Line %d SubRef: handle=%d new refcount=%d canBeDisposed=%d", currentline, handle, newRefCount,
-                     canBeDisposed);
-    return newRefCount;
+    ManagedObjectLog("Line %d SubRef: handle=%d new refcount=%d canBeDisposed=%d", currentline, handle, new_ref_count,
+                     can_be_disposed);
+    return new_ref_count;
 }
 
 int32_t ManagedObjectPool::SubRefNoCheck(int32_t handle)
@@ -384,8 +384,8 @@ void ManagedObjectPool::WriteToDisk(Stream *out)
 
 void ManagedObjectPool::WriteImpl(Common::Stream *out) const
 {
-    std::vector<uint8_t> serializeBuffer;
-    serializeBuffer.resize(SERIALIZE_BUFFER_SIZE);
+    std::vector<uint8_t> serialize_buffer;
+    serialize_buffer.resize(SERIALIZE_BUFFER_SIZE);
 
     out->WriteInt32(OBJECT_CACHE_MAGIC_NUMBER);
     out->WriteInt32(OBJECT_CACHE_SAVE_VERSION);
@@ -411,16 +411,16 @@ void ManagedObjectPool::WriteImpl(Common::Stream *out) const
         // write the type of the object
         StrUtil::WriteCStr(o.callback->GetType(), out);
         // now write the object data
-        int bytesWritten = o.callback->Serialize(o.addr, serializeBuffer.data(), serializeBuffer.size());
-        if ((bytesWritten < 0) && ((size_t)(-bytesWritten) > serializeBuffer.size()))
+        int bytes_written = o.callback->Serialize(o.addr, serialize_buffer.data(), serialize_buffer.size());
+        if ((bytes_written < 0) && ((size_t)(-bytes_written) > serialize_buffer.size()))
         {
             // buffer not big enough, re-allocate with requested size
-            serializeBuffer.resize(-bytesWritten);
-            bytesWritten = o.callback->Serialize(o.addr, serializeBuffer.data(), serializeBuffer.size());
+            serialize_buffer.resize(-bytes_written);
+            bytes_written = o.callback->Serialize(o.addr, serialize_buffer.data(), serialize_buffer.size());
         }
-        assert(bytesWritten >= 0);
-        out->WriteInt32(bytesWritten);
-        out->Write(serializeBuffer.data(), bytesWritten);
+        assert(bytes_written >= 0);
+        out->WriteInt32(bytes_written);
+        out->Write(serialize_buffer.data(), bytes_written);
         out->WriteInt32(o.refCount);
 
         ManagedObjectLog("Wrote handle = %d", o.handle);
@@ -447,15 +447,15 @@ int ManagedObjectPool::ReadFromDisk(Stream *in, ICCObjectCollectionReader *reade
         return -1;
     }
 
-    char typeNameBuffer[200];
-    std::vector<char> serializeBuffer;
-    serializeBuffer.resize(SERIALIZE_BUFFER_SIZE);
+    char type_name_buffer[200];
+    std::vector<char> serialize_buffer;
+    serialize_buffer.resize(SERIALIZE_BUFFER_SIZE);
 
-    int objectsSize = in->ReadInt32();
-    for (int i = 0; i < objectsSize; i++)
+    int object_count = in->ReadInt32();
+    for (int i = 0; i < object_count; i++)
     {
         auto handle = in->ReadInt32();
-        StrUtil::ReadCStr(typeNameBuffer, in, sizeof(typeNameBuffer));
+        StrUtil::ReadCStr(type_name_buffer, in, sizeof(type_name_buffer));
         const int32_t saved_size = in->ReadInt32();
         if (saved_size < 0)
         {
@@ -470,9 +470,9 @@ int ManagedObjectPool::ReadFromDisk(Stream *in, ICCObjectCollectionReader *reade
         while (read_bytes < num_bytes)
         {
             const size_t piece = std::min(num_bytes - read_bytes, max_piece);
-            if (serializeBuffer.size() < read_bytes + piece)
-                serializeBuffer.resize(read_bytes + piece);
-            const size_t got = in->Read(serializeBuffer.data() + read_bytes, piece);
+            if (serialize_buffer.size() < read_bytes + piece)
+                serialize_buffer.resize(read_bytes + piece);
+            const size_t got = in->Read(serialize_buffer.data() + read_bytes, piece);
             read_bytes += got;
             if (got < piece)
                 break;
@@ -481,7 +481,7 @@ int ManagedObjectPool::ReadFromDisk(Stream *in, ICCObjectCollectionReader *reade
         // before it was cut short (a truncated save), and the reader is never given a partial entry
         int32_t ref_count_le = 0;
         const size_t read_count = in->Read(&ref_count_le, sizeof(ref_count_le));
-        if ((handle < 1) || (handle > kMaxRestoredHandle) || (typeNameBuffer[0] == 0) || (read_bytes != num_bytes) ||
+        if ((handle < 1) || (handle > kMaxRestoredHandle) || (type_name_buffer[0] == 0) || (read_bytes != num_bytes) ||
             (read_count != sizeof(ref_count_le)))
         {
             cc_error("Invalid or incomplete object entry (#%d, handle %d)", i, handle);
@@ -489,7 +489,7 @@ int ManagedObjectPool::ReadFromDisk(Stream *in, ICCObjectCollectionReader *reade
         }
         const int ref_count = BBOp::Int32FromLE(ref_count_le);
         // Delegate work to ICCObjectReader; it gives its reason to cc_error
-        if (!reader->Unserialize(handle, typeNameBuffer, serializeBuffer.data(), saved_size))
+        if (!reader->Unserialize(handle, type_name_buffer, serialize_buffer.data(), saved_size))
             return -1;
         if (objects.IndexExists(handle))
         {

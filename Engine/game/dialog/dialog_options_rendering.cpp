@@ -34,110 +34,110 @@ bool DialogOptionsRendering_RunActiveOption(ScriptDialogOptionsRendering *opt_re
     return opt_render->chosenOptionID >= 0;
 }
 
-int DialogOptionsRendering_GetX(ScriptDialogOptionsRendering *dlgOptRender)
+int DialogOptionsRendering_GetX(ScriptDialogOptionsRendering *opt_render)
 {
-    return dlgOptRender->x;
+    return opt_render->x;
 }
 
-void DialogOptionsRendering_SetX(ScriptDialogOptionsRendering *dlgOptRender, int newX)
+void DialogOptionsRendering_SetX(ScriptDialogOptionsRendering *opt_render, int new_x)
 {
-    dlgOptRender->x = newX;
+    opt_render->x = new_x;
 }
 
-int DialogOptionsRendering_GetY(ScriptDialogOptionsRendering *dlgOptRender)
+int DialogOptionsRendering_GetY(ScriptDialogOptionsRendering *opt_render)
 {
-    return dlgOptRender->y;
+    return opt_render->y;
 }
 
-void DialogOptionsRendering_SetY(ScriptDialogOptionsRendering *dlgOptRender, int newY)
+void DialogOptionsRendering_SetY(ScriptDialogOptionsRendering *opt_render, int new_y)
 {
-    dlgOptRender->y = newY;
+    opt_render->y = new_y;
 }
 
-int DialogOptionsRendering_GetWidth(ScriptDialogOptionsRendering *dlgOptRender)
+int DialogOptionsRendering_GetWidth(ScriptDialogOptionsRendering *opt_render)
 {
-    return dlgOptRender->width;
+    return opt_render->width;
 }
 
-void DialogOptionsRendering_SetWidth(ScriptDialogOptionsRendering *dlgOptRender, int newWidth)
+void DialogOptionsRendering_SetWidth(ScriptDialogOptionsRendering *opt_render, int new_width)
 {
-    dlgOptRender->width = newWidth;
+    opt_render->width = new_width;
 }
 
-int DialogOptionsRendering_GetHeight(ScriptDialogOptionsRendering *dlgOptRender)
+int DialogOptionsRendering_GetHeight(ScriptDialogOptionsRendering *opt_render)
 {
-    return dlgOptRender->height;
+    return opt_render->height;
 }
 
-void DialogOptionsRendering_SetHeight(ScriptDialogOptionsRendering *dlgOptRender, int newHeight)
+void DialogOptionsRendering_SetHeight(ScriptDialogOptionsRendering *opt_render, int new_height)
 {
-    dlgOptRender->height = newHeight;
+    opt_render->height = new_height;
 }
 
-int DialogOptionsRendering_GetParserTextboxX(ScriptDialogOptionsRendering *dlgOptRender)
+int DialogOptionsRendering_GetParserTextboxX(ScriptDialogOptionsRendering *opt_render)
 {
-    return dlgOptRender->parserTextboxX;
+    return opt_render->parserTextboxX;
 }
 
-void DialogOptionsRendering_SetParserTextboxX(ScriptDialogOptionsRendering *dlgOptRender, int newX)
+void DialogOptionsRendering_SetParserTextboxX(ScriptDialogOptionsRendering *opt_render, int new_x)
 {
-    dlgOptRender->parserTextboxX = newX;
+    opt_render->parserTextboxX = new_x;
 }
 
-int DialogOptionsRendering_GetParserTextboxY(ScriptDialogOptionsRendering *dlgOptRender)
+int DialogOptionsRendering_GetParserTextboxY(ScriptDialogOptionsRendering *opt_render)
 {
-    return dlgOptRender->parserTextboxY;
+    return opt_render->parserTextboxY;
 }
 
-void DialogOptionsRendering_SetParserTextboxY(ScriptDialogOptionsRendering *dlgOptRender, int newY)
+void DialogOptionsRendering_SetParserTextboxY(ScriptDialogOptionsRendering *opt_render, int new_y)
 {
-    dlgOptRender->parserTextboxY = newY;
+    opt_render->parserTextboxY = new_y;
 }
 
-int DialogOptionsRendering_GetParserTextboxWidth(ScriptDialogOptionsRendering *dlgOptRender)
+int DialogOptionsRendering_GetParserTextboxWidth(ScriptDialogOptionsRendering *opt_render)
 {
-    return dlgOptRender->parserTextboxWidth;
+    return opt_render->parserTextboxWidth;
 }
 
-void DialogOptionsRendering_SetParserTextboxWidth(ScriptDialogOptionsRendering *dlgOptRender, int newWidth)
+void DialogOptionsRendering_SetParserTextboxWidth(ScriptDialogOptionsRendering *opt_render, int new_width)
 {
-    dlgOptRender->parserTextboxWidth = newWidth;
+    opt_render->parserTextboxWidth = new_width;
 }
 
-ScriptDialog *DialogOptionsRendering_GetDialogToRender(ScriptDialogOptionsRendering *dlgOptRender)
+ScriptDialog *DialogOptionsRendering_GetDialogToRender(ScriptDialogOptionsRendering *opt_render)
 {
-    return &Game::Current().ScDialogs[dlgOptRender->dialogID];
+    return &Game::Current().ScDialogs[opt_render->dialogID];
 }
 
-ScriptDrawingSurface *DialogOptionsRendering_GetSurface(ScriptDialogOptionsRendering *dlgOptRender)
+ScriptDrawingSurface *DialogOptionsRendering_GetSurface(ScriptDialogOptionsRendering *opt_render)
 {
     // Enforce that we only return a drawing surface inside "draw" callback
-    if (dlgOptRender->isInDraw)
+    if (opt_render->isInDraw)
     {
-        if (dlgOptRender->surfaceToRenderTo)
-            dlgOptRender->surfaceAccessed = true;
-        return dlgOptRender->surfaceToRenderTo;
+        if (opt_render->surfaceToRenderTo)
+            opt_render->surfaceAccessed = true;
+        return opt_render->surfaceToRenderTo;
     }
     return nullptr;
 }
 
-int DialogOptionsRendering_GetActiveOptionID(ScriptDialogOptionsRendering *dlgOptRender)
+int DialogOptionsRendering_GetActiveOptionID(ScriptDialogOptionsRendering *opt_render)
 {
-    return dlgOptRender->activeOptionID + 1;
+    return opt_render->activeOptionID + 1;
 }
 
-void DialogOptionsRendering_SetActiveOptionID(ScriptDialogOptionsRendering *dlgOptRender, int activeOptionID)
+void DialogOptionsRendering_SetActiveOptionID(ScriptDialogOptionsRendering *opt_render, int active_option_id)
 {
     Game &game = Game::Current();
-    int option_count = game.Dialogs[game.ScDialogs[dlgOptRender->dialogID].id].GetOptionCount();
-    if ((activeOptionID < 0) || (activeOptionID > option_count))
+    int option_count = game.Dialogs[game.ScDialogs[opt_render->dialogID].id].GetOptionCount();
+    if ((active_option_id < 0) || (active_option_id > option_count))
         quitprintf("DialogOptionsRenderingInfo.ActiveOptionID: invalid ID specified for this dialog (specified %d, "
                    "valid range: 1..%d)",
-                   activeOptionID, option_count);
+                   active_option_id, option_count);
 
-    if (dlgOptRender->activeOptionID != activeOptionID - 1)
+    if (opt_render->activeOptionID != active_option_id - 1)
     {
-        dlgOptRender->activeOptionID = activeOptionID - 1;
-        dlgOptRender->needRepaint = true;
+        opt_render->activeOptionID = active_option_id - 1;
+        opt_render->needRepaint = true;
     }
 }

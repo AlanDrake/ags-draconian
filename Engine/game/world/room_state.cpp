@@ -183,11 +183,11 @@ RoomState *GetRoomStateIfExists(int room)
 // Frees the state of the room, with the references it holds to the script shaders
 static void FreeRoomState(std::unique_ptr<RoomState> &room_state)
 {
-    RoomState *roomstat = room_state.get();
-    if (roomstat)
+    RoomState *state = room_state.get();
+    if (state)
     {
-        ccRemoveObjectHandle(roomstat->BgShaderHandle);
-        for (auto &obj : roomstat->Objects)
+        ccRemoveObjectHandle(state->BgShaderHandle);
+        for (auto &obj : state->Objects)
             ccRemoveObjectHandle(obj.ShaderHandle);
         room_state.reset();
     }

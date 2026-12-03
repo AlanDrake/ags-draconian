@@ -116,9 +116,9 @@ Point Camera::GetPivotOffset() const
     return _pivotOff;
 }
 
-void Camera::SetPivotOffset(const Point &pivot_off)
+void Camera::SetPivotOffset(const Point &pivot_offset)
 {
-    _pivotOff = pivot_off;
+    _pivotOff = pivot_offset;
     AdjustTransformations();
     _hasChangedPosition = true; // changing pivot shifts camera but does not change the rotation angle
 }
@@ -256,9 +256,9 @@ void Viewport::SetVisible(bool on)
     _hasChangedVisible = true;
 }
 
-void Viewport::SetZOrder(int zorder)
+void Viewport::SetZOrder(int z_order)
 {
-    _zorder = zorder;
+    _zorder = z_order;
     _hasChangedVisible = true;
 }
 
@@ -296,28 +296,28 @@ void Viewport::LinkCamera(PCamera cam)
     AdjustTransformation();
 }
 
-VpPoint Viewport::RoomToScreen(int roomx, int roomy, bool clip) const
+VpPoint Viewport::RoomToScreen(int room_x, int room_y, bool clip) const
 {
     auto cam = _camera.lock();
     if (!cam)
         return std::make_pair(Point(), -1);
-    glm::vec4 v = _c2vTransform * glmex::vec4(roomx, roomy);
+    glm::vec4 v = _c2vTransform * glmex::vec4(room_x, room_y);
     Point screen_pt(v.x, v.y);
     if (clip && !_position.IsInside(screen_pt))
         return std::make_pair(Point(), -1);
     return std::make_pair(screen_pt, _id);
 }
 
-VpPoint Viewport::ScreenToRoom(int scrx, int scry, bool clip) const
+VpPoint Viewport::ScreenToRoom(int screen_x, int screen_y, bool clip) const
 {
-    Point screen_pt(scrx, scry);
+    Point screen_pt(screen_x, screen_y);
     if (clip && !_position.IsInside(screen_pt))
         return std::make_pair(Point(), -1);
     auto cam = _camera.lock();
     if (!cam)
         return std::make_pair(Point(), -1);
 
-    glm::vec4 v = _v2cTransform * glmex::vec4(scrx, scry);
+    glm::vec4 v = _v2cTransform * glmex::vec4(screen_x, screen_y);
     Point p(v.x, v.y);
     return std::make_pair(p, _id);
 }

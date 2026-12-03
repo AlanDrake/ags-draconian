@@ -40,9 +40,9 @@ INT_PTR WinDialog::ShowModal(WinDialog *dialog, HWND parent_hwnd)
 // DoLockDlgRes - loads and locks a dialog template resource.
 // Returns a pointer to the locked resource.
 // lpszResName - name of the resource
-DLGTEMPLATE *DoLockDlgRes(HINSTANCE hinstance, LPCWSTR lpszResName)
+DLGTEMPLATE *DoLockDlgRes(HINSTANCE hinstance, LPCWSTR resource_name)
 {
-    HRSRC hrsrc = FindResourceW(nullptr, lpszResName, (LPCWSTR)RT_DIALOG);
+    HRSRC hrsrc = FindResourceW(nullptr, resource_name, (LPCWSTR)RT_DIALOG);
     HGLOBAL hglb = LoadResource(hinstance, hrsrc);
     return (DLGTEMPLATE *)LockResource(hglb);
 }
@@ -54,8 +54,8 @@ void WinDialog::CreateModeless(HWND parent_hwnd)
         return;
 
     HINSTANCE hinst = GetModuleHandleW(nullptr);
-    DLGTEMPLATE *dlgtempl = DoLockDlgRes(hinst, (LPCWSTR)GetTemplateID());
-    CreateDialogIndirectParamW(hinst, dlgtempl, parent_hwnd, (DLGPROC)WinDialog::DialogProc, (LONG_PTR)this);
+    DLGTEMPLATE *dialog_template = DoLockDlgRes(hinst, (LPCWSTR)GetTemplateID());
+    CreateDialogIndirectParamW(hinst, dialog_template, parent_hwnd, (DLGPROC)WinDialog::DialogProc, (LONG_PTR)this);
 }
 
 void WinDialog::Show(HWND insert_after, const Rect &pos)
@@ -69,41 +69,41 @@ void WinDialog::Hide()
     ShowWindow(_hwnd, SW_HIDE);
 }
 
-INT_PTR CALLBACK WinDialog::DialogProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
+INT_PTR CALLBACK WinDialog::DialogProc(HWND dialog_hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
 {
     WinDialog *dlg;
-    switch (uMsg)
+    switch (msg)
     {
     case WM_INITDIALOG:
         // Bind a dialog object pointer to HWND (we assume it was passed as lParam)
-        assert(lParam != NULL);
-        SetWindowLongPtrW(hwndDlg, GWLP_USERDATA, lParam);
-        if (lParam != NULL)
+        assert(lparam != NULL);
+        SetWindowLongPtrW(dialog_hwnd, GWLP_USERDATA, lparam);
+        if (lparam != NULL)
         {
-            dlg = (WinDialog *)lParam;
-            dlg->_hwnd = hwndDlg;
-            return dlg->OnDialogEvent(uMsg, wParam, lParam);
+            dlg = (WinDialog *)lparam;
+            dlg->_hwnd = dialog_hwnd;
+            return dlg->OnDialogEvent(msg, wparam, lparam);
         }
         return FALSE;
     default:
         // Retrieve a bound dialog object from HWND and call OnDialogEvent()
-        dlg = (WinDialog *)GetWindowLongPtrW(hwndDlg, GWLP_USERDATA);
+        dlg = (WinDialog *)GetWindowLongPtrW(dialog_hwnd, GWLP_USERDATA);
         if (dlg)
-            return dlg->OnDialogEvent(uMsg, wParam, lParam);
+            return dlg->OnDialogEvent(msg, wparam, lparam);
         return FALSE;
     }
 }
 
-INT_PTR WinDialog::OnDialogEvent(UINT uMsg, WPARAM wParam, LPARAM /*lParam*/)
+INT_PTR WinDialog::OnDialogEvent(UINT msg, WPARAM wparam, LPARAM /*lparam*/)
 {
-    switch (uMsg)
+    switch (msg)
     {
     case WM_INITDIALOG: return OnInitDialog();
     case WM_DESTROY: return OnDestroyDialog();
     case WM_COMMAND:
-        if (HIWORD(wParam) == CBN_SELCHANGE)
-            return OnListSelection(LOWORD(wParam));
-        return OnCommand(LOWORD(wParam));
+        if (HIWORD(wparam) == CBN_SELCHANGE)
+            return OnListSelection(LOWORD(wparam));
+        return OnCommand(LOWORD(wparam));
     default: return FALSE;
     }
 }

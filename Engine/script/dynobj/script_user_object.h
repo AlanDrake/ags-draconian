@@ -94,7 +94,7 @@ DynObjectRef CreatePointRef(int x, int y);
 // Resolves a managed Point struct object
 Point ResolvePoint(void *managed_point);
 // Resolves a dynamic array of managed Point objects
-bool ResolveArrayOfPoints(const void *arrobj, std::vector<Point> &points);
+bool ResolveArrayOfPoints(const void *array_object, std::vector<Point> &points);
 // Creates a dynamic array of managed Point structs
 DynObjectRef CreateArrayOfPoints(const std::vector<Point> &points);
 }; // namespace ScriptStructHelpers

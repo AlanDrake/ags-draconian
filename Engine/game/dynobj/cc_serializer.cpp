@@ -148,28 +148,28 @@ bool AGSDeSerializer::Unserialize(int index, const char *object_type, const char
     {
         // files cannot be restored properly -- so just recreate
         // the object; attempting any operations on it will fail
-        sc_File *scf = new sc_File();
-        ccRegisterUnserializedObject(index, scf, scf);
+        sc_File *script_file = new sc_File();
+        ccRegisterUnserializedObject(index, script_file, script_file);
     }
     else if (strcmp(object_type, "Overlay") == 0)
     {
-        ScriptOverlay *scf = new ScriptOverlay();
-        scf->Unserialize(index, &mems, data_sz);
+        ScriptOverlay *overlay = new ScriptOverlay();
+        overlay->Unserialize(index, &mems, data_sz);
     }
     else if (strcmp(object_type, "DateTime") == 0)
     {
-        ScriptDateTime *scf = new ScriptDateTime();
-        scf->Unserialize(index, &mems, data_sz);
+        ScriptDateTime *date_time = new ScriptDateTime();
+        date_time->Unserialize(index, &mems, data_sz);
     }
     else if (strcmp(object_type, "ViewFrame") == 0)
     {
-        ScriptViewFrame *scf = new ScriptViewFrame();
-        scf->Unserialize(index, &mems, data_sz);
+        ScriptViewFrame *view_frame = new ScriptViewFrame();
+        view_frame->Unserialize(index, &mems, data_sz);
     }
     else if (strcmp(object_type, "DynamicSprite") == 0)
     {
-        ScriptDynamicSprite *scf = new ScriptDynamicSprite();
-        scf->Unserialize(index, &mems, data_sz);
+        ScriptDynamicSprite *sprite = new ScriptDynamicSprite();
+        sprite->Unserialize(index, &mems, data_sz);
     }
     else if (strcmp(object_type, "DrawingSurface") == 0)
     {
@@ -214,8 +214,8 @@ bool AGSDeSerializer::Unserialize(int index, const char *object_type, const char
     else if (strcmp(object_type, "Joystick") == 0)
     {
         // joysticks cannot be restored properly, any operation will fail
-        auto *scj = new ScriptJoystick();
-        ccRegisterUnserializedObject(index, scj, scj);
+        auto *joystick = new ScriptJoystick();
+        ccRegisterUnserializedObject(index, joystick, joystick);
     }
     else if (strcmp(object_type, "MotionPath") == 0)
     {
@@ -234,8 +234,8 @@ bool AGSDeSerializer::Unserialize(int index, const char *object_type, const char
     }
     else if (strcmp(object_type, "AnimatedOverlay") == 0)
     {
-        ScriptAnimatedOverlay *sc_aover = new ScriptAnimatedOverlay();
-        sc_aover->Unserialize(index, &mems, data_sz);
+        ScriptAnimatedOverlay *animated_overlay = new ScriptAnimatedOverlay();
+        animated_overlay->Unserialize(index, &mems, data_sz);
     }
     else
     {

@@ -38,7 +38,7 @@ void audio_core_shutdown();
 
 // Audio core config
 // Set new master volume, affects all slots
-void audio_core_set_master_volume(float newvol);
+void audio_core_set_master_volume(float new_volume);
 
 // Audio slot controls: slots are abstract holders for a playback.
 //

@@ -52,7 +52,7 @@ protected:
     virtual UINT GetTemplateID() const { return -1; }
 
     // Event handlers
-    virtual INT_PTR OnDialogEvent(UINT uMsg, WPARAM wParam, LPARAM lParam);
+    virtual INT_PTR OnDialogEvent(UINT msg, WPARAM wparam, LPARAM lparam);
     virtual INT_PTR OnInitDialog() { return FALSE; /* do nothing */ }
     virtual INT_PTR OnDestroyDialog() { return FALSE; /* do nothing */ }
     virtual INT_PTR OnCommand(WORD id) { return FALSE; /* do nothing */ }
@@ -61,7 +61,7 @@ protected:
     HWND _hwnd = nullptr; // dialog handle; TODO: make private, but this will require to use getter
 
 private:
-    static INT_PTR CALLBACK DialogProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam);
+    static INT_PTR CALLBACK DialogProc(HWND dialog_hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 };
 
 } // namespace Engine

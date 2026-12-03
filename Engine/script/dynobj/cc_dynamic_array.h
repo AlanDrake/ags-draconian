@@ -107,12 +107,12 @@ DynObjectRef CreateStringArrayFromBuffers(std::vector<ScriptString::Buffer> &&);
 // Create array from managed list of dynamic objects
 DynObjectRef CreateScriptArray(std::vector<DynObjectRef> &&items);
 // Resolves a dynamic array of floats
-bool ResolveFloatArray(const void *arrobj, std::vector<float> &floats);
+bool ResolveFloatArray(const void *array_object, std::vector<float> &floats);
 // Resolves a dynamic array of managed pointers (handles) to a list of object addresses
-bool ResolvePointerArray(const void *arrobj, std::vector<void *> &objects);
+bool ResolvePointerArray(const void *array_object, std::vector<void *> &objects);
 // Resolves a dynamic array of managed pointers (handles) to a list of DynObjectRef structs,
 // which define object address, manager and handle
-bool ResolvePointerArray(const void *arrobj, std::vector<DynObjectRef> &objects);
+bool ResolvePointerArray(const void *array_object, std::vector<DynObjectRef> &objects);
 }; // namespace DynamicArrayHelpers
 
 // Used by the script bindings in game/script_api/dynamic_array_api.cpp

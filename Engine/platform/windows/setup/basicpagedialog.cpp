@@ -332,11 +332,11 @@ void BasicPageDialog::FillGfxDriverList()
 {
     std::vector<String> gfx_drv_names;
     GetGfxDriverFactoryNames(gfx_drv_names);
-    for (const auto &drvname : gfx_drv_names)
+    for (const auto &drv_name : gfx_drv_names)
     {
-        String item = CfgFindKey(_cfgIn, "disabled", drvname, true);
+        String item = CfgFindKey(_cfgIn, "disabled", drv_name, true);
         if (item.IsEmpty() || !CfgReadBoolInt(_cfgIn, "disabled", item))
-            InitDriverDescFromFactory(drvname);
+            InitDriverDescFromFactory(drv_name);
     }
 
     if (_drvDescMap.size() == 0)

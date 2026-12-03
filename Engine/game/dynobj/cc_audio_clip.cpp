@@ -34,8 +34,8 @@ size_t CCAudioClip::CalcSerializeSize(const void * /*address*/)
 
 void CCAudioClip::Serialize(const void *address, Stream *out)
 {
-    const AudioClip *ach = static_cast<const AudioClip *>(address);
-    out->WriteInt32(ach->ID);
+    const AudioClip *clip = static_cast<const AudioClip *>(address);
+    out->WriteInt32(clip->ID);
 }
 
 void CCAudioClip::Unserialize(int index, Stream *in, size_t /*data_sz*/)

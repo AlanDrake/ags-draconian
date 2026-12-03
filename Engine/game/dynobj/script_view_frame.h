@@ -24,7 +24,7 @@ public:
     const char *GetType() override;
     void Unserialize(int index, AGS::Common::Stream *in, size_t data_sz) override;
 
-    ScriptViewFrame(int p_view, int p_loop, int p_frame);
+    ScriptViewFrame(int view_id, int loop_id, int frame_id);
     ScriptViewFrame();
 
 protected:

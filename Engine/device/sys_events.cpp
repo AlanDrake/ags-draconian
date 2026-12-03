@@ -447,15 +447,15 @@ void ags_simulate_keypress(eAGSKeyCode ags_key, eAGSKeyMod mod)
     if (!ags_key_to_sdl_scan(ags_key, scan))
         return;
     // Push a key event to the event queue; note that this won't affect the key states array
-    SDL_Event sdlevent = {};
-    sdlevent.type = SDL_KEYDOWN;
+    SDL_Event key_event = {};
+    key_event.type = SDL_KEYDOWN;
     const SDL_Keycode key_sym = SDL_GetKeyFromScancode(scan[0]);
-    sdlevent.key.keysym.sym = key_sym;
-    sdlevent.key.keysym.scancode = scan[0];
-    sdlevent.key.keysym.mod = ags_mod_to_sdl_mod(mod) | SDL_GetModState();
-    SDL_PushEvent(&sdlevent);
-    sdlevent.type = SDL_KEYUP;
-    SDL_PushEvent(&sdlevent);
+    key_event.key.keysym.sym = key_sym;
+    key_event.key.keysym.scancode = scan[0];
+    key_event.key.keysym.mod = ags_mod_to_sdl_mod(mod) | SDL_GetModState();
+    SDL_PushEvent(&key_event);
+    key_event.type = SDL_KEYUP;
+    SDL_PushEvent(&key_event);
 }
 
 void push_sdl_key_event(eAGSKeyCode ags_key, Uint32 sdl_event)
@@ -464,13 +464,13 @@ void push_sdl_key_event(eAGSKeyCode ags_key, Uint32 sdl_event)
     if (!ags_key_to_sdl_scan(ags_key, scan))
         return;
     // Push a key event to the event queue; note that this won't affect the key states array
-    SDL_Event sdlevent = {};
-    sdlevent.type = sdl_event;
+    SDL_Event key_event = {};
+    key_event.type = sdl_event;
     const SDL_Keycode key_sym = SDL_GetKeyFromScancode(scan[0]);
-    sdlevent.key.keysym.sym = key_sym;
-    sdlevent.key.keysym.scancode = scan[0];
-    sdlevent.key.keysym.mod = SDL_GetModState();
-    SDL_PushEvent(&sdlevent);
+    key_event.key.keysym.sym = key_sym;
+    key_event.key.keysym.scancode = scan[0];
+    key_event.key.keysym.mod = SDL_GetModState();
+    SDL_PushEvent(&key_event);
 }
 
 void ags_simulate_keydown(eAGSKeyCode ags_key)
@@ -713,31 +713,31 @@ public:
     Fingers() { std::fill(_fingers.begin(), _fingers.end(), NO_INDEX_REF); }
 
     // store fingerId, return given finger index
-    int push(SDL_FingerID fingerId)
+    int push(SDL_FingerID finger_id)
     {
-        if (contains(fingerId))
+        if (contains(finger_id))
             return NO_INDEX; // invalid, fingerId already present
 
         auto it = std::find(_fingers.begin(), _fingers.end(), NO_INDEX_REF);
         if (it == _fingers.end())
             return NO_INDEX; // no slot for new finger
 
-        *it = fingerId;
+        *it = finger_id;
         return it - _fingers.begin();
     };
 
-    int get_index(SDL_FingerID fingerId) const
+    int get_index(SDL_FingerID finger_id) const
     {
-        auto it = std::find(_fingers.begin(), _fingers.end(), fingerId);
+        auto it = std::find(_fingers.begin(), _fingers.end(), finger_id);
         if (it != _fingers.end())
             return it - _fingers.begin();
 
         return NO_INDEX;
     };
 
-    void pop(SDL_FingerID fingerId)
+    void pop(SDL_FingerID finger_id)
     {
-        int idx = get_index(fingerId);
+        int idx = get_index(finger_id);
         assert(idx != NO_INDEX);
         if (idx != NO_INDEX)
             _fingers[idx] = NO_INDEX;
@@ -748,9 +748,9 @@ private:
     const SDL_FingerID NO_INDEX_REF = NO_INDEX;
     std::array<SDL_FingerID, MAX_FINGERS> _fingers = {};
 
-    bool contains(SDL_FingerID fingerId) const
+    bool contains(SDL_FingerID finger_id) const
     {
-        return std::find(_fingers.begin(), _fingers.end(), fingerId) != _fingers.end();
+        return std::find(_fingers.begin(), _fingers.end(), finger_id) != _fingers.end();
     }
 };
 
@@ -924,34 +924,34 @@ static Point sdl_touch_to_window_pos(float x, float y)
     return pos_real;
 }
 
-static SDL_Event create_ags_touch_event(const SDL_TouchFingerEvent &tfinger)
+static SDL_Event create_ags_touch_event(const SDL_TouchFingerEvent &touch_finger)
 {
     SDL_Event uevt = {};
-    switch (tfinger.type)
+    switch (touch_finger.type)
     {
     case SDL_FINGERDOWN: uevt.type = AGS_SDL_EVT_TOUCHDOWN; break;
     case SDL_FINGERUP: uevt.type = AGS_SDL_EVT_TOUCHUP; break;
     case SDL_FINGERMOTION: uevt.type = AGS_SDL_EVT_TOUCHMOTION; break;
     }
-    uevt.user.timestamp = tfinger.timestamp;
-    uevt.user.windowID = tfinger.windowID;
-    uevt.user.data1 = new AGS_TouchPointerEventData(touch.fingers.get_index(tfinger.fingerId),
-                                                    sdl_touch_to_window_pos(tfinger.x, tfinger.y));
+    uevt.user.timestamp = touch_finger.timestamp;
+    uevt.user.windowID = touch_finger.windowID;
+    uevt.user.data1 = new AGS_TouchPointerEventData(touch.fingers.get_index(touch_finger.fingerId),
+                                                    sdl_touch_to_window_pos(touch_finger.x, touch_finger.y));
     return uevt;
 }
 
 static void on_sdl_touch_down(const SDL_Event &event)
 {
-    const SDL_TouchFingerEvent &tfinger = event.tfinger;
-    const int finger_index = touch.fingers.push(tfinger.fingerId);
+    const SDL_TouchFingerEvent &touch_finger = event.tfinger;
+    const int finger_index = touch.fingers.push(touch_finger.fingerId);
     if (finger_index == Fingers::NO_INDEX)
         return;
 
     touch.fingers_down |= 1 << finger_index;
-    detect_double_tap(tfinger, true);
+    detect_double_tap(touch_finger, true);
 
-    OnTouchPointerDown(finger_index, sdl_touch_to_window_pos(tfinger.x, tfinger.y));
-    g_inputEvtQueue.push_back(create_ags_touch_event(tfinger));
+    OnTouchPointerDown(finger_index, sdl_touch_to_window_pos(touch_finger.x, touch_finger.y));
+    g_inputEvtQueue.push_back(create_ags_touch_event(touch_finger));
 
     // Handle touch-to-mouse emulation
     switch (t2m.mode)
@@ -962,7 +962,7 @@ static void on_sdl_touch_down(const SDL_Event &event)
         int mouse_but = tfinger_to_mouse_but(finger_index);
         if (mouse_but == SDL_BUTTON_LEFT)
         {
-            set_t2m_pos(tfinger.x, tfinger.y, 0.f, 0.f);
+            set_t2m_pos(touch_finger.x, touch_finger.y, 0.f, 0.f);
             t2m.start_pos = t2m.pos;
             send_mouse_button_event(SDL_MOUSEBUTTONDOWN, SDL_TOUCH_MOUSEID, mouse_but, t2m.emul_pos.X, t2m.emul_pos.Y);
         }
@@ -990,7 +990,7 @@ static void on_sdl_touch_down(const SDL_Event &event)
         // otherwise, ignore the movement for now
         if ((!t2m.ignore_motion) && (mouse_but == SDL_BUTTON_LEFT))
         {
-            set_t2m_pos(tfinger.x, tfinger.y, 0.f, 0.f);
+            set_t2m_pos(touch_finger.x, touch_finger.y, 0.f, 0.f);
             t2m.start_pos = t2m.pos;
             t2m.drag_dist_accum = 0.f;
             t2m.is_dragging = false;
@@ -1013,16 +1013,16 @@ static void on_sdl_touch_down(const SDL_Event &event)
 
 static void on_sdl_touch_up(const SDL_Event &event)
 {
-    const SDL_TouchFingerEvent &tfinger = event.tfinger;
-    const int finger_index = touch.fingers.get_index(tfinger.fingerId);
+    const SDL_TouchFingerEvent &touch_finger = event.tfinger;
+    const int finger_index = touch.fingers.get_index(touch_finger.fingerId);
     if (finger_index == Fingers::NO_INDEX)
         return;
 
     touch.fingers_down &= ~(1 << finger_index);
-    detect_double_tap(tfinger, false);
+    detect_double_tap(touch_finger, false);
 
-    OnTouchPointerUp(finger_index, sdl_touch_to_window_pos(tfinger.x, tfinger.y));
-    g_inputEvtQueue.push_back(create_ags_touch_event(tfinger));
+    OnTouchPointerUp(finger_index, sdl_touch_to_window_pos(touch_finger.x, touch_finger.y));
+    g_inputEvtQueue.push_back(create_ags_touch_event(touch_finger));
 
     // Handle touch-to-mouse emulation
     switch (t2m.mode)
@@ -1075,18 +1075,18 @@ static void on_sdl_touch_up(const SDL_Event &event)
     }
     default: break; // do nothing
     }
-    touch.fingers.pop(tfinger.fingerId);
+    touch.fingers.pop(touch_finger.fingerId);
 }
 
 static void on_sdl_touch_motion(const SDL_Event &event)
 {
-    const SDL_TouchFingerEvent &tfinger = event.tfinger;
-    const int finger_index = touch.fingers.get_index(tfinger.fingerId);
+    const SDL_TouchFingerEvent &touch_finger = event.tfinger;
+    const int finger_index = touch.fingers.get_index(touch_finger.fingerId);
     if (finger_index == Fingers::NO_INDEX)
         return;
 
-    OnTouchPointerMotion(finger_index, sdl_touch_to_window_pos(tfinger.x, tfinger.y));
-    g_inputEvtQueue.push_back(create_ags_touch_event(tfinger));
+    OnTouchPointerMotion(finger_index, sdl_touch_to_window_pos(touch_finger.x, touch_finger.y));
+    g_inputEvtQueue.push_back(create_ags_touch_event(touch_finger));
 
     // Handle touch-to-mouse emulation
     switch (t2m.mode)
@@ -1100,11 +1100,11 @@ static void on_sdl_touch_motion(const SDL_Event &event)
         if ((!t2m.ignore_motion) && (mouse_but == SDL_BUTTON_LEFT))
         {
             // Absolute positioning
-            set_t2m_pos(tfinger.x, tfinger.y, tfinger.dx, tfinger.dy);
+            set_t2m_pos(touch_finger.x, touch_finger.y, touch_finger.dx, touch_finger.dy);
             send_mouse_motion_event(SDL_TOUCH_MOUSEID, t2m.emul_pos.X, t2m.emul_pos.Y, t2m.emul_delta.X,
                                     t2m.emul_delta.Y);
             // Test the absolute value of the touch drag so far
-            t2m.drag_dist_accum += std::sqrt((tfinger.dx * tfinger.dx) + (tfinger.dy * tfinger.dy));
+            t2m.drag_dist_accum += std::sqrt((touch_finger.dx * touch_finger.dx) + (touch_finger.dy * touch_finger.dy));
             if (t2m.drag_dist_accum > t2m.drag_trigger_dist)
             {
                 t2m.is_dragging = true;

@@ -64,27 +64,27 @@ MINIDUMPWRITEDUMP _MiniDumpWriteDump;
 
 void CreateMiniDump(EXCEPTION_POINTERS *pep)
 {
-    HMODULE dllHandle = LoadLibrary(L"dbghelp.dll");
-    if (dllHandle == nullptr)
+    HMODULE dll_handle = LoadLibrary(L"dbghelp.dll");
+    if (dll_handle == nullptr)
     {
         miniDumpResultCode = 1;
         return;
     }
 
-    _MiniDumpWriteDump = (MINIDUMPWRITEDUMP)GetProcAddress(dllHandle, "MiniDumpWriteDump");
+    _MiniDumpWriteDump = (MINIDUMPWRITEDUMP)GetProcAddress(dll_handle, "MiniDumpWriteDump");
     if (_MiniDumpWriteDump == nullptr)
     {
-        FreeLibrary(dllHandle);
+        FreeLibrary(dll_handle);
         miniDumpResultCode = 2;
         return;
     }
 
-    char fileName[80];
-    snprintf(fileName, sizeof(fileName), "CrashInfo.%s.dmp", EngineServices::Current().Version.LongString.GetCStr());
-    HANDLE hFile =
-        CreateFileA(fileName, GENERIC_READ | GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    char file_name[80];
+    snprintf(file_name, sizeof(file_name), "CrashInfo.%s.dmp", EngineServices::Current().Version.LongString.GetCStr());
+    HANDLE dump_file =
+        CreateFileA(file_name, GENERIC_READ | GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
 
-    if ((hFile != nullptr) && (hFile != INVALID_HANDLE_VALUE))
+    if ((dump_file != nullptr) && (dump_file != INVALID_HANDLE_VALUE))
     {
         MINIDUMP_EXCEPTION_INFORMATION mdei;
 
@@ -94,18 +94,18 @@ void CreateMiniDump(EXCEPTION_POINTERS *pep)
 
         MINIDUMP_TYPE mdt = MiniDumpNormal; //MiniDumpWithPrivateReadWriteMemory;
 
-        BOOL rv = _MiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), hFile, mdt,
-                                     (pep != nullptr) ? &mdei : nullptr, nullptr, nullptr);
+        BOOL dump_written = _MiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), dump_file, mdt,
+                                               (pep != nullptr) ? &mdei : nullptr, nullptr, nullptr);
 
-        if (!rv)
+        if (!dump_written)
             miniDumpResultCode = 4;
 
-        CloseHandle(hFile);
+        CloseHandle(dump_file);
     }
     else
         miniDumpResultCode = 3;
 
-    FreeLibrary(dllHandle);
+    FreeLibrary(dll_handle);
 }
 
 int CustomExceptionHandler(LPEXCEPTION_POINTERS exinfo)
