@@ -1701,6 +1701,48 @@ supervising; brief `.compare/briefs/brief-45-batch9.md`, sets and findings `.com
   shaders' serialize size, module statics with game state in `audio.cpp` and `speech.cpp`, and about 25 smaller ones);
   names for 4.2.
 
+**Batch 10, 4.5 + 3.6 on the less-churned files** (2026-12-03; PLAN.md "Next up" 1; Sonnet 5.5 `medium` agents, Opus
+5.5 supervising; brief `.compare/briefs/brief-45-batch10.md`, sets and findings `.compare/briefs/batch10-sets.md`).
+- **Files:** every file with no comment pass, by stem (`.compare/helpers/b10/untouched.py`: batch 9's `untouched.py`
+  counted a file of an opened set as untouched when its own commit changed nothing in it), outside `Compiler/`, the
+  tests, `Plugins/agspalrender` and the third-party `Common/libinclude`: 343 pairs, ~89.7k lines on `4f93d0386`, in 13
+  sets by directory (`sets.py`): `Common/util` in two, the script API and runtime value, gfx with the gui controls,
+  render/world/save blocks, device and platform, the game and data records, the managed objects and engine UI, media
+  and video, the tools in two, the remaining engine and debug files, the built-in plugins.
+- **Method:** four worktrees at once, each reused warm by the next set; one commit per program and kind per set, each
+  proved by `compare_objects.py`; the supervisor read every diff and checked each new contract comment against the
+  code (a camera's clamps, `walkbehinds_cropout`'s baseline rule, `GetChar`'s strict decoding, `ConvertBitmap`
+  returning its source...). One set (tools2) was sent back for a second pass that its first had made too light (12
+  comments in 7.9k lines, name repeats kept); one 130-column comment was wrapped (`ReflowComments` is off, so
+  clang-format does not catch one). The sets touch disjoint files; they landed as eight commits, a `[rename]` and a
+  `[comment]` for Common, Engine, Tools and Plugins (`.compare/helpers/b10/land.py`), every set's files on the stack
+  equal to its branch, each commit `compare_objects.py`-identical against its parent (Tools' rename: 3 objects differ
+  in bytes, not in code; the Tools and Plugins comment commits proved together).
+- **Result:** parameter and local names spelled out in about 2,950 lines (`gui_dialog.cpp`'s ~140 locals, the
+  `CC*::Serialize` locals named for their object, `move_list.cpp`'s `xpermove` -> `x_per_move`, `utf8.h`'s decoders,
+  agsbuild's `c` -> `ctx`; `OnDialogEvent`, `NextVideoFrame` and `FindWordInDictionary` in the base and every
+  override); nothing renamed in a function only another platform compiles. Comments: about 1,500 lines deleted and
+  610 written, most deletions name repeats, overrides' copies, plugin template boilerplate and commented-out code;
+  stale facts corrected (`DEFAULTCACHESIZE_KB` in bytes, a sound's position units, the RTTI and TOC format tables,
+  the video core's comments copied from the audio core, `AssertCursorValidForEvent`, `OverlayFlags` "uint16"),
+  CHECKMEs answered (the library key's 11 characters, the walk-behind `Y2`, `sc_File`'s mode 0) or made TODOs.
+- **Verification:** the tidy gate flagged 107 findings of old code on renamed lines (53 C-style casts, 31 `push_back`,
+  the plugins' unused debug-hook parameters, two copies in `cc_reflect.cpp`, three integer divisions in `AGSBlend.cpp`,
+  two steps in `utf8.h`'s loop conditions) and could not analyse `stl_utils.h` and `string_types.h`: `tidy_diff.py`
+  now reads a header handed over alone as C++, with `-EHsc` for an MSVC database (clang-tidy had taken a C source's
+  command for them). Fixed in a commit per program (a Sonnet agent), `PrintScriptTOC`'s unused copy deleted in a
+  `[delete]`; `utf8.h`'s two loops keep their step in the condition under a NOLINT, since the step written in the
+  body gave GCC 13.3 another block layout (-O2, -O3; MSVC identical) on a hot path; `AGSBlend.cpp`'s divisions stay
+  under a NOLINT (the plugin's behavior); `openalsource.cpp` keeps `push_back` (emplace adds a deque instantiation on
+  the audio path). Generated code changed only in cold code: `agsbuild`'s `emplace_back`s, `IniFile::Read`,
+  `PrintScriptTOC`. `prepush.py --auto` on the laptop then passed every stage: format, helpers, layers, buildlists,
+  tidy, build, headers, libcxx (345 headers), emscripten (`ags.wasm`, the Linux branches' syntax check), linux (ctest
+  1677/1677), msbuild (5 solutions, Editor NUnit). Not run: macOS, iOS, Android (the comment edits in their files are
+  compiled by no local build), the auto-test game.
+- **Found, not fixed:** OPEN.md "4.5 batch 10" (the room viewports' renumbering, `AGSBlend`'s `Blur` deleting the
+  engine's row pointers, `GetText`'s buffer, `video_core_slot_stop`, the sprite index's count, two save sizes smaller
+  than written, and about 40 smaller ones and dead code); names for 4.2.
+
 ### 7.3 Ports
 
 - **Result (2026-11-09; a slice of 7.3, the other ports open):** `Script/check_build_lists.py` reads
