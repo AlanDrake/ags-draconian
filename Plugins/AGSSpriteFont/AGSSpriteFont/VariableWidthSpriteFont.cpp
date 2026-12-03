@@ -78,11 +78,8 @@ int VariableWidthSpriteFontRenderer::GetFontHeight(int fontNumber)
 
 int VariableWidthSpriteFontRenderer::GetLineSpacing(int fontNumber)
 {
-    // CHECKME: it's not clear whether LineSpacingOverride was ever meant as an
-    // actual, normal line spacing. In Clifftop's custom engine this value has
-    // been used specifically to tell the spacing for *empty lines* when
-    // printing a wrapped text on a GUI Label. Official engine does not have
-    // such functionality.
+    // LineSpacingOverride is stored but not returned: Clifftop's engine used it as the
+    // spacing of empty lines in a wrapped GUI Label text, which the official engine lacks.
     return 0; // use default (font height)
 }
 
@@ -130,7 +127,7 @@ void VariableWidthSpriteFontRenderer::SetGlyph(int font_id, int char_code, int x
     VariableWidthFont *font = getFontFor(font_id);
     font->SetGlyph(char_code, x, y, width, height);
 
-    // Only notify engine at the first engine glyph,
+    // Only notify the engine at the first glyph,
     // that should be enough for calculating font height metrics,
     // and will reduce work load (sadly there's no Begin/EndUpdate functions).
     if ((_engine->version >= 26) && (font->characters.size() == 1))
@@ -152,7 +149,7 @@ VariableWidthFont *VariableWidthSpriteFontRenderer::getFontFor(int font_id)
         if (font->FontReplaced == font_id)
             return font;
     }
-    //not found
+    // not found: add an entry
     font = new VariableWidthFont;
     font->FontReplaced = font_id;
     _fonts.push_back(font);
@@ -230,8 +227,6 @@ void VariableWidthSpriteFontRenderer::Draw(BITMAP *src, BITMAP *dest, int dest_x
             }
             else if (dest_color_depth == 32)
             {
-                //if (srclongbuffer[srcyy][srcxx] != transColor) destlongbuffer[destyy][destxx] = srclongbuffer[srcyy][srcxx];
-
                 src_a = (geta32(src_long_buffer[src_row][src_col]));
 
                 if (src_a != 0)

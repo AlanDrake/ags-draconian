@@ -84,8 +84,6 @@ typedef unsigned char uint8;
 
 #if (AGS_PLATFORM_OS_WINDOWS) && !defined(BUILTIN_PLUGINS)
 
-// The standard Windows DLL entry point
-
 BOOL APIENTRY DllMain(HANDLE hModule, DWORD ul_reason_for_call, LPVOID lpReserved)
 {
     switch (ul_reason_for_call)
@@ -98,8 +96,6 @@ BOOL APIENTRY DllMain(HANDLE hModule, DWORD ul_reason_for_call, LPVOID lpReserve
     return TRUE;
 }
 #endif
-
-//define engine
 
 IAGSEngine *engine;
 
@@ -168,9 +164,6 @@ int Pixel32::GetColorAsInt()
 
 #pragma endregion
 
-/// <summary>
-/// Gets the alpha value at coords x,y
-/// </summary>
 int GetAlpha(int sprite, int x, int y)
 {
     BITMAP *engine_sprite = engine->GetSpriteGraphic(sprite);
@@ -185,9 +178,6 @@ int GetAlpha(int sprite, int x, int y)
     return alpha;
 }
 
-/// <summary>
-/// Sets the alpha value at coords x,y
-/// </summary>
 int PutAlpha(int sprite, int x, int y, int alpha)
 {
     BITMAP *engine_sprite = engine->GetSpriteGraphic(sprite);
@@ -207,9 +197,7 @@ int PutAlpha(int sprite, int x, int y, int alpha)
 }
 
 
-/// <summary>
-///  Translates index from a 2D array to a 1D array
-/// </summary>
+// Index in a row-major 1D array of the given width
 int xytolocale(int x, int y, int width)
 {
     return (y * width + x);
@@ -257,23 +245,18 @@ int Blur(int sprite, int radius)
     unsigned int **src_long_buffer = (unsigned int **)src_char_buffer;
     int neg_radius = -1 * radius;
 
-    //use a 1Dimensional array since the array is on the free store, not the stack
-    Pixel32 *pixels =
-        new Pixel32[(src_width + (radius * 2)) *
-                    (src_height + (radius * 2))]; // this defines a copy of the individual channels in class form.
-    Pixel32 *dest = new Pixel32
-        [(src_width + (radius * 2)) *
-         (src_height +
-          (radius *
-           2))]; // this is the destination sprite. both have a border all the way round equal to the radius for the blurring.
+    // Three copies of the sprite as channel records, on the free store (not the stack): the source, the
+    // horizontal pass (temp) and the result. Each has a border of radius pixels all round for the blur window.
+    Pixel32 *pixels = new Pixel32[(src_width + (radius * 2)) * (src_height + (radius * 2))];
+    Pixel32 *dest = new Pixel32[(src_width + (radius * 2)) * (src_height + (radius * 2))];
     Pixel32 *temp = new Pixel32[(src_width + (radius * 2)) * (src_height + (radius * 2))];
 
 
-    int array_width = src_width + (radius * 2); //define the array width since its used many times in the algorithm
+    int array_width = src_width + (radius * 2);
 
 
     for (int y = 0; y < src_height; y++)
-    { //copy the sprite to the Pixels class array
+    { // copy the sprite to pixels
 
         for (int x = 0; x < src_width; x++)
         {
@@ -306,7 +289,7 @@ int Blur(int sprite, int radius)
         }
 
         int locale = xytolocale(radius, y + radius, array_width);
-        temp[locale].Red = total_r / pixel_count; // take an average and assign it to the destination array
+        temp[locale].Red = total_r / pixel_count;
         temp[locale].Green = total_g / pixel_count;
         temp[locale].Blue = total_b / pixel_count;
         temp[locale].Alpha = total_a / pixel_count;
@@ -333,7 +316,7 @@ int Blur(int sprite, int radius)
 
 
             locale = xytolocale(x + radius, y + radius, array_width);
-            temp[locale].Red = total_r / pixel_count; // take an average and assign it to the destination array
+            temp[locale].Red = total_r / pixel_count;
             temp[locale].Green = total_g / pixel_count;
             temp[locale].Blue = total_b / pixel_count;
             temp[locale].Alpha = total_a / pixel_count;
@@ -359,7 +342,7 @@ int Blur(int sprite, int radius)
         }
 
         int locale = xytolocale(x + radius, radius, array_width);
-        dest[locale].Red = total_r / pixel_count; // take an average and assign it to the destination array
+        dest[locale].Red = total_r / pixel_count;
         dest[locale].Green = total_g / pixel_count;
         dest[locale].Blue = total_b / pixel_count;
         dest[locale].Alpha = total_a / pixel_count;
@@ -386,7 +369,7 @@ int Blur(int sprite, int radius)
 
 
             locale = xytolocale(x + radius, y + radius, array_width);
-            dest[locale].Red = total_r / pixel_count; // take an average and assign it to the destination array
+            dest[locale].Red = total_r / pixel_count;
             dest[locale].Green = total_g / pixel_count;
             dest[locale].Blue = total_b / pixel_count;
             dest[locale].Alpha = total_a / pixel_count;
@@ -399,7 +382,7 @@ int Blur(int sprite, int radius)
         for (int x = 0; x < src_width; x++)
         {
             int locale = xytolocale(x + radius, y + radius, array_width);
-            src_long_buffer[y][x] = dest[locale].GetColorAsInt(); //write the destination array to the main buffer
+            src_long_buffer[y][x] = dest[locale].GetColorAsInt();
         }
     }
     delete[] pixels;
@@ -870,7 +853,7 @@ int DrawAlpha(int destination, int sprite, int x, int y, int transparency)
 
 // ***** Design time *****
 
-IAGSEditor *editor; // Editor interface
+IAGSEditor *editor;
 
 const char *ourScriptHeader =
     "import int DrawAlpha(int destination, int sprite, int x, int y, int transparency);\r\n"
@@ -919,12 +902,6 @@ void AGS_EditorShutdown()
 void AGS_EditorProperties(HWND parent) //*** optional ***
 {
     // User has chosen to view the Properties of the plugin
-    // We could load up an options dialog or something here instead
-    /*	MessageBox(parent,
-	           L"AGSBlend v1.0 By Calin Leafshade",
-	           L"About",
-			   MB_OK | MB_ICONINFORMATION);
-         */
 }
 
 //------------------------------------------------------------------------------
@@ -968,7 +945,7 @@ void AGS_EngineStartup(IAGSEngine *engine_api)
     if (engine->version < MIN_ENGINE_VERSION)
         engine->AbortGame("Plugin needs engine version " STRINGIFY(MIN_ENGINE_VERSION) " or newer.");
 
-    //register functions
+    // register functions
 
     REGISTER(GetAlpha)
     REGISTER(PutAlpha)
@@ -981,12 +958,7 @@ void AGS_EngineStartup(IAGSEngine *engine_api)
 
 //------------------------------------------------------------------------------
 
-void AGS_EngineShutdown()
-{
-    // Called by the game engine just before it exits.
-    // This gives you a chance to free any memory and do any cleanup
-    // that you need to do before the engine shuts down.
-}
+void AGS_EngineShutdown() {}
 
 //------------------------------------------------------------------------------
 
@@ -994,26 +966,6 @@ intptr_t AGS_EngineOnEvent(int event, intptr_t data) //*** optional ***
 {
     switch (event)
     {
-        /*
-		case AGSE_KEYPRESS:
-		case AGSE_MOUSECLICK:
-		case AGSE_POSTSCREENDRAW:
-		case AGSE_PRESCREENDRAW:
-		case AGSE_SAVEGAME:
-		case AGSE_RESTOREGAME:
-		case AGSE_PREGUIDRAW:
-		case AGSE_LEAVEROOM:
-		case AGSE_ENTERROOM:
-		case AGSE_TRANSITIONIN:
-		case AGSE_TRANSITIONOUT:
-		case AGSE_FINALSCREENDRAW:
-		case AGSE_TRANSLATETEXT:
-		case AGSE_SCRIPTDEBUG:
-		case AGSE_SPRITELOAD:
-		case AGSE_PRERENDER:
-		case AGSE_PRESAVEGAME:
-		case AGSE_POSTRESTOREGAME:
-*/
     default: break;
     }
 
@@ -1025,7 +977,6 @@ intptr_t AGS_EngineOnEvent(int event, intptr_t data) //*** optional ***
 
 int AGS_EngineDebugHook(const char *script_name, int line_num, int reserved) //*** optional ***
 {
-    // Can be used to debug scripts, see documentation
     return 0;
 }
 
@@ -1033,8 +984,6 @@ int AGS_EngineDebugHook(const char *script_name, int line_num, int reserved) //*
 
 void AGS_EngineInitGfx(const char *driver_id, void *data) //*** optional ***
 {
-    // This allows you to make changes to how the graphics driver starts up.
-    // See documentation
 }
 
 //------------------------------------------------------------------------------

@@ -18,7 +18,7 @@ Helper functions for touch devices
 
 #include "plugin/agsplugin.h"
 
-// TODO: double check which platforms needs this; and which SDL to include (1 or 2)
+// TODO: double check which platforms need this
 #if (AGS_PLATFORM_OS_IOS)
 #include <SDL.h>
 #endif
@@ -107,7 +107,6 @@ IAGSEditor *editor;
 
 LPCSTR AGS_GetPluginName(void)
 {
-    // Return the plugin description
     return "Touch device control";
 }
 

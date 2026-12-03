@@ -20,9 +20,6 @@ void SpriteFontRendererClifftopGames::RenderText(const char *text, int fontNumbe
                                                  int color)
 {
     SpriteFont *font = getFontFor(fontNumber);
-    //BITMAP *vScreen = _engine->GetVirtualScreen();
-
-    //_engine->SetVirtualScreen(destination);
     size_t len_text = strlen(text);
     for (int i = 0; i < len_text; i++)
     {
@@ -34,8 +31,6 @@ void SpriteFontRendererClifftopGames::RenderText(const char *text, int fontNumbe
         Draw(src, destination, x + (i * font->CharWidth), y, column * font->CharWidth, row * font->CharHeight,
              font->CharWidth, font->CharHeight, color);
     }
-
-    //_engine->SetVirtualScreen(vScreen);
 }
 
 void SpriteFontRendererClifftopGames::Draw(BITMAP *src, BITMAP *dest, int dest_x, int dest_y, int src_x, int src_y,
@@ -93,8 +88,6 @@ void SpriteFontRendererClifftopGames::Draw(BITMAP *src, BITMAP *dest, int dest_x
             }
             else if (dest_color_depth == 32)
             {
-                //if (srclongbuffer[srcyy][srcxx] != transColor) destlongbuffer[destyy][destxx] = srclongbuffer[srcyy][srcxx];
-
                 src_a = (geta32(src_long_buffer[src_row][src_col]));
 
                 if (src_a != 0)
@@ -107,13 +100,6 @@ void SpriteFontRendererClifftopGames::Draw(BITMAP *src, BITMAP *dest, int dest_x
                     dest_g = getg32(dest_long_buffer[dest_row][dest_col]);
                     dest_b = getb32(dest_long_buffer[dest_row][dest_col]);
                     dest_a = geta32(dest_long_buffer[dest_row][dest_col]);
-
-                    // The original source code from Clifftop Games has the code below, but since it is useless it is commented out
-                    /*
-					finalr = (col_r * srcr) / 255;
-					finalg = (col_g * srcg) / 255;
-					finalb = (col_b * srcb) / 255;
-						*/
 
                     final_a = 255 - (255 - src_a) * (255 - dest_a) / 255;
                     final_r = src_a * col_r / final_a + dest_a * dest_r * (255 - src_a) / final_a / 255;

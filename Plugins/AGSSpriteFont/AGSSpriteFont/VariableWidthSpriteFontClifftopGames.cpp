@@ -89,8 +89,6 @@ void VariableWidthSpriteFontRendererClifftopGames::Draw(BITMAP *src, BITMAP *des
             }
             else if (dest_color_depth == 32)
             {
-                //if (srclongbuffer[srcyy][srcxx] != transColor) destlongbuffer[destyy][destxx] = srclongbuffer[srcyy][srcxx];
-
                 src_a = (geta32(src_long_buffer[src_row][src_col]));
 
                 if (src_a != 0)

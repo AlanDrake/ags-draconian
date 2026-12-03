@@ -500,7 +500,6 @@ void RestoreGame(long file)
         engine->AbortGame("agsflashlight: bad save.");
     }
 
-    // Current version
     engineFileRead(&g_RedTint, 4, 1, file);
     engineFileRead(&g_GreenTint, 4, 1, file);
     engineFileRead(&g_BlueTint, 4, 1, file);
@@ -561,7 +560,6 @@ void SaveGame(long file)
 // ********************************************
 
 
-// tint screen
 void SetFlashlightTint(int red_tint, int green_tint, int blue_tint)
 {
     ClipToRange(red_tint, -31, 31);
@@ -881,7 +879,6 @@ IAGSEditor *editor;
 
 LPCSTR AGS_GetPluginName(void)
 {
-    // Return the plugin description
     return "Flashlight plugin recreation";
 }
 

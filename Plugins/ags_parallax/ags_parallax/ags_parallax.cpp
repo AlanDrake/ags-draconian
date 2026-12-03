@@ -224,6 +224,8 @@ intptr_t AGS_EngineOnEvent(int event, intptr_t data)
     }
     else if (event == AGSE_PRESCREENDRAW)
     {
+        // FIXME: never reached, the first AGSE_PRESCREENDRAW branch takes the event; screen_width,
+        // screen_height and screen_color_depth stay at their initial values (Draw does not use them)
         // Get screen size once here
         engine->GetScreenDimensions(&screen_width, &screen_height, &screen_color_depth);
         engine->UnrequestEventHook(AGSE_PRESCREENDRAW);
@@ -267,7 +269,6 @@ IAGSEditor *editor;
 
 LPCSTR AGS_GetPluginName(void)
 {
-    // Return the plugin description
     return "Parallax plugin recreation";
 }
 

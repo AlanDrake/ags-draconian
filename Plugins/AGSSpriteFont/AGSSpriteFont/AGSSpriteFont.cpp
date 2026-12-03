@@ -76,8 +76,6 @@
 
 
 #if (AGS_PLATFORM_OS_WINDOWS) && !defined(BUILTIN_PLUGINS)
-// The standard Windows DLL entry point
-
 BOOL APIENTRY DllMain(HANDLE hModule, DWORD ul_reason_for_call, LPVOID lpReserved)
 {
     switch (ul_reason_for_call)
@@ -91,8 +89,6 @@ BOOL APIENTRY DllMain(HANDLE hModule, DWORD ul_reason_for_call, LPVOID lpReserve
 }
 #endif
 
-
-//define engine
 
 IAGSEngine *engine = nullptr;
 SpriteFontRenderer *fontRenderer = nullptr;
@@ -143,7 +139,7 @@ void SetLineHeightAdjust(int font_id, int line_height, int spacing_height, int s
 #if (AGS_PLATFORM_OS_WINDOWS) && !defined(BUILTIN_PLUGINS)
 // ***** Design time *****
 
-IAGSEditor *editor; // Editor interface
+IAGSEditor *editor;
 
 const char *ourScriptHeader = "import void SetSpriteFont(int fontNum, int sprite, int rows, int columns, int "
                               "charWidth, int charHeight, int charMin, int charMax, bool use32bit);\r\n"
@@ -275,7 +271,7 @@ void AGS_EngineStartup(IAGSEngine *engine_api)
         vWidthRenderer = new VariableWidthSpriteFontRenderer(engine);
     }
 
-    //register functions
+    // register functions
     engine->PrintDebugConsole("AGSSpriteFont: Register functions");
     REGISTER(SetSpriteFont)
     REGISTER(SetVariableSpriteFont)
@@ -288,9 +284,6 @@ void AGS_EngineStartup(IAGSEngine *engine_api)
 
 void AGS_EngineShutdown()
 {
-    // Called by the game engine just before it exits.
-    // This gives you a chance to free any memory and do any cleanup
-    // that you need to do before the engine shuts down.
     delete fontRenderer;
     delete vWidthRenderer;
 }
@@ -301,49 +294,12 @@ intptr_t AGS_EngineOnEvent(int event, intptr_t data) //*** optional ***
 {
     switch (event)
     {
-        /*
-		case AGSE_KEYPRESS:
-		case AGSE_MOUSECLICK:
-		case AGSE_POSTSCREENDRAW:
-		case AGSE_PRESCREENDRAW:
-		case AGSE_SAVEGAME:
-		case AGSE_RESTOREGAME:
-		case AGSE_PREGUIDRAW:
-		case AGSE_LEAVEROOM:
-		case AGSE_ENTERROOM:
-		case AGSE_TRANSITIONIN:
-		case AGSE_TRANSITIONOUT:
-		case AGSE_FINALSCREENDRAW:
-		case AGSE_TRANSLATETEXT:
-		case AGSE_SCRIPTDEBUG:
-		case AGSE_SPRITELOAD:
-		case AGSE_PRERENDER:
-		case AGSE_PRESAVEGAME:
-		case AGSE_POSTRESTOREGAME:
-*/
     default: break;
     }
 
     // Return 1 to stop event from processing further (when needed)
     return (0);
 }
-
-//------------------------------------------------------------------------------
-/*
-int AGS_EngineDebugHook(const char *scriptName,
-                        int lineNum, int reserved)            //*** optional ***
-{
-	// Can be used to debug scripts, see documentation
-}
-*/
-//------------------------------------------------------------------------------
-/*
-void AGS_EngineInitGfx(const char *driverID, void *data)      //*** optional ***
-{
-	// This allows you to make changes to how the graphics driver starts up.
-	// See documentation
-}
-*/
 
 //------------------------------------------------------------------------------
 

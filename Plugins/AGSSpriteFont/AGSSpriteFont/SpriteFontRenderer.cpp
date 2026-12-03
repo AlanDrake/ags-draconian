@@ -95,7 +95,7 @@ SpriteFont *SpriteFontRenderer::getFontFor(int font_id)
         if (font->FontReplaced == font_id)
             return font;
     }
-    //not found
+    // not found: add an entry
     font = new SpriteFont();
     font->FontReplaced = font_id;
     _fonts.push_back(font);
@@ -106,9 +106,6 @@ SpriteFont *SpriteFontRenderer::getFontFor(int font_id)
 void SpriteFontRenderer::RenderText(const char *text, int font_number, BITMAP *destination, int x, int y, int /*color*/)
 {
     SpriteFont *font = getFontFor(font_number);
-    //BITMAP *vScreen = _engine->GetVirtualScreen();
-
-    //_engine->SetVirtualScreen(destination);
     size_t len_text = strlen(text);
     for (size_t i = 0; i < len_text; i++)
     {
@@ -120,8 +117,6 @@ void SpriteFontRenderer::RenderText(const char *text, int font_number, BITMAP *d
         Draw(src, destination, x + (i * font->CharWidth), y, column * font->CharWidth, row * font->CharHeight,
              font->CharWidth, font->CharHeight);
     }
-
-    //_engine->SetVirtualScreen(vScreen);
 }
 
 
@@ -176,8 +171,6 @@ void SpriteFontRenderer::Draw(BITMAP *src, BITMAP *dest, int dest_x, int dest_y,
             }
             else if (dest_color_depth == 32)
             {
-                //if (srclongbuffer[srcyy][srcxx] != transColor) destlongbuffer[destyy][destxx] = srclongbuffer[srcyy][srcxx];
-
                 src_a = (geta32(src_long_buffer[src_row][src_col]));
 
                 if (src_a != 0)

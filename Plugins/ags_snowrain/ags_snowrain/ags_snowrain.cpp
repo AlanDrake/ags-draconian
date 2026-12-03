@@ -30,7 +30,6 @@ namespace ags_snowrain
 #endif
 
 //#define DEBUG
-//#define AGS_SNOWRAIN_DLL_SAVEGAME_COMPATIBILITY
 
 // Imported script functions
 typedef AGSViewFrame *(*SCAPI_GAME_GETVIEWFRAME)(int view, int loop, int frame);
@@ -272,7 +271,6 @@ void Weather::RestoreGame(long file)
         engine->AbortGame("ags_snowrain: bad save.");
     }
 
-    // Current version
     engineFileRead(&mIsSnow, 4, 1, file);
     engineFileRead(&mMinDrift, 4, 1, file);
     engineFileRead(&mMaxDrift, 4, 1, file);
@@ -895,7 +893,6 @@ IAGSEditor *editor;
 
 LPCSTR AGS_GetPluginName(void)
 {
-    // Return the plugin description
     return "Snow/Rain plugin recreation";
 }
 
