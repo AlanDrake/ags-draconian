@@ -85,8 +85,8 @@ std::vector<TaskInput> Clone(const std::vector<TaskInput> &v);
 class Task
 {
 public:
-    Task(const String &name, ITaskManager *mgr);
-    Task(const String &name, ITaskManager *mgr, const std::vector<TaskInput> &input_tasks);
+    Task(const String &name, ITaskManager *task_manager);
+    Task(const String &name, ITaskManager *task_manager, const std::vector<TaskInput> &input_tasks);
     virtual ~Task() {}
 
     const String &GetName() const { return _name; }
@@ -132,9 +132,9 @@ protected:
 class TaskStub : public Task
 {
 public:
-    TaskStub(const String &name, ITaskManager *mgr) : Task(name, mgr) {}
-    TaskStub(const String &name, ITaskManager *mgr, const std::vector<TaskInput> &input_tasks)
-        : Task(name, mgr, input_tasks)
+    TaskStub(const String &name, ITaskManager *task_manager) : Task(name, task_manager) {}
+    TaskStub(const String &name, ITaskManager *task_manager, const std::vector<TaskInput> &input_tasks)
+        : Task(name, task_manager, input_tasks)
     {
     }
 };
@@ -149,17 +149,17 @@ enum class FileMoveOp
 class TaskMoveFiles : public Task
 {
 public:
-    TaskMoveFiles(const String &name, ITaskManager *mgr, const std::vector<std::pair<String, String>> &files,
+    TaskMoveFiles(const String &name, ITaskManager *task_manager, const std::vector<std::pair<String, String>> &files,
                   FileMoveOp file_op, bool skip_if_no_src)
-        : Task(name, mgr),
+        : Task(name, task_manager),
           _files(Clone(files)),
           _fileOp(file_op),
           _skipIfNoSrc(skip_if_no_src)
     {
     }
-    TaskMoveFiles(const String &name, ITaskManager *mgr, const std::vector<std::pair<String, String>> &files,
+    TaskMoveFiles(const String &name, ITaskManager *task_manager, const std::vector<std::pair<String, String>> &files,
                   FileMoveOp file_op, bool skip_if_no_src, const std::vector<TaskInput> &input_tasks)
-        : Task(name, mgr, input_tasks),
+        : Task(name, task_manager, input_tasks),
           _files(Clone(files)),
           _fileOp(file_op),
           _skipIfNoSrc(skip_if_no_src)
@@ -177,14 +177,14 @@ private:
 class TaskDeleteFiles : public Task
 {
 public:
-    TaskDeleteFiles(const String &name, ITaskManager *mgr, const std::vector<String> &files)
-        : Task(name, mgr),
+    TaskDeleteFiles(const String &name, ITaskManager *task_manager, const std::vector<String> &files)
+        : Task(name, task_manager),
           _files(Clone(files))
     {
     }
-    TaskDeleteFiles(const String &name, ITaskManager *mgr, const std::vector<String> &files,
+    TaskDeleteFiles(const String &name, ITaskManager *task_manager, const std::vector<String> &files,
                     const std::vector<TaskInput> &input_tasks)
-        : Task(name, mgr, input_tasks),
+        : Task(name, task_manager, input_tasks),
           _files(Clone(files))
     {
     }
@@ -198,15 +198,16 @@ private:
 class TaskWriteStringList : public Task
 {
 public:
-    TaskWriteStringList(const String &name, ITaskManager *mgr, const String &filepath, std::vector<String> &list)
-        : Task(name, mgr),
+    TaskWriteStringList(const String &name, ITaskManager *task_manager, const String &filepath,
+                        std::vector<String> &list)
+        : Task(name, task_manager),
           _filepath(filepath.Clone()),
           _list(Clone(list))
     {
     }
-    TaskWriteStringList(const String &name, ITaskManager *mgr, const String &filepath, std::vector<String> &list,
-                        const std::vector<TaskInput> &input_tasks)
-        : Task(name, mgr, input_tasks),
+    TaskWriteStringList(const String &name, ITaskManager *task_manager, const String &filepath,
+                        std::vector<String> &list, const std::vector<TaskInput> &input_tasks)
+        : Task(name, task_manager, input_tasks),
           _filepath(filepath.Clone()),
           _list(Clone(list))
     {
@@ -242,8 +243,8 @@ struct PipedProcessParams
 class TaskPipedProcess : public Task
 {
 public:
-    TaskPipedProcess(const String &name, ITaskManager *mgr, const PipedProcessParams &params);
-    TaskPipedProcess(const String &name, ITaskManager *mgr, const PipedProcessParams &params,
+    TaskPipedProcess(const String &name, ITaskManager *task_manager, const PipedProcessParams &params);
+    TaskPipedProcess(const String &name, ITaskManager *task_manager, const PipedProcessParams &params,
                      const std::vector<TaskInput> &input_tasks);
 
     std::string GetTool() const override;

@@ -55,7 +55,7 @@ HError FileHasher::Hash(const String &path, uint64_t &hash)
 {
     const std::string key = path.GetCStr();
     {
-        std::lock_guard<std::mutex> lk(_mutex);
+        std::lock_guard<std::mutex> lock(_mutex);
         const auto found = _hashes.find(key);
         if (found != _hashes.end())
         {
@@ -79,7 +79,7 @@ HError FileHasher::Hash(const String &path, uint64_t &hash)
     {
         return new Error(String::FromFormat("Failed to read %s", path.GetCStr()));
     }
-    std::lock_guard<std::mutex> lk(_mutex);
+    std::lock_guard<std::mutex> lock(_mutex);
     _hashes[key] = hash;
     return HError::None();
 }
@@ -340,11 +340,11 @@ HError ClearTempDirKeepingCache(const String &dir)
 // Tasks
 //-----------------------------------------------------------------------------
 
-TaskCheckRooms::TaskCheckRooms(const String &name, ITaskManager *mgr,
+TaskCheckRooms::TaskCheckRooms(const String &name, ITaskManager *task_manager,
                                const std::vector<std::shared_ptr<CachedRoom>> &rooms,
                                const std::shared_ptr<FileHasher> &hasher, bool rebuild,
                                const std::vector<TaskInput> &input_tasks)
-    : Task(name, mgr, input_tasks),
+    : Task(name, task_manager, input_tasks),
       _rooms(rooms),
       _hasher(hasher),
       _rebuild(rebuild)
@@ -396,11 +396,11 @@ HError TaskWriteRoomManifest::RunImpl()
     return WriteManifest(_room->Entry);
 }
 
-TaskCompileScript::TaskCompileScript(const String &name, ITaskManager *mgr, const PipedProcessParams &params,
+TaskCompileScript::TaskCompileScript(const String &name, ITaskManager *task_manager, const PipedProcessParams &params,
                                      const BuildInputs &inputs, const CacheEntry &entry,
                                      const std::shared_ptr<FileHasher> &hasher, bool rebuild,
                                      const std::vector<TaskInput> &input_tasks)
-    : TaskPipedProcess(name, mgr, params, input_tasks),
+    : TaskPipedProcess(name, task_manager, params, input_tasks),
       _inputs(inputs.Clone()),
       _entry(entry.Clone()),
       _hasher(hasher),

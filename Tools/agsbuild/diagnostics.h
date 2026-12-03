@@ -72,7 +72,7 @@ bool ParseDiagnosticLine(const std::string &line, Diagnostic &diag);
 std::vector<Diagnostic> ExtractDiagnostics(const std::string &text);
 
 // JSON text of a string (with quotes). Bytes that are not valid UTF-8 are replaced with '?'.
-std::string JsonString(const std::string &s);
+std::string JsonString(const std::string &text);
 std::string ToJson(const Diagnostic &diag);
 
 // Selects the output mode (see above). Off by default.

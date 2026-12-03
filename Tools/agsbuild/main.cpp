@@ -192,7 +192,7 @@ ProcessArgs MakeAGSCCFlags(const ScriptCompilerOptions &opts)
 
 ProcessArgs MakeSpriteImportFlags(const GameOptions &opts)
 {
-    int sflags = 0;
+    int storage_flags = 0;
     const char *compress;
     switch (opts.SpriteCompression)
     {
@@ -202,8 +202,8 @@ ProcessArgs MakeSpriteImportFlags(const GameOptions &opts)
     case DataUtil::SpriteCompression::kSprCompress_Deflate:
     default: compress = "deflate"; break;
     }
-    sflags |= 0x1 * opts.SpriteOptimizeStorage;
-    return ProcessArgs{"-z", compress, "-s", String::FromFormat("0x%x", sflags)};
+    storage_flags |= 0x1 * opts.SpriteOptimizeStorage;
+    return ProcessArgs{"-z", compress, "-s", String::FromFormat("0x%x", storage_flags)};
 }
 
 // What was read from the game project, to decide the tasks
@@ -294,9 +294,9 @@ struct BuildContext
     // file once for the tasks that check them
     std::shared_ptr<FileHasher> InputHasher = std::make_shared<FileHasher>();
 
-    BuildContext(const BuildOptions &opts, TaskManager &mgr)
+    BuildContext(const BuildOptions &opts, TaskManager &task_manager)
         : bopts(opts),
-          taskmgr(mgr),
+          taskmgr(task_manager),
           sys_dir(opts.SysDir),
           src_dir(opts.SrcDir),
           api_ash(opts.ApiAshPath),
@@ -380,9 +380,9 @@ static HError ReadProject(const BuildOptions &bopts, ProjectData &project)
     AGF::ReadPluginList(project.plugin_list, reader.GetGameRoot());
     std::vector<std::pair<int, String>> room_list_with_desc;
     AGF::ReadRoomList(room_list_with_desc, reader.GetGameRoot());
-    for (const auto &r : room_list_with_desc)
+    for (const auto &room : room_list_with_desc)
     {
-        project.room_list.push_back(r.first);
+        project.room_list.push_back(room.first);
     }
     AGF::ReadScriptList(project.scm_list, reader.GetGameRoot());
     AGF::ReadScriptHeaderList(project.scm_header_list, reader.GetGameRoot());
@@ -407,43 +407,44 @@ static void Report(Diag::Severity level, const String &message)
 }
 
 // Export all the necessary information
-static void AddExportTasks(BuildContext &c)
+static void AddExportTasks(BuildContext &ctx)
 {
-    const String tool_agfexport = Path::MakeExePath(c.sys_dir, ToolAgfExport);
-    const String tool_dlgasc = Path::MakeExePath(c.sys_dir, ToolDlgAsc);
+    const String tool_agfexport = Path::MakeExePath(ctx.sys_dir, ToolAgfExport);
+    const String tool_dlgasc = Path::MakeExePath(ctx.sys_dir, ToolDlgAsc);
 
-    c.taskmgr.AddTask(std::make_unique<TaskPipedProcess>(
-        "autoash", &c.taskmgr,
-        PipedProcessParams(tool_agfexport, ProcessArgs{"autoash", c.src_agf, InDir(c.temp_dir, ScriptAutoHeader)}.Add(
-                                               c.VerboseArgs()))));
+    ctx.taskmgr.AddTask(std::make_unique<TaskPipedProcess>(
+        "autoash", &ctx.taskmgr,
+        PipedProcessParams(
+            tool_agfexport,
+            ProcessArgs{"autoash", ctx.src_agf, InDir(ctx.temp_dir, ScriptAutoHeader)}.Add(ctx.VerboseArgs()))));
     // An acsetup.cfg in the project folder is the base of the game's config: the project's
     // settings go over it, the other entries stay
-    ProcessArgs gamecfg_args{"game-cfg", c.src_agf, InDir(c.temp_dir, "acsetup.cfg")};
-    const String custom_cfg = Path::ConcatPaths(c.src_dir, "acsetup.cfg");
+    ProcessArgs gamecfg_args{"game-cfg", ctx.src_agf, InDir(ctx.temp_dir, "acsetup.cfg")};
+    const String custom_cfg = Path::ConcatPaths(ctx.src_dir, "acsetup.cfg");
     if (File::IsFile(custom_cfg))
     {
         gamecfg_args.Add("--base").Add(custom_cfg);
     }
-    c.taskmgr.AddTask(std::make_unique<TaskPipedProcess>(
-        "game-cfg", &c.taskmgr, PipedProcessParams(tool_agfexport, gamecfg_args.Add(c.VerboseArgs()))));
+    ctx.taskmgr.AddTask(std::make_unique<TaskPipedProcess>(
+        "game-cfg", &ctx.taskmgr, PipedProcessParams(tool_agfexport, gamecfg_args.Add(ctx.VerboseArgs()))));
     // Always run "glvar" task, even if game has no global variables (no glvar scripts will be created in such case),
     // as there are other tasks down the line that have "glvar" in prerequisites, so it must complete with success.
-    c.taskmgr.AddTask(std::make_unique<TaskPipedProcess>(
-        "glvar", &c.taskmgr,
-        PipedProcessParams(tool_agfexport, ProcessArgs{"glvar", c.src_agf, InDir(c.temp_dir, ScriptGlvarHeader),
-                                                       InDir(c.temp_dir, ScriptGlvarScript), "--no-empty"}
-                                               .Add(c.VerboseArgs()))));
-    c.taskmgr.AddTask(std::make_unique<TaskPipedProcess>(
-        "dlgasc", &c.taskmgr,
+    ctx.taskmgr.AddTask(std::make_unique<TaskPipedProcess>(
+        "glvar", &ctx.taskmgr,
+        PipedProcessParams(tool_agfexport, ProcessArgs{"glvar", ctx.src_agf, InDir(ctx.temp_dir, ScriptGlvarHeader),
+                                                       InDir(ctx.temp_dir, ScriptGlvarScript), "--no-empty"}
+                                               .Add(ctx.VerboseArgs()))));
+    ctx.taskmgr.AddTask(std::make_unique<TaskPipedProcess>(
+        "dlgasc", &ctx.taskmgr,
         PipedProcessParams(tool_dlgasc,
-                           ProcessArgs{c.src_agf, InDir(c.temp_dir, ScriptDialogScript)}.Add(c.VerboseArgs()))));
+                           ProcessArgs{ctx.src_agf, InDir(ctx.temp_dir, ScriptDialogScript)}.Add(ctx.VerboseArgs()))));
 
-    c.deploy_temp_files.push_back("acsetup.cfg");
-    c.clnup_temp_files.push_back("_AutoGenerated.ash");
-    c.clnup_temp_files.push_back("_GlobalVariables.ash");
-    c.clnup_temp_files.push_back("_GlobalVariables.asc");
-    c.clnup_temp_files.push_back("__DialogScripts.asc");
-    c.pre_deploy_tasks.push_back({"game-cfg"});
+    ctx.deploy_temp_files.push_back("acsetup.cfg");
+    ctx.clnup_temp_files.push_back("_AutoGenerated.ash");
+    ctx.clnup_temp_files.push_back("_GlobalVariables.ash");
+    ctx.clnup_temp_files.push_back("_GlobalVariables.asc");
+    ctx.clnup_temp_files.push_back("__DialogScripts.asc");
+    ctx.pre_deploy_tasks.push_back({"game-cfg"});
 }
 
 // Compile game scripts. Like the editor, every script gets all the headers: the API, the
@@ -451,177 +452,179 @@ static void AddExportTasks(BuildContext &c)
 // then every script module's header (AGSEditor.GetAllScriptHeaders). In AGS 4 a module may use
 // what the modules after it declare; the engine links imports in any module order.
 // agscc names each header's section after its file name, as the editor names the scripts.
-static HError AddScriptTasks(BuildContext &c)
+static HError AddScriptTasks(BuildContext &ctx)
 {
     // The compiled scripts name their headers after the header files, and the editor calls the
     // script API header "_BuiltInScriptHeader.ash"; link the file under that name (copy if linking fails)
-    c.builtin_ash = Path::ConcatPaths(c.temp_dir, ScriptBuiltInHeader);
-    if (!File::LinkFile(c.api_ash, c.builtin_ash) && !File::CopyFile(c.api_ash, c.builtin_ash))
-        return new Error("Failed to link or copy %s to %s", c.api_ash.GetCStr(), c.builtin_ash.GetCStr());
-    c.clnup_temp_files.push_back(ScriptBuiltInHeader);
+    ctx.builtin_ash = Path::ConcatPaths(ctx.temp_dir, ScriptBuiltInHeader);
+    if (!File::LinkFile(ctx.api_ash, ctx.builtin_ash) && !File::CopyFile(ctx.api_ash, ctx.builtin_ash))
+        return new Error("Failed to link or copy %s to %s", ctx.api_ash.GetCStr(), ctx.builtin_ash.GetCStr());
+    ctx.clnup_temp_files.push_back(ScriptBuiltInHeader);
 
-    const String tool_agscc = Path::MakeExePath(c.sys_dir, ScriptCompiler);
-    c.all_script_headers =
-        String::FromFormat("%s" AGSCC_H_SEP "%s/%s", c.builtin_ash.GetCStr(), c.temp_dir.GetCStr(), ScriptAutoHeader);
-    if (c.project.has_globalvar_script)
-        c.all_script_headers.AppendFmt(AGSCC_H_SEP "%s/%s", c.temp_dir.GetCStr(), ScriptGlvarHeader);
-    for (const auto &header : c.bopts.ExtraHeaders)
+    const String tool_agscc = Path::MakeExePath(ctx.sys_dir, ScriptCompiler);
+    ctx.all_script_headers = String::FromFormat("%s" AGSCC_H_SEP "%s/%s", ctx.builtin_ash.GetCStr(),
+                                                ctx.temp_dir.GetCStr(), ScriptAutoHeader);
+    if (ctx.project.has_globalvar_script)
+        ctx.all_script_headers.AppendFmt(AGSCC_H_SEP "%s/%s", ctx.temp_dir.GetCStr(), ScriptGlvarHeader);
+    for (const auto &header : ctx.bopts.ExtraHeaders)
     {
-        c.ExtraScriptHeaders.AppendFmt(AGSCC_H_SEP "%s", header.GetCStr());
+        ctx.ExtraScriptHeaders.AppendFmt(AGSCC_H_SEP "%s", header.GetCStr());
     }
-    for (const auto &header : c.project.scm_header_list)
-        c.module_script_headers.AppendFmt(AGSCC_H_SEP "%s/%s", c.src_dir.GetCStr(), header.GetCStr());
-    c.all_script_headers.Append(c.ExtraScriptHeaders);
-    c.all_script_headers.Append(c.module_script_headers);
+    for (const auto &header : ctx.project.scm_header_list)
+        ctx.module_script_headers.AppendFmt(AGSCC_H_SEP "%s/%s", ctx.src_dir.GetCStr(), header.GetCStr());
+    ctx.all_script_headers.Append(ctx.ExtraScriptHeaders);
+    ctx.all_script_headers.Append(ctx.module_script_headers);
     // The same headers as files, in the same order
-    c.ScriptHeaderFiles = {c.builtin_ash, InDir(c.temp_dir, ScriptAutoHeader)};
-    if (c.project.has_globalvar_script)
+    ctx.ScriptHeaderFiles = {ctx.builtin_ash, InDir(ctx.temp_dir, ScriptAutoHeader)};
+    if (ctx.project.has_globalvar_script)
     {
-        c.ScriptHeaderFiles.push_back(InDir(c.temp_dir, ScriptGlvarHeader));
+        ctx.ScriptHeaderFiles.push_back(InDir(ctx.temp_dir, ScriptGlvarHeader));
     }
-    c.ScriptHeaderFiles.insert(c.ScriptHeaderFiles.end(), c.bopts.ExtraHeaders.begin(), c.bopts.ExtraHeaders.end());
-    for (const auto &header : c.project.scm_header_list)
+    ctx.ScriptHeaderFiles.insert(ctx.ScriptHeaderFiles.end(), ctx.bopts.ExtraHeaders.begin(),
+                                 ctx.bopts.ExtraHeaders.end());
+    for (const auto &header : ctx.project.scm_header_list)
     {
-        c.ScriptHeaderFiles.push_back(InDir(c.src_dir, header));
+        ctx.ScriptHeaderFiles.push_back(InDir(ctx.src_dir, header));
     }
 
     // A compiled script whose inputs are those of the one kept in the intermediate folder is not
     // compiled again: its task decides it, after the generated script and headers are made
-    if (!Directory::CreateAllDirectories(c.temp_dir, kScriptManifestDir))
+    if (!Directory::CreateAllDirectories(ctx.temp_dir, kScriptManifestDir))
     {
-        return new Error("Failed to create %s/%s", c.temp_dir.GetCStr(), kScriptManifestDir);
+        return new Error("Failed to create %s/%s", ctx.temp_dir.GetCStr(), kScriptManifestDir);
     }
     auto add_compile_task = [&](const String &script_dir, const String &script, std::vector<TaskInput> &&deps)
     {
         const String scom = Path::ReplaceExtension(script, "o");
         const String task_name = String::FromFormat("agscc:%s", script.GetCStr());
         const ProcessArgs args =
-            ProcessArgs{InDir(script_dir, script), "-H", c.all_script_headers, "-o", InDir(c.temp_dir, scom)}.Add(
-                MakeAGSCCFlags(c.project.agscc_opts));
+            ProcessArgs{InDir(script_dir, script), "-H", ctx.all_script_headers, "-o", InDir(ctx.temp_dir, scom)}.Add(
+                MakeAGSCCFlags(ctx.project.agscc_opts));
         // What the compile reads: the command line names every file but the tools
         BuildInputs inputs;
         inputs.Tools = {File::GetThisExePath(), tool_agscc};
         inputs.Commands = {args.GetParams()};
-        inputs.Headers = c.ScriptHeaderFiles;
+        inputs.Headers = ctx.ScriptHeaderFiles;
         inputs.Sources = {InDir(script_dir, script)};
         CacheEntry entry;
-        entry.OutputFile = InDir(c.temp_dir, scom);
-        entry.ManifestFile = InDir(c.temp_dir, MakeScriptManifestName(scom));
-        c.taskmgr.AddTask(std::make_unique<TaskCompileScript>(task_name, &c.taskmgr,
-                                                              PipedProcessParams(tool_agscc, args), inputs, entry,
-                                                              c.InputHasher, c.bopts.Rebuild, std::move(deps)));
-        c.scom_obj.push_back(scom);
-        c.scom_tasks.push_back({task_name});
-        c.clnup_temp_files.push_back(MakeScriptManifestName(scom));
+        entry.OutputFile = InDir(ctx.temp_dir, scom);
+        entry.ManifestFile = InDir(ctx.temp_dir, MakeScriptManifestName(scom));
+        ctx.taskmgr.AddTask(std::make_unique<TaskCompileScript>(task_name, &ctx.taskmgr,
+                                                                PipedProcessParams(tool_agscc, args), inputs, entry,
+                                                                ctx.InputHasher, ctx.bopts.Rebuild, std::move(deps)));
+        ctx.scom_obj.push_back(scom);
+        ctx.scom_tasks.push_back({task_name});
+        ctx.clnup_temp_files.push_back(MakeScriptManifestName(scom));
     };
 
-    if (c.project.has_globalvar_script)
-        add_compile_task(c.temp_dir, ScriptGlvarScript, {{"autoash"}, {"glvar"}});
-    for (const auto &script : c.project.scm_list)
-        add_compile_task(c.src_dir, script, {{"autoash"}, {"glvar"}});
-    add_compile_task(c.temp_dir, ScriptDialogScript, {{"autoash"}, {"glvar"}, {"dlgasc"}});
+    if (ctx.project.has_globalvar_script)
+        add_compile_task(ctx.temp_dir, ScriptGlvarScript, {{"autoash"}, {"glvar"}});
+    for (const auto &script : ctx.project.scm_list)
+        add_compile_task(ctx.src_dir, script, {{"autoash"}, {"glvar"}});
+    add_compile_task(ctx.temp_dir, ScriptDialogScript, {{"autoash"}, {"glvar"}, {"dlgasc"}});
 
     // The engine loads the compiled scripts as separate files: the global and dialog scripts by
     // their names, the other modules from ScriptModules.lst, in compile order
-    std::copy(c.scom_obj.begin(), c.scom_obj.end(), std::back_inserter(c.pak_temp_files));
-    std::copy(c.scom_tasks.begin(), c.scom_tasks.end(), std::back_inserter(c.pre_pack_tasks));
+    std::copy(ctx.scom_obj.begin(), ctx.scom_obj.end(), std::back_inserter(ctx.pak_temp_files));
+    std::copy(ctx.scom_tasks.begin(), ctx.scom_tasks.end(), std::back_inserter(ctx.pre_pack_tasks));
     std::vector<String> scom_modules_list;
-    for (const auto &scom : c.scom_obj)
+    for (const auto &scom : ctx.scom_obj)
     {
         if (scom != "GlobalScript.o" && scom != ScriptDialogScom)
             scom_modules_list.push_back(scom);
     }
-    c.taskmgr.AddTask(std::unique_ptr<Task>(new TaskWriteStringList(
-        "write-script-list", &c.taskmgr, Path::ConcatPaths(c.temp_dir, "ScriptModules.lst"), scom_modules_list)));
-    c.pak_temp_files.push_back("ScriptModules.lst");
-    c.pre_pack_tasks.push_back({"write-script-list"});
+    ctx.taskmgr.AddTask(std::unique_ptr<Task>(new TaskWriteStringList(
+        "write-script-list", &ctx.taskmgr, Path::ConcatPaths(ctx.temp_dir, "ScriptModules.lst"), scom_modules_list)));
+    ctx.pak_temp_files.push_back("ScriptModules.lst");
+    ctx.pre_pack_tasks.push_back({"write-script-list"});
     return HError::None();
 }
 
 // Build game28.dta
-static void AddGameDataTask(BuildContext &c)
+static void AddGameDataTask(BuildContext &ctx)
 {
-    const String tool_agf2dta = Path::MakeExePath(c.sys_dir, ToolAgf2Dta);
-    ProcessArgs args{c.src_agf, InDir(c.temp_dir, "game28.dta")};
-    if (c.bopts.Strict)
+    const String tool_agf2dta = Path::MakeExePath(ctx.sys_dir, ToolAgf2Dta);
+    ProcessArgs args{ctx.src_agf, InDir(ctx.temp_dir, "game28.dta")};
+    if (ctx.bopts.Strict)
     {
         args.Add("--strict");
     }
-    c.taskmgr.AddTask(std::make_unique<TaskPipedProcess>("agf2dta", &c.taskmgr,
-                                                         PipedProcessParams(tool_agf2dta, args.Add(c.VerboseArgs()))));
-    c.pak_temp_files.push_back("game28.dta");
-    c.pre_pack_tasks.push_back({"agf2dta"});
+    ctx.taskmgr.AddTask(std::make_unique<TaskPipedProcess>(
+        "agf2dta", &ctx.taskmgr, PipedProcessParams(tool_agf2dta, args.Add(ctx.VerboseArgs()))));
+    ctx.pak_temp_files.push_back("game28.dta");
+    ctx.pre_pack_tasks.push_back({"agf2dta"});
 }
 
 // AGS 4 rooms are sources in Rooms/<n>/; projects of older layouts keep compiled room<n>.crm files
-static void SortRoomsByLayout(BuildContext &c)
+static void SortRoomsByLayout(BuildContext &ctx)
 {
-    for (const int r : c.project.room_list)
+    for (const int room_id : ctx.project.room_list)
     {
-        if (File::IsFile(Path::ConcatPaths(c.src_dir, String::FromFormat("Rooms/%d/data.xml", r))))
-            c.room_sources_list.push_back(r);
+        if (File::IsFile(Path::ConcatPaths(ctx.src_dir, String::FromFormat("Rooms/%d/data.xml", room_id))))
+            ctx.room_sources_list.push_back(room_id);
         else
-            c.room_list_crm.push_back(String::FromFormat("room%d.crm", r));
+            ctx.room_list_crm.push_back(String::FromFormat("room%d.crm", room_id));
     }
 }
 
 // Adds a task that does nothing when the room is up to date
-static void AddRoomTask(BuildContext &c, std::unique_ptr<Task> &&task, const std::shared_ptr<CachedRoom> &room)
+static void AddRoomTask(BuildContext &ctx, std::unique_ptr<Task> &&task, const std::shared_ptr<CachedRoom> &room)
 {
     task->SetSkipCondition([room]() { return room->Entry.UpToDate; });
-    c.taskmgr.AddTask(std::move(task));
+    ctx.taskmgr.AddTask(std::move(task));
 }
 
 // Build rooms from their sources, with the compiled room scripts inside, as the editor does.
 // A room whose inputs are those of the room kept in the intermediate folder is not built again:
 // the task "check-rooms" decides it, after the generated headers are made (build_cache.h).
-static HError AddRoomSourceTasks(BuildContext &c)
+static HError AddRoomSourceTasks(BuildContext &ctx)
 {
-    if (c.room_sources_list.empty())
+    if (ctx.room_sources_list.empty())
     {
         return HError::None();
     }
 
-    const String tool_crmbuild = Path::MakeExePath(c.sys_dir, ToolCrmBuild);
-    const String tool_agscc = Path::MakeExePath(c.sys_dir, ScriptCompiler);
+    const String tool_crmbuild = Path::MakeExePath(ctx.sys_dir, ToolCrmBuild);
+    const String tool_agscc = Path::MakeExePath(ctx.sys_dir, ScriptCompiler);
     const String task_check = "check-rooms";
     // What crmbuild reads from Game.agf, as crmbuild itself finds it; a failure is the room build's
     const String task_game_key = "crmbuild:game-key";
-    const String game_key_file = InDir(c.temp_dir, RoomGameKeyFile);
-    c.taskmgr.AddTask(std::make_unique<TaskPipedProcess>(
-        task_game_key, &c.taskmgr,
-        PipedProcessParams(tool_crmbuild, ProcessArgs{c.src_agf, "--game-key", game_key_file}.Add(c.VerboseArgs()))));
-    c.clnup_temp_files.emplace_back(RoomGameKeyFile);
+    const String game_key_file = InDir(ctx.temp_dir, RoomGameKeyFile);
+    ctx.taskmgr.AddTask(std::make_unique<TaskPipedProcess>(
+        task_game_key, &ctx.taskmgr,
+        PipedProcessParams(tool_crmbuild,
+                           ProcessArgs{ctx.src_agf, "--game-key", game_key_file}.Add(ctx.VerboseArgs()))));
+    ctx.clnup_temp_files.emplace_back(RoomGameKeyFile);
     std::vector<std::shared_ptr<CachedRoom>> rooms;
-    for (const int r : c.room_sources_list)
+    for (const int room_id : ctx.room_sources_list)
     {
-        const String room_number = String::FromFormat("%d", r);
-        const String room_crm = String::FromFormat("room%d.crm", r);
-        const String room_asc = String::FromFormat("Rooms/%d/room%d.asc", r, r);
+        const String room_number = String::FromFormat("%d", room_id);
+        const String room_crm = String::FromFormat("room%d.crm", room_id);
+        const String room_asc = String::FromFormat("Rooms/%d/room%d.asc", room_id, room_id);
         // The script's name as the Windows editor gives it: shown in messages, used by the debugger
-        const String room_script_name = String::FromFormat("Rooms\\%d\\room%d.asc", r, r);
+        const String room_script_name = String::FromFormat("Rooms\\%d\\room%d.asc", room_id, room_id);
         // The room script header declares the room's objects and areas; agscc gets it after the
         // game's headers. The room's folder holds what is kept with room<n>.crm.
-        const String room_dir = String::FromFormat("room%d", r);
-        const String room_ash = String::FromFormat("%s/room%d.ash", room_dir.GetCStr(), r);
-        const String room_scom = String::FromFormat("%s/room%d.o", room_dir.GetCStr(), r);
+        const String room_dir = String::FromFormat("room%d", room_id);
+        const String room_ash = String::FromFormat("%s/room%d.ash", room_dir.GetCStr(), room_id);
+        const String room_scom = String::FromFormat("%s/room%d.o", room_dir.GetCStr(), room_id);
         const String room_manifest = String::FromFormat("%s/%s", room_dir.GetCStr(), kRoomManifestFileName);
-        if (!Directory::CreateAllDirectories(c.temp_dir, room_dir))
-            return new Error("Failed to create %s/%s", c.temp_dir.GetCStr(), room_dir.GetCStr());
+        if (!Directory::CreateAllDirectories(ctx.temp_dir, room_dir))
+            return new Error("Failed to create %s/%s", ctx.temp_dir.GetCStr(), room_dir.GetCStr());
         const String task_ash = String::FromFormat("crmbuild:%s:ash", room_crm.GetCStr());
-        const String task_agscc = String::FromFormat("agscc:room%d.asc", r);
+        const String task_agscc = String::FromFormat("agscc:room%d.asc", room_id);
         const String task_crm = String::FromFormat("crmbuild:%s", room_crm.GetCStr());
         const String task_manifest = String::FromFormat("manifest:%s", room_crm.GetCStr());
 
-        const String room_headers = String::FromFormat("%s" AGSCC_H_SEP "%s/%s", c.all_script_headers.GetCStr(),
-                                                       c.temp_dir.GetCStr(), room_ash.GetCStr());
-        const ProcessArgs ash_args{c.src_agf, room_number, "--header", InDir(c.temp_dir, room_ash)};
+        const String room_headers = String::FromFormat("%s" AGSCC_H_SEP "%s/%s", ctx.all_script_headers.GetCStr(),
+                                                       ctx.temp_dir.GetCStr(), room_ash.GetCStr());
+        const ProcessArgs ash_args{ctx.src_agf, room_number, "--header", InDir(ctx.temp_dir, room_ash)};
         const ProcessArgs agscc_args =
-            ProcessArgs{InDir(c.src_dir, room_asc),  "--name", room_script_name, "-H", room_headers, "-o",
-                        InDir(c.temp_dir, room_scom)}
-                .Add(MakeAGSCCFlags(c.project.agscc_opts));
+            ProcessArgs{InDir(ctx.src_dir, room_asc),  "--name", room_script_name, "-H", room_headers, "-o",
+                        InDir(ctx.temp_dir, room_scom)}
+                .Add(MakeAGSCCFlags(ctx.project.agscc_opts));
         const ProcessArgs crm_args{
-            c.src_agf, room_number, "-o", InDir(c.temp_dir, room_crm), "--script", InDir(c.temp_dir, room_scom)};
+            ctx.src_agf, room_number, "-o", InDir(ctx.temp_dir, room_crm), "--script", InDir(ctx.temp_dir, room_scom)};
 
         // What the room's build reads: the command lines name every file but the tools and the
         // room's folder, the -v option aside, which changes nothing in the room
@@ -630,154 +633,156 @@ static HError AddRoomSourceTasks(BuildContext &c)
         room->Inputs.GameKeyFile = game_key_file;
         room->Inputs.Commands = {ash_args.GetParams(), agscc_args.GetParams(), crm_args.GetParams()};
         // The room's own header is made of the room's data
-        room->Inputs.Headers = c.ScriptHeaderFiles;
-        room->Inputs.SourceDir = Path::ConcatPaths(c.src_dir, String::FromFormat("Rooms/%d", r));
-        room->Entry.OutputFile = InDir(c.temp_dir, room_crm);
-        room->Entry.ManifestFile = InDir(c.temp_dir, room_manifest);
+        room->Inputs.Headers = ctx.ScriptHeaderFiles;
+        room->Inputs.SourceDir = Path::ConcatPaths(ctx.src_dir, String::FromFormat("Rooms/%d", room_id));
+        room->Entry.OutputFile = InDir(ctx.temp_dir, room_crm);
+        room->Entry.ManifestFile = InDir(ctx.temp_dir, room_manifest);
         rooms.push_back(room);
 
-        AddRoomTask(c,
+        AddRoomTask(ctx,
                     std::make_unique<TaskPipedProcess>(
-                        task_ash, &c.taskmgr,
-                        PipedProcessParams(tool_crmbuild, ProcessArgs(ash_args).Add(c.VerboseArgs())),
+                        task_ash, &ctx.taskmgr,
+                        PipedProcessParams(tool_crmbuild, ProcessArgs(ash_args).Add(ctx.VerboseArgs())),
                         std::vector<TaskInput>{{task_check}}),
                     room);
-        AddRoomTask(c,
-                    std::make_unique<TaskPipedProcess>(task_agscc, &c.taskmgr,
+        AddRoomTask(ctx,
+                    std::make_unique<TaskPipedProcess>(task_agscc, &ctx.taskmgr,
                                                        PipedProcessParams(tool_agscc, agscc_args),
                                                        std::vector<TaskInput>{{"glvar"}, {task_ash}}),
                     room);
-        AddRoomTask(c,
+        AddRoomTask(ctx,
                     std::make_unique<TaskPipedProcess>(
-                        task_crm, &c.taskmgr,
-                        PipedProcessParams(tool_crmbuild, ProcessArgs(crm_args).Add(c.VerboseArgs())),
+                        task_crm, &ctx.taskmgr,
+                        PipedProcessParams(tool_crmbuild, ProcessArgs(crm_args).Add(ctx.VerboseArgs())),
                         std::vector<TaskInput>{{task_agscc}}),
                     room);
-        c.taskmgr.AddTask(std::make_unique<TaskWriteRoomManifest>(task_manifest, &c.taskmgr, room,
-                                                                  std::vector<TaskInput>{{task_crm}}));
+        ctx.taskmgr.AddTask(std::make_unique<TaskWriteRoomManifest>(task_manifest, &ctx.taskmgr, room,
+                                                                    std::vector<TaskInput>{{task_crm}}));
 
-        c.AddRoomFile(room_crm, task_manifest);
-        c.clnup_temp_files.push_back(room_ash);
-        c.clnup_temp_files.push_back(room_scom);
-        c.clnup_temp_files.push_back(room_manifest);
+        ctx.AddRoomFile(room_crm, task_manifest);
+        ctx.clnup_temp_files.push_back(room_ash);
+        ctx.clnup_temp_files.push_back(room_scom);
+        ctx.clnup_temp_files.push_back(room_manifest);
     }
-    c.taskmgr.AddTask(
-        std::make_unique<TaskCheckRooms>(task_check, &c.taskmgr, rooms, c.InputHasher, c.bopts.Rebuild,
+    ctx.taskmgr.AddTask(
+        std::make_unique<TaskCheckRooms>(task_check, &ctx.taskmgr, rooms, ctx.InputHasher, ctx.bopts.Rebuild,
                                          std::vector<TaskInput>{{"autoash"}, {"glvar"}, {task_game_key}}));
     return HError::None();
 }
 
 // Compile room scripts and prepare output room CRM files (without embedded scripts)
-static void AddCompiledRoomTasks(BuildContext &c)
+static void AddCompiledRoomTasks(BuildContext &ctx)
 {
-    if (c.room_list_crm.empty())
+    if (ctx.room_list_crm.empty())
         return;
 
-    const String tool_crmpak = Path::MakeExePath(c.sys_dir, ToolCrmPak);
-    const String tool_agscc = Path::MakeExePath(c.sys_dir, ScriptCompiler);
+    const String tool_crmpak = Path::MakeExePath(ctx.sys_dir, ToolCrmPak);
+    const String tool_agscc = Path::MakeExePath(ctx.sys_dir, ScriptCompiler);
 
     // Copy room files to temp dir, because we need to modify them
     std::vector<std::pair<String, String>> copy_rooms;
-    for (const auto &r : c.room_list_crm)
-        copy_rooms.push_back(std::make_pair(Path::ConcatPaths(c.src_dir, r), Path::ConcatPaths(c.temp_dir, r)));
-    c.taskmgr.AddTask(std::unique_ptr<Task>(
-        new TaskMoveFiles("copy-rooms", &c.taskmgr, copy_rooms, FileMoveOp::Copy, false /* no skip */)));
+    for (const auto &room_file : ctx.room_list_crm)
+        copy_rooms.push_back(
+            std::make_pair(Path::ConcatPaths(ctx.src_dir, room_file), Path::ConcatPaths(ctx.temp_dir, room_file)));
+    ctx.taskmgr.AddTask(std::unique_ptr<Task>(
+        new TaskMoveFiles("copy-rooms", &ctx.taskmgr, copy_rooms, FileMoveOp::Copy, false /* no skip */)));
 
     // Add tasks for each room
-    for (const auto &r : c.room_list_crm)
+    for (const auto &room_file : ctx.room_list_crm)
     {
-        const String room_asc = Path::ReplaceExtension(r, "asc");
-        const String room_ash = Path::ReplaceExtension(r, "ash");
-        const String room_scom = Path::ReplaceExtension(r, "o");
-        const String task_cut_script = String::FromFormat("crmpak:%s:cut-old-scripts", r.GetCStr());
-        const String task_ash = String::FromFormat("crmpak:%s:ash", r.GetCStr());
+        const String room_asc = Path::ReplaceExtension(room_file, "asc");
+        const String room_ash = Path::ReplaceExtension(room_file, "ash");
+        const String room_scom = Path::ReplaceExtension(room_file, "o");
+        const String task_cut_script = String::FromFormat("crmpak:%s:cut-old-scripts", room_file.GetCStr());
+        const String task_ash = String::FromFormat("crmpak:%s:ash", room_file.GetCStr());
         // Cut old scripts (we may skip this if we decide to import new scripts into room file instead)
-        c.taskmgr.AddTask(std::unique_ptr<Task>(new TaskPipedProcess(
-            task_cut_script, &c.taskmgr,
-            PipedProcessParams(tool_crmpak, ProcessArgs{InDir(c.temp_dir, r), "-x", "script"}.Add(c.VerboseArgs())),
+        ctx.taskmgr.AddTask(std::unique_ptr<Task>(new TaskPipedProcess(
+            task_cut_script, &ctx.taskmgr,
+            PipedProcessParams(tool_crmpak,
+                               ProcessArgs{InDir(ctx.temp_dir, room_file), "-x", "script"}.Add(ctx.VerboseArgs())),
             {{"copy-rooms"}})));
         // Export room script header
-        c.taskmgr.AddTask(std::unique_ptr<Task>(new TaskPipedProcess(
-            task_ash, &c.taskmgr,
-            PipedProcessParams(
-                tool_crmpak,
-                ProcessArgs{InDir(c.temp_dir, r), "-e", "ash", InDir(c.temp_dir, room_ash)}.Add(c.VerboseArgs())),
-            {{"copy-rooms"}, {task_cut_script}})));
+        ctx.taskmgr.AddTask(std::unique_ptr<Task>(
+            new TaskPipedProcess(task_ash, &ctx.taskmgr,
+                                 PipedProcessParams(tool_crmpak, ProcessArgs{InDir(ctx.temp_dir, room_file), "-e",
+                                                                             "ash", InDir(ctx.temp_dir, room_ash)}
+                                                                     .Add(ctx.VerboseArgs())),
+                                 {{"copy-rooms"}, {task_cut_script}})));
         // Compile room script
-        const String room_headers = String::FromFormat("%s" AGSCC_H_SEP "%s/%s", c.all_script_headers.GetCStr(),
-                                                       c.temp_dir.GetCStr(), room_ash.GetCStr());
+        const String room_headers = String::FromFormat("%s" AGSCC_H_SEP "%s/%s", ctx.all_script_headers.GetCStr(),
+                                                       ctx.temp_dir.GetCStr(), room_ash.GetCStr());
         const String room_agscc_task = String::FromFormat("agscc:%s", room_asc.GetCStr());
-        c.taskmgr.AddTask(std::unique_ptr<Task>(new TaskPipedProcess(
-            room_agscc_task, &c.taskmgr,
-            PipedProcessParams(tool_agscc, ProcessArgs{InDir(c.src_dir, room_asc), "-H", room_headers, "-o",
-                                                       InDir(c.temp_dir, room_scom)}
-                                               .Add(MakeAGSCCFlags(c.project.agscc_opts))),
+        ctx.taskmgr.AddTask(std::unique_ptr<Task>(new TaskPipedProcess(
+            room_agscc_task, &ctx.taskmgr,
+            PipedProcessParams(tool_agscc, ProcessArgs{InDir(ctx.src_dir, room_asc), "-H", room_headers, "-o",
+                                                       InDir(ctx.temp_dir, room_scom)}
+                                               .Add(MakeAGSCCFlags(ctx.project.agscc_opts))),
             {{"autoash"}, {"glvar"}, {task_cut_script}, {task_ash}})));
 
         // The script is not in the room file: the engine loads room<n>.o as an asset of its own
-        c.AddRoomFile(r, room_agscc_task);
-        c.AddRoomFile(room_scom, room_agscc_task);
-        c.clnup_temp_files.push_back(room_ash);
+        ctx.AddRoomFile(room_file, room_agscc_task);
+        ctx.AddRoomFile(room_scom, room_agscc_task);
+        ctx.clnup_temp_files.push_back(room_ash);
     }
 }
 
 // Compile translations
-static void AddTranslationTasks(BuildContext &c)
+static void AddTranslationTasks(BuildContext &ctx)
 {
-    const String tool_po2tra = Path::MakeExePath(c.sys_dir, ToolPo2Tra);
-    for (const auto &tra : c.project.tra_list)
+    const String tool_po2tra = Path::MakeExePath(ctx.sys_dir, ToolPo2Tra);
+    for (const auto &tra : ctx.project.tra_list)
     {
         const String task_name = String::FromFormat("po2tra:%s", tra.GetCStr());
         const String out_trafile = String::FromFormat("%s.tra", tra.GetCStr());
-        c.taskmgr.AddTask(std::unique_ptr<Task>(new TaskPipedProcess(
-            task_name, &c.taskmgr,
+        ctx.taskmgr.AddTask(std::unique_ptr<Task>(new TaskPipedProcess(
+            task_name, &ctx.taskmgr,
             PipedProcessParams(tool_po2tra,
-                               ProcessArgs{InDir(c.src_dir, String::FromFormat("%s.po", tra.GetCStr())),
-                                           InDir(c.temp_dir, out_trafile), "--gamename", c.project.game_opts.Name,
-                                           "--uniqueid", String::FromFormat("%d", c.project.game_opts.UniqueID)}
-                                   .Add(c.VerboseArgs())))));
-        c.deploy_temp_files.push_back(out_trafile);
-        c.pre_deploy_tasks.push_back(task_name);
+                               ProcessArgs{InDir(ctx.src_dir, String::FromFormat("%s.po", tra.GetCStr())),
+                                           InDir(ctx.temp_dir, out_trafile), "--gamename", ctx.project.game_opts.Name,
+                                           "--uniqueid", String::FromFormat("%d", ctx.project.game_opts.UniqueID)}
+                                   .Add(ctx.VerboseArgs())))));
+        ctx.deploy_temp_files.push_back(out_trafile);
+        ctx.pre_deploy_tasks.push_back(task_name);
     }
 }
 
 // Rebuild sprite file if necessary / possible;
 // collect either one in source dir, or the one we built in temp dir to the list of packed files
-static void AddSpriteTasks(BuildContext &c)
+static void AddSpriteTasks(BuildContext &ctx)
 {
-    const String src_spritefile = Path::ConcatPaths(c.src_dir, SpriteFileName);
-    const String src_spriteindexfile = Path::ConcatPaths(c.src_dir, "sprindex.dat");
-    if (c.bopts.ReimportSprites || !File::IsFile(src_spritefile))
+    const String src_spritefile = Path::ConcatPaths(ctx.src_dir, SpriteFileName);
+    const String src_spriteindexfile = Path::ConcatPaths(ctx.src_dir, "sprindex.dat");
+    if (ctx.bopts.ReimportSprites || !File::IsFile(src_spritefile))
     {
         // TODO: get sprite packaging options from game settings
-        const String tool_spriteimport = Path::MakeExePath(c.sys_dir, ToolSpriteImport);
-        c.taskmgr.AddTask(std::unique_ptr<Task>(new TaskPipedProcess(
-            "spriteimport", &c.taskmgr,
-            PipedProcessParams(tool_spriteimport, ProcessArgs{"-c", c.src_agf, InDir(c.temp_dir, "acsprset.spr"), "-n",
-                                                              InDir(c.temp_dir, "sprindex.dat")}
-                                                      .Add(MakeSpriteImportFlags(c.project.game_opts))
-                                                      .Add(c.VerboseArgs())))));
-        c.pak_temp_files.push_back("acsprset.spr");
-        c.pak_temp_files.push_back("sprindex.dat");
-        c.pre_pack_tasks.push_back({"spriteimport"});
+        const String tool_spriteimport = Path::MakeExePath(ctx.sys_dir, ToolSpriteImport);
+        ctx.taskmgr.AddTask(std::unique_ptr<Task>(new TaskPipedProcess(
+            "spriteimport", &ctx.taskmgr,
+            PipedProcessParams(tool_spriteimport, ProcessArgs{"-c", ctx.src_agf, InDir(ctx.temp_dir, "acsprset.spr"),
+                                                              "-n", InDir(ctx.temp_dir, "sprindex.dat")}
+                                                      .Add(MakeSpriteImportFlags(ctx.project.game_opts))
+                                                      .Add(ctx.VerboseArgs())))));
+        ctx.pak_temp_files.push_back("acsprset.spr");
+        ctx.pak_temp_files.push_back("sprindex.dat");
+        ctx.pre_pack_tasks.push_back({"spriteimport"});
     }
     else
     {
-        c.pak_src_files.push_back("acsprset.spr");
+        ctx.pak_src_files.push_back("acsprset.spr");
         if (File::IsFile(src_spriteindexfile))
-            c.pak_src_files.push_back("sprindex.dat");
+            ctx.pak_src_files.push_back("sprindex.dat");
     }
 }
 
 // Reimport audio clips, if necessary / possible;
 // collect either ones in source dir, or the ones we import onto the temp dir to the list of packed files
-static HError AddAudioTasks(BuildContext &c)
+static HError AddAudioTasks(BuildContext &ctx)
 {
-    if (c.project.aclip_list.empty())
+    if (ctx.project.aclip_list.empty())
         return HError::None();
 
     // Create temp AudioCache dir always, because we use it to make hardlinks, write include file and package audio files
-    const String temp_audio_dir = Path::ConcatPaths(c.temp_dir, "AudioCache");
+    const String temp_audio_dir = Path::ConcatPaths(ctx.temp_dir, "AudioCache");
     if (!Directory::CreateDirectory(temp_audio_dir))
         return new Error("Error: failed to create temporary audio cache directory '%s'", temp_audio_dir.GetCStr());
 
@@ -787,35 +792,35 @@ static HError AddAudioTasks(BuildContext &c)
     std::vector<DataUtil::AudioClipData> temp_clips;
     std::vector<std::pair<String, String>> copy_aclips;
     size_t missing_clips = 0;
-    for (const auto &aclip : c.project.aclip_list)
+    for (const auto &audio_clip : ctx.project.aclip_list)
     {
         // TODO: check file times here! even if reimport audio is on, dont copy to temp if can take up-to-date file from src
-        const String source_fn = Path::IsRelativePath(aclip.SourceFileName)
-                                     ? Path::ConcatPaths(c.src_dir, aclip.SourceFileName)
-                                     : aclip.SourceFileName;
-        const bool has_source = !aclip.SourceFileName.IsEmpty() && File::IsFile(source_fn);
-        const bool has_cache = File::IsFile(Path::ConcatPaths(c.audiocache_dir, aclip.CacheFileName));
+        const String source_file = Path::IsRelativePath(audio_clip.SourceFileName)
+                                       ? Path::ConcatPaths(ctx.src_dir, audio_clip.SourceFileName)
+                                       : audio_clip.SourceFileName;
+        const bool has_source = !audio_clip.SourceFileName.IsEmpty() && File::IsFile(source_file);
+        const bool has_cache = File::IsFile(Path::ConcatPaths(ctx.audiocache_dir, audio_clip.CacheFileName));
         if (!has_source && !has_cache)
         {
             // The editor's message, from its check before a build, which reports every such clip;
             // the editor needs the cache file, agsbuild either file
-            String message = String::FromFormat("Audio file missing for %s: AudioCache/%s", aclip.ScriptName.GetCStr(),
-                                                aclip.CacheFileName.GetCStr());
-            if (!aclip.SourceFileName.IsEmpty())
+            String message = String::FromFormat("Audio file missing for %s: AudioCache/%s",
+                                                audio_clip.ScriptName.GetCStr(), audio_clip.CacheFileName.GetCStr());
+            if (!audio_clip.SourceFileName.IsEmpty())
             {
-                message.AppendFmt(" (the source file %s is missing too)", aclip.SourceFileName.GetCStr());
+                message.AppendFmt(" (the source file %s is missing too)", audio_clip.SourceFileName.GetCStr());
             }
             Report(Diag::Severity::Error, message);
             missing_clips++;
         }
-        else if (has_source && (c.bopts.ReimportAudio || !has_cache))
+        else if (has_source && (ctx.bopts.ReimportAudio || !has_cache))
         {
-            temp_clips.push_back(aclip);
-            copy_aclips.emplace_back(source_fn, Path::ConcatPaths(temp_audio_dir, aclip.CacheFileName));
+            temp_clips.push_back(audio_clip);
+            copy_aclips.emplace_back(source_file, Path::ConcatPaths(temp_audio_dir, audio_clip.CacheFileName));
         }
         else
         {
-            src_clips.push_back(aclip);
+            src_clips.push_back(audio_clip);
         }
     }
     if (missing_clips > 0)
@@ -825,81 +830,81 @@ static HError AddAudioTasks(BuildContext &c)
 
     if (temp_clips.size() > 0)
     {
-        for (const auto &aclip : temp_clips)
+        for (const auto &audio_clip : temp_clips)
         {
-            if (aclip.BundlingType == DataUtil::kAudioBundling_InMainData)
-                c.pak_temp_audio_files.push_back(aclip.CacheFileName);
+            if (audio_clip.BundlingType == DataUtil::kAudioBundling_InMainData)
+                ctx.pak_temp_audio_files.push_back(audio_clip.CacheFileName);
             else
-                c.avox_temp_files.push_back(aclip.CacheFileName);
+                ctx.avox_temp_files.push_back(audio_clip.CacheFileName);
         }
-        c.taskmgr.AddTask(std::unique_ptr<Task>(
-            new TaskMoveFiles("import-audio", &c.taskmgr, copy_aclips, FileMoveOp::Hardlink, false /* no skip */, {})));
-        c.pre_pack_tasks.push_back({"import-audio"});
-        c.pre_avox_tasks.push_back({"import-audio"});
+        ctx.taskmgr.AddTask(std::unique_ptr<Task>(new TaskMoveFiles("import-audio", &ctx.taskmgr, copy_aclips,
+                                                                    FileMoveOp::Hardlink, false /* no skip */, {})));
+        ctx.pre_pack_tasks.push_back({"import-audio"});
+        ctx.pre_avox_tasks.push_back({"import-audio"});
     }
 
-    for (const auto &aclip : src_clips)
+    for (const auto &audio_clip : src_clips)
     {
-        if (aclip.BundlingType == DataUtil::kAudioBundling_InMainData)
-            c.pak_src_audio_files.push_back(aclip.CacheFileName);
+        if (audio_clip.BundlingType == DataUtil::kAudioBundling_InMainData)
+            ctx.pak_src_audio_files.push_back(audio_clip.CacheFileName);
         else
-            c.avox_src_files.push_back(aclip.CacheFileName);
+            ctx.avox_src_files.push_back(audio_clip.CacheFileName);
     }
     return HError::None();
 }
 
 // Collect other necessary files from the source directory
-static HError AddProjectFileTasks(BuildContext &c)
+static HError AddProjectFileTasks(BuildContext &ctx)
 {
     // Add font files: AGS 4 projects keep them in the Fonts folder, and the editor packs them
     // without the folder; older projects have agsfntN files next to Game.agf
-    if (!c.project.font_files.empty())
+    if (!ctx.project.font_files.empty())
     {
         std::vector<std::pair<String, String>> copy_fonts;
-        for (const auto &file : c.project.font_files)
+        for (const auto &file : ctx.project.font_files)
         {
             copy_fonts.push_back(
-                std::make_pair(Path::ConcatPaths(c.src_dir, String::FromFormat("Fonts/%s", file.GetCStr())),
-                               Path::ConcatPaths(c.temp_dir, file)));
-            c.pak_temp_files.push_back(file);
-            c.clnup_temp_files.push_back(file);
+                std::make_pair(Path::ConcatPaths(ctx.src_dir, String::FromFormat("Fonts/%s", file.GetCStr())),
+                               Path::ConcatPaths(ctx.temp_dir, file)));
+            ctx.pak_temp_files.push_back(file);
+            ctx.clnup_temp_files.push_back(file);
         }
-        c.taskmgr.AddTask(std::unique_ptr<Task>(
-            new TaskMoveFiles("copy-fonts", &c.taskmgr, copy_fonts, FileMoveOp::Copy, false /* no skip */)));
-        c.pre_pack_tasks.push_back({"copy-fonts"});
+        ctx.taskmgr.AddTask(std::unique_ptr<Task>(
+            new TaskMoveFiles("copy-fonts", &ctx.taskmgr, copy_fonts, FileMoveOp::Copy, false /* no skip */)));
+        ctx.pre_pack_tasks.push_back({"copy-fonts"});
     }
-    for (const auto &fnt : c.project.font_list)
+    for (const auto &font_id : ctx.project.font_list)
     {
-        if (!c.project.font_files.empty())
+        if (!ctx.project.font_files.empty())
             break;
-        const String ttf_file = String::FromFormat("agsfnt%d.ttf", fnt);
-        const String wfn_file = String::FromFormat("agsfnt%d.wfn", fnt);
-        if (File::IsFile(Path::ConcatPaths(c.src_dir, ttf_file)))
-            c.pak_src_files.push_back(ttf_file);
-        if (File::IsFile(Path::ConcatPaths(c.src_dir, wfn_file)))
-            c.pak_src_files.push_back(wfn_file);
+        const String ttf_file = String::FromFormat("agsfnt%d.ttf", font_id);
+        const String wfn_file = String::FromFormat("agsfnt%d.wfn", font_id);
+        if (File::IsFile(Path::ConcatPaths(ctx.src_dir, ttf_file)))
+            ctx.pak_src_files.push_back(ttf_file);
+        if (File::IsFile(Path::ConcatPaths(ctx.src_dir, wfn_file)))
+            ctx.pak_src_files.push_back(wfn_file);
     }
 
     // The files which the editor packs because of their names: a preload image, videos
     std::vector<String> project_files;
-    Directory::GetFiles(c.src_dir, project_files);
+    Directory::GetFiles(ctx.src_dir, project_files);
     for (const auto &file : SelectPackedProjectFiles(project_files))
     {
-        c.pak_src_files.push_back(file);
+        ctx.pak_src_files.push_back(file);
     }
 
     // Everything in the custom data folders, under the paths in the project folder
-    const CustomDataDirs custom_dirs = SelectCustomDataDirs(c.project.custom_dirs);
+    const CustomDataDirs custom_dirs = SelectCustomDataDirs(ctx.project.custom_dirs);
     for (const auto &warning : custom_dirs.Warnings)
     {
         Report(Diag::Severity::Warning, warning);
     }
-    for (const auto &cd : custom_dirs.Dirs)
+    for (const auto &custom_dir : custom_dirs.Dirs)
     {
-        const String full_cd = Path::ConcatPaths(c.src_dir, cd);
-        for (FindFile ff = FindFile::OpenFilesRecursive(full_cd); !ff.AtEnd(); ff.Next())
+        const String full_custom_dir = Path::ConcatPaths(ctx.src_dir, custom_dir);
+        for (FindFile ff = FindFile::OpenFilesRecursive(full_custom_dir); !ff.AtEnd(); ff.Next())
         {
-            c.CustomFiles.push_back(Path::ConcatPaths(cd, ff.Current()));
+            ctx.CustomFiles.push_back(Path::ConcatPaths(custom_dir, ff.Current()));
         }
     }
     return HError::None();
@@ -909,154 +914,157 @@ static HError AddProjectFileTasks(BuildContext &c)
 static std::vector<String> MakeIncludePatterns(const std::vector<String> &files)
 {
     std::vector<String> patterns;
-    for (const auto &f : files)
+    for (const auto &file : files)
     {
-        patterns.push_back(MakeIncludePattern(f));
+        patterns.push_back(MakeIncludePattern(file));
     }
     return patterns;
 }
 
 // Pack selected files into game.ags
-static HError AddGamePackTask(BuildContext &c)
+static HError AddGamePackTask(BuildContext &ctx)
 {
-    const String tool_agspak = Path::MakeExePath(c.sys_dir, ToolAgsPak);
-    const String audio_cache_dir = Path::ConcatPaths(c.src_dir, "AudioCache");
-    const String audio_cache_temp_dir = Path::ConcatPaths(c.temp_dir, "AudioCache");
+    const String tool_agspak = Path::MakeExePath(ctx.sys_dir, ToolAgsPak);
+    const String audio_cache_dir = Path::ConcatPaths(ctx.src_dir, "AudioCache");
+    const String audio_cache_temp_dir = Path::ConcatPaths(ctx.temp_dir, "AudioCache");
 
-    std::vector<TaskInput> final_pre_pack_tasks = c.pre_pack_tasks;
+    std::vector<TaskInput> final_pre_pack_tasks = ctx.pre_pack_tasks;
 
     // Hardlink all packaged files from src dir into the temp dir,
     // this is done to let use patterns file in the single location
-    std::vector<std::pair<String, String>> hl_files;
-    for (const auto &f : c.pak_src_files)
-        hl_files.push_back(std::make_pair(Path::ConcatPaths(c.src_dir, f), Path::ConcatPaths(c.temp_dir, f)));
-    for (const auto &f : c.pak_src_audio_files)
-        hl_files.push_back(
-            std::make_pair(Path::ConcatPaths(audio_cache_dir, f), Path::ConcatPaths(audio_cache_temp_dir, f)));
-    c.taskmgr.AddTask(std::unique_ptr<Task>(new TaskMoveFiles(
-        "hardlink-src", &c.taskmgr, hl_files, FileMoveOp::Hardlink, false /* no skip */, c.pre_pack_tasks)));
-    std::copy(c.pak_src_files.begin(), c.pak_src_files.end(), std::back_inserter(c.pak_temp_files));
-    std::copy(c.pak_src_audio_files.begin(), c.pak_src_audio_files.end(), std::back_inserter(c.pak_temp_audio_files));
+    std::vector<std::pair<String, String>> hardlink_files;
+    for (const auto &file : ctx.pak_src_files)
+        hardlink_files.push_back(
+            std::make_pair(Path::ConcatPaths(ctx.src_dir, file), Path::ConcatPaths(ctx.temp_dir, file)));
+    for (const auto &file : ctx.pak_src_audio_files)
+        hardlink_files.push_back(
+            std::make_pair(Path::ConcatPaths(audio_cache_dir, file), Path::ConcatPaths(audio_cache_temp_dir, file)));
+    ctx.taskmgr.AddTask(std::unique_ptr<Task>(new TaskMoveFiles(
+        "hardlink-src", &ctx.taskmgr, hardlink_files, FileMoveOp::Hardlink, false /* no skip */, ctx.pre_pack_tasks)));
+    std::copy(ctx.pak_src_files.begin(), ctx.pak_src_files.end(), std::back_inserter(ctx.pak_temp_files));
+    std::copy(ctx.pak_src_audio_files.begin(), ctx.pak_src_audio_files.end(),
+              std::back_inserter(ctx.pak_temp_audio_files));
     final_pre_pack_tasks.push_back({"hardlink-src"});
 
     // agspak packs the files of its input folders which the pattern file of each folder chooses.
     // Write patterns file for main data packed into game.ags
-    std::vector<String> file_pat = MakeIncludePatterns(c.pak_temp_files);
+    std::vector<String> file_patterns = MakeIncludePatterns(ctx.pak_temp_files);
     const String include_file = "agspak-include.files";
-    c.taskmgr.AddTask(std::unique_ptr<Task>(new TaskWriteStringList("write-agspak-includefile:root", &c.taskmgr,
-                                                                    Path::ConcatPaths(c.temp_dir, include_file),
-                                                                    file_pat, c.pre_pack_tasks)));
-    c.clnup_temp_files.push_back(include_file);
+    ctx.taskmgr.AddTask(std::unique_ptr<Task>(new TaskWriteStringList("write-agspak-includefile:root", &ctx.taskmgr,
+                                                                      Path::ConcatPaths(ctx.temp_dir, include_file),
+                                                                      file_patterns, ctx.pre_pack_tasks)));
+    ctx.clnup_temp_files.push_back(include_file);
     final_pre_pack_tasks.push_back({"write-agspak-includefile:root"});
-    ProcessArgs input_dirs{c.temp_dir};
+    ProcessArgs input_dirs{ctx.temp_dir};
 
     // Write patterns file for the audio packed into game.ags (if necessary)
-    if (c.pak_temp_audio_files.size())
+    if (ctx.pak_temp_audio_files.size())
     {
-        file_pat = MakeIncludePatterns(c.pak_temp_audio_files);
-        c.taskmgr.AddTask(std::unique_ptr<Task>(new TaskWriteStringList(
-            "write-agspak-includefile:audiocache", &c.taskmgr, Path::ConcatPaths(audio_cache_temp_dir, include_file),
-            file_pat, c.pre_pack_tasks)));
-        c.clnup_avox_temp_files.push_back(include_file);
+        file_patterns = MakeIncludePatterns(ctx.pak_temp_audio_files);
+        ctx.taskmgr.AddTask(std::unique_ptr<Task>(new TaskWriteStringList(
+            "write-agspak-includefile:audiocache", &ctx.taskmgr, Path::ConcatPaths(audio_cache_temp_dir, include_file),
+            file_patterns, ctx.pre_pack_tasks)));
+        ctx.clnup_avox_temp_files.push_back(include_file);
         final_pre_pack_tasks.push_back({"write-agspak-includefile:audiocache"});
         input_dirs.Add("-D").Add(audio_cache_temp_dir);
     }
 
     // The files of the custom data folders keep their paths in the package: they are packed from
     // a folder of their own, which holds them under these paths, and nothing else
-    if (!c.CustomFiles.empty())
+    if (!ctx.CustomFiles.empty())
     {
         const String custom_dir_name = "_custom";
-        const String custom_temp_dir = Path::ConcatPaths(c.temp_dir, custom_dir_name);
-        if (!Directory::CreateAllDirectories(c.temp_dir, custom_dir_name))
+        const String custom_temp_dir = Path::ConcatPaths(ctx.temp_dir, custom_dir_name);
+        if (!Directory::CreateAllDirectories(ctx.temp_dir, custom_dir_name))
         {
             return new Error("Failed to create temporary custom data directory '%s'", custom_temp_dir.GetCStr());
         }
         std::vector<std::pair<String, String>> stage_files;
-        for (const auto &f : c.CustomFiles)
+        for (const auto &file : ctx.CustomFiles)
         {
-            stage_files.emplace_back(Path::ConcatPaths(c.src_dir, f), f);
-            c.StagedFiles.push_back(Path::ConcatPaths(custom_temp_dir, f));
+            stage_files.emplace_back(Path::ConcatPaths(ctx.src_dir, file), file);
+            ctx.StagedFiles.push_back(Path::ConcatPaths(custom_temp_dir, file));
         }
-        c.taskmgr.AddTask(std::unique_ptr<Task>(
-            new TaskStageFiles("stage-custom-data", &c.taskmgr, custom_temp_dir, stage_files, {})));
+        ctx.taskmgr.AddTask(std::unique_ptr<Task>(
+            new TaskStageFiles("stage-custom-data", &ctx.taskmgr, custom_temp_dir, stage_files, {})));
         // Everything in the folder but the patterns file, which is written after the folder is staged
-        file_pat = {"*", String::FromFormat("!%s", MakeIncludePattern(include_file).GetCStr())};
-        c.taskmgr.AddTask(std::unique_ptr<Task>(new TaskWriteStringList(
-            "write-agspak-includefile:custom", &c.taskmgr, Path::ConcatPaths(custom_temp_dir, include_file), file_pat,
-            {{"stage-custom-data"}})));
-        c.StagedFiles.push_back(Path::ConcatPaths(custom_temp_dir, include_file));
+        file_patterns = {"*", String::FromFormat("!%s", MakeIncludePattern(include_file).GetCStr())};
+        ctx.taskmgr.AddTask(std::unique_ptr<Task>(new TaskWriteStringList(
+            "write-agspak-includefile:custom", &ctx.taskmgr, Path::ConcatPaths(custom_temp_dir, include_file),
+            file_patterns, {{"stage-custom-data"}})));
+        ctx.StagedFiles.push_back(Path::ConcatPaths(custom_temp_dir, include_file));
         final_pre_pack_tasks.emplace_back("write-agspak-includefile:custom");
         input_dirs.Add("-R").Add(custom_temp_dir);
     }
 
     // The package, its input folders, and the name of the patterns file in each of them
-    c.GamePackName = String::FromFormat("%s.ags", c.project.game_opts.FileName.GetCStr());
-    ProcessArgs pack_args{"-c", InDir(c.temp_dir, c.GamePackName)};
+    ctx.GamePackName = String::FromFormat("%s.ags", ctx.project.game_opts.FileName.GetCStr());
+    ProcessArgs pack_args{"-c", InDir(ctx.temp_dir, ctx.GamePackName)};
     pack_args.Add(input_dirs).Add("-f").Add(include_file).Add("--replace-dup");
     // A package in parts is split by agspak, which names the parts game.001, game.002...; the run
     // layout's package, which has only the game data and the scripts, is never split
-    if (c.project.PartSizeMB > 0 && !c.bopts.DataOnly)
+    if (ctx.project.PartSizeMB > 0 && !ctx.bopts.DataOnly)
     {
-        pack_args.Add("-p").Add(String::FromFormat("%d", c.project.PartSizeMB));
+        pack_args.Add("-p").Add(String::FromFormat("%d", ctx.project.PartSizeMB));
     }
-    c.taskmgr.AddTask(std::unique_ptr<Task>(
-        new TaskPipedProcess("agspak:game.ags", &c.taskmgr,
-                             PipedProcessParams(tool_agspak, pack_args.Add(c.VerboseArgs())), final_pre_pack_tasks)));
+    ctx.taskmgr.AddTask(std::unique_ptr<Task>(
+        new TaskPipedProcess("agspak:game.ags", &ctx.taskmgr,
+                             PipedProcessParams(tool_agspak, pack_args.Add(ctx.VerboseArgs())), final_pre_pack_tasks)));
 
-    c.pre_deploy_tasks.push_back({"agspak:game.ags"});
+    ctx.pre_deploy_tasks.push_back({"agspak:game.ags"});
     return HError::None();
 }
 
 // Pack selected files into audio.vox
-static void AddAudioVoxTask(BuildContext &c)
+static void AddAudioVoxTask(BuildContext &ctx)
 {
-    if (c.avox_src_files.empty() && c.avox_temp_files.empty())
+    if (ctx.avox_src_files.empty() && ctx.avox_temp_files.empty())
     {
         // No clip is in audio.vox: like the editor, delete the one an earlier build made
-        c.StaleOutputFiles.emplace_back("audio.vox");
+        ctx.StaleOutputFiles.emplace_back("audio.vox");
         return;
     }
 
-    const String tool_agspak = Path::MakeExePath(c.sys_dir, ToolAgsPak);
-    const String audio_cache_dir = Path::ConcatPaths(c.src_dir, "AudioCache");
-    const String audio_cache_temp_dir = Path::ConcatPaths(c.temp_dir, "AudioCache");
+    const String tool_agspak = Path::MakeExePath(ctx.sys_dir, ToolAgsPak);
+    const String audio_cache_dir = Path::ConcatPaths(ctx.src_dir, "AudioCache");
+    const String audio_cache_temp_dir = Path::ConcatPaths(ctx.temp_dir, "AudioCache");
 
-    std::vector<TaskInput> final_pre_avox_tasks = c.pre_avox_tasks;
+    std::vector<TaskInput> final_pre_avox_tasks = ctx.pre_avox_tasks;
 
     // Hardlink all packaged files from src dir into the temp dir,
     // this is done to let use patterns file in the single location
-    std::vector<std::pair<String, String>> hl_files;
-    for (const auto &f : c.avox_src_files)
-        hl_files.push_back(
-            std::make_pair(Path::ConcatPaths(audio_cache_dir, f), Path::ConcatPaths(audio_cache_temp_dir, f)));
-    c.taskmgr.AddTask(std::unique_ptr<Task>(new TaskMoveFiles(
-        "hardlink-avox-src", &c.taskmgr, hl_files, FileMoveOp::Hardlink, false /* no skip */, c.pre_avox_tasks)));
-    std::copy(c.avox_src_files.begin(), c.avox_src_files.end(), std::back_inserter(c.avox_temp_files));
+    std::vector<std::pair<String, String>> hardlink_files;
+    for (const auto &file : ctx.avox_src_files)
+        hardlink_files.push_back(
+            std::make_pair(Path::ConcatPaths(audio_cache_dir, file), Path::ConcatPaths(audio_cache_temp_dir, file)));
+    ctx.taskmgr.AddTask(
+        std::unique_ptr<Task>(new TaskMoveFiles("hardlink-avox-src", &ctx.taskmgr, hardlink_files, FileMoveOp::Hardlink,
+                                                false /* no skip */, ctx.pre_avox_tasks)));
+    std::copy(ctx.avox_src_files.begin(), ctx.avox_src_files.end(), std::back_inserter(ctx.avox_temp_files));
     final_pre_avox_tasks.push_back({"hardlink-avox-src"});
 
     // Write patterns file
-    std::vector<String> file_pat = MakeIncludePatterns(c.avox_temp_files);
+    std::vector<String> file_patterns = MakeIncludePatterns(ctx.avox_temp_files);
 
     const String include_file = "avox-include.files";
-    c.taskmgr.AddTask(std::unique_ptr<Task>(
-        new TaskWriteStringList("write-avox-includefile", &c.taskmgr,
-                                Path::ConcatPaths(audio_cache_temp_dir, include_file), file_pat, c.pre_avox_tasks)));
-    c.clnup_avox_temp_files.push_back(include_file);
+    ctx.taskmgr.AddTask(std::unique_ptr<Task>(new TaskWriteStringList(
+        "write-avox-includefile", &ctx.taskmgr, Path::ConcatPaths(audio_cache_temp_dir, include_file), file_patterns,
+        ctx.pre_avox_tasks)));
+    ctx.clnup_avox_temp_files.push_back(include_file);
     final_pre_avox_tasks.push_back({"write-avox-includefile"});
 
-    c.taskmgr.AddTask(std::unique_ptr<Task>(new TaskPipedProcess(
-        "agspak:audio.vox", &c.taskmgr,
-        PipedProcessParams(tool_agspak, ProcessArgs{"-c", InDir(c.temp_dir, "audio.vox"), // output pak
-                                                    audio_cache_temp_dir,                 // temp output dir
-                                                    "-f", include_file,                   // file match filter
+    ctx.taskmgr.AddTask(std::unique_ptr<Task>(new TaskPipedProcess(
+        "agspak:audio.vox", &ctx.taskmgr,
+        PipedProcessParams(tool_agspak, ProcessArgs{"-c", InDir(ctx.temp_dir, "audio.vox"), // output pak
+                                                    audio_cache_temp_dir,                   // temp output dir
+                                                    "-f", include_file,                     // file match filter
                                                     "--replace-dup"}
-                                            .Add(c.VerboseArgs())),
+                                            .Add(ctx.VerboseArgs())),
         final_pre_avox_tasks)));
 
-    std::copy(c.avox_src_files.begin(), c.avox_src_files.end(), std::back_inserter(c.clnup_avox_temp_files));
-    c.deploy_temp_files.push_back("audio.vox");
-    c.pre_deploy_tasks.push_back({"agspak:audio.vox"});
+    std::copy(ctx.avox_src_files.begin(), ctx.avox_src_files.end(), std::back_inserter(ctx.clnup_avox_temp_files));
+    ctx.deploy_temp_files.push_back("audio.vox");
+    ctx.pre_deploy_tasks.push_back({"agspak:audio.vox"});
 }
 
 // Pack the voice files: speech.vox from the Speech folder, sp_<name>.vox from each folder in it.
@@ -1065,11 +1073,11 @@ static void AddAudioVoxTask(BuildContext &c)
 // finds nothing to rebuild), so that the engine finds no voice the project no longer has.
 // TODO: compile lipsync data from Pamela/Papagayo sources, would need a separate tool for that!
 // TODO: restrict voice files to the naming format (`NNNNXXXX.ext` old format and `name.X.ext` new format).
-static HError AddSpeechVoxTasks(BuildContext &c)
+static HError AddSpeechVoxTasks(BuildContext &ctx)
 {
-    const String tool_agspak = Path::MakeExePath(c.sys_dir, ToolAgsPak);
+    const String tool_agspak = Path::MakeExePath(ctx.sys_dir, ToolAgsPak);
     std::vector<String> sub_dirs;
-    Directory::GetDirs(c.speech_dir, sub_dirs);
+    Directory::GetDirs(ctx.speech_dir, sub_dirs);
     std::vector<String> warnings;
     const std::vector<VoicePack> packs = PlanVoicePacks(sub_dirs, warnings);
     for (const auto &warning : warnings)
@@ -1080,148 +1088,149 @@ static HError AddSpeechVoxTasks(BuildContext &c)
     std::vector<String> made_packs;
     for (const auto &pack : packs)
     {
-        const String dir_path = Path::ConcatPaths(c.speech_dir, pack.SubDir);
+        const String dir_path = Path::ConcatPaths(ctx.speech_dir, pack.SubDir);
         std::vector<String> dir_files;
         Directory::GetFiles(dir_path, dir_files);
         // The files are packed under their paths inside Speech, from a folder which holds them so
         std::vector<std::pair<String, String>> stage_files;
         const String stage_dir_name = String::FromFormat("_voice/%s", pack.PackName.GetCStr());
-        const String stage_dir = Path::ConcatPaths(c.temp_dir, stage_dir_name);
-        for (const auto &f : dir_files)
+        const String stage_dir = Path::ConcatPaths(ctx.temp_dir, stage_dir_name);
+        for (const auto &file : dir_files)
         {
-            if (!IsVoicePackFile(f))
+            if (!IsVoicePackFile(file))
             {
                 continue;
             }
-            const String asset_name = GetVoiceAssetName(pack, f);
-            stage_files.emplace_back(Path::ConcatPaths(dir_path, f), asset_name);
-            c.StagedFiles.push_back(Path::ConcatPaths(stage_dir, asset_name));
+            const String asset_name = GetVoiceAssetName(pack, file);
+            stage_files.emplace_back(Path::ConcatPaths(dir_path, file), asset_name);
+            ctx.StagedFiles.push_back(Path::ConcatPaths(stage_dir, asset_name));
         }
         if (stage_files.empty())
         {
             continue;
         }
-        if (!Directory::CreateAllDirectories(c.temp_dir, stage_dir_name))
+        if (!Directory::CreateAllDirectories(ctx.temp_dir, stage_dir_name))
         {
             return new Error("Failed to create temporary voice pack directory '%s'", stage_dir.GetCStr());
         }
 
         const String stage_task_name = String::FromFormat("stage-voice:%s", pack.PackName.GetCStr());
-        c.taskmgr.AddTask(std::unique_ptr<Task>(
-            new TaskStageFiles(stage_task_name, &c.taskmgr, stage_dir, stage_files, c.pre_svox_tasks)));
+        ctx.taskmgr.AddTask(std::unique_ptr<Task>(
+            new TaskStageFiles(stage_task_name, &ctx.taskmgr, stage_dir, stage_files, ctx.pre_svox_tasks)));
         const String task_name = String::FromFormat("agspak:%s", pack.PackName.GetCStr());
-        c.taskmgr.AddTask(std::unique_ptr<Task>(new TaskPipedProcess(
-            task_name, &c.taskmgr,
-            PipedProcessParams(tool_agspak, ProcessArgs{"-c", InDir(c.temp_dir, pack.PackName), // output pak
-                                                        stage_dir,                              // staged speech files
+        ctx.taskmgr.AddTask(std::unique_ptr<Task>(new TaskPipedProcess(
+            task_name, &ctx.taskmgr,
+            PipedProcessParams(tool_agspak, ProcessArgs{"-c", InDir(ctx.temp_dir, pack.PackName), // output pak
+                                                        stage_dir,                                // staged speech files
                                                         "-r"}
-                                                .Add(c.VerboseArgs())),
+                                                .Add(ctx.VerboseArgs())),
             {{stage_task_name}})));
 
-        c.deploy_temp_files.push_back(pack.PackName);
-        c.pre_deploy_tasks.emplace_back(task_name);
+        ctx.deploy_temp_files.push_back(pack.PackName);
+        ctx.pre_deploy_tasks.emplace_back(task_name);
         made_packs.push_back(pack.PackName);
     }
 
     std::vector<String> out_files;
-    Directory::GetFiles(c.out_dir, out_files);
+    Directory::GetFiles(ctx.out_dir, out_files);
     for (const auto &stale : FindStaleVoicePacks(made_packs, out_files))
     {
-        c.StaleOutputFiles.push_back(stale);
+        ctx.StaleOutputFiles.push_back(stale);
     }
     return HError::None();
 }
 
 // Move final files to the destination dir, when everything is built
-static void AddDeployTask(BuildContext &c)
+static void AddDeployTask(BuildContext &ctx)
 {
     std::vector<std::pair<String, String>> deploy_data;
-    for (const auto &f : c.deploy_temp_files)
-        deploy_data.push_back(std::make_pair(Path::ConcatPaths(c.temp_dir, f), Path::ConcatPaths(c.out_dir, f)));
-    c.taskmgr.AddTask(std::unique_ptr<Task>(new TaskMoveFiles("deploy-data", &c.taskmgr, deploy_data, FileMoveOp::Move,
-                                                              false /* no skip */, c.pre_deploy_tasks)));
+    for (const auto &file : ctx.deploy_temp_files)
+        deploy_data.push_back(
+            std::make_pair(Path::ConcatPaths(ctx.temp_dir, file), Path::ConcatPaths(ctx.out_dir, file)));
+    ctx.taskmgr.AddTask(std::unique_ptr<Task>(new TaskMoveFiles(
+        "deploy-data", &ctx.taskmgr, deploy_data, FileMoveOp::Move, false /* no skip */, ctx.pre_deploy_tasks)));
     // The main package may be in parts, which are known when it is written
-    c.taskmgr.AddTask(std::unique_ptr<Task>(new TaskDeployPackage("deploy-package", &c.taskmgr, c.temp_dir, c.out_dir,
-                                                                  c.GamePackName, c.pre_deploy_tasks)));
+    ctx.taskmgr.AddTask(std::unique_ptr<Task>(new TaskDeployPackage(
+        "deploy-package", &ctx.taskmgr, ctx.temp_dir, ctx.out_dir, ctx.GamePackName, ctx.pre_deploy_tasks)));
     // What an earlier build made, and this one does not
     std::vector<String> stale_files;
-    for (const auto &f : c.StaleOutputFiles)
+    for (const auto &file : ctx.StaleOutputFiles)
     {
-        if (File::IsFile(Path::ConcatPaths(c.out_dir, f)))
+        if (File::IsFile(Path::ConcatPaths(ctx.out_dir, file)))
         {
-            stale_files.push_back(Path::ConcatPaths(c.out_dir, f));
+            stale_files.push_back(Path::ConcatPaths(ctx.out_dir, file));
         }
     }
     if (!stale_files.empty())
     {
-        c.taskmgr.AddTask(std::unique_ptr<Task>(
-            new TaskDeleteFiles("delete-stale-output", &c.taskmgr, stale_files, c.pre_deploy_tasks)));
+        ctx.taskmgr.AddTask(std::unique_ptr<Task>(
+            new TaskDeleteFiles("delete-stale-output", &ctx.taskmgr, stale_files, ctx.pre_deploy_tasks)));
     }
 }
 
 // The run layout's rooms go to <out>/Rooms, which the engine is given as its first data folder.
 // After the deploy, the room files of an earlier build which this one does not make are deleted
 // from that folder (a room removed from the project), and nothing else.
-static HError AddRoomDeployTasks(BuildContext &c)
+static HError AddRoomDeployTasks(BuildContext &ctx)
 {
-    const String rooms_dir = Path::ConcatPaths(c.out_dir, kRunLayoutRoomsDir);
-    if (!Directory::CreateAllDirectories(c.out_dir, kRunLayoutRoomsDir))
+    const String rooms_dir = Path::ConcatPaths(ctx.out_dir, kRunLayoutRoomsDir);
+    if (!Directory::CreateAllDirectories(ctx.out_dir, kRunLayoutRoomsDir))
     {
         return new Error("Failed to create the folder %s", rooms_dir.GetCStr());
     }
     std::vector<std::pair<String, String>> deploy_rooms;
-    for (const auto &f : c.RoomDeployFiles)
+    for (const auto &file : ctx.RoomDeployFiles)
     {
-        deploy_rooms.emplace_back(Path::ConcatPaths(c.temp_dir, f), Path::ConcatPaths(rooms_dir, f));
+        deploy_rooms.emplace_back(Path::ConcatPaths(ctx.temp_dir, file), Path::ConcatPaths(rooms_dir, file));
     }
     // Copied: the intermediate folder keeps the rooms for the next build
-    c.taskmgr.AddTask(std::unique_ptr<Task>(new TaskMoveFiles(
-        "deploy-rooms", &c.taskmgr, deploy_rooms, FileMoveOp::Copy, false /* no skip */, c.pre_deploy_tasks)));
+    ctx.taskmgr.AddTask(std::unique_ptr<Task>(new TaskMoveFiles(
+        "deploy-rooms", &ctx.taskmgr, deploy_rooms, FileMoveOp::Copy, false /* no skip */, ctx.pre_deploy_tasks)));
 
     std::vector<String> dir_files;
     Directory::GetFiles(rooms_dir, dir_files);
     std::vector<String> stale_rooms;
-    for (const auto &f : FindStaleRoomFiles(c.RoomDeployFiles, dir_files))
+    for (const auto &file : FindStaleRoomFiles(ctx.RoomDeployFiles, dir_files))
     {
-        stale_rooms.push_back(Path::ConcatPaths(rooms_dir, f));
+        stale_rooms.push_back(Path::ConcatPaths(rooms_dir, file));
     }
     if (!stale_rooms.empty())
     {
-        c.taskmgr.AddTask(std::unique_ptr<Task>(new TaskDeleteFiles(
-            "delete-stale-rooms", &c.taskmgr, stale_rooms, {{"deploy-rooms"}, {"deploy-data"}, {"deploy-package"}})));
+        ctx.taskmgr.AddTask(std::unique_ptr<Task>(new TaskDeleteFiles(
+            "delete-stale-rooms", &ctx.taskmgr, stale_rooms, {{"deploy-rooms"}, {"deploy-data"}, {"deploy-package"}})));
     }
     return HError::None();
 }
 
 // Cleanup on success
-static void AddCleanupTask(BuildContext &c)
+static void AddCleanupTask(BuildContext &ctx)
 {
     std::vector<String> cleanup_files;
-    for (const auto &f : c.pak_temp_files)
-        cleanup_files.push_back(Path::ConcatPaths(c.temp_dir, f));
-    for (const auto &f : c.deploy_temp_files)
-        cleanup_files.push_back(Path::ConcatPaths(c.temp_dir, f));
-    for (const auto &f : c.clnup_temp_files)
-        cleanup_files.push_back(Path::ConcatPaths(c.temp_dir, f));
-    const String &temp_audio_dir = Path::ConcatPaths(c.temp_dir, "AudioCache");
-    for (const auto &f : c.pak_temp_audio_files)
-        cleanup_files.push_back(Path::ConcatPaths(temp_audio_dir, f));
-    for (const auto &f : c.avox_temp_files)
-        cleanup_files.push_back(Path::ConcatPaths(temp_audio_dir, f));
-    for (const auto &f : c.clnup_avox_temp_files)
-        cleanup_files.push_back(Path::ConcatPaths(temp_audio_dir, f));
-    std::copy(c.StagedFiles.begin(), c.StagedFiles.end(), std::back_inserter(cleanup_files));
+    for (const auto &file : ctx.pak_temp_files)
+        cleanup_files.push_back(Path::ConcatPaths(ctx.temp_dir, file));
+    for (const auto &file : ctx.deploy_temp_files)
+        cleanup_files.push_back(Path::ConcatPaths(ctx.temp_dir, file));
+    for (const auto &file : ctx.clnup_temp_files)
+        cleanup_files.push_back(Path::ConcatPaths(ctx.temp_dir, file));
+    const String &temp_audio_dir = Path::ConcatPaths(ctx.temp_dir, "AudioCache");
+    for (const auto &file : ctx.pak_temp_audio_files)
+        cleanup_files.push_back(Path::ConcatPaths(temp_audio_dir, file));
+    for (const auto &file : ctx.avox_temp_files)
+        cleanup_files.push_back(Path::ConcatPaths(temp_audio_dir, file));
+    for (const auto &file : ctx.clnup_avox_temp_files)
+        cleanup_files.push_back(Path::ConcatPaths(temp_audio_dir, file));
+    std::copy(ctx.StagedFiles.begin(), ctx.StagedFiles.end(), std::back_inserter(cleanup_files));
     std::vector<TaskInput> after = {{"deploy-data"}, {"deploy-package"}};
     // The run layout's rooms are copied to the output folder
-    for (const auto &f : c.RoomDeployFiles)
+    for (const auto &file : ctx.RoomDeployFiles)
     {
-        cleanup_files.push_back(Path::ConcatPaths(c.temp_dir, f));
+        cleanup_files.push_back(Path::ConcatPaths(ctx.temp_dir, file));
     }
-    if (c.bopts.DataOnly)
+    if (ctx.bopts.DataOnly)
     {
         after.emplace_back("deploy-rooms");
     }
-    c.taskmgr.AddTask(std::unique_ptr<Task>(new TaskDeleteFiles("cleanup-temp", &c.taskmgr, cleanup_files, after)));
+    ctx.taskmgr.AddTask(std::unique_ptr<Task>(new TaskDeleteFiles("cleanup-temp", &ctx.taskmgr, cleanup_files, after)));
 }
 
 HError BuildWithTaskManager(const BuildOptions &bopts)
@@ -1418,18 +1427,18 @@ static BuildOptions MakeBuildOptions(const CommandLine &cmd)
 // (Path::IsSameOrSubDir takes a parent without a trailing slash for a file, and its folder.)
 static bool IsInFolder(const String &folder, const String &path)
 {
-    for (String p = path; !p.IsEmpty();)
+    for (String current = path; !current.IsEmpty();)
     {
-        if (Path::ComparePaths(p, folder) == 0)
+        if (Path::ComparePaths(current, folder) == 0)
         {
             return true;
         }
-        const String parent = Path::GetParent(p);
-        if (parent.GetLength() >= p.GetLength() || parent == ".")
+        const String parent = Path::GetParent(current);
+        if (parent.GetLength() >= current.GetLength() || parent == ".")
         {
             break;
         }
-        p = parent;
+        current = parent;
     }
     return false;
 }

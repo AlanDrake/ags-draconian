@@ -77,11 +77,11 @@ int main(int argc, char *argv[])
         body.Append(String::FromFormat("%sDialog %d\"\n", NEW_SCRIPT_MARKER, dialog_obj.ID));
         // The messages name the dialog as the compiler names its script ("Dialog 3"), with the line
         // of the dialog script
-        for (const auto &e : conv.GetErrors())
+        for (const auto &problem : conv.GetErrors())
         {
-            printf("%s: at %s, line %zu : %s\n", e.Error ? "Error" : "Warning", e.ScriptName.GetCStr(), e.LineNumber,
-                   e.Message.GetCStr());
-            has_errors |= e.Error;
+            printf("%s: at %s, line %zu : %s\n", problem.Error ? "Error" : "Warning", problem.ScriptName.GetCStr(),
+                   problem.LineNumber, problem.Message.GetCStr());
+            has_errors |= problem.Error;
         }
         body.Append(script);
     }

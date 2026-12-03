@@ -104,8 +104,8 @@ static HError BuildRoom(const String &agf_file, const String &room_dir, const Ro
         return err;
     std::vector<String> warnings;
     err = LoadRoomImages(room_dir, room, game, data, warnings);
-    for (const auto &w : warnings)
-        printf("Warning: %s\n", w.GetCStr());
+    for (const auto &warning : warnings)
+        printf("Warning: %s\n", warning.GetCStr());
     if (!err)
         return err;
 

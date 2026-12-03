@@ -219,7 +219,7 @@ private:
 HError PipedProcess::CreateProcess()
 {
 #if (AGS_PLATFORM_OS_WINDOWS)
-    std::lock_guard<std::mutex> lk(CreateProcessMutex);
+    std::lock_guard<std::mutex> lock(CreateProcessMutex);
     STARTUPINFOEXW six = {};
     STARTUPINFOW &si = six.StartupInfo;
     si.cb = sizeof(six);
@@ -335,7 +335,7 @@ void PipedProcess::Terminate()
 
 void PipedProcess::KillProcess()
 {
-    std::lock_guard<std::mutex> lk(_killMutex);
+    std::lock_guard<std::mutex> lock(_killMutex);
     if (_closed)
         return;
 #if (AGS_PLATFORM_OS_WINDOWS)
@@ -469,7 +469,7 @@ void PipedProcess::WaitForProcessSync()
 void PipedProcess::CloseProcess()
 {
     {
-        std::lock_guard<std::mutex> lk(_killMutex);
+        std::lock_guard<std::mutex> lock(_killMutex);
         _closed = true;
     }
 #if (AGS_PLATFORM_OS_WINDOWS)

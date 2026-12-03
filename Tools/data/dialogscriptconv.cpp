@@ -68,9 +68,9 @@ String DialogScriptConverter::Convert()
     // every line, the last one too, as C# StringReader.ReadLine() gives them
     while (!sr.EOS())
     {
-        const String thisLine = sr.ReadLine();
+        const String this_line = sr.ReadLine();
         _lineNumber++;
-        ags_script.Append(ConvertLine(thisLine));
+        ags_script.Append(ConvertLine(this_line));
         ags_script.Append("\n");
     }
     if (_currentlyInsideCodeArea)
@@ -129,15 +129,15 @@ String DialogScriptConverter::ConvertRealScript(const String &src_line)
         {
             continue;
         }
-        bool insideString = false;
+        bool inside_string = false;
         for (size_t i = 1; i < at; i++)
         {
             if ((line[i] == '"') && (line[i - 1] != '\\'))
             {
-                insideString = !insideString;
+                inside_string = !inside_string;
             }
         }
-        if (!insideString)
+        if (!inside_string)
         { // replace "this" with "dialog[X]"
             line.ReplaceMid(at, 4, String::FromFormat("dialog[%d]", _dialog.ID).GetCStr());
         }

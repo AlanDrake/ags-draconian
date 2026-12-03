@@ -67,15 +67,15 @@ HError WriteStringListToTextFile(const String &filename, const std::vector<Strin
 // Task
 //-----------------------------------------------------------------------------
 
-Task::Task(const String &name, ITaskManager *mgr) : _name(name.Clone()), _mgr(mgr)
+Task::Task(const String &name, ITaskManager *task_manager) : _name(name.Clone()), _mgr(task_manager)
 {
     _logWriter.reset(
         new TextStreamWriter(std::make_unique<Stream>(std::make_unique<VectorStream>(_logBuffer, kStream_Write))));
 }
 
-Task::Task(const String &name, ITaskManager *mgr, const std::vector<TaskInput> &input_tasks)
+Task::Task(const String &name, ITaskManager *task_manager, const std::vector<TaskInput> &input_tasks)
     : _name(name.Clone()),
-      _mgr(mgr),
+      _mgr(task_manager),
       _inputs(Clone(input_tasks))
 {
     _inputData.resize(_inputs.size());
@@ -85,39 +85,39 @@ Task::Task(const String &name, ITaskManager *mgr, const std::vector<TaskInput> &
 
 TaskState Task::GetState() const
 {
-    std::lock_guard<std::mutex> lk(_mutex);
+    std::lock_guard<std::mutex> lock(_mutex);
     return _state;
 }
 
 HError Task::GetResult() const
 {
-    std::lock_guard<std::mutex> lk(_mutex);
+    std::lock_guard<std::mutex> lock(_mutex);
     return _result;
 }
 
 std::vector<String> Task::GetOutputData() const
 {
-    std::lock_guard<std::mutex> lk(_mutex);
+    std::lock_guard<std::mutex> lock(_mutex);
     return Clone(_outputData);
 }
 
 String Task::GetLogBuffer() const
 {
-    std::lock_guard<std::mutex> lk(_mutex);
+    std::lock_guard<std::mutex> lock(_mutex);
     _logBuffer.push_back(0); // for safety
     return String(reinterpret_cast<const char *>(_logBuffer.data()));
 }
 
 void Task::Cancel()
 {
-    std::lock_guard<std::mutex> lk(_mutex);
+    std::lock_guard<std::mutex> lock(_mutex);
     _state = TaskState::Cancelled;
 }
 
 void Task::Abort()
 {
     {
-        std::lock_guard<std::mutex> lk(_mutex);
+        std::lock_guard<std::mutex> lock(_mutex);
         _aborted = true;
     }
     OnAbort();
@@ -125,13 +125,13 @@ void Task::Abort()
 
 bool Task::IsAborted() const
 {
-    std::lock_guard<std::mutex> lk(_mutex);
+    std::lock_guard<std::mutex> lock(_mutex);
     return _aborted;
 }
 
 void Task::SetInputData(uint32_t in_index, const String &data)
 {
-    std::lock_guard<std::mutex> lk(_mutex);
+    std::lock_guard<std::mutex> lock(_mutex);
     if (in_index < _inputs.size())
     {
         // Clone string in order to avoid problems with threads (String has a ref-counted data)
@@ -142,7 +142,7 @@ void Task::SetInputData(uint32_t in_index, const String &data)
 HError Task::Run()
 {
     {
-        std::lock_guard<std::mutex> lk(_mutex);
+        std::lock_guard<std::mutex> lock(_mutex);
         if (_aborted)
         {
             _state = TaskState::Cancelled;
@@ -161,7 +161,7 @@ HError Task::Run()
         err = RunImpl();
     }
     {
-        std::lock_guard<std::mutex> lk(_mutex);
+        std::lock_guard<std::mutex> lock(_mutex);
         if (_aborted)
         {
             _state = TaskState::Cancelled;
@@ -289,15 +289,15 @@ PipedProcessParams::PipedProcessParams(const String &exe_path, const ProcessArgs
 {
 }
 
-TaskPipedProcess::TaskPipedProcess(const String &name, ITaskManager *mgr, const PipedProcessParams &params)
-    : Task(name, mgr),
+TaskPipedProcess::TaskPipedProcess(const String &name, ITaskManager *task_manager, const PipedProcessParams &params)
+    : Task(name, task_manager),
       _params(params.Clone())
 {
 }
 
-TaskPipedProcess::TaskPipedProcess(const String &name, ITaskManager *mgr, const PipedProcessParams &params,
+TaskPipedProcess::TaskPipedProcess(const String &name, ITaskManager *task_manager, const PipedProcessParams &params,
                                    const std::vector<TaskInput> &input_tasks)
-    : Task(name, mgr, input_tasks),
+    : Task(name, task_manager, input_tasks),
       _params(params.Clone())
 {
 }
@@ -317,7 +317,7 @@ std::string TaskPipedProcess::GetTool() const
 
 void TaskPipedProcess::OnAbort()
 {
-    std::lock_guard<std::mutex> lk(_processMutex);
+    std::lock_guard<std::mutex> lock(_processMutex);
     if (_process)
         _process->Terminate();
 }
@@ -325,29 +325,29 @@ void TaskPipedProcess::OnAbort()
 HError TaskPipedProcess::RunProcess(size_t *output_start)
 {
     std::vector<uint8_t> data;
-    PipedProcess pp(_params.ExePath, _params.Params, _logWriter.get());
-    _logWriter->WriteFormat("Running: %s\n", pp.GetCommand().GetCStr());
+    PipedProcess process(_params.ExePath, _params.Params, _logWriter.get());
+    _logWriter->WriteFormat("Running: %s\n", process.GetCommand().GetCStr());
     if (output_start)
     {
         *output_start = _logBuffer.size();
     }
     {
-        std::lock_guard<std::mutex> lk(_processMutex);
-        _process = &pp;
+        std::lock_guard<std::mutex> lock(_processMutex);
+        _process = &process;
     }
     // Abort may have come before the process was registered
     if (IsAborted())
-        pp.Terminate();
-    HError err = pp.RunSync(_params.OutputToStdOut ? &data : nullptr);
+        process.Terminate();
+    HError err = process.RunSync(_params.OutputToStdOut ? &data : nullptr);
     {
-        std::lock_guard<std::mutex> lk(_processMutex);
+        std::lock_guard<std::mutex> lock(_processMutex);
         _process = nullptr;
     }
     if (!err)
         _logWriter->WriteFormat("Process failed with error:\n%s", err->FullMessage().GetCStr());
 
     {
-        std::lock_guard<std::mutex> lk(_mutex);
+        std::lock_guard<std::mutex> lock(_mutex);
 
         if (_params.OutputToStdOut)
         {
@@ -368,8 +368,8 @@ HError TaskPipedProcess::RunProcess(size_t *output_start)
         }
     }
 
-    if (err && pp.GetExitCode() != 0)
-        err = new Error("Process exited with error code %d", pp.GetExitCode());
+    if (err && process.GetExitCode() != 0)
+        err = new Error("Process exited with error code %d", process.GetExitCode());
     return err;
 }
 
@@ -390,7 +390,7 @@ void TaskManager::AddTask(std::unique_ptr<Task> &&task)
     assert(task && !task->GetName().IsEmpty());
     if (task)
     {
-        std::lock_guard<std::mutex> lk(_mutex);
+        std::lock_guard<std::mutex> lock(_mutex);
         String name = task->GetName();
         if (name.IsEmpty())
             name = String::FromFormat("__%u", _unnamedTaskCounter++);
@@ -424,8 +424,8 @@ HError TaskManager::RunAll()
         {
             // Until a task finishes; the time limit is for a cancel request, which a signal
             // handler makes, and which cannot wake the wait
-            std::unique_lock<std::mutex> lk(_wakeMutex);
-            _wake.wait_for(lk, std::chrono::milliseconds(8), [this]() { return _taskFinished; });
+            std::unique_lock<std::mutex> lock(_wakeMutex);
+            _wake.wait_for(lock, std::chrono::milliseconds(8), [this]() { return _taskFinished; });
             _taskFinished = false;
         }
     }
@@ -477,7 +477,7 @@ void TaskManager::RunTaskOnThread(Task *task)
     if (task)
         task->Run();
     {
-        std::lock_guard<std::mutex> lk(_wakeMutex);
+        std::lock_guard<std::mutex> lock(_wakeMutex);
         _taskFinished = true;
     }
     _wake.notify_one();
@@ -485,7 +485,7 @@ void TaskManager::RunTaskOnThread(Task *task)
 
 void TaskManager::RunReadyTasks()
 {
-    std::lock_guard<std::mutex> lk(_mutex);
+    std::lock_guard<std::mutex> lock(_mutex);
     if (_freeThreads == 0u)
         return;
 
@@ -580,7 +580,7 @@ void TaskManager::RunReadyTasks()
 
 bool TaskManager::UpdateTaskState(bool &has_any_task_finished)
 {
-    std::lock_guard<std::mutex> lk(_mutex);
+    std::lock_guard<std::mutex> lock(_mutex);
     for (auto &slot : _threads)
     {
         if (slot.Task != nullptr)
@@ -682,7 +682,7 @@ void TaskManager::CancelTaskDependents(const String &task_name, std::vector<Stri
         Task *pending_task = entry.second;
         const auto &inputs = pending_task->GetInputs();
         if (std::find_if(inputs.begin(), inputs.end(),
-                         [task_name](const TaskInput &ti) { return ti.OutputTask == task_name; }) != inputs.end())
+                         [task_name](const TaskInput &input) { return input.OutputTask == task_name; }) != inputs.end())
         {
             CancelTask(pending_task, task_name, cancel_tasks);
         }
@@ -691,7 +691,7 @@ void TaskManager::CancelTaskDependents(const String &task_name, std::vector<Stri
 
 void TaskManager::CancelEverything()
 {
-    std::lock_guard<std::mutex> lk(_mutex);
+    std::lock_guard<std::mutex> lock(_mutex);
     _cancelHandled = true;
     Diag::Log("Cancelling the build\n");
     std::vector<String> cancel_tasks;

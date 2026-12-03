@@ -156,9 +156,9 @@ std::vector<Diagnostic> ExtractDiagnostics(const std::string &text)
 }
 
 // Length of the valid UTF-8 sequence at s[i], or 0
-static size_t Utf8SequenceLength(const std::string &s, size_t i)
+static size_t Utf8SequenceLength(const std::string &text, size_t i)
 {
-    const unsigned char c = s[i];
+    const unsigned char c = text[i];
     size_t len;
     if (c < 0x80)
         return 1;
@@ -170,25 +170,25 @@ static size_t Utf8SequenceLength(const std::string &s, size_t i)
         len = 4;
     else
         return 0;
-    if (i + len > s.size())
+    if (i + len > text.size())
         return 0;
     for (size_t k = 1; k < len; ++k)
     {
-        if ((static_cast<unsigned char>(s[i + k]) & 0xC0) != 0x80)
+        if ((static_cast<unsigned char>(text[i + k]) & 0xC0) != 0x80)
             return 0;
     }
     return len;
 }
 
-std::string JsonString(const std::string &s)
+std::string JsonString(const std::string &text)
 {
     std::string out = "\"";
-    for (size_t i = 0; i < s.size();)
+    for (size_t i = 0; i < text.size();)
     {
-        const unsigned char c = s[i];
+        const unsigned char c = text[i];
         if (c >= 0x80)
         {
-            const size_t len = Utf8SequenceLength(s, i);
+            const size_t len = Utf8SequenceLength(text, i);
             if (len == 0)
             {
                 out += '?';
@@ -196,7 +196,7 @@ std::string JsonString(const std::string &s)
             }
             else
             {
-                out.append(s, i, len);
+                out.append(text, i, len);
                 i += len;
             }
             continue;
@@ -268,7 +268,7 @@ bool IsJsonOutput()
 
 void Log(const char *fmt, ...)
 {
-    std::lock_guard<std::mutex> lk(OutputMutex);
+    std::lock_guard<std::mutex> lock(OutputMutex);
     va_list args;
     va_start(args, fmt);
     vfprintf(JsonOutput ? stderr : stdout, fmt, args);
@@ -279,7 +279,7 @@ void EmitEvent(const std::string &json_line)
 {
     if (!JsonOutput)
         return;
-    std::lock_guard<std::mutex> lk(OutputMutex);
+    std::lock_guard<std::mutex> lock(OutputMutex);
     fprintf(stdout, "%s\n", json_line.c_str());
     fflush(stdout);
 }

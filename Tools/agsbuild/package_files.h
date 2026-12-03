@@ -139,9 +139,9 @@ class TaskStageFiles : public Task
 {
 public:
     // files: source file path, and the path inside the folder
-    TaskStageFiles(const String &name, ITaskManager *mgr, const String &stage_dir,
+    TaskStageFiles(const String &name, ITaskManager *task_manager, const String &stage_dir,
                    const std::vector<std::pair<String, String>> &files, const std::vector<TaskInput> &input_tasks)
-        : Task(name, mgr, input_tasks),
+        : Task(name, task_manager, input_tasks),
           _stageDir(stage_dir.Clone()),
           _files(Clone(files))
     {
@@ -160,9 +160,9 @@ private:
 class TaskDeployPackage : public Task
 {
 public:
-    TaskDeployPackage(const String &name, ITaskManager *mgr, const String &src_dir, const String &out_dir,
+    TaskDeployPackage(const String &name, ITaskManager *task_manager, const String &src_dir, const String &out_dir,
                       const String &package_name, const std::vector<TaskInput> &input_tasks)
-        : Task(name, mgr, input_tasks),
+        : Task(name, task_manager, input_tasks),
           _srcDir(src_dir.Clone()),
           _outDir(out_dir.Clone()),
           _packageName(package_name.Clone())

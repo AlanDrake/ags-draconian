@@ -134,8 +134,9 @@ struct CachedRoom
 class TaskCheckRooms : public Task
 {
 public:
-    TaskCheckRooms(const String &name, ITaskManager *mgr, const std::vector<std::shared_ptr<CachedRoom>> &rooms,
-                   const std::shared_ptr<FileHasher> &hasher, bool rebuild, const std::vector<TaskInput> &input_tasks);
+    TaskCheckRooms(const String &name, ITaskManager *task_manager,
+                   const std::vector<std::shared_ptr<CachedRoom>> &rooms, const std::shared_ptr<FileHasher> &hasher,
+                   bool rebuild, const std::vector<TaskInput> &input_tasks);
 
 private:
     HError RunImpl() override;
@@ -149,9 +150,9 @@ private:
 class TaskWriteRoomManifest : public Task
 {
 public:
-    TaskWriteRoomManifest(const String &name, ITaskManager *mgr, const std::shared_ptr<CachedRoom> &room,
+    TaskWriteRoomManifest(const String &name, ITaskManager *task_manager, const std::shared_ptr<CachedRoom> &room,
                           const std::vector<TaskInput> &input_tasks)
-        : Task(name, mgr, input_tasks),
+        : Task(name, task_manager, input_tasks),
           _room(room)
     {
     }
@@ -169,7 +170,7 @@ private:
 class TaskCompileScript : public TaskPipedProcess
 {
 public:
-    TaskCompileScript(const String &name, ITaskManager *mgr, const PipedProcessParams &params,
+    TaskCompileScript(const String &name, ITaskManager *task_manager, const PipedProcessParams &params,
                       const BuildInputs &inputs, const CacheEntry &entry, const std::shared_ptr<FileHasher> &hasher,
                       bool rebuild, const std::vector<TaskInput> &input_tasks);
 
