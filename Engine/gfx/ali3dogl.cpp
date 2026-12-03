@@ -2070,11 +2070,10 @@ void OGLGraphicsDriver::AddRenderEvent(int evt, int param)
 
 void OGLGraphicsDriver::DestroyDDB(IDriverDependantBitmap *ddb)
 {
-    // Remove from render targets
-    // FIXME: this ugly accessing internal texture members
-    if (((OGLBitmap *)ddb)->GetTexture()->RenderTarget)
+    // Remove deleted render target DDB from batches backup
+    auto *txdata = ((OGLBitmap *)ddb)->GetTexture();
+    if (txdata && txdata->RenderTarget)
     {
-        // Remove deleted DDB from batches backup
         for (auto &backup_rt : _backupBatches)
         {
             if (backup_rt.RenderTarget == ddb)
@@ -2286,10 +2285,11 @@ IDriverDependantBitmap *OGLGraphicsDriver::CreateDDB(int width, int height, int 
 
 IDriverDependantBitmap *OGLGraphicsDriver::CreateDDB(std::shared_ptr<Texture> txdata, int txflags)
 {
-    auto *ddb = reinterpret_cast<OGLBitmap *>(
-        CreateDDB(txdata->Res.Width, txdata->Res.Height, txdata->Res.ColorDepth, txflags));
-    if (ddb)
-        ddb->SetTexture(std::static_pointer_cast<OGLTexture>(txdata));
+    if (txdata->Res.ColorDepth != GetCompatibleBitmapFormat(txdata->Res.ColorDepth))
+        throw Ali3DException("CreateDDB: bitmap color depth not supported");
+    // Use the existing texture directly, do not allocate a new one
+    OGLBitmap *ddb = new OGLBitmap(txdata->Res.Width, txdata->Res.Height, txdata->Res.ColorDepth, txflags);
+    ddb->SetTexture(std::static_pointer_cast<OGLTexture>(txdata));
     return ddb;
 }
 
