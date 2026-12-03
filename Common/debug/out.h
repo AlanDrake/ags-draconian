@@ -85,7 +85,7 @@ enum MessageType
     // operation in a situation when that will affect game playability and
     // further execution.
     kDbgMsg_Error,
-    // Warnings are made when unexpected or non-standart behavior
+    // Warnings are made when unexpected or non-standard behavior
     // is detected in program, which is not immediately critical,
     // but may be a symptom of a bigger problem.
     kDbgMsg_Warn,
@@ -109,7 +109,7 @@ typedef uint32_t MessageGroupHandle;
 const MessageGroupHandle InvalidMessageGroup = UINT32_MAX;
 
 // This enumeration is a list of common hard-coded groups, but more could
-// be added via debugging configuration interface (see 'debug/debug.h').
+// be added via the debugging configuration (apply_debug_config in 'debug/debug_log.h').
 // TODO: move this elsewhere, because this is not a part of logging interface!
 enum CommonDebugGroup : MessageGroupHandle
 {

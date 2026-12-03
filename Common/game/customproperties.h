@@ -71,8 +71,7 @@ struct PropertyDesc
 // Schema - a map of property descriptions
 // NOTE: AGS historically has case-insensitive custom property IDs, unfortunately.
 // TODO: do we actually want to support case-insensitive non-latin alphabet here?
-// in which case we must use HashStrUtf8NoCase, BUT in such case we would also have to
-// make a switch between ASCII and UTF-8 versions depending on the game settings (old/new games).
+// in which case we must use HashStrUtf8NoCase.
 typedef std::unordered_map<String, PropertyDesc, HashStrNoCase, StrEqNoCase> PropertySchema;
 
 namespace Properties
@@ -82,9 +81,7 @@ PropertyError ReadSchema(PropertySchema &schema, Stream *in);
 // Reads property values from the stream and assign them to map.
 // The non-matching existing map items, if any, are NOT erased.
 PropertyError ReadValues(StringIMap &map, Stream *in);
-// Skip serialized properties
 PropertyError SkipValues(Stream *in);
-// Writes property values chunk to the stream
 void WriteValues(const StringIMap &map, Stream *out);
 
 } // namespace Properties

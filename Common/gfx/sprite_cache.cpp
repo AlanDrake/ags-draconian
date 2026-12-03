@@ -130,14 +130,6 @@ sprkey_t SpriteCache::GetTopmostSprite() const
     return _topmostSprite;
 }
 
-/* // FIXME: this method is not implemented properly, dont use until its fixed.
-bool SpriteCache::HasFreeSlots() const
-{
-    // FIXME: this is entirely wrong!! this does not account for empty slots!!
-    return !((_spriteData.size() == SIZE_MAX) || (_spriteData.size() > MAX_SPRITE_INDEX));
-}
-*/
-
 bool SpriteCache::IsAssetSprite(sprkey_t index) const
 {
     return index >= 0 && (size_t)index < _spriteData.size() && // in the valid range
@@ -146,8 +138,8 @@ bool SpriteCache::IsAssetSprite(sprkey_t index) const
 
 bool SpriteCache::IsSpriteLoaded(sprkey_t index) const
 {
-    // the cache's storage first: a sprite of the sprite file is the common case and costs what it did before the
-    // dynamic sprites had a set of their own; a dynamic sprite is never in the storage
+    // the cache's storage first: a sprite of the sprite file is the common case;
+    // a dynamic sprite is never in the storage
     return ResourceCache::Exists(index) || _dynamic->Has(index);
 }
 
@@ -566,7 +558,6 @@ HError SpriteCache::InitFile(std::unique_ptr<Stream> &&sprite_file, std::unique_
     return HError::None();
 }
 
-// Store the sprite info
 void SpriteCache::DetachFile()
 {
     _file.Close();

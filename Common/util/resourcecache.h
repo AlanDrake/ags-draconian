@@ -34,7 +34,7 @@
 //
 // TODO: as an option, consider supporting a specialized container type that
 // has an associative container's interface, but is optimized for having most
-// keys allocated in large continious sequences by default.
+// keys allocated in large continuous sequences by default.
 // This may be suitable for e.g. sprites, and may (or may not?) save some mem.
 //
 // Only for the reference: one of the ideas is for container to have a table
@@ -61,7 +61,6 @@ template <typename TKey, typename TValue, typename TSize = size_t, typename Hash
 class ResourceCache
 {
 public:
-    // Flags determine management rules for the particular item
     enum ItemFlags
     {
         // Locked items are temporarily saved from disposal when freeing cache space;
@@ -77,18 +76,14 @@ public:
     ResourceCache(TSize max_size = 0u) : _maxSize(max_size), _sectionLocked(_mru.end()) {}
     virtual ~ResourceCache() = default;
 
-    // Get the MRU cache size limit
     inline size_t GetMaxCacheSize() const { return _maxSize; }
-    // Get the current total MRU cache size
     inline size_t GetCacheSize() const { return _cacheSize; }
     // Get the summed size of locked items (included in total cache size)
     inline size_t GetLockedSize() const { return _lockedSize; }
     // Get the summed size of external items (excluded from total cache size)
     inline size_t GetExternalSize() const { return _externalSize; }
-    // Get if auto memory freeing is enabled
     inline bool IsAutoFreeMemEnabled() const { return _autoFreeMem; }
 
-    // Set the MRU cache size limit
     void SetMaxCacheSize(TSize size)
     {
         _maxSize = size;
@@ -106,11 +101,10 @@ public:
         }
     }
 
-    // Tells if particular key is in the cache
     bool Exists(const TKey &key) const { return _storage.find(key) != _storage.end(); }
 
-    // Gets the item with the given key if it exists;
-    // reorders the item as recently used.
+    // Reorders the item as recently used (unless it is locked);
+    // returns a default value for a missing key.
     const TValue &Get(const TKey &key)
     {
         auto it = _storage.find(key);
@@ -124,9 +118,10 @@ public:
         return item.Value;
     }
 
-    // Add particular item into the cache, disposes existing item if such key is already taken.
+    // Disposes the existing item if such key is already taken.
     // If a new item will exceed the cache size limit, cache will remove oldest items
     // in order to free mem.
+    // Does nothing if the max size is 0, or if CalcSize returns 0 for the item.
     void Put(const TKey &key, const TValue &value, uint32_t flags = 0u)
     {
         if (_maxSize == 0)
@@ -153,7 +148,6 @@ public:
         PutImpl(key, std::move(value), flags);
     }
 
-    // Deletes the cached item
     void Dispose(const TKey &key)
     {
         auto it = _storage.find(key);
@@ -162,7 +156,7 @@ public:
         RemoveImpl(it);
     }
 
-    // Removes the item from the cache and returns to the caller.
+    // Returns a default value for a missing key.
     TValue Remove(const TKey &key)
     {
         auto it = _storage.find(key);
@@ -188,7 +182,6 @@ public:
         }
     }
 
-    // Clear the cache, dispose all items
     void Clear()
     {
         _storage.clear();
@@ -201,11 +194,8 @@ public:
 
 protected:
     struct TItem;
-    // MRU list type
     typedef std::list<TKey> TMruList;
-    // MRU list reference type
     typedef typename TMruList::iterator TMruIt;
-    // Storage type
     typedef std::unordered_map<TKey, TItem, HashFn> TStorage;
 
     struct TItem
@@ -241,9 +231,6 @@ protected:
     virtual TSize CalcSize(const TValue &item) = 0;
 
 private:
-    // Add particular item into the cache.
-    // If a new item will exceed the cache size limit, cache will remove oldest items
-    // in order to free mem.
     void PutImpl(const TKey &key, TValue &&value, uint32_t flags)
     {
         // Request item's size, and test if it's a valid item
@@ -287,7 +274,6 @@ private:
         TItem item = TItem(mru_it, std::move(value), size, flags);
         _storage[key] = std::move(item);
     }
-    // Removes the item from the container
     void RemoveImpl(typename TStorage::iterator it)
     {
         auto &item = it->second;
@@ -308,7 +294,7 @@ private:
         }
         _storage.erase(it);
     }
-    // Remove the oldest (least recently used) item in cache
+    // The least recently used item that is not locked
     void DisposeOldest()
     {
         assert(_mru.begin() != _sectionLocked);
@@ -349,7 +335,7 @@ private:
     // this size is *included* in _cacheSize; provided for stats.
     TSize _lockedSize = 0u;
     // Size of the external data, that is - data that does not count towards
-    // cache limit, and which is not our reponsibility; provided for stats.
+    // cache limit, and which is not our responsibility; provided for stats.
     TSize _externalSize = 0u;
     // Maximal size of tracked data.
     // When the inserted item increases the cache size past this limit,
@@ -363,7 +349,7 @@ private:
     // A locked section border iterator, points to the *last* locked item
     // starting from the end of the list, or equals _mru.end() if there's none.
     TMruIt _sectionLocked;
-    // Key-to-mru lookup map
+    // Items by key
     TStorage _storage;
     // Dummy value, return in case of a missing key
     TValue _dummy;

@@ -235,7 +235,6 @@ MFLUtil::MFLError MFLUtil::ReadSingleFileLib(AssetLibInfo &lib, Stream *in)
     {
         lib.AssetInfos[i].Offset = lib.AssetInfos[i - 1].Offset + lib.AssetInfos[i - 1].Size;
     }
-    // return success
     return kMFLNoError;
 }
 
@@ -315,7 +314,7 @@ MFLUtil::MFLError MFLUtil::ReadV20(AssetLibInfo &lib, Stream *in)
     for (size_t i = 0; i < asset_count; ++i)
     {
         size_t len = in->ReadInt16();
-        len /= 5; // CHECKME: why 5?
+        len /= 5; // TODO: the stored length is 5 times the name's; the reason is not known
         if (len > MaxAssetFileLen)
             return kMFLErrAssetNameLong;
         in->Read(fn_buf, len);
@@ -455,7 +454,7 @@ void MFLUtil::DecryptText(char *text)
         key_index++;
         text++;
 
-        if (key_index > 10) // CHECKME: why 10?
+        if (key_index > 10) // EncryptionString is 11 characters long
             key_index = 0;
     }
 }

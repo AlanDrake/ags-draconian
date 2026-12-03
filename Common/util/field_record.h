@@ -107,7 +107,6 @@ public:
     // The types in the order they were added
     size_t GetCount() const { return _types.size(); }
     const RecordType &GetType(size_t index) const { return *_types[index]; }
-    // Removes every type
     void Clear() { _types.clear(); }
 
     // A line per type and an indented line per field ("    Loops: List<ViewLoopDef>"), for a snapshot file and for

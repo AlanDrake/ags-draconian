@@ -51,7 +51,7 @@
 #include "platform/platform.h"
 #include "util/resourcecache.h"
 
-// Max size of the sprite cache, in bytes
+// Default size limit of the sprite cache, in kilobytes
 #if AGS_PLATFORM_OS_ANDROID || AGS_PLATFORM_OS_IOS
 #define DEFAULTCACHESIZE_KB (32 * 1024)
 #else
@@ -130,9 +130,7 @@ public:
 
     // Loads sprite reference information and inits sprite stream
     HError InitFile(std::unique_ptr<Stream> &&sprite_file, std::unique_ptr<Stream> &&index_file);
-    // Saves current cache contents to the file
     HError SaveToFile(const String &filename, int store_flags, SpriteCompression compress, SpriteFileIndex &index);
-    // Saves current cache contents to the provided stream
     HError SaveToFile(std::unique_ptr<Stream> &&out, int store_flags, SpriteCompression compress,
                       SpriteFileIndex &index);
     // Closes an active sprite file stream
@@ -149,23 +147,19 @@ public:
     // Makes sure sprite cache has allocated slots for all sprites up to the given inclusive limit;
     // returns requested index on success, or -1 on failure.
     sprkey_t EnlargeTo(sprkey_t topmost);
-    // Returns current size of the cache, in bytes; this includes locked size too!
+    // In bytes; this includes locked size too!
     inline size_t GetCacheSize() const { return ResourceCache::GetCacheSize(); }
-    // Gets the total size of the locked sprites, in bytes
+    // The total size of the locked sprites, in bytes
     inline size_t GetLockedSize() const { return ResourceCache::GetLockedSize(); }
-    // Gets the total size of the dynamic sprites (the attached set's), in bytes
+    // The total size of the dynamic sprites (the attached set's), in bytes
     inline size_t GetExternalSize() const { return _dynamic->GetMemorySize(); }
-    // Returns maximal size limit of the cache, in bytes; this includes locked size too!
+    // The size limit of the cache, in bytes; this includes locked size too!
     inline size_t GetMaxCacheSize() const { return ResourceCache::GetMaxCacheSize(); }
-    // Get if auto memory freeing is enabled
     inline bool IsAutoFreeMemEnabled() const { return ResourceCache::IsAutoFreeMemEnabled(); }
     // Returns number of sprite slots in the bank (this includes both actual sprites and free slots)
     size_t GetSpriteSlotCount() const;
-    // Returns the topmost valid sprite number
+    // -1 if there is no sprite
     sprkey_t GetTopmostSprite() const;
-    // Tells if the sprite storage still has unoccupied slots to put new sprites in
-    // FIXME: this method is not implemented properly, dont use until its fixed.
-    // bool     HasFreeSlots() const;
     // Tells if the given slot is reserved for the asset sprite, that is a "static"
     // sprite cached from the game assets
     bool IsAssetSprite(sprkey_t index) const;
@@ -208,7 +202,7 @@ public:
     // optionally marks it as an asset placeholder.
     // *Deletes* the previous sprite if one was found at the same index.
     void SetEmptySprite(sprkey_t index, bool as_asset);
-    // Sets max cache size in bytes
+    // In bytes
     inline void SetMaxCacheSize(size_t size) { ResourceCache::SetMaxCacheSize(size); }
     // Enable or disable automatic memory freeing done when any (non-locked)
     // items exceed the cache's limit.
@@ -230,7 +224,6 @@ private:
     Bitmap *LoadSprite(sprkey_t index, bool lock = false);
     // Remap the given index to the sprite 0
     void RemapSpriteToPlaceholder(sprkey_t index);
-    // Initialize the empty sprite slot
     void InitNullSprite(sprkey_t index);
     // Prepares bitmap data of all available and known sprites;
     // returns a list of pairs, where first element tells whether the sprite
@@ -275,7 +268,6 @@ private:
     // The set of dynamic sprites that the slots marked SPRCACHEFLAG_EXTERNAL read: the one set by SetDynamicSprites
     // or _ownDynamic; never null
     DynamicSpriteSet *_dynamic = &_ownDynamic;
-    // Array of sprite references
     std::vector<SpriteData> _spriteData;
     // Placeholder sprite, returned from operator[] for a non-existing sprite
     std::unique_ptr<Bitmap> _placeholder;

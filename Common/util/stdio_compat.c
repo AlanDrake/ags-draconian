@@ -237,7 +237,7 @@ int ags_file_copy(const char *src, const char *dst, int overwrite)
 #else                                                  // POSIX
     int fd_src, fd_dst;
     int dst_flags;
-    char buf[4096];   // CHECKME: larger buffer? malloc a bigger one on heap?
+    char buf[4096];   // TODO: a larger buffer (on the heap?) would copy a big file in fewer calls
     ssize_t read_num; // read returns -1 if there was an error, so we need a signed type.
 
     fd_src = open(src, O_RDONLY);

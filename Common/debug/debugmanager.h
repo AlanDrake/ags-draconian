@@ -35,7 +35,7 @@
 //-----------------------------------------------------------------------------
 //
 // Thread-safety: currently each public method of DebugManager is protected
-// by locking a mutex. One noteable case is sending a message to all outputs
+// by locking a mutex. One notable case is sending a message to all outputs
 // using DebugManager::Print: all the outputs will be processed between a
 // single pair of lock/unlock. On one hand this makes the order of messages
 // strict and reduces potential number of lock/unlock pairs. On another hand,
@@ -97,7 +97,7 @@ public:
     DebugManager(bool buffer_messages);
 
     // Registers message group with the pair of numeric and string IDs.
-    // "Out_name" is an optional name to use when printing a message from
+    // "out_name" is an optional name to use when printing a message from
     // this group, it may be empty.
     // If the group with such string and/or numeric id already exists, they will be replaced.
     // Returns a numeric group handle.
@@ -110,13 +110,10 @@ public:
 
     // Gets a group description; returns an unfilled struct if such group does not exist.
     DebugGroup GetGroup(const DebugGroupID &id);
-    // Tells if an output with the given name is already registered
     bool HasOutput(const String &output_id);
-    // Resets message group filters for the given output
     void SetOutputFilters(const String &output_id, MessageType def_verbosity,
                           const std::vector<std::pair<DebugGroupID, MessageType>> *group_filters);
 
-    // Unregisters all groups and all targets
     void UnregisterAll();
 
     // Begins to record messages in the internal buffer.
@@ -126,12 +123,11 @@ public:
     // Stops message buffering and erases buffer.
     void StopMessageBuffering();
 
-    // Output message of given group and message type
     void Print(MessageGroupHandle group_id, MessageType mt, const String &text);
 
 private:
-    // OutputSlot struct wraps over output target and adds a flag which indicates
-    // that this target is temporarily disabled (for internal use only)
+    // DebugOutput wraps an output handler with its message filters and a flag that
+    // suppresses the output while its handler prints (for internal use only)
     class DebugOutput
     {
     public:

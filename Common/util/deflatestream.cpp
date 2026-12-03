@@ -116,8 +116,8 @@ DeflateStream::TransformResult DeflateStream::UnTransform(const uint8_t *input, 
     _zstream->avail_in = in_sz;
     _zstream->next_out = output;
     _zstream->avail_out = out_sz;
-    // CHECKME: miniz does not like it when Z_FINISH is called with not enough output space
-    const int flush = Z_NO_FLUSH; // finalize ? Z_FINISH : Z_NO_FLUSH;
+    // TODO: finalize is ignored: miniz does not like it when Z_FINISH is called with not enough output space
+    const int flush = Z_NO_FLUSH;
 
     int ret = inflate(_zstream.get(), flush);
     assert(ret != Z_STREAM_ERROR);

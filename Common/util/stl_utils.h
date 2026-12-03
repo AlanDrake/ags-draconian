@@ -26,7 +26,6 @@ namespace Common
 
 namespace StlUtil
 {
-// Move elements from one queue to another
 template <typename T>
 void MoveQueue(std::queue<T> &dst, std::queue<T> &src)
 {

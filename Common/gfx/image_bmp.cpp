@@ -106,9 +106,6 @@ static void bmp_read_palette(int bytes, RGB *pal, Stream *in, bool is_os2)
     }
 }
 
-/* bmp_read_1bit_line:
- *  Support function for reading the 1 bit bitmap file format.
- */
 static void bmp_read_1bit_line(int length, Stream *in, unsigned char *current_line)
 {
     unsigned char b[32];
@@ -139,9 +136,6 @@ static void bmp_read_1bit_line(int length, Stream *in, unsigned char *current_li
     }
 }
 
-/* bmp_read_4bit_line:
- *  Support function for reading the 4 bit bitmap file format.
- */
 static void bmp_read_4bit_line(int length, Stream *in, unsigned char *current_line)
 {
     unsigned char b[8];
@@ -176,9 +170,6 @@ static void bmp_read_4bit_line(int length, Stream *in, unsigned char *current_li
     }
 }
 
-/* bmp_read_8bit_line:
- *  Support function for reading the 8 bit bitmap file format.
- */
 static void bmp_read_8bit_line(int length, Stream *in, unsigned char *current_line)
 {
     for (int i = 0; i < length; i++)
@@ -195,10 +186,6 @@ static void bmp_read_8bit_line(int length, Stream *in, unsigned char *current_li
     }
 }
 
-/* bmp_read_16bit_line:
- *  Support function for reading the 16 bit bitmap file format, doing
- *  our best to convert it down to a 256 color palette.
- */
 static void bmp_read_16bit_line(int length, Stream *in, unsigned char *current_line)
 {
     int i, w;
@@ -227,10 +214,6 @@ static void bmp_read_16bit_line(int length, Stream *in, unsigned char *current_l
     }
 }
 
-/* bmp_read_24bit_line:
- *  Support function for reading the 24 bit bitmap file format, doing
- *  our best to convert it down to a 256 color palette.
- */
 static void bmp_read_24bit_line(int length, Stream *in, unsigned char *current_line)
 {
     int i;
@@ -253,10 +236,6 @@ static void bmp_read_24bit_line(int length, Stream *in, unsigned char *current_l
     }
 }
 
-/* bmp_read_32bit_line:
- *  Support function for reading the 32 bit bitmap file format, doing
- *  our best to convert it down to a 256 color palette.
- */
 static void bmp_read_32bit_line(int length, Stream *in, unsigned char *current_line)
 {
     int i;
@@ -273,9 +252,6 @@ static void bmp_read_32bit_line(int length, Stream *in, unsigned char *current_l
     }
 }
 
-/* bmp_read_image:
- *  For reading the noncompressed BMP image format.
- */
 static void bmp_read_image(Stream *in, PixelBuffer &px_data, const BMP_InfoHeader &info_header)
 {
     int i, line, height, dir;
@@ -305,9 +281,6 @@ static void bmp_read_image(Stream *in, PixelBuffer &px_data, const BMP_InfoHeade
     }
 }
 
-/* bmp_read_RLE8_compressed_image:
- *  For reading the 8 bit RLE compressed BMP image format.
- */
 static void bmp_read_RLE8_compressed_image(Stream *in, PixelBuffer &px_data, const BMP_InfoHeader &hdr)
 {
     unsigned char count, val, val0;
@@ -375,9 +348,6 @@ static void bmp_read_RLE8_compressed_image(Stream *in, PixelBuffer &px_data, con
     }
 }
 
-/* bmp_read_RLE4_compressed_image:
- *  For reading the 4 bit RLE compressed BMP image format.
- */
 static void bmp_read_RLE4_compressed_image(Stream *in, PixelBuffer &px_data, const BMP_InfoHeader &hdr)
 {
     unsigned char b[8];
@@ -458,9 +428,6 @@ static void bmp_read_RLE4_compressed_image(Stream *in, PixelBuffer &px_data, con
     }
 }
 
-/* bmp_read_bitfields_image:
- *  For reading the bitfield compressed BMP image format.
- */
 static void bmp_read_bitfields_image(Stream *in, PixelBuffer &px_data, const BMP_InfoHeader &hdr)
 {
     int k, i, line, height, dir;
@@ -689,7 +656,7 @@ PixelBuffer LoadBMP(Stream *in, PixelFormat *src_fmt, RGB *pal)
 {
     BMP_InfoHeader hdr;
 
-    const soff_t format_at = in->GetPosition(); // starting offset
+    const soff_t format_at = in->GetPosition();
 
     int16_t bmp_type = in->ReadInt16(); /* file type */
     hdr.bfSize = in->ReadInt32();       /* size of the BMP file in bytes  */
@@ -755,7 +722,7 @@ PixelBuffer LoadBMP(Stream *in, PixelFormat *src_fmt, RGB *pal)
             if (hdr.headerSize >= BMP_InfoHeader::BITMAPV2INFOHEADER_SIZE)
             {
                 in->ReadInt32(); // redMask
-                in->ReadInt32(); // greeMask
+                in->ReadInt32(); // greenMask
                 in->ReadInt32(); // blueMask
             }
             if (hdr.headerSize >= BMP_InfoHeader::BITMAPV3INFOHEADER_SIZE)
@@ -785,7 +752,8 @@ PixelBuffer LoadBMP(Stream *in, PixelFormat *src_fmt, RGB *pal)
     const int32_t w = hdr.w;
     const int32_t h = std::abs(hdr.h);
 
-    // Setup default RGB bit masks in case we did not read these from header.
+    // Default RGB bit masks, in case the header has none. Nothing reads them again: bmp_read_bitfields_image
+    // decodes by color depth, and 16-bit BI_RGB data is 5-5-5 (bmp_read_16bit_line), not the 5-6-5 of 0xF800.
     if (hdr.compression == kBI_RGB_None)
     {
         switch (hdr.bpp)
@@ -800,12 +768,11 @@ PixelBuffer LoadBMP(Stream *in, PixelFormat *src_fmt, RGB *pal)
             hdr.bMask = 0x001F;
             break;
         case 16:
-            hdr.rMask = 0xF800; // CHECKME: SDL2 code has this 0x7C00 too
+            hdr.rMask = 0xF800;
             hdr.gMask = 0x03E0;
             hdr.bMask = 0x001F;
             break;
         case 24:
-            // CHECKME: do we need an alternate shifts for big endian engine?
             hdr.rMask = 0x00FF0000;
             hdr.gMask = 0x0000FF00;
             hdr.bMask = 0x000000FF;
@@ -826,7 +793,7 @@ PixelBuffer LoadBMP(Stream *in, PixelFormat *src_fmt, RGB *pal)
         return {};
     }
 
-    // Set right to the pixel data, possibly skip any unused fields from advanced versions
+    // Seek to the pixel data, skipping any unused fields of the newer header versions
     in->Seek(format_at + hdr.offsetBits, kSeekBegin);
 
     switch (hdr.compression)

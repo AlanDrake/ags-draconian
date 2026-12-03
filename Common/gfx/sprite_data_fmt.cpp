@@ -82,7 +82,8 @@ static bool CreateIndexedBitmap(const BitmapData &image, std::vector<uint8_t> &d
         {
         case 2: col = *((const uint16_t *)src); break;
         case 3:
-            col = src[0] | (src[1] << 8) | (src[2] << 16); // FIXME: can do just *((const uint32_t*)src & 0xFFFFFF); ??
+            // TODO: a 32-bit read masked with 0xFFFFFF would read a byte past the last pixel
+            col = src[0] | (src[1] << 8) | (src[2] << 16);
             break;
         case 4: col = *((const uint32_t *)src); break;
         default: assert(0); return false;
@@ -108,7 +109,7 @@ static void UnpackIndexedBitmap(PixelBuffer &image, const uint8_t *data, size_t 
 {
     assert(pal_count > 0 && pal_count <= 256);
     if (pal_count == 0 || pal_count > 256)
-        return; // meaningless
+        return;
 
     const uint8_t bpp = static_cast<uint8_t>(image.GetBytesPerPixel());
     const size_t dst_size = image.GetWidth() * image.GetHeight() * image.GetBytesPerPixel();
@@ -132,7 +133,8 @@ static void UnpackIndexedBitmap(PixelBuffer &image, const uint8_t *data, size_t 
             uint8_t index = data[p];
             assert(index < pal_count);
             uint32_t color = palette[index];
-            dst[0] = color & 0xFF; // FIXME: can use Memory::WriteInt24?
+            // TODO: Memory::WriteInt24 writes these three bytes
+            dst[0] = color & 0xFF;
             dst[1] = (color >> 8) & 0xFF;
             dst[2] = (color >> 16) & 0xFF;
         }
@@ -285,7 +287,7 @@ static PixelBuffer ReadSpriteDataImpl(const SpriteDatHeader &hdr, Stream *in, bo
             result = false;
             break;
         }
-        // TODO: test that not more than data_size was read!
+        // TODO: test that not more than in_data_size was read
         if (!result)
         {
             err = new Error("LoadSprite: failed to decompress pixel array.");
@@ -389,7 +391,7 @@ void SkipSpriteData_321(const SpriteDatHeader &hdr, Stream *in, SpriteCompressio
     in->Seek(data_sz); // skip image data
 }
 
-// Writes prepared image data in a proper file format, following explicit data_bpp rule
+// Writes the prepared image data; an im_data.BPP of 0 means it is compressed bytes, written as a plain array
 static void WriteSpriteDataImpl(const SpriteDatHeader &hdr, Stream *out, const ImBufferCPtr &im_data,
                                 const uint32_t palette[256])
 {
@@ -490,12 +492,12 @@ static void WriteSpriteImpl(const BitmapData &image, Stream *out, int store_flag
             result = false;
             break;
         }
-        // mark to write as a plain byte array
+        // BPP 0 marks it to be written as a plain byte array
         im_data = result ? ImBufferCPtr(mem_buf->data(), mem_buf->size(), 0, 0) : ImBufferCPtr();
     }
 
     // Write the final data; if original image is 8-bit then use its own palette (if provided),
-    // otherwise use our convertion palette (if generated).
+    // otherwise use our conversion palette (if generated).
     if (palette && bpp == 1)
     {
         const auto *pal = *palette;

@@ -36,7 +36,7 @@ struct ViewFrameDef
     int16_t Delay = 0; // script: ViewFrame.Speed; added to the animation's delay
     AGS::Common::SpriteTransformFlags Flags = AGS::Common::kSprTf_None;
     int LinkedAudio = -1;           // play sound when this frame comes round
-    int ReservedForFuture[2] = {0}; // kept only for plugin api // CLNUP: may remove in ags4?
+    int ReservedForFuture[2] = {0}; // kept only for the plugin API (C4); the game file does not hold it
     AGS::Common::String EventName;
 
     // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
@@ -50,7 +50,7 @@ struct ViewFrameDef
 
 struct ViewLoopDef
 {
-    // NOTE: we still need numFrames:
+    // NOTE: we still need FrameCount:
     // as we always allocate at least 1 frame for safety, to avoid crashes,
     // but have to report "logical" number of frames for the engine API.
     int FrameCount = 0;
@@ -64,7 +64,6 @@ struct ViewLoopDef
     int GetLastFrame() const { return FrameCount > 0 ? FrameCount - 1 : 0; }
 
     void Initialize(int frame_count);
-    // Tells if this loop has a "Run next loop after this" flag
     bool RunNextLoop() const;
     void ReadFromFile(AGS::Common::Stream *in);
     void ReadFrames(AGS::Common::Stream *in);

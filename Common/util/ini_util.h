@@ -76,7 +76,7 @@ namespace IniUtil
 // Copies the contents of an IniFile object to a key-value tree.
 // The pre-existing tree items, if any, are NOT erased.
 void CopyIniToTree(const IniFile &ini, ConfigTree &tree);
-// Parse the contents of given file as INI format and insert values
+// Parses the given file as INI and inserts the values
 // into the tree. The pre-existing tree items, if any, are NOT erased.
 // Returns FALSE if the file could not be opened.
 bool Read(const String &file, ConfigTree &tree);
@@ -96,7 +96,7 @@ void WriteToString(String &s, const ConfigTree &tree);
 // Parse the contents of given source stream as INI format and merge
 // with values of the given tree while doing only minimal replaces;
 // write the result into destination stream.
-// If item already exists, only value is overwrited, if section exists,
+// If item already exists, only value is overwritten, if section exists,
 // new items are appended to the end of it; completely new sections are
 // appended to the end of text.
 // Returns FALSE if the file could not be opened for writing.

@@ -25,7 +25,6 @@
 #define AGS_PLATFORM_OS_EMSCRIPTEN (0)
 #define AGS_PLATFORM_OS_FREEBSD    (0)
 #elif defined(_WIN32)
-//define something for Windows (32-bit and 64-bit)
 #define AGS_PLATFORM_OS_WINDOWS    (1)
 #define AGS_PLATFORM_OS_LINUX      (0)
 #define AGS_PLATFORM_OS_MACOS      (0)
@@ -101,7 +100,7 @@
 #endif
 
 #if defined(__LP64__)
-// LP64 machine, OS X or Linux
+// LP64 machine, macOS or Linux
 // int 32bit | long 64bit | long long 64bit | void* 64bit
 #define AGS_PLATFORM_64BIT (1)
 #elif defined(_WIN64)
@@ -109,7 +108,7 @@
 // int 32bit | long 32bit | long long 64bit | void* 64bit
 #define AGS_PLATFORM_64BIT (1)
 #else
-// 32-bit machine, Windows or Linux or OS X
+// 32-bit machine, Windows or Linux or macOS
 // int 32bit | long 32bit | long long 64bit | void* 32bit
 #define AGS_PLATFORM_64BIT (0)
 #endif

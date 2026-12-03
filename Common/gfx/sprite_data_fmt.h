@@ -46,7 +46,7 @@ enum SpriteStorage
 // used, and that the actual pixel format is determined by other means.
 enum SpriteFormat
 {
-    kSprFmt_Undefined = 0, // undefined
+    kSprFmt_Undefined = 0,
     // Encoded as a 8-bit colormap with palette of 24-bit RGB values
     kSprFmt_PaletteRgb888 = 32,
     // Encoded as a 8-bit colormap with palette of 32-bit ARGB values
@@ -64,15 +64,15 @@ enum SpriteCompression
     kNumSprCompressTypes
 };
 
-// Invidual sprite data header (as read from the file)
+// Individual sprite data header (as read from the file)
 struct SpriteDatHeader
 {
-    int BPP = 0;                                    // color depth (bytes per pixel); or input format
-    SpriteFormat SFormat = kSprFmt_Undefined;       // storage format
-    uint32_t PalCount = 0;                          // palette length, if applicable to storage format
-    SpriteCompression Compress = kSprCompress_None; // compression type
-    int Width = 0;                                  // sprite's width
-    int Height = 0;                                 // sprite's height
+    int BPP = 0;                              // color depth (bytes per pixel); or input format
+    SpriteFormat SFormat = kSprFmt_Undefined; // storage format
+    uint32_t PalCount = 0;                    // palette length, if applicable to storage format
+    SpriteCompression Compress = kSprCompress_None;
+    int Width = 0;
+    int Height = 0;
 
     SpriteDatHeader() = default;
     SpriteDatHeader(int bpp, SpriteFormat sformat = kSprFmt_Undefined, uint32_t pal_count = 0,

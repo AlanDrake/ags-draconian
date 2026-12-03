@@ -65,7 +65,6 @@ public:
         size_t SepAt; // position of the separator (assignment) symbol
         StrPos Value; // position of item value
     };
-    // Linked list of items
     typedef std::list<ItemDef> LItems;
     typedef LItems::iterator ItemIterator;
     typedef LItems::const_iterator ConstItemIterator;
@@ -92,7 +91,6 @@ public:
         StrPos Name;   // location of section name in the header line
         LItems Items;  // linked list of items belonging to the section
     };
-    // Linked list of sections
     typedef std::list<SectionDef> LSections;
     typedef LSections::iterator SectionIterator;
     typedef LSections::const_iterator ConstSectionIterator;
@@ -114,7 +112,6 @@ public:
     void Read(std::unique_ptr<Stream> &&in);
     void Write(std::unique_ptr<Stream> &&out) const;
 
-    // Return number of sections
     size_t GetSectionCount() const { return _sections.size(); }
     // Insert new item *before* existing item
     ItemIterator InsertItem(SectionIterator sec, ItemIterator item, const String &key, const String &value);

@@ -72,7 +72,7 @@ struct SpriteFileIndex
     std::vector<int8_t> Depths;
     std::vector<soff_t> Offsets;
 
-    // Tells the number of index entries; this does NOT always correspond to a number of valid sprites
+    // The number of index entries; this does NOT always correspond to a number of valid sprites
     inline size_t GetCount() const { return Offsets.size(); }
     inline sprkey_t GetLastSlot() const { return (sprkey_t)GetCount() - 1; }
 };
@@ -83,7 +83,6 @@ struct SpriteFileIndex
 class SpriteFile
 {
 public:
-    // Standart sprite file and sprite index names
     static const String DefaultSpriteFileName;
     static const String DefaultSpriteIndexName;
 
@@ -102,17 +101,14 @@ public:
     void Close();
 
     int GetStoreFlags() const;
-    // Tells if bitmaps in the file are compressed
     SpriteCompression GetSpriteCompression() const;
-    // Tells the highest known sprite index
+    // The highest slot number; -1 if the file has no slots
     sprkey_t GetTopmostSprite() const;
-    // Tells the total valid sprite count (remember that sprite
-    // indexes may be not sequential)
+    // The count of slots that have a sprite (the slot numbers are not sequential)
     size_t GetSpriteCount() const;
 
-    // Tells if the sprite of this index exists in the file
     bool DoesSpriteExist(sprkey_t index);
-    // Loads an image data and creates a ready bitmap
+    // A slot that is not in the file gives an empty sprite and no error
     HError LoadSprite(sprkey_t index, PixelBuffer &sprite);
     // Loads a raw sprite element data into the buffer, stores header info separately
     HError LoadRawData(sprkey_t index, SpriteDatHeader &hdr, std::vector<uint8_t> &data);
@@ -120,32 +116,29 @@ public:
 private:
     HError OpenFileImpl(std::unique_ptr<Stream> &&sprite_file, std::unique_ptr<Stream> &&index_file,
                         std::vector<GraphicResolution> *metrics, std::vector<SpriteDatHeader> *header_metrics);
-    // Loads sprite index file
+    // Returns false if the index file is invalid or does not match the sprite file
     bool LoadSpriteIndexFile(std::unique_ptr<Stream> &&index_file, int expected_file_id, sprkey_t topmost,
                              std::vector<GraphicResolution> *metrics);
     // Rebuilds sprite index from the main sprite file
     HError RebuildSpriteIndex(Stream *in, sprkey_t topmost, std::vector<GraphicResolution> *metrics,
                               std::vector<SpriteDatHeader> *header_metrics);
-    // Seek stream to sprite
     void SeekToSprite(sprkey_t index);
 
-    // Internal sprite reference
     struct SpriteRef
     {
-        soff_t Offset = 0; // data offset
+        soff_t Offset = 0; // data offset; 0 if the sprite is not in the file
         bool HasImage = false;
         size_t RawSize = 0; // file size of element, in bytes
         // TODO: RawSize is currently unused, due to incompleteness of spriteindex format
     };
 
-    // Array of sprite references
     std::vector<SpriteRef> _spriteData;
     size_t _validCount = 0u;
     std::unique_ptr<Stream> _stream; // the sprite stream
     SpriteFileVersion _version = kSprfVersion_Current;
     int _storeFlags = 0;                             // storage flags, specify how sprites may be stored
     SpriteCompression _compress = kSprCompress_None; // sprite compression type
-    sprkey_t _curPos;                                // current stream position (sprite slot)
+    sprkey_t _curPos;                                // current stream position (sprite slot); -2 when unknown
 };
 
 
@@ -162,7 +155,7 @@ public:
     {
         return _index.Offsets.size() > 0 ? static_cast<sprkey_t>(_index.Offsets.size() - 1) : -1;
     }
-    // Get the sprite index, accumulated after write
+    // The sprite index accumulated by the writes so far
     const SpriteFileIndex &GetIndex() const { return _index; }
 
     // Initializes new sprite file format;

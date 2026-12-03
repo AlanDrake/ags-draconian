@@ -14,7 +14,7 @@
 #include "gui/guicontrol.h"
 
 #include "gui/guimain.h"
-#include "util/common.h" // quit // FIXME: don't use quit here!!
+#include "util/common.h"
 #include "util/field_table.h"
 #include "util/stream.h"
 
@@ -264,7 +264,7 @@ void GUIControl::ReadFromFile(Stream *in, GuiVersion gui_version)
         Events.SetHandler(i, String::FromStream(in));
     }
 
-    //UpdateGraphicSpace(); // can't do here, because sprite infos may not be loaded yet
+    // UpdateGraphicSpace() cannot be called here: sprite infos may not be loaded yet
     UpdateControlRect();
 }
 

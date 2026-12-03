@@ -203,7 +203,7 @@ enum eAGSKeyCode
     eAGSKeyCodeDelete = AGS_EXT_KEY_SHIFT + 83,
 
     eAGSKeyCodeAltA = AGS_EXT_KEY_FROMALPHA(eAGSKeyCodeA),
-    // [sonneveld] These are only used by debugging and abort keys.
+    // These are only used by debugging and abort keys.
     // They're based on allegro4 codes ...
     eAGSKeyCodeAltV = AGS_EXT_KEY_FROMALPHA(eAGSKeyCodeV),
     eAGSKeyCodeAltX = AGS_EXT_KEY_FROMALPHA(eAGSKeyCodeX),
@@ -225,7 +225,6 @@ enum eAGSKeyCode
     eAGSKeyCodeRCtrl = 406,
     eAGSKeyCodeLAlt = 407,
 
-    // [sonneveld]
     // The following are the AGS_EXT_KEY_SHIFT, derived from applying arithmetic to the original keycodes.
     // These do not have a corresponding ags key enum, do not appear in the manual and may not be accessible because of OS contraints.
     eAGSKeyCodeRAlt = 420,

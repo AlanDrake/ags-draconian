@@ -40,13 +40,11 @@ public:
     bool IsValid() const override;
     bool EOS() const;
 
-    // Read single character
     char ReadChar() override;
-    // Read defined number of characters
     String ReadString(size_t length) override;
-    // Read till line break
+    // A line ends at '\n', and a '\r' before it is dropped. A line is cut at 5000000 characters, the rest of it is
+    // skipped. The stream must support Seek (ReadLine reads ahead, then steps back to the end of the line).
     String ReadLine() override;
-    // Read till end of available data
     String ReadAll() override;
 
 private:

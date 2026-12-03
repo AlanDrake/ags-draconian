@@ -29,7 +29,7 @@ namespace Common
 {
 namespace SDL2Util
 {
-// Opens a custom SDL2 RWOps implementation that embeds AGS stream
+// The RWops owns the stream: closing it deletes the stream. Returns nullptr if SDL cannot allocate one.
 SDL_RWops *OpenRWops(std::unique_ptr<Common::Stream> ags_stream);
 } // namespace SDL2Util
 } // namespace Common

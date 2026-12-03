@@ -298,11 +298,9 @@ struct FontDef
         kRounded = 1,
     };
 
-    // Font's numeric ID
     int ID = -1;
-    // Font's source filename
     AGS::Common::String SourceFileName;
-    // Font's asset filename, optional (added for consistency with 4.*)
+    // Optional
     AGS::Common::String AssetFileName;
     // General font's loading and rendering flags (FFLG_*)
     uint32_t Flags = 0u;

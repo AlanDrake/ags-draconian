@@ -76,7 +76,7 @@ void GameDef::SetGameResolution(Size game_res)
 
 void GameDef::OnResolutionSet()
 {
-    _relativeUIMult = 1; // NOTE: this is remains of old logic, currently unused.
+    _relativeUIMult = 1; // NOTE: remains of old logic, currently unused.
 }
 
 void GameDef::ReadFromFile(Stream *in, GameDataVersion game_ver, SerializeInfo &info)
@@ -102,7 +102,7 @@ void GameDef::ReadFromFile(Stream *in, GameDataVersion game_ver, SerializeInfo &
     BytesPerPixel = in->ReadInt32();
     TargetWindows = in->ReadInt32();
     DialogBulletSprite = in->ReadInt32();
-    in->ReadInt16(); // [DEPRECATED] uint16 value of a inv cursor hotdot color
+    in->ReadInt16(); // [DEPRECATED] uint16 value of an inv cursor hotdot color
     in->ReadInt16(); // [DEPRECATED] uint16 value of a inv cursor hot cross color
     UniqueID = in->ReadInt32();
     GuiCount = in->ReadInt32();

@@ -54,13 +54,11 @@ public:
         const auto it = _bitmaps.find(index);
         return it != _bitmaps.end() ? it->second.Image.get() : nullptr;
     }
-    // Tells if the set has a bitmap in the given slot
     bool Has(sprkey_t index) const { return _bitmaps.find(index) != _bitmaps.end(); }
     // Puts the bitmap in the given slot; the bitmap that was there is freed. A null bitmap empties the slot.
     void Set(sprkey_t index, std::unique_ptr<Bitmap> &&bitmap);
     // Takes the bitmap of the given slot out of the set and returns it; nullptr if the set has none there
     std::unique_ptr<Bitmap> Remove(sprkey_t index);
-    // Frees every bitmap
     void Clear();
     // Exchanges the contents of the two sets: the bitmaps stay the same objects
     void Swap(DynamicSpriteSet &other) noexcept;

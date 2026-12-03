@@ -52,7 +52,6 @@ void TextStreamWriter::WriteString(const String &str)
 
 void TextStreamWriter::WriteLine(const String &str)
 {
-    // TODO: perhaps let configure line break character?
     _stream->Write(str.GetCStr(), str.GetLength());
     _stream->Write(Endl, sizeof(Endl));
 }

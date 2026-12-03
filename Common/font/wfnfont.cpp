@@ -312,7 +312,7 @@ static WFNError CollectClassicOffsets(const std::vector<uint16_t> &offset_table,
         const uint16_t off = offset_table[i];
         if (off == 0)
         {
-            // character does not has a glyph, this is allowed
+            // a character without a glyph is allowed
             continue;
         }
         else if (off < raw_data_offset || off + MinCharDataSize > table_addr)
@@ -400,7 +400,7 @@ WFNError WFNFont::ReadClassicFromFile(Stream *in, const soff_t used_data_size)
         Debug::Printf(kDbgMsg_Error, "\tWFN: bad table address: %jd (%jd - %jd)", static_cast<intmax_t>(table_addr),
                       static_cast<intmax_t>(WFN_FILE_SIG_LENGTH + sizeof(uint16_t)),
                       static_cast<intmax_t>(used_data_size));
-        return kWFNErr_BadTableAddress; // bad table address
+        return kWFNErr_BadTableAddress;
     }
 
     const soff_t offset_table_size = used_data_size - table_addr;
@@ -437,7 +437,7 @@ WFNError WFNFont::ReadClassicFromFile(Stream *in, const soff_t used_data_size)
     for (size_t i = 0; i < char_count; ++i)
     {
         const uint16_t off = offset_table[i];
-        // if bad character offset - reference empty character
+        // a bad character offset refers to the empty character
         if (off < raw_data_offset || off + MinCharDataSize > table_addr)
         {
             _refs[i] = &_emptyChar;
@@ -453,12 +453,12 @@ WFNError WFNFont::ReadClassicFromFile(Stream *in, const soff_t used_data_size)
                 std::vector<uint16_t>::const_iterator at = std::lower_bound(offs.begin(), offs.end(), off);
                 assert(at != offs.end() && *at == off && // should not normally fail
                        at - offs.begin() >= 0 && static_cast<size_t>(at - offs.begin()) < _items.size());
-                _refs[i] = &_items[at - offs.begin()]; // set up reference to item
+                _refs[i] = &_items[at - offs.begin()];
             }
         }
     }
 
-    // Setup default values for fields that are not part of the Classic format
+    // Fields that are not part of the classic format
     _bitsPerPixel = 1;
 
     return err;

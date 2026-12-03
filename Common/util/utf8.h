@@ -59,7 +59,11 @@ inline char EncodeByte(Rune rune, size_t len)
 }
 
 // Read a single utf8 codepoint from the c-string;
-// returns codepoint's size in bytes (may be used to advance string pos)
+// returns codepoint's size in bytes (may be used to advance string pos).
+// Strict, unlike the *Lenient functions below: an overlong form or a surrogate reads as RuneInvalid (its whole size
+// is returned); a bad sequence reads as RuneInvalid and the size is that of the bytes before the broken one (1 for
+// a bad lead byte); a sequence that max_len ends reads as RuneInvalid with size 0. At the terminator or with
+// max_len 0 the rune is 0 and the size 0.
 inline size_t GetChar(const char *str, size_t max_len, Rune *rune)
 {
     size_t at, read, seq_len, byte_type;
@@ -86,7 +90,8 @@ inline size_t GetChar(const char *str, size_t max_len, Rune *rune)
     return seq_len;
 }
 
-// Convert utf8 codepoint to the string representation and write to the buffer
+// Convert utf8 codepoint to the string representation and write to the buffer;
+// returns the bytes written, 0 if dst_len is too small. A value that is not a character is written as RuneInvalid.
 inline size_t SetChar(Rune rune, char *dst, size_t dst_len)
 {
     size_t len, at;
@@ -502,6 +507,7 @@ inline Rune ToLower(Rune c)
     }
 }
 
+// A nullptr is less than any string, and two nullptr are equal
 inline int CStrCompareNoCase(const char *cstr1, const char *cstr2)
 {
     if (!cstr1 && cstr2)
@@ -528,6 +534,7 @@ inline int CStrCompareNoCase(const char *cstr1, const char *cstr2)
 // Convert a UTF-8 c-string to lowercase, writing a result into the provided buffer.
 // If a nullptr passed instead of a buffer, then this function does not do any writing,
 // only calculates the required destination buffer size.
+// The size counts the terminating zero (writing stops when dst_sz runs out).
 inline size_t CStrToLower(const char *src, char *dst, size_t dst_sz)
 {
     Rune r;

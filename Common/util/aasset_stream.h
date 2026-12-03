@@ -53,17 +53,13 @@ public:
     }
     ~AAssetStream() override;
 
-    // Tells the AASSET_MODE this stream is working in.
     int GetAssetMode() const { return _assetMode; }
     // Tells which mode the stream is working in, which defines
     // supported io operations, such as reading, writing, seeking, etc.
     // Invalid streams return kStream_None to indicate that they are not functional.
     StreamMode GetMode() const override;
-    // Is end of stream
     bool EOS() const override;
-    // Total length of stream (if known)
     soff_t GetLength() const override;
-    // Current position (if known)
     soff_t GetPosition() const override;
 
     size_t Read(void *buffer, size_t size) override;

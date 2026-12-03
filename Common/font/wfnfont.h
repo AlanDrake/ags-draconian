@@ -138,7 +138,6 @@ public:
     // Base shade index for font formats that support shades (1-15).
     // This shade represents the exact AGS text color.
     inline uint32_t GetBaseShadeIndex() const { return _baseShadeIndex; }
-    // Font pixel depth in bits per pixel.
     inline uint8_t GetBitsPerPixel() const { return _bitsPerPixel; }
 
     void Clear();

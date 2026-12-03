@@ -21,7 +21,7 @@
 // 1) Consider "de-optimizing" RTTI class and make it more user-friendly.
 // A bit of explanation:
 //    RTTI is serialized packed in a database-style format, where each entry
-//    has fixed size in memory (on disk, and in RAM, if unseralized as-is).
+//    has fixed size in memory (on disk, and in RAM, if unserialized as-is).
 //    Anything of dynamic size, such as strings, is gathered as large array
 //    and appended as an extension, while table entries store reference
 //    indexes to such array.
@@ -146,7 +146,6 @@ public:
         uint32_t name_stri = 0u; // location's name (string table offset)
     };
 
-    // Type's info
     struct Type
     {
         friend RTTI;
@@ -180,7 +179,6 @@ public:
         uint32_t field_index = 0u; // first field index in the fields table
     };
 
-    // Type's field info
     struct Field
     {
         friend RTTI;
@@ -218,15 +216,11 @@ public:
     RTTI &operator=(RTTI &&rtti) = default;
 
     bool IsEmpty() const { return _types.empty(); }
-    // Returns list of locations.
     const std::vector<Location> &GetLocations() const { return _locs; }
-    // Returns list of types. Please be aware that the order of them
-    // in collection is not defined, and an index in the list is not
-    // guaranteed to match typeid at all.
+    // The order of the types in the list is not defined, and an index is not
+    // guaranteed to match the type id.
     const std::vector<Type> &GetTypes() const { return _types; }
-    // Finds a location by its local id
     const Location *FindLocationByLocalID(uint32_t loc_id) const;
-    // Finds a type by its local id
     const Type *FindTypeByLocalID(uint32_t type_id) const;
 
 private:
@@ -254,9 +248,7 @@ public:
         kFmtver_Latest = kFmtver_400_22
     };
 
-    // Reads the RTTI collection from the stream
     static RTTI Read(AGS::Common::Stream *in);
-    // Writes the RTTI collection to the stream
     static void Write(const RTTI &rtti, AGS::Common::Stream *out);
 };
 
@@ -267,12 +259,9 @@ class RTTIBuilder
 {
 public:
     RTTIBuilder() = default;
-    // Adds a location entry
     void AddLocation(const std::string &name, uint32_t loc_id, uint32_t flags);
-    // Adds a type entry
     void AddType(const std::string &name, uint32_t type_id, uint32_t loc_id, uint32_t base_id, uint32_t parent_id,
                  uint32_t flags, uint32_t size, uint32_t dim_num);
-    // Adds a type's field entry
     void AddField(uint32_t owner_id, const std::string &name, uint32_t offset, uint32_t f_typeid, uint32_t flags,
                   uint32_t num_elems);
     // Finalizes the RTTI, generates remaining data based on collected one
@@ -440,7 +429,7 @@ public:
         const static size_t FileSize = 13 * sizeof(uint32_t);
 
     public:
-        uint32_t loc_id = 0u;         // variable's location's id (where defined)
+        uint32_t loc_id = 0u;         // function's location's id (where defined)
         uint32_t scope_begin = 0u;    // execution scope start (in bytecode pos)
         uint32_t scope_end = 0u;      // execution scope end (in bytecode pos)
         uint32_t f_typeid = 0u;       // function's type id (type of prototype, reserved)
@@ -461,7 +450,7 @@ public:
 
     private:
         // Internal references
-        uint32_t name_stri = 0u;        // variable's name (string table offset)
+        uint32_t name_stri = 0u;        // function's name (string table offset)
         uint32_t param_index = 0u;      // first param index in the params table
         uint32_t local_data_index = 0u; // first index in the local variables table
     };
@@ -505,11 +494,8 @@ public:
     ScriptTOC &operator=(ScriptTOC &&toc) = default;
 
     bool IsEmpty() const { return _glVariables.empty() && _functions.empty(); }
-    // Returns list of global variables
     const std::vector<Variable> &GetGlobalVariables() const { return _glVariables; }
-    // Returns list of local variables
     const std::vector<Variable> &GetLocalVariables() const { return _locVariables; }
-    // Returns list of functions
     const std::vector<Function> &GetFunctions() const { return _functions; }
 
     // Rebinds ScriptTOC collection with another RTTI object,
@@ -560,9 +546,7 @@ private:
 class ScriptTOCSerializer
 {
 public:
-    // Reads the RTTI collection from the stream
     static ScriptTOC Read(AGS::Common::Stream *in, const RTTI *rtti);
-    // Writes the RTTI collection to the stream
     static void Write(const ScriptTOC &toc, AGS::Common::Stream *out);
 };
 
@@ -573,13 +557,11 @@ class ScriptTOCBuilder
 {
 public:
     ScriptTOCBuilder() = default;
-    // Add a global variable entry
     void AddGlobalVar(const std::string &name, uint32_t loc_id, uint32_t offset, uint32_t v_flags, uint32_t f_type_id,
                       uint32_t f_flags, uint32_t num_elems);
     // Adds a function entry; returns assigned function's index
     uint32_t AddFunction(const std::string &name, uint32_t loc_id, uint32_t scope_begin, uint32_t scope_end,
                          uint32_t flags, uint32_t rv_typeid, uint32_t rv_flags);
-    // Add a function's parameter
     void AddFunctionParam(uint32_t func_id, const std::string &name, uint32_t offset, uint32_t f_typeid,
                           uint32_t flags);
     // Add a local variable entry, defined by lifetime scope (inside a function)
@@ -599,11 +581,9 @@ private:
 };
 
 
-// Prints RTTI types and their fields into the string.
 // TODO: provide TextWriter instead of returning a String,
 // but need to implement a TextWriter that writes into the engine's log
 AGS::Common::String PrintRTTI(const RTTI &rtti);
-// Prints Script TOC into the string
 AGS::Common::String PrintScriptTOC(const ScriptTOC &toc, const char *script_name);
 
 } // namespace AGS

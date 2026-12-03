@@ -42,9 +42,9 @@ enum RoomFlags
     kRoomFlag_BkgFrameLocked = 0x01
 };
 
-// Flag tells that walkable area does not have continious zoom
+// Value of RoomWalkableAreaDef::ScalingNear that tells that the walkable area does not have continuous zoom
 #define NOT_VECTOR_SCALED -10000
-// Flags tells that room is not linked to particular game ID
+// Value of RoomDef::GameID that tells that the room is not linked to a particular game
 #define NO_GAME_ID_IN_ROOM_FILE 16325
 
 #define MAX_MESSAGES 100
@@ -185,16 +185,13 @@ struct RoomHotspotDef : public RoomObjectBase
     static FieldTable<RoomHotspotDef> Fields();
 
     static ScriptEventSchema &GetEventSchema() { return _eventSchema; }
-    // Provides a script events table
     const ScriptEventTable &GetEvents() const { return Events; }
     ScriptEventTable &GetEvents() { return Events; }
-    // Clears all handlers from assigned functions
     void ClearEventHandlers() { Events.ClearHandlers(); }
     // Remaps old-format interaction list into new event table
     void RemapOldInteractions();
 
 private:
-    // Script events schema
     static ScriptEventSchema _eventSchema;
 };
 
@@ -226,16 +223,13 @@ struct RoomObjectDef : public RoomObjectBase
     static FieldTable<RoomObjectDef> Fields();
 
     static ScriptEventSchema &GetEventSchema() { return _eventSchema; }
-    // Provides a script events table
     const ScriptEventTable &GetEvents() const { return Events; }
     ScriptEventTable &GetEvents() { return Events; }
-    // Clears all handlers from assigned functions
     void ClearEventHandlers() { Events.ClearHandlers(); }
     // Remaps old-format interaction list into new event table
     void RemapOldInteractions();
 
 private:
-    // Script events schema
     static ScriptEventSchema _eventSchema;
 };
 
@@ -248,7 +242,7 @@ struct RoomRegionDef : public RoomObjectBase
     int32_t Tint = 0;
     // Custom properties
     StringIMap Properties;
-    // Interaction events (old-style event storage, kept of loading old data)
+    // Interaction events (old-style event storage, kept for loading old data)
     ScriptEventHandlers Interactions = {};
     // Common events
     ScriptEventTable Events = ScriptEventTable(&RoomRegionDef::_eventSchema);
@@ -257,10 +251,8 @@ struct RoomRegionDef : public RoomObjectBase
     static FieldTable<RoomRegionDef> Fields();
 
     static ScriptEventSchema &GetEventSchema() { return _eventSchema; }
-    // Provides a script events table
     const ScriptEventTable &GetEvents() const { return Events; }
     ScriptEventTable &GetEvents() { return Events; }
-    // Clears all handlers from assigned functions
     void ClearEventHandlers() { Events.ClearHandlers(); }
     // Remaps old-format interaction list into new event table
     void RemapOldInteractions();
@@ -270,7 +262,6 @@ struct RoomRegionDef : public RoomObjectBase
     static void UpgradeLegacyLight(int &light, int &tint);
 
 private:
-    // Script events schema
     static ScriptEventSchema _eventSchema;
 };
 
@@ -329,24 +320,19 @@ public:
     void InitDefaults();
 
     static const ScriptEventSchema &GetEventSchema() { return _eventSchema; }
-    // Provides a script events table
     const ScriptEventTable &GetEvents() const { return Events; }
     ScriptEventTable &GetEvents() { return Events; }
-    // Clears all handlers from assigned functions
     void ClearEventHandlers() { Events.ClearHandlers(); }
     // Remaps old-format interaction list into new event table
     void RemapOldInteractions();
 
-    // Gets this room's human-readable name (description)
     const String &GetName() const { return Name; }
-    // Gets this room's script name
     const String &GetScriptName() const { return ScriptName; }
 
     // The region's values as the room file gives them, for the editor; the engine reads the live
     // region's (RoomRegion::GetLightLevel...).
-    // Gets if the given region has light level set
+    // True for a region without a tint, whose Light is then a light level
     bool HasRegionLightLevel(int id) const;
-    // Gets if the given region has a tint set
     bool HasRegionTint(int id) const;
     // Gets region's light level in -255 to 255 range value; returns 0 (default level) if region's tint is set
     int GetRegionLightLevel(int id) const;
@@ -410,7 +396,7 @@ public:
 
     // Custom properties
     StringIMap Properties;
-    // Interaction events (old-style event storage, kept of loading old data)
+    // Interaction events (old-style event storage, kept for loading old data)
     ScriptEventHandlers Interactions = {};
     // Common events
     ScriptEventTable Events = ScriptEventTable(&RoomDef::_eventSchema);
@@ -420,7 +406,6 @@ public:
     StringMap StringOptions;
 
 private:
-    // Script events schema
     static ScriptEventSchema _eventSchema;
 };
 

@@ -38,7 +38,7 @@ public:
     // Needs tuning depending on the platform.
     static const size_t BufferSize = 1024u * 8;
     BufferedStream(std::unique_ptr<IStreamBase> &&base_stream) { Open(std::move(base_stream)); }
-    // Constructs a BufferedStream limited by an arbitrary offset range
+    // Limits the stream to the offset range [start_pos, end_pos) of the base stream
     BufferedStream(std::unique_ptr<IStreamBase> &&base_stream, soff_t start_pos, soff_t end_pos)
     {
         OpenSection(std::move(base_stream), start_pos, end_pos);
@@ -51,11 +51,10 @@ public:
     StreamMode GetMode() const override { return _base ? _base->GetMode() : kStream_None; }
     bool GetError() const override { return _base ? _base->GetError() : false; }
 
-    // Is end of stream
     bool EOS() const override;
-    // Total length of stream (if known)
+    // The length of the section, not of the base stream
     soff_t GetLength() const override;
-    // Current position (if known)
+    // The position within the section
     soff_t GetPosition() const override;
 
     void Close() override;
@@ -71,12 +70,11 @@ public:
 private:
     void Open(std::unique_ptr<IStreamBase> &&base_stream);
     void OpenSection(std::unique_ptr<IStreamBase> &&base_stream, soff_t start_pos, soff_t end_pos);
-    // Reads a chunk of data into the buffer, starting from the given offset
     void FillBufferFromPosition(soff_t position);
-    // Writes a buffer into the underlying stream impl, and reposition to the new offset
+    // Writes the buffer into the base stream, then positions the base stream at the given offset
     void FlushBuffer(soff_t position);
 
-    // TODO: store IStreamBase as a shader_ptr instead? will let use it after wrapper is disposed
+    // TODO: store IStreamBase as a shared_ptr instead? will let use it after wrapper is disposed
     std::unique_ptr<IStreamBase> _base;
     soff_t _start = 0;                     // valid section starting offset
     soff_t _end = 0;                       // valid section ending offset

@@ -156,7 +156,7 @@ bool File::TruncateFile(const String &filename, soff_t length)
 // Retrieves an absolute path to the currently executed program.
 // The code is majorly based on
 //     https://github.com/DanielGibson/Snippets/blob/7bad19703feb1cc393fda4438c8415889cccb1c6/DG_misc.h#L293
-// adapted to AGS and readjusted using Codex GPT-5.6-Sol
+// adapted to AGS
 String File::GetThisExePath()
 {
 #if AGS_PLATFORM_OS_WINDOWS
@@ -203,7 +203,7 @@ String File::GetThisExePath()
         return {};
     return path_buf.data();
 #else
-    // Should we #error "Unsupported Platform!" ?
+    // an unsupported platform: no path
     return {};
 #endif
 }
@@ -273,7 +273,6 @@ std::unique_ptr<Stream> File::OpenFile(const String &filename, FileOpenMode open
     auto fs = OpenFileStream(filename, open_mode, work_mode);
     if (!fs)
         return nullptr;
-    // Create a BufferedStream instance, wrapping the selected device impl
     return std::make_unique<Stream>(std::make_unique<BufferedStream>(std::move(fs)));
 }
 
@@ -282,7 +281,6 @@ std::unique_ptr<Stream> File::OpenFile(const String &filename, soff_t start_off,
     auto fs = OpenFileStream(filename, kFile_Open, kStream_Read);
     if (!fs)
         return nullptr;
-    // Create a BufferedStream instance, wrapping the selected device impl
     return std::make_unique<Stream>(std::make_unique<BufferedStream>(std::move(fs), start_off, end_off));
 }
 
@@ -291,7 +289,6 @@ std::unique_ptr<Stream> File::CreateTempFile()
     FILE *file = std::tmpfile();
     if (!file)
         return nullptr;
-    // Create a BufferedStream instance, wrapping the selected device impl
     return std::make_unique<Stream>(std::make_unique<BufferedStream>(FileStream::OwnHandle(file, kStream_ReadWrite)));
 }
 
@@ -337,10 +334,8 @@ String File::FindFileCI(const String &base_dir, const String &file_name, bool is
         return test; // success
 
 #if !defined(AGS_CASE_SENSITIVE_FILESYSTEM)
-    // TODO: most_found & not_found are never used in practice with CI fs;
-    // but if becomes necessary, we may reuse most of the CS code below
-    // for this case too, and uncommenting the following condition -
-    /* if (!most_found && !not_found) */
+    // TODO: most_found & not_found are never filled on a case-insensitive filesystem;
+    // if that becomes necessary, most of the code below may serve this case too
     return {}; // fail
 #else
     // Begin splitting filename into path sections,

@@ -22,7 +22,7 @@ extern "C"
 }
 
 
-// Take hue and saturation of blend color, luminance of image
+// Hue and saturation of the blend color, luminance of the image lowered by 255 - n
 uint32_t _myblender_color32_light(uint32_t x, uint32_t y, uint32_t n)
 {
     float xh, xs, xv;
@@ -42,7 +42,7 @@ uint32_t _myblender_color32_light(uint32_t x, uint32_t y, uint32_t n)
     return makeacol32(r, g, b, geta32(y));
 }
 
-// Take hue and saturation of blend color, luminance of image
+// Hue and saturation of the blend color, luminance of the image
 uint32_t _myblender_color32(uint32_t x, uint32_t y, uint32_t /*n*/)
 {
     float xh, xs, xv;
@@ -81,7 +81,7 @@ uint32_t _myblender_alpha_trans24(uint32_t x, uint32_t y, uint32_t n)
 
 void set_my_trans_blender(int r, int g, int b, int a)
 {
-    // customize the 32-bit blender to preserve the alpha channel
+    // the 32-bit blender preserves the alpha channel
     set_blender_mode(nullptr, nullptr, _myblender_alpha_trans24, r, g, b, a);
 }
 
@@ -125,9 +125,9 @@ FORCEINLINE uint32_t argb2argb_blend_core(uint32_t src_col, uint32_t dst_col, ui
     // dst_col now contains the red & blue hues from destination color
     dst_col = (dst_col & 0xFF00FF) * dst_alpha / 256;
 
-    // res_g now contains the green hue of the pre-final color
+    // dst_g now contains the green hue of the pre-final color
     dst_g = (((src_col & 0x00FF00) - (dst_g & 0x00FF00)) * src_alpha / 256 + dst_g) & 0x00FF00;
-    // res_rb now contains the red & blue hues of the pre-final color
+    // dst_col now contains the red & blue hues of the pre-final color
     dst_col = (((src_col & 0xFF00FF) - (dst_col & 0xFF00FF)) * src_alpha / 256 + dst_col) & 0xFF00FF;
 
     // dst_alpha now contains the final alpha
@@ -184,8 +184,8 @@ uint32_t blender_src_copyalpha(uint32_t x, uint32_t y, uint32_t /*n*/)
 }
 
 // ===============================
-// [AVD] Custom blenders for software BlendMode implementation
-// If we ditch software rendering we can remove this whole section
+// Custom blenders for the software BlendMode implementation
+// If software rendering is dropped, this whole section can go
 
 #include <allegro/internal/aintern.h>
 
@@ -213,7 +213,7 @@ uint32_t _blender_mask_alpha32(uint32_t blender_result, uint32_t x, uint32_t y, 
 
     return makeacol32(r, g, b, fin_a);
 }
-// alegro's dodge blend was wrong, mine is not perfect either
+// Allegro's dodge blend was wrong, and this one is not perfect either
 uint32_t _my_blender_dodge24(uint32_t x, uint32_t y, uint32_t n)
 {
     const uint32_t h = (getr24(y) * n) / (256 - getr24(x));
@@ -302,8 +302,7 @@ namespace AGS
 namespace Common
 {
 
-// Array of blender descriptions
-// NOTE: set NULL function pointer to fallback to common image blitting
+// Indexed by BlendMode
 static const PfnBlenderCb BlendModeSets[kNumBlendModes] = {
     _argb2argb_blender,          // kBlend_Alpha
     _blender_masked_add32,       // kBlend_Add

@@ -83,11 +83,10 @@ public:
     // Error code is a number, defining error subtype. It is not much use to the end-user,
     // but may be checked in the program to know more precise cause of the error.
     int Code() const { return _code; }
-    // Message description of this error type and subtype.
     String Message() const { return _message; }
-    // A previous error that leads to this one. Usually empty.
+    // The error that led to this one, null if none
     PError PreviousError() const { return _previousError; }
-    // Full error message combines current error message with previous error accumulated. messages
+    // The messages of this error and of the previous ones, one per line.
     // NOTE: if made a child of std::exception, FullMessage may be substituted
     // or complemented with virtual const char* what().
     String FullMessage() const

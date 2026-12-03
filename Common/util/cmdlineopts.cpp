@@ -129,7 +129,7 @@ ParseResult Parse(int argc, const char *const argv[], const std::set<String> &op
         }
 
         // picks up `--opt Val`
-        // we guard agains the last one missing the value, cause we would access an invalid position
+        // an option that is the last argument has no value to take
         if (i + 1 < args.size())
         {
             parse_result.OptWithValue.emplace_back(arg, args[i + 1]);

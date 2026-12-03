@@ -45,7 +45,6 @@ public:
 
     static FFileCloseNotify FileCloseNotify;
 
-    // Represents an open file object
     // The constructor may raise std::runtime_error if
     // - there is an issue opening the file (does not exist, locked, permissions, etc)
     // - the open mode could not be determined
@@ -68,11 +67,8 @@ public:
     // Tells if there were errors during previous io operation(s);
     // the call to GetError() *resets* the error record.
     bool GetError() const override;
-    // Is end of stream
     bool EOS() const override;
-    // Total length of stream (if known)
     soff_t GetLength() const override;
-    // Current position (if known)
     soff_t GetPosition() const override;
 
     size_t Read(void *buffer, size_t size) override;

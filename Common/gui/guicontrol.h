@@ -131,13 +131,10 @@ public:
     virtual bool OnKeyPress(const KeyInput &) { return false; }
     // Mouse button down - return 'True' to lock focus
     virtual bool OnMouseDown() { return false; }
-    // Mouse moves onto control
     virtual void OnMouseEnter() {}
-    // Mouse moves off control
     virtual void OnMouseLeave() {}
     // Mouse moves over control - x,y relative to gui
     virtual void OnMouseMove(int /*mx*/, int /*my*/) {}
-    // Mouse button up
     virtual void OnMouseUp() {}
 
     // Serialization

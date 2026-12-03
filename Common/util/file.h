@@ -50,12 +50,8 @@ enum FileOpenMode
 
 namespace File
 {
-// Tells if the given path is a directory
 bool IsDirectory(const String &directory);
-// Tells if the given path is a file
 bool IsFile(const String &filename);
-// Tells if the given path is file or directory;
-// may be used to check if it's valid to use
 bool IsFileOrDir(const String &filename);
 // Returns size of a file, or -1 if no such file found
 soff_t GetFileSize(const String &filename);
@@ -67,32 +63,27 @@ bool TestWriteFile(const String &filename);
 bool TestCreateFile(const String &filename);
 // Deletes existing file; returns TRUE if was able to delete one (or if one did not exist)
 bool DeleteFile(const String &filename);
-// Renames existing file to the new name; returns TRUE on success
 bool RenameFile(const String &old_name, const String &new_name, bool overwrite = true);
-// Copies a file from src_path to dst_path; returns TRUE on success
 bool CopyFile(const String &src_path, const String &dst_path, bool overwrite = true);
 // Create a hard-link referencing the existing file; returns TRUE on success
 bool LinkFile(const String &src_path, const String &dst_path, bool overwrite = true);
-// Truncates existing file to the given length in bytes.
 bool TruncateFile(const String &filename, soff_t length);
 // Returns the absolute path to the currently executing program.
 // WARNING: supported only on desktop platforms (Win, Linux, MacOSX, FreeBSD, and alike).
 String GetThisExePath();
 
-// Gets C-style file mode from FileOpenMode and FileWorkMode
+// The mode string for fopen
 String GetCMode(FileOpenMode open_mode, StreamMode work_mode);
 
-// Opens file in the given mode
 std::unique_ptr<Stream> OpenFile(const String &filename, FileOpenMode open_mode, StreamMode work_mode);
 // Opens file for reading restricted to the arbitrary offset range
 std::unique_ptr<Stream> OpenFile(const String &filename, soff_t start_off, soff_t end_off);
 // Convenience helpers
-// Create a totally new file, overwrite existing one
+// Overwrites an existing file
 inline std::unique_ptr<Stream> CreateFile(const String &filename)
 {
     return OpenFile(filename, kFile_CreateAlways, kStream_Write);
 }
-// Open existing file for reading
 inline std::unique_ptr<Stream> OpenFileRead(const String &filename)
 {
     return OpenFile(filename, kFile_Open, kStream_Read);
@@ -126,7 +117,7 @@ std::unique_ptr<Stream> CreateTempFile();
 // successful and failed part of the searched path respectively.
 String FindFileCI(const String &base_dir, const String &file_name, bool is_dir = false, String *most_found = nullptr,
                   String *not_found = nullptr);
-// Case insensitive file open: looks up for the file using FindFileCI
+// Looks the file up with FindFileCI; a mode that creates the file falls back to the plain path when it is not found
 std::unique_ptr<Stream> OpenFileCI(const String &base_dir, const String &file_name, FileOpenMode open_mode = kFile_Open,
                                    StreamMode work_mode = kStream_Read);
 inline std::unique_ptr<Stream> OpenFileCI(const String &file_name, FileOpenMode open_mode = kFile_Open,

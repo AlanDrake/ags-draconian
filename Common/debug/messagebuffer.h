@@ -46,11 +46,10 @@ public:
             _msgLost++;
     }
 
-    // Clears buffer
     void Clear() { _buffer.clear(); }
-    // Grants read access to the buffered messages
+    // Returns a copy of the buffered messages
     const std::vector<DebugMessage> GetBuffer() const { return _buffer; }
-    // Tells how many messages were lost, exceeding the buffer limit
+    // The number of messages dropped because the buffer was full
     size_t GetMessagesLost() const { return _msgLost; }
 
 private:

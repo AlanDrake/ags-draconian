@@ -22,7 +22,7 @@
 // TODO: Unicode-aware implementation that potentially deals with
 // unicode spaces, replacing isblank and isspace usage.
 //
-// TODO: replace with C++11 std::isblank library function
+// TODO: replace with the std::isblank library function
 namespace agsstd
 {
 inline int isblank(int c)
@@ -121,7 +121,6 @@ IniFile::SectionIterator IniFile::InsertSection(SectionIterator sec, const Strin
 }
 
 
-// Moves string pointer forward to the first non-space character
 const char *SkipSpace(const char *line, const char *endl)
 {
     for (; line != endl && isspace(*line); ++line)
@@ -131,7 +130,7 @@ const char *SkipSpace(const char *line, const char *endl)
 
 // Parse given line and extract a meaningful string;
 // Parses line from 'line' to 'endl', skips padding (spaces)
-// at the beginning and the end. Assignes the starting and ending
+// at the beginning and the end. Assigns the starting and ending
 // pointers of the string. Returns pointer to where parsing stopped.
 // The 'endl' must point beyond the last character of the string
 // (e.g. terminator).

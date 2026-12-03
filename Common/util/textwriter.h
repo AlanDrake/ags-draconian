@@ -31,20 +31,16 @@ public:
 
     virtual bool IsValid() const = 0;
 
-    // Write single character
     virtual void WriteChar(char c) = 0;
-    // Write string as a plain text (without null-terminator)
+    // Without the null-terminator
     virtual void WriteString(const String &str) = 0;
-    // Write string and add line break at the end
     virtual void WriteLine(const String &str) = 0;
-    // Write formatted string (see *printf)
+    // fmt is a printf format
     virtual void WriteFormat(AGS_FORMAT_STRING_ARG const char *fmt, ...) AGS_FORMAT_STRING_OBJECT(1) = 0;
-    // Write formatted string and line break at the end
     virtual void WriteLineFormat(AGS_FORMAT_STRING_ARG const char *fmt, ...) AGS_FORMAT_STRING_OBJECT(1) = 0;
-    // Write line break
     virtual void WriteLineBreak() = 0;
 
-    // Flushes the underlying device (does nothing in def impl)
+    // Does nothing by default
     virtual void Flush() { /* do nothing */ }
 };
 

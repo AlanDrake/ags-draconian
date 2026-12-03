@@ -98,7 +98,7 @@ struct GameDef
 private:
     // Determines game's actual resolution.
     Size _gameResolution;
-    // Multiplier for various UI drawin sizes, meant to keep UI elements readable
+    // Multiplier for various UI drawing sizes, meant to keep UI elements readable
     int _relativeUIMult = 1;
 
 public:
@@ -149,16 +149,12 @@ public:
     // Game text language definition, in the form of locale name ('en', 'en_US' etc)
     AGS::Common::String GameTextLanguage;
 
-    // TODO: I converted original array of sprite infos to vector here, because
-    // statistically in most games sprites go in long continious sequences with minimal
-    // gaps, and standard hash-map will have relatively big memory overhead compared.
-    // Of course vector will not behave very well if user has created e.g. only
-    // sprite #1 and sprite #1000000. For that reason I decided to still limit static
-    // sprite count to some reasonable number for the time being. Dynamic sprite IDs are
-    // added in sequence, so there won't be any issue with these.
-    // There could be other collection types, more optimal for this case. For example,
-    // we could use a kind of hash map containing fixed-sized arrays, where size of
-    // array is calculated based on key spread factor (sparse list?).
+    // A vector, because in most games sprites go in long continuous sequences with minimal gaps, and a hash map
+    // would have a relatively big memory overhead. A vector does not behave well if e.g. only sprite #1 and
+    // sprite #1000000 exist, so the static sprite count is limited to some reasonable number. Dynamic sprite IDs
+    // are added in sequence, so they do not have this issue.
+    // TODO: a collection more optimal for this case, e.g. a hash map of fixed-size arrays, where the size of an
+    // array is calculated from the key spread factor (sparse list?).
     // The engine's Game keeps a live copy of the same name, which its sprite cache writes: in the engine this one holds
     // the game file's flags only (the Editor's sprite cache writes this one).
     std::vector<SpriteInfo> SpriteInfos;
@@ -183,7 +179,6 @@ public:
     int GetModePointer() const { return _roleCursors[kCursorRole_Pointer]; }
     // Returns a cursor index with standard Wait mode, or -1 if there's none
     int GetModeWait() const { return _roleCursors[kCursorRole_Wait]; }
-    // Tells if the given cursor has the specific role
     bool HasCursorRole(int cursor_id, CursorRole role) const { return MouseCursors[cursor_id].Role == role; }
 
     // The game's entities as loaded from the game file (ReadGameData reads into them). The engine's Game keeps a live
@@ -258,15 +253,8 @@ public:
 
     void ResolveStandardModes();
 
-    // [IKM] Game struct loading code is moved here from Engine's load_game_file
-    // function; for now it is not supposed to be called by Editor; although it
-    // is possible that eventually will be.
-    //
-    // Since reading game data is made in a bit inconvenient way I had to
-    // a) divide process into three functions (there's some extra stuff
-    // being read between them;
-    // b) use a helper struct to pass some arguments
-    //
+    // The game file's loading code is divided into three parts, because some extra data is read between them;
+    // SerializeInfo passes some arguments from one part to the next.
 
     //--------------------------------------------------------------------
     // Do not call these directly

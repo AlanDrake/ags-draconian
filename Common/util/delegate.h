@@ -24,7 +24,7 @@
 // a result, then it should be wrapped into one of the parameters.
 //
 // TODO: Currently the delegate is implemented in a pretty naive way,
-// could be improved and expanded later. A noteable restriction is that
+// could be improved and expanded later. A notable restriction is that
 // you must use the separate ObjectDelegate class if you plan registering
 // class methods as callbacks.
 //
@@ -53,7 +53,7 @@ public:
 
     bool HasCallbacks() const { return !_callbacks.empty(); }
 
-    // Subscribe a callback; returns registry Handle, which is used when unsubscribing
+    // Returns the Handle that identifies the callback when unsubscribing
     Handle Add(Function func)
     {
         const Handle handle = ++_handleCounter;
@@ -63,7 +63,8 @@ public:
         return handle;
     }
 
-    // Subscribe a callback and provide arbitrary "user object", which may be used when unsubscribing
+    // The user object identifies the callback too; if it is already registered, no second callback is added and
+    // the existing Handle is returned. A null user object adds nothing and returns 0.
     Handle Add(Function func, TObject *user_object)
     {
         assert(user_object);
@@ -81,7 +82,6 @@ public:
         return handle;
     }
 
-    // Unsubscribe a callback identified with its handle (previously returned by Add method)
     void Remove(Handle handle)
     {
         assert(handle > 0u);
@@ -93,7 +93,6 @@ public:
             _callbacks.erase(it);
     }
 
-    // Unsubscribe a callback identified with a "user object" pointer.
     void Remove(TObject *user_object)
     {
         assert(user_object);
@@ -105,10 +104,8 @@ public:
             _callbacks.erase(it);
     }
 
-    // Erase all callbacks
     void Clear() { _callbacks.clear(); }
 
-    // Call all registered callbacks, passing the argument list
     void Call(Args... args)
     {
         for (auto &c : _callbacks)
@@ -117,7 +114,6 @@ public:
 
     inline operator bool() const { return HasCallbacks(); }
 
-    // Call all registered callbacks, passing the argument list
     inline void operator()(Args... args) { Call(std::forward<Args>(args)...); }
 
 protected:
@@ -156,20 +152,15 @@ public:
 
     bool HasCallbacks() const { return BaseType::HasCallbacks(); }
 
-    // Subscribe a callback as method of the given object instance;
-    // returns registry Handle, which may be used when unsubscribing
+    // The object is passed to the callback as its first argument
     Handle Add(TObject *object, Function func) { return BaseType::Add(func, object); }
 
-    // Unsubscribe a callback identified with its handle (previously returned by Add method)
     void Remove(Handle handle) { BaseType::Remove(handle); }
 
-    // Unsubscribe a callback belonging to the object instance
     void Remove(TObject *object) { BaseType::Remove(object); }
 
-    // Erase all callbacks
     void Clear() { BaseType::Clear(); }
 
-    // Call all registered callbacks, passing the argument list
     void Call(Args... args)
     {
         for (auto &c : BaseType::_callbacks)
@@ -178,7 +169,6 @@ public:
 
     inline operator bool() const { return BaseType::HasCallbacks(); }
 
-    // Call all registered callbacks, passing the argument list
     inline void operator()(Args... args) { Call(std::forward<Args>(args)...); }
 };
 

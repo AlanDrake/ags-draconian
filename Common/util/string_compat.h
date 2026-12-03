@@ -25,6 +25,8 @@ extern "C"
     int ags_stricmp(const char *, const char *);
     int ags_strnicmp(const char *, const char *, size_t);
     char *ags_strstr(const char *haystack, const char *needle);
+    // Returns 0, EINVAL (a null or overlapping buffer) or ERANGE (src does not fit: dest holds the cut text);
+    // a count of SIZE_MAX copies the whole src
     int ags_strncpy_s(char *dest, size_t dest_sz, const char *src, size_t count);
 
 #ifdef __cplusplus

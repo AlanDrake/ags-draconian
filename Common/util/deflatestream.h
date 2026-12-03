@@ -28,7 +28,7 @@ class DeflateStream final : public TransformStream
 {
 public:
     DeflateStream(std::unique_ptr<IStreamBase> &&base_stream, StreamMode mode);
-    // Opens deflate stream in read mode, limiting amount of data it may read out
+    // Read mode only: reads no more than the section of the base stream between begin_pos and end_pos
     DeflateStream(std::unique_ptr<IStreamBase> &&base_stream, soff_t begin_pos, soff_t end_pos);
     ~DeflateStream() override;
 

@@ -52,7 +52,7 @@ namespace Common
 class TransformStream : public StreamBase
 {
 public:
-    // CHECKME: needs tuning depending on the platform? or a way to configure.
+    // TODO: tune it per platform, or make it configurable
     static const size_t BufferSize = 1024u * 64;
 
     TransformStream(std::unique_ptr<IStreamBase> &&base_stream, StreamMode mode);
@@ -61,21 +61,21 @@ public:
     ~TransformStream() override;
 
     IStreamBase *GetStreamBase() { return _base.get(); }
+    // In the write mode finishes the pending transformation first
     std::unique_ptr<IStreamBase> ReleaseStreamBase();
 
     const char *GetPath() const override { return _base ? _base->GetPath() : ""; }
     StreamMode GetMode() const override { return _mode; }
     bool GetError() const override { return _base ? _base->GetError() : false; }
 
-    // Is end of stream
     bool EOS() const override;
-    // Total length of stream is not supported for transform streams
+    // Not supported for transform streams
     soff_t GetLength() const override
     {
         assert(false);
         return 0;
     }
-    // Current position is not supported for transform streams
+    // The untransformed bytes read or written so far
     soff_t GetPosition() const override { return _inputProcessed; }
 
     void Close() override;
@@ -129,11 +129,12 @@ private:
     void Open(std::unique_ptr<IStreamBase> &&base_stream, StreamMode mode);
     void ReadBuffer();
     void WriteBuffer(bool finalize);
-    // TODO: why is this necessary? what's the difference between this and Close()?
-    // review if this is truly needed, if yes then comment its purpose!
+    // Unlike Close() it does not finish the pending transformation: it writes out only what is already
+    // transformed, then closes the base stream.
+    // TODO: review if this is truly needed (see the TODO in its definition)
     void CloseOnDisposal();
 
-    // TODO: store IStreamBase as a shader_ptr instead? will let use it after wrapper is disposed
+    // TODO: store IStreamBase as a shared_ptr instead? will let use it after wrapper is disposed
     std::unique_ptr<IStreamBase> _base;
     StreamMode _mode = kStream_None;
     soff_t _baseBeginPos = 0;

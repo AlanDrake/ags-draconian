@@ -81,7 +81,7 @@ HError SpriteFile::OpenFileImpl(std::unique_ptr<Stream> &&sprite_file, std::uniq
                          kSprfVersion_Uncompressed, kSprfVersion_Current);
     }
 
-    // unknown version
+    // check the signature
     buff[13] = 0;
     if (strcmp(buff, spriteFileSig))
     {
@@ -385,7 +385,7 @@ void SpriteFile::SeekToSprite(sprkey_t index)
 }
 
 
-// Finds the topmost occupied slot index
+// -1 if no slot is occupied
 static sprkey_t FindTopmostSprite(const std::vector<std::pair<bool, BitmapData>> &sprites)
 {
     sprkey_t topmost = -1;
@@ -428,7 +428,7 @@ HError SaveSpriteFile(std::unique_ptr<Stream> &&out, const std::vector<std::pair
 
         const BitmapData *image = &sprites[i].second;
         // if compression setting is different, load the sprite into memory
-        // (otherwise we will be able to simply copy bytes from one file to another
+        // (otherwise we will be able to simply copy bytes from one file to another)
         if ((!*image) && diff_compress)
         {
             read_from_file->LoadSprite(i, temp_bmp);
@@ -467,7 +467,6 @@ HError SaveSpriteFile(std::unique_ptr<Stream> &&out, const std::vector<std::pair
 
 HError SaveSpriteIndex(const String &filename, const SpriteFileIndex &index)
 {
-    // write the sprite index file
     auto out = File::CreateFile(filename);
     if (!out)
         return new Error("Failed to open a output file for writing");

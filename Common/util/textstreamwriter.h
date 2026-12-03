@@ -40,20 +40,16 @@ public:
     bool IsValid() const override;
     bool EOS() const;
 
-    // Write single character
     void WriteChar(char c) override;
-    // Write string as a plain text (without null-terminator)
+    // Without the null-terminator
     void WriteString(const String &str) override;
-    // Write string and add line break at the end
     void WriteLine(const String &str) override;
-    // Write formatted string (see *printf)
+    // fmt is a printf format
     void WriteFormat(AGS_FORMAT_STRING_ARG const char *fmt, ...) override AGS_FORMAT_STRING_OBJECT(1);
-    // Write formatted string and line break at the end
     void WriteLineFormat(AGS_FORMAT_STRING_ARG const char *fmt, ...) override AGS_FORMAT_STRING_OBJECT(1);
-    // Write line break
+    // "\r\n" on Windows, "\n" elsewhere
     void WriteLineBreak() override;
 
-    // Flushes the underlying device
     void Flush() override;
 
 private:

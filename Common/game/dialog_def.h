@@ -36,7 +36,7 @@ struct FieldTable;
 
 // Dialog Options flags
 #define DFLG_ON            0x00000001 // currently enabled
-#define DFLG_OFFPERM       0x00000002 // off forever (can't be trurned on)
+#define DFLG_OFFPERM       0x00000002 // off forever (can't be turned on)
 #define DFLG_NOREPEAT      0x00000004 // character doesn't say it when clicked
 #define DFLG_HASBEENCHOSEN 0x00000008 // dialog option is 'read'
 #define DFLG_TEXTSET       0x00000010 // option's text modified at runtime

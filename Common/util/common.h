@@ -15,7 +15,7 @@
 
 #include "util/string.h"
 
-// These are the project-dependent functions, they are defined both in Engine.App and AGS.Native.
+// Defined by the program that links Common: the engine, the Editor's native library, the tests.
 void quit(const AGS::Common::String &str);
 void quit(const char *);
 void quitprintf(AGS_FORMAT_STRING_ARG const char *fmt, ...) AGS_FORMAT_STRING(1);

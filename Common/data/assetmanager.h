@@ -140,10 +140,10 @@ public:
     // (relative to the asset directory or library).
     // NOTE: lib file assets will have their time property equal to lib's time.
     void FindAssets(std::vector<FileEntry> &assets, const String &wildcard, const String &filter = "") const;
-    // Open asset stream in the given work mode; returns null if asset is not found or cannot be opened
+    // Opens an asset stream; returns null if the asset is not found or cannot be opened.
     // This method only searches in libraries that do not have any defined filters
     std::unique_ptr<Stream> OpenAsset(const String &asset_name) const;
-    // Open asset stream, providing a single filter to search in matching libraries
+    // Same, but searches in the libraries that match the filter
     std::unique_ptr<Stream> OpenAsset(const String &asset_name, const String &filter) const;
     inline std::unique_ptr<Stream> OpenAsset(const AssetPath &asset_path) const
     {

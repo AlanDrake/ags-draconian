@@ -25,7 +25,7 @@ namespace AGS
 using namespace Common;
 
 // Adds a string into the string table; saves associated offset, at which
-// this sting will be packed, and increases packed length.
+// this string will be packed, and increases packed length.
 // Returns last saved offset if the string is already in the table.
 static uint32_t StrTableAdd(std::map<std::string, uint32_t> &table, const std::string &str, uint32_t &packed_len)
 {
@@ -88,11 +88,13 @@ static uint32_t StrTableCopy(std::vector<char> &str_table, const char *string)
 //  uint32 | local id               | local type ID
 //  uint32 | name                   | an offset in a string table
 //  uint32 | location id            | local location's ID
-//  uint32 | parent type (local id) | local type ID; 0? if no parent
+//  uint32 | parent type (local id) | local type ID; 0 if no parent
 //  uint32 | type flags             | see RTTI::TypeFlags
 //  uint32 | type size              | in bytes
 //  uint32 | num fields             |
 //  uint32 | field table index      | an index of a first field
+//  uint32 | base type (local id)   | local type ID; 0 if no base (since kFmtver_400_22)
+//  uint32 | num dimensions         | reserved (since kFmtver_400_22)
 //
 // Type Field Info:
 // ----------------
@@ -608,7 +610,7 @@ void JointRTTI::AddGlobalTypeLookupAliasesForLocation(const String &location)
 //  uint32 | num params             | number of function parameters
 //  uint32 | param table index      | an index of a first parameter
 //  uint32 | num local data entries | number of related local data entries
-//  uint32 | param table index      | an index of a first local data entries
+//  uint32 | local data index       | an index of a first local data entry
 //
 // Func Param Info (corresponds to RTTI's Type Field Info):
 // ----------------
@@ -1028,7 +1030,8 @@ ScriptTOC ScriptTOCBuilder::Finalize(const RTTI *rtti)
         {
             fn.local_data_index = lv_range.first - local_vars.begin(); // save first entry index
             fn.local_data_num = lv_range.second - lv_range.first;      // local data number
-            // Fixup local entries (CHECKME: perhaps do this upon loading instead? or both?)
+            // Fix up the local entries: the function's location, scopes clamped to the function's scope
+            // (TODO: perhaps do this upon loading instead, or both)
             for (auto it = lv_range.first; it != lv_range.second; ++it)
             {
                 auto &var = *it;

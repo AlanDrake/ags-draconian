@@ -12,7 +12,8 @@
 //
 //=============================================================================
 //
-// 'C'-style script compiler
+// Definitions of the compiled script format: version numbers, registers,
+// instructions, fixups and the file signature (C3, script ABI).
 //
 //=============================================================================
 #pragma once

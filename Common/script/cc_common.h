@@ -27,10 +27,10 @@
 // 0x0002 [UNUSED]
 #define SCOPT_LINENUMBERS 0x0004 // include line numbers in compiled code
 #define SCOPT_AUTOIMPORT  0x0008 // when creating instance, export funcs to other scripts
-#define SCOPT_DEBUGRUN    0x0010 // write instructions as they are procssed to log file
+#define SCOPT_DEBUGRUN    0x0010 // write instructions as they are processed to log file
 // TODO: this flag might have to be removed as it makes inconsistent rules for distinct scripts
 #define SCOPT_NOIMPORTOVERRIDE 0x0020 // do not allow an import to be re-declared
-//#define SCOPT_LEFTTORIGHT 0x40   // left-to-right operator precedance (DEPRECATED)
+// 0x0040 [UNUSED] (left-to-right operator precedence, deprecated)
 #define SCOPT_OLDSTRINGS        0x0080 // allow old-style strings
 #define SCOPT_UTF8              0x0100 // UTF-8 text mode
 #define SCOPT_RTTI              0x0200 // generate and export RTTI

@@ -88,8 +88,8 @@ void ViewFrameDef::ReadFromFile(Stream *in)
     in->ReadInt16(); // alignment padding to int32
     Flags = (SpriteTransformFlags)in->ReadInt32();
     LinkedAudio = in->ReadInt32();
-    in->ReadInt32(); // reserved 1
-    in->ReadInt32(); // reserved 1
+    in->ReadInt32(); // reserved
+    in->ReadInt32(); // reserved
 }
 
 void ViewFrameDef::WriteToFile(Stream *out) const
@@ -101,8 +101,8 @@ void ViewFrameDef::WriteToFile(Stream *out) const
     out->WriteInt16(0); // alignment padding to int32
     out->WriteInt32(Flags);
     out->WriteInt32(LinkedAudio);
-    out->WriteInt32(0); // reserved 1
-    out->WriteInt32(0); // reserved 1
+    out->WriteInt32(0); // reserved
+    out->WriteInt32(0); // reserved
 }
 
 bool ViewLoopDef::RunNextLoop() const

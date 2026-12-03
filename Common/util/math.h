@@ -67,8 +67,7 @@ inline void ClampLength(T &from, T &length, const T &floor, const T &height)
     length = std::min<T>(length, height - from);
 }
 
-// Get a measure of how value A is greater than value B;
-// if A is smaller than or equal to B, returns 0.
+// larger - smaller, or 0 if larger is not greater
 template <class T>
 inline T Surplus(const T &larger, const T &smaller)
 {
@@ -94,6 +93,7 @@ inline double DegreesToRadians(const double deg)
 }
 
 // Wraps the angle in degrees into [0;360) range
+// FIXME: an angle below -360 stays negative (360 + degrees is still below 0)
 inline double ClampAngle360(const double degrees)
 {
     if (degrees >= 0.0)

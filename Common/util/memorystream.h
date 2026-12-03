@@ -13,12 +13,12 @@
 //=============================================================================
 //
 // MemoryStream does reading and writing over the buffer of bytes stored in
-// memory. Currently has rather trivial implementation. Does not own a buffer
-// itself, but works with the provided C-buffer pointer, which means that the
-// buffer object *must* persist until stream is closed.
+// memory. Does not own a buffer itself, but works with the provided C-buffer
+// pointer, which means that the buffer object *must* persist until stream is
+// closed.
 //
 // VectorStream is a specialized implementation that works with std::vector.
-// Unlike base MemoryStream provides continiously resizing buffer for writing.
+// Unlike base MemoryStream provides continuously resizing buffer for writing.
 // TODO: separate StringStream for reading & writing String object?
 //
 //=============================================================================
@@ -37,13 +37,9 @@ namespace Common
 class MemoryStream : public StreamBase
 {
 public:
-    // Construct memory stream in the read-only mode over a const C-buffer;
-    // reading will never exceed buf_sz bytes;
-    // buffer must persist in memory until the stream is closed.
+    // Read-only, never past buf_sz bytes; the buffer must persist until the stream is closed
     MemoryStream(const uint8_t *cbuf, size_t buf_sz);
-    // Construct memory stream in the chosen mode over a given C-buffer;
-    // neither reading nor writing will ever exceed buf_sz bytes;
-    // buffer must persist in memory until the stream is closed.
+    // Neither reading nor writing goes past buf_sz bytes; the buffer must persist until the stream is closed
     MemoryStream(uint8_t *buf, size_t buf_sz, StreamMode mode);
     ~MemoryStream() override = default;
 
@@ -52,11 +48,8 @@ public:
 
     StreamMode GetMode() const override { return _mode; }
     bool GetError() const override { return false; }
-    // Is end of stream
     bool EOS() const override;
-    // Total length of stream (if known)
     soff_t GetLength() const override;
-    // Current position (if known)
     soff_t GetPosition() const override;
 
     size_t Read(void *buffer, size_t size) override;
@@ -81,11 +74,9 @@ private:
 class VectorStream : public MemoryStream
 {
 public:
-    // Construct memory stream in the read-only mode over a const std::vector;
-    // vector must persist in memory until the stream is closed.
+    // Read-only; the vector must persist until the stream is closed
     VectorStream(const std::vector<uint8_t> &cbuf);
-    // Construct memory stream in the chosen mode over a given std::vector;
-    // vector must persist in memory until the stream is closed.
+    // The vector must persist until the stream is closed; writing past its end resizes it
     VectorStream(std::vector<uint8_t> &buf, StreamMode mode);
     ~VectorStream() override = default;
 

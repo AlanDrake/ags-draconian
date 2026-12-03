@@ -117,7 +117,7 @@ void CharacterDef::ReadFromFile(Stream *in, GameDataVersion data_ver)
 {
     // Base fields (original game format)
     // NOTE: some of the fields below are dummy slots,
-    // that are result of a old engine dumping a full data struct into the stream.
+    // that are result of an old engine dumping a full data struct into the stream.
     // Some of the corresponding fields are not supposed to be set at design time.
     // All of the [UNUSED] may in theory be reused for other purposes.
 
@@ -186,7 +186,7 @@ void CharacterDef::WriteToFile(Stream *out) const
 {
     // Base fields (original game format)
     // NOTE: some of the fields below are dummy slots,
-    // that are result of a old engine dumping a full data struct into the stream.
+    // that are result of an old engine dumping a full data struct into the stream.
     // Some of the corresponding fields are not supposed to be set at design time.
     // All of the [UNUSED] may in theory be reused for other purposes.
 

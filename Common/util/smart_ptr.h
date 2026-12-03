@@ -24,11 +24,11 @@
 #include <unknwn.h>
 
 //-----------------------------------------------------------------------------
-// ComPtr is the RAII wrapper over a IUnknown* and deriatives
+// ComPtr is the RAII wrapper over a IUnknown* and derivatives
 // (or any interface that has a compatible syntax), which ensures a call to
 // AddRef on copy and Release on destruction.
 // Supports copy and move operations.
-// Lets to wraps raw IUnknown pointers without a call to AddRef (for cases when
+// A raw IUnknown pointer can be wrapped without a call to AddRef (for cases when
 // a ref was added by factory methods).
 // See also:
 // https://learn.microsoft.com/en-us/archive/msdn-magazine/2015/february/windows-with-c-com-smart-pointers-revisited
@@ -45,19 +45,15 @@ public:
         ULONG __stdcall Release();
     };
 
-    // Implicitly init with nullptr
     ComPtr() = default;
-    // Explicitly init with nullptr
     explicit ComPtr(std::nullptr_t) { _obj = nullptr; }
-    // Attach a compatible raw interface ptr
+    // Takes the pointer over without AddRef
     explicit ComPtr(TInterface *obj) { _obj = obj; }
-    // Copy another compatible ComPtr with AddRef
     ComPtr(const ComPtr<TInterface> &iptr)
     {
         _obj = iptr._obj;
         AddRefImpl();
     }
-    // Move another compatible ComPtr (pass ptr ownership)
     ComPtr(ComPtr<TInterface> &&iptr)
     {
         _obj = iptr._obj;
@@ -65,7 +61,7 @@ public:
     }
     ~ComPtr() { ReleaseImpl(); }
 
-    // Attach() explicitly wraps a raw IUnknown pointer without resetting,
+    // Attach() releases the held pointer and takes a raw IUnknown pointer over without AddRef,
     // this is primarily for assigning a return value from a factory method.
     void Attach(TInterface *obj)
     {
@@ -119,7 +115,6 @@ public:
         ReleaseImpl();
         return *this;
     }
-    // Copy another compatible ComPtr with AddRef
     MyType &operator=(const ComPtr<TInterface> &iptr)
     {
         if (_obj != iptr._obj)
@@ -130,7 +125,6 @@ public:
         }
         return *this;
     }
-    // Move another compatible ComPtr (pass ptr ownership)
     MyType &operator=(ComPtr<TInterface> &&iptr)
     {
         if (_obj != iptr._obj)
@@ -161,7 +155,6 @@ private:
     TInterface *_obj = nullptr;
 };
 
-// Various comparison operators for ComPtr<T>
 template <typename T>
 bool operator==(const ComPtr<T> &iptr, std::nullptr_t)
 {

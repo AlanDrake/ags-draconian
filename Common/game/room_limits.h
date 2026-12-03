@@ -34,9 +34,9 @@ enum RoomAreaMask
 // Max number of room background frames
 #define MAX_ROOM_BGFRAMES 256
 
-#define MAX_ROOM_HOTSPOTS     50  // v2.62: 20 -> 30; v2.8: -> 50
+#define MAX_ROOM_HOTSPOTS     50
 #define MAX_ROOM_OBJECTS_v300 40  // for some legacy logic support
-#define MAX_ROOM_OBJECTS      256 // v3.6.0: 40 -> 256 (now limited by room format)
+#define MAX_ROOM_OBJECTS      256 // limited by the room format
 #define MAX_ROOM_REGIONS      16
 #define MAX_WALK_AREAS        16
 #define MAX_WALK_BEHINDS      16

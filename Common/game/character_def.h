@@ -64,15 +64,13 @@ struct FieldTable;
 #define CHF_HASLIGHT        0x00040000 // Use explicit lighting rather than region lighting
 #define CHF_TINTLIGHTMASK   (CHF_NOLIGHTING | CHF_HASTINT | CHF_HASLIGHT)
 #define CHF_TURNWHENFACE    0x00080000 // Turn step-by-step when changing standing direction
-// reserve (skip) 4 bits for compatibility with 3.* branch (CHECKME revise some time later)
+// 4 bits (0x00F00000) are skipped for compatibility with the 3.* branch
 #define CHF_ENABLED 0x01000000 // Enabled (can be visible + being updated)
 #define CHF_VISIBLE 0x02000000 // Visible (actual visibility requires both ENABLED + VISIBLE)
 
-// Value of walk speed indicating that X and Y speed is the same
 // Value of CharacterDef::WalkSpeedY that tells to use WalkSpeedX
 #define UNIFORM_WALK_SPEED 0
-// Value of "followinfo" field that tells to draw follower char above followed
-// Value of CharacterDef::followinfo that tells to keep follower z-sorted above the leading char
+// Follow distance (Character::FollowDistance) that keeps the follower z-sorted above the leading char
 #define FOLLOW_ALWAYSONTOP 0x7ffe
 
 // Maximal number of character's face directions (loops)
@@ -122,8 +120,8 @@ struct CharacterDef
     int Room = 0;
     int X = 0;
     int Y = 0;
-    int Flags = 0;    // CHF_* flags
-    int IdleView = 0; // idle view number
+    int Flags = 0; // CHF_* flags
+    int IdleView = 0;
     // delay in seconds to wait before switching to idle animation (0 = continuous idling)
     int16_t IdleDelay = 0;
     int16_t Opacity = 255;
@@ -133,13 +131,13 @@ struct CharacterDef
     int16_t BlinkView = 0;
     int16_t WalkSpeedY = 0;
     int16_t SpeechAnimationDelay = 0;
-    int16_t IdleAnimationDelay = 0; // idle animation delay
+    int16_t IdleAnimationDelay = 0;
     // relative offset of the blocking rect
     int16_t BlockingX = 0;
     int16_t BlockingY = 0;
     int16_t BlockingWidth = 0;
     int16_t BlockingHeight = 0;
-    int ID = 0; // this character's numeric ID
+    int ID = 0;
     int16_t WalkSpeedX = 0;
     int16_t AnimationDelay = 0; // script: AnimationSpeed
     // Quantities of inventory items, by item ID;
@@ -161,20 +159,16 @@ struct CharacterDef
     // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
     static AGS::Common::FieldTable<CharacterDef> Fields();
 
-    // Gets default sprite anchor for the character
     static Pointf GetDefaultSpriteAnchor() { return Pointf(0.5f, 1.f); /* middle-bottom */ }
-    // Gets a events schema corresponding to this object's type
     static const AGS::Common::ScriptEventSchema &GetEventSchema() { return CharacterDef::_eventSchema; }
 
-    // Tells if the "enabled" flag is set
     inline bool is_enabled() const { return (Flags & CHF_ENABLED) != 0; }
-    // Tells if the "visible" flag is set
     inline bool is_visible() const { return (Flags & CHF_VISIBLE) != 0; }
     // Tells if the character is actually meant to be displayed on screen;
     // this combines both "enabled" and "visible" factors.
     inline bool is_displayed() const { return is_enabled() && is_visible(); }
     inline bool is_view_locked() const { return (Flags & CHF_FIXVIEW) != 0; }
-    // Returns effective x/y walkspeeds for this character
+    // WalkSpeedY of UNIFORM_WALK_SPEED means WalkSpeedX
     void get_effective_walkspeeds(int &walk_speed_x, int &walk_speed_y) const
     {
         walk_speed_x = WalkSpeedX;
@@ -195,7 +189,6 @@ struct CharacterDef
 
     // Gets if character follows another, while being drawn behind
     inline bool get_follow_sort_behind() const { return (Flags & CHF_BEHINDSHEPHERD) != 0; }
-    // Sets "following sort behind" flag
     void set_following_sortbehind(bool sort_behind = false)
     {
         Flags = (Flags & ~CHF_BEHINDSHEPHERD) | (CHF_BEHINDSHEPHERD * sort_behind);
@@ -213,7 +206,6 @@ struct CharacterDef
 
     void set_item_quantity(int item_id, int quantity);
 
-    // Provides a script events table
     const AGS::Common::ScriptEventTable &GetEvents() const { return Events; }
     AGS::Common::ScriptEventTable &GetEvents() { return Events; }
 
@@ -224,6 +216,5 @@ struct CharacterDef
     void WriteToFile(AGS::Common::Stream *out) const;
 
 private:
-    // Script events schema
     static AGS::Common::ScriptEventSchema _eventSchema;
 };

@@ -113,7 +113,6 @@ public:
         return *this;
     }
 
-    // Gets control's text property
     const String &GetText() const { return Text; }
     void SetText(const String &text);
 

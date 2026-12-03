@@ -56,10 +56,8 @@ struct InventoryItemDef
     // One row per field above (util/field_table.h); the struct stays an aggregate so that they can be counted
     static AGS::Common::FieldTable<InventoryItemDef> Fields();
 
-    // Gets a events schema corresponding to this object's type
     static const AGS::Common::ScriptEventSchema &GetEventSchema() { return InventoryItemDef::_eventSchema; }
 
-    // Provides a script events table
     const AGS::Common::ScriptEventTable &GetEvents() const { return Events; }
     AGS::Common::ScriptEventTable &GetEvents() { return Events; }
     // Remaps old-format interaction list into new event table
@@ -69,6 +67,5 @@ struct InventoryItemDef
     void WriteToFile(AGS::Common::Stream *out) const;
 
 private:
-    // Script events schema
     static AGS::Common::ScriptEventSchema _eventSchema;
 };

@@ -34,23 +34,18 @@ namespace Common
 
 namespace Path
 {
-// Returns parent directory of the given path;
-// returns "." (current dir) if the path does not contain a parent segment
+// Returns "." (current dir) if the path does not contain a parent segment
 String GetParent(const String &path);
-// Returns filename part out of the longer path
 String GetFilename(const String &path);
-// Returns filename without extension
 String GetFilenameNoExt(const String &path);
-// Returns file's extension; file may be a fully qualified path too
+// Without the dot
 String GetFileExtension(const String &path);
-// Returns part of the filename without extension
 String RemoveExtension(const String &filename);
-// Returns filename with a different extension
+// ext is given without the dot
 String ReplaceExtension(const String &filename, const String &ext);
 
-// Makes a platform-dependant path comparison.
-// This takes into consideration platform's filename case (in)sensivity and
-// DOS-compatible 8.3 filenames;
+// Compares the paths made absolute (MakeAbsolutePath) and without trailing slashes, case-sensitively where the
+// filesystem is (AGS_CASE_SENSITIVE_FILESYSTEM), else case-insensitively as UTF-8.
 // The result value corresponds to stdlib strcmp function.
 int ComparePaths(const String &path1, const String &path2);
 
@@ -64,45 +59,41 @@ int ComparePaths(const String &path1, const String &path2);
 String GetDirectoryPath(const String &path);
 // Tells if the path points to the parent path's location or lower directory;
 // return FALSE if the path points to outside of the parent location.
-// Both are made absolute first (MakeAbsolutePath) and compared with case. A parent without a
-// separator at the end is taken as a file in its folder; a name that ends in ".." below the
-// parent counts as a step out of it.
+// Both are made absolute first (as MakeAbsolutePath does, but an empty path is the current directory) and
+// compared with case. A parent without a separator at the end is taken as a file in its folder; a name that
+// ends in ".." below the parent counts as a step out of it.
 bool IsSameOrSubDir(const String &parent, const String &path);
-// Tells if the path is relative.
+// An empty path and any path that starts with '.' (a hidden file's name too) count as relative.
 bool IsRelativePath(const String &path);
-// Tells if this path has only filename and no directory parts
 bool IsOnlyFilename(const String &path);
 
 // Makes a path have only '/' slashes; this is to make it easier to work
 // with path, knowing it contains only one type of directory separators
 void FixupPath(String &path);
-// Fixups path and removes trailing slash
+// Fixups path and removes trailing slash, but not of "/" or (on Windows) of "x:/"
 String MakePathNoSlash(const String &path);
 // Converts any path to an absolute path; relative paths are assumed to
 // refer to the current working directory (on Windows, of the drive they name).
 // The result has '/' separators, no "." or ".." name but at the end, and on Windows
 // a lower case drive letter; an empty path stays empty. Nothing in the path needs to exist.
 String MakeAbsolutePath(const String &path);
-// Creates path by combining directory, file name and extension
 String MakePath(const String &parent, const String &filename, const String &ext);
 // Creates path by combining directory and executable file name,
 // ensures a executable's extension depending on the current platform (i.e. ".exe" on Windows).
 String MakeExePath(const String &parent_path, const String &exe_filename);
-// Appends another section to existing path
 String &AppendPath(String &path, const String &child);
-// Concatenates parent and relative paths
 String ConcatPaths(const String &parent, const String &child);
 // Concatenates paths into the buffer, returns the buffer;
 // warning: passing buffer as one of the path params results in UB
 String ConcatPaths(String &buf, const String &parent, const String &child);
 
-// Subsitutes illegal characters with '_'. This function uses a combined set
-// of illegal chars from all the supported platforms to make a name that
+// Substitutes illegal characters (control characters and \/:?"<>|*) with '_'. This function uses a
+// combined set of illegal chars from all the supported platforms to make a name that
 // could be copied across systems without problems.
 String FixupSharedFilename(const String &filename);
 
 #if AGS_PLATFORM_OS_ANDROID
-// gets a path stripped of directory roots
+// Strips a leading '/' or "./"
 String GetPathInForeignAsset(const String &filename);
 #endif
 

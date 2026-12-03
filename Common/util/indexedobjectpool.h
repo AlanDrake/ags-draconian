@@ -51,7 +51,6 @@ template <typename TIndex, TIndex NoIndexValue = 0>
 class IndexedPoolBase
 {
 public:
-    // Constructs a default object pool.
     IndexedPoolBase()
         // no-index value of 0 is turned into a fixed slot, for the ease of implementation
         : _fixedCount(NoIndexValue == 0 ? 1u : 0u)
@@ -77,13 +76,10 @@ public:
         _isFree.resize(_fixedCount, true);
     }
 
-    // Returns the count of the used (aka valid) elements
+    // The count of the used (aka valid) elements
     size_t GetCount() const { return _count; }
-    // Tells if particular index is registered
     bool IndexExists(TIndex index) const { return index >= 0 && static_cast<size_t>(index) < _isFree.size(); }
-    // Tells if particular index is free
     bool IsFree(TIndex index) const { return _isFree[index]; }
-    // Tells if particular index is being used
     bool IsInUse(TIndex index) const { return !_isFree[index]; }
 
     // Requests an index to use for the new element, marks that index as "in use"
@@ -105,7 +101,6 @@ public:
         InitFreeIndexes(std::max(elem_count, _fixedCount), is_used);
     }
 
-    // Mark certain index as free
     void Free(const TIndex &index)
     {
         assert(index >= 0u);
@@ -118,7 +113,6 @@ public:
         }
     }
 
-    // Resets the container
     void Clear()
     {
         _isFree.clear();
@@ -181,7 +175,6 @@ protected:
         return index;
     }
 
-    // Marks certain index as used
     void AcquireSlot(const TIndex &index)
     {
         if (static_cast<size_t>(index) < _isFree.size())
@@ -270,7 +263,6 @@ public:
     using BaseType = IndexedPoolBase<TIndex, NoIndexValue>;
     using ContainerType = std::vector<TElem>;
 
-    // Constructs a default object pool.
     IndexedObjectPool() { _elems.resize(BaseType::_fixedCount); }
     // Constructs object pool, designating a number of fixed slots
     // that are allocated initially and never selected for use automatically.
@@ -296,13 +288,10 @@ public:
         return _elems[static_cast<size_t>(index)];
     }
 
-    // Returns the count of the used (aka valid) elements
+    // The count of the used (aka valid) elements
     size_t GetCount() const { return BaseType::_count; }
-    // Tells if particular index is registered
     bool IndexExists(TIndex index) const { return index >= 0 && static_cast<size_t>(index) < BaseType::_isFree.size(); }
-    // Tells if particular index is free
     bool IsFree(TIndex index) const { return BaseType::_isFree[index]; }
-    // Tells if particular index is being used
     bool IsInUse(TIndex index) const { return !BaseType::_isFree[index]; }
 
     // Adds new element, initialized with default value; returns its index
@@ -314,7 +303,6 @@ public:
         return index;
     }
 
-    // Adds new element by copying a value; returns its index
     TIndex Add(const TElem &elem)
     {
         TIndex index = AcquireFreeSlot();
@@ -323,7 +311,6 @@ public:
         return index;
     }
 
-    // Adds new element by moving a value; returns its index
     TIndex Add(TElem &&elem)
     {
         TIndex index = AcquireFreeSlot();
@@ -390,7 +377,6 @@ public:
         BaseType::Free(index);
     }
 
-    // Resets the container
     void Clear()
     {
         _elems.clear();
@@ -424,7 +410,6 @@ private:
         return index;
     }
 
-    // Marks certain index as used
     void AcquireSlot(const TIndex &index)
     {
         assert(index >= 0u && index != NoIndexValue);

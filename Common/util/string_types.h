@@ -28,6 +28,7 @@
 namespace FNV
 {
 
+// FNV-1: PRIME_NUMBER is the offset basis and SECONDARY_NUMBER the prime
 const uint32_t PRIME_NUMBER = 2166136261U;
 const uint32_t SECONDARY_NUMBER = 16777619U;
 
@@ -47,6 +48,7 @@ inline size_t Hash_LowerCase(const char *data, const size_t len)
     return hash;
 }
 
+// Reads data up to its terminator: len is not used
 inline size_t Hash_Utf8LowerCase(const char *data, const size_t len)
 {
     uint32_t hash = PRIME_NUMBER;
@@ -65,10 +67,9 @@ inline size_t Hash_Utf8LowerCase(const char *data, const size_t len)
 } // namespace FNV
 
 
-// A std::hash specialization for AGS String
 namespace std
 {
-// std::hash for String object
+// A std::hash specialization for AGS String
 template <>
 struct hash<AGS::Common::String>
 {
@@ -82,8 +83,8 @@ namespace AGS
 namespace Common
 {
 
-// Returns std::locale object, either one identified using the given name, or a
-// standard C locale, in case something went wrong.
+// Returns std::locale object, either one identified using the given name, or the
+// global locale (std::locale()), in case something went wrong.
 inline std::locale GetLocaleSafe(const char *locale_name)
 {
     try
@@ -103,19 +104,16 @@ inline std::locale GetLocaleSafe(const char *locale_name)
 // Various comparison functors
 //
 
-// Test case-sensitive String equality
 struct StrEq
 {
     bool operator()(const String &s1, const String &s2) const { return s1 == s2; }
 };
 
-// Test case-insensitive String equality
 struct StrEqNoCase
 {
     bool operator()(const String &s1, const String &s2) const { return s1.CompareNoCase(s2) == 0; }
 };
 
-// Test case-insensitive String equality for UTF-8 strings
 struct StrEqUtf8NoCase
 {
     bool operator()(const String &s1, const String &s2) const { return s1.CompareUtf8NoCase(s2) == 0; }
@@ -132,13 +130,11 @@ private:
     String _lookFor;
 };
 
-// Case-insensitive String less predicate
 struct StrLessNoCase
 {
     bool operator()(const String &s1, const String &s2) const { return s1.CompareNoCase(s2) < 0; }
 };
 
-// Case-insensitive String less for UTF-8 strings
 struct StrLessUtf8NoCase
 {
     bool operator()(const String &s1, const String &s2) const { return s1.CompareUtf8NoCase(s2) < 0; }
@@ -166,7 +162,7 @@ private:
 };
 
 // Unicode String less predicate, comparing strings lexographically, and
-// case-insensitively.
+// case-insensitively (both are lower-cased as UTF-8 first).
 // With this predicate, characters are compared by their meaning; for example,
 // 'À' follows 'A' and 'Č' follows 'C', as opposed to common char code-based
 // comparison, where 'À' is positioned after 'Z'.
@@ -191,7 +187,7 @@ private:
     std::locale _loc;
 };
 
-// Intreface for the multi-purpose string comparison predicates
+// Three-way comparison, like strcmp; the multi-purpose predicates below take one
 struct IStrCmp
 {
     virtual ~IStrCmp() {}
@@ -274,25 +270,21 @@ private:
     std::locale _loc;
 };
 
-// Compute case-insensitive hash for a String object
 struct HashStrNoCase
 {
     size_t operator()(const String &key) const { return FNV::Hash_LowerCase(key.GetCStr(), key.GetLength()); }
 };
 
-// Compute case-insensitive hash for a String object containing UTF-8 string
 struct HashStrUtf8NoCase
 {
     size_t operator()(const String &key) const { return FNV::Hash_Utf8LowerCase(key.GetCStr(), key.GetLength()); }
 };
 
-// Alias for vector of Strings
 typedef std::vector<String> StringV;
-// Alias for case-sensitive hash-map of Strings
+// Case-sensitive
 typedef std::unordered_map<String, String> StringMap;
-// Alias for case-insensitive hash-map of Strings
+// Case-insensitive (ASCII)
 typedef std::unordered_map<String, String, HashStrNoCase, StrEqNoCase> StringIMap;
-// Alias for std::array of C-strings
 template <size_t SIZE>
 using CstrArr = std::array<const char *, SIZE>;
 

@@ -143,7 +143,7 @@ HError ReadScriptEventsTablesForObjects(TObj (&objs)[ObjListSize], size_t obj_co
 void ScanMacroTokens(const String &text, std::function<bool(const String &macro)> &fn_parse,
                      bool allow_unclosed_macros = false);
 // Searches the input string for the macro placeholder surrounded by '@',
-// for each found placeholder calls the provided callback function.
+// and returns the string with each placeholder the callback function resolved replaced by its result.
 // Optionally allow the last macro to be unclosed (backwards compatibility).
 String ResolveMacroTokens(const String &text, std::function<bool(const String &macro, String &result)> &fn_parse,
                           bool allow_unclosed_macros = false);
@@ -157,17 +157,13 @@ extern const char *EncryptPassword;
 //
 // Decrypts text found in the given buffer, writes back to the same buffer
 void DecryptText(char *buf, size_t buf_sz, bool inverse = false);
-// Reads an encrypted string from the stream and returns as a string
 String ReadStringDecrypt(Stream *in, bool inverse = false);
 // Reads an encrypted string from the stream and returns as a string;
 // uses provided vector as a temporary decryption buffer (avoid extra allocs)
 String ReadStringDecrypt(Stream *in, std::vector<char> &dec_buf, bool inverse = false);
-// Skip an encrypted string in stream
 void SkipStringDecrypt(Stream *in);
 
-// Encrypts string in-place
 void EncryptText(char *buf, size_t buf_sz, bool inverse = false);
-// Encrypts string and writes into the output stream
 void WriteStringEncrypt(Stream *out, const char *s, bool inverse = false);
 
 } // namespace Common

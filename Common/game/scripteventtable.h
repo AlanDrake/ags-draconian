@@ -12,9 +12,9 @@
 //
 //=============================================================================
 //
-// ScriptEventTable is table of script functions (handlers) assigned for the
+// ScriptEventTable is a table of script functions (handlers) assigned for the
 // individual object's events. It is based on a ScriptEventSchema, which
-// defines the number of available events and maps event names to indexed
+// defines the number of available events and maps event names to indexes
 // in that flat list of handlers.
 // The indexed list is meant for the faster events access. The indexes are
 // predefined and exclusive for each object type.
@@ -50,7 +50,7 @@ enum EventsTableVersion
     kEventsTable_Current = kEventsTable_v400
 };
 
-// ScriptEventDefinition describes a event, which has a name and
+// ScriptEventDefinition describes an event, which has a name and
 // a numeric index, specific for each object type. The index is
 // used at runtime for simpler event handler access
 struct ScriptEventDefinition
@@ -64,10 +64,10 @@ struct ScriptEventDefinition
     ScriptEventDefinition(const String &name, uint32_t index) : Name(name), Index(index) {}
 };
 
-// ScriptEventSchema defines a index-based list of events for a particular object type.
+// ScriptEventSchema defines an index-based list of events for a particular object type.
 struct ScriptEventSchema
 {
-    // A index-based list of event definitions, for simpler access at runtime
+    // An index-based list of event definitions, for simpler access at runtime
     std::vector<ScriptEventDefinition> EventList;
     // A lookup map for getting event definition's index
     std::unordered_map<String, uint32_t> EventMap;
@@ -179,7 +179,7 @@ protected:
     ScriptEventHandler _noHandler;
 };
 
-// A indexed list of function links for all the supported events.
+// An indexed list of function links for all the supported events.
 struct ScriptEventHandlers : public ScriptEventsBase
 {
     ScriptEventHandlers() = default;
@@ -203,7 +203,7 @@ struct ScriptEventHandlers : public ScriptEventsBase
     void Remap(const std::vector<uint32_t> &remap);
 
     // Read pre-3.6.2 version of the ScriptEventHandlers
-    // (this is still may be used by contemporary room structs, because they didn't need some data)
+    // (this may still be used by contemporary room structs, because they did not need some data)
     HError Read_v361(Stream *in);
     // Read 3.6.2+ version of the ScriptEventHandlers
     HError Read(Stream *in);
@@ -265,13 +265,13 @@ struct ScriptEventTable : public ScriptEventsBase
 
     // Clears all assigned handler functions
     void ClearHandlers();
-    // Assigns a index-based Handlers list, copying from the provided list and keeping indexes;
+    // Assigns an index-based Handlers list, copying from the provided list and keeping indexes;
     // if any index exceeds the schema, these handlers are ignored.
     void SetHandlers(const std::vector<ScriptEventHandler> &handlers);
-    // Generates a index-based Handlers list based on provided events map,
+    // Generates an index-based Handlers list based on provided events map,
     // using internal schema to remap handlers to our inner indexes.
     void SetHandlers(const StringMap &evt_handlers);
-    // Assigns a event handlers table, copying both ScriptModule reference, and the list of
+    // Assigns an event handlers table, copying both ScriptModule reference, and the list of
     // script functions, while keeping event indexes.
     void SetHandlers(const ScriptEventHandlers &handlers)
     {
@@ -279,7 +279,6 @@ struct ScriptEventTable : public ScriptEventsBase
         SetHandlers(handlers.GetHandlers());
     }
 
-    // Read the list of event handlers
     HError Read(Stream *in);
     void Write(Stream *out) const;
 

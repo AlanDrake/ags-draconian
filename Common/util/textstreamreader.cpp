@@ -43,14 +43,13 @@ String TextStreamReader::ReadString(size_t length)
 
 String TextStreamReader::ReadLine()
 {
-    // TODO
-    // Probably it is possible to group Stream::ReadString with this,
-    // both use similar algorythm, difference is only in terminator chars
+    // TODO: probably it is possible to group Stream::ReadString with this,
+    // both use similar algorithm, difference is only in terminator chars
 
     String str;
     int chars_read_last = 0;
     int line_break_position = -1;
-    // Read a chunk of memory to buffer and seek for null-terminator,
+    // Read a chunk of memory to buffer and seek for the line feed,
     // if not found, repeat until EOS
     const int single_chunk_length = 3000;
     const int max_chars = 5000000;
@@ -85,12 +84,12 @@ String TextStreamReader::ReadLine()
         }
     } while (!EOS() && line_break_position < 0);
 
-    // If null-terminator was found make sure stream is positioned at the next
+    // If the line feed was found make sure stream is positioned at the next
     // byte after line end
     if (line_break_position >= 0)
     {
-        // CHECKME: what if stream does not support seek? need an algorythm fork for that
-        // the seek offset should be negative
+        // TODO: a stream that does not support seek needs an algorithm fork for that;
+        // the seek offset is negative (back over the bytes read after the line end)
         _stream->Seek(line_break_position - chars_read_last + 1 /* beyond line feed */);
     }
 

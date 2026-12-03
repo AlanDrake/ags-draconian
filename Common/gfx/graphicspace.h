@@ -140,10 +140,9 @@ public:
              pivot, pivot_off, kOriginRule_Classic, kFlip_None);
     }
 
-    // Get position of the top-left corner of this object in the world coordinates;
-    // useful when you need to know a position of already transformed sprites.
+    // The top-left corner of the AABB in world coordinates: the position of an already transformed sprite
     inline Point TopLeft() const { return _AABB.GetLT(); }
-    // Get axis-aligned bounding box, in the world coordinates
+    // In world coordinates
     inline const Rect &AABB() const { return _AABB; }
 
     // Where the software renderer puts the left-top of the graphic turned about its centre into an image of
@@ -156,21 +155,19 @@ public:
                      static_cast<int>(std::floor(_graphicCentre.Y - image_size.Height / 2.f + 0.5f)));
     }
 
-    // Converts world coordinate into local object space
     inline Point WorldToLocal(int x, int y) const
     {
         glm::vec4 v = W2LTransform * glmex::vec4(static_cast<float>(x), static_cast<float>(y));
         return Point(static_cast<int>(v.x), static_cast<int>(v.y)); // TODO: better rounding
     }
 
-    // Converts local object coordinates into world space
     inline Point LocalToWorld(int x, int y) const
     {
         glm::vec4 v = L2WTransform * glmex::vec4(static_cast<float>(x), static_cast<float>(y));
         return Point(static_cast<int>(v.x), static_cast<int>(v.y)); // TODO: better rounding
     }
 
-    // Fills a std::vector with 4 corner positions of AABB, in the clockwise order
+    // The 4 corners of the AABB, clockwise
     inline void GetAABBPoints(std::vector<Point> &points) const
     {
         points.resize(4);
@@ -180,9 +177,8 @@ public:
         points[3] = _AABB.GetLB();
     }
 
-    // Fills a std::vector with 4 corner positions of the transformed object,
-    // in world coordinates, in the clockwise order.
-    // NOTE: GraphicSpace does not store object size, only transform, so we have to pass size as a argument
+    // The 4 corners of the transformed object in world coordinates, clockwise;
+    // GraphicSpace stores the transform, not the object's size, so the size is passed
     inline void GetTransformedCorners(std::vector<Point> &points, const Size &obj_size) const
     {
         points.resize(4);
@@ -198,8 +194,8 @@ private:
               const Point pivot_off, const SpriteOriginRule rule, const GraphicFlip flip)
     {
         // The sprite as the renderers draw it. Its left-top: the origin texel on the position, by the rule
-        // (BaseDDB::GetQuad); it was the position less (dst_w - 1) * origin, unrounded, half a pixel right of
-        // the drawn sprite for an even size, so a hit test took its last column for the one before.
+        // (BaseDDB::GetQuad); the position less (dst_w - 1) * origin, unrounded, would sit half a pixel right of
+        // the drawn sprite for an even size, and a hit test would take its last column for the one before.
         const int dst_w = std::abs(dst_size.Width);
         const int dst_h = std::abs(dst_size.Height);
         const bool flip_x = (flip & kFlip_Horizontal) != 0;
@@ -209,8 +205,8 @@ private:
         const float sx_inv = std::fabs(sx) < std::numeric_limits<float>::epsilon() ? 0.f : 1.f / sx;
         const float sy_inv = std::fabs(sy) < std::numeric_limits<float>::epsilon() ? 0.f : 1.f / sy;
         // Its pivot, as IDriverDependantBitmap::SetPivot takes it: relative to the graphic (g_aabb, the offsets
-        // included), the offset in pixels of the scaled size, mirrored on a flipped axis. It was relative to
-        // the sprite without its offsets, the offset scaled, never mirrored: a hit test turned elsewhere.
+        // included), the offset in pixels of the scaled size, mirrored on a flipped axis. Relative to the
+        // sprite without its offsets, with the offset scaled or unmirrored, a hit test would turn elsewhere.
         float rel_x = pivot.X + (dst_w != 0 ? static_cast<float>(pivot_off.X) / dst_w : 0.f);
         float rel_y = pivot.Y + (dst_h != 0 ? static_cast<float>(pivot_off.Y) / dst_h : 0.f);
         if (flip_x)
@@ -226,8 +222,7 @@ private:
         // Local->world transform + AABB
         L2WTransform = glmex::make_transform2d(world_x, world_y, sx, sy,
                                                static_cast<float>(Math::DegreesToRadians(rot)), -pivot_x, -pivot_y);
-        // Make the graphical AABB (note: have to translate to the local coord center first)
-        //const Rect local_g_aabb = Rect::MoveBy(g_aabb, -local_srcx, -local_srcy);
+        // The graphical AABB
         _AABB = glmex::full_transform(g_aabb, L2WTransform);
         // the centre of the graphic, in continuous coordinates: TurnedImagePos
         const glm::vec4 centre =
