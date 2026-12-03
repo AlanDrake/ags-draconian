@@ -35,11 +35,11 @@ FSLocation UserDataDirectory;
 
 static FSLocation BuildXDGPath()
 {
-    // Check to see if XDG_DATA_HOME is set in the enviroment
+    // Check to see if XDG_DATA_HOME is set in the environment
     const char *home_dir = getenv("XDG_DATA_HOME");
     if (home_dir)
         return FSLocation(home_dir);
-    // No evironment variable, so we fall back to home dir in /etc/passwd
+    // No environment variable, so we fall back to home dir in /etc/passwd
     struct passwd *p = getpwuid(getuid());
     if (p)
         return FSLocation(p->pw_dir).Concat(".local/share");

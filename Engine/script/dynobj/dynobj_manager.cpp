@@ -23,8 +23,6 @@
 
 using namespace AGS::Common;
 
-// register a memory handle for the object and allow script
-// pointers to point to it
 int32_t ccRegisterManagedObject(void *object, IScriptObject *callback, ScriptValueType obj_type)
 {
     return pool.AddObject(object, callback, obj_type, false);
@@ -44,7 +42,6 @@ int32_t ccRegisterPersistentObject(void *object, IScriptObject *callback, Script
     return handle;
 }
 
-// register a de-serialized object
 int32_t ccRegisterUnserializedObject(int handle, void *object, IScriptObject *callback, ScriptValueType obj_type)
 {
     return pool.AddUnserializedObject(object, callback, handle, obj_type, false);
@@ -57,7 +54,6 @@ int32_t ccRegisterUnserializedPersistentObject(int handle, void *object, IScript
     // don't add ref, as it should come with the save data
 }
 
-// register the object, unless it's already registered; returns its handle
 int32_t ccRegisterPersistentObjectIfMissing(void *object, IScriptObject *callback)
 {
     int32_t handle = pool.AddressToHandle(object);
@@ -66,31 +62,26 @@ int32_t ccRegisterPersistentObjectIfMissing(void *object, IScriptObject *callbac
     return ccRegisterPersistentObject(object, callback);
 }
 
-// remove all registered objects
 void ccUnregisterAllObjects()
 {
     pool.Reset();
 }
 
-// serialize all objects to disk
 void ccSerializeAllObjects(Stream *out)
 {
     pool.WriteToDisk(out);
 }
 
-// un-serialise all objects (will remove all currently registered ones)
 int ccUnserializeAllObjects(Stream *in, ICCObjectCollectionReader *callback)
 {
     return pool.ReadFromDisk(in, callback);
 }
 
-// dispose the object if RefCount==0
 void ccAttemptDisposeObject(int32_t handle)
 {
     pool.CheckDispose(handle);
 }
 
-// translate between object handles and memory addresses
 int32_t ccGetObjectHandleFromAddress(void *address)
 {
     // set to null

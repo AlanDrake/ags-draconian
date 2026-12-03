@@ -488,7 +488,7 @@ int ManagedObjectPool::ReadFromDisk(Stream *in, ICCObjectCollectionReader *reade
             return -1;
         }
         const int ref_count = BBOp::Int32FromLE(ref_count_le);
-        // Delegate work to ICCObjectReader; it gives its reason to cc_error
+        // The reader makes the object; it gives its reason to cc_error
         if (!reader->Unserialize(handle, type_name_buffer, serialize_buffer.data(), saved_size))
             return -1;
         if (objects.IndexExists(handle))

@@ -159,7 +159,6 @@ void ForEachStaticObjectPair(Game &a, Game &b, Bind bind)
     pairs(a.ScWalkBehinds, b.ScWalkBehinds);
 }
 
-// Makes a pool that holds the objects of the game 'from' hold them at their places in the game 'to': each static
 // Whether a pool registers an object anywhere inside the lists of a game's static script objects (an element's
 // address, or one inside an element)
 [[maybe_unused]] bool PoolHasObjectIn(const ManagedObjectPool &objects, Game &game)

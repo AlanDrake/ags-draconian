@@ -19,13 +19,10 @@
 struct CCInventory final : AGSCCDynamicObject
 {
 public:
-    // return the type name of the object
     const char *GetType() override;
     void Unserialize(int index, AGS::Common::Stream *in, size_t data_sz) override;
 
 private:
-    // Calculate and return required space for serialization, in bytes
     size_t CalcSerializeSize(const void *address) override;
-    // Write object data into the provided stream
     void Serialize(const void *address, AGS::Common::Stream *out) override;
 };

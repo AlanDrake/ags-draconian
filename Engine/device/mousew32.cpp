@@ -12,12 +12,7 @@
 //
 //=============================================================================
 //
-// MOUSELIBW32.CPP
-//
-// Library of mouse functions for graphics and text mode
-//
-// (c) 1994 Chris Jones
-// Win32 (allegro) update (c) 1999 Chris Jones
+// The mouse: its position in game coordinates, its limits, speed and lock to the window, over SDL.
 //
 //=============================================================================
 #include "device/mousew32.h"
@@ -41,21 +36,17 @@ static Rect mouse_bounds;
 
 namespace Mouse
 {
-// Tells whether mouse was locked to the game window
 bool LockedToWindow = false;
 
 // Screen rectangle, in which the mouse movement is controlled by engine
 Rect ControlRect;
-// Mouse control enabled flag
 bool ControlEnabled = false;
 // Mouse speed value provided by user
 float SpeedVal = 1.f;
-// Mouse speed unit
 float SpeedUnit = 1.f;
 // Actual speed factor (cached)
 float Speed = 1.f;
 
-// Converts real window coordinates to native game coords
 void WindowToGame(int &x, int &y);
 // Sets mouse position in system coordinates, syncs with the real mouse cursor
 // NOTE: real cursor will be updated only if the game window has focus
@@ -80,13 +71,11 @@ Point Mouse::SysToGamePos(int sys_mx, int sys_my)
 void Mouse::Poll()
 {
     EngineServices &services = EngineServices::Current();
-    // TODO: [sonneveld] find out where Poll is needed, are events polled before that?
+    // TODO: find out where Poll is needed, are events polled before that?
     sys_evt_process_pending();
 
-    // CHECKME: disabled, to let Poll work with emulated mouse movement,
-    // which might also run in background while the window does not has a focus.
-    //if (EngineServices::Current().SwitchedAway)
-    //return;
+    // Poll does not return when the game is switched away: emulated mouse movement
+    // may also run while the window has no focus.
 
     // Save absolute cursor coordinates provided by system
     // NOTE: relative motion and the speed factor should already be applied by SDL2 or our custom devices.

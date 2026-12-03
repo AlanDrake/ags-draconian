@@ -63,7 +63,6 @@ String get_property_value(const StringIMap &st_prop, const StringIMap &rt_prop, 
     return def_val;
 }
 
-// Get an integer property
 int get_int_property(const StringIMap &st_prop, const StringIMap &rt_prop, const char *property)
 {
     PropertyDesc desc;
@@ -72,7 +71,6 @@ int get_int_property(const StringIMap &st_prop, const StringIMap &rt_prop, const
     return StrUtil::StringToInt(get_property_value(st_prop, rt_prop, property, desc.DefaultValue));
 }
 
-// Get a string property
 void get_text_property(const StringIMap &st_prop, const StringIMap &rt_prop, const char *property, char *buffer)
 {
     PropertyDesc desc;

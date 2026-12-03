@@ -87,13 +87,11 @@ public:
     // Takes again from the definition what a room state does not keep between visits: every field of the definition
     void RebindDefinition(const AGS::Common::RoomRegionDef &def);
 
-    // Gets if the region has a light level set
     bool HasLightLevel() const { return Tint == 0; }
-    // Gets if the region has a tint set
     bool HasTint() const { return Tint != 0; }
-    // Gets the region's light level in -255 to 255 range value; returns 0 (default level) if the region's tint is set
+    // -255 to 255; 0 (the default level) if the region has a tint instead
     int GetLightLevel() const { return HasLightLevel() ? Light : 0; }
-    // Gets the region's tint luminance in 0 to 255 range value; returns 0 if the region's light level is set
+    // 0 to 255; 0 if the region has a light level instead
     int GetTintLuminance() const { return HasTint() ? Light : 0; }
 };
 
@@ -175,12 +173,11 @@ struct RoomState
     static AGS::Common::FieldTable<RoomState> Fields();
 };
 
-// Retrieves a given room's runtime state. *Allocates* one if it does not exist
+// The room's state; *allocates* one if it does not exist. nullptr for a room number out of range
 RoomState *GetRoomState(int room);
-// Retrieves a existing room's runtime state; returns null if one was not allocated
+// The room's state; nullptr if none was allocated or the room number is out of range
 RoomState *GetRoomStateIfExists(int room);
 // Deletes particular room's runtime state. This will make the game forget about
 // what happened in that room, and make it start anew whenever player enters it again.
 void ResetRoomState(int room);
-// Deletes all room runtime states.
 void ResetRoomStates();

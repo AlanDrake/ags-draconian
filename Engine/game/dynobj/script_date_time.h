@@ -28,16 +28,12 @@ public:
     typedef std::chrono::system_clock SystemClock;
     typedef std::chrono::time_point<SystemClock> ClockTimePoint;
 
-    // Constructs DateTime initialized with zero time
     ScriptDateTime() = default;
-    // Constructs DateTime initialized using chrono::time_point
     ScriptDateTime(const ClockTimePoint &time);
 
-    // Constructs DateTime initialized using C time_t
     static ScriptDateTime *FromStdTime(const time_t &time);
-    // Constructs DateTime initialized with raw time (unix time)
+    // Unix time, in seconds
     static ScriptDateTime *FromRawTime(int raw_time);
-    // Constructs DateTime initialized with all the date/time components
     static ScriptDateTime *FromFullDate(int year, int month, int day, int hour, int minute, int second);
 
     int Dispose(void *address, bool force) override;
@@ -61,8 +57,6 @@ private:
 
     void SetTime(const ClockTimePoint &time);
 
-    // Calculate and return required space for serialization, in bytes
     size_t CalcSerializeSize(const void *address) override;
-    // Write object data into the provided stream
     void Serialize(const void *address, AGS::Common::Stream *out) override;
 };

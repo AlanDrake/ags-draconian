@@ -55,14 +55,11 @@ public:
     // Return the object's type id;
     // Should return UINT32_MAX if type id is unknown.
     uint32_t GetTypeID(const void *address) override { return UINT32_MAX; };
-    // Dispose the object
     int Dispose(void *address, bool force) override;
     // Serialize the object into BUFFER (which is BUFSIZE bytes)
     // return number of bytes used
     int Serialize(void *address, uint8_t *buffer, int bufsize) override;
-    // Remap typeid fields using the provided map
     void RemapTypeids(void *address, const std::unordered_map<uint32_t, uint32_t> &typeid_map) override;
-    // Traverse all managed references in this object, and run callback for each of them
     void TraverseRefs(void *address, PfnTraverseRefOp traverse_op) override;
 
     //
@@ -95,14 +92,12 @@ public:
 
     // TODO: find a way to pass savegame format version?
     int Serialize(void *address, uint8_t *buffer, int bufsize) override;
-    // Try unserializing the object from the given input stream
     virtual void Unserialize(int index, AGS::Common::Stream *in, size_t data_sz) = 0;
 
 protected:
     // Savegame serialization
     // Calculate and return required space for serialization, in bytes
     virtual size_t CalcSerializeSize(const void *address) = 0;
-    // Write object data into the provided stream
     virtual void Serialize(const void *address, AGS::Common::Stream *out) = 0;
 };
 

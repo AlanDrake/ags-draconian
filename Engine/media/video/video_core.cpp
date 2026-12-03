@@ -28,10 +28,10 @@ using namespace AGS::Engine;
 
 #ifndef AGS_NO_VIDEO_PLAYER
 
-// Global audio core state and resources
+// Global video core state and resources
 static struct
 {
-    // Audio thread: polls sound decoders, feeds OpenAL sources
+    // Video thread: polls the video players
     std::thread video_core_thread;
     bool video_core_thread_running = false;
 
@@ -181,7 +181,7 @@ static void video_core_entry()
 
 #else // AGS_NO_VIDEO_PLAYER
 
-void video_core_init(/*config*/)
+void video_core_init()
 {
     Debug::Printf(kDbgMsg_Warn, "VideoCore: video playback is not supported in this engine build.");
 }

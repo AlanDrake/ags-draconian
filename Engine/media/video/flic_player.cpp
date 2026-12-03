@@ -82,7 +82,7 @@ bool FlicPlayer::NextVideoFrame(Bitmap *dst, float &timestamp)
 {
     timestamp = -1.f; // reset in case of error
 
-    // actual FLI playback state, base on original Allegro 4's do_play_fli
+    // actual FLI playback state, based on original Allegro 4's do_play_fli
 
     /* get next frame */
     if (next_fli_frame(IsLooping() ? 1 : 0) != FLI_OK)
@@ -112,7 +112,6 @@ float FlicPlayer::PeekVideoFrame()
     return -1.f;
 }
 
-// Drop next video frame from stream.
 void FlicPlayer::DropVideoFrame()
 {
     skip_fli_frame(IsLooping() ? 1 : 0);

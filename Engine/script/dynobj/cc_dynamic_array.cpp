@@ -28,7 +28,6 @@ using namespace AGS::Engine;
 
 const char *CCDynamicArray::TypeName = "CCDynamicArr2";
 
-// return the type name of the object
 const char *CCDynamicArray::GetType()
 {
     return TypeName;

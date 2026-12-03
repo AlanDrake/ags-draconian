@@ -45,8 +45,8 @@ intptr_t pl_run_plugin_hooks(int event, intptr_t data);
 void pl_run_plugin_init_gfx_hooks(const char *driver_name, void *data);
 int pl_run_plugin_debug_hooks(const char *scriptfile, int linenum);
 // Finds a plugin that wants this event, starting with pl_index;
-// returns TRUE on success and fills its index and name;
-// returns FALSE if no more suitable plugins found.
+// returns true on success and fills its index and name;
+// returns false if no more suitable plugins found.
 bool pl_query_next_plugin_for_event(int event, uint32_t &pl_index, AGS::Common::String &pl_name);
 // Runs event for a plugin identified by an index it was registered under.
 intptr_t pl_run_plugin_hook_by_index(uint32_t pl_index, int event, intptr_t data);

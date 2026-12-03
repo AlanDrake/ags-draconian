@@ -18,7 +18,6 @@
 
 using namespace AGS::Common;
 
-// return the type name of the object
 const char *ScriptTouchPointer::GetType()
 {
     return "TouchPointer";

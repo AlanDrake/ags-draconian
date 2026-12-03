@@ -17,13 +17,12 @@
 // to whole game similar to how other objects use sprites.
 // May logically exist either on UI or room layer.
 //
-// TODO: historically overlay objects contained an actual bitmap in them.
-// This was remade into having a dynamic sprite allocated exclusively for
-// overlay. But sprites do not have any kind of a ref count of their own
-// (unless exported into script as DynamicSprite), so we have to keep an
-// overlay's flag, which tells that the sprite it references must be deleted
-// on overlay's disposal. This should be improved at some point, by devising
-// a better kind of a sprite's ownership mechanic.
+// TODO: an overlay's own image is a dynamic sprite allocated exclusively for
+// it. Sprites do not have any kind of a ref count of their own (unless
+// exported into script as DynamicSprite), so the overlay keeps a flag
+// (kOver_SpriteShared), which tells whether the sprite it references must be
+// deleted on overlay's disposal. This should be improved at some point, by
+// devising a better kind of a sprite's ownership mechanic.
 //
 //=============================================================================
 #pragma once
@@ -39,7 +38,6 @@
 #include "gfx/graphicspace.h"
 #include "util/string.h"
 
-// Forward declaration
 namespace AGS
 {
 namespace Common
@@ -60,10 +58,9 @@ class IDriverDependantBitmap;
 struct EngineServices;
 
 // Overlay behavior flags
-// NOTE: currently serialized as uint16
 enum OverlayFlags
 {
-    // kOver_PositionAtRoomXY is now redundant, but is kept for safety and backwards compat;
+    // kOver_PositionAtRoomXY is redundant, but is kept for safety and backwards compat;
     // must be set strictly along with kOver_RoomLayer
     kOver_PositionAtRoomXY = 0x0002, // room-relative position
     kOver_RoomLayer = 0x0004,        // work in room layer (as opposed to UI)
@@ -79,11 +76,9 @@ enum OverlayFlags
 // holds it, with what the drawing of the overlay keeps.
 struct ScreenOverlayState
 {
-    // Overlay's ID
     int ID = -1;
     int Flags = kOver_Visible | kOver_AutoSize; // OverlayFlags
-    // Note that x,y are overlay's properties, that define its position in script;
-    // but real drawn position is x + offx, y + offy;
+    // X and Y are the position that the script sees; the drawn position is X + SpriteOffset.X, Y + SpriteOffset.Y
     int X = 0;
     int Y = 0;
     int Sprite = 0;
@@ -150,7 +145,7 @@ public:
     int GetID() const { return ID; }
     int GetX() const { return X; }
     int GetY() const { return Y; }
-    // Get position of a overlay's sprite (may be displayed with an offset relative to overlay's pos)
+    // The position of the overlay's sprite: X, Y with the sprite offset
     // FIXME: rethink this method's purpose, as this does not account for full transform (scaling, rotate)
     Point GetDrawPos() const { return Point(X + SpriteOffset.X, Y + SpriteOffset.Y); }
     const Pointf &GetSpriteAnchor() const { return SpriteAnchor; }
@@ -182,16 +177,13 @@ public:
     int GetTintB() const { return TintBlue; }
     int GetTintLight() const { return TintLight; }
     int GetZOrder() const { return ZOrder; }
-    // Gets actual overlay's image
     AGS::Common::Bitmap *GetImage(EngineServices &services) const;
-    // Get this overlay's sprite id
     int GetSpriteNum() const { return Sprite; }
-    // Get this overlay's graphic's dimensions (unscaled)
+    // The sprite's size, unscaled
     Size GetGraphicSize() const;
     const AGS::Common::String &GetText() const { return Text; }
-    // Gets shader id
     int GetShaderID() const { return ShaderID; }
-    // Gets script shader's managed handle
+    // The script shader's managed handle
     int GetShaderHandle() const { return ShaderHandle; }
     int GetTimeout() const { return Timeout; }
     int GetCharacterRef() const { return SpeechCharacterID; }
@@ -205,7 +197,6 @@ public:
     void SetAutoPosition(int for_character, int x = 0, int y = 0);
     // Assigns a fixed position in the current space (screen or room coordinates)
     void SetFixedPosition(int x, int y);
-    // Sets whether the overlay should resize itself whenever the graphic changes
     void SetAutoSize(bool auto_size);
     void SetSpriteAnchor(const Pointf &anchor);
     void SetSpriteOffset(const Point &offset);
@@ -214,43 +205,35 @@ public:
     void SetRotation(float rotation);
     void SetPivot(const Pointf &pivot);
     void SetPivotOffset(const Point &pivot_offset);
-    // Assigns a shader to overlay
     void SetZOrder(int z_order);
     // Assigns an exclusive image to this overlay; the image will be stored as a dynamic sprite
     // in a sprite cache, but owned by this overlay and therefore disposed at its disposal
     void SetImage(std::unique_ptr<AGS::Common::Bitmap> pic);
     void SetImage(std::unique_ptr<AGS::Common::Bitmap> pic, int offset_x, int offset_y);
-    // Assigns a shared sprite to this overlay
+    // Assigns a shared sprite, which the overlay does not own
     void SetSpriteNum(int sprite_id);
     void SetSpriteNum(int sprite_id, int offset_x, int offset_y);
-    // Sets this overlay's description
     void SetText(const AGS::Common::String &text);
-    // Assigns flip setting
     void SetFlip(AGS::Common::GraphicFlip flip);
-    // Assigns overlay opacity (0 - 255)
+    // 0 - 255
     void SetOpacity(int alpha);
-    // Assigns blend mode
     void SetBlendMode(AGS::Common::BlendMode blend_mode);
-    // Assigns tint settings
     void SetTint(int red, int green, int blue, int opacity, int luminance);
-    // Assigns light level
     void SetLightLevel(int light_level);
     // Removes tint and light level
     void RemoveTint();
-    // Assigns a shader to overlay
     void SetShader(int shader_id, int shader_handle);
-    // Removes a shader reference
     void RemoveShader();
     // Assigns a role of character's speech
     void SetAsSpeech(int char_id, int timeout);
-    // Creates a script object associated with this overlay.
+    // Creates a script object and registers it, attached to this overlay
     ScriptOverlay *CreateScriptObject();
     // Registers the provided script object, and attaches to this overlay
     // TODO: revise this, not a particularly secure design.
     void AssignScriptObject(ScriptOverlay *script_overlay);
     // Resets script object handle (script object will remain in script memory)
     void DetachScriptObject();
-    // Sets a callback to run whenever overlay's Dispose method is called
+    // The callback runs from OnRemove
     void SetRemoveCallback(PfnOverlayRemoved remove_cb);
 
     // Disposes overlay's resources. Disposes script object (if one was created).
@@ -263,14 +246,11 @@ public:
     // Decrements timeout by one tick
     int UpdateTimeout();
 
-    // Returns Overlay's graphic space params
     inline const AGS::Common::GraphicSpace &GetGraphicSpace() const { return _gs; }
 
-    // Tells if Overlay has graphically changed recently
+    // Whether the overlay changed graphically since ClearChanged
     bool HasChanged() const { return _hasChanged; }
-    // Manually marks overlay as graphically changed
     void MarkChanged() { _hasChanged = true; }
-    // Clears changed flag
     void ClearChanged() { _hasChanged = false; }
     // Marks that the overlay's image has changed and the texture has to be updated
     void MarkImageChanged();

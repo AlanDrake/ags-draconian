@@ -24,15 +24,12 @@
 // DDB when calling BeginSpriteBatch(). Driver itself could be calling
 // update_invalid_region(). That will keep gfx driver's changes to minimum.
 //
-// NOTE: this code, including structs and functions, has underwent several
-// iterations of changes. Originally it was meant to perform full transform
-// of dirty rects right away, but later I realized it won't work that way
-// because a) Allegro does not support scaling bitmaps over destination with
-// different color depth (which may be a case when running 16-bit game),
-// and b) Allegro does not support scaling and rotating of sprites with
-// blending and lighting at the same time which means that room objects have
-// to be drawn upon non-scaled background first. Possibly some of the code
-// below may be therefore simplified.
+// NOTE: the dirty rects are not transformed to the screen right away, because
+// a) Allegro does not support scaling bitmaps over a destination of another
+// color depth, and b) Allegro does not support scaling and rotating of sprites
+// with blending and lighting at the same time, which means that room objects
+// have to be drawn upon a non-scaled background first. Possibly some of the
+// code below may be therefore simplified.
 //
 //=============================================================================
 
@@ -73,7 +70,6 @@ struct IRRow
 
 struct DirtyRects
 {
-    // Size of the surface managed by this dirty rects object
     Size SurfaceSize;
     // Where the surface is rendered on screen
     Rect Viewport;
@@ -89,12 +85,9 @@ struct DirtyRects
 
     DirtyRects();
     bool IsInit() const;
-    // Initialize dirty rects for the given surface size
     void Init(const Size &surf_size, const Rect &viewport);
     void SetSurfaceOffsets(int x, int y);
-    // Delete dirty rects
     void Destroy();
-    // Mark all surface as tidy
     void Reset();
 };
 
@@ -165,7 +158,7 @@ void DirtyRects::Reset()
 // so that we know when to paint black after mouse cursor and gui.
 DirtyRects BlackRects;
 Point GlobalOffs;
-// Dirty rects object for the single room camera
+// The dirty rects of each room viewport and its camera, by viewport index
 std::vector<DirtyRects> RoomCamRects;
 // Saved room camera offsets to know if we must invalidate whole surface.
 // TODO: if we support rotation then we also need to compare full transform!
@@ -351,7 +344,6 @@ void invalidate_rect_on_surf(int x1, int y1, int x2, int y2, DirtyRects &rects)
         }
     }
     // ** End span code
-    //}
 }
 
 void invalidate_rect_ds(DirtyRects &rects, int x1, int y1, int x2, int y2, bool in_room)
@@ -431,7 +423,7 @@ void update_invalid_region(Bitmap *ds, Bitmap *src, const DirtyRects &rects, boo
     {
         const std::vector<IRRow> &dirty_rows = rects.DirtyRows;
         const int surf_height = rects.SurfaceSize.Height;
-        // TODO: is this IsMemoryBitmap check is still relevant?
+        // TODO: this branch is for a source of another color depth than ds; check whether that case still happens
         // If bitmaps properties match and no transform required other than linear offset
         if (src->GetColorDepth() == ds->GetColorDepth())
         {
@@ -457,8 +449,8 @@ void update_invalid_region(Bitmap *ds, Bitmap *src, const DirtyRects &rects, boo
             // do fast copy without transform
             for (int i = 0, rows_in_one = 1; i < surf_height; i += rows_in_one, rows_in_one = 1)
             {
-                // if there are rows with identical masks, do them all in one go
-                // TODO: what is this for? may this be done at the invalidate_rect merge step?
+                // rows with identical masks are done all in one go
+                // TODO: may this be done at the invalidate_rect merge step?
                 while ((i + rows_in_one < surf_height) &&
                        (memcmp(&dirty_rows[i], &dirty_rows[i + rows_in_one], sizeof(IRRow)) == 0))
                     rows_in_one++;
@@ -491,8 +483,8 @@ void update_invalid_region(Bitmap *ds, color_t fill_color, const DirtyRects &rec
             const PlaneScaling &tf = rects.Room2Screen;
             for (int i = 0, rows_in_one = 1; i < surf_height; i += rows_in_one, rows_in_one = 1)
             {
-                // if there are rows with identical masks, do them all in one go
-                // TODO: what is this for? may this be done at the invalidate_rect merge step?
+                // rows with identical masks are done all in one go
+                // TODO: may this be done at the invalidate_rect merge step?
                 while ((i + rows_in_one < surf_height) &&
                        (memcmp(&dirty_rows[i], &dirty_rows[i + rows_in_one], sizeof(IRRow)) == 0))
                     rows_in_one++;

@@ -154,7 +154,6 @@ public:
     {
         Setup(src_fmt, src_chans, src_rate, dst_fmt, dst_chans, dst_rate);
     }
-    // Tells if conversion is necessary
     bool HasConversion() const { return _cvt.needed > 0; }
     // Setup a new conversion; returns whether setup has succeeded;
     // note that if no conversion necessary it still considered a success.
@@ -187,24 +186,17 @@ public:
     SDLDecoder(SDLDecoder &&other);
     ~SDLDecoder() = default;
 
-    // Tells if the decoder is in a valid state, ready to work
     bool IsValid() const { return _sample != nullptr; }
-    // Gets the audio format
     SDL_AudioFormat GetFormat() const { return _sample ? _sample->desired.format : 0; }
-    // Gets the number of channels
     int GetChannels() const { return _sample ? _sample->desired.channels : 0; }
-    // Gets the audio rate (frequency)
     int GetFreq() const { return _sample ? _sample->desired.rate : 0; }
-    // Tells if the data reading has reached EOS
     bool EOS() const { return _EOS; }
-    // Gets current reading position, in ms
     float GetPositionMs() const { return _posMs; }
-    // Gets total duration, in ms
     float GetDurationMs() const { return _durationMs; }
 
-    // Try initializing the sound sample, returns the result
+    // Opens the sound sample and seeks to the given position; returns whether it succeeded
     bool Open(float pos_ms = 0.f);
-    // Seeks to the given read position; returns the new position
+    // Seeks to the given read position; returns the new position, or the old one when the seek fails
     float Seek(float pos_ms);
     // Returns the next chunk of data; may return empty buffer in EOS or error
     SoundBufferPtr GetData();
@@ -224,17 +216,14 @@ private:
 
 namespace SoundHelper
 {
-// Tells bytes per sample from SDL_Audio format
 inline size_t BytesPerSample(SDL_AudioFormat format)
 {
     return (SDL_AUDIO_BITSIZE(format) + 7) / 8;
 }
-// Calculate number of bytes of sound data per millisecond
 inline size_t BytesPerMs(float ms, SDL_AudioFormat format, int chans, int freq)
 {
     return static_cast<size_t>((static_cast<double>(ms) * SDL_AUDIO_BITSIZE(format) * chans * freq) / (8 * 1000));
 }
-// Calculate number of milliseconds from given number of bytes of sound data
 inline float MillisecondsFromBytes(size_t bytes, SDL_AudioFormat format, int chans, int freq)
 {
     return static_cast<float>(static_cast<double>(bytes) * 8 * 1000) / (SDL_AUDIO_BITSIZE(format) * chans * freq);

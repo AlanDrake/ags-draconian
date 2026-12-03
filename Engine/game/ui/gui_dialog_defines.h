@@ -17,7 +17,6 @@
 //=============================================================================
 #pragma once
 
-// These were GlobalMessages (984 - 995).
 #define MSG_RESTORE      0  // "Restore"
 #define MSG_CANCEL       1  // "Cancel"
 #define MSG_SELECTLOAD   2  // "Select game to restore"
@@ -32,11 +31,6 @@
 #define MSG_QUITDIALOG   11 // "Do you want to quit?"
 #define NUM_GUIDIALOGMSG 12
 
-/*#define COL251 26
-#define COL252 28
-#define COL253 29
-#define COL254 27
-#define COL255 24*/
 #define COL253 15
 #define COL254 7
 #define COL255 8

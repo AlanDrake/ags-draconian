@@ -102,7 +102,6 @@ void run_claimable_event(const String &tsname, bool include_room, int num_params
     *was_claimed = false;
 }
 
-// runs the global script on_event function
 void run_on_event(AGSScriptEventType event_type, int data1, int data2, int data3, int data4)
 {
     RuntimeScriptValue params[]{event_type, data1, data2, data3, data4};
@@ -168,7 +167,6 @@ void process_event(const AGSEvent *evt)
             obj_evt =
                 ObjectEvent(kScTypeRoom, LOCTYPE_HOTSPOT, hotspot_id,
                             RuntimeScriptValue().SetScriptObject(&game.ScHotspots[hotspot_id], &ccDynamicHotspot));
-            //Debug::Printf("Running hotspot interaction for hotspot %d, event %d", evp->data2, evp->data3);
             break;
         }
         case kObjEventType_Region:
@@ -199,7 +197,6 @@ void process_event(const AGSEvent *evt)
                 GUIE::MarkSpecialLabelsForUpdate(kLabelMacro_Overhotspot);
                 run_on_event(kScriptEvent_RoomAfterFadein, game.DisplayedRoom);
             }
-            //Debug::Printf("Running room interaction, event %d", evp->data3);
             break;
         }
         default:
@@ -208,7 +205,7 @@ void process_event(const AGSEvent *evt)
             break;
         }
 
-        // If the room was changed inside a on_event call above,
+        // If the room was changed inside an on_event call above,
         // then skip running further interaction scripts
         if (room_was != services.RoomChangeCount)
         {

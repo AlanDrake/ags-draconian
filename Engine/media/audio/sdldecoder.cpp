@@ -127,7 +127,7 @@ float SDLDecoder::Seek(float pos_ms)
     if (!_sample || pos_ms < 0.f)
         return _posMs;
     if (Sound_Seek(_sample.get(), static_cast<uint32_t>(pos_ms)) == 0)
-        return _posMs; // old pos on failure (CHECKME?)
+        return _posMs; // the old position on failure
     _posMs = pos_ms;
     _posBytes =
         SoundHelper::BytesPerMs(_posMs, _sample->desired.format, _sample->desired.channels, _sample->desired.rate);

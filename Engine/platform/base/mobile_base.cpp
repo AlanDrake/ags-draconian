@@ -126,7 +126,7 @@ void ApplyEngineConfiguration(const MobileSetup &setup, ConfigTree &cfg)
     else
         CfgWriteString(cfg, "graphics", "filter", "Linear");
 
-    // gfx_rotation - scaling style:
+    // rotation - screen orientation:
     //    * 0 - unlocked, let the user rotate as wished.
     //    * 1 - portrait
     //    * 2 - landscape

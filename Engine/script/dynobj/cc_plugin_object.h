@@ -36,7 +36,6 @@ private:
 public:
     CCPluginObject(IScriptObject *plugin_mgr) : _pluginMgr(plugin_mgr) {}
 
-    // Dispose the object
     int Dispose(void *address, bool force) override
     {
         // At the moment this wrapper's lifetime is tied to the plugin object
@@ -47,7 +46,6 @@ public:
         }
         return 0;
     }
-    // Return the type name of the object
     const char *GetType() override { return _pluginMgr->GetType(); }
     // Serialize the object into BUFFER (which is BUFSIZE bytes)
     // return number of bytes used

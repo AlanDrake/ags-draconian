@@ -152,7 +152,7 @@ bool SoundClip::update()
             speed_f = 1.0f;
         }
 
-        // Sets the pan position, ranging from -100 (left) to +100 (right)
+        // Panning is -100 (left) to +100 (right); the player takes -1 to 1
         auto panning_f = (static_cast<float>(panning) / 100.0f);
         if (panning_f < -1.0f)
         {

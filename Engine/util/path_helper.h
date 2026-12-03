@@ -56,7 +56,6 @@ struct FSLocation
     {
     }
     inline bool IsValid() const { return !FullDir.IsEmpty(); }
-    // Concats the given path to the existing full dir
     inline FSLocation Concat(const String &path) const
     {
         return FSLocation(BaseDir, AGS::Common::Path::ConcatPaths(SubDir, path));

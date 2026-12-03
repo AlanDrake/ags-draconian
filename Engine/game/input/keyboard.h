@@ -19,7 +19,6 @@
 
 // Returns nonzero if the key with the given script key code is held down.
 int IsKeyPressed(int keycode);
-// Returns true if any key is held down.
 bool IsAnyKeyPressed();
 // Returns a new script array (int, script key codes) of the keys held down now.
 void *GetPressedKeys();

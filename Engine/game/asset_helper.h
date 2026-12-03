@@ -42,11 +42,10 @@ extern "C"
 
 // Returns the path to the audio asset, considering the given bundling type
 AssetPath get_audio_clip_assetpath(int bundling_type, const String &filename);
-// Returns the path to the voice-over asset
 AssetPath get_voice_over_assetpath(const String &filename);
 
 // Custom AGS PACKFILE user object
-// TODO: it is preferrable to let our Stream define custom readable window instead,
+// TODO: it is preferable to let our Stream define custom readable window instead,
 // keeping this as simple as possible for now (we may require a stream classes overhaul).
 struct AGS_PACKFILE_OBJ
 {

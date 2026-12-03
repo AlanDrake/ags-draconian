@@ -58,7 +58,7 @@ void ParseText(const char *text)
 }
 
 // Said: call with argument for example "get apple"; we then check
-// word by word if it matches (using dictonary ID equivalence to match
+// word by word if it matches (using dictionary ID equivalence to match
 // synonyms). Returns 1 if it does, 0 if not.
 int Parser_Said(const char *check_words)
 {
@@ -96,13 +96,10 @@ public:
     TextParser(const WordsDictionary *dict, bool is_unicode, const String &locale_name);
 
     uint16_t FindWordInDictionary(const String &look_for) const override;
-    // Parses a simple sentence, e.g. a user input, and converts it to the word ID list
     bool ParseSentence(const String &src_text, ParsedSentence &words, size_t max_words,
                        String *bad_parsed_word) override;
-    // Parses input text and converts it into a pattern sequence, that may be matched with a user input
     bool ParsePattern(const String &src_text, ParsedPattern &pattern, size_t max_words,
                       String *bad_parsed_word) override;
-    // Matches the given pattern with the input sentence
     bool MatchPattern(const ParsedSentence &input, const ParsedPattern &pattern) override;
 
 private:
@@ -123,7 +120,6 @@ private:
         Utf8StringView(const char *cstr) : Ptr(cstr), CharIndex(0u) {}
     };
 
-    // Returns the next text character
     int PeekNextChar(Utf8StringView &text_ptr) const;
     // Scans forward, skip any whitespace characters, advances text pointer to the
     // character following the last whitespace, returns that character code
@@ -403,7 +399,7 @@ bool TextParser::MatchPattern(const ParsedSentence &input, const ParsedPattern &
             return false; // failure
     }
 
-    // If we have reached a input's end while not matching all the required pattern, - this means a failure.
+    // If we have reached an input's end while not matching all the required pattern, - this means a failure.
     for (; pattern_i < pattern.size(); ++pattern_i)
     {
         if ((pattern[pattern_i].first != WordsDictionary::RESTOFLINE) &&

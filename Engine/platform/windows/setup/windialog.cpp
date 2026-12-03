@@ -37,9 +37,7 @@ INT_PTR WinDialog::ShowModal(WinDialog *dialog, HWND parent_hwnd)
                            (DLGPROC)WinDialog::DialogProc, (LONG_PTR)dialog);
 }
 
-// DoLockDlgRes - loads and locks a dialog template resource.
-// Returns a pointer to the locked resource.
-// lpszResName - name of the resource
+// Loads and locks a dialog template resource
 DLGTEMPLATE *DoLockDlgRes(HINSTANCE hinstance, LPCWSTR resource_name)
 {
     HRSRC hrsrc = FindResourceW(nullptr, resource_name, (LPCWSTR)RT_DIALOG);
@@ -75,7 +73,7 @@ INT_PTR CALLBACK WinDialog::DialogProc(HWND dialog_hwnd, UINT msg, WPARAM wparam
     switch (msg)
     {
     case WM_INITDIALOG:
-        // Bind a dialog object pointer to HWND (we assume it was passed as lParam)
+        // Bind a dialog object pointer to HWND (we assume it was passed as lparam)
         assert(lparam != NULL);
         SetWindowLongPtrW(dialog_hwnd, GWLP_USERDATA, lparam);
         if (lparam != NULL)

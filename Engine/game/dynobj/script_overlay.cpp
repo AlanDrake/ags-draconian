@@ -30,9 +30,7 @@ const char *ScriptOverlay::GetType()
 
 int ScriptOverlay::Dispose(void * /*address*/, bool force)
 {
-    // since the managed object is being deleted, remove the
-    // reference so it doesn't try and dispose something else
-    // with that handle later
+    // The managed object is being deleted: the overlay must not dispose it again later
     if (_overlayID >= 0)
     {
         auto *overlay = get_overlay(_overlayID);
@@ -42,9 +40,8 @@ int ScriptOverlay::Dispose(void * /*address*/, bool force)
         }
     }
 
-    // if this is being removed voluntarily (ie. pointer out of
-    // scope) then remove the associateed overlay
-    // Otherwise, it's a Restore Game or something so don't
+    // Removed voluntarily (the script's pointer went out of scope): remove the overlay too.
+    // A forced disposal (a restored save, for one) keeps it.
     if ((!force) && (Overlay_GetValid(this)))
     {
         Remove();

@@ -28,7 +28,6 @@ enum WindowMode
     kWnd_FullDesktop // borderless window filling whole desktop
 };
 
-// DisplayMode struct provides extended description of display mode
 struct DisplayMode : public AGS::Common::GraphicResolution
 {
     WindowMode Mode = kWnd_Windowed;
@@ -36,9 +35,8 @@ struct DisplayMode : public AGS::Common::GraphicResolution
     int RefreshRate = 0;
     bool Vsync = false;
 
-    // Tells if this is logically a normal windowed mode
     inline bool IsWindowed() const { return Mode == kWnd_Windowed; }
-    // Tells if this mode defines a real fullscreen, which would require gfx driver to support it
+    // A real fullscreen mode requires the gfx driver to support it
     inline bool IsRealFullscreen() const { return Mode == kWnd_Fullscreen; }
 
     DisplayMode() = default;

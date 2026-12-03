@@ -53,10 +53,8 @@ void ScriptCamera::Unserialize(int index, Stream *in, size_t /*data_sz*/)
 
 ScriptCamera *Camera_Unserialize(int handle, Stream *in, size_t /*data_sz*/)
 {
-    // The way it works now, we must not create a new script object,
-    // but acquire one from Game::Viewports, which keeps the first reference.
-    // This is essential because Game::Viewports should be able to invalidate any
-    // script references when Camera gets removed.
+    // Takes the script object from Game::Viewports, which keeps the first reference, instead of creating one:
+    // Game::Viewports must be able to invalidate every script reference when the Camera is removed.
     const int id = in->ReadInt32();
     if (id >= 0)
     {

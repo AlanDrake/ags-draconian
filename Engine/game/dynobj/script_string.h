@@ -40,9 +40,8 @@ public:
         Buffer() = default;
         ~Buffer() = default;
         Buffer(Buffer &&buf) = default;
-        // Returns a pointer to the beginning of a text buffer
         char *Get() { return reinterpret_cast<char *>(_buf.get() + MemHeaderSz); }
-        // Returns size allocated for a text content (includes null pointer)
+        // Includes the terminating 0
         size_t GetSize() const { return _sz - MemHeaderSz; }
 
     private:
@@ -91,9 +90,7 @@ private:
     static DynObjectRef CreateObject(uint8_t *buf);
 
     // Savegame serialization
-    // Calculate and return required space for serialization, in bytes
     size_t CalcSerializeSize(const void *address) override;
-    // Write object data into the provided stream
     void Serialize(const void *address, AGS::Common::Stream *out) override;
 };
 

@@ -32,7 +32,6 @@ namespace Engine
 {
 
 
-// Cast AGS::Common::String to LPCSTR
 inline LPCSTR STR(const Common::String &str)
 {
     return str.GetCStr();
@@ -79,7 +78,6 @@ int GetSelectedTab(HWND hwnd);
 //
 // Standard Dialogs
 //
-// Opens a "Browse for folder" standard dialog
 bool BrowseForFolder(Common::String &dir_buf);
 //
 // Miscellaneous

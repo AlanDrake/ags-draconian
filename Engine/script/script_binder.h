@@ -28,7 +28,7 @@
 // double from FValue, a bool as "not null" (GetAsBool), another integer or an enum from IValue, a const String &
 // from the script string. It returns the result the same way: void as the integer 0 (old compiled scripts may
 // read the value of a void call), a bool as 0 or 1, a float, another integer, or a pointer as a script object.
-// A pointer result is managed by ScriptManagerOf<T> when a specialisation names the manager of its type T
+// A pointer result is managed by ScriptManagerOf<T> when a specialization names the manager of its type T
 // (game/script_api/bindings.h names the game's), else the object is its own manager (an IScriptObject).
 //
 // Where the script's contract differs from the signature, the row says so with tags, extra template arguments
@@ -70,7 +70,7 @@
 #include "util/member_pointer.h"
 #include "util/string.h"
 
-// The manager of the script objects of type T that bound functions return: a specialisation defines
+// The manager of the script objects of type T that bound functions return: a specialization defines
 // static IScriptObject *Get(). A type without one must be an IScriptObject, its own manager.
 template <typename T>
 struct ScriptManagerOf
@@ -307,7 +307,7 @@ struct StaticFunction<R (*)(Args...)>
     template <size_t I>
     using Arg = std::tuple_element_t<I, std::tuple<Args...>>;
 };
-// MSVC without /permissive- deduces an auto parameter given the address of a function template's specialisation
+// MSVC without /permissive- deduces an auto parameter given the address of a function template's specialization
 // (&FieldGetter<...>) as a reference to the function
 template <typename R, typename... Args>
 struct StaticFunction<R (&)(Args...)> : StaticFunction<R (*)(Args...)>
@@ -467,7 +467,7 @@ struct FirstMemberOf
 };
 
 // A path of member pointers: the class of the first, the type of the last. Primary templates only, with the last
-// type read from a fold over .*: GCC 8 rejects a partial specialisation on an auto parameter.
+// type read from a fold over .*: GCC 8 rejects a partial specialization on an auto parameter.
 template <auto... Members>
 struct MemberPath
 {

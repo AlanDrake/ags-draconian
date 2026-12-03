@@ -34,7 +34,7 @@ struct TouchInput
 void OnTouchPointerDown(int pointer_id, const Point &position);
 void OnTouchPointerMotion(int pointer_id, const Point &position);
 void OnTouchPointerUp(int pointer_id, const Point &position);
-// Reset all the registered touch pointer states; use this when resetting input state
+// Use this when resetting input state
 void ResetAllTouchPointers();
 
 struct ScriptTouchPointer;

@@ -14,7 +14,7 @@
 #include "game/ui/gui_dialog.h"
 
 #include <algorithm>
-#include <cctype> //isdigit()
+#include <cctype>
 #include <cstdint>
 #include <cstdio>
 
@@ -44,7 +44,7 @@ int windowPosX, windowPosY, windowPosWidth, windowPosHeight;
 Bitmap *windowBuffer;
 IDriverDependantBitmap *dialogDDB;
 
-// FIXME: refactor, dont use global buffer variables!
+// FIXME: refactor, don't use global buffer variables!
 char *lpTemp, *lpTemp2;
 char bufTemp[GUI_GETTEXT_BUFFER_LEN], buffer2[GUI_GETTEXT_BUFFER_LEN];
 int numsaves = 0, toomanygames;
@@ -67,7 +67,6 @@ char *get_gui_dialog_buffer()
 // TODO: rewrite the whole thing to work inside the main game update and render loop!
 //
 
-// These were GlobalMessages (984 - 995).
 const char *GUIDialog_Strings[NUM_GUIDIALOGMSG] = {
     "Restore",
     "Cancel",
@@ -202,7 +201,7 @@ int savegamedialog(int min_slot, int max_slot)
     int list_id = CSCICreateControl(CNT_LISTBOX, 10, 40, 120, 80, nullptr);
     int textbox_id = 0;
 
-    CSCISendControlMessage(list_id, CLB_CLEAR, 0, 0); // clear the list box
+    CSCISendControlMessage(list_id, CLB_CLEAR, 0, 0);
     preparesavegamelist(list_id, min_slot, max_slot);
     if (toomanygames)
     {
@@ -342,7 +341,7 @@ void preparesavegamelist(int list_id, int min_slot, int max_slot)
 
     std::vector<SaveListItem> saves;
     FillSaveList(saves, min_slot, max_slot, true);
-    std::sort(saves.rbegin(), saves.rend(), SaveItemCmpByTime()); // sort by time in reverse
+    std::sort(saves.rbegin(), saves.rend(), SaveItemCmpByTime());
 
     filenumbers.resize(saves.size());
     filedates.resize(saves.size());
@@ -352,9 +351,8 @@ void preparesavegamelist(int list_id, int min_slot, int max_slot)
         filenumbers[numsaves] = saves[numsaves].Slot;
         filedates[numsaves] = saves[numsaves].FileTime;
     }
-    // "toomanygames" if the whole range of slots is occupied
+    // toomanygames: the whole range of slots is occupied
     toomanygames = saves.size() >= static_cast<uint32_t>(max_slot - min_slot);
-    // Select the first item
     CSCISendControlMessage(list_id, CLB_SETCURSEL, 0, 0);
 }
 
@@ -426,7 +424,7 @@ int roomSelectorWindow(int current_room, const std::map<int, String> &room_names
     int list_id = CSCICreateControl(CNT_LISTBOX, 10, 40, 220, 100, nullptr);
     int cancel_id = CSCICreateControl(CNT_PUSHBUTTON | CNF_CANCEL, 80, 145, 60, 10, "Cancel");
 
-    CSCISendControlMessage(list_id, CLB_CLEAR, 0, 0); // clear the list box
+    CSCISendControlMessage(list_id, CLB_CLEAR, 0, 0);
     int cur_sel = 0;
     std::map<int, int> room_item_index;
     for (const auto &name : room_names)

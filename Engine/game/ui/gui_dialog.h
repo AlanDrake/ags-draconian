@@ -34,9 +34,8 @@ class Bitmap;
 // Prepares GUI bitmaps which will be passed to the renderer's draw chain
 AGS::Common::Bitmap *prepare_gui_screen(int x, int y, int width, int height, bool opaque);
 AGS::Common::Bitmap *get_gui_screen();
-// Deletes GUI bitmaps
 void clear_gui_screen();
-// Draws virtual screen contents on the GUI bitmaps and assignes them to
+// Draws virtual screen contents on the GUI bitmaps and assigns them to
 // the renderer's draw chain
 void refresh_gui_screen();
 int loadgamedialog(int min_slot, int max_slot);
@@ -47,5 +46,5 @@ int roomSelectorWindow(int current_room, const std::map<int, AGS::Common::String
 int myscimessagebox(const char *prompt_text, const char *first_text, const char *second_text);
 int quitdialog();
 
-// last string value in gui dialog.
+// The text the last dialog read (savegamedialog leaves the save's description here)
 char *get_gui_dialog_buffer();

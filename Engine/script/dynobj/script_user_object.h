@@ -29,7 +29,7 @@ public:
 
     struct Header
     {
-        // Type id of the struct, refering the RTTI
+        // Type id of the struct, referring to the RTTI
         uint32_t TypeId = 0u;
         uint32_t Size = 0u;
         // NOTE: we use signed int for Size at the moment, because the managed
@@ -51,20 +51,16 @@ public:
     // Create managed struct object and return a pointer to the beginning of a buffer
     static DynObjectRef Create(uint32_t type_id, size_t size);
 
-    // return the type name of the object
     const char *GetType() override;
     int Dispose(void *address, bool force) override;
     void Unserialize(int index, AGS::Common::Stream *in, size_t data_sz) override;
 
-    // Return the object's type id
     uint32_t GetTypeID(const void *address) override { return GetHeader(address).TypeId; };
-    // Remap typeid fields using the provided map
     void RemapTypeids(void *address, const std::unordered_map<uint32_t, uint32_t> &typeid_map) override;
-    // Traverse all managed references in this object, and run callback for each of them
     void TraverseRefs(void *address, PfnTraverseRefOp traverse_op) override;
 
 private:
-    // The size of the array's header in memory, prepended to the element data
+    // The size of the object's header in memory, prepended to its data
     static const size_t MemHeaderSz = sizeof(Header);
     // The size of the serialized header
     static const size_t FileHeaderSz = sizeof(uint32_t) * 2; // hdr size + typeid
@@ -77,7 +73,6 @@ private:
     // Savegame serialization
     // Calculate and return required space for serialization, in bytes
     size_t CalcSerializeSize(const void *address) override;
-    // Write object data into the provided stream
     void Serialize(const void *address, AGS::Common::Stream *out) override;
 };
 

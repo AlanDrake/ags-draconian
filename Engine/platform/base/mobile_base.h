@@ -19,12 +19,10 @@
 
 #include "util/ini_util.h"
 
-// Mobile platform options
 struct MobileSetup
 {
     AGS::Common::String game_file_name;
 
-    // Mobile platform options
     int ignore_acsetup_cfg_file = 0;
     int clear_cache_on_room_change = 0;
     int rotation = 0;
@@ -54,11 +52,8 @@ struct MobileSetup
     bool load_latest_savegame = false;
 };
 
-// Writes mobile platform config
 bool WriteConfiguration(const MobileSetup &setup, const char *filename);
-// Reads mobile platform config
 bool ReadConfiguration(MobileSetup &setup, const char *filename, bool read_everything);
-// Reset config variables
 void ResetConfiguration(MobileSetup &setup);
 // Copy mobile options to the config tree meant for the engine
 void ApplyEngineConfiguration(const MobileSetup &setup, AGS::Common::ConfigTree &cfg);

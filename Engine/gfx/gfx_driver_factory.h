@@ -50,23 +50,19 @@ public:
     // it does not exist.
     virtual IGraphicsDriver *GetDriver() = 0;
     // Destroy graphics driver associated with this factory; does nothing
-    // if one was not created yet,
+    // if one was not created yet.
     virtual void DestroyDriver() = 0;
 
-    // Get number of supported filters
     virtual size_t GetFilterCount() const = 0;
-    // Get filter description
     virtual const GfxFilterInfo *GetFilterInfo(size_t index) const = 0;
-    // Get ID of the default filter
     virtual String GetDefaultFilterID() const = 0;
 
     // Assign specified filter to graphics driver
     virtual const GfxFilterInfo *SetFilter(const String &id, String &filter_error) = 0;
 };
 
-// Query the available graphics factory names
 void GetGfxDriverFactoryNames(StringV &ids);
-// Acquire the graphics factory singleton object by its id
+// Acquire the graphics factory singleton object by its id; nullptr for an unknown id
 IGfxDriverFactory *GetGfxDriverFactory(const String id);
 
 } // namespace Engine

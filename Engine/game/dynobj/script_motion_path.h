@@ -36,9 +36,7 @@ public:
     static DynObjectRef Create(uint32_t mlist_id);
 
 private:
-    // Calculate and return required space for serialization, in bytes
     size_t CalcSerializeSize(const void *address) override;
-    // Write object data into the provided stream
     void Serialize(const void *address, AGS::Common::Stream *out) override;
 
     uint32_t _moveListID = 0u;

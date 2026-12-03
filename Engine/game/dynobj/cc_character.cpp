@@ -26,7 +26,6 @@
 
 using namespace AGS::Common;
 
-// return the type name of the object
 const char *CCCharacter::GetType()
 {
     return "Character";
@@ -52,7 +51,7 @@ void CCCharacter::Unserialize(int index, Stream *in, size_t /*data_sz*/)
 
 uint8_t CCCharacter::ReadInt8(const void *address, intptr_t offset)
 {
-    // The only supported variable remaining in 3.4.*
+    // The only variable of the old script struct still readable is 'on' (CHF_ENABLED); C3, script ABI
     const Character *ch = static_cast<const Character *>(address);
     const int on_offset = 28 * sizeof(int32_t) /* first var group */
                           + 301 * sizeof(int16_t) /* inventory */ + sizeof(int16_t) * 2 /* two shorts */ +
@@ -65,7 +64,7 @@ uint8_t CCCharacter::ReadInt8(const void *address, intptr_t offset)
 
 void CCCharacter::WriteInt8(void *address, intptr_t offset, uint8_t val)
 {
-    // The only supported variable remaining in 3.4.*
+    // The only variable of the old script struct still writable is 'on' (CHF_ENABLED); C3, script ABI
     Character *ch = static_cast<Character *>(address);
     const int on_offset = 28 * sizeof(int32_t) /* first var group */
                           + 301 * sizeof(int16_t) /* inventory */ + sizeof(int16_t) * 2 /* two shorts */ +

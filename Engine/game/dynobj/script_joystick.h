@@ -20,10 +20,9 @@ struct ScriptJoystick final : AGSCCDynamicObject
 {
 public:
     ScriptJoystick(int id = -1);
-    // Get gamepad index; negative means the gamepad was deleted
+    // Negative means the gamepad was deleted
     int GetID() const { return _id; }
     void SetID(int id) { _id = id; }
-    // Reset gamepad index to indicate that this reference is no longer valid
     void Invalidate() { _id = -1; }
     inline bool IsInvalid() const { return _id == -1; }
 
@@ -33,9 +32,7 @@ public:
 
 
 protected:
-    // Calculate and return required space for serialization, in bytes
     size_t CalcSerializeSize(const void *address) override;
-    // Write object data into the provided stream
     void Serialize(const void *address, AGS::Common::Stream *out) override;
 
 private:

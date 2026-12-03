@@ -48,7 +48,7 @@ void ScriptString::Serialize(const void *address, Stream *out)
 {
     const Header &hdr = GetHeader(address);
     out->WriteInt32(hdr.Length);
-    out->Write(address, hdr.Length + 1); // it was writing trailing 0 for some reason
+    out->Write(address, hdr.Length + 1); // the saved text includes the terminating 0
 }
 
 void ScriptString::Unserialize(int index, Stream *in, size_t /*data_sz*/)
@@ -56,8 +56,8 @@ void ScriptString::Unserialize(int index, Stream *in, size_t /*data_sz*/)
     size_t len = in->ReadInt32();
     uint8_t *buf = new uint8_t[len + 1 + MemHeaderSz];
     char *text_ptr = reinterpret_cast<char *>(buf + MemHeaderSz);
-    in->Read(text_ptr, len + 1); // it was writing trailing 0 for some reason
-    text_ptr[len] = 0;           // for safety
+    in->Read(text_ptr, len + 1); // the saved text includes the terminating 0
+    text_ptr[len] = 0;           // in case the save held another byte there
     Header &hdr = reinterpret_cast<Header &>(*buf);
     hdr.Length = len;
     hdr.ULength = static_cast<uint32_t>(Utf8::CharCountLenient(text_ptr));

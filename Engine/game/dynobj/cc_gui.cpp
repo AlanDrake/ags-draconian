@@ -24,7 +24,6 @@
 
 using namespace AGS::Common;
 
-// return the type name of the object
 const char *CCGUI::GetType()
 {
     return "GUI";

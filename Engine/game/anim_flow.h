@@ -85,7 +85,6 @@ struct AnimFlowParams
     inline bool IsForward() const { return Direction == kAnimDirForward; }
 };
 
-// RunPathParams is an alias used for clarity of purpose
 typedef AnimFlowParams RunPathParams;
 
 // View animation parameters;

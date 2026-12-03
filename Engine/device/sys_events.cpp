@@ -103,8 +103,7 @@ static eAGSKeyCode sdl_key_to_ags_key(const SDL_Keycode sym, const SDL_Scancode 
     }
 
     // Remaining codes may match or not, but we use a big table anyway.
-    // TODO: this is code by [sonneveld],
-    // double check that we must use scan codes here, maybe can use sdl key (sym) too?
+    // TODO: check that scan codes are needed here, maybe the sdl key (sym) could be used too
     switch (scancode)
     {
     case SDL_SCANCODE_BACKSPACE: return eAGSKeyCodeBackspace;
@@ -177,9 +176,7 @@ static eAGSKeyCode sdl_key_to_ags_key(const SDL_Keysym &key, bool combo_keys)
     return sdl_key_to_ags_key(key.sym, key.scancode, key.mod, combo_keys);
 }
 
-// Converts ags key to SDL key scans (up to 3 values, because this is not a 1:1 match);
-// NOTE: will ignore Ctrl+ or Alt+ script keys.
-// TODO: double check and ammend later if anything is missing
+// TODO: double check and amend later if anything is missing
 bool ags_key_to_sdl_scan(eAGSKeyCode key, SDL_Scancode (&scan)[3])
 {
     scan[0] = SDL_SCANCODE_UNKNOWN;
@@ -222,7 +219,7 @@ bool ags_key_to_sdl_scan(eAGSKeyCode key, SDL_Scancode (&scan)[3])
         return true;
     }
 
-    // Handle keys that are mapped directly to scancode (based on [sonneveld]'s code),
+    // Handle keys that are mapped directly to scancode,
     // and those that require special treatment (multiple scancode variants)
     switch (key)
     {
@@ -333,7 +330,6 @@ int ags_mod_to_sdl_mod(eAGSKeyMod mod)
     return sdl_mod;
 }
 
-// Converts SDL scan and key codes to the ags keycode
 KeyInput sdl_keyevt_to_ags_key(const SDL_Event &event)
 {
     KeyInput ki;
@@ -566,18 +562,14 @@ static int ags_button_to_sdl(eAGSMouseButton but)
 const int MouseButton2Bits[kNumMouseButtons] = {0, MouseBitLeft, MouseBitRight, MouseBitMiddle};
 
 
-// Latest mouse button state
 static int mouse_button_state = 0;
-// Accumulated absolute and relative mouse device motion (the absolute position and the wheel are
-// EngineServices::Input.SysMouseX, SysMouseY and SysMouseZ).
-// May be retrieved by calling *acquire_absxy and *acquire_relxy functions,
-// after which these are reset, until next motion event is received.
-// Relative x and y deltas
+// Accumulated relative mouse motion, reset by ags_clear_mouse_movement (the absolute position and the wheel are
+// EngineServices::Input.SysMouseX, SysMouseY and SysMouseZ); nothing reads it yet
 static int mouse_accum_relx = 0, mouse_accum_rely = 0;
 // ID of a device, which mouse events will be ignored (for easier testing)
 // FIXME: reimplement this using events filter (see sys_evt_filter)
 static int disabled_mouse_device = UINT32_MAX - 10;
-// Cached values, remember old mouse state
+// The wheel position (SysMouseZ) at the last ags_check_mouse_wheel
 static int mouse_z_was = 0;
 
 bool ags_misbuttondown(eAGSMouseButton but)
@@ -625,7 +617,6 @@ void ags_simulate_mouseclick(eAGSMouseButton but)
                             services.Input.SysMouseY);
 }
 
-// Syncs all the emulated mouse devices with the real sys_mouse_* coords
 static void sync_sys_mouse_pos();
 
 static void on_sdl_mouse_motion(const SDL_MouseMotionEvent &event)
@@ -659,8 +650,7 @@ static void on_sdl_mouse_up(const SDL_Event &event)
     services.Input.SysMouseX = event.button.x;
     services.Input.SysMouseY = event.button.y;
     mouse_button_state &= ~sdl_button_to_mask(event.button.button);
-    // Uncomment when need to handle mouse up event in the game states
-    //g_inputEvtQueue.push_back(event);
+    // A mouse up event is not queued
 }
 
 static void on_sdl_mouse_wheel(const SDL_MouseWheelEvent &event)
@@ -712,7 +702,7 @@ public:
 
     Fingers() { std::fill(_fingers.begin(), _fingers.end(), NO_INDEX_REF); }
 
-    // store fingerId, return given finger index
+    // store the finger id, return its index
     int push(SDL_FingerID finger_id)
     {
         if (contains(finger_id))
@@ -754,7 +744,6 @@ private:
     }
 };
 
-// Touch input state
 struct TouchState
 {
     // on-screen fingers, used to remember the finger's role until all of them are released
@@ -772,7 +761,6 @@ struct TouchState
     int tap_count = 0;
 } static touch;
 
-// Touch-to-mouse emulation
 struct Touch2Mouse
 {
     TouchMouseEmulation mode = kTouchMouse_None;
@@ -816,7 +804,6 @@ void ags_touch_set_mouse_emulation(TouchMouseEmulation mode, bool relative, floa
     t2m.speed = speed;
 }
 
-// Converts touch finger index to the emulated mouse button
 static int tfinger_to_mouse_but(int finger_index)
 {
     switch (finger_index)
@@ -827,7 +814,6 @@ static int tfinger_to_mouse_but(int finger_index)
     }
 }
 
-// Handles double tap detection (multiple touch downs and ups)
 static void detect_double_tap(const SDL_TouchFingerEvent &event, bool down)
 {
     auto tap_ts = Clock::now();
@@ -862,7 +848,7 @@ static int calc_relative_delta(float value, float scale, float &accum)
 static void set_t2m_pos(float x, float y, float dx, float dy)
 {
     EngineServices &services = EngineServices::Current();
-    // CHECKME: can't we use SDL window size here, or anything similar?
+    // TODO: the size comes from the system config; the SDL window size might be used instead
     const int w = services.SysConfig.DisplayMode.Width;
     const int h = services.SysConfig.DisplayMode.Height;
     // Save real touch pos
@@ -901,7 +887,7 @@ static void set_t2m_pos(float x, float y, float dx, float dy)
     t2m.emul_pos_init = true;
 }
 
-// Syncs all the emulated mouse devices with the real sys_mouse_* coords
+// Syncs the emulated mouse devices with the system mouse position (EngineServices::Input.SysMouseX and Y)
 static void sync_sys_mouse_pos()
 {
     EngineServices &services = EngineServices::Current();
@@ -911,12 +897,11 @@ static void sync_sys_mouse_pos()
     }
 }
 
-// Converts SDL touch event position to absolute window position
 // Accepts touch event in relative coordinates [0.0, 1.0],
 // returns position in window coordinates, clamped to the window rect.
 static Point sdl_touch_to_window_pos(float x, float y)
 {
-    // CHECKME: can't we use SDL window size here, or anything similar?
+    // TODO: the size comes from the system config; the SDL window size might be used instead
     const Size d_sz = EngineServices::Current().SysConfig.DisplayMode;
     const Point pos_real = Point::Clamp(
         Point(static_cast<int>(std::roundf(x * d_sz.Width)), static_cast<int>(std::roundf(y * d_sz.Height))), Point(),
@@ -994,7 +979,7 @@ static void on_sdl_touch_down(const SDL_Event &event)
             t2m.start_pos = t2m.pos;
             t2m.drag_dist_accum = 0.f;
             t2m.is_dragging = false;
-            // CHECKME: do we have to send dx/dy here (calculate as diff since last sys_mouse_xy?)
+            // TODO: dx/dy are sent as 0; they could be the difference from the last system mouse position
             send_mouse_motion_event(SDL_TOUCH_MOUSEID, t2m.emul_pos.X, t2m.emul_pos.Y, 0, 0);
         }
         // If more than one finger was down, lock the cursor motion,

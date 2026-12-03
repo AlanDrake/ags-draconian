@@ -229,7 +229,7 @@ bool init_translation(const String &lang, const String &fallback_lang)
         init_font_overrides(trans);
     }
 
-    // Setup a text encoding mode depending on the translation data hint
+    // Log the encoding and language that the translation declares, and warn if the encoding is not UTF-8
     String encoding = trans.StrOptions["encoding"];
     String language = trans.StrOptions["language"];
     String encoding_msg = !encoding.IsEmpty() ? encoding : "presume ASCII";

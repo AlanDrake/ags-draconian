@@ -176,8 +176,7 @@ int getAvailableTranslations(char *translations)
     for (FindFile ff = FindFile::OpenFiles(".", "*.tra"); !ff.AtEnd(); ff.Next())
     {
         String filename = Path::RemoveExtension(Path::GetFilename(ff.Current()));
-        // FIXME: figure out how to pass the string to iOS back!
-        //env->SetObjectArrayElement(translations, count++, env->NewStringUTF(filename.GetCStr()));
+        // FIXME: the translations are counted but not passed back to iOS
     }
     return count;
 }
@@ -188,10 +187,8 @@ void startEngine(const char *filename, const char *directory, int loadLastSave)
     auto &setup = AGSIOS::GetMobileSetup();
     setup.game_file_name = filename;
 
-    // Get the base directory (usually "/sdcard/ags").
     chdir(directory);
 
-    // Reset configuration.
     ResetConfiguration(setup);
 
     // Read general configuration.
@@ -203,12 +200,8 @@ void startEngine(const char *filename, const char *directory, int loadLastSave)
 
     setenv("ULTRADIR", "..", 1);
 
-    // Read game specific configuration.
-    // readConfigFile(".");
-
     setup.load_latest_savegame = loadLastSave;
 
-    // Start the engine main function.
     main(0, nullptr);
 
     // Explicitly quit here, otherwise the app will hang forever.
@@ -236,7 +229,6 @@ void AGSIOS::MainInit()
 
     MakeGameSaveDirectory();
 
-    // Reset configuration.
     ResetConfiguration(setup);
 
     // Read general configuration.

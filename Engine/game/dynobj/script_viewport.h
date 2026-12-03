@@ -21,10 +21,9 @@ struct ScriptViewport final : AGSCCDynamicObject
 {
 public:
     ScriptViewport(int id);
-    // Get viewport index; negative means the viewport was deleted
+    // Negative means the viewport was deleted
     int GetID() const { return _id; }
     void SetID(int id) { _id = id; }
-    // Reset viewport index to indicate that this reference is no longer valid
     void Invalidate() { _id = -1; }
 
     const char *GetType() override;
@@ -32,14 +31,11 @@ public:
     void Unserialize(int index, AGS::Common::Stream *in, size_t data_sz) override;
 
 protected:
-    // Calculate and return required space for serialization, in bytes
     size_t CalcSerializeSize(const void *address) override;
-    // Write object data into the provided stream
     void Serialize(const void *address, AGS::Common::Stream *out) override;
 
 private:
     int _id = -1; // index of the room viewport in Game::Viewports
 };
 
-// Unserialize viewport from the memory stream
 ScriptViewport *Viewport_Unserialize(int handle, AGS::Common::Stream *in, size_t data_sz);

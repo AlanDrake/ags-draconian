@@ -11,10 +11,6 @@
 // https://opensource.org/license/artistic-2-0/
 //
 //=============================================================================
-//
-//
-//
-//=============================================================================
 #pragma once
 
 #include "game/dynobj/script_objects.h"
@@ -70,7 +66,6 @@ enum EngineValueID
 bool GetEngineInteger(int &value, EngineValueID value_id, int index = 0);
 // Returns a runtime engine string parameter, identified by a constant, and an optional index
 bool GetEngineString(AGS::Common::String &value, EngineValueID value_id, int index = 0);
-// Returns a engine value's description
 AGS::Common::String GetEngineValueName(EngineValueID value_id);
 
 // Script API: System::get_HasInputFocus

@@ -21,7 +21,6 @@
 #include "game/runtime_defines.h" // RunPathParams
 #include "util/geometry.h"
 
-// Forward declaration
 namespace AGS
 {
 namespace Common
@@ -104,7 +103,6 @@ public:
     void ResetToBegin();
     // Reset MoveList to the path's end, account for RunPathParams
     void ResetToEnd();
-    // Reset MoveList to the given stage and stage progress
     void ResetToStage(int stage, float progress);
     // Set MoveList's progress to the given number of steps within the current stage
     void SetStageDoneSteps(float parts);
@@ -134,7 +132,6 @@ private:
     // Reverts to the previous stage, account for RunPathParams;
     // returns if there's a new stage available
     bool RevertStage();
-    // Calculates the would-be object position from current progress
     Pointf CalcCurrentPos() const;
     // Calculates the number of move steps in the stage (based on speeds)
     float CalcStagePartsNum(uint32_t stage) const;

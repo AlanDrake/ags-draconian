@@ -27,7 +27,6 @@ public:
     virtual void Begin() = 0;
     // End the state, does final actions, releases all resources
     virtual void End() = 0;
-    // Draw the state
     virtual void Draw() = 0;
     // Update the state during a game tick;
     // returns whether should continue to run state loop, or stop
@@ -36,6 +35,5 @@ public:
     // Pause the state, makes sure that all related timers, threads etc
     // are also paused, avoiding any unexpected updates
     virtual void Pause() { /* do nothing */ };
-    // Resume the state after pausing
     virtual void Resume() { /* do nothing */ };
 };

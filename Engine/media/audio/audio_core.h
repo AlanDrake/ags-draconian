@@ -31,23 +31,22 @@ typedef AGS::Engine::LockedObjectPtr<AGS::Engine::AudioPlayer> AudioPlayerLock;
 
 // Initializes audio core system;
 // starts polling on a background thread.
-void audio_core_init(/*config, soundlib*/);
-// Shut downs audio core system;
-// stops any associated threads.
+void audio_core_init();
+// Stops the audio thread and disposes all the slots.
 void audio_core_shutdown();
 
 // Audio core config
-// Set new master volume, affects all slots
+// Affects all slots
 void audio_core_set_master_volume(float new_volume);
 
 // Audio slot controls: slots are abstract holders for a playback.
 //
-// Initializes playback on a free playback slot.
+// Initializes playback on a free playback slot; returns the slot handle, or -1 when the decoder fails to open.
 // Data array must contain full wave data to play.
 int audio_core_slot_init(std::shared_ptr<std::vector<uint8_t>> &data, const AGS::Common::String &ext_hint, bool repeat);
 // Initializes playback streaming
 int audio_core_slot_init(std::unique_ptr<AGS::Common::Stream> in, const AGS::Common::String &ext_hint, bool repeat);
-// Returns a AudioPlayer from the given slot, wrapped in a auto-locking struct.
+// The lock holds the mixer mutex until it is destroyed; the player is nullptr for an unknown slot.
 AudioPlayerLock audio_core_get_player(int slot_handle);
 // Stop and release the audio player at the given slot
 void audio_core_slot_stop(int slot_handle);

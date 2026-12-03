@@ -57,10 +57,8 @@ KeyInput sdl_keyevt_to_ags_key(const SDL_Event &event);
 bool ags_key_to_sdl_scan(eAGSKeyCode key, SDL_Scancode (&scan)[3]);
 // Converts a complex SDL key definition (with mod) to a AGS key, including composite keys.
 eAGSKeyCode sdl_key_to_ags_key(const SDL_Keycode sym, const SDL_Scancode scancode, const Uint16 mod);
-// Converts sdl mod key to AGS mod key
 int sdl_mod_to_ags_mod(const Uint16 mod);
 
-// Tells if key event refers to one of the mod-keys
 inline bool is_sdl_mod_key(const SDL_Keysym &key)
 {
     return key.scancode == SDL_SCANCODE_LCTRL || key.scancode == SDL_SCANCODE_RCTRL ||
@@ -69,7 +67,6 @@ inline bool is_sdl_mod_key(const SDL_Keysym &key)
            key.scancode == SDL_SCANCODE_MODE;
 }
 
-// Makes a mod flag out of the scan code
 inline int make_sdl_mod_flag(const SDL_Keysym &key)
 {
     switch (key.scancode)
@@ -105,39 +102,29 @@ bool ags_hasinputevent_ready(InputType &type);
 // Returns the InputType corresponding to the first queued event;
 // returns kInputNone if the queue is empty.
 InputType ags_inputevent_ready();
-// Queries for the next input event in buffer; returns uninitialized data if none was queued
+// Queries for the next input event in buffer; returns a zeroed event if none was queued
 SDL_Event ags_get_next_inputevent();
 // Disposes a custom SDL_Event, freeing any allocated data
 void ags_dispose_userevent(const SDL_Event &evt);
-// Pops and drops next input event in buffer, if any
 void ags_drop_next_inputevent();
 // Tells if the key is currently down, provided AGS key.
 // NOTE: for particular script codes this function returns positive if either of two keys are down.
 bool ags_iskeydown(eAGSKeyCode ags_key);
-// Tells whether any key is currently down
 bool ags_isanykeydown();
-// Returns a list of keys that are currently down
 const std::vector<SDL_Keysym> &ags_getkeysdown();
 // Simulates key press with the given AGS key (sends key down, then key up event)
 void ags_simulate_keypress(eAGSKeyCode ags_key, eAGSKeyMod mod);
-// Simulates key down event with the given AGS key
 void ags_simulate_keydown(eAGSKeyCode ags_key);
-// Simulates key up event with the given AGS key
 void ags_simulate_keyup(eAGSKeyCode ags_key);
 
 // Mouse input handling
-// Converts SDL mouse button code to AGS code
 eAGSMouseButton sdl_mbut_to_ags_but(int sdl_mbut);
-// Tells if the mouse button is currently down
 bool ags_misbuttondown(eAGSMouseButton but);
-// Tells if any of the mouse buttons is currently down
 bool ags_misanybuttondown();
-// Updates mouse cursor position in game
 void ags_domouse();
 // Returns -1 for wheel down and +1 for wheel up
 // TODO: introduce constants for this
 int ags_check_mouse_wheel();
-// Simulates a click with the given mouse button
 void ags_simulate_mouseclick(eAGSMouseButton but);
 
 // Touch input handling
@@ -166,7 +153,6 @@ enum TouchMouseEmulation
     kTouchMouse_TwoFingersTap,
     kNumTouchMouseModes
 };
-// Configures touch to mouse emulation
 void ags_touch_set_mouse_emulation(TouchMouseEmulation mode, bool relative, float speed);
 
 
@@ -174,7 +160,6 @@ void ags_touch_set_mouse_emulation(TouchMouseEmulation mode, bool relative, floa
 //
 // Clears all cached input state and discard buffered events.
 void ags_clear_input_state();
-// Clears buffered mouse movement.
 void ags_clear_mouse_movement();
 // Clears buffered input events.
 // The purpose is to interrupt any scheduled events when the program state changes.
@@ -191,9 +176,7 @@ void sys_evt_set_focus_callbacks(void (*switch_in)(void), void (*switch_out)(voi
 // Update events filters based on the current system config
 void sys_evt_on_config_set();
 
-// Process single event.
 void sys_evt_process_one(const SDL_Event &event);
-// Process all events in the backend's queue.
 void sys_evt_process_pending(void);
 // Flushes system events following window initialization.
 void sys_flush_events(void);

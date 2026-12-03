@@ -102,7 +102,6 @@ std::unique_ptr<MaskRouteFinder> CreateDefaultMaskPathfinder()
     return std::make_unique<JPSRouteFinder>();
 }
 
-// Find route using a provided IRouteFinder, and calculate the MoveList using move speeds
 bool FindRoute(MoveList &mls, IRouteFinder *finder, int srcx, int srcy, int dstx, int dsty, float move_speed_x,
                float move_speed_y, bool exact_dest, bool ignore_walls, const RunPathParams &run_params)
 {

@@ -70,7 +70,6 @@ public:
     // high-level side remains a question.
     //
     bool OpenFile(const String &file_path, OpenMode open_mode = kLogFile_Overwrite);
-    // Close file
     void CloseFile();
 
 private:

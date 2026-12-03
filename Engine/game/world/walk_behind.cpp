@@ -45,7 +45,6 @@ std::vector<WalkBehindColumn> walkBehindCols; // precalculated WB positions
 Rect walkBehindAABB[MAX_WALK_BEHINDS];        // WB bounding box
 
 
-// Generates walk-behinds as separate sprites
 void walkbehinds_generate_sprites()
 {
     Room &room = Room::Current();
@@ -95,8 +94,6 @@ void walkbehinds_generate_sprites()
     room.WalkBehindsCachedForBgNum = room.BgFrame;
 }
 
-// Edits the given game object's sprite, cutting out pixels covered by walk-behinds;
-// returns whether any pixels were updated;
 bool walkbehinds_cropout(Room &room, Bitmap *sprite, int sprite_x, int sprite_y, int baseline)
 {
     if (room.NoWalkBehindsAtAll)
@@ -172,7 +169,7 @@ void walkbehinds_recalc()
                     wb_column.Exists = true;
                     room.NoWalkBehindsAtAll = false;
                 }
-                wb_column.Y2 = y + 1; // +1 to allow bottom line of screen to work (CHECKME??)
+                wb_column.Y2 = y + 1; // Y2 is exclusive, so that the area's last row is inside
                 // resize the bounding rect
                 walkBehindAABB[wb].Left = std::min(col, walkBehindAABB[wb].Left);
                 walkBehindAABB[wb].Top = std::min(y, walkBehindAABB[wb].Top);
@@ -223,7 +220,7 @@ int Walkbehind_GetBaseline(ScriptWalkbehind *wb)
 
 void Walkbehind_SetBaseline(ScriptWalkbehind *wb, int baseline)
 {
-    Room::Current().WalkBehinds[wb->id].Baseline = static_cast<int16_t>(baseline); // 16 bits, as before
+    Room::Current().WalkBehinds[wb->id].Baseline = static_cast<int16_t>(baseline); // 16 bits, as a save holds it
 }
 
 const char *Walkbehind_GetScriptName(ScriptWalkbehind *wb)
@@ -246,7 +243,7 @@ void SetWalkBehindBase(int wb_id, int baseline)
     if (baseline != room.WalkBehinds[wb_id].Baseline)
     {
         room.WalkBehindBaselinesChanged = true;
-        room.WalkBehinds[wb_id].Baseline = static_cast<int16_t>(baseline); // 16 bits, as before
+        room.WalkBehinds[wb_id].Baseline = static_cast<int16_t>(baseline); // 16 bits, as a save holds it
         debug_script_log("Walk-behind %d baseline changed to %d", wb_id, baseline);
     }
 }

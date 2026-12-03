@@ -12,7 +12,7 @@
 //
 //=============================================================================
 //
-// Video Core: an video backend interface.
+// Video Core: a video backend interface.
 //
 // TODO:
 //     - multiple working threads.
@@ -27,15 +27,14 @@
 #include "util/string.h"
 #include "util/threading.h"
 
-// AudioPlayerLock wraps a AudioPlayer pointer guarded by a mutex lock.
+// VideoPlayerLock wraps a VideoPlayer pointer guarded by a mutex lock.
 // Unlocks the mutex on destruction (e.g. when going out of scope).
 typedef AGS::Engine::LockedObjectPtr<AGS::Engine::VideoPlayer> VideoPlayerLock;
 
 // Initializes video core system;
 // starts polling on a background thread.
-void video_core_init(/*config*/);
-// Shut downs video core system;
-// stops any associated threads.
+void video_core_init();
+// Stops the video thread and disposes all the slots.
 void video_core_shutdown();
 
 struct VideoInitParams
@@ -53,7 +52,7 @@ struct VideoInitParams
 // TODO: return HError on error?
 int video_core_slot_init(std::unique_ptr<AGS::Common::Stream> in, const AGS::Common::String &name,
                          const AGS::Common::String &ext_hint, const VideoInitParams &params);
-// Returns a VideoPlayer from the given slot, wrapped in a auto-locking struct.
+// The lock holds the poll mutex until it is destroyed; the player is nullptr for an unknown slot.
 VideoPlayerLock video_core_get_player(int slot_handle);
 // Stop and release the video player at the given slot
 void video_core_slot_stop(int slot_handle);

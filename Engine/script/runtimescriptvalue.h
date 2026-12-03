@@ -204,7 +204,7 @@ public:
     }
 
     // SetPluginArgOrPtr - is a hack that tries to deduce whether the
-    // argument *may be a pointer* in a 64-bit enviroment.
+    // argument *may be a pointer* in a 64-bit environment.
     // If value's occupied bits fit within a 32-bit integer, then assigns
     // a kScValPluginArg, if they exceed 32-bits, then assigns kScValPluginArgPtr.
     inline RuntimeScriptValue &SetPluginArgOrPtr(intptr_t val)
@@ -450,7 +450,7 @@ public:
     // Convert to most simple pointer type by resolving RValue ptrs and applying offsets;
     // non pointer types are left unmodified
     RuntimeScriptValue &DirectPtr();
-    // Similar to above, a slightly speed-optimised version for situations when we can
+    // Similar to above, a slightly speed-optimized version for situations when we can
     // tell for certain that we are expecting a pointer to the object and not its (first) field.
     RuntimeScriptValue &DirectPtrObj();
     // Resolve and return direct pointer to the referenced data; non pointer types return IValue

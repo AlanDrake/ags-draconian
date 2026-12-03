@@ -44,13 +44,9 @@ private:
                             int target_depth) override;
     void CloseImpl() override;
     bool RewindImpl() override;
-    // Retrieves next video frame, implementation-specific
     bool NextVideoFrame(Common::Bitmap *dst, float &timestamp) override;
-    // Retrieves next audio frame, implementation-specific
     bool NextAudioFrame(SoundBuffer &audio_buf) override;
-    // Checks the next video frame in stream and returns its timestamp.
     float PeekVideoFrame() override;
-    // Drop next video frame from stream.
     void DropVideoFrame() override;
 
     Common::HError OpenAPEGStream(Stream *data_stream, const String &name, int flags, int target_depth);

@@ -35,7 +35,7 @@ enum WindowSizeHint
 // Filter configuration
 struct GfxFilterSetup
 {
-    AGS::Common::String ID; // filter ID
+    AGS::Common::String ID;
 };
 
 // Defines how game frame is scaled inside a larger window
@@ -52,9 +52,9 @@ enum FrameScaleDef
 struct WindowSetup
 {
     WindowSizeHint SizeHint = kWndSizeHint_Explicit;
-    ::Size Size;                                               // explicit screen metrics
-    int Scale = 0;                                             // explicit game scale factor
-    AGS::Engine::WindowMode Mode = AGS::Engine::kWnd_Windowed; // window mode
+    ::Size Size;   // explicit screen metrics
+    int Scale = 0; // explicit game scale factor
+    AGS::Engine::WindowMode Mode = AGS::Engine::kWnd_Windowed;
 
     inline bool IsDefaultSize() const { return Size.IsNull() && Scale == 0; }
 
@@ -89,7 +89,7 @@ struct DisplayParamsEx
 {
     int DisplayIndex = 0; // 0-based display index
     int RefreshRate = 0;  // gfx mode refresh rate
-    bool VSync = false;   // vertical sync
+    bool VSync = false;
 
     DisplayParamsEx(int display_index, int rate, bool vsync)
         : DisplayIndex(display_index),
@@ -103,7 +103,7 @@ struct DisplayParamsEx
 // alternate settings for windowed and fullscreen modes and gfx filter setup.
 struct DisplayModeSetup
 {
-    AGS::Common::String DriverID; // graphics driver ID
+    AGS::Common::String DriverID;
 
     // Definitions for the fullscreen and windowed modes and scaling methods.
     // When the initial display mode is set, corresponding scaling method from this pair is used.
@@ -119,7 +119,7 @@ struct DisplayModeSetup
     int DisplayIndex = 0;          // 0-based display index
     bool Windowed = false;         // initial mode
     int RefreshRate = 0;           // gfx mode refresh rate
-    bool VSync = false;            // vertical sync
+    bool VSync = false;
 
-    GfxFilterSetup Filter; // graphics filter definition
+    GfxFilterSetup Filter;
 };

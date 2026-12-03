@@ -198,7 +198,6 @@ void CheckViewFrame(int view, int loop, int frame, int sound_volume, int sound_p
     CheckViewFrame(view, loop, frame, sound_volume, sound_pan, sound_speed, ObjectEvent(), nullptr, 0);
 }
 
-// Handle the new animation frame (play linked sounds, etc)
 void CheckViewFrame(int view, int loop, int frame, int sound_volume, int sound_pan, int sound_speed,
                     const ObjectEvent &obj_evt, ScriptEventsBase *handlers, int evnt)
 {
@@ -206,8 +205,7 @@ void CheckViewFrame(int view, int loop, int frame, int sound_volume, int sound_p
     RunViewFrameEvent(view, loop, frame, obj_evt, handlers, evnt);
 }
 
-// Note: the following function is only used for speech views in update_sierra_speech() and _displayspeech()
-// draws a view frame, flipped if appropriate
+// Only used for speech views, in update_sierra_speech() and display_speech()
 void DrawViewFrame(Bitmap *ds, const ViewFrame *vframe, int x, int y)
 {
     Bitmap *vf_bmp = EngineServices::Current().Sprites[vframe->Sprite];

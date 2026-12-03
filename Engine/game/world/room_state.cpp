@@ -167,7 +167,7 @@ RoomState *GetRoomState(int room)
     std::unique_ptr<RoomState> &room_state = Game::Current().RoomStates[room];
     if (!room_state)
     {
-        // First access, allocate and initialise the status
+        // First access: allocate the state
         room_state = std::make_unique<RoomState>();
     }
     return room_state.get();

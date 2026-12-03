@@ -16,8 +16,6 @@
 #include <AL/alc.h>
 
 #include "platform/platform.h"
-// [sonneveld] disabled until I add extension detection
-// #include "alext.h"
 
-// Prints any OpenAL errors to the log
+// Logs any OpenAL errors; asserts that there were none
 void dump_al_errors();

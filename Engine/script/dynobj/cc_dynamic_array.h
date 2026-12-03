@@ -31,7 +31,7 @@ public:
 
     struct Header
     {
-        // Type id of elements, refering the RTTI
+        // Type id of elements, referring to the RTTI
         // May contain ARRAY_MANAGED_TYPE_FLAG
         uint32_t TypeID = 0u;
         uint32_t ElemCount = 0u; // number of elements, up to INT32_MAX !
@@ -60,14 +60,11 @@ public:
         return CreateImpl(type_id, false, elem_count, elem_size);
     }
 
-    // return the type name of the object
     const char *GetType() override;
     int Dispose(void *address, bool force) override;
     void Unserialize(int index, AGS::Common::Stream *in, size_t data_sz) override;
 
-    // Remap typeid fields using the provided map
     void RemapTypeids(void *address, const std::unordered_map<uint32_t, uint32_t> &typeid_map) override;
-    // Traverse all managed references in this object, and run callback for each of them
     void TraverseRefs(void *address, PfnTraverseRefOp traverse_op) override;
 
 private:
@@ -86,7 +83,6 @@ private:
     // Savegame serialization
     // Calculate and return required space for serialization, in bytes
     size_t CalcSerializeSize(const void *address) override;
-    // Write object data into the provided stream
     void Serialize(const void *address, AGS::Common::Stream *out) override;
 };
 
@@ -97,9 +93,7 @@ extern CCDynamicArray globalDynamicArray;
 // TODO: move to the separate source file and merge with script struct helpers?!
 namespace DynamicArrayHelpers
 {
-// Create array of the requested length and size of element
 DynObjectRef CreateArray(size_t elem_size, size_t length);
-// Create array of managed strings
 DynObjectRef CreateStringArray(const std::vector<const char *> &);
 DynObjectRef CreateStringArray(const std::vector<AGS::Common::String> &);
 // Create array of managed strings from preallocated script string buffers

@@ -85,7 +85,7 @@ enum AGSScriptEventType
 {
     kScriptEvent_RoomLeave = 1, // before fade-out
     kScriptEvent_RoomEnter = 2, // before fade-in, right after loaded
-    // kScriptEvent_PlayerDies  = 3, // ancient obsolete event
+    // 3 is unused (an obsolete event)
     kScriptEvent_Score = 4,               // score points added
     kScriptEvent_GUIMouseDown = 5,        // mouse button down over gui
     kScriptEvent_GUIMouseUp = 6,          // mouse button up over gui
@@ -100,7 +100,7 @@ enum AGSScriptEventType
     kScriptEvent_DialogRun = 15,          // a dialog option is run
     kScriptEvent_DialogOptionsOpen = 16,  // before dialog options are displayed on screen
     kScriptEvent_DialogOptionsClose = 17, // after dialog options are removed from screen
-    kScriptEvent_SavesScanComplete = 18,  // after exeuted scheduled saves prescan
+    kScriptEvent_SavesScanComplete = 18,  // after executed scheduled saves prescan
 };
 
 
@@ -214,14 +214,14 @@ void process_event(const AGSEvent *evt);
 void processallevents();
 // end event list functions
 void ClaimEvent();
-// Tests that a given interaction mode is valid and has a event associated with it
+// Returns false, with a script warning that names api_name, for a mode that is not a cursor mode
 bool AssertCursorValidForEvent(const char *api_name, int mode);
 
 // The dispatch of a cursor mode's interaction that characters, room objects, hotspots and inventory items share (their
 // Run...Interaction functions): each checks its entity and the mode (AssertCursorValidForEvent), remembers the used
 // item, makes its ObjectEvent and runs the handlers; the hotspot walks the player to it in between.
 //
-// A "use inventory" mode remembers the player's active item (game.usedinv): also in the check-only mode, where nothing
+// A "use inventory" mode remembers the player's active item (Play.UsedInventory): also in the check-only mode, where nothing
 // runs (a defect kept as it is: 5.10)
 void RememberUsedInventory(Game &game, int mode);
 // Runs the mode's handler in interactions when the mode's cursor has MCF_EVENT (the mode is the handler's index), or,

@@ -50,7 +50,6 @@ public:
     virtual bool Load(const String &libname, const std::vector<String> &lookup = std::vector<String>()) = 0;
     // Unload a library; does nothing if was not loaded
     virtual void Unload() = 0;
-    // Tells if library is loaded
     virtual bool IsLoaded() const = 0;
     // Tries to get a function address from a loaded library
     virtual void *GetFunctionAddress(const String &fn_name) = 0;

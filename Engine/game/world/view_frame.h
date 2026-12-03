@@ -64,7 +64,7 @@ bool PlayViewFrameSound(int view, int loop, int frame, int sound_volume, int sou
 // returns if the frame has associated custom event and object has a handler
 bool RunViewFrameEvent(int view, int loop, int frame, const ObjectEvent &obj_evt,
                        AGS::Common::ScriptEventsBase *handlers, int evnt);
-// draws a view frame, flipped if appropriate
+// Draws a view frame, flipped if appropriate; used for speech views only
 void DrawViewFrame(AGS::Common::Bitmap *ds, const ViewFrame *vframe, int x, int y);
 // Gets the flip a view frame is drawn with: none if the view, loop or frame does not exist, or if
 // the sprite drawn is not the frame's (pic, as in draw.cpp; pass -1 to skip this check)

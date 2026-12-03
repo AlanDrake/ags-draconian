@@ -42,7 +42,7 @@ void JPSRouteFinder::OnSetWalkableArea() {}
 
 void JPSRouteFinder::SyncNavWalkablearea()
 {
-    // FIXME: this is dumb, but...
+    // TODO: the whole walkable mask is copied into nav on every call, even if it did not change
     nav.Resize(_walkablearea->GetWidth(), _walkablearea->GetHeight());
 
     for (int y = 0; y < _walkablearea->GetHeight(); y++)

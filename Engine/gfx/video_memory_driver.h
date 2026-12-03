@@ -289,7 +289,6 @@ public:
     //
     // Creates a "raw" DDB, without pixel initialization.
     IDriverDependantBitmap *CreateDDB() override;
-    // Creates a "raw" DDB, without pixel initialization.
     IDriverDependantBitmap *CreateDDB(int width, int height, int color_depth, int txflags) override;
     void UpdateDDBFromBitmap(IDriverDependantBitmap *ddb, const Bitmap *bitmap) override;
     void DestroyDDB(IDriverDependantBitmap *ddb) override;
@@ -300,7 +299,7 @@ public:
     // Preparing a scene
     //
     void DrawSprite(int x, int y, IDriverDependantBitmap *ddb) override { DrawSprite(x, y, x, y, ddb); }
-    // Adds sprite to the active batch, providing it's origin position and auxiliary
+    // Adds sprite to the active batch, providing its origin position and auxiliary
     // position of the left-top image corner in the same coordinate space
     void DrawSprite(int ox, int oy, int ltx, int lty, IDriverDependantBitmap *ddb) override;
     void AddRenderEvent(int evt, int param) override;
@@ -338,7 +337,6 @@ protected:
 
     // Sprite batches (parent scene nodes)
     std::vector<TBatch> _spriteBatches;
-    // List of sprites to render
     std::vector<DrawListEntry> _spriteList;
     // TODO: these draw list backups are needed only for the fade-in/out effects
     // find out if it's possible to reimplement these effects in main drawing routine.
@@ -356,14 +354,14 @@ void VideoMemoryDriverT<TDriver, TBitmap, TBatch>::RenderSpriteBatches()
 {
     TDriver &drv = static_cast<TDriver &>(*this);
     assert(drv._currentBackbuffer);
-    // Close unended batches, and issue a warning
+    // Close unended batches (a debug build asserts on one)
     assert(_actSpriteBatch == UINT32_MAX);
     while (_actSpriteBatch != UINT32_MAX)
         EndSpriteBatch();
 
     if (_spriteBatchDesc.size() == 0)
     {
-        return; // no batches - no render
+        return;
     }
 
     // Render all the sprite batches with necessary transformations;
@@ -424,7 +422,7 @@ void VideoMemoryDriverT<TDriver, TBitmap, TBatch>::RenderSpriteBatches()
         while ((cur_bat != UINT32_MAX) && (cur_spr >= _spriteBatchRange[cur_bat].second) &&
                ((last_bat == last_batch_to_rend) || (_spriteBatchDesc[last_bat + 1].Parent != cur_bat)))
         {
-            rt_parents.pop(); // pop RT ref from the history
+            rt_parents.pop();
             // Back to the parent batch
             cur_bat = _spriteBatchDesc[cur_bat].Parent;
         }

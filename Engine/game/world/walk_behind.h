@@ -43,12 +43,14 @@ class Bitmap;
 
 class Room;
 
-// Recalculates walk-behind positions
+// Recomputes the walk-behinds' bounding boxes and columns from the room's mask; also sets NoWalkBehindsAtAll, and
+// makes the generated sprites stale (WalkBehindsCachedForBgNum = -1)
 void walkbehinds_recalc();
 // Generates walk-behinds as separate sprites
 void walkbehinds_generate_sprites();
 // Edits the given game object's sprite, cutting out pixels covered by walk-behinds;
-// returns whether any pixels were updated
+// returns whether any pixels were updated. sprite_x, sprite_y is the sprite's position in the room, baseline the
+// object's: only a walk-behind of a higher baseline covers it
 bool walkbehinds_cropout(Room &room, AGS::Common::Bitmap *sprite, int sprite_x, int sprite_y, int baseline);
 
 struct ScriptWalkbehind;

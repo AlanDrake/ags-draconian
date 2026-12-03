@@ -41,7 +41,6 @@ public:
     const char *GetType() override;
     void Unserialize(int index, AGS::Common::Stream *in, size_t data_sz) override;
     bool IsValid() const;
-    // Tells if DrawingSurface is currently in alpha blending drawing mode
     inline bool IsAlphaBlending() const { return _alphaBlending; }
     int GetRealDrawingColor() const { return _currentColor; }
     int GetScriptDrawingColor() const { return _currentScriptColor; }
@@ -65,12 +64,9 @@ public:
     ScriptDrawingSurface();
 
 private:
-    // Calculate and return required space for serialization, in bytes
     size_t CalcSerializeSize(const void *address) override;
-    // Write object data into the provided stream
     void Serialize(const void *address, AGS::Common::Stream *out) override;
 
-    // Drawing mode
     bool _alphaBlending = false;
     int _currentColor = 0;
     int _currentScriptColor = 0;

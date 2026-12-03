@@ -39,13 +39,11 @@ void Camera::SetID(int id)
     _id = id;
 }
 
-// Returns Room camera position and size inside the room (in room coordinates)
 const Rect &Camera::GetRect() const
 {
     return _position;
 }
 
-// Sets explicit room camera's orthographic size
 void Camera::SetSize(const Size cam_size)
 {
     Room &room = Room::Current();
@@ -73,7 +71,6 @@ void Camera::SetSize(const Size cam_size)
     _hasChangedSize = true;
 }
 
-// Puts room camera to the new location in the room
 void Camera::SetAt(int x, int y)
 {
     Room &room = Room::Current();
@@ -139,13 +136,11 @@ void Camera::AdjustTransformations()
     }
 }
 
-// Tells if camera is currently locked at custom position
 bool Camera::IsLocked() const
 {
     return _locked;
 }
 
-// Locks room camera at its current position
 void Camera::Lock()
 {
     if (!_locked)
@@ -155,7 +150,6 @@ void Camera::Lock()
     }
 }
 
-// Similar to SetAt, but also locks camera preventing it from following player character
 void Camera::LockAt(int x, int y)
 {
     if (!_locked || _position.Left != x || _position.Top != y)
@@ -168,7 +162,6 @@ void Camera::LockAt(int x, int y)
     }
 }
 
-// Releases camera lock, letting it follow player character
 void Camera::Release()
 {
     if (_locked)
@@ -178,7 +171,6 @@ void Camera::Release()
     }
 }
 
-// Link this camera to a new viewport; this does not unlink any linked ones
 void Camera::LinkToViewport(ViewportRef viewport)
 {
     auto new_locked = viewport.lock();
@@ -193,7 +185,6 @@ void Camera::LinkToViewport(ViewportRef viewport)
     _viewportRefs.push_back(viewport);
 }
 
-// Unlinks this camera from a given viewport; does nothing if link did not exist
 void Camera::UnlinkFromViewport(int id)
 {
     for (auto vp = _viewportRefs.begin(); vp != _viewportRefs.end(); ++vp)
@@ -575,7 +566,7 @@ void GameViewports::DeleteRoomViewport(int index)
     // Release shader handle (if present)
     ccRemoveObjectHandle(_roomViewports[index]->GetShaderHandle());
 
-    // Erase viewport object and adjust the cameras lists
+    // Erase viewport object and adjust the viewports lists
     _roomViewports.erase(_roomViewports.begin() + index);
     _scViewportHandles.erase(_scViewportHandles.begin() + index);
     for (size_t i = index; i < _roomViewports.size(); ++i)

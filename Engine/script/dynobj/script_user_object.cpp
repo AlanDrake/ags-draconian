@@ -29,7 +29,6 @@ using namespace AGS::Engine;
 
 const char *ScriptUserObject::TypeName = "UserObj2";
 
-// return the type name of the object
 const char *ScriptUserObject::GetType()
 {
     return TypeName;

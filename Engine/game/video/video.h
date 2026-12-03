@@ -98,16 +98,12 @@ enum VideoSkipType
 
 // Legacy Blocking video API
 //
-// Start a blocking OGV playback
 AGS::Common::HError play_theora_video(const AGS::Common::String &name, int video_flags, int state_flags,
                                       AGS::Engine::VideoSkipType skip);
-// Start a blocking FLIC playback
 AGS::Common::HError play_flc_video(int flic_number, int video_flags, int state_flags, AGS::Engine::VideoSkipType skip);
-// Pause the active blocking video
 void video_single_pause();
-// Resume the active blocking video
 void video_single_resume();
-// Stop current blocking video playback and dispose all video resource
+// Also disposes all video resources
 void video_single_stop();
 
 // Non-blocking video API
@@ -196,14 +192,13 @@ struct VideoState
 };
 
 // The functions below work on the current game's videos.
-// open_video starts video and returns a VideoControl object
-// associated with it.
+// open_video starts a video and gives its ID in video_id; get_video_control returns the VideoControl
+// object for it.
 AGS::Common::HError open_video(const char *name, int video_flags, int &video_id);
 VideoControl *get_video_control(int video_id);
 void video_stop(int video_id);
-// syncs logical video objects with the video core state
+// Calls Update() of every video control
 void sync_video_playback();
-// update non-blocking videos
 void update_video_system_on_game_loop();
 // Stop all videos and video thread
 void video_shutdown();

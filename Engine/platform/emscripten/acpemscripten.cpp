@@ -95,7 +95,6 @@ struct AGSEmscripten : AGSPlatformDriver
     void MainInit() override;
     bool FullscreenSupported() override;
 
-    // new members
     void SyncEmscriptenFS();
     void ScheduleSyncFS();
     void CheckNeedToSyncFS();
@@ -112,7 +111,6 @@ void AGSEmscripten::SyncEmscriptenFS()
 
     ags_syncfs_running = true;
 
-    // Sync files
     EM_ASM(FS.syncfs(
         false, function(err) {
             if (err)
@@ -188,7 +186,7 @@ void AGSEmscripten::Delay(int millis)
 
         auto duration = std::min<std::chrono::nanoseconds>(delayUntil - now, MaximumDelayBetweenPolling);
         SDL_Delay(std::chrono::duration_cast<std::chrono::milliseconds>(duration).count());
-        now = Clock::now(); // update now
+        now = Clock::now();
 
         if (now >= delayUntil)
         {

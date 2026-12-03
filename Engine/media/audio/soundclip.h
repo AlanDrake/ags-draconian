@@ -22,10 +22,8 @@
 //
 // SoundClip features two position units for pos telling and seek:
 // one is milliseconds, and another a sound type specific position, which is:
-//  * MIDI - the beat number
-//  * MOD / XM / S3M - the pattern number
-//  * WAV / VOC - the sample number
-//  * OGG / MP3 / FLAC - milliseconds
+//  * WAV - the sample number
+//  * any other type - milliseconds (MIDI and MOD report 0)
 //
 // TODO: one of the biggest problems with sound clips currently is that it
 // provides several methods of applying volume, which may ignore or override
@@ -77,12 +75,10 @@ public:
     // Returns if the clip is still playing, otherwise it's finished
     bool update();
 
-    // Gets if the clip is valid (playing or ready to play)
+    // True when the clip is playing or ready to play
     inline bool is_ready() const { return IsPlaybackReady(state); }
-    // Gets if the clip is currently paused
     inline bool is_paused() const { return state == PlayStatePaused; }
 
-    // Get legacy sound format type (MUS_*)
     inline AudioFileType get_sound_type() const { return soundType; }
     // Gets clip's volume property, as percentage (0 - 100);
     // note this may not be the real volume of playback (which could e.g. be muted)
@@ -93,17 +89,15 @@ public:
     inline int get_panning() const { return panning; }
     // Gets clip's playback speed in clip ms per real second
     inline int get_speed() const { return speed; }
-    // Gets if clip is muted (without changing the volume setting)
     inline bool is_muted() const { return muted; }
 
     // Gets current position in clip's type meaning
     int get_pos() { return pos; }
-    // Gets current position in ms
     int get_pos_ms() { return posMs; }
     // Gets total clip length in ms (or 0)
     int get_length_ms() { return lengthMs; }
 
-    // Sets the current volume property, as percentage (0 - 100).
+    // The volume property as percentage, 0 - 100
     inline void set_volume100(int volume)
     {
         volume = AGS::Common::Math::Clamp(volume, 0, 100);
@@ -111,7 +105,7 @@ public:
         vol255 = (volume * 255) / 100;
         paramsChanged = true;
     }
-    // Sets the current volume property in units of 255
+    // The volume property in units of 255, 0 - 255
     inline void set_volume255(int volume)
     {
         volume = AGS::Common::Math::Clamp(volume, 0, 255);
@@ -135,17 +129,15 @@ public:
         muted = enable;
         paramsChanged = true;
     }
-    // Apply arbitrary permanent volume modifier, in absolute units (0 - 255);
-    // this is distinct value that is used in conjunction with current volume
-    // (can be both positive and negative).
+    // A permanent volume modifier, in absolute units (0 - 255); a distinct value that is added to
+    // the current volume.
     inline void apply_volume_modifier(int mod)
     {
         volModifier = AGS::Common::Math::Clamp(mod, 0, 255);
         paramsChanged = true;
     }
-    // Apply permanent directional volume modifier, in absolute units (0 - 255)
-    // this is distinct value that is used in conjunction with current volume
-    // (can be both positive and negative).
+    // A permanent directional volume modifier, in absolute units (0 - 255); added to the current
+    // volume like the one above.
     inline void apply_directional_modifier(int mod)
     {
         directionalVolModifier = AGS::Common::Math::Clamp(mod, 0, 255);
@@ -192,7 +184,7 @@ private:
     // current volume, in percents
     int vol100;
     // volModifier is used when there's a need to temporarily change and
-    // the restore the clip's absolute volume (vol)
+    // then restore the clip's absolute volume
     int volModifier;
     // directional modifier is used to simulate positional sound origin
     int directionalVolModifier;

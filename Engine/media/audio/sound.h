@@ -22,7 +22,7 @@
 #include "game/asset_helper.h"
 #include "media/audio/soundclip.h"
 
-// Threshold in bytes for loading sounds immediately, in KB
+// Threshold for loading sounds immediately, in KB
 const size_t DEFAULT_SOUNDLOADATONCE_KB = 1024u;
 // Sound cache limit, in KB
 const size_t DEFAULT_SOUNDCACHESIZE_KB = 1024u * 32; // 32 MB

@@ -28,13 +28,11 @@ enum PlaybackState
     PlayStateError     // stopped due to the error
 };
 
-// Tells if the playback state defines a valid and ready state
 inline bool IsPlaybackReady(PlaybackState state)
 {
     return state == PlayStateInitial || state == PlayStatePlaying || state == PlayStatePaused;
 }
 
-// Tells if the playback state defines an invalid or completed state
 inline bool IsPlaybackDone(PlaybackState state)
 {
     return state == PlayStateInvalid || state == PlayStateStopped || state == PlayStateFinished ||

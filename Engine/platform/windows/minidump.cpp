@@ -92,7 +92,7 @@ void CreateMiniDump(EXCEPTION_POINTERS *pep)
         mdei.ExceptionPointers = pep;
         mdei.ClientPointers = FALSE;
 
-        MINIDUMP_TYPE mdt = MiniDumpNormal; //MiniDumpWithPrivateReadWriteMemory;
+        MINIDUMP_TYPE mdt = MiniDumpNormal;
 
         BOOL dump_written = _MiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), dump_file, mdt,
                                                (pep != nullptr) ? &mdei : nullptr, nullptr, nullptr);

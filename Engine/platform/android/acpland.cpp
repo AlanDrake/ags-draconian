@@ -226,12 +226,9 @@ extern "C"
 
 void AGSAndroid::MainInit()
 {
-    // retrieve the JNI environment.
     JNIEnv *env = (JNIEnv *)SDL_AndroidGetJNIEnv();
 
-    // retrieve the Java instance of the SDLActivity
     jobject activity = (jobject)SDL_AndroidGetActivity();
-    // find the Java class of the activity.
     jclass clazz(env->GetObjectClass(activity));
 
     auto &setup = AGSAndroid::GetMobileSetup();
@@ -269,7 +266,6 @@ void AGSAndroid::MainInit()
     jboolean jbool_loadLastSave = env->GetBooleanField(activity, fid_loadLastSave);
     bool loadLastSave = jbool_loadLastSave;
 
-    // Reset configuration.
     ResetConfiguration(setup);
 
     // Read general configuration. (in single game package, this is the config read)
@@ -293,7 +289,6 @@ void AGSAndroid::MainInit()
 
     setup.load_latest_savegame = loadLastSave;
 
-    // clean up the local references.
     env->DeleteLocalRef(activity);
     env->DeleteLocalRef(clazz);
 }

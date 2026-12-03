@@ -44,8 +44,7 @@ void ScriptDictBase::Serialize(const void * /*address*/, Stream *out)
 
 void ScriptDictBase::Unserialize(int index, Stream *in, size_t /*data_sz*/)
 {
-    // NOTE: we expect sorted/case flags are read by external reader;
-    // this is awkward, but I did not find better design solution atm
+    // The sorted and case flags are read by the caller, which picks the class
     UnserializeContainer(in);
     ccRegisterUnserializedObject(index, this, this);
 }

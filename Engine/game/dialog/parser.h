@@ -11,10 +11,6 @@
 // https://opensource.org/license/artistic-2-0/
 //
 //=============================================================================
-//
-//
-//
-//=============================================================================
 #pragma once
 
 #include "game/words_dictionary.h"
@@ -47,7 +43,6 @@ public:
     // Parses input text and converts it into a pattern sequence, that may be matched with a user input
     virtual bool ParsePattern(const AGS::Common::String &src_text, ParsedPattern &pattern, size_t max_words,
                               AGS::Common::String *bad_parsed_word) = 0;
-    // Matches the given pattern with the input sentence
     virtual bool MatchPattern(const ParsedSentence &input, const ParsedPattern &pattern) = 0;
 };
 

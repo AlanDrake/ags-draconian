@@ -33,5 +33,4 @@ struct InbuiltPluginDetails
     int (*debugHook)(const char *whichscript, int lineNumber, int reserved);
 };
 
-// Register a builtin plugin.
 int pl_register_builtin_plugin(InbuiltPluginDetails const &details);

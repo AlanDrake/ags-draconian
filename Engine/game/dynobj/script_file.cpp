@@ -15,14 +15,14 @@
 
 #include "game/file.h"
 
-// CHECKME: actually NULLs here will be equal to kFile_Open & kStream_Read
 using namespace AGS;
 using namespace AGS::Common;
 
-const Common::FileOpenMode sc_File::fopenModes[] = {Common::kFile_Open /*CHECKME, was undefined*/, Common::kFile_Open,
-                                                    Common::kFile_CreateAlways, Common::kFile_Create};
-const Common::StreamMode sc_File::fworkModes[] = {Common::kStream_Read /*CHECKME, was undefined*/, Common::kStream_Read,
-                                                  Common::kStream_Write, Common::kStream_Write};
+// Indexed by the script's file mode (scFileRead..scFileAppend); entry 0 is never used: sc_OpenFile rejects mode 0
+const Common::FileOpenMode sc_File::fopenModes[] = {Common::kFile_Open, Common::kFile_Open, Common::kFile_CreateAlways,
+                                                    Common::kFile_Create};
+const Common::StreamMode sc_File::fworkModes[] = {Common::kStream_Read, Common::kStream_Read, Common::kStream_Write,
+                                                  Common::kStream_Write};
 
 int sc_File::Dispose(void * /*address*/, bool /*force*/)
 {

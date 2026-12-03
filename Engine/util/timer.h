@@ -22,9 +22,9 @@
 // Sleeps for time remaining until the next game frame, updates next frame timestamp
 void WaitForNextFrame();
 
-// Sets real FPS to the given number of frames per second
+// Sets the frames per second and returns the previous rate; a value of 0 or less changes nothing.
+// max_fps_mode makes WaitForNextFrame not wait for the frame's time.
 int setTimerFps(int new_fps, bool max_fps_mode);
-// Tells whether maxed FPS mode is currently set
 bool isTimerFpsMaxed();
-// If more than N frames, just skip all, start a fresh.
+// Drops the frames missed so far: the next frame starts at the current time
 void skipMissedTicks();

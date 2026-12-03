@@ -62,19 +62,17 @@ bool is_uninitialized(std::weak_ptr<T> const &weak)
 class Camera
 {
 public:
-    // Gets camera ID (serves as an index)
+    // The ID is the camera's index in GameViewports
     inline int GetID() const { return _id; }
-    // Sets new camera ID
     void SetID(int id);
-    // Returns Room camera position and size inside the room (in room coordinates)
+    // Position and size in room coordinates
     const Rect &GetRect() const;
-    // Sets explicit room camera's orthographic size
+    // Clamped to the room's size while a room is displayed; the camera is moved back inside the room if needed
     void SetSize(const Size sz);
-    // Puts room camera to the new location in the room
+    // Clamped so that the camera stays inside the room
     void SetAt(int x, int y);
-    // Returns camera's rotation, in degrees
+    // In degrees
     float GetRotation() const;
-    // Sets camera's rotation, in degrees
     void SetRotation(float degrees);
     Pointf GetPivot() const;
     void SetPivot(const Pointf &pivot);
@@ -89,9 +87,8 @@ public:
         _shaderHandle = shader_handle;
     }
 
-    // Tells if camera is currently locked at custom position
+    // Whether the camera is locked at a position set by the script, so that it does not follow the player character
     bool IsLocked() const;
-    // Locks room camera at its current position
     void Lock();
     // Similar to SetAt, but also locks camera preventing it from following player character
     void LockAt(int x, int y);
@@ -102,13 +99,11 @@ public:
     void LinkToViewport(ViewportRef viewport);
     // Unlinks this camera from a given viewport; does nothing if link did not exist
     void UnlinkFromViewport(int id);
-    // Get the array of linked viewport references
     const std::vector<ViewportRef> &GetLinkedViewports() const;
 
-    // Tell if this camera has changed recently
+    // Whether the camera changed since the flags were last cleared
     inline bool HasChangedPosition() const { return _hasChangedPosition; }
     inline bool HasChangedSize() const { return _hasChangedSize; }
-    // Clears the changed flags
     void ClearChangedFlags()
     {
         _hasChangedPosition = false;
@@ -138,8 +133,8 @@ private:
 };
 
 
-// A result of coordinate conversion between screen and the room,
-// tells which viewport was used to pass the "touch" through.
+// A result of coordinate conversion between screen and the room: the point, and the ID of the viewport used to pass
+// the "touch" through; -1 when no viewport took it.
 typedef std::pair<Point, int> VpPoint;
 
 
@@ -149,30 +144,22 @@ typedef std::pair<Point, int> VpPoint;
 class Viewport
 {
 public:
-    // Gets viewport ID (serves as an index)
+    // The ID is the viewport's index in GameViewports
     inline int GetID() const { return _id; }
-    // Sets new viewport ID
     void SetID(int id);
-    // Returns viewport's position on screen
     inline const Rect &GetRect() const { return _position; }
     // Returns viewport's room-to-screen (camera -> viewport) transformation
     inline const glm::mat4 &GetR2STransform() const { return _c2vTransform; }
     // Returns viewport's screen-to-room (viewport -> camera) transformation
     inline const glm::mat4 &GetS2RTransform() const { return _v2cTransform; }
-    // Set viewport's rectangle on screen
     void SetRect(const Rect &rc);
-    // Sets viewport size
     void SetSize(const Size sz);
-    // Sets viewport's position on screen
     void SetAt(int x, int y);
 
-    // Tells whether viewport content is rendered on screen
     bool IsVisible() const { return _visible; }
-    // Changes viewport visibility
     void SetVisible(bool on);
-    // Gets the order viewport is displayed on screen
+    // A higher z-order is drawn over a lower one
     int GetZOrder() const { return _zorder; }
-    // Sets the viewport's z-order on screen
     void SetZOrder(int z_order);
 
     int GetShaderID() const { return _shaderID; }
@@ -185,7 +172,6 @@ public:
 
     // Calculates room-to-viewport coordinate conversion.
     void AdjustTransformation();
-    // Returns linked camera
     PCamera GetCamera() const;
     // Links new camera to this viewport, overriding existing link;
     // pass nullptr to leave viewport without a camera link
@@ -198,12 +184,11 @@ public:
     // if clipping is on, the function will fail for screen coordinates outside of viewport
     VpPoint ScreenToRoom(int screen_x, int screen_y, bool clip = false) const;
 
-    // Following functions tell if this viewport has changed recently
+    // Whether the viewport changed since the flags were last cleared
     inline bool HasChangedPosition() const { return _hasChangedPosition; }
     inline bool HasChangedSize() const { return _hasChangedSize; }
     inline bool HasChangedVisible() const { return _hasChangedVisible; }
     inline void SetChangedVisible() { _hasChangedVisible = true; }
-    // Clears the changed flags
     inline void ClearChangedFlags()
     {
         _hasChangedPosition = false;
@@ -213,13 +198,11 @@ public:
 
 private:
     int _id = -1;
-    // Position of the viewport on screen
-    Rect _position;
-    // Linked camera reference
+    Rect _position; // on screen
     CameraRef _camera;
-    // Coordinate tranform camera -> viewport
+    // Coordinate transform camera -> viewport
     glm::mat4 _c2vTransform;
-    // Coordinate tranform viewport -> camera
+    // Coordinate transform viewport -> camera
     glm::mat4 _v2cTransform;
     bool _visible = true;
     int _zorder = 0;
@@ -251,7 +234,6 @@ public:
     AGS::Engine::SpriteTransform GetGlobalTransform(bool full_frame_rend) const;
     // Tells if the room viewport should be adjusted automatically each time a new room is loaded
     bool IsAutoRoomViewport() const;
-    // Returns Room viewport object by its main index
     PViewport GetRoomViewport(int index) const;
     // Returns the Room viewports in z-order, the bottom one first
     const std::vector<PViewport> &GetRoomViewportsZOrdered() const;
@@ -260,7 +242,6 @@ public:
     // Returns Room viewport position in absolute coordinates (with main viewport offset);
     // this is a helper function, meant for peculiar cases.
     Rect GetRoomViewportAbs(int index) const;
-    // Sets if the room viewport should be adjusted automatically each time a new room is loaded
     void SetAutoRoomViewport(bool on);
     // Main viewport defines the location of all things drawn and interactable on the game screen.
     // Other viewports are defined relative to the main viewports.
@@ -276,7 +257,6 @@ public:
     void UpdateViewports();
     // Tells that the viewports need z-order resorting upon next update.
     void InvalidateViewportZOrder();
-    // Returns room camera object chosen by index
     PCamera GetRoomCamera(int index) const;
     // Runs cameras behaviors: a camera that does not show the whole room and is not locked follows
     // the player character, if it is enabled
@@ -303,7 +283,6 @@ public:
     // Deletes existing room viewport: invalidates its script object, unlinks its camera and numbers
     // the viewports after it anew
     void DeleteRoomViewport(int index);
-    // Get number of room viewports
     int GetRoomViewportCount() const;
     // Creates new room camera, with the size of the main viewport; its ID is its index
     PCamera CreateRoomCamera();
@@ -312,7 +291,6 @@ public:
     // Deletes existing room camera: invalidates its script object, unlinks it from the viewports and numbers
     // the cameras after it anew
     void DeleteRoomCamera(int index);
-    // Get number of room cameras
     int GetRoomCameraCount() const;
     // Gets script viewport reference; does NOT increment refcount
     // because script interpreter does this when acquiring managed pointer.

@@ -46,22 +46,18 @@ public:
     // Call it when no source exists any more, with the AL context still current.
     static void ReleaseBuffers();
 
-    // Tells if the al source is valid and usable
     bool IsValid() const { return _source > 0; }
-    // Gets current playback state
     PlaybackState GetPlayState() const { return _playState; }
-    // Tells if the data queue is empty
     bool IsEmpty() const { return _queued == 0; }
-    // Gets current playback position, in ms
     float GetPositionMs() const;
 
     // Try putting data into the queue; returns amount of data copied,
     // or 0 if data cannot be accepted at the moment.
     size_t PutData(const SoundBufferPtr &data);
-    // Updates the state, processes the sound queue
+    // Updates the state, processes the sound queue; returns the number of queued buffers (0 on error)
     ALuint Poll();
 
-    // Starts the playback, the sound will be played as soon as there's any data is in queue
+    // Starts the playback, the sound will be played as soon as there is data in the queue
     void Play();
     // Stops the playback, clears the queued data
     void Stop();
@@ -75,7 +71,6 @@ public:
     void SetPanning(float panning);
     // Sets the playback speed (fraction of normal); NOTE: the speed is implemented through resampling
     void SetSpeed(float speed);
-    // Sets the playback volume (gain)
     void SetVolume(float volume);
 
 private:

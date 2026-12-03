@@ -52,9 +52,7 @@ public:
     virtual void GetItems(std::vector<const char *> &buf) const = 0;
 
 protected:
-    // Calculate and return required space for serialization, in bytes
     size_t CalcSerializeSize(const void *address) override;
-    // Write object data into the provided stream
     void Serialize(const void *address, AGS::Common::Stream *out) override;
 
 private:
@@ -107,7 +105,7 @@ public:
 
 private:
     bool TryAddItem(const AGS::Common::String &s) { return _set.insert(s).second; }
-    void DeleteItem(ConstIterator /*it*/) { /* do nothing */ }
+    void DeleteItem(ConstIterator /*it*/) {}
 
     size_t CalcContainerSize() override
     {

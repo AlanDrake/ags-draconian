@@ -23,7 +23,6 @@
 
 using namespace AGS::Common;
 
-// return the type name of the object
 const char *CCHotspot::GetType()
 {
     return "Hotspot";

@@ -27,7 +27,6 @@
 #include "script/runtimescriptvalue.h"
 #include "util/string.h"
 
-// Forward declaration
 namespace AGS
 {
 namespace Common
@@ -66,9 +65,8 @@ void RegisterRestoredStaticObject(int handle, TList &objects, std::vector<int> &
 int32_t ccRegisterPersistentObjectIfMissing(void *object, IScriptObject *);
 // remove all registered objects
 void ccUnregisterAllObjects();
-// serialize all objects to disk
 void ccSerializeAllObjects(AGS::Common::Stream *out);
-// un-serialise all objects (will remove all currently registered ones)
+// un-serialize all objects (will remove all currently registered ones)
 int ccUnserializeAllObjects(AGS::Common::Stream *in, ICCObjectCollectionReader *callback);
 // dispose the object if RefCount==0
 void ccAttemptDisposeObject(int32_t handle);

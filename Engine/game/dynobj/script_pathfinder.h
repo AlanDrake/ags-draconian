@@ -44,9 +44,7 @@ public:
 private:
     ScriptMaskPathfinder() = default;
 
-    // Calculate and return required space for serialization, in bytes
     size_t CalcSerializeSize(const void *address) override;
-    // Write object data into the provided stream
     void Serialize(const void *address, AGS::Common::Stream *out) override;
 
     uint32_t _maskSprite = 0u;
@@ -69,9 +67,7 @@ public:
 private:
     RoomPathfinder() = default;
 
-    // Calculate and return required space for serialization, in bytes
     size_t CalcSerializeSize(const void *address) override;
-    // Write object data into the provided stream
     void Serialize(const void *address, AGS::Common::Stream *out) override;
 
     AGS::Engine::MaskRouteFinder *_finder = nullptr;

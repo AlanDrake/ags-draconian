@@ -109,7 +109,6 @@ void ScriptDateTime::Serialize(const void * /*address*/, Stream *out)
     out->WriteInt32(_minute);
     out->WriteInt32(_second);
     out->WriteInt32(_rawtime);
-    // v3.6.3.3
     out->WriteInt32(_msSinceSecond);
 }
 
@@ -122,7 +121,6 @@ void ScriptDateTime::Unserialize(int index, Stream *in, size_t /*data_sz*/)
     _minute = in->ReadInt32();
     _second = in->ReadInt32();
     _rawtime = in->ReadInt32();
-    // v3.6.3.3
     _msSinceSecond = in->ReadInt32();
     ccRegisterUnserializedObject(index, this, this);
 }

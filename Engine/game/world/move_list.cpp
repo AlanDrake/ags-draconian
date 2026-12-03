@@ -268,10 +268,8 @@ bool MoveList::OnProgressChanged(float step)
     if (((y_per_move > 0) && (y_pos >= target.Y)) || ((y_per_move < 0) && (y_pos <= target.Y)))
         y_pos = target.Y;
 
-    // NOTE: since we're using floats now, let's assume that xps and yps will
-    // reach target with proper timing, in accordance to their speeds.
-    // If something goes wrong on big distances with very sharp angles,
-    // we may restore one of the old fixups, like, snap at a remaining 1 px.
+    // TODO: x_pos and y_pos are assumed to reach the target with proper timing, in accordance to their speeds.
+    // If something goes wrong on big distances with very sharp angles, snap at a remaining 1 px.
 
     // Handle end of move stage
     if (x_pos == target.X && y_pos == target.Y)
@@ -406,7 +404,7 @@ inline float CalcMoveSpeedAtAngle(float speed_x, float speed_y, float dist_x, fl
         // The velocity we want to compute is the length of the segment of that line from the
         // origin to its intersection with the ellipse. The coordinates of that intersection
         // can be found by substituting y = mx into the equation of the ellipse to solve for
-        // x, and then solving back for y. The velocity is then computed by Pithagora's theorem.
+        // x, and then solving back for y. The velocity is then computed by the Pythagorean theorem.
         float a_squared = speed_x * speed_x;
         float b_squared = speed_y * speed_y;
         float m_squared = (dist_y * dist_y) / (dist_x * dist_x);

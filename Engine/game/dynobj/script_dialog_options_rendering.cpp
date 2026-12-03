@@ -23,7 +23,6 @@ ScriptDialogOptionsRendering::ScriptDialogOptionsRendering()
     Reset();
 }
 
-// return the type name of the object
 const char *ScriptDialogOptionsRendering::GetType()
 {
     return "DialogOptionsRenderingInfo";

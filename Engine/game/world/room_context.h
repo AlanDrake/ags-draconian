@@ -106,7 +106,8 @@ public:
     int MaskSurfaceHandles[kNumRoomAreaTypes]{};
 
     // The room on screen as the game changes it. A save holds them in the "Game State" block (SavedRoomValues,
-    // savegame_internal.h), and BgModified and MaskModified in the "Loaded Room State" block. None is kept per room between visits.
+    // savegame_internal.h), and BgModified and MaskModified in the "Loaded Room State" block. None is kept per room
+    // between visits.
     //
     // The size of the loaded room as the script's game.room_width/room_height report it, 0 until a room has
     // been loaded in this game
@@ -131,9 +132,8 @@ public:
     std::vector<bool> BgModified;
     bool MaskModified[kNumRoomAreaTypes]{};
 
-    // Resets the members above (LoadedWidth ... MaskModified) to their initial values; called where the game
-    // state is reset as a whole (unload_game), as these were reset with it, and by a game's start
-    // (SetStartingRoomValues).
+    // Resets the members above (LoadedWidth ... MaskModified) to their initial values; called by unload_game, which
+    // resets the game state as a whole, and by a game's start (SetStartingRoomValues).
     void ResetPlayState();
 
 private:

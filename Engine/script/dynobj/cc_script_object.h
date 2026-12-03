@@ -64,7 +64,6 @@ struct IScriptObject
     // TODO: it might be better to rewrite the managed pool and remove this flag at all,
     // because it makes the use of this interface prone to mistakes.
     virtual int Dispose(void *address, bool force = false) = 0;
-    // Return the type name of the object
     virtual const char *GetType() = 0;
     // Serialize the object into BUFFER (which is BUFSIZE bytes)
     // return number of bytes used
@@ -82,7 +81,7 @@ struct IScriptObject
     virtual void RemapTypeids(void *address, const std::unordered_map<uint32_t, uint32_t> &typeid_map) = 0;
 
     //
-    // Inteface of a managed object that contains references to other objects.
+    // Interface of a managed object that contains references to other objects.
     // Type of function that performs an operation over a managed handle
     typedef std::function<void(int handle)> PfnTraverseRefOp;
     // Traverse all managed references in this object, and run callback for each of them

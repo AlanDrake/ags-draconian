@@ -19,9 +19,8 @@ struct ScriptVideoPlayer final : AGSCCDynamicObject
 {
 public:
     ScriptVideoPlayer(int id) : _id(id) {}
-    // Get videoplayer's index; negative means the video was removed
+    // Negative means the video was removed
     int GetID() const { return _id; }
-    // Reset videoplayer's index to indicate that this reference is no longer valid
     void Invalidate() { _id = -1; }
 
     const char *GetType() override;
@@ -29,9 +28,7 @@ public:
     void Unserialize(int index, AGS::Common::Stream *in, size_t data_sz) override;
 
 private:
-    // Calculate and return required space for serialization, in bytes
     size_t CalcSerializeSize(const void *address) override;
-    // Write object data into the provided stream
     void Serialize(const void *address, AGS::Common::Stream *out) override;
 
     int _id = -1; // index of videoplayer in the video subsystem

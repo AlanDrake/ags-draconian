@@ -52,7 +52,6 @@ static struct
     std::unordered_map<int, std::unique_ptr<AudioPlayer>> slots_;
 } g_acore;
 
-// Prints any OpenAL errors to the log
 void dump_al_errors()
 {
     auto err = alGetError();
@@ -75,10 +74,6 @@ void audio_core_init()
     if (g_acore.audio_core_thread_running)
         return; // already running
 
-    /* InitAL opens a device and sets up a context using default attributes, making
-     * the program ready to call OpenAL functions. */
-
-    /* Open and initialize a device */
     g_acore.alcDevice = alcOpenDevice(nullptr);
     if (!g_acore.alcDevice)
     {

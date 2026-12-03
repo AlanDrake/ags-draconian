@@ -49,9 +49,8 @@ bool AGSDeSerializer::Unserialize(int index, const char *object_type, const char
         cc_error("invalid data size (%d) for object type '%s'", data_size, object_type);
         return false;
     }
-    // Note that while our builtin classes may accept Stream object,
-    // classes registered by plugin cannot, because streams are not (yet)
-    // part of the plugin API.
+    // The built-in classes read a Stream, a class registered by a plugin gets the raw data: streams are not
+    // part of the plugin API (C4).
     size_t data_sz = static_cast<size_t>(data_size);
     assert(data_sz <= INT32_MAX); // dynamic object API does not support size > int32
     Stream mems(std::make_unique<MemoryStream>(reinterpret_cast<const uint8_t *>(serialized_data), data_size));

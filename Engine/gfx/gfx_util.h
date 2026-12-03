@@ -36,23 +36,25 @@ using Common::Bitmap;
 
 namespace GfxUtil
 {
-// Creates a COPY of the source bitmap, converted to the given format.
+// Returns src itself, not a copy, if it already has the given color depth; otherwise
+// a converted copy that the caller frees.
 // By default this keeps mask pixels intact, only converting mask color
 // value as necessary; but optionally you may request to ignore mask pixels
 // and treat them as regular color.
 Bitmap *ConvertBitmap(const Bitmap *src, int dst_color_depth, bool keep_mask = true);
 
-// Considers the given information about source and destination surfaces,
-// then draws a bitmap over another either using requested blending mode,
-// or fallbacks to common "magic pink" transparency mode;
-// optionally uses blending alpha (overall image transparency).
+// Draws a bitmap over another with the requested blending mode and alpha (0 - 255); nothing
+// is drawn for an alpha of 0. Only a 32-bit sprite on a 32-bit destination is blended
+// (kBlend_Copy blits whatever the depths); any other pair falls back to
+// DrawSpriteWithTransparency, the common mask color transparency mode.
 void DrawSpriteBlend(Bitmap *ds, const Point &ds_at, const Bitmap *sprite, Common::BlendMode blend_mode,
                      int alpha = 0xFF);
 
-// Draws a bitmap over another one with given alpha level (0 - 255),
+// Draws a bitmap over another one with given alpha level (0 - 255; nothing is drawn for 0),
 // takes account of the bitmap's mask color,
 // ignores image's alpha channel, even if there's one;
 // does a conversion if sprite and destination color depths do not match.
+// The alpha level applies only when both bitmaps are above 8-bit, else it is a plain masked blit.
 void DrawSpriteWithTransparency(Bitmap *ds, const Bitmap *sprite, int x, int y, int alpha = 0xFF);
 } // namespace GfxUtil
 

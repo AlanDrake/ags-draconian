@@ -12,7 +12,7 @@
 //
 //=============================================================================
 //
-// Implementation from acgui.h and acgui.cpp specific to Engine runtime
+// The engine's definitions of the GUI methods that Common/gui declares
 //
 //=============================================================================
 #include <cctype>
@@ -33,7 +33,7 @@
 using namespace AGS::Common;
 
 //=============================================================================
-// Engine-specific implementation split out of acgui.cpp
+// Engine-specific implementation
 //=============================================================================
 
 int get_adjusted_spritewidth(int spr)

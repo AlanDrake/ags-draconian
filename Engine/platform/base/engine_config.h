@@ -160,8 +160,8 @@ struct EngineConfig : public GameConfig
     // Disables handling exceptions and displaying exception message on exit
     bool DisableExceptionHandling = false;
 
-    // Game data paths, some are calculated from enviroment,
-    // other may be use-defined or passed from IDE when doing a test run.
+    // Game data paths, some are calculated from environment,
+    // other may be user-defined or passed from IDE when doing a test run.
     String StartupDir;   // directory where the default game config is located (usually same as MainDataDir)
     String MainDataDir;  // main data directory
     String MainDataFile; // full path to main data file
@@ -171,7 +171,7 @@ struct EngineConfig : public GameConfig
     std::vector<std::pair<String, String>> OptDataDirs; // optional data dirs with asset filters
 
     // More precise control over how the mouse speed is applied.
-    // CHECKME: review this, may be redundant after we upgraded to SDL2 (or not...)
+    // TODO: review this, may be redundant since the switch to SDL2
     MouseControlWhen MouseCtrlWhen = kMouseCtrl_Never; // when to apply mouse control (as opposed to system behavior)
     bool MouseCtrlEnabled = false;                     // whether mouse control is to be enabled (applying speed)
     MouseSpeedDefinition MouseSpeedDef = kMouseSpeed_Absolute; // meaning of mouse speed (absolute vs relative)

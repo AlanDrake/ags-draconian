@@ -27,38 +27,25 @@ class Bitmap;
 
 namespace Mouse
 {
-// Tells the number of supported mouse buttons
 int GetButtonCount();
 
-// Get if mouse is locked to the game window
 bool IsLockedToWindow();
-// Try locking mouse to the game window
 bool TryLockToWindow();
-// Unlock mouse from the game window
 void UnlockFromWindow();
 
-// Enable or disable mouse movement control
 void SetMovementControl(bool on);
-// Tell if the mouse movement control is enabled
 bool IsControlEnabled();
-// Set the touch2mouse emulation mode and absolute/relative motion mode
 void SetTouch2MouseMode(TouchMouseEmulation mode, bool relative, float speed);
-// Set the mouse2touch emulation mode
 void SetMouse2Touch(bool enable);
-// Set base speed factor, which would serve as a mouse speed unit
 void SetSpeedUnit(float unit);
-// Get base speed factor
 float GetSpeedUnit();
-// Set speed factors
 void SetSpeed(float speed);
-// Get speed factor
 float GetSpeed();
 
 // Updates limits of the area inside which the standard OS cursor is not shown;
 // uses game's main viewport (in native coordinates) to calculate real area on screen
 void UpdateGraphicArea();
-// Limits the area where the game cursor can move on virtual screen;
-// parameter must be in native game coordinates
+// Limits the area where the game cursor can move on virtual screen; in native game coordinates
 void SetMoveLimit(const Rect &r);
 
 // Translates system mouse position to a position inside a game viewport,

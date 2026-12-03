@@ -102,7 +102,6 @@ void ScriptDrawingSurface::FinishedDrawingWithBrush()
 
 int ScriptDrawingSurface::Dispose(void * /*address*/, bool /*force*/)
 {
-    // dispose the drawing surface
     DrawingSurface_Release(this);
     delete this;
     return 1;

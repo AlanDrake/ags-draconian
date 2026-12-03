@@ -292,7 +292,6 @@ void PlayVideo(const char *name, int skip, int scr_flags)
         video's own audio is playing, game sounds muted;
     1: the video will be stretched to full screen;
     10: keep game audio only, video's own audio muted;
-    -- since 3.6.0:
     20: play both game audio and video's own audio
     */
     // TODO: some of these may be a part of config (e.g. kVideo_DropFramesUndecoded)
@@ -319,7 +318,6 @@ void PlayVideo(const char *name, int skip, int scr_flags)
     if (!services.Config.AudioEnabled)
         video_flags &= ~kVideo_EnableAudio;
 
-    // for old versions: allow slightly offset video frames
     // original engine's behavior was to adjust FPS to match video's,
     // but we may rethink this later (or add an explicit setting).
     // clearing the screen is necessary for software renderer, whenever
@@ -328,7 +326,7 @@ void PlayVideo(const char *name, int skip, int scr_flags)
 
     String filename = name;
     String ext = Path::GetFileExtension(filename);
-    // We only support OGV currently, starting with 3.6.0. If the (presumably older) game
+    // We only support OGV currently. If the (presumably older) game
     // is asking for a different type of video, then try to find a video file of same name
     // but OGV extension. This is a workaround for users who can convert the videos in
     // older games into OGV and still see them being played.

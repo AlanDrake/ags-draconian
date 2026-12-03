@@ -29,8 +29,7 @@
 //   for dialogs each dialog's option count (what RestoredSaveInfo gives a script, and what the reader asserts against
 //   the game); for the characters, inventory items, dialogs and mouse cursors the script name of every object of the
 //   saved list, written or left out (the reader checks them against the game's, see "The entity lists" below); the
-//   schema; the count of the objects written; each object as its index in the list and its
-//   record set.
+//   schema; the count of the objects written; each object as its index in the list and its record set.
 //   The reader takes any subset of the objects in any order: an object that a save does not hold keeps the game's
 //   state, which is a new game's (ReadSaveIntoGame). The writer leaves out an object equal to a new game's when it is
 //   given one to compare with (WriteAll's baseline).
@@ -43,10 +42,10 @@
 // - "Loaded Room State": the number of the room the save was made in (a prescan reads it and stops; below 0 nothing
 //   follows); the schema (for a room with a state of its own, of the LoadedRoomAreas record alone); the count of the
 //   room's backgrounds, each as a flag (1 if the game changed it) and, if set, the bitmap as WriteBitmap writes it, not
-//   compressed (savegame.cpp: three int32 and the pixels; the reader checks
-//   the size that it states against what the block has left before it makes the bitmap); the count of the masks, each
-//   alike; a record set {LoadedRoomAreas}; then, for a room without a state of its own (a number of MAX_ROOMS or more),
-//   the temporary room's state as a room state.
+//   compressed (savegame.cpp: three int32 and the pixels; the reader checks the size that it states against what the
+//   block has left before it makes the bitmap); the count of the masks, each alike; a record set {LoadedRoomAreas};
+//   then, for a room without a state of its own (a number of MAX_ROOMS or more), the temporary room's state as a room
+//   state.
 // - "Move Lists": the length of the game's list of move lists (empty slots included); the schema; the count of the lists
 //   written (the ones that are not empty); each as its index and its record set {MoveList}.
 // - "Overlays": the schema; the count of the overlays; each as its record set {Overlay}, whose ID is a field.
@@ -269,8 +268,7 @@ bool HandleGameContentMismatch(HSaveError &err, const uint32_t new_val, const ui
 
     // The save is read into a new game (ReadSaveIntoGame): an entity that the save lacks keeps its starting state; a
     // script module that the save does not hold, or the tail of one that the save holds shorter, keeps the running
-    // game's data (the user's decision, 2026-11-18; before PLAN.md 5.11 step 2 such a save went through the reload of
-    // the game file, which gave that data its compiled values)
+    // game's data
     if (new_val > original_val)
         restore_flags = (SaveRestorationFlags)(restore_flags | kSaveRestore_ExtraDataInSave);
     else
@@ -802,8 +800,9 @@ constexpr UniqueDescribeFns<(N + ...)> DescribeEachOnce(const std::array<Describ
 }
 
 // Whether a block that holds nothing but a list of objects (an entity list, the overlays, their animations, the room
-// states, the move lists) writes an empty schema (no record type) in the place of its schema when it writes no object: its reader then has no record to read, and reads an empty schema as any
-// other (RecordInput::ReadSchema). Kept for what it saves (PLAN.md 5.12 step 2, measured on a save of a game in play).
+// states, the move lists) writes an empty schema (no record type) in the place of its schema when it writes no object:
+// its reader then has no record to read, and reads an empty schema as any other (RecordInput::ReadSchema). Kept for
+// what it saves (PLAN.md 5.12 step 2, measured on a save of a game in play).
 const bool kEmptySchemaWithoutObjects = true;
 
 // The list of the baseline game that a block compares the current game's list with; null without a baseline
@@ -841,8 +840,8 @@ void WriteListSchema(const RecordSchema &schema, RecordOutput &rec, size_t writt
         rec.WriteSchema(schema);
 }
 
-// Writes the objects of an entity list that the block writes (ObjectsToWrite), after its length, counts and schema: their
-// count, then each object's index and its record set (write(index))
+// Writes the objects of an entity list that the block writes (ObjectsToWrite), after its length, counts and schema:
+// their count, then each object's index and its record set (write(index))
 template <typename WriteFn>
 void WriteListObjects(RecordOutput &rec, const std::vector<size_t> &written, WriteFn write)
 {
@@ -1384,9 +1383,10 @@ bool HasViewFrame(const Game &game, int view, int loop, int frame)
 // takes the definition's, as a new character has it; a view, loop and frame that it shows and the game lacks unlock it
 // to its normal view at the starting loop, without an animation; a character it follows or an item it holds active
 // that the game lacks are none ("Views", read after this block, changes no view's loops or frames). Then the fields
-// derived from the view lock computed again, and no more inventory than the engine keeps, which no row says. A character that the save does not hold has both from the start (StartGameValues:
-// UpdateEffectiveValues, and the inventory list of FillInventoryLists, which stops at MAX_CHAR_INVENTORY). The other
-// derived fields follow once the game is the running one (Character::UpdateDerivedValues, from EnterRestoredGame).
+// derived from the view lock computed again, and no more inventory than the engine keeps, which no row says. A
+// character that the save does not hold has both from the start (StartGameValues: UpdateEffectiveValues, and the
+// inventory list of FillInventoryLists, which stops at MAX_CHAR_INVENTORY). The other derived fields follow once the
+// game is the running one (Character::UpdateDerivedValues, from EnterRestoredGame).
 void FinishRestoredCharacter(const Game &game, Character &ch, size_t index)
 {
     const CharacterDef &def = game.Def().Characters[index];
@@ -2021,8 +2021,8 @@ void ReadChangedImages(RecordInput &rec, size_t max_count, GiveFn give)
     }
 }
 
-// Gives RestoredData the room number, the changed images, the regions'
-// and walkable areas' values; the temporary room's state goes to the room (Room::TempState), as a new state
+// Gives RestoredData the room number, the changed images, the regions' and walkable areas' values; the temporary
+// room's state goes to the room (Room::TempState), as a new state
 HSaveError ReadLoadedRoomBlock(RecordInput &rec, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
                                RestoredData &r_data)
 {
@@ -2099,8 +2099,9 @@ void WriteMoveListsBlock(const RecordSchema &schema, RecordOutput &rec, const Wr
                      });
 }
 
-// Leaves the game's move lists as the save has them: the list of the saved length, each list at its index (MoveState::kNoMoveList is no list's) and the others empty; then the empty slots
-// above kNoMoveList are the free ones that add_movelist takes again, in the order of their indices (restore_movelists)
+// Leaves the game's move lists as the save has them: the list of the saved length, each list at its index
+// (MoveState::kNoMoveList is no list's) and the others empty; then the empty slots above kNoMoveList are the free ones
+// that add_movelist takes again, in the order of their indices (restore_movelists)
 HSaveError ReadMoveListsBlock(RecordInput &rec, SaveRevision /*revision*/, const PreservedParams & /*pp*/,
                               RestoredData & /*r_data*/)
 {
@@ -3058,8 +3059,8 @@ HSaveError ReadRecordsBlock(Stream *in, const BlockInfo &info, BlockReadFn read,
 }
 
 // Reads a block from its tag to its closing tag: a block of records from memory (ReadRecordsBlock), a block of bytes
-// from the stream by its reader or prescan, any other block (left out by the selection, or without
-// a prescan) read past by its size
+// from the stream by its reader or prescan, any other block (left out by the selection, or without a prescan) read
+// past by its size
 HSaveError ReadBlock(Stream *in, SaveRevision revision, SaveCmpSelection select_cmp, const PreservedParams &pp,
                      RestoredData &r_data, BlockInfo &info)
 {

@@ -53,7 +53,6 @@ namespace AGS
 namespace Engine
 {
 
-// Blocking video playback state
 class BlockingVideoPlayer : public GameLoopState
 {
 public:
@@ -372,7 +371,6 @@ std::unique_ptr<BlockingVideoPlayer> gl_Video;
 //-----------------------------------------------------------------------------
 // Running the single video playback
 //-----------------------------------------------------------------------------
-// Checks input events, tells if the video should be skipped
 static bool video_check_user_input(VideoSkipType skip)
 {
     for (InputType type = kInputNone; ags_hasinputevent_ready(type);)
@@ -492,8 +490,8 @@ VideoControl::~VideoControl()
         if (sc_video)
         {
             sc_video->Invalidate();
-            // FIXME: need to fix ManagedPool to avoid recursive Dispose of disposing object!!
-            //ccAttemptDisposeObject(_scriptHandle);
+            // FIXME: the script object is not disposed here (ccAttemptDisposeObject), because ManagedPool
+            // recurses into Dispose of an object that is already being disposed
         }
     }
 }
