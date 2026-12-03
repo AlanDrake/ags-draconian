@@ -37,15 +37,15 @@ void MoveQueue(std::queue<T> &dst, std::queue<T> &src)
 // A dirty solution for removing an element of queue from the middle;
 // to be used as a quick hack or temporary fix only.
 template <typename T>
-void EraseFromQueue(std::queue<T> &q, const T &elem)
+void EraseFromQueue(std::queue<T> &queue, const T &value)
 {
-    std::queue<T> t;
-    for (; !q.empty(); q.pop())
+    std::queue<T> kept;
+    for (; !queue.empty(); queue.pop())
     {
-        if (q.front() != elem)
-            t.push(q.front());
+        if (queue.front() != value)
+            kept.push(queue.front());
     }
-    MoveQueue(q, t);
+    MoveQueue(queue, kept);
 }
 
 } // namespace StlUtil

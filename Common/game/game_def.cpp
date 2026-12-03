@@ -64,9 +64,9 @@ FieldTable<FontDef> FontDef::Fields()
 GameDef::GameDef() = default;
 // Not noexcept, as when it was defaulted in the class: moving a std::map or an unordered_map member may allocate
 // NOLINTNEXTLINE(bugprone-exception-escape)
-GameDef::GameDef(GameDef &&gss) = default;
+GameDef::GameDef(GameDef &&other) = default;
 GameDef::~GameDef() = default;
-GameDef &GameDef::operator=(GameDef &&gss) = default;
+GameDef &GameDef::operator=(GameDef &&other) = default;
 
 void GameDef::SetGameResolution(Size game_res)
 {
@@ -131,9 +131,9 @@ void GameDef::ReadFromFile(Stream *in, GameDataVersion game_ver, SerializeInfo &
     info.HasCCScript = in->ReadInt32() != 0;
 }
 
-const char *GetScriptAPIName(ScriptAPIVersion v)
+const char *GetScriptAPIName(ScriptAPIVersion version)
 {
-    switch (v)
+    switch (version)
     {
     case kScriptAPI_v321: return "v3.2.1";
     case kScriptAPI_v330: return "v3.3.0";

@@ -69,10 +69,10 @@ inline glm::mat4 rotatez(const glm::mat4 &m, float angle)
     return glm::rotate(m, angle, {0.f, 0.f, 1.f});
 }
 // Setup full 2D transformation matrix
-inline glm::mat4 transform2d(const glm::mat4 &m_, float x, float y, float sx, float sy, float anglez,
+inline glm::mat4 transform2d(const glm::mat4 &base, float x, float y, float sx, float sy, float anglez,
                              float pivotx = 0.0, float pivoty = 0.0)
 {
-    glm::mat4 m = glmex::translate(m_, x - pivotx, y - pivoty);
+    glm::mat4 m = glmex::translate(base, x - pivotx, y - pivoty);
     m = glmex::rotatez(m, anglez);
     m = glmex::translate(m, pivotx, pivoty);
     m = glmex::scale(m, sx, sy);
@@ -84,10 +84,10 @@ inline glm::mat4 make_transform2d(float x, float y, float sx, float sy, float an
     return glmex::transform2d(glmex::identity(), x, y, sx, sy, anglez, pivotx, pivoty);
 }
 // Setup inverse 2D transformation matrix
-inline glm::mat4 inv_transform2d(const glm::mat4 &m_, float x, float y, float sx, float sy, float anglez,
+inline glm::mat4 inv_transform2d(const glm::mat4 &base, float x, float y, float sx, float sy, float anglez,
                                  float pivotx = 0.0, float pivoty = 0.0)
 {
-    glm::mat4 m = glmex::scale(m_, sx, sy);
+    glm::mat4 m = glmex::scale(base, sx, sy);
     m = glmex::translate(m, pivotx, pivoty);
     m = glmex::rotatez(m, anglez);
     m = glmex::translate(m, x - pivotx, y - pivoty);

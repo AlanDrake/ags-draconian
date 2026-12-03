@@ -95,11 +95,11 @@ public:
     int GetBorderColor() const { return BorderColor; }
     void SetBorderColor(int color);
     int GetBorderWidth() const { return BorderWidth; }
-    void SetBorderWidth(int border_size);
+    void SetBorderWidth(int border_width);
     int GetPaddingX() const { return PaddingX; }
-    void SetPaddingX(int padx);
+    void SetPaddingX(int padding_x);
     int GetPaddingY() const { return PaddingY; }
-    void SetPaddingY(int pady);
+    void SetPaddingY(int padding_y);
     bool IsActivated() const { return Activated; }
     void SetActivated(bool on);
 

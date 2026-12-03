@@ -47,9 +47,9 @@ typedef ImBufferPtrT<uint8_t *> ImBufferPtr;
 typedef ImBufferPtrT<const uint8_t *> ImBufferCPtr;
 
 // Finds the given color's index in the palette, or returns SIZE_MAX if such color is not there
-static size_t lookup_palette(uint32_t col, uint32_t palette[256], uint32_t ncols)
+static size_t lookup_palette(uint32_t col, uint32_t palette[256], uint32_t color_count)
 {
-    for (size_t i = 0; i < ncols; ++i)
+    for (size_t i = 0; i < color_count; ++i)
         if (palette[i] == col)
             return i;
     return SIZE_MAX;
@@ -476,13 +476,15 @@ static void WriteSpriteImpl(const BitmapData &image, Stream *out, int store_flag
     {
         if (!mem_buf)
             mem_buf = &local_membuf;
-        Stream mems(std::make_unique<VectorStream>(*mem_buf, kStream_Write));
+        Stream mem_stream(std::make_unique<VectorStream>(*mem_buf, kStream_Write));
         bool result;
         switch (compress)
         {
-        case kSprCompress_RLE: result = rle_compress(im_data.Buf, im_data.Size, im_data.BPP, &mems); break;
-        case kSprCompress_LZW: result = lzw_compress(im_data.Buf, im_data.Size, im_data.BPP, &mems); break;
-        case kSprCompress_Deflate: result = deflate_compress(im_data.Buf, im_data.Size, im_data.BPP, &mems); break;
+        case kSprCompress_RLE: result = rle_compress(im_data.Buf, im_data.Size, im_data.BPP, &mem_stream); break;
+        case kSprCompress_LZW: result = lzw_compress(im_data.Buf, im_data.Size, im_data.BPP, &mem_stream); break;
+        case kSprCompress_Deflate:
+            result = deflate_compress(im_data.Buf, im_data.Size, im_data.BPP, &mem_stream);
+            break;
         default:
             assert(!"Unsupported compression type!");
             result = false;

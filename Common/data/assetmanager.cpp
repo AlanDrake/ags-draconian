@@ -176,7 +176,7 @@ bool AssetManager::DoesAssetExist(const String &asset_name, const String &filter
     return false;
 }
 
-bool AssetManager::GetAssetTime(const String &asset_name, time_t &ft, const String &filter) const
+bool AssetManager::GetAssetTime(const String &asset_name, time_t &file_time, const String &filter) const
 {
     for (const auto *lib : _activeLibs)
     {
@@ -188,13 +188,13 @@ bool AssetManager::GetAssetTime(const String &asset_name, time_t &ft, const Stri
             String filename = File::FindFileCI(lib->BaseDir, asset_name);
             if (!filename.IsEmpty())
             {
-                ft = File::GetFileTime(filename);
+                file_time = File::GetFileTime(filename);
                 return true;
             }
         }
         else
         {
-            ft = File::GetFileTime(lib->RealLibFiles[0]);
+            file_time = File::GetFileTime(lib->RealLibFiles[0]);
             return true;
         }
     }

@@ -604,6 +604,6 @@ private:
 // but need to implement a TextWriter that writes into the engine's log
 AGS::Common::String PrintRTTI(const RTTI &rtti);
 // Prints Script TOC into the string
-AGS::Common::String PrintScriptTOC(const ScriptTOC &toc, const char *scriptname);
+AGS::Common::String PrintScriptTOC(const ScriptTOC &toc, const char *script_name);
 
 } // namespace AGS

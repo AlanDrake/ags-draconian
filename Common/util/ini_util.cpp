@@ -31,9 +31,9 @@ namespace Common
 // ConfigReader
 //-----------------------------------------------------------------------------
 
-bool CfgReadItem(const ConfigTree &cfg, const String &sectn, const String &item, String &value)
+bool CfgReadItem(const ConfigTree &cfg, const String &section, const String &item, String &value)
 {
-    const auto sec_it = cfg.find(sectn);
+    const auto sec_it = cfg.find(section);
     if (sec_it != cfg.end())
     {
         const auto item_it = sec_it->second.find(item);
@@ -46,49 +46,49 @@ bool CfgReadItem(const ConfigTree &cfg, const String &sectn, const String &item,
     return false;
 }
 
-int CfgReadInt(const ConfigTree &cfg, const String &sectn, const String &item, int def)
+int CfgReadInt(const ConfigTree &cfg, const String &section, const String &item, int def)
 {
     String str;
-    if (!CfgReadItem(cfg, sectn, item, str))
+    if (!CfgReadItem(cfg, section, item, str))
         return def;
     return StrUtil::StringToInt(str, def);
 }
 
-int CfgReadInt(const ConfigTree &cfg, const String &sectn, const String &item, int min, int max, int def)
+int CfgReadInt(const ConfigTree &cfg, const String &section, const String &item, int min, int max, int def)
 {
-    int val = CfgReadInt(cfg, sectn, item, def);
+    int val = CfgReadInt(cfg, section, item, def);
     if ((val < min) || (val > max))
         return def;
     return val;
 }
 
-uint64_t CfgReadUInt64(const ConfigTree &cfg, const String &sectn, const String &item, uint64_t def)
+uint64_t CfgReadUInt64(const ConfigTree &cfg, const String &section, const String &item, uint64_t def)
 {
     String str;
-    if (!CfgReadItem(cfg, sectn, item, str))
+    if (!CfgReadItem(cfg, section, item, str))
         return def;
     return StrUtil::StringToInt64(str, def);
 }
 
-float CfgReadFloat(const ConfigTree &cfg, const String &sectn, const String &item, float def)
+float CfgReadFloat(const ConfigTree &cfg, const String &section, const String &item, float def)
 {
     String str;
-    if (!CfgReadItem(cfg, sectn, item, str))
+    if (!CfgReadItem(cfg, section, item, str))
         return def;
     return StrUtil::StringToFloat(str, def);
 }
 
-String CfgReadString(const ConfigTree &cfg, const String &sectn, const String &item, const String &def)
+String CfgReadString(const ConfigTree &cfg, const String &section, const String &item, const String &def)
 {
     String str;
-    if (!CfgReadItem(cfg, sectn, item, str))
+    if (!CfgReadItem(cfg, section, item, str))
         return def;
     return str;
 }
 
-String CfgFindKey(const ConfigTree &cfg, const String &sectn, const String &item, bool nocase)
+String CfgFindKey(const ConfigTree &cfg, const String &section, const String &item, bool nocase)
 {
-    const auto sec_it = cfg.find(sectn);
+    const auto sec_it = cfg.find(section);
     if (sec_it == cfg.end())
         return "";
     if (nocase)
@@ -112,31 +112,31 @@ String CfgFindKey(const ConfigTree &cfg, const String &sectn, const String &item
 // ConfigWriter
 //-----------------------------------------------------------------------------
 
-void CfgWriteInt(ConfigTree &cfg, const String &sectn, const String &item, int64_t value)
+void CfgWriteInt(ConfigTree &cfg, const String &section, const String &item, int64_t value)
 {
-    cfg[sectn][item].Format("%" PRId64, value);
+    cfg[section][item].Format("%" PRId64, value);
 }
 
-void CfgWriteUInt(ConfigTree &cfg, const String &sectn, const String &item, uint64_t value)
+void CfgWriteUInt(ConfigTree &cfg, const String &section, const String &item, uint64_t value)
 {
-    cfg[sectn][item].Format("%" PRIu64, value);
+    cfg[section][item].Format("%" PRIu64, value);
 }
 
-void CfgWriteFloat(ConfigTree &cfg, const String &sectn, const String &item, float value)
+void CfgWriteFloat(ConfigTree &cfg, const String &section, const String &item, float value)
 {
-    cfg[sectn][item].Format("%f", value);
+    cfg[section][item].Format("%f", value);
 }
 
-void CfgWriteFloat(ConfigTree &cfg, const String &sectn, const String &item, float value, unsigned precision)
+void CfgWriteFloat(ConfigTree &cfg, const String &section, const String &item, float value, unsigned precision)
 {
     char fmt[10];
     snprintf(fmt, sizeof(fmt), "%%0.%df", precision);
-    cfg[sectn][item].Format(fmt, value);
+    cfg[section][item].Format(fmt, value);
 }
 
-void CfgWriteString(ConfigTree &cfg, const String &sectn, const String &item, const String &value)
+void CfgWriteString(ConfigTree &cfg, const String &section, const String &item, const String &value)
 {
-    cfg[sectn][item] = value;
+    cfg[section][item] = value;
 }
 
 
@@ -266,8 +266,8 @@ void IniUtil::Merge(IniFile &ini, const ConfigTree &tree)
     {
         if (!sec->GetItemCount())
             continue; // skip empty sections
-        String secname = sec->GetName();
-        ConfigNode tree_node = tree.find(secname);
+        String section_name = sec->GetName();
+        ConfigNode tree_node = tree.find(section_name);
         if (tree_node == tree.end())
             continue; // this section is not interesting for us
 
@@ -294,7 +294,7 @@ void IniUtil::Merge(IniFile &ini, const ConfigTree &tree)
         }
 
         // Append new items
-        if (!sections_found[secname])
+        if (!sections_found[section_name])
         {
             for (std::map<String, bool>::const_iterator item_f = items_found.begin(); item_f != items_found.end();
                  ++item_f)
@@ -304,7 +304,7 @@ void IniUtil::Merge(IniFile &ini, const ConfigTree &tree)
                 StrStrOIter keyval = subtree.find(item_f->first);
                 ini.InsertItem(sec, sec->End(), keyval->first, keyval->second);
             }
-            sections_found[secname] = true; // mark section as known
+            sections_found[section_name] = true; // mark section as known
         }
     }
 

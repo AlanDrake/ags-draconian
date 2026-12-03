@@ -119,13 +119,13 @@ public:
 
 private:
     HError OpenFileImpl(std::unique_ptr<Stream> &&sprite_file, std::unique_ptr<Stream> &&index_file,
-                        std::vector<GraphicResolution> *metrics, std::vector<SpriteDatHeader> *metrics2);
+                        std::vector<GraphicResolution> *metrics, std::vector<SpriteDatHeader> *header_metrics);
     // Loads sprite index file
-    bool LoadSpriteIndexFile(std::unique_ptr<Stream> &&index_file, int expectedFileID, sprkey_t topmost,
+    bool LoadSpriteIndexFile(std::unique_ptr<Stream> &&index_file, int expected_file_id, sprkey_t topmost,
                              std::vector<GraphicResolution> *metrics);
     // Rebuilds sprite index from the main sprite file
     HError RebuildSpriteIndex(Stream *in, sprkey_t topmost, std::vector<GraphicResolution> *metrics,
-                              std::vector<SpriteDatHeader> *metrics2);
+                              std::vector<SpriteDatHeader> *header_metrics);
     // Seek stream to sprite
     void SeekToSprite(sprkey_t index);
 

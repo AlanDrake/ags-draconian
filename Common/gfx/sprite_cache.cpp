@@ -259,11 +259,11 @@ sprkey_t SpriteCache::EnlargeTo(sprkey_t topmost)
     if ((size_t)topmost < _spriteData.size())
         return topmost;
 
-    size_t newsize = topmost + 1;
+    size_t new_size = topmost + 1;
     // We must remember that spriteinfos are external data, and we should not truncate it
-    if (_sprInfos->size() < newsize)
-        _sprInfos->resize(newsize);
-    _spriteData.resize(newsize);
+    if (_sprInfos->size() < new_size)
+        _sprInfos->resize(new_size);
+    _spriteData.resize(new_size);
     return topmost;
 }
 
@@ -536,11 +536,11 @@ HError SpriteCache::InitFile(std::unique_ptr<Stream> &&sprite_file, std::unique_
         return err;
 
     // Initialize sprite infos
-    size_t newsize = metrics.size();
+    size_t new_size = metrics.size();
     // We must remember that spriteinfos are external data, and we should not truncate it
-    if (_sprInfos->size() < newsize)
-        _sprInfos->resize(newsize);
-    _spriteData.resize(newsize);
+    if (_sprInfos->size() < new_size)
+        _sprInfos->resize(new_size);
+    _spriteData.resize(new_size);
     for (size_t i = 0; i < metrics.size(); ++i)
     {
         if (!metrics[i].IsNull())
@@ -550,9 +550,10 @@ HError SpriteCache::InitFile(std::unique_ptr<Stream> &&sprite_file, std::unique_
             (*_sprInfos)[i].Width = metrics[i].Width;
             (*_sprInfos)[i].Height = metrics[i].Height;
             (*_sprInfos)[i].ColorDepth = metrics[i].ColorDepth;
-            Size newsz = _callbacks.AdjustSize(Size(metrics[i].Width, metrics[i].Height), (*_sprInfos)[i].Flags);
-            (*_sprInfos)[i].Width = newsz.Width;
-            (*_sprInfos)[i].Height = newsz.Height;
+            Size adjusted_size =
+                _callbacks.AdjustSize(Size(metrics[i].Width, metrics[i].Height), (*_sprInfos)[i].Flags);
+            (*_sprInfos)[i].Width = adjusted_size.Width;
+            (*_sprInfos)[i].Height = adjusted_size.Height;
         }
         else
         {

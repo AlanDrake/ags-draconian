@@ -59,7 +59,7 @@ HError SpriteFile::OpenFile(std::unique_ptr<Stream> &&sprite_file, std::unique_p
 }
 
 HError SpriteFile::OpenFileImpl(std::unique_ptr<Stream> &&sprite_file, std::unique_ptr<Stream> &&index_file,
-                                std::vector<GraphicResolution> *metrics, std::vector<SpriteDatHeader> *metrics2)
+                                std::vector<GraphicResolution> *metrics, std::vector<SpriteDatHeader> *header_metrics)
 {
     Close();
 
@@ -89,7 +89,7 @@ HError SpriteFile::OpenFileImpl(std::unique_ptr<Stream> &&sprite_file, std::uniq
         return new Error("Uknown spriteset format.");
     }
 
-    int spriteFileID = 0;
+    int sprite_file_id = 0;
     _storeFlags = 0;
     if (_version < kSprfVersion_Compressed)
     {
@@ -104,7 +104,7 @@ HError SpriteFile::OpenFileImpl(std::unique_ptr<Stream> &&sprite_file, std::uniq
     else if (_version >= kSprfVersion_Last32bit)
     {
         _compress = (SpriteCompression)_stream->ReadInt8();
-        spriteFileID = _stream->ReadInt32();
+        sprite_file_id = _stream->ReadInt32();
     }
 
     sprkey_t topmost;
@@ -118,8 +118,8 @@ HError SpriteFile::OpenFileImpl(std::unique_ptr<Stream> &&sprite_file, std::uniq
     _spriteData.resize(topmost + 1);
     if (metrics)
         metrics->resize(topmost + 1);
-    if (metrics2)
-        metrics2->resize(topmost + 1);
+    if (header_metrics)
+        header_metrics->resize(topmost + 1);
 
     // Version 12+: read global store flags
     if (_version >= kSprfVersion_StorageFormats)
@@ -133,14 +133,14 @@ HError SpriteFile::OpenFileImpl(std::unique_ptr<Stream> &&sprite_file, std::uniq
     // If there is a sprite index file, then use it,
     // but only if we are not required to fill full sprite info, because
     // index contains only basic parameters.
-    if (!metrics2 && LoadSpriteIndexFile(std::move(index_file), spriteFileID, topmost, metrics))
+    if (!header_metrics && LoadSpriteIndexFile(std::move(index_file), sprite_file_id, topmost, metrics))
     {
         // Succeeded
         return HError::None();
     }
 
     // Failed, index file is invalid; index sprites manually
-    return RebuildSpriteIndex(_stream.get(), topmost, metrics, metrics2);
+    return RebuildSpriteIndex(_stream.get(), topmost, metrics, header_metrics);
 }
 
 void SpriteFile::Close()
@@ -173,39 +173,39 @@ size_t SpriteFile::GetSpriteCount() const
     return _validCount;
 }
 
-bool SpriteFile::LoadSpriteIndexFile(std::unique_ptr<Stream> &&fidx, int expectedFileID, sprkey_t topmost,
+bool SpriteFile::LoadSpriteIndexFile(std::unique_ptr<Stream> &&index_file, int expected_file_id, sprkey_t topmost,
                                      std::vector<GraphicResolution> *metrics)
 {
-    if (!fidx)
+    if (!index_file)
     {
         return false;
     }
 
     char buffer[9];
     // check "SPRINDEX" id
-    fidx->ReadArray(&buffer[0], strlen(spindexid), 1);
+    index_file->ReadArray(&buffer[0], strlen(spindexid), 1);
     buffer[8] = 0;
     if (strcmp(buffer, spindexid))
     {
         return false;
     }
     // check version
-    SpriteIndexFileVersion vers = (SpriteIndexFileVersion)fidx->ReadInt32();
-    if (vers < kSpridxfVersion_Initial || vers > kSpridxfVersion_Current)
+    SpriteIndexFileVersion index_version = (SpriteIndexFileVersion)index_file->ReadInt32();
+    if (index_version < kSpridxfVersion_Initial || index_version > kSpridxfVersion_Current)
     {
         return false;
     }
-    if (vers >= kSpridxfVersion_Last32bit)
+    if (index_version >= kSpridxfVersion_Last32bit)
     {
-        if (fidx->ReadInt32() != expectedFileID)
+        if (index_file->ReadInt32() != expected_file_id)
         {
             return false;
         }
     }
 
-    sprkey_t topmost_index = fidx->ReadInt32();
+    sprkey_t topmost_index = index_file->ReadInt32();
     // end index+1 should be the same as num sprites
-    if (fidx->ReadInt32() != topmost_index + 1)
+    if (index_file->ReadInt32() != topmost_index + 1)
     {
         return false;
     }
@@ -215,43 +215,43 @@ bool SpriteFile::LoadSpriteIndexFile(std::unique_ptr<Stream> &&fidx, int expecte
         return false;
     }
 
-    sprkey_t numsprits = topmost_index + 1;
-    std::vector<int16_t> spritewidths;
-    std::vector<int16_t> spriteheights;
-    std::vector<int8_t> spritedepths;
-    std::vector<soff_t> spriteoffs;
+    sprkey_t sprite_count = topmost_index + 1;
+    std::vector<int16_t> sprite_widths;
+    std::vector<int16_t> sprite_heights;
+    std::vector<int8_t> sprite_depths;
+    std::vector<soff_t> sprite_offsets;
 
-    spritewidths.resize(numsprits);
-    spriteheights.resize(numsprits);
-    fidx->ReadArrayOfInt16(spritewidths.data(), numsprits);
-    fidx->ReadArrayOfInt16(spriteheights.data(), numsprits);
+    sprite_widths.resize(sprite_count);
+    sprite_heights.resize(sprite_count);
+    index_file->ReadArrayOfInt16(sprite_widths.data(), sprite_count);
+    index_file->ReadArrayOfInt16(sprite_heights.data(), sprite_count);
 
-    spriteoffs.resize(numsprits);
-    if (vers <= kSpridxfVersion_Last32bit)
+    sprite_offsets.resize(sprite_count);
+    if (index_version <= kSpridxfVersion_Last32bit)
     {
-        for (sprkey_t i = 0; i < numsprits; ++i)
-            spriteoffs[i] = fidx->ReadInt32();
+        for (sprkey_t i = 0; i < sprite_count; ++i)
+            sprite_offsets[i] = index_file->ReadInt32();
     }
     else // large file support
     {
-        fidx->ReadArrayOfInt64(spriteoffs.data(), numsprits);
+        index_file->ReadArrayOfInt64(sprite_offsets.data(), sprite_count);
     }
 
-    spritedepths.resize(numsprits);
-    if (vers >= kSpridxfVersion_ColorDepths)
+    sprite_depths.resize(sprite_count);
+    if (index_version >= kSpridxfVersion_ColorDepths)
     {
-        fidx->ReadArrayOfInt8(spritedepths.data(), numsprits);
+        index_file->ReadArrayOfInt8(sprite_depths.data(), sprite_count);
     }
 
     for (sprkey_t i = 0; i <= topmost_index; ++i)
     {
-        if (spriteoffs[i] != 0)
+        if (sprite_offsets[i] != 0)
         {
-            _spriteData[i].Offset = spriteoffs[i];
-            _spriteData[i].HasImage = (spritewidths[i] > 0) && (spriteheights[i] > 0);
+            _spriteData[i].Offset = sprite_offsets[i];
+            _spriteData[i].HasImage = (sprite_widths[i] > 0) && (sprite_heights[i] > 0);
             if (metrics)
             {
-                (*metrics)[i] = GraphicResolution(spritewidths[i], spriteheights[i], spritedepths[i]);
+                (*metrics)[i] = GraphicResolution(sprite_widths[i], sprite_heights[i], sprite_depths[i]);
             }
         }
     }
@@ -286,7 +286,7 @@ static inline size_t GetSpriteDataSize(SpriteDatHeader &hdr, Stream *in, SpriteF
 }
 
 HError SpriteFile::RebuildSpriteIndex(Stream *in, sprkey_t topmost, std::vector<GraphicResolution> *metrics,
-                                      std::vector<SpriteDatHeader> *metrics2)
+                                      std::vector<SpriteDatHeader> *header_metrics)
 {
     topmost = std::min(topmost, (sprkey_t)_spriteData.size() - 1);
     _validCount = 0;
@@ -311,9 +311,9 @@ HError SpriteFile::RebuildSpriteIndex(Stream *in, sprkey_t topmost, std::vector<
         {
             (*metrics)[i] = GraphicResolution(hdr.Width, hdr.Height, hdr.BPP * 8);
         }
-        if (metrics2)
+        if (header_metrics)
         {
-            (*metrics2)[i] = hdr;
+            (*header_metrics)[i] = hdr;
         }
         _validCount++;
     }
@@ -408,17 +408,17 @@ HError SaveSpriteFile(std::unique_ptr<Stream> &&out, const std::vector<std::pair
                       SpriteFile *read_from_file, // optional file to read missing sprites from
                       int store_flags, SpriteCompression compress, SpriteFileIndex &index)
 {
-    sprkey_t lastslot = FindTopmostSprite(sprites);
+    sprkey_t last_slot = FindTopmostSprite(sprites);
     SpriteFileWriter writer(std::move(out));
-    writer.Begin(store_flags, compress, lastslot);
+    writer.Begin(store_flags, compress, last_slot);
 
-    PixelBuffer temp_bmp;        // for disposing temp sprites
-    std::vector<uint8_t> membuf; // for loading raw sprite data
+    PixelBuffer temp_bmp;         // for disposing temp sprites
+    std::vector<uint8_t> mem_buf; // for loading raw sprite data
 
     const bool diff_compress = read_from_file && (read_from_file->GetSpriteCompression() != compress ||
                                                   read_from_file->GetStoreFlags() != store_flags);
 
-    for (sprkey_t i = 0; i <= lastslot; ++i)
+    for (sprkey_t i = 0; i <= last_slot; ++i)
     {
         if (!sprites[i].first)
         { // empty slot
@@ -451,13 +451,13 @@ HError SaveSpriteFile(std::unique_ptr<Stream> &&out, const std::vector<std::pair
         // Not in memory - and same compression option;
         // Directly copy the sprite bytes from the input file to the output
         SpriteDatHeader hdr;
-        read_from_file->LoadRawData(i, hdr, membuf);
+        read_from_file->LoadRawData(i, hdr, mem_buf);
         if (hdr.BPP == 0)
         { // empty slot
             writer.WriteEmptySlot();
             continue;
         }
-        writer.WriteRawData(hdr, membuf.data(), membuf.size());
+        writer.WriteRawData(hdr, mem_buf.data(), mem_buf.size());
     }
     writer.Finalize();
 
@@ -518,11 +518,11 @@ void SpriteFileWriter::Begin(int store_flags, SpriteCompression compress, sprkey
 
     if (last_slot >= 0)
     { // allocate buffers to store the indexing info
-        sprkey_t numsprits = last_slot + 1;
-        _index.Offsets.reserve(numsprits);
-        _index.Widths.reserve(numsprits);
-        _index.Heights.reserve(numsprits);
-        _index.Depths.reserve(numsprits);
+        sprkey_t sprite_count = last_slot + 1;
+        _index.Offsets.reserve(sprite_count);
+        _index.Widths.reserve(sprite_count);
+        _index.Heights.reserve(sprite_count);
+        _index.Depths.reserve(sprite_count);
     }
 }
 
@@ -531,8 +531,8 @@ void SpriteFileWriter::WriteBitmap(const BitmapData &image)
     if (!_out)
         return;
     // Add index entry and write resulting data to the stream
-    soff_t sproff = _out->GetPosition();
-    _index.Offsets.push_back(sproff);
+    soff_t sprite_offset = _out->GetPosition();
+    _index.Offsets.push_back(sprite_offset);
     _index.Widths.push_back(image.GetWidth());
     _index.Heights.push_back(image.GetHeight());
     _index.Depths.push_back(image.GetColorDepth());
@@ -544,8 +544,8 @@ void SpriteFileWriter::WriteEmptySlot()
 {
     if (!_out)
         return;
-    soff_t sproff = _out->GetPosition();
-    _index.Offsets.push_back(sproff);
+    soff_t sprite_offset = _out->GetPosition();
+    _index.Offsets.push_back(sprite_offset);
     _index.Widths.push_back(0);
     _index.Heights.push_back(0);
     _index.Depths.push_back(0);
@@ -557,8 +557,8 @@ void SpriteFileWriter::WriteRawData(const SpriteDatHeader &hdr, const uint8_t *d
 {
     if (!_out)
         return;
-    soff_t sproff = _out->GetPosition();
-    _index.Offsets.push_back(sproff);
+    soff_t sprite_offset = _out->GetPosition();
+    _index.Offsets.push_back(sprite_offset);
     _index.Widths.push_back(hdr.Width);
     _index.Heights.push_back(hdr.Height);
     _index.Depths.push_back(hdr.BPP * 8);

@@ -85,7 +85,7 @@ public:
         ItemIterator End() { return Items.end(); }
         ConstItemIterator CBegin() const { return Items.begin(); }
         ConstItemIterator CEnd() const { return Items.end(); }
-        ItemIterator InsertItem(ItemIterator item, const ItemDef &itemdef);
+        ItemIterator InsertItem(ItemIterator item, const ItemDef &item_def);
 
     private:
         String Header; // section's heading line

@@ -276,31 +276,31 @@ static void bmp_read_32bit_line(int length, Stream *in, unsigned char *current_l
 /* bmp_read_image:
  *  For reading the noncompressed BMP image format.
  */
-static void bmp_read_image(Stream *in, PixelBuffer &pxdata, const BMP_InfoHeader &infoheader)
+static void bmp_read_image(Stream *in, PixelBuffer &px_data, const BMP_InfoHeader &info_header)
 {
     int i, line, height, dir;
 
-    height = infoheader.h;
+    height = info_header.h;
     line = height < 0 ? 0 : height - 1;
     dir = height < 0 ? 1 : -1;
     height = std::abs(height);
 
     for (i = 0; i < height; i++, line += dir)
     {
-        unsigned char *current_line = pxdata.GetLine(line);
-        switch (infoheader.bpp)
+        unsigned char *current_line = px_data.GetLine(line);
+        switch (info_header.bpp)
         {
-        case 1: bmp_read_1bit_line(infoheader.w, in, current_line); break;
+        case 1: bmp_read_1bit_line(info_header.w, in, current_line); break;
 
-        case 4: bmp_read_4bit_line(infoheader.w, in, current_line); break;
+        case 4: bmp_read_4bit_line(info_header.w, in, current_line); break;
 
-        case 8: bmp_read_8bit_line(infoheader.w, in, current_line); break;
+        case 8: bmp_read_8bit_line(info_header.w, in, current_line); break;
 
-        case 16: bmp_read_16bit_line(infoheader.w, in, current_line); break;
+        case 16: bmp_read_16bit_line(info_header.w, in, current_line); break;
 
-        case 24: bmp_read_24bit_line(infoheader.w, in, current_line); break;
+        case 24: bmp_read_24bit_line(info_header.w, in, current_line); break;
 
-        case 32: bmp_read_32bit_line(infoheader.w, in, current_line); break;
+        case 32: bmp_read_32bit_line(info_header.w, in, current_line); break;
         }
     }
 }
@@ -308,22 +308,22 @@ static void bmp_read_image(Stream *in, PixelBuffer &pxdata, const BMP_InfoHeader
 /* bmp_read_RLE8_compressed_image:
  *  For reading the 8 bit RLE compressed BMP image format.
  */
-static void bmp_read_RLE8_compressed_image(Stream *in, PixelBuffer &pxdata, const BMP_InfoHeader &hdr)
+static void bmp_read_RLE8_compressed_image(Stream *in, PixelBuffer &px_data, const BMP_InfoHeader &hdr)
 {
     unsigned char count, val, val0;
     int j, pos, line;
-    int eolflag, eopicflag;
+    int end_of_line, end_of_picture;
 
-    eopicflag = 0;
+    end_of_picture = 0;
     line = hdr.h - 1;
 
-    while (eopicflag == 0)
+    while (end_of_picture == 0)
     {
-        pos = 0;     /* x position in bitmap */
-        eolflag = 0; /* end of line flag */
-        unsigned char *current_line = pxdata.GetLine(line);
+        pos = 0;         /* x position in bitmap */
+        end_of_line = 0; /* end of line flag */
+        unsigned char *current_line = px_data.GetLine(line);
 
-        while ((eolflag == 0) && (eopicflag == 0))
+        while ((end_of_line == 0) && (end_of_picture == 0))
         {
             count = in->ReadInt8();
             val = in->ReadInt8();
@@ -340,9 +340,9 @@ static void bmp_read_RLE8_compressed_image(Stream *in, PixelBuffer &pxdata, cons
             {
                 switch (val)
                 {
-                case 0: /* end of line flag */ eolflag = 1; break;
+                case 0: /* end of line flag */ end_of_line = 1; break;
 
-                case 1: /* end of picture flag */ eopicflag = 1; break;
+                case 1: /* end of picture flag */ end_of_picture = 1; break;
 
                 case 2: /* displace picture */
                     count = in->ReadInt8();
@@ -366,36 +366,36 @@ static void bmp_read_RLE8_compressed_image(Stream *in, PixelBuffer &pxdata, cons
             }
 
             if (pos - 1 > (int)hdr.w)
-                eolflag = 1;
+                end_of_line = 1;
         }
 
         line--;
         if (line < 0)
-            eopicflag = 1;
+            end_of_picture = 1;
     }
 }
 
 /* bmp_read_RLE4_compressed_image:
  *  For reading the 4 bit RLE compressed BMP image format.
  */
-static void bmp_read_RLE4_compressed_image(Stream *in, PixelBuffer &pxdata, const BMP_InfoHeader &hdr)
+static void bmp_read_RLE4_compressed_image(Stream *in, PixelBuffer &px_data, const BMP_InfoHeader &hdr)
 {
     unsigned char b[8];
     unsigned char count;
     unsigned short val0, val;
     int j, k, pos, line;
-    int eolflag, eopicflag;
+    int end_of_line, end_of_picture;
 
-    eopicflag = 0; /* end of picture flag */
+    end_of_picture = 0; /* end of picture flag */
     line = hdr.h - 1;
 
-    while (eopicflag == 0)
+    while (end_of_picture == 0)
     {
         pos = 0;
-        eolflag = 0; /* end of line flag */
-        unsigned char *current_line = pxdata.GetLine(line);
+        end_of_line = 0; /* end of line flag */
+        unsigned char *current_line = px_data.GetLine(line);
 
-        while ((eolflag == 0) && (eopicflag == 0))
+        while ((end_of_line == 0) && (end_of_picture == 0))
         {
             count = in->ReadInt8();
             val = static_cast<unsigned char>(in->ReadInt8());
@@ -414,9 +414,9 @@ static void bmp_read_RLE4_compressed_image(Stream *in, PixelBuffer &pxdata, cons
             {
                 switch (val)
                 {
-                case 0: /* end of line */ eolflag = 1; break;
+                case 0: /* end of line */ end_of_line = 1; break;
 
-                case 1: /* end of picture */ eopicflag = 1; break;
+                case 1: /* end of picture */ end_of_picture = 1; break;
 
                 case 2: /* displace image */
                     count = in->ReadInt8();
@@ -449,24 +449,24 @@ static void bmp_read_RLE4_compressed_image(Stream *in, PixelBuffer &pxdata, cons
             }
 
             if (pos - 1 > (int)hdr.w)
-                eolflag = 1;
+                end_of_line = 1;
         }
 
         line--;
         if (line < 0)
-            eopicflag = 1;
+            end_of_picture = 1;
     }
 }
 
 /* bmp_read_bitfields_image:
  *  For reading the bitfield compressed BMP image format.
  */
-static void bmp_read_bitfields_image(Stream *in, PixelBuffer &pxdata, const BMP_InfoHeader &hdr)
+static void bmp_read_bitfields_image(Stream *in, PixelBuffer &px_data, const BMP_InfoHeader &hdr)
 {
     int k, i, line, height, dir;
     int color_depth;
     int bytes_per_pixel;
-    int red, grn, blu, alpha;
+    int red, green, blue, alpha;
     unsigned int buffer;
 
     height = hdr.h;
@@ -474,9 +474,9 @@ static void bmp_read_bitfields_image(Stream *in, PixelBuffer &pxdata, const BMP_
     dir = height < 0 ? 1 : -1;
     height = ABS(height);
 
-    color_depth = pxdata.GetColorDepth();
+    color_depth = px_data.GetColorDepth();
     assert(color_depth >= 8); // following algorithm is not suitable for < 8 bit pp
-    bytes_per_pixel = PixelFormatToPixelBytes(pxdata.GetFormat());
+    bytes_per_pixel = PixelFormatToPixelBytes(px_data.GetFormat());
 
     for (i = 0; i < height; i++, line += dir)
     {
@@ -487,35 +487,35 @@ static void bmp_read_bitfields_image(Stream *in, PixelBuffer &pxdata, const BMP_
             if (color_depth == 15)
             {
                 red = (buffer >> 10) & 0x1f;
-                grn = (buffer >> 5) & 0x1f;
-                blu = (buffer) & 0x1f;
-                buffer = (red << _rgb_r_shift_15) | (grn << _rgb_g_shift_15) | (blu << _rgb_b_shift_15);
+                green = (buffer >> 5) & 0x1f;
+                blue = (buffer) & 0x1f;
+                buffer = (red << _rgb_r_shift_15) | (green << _rgb_g_shift_15) | (blue << _rgb_b_shift_15);
             }
             else if (color_depth == 16)
             {
                 red = (buffer >> 11) & 0x1f;
-                grn = (buffer >> 5) & 0x3f;
-                blu = (buffer) & 0x1f;
-                buffer = (red << _rgb_r_shift_16) | (grn << _rgb_g_shift_16) | (blu << _rgb_b_shift_16);
+                green = (buffer >> 5) & 0x3f;
+                blue = (buffer) & 0x1f;
+                buffer = (red << _rgb_r_shift_16) | (green << _rgb_g_shift_16) | (blue << _rgb_b_shift_16);
             }
             else if (color_depth == 24)
             {
                 red = (buffer >> 16) & 0xff;
-                grn = (buffer >> 8) & 0xff;
-                blu = (buffer) & 0xff;
-                buffer = (red << _rgb_r_shift_32) | (grn << _rgb_g_shift_32) | (blu << _rgb_b_shift_32);
+                green = (buffer >> 8) & 0xff;
+                blue = (buffer) & 0xff;
+                buffer = (red << _rgb_r_shift_32) | (green << _rgb_g_shift_32) | (blue << _rgb_b_shift_32);
             }
             else if (color_depth == 32)
             {
                 alpha = (buffer >> 24) & 0xff;
                 red = (buffer >> 16) & 0xff;
-                grn = (buffer >> 8) & 0xff;
-                blu = (buffer) & 0xff;
-                buffer = (alpha << _rgb_a_shift_32) | (red << _rgb_r_shift_32) | (grn << _rgb_g_shift_32) |
-                         (blu << _rgb_b_shift_32);
+                green = (buffer >> 8) & 0xff;
+                blue = (buffer) & 0xff;
+                buffer = (alpha << _rgb_a_shift_32) | (red << _rgb_r_shift_32) | (green << _rgb_g_shift_32) |
+                         (blue << _rgb_b_shift_32);
             }
 
-            unsigned char *current_line = pxdata.GetLine(line);
+            unsigned char *current_line = px_data.GetLine(line);
             memcpy(&current_line[k * bytes_per_pixel], &buffer, bytes_per_pixel);
         }
 
@@ -691,13 +691,13 @@ PixelBuffer LoadBMP(Stream *in, PixelFormat *src_fmt, RGB *pal)
 
     const soff_t format_at = in->GetPosition(); // starting offset
 
-    int16_t bmpType = in->ReadInt16(); /* file type */
-    hdr.bfSize = in->ReadInt32();      /* size of the BMP file in bytes  */
-    in->ReadInt16();                   /* Reserved */
-    in->ReadInt16();                   /* Reserved */
-    hdr.offsetBits = in->ReadInt32();  /* offset, starting address of the image data bytes */
+    int16_t bmp_type = in->ReadInt16(); /* file type */
+    hdr.bfSize = in->ReadInt32();       /* size of the BMP file in bytes  */
+    in->ReadInt16();                    /* Reserved */
+    in->ReadInt16();                    /* Reserved */
+    hdr.offsetBits = in->ReadInt32();   /* offset, starting address of the image data bytes */
 
-    if (bmpType != 0x4D42 || /* not bitmap type */
+    if (bmp_type != 0x4D42 || /* not bitmap type */
         hdr.bfSize == 0)
     {
         return {};
@@ -820,8 +820,8 @@ PixelBuffer LoadBMP(Stream *in, PixelFormat *src_fmt, RGB *pal)
         }
     }
 
-    PixelBuffer pxdata(w, h, ColorDepthToPixelFormat(bpp));
-    if (!pxdata)
+    PixelBuffer px_data(w, h, ColorDepthToPixelFormat(bpp));
+    if (!px_data)
     {
         return {};
     }
@@ -831,10 +831,10 @@ PixelBuffer LoadBMP(Stream *in, PixelFormat *src_fmt, RGB *pal)
 
     switch (hdr.compression)
     {
-    case kBI_RGB_None: bmp_read_image(in, pxdata, hdr); break;
-    case kBI_RLE8: bmp_read_RLE8_compressed_image(in, pxdata, hdr); break;
-    case kBI_RLE4: bmp_read_RLE4_compressed_image(in, pxdata, hdr); break;
-    case kBI_BitFields: bmp_read_bitfields_image(in, pxdata, hdr); break;
+    case kBI_RGB_None: bmp_read_image(in, px_data, hdr); break;
+    case kBI_RLE8: bmp_read_RLE8_compressed_image(in, px_data, hdr); break;
+    case kBI_RLE4: bmp_read_RLE4_compressed_image(in, px_data, hdr); break;
+    case kBI_BitFields: bmp_read_bitfields_image(in, px_data, hdr); break;
     default: return {}; // unsupported compression type
     }
 
@@ -843,7 +843,7 @@ PixelBuffer LoadBMP(Stream *in, PixelFormat *src_fmt, RGB *pal)
         *src_fmt = ColorDepthToPixelFormat(hdr.bpp);
     }
 
-    return pxdata;
+    return px_data;
 }
 
 } // namespace ImageFile

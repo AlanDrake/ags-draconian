@@ -501,9 +501,9 @@ void JointRTTI::Join(const RTTI &rtti, std::unordered_map<uint32_t, uint32_t> &l
     {
         // For the type lookups, construct the "fully qualified name"
         // by combining the location's name, and the type's own name.
-        const String fullname = String::FromFormat("%s::%s", rtti._locs[local_type.loc_id].name, local_type.name);
+        const String full_name = String::FromFormat("%s::%s", rtti._locs[local_type.loc_id].name, local_type.name);
         // TODO: refactor adding new and replacing old entries
-        auto global_it = _rttiLookup.find(fullname);
+        auto global_it = _rttiLookup.find(full_name);
         if (global_it != _rttiLookup.end())
         { // only override if the existing loc was marked as "generated"
             if ((_types[global_it->second].flags & kType_Generated) == 0)
@@ -522,7 +522,7 @@ void JointRTTI::Join(const RTTI &rtti, std::unordered_map<uint32_t, uint32_t> &l
             new_types.push_back(JoinType(local_type, _types.size(), &rtti._strings[local_type.name_stri], rtti._fields,
                                          rtti._strings, type_l2g));
             // add new type to a global lookup
-            _rttiLookup.insert(std::make_pair(fullname, new_types.back()));
+            _rttiLookup.insert(std::make_pair(full_name, new_types.back()));
         }
     }
 
@@ -1058,41 +1058,41 @@ String PrintRTTI(const RTTI &rtti)
 
     const char *hr = "-------------------------------------------------------------------------------";
     const char *dbhr = "===============================================================================";
-    String fullstr;
-    fullstr.AppendFmt("%s\nRTTI\n%s\n", dbhr, dbhr);
+    String full_str;
+    full_str.AppendFmt("%s\nRTTI\n%s\n", dbhr, dbhr);
 
     for (const auto &ti : types)
     {
-        fullstr.AppendFmt("%-12s(%-3u) %s\n", "Type:", ti.this_id, ti.name);
-        fullstr.AppendFmt("%-12s(%-3u) %s\n", "Location:", ti.location->id, ti.location->name);
+        full_str.AppendFmt("%-12s(%-3u) %s\n", "Type:", ti.this_id, ti.name);
+        full_str.AppendFmt("%-12s(%-3u) %s\n", "Location:", ti.location->id, ti.location->name);
         if (ti.base_id > 0u)
         {
-            fullstr.AppendFmt("%-12s(%-3u) %s\n", "Base:", ti.base->this_id, ti.base->name);
+            full_str.AppendFmt("%-12s(%-3u) %s\n", "Base:", ti.base->this_id, ti.base->name);
         }
         if (ti.parent_id > 0u)
         {
-            fullstr.AppendFmt("%-12s(%-3u) %s\n", "Parent:", ti.parent->this_id, ti.parent->name);
+            full_str.AppendFmt("%-12s(%-3u) %s\n", "Parent:", ti.parent->this_id, ti.parent->name);
         }
 
         if (ti.field_num > 0u)
         {
-            fullstr.Append("Fields:\n");
+            full_str.Append("Fields:\n");
             uint32_t index = 0u;
             for (const auto *fi = ti.first_field; fi; fi = fi->next_field, ++index)
             {
-                fullstr.AppendFmt("%4u |%4u: %-24s: (%-3u) %s\n", index, fi->offset, fi->name, fi->type->this_id,
-                                  fi->type->name);
+                full_str.AppendFmt("%4u |%4u: %-24s: (%-3u) %s\n", index, fi->offset, fi->name, fi->type->this_id,
+                                   fi->type->name);
             }
         }
         else
         {
-            fullstr.AppendFmt("%-12snone\n", "Fields:");
+            full_str.AppendFmt("%-12snone\n", "Fields:");
         }
-        fullstr.AppendFmt("%s\n", hr);
+        full_str.AppendFmt("%s\n", hr);
     }
 
-    fullstr.Append(dbhr);
-    return fullstr;
+    full_str.Append(dbhr);
+    return full_str;
 }
 
 static void FmtField(String &s, const RTTI::Type *t, uint32_t f_flags, const char *f_name)
@@ -1101,31 +1101,31 @@ static void FmtField(String &s, const RTTI::Type *t, uint32_t f_flags, const cha
                 (f_flags & RTTI::kField_Array) ? "[]" : "", f_name ? f_name : "");
 }
 
-String PrintScriptTOC(const ScriptTOC &toc, const char *scriptname)
+String PrintScriptTOC(const ScriptTOC &toc, const char *script_name)
 {
-    const auto glvars = toc.GetGlobalVariables();
+    const auto global_vars = toc.GetGlobalVariables();
     const auto funcs = toc.GetFunctions();
-    const auto locvars = toc.GetLocalVariables();
+    const auto local_vars = toc.GetLocalVariables();
 
     const char *hr = "-------------------------------------------------------------------------------";
     const char *dbhr = "===============================================================================";
-    String fullstr;
-    fullstr.AppendFmt("%s\nScript '%s' Table of Contents\n%s\n", dbhr, scriptname, dbhr);
+    String full_str;
+    full_str.AppendFmt("%s\nScript '%s' Table of Contents\n%s\n", dbhr, script_name, dbhr);
 
     // Exclude imported variables from this list
     uint32_t own_glvars = 0u;
-    for (const auto &var : glvars)
+    for (const auto &var : global_vars)
         if ((var.v_flags & ScriptTOC::kVariable_Import) == 0)
             own_glvars++;
 
-    fullstr.AppendFmt("Global variables (%d):\n%s\n", own_glvars, hr);
-    for (const auto &var : glvars)
+    full_str.AppendFmt("Global variables (%d):\n%s\n", own_glvars, hr);
+    for (const auto &var : global_vars)
     {
         if ((var.v_flags & ScriptTOC::kVariable_Import) != 0)
             continue;
-        fullstr.AppendFmt("%-8u: ", var.offset);
-        FmtField(fullstr, var.type, var.f_flags, var.name);
-        fullstr.AppendChar('\n');
+        full_str.AppendFmt("%-8u: ", var.offset);
+        FmtField(full_str, var.type, var.f_flags, var.name);
+        full_str.AppendChar('\n');
     }
 
     // Exclude imported functions from this list
@@ -1134,38 +1134,38 @@ String PrintScriptTOC(const ScriptTOC &toc, const char *scriptname)
         if ((fn.flags & ScriptTOC::kFunction_Import) == 0)
             own_funcs++;
 
-    fullstr.AppendFmt("%s\nFunctions (%d):\n%s\n", dbhr, own_funcs, hr);
+    full_str.AppendFmt("%s\nFunctions (%d):\n%s\n", dbhr, own_funcs, hr);
     for (const auto &fn : funcs)
     {
         if ((fn.flags & ScriptTOC::kFunction_Import) != 0)
             continue;
-        FmtField(fullstr, fn.return_type, fn.rv_flags, nullptr);
-        fullstr.AppendFmt("%s ( ", fn.name);
+        FmtField(full_str, fn.return_type, fn.rv_flags, nullptr);
+        full_str.AppendFmt("%s ( ", fn.name);
         for (const auto *p = fn.first_param; p; p = p->next_field)
         {
             if (p != fn.first_param)
-                fullstr.Append(", ");
-            FmtField(fullstr, p->type, p->flags, p->name);
+                full_str.Append(", ");
+            FmtField(full_str, p->type, p->flags, p->name);
         }
         if (fn.flags & ScriptTOC::kFunction_Variadic)
-            fullstr.Append(", ...");
-        fullstr.AppendFmt(" )\n    Bytecode scope: %u - %u\n", fn.scope_begin, fn.scope_end);
+            full_str.Append(", ...");
+        full_str.AppendFmt(" )\n    Bytecode scope: %u - %u\n", fn.scope_begin, fn.scope_end);
 
         if (fn.local_data_num > 0u)
         {
-            fullstr.AppendFmt("Local data (%d):\n", fn.local_data_num);
+            full_str.AppendFmt("Local data (%d):\n", fn.local_data_num);
             for (const auto *var = fn.local_data; var; var = var->next_local)
             {
-                fullstr.AppendFmt("%u - %u:%+4d: ", var->scope_begin, var->scope_end, var->offset);
-                FmtField(fullstr, var->type, var->f_flags, var->name);
-                fullstr.AppendChar('\n');
+                full_str.AppendFmt("%u - %u:%+4d: ", var->scope_begin, var->scope_end, var->offset);
+                FmtField(full_str, var->type, var->f_flags, var->name);
+                full_str.AppendChar('\n');
             }
         }
-        fullstr.AppendFmt("%s\n", hr);
+        full_str.AppendFmt("%s\n", hr);
     }
 
-    fullstr.Append(dbhr);
-    return fullstr;
+    full_str.Append(dbhr);
+    return full_str;
 }
 
 } // namespace AGS

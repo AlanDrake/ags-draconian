@@ -72,11 +72,12 @@ inline ScriptAPIVersion ScriptAPIFromSourceName(const String &name)
     return kScriptAPI_Undefined;
 }
 
-inline bool ReadAndAssertCount(Stream *in, const char *objname, uint32_t expected, HError &err)
+inline bool ReadAndAssertCount(Stream *in, const char *object_name, uint32_t expected, HError &err)
 {
     uint32_t count = in->ReadInt32();
     if (count != expected)
-        err = new Error(String::FromFormat("Mismatching number of %s: read %u expected %u", objname, count, expected));
+        err = new Error(
+            String::FromFormat("Mismatching number of %s: read %u expected %u", object_name, count, expected));
     return !err.HasError();
 }
 
@@ -88,7 +89,7 @@ inline bool ReadAndAssertCount(Stream *in, const char *objname, uint32_t expecte
 // do not have a shared parent class (also we work with a vector of them here...).
 // Revise this later?
 template <typename TObj, typename TObjIter>
-HError ReadScriptEventsTablesForObjects(TObjIter begin, TObjIter end, const char *objname, Stream *in)
+HError ReadScriptEventsTablesForObjects(TObjIter begin, TObjIter end, const char *object_name, Stream *in)
 {
     // TODO: figure out a more optimal way for handling all the operations here,
     // perhaps join schema read and remap into the member of the ScriptEventSchema class?
@@ -101,7 +102,7 @@ HError ReadScriptEventsTablesForObjects(TObjIter begin, TObjIter end, const char
     const bool must_remap = schema.CreateRemap(TObj::GetEventSchema(), remap);
 
     size_t obj_count = end - begin;
-    if (!ReadAndAssertCount(in, objname, static_cast<uint32_t>(obj_count), err))
+    if (!ReadAndAssertCount(in, object_name, static_cast<uint32_t>(obj_count), err))
         return err;
 
     for (size_t i = 0; i < obj_count; ++i)
@@ -120,19 +121,20 @@ HError ReadScriptEventsTablesForObjects(TObjIter begin, TObjIter end, const char
 // Reads ScriptEventSchema and ScriptEventsTables for an object list.
 // This is a variant for the objects stored in a std::vector
 template <typename TObj>
-HError ReadScriptEventsTablesForObjects(std::vector<TObj> &objs, const char *objname, Stream *in)
+HError ReadScriptEventsTablesForObjects(std::vector<TObj> &objs, const char *object_name, Stream *in)
 {
     return ReadScriptEventsTablesForObjects<TObj, typename std::vector<TObj>::iterator>(objs.begin(), objs.end(),
-                                                                                        objname, in);
+                                                                                        object_name, in);
 }
 
 // Reads ScriptEventSchema and ScriptEventsTables for an object list.
 // This is a variant for the objects stored in a C-style array.
 // TODO: store these in a vector too at some point, and remove this variant.
 template <typename TObj, size_t ObjListSize>
-HError ReadScriptEventsTablesForObjects(TObj (&objs)[ObjListSize], size_t obj_count, const char *objname, Stream *in)
+HError ReadScriptEventsTablesForObjects(TObj (&objs)[ObjListSize], size_t obj_count, const char *object_name,
+                                        Stream *in)
 {
-    return ReadScriptEventsTablesForObjects<TObj, TObj *>(objs, objs + obj_count, objname, in);
+    return ReadScriptEventsTablesForObjects<TObj, TObj *>(objs, objs + obj_count, object_name, in);
 }
 
 // Searches the input string for the macro placeholder surrounded by '@',

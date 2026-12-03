@@ -28,17 +28,17 @@ int currentline = 0;
 // name of currently compiling script or script section
 std::string ccCurScriptName;
 
-void ccSetOption(int optbit, int onoroff)
+void ccSetOption(int option_bit, int enabled)
 {
-    if (onoroff)
-        ccCompOptions |= optbit;
+    if (enabled)
+        ccCompOptions |= option_bit;
     else
-        ccCompOptions &= ~optbit;
+        ccCompOptions &= ~option_bit;
 }
 
-int ccGetOption(int optbit)
+int ccGetOption(int option_bit)
 {
-    if (ccCompOptions & optbit)
+    if (ccCompOptions & option_bit)
         return 1;
 
     return 0;
@@ -69,23 +69,23 @@ String cc_get_err_callstack(int max_lines)
     return cc_has_error() ? ccError.CallStack : cc_get_callstack(max_lines);
 }
 
-void cc_error(AGS_FORMAT_STRING_ARG const char *descr, ...)
+void cc_error(AGS_FORMAT_STRING_ARG const char *description, ...)
 {
     ccError.IsUserError = false;
-    if (descr[0] == '!')
+    if (description[0] == '!')
     {
         ccError.IsUserError = true;
-        descr++;
+        description++;
     }
 
     va_list ap;
-    va_start(ap, descr);
-    String displbuf = String::FromFormatV(descr, ap);
+    va_start(ap, description);
+    String message = String::FromFormatV(description, ap);
     va_end(ap);
 
     // TODO: because this global ccError is a global shared variable,
     // we have to use project-dependent function to format the final message
-    ccError.ErrorString = cc_format_error(displbuf);
+    ccError.ErrorString = cc_format_error(message);
     ccError.CallStack = cc_get_callstack();
     ccError.HasError = 1;
     ccError.Line = currentline;

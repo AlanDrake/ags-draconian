@@ -224,7 +224,7 @@ enum ScriptAPIVersion
 
 // The name of a script API level for the user; the names the game source has are
 // kScriptAPISourceNames in data/data_helpers.h, extend that list together with the enum above
-const char *GetScriptAPIName(ScriptAPIVersion v);
+const char *GetScriptAPIName(ScriptAPIVersion version);
 
 // Determines whether the graphics renderer should scale sprites at the final
 // screen resolution, as opposed to native resolution

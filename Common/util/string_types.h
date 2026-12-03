@@ -50,12 +50,12 @@ inline size_t Hash_LowerCase(const char *data, const size_t len)
 inline size_t Hash_Utf8LowerCase(const char *data, const size_t len)
 {
     uint32_t hash = PRIME_NUMBER;
-    Utf8::Rune r;
+    Utf8::Rune rune;
     char buf[Utf8::UtfSz + 1]{};
     for (const char *ptr = data; *ptr;)
     {
-        ptr += Utf8::GetChar(ptr, Utf8::UtfSz, &r);
-        size_t lower_sz = Utf8::SetChar(Utf8::ToLower(r), buf, Utf8::UtfSz);
+        ptr += Utf8::GetChar(ptr, Utf8::UtfSz, &rune);
+        size_t lower_sz = Utf8::SetChar(Utf8::ToLower(rune), buf, Utf8::UtfSz);
         for (size_t i = 0; i < lower_sz; ++i)
             hash = (SECONDARY_NUMBER * hash) ^ (uint8_t)(buf[i]);
     }

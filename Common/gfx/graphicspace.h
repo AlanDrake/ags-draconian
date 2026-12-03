@@ -218,14 +218,14 @@ private:
         if (flip_y)
             rel_y = 1.f - rel_y;
         // in the destination rectangle (post-scaling), from the local origin
-        const float pivotx = (g_aabb.Left + g_aabb.GetWidth() * rel_x) * sx;
-        const float pivoty = (g_aabb.Top + g_aabb.GetHeight() * rel_y) * sy;
+        const float pivot_x = (g_aabb.Left + g_aabb.GetWidth() * rel_x) * sx;
+        const float pivot_y = (g_aabb.Top + g_aabb.GetHeight() * rel_y) * sy;
         // World->local transform
         W2LTransform = glmex::make_inv_transform2d(-world_x, -world_y, sx_inv, sy_inv,
-                                                   static_cast<float>(-Math::DegreesToRadians(rot)), pivotx, pivoty);
+                                                   static_cast<float>(-Math::DegreesToRadians(rot)), pivot_x, pivot_y);
         // Local->world transform + AABB
         L2WTransform = glmex::make_transform2d(world_x, world_y, sx, sy,
-                                               static_cast<float>(Math::DegreesToRadians(rot)), -pivotx, -pivoty);
+                                               static_cast<float>(Math::DegreesToRadians(rot)), -pivot_x, -pivot_y);
         // Make the graphical AABB (note: have to translate to the local coord center first)
         //const Rect local_g_aabb = Rect::MoveBy(g_aabb, -local_srcx, -local_srcy);
         _AABB = glmex::full_transform(g_aabb, L2WTransform);

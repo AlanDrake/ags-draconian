@@ -127,10 +127,13 @@ public:
     AssetLibEntry GetLibraryEntry(size_t index) const;
     // Tells whether asset exists in any of the registered search locations
     bool DoesAssetExist(const String &asset_name, const String &filter = "") const;
-    inline bool DoesAssetExist(const AssetPath &apath) const { return DoesAssetExist(apath.Name, apath.Filter); }
+    inline bool DoesAssetExist(const AssetPath &asset_path) const
+    {
+        return DoesAssetExist(asset_path.Name, asset_path.Filter);
+    }
     // Tries to get asset's "file time" (last modification time).
     // Note that for the assets packed within a CLIB format this will return library's time instead.
-    bool GetAssetTime(const String &asset_name, time_t &ft, const String &filter = "") const;
+    bool GetAssetTime(const String &asset_name, time_t &file_time, const String &filter = "") const;
     // Searches in all the registered locations and collects a list of
     // FileEntry objects corresponding to assets, using given wildcard pattern.
     // The provided entries contain full asset name, which may include subpaths
@@ -142,9 +145,9 @@ public:
     std::unique_ptr<Stream> OpenAsset(const String &asset_name) const;
     // Open asset stream, providing a single filter to search in matching libraries
     std::unique_ptr<Stream> OpenAsset(const String &asset_name, const String &filter) const;
-    inline std::unique_ptr<Stream> OpenAsset(const AssetPath &apath) const
+    inline std::unique_ptr<Stream> OpenAsset(const AssetPath &asset_path) const
     {
-        return OpenAsset(apath.Name, apath.Filter);
+        return OpenAsset(asset_path.Name, asset_path.Filter);
     }
 
 private:

@@ -74,7 +74,7 @@ public:
     static AGS::Common::FieldTable<AudioClipDef> Fields();
 
     static AudioFileType GetAudioFileTypeFromExt(const char *ext);
-    static const char *GetExtFromAudioFileType(AudioFileType filetype);
+    static const char *GetExtFromAudioFileType(AudioFileType file_type);
 
     void ReadFromFile(AGS::Common::Stream *in);
     void WriteToFile(AGS::Common::Stream *out) const;

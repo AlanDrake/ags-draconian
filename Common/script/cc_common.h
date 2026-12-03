@@ -40,8 +40,8 @@
 #define SCOPT_KEEPUNUSEDIMPORTS 0x2000 // keep the names of imports that no code uses (for a check of a header)
 #define SCOPT_HIGHEST           SCOPT_KEEPUNUSEDIMPORTS
 
-extern void ccSetOption(int optbit, int on);
-extern int ccGetOption(int optbit);
+extern void ccSetOption(int option_bit, int enabled);
+extern int ccGetOption(int option_bit);
 
 // error reporting
 

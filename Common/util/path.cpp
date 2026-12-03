@@ -495,16 +495,16 @@ String GetPathInForeignAsset(const String &filename)
 #endif
 
 #if AGS_PLATFORM_OS_WINDOWS
-String WidePathToUTF8(const wchar_t *ws)
+String WidePathToUTF8(const wchar_t *wide_path)
 {
     char buf[MAX_PATH_SZ];
-    int need_size = WideCharToMultiByte(CP_UTF8, 0, ws, -1, nullptr, 0, nullptr, nullptr);
-    char *pbuf = (need_size <= MAX_PATH_SZ) ? buf : new char[need_size];
-    WideCharToMultiByte(CP_UTF8, 0, ws, -1, pbuf, need_size, nullptr, nullptr);
-    String s = pbuf;
-    if (pbuf != buf)
-        delete[] pbuf;
-    return s;
+    int need_size = WideCharToMultiByte(CP_UTF8, 0, wide_path, -1, nullptr, 0, nullptr, nullptr);
+    char *out_buf = (need_size <= MAX_PATH_SZ) ? buf : new char[need_size];
+    WideCharToMultiByte(CP_UTF8, 0, wide_path, -1, out_buf, need_size, nullptr, nullptr);
+    String utf8 = out_buf;
+    if (out_buf != buf)
+        delete[] out_buf;
+    return utf8;
 }
 #endif
 

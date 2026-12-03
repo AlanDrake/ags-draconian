@@ -91,16 +91,16 @@ struct FieldTable;
 
 
 // Converts character flags (CHF_*) to matching RoomObject flags (OBJF_*)
-inline int CharFlagsToObjFlags(int chflags)
+inline int CharFlagsToObjFlags(int char_flags)
 {
     using namespace AGS::Common;
-    return FlagToFlag(chflags, CHF_NOINTERACT, OBJF_NOINTERACT) |
-           FlagToFlag(chflags, CHF_NOWALKBEHINDS, OBJF_NOWALKBEHINDS) | FlagToFlag(chflags, CHF_HASTINT, OBJF_HASTINT) |
-           FlagToFlag(chflags, CHF_HASLIGHT, OBJF_HASLIGHT) |
+    return FlagToFlag(char_flags, CHF_NOINTERACT, OBJF_NOINTERACT) |
+           FlagToFlag(char_flags, CHF_NOWALKBEHINDS, OBJF_NOWALKBEHINDS) |
+           FlagToFlag(char_flags, CHF_HASTINT, OBJF_HASTINT) | FlagToFlag(char_flags, CHF_HASLIGHT, OBJF_HASLIGHT) |
            // following flags are inverse
-           FlagToNoFlag(chflags, CHF_NOLIGHTING, OBJF_USEREGIONTINTS) |
-           FlagToNoFlag(chflags, CHF_MANUALSCALING, OBJF_USEROOMSCALING) |
-           FlagToNoFlag(chflags, CHF_NOBLOCKING, OBJF_SOLID);
+           FlagToNoFlag(char_flags, CHF_NOLIGHTING, OBJF_USEREGIONTINTS) |
+           FlagToNoFlag(char_flags, CHF_MANUALSCALING, OBJF_USEROOMSCALING) |
+           FlagToNoFlag(char_flags, CHF_NOBLOCKING, OBJF_SOLID);
 }
 
 // Character event indexes
@@ -211,7 +211,7 @@ struct CharacterDef
         return InventoryQuantity.count(item_id) > 0 ? InventoryQuantity.at(item_id) : 0;
     }
 
-    void set_item_quantity(int item_id, int quant);
+    void set_item_quantity(int item_id, int quantity);
 
     // Provides a script events table
     const AGS::Common::ScriptEventTable &GetEvents() const { return Events; }

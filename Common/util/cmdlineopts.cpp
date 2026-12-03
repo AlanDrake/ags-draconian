@@ -76,7 +76,7 @@ ParseResult Parse(const std::vector<String> &args, const std::set<String> &opt_p
 
 ParseResult Parse(int argc, const char *const argv[], const std::set<String> &opt_params_with_values)
 {
-    ParseResult parseResult;
+    ParseResult parse_result;
 
     std::vector<String> args(argv + 1, argv + argc);
 
@@ -89,7 +89,7 @@ ParseResult Parse(int argc, const char *const argv[], const std::set<String> &op
 #endif
         )
         {
-            parseResult.HelpRequested = true;
+            parse_result.HelpRequested = true;
             break; // we don't fully exit here in case this is used in a command line that requires `--console-attach`
         }
     }
@@ -100,7 +100,7 @@ ParseResult Parse(int argc, const char *const argv[], const std::set<String> &op
 
         if (arg[0] != '-')
         {
-            parseResult.PosArgs.emplace_back(args[i]);
+            parse_result.PosArgs.emplace_back(args[i]);
             continue;
         }
 
@@ -115,7 +115,7 @@ ParseResult Parse(int argc, const char *const argv[], const std::set<String> &op
                 {
                     String val = arg;
                     val.ClipLeft(opt_param_with_value.GetLength());
-                    parseResult.OptWithValue.emplace_back(opt_param_with_value, val);
+                    parse_result.OptWithValue.emplace_back(opt_param_with_value, val);
                     cont = true;
                     break;
                 }
@@ -124,7 +124,7 @@ ParseResult Parse(int argc, const char *const argv[], const std::set<String> &op
                 continue;
 
             // it's just a regular `--opt` that has no values
-            parseResult.Opt.emplace(arg);
+            parse_result.Opt.emplace(arg);
             continue;
         }
 
@@ -132,16 +132,16 @@ ParseResult Parse(int argc, const char *const argv[], const std::set<String> &op
         // we guard agains the last one missing the value, cause we would access an invalid position
         if (i + 1 < args.size())
         {
-            parseResult.OptWithValue.emplace_back(arg, args[i + 1]);
+            parse_result.OptWithValue.emplace_back(arg, args[i + 1]);
             ++i; // skip next value, it is not a free parameter (it's Val!)
         }
         else
         {
-            parseResult.OptWithMissingValue = arg;
+            parse_result.OptWithMissingValue = arg;
         }
     }
 
-    return parseResult;
+    return parse_result;
 }
 
 } // namespace CmdLineOpts

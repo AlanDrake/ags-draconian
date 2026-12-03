@@ -35,11 +35,11 @@
 FILE *ags_fopen(const char *path, const char *mode)
 {
 #if AGS_PLATFORM_OS_WINDOWS
-    WCHAR wpath[MAX_PATH_SZ];
-    MultiByteToWideChar(CP_UTF8, 0, path, -1, wpath, MAX_PATH_SZ);
-    WCHAR wmode[10];
-    MultiByteToWideChar(CP_UTF8, 0, mode, -1, wmode, 10);
-    return _wfopen(wpath, wmode);
+    WCHAR wide_path[MAX_PATH_SZ];
+    MultiByteToWideChar(CP_UTF8, 0, path, -1, wide_path, MAX_PATH_SZ);
+    WCHAR wide_mode[10];
+    MultiByteToWideChar(CP_UTF8, 0, mode, -1, wide_mode, 10);
+    return _wfopen(wide_path, wide_mode);
 #else  // POSIX
     return fopen(path, mode);
 #endif // POSIX
@@ -101,9 +101,9 @@ file_off_t ags_ftell(FILE *stream)
 int ags_file_exists(const char *path)
 {
 #if AGS_PLATFORM_OS_WINDOWS
-    WCHAR wstr[MAX_PATH_SZ];
-    MultiByteToWideChar(CP_UTF8, 0, path, -1, wstr, MAX_PATH_SZ);
-    return PathFileExistsW(wstr) && !PathIsDirectoryW(wstr);
+    WCHAR wide_path[MAX_PATH_SZ];
+    MultiByteToWideChar(CP_UTF8, 0, path, -1, wide_path, MAX_PATH_SZ);
+    return PathFileExistsW(wide_path) && !PathIsDirectoryW(wide_path);
 #else  // POSIX
     struct stat path_stat;
     if (stat(path, &path_stat) != 0)
@@ -117,9 +117,9 @@ int ags_file_exists(const char *path)
 int ags_directory_exists(const char *path)
 {
 #if AGS_PLATFORM_OS_WINDOWS
-    WCHAR wstr[MAX_PATH_SZ];
-    MultiByteToWideChar(CP_UTF8, 0, path, -1, wstr, MAX_PATH_SZ);
-    return PathFileExistsW(wstr) && PathIsDirectoryW(wstr);
+    WCHAR wide_path[MAX_PATH_SZ];
+    MultiByteToWideChar(CP_UTF8, 0, path, -1, wide_path, MAX_PATH_SZ);
+    return PathFileExistsW(wide_path) && PathIsDirectoryW(wide_path);
 #else  // POSIX
     struct stat path_stat;
     if (stat(path, &path_stat) != 0)
@@ -133,9 +133,9 @@ int ags_directory_exists(const char *path)
 int ags_path_exists(const char *path)
 {
 #if AGS_PLATFORM_OS_WINDOWS
-    WCHAR wstr[MAX_PATH_SZ];
-    MultiByteToWideChar(CP_UTF8, 0, path, -1, wstr, MAX_PATH_SZ);
-    return PathFileExistsW(wstr);
+    WCHAR wide_path[MAX_PATH_SZ];
+    MultiByteToWideChar(CP_UTF8, 0, path, -1, wide_path, MAX_PATH_SZ);
+    return PathFileExistsW(wide_path);
 #else  // POSIX
     struct stat path_stat;
     if (stat(path, &path_stat) != 0)
@@ -149,10 +149,10 @@ int ags_path_exists(const char *path)
 file_off_t ags_file_size(const char *path)
 {
 #if AGS_PLATFORM_OS_WINDOWS
-    WCHAR wstr[MAX_PATH_SZ];
-    MultiByteToWideChar(CP_UTF8, 0, path, -1, wstr, MAX_PATH_SZ);
+    WCHAR wide_path[MAX_PATH_SZ];
+    MultiByteToWideChar(CP_UTF8, 0, path, -1, wide_path, MAX_PATH_SZ);
     struct _stat64 path_stat;
-    if (_wstat64(wstr, &path_stat) != 0)
+    if (_wstat64(wide_path, &path_stat) != 0)
     {
         return -1;
     }
@@ -170,10 +170,10 @@ file_off_t ags_file_size(const char *path)
 time_t ags_file_time(const char *path)
 {
 #if AGS_PLATFORM_OS_WINDOWS
-    WCHAR wstr[MAX_PATH_SZ];
-    MultiByteToWideChar(CP_UTF8, 0, path, -1, wstr, MAX_PATH_SZ);
+    WCHAR wide_path[MAX_PATH_SZ];
+    MultiByteToWideChar(CP_UTF8, 0, path, -1, wide_path, MAX_PATH_SZ);
     struct _stat64 path_stat;
-    if (_wstat64(wstr, &path_stat) != 0)
+    if (_wstat64(wide_path, &path_stat) != 0)
     {
         return -1;
     }
@@ -191,34 +191,34 @@ time_t ags_file_time(const char *path)
 int ags_file_remove(const char *path)
 {
 #if AGS_PLATFORM_OS_WINDOWS
-    WCHAR wstr[MAX_PATH_SZ];
-    MultiByteToWideChar(CP_UTF8, 0, path, -1, wstr, MAX_PATH_SZ);
-    return !DeleteFileW(wstr); // inverse DeleteFile's result to match 0 = success
-#else                          // POSIX
+    WCHAR wide_path[MAX_PATH_SZ];
+    MultiByteToWideChar(CP_UTF8, 0, path, -1, wide_path, MAX_PATH_SZ);
+    return !DeleteFileW(wide_path); // inverse DeleteFile's result to match 0 = success
+#else                               // POSIX
     return remove(path);
-#endif                         // POSIX
+#endif                              // POSIX
 }
 
 int ags_file_rename(const char *src, const char *dst, int overwrite)
 {
 #if AGS_PLATFORM_OS_WINDOWS
-    WCHAR wsrc[MAX_PATH_SZ], wdst[MAX_PATH_SZ];
-    MultiByteToWideChar(CP_UTF8, 0, src, -1, wsrc, MAX_PATH_SZ);
-    MultiByteToWideChar(CP_UTF8, 0, dst, -1, wdst, MAX_PATH_SZ);
+    WCHAR wide_src[MAX_PATH_SZ], wide_dst[MAX_PATH_SZ];
+    MultiByteToWideChar(CP_UTF8, 0, src, -1, wide_src, MAX_PATH_SZ);
+    MultiByteToWideChar(CP_UTF8, 0, dst, -1, wide_dst, MAX_PATH_SZ);
     // Windows errors when trying to rename to an existing file
-    if (PathFileExistsW(wdst))
+    if (PathFileExistsW(wide_dst))
     {
         if (overwrite)
         {
-            if (!DeleteFileW(wdst))
+            if (!DeleteFileW(wide_dst))
                 return 1;
-            return !MoveFileW(wsrc, wdst); // inverse MoveFile's result to match 0 = success
+            return !MoveFileW(wide_src, wide_dst); // inverse MoveFile's result to match 0 = success
         }
         return 0; // if we're told to not overwrite, then return success
     }
     else
     {
-        return !MoveFileW(wsrc, wdst); // inverse MoveFile's result to match 0 = success
+        return !MoveFileW(wide_src, wide_dst); // inverse MoveFile's result to match 0 = success
     }
 #else  // POSIX
     if (overwrite || !ags_file_exists(dst))
@@ -230,11 +230,11 @@ int ags_file_rename(const char *src, const char *dst, int overwrite)
 int ags_file_copy(const char *src, const char *dst, int overwrite)
 {
 #if AGS_PLATFORM_OS_WINDOWS
-    WCHAR wsrc[MAX_PATH_SZ], wdst[MAX_PATH_SZ];
-    MultiByteToWideChar(CP_UTF8, 0, src, -1, wsrc, MAX_PATH_SZ);
-    MultiByteToWideChar(CP_UTF8, 0, dst, -1, wdst, MAX_PATH_SZ);
-    return !CopyFileW(wsrc, wdst, !overwrite); // inverse CopyFile's result to match 0 = success
-#else                                          // POSIX
+    WCHAR wide_src[MAX_PATH_SZ], wide_dst[MAX_PATH_SZ];
+    MultiByteToWideChar(CP_UTF8, 0, src, -1, wide_src, MAX_PATH_SZ);
+    MultiByteToWideChar(CP_UTF8, 0, dst, -1, wide_dst, MAX_PATH_SZ);
+    return !CopyFileW(wide_src, wide_dst, !overwrite); // inverse CopyFile's result to match 0 = success
+#else                                                  // POSIX
     int fd_src, fd_dst;
     int dst_flags;
     char buf[4096];   // CHECKME: larger buffer? malloc a bigger one on heap?
@@ -279,7 +279,7 @@ int ags_file_copy(const char *src, const char *dst, int overwrite)
         return -1;
     // At this point read_num contains either 0 or -1 as error
     return read_num;
-#endif                                         // POSIX
+#endif                                                 // POSIX
 }
 
 int ags_file_link(const char *src, const char *dst, int overwrite)
@@ -288,28 +288,28 @@ int ags_file_link(const char *src, const char *dst, int overwrite)
     if (ags_file_exists(dst) != 0)
         ags_file_remove(dst);
 #if AGS_PLATFORM_OS_WINDOWS
-    WCHAR wsrc[MAX_PATH_SZ], wdst[MAX_PATH_SZ];
-    MultiByteToWideChar(CP_UTF8, 0, src, -1, wsrc, MAX_PATH_SZ);
-    MultiByteToWideChar(CP_UTF8, 0, dst, -1, wdst, MAX_PATH_SZ);
-    return !CreateHardLinkW(wdst, wsrc, NULL); // inverse CreateHardLinkW's result to match 0 = success
-#else                                          // POSIX
+    WCHAR wide_src[MAX_PATH_SZ], wide_dst[MAX_PATH_SZ];
+    MultiByteToWideChar(CP_UTF8, 0, src, -1, wide_src, MAX_PATH_SZ);
+    MultiByteToWideChar(CP_UTF8, 0, dst, -1, wide_dst, MAX_PATH_SZ);
+    return !CreateHardLinkW(wide_dst, wide_src, NULL); // inverse CreateHardLinkW's result to match 0 = success
+#else                                                  // POSIX
     return link(src, dst);
-#endif                                         // POSIX
+#endif                                                 // POSIX
 }
 
 int ags_file_truncate(const char *path, file_off_t length)
 {
 #if AGS_PLATFORM_OS_WINDOWS
-    WCHAR wpath[MAX_PATH_SZ];
-    MultiByteToWideChar(CP_UTF8, 0, path, -1, wpath, MAX_PATH_SZ);
-    HANDLE hFile =
-        CreateFileW(wpath, GENERIC_WRITE, FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (hFile == INVALID_HANDLE_VALUE)
+    WCHAR wide_path[MAX_PATH_SZ];
+    MultiByteToWideChar(CP_UTF8, 0, path, -1, wide_path, MAX_PATH_SZ);
+    HANDLE file =
+        CreateFileW(wide_path, GENERIC_WRITE, FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file == INVALID_HANDLE_VALUE)
         return -1;
     LARGE_INTEGER pos = {.QuadPart = length};
-    SetFilePointerEx(hFile, pos, NULL, FILE_BEGIN);
-    SetEndOfFile(hFile);
-    CloseHandle(hFile);
+    SetFilePointerEx(file, pos, NULL, FILE_BEGIN);
+    SetEndOfFile(file);
+    CloseHandle(file);
     return 0;
 #else
     return truncate(path, length);

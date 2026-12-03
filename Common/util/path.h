@@ -109,7 +109,7 @@ String GetPathInForeignAsset(const String &filename);
 // NOTE: these are only required for internal util implementations
 #if AGS_PLATFORM_OS_WINDOWS
 // Converts system wide-char path into a UTF-8 string
-String WidePathToUTF8(const wchar_t *ws);
+String WidePathToUTF8(const wchar_t *wide_path);
 #endif
 } // namespace Path
 

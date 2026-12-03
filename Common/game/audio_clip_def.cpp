@@ -68,9 +68,9 @@ FieldTable<AudioClipDef> AudioClipDef::Fields()
     return eAudioFileUndefined;
 }
 
-/*static */ const char *AudioClipDef::GetExtFromAudioFileType(AudioFileType filetype)
+/*static */ const char *AudioClipDef::GetExtFromAudioFileType(AudioFileType file_type)
 {
-    switch (filetype)
+    switch (file_type)
     {
     case eAudioFileOGG: return "ogg";
     case eAudioFileMP3: return "mp3";

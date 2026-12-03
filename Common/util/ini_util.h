@@ -40,32 +40,32 @@ typedef std::map<String, StringOrderMap> ConfigTree;
 // the "enumeration" reading, but not to reading a normal numeric value.
 // See to use ParseEnum instead for these cases, and make min/max methods
 // *clamp* the input value to a range.
-bool CfgReadItem(const ConfigTree &cfg, const String &sectn, const String &item, String &value);
-int CfgReadInt(const ConfigTree &cfg, const String &sectn, const String &item, int def = 0);
-int CfgReadInt(const ConfigTree &cfg, const String &sectn, const String &item, int min, int max, int def = 0);
-inline bool CfgReadBoolInt(const ConfigTree &cfg, const String &sectn, const String &item, bool def = false)
+bool CfgReadItem(const ConfigTree &cfg, const String &section, const String &item, String &value);
+int CfgReadInt(const ConfigTree &cfg, const String &section, const String &item, int def = 0);
+int CfgReadInt(const ConfigTree &cfg, const String &section, const String &item, int min, int max, int def = 0);
+inline bool CfgReadBoolInt(const ConfigTree &cfg, const String &section, const String &item, bool def = false)
 {
-    return CfgReadInt(cfg, sectn, item, 0, 1, def) != 0;
+    return CfgReadInt(cfg, section, item, 0, 1, def) != 0;
 }
-uint64_t CfgReadUInt64(const ConfigTree &cfg, const String &sectn, const String &item, uint64_t def = 0);
-float CfgReadFloat(const ConfigTree &cfg, const String &sectn, const String &item, float def = 0.f);
-String CfgReadString(const ConfigTree &cfg, const String &sectn, const String &item, const String &def = "");
+uint64_t CfgReadUInt64(const ConfigTree &cfg, const String &section, const String &item, uint64_t def = 0);
+float CfgReadFloat(const ConfigTree &cfg, const String &section, const String &item, float def = 0.f);
+String CfgReadString(const ConfigTree &cfg, const String &section, const String &item, const String &def = "");
 // Looks up for a item key in a given section, returns actual key if one exists, or empty string otherwise,
 // optionally compares item name in case-insensitive way.
 // NOTE: this is a compatibility hack, in case we cannot enforce key case-sensitivity in some case.
-String CfgFindKey(const ConfigTree &cfg, const String &sectn, const String &item, bool nocase = false);
+String CfgFindKey(const ConfigTree &cfg, const String &section, const String &item, bool nocase = false);
 
 //
 // Helper functions for writing values into a ConfigTree
-void CfgWriteInt(ConfigTree &cfg, const String &sectn, const String &item, int64_t value);
-void CfgWriteUInt(ConfigTree &cfg, const String &sectn, const String &item, uint64_t value);
-inline void CfgWriteBoolInt(ConfigTree &cfg, const String &sectn, const String &item, bool value)
+void CfgWriteInt(ConfigTree &cfg, const String &section, const String &item, int64_t value);
+void CfgWriteUInt(ConfigTree &cfg, const String &section, const String &item, uint64_t value);
+inline void CfgWriteBoolInt(ConfigTree &cfg, const String &section, const String &item, bool value)
 {
-    CfgWriteInt(cfg, sectn, item, static_cast<int64_t>(value));
+    CfgWriteInt(cfg, section, item, static_cast<int64_t>(value));
 }
-void CfgWriteFloat(ConfigTree &cfg, const String &sectn, const String &item, float value);
-void CfgWriteFloat(ConfigTree &cfg, const String &sectn, const String &item, float value, unsigned precision);
-void CfgWriteString(ConfigTree &cfg, const String &sectn, const String &item, const String &value);
+void CfgWriteFloat(ConfigTree &cfg, const String &section, const String &item, float value);
+void CfgWriteFloat(ConfigTree &cfg, const String &section, const String &item, float value, unsigned precision);
+void CfgWriteString(ConfigTree &cfg, const String &section, const String &item, const String &value);
 
 
 class IniFile;

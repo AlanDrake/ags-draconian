@@ -165,9 +165,10 @@ public:
 
     // Tells if the given game sprite is valid, by this table (the engine's Game has one of the same name that reads its
     // live table)
-    inline bool IsSpriteValid(int sprnum) const
+    inline bool IsSpriteValid(int sprite_id) const
     {
-        return (sprnum >= 0) && (static_cast<size_t>(sprnum) < SpriteInfos.size()) && SpriteInfos[sprnum].IsValid();
+        return (sprite_id >= 0) && (static_cast<size_t>(sprite_id) < SpriteInfos.size()) &&
+               SpriteInfos[sprite_id].IsValid();
     }
 
     // Returns a cursor index with standard Walk mode, or -1 if there's none
@@ -183,7 +184,7 @@ public:
     // Returns a cursor index with standard Wait mode, or -1 if there's none
     int GetModeWait() const { return _roleCursors[kCursorRole_Wait]; }
     // Tells if the given cursor has the specific role
-    bool HasCursorRole(int curs, CursorRole role) const { return MouseCursors[curs].Role == role; }
+    bool HasCursorRole(int cursor_id, CursorRole role) const { return MouseCursors[cursor_id].Role == role; }
 
     // The game's entities as loaded from the game file (ReadGameData reads into them). The engine's Game keeps a live
     // copy of each of these lists, with the same name (PLAN.md 5.1a). The game file reader does not link the GUIs to
@@ -211,10 +212,10 @@ public:
     // The special member functions are out of line (game_def.cpp), where the element types of the vectors
     // above are complete
     GameDef();
-    GameDef(GameDef &&gss);
+    GameDef(GameDef &&other);
     ~GameDef();
 
-    GameDef &operator=(GameDef &&gss);
+    GameDef &operator=(GameDef &&other);
 
     // Tells whether the serialized game data contains certain components
     struct SerializeInfo

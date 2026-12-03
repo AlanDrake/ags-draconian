@@ -72,8 +72,8 @@ void IniFile::ItemDef::SetValue(const String &value)
     }
     else
     { // inserting value behind the key
-        StrPos valpos(Key.second, Key.second);
-        ReplaceSubString(Line, valpos, String::FromFormat("=%s", value.GetCStr()));
+        StrPos value_pos(Key.second, Key.second);
+        ReplaceSubString(Line, value_pos, String::FromFormat("=%s", value.GetCStr()));
     }
 }
 
@@ -99,16 +99,16 @@ IniFile::SectionDef::SectionDef(const String &line, const StrPos &name)
     Name = name;
 }
 
-IniFile::ItemIterator IniFile::SectionDef::InsertItem(ItemIterator item, const ItemDef &itemdef)
+IniFile::ItemIterator IniFile::SectionDef::InsertItem(ItemIterator item, const ItemDef &item_def)
 {
-    return Items.insert(item, itemdef);
+    return Items.insert(item, item_def);
 }
 
 IniFile::ItemIterator IniFile::InsertItem(SectionIterator sec, ItemIterator item, const String &key,
                                           const String &value)
 {
-    ItemDef itemdef(key, value);
-    return sec->InsertItem(item, itemdef);
+    ItemDef item_def(key, value);
+    return sec->InsertItem(item, item_def);
 }
 
 IniFile::SectionIterator IniFile::InsertSection(SectionIterator sec, const String &name)
@@ -116,8 +116,8 @@ IniFile::SectionIterator IniFile::InsertSection(SectionIterator sec, const Strin
     if (name.IsEmpty())
         return _sections.end(); // do not allow adding random global sections
 
-    SectionDef secdef(name);
-    return _sections.insert(sec, secdef);
+    SectionDef section_def(name);
+    return _sections.insert(sec, section_def);
 }
 
 
@@ -185,8 +185,8 @@ void IniFile::Read(std::unique_ptr<Stream> &&in)
         if ((endl - pstr >= 2 && *pstr == '/' && *(pstr + 1) == '/') ||
             (endl - pstr >= 1 && (*pstr == '#' || *pstr == ';')))
         {
-            StrPos nullpos(0u, 0u);
-            cur_section->InsertItem(cur_section->End(), ItemDef(line, nullpos, nullpos, String::NoIndex));
+            StrPos null_pos(0u, 0u);
+            cur_section->InsertItem(cur_section->End(), ItemDef(line, null_pos, null_pos, String::NoIndex));
             continue;
         }
 
@@ -201,8 +201,8 @@ void IniFile::Read(std::unique_ptr<Stream> &&in)
             ParsePaddedString(++pstr, pstr_end, str_at, str_end);
             if (str_end == str_at)
                 continue; // inappropriate data or empty string
-            StrPos namepos(str_at - cstr, str_end - cstr);
-            _sections.push_back(SectionDef(line, namepos));
+            StrPos name_pos(str_at - cstr, str_end - cstr);
+            _sections.push_back(SectionDef(line, name_pos));
             cur_section = &_sections.back();
         }
         else
@@ -220,17 +220,17 @@ void IniFile::Read(std::unique_ptr<Stream> &&in)
             if (str_end == str_at)
                 continue; // inappropriate data or empty string
             // Create an item and parse value, if any
-            StrPos keypos(str_at - cstr, str_end - cstr);
-            StrPos valpos(0u, 0u);
+            StrPos key_pos(str_at - cstr, str_end - cstr);
+            StrPos value_pos(0u, 0u);
             size_t sep_at = String::NoIndex;
             if (pstr != endl)
             {
                 sep_at = pstr - cstr;
                 ParsePaddedString(++pstr, endl, str_at, str_end);
-                valpos.first = str_at - cstr;
-                valpos.second = str_end - cstr;
+                value_pos.first = str_at - cstr;
+                value_pos.second = str_end - cstr;
             }
-            cur_section->InsertItem(cur_section->End(), ItemDef(line, keypos, valpos, sep_at));
+            cur_section->InsertItem(cur_section->End(), ItemDef(line, key_pos, value_pos, sep_at));
         }
     } while (!reader.EOS());
 }

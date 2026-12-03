@@ -206,7 +206,7 @@ MFLUtil::MFLError MFLUtil::ReadSigsAndVersion(Stream *in, MFLVersion *p_lib_vers
 
 MFLUtil::MFLError MFLUtil::ReadSingleFileLib(AssetLibInfo &lib, Stream *in)
 {
-    char passwmodifier = in->ReadInt8();
+    char password_modifier = in->ReadInt8();
     in->ReadInt8();             // unused byte
     lib.LibFileNames.resize(1); // only one library part
     size_t asset_count = (uint16_t)in->ReadInt16();
@@ -220,7 +220,7 @@ MFLUtil::MFLError MFLUtil::ReadSingleFileLib(AssetLibInfo &lib, Stream *in)
         in->Read(fn_buf, SingleFilePswLen);
         fn_buf[SingleFilePswLen] = 0;
         for (char *c = fn_buf; *c; ++c)
-            *c -= passwmodifier;
+            *c -= password_modifier;
         lib.AssetInfos[i].FileName = fn_buf;
         lib.AssetInfos[i].LibUid = 0;
     }
@@ -445,18 +445,18 @@ void MFLUtil::OverwriteEnder(soff_t lib_offset, MFLVersion lib_version, Stream *
 
 void MFLUtil::DecryptText(char *text)
 {
-    size_t adx = 0;
+    size_t key_index = 0;
     while (true)
     {
-        text[0] -= EncryptionString[adx];
+        text[0] -= EncryptionString[key_index];
         if (text[0] == 0)
             break;
 
-        adx++;
+        key_index++;
         text++;
 
-        if (adx > 10) // CHECKME: why 10?
-            adx = 0;
+        if (key_index > 10) // CHECKME: why 10?
+            key_index = 0;
     }
 }
 

@@ -160,22 +160,22 @@ void GUIControl::SetBorderWidth(int border_width)
     }
 }
 
-void GUIControl::SetPaddingX(int padx)
+void GUIControl::SetPaddingX(int padding_x)
 {
-    padx = std::max(0, padx);
-    if (PaddingX != padx)
+    padding_x = std::max(0, padding_x);
+    if (PaddingX != padding_x)
     {
-        PaddingX = padx;
+        PaddingX = padding_x;
         UpdateControlRect();
     }
 }
 
-void GUIControl::SetPaddingY(int pady)
+void GUIControl::SetPaddingY(int padding_y)
 {
-    pady = std::max(0, pady);
-    if (PaddingY != pady)
+    padding_y = std::max(0, padding_y);
+    if (PaddingY != padding_y)
     {
-        PaddingY = pady;
+        PaddingY = padding_y;
         UpdateControlRect();
     }
 }

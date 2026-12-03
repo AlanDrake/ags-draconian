@@ -235,13 +235,13 @@ size_t TransformStream::Read(void *buffer, size_t size)
 
 int32_t TransformStream::ReadByte()
 {
-    uint8_t c;
-    auto bytes_read = Read(&c, 1);
+    uint8_t value;
+    auto bytes_read = Read(&value, 1);
     if (bytes_read != 1)
     {
         return EOF;
     }
-    return c;
+    return value;
 }
 
 size_t TransformStream::Write(const void *buffer, size_t size)
@@ -266,8 +266,8 @@ size_t TransformStream::Write(const void *buffer, size_t size)
 
 int32_t TransformStream::WriteByte(uint8_t val)
 {
-    auto sz = Write(&val, 1);
-    if (sz != 1)
+    auto written = Write(&val, 1);
+    if (written != 1)
     {
         return -1;
     }

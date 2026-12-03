@@ -43,8 +43,8 @@ static StreamSeek RWopsSeekToAGS(int whence)
 
 static Sint64 rwops_seek(SDL_RWops *context, Sint64 offset, int whence)
 {
-    auto *s = static_cast<Stream *>(context->hidden.unknown.data1);
-    return s->Seek(offset, RWopsSeekToAGS(whence));
+    auto *stream = static_cast<Stream *>(context->hidden.unknown.data1);
+    return stream->Seek(offset, RWopsSeekToAGS(whence));
 }
 
 static size_t rwops_read(SDL_RWops *context, void *ptr, size_t size, size_t maxnum)
@@ -71,17 +71,17 @@ static int rwops_close(SDL_RWops *context)
 
 SDL_RWops *OpenRWops(std::unique_ptr<Stream> ags_stream)
 {
-    SDL_RWops *c = SDL_AllocRW();
-    if (!c)
+    SDL_RWops *rwops = SDL_AllocRW();
+    if (!rwops)
         return nullptr;
-    c->size = rwops_size;
-    c->seek = rwops_seek;
-    c->read = rwops_read;
-    c->write = rwops_write;
-    c->close = rwops_close;
-    c->type = RWopsType;
-    c->hidden.unknown.data1 = ags_stream.release();
-    return c;
+    rwops->size = rwops_size;
+    rwops->seek = rwops_seek;
+    rwops->read = rwops_read;
+    rwops->write = rwops_write;
+    rwops->close = rwops_close;
+    rwops->type = RWopsType;
+    rwops->hidden.unknown.data1 = ags_stream.release();
+    return rwops;
 }
 
 } // namespace SDL2Util

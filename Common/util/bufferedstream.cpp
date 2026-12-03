@@ -172,16 +172,16 @@ size_t BufferedStream::Read(void *buffer, size_t size)
         assert(_position >= _bufferPosition &&
                static_cast<uint64_t>(_position) < static_cast<uint64_t>(_bufferPosition + _buffer.size()));
 
-        soff_t bufferOffset = _position - _bufferPosition;
-        assert(bufferOffset >= 0);
-        size_t bytesLeft = _buffer.size() - (size_t)bufferOffset;
-        size_t chunkSize = std::min<size_t>(bytesLeft, size);
+        soff_t buffer_offset = _position - _bufferPosition;
+        assert(buffer_offset >= 0);
+        size_t bytes_left = _buffer.size() - (size_t)buffer_offset;
+        size_t chunk_size = std::min<size_t>(bytes_left, size);
 
-        std::memcpy(to, _buffer.data() + bufferOffset, chunkSize);
+        std::memcpy(to, _buffer.data() + buffer_offset, chunk_size);
 
-        to += chunkSize;
-        _position += chunkSize;
-        size -= chunkSize;
+        to += chunk_size;
+        _position += chunk_size;
+        size -= chunk_size;
     }
     return to - static_cast<uint8_t *>(buffer);
 }

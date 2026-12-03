@@ -36,86 +36,86 @@ const Rune utfmin[UtfSz + 1] = {0, 0, 0x80, 0x800, 0x10000};
 const Rune utfmax[UtfSz + 1] = {0x10FFFF, 0x7F, 0x7FF, 0xFFFF, 0x10FFFF};
 
 
-inline size_t Validate(Rune *u, size_t i)
+inline size_t Validate(Rune *rune, size_t len)
 {
-    if (*u < utfmin[i] || *u > utfmax[i] || (0xD800 <= *u && *u <= 0xDFFF))
-        *u = RuneInvalid;
-    for (i = 1; *u > utfmax[i]; ++i)
+    if (*rune < utfmin[len] || *rune > utfmax[len] || (0xD800 <= *rune && *rune <= 0xDFFF))
+        *rune = RuneInvalid;
+    for (len = 1; *rune > utfmax[len]; ++len)
         ;
-    return i;
+    return len;
 }
 
-inline Rune DecodeByte(unsigned char c, size_t *i)
+inline Rune DecodeByte(unsigned char byte, size_t *len)
 {
-    for (*i = 0; *i < UtfSz + 1; ++(*i))
-        if ((c & utfmask[*i]) == utfbyte[*i])
-            return c & ~utfmask[*i];
+    for (*len = 0; *len < UtfSz + 1; ++(*len))
+        if ((byte & utfmask[*len]) == utfbyte[*len])
+            return byte & ~utfmask[*len];
     return 0;
 }
 
-inline char EncodeByte(Rune u, size_t i)
+inline char EncodeByte(Rune rune, size_t len)
 {
-    return utfbyte[i] | (u & ~utfmask[i]);
+    return utfbyte[len] | (rune & ~utfmask[len]);
 }
 
 // Read a single utf8 codepoint from the c-string;
 // returns codepoint's size in bytes (may be used to advance string pos)
-inline size_t GetChar(const char *c, size_t clen, Rune *u)
+inline size_t GetChar(const char *str, size_t max_len, Rune *rune)
 {
-    size_t i, j, len, type;
-    Rune udecoded;
-    if (!clen || !*c)
+    size_t at, read, seq_len, byte_type;
+    Rune decoded;
+    if (!max_len || !*str)
     {
-        *u = 0;
+        *rune = 0;
         return 0;
     }
-    *u = RuneInvalid;
-    udecoded = DecodeByte(c[0], &len);
-    if (len < 1 || len > UtfSz)
+    *rune = RuneInvalid;
+    decoded = DecodeByte(str[0], &seq_len);
+    if (seq_len < 1 || seq_len > UtfSz)
         return 1;
-    for (i = 1, j = 1; i < clen && j < len; ++i, ++j)
+    for (at = 1, read = 1; at < max_len && read < seq_len; ++at, ++read)
     {
-        udecoded = (udecoded << 6) | DecodeByte(c[i], &type);
-        if (type != 0)
-            return j;
+        decoded = (decoded << 6) | DecodeByte(str[at], &byte_type);
+        if (byte_type != 0)
+            return read;
     }
-    if (j < len)
+    if (read < seq_len)
         return 0;
-    *u = udecoded;
-    Validate(u, len);
-    return len;
+    *rune = decoded;
+    Validate(rune, seq_len);
+    return seq_len;
 }
 
 // Convert utf8 codepoint to the string representation and write to the buffer
-inline size_t SetChar(Rune u, char *c, size_t clen)
+inline size_t SetChar(Rune rune, char *dst, size_t dst_len)
 {
-    size_t len, i;
-    len = Validate(&u, 0);
-    if (len > UtfSz || len > clen)
+    size_t len, at;
+    len = Validate(&rune, 0);
+    if (len > UtfSz || len > dst_len)
         return 0;
-    for (i = len - 1; i != 0; --i)
+    for (at = len - 1; at != 0; --at)
     {
-        c[i] = EncodeByte(u, 0);
-        u >>= 6;
+        dst[at] = EncodeByte(rune, 0);
+        rune >>= 6;
     }
-    c[0] = EncodeByte(u, len);
+    dst[0] = EncodeByte(rune, len);
     return len;
 }
 
 // Takes a utf8 string pointer and advances it one char forward, unless it hits the end of the string
-inline const char *ForwardOneChar(const char *c, const char *end)
+inline const char *ForwardOneChar(const char *str, const char *end)
 {
-    for (; c < end && ((*(++c) & 0xC0) == 0x80);)
+    for (; str < end && ((*(++str) & 0xC0) == 0x80);)
         ;
-    return c;
+    return str;
 }
 
 // Takes a utf8 string pointer and rolls it back one char, unless it hits the head of same string
-inline const char *BackOneChar(const char *c, const char *front)
+inline const char *BackOneChar(const char *str, const char *front)
 {
-    for (; c > front && ((*(--c) & 0xC0) == 0x80);)
+    for (; str > front && ((*(--str) & 0xC0) == 0x80);)
         ;
-    return c;
+    return str;
 }
 
 // FIXME: move ToLower into the cpp file, it's likely that it is too big to inline
@@ -538,9 +538,9 @@ inline size_t CStrToLower(const char *src, char *dst, size_t dst_sz)
         {
             src += GetChar(src, UtfSz, &r);
             r = ToLower(r);
-            size_t clen = SetChar(r, dst, dst_sz);
-            dst += clen;
-            dst_sz -= clen;
+            size_t written = SetChar(r, dst, dst_sz);
+            dst += written;
+            dst_sz -= written;
         } while (r > 0 && r != RuneInvalid && dst_sz > 0u);
         return dst - dst_begin;
     }
@@ -609,30 +609,30 @@ inline bool IsSpace(Rune c)
 // its sequence
 inline Rune ReadCharLenient(const char *&ptr)
 {
-    const unsigned char *s = reinterpret_cast<const unsigned char *>(ptr);
+    const unsigned char *bytes = reinterpret_cast<const unsigned char *>(ptr);
     // The value is built in 32 unsigned bits: a lead byte 0xFE or 0xFF announces more bits than they hold, and the
     // value they make is whatever their low 32 bits say
-    uint32_t c = *s++;
-    if (c & 0x80)
+    uint32_t value = *bytes++;
+    if (value & 0x80)
     {
-        int n = 1;
-        while (c & (0x80u >> n))
-            n++;
-        c &= (1u << (8 - n)) - 1;
-        while (--n > 0)
+        int len = 1;
+        while (value & (0x80u >> len))
+            len++;
+        value &= (1u << (8 - len)) - 1;
+        while (--len > 0)
         {
-            const uint32_t t = *s;
-            if ((t & 0xC0) != 0x80)
+            const uint32_t next = *bytes;
+            if ((next & 0xC0) != 0x80)
             {
-                ptr = reinterpret_cast<const char *>(s);
+                ptr = reinterpret_cast<const char *>(bytes);
                 return '^';
             }
-            ++s;
-            c = (c << 6) | (t & 0x3F);
+            ++bytes;
+            value = (value << 6) | (next & 0x3F);
         }
     }
-    ptr = reinterpret_cast<const char *>(s);
-    const Rune r = static_cast<Rune>(c);
+    ptr = reinterpret_cast<const char *>(bytes);
+    const Rune r = static_cast<Rune>(value);
     return ((r < 0) || (r > 0x10FFFF) || ((r >= 0xD800) && (r <= 0xDFFF))) ? RuneInvalid : r;
 }
 

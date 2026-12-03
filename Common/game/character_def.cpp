@@ -74,16 +74,16 @@ FieldTable<CharacterDef> CharacterDef::Fields()
     return {"CharacterDef", kCharacterDefFields};
 }
 
-void CharacterDef::set_item_quantity(int item_id, int quant)
+void CharacterDef::set_item_quantity(int item_id, int quantity)
 {
-    if (quant <= 0)
+    if (quantity <= 0)
     {
         if (InventoryQuantity.count(item_id) > 0)
             InventoryQuantity.erase(item_id);
     }
     else
     {
-        InventoryQuantity[item_id] = quant;
+        InventoryQuantity[item_id] = quantity;
     }
 }
 
