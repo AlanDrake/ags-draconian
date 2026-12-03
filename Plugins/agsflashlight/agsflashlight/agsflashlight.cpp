@@ -130,7 +130,7 @@ inline void setPixel(int x, int y, int color, unsigned int *pixel)
 
 void plotCircle(int center_x, int center_y, int r, unsigned int color)
 {
-    unsigned int *pixel = *(unsigned int **)engine->GetRawBitmapSurface(g_LightBitmap);
+    unsigned int *pixel = *reinterpret_cast<unsigned int **>(engine->GetRawBitmapSurface(g_LightBitmap));
 
     int x = -r;
     int y = 0;
@@ -174,8 +174,9 @@ void ClipToRange(int &variable, int min, int max)
 
 void AlphaBlendBitmap()
 {
-    unsigned short *dest_pixel = *(unsigned short **)engine->GetRawBitmapSurface(engine->GetVirtualScreen());
-    unsigned int *source_pixel = *(unsigned int **)engine->GetRawBitmapSurface(g_LightBitmap);
+    unsigned short *dest_pixel =
+        *reinterpret_cast<unsigned short **>(engine->GetRawBitmapSurface(engine->GetVirtualScreen()));
+    unsigned int *source_pixel = *reinterpret_cast<unsigned int **>(engine->GetRawBitmapSurface(g_LightBitmap));
 
     unsigned short *current_dest_pixel = dest_pixel;
     unsigned int *current_source_pixel = source_pixel;
@@ -219,7 +220,7 @@ void DrawTint()
 {
     int x, y;
     BITMAP *screen = engine->GetVirtualScreen();
-    unsigned short *dest_pixel = *(unsigned short **)engine->GetRawBitmapSurface(screen);
+    unsigned short *dest_pixel = *reinterpret_cast<unsigned short **>(engine->GetRawBitmapSurface(screen));
 
     int32 red, blue, green, alpha;
 
@@ -270,7 +271,7 @@ void DrawDarkness()
     int x, y;
     unsigned int color = (255 - (int)((float)g_DarknessLightLevel * 2.55f)) << 24;
     BITMAP *screen = engine->GetVirtualScreen();
-    unsigned short *dest_pixel = *(unsigned short **)engine->GetRawBitmapSurface(screen);
+    unsigned short *dest_pixel = *reinterpret_cast<unsigned short **>(engine->GetRawBitmapSurface(screen));
     unsigned short *current_pixel;
 
     calc_x_n(color);
@@ -371,7 +372,7 @@ void CreateLightBitmap()
 
     // Fill with darkness color.
     unsigned int color = (255 - (int)((float)g_DarknessLightLevel * 2.55f)) << 24;
-    unsigned int *pixel = *(unsigned int **)engine->GetRawBitmapSurface(g_LightBitmap);
+    unsigned int *pixel = *reinterpret_cast<unsigned int **>(engine->GetRawBitmapSurface(g_LightBitmap));
 
     int i;
     for (i = 0; i < g_DarknessDiameter * g_DarknessDiameter; i++)
@@ -827,7 +828,7 @@ intptr_t AGS_EngineOnEvent(int event, intptr_t data)
     return 0;
 }
 
-int AGS_EngineDebugHook(const char *script_name, int line_num, int reserved)
+int AGS_EngineDebugHook(const char * /*script_name*/, int /*line_num*/, int /*reserved*/)
 {
     return 0;
 }

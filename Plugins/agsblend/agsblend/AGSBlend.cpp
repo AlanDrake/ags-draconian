@@ -169,7 +169,7 @@ int GetAlpha(int sprite, int x, int y)
     BITMAP *engine_sprite = engine->GetSpriteGraphic(sprite);
 
     unsigned char **char_buffer = engine->GetRawBitmapSurface(engine_sprite);
-    unsigned int **long_buffer = (unsigned int **)char_buffer;
+    unsigned int **long_buffer = reinterpret_cast<unsigned int **>(char_buffer);
 
     int alpha = geta32(long_buffer[y][x]);
 
@@ -183,7 +183,7 @@ int PutAlpha(int sprite, int x, int y, int alpha)
     BITMAP *engine_sprite = engine->GetSpriteGraphic(sprite);
 
     unsigned char **char_buffer = engine->GetRawBitmapSurface(engine_sprite);
-    unsigned int **long_buffer = (unsigned int **)char_buffer;
+    unsigned int **long_buffer = reinterpret_cast<unsigned int **>(char_buffer);
 
 
     int r = getr32(long_buffer[y][x]);
@@ -211,7 +211,7 @@ int HighPass(int sprite, int threshold)
     engine->GetBitmapDimensions(src, &src_width, &src_height, nullptr);
 
     unsigned char **src_char_buffer = engine->GetRawBitmapSurface(src);
-    unsigned int **src_long_buffer = (unsigned int **)src_char_buffer;
+    unsigned int **src_long_buffer = reinterpret_cast<unsigned int **>(src_char_buffer);
 
     for (int y = 0; y < src_height; y++)
     {
@@ -242,7 +242,7 @@ int Blur(int sprite, int radius)
     engine->GetBitmapDimensions(src, &src_width, &src_height, nullptr);
 
     unsigned char **src_char_buffer = engine->GetRawBitmapSurface(src);
-    unsigned int **src_long_buffer = (unsigned int **)src_char_buffer;
+    unsigned int **src_long_buffer = reinterpret_cast<unsigned int **>(src_char_buffer);
     int neg_radius = -1 * radius;
 
     // Three copies of the sprite as channel records, on the free store (not the stack): the source, the
@@ -422,10 +422,10 @@ int DrawSprite(int destination, int sprite, int x, int y, int draw_mode, int tra
         return 1; // offscreen
 
     unsigned char **src_char_buffer = engine->GetRawBitmapSurface(src);
-    unsigned int **src_long_buffer = (unsigned int **)src_char_buffer;
+    unsigned int **src_long_buffer = reinterpret_cast<unsigned int **>(src_char_buffer);
 
     unsigned char **dest_char_buffer = engine->GetRawBitmapSurface(dest);
-    unsigned int **dest_long_buffer = (unsigned int **)dest_char_buffer;
+    unsigned int **dest_long_buffer = reinterpret_cast<unsigned int **>(dest_char_buffer);
 
 
     if (src_width + x > dest_width)
@@ -697,10 +697,10 @@ int DrawAdd(int destination, int sprite, int x, int y, float scale)
         return 1; // offscreen
 
     unsigned char **src_char_buffer = engine->GetRawBitmapSurface(src);
-    unsigned int **src_long_buffer = (unsigned int **)src_char_buffer;
+    unsigned int **src_long_buffer = reinterpret_cast<unsigned int **>(src_char_buffer);
 
     unsigned char **dest_char_buffer = engine->GetRawBitmapSurface(dest);
-    unsigned int **dest_long_buffer = (unsigned int **)dest_char_buffer;
+    unsigned int **dest_long_buffer = reinterpret_cast<unsigned int **>(dest_char_buffer);
 
     if (src_width + x > dest_width)
         src_width = dest_width - x - 1;
@@ -733,9 +733,12 @@ int DrawAdd(int destination, int sprite, int x, int y, float scale)
 
             if (src_a != 0)
             {
+                // The division by 255 truncates before the float scale: the plugin's behavior, kept
+                // NOLINTBEGIN(bugprone-integer-division)
                 src_r = getr32(src_long_buffer[y_count][x_count]) * src_a / 255 * scale;
                 src_g = getg32(src_long_buffer[y_count][x_count]) * src_a / 255 * scale;
                 src_b = getb32(src_long_buffer[y_count][x_count]) * src_a / 255 * scale;
+                // NOLINTEND(bugprone-integer-division)
                 dest_a = geta32(dest_long_buffer[dest_y][dest_x]);
 
                 if (dest_a == 0)
@@ -784,10 +787,10 @@ int DrawAlpha(int destination, int sprite, int x, int y, int transparency)
         return 1; // offscreen
 
     unsigned char **src_char_buffer = engine->GetRawBitmapSurface(src);
-    unsigned int **src_long_buffer = (unsigned int **)src_char_buffer;
+    unsigned int **src_long_buffer = reinterpret_cast<unsigned int **>(src_char_buffer);
 
     unsigned char **dest_char_buffer = engine->GetRawBitmapSurface(dest);
-    unsigned int **dest_long_buffer = (unsigned int **)dest_char_buffer;
+    unsigned int **dest_long_buffer = reinterpret_cast<unsigned int **>(dest_char_buffer);
 
     if (src_width + x > dest_width)
         src_width = dest_width - x - 1;
@@ -975,7 +978,7 @@ intptr_t AGS_EngineOnEvent(int event, intptr_t data) //*** optional ***
 
 //------------------------------------------------------------------------------
 
-int AGS_EngineDebugHook(const char *script_name, int line_num, int reserved) //*** optional ***
+int AGS_EngineDebugHook(const char * /*script_name*/, int /*line_num*/, int /*reserved*/) //*** optional ***
 {
     return 0;
 }

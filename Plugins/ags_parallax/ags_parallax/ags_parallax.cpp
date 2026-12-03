@@ -242,7 +242,7 @@ intptr_t AGS_EngineOnEvent(int event, intptr_t data)
     return 0;
 }
 
-int AGS_EngineDebugHook(const char *script_name, int line_num, int reserved)
+int AGS_EngineDebugHook(const char * /*script_name*/, int /*line_num*/, int /*reserved*/)
 {
     return 0;
 }

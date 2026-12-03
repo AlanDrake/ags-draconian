@@ -181,13 +181,13 @@ void VariableWidthSpriteFontRenderer::Draw(BITMAP *src, BITMAP *dest, int dest_x
 {
     int32 src_width, src_height, dest_width, dest_height, src_color_depth, dest_color_depth;
 
-    unsigned char **src_char_buffer = _engine->GetRawBitmapSurface(src); //8bit
-    uint16_t **src_short_buffer = (uint16_t **)src_char_buffer;          //16bit;
-    uint32_t **src_long_buffer = (uint32_t **)src_char_buffer;           //32bit
+    unsigned char **src_char_buffer = _engine->GetRawBitmapSurface(src);          //8bit
+    uint16_t **src_short_buffer = reinterpret_cast<uint16_t **>(src_char_buffer); //16bit;
+    uint32_t **src_long_buffer = reinterpret_cast<uint32_t **>(src_char_buffer);  //32bit
 
-    unsigned char **dest_char_buffer = _engine->GetRawBitmapSurface(dest); //8bit
-    uint16_t **dest_short_buffer = (uint16_t **)dest_char_buffer;          //16bit;
-    uint32_t **dest_long_buffer = (uint32_t **)dest_char_buffer;           //32bit
+    unsigned char **dest_char_buffer = _engine->GetRawBitmapSurface(dest);          //8bit
+    uint16_t **dest_short_buffer = reinterpret_cast<uint16_t **>(dest_char_buffer); //16bit;
+    uint32_t **dest_long_buffer = reinterpret_cast<uint32_t **>(dest_char_buffer);  //32bit
 
     int transparent_color = _engine->GetBitmapTransparentColor(src);
 
