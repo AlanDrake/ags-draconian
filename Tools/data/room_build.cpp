@@ -16,15 +16,12 @@
 #include <algorithm>
 
 #include "data/agfreader.h"
-#include "data/data_file_writer.h"
 #include "data/sprite_utils.h"
 #include "data/xml_fields.h"
 #include "game/common_defines.h"
 #include "gfx/image_file.h"
 #include "util/file.h"
 #include "util/path.h"
-#include "util/string_utils.h"
-#include "util/utf8.h"
 
 using namespace AGS::Common;
 using namespace AGS::AGF;
@@ -60,7 +57,6 @@ HError ReadRoomBuildGame(AGFReader &reader, RoomBuildGame &game)
     game.UniqueID = opts.UniqueID;
     game.DefaultRoomMaskResolution = opts.DefaultRoomMaskResolution;
     game.ColorDepth = static_cast<int>(opts.ColorDepth) * 8;
-    game.TextCodePage = DataFileWriter::ParseGameTextEncodingCodePage(opts.GameTextEncoding);
     ReadGamePalette(game.Palette, reader.GetGameRoot());
     ReadCustomPropertySchema(game.PropertySchema, reader.GetGameRoot());
 
@@ -96,12 +92,11 @@ String MakeRoomBuildGameKey(const RoomBuildGame &game)
 {
     // Structured bindings name every member: a member added to these structs fails to compile
     // here until it is written into the key, or a room build that depends on it would be kept
-    const auto &[unique_id, mask_resolution, color_depth, code_page, palette, events, schema] = game;
+    const auto &[unique_id, mask_resolution, color_depth, palette, events, schema] = game;
     String key;
     AppendKey(key, unique_id);
     AppendKey(key, mask_resolution);
     AppendKey(key, color_depth);
-    AppendKey(key, code_page);
     AppendKey(key, static_cast<int>(palette.size()));
     for (const auto &entry : palette)
     {
@@ -140,60 +135,21 @@ RoomScriptNames GetRoomScriptNames(const RoomXml &room)
 {
     RoomScriptNames names;
     for (const auto &obj : room.Objects)
-        names.ObjectNames.push_back(obj.ScriptName);
+        if (!obj.ScriptName.IsEmpty())
+            names.ObjectNames.push_back(obj.ScriptName);
     for (const auto &hotspot : room.Hotspots)
-        names.HotspotNames.push_back(hotspot.ScriptName);
+        if (!hotspot.ScriptName.IsEmpty())
+            names.HotspotNames.push_back(hotspot.ScriptName);
     for (const auto &region : room.Regions)
-        names.RegionNames.push_back(region.ScriptName);
+        if (!region.ScriptName.IsEmpty())
+            names.RegionNames.push_back(region.ScriptName);
     for (const auto &area : room.WalkableAreas)
-        names.WalkableAreaNames.push_back(area.ScriptName);
+        if (!area.ScriptName.IsEmpty())
+            names.WalkableAreaNames.push_back(area.ScriptName);
     for (const auto &area : room.WalkBehinds)
-        names.WalkBehindNames.push_back(area.ScriptName);
+        if (!area.ScriptName.IsEmpty())
+            names.WalkBehindNames.push_back(area.ScriptName);
     return names;
-}
-
-//-----------------------------------------------------------------------------
-// Text
-//-----------------------------------------------------------------------------
-
-// Encodes UTF-8 text as Windows-1252; characters it doesn't have become '?', as with .NET
-static String Utf8ToCp1252(const String &utf8)
-{
-    // Code points for the bytes 0x80-0x9F; 0 where the code page has no character
-    static const int kHighChars[32] = {0x20AC, 0,      0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
-                                       0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0,      0x017D, 0,
-                                       0,      0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
-                                       0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0,      0x017E, 0x0178};
-    std::vector<char> out;
-    const char *const end = utf8.GetCStr() + utf8.GetLength();
-    for (const char *s = utf8.GetCStr(); s < end;)
-    {
-        // a malformed sequence gives Utf8::RuneInvalid, which the code page does not have
-        Utf8::Rune cp;
-        s += std::max<size_t>(1, Utf8::GetChar(s, end - s, &cp));
-        int byte = '?';
-        if (cp >= 0 && (cp < 0x80 || (cp >= 0xA0 && cp <= 0xFF)))
-            byte = cp;
-        else if (cp >= 0x80 && cp <= 0x9F && kHighChars[cp - 0x80] == 0)
-            byte = cp; // undefined in the code page: kept as is
-        else
-        {
-            const int *found = std::find(std::begin(kHighChars), std::end(kHighChars), cp);
-            if (cp > 0 && found != std::end(kHighChars))
-                byte = 0x80 + static_cast<int>(found - std::begin(kHighChars));
-        }
-        out.push_back(static_cast<char>(byte));
-    }
-    return String(out.data(), out.size());
-}
-
-String ConvertTextProperty(const String &utf8_text, const int code_page)
-{
-    String str = (code_page == 65001) ? utf8_text : Utf8ToCp1252(utf8_text);
-    // Escape backslashes before brackets, for '\[' support: Unescape deletes the '\'
-    // of an unrecognized sequence
-    str.Replace("\\[", "\\\\[");
-    return StrUtil::Unescape(str);
 }
 
 //-----------------------------------------------------------------------------
@@ -216,11 +172,11 @@ static void SyncWithSchema(std::vector<CustomPropertyValue> &props, const std::v
 }
 
 // AGS.Native CompileCustomProperties
-static void CompileProperties(const std::vector<CustomPropertyValue> &props, StringIMap &dst, int code_page)
+static void CompileProperties(const std::vector<CustomPropertyValue> &props, StringIMap &dst)
 {
     dst.clear();
     for (const auto &p : props)
-        dst[p.Name] = ConvertTextProperty(p.Value, code_page);
+        dst[p.Name] = TextProperty(p.Value);
 }
 
 // Writes the cursor interaction functions as a table indexed by cursor ID, keeping empty slots
@@ -269,7 +225,7 @@ static void ConvertInteractions(const InteractionsXml &inter, const RoomBuildGam
 }
 
 // The fixups of RoomsComponent: SyncRoomWithGame when loading, PerformPreSaveChecks when saving
-static HError FixupRoom(RoomXml &room, const RoomBuildGame &game)
+static void FixupRoom(RoomXml &room, const RoomBuildGame &game)
 {
     SyncWithSchema(room.Properties, game.PropertySchema);
     for (auto &hotspot : room.Hotspots)
@@ -285,29 +241,22 @@ static HError FixupRoom(RoomXml &room, const RoomBuildGame &game)
             std::swap(area.MaxScalingLevel, area.MinScalingLevel);
     }
 
+    // A room taken from another game gets the game's default mask resolution; LoadRoomImages
+    // scales its masks to it
     if (room.GameID != game.UniqueID)
     {
-        // A room taken from another game gets the game's default mask resolution; resizing
-        // the masks is left to the editor
-        if (room.MaskResolution != game.DefaultRoomMaskResolution)
-            return new Error(String::FromFormat("Room %d comes from another game and has mask resolution 1:%d; the "
-                                                "game uses 1:%d. Open and save the room in the editor first.",
-                                                room.Number, room.MaskResolution, game.DefaultRoomMaskResolution));
         room.GameID = game.UniqueID;
+        room.MaskResolution = game.DefaultRoomMaskResolution;
     }
-    return HError::None();
 }
 
 HError ConvertRoomXml(RoomXml room, const RoomBuildGame &game, RoomDef &data)
 {
-    HError err = FixupRoom(room, game);
-    if (!err)
-        return err;
+    FixupRoom(room, game);
 
     // AGS.Native convert_room_to_native
-    const int cp = game.TextCodePage;
     data = RoomDef();
-    data.Name = ConvertTextProperty(room.Description, cp);
+    data.Name = TextProperty(room.Description);
     data.ScriptName = ""; // reserved
     data.MaskResolution = room.MaskResolution;
     data.GameID = room.GameID;
@@ -339,7 +288,7 @@ HError ConvertRoomXml(RoomXml room, const RoomBuildGame &game, RoomDef &data)
         dst.X = obj.StartX;
         dst.Y = obj.StartY;
         dst.Baseline = obj.Baseline;
-        dst.Name = ConvertTextProperty(obj.DisplayName, cp);
+        dst.Name = TextProperty(obj.DisplayName);
         dst.Flags = (OBJF_ENABLED * obj.Enabled) | (OBJF_VISIBLE * obj.Visible) |
                     (OBJF_USEROOMSCALING * obj.UseRoomAreaScaling) | (OBJF_USEREGIONTINTS * obj.UseRoomAreaLighting) |
                     (OBJF_NOINTERACT * (!obj.Clickable)) | (OBJF_SOLID * obj.Solid);
@@ -347,7 +296,7 @@ HError ConvertRoomXml(RoomXml room, const RoomBuildGame &game, RoomDef &data)
                                   obj.BlockingRectangle.Height);
         dst.GraphicAnchor = obj.GraphicAnchor;
         dst.GraphicOffset = obj.GraphicOffset;
-        CompileProperties(obj.Properties, dst.Properties, cp);
+        CompileProperties(obj.Properties, dst.Properties);
         ConvertInteractions(obj.Interactions, game, dst.Interactions);
         dst.GetEvents().SetHandlers(StringMap{{"OnAnyClick", obj.OnAnyClick}, {"OnFrameEvent", obj.OnFrameEvent}});
     }
@@ -358,10 +307,10 @@ HError ConvertRoomXml(RoomXml room, const RoomBuildGame &game, RoomDef &data)
         const auto &hotspot = room.Hotspots[i];
         auto &dst = data.Hotspots[i];
         dst.ID = static_cast<int>(i);
-        dst.Name = ConvertTextProperty(hotspot.DisplayName, cp);
+        dst.Name = TextProperty(hotspot.DisplayName);
         dst.ScriptName = hotspot.ScriptName;
         dst.WalkTo = hotspot.WalkToPoint;
-        CompileProperties(hotspot.Properties, dst.Properties, cp);
+        CompileProperties(hotspot.Properties, dst.Properties);
         ConvertInteractions(hotspot.Interactions, game, dst.Interactions);
         dst.GetEvents().SetHandlers(StringMap{
             {"OnAnyClick", hotspot.OnAnyClick}, {"OnMouseMove", hotspot.OnMouseMove}, {"OnWalkOn", hotspot.OnWalkOn}});
@@ -386,7 +335,7 @@ HError ConvertRoomXml(RoomXml room, const RoomBuildGame &game, RoomDef &data)
             dst.ScalingFar = area.ScalingLevel - 100;
             dst.ScalingNear = NOT_VECTOR_SCALED;
         }
-        CompileProperties(area.Properties, dst.Properties, cp);
+        CompileProperties(area.Properties, dst.Properties);
     }
 
     data.WalkBehindCount = static_cast<uint32_t>(std::min<size_t>(room.WalkBehinds.size(), MAX_WALK_BEHINDS));
@@ -415,12 +364,12 @@ HError ConvertRoomXml(RoomXml room, const RoomBuildGame &game, RoomDef &data)
             dst.Tint = 0;
             dst.Light = region.LightLevel;
         }
-        CompileProperties(region.Properties, dst.Properties, cp);
+        CompileProperties(region.Properties, dst.Properties);
         dst.GetEvents().SetHandlers(StringMap{
             {"OnStanding", region.OnStanding}, {"OnWalksOff", region.OnWalksOff}, {"OnWalksOnto", region.OnWalksOnto}});
     }
 
-    CompileProperties(room.Properties, data.Properties, cp);
+    CompileProperties(room.Properties, data.Properties);
     data.GetEvents().SetHandlers(StringMap{
         {"OnAfterFadeIn", room.OnAfterFadeIn},
         {"OnFirstTimeEnter", room.OnFirstTimeEnter},
@@ -434,8 +383,8 @@ HError ConvertRoomXml(RoomXml room, const RoomBuildGame &game, RoomDef &data)
         {"OnUnload", room.OnUnload},
     });
 
-    // Encoding hint
-    data.StringOptions["textencoding"].Format("%d", cp);
+    // Encoding hint: the room's text is UTF-8
+    data.StringOptions["textencoding"] = "65001";
     return HError::None();
 }
 
@@ -453,10 +402,25 @@ static HError LoadImageFile(const String &filename, PixelBuffer &image, Palette 
     return HError::None();
 }
 
+// Scales an 8-bit mask to the given size, taking the nearest pixel
+static PixelBuffer ScaleMask(const PixelBuffer &mask, int width, int height)
+{
+    PixelBuffer scaled(width, height, kPxFmt_Indexed8);
+    for (int y = 0; y < height; ++y)
+    {
+        const uint8_t *src = mask.GetLine(y * mask.GetHeight() / height);
+        uint8_t *dst = scaled.GetLine(y);
+        for (int x = 0; x < width; ++x)
+            dst[x] = src[x * mask.GetWidth() / width];
+    }
+    return scaled;
+}
+
 // Loads an area mask: an 8-bit image whose pixel values are area numbers. Values that no area
-// has are cleared to 0, as the editor does (RoomsComponent.ValidateMask).
-static HError LoadMask(const String &room_dir, const char *name, int max_areas, PixelBuffer &mask,
-                       std::vector<String> &warnings)
+// has are cleared to 0, as the editor does (RoomsComponent.ValidateMask). A mask of another size
+// than the given one is scaled to it.
+static HError LoadMask(const String &room_dir, const char *name, int max_areas, int width, int height,
+                       PixelBuffer &mask, std::vector<String> &warnings)
 {
     const String filename = Path::ConcatPaths(room_dir, String::FromFormat("%s.png", name));
     Palette pal;
@@ -483,6 +447,12 @@ static HError LoadMask(const String &room_dir, const char *name, int max_areas, 
         warnings.push_back(String::FromFormat("%s uses colors beyond the first %d palette entries; those pixels "
                                               "were cleared to no area",
                                               filename.GetCStr(), max_areas));
+    if (mask.GetWidth() != width || mask.GetHeight() != height)
+    {
+        warnings.push_back(String::FromFormat("%s is %dx%d; scaled to %dx%d, the size the room's mask resolution needs",
+                                              filename.GetCStr(), mask.GetWidth(), mask.GetHeight(), width, height));
+        mask = ScaleMask(mask, width, height);
+    }
     return HError::None();
 }
 
@@ -579,14 +549,21 @@ HError LoadRoomImages(const String &room_dir, const RoomXml &room, const RoomBui
     data.BackgroundBPP = data.BgFrames[0].GraphicBuf.GetBytesPerPixel();
     std::copy(std::begin(data.BgFrames[0].Palette), std::end(data.BgFrames[0].Palette), std::begin(data.Palette));
 
-    // Masks (RoomAreaMaskType names, lowercase)
-    HError err = LoadMask(room_dir, "hotspots", MAX_ROOM_HOTSPOTS, data.HotspotMaskBuf, warnings);
+    // Masks (RoomAreaMaskType names, lowercase): walk-behinds have the room's size, the others
+    // are smaller by the mask resolution (Room.GetMaskScale)
+    const int width = data.BgFrames[0].GraphicBuf.GetWidth();
+    const int height = data.BgFrames[0].GraphicBuf.GetHeight();
+    const int mask_res = std::max(data.MaskResolution, 1);
+    HError err = LoadMask(room_dir, "hotspots", MAX_ROOM_HOTSPOTS, width / mask_res, height / mask_res,
+                          data.HotspotMaskBuf, warnings);
     if (err)
-        err = LoadMask(room_dir, "walkbehinds", MAX_WALK_BEHINDS, data.WalkBehindMaskBuf, warnings);
+        err = LoadMask(room_dir, "walkbehinds", MAX_WALK_BEHINDS, width, height, data.WalkBehindMaskBuf, warnings);
     if (err)
-        err = LoadMask(room_dir, "walkableareas", MAX_WALK_AREAS, data.WalkAreaMaskBuf, warnings);
+        err = LoadMask(room_dir, "walkableareas", MAX_WALK_AREAS, width / mask_res, height / mask_res,
+                       data.WalkAreaMaskBuf, warnings);
     if (err)
-        err = LoadMask(room_dir, "regions", MAX_ROOM_REGIONS, data.RegionMaskBuf, warnings);
+        err = LoadMask(room_dir, "regions", MAX_ROOM_REGIONS, width / mask_res, height / mask_res, data.RegionMaskBuf,
+                       warnings);
     return err;
 }
 

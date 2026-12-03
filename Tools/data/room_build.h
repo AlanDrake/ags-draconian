@@ -47,8 +47,7 @@ struct RoomBuildGame
 {
     int UniqueID = 0;
     int DefaultRoomMaskResolution = 1;
-    int ColorDepth = 32;      // in bits
-    int TextCodePage = 65001; // the game text encoding
+    int ColorDepth = 32; // in bits
     // The game palette: the backgrounds of 8-bit rooms take its game-wide colors
     std::vector<PaletteEntryData> Palette;
     // Cursor interaction events (the editor's InteractionSchema): cursor ID and event UID,
@@ -71,16 +70,13 @@ RoomScriptNames GetRoomScriptNames(const RoomXml &room);
 // editor does before saving a room.
 Common::HError ConvertRoomXml(RoomXml room, const RoomBuildGame &game, Common::RoomDef &data);
 
-// Loads the background images and area masks from the room directory into room data
+// Loads the background images and area masks from the room directory into room data, which
+// ConvertRoomXml has filled: the masks are scaled to the room data's mask resolution
 Common::HError LoadRoomImages(const String &room_dir, const RoomXml &room, const RoomBuildGame &game,
                               Common::RoomDef &data, std::vector<String> &warnings);
 
 // Last steps before writing: calculates the walkable areas' top and bottom lines
 void FinishRoomData(Common::RoomDef &data);
-
-// Converts a text property to the game encoding and resolves escapes, as the editor does
-// (TextConverter.ConvertTextProperty)
-String ConvertTextProperty(const String &utf8_text, int code_page);
 
 } // namespace DataUtil
 } // namespace AGS

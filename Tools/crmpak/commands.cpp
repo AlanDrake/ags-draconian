@@ -370,11 +370,14 @@ bool Export_Ash(const RoomDataExt &room, const String &filename)
         if (!o.ScriptName.IsEmpty())
             names.ObjectNames.push_back(o.ScriptName);
     for (uint32_t i = 0; i < room.RegionCount; ++i)
-        names.RegionNames.push_back(room.Regions[i].ScriptName);
+        if (!room.Regions[i].ScriptName.IsEmpty())
+            names.RegionNames.push_back(room.Regions[i].ScriptName);
     for (uint32_t i = 0; i < room.WalkAreaCount; ++i)
-        names.WalkableAreaNames.push_back(room.WalkAreas[i].ScriptName);
+        if (!room.WalkAreas[i].ScriptName.IsEmpty())
+            names.WalkableAreaNames.push_back(room.WalkAreas[i].ScriptName);
     for (uint32_t i = 0; i < room.WalkBehindCount; ++i)
-        names.WalkBehindNames.push_back(room.WalkBehinds[i].ScriptName);
+        if (!room.WalkBehinds[i].ScriptName.IsEmpty())
+            names.WalkBehindNames.push_back(room.WalkBehinds[i].ScriptName);
     return SaveTextFile(DataUtil::MakeRoomScriptHeader(names), filename);
 }
 

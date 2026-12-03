@@ -167,16 +167,39 @@ TEST(RoomBuild, FixupsBeforeSaving)
     EXPECT_EQ(-50, data.WalkAreas[0].ScalingFar); // min and max were swapped
     EXPECT_EQ(50, data.WalkAreas[0].ScalingNear);
 
-    // another game's room with a different mask resolution needs the editor
+    // another game's room gets the game's mask resolution
     room.MaskResolution = 2;
-    EXPECT_FALSE(ConvertRoomXml(room, MakeGame(), data));
+    ASSERT_TRUE(ConvertRoomXml(room, MakeGame(), data));
+    EXPECT_EQ(1, data.MaskResolution);
 }
 
 TEST(RoomBuild, TextProperties)
 {
-    EXPECT_STREQ("caf\xC3\xA9 \xE2\x82\xAC", ConvertTextProperty("caf\xC3\xA9 \xE2\x82\xAC", 65001).GetCStr());
-    EXPECT_STREQ("caf\xE9 \x80 ?", ConvertTextProperty("caf\xC3\xA9 \xE2\x82\xAC \xE2\x98\x83", 1252).GetCStr());
-    EXPECT_STREQ("a\nb \\[c", ConvertTextProperty("a\\nb \\[c", 65001).GetCStr());
+    // UTF-8 text is kept; the old escaped bracket is a plain bracket
+    EXPECT_STREQ("caf\xC3\xA9 \xE2\x82\xAC", TextProperty("caf\xC3\xA9 \xE2\x82\xAC").GetCStr());
+    EXPECT_STREQ("a\nb [c", TextProperty("a\\nb \\[c").GetCStr());
+}
+
+TEST(RoomBuild, ScriptNamesLeaveOutUnnamed)
+{
+    RoomXml room;
+    room.Objects.resize(2);
+    room.Objects[1].ScriptName = "oDoor";
+    room.Hotspots.resize(2);
+    room.Hotspots[0].ScriptName = "hWall";
+    room.Regions.resize(1);
+    room.WalkableAreas.resize(1);
+    room.WalkBehinds.resize(2);
+    room.WalkBehinds[1].ScriptName = "bTree";
+    const RoomScriptNames names = GetRoomScriptNames(room);
+    ASSERT_EQ(1u, names.ObjectNames.size());
+    EXPECT_STREQ("oDoor", names.ObjectNames[0].GetCStr());
+    ASSERT_EQ(1u, names.HotspotNames.size());
+    EXPECT_STREQ("hWall", names.HotspotNames[0].GetCStr());
+    EXPECT_TRUE(names.RegionNames.empty());
+    EXPECT_TRUE(names.WalkableAreaNames.empty());
+    ASSERT_EQ(1u, names.WalkBehindNames.size());
+    EXPECT_STREQ("bTree", names.WalkBehindNames[0].GetCStr());
 }
 
 TEST(RoomBuild, ScriptHeader)
@@ -393,24 +416,23 @@ TEST(RoomBuild, EverySettingChangesTheGameKey)
     const String base_key = MakeRoomBuildGameKey(base);
     EXPECT_EQ(base_key, MakeRoomBuildGameKey(base));
 
-    std::vector<RoomBuildGame> changed(17, base);
+    std::vector<RoomBuildGame> changed(16, base);
     changed[0].UniqueID++;
     changed[1].DefaultRoomMaskResolution = 2;
     changed[2].ColorDepth = 8;
-    changed[3].TextCodePage = 1252;
-    changed[4].Palette.resize(2);
-    changed[5].InteractionEvents[0].first = 3;
-    changed[6].InteractionEvents[0].second = "Curs0004";
-    changed[7].InteractionEvents.pop_back();
-    changed[8].PropertySchema[0].Name = "Height";
-    changed[9].PropertySchema[0].Description = "How heavy";
-    changed[10].PropertySchema[0].DefaultValue = "1";
-    changed[11].PropertySchema[0].Type = AGS::Common::kPropertyInteger;
-    changed[12].PropertySchema[0].AppliesToHotspots = false;
-    changed[13].PropertySchema[0].Translated = true;
-    changed[14].PropertySchema.emplace_back();
-    changed[15].Palette[0].ColorType = kPaletteColorType_Locked;
-    changed[16].Palette[0].Blue = 1;
+    changed[3].Palette.resize(2);
+    changed[4].InteractionEvents[0].first = 3;
+    changed[5].InteractionEvents[0].second = "Curs0004";
+    changed[6].InteractionEvents.pop_back();
+    changed[7].PropertySchema[0].Name = "Height";
+    changed[8].PropertySchema[0].Description = "How heavy";
+    changed[9].PropertySchema[0].DefaultValue = "1";
+    changed[10].PropertySchema[0].Type = AGS::Common::kPropertyInteger;
+    changed[11].PropertySchema[0].AppliesToHotspots = false;
+    changed[12].PropertySchema[0].Translated = true;
+    changed[13].PropertySchema.emplace_back();
+    changed[14].Palette[0].ColorType = kPaletteColorType_Locked;
+    changed[15].Palette[0].Blue = 1;
     for (size_t i = 0; i < changed.size(); ++i)
     {
         EXPECT_NE(base_key, MakeRoomBuildGameKey(changed[i])) << "change " << i;
@@ -422,4 +444,45 @@ TEST(RoomBuild, EverySettingChangesTheGameKey)
     b.PropertySchema[0].Name = "12";
     b.PropertySchema[0].Description = "3";
     EXPECT_NE(MakeRoomBuildGameKey(a), MakeRoomBuildGameKey(b));
+}
+
+TEST(RoomBuild, ScalesMasksToTheMaskResolution)
+{
+    const String dir = Path::ConcatPaths(Directory::GetCurrentDirectory(), "room_build_test_masks");
+    Directory::CreateDirectory(dir);
+    RGB pal[256] = {};
+    PixelBuffer bg = ClearBuffer(4, 4, kPxFmt_A8R8G8B8);
+    ASSERT_TRUE(ImageFile::SaveImage(bg, false, nullptr, Path::ConcatPaths(dir, "background0.png")));
+    PixelBuffer mask = ClearBuffer(4, 4, kPxFmt_Indexed8);
+    mask.GetLine(2)[2] = 5;
+    for (const char *name : {"hotspots", "walkbehinds", "walkableareas", "regions"})
+        ASSERT_TRUE(ImageFile::SaveImage(mask, false, pal, Path::ConcatPaths(dir, String::FromFormat("%s.png", name))));
+
+    // a room of another game, with masks at 1:1; the game uses 1:2
+    RoomXml room;
+    room.BackgroundCount = 1;
+    room.GameID = 1;
+    room.MaskResolution = 1;
+    RoomBuildGame game = MakeGame();
+    game.DefaultRoomMaskResolution = 2;
+    RoomDef data;
+    ASSERT_TRUE(ConvertRoomXml(room, game, data));
+    EXPECT_EQ(2, data.MaskResolution);
+    std::vector<String> warnings;
+    HError err = LoadRoomImages(dir, room, game, data, warnings);
+    ASSERT_TRUE(err) << err->FullMessage().GetCStr();
+    for (const PixelBuffer *scaled : {&data.HotspotMaskBuf, &data.WalkAreaMaskBuf, &data.RegionMaskBuf})
+    {
+        ASSERT_EQ(2, scaled->GetWidth());
+        ASSERT_EQ(2, scaled->GetHeight());
+        EXPECT_EQ(0, scaled->GetLine(0)[0]);
+        EXPECT_EQ(5, scaled->GetLine(1)[1]);
+    }
+    EXPECT_EQ(4, data.WalkBehindMaskBuf.GetWidth()); // walk-behinds keep the room's size
+    EXPECT_EQ(4, data.WalkBehindMaskBuf.GetHeight());
+    EXPECT_EQ(3u, warnings.size());
+
+    for (const char *name : {"background0", "hotspots", "walkbehinds", "walkableareas", "regions"})
+        File::DeleteFile(Path::ConcatPaths(dir, String::FromFormat("%s.png", name)));
+    Directory::DeleteDirectory(dir);
 }

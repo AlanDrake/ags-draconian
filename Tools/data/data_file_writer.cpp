@@ -57,11 +57,7 @@ namespace AGS
 namespace DataFileWriter
 {
 
-// Resolves escapes in a text shown to the player
-String TextProperty(const String &text)
-{
-    return StrUtil::Unescape(text);
-}
+using DataUtil::TextProperty;
 
 // Views by ID: slot i holds the view with ID i + 1, or null;
 // the list runs up to the highest view ID

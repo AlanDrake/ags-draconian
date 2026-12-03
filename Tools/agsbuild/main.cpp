@@ -454,10 +454,10 @@ static void AddExportTasks(BuildContext &c)
 static HError AddScriptTasks(BuildContext &c)
 {
     // The compiled scripts name their headers after the header files, and the editor calls the
-    // script API header "_BuiltInScriptHeader.ash"; use a copy under that name
+    // script API header "_BuiltInScriptHeader.ash"; link the file under that name (copy if linking fails)
     c.builtin_ash = Path::ConcatPaths(c.temp_dir, ScriptBuiltInHeader);
-    if (!File::CopyFile(c.api_ash, c.builtin_ash))
-        return new Error("Failed to copy %s to %s", c.api_ash.GetCStr(), c.builtin_ash.GetCStr());
+    if (!File::LinkFile(c.api_ash, c.builtin_ash) && !File::CopyFile(c.api_ash, c.builtin_ash))
+        return new Error("Failed to link or copy %s to %s", c.api_ash.GetCStr(), c.builtin_ash.GetCStr());
     c.clnup_temp_files.push_back(ScriptBuiltInHeader);
 
     const String tool_agscc = Path::MakeExePath(c.sys_dir, ScriptCompiler);
@@ -600,10 +600,10 @@ static HError AddRoomSourceTasks(BuildContext &c)
         const String room_asc = String::FromFormat("Rooms/%d/room%d.asc", r, r);
         // The script's name as the Windows editor gives it: shown in messages, used by the debugger
         const String room_script_name = String::FromFormat("Rooms\\%d\\room%d.asc", r, r);
-        // The editor declares the room's objects and areas in its copy of the auto-generated header,
-        // which keeps the header's name. The room's folder holds what is kept with room<n>.crm.
+        // The room script header declares the room's objects and areas; agscc gets it after the
+        // game's headers. The room's folder holds what is kept with room<n>.crm.
         const String room_dir = String::FromFormat("room%d", r);
-        const String room_autoash = String::FromFormat("%s/%s", room_dir.GetCStr(), ScriptAutoHeader);
+        const String room_ash = String::FromFormat("%s/room%d.ash", room_dir.GetCStr(), r);
         const String room_scom = String::FromFormat("%s/room%d.o", room_dir.GetCStr(), r);
         const String room_manifest = String::FromFormat("%s/%s", room_dir.GetCStr(), kRoomManifestFileName);
         if (!Directory::CreateAllDirectories(c.temp_dir, room_dir))
@@ -613,15 +613,9 @@ static HError AddRoomSourceTasks(BuildContext &c)
         const String task_crm = String::FromFormat("crmbuild:%s", room_crm.GetCStr());
         const String task_manifest = String::FromFormat("manifest:%s", room_crm.GetCStr());
 
-        String room_headers = String::FromFormat("%s" AGSCC_H_SEP "%s/%s", c.builtin_ash.GetCStr(),
-                                                 c.temp_dir.GetCStr(), room_autoash.GetCStr());
-        if (c.project.has_globalvar_script)
-            room_headers.AppendFmt(AGSCC_H_SEP "%s/%s", c.temp_dir.GetCStr(), ScriptGlvarHeader);
-        room_headers.Append(c.ExtraScriptHeaders);
-        room_headers.Append(c.module_script_headers);
-        const ProcessArgs ash_args{c.src_agf,   room_number,
-                                   "--header",  InDir(c.temp_dir, room_autoash),
-                                   "--prepend", InDir(c.temp_dir, ScriptAutoHeader)};
+        const String room_headers = String::FromFormat("%s" AGSCC_H_SEP "%s/%s", c.all_script_headers.GetCStr(),
+                                                       c.temp_dir.GetCStr(), room_ash.GetCStr());
+        const ProcessArgs ash_args{c.src_agf, room_number, "--header", InDir(c.temp_dir, room_ash)};
         const ProcessArgs agscc_args =
             ProcessArgs{InDir(c.src_dir, room_asc),  "--name", room_script_name, "-H", room_headers, "-o",
                         InDir(c.temp_dir, room_scom)}
@@ -635,7 +629,7 @@ static HError AddRoomSourceTasks(BuildContext &c)
         room->Inputs.Tools = {File::GetThisExePath(), tool_agscc, tool_crmbuild};
         room->Inputs.GameKeyFile = game_key_file;
         room->Inputs.Commands = {ash_args.GetParams(), agscc_args.GetParams(), crm_args.GetParams()};
-        // The room's own header is made of the auto-generated one and the room's data
+        // The room's own header is made of the room's data
         room->Inputs.Headers = c.ScriptHeaderFiles;
         room->Inputs.SourceDir = Path::ConcatPaths(c.src_dir, String::FromFormat("Rooms/%d", r));
         room->Entry.OutputFile = InDir(c.temp_dir, room_crm);
@@ -663,7 +657,7 @@ static HError AddRoomSourceTasks(BuildContext &c)
                                                                   std::vector<TaskInput>{{task_crm}}));
 
         c.AddRoomFile(room_crm, task_manifest);
-        c.clnup_temp_files.push_back(room_autoash);
+        c.clnup_temp_files.push_back(room_ash);
         c.clnup_temp_files.push_back(room_scom);
         c.clnup_temp_files.push_back(room_manifest);
     }
