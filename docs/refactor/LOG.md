@@ -5438,6 +5438,74 @@ laptop (`ssh ags-laptop`, i7-9750H, UHD 630 and GTX 1660 Ti) built step 3a and t
 - **Verified:** `prepush.py --auto` (tidy, build, headers, libcxx, emscripten, linux 1,668 tests, msbuild);
   `engine_full_test`. **Not verified:** the Xcode project (CI only); macOS, Android, iOS.
 
+### 5.17 step 3b: D3D11 recovers after a removed device, and returns to exclusive fullscreen
+
+2026-12-03, Opus 5.5 `high` (no agent: the user tested at the laptop while the code was written). The user first
+installed Windows' optional feature Graphics Tools on the laptop for `dxcap -forcetdr` (it needs an elevated
+console: neither DISM nor `dxcap` works from the SSH session, which has no full administrator token).
+
+- **The fullscreen checks of #3115 first**, by hand on the laptop (UHD 630) with a hold mode of the render matrix
+  game (`.compare/render-matrix/hold.py`, `hold_laptop.sh`: a file `hold.txt` beside the game keeps one scene of a
+  rotated camera with a shader, a GUI with a shader, a moving sprite and a frame counter on screen; G gamma, S screen
+  shader, R render resolution, Esc). Alt+Enter worked. **Alt+Tab in exclusive fullscreen did not:** DXGI leaves
+  exclusive fullscreen when the window loses the focus and nothing returned to it, so the game came back as a
+  borderless window; the window also stayed on the desktop (moved to the top left) while alt-tabbed, and after a
+  return Alt+Enter gave a window without its border (DXGI restores the style the window had when it last entered
+  fullscreen, borderless after a return, while SDL believes it has its border). Fixed in the driver:
+  `CheckDeviceState` puts the swap chain back into exclusive fullscreen when the window has the focus and
+  `GetFullscreenState` says it left; an SDL event watch minimizes the window when it loses the focus in exclusive
+  fullscreen, as Direct3D 9 does; going windowed, SDL is made to set the border again (`SDL_SetWindowBordered` off
+  and on). Checked by the user: minimized on Alt+Tab, back in exclusive fullscreen from the taskbar, the border kept
+  across Alt+Enter; Win+L in exclusive fullscreen leaves the game minimized after the login (the same focus loss);
+  a DPI change has no effect. Remote Desktop skipped (the user: not a real scenario).
+- **The recovery** (`ali3dd3d11.cpp`). Every `D3D11Texture` registers itself in a set the driver shares with it
+  (`D3D11TextureSet`, through `shared_ptr`: a texture may outlive the driver) and keeps whether it is opaque; a game's
+  shader keeps its bytecode (`ProgramData::Bytecode`, both creation paths) and is in a set the driver keeps. A call
+  that fails because the device is gone (`OnDeviceRemoved`: `DXGI_ERROR_DEVICE_REMOVED`/`RESET`, or a failure while
+  `GetDeviceRemovedReason` is not `S_OK`) marks the device lost and skips (a texture made then has no resources yet,
+  a draw is not issued); `Present`'s removal no longer throws. `CheckDeviceState` at the start of a frame, and again
+  after a frame that lost the device, runs `RecoverDevice`: `ReleaseDevice` (draw lists and their backups, which hold
+  render target views; every tile's texture and views; the shaders' pixel shaders; the tint shader; the device
+  objects, blend states and blend scratch textures; the backbuffer view; the swap chain, left windowed; the
+  contexts; the device), then `RestoreDevice` (a new DXGI factory if `IsCurrent()` is false; the device and swap
+  chain for the current mode; the device objects; the tint shader; the game's shaders from their bytecode; every
+  registered texture's resources in place, zero-filled so that a holder the engine does not fill again, a
+  letterbox or a fade, shows black; the swap chain's mode, windowed while the window has no focus since only a
+  focused window may enter exclusive fullscreen; the native surface's backbuffer state; the viewport; the fx pool's
+  colors forgotten, `VideoMemoryGraphicsDriver::InvalidateFxPool`). Two failed attempts, a second apart, end the game
+  with `Ali3DException` and the reason. A shader instance's samplers no longer cache the texture's view.
+- **The engine** (`draw.cpp`): the driver throws `Ali3DDeviceResetException` (`ali3dexception.h`) from the render
+  loop's `Render`; `render_to_screen` drops what holds a texture (`DropTexturesAfterDeviceReset`:
+  `clear_drawobj_cache(true)`, the texture cache emptied with every live texture detached from its sprite, as its
+  weak references would hand the empty textures back, the shader instances' extra textures looked up again,
+  `RestoreShaderTextures`) and marks changed what is made again only when changed: the background (with it the
+  walk-behinds, whose textures `clear_drawobj_cache` drops; leaving it out crashed at the next frame), the GUIs and
+  their controls, the overlays, the cursor. `render_graphics` then makes and draws the frame once more, as a
+  screenshot of a frame not drawn read an empty screen; a plugin's PreRender hook runs twice in that frame. Fades,
+  transitions and video draw their next frame as usual; a non-loop entry (`RenderToBackBuffer`, `Render(target)`)
+  recovers and the engine is told at the next frame.
+- **A switch for tests:** the environment variable `AGS_TEST_D3D11_DEVICE_RESET=<frame>[,<frame>...]` (frames of the
+  render loop, from 1) sends the driver through the whole recovery at those frames, the old device dropped. No
+  configuration key, command-line option or script reaches it, and it is logged as a warning when set.
+- **Checked** (desktop, RTX 4060): the render matrix on D3D11 with both filters, 164 shots each, identical to the
+  references (`render-refs/desktop/8be4ae911`) without the switch, with 7 resets and with 41 resets per run (a reset
+  every 13 frames). Before the frame was drawn again, two shots taken right after a reset were black. `restore_flow`
+  on Software and D3D11; the engine's tests. On the laptop, by the user: `dxcap -forcetdr` four times in exclusive
+  fullscreen (reason `0x887A0007`, 17 or 18 textures and one shader made again), and the adapter (UHD 630, which
+  drives the display) disabled and enabled with `pnputil` in a window and in fullscreen (reason `0x887A0005`, made
+  again on the basic display adapter and back): the picture came back each time. A TDR while the console had the
+  focus failed once with `DXGI_ERROR_NOT_CURRENTLY_AVAILABLE` from `SetFullscreenState` before the focus rule above.
+  A windowed game with multitasking off stays white after a TDR until it has the focus, as it draws nothing while
+  suspended. **How to run the real removal:** start the game (`hold_laptop.sh <label> D3D11 fullscreen desktop
+  <engine>`), then in an elevated console `Start-Sleep 8; dxcap -forcetdr` and click back into the game; for the
+  adapter `pnputil /disable-device <instance id>`, wait, `pnputil /enable-device <instance id>` (the id from
+  `Get-PnpDevice -Class Display`).
+- **Not measured:** the cost per frame (in exclusive fullscreen one `GetFullscreenState` and one SDL flag read) and
+  per sprite (`RenderTexture` tests the result of its two constant uploads).
+- **Verified:** `prepush.py --auto --quick` (format, helpers, layers, buildlists, tidy, build with its tests,
+  headers, msbuild; libcxx and emscripten with `--emsdk`). **Not verified:** the `linux` stage (left for the run
+  before a push); macOS, Android, iOS (the driver is Windows only; the engine side is shared).
+
 ### Open items from finished tasks
 
 The open items are kept in [OPEN.md](OPEN.md) since 2026-11-23, the one list of them. The items that this section held

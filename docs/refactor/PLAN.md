@@ -101,7 +101,7 @@ host ring, not a redesign. 5.5 step 5 is postponed by the user (2026-12-01), not
 
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
-| 1 | **5.17 The graphics drivers** (planned 2026-12-02; steps 1, 2 and 3a done the same day, LOG.md "5.17 steps 1 to 3a"): next step 3b, D3D11's recovery after a removed device (brief `.compare/briefs/brief-517-3b-recovery.md`; the user first, as agreed for 2026-12-03: Windows' optional Graphics Tools feature on the laptop for `dxcap -forcetdr`, admin for disabling the adapter and for running `.compare/laptop/setup-laptop.ps1` again, and the fullscreen checks of #3115 at the machine), then 3c (the renderer defects step 1 found), D3D9 deleted, the code of D3D11 and OpenGL shared; then F.3 | 1,264 to 1,585 lines alike between the drivers and 15 filter files for one bit; D3D11 replaces D3D9 only once it recovers as D3D9 does; before 4.4 renames these files | Steps 1, 3 and 5: Opus 5.5 `high`; steps 2 and 4: Sonnet 5.5 `medium`, Opus 5.5 reviews |
+| 1 | **5.17 The graphics drivers** (planned 2026-12-02; steps 1, 2 and 3a done the same day, LOG.md "5.17 steps 1 to 3a"; 3b, D3D11's recovery after a removed device and its return to exclusive fullscreen, 2026-12-03, LOG.md "5.17 step 3b"): next step 3c (the renderer defects step 1 found), then D3D9 deleted, the code of D3D11 and OpenGL shared; then F.3 | 1,264 to 1,585 lines alike between the drivers and 15 filter files for one bit; D3D11 replaces D3D9 only once it recovers as D3D9 does; before 4.4 renames these files | Steps 1, 3 and 5: Opus 5.5 `high`; steps 2 and 4: Sonnet 5.5 `medium`, Opus 5.5 reviews |
 | 2 | **4.5 + 3.6 on what had no comment pass**: batch 9 is done (2026-12-02, LOG.md "Batch 9": the 66 most-churned file pairs outside the compiler and the tests, the D3D/OpenGL drivers, and the files of batches 1 to 8 again under the new comment rules). Left: about 350 less-churned pairs (`.compare/helpers/b9/rank.py`), the tests, `Plugins/agspalrender` (after 7.2), and the compiler (`Compiler/`), which waits for a plan by function groups. Brief `.compare/briefs/brief-45-batch9.md` (agents never run `prepush.py`) | Comments that say what a declaration's signature does not, nothing for the obvious (STYLE.md "Comments", 2026-12-02) | Sonnet 5.5, `medium`, parallel subagents, Opus 5.5 supervises; the compiler's plan Fable 5.2 |
 | 3 | **Upstream, when convenient:** U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192); `ags4-41-fixes` (#3227) is merged | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
 
@@ -668,7 +668,11 @@ Each task is a series of small PRs.
      from the config, the `emscripten` and `linux` stages (GLES2). Brief: `.compare/briefs/brief-517-2-filters.md`.
   3. [ ] **D3D11 does what D3D9 does** (upstream #3115 and the code, 2026-12-02). *3a done* (`f43e5efdf`): the
      gamma below; the gamma is, by the user's choice, a display adjustment in D3D11 and OpenGL,
-     drawn on the screen frame only (not in render textures, screenshots or the fade's snapshot).
+     drawn on the screen frame only (not in render textures, screenshots or the fade's snapshot). *3b done*
+     (2026-12-03, LOG.md "5.17 step 3b"): the recovery below, and the return to exclusive fullscreen after alt-tab,
+     which the user's checks found missing (with the window minimized on Alt+Tab and its border kept across
+     Alt+Enter); a real TDR and a disabled adapter recover on the laptop. Remote Desktop skipped (the user: not a
+     real scenario).
      - *The fake gamma* (`RenderSoftwareGamma`, as D3D9 and OpenGL have it; the user): the hardware gamma ramp,
        which works in exclusive fullscreen only, goes.
      - *Recovery after the device is removed* (the user: as D3D9 recovers). What D3D9's reset handles (leaving
@@ -713,7 +717,7 @@ Each task is a series of small PRs.
   Then F.3, then 4.4's renames of the `Engine/gfx` files, so that they move once.
   *Done when:* one filter table; no D3D9; D3D11 has the fake gamma and recovers from a removed device; what the
   two drivers share exists once; the matrix and the auto-test game pass on Software, D3D11 and OpenGL.
-  *Status (2026-12-02):* steps 1, 2 and 3a done (LOG.md "5.17 steps 1 to 3a"); next 3b (recovery), then 3c.
+  *Status (2026-12-03):* steps 1, 2, 3a and 3b done (LOG.md "5.17 steps 1 to 3a", "5.17 step 3b"); next 3c.
 
 ## Phase 6: Editor
 
