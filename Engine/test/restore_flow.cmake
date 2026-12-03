@@ -13,7 +13,7 @@
 #
 # ONLY runs "save" and that scenario alone (truncated, refused, ignored, restored, restart,
 # after_restart, restart_point, leave_restore; after_restart runs restart before it). GFX is the graphics driver
-# (Software by default; D3D9, D3D11, OGL): a restore drops and rebuilds the driver's textures.
+# (Software by default; D3D11, OGL): a restore drops and rebuilds the driver's textures.
 cmake_minimum_required(VERSION 3.13) # IN_LIST, list(SUBLIST), string(JOIN) in script mode
 
 foreach(var ENGINE FIXTURE WORK)

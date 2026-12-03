@@ -21,8 +21,7 @@
 #include "gfx/ali3dogl.h"
 #endif
 
-#if AGS_HAS_DIRECT3D
-#include "platform/windows/gfx/ali3dd3d.h"
+#if AGS_HAS_DIRECT3D11
 #include "platform/windows/gfx/ali3dd3d11.h"
 #endif
 
@@ -33,9 +32,6 @@ namespace Engine
 
 void GetGfxDriverFactoryNames(StringV &ids)
 {
-#if AGS_HAS_DIRECT3D
-    ids.push_back("D3D9");
-#endif
 #if AGS_HAS_DIRECT3D11
     ids.push_back("D3D11");
 #endif
@@ -47,10 +43,6 @@ void GetGfxDriverFactoryNames(StringV &ids)
 
 IGfxDriverFactory *GetGfxDriverFactory(const String id)
 {
-#if AGS_HAS_DIRECT3D
-    if (id.CompareNoCase("D3D9") == 0)
-        return D3D::D3DGraphicsFactory::GetFactory();
-#endif
 #if AGS_HAS_DIRECT3D11
     if (id.CompareNoCase("D3D11") == 0)
         return D3D11::D3D11GraphicsFactory::GetFactory();

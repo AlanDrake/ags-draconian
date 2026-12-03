@@ -32,12 +32,6 @@ public:
     const AGS::Common::String Message;
 };
 
-class Ali3DFullscreenLostException : public Ali3DException
-{
-public:
-    Ali3DFullscreenLostException() : Ali3DException("Direct3D device is lost") {}
-};
-
 // The device was made again after it was removed: every texture is empty, the frame was not drawn
 class Ali3DDeviceResetException : public Ali3DException
 {

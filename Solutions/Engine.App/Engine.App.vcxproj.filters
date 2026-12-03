@@ -450,9 +450,6 @@
     <ClCompile Include="..\..\Engine\game\dynobj\script_view_frame.cpp">
       <Filter>Source Files\game\dynobj</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Engine\platform\windows\gfx\ali3dd3d.cpp">
-      <Filter>Source Files\gfx</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\Engine\gfx\ali3dogl.cpp">
       <Filter>Source Files\gfx</Filter>
     </ClCompile>
@@ -1193,9 +1190,6 @@
     <ClInclude Include="..\..\Engine\plugin\plugin_engine.h">
       <Filter>Header Files\plugin</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Engine\platform\windows\gfx\ali3dd3d.h">
-      <Filter>Header Files\gfx</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\Engine\gfx\ali3dexception.h">
       <Filter>Header Files\gfx</Filter>
     </ClInclude>
@@ -1662,9 +1656,6 @@
     </Image>
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\..\Engine\resource\tintshader.fxo">
-      <Filter>Resource Files</Filter>
-    </None>
     <None Include="..\..\Engine\game\navigation\route_finder_jps.inl">
       <Filter>Header Files\game\navigation</Filter>
     </None>

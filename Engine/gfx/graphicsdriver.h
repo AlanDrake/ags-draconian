@@ -190,9 +190,6 @@ public:
     virtual bool HasAcceleratedTransform() = 0;
     // Tells if this gfx driver draws on a virtual screen before rendering on real screen.
     virtual bool UsesMemoryBackBuffer() = 0;
-    // Tells if this gfx driver requires releasing render targets
-    // in case of display mode change or reset.
-    virtual bool ShouldReleaseRenderTargets() = 0;
 
     ///////////////////////////////////////////////////////
     // Mode initialization

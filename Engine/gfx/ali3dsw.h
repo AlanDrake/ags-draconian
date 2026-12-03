@@ -154,7 +154,6 @@ public:
     bool RequiresFullRedrawEachFrame() override { return false; }
     bool HasAcceleratedTransform() override { return false; }
     bool UsesMemoryBackBuffer() override { return true; }
-    bool ShouldReleaseRenderTargets() override { return false; }
 
     ///////////////////////////////////////////////////////
     // Miscellaneous setup

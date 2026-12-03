@@ -311,11 +311,6 @@ public:
     const char *GetDriverName() override { return "OpenGL"; }
 
     ///////////////////////////////////////////////////////
-    // Attributes
-    //
-    bool ShouldReleaseRenderTargets() override { return false; }
-
-    ///////////////////////////////////////////////////////
     // Mode initialization
     //
     bool SetDisplayMode(const DisplayMode &mode) override;

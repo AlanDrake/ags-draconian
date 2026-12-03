@@ -73,8 +73,6 @@ void engine_pre_gfxmode_driver_cleanup()
     EngineServices &services = EngineServices::Current();
     services.GfxDriver->SetCallbackOnSpriteEvt(nullptr);
     services.GfxDriver->SetMemoryBackBuffer(nullptr);
-
-    release_drawobj_rendertargets();
 }
 
 void engine_setup_color_conversions(int /* display_color_depth */)

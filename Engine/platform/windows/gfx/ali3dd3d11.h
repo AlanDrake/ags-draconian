@@ -14,7 +14,7 @@
 //
 // Direct3D 11 graphics driver
 //
-// Ported from the Direct3D 9 renderer (ali3dd3d.h). Main differences:
+// Ported from the Direct3D 9 renderer (deleted in 2026, PLAN.md 5.17). Main differences:
 //  - no fixed-function pipeline: all rendering goes through a vertex shader
 //    and one of the pixel shaders (standard / tint / user-provided);
 //  - no device "lost/reset" cycle, so render targets do not have to be
@@ -24,8 +24,8 @@
 //  - blending is configured using (cached) immutable blend state objects;
 //  - swap chain is created and managed through DXGI.
 //
-// Requires feature level 10.0 or higher. Older GPUs should keep using the
-// Direct3D 9 renderer.
+// Requires feature level 10.0 or higher. Older GPUs fall back to OpenGL or
+// the software renderer.
 //
 //=============================================================================
 #pragma once
@@ -62,11 +62,6 @@ namespace AGS
 {
 namespace Engine
 {
-
-// The scaling filters are shared with the Direct3D 9 renderer
-namespace D3D
-{
-}
 
 namespace D3D11
 {
@@ -402,12 +397,6 @@ public:
     //
     const char *GetDriverID() override { return "D3D11"; }
     const char *GetDriverName() override { return "Direct3D 11"; }
-
-    ///////////////////////////////////////////////////////
-    // Attributes
-    //
-    // Direct3D 11 resources survive display mode changes
-    bool ShouldReleaseRenderTargets() override { return false; }
 
     ///////////////////////////////////////////////////////
     // Mode initialization

@@ -656,7 +656,6 @@ void graphics_mode_on_window_changed(const Size &sz)
     EngineServices &services = EngineServices::Current();
     if (!services.GfxDriver)
         return;
-    release_drawobj_rendertargets();
     services.GfxDriver->UpdateDeviceScreen(sz);
     graphics_mode_update_render_frame();
 }

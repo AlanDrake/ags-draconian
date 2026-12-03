@@ -1962,10 +1962,6 @@ void display_switch_in_resume()
     }
     video_single_resume();
 
-    // release render targets if switching back to the full screen mode;
-    // unfortunately, otherwise Direct3D fails to reset device when restoring fullscreen.
-    if (services.GfxDriver && services.GfxDriver->GetDisplayMode().IsRealFullscreen())
-        release_drawobj_rendertargets();
     // clear the screen if necessary
     if (services.GfxDriver && services.GfxDriver->UsesMemoryBackBuffer())
         services.GfxDriver->ClearRectangle(0, 0, game_def.GetGameRes().Width - 1, game_def.GetGameRes().Height - 1,

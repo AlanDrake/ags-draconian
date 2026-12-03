@@ -19,7 +19,6 @@
 
 #include "debug/debug_log.h"
 #include "debug/debugger.h"
-#include "device/sys_events.h"
 #include "font/fonts.h"
 #include "game/character_def.h"
 #include "game/dialog/display.h"
@@ -875,30 +874,6 @@ void clear_drawobj_cache(bool keep_sprite_callbacks)
     dispose_debug_room_drawdata();
 }
 
-void release_drawobj_rendertargets()
-{
-    EngineServices &services = EngineServices::Current();
-    if (!services.GfxDriver->ShouldReleaseRenderTargets())
-        return;
-
-    services.GfxDriver->ClearDrawLists(); // force clear to ensure nothing stays cached
-    for (auto &camdata : CameraDrawData)
-    {
-        if (camdata.CamRenderTarget)
-            services.GfxDriver->DestroyDDB(camdata.CamRenderTarget);
-        camdata.CamRenderTarget = nullptr;
-        if (camdata.ViewRenderTarget)
-            services.GfxDriver->DestroyDDB(camdata.ViewRenderTarget);
-        camdata.ViewRenderTarget = nullptr;
-    }
-    for (auto &tex : gui_render_tex)
-    {
-        if (tex)
-            services.GfxDriver->DestroyDDB(tex);
-        tex = nullptr;
-    }
-}
-
 void on_mainviewport_changed()
 {
     Game &game = Game::Current();
@@ -1483,9 +1458,8 @@ bool render_to_screen()
     // Set global constants for any shaders to use
     update_global_shader_constants();
 
-    bool succeeded = false;
     bool device_reset = false;
-    while (!succeeded && !services.WantExit && !services.AbortEngine)
+    if (!services.WantExit && !services.AbortEngine)
     {
         try
         {
@@ -1508,7 +1482,6 @@ bool render_to_screen()
                 }
                 services.GfxDriver->Render(0, game.Play.ShakeScreenOffsetY, (GraphicFlip)game.Play.ScreenFlip);
             }
-            succeeded = true;
         }
         catch (Ali3DDeviceResetException &e)
         {
@@ -1516,16 +1489,6 @@ bool render_to_screen()
             Debug::Printf(kDbgMsg_Warn, "Renderer exception: %s", e.Message.GetCStr());
             DropTexturesAfterDeviceReset();
             device_reset = true;
-            succeeded = true;
-        }
-        catch (Ali3DFullscreenLostException &e)
-        {
-            Debug::Printf("Renderer exception: %s", e.Message.GetCStr());
-            do
-            {
-                sys_evt_process_pending();
-                services.Platform->Delay(300);
-            } while (services.GameUpdateSuspend && (!services.WantExit) && (!services.AbortEngine));
         }
     }
     return !device_reset;

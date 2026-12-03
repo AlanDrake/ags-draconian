@@ -437,7 +437,6 @@ target_sources(engine
 
     platform/windows/acplwin.cpp
     platform/windows/debug/namedpipesagsdebugger.cpp
-    platform/windows/gfx/ali3dd3d.cpp
     platform/windows/gfx/ali3dd3d11.cpp
     platform/windows/setup/winsetup.cpp
     platform/windows/setup/winsetup.h
@@ -586,7 +585,6 @@ endif()
 
 if (WIN32)
     target_link_libraries(engine PUBLIC shlwapi)
-    target_link_libraries(engine PUBLIC D3DCompiler.lib)
 endif()
 
 if(ANDROID)
@@ -635,7 +633,7 @@ set_target_properties(ags PROPERTIES
 )
 
 if (WIN32)
-    target_sources(ags PRIVATE resource/version.rc) # for setup dialog and d3d shaders
+    target_sources(ags PRIVATE resource/version.rc) # for the setup dialog
     set_target_properties(ags PROPERTIES
         WIN32_EXECUTABLE TRUE
     )

@@ -72,9 +72,6 @@ void dispose_room_background_ddb();
 // Releases all the cached textures of game objects and other cached data.
 // Optionally keeps or resets object subscriptions to sprite changes.
 void clear_drawobj_cache(bool keep_sprite_callbacks);
-// Releases all the textures used as render targets, if necessary;
-// (this is primarily for resetting display mode of certain renderers).
-void release_drawobj_rendertargets();
 // Updates drawing settings depending on main viewport's size and position on screen
 void on_mainviewport_changed();
 void on_roomviewport_created(int index);

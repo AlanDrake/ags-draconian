@@ -1002,7 +1002,7 @@ bool D3D11GraphicsDriver::CreateDeviceAndSwapChain(void *hwnd, int display_index
         return false;
     }
 
-    // Feature level 10.0 is the minimum; older hardware should use the D3D9 renderer
+    // Feature level 10.0 is the minimum; older hardware falls back to OpenGL or the software renderer
     static const D3D_FEATURE_LEVEL feature_levels[] = {D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_1,
                                                        D3D_FEATURE_LEVEL_10_0};
     const UINT level_count = static_cast<UINT>(sizeof(feature_levels) / sizeof(feature_levels[0]));

@@ -788,8 +788,6 @@
 		526F28B01D3B5CC300EF4E1F /* agsplugin.h in Headers */ = {isa = PBXBuildFile; fileRef = 526F265A1D3B5CC300EF4E1F /* agsplugin.h */; };
 		526F28B61D3B5CC300EF4E1F /* game-1.ICO in Resources */ = {isa = PBXBuildFile; fileRef = 526F26611D3B5CC300EF4E1F /* game-1.ICO */; };
 		526F28B71D3B5CC300EF4E1F /* resource.h in Headers */ = {isa = PBXBuildFile; fileRef = 526F26621D3B5CC300EF4E1F /* resource.h */; };
-		526F28B81D3B5CC300EF4E1F /* tintshader.fx in Resources */ = {isa = PBXBuildFile; fileRef = 526F26631D3B5CC300EF4E1F /* tintshader.fx */; };
-		526F28B91D3B5CC300EF4E1F /* tintshader.fxo in Resources */ = {isa = PBXBuildFile; fileRef = 526F26641D3B5CC300EF4E1F /* tintshader.fxo */; };
 		526F28BC1D3B5CC300EF4E1F /* version.rc in Resources */ = {isa = PBXBuildFile; fileRef = 526F26671D3B5CC300EF4E1F /* version.rc */; };
 		526F28C01D3B5CC300EF4E1F /* executingscript.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 526F266C1D3B5CC300EF4E1F /* executingscript.cpp */; };
 		526F28C11D3B5CC300EF4E1F /* executingscript.h in Headers */ = {isa = PBXBuildFile; fileRef = 526F266D1D3B5CC300EF4E1F /* executingscript.h */; };
@@ -1706,8 +1704,6 @@
 		526F265A1D3B5CC300EF4E1F /* agsplugin.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = agsplugin.h; sourceTree = "<group>"; };
 		526F26611D3B5CC300EF4E1F /* game-1.ICO */ = {isa = PBXFileReference; lastKnownFileType = image.ico; path = "game-1.ICO"; sourceTree = "<group>"; };
 		526F26621D3B5CC300EF4E1F /* resource.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = resource.h; sourceTree = "<group>"; };
-		526F26631D3B5CC300EF4E1F /* tintshader.fx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = tintshader.fx; sourceTree = "<group>"; };
-		526F26641D3B5CC300EF4E1F /* tintshader.fxo */ = {isa = PBXFileReference; lastKnownFileType = file; path = tintshader.fxo; sourceTree = "<group>"; };
 		526F26671D3B5CC300EF4E1F /* version.rc */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = version.rc; sourceTree = "<group>"; };
 		526F266C1D3B5CC300EF4E1F /* executingscript.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = executingscript.cpp; sourceTree = "<group>"; };
 		526F266D1D3B5CC300EF4E1F /* executingscript.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = executingscript.h; sourceTree = "<group>"; };
@@ -3243,8 +3239,6 @@
 			children = (
 				526F26611D3B5CC300EF4E1F /* game-1.ICO */,
 				526F26621D3B5CC300EF4E1F /* resource.h */,
-				526F26631D3B5CC300EF4E1F /* tintshader.fx */,
-				526F26641D3B5CC300EF4E1F /* tintshader.fxo */,
 				526F26671D3B5CC300EF4E1F /* version.rc */,
 			);
 			path = resource;
@@ -4172,10 +4166,8 @@
 			files = (
 				20E67DAB28F1BDE000B95C00 /* fmaths.inl in Resources */,
 				526F28B61D3B5CC300EF4E1F /* game-1.ICO in Resources */,
-				526F28B91D3B5CC300EF4E1F /* tintshader.fxo in Resources */,
 				20E67DA928F1BDE000B95C00 /* draw.inl in Resources */,
 				20E67DAD28F1BDE000B95C00 /* fix.inl in Resources */,
-				526F28B81D3B5CC300EF4E1F /* tintshader.fx in Resources */,
 				20E67DAA28F1BDE000B95C00 /* gfx.inl in Resources */,
 				526F28BC1D3B5CC300EF4E1F /* version.rc in Resources */,
 				20522A5628E8F8CB00589E91 /* route_finder_jps.inl in Resources */,
