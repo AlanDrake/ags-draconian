@@ -56,30 +56,30 @@ typedef struct
 #define MAX_SPRITES 100
 sprite_t sprites[MAX_SPRITES];
 
-static size_t engineFileRead(void *ptr, size_t size, size_t count, long fileHandle)
+static size_t engineFileRead(void *ptr, size_t size, size_t count, long file_handle)
 {
-    auto totalBytes = engine->FRead(ptr, size * count, fileHandle);
-    return totalBytes / size;
+    auto total_bytes = engine->FRead(ptr, size * count, file_handle);
+    return total_bytes / size;
 }
 
-static size_t engineFileWrite(const void *ptr, size_t size, size_t count, long fileHandle)
+static size_t engineFileWrite(const void *ptr, size_t size, size_t count, long file_handle)
 {
-    auto totalBytes = engine->FWrite(const_cast<void *>(ptr), size * count, fileHandle);
-    return totalBytes / size;
+    auto total_bytes = engine->FWrite(const_cast<void *>(ptr), size * count, file_handle);
+    return total_bytes / size;
 }
 
-void RestoreGame(long fileHandle)
+void RestoreGame(long file_handle)
 {
-    unsigned int SaveVersion = 0;
-    engineFileRead(&SaveVersion, sizeof(SaveVersion), 1, fileHandle);
+    unsigned int save_version = 0;
+    engineFileRead(&save_version, sizeof(save_version), 1, file_handle);
 
-    if (SaveVersion != SaveMagic)
+    if (save_version != SaveMagic)
     {
         engine->AbortGame("ags_parallax: bad save.");
     }
 
-    engineFileRead(sprites, sizeof(sprite_t), MAX_SPRITES, fileHandle);
-    engineFileRead(&enabled, sizeof(bool), 1, fileHandle);
+    engineFileRead(sprites, sizeof(sprite_t), MAX_SPRITES, file_handle);
+    engineFileRead(&enabled, sizeof(bool), 1, file_handle);
 }
 
 void SaveGame(long file)
@@ -110,9 +110,9 @@ void Draw(bool foreground)
     BITMAP *bmp;
     int i;
 
-    int offsetX = 0;
-    int offsetY = 0;
-    engine->ViewportToRoom(&offsetX, &offsetY);
+    int offset_x = 0;
+    int offset_y = 0;
+    engine->ViewportToRoom(&offset_x, &offset_y);
 
     for (i = 0; i < MAX_SPRITES; i++)
     {
@@ -124,7 +124,7 @@ void Draw(bool foreground)
                 {
                     bmp = engine->GetSpriteGraphic(sprites[i].slot);
                     if (bmp)
-                        engine->BlitBitmap(sprites[i].x - offsetX - (sprites[i].speed * offsetX / 100), sprites[i].y,
+                        engine->BlitBitmap(sprites[i].x - offset_x - (sprites[i].speed * offset_x / 100), sprites[i].y,
                                            bmp, 1);
                 }
             }
@@ -134,7 +134,7 @@ void Draw(bool foreground)
                 {
                     bmp = engine->GetSpriteGraphic(sprites[i].slot);
                     if (bmp)
-                        engine->BlitBitmap(sprites[i].x - offsetX - (sprites[i].speed * offsetX / 1000), sprites[i].y,
+                        engine->BlitBitmap(sprites[i].x - offset_x - (sprites[i].speed * offset_x / 1000), sprites[i].y,
                                            bmp, 1);
                 }
             }
@@ -186,9 +186,9 @@ void pxDeleteSprite(int id)
     sprites[id].slot = -1;
 }
 
-void AGS_EngineStartup(IAGSEngine *lpEngine)
+void AGS_EngineStartup(IAGSEngine *engine_api)
 {
-    engine = lpEngine;
+    engine = engine_api;
 
     if (engine->version < 13)
         engine->AbortGame("Engine interface is too old, need newer version of AGS.");
@@ -240,12 +240,12 @@ intptr_t AGS_EngineOnEvent(int event, intptr_t data)
     return 0;
 }
 
-int AGS_EngineDebugHook(const char *scriptName, int lineNum, int reserved)
+int AGS_EngineDebugHook(const char *script_name, int line_num, int reserved)
 {
     return 0;
 }
 
-void AGS_EngineInitGfx(const char *driverID, void *data) {}
+void AGS_EngineInitGfx(const char *driver_id, void *data) {}
 
 int AGS_PluginV2()
 {

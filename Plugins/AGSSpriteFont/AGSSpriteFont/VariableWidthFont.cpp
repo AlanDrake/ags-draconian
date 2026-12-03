@@ -23,9 +23,9 @@ void VariableWidthFont::SetGlyph(int character, int x, int y, int width, int hei
     characters[character].Character = character;
 }
 
-void VariableWidthFont::SetLineHeightAdjust(int lineHeight, int spacingHeight, int spacingOverride)
+void VariableWidthFont::SetLineHeightAdjust(int line_height, int spacing_height, int spacing_override)
 {
-    LineHeightAdjust = lineHeight;
-    LineSpacingAdjust = spacingHeight;
-    LineSpacingOverride = spacingOverride;
+    LineHeightAdjust = line_height;
+    LineSpacingAdjust = spacing_height;
+    LineSpacingOverride = spacing_override;
 }

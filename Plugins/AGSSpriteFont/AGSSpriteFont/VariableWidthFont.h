@@ -9,7 +9,7 @@ public:
     VariableWidthFont();
     ~VariableWidthFont();
     void SetGlyph(int character, int x, int y, int width, int height);
-    void SetLineHeightAdjust(int lineHeight, int spacingHeight, int spacingOverride);
+    void SetLineHeightAdjust(int line_height, int spacing_height, int spacing_override);
     int SpriteNumber;
     int FontReplaced;
     int Spacing;

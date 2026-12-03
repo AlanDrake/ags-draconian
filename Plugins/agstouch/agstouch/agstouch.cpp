@@ -62,9 +62,9 @@ bool TouchIsKeyboardVisible()
 }
 
 
-void AGS_EngineStartup(IAGSEngine *lpEngine)
+void AGS_EngineStartup(IAGSEngine *engine_api)
 {
-    engine = lpEngine;
+    engine = engine_api;
 
     engine->RegisterScriptFunction("TouchShowKeyboard", (void *)&TouchShowKeyboard);
     engine->RegisterScriptFunction("TouchHideKeyboard", (void *)&TouchHideKeyboard);
@@ -78,12 +78,12 @@ intptr_t AGS_EngineOnEvent(int event, intptr_t data)
     return 0;
 }
 
-int AGS_EngineDebugHook(const char *scriptName, int lineNum, int reserved)
+int AGS_EngineDebugHook(const char *script_name, int line_num, int reserved)
 {
     return 0;
 }
 
-void AGS_EngineInitGfx(const char *driverID, void *data) {}
+void AGS_EngineInitGfx(const char *driver_id, void *data) {}
 
 int AGS_PluginV2()
 {

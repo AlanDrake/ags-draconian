@@ -128,7 +128,7 @@ inline void setPixel(int x, int y, int color, unsigned int *pixel)
 }
 
 
-void plotCircle(int xm, int ym, int r, unsigned int color)
+void plotCircle(int center_x, int center_y, int r, unsigned int color)
 {
     unsigned int *pixel = *(unsigned int **)engine->GetRawBitmapSurface(g_LightBitmap);
 
@@ -138,17 +138,17 @@ void plotCircle(int xm, int ym, int r, unsigned int color)
 
     do
     {
-        setPixel(xm - x, ym + y, color, pixel); //   I. Quadrant
-        setPixel(xm - x - 1, ym + y, color, pixel);
+        setPixel(center_x - x, center_y + y, color, pixel); //   I. Quadrant
+        setPixel(center_x - x - 1, center_y + y, color, pixel);
 
-        setPixel(xm - y, ym - x, color, pixel); // II. Quadrant
-        setPixel(xm - y, ym - x - 1, color, pixel);
+        setPixel(center_x - y, center_y - x, color, pixel); // II. Quadrant
+        setPixel(center_x - y, center_y - x - 1, color, pixel);
 
-        setPixel(xm + x, ym - y, color, pixel); // III. Quadrant
-        setPixel(xm + x + 1, ym - y, color, pixel);
+        setPixel(center_x + x, center_y - y, color, pixel); // III. Quadrant
+        setPixel(center_x + x + 1, center_y - y, color, pixel);
 
-        setPixel(xm + y, ym + x, color, pixel); //  IV. Quadrant
-        setPixel(xm + y, ym + x + 1, color, pixel);
+        setPixel(center_x + y, center_y + x, color, pixel); //  IV. Quadrant
+        setPixel(center_x + y, center_y + x + 1, color, pixel);
 
         r = err;
         if (r > x)
@@ -174,39 +174,39 @@ void ClipToRange(int &variable, int min, int max)
 
 void AlphaBlendBitmap()
 {
-    unsigned short *destpixel = *(unsigned short **)engine->GetRawBitmapSurface(engine->GetVirtualScreen());
-    unsigned int *sourcepixel = *(unsigned int **)engine->GetRawBitmapSurface(g_LightBitmap);
+    unsigned short *dest_pixel = *(unsigned short **)engine->GetRawBitmapSurface(engine->GetVirtualScreen());
+    unsigned int *source_pixel = *(unsigned int **)engine->GetRawBitmapSurface(g_LightBitmap);
 
-    unsigned short *currentdestpixel = destpixel;
-    unsigned int *currentsourcepixel = sourcepixel;
+    unsigned short *current_dest_pixel = dest_pixel;
+    unsigned int *current_source_pixel = source_pixel;
 
     int x, y;
 
-    int targetX = (g_FlashlightDrawAtX > -1) ? g_FlashlightDrawAtX : 0;
-    int targetY = (g_FlashlightDrawAtY > -1) ? g_FlashlightDrawAtY : 0;
+    int target_x = (g_FlashlightDrawAtX > -1) ? g_FlashlightDrawAtX : 0;
+    int target_y = (g_FlashlightDrawAtY > -1) ? g_FlashlightDrawAtY : 0;
 
-    int startX = (g_FlashlightDrawAtX < 0) ? -1 * g_FlashlightDrawAtX : 0;
-    int endX = (g_FlashlightDrawAtX + g_DarknessDiameter < screen_width)
-                   ? g_DarknessDiameter
-                   : g_DarknessDiameter - ((g_FlashlightDrawAtX + g_DarknessDiameter) - screen_width);
+    int start_x = (g_FlashlightDrawAtX < 0) ? -1 * g_FlashlightDrawAtX : 0;
+    int end_x = (g_FlashlightDrawAtX + g_DarknessDiameter < screen_width)
+                    ? g_DarknessDiameter
+                    : g_DarknessDiameter - ((g_FlashlightDrawAtX + g_DarknessDiameter) - screen_width);
 
-    int startY = (g_FlashlightDrawAtY < 0) ? -1 * g_FlashlightDrawAtY : 0;
-    int endY = (g_FlashlightDrawAtY + g_DarknessDiameter < screen_height)
-                   ? g_DarknessDiameter
-                   : g_DarknessDiameter - ((g_FlashlightDrawAtY + g_DarknessDiameter) - screen_height);
+    int start_y = (g_FlashlightDrawAtY < 0) ? -1 * g_FlashlightDrawAtY : 0;
+    int end_y = (g_FlashlightDrawAtY + g_DarknessDiameter < screen_height)
+                    ? g_DarknessDiameter
+                    : g_DarknessDiameter - ((g_FlashlightDrawAtY + g_DarknessDiameter) - screen_height);
 
-    for (y = 0; y < endY - startY; y++)
+    for (y = 0; y < end_y - start_y; y++)
     {
-        currentdestpixel = destpixel + (y + targetY) * screen_width + targetX;
-        currentsourcepixel = sourcepixel + (y + startY) * g_DarknessDiameter + startX;
+        current_dest_pixel = dest_pixel + (y + target_y) * screen_width + target_x;
+        current_source_pixel = source_pixel + (y + start_y) * g_DarknessDiameter + start_x;
 
-        for (x = 0; x < endX - startX; x++)
+        for (x = 0; x < end_x - start_x; x++)
         {
-            calc_x_n(*currentsourcepixel);
-            *currentdestpixel = (unsigned short)_blender_alpha16_bgr(*currentdestpixel);
+            calc_x_n(*current_source_pixel);
+            *current_dest_pixel = (unsigned short)_blender_alpha16_bgr(*current_dest_pixel);
 
-            currentdestpixel++;
-            currentsourcepixel++;
+            current_dest_pixel++;
+            current_source_pixel++;
         }
     }
 
@@ -219,7 +219,7 @@ void DrawTint()
 {
     int x, y;
     BITMAP *screen = engine->GetVirtualScreen();
-    unsigned short *destpixel = *(unsigned short **)engine->GetRawBitmapSurface(screen);
+    unsigned short *dest_pixel = *(unsigned short **)engine->GetRawBitmapSurface(screen);
 
     int32 red, blue, green, alpha;
 
@@ -227,7 +227,7 @@ void DrawTint()
     {
         for (x = 0; x < screen_width; x++)
         {
-            engine->GetRawColorComponents(16, *destpixel, &red, &green, &blue, &alpha);
+            engine->GetRawColorComponents(16, *dest_pixel, &red, &green, &blue, &alpha);
 
             if (g_RedTint != 0)
             {
@@ -256,8 +256,8 @@ void DrawTint()
                     green = 0;
             }
 
-            *destpixel = engine->MakeRawColorPixel(16, red, green, blue, alpha);
-            destpixel++;
+            *dest_pixel = engine->MakeRawColorPixel(16, red, green, blue, alpha);
+            dest_pixel++;
         }
     }
 
@@ -270,8 +270,8 @@ void DrawDarkness()
     int x, y;
     unsigned int color = (255 - (int)((float)g_DarknessLightLevel * 2.55f)) << 24;
     BITMAP *screen = engine->GetVirtualScreen();
-    unsigned short *destpixel = *(unsigned short **)engine->GetRawBitmapSurface(screen);
-    unsigned short *currentpixel;
+    unsigned short *dest_pixel = *(unsigned short **)engine->GetRawBitmapSurface(screen);
+    unsigned short *current_pixel;
 
     calc_x_n(color);
 
@@ -280,8 +280,8 @@ void DrawDarkness()
         // Whole screen.
         for (x = 0; x < screen_width * screen_height; x++)
         {
-            *destpixel = (unsigned short)_blender_alpha16_bgr(*destpixel);
-            destpixel++;
+            *dest_pixel = (unsigned short)_blender_alpha16_bgr(*dest_pixel);
+            dest_pixel++;
         }
     }
     else
@@ -289,13 +289,13 @@ void DrawDarkness()
         // Top.
         if (g_FlashlightDrawAtY > -1)
         {
-            currentpixel = destpixel;
+            current_pixel = dest_pixel;
             for (y = 0; y < g_FlashlightDrawAtY; y++)
             {
                 for (x = 0; x < screen_width; x++)
                 {
-                    *currentpixel = (unsigned short)_blender_alpha16_bgr(*currentpixel);
-                    currentpixel++;
+                    *current_pixel = (unsigned short)_blender_alpha16_bgr(*current_pixel);
+                    current_pixel++;
                 }
             }
         }
@@ -303,13 +303,13 @@ void DrawDarkness()
         // Bottom.
         if (g_FlashlightDrawAtY + g_DarknessDiameter < screen_height)
         {
-            currentpixel = destpixel + (g_FlashlightDrawAtY + g_DarknessDiameter) * screen_width;
+            current_pixel = dest_pixel + (g_FlashlightDrawAtY + g_DarknessDiameter) * screen_width;
             for (y = g_FlashlightDrawAtY + g_DarknessDiameter; y < screen_height; y++)
             {
                 for (x = 0; x < screen_width; x++)
                 {
-                    *currentpixel = (unsigned short)_blender_alpha16_bgr(*currentpixel);
-                    currentpixel++;
+                    *current_pixel = (unsigned short)_blender_alpha16_bgr(*current_pixel);
+                    current_pixel++;
                 }
             }
         }
@@ -317,40 +317,40 @@ void DrawDarkness()
         // Left.
         if (g_FlashlightDrawAtX > 0)
         {
-            currentpixel = destpixel;
-            int startpoint = (g_FlashlightDrawAtY > 0) ? g_FlashlightDrawAtY : 0;
-            int endpoint = (g_FlashlightDrawAtY + g_DarknessDiameter >= screen_height)
-                               ? screen_height + 1
-                               : g_FlashlightDrawAtY + g_DarknessDiameter + 1;
-            for (y = startpoint; y < endpoint; y++)
+            current_pixel = dest_pixel;
+            int start_point = (g_FlashlightDrawAtY > 0) ? g_FlashlightDrawAtY : 0;
+            int end_point = (g_FlashlightDrawAtY + g_DarknessDiameter >= screen_height)
+                                ? screen_height + 1
+                                : g_FlashlightDrawAtY + g_DarknessDiameter + 1;
+            for (y = start_point; y < end_point; y++)
             {
                 for (x = 0; x < g_FlashlightDrawAtX; x++)
                 {
-                    *currentpixel = (unsigned short)_blender_alpha16_bgr(*currentpixel);
-                    currentpixel++;
+                    *current_pixel = (unsigned short)_blender_alpha16_bgr(*current_pixel);
+                    current_pixel++;
                 }
 
-                currentpixel = destpixel + screen_width * y;
+                current_pixel = dest_pixel + screen_width * y;
             }
         }
 
         // Right.
         if (g_FlashlightDrawAtX + g_DarknessDiameter < screen_width)
         {
-            currentpixel = destpixel + (g_FlashlightDrawAtX + g_DarknessDiameter);
-            int startpoint = (g_FlashlightDrawAtY > 0) ? g_FlashlightDrawAtY : 0;
-            int endpoint = (g_FlashlightDrawAtY + g_DarknessDiameter >= screen_height)
-                               ? screen_height + 1
-                               : g_FlashlightDrawAtY + g_DarknessDiameter + 1;
-            for (y = startpoint; y < endpoint; y++)
+            current_pixel = dest_pixel + (g_FlashlightDrawAtX + g_DarknessDiameter);
+            int start_point = (g_FlashlightDrawAtY > 0) ? g_FlashlightDrawAtY : 0;
+            int end_point = (g_FlashlightDrawAtY + g_DarknessDiameter >= screen_height)
+                                ? screen_height + 1
+                                : g_FlashlightDrawAtY + g_DarknessDiameter + 1;
+            for (y = start_point; y < end_point; y++)
             {
                 for (x = g_FlashlightDrawAtX + g_DarknessDiameter; x < screen_width; x++)
                 {
-                    *currentpixel = (unsigned short)_blender_alpha16_bgr(*currentpixel);
-                    currentpixel++;
+                    *current_pixel = (unsigned short)_blender_alpha16_bgr(*current_pixel);
+                    current_pixel++;
                 }
 
-                currentpixel = destpixel + screen_width * y + (g_FlashlightDrawAtX + g_DarknessDiameter);
+                current_pixel = dest_pixel + screen_width * y + (g_FlashlightDrawAtX + g_DarknessDiameter);
             }
         }
     }
@@ -382,10 +382,10 @@ void CreateLightBitmap()
     {
         int current_value = 0;
         color = (255 - (int)((float)g_BrightnessLightLevel * 2.55f));
-        unsigned int targetcolor = ((255 - (int)((float)g_DarknessLightLevel * 2.55f)));
+        unsigned int target_color = ((255 - (int)((float)g_DarknessLightLevel * 2.55f)));
 
-        int increment = (targetcolor - color) / (g_DarknessSize - g_BrightnessSize);
-        float perfect_increment = (float)(targetcolor - color) / (float)(g_DarknessSize - g_BrightnessSize);
+        int increment = (target_color - color) / (g_DarknessSize - g_BrightnessSize);
+        float perfect_increment = (float)(target_color - color) / (float)(g_DarknessSize - g_BrightnessSize);
 
         float error_term;
 
@@ -400,8 +400,8 @@ void CreateLightBitmap()
 
             current_value += increment;
 
-            if (current_value > targetcolor)
-                current_value = targetcolor;
+            if (current_value > target_color)
+                current_value = target_color;
 
             plotCircle(g_DarknessSize, g_DarknessSize, i, (current_value << 24) + color);
         }
@@ -478,24 +478,24 @@ void Update()
     engine->MarkRegionDirty(0, 0, screen_width, screen_height);
 }
 
-static size_t engineFileRead(void *ptr, size_t size, size_t count, long fileHandle)
+static size_t engineFileRead(void *ptr, size_t size, size_t count, long file_handle)
 {
-    auto totalBytes = engine->FRead(ptr, size * count, fileHandle);
-    return totalBytes / size;
+    auto total_bytes = engine->FRead(ptr, size * count, file_handle);
+    return total_bytes / size;
 }
 
-static size_t engineFileWrite(const void *ptr, size_t size, size_t count, long fileHandle)
+static size_t engineFileWrite(const void *ptr, size_t size, size_t count, long file_handle)
 {
-    auto totalBytes = engine->FWrite(const_cast<void *>(ptr), size * count, fileHandle);
-    return totalBytes / size;
+    auto total_bytes = engine->FWrite(const_cast<void *>(ptr), size * count, file_handle);
+    return total_bytes / size;
 }
 
 void RestoreGame(long file)
 {
-    unsigned int SaveVersion = 0;
-    engineFileRead(&SaveVersion, sizeof(SaveVersion), 1, file);
+    unsigned int save_version = 0;
+    engineFileRead(&save_version, sizeof(save_version), 1, file);
 
-    if (SaveVersion != SaveMagic)
+    if (save_version != SaveMagic)
     {
         engine->AbortGame("agsflashlight: bad save.");
     }
@@ -562,18 +562,18 @@ void SaveGame(long file)
 
 
 // tint screen
-void SetFlashlightTint(int RedTint, int GreenTint, int BlueTint)
+void SetFlashlightTint(int red_tint, int green_tint, int blue_tint)
 {
-    ClipToRange(RedTint, -31, 31);
-    ClipToRange(GreenTint, -31, 31);
-    ClipToRange(BlueTint, -31, 31);
+    ClipToRange(red_tint, -31, 31);
+    ClipToRange(green_tint, -31, 31);
+    ClipToRange(blue_tint, -31, 31);
 
-    if ((RedTint != g_RedTint) || (GreenTint != g_GreenTint) || (BlueTint != g_BlueTint))
+    if ((red_tint != g_RedTint) || (green_tint != g_GreenTint) || (blue_tint != g_BlueTint))
         g_BitmapMustBeUpdated = true;
 
-    g_RedTint = RedTint;
-    g_GreenTint = GreenTint;
-    g_BlueTint = BlueTint;
+    g_RedTint = red_tint;
+    g_GreenTint = green_tint;
+    g_BlueTint = blue_tint;
 }
 
 int GetFlashlightTintRed()
@@ -601,14 +601,14 @@ int GetFlashlightMaxLightLevel()
     return 100;
 }
 
-void SetFlashlightDarkness(int LightLevel)
+void SetFlashlightDarkness(int light_level)
 {
-    ClipToRange(LightLevel, 0, 100);
+    ClipToRange(light_level, 0, 100);
 
-    if (LightLevel != g_DarknessLightLevel)
+    if (light_level != g_DarknessLightLevel)
     {
         g_BitmapMustBeUpdated = true;
-        g_DarknessLightLevel = LightLevel;
+        g_DarknessLightLevel = light_level;
 
         if (g_DarknessLightLevel > g_BrightnessLightLevel)
             g_BrightnessLightLevel = g_DarknessLightLevel;
@@ -620,12 +620,12 @@ int GetFlashlightDarkness()
     return g_DarknessLightLevel;
 }
 
-void SetFlashlightDarknessSize(int Size)
+void SetFlashlightDarknessSize(int size)
 {
-    if (Size != g_DarknessSize)
+    if (size != g_DarknessSize)
     {
         g_BitmapMustBeUpdated = true;
-        g_DarknessSize = Size;
+        g_DarknessSize = size;
         g_DarknessDiameter = g_DarknessSize * 2;
     }
 }
@@ -636,14 +636,14 @@ int GetFlashlightDarknessSize()
 }
 
 
-void SetFlashlightBrightness(int LightLevel)
+void SetFlashlightBrightness(int light_level)
 {
-    ClipToRange(LightLevel, 0, 100);
+    ClipToRange(light_level, 0, 100);
 
-    if (LightLevel != g_BrightnessLightLevel)
+    if (light_level != g_BrightnessLightLevel)
     {
         g_BitmapMustBeUpdated = true;
-        g_BrightnessLightLevel = LightLevel;
+        g_BrightnessLightLevel = light_level;
 
         if (g_BrightnessLightLevel < g_DarknessLightLevel)
             g_DarknessLightLevel = g_BrightnessLightLevel;
@@ -655,12 +655,12 @@ int GetFlashlightBrightness()
     return g_BrightnessLightLevel;
 }
 
-void SetFlashlightBrightnessSize(int Size)
+void SetFlashlightBrightnessSize(int size)
 {
-    if (Size != g_BrightnessSize)
+    if (size != g_BrightnessSize)
     {
         g_BitmapMustBeUpdated = true;
-        g_BrightnessSize = Size;
+        g_BrightnessSize = size;
     }
 }
 
@@ -669,10 +669,10 @@ int GetFlashlightBrightnessSize()
     return g_BrightnessSize;
 }
 
-void SetFlashlightPosition(int X, int Y)
+void SetFlashlightPosition(int x, int y)
 {
-    g_FlashlightX = X;
-    g_FlashlightY = Y;
+    g_FlashlightX = x;
+    g_FlashlightY = y;
 }
 
 int GetFlashlightPositionX()
@@ -685,9 +685,9 @@ int GetFlashlightPositionY()
     return g_FlashlightY;
 }
 
-void SetFlashlightFollowMouse(int OnOff)
+void SetFlashlightFollowMouse(int is_on)
 {
-    g_FlashlightFollowMouse = (OnOff != 0);
+    g_FlashlightFollowMouse = (is_on != 0);
 }
 
 int GetFlashlightFollowMouse()
@@ -695,15 +695,15 @@ int GetFlashlightFollowMouse()
     return g_FlashlightFollowMouse ? 1 : 0;
 }
 
-void SetFlashlightFollowCharacter(int CharacterId, int dx, int dy, int horz, int vert)
+void SetFlashlightFollowCharacter(int char_id, int dx, int dy, int horz, int vert)
 {
-    g_FollowCharacterId = CharacterId;
+    g_FollowCharacterId = char_id;
     g_FollowCharacterDx = dx;
     g_FollowCharacterDy = dy;
     g_FollowCharacterHorz = horz;
     g_FollowCharacterVert = vert;
 
-    g_FollowCharacter = engine->GetCharacter(CharacterId);
+    g_FollowCharacter = engine->GetCharacter(char_id);
 }
 
 int GetFlashlightFollowCharacter()
@@ -741,9 +741,9 @@ int GetFlashlightMask()
     return 0;
 }
 
-void AGS_EngineStartup(IAGSEngine *lpEngine)
+void AGS_EngineStartup(IAGSEngine *engine_api)
 {
-    engine = lpEngine;
+    engine = engine_api;
 
     if (engine->version < 13)
         engine->AbortGame("Engine interface is too old, need newer version of AGS.");
@@ -829,12 +829,12 @@ intptr_t AGS_EngineOnEvent(int event, intptr_t data)
     return 0;
 }
 
-int AGS_EngineDebugHook(const char *scriptName, int lineNum, int reserved)
+int AGS_EngineDebugHook(const char *script_name, int line_num, int reserved)
 {
     return 0;
 }
 
-void AGS_EngineInitGfx(const char *driverID, void *data) {}
+void AGS_EngineInitGfx(const char *driver_id, void *data) {}
 
 int AGS_PluginV2()
 {

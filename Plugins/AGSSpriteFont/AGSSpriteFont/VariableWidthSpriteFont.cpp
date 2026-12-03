@@ -16,12 +16,12 @@ VariableWidthSpriteFontRenderer::VariableWidthSpriteFontRenderer(IAGSEngine *eng
 VariableWidthSpriteFontRenderer::~VariableWidthSpriteFontRenderer(void) = default;
 
 
-void VariableWidthSpriteFontRenderer::FreeMemory(int fontNum)
+void VariableWidthSpriteFontRenderer::FreeMemory(int font_id)
 {
     for (auto it = _fonts.begin(); it != _fonts.end(); ++it)
     {
         VariableWidthFont *font = *it;
-        if (font->FontReplaced == fontNum)
+        if (font->FontReplaced == font_id)
         {
             _fonts.erase(it);
             delete font;
@@ -86,28 +86,28 @@ int VariableWidthSpriteFontRenderer::GetLineSpacing(int fontNumber)
     return 0; // use default (font height)
 }
 
-void VariableWidthSpriteFontRenderer::SetSpacing(int fontNum, int spacing)
+void VariableWidthSpriteFontRenderer::SetSpacing(int font_id, int spacing)
 {
-    VariableWidthFont *font = getFontFor(fontNum);
+    VariableWidthFont *font = getFontFor(font_id);
     font->Spacing = spacing;
 }
 
-void VariableWidthSpriteFontRenderer::SetLineHeightAdjust(int fontNum, int lineHeight, int spacingHeight,
-                                                          int spacingOverride)
+void VariableWidthSpriteFontRenderer::SetLineHeightAdjust(int font_id, int line_height, int spacing_height,
+                                                          int spacing_override)
 {
-    VariableWidthFont *font = getFontFor(fontNum);
-    font->LineHeightAdjust = lineHeight;
-    font->LineSpacingAdjust = spacingHeight;
-    font->LineSpacingOverride = spacingOverride;
+    VariableWidthFont *font = getFontFor(font_id);
+    font->LineHeightAdjust = line_height;
+    font->LineSpacingAdjust = spacing_height;
+    font->LineSpacingOverride = spacing_override;
 
     char buf[1024];
     snprintf(buf, sizeof(buf),
              "VariableWidth::SetLineHeightAdjust: font %d, lineHeight %d, spacingHeight %d, spacingOverride %d",
-             fontNum, lineHeight, spacingHeight, spacingOverride);
+             font_id, line_height, spacing_height, spacing_override);
     _engine->PrintDebugConsole(buf);
 
     if (_engine->version >= 26)
-        _engine->NotifyFontUpdated(fontNum);
+        _engine->NotifyFontUpdated(font_id);
 }
 
 void VariableWidthSpriteFontRenderer::EnsureTextValidForFont(char *text, int fontNumber)
@@ -125,36 +125,36 @@ void VariableWidthSpriteFontRenderer::EnsureTextValidForFont(char *text, int fon
     text = strcpy(text, s.c_str());
 }
 
-void VariableWidthSpriteFontRenderer::SetGlyph(int fontNum, int charNum, int x, int y, int width, int height)
+void VariableWidthSpriteFontRenderer::SetGlyph(int font_id, int char_code, int x, int y, int width, int height)
 {
-    VariableWidthFont *font = getFontFor(fontNum);
-    font->SetGlyph(charNum, x, y, width, height);
+    VariableWidthFont *font = getFontFor(font_id);
+    font->SetGlyph(char_code, x, y, width, height);
 
     // Only notify engine at the first engine glyph,
     // that should be enough for calculating font height metrics,
     // and will reduce work load (sadly there's no Begin/EndUpdate functions).
     if ((_engine->version >= 26) && (font->characters.size() == 1))
-        _engine->NotifyFontUpdated(fontNum);
+        _engine->NotifyFontUpdated(font_id);
 }
 
-void VariableWidthSpriteFontRenderer::SetSprite(int fontNum, int spriteNum)
+void VariableWidthSpriteFontRenderer::SetSprite(int font_id, int sprite_id)
 {
-    VariableWidthFont *font = getFontFor(fontNum);
-    font->SpriteNumber = spriteNum;
+    VariableWidthFont *font = getFontFor(font_id);
+    font->SpriteNumber = sprite_id;
 }
 
-VariableWidthFont *VariableWidthSpriteFontRenderer::getFontFor(int fontNum)
+VariableWidthFont *VariableWidthSpriteFontRenderer::getFontFor(int font_id)
 {
     VariableWidthFont *font;
     for (size_t i = 0; i < _fonts.size(); i++)
     {
         font = _fonts.at(i);
-        if (font->FontReplaced == fontNum)
+        if (font->FontReplaced == font_id)
             return font;
     }
     //not found
     font = new VariableWidthFont;
-    font->FontReplaced = fontNum;
+    font->FontReplaced = font_id;
     _fonts.push_back(font);
     return font;
 }
@@ -163,98 +163,98 @@ void VariableWidthSpriteFontRenderer::RenderText(const char *text, int fontNumbe
                                                  int /*color*/)
 {
     VariableWidthFont *font = getFontFor(fontNumber);
-    int totalWidth = 0;
+    int total_width = 0;
     size_t len_text = strlen(text);
     for (size_t i = 0; i < len_text; i++)
     {
         char c = text[i];
 
         BITMAP *src = _engine->GetSpriteGraphic(font->SpriteNumber);
-        Draw(src, destination, x + totalWidth, y, font->characters[c].X, font->characters[c].Y,
+        Draw(src, destination, x + total_width, y, font->characters[c].X, font->characters[c].Y,
              font->characters[c].Width, font->characters[c].Height);
-        totalWidth += font->characters[c].Width;
+        total_width += font->characters[c].Width;
         if (text[i] != ' ')
-            totalWidth += font->Spacing;
+            total_width += font->Spacing;
     }
 }
 
 
-void VariableWidthSpriteFontRenderer::Draw(BITMAP *src, BITMAP *dest, int destx, int desty, int srcx, int srcy,
+void VariableWidthSpriteFontRenderer::Draw(BITMAP *src, BITMAP *dest, int dest_x, int dest_y, int src_x, int src_y,
                                            int width, int height)
 {
-    int32 srcWidth, srcHeight, destWidth, destHeight, srcColDepth, destColDepth;
+    int32 src_width, src_height, dest_width, dest_height, src_color_depth, dest_color_depth;
 
-    unsigned char **srccharbuffer = _engine->GetRawBitmapSurface(src); //8bit
-    uint16_t **srcshortbuffer = (uint16_t **)srccharbuffer;            //16bit;
-    uint32_t **srclongbuffer = (uint32_t **)srccharbuffer;             //32bit
+    unsigned char **src_char_buffer = _engine->GetRawBitmapSurface(src); //8bit
+    uint16_t **src_short_buffer = (uint16_t **)src_char_buffer;          //16bit;
+    uint32_t **src_long_buffer = (uint32_t **)src_char_buffer;           //32bit
 
-    unsigned char **destcharbuffer = _engine->GetRawBitmapSurface(dest); //8bit
-    uint16_t **destshortbuffer = (uint16_t **)destcharbuffer;            //16bit;
-    uint32_t **destlongbuffer = (uint32_t **)destcharbuffer;             //32bit
+    unsigned char **dest_char_buffer = _engine->GetRawBitmapSurface(dest); //8bit
+    uint16_t **dest_short_buffer = (uint16_t **)dest_char_buffer;          //16bit;
+    uint32_t **dest_long_buffer = (uint32_t **)dest_char_buffer;           //32bit
 
-    int transColor = _engine->GetBitmapTransparentColor(src);
+    int transparent_color = _engine->GetBitmapTransparentColor(src);
 
-    _engine->GetBitmapDimensions(src, &srcWidth, &srcHeight, &srcColDepth);
-    _engine->GetBitmapDimensions(dest, &destWidth, &destHeight, &destColDepth);
+    _engine->GetBitmapDimensions(src, &src_width, &src_height, &src_color_depth);
+    _engine->GetBitmapDimensions(dest, &dest_width, &dest_height, &dest_color_depth);
 
-    if (srcy + height > srcHeight || srcx + width > srcWidth || srcx < 0 || srcy < 0)
+    if (src_y + height > src_height || src_x + width > src_width || src_x < 0 || src_y < 0)
         return;
 
-    if (width + destx > destWidth)
-        width = destWidth - destx;
-    if (height + desty > destHeight)
-        height = destHeight - desty;
+    if (width + dest_x > dest_width)
+        width = dest_width - dest_x;
+    if (height + dest_y > dest_height)
+        height = dest_height - dest_y;
 
-    int startx = MAX(0, (-1 * destx));
-    int starty = MAX(0, (-1 * desty));
+    int start_x = MAX(0, (-1 * dest_x));
+    int start_y = MAX(0, (-1 * dest_y));
 
-    int srca, srcr, srcg, srcb, desta, destr, destg, destb, finalr, finalg, finalb, finala, col;
+    int src_a, src_r, src_g, src_b, dest_a, dest_r, dest_g, dest_b, final_r, final_g, final_b, final_a, pixel_color;
 
-    for (int x = startx; x < width; x++)
+    for (int x = start_x; x < width; x++)
     {
-        for (int y = starty; y < height; y++)
+        for (int y = start_y; y < height; y++)
         {
-            int srcyy = y + srcy;
-            int srcxx = x + srcx;
-            int destyy = y + desty;
-            int destxx = x + destx;
-            if (destColDepth == 8)
+            int src_row = y + src_y;
+            int src_col = x + src_x;
+            int dest_row = y + dest_y;
+            int dest_col = x + dest_x;
+            if (dest_color_depth == 8)
             {
-                if (srccharbuffer[srcyy][srcxx] != transColor)
-                    destcharbuffer[destyy][destxx] = srccharbuffer[srcyy][srcxx];
+                if (src_char_buffer[src_row][src_col] != transparent_color)
+                    dest_char_buffer[dest_row][dest_col] = src_char_buffer[src_row][src_col];
             }
-            else if (destColDepth == 16)
+            else if (dest_color_depth == 16)
             {
-                if (srcshortbuffer[srcyy][srcxx] != transColor)
-                    destshortbuffer[destyy][destxx] = srcshortbuffer[srcyy][srcxx];
+                if (src_short_buffer[src_row][src_col] != transparent_color)
+                    dest_short_buffer[dest_row][dest_col] = src_short_buffer[src_row][src_col];
             }
-            else if (destColDepth == 32)
+            else if (dest_color_depth == 32)
             {
                 //if (srclongbuffer[srcyy][srcxx] != transColor) destlongbuffer[destyy][destxx] = srclongbuffer[srcyy][srcxx];
 
-                srca = (geta32(srclongbuffer[srcyy][srcxx]));
+                src_a = (geta32(src_long_buffer[src_row][src_col]));
 
-                if (srca != 0)
+                if (src_a != 0)
                 {
-                    srcr = getr32(srclongbuffer[srcyy][srcxx]);
-                    srcg = getg32(srclongbuffer[srcyy][srcxx]);
-                    srcb = getb32(srclongbuffer[srcyy][srcxx]);
+                    src_r = getr32(src_long_buffer[src_row][src_col]);
+                    src_g = getg32(src_long_buffer[src_row][src_col]);
+                    src_b = getb32(src_long_buffer[src_row][src_col]);
 
-                    destr = getr32(destlongbuffer[destyy][destxx]);
-                    destg = getg32(destlongbuffer[destyy][destxx]);
-                    destb = getb32(destlongbuffer[destyy][destxx]);
-                    desta = geta32(destlongbuffer[destyy][destxx]);
+                    dest_r = getr32(dest_long_buffer[dest_row][dest_col]);
+                    dest_g = getg32(dest_long_buffer[dest_row][dest_col]);
+                    dest_b = getb32(dest_long_buffer[dest_row][dest_col]);
+                    dest_a = geta32(dest_long_buffer[dest_row][dest_col]);
 
-                    finalr = srcr;
-                    finalg = srcg;
-                    finalb = srcb;
+                    final_r = src_r;
+                    final_g = src_g;
+                    final_b = src_b;
 
-                    finala = 255 - (255 - srca) * (255 - desta) / 255;
-                    finalr = srca * finalr / finala + desta * destr * (255 - srca) / finala / 255;
-                    finalg = srca * finalg / finala + desta * destg * (255 - srca) / finala / 255;
-                    finalb = srca * finalb / finala + desta * destb * (255 - srca) / finala / 255;
-                    col = makeacol32(finalr, finalg, finalb, finala);
-                    destlongbuffer[destyy][destxx] = col;
+                    final_a = 255 - (255 - src_a) * (255 - dest_a) / 255;
+                    final_r = src_a * final_r / final_a + dest_a * dest_r * (255 - src_a) / final_a / 255;
+                    final_g = src_a * final_g / final_a + dest_a * dest_g * (255 - src_a) / final_a / 255;
+                    final_b = src_a * final_b / final_a + dest_a * dest_b * (255 - src_a) / final_a / 255;
+                    pixel_color = makeacol32(final_r, final_g, final_b, final_a);
+                    dest_long_buffer[dest_row][dest_col] = pixel_color;
                 }
             }
         }

@@ -173,14 +173,14 @@ int Pixel32::GetColorAsInt()
 /// </summary>
 int GetAlpha(int sprite, int x, int y)
 {
-    BITMAP *engineSprite = engine->GetSpriteGraphic(sprite);
+    BITMAP *engine_sprite = engine->GetSpriteGraphic(sprite);
 
-    unsigned char **charbuffer = engine->GetRawBitmapSurface(engineSprite);
-    unsigned int **longbuffer = (unsigned int **)charbuffer;
+    unsigned char **char_buffer = engine->GetRawBitmapSurface(engine_sprite);
+    unsigned int **long_buffer = (unsigned int **)char_buffer;
 
-    int alpha = geta32(longbuffer[y][x]);
+    int alpha = geta32(long_buffer[y][x]);
 
-    engine->ReleaseBitmapSurface(engineSprite);
+    engine->ReleaseBitmapSurface(engine_sprite);
 
     return alpha;
 }
@@ -190,18 +190,18 @@ int GetAlpha(int sprite, int x, int y)
 /// </summary>
 int PutAlpha(int sprite, int x, int y, int alpha)
 {
-    BITMAP *engineSprite = engine->GetSpriteGraphic(sprite);
+    BITMAP *engine_sprite = engine->GetSpriteGraphic(sprite);
 
-    unsigned char **charbuffer = engine->GetRawBitmapSurface(engineSprite);
-    unsigned int **longbuffer = (unsigned int **)charbuffer;
+    unsigned char **char_buffer = engine->GetRawBitmapSurface(engine_sprite);
+    unsigned int **long_buffer = (unsigned int **)char_buffer;
 
 
-    int r = getr32(longbuffer[y][x]);
-    int g = getg32(longbuffer[y][x]);
-    int b = getb32(longbuffer[y][x]);
-    longbuffer[y][x] = makeacol32(r, g, b, alpha);
+    int r = getr32(long_buffer[y][x]);
+    int g = getg32(long_buffer[y][x]);
+    int b = getb32(long_buffer[y][x]);
+    long_buffer[y][x] = makeacol32(r, g, b, alpha);
 
-    engine->ReleaseBitmapSurface(engineSprite);
+    engine->ReleaseBitmapSurface(engine_sprite);
 
     return alpha;
 }
@@ -218,27 +218,27 @@ int xytolocale(int x, int y, int width)
 int HighPass(int sprite, int threshold)
 {
     BITMAP *src = engine->GetSpriteGraphic(sprite);
-    int srcWidth, srcHeight;
+    int src_width, src_height;
 
-    engine->GetBitmapDimensions(src, &srcWidth, &srcHeight, nullptr);
+    engine->GetBitmapDimensions(src, &src_width, &src_height, nullptr);
 
-    unsigned char **srccharbuffer = engine->GetRawBitmapSurface(src);
-    unsigned int **srclongbuffer = (unsigned int **)srccharbuffer;
+    unsigned char **src_char_buffer = engine->GetRawBitmapSurface(src);
+    unsigned int **src_long_buffer = (unsigned int **)src_char_buffer;
 
-    for (int y = 0; y < srcHeight; y++)
+    for (int y = 0; y < src_height; y++)
     {
-        for (int x = 0; x < srcWidth; x++)
+        for (int x = 0; x < src_width; x++)
         {
-            int srcr = getb32(srclongbuffer[y][x]);
-            int srcg = getg32(srclongbuffer[y][x]);
-            int srcb = getr32(srclongbuffer[y][x]);
-            int tempmaxim = std::max(srcr, srcg);
-            int maxim = std::max(tempmaxim, srcb);
-            int tempmin = std::min(srcr, srcg);
-            int minim = std::min(srcb, tempmin);
-            int light = (maxim + minim) / 2;
+            int src_r = getb32(src_long_buffer[y][x]);
+            int src_g = getg32(src_long_buffer[y][x]);
+            int src_b = getr32(src_long_buffer[y][x]);
+            int temp_max = std::max(src_r, src_g);
+            int max_value = std::max(temp_max, src_b);
+            int temp_min = std::min(src_r, src_g);
+            int min_value = std::min(src_b, temp_min);
+            int light = (max_value + min_value) / 2;
             if (light < threshold)
-                srclongbuffer[y][x] = makeacol32(0, 0, 0, 0);
+                src_long_buffer[y][x] = makeacol32(0, 0, 0, 0);
         }
     }
 
@@ -250,164 +250,164 @@ int Blur(int sprite, int radius)
 {
     BITMAP *src = engine->GetSpriteGraphic(sprite);
 
-    int srcWidth, srcHeight;
-    engine->GetBitmapDimensions(src, &srcWidth, &srcHeight, nullptr);
+    int src_width, src_height;
+    engine->GetBitmapDimensions(src, &src_width, &src_height, nullptr);
 
-    unsigned char **srccharbuffer = engine->GetRawBitmapSurface(src);
-    unsigned int **srclongbuffer = (unsigned int **)srccharbuffer;
-    int negrad = -1 * radius;
+    unsigned char **src_char_buffer = engine->GetRawBitmapSurface(src);
+    unsigned int **src_long_buffer = (unsigned int **)src_char_buffer;
+    int neg_radius = -1 * radius;
 
     //use a 1Dimensional array since the array is on the free store, not the stack
-    Pixel32 *Pixels =
-        new Pixel32[(srcWidth + (radius * 2)) *
-                    (srcHeight + (radius * 2))]; // this defines a copy of the individual channels in class form.
-    Pixel32 *Dest = new Pixel32
-        [(srcWidth + (radius * 2)) *
-         (srcHeight +
+    Pixel32 *pixels =
+        new Pixel32[(src_width + (radius * 2)) *
+                    (src_height + (radius * 2))]; // this defines a copy of the individual channels in class form.
+    Pixel32 *dest = new Pixel32
+        [(src_width + (radius * 2)) *
+         (src_height +
           (radius *
            2))]; // this is the destination sprite. both have a border all the way round equal to the radius for the blurring.
-    Pixel32 *Temp = new Pixel32[(srcWidth + (radius * 2)) * (srcHeight + (radius * 2))];
+    Pixel32 *temp = new Pixel32[(src_width + (radius * 2)) * (src_height + (radius * 2))];
 
 
-    int arraywidth = srcWidth + (radius * 2); //define the array width since its used many times in the algorithm
+    int array_width = src_width + (radius * 2); //define the array width since its used many times in the algorithm
 
 
-    for (int y = 0; y < srcHeight; y++)
+    for (int y = 0; y < src_height; y++)
     { //copy the sprite to the Pixels class array
 
-        for (int x = 0; x < srcWidth; x++)
+        for (int x = 0; x < src_width; x++)
         {
-            int locale = xytolocale(x + radius, y + radius, arraywidth);
+            int locale = xytolocale(x + radius, y + radius, array_width);
 
-            Pixels[locale].Red = getr32(srclongbuffer[y][x]);
-            Pixels[locale].Green = getg32(srclongbuffer[y][x]);
-            Pixels[locale].Blue = getb32(srclongbuffer[y][x]);
-            Pixels[locale].Alpha = geta32(srclongbuffer[y][x]);
+            pixels[locale].Red = getr32(src_long_buffer[y][x]);
+            pixels[locale].Green = getg32(src_long_buffer[y][x]);
+            pixels[locale].Blue = getb32(src_long_buffer[y][x]);
+            pixels[locale].Alpha = geta32(src_long_buffer[y][x]);
         }
     }
 
 
-    int numofpixels = (radius * 2 + 1);
-    for (int y = 0; y < srcHeight; y++)
+    int pixel_count = (radius * 2 + 1);
+    for (int y = 0; y < src_height; y++)
     {
-        int totalr = 0;
-        int totalg = 0;
-        int totalb = 0;
-        int totala = 0;
+        int total_r = 0;
+        int total_g = 0;
+        int total_b = 0;
+        int total_a = 0;
 
         // Process entire window for first pixel
-        for (int kx = negrad; kx <= radius; kx++)
+        for (int kx = neg_radius; kx <= radius; kx++)
         {
-            int locale = xytolocale(kx + radius, y + radius, arraywidth);
-            totala += Pixels[locale].Alpha;
-            totalr += (Pixels[locale].Red * Pixels[locale].Alpha) / 255;
-            totalg += (Pixels[locale].Green * Pixels[locale].Alpha) / 255;
-            totalb += (Pixels[locale].Blue * Pixels[locale].Alpha) / 255;
+            int locale = xytolocale(kx + radius, y + radius, array_width);
+            total_a += pixels[locale].Alpha;
+            total_r += (pixels[locale].Red * pixels[locale].Alpha) / 255;
+            total_g += (pixels[locale].Green * pixels[locale].Alpha) / 255;
+            total_b += (pixels[locale].Blue * pixels[locale].Alpha) / 255;
         }
 
-        int locale = xytolocale(radius, y + radius, arraywidth);
-        Temp[locale].Red = totalr / numofpixels; // take an average and assign it to the destination array
-        Temp[locale].Green = totalg / numofpixels;
-        Temp[locale].Blue = totalb / numofpixels;
-        Temp[locale].Alpha = totala / numofpixels;
+        int locale = xytolocale(radius, y + radius, array_width);
+        temp[locale].Red = total_r / pixel_count; // take an average and assign it to the destination array
+        temp[locale].Green = total_g / pixel_count;
+        temp[locale].Blue = total_b / pixel_count;
+        temp[locale].Alpha = total_a / pixel_count;
 
 
         // Subsequent pixels just update window total
-        for (int x = 1; x < srcWidth; x++)
+        for (int x = 1; x < src_width; x++)
         {
             // Subtract pixel leaving window
-            int locale = xytolocale(x - 1, y + radius, arraywidth);
-            totala -= Pixels[locale].Alpha;
-            totalr -= (Pixels[locale].Red * Pixels[locale].Alpha) / 255;
-            totalg -= (Pixels[locale].Green * Pixels[locale].Alpha) / 255;
-            totalb -= (Pixels[locale].Blue * Pixels[locale].Alpha) / 255;
+            int locale = xytolocale(x - 1, y + radius, array_width);
+            total_a -= pixels[locale].Alpha;
+            total_r -= (pixels[locale].Red * pixels[locale].Alpha) / 255;
+            total_g -= (pixels[locale].Green * pixels[locale].Alpha) / 255;
+            total_b -= (pixels[locale].Blue * pixels[locale].Alpha) / 255;
 
 
             // Add pixel entering window
 
-            locale = xytolocale(x + radius + radius, y + radius, arraywidth);
-            totala += Pixels[locale].Alpha;
-            totalr += (Pixels[locale].Red * Pixels[locale].Alpha) / 255;
-            totalg += (Pixels[locale].Green * Pixels[locale].Alpha) / 255;
-            totalb += (Pixels[locale].Blue * Pixels[locale].Alpha) / 255;
+            locale = xytolocale(x + radius + radius, y + radius, array_width);
+            total_a += pixels[locale].Alpha;
+            total_r += (pixels[locale].Red * pixels[locale].Alpha) / 255;
+            total_g += (pixels[locale].Green * pixels[locale].Alpha) / 255;
+            total_b += (pixels[locale].Blue * pixels[locale].Alpha) / 255;
 
 
-            locale = xytolocale(x + radius, y + radius, arraywidth);
-            Temp[locale].Red = totalr / numofpixels; // take an average and assign it to the destination array
-            Temp[locale].Green = totalg / numofpixels;
-            Temp[locale].Blue = totalb / numofpixels;
-            Temp[locale].Alpha = totala / numofpixels;
+            locale = xytolocale(x + radius, y + radius, array_width);
+            temp[locale].Red = total_r / pixel_count; // take an average and assign it to the destination array
+            temp[locale].Green = total_g / pixel_count;
+            temp[locale].Blue = total_b / pixel_count;
+            temp[locale].Alpha = total_a / pixel_count;
         }
     }
 
 
-    for (int x = 0; x < srcWidth; x++)
+    for (int x = 0; x < src_width; x++)
     {
-        int totalr = 0;
-        int totalg = 0;
-        int totalb = 0;
-        int totala = 0;
+        int total_r = 0;
+        int total_g = 0;
+        int total_b = 0;
+        int total_a = 0;
 
         // Process entire window for first pixel
-        for (int ky = negrad; ky <= radius; ky++)
+        for (int ky = neg_radius; ky <= radius; ky++)
         {
-            int locale = xytolocale(x + radius, ky + radius, arraywidth);
-            totala += Temp[locale].Alpha;
-            totalr += (Temp[locale].Red * Temp[locale].Alpha) / 255;
-            totalg += (Temp[locale].Green * Temp[locale].Alpha) / 255;
-            totalb += (Temp[locale].Blue * Temp[locale].Alpha) / 255;
+            int locale = xytolocale(x + radius, ky + radius, array_width);
+            total_a += temp[locale].Alpha;
+            total_r += (temp[locale].Red * temp[locale].Alpha) / 255;
+            total_g += (temp[locale].Green * temp[locale].Alpha) / 255;
+            total_b += (temp[locale].Blue * temp[locale].Alpha) / 255;
         }
 
-        int locale = xytolocale(x + radius, radius, arraywidth);
-        Dest[locale].Red = totalr / numofpixels; // take an average and assign it to the destination array
-        Dest[locale].Green = totalg / numofpixels;
-        Dest[locale].Blue = totalb / numofpixels;
-        Dest[locale].Alpha = totala / numofpixels;
+        int locale = xytolocale(x + radius, radius, array_width);
+        dest[locale].Red = total_r / pixel_count; // take an average and assign it to the destination array
+        dest[locale].Green = total_g / pixel_count;
+        dest[locale].Blue = total_b / pixel_count;
+        dest[locale].Alpha = total_a / pixel_count;
 
 
         // Subsequent pixels just update window total
-        for (int y = 1; y < srcHeight; y++)
+        for (int y = 1; y < src_height; y++)
         {
             // Subtract pixel leaving window
-            int locale = xytolocale(x + radius, y - 1, arraywidth);
-            totala -= Temp[locale].Alpha;
-            totalr -= (Temp[locale].Red * Temp[locale].Alpha) / 255;
-            totalg -= (Temp[locale].Green * Temp[locale].Alpha) / 255;
-            totalb -= (Temp[locale].Blue * Temp[locale].Alpha) / 255;
+            int locale = xytolocale(x + radius, y - 1, array_width);
+            total_a -= temp[locale].Alpha;
+            total_r -= (temp[locale].Red * temp[locale].Alpha) / 255;
+            total_g -= (temp[locale].Green * temp[locale].Alpha) / 255;
+            total_b -= (temp[locale].Blue * temp[locale].Alpha) / 255;
 
 
             // Add pixel entering window
 
-            locale = xytolocale(x + radius, y + radius + radius, arraywidth);
-            totala += Temp[locale].Alpha;
-            totalr += (Temp[locale].Red * Temp[locale].Alpha) / 255;
-            totalg += (Temp[locale].Green * Temp[locale].Alpha) / 255;
-            totalb += (Temp[locale].Blue * Temp[locale].Alpha) / 255;
+            locale = xytolocale(x + radius, y + radius + radius, array_width);
+            total_a += temp[locale].Alpha;
+            total_r += (temp[locale].Red * temp[locale].Alpha) / 255;
+            total_g += (temp[locale].Green * temp[locale].Alpha) / 255;
+            total_b += (temp[locale].Blue * temp[locale].Alpha) / 255;
 
 
-            locale = xytolocale(x + radius, y + radius, arraywidth);
-            Dest[locale].Red = totalr / numofpixels; // take an average and assign it to the destination array
-            Dest[locale].Green = totalg / numofpixels;
-            Dest[locale].Blue = totalb / numofpixels;
-            Dest[locale].Alpha = totala / numofpixels;
+            locale = xytolocale(x + radius, y + radius, array_width);
+            dest[locale].Red = total_r / pixel_count; // take an average and assign it to the destination array
+            dest[locale].Green = total_g / pixel_count;
+            dest[locale].Blue = total_b / pixel_count;
+            dest[locale].Alpha = total_a / pixel_count;
         }
     }
 
 
-    for (int y = 0; y < srcHeight; y++)
+    for (int y = 0; y < src_height; y++)
     {
-        for (int x = 0; x < srcWidth; x++)
+        for (int x = 0; x < src_width; x++)
         {
-            int locale = xytolocale(x + radius, y + radius, arraywidth);
-            srclongbuffer[y][x] = Dest[locale].GetColorAsInt(); //write the destination array to the main buffer
+            int locale = xytolocale(x + radius, y + radius, array_width);
+            src_long_buffer[y][x] = dest[locale].GetColorAsInt(); //write the destination array to the main buffer
         }
     }
-    delete[] Pixels;
-    delete[] Dest;
-    delete[] Temp;
+    delete[] pixels;
+    delete[] dest;
+    delete[] temp;
     engine->ReleaseBitmapSurface(src);
-    delete srclongbuffer;
-    delete srccharbuffer;
+    delete src_long_buffer;
+    delete src_char_buffer;
     return 0;
 }
 
@@ -421,274 +421,274 @@ int Clamp(int val, int min, int max)
         return val;
 }
 
-int DrawSprite(int destination, int sprite, int x, int y, int DrawMode, int trans)
+int DrawSprite(int destination, int sprite, int x, int y, int draw_mode, int transparency)
 {
-    trans = 100 - trans;
-    if (trans == 0)
+    transparency = 100 - transparency;
+    if (transparency == 0)
         return 0;
 
-    int srcWidth, srcHeight, destWidth, destHeight;
+    int src_width, src_height, dest_width, dest_height;
 
     BITMAP *src = engine->GetSpriteGraphic(sprite);
     BITMAP *dest = engine->GetSpriteGraphic(destination);
 
-    engine->GetBitmapDimensions(src, &srcWidth, &srcHeight, nullptr);
-    engine->GetBitmapDimensions(dest, &destWidth, &destHeight, nullptr);
+    engine->GetBitmapDimensions(src, &src_width, &src_height, nullptr);
+    engine->GetBitmapDimensions(dest, &dest_width, &dest_height, nullptr);
 
-    if (x > destWidth || y > destHeight || x + srcWidth < 0 || y + srcHeight < 0)
+    if (x > dest_width || y > dest_height || x + src_width < 0 || y + src_height < 0)
         return 1; // offscreen
 
-    unsigned char **srccharbuffer = engine->GetRawBitmapSurface(src);
-    unsigned int **srclongbuffer = (unsigned int **)srccharbuffer;
+    unsigned char **src_char_buffer = engine->GetRawBitmapSurface(src);
+    unsigned int **src_long_buffer = (unsigned int **)src_char_buffer;
 
-    unsigned char **destcharbuffer = engine->GetRawBitmapSurface(dest);
-    unsigned int **destlongbuffer = (unsigned int **)destcharbuffer;
+    unsigned char **dest_char_buffer = engine->GetRawBitmapSurface(dest);
+    unsigned int **dest_long_buffer = (unsigned int **)dest_char_buffer;
 
 
-    if (srcWidth + x > destWidth)
-        srcWidth = destWidth - x - 1;
-    if (srcHeight + y > destHeight)
-        srcHeight = destHeight - y - 1;
+    if (src_width + x > dest_width)
+        src_width = dest_width - x - 1;
+    if (src_height + y > dest_height)
+        src_height = dest_height - y - 1;
 
-    int destx, desty;
-    int srcr, srcg, srcb, srca, destr, destg, destb, desta, finalr, finalg, finalb, finala;
-    unsigned int col;
-    int starty = 0;
-    int startx = 0;
+    int dest_x, dest_y;
+    int src_r, src_g, src_b, src_a, dest_r, dest_g, dest_b, dest_a, final_r, final_g, final_b, final_a;
+    unsigned int pixel_color;
+    int start_y = 0;
+    int start_x = 0;
 
     if (x < 0)
-        startx = -1 * x;
+        start_x = -1 * x;
     if (y < 0)
-        starty = -1 * y;
+        start_y = -1 * y;
 
-    int ycount = 0;
-    int xcount = 0;
-    for (ycount = starty; ycount < srcHeight; ycount++)
+    int y_count = 0;
+    int x_count = 0;
+    for (y_count = start_y; y_count < src_height; y_count++)
     {
-        for (xcount = startx; xcount < srcWidth; xcount++)
+        for (x_count = start_x; x_count < src_width; x_count++)
         {
-            destx = xcount + x;
-            desty = ycount + y;
+            dest_x = x_count + x;
+            dest_y = y_count + y;
 
-            srca = (geta32(srclongbuffer[ycount][xcount]));
+            src_a = (geta32(src_long_buffer[y_count][x_count]));
 
-            if (srca != 0)
+            if (src_a != 0)
             {
-                srca = srca * trans / 100;
-                srcr = getr32(srclongbuffer[ycount][xcount]);
-                srcg = getg32(srclongbuffer[ycount][xcount]);
-                srcb = getb32(srclongbuffer[ycount][xcount]);
+                src_a = src_a * transparency / 100;
+                src_r = getr32(src_long_buffer[y_count][x_count]);
+                src_g = getg32(src_long_buffer[y_count][x_count]);
+                src_b = getb32(src_long_buffer[y_count][x_count]);
 
-                destr = getr32(destlongbuffer[desty][destx]);
-                destg = getg32(destlongbuffer[desty][destx]);
-                destb = getb32(destlongbuffer[desty][destx]);
-                desta = geta32(destlongbuffer[desty][destx]);
+                dest_r = getr32(dest_long_buffer[dest_y][dest_x]);
+                dest_g = getg32(dest_long_buffer[dest_y][dest_x]);
+                dest_b = getb32(dest_long_buffer[dest_y][dest_x]);
+                dest_a = geta32(dest_long_buffer[dest_y][dest_x]);
 
 
-                switch (DrawMode)
+                switch (draw_mode)
                 {
                 case 0:
 
-                    finalr = srcr;
-                    finalg = srcg;
-                    finalb = srcb;
+                    final_r = src_r;
+                    final_g = src_g;
+                    final_b = src_b;
                     break;
 
                 case 1:
 
-                    finalr = ChannelBlend_Lighten(srcr, destr);
-                    finalg = ChannelBlend_Lighten(srcg, destg);
-                    finalb = ChannelBlend_Lighten(srcb, destb);
+                    final_r = ChannelBlend_Lighten(src_r, dest_r);
+                    final_g = ChannelBlend_Lighten(src_g, dest_g);
+                    final_b = ChannelBlend_Lighten(src_b, dest_b);
                     break;
 
                 case 2:
 
 
-                    finalr = ChannelBlend_Darken(srcr, destr);
-                    finalg = ChannelBlend_Darken(srcg, destg);
-                    finalb = ChannelBlend_Darken(srcb, destb);
+                    final_r = ChannelBlend_Darken(src_r, dest_r);
+                    final_g = ChannelBlend_Darken(src_g, dest_g);
+                    final_b = ChannelBlend_Darken(src_b, dest_b);
                     break;
 
                 case 3:
 
 
-                    finalr = ChannelBlend_Multiply(srcr, destr);
-                    finalg = ChannelBlend_Multiply(srcg, destg);
-                    finalb = ChannelBlend_Multiply(srcb, destb);
+                    final_r = ChannelBlend_Multiply(src_r, dest_r);
+                    final_g = ChannelBlend_Multiply(src_g, dest_g);
+                    final_b = ChannelBlend_Multiply(src_b, dest_b);
                     break;
 
                 case 4:
 
 
-                    finalr = ChannelBlend_Add(srcr, destr);
-                    finalg = ChannelBlend_Add(srcg, destg);
-                    finalb = ChannelBlend_Add(srcb, destb);
+                    final_r = ChannelBlend_Add(src_r, dest_r);
+                    final_g = ChannelBlend_Add(src_g, dest_g);
+                    final_b = ChannelBlend_Add(src_b, dest_b);
                     break;
 
                 case 5:
 
 
-                    finalr = ChannelBlend_Subtract(srcr, destr);
-                    finalg = ChannelBlend_Subtract(srcg, destg);
-                    finalb = ChannelBlend_Subtract(srcb, destb);
+                    final_r = ChannelBlend_Subtract(src_r, dest_r);
+                    final_g = ChannelBlend_Subtract(src_g, dest_g);
+                    final_b = ChannelBlend_Subtract(src_b, dest_b);
                     break;
 
                 case 6:
 
 
-                    finalr = ChannelBlend_Difference(srcr, destr);
-                    finalg = ChannelBlend_Difference(srcg, destg);
-                    finalb = ChannelBlend_Difference(srcb, destb);
+                    final_r = ChannelBlend_Difference(src_r, dest_r);
+                    final_g = ChannelBlend_Difference(src_g, dest_g);
+                    final_b = ChannelBlend_Difference(src_b, dest_b);
                     break;
 
                 case 7:
 
 
-                    finalr = ChannelBlend_Negation(srcr, destr);
-                    finalg = ChannelBlend_Negation(srcg, destg);
-                    finalb = ChannelBlend_Negation(srcb, destb);
+                    final_r = ChannelBlend_Negation(src_r, dest_r);
+                    final_g = ChannelBlend_Negation(src_g, dest_g);
+                    final_b = ChannelBlend_Negation(src_b, dest_b);
                     break;
 
                 case 8:
 
 
-                    finalr = ChannelBlend_Screen(srcr, destr);
-                    finalg = ChannelBlend_Screen(srcg, destg);
-                    finalb = ChannelBlend_Screen(srcb, destb);
+                    final_r = ChannelBlend_Screen(src_r, dest_r);
+                    final_g = ChannelBlend_Screen(src_g, dest_g);
+                    final_b = ChannelBlend_Screen(src_b, dest_b);
                     break;
 
 
                 case 9:
 
 
-                    finalr = ChannelBlend_Exclusion(srcr, destr);
-                    finalg = ChannelBlend_Exclusion(srcg, destg);
-                    finalb = ChannelBlend_Exclusion(srcb, destb);
+                    final_r = ChannelBlend_Exclusion(src_r, dest_r);
+                    final_g = ChannelBlend_Exclusion(src_g, dest_g);
+                    final_b = ChannelBlend_Exclusion(src_b, dest_b);
                     break;
 
 
                 case 10:
 
 
-                    finalr = ChannelBlend_Overlay(srcr, destr);
-                    finalg = ChannelBlend_Overlay(srcg, destg);
-                    finalb = ChannelBlend_Overlay(srcb, destb);
+                    final_r = ChannelBlend_Overlay(src_r, dest_r);
+                    final_g = ChannelBlend_Overlay(src_g, dest_g);
+                    final_b = ChannelBlend_Overlay(src_b, dest_b);
                     break;
 
 
                 case 11:
 
 
-                    finalr = ChannelBlend_SoftLight(srcr, destr);
-                    finalg = ChannelBlend_SoftLight(srcg, destg);
-                    finalb = ChannelBlend_SoftLight(srcb, destb);
+                    final_r = ChannelBlend_SoftLight(src_r, dest_r);
+                    final_g = ChannelBlend_SoftLight(src_g, dest_g);
+                    final_b = ChannelBlend_SoftLight(src_b, dest_b);
                     break;
 
                 case 12:
 
 
-                    finalr = ChannelBlend_HardLight(srcr, destr);
-                    finalg = ChannelBlend_HardLight(srcg, destg);
-                    finalb = ChannelBlend_HardLight(srcb, destb);
+                    final_r = ChannelBlend_HardLight(src_r, dest_r);
+                    final_g = ChannelBlend_HardLight(src_g, dest_g);
+                    final_b = ChannelBlend_HardLight(src_b, dest_b);
                     break;
 
                 case 13:
 
 
-                    finalr = ChannelBlend_ColorDodge(srcr, destr);
-                    finalg = ChannelBlend_ColorDodge(srcg, destg);
-                    finalb = ChannelBlend_ColorDodge(srcb, destb);
+                    final_r = ChannelBlend_ColorDodge(src_r, dest_r);
+                    final_g = ChannelBlend_ColorDodge(src_g, dest_g);
+                    final_b = ChannelBlend_ColorDodge(src_b, dest_b);
                     break;
 
                 case 14:
 
 
-                    finalr = ChannelBlend_ColorBurn(srcr, destr);
-                    finalg = ChannelBlend_ColorBurn(srcg, destg);
-                    finalb = ChannelBlend_ColorBurn(srcb, destb);
+                    final_r = ChannelBlend_ColorBurn(src_r, dest_r);
+                    final_g = ChannelBlend_ColorBurn(src_g, dest_g);
+                    final_b = ChannelBlend_ColorBurn(src_b, dest_b);
                     break;
 
                 case 15:
 
 
-                    finalr = ChannelBlend_LinearDodge(srcr, destr);
-                    finalg = ChannelBlend_LinearDodge(srcg, destg);
-                    finalb = ChannelBlend_LinearDodge(srcb, destb);
+                    final_r = ChannelBlend_LinearDodge(src_r, dest_r);
+                    final_g = ChannelBlend_LinearDodge(src_g, dest_g);
+                    final_b = ChannelBlend_LinearDodge(src_b, dest_b);
                     break;
 
                 case 16:
 
 
-                    finalr = ChannelBlend_LinearBurn(srcr, destr);
-                    finalg = ChannelBlend_LinearBurn(srcg, destg);
-                    finalb = ChannelBlend_LinearBurn(srcb, destb);
+                    final_r = ChannelBlend_LinearBurn(src_r, dest_r);
+                    final_g = ChannelBlend_LinearBurn(src_g, dest_g);
+                    final_b = ChannelBlend_LinearBurn(src_b, dest_b);
                     break;
 
 
                 case 17:
 
 
-                    finalr = ChannelBlend_LinearLight(srcr, destr);
-                    finalg = ChannelBlend_LinearLight(srcg, destg);
-                    finalb = ChannelBlend_LinearLight(srcb, destb);
+                    final_r = ChannelBlend_LinearLight(src_r, dest_r);
+                    final_g = ChannelBlend_LinearLight(src_g, dest_g);
+                    final_b = ChannelBlend_LinearLight(src_b, dest_b);
                     break;
 
 
                 case 18:
 
 
-                    finalr = ChannelBlend_VividLight(srcr, destr);
-                    finalg = ChannelBlend_VividLight(srcg, destg);
-                    finalb = ChannelBlend_VividLight(srcb, destb);
+                    final_r = ChannelBlend_VividLight(src_r, dest_r);
+                    final_g = ChannelBlend_VividLight(src_g, dest_g);
+                    final_b = ChannelBlend_VividLight(src_b, dest_b);
                     break;
 
                 case 19:
 
 
-                    finalr = ChannelBlend_PinLight(srcr, destr);
-                    finalg = ChannelBlend_PinLight(srcg, destg);
-                    finalb = ChannelBlend_PinLight(srcb, destb);
+                    final_r = ChannelBlend_PinLight(src_r, dest_r);
+                    final_g = ChannelBlend_PinLight(src_g, dest_g);
+                    final_b = ChannelBlend_PinLight(src_b, dest_b);
                     break;
 
                 case 20:
 
 
-                    finalr = ChannelBlend_HardMix(srcr, destr);
-                    finalg = ChannelBlend_HardMix(srcg, destg);
-                    finalb = ChannelBlend_HardMix(srcb, destb);
+                    final_r = ChannelBlend_HardMix(src_r, dest_r);
+                    final_g = ChannelBlend_HardMix(src_g, dest_g);
+                    final_b = ChannelBlend_HardMix(src_b, dest_b);
                     break;
 
                 case 21:
 
 
-                    finalr = ChannelBlend_Reflect(srcr, destr);
-                    finalg = ChannelBlend_Reflect(srcg, destg);
-                    finalb = ChannelBlend_Reflect(srcb, destb);
+                    final_r = ChannelBlend_Reflect(src_r, dest_r);
+                    final_g = ChannelBlend_Reflect(src_g, dest_g);
+                    final_b = ChannelBlend_Reflect(src_b, dest_b);
                     break;
 
                 case 22:
 
 
-                    finalr = ChannelBlend_Glow(srcr, destr);
-                    finalg = ChannelBlend_Glow(srcg, destg);
-                    finalb = ChannelBlend_Glow(srcb, destb);
+                    final_r = ChannelBlend_Glow(src_r, dest_r);
+                    final_g = ChannelBlend_Glow(src_g, dest_g);
+                    final_b = ChannelBlend_Glow(src_b, dest_b);
                     break;
 
                 case 23:
 
 
-                    finalr = ChannelBlend_Phoenix(srcr, destr);
-                    finalg = ChannelBlend_Phoenix(srcg, destg);
-                    finalb = ChannelBlend_Phoenix(srcb, destb);
+                    final_r = ChannelBlend_Phoenix(src_r, dest_r);
+                    final_g = ChannelBlend_Phoenix(src_g, dest_g);
+                    final_b = ChannelBlend_Phoenix(src_b, dest_b);
                     break;
                 }
 
-                finala = 255 - (255 - srca) * (255 - desta) / 255;
-                finalr = srca * finalr / finala + desta * destr * (255 - srca) / finala / 255;
-                finalg = srca * finalg / finala + desta * destg * (255 - srca) / finala / 255;
-                finalb = srca * finalb / finala + desta * destb * (255 - srca) / finala / 255;
-                col = makeacol32(finalr, finalg, finalb, finala);
-                destlongbuffer[desty][destx] = col;
+                final_a = 255 - (255 - src_a) * (255 - dest_a) / 255;
+                final_r = src_a * final_r / final_a + dest_a * dest_r * (255 - src_a) / final_a / 255;
+                final_g = src_a * final_g / final_a + dest_a * dest_g * (255 - src_a) / final_a / 255;
+                final_b = src_a * final_b / final_a + dest_a * dest_b * (255 - src_a) / final_a / 255;
+                pixel_color = makeacol32(final_r, final_g, final_b, final_a);
+                dest_long_buffer[dest_y][dest_x] = pixel_color;
             }
         }
     }
@@ -702,78 +702,78 @@ int DrawSprite(int destination, int sprite, int x, int y, int DrawMode, int tran
 
 int DrawAdd(int destination, int sprite, int x, int y, float scale)
 {
-    int srcWidth, srcHeight, destWidth, destHeight;
+    int src_width, src_height, dest_width, dest_height;
 
     BITMAP *src = engine->GetSpriteGraphic(sprite);
     BITMAP *dest = engine->GetSpriteGraphic(destination);
 
-    engine->GetBitmapDimensions(src, &srcWidth, &srcHeight, nullptr);
-    engine->GetBitmapDimensions(dest, &destWidth, &destHeight, nullptr);
+    engine->GetBitmapDimensions(src, &src_width, &src_height, nullptr);
+    engine->GetBitmapDimensions(dest, &dest_width, &dest_height, nullptr);
 
-    if (x > destWidth || y > destHeight)
+    if (x > dest_width || y > dest_height)
         return 1; // offscreen
 
-    unsigned char **srccharbuffer = engine->GetRawBitmapSurface(src);
-    unsigned int **srclongbuffer = (unsigned int **)srccharbuffer;
+    unsigned char **src_char_buffer = engine->GetRawBitmapSurface(src);
+    unsigned int **src_long_buffer = (unsigned int **)src_char_buffer;
 
-    unsigned char **destcharbuffer = engine->GetRawBitmapSurface(dest);
-    unsigned int **destlongbuffer = (unsigned int **)destcharbuffer;
+    unsigned char **dest_char_buffer = engine->GetRawBitmapSurface(dest);
+    unsigned int **dest_long_buffer = (unsigned int **)dest_char_buffer;
 
-    if (srcWidth + x > destWidth)
-        srcWidth = destWidth - x - 1;
-    if (srcHeight + y > destHeight)
-        srcHeight = destHeight - y - 1;
+    if (src_width + x > dest_width)
+        src_width = dest_width - x - 1;
+    if (src_height + y > dest_height)
+        src_height = dest_height - y - 1;
 
-    int destx, desty;
-    int srcr, srcg, srcb, srca, destr, destg, destb, desta, finalr, finalg, finalb, finala;
-    unsigned int col;
-    int ycount = 0;
-    int xcount = 0;
+    int dest_x, dest_y;
+    int src_r, src_g, src_b, src_a, dest_r, dest_g, dest_b, dest_a, final_r, final_g, final_b, final_a;
+    unsigned int pixel_color;
+    int y_count = 0;
+    int x_count = 0;
 
-    int starty = 0;
-    int startx = 0;
+    int start_y = 0;
+    int start_x = 0;
 
     if (x < 0)
-        startx = -1 * x;
+        start_x = -1 * x;
     if (y < 0)
-        starty = -1 * y;
+        start_y = -1 * y;
 
 
-    for (ycount = starty; ycount < srcHeight; ycount++)
+    for (y_count = start_y; y_count < src_height; y_count++)
     {
-        for (xcount = startx; xcount < srcWidth; xcount++)
+        for (x_count = start_x; x_count < src_width; x_count++)
         {
-            destx = xcount + x;
-            desty = ycount + y;
+            dest_x = x_count + x;
+            dest_y = y_count + y;
 
-            srca = (geta32(srclongbuffer[ycount][xcount]));
+            src_a = (geta32(src_long_buffer[y_count][x_count]));
 
-            if (srca != 0)
+            if (src_a != 0)
             {
-                srcr = getr32(srclongbuffer[ycount][xcount]) * srca / 255 * scale;
-                srcg = getg32(srclongbuffer[ycount][xcount]) * srca / 255 * scale;
-                srcb = getb32(srclongbuffer[ycount][xcount]) * srca / 255 * scale;
-                desta = geta32(destlongbuffer[desty][destx]);
+                src_r = getr32(src_long_buffer[y_count][x_count]) * src_a / 255 * scale;
+                src_g = getg32(src_long_buffer[y_count][x_count]) * src_a / 255 * scale;
+                src_b = getb32(src_long_buffer[y_count][x_count]) * src_a / 255 * scale;
+                dest_a = geta32(dest_long_buffer[dest_y][dest_x]);
 
-                if (desta == 0)
+                if (dest_a == 0)
                 {
-                    destr = 0;
-                    destg = 0;
-                    destb = 0;
+                    dest_r = 0;
+                    dest_g = 0;
+                    dest_b = 0;
                 }
                 else
                 {
-                    destr = getr32(destlongbuffer[desty][destx]);
-                    destg = getg32(destlongbuffer[desty][destx]);
-                    destb = getb32(destlongbuffer[desty][destx]);
+                    dest_r = getr32(dest_long_buffer[dest_y][dest_x]);
+                    dest_g = getg32(dest_long_buffer[dest_y][dest_x]);
+                    dest_b = getb32(dest_long_buffer[dest_y][dest_x]);
                 }
 
-                finala = 255 - (255 - srca) * (255 - desta) / 255;
-                finalr = Clamp(srcr + destr, 0, 255);
-                finalg = Clamp(srcg + destg, 0, 255);
-                finalb = Clamp(srcb + destb, 0, 255);
-                col = makeacol32(finalr, finalg, finalb, finala);
-                destlongbuffer[desty][destx] = col;
+                final_a = 255 - (255 - src_a) * (255 - dest_a) / 255;
+                final_r = Clamp(src_r + dest_r, 0, 255);
+                final_g = Clamp(src_g + dest_g, 0, 255);
+                final_b = Clamp(src_b + dest_b, 0, 255);
+                pixel_color = makeacol32(final_r, final_g, final_b, final_a);
+                dest_long_buffer[dest_y][dest_x] = pixel_color;
             }
         }
     }
@@ -785,73 +785,73 @@ int DrawAdd(int destination, int sprite, int x, int y, float scale)
 }
 
 
-int DrawAlpha(int destination, int sprite, int x, int y, int trans)
+int DrawAlpha(int destination, int sprite, int x, int y, int transparency)
 {
-    trans = 100 - trans;
+    transparency = 100 - transparency;
 
-    int srcWidth, srcHeight, destWidth, destHeight;
+    int src_width, src_height, dest_width, dest_height;
 
     BITMAP *src = engine->GetSpriteGraphic(sprite);
     BITMAP *dest = engine->GetSpriteGraphic(destination);
 
-    engine->GetBitmapDimensions(src, &srcWidth, &srcHeight, nullptr);
-    engine->GetBitmapDimensions(dest, &destWidth, &destHeight, nullptr);
+    engine->GetBitmapDimensions(src, &src_width, &src_height, nullptr);
+    engine->GetBitmapDimensions(dest, &dest_width, &dest_height, nullptr);
 
-    if (x > destWidth || y > destHeight)
+    if (x > dest_width || y > dest_height)
         return 1; // offscreen
 
-    unsigned char **srccharbuffer = engine->GetRawBitmapSurface(src);
-    unsigned int **srclongbuffer = (unsigned int **)srccharbuffer;
+    unsigned char **src_char_buffer = engine->GetRawBitmapSurface(src);
+    unsigned int **src_long_buffer = (unsigned int **)src_char_buffer;
 
-    unsigned char **destcharbuffer = engine->GetRawBitmapSurface(dest);
-    unsigned int **destlongbuffer = (unsigned int **)destcharbuffer;
+    unsigned char **dest_char_buffer = engine->GetRawBitmapSurface(dest);
+    unsigned int **dest_long_buffer = (unsigned int **)dest_char_buffer;
 
-    if (srcWidth + x > destWidth)
-        srcWidth = destWidth - x - 1;
-    if (srcHeight + y > destHeight)
-        srcHeight = destHeight - y - 1;
+    if (src_width + x > dest_width)
+        src_width = dest_width - x - 1;
+    if (src_height + y > dest_height)
+        src_height = dest_height - y - 1;
 
-    int destx, desty;
-    int srcr, srcg, srcb, srca, destr, destg, destb, desta, finalr, finalg, finalb, finala;
+    int dest_x, dest_y;
+    int src_r, src_g, src_b, src_a, dest_r, dest_g, dest_b, dest_a, final_r, final_g, final_b, final_a;
 
-    int ycount = 0;
-    int xcount = 0;
+    int y_count = 0;
+    int x_count = 0;
 
-    int starty = 0;
-    int startx = 0;
+    int start_y = 0;
+    int start_x = 0;
 
     if (x < 0)
-        startx = -1 * x;
+        start_x = -1 * x;
     if (y < 0)
-        starty = -1 * y;
+        start_y = -1 * y;
 
 
-    for (ycount = starty; ycount < srcHeight; ycount++)
+    for (y_count = start_y; y_count < src_height; y_count++)
     {
-        for (xcount = startx; xcount < srcWidth; xcount++)
+        for (x_count = start_x; x_count < src_width; x_count++)
         {
-            destx = xcount + x;
-            desty = ycount + y;
+            dest_x = x_count + x;
+            dest_y = y_count + y;
 
-            srca = (geta32(srclongbuffer[ycount][xcount]))*trans / 100;
+            src_a = (geta32(src_long_buffer[y_count][x_count]))*transparency / 100;
 
-            if (srca != 0)
+            if (src_a != 0)
             {
-                srcr = getr32(srclongbuffer[ycount][xcount]);
-                srcg = getg32(srclongbuffer[ycount][xcount]);
-                srcb = getb32(srclongbuffer[ycount][xcount]);
+                src_r = getr32(src_long_buffer[y_count][x_count]);
+                src_g = getg32(src_long_buffer[y_count][x_count]);
+                src_b = getb32(src_long_buffer[y_count][x_count]);
 
-                destr = getr32(destlongbuffer[desty][destx]);
-                destg = getg32(destlongbuffer[desty][destx]);
-                destb = getb32(destlongbuffer[desty][destx]);
-                desta = geta32(destlongbuffer[desty][destx]);
+                dest_r = getr32(dest_long_buffer[dest_y][dest_x]);
+                dest_g = getg32(dest_long_buffer[dest_y][dest_x]);
+                dest_b = getb32(dest_long_buffer[dest_y][dest_x]);
+                dest_a = geta32(dest_long_buffer[dest_y][dest_x]);
 
-                finala = 255 - (255 - srca) * (255 - desta) / 255;
-                finalr = srca * srcr / finala + desta * destr * (255 - srca) / finala / 255;
-                finalg = srca * srcg / finala + desta * destg * (255 - srca) / finala / 255;
-                finalb = srca * srcb / finala + desta * destb * (255 - srca) / finala / 255;
+                final_a = 255 - (255 - src_a) * (255 - dest_a) / 255;
+                final_r = src_a * src_r / final_a + dest_a * dest_r * (255 - src_a) / final_a / 255;
+                final_g = src_a * src_g / final_a + dest_a * dest_g * (255 - src_a) / final_a / 255;
+                final_b = src_a * src_b / final_a + dest_a * dest_b * (255 - src_a) / final_a / 255;
 
-                destlongbuffer[desty][destx] = makeacol32(finalr, finalg, finalb, finala);
+                dest_long_buffer[dest_y][dest_x] = makeacol32(final_r, final_g, final_b, final_a);
             }
         }
     }
@@ -960,9 +960,9 @@ void AGS_EditorLoadGame(char *buffer, int bufsize) //*** optional ***
 #define STRINGIFY(s)   STRINGIFY_X(s)
 #define STRINGIFY_X(s) #s
 
-void AGS_EngineStartup(IAGSEngine *lpEngine)
+void AGS_EngineStartup(IAGSEngine *engine_api)
 {
-    engine = lpEngine;
+    engine = engine_api;
 
     // Make sure it's got the version with the features we need
     if (engine->version < MIN_ENGINE_VERSION)
@@ -1023,7 +1023,7 @@ intptr_t AGS_EngineOnEvent(int event, intptr_t data) //*** optional ***
 
 //------------------------------------------------------------------------------
 
-int AGS_EngineDebugHook(const char *scriptName, int lineNum, int reserved) //*** optional ***
+int AGS_EngineDebugHook(const char *script_name, int line_num, int reserved) //*** optional ***
 {
     // Can be used to debug scripts, see documentation
     return 0;
@@ -1031,7 +1031,7 @@ int AGS_EngineDebugHook(const char *scriptName, int lineNum, int reserved) //***
 
 //------------------------------------------------------------------------------
 
-void AGS_EngineInitGfx(const char *driverID, void *data) //*** optional ***
+void AGS_EngineInitGfx(const char *driver_id, void *data) //*** optional ***
 {
     // This allows you to make changes to how the graphics driver starts up.
     // See documentation

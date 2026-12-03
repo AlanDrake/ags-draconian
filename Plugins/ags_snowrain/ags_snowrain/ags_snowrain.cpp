@@ -80,7 +80,7 @@ class Weather
 {
 public:
     Weather();
-    Weather(bool IsSnow);
+    Weather(bool is_snow);
     ~Weather();
 
     void Initialize();
@@ -155,9 +155,9 @@ Weather::Weather()
 }
 
 
-Weather::Weather(bool IsSnow)
+Weather::Weather(bool is_snow)
 {
-    mIsSnow = IsSnow;
+    mIsSnow = is_snow;
     Initialize();
 }
 
@@ -250,24 +250,24 @@ void Weather::UpdateWithDrift()
     engine->MarkRegionDirty(0, 0, screen_width, screen_height);
 }
 
-static size_t engineFileRead(void *ptr, size_t size, size_t count, long fileHandle)
+static size_t engineFileRead(void *ptr, size_t size, size_t count, long file_handle)
 {
-    auto totalBytes = engine->FRead(ptr, size * count, fileHandle);
-    return totalBytes / size;
+    auto total_bytes = engine->FRead(ptr, size * count, file_handle);
+    return total_bytes / size;
 }
 
-static size_t engineFileWrite(const void *ptr, size_t size, size_t count, long fileHandle)
+static size_t engineFileWrite(const void *ptr, size_t size, size_t count, long file_handle)
 {
-    auto totalBytes = engine->FWrite(const_cast<void *>(ptr), size * count, fileHandle);
-    return totalBytes / size;
+    auto total_bytes = engine->FWrite(const_cast<void *>(ptr), size * count, file_handle);
+    return total_bytes / size;
 }
 
 void Weather::RestoreGame(long file)
 {
-    unsigned int SaveVersion = 0;
-    engineFileRead(&SaveVersion, sizeof(SaveVersion), 1, file);
+    unsigned int save_version = 0;
+    engineFileRead(&save_version, sizeof(save_version), 1, file);
 
-    if (SaveVersion != SaveMagic)
+    if (save_version != SaveMagic)
     {
         engine->AbortGame("ags_snowrain: bad save.");
     }
@@ -768,9 +768,9 @@ void srSetRainFallSpeed(int min_value, int max_value)
     rain->SetFallSpeed(min_value, max_value);
 }
 
-void AGS_EngineStartup(IAGSEngine *lpEngine)
+void AGS_EngineStartup(IAGSEngine *engine_api)
 {
-    engine = lpEngine;
+    engine = engine_api;
 
     if (engine->version < 13)
         engine->AbortGame("Engine interface is too old, need newer version of AGS.");
@@ -849,12 +849,12 @@ intptr_t AGS_EngineOnEvent(int event, intptr_t data)
     return 0;
 }
 
-int AGS_EngineDebugHook(const char *scriptName, int lineNum, int reserved)
+int AGS_EngineDebugHook(const char *script_name, int line_num, int reserved)
 {
     return 0;
 }
 
-void AGS_EngineInitGfx(const char *driverID, void *data) {}
+void AGS_EngineInitGfx(const char *driver_id, void *data) {}
 
 int AGS_PluginV2()
 {

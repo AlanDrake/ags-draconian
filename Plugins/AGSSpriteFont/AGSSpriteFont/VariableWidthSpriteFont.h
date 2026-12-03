@@ -10,11 +10,11 @@ public:
     VariableWidthSpriteFontRenderer(IAGSEngine *engine);
     virtual ~VariableWidthSpriteFontRenderer();
 
-    void SetGlyph(int fontNum, int charNum, int x, int y, int width, int height);
-    void SetSprite(int fontNum, int spriteNum);
-    void SetSpacing(int fontNum, int spacing);
+    void SetGlyph(int font_id, int char_code, int x, int y, int width, int height);
+    void SetSprite(int font_id, int sprite_id);
+    void SetSpacing(int font_id, int spacing);
     // Clifftop Games custom plugin support
-    void SetLineHeightAdjust(int fontNum, int lineHeight, int spacingHeight, int spacingOverride);
+    void SetLineHeightAdjust(int font_id, int line_height, int spacing_height, int spacing_override);
 
     // IAGSFontRenderer implementation
     bool LoadFromDisk(int fontNumber, int fontSize) override { return true; }
@@ -35,6 +35,6 @@ public:
 protected:
     IAGSEngine *_engine;
     std::vector<VariableWidthFont *> _fonts;
-    VariableWidthFont *getFontFor(int fontNum);
-    void Draw(BITMAP *src, BITMAP *dest, int destx, int desty, int srcx, int srcy, int width, int height);
+    VariableWidthFont *getFontFor(int font_id);
+    void Draw(BITMAP *src, BITMAP *dest, int dest_x, int dest_y, int src_x, int src_y, int width, int height);
 };

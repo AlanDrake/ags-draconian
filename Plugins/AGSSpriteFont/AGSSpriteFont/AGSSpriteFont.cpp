@@ -99,43 +99,43 @@ SpriteFontRenderer *fontRenderer = nullptr;
 VariableWidthSpriteFontRenderer *vWidthRenderer = nullptr;
 
 
-void SetSpriteFont(int fontNum, int sprite, int rows, int columns, int charWidth, int charHeight, int charMin,
-                   int charMax, bool use32bit)
+void SetSpriteFont(int font_id, int sprite, int rows, int columns, int char_width, int char_height, int char_min,
+                   int char_max, bool use_32bit)
 {
     engine->PrintDebugConsole("AGSSpriteFont: SetSpriteFont");
-    fontRenderer->SetSpriteFont(fontNum, sprite, rows, columns, charWidth, charHeight, charMin, charMax, use32bit);
+    fontRenderer->SetSpriteFont(font_id, sprite, rows, columns, char_width, char_height, char_min, char_max, use_32bit);
     if (engine->version >= 26)
-        engine->ReplaceFontRenderer2(fontNum, fontRenderer);
+        engine->ReplaceFontRenderer2(font_id, fontRenderer);
     else
-        engine->ReplaceFontRenderer(fontNum, fontRenderer);
+        engine->ReplaceFontRenderer(font_id, fontRenderer);
 }
 
-void SetVariableSpriteFont(int fontNum, int sprite)
+void SetVariableSpriteFont(int font_id, int sprite)
 {
     engine->PrintDebugConsole("AGSSpriteFont: SetVariableFont");
-    vWidthRenderer->SetSprite(fontNum, sprite);
+    vWidthRenderer->SetSprite(font_id, sprite);
     if (engine->version >= 26)
-        engine->ReplaceFontRenderer2(fontNum, vWidthRenderer);
+        engine->ReplaceFontRenderer2(font_id, vWidthRenderer);
     else
-        engine->ReplaceFontRenderer(fontNum, vWidthRenderer);
+        engine->ReplaceFontRenderer(font_id, vWidthRenderer);
 }
 
-void SetGlyph(int fontNum, int charNum, int x, int y, int width, int height)
+void SetGlyph(int font_id, int char_code, int x, int y, int width, int height)
 {
     engine->PrintDebugConsole("AGSSpriteFont: SetGlyph");
-    vWidthRenderer->SetGlyph(fontNum, charNum, x, y, width, height);
+    vWidthRenderer->SetGlyph(font_id, char_code, x, y, width, height);
 }
 
-void SetSpacing(int fontNum, int spacing)
+void SetSpacing(int font_id, int spacing)
 {
     engine->PrintDebugConsole("AGSSpriteFont: SetSpacing");
-    vWidthRenderer->SetSpacing(fontNum, spacing);
+    vWidthRenderer->SetSpacing(font_id, spacing);
 }
 
-void SetLineHeightAdjust(int fontNum, int lineHeight, int spacingHeight, int spacingOverride)
+void SetLineHeightAdjust(int font_id, int line_height, int spacing_height, int spacing_override)
 {
     engine->PrintDebugConsole("AGSSpriteFont: SetLineHeightAdjust");
-    vWidthRenderer->SetLineHeightAdjust(fontNum, lineHeight, spacingHeight, spacingOverride);
+    vWidthRenderer->SetLineHeightAdjust(font_id, line_height, spacing_height, spacing_override);
 }
 
 //==============================================================================
@@ -231,36 +231,36 @@ namespace agsspritefont
 {
 #endif
 
-void AGS_EngineStartup(IAGSEngine *lpEngine)
+void AGS_EngineStartup(IAGSEngine *engine_api)
 {
-    engine = lpEngine;
+    engine = engine_api;
 
     // Make sure it's got the version with the features we need
     if (engine->version < MIN_ENGINE_VERSION)
         engine->AbortGame("Plugin needs engine version " STRINGIFY(MIN_ENGINE_VERSION) " or newer.");
 
     // For certain games instantiate the Clifftop Games version of the font renderer.
-    bool useClifftopGamesRenderers = false;
+    bool use_clifftop_games_renderers = false;
 #if defined(CLIFFTOPGAMES)
-    useClifftopGamesRenderers = true;
+    use_clifftop_games_renderers = true;
 #elif defined(BUILTIN_PLUGINS) || defined(CLIFFTOPGAMES_AUTODETECT)
     if (engine->version >= 26)
     {
-        AGSGameInfo gameInfo;
-        gameInfo.Version = 26;
-        lpEngine->GetGameInfo(&gameInfo);
+        AGSGameInfo game_info;
+        game_info.Version = 26;
+        engine_api->GetGameInfo(&game_info);
         // GUID:
         // Kathy Rain: {d6795d1c-3cfe-49ec-90a1-85c313bfccaf}
         // Whispers of a Machine: {5833654f-6f0d-40d9-99e2-65c101c8544a}
         // The Excavation at Hob's Barrow: {4d1d659d-f5ed-4945-b031-68fedcac7510}
         // Off The Clock: {569a3928-1e26-48cd-9449-ec06a8d40b85}
-        useClifftopGamesRenderers = strcmp("{d6795d1c-3cfe-49ec-90a1-85c313bfccaf}", gameInfo.Guid) == 0 ||
-                                    strcmp("{5833654f-6f0d-40d9-99e2-65c101c8544a}", gameInfo.Guid) == 0 ||
-                                    strcmp("{4d1d659d-f5ed-4945-b031-68fedcac7510}", gameInfo.Guid) == 0 ||
-                                    strcmp("{569a3928-1e26-48cd-9449-ec06a8d40b85}", gameInfo.Guid) == 0;
+        use_clifftop_games_renderers = strcmp("{d6795d1c-3cfe-49ec-90a1-85c313bfccaf}", game_info.Guid) == 0 ||
+                                       strcmp("{5833654f-6f0d-40d9-99e2-65c101c8544a}", game_info.Guid) == 0 ||
+                                       strcmp("{4d1d659d-f5ed-4945-b031-68fedcac7510}", game_info.Guid) == 0 ||
+                                       strcmp("{569a3928-1e26-48cd-9449-ec06a8d40b85}", game_info.Guid) == 0;
     }
 #endif
-    if (useClifftopGamesRenderers)
+    if (use_clifftop_games_renderers)
     {
         engine->PrintDebugConsole("AGSSpriteFont: Init Clifftop Games fixed width renderer");
         fontRenderer = new SpriteFontRendererClifftopGames(engine);
