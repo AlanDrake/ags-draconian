@@ -199,7 +199,7 @@ String find_user_cfg_file()
 void config_defaults(EngineConfig &setup)
 {
 #if AGS_PLATFORM_OS_WINDOWS
-    setup.Display.DriverID = "D3D9";
+    setup.Display.DriverID = "D3D11";
 #else
     setup.Display.DriverID = "OGL";
 #endif
@@ -230,6 +230,9 @@ void load_common_config(const ConfigTree &cfg, GameConfig &setup)
 {
     // Graphics mode and options
     setup.Display.DriverID = CfgReadString(cfg, "graphics", "driver", setup.Display.DriverID);
+    // The Direct3D 9 driver is gone: a config written for it gets Direct3D 11
+    if (setup.Display.DriverID.CompareNoCase("D3D9") == 0)
+        setup.Display.DriverID = "D3D11";
     const int user_display_index = CfgReadInt(cfg, "graphics", "display", 0);
     setup.Display.UseDefaultDisplay = user_display_index <= 0;
     setup.Display.DisplayIndex = user_display_index <= 0 ? 0 : user_display_index - 1;

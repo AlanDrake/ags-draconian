@@ -37,6 +37,9 @@
     <ClCompile Include="..\..\Engine\test\drawing_surface_test.cpp">
       <Filter>Test</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Engine\test\engine_config_test.cpp">
+      <Filter>Test</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Engine\test\game_entities_test.cpp">
       <Filter>Test</Filter>
     </ClCompile>

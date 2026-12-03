@@ -82,11 +82,11 @@ jobs:
         # compiler launcher. "verify": verify.yml covers the platform on a push.
         cat > platforms.json <<'EOF'
         [
-          { "light": false, "name": "Win-mingw-x86_64", "os": "windows-2022",     "sys": "Windows", "gfx": "D3D9", "artifact": "ags-mingw-x86_64", "shell": "msys2 {0}", "runbin": "./ags",      "cmakecmd": "cmake", "cmakeargs": "",         "msystem": "mingw64", "msys-env": "mingw-w64-x86_64" },
-          { "light": false, "name": "Win-mingw-arm64",  "os": "windows-11-arm",   "sys": "Windows", "gfx": "D3D9", "artifact": "ags-mingw-arm64",  "shell": "msys2 {0}", "runbin": "./ags",      "cmakecmd": "cmake", "cmakeargs": "",         "msystem": "clangarm64", "msys-env": "mingw-w64-clang-aarch64" },
-          { "light": true,  "name": "Windows",          "os": "windows-2022",     "sys": "Windows", "gfx": "D3D9", "artifact": "ags-windows",      "shell": "cmd",       "runbin": ".\\ags.exe", "cmakecmd": "cmake", "cmakeargs": "-G Ninja" },
-          { "light": true,  "name": "Ubuntu-x86_64",    "os": "ubuntu-latest",    "sys": "Ubuntu",  "gfx": "OGL",  "artifact": "ags-linux-x86_64", "shell": "sh",        "runbin": "./ags",      "cmakecmd": "cmake", "cmakeargs": "",         "verify": true },
-          { "light": false, "name": "Ubuntu-Arm64",     "os": "ubuntu-22.04-arm", "sys": "Ubuntu",  "gfx": "OGL",  "artifact": "ags-linux-Arm64",  "shell": "sh",        "runbin": "./ags",      "cmakecmd": "cmake", "cmakeargs": "" }
+          { "light": false, "name": "Win-mingw-x86_64", "os": "windows-2022",     "sys": "Windows", "gfx": "D3D11", "artifact": "ags-mingw-x86_64", "shell": "msys2 {0}", "runbin": "./ags",      "cmakecmd": "cmake", "cmakeargs": "",         "msystem": "mingw64", "msys-env": "mingw-w64-x86_64" },
+          { "light": false, "name": "Win-mingw-arm64",  "os": "windows-11-arm",   "sys": "Windows", "gfx": "D3D11", "artifact": "ags-mingw-arm64",  "shell": "msys2 {0}", "runbin": "./ags",      "cmakecmd": "cmake", "cmakeargs": "",         "msystem": "clangarm64", "msys-env": "mingw-w64-clang-aarch64" },
+          { "light": true,  "name": "Windows",          "os": "windows-2022",     "sys": "Windows", "gfx": "D3D11", "artifact": "ags-windows",      "shell": "cmd",       "runbin": ".\\ags.exe", "cmakecmd": "cmake", "cmakeargs": "-G Ninja" },
+          { "light": true,  "name": "Ubuntu-x86_64",    "os": "ubuntu-latest",    "sys": "Ubuntu",  "gfx": "OGL",   "artifact": "ags-linux-x86_64", "shell": "sh",        "runbin": "./ags",      "cmakecmd": "cmake", "cmakeargs": "",         "verify": true },
+          { "light": false, "name": "Ubuntu-Arm64",     "os": "ubuntu-22.04-arm", "sys": "Ubuntu",  "gfx": "OGL",   "artifact": "ags-linux-Arm64",  "shell": "sh",        "runbin": "./ags",      "cmakecmd": "cmake", "cmakeargs": "" }
         ]
         EOF
         if [ "$FULL" = "true" ]; then

@@ -22,7 +22,7 @@ Locations of two latter files differ between running platforms:
 
 * **\[graphics\]** - display mode and various graphics options
   * driver = \[string\] - id of the graphics renderer to use. Supported names are:
-    * D3D9 - Direct3D9 (MS Windows only);
+    * D3D11 - Direct3D 11 (MS Windows only; the default there). `D3D9`, the name of the removed Direct3D 9 driver, is read as `D3D11`;
     * OGL - OpenGL;
     * Software - software renderer.
   * software_driver = \[string\] - *optional* id of the SDL2 driver to use for the final output in software mode, leave empty for default. IDs are provided by SDL2, not all of these will work on any system:
@@ -197,7 +197,7 @@ Following OPTIONS are supported when running from command line:
 * --fps - display fps counter.
 * --fullscreen - run in fullscreen mode.
 * --gfxdriver \<name\> - use specified graphics driver:
-  * d3d9 - Direct3D9 (MS Windows only);
+  * d3d11 - Direct3D 11 (MS Windows only; `d3d9` is read as `d3d11`);
   * ogl - OpenGL;
   * software - software renderer.
 * --gfxfilter \<name\> [ \<game_scaling\> ] - use specified graphics filter and scaling factor.

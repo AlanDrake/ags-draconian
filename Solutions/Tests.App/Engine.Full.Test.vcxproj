@@ -38,6 +38,7 @@
     <ClCompile Include="..\..\Compiler\script\cs_scanner.cpp" />
     <ClCompile Include="..\..\Engine\test\character_turn_test.cpp" />
     <ClCompile Include="..\..\Engine\test\drawing_surface_test.cpp" />
+    <ClCompile Include="..\..\Engine\test\engine_config_test.cpp" />
     <ClCompile Include="..\..\Engine\test\game_entities_test.cpp" />
     <ClCompile Include="..\..\Engine\test\gui_layout_test.cpp" />
     <ClCompile Include="..\..\Engine\test\joystick_rumble_test.cpp" />

@@ -41,20 +41,18 @@ namespace AGS.Types
             filters = new Dictionary<string, string>();
             filters[DEFAULT_GFX_FILTER_NAME] = "Nearest-neighbour";
             filters["linear"] = "Linear interpolation (with anti-aliasing)";
-            _gfxFiltersAll.Add(GraphicsDriver.D3D9, filters);
             _gfxFiltersAll.Add(GraphicsDriver.D3D11, filters);
             _gfxFiltersAll.Add(GraphicsDriver.OpenGL, filters);
 
             _gfxFiltersDefault = new Dictionary<GraphicsDriver, string>();
             _gfxFiltersDefault[GraphicsDriver.Software] = DEFAULT_GFX_FILTER_NAME;
-            _gfxFiltersDefault[GraphicsDriver.D3D9] = DEFAULT_GFX_FILTER_NAME;
             _gfxFiltersDefault[GraphicsDriver.D3D11] = DEFAULT_GFX_FILTER_NAME;
             _gfxFiltersDefault[GraphicsDriver.OpenGL] = DEFAULT_GFX_FILTER_NAME;
         }
 
         public void SetDefaults()
         {
-            GraphicsDriver = GraphicsDriver.D3D9;
+            GraphicsDriver = GraphicsDriver.D3D11;
             Windowed = false;
             FullscreenGameScaling = GameScaling.ProportionalStretch;
             GameScaling = GameScaling.MaxInteger;
@@ -82,7 +80,7 @@ namespace AGS.Types
         [DisplayName("Graphics driver")]
         [Description("The default graphics driver that your game will use. Software renderer is slower at scaling images, but it is slightly faster with raw drawing, and only one supporting 8-bit games at the moment.")]
         [Category("Graphics")]
-        [DefaultValue(GraphicsDriver.D3D9)]
+        [DefaultValue(GraphicsDriver.D3D11)]
         [TypeConverter(typeof(EnumTypeConverter))]
         [RefreshProperties(RefreshProperties.All)]
         public GraphicsDriver GraphicsDriver

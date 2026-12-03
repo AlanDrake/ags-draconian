@@ -118,7 +118,6 @@ namespace AGS.Editor
         {
             switch (driver)
             {
-                case GraphicsDriver.D3D9: return GraphicsDriver.OpenGL;
                 case GraphicsDriver.D3D11: return GraphicsDriver.OpenGL;
                 case GraphicsDriver.Software:
                 case GraphicsDriver.OpenGL:

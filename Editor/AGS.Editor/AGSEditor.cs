@@ -944,7 +944,6 @@ namespace AGS.Editor
             switch (driver)
             {
                 case GraphicsDriver.Software: return true;
-                case GraphicsDriver.D3D9: return false;
                 case GraphicsDriver.D3D11: return false;
                 case GraphicsDriver.OpenGL: return false;
                 default: return false;
@@ -1437,7 +1436,6 @@ namespace AGS.Editor
             switch (driver)
             {
                 case GraphicsDriver.Software: return "Software";
-                case GraphicsDriver.D3D9: return "D3D9";
                 case GraphicsDriver.D3D11: return "D3D11";
                 case GraphicsDriver.OpenGL: return "OGL";
                 default: return "";

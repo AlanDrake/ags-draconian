@@ -27,14 +27,15 @@ static String ConfigValue(const DataUtil::RuntimeSetup &setup, const char *secti
     return cfg[section][key];
 }
 
-// The engine's names of the graphics drivers (GfxDriverFactory), as the editor writes them
+// The engine's names of the graphics drivers (GfxDriverFactory), as the editor writes them; a project of the
+// deleted Direct3D 9 driver gets Direct3D 11
 TEST(GameUtils, ConfigGraphicsDriver)
 {
     DataUtil::RuntimeSetup setup;
     setup.GraphicsDriver = "Software";
     EXPECT_STREQ("Software", ConfigValue(setup, "graphics", "driver").GetCStr());
     setup.GraphicsDriver = "D3D9";
-    EXPECT_STREQ("D3D9", ConfigValue(setup, "graphics", "driver").GetCStr());
+    EXPECT_STREQ("D3D11", ConfigValue(setup, "graphics", "driver").GetCStr());
     setup.GraphicsDriver = "D3D11";
     EXPECT_STREQ("D3D11", ConfigValue(setup, "graphics", "driver").GetCStr());
     setup.GraphicsDriver = "OpenGL";

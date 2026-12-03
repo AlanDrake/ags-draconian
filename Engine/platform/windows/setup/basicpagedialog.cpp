@@ -57,7 +57,7 @@ void WinConfig::SetDefaults()
     GameColorDepth = 0;
 
     Display.Filter.ID = "StdScale";
-    Display.DriverID = "D3D9";
+    Display.DriverID = "D3D11";
     Display.FsSetup = WindowSetup(kWnd_FullDesktop);
     Display.WinSetup = WindowSetup(kWnd_Windowed);
     Display.FsGameFrame = kFrame_Proportional;

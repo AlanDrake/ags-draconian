@@ -67,12 +67,16 @@ String CustomPathForConfig(bool use_custom_path, const String &custom_path)
 }
 
 // The driver's name in the engine's config, as AGSEditor.GetGfxDriverConfigID: the engine knows the
-// OpenGL driver as "OGL"
+// OpenGL driver as "OGL", and a project made for the deleted Direct3D 9 driver gets Direct3D 11 (C5)
 String MakeGfxDriverConfig(const String &driver)
 {
-    if (driver == "Software" || driver == "D3D9" || driver == "D3D11")
+    if (driver == "Software" || driver == "D3D11")
     {
         return driver;
+    }
+    if (driver == "D3D9")
+    {
+        return "D3D11";
     }
     if (driver == "OpenGL")
     {

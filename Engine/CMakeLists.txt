@@ -688,6 +688,7 @@ if(AGS_TESTS)
         engine_full_test
         test/character_turn_test.cpp
         test/drawing_surface_test.cpp
+        test/engine_config_test.cpp
         test/game_entities_test.cpp
         test/gui_layout_test.cpp
         test/joystick_rumble_test.cpp

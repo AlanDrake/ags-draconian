@@ -95,7 +95,7 @@
       <FullscreenGameScaling>ProportionalStretch</FullscreenGameScaling>
       <GameScaling>MaxInteger</GameScaling>
       <GameScalingMultiplier>1</GameScalingMultiplier>
-      <GraphicsDriver>D3D9</GraphicsDriver>
+      <GraphicsDriver>D3D11</GraphicsDriver>
       <GraphicsFilter>stdscale</GraphicsFilter>
       <MouseSpeed>1</MouseSpeed>
       <RenderAtScreenResolution>False</RenderAtScreenResolution>

@@ -24,7 +24,7 @@ namespace AGS.Types
             var runtimeSetup = new RuntimeSetup(_dummySettings);
 
             Assert.IsNotNull(runtimeSetup);
-            Assert.AreEqual(GraphicsDriver.D3D9, runtimeSetup.GraphicsDriver);
+            Assert.AreEqual(GraphicsDriver.D3D11, runtimeSetup.GraphicsDriver);
             Assert.IsFalse(runtimeSetup.Windowed);
             Assert.AreEqual(GameScaling.ProportionalStretch, runtimeSetup.FullscreenGameScaling);
         }
@@ -36,9 +36,23 @@ namespace AGS.Types
 
             runtimeSetup.SetDefaults();
 
-            Assert.AreEqual(GraphicsDriver.D3D9, runtimeSetup.GraphicsDriver);
+            Assert.AreEqual(GraphicsDriver.D3D11, runtimeSetup.GraphicsDriver);
             Assert.IsFalse(runtimeSetup.Windowed);
             Assert.AreEqual(GameScaling.ProportionalStretch, runtimeSetup.FullscreenGameScaling);
+        }
+
+        [TestCase("D3D9", GraphicsDriver.D3D11)]
+        [TestCase("D3D11", GraphicsDriver.D3D11)]
+        [TestCase("DX5", GraphicsDriver.Software)]
+        public void FromXml_ReadsAnOldGraphicsDriverAsItsReplacement(string saved, GraphicsDriver expected)
+        {
+            var doc = new System.Xml.XmlDocument();
+            doc.LoadXml("<RuntimeSetup><GraphicsDriver>" + saved + "</GraphicsDriver></RuntimeSetup>");
+            var runtimeSetup = new RuntimeSetup(_dummySettings);
+
+            runtimeSetup.FromXml(doc.DocumentElement);
+
+            Assert.AreEqual(expected, runtimeSetup.GraphicsDriver);
         }
 
         [Test]
