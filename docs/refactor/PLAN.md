@@ -101,7 +101,7 @@ host ring, not a redesign. 5.5 step 5 is postponed by the user (2026-12-01), not
 
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
-| 1 | **4.5 + 3.6 on what had no comment pass**: batches 9 and 10 are done (2026-12-02 and 2026-12-03, LOG.md "Batch 9", "Batch 10": every file outside the compiler, the tests and `Plugins/agspalrender`, under the new comment rules; findings OPEN.md "4.5 batch 10"). Left: the tests (`Common`, `Engine` and `Tools` `test/`, about 38k lines), `Plugins/agspalrender` (after 7.2), and the compiler (`Compiler/`), which waits for a plan by function groups. Files without a pass: `.compare/helpers/b10/untouched.py`; brief `.compare/briefs/brief-45-batch10.md` (agents never run `prepush.py`) | Comments that say what a declaration's signature does not, nothing for the obvious (STYLE.md "Comments", 2026-12-02) | Sonnet 5.5, `medium`, parallel subagents, Opus 5.5 supervises; the compiler's plan Fable 5.2 |
+| 1 | **4.5 + 3.6 on what had no comment pass**: batches 9 and 10 are done (2026-12-02 and 2026-12-03, LOG.md "Batch 9", "Batch 10": every file outside the compiler, the tests and `Plugins/agspalrender`, under the new comment rules; findings OPEN.md "4.5 batch 10"). The tests get no pass of their own (STYLE.md "Tests", 2026-12-03: their comments are fixed when a test is edited; their TODO/FIXMEs, stale names and camelCase locals were cleaned the same day). Left: `Plugins/agspalrender` (after 7.2), `Engine/gfx/ogl_headers.h` (50 lines), and the compiler (`Compiler/`), which waits for a plan by function groups. Files without a pass: `.compare/helpers/b10/untouched.py`; brief `.compare/briefs/brief-45-batch10.md` (agents never run `prepush.py`) | Comments that say what a declaration's signature does not, nothing for the obvious (STYLE.md "Comments", 2026-12-02) | Sonnet 5.5, `medium`, parallel subagents, Opus 5.5 supervises; the compiler's plan Fable 5.2 |
 | 2 | **Upstream, when convenient:** U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192); `ags4-41-fixes` (#3227) is merged | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
 
 ---
@@ -280,7 +280,8 @@ optionally a `[comments]` commit.
   (STYLE.md "Comments"; the user, 2026-12-02: no comment for the obvious). Each top-level directory gets a `README.md`: purpose,
   entry points, what must not depend on it. *Part done:* `Engine/README.md` (the rings, entry points,
   one line per directory) and `Engine/game/README.md` (the subfolders, where new code goes, the rules for script
-  bindings) carry the engine; the other top-level directories stay open.
+  bindings) carry the engine; the other top-level directories stay open. The tests have no pass of their own: their
+  comments follow STYLE.md "Tests" and are fixed when a test is edited.
 
 ## Phase 5: Structure
 

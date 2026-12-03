@@ -333,6 +333,10 @@ change. What the first case taught is marked [1.5b-3] (LOG.md).
 - A bug fix comes with a test that fails without it, or the commit message says why it can't.
 - A case with deliberately invalid input runs only under `NDEBUG` (`GTEST_SKIP()` otherwise): debug
   builds assert on it [1.3].
+- A test's comments say what "Comments" below cannot ask of a declaration: what the file covers and leaves out
+  (its header), why an expected value is right, and which bug a case guards against (the regression it pins).
+  These stay even when they read like history. A comment that only names the step (`// Test Set` over the `Set`
+  calls) goes when the test is edited; tests get no comment pass of their own (PLAN.md 4.5).
 
 ## C# (Editor)
 

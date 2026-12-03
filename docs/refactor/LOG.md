@@ -1742,6 +1742,14 @@ supervising; brief `.compare/briefs/brief-45-batch9.md`, sets and findings `.com
 - **Found, not fixed:** OPEN.md "4.5 batch 10" (the room viewports' renumbering, `AGSBlend`'s `Blur` deleting the
   engine's row pointers, `GetText`'s buffer, `video_core_slot_stop`, the sprite index's count, two save sizes smaller
   than written, and about 40 smaller ones and dead code); names for 4.2.
+- **The tests** (the user, 2026-12-03): no pass of their own. Their 3,900 comment lines in 38k lines are mostly the
+  fork's, written as specifications (a file's coverage, why an expected value holds, the regression a case pins), and
+  `compare_objects.py` cannot prove a test object; STYLE.md "Tests" now says which comments a test keeps. Cleaned
+  instead: the TODO/FIXMEs made precise (DeflateStream's finalize, SpriteFileIndex's public lists, the inventory
+  check of v400_charinv, the sprite fixture's 3.x resolutions; the disabled route finder test's FIXME already names
+  its case), a commented-out assertion on the old `invq`, comments naming `ReadOverlays`, `SectionStreams` and
+  `GfxDriverFactory` (found by `.compare/helpers/b10/test_dead_names.py`: identifiers in test comments that no code
+  has), and the only camelCase locals (`cmdlineopts_test.cpp`: `parse_result`, `options_with_values`).
 
 ### 7.3 Ports
 
