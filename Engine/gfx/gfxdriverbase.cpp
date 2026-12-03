@@ -225,6 +225,37 @@ VideoMemoryGraphicsDriver::~VideoMemoryGraphicsDriver()
     DestroyAllStageScreens();
 }
 
+int VideoMemoryGraphicsDriver::GetDisplayDepthForNativeDepth(int /*native_color_depth*/) const
+{
+    // Swap chain and all textures are 32-bit
+    return 32;
+}
+
+bool VideoMemoryGraphicsDriver::SupportsGammaControl()
+{
+    return true;
+}
+
+void VideoMemoryGraphicsDriver::SetGamma(int new_gamma)
+{
+    // Does not change the monitor's gamma ramp: the gamma is applied by RenderSoftwareGamma
+    _gamma = new_gamma;
+}
+
+int VideoMemoryGraphicsDriver::GetCompatibleBitmapFormat(int color_depth)
+{
+    if (color_depth == 8)
+        return 8;
+    if (color_depth > 8 && color_depth <= 16)
+        return 16;
+    return 32;
+}
+
+void VideoMemoryGraphicsDriver::Render()
+{
+    Render(0, 0, kFlip_None);
+}
+
 Bitmap *VideoMemoryGraphicsDriver::GetMemoryBackBuffer()
 {
     return nullptr;

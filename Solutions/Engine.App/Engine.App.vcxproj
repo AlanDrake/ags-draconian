@@ -744,6 +744,7 @@
     <ClInclude Include="..\..\Engine\gfx\gfx_util.h" />
     <ClInclude Include="..\..\Engine\gfx\graphicsdriver.h" />
     <ClInclude Include="..\..\Engine\gfx\ogl_headers.h" />
+    <ClInclude Include="..\..\Engine\gfx\videomemorydriver.h" />
     <ClInclude Include="..\..\Engine\libsrc\apeg-1.2.1\apeg.h" />
     <ClInclude Include="..\..\Engine\libsrc\apeg-1.2.1\common.h" />
     <ClInclude Include="..\..\Engine\libsrc\apeg-1.2.1\getbits.h" />

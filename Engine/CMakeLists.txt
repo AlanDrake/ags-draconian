@@ -335,6 +335,7 @@ target_sources(engine
     gfx/gfxmodelist.h
     gfx/graphicsdriver.h
     gfx/ogl_headers.h
+    gfx/videomemorydriver.h
     main/config.cpp
     main/config.h
     main/engine.cpp

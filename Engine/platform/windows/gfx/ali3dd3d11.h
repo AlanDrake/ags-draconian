@@ -53,6 +53,7 @@
 #include "gfx/ddb.h"
 #include "gfx/gfxdriverbase.h"
 #include "gfx/gfxdriverfactorybase.h"
+#include "gfx/videomemorydriver.h"
 #include "util/library.h"
 #include "util/math.h"
 #include "util/smart_ptr.h"
@@ -130,63 +131,27 @@ private:
     std::shared_ptr<D3D11TextureSet> _registry;
 };
 
-class D3D11Bitmap final : public BaseDDB
+class D3D11Bitmap final : public VideoMemoryDDB<D3D11Texture>
 {
 public:
-    uint32_t GetRefID() const override { return _data->ID; }
-    bool IsValid() const override { return _data != nullptr; }
-    void AttachData(std::shared_ptr<Texture> txdata, int txflags) override
-    {
-        _data = std::static_pointer_cast<D3D11Texture>(txdata);
-        _size = _data->Res;
-        _scaledSize = _size;
-        _colDepth = _data->Res.ColorDepth;
-        _txFlags = txflags;
-    }
-    void DetachData() override { _data = nullptr; }
-
-    bool GetUseResampler() const override { return _useResampler; }
-    void SetStretch(int width, int height, bool use_resampler) override
-    {
-        _scaledSize = Size(width, height);
-        _useResampler = use_resampler;
-    }
-    // Rotation is set in degrees clockwise, stored converted to radians
-    void SetRotation(float degrees) override { _rotation = -Common::Math::DegreesToRadians(degrees); }
-
     D3D11Bitmap() = default;
-
     D3D11Bitmap(int width, int height, int color_depth, int txflags)
+        : VideoMemoryDDB(width, height, color_depth, txflags)
     {
-        _size = Size(width, height);
-        _scaledSize = _size;
-        _colDepth = color_depth;
-        _txFlags = txflags;
     }
-
     ~D3D11Bitmap() override = default;
 
-    D3D11Texture *GetTexture() const { return _data.get(); }
-    std::shared_ptr<D3D11Texture> GetSharedTexture() const { return _data; }
     // Returns render target view, if this DDB is a render target (otherwise null)
     D3D11RTVPtr GetRenderTargetView() const
     {
         return (_data && !_data->_tiles.empty()) ? _data->_tiles[0].rtv : D3D11RTVPtr();
     }
-    TextureRenderHint GetRenderHint() const { return _renderHint; }
 
     void SetTexture(std::shared_ptr<D3D11Texture> data, TextureRenderHint hint = kTxHint_Normal)
     {
         _data = data;
         _renderHint = hint;
     }
-
-private:
-    // Direct3D texture data
-    std::shared_ptr<D3D11Texture> _data;
-    // Render parameters
-    TextureRenderHint _renderHint = kTxHint_Normal;
-    bool _useResampler = false;
 };
 
 class D3D11Shader final : public BaseShader
@@ -369,7 +334,6 @@ struct D3D11SpriteBatch : VMSpriteBatch
 };
 
 typedef SpriteDrawListEntry<D3D11Bitmap> D3D11DrawListEntry;
-typedef std::vector<D3D11SpriteBatch> D3D11SpriteBatches;
 
 // Blend function for either RGB or Alpha channels
 struct D3D11BlendFunc
@@ -396,26 +360,13 @@ struct D3D11BlendDesc
 };
 
 
-class D3D11GraphicsDriver : public VideoMemoryGraphicsDriver
+class D3D11GraphicsDriver : public VideoMemoryDriverT<D3D11GraphicsDriver, D3D11Bitmap, D3D11SpriteBatch>
 {
-    // First, in this order: the next commit moves them into the base classes (_gamma into
-    // VideoMemoryGraphicsDriver, the rest into VideoMemoryDriverT) at the same offsets
-    // Gamma, in percents: a display adjustment drawn on the frame that goes to the screen only
-    int _gamma = 100;
-    // Sprite batches (parent scene nodes)
-    D3D11SpriteBatches _spriteBatches;
-    // List of sprites to render
-    std::vector<D3D11DrawListEntry> _spriteList;
-    // TODO: these draw list backups are needed only for the fade-in/out effects
-    // find out if it's possible to reimplement these effects in main drawing routine.
-    SpriteBatchDescs _backupBatchDescs;
-    std::vector<std::pair<size_t, size_t>> _backupBatchRange;
-    D3D11SpriteBatches _backupBatches;
-    std::vector<D3D11DrawListEntry> _backupSpriteList;
-    // Texture for rendering in native resolution
-    D3D11Bitmap *_nativeSurface = nullptr;
+    // The template reaches the driver's drawing calls and current backbuffer
+    friend class VideoMemoryDriverT<D3D11GraphicsDriver, D3D11Bitmap, D3D11SpriteBatch>;
 
 public:
+    using VideoMemoryGraphicsDriver::Render;
     D3D11GraphicsDriver(const D3D11Api &api);
     ~D3D11GraphicsDriver() override;
 
@@ -432,7 +383,6 @@ public:
     void UpdateDeviceScreen(const Size &screen_sz) override;
     bool SetNativeResolution(const GraphicResolution &native_res) override;
     bool SetRenderFrame(const Rect &dst_rect) override;
-    int GetDisplayDepthForNativeDepth(int native_color_depth) const override;
     IGfxModeList *GetSupportedModeList(int display_index, int color_depth) override;
     bool IsModeSupported(const DisplayMode &mode) override;
     void UnInit();
@@ -443,25 +393,14 @@ public:
     bool DoesSupportVsyncToggle() override { return _capsVsync; }
     void RenderSpritesAtScreenResolution(bool enabled) override { _renderAtScreenRes = enabled; };
     void UseSmoothScaling(bool enabled) override { _smoothScaling = enabled; }
-    bool SupportsGammaControl() override;
-    void SetGamma(int new_gamma) override;
 
     ///////////////////////////////////////////////////////
     // Texture management
     //
-    int GetCompatibleBitmapFormat(int color_depth) override;
     uint64_t GetAvailableTextureMemory() override;
-    // Creates a "raw" DDB, without pixel initialization.
-    IDriverDependantBitmap *CreateDDB() override;
-    // Creates a "raw" DDB, without pixel initialization.
-    IDriverDependantBitmap *CreateDDB(int width, int height, int color_depth, int txflags) override;
     IDriverDependantBitmap *CreateRenderTargetDDB(int width, int height, int color_depth, int txflags) override;
-    void UpdateDDBFromBitmap(IDriverDependantBitmap *ddb, const Bitmap *bitmap) override;
-    void DestroyDDB(IDriverDependantBitmap *ddb) override;
 
     Texture *CreateTexture(int width, int height, int color_depth, int txflags) override;
-    void UpdateTexture(Texture *txdata, const Bitmap *bitmap, bool opaque) override;
-    std::shared_ptr<Texture> GetTexture(IDriverDependantBitmap *ddb) override;
 
     ///////////////////////////////////////////////////////
     // Shader management
@@ -483,25 +422,9 @@ public:
     void DeleteShaderInstance(IShaderInstance *shader_inst) override;
 
     ///////////////////////////////////////////////////////
-    // Preparing a scene
-    //
-    void DrawSprite(int x, int y, IDriverDependantBitmap *ddb) override { DrawSprite(x, y, x, y, ddb); }
-    // Adds sprite to the active batch, providing it's origin position and auxiliary
-    // position of the left-top image corner in the same coordinate space
-    void DrawSprite(int ox, int oy, int ltx, int lty, IDriverDependantBitmap *bitmap) override;
-    void AddRenderEvent(int evt, int param) override;
-    void SetScreenFade(int red, int green, int blue) override;
-    // Adds tint overlay fx to the active batch
-    // TODO: redesign this to allow various post-fx per sprite batch?
-    void SetScreenTint(int red, int green, int blue) override;
-    void SetScreenShader(IShaderInstance *shinst) override;
-    void RedrawLastFrame(uint32_t batch_skip_filter) override;
-
-    ///////////////////////////////////////////////////////
     // Rendering and presenting
     //
     void ClearRectangle(int x1, int y1, int x2, int y2, RGB *color_to_use) override;
-    void Render() override;
     void Render(int xoff, int yoff, Common::GraphicFlip flip) override;
     void Render(IDriverDependantBitmap *target) override;
     void RenderToBackBuffer() override;
@@ -520,9 +443,6 @@ protected:
     bool SetVsyncImpl(bool vsync, bool &vsync_res) override;
     void OnSetFilter() override;
 
-    IDriverDependantBitmap *CreateDDB(std::shared_ptr<Texture> txdata, int txflags) override;
-
-    size_t GetLastDrawEntryIndex() override { return _spriteList.size(); }
 
 private:
     ///////////////////////////////////////////////////////
@@ -603,17 +523,6 @@ private:
     D3D11Shader *CreateTintShader(const D3D11Shader *fallback_shader);
 
     ///////////////////////////////////////////////////////
-    // Preparing a scene: implementation
-    //
-    void InitSpriteBatch(size_t index, const SpriteBatchDesc &desc) override;
-    void ResetAllBatches() override;
-    void BackupDrawLists();
-    void RestoreDrawLists();
-    void ClearDrawBackups();
-    // Mark certain sprite batches to be skipped at the next render
-    void FilterSpriteBatches(uint32_t skip_filter);
-
-    ///////////////////////////////////////////////////////
     // Rendering and presenting: implementation
     //
     // TODO: find a way to merge this with Render Targets from sprite batches,
@@ -665,7 +574,6 @@ private:
     void SetRenderTarget(const D3D11SpriteBatch *batch, Size &surface_sz, bool clear);
     // Assigns shader constants for post fx (rendering final game image)
     void SetupPostFx(D3D11Bitmap *surface, const BackbufferState &buffer_state);
-    void RenderSpriteBatches();
     size_t RenderSpriteBatch(const D3D11SpriteBatch &batch, size_t from, const Size &rend_sz);
     void RenderSprite(const D3D11DrawListEntry *entry, const glm::mat4 &batch_matrix, const SpriteColorTransform &color,
                       const Size &rend_sz);

@@ -432,6 +432,18 @@ public:
     bool UsesMemoryBackBuffer() override { return false; }
 
     ///////////////////////////////////////////////////////
+    // Mode initialization
+    //
+    int GetDisplayDepthForNativeDepth(int native_color_depth) const override;
+
+    ///////////////////////////////////////////////////////
+    // Miscellaneous setup
+    //
+    // The gamma is drawn on the frame that goes to the screen (RenderSoftwareGamma), in every display mode
+    bool SupportsGammaControl() override;
+    void SetGamma(int new_gamma) override;
+
+    ///////////////////////////////////////////////////////
     // Miscellaneous setup
     //
     // TODO: think how this could be moved to IGraphicShader;
@@ -441,6 +453,7 @@ public:
     ///////////////////////////////////////////////////////
     // Texture management
     //
+    int GetCompatibleBitmapFormat(int color_depth) override;
     // Creates new DDB and copy bitmap contents over
     IDriverDependantBitmap *CreateDDBFromBitmap(const Bitmap *bitmap, int txflags = kTxFlags_None) override;
 
@@ -452,6 +465,12 @@ public:
     //
     // Sets stage screen parameters for the current batch.
     void SetStageScreen(const Size &sz, int x = 0, int y = 0) override;
+
+    ///////////////////////////////////////////////////////
+    // Rendering and presenting
+    //
+    using IGraphicsDriver::Render;
+    void Render() override;
 
     ///////////////////////////////////////////////////////
     // Additional operations
@@ -534,6 +553,11 @@ private:
     std::vector<ScreenFx> _fxPool;
     size_t _fxIndex; // next free pool item
 
+protected:
+    // Gamma, in percents: a display adjustment drawn on the frame that goes to the screen only
+    int _gamma = 100;
+
+private:
     // specialized method to convert bitmap to video memory depending on bit depth
     template <typename T, bool HasAlpha>
     void BitmapToVideoMemImpl(const Bitmap *bitmap, const TextureTile *tile, uint8_t *dst_ptr, const int dst_pitch);

@@ -17,7 +17,6 @@
 #include <algorithm>
 #include <cassert>
 #include <cmath>
-#include <stack>
 
 #include <SDL.h>
 
@@ -336,16 +335,6 @@ bool OGLGraphicsDriver::IsModeSupported(const DisplayMode &mode)
         return false;
     }
     return true;
-}
-
-bool OGLGraphicsDriver::SupportsGammaControl()
-{
-    return true;
-}
-
-void OGLGraphicsDriver::SetGamma(int new_gamma)
-{
-    _gamma = new_gamma;
 }
 
 void OGLGraphicsDriver::SetBlendOpUniform(GLenum blend_op, GLenum src_factor, GLenum dst_factor)
@@ -1127,12 +1116,6 @@ bool OGLGraphicsDriver::SetRenderFrame(const Rect &dst_rect)
     return !_dstRect.IsEmpty();
 }
 
-int OGLGraphicsDriver::GetDisplayDepthForNativeDepth(int /*native_color_depth*/) const
-{
-    // TODO: check for device caps to know which depth is supported?
-    return 32;
-}
-
 IGfxModeList *OGLGraphicsDriver::GetSupportedModeList(int display_index, int color_depth)
 {
     std::vector<DisplayMode> modes{};
@@ -1292,11 +1275,6 @@ bool OGLGraphicsDriver::GetCopyOfScreenIntoBitmap(Bitmap *destination, const Rec
         RenderImpl(true, false /* not for display */);
     }
     return true;
-}
-
-void OGLGraphicsDriver::Render()
-{
-    Render(0, 0, kFlip_None);
 }
 
 void OGLGraphicsDriver::Render(int /*xoff*/, int /*yoff*/, GraphicFlip /*flip*/)
@@ -1780,306 +1758,6 @@ void OGLGraphicsDriver::SetupPostFx(OGLBitmap *surface, const BackbufferState &b
                 backbuffer_state.Scaling.Y.ScaleDistance(surface->GetHeightToRender()));
 }
 
-void OGLGraphicsDriver::RenderSpriteBatches()
-{
-    assert(_currentBackbuffer);
-    // Unended batches are a bug: assert, then close them anyway
-    assert(_actSpriteBatch == UINT32_MAX);
-    while (_actSpriteBatch != UINT32_MAX)
-        EndSpriteBatch();
-
-    if (_spriteBatchDesc.size() == 0)
-    {
-        return; // no batches - no render
-    }
-
-    // TODO: following algorithm is repeated for both Direct3D and OpenGL renderer
-    // classes. The problem is that some data has different types and contents
-    // specific to the renderer. But there has to be a good way to make a shared
-    // algorithm in a base class.
-
-    // Render all the sprite batches with necessary transformations;
-    // some of them may be rendered to a separate texture instead.
-    // For these we save their IDs in a stack (rt_parents).
-    // The top of the stack lets us know which batch's RT we are using.
-    std::stack<uint32_t> rt_parents;
-    const auto back_buffer = _currentBackbuffer->GetTarget();
-    auto cur_rt = back_buffer;                   // current render target
-    Size rend_sz = _currentBackbuffer->RendSize; // current rt surface size
-
-    const size_t last_batch_to_rend = _spriteBatchDesc.size() - 1;
-    for (size_t cur_bat = 0u, last_bat = 0u, cur_spr = 0u; last_bat <= last_batch_to_rend;)
-    {
-        const auto &batch = _spriteBatches[cur_bat];
-        // Test if we are entering this batch (and not continuing after coming back from nested)
-        const bool new_batch = cur_bat == last_bat;
-        if (new_batch)
-        {
-            // If batch introduces a new render target, or the first using backbuffer, then remember it
-            if (rt_parents.empty() || batch.RenderTarget)
-                rt_parents.push(cur_bat); // push new RT parent
-            else
-                rt_parents.push(rt_parents.top()); // copy same current parent
-        }
-
-        // If this batch has ANY sprites in it at all (own, or nested),
-        // then we would need to update render target; otherwise there's no need
-        if (_spriteBatchRange[cur_bat].first < _spriteBatchRange[cur_bat].second)
-        {
-            // If render target is different in this batch, then set it up
-            const auto &rt_parent = _spriteBatches[rt_parents.top()];
-            const auto want_rt = rt_parent.GetTarget() ? rt_parent.GetTarget() : back_buffer;
-            if (cur_rt != want_rt)
-            {
-                cur_rt = want_rt;
-                SetRenderTarget(&rt_parent, rend_sz, new_batch);
-            }
-        }
-
-        // Render immediate batch sprites, if any, update cur_spr iterator;
-        // we know that the batch has sprites, if next sprite in list belongs to it ("node" ref)
-        if ((cur_spr < _spriteList.size()) && (cur_bat == _spriteList[cur_spr].node))
-        {
-            // Now set clip (scissor), and render sprites
-            SetScissor(batch.Viewport, (cur_rt != back_buffer));
-            _stageMatrixes.World = batch.Matrix;
-            _rendSpriteBatch = batch.ID;
-            cur_spr = RenderSpriteBatch(batch, cur_spr, rend_sz);
-            // at this point cur_spr iterator is updated past the last sprite in a sequence;
-            // this may be the end of batch, but also may be a beginning of a sub-batch
-        }
-
-        // Test if we're exiting current batch (and not going into nested ones):
-        // if there's no sprites belonging to this batch (direct, or nested),
-        // and if there's no nested batches (even if empty ones)
-        const uint32_t was_bat = cur_bat;
-        while ((cur_bat != UINT32_MAX) && (cur_spr >= _spriteBatchRange[cur_bat].second) &&
-               ((last_bat == last_batch_to_rend) || (_spriteBatchDesc[last_bat + 1].Parent != cur_bat)))
-        {
-            rt_parents.pop(); // pop RT ref from the history
-            // Back to the parent batch
-            cur_bat = _spriteBatchDesc[cur_bat].Parent;
-        }
-
-        // If we stayed at the same batch, this means that there are still nested batches;
-        // if there's no batches in the stack left, this means we got to move forward anyway.
-        if ((was_bat == cur_bat) || (cur_bat == UINT32_MAX))
-        {
-            cur_bat = ++last_bat;
-        }
-    }
-
-    SetRenderTarget(nullptr, rend_sz, false);
-    _rendSpriteBatch = UINT32_MAX;
-    _stageMatrixes.World = _spriteBatches[0].Matrix;
-    ResetScissor();
-}
-
-size_t OGLGraphicsDriver::RenderSpriteBatch(const OGLSpriteBatch &batch, size_t from, const Size &rend_sz)
-{
-    if (batch.Skip)
-    {
-        for (; (from < _spriteList.size()) && (_spriteList[from].node == batch.ID); ++from)
-            ;
-        return from;
-    }
-
-    for (; (from < _spriteList.size()) && (_spriteList[from].node == batch.ID); ++from)
-    {
-        const auto &e = _spriteList[from];
-        if (e.skip)
-            continue;
-
-        switch (reinterpret_cast<uintptr_t>(e.ddb))
-        {
-        case DRAWENTRY_STAGECALLBACK:
-            // raw-draw plugin support
-            int sx, sy;
-            if (auto *ddb = DoSpriteEvtCallback(e.x, GetStageCallbackData(), sx, sy))
-            {
-                auto stage_entry = OGLDrawListEntry(static_cast<OGLBitmap *>(ddb), batch.ID, sx, sy);
-                RenderSprite(&stage_entry, batch.Matrix, batch.Color, rend_sz);
-            }
-            break;
-        default: RenderSprite(&e, batch.Matrix, batch.Color, rend_sz); break;
-        }
-    }
-    return from;
-}
-
-void OGLGraphicsDriver::InitSpriteBatch(size_t index, const SpriteBatchDesc &desc)
-{
-    // Render target size, depends on whether this batch will render to a
-    // intermediate texture, or the final surface of _srcRect size.
-    const Size rt_size =
-        desc.RenderTarget ? Size(desc.RenderTarget->GetWidth(), desc.RenderTarget->GetHeight()) : _srcRect.GetSize();
-
-    // Create transformation matrix for this batch
-    const float pivot_x = -rt_size.Width * 0.5f + desc.SizeRef.Width * desc.Transform.Pivot.X;
-    const float pivot_y = -rt_size.Height * 0.5f + desc.SizeRef.Height * desc.Transform.Pivot.Y;
-
-    // Inverse transformation, because it should affect the textures drawn within this batch,
-    // and these should be transitioned opposite to the scene's transition.
-    const glm::mat4 msrt = glmex::make_inv_transform2d(
-        (float)desc.Transform.X, (float)-desc.Transform.Y, desc.Transform.ScaleX, desc.Transform.ScaleY,
-        Math::DegreesToRadians(desc.Transform.Rotate), pivot_x, -pivot_y);
-    // Translate scaled node into Top-Left screen coordinates
-    const float scaled_offx = rt_size.Width * ((1.f - desc.Transform.ScaleX) * 0.5f);
-    const float scaled_offy = rt_size.Height * ((1.f - desc.Transform.ScaleY) * 0.5f);
-    glm::mat4 model = glmex::translate(-scaled_offx, -(-scaled_offy));
-    model = model * msrt;
-
-    // Apply node flip: this is implemented as a negative scaling.
-    // TODO: find out if possible to merge with normal scale
-    float flip_sx = 1.f, flip_sy = 1.f;
-    switch (desc.Flip)
-    {
-    case kFlip_Vertical: flip_sx = -flip_sx; break;
-    case kFlip_Horizontal: flip_sy = -flip_sy; break;
-    case kFlip_Both:
-        flip_sx = -flip_sx;
-        flip_sy = -flip_sy;
-        break;
-    default: break;
-    }
-    glm::mat4 mflip = glmex::scale(flip_sx, flip_sy);
-    model = mflip * model;
-
-    // Also create separate viewport transformation matrix:
-    // it will use a slightly different set of transforms,
-    // because the viewport's coordinates origin is different from sprites.
-    glm::mat4 mat_viewport = glmex::make_transform2d((float)desc.Transform.X, (float)desc.Transform.Y,
-                                                     desc.Transform.ScaleX, desc.Transform.ScaleY,
-                                                     Math::DegreesToRadians(desc.Transform.Rotate), pivot_x, -pivot_y);
-    glm::mat4 vp_flip_off =
-        glmex::translate(rt_size.Width * ((1.f - flip_sx) * 0.5f), rt_size.Height * ((1.f - flip_sy) * 0.5f));
-    mat_viewport = mflip * mat_viewport;
-    mat_viewport = vp_flip_off * mat_viewport;
-
-    // Apply parent batch's settings, if preset
-    // except when the new batch is started on a separate texture
-    Rect viewport = desc.Viewport;
-    if ((desc.Parent != UINT32_MAX) && !desc.RenderTarget)
-    {
-        const auto &parent = _spriteBatches[desc.Parent];
-        // Combine sprite matrix with the parent's
-        model = parent.Matrix * model;
-        // Combine viewport's matrix with the parent's
-        mat_viewport = parent.ViewportMat * mat_viewport;
-
-        // Transform this node's viewport using (only!) parent's matrix,
-        // and don't let child viewport go outside the parent's bounds.
-        if (!viewport.IsEmpty())
-        {
-            viewport = glmex::full_transform(viewport, parent.ViewportMat);
-            viewport = ClampToRect(parent.Viewport, viewport);
-        }
-        else
-        {
-            viewport = parent.Viewport;
-        }
-    }
-    else if (viewport.IsEmpty())
-    {
-        viewport = RectWH(rt_size);
-    }
-
-    // Assign the new spritebatch
-    if (_spriteBatches.size() <= index)
-        _spriteBatches.resize(index + 1);
-    _spriteBatches[index] =
-        OGLSpriteBatch(index, (OGLBitmap *)desc.RenderTarget, viewport, model, mat_viewport, desc.Transform.Color);
-
-    // Preset stage screen for plugin raw drawing
-    SetStageScreen(index, viewport.GetSize());
-}
-
-void OGLGraphicsDriver::ResetAllBatches()
-{
-    _spriteBatches.clear();
-    _spriteList.clear();
-}
-
-void OGLGraphicsDriver::ClearDrawBackups()
-{
-    _backupBatchDescs.clear();
-    _backupBatchRange.clear();
-    _backupBatches.clear();
-    _backupSpriteList.clear();
-}
-
-void OGLGraphicsDriver::BackupDrawLists()
-{
-    _backupBatchDescs = _spriteBatchDesc;
-    _backupBatchRange = _spriteBatchRange;
-    _backupBatches = _spriteBatches;
-    _backupSpriteList = _spriteList;
-}
-
-void OGLGraphicsDriver::RestoreDrawLists()
-{
-    _spriteBatchDesc = _backupBatchDescs;
-    _spriteBatchRange = _backupBatchRange;
-    _spriteBatches = _backupBatches;
-    _spriteList = _backupSpriteList;
-    _actSpriteBatch = UINT32_MAX;
-    _drawListsRestored = true;
-}
-
-void OGLGraphicsDriver::FilterSpriteBatches(uint32_t skip_filter)
-{
-    if (skip_filter == 0)
-        return;
-    for (size_t i = 0; i < _spriteBatchDesc.size(); ++i)
-    {
-        if (_spriteBatchDesc[i].FilterFlags & skip_filter)
-        {
-            const auto range = _spriteBatchRange[i];
-            for (size_t spr = range.first; spr < range.second; ++spr)
-                _spriteList[spr].skip = true;
-        }
-    }
-}
-
-void OGLGraphicsDriver::RedrawLastFrame(uint32_t skip_filter)
-{
-    RestoreDrawLists();
-    FilterSpriteBatches(skip_filter);
-}
-
-void OGLGraphicsDriver::DrawSprite(int ox, int oy, int /*ltx*/, int /*lty*/, IDriverDependantBitmap *ddb)
-{
-    assert(_actSpriteBatch != UINT32_MAX);
-    _spriteList.push_back(OGLDrawListEntry((OGLBitmap *)ddb, _actSpriteBatch, ox, oy));
-}
-
-void OGLGraphicsDriver::AddRenderEvent(int evt, int param)
-{
-    assert(_actSpriteBatch != UINT32_MAX);
-    _spriteList.push_back(OGLDrawListEntry(nullptr, _actSpriteBatch, evt, param));
-}
-
-void OGLGraphicsDriver::DestroyDDB(IDriverDependantBitmap *ddb)
-{
-    // Remove deleted render target DDB from batches backup
-    auto *txdata = ((OGLBitmap *)ddb)->GetTexture();
-    if (txdata && txdata->RenderTarget)
-    {
-        for (auto &backup_rt : _backupBatches)
-        {
-            if (backup_rt.RenderTarget == ddb)
-                backup_rt.ResetTarget();
-        }
-    }
-    // Remove deleted DDB from spritelist backup
-    for (auto &backup_spr : _backupSpriteList)
-    {
-        if (backup_spr.ddb == ddb)
-            backup_spr.skip = true;
-    }
-    delete (OGLBitmap *)ddb;
-}
-
 void OGLGraphicsDriver::UpdateTextureRegion(OGLTextureTile *tile, const Bitmap *bitmap, bool opaque)
 {
     const int texture_width = tile->allocWidth;
@@ -2167,46 +1845,6 @@ void OGLGraphicsDriver::UpdateTextureRegion(OGLTextureTile *tile, const Bitmap *
     delete[] orig_ptr;
 }
 
-void OGLGraphicsDriver::UpdateDDBFromBitmap(IDriverDependantBitmap *ddb, const Bitmap *bitmap)
-{
-    OGLBitmap *target = (OGLBitmap *)ddb;
-    UpdateTexture(target->GetTexture(), bitmap, target->IsOpaque());
-}
-
-void OGLGraphicsDriver::UpdateTexture(Texture *txdata, const Bitmap *bitmap, bool opaque)
-{
-    const int color_depth = bitmap->GetColorDepth();
-    if (bitmap->GetColorDepth() != txdata->Res.ColorDepth)
-        throw Ali3DException("UpdateDDBFromBitmap: mismatched color depths");
-    if (txdata->Res.Width != bitmap->GetWidth() || txdata->Res.Height != bitmap->GetHeight())
-        throw Ali3DException("UpdateDDBFromBitmap: mismatched bitmap size");
-
-    // Converting an 8-bit bitmap without a palette is a programming error; the conversion then uses
-    // whatever palette Allegro has selected
-    assert(color_depth != 8 || _indexedPalette);
-    const bool use_palette = color_depth == 8 && _indexedPalette;
-    if (use_palette)
-        select_palette(_indexedPalette);
-
-    auto *ogl_data = reinterpret_cast<OGLTexture *>(txdata);
-    for (auto &tile : ogl_data->_tiles)
-    {
-        UpdateTextureRegion(&tile, bitmap, opaque);
-    }
-
-    if (use_palette)
-        unselect_palette();
-}
-
-int OGLGraphicsDriver::GetCompatibleBitmapFormat(int color_depth)
-{
-    if (color_depth == 8)
-        return 8;
-    if (color_depth > 8 && color_depth <= 16)
-        return 16;
-    return 32;
-}
-
 /*
     ATI extensions, found at:
     https://registry.khronos.org/OpenGL/extensions/ATI/ATI_meminfo.txt
@@ -2255,31 +1893,6 @@ void OGLGraphicsDriver::AdjustSizeToNearestSupportedByCard(int *width, int *heig
     *height = allocated_height;
 }
 
-IDriverDependantBitmap *OGLGraphicsDriver::CreateDDB()
-{
-    return new OGLBitmap();
-}
-
-IDriverDependantBitmap *OGLGraphicsDriver::CreateDDB(int width, int height, int color_depth, int txflags)
-{
-    if (color_depth != GetCompatibleBitmapFormat(color_depth))
-        throw Ali3DException("CreateDDB: bitmap color depth not supported");
-    OGLBitmap *ddb = new OGLBitmap(width, height, color_depth, txflags);
-    ddb->SetTexture(std::shared_ptr<OGLTexture>(
-        reinterpret_cast<OGLTexture *>(CreateTexture(width, height, color_depth, txflags))));
-    return ddb;
-}
-
-IDriverDependantBitmap *OGLGraphicsDriver::CreateDDB(std::shared_ptr<Texture> txdata, int txflags)
-{
-    if (txdata->Res.ColorDepth != GetCompatibleBitmapFormat(txdata->Res.ColorDepth))
-        throw Ali3DException("CreateDDB: bitmap color depth not supported");
-    // Use the existing texture directly, do not allocate a new one
-    OGLBitmap *ddb = new OGLBitmap(txdata->Res.Width, txdata->Res.Height, txdata->Res.ColorDepth, txflags);
-    ddb->SetTexture(std::static_pointer_cast<OGLTexture>(txdata));
-    return ddb;
-}
-
 IDriverDependantBitmap *OGLGraphicsDriver::CreateRenderTargetDDB(int width, int height, int color_depth, int txflags)
 {
     if (color_depth != GetCompatibleBitmapFormat(color_depth))
@@ -2304,11 +1917,6 @@ IDriverDependantBitmap *OGLGraphicsDriver::CreateRenderTargetDDB(int width, int 
     OGLBitmap *ddb = new OGLBitmap(width, height, color_depth, txflags);
     ddb->SetTexture(txdata, fbo, kTxHint_PremulAlpha);
     return ddb;
-}
-
-std::shared_ptr<Texture> OGLGraphicsDriver::GetTexture(IDriverDependantBitmap *ddb)
-{
-    return std::static_pointer_cast<Texture>((reinterpret_cast<OGLBitmap *>(ddb))->GetSharedTexture());
 }
 
 Texture *OGLGraphicsDriver::CreateTexture(int width, int height, int color_depth, int txflags)
@@ -2499,36 +2107,6 @@ void OGLGraphicsDriver::DeleteShaderInstance(IShaderInstance *shader_inst)
     assert(shader_inst);
     if (shader_inst)
         delete (OGLShaderInstance *)shader_inst;
-}
-
-void OGLGraphicsDriver::SetScreenFade(int red, int green, int blue)
-{
-    assert(_actSpriteBatch != UINT32_MAX);
-    OGLBitmap *ddb = static_cast<OGLBitmap *>(MakeFx(red, green, blue));
-    ddb->SetStretch(_spriteBatches[_actSpriteBatch].Viewport.GetWidth(),
-                    _spriteBatches[_actSpriteBatch].Viewport.GetHeight(), false);
-    ddb->SetAlpha(255);
-    _spriteList.push_back(OGLDrawListEntry(ddb, _actSpriteBatch, 0, 0));
-}
-
-void OGLGraphicsDriver::SetScreenTint(int red, int green, int blue)
-{
-    assert(_actSpriteBatch != UINT32_MAX);
-    if (red == 0 && green == 0 && blue == 0)
-        return;
-    OGLBitmap *ddb = static_cast<OGLBitmap *>(MakeFx(red, green, blue));
-    ddb->SetStretch(_spriteBatches[_actSpriteBatch].Viewport.GetWidth(),
-                    _spriteBatches[_actSpriteBatch].Viewport.GetHeight(), false);
-    ddb->SetAlpha(128);
-    _spriteList.push_back(OGLDrawListEntry(ddb, _actSpriteBatch, 0, 0));
-}
-
-void OGLGraphicsDriver::SetScreenShader(IShaderInstance *shinst)
-{
-    // TODO: expand this to not depend on whether we use a native-resolution surface or not;
-    // ideally this setup has to be done outside of gfx driver
-    if (_nativeSurface)
-        _nativeSurface->SetShader(shinst);
 }
 
 bool OGLGraphicsDriver::SetVsyncImpl(bool enabled, bool &vsync_res)
