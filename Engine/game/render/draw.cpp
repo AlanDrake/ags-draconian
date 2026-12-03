@@ -33,6 +33,7 @@
 #include "game/render/draw_software.h"
 #include "game/render/overlay.h"
 #include "game/render/screen_overlay.h"
+#include "game/render/shader_script.h"
 #include "game/runtime_defines.h"
 #include "game/script.h"
 #include "game/system.h"
@@ -340,6 +341,19 @@ public:
         // Reset sprite ID for any remaining shared txdata
         DetachSharedTexture(sprite_id);
         ResourceCache::Dispose(sprite_id);
+    }
+
+    // Empties both caches, and detaches every texture still alive from its sprite: the holders of one make it again
+    // (a device made again emptied them all)
+    void DetachAll()
+    {
+        for (auto &ref : _txRefs)
+        {
+            if (auto txdata = ref.second.lock())
+                txdata->ID = UINT32_MAX;
+        }
+        _txRefs.clear();
+        Clear();
     }
 
     // Removes the item from the cache and returns to the caller.
@@ -1227,6 +1241,27 @@ void texturecache_clear()
     texturecache.Clear();
 }
 
+// The graphics driver made its device again (Ali3DDeviceResetException): every texture is empty. What holds one is
+// dropped, as a restore does, and made again from its bitmap when the frame is made again (render_graphics); a
+// shader's extra textures are looked up again from their sprites.
+static void DropTexturesAfterDeviceReset()
+{
+    clear_drawobj_cache(true /* keep object callbacks */);
+    texturecache.DetachAll();
+    RestoreShaderTextures();
+    // What a frame makes again only when it is marked changed (a restore marks it with the room's load): the
+    // background and the walk-behinds, the GUIs and their controls, the overlays, the cursor
+    mark_current_background_dirty();
+    GUIE::MarkAllGUIForUpdate(true, false);
+    auto &overs = get_overlays();
+    for (size_t i = 0; i < overs.size(); ++i)
+    {
+        if (!overs.IsFree(i))
+            overs[i].MarkChanged();
+    }
+    Game::Current().Cursor.GState.MarkChanged();
+}
+
 void update_shared_texture(uint32_t sprite_id)
 {
     EngineServices &services = EngineServices::Current();
@@ -1417,7 +1452,7 @@ static void render_black_borders()
 }
 
 
-void render_to_screen()
+bool render_to_screen()
 {
     EngineServices &services = EngineServices::Current();
     Game &game = Game::Current();
@@ -1449,6 +1484,7 @@ void render_to_screen()
     update_global_shader_constants();
 
     bool succeeded = false;
+    bool device_reset = false;
     while (!succeeded && !services.WantExit && !services.AbortEngine)
     {
         try
@@ -1474,6 +1510,14 @@ void render_to_screen()
             }
             succeeded = true;
         }
+        catch (Ali3DDeviceResetException &e)
+        {
+            // The frame was not drawn: render_graphics makes it again, with new textures
+            Debug::Printf(kDbgMsg_Warn, "Renderer exception: %s", e.Message.GetCStr());
+            DropTexturesAfterDeviceReset();
+            device_reset = true;
+            succeeded = true;
+        }
         catch (Ali3DFullscreenLostException &e)
         {
             Debug::Printf("Renderer exception: %s", e.Message.GetCStr());
@@ -1484,6 +1528,7 @@ void render_to_screen()
             } while (services.GameUpdateSuspend && (!services.WantExit) && (!services.AbortEngine));
         }
     }
+    return !device_reset;
 }
 
 // Blanks out borders around main viewport in case it became smaller (e.g. after loading another room)
@@ -3463,22 +3508,28 @@ void render_graphics(IDriverDependantBitmap *extra_bitmap, int extra_x, int extr
     // this prevents sprites getting deleted while they are part of the draw lists.
     services.Sprites.EnableAutoFreeMem(false);
 
-    services.GfxDriver->ClearDrawLists();
-    construct_game_scene(false);
-    set_our_eip(5);
-    // TODO: extra_bitmap is a hack, used to place an additional gui element
-    // on top of the screen. Normally this should be a part of the game UI stage.
-    if (extra_bitmap != nullptr)
+    // A frame that the graphics driver did not draw, as it made its device again, is made and drawn once more with
+    // new textures (a screenshot of this frame would read an empty screen); a plugin's PreRender hook runs twice then
+    for (int attempt = 0; attempt < 2; ++attempt)
     {
-        services.GfxDriver->BeginSpriteBatch(game.Viewports.GetMainViewport(),
-                                             game.Viewports.GetGlobalTransform(drawstate.FullFrameRedraw),
-                                             (GraphicFlip)game.Play.ScreenFlip);
-        invalidate_sprite(extra_x, extra_y, extra_bitmap, false);
-        services.GfxDriver->DrawSprite(extra_x, extra_y, extra_bitmap);
-        services.GfxDriver->EndSpriteBatch();
+        services.GfxDriver->ClearDrawLists();
+        construct_game_scene(false);
+        set_our_eip(5);
+        // TODO: extra_bitmap is a hack, used to place an additional gui element
+        // on top of the screen. Normally this should be a part of the game UI stage.
+        if (extra_bitmap != nullptr)
+        {
+            services.GfxDriver->BeginSpriteBatch(game.Viewports.GetMainViewport(),
+                                                 game.Viewports.GetGlobalTransform(drawstate.FullFrameRedraw),
+                                                 (GraphicFlip)game.Play.ScreenFlip);
+            invalidate_sprite(extra_x, extra_y, extra_bitmap, false);
+            services.GfxDriver->DrawSprite(extra_x, extra_y, extra_bitmap);
+            services.GfxDriver->EndSpriteBatch();
+        }
+        construct_game_screen_overlay(!services.Screen.InRoomTransition);
+        if (render_to_screen())
+            break;
     }
-    construct_game_screen_overlay(!services.Screen.InRoomTransition);
-    render_to_screen();
 
     services.Sprites.EnableAutoFreeMem(true);
 

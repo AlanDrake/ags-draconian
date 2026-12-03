@@ -18,7 +18,9 @@
 //  - no fixed-function pipeline: all rendering goes through a vertex shader
 //    and one of the pixel shaders (standard / tint / user-provided);
 //  - no device "lost/reset" cycle, so render targets do not have to be
-//    released and recreated;
+//    released and recreated; a device removed (a GPU hang, a driver update,
+//    a disabled adapter) is made again with every resource, empty, and the
+//    engine makes its textures again (Ali3DDeviceResetException);
 //  - blending is configured using (cached) immutable blend state objects;
 //  - swap chain is created and managed through DXGI.
 //
@@ -37,6 +39,7 @@
 #define NOMINMAX
 #include <memory>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 #define BITMAP WINDOWS_BITMAP
 #include <d3d11.h>
@@ -88,10 +91,13 @@ typedef HRESULT(WINAPI *PFN_D3DCompileFn)(LPCVOID pSrcData, SIZE_T SrcDataSize, 
                                           LPCSTR pTarget, UINT Flags1, UINT Flags2, ID3DBlob **ppCode,
                                           ID3DBlob **ppErrorMsgs);
 
+typedef HRESULT(WINAPI *PFN_CreateDXGIFactory1Fn)(REFIID riid, void **ppFactory);
+
 // Entry points and objects that are shared between the factory and the driver
 struct D3D11Api
 {
     DXGIFactoryPtr Factory;
+    PFN_CreateDXGIFactory1Fn CreateFactory = nullptr; // a removed adapter leaves the factory stale
     PFN_D3D11_CREATE_DEVICE CreateDevice = nullptr;
     PFN_D3DCompileFn Compile = nullptr;
 };
@@ -104,14 +110,29 @@ struct D3D11TextureTile : public TextureTile
     D3D11RTVPtr rtv; // only for render targets
 };
 
+struct D3D11Texture;
+
+// Every live texture of the driver: a removed device loses their resources, which the driver makes again in place,
+// so that the pointers the engine holds stay valid. Shared with the textures, which may outlive the driver.
+typedef std::unordered_set<D3D11Texture *> D3D11TextureSet;
+
 struct D3D11Texture : Texture
 {
     std::vector<D3D11TextureTile> _tiles;
+    const bool Opaque = false;
 
-    D3D11Texture(const GraphicResolution &res, bool rt) : Texture(res, rt) {}
-    D3D11Texture(uint32_t id, const GraphicResolution &res, bool rt) : Texture(id, res, rt) {}
-    ~D3D11Texture() override = default;
+    D3D11Texture(const GraphicResolution &res, bool rt, bool opaque, std::shared_ptr<D3D11TextureSet> registry)
+        : Texture(res, rt),
+          Opaque(opaque),
+          _registry(std::move(registry))
+    {
+        _registry->insert(this);
+    }
+    ~D3D11Texture() override { _registry->erase(this); }
     size_t GetMemSize() const override;
+
+private:
+    std::shared_ptr<D3D11TextureSet> _registry;
 };
 
 class D3D11Bitmap final : public BaseDDB
@@ -208,6 +229,8 @@ public:
     struct ProgramData
     {
         D3D11PixelShaderPtr ShaderPtr;
+        // What the shader was made from: a removed device loses it, and the compiler may be missing
+        std::vector<uint8_t> Bytecode;
 
         struct Register
         {
@@ -247,6 +270,8 @@ public:
 
     bool IsValid() const { return _data.ShaderPtr != nullptr; }
     const D3D11Shader::ProgramData &GetData() const { return _data; }
+    // A recovery after a removed device releases the pixel shader, and makes it again from the bytecode
+    void SetPixelShader(D3D11PixelShaderPtr shader_ptr) { _data.ShaderPtr = std::move(shader_ptr); }
 
 private:
     ProgramData _data;
@@ -277,8 +302,7 @@ public:
     struct Sampler
     {
         std::shared_ptr<D3D11Texture> Tex;
-        // Cached data for quicker access without extra null checks
-        ID3D11ShaderResourceView *SRV = nullptr;
+        // Not the view: a recovery after a removed device makes the texture's view again
         Size TexSize;
 
         Sampler() = default;
@@ -510,10 +534,28 @@ private:
     bool CreateStandardShaders();
     // Delete all shader programs
     void DeleteShaders();
-    // Throws an exception if the device was removed
-    void CheckDeviceState();
+    // Called before a frame is drawn: makes the device again if it was removed, and returns to exclusive fullscreen
+    // if the swap chain left it (alt-tab). A frame of the engine's render loop (notify_engine) then ends with
+    // Ali3DDeviceResetException, after which the engine makes its textures again; Ali3DException if the device
+    // could not be made again.
+    void CheckDeviceState(bool notify_engine);
+    // Tells if a failed call failed because the device was removed; if so, marks the device lost, and the next
+    // CheckDeviceState makes it again
+    bool OnDeviceRemoved(HRESULT hr);
+    // Makes the device, the swap chain and every resource of the driver again after the device was removed:
+    // the textures and shaders in place, empty
+    void RecoverDevice();
+    void ReleaseDevice();
+    bool RestoreDevice();
+    // Makes the GPU resources of a texture's tile, without contents
+    HRESULT CreateTileResources(D3D11TextureTile &tile, bool render_target, bool opaque);
+    // Sets the native surface as the target of the native backbuffer state
+    void SetNativeBackbuffer();
     // Unset parameters and release resources related to the display mode
     void ReleaseDisplayMode();
+    // An SDL event watch: DXGI leaves exclusive fullscreen when the window loses the focus, and leaves the window on
+    // the desktop; it is minimized, as Direct3D 9 does (CheckDeviceState returns to fullscreen with the focus)
+    static int OnWindowEvent(void *data, union SDL_Event *event);
 
     ///////////////////////////////////////////////////////
     // Texture management: implementation
@@ -533,10 +575,10 @@ private:
     void AssignBaseShaderArgs(D3D11Shader::ProgramData &prg, const ShaderDefinition *def);
     void UpdateGlobalShaderArgValues();
     void OutputShaderLog(ComPtr<ID3DBlob> &out_errors, const String &shader_name, bool as_error);
-    // Writes constants to the pixel shader constant buffer
-    void UploadPSConstants(const float *data, size_t byte_size);
-    // Writes world-view-projection matrix to the vertex shader constant buffer
-    void UploadVSConstants(const glm::mat4 &wvp);
+    // Writes constants to the pixel shader constant buffer; false if the device was removed (no draw then)
+    bool UploadPSConstants(const float *data, size_t byte_size);
+    // Writes world-view-projection matrix to the vertex shader constant buffer; false as above
+    bool UploadVSConstants(const glm::mat4 &wvp);
     // Returns a cached blend state object for the given settings
     ID3D11BlendState *GetBlendState(const D3D11BlendDesc &desc);
 
@@ -633,6 +675,19 @@ private:
     D3D11RTVPtr _backbufferView;
     bool _isFullscreen = false;
     bool _vsync = false;
+
+    // A removed device: every texture of the driver, made again in place by a recovery
+    std::shared_ptr<D3D11TextureSet> _textures = std::make_shared<D3D11TextureSet>();
+    // The game's shaders, made again from their bytecode by a recovery (the built-in ones are made as at the start)
+    std::unordered_set<D3D11Shader *> _shaders;
+    // The device was removed: a call failed with DXGI_ERROR_DEVICE_REMOVED; the next frame makes it again
+    bool _deviceLost = false;
+    // The device was made again, and the engine has not been told yet (its textures are empty)
+    bool _texturesReset = false;
+    // Frames of the render loop drawn; a frame listed in the environment variable AGS_TEST_D3D11_DEVICE_RESET
+    // goes through the recovery as if the device was removed (a test: no configuration reaches it)
+    uint32_t _frameCount = 0u;
+    std::vector<uint32_t> _testResetFrames;
 
     // Pipeline objects
     ComPtr<ID3D11VertexShader> _vertexShader;

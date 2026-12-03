@@ -487,6 +487,8 @@ protected:
     IDriverDependantBitmap *MakeFx(int r, int g, int b);
     void ResetFxPool();
     void DestroyFxPool();
+    // The fx textures lost their contents (a device made again): each is filled again when next used
+    void InvalidateFxPool();
 
     // Stage matrixes are used to let plugins with hardware acceleration know model matrix;
     // these matrixes are filled compatible with each given renderer

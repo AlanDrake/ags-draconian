@@ -432,10 +432,7 @@ D3D11ShaderInstance::Sampler::Sampler(std::shared_ptr<D3D11Texture> tex)
 {
     Tex = tex;
     if (tex)
-    {
-        SRV = tex->_tiles[0].srv.get();
         TexSize = Size(tex->_tiles[0].width, tex->_tiles[0].height);
-    }
 }
 
 void D3D11ShaderInstance::SetShaderSampler(uint32_t sampler_index, std::shared_ptr<Texture> tex)
@@ -572,6 +569,20 @@ bool D3D11GraphicsDriver::FirstTimeInit()
 {
     // Vsync is controlled through Present() interval, which is always available
     _capsVsync = true;
+    SDL_AddEventWatch(OnWindowEvent, this);
+
+    // A test of the recovery after a removed device: the frames of the render loop, counted from 1, at which the
+    // driver drops its device and makes it again; an environment variable, so that no game or configuration sets it
+    if (const char *frames = SDL_getenv("AGS_TEST_D3D11_DEVICE_RESET"))
+    {
+        for (const String &frame : String(frames).Split(','))
+        {
+            const int n = StrUtil::StringToInt(frame);
+            if (n > 0)
+                _testResetFrames.push_back(static_cast<uint32_t>(n));
+        }
+        Debug::Printf(kDbgMsg_Warn, "Direct3D 11: test: the device is made again at the frames %s", frames);
+    }
 
     if (!CreateDeviceObjects())
         return false;
@@ -781,15 +792,207 @@ void D3D11GraphicsDriver::SetGamma(int new_gamma)
     _gamma = new_gamma;
 }
 
-void D3D11GraphicsDriver::CheckDeviceState()
+void D3D11GraphicsDriver::CheckDeviceState(bool notify_engine)
 {
-    // Direct3D 11 has no "lost device" state like D3D9; the device is either
-    // fine, or was removed (driver crash/update, GPU unplugged) and must be recreated.
-    const HRESULT hr = _device->GetDeviceRemovedReason();
-    if (hr != S_OK)
+    // Direct3D 11 has no "lost device" state like D3D9; the device is either fine, or was removed (a GPU hang, a
+    // driver update or crash, a disabled adapter) and every resource of it is gone
+    if (notify_engine)
     {
-        throw Ali3DException(String::FromFormat("Direct3D 11 device was removed: error code: 0x%08X", (unsigned)hr));
+        _frameCount++;
+        if (std::find(_testResetFrames.begin(), _testResetFrames.end(), _frameCount) != _testResetFrames.end())
+        {
+            Debug::Printf(kDbgMsg_Warn, "Direct3D 11: test: the device is made again at frame %u", _frameCount);
+            _deviceLost = true;
+        }
     }
+    if (!_deviceLost && _device->GetDeviceRemovedReason() != S_OK)
+        _deviceLost = true;
+    if (_deviceLost)
+        RecoverDevice();
+
+    // DXGI leaves exclusive fullscreen when the window loses the focus (alt-tab, a locked session), and does not
+    // return to it: the swap chain is put back when the window has the focus again
+    if (_isFullscreen)
+    {
+        BOOL fullscreen = FALSE;
+        const bool has_focus = (SDL_GetWindowFlags(sys_get_window()) & SDL_WINDOW_INPUT_FOCUS) != 0;
+        if (has_focus && SUCCEEDED(_swapChain->GetFullscreenState(&fullscreen, nullptr)) && !fullscreen)
+        {
+            Debug::Printf("Direct3D 11: the swap chain left exclusive fullscreen, returning to it");
+            if (SetSwapChainMode(_mode, false))
+                SetupViewport();
+            else
+                Debug::Printf(kDbgMsg_Warn, "Direct3D 11: could not return to exclusive fullscreen: %s",
+                              SDL_GetError());
+        }
+    }
+
+    if (_texturesReset && notify_engine)
+    {
+        _texturesReset = false;
+        ClearDrawLists();
+        throw Ali3DDeviceResetException();
+    }
+}
+
+int D3D11GraphicsDriver::OnWindowEvent(void *data, SDL_Event *event)
+{
+    if (event->type == SDL_WINDOWEVENT && event->window.event == SDL_WINDOWEVENT_FOCUS_LOST &&
+        static_cast<D3D11GraphicsDriver *>(data)->_isFullscreen)
+        SDL_MinimizeWindow(sys_get_window());
+    return 0;
+}
+
+bool D3D11GraphicsDriver::OnDeviceRemoved(HRESULT hr)
+{
+    if (hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET ||
+        (FAILED(hr) && _device && _device->GetDeviceRemovedReason() != S_OK))
+    {
+        _deviceLost = true;
+        return true;
+    }
+    return false;
+}
+
+void D3D11GraphicsDriver::RecoverDevice()
+{
+    const HRESULT reason = _device ? _device->GetDeviceRemovedReason() : S_OK;
+    Debug::Printf(kDbgMsg_Warn, "Direct3D 11: the device was removed (reason 0x%08X), making it again",
+                  (unsigned)reason);
+    // A device that is being reset (a GPU hang) may refuse to be made at once: one more try a little later
+    for (int attempt = 1;; ++attempt)
+    {
+        ReleaseDevice();
+        if (RestoreDevice())
+            break;
+        if (attempt == 2)
+            throw Ali3DException(String::FromFormat(
+                "Direct3D 11: the device was removed (reason 0x%08X) and could not be made again: %s", (unsigned)reason,
+                SDL_GetError()));
+        Debug::Printf(kDbgMsg_Warn, "Direct3D 11: the device could not be made again: %s; trying once more",
+                      SDL_GetError());
+        SDL_Delay(1000);
+    }
+    _deviceLost = false;
+    _texturesReset = true;
+    Debug::Printf(kDbgMsg_Warn, "Direct3D 11: the device was made again, %zu textures and %zu shaders",
+                  _textures->size(), _shaders.size());
+}
+
+void D3D11GraphicsDriver::ReleaseDevice()
+{
+    // The draw lists and their backups hold views of the render targets
+    ClearDrawLists();
+    ClearDrawBackups();
+    _currentBackbuffer = nullptr;
+    _screenBackbuffer = BackbufferState();
+    _nativeBackbuffer = BackbufferState();
+    for (D3D11Texture *tex : *_textures)
+    {
+        for (auto &tile : tex->_tiles)
+        {
+            tile.rtv = nullptr;
+            tile.srv = nullptr;
+            tile.texture = nullptr;
+        }
+    }
+    for (D3D11Shader *shader : _shaders)
+        shader->SetPixelShader(D3D11PixelShaderPtr());
+    DeleteShaders();
+    ReleaseDeviceObjects();
+    _backbufferView = nullptr;
+    // A swap chain must be switched to windowed before it is released
+    if (_swapChain)
+    {
+        _swapChain->SetFullscreenState(FALSE, nullptr);
+        _swapChain = nullptr;
+    }
+    _isFullscreen = false;
+    if (_context)
+    {
+        _context->ClearState();
+        _context->Flush();
+    }
+    _context1 = nullptr;
+    _context = nullptr;
+    _device = nullptr;
+}
+
+bool D3D11GraphicsDriver::RestoreDevice()
+{
+    // A disabled adapter or a driver update makes the factory's adapter list stale
+    if (!_api.Factory->IsCurrent())
+    {
+        DXGIFactoryPtr factory;
+        HRESULT hr = _api.CreateFactory(__uuidof(IDXGIFactory1), reinterpret_cast<void **>(factory.Acquire()));
+        if (FAILED(hr))
+        {
+            SDL_SetError("CreateDXGIFactory1 failed: 0x%08X", (unsigned)hr);
+            return false;
+        }
+        _api.Factory = factory;
+    }
+
+    if (!CreateDeviceAndSwapChain(sys_win_get_window(), _mode.DisplayIndex, _mode) || !CreateDeviceObjects())
+        return false;
+    if (!CreateStandardShaders())
+        Debug::Printf(kDbgMsg_Error, "ERROR: Direct3D 11: the tint shader could not be made again");
+    for (D3D11Shader *shader : _shaders)
+    {
+        const auto &bytecode = shader->GetData().Bytecode;
+        D3D11PixelShaderPtr shader_ptr;
+        HRESULT hr = _device->CreatePixelShader(bytecode.data(), bytecode.size(), nullptr, shader_ptr.Acquire());
+        if (FAILED(hr))
+        {
+            SDL_SetError("Failed to make the shader \"%s\" again: 0x%08X", shader->GetName().GetCStr(), (unsigned)hr);
+            return false;
+        }
+        shader->SetPixelShader(shader_ptr);
+    }
+    for (D3D11Texture *tex : *_textures)
+    {
+        for (auto &tile : tex->_tiles)
+        {
+            HRESULT hr = CreateTileResources(tile, tex->RenderTarget, tex->Opaque);
+            if (FAILED(hr))
+            {
+                SDL_SetError("Failed to make a texture (%d x %d) again: 0x%08X", tile.width, tile.height, (unsigned)hr);
+                return false;
+            }
+            // Zeros, not whatever the memory held: a holder that the engine does not fill again (the black of the
+            // letterbox, of a fade) shows transparent black, or black if opaque
+            if (tex->RenderTarget)
+            {
+                const float transparent[4] = {0.f, 0.f, 0.f, 0.f};
+                _context->ClearRenderTargetView(tile.rtv.get(), transparent);
+                continue;
+            }
+            D3D11_MAPPED_SUBRESOURCE mapped = {};
+            hr = _context->Map(tile.texture.get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
+            if (FAILED(hr))
+            {
+                SDL_SetError("Failed to clear a texture made again: 0x%08X", (unsigned)hr);
+                return false;
+            }
+            memset(mapped.pData, 0, static_cast<size_t>(mapped.RowPitch) * tile.height);
+            _context->Unmap(tile.texture.get(), 0);
+        }
+    }
+    // Only a window that has the focus may enter exclusive fullscreen (DXGI_ERROR_NOT_CURRENTLY_AVAILABLE): without
+    // it, the swap chain stays windowed, and CheckDeviceState returns to fullscreen when the window has the focus
+    DisplayMode swap_mode = _mode;
+    const bool has_focus = (SDL_GetWindowFlags(sys_get_window()) & SDL_WINDOW_INPUT_FOCUS) != 0;
+    if (_mode.IsRealFullscreen() && !has_focus)
+        swap_mode.Mode = kWnd_Windowed;
+    if (!SetSwapChainMode(swap_mode, true))
+        return false;
+    _isFullscreen = _mode.IsRealFullscreen();
+    if (_nativeSurface)
+        SetNativeBackbuffer();
+    InitializeRenderState();
+    // The fx textures are empty: each is filled again when next used
+    InvalidateFxPool();
+    return true;
 }
 
 bool D3D11GraphicsDriver::CreateDeviceAndSwapChain(void *hwnd, int display_index, const DisplayMode &mode)
@@ -1021,6 +1224,14 @@ bool D3D11GraphicsDriver::CreateDisplayMode(const DisplayMode &mode)
         if (!mode.IsRealFullscreen())
         {
             sys_window_set_style(mode.Mode, Size(mode.Width, mode.Height));
+            // DXGI gave the window the style it had when it last entered exclusive fullscreen, which is the
+            // borderless one after a return from alt-tab; SDL, which believes the window has its border, is made
+            // to set it again
+            if (mode.Mode == kWnd_Windowed)
+            {
+                SDL_SetWindowBordered(window, SDL_FALSE);
+                SDL_SetWindowBordered(window, SDL_TRUE);
+            }
             sys_window_bring_to_front();
         }
     }
@@ -1137,12 +1348,17 @@ void D3D11GraphicsDriver::CreateVirtualScreen()
     }
     _nativeSurface = (D3D11Bitmap *)CreateRenderTargetDDB(_srcRect.GetWidth(), _srcRect.GetHeight(), _mode.ColorDepth,
                                                           kTxFlags_Opaque);
-    glm::mat4 mat_ortho = glmex::ortho_d3d(_srcRect.GetWidth(), _srcRect.GetHeight());
-    _nativeBackbuffer = BackbufferState(_nativeSurface->GetRenderTargetView(), _srcRect.GetSize(), _srcRect.GetSize(),
-                                        _srcRect, mat_ortho, PlaneScaling(), false);
+    SetNativeBackbuffer();
 
     // Preset initial stage screen for plugin raw drawing
     SetStageScreen(0, _srcRect.GetSize());
+}
+
+void D3D11GraphicsDriver::SetNativeBackbuffer()
+{
+    glm::mat4 mat_ortho = glmex::ortho_d3d(_srcRect.GetWidth(), _srcRect.GetHeight());
+    _nativeBackbuffer = BackbufferState(_nativeSurface->GetRenderTargetView(), _srcRect.GetSize(), _srcRect.GetSize(),
+                                        _srcRect, mat_ortho, PlaneScaling(), false);
 }
 
 bool D3D11GraphicsDriver::CreateStandardShaders()
@@ -1181,13 +1397,16 @@ bool D3D11GraphicsDriver::CreateShaderProgram(D3D11Shader::ProgramData &prg, con
 {
     D3D11PixelShaderPtr shader_ptr;
     HRESULT hr = _device->CreatePixelShader(data_ptr, data_size, nullptr, shader_ptr.Acquire());
-    if (FAILED(hr))
+    // A shader made while the device is removed is made by the recovery, from its bytecode
+    if (FAILED(hr) && !OnDeviceRemoved(hr))
     {
         Debug::Printf(kDbgMsg_Error, "ERROR: Direct3D 11: Failed to create pixel shader: 0x%08X", (unsigned)hr);
         return false;
     }
 
     prg.ShaderPtr = shader_ptr;
+    const uint8_t *bytes = static_cast<const uint8_t *>(data_ptr);
+    prg.Bytecode.assign(bytes, bytes + data_size);
     Debug::Printf("Direct3D 11: \"%s\" shader program created successfully", name.GetCStr());
     return true;
 }
@@ -1342,6 +1561,7 @@ IGfxModeList *D3D11GraphicsDriver::GetSupportedModeList(int display_index, int /
 
 void D3D11GraphicsDriver::UnInit()
 {
+    SDL_DelEventWatch(OnWindowEvent, this);
     OnUnInit();
     ReleaseDisplayMode();
 
@@ -1438,8 +1658,11 @@ void D3D11GraphicsDriver::ReadTextureIntoBitmap(ID3D11Texture2D *src, const Rect
     sd.Usage = D3D11_USAGE_STAGING;
     sd.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
     D3D11Texture2DPtr staging;
-    if (FAILED(_device->CreateTexture2D(&sd, nullptr, staging.Acquire())))
-        throw Ali3DException("CreateTexture2D (staging) failed");
+    HRESULT hr = _device->CreateTexture2D(&sd, nullptr, staging.Acquire());
+    if (FAILED(hr) && OnDeviceRemoved(hr))
+        return; // the destination keeps its pixels
+    if (FAILED(hr))
+        throw Ali3DException(String::FromFormat("CreateTexture2D (staging) failed: 0x%08X", (unsigned)hr));
 
     D3D11_BOX box = {};
     box.left = src_rc.Left;
@@ -1451,8 +1674,11 @@ void D3D11GraphicsDriver::ReadTextureIntoBitmap(ID3D11Texture2D *src, const Rect
     _context->CopySubresourceRegion(staging.get(), 0, 0, 0, 0, src, 0, &box);
 
     D3D11_MAPPED_SUBRESOURCE mapped = {};
-    if (FAILED(_context->Map(staging.get(), 0, D3D11_MAP_READ, 0, &mapped)))
-        throw Ali3DException("ID3D11DeviceContext::Map (staging) failed");
+    hr = _context->Map(staging.get(), 0, D3D11_MAP_READ, 0, &mapped);
+    if (FAILED(hr) && OnDeviceRemoved(hr))
+        return;
+    if (FAILED(hr))
+        throw Ali3DException(String::FromFormat("ID3D11DeviceContext::Map (staging) failed: 0x%08X", (unsigned)hr));
 
     // If surface format does not have a valid alpha channel,
     // then fill it with opaqueness while copying pixels, otherwise plain copy data
@@ -1565,19 +1791,23 @@ void D3D11GraphicsDriver::Render()
 
 void D3D11GraphicsDriver::Render(int /*xoff*/, int /*yoff*/, GraphicFlip /*flip*/)
 {
-    CheckDeviceState();
+    CheckDeviceState(true);
     RenderAndPresent(true);
+    // A device removed during the frame is made again now, so that the engine's new textures go to the new one
+    if (_deviceLost)
+        CheckDeviceState(true);
 }
 
 void D3D11GraphicsDriver::RenderToBackBuffer()
 {
-    CheckDeviceState();
+    // Not in the engine's render loop: the engine is told at its next frame
+    CheckDeviceState(false);
     RenderImpl(true, true);
 }
 
 void D3D11GraphicsDriver::Render(IDriverDependantBitmap *target)
 {
-    CheckDeviceState();
+    CheckDeviceState(false);
     D3D11Bitmap *bitmap = (D3D11Bitmap *)target;
     Size surf_sz = bitmap->GetSize();
     BackbufferState backbuffer =
@@ -1593,22 +1823,34 @@ void D3D11GraphicsDriver::RenderSprite(const D3D11DrawListEntry *entry, const gl
     RenderTexture(entry->ddb, entry->x, entry->y, batch_matrix, color, rend_sz);
 }
 
-void D3D11GraphicsDriver::UploadPSConstants(const float *data, size_t byte_size)
+bool D3D11GraphicsDriver::UploadPSConstants(const float *data, size_t byte_size)
 {
     D3D11_MAPPED_SUBRESOURCE mapped = {};
-    if (FAILED(_context->Map(_psConstBuffer.get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))
-        throw Ali3DException("Failed to map pixel shader constant buffer");
+    const HRESULT hr = _context->Map(_psConstBuffer.get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
+    if (FAILED(hr))
+    {
+        if (OnDeviceRemoved(hr))
+            return false;
+        throw Ali3DException(String::FromFormat("Failed to map pixel shader constant buffer: 0x%08X", (unsigned)hr));
+    }
     memcpy(mapped.pData, data, std::min<size_t>(byte_size, 256u));
     _context->Unmap(_psConstBuffer.get(), 0);
+    return true;
 }
 
-void D3D11GraphicsDriver::UploadVSConstants(const glm::mat4 &wvp)
+bool D3D11GraphicsDriver::UploadVSConstants(const glm::mat4 &wvp)
 {
     D3D11_MAPPED_SUBRESOURCE mapped = {};
-    if (FAILED(_context->Map(_vsConstBuffer.get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))
-        throw Ali3DException("Failed to map vertex shader constant buffer");
+    const HRESULT hr = _context->Map(_vsConstBuffer.get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
+    if (FAILED(hr))
+    {
+        if (OnDeviceRemoved(hr))
+            return false;
+        throw Ali3DException(String::FromFormat("Failed to map vertex shader constant buffer: 0x%08X", (unsigned)hr));
+    }
     memcpy(mapped.pData, glm::value_ptr(wvp), sizeof(float) * 16);
     _context->Unmap(_vsConstBuffer.get(), 0);
+    return true;
 }
 
 ID3D11BlendState *D3D11GraphicsDriver::GetBlendState(const D3D11BlendDesc &desc)
@@ -1631,6 +1873,8 @@ ID3D11BlendState *D3D11GraphicsDriver::GetBlendState(const D3D11BlendDesc &desc)
 
     ComPtr<ID3D11BlendState> state;
     HRESULT hr = _device->CreateBlendState(&bd, state.Acquire());
+    if (FAILED(hr) && OnDeviceRemoved(hr))
+        return nullptr; // the default blend state, for a frame that is not shown
     if (FAILED(hr))
         throw Ali3DException(
             String::FromFormat("ID3D11Device::CreateBlendState failed: error code 0x%08X", (unsigned)hr));
@@ -1763,7 +2007,7 @@ void D3D11GraphicsDriver::RenderTexture(D3D11Bitmap *bitmap, int draw_x, int dra
         const auto &samplers = shader_inst->GetShaderSamplers();
         for (uint32_t i = 1u; i < samplers.size(); ++i)
         {
-            aux_srv[i - 1] = samplers[i].SRV;
+            aux_srv[i - 1] = samplers[i].Tex ? samplers[i].Tex->_tiles[0].srv.get() : nullptr;
             data[program->TextureDim[i].Off + 0] = static_cast<float>(samplers[i].TexSize.Width);
             data[program->TextureDim[i].Off + 1] = static_cast<float>(samplers[i].TexSize.Height);
         }
@@ -1857,7 +2101,8 @@ void D3D11GraphicsDriver::RenderTexture(D3D11Bitmap *bitmap, int draw_x, int dra
     }
 
     _context->PSSetShader(ps, nullptr, 0);
-    UploadPSConstants(ps_data, ps_data_size);
+    if (!UploadPSConstants(ps_data, ps_data_size))
+        return; // the device was removed: the frame is not shown
     if (use_aux_textures)
         _context->PSSetShaderResources(1, D3D11Shader::SamplersCap - 1, aux_srv);
 
@@ -1931,7 +2176,8 @@ void D3D11GraphicsDriver::RenderTexture(D3D11Bitmap *bitmap, int draw_x, int dra
         transform = batch_matrix * transform;
 
         const glm::mat4 wvp = _curProjection * transform;
-        UploadVSConstants(wvp);
+        if (!UploadVSConstants(wvp))
+            return; // the device was removed: the frame is not shown
         ID3D11ShaderResourceView *srv = txdata->_tiles[ti].srv.get();
         _context->PSSetShaderResources(0, 1, &srv);
 
@@ -2011,10 +2257,17 @@ ID3D11ShaderResourceView *D3D11GraphicsDriver::CopyBlendDestination(const glm::m
         td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
         scratch = BlendScratch();
         HRESULT hr = _device->CreateTexture2D(&td, nullptr, scratch.Tex.Acquire());
+        if (FAILED(hr) && OnDeviceRemoved(hr))
+            return nullptr;
         if (FAILED(hr))
             throw Ali3DException(
                 String::FromFormat("Failed to create blend scratch texture: error code 0x%08X", (unsigned)hr));
         hr = _device->CreateShaderResourceView(scratch.Tex.get(), nullptr, scratch.SRV.Acquire());
+        if (FAILED(hr) && OnDeviceRemoved(hr))
+        {
+            scratch = BlendScratch();
+            return nullptr;
+        }
         if (FAILED(hr))
             throw Ali3DException(
                 String::FromFormat("Failed to create blend scratch view: error code 0x%08X", (unsigned)hr));
@@ -2044,12 +2297,8 @@ void D3D11GraphicsDriver::PostRenderCleanup()
 void D3D11GraphicsDriver::Present()
 {
     HRESULT hr = _swapChain->Present(_vsync ? 1 : 0, 0);
-    if (hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET)
-    {
-        throw Ali3DException(
-            String::FromFormat("IDXGISwapChain::Present: device lost: error code: 0x%08X, reason: 0x%08X", (unsigned)hr,
-                               (unsigned)_device->GetDeviceRemovedReason()));
-    }
+    // A removed device is made again before the next frame
+    OnDeviceRemoved(hr);
     // NOTE: DXGI_STATUS_OCCLUDED (window is hidden / fullscreen lost) is not an error
 }
 
@@ -2551,11 +2800,16 @@ void D3D11GraphicsDriver::DestroyDDB(IDriverDependantBitmap *ddb)
 
 void D3D11GraphicsDriver::UpdateTextureRegion(D3D11TextureTile *tile, const Bitmap *bitmap, bool opaque)
 {
+    // A texture made while the device is removed has no resources yet: its contents come after the recovery
+    if (!tile->texture)
+        return;
     D3D11_MAPPED_SUBRESOURCE mapped = {};
     HRESULT hr = _context->Map(tile->texture.get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
     if (FAILED(hr))
     {
-        throw Ali3DException("Unable to map texture");
+        if (OnDeviceRemoved(hr))
+            return;
+        throw Ali3DException(String::FromFormat("Unable to map texture: error code 0x%08X", (unsigned)hr));
     }
 
     bool using_linear_filtering = (_filter && _filter->Linear) || (_smoothScaling && !opaque);
@@ -2695,12 +2949,8 @@ Texture *D3D11GraphicsDriver::CreateTexture(int width, int height, int color_dep
     const int tile_height = height / tiles_down;
     const int last_tile_extra_height = height % tiles_down;
 
-    auto *txdata = new D3D11Texture(GraphicResolution(width, height, color_depth), as_render_target);
+    auto *txdata = new D3D11Texture(GraphicResolution(width, height, color_depth), as_render_target, opaque, _textures);
     std::vector<D3D11TextureTile> tiles(tiles_across * tiles_down);
-
-    // NOTE: pay attention that the texture format does not depend on the source
-    // bitmap's color depth: everything is kept in 32-bit
-    const DXGI_FORMAT texture_fmt = TextureFormat(opaque);
 
     for (int x = 0; x < tiles_across; x++)
     {
@@ -2720,56 +2970,58 @@ Texture *D3D11GraphicsDriver::CreateTexture(int width, int height, int color_dep
             tile->allocWidth = tile->width;
             tile->allocHeight = tile->height;
 
-            D3D11_TEXTURE2D_DESC td = {};
-            td.Width = tile->width;
-            td.Height = tile->height;
-            td.MipLevels = 1;
-            td.ArraySize = 1;
-            td.Format = texture_fmt;
-            td.SampleDesc.Count = 1;
-            if (as_render_target)
-            {
-                td.Usage = D3D11_USAGE_DEFAULT;
-                td.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
-            }
-            else
-            {
-                // Updated by mapping with DISCARD, similar to how D3D9 textures were locked
-                td.Usage = D3D11_USAGE_DYNAMIC;
-                td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-                td.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
-            }
-
-            HRESULT hr = _device->CreateTexture2D(&td, nullptr, tile->texture.Acquire());
-            if (FAILED(hr))
+            // A texture made while the device is removed has no resources until the recovery makes them
+            HRESULT hr = CreateTileResources(*tile, as_render_target, opaque);
+            if (FAILED(hr) && !OnDeviceRemoved(hr))
             {
                 delete txdata;
                 throw Ali3DException(
-                    String::FromFormat("ID3D11Device::CreateTexture2D(X=%d, Y=%d, FMT=%d) failed: error code 0x%08X",
-                                       td.Width, td.Height, (int)texture_fmt, (unsigned)hr));
-            }
-            hr = _device->CreateShaderResourceView(tile->texture.get(), nullptr, tile->srv.Acquire());
-            if (FAILED(hr))
-            {
-                delete txdata;
-                throw Ali3DException(String::FromFormat(
-                    "ID3D11Device::CreateShaderResourceView failed: error code 0x%08X", (unsigned)hr));
-            }
-            if (as_render_target)
-            {
-                hr = _device->CreateRenderTargetView(tile->texture.get(), nullptr, tile->rtv.Acquire());
-                if (FAILED(hr))
-                {
-                    delete txdata;
-                    throw Ali3DException(String::FromFormat(
-                        "ID3D11Device::CreateRenderTargetView failed: error code 0x%08X", (unsigned)hr));
-                }
+                    String::FromFormat("Failed to create a texture (%d x %d, opaque: %d): error code 0x%08X",
+                                       tile->width, tile->height, opaque, (unsigned)hr));
             }
         }
     }
 
     txdata->_tiles = std::move(tiles);
     return txdata;
+}
+
+HRESULT D3D11GraphicsDriver::CreateTileResources(D3D11TextureTile &tile, bool render_target, bool opaque)
+{
+    D3D11_TEXTURE2D_DESC td = {};
+    td.Width = tile.width;
+    td.Height = tile.height;
+    td.MipLevels = 1;
+    td.ArraySize = 1;
+    // NOTE: pay attention that the texture format does not depend on the source
+    // bitmap's color depth: everything is kept in 32-bit
+    td.Format = TextureFormat(opaque);
+    td.SampleDesc.Count = 1;
+    if (render_target)
+    {
+        td.Usage = D3D11_USAGE_DEFAULT;
+        td.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
+    }
+    else
+    {
+        // Updated by mapping with DISCARD, similar to how D3D9 textures were locked
+        td.Usage = D3D11_USAGE_DYNAMIC;
+        td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        td.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    }
+
+    HRESULT hr = _device->CreateTexture2D(&td, nullptr, tile.texture.Acquire());
+    if (SUCCEEDED(hr))
+        hr = _device->CreateShaderResourceView(tile.texture.get(), nullptr, tile.srv.Acquire());
+    if (SUCCEEDED(hr) && render_target)
+        hr = _device->CreateRenderTargetView(tile.texture.get(), nullptr, tile.rtv.Acquire());
+    if (FAILED(hr))
+    {
+        tile.rtv = nullptr;
+        tile.srv = nullptr;
+        tile.texture = nullptr;
+    }
+    return hr;
 }
 
 // A value of "ps_4_0_level_9_3" would let compile dx9 shaders, but with macro definitions
@@ -2809,7 +3061,9 @@ IGraphicShader *D3D11GraphicsDriver::CreateShaderProgram(const String &name, con
         return nullptr;
 
     AssignBaseShaderArgs(prg, def);
-    return new D3D11Shader(name, std::move(prg));
+    D3D11Shader *shader = new D3D11Shader(name, std::move(prg));
+    _shaders.insert(shader);
+    return shader;
 }
 
 IGraphicShader *D3D11GraphicsDriver::CreateShaderProgram(const String &name, const std::vector<uint8_t> &compiled_data,
@@ -2823,14 +3077,19 @@ IGraphicShader *D3D11GraphicsDriver::CreateShaderProgram(const String &name, con
         return nullptr;
 
     AssignBaseShaderArgs(prg, def);
-    return new D3D11Shader(name, std::move(prg));
+    D3D11Shader *shader = new D3D11Shader(name, std::move(prg));
+    _shaders.insert(shader);
+    return shader;
 }
 
 void D3D11GraphicsDriver::DeleteShaderProgram(IGraphicShader *shader)
 {
     assert(shader);
     if (shader)
+    {
+        _shaders.erase(static_cast<D3D11Shader *>(shader));
         delete (D3D11Shader *)shader;
+    }
 }
 
 IShaderInstance *D3D11GraphicsDriver::CreateShaderInstance(IGraphicShader *shader, const String &name)
@@ -2951,14 +3210,14 @@ bool D3D11GraphicsFactory::Init()
         SDL_SetError("DXGI is not installed");
         return false;
     }
-    typedef HRESULT(WINAPI * CreateDXGIFactory1Fn)(REFIID, void **);
-    CreateDXGIFactory1Fn create_factory = (CreateDXGIFactory1Fn)_libDXGI.GetFunctionAddress("CreateDXGIFactory1");
+    auto create_factory = reinterpret_cast<PFN_CreateDXGIFactory1Fn>(_libDXGI.GetFunctionAddress("CreateDXGIFactory1"));
     if (!create_factory)
     {
         _libDXGI.Unload();
         SDL_SetError("Entry point not found in dxgi.dll");
         return false;
     }
+    _api.CreateFactory = create_factory;
     HRESULT hr = create_factory(__uuidof(IDXGIFactory1), reinterpret_cast<void **>(_api.Factory.Acquire()));
     if (FAILED(hr) || !_api.Factory)
     {

@@ -25,6 +25,8 @@ ScriptShaderProgram *CreateScriptShaderProgram(const char *filename);
 ScriptShaderInstance *ShaderProgram_CreateInstance(ScriptShaderProgram *sc_shader);
 // Restore shaders and shader instances after loading a save
 void RestoreShaders();
+// Gives every shader instance its extra textures again, from their sprites (the texture cache was emptied)
+void RestoreShaderTextures();
 
 // Script API: ShaderProgram::CreateFromFile
 ScriptShaderProgram *ShaderProgram_CreateFromFile(const char *filename);

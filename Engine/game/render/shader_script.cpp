@@ -226,6 +226,23 @@ void RestoreShaders()
     ccTraverseManagedObjects(ScriptShaderInstance::TypeID, ResolveShaderInstance);
 }
 
+// A callback that gives a shader instance its extra textures again.
+// Used in a call to ccTraverseManagedObjects.
+static void ResolveShaderTextures(int /*handle*/, IScriptObject *obj)
+{
+    ScriptShaderInstance *sc_shinst = static_cast<ScriptShaderInstance *>(obj);
+    IShaderInstance *shader_inst = get_shader_instance(sc_shinst->GetID());
+    if (!shader_inst || !shader_inst->GetShader())
+        return;
+    for (uint32_t i = 1; i < ScriptShaderProgram::SecondaryTextureCount; ++i)
+        SetShaderTexture(shader_inst, i, sc_shinst->GetTexture(i));
+}
+
+void RestoreShaderTextures()
+{
+    ccTraverseManagedObjects(ScriptShaderInstance::TypeID, ResolveShaderTextures);
+}
+
 ScriptShaderInstance *ShaderProgram_GetDefault(ScriptShaderProgram *shader_prg)
 {
     return static_cast<ScriptShaderInstance *>(shader_prg->GetDefaultInstance());

@@ -211,7 +211,9 @@ void draw_gui_sprite_flipped(AGS::Common::Bitmap *ds, int x, int y, AGS::Common:
                              AGS::Common::BlendMode blend_mode = AGS::Common::kBlend_Normal, int alpha = 0xFF,
                              AGS::Common::GraphicFlip flip = AGS::Common::kFlip_None);
 
-void render_to_screen();
+// Renders the draw lists to the screen; false if the graphics driver made its device again instead (the frame was
+// not drawn, its draw lists hold no textures any more)
+bool render_to_screen();
 // Gfx driver callback: lets the plugins initialize their graphics hooks for the driver
 void GfxDriverOnInitCallback(void *data);
 // Gfx driver callback: passes a sprite batch event to the plugin hooks;

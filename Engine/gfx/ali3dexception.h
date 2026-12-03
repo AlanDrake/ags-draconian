@@ -38,5 +38,12 @@ public:
     Ali3DFullscreenLostException() : Ali3DException("Direct3D device is lost") {}
 };
 
+// The device was made again after it was removed: every texture is empty, the frame was not drawn
+class Ali3DDeviceResetException : public Ali3DException
+{
+public:
+    Ali3DDeviceResetException() : Ali3DException("the graphics device was made again, its textures are empty") {}
+};
+
 } // namespace Engine
 } // namespace AGS

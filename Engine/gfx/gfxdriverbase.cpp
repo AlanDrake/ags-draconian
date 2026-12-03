@@ -386,6 +386,12 @@ void VideoMemoryGraphicsDriver::DestroyFxPool()
     _fxIndex = 0;
 }
 
+void VideoMemoryGraphicsDriver::InvalidateFxPool()
+{
+    for (auto &fx : _fxPool)
+        fx.Red = fx.Green = fx.Blue = -1;
+}
+
 
 template <typename T>
 T algetr(const T);
