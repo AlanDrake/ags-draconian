@@ -970,8 +970,8 @@ and without fork-only features, built in the worktree `../ags4-upstream` with
   `agsbuild`'s diagnostics move onto the Common log system (`debug::out`, #2530, ivan-mogilko's preference), so
   `--json` is a log sink. Follow-ups for the same milestone: `--version` (#3068), `agscc -I` (#3070).
   *Done when:* the pieces have no open review comments about structure.
-  *Status:* #3187 merged; #3188 and #3189 open, review round 3 answered (`docs/UPSTREAM.md`); `--json`, cancel
-  and the stage split wait for #2530.
+  *Status:* #3187 and #3188 merged; #3189 open, the review of 2026-12-03 answered and pushed (`a6fc9ebd8`), its
+  changes taken into the fork the same day (LOG.md U.3); `--json`, cancel and the stage split wait for #2530.
   *Later (agreed with ivan-mogilko on #3188):* one line format in `IniUtil`, a separate change off
   `master`: `IniUtil::Write` and `WriteToString` give `key = value` (`WriteToString` with `\n`), `IniFile`, which `Merge`
   and so the Editor's `acsetup.cfg` go through, gives `key=value` with the platform's line break. Until then the tools'

@@ -1041,6 +1041,20 @@ merges nothing), the game info texts unescaped as upstream's tool has them, the 
 user, 2026-11-13; agreed with ivan-mogilko on #3188):* one line format in `IniUtil`, a separate change off `master`
 (PLAN.md U.3 keeps the definition).
 
+*2026-12-03, #3189's review (ivan-mogilko) and the fork:* the PR answered in one round (`a6fc9ebd8`, rebased on
+`165b08e78`): no comment about what the editor does or naming its functions, unnamed entries left out where the
+header lists are collected, the API header hard-linked, one `TextProperty`, a room of another game's masks scaled,
+256-color rooms built, `--prepend` removed, no `--gfxdriver` in the auto-test script, `crmbuild.vcxproj.filters`.
+The reviewer does not want byte parity with the editor as a design reason in upstream's tools; the fork keeps its
+own comparison. Taken into the fork in `edda847b3` (Opus 5.5, Fable 5.2 reviewed the PR round): the mask scaling,
+`--prepend` removed (each room's header `room<n>/room<n>.ash`), one `TextProperty`, room texts always UTF-8 (the
+Windows-1252 conversion gone), unnamed entries skipped where collected, the hard link. Not taken: the comments
+(a reviewer's preference), the auto-test script's `--gfxdriver` (it keeps CI runs off the platform's default
+driver); 256-color rooms the fork already built. The room build cache holds (a second build kept all rooms); a
+project builds its rooms once after the update. Found on the way, upstream only: `crmpak -e back0` of an 8-bit
+room exports a black palette (the main palette is never copied into frame 0), and upstream's dialog script of the
+private 8-bit game fails in `agscc` ("Unterminated string").
+
 ### U.4 Agent docs upstream
 
 - PR #3185 (base `master`, `066cb1152`), open: `AGENTS.md` and `docs/context/`.
