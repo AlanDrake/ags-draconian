@@ -5733,6 +5733,12 @@ has sprites after it (OPEN.md).
   table's address, OpenGL's `RenderSpriteBatches` in member offsets. Not compared: GCC. No frame time measured.
 - **Not verified:** GLES2: the `emscripten` stage compiles the C++, nothing here compiles its GLSL (`#version 100`,
   the precision branch) or measures the copy per blended sprite on a tiled GPU (OPEN.md); macOS, iOS, Android.
+- **Then, the user's question** (does D3D11 need less boilerplate?): not in general (more than D3D9 and OpenGL 2), but
+  its quad needs no vertex data: D3D11's vertex shader makes the corners from `SV_VertexID` (shader model 4), and the
+  vertex struct, the default vertices, the vertex buffer and the input layout went (97 lines out, 23 in, with
+  OpenGL's default quad as a constant table; OpenGL keeps vertices: GLSL 1.20 and ES 1.00 have no `gl_VertexID`, and
+  padded tiles and render targets need other texture coordinates). The matrix identical before and after on both
+  drivers, D3D11 also through 13 forced device removals; the auto-test game 2414 of 2414 on all three renderers.
 
 ### Open items from finished tasks
 
