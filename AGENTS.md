@@ -78,7 +78,12 @@ Entry points, in reading order:
   parity between the Editor's build and `agsbuild`, and with the reference editor of the tag `pre-6.7d`
   (`--editor <reference> --api-header pre-6.7d`, since an editor compiles with its own `agsdefns.sh`;
   `--tools-editor` cannot be compared with it; since the script API level `v400_34` that run differs in one
-  game option for a project at the level "Highest" and cannot build one that calls `Joystick.Rumble`, OPEN.md).
+  game option for a project at the level "Highest" and cannot build one that calls `Joystick.Rumble`, and writes
+  `D3D11` where the reference writes `D3D9`, OPEN.md).
+- **No Direct3D 9 driver** (PLAN.md 5.17 step 4): Direct3D 11 is the default on Windows, then OpenGL, then
+  Software; `D3D9` in an `acsetup.cfg`, on the command line or in a project is read as `D3D11` (C5, C6:
+  `load_common_config`, the Editor's `GraphicsDriver` conversion, the tools' `MakeGfxDriverConfig`). Upstream's
+  D3D9 commits are not taken (`docs/UPSTREAM.md`).
 - Windows 7+ only; PSP is gone (`eOS_PSP` and the `"psp"` config name stay). Game data from 3.99 on, rooms
   from 4.0 on (`kGameVersion_LowSupported`, `kRoomVersion_LowSupport`; the `v363_objects` block and LZW
   backgrounds stay, 4.0 rooms use them); the editor opens 4.0+ projects only. **A project is

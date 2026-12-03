@@ -5540,6 +5540,51 @@ console: neither DISM nor `dxcap` works from the SSH session, which has no full 
   and OpenGL. **Not verified:** the `linux` stage (left for the run before a push; the OpenGL change is shared with
   Linux and GLES2, which emscripten compiled); macOS, Android, iOS.
 
+### 5.17 step 4: D3D9 deleted
+
+2026-12-03, Opus 5.5 `high` (no agent). Two commits and the docs.
+
+- **`[delete]`** (26 files, about 3,400 lines): `ali3dd3d.cpp/.h`, `tintshader.fx/.fxo`, `CompileShader.bat`, the
+  `TINT_PIXEL_SHADER` resource, the build lists (CMake, `Engine.App` and `Engine.Full.Test` with `d3d9.lib`, the
+  filters, `OSX/xcode/AGSKit`), the factory's entries, `--help`. With them, what only D3D9 used: `D3DCompiler.lib`
+  (D3D9 called `D3DCompile` statically; D3D11 loads `d3dcompiler_47.dll` itself, so `ags.exe` no longer imports
+  it), `AGS_HAS_DIRECT3D`, `Ali3DFullscreenLostException` with its catch in `render_to_screen` (the loop around it
+  became an `if`, every other path ended it), `IGraphicsDriver::ShouldReleaseRenderTargets` (false in the other
+  three drivers) with `release_drawobj_rendertargets` and its three calls, an empty `namespace D3D` that step 2
+  left. Proof (`compare_objects.py`, MSVC): 1,618 functions removed, 180 changed, 0 added; of the 180, 170 differ
+  only by a virtual call one slot lower (the deleted virtual; `.compare/helpers/517/vtable_shift.py`), the other
+  10 are the functions edited (`render_to_screen` and its two funclets, the factory's two, `main_print_help`,
+  `display_switch_in_resume`, `engine_pre_gfxmode_driver_cleanup`, `graphics_mode_on_window_changed`, the
+  resource script).
+- **Behavior:** D3D11 is the default on Windows (`config_defaults`, the setup dialog's `WinConfig`; it was
+  already first in `GetGfxDriverFactoryNames`). `D3D9`, any case, is read as `D3D11`: the engine in
+  `load_common_config` (the config files, `--gfxdriver` and the setup dialog read through it), the Editor by a
+  `DeserializeConvertValue` on `GraphicsDriver` (the enum value is gone), the tools in `MakeGfxDriverConfig`.
+  Tests: `EngineConfig.*` (new, `engine_full_test`), `GameUtils.ConfigGraphicsDriver`,
+  `RuntimeSetupTests.FromXml_ReadsAnOldGraphicsDriverAsItsReplacement`. CI's three Windows jobs run `D3D11`
+  (`ci.yml`). `OPTIONS.md` lists D3D11.
+- **Docs:** `docs/UPSTREAM.md` gains the status `not taken` and the rule for upstream's D3D9 commits; AGENTS.md
+  the fact; OPEN.md the `compare_builds.py` difference against the reference editor (it writes `D3D9`, the tools
+  `D3D11`) and loses the half-pixel branch (merged upstream as #3213, its code deleted here). `docs/context/`
+  describes upstream and keeps D3D9.
+- **Checked:** the render matrix on the desktop (RTX 4060) and on the laptop (UHD 630, the build copied there,
+  two runs, its own engine put back): Software, D3D11 and OpenGL with both filters identical to
+  `render-refs/*/6e3cd0072`, the D3D9 configurations missing. A config with `driver=D3D9`, `driver=d3d9` or no
+  driver starts Direct3D 11 with no "driver not found" (`.compare/render-matrix/driver_probe.py`).
+- **A mistake:** the git-ignored local `fxc` copies in `Engine/resource` were deleted with the leftovers; the user
+  restored them from a backup (still needed for upstream). Their `.gitignore` lines stay.
+- **Verified:** the auto-test game, 2414 of 2414 on Software, D3D11 and OpenGL (the D3D11 run's log: "Graphics
+  driver set: Direct3D 11"). `prepush.py --auto`, run on the laptop for the first time
+  (`.compare/laptop/prepush_on_laptop.sh`, the user: heavy runs go there): format, helpers, layers, buildlists, tidy,
+  build with its tests, headers, libcxx, emscripten, `linux` (1675 of 1675 tests; never run for 3b and 3c) and the
+  `msbuild` solutions but the Editor's, which needs the .NET Framework 4.7 Developer Pack the laptop lacks; the
+  Editor's solution and its NUnit tests passed in the desktop's `prepush.py --auto --quick` after the tools' sample
+  `Game.agf` took `D3D11` (`GameXmlRoundTripTests` saves what it loads). Stage times there, cold tree: tidy 176 s
+  (desktop 354), build 342 (365), headers 31 (34), libcxx 52 (62), emscripten 380 (249, its first build there).
+  CI on the probe branch `probe-5.17-4` (`ci.yml` full, run 47092510485, and `verify.yml`): every job passed; the
+  three Windows jobs ran the auto-test on Direct3D 11 ("Graphics driver set: Direct3D 11", 0 failed, on the
+  runners' adapter: no fallback to OpenGL). **Not verified:** macOS (`macos.yml` was not run), iOS.
+
 ### Open items from finished tasks
 
 The open items are kept in [OPEN.md](OPEN.md) since 2026-11-23, the one list of them. The items that this section held

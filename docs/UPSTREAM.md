@@ -45,7 +45,13 @@ them while porting a commit (`.compare/helpers/xmlrows.py`).
 
 Status values: `picked` (applied unchanged), `adapted` (applied with changes), `present` (the
 change was already in the fork: own work sent upstream, a PR branch taken before upstream merged
-it, or a `master` commit that came in with a local branch), `skipped`. Merge commits get no row.
+it, or a `master` commit that came in with a local branch), `skipped`, `not taken` (code the fork has
+deleted since). Merge commits get no row.
+
+**Direct3D 9 is not taken** (PLAN.md 5.17 step 4, 2026-12-03): the fork deleted the driver
+(`Engine/platform/windows/gfx/ali3dd3d.*`, `Engine/resource/tintshader.*`). An upstream commit that changes
+only those files gets a `not taken` row; one that changes D3D9 and another driver is ported to the other
+driver alone; a D3D9 fix that D3D11 needs as well is ported to `ali3dd3d11.cpp`.
 
 Reviewed through `2d5b4c97b` on `ags4` (the merge of `master` at `7f0396fcb`, 2026-12-01). Start the next
 review at `git log 2d5b4c97b..upstream/ags4` and `git log upstream/ags4..upstream/master`. The
@@ -168,6 +174,7 @@ does the formatting and the merge; the merged files are copied into the tree and
 | `ec86636a5` | present | `bb776e273` | `master`, via `b65ecf389` |
 | `e5f9eab3a` | present | `83ae28a17` | `master`, via `b65ecf389` |
 | `084932f02` | adapted | `2f3b574e5` | the comment points at `AGENTS.md` only |
+| `eede11902` (#3213), the D3D9 halves of `9ecb9f1ad` and `c64e3ed03` | not taken | — | Direct3D 9 only: present until the driver was deleted (5.17 step 4, 2026-12-03); the D3D11 and OpenGL parts of the camera fixes stay |
 
 ## Changes merged before the fork point
 

@@ -101,7 +101,7 @@ host ring, not a redesign. 5.5 step 5 is postponed by the user (2026-12-01), not
 
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
-| 1 | **5.17 The graphics drivers** (planned 2026-12-02; steps 1, 2 and 3a done the same day, LOG.md "5.17 steps 1 to 3a"; 3b, D3D11's recovery after a removed device and its return to exclusive fullscreen, 2026-12-03, LOG.md "5.17 step 3b"; 3c, the renderer defects step 1 found, the same day, LOG.md "5.17 step 3c"): next step 4 (D3D9 deleted), then the code of D3D11 and OpenGL shared; then F.3 | 1,264 to 1,585 lines alike between the drivers and 15 filter files for one bit; D3D11 replaces D3D9 only once it recovers as D3D9 does; before 4.4 renames these files | Steps 1, 3 and 5: Opus 5.5 `high`; steps 2 and 4: Sonnet 5.5 `medium`, Opus 5.5 reviews |
+| 1 | **5.17 The graphics drivers** (planned 2026-12-02; steps 1, 2 and 3a done the same day, LOG.md "5.17 steps 1 to 3a"; 3b, D3D11's recovery after a removed device and its return to exclusive fullscreen, 2026-12-03, LOG.md "5.17 step 3b"; 3c, the renderer defects step 1 found, the same day, LOG.md "5.17 step 3c"; 4, D3D9 deleted, the same day, LOG.md "5.17 step 4", CI green on a probe branch): next step 5, the code of D3D11 and OpenGL shared; then F.3 | 1,264 to 1,585 lines alike between the drivers and 15 filter files for one bit; D3D11 replaces D3D9 only once it recovers as D3D9 does; before 4.4 renames these files | Step 5: Opus 5.5 `high` |
 | 2 | **4.5 + 3.6 on what had no comment pass**: batch 9 is done (2026-12-02, LOG.md "Batch 9": the 66 most-churned file pairs outside the compiler and the tests, the D3D/OpenGL drivers, and the files of batches 1 to 8 again under the new comment rules). Left: about 350 less-churned pairs (`.compare/helpers/b9/rank.py`), the tests, `Plugins/agspalrender` (after 7.2), and the compiler (`Compiler/`), which waits for a plan by function groups. Brief `.compare/briefs/brief-45-batch9.md` (agents never run `prepush.py`) | Comments that say what a declaration's signature does not, nothing for the obvious (STYLE.md "Comments", 2026-12-02) | Sonnet 5.5, `medium`, parallel subagents, Opus 5.5 supervises; the compiler's plan Fable 5.2 |
 | 3 | **Upstream, when convenient:** U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192); `ags4-41-fixes` (#3227) is merged | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
 
@@ -699,11 +699,16 @@ Each task is a series of small PRs.
      off: re-render and read the back buffer, as for the gamma); the UI-layer read-back (`eRenderLayerUI`) is black
      on the hardware renderers. With them: a layer read-back left its partial frame for the next read-back, and
      OpenGL's copy of the screen took the screen's junk alpha (the laptop's Intel driver).
-  4. **D3D9 deleted** (`[delete]`, about 3,240 lines with `tintshader.*` and its setup entry), so step 5 shares
+  4. [x] **D3D9 deleted** (`[delete]`, about 3,240 lines with `tintshader.*` and its setup entry), so step 5 shares
      between two drivers and nothing between D3D9 and D3D11. With it, not before (while D3D9 exists, `D3D9` means
      D3D9): the default on Windows becomes D3D11 (`config_defaults`, the order of `GetGfxDriverFactoryNames`);
      `D3D9` in an `acsetup.cfg` or a project is read as D3D11 (C5, C6); CI's Windows jobs run D3D11 (a probe
      branch, then one full run). Upstream's D3D9 commits become "not taken" in `docs/UPSTREAM.md`.
+     *Done* (2026-12-03, LOG.md "5.17 step 4"): with the driver went what only it used
+     (`D3DCompiler.lib`, `AGS_HAS_DIRECT3D`, `Ali3DFullscreenLostException`, `ShouldReleaseRenderTargets` and
+     `release_drawobj_rendertargets`); `D3D9` is read as D3D11 by the engine's
+     `load_common_config`, the Editor's `GraphicsDriver` conversion and the tools' `MakeGfxDriverConfig`. CI's
+     Windows jobs ran Direct3D 11 on the probe branch `probe-5.17-4`, every job green.
   5. **The shared code of D3D11 and OpenGL:** a class template between `VideoMemoryGraphicsDriver` and the
      drivers (`VideoMemoryDriverT<TDriver, TBitmap, TBatch>`) holds the draw lists, their backups and the
      functions alike in both; a per-sprite hook reaches the driver through the template parameter, not a new
@@ -719,7 +724,8 @@ Each task is a series of small PRs.
   Then F.3, then 4.4's renames of the `Engine/gfx` files, so that they move once.
   *Done when:* one filter table; no D3D9; D3D11 has the fake gamma and recovers from a removed device; what the
   two drivers share exists once; the matrix and the auto-test game pass on Software, D3D11 and OpenGL.
-  *Status (2026-12-03):* steps 1 to 3 done (LOG.md "5.17 steps 1 to 3a", "5.17 step 3b", "5.17 step 3c"); next 4.
+  *Status (2026-12-03):* steps 1 to 4 done (LOG.md "5.17 steps 1 to 3a", "5.17 step 3b", "5.17 step 3c",
+  "5.17 step 4"); next 5.
 
 ## Phase 6: Editor
 
