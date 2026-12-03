@@ -24,6 +24,8 @@
 #include "gfx/ddb.h"
 #include "gfx/gfx_def.h"
 #include "gfx/graphicsdriver.h"
+#include "gfx/graphicspace.h"
+#include "platform/types.h"
 #include "util/resourcecache.h"
 #include "util/scaling.h"
 
@@ -290,8 +292,29 @@ public:
     int GetHeightToRender() const { return _scaledSize.Height; }
     const Size &GetSizeToRender() const { return _scaledSize; }
     // Gets the quad to draw this texture at, with its origin at (x, y): the left-top corner and the size,
-    // in the coordinates of the sprite batch; see SetScaleRatio and Common::GetSpriteQuadEdge
-    void GetQuad(int x, int y, float &left, float &top, float &width, float &height) const;
+    // in the coordinates of the sprite batch; see SetScaleRatio and Common::GetSpriteQuadEdge.
+    // Called per sprite and frame: defined here, so that it is inlined into the drivers' RenderTexture
+    FORCEINLINE void GetQuad(int x, int y, float &left, float &top, float &width, float &height) const
+    {
+        const bool flip_x = (_flip & Common::kFlip_Horizontal) != 0;
+        const bool flip_y = (_flip & Common::kFlip_Vertical) != 0;
+        if (_scaleDen > 0)
+        {
+            width = static_cast<float>(_size.Width * _scaleNum) / static_cast<float>(_scaleDen);
+            height = static_cast<float>(_size.Height * _scaleNum) / static_cast<float>(_scaleDen);
+            left = Common::GetSpriteQuadEdge(x, _size.Width, _scaleNum, _scaleDen, _origin.X, flip_x, _originRule);
+            top = Common::GetSpriteQuadEdge(y, _size.Height, _scaleNum, _scaleDen, _origin.Y, flip_y, _originRule);
+        }
+        else
+        {
+            width = static_cast<float>(_scaledSize.Width);
+            height = static_cast<float>(_scaledSize.Height);
+            left =
+                static_cast<float>(x - Common::GetSpriteOriginTexel(_scaledSize.Width, _origin.X, flip_x, _originRule));
+            top = static_cast<float>(y -
+                                     Common::GetSpriteOriginTexel(_scaledSize.Height, _origin.Y, flip_y, _originRule));
+        }
+    }
 
 protected:
     BaseDDB() = default;
@@ -361,6 +384,12 @@ struct TextureTile
     // allocWidth and allocHeight tell the actual allocated texture size
     int allocWidth = 0, allocHeight = 0;
 };
+
+// The pixels of a render target under a quad: the unit quad (0,0)-(1,-1) transformed by wvp, as the vertex shader
+// places it, through the viewport (y down from the top), padded by a pixel for rounding and clipped to the target's
+// size. Empty if the quad covers nothing; the whole target if the transform gives no finite corners. A blend mode
+// computed by a pixel shader reads the destination's pixels in this area.
+Rect GetQuadArea(const glm::mat4 &wvp, const Rect &viewport, const Size &target_size);
 
 // Special render hints for textures
 enum TextureRenderHint

@@ -337,6 +337,26 @@ bool OGLGraphicsDriver::IsModeSupported(const DisplayMode &mode)
     return true;
 }
 
+// GLES2 may have no MIN and MAX blend equations: Darken and Lighten draw as Normal there (0: no blend state)
+#ifdef GL_MIN
+static const GLenum kGLBlendMin = GL_MIN;
+#else
+static const GLenum kGLBlendMin = 0;
+#endif
+#ifdef GL_MAX
+static const GLenum kGLBlendMax = GL_MAX;
+#else
+static const GLenum kGLBlendMax = 0;
+#endif
+// OpenGL's terms of the blend functions of the shared blend table (kBlendModeDraws), by BlendOp and BlendFactor
+static const GLenum kGLBlendOps[kNumBlendOps] = {GL_FUNC_ADD, GL_FUNC_SUBTRACT, GL_FUNC_REVERSE_SUBTRACT, kGLBlendMin,
+                                                 kGLBlendMax};
+static const GLenum kGLBlendFactors[kNumBlendFactors] = {GL_ZERO,      GL_ONE,
+                                                         GL_SRC_COLOR, GL_ONE_MINUS_SRC_COLOR,
+                                                         GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA,
+                                                         GL_DST_COLOR, GL_ONE_MINUS_DST_COLOR,
+                                                         GL_DST_ALPHA, GL_ONE_MINUS_DST_ALPHA};
+
 void OGLGraphicsDriver::SetBlendOpUniform(GLenum blend_op, GLenum src_factor, GLenum dst_factor)
 {
     SetBlendOpRGBAlpha(blend_op, src_factor, dst_factor, blend_op, src_factor, dst_factor);
@@ -1308,16 +1328,15 @@ void OGLGraphicsDriver::RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y,
                                       const SpriteColorTransform &color, const Size &rend_sz,
                                       const BlendOpState *blend_override)
 {
-    const int alpha = (color.Alpha * bitmap->GetAlpha()) / 255;
-    const int invalpha = 255 - alpha;
+    SpriteDraw draw;
+    DescribeSprite(*bitmap, draw_x, draw_y, color, _smoothScaling, draw);
+    const int alpha = draw.Alpha;
+    const int light_lev = draw.LightLevel;
+    const BlendModeDraw &mode = *draw.Blend;
 
     const OGLShader::ProgramData *program = nullptr;
-
-    int tint_r, tint_g, tint_b, tint_sat, light_lev;
-    bitmap->GetTint(tint_r, tint_g, tint_b, tint_sat);
-    light_lev = bitmap->GetLightLevel();
-    const bool do_tint = tint_sat > 0 && _tintShader->GetData().Program > 0;
-    const bool do_light = tint_sat == 0 && light_lev != 0 && _lightShader->GetData().Program > 0;
+    const bool do_tint = draw.TintSat > 0 && _tintShader->GetData().Program > 0;
+    const bool do_light = draw.TintSat == 0 && light_lev != 0 && _lightShader->GetData().Program > 0;
     if (bitmap->GetShader())
     {
         // Use custom shader
@@ -1358,22 +1377,12 @@ void OGLGraphicsDriver::RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y,
         // Use tinting shader
         program = &_tintShader->GetData();
 
-        float rgb[3];
-        float sat_trs_lum[3]; // saturation / transparency / luminance
-        rgb_to_hsv(tint_r, tint_g, tint_b, &rgb[0], &rgb[1], &rgb[2]);
-        rgb[0] /= 360.0; // In HSV, Hue is 0-360
-
-        sat_trs_lum[0] = (float)tint_sat / 255.0;
-
-        if (light_lev > 0)
-            sat_trs_lum[2] = (float)light_lev / 255.0;
-        else
-            sat_trs_lum[2] = 1.0f;
+        const float luminance = (light_lev > 0) ? (float)light_lev / 255.0f : 1.0f;
 
         glUseProgram(program->Program);
-        glUniform3f(program->TintHSV, rgb[0], rgb[1], rgb[2]);
-        glUniform1f(program->TintAmount, sat_trs_lum[0]);
-        glUniform1f(program->TintLuminance, sat_trs_lum[2]);
+        glUniform3f(program->TintHSV, draw.TintHSV[0], draw.TintHSV[1], draw.TintHSV[2]);
+        glUniform1f(program->TintAmount, draw.TintAmount);
+        glUniform1f(program->TintLuminance, luminance);
     }
     else if (do_light)
     {
@@ -1401,26 +1410,13 @@ void OGLGraphicsDriver::RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y,
     }
     else
     {
+        // The blend modes that the blend state cannot fade by the sprite's alpha are faded by a shader
         const OGLShader *shader;
-        switch (bitmap->GetBlendMode())
+        switch (mode.Fade)
         {
-        case kBlend_Darken:
-        case kBlend_Multiply:
-        case kBlend_Burn: // burn is imperfect due to blend mode, darker than normal even when trasparent
-            // hack for blendmodes: fade to white to make it transparent
-            shader = _lightenByAlphaShader.get();
-            break;
-        case kBlend_Lighten:
-        case kBlend_Screen:
-        case kBlend_Exclusion:
-        case kBlend_Dodge:
-            // hack for blendmodes: fade to black to make it transparent
-            shader = _darkenbyAlphaShader.get();
-            break;
-        default:
-            // Use default processing
-            shader = _transparencyShader.get();
-            break;
+        case kBlendFade_ToWhite: shader = _lightenByAlphaShader.get(); break;
+        case kBlendFade_ToBlack: shader = _darkenbyAlphaShader.get(); break;
+        default: shader = _transparencyShader.get(); break;
         }
 
         program = &shader->GetData();
@@ -1431,55 +1427,10 @@ void OGLGraphicsDriver::RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y,
     glUniform2f(program->TextureDim[0], bitmap->GetWidth(), bitmap->GetHeight());
     glUniform1f(program->Alpha, alpha / 255.0f);
 
-    // The whole sprite's quad, placed by its origin
-    float quad_x, quad_y, width, height;
-    bitmap->GetQuad(draw_x, draw_y, quad_x, quad_y, width, height);
-    float x_proportion = width / (float)bitmap->GetWidth();
-    float y_proportion = height / (float)bitmap->GetHeight();
-
     const auto *txdata = bitmap->GetTexture();
     for (size_t ti = 0; ti < txdata->_tiles.size(); ++ti)
     {
-        width = txdata->_tiles[ti].width * x_proportion;
-        height = txdata->_tiles[ti].height * y_proportion;
-        float x_offset, y_offset;
-        if ((bitmap->GetFlip() & kFlip_Horizontal) != 0)
-            x_offset = (bitmap->GetWidth() - (txdata->_tiles[ti].x + txdata->_tiles[ti].width)) * x_proportion;
-        else
-            x_offset = txdata->_tiles[ti].x * x_proportion;
-        if ((bitmap->GetFlip() & kFlip_Vertical) != 0)
-            y_offset = (bitmap->GetHeight() - (txdata->_tiles[ti].y + txdata->_tiles[ti].height)) * y_proportion;
-        else
-            y_offset = txdata->_tiles[ti].y * y_proportion;
-        float this_x = quad_x + x_offset;
-        float this_y = quad_y + y_offset;
-
-        //Setup translation and scaling matrices
-        float scaled_width = width;
-        float scaled_height = height;
-        if ((bitmap->GetFlip() & kFlip_Horizontal) != 0)
-        {
-            // The usual transform changes 0..1 into 0..width
-            // So first negate it (which changes 0..w into -w..0)
-            scaled_width = -scaled_width;
-            // and now shift it over to make it 0..w again
-            this_x += width;
-        }
-        if ((bitmap->GetFlip() & kFlip_Vertical) != 0)
-        {
-            scaled_height = -scaled_height;
-            this_y += height;
-        }
-        // Center inside a rendering rect
-        // FIXME: this should be a part of a projection matrix, afaik
-        this_x = (-(rend_sz.Width / 2.0f)) + this_x;
-        this_y = (rend_sz.Height / 2.0f) - this_y; // inverse axis
-
-        // Setup rotation and pivot
-        float rot_z = bitmap->GetRotation();
-        const Pointf &pivot = bitmap->GetPivot();
-        float pivot_x = -(scaled_width * pivot.X), pivot_y = (scaled_height * pivot.Y);
-
+        const TileQuad quad = GetTileQuad(*bitmap, txdata->_tiles[ti], draw, rend_sz);
         //
         // IMPORTANT: in OpenGL order of transformation is REVERSE to the order of commands!
         //
@@ -1490,14 +1441,15 @@ void OGLGraphicsDriver::RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y,
         // Global batch transform
         transform = transform * batch_matrix;
         // Self sprite transform (first scale, then rotate and then translate, reversed)
-        transform = glmex::transform2d(transform, this_x, this_y, scaled_width, scaled_height, rot_z, pivot_x, pivot_y);
+        transform = glmex::transform2d(transform, quad.X, quad.Y, quad.Width, quad.Height, quad.Rotation, quad.PivotX,
+                                       quad.PivotY);
 
         glUniformMatrix4fv(program->MVPMatrix, 1, GL_FALSE, glm::value_ptr(transform));
 
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, txdata->_tiles[ti].texture);
 
-        if ((_smoothScaling) && bitmap->GetUseResampler() && (bitmap->GetSizeToRender() != bitmap->GetSize()))
+        if (draw.Linear)
         {
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -1539,45 +1491,12 @@ void OGLGraphicsDriver::RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y,
 
         // FIXME: user blend modes break the above special blend necessary for rendering RT textures
         // Blend modes
-        switch (bitmap->GetBlendMode())
-        {
-        case kBlend_Normal:
-            // blend mode is always NORMAL at this point
-            break;
-        case kBlend_Add: SetBlendOpRGB(GL_FUNC_ADD, GL_SRC_ALPHA, GL_ONE); break; // ADD (transparency = strength)
-#ifdef GL_MIN
-        case kBlend_Darken: SetBlendOpRGB(GL_MIN, GL_ONE, GL_ONE); break;
-#endif
-#ifdef GL_MAX
-        case kBlend_Lighten: SetBlendOpRGB(GL_MAX, GL_ONE, GL_ONE); break;
-#endif
-        case kBlend_Multiply: SetBlendOpRGB(GL_FUNC_ADD, GL_ZERO, GL_SRC_COLOR); break;
-        case kBlend_Screen: SetBlendOpRGB(GL_FUNC_ADD, GL_ONE, GL_ONE_MINUS_SRC_COLOR); break;
-        case kBlend_Subtract:
-            SetBlendOpRGB(GL_FUNC_REVERSE_SUBTRACT, GL_SRC_ALPHA, GL_ONE);
-            break; // SUBTRACT (transparency = strength)
-        case kBlend_Exclusion: SetBlendOpRGB(GL_FUNC_ADD, GL_ONE_MINUS_DST_COLOR, GL_ONE_MINUS_SRC_COLOR); break;
-        // APPROXIMATIONS (need pixel shaders)
-        case kBlend_Burn:
-            SetBlendOpRGB(GL_FUNC_SUBTRACT, GL_DST_COLOR, GL_ONE_MINUS_DST_COLOR);
-            break; // LINEAR BURN (approximation)
-        case kBlend_Dodge:
-            SetBlendOpRGB(GL_FUNC_ADD, GL_DST_COLOR, GL_ONE);
-            break; // fake color dodge (half strength of the real thing)
-        // IMPORTANT: please note that we are rendering onto a surface that has a premultiplied alpha,
-        // that's why Copy blend modes are somewhat different from the math you'd normally expect;
-        // i.e. we do not use GL_ONE, GL_ZERO to copy RGB, but GL_SRC_ALPHA, GL_ZERO.
-        case kBlend_Copy: SetBlendOpRGBAlpha(GL_FUNC_ADD, GL_SRC_ALPHA, GL_ZERO, GL_FUNC_ADD, GL_ONE, GL_ZERO); break;
-        case kBlend_CopyRGB:
-            SetBlendOpRGBAlpha(GL_FUNC_ADD, GL_DST_ALPHA, GL_ZERO, GL_FUNC_ADD, GL_ZERO, GL_ONE);
-            break;
-        case kBlend_CopyAlpha:
-            // FIXME: this does not really work whenever destination has non-opaque alpha,
-            // because destination surface colors are alpha-premultiplied!
-            SetBlendOpRGBAlpha(GL_FUNC_ADD, GL_ZERO, GL_SRC_ALPHA, GL_FUNC_ADD, GL_ONE, GL_ZERO);
-            break;
-        default: break;
-        }
+        if (mode.SetsAlpha)
+            SetBlendOpRGBAlpha(kGLBlendOps[mode.RGB.Op], kGLBlendFactors[mode.RGB.Src], kGLBlendFactors[mode.RGB.Dst],
+                               kGLBlendOps[mode.Alpha.Op], kGLBlendFactors[mode.Alpha.Src],
+                               kGLBlendFactors[mode.Alpha.Dst]);
+        else if (mode.SetsRGB && kGLBlendOps[mode.RGB.Op] != 0)
+            SetBlendOpRGB(kGLBlendOps[mode.RGB.Op], kGLBlendFactors[mode.RGB.Src], kGLBlendFactors[mode.RGB.Dst]);
 
         // NOTE: the Darken, Multiply, Burn, Lighten, Screen, Exclusion and Dodge modes get their transparency
         // from the fade-by-alpha shaders chosen above: glTexEnvi does not work together with a shader
@@ -1586,14 +1505,8 @@ void OGLGraphicsDriver::RenderTexture(OGLBitmap *bitmap, int draw_x, int draw_y,
             SetBlendOpUniform(blend_override->Op, blend_override->Src, blend_override->Dst);
 
         // workaround: extra render pass for the blend modes that cannot be achieved with one
-        switch (bitmap->GetBlendMode())
-        {
-        case kBlend_Dodge:
-            // since the dodge is only half strength we can get a closer approx by drawing it twice
+        if (mode.Twice)
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-            break;
-        default: break;
-        }
 
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 

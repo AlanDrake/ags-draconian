@@ -37,6 +37,155 @@ namespace AGS
 namespace Engine
 {
 
+// A blend operation and its factors, named after neither API: each driver turns them into its own constants
+enum BlendOp : uint8_t
+{
+    kBlendOp_Add,
+    kBlendOp_Subtract,    // source - destination
+    kBlendOp_RevSubtract, // destination - source
+    kBlendOp_Min,
+    kBlendOp_Max,
+    kNumBlendOps
+};
+
+enum BlendFactor : uint8_t
+{
+    kBlendFactor_Zero,
+    kBlendFactor_One,
+    kBlendFactor_SrcColor,
+    kBlendFactor_InvSrcColor,
+    kBlendFactor_SrcAlpha,
+    kBlendFactor_InvSrcAlpha,
+    kBlendFactor_DestColor,
+    kBlendFactor_InvDestColor,
+    kBlendFactor_DestAlpha,
+    kBlendFactor_InvDestAlpha,
+    kNumBlendFactors
+};
+
+struct BlendFunc
+{
+    BlendOp Op;
+    BlendFactor Src;
+    BlendFactor Dst;
+};
+
+// How the hardware drivers fade a sprite of a blend mode whose blend state ignores the sprite's alpha:
+// toward the color the blend leaves the destination unchanged with
+enum BlendFade : uint8_t
+{
+    kBlendFade_None,
+    kBlendFade_ToWhite, // Darken, Multiply, Burn
+    kBlendFade_ToBlack  // Lighten, Screen, Exclusion, Dodge
+};
+
+// How a blend mode is drawn by the blend state of a hardware driver, and the exact formula a pixel shader takes
+// in its place (one that reads the destination)
+struct BlendModeDraw
+{
+    bool SetsRGB; // RGB replaces the default color blend (the source over the destination)
+    BlendFunc RGB;
+    bool SetsAlpha; // Alpha replaces the render target's alpha blend
+    BlendFunc Alpha;
+    bool AlphaTest;    // pixels of zero alpha are skipped; off for the Copy modes
+    bool Twice;        // drawn twice: Dodge, whose blend state is half the real thing
+    BlendFade Fade;    // the fade of the sprite's alpha that the blend state cannot do
+    int ShaderFormula; // the formula's id in D3D11's standard pixel shader; 0 for none
+};
+
+// Indexed by Common::BlendMode
+inline constexpr BlendModeDraw kBlendModeDraws[Common::kNumBlendModes] = {
+    // Normal: the default blend
+    {false, {}, false, {}, true, false, kBlendFade_None, 0},
+    // Add (transparency = strength)
+    {true, {kBlendOp_Add, kBlendFactor_SrcAlpha, kBlendFactor_One}, false, {}, true, false, kBlendFade_None, 1},
+    // Darken
+    {true, {kBlendOp_Min, kBlendFactor_One, kBlendFactor_One}, false, {}, true, false, kBlendFade_ToWhite, 2},
+    // Lighten
+    {true, {kBlendOp_Max, kBlendFactor_One, kBlendFactor_One}, false, {}, true, false, kBlendFade_ToBlack, 3},
+    // Multiply
+    {true, {kBlendOp_Add, kBlendFactor_Zero, kBlendFactor_SrcColor}, false, {}, true, false, kBlendFade_ToWhite, 4},
+    // Screen
+    {true, {kBlendOp_Add, kBlendFactor_One, kBlendFactor_InvSrcColor}, false, {}, true, false, kBlendFade_ToBlack, 5},
+    // Burn: an approximation of linear burn; darker than it should be even when transparent
+    {true,
+     {kBlendOp_Subtract, kBlendFactor_DestColor, kBlendFactor_InvDestColor},
+     false,
+     {},
+     true,
+     false,
+     kBlendFade_ToWhite,
+     6},
+    // Subtract (transparency = strength)
+    {true, {kBlendOp_RevSubtract, kBlendFactor_SrcAlpha, kBlendFactor_One}, false, {}, true, false, kBlendFade_None, 7},
+    // Exclusion
+    {true,
+     {kBlendOp_Add, kBlendFactor_InvDestColor, kBlendFactor_InvSrcColor},
+     false,
+     {},
+     true,
+     false,
+     kBlendFade_ToBlack,
+     8},
+    // Dodge: a fake color dodge, half the strength of the real thing, so drawn twice
+    {true, {kBlendOp_Add, kBlendFactor_DestColor, kBlendFactor_One}, false, {}, true, true, kBlendFade_ToBlack, 9},
+    // The Copy modes: the render targets hold premultiplied alpha, so the color is copied as SrcAlpha, Zero;
+    // the alpha test is off, or a source of zero alpha would be skipped
+    // Copy
+    {true,
+     {kBlendOp_Add, kBlendFactor_SrcAlpha, kBlendFactor_Zero},
+     true,
+     {kBlendOp_Add, kBlendFactor_One, kBlendFactor_Zero},
+     false,
+     false,
+     kBlendFade_None,
+     0},
+    // CopyRGB
+    {true,
+     {kBlendOp_Add, kBlendFactor_DestAlpha, kBlendFactor_Zero},
+     true,
+     {kBlendOp_Add, kBlendFactor_Zero, kBlendFactor_One},
+     false,
+     false,
+     kBlendFade_None,
+     0},
+    // CopyAlpha: does not really work where the destination is not opaque, as its colors are premultiplied
+    {true,
+     {kBlendOp_Add, kBlendFactor_Zero, kBlendFactor_SrcAlpha},
+     true,
+     {kBlendOp_Add, kBlendFactor_One, kBlendFactor_Zero},
+     false,
+     false,
+     kBlendFade_None,
+     0},
+};
+
+// What a sprite is drawn with, the same for both hardware drivers: VideoMemoryDriverT::DescribeSprite fills it once
+// per sprite; each driver turns it into its shader, constants and blend state
+struct SpriteDraw
+{
+    int Alpha = 255;        // the batch's alpha times the sprite's, 0 to 255
+    int TintSat = 0;        // the tint's saturation, 0 to 255; 0 for no tint
+    float TintHSV[3] = {};  // the tint's hue (0 to 1), saturation and value, when TintSat > 0
+    float TintAmount = 0.f; // TintSat as 0 to 1
+    int LightLevel = 0;     // -255 to 255; 0 for none
+    const BlendModeDraw *Blend = nullptr;
+    bool Linear = false;              // smooth scaling of a resampled sprite: sampled linearly
+    float QuadX = 0.f, QuadY = 0.f;   // the whole sprite's quad, its left-top corner in batch coordinates
+    float RatioX = 1.f, RatioY = 1.f; // the quad's size per texture pixel
+};
+
+// One texture tile's quad, as glmex::transform2d takes it: its position from the middle of the render size (y up),
+// its size (negative where flipped), its rotation in radians and its pivot
+struct TileQuad
+{
+    float X, Y;
+    float Width, Height;
+    float Rotation;
+    float PivotX, PivotY;
+};
+
+
 // A bitmap of a hardware-accelerated driver: a texture of type TTexture (shared with the texture cache), and how to
 // draw it
 template <class TTexture>
@@ -144,6 +293,13 @@ protected:
     // Renders the sprite batches on the current backbuffer, and on the render targets of the batches that have one
     void RenderSpriteBatches();
     size_t RenderSpriteBatch(const TBatch &batch, size_t from, const Size &rend_sz);
+
+    // What a sprite is drawn with, from its bitmap and its batch's color transform; called per sprite and frame
+    static void DescribeSprite(const TBitmap &bitmap, int draw_x, int draw_y, const SpriteColorTransform &color,
+                               bool smooth_scaling, SpriteDraw &draw);
+    // The quad of one tile of the sprite's texture, centered on a render size of rend_sz
+    static TileQuad GetTileQuad(const TBitmap &bitmap, const TextureTile &tile, const SpriteDraw &draw,
+                                const Size &rend_sz);
 
     // Sprite batches (parent scene nodes)
     std::vector<TBatch> _spriteBatches;
@@ -284,6 +440,83 @@ size_t VideoMemoryDriverT<TDriver, TBitmap, TBatch>::RenderSpriteBatch(const TBa
         }
     }
     return from;
+}
+
+template <class TDriver, class TBitmap, class TBatch>
+inline void VideoMemoryDriverT<TDriver, TBitmap, TBatch>::DescribeSprite(const TBitmap &bitmap, int draw_x, int draw_y,
+                                                                         const SpriteColorTransform &color,
+                                                                         bool smooth_scaling, SpriteDraw &draw)
+{
+    draw.Alpha = (color.Alpha * bitmap.GetAlpha()) / 255;
+    int tint_r, tint_g, tint_b;
+    bitmap.GetTint(tint_r, tint_g, tint_b, draw.TintSat);
+    if (draw.TintSat > 0)
+    {
+        rgb_to_hsv(tint_r, tint_g, tint_b, &draw.TintHSV[0], &draw.TintHSV[1], &draw.TintHSV[2]);
+        draw.TintHSV[0] /= 360.0f; // In HSV, Hue is 0-360
+        draw.TintAmount = (float)draw.TintSat / 255.0f;
+    }
+    draw.LightLevel = bitmap.GetLightLevel();
+    const Common::BlendMode blend_mode = bitmap.GetBlendMode();
+    draw.Blend = &kBlendModeDraws[(blend_mode >= 0 && blend_mode < Common::kNumBlendModes) ? blend_mode : 0];
+    draw.Linear = smooth_scaling && bitmap.GetUseResampler() && (bitmap.GetSizeToRender() != bitmap.GetSize());
+
+    // The whole sprite's quad, placed by its origin
+    float width, height;
+    bitmap.GetQuad(draw_x, draw_y, draw.QuadX, draw.QuadY, width, height);
+    draw.RatioX = width / (float)bitmap.GetWidth();
+    draw.RatioY = height / (float)bitmap.GetHeight();
+}
+
+template <class TDriver, class TBitmap, class TBatch>
+inline TileQuad VideoMemoryDriverT<TDriver, TBitmap, TBatch>::GetTileQuad(const TBitmap &bitmap,
+                                                                          const TextureTile &tile,
+                                                                          const SpriteDraw &draw, const Size &rend_sz)
+{
+    const bool flip_x = (bitmap.GetFlip() & Common::kFlip_Horizontal) != 0;
+    const bool flip_y = (bitmap.GetFlip() & Common::kFlip_Vertical) != 0;
+    const float width = tile.width * draw.RatioX;
+    const float height = tile.height * draw.RatioY;
+    float x_offset, y_offset;
+    if (flip_x)
+        x_offset = (bitmap.GetWidth() - (tile.x + tile.width)) * draw.RatioX;
+    else
+        x_offset = tile.x * draw.RatioX;
+    if (flip_y)
+        y_offset = (bitmap.GetHeight() - (tile.y + tile.height)) * draw.RatioY;
+    else
+        y_offset = tile.y * draw.RatioY;
+
+    TileQuad quad;
+    quad.X = draw.QuadX + x_offset;
+    quad.Y = draw.QuadY + y_offset;
+    // Setup translation and scaling matrices
+    quad.Width = width;
+    quad.Height = height;
+    if (flip_x)
+    {
+        // The usual transform changes 0..1 into 0..width
+        // So first negate it (which changes 0..w into -w..0)
+        quad.Width = -quad.Width;
+        // and now shift it over to make it 0..w again
+        quad.X += width;
+    }
+    if (flip_y)
+    {
+        quad.Height = -quad.Height;
+        quad.Y += height;
+    }
+    // Center inside a rendering rect
+    // FIXME: this should be a part of a projection matrix, afaik
+    quad.X = (-(rend_sz.Width / 2.0f)) + quad.X;
+    quad.Y = (rend_sz.Height / 2.0f) - quad.Y; // inverse axis
+
+    // Setup rotation and pivot
+    quad.Rotation = bitmap.GetRotation();
+    const Pointf &pivot = bitmap.GetPivot();
+    quad.PivotX = -(quad.Width * pivot.X);
+    quad.PivotY = (quad.Height * pivot.Y);
+    return quad;
 }
 
 template <class TDriver, class TBitmap, class TBatch>

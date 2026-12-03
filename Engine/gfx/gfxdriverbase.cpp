@@ -13,6 +13,10 @@
 //=============================================================================
 #include "gfx/gfxdriverbase.h"
 
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
 #include "debug/out.h"
 #include "gfx/ali3dexception.h"
 #include "gfx/bitmap.h"
@@ -25,26 +29,6 @@ namespace AGS
 {
 namespace Engine
 {
-
-void BaseDDB::GetQuad(int x, int y, float &left, float &top, float &width, float &height) const
-{
-    const bool flip_x = (_flip & kFlip_Horizontal) != 0;
-    const bool flip_y = (_flip & kFlip_Vertical) != 0;
-    if (_scaleDen > 0)
-    {
-        width = static_cast<float>(_size.Width * _scaleNum) / static_cast<float>(_scaleDen);
-        height = static_cast<float>(_size.Height * _scaleNum) / static_cast<float>(_scaleDen);
-        left = GetSpriteQuadEdge(x, _size.Width, _scaleNum, _scaleDen, _origin.X, flip_x, _originRule);
-        top = GetSpriteQuadEdge(y, _size.Height, _scaleNum, _scaleDen, _origin.Y, flip_y, _originRule);
-    }
-    else
-    {
-        width = static_cast<float>(_scaledSize.Width);
-        height = static_cast<float>(_scaledSize.Height);
-        left = static_cast<float>(x - GetSpriteOriginTexel(_scaledSize.Width, _origin.X, flip_x, _originRule));
-        top = static_cast<float>(y - GetSpriteOriginTexel(_scaledSize.Height, _origin.Y, flip_y, _originRule));
-    }
-}
 
 GraphicsDriverBase::GraphicsDriverBase() : _spriteEvtCallback(nullptr), _initGfxCallback(nullptr)
 {
@@ -223,6 +207,40 @@ VideoMemoryGraphicsDriver::VideoMemoryGraphicsDriver() : _stageScreenDirty(false
 VideoMemoryGraphicsDriver::~VideoMemoryGraphicsDriver()
 {
     DestroyAllStageScreens();
+}
+
+Rect GetQuadArea(const glm::mat4 &wvp, const Rect &viewport, const Size &target_size)
+{
+    // Transform the quad's corners into the render target's pixel coordinates
+    static const glm::vec4 corners[4] = {
+        {0.f, 0.f, 0.f, 1.f}, {1.f, 0.f, 0.f, 1.f}, {0.f, -1.f, 0.f, 1.f}, {1.f, -1.f, 0.f, 1.f}};
+    float min_x = std::numeric_limits<float>::max(), min_y = min_x;
+    float max_x = -min_x, max_y = -min_x;
+    for (const auto &corner : corners)
+    {
+        const glm::vec4 p = wvp * corner;
+        const float inv_w = (p.w != 0.f) ? 1.f / p.w : 1.f;
+        const float px = viewport.Left + (p.x * inv_w * 0.5f + 0.5f) * viewport.GetWidth();
+        const float py = viewport.Top + (0.5f - p.y * inv_w * 0.5f) * viewport.GetHeight();
+        min_x = std::min(min_x, px);
+        max_x = std::max(max_x, px);
+        min_y = std::min(min_y, py);
+        max_y = std::max(max_y, py);
+    }
+
+    // Pad the area by a pixel to be safe from rounding; if the math went wrong
+    // somehow (non-finite values), fall back to the whole target.
+    int x1 = 0, y1 = 0, x2 = target_size.Width, y2 = target_size.Height;
+    if (std::isfinite(min_x) && std::isfinite(max_x) && std::isfinite(min_y) && std::isfinite(max_y))
+    {
+        x1 = std::max(x1, static_cast<int>(std::floor(min_x)) - 1);
+        y1 = std::max(y1, static_cast<int>(std::floor(min_y)) - 1);
+        x2 = std::min(x2, static_cast<int>(std::ceil(max_x)) + 1);
+        y2 = std::min(y2, static_cast<int>(std::ceil(max_y)) + 1);
+    }
+    if (x1 >= x2 || y1 >= y2)
+        return Rect();
+    return Rect(x1, y1, x2 - 1, y2 - 1);
 }
 
 int VideoMemoryGraphicsDriver::GetDisplayDepthForNativeDepth(int /*native_color_depth*/) const

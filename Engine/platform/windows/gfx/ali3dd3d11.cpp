@@ -17,8 +17,6 @@
 #define NOMINMAX
 #include <algorithm>
 #include <cassert>
-#include <cmath>
-#include <limits>
 
 #include <SDL.h>
 #include <glm/ext.hpp>
@@ -266,23 +264,17 @@ static bool DXGIFormatHasAlpha(DXGI_FORMAT format)
 // follows the slots reserved for the user shader's samplers.
 static const UINT BlendDestSlot = D3D11Shader::SamplersCap;
 
-// Returns the mode's id for the blend code in StandardPixelShaderSrc, or 0 if the
-// mode is not blended there (Normal and the Copy modes use the blend state alone).
-static int ShaderBlendModeID(int blend_mode)
+// Direct3D's terms of the blend functions of the shared blend table (kBlendModeDraws), by BlendOp and BlendFactor
+static const D3D11_BLEND_OP kD3D11BlendOps[kNumBlendOps] = {
+    D3D11_BLEND_OP_ADD, D3D11_BLEND_OP_SUBTRACT, D3D11_BLEND_OP_REV_SUBTRACT, D3D11_BLEND_OP_MIN, D3D11_BLEND_OP_MAX};
+static const D3D11_BLEND kD3D11BlendFactors[kNumBlendFactors] = {
+    D3D11_BLEND_ZERO,       D3D11_BLEND_ONE,           D3D11_BLEND_SRC_COLOR,  D3D11_BLEND_INV_SRC_COLOR,
+    D3D11_BLEND_SRC_ALPHA,  D3D11_BLEND_INV_SRC_ALPHA, D3D11_BLEND_DEST_COLOR, D3D11_BLEND_INV_DEST_COLOR,
+    D3D11_BLEND_DEST_ALPHA, D3D11_BLEND_INV_DEST_ALPHA};
+
+static D3D11BlendFunc ToD3D11BlendFunc(const BlendFunc &f)
 {
-    switch (blend_mode)
-    {
-    case kBlend_Add: return 1;
-    case kBlend_Darken: return 2;
-    case kBlend_Lighten: return 3;
-    case kBlend_Multiply: return 4;
-    case kBlend_Screen: return 5;
-    case kBlend_Burn: return 6;
-    case kBlend_Subtract: return 7;
-    case kBlend_Exclusion: return 8;
-    case kBlend_Dodge: return 9;
-    default: return 0;
-    }
+    return D3D11BlendFunc(kD3D11BlendOps[f.Op], kD3D11BlendFactors[f.Src], kD3D11BlendFactors[f.Dst]);
 }
 
 // D3D11 does not allow color blend factors in the alpha blend settings
@@ -1867,17 +1859,16 @@ void D3D11GraphicsDriver::RenderTexture(D3D11Bitmap *bitmap, int draw_x, int dra
                                         const SpriteColorTransform &color, const Size &rend_sz,
                                         const D3D11BlendDesc *blend_override)
 {
-    const int alpha = (color.Alpha * bitmap->GetAlpha()) / 255;
+    SpriteDraw draw;
+    DescribeSprite(*bitmap, draw_x, draw_y, color, _smoothScaling, draw);
+    const int alpha = draw.Alpha;
     const int inv_alpha = 255 - alpha;
-    int tint_r, tint_g, tint_b, tint_sat, light_lev;
-    bitmap->GetTint(tint_r, tint_g, tint_b, tint_sat);
-    light_lev = bitmap->GetLightLevel();
-    const bool do_tint = tint_sat > 0 && _tintShader && _tintShader->IsValid();
-    const auto blend_mode = bitmap->GetBlendMode();
+    const BlendModeDraw &mode = *draw.Blend;
+    const bool do_tint = draw.TintSat > 0 && _tintShader && _tintShader->IsValid();
     // Blend modes that have to read the destination are computed by the standard
     // pixel shader. Custom shaders and the tint shader cannot do this, so they keep
     // using the (approximate) fixed blend states below.
-    const int shader_blend_id = (!bitmap->GetShader() && !do_tint && _curRTV) ? ShaderBlendModeID(blend_mode) : 0;
+    const int shader_blend_id = (!bitmap->GetShader() && !do_tint && _curRTV) ? mode.ShaderFormula : 0;
     const bool shader_blend = shader_blend_id > 0;
 
     //-------------------------------------------------------------------------
@@ -1887,7 +1878,7 @@ void D3D11GraphicsDriver::RenderTexture(D3D11Bitmap *bitmap, int draw_x, int dra
     blend.RGB = D3D11BlendFunc(D3D11_BLEND_OP_ADD, D3D11_BLEND_SRC_ALPHA, D3D11_BLEND_INV_SRC_ALPHA);
     blend.Alpha = _rtBlendAlpha;
     float blend_factor[4] = {1.f, 1.f, 1.f, 1.f};
-    bool alpha_test = true;
+    const bool alpha_test = mode.AlphaTest;
 
     // Treat special render modes
     switch (bitmap->GetRenderHint())
@@ -1900,59 +1891,10 @@ void D3D11GraphicsDriver::RenderTexture(D3D11Bitmap *bitmap, int draw_x, int dra
     }
 
     // FIXME: user blend modes break the above special blend for RT textures
-    // Blend modes
-    switch (blend_mode)
-    {
-    case kBlend_Normal:
-        // default alpha blending, set above
-        break;
-    case kBlend_Add:
-        blend.RGB = D3D11BlendFunc(D3D11_BLEND_OP_ADD, D3D11_BLEND_SRC_ALPHA, D3D11_BLEND_ONE);
-        break; // transparency = strength
-    case kBlend_Darken: blend.RGB = D3D11BlendFunc(D3D11_BLEND_OP_MIN, D3D11_BLEND_ONE, D3D11_BLEND_ONE); break;
-    case kBlend_Lighten: blend.RGB = D3D11BlendFunc(D3D11_BLEND_OP_MAX, D3D11_BLEND_ONE, D3D11_BLEND_ONE); break;
-    case kBlend_Multiply:
-        blend.RGB = D3D11BlendFunc(D3D11_BLEND_OP_ADD, D3D11_BLEND_ZERO, D3D11_BLEND_SRC_COLOR);
-        break;
-    case kBlend_Screen:
-        blend.RGB = D3D11BlendFunc(D3D11_BLEND_OP_ADD, D3D11_BLEND_ONE, D3D11_BLEND_INV_SRC_COLOR);
-        break;
-    case kBlend_Subtract:
-        blend.RGB = D3D11BlendFunc(D3D11_BLEND_OP_REV_SUBTRACT, D3D11_BLEND_SRC_ALPHA, D3D11_BLEND_ONE);
-        break; // transparency = strength
-    case kBlend_Exclusion:
-        blend.RGB = D3D11BlendFunc(D3D11_BLEND_OP_ADD, D3D11_BLEND_INV_DEST_COLOR, D3D11_BLEND_INV_SRC_COLOR);
-        break;
-    // APPROXIMATIONS (need pixel shaders)
-    case kBlend_Burn:
-        blend.RGB = D3D11BlendFunc(D3D11_BLEND_OP_SUBTRACT, D3D11_BLEND_DEST_COLOR, D3D11_BLEND_INV_DEST_COLOR);
-        break; // approximation of linear burn
-    case kBlend_Dodge:
-        blend.RGB = D3D11BlendFunc(D3D11_BLEND_OP_ADD, D3D11_BLEND_DEST_COLOR, D3D11_BLEND_ONE);
-        break; // fake color dodge (half strength of the real thing)
-    // IMPORTANT: please note that we are rendering onto a surface that has a premultiplied alpha,
-    // that's why Copy blend modes are somewhat different from the math you'd normally expect;
-    // i.e. we do not use ONE, ZERO to copy RGB, but SRC_ALPHA, ZERO.
-    case kBlend_Copy:
-        blend.RGB = D3D11BlendFunc(D3D11_BLEND_OP_ADD, D3D11_BLEND_SRC_ALPHA, D3D11_BLEND_ZERO);
-        blend.Alpha = D3D11BlendFunc(D3D11_BLEND_OP_ADD, D3D11_BLEND_ONE, D3D11_BLEND_ZERO);
-        // Alpha test has to be off, or source zero alpha will be skipped completely
-        alpha_test = false;
-        break;
-    case kBlend_CopyRGB:
-        blend.RGB = D3D11BlendFunc(D3D11_BLEND_OP_ADD, D3D11_BLEND_DEST_ALPHA, D3D11_BLEND_ZERO);
-        blend.Alpha = D3D11BlendFunc(D3D11_BLEND_OP_ADD, D3D11_BLEND_ZERO, D3D11_BLEND_ONE);
-        alpha_test = false;
-        break;
-    case kBlend_CopyAlpha:
-        // FIXME: this does not really work whenever destination has non-opaque alpha,
-        // because destination surface colors are alpha-premultiplied!
-        blend.RGB = D3D11BlendFunc(D3D11_BLEND_OP_ADD, D3D11_BLEND_ZERO, D3D11_BLEND_SRC_ALPHA);
-        blend.Alpha = D3D11BlendFunc(D3D11_BLEND_OP_ADD, D3D11_BLEND_ONE, D3D11_BLEND_ZERO);
-        alpha_test = false;
-        break;
-    default: break;
-    }
+    if (mode.SetsRGB)
+        blend.RGB = ToD3D11BlendFunc(mode.RGB);
+    if (mode.SetsAlpha)
+        blend.Alpha = ToD3D11BlendFunc(mode.Alpha);
     if (shader_blend)
     {
         // The pixel shader outputs the final color and alpha, so just replace the target's
@@ -2000,11 +1942,12 @@ void D3D11GraphicsDriver::RenderTexture(D3D11Bitmap *bitmap, int draw_x, int dra
     }
     else if (do_tint)
     {
-        rgb_to_hsv(tint_r, tint_g, tint_b, &ps_consts[0], &ps_consts[1], &ps_consts[2]);
-        ps_consts[0] /= 360.0f; // In HSV, Hue is 0-360
-        ps_consts[3] = (float)tint_sat / 255.0f;
+        ps_consts[0] = draw.TintHSV[0];
+        ps_consts[1] = draw.TintHSV[1];
+        ps_consts[2] = draw.TintHSV[2];
+        ps_consts[3] = draw.TintAmount;
         ps_consts[4] = (float)alpha / 255.0f;
-        ps_consts[5] = (light_lev != 0) ? (float)light_lev / 255.0f : 1.0f;
+        ps_consts[5] = (draw.LightLevel != 0) ? (float)draw.LightLevel / 255.0f : 1.0f;
         ps_consts[6] = alpha_test ? 1.f : 0.f;
 
         const D3D11Shader::ProgramData *program = &_tintShader->GetData();
@@ -2014,6 +1957,7 @@ void D3D11GraphicsDriver::RenderTexture(D3D11Bitmap *bitmap, int draw_x, int dra
     {
         // Alpha transparency OR light effect: emulates fixed function texture stages
         ps = _psStandard.get();
+        const int light_lev = draw.LightLevel;
         float factor_r = 255.f, factor_g = 255.f, factor_b = 255.f;
         float color_op = 0.f; // modulate
 
@@ -2048,30 +1992,20 @@ void D3D11GraphicsDriver::RenderTexture(D3D11Bitmap *bitmap, int draw_x, int dra
         }
         else
         {
-            // BLENDMODES WORKAROUNDS - BEGIN (blend states can only approximate these)
-            // allow transparency with blending modes
-            // darken/lighten the base sprite so a higher transparency value makes it transparent
-            switch (blend_mode)
+            // BLENDMODES WORKAROUNDS (blend states can only approximate these): a higher transparency
+            // fades the sprite toward the color that its blend leaves the destination unchanged with
+            switch (mode.Fade)
             {
-            case kBlend_Darken:
-            case kBlend_Multiply:
-            case kBlend_Burn:
-                // fade to white
-                // FIXME burn is imperfect due to blend mode, darker than normal even when transparent
+            case kBlendFade_ToWhite:
                 color_op = 2.f; // add smooth
                 ps_consts[0] = ps_consts[1] = ps_consts[2] = ps_consts[3] = inv_alpha / 255.f;
                 break;
-            case kBlend_Lighten:
-            case kBlend_Screen:
-            case kBlend_Exclusion:
-            case kBlend_Dodge:
-                // fade to black
+            case kBlendFade_ToBlack:
                 color_op = 0.f; // modulate
                 ps_consts[0] = ps_consts[1] = ps_consts[2] = ps_consts[3] = alpha / 255.f;
                 break;
             default: break;
             }
-            // BLENDMODES WORKAROUNDS - END
         }
 
         ps_consts[4] = color_op;
@@ -2090,76 +2024,27 @@ void D3D11GraphicsDriver::RenderTexture(D3D11Bitmap *bitmap, int draw_x, int dra
     //-------------------------------------------------------------------------
     // Sampler
     //-------------------------------------------------------------------------
-    const bool use_linear =
-        (_smoothScaling) && bitmap->GetUseResampler() && bitmap->GetSizeToRender() != bitmap->GetSize();
     ID3D11SamplerState *sampler =
-        (use_linear || _currentBackbuffer->LinearFilter) ? _samplerLinear.get() : _samplerPoint.get();
+        (draw.Linear || _currentBackbuffer->LinearFilter) ? _samplerLinear.get() : _samplerPoint.get();
     _context->PSSetSamplers(0, 1, &sampler);
 
     //-------------------------------------------------------------------------
     // Geometry: draw each texture tile as a quad
     //-------------------------------------------------------------------------
-    const auto *txdata = bitmap->GetTexture();
-
-    // The whole sprite's quad, placed by its origin
-    float quad_x, quad_y, width, height;
-    bitmap->GetQuad(draw_x, draw_y, quad_x, quad_y, width, height);
-    float x_ratio = width / (float)bitmap->GetWidth();
-    float y_ratio = height / (float)bitmap->GetHeight();
-
-    for (size_t ti = 0; ti < txdata->_tiles.size(); ++ti)
+    for (const auto &tile : bitmap->GetTexture()->_tiles)
     {
-        width = txdata->_tiles[ti].width * x_ratio;
-        height = txdata->_tiles[ti].height * y_ratio;
-        float x_offset, y_offset;
-        if ((bitmap->GetFlip() & kFlip_Horizontal) != 0)
-            x_offset = (bitmap->GetWidth() - (txdata->_tiles[ti].x + txdata->_tiles[ti].width)) * x_ratio;
-        else
-            x_offset = txdata->_tiles[ti].x * x_ratio;
-        if ((bitmap->GetFlip() & kFlip_Vertical) != 0)
-            y_offset = (bitmap->GetHeight() - (txdata->_tiles[ti].y + txdata->_tiles[ti].height)) * y_ratio;
-        else
-            y_offset = txdata->_tiles[ti].y * y_ratio;
-        float this_x = quad_x + x_offset;
-        float this_y = quad_y + y_offset;
-
-        //Setup translation and scaling matrices
-        float scale_width = width;
-        float scale_height = height;
-        if ((bitmap->GetFlip() & kFlip_Horizontal) != 0)
-        {
-            // The usual transform changes 0..1 into 0..width
-            // So first negate it (which changes 0..w into -w..0)
-            scale_width = -scale_width;
-            // and now shift it over to make it 0..w again
-            this_x += width;
-        }
-        if ((bitmap->GetFlip() & kFlip_Vertical) != 0)
-        {
-            scale_height = -scale_height;
-            this_y += height;
-        }
-        // Center inside a rendering rect
-        // FIXME: this should be a part of a projection matrix, afaik
-        this_x = (-(rend_sz.Width / 2.0f)) + this_x;
-        this_y = (rend_sz.Height / 2.0f) - this_y; // inverse axis
-
-        // Setup rotation and pivot
-        float rotation = bitmap->GetRotation();
-        const Pointf &pivot = bitmap->GetPivot();
-        float pivot_x = -(scale_width * pivot.X), pivot_y = (scale_height * pivot.Y);
-
+        const TileQuad quad = GetTileQuad(*bitmap, tile, draw, rend_sz);
         // Self sprite transform (first scale, then rotate and then translate, reversed);
         // NOTE: no half-pixel offset here, unlike in Direct3D 9
         glm::mat4 transform =
-            glmex::make_transform2d(this_x, this_y, scale_width, scale_height, rotation, pivot_x, pivot_y);
+            glmex::make_transform2d(quad.X, quad.Y, quad.Width, quad.Height, quad.Rotation, quad.PivotX, quad.PivotY);
         // Global batch transform
         transform = batch_matrix * transform;
 
         const glm::mat4 wvp = _curProjection * transform;
         if (!UploadVSConstants(wvp))
             return; // the device was removed: the frame is not shown
-        ID3D11ShaderResourceView *srv = txdata->_tiles[ti].srv.get();
+        ID3D11ShaderResourceView *srv = tile.srv.get();
         _context->PSSetShaderResources(0, 1, &srv);
 
         if (shader_blend)
@@ -2172,35 +2057,14 @@ void D3D11GraphicsDriver::RenderTexture(D3D11Bitmap *bitmap, int draw_x, int dra
         }
 
         // workaround: extra render pass for the blend modes that cannot be achieved with one
-        if (blend_mode == kBlend_Dodge && !shader_blend)
-        {
-            // since the dodge is only half strength we can get a closer approx by drawing it twice
+        if (mode.Twice && !shader_blend)
             _context->Draw(4, 0);
-        }
         _context->Draw(4, 0);
     }
 }
 
 ID3D11ShaderResourceView *D3D11GraphicsDriver::CopyBlendDestination(const glm::mat4 &wvp)
 {
-    // Find the part of the render target covered by the quad, by transforming
-    // the quad's corners into the render target's pixel coordinates.
-    static const glm::vec4 corners[4] = {
-        {0.f, 0.f, 0.f, 1.f}, {1.f, 0.f, 0.f, 1.f}, {0.f, -1.f, 0.f, 1.f}, {1.f, -1.f, 0.f, 1.f}};
-    float min_x = std::numeric_limits<float>::max(), min_y = min_x;
-    float max_x = -min_x, max_y = -min_x;
-    for (const auto &corner : corners)
-    {
-        const glm::vec4 p = wvp * corner;
-        const float inv_w = (p.w != 0.f) ? 1.f / p.w : 1.f;
-        const float px = _curViewport.Left + (p.x * inv_w * 0.5f + 0.5f) * _curViewport.GetWidth();
-        const float py = _curViewport.Top + (0.5f - p.y * inv_w * 0.5f) * _curViewport.GetHeight();
-        min_x = std::min(min_x, px);
-        max_x = std::max(max_x, px);
-        min_y = std::min(min_y, py);
-        max_y = std::max(max_y, py);
-    }
-
     ComPtr<ID3D11Resource> res;
     ComPtr<ID3D11Texture2D> rt;
     _curRTV->GetResource(res.Acquire());
@@ -2209,18 +2073,11 @@ ID3D11ShaderResourceView *D3D11GraphicsDriver::CopyBlendDestination(const glm::m
     D3D11_TEXTURE2D_DESC rt_desc = {};
     rt->GetDesc(&rt_desc);
 
-    // Pad the area by a pixel to be safe from rounding; if the math went wrong
-    // somehow (non-finite values), fall back to copying the whole target.
-    int x1 = 0, y1 = 0, x2 = static_cast<int>(rt_desc.Width), y2 = static_cast<int>(rt_desc.Height);
-    if (std::isfinite(min_x) && std::isfinite(max_x) && std::isfinite(min_y) && std::isfinite(max_y))
-    {
-        x1 = std::max(x1, static_cast<int>(std::floor(min_x)) - 1);
-        y1 = std::max(y1, static_cast<int>(std::floor(min_y)) - 1);
-        x2 = std::min(x2, static_cast<int>(std::ceil(max_x)) + 1);
-        y2 = std::min(y2, static_cast<int>(std::ceil(max_y)) + 1);
-    }
-    if (x1 >= x2 || y1 >= y2)
+    // The part of the render target covered by the quad
+    const Rect area = GetQuadArea(wvp, _curViewport, Size(rt_desc.Width, rt_desc.Height));
+    if (area.IsEmpty())
         return nullptr;
+    const int x1 = area.Left, y1 = area.Top, x2 = area.Right + 1, y2 = area.Bottom + 1;
 
     // The scratch texture keeps the target's coordinates, so the shader can read it
     // using the same pixel position; it must match the target's format for copying.
