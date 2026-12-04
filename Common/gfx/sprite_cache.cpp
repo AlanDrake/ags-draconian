@@ -219,8 +219,18 @@ std::unique_ptr<Bitmap> SpriteCache::RemoveSprite(sprkey_t index)
     assert(index >= 0); // out of positive range indexes are valid to fail
     if (index < 0 || (size_t)index >= _spriteData.size())
         return nullptr;
-    std::unique_ptr<Bitmap> image =
-        _spriteData[index].IsExternal() ? _dynamic->Remove(index) : ResourceCache::Remove(index);
+    std::unique_ptr<Bitmap> image;
+    if (_spriteData[index].IsExternal())
+    {
+        image = _dynamic->Remove(index);
+    }
+    else
+    {
+        // an asset that is not in memory is loaded first: the caller takes the image, which the slot loses
+        if (_spriteData[index].IsAssetSprite() && !_spriteData[index].IsError() && !ResourceCache::Exists(index))
+            LoadSprite(index);
+        image = ResourceCache::Remove(index);
+    }
     InitNullSprite(index);
     if (_topmostSprite == index)
         _topmostSprite = TraceTopmostSpriteBack(index);

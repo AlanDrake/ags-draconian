@@ -183,7 +183,8 @@ public:
     // TODO: consider redesigning this function later; maybe there should be
     // separate sprite loader and sprite cache classes; also maybe use shared_ptrs?
     std::unique_ptr<Bitmap> LoadSpriteNoCache(sprkey_t index);
-    // Unregisters sprite from the bank and returns the bitmap
+    // Unregisters sprite from the bank and returns the bitmap; an asset not in memory is loaded for it. The slot's
+    // info is cleared: a caller that keeps the flags reads them first
     std::unique_ptr<Bitmap> RemoveSprite(sprkey_t index);
     // Deletes particular sprite, marks slot as unused
     void DeleteSprite(sprkey_t index);

@@ -229,8 +229,10 @@ void change_sprite_number(int oldNumber, int newNumber) {
   if (!spriteset.DoesSpriteExist(oldNumber))
     return;
 
+  // the flags first: RemoveSprite clears the slot's info
+  const int flags = thisgame.SpriteInfos[oldNumber].Flags;
   std::unique_ptr<AGSBitmap> bitmap(spriteset.RemoveSprite(oldNumber));
-  spriteset.SetSprite(newNumber, std::move(bitmap), thisgame.SpriteInfos[oldNumber].Flags);
+  spriteset.SetSprite(newNumber, std::move(bitmap), flags);
   spritesModified = true;
 }
 
@@ -243,13 +245,15 @@ void change_sprite_numbers(const std::vector<int> &oldNumbers, const std::vector
     std::vector<int> saved_flags;
     for (size_t i = 0; i < total; ++i)
     {
-        saved_sprites.push_back(spriteset.RemoveSprite(oldNumbers[i]));
+        // the flags first: RemoveSprite clears the slot's info
         saved_flags.push_back(thisgame.SpriteInfos[oldNumbers[i]].Flags);
+        saved_sprites.push_back(spriteset.RemoveSprite(oldNumbers[i]));
     }
     for (size_t i = 0; i < total; ++i)
     {
         spriteset.SetSprite(newNumbers[i], std::move(saved_sprites[i]), saved_flags[i]);
     }
+    spritesModified = true;
 }
 
 int crop_sprite_edges(const std::vector<int> &sprites, bool symmetric, Rect *crop_rect) {

@@ -263,7 +263,10 @@ namespace AGS.Editor
             // but tag it as BITMAPINFOHEADER instead, because not every software understands
             // BITMAPV2INFOHEADER. BITFIELDS compression type actually instructs to use
             // same header extension as BITMAPV2INFOHEADER, so their sizes match.
-            int realhdrSize = withAlpha ? BITMAPV3INFOHEADER_SIZE : BITMAPV2INFOHEADER_SIZE;
+            // An indexed image has no BITFIELDS: its header is a plain BITMAPINFOHEADER, followed by the palette
+            int realhdrSize = compression != COMPRESSION_BITFIELDS ? BITMAPINFOHEADER_SIZE :
+                withAlpha ? BITMAPV3INFOHEADER_SIZE : BITMAPV2INFOHEADER_SIZE;
+            int paletteSize = colorsCount * 4;
             int reportHdrSize = withAlpha ? BITMAPV3INFOHEADER_SIZE : BITMAPINFOHEADER_SIZE;
             // Classic stride: fit within blocks of 4 bytes.
             int bitCount = Image.GetPixelFormatSize(sourceData.PixelFormat);
@@ -282,7 +285,7 @@ namespace AGS.Editor
             if (useImage != image)
                 useImage.Dispose();
 
-            byte[] dibBuffer = new byte[realhdrSize + dibDataSize];
+            byte[] dibBuffer = new byte[realhdrSize + paletteSize + dibDataSize];
             using (MemoryStream ms = new MemoryStream(dibBuffer))
             using (BinaryWriter writer = new BinaryWriter(ms))
             {

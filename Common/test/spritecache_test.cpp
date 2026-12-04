@@ -446,6 +446,34 @@ TEST(SpriteCache, AttachingTheSetAgainFollowsItsContents)
     EXPECT_EQ(2, sc.GetTopmostSprite());
 }
 
+// RemoveSprite gives the image of a sprite file's sprite that is not in memory: the Editor renumbers a sprite by
+// taking its image out of one slot and setting it in another, and lost an asset the cache had not loaded (or had
+// let go of) to a placeholder
+TEST(SpriteCache, RemoveSpriteLoadsAnAssetNotInMemory)
+{
+    std::vector<uint8_t> storage = MakeSpriteFile();
+    std::vector<SpriteInfo> infos;
+    DynamicSpriteSet set;
+    SpriteCache sc;
+    sc.SwitchGameSprites(&infos, &set);
+    HError err = sc.InitFile(std::make_unique<Stream>(std::make_unique<VectorStream>(storage)), nullptr);
+    ASSERT_TRUE(err);
+    ASSERT_TRUE(sc.IsAssetUnloaded(2));
+
+    std::unique_ptr<Bitmap> removed = sc.RemoveSprite(2);
+    ASSERT_NE(nullptr, removed.get());
+    EXPECT_EQ(2, removed->GetWidth());
+    EXPECT_FALSE(sc.DoesSpriteExist(2));
+
+    // to another slot and back, as two renumberings do
+    ASSERT_TRUE(sc.SetSprite(5, std::move(removed)));
+    removed = sc.RemoveSprite(5);
+    ASSERT_NE(nullptr, removed.get());
+    ASSERT_TRUE(sc.SetSprite(2, std::move(removed)));
+    EXPECT_EQ(2, sc[2]->GetWidth());
+    EXPECT_FALSE(sc.DoesSpriteExist(5));
+}
+
 // The cache writes the sprite file's sprites' infos into the table attached when it opens the file: another game's
 // table attached later gets them from the table attached until then
 TEST(SpriteCache, SwitchGameSpritesCarriesTheAssetInfos)
