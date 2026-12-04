@@ -171,6 +171,42 @@ TEST(AGFReader, GUIsAreInIDOrder)
     EXPECT_STREQ("gSecond", game.GUI[1].ScriptName.GetCStr());
 }
 
+TEST(AGFReader, ScriptHeaderDeclaresNamedSprites)
+{
+    // F.6: a sprite with a script name is a macro of its slot; the others are not declared
+    const char *path = "agfreader_test_sprite_names.agf";
+    {
+        std::ofstream f(path);
+        f << "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+             "<AGSEditorDocument "
+          << VersionAttribute(AGF::LATEST_XML_VERSION)
+          << "><Game><Settings /><Sprites><SpriteFolder Name=\"Main\"><SubFolders>"
+             "<SpriteFolder Name=\"Backgrounds\"><SubFolders /><Sprites>"
+             "<Sprite Slot=\"83\" Width=\"8\" Height=\"8\" ColorDepth=\"32\"><ScriptName>GFX_OPTIONS_BG</ScriptName>"
+             "</Sprite></Sprites></SpriteFolder></SubFolders><Sprites>"
+             "<Sprite Slot=\"1\" Width=\"8\" Height=\"8\" ColorDepth=\"32\" />"
+             "<Sprite Slot=\"5\" Width=\"8\" Height=\"8\" ColorDepth=\"32\"><ScriptName>gfx_icon</ScriptName></Sprite>"
+             "</Sprites></SpriteFolder></Sprites></Game></AGSEditorDocument>\n";
+    }
+    AGF::AGFReader reader;
+    ASSERT_TRUE(reader.Open(path));
+    DataUtil::GameRef game;
+    AGF::ReadGameRef(game, reader);
+    reader.Close();
+    std::remove(path);
+
+    ASSERT_EQ(2u, game.NamedSprites.size());
+    EXPECT_EQ(5, game.NamedSprites[0].ID);
+    EXPECT_EQ(83, game.NamedSprites[1].ID);
+
+    // after the views; a name edited by hand in lower case is declared in upper case, as the editor stores it
+    const std::string header = DataUtil::MakeGameAutoScriptHeader(game).GetCStr();
+    const std::string sprites = "#define GFX_ICON 5\n#define GFX_OPTIONS_BG 83\n";
+    ASSERT_GE(header.size(), sprites.size());
+    EXPECT_EQ(sprites, header.substr(header.size() - sprites.size())) << header;
+    EXPECT_EQ(std::string::npos, header.find(" 1\n")) << header;
+}
+
 TEST(AGFReader, EntityScriptNames)
 {
     // These entities are saved with a <ScriptName> element since the AGS 4 project format;
@@ -1761,6 +1797,7 @@ TEST_F(AGFReaderBlocks, Sprites)
             <SubFolders />
             <Sprites>
               <Sprite Slot="7" Width="320" Height="200" ColorDepth="24" AlphaChannel="False">
+                <ScriptName>GFX_TOWN</ScriptName>
                 <Source>
                   <FileName>Sprites/Backgrounds/town.png</FileName>
                   <OffsetX>0</OffsetX>
@@ -1822,6 +1859,7 @@ TEST_F(AGFReaderBlocks, Sprites)
     EXPECT_EQ(200, town->Height);
     EXPECT_EQ(24, town->ColorDepth);
     EXPECT_FALSE(town->AlphaChannel);
+    EXPECT_STREQ("GFX_TOWN", town->ScriptName.GetCStr());
     EXPECT_STREQ("Sprites/Backgrounds/town.png", town->SourceFile.GetCStr());
     EXPECT_EQ(DataUtil::kSpriteImport_LeaveAsIs, town->TransparentColor);
 
@@ -1843,6 +1881,8 @@ TEST_F(AGFReaderBlocks, Sprites)
 
     // A sprite without a source has the defaults
     EXPECT_STREQ("", bare->SourceFile.GetCStr());
+    EXPECT_STREQ("", bare->ScriptName.GetCStr());
+    EXPECT_STREQ("", hero->ScriptName.GetCStr());
     EXPECT_EQ(DataUtil::kSpriteImport_LeaveAsIs, bare->TransparentColor);
 }
 
@@ -2354,4 +2394,11 @@ TEST(AGFReaderSample, ReadsWhatTheSampleHolds)
     EXPECT_EQ(256u, game.Palette.size());
     EXPECT_EQ(2u, game.Views.size());
     EXPECT_FALSE(game.Settings.GameName.IsEmpty());
+
+    // the one sprite with a script name (F.6)
+    DataUtil::GameRef ref;
+    AGF::ReadGameRef(ref, reader);
+    ASSERT_EQ(1u, ref.NamedSprites.size());
+    EXPECT_EQ(1, ref.NamedSprites[0].ID);
+    EXPECT_STREQ("SPR_CIRCLE", ref.NamedSprites[0].ScriptName.GetCStr());
 }

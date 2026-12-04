@@ -1863,6 +1863,7 @@ static HError ReadSpriteSource(const tinyxml2::XMLElement *elem, DataUtil::Sprit
 
 // The sprite's slot, size and so on are attributes; the import settings are in its Source element
 static const XmlField<DataUtil::SpriteData> kSpriteFields[] = {
+    {"ScriptName", Read<&DataUtil::SpriteData::ScriptName>}, // the fork's, written only when set
     {"Source", ReadSpriteSource},
 };
 
@@ -2187,6 +2188,22 @@ void ReadGameRef(DataUtil::GameRef &game, AGFReader &reader)
         for (const auto &view : views)
             if (view.ID > 0)
                 game.Views[view.ID - 1] = view;
+    }
+
+    // Only the sprites with a script name: most have none
+    {
+        std::vector<DataUtil::SpriteData> sprites;
+        GetAllSprites(sprites, root);
+        for (const auto &sprite : sprites)
+        {
+            if (sprite.ScriptName.IsEmpty())
+                continue;
+            DataUtil::EntityRef ref;
+            ref.ID = sprite.Slot;
+            ref.ScriptName = sprite.ScriptName;
+            game.NamedSprites.push_back(ref);
+        }
+        SortByID(game.NamedSprites);
     }
 }
 

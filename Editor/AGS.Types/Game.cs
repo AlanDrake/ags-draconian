@@ -996,6 +996,11 @@ namespace AGS.Types
                 return true;
             }
 
+            if (IsNameUsedBySprite(tryName, this.RootSpriteFolder, ignoreObject))
+            {
+                return true;
+            }
+
             if ((_globalVariables[tryName] != null) &&
                 (_globalVariables[tryName] != ignoreObject))
             {
@@ -1039,6 +1044,28 @@ namespace AGS.Types
             foreach (ViewFolder subFolder in folderToCheck.SubFolders)
             {
                 if (IsNameUsedByView(name, subFolder, ignoreObject))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // A sprite's name is stored in upper case, as it is declared
+        private static bool IsNameUsedBySprite(string name, ISpriteFolder folderToCheck, object ignoreObject)
+        {
+            foreach (Sprite sprite in folderToCheck.Sprites)
+            {
+                if ((sprite.ScriptName == name) && (sprite != ignoreObject))
+                {
+                    return true;
+                }
+            }
+
+            foreach (ISpriteFolder subFolder in folderToCheck.SubFolders)
+            {
+                if (IsNameUsedBySprite(name, subFolder, ignoreObject))
                 {
                     return true;
                 }

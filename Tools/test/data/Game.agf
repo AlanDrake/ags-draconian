@@ -1191,6 +1191,7 @@
             <SubFolders />
             <Sprites>
               <Sprite Slot="1" Width="32" Height="16" ColorDepth="32" AlphaChannel="False">
+                <ScriptName>SPR_CIRCLE</ScriptName>
                 <Source>
                   <FileName>Sprites/DrawingSurfaceTests/circle.png</FileName>
                   <OffsetX>0</OffsetX>

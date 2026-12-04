@@ -937,6 +937,8 @@ namespace AGS.Editor
 
             AppendViewsToHeader(sb, game.RootViewFolder);
 
+            AppendSpritesToHeader(sb, game.RootSpriteFolder);
+
             if (currentRoom != null)
             {
                 AppendRoomContentsToHeader(sb, currentRoom);
@@ -1068,6 +1070,23 @@ namespace AGS.Editor
             foreach (ViewFolder subFolder in viewFolder.SubFolders)
             {
                 AppendViewsToHeader(sb, subFolder);
+            }
+        }
+
+        // Only the sprites with a script name, which is stored in upper case
+        private void AppendSpritesToHeader(StringBuilder sb, ISpriteFolder spriteFolder)
+        {
+            foreach (Sprite sprite in spriteFolder.Sprites)
+            {
+                if (sprite.ScriptName.Length > 0)
+                {
+                    sb.AppendLine("#define " + sprite.ScriptName + " " + sprite.Number);
+                }
+            }
+
+            foreach (ISpriteFolder subFolder in spriteFolder.SubFolders)
+            {
+                AppendSpritesToHeader(sb, subFolder);
             }
         }
 

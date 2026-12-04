@@ -58,7 +58,7 @@ namespace AGS.Types
                 { "Script", () => new Script("script.asc", "", false) },
                 { "ScriptAndHeader", () => new ScriptAndHeader(new Script("script.ash", "", true), new Script("script.asc", "", false)) },
                 { "Settings", () => new Settings() },
-                { "Sprite", () => new Sprite(1, 16, 16) },
+                { "Sprite", () => new Sprite(1, 16, 16) { ScriptName = "SPR_ONE" } }, // ScriptName is written only when set
                 { "TextParserWord", () => new TextParserWord() },
                 { "TextWindowGUI", () => new TextWindowGUI() },
                 { "Translation", () => new Translation("Name", "Base") },

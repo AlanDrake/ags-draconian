@@ -273,5 +273,61 @@ namespace AGS.Types
             Assert.That(doc.SelectSingleNode("/Sprite/Source/RemapToRoomPalette").InnerText, Is.EqualTo(_sprite.RemapToRoomPalette.ToString()));
             Assert.That(doc.SelectSingleNode("/Sprite/Source/ImportMethod").InnerText, Is.EqualTo(_sprite.TransparentColor.ToString()));
         }
+
+        [Test]
+        public void ScriptNameIsEmptyByDefault()
+        {
+            Assert.That(_sprite.ScriptName, Is.Empty);
+        }
+
+        [TestCase("GFX_BG", "GFX_BG")]
+        [TestCase("gfx_bg", "GFX_BG")]
+        [TestCase("Spr2", "SPR2")]
+        [TestCase("", "")]
+        public void ScriptNameIsStoredInUpperCase(string name, string expected)
+        {
+            _sprite.ScriptName = name;
+            Assert.That(_sprite.ScriptName, Is.EqualTo(expected));
+        }
+
+        [TestCase("2GFX")]
+        [TestCase("GFX BG")]
+        [TestCase("GFX-BG")]
+        public void ScriptNameThatIsNoIdentifierIsRefused(string name)
+        {
+            _sprite.ScriptName = "GFX_OLD";
+            Assert.Throws<InvalidDataException>(() => _sprite.ScriptName = name);
+            Assert.That(_sprite.ScriptName, Is.EqualTo("GFX_OLD"));
+        }
+
+        [Test]
+        public void ScriptNameIsWrittenBeforeTheSourceAndReadBack()
+        {
+            _sprite.ScriptName = "GFX_BG";
+            XmlDocument doc = _sprite.ToXmlDocument();
+
+            XmlNode name = doc.SelectSingleNode("/Sprite/ScriptName");
+            Assert.That(name, Is.Not.Null);
+            Assert.That(name.InnerText, Is.EqualTo("GFX_BG"));
+            Assert.That(name.NextSibling.Name, Is.EqualTo("Source"));
+            Assert.That(new Sprite(doc.SelectSingleNode("Sprite")).ScriptName, Is.EqualTo("GFX_BG"));
+        }
+
+        [Test]
+        public void EmptyScriptNameIsNotWritten()
+        {
+            XmlDocument doc = _sprite.ToXmlDocument();
+
+            Assert.That(doc.SelectSingleNode("/Sprite/ScriptName"), Is.Null);
+            Assert.That(new Sprite(doc.SelectSingleNode("Sprite")).ScriptName, Is.Empty);
+        }
+
+        [Test]
+        public void ScriptNameReadFromXmlIsMadeUpperCase()
+        {
+            XmlDocument doc = new XmlDocument();
+            doc.LoadXml(@"<Sprite Slot=""3"" Width=""8"" Height=""8"" ColorDepth=""32""><ScriptName>gfx_bg</ScriptName></Sprite>");
+            Assert.That(new Sprite(doc.SelectSingleNode("Sprite")).ScriptName, Is.EqualTo("GFX_BG"));
+        }
     }
 }

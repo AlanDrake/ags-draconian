@@ -16,8 +16,8 @@ namespace AGS.Editor.Build
     /// (Tasks.MakeGlobalVariablesHeader). agsbuild compiles the scripts with the ones that agfexport
     /// makes. These tests compare the two, line by line, so that they cannot drift apart.
     ///
-    /// agfexport is taken from the build tree next to the tests' (Solutions/.build/x86/Release for
-    /// Solutions/.test/x86/Release), or from the folder in AGS_TOOLS_DIR. The project is the folder
+    /// agfexport is taken from the folder in AGS_TOOLS_DIR, or from the build tree next to the tests'
+    /// (Solutions/.build/x86/Release for Solutions/.test/x86/Release). The project is the folder
     /// (or Game.agf) in AGS_TEST_PROJECT, such as the auto-test game of the test games repository.
     /// Without either, the tests are ignored. The project is only read.
     /// </summary>
@@ -187,7 +187,8 @@ namespace AGS.Editor.Build
 
         private static string FindTool()
         {
-            foreach (string dir in new[] { DefaultToolsDir(), Environment.GetEnvironmentVariable(ToolsVariable) })
+            // the variable first: the default directory may hold a tool of an older build
+            foreach (string dir in new[] { Environment.GetEnvironmentVariable(ToolsVariable), DefaultToolsDir() })
             {
                 if (!string.IsNullOrEmpty(dir) && File.Exists(Path.Combine(dir, ToolFileName)))
                 {

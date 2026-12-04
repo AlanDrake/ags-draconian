@@ -150,8 +150,8 @@ String MakeGameAutoScriptHeader(const GameRef &game)
     DeclareObjects(header, game.Inventory, "InventoryItem", "inventory", 1);
     DeclareObjects(header, game.Dialogs, "Dialog", "dialog");
     DeclareGUIs(header, game.GUI);
-    // NOTE: the editor lists a folder's views before its subfolders; the order of macros
-    // doesn't matter to the compiled scripts
+    // NOTE: the editor lists a folder's views (and sprites) before its subfolders; the order of
+    // macros doesn't matter to the compiled scripts
     for (const auto &view : game.Views)
     {
         if (view.ScriptName.IsEmpty())
@@ -159,6 +159,13 @@ String MakeGameAutoScriptHeader(const GameRef &game)
         String macro = view.ScriptName;
         macro.MakeUpper();
         header.AppendFmt("#define %s %d\n", macro.GetCStr(), view.ID);
+    }
+    // the editor stores a sprite's name in upper case; a name edited by hand is made so here
+    for (const auto &sprite : game.NamedSprites)
+    {
+        String macro = sprite.ScriptName;
+        macro.MakeUpper();
+        header.AppendFmt("#define %s %d\n", macro.GetCStr(), sprite.ID);
     }
     return header;
 }

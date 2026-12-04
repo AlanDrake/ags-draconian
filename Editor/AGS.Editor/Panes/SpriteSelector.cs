@@ -84,8 +84,6 @@ namespace AGS.Editor
         // Which information to display under sprites
         // TODO: extract into flags?
         private bool _showSpriteFilenames = false;
-        // A formatting string used to make sprite item's text
-        private string _itemTextFormat = "{0}";
 
         public SpriteSelector()
         {
@@ -133,11 +131,7 @@ namespace AGS.Editor
         public bool ShowSpriteFilenames
         {
             get { return _showSpriteFilenames; }
-            set
-            {
-                _showSpriteFilenames = value;
-                _itemTextFormat = _showSpriteFilenames ? "{0}\n{1}" : "{0}";
-            }
+            set { _showSpriteFilenames = value; }
         }
 
         public Sprite SelectedSprite
@@ -233,9 +227,19 @@ namespace AGS.Editor
             return addedNode;
         }
 
+        // The number, the script name if there is one, and the file name if they are shown
         private string GetTextForItem(Sprite sprite)
         {
-            return string.Format(_itemTextFormat, sprite.Number, Utilities.SafeGetFileName(sprite.SourceFile));
+            string text = sprite.Number.ToString();
+            if (sprite.ScriptName.Length > 0)
+            {
+                text += "\n" + sprite.ScriptName;
+            }
+            if (_showSpriteFilenames)
+            {
+                text += "\n" + Utilities.SafeGetFileName(sprite.SourceFile);
+            }
+            return text;
         }
 
         private void DisplaySpritesForFolder(SpriteFolder folder)
@@ -302,9 +306,9 @@ namespace AGS.Editor
         }
 
         /// <summary>
-        /// Updates the listview item texts according to the current settings.
+        /// Updates the listview item texts according to the current settings and the sprites' names.
         /// </summary>
-        private void RefreshSpriteTexts()
+        public void RefreshSpriteTexts()
         {
             spriteList.BeginUpdate();
             foreach (ListViewItem item in spriteList.Items)
