@@ -214,9 +214,19 @@ void UpdateCharacterMoving(Game &game, Character *ch, int &doing_nothing)
 {
     if (ch->IsMoving() && (ch->Room == game.DisplayedRoom))
     {
-        const bool was_move_direct = get_movelist(game, ch->get_movelist_id())->IsStageDirect();
+        const MoveList &mlist = *get_movelist(game, ch->get_movelist_id());
+        const bool was_move_direct = mlist.IsStageDirect();
+        // A walk in a direction lasts while the script asks for it (Character.WalkDirection): an update that no call
+        // asked for since the last ends it, as the end of a path ends a walk
+        const bool steer_ended = mlist.IsStageSteered() && !ch->SteerAsked;
+        ch->SteerAsked = false;
 
-        if (ch->WalkWait > 0)
+        if (steer_ended)
+        {
+            remove_movelist(ch->MoveListID);
+            ch->MoveListID = MoveState::kNoMoveList;
+        }
+        else if (ch->WalkWait > 0)
         {
             ch->WalkWait--;
         }
@@ -308,7 +318,8 @@ void UpdateCharacterMoving(Game &game, Character *ch, int &doing_nothing)
                 ch->WalkWaitCounter++;
             }
 
-            if (ch->is_moving_walkanim())
+            // a walk in a direction that the walkable areas stop shows the standing frame
+            if (ch->is_moving_walkanim() && !ch->SteerBlocked)
             {
                 ch->Frame++;
                 ResetFrameIfAtEnd(game, ch); // roll back if exceeded loop

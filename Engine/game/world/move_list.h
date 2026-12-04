@@ -33,7 +33,10 @@ struct FieldTable;
 #define LEGACY_MAXMOVESTAGES 256
 enum MoveListStageFlags
 {
-    kMoveStage_Direct = 0x01 // ignoring walkable areas
+    kMoveStage_Direct = 0x01, // ignoring walkable areas
+    kMoveStage_Steered = 0x02 // a walk in a direction (Character.WalkDirection): a list of one stage, from the walk's
+                              // start to the character's position, that the steering moves along (game/navigation/
+                              // steering.h) instead of Forward; the stage's speed is the last step's
 };
 
 
@@ -75,6 +78,7 @@ public:
     const Point &GetLastPos() const { return Path.back(); }
     int GetCurrentStageFlags() const { return Stage < StageFlags.size() ? StageFlags[Stage] : 0; }
     bool IsStageDirect() const { return (GetCurrentStageFlags() & kMoveStage_Direct) != 0; }
+    bool IsStageSteered() const { return (GetCurrentStageFlags() & kMoveStage_Steered) != 0; }
     const std::vector<Point> &GetPath() const { return Path; }
     Point GetStagePos(uint32_t index) const
     {
@@ -160,6 +164,10 @@ struct MoveListState
 // TODO: make these MoveList's public methods!
 namespace MoveListOp
 {
+// The movement of one step in the direction (dir_x, dir_y), whose length does not matter, at the move speeds as
+// CalculateMoveList takes them (a negative one is a fraction: -2 is 1/2); a stage of a move list in that direction
+// has it
+Pointf CalcMoveStep(float move_speed_x, float move_speed_y, float dir_x, float dir_y);
 // Calculate the MoveList from the given navigation path and move speeds.
 bool CalculateMoveList(MoveList &mls, const std::vector<Point> &path, float move_speed_x, float move_speed_y,
                        uint8_t stage_flag, const RunPathParams &run_params);

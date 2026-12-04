@@ -31,6 +31,9 @@
     <ClCompile Include="..\..\Engine\game\navigation\route_finder_impl.cpp">
       <Filter>Engine</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Engine\game\navigation\steering.cpp">
+      <Filter>Engine</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Engine\test\movelist_test.cpp">
       <Filter>Test</Filter>
     </ClCompile>

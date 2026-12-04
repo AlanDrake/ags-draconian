@@ -94,6 +94,15 @@ struct CharacterState : public GraphicState, public ViewAnimState, public MoveSt
     // The values of the character's custom properties that the script set during play, by property name: they hide
     // the definition's values (GameDef) and the schema's defaults (game/world/properties.h)
     AGS::Common::StringIMap PropertyOverrides;
+    // A walk in a direction (Character.WalkDirection), while the move list's stage is steered: the direction asked;
+    // whether a call asked for the next update, without which the walk ends; the fraction of a pixel carried between
+    // steps and the side of the last nudge (game/navigation/steering.h); whether the walkable areas stop it, which
+    // shows the standing frame. None is saved: a restored walk in a direction ends at its first update.
+    Pointf SteerDirection;
+    bool SteerAsked = false;
+    Pointf SteerRemainder;
+    int8_t SteerNudgeSide = 0;
+    bool SteerBlocked = false;
 
     // Following fields are derivatives of the above (calculated from these
     // and other factors), and hence are not serialized.
@@ -348,6 +357,8 @@ int has_hit_another_character(Game &game, int source_char);
 int doNextCharMoveStep(Game &game, Character *ch);
 // Tells if character is currently moving, in eWalkableAreas mode
 bool is_char_walking_ndirect(Character *ch);
+// Tells if the character walks in a direction (Character.WalkDirection)
+bool is_char_steered(const Character *ch);
 // Finds the walkable point nearest to src (src itself if it is walkable) and writes it to dst; returns false if
 // there is none. Room edges limit the search, unless src is already beyond them.
 bool FindNearestWalkableAreaForCharacter(const Point &src, Point &dst);
@@ -598,6 +609,9 @@ ScriptMotionPath *Character_GetMotionPath(Character *ch);
 
 // Script API: Character::get_PathFinder
 ScriptPathfinder *Character_GetPathFinder(Character *ch);
+
+// Script API: Character::WalkDirection^2
+void Character_WalkDirection(Character *ch, float dx, float dy);
 
 // Script API: Character::GetAtScreenXY^3
 Character *Character_GetAtScreenXY(int x, int y, int hit_options);

@@ -130,6 +130,7 @@ void RegisterCharacterAPI(ScriptAPIVersion /*base_api*/, ScriptAPIVersion /*comp
         ScMethod<&Character_Walk>("Character::Walk^4"),
         ScMethod<&Character_WalkPath>("Character::WalkPath^4"),
         ScMethod<&Character_WalkStraight>("Character::WalkStraight^3"),
+        ScMethod<&Character_WalkDirection>("Character::WalkDirection^2"),
 
         ScMethod<&Character_GetActiveInventory>("Character::get_ActiveInventory"),
         ScMethod<&Character_SetActiveInventory>("Character::set_ActiveInventory"),

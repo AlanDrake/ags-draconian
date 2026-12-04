@@ -163,6 +163,8 @@ target_sources(engine
     game/navigation/route_finder_impl.cpp
     game/navigation/route_finder_impl.h
     game/navigation/route_finder_jps.inl
+    game/navigation/steering.cpp
+    game/navigation/steering.h
     game/render/draw.cpp
     game/render/draw.h
     game/render/draw_software.cpp

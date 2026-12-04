@@ -702,6 +702,7 @@
 		526F27BE1D3B5CC300EF4E1F /* gfx_driver_factory.h in Headers */ = {isa = PBXBuildFile; fileRef = 526F25401D3B5CC300EF4E1F /* gfx_driver_factory.h */; };
 		526F27BF1D3B5CC300EF4E1F /* gfx_driver_factory_base.h in Headers */ = {isa = PBXBuildFile; fileRef = 526F25411D3B5CC300EF4E1F /* gfx_driver_factory_base.h */; };
 		526F27C01D3B5CC300EF4E1F /* gfx_filter.h in Headers */ = {isa = PBXBuildFile; fileRef = 526F25421D3B5CC300EF4E1F /* gfx_filter.h */; };
+		D2DB00E144F3E65E1B2ECC44 /* steering.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 38143DE01685188AE5D17A3A /* steering.cpp */; };
 		E7680CC12F0A000100F864E2 /* gfx_filter.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E7680CC02F0A000100F864E2 /* gfx_filter.cpp */; };
 		526F27CD1D3B5CC300EF4E1F /* gfx_mode_list.h in Headers */ = {isa = PBXBuildFile; fileRef = 526F254F1D3B5CC300EF4E1F /* gfx_mode_list.h */; };
 		526F27CE1D3B5CC300EF4E1F /* graphics_driver.h in Headers */ = {isa = PBXBuildFile; fileRef = 526F25501D3B5CC300EF4E1F /* graphics_driver.h */; };
@@ -935,6 +936,7 @@
 		0E69BDF9DB1FFA92A7D5FFD8 /* image_bmp.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = image_bmp.cpp; sourceTree = "<group>"; };
 		0E9F4F89D8E1401C57041003 /* psaux.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = psaux.c; sourceTree = "<group>"; };
 		0EBDBB4551BC528FEAA5D81F /* view_frame_api.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = view_frame_api.cpp; sourceTree = "<group>"; };
+		125AF94085845AD90AA294F3 /* steering.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = steering.h; sourceTree = "<group>"; };
 		18BF57C7A65D8B88EC2E3AB7 /* overlay_api.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = overlay_api.cpp; sourceTree = "<group>"; };
 		1F1246077A88EDE86315785F /* keyboard.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = keyboard.cpp; sourceTree = "<group>"; };
 		1F7791EEFFF2C66959789C06 /* cff.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = cff.c; sourceTree = "<group>"; };
@@ -1023,6 +1025,7 @@
 		20522A5B28E8F8DD00589E91 /* sys_events.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = sys_events.h; sourceTree = "<group>"; };
 		20522A5C28E8F8DD00589E91 /* sys_events.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = sys_events.cpp; sourceTree = "<group>"; };
 		20522A6428E8F92000589E91 /* viewport.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = viewport.h; sourceTree = "<group>"; };
+		38143DE01685188AE5D17A3A /* steering.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = steering.cpp; sourceTree = "<group>"; };
 		5120B10C2E7A000100589E91 /* savegame_blocks.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = savegame_blocks.h; sourceTree = "<group>"; };
 		5120B10C2E7A000200589E91 /* savegame_blocks.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = savegame_blocks.cpp; sourceTree = "<group>"; };
 		20522A6728E8F92000589E91 /* viewport.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = viewport.cpp; sourceTree = "<group>"; };
@@ -3338,6 +3341,8 @@
 				20522A5228E8F8CB00589E91 /* route_finder_impl.cpp */,
 				20522A5028E8F8CA00589E91 /* route_finder_impl.h */,
 				20522A4F28E8F8CA00589E91 /* route_finder_jps.inl */,
+				38143DE01685188AE5D17A3A /* steering.cpp */,
+				125AF94085845AD90AA294F3 /* steering.h */,
 			);
 			path = navigation;
 			sourceTree = "<group>";
@@ -4690,6 +4695,7 @@
 				3F7ECC8BFBC5E865B64CC14E /* walk_behind_api.cpp in Sources */,
 				E9C3C25FD4106E33698ECC35 /* save_info_api.cpp in Sources */,
 				471E256EB7A3412C26E81D78 /* keyboard.cpp in Sources */,
+				D2DB00E144F3E65E1B2ECC44 /* steering.cpp in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

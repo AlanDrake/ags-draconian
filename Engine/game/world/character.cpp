@@ -17,6 +17,7 @@
 //=============================================================================
 #include "game/world/character.h"
 
+#include <cmath>
 #include <cstdio>
 #include <math.h>
 
@@ -36,6 +37,7 @@
 #include "game/game_state.h"
 #include "game/lib/string.h"
 #include "game/navigation/route_finder.h"
+#include "game/navigation/steering.h"
 #include "game/render/draw.h"
 #include "game/render/overlay.h"
 #include "game/render/screen_overlay.h"
@@ -232,6 +234,11 @@ constexpr FieldRow<CharacterState> kCharacterStateFields[] = {
     Field<&CharacterState::RuntimeFlags>("RuntimeFlags"),
     Field<&CharacterState::Turns>("Turns"),
     Field<&CharacterState::PropertyOverrides>("PropertyOverrides"),
+    Field<&CharacterState::SteerDirection>("SteerDirection", FieldRole::Transient),
+    Field<&CharacterState::SteerAsked>("SteerAsked", FieldRole::Transient),
+    Field<&CharacterState::SteerRemainder>("SteerRemainder", FieldRole::Transient),
+    Field<&CharacterState::SteerNudgeSide>("SteerNudgeSide", FieldRole::Transient),
+    Field<&CharacterState::SteerBlocked>("SteerBlocked", FieldRole::Transient),
     Field<&CharacterState::OffsetScale>("OffsetScale", FieldRole::Derived),
     // computed by UpdateGraphicSpace; a GraphicSpace has no value operations yet, so an opaque row
     OpaqueField<&CharacterState::Space>("Space"),
@@ -389,8 +396,8 @@ void Character_AddWaypoint(Character *ch, int x, int y)
                    ch->ScriptName.GetCStr(), game.DisplayedRoom, ch->Room);
     }
 
-    // not already walking, so just do a normal move
-    if (!ch->IsMoving())
+    // not already walking, so just do a normal move; a walk in a direction has no path to add to
+    if (!ch->IsMoving() || is_char_steered(ch))
     {
         Character_Walk(ch, x, y, IN_BACKGROUND, ANYWHERE);
         return;
@@ -1296,7 +1303,8 @@ void Character_SetSpeed(Character *ch, int xspeed, int yspeed)
     else
         ch->WalkSpeedY = yspeed;
 
-    if (ch->IsMoving() && (old_speedx != xspeed || old_speedy != yspeed))
+    // a walk in a direction reads the speeds at every step
+    if (ch->IsMoving() && !is_char_steered(ch) && (old_speedx != xspeed || old_speedy != yspeed))
     {
         MoveListOp::RecalculateMoveSpeeds(*get_movelist(ch->get_movelist_id()), old_speedx, old_speedy, xspeed, yspeed);
     }
@@ -1371,6 +1379,10 @@ void Character_StopMovingEx(Character *ch, bool force_walkable_area)
     // Always clear the move-related flags (for safety)
     // NOTE: I recall there was a potential case when this flag could remain after Move...
     ch->Flags &= ~CHF_MOVENOTWALK;
+    ch->SteerAsked = false;
+    ch->SteerRemainder = Pointf();
+    ch->SteerNudgeSide = 0;
+    ch->SteerBlocked = false;
 }
 
 void Character_Tint(Character *ch, int red, int green, int blue, int opacity, int luminance)
@@ -2173,7 +2185,8 @@ int Character_GetViewOffsetY(Character *ch)
 ScriptMotionPath *Character_GetMotionPath(Character *ch)
 {
     const int mslot = ch->get_movelist_id();
-    if (mslot <= MoveState::kNoMoveList)
+    // a walk in a direction has no path (its list is the engine's own)
+    if ((mslot <= MoveState::kNoMoveList) || is_char_steered(ch))
         return nullptr;
 
     if (ch->MoveListHandle > 0)
@@ -2190,6 +2203,88 @@ ScriptMotionPath *Character_GetMotionPath(Character *ch)
 ScriptPathfinder *Character_GetPathFinder(Character *ch)
 {
     return RoomPathfinder::Create(ch->ID);
+}
+
+// Starts a walk in a direction from where the character stands, keeping the frame and the timers of a walk that it
+// replaces (as move_character_impl does between two walks); refused off the walkable areas
+static bool StartSteeredWalk(Character *ch)
+{
+    MaskRouteFinder *pathfind = get_room_pathfinder();
+    pathfind->SetWalkableArea(prepare_walkable_areas(ch->ID), Room::Current().MaskResolution);
+    if (!pathfind->IsWalkableAt(ch->X, ch->Y))
+    {
+        debug_script_log("Character.WalkDirection: %s (%d,%d) is not on a walkable area, not moving",
+                         ch->ScriptName.GetCStr(), ch->X, ch->Y);
+        return false;
+    }
+
+    // from standing, wait 1 update before the first step, as a walk does, to let the animation advance once: with
+    // MovementLinkedToAnimation the first step then comes after the first walking frame, and a tap of the stick
+    // shorter than that turns the character without moving it
+    int walk_wait = 1;
+    int anim_wait = 0;
+    const int old_frame = ch->Frame;
+    if (ch->IsMoving())
+    {
+        walk_wait = ch->WalkWait;
+        anim_wait = ch->WalkAnimWait;
+    }
+    if (ch->IsAnimating())
+        stop_character_anim(ch);
+    Character_StopMoving(ch);
+    ch->Frame = old_frame;
+    stop_character_idling(ch);
+
+    const Point pos(ch->X, ch->Y);
+    MoveList mlist;
+    mlist.Path = {pos, pos};
+    mlist.StageSpeeds.resize(mlist.Path.size());
+    mlist.StageFlags.resize(mlist.Path.size(), kMoveStage_Steered);
+    mlist.StageStart = pos;
+    mlist.CurrentPos = pos;
+    ch->MoveListID = add_movelist(std::move(mlist));
+    ch->WalkWait = walk_wait;
+    ch->WalkAnimWait = anim_wait;
+    return true;
+}
+
+// Faces the character the direction it is asked to walk in, without turning. A loop that the direction turned by a
+// few degrees either way would also give is kept, so that a stick held near the border of two loops does not make
+// the character flicker between them.
+static void FaceSteerDirection(Character *ch, float dx, float dy)
+{
+    const int loop = GetDirectionalLoop(ch, dx, dy);
+    if (loop == ch->Loop)
+        return;
+    const float cos_m = 0.98481f; // 10 degrees
+    const float sin_m = 0.17365f;
+    if ((GetDirectionalLoop(ch, dx * cos_m - dy * sin_m, dx * sin_m + dy * cos_m) == ch->Loop) ||
+        (GetDirectionalLoop(ch, dx * cos_m + dy * sin_m, -dx * sin_m + dy * cos_m) == ch->Loop))
+        return;
+    ch->Loop = loop;
+}
+
+void Character_WalkDirection(Character *ch, float dx, float dy)
+{
+    const bool steered = is_char_steered(ch);
+    // (0, 0) ends a walk in a direction, not another walk: a script may call it at every update with the stick
+    if (!std::isfinite(dx) || !std::isfinite(dy) || ((dx == 0.f) && (dy == 0.f)))
+    {
+        if (steered)
+            Character_StopMoving(ch);
+        return;
+    }
+    if (!ValidateCharForMove(ch, "Character.WalkDirection"))
+        return;
+    if (!steered && !StartSteeredWalk(ch))
+        return;
+    // a nudge's side is kept while the direction is
+    if ((ch->SteerDirection.X != dx) || (ch->SteerDirection.Y != dy))
+        ch->SteerNudgeSide = 0;
+    ch->SteerDirection = Pointf(dx, dy);
+    ch->SteerAsked = true;
+    if (ch->is_moving_walkanim())
+        FaceSteerDirection(ch, dx, dy);
 }
 
 //=============================================================================
@@ -2521,6 +2616,35 @@ int has_hit_another_character(Game &game, int source_char)
     return -1;
 }
 
+// One movement step of a walk in a direction: over the walkable areas as the character's walks see them, at its walk
+// speed for the direction, read at every step. A step that the areas stop leaves the character in the walk, showing
+// its standing frame, until a step moves again.
+static void DoSteeredMoveStep(Room &room, Character *ch, MoveList &mlist)
+{
+    int speed_x, speed_y;
+    ch->get_effective_walkspeeds(speed_x, speed_y);
+    const Pointf step = MoveListOp::CalcMoveStep(static_cast<float>(speed_x), static_cast<float>(speed_y),
+                                                 ch->SteerDirection.X, ch->SteerDirection.Y);
+    Point pos(ch->X, ch->Y);
+    const SteerResult result = SteerStep(*prepare_walkable_areas(ch->ID), room.MaskResolution, pos, ch->SteerRemainder,
+                                         ch->SteerNudgeSide, step);
+    ch->X = pos.X;
+    ch->Y = pos.Y;
+    mlist.Path.back() = pos; // Character.DestinationX and Y
+    mlist.CurrentPos = pos;
+    mlist.StageSpeeds[0] = step;
+    if (result == SteerResult::Waiting)
+        return;
+    const bool blocked = (result == SteerResult::Blocked);
+    if (blocked && !ch->SteerBlocked && ch->is_moving_walkanim())
+    {
+        ch->Frame = 0;
+        ch->WalkAnimWait = 0;
+        ch->CheckViewFrame();
+    }
+    ch->SteerBlocked = blocked;
+}
+
 // Does the next move from the character's movelist.
 // Returns 1 if they are now waiting for another char to move,
 // otherwise returns 0
@@ -2532,8 +2656,15 @@ int doNextCharMoveStep(Game &game, Character *ch)
         return 0;
     }
 
-    const int xwas = ch->X, ywas = ch->Y;
     MoveList &mlist = *get_movelist(game, ch->get_movelist_id());
+    // a walk in a direction has the other solid characters as walls in its mask, and waits for none of them
+    if (mlist.IsStageSteered())
+    {
+        DoSteeredMoveStep(Room::Current(), ch, mlist);
+        return 0;
+    }
+
+    const int xwas = ch->X, ywas = ch->Y;
     // For the purpose smooth walk transition keep moving even across multiple stages,
     // until all the "current move" is not depleted OR until we have to turn.
     for (MoveResult mresult = kMoveResult_Continue;
@@ -2593,6 +2724,11 @@ int doNextCharMoveStep(Game &game, Character *ch)
 bool is_char_walking_ndirect(Character *ch)
 {
     return ch->IsMoving() && (!get_movelist(ch->get_movelist_id())->IsStageDirect());
+}
+
+bool is_char_steered(const Character *ch)
+{
+    return ch->IsMoving() && get_movelist(ch->get_movelist_id())->IsStageSteered();
 }
 
 bool FindNearestWalkableAreaForCharacter(const Point &src, Point &dst)

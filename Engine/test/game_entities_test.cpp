@@ -2419,6 +2419,11 @@ constexpr const char kStartedGame[] = R"(0 NormalView: 0
 0 RuntimeFlags: 0
 0 Turns: 0
 0 PropertyOverrides: {}
+0 SteerDirection: (0, 0)
+0 SteerAsked: 0
+0 SteerRemainder: (0, 0)
+0 SteerNudgeSide: 0
+0 SteerBlocked: 0
 0 OffsetScale: 1
 1 NormalView: 0
 1 SpeechView: 0
@@ -2485,6 +2490,11 @@ constexpr const char kStartedGame[] = R"(0 NormalView: 0
 1 RuntimeFlags: 0
 1 Turns: 0
 1 PropertyOverrides: {}
+1 SteerDirection: (0, 0)
+1 SteerAsked: 0
+1 SteerRemainder: (0, 0)
+1 SteerNudgeSide: 0
+1 SteerBlocked: 0
 1 OffsetScale: 1
 2 NormalView: 0
 2 SpeechView: 0
@@ -2551,6 +2561,11 @@ constexpr const char kStartedGame[] = R"(0 NormalView: 0
 2 RuntimeFlags: 0
 2 Turns: 0
 2 PropertyOverrides: {}
+2 SteerDirection: (0, 0)
+2 SteerAsked: 0
+2 SteerRemainder: (0, 0)
+2 SteerNudgeSide: 0
+2 SteerBlocked: 0
 2 OffsetScale: 1
 Options: [1, 0 x21, 1, 0 x8, 1, 0 x67, 1]
 Palette: [(10, 20, 30) x16, (0, 0, 0) x224, (1, 2, 3) x16]

@@ -36,13 +36,17 @@
 // The room is made by hand: no room file is read.
 //
 // The room's pathfinders: what Room.PathFinder and Character.PathFinder see of
-// two solid characters, and their restore.
+// two solid characters, and their restore; a walk in a direction
+// (Character.WalkDirection) through the update: its end without a call, a wall
+// of another character, the walks it replaces and that replace it, a change of
+// speed and of view during it.
 // Not tested: load_new_room itself (it reads the room file and the room
 // script), RoomObject::RunFrameEvent, and a move that needs the pathfinder or
 // the walkable areas (Object.Move, a path that is not ignwal).
 //
 //=============================================================================
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <memory>
 #include <string>
@@ -1705,6 +1709,20 @@ protected:
         LoadedRoom::TearDown();
     }
 
+    // n updates of character 0's move, as update_character_move_and_anim runs them; with a direction, each after a
+    // call of Character.WalkDirection
+    static void Tick(int n, const Pointf *dir = nullptr)
+    {
+        Game &game = Game::Current();
+        for (int i = 0; i < n; ++i)
+        {
+            if (dir)
+                Character_WalkDirection(&game.Characters[0], dir->X, dir->Y);
+            int doing_nothing = 1;
+            UpdateCharacterMoving(game, &game.Characters[0], doing_nothing);
+        }
+    }
+
     // Row 5 of the room as the pathfinder sees it, '.' walkable and '#' not
     static std::string SeenRow(ScriptPathfinder *pathfinder)
     {
@@ -1809,6 +1827,175 @@ TEST_F(LoadedRoomWithCharacters, RestoredPathFinderKeepsItsCharacter)
         << cc_get_error().ErrorString.GetCStr();
     EXPECT_EQ(nullptr, ccGetObjectAddressFromHandle(handle));
     cc_clear_error();
+}
+
+// Character.WalkDirection moves the character at its walk speed, with its walking animation, while a call asks for
+// every update; the first update that no call asked for ends the walk, with the standing frame (a restored walk in a
+// direction too: the call is not saved). The walking loop is the direction's. From standing, the first update shows
+// the first walking frame and the steps follow, as a walk's do.
+TEST_F(LoadedRoomWithCharacters, WalkDirectionMovesWhileAskedAndEndsWithoutACall)
+{
+    Character &ch = Game::Current().Characters[0];
+    ch.Y = 12;
+    const Pointf right(1.f, 0.f);
+    Character_WalkDirection(&ch, right.X, right.Y);
+    EXPECT_TRUE(is_char_steered(&ch));
+    EXPECT_EQ(2, ch.Loop); // right
+    Tick(1);
+    EXPECT_EQ(Point(4, 12), Point(ch.X, ch.Y));
+    EXPECT_EQ(1, ch.Frame);
+    Tick(2, &right);
+    EXPECT_EQ(Point(8, 12), Point(ch.X, ch.Y));
+    EXPECT_NE(0, ch.Frame);
+    EXPECT_EQ(8, Character_GetDestinationX(&ch));
+    EXPECT_EQ(nullptr, Character_GetMotionPath(&ch));
+    Tick(1);
+    EXPECT_FALSE(ch.IsMoving());
+    EXPECT_EQ(Point(8, 12), Point(ch.X, ch.Y));
+    EXPECT_EQ(0, ch.Frame);
+    // a diagonal at the walk speed for its angle, facing its loop
+    const Pointf down_left(-1.f, 1.f);
+    Tick(3, &down_left);
+    EXPECT_EQ(6, ch.Loop); // down and left
+    EXPECT_LT(ch.X, 8);
+    EXPECT_GT(ch.Y, 12);
+}
+
+// With MovementLinkedToAnimation a walk in a direction from standing starts as a walk does: its first step comes when
+// the first walking frame has been shown for its time, so a short tap of the stick turns the character and moves it
+// by nothing
+TEST_F(LoadedRoomWithCharacters, WalkDirectionStartsAsAWalkDoes)
+{
+    Character &ch = Game::Current().Characters[0];
+    ch.Y = 12;
+    ch.Flags |= CHF_ANTIGLIDE;
+    ch.AnimationDelay = 8;
+    const Pointf left(-1.f, 0.f);
+    Tick(2, &left);
+    EXPECT_EQ(Point(4, 12), Point(ch.X, ch.Y));
+    EXPECT_EQ(1, ch.Loop); // left
+    EXPECT_EQ(1, ch.Frame);
+    Tick(1);
+    EXPECT_FALSE(ch.IsMoving());
+    EXPECT_EQ(Point(4, 12), Point(ch.X, ch.Y));
+    // held: the first step after the first frame's time, then one at every frame
+    Tick(9, &left);
+    EXPECT_EQ(Point(4, 12), Point(ch.X, ch.Y));
+    Tick(1, &left);
+    EXPECT_EQ(Point(2, 12), Point(ch.X, ch.Y));
+    EXPECT_EQ(2, ch.Frame);
+}
+
+// Another solid character is a wall to the walk, which stops there showing the standing frame and stays a walk;
+// a direction away from it walks on
+TEST_F(LoadedRoomWithCharacters, WalkDirectionStopsAtAnotherCharacter)
+{
+    Character &ch = Game::Current().Characters[0];
+    const Pointf right(1.f, 0.f);
+    Tick(10, &right);
+    // character 1's rectangle starts at x 13
+    EXPECT_EQ(Point(12, 5), Point(ch.X, ch.Y));
+    EXPECT_TRUE(ch.IsMoving());
+    EXPECT_TRUE(ch.SteerBlocked);
+    EXPECT_EQ(0, ch.Frame);
+    Tick(3, &right);
+    EXPECT_EQ(0, ch.Frame);
+    const Pointf down(0.f, 1.f);
+    Tick(2, &down);
+    EXPECT_EQ(Point(12, 9), Point(ch.X, ch.Y));
+    EXPECT_FALSE(ch.SteerBlocked);
+}
+
+// Walk replaces a walk in a direction, keeping its frame; WalkDirection replaces a walk the same way; StopMoving and
+// (0, 0) end a walk in a direction, and (0, 0) leaves another walk alone
+TEST_F(LoadedRoomWithCharacters, WalkDirectionAndOtherWalksReplaceEachOther)
+{
+    Character &ch = Game::Current().Characters[0];
+    ch.Y = 12;
+    const Pointf right(1.f, 0.f);
+    Tick(2, &right);
+    const int frame = ch.Frame;
+    ASSERT_NE(0, frame);
+    Character_Walk(&ch, 40, 12, IN_BACKGROUND, WALKABLE_AREAS);
+    EXPECT_TRUE(ch.IsMoving());
+    EXPECT_FALSE(is_char_steered(&ch));
+    EXPECT_EQ(frame, ch.Frame);
+    Character_WalkDirection(&ch, 0.f, 0.f);
+    EXPECT_TRUE(ch.IsMoving());
+    Tick(1);
+    const int walk_frame = ch.Frame;
+    const Pointf down(0.f, 1.f);
+    Character_WalkDirection(&ch, down.X, down.Y);
+    EXPECT_TRUE(is_char_steered(&ch));
+    EXPECT_EQ(walk_frame, ch.Frame);
+    const int y = ch.Y;
+    Tick(1);
+    EXPECT_EQ(y + 2, ch.Y);
+    Character_WalkDirection(&ch, 0.f, 0.f);
+    EXPECT_FALSE(ch.IsMoving());
+    Tick(1, &down);
+    Character_StopMoving(&ch);
+    EXPECT_FALSE(ch.IsMoving());
+}
+
+// A change of the walk speed applies at the next step; a change of view keeps the walk going, its frames advancing
+// from the standing frame through the walking ones (1 to 3) at every update, the position with them
+TEST_F(LoadedRoomWithCharacters, WalkDirectionTakesSpeedAndViewChanges)
+{
+    Character &ch = Game::Current().Characters[0];
+    ch.Y = 12;
+    const Pointf right(1.f, 0.f);
+    Tick(2, &right);
+    EXPECT_EQ(6, ch.X);
+    Character_SetSpeed(&ch, 4, 4);
+    Tick(1, &right);
+    EXPECT_EQ(10, ch.X);
+    Character_ChangeView(&ch, 2);
+    EXPECT_EQ(1, ch.View);
+    EXPECT_TRUE(is_char_steered(&ch));
+    EXPECT_EQ(0, ch.Frame);
+    std::vector<int> frames;
+    std::vector<int> xs;
+    for (int i = 0; i < 4; ++i)
+    {
+        Tick(1, &right);
+        frames.push_back(ch.Frame);
+        xs.push_back(ch.X);
+    }
+    EXPECT_EQ((std::vector<int>{1, 2, 3, 1}), frames);
+    EXPECT_EQ((std::vector<int>{14, 18, 22, 26}), xs);
+}
+
+// The loop of a walk in a direction changes only when a turn of the direction by 10 degrees either way would not keep
+// it: a stick held near the border of two loops (right and down-right, at about 26.6 degrees) does not flicker
+TEST_F(LoadedRoomWithCharacters, WalkDirectionKeepsTheLoopNearTheBorderOfTwo)
+{
+    Character &ch = Game::Current().Characters[0];
+    ch.Y = 12;
+    ch.FaceDirectionRatio = 1.f; // the fixture's walkable area has a ratio of its own, which moves the border
+    const auto walk_at = [&ch](float degrees)
+    {
+        const float radians = degrees * 3.14159265f / 180.f;
+        Character_WalkDirection(&ch, std::cos(radians), std::sin(radians));
+        return ch.Loop;
+    };
+    EXPECT_EQ(2, walk_at(0.f)); // right
+    EXPECT_EQ(2, walk_at(30.f));
+    EXPECT_EQ(4, walk_at(40.f)); // down and right
+    EXPECT_EQ(4, walk_at(20.f));
+    EXPECT_EQ(2, walk_at(10.f));
+}
+
+// A character off the walkable areas does not start a walk in a direction
+TEST_F(LoadedRoomWithCharacters, WalkDirectionOffTheWalkableAreasDoesNotStart)
+{
+    Character &ch = Game::Current().Characters[0];
+    ch.Y = 12;
+    _room.WalkAreaMask->PutPixel(ch.X, ch.Y, 0);
+    Character_WalkDirection(&ch, 1.f, 0.f);
+    EXPECT_FALSE(ch.IsMoving());
+    Tick(1);
+    EXPECT_EQ(Point(4, 12), Point(ch.X, ch.Y));
 }
 
 // The walk-behind mask has the room's size, whatever the mask resolution of the other masks

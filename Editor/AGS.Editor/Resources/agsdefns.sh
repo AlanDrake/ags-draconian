@@ -3072,6 +3072,8 @@ builtin managed struct Character {
 #ifdef SCRIPT_API_v400_34
   /// Gets a Pathfinder that sees the current room as this character's walks do: other solid characters and objects are obstacles, except one it stands in, and none if it is not Solid.
   import readonly attribute Pathfinder* PathFinder;
+  /// Walks the character in the direction (dx, dy) for the next update, sliding along the edges of walkable areas; call it every update while the direction is held, (0, 0) stops.
+  import void WalkDirection(float dx, float dy);
 #endif // SCRIPT_API_v400_34
 #ifdef SCRIPT_COMPAT_v399
   char  on;
@@ -3592,8 +3594,7 @@ builtin managed struct Joystick {
 #ifdef SCRIPT_API_v400_34
   /// true if the joystick reports rumble motors (a hint: some drivers report it for every device).
   import readonly attribute bool HasRumble;
-  /// Vibrates the two motors, strengths 0.0 to 1.0, for duration_ms milliseconds;
-  /// 0 vibrates until StopRumble or the next Rumble call.
+  /// Vibrates the two motors, strengths 0.0 to 1.0, for duration_ms milliseconds (0: until StopRumble or the next Rumble call).
   import void Rumble(float low_frequency, float high_frequency, int duration_ms);
   /// Stops the vibration.
   import void StopRumble();

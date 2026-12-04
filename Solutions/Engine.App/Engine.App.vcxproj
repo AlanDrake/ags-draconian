@@ -410,6 +410,7 @@
     <ClCompile Include="..\..\Engine\game\navigation\pathfinder_script.cpp" />
     <ClCompile Include="..\..\Engine\game\navigation\route_finder.cpp" />
     <ClCompile Include="..\..\Engine\game\navigation\route_finder_impl.cpp" />
+    <ClCompile Include="..\..\Engine\game\navigation\steering.cpp" />
     <ClCompile Include="..\..\Engine\game\render\draw.cpp" />
     <ClCompile Include="..\..\Engine\game\render\draw_software.cpp" />
     <ClCompile Include="..\..\Engine\game\render\drawing_surface.cpp" />
@@ -674,6 +675,7 @@
     <ClInclude Include="..\..\Engine\game\navigation\pathfinder_script.h" />
     <ClInclude Include="..\..\Engine\game\navigation\route_finder.h" />
     <ClInclude Include="..\..\Engine\game\navigation\route_finder_impl.h" />
+    <ClInclude Include="..\..\Engine\game\navigation\steering.h" />
     <ClInclude Include="..\..\Engine\game\render\draw.h" />
     <ClInclude Include="..\..\Engine\game\render\draw_software.h" />
     <ClInclude Include="..\..\Engine\game\render\drawing_surface.h" />

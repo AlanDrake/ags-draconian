@@ -416,6 +416,37 @@ inline float CalcMoveSpeedAtAngle(float speed_x, float speed_y, float dist_x, fl
     return use_move_speed;
 }
 
+// The movement of one step toward (dist_x, dist_y) at the velocities of InputSpeedToVelocity
+static Pointf CalcStepToward(float move_speed_x, float move_speed_y, float dist_x, float dist_y)
+{
+    // Special case for vertical and horizontal movements
+    if (dist_x == 0.f)
+        return Pointf(0.f, (dist_y < 0.f) ? -move_speed_y : move_speed_y);
+    if (dist_y == 0.f)
+        return Pointf((dist_x < 0.f) ? -move_speed_x : move_speed_x, 0.f);
+
+    const float abs_dist_x = std::abs(dist_x);
+    const float abs_dist_y = std::abs(dist_y);
+    float use_move_speed = CalcMoveSpeedAtAngle(move_speed_x, move_speed_y, abs_dist_x, abs_dist_y);
+    float angle = atan(abs_dist_y / abs_dist_x);
+
+    // now, since new opp=hyp*sin, work out the Y step size
+    float new_y_move = use_move_speed * sin(angle);
+
+    // since adj=hyp*cos, work out X step size
+    float new_x_move = use_move_speed * cos(angle);
+
+    // validate that the computed movement isn't larger than the set maxima
+    assert(new_x_move <= move_speed_x && new_y_move <= move_speed_y);
+
+    return Pointf((dist_x < 0.f) ? -new_x_move : new_x_move, (dist_y < 0.f) ? -new_y_move : new_y_move);
+}
+
+Pointf CalcMoveStep(float move_speed_x, float move_speed_y, float dir_x, float dir_y)
+{
+    return CalcStepToward(InputSpeedToVelocity(move_speed_x), InputSpeedToVelocity(move_speed_y), dir_x, dir_y);
+}
+
 // Calculates the X and Y per game loop, for this stage of the movelist
 static void CalculateMoveStage(MoveList &mls, uint32_t index, float move_speed_x, float move_speed_y)
 {
@@ -433,60 +464,10 @@ static void CalculateMoveStage(MoveList &mls, uint32_t index, float move_speed_x
         return;
     }
 
-    int start_x = mls.Path[index].X;
-    int start_y = mls.Path[index].Y;
-    int dest_x = mls.Path[index + 1].X;
-    int dest_y = mls.Path[index + 1].Y;
-
-    // Special case for vertical and horizontal movements
-    if (start_x == dest_x)
-    {
-        mls.StageSpeeds[index].X = 0.f;
-        mls.StageSpeeds[index].Y = move_speed_y;
-        if (dest_y < start_y)
-        {
-            mls.StageSpeeds[index].Y = -mls.StageSpeeds[index].Y;
-        }
-        return;
-    }
-
-    if (start_y == dest_y)
-    {
-        mls.StageSpeeds[index].X = move_speed_x;
-        mls.StageSpeeds[index].Y = 0.f;
-        if (dest_x < start_x)
-        {
-            mls.StageSpeeds[index].X = -mls.StageSpeeds[index].X;
-        }
-        return;
-    }
-
-    float dist_x = abs(start_x - dest_x);
-    float dist_y = abs(start_y - dest_y);
-
-    float use_move_speed = CalcMoveSpeedAtAngle(move_speed_x, move_speed_y, dist_x, dist_y);
-    float angle = atan(dist_y / dist_x);
-
-    // now, since new opp=hyp*sin, work out the Y step size
-    float new_y_move = use_move_speed * sin(angle);
-
-    // since adj=hyp*cos, work out X step size
-    float new_x_move = use_move_speed * cos(angle);
-
-    // validate that the computed movement isn't larger than the set maxima
-    assert(new_x_move <= move_speed_x && new_y_move <= move_speed_y);
-
-    if (dest_x < start_x)
-    {
-        new_x_move = -new_x_move;
-    }
-    if (dest_y < start_y)
-    {
-        new_y_move = -new_y_move;
-    }
-
-    mls.StageSpeeds[index].X = new_x_move;
-    mls.StageSpeeds[index].Y = new_y_move;
+    const Point &start = mls.Path[index];
+    const Point &dest = mls.Path[index + 1];
+    mls.StageSpeeds[index] = CalcStepToward(move_speed_x, move_speed_y, static_cast<float>(dest.X - start.X),
+                                            static_cast<float>(dest.Y - start.Y));
 }
 
 static bool CalculateMoveList(MoveList &mls, const std::vector<Point> &path, float move_speed_x, float move_speed_y,

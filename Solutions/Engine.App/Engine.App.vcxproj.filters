@@ -882,6 +882,9 @@
     <ClCompile Include="..\..\Engine\game\navigation\pathfinder_script.cpp">
       <Filter>Source Files\game\navigation</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Engine\game\navigation\steering.cpp">
+      <Filter>Source Files\game\navigation</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Engine\platform\windows\setup\windialog.cpp">
       <Filter>Source Files\setup</Filter>
     </ClCompile>
@@ -1632,6 +1635,9 @@
       <Filter>Header Files\game\input</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Engine\game\navigation\pathfinder_script.h">
+      <Filter>Header Files\game\navigation</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Engine\game\navigation\steering.h">
       <Filter>Header Files\game\navigation</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Engine\game\lib\script_containers.h">

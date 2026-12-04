@@ -194,6 +194,7 @@ Character::Think^101 method plugin
 Character::Tint^5 method plugin
 Character::UnlockView^0 method plugin
 Character::UnlockView^1 method plugin
+Character::WalkDirection^2 method plugin
 Character::WalkPath^4 method plugin
 Character::WalkStraight^3 method plugin
 Character::Walk^4 method plugin

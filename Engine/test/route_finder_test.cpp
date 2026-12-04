@@ -17,7 +17,10 @@
 // unreachable and blocked destinations, coordinate scaling, and the search
 // for the nearest walkable point. Paths are checked for what the engine needs
 // from them (the right ends, every leg a walkable straight line) and against
-// the shortest grid path, rather than for exact waypoints.
+// the shortest grid path, rather than for exact waypoints. The steering of a
+// walk in a direction (SteerStep) on the same masks: the speed on open floor,
+// stops at walls, slides along edges, nudges up small steps, and never a move
+// against the direction, on a random mask.
 //
 //=============================================================================
 #include <cmath>
@@ -27,6 +30,7 @@
 #include <vector>
 
 #include "game/navigation/route_finder.h"
+#include "game/navigation/steering.h"
 #include "gfx/bitmap.h"
 #include "gtest/gtest.h"
 
@@ -490,4 +494,249 @@ TEST(NearestWalkablePoint, ThroughTheRouteFinderWithScaling)
     // room (10,7) is mask (3,2); the nearest walkable mask pixel (3,4) is room (9,12)
     ASSERT_TRUE(finder->FindNearestWalkablePoint(Point(10, 7), found));
     EXPECT_EQ(Point(9, 12), found);
+}
+
+namespace
+{
+
+// A walk in a direction on the mask: the position after each step, from Pos, with the steering's state
+struct SteerRun
+{
+    Point Pos;
+    Pointf Remainder;
+    int8_t NudgeSide = 0;
+
+    SteerResult Step(const Bitmap &mask, Pointf step, int resolution = 1)
+    {
+        return SteerStep(mask, resolution, Pos, Remainder, NudgeSide, step);
+    }
+
+    // Steps until the mask stops the walk or count steps are done; the result of the last step
+    SteerResult Steps(const Bitmap &mask, Pointf step, int count)
+    {
+        SteerResult result = SteerResult::Waiting;
+        for (int i = 0; i < count; ++i)
+        {
+            result = Step(mask, step);
+            if (result == SteerResult::Blocked)
+                break;
+        }
+        return result;
+    }
+};
+
+int SignOf(float value)
+{
+    return (value > 0.f) ? 1 : ((value < 0.f) ? -1 : 0);
+}
+
+} // namespace
+
+TEST(Steering, OpenFloorGoesAtTheSpeed)
+{
+    const auto mask = MakeOpenMask(60, 40);
+    SteerRun run{Point(10, 10)};
+    EXPECT_EQ(SteerResult::Moved, run.Steps(*mask, Pointf(3.f, 0.f), 5));
+    EXPECT_EQ(Point(25, 10), run.Pos);
+    // a step shorter than a pixel waits, its length carried to the next
+    run = SteerRun{Point(10, 10)};
+    EXPECT_EQ(SteerResult::Waiting, run.Step(*mask, Pointf(0.5f, 0.25f)));
+    EXPECT_EQ(Point(10, 10), run.Pos);
+    run.Steps(*mask, Pointf(0.5f, 0.25f), 7);
+    EXPECT_EQ(Point(14, 12), run.Pos);
+    // up and left
+    run = SteerRun{Point(30, 30)};
+    run.Steps(*mask, Pointf(-2.f, -1.f), 4);
+    EXPECT_EQ(Point(22, 26), run.Pos);
+}
+
+TEST(Steering, WallAheadStopsAtTheLastWalkablePixel)
+{
+    // walkable up to x 19: a 7 pixel step stops at the wall, and does not cross a thin one either
+    const std::vector<std::string> rows(5, std::string(20, '.') + std::string(10, '#'));
+    const auto mask = MakeMask(rows);
+    SteerRun run{Point(10, 2)};
+    EXPECT_EQ(SteerResult::Moved, run.Step(*mask, Pointf(7.f, 0.f)));
+    EXPECT_EQ(Point(17, 2), run.Pos);
+    EXPECT_EQ(SteerResult::Moved, run.Step(*mask, Pointf(7.f, 0.f)));
+    EXPECT_EQ(Point(19, 2), run.Pos);
+    EXPECT_EQ(SteerResult::Blocked, run.Step(*mask, Pointf(7.f, 0.f)));
+    EXPECT_EQ(Point(19, 2), run.Pos);
+    EXPECT_EQ(Pointf(), run.Remainder);
+
+    const auto thin = MakeMask({"..........#.........", "..........#.........", "..........#........."});
+    run = SteerRun{Point(5, 1)};
+    run.Steps(*thin, Pointf(7.f, 0.f), 3);
+    EXPECT_EQ(Point(9, 1), run.Pos);
+}
+
+TEST(Steering, DiagonalSlidesAlongAnEdge)
+{
+    // the floor ends at row 3: a direction down and right slides right along it, without a zigzag
+    const auto mask = MakeMask({
+        "....................", //
+        "....................", //
+        "....................", //
+        "....................", //
+        "####################", //
+    });
+    SteerRun run{Point(2, 1)};
+    std::vector<Point> path;
+    for (int i = 0; i < 10; ++i)
+    {
+        run.Step(*mask, Pointf(1.f, 1.f));
+        path.push_back(run.Pos);
+    }
+    EXPECT_EQ(Point(12, 3), run.Pos);
+    for (size_t i = 2; i < path.size(); ++i)
+        EXPECT_EQ(3, path[i].Y) << "step " << i;
+}
+
+TEST(Steering, NearlyStraightIntoAWallSlidesAtItsSidewaysRate)
+{
+    // a wall at x 10: pushing right and a little down moves down only as fast as the direction's down component
+    const std::vector<std::string> rows(40, std::string(10, '.') + "#####");
+    const auto mask = MakeMask(rows);
+    SteerRun run{Point(9, 0)};
+    // between two pixels down the walk goes on without one
+    EXPECT_EQ(SteerResult::Waiting, run.Step(*mask, Pointf(2.f, 0.5f)));
+    EXPECT_EQ(SteerResult::Moved, run.Step(*mask, Pointf(2.f, 0.5f)));
+    EXPECT_EQ(Point(9, 1), run.Pos);
+    run.Steps(*mask, Pointf(2.f, 0.5f), 18);
+    EXPECT_EQ(Point(9, 10), run.Pos);
+    // straight into it the walk stops
+    EXPECT_EQ(SteerResult::Blocked, run.Step(*mask, Pointf(2.f, 0.f)));
+}
+
+TEST(Steering, CornerStops)
+{
+    const auto mask = MakeMask({
+        ".....#", //
+        ".....#", //
+        "######", //
+    });
+    SteerRun run{Point(2, 0)};
+    EXPECT_EQ(SteerResult::Blocked, run.Steps(*mask, Pointf(1.f, 1.f), 10));
+    EXPECT_EQ(Point(4, 1), run.Pos);
+}
+
+TEST(Steering, StraightDirectionNudgesUpASmallStep)
+{
+    // the floor's edge rises by one pixel at x 4, by two at x 8 and by three at x 12: a walk to the right along it
+    // climbs the first two (kSteerNudgeMax) and stops at the third
+    const auto mask = MakeMask({
+        "................", //
+        "................", //
+        "............####", //
+        "............####", //
+        "............####", //
+        "........########", //
+        "........########", //
+        "....############", //
+    });
+    ASSERT_EQ(2, kSteerNudgeMax);
+    SteerRun run{Point(1, 7)};
+    EXPECT_EQ(SteerResult::Blocked, run.Steps(*mask, Pointf(1.f, 0.f), 30));
+    EXPECT_EQ(Point(11, 4), run.Pos);
+    EXPECT_EQ(-1, run.NudgeSide);
+    // a direction that leans up slides up the higher step by its lean, to the end of the mask
+    run = SteerRun{Point(1, 7)};
+    EXPECT_EQ(SteerResult::Blocked, run.Steps(*mask, Pointf(1.f, -0.05f), 300));
+    EXPECT_EQ(Point(15, 0), run.Pos);
+}
+
+TEST(Steering, StraightDirectionStopsAtTheTipOfAnObstacle)
+{
+    // a horizontal bar met end on: both sides are free, and the walk does not choose one
+    const auto mask = MakeMask({
+        "...............", //
+        "...............", //
+        "........#######", //
+        "...............", //
+        "...............", //
+    });
+    SteerRun run{Point(2, 2)};
+    EXPECT_EQ(SteerResult::Blocked, run.Steps(*mask, Pointf(1.f, 0.f), 20));
+    EXPECT_EQ(Point(7, 2), run.Pos);
+    EXPECT_EQ(0, run.NudgeSide);
+}
+
+TEST(Steering, NoDiagonalStepBetweenWallCorners)
+{
+    const auto mask = MakeMask({
+        "....", //
+        ".#..", //
+        "#...", //
+    });
+    SteerRun run{Point(0, 1)};
+    EXPECT_EQ(SteerResult::Blocked, run.Step(*mask, Pointf(1.f, 1.f)));
+    EXPECT_EQ(Point(0, 1), run.Pos);
+}
+
+TEST(Steering, StartOffTheMaskDoesNotMove)
+{
+    const auto mask = MakeMask({"#...", "...."});
+    SteerRun run{Point(0, 0)};
+    EXPECT_EQ(SteerResult::Blocked, run.Step(*mask, Pointf(2.f, 0.f)));
+    EXPECT_EQ(Point(0, 0), run.Pos);
+    run = SteerRun{Point(-3, 1)};
+    EXPECT_EQ(SteerResult::Blocked, run.Step(*mask, Pointf(2.f, 0.f)));
+    EXPECT_EQ(Point(-3, 1), run.Pos);
+}
+
+TEST(Steering, ScaledMaskWorksInRoomCoordinates)
+{
+    // mask pixels of 3x3 room pixels: walkable up to room x 8
+    const auto mask = MakeMask({"...#", "...#"});
+    SteerRun run{Point(1, 1)};
+    for (int i = 0; i < 10; ++i)
+        run.Step(*mask, Pointf(2.f, 0.f), 3);
+    EXPECT_EQ(Point(8, 1), run.Pos);
+}
+
+// On a random mask, in 16 directions from the walkable points of a grid: no step moves against either component of
+// the direction, and every position is walkable
+TEST(Steering, NeverMovesAgainstTheDirection)
+{
+    std::vector<std::string> rows(40, std::string(60, '.'));
+    uint32_t seed = 4242u;
+    for (int i = 0; i < 500; ++i)
+    {
+        seed = seed * 1103515245u + 12345u;
+        const int x = (seed >> 8) % 60;
+        seed = seed * 1103515245u + 12345u;
+        const int y = (seed >> 8) % 40;
+        const int length = 1 + static_cast<int>((seed >> 4) % 6);
+        for (int j = 0; (j < length) && (x + j < 60); ++j)
+            rows[y][x + j] = '#';
+    }
+    const auto mask = MakeMask(rows);
+    int runs = 0;
+    for (int dir = 0; dir < 16; ++dir)
+    {
+        const float angle = dir * 3.14159265f / 8.f;
+        Pointf step(2.5f * std::cos(angle), 2.5f * std::sin(angle));
+        if (dir % 4 == 0) // exactly along an axis, as a d-pad gives it
+            step = Pointf(std::round(step.X), std::round(step.Y));
+        for (int y = 1; y < 40; y += 3)
+        {
+            for (int x = 1; x < 60; x += 3)
+            {
+                if (rows[y][x] == '#')
+                    continue;
+                ++runs;
+                SteerRun run{Point(x, y)};
+                for (int i = 0; i < 60; ++i)
+                {
+                    const Point was = run.Pos;
+                    run.Step(*mask, step);
+                    const Point moved = run.Pos - was;
+                    ASSERT_GE(moved.X * SignOf(step.X), 0) << "direction " << dir << " from " << x << "," << y;
+                    ASSERT_GE(moved.Y * SignOf(step.Y), 0) << "direction " << dir << " from " << x << "," << y;
+                    ASSERT_NE('#', rows[run.Pos.Y][run.Pos.X]) << "direction " << dir << " from " << x << "," << y;
+                }
+            }
+        }
+    }
+    EXPECT_GT(runs, 1500);
 }
