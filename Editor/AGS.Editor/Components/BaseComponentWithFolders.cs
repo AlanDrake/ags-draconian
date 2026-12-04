@@ -35,6 +35,8 @@ namespace AGS.Editor.Components
         }
 
         protected virtual void AddExtraManualNodesToTree() { }
+        // The key of the folder's icon in the project tree (GUIController.RegisterIcon)
+        protected virtual string GetFolderIconKey(FolderType folder) { return "GenericFolderIcon"; }
 
         protected readonly string TOP_LEVEL_COMMAND_ID;
         protected readonly string NODE_ID_PREFIX_FOLDER;
@@ -211,7 +213,7 @@ namespace AGS.Editor.Components
             }
             _folders.Add(nodeID, folder);
 
-            ProjectTreeItem newItem = _guiController.ProjectTree.AddTreeBranch(this, nodeID, folder.Name, "GenericFolderIcon");
+            ProjectTreeItem newItem = _guiController.ProjectTree.AddTreeBranch(this, nodeID, folder.Name, GetFolderIconKey(folder));
             newItem.AllowLabelEdit = true;
             newItem.LabelTextProperty = folder.GetType().GetProperty("Name");
             newItem.LabelTextDataSource = folder;

@@ -853,6 +853,12 @@
     <EmbeddedResource Include="Resources\customproperties.ico" />
     <EmbeddedResource Include="Resources\room-item-save.ico" />
     <EmbeddedResource Include="Resources\menu_file_save-room.over.ico" />
+    <EmbeddedResource Include="Resources\folder-debug.ico" />
+    <EmbeddedResource Include="Resources\menu_file_save-room.over-debug.ico" />
+    <EmbeddedResource Include="Resources\room-debug.ico" />
+    <EmbeddedResource Include="Resources\room-item-debug.ico" />
+    <EmbeddedResource Include="Resources\room-item-save-debug.ico" />
+    <EmbeddedResource Include="Resources\roomsareas-debug.ico" />
     <EmbeddedResource Include="Resources\word-wrap.ico" />
     <EmbeddedResource Include="Resources\menu_build_openfolder.over.ico" />
     <EmbeddedResource Include="Resources\menu_file_openfolder.ico" />

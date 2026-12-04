@@ -113,5 +113,24 @@ namespace AGS.Types
             Assert.That(doc.SelectSingleNode("/UnloadedRoom/Number").InnerText, Is.EqualTo(number.ToString()));
             Assert.That(doc.SelectSingleNode("/UnloadedRoom/Description").InnerText, Is.EqualTo(description.ToString()));
         }
+
+        [Test]
+        public void WritesDebugOnlyOnlyWhenSet()
+        {
+            Assert.That(_unloadedRoom.ToXmlDocument().SelectSingleNode("/UnloadedRoom/DebugOnly"), Is.Null);
+
+            _unloadedRoom.DebugOnly = true;
+            XmlDocument doc = _unloadedRoom.ToXmlDocument();
+            Assert.That(doc.SelectSingleNode("/UnloadedRoom/DebugOnly").InnerText, Is.EqualTo("True"));
+            Assert.That(new UnloadedRoom(doc.SelectSingleNode("UnloadedRoom")).DebugOnly, Is.True);
+        }
+
+        [Test]
+        public void RoomDataDoesNotHoldDebugOnly()
+        {
+            // The game's (Game.agf) only: the room's data.xml would be a second copy
+            Room room = new Room(1) { DebugOnly = true };
+            Assert.That(room.ToXmlDocument().SelectSingleNode("/Room/DebugOnly"), Is.Null);
+        }
     }
 }

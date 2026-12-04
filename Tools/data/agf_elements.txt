@@ -34,7 +34,7 @@ Sprite.Source: FileName Frame ImportAsTile ImportColorDepth ImportHeight ImportM
 TextParserWord: Type Word WordGroup
 TextWindowGUI: BackgroundColor BackgroundImage BlendMode Controls ID Name Padding Properties ScriptModule ScriptName TextColor
 Translation: Name
-UnloadedRoom: Description Number
+UnloadedRoom: DebugOnly Description Number
 View: ID Loops ScriptName
 ViewFrame: Delay EventName Flip ID Image Sound XOffset YOffset
 ViewLoop: Frames ID RunNextLoop

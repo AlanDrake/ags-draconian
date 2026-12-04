@@ -62,7 +62,7 @@ namespace AGS.Types
                 { "TextParserWord", () => new TextParserWord() },
                 { "TextWindowGUI", () => new TextWindowGUI() },
                 { "Translation", () => new Translation("Name", "Base") },
-                { "UnloadedRoom", () => new UnloadedRoom(1) },
+                { "UnloadedRoom", () => new UnloadedRoom(1) { DebugOnly = true } }, // DebugOnly is written only when set
                 { "View", () => new View() },
                 { "ViewFrame", () => new ViewFrame() },
                 { "ViewLoop", () => new ViewLoop() },

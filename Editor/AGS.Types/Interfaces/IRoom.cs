@@ -10,6 +10,8 @@ namespace AGS.Types
 		string Description { get; set; }
 		string FileName { get; }
 		bool StateSaving { get; }
+		// Left out of a release build; a room folder can mark it too (UnloadedRoomFolder.DebugOnly)
+		bool DebugOnly { get; set; }
 		string ScriptFileName { get; }
 		Script Script { get; }
         string Directory { get; }

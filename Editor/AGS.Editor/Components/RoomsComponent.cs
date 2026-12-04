@@ -32,13 +32,26 @@ namespace AGS.Editor.Components
         private const string COMMAND_LOAD_ROOM = "LoadRoom";
         private const string COMMAND_SAVE_ROOM = "SaveRoom";
         private const string COMMAND_CHANGE_NUMBER = "ChangeRoomID";
+        private const string COMMAND_DEBUG_ONLY_ROOM = "DebugOnlyRoom";
+        private const string COMMAND_DEBUG_ONLY_FOLDER = "DebugOnlyRoomFolder";
+        private const string MENU_TEXT_DEBUG_ONLY = "Debug only (left out of release builds)";
 
         private const string ROOM_ICON = "RoomsIcon";
         private const string ROOM_ICON_UNLOADED = "RoomIcon";
         private const string ROOM_ICON_LOADED = "RoomColorIcon";
         private const string ROOM_ICON_SAVE_UNLOADED = "RoomIconSaving";
         private const string ROOM_ICON_SAVE_LOADED = "RoomColorIconSaving";
+        private const string FOLDER_ICON_DEBUG = "RoomFolderIconDebug";
         private const string SCRIPT_ICON = "ScriptIcon";
+        // A room or folder that a release build leaves out has the icon it would have, with a "D"
+        private static readonly Dictionary<string, string> DEBUG_ONLY_ICONS = new Dictionary<string, string>
+        {
+            { ROOM_ICON, "RoomsIconDebug" },
+            { ROOM_ICON_UNLOADED, "RoomIconDebug" },
+            { ROOM_ICON_LOADED, "RoomColorIconDebug" },
+            { ROOM_ICON_SAVE_UNLOADED, "RoomIconSavingDebug" },
+            { ROOM_ICON_SAVE_LOADED, "RoomColorIconSavingDebug" },
+        };
 
         // First (lowest) room number to suggest to the user
         private const int FIRST_SUGGESTED_ROOM_NUMBER = 1;
@@ -91,6 +104,12 @@ namespace AGS.Editor.Components
             _guiController.RegisterIcon("MenuIconSaveRoom", Resources.ResourceManager.GetIcon("menu_file_save-room.ico"));
             _guiController.RegisterIcon(ROOM_ICON_SAVE_UNLOADED, Resources.ResourceManager.GetIcon("room-item-save.ico"));
             _guiController.RegisterIcon(ROOM_ICON_SAVE_LOADED, Resources.ResourceManager.GetIcon("menu_file_save-room.over.ico"));
+            _guiController.RegisterIcon(DEBUG_ONLY_ICONS[ROOM_ICON], Resources.ResourceManager.GetIcon("room-debug.ico"));
+            _guiController.RegisterIcon(DEBUG_ONLY_ICONS[ROOM_ICON_UNLOADED], Resources.ResourceManager.GetIcon("room-item-debug.ico"));
+            _guiController.RegisterIcon(DEBUG_ONLY_ICONS[ROOM_ICON_LOADED], Resources.ResourceManager.GetIcon("roomsareas-debug.ico"));
+            _guiController.RegisterIcon(DEBUG_ONLY_ICONS[ROOM_ICON_SAVE_UNLOADED], Resources.ResourceManager.GetIcon("room-item-save-debug.ico"));
+            _guiController.RegisterIcon(DEBUG_ONLY_ICONS[ROOM_ICON_SAVE_LOADED], Resources.ResourceManager.GetIcon("menu_file_save-room.over-debug.ico"));
+            _guiController.RegisterIcon(FOLDER_ICON_DEBUG, Resources.ResourceManager.GetIcon("folder-debug.ico"));
 
             MenuCommands commands = new MenuCommands(GUIController.FILE_MENU_ID, 50);
             commands.Commands.Add(new MenuCommand(COMMAND_SAVE_ROOM, "Save Room", Keys.Control | Keys.R, "MenuIconSaveRoom"));
@@ -185,6 +204,23 @@ namespace AGS.Editor.Components
                 _agsEditor.CurrentGame.RootRoomFolder.Sort(true);
                 RePopulateTreeView();
                 RoomListTypeConverter.SetRoomList(_agsEditor.CurrentGame.Rooms);
+            }
+            else if (controlID == COMMAND_DEBUG_ONLY_ROOM)
+            {
+                UnloadedRoom room = FindRoomByID(_rightClickedRoomNumber);
+                room.DebugOnly = !room.DebugOnly;
+                if (_loadedRoom != null && _loadedRoom.Number == room.Number)
+                {
+                    _loadedRoom.DebugOnly = room.DebugOnly;
+                    _guiController.RefreshPropertyGrid();
+                }
+                RePopulateTreeView(GetItemNodeID(room));
+            }
+            else if (controlID == COMMAND_DEBUG_ONLY_FOLDER)
+            {
+                UnloadedRoomFolder folder = _folders[_rightClickedID];
+                folder.DebugOnly = !folder.DebugOnly;
+                RePopulateTreeView(_rightClickedID);
             }
 			else if (controlID.StartsWith(TREE_PREFIX_ROOM_SETTINGS))
 			{
@@ -1097,7 +1133,8 @@ namespace AGS.Editor.Components
                 }
 
                 ProjectTree treeController = _guiController.ProjectTree;
-                treeController.ChangeNodeIcon(this, TREE_PREFIX_ROOM_NODE + _loadedRoom.Number, _loadedRoom.StateSaving ? ROOM_ICON_SAVE_UNLOADED : ROOM_ICON_UNLOADED);
+                treeController.ChangeNodeIcon(this, TREE_PREFIX_ROOM_NODE + _loadedRoom.Number,
+                    RoomNodeIcon(_loadedRoom.Number, _loadedRoom.StateSaving ? ROOM_ICON_SAVE_UNLOADED : ROOM_ICON_UNLOADED));
                 treeController.ChangeNodeIcon(this, TREE_PREFIX_ROOM_SETTINGS + _loadedRoom.Number, ROOM_ICON_UNLOADED);
             }
 
@@ -1141,7 +1178,8 @@ namespace AGS.Editor.Components
 
             // Load the room into the editing state;
             // currently AGS Editor supports only a single room in edit state.
-           _loadedRoom = new Room(LoadData(newRoom)) { Script = newRoom.Script };
+           // DebugOnly is the game's (Game.agf), not in the room's data.xml
+           _loadedRoom = new Room(LoadData(newRoom)) { Script = newRoom.Script, DebugOnly = newRoom.DebugOnly };
 
             // Update and fixup room as necessary
             CheckRoomForValidity(_loadedRoom, errors);
@@ -1372,7 +1410,8 @@ namespace AGS.Editor.Components
 					}
 
                     ProjectTree treeController = _guiController.ProjectTree;
-					treeController.ChangeNodeIcon(this, TREE_PREFIX_ROOM_NODE + _loadedRoom.Number, _loadedRoom.StateSaving ? ROOM_ICON_SAVE_LOADED : ROOM_ICON);
+					treeController.ChangeNodeIcon(this, TREE_PREFIX_ROOM_NODE + _loadedRoom.Number,
+                        RoomNodeIcon(_loadedRoom.Number, _loadedRoom.StateSaving ? ROOM_ICON_SAVE_LOADED : ROOM_ICON));
 					treeController.ChangeNodeIcon(this, TREE_PREFIX_ROOM_SETTINGS + _loadedRoom.Number, ROOM_ICON_LOADED);
 
 					_guiController.ShowOutputPanel(errors);
@@ -1475,6 +1514,13 @@ namespace AGS.Editor.Components
                     ScriptEditor scriptEditor = ((ScriptEditor)doc.Control);
                     scriptEditor.UpdateWindowTitle(); // TODO: achieve this using events instead of direct call
                 }
+            }
+
+            if ((propertyName == UnloadedRoom.PROPERTY_NAME_DEBUG_ONLY) && (_loadedRoom != null))
+            {
+                UnloadedRoom room = FindRoomByID(_loadedRoom.Number);
+                room.DebugOnly = _loadedRoom.DebugOnly;
+                RePopulateTreeView(GetItemNodeID(room));
             }
 
             if ((propertyName == UnloadedRoom.PROPERTY_NAME_NUMBER) && (_loadedRoom != null))
@@ -1617,6 +1663,48 @@ namespace AGS.Editor.Components
             }
             menu.Add(MenuCommand.Separator);
             menu.Add(new MenuCommand(COMMAND_SORT_BY_NUMBER, "Sort rooms by number", null));
+            if (controlID != TOP_LEVEL_COMMAND_ID)
+            {
+                UnloadedRoomFolder folder = _folders[controlID];
+                menu.Add(MenuCommand.Separator);
+                menu.Add(MakeDebugOnlyCommand(COMMAND_DEBUG_ONLY_FOLDER, folder.DebugOnly,
+                    GetRootFolder().FindDebugOnlyFolderOf(folder)));
+            }
+        }
+
+        // The menu item that marks a room or a folder Debug only. Marked through a folder that
+        // holds it, it is checked, names that folder and is disabled: the mark is unset there.
+        private static MenuCommand MakeDebugOnlyCommand(string commandId, bool markedItself, UnloadedRoomFolder markedFolder)
+        {
+            bool throughFolder = !markedItself && markedFolder != null;
+            MenuCommand command = new MenuCommand(commandId,
+                throughFolder ? $"Debug only (through the folder \"{markedFolder.Name}\")" : MENU_TEXT_DEBUG_ONLY, null);
+            command.Checked = markedItself || throughFolder;
+            command.Enabled = !throughFolder;
+            return command;
+        }
+
+        // Whether a release build leaves the room out: it is marked, or a folder that holds it is
+        private bool IsRoomDebugOnly(IRoom room)
+        {
+            return room.DebugOnly || GetRootFolder().FindDebugOnlyFolderOf(room) != null;
+        }
+
+        // The icon of a room's node: the debug-only variant of the given one, if the room is
+        private string RoomNodeIcon(IRoom room, string iconKey)
+        {
+            return IsRoomDebugOnly(room) ? DEBUG_ONLY_ICONS[iconKey] : iconKey;
+        }
+
+        private string RoomNodeIcon(int roomNumber, string iconKey)
+        {
+            UnloadedRoom room = FindRoomByID(roomNumber);
+            return room != null ? RoomNodeIcon(room, iconKey) : iconKey;
+        }
+
+        protected override string GetFolderIconKey(UnloadedRoomFolder folder)
+        {
+            return GetRootFolder().FindDebugOnlyFolderOf(folder) != null ? FOLDER_ICON_DEBUG : base.GetFolderIconKey(folder);
         }
 
         public override IList<MenuCommand> GetContextMenu(string controlID)
@@ -1634,9 +1722,12 @@ namespace AGS.Editor.Components
                 menu.Add(new MenuCommand(COMMAND_LOAD_ROOM, "Edit this room", null));
                 menu.Add(MenuCommand.Separator);
                 menu.Add(new MenuCommand(COMMAND_CHANGE_NUMBER, "Change room's number", null));
-                menu.Add(new MenuCommand(COMMAND_DELETE_ITEM, "Delete this room", null));                
+                menu.Add(new MenuCommand(COMMAND_DELETE_ITEM, "Delete this room", null));
                 menu.Add(MenuCommand.Separator);
                 menu.Add(new MenuCommand(COMMAND_CREATE_TEMPLATE, "Create template from room...", null));
+                UnloadedRoom room = FindRoomByID(_rightClickedRoomNumber);
+                menu.Add(MenuCommand.Separator);
+                menu.Add(MakeDebugOnlyCommand(COMMAND_DEBUG_ONLY_ROOM, room.DebugOnly, GetRootFolder().FindDebugOnlyFolderOf(room)));
             }
             return menu;
         }
@@ -2015,7 +2106,8 @@ namespace AGS.Editor.Components
 			}
 
 			ProjectTree treeController = _guiController.ProjectTree;
-			ProjectTreeItem treeItem = treeController.AddTreeBranch(this, GetItemNodeID(room), GetItemNodeLabel(room), nodeIconName);
+			ProjectTreeItem treeItem = treeController.AddTreeBranch(this, GetItemNodeID(room), GetItemNodeLabel(room),
+                RoomNodeIcon(room, nodeIconName));
 			treeController.AddTreeLeaf(this, TREE_PREFIX_ROOM_SETTINGS + room.Number, "Edit room", iconName);
             treeController.AddTreeLeaf(this, TREE_PREFIX_ROOM_SCRIPT + room.Number, "Room script", SCRIPT_ICON);
             return treeItem;

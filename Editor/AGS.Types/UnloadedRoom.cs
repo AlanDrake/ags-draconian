@@ -22,12 +22,14 @@ namespace AGS.Types
 		public const int HIGHEST_ROOM_NUMBER_ALLOWED = 999;
 		public const string PROPERTY_NAME_DESCRIPTION = "Description";
 		public const string PROPERTY_NAME_NUMBER = "Number";
+        public const string PROPERTY_NAME_DEBUG_ONLY = "DebugOnly";
         // FIXME: I don't think that rooms themselves should define their directory,
         // as AGS.Types can be used by the third-party tools for other purposes.
         public const string ROOM_DIRECTORY = "Rooms";
 
         protected int _number;
         protected string _description;
+        protected bool _debugOnly;
         protected Script _script = null;
 
         public static bool DoRoomDirectoryExist(int roomNumber)
@@ -77,6 +79,20 @@ namespace AGS.Types
         {
             get { return _description; }
             set { _description = value; }
+        }
+
+        // Kept in Game.agf only: ToXml writes it, and only when set. A Room inherits the property,
+        // and its data.xml does not hold it: the room editor copies it to and from the game's room.
+        [AGSNoSerialize]
+        [DisplayName(PROPERTY_NAME_DEBUG_ONLY)]
+        [Description("Whether a release build leaves this room out: a build with Debug mode off in General Settings. " +
+            "A room folder can be marked Debug only too, for every room in it")]
+        [Category("Design")]
+        [DefaultValue(false)]
+        public bool DebugOnly
+        {
+            get { return _debugOnly; }
+            set { _debugOnly = value; }
         }
 
         [Description("The filename containing this room")]
@@ -165,7 +181,13 @@ namespace AGS.Types
 
         public virtual void ToXml(XmlTextWriter writer)
         {
-            SerializeUtils.SerializeToXML(this, writer);
+            SerializeUtils.SerializeToXML(this, writer, false);
+            // Only when set: the projects that do not use it stay as they were
+            if (_debugOnly)
+            {
+                writer.WriteElementString(PROPERTY_NAME_DEBUG_ONLY, "True");
+            }
+            writer.WriteEndElement();
         }
 
         public int CompareTo(object other)

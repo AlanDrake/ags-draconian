@@ -22,6 +22,8 @@ namespace AGS.Types
         protected abstract TFolder CreateFolder(XmlNode node, System.Version xmlVersion);
         protected abstract TFolderItem CreateItem(XmlNode node, System.Version xmlVersion);
         protected virtual void ToXmlExtend(XmlTextWriter writer) { }
+        // Writes more attributes of the folder's element, after its Name
+        protected virtual void ToXmlAttributes(XmlTextWriter writer) { }
 
         protected delegate bool EqualsDelegate<TId>(TFolderItem folderItem, TId id);        
 
@@ -315,6 +317,7 @@ namespace AGS.Types
         {
             writer.WriteStartElement(this.XmlFolderNodeName);
             writer.WriteAttributeString("Name", _name);
+            ToXmlAttributes(writer);
 
             writer.WriteStartElement("SubFolders");
             foreach (TFolder folder in _subFolders)
