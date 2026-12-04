@@ -351,6 +351,9 @@ void start_character_turning(Character *ch, int use_loop, bool use_diagloops);
 // Sets the loop of a walking character according to the direction of its current move, either right away or,
 // when the game turns characters while they walk, by turning it step by step. Does nothing if the move has no speed.
 void fix_player_sprite(Character *ch, const MoveList &cmls);
+// Gives a walking character the loop use_loop: at once, or by turning to it step by step when the game turns
+// characters as they walk (OPT_CHARTURNWHENWALK) and the character does too
+void face_walk_loop(Character *ch, int use_loop);
 int has_hit_another_character(Game &game, int source_char);
 // Does the next move from the character's movelist.
 // Returns 1 if the character is now waiting for another one to move, otherwise 0.

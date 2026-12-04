@@ -2248,11 +2248,15 @@ static bool StartSteeredWalk(Character *ch)
     return true;
 }
 
-// Faces the character the direction it is asked to walk in, without turning. A loop that the direction turned by a
-// few degrees either way would also give is kept, so that a stick held near the border of two loops does not make
-// the character flicker between them.
+// Faces the character the direction it is asked to walk in, turning to it as a walk turns to a new stage
+// (face_walk_loop), during which it does not move. A loop that the direction turned by a few degrees either way
+// would also give is kept, so that a stick held near the border of two loops does not make the character flicker
+// between them or start a turn.
 static void FaceSteerDirection(Character *ch, float dx, float dy)
 {
+    // a turn under way ends before the next one starts
+    if (ch->IsTurning())
+        return;
     const int loop = GetDirectionalLoop(ch, dx, dy);
     if (loop == ch->Loop)
         return;
@@ -2261,7 +2265,7 @@ static void FaceSteerDirection(Character *ch, float dx, float dy)
     if ((GetDirectionalLoop(ch, dx * cos_m - dy * sin_m, dx * sin_m + dy * cos_m) == ch->Loop) ||
         (GetDirectionalLoop(ch, dx * cos_m + dy * sin_m, -dx * sin_m + dy * cos_m) == ch->Loop))
         return;
-    ch->Loop = loop;
+    face_walk_loop(ch, loop);
 }
 
 void Character_WalkDirection(Character *ch, float dx, float dy)
@@ -2551,7 +2555,6 @@ void start_character_turning(Character *ch, int use_loop, bool use_diagloops)
 
 void fix_player_sprite(Character *ch, const MoveList &cmls)
 {
-    Game &game = Game::Current();
     const float xpmove = cmls.GetCurrentSpeed().X;
     const float ypmove = cmls.GetCurrentSpeed().Y;
 
@@ -2559,8 +2562,12 @@ void fix_player_sprite(Character *ch, const MoveList &cmls)
     if ((xpmove == 0.f) && (ypmove == 0.f))
         return;
 
-    const int use_loop = GetDirectionalLoop(ch, xpmove, ypmove, cmls.GetRunParams().IsForward());
+    face_walk_loop(ch, GetDirectionalLoop(ch, xpmove, ypmove, cmls.GetRunParams().IsForward()));
+}
 
+void face_walk_loop(Character *ch, int use_loop)
+{
+    Game &game = Game::Current();
     if ((game.Options[OPT_CHARTURNWHENWALK] == 0) || ((ch->Flags & CHF_NOTURNWHENWALK) != 0))
     {
         ch->Loop = use_loop;
