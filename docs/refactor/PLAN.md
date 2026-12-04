@@ -102,6 +102,7 @@ host ring, not a redesign. 5.5 step 5 is postponed by the user (2026-12-01), not
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
 | 1 | **4.5 + 3.6 on what had no comment pass**: batches 9 and 10 are done (2026-12-02 and 2026-12-03, LOG.md "Batch 9", "Batch 10": every file outside the compiler, the tests and `Plugins/agspalrender`, under the new comment rules; findings OPEN.md "4.5 batch 10"). The tests get no pass of their own (STYLE.md "Tests", 2026-12-03: their comments are fixed when a test is edited; their TODO/FIXMEs, stale names and camelCase locals were cleaned the same day). Left: `Plugins/agspalrender` (after 7.2), `Engine/gfx/ogl_headers.h` (50 lines), and the compiler (`Compiler/`), which waits for a plan by function groups. Files without a pass: `.compare/helpers/b10/untouched.py`; brief `.compare/briefs/brief-45-batch10.md` (agents never run `prepush.py`) | Comments that say what a declaration's signature does not, nothing for the obvious (STYLE.md "Comments", 2026-12-02) | Sonnet 5.5, `medium`, parallel subagents, Opus 5.5 supervises; the compiler's plan Fable 5.2 |
+| 1a | **F.4 Directional walking** (the user, 2026-12-04): steps 1 and 2 done and committed 2026-12-04 (not pushed); left: a run in a game, the auto-test case with the test game's next release | A game played with a stick; the design is done (WALK-DIRECTION.md) | Opus 5.5, `high` |
 | 2 | **Upstream, when convenient:** U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192); `ags4-41-fixes` (#3227) is merged | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
 
 ---
@@ -907,6 +908,32 @@ New behaviour of the fork, asked for by the user; not part of the refactor and n
   it, D3D11's built-in shaders went back to being compiled at start (history rewritten: with D3D9 gone there is no
   reason to precompile them, the user). Left: the run on GLES2 (Web), OPEN.md; the shader asks `highp` where the
   GPU has it.
+- [ ] **F.4 Directional walking** (the user, 2026-12-04; design: [WALK-DIRECTION.md](WALK-DIRECTION.md)). For a
+  game played with a stick: `Character.PathFinder` and `Character.WalkDirection(float dx, float dy)`, both at the
+  script API level `v400_34`, beside `Joystick.Rumble` (no new level). Decided by the user: a `WalkDirection`
+  command expires two character updates after the last call (no saved state); `MoveDirection` comes later, when a
+  game needs it. Before F.2, which would replace the steering's own sub-pixel remainder with the position's.
+  1. `Character.PathFinder`: a `RoomPathfinder` with a source character (`prepare_walkable_areas(ch->ID)`, as
+     the character's walks use). First the restore of both pathfinder types, which no save could do (found
+     2026-12-04, upstream too: `AGSDeSerializer` knows neither type name): each is one `int32`, an entry of
+     another size refused (a revision 5 `RoomPathfinder` has none); `kSaveRev_Current` 6 (a revision 5 save kept
+     locally first).
+  2. `Character.WalkDirection`: `game/navigation/steering.{h,cpp}` as a pure function with its tests, the
+     steered state as a live one-stage `MoveList`, expiry; the auto-test case with the test game's next
+     release.
+  *Status (2026-12-04):* step 1 done: `RoomPathfinder::Create(source_char)`, `Character_GetPathFinder`,
+  `kSaveRev_Pathfinders` (6); tests `LoadedRoomWithCharacters.*` (`room_state_test.cpp`: what each pathfinder sees
+  of two solid characters, the restore, the refused revision 5 entry); the revision 5 save kept in
+  `.compare/save-revisions/rev5-scalefactor` restores; `prepush --auto --quick --base HEAD` passed. No manual page
+  in this repository (the header's comments only). Step 2 done the same day: `SteerStep`
+  (`game/navigation/steering.{h,cpp}`, tests `Steering.*` in `route_finder_test.cpp`), `kMoveStage_Steered`,
+  `MoveListOp::CalcMoveStep` (shared with `CalculateMoveStage`), `Character_WalkDirection`, five `Transient`
+  members of `CharacterState`, expiry in `UpdateCharacterMoving`; tests `LoadedRoomWithCharacters.WalkDirection*`.
+  Where it differs from the design: WALK-DIRECTION.md "As built" (expiry after one update; a straight pixel never
+  slides at full speed). Committed the same day, one commit per step (step 1's cut from the shared tree and built
+  and tested alone in a worktree); `prepush --auto --quick` passed on both, the rest of `--auto` is for the push.
+  Left: the auto-test case (`test-walkdirection.asc`, with the test game's next release), a run in a game, the
+  manual.
 
 ---
 
