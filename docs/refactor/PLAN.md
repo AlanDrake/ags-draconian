@@ -90,7 +90,7 @@ C2 is the fork's own save format (D8). The saves of upstream's engines, of any v
 Kept current as tasks land. Model and effort are recommendations for an AI session. The open items of finished
 tasks are in [OPEN.md](OPEN.md). Done (dates, measurements and bugs found on the way: [LOG.md](LOG.md)): phases
 0–2, 3.1, 3.2 (with 3.2c), 3.3, 3.4-1 to 3.4-4, 3.5, 3.7, 4.1, 5.1 steps 1 to 3, 5.1a, 5.2, 5.3,
-5.5 steps 1 to 4, 5.8, 5.9 steps 1 to 4 (step 3: the character, where it stops), 5.10 (closed with three operations left as copies), 5.11, 5.12, 5.13, 5.14, 5.15, 5.16, 2.10a, 2.10b item 2, 6.7a, 6.7d, 6.9, 7.1 (but 7.1n), F.1 (gamepad vibration, a feature), 5.17, F.3 (but its run on GLES2), 4.4 for the graphics drivers. The commits of 2026-12-01 (5.9 step 4, 5.8 step 2, 5.10, the script API level floor): LOG.md "The commits of 2026-12-01", "The script API level floor". Left of 5.9: step 5 (`RoomDef`, with 6.7e, and `GameDef`). The fork does not
+5.5 steps 1 to 4, 5.8, 5.9 steps 1 to 4 (step 3: the character, where it stops), 5.10 (closed with three operations left as copies), 5.11, 5.12, 5.13, 5.14, 5.15, 5.16, 2.10a, 2.10b item 2, 6.7a, 6.7d, 6.9, 7.1 (but 7.1n), F.1 (gamepad vibration, a feature), 5.17, F.3 (but its run on GLES2), F.5 (the player's preferred languages, a feature), 4.4 for the graphics drivers. The commits of 2026-12-01 (5.9 step 4, 5.8 step 2, 5.10, the script API level floor): LOG.md "The commits of 2026-12-01", "The script API level floor". Left of 5.9: step 5 (`RoomDef`, with 6.7e, and `GameDef`). The fork does not
 wait for upstream review: a fork-only move that would conflict with an open offer is preceded by a tag of the
 pre-move tree for `port.py`. The redesign of the engine is closed, and everything up to 5.5 step 4 is pushed (2026-12-01, with a full CI run: LOG.md
 "5.5 step 4"; macOS has built nothing since 5.11, OPEN.md); 5.15 (the script VM
@@ -934,6 +934,13 @@ New behaviour of the fork, asked for by the user; not part of the refactor and n
   and tested alone in a worktree); `prepush --auto --quick` passed on both, the rest of `--auto` is for the push.
   Left: the auto-test case (`test-walkdirection.asc`, with the test game's next release), a run in a game, the
   manual.
+- [x] **F.5 The player's preferred languages** (2026-12-04; LOG.md "F.5"). For a game that picks its
+  translation at the start: `static String[] System.GetPreferredLanguages()` at the script API level `v400_34` (no new
+  level, as F.4), a list chosen by the user over a single value: the player's languages, most preferred first (the
+  user: "in order of priority"), each once, as `de_CH` or `fr`; empty when the system gives none. From
+  `SDL_GetPreferredLocales`, but on Linux and FreeBSD from the environment in gettext's order, which SDL does not keep.
+  Tried by the user in a game; `prepush.py --auto` passed on the laptop. Left: the auto-test case with the test
+  game's next release, the manual.
 
 ---
 

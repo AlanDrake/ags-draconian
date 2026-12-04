@@ -30,6 +30,7 @@ items. [PLAN.md](PLAN.md) "Next up" says which tasks are next.
 - 5.5 step 1: Allegro starts with red and blue the other way round from the fork's pixel formats (`DEFAULT_RGB_*_SHIFT_*`, `aintern.h`), so only the green and alpha shifts are constants to MSVC's whole-program optimization; with the fork's values as the initial ones every shift in every blender would be one (third-party code; not measured).
 - 5.5 step 1: the 18 blender functions of `blender.cpp` have reserved names (`_blender_masked_add32`...) and are external without a declaration; a `[rename]` in a hot-path file.
 - 5.5 step 1, the two `Path` functions' behaviour as Allegro had it, pinned in `path_test.cpp`: a Windows UNC path is taken as a path on the current drive; `IsSameOrSubDir` compares with case on Windows; a name that ends in `..` (`b../`) counts as a step out of the parent; `q:foo` for a drive that does not exist ends the process in the C runtime's invalid-parameter handler (read, not run).
+- F.5: a script cannot tell whether the player chose the game's own language in setup or chose nothing (`[language] translation` is empty either way, in the shipped `acsetup.cfg` too), so a game that picks its translation by `System.GetPreferredLanguages` at every start overrides that choice; a game can pick at its first start only and keep its own mark. An engine-side answer (the key present in the player's own config) would be an API of its own.
 
 ## To fix (the task that takes it)
 

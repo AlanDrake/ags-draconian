@@ -63,7 +63,8 @@ Entry points, in reading order:
 - `Compiler/script/` **is the new compiler** (upstream: `script2/`; the old one is gone).
 - Fork features the upstream auto-test does not cover: Opacity 0-255 (not Transparency 0-100), tints 0-255,
   PO translation sources, D3D11 pixel-shader blenders, fake gamma, `DrawingSurface` primitives, gamepad vibration
-  (`Joystick.Rumble`, at the fork's own script API level `v400_34`). The fork's test game is `AlanDrake/ags-test-games` branch
+  (`Joystick.Rumble`, at the fork's own script API level `v400_34`), the player's preferred languages
+  (`System.GetPreferredLanguages`, the same level). The fork's test game is `AlanDrake/ags-test-games` branch
   `ags4-draconian`.
 - `Game.agf` and `Rooms/<n>/data.xml` are read through tables (`Tools/data/xml_fields.h`, drift guard
   `Tools/data/agf_elements.txt`), upstream through one `ValueParser` line per property: kept on purpose, an

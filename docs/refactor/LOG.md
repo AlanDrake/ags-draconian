@@ -5807,6 +5807,52 @@ has sprites after it (OPEN.md).
   identical code (mechanical). `prepush.py --auto` on the laptop, every stage the files need, `msbuild` (5 solutions),
   `linux` (1677 tests), `emscripten` and `libcxx` included: all passed. Not compiled: macOS, iOS, Android.
 
+### F.5: the player's preferred languages
+
+2026-12-04, Opus 5.5; the research before and the review after by agents (a workflow each).
+
+- **What:** `static String[] System.GetPreferredLanguages()` (`agsdefns.sh`, under `SCRIPT_API_v400_34`), for a game
+  that picks its translation at the start. The user chose the list over a single value (a player whose first
+  language the game lacks gets the next) and the strict order of priority. Nothing read the player's language
+  before: `System.LocaleName` is the game's text language as a C++ collation locale, and no upstream issue or PR
+  proposes such an API (searched 2026-12-04).
+- **How:** `sys_get_preferred_languages` (`platform/base/sys_main.cpp`, beside the other SDL wrappers) asks the system
+  at every call (no state: nothing to save or exchange) and gives each entry the form of a game's text language
+  through `sys_make_language_name`: the language in lower case, a region of two letters or three digits in upper
+  case; a script, a codeset, a modifier and an extension (`-u-`, `-x-`) left out; `C` and `POSIX` dropped; each name
+  once. It is the form of the game file (`data_file_writer.cpp` writes the Editor's `en-US` as `en_US`) and of the
+  translations (`en_US`). `System_GetPreferredLanguages` (`game/system.cpp`) gives the list to the script as a
+  `String[]`, empty and never null when the system gives none. The start logs it beside the game's text language
+  ("Player's preferred languages: ...").
+- **What each system gives** (SDL 2.30's readers, read in its source): Windows the display languages
+  (`GetUserPreferredUILanguages`), not the regional formats; macOS and iOS the Language & Region list; Android the
+  device's one locale; a browser its own list. Linux and FreeBSD: SDL reads `LANG` before `LANGUAGE` and neither
+  `LC_ALL` nor `LC_MESSAGES`, so KDE with the language French and the formats of the United States
+  (`LANG=en_US.UTF-8`, `LANGUAGE=fr:en_US`) would give `en_US` first; the engine reads the environment itself there,
+  in gettext's order (`sys_make_gettext_languages`: `LANGUAGE`, then the first set of `LC_ALL`, `LC_MESSAGES`,
+  `LANG`; nothing in the `C` locale). The environment variable `SDL_PREFERRED_LOCALES` (`de_CH,fr`) replaces all of
+  it on every system, which is how a game's choice is tried.
+- **The review** (three angles, each finding given to a skeptic; 13 confirmed, 2 refuted) changed: Chinese with a
+  script and no region of it gets the script's usual region (iOS adds the device's region: `zh-Hant-US` and
+  `zh-Hans-US` both became `zh_US` and were merged; now `zh_TW` and `zh_CN`, as Windows names them); Android's
+  withdrawn `iw`, `in`, `ji` become `he`, `id`, `yi`; an extension's subtags are no region; the Linux order above;
+  comments that misdescribed SDL's split and when the list is empty. Kept: a name that SDL's 128-byte buffer cuts at
+  its end (the hint, and Unix before this change) is taken as it is.
+- **Tests:** `PreferredLanguages.NameHasTheFormOfAGameTextLanguage` (each system's way of naming a language, as SDL
+  passes it on), `.UnixEnvironmentInGettextsOrder`, `PreferredLanguagesFromSDL.*` (the script's array through SDL
+  with its hint: the order, each once, empty and not null); `ScriptExports`' snapshot; `ScriptApiHeader` compiles
+  the declaration at `v400_34`. Tried by the user in a game on Windows (MSBuild Release x64, the Editor and the
+  engine), with SDL_PREFERRED_LOCALES and without: "it works as expected".
+- **Verified:** `prepush.py --auto --base 2a4a2120a` on the laptop (the desktop run was stopped at the user's
+  request), every stage the files need: format, helpers, layers, buildlists, tidy, build with its tests, headers,
+  libcxx, emscripten, linux (1706 tests under GCC, the Linux branch with them), msbuild (5 solutions, Editor NUnit).
+- **Found on the way:** the `linux` stage failed `DataFileWriter.RoomNamesBlockOfReleaseBuildLeavesOutDebugOnlyRooms`
+  (the debug rooms, `29eba856d`): it read from a `VectorStream` over a temporary vector, which the stream keeps by
+  reference; MSVC's heap still held the bytes. Fixed in that commit (unpushed), the vector named.
+- **Not verified:** the branch for an SDL older than 2.0.14 (a system SDL, `debian/rules`). SDL's readers on macOS,
+  Android and the Web, and the environment on Linux: only Windows ran, with and without the hint.
+- **Left open (OPEN.md):** a script cannot tell a player's choice of the game's own language in setup from no choice.
+
 ### Open items from finished tasks
 
 The open items are kept in [OPEN.md](OPEN.md) since 2026-11-23, the one list of them. The items that this section held
