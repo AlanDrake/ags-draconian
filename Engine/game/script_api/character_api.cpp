@@ -16,6 +16,7 @@
 //
 //=============================================================================
 #include "game/dynobj/script_motion_path.h"
+#include "game/dynobj/script_pathfinder.h"
 #include "game/dynobj/script_shader.h"
 #include "game/game.h"
 #include "game/script.h"
@@ -296,6 +297,7 @@ void RegisterCharacterAPI(ScriptAPIVersion /*base_api*/, ScriptAPIVersion /*comp
         ScMethod<&FieldSetter<Character, &Character::FaceDirectionRatio>, ScUndefinedResult>(
             "Character::set_FaceDirectionRatio"),
         ScMethod<&Character_GetMotionPath>("Character::get_MotionPath"),
+        ScMethod<&Character_GetPathFinder>("Character::get_PathFinder"),
 
         ScMethod<&Character_GetShader>("Character::get_Shader"),
         ScMethod<&Character_SetShader>("Character::set_Shader"),

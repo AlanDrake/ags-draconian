@@ -14,6 +14,8 @@
 #include "game/dynobj/script_pathfinder.h"
 
 #include "game/game.h"
+#include "game/game_context.h"
+#include "game/game_def.h"
 #include "game/world/room.h"
 #include "game/world/room_context.h"
 #include "game/world/walkable_area.h"
@@ -70,10 +72,9 @@ int ScriptMaskPathfinder::Dispose(void *address, bool force)
 
 void ScriptMaskPathfinder::Unserialize(int index, Stream *in, size_t data_sz)
 {
+    // the mask is given at every use (SyncPathfinder): a dynamic sprite may not be read yet
     _maskSprite = in->ReadInt32();
     _finder = Pathfinding::CreateDefaultMaskPathfinder();
-    if (_maskSprite > 0)
-        _finder->SetWalkableArea(EngineServices::Current().Sprites[_maskSprite]);
     ccRegisterUnserializedObject(index, this, this);
 }
 
@@ -91,10 +92,11 @@ void ScriptMaskPathfinder::Serialize(const void *address, Stream *out)
 // RoomPathfinder
 //-----------------------------------------------------------------------------
 
-RoomPathfinder *RoomPathfinder::Create()
+RoomPathfinder *RoomPathfinder::Create(int source_char)
 {
     RoomPathfinder *pathfinder = new RoomPathfinder();
     pathfinder->_finder = get_room_pathfinder();
+    pathfinder->_sourceChar = source_char;
     ccRegisterManagedObject(pathfinder, pathfinder);
     return pathfinder;
 }
@@ -106,7 +108,7 @@ IRouteFinder *RoomPathfinder::GetRouteFinder()
 
 void RoomPathfinder::SyncPathfinder()
 {
-    _finder->SetWalkableArea(prepare_walkable_areas(-1), Room::Current().MaskResolution);
+    _finder->SetWalkableArea(prepare_walkable_areas(_sourceChar), Room::Current().MaskResolution);
 }
 
 const char *RoomPathfinder::GetType()
@@ -123,12 +125,18 @@ int RoomPathfinder::Dispose(void *address, bool force)
 void RoomPathfinder::Unserialize(int index, AGS::Common::Stream *in, size_t data_sz)
 {
     _finder = get_room_pathfinder();
+    _sourceChar = in->ReadInt32();
+    if ((_sourceChar < -1) || (_sourceChar >= Game::Current().Def().CharacterCount))
+        _sourceChar = -1;
     ccRegisterUnserializedObject(index, this, this);
 }
 
 size_t RoomPathfinder::CalcSerializeSize(const void *address)
 {
-    return 0u;
+    return sizeof(int32_t);
 }
 
-void RoomPathfinder::Serialize(const void *address, AGS::Common::Stream *out) {}
+void RoomPathfinder::Serialize(const void * /*address*/, AGS::Common::Stream *out)
+{
+    out->WriteInt32(_sourceChar);
+}

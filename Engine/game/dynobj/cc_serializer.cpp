@@ -23,6 +23,7 @@
 #include "game/dynobj/script_file.h"
 #include "game/dynobj/script_joystick.h"
 #include "game/dynobj/script_motion_path.h"
+#include "game/dynobj/script_pathfinder.h"
 #include "game/dynobj/script_shader.h"
 #include "game/dynobj/script_viewport.h"
 #include "game/game.h"
@@ -235,6 +236,21 @@ bool AGSDeSerializer::Unserialize(int index, const char *object_type, const char
     {
         ScriptAnimatedOverlay *animated_overlay = new ScriptAnimatedOverlay();
         animated_overlay->Unserialize(index, &mems, data_sz);
+    }
+    else if ((strcmp(object_type, "MaskPathfinder") == 0) || (strcmp(object_type, "RoomPathfinder") == 0))
+    {
+        // one int32 each (kSaveRev_Pathfinders): a revision 5 save's RoomPathfinder, which has no data, is refused
+        if (data_sz != sizeof(int32_t))
+        {
+            cc_error("a %s of %d bytes, where it has 4", object_type, data_size);
+            return false;
+        }
+        ScriptPathfinder *pathfinder = nullptr;
+        if (strcmp(object_type, "MaskPathfinder") == 0)
+            pathfinder = new ScriptMaskPathfinder();
+        else
+            pathfinder = new RoomPathfinder();
+        pathfinder->Unserialize(index, &mems, data_sz);
     }
     else
     {

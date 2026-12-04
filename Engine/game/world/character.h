@@ -454,6 +454,7 @@ void reset_character_idling_time(Character *ch);
 extern const int turnlooporder[8];
 
 class ScriptMotionPath;
+class ScriptPathfinder;
 class ScriptShaderInstance;
 
 // Script API: Character::Animate^6
@@ -594,6 +595,9 @@ int Character_GetViewOffsetY(Character *ch);
 
 // Script API: Character::get_MotionPath
 ScriptMotionPath *Character_GetMotionPath(Character *ch);
+
+// Script API: Character::get_PathFinder
+ScriptPathfinder *Character_GetPathFinder(Character *ch);
 
 // Script API: Character::GetAtScreenXY^3
 Character *Character_GetAtScreenXY(int x, int y, int hit_options);

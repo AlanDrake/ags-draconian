@@ -31,6 +31,8 @@ class ScriptMaskPathfinder : public ScriptPathfinder
 public:
     // Creates and registers a MaskPathfinder
     static ScriptMaskPathfinder *CreateFromMaskSprite(int mask_sprite);
+    // An object for Unserialize, which registers it
+    ScriptMaskPathfinder() = default;
 
     AGS::Engine::IRouteFinder *GetRouteFinder() override;
     void SyncPathfinder() override;
@@ -42,8 +44,6 @@ public:
     void Unserialize(int index, AGS::Common::Stream *in, size_t data_sz) override;
 
 private:
-    ScriptMaskPathfinder() = default;
-
     size_t CalcSerializeSize(const void *address) override;
     void Serialize(const void *address, AGS::Common::Stream *out) override;
 
@@ -51,24 +51,29 @@ private:
     std::unique_ptr<AGS::Engine::MaskRouteFinder> _finder;
 };
 
+// The current room's walkable areas without the blocking rectangles of the solid characters and objects
+// (prepare_walkable_areas): every one of them for Room.PathFinder; for Character.PathFinder, the ones that
+// character's own walks avoid
 class RoomPathfinder : public ScriptPathfinder
 {
 public:
-    // Creates and registers a RoomPathfinder
-    static RoomPathfinder *Create();
+    // Creates and registers a RoomPathfinder; source_char is the character it finds the way for, -1 none
+    static RoomPathfinder *Create(int source_char = -1);
+    // An object for Unserialize, which registers it
+    RoomPathfinder() = default;
 
     AGS::Engine::IRouteFinder *GetRouteFinder() override;
     void SyncPathfinder() override;
 
     const char *GetType() override;
     int Dispose(void *address, bool force) override;
+    // A source character outside the game's list (a damaged save) becomes none
     void Unserialize(int index, AGS::Common::Stream *in, size_t data_sz) override;
 
 private:
-    RoomPathfinder() = default;
-
     size_t CalcSerializeSize(const void *address) override;
     void Serialize(const void *address, AGS::Common::Stream *out) override;
 
     AGS::Engine::MaskRouteFinder *_finder = nullptr;
+    int32_t _sourceChar = -1;
 };

@@ -249,6 +249,7 @@ Character::get_Moving method plugin
 Character::get_Name method plugin
 Character::get_NormalView method plugin
 Character::get_Opacity method plugin
+Character::get_PathFinder method plugin
 Character::get_PreviousRoom method plugin
 Character::get_Room method plugin
 Character::get_ScaleMoveSpeed method plugin

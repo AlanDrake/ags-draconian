@@ -1018,7 +1018,7 @@ builtin struct Room {
   import static readonly attribute Walkbehind *Walkbehinds[];   // $AUTOCOMPLETESTATICONLY$
   /// Gets the number of walk-behinds in the current room.
   import static readonly attribute int WalkbehindCount;   // $AUTOCOMPLETESTATICONLY$
-  /// Gets the current Room's Pathfinder object that lets find route around walkable areas.
+  /// Gets the current Room's Pathfinder object that lets find route around walkable areas; every solid character and object is an obstacle.
   import static readonly attribute Pathfinder *PathFinder;   // $AUTOCOMPLETESTATICONLY$
   /// Gets/sets the optional y/x ratio of character's facing directions, determining directional loop selection for each Character in the current room.
   import static attribute float FaceDirectionRatio;
@@ -3069,6 +3069,10 @@ builtin managed struct Character {
   /// Gets/sets the shader of this character.
   import attribute ShaderInstance* Shader;
 #endif // SCRIPT_API_v400_18
+#ifdef SCRIPT_API_v400_34
+  /// Gets a Pathfinder that sees the current room as this character's walks do: other solid characters and objects are obstacles, except one it stands in, and none if it is not Solid.
+  import readonly attribute Pathfinder* PathFinder;
+#endif // SCRIPT_API_v400_34
 #ifdef SCRIPT_COMPAT_v399
   char  on;
 #endif // SCRIPT_COMPAT_v399

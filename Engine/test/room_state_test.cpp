@@ -35,6 +35,8 @@
 // region's light level.
 // The room is made by hand: no room file is read.
 //
+// The room's pathfinders: what Room.PathFinder and Character.PathFinder see of
+// two solid characters, and their restore.
 // Not tested: load_new_room itself (it reads the room file and the room
 // script), RoomObject::RunFrameEvent, and a move that needs the pathfinder or
 // the walkable areas (Object.Move, a path that is not ignwal).
@@ -48,8 +50,10 @@
 #include <vector>
 
 #include "game/customproperties.h"
+#include "game/dynobj/cc_serializer.h"
 #include "game/dynobj/script_motion_path.h"
 #include "game/dynobj/script_objects.h"
+#include "game/dynobj/script_pathfinder.h"
 #include "game/game.h"
 #include "game/game_context.h"
 #include "game/game_struct_defines.h"
@@ -59,6 +63,7 @@
 #include "game/save/savegame_blocks.h"
 #include "game/save/savegame_internal.h"
 #include "game/view_def.h"
+#include "game/world/character.h"
 #include "game/world/hotspot.h"
 #include "game/world/move_list.h"
 #include "game/world/object.h"
@@ -72,11 +77,13 @@
 #include "game/world/walkable_area.h"
 #include "gfx/bitmap.h"
 #include "gtest/gtest.h"
+#include "script/cc_common.h"
 #include "script/dynobj/dynobj_manager.h"
 #include "script/dynobj/script_user_object.h"
 #include "test_game.h"
 #include "util/field_record.h"
 #include "util/field_table.h"
+#include "util/memory.h"
 #include "util/memorystream.h"
 #include "util/stream.h"
 
@@ -1630,6 +1637,178 @@ TEST_F(LoadedRoom, RegionFunctionsTakeTheLastRegion)
     Region_Tint(&last, 1, 2, 3, 4, 5);
     EXPECT_EQ(1, Region_GetTintRed(&last));
     EXPECT_EQ(5, Region_GetTintLuminance(&last));
+}
+
+// Two solid characters in the room, with 3x3 blocking rectangles centered on (4, 5) and (14, 5), on a 60x20 walkable
+// mask at the room's resolution; both on view 0 (two views of 8 loops of 4 frames), with a walk speed of 2
+class LoadedRoomWithCharacters : public LoadedRoom
+{
+protected:
+    void SetUp() override
+    {
+        LoadedRoom::SetUp();
+        BindRoomState(_room);
+        _room.Width = 60;
+        _room.Height = 20;
+        _room.MaskResolution = 1;
+        _room.WalkAreaMask = std::make_shared<Bitmap>(60, 20, 8);
+        _room.WalkAreaMask->Clear(1);
+        _walkableTemp = std::make_unique<Bitmap>(60, 20, 8);
+        _room.WalkableAreasTemp = _walkableTemp.get();
+        init_room_pathfinder();
+        Game &game = Game::Current();
+        _wasViews.swap(game.Views);
+        _wasViewCount = game.Def().ViewCount;
+        game.Views.resize(2);
+        for (View &view : game.Views)
+        {
+            view.Initialize(8);
+            for (int loop = 0; loop < 8; ++loop)
+                view.Loops[loop].Initialize(4);
+        }
+        game.MutableDef().ViewCount = 2;
+        _wasCharacters.swap(game.Characters);
+        _wasCharacterCount = game.Def().CharacterCount;
+        game.Characters.resize(2);
+        game.MutableDef().CharacterCount = 2;
+        game.DisplayedRoom = 7;
+        for (int i = 0; i < 2; ++i)
+        {
+            Character &ch = game.Characters[i];
+            ch.ID = i;
+            ch.Room = 7;
+            ch.Flags = CHF_ENABLED;
+            ch.X = 4 + 10 * i;
+            ch.Y = 5;
+            ch.BlockingWidth = 3;
+            ch.BlockingHeight = 3;
+            ch.View = 0;
+            ch.WalkSpeedX = 2;
+            ch.WalkSpeedY = 2;
+            ch.FullStepX = INVALID_X; // no half step pending, as StartGame gives it
+        }
+    }
+
+    void TearDown() override
+    {
+        Game &game = Game::Current();
+        for (Character &ch : game.Characters)
+        {
+            if (ch.IsMoving())
+                remove_movelist(ch.MoveListID);
+        }
+        game.Characters.swap(_wasCharacters);
+        game.MutableDef().CharacterCount = _wasCharacterCount;
+        game.Views.swap(_wasViews);
+        game.MutableDef().ViewCount = _wasViewCount;
+        _room.WalkableAreasTemp = nullptr;
+        LoadedRoom::TearDown();
+    }
+
+    // Row 5 of the room as the pathfinder sees it, '.' walkable and '#' not
+    static std::string SeenRow(ScriptPathfinder *pathfinder)
+    {
+        std::string row;
+        for (int x = 0; x < 20; ++x)
+            row += Pathfinder_IsWalkableAt(pathfinder, x, 5) ? '.' : '#';
+        return row;
+    }
+
+    // Disposes a script object that no script holds, as the release of the last reference does
+    static void Dispose(void *object)
+    {
+        const int32_t handle = ccGetObjectHandleFromAddress(object);
+        ccAddObjectReference(handle);
+        ccReleaseObjectReference(handle);
+    }
+
+    // The pathfinder read from the data that a save holds for it, at the handle of the disposed original; nullptr if
+    // the read refused it
+    static ScriptPathfinder *Restored(const char *type_name, const std::vector<uint8_t> &data, int32_t handle)
+    {
+        AGSDeSerializer reader;
+        if (!reader.Unserialize(handle, type_name, reinterpret_cast<const char *>(data.data()),
+                                static_cast<int>(data.size())))
+            return nullptr;
+        return static_cast<ScriptPathfinder *>(ccGetObjectAddressFromHandle(handle));
+    }
+
+    // The data that a save holds for the pathfinder, which is disposed; its handle in handle
+    static std::vector<uint8_t> Saved(ScriptPathfinder *pathfinder, int32_t &handle)
+    {
+        std::vector<uint8_t> data(16);
+        data.resize(pathfinder->Serialize(pathfinder, data.data(), static_cast<int>(data.size())));
+        handle = ccGetObjectHandleFromAddress(pathfinder);
+        Dispose(pathfinder);
+        return data;
+    }
+
+    std::unique_ptr<Bitmap> _walkableTemp;
+    std::vector<View> _wasViews;
+    int _wasViewCount = 0;
+    std::vector<Character> _wasCharacters;
+    int _wasCharacterCount = 0;
+};
+
+// Character.PathFinder sees the room as the character's walks do (prepare_walkable_areas with its ID): its own blocking
+// rectangle is no obstacle, the other solid character's is; Room.PathFinder has both as obstacles, so that a character
+// that asks it stands in a hole of the mask. A character that is not solid passes through everyone.
+TEST_F(LoadedRoomWithCharacters, CharacterPathFinderSeesTheRoomAsItsWalksDo)
+{
+    Game &game = Game::Current();
+    const std::pair<ScriptPathfinder *, const char *> cases[] = {
+        {Room_GetPathFinder(), "...###.......###...."},
+        {Character_GetPathFinder(&game.Characters[0]), ".............###...."},
+        {Character_GetPathFinder(&game.Characters[1]), "...###.............."},
+    };
+    for (const auto &[pathfinder, row] : cases)
+    {
+        EXPECT_EQ(row, SeenRow(pathfinder));
+        Dispose(pathfinder);
+    }
+    game.Characters[0].Flags |= CHF_NOBLOCKING;
+    ScriptPathfinder *not_solid = Character_GetPathFinder(&game.Characters[0]);
+    EXPECT_EQ("....................", SeenRow(not_solid));
+    Dispose(not_solid);
+}
+
+// The pathfinders are restored, which no save could do before revision 6 ("unknown object type"): a RoomPathfinder with
+// its character, none if the save names one outside the game's list; a MaskPathfinder with its mask sprite. A
+// RoomPathfinder without data, as revision 5 wrote it, refuses the read.
+TEST_F(LoadedRoomWithCharacters, RestoredPathFinderKeepsItsCharacter)
+{
+    Game &game = Game::Current();
+    int32_t handle = 0;
+    std::vector<uint8_t> data = Saved(Character_GetPathFinder(&game.Characters[1]), handle);
+    ASSERT_EQ(sizeof(int32_t), data.size());
+    ScriptPathfinder *restored = Restored("RoomPathfinder", data, handle);
+    ASSERT_NE(nullptr, restored) << cc_get_error().ErrorString.GetCStr();
+    EXPECT_EQ("...###..............", SeenRow(restored));
+    Dispose(restored);
+
+    data = Saved(Room_GetPathFinder(), handle);
+    Memory::WriteInt32LE(data.data(), 2); // the game has two characters
+    restored = Restored("RoomPathfinder", data, handle);
+    ASSERT_NE(nullptr, restored) << cc_get_error().ErrorString.GetCStr();
+    EXPECT_EQ("...###.......###....", SeenRow(restored));
+    Dispose(restored);
+
+    data = Saved(MaskPathfinder_Create(42), handle);
+    restored = Restored("MaskPathfinder", data, handle);
+    ASSERT_NE(nullptr, restored) << cc_get_error().ErrorString.GetCStr();
+    EXPECT_STREQ("MaskPathfinder", restored->GetType());
+    std::vector<uint8_t> resaved(16);
+    resaved.resize(restored->Serialize(restored, resaved.data(), static_cast<int>(resaved.size())));
+    EXPECT_EQ(data, resaved);
+    Dispose(restored);
+
+    data = Saved(Room_GetPathFinder(), handle);
+    cc_clear_error();
+    EXPECT_EQ(nullptr, Restored("RoomPathfinder", std::vector<uint8_t>(), handle));
+    EXPECT_NE(std::string::npos, std::string(cc_get_error().ErrorString.GetCStr()).find("a RoomPathfinder of 0 bytes"))
+        << cc_get_error().ErrorString.GetCStr();
+    EXPECT_EQ(nullptr, ccGetObjectAddressFromHandle(handle));
+    cc_clear_error();
 }
 
 // The walk-behind mask has the room's size, whatever the mask resolution of the other masks

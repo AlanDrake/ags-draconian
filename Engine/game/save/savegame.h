@@ -70,7 +70,11 @@ enum SaveRevision : int32_t
                               // a GUI and a control in its record (PropertyOverrides); not read any more
     kSaveRev_ScaleFactor = 5, // the scale of a character and a room object as a factor, "Scale" (a float, 1 = 100%),
                               // in the place of the whole percent "Zoom" (an int16)
-    kSaveRev_Current = kSaveRev_ScaleFactor,
+    kSaveRev_Pathfinders = 6, // the pathfinders in the managed pool are read (before, "unknown object type"), one int32
+                              // each: a MaskPathfinder's mask sprite, as revision 5 wrote it, and a RoomPathfinder's
+                              // source character (Character.PathFinder), which revision 5 did not write: a revision 5
+                              // save that holds a RoomPathfinder is still refused
+    kSaveRev_Current = kSaveRev_Pathfinders,
     // The lowest revision that this engine reads: a save of a lower one is refused, as one above kSaveRev_Current is
     // (the user, 2026-11-22: the revisions before the room states' records were development builds' only; revision 3
     // holds the "GUI" block as the classes' bytes, whose reader is gone; the user, 2026-12-01: revision 4 holds the

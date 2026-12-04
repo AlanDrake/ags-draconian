@@ -27,6 +27,7 @@
 #include "game/dialog/speech.h"
 #include "game/dynobj/cc_character.h"
 #include "game/dynobj/script_motion_path.h"
+#include "game/dynobj/script_pathfinder.h"
 #include "game/dynobj/script_shader.h"
 #include "game/event.h"
 #include "game/game.h"
@@ -2184,6 +2185,11 @@ ScriptMotionPath *Character_GetMotionPath(Character *ch)
     ccAddObjectReference(sc_path.Handle());
     ch->MoveListHandle = sc_path.Handle();
     return static_cast<ScriptMotionPath *>(sc_path.Obj());
+}
+
+ScriptPathfinder *Character_GetPathFinder(Character *ch)
+{
+    return RoomPathfinder::Create(ch->ID);
 }
 
 //=============================================================================
