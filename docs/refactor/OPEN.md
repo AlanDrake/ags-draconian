@@ -99,6 +99,7 @@ items. [PLAN.md](PLAN.md) "Next up" says which tasks are next.
 - 5.17 step 5 left: the shader classes of the two drivers have identical members (`GetConstantCount`, `GetConstantName`, the constructor of the name; `CreateShaderInstance`, `DeleteShaderInstance` in the drivers) over driver-typed program data; `RenderToSurface`, `RenderImpl`, `GetCopyOfScreenIntoDDB` and `Render(target)` differ by a call each (`glFinish`, `Present`, the device check, the backbuffer's construction) and stay in the drivers; OpenGL's `_doRenderToTexture` is D3D11's `!_renderAtScreenRes`.
 - 5.17 step 6 (read in the code, not run; whether the engine makes such a batch not checked): in the software renderer's `RenderToBackBuffer` a nested batch with no sprites, whose parent has sprites added after it, is never entered (`cur_spr <= _spriteBatchRange[cur_bat].first` is false once the parent's later sprites are drawn): its own surface is not cleared, and on leaving it is drawn over those later sprites, so its previous frame shows on top. The hardware drivers draw nothing for it.
 - F.3 (2026-12-03): OpenGL's blend program not run on GLES2: no local build compiles its GLSL (`#version 100`, `highp` where the GPU has it, else `mediump` for Burn's and Dodge's division), and the cost of a `glCopyTexSubImage2D` per blended sprite tile is not measured on a tiled GPU (Web, Android); GCC's code of `RenderTexture` not compared (MSVC's: LOG.md "F.3").
+- F.6 (2026-12-04, read in the code, not run): `BitmapHelper.LoadDIB` (pasting an 8-bit image) reads a palette entry as green, blue, red (a DIB's is blue, green, red), and writes the palette into `image.Palette.Entries`, a copy that GDI+ does not apply: the pasted image keeps the default palette.
 - `CMake/FetchGoogleTest.cmake` keeps a pin for GCC < 5; the comment at `Common/test/directory_test.cpp:111` ("Not GTEST_SKIP: the googletest of the MSBuild projects is older than it") is stale: `Common/libsrc/googletest`, which those projects build, has `GTEST_SKIP`, and `Engine/test/movelist_test.cpp` and `game_entities_test.cpp` use it.
 
 ## Candidate for upstream
@@ -115,6 +116,7 @@ items. [PLAN.md](PLAN.md) "Next up" says which tasks are next.
 - The editor writes the last-opened room's colors into the game palette (`RoomsComponent.CopyGamePalette`, 7.1f): fixed in the fork only for build parity (`PaletteEntry.Clone`); upstream `ags4` has the same line, low priority.
 - 1.2: the branch `ags4-save-roundtrip` (#2814) is not sent (`docs/UPSTREAM.md`).
 - U.8 (PLAN.md "Next up" row 4): the fixes of 1.5b-2 (the sanitizer runs) offered upstream.
+- Fixed in the fork (F.6, 2026-12-04), same code in upstream `ags4` and `master` (PLAN.md U.10): renumbering a sprite the sprite cache had not loaded emptied it (`SpriteCache::RemoveSprite` gave no image for an asset not in memory), and both renumberings lost the sprite's flags (read after `RemoveSprite` cleared them); "Assign sequential numbers" did not mark the sprite file changed; `BitmapHelper.SaveDIB` threw on an 8-bit image ("Memory stream is not expandable": no room for the palette).
 
 ## Not covered by a test
 

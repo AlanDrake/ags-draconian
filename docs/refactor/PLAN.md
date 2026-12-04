@@ -104,7 +104,7 @@ host ring, not a redesign. 5.5 step 5 is postponed by the user (2026-12-01), not
 | 1 | **4.5 + 3.6 on what had no comment pass**: batches 9 and 10 are done (2026-12-02 and 2026-12-03, LOG.md "Batch 9", "Batch 10": every file outside the compiler, the tests and `Plugins/agspalrender`, under the new comment rules; findings OPEN.md "4.5 batch 10"). The tests get no pass of their own (STYLE.md "Tests", 2026-12-03: their comments are fixed when a test is edited; their TODO/FIXMEs, stale names and camelCase locals were cleaned the same day). Left: `Plugins/agspalrender` (after 7.2), `Engine/gfx/ogl_headers.h` (50 lines), and the compiler (`Compiler/`), which waits for a plan by function groups. Files without a pass: `.compare/helpers/b10/untouched.py`; brief `.compare/briefs/brief-45-batch10.md` (agents never run `prepush.py`) | Comments that say what a declaration's signature does not, nothing for the obvious (STYLE.md "Comments", 2026-12-02) | Sonnet 5.5, `medium`, parallel subagents, Opus 5.5 supervises; the compiler's plan Fable 5.2 |
 | 1a | **F.4 Directional walking** (the user, 2026-12-04): steps 1 and 2 done and committed 2026-12-04 (not pushed); left: a run in a game, the auto-test case with the test game's next release | A game played with a stick; the design is done (WALK-DIRECTION.md) | Opus 5.5, `high` |
 | 1b | **F.6 Script names for sprites** (the user, 2026-12-04): built, tested and committed 2026-12-04 (not pushed); left: the user's run in the Editor (name, autocomplete, build, renumber, build) | The user's game declares its sprites by hand in a header; a renumbered sprite breaks the line | Opus 5.5, `medium` |
-| 2 | **Upstream, when convenient:** U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192); `ags4-41-fixes` (#3227) is merged | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
+| 2 | **Upstream, when convenient:** U.10 (sprite renumbering, `SaveDIB`: a PR off `master`), U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192); `ags4-41-fixes` (#3227) is merged | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
 
 ---
 
@@ -1101,6 +1101,19 @@ and without fork-only features, built in the worktree `../ags4-upstream` with
   confirmed in #3177. Step 2 (the plugin-facing interfaces) is posted on #1092 as a design question,
   not as a PR (EDITOR-SPLIT.md §5). *Status:* #3192 open (editors in
   `AGS.Controls`, static delegates kept).
+- [ ] **U.10 Sprite renumbering and the clipboard's 8-bit image** (the user, 2026-12-04; found in F.6's run,
+  fixed in the fork: LOG.md "F.6", "Found in the user's run"). Four defects with the same code in `upstream/ags4`
+  (`165b08e78`) and `upstream/master`; no upstream issue names them (searched 2026-12-04):
+  `SpriteCache::RemoveSprite` (`Common/ac/spritecache.cpp` there) gives no image for a sprite of the sprite file
+  that is not in memory, so "Change sprite number" empties the slot and the next save keeps it empty (load it
+  first, as the fork does; upstream's has no dynamic sprites' branch, so the change is two lines);
+  `change_sprite_number` and `change_sprite_numbers` (`agsnative.cpp`) read the flags after `RemoveSprite` cleared
+  them (the alpha channel is lost); `change_sprite_numbers` never sets `spritesModified`; `BitmapHelper.SaveDIB`
+  throws on an 8-bit image ("Memory stream is not expandable": no room for the palette, a BITFIELDS header
+  counted). One PR off `master` (upstream merges it into `ags4`), in C++11 and upstream's style, with the fork's
+  two tests (`SpriteCache.RemoveSpriteLoadsAnAssetNotInMemory` on upstream's sprite cache test, `BitmapHelperTests`
+  if upstream's Editor test project builds there), recorded in `docs/UPSTREAM.md`. Not in it: `LoadDIB`'s palette
+  (OPEN.md), which is read, not run. *Status:* not started.
 
 ---
 

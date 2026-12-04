@@ -5887,6 +5887,17 @@ has sprites after it (OPEN.md).
   `AGS_TOOLS_DIR`, so a stale local build there won over the one named; the variable comes first now.
 - **Not verified:** the sprite manager by hand (the grid's upper case, the refusal message, the list's text), and a
   renumbered sprite's name in a build; left to the user's run.
+- **Found in the user's run** (the same day, older than F.6 and in upstream too): a sprite renumbered twice came
+  back black, and copying it to the clipboard threw "Memory stream is not expandable". `SpriteCache::RemoveSprite`
+  gave no image for a sprite of the sprite file that was not in memory, so `change_sprite_number` set nothing and
+  the slot was empty; it loads such a sprite now (test `SpriteCache.RemoveSpriteLoadsAnAssetNotInMemory`, which
+  failed before). Both renumberings (`agsnative.cpp`) read the sprite's flags after `RemoveSprite` had cleared them
+  (the alpha channel was lost); they read them first. "Assign sequential numbers" never set `spritesModified`, so
+  a save could skip the sprite file. `BitmapHelper.SaveDIB` sized its buffer for a BITFIELDS header and no palette,
+  so an 8-bit image overflowed it (tests `BitmapHelperTests`). `RemoveSprite` is in the sprite cache, a hot path,
+  but is no drawing call: its dynamic sprites' branch is the same, and the engine calls it once per video frame.
+  Confirmed by the user in the Editor; `prepush.py --auto --quick` passed on the laptop (every quick stage,
+  emscripten and msbuild with the Editor's NUnit tests included).
 
 ### Open items from finished tasks
 
