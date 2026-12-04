@@ -135,15 +135,18 @@ void Mouse::UpdateGraphicArea()
 void Mouse::SetMoveLimit(const Rect &r)
 {
     Rect src_r = OffsetRect(r, Game::Current().Viewports.GetMainViewport().GetLT());
-    mouse_bounds = EngineServices::Current().GameScaling.ScaleRange(src_r);
+    // the window pixels that WindowToGame reads back inside r, not ScaleRange's: its edge may be read as r's left - 1
+    mouse_bounds = EngineServices::Current().GameScaling.RangeUnScalingTo(src_r);
 }
 
 void Mouse::SetPosition(const Point &p)
 {
     EngineServices &services = EngineServices::Current();
     Game &game = Game::Current();
-    Mouse::SetSysPosition(services.GameScaling.X.ScalePt(p.X + game.Viewports.GetMainViewport().Left),
-                          services.GameScaling.Y.ScalePt(p.Y + game.Viewports.GetMainViewport().Top));
+    // a window pixel that WindowToGame reads back as p, not ScalePt's: it is read as p - 1 at most scales
+    const Rect &viewport = game.Viewports.GetMainViewport();
+    Mouse::SetSysPosition(services.GameScaling.X.FirstPtUnScalingTo(p.X + viewport.Left),
+                          services.GameScaling.Y.FirstPtUnScalingTo(p.Y + viewport.Top));
 }
 
 bool Mouse::IsLockedToWindow()

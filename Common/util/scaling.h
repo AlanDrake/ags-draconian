@@ -70,6 +70,16 @@ public:
     inline int32_t UnScalePt(int32_t x) const { return ((x - _dstOffset) << kShift) / _unscale + _srcOffset; }
     inline int32_t UnScaleDistance(int32_t x) const { return (x << kShift) / _unscale; }
 
+    // The first destination point that UnScalePt maps to x or past it: where a point goes to be read back as x.
+    // ScalePt rounds down and UnScalePt rounds down again, so ScalePt(x) is read back as x - 1 at most scales that
+    // are not whole numbers. Exact for x at or after the source offset when the scale is 1 or more; a smaller scale
+    // skips some x, and gives the point of the next one.
+    inline int32_t FirstPtUnScalingTo(int32_t x) const
+    {
+        const int64_t scaled = static_cast<int64_t>(x - _srcOffset) * _unscale; // destination << kShift
+        return static_cast<int32_t>((scaled + kUnit - 1) >> kShift) + _dstOffset;
+    }
+
 private:
     int32_t _scale;
     int32_t _unscale;
@@ -116,6 +126,13 @@ struct PlaneScaling
     {
         return RectWH(X.ScalePt(r.Left), Y.ScalePt(r.Top), X.ScaleDistance(r.GetWidth()),
                       Y.ScaleDistance(r.GetHeight()));
+    }
+
+    // The destination rectangle whose points UnScale maps into r (see AxisScaling::FirstPtUnScalingTo).
+    inline Rect RangeUnScalingTo(const Rect &r) const
+    {
+        return Rect(X.FirstPtUnScalingTo(r.Left), Y.FirstPtUnScalingTo(r.Top), X.FirstPtUnScalingTo(r.Right + 1) - 1,
+                    Y.FirstPtUnScalingTo(r.Bottom + 1) - 1);
     }
 
     inline Point UnScale(const Point &p) const { return Point(X.UnScalePt(p.X), Y.UnScalePt(p.Y)); }
