@@ -309,6 +309,13 @@ struct BuildContext
     // The tools' option for verbose output, if agsbuild has it
     ProcessArgs VerboseArgs() const { return bopts.Verbose ? ProcessArgs{"-v"} : ProcessArgs(); }
 
+    // The build mode for the tools that read the project's DebugMode (agf2dta, agfexport game-cfg):
+    // always given, so that agsbuild's own options win over the project
+    ProcessArgs BuildModeArgs() const
+    {
+        return ProcessArgs{project.agscc_opts.DebugBuild ? "--build-debug" : "--build-release"};
+    }
+
     // A compiled room's file in the temporary folder, made by the task: it is packed, or in the
     // run layout deployed to the Rooms folder of the output folder, where the engine looks it up
     void AddRoomFile(const String &file, const String &task)
@@ -376,11 +383,16 @@ static HError ReadProject(const BuildOptions &bopts, ProjectData &project)
     AGF::ReadFontList(project.font_list, reader.GetGameRoot());
     AGF::ReadFontFileList(project.font_files, reader.GetGameRoot());
     AGF::ReadPluginList(project.plugin_list, reader.GetGameRoot());
-    std::vector<std::pair<int, String>> room_list_with_desc;
-    AGF::ReadRoomList(room_list_with_desc, reader.GetGameRoot());
-    for (const auto &room : room_list_with_desc)
+    std::vector<DataUtil::RoomRef> room_refs;
+    AGF::ReadRoomList(room_refs, reader.GetGameRoot());
+    for (const auto &room : room_refs)
     {
-        project.room_list.push_back(room.first);
+        // A room the build leaves out is neither compiled nor packed; the run layout's copy of
+        // it is a stale room, which the build deletes
+        if (DataUtil::IsRoomInBuild(room, agscc_opts.DebugBuild))
+            project.room_list.push_back(room.Number);
+        else
+            Diag::Log("Room %d is Debug only: the release build leaves it out\n", room.Number);
     }
     AGF::ReadScriptList(project.scm_list, reader.GetGameRoot());
     AGF::ReadScriptHeaderList(project.scm_header_list, reader.GetGameRoot());
@@ -417,6 +429,7 @@ static void AddExportTasks(BuildContext &ctx)
     // An acsetup.cfg in the project folder is the base of the game's config: the project's
     // settings go over it, the other entries stay
     ProcessArgs gamecfg_args{"game-cfg", ctx.src_agf, InDir(ctx.temp_dir, "acsetup.cfg")};
+    gamecfg_args.Add(ctx.BuildModeArgs());
     const String custom_cfg = Path::ConcatPaths(ctx.src_dir, "acsetup.cfg");
     if (File::IsFile(custom_cfg))
     {
@@ -542,6 +555,7 @@ static void AddGameDataTask(BuildContext &ctx)
 {
     const String tool_agf2dta = Path::MakeExePath(ctx.sys_dir, ToolAgf2Dta);
     ProcessArgs args{ctx.src_agf, InDir(ctx.temp_dir, "game28.dta")};
+    args.Add(ctx.BuildModeArgs());
     if (ctx.bopts.Strict)
     {
         args.Add("--strict");

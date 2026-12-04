@@ -21,6 +21,10 @@ const char *HELP_STRING =
     "      Parses AGS project file INPUT-GAME.AGF and writes a compiled AGS game\n"
     "      data file (v3.x-4.x engines expect 'game28.dta' by default).\n"
     "Options:\n"
+    "  --build-debug          writes a debug build, whatever the project's DebugMode\n"
+    "  --build-release        writes a release build, whatever the project's DebugMode\n"
+    "                         (wins over --build-debug); a release build leaves out\n"
+    "                         the rooms marked Debug only\n"
     "  --strict               treat elements the tool does not know, and values it\n"
     "                         cannot read, as errors instead of warnings\n"
     "  -h, --help             Show this help message\n";
@@ -78,10 +82,14 @@ int main(int argc, char *argv[])
     if (strict && !AGF::XmlProblems::Get().empty())
         return -1;
 
-    //-----------------------------------------------------------------------//
-    // Set the main game data struct values from Game.agf
-    //-----------------------------------------------------------------------//
-
+    DataUtil::ApplyBuildMode(game.Settings, parse_result.Opt.count("--build-debug") > 0,
+                             parse_result.Opt.count("--build-release") > 0);
+    const HError start_err = DataUtil::CheckPlayerRoomInBuild(game);
+    if (!start_err)
+    {
+        printf("Error: %s\n", start_err->FullMessage().GetCStr());
+        return -1;
+    }
 
     //-----------------------------------------------------------------------//
     // Write main game data file to game28.dta

@@ -467,14 +467,6 @@ public:
     }
 };
 
-// Parses a description of a room
-class Room : public ValueParser
-{
-public:
-    int ReadNumber(DocElem elem);
-    String ReadDescription(DocElem elem);
-};
-
 // Parses a list of rooms
 class Rooms : public EntityListParser
 {
@@ -544,8 +536,9 @@ void ReadFontList(std::vector<int> &font_list, DocElem root);
 // Reads the names of the font files, which AGS 4 projects keep in the Fonts folder
 void ReadFontFileList(std::vector<String> &font_files, DocElem root);
 void ReadPluginList(std::vector<String> &plugin_list, DocElem root);
-// Reads the room numbers and descriptions, in the order of the numbers
-void ReadRoomList(std::vector<std::pair<int, String>> &room_list, DocElem root);
+// Reads the rooms, in the order of their numbers; a room is DebugOnly when it is marked so, or a
+// room folder that holds it is
+void ReadRoomList(std::vector<DataUtil::RoomRef> &room_list, DocElem root);
 // The order of the modules determines their dependencies
 void ReadScriptList(std::vector<String> &script_list, DocElem root);
 // The order of the headers determines their dependencies

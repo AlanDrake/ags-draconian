@@ -930,11 +930,18 @@ void WriteAudioBlock(const DataUtil::GameData &game, Stream *out)
 
 // Read by GameDef::read_room_names() in
 // Common/game/game_def.cpp, in release mode too since data version 4.00.00.13.
+// The rooms of the build only: the script lists them (RoomCount, RoomNumbers and RoomNames of its Game).
 void WriteRoomNamesBlock(const DataUtil::GameData &game, Stream *out)
 {
-    out->WriteInt32(static_cast<int32_t>(game.Rooms.size()));
+    const bool debug_build = game.Settings.DebugMode;
+    const auto in_build = [debug_build](const DataUtil::RoomRef &room)
+    { return DataUtil::IsRoomInBuild(room, debug_build); };
+    out->WriteInt32(static_cast<int32_t>(std::count_if(game.Rooms.begin(), game.Rooms.end(), in_build)));
     for (const auto &room : game.Rooms)
-        WriteRoomName(out, room.first, room.second);
+    {
+        if (in_build(room))
+            WriteRoomName(out, room.Number, room.Description);
+    }
 }
 
 // Read by ScriptEventHandlers::Read() in Common/game/scripteventtable.cpp, called through the

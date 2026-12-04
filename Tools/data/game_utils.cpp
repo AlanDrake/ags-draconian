@@ -141,5 +141,28 @@ void WriteConfig(const RuntimeSetup &setup, const GameSettings *settings, Config
     }
 }
 
+HError CheckPlayerRoomInBuild(const GameData &game)
+{
+    for (size_t i = 0; i < game.Characters.size(); ++i)
+    {
+        const CharacterData &character = game.Characters[i];
+        // a character without an ID is the one at its index, as WriteCharacter reads it
+        if ((character.ID >= 0 ? character.ID : static_cast<int>(i)) != game.PlayerCharacter)
+            continue;
+        for (const RoomRef &room : game.Rooms)
+        {
+            if (room.Number == character.StartingRoom && !IsRoomInBuild(room, game.Settings.DebugMode))
+            {
+                return new Error(String::FromFormat(
+                    "The player character %s starts in room %d, which is Debug only: a release build leaves it out. "
+                    "Start the player in another room, or build with Debug mode on",
+                    character.ScriptName.GetCStr(), room.Number));
+            }
+        }
+        break;
+    }
+    return HError::None();
+}
+
 } // namespace DataUtil
 } // namespace AGS

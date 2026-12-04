@@ -23,6 +23,7 @@
 #include "gfx/gfx_def.h"
 #include "gfx/sprite_file.h"
 #include "gui/guidefines.h"
+#include "util/error.h"
 #include "util/geometry.h"
 #include "util/ini_util.h"
 #include "util/string_utils.h"
@@ -127,6 +128,15 @@ struct EntityRef
 };
 
 typedef EntityRef CharacterRef;
+
+// A room of the project's list (Game.agf, Rooms)
+struct RoomRef
+{
+    int Number = -1;
+    String Description;
+    // The room, or a room folder that holds it, is marked Debug only: a release build leaves it out
+    bool DebugOnly = false;
+};
 
 struct CustomPropertyValue
 {
@@ -746,7 +756,7 @@ struct GameRef
     std::vector<GUIRef> GUI;
     std::vector<EntityRef> Inventory;
     std::vector<EntityRef> Views;
-    std::vector<std::pair<int, String>> Rooms;
+    std::vector<RoomRef> Rooms;
 
     std::vector<Variable> GlobalVars;
     std::vector<CustomPropertySchemaItem> PropertySchema;
@@ -776,6 +786,22 @@ struct GameData : GameRef
     std::vector<PluginData> Plugins;
     String EditorVersion;
 };
+
+// The build mode given on a tool's command line (--build-debug, --build-release) wins over the
+// project's DebugMode, as in agsbuild: release before debug
+inline void ApplyBuildMode(GameSettings &settings, bool build_debug, bool build_release)
+{
+    settings.DebugMode = (settings.DebugMode || build_debug) && !build_release;
+}
+
+// Whether a build holds the room: a release build leaves out the debug-only rooms
+inline bool IsRoomInBuild(const RoomRef &room, bool debug_build)
+{
+    return debug_build || !room.DebugOnly;
+}
+
+// Fails a build that leaves out the room the player character starts in (IsRoomInBuild)
+AGS::Common::HError CheckPlayerRoomInBuild(const GameData &game);
 
 // Resolves the escapes in a text of the game project that the player sees
 inline String TextProperty(const String &text)

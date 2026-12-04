@@ -85,6 +85,10 @@ const char *HELP_GAMECFG = ""
                            "Commands:\n"
                            "  --base <FILE.CFG>      Start from this config file: its entries stay, unless\n"
                            "                         the project has a setting for them\n"
+                           "  --build-debug          Write the config of a debug build, whatever the\n"
+                           "                         project's DebugMode\n"
+                           "  --build-release        Write the config of a release build (wins over\n"
+                           "                         --build-debug)\n"
                            "  -h, --help             Show this help message\n";
 
 const char *HELP_GLVAR = ""
@@ -113,8 +117,12 @@ const char *HELP_PLUGIN_LIST = ""
 
 const char *HELP_ROOM_LIST = ""
                              "Usage: agfexport room-list <INPUT-GAME.AGF> <OUT-FILE>\n"
-                             "Writes <OUT-FILE>, a file with a list of rooms.\n"
+                             "Writes <OUT-FILE>, a file with a list of rooms: those of a build in the\n"
+                             "project's DebugMode (a release build leaves out the rooms marked Debug only).\n"
                              "Commands:\n"
+                             "  --build-debug          List the rooms of a debug build: all of them\n"
+                             "  --build-release        List the rooms of a release build (wins over\n"
+                             "                         --build-debug)\n"
                              "  -h, --help             Show this help message\n"
                              "  -n, --no-empty         Do not create any file if it's going to be empty\n"
                              "  -s, --stdout           Instead print the list to stdout\n";
@@ -171,6 +179,14 @@ struct Command
                {"tra-list", kCmdTraList, 2, HELP_TRA_LIST},
                {nullptr, kCmdNone, 0, nullptr}};
 
+// The build mode given on the command line, which wins over the project's DebugMode
+// (DataUtil::ApplyBuildMode)
+struct BuildModeArgs
+{
+    bool Debug = false;
+    bool Release = false;
+};
+
 // A file target to print program log to (info, warnings and errors)
 // TODO: replace this with a proper log system for tools.
 FILE *StdFile = stdout;
@@ -203,7 +219,7 @@ HError write_to_file_if(const String &content, const String &file, bool skip_if_
 }
 
 HError ListCommand(const AGF::AGFReader &reader, CommandType cmd, const String &file, bool to_stdout,
-                   bool no_empty_files)
+                   bool no_empty_files, const BuildModeArgs &build_mode)
 {
     if (!to_stdout)
         fprintf(StdFile, "Output list file: %s\n", file.GetCStr());
@@ -263,12 +279,17 @@ HError ListCommand(const AGF::AGFReader &reader, CommandType cmd, const String &
 
     if (cmd == kCmdRoomList)
     {
+        GameSettings settings;
+        AGF::ReadGameSettings(settings, reader.GetGameRoot());
+        ApplyBuildMode(settings, build_mode.Debug, build_mode.Release);
         std::vector<int> rooms;
-        std::vector<std::pair<int, String>> rooms_dsc;
-        AGF::ReadRoomList(rooms_dsc, reader.GetGameRoot());
-        rooms.reserve(rooms_dsc.size());
-        for (const auto &rd : rooms_dsc)
-            rooms.push_back(rd.first);
+        std::vector<RoomRef> room_refs;
+        AGF::ReadRoomList(room_refs, reader.GetGameRoot());
+        for (const auto &room : room_refs)
+        {
+            if (IsRoomInBuild(room, settings.DebugMode))
+                rooms.push_back(room.Number);
+        }
 
         std::sort(rooms.begin(), rooms.end());
         for (const auto &r : rooms)
@@ -344,13 +365,15 @@ HError GlVarCommand(AGF::AGFReader &reader, const String &header_file, const Str
     return HError::None();
 }
 
-HError GameCfgCommand(AGF::AGFReader &reader, const String &dst, const String &base_cfg)
+HError GameCfgCommand(AGF::AGFReader &reader, const String &dst, const String &base_cfg,
+                      const BuildModeArgs &build_mode)
 {
     fprintf(StdFile, "Output config file: %s\n", dst.GetCStr());
 
     GameSettings settings;
     RuntimeSetup setup;
     AGF::ReadGameSettings(settings, reader.GetGameRoot());
+    ApplyBuildMode(settings, build_mode.Debug, build_mode.Release);
     AGF::ReadRuntimeSetup(setup, reader.GetGameRoot());
 
     // Copy runtime setup to config tree
@@ -394,6 +417,9 @@ int main(int argc, char *argv[])
 
     const bool stdout_list_print = result.Opt.count("-s") || result.Opt.count("--stdout");
     const bool no_empty_files = result.Opt.count("-n") || result.Opt.count("--no-empty");
+    BuildModeArgs build_mode;
+    build_mode.Debug = result.Opt.count("--build-debug") > 0;
+    build_mode.Release = result.Opt.count("--build-release") > 0;
     String base_cfg;
     for (const auto &opt : result.OptWithValue)
     {
@@ -479,10 +505,12 @@ int main(int argc, char *argv[])
     case kCmdPluginList:
     case kCmdRoomList:
     case kCmdScriptList:
-    case kCmdTraList: err = ListCommand(reader, command, out_file, stdout_list_print, no_empty_files); break;
+    case kCmdTraList:
+        err = ListCommand(reader, command, out_file, stdout_list_print, no_empty_files, build_mode);
+        break;
     case kCmdAutoAsh: err = AutoAshCommand(reader, out_file, no_empty_files); break;
     case kCmdGlVar: err = GlVarCommand(reader, out_file, result.PosArgs[3], no_empty_files); break;
-    case kCmdGameCfg: err = GameCfgCommand(reader, out_file, base_cfg); break;
+    case kCmdGameCfg: err = GameCfgCommand(reader, out_file, base_cfg, build_mode); break;
     case kCmdMAX:
     default:
         // should never happen but handle just in case

@@ -11,6 +11,8 @@
 // https://opensource.org/license/artistic-2-0/
 //
 //=============================================================================
+#include <string>
+
 #include "data/game_utils.h"
 #include "gtest/gtest.h"
 #include "util/ini_util.h"
@@ -72,4 +74,49 @@ TEST(GameUtils, ConfigShowFpsOnlyInDebugMode)
     ConfigTree debug_cfg;
     DataUtil::WriteConfig(setup, &settings, debug_cfg);
     EXPECT_STREQ("1", debug_cfg["misc"]["show_fps"].GetCStr());
+}
+
+// A tool's --build-debug or --build-release wins over the project's DebugMode; release wins over
+// debug, as in agsbuild
+TEST(GameUtils, BuildModeOfCommandLineWinsOverProject)
+{
+    for (const bool project_debug : {false, true})
+    {
+        DataUtil::GameSettings settings{};
+        const auto mode = [&settings, project_debug](bool build_debug, bool build_release)
+        {
+            settings.DebugMode = project_debug;
+            DataUtil::ApplyBuildMode(settings, build_debug, build_release);
+            return settings.DebugMode;
+        };
+        EXPECT_EQ(project_debug, mode(false, false));
+        EXPECT_TRUE(mode(true, false));
+        EXPECT_FALSE(mode(false, true));
+        EXPECT_FALSE(mode(true, true));
+    }
+}
+
+// A release build cannot leave out the room the player starts in; other characters may start in a
+// debug-only room
+TEST(GameUtils, PlayerMustNotStartInDebugOnlyRoomOfReleaseBuild)
+{
+    DataUtil::GameData game;
+    game.Rooms = {{1, "Hall", false}, {2, "Test room", true}};
+    game.Characters.resize(2);
+    game.Characters[0].ID = 0;
+    game.Characters[0].ScriptName = "cTester";
+    game.Characters[0].StartingRoom = 2;
+    game.Characters[1].ID = 1;
+    game.Characters[1].ScriptName = "cHero";
+    game.Characters[1].StartingRoom = 1;
+    game.PlayerCharacter = 1;
+    game.Settings.DebugMode = false;
+    EXPECT_TRUE(DataUtil::CheckPlayerRoomInBuild(game));
+
+    game.PlayerCharacter = 0;
+    const AGS::Common::HError err = DataUtil::CheckPlayerRoomInBuild(game);
+    ASSERT_FALSE(err);
+    EXPECT_NE(std::string::npos, std::string(err->FullMessage().GetCStr()).find("cTester"));
+    game.Settings.DebugMode = true;
+    EXPECT_TRUE(DataUtil::CheckPlayerRoomInBuild(game));
 }

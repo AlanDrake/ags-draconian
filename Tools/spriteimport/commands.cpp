@@ -124,8 +124,7 @@ private:
 };
 
 HError GatherSpriteSpecsFromAgf(const String &src_agf, std::vector<SpriteData> &sprites,
-                                GameColorSettings &game_color_opts, std::vector<std::pair<int, String>> &room_list,
-                                bool verbose)
+                                GameColorSettings &game_color_opts, std::vector<RoomRef> &room_list)
 {
     AGF::AGFReader reader;
     HError err = reader.Open(src_agf.GetCStr());
@@ -167,13 +166,12 @@ void MapSpritesToSources(const String &src_dir, const std::vector<SpriteData> &s
     }
 }
 
-void CacheRoomPalettes(RoomPaletteCache &room_cache, const String &room_dir,
-                       const std::vector<std::pair<int, String>> &room_list, const std::vector<SpriteData> &sprites,
+void CacheRoomPalettes(RoomPaletteCache &room_cache, const String &room_dir, const std::vector<RoomRef> &room_list,
                        bool verbose)
 {
     for (const auto &room_ref : room_list)
     {
-        const String filepath = Path::ConcatPaths(room_dir, String::FromFormat("room%d.crm", room_ref.first));
+        const String filepath = Path::ConcatPaths(room_dir, String::FromFormat("room%d.crm", room_ref.Number));
         RoomDataSource src;
         // A palette that cannot be read is a warning: the sprites are imported with what there is
         HRoomFileError err = OpenRoomFile(filepath, src);
@@ -196,9 +194,9 @@ void CacheRoomPalettes(RoomPaletteCache &room_cache, const String &room_dir,
 
         std::unique_ptr<Palette> pal = std::make_unique<Palette>();
         std::copy(room.Palette, room.Palette + PAL_SIZE, pal->data());
-        room_cache[room_ref.first] = std::move(pal);
+        room_cache[room_ref.Number] = std::move(pal);
         if (verbose)
-            printf("Loaded palette for room %d\n", room_ref.first);
+            printf("Loaded palette for room %d\n", room_ref.Number);
     }
 }
 
@@ -385,8 +383,8 @@ int Command_Import(const String &src_agf, const String &dst_path, const CommandO
 {
     std::vector<SpriteData> sprites;
     GameColorSettings game_color_opts;
-    std::vector<std::pair<int, String>> room_list;
-    HError err = GatherSpriteSpecsFromAgf(src_agf, sprites, game_color_opts, room_list, verbose);
+    std::vector<RoomRef> room_list;
+    HError err = GatherSpriteSpecsFromAgf(src_agf, sprites, game_color_opts, room_list);
     if (!err)
     {
         printf("Error: failed to gather sprite specs from '%s':\n", src_agf.GetCStr());
@@ -404,7 +402,7 @@ int Command_Import(const String &src_agf, const String &dst_path, const CommandO
     if (game_color_opts.ColorDepth == kGameColorDepth_Palette)
     {
         String room_dir = !opts.RoomDirectory.IsEmpty() ? opts.RoomDirectory : Path::GetParent(src_agf);
-        CacheRoomPalettes(room_cache, room_dir, room_list, sprites, verbose);
+        CacheRoomPalettes(room_cache, room_dir, room_list, verbose);
         if (room_cache.size() < room_list.size())
         {
             printf("Warning: failed to precache all the room palettes needed for this 8-bit game. "

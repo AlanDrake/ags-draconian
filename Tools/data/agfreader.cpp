@@ -1083,32 +1083,31 @@ String Plugin::ReadData(DocElem elem)
     return ReadPluginXml(elem).Data;
 }
 
-struct UnloadedRoomXml
-{
-    String Description;
-    int Number = -1;
+static const XmlField<DataUtil::RoomRef> kUnloadedRoomFields[] = {
+    {"DebugOnly", Read<&DataUtil::RoomRef::DebugOnly>}, // written only when set (UnloadedRoom.ToXml)
+    {"Description", Read<&DataUtil::RoomRef::Description>},
+    {"Number", Read<&DataUtil::RoomRef::Number>},
 };
 
-static const XmlField<UnloadedRoomXml> kUnloadedRoomFields[] = {
-    {"Description", Read<&UnloadedRoomXml::Description>},
-    {"Number", Read<&UnloadedRoomXml::Number>},
-};
-
-static UnloadedRoomXml ReadUnloadedRoomXml(DocElem elem)
+// Whether a room folder that holds the room's element is marked Debug only: an attribute of the
+// folder, written only when set (UnloadedRoomFolder); a value other than True or False is reported
+static bool IsInDebugOnlyFolder(const tinyxml2::XMLElement *room_elem)
 {
-    UnloadedRoomXml room;
-    ReadFields(elem, room, kUnloadedRoomFields, UnknownElements::Report);
-    return room;
-}
-
-int Room::ReadNumber(DocElem elem)
-{
-    return ReadUnloadedRoomXml(elem).Number;
-}
-
-String Room::ReadDescription(DocElem elem)
-{
-    return ReadUnloadedRoomXml(elem).Description;
+    for (const tinyxml2::XMLNode *node = room_elem->Parent(); node; node = node->Parent())
+    {
+        const tinyxml2::XMLElement *folder = node->ToElement();
+        const char *value =
+            folder && strcmp(folder->Name(), "UnloadedRoomFolder") == 0 ? folder->Attribute("DebugOnly") : nullptr;
+        bool debug_only = false;
+        if (value && !ParseXmlValue(value, debug_only))
+        {
+            XmlProblems::Add(String::FromFormat("Invalid value \"%s\" of the attribute DebugOnly of <%s> at line %d",
+                                                value, folder->Name(), folder->GetLineNum()));
+        }
+        if (debug_only)
+            return true;
+    }
+    return false;
 }
 
 struct TranslationXml
@@ -2264,20 +2263,21 @@ void ReadPluginList(std::vector<String> &plugin_list, DocElem root)
     }
 }
 
-void ReadRoomList(std::vector<std::pair<int, String>> &room_list, DocElem root)
+void ReadRoomList(std::vector<DataUtil::RoomRef> &room_list, DocElem root)
 {
     AGF::Rooms rooms;
-    AGF::Room room;
     std::vector<DocElem> elems;
     rooms.GetAll(root, elems);
     for (const auto &elem : elems)
     {
-        room_list.emplace_back(room.ReadNumber(elem), room.ReadDescription(elem));
+        DataUtil::RoomRef room;
+        ReadFields(elem, room, kUnloadedRoomFields, UnknownElements::Report);
+        room.DebugOnly = room.DebugOnly || IsInDebugOnlyFolder(elem);
+        room_list.push_back(room);
     }
     // by number, as the editor lists them, whatever the folders
     std::stable_sort(room_list.begin(), room_list.end(),
-                     [](const std::pair<int, String> &a, const std::pair<int, String> &b)
-                     { return a.first < b.first; });
+                     [](const DataUtil::RoomRef &a, const DataUtil::RoomRef &b) { return a.Number < b.Number; });
 }
 
 void ReadScriptList(std::vector<String> &script_list, DocElem root)

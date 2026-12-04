@@ -100,6 +100,9 @@
     <ClCompile Include="..\..\Tools\data\data_file_writer.cpp">
       <Filter>data</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Tools\data\game_utils.cpp">
+      <Filter>data</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\libsrc\allegro\src\allegro.c">
       <Filter>allegro</Filter>
     </ClCompile>

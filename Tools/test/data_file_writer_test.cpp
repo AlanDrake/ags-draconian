@@ -916,6 +916,30 @@ TEST(DataFileWriter, RoundTripRoomNamesBlock)
     EXPECT_EQ(buffer, WriteGameBlock(game, DataFileWriter::WriteRoomNamesBlock));
 }
 
+// The script lists the rooms of the block (RoomCount, RoomNumbers of its Game): a release build
+// leaves out the debug-only rooms, as it leaves out their files
+TEST(DataFileWriter, RoomNamesBlockOfReleaseBuildLeavesOutDebugOnlyRooms)
+{
+    DataUtil::GameData game;
+    game.Rooms = {{1, "Hall", false}, {2, "Test room", true}, {3, "Tower", false}};
+    game.Settings.DebugMode = true;
+    {
+        // a VectorStream reads the vector it is given, so the block lives as long as the stream
+        const std::vector<uint8_t> debug_buffer = WriteGameBlock(game, DataFileWriter::WriteRoomNamesBlock);
+        auto in = std::make_unique<Stream>(std::make_unique<VectorStream>(debug_buffer));
+        ASSERT_EQ(3, in->ReadInt32());
+    }
+    game.Settings.DebugMode = false;
+    std::vector<uint8_t> buffer = WriteGameBlock(game, DataFileWriter::WriteRoomNamesBlock);
+    auto in = std::make_unique<Stream>(std::make_unique<VectorStream>(buffer));
+    ASSERT_EQ(2, in->ReadInt32());
+    EXPECT_EQ(1, in->ReadInt32());
+    EXPECT_STREQ("Hall", String::FromStream(in.get()).GetCStr());
+    EXPECT_EQ(3, in->ReadInt32());
+    EXPECT_STREQ("Tower", String::FromStream(in.get()).GetCStr());
+    EXPECT_EQ(in->GetLength(), in->GetPosition());
+}
+
 TEST(DataFileWriter, RoundTripExt360Fonts)
 {
     DataUtil::GameData game;

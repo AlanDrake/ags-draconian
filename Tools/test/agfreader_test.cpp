@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <map>
 #include <memory>
 #include <new>
 #include <sstream>
@@ -1878,15 +1879,76 @@ TEST_F(AGFReaderBlocks, Rooms)
       </UnloadedRoomFolder>
     </Rooms></Game>)xml");
     ASSERT_TRUE(game != nullptr);
-    std::vector<std::pair<int, AGS::Common::String>> rooms;
+    std::vector<DataUtil::RoomRef> rooms;
     AGF::ReadRoomList(rooms, game);
     ASSERT_EQ(3u, rooms.size());
-    EXPECT_EQ(1, rooms[0].first);
-    EXPECT_STREQ("the cellar", rooms[0].second.GetCStr());
-    EXPECT_EQ(2, rooms[1].first);
-    EXPECT_STREQ("the tower", rooms[1].second.GetCStr());
-    EXPECT_EQ(3, rooms[2].first);
-    EXPECT_STREQ("", rooms[2].second.GetCStr());
+    EXPECT_EQ(1, rooms[0].Number);
+    EXPECT_STREQ("the cellar", rooms[0].Description.GetCStr());
+    EXPECT_EQ(2, rooms[1].Number);
+    EXPECT_STREQ("the tower", rooms[1].Description.GetCStr());
+    EXPECT_EQ(3, rooms[2].Number);
+    EXPECT_STREQ("", rooms[2].Description.GetCStr());
+    for (const auto &room : rooms)
+        EXPECT_FALSE(room.DebugOnly) << room.Number;
+}
+
+// A room is debug-only when it is marked so (an element written only when set), or a folder at
+// any depth above it is (an attribute of the folder)
+TEST_F(AGFReaderBlocks, RoomsDebugOnlyFromRoomOrFolder)
+{
+    AGF::DocElem game = Parse(R"xml(<Game><Rooms Version="4.0.0.33">
+      <UnloadedRoomFolder Name="Main">
+        <SubFolders>
+          <UnloadedRoomFolder Name="Tests" DebugOnly="True">
+            <SubFolders>
+              <UnloadedRoomFolder Name="Deeper">
+                <SubFolders />
+                <UnloadedRooms><UnloadedRoom><Number>11</Number></UnloadedRoom></UnloadedRooms>
+              </UnloadedRoomFolder>
+            </SubFolders>
+            <UnloadedRooms><UnloadedRoom><Number>10</Number></UnloadedRoom></UnloadedRooms>
+          </UnloadedRoomFolder>
+          <UnloadedRoomFolder Name="Shipped" DebugOnly="False">
+            <SubFolders />
+            <UnloadedRooms><UnloadedRoom><Number>2</Number></UnloadedRoom></UnloadedRooms>
+          </UnloadedRoomFolder>
+        </SubFolders>
+        <UnloadedRooms>
+          <UnloadedRoom><DebugOnly>True</DebugOnly><Number>1</Number></UnloadedRoom>
+          <UnloadedRoom><Number>3</Number></UnloadedRoom>
+        </UnloadedRooms>
+      </UnloadedRoomFolder>
+    </Rooms></Game>)xml");
+    ASSERT_TRUE(game != nullptr);
+    AGF::XmlProblems::Clear();
+    std::vector<DataUtil::RoomRef> rooms;
+    AGF::ReadRoomList(rooms, game);
+    EXPECT_TRUE(AGF::XmlProblems::Get().empty());
+    ASSERT_EQ(5u, rooms.size());
+    std::map<int, bool> debug_only;
+    for (const auto &room : rooms)
+        debug_only[room.Number] = room.DebugOnly;
+    EXPECT_EQ((std::map<int, bool>{{1, true}, {2, false}, {3, false}, {10, true}, {11, true}}), debug_only);
+}
+
+TEST_F(AGFReaderBlocks, RoomFolderDebugOnlyOfAnotherValueIsReported)
+{
+    AGF::DocElem game = Parse(R"xml(<Game><Rooms Version="4.0.0.33">
+      <UnloadedRoomFolder Name="Main" DebugOnly="yes">
+        <SubFolders />
+        <UnloadedRooms><UnloadedRoom><Number>1</Number></UnloadedRoom></UnloadedRooms>
+      </UnloadedRoomFolder>
+    </Rooms></Game>)xml");
+    ASSERT_TRUE(game != nullptr);
+    AGF::XmlProblems::Clear();
+    std::vector<DataUtil::RoomRef> rooms;
+    AGF::ReadRoomList(rooms, game);
+    ASSERT_EQ(1u, AGF::XmlProblems::Get().size());
+    EXPECT_NE(std::string::npos, std::string(AGF::XmlProblems::Get()[0].GetCStr()).find("\"yes\""));
+    AGF::XmlProblems::Clear();
+    // a value that cannot be read leaves the room in the build
+    ASSERT_EQ(1u, rooms.size());
+    EXPECT_FALSE(rooms[0].DebugOnly);
 }
 
 TEST_F(AGFReaderBlocks, Translations)
@@ -2179,7 +2241,7 @@ TEST_F(AGFReaderBlocks, MissingListsGiveNoEntities)
     AGF::Views views;
     AGF::View view;
     EXPECT_EQ(0u, ReadRefs(views, view, game).size());
-    std::vector<std::pair<int, AGS::Common::String>> rooms;
+    std::vector<DataUtil::RoomRef> rooms;
     AGF::ReadRoomList(rooms, game);
     EXPECT_EQ(0u, rooms.size());
     std::vector<DataUtil::SpriteData> sprites;
