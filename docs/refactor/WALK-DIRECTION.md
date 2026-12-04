@@ -215,6 +215,11 @@ Where the code differs from the note above, and what building it settled:
 - **`(0, 0)` and a non-finite component end a walk in a direction only**, not a `Walk` that a click started: a
   script may pass the stick every update.
 - **The loop margin** is 10 degrees either way (`FaceSteerDirection`).
+- **Turning, against the Facing row above:** a change of loop turns step by step as a walk turns to a new stage
+  (`face_walk_loop`, taken out of `fix_player_sprite`), when the game and the character turn before walking; the
+  character does not move while it turns, a new direction waits for the turn's end, and a release during a turn
+  lets it finish. The user, 2026-12-04, after a run in a game with "Turn before walking" on: the stick's walk
+  snapped where a click's turned. Chosen over turning only from standing to try first; no test has the option on.
 - **The slide rule is `SteerStep`** (`Engine/game/navigation/steering.h`), the stepping of a move list's stage
   in a direction is `MoveListOp::CalcMoveStep`, which `CalculateMoveStage` now calls too (one copy of the
   speed-at-angle code).
