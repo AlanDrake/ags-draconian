@@ -25,6 +25,7 @@
 #include "game/script_api/bindings.h"
 #include "game/system.h"
 #include "main/config.h"
+#include "script/dynobj/cc_dynamic_array.h"
 #include "script/script_api.h"
 #include "script/script_runtime.h"
 
@@ -88,6 +89,7 @@ void RegisterSystemAPI()
         {"System::Log^102", Sc_System_Log, ScPl_System_Log},
         ScStatic<&System_GetEngineInteger>("System::GetEngineInteger^2"),
         ScStatic<&System_GetEngineString>("System::GetEngineString^2"),
+        ScStatic<&System_GetPreferredLanguages, ScManagedBy<globalDynamicArray>>("System::GetPreferredLanguages^0"),
         ScStatic<&System_GetDisplayFPS>("System::get_DisplayFPS"),
         ScStatic<&System_SetDisplayFPS>("System::set_DisplayFPS"),
     };

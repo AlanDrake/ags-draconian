@@ -1484,6 +1484,7 @@ String::get_Length method plugin
 String::geti_Chars method plugin
 System::GetEngineInteger^2 function plugin
 System::GetEngineString^2 function plugin
+System::GetPreferredLanguages^0 function plugin
 System::Log^102 function plugin
 System::SaveConfigToFile function plugin
 System::get_AudioChannelCount function plugin

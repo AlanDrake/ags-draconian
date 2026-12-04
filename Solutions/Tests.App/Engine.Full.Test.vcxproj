@@ -44,6 +44,7 @@
     <ClCompile Include="..\..\Engine\test\joystick_rumble_test.cpp" />
     <ClCompile Include="..\..\Engine\test\managed_pool_test.cpp" />
     <ClCompile Include="..\..\Engine\test\overlay_test.cpp" />
+    <ClCompile Include="..\..\Engine\test\preferred_languages_test.cpp" />
     <ClCompile Include="..\..\Engine\test\room_state_test.cpp" />
     <ClCompile Include="..\..\Engine\test\savegame_components_test.cpp" />
     <ClCompile Include="..\..\Engine\test\savegame_file_test.cpp" />

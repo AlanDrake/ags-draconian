@@ -62,6 +62,28 @@ void sys_get_desktop_modes(int display_index, std::vector<AGS::Engine::DisplayMo
 // TODO: consider make part of the SDLRendererGraphicsDriver later
 void sys_renderer_set_output(const String &name);
 
+// The player's languages.
+//
+// The player's preferred languages, most preferred first, each once, in the form of a game's text language ("de_CH",
+// "fr"; sys_make_language_name), as the OS gives them through SDL_GetPreferredLocales at this call: Windows the
+// display languages, macOS and iOS the Language & Region list, Android the device's one locale, a browser its own
+// list; Linux and FreeBSD the environment in gettext's order (sys_make_gettext_languages), which SDL does not keep. The
+// environment variable SDL_PREFERRED_LOCALES ("de_CH,fr") replaces what the OS gives, everywhere. Empty when the OS
+// gives no language, or, but on Linux and FreeBSD, when SDL is older than 2.0.14.
+std::vector<String> sys_get_preferred_languages();
+// The languages that gettext would take from these environment variables, in its order (each a value or nullptr):
+// the entries of LANGUAGE, then the locale, the first set of LC_ALL, LC_MESSAGES and LANG; none if the locale is
+// "C", "POSIX" or not set, in which gettext ignores LANGUAGE
+std::vector<String> sys_make_gettext_languages(const char *language_list, const char *lc_all, const char *lc_messages,
+                                               const char *lang);
+// A language as SDL gives it, the language and its region (nullptr or "" for none), in the form of a game's text
+// language: the ISO 639 language in lower case (Android's withdrawn "iw", "in", "ji" as "he", "id", "yi"), then the
+// region in upper case where there is one, two letters (ISO 3166) or three digits (UN M.49: "es_419"). A script
+// ("sr_Latn_RS"), a codeset or a modifier ("en_US.UTF-8@euro") is left out, as is anything after the region or from
+// an extension on ("-u-", "-x-"); Chinese with a script and no region of it gets the script's usual region
+// ("zh-Hant-US": "zh_TW", "zh-Hans": "zh_CN"). "" for what is not a language ("C", "POSIX").
+String sys_make_language_name(const char *language, const char *region);
+
 // Audio utilities.
 //
 // Tries to init the audio backend; optionally requests particular driver

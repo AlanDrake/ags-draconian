@@ -39,6 +39,7 @@
 #include "platform/base/engine_config.h"
 #include "platform/base/engine_services.h"
 #include "platform/base/sys_main.h"
+#include "script/dynobj/cc_dynamic_array.h"
 #include "util/common.h"
 #include "util/string_compat.h"
 
@@ -79,6 +80,11 @@ int System_GetHardwareAcceleration()
 const char *System_GetLocaleName()
 {
     return CreateNewScriptString(EngineServices::Current().TextLocaleName);
+}
+
+void *System_GetPreferredLanguages()
+{
+    return DynamicArrayHelpers::CreateStringArray(sys_get_preferred_languages()).Obj();
 }
 
 int System_GetNumLock()

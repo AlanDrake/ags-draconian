@@ -77,6 +77,9 @@ int System_GetFPS();
 // Script API: System::get_LocaleName
 const char *System_GetLocaleName();
 
+// Script API: System::GetPreferredLanguages^0
+void *System_GetPreferredLanguages();
+
 // Script API: System::set_Windowed
 void System_SetWindowed(int windowed);
 

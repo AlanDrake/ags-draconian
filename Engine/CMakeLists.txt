@@ -697,6 +697,7 @@ if(AGS_TESTS)
         test/joystick_rumble_test.cpp
         test/managed_pool_test.cpp
         test/overlay_test.cpp
+        test/preferred_languages_test.cpp
         test/room_state_test.cpp
         test/script_exports_test.cpp
         test/script_binder_test.cpp

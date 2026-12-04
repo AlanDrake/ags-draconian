@@ -13,6 +13,9 @@
 //=============================================================================
 #include "platform/base/sys_main.h"
 
+#include <algorithm>
+#include <cstdlib>
+
 #include <SDL.h>
 #include <SDL_syswm.h>
 
@@ -171,6 +174,136 @@ void sys_get_desktop_modes(int display_index, std::vector<AGS::Engine::DisplayMo
 void sys_renderer_set_output(const String &name)
 {
     SDL_SetHint(SDL_HINT_RENDER_DRIVER, name.GetCStr());
+}
+
+
+// ----------------------------------------------------------------------------
+// THE PLAYER'S LANGUAGES
+// ----------------------------------------------------------------------------
+
+// Adds the language to the list in the form of a game's text language, unless it is none or there already
+static void AddLanguage(std::vector<String> &languages, const char *language, const char *region)
+{
+    const String name = sys_make_language_name(language, region);
+    if (!name.IsEmpty() && (std::find(languages.begin(), languages.end(), name) == languages.end()))
+        languages.push_back(name);
+}
+
+std::vector<String> sys_get_preferred_languages()
+{
+#if AGS_PLATFORM_OS_LINUX || AGS_PLATFORM_OS_FREEBSD
+    // SDL 2.30 reads LANG before LANGUAGE and neither LC_ALL nor LC_MESSAGES: the player's order is gettext's, unless
+    // SDL_PREFERRED_LOCALES replaces it
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    const bool replaced = SDL_GetHint(SDL_HINT_PREFERRED_LOCALES) != nullptr;
+#else
+    const bool replaced = false;
+#endif
+    if (!replaced)
+        return sys_make_gettext_languages(std::getenv("LANGUAGE"), std::getenv("LC_ALL"), std::getenv("LC_MESSAGES"),
+                                          std::getenv("LANG"));
+#endif
+    std::vector<String> languages;
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    SDL_Locale *locales = SDL_GetPreferredLocales();
+    if (!locales)
+        return languages;
+    for (const SDL_Locale *locale = locales; locale->language; ++locale)
+        AddLanguage(languages, locale->language, locale->country);
+    SDL_free(locales);
+#endif
+    return languages;
+}
+
+std::vector<String> sys_make_gettext_languages(const char *language_list, const char *lc_all, const char *lc_messages,
+                                               const char *lang)
+{
+    std::vector<String> languages;
+    const char *locale = (lc_all && lc_all[0]) ? lc_all : ((lc_messages && lc_messages[0]) ? lc_messages : lang);
+    // in the "C" locale, as with none, gettext translates nothing and ignores LANGUAGE
+    const String locale_name = String(locale).LeftSection('.').LeftSection('@');
+    if (locale_name.IsEmpty() || (locale_name == "C") || (locale_name == "POSIX"))
+        return languages;
+    if (language_list)
+    {
+        for (const String &entry : String(language_list).Split(':'))
+            AddLanguage(languages, entry.GetCStr(), nullptr);
+    }
+    AddLanguage(languages, locale, nullptr);
+    return languages;
+}
+
+// Whether s is count ASCII letters, or count digits
+static bool IsAsciiSubtag(const String &s, size_t count, bool digits)
+{
+    if (s.GetLength() != count)
+        return false;
+    for (size_t i = 0; i < count; ++i)
+    {
+        const char c = s[i];
+        const char lower = static_cast<char>(c | 0x20);
+        if (digits ? ((c < '0') || (c > '9')) : ((lower < 'a') || (lower > 'z')))
+            return false;
+    }
+    return true;
+}
+
+String sys_make_language_name(const char *language, const char *region)
+{
+    // The language may still hold hyphens: SDL's parser cuts only at '_' (the language ends at the first, the region
+    // starts after the last), macOS turns only the last '-' into '_' ("zh-Hant" and "TW"), and SDL_PREFERRED_LOCALES
+    // keeps what it is given ("de-CH")
+    String tag = language;
+    if (region && region[0])
+        tag.AppendFmt("_%s", region);
+    tag = tag.LeftSection('.').LeftSection('@');
+    tag.Replace('-', '_');
+    const std::vector<String> subtags = tag.Split('_');
+    if (subtags.empty() || !(IsAsciiSubtag(subtags[0], 2, false) || IsAsciiSubtag(subtags[0], 3, false)))
+        return String();
+
+    String name = subtags[0];
+    name.MakeLower();
+    // Android's resources keep the withdrawn codes of Hebrew, Indonesian and Yiddish
+    if (name == "iw")
+        name = "he";
+    else if (name == "in")
+        name = "id";
+    else if (name == "ji")
+        name = "yi";
+
+    String script;
+    String region_name;
+    for (size_t i = 1; i < subtags.size(); ++i)
+    {
+        const String &subtag = subtags[i];
+        if (subtag.GetLength() == 1)
+            break; // an extension or a private part ("-u-...", "-x-...") ends the language's subtags
+        if (IsAsciiSubtag(subtag, 4, false))
+        {
+            script = subtag;
+        }
+        else if (IsAsciiSubtag(subtag, 2, false) || IsAsciiSubtag(subtag, 3, true))
+        {
+            region_name = subtag;
+            region_name.MakeUpper();
+            break;
+        }
+    }
+    // Chinese translations differ by script, which macOS and iOS give with any region ("zh-Hant-US") or none, where
+    // Windows names them by a region ("zh-TW", "zh-CN"): a region that is not one of the script's becomes its usual one
+    if (name == "zh")
+    {
+        if ((script.CompareNoCase("Hans") == 0) && (region_name != "CN") && (region_name != "SG") &&
+            (region_name != "MY"))
+            region_name = "CN";
+        else if ((script.CompareNoCase("Hant") == 0) && (region_name != "TW") && (region_name != "HK") &&
+                 (region_name != "MO"))
+            region_name = "TW";
+    }
+    if (!region_name.IsEmpty())
+        name.AppendFmt("_%s", region_name.GetCStr());
+    return name;
 }
 
 

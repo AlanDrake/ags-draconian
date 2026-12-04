@@ -2572,6 +2572,10 @@ builtin struct System {
   import static readonly attribute int FPS;
   /// Gets the name of the current game's locale. Locale is used for certain text operations, such as locale-aware string comparison.
   import static readonly attribute String LocaleName;
+#ifdef SCRIPT_API_v400_34
+  /// Gets the player's preferred languages from the system, most preferred first, as "de_CH" or "fr" (compare the language before '_': the region differs by system); an empty array if the system gives none.
+  import static String[] GetPreferredLanguages(); // $AUTOCOMPLETESTATICONLY$
+#endif // SCRIPT_API_v400_34
 };
 
 builtin managed struct Object {

@@ -669,6 +669,16 @@ void engine_init_game_settings()
                   game_def.GameTextLanguage.IsEmpty() ? "not set" : game_def.GameTextLanguage.GetCStr());
     if (game.Options[OPT_GAMETEXTENCODING] != 65001)
         Debug::Printf(kDbgMsg_Warn, "WARNING: game's text encoding is not UTF-8, and may be displayed incorrectly");
+    // what System.GetPreferredLanguages gives the game's script, for a report of a game started in the wrong language
+    String player_languages;
+    for (const String &language : sys_get_preferred_languages())
+    {
+        if (!player_languages.IsEmpty())
+            player_languages.Append(", ");
+        player_languages.Append(language);
+    }
+    Debug::Printf("Player's preferred languages: %s",
+                  player_languages.IsEmpty() ? "none given by the system" : player_languages.GetCStr());
 
     // The palette stays here, after the graphics mode and the preload image: the Direct3D and OpenGL drivers draw an
     // 8-bit game's preload image (show_preload) with the game's palette (SetIndexedPalette keeps its address), which is
