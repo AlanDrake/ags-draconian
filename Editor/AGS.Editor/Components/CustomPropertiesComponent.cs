@@ -31,11 +31,6 @@ namespace AGS.Editor.Components
             get { return ComponentIDs.CustomProperties; }
         }
 
-        public override void BeforeSaveGame()
-        {
-            ProjectCustomProperties.SyncWithSchema(_agsEditor.CurrentGame);
-        }
-
         public override void RefreshDataFromGame()
         {
             ProjectCustomProperties.SyncWithSchema(_agsEditor.CurrentGame);

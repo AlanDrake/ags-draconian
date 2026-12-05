@@ -1,24 +1,32 @@
 ﻿using AGS.Types;
 using NUnit.Framework;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
+using System.Xml;
 
 namespace AGS.Editor
 {
     /// <summary>
     /// The save of a project in the core, with only the core and AGS.Types: the write access check
-    /// (FileOperations.CanWriteFiles) and the custom properties' sync with the schema
-    /// (ProjectCustomProperties); the messages that the user would see are recorded.
+    /// (FileOperations.CanWriteFiles), the custom properties' sync with the schema
+    /// (ProjectCustomProperties), the user data file and the game file (ProjectFile.SaveUserData,
+    /// SaveGameFile) and the whole save (ProjectFile.Save) of a project that ProjectFile.Load loaded;
+    /// the messages that the user would see and the calls of the save's host are recorded.
     ///
     /// Each test works in a project folder of its own in the temporary directory, which it makes the
     /// current directory, as the editor does with a project's folder; the TearDown restores the current
-    /// directory and deletes the folder, read-only files included.
+    /// directory and deletes the folder, read-only files included. The process's temporary directory
+    /// (TMP) is a folder of the test's while it runs, so that the temporary file of a game file that
+    /// could not be written goes with it.
     /// </summary>
     [TestFixture]
     public class ProjectSaveTests
     {
         private string _oldDirectory;
+        private string _oldTemp;
         private string _projectDir;
 
         [SetUp]
@@ -28,17 +36,23 @@ namespace AGS.Editor
             _projectDir = Path.Combine(Path.GetTempPath(), "ags-core-test-" + Path.GetRandomFileName());
             Directory.CreateDirectory(_projectDir);
             Directory.SetCurrentDirectory(_projectDir);
+            _oldTemp = Environment.GetEnvironmentVariable("TMP");
+            string temp = Path.Combine(_projectDir, "Temp");
+            Directory.CreateDirectory(temp);
+            Environment.SetEnvironmentVariable("TMP", temp);
         }
 
         [TearDown]
         public void TearDown()
         {
+            Environment.SetEnvironmentVariable("TMP", _oldTemp);
             Directory.SetCurrentDirectory(_oldDirectory);
             foreach (string file in Directory.GetFiles(_projectDir, "*", SearchOption.AllDirectories))
             {
                 File.SetAttributes(file, FileAttributes.Normal);
             }
             Directory.Delete(_projectDir, true);
+            ProjectSamples.ResetSharedState();
         }
 
         private class RecordingMessages : IUserMessages
@@ -170,6 +184,410 @@ namespace AGS.Editor
             ProjectCustomProperties.SyncWithSchema(game);
 
             Assert.That(character.Properties["Weight"], Is.SameAs(property));
+        }
+
+        // --- the save ---
+
+        // The load's host of a test that only needs a loaded project
+        private class LoadHost : RecordingMessages, IProjectLoadHost
+        {
+            public void UserDataLoaded(XmlNode rootNode)
+            {
+            }
+
+            public void GameFileLoaded(XmlNode rootNode)
+            {
+            }
+
+            public bool UpgradeGame(Game game, CompileMessages errors, out bool forceSave)
+            {
+                forceSave = false;
+                return true;
+            }
+
+            public void LoadSpriteFile(Game game, CompileMessages errors)
+            {
+            }
+
+            public void GameLoaded(Game game)
+            {
+            }
+        }
+
+        private class RecordingSaveHost : RecordingMessages, IProjectSaveHost
+        {
+            public bool BeforeSaveResult = true;
+            public bool SpritesModified;
+            public Action<Game> AtBeforeSave;
+            public readonly List<ProjectFileSection> UserSections = new List<ProjectFileSection>();
+            public readonly List<ProjectFileSection> GameSections = new List<ProjectFileSection>();
+
+            public bool BeforeSave(Game game)
+            {
+                Calls.Add("BeforeSave");
+                if (AtBeforeSave != null)
+                {
+                    AtBeforeSave(game);
+                }
+                return BeforeSaveResult;
+            }
+
+            public IEnumerable<ProjectFileSection> UserDataSections
+            {
+                get
+                {
+                    Calls.Add("UserDataSections");
+                    return UserSections;
+                }
+            }
+
+            public IEnumerable<ProjectFileSection> GameFileSections
+            {
+                get
+                {
+                    Calls.Add("GameFileSections");
+                    return GameSections;
+                }
+            }
+
+            public bool SpriteFileModified
+            {
+                get
+                {
+                    Calls.Add("SpriteFileModified");
+                    return SpritesModified;
+                }
+            }
+
+            public void SaveSpriteFile(Game game)
+            {
+                Calls.Add("SaveSpriteFile");
+            }
+
+            public bool WriteFiles(Func<bool> write)
+            {
+                Calls.Add("WriteFiles");
+                bool result = write();
+                Calls.Add("WriteFiles returned " + result);
+                return result;
+            }
+        }
+
+        private static readonly string[] SavedCalls = { "BeforeSave", "SpriteFileModified", "WriteFiles", "UserDataSections",
+            "GameFileSections", "SaveSpriteFile", "WriteFiles returned True" };
+
+        // Writes the sample game file into the folder Project of the test's folder and loads it with
+        // ProjectFile.Load, which makes that folder the current directory
+        private Game LoadProject()
+        {
+            string dir = Path.Combine(_projectDir, "Project");
+            Directory.CreateDirectory(dir);
+            string gameFile = Path.Combine(dir, ProjectFormat.GAME_FILE_NAME);
+            File.Copy(ProjectSamples.FindFile(ProjectSamples.GameFile), gameFile);
+            return Load(gameFile);
+        }
+
+        private static Game Load(string gameFile)
+        {
+            var game = new Game();
+            bool needToSave;
+            Assert.That(ProjectFile.Load(gameFile, game, new LoadHost(), new CompileMessages(), out needToSave), Is.True);
+            return game;
+        }
+
+        private static string GameXml(Game game)
+        {
+            return ProjectSamples.WriteIndented(game.ToXml);
+        }
+
+        private static string[] ComponentNames(XmlNode root)
+        {
+            return root.SelectNodes("Component").Cast<XmlElement>().Select(e => e.GetAttribute("Name")).ToArray();
+        }
+
+        [Test]
+        public void AProjectIsSavedInTheEditorsOrder()
+        {
+            Game game = LoadProject();
+            byte[] before = File.ReadAllBytes(ProjectFormat.GAME_FILE_NAME);
+            game.FilesAddedOrRemoved = true;
+            var host = new RecordingSaveHost();
+            host.GameSections.Add(new ProjectFileSection("First", w => w.WriteElementString("Value", "1")));
+            host.GameSections.Add(new ProjectFileSection("Second", w => { }));
+            host.UserSections.Add(new ProjectFileSection("Preferences", w => w.WriteElementString("Zoom", "2")));
+            game.WorkspaceState.RequiresRebuild = true;
+
+            bool saved = ProjectFile.Save(game, host);
+
+            Assert.That(saved, Is.True);
+            Assert.That(host.Calls, Is.EqualTo(SavedCalls));
+            Assert.That(File.ReadAllBytes(ProjectFormat.GAME_FILE_NAME + "." + ProjectFormat.BACKUP_EXTENSION), Is.EqualTo(before),
+                "the backup is the game file that was there before");
+
+            XmlDocument gameDoc = ProjectSamples.LoadDocument(ProjectFormat.GAME_FILE_NAME);
+            XmlElement root = gameDoc.DocumentElement;
+            Assert.That(((XmlDeclaration)gameDoc.FirstChild).Encoding, Is.EqualTo("utf-8"));
+            Assert.That(root.Name, Is.EqualTo(ProjectFormat.XML_ROOT_NODE_NAME));
+            Assert.That(root.GetAttribute(ProjectFormat.XML_ATTRIBUTE_VERSION), Is.EqualTo(ProjectFormat.LATEST_XML_VERSION));
+            Assert.That(root.GetAttribute(ProjectFormat.XML_ATTRIBUTE_EDITOR_VERSION), Is.EqualTo(AGS.Types.Version.AGS_EDITOR_VERSION));
+            Assert.That(root.ChildNodes.OfType<XmlElement>().Select(e => e.Name), Is.EqualTo(new[] { "Game", "Component", "Component" }),
+                "the game, then the sections");
+            Assert.That(ComponentNames(root), Is.EqualTo(new[] { "First", "Second" }));
+            Assert.That(root.SelectSingleNode("Component[@Name='First']/Value").InnerText, Is.EqualTo("1"));
+            Assert.That(root.SelectSingleNode("Component[@Name='Second']").HasChildNodes, Is.False);
+
+            XmlElement userRoot = ProjectSamples.LoadDocument(ProjectFormat.USER_DATA_FILE_NAME).DocumentElement;
+            Assert.That(userRoot.Name, Is.EqualTo(ProjectFormat.XML_USER_DATA_ROOT_NODE_NAME));
+            Assert.That(userRoot.GetAttribute(ProjectFormat.XML_ATTRIBUTE_VERSION), Is.EqualTo(ProjectFormat.LATEST_USER_DATA_VERSION));
+            Assert.That(userRoot.ChildNodes.OfType<XmlElement>().Select(e => e.Name), Is.EqualTo(new[] { "Component", "WorkspaceState" }),
+                "the sections, then the workspace state");
+            Assert.That(ComponentNames(userRoot), Is.EqualTo(new[] { "Preferences" }));
+            Assert.That(userRoot.SelectSingleNode("Component[@Name='Preferences']/Zoom").InnerText, Is.EqualTo("2"));
+            Assert.That(userRoot.SelectSingleNode("WorkspaceState/RequiresRebuild").InnerText, Is.EqualTo("True"));
+
+            Assert.That(game.SavedXmlVersion, Is.EqualTo(new System.Version(ProjectFormat.LATEST_XML_VERSION)));
+            Assert.That(game.SavedXmlVersionIndex, Is.EqualTo(0));
+            Assert.That(game.SavedXmlEncodingCodePage, Is.EqualTo(Encoding.UTF8.CodePage));
+            Assert.That(game.FilesAddedOrRemoved, Is.False);
+        }
+
+        [Test]
+        public void TheGameFileIsWrittenInTheGamesTextEncoding()
+        {
+            Game game = LoadProject();
+            game.Settings.GameTextEncoding = "windows-1252";
+            game.Settings.GameName = "Café";
+
+            Assert.That(ProjectFile.Save(game, new RecordingSaveHost()), Is.True);
+
+            XmlDocument gameDoc = ProjectSamples.LoadDocument(ProjectFormat.GAME_FILE_NAME);
+            Assert.That(((XmlDeclaration)gameDoc.FirstChild).Encoding, Is.EqualTo("Windows-1252"));
+            Assert.That(gameDoc.SelectSingleNode("AGSEditorDocument/Game/Settings/GameName").InnerText, Is.EqualTo("Café"));
+            Assert.That(File.ReadAllBytes(ProjectFormat.GAME_FILE_NAME).Contains((byte)0xE9), Is.True, "one byte for the e with its accent");
+            Assert.That(game.SavedXmlEncodingCodePage, Is.EqualTo(1252));
+        }
+
+        // A load fills the gaps of the sample's GUI IDs with GUIs of size 0, which a load refuses
+        // (NormalGUI.Height), so they get a size. With no build target registered (the editor registers
+        // them), a load reads an empty BuildTargets as DataFile and DataFile as empty, so that line is
+        // compared with the file instead.
+        [Test]
+        public void AProjectSavedAndLoadedAgainIsTheSameGame()
+        {
+            Game game = LoadProject();
+            string gameFile = Path.Combine(game.DirectoryPath, ProjectFormat.GAME_FILE_NAME);
+            foreach (NormalGUI gui in game.GUIs.OfType<NormalGUI>().Where(g => g.Width == 0 || g.Height == 0))
+            {
+                gui.Width = 1;
+                gui.Height = 1;
+            }
+            var host = new RecordingSaveHost();
+            host.GameSections.Add(new ProjectFileSection("First", w => w.WriteElementString("Value", "1")));
+
+            Assert.That(ProjectFile.Save(game, host), Is.True);
+            string saved = WithoutBuildTargets(GameXml(game));
+            Game loaded = Load(gameFile);
+
+            string reloaded = WithoutBuildTargets(GameXml(loaded));
+            Assert.That(reloaded == saved, Is.True, ProjectSamples.FirstDifferences(saved, reloaded));
+            Assert.That(saved, Does.Contain("<Height>1</Height>"), "the fillers are saved");
+            Assert.That(ProjectSamples.LoadDocument(gameFile).SelectSingleNode("AGSEditorDocument/Game/Settings/BuildTargets").InnerText,
+                Is.EqualTo(game.Settings.BuildTargets));
+        }
+
+        private static string WithoutBuildTargets(string xml)
+        {
+            return string.Join("\n", xml.Split('\n').Where(line => !line.TrimStart().StartsWith("<BuildTargets")));
+        }
+
+        [Test]
+        public void TheCustomPropertiesAreSyncedAfterBeforeSave()
+        {
+            Game game = LoadProject();
+            Character character = game.Characters[0];
+            var host = new RecordingSaveHost();
+            host.AtBeforeSave = g => SetProperties(g.Characters[0].Properties, "NotInTheSchema");
+
+            Assert.That(ProjectFile.Save(game, host), Is.True);
+
+            Assert.That(character.Properties.PropertyValues.ContainsKey("NotInTheSchema"), Is.False);
+            Assert.That(File.ReadAllText(ProjectFormat.GAME_FILE_NAME), Does.Not.Contain("NotInTheSchema"));
+        }
+
+        [Test]
+        public void ModifiedScriptsAreWrittenAndOthersLeftAsTheyAre()
+        {
+            Game game = LoadProject();
+            Script[] scripts = game.RootScriptFolder.AllScriptsFlat.ToArray();
+            Script modified = scripts[0];
+            Script unmodified = scripts[1];
+            File.WriteAllText(unmodified.FileName, "// on disk");
+            DateTime stamp = new DateTime(2020, 1, 2, 3, 4, 5);
+            File.SetLastWriteTime(unmodified.FileName, stamp);
+            modified.Text = "// changed";
+            Assert.That(modified.Modified, Is.True);
+            Assert.That(unmodified.Modified, Is.False);
+            var host = new RecordingSaveHost();
+
+            Assert.That(ProjectFile.Save(game, host), Is.True);
+
+            Assert.That(File.ReadAllText(modified.FileName), Is.EqualTo("// changed"));
+            Assert.That(modified.Modified, Is.False);
+            Assert.That(File.ReadAllText(unmodified.FileName), Is.EqualTo("// on disk"));
+            Assert.That(File.GetLastWriteTime(unmodified.FileName), Is.EqualTo(stamp));
+            Assert.That(scripts.Skip(2).Any(s => File.Exists(s.FileName)), Is.False, "no other script is written");
+            Assert.That(host.Calls, Is.EqualTo(SavedCalls));
+        }
+
+        // The script is reported and left, but Game.ToXml writes every modified script (Script.ToXml
+        // calls SaveToDisk): the write of the game file throws, out of the host's WriteFiles, after the
+        // user data file was written and before the game file (the editor's WriteFiles reports the
+        // exception and the save fails)
+        [Test]
+        public void AModifiedReadOnlyScriptIsReportedThenFailsTheGameFile()
+        {
+            Game game = LoadProject();
+            byte[] gameFile = File.ReadAllBytes(ProjectFormat.GAME_FILE_NAME);
+            Script script = game.RootScriptFolder.AllScriptsFlat.First();
+            WriteReadOnly(script.FileName);
+            script.Text = "// changed";
+            var host = new RecordingSaveHost();
+
+            Assert.Throws<UnauthorizedAccessException>(() => ProjectFile.Save(game, host));
+
+            Assert.That(host.Calls, Is.EqualTo(new[] { "BeforeSave", ReadOnlyMessage(script.FileName) }.Concat(SavedCalls.Skip(1).Take(4))));
+            Assert.That(script.Modified, Is.True);
+            Assert.That(File.ReadAllText(script.FileName), Is.Empty);
+            Assert.That(File.Exists(ProjectFormat.USER_DATA_FILE_NAME), Is.True);
+            Assert.That(File.ReadAllBytes(ProjectFormat.GAME_FILE_NAME), Is.EqualTo(gameFile));
+        }
+
+        [TestCase(ProjectFormat.GAME_FILE_NAME)]
+        [TestCase(ProjectFormat.USER_DATA_FILE_NAME)]
+        public void AReadOnlyProjectFileEndsTheSaveBeforeTheWriting(string fileName)
+        {
+            Game game = LoadProject();
+            byte[] gameFile = File.ReadAllBytes(ProjectFormat.GAME_FILE_NAME);
+            if (!File.Exists(fileName))
+            {
+                File.WriteAllText(fileName, "");
+            }
+            File.SetAttributes(fileName, FileAttributes.ReadOnly);
+            game.FilesAddedOrRemoved = true;
+            var host = new RecordingSaveHost();
+
+            bool saved = ProjectFile.Save(game, host);
+
+            Assert.That(saved, Is.False);
+            Assert.That(host.Calls, Is.EqualTo(new[] { "BeforeSave", "SpriteFileModified", ReadOnlyMessage(fileName) }));
+            Assert.That(File.ReadAllBytes(ProjectFormat.GAME_FILE_NAME), Is.EqualTo(gameFile));
+            Assert.That(File.Exists(ProjectFormat.GAME_FILE_NAME + "." + ProjectFormat.BACKUP_EXTENSION), Is.False);
+            Assert.That(game.FilesAddedOrRemoved, Is.True);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TheSpriteFilesAreCheckedOnlyWhenModified(bool modified)
+        {
+            Game game = LoadProject();
+            WriteReadOnly(ProjectFormat.SPRITE_FILE_NAME);
+            WriteReadOnly(ProjectFormat.SPRITE_INDEX_FILE_NAME);
+            var host = new RecordingSaveHost();
+            host.SpritesModified = modified;
+
+            bool saved = ProjectFile.Save(game, host);
+
+            if (modified)
+            {
+                Assert.That(saved, Is.False);
+                Assert.That(host.Calls, Is.EqualTo(new[] { "BeforeSave", "SpriteFileModified",
+                    ReadOnlyMessage(ProjectFormat.SPRITE_FILE_NAME), ReadOnlyMessage(ProjectFormat.SPRITE_INDEX_FILE_NAME) }));
+            }
+            else
+            {
+                Assert.That(saved, Is.True);
+                Assert.That(host.Calls, Is.EqualTo(SavedCalls));
+            }
+        }
+
+        [Test]
+        public void ABeforeSaveThatFailsLetsTheFilesBeWrittenAndFailsTheSave()
+        {
+            Game game = LoadProject();
+            game.FilesAddedOrRemoved = true;
+            var host = new RecordingSaveHost();
+            host.BeforeSaveResult = false;
+
+            bool saved = ProjectFile.Save(game, host);
+
+            Assert.That(saved, Is.False);
+            Assert.That(host.Calls, Is.EqualTo(SavedCalls));
+            Assert.That(File.Exists(ProjectFormat.GAME_FILE_NAME + "." + ProjectFormat.BACKUP_EXTENSION), Is.True);
+            Assert.That(File.Exists(ProjectFormat.USER_DATA_FILE_NAME), Is.True);
+            Assert.That(game.FilesAddedOrRemoved, Is.False);
+        }
+
+        [Test]
+        public void AnUnwritableUserDataFileIsReported()
+        {
+            var game = new Game();
+            WriteReadOnly(ProjectFormat.USER_DATA_FILE_NAME);
+            var messages = new RecordingMessages();
+
+            ProjectFile.SaveUserData(game, new ProjectFileSection[0], messages);
+
+            Assert.That(messages.Calls.Count, Is.EqualTo(1));
+            string nl = Environment.NewLine;
+            Assert.That(messages.Calls[0], Does.StartWith("ShowMessage Warning: " +
+                "Unable to write the user data file. Ensure that you have write access to the game folder, and that the file is not already open." +
+                nl + "Error: "));
+            Assert.That(messages.Calls[0], Does.Contain(nl + nl + "Error details:" + nl + "System.UnauthorizedAccessException: "));
+            Assert.That(File.ReadAllText(ProjectFormat.USER_DATA_FILE_NAME), Is.Empty);
+        }
+
+        [Test]
+        public void ABackupThatCannotBeMadeKeepsTheGameFileAndTheSpriteFile()
+        {
+            Game game = LoadProject();
+            byte[] gameFile = File.ReadAllBytes(ProjectFormat.GAME_FILE_NAME);
+            string backupFile = Path.Combine(game.DirectoryPath, ProjectFormat.GAME_FILE_NAME + "." + ProjectFormat.BACKUP_EXTENSION);
+            File.WriteAllText(backupFile, "older");
+            game.FilesAddedOrRemoved = true;
+            var host = new RecordingSaveHost();
+
+            bool saved;
+            using (new FileStream(backupFile, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                saved = ProjectFile.Save(game, host);
+            }
+
+            Assert.That(saved, Is.False);
+            Assert.That(host.Calls.Count, Is.EqualTo(7));
+            Assert.That(host.Calls.Take(5), Is.EqualTo(SavedCalls.Take(5)));
+            Assert.That(host.Calls[5], Does.StartWith("ShowMessage Warning: Unable to create the backup file '" + backupFile + "'." +
+                Environment.NewLine + "Error: Unable to delete the file '" + backupFile + "'."));
+            Assert.That(host.Calls[6], Is.EqualTo("WriteFiles returned False"), "no sprite file");
+            Assert.That(File.ReadAllBytes(ProjectFormat.GAME_FILE_NAME), Is.EqualTo(gameFile));
+            Assert.That(File.ReadAllText(backupFile), Is.EqualTo("older"));
+            Assert.That(game.FilesAddedOrRemoved, Is.True);
+        }
+
+        [Test]
+        public void AGameFileThatCannotBeMadeIsReported()
+        {
+            var game = new Game();
+            game.DirectoryPath = _projectDir;
+            string gameFile = Path.Combine(_projectDir, ProjectFormat.GAME_FILE_NAME);
+            Directory.CreateDirectory(gameFile);
+            var messages = new RecordingMessages();
+
+            bool saved = ProjectFile.SaveGameFile(game, new ProjectFileSection[0], messages);
+
+            Assert.That(saved, Is.False);
+            Assert.That(messages.Calls.Count, Is.EqualTo(1));
+            Assert.That(messages.Calls[0], Does.StartWith("ShowMessage Warning: Unable to create the game file '" + gameFile + "'." +
+                Environment.NewLine + "Error: "));
+            Assert.That(Directory.Exists(gameFile), Is.True);
         }
     }
 }

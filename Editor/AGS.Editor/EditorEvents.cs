@@ -18,10 +18,6 @@ namespace AGS.Editor
         public event GamePostLoadHandler GamePostLoad;
         public delegate void GameTextEncodingChangedHandler(GameTextEncodingChangedArgs evArgs);
         public event GameTextEncodingChangedHandler GameTextEncodingChanged;
-        public delegate void SavingGameHandler(XmlTextWriter writer);
-        public event SavingGameHandler SavingGame;
-        public delegate void SavingUserDataHandler(XmlTextWriter writer);
-        public event SavingUserDataHandler SavingUserData;
         public delegate void LoadedUserDataHandler(XmlNode rootNode);
         public event LoadedUserDataHandler LoadedUserData;
         public delegate void GetAboutDialogTextHandler(GetAboutDialogTextEventArgs evArgs);
@@ -65,22 +61,6 @@ namespace AGS.Editor
         public void OnGameTextEncodingChanged(GameTextEncodingChangedArgs args)
         {
             GameTextEncodingChanged?.Invoke(args);
-        }
-
-        public void OnSavingGame(XmlTextWriter writer)
-        {
-            if (SavingGame != null)
-            {
-                SavingGame(writer);
-            }
-        }
-
-        public void OnSavingUserData(XmlTextWriter writer)
-        {
-            if (SavingUserData != null)
-            {
-                SavingUserData(writer);
-            }
         }
 
         public void OnLoadedUserData(XmlNode rootNode)

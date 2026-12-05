@@ -914,66 +914,92 @@ namespace AGS.Editor
                 return false;
             }
 
-			PreSaveGameEventArgs evArgs = new PreSaveGameEventArgs();
-			if (PreSaveGame != null)
+            return ProjectFile.Save(_game, new ProjectSaveHost(this));
+        }
+
+        /// <summary>
+        /// The editor's side of a project save (ProjectFile.Save): the PreSaveGame event, the
+        /// components' sections, the native sprite file, the recent games, the busy dialog and the
+        /// messages.
+        /// </summary>
+        private class ProjectSaveHost : IProjectSaveHost
+        {
+            private readonly AGSEditor _editor;
+
+            public ProjectSaveHost(AGSEditor editor)
             {
-                PreSaveGame(evArgs);
+                _editor = editor;
             }
 
-            foreach (Script script in _game.RootScriptFolder.AllScriptsFlat)
+            public void ShowMessage(string message, MessageBoxIconType icon)
             {
-                if (script.Modified)
+                Factory.GUIController.ShowMessage(message, icon);
+            }
+
+            public bool Confirm(string message, MessageBoxIconType icon)
+            {
+                return Factory.GUIController.Confirm(message, icon);
+            }
+
+            public bool BeforeSave(Game game)
+            {
+                PreSaveGameEventArgs evArgs = new PreSaveGameEventArgs();
+                if (_editor.PreSaveGame != null)
                 {
-                    if (AttemptToGetWriteAccess(script.FileName))
+                    _editor.PreSaveGame(evArgs);
+                }
+                return evArgs.SaveSucceeded;
+            }
+
+            public IEnumerable<ProjectFileSection> UserDataSections
+            {
+                get { return Factory.ComponentController.UserDataSections; }
+            }
+
+            public IEnumerable<ProjectFileSection> GameFileSections
+            {
+                get { return Factory.ComponentController.GameFileSections; }
+            }
+
+            public bool SpriteFileModified
+            {
+                get { return Factory.NativeProxy.AreSpritesModified; }
+            }
+
+            public void SaveSpriteFile(Game game)
+            {
+                Factory.NativeProxy.SaveGame(game);
+            }
+
+            public bool WriteFiles(Func<bool> write)
+            {
+                Game game = _editor._game;
+                AppSettings settings = _editor.Settings;
+                // Make sure the game's name in the Recent list is updated, in
+                // case the user has just changed it; a batch operation (console mode) leaves the list as it is
+                if (!StdConsoleWriter.IsEnabled)
+                {
+                    RecentGame recentGame = new RecentGame(game.Settings.GameName, game.DirectoryPath);
+                    while (settings.RecentGames.Contains(recentGame))
                     {
-                        script.SaveToDisk();
+                        settings.RecentGames.Remove(recentGame);
                     }
+                    settings.RecentGames.Insert(0, recentGame);
+                    settings.Save();
                 }
-            }
 
-            List<string> filesToCheck = new List<string>();
-            filesToCheck.Add(ProjectFormat.USER_DATA_FILE_NAME);
-            filesToCheck.Add(GAME_FILE_NAME);
-            if (Factory.NativeProxy.AreSpritesModified)
-            {
-                filesToCheck.Add(SPRITE_FILE_NAME);
-                filesToCheck.Add(SPRITE_INDEX_FILE_NAME);
-            }
-
-            if (!AttemptToGetWriteAccess(filesToCheck))
-            {
-                return false;
-            }
-
-            // Make sure the game's name in the Recent list is updated, in
-            // case the user has just changed it; a batch operation (console mode) leaves the list as it is
-            if (!StdConsoleWriter.IsEnabled)
-            {
-                RecentGame recentGame = new RecentGame(_game.Settings.GameName, _game.DirectoryPath);
-                while (Settings.RecentGames.Contains(recentGame))
+                bool result;
+                try
                 {
-                    Settings.RecentGames.Remove(recentGame);
+                    result = (bool)BusyDialog.Show("Please wait while your files are saved...", new BusyDialog.ProcessingHandler((progress, parameter) => write()), null);
                 }
-                Settings.RecentGames.Insert(0, recentGame);
-                Settings.Save();
+                catch (Exception ex)
+                { // CHECKME: rethrown exception from other thread duplicates original exception as inner one for some reason
+                    InteractiveTasks.ReportTaskException("An error occurred whilst trying to save your game.", ex.InnerException);
+                    result = false;
+                }
+                return result;
             }
-
-            bool result;
-            try
-            {
-                result = (bool)BusyDialog.Show("Please wait while your files are saved...", new BusyDialog.ProcessingHandler(SaveGameFilesProcess), null);
-            }
-            catch (Exception ex)
-            { // CHECKME: rethrown exception from other thread duplicates original exception as inner one for some reason
-                InteractiveTasks.ReportTaskException("An error occurred whilst trying to save your game.", ex.InnerException);
-                result = false;
-            }
-
-			if (!evArgs.SaveSucceeded)
-			{
-				result = false;
-			}
-            return result;
         }
 
         private string CustomPathForConfig(bool use_custom_path, string custom_path)
@@ -1083,128 +1109,12 @@ namespace AGS.Editor
             NativeProxy.Instance.WriteIniFile(configFilePath, sections, true);
         }
 
+        /// <summary>
+        /// Writes the user data file of the current game (ProjectFile.SaveUserData).
+        /// </summary>
         public void SaveUserDataFile()
         {
-            StringWriter sw = new StringWriter();
-            XmlTextWriter writer = new XmlTextWriter(sw);
-            writer.Formatting = Formatting.Indented;
-            writer.WriteProcessingInstruction("xml", "version=\"1.0\" encoding=\"utf-8\"");
-            writer.WriteComment("DO NOT EDIT THIS FILE. It is automatically generated by the AGS Editor, changing it manually could break your game");
-            writer.WriteStartElement(ProjectFormat.XML_USER_DATA_ROOT_NODE_NAME);
-            writer.WriteAttributeString(ProjectFormat.XML_ATTRIBUTE_VERSION, ProjectFormat.LATEST_USER_DATA_VERSION);
-            writer.WriteAttributeString(ProjectFormat.XML_ATTRIBUTE_EDITOR_VERSION, AGS.Types.Version.AGS_EDITOR_VERSION);
-
-            Factory.Events.OnSavingUserData(writer);
-
-            _game.WorkspaceState.ToXml(writer);
-
-            writer.WriteEndElement();
-            writer.Flush();
-
-            try
-            {
-                StreamWriter fileOutput = new StreamWriter(ProjectFormat.USER_DATA_FILE_NAME, false, Types.Utilities.UTF8);
-                fileOutput.Write(sw.ToString());
-                fileOutput.Close();
-                writer.Close();
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                Factory.GUIController.ShowError("Unable to write the user data file. Ensure that you have write access to the game folder, and that the file is not already open.", ex, MessageBoxIcon.Warning);
-            }
-            catch (IOException ex)
-            {
-                Factory.GUIController.ShowError("Unable to write the user data file. Ensure that you have write access to the game folder, and that the file is not already open.", ex, MessageBoxIcon.Warning);
-            }
-        }
-
-        private object SaveGameFilesProcess(IWorkProgress progress, object parameter)
-        {
-            SaveUserDataFile();
-
-            StringWriter sw = new StringWriter();
-            XmlTextWriter writer = new XmlTextWriter(sw);
-            writer.Formatting = Formatting.Indented;
-			writer.WriteProcessingInstruction("xml", "version=\"1.0\" encoding=\"" + _game.TextEncoding.WebName + "\"");
-            writer.WriteComment("DO NOT EDIT THIS FILE. It is automatically generated by the AGS Editor, changing it manually could break your game");
-            writer.WriteStartElement(ProjectFormat.XML_ROOT_NODE_NAME);
-            writer.WriteAttributeString(ProjectFormat.XML_ATTRIBUTE_VERSION, LATEST_XML_VERSION);
-            writer.WriteAttributeString(ProjectFormat.XML_ATTRIBUTE_EDITOR_VERSION, AGS.Types.Version.AGS_EDITOR_VERSION);
-
-			_game.SavedXmlVersion = new System.Version(LATEST_XML_VERSION);
-            _game.SavedXmlVersionIndex = 0; // Not using a version index anymore
-            _game.SavedXmlEncodingCodePage = _game.TextEncoding.CodePage;
-            _game.ToXml(writer);
-
-			Factory.Events.OnSavingGame(writer);
-
-            writer.WriteEndElement();
-            writer.Flush();
-
-            string gameXml = sw.ToString();
-            writer.Close();
-
-            if (WriteMainGameFile(gameXml))
-            {
-                Factory.NativeProxy.SaveGame(_game);
-            }
-            else
-            {
-                return false;
-            }
-
-            _game.FilesAddedOrRemoved = false;
-
-            return true;
-        }
-
-        private bool WriteMainGameFile(string fileContents)
-        {
-            // First save the game into the temp file
-            string tempFile = Path.GetTempFileName();
-            using (StreamWriter fileOutput = new StreamWriter(tempFile, false, _game.TextEncoding))
-            {
-                try
-                {
-                    fileOutput.Write(fileContents);
-                    fileOutput.Flush();
-                }
-                catch (Exception ex)
-                {
-                    Factory.GUIController.ShowError($"Unable to save new game data to '{tempFile}'.", ex, MessageBoxIcon.Warning);
-                    return false;
-                }
-            }
-
-            // Create a backup file, by moving previous game file into backup
-            string gameFile = ProjectPaths.ResolveSourcePath(GAME_FILE_NAME, _game.DirectoryPath);
-            string backupFile = $"{gameFile}.{ProjectFormat.BACKUP_EXTENSION}";
-            try
-            {
-                if (File.Exists(gameFile))
-                {
-                    Utilities.TryDeleteFile(backupFile);
-                    File.Move(gameFile, backupFile);
-                }
-            }
-            catch (Exception ex)
-            {
-                Factory.GUIController.ShowError($"Unable to create the backup file '{backupFile}'.", ex, MessageBoxIcon.Warning);
-                return false;
-            }
-
-            // Finally try moving the saved temp game file into the project folder
-            try
-            {
-                File.Move(tempFile, gameFile);
-            }
-            catch (Exception ex)
-            {
-                Factory.GUIController.ShowError($"Unable to create the game file '{gameFile}'.", ex, MessageBoxIcon.Warning);
-                return false;
-            }
-
-            return true;
+            ProjectFile.SaveUserData(_game, Factory.ComponentController.UserDataSections, Factory.GUIController);
         }
 
         public void RunProcessAllGameTextsEvent(IGameTextProcessor processor, CompileMessages errors)

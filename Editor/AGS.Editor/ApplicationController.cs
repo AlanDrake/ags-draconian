@@ -38,8 +38,6 @@ namespace AGS.Editor
             _events.GameLoad += _events_GameLoad;
             _events.GameSettingsChanged += _events_GameSettingsChanged;
             _events.RefreshAllComponentsFromGame += _events_RefreshAllComponentsFromGame;
-            _events.SavingGame += _events_SavingGame;
-            _events.SavingUserData += _events_SavingUserData;
             _events.LoadedUserData += _events_LoadedUserData;
             _agsEditor.PreSaveGame += _agsEditor_PreSaveGame;
 
@@ -78,16 +76,6 @@ namespace AGS.Editor
         private void _events_LoadedUserData(XmlNode rootNode)
         {
             _componentController.NotifyLoadedUserData(rootNode);
-        }
-
-        private void _events_SavingUserData(XmlTextWriter writer)
-        {
-            _componentController.NotifySavingUserData(writer);
-        }
-
-        private void _events_SavingGame(XmlTextWriter writer)
-        {
-            _componentController.NotifySavingGame(writer);
         }
 
         private void _events_RefreshAllComponentsFromGame()

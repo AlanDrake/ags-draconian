@@ -85,12 +85,14 @@
     <Compile Include="GameColors.cs" />
     <Compile Include="GameFileNames.cs" />
     <Compile Include="IProjectLoadHost.cs" />
+    <Compile Include="IProjectSaveHost.cs" />
     <Compile Include="IUserMessages.cs" />
     <Compile Include="IWorkProgress.cs" />
     <Compile Include="ObjectIDRepair.cs" />
     <Compile Include="ProjectCustomProperties.cs" />
     <Compile Include="ProjectDialogs.cs" />
     <Compile Include="ProjectFile.cs" />
+    <Compile Include="ProjectFileSection.cs" />
     <Compile Include="ProjectFonts.cs" />
     <Compile Include="ProjectFormat.cs" />
     <Compile Include="ProjectPaths.cs" />

@@ -156,32 +156,39 @@ namespace AGS.Editor
 			}
 		}
 
-		public void NotifySavingGame(XmlTextWriter writer)
+		/// <summary>
+		/// The sections of the game file (Game.agf): every component's, in the order they were added.
+		/// </summary>
+		public IList<ProjectFileSection> GameFileSections
 		{
-			foreach (IEditorComponent component in _components)
+			get
 			{
-				writer.WriteStartElement("Component");
-				writer.WriteAttributeString("Name", component.ComponentID);
-
-				component.ToXml(writer);
-
-				writer.WriteEndElement();
+				List<ProjectFileSection> sections = new List<ProjectFileSection>();
+				foreach (IEditorComponent component in _components)
+				{
+					sections.Add(new ProjectFileSection(component.ComponentID, component.ToXml));
+				}
+				return sections;
 			}
 		}
 
-        public void NotifySavingUserData(XmlTextWriter writer)
+        /// <summary>
+        /// The sections of the user data file (Game.agf.user): the components' that persist user data,
+        /// in the order they were added.
+        /// </summary>
+        public IList<ProjectFileSection> UserDataSections
         {
-            foreach (IEditorComponent component in _components)
+            get
             {
-                if (component is IPersistUserData)
+                List<ProjectFileSection> sections = new List<ProjectFileSection>();
+                foreach (IEditorComponent component in _components)
                 {
-                    writer.WriteStartElement("Component");
-                    writer.WriteAttributeString("Name", component.ComponentID);
-
-                    ((IPersistUserData)component).Serialize(writer);
-
-                    writer.WriteEndElement();
+                    if (component is IPersistUserData)
+                    {
+                        sections.Add(new ProjectFileSection(component.ComponentID, ((IPersistUserData)component).Serialize));
+                    }
                 }
+                return sections;
             }
         }
 
