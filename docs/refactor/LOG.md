@@ -1403,6 +1403,112 @@ agents (the last in a worktree).
   The window smoke (`open_smoke.py`) is not reliable while the desktop is in use: in two runs the wizard was
   passed through by input that was not the script's, with the reference editor too.
 
+### 6.3 cut 4: the save in the core
+
+2026-12-05, designed and reviewed by Fable 5.2, built by an Opus 5.5 agent in a worktree; a Sonnet 5.5 agent
+wrote the local helper that drives the editor's window.
+
+- **An event nobody heard** (`e58275fc2`): `EditorEvents.GamePostSave` had no subscriber and the class is
+  internal; deleted with its call.
+- **The pieces** (`6f48d457e`): the write access check is `FileOperations.CanWriteFiles(fileNames, messages)`
+  (`AGSEditor.AttemptToGetWriteAccess`, 15 callers, forwards; its branch for a file that does not exist is
+  unreachable and moved as it is), the custom properties' sync with the schema is
+  `ProjectCustomProperties.SyncWithSchema(game)`, the sprite files' names are in `ProjectFormat` (aliases in
+  `AGSEditor`), `ResolveSourcePath(path, projectDirectory)` is in `ProjectPaths`.
+- **`ProjectFile.Save(game, host)`** (`edac51f4f`), in the order of `AGSEditor.SaveGameFiles`: the host's
+  `BeforeSave` (the editor raises `PreSaveGame`: the panes, the plugins' data, the loaded room), the schema
+  sync, the modified scripts, the write check of the two project files and, when the host says they are
+  modified, the sprite files, then the host's `WriteFiles` with the writing (`SaveUserData`, `SaveGameFile`,
+  the host's `SaveSpriteFile`). `IProjectSaveHost` has six members over `IUserMessages`; the `<Component>`
+  sections of both files are lists of `ProjectFileSection` (a name and a writer) that `ComponentController`
+  gives in the components' order, and one function of the core writes their framing.
+  `EditorEvents.SavingGame` and `SavingUserData`, `ComponentController.NotifySavingGame` and
+  `NotifySavingUserData` are gone. The threads are as before: the writing runs on the busy dialog's.
+  **One change of order:** the schema sync ran as the tenth component's `BeforeSaveGame` and now runs after
+  all of them and after the loaded room's save; read handler by handler, none of those reads or writes a
+  character's or an inventory item's properties or the schema (the room's own sync reads the schema only).
+- **Tests:** `ProjectSaveTests` (20), with core and `AGS.Types` types only, on a project that
+  `ProjectFile.Load` loaded: the order of the host calls, both files' sections, the text encoding in the
+  declaration and the bytes, the backup, a second load that gives the same game, the scripts, each write
+  check with its exact text, a `BeforeSave` that fails, the failures of the game file's write. Three changes
+  to the moved logic made eight of them fail. NUnit 895 tests, 870 passed, 25 skipped, in the main tree.
+- **Parity** against the editor of `pre-6.3` (`/resave`), in the main tree on the last commit: the five formats
+  of the test game and the two private games, every saved folder identical.
+- **The window, by keystrokes** (`.compare/helpers/60/save_smoke.py`, local: starts both editors on copies of
+  a project as a user does, sends Ctrl+S to the main form or presses Next, Next, Finish in the upgrade wizard,
+  closes the window, answers the save question with No, compares the two folders): a save of the current test
+  game and of the private 8-bit game, and the wizard with its own save on the 4.0.0.31 test game, identical
+  folders. The first run in which the wizard was pressed through by a script. Not covered by it: a save with
+  a modified script or an open pane (the unit tests have the scripts; the panes are `PreSaveGame` handlers
+  that this cut did not touch).
+- **`prepush.py --auto` on the laptop**, on the branch's unpushed commits with these: every selected stage
+  passed (format, helpers, tidy, build, headers, libcxx, linux, msbuild with the editor's tests; `layers`,
+  `buildlists` and `emscripten` not selected by the changed files).
+- **Found:** a project with a gap in its GUI IDs cannot be opened again after the editor saved it (fixed the
+  same day, "The filler GUI without a size" below). **Found, not fixed** (OPEN.md "6.3 cut 4"): `Script.ToXml`
+  writes the script to disk, so writing the game file's XML saves scripts
+  and a read-only modified script fails the save after the user data file is written; the custom property
+  schema is a static of `AGS.Types`; a load without the editor's build targets reads `BuildTargets`
+  differently; a temporary file and a writer left behind when a write fails.
+- **Not checked:** a plugin's component (its `BeforeSaveGame`, its section); the installer;
+  `AGS.Editor.NoNative.sln`; a Debug build.
+
+### 6.10: the save question only when a save would change something
+
+2026-12-05, asked for by the user during 6.3's cut 4 ("it asks if I want to save when I just saved"); designed
+and reviewed by Fable 5.2, the inventory and the build by the Opus 5.5 agent of cut 4.
+
+- **The inventory first** (read-only): every file a save or a `PreSaveGame` handler writes, with what tells
+  that it is pending. It changed the design in three places: no save writes a translation, so
+  `Translation.Modified` is not a reason; a dialog script's flag counts only for a dialog with a document
+  (three operations set it on every dialog and nothing writes those); a dialog's `.agd` has no flag and is
+  written always for a document, so it is compared like `Game.agf`. `Script.ToXml` writes the script, so the
+  scripts' flags are read before the game file's text is made.
+- **The fix** (`aa355ce09`): `AGSEditor.FindUnsavedChange()` returns a short reason or null;
+  `QueryWhetherToSaveGameBeforeContinuing` (the exit and File > Open) asks only for a reason and otherwise
+  goes on as after a No. `BaseComponent.FindUnsavedChange` is overridden by the scripts, rooms, dialogs and
+  plugins components. Core: `ProjectFile.GameFileIsCurrent(game, sections)` (`SaveGameFile` split into the
+  text, which assigns nothing, and the write) and `ProjectDialogs.DialogFileIsCurrent(dialog)`, each through
+  the writer the save uses. No new native query for the sprites: a changed compression setting is in
+  `Game.agf`, and what is left loses no work when the question is skipped.
+- **The question says why** (`3a789106c`, the user's decision): the reason is shown under the question's text
+  ("The game differs from the saved Game.agf.", "Room 3 is modified."), so that a question after a build or
+  a click on a room layer explains itself; seen in the window for the game file's reason only.
+- **The property grid's cell:** a probe (a `PropertyGrid` on a shown form) showed that the text typed into a
+  cell is not in the object at `FormClosing` (the window's X, `Form.Close()`), nor after a click on a menu
+  item; the question's message box took the focus and so committed it before. `CommitPropertyGridEdit` moves
+  the focus to the grid before the query (`Form.Validate()` does not commit).
+- **Tests:** `ProjectSaveTests` (+7: true after a save and after a load of what was saved; false after a
+  setting, a section, the encoding, one byte, no file; writes nothing and assigns nothing; the dialog's the
+  same), `PropertyGridEditTests` (4). Three changes made tests fail. NUnit 908 tests, 883 passed, 25 skipped,
+  in the main tree.
+- **The window, by keystrokes** (`save_smoke.py`, every question answered No, the editor of `pre-6.3` beside
+  it, which asks always; the saved folders of both identical in each): Ctrl+S then close, not asked (the test
+  game and both private games); the wizard's own save on the 4.0.0.31 test game then close, not asked; the
+  test game as git has it, written by an older editor, opened and closed, asked; a project saved by this
+  editor opened and closed, not asked (the test game after a `/resave`, the private 8-bit game as it is);
+  Ctrl+S, one byte of `Game.agf` changed on disk, close, asked.
+- **Parity** against the editor of `pre-6.3` (`/resave`): the five formats of the test game and the two private
+  games identical (the save's output is unchanged by the split).
+- **`prepush.py --auto` on the laptop**, on the branch's unpushed commits with this one and the filler fix:
+  every selected stage passed (format, helpers, tidy, build, headers, libcxx, linux, msbuild with the editor's
+  tests; `layers`, `buildlists` and `emscripten` not selected by the changed files).
+- **Only read, no test and no run:** the components' checks (the text of an open script, room script or dialog
+  pane, a room edit, a sprite import, files added), the order of the checks, the plugins' rebuild with a
+  plugin that has data, File > Open (the same function). An edit in a pane could not be driven by keystrokes.
+- **Found by the inventory, not fixed** (OPEN.md "6.10 inventory"): three defects of the dialogs' separate
+  files, two of them a loss of data, none run yet; the sprite file's rewrite on a settings change.
+
+### The filler GUI without a size
+
+2026-12-05, found by cut 4's round-trip test, fixed in `ea803ca60`: `ObjectIDRepair` filled a gap in the GUIs
+with a GUI of size 0 and a gap in a GUI's controls with a label of size 0; a save wrote them and the next load
+refused the project ("GUI Height must be greater than zero"), in the editor of `pre-6.3` as well (run:
+`/resave` twice on a copy of the sample game). The GUI filler gets the size of a new GUI
+(`NormalGUI.DefaultSize`, which the New GUI command now uses too), the label 1x1. A test makes a gap in every
+list that has fillers, repairs, saves and loads again. Left (OPEN.md): a dialog filler is never saved, so every
+load adds and reports it again.
+
 ### 6.5 triage: the catch-all handlers
 
 2026-12-05, a Sonnet 5.5 agent, read-only; each `try` block and handler was read, callers only sampled.

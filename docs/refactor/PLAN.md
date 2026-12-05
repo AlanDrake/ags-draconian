@@ -90,7 +90,7 @@ C2 is the fork's own save format (D8). The saves of upstream's engines, of any v
 Kept current as tasks land. Model and effort are recommendations for an AI session. The open items of finished
 tasks are in [OPEN.md](OPEN.md). Done (dates, measurements and bugs found on the way: [LOG.md](LOG.md)): phases
 0–2, 3.1, 3.2 (with 3.2c), 3.3, 3.4-1 to 3.4-4, 3.5, 3.7, 4.1, 5.1 steps 1 to 3, 5.1a, 5.2, 5.3,
-5.5 steps 1 to 4, 5.8, 5.9 steps 1 to 4 (step 3: the character, where it stops), 5.10 (closed with three operations left as copies), 5.11, 5.12, 5.13, 5.14, 5.15, 5.16, 2.10a, 2.10b item 2, 6.7a, 6.7d, 6.9, 7.1 (but 7.1n), F.1 (gamepad vibration, a feature), 5.17, F.3 (but its run on GLES2), F.5 (the player's preferred languages, a feature), F.6 (script names for sprites, a feature), 4.4 for the graphics drivers, 6.0 step 1, 6.6, and of 6.3's first step the cuts 1 to 3. The commits of 2026-12-01 (5.9 step 4, 5.8 step 2, 5.10, the script API level floor): LOG.md "The commits of 2026-12-01", "The script API level floor". Left of 5.9: step 5 (`RoomDef`, with 6.7e, and `GameDef`). The fork does not
+5.5 steps 1 to 4, 5.8, 5.9 steps 1 to 4 (step 3: the character, where it stops), 5.10 (closed with three operations left as copies), 5.11, 5.12, 5.13, 5.14, 5.15, 5.16, 2.10a, 2.10b item 2, 6.7a, 6.7d, 6.9, 7.1 (but 7.1n), F.1 (gamepad vibration, a feature), 5.17, F.3 (but its run on GLES2), F.5 (the player's preferred languages, a feature), F.6 (script names for sprites, a feature), 4.4 for the graphics drivers, 6.0 step 1, 6.6, 6.3's first step (the cuts 1 to 4), and 6.10. The commits of 2026-12-01 (5.9 step 4, 5.8 step 2, 5.10, the script API level floor): LOG.md "The commits of 2026-12-01", "The script API level floor". Left of 5.9: step 5 (`RoomDef`, with 6.7e, and `GameDef`). The fork does not
 wait for upstream review: a fork-only move that would conflict with an open offer is preceded by a tag of the
 pre-move tree for `port.py`. The redesign of the engine is closed, and everything up to F.6 is pushed (`770dfa6f3`, 2026-12-05, tag `pre-phase-6`, with a full CI run and a
 macOS run, both green: LOG.md "The push of 2026-12-05"; the commits of phase 6 after it are local); 5.15 (the script VM
@@ -101,7 +101,7 @@ host ring, not a redesign. 5.5 step 5 is postponed by the user (2026-12-01), not
 
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
-| 0 | **Phase 6, the editor.** Done 2026-12-05: 6.0 step 1, 6.6 (the tests, `/resave`, `compare_projects.py`), 6.3 cuts 1 to 3 (`AGS.Editor.Core`: the upgrade and the load run in the core, 875 editor tests, parity with the editor of `pre-6.3` on the test games and the private corpus). **By the user:** a run of the editor by hand (open, the upgrade wizard on an old project, a save). **No push yet** (the user, 2026-12-05): phase 6 goes further first, since its local history may still be rewritten; `6f1d21cdf`, the tidy fix for the red Verify run, is the first of the local commits. **Decisions waiting** (each written out where named): 6.0 step 2, abstract or move the plugin surface (PLAN.md 6.0); the unreachable upgrade steps, delete or move (OPEN.md "3.4-2"); 6.1's `net48`, the laptop's .NET SDK component and a probe branch for the CI steps (PLAN.md 6.1); what the editor does with a file it cannot read (PLAN.md 6.5); the rooms' optional upgrade step (OPEN.md "6.6"). **Next without a decision:** 6.3's cut 4 (save); after it the first slice of the MCP server | The safety net exists and the first moves hold; the load is in the core | Fable 5.2 designs and reviews; Opus 5.5, `high`, builds in a worktree (`.compare/helpers/60/` has the build, parity and smoke helpers) |
+| 0 | **Phase 6, the editor.** Done 2026-12-05: 6.0 step 1, 6.6 (the tests, `/resave`, `compare_projects.py`), 6.3 cuts 1 to 4 (`AGS.Editor.Core`: the upgrade, the load and the save run in the core, 908 editor tests, parity with the editor of `pre-6.3` on the test games and the private corpus). **By the user:** a run of the editor by hand (open, the upgrade wizard on an old project, a save). **No push yet** (the user, 2026-12-05): phase 6 goes further first, since its local history may still be rewritten; `6f1d21cdf`, the tidy fix for the red Verify run, is the first of the local commits. **Decisions waiting** (each written out where named): 6.0 step 2, abstract or move the plugin surface (PLAN.md 6.0); the unreachable upgrade steps, delete or move (OPEN.md "3.4-2"); 6.1's `net48`, the laptop's .NET SDK component and a probe branch for the CI steps (PLAN.md 6.1); what the editor does with a file it cannot read (PLAN.md 6.5); the rooms' optional upgrade step (OPEN.md "6.6"). 6.10 (the save question only when a save would change something). **Next (the user, 2026-12-05):** a run of the three dialog defects of OPEN.md "6.10 inventory" (read in the code only; two lose data), each confirmed or refuted in the editor and compared with upstream before any fix; then the first slice of the MCP server, whose change log is a command stack (PLAN.md 6.3's note) | The safety net exists and the first moves hold; the load and the save are in the core | Fable 5.2 designs and reviews; Opus 5.5, `high`, builds in a worktree (`.compare/helpers/60/` has the build, parity and smoke helpers) |
 | 1 | **4.5 + 3.6 on what had no comment pass**: batches 9 and 10 are done (2026-12-02 and 2026-12-03, LOG.md "Batch 9", "Batch 10": every file outside the compiler, the tests and `Plugins/agspalrender`, under the new comment rules; findings OPEN.md "4.5 batch 10"). The tests get no pass of their own (STYLE.md "Tests", 2026-12-03: their comments are fixed when a test is edited; their TODO/FIXMEs, stale names and camelCase locals were cleaned the same day). Left: `Plugins/agspalrender` (after 7.2), `Engine/gfx/ogl_headers.h` (50 lines), and the compiler (`Compiler/`), which waits for a plan by function groups. Files without a pass: `.compare/helpers/b10/untouched.py`; brief `.compare/briefs/brief-45-batch10.md` (agents never run `prepush.py`) | Comments that say what a declaration's signature does not, nothing for the obvious (STYLE.md "Comments", 2026-12-02) | Sonnet 5.5, `medium`, parallel subagents, Opus 5.5 supervises; the compiler's plan Fable 5.2 |
 | 1a | **F.4 Directional walking** (the user, 2026-12-04): steps 1 and 2 done and committed 2026-12-04 (not pushed); left: a run in a game, the auto-test case with the test game's next release | A game played with a stick; the design is done (WALK-DIRECTION.md) | Opus 5.5, `high` |
 | 2 | **Upstream, when convenient:** U.10 (sprite renumbering, `SaveDIB`: a PR off `master`), U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192); `ags4-41-fixes` (#3227) is merged | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
@@ -875,10 +875,19 @@ Framework-only.
      `Game` that becomes the editor's only when the load succeeded, once the `CurrentGame` readers are
      fixed; that is also the fix for a load that fails over an open game (OPEN.md "6.3 cut 3"), which
      gets no guard of its own before.
-  4. [ ] **Save:** the writers of `Game.agf` and `Game.agf.user`, `WriteMainGameFile`, the write access
-     checks, the script saves, the `<Component>` sections as an ordered list of section writers (26, in the
-     order the components are created; only the speech component's has content), and the sprite file's save
-     behind a host call.
+  4. [x] **Save** (2026-12-05, LOG.md "6.3 cut 4"): `ProjectFile.Save(game, host)` runs the save in the
+     core, and `AGSEditor.SaveGameFiles` calls it after `TestIfCanSaveNow`: the host's `BeforeSave` (the
+     editor's `PreSaveGame`), the custom properties' sync with the schema, the modified scripts, the write
+     access checks (`FileOperations.CanWriteFiles`), then the writing of `Game.agf.user`, `Game.agf` and the
+     sprite file (`SaveUserData`, `SaveGameFile`, the host's `SaveSpriteFile`), which the host runs (the
+     editor: on the busy dialog's thread, after the recent games). The `<Component>` sections of both files
+     are ordered lists of `ProjectFileSection` that `ComponentController` gives (26 for `Game.agf`, in the
+     order the components are created; only the speech component's has content). The host
+     (`IProjectSaveHost`, six members over `IUserMessages`) keeps what stays with the editor: the panes,
+     the plugins' data and the loaded room before the save, the sprite file, the recent games, the busy
+     dialog. A test saves a project with a recording host and no editor type (`ProjectSaveTests`).
+     **Left for later:** a save outside the editor needs the build targets registered and has no
+     component's section to write (OPEN.md "6.3 cut 4").
 
   Stays in the UI: the sprite file and `InitSpritesAfterGameLoad` (native, until 6.7),
   `RefreshEditorAfterGameLoad`, the wizard, the recent games, the panes' `BeforeSaveGame`. Decided for this
@@ -898,7 +907,12 @@ Framework-only.
   (`System.IO.Pipes`, a Unix socket on .NET 8) and a stdio bridge (`AGSEditor.exe /mcp <project dir>`), chosen
   over loopback HTTP (a port to agree on, an Origin check and a token, a server that ends with the editor). One
   call is one action on the UI thread through a dispatcher the front end gives, refused while a dialog or a
-  build is active, and never opens a dialog; a change is logged and stays in memory until `save_all`. Order: the
+  build is active, and never opens a dialog; a change is logged and stays in memory until `save_all`. **The log is a command stack from its first slice**
+  (the user, 2026-12-05, with 6.10): a command has `Do`, `Undo` and the document it changes (the game, a room,
+  a script), the stack knows the position of the last save (`ProjectFile.Save` marks it), so that "unsaved",
+  per document, and undo come from it for the front end of 6.8; 6.10's comparison then stays as the WinForms
+  editor's answer (its panes write into the model without a command) and as a test that the stack says
+  "unsaved" whenever the bytes differ. Order: the
   pipe, the read tools, `set`, `save_all` and `build` first (they need `AGS.Types` and the build runner only);
   `create`, `delete`, sprite import and event binding as each component's logic is extracted; a GUI's `render`
   after 6.7; run and observe at any time (log, errors and breakpoints over the debugger channel, which is
@@ -1000,6 +1014,30 @@ Framework-only.
   end ports one settled design: the breadcrumb bar became a tree on the left of the room pane (`RoomLayerTree`
   without UI, `RoomLayerTreeView`), the unused area slots in a collapsed "Unused (n)" group (`RoomAreaUsage`), the
   bar and `AdressBarEx` deleted (LOG.md).
+- [x] **6.10 The save question only when a save would change something** (the user, 2026-12-05; a defect fix
+  of the WinForms editor, D4; done the same day, LOG.md "6.10"). The editor asked "Do you want to save the
+  game before exiting?" (and the same before another game is loaded) every time, also right after a save.
+  `GUIController.QueryWhetherToSaveGameBeforeContinuing` now asks only when `AGSEditor.FindUnsavedChange()`
+  gives a reason, which is shown under the question: no flag that every edit would have to set; the question is asked when **a file the save
+  writes always would get other content, or an object with a modified flag of its own has it set**:
+  `Game.FilesAddedOrRemoved`; the components (`BaseComponent.FindUnsavedChange`, beside `BeforeSaveGame`:
+  the text in the open script and room script panes, the loaded room and its design, each dialog with a
+  document: its pane's text and its `.agd` against what a save would write); a modified script; the sprite
+  file's flag; then the bytes of `Game.agf` (`ProjectFile.GameFileIsCurrent`, with the components' sections,
+  after the schema sync and the plugins' list are brought up to date in memory as a save does). A check that
+  throws counts as unsaved; the text still in a property grid's cell is committed first
+  (`GUIController.CommitPropertyGridEdit`). Not checked, since no save writes them: `Game.agf.user`, the
+  translations, the fonts, a dialog without a document. **A question with no edit of the user's stays** where
+  a save would change a file: after a build that rebuilt lip-sync data (the speech section's file times),
+  after a click on a room layer (`DesignModified`), on a machine that lacks a project's build targets, on a
+  project the load changed in memory (an older format, fillers, an uninstalled plugin).
+  *Not the usual design, on purpose:* an editor normally knows it is unsaved because every edit passes
+  through one command or undo layer, and "unsaved" is "the undo position is not the one of the last save".
+  This editor has no such layer (the property grid, the panes and plugins write into the model directly), so
+  a flag would need a hook at every edit and one missed hook loses work silently. The comparison is the fix
+  for the WinForms editor; the lasting design is the core's commands (the MCP note of 6.3: each change is a
+  core command), which give the unsaved state, a mark in the title and undo to the front end of 6.8; the
+  comparison then stays as a test that the stack says "unsaved" whenever the bytes differ.
 
 ## Phase 7: Build tools, plugins and ports
 
