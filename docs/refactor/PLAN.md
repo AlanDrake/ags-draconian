@@ -101,10 +101,10 @@ host ring, not a redesign. 5.5 step 5 is postponed by the user (2026-12-01), not
 
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
-| 0 | **Phase 6, the editor.** Done 2026-12-05: 6.0 step 1, 6.6 (the tests, `/resave`, `compare_projects.py`), 6.3 cuts 1 to 4 (`AGS.Editor.Core`: the upgrade, the load and the save run in the core, 908 editor tests, parity with the editor of `pre-6.3` on the test games and the private corpus). **By the user:** a run of the editor by hand (open, the upgrade wizard on an old project, a save). **No push yet** (the user, 2026-12-05): phase 6 goes further first, since its local history may still be rewritten; `6f1d21cdf`, the tidy fix for the red Verify run, is the first of the local commits. **Decisions waiting** (each written out where named): 6.0 step 2, abstract or move the plugin surface (PLAN.md 6.0); the unreachable upgrade steps, delete or move (OPEN.md "3.4-2"); 6.1's `net48`, the laptop's .NET SDK component and a probe branch for the CI steps (PLAN.md 6.1); what the editor does with a file it cannot read (PLAN.md 6.5); the rooms' optional upgrade step (OPEN.md "6.6"). 6.10 (the save question only when a save would change something). **Next (the user, 2026-12-05):** a run of the three dialog defects of OPEN.md "6.10 inventory" (read in the code only; two lose data), each confirmed or refuted in the editor and compared with upstream before any fix; then the first slice of the MCP server, whose change log is a command stack (PLAN.md 6.3's note) | The safety net exists and the first moves hold; the load and the save are in the core | Fable 5.2 designs and reviews; Opus 5.5, `high`, builds in a worktree (`.compare/helpers/60/` has the build, parity and smoke helpers) |
+| 0 | **Phase 6, the editor.** Done 2026-12-05: 6.0 step 1, 6.6 (the tests, `/resave`, `compare_projects.py`), 6.3 cuts 1 to 4 (`AGS.Editor.Core`: the upgrade, the load and the save run in the core, 908 editor tests, parity with the editor of `pre-6.3` on the test games and the private corpus). **By the user:** a run of the editor by hand (open, the upgrade wizard on an old project, a save). **No push yet** (the user, 2026-12-05): phase 6 goes further first, since its local history may still be rewritten; `6f1d21cdf`, the tidy fix for the red Verify run, is the first of the local commits. **Decisions waiting** (each written out where named): 6.0 step 2, abstract or move the plugin surface (PLAN.md 6.0); the unreachable upgrade steps, delete or move (OPEN.md "3.4-2"); 6.1's `net48`, the laptop's .NET SDK component and a probe branch for the CI steps (PLAN.md 6.1); what the editor does with a file it cannot read (PLAN.md 6.5); the rooms' optional upgrade step (OPEN.md "6.6"). 6.10 (the save question only when a save would change something). **The three dialog defects of OPEN.md "6.10 inventory" were run (2026-12-05): all confirmed, in the fork and in upstream's editor, and fixed here the same day by the user's decision (LOG.md "The dialog defects of the 6.10 inventory"; `b21ca22b9`, `7f4efbe20`, `5dd8d4e91`); upstream is U.11; a speech numbering that ends with an error stays as it is.** **Next:** the first slice of the MCP server, whose change log is a command stack (PLAN.md 6.3's note) | The safety net exists and the first moves hold; the load and the save are in the core | Fable 5.2 designs and reviews; Opus 5.5, `high`, builds in a worktree (`.compare/helpers/60/` has the build, parity and smoke helpers) |
 | 1 | **4.5 + 3.6 on what had no comment pass**: batches 9 and 10 are done (2026-12-02 and 2026-12-03, LOG.md "Batch 9", "Batch 10": every file outside the compiler, the tests and `Plugins/agspalrender`, under the new comment rules; findings OPEN.md "4.5 batch 10"). The tests get no pass of their own (STYLE.md "Tests", 2026-12-03: their comments are fixed when a test is edited; their TODO/FIXMEs, stale names and camelCase locals were cleaned the same day). Left: `Plugins/agspalrender` (after 7.2), `Engine/gfx/ogl_headers.h` (50 lines), and the compiler (`Compiler/`), which waits for a plan by function groups. Files without a pass: `.compare/helpers/b10/untouched.py`; brief `.compare/briefs/brief-45-batch10.md` (agents never run `prepush.py`) | Comments that say what a declaration's signature does not, nothing for the obvious (STYLE.md "Comments", 2026-12-02) | Sonnet 5.5, `medium`, parallel subagents, Opus 5.5 supervises; the compiler's plan Fable 5.2 |
 | 1a | **F.4 Directional walking** (the user, 2026-12-04): steps 1 and 2 done and committed 2026-12-04 (not pushed); left: a run in a game, the auto-test case with the test game's next release | A game played with a stick; the design is done (WALK-DIRECTION.md) | Opus 5.5, `high` |
-| 2 | **Upstream, when convenient:** U.10 (sprite renumbering, `SaveDIB`: a PR off `master`), U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192); `ags4-41-fixes` (#3227) is merged | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
+| 2 | **Upstream, when convenient:** U.10 (sprite renumbering, `SaveDIB`: a PR off `master`), U.11 (the dialogs' separate files, the speech numbering that never returns), U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192); `ags4-41-fixes` (#3227) is merged | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
 
 ---
 
@@ -1021,13 +1021,13 @@ Framework-only.
   gives a reason, which is shown under the question: no flag that every edit would have to set; the question is asked when **a file the save
   writes always would get other content, or an object with a modified flag of its own has it set**:
   `Game.FilesAddedOrRemoved`; the components (`BaseComponent.FindUnsavedChange`, beside `BeforeSaveGame`:
-  the text in the open script and room script panes, the loaded room and its design, each dialog with a
-  document: its pane's text and its `.agd` against what a save would write); a modified script; the sprite
-  file's flag; then the bytes of `Game.agf` (`ProjectFile.GameFileIsCurrent`, with the components' sections,
+  the text in the open script, dialog and room script panes, the loaded room and its design); a modified
+  script; every dialog's script flag and its `.xml` against what a save would write
+  (`ProjectDialogs.FindUnsavedChange`, since the dialogs' fix of 2026-12-05); the sprite file's flag; then the bytes of `Game.agf` (`ProjectFile.GameFileIsCurrent`, with the components' sections,
   after the schema sync and the plugins' list are brought up to date in memory as a save does). A check that
   throws counts as unsaved; the text still in a property grid's cell is committed first
   (`GUIController.CommitPropertyGridEdit`). Not checked, since no save writes them: `Game.agf.user`, the
-  translations, the fonts, a dialog without a document. **A question with no edit of the user's stays** where
+  translations, the fonts. **A question with no edit of the user's stays** where
   a save would change a file: after a build that rebuilt lip-sync data (the speech section's file times),
   after a click on a room layer (`DesignModified`), on a machine that lacks a project's build targets, on a
   project the load changed in memory (an older format, fillers, an uninstalled plugin).
@@ -1299,6 +1299,25 @@ and without fork-only features, built in the worktree `../ags4-upstream` with
   two tests (`SpriteCache.RemoveSpriteLoadsAnAssetNotInMemory` on upstream's sprite cache test, `BitmapHelperTests`
   if upstream's Editor test project builds there), recorded in `docs/UPSTREAM.md`. Not in it: `LoadDIB`'s palette
   (OPEN.md), which is read, not run. *Status:* not started.
+- [ ] **U.11 The dialogs' separate files and the speech numbering** (the user, 2026-12-05; run in upstream's
+  editor at `165b08e78`, LOG.md "The dialog defects of the 6.10 inventory"). Four defects with the same
+  code in `upstream/ags4`; none is in `master` but the last (check `GameSpeechProcessor.ProcessScript` there):
+  (a) a pass over every dialog (the speech numbering, the translation update, the voice acting script, replace
+  with translation, a change of the dialog say or narrate function) sets `Modified` on dialog scripts that
+  were never read from their `.dasc`, so the pane opened next shows the placeholder and a save writes it over
+  the file, and the passes do not see those scripts' lines (upstream: unless a build ran before, since
+  `DialogScriptConverter` loads them); (b) the numbering's changes to the dialogs' options and to a loaded
+  dialog script are written by no save, since the refresh closes the dialog documents; (c) `Dialog.Properties`
+  is written and read by nothing, while upstream's `Tools/data/agfreader.cpp` reads the element from the
+  dialog's `.xml`; and the numbering never returns once it numbers a line of an ordinary script
+  (`GameSpeechProcessor.ProcessScript` reads the original script while it writes into a grown copy: the
+  fork's `b208d98ab` of 2026-11-13 with its test `ReplaceScriptStringsOfOtherLengths_Test`, to send first,
+  since nobody reaches (a) or (b) through the numbering before it). Off `upstream/ags4`, in upstream's style
+  and C++11's counterpart for C# (upstream's Editor is C# 6), from the fork's fixes of 2026-12-05 where the
+  code is the same (upstream compiles dialogs in the editor, the fork with tools: the load of the scripts
+  before a pass is the part that differs). Steps to reproduce by hand: `.compare/dlg610/by-hand.md`; the
+  window driver and upstream's editor build: `.compare/dlg610/`. Not offered: upstream's numbering throwing in
+  `RoomsComponent.SaveCrm` on the fork's test game (not examined). *Status:* not started.
 
 ---
 

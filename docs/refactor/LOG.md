@@ -1497,7 +1497,67 @@ and reviewed by Fable 5.2, the inventory and the build by the Opus 5.5 agent of 
   pane, a room edit, a sprite import, files added), the order of the checks, the plugins' rebuild with a
   plugin that has data, File > Open (the same function). An edit in a pane could not be driven by keystrokes.
 - **Found by the inventory, not fixed** (OPEN.md "6.10 inventory"): three defects of the dialogs' separate
-  files, two of them a loss of data, none run yet; the sprite file's rewrite on a settings change.
+  files, two of them a loss of data (run and fixed the same day, the next section); the sprite file's
+  rewrite on a settings change.
+
+### The dialog defects of the 6.10 inventory
+
+2026-12-05: first run without a change of code, then, by the user's decision, all three fixed here the same
+day ("The fixes" below); upstream is PLAN.md U.11.
+
+- **How:** (a) and (b) by the editor's window driven by a script (`.compare/dlg610/drive.py`: the main menu
+  and the project tree by keys and tree view messages, the property grid through MSAA, the pane's text by
+  `SCI_GETTEXT`; UI Automation sees neither the tree nor the menus nor the grid of this editor), with a
+  snapshot of the project's files after every step; (c) by six probe tests that pass while the defect is
+  there (`.compare/dlg610/probe-c.patch`, not committed) and `agf2dta` on a project with the element written
+  by hand. Three editors: HEAD, the tag `pre-6.3`, and upstream `ags4` at `165b08e78` built in
+  `../ags4-upstream` (its branch has no editor change). The project: the test game of `09ea107` (4.0.0.26),
+  upgraded by each editor, with two dialogs given scripts of their own, a translation and two speech lines in
+  the global script. First runs on the desktop, the last ones (the setting, the pane reopened in the same
+  session, the controls again) on the laptop as an interactive scheduled task.
+- **(a) confirmed in all three**, by each of the three triggers (the numbering, the translation update, the
+  say function in the general settings): the `.dasc` of a dialog not opened since the load is the three-line
+  placeholder after its pane is opened and the project saved. The control (open the pane, save) leaves it
+  alone. In upstream a build before the translation update prevents it and the translation source then lists
+  the dialogs' lines; whether a build after the operation compiles the placeholder into the game was not
+  established (the fork's test game does not compile in upstream's editor).
+- **(b) confirmed in all three:** after the numbering, a close and a reopen, `speechref.txt` lists
+  `&1 option 1` and the dialogs' `.xml` still say `option 1`; with the pane open before the numbering its
+  script's numbers are listed and not on disk either. Reopening the pane in the same session and saving
+  writes them.
+- **(c) confirmed** in the fork by the tests (a character and an inventory item keep the value through the
+  same save and load, a dialog does not; a `<Properties>` element put into the file is not read and the next
+  write drops it); upstream by reading: the same `Dialog.cs`, and its `Tools/data/agfreader.cpp` reads an
+  element its editor never writes.
+- **Found on the way:** the numbering that ends with an error after it changed everything in memory (stays,
+  the user), upstream's numbering that never returns (the fork's `b208d98ab`, U.11), upstream's `SaveCrm`
+  exception (OPEN.md "6.10 inventory, the dialogs").
+- **Not run:** "replace game text with translation" and the voice acting script (the same code paths as the
+  numbering and the translation update); the fork's build between the steps; a game with a dialog property.
+- Steps for a person: `.compare/dlg610/by-hand.md`; briefs `.compare/briefs/brief-610-dialogs-*.md`.
+- **The fixes.** (a) `ProjectFile.Load` reads each dialog's script with its data
+  (`ProjectDialogs.LoadDialogFiles`, the one reader of a dialog's files), so no script is a placeholder after
+  a load or an upgrade, and the passes see every dialog's lines; `DialogScript.Text` sets `Modified` only when
+  the text changes (as `Script.Text`); the settings pane no longer marks every dialog script modified when
+  the say or narrate function changes (it served upstream's cached converted scripts: here every build runs
+  `agf2dlgasc` on the saved files and recompiles by the content of its inputs, `Tools/agsbuild/main.cpp`).
+  (b) `ProjectFile.Save` writes every dialog of the dialog folders whose script is modified or whose `.xml`
+  is not current (`ProjectDialogs.SaveDialogFiles`; not `ObjectIDRepair`'s filler, which has no reference),
+  and the save question counts them (`ProjectDialogs.FindUnsavedChange`; the component keeps only a pane's
+  text that is not in the dialog yet). (c) `Dialog.ToXml` writes `Properties` and `LoadDialogContents` reads
+  it, **only when the dialog has a value**, so a dialog's file without one is what `pre-6.3` writes; the
+  tools already read the element.
+- **Verified:** 15 new editor tests (923 of 923; ten were seen failing on the old code, the others pin what
+  must not change or call new functions) and two tools tests (a dialog's properties from its `.xml` through
+  `ReadGameData`, and through `WriteExt400CustomProps`; 280 of 280); `compare_projects.py` against the editor
+  of `pre-6.3`: identical on the test game's five revisions and the two private games; the window scenarios
+  again with the fixed editor, on the laptop (`.compare/dlg610/runs-laptop/fix`): after the numbering both
+  dialogs' `.dasc` and `.xml` hold the numbers at once, with no pane (`speechref.txt` lists the dialogs'
+  seven script lines), also after a close and a reopen; after the translation update and after the setting
+  the `.dasc` opened and saved is unchanged, and the translation source lists the dialogs' lines; the
+  control is unchanged; no save question on close in any of them. `prepush.py --auto --quick` on the laptop: format, helpers, tidy, build, headers and msbuild with the editor's tests passed (`libcxx` and `linux` are left for the run before a push).
+- **Not run:** "replace game text with translation" in the window; a game that reads a dialog's property
+  (the engine's side is the test game's `test-dialog-props.asc`, the editor's the tests above).
 
 ### The filler GUI without a size
 
