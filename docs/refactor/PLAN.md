@@ -101,7 +101,7 @@ host ring, not a redesign. 5.5 step 5 is postponed by the user (2026-12-01), not
 
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
-| 0 | **Phase 6, the editor.** Done 2026-12-05: 6.0 step 1, 6.6 (the tests, `/resave`, `compare_projects.py`), 6.3 cuts 1 to 4 (`AGS.Editor.Core`: the upgrade, the load and the save run in the core, 908 editor tests, parity with the editor of `pre-6.3` on the test games and the private corpus). **By the user:** a run of the editor by hand (open, the upgrade wizard on an old project, a save). **No push yet** (the user, 2026-12-05): phase 6 goes further first, since its local history may still be rewritten; `6f1d21cdf`, the tidy fix for the red Verify run, is the first of the local commits. **Decisions waiting** (each written out where named): 6.0 step 2, abstract or move the plugin surface (PLAN.md 6.0); the unreachable upgrade steps, delete or move (OPEN.md "3.4-2"); 6.1's `net48`, the laptop's .NET SDK component and a probe branch for the CI steps (PLAN.md 6.1); what the editor does with a file it cannot read (PLAN.md 6.5); the rooms' optional upgrade step (OPEN.md "6.6"). 6.10 (the save question only when a save would change something). **The three dialog defects of OPEN.md "6.10 inventory" were run (2026-12-05): all confirmed, in the fork and in upstream's editor, and fixed here the same day by the user's decision (LOG.md "The dialog defects of the 6.10 inventory"; `b21ca22b9`, `7f4efbe20`, `5dd8d4e91`); upstream is U.11; a speech numbering that ends with an error stays as it is.** **Next:** the first slice of the MCP server, whose change log is a command stack (PLAN.md 6.3's note) | The safety net exists and the first moves hold; the load and the save are in the core | Fable 5.2 designs and reviews; Opus 5.5, `high`, builds in a worktree (`.compare/helpers/60/` has the build, parity and smoke helpers) |
+| 0 | **Phase 6, the editor.** Done 2026-12-05: 6.0 step 1, 6.6 (the tests, `/resave`, `compare_projects.py`), 6.3 cuts 1 to 4 (`AGS.Editor.Core`: the upgrade, the load and the save run in the core, 908 editor tests, parity with the editor of `pre-6.3` on the test games and the private corpus). **By the user:** a run of the editor by hand (open, the upgrade wizard on an old project, a save). **No push yet** (the user, 2026-12-05): phase 6 goes further first, since its local history may still be rewritten; `6f1d21cdf`, the tidy fix for the red Verify run, is the first of the local commits. **Decisions waiting** (each written out where named): 6.0 step 2, abstract or move the plugin surface (PLAN.md 6.0); the unreachable upgrade steps, delete or move (OPEN.md "3.4-2"); 6.1's `net48`, the laptop's .NET SDK component and a probe branch for the CI steps (PLAN.md 6.1); what the editor does with a file it cannot read (PLAN.md 6.5); the rooms' optional upgrade step (OPEN.md "6.6"). 6.10 (the save question only when a save would change something). **The three dialog defects of OPEN.md "6.10 inventory" were run (2026-12-05): all confirmed, in the fork and in upstream's editor, and fixed here the same day by the user's decision (LOG.md "The dialog defects of the 6.10 inventory"; `b21ca22b9`, `7f4efbe20`, `5dd8d4e91`); upstream is U.11; a speech numbering that ends with an error stays as it is.** **Done 2026-12-05: the first slice of the MCP server** (PLAN.md 6.3's note, LOG.md "6.3: the MCP server's first slice"): the pipe and the stdio bridge (`AGSEditor.exe /mcp <project folder>`), `get_state`, `list`, `describe`, `get`, `set`, `undo`, `redo`, `save_all`, `build`, a command stack that a save marks, the scripts read again from disk. Two sessions of a real client (Claude Code in VS Code, on a private AGS 4 game) were run the same day and what they found is fixed. **For the user to decide:** whether a Build EXE that fails should keep the last built game (OPEN.md "6.3 MCP"). **Next:** the user's choice: the server's second slice (`create`, `delete`, events, a dialog's rename, as each component's logic is extracted; OPEN.md "6.3 MCP") or one of the decisions waiting | The safety net exists and the first moves hold; the load and the save are in the core | Fable 5.2 designs and reviews; Opus 5.5, `high`, builds in a worktree (`.compare/helpers/60/` has the build, parity and smoke helpers) |
 | 1 | **4.5 + 3.6 on what had no comment pass**: batches 9 and 10 are done (2026-12-02 and 2026-12-03, LOG.md "Batch 9", "Batch 10": every file outside the compiler, the tests and `Plugins/agspalrender`, under the new comment rules; findings OPEN.md "4.5 batch 10"). The tests get no pass of their own (STYLE.md "Tests", 2026-12-03: their comments are fixed when a test is edited; their TODO/FIXMEs, stale names and camelCase locals were cleaned the same day). Left: `Plugins/agspalrender` (after 7.2), `Engine/gfx/ogl_headers.h` (50 lines), and the compiler (`Compiler/`), which waits for a plan by function groups. Files without a pass: `.compare/helpers/b10/untouched.py`; brief `.compare/briefs/brief-45-batch10.md` (agents never run `prepush.py`) | Comments that say what a declaration's signature does not, nothing for the obvious (STYLE.md "Comments", 2026-12-02) | Sonnet 5.5, `medium`, parallel subagents, Opus 5.5 supervises; the compiler's plan Fable 5.2 |
 | 1a | **F.4 Directional walking** (the user, 2026-12-04): steps 1 and 2 done and committed 2026-12-04 (not pushed); left: a run in a game, the auto-test case with the test game's next release | A game played with a stick; the design is done (WALK-DIRECTION.md) | Opus 5.5, `high` |
 | 2 | **Upstream, when convenient:** U.10 (sprite renumbering, `SaveDIB`: a PR off `master`), U.11 (the dialogs' separate files, the speech numbering that never returns), U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192); `ags4-41-fixes` (#3227) is merged | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
@@ -917,8 +917,26 @@ Framework-only.
   `create`, `delete`, sprite import and event binding as each component's logic is extracted; a GUI's `render`
   after 6.7; run and observe at any time (log, errors and breakpoints over the debugger channel, which is
   Windows-only today, plus one new engine command for a screenshot; no input injection: a test script drives
-  the game). Not verified: redirected stdio of the GUI-subsystem `AGSEditor.exe`; whether a script that is not
-  open in a pane is read again before a build or a save.
+  the game). Both points that were not verified were run before the design (LOG.md "6.3: the MCP server's
+  first slice"): redirected stdio of the GUI-subsystem `AGSEditor.exe` works; a script that is not open in a
+  pane was never read again, which the slice changed.
+  *First slice, built 2026-12-05* (LOG.md "6.3: the MCP server's first slice"; decided by the user that day):
+  the server is in the running editor, behind the preference "MCP server" (off by default), on a named pipe
+  of the project's folder for the current user; `AGSEditor.exe /mcp <project folder>` is the bridge a client
+  starts, which answers the protocol itself (the handshake revisions up to `2025-11-25` and the revision
+  `2026-07-28`) and passes each tool call to the pipe. Tools: `get_state`, `list`, `describe`, `get`, `set`,
+  `undo`, `redo`, `save_all`, `build`, over `AGS.Editor.Core` (`Changes/`, `Model/`, `Mcp/`). A change is an
+  `IProjectCommand` on `AGSEditor.Changes` (`CommandStack`), which `ProjectFile.Save` marks saved; the model
+  part of the editor's property handlers is `EditRules`, which the handlers and `set` both call; a value is
+  what the property grid shows and takes. `set` refuses what asks a question, renames files or needs native
+  code (color depth, resolution, text format, a dialog's script name, a font's file, a button's image, the
+  build targets, rooms, the events tab, custom properties), and `describe` says so; `set` and the grid alike
+  refuse a view or sprite number the game does not have and a color text that cannot be read; `set` takes
+  `null` to put a text back to never set. A script unmodified in
+  memory and changed on disk is read again before a save, a build, a pass over all scripts and each call; one
+  changed on both sides is a conflict that `save_all` refuses, as it refuses when `Game.agf` or a dialog's
+  `.xml` changed on disk. Left for the next slices: `create`, `delete`, `find_usages`, `render`, `show`, `run`,
+  and what `set` refuses.
 - [ ] **6.4 Constructor injection over `Factory`** (965 references); `Factory` stays as the
   composition root only.
 - [ ] **6.5 Exceptions.** Triage the 122 catch-all handlers: narrow, log or rethrow (silently
@@ -1037,7 +1055,8 @@ Framework-only.
   a flag would need a hook at every edit and one missed hook loses work silently. The comparison is the fix
   for the WinForms editor; the lasting design is the core's commands (the MCP note of 6.3: each change is a
   core command), which give the unsaved state, a mark in the title and undo to the front end of 6.8; the
-  comparison then stays as a test that the stack says "unsaved" whenever the bytes differ.
+  comparison then stays as a test that the stack says "unsaved" whenever the bytes differ (since the MCP
+  server's first slice: `ChangesAgainstFilesTests`).
 
 ## Phase 7: Build tools, plugins and ports
 

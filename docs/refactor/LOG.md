@@ -1559,6 +1559,164 @@ day ("The fixes" below); upstream is PLAN.md U.11.
 - **Not run:** "replace game text with translation" in the window; a game that reads a dialog's property
   (the engine's side is the test game's `test-dialog-props.asc`, the editor's the tests above).
 
+### 6.3: the MCP server's first slice
+
+2026-12-05, PLAN.md 6.3's note: designed and reviewed by Fable 5.2, built by one Opus 5.5 agent (`high`) in a
+worktree, cut by cut; a second Opus 5.5 agent ran the probes and the window runs on the laptop, a Sonnet 5.5
+agent wrote the laptop's parity helper.
+
+- **The two points the note left unverified, run before the design.** *Redirected stdio of the GUI-subsystem
+  `AGSEditor.exe`* (a temporary switch in the real editor, started with pipes from Python and Node, from cmd,
+  PowerShell and Git Bash): byte-exact, no BOM, no line-ending translation, 1 MB lines, under 40 microseconds
+  per round trip, the end of the input seen within 8 ms; handled as the first statement of `Main` it answers
+  37 ms after process start and loads no WinForms; a named pipe relay adds about 20 microseconds and each
+  side sees the other's death as the end of its stream. The batch modes print `AGS: ...` lines to stdout
+  (`StdConsoleWriter`), so the bridge shares no code path with them. *A script that is not open in a pane*
+  (14 probe tests and 21 window cases): read at load only. A build compiled the disk text and a save kept
+  it, but memory stayed stale, the speech numbering rewrote every script from the text read at load, and a
+  save always wrote `Game.agf` and a dialog's `.xml` from memory over an edit made outside.
+- **Decided by the user** (six choices, each shown as code with its cost): the model part of the property
+  handlers moves into core rules that the handlers and `set` both call; scripts are read again from disk; the
+  bridge answers the protocol itself and connects to the pipe per call; `ProjectFile.Save` takes the stack
+  as a parameter; Newtonsoft.Json in the core; a preference, off by default. Later the same day: the
+  revision `2026-07-28` beside the handshake revisions, and the check of a GUI's `Name` stays (below).
+- **Cut 1, the stack:** `IProjectCommand` (`Do`, `Undo`, the documents it changes), `ProjectDocument`,
+  `CommandStack` in `AGS.Editor.Core/Changes`: a document is unsaved when a command that names it lies
+  between the position and the position of the last save, in either direction, or was dropped from the
+  redo tail while the saved position lay in it. `ProjectFile.Save(game, host, changes)` marks it when the
+  save returns true; `AGSEditor.Changes` is cleared in `RefreshEditorAfterGameLoad`.
+- **Cut 2, `set`:** `EntityPaths` (a table of the game's collections: `Characters/cEgo`,
+  `GUIs/gMain/Controls/btnOk`, by script name or ID), `PropertyAccess` (the properties the grid shows,
+  through the call the grid makes; conversion with the invariant culture and a converter context),
+  `EditRules` (the script name checks with their per-type cases, a dialog's reference, the cursors'
+  interaction schema moved from `Tasks`, a control's z-order moved from `GUIEditor`, the save folder after
+  the game's title; the refusals), `SetPropertiesCommand` (everything checked before anything is written,
+  all or nothing, an undo takes the follow-ups back). Nine editor handlers call the rules now. **One change
+  of behavior, kept by the user:** the grid shows a GUI's `Name` beside its `ScriptName` and only the latter
+  was checked, so a duplicate could be entered through `Name`; both are checked. `BaseListSelectTypeConverter`
+  compared strings by reference: a text not taken from its own list was "Entry not found".
+- **Cut 3, the scripts:** `FileStamp` (length and write time) in `Script`, `DialogScript`, and for
+  `Game.agf` and a dialog's `.xml`; `ProjectScripts.RefreshFromDisk` reads again what is unmodified in memory
+  and changed on disk and reports what changed on both sides; the editor calls it before a save (so before a
+  build and the passes that save first: the numbering, the translations' update and replace, the voice
+  script, the template export) and at find all usages, find and replace in the project, the event function
+  insert and the module export. `ProjectFile.ChangedOnDisk` lists what a save would write over.
+  **`SerializeUtils.SerializePropertiesToXML` caches each type's serialized properties** (found because the
+  sweep below spent 36 of its seconds there): `Game.ToXml` on the sample 12.3 ms before, 1.24 ms after; every
+  save of `Game.agf` and every 6.10 comparison is that much faster; the output is identical by the round-trip
+  tests and the parity below.
+- **Cut 4, the protocol:** `McpServer` (one JSON object per line: `initialize`, `ping`, `tools/list`,
+  `tools/call`, and for `2026-07-28` `server/discover`, the version of each request in its `_meta`,
+  `-32022` for one it does not know, `resultType` and the caching hints; read on the specification's pages
+  the same day), `ProjectTools` (the nine tools, their schemas and descriptions), `PipeTransport` (the pipe's
+  name is a hash of the project's folder; the current user only, `NETWORK` denied), `StdioBridge`, and the
+  switch in `Program.Main`. The bridge answers 170 to 220 ms after process start and loads neither WinForms
+  nor `AGS.Native` nor `AGS.Types` (a test starts the real `AGSEditor.exe /mcp` and asserts the first two).
+- **Cut 5, the editor:** `EditorCallDispatcher` (a call runs on the main form's thread; refused while
+  another runs and while the main window is disabled, which a modal form, a message box with or without an
+  owner and the busy dialog each do: proven in tests), `MessageCapture` (during a call what
+  `GUIController.ShowMessage` and `ShowQuestion` would show goes into the call's result, a question answered
+  No; every dialog on the save and build paths passes there), `EditorFrontEnd`, `McpServerHost` (the pipe
+  while the preference is on and a project is loaded, never in the batch modes; after a command the property
+  grid, the open panes and each component's tree label and lists through
+  `BaseComponent.PropertiesChangedByCommand`).
+- **What the window runs found and the fixes** (the cut 5 build, then the fixed one): a number sent to a
+  property with its own converter was stored raw (`SpeechColor` 12345 showed as 0 where the grid stores
+  `0xFF012345`): a property with its own converter is now text in both directions, `get` gives what the
+  grid shows and a number is converted as if typed; an audio clip's tree label did not follow a command
+  (its node is named after the script name); typing in a script pane that was not yet copied into the
+  script was not a conflict, so `save_all` wrote it over an edit made outside: the panes' modified text is
+  copied into the script objects before each call. Only `save_all` and `build` ran under the capture: every
+  call does now, and a refresh that throws is a message of the call, not its failure. Two alarms were the
+  harness: a refused `set` read as a label that did not follow, and a save that "did not end" because the
+  probe watched another copy's file.
+- **Tests:** 1215 in the editor's suite at the end (1190 passed, 25 skipped; 923 before), in about 40 s (the
+  sweep took 94 s before the serializer's cache). *The stack against the bytes* (`ChangesAgainstFilesTests`): every settable
+  property of every object the sample project has (318 objects, 1333 properties): set, then undo: the stack
+  is clean and `GameFileIsCurrent` and the dialogs' comparison say current; four seeded walks of set, undo,
+  redo and save keep "not unsaved implies the file is current"; a save that fails leaves the stack unsaved;
+  a direct write into the model leaves the stack clean while the bytes differ (the WinForms case, pinned).
+  *`set` against the grid* (`GridParityTests`): a real `PropertyGrid` commits through the grid view's own
+  commit, the handler's rule runs, the same text goes through `set` on a second copy, both are saved: 390
+  properties on one object of every type, under `en-US` and `it-IT`, byte-identical folders; `get` equals the
+  grid's text for 468 properties; a number through `set` equals its digits typed, for the 32 color
+  properties. Each cut's tests were checked by three deliberate wrong changes.
+- **Parity** against the editor of `pre-6.3` (`/resave`), after every cut and on the last build, on the
+  laptop (`.compare/mcp63/parity_laptop.sh`): the five formats of the test game and the two private games,
+  every saved folder identical.
+- **The window, on the laptop** (the driver of `.compare/dlg610`, extended in `.compare/mcp63`). *The
+  changed handlers* (the cut 2 build against the editor of `pre-6.3`, the same grid edits in both): 25 steps
+  (script names free, duplicate and with the prefix and case rules, a dialog's rename with its files, a
+  control's z-order, a cursor's name and event, the game's title, a sprite's name): the same boxes, cells,
+  tree labels and byte-identical folders, except the GUI `Name` duplicate, which the old editor accepts.
+  *The server, through the real bridge* (the fixed build): the preference on and off without a restart; the
+  read tools against the grid; `set`, `undo` and `redo` with the grid, the tree and the window's title
+  following; refusals without a box; **fifteen pairs, the grid with Ctrl+S against `set` with `save_all`,
+  byte-identical folders**; `save_all` with a read-only `Game.agf` and after an outside edit of `Game.agf`
+  and of a dialog's `.xml`; `build` with and without a script error put on disk; the numbering after an
+  outside edit keeps it; a pane with typed text and an outside edit is a conflict for a script, a dialog and
+  a room script; refused while Preferences, a message box, a file dialog or a build is open and while the
+  game runs; the exit question after a `set` and none after its undo or after `save_all`; a bridge that
+  outlives the editor; two bridges; another project loaded; `/compile` and `/resave` as before;
+  `save_smoke.py`'s five modes against `pre-6.3`. No window but the busy dialog appeared during a call. On the last build a session in each protocol era through the running editor (the handshake; `server/discover` and requests with their version, an unknown version refused with `-32022`), one pair of the folder comparison and the exit question again.
+- **The first real client** (Claude Code in VS Code, on a private AGS 4 game of 1086 sprites, the same day):
+  it connected, and the read tools, undo and redo, the atomic `set`, `save_all` and `build` did what they
+  describe; `list` and `get` were instant, `set` with `save_all` 0.6 s, a build 2 to 5 s; its files were as
+  before at the end. What it found, fixed the same day: `set` reported the value asked for where a setter
+  clamped (an opacity of 300 at 255: "new 300" and an undo step for nothing): the result gives the values read
+  back, and a `set` after which every property has its old value leaves no step (`NothingChangedException`);
+  a build that ran and found errors was a tool error: it is a result with `succeeded` false; the build's
+  messages ended with the editor's summary popup; `describe` gave colors, sprites, views and fonts as
+  `Int32`: a property has a `kind` (color, sprite, view, list, function, text, file) from the editor the grid
+  uses for it, with a note of what `set` takes; the `set` description's own example was wrong (digits for a
+  color are read as the grid reads them typed, as hexadecimal RGB: 14 is "0; 0; 20"); `describe` of the
+  settings returned 575 languages: a list of more than 40 allowed values is cut and `describe` takes one
+  property; lists come in ID order; a date is ISO 8601; a result names the scripts read again; `get_state`
+  says what `redo` would do. **Decided by the user after it: `set` and the grid alike refuse a view or sprite
+  number the game does not have ("There is no view 999."; judged on what the property holds after its
+  setter, so a character's view of -1 is 0, none, for both) and a color text that cannot be read (it became
+  black); an empty script name stays accepted.** For the grid's side every edit of the main grid and of the
+  general settings' grid now passes one check, `GridEdits.TakeBackRefused`, where `frmMain` receives the
+  grid's change with its object, before any component hears of it; the script name checks that cut 2 had
+  given the seven handlers are removed again (they could no longer fire), and a refused GUI script name no
+  longer leaves the refused name in the tree.
+- **The window again, on the build with these changes** (the laptop): the 25 handler steps against the editor
+  of `pre-6.3` with the three intended differences only (the GUI `Name` duplicate; the tree label after a
+  refused GUI script name, twice), each duplicate's message exactly once; a missing view and sprite and an
+  unreadable color typed into the grid (the message once, or the grid's own "Property value is not valid."
+  box, the cell as before, the editor usable after it); the same through `set`; seventeen pairs of the grid
+  with Ctrl+S against `set` with `save_all`, byte-identical; the read-back; `build` with warnings, with an
+  error and while the game runs; `describe`'s kinds and the cut list; `save_smoke.py`'s five modes; parity
+  against `pre-6.3` on the seven projects. One difference was left and fixed: `-1` typed into a character's view became 0 in the grid (the setter) while `set` refused it; on the last build both give 0, and the window showed it.
+- **`prepush.py --auto` on the laptop**, on the worktree's uncommitted diff over `736022d23`, on the tree before the last change (`set` takes `null`, which has the editor's tests only): the one selected stage passed (msbuild: the tools, `AGS.Editor.Full`, the editor's tests); the others are not selected by a diff of C# and docs.
+- **The client's second session**, on the build with the fixes of the first: everything it tried worked as
+  described (paging, `describe` with kinds and the cut list, the read-back, every color form, the refusals,
+  undo and redo, the scripts read again, a `save_all` with nothing unsaved that left the diff empty, a round
+  trip that changed one line and then none, `build` with and without an error). What it found, fixed: a
+  list's key given as text was refused; a path did not take the name a script uses (a view's in upper case,
+  a font's, a cursor's and an audio type's script ID); the refusals said how the editor is built instead of
+  where the property is changed; the instructions did not say up front what is out of reach (a room's
+  contents and properties, events, custom properties, a button's image) and named room scripts wrongly
+  (`room<N>.asc` in `Rooms/<N>`); the color's forms were listed in two texts; "0 is none" was said of every
+  view (a character's normal view of 0 is taken, as in the grid, and the build reports it); the `build`
+  description did not say what a failed build deletes. **Decided by the user: `set` takes `null` for a text
+  property**: a text never set and the empty text are different values, in the file (`IsNull="True"`) and in
+  the grid, which writes the empty text into such a cell; `get` gives `null`, and `set` takes it back where
+  the setter keeps it (`describe` marks it). On the way: a setter that throws after it wrote part of its
+  value (a cursor's `Name` stores a null, then throws) left that part behind in a refused `set`; the step
+  gets its old value back.
+- **Committed** as six commits on `ags4draconianr21` (the serializer; the stack; the paths, properties and
+  rules with the grid's one check; the files on disk; the server; these docs), each building and passing the
+  editor's tests, the fixes folded into the commit of what they fix.
+- **Size:** about 5,060 lines of product code (the core's `Changes`, `Model` and `Mcp` 3,580, the editor's
+  `Mcp` and `GridEdits` 570, the rest in the handlers, the components and `AGS.Types`) and 6,080 of tests; the
+  design's estimate was 1,550.
+- **Found, not fixed, and left for the next slices:** OPEN.md "6.3 MCP".
+- **Not checked:** the editor used by hand with the preference on; a plugin's component;
+  the installer; `AGS.Editor.NoNative.sln`; a Debug build; anything but Windows.
+- Local: the design `.compare/mcp63/design.md`, the cuts as patches `.compare/mcp63/cuts/`, the probes and
+  the window cases `.compare/mcp63/probe*.py` with their client `mcp_client.py`.
+
 ### The filler GUI without a size
 
 2026-12-05, found by cut 4's round-trip test, fixed in `ea803ca60`: `ObjectIDRepair` filled a gap in the GUIs

@@ -90,6 +90,21 @@ Entry points, in reading order:
   `ProjectFile.Save` writes each dialog that differs from its files, with or without a pane. A dialog's custom
   properties are a `<Properties>` element in its `.xml`, written only when it has a value; upstream's editor
   neither writes nor reads it (PLAN.md U.11) and drops it when it saves.
+- **The editor has an MCP server** (PLAN.md 6.3's note, LOG.md "6.3: the MCP server's first slice"), behind the
+  preference "MCP server" (off by default): a client starts `AGSEditor.exe /mcp <project folder>`, which speaks
+  MCP on stdin and stdout and passes each tool call to the running editor over a named pipe; a call runs on the
+  main form's thread, never opens a dialog and is refused while one is open or a build runs. **A tool is a row
+  in `ProjectTools` over core functions that the editor calls too, never a second implementation. A change of
+  the model made by a tool is an `IProjectCommand` run through `AGSEditor.Changes`** (`CommandStack`: undo, redo,
+  the documents that differ from their files; `ProjectFile.Save` marks it). **The model part of a property
+  edit is in `EditRules`**: what refuses a value (`CheckName` on the value asked for, `CheckHeld` on what the
+  property holds after its setter), the follow-up (`Applied`) and what `set` does not take (`Refusal`). Every
+  edit of the main property grid passes `GridEdits.TakeBackRefused` before a component hears of it, and `set`
+  passes the same rules: a check or a follow-up written into a component's handler is not seen by `set`. A value is what the property grid shows and takes (`PropertyAccess`). `ChangesAgainstFilesTests` sweeps
+  every settable property (set, undo: the files are current) and `GridParityTests` compares `set` with the same
+  edit in a real `PropertyGrid`: a new property passes both or is refused. A script unmodified in memory and
+  changed on disk is read again (`ProjectScripts.RefreshFromDisk`: before a save, a build, a pass over all
+  scripts, each call); a pass that reads every script's text calls `AGSEditor.RefreshScriptsFromDisk` first.
 - **No Direct3D 9 driver** (PLAN.md 5.17 step 4): Direct3D 11 is the default on Windows, then OpenGL, then
   Software; `D3D9` in an `acsetup.cfg`, on the command line or in a project is read as `D3D11` (C5, C6:
   `load_common_config`, the Editor's `GraphicsDriver` conversion, the tools' `MakeGfxDriverConfig`). Upstream's
@@ -119,7 +134,8 @@ Entry points, in reading order:
 ## Where things are (fork)
 
 `docs/context/repository.md` applies, with these differences:
-`Editor/AGS.Editor/Build/` (the editor's tool runners; no `DataFileWriter.cs`, no `ScriptCompiler.cpp` in
+`Editor/AGS.Editor.Core/Changes`, `Model` and `Mcp` with `Editor/AGS.Editor/Mcp` (the command stack, the paths
+and rules, the MCP server), `Editor/AGS.Editor/Build/` (the editor's tool runners; no `DataFileWriter.cs`, no `ScriptCompiler.cpp` in
 `AGS.Native`, `AGS.CScript.Compiler` is gone, `FastString` is in `Editor/AGS.Editor/Utils/`), `Tools/crmbuild`,
 `ci/corpus/`, and `Script/` (`prepush.py`, `compare_objects.py`, `compare_builds.py`, `compare_projects.py`, `refactor_metrics.py`,
 `tidy_fix.py`, `rename_fields.py`). Local helpers and build trees: the git-ignored `.compare/` and `.tidy/`.
