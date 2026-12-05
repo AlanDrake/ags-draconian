@@ -11,6 +11,16 @@ namespace AGS.Types
     public class NormalGUI : GUI
     {
         public const string XML_ELEMENT_NAME = "NormalGUI";
+        private const int DEFAULT_MAX_WIDTH = 640;
+        private const int DEFAULT_MAX_HEIGHT = 480;
+
+        /// <summary>
+        /// The size of a new GUI in a game of the given resolution: the game's, at most 640x480.
+        /// </summary>
+        public static Size DefaultSize(Size gameResolution)
+        {
+            return new Size(Math.Min(gameResolution.Width, DEFAULT_MAX_WIDTH), Math.Min(gameResolution.Height, DEFAULT_MAX_HEIGHT));
+        }
 
         public NormalGUI(int width, int height) : base()
         {

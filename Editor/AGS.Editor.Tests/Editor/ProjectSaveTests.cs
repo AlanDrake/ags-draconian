@@ -367,20 +367,13 @@ namespace AGS.Editor
             Assert.That(game.SavedXmlEncodingCodePage, Is.EqualTo(1252));
         }
 
-        // A load fills the gaps of the sample's GUI IDs with GUIs of size 0, which a load refuses
-        // (NormalGUI.Height), so they get a size. With no build target registered (the editor registers
-        // them), a load reads an empty BuildTargets as DataFile and DataFile as empty, so that line is
-        // compared with the file instead.
+        // With no build target registered (the editor registers them), a load reads an empty
+        // BuildTargets as DataFile and DataFile as empty, so that line is compared with the file instead.
         [Test]
         public void AProjectSavedAndLoadedAgainIsTheSameGame()
         {
             Game game = LoadProject();
             string gameFile = Path.Combine(game.DirectoryPath, ProjectFormat.GAME_FILE_NAME);
-            foreach (NormalGUI gui in game.GUIs.OfType<NormalGUI>().Where(g => g.Width == 0 || g.Height == 0))
-            {
-                gui.Width = 1;
-                gui.Height = 1;
-            }
             var host = new RecordingSaveHost();
             host.GameSections.Add(new ProjectFileSection("First", w => w.WriteElementString("Value", "1")));
 
@@ -390,7 +383,6 @@ namespace AGS.Editor
 
             string reloaded = WithoutBuildTargets(GameXml(loaded));
             Assert.That(reloaded == saved, Is.True, ProjectSamples.FirstDifferences(saved, reloaded));
-            Assert.That(saved, Does.Contain("<Height>1</Height>"), "the fillers are saved");
             Assert.That(ProjectSamples.LoadDocument(gameFile).SelectSingleNode("AGSEditorDocument/Game/Settings/BuildTargets").InnerText,
                 Is.EqualTo(game.Settings.BuildTargets));
         }
@@ -398,6 +390,56 @@ namespace AGS.Editor
         private static string WithoutBuildTargets(string xml)
         {
             return string.Join("\n", xml.Split('\n').Where(line => !line.TrimStart().StartsWith("<BuildTargets")));
+        }
+
+        // Moves the last item of a list in the game file one ID up, which leaves a gap before it
+        private static void MakeGap(XmlDocument doc, string itemPath, string idElement)
+        {
+            XmlNodeList items = doc.SelectNodes("AGSEditorDocument/Game/" + itemPath);
+            XmlNode id = items[items.Count - 1].SelectSingleNode(idElement);
+            id.InnerText = (Convert.ToInt32(id.InnerText) + 1).ToString();
+        }
+
+        // The sample has gaps in its characters, inventory items and GUIs; the others are made here.
+        // Every list's fillers are saved and read again by the next load.
+        [Test]
+        public void AProjectWithGapsInItsListsIsLoadedAgainAfterItsSave()
+        {
+            string dir = Path.Combine(_projectDir, "Project");
+            Directory.CreateDirectory(dir);
+            string gameFile = Path.Combine(dir, ProjectFormat.GAME_FILE_NAME);
+            XmlDocument doc = ProjectSamples.LoadDocument(ProjectSamples.FindFile(ProjectSamples.GameFile));
+            MakeGap(doc, "AudioClips//AudioClip", "ID");
+            MakeGap(doc, "AudioClipTypes/AudioClipType", "TypeID");
+            MakeGap(doc, "Cursors/MouseCursor", "ID");
+            MakeGap(doc, "Fonts/Font", "ID");
+            MakeGap(doc, "GUIs//GUIMain[NormalGUI]/Controls/*", "ID");
+            doc.Save(gameFile);
+            Game game = Load(gameFile);
+            Assert.That(game.GUIs.OfType<NormalGUI>().Count(g => !g.Visible), Is.GreaterThan(0), "the sample has GUI fillers");
+
+            Assert.That(ProjectFile.Save(game, new RecordingSaveHost()), Is.True);
+            Game loaded = Load(gameFile);
+
+            System.Drawing.Size size = NormalGUI.DefaultSize(game.Settings.CustomResolution);
+            Assert.That(size.Width, Is.GreaterThan(0));
+            Assert.That(size.Height, Is.GreaterThan(0));
+            foreach (NormalGUI filler in loaded.GUIs.OfType<NormalGUI>().Where(g => g.ScriptName.StartsWith("filler")))
+            {
+                Assert.That(filler.Width, Is.EqualTo(size.Width));
+                Assert.That(filler.Height, Is.EqualTo(size.Height));
+            }
+            var reloaded = new Game();
+            ProjectFile.ReadGameFile(gameFile, reloaded);
+            Assert.That(ObjectIDRepair.FillGapsAndRenumberDuplicates(reloaded), Is.Null, "every filler was saved");
+        }
+
+        [Test]
+        public void TheDefaultSizeOfAGUIIsTheGamesAtMost640x480()
+        {
+            Assert.That(NormalGUI.DefaultSize(new System.Drawing.Size(320, 200)), Is.EqualTo(new System.Drawing.Size(320, 200)));
+            Assert.That(NormalGUI.DefaultSize(new System.Drawing.Size(1920, 1080)), Is.EqualTo(new System.Drawing.Size(640, 480)));
+            Assert.That(NormalGUI.DefaultSize(new System.Drawing.Size(1920, 240)), Is.EqualTo(new System.Drawing.Size(640, 240)));
         }
 
         [Test]

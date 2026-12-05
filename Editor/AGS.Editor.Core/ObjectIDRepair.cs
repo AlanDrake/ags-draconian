@@ -162,6 +162,10 @@ namespace AGS.Editor
                 (int id, List<int> skipIDs) => {
                     var gui = new NormalGUI(id, ScriptNames.GetFirstAvailableScriptName(game, "filler", skipIDs));
                     gui.Visible = false; // filler guis must be hidden by default
+                    // the size of a new GUI: a load refuses a GUI of size 0
+                    System.Drawing.Size size = NormalGUI.DefaultSize(game.Settings.CustomResolution);
+                    gui.Width = size.Width;
+                    gui.Height = size.Height;
                     return gui; });
             foreach (GUI gui in game.GUIs)
             {
@@ -169,6 +173,9 @@ namespace AGS.Editor
                 (int id, List<int> skipIDs) => {
                     var label = new GUILabel(id, ScriptNames.GetFirstAvailableScriptName(game, "filler", skipIDs));
                     label.Visible = false; // filler guis must be hidden by default
+                    // the smallest size a load accepts (GUIControl.Width, Height)
+                    label.Width = 1;
+                    label.Height = 1;
                     return label;
                 });
             }
