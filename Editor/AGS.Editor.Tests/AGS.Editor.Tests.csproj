@@ -111,12 +111,15 @@
     <Compile Include="Editor\BuildTargets\BuildTargetBaseTests.cs" />
     <Compile Include="Editor\ConvertToNative\NativeRoomTests.cs" />
     <Compile Include="Editor\CoreAssemblyTests.cs" />
+    <Compile Include="Editor\ObjectIDRepairTests.cs" />
     <Compile Include="Editor\Panes\FreePanControlTests.cs" />
     <Compile Include="Editor\Panes\FakeRoomLayer.cs" />
     <Compile Include="Editor\Panes\RoomAreaUsageTests.cs" />
     <Compile Include="Editor\Panes\RoomLayerTreeTests.cs" />
     <Compile Include="Editor\Panes\RoomLayerTreeViewTests.cs" />
+    <Compile Include="Editor\ProjectFileTests.cs" />
     <Compile Include="Editor\ProjectVersionTests.cs" />
+    <Compile Include="Editor\ScriptNamesTests.cs" />
     <Compile Include="Editor\Translations\TranslationTests.cs" />
     <Compile Include="Editor\UpgradeGame\UpgradeGameCommonTaskTests.cs" />
     <Compile Include="Editor\UpgradeGame\UpgradeGameTests.cs" />

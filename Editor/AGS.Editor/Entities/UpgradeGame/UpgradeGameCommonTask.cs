@@ -460,7 +460,7 @@ namespace AGS.Editor
                 // and let user decide what to do with it.
                 InventoryItem dummy = new InventoryItem();
                 dummy.ID = 0;
-                dummy.ScriptName = AGSEditor.Instance.GetFirstAvailableScriptName(game, "iDummy");
+                dummy.ScriptName = ScriptNames.GetFirstAvailableScriptName(game, "iDummy");
                 game.InventoryItems.Insert(0, dummy);
             }
 

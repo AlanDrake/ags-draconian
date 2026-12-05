@@ -17,10 +17,7 @@ namespace AGS.Editor
     /// (ProjectVersion.LOWEST_SUPPORTED_VERSION_INDEX): the task's steps for older projects cannot run
     /// and are not tested.
     ///
-    /// Static state: a project older than 4.0.0.33 makes AGSEditor.Instance (the step that inserts an
-    /// inventory item names it through it), whose static constructor registers the build targets and
-    /// sets the invariant culture for the process; loading the game sets the interaction schema and
-    /// Script.TextEncoding.
+    /// Static state: loading the game sets the interaction schema and Script.TextEncoding.
     /// </summary>
     [TestFixture]
     public class UpgradeGameCommonTaskTests
