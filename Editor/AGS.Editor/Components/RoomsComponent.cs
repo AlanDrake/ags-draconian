@@ -2004,9 +2004,9 @@ namespace AGS.Editor.Components
             // Load and re-save (using new encoding) every room room script
             // NOTE: there's no need to resave room documents as we always have them saved with UTF-8
             IWorkProgress progress = evArgs.Progress;
-            int total = Factory.AGSEditor.CurrentGame.Rooms.Count;
+            int total = evArgs.Game.Rooms.Count;
             int current = 0;
-            foreach (var room in Factory.AGSEditor.CurrentGame.Rooms)
+            foreach (var room in evArgs.Game.Rooms)
             {
                 Script.TextEncoding = evArgs.OldEncoding;
                 room.LoadScript();
@@ -2861,7 +2861,7 @@ namespace AGS.Editor.Components
             IWorkProgress progress, CompileMessages errors)
         {
             // Do the upgrade process
-            IList<IRoom> rooms = _agsEditor.CurrentGame.Rooms;
+            IList<IRoom> rooms = game.Rooms;
             object progressLock = new object();
             int progressCounter = 0;
             {

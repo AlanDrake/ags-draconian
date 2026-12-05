@@ -1348,7 +1348,7 @@ namespace AGS.Editor
             }
 
             // Create a backup file, by moving previous game file into backup
-            string gameFile = Utilities.ResolveSourcePath(GAME_FILE_NAME);
+            string gameFile = Utilities.ResolveSourcePath(GAME_FILE_NAME, _game.DirectoryPath);
             string backupFile = $"{gameFile}.{ProjectFormat.BACKUP_EXTENSION}";
             try
             {

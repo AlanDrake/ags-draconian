@@ -117,7 +117,12 @@ namespace AGS.Editor.Components
 
         private FontFile FindFontFileByName(string fontFileName)
         {
-            return _agsEditor.CurrentGame.FontFiles.Where(ff => ff.FileName == fontFileName).FirstOrDefault();
+            return FindFontFileByName(_agsEditor.CurrentGame, fontFileName);
+        }
+
+        private static FontFile FindFontFileByName(Game game, string fontFileName)
+        {
+            return game.FontFiles.Where(ff => ff.FileName == fontFileName).FirstOrDefault();
         }
 
         private void ShowOrAddPane(FontFile chosenFontFile)
@@ -186,7 +191,7 @@ namespace AGS.Editor.Components
             {
                 RePopulateTreeView(GetNodeID(itemBeingEdited));
 
-                UpdateFont(itemBeingEdited); // update font which has a new source file
+                UpdateFont(_agsEditor.CurrentGame, itemBeingEdited); // update font which has a new source file
             }
             
             bool fontStyleChanged =
@@ -571,9 +576,9 @@ namespace AGS.Editor.Components
             }
         }
 
-        private void UpdateFont(AGS.Types.Font font)
+        private void UpdateFont(Game game, AGS.Types.Font font)
         {
-            AssignFontFileToFont(font, FindFontFileByName(font.FontFileName));
+            AssignFontFileToFont(font, FindFontFileByName(game, font.FontFileName));
         }
 
         private void AddNewFont(Game game, FontFile sourceFontFile = null, bool selectRefNode = false)
@@ -651,7 +656,7 @@ namespace AGS.Editor.Components
             // Bind all deserialized Fonts to their FontFiles
             foreach (AGS.Types.Font font in game.Fonts)
             {
-                UpdateFont(font);
+                UpdateFont(game, font);
             }
         }
 
@@ -683,13 +688,13 @@ namespace AGS.Editor.Components
 
         private void ConvertAllFontsToFontAndFilePairs(Game game, IWorkProgress progress, CompileMessages errors)
         {
-            if (_agsEditor.CurrentGame.SavedXmlVersionIndex >= ProjectFormat.AGS_4_0_0_XML_VERSION_INDEX_FONT_SOURCES)
+            if (game.SavedXmlVersionIndex >= ProjectFormat.AGS_4_0_0_XML_VERSION_INDEX_FONT_SOURCES)
                 return; // already converted
 
             // If the fonts directory we want to write to already exists then backup
             if (Directory.Exists(FONT_FILES_DIRECTORY))
             {
-                string backupRootDir = Utilities.MakeUniqueDirectory(_agsEditor.CurrentGame.DirectoryPath, FONT_FILES_DIRECTORY, "Backup-");
+                string backupRootDir = Utilities.MakeUniqueDirectory(game.DirectoryPath, FONT_FILES_DIRECTORY, "Backup-");
                 Utilities.SafeMoveDirectoryFiles(FONT_FILES_DIRECTORY, backupRootDir);
             }
 

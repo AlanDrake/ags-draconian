@@ -119,15 +119,15 @@ namespace AGS.Editor
             // editor stored absolute paths only
             foreach (Sprite sprite in game.RootSpriteFolder.GetAllSpritesFromAllSubFolders())
             {
-                sprite.SourceFile = Utilities.GetRelativeToProjectPath(sprite.SourceFile);
+                sprite.SourceFile = Utilities.GetRelativeToBasePath(sprite.SourceFile, game.DirectoryPath);
             }
             foreach (Types.FontFile ff in game.FontFiles)
             {
-                ff.SourceFilename = Utilities.GetRelativeToProjectPath(ff.SourceFilename);
+                ff.SourceFilename = Utilities.GetRelativeToBasePath(ff.SourceFilename, game.DirectoryPath);
             }
             foreach (AudioClip audio in game.RootAudioClipFolder.GetAllAudioClipsFromAllSubFolders())
             {
-                audio.SourceFileName = Utilities.GetRelativeToProjectPath(audio.SourceFileName);
+                audio.SourceFileName = Utilities.GetRelativeToBasePath(audio.SourceFileName, game.DirectoryPath);
                 audio.CacheFileName = AudioComponent.GetCacheFileName(audio);
             }
         }

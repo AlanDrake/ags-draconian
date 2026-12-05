@@ -57,7 +57,7 @@ namespace AGS.Editor
 
             foreach (string file in filesToBackup)
             {
-                string relativeFile = Utilities.GetRelativeToProjectPath(file);
+                string relativeFile = Utilities.GetRelativeToBasePath(file, game.DirectoryPath);
                 string destinationFile = Path.Combine(BackupPath, relativeFile);
                 string destinationDirectory = Path.GetDirectoryName(destinationFile);
                 if (!Directory.Exists(destinationDirectory))

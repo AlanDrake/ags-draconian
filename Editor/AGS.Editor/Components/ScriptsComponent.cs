@@ -954,9 +954,9 @@ namespace AGS.Editor.Components
         {
             // Convert all scripts
             IWorkProgress progress = evArgs.Progress;
-            int total = Factory.AGSEditor.CurrentGame.ScriptsAndHeaders.Count;
+            int total = evArgs.Game.ScriptsAndHeaders.Count;
             int current = 0;
-            foreach (var script in Factory.AGSEditor.CurrentGame.ScriptsAndHeaders)
+            foreach (var script in evArgs.Game.ScriptsAndHeaders)
             {
                 // TODO: this is ugly, make TextEncoding non-static per script property?
                 // or pass into Load/Save method (but some more changes are necessary)

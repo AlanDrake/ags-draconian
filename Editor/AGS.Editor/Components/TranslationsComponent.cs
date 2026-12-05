@@ -594,10 +594,10 @@ namespace AGS.Editor.Components
         /// </summary>
         private void ConvertTranslationsToPOFormat(Game game)
         {
-            if (_agsEditor.CurrentGame.SavedXmlVersionIndex >= ProjectFormat.AGS_4_0_0_XML_VERSION_INDEX_PO_TRANSLATIONS)
+            if (game.SavedXmlVersionIndex >= ProjectFormat.AGS_4_0_0_XML_VERSION_INDEX_PO_TRANSLATIONS)
                 return; // Should be using PO source files at this point
 
-            foreach (var translation in _agsEditor.CurrentGame.Translations)
+            foreach (var translation in game.Translations)
             {
                 string legacyFileName = translation.Name + TRANSLATION_SOURCE_FILE_LEGACY_EXTENSION;
                 if (File.Exists(legacyFileName))
