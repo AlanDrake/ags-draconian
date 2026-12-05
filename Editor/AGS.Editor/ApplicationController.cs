@@ -36,7 +36,6 @@ namespace AGS.Editor
             _pluginEditorController = new AGSEditorController(_componentController, _agsEditor, _guiController);
 
             _events.GameLoad += _events_GameLoad;
-            _events.GamePostLoad += _events_GamePostLoad;
             _events.GameSettingsChanged += _events_GameSettingsChanged;
             _events.RefreshAllComponentsFromGame += _events_RefreshAllComponentsFromGame;
             _events.SavingGame += _events_SavingGame;
@@ -109,11 +108,6 @@ namespace AGS.Editor
             {
                 _guiController.ShowMessage("This game contains data from a plugin or component '" + componentID + "' which you do not have installed. If you save the game, this data will be lost.", AGS.Types.MessageBoxIconType.Warning);
             }
-        }
-
-        private void _events_GamePostLoad(Game game)
-        {
-            ProjectPaths.MakeSourcePathsRelative(game);
         }
 
         private void _agsEditor_PreSaveGame(PreSaveGameEventArgs evArgs)

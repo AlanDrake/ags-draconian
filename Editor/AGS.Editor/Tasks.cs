@@ -249,7 +249,7 @@ namespace AGS.Editor
         /// makes no backup and fails when a task fails (UpgradeGameManager.UpgradeWithoutWizard).
         /// A batch operation (console mode) leaves the recent games list as it is.
         /// </summary>
-        public bool LoadGameFromDisk(string gameToLoad, bool interactive, bool upgradeWithoutWizard)
+        public bool LoadGameFromDisk(string gameToLoad, bool upgradeWithoutWizard)
         {
             bool needToSave = false;
             string gameDirectory = Path.GetDirectoryName(gameToLoad);
@@ -263,41 +263,8 @@ namespace AGS.Editor
             if (game == null)
                 return false;
 
-            // The game's folder and the current directory never disagree: the handlers of the load's
-            // events (the user data, the game file's components) see the folder of the game they load
-            game.DirectoryPath = gameDirectory;
-
-            Factory.AGSEditor.LoadGameFile(gameToLoad);
-
-            // Run game upgrade process if necessary
-            UpgradeGameManager.UpgradeGameResult result;
-            bool upgraded = upgradeWithoutWizard ?
-                UpgradeGameManager.UpgradeWithoutWizard(game, errors, out result) :
-                UpgradeGameManager.UpgradeWithWizard(game, errors, out result);
-            if (!upgraded)
+            if (!ProjectFile.Load(gameToLoad, game, new ProjectLoadHost(upgradeWithoutWizard), errors, out needToSave))
                 return false;
-            needToSave = result.ForceSaveProject;
-
-            // Object IDs must be tested after updating the project,
-            // because when filler objects are creaed, they are already complying to the current data version.
-            HandleObjectIDErrors(game);
-
-            ProjectPaths.EnsureStandardSubFoldersExist();
-
-            InitSpritesAfterGameLoad(game, errors);
-
-            // Process after game load operations
-            if (!StdConsoleWriter.IsEnabled)
-            {
-                RecentGame recentGame = new RecentGame(game.Settings.GameName, gameDirectory);
-                if (Factory.AGSEditor.Settings.RecentGames.Contains(recentGame))
-                {
-                    Factory.AGSEditor.Settings.RecentGames.Remove(recentGame);
-                }
-                Factory.AGSEditor.Settings.RecentGames.Insert(0, recentGame);
-            }
-
-            Factory.Events.OnGamePostLoad(game);
 
             // WARNING: this is where the "global" Factory.AGSEditor.CurrentGame is set;
             // any tasks and events that expect to reference it must be called after!
@@ -309,6 +276,75 @@ namespace AGS.Editor
 
             Factory.AGSEditor.ReportGameLoad(errors);
             return true;
+        }
+
+        /// <summary>
+        /// The editor's side of a project load (ProjectFile.Load): the events of the components, the
+        /// upgrade (UpgradeGameManager), the native sprite file, the recent games and the messages.
+        /// </summary>
+        private class ProjectLoadHost : IProjectLoadHost
+        {
+            private readonly bool _upgradeWithoutWizard;
+
+            public ProjectLoadHost(bool upgradeWithoutWizard)
+            {
+                _upgradeWithoutWizard = upgradeWithoutWizard;
+            }
+
+            public void ShowMessage(string message, MessageBoxIconType icon)
+            {
+                Factory.GUIController.ShowMessage(message, icon);
+            }
+
+            public bool Confirm(string message, MessageBoxIconType icon)
+            {
+                return Factory.GUIController.Confirm(message, icon);
+            }
+
+            public void UserDataLoaded(System.Xml.XmlNode rootNode)
+            {
+                Factory.Events.OnLoadedUserData(rootNode);
+            }
+
+            public void GameFileLoaded(System.Xml.XmlNode rootNode)
+            {
+                Factory.Events.OnGameLoad(rootNode);
+            }
+
+            public bool UpgradeGame(Game game, CompileMessages errors, out bool forceSave)
+            {
+                forceSave = false;
+                // Run game upgrade process if necessary
+                UpgradeGameManager.UpgradeGameResult result;
+                bool upgraded = _upgradeWithoutWizard ?
+                    UpgradeGameManager.UpgradeWithoutWizard(game, errors, out result) :
+                    UpgradeGameManager.UpgradeWithWizard(game, errors, out result);
+                if (!upgraded)
+                    return false;
+                forceSave = result.ForceSaveProject;
+                return true;
+            }
+
+            public void LoadSpriteFile(Game game, CompileMessages errors)
+            {
+                InitSpritesAfterGameLoad(game, errors);
+            }
+
+            public void GameLoaded(Game game)
+            {
+                // Process after game load operations
+                if (!StdConsoleWriter.IsEnabled)
+                {
+                    RecentGame recentGame = new RecentGame(game.Settings.GameName, game.DirectoryPath);
+                    if (Factory.AGSEditor.Settings.RecentGames.Contains(recentGame))
+                    {
+                        Factory.AGSEditor.Settings.RecentGames.Remove(recentGame);
+                    }
+                    Factory.AGSEditor.Settings.RecentGames.Insert(0, recentGame);
+                }
+
+                Factory.Events.OnGamePostLoad(game);
+            }
         }
 
         /// <summary>

@@ -79,7 +79,7 @@ namespace AGS.Editor
         {
             try
             {
-                if (!_tasks.LoadGameFromDisk(gameToLoad, true, upgradeWithoutWizard))
+                if (!_tasks.LoadGameFromDisk(gameToLoad, upgradeWithoutWizard))
                     return false;
                 AGS.Types.Game game = Factory.AGSEditor.CurrentGame;
                 if ((game.SavedXmlVersion != null) && (game.SavedXmlVersion < new System.Version(AGSEditor.LATEST_XML_VERSION)))

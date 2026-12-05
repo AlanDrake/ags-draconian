@@ -40,7 +40,6 @@ namespace AGS.Editor.Components
             _guiController.RegisterIcon("TranslationsIcon", Resources.ResourceManager.GetIcon("translations.ico"));
             _guiController.RegisterIcon("TranslationIcon", Resources.ResourceManager.GetIcon("translations.ico"));
             _guiController.ProjectTree.AddTreeRoot(this, TOP_LEVEL_COMMAND_ID, "Translations", "TranslationsIcon");
-            Factory.Events.GamePostLoad += ProjectTranslations.ConvertTranslationsToPOFormat;
             RePopulateTreeView();
         }
 

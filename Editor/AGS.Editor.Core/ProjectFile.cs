@@ -8,8 +8,8 @@ namespace AGS.Editor
 {
     /// <summary>
     /// The project's files as the editor reads them, without its user interface: the lock file, the
-    /// user data file (Game.agf.user) and the game file (Game.agf). The names are relative to the
-    /// project's folder, which is the current directory during a load.
+    /// user data file (Game.agf.user) and the game file (Game.agf), and the load of a project (Load).
+    /// The names are relative to the project's folder, which is the current directory during a load.
     /// </summary>
     public static class ProjectFile
     {
@@ -155,6 +155,82 @@ namespace AGS.Editor
 
 			game.FromXml(doc.DocumentElement);
             return doc.DocumentElement;
+        }
+
+        /// <summary>
+        /// Loads the project of the game file into the game, which it fills in place: makes the
+        /// project's folder the current directory and the game's DirectoryPath, refuses a project that
+        /// another editor has open, reads the user data and the game file, has the host upgrade the
+        /// game, repairs the object IDs, makes the standard folders, has the host load the sprite file,
+        /// and completes the model (the relative source paths, the dialogs' files, the fonts, the rooms'
+        /// rebuild flag, the translations' conversion to PO).
+        /// Returns false when the host's upgrade ends the load; throws when a file cannot be loaded.
+        /// needToSave is the upgrade's request for a save.
+        /// </summary>
+        public static bool Load(string gameFile, Game game, IProjectLoadHost host, CompileMessages errors,
+            out bool needToSave)
+        {
+            needToSave = false;
+            string gameDirectory = Path.GetDirectoryName(gameFile);
+            Directory.SetCurrentDirectory(gameDirectory);
+            game.DirectoryPath = gameDirectory;
+
+            CheckNotOpenInAnotherEditor();
+            LoadUserData(gameFile + ProjectFormat.USER_DATA_FILE_SUFFIX, game, host.UserDataLoaded, host);
+            host.GameFileLoaded(ReadGameFile(gameFile, game));
+
+            bool forceSave;
+            if (!host.UpgradeGame(game, errors, out forceSave))
+                return false;
+            needToSave = forceSave;
+
+            // Object IDs must be tested after updating the project,
+            // because when filler objects are creaed, they are already complying to the current data version.
+            string fillersReport = ObjectIDRepair.FillGapsAndRenumberDuplicates(game);
+            if (fillersReport != null)
+            {
+                host.ShowMessage(fillersReport, MessageBoxIconType.Warning);
+            }
+
+            ProjectPaths.EnsureStandardSubFoldersExist();
+
+            host.LoadSpriteFile(game, errors);
+
+            // The model's work after a load, in the order of the editor's handlers that did it before
+            ProjectPaths.MakeSourcePathsRelative(game);
+            // After the game document is loaded, we load all dialog documents,
+            // filling in actual dialog data. The scripts are not loaded here though,
+            // they are loaded only when the dialog editor is about to open.
+            foreach (Dialog dialog in game.Dialogs)
+            {
+                ProjectDialogs.LoadDialogFromXml(dialog);
+            }
+            ProjectFonts.PostGameLoadInit(game);
+            // If there's a need to upgrade all rooms data, do not do that right away,
+            // as the project is not saved immediately after load, and if we modify rooms
+            // then it may enter an inconsistent state.
+            //
+            // Instead we mark the project as requiring a full rebuild. A room is
+            // upgraded when the editor opens and saves it; the build (crmbuild) reads
+            // the older room formats itself.
+            if (IsRoomUpgradeNecessary(game))
+            {
+                game.WorkspaceState.RequiresRebuild = true;
+            }
+            ProjectTranslations.ConvertTranslationsToPOFormat(game);
+
+            host.GameLoaded(game);
+            return true;
+        }
+
+        /// <summary>
+        /// Checks the loaded game's version and tells whether all rooms have to be upgraded.
+        /// </summary>
+        private static bool IsRoomUpgradeNecessary(Game game)
+        {
+            // Test the game version here and decide if upgrade is needed
+            return (game.SavedRoomXmlVersion == null)
+                || (game.SavedRoomXmlVersion < new System.Version(Room.LATEST_XML_VERSION));
         }
 
         /// <summary>

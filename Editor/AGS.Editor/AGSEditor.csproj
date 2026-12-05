@@ -995,7 +995,6 @@
       <Link>agsdefns.sh</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <EmbeddedResource Include="Resources\AGSFNT0.WFN" />
     <None Include="Resources\error.ico" />
     <EmbeddedResource Include="Resources\eventlogError.ico" />
     <EmbeddedResource Include="Resources\eventlogWarn.ico" />

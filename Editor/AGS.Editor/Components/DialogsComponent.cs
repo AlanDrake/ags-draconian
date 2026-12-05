@@ -88,13 +88,9 @@ namespace AGS.Editor.Components
         {
             _dialogGuids.Clear();
             _dialogFiles.Clear();
-            // After the game document is loaded, we load all dialog documents,
-            // filling in actual dialog data. The scripts are not loaded here though,
-            // they are loaded only when the dialog editor is about to open.
+            // The dialogs' data were read from their files by the load (ProjectFile.Load)
             foreach (Dialog dialog in game.Dialogs)
             {
-                ProjectDialogs.LoadDialogFromXml(dialog);
-
                 _dialogGuids[dialog] = Guid.NewGuid();
                 _dialogFiles[_dialogGuids[dialog]] = new DialogFiles(dialog);
             }

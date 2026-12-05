@@ -148,15 +148,22 @@ namespace AGS.Editor
 
         // --- ProjectFonts ---
 
+        // The default font file as the repository has it, which the core embeds
+        internal static byte[] DefaultFontFile()
+        {
+            return File.ReadAllBytes(ProjectSamples.FindFile(Path.Combine("Editor", "AGS.Editor.Core", "Resources", "AGSFNT0.WFN")));
+        }
+
         [Test]
         public void AGameWithoutFontsGetsTheDefaultFont()
         {
             var game = new Game();
-            var written = new List<string>();
 
-            ProjectFonts.PostGameLoadInit(game, path => { written.Add(path); File.WriteAllBytes(path, new byte[] { 1 }); });
+            ProjectFonts.PostGameLoadInit(game);
 
-            Assert.That(written, Is.EqualTo(new[] { Path.Combine("Fonts", "AGSFNT0.WFN") }));
+            byte[] written = File.ReadAllBytes(Path.Combine("Fonts", "AGSFNT0.WFN"));
+            Assert.That(written, Is.Not.Empty);
+            Assert.That(written, Is.EqualTo(DefaultFontFile()));
             Assert.That(game.FontFiles.Select(ff => ff.FileName + " " + ff.FileFormat), Is.EqualTo(new[] { "AGSFNT0.WFN WFN" }));
             Assert.That(game.Fonts.Count, Is.EqualTo(1));
             Assert.That(game.Fonts[0].Name, Is.EqualTo("Default"));
@@ -170,8 +177,9 @@ namespace AGS.Editor
             File.WriteAllBytes(Path.Combine("Fonts", "AGSFNT0.WFN"), new byte[] { 1 });
             var game = new Game();
 
-            ProjectFonts.PostGameLoadInit(game, path => Assert.Fail("written again: " + path));
+            ProjectFonts.PostGameLoadInit(game);
 
+            Assert.That(File.ReadAllBytes(Path.Combine("Fonts", "AGSFNT0.WFN")), Is.EqualTo(new byte[] { 1 }));
             Assert.That(game.FontFiles.Count, Is.EqualTo(1));
         }
 
@@ -181,7 +189,9 @@ namespace AGS.Editor
             Game game = ProjectSamples.LoadGame();
             Assume.That(game.FontFiles, Is.Not.Empty);
 
-            ProjectFonts.PostGameLoadInit(game, path => Assert.Fail("a game with fonts got the default font file"));
+            ProjectFonts.PostGameLoadInit(game);
+
+            Assert.That(File.Exists(Path.Combine("Fonts", "AGSFNT0.WFN")), Is.False, "a game with fonts got the default font file");
 
             foreach (AGS.Types.Font font in game.Fonts)
             {

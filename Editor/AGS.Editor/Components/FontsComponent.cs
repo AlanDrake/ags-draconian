@@ -45,7 +45,6 @@ namespace AGS.Editor.Components
             _guiController.RegisterIcon("FontIcon", Resources.ResourceManager.GetIcon("font-item.ico"));
             _guiController.ProjectTree.AddTreeRoot(this, TOP_LEVEL_COMMAND_ID, "Fonts", ICON_KEY);
             Factory.Events.GamePrepareUpgrade += Events_GamePrepareUpgrade;
-            Factory.Events.GamePostLoad += PostGameLoadInit;
             Factory.Events.FontChanged += Events_FontChanged;
             FontSizeUIEditor.FontSizeGUI = FontImportSize;
             RePopulateTreeView();
@@ -573,12 +572,6 @@ namespace AGS.Editor.Components
         private void Events_GamePrepareUpgrade(UpgradeGameEventArgs args)
         {
             args.Tasks.Add(new UpgradeGameFontsToFontFilesTask(ProjectFonts.ConvertAllFontsToFontAndFilePairs));
-        }
-
-        private void PostGameLoadInit(Game game)
-        {
-            ProjectFonts.PostGameLoadInit(game, destFilepath =>
-                Resources.ResourceManager.CopyFileFromResourcesToDisk("AGSFNT0.WFN", destFilepath));
         }
 
         private void ReloadFontAfterFileChanged(Game game, Font font)

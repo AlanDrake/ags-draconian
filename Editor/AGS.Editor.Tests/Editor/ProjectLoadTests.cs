@@ -3,14 +3,16 @@ using NUnit.Framework;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Xml;
 
 namespace AGS.Editor
 {
     /// <summary>
-    /// The load of a project in the core (ProjectFile): the lock file, the user data file and the game
-    /// file, with only the core and AGS.Types; the messages that the user would see are recorded.
+    /// The load of a project in the core (ProjectFile): the lock file, the user data file, the game file
+    /// and the whole load (Load), with only the core and AGS.Types; the messages that the user would
+    /// see and the calls of the load's host are recorded.
     ///
     /// Each test works in a project folder of its own in the temporary directory, which it makes the
     /// current directory, as the editor does with a project's folder; the TearDown restores the current
@@ -246,6 +248,215 @@ namespace AGS.Editor
 
             var ex = Assert.Throws<AGSEditorException>(() => ProjectFile.ReadGameFile(ProjectFormat.GAME_FILE_NAME, new Game()));
             Assert.That(ex.Message, Is.EqualTo("Game data file has an invalid version identifier."));
+        }
+
+        // --- the load ---
+
+        private class RecordingHost : RecordingMessages, IProjectLoadHost
+        {
+            private readonly Game _game;
+            public bool UpgradeResult = true;
+            public bool ForceSave;
+            // The game's DirectoryPath and the current directory at UserDataLoaded and GameFileLoaded
+            public readonly List<string> Directories = new List<string>();
+            public bool StandardFoldersAtSpriteFile;
+            public bool FontsFolderAtSpriteFile;
+            public Action<Game> AtGameLoaded;
+
+            public RecordingHost(Game game)
+            {
+                _game = game;
+            }
+
+            public void UserDataLoaded(XmlNode rootNode)
+            {
+                Calls.Add("UserDataLoaded " + (rootNode == null ? "null" : rootNode.Name));
+                Directories.Add(_game.DirectoryPath + " | " + Directory.GetCurrentDirectory());
+            }
+
+            public void GameFileLoaded(XmlNode rootNode)
+            {
+                Calls.Add("GameFileLoaded " + rootNode.Name);
+                Directories.Add(_game.DirectoryPath + " | " + Directory.GetCurrentDirectory());
+            }
+
+            public bool UpgradeGame(Game game, CompileMessages errors, out bool forceSave)
+            {
+                Calls.Add("UpgradeGame");
+                forceSave = ForceSave;
+                return UpgradeResult;
+            }
+
+            public void LoadSpriteFile(Game game, CompileMessages errors)
+            {
+                Calls.Add("LoadSpriteFile");
+                StandardFoldersAtSpriteFile = Directory.Exists("Speech") && Directory.Exists("AudioCache") &&
+                    Directory.Exists(Path.Combine("Compiled", "Data"));
+                FontsFolderAtSpriteFile = Directory.Exists("Fonts");
+            }
+
+            public void GameLoaded(Game game)
+            {
+                Calls.Add("GameLoaded");
+                if (AtGameLoaded != null)
+                {
+                    AtGameLoaded(game);
+                }
+            }
+        }
+
+        // Writes the sample game file, changed by edit, into the folder Project of the test's folder, and
+        // returns its full path; the current directory stays the test's folder
+        private string MakeProject(Action<XmlDocument> edit = null)
+        {
+            string dir = Path.Combine(_projectDir, "Project");
+            Directory.CreateDirectory(dir);
+            XmlDocument doc = ProjectSamples.LoadDocument(ProjectSamples.FindFile(ProjectSamples.GameFile));
+            if (edit != null)
+            {
+                edit(doc);
+            }
+            string gameFile = Path.Combine(dir, ProjectFormat.GAME_FILE_NAME);
+            doc.Save(gameFile);
+            return gameFile;
+        }
+
+        // The report of the object ID repair that a load of the game file shows, or null
+        private static string IDRepairReport(string gameFile)
+        {
+            var game = new Game();
+            ProjectFile.ReadGameFile(gameFile, game);
+            return ObjectIDRepair.FillGapsAndRenumberDuplicates(game);
+        }
+
+        [Test]
+        public void AProjectIsLoadedInTheEditorsOrder()
+        {
+            string gameFile = MakeProject();
+            string projectDir = Path.GetDirectoryName(gameFile);
+            WriteText(Path.Combine(projectDir, UserDataFile), "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<AGSEditorUserData Version=\"" +
+                ProjectFormat.LATEST_USER_DATA_VERSION + "\" EditorVersion=\"4.0.0.34\"><WorkspaceState /></AGSEditorUserData>");
+            // A dialog's file that differs from the game file: the load reads it into the dialog
+            Directory.SetCurrentDirectory(projectDir);
+            var saved = new Game();
+            ProjectFile.ReadGameFile(gameFile, saved);
+            Directory.CreateDirectory(Dialog.DIALOG_FILES_DIRECTORY);
+            saved.Dialogs[0].ShowTextParser = !saved.Dialogs[0].ShowTextParser;
+            ProjectDialogs.SaveDialogToXml(saved.Dialogs[0]);
+            Directory.SetCurrentDirectory(_projectDir);
+            string report = IDRepairReport(gameFile);
+
+            var game = new Game();
+            var host = new RecordingHost(game);
+            bool dialogReadAtGameLoaded = false;
+            host.AtGameLoaded = g => dialogReadAtGameLoaded = g.Dialogs[0].ShowTextParser == saved.Dialogs[0].ShowTextParser;
+            bool needToSave;
+            bool loaded = ProjectFile.Load(gameFile, game, host, new CompileMessages(), out needToSave);
+
+            Assert.That(loaded, Is.True);
+            Assert.That(needToSave, Is.False);
+            var expected = new List<string> { "UserDataLoaded AGSEditorUserData", "GameFileLoaded AGSEditorDocument", "UpgradeGame" };
+            if (report != null)
+            {
+                expected.Add("ShowMessage Warning: " + report);
+            }
+            expected.Add("LoadSpriteFile");
+            expected.Add("GameLoaded");
+            Assert.That(host.Calls, Is.EqualTo(expected));
+            Assert.That(host.Directories, Is.EqualTo(new[] { projectDir + " | " + projectDir, projectDir + " | " + projectDir }),
+                "the game's folder and the current directory are the project's from the start");
+            Assert.That(game.DirectoryPath, Is.EqualTo(projectDir));
+            Assert.That(Directory.GetCurrentDirectory(), Is.EqualTo(projectDir));
+            Assert.That(host.StandardFoldersAtSpriteFile, Is.True, "the standard folders are made before the sprite file");
+            Assert.That(host.FontsFolderAtSpriteFile, Is.False, "the fonts come after the sprite file");
+            Assert.That(dialogReadAtGameLoaded, Is.True, "the dialogs' files are read before GameLoaded");
+            Assert.That(game.Fonts, Is.Not.Empty);
+            Assert.That(game.Fonts.All(f => f.FontFile == game.FontFiles.FirstOrDefault(ff => ff.FileName == f.FontFileName)), Is.True);
+            Assert.That(File.Exists(Path.Combine(projectDir, "Fonts", "AGSFNT0.WFN")), Is.False, "a game with fonts gets no default font");
+            Assert.That(game.WorkspaceState.RequiresRebuild, Is.False, "the rooms are in the current format");
+        }
+
+        [Test]
+        public void AProjectWithoutFontsGetsTheDefaultFont()
+        {
+            string gameFile = MakeProject(doc =>
+            {
+                doc.SelectSingleNode("AGSEditorDocument/Game/FontFiles").RemoveAll();
+                doc.SelectSingleNode("AGSEditorDocument/Game/Fonts").RemoveAll();
+            });
+            var game = new Game();
+            bool needToSave;
+
+            ProjectFile.Load(gameFile, game, new RecordingHost(game), new CompileMessages(), out needToSave);
+
+            Assert.That(File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(gameFile), "Fonts", "AGSFNT0.WFN")),
+                Is.EqualTo(ProjectFilesTests.DefaultFontFile()));
+            Assert.That(game.FontFiles.Select(ff => ff.FileName), Is.EqualTo(new[] { "AGSFNT0.WFN" }));
+            Assert.That(game.Fonts.Count, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void AnOlderRoomFormatAsksForARebuild()
+        {
+            string gameFile = MakeProject(doc =>
+                ((XmlElement)doc.SelectSingleNode("AGSEditorDocument/Game/Rooms")).SetAttribute("Version", "4.0.0.20"));
+            var game = new Game();
+            bool needToSave;
+
+            ProjectFile.Load(gameFile, game, new RecordingHost(game), new CompileMessages(), out needToSave);
+
+            Assert.That(game.WorkspaceState.RequiresRebuild, Is.True);
+        }
+
+        [Test]
+        public void TheUpgradesRequestOfASaveIsPassedOn()
+        {
+            string gameFile = MakeProject();
+            var game = new Game();
+            var host = new RecordingHost(game);
+            host.ForceSave = true;
+            bool needToSave;
+
+            bool loaded = ProjectFile.Load(gameFile, game, host, new CompileMessages(), out needToSave);
+
+            Assert.That(loaded, Is.True);
+            Assert.That(needToSave, Is.True);
+        }
+
+        [Test]
+        public void AnUpgradeThatFailsEndsTheLoadBeforeTheSpriteFile()
+        {
+            string gameFile = MakeProject();
+            var game = new Game();
+            var host = new RecordingHost(game);
+            host.UpgradeResult = false;
+            host.ForceSave = true;
+            bool needToSave;
+
+            bool loaded = ProjectFile.Load(gameFile, game, host, new CompileMessages(), out needToSave);
+
+            Assert.That(loaded, Is.False);
+            Assert.That(needToSave, Is.False);
+            Assert.That(host.Calls, Is.EqualTo(new[] { "UserDataLoaded null", "GameFileLoaded AGSEditorDocument", "UpgradeGame" }));
+            Assert.That(Directory.Exists(Path.Combine(Path.GetDirectoryName(gameFile), "Speech")), Is.False);
+        }
+
+        [Test]
+        public void AProjectOpenInAnotherEditorIsNotRead()
+        {
+            string gameFile = MakeProject();
+            string projectDir = Path.GetDirectoryName(gameFile);
+            var game = new Game();
+            var host = new RecordingHost(game);
+            bool needToSave;
+
+            using (File.Create(Path.Combine(projectDir, ProjectFormat.LOCK_FILE_NAME), 32, FileOptions.DeleteOnClose))
+            {
+                Assert.Throws<AGSEditorException>(() => ProjectFile.Load(gameFile, game, host, new CompileMessages(), out needToSave));
+            }
+
+            Assert.That(host.Calls, Is.Empty);
+            Assert.That(game.DirectoryPath, Is.EqualTo(projectDir), "set with the current directory, before the check");
         }
     }
 }

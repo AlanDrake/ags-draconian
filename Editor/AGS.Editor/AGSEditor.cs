@@ -481,18 +481,6 @@ namespace AGS.Editor
             return true;
         }
 
-        /// <summary>
-        /// Reads the project's files into the current game (ProjectFile) and raises the editor's
-        /// events of the user data and of the game file.
-        /// </summary>
-        public void LoadGameFile(string fileName)
-        {
-            ProjectFile.CheckNotOpenInAnotherEditor();
-            ProjectFile.LoadUserData(fileName + ProjectFormat.USER_DATA_FILE_SUFFIX, _game, Factory.Events.OnLoadedUserData, Factory.GUIController);
-            XmlNode rootNode = ProjectFile.ReadGameFile(fileName, _game);
-            Factory.Events.OnGameLoad(rootNode);
-        }
-
         public void RefreshEditorAfterGameLoad(Game newGame, CompileMessages errors)
         {
             _game = newGame;

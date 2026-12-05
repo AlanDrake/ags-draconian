@@ -1377,7 +1377,7 @@ namespace AGS.Editor
                 string templateFileName = Path.Combine(_agsEditor.EditorDirectory, createFromTemplate.FileName);
                 _agsEditor.Tasks.CreateNewGameFromTemplate(templateFileName, newGamePath);
                 string newGameFileName = Path.Combine(newGamePath, AGSEditor.GAME_FILE_NAME);
-                if (_agsEditor.Tasks.LoadGameFromDisk(newGameFileName, false, false))
+                if (_agsEditor.Tasks.LoadGameFromDisk(newGameFileName, false))
                 {
                     _agsEditor.CurrentGame.Settings.GameFileName = newFileName;
                     _agsEditor.CurrentGame.Settings.GameName = newGameName;

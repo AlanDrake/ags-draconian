@@ -13,9 +13,13 @@ namespace AGS.Editor
     {
         public const int DEFAULT_IMPORTED_FONT_SIZE = 10;
 
-        public static void PostGameLoadInit(Game game, Action<string> writeDefaultFontFile)
+        /// <summary>
+        /// The fonts' work after a load: the default font for a game without fonts, then the font files'
+        /// formats and the fonts' binding to their files.
+        /// </summary>
+        public static void PostGameLoadInit(Game game)
         {
-            AddDefaultFontsIfMissing(game, writeDefaultFontFile);
+            AddDefaultFontsIfMissing(game);
 
             // Update deserialized FontFiles, setup non-serialized properties, sync with assets on disk etc
             foreach (FontFile ff in game.FontFiles)
@@ -101,7 +105,7 @@ namespace AGS.Editor
         /// Ensures that the game has at least a single fontfile and font,
         /// so that it could display text.
         /// </summary>
-        private static void AddDefaultFontsIfMissing(Game game, Action<string> writeDefaultFontFile)
+        private static void AddDefaultFontsIfMissing(Game game)
         {
             if (!Directory.Exists(ProjectFormat.FONT_FILES_DIRECTORY))
             {
@@ -112,7 +116,7 @@ namespace AGS.Editor
             {
                 string destFilepath = Path.Combine(ProjectFormat.FONT_FILES_DIRECTORY, "AGSFNT0.WFN");
                 if (!File.Exists(destFilepath))
-                    writeDefaultFontFile(destFilepath);
+                    WriteDefaultFontFile(destFilepath);
                 FontFile fontfile = NewFontFile("AGSFNT0.WFN");
                 game.FontFiles.Add(fontfile);
             }
@@ -120,6 +124,21 @@ namespace AGS.Editor
             {
                 AGS.Types.Font font = NewFont(game, 0, "Default", game.FontFiles[0]);
                 game.Fonts.Add(font);
+            }
+        }
+
+        /// <summary>
+        /// The default font file, an embedded resource of this assembly.
+        /// </summary>
+        private const string DEFAULT_FONT_RESOURCE_NAME = "AGS.Editor.Resources.AGSFNT0.WFN";
+
+        // Writes the default font file, replacing a file of that name
+        private static void WriteDefaultFontFile(string destFilepath)
+        {
+            using (Stream input = typeof(ProjectFonts).Assembly.GetManifestResourceStream(DEFAULT_FONT_RESOURCE_NAME))
+            using (FileStream output = new FileStream(destFilepath, FileMode.Create))
+            {
+                input.CopyTo(output);
             }
         }
 

@@ -126,7 +126,6 @@ namespace AGS.Editor.Components
             _agsEditor.ProcessAllGameTexts += AGSEditor_ProcessAllGameTexts;
 			_agsEditor.PreDeleteSprite += AGSEditor_PreDeleteSprite;
             Factory.Events.GamePrepareUpgrade += Events_GamePrepareUpgrade;
-            Factory.Events.GamePostLoad += Events_GamePostLoad;
             Factory.Events.GameTextEncodingChanged += Events_GameTextEncodingChanged;
             _modifiedChangedHandler = _loadedRoom_RoomModifiedChanged;
             RePopulateTreeView();
@@ -1972,31 +1971,6 @@ namespace AGS.Editor.Components
         private void Events_GamePrepareUpgrade(UpgradeGameEventArgs args)
         {
             args.Tasks.Add(new UpgradeGameRoomsOptionalTask(UpgradeAllRoomsOptional));
-        }
-
-        /// <summary>
-        /// Checks the loaded game's version and tells whether all rooms have to be upgraded.
-        /// </summary>
-        private bool IsRoomUpgradeNecessary(Game game)
-        {
-            // Test the game version here and decide if upgrade is needed
-            return (game.SavedRoomXmlVersion == null)
-                || (game.SavedRoomXmlVersion < new System.Version(Room.LATEST_XML_VERSION));
-        }
-
-        private void Events_GamePostLoad(Game game)
-        {
-            // If there's a need to upgrade all rooms data, do not do that right away,
-            // as the project is not saved immediately after load, and if we modify rooms
-            // then it may enter an inconsistent state.
-            //
-            // Instead we mark the project as requiring a full rebuild. A room is
-            // upgraded when the editor opens and saves it; the build (crmbuild) reads
-            // the older room formats itself.
-            if (IsRoomUpgradeNecessary(game))
-            {
-                game.WorkspaceState.RequiresRebuild = true;
-            }
         }
 
         private void Events_GameTextEncodingChanged(GameTextEncodingChangedArgs evArgs)
