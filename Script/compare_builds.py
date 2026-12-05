@@ -481,8 +481,9 @@ def build_with_tools(tool_proj, tool_out, sys_dir, args, log_path):
                 sys_dir], log_path, args.timeout)
 
 
-def compare_outputs(ed_out, ed_files, tool_out, tool_files, all_rows):
-    """Prints the comparison of the two builds' files; returns (names compared, counts, summary)."""
+def compare_outputs(ed_out, ed_files, tool_out, tool_files, all_rows, labels=('editor', 'agsbuild')):
+    """Prints the comparison of the two builds' files; returns (names compared, counts, summary).
+    labels name the two sides in the table and the counts (compare_projects.py compares two editors)."""
     # An editor from before 6.7d-9 embeds the scripts in game28.dta: they are compared with the ones
     # agsbuild packs separately. An editor that packs them separately too gets the plain comparison.
     unembedded = {}  # game28.dta -> (the editor's file without the scripts, or None; the reason)
@@ -500,7 +501,7 @@ def compare_outputs(ed_out, ed_files, tool_out, tool_files, all_rows):
             embedded.add(package + 'ScriptModules.lst')
 
     names = sorted(set(ed_files) | set(tool_files))
-    counts = {'identical': 0, 'different': 0, 'only editor': 0, 'only agsbuild': 0}
+    counts = {'identical': 0, 'different': 0, f'only {labels[0]}': 0, f'only {labels[1]}': 0}
     rows = []
     for n in names:
         e, t = ed_files.get(n), tool_files.get(n)
@@ -514,7 +515,7 @@ def compare_outputs(ed_out, ed_files, tool_out, tool_files, all_rows):
         elif t and n in embedded:
             result, note = 'identical', ' (embedded in the editor\'s game28.dta)'
         else:
-            result = 'only editor' if e else 'only agsbuild'
+            result = f'only {labels[0]}' if e else f'only {labels[1]}'
         counts[result] += 1
         rows.append((result, f'| {n} | {result}{note} | {e[1] if e else ""} | {t[1] if t else ""} |'))
     # The packages themselves, besides the files in them: part names, asset order, ender
@@ -529,7 +530,7 @@ def compare_outputs(ed_out, ed_files, tool_out, tool_files, all_rows):
         rows.append((result, f'| {n} (package) | {result}{f" ({reason})" if reason else ""} | | |'))
     shown = [row for result, row in rows if all_rows or result != 'identical']
     if shown:
-        print('\n| file | result | editor bytes | agsbuild bytes |\n|---|---|---:|---:|')
+        print(f'\n| file | result | {labels[0]} bytes | {labels[1]} bytes |\n|---|---|---:|---:|')
         print('\n'.join(shown))
     summary = ', '.join(f'{v} {k}' for k, v in counts.items())
     print('\n' + summary)
