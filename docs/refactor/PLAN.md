@@ -90,7 +90,7 @@ C2 is the fork's own save format (D8). The saves of upstream's engines, of any v
 Kept current as tasks land. Model and effort are recommendations for an AI session. The open items of finished
 tasks are in [OPEN.md](OPEN.md). Done (dates, measurements and bugs found on the way: [LOG.md](LOG.md)): phases
 0–2, 3.1, 3.2 (with 3.2c), 3.3, 3.4-1 to 3.4-4, 3.5, 3.7, 4.1, 5.1 steps 1 to 3, 5.1a, 5.2, 5.3,
-5.5 steps 1 to 4, 5.8, 5.9 steps 1 to 4 (step 3: the character, where it stops), 5.10 (closed with three operations left as copies), 5.11, 5.12, 5.13, 5.14, 5.15, 5.16, 2.10a, 2.10b item 2, 6.7a, 6.7d, 6.9, 7.1 (but 7.1n), F.1 (gamepad vibration, a feature), 5.17, F.3 (but its run on GLES2), F.5 (the player's preferred languages, a feature), 4.4 for the graphics drivers. The commits of 2026-12-01 (5.9 step 4, 5.8 step 2, 5.10, the script API level floor): LOG.md "The commits of 2026-12-01", "The script API level floor". Left of 5.9: step 5 (`RoomDef`, with 6.7e, and `GameDef`). The fork does not
+5.5 steps 1 to 4, 5.8, 5.9 steps 1 to 4 (step 3: the character, where it stops), 5.10 (closed with three operations left as copies), 5.11, 5.12, 5.13, 5.14, 5.15, 5.16, 2.10a, 2.10b item 2, 6.7a, 6.7d, 6.9, 7.1 (but 7.1n), F.1 (gamepad vibration, a feature), 5.17, F.3 (but its run on GLES2), F.5 (the player's preferred languages, a feature), F.6 (script names for sprites, a feature), 4.4 for the graphics drivers. The commits of 2026-12-01 (5.9 step 4, 5.8 step 2, 5.10, the script API level floor): LOG.md "The commits of 2026-12-01", "The script API level floor". Left of 5.9: step 5 (`RoomDef`, with 6.7e, and `GameDef`). The fork does not
 wait for upstream review: a fork-only move that would conflict with an open offer is preceded by a tag of the
 pre-move tree for `port.py`. The redesign of the engine is closed, and everything up to 5.5 step 4 is pushed (2026-12-01, with a full CI run: LOG.md
 "5.5 step 4"; macOS has built nothing since 5.11, OPEN.md); 5.15 (the script VM
@@ -103,7 +103,6 @@ host ring, not a redesign. 5.5 step 5 is postponed by the user (2026-12-01), not
 |---|---|---|---|
 | 1 | **4.5 + 3.6 on what had no comment pass**: batches 9 and 10 are done (2026-12-02 and 2026-12-03, LOG.md "Batch 9", "Batch 10": every file outside the compiler, the tests and `Plugins/agspalrender`, under the new comment rules; findings OPEN.md "4.5 batch 10"). The tests get no pass of their own (STYLE.md "Tests", 2026-12-03: their comments are fixed when a test is edited; their TODO/FIXMEs, stale names and camelCase locals were cleaned the same day). Left: `Plugins/agspalrender` (after 7.2), `Engine/gfx/ogl_headers.h` (50 lines), and the compiler (`Compiler/`), which waits for a plan by function groups. Files without a pass: `.compare/helpers/b10/untouched.py`; brief `.compare/briefs/brief-45-batch10.md` (agents never run `prepush.py`) | Comments that say what a declaration's signature does not, nothing for the obvious (STYLE.md "Comments", 2026-12-02) | Sonnet 5.5, `medium`, parallel subagents, Opus 5.5 supervises; the compiler's plan Fable 5.2 |
 | 1a | **F.4 Directional walking** (the user, 2026-12-04): steps 1 and 2 done and committed 2026-12-04 (not pushed); left: a run in a game, the auto-test case with the test game's next release | A game played with a stick; the design is done (WALK-DIRECTION.md) | Opus 5.5, `high` |
-| 1b | **F.6 Script names for sprites** (the user, 2026-12-04): built, tested and committed 2026-12-04 (not pushed); left: the user's run in the Editor (name, autocomplete, build, renumber, build) | The user's game declares its sprites by hand in a header; a renumbered sprite breaks the line | Opus 5.5, `medium` |
 | 2 | **Upstream, when convenient:** U.10 (sprite renumbering, `SaveDIB`: a PR off `master`), U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192); `ags4-41-fixes` (#3227) is merged | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
 
 ---
@@ -795,6 +794,23 @@ Framework-only.
   assembly, `AGS.Controls` references no editor assembly (upstream's rule from the U.6 review:
   controls must not know `GUIController` or editor components), checked by a test over the project
   references.
+  *Open design note, to evaluate when 6.3 is planned:* an MCP server, so that an agent edits the game that is
+  open in the editor. It belongs to the core: not a plugin (`IAGSEditor` has no save, build, debugger or entity
+  creation) and not a server on files (the editor's `Game` in memory is the authoritative copy while a game is
+  open, and `Game.agf` is not watched). Each tool is a core command that the menus call too, never a second
+  implementation: about a dozen generic tools over the reflection the property grid uses (`get_state`, `list`,
+  `describe`, `get`, `set`, `create`, `delete`, `find_usages`, `render`, `show`, `save_all`, `build`, `run`);
+  scripts stay with the agent's own file tools. Transport: a named pipe named by a hash of the project path
+  (`System.IO.Pipes`, a Unix socket on .NET 8) and a stdio bridge (`AGSEditor.exe /mcp <project dir>`), chosen
+  over loopback HTTP (a port to agree on, an Origin check and a token, a server that ends with the editor). One
+  call is one action on the UI thread through a dispatcher the front end gives, refused while a dialog or a
+  build is active, and never opens a dialog; a change is logged and stays in memory until `save_all`. Order: the
+  pipe, the read tools, `set`, `save_all` and `build` first (they need `AGS.Types` and the build runner only);
+  `create`, `delete`, sprite import and event binding as each component's logic is extracted; a GUI's `render`
+  after 6.7; run and observe at any time (log, errors and breakpoints over the debugger channel, which is
+  Windows-only today, plus one new engine command for a screenshot; no input injection: a test script drives
+  the game). Not verified: redirected stdio of the GUI-subsystem `AGSEditor.exe`; whether a script that is not
+  open in a pane is read again before a build or a save.
 - [ ] **6.4 Constructor injection over `Factory`** (965 references); `Factory` stays as the
   composition root only.
 - [ ] **6.5 Exceptions.** Triage the 122 catch-all handlers: narrow, log or rethrow (silently
@@ -942,7 +958,7 @@ New behaviour of the fork, asked for by the user; not part of the refactor and n
   `SDL_GetPreferredLocales`, but on Linux and FreeBSD from the environment in gettext's order, which SDL does not keep.
   Tried by the user in a game; `prepush.py --auto` passed on the laptop. Left: the auto-test case with the test
   game's next release, the manual.
-- [ ] **F.6 Script names for sprites** (the user, 2026-12-04; built, LOG.md "F.6"). A sprite may have a script
+- [x] **F.6 Script names for sprites** (the user, 2026-12-04; built, LOG.md "F.6"). A sprite may have a script
   name, typed in the sprite manager's property grid; a named sprite becomes `#define GFX_OPTIONS_BG 83` in
   `_AutoGenerated.ash`, where a game's own header had the line by hand. Editor and tools only: the name is a
   compile-time constant, so no engine change, no game data, no script API level, no save revision.
@@ -1011,7 +1027,8 @@ New behaviour of the fork, asked for by the user; not part of the refactor and n
   the docs, as F.5.
   *Status (2026-12-04):* steps 1 to 4 built as planned and committed (not pushed); the tools' tests, the Editor's
   NUnit suite, `AgfexportHeaderTests` on the sample, `compare_builds.py` (parity) and `prepush.py --auto --quick`
-  passed (LOG.md "F.6"). Left: the user's run in the Editor; `libcxx` and `linux` with the run before a push.
+  passed (LOG.md "F.6"). *Status (2026-12-05):* done; the user ran it in the Editor (completed and tested), and
+  `libcxx` and `linux` ran with the `prepush.py --auto` before the push of that day.
 
 ---
 
