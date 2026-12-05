@@ -39,6 +39,16 @@ namespace AGS.Editor.Components
         {
         }
 
+        /// <summary>
+        /// What a save would write for this component that is not written yet, as a short reason, or
+        /// null; the game file's own bytes are compared by the editor (AGSEditor.FindUnsavedChange).
+        /// Writes nothing to disk; may bring the game up to date in memory as BeforeSaveGame does.
+        /// </summary>
+        public virtual string FindUnsavedChange()
+        {
+            return null;
+        }
+
         public virtual void RefreshDataFromGame()
         {
         }

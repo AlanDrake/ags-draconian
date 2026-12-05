@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Xml;
 
@@ -347,6 +348,47 @@ namespace AGS.Editor
         /// </summary>
         public static bool SaveGameFile(Game game, IEnumerable<ProjectFileSection> sections, IUserMessages messages)
         {
+            string gameXml = GameFileText(game, sections);
+
+			game.SavedXmlVersion = new System.Version(ProjectFormat.LATEST_XML_VERSION);
+            game.SavedXmlVersionIndex = 0; // Not using a version index anymore
+            game.SavedXmlEncodingCodePage = game.TextEncoding.CodePage;
+
+            return WriteMainGameFile(game, gameXml, messages);
+        }
+
+        /// <summary>
+        /// Tells whether the game file that SaveGameFile would replace exists and holds exactly the bytes
+        /// it would write: the game, then the sections, in the game's text encoding. Writes nothing and
+        /// assigns nothing; reads the game file (an exception when it cannot be read).
+        /// </summary>
+        public static bool GameFileIsCurrent(Game game, IEnumerable<ProjectFileSection> sections)
+        {
+            string gameFile = GameFilePath(game);
+            if (!File.Exists(gameFile))
+            {
+                return false;
+            }
+
+            byte[] wouldWrite;
+            using (MemoryStream stream = new MemoryStream())
+            {
+                // The writer of WriteMainGameFile, for its encoding and preamble
+                using (StreamWriter fileOutput = new StreamWriter(stream, game.TextEncoding))
+                {
+                    fileOutput.Write(GameFileText(game, sections));
+                    fileOutput.Flush();
+                    wouldWrite = stream.ToArray();
+                }
+            }
+            return File.ReadAllBytes(gameFile).SequenceEqual(wouldWrite);
+        }
+
+        /// <summary>
+        /// The text of the game file: the game, then the sections. Assigns nothing.
+        /// </summary>
+        private static string GameFileText(Game game, IEnumerable<ProjectFileSection> sections)
+        {
             StringWriter sw = new StringWriter();
             XmlTextWriter writer = new XmlTextWriter(sw);
             writer.Formatting = Formatting.Indented;
@@ -356,9 +398,6 @@ namespace AGS.Editor
             writer.WriteAttributeString(ProjectFormat.XML_ATTRIBUTE_VERSION, ProjectFormat.LATEST_XML_VERSION);
             writer.WriteAttributeString(ProjectFormat.XML_ATTRIBUTE_EDITOR_VERSION, AGS.Types.Version.AGS_EDITOR_VERSION);
 
-			game.SavedXmlVersion = new System.Version(ProjectFormat.LATEST_XML_VERSION);
-            game.SavedXmlVersionIndex = 0; // Not using a version index anymore
-            game.SavedXmlEncodingCodePage = game.TextEncoding.CodePage;
             game.ToXml(writer);
 
 			WriteSections(writer, sections);
@@ -369,7 +408,15 @@ namespace AGS.Editor
             string gameXml = sw.ToString();
             writer.Close();
 
-            return WriteMainGameFile(game, gameXml, messages);
+            return gameXml;
+        }
+
+        /// <summary>
+        /// The game file in the game's folder.
+        /// </summary>
+        private static string GameFilePath(Game game)
+        {
+            return ProjectPaths.ResolveSourcePath(ProjectFormat.GAME_FILE_NAME, game.DirectoryPath);
         }
 
         /// <summary>
@@ -407,7 +454,7 @@ namespace AGS.Editor
             }
 
             // Create a backup file, by moving previous game file into backup
-            string gameFile = ProjectPaths.ResolveSourcePath(ProjectFormat.GAME_FILE_NAME, game.DirectoryPath);
+            string gameFile = GameFilePath(game);
             string backupFile = $"{gameFile}.{ProjectFormat.BACKUP_EXTENSION}";
             try
             {

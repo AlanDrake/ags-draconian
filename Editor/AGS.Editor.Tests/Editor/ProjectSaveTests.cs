@@ -631,5 +631,162 @@ namespace AGS.Editor
                 Environment.NewLine + "Error: "));
             Assert.That(Directory.Exists(gameFile), Is.True);
         }
+
+        // --- whether the files hold what a save would write ---
+
+        private static ProjectFileSection[] OneSection(string value)
+        {
+            return new[] { new ProjectFileSection("First", w => w.WriteElementString("Value", value)) };
+        }
+
+        // Every file of the project folder and the temporary folder, with its bytes
+        private string FilesOnDisk()
+        {
+            var text = new StringBuilder();
+            foreach (string file in Directory.GetFiles(_projectDir, "*", SearchOption.AllDirectories).OrderBy(f => f))
+            {
+                text.AppendLine(file + " " + Convert.ToBase64String(File.ReadAllBytes(file)) + " " + File.GetLastWriteTimeUtc(file).Ticks);
+            }
+            return text.ToString();
+        }
+
+        [Test]
+        public void TheGameFileIsCurrentAfterASaveAndAfterALoadOfIt()
+        {
+            Game game = LoadProject();
+            string gameFile = Path.Combine(game.DirectoryPath, ProjectFormat.GAME_FILE_NAME);
+            Assert.That(ProjectFile.GameFileIsCurrent(game, OneSection("1")), Is.False, "the sample was written by another editor");
+            var host = new RecordingSaveHost();
+            host.GameSections.AddRange(OneSection("1"));
+            Assert.That(ProjectFile.Save(game, host), Is.True);
+
+            Assert.That(ProjectFile.GameFileIsCurrent(game, OneSection("1")), Is.True);
+
+            Game loaded = Load(gameFile);
+            // A load without the editor's build targets (registered by the editor) reads the saved
+            // DataFile as empty; the setter gives DataFile back for an empty value, as the file holds
+            loaded.Settings.BuildTargets = string.Empty;
+            Assert.That(ProjectFile.GameFileIsCurrent(loaded, OneSection("1")), Is.True);
+        }
+
+        [Test]
+        public void TheGameFileIsNotCurrentAfterAChange()
+        {
+            Game game = LoadProject();
+            Assert.That(ProjectFile.Save(game, new RecordingSaveHost()), Is.True);
+            Assert.That(ProjectFile.GameFileIsCurrent(game, new ProjectFileSection[0]), Is.True);
+
+            Assert.That(ProjectFile.GameFileIsCurrent(game, OneSection("1")), Is.False, "another section");
+
+            string name = game.Settings.GameName;
+            game.Settings.GameName = name + "!";
+            Assert.That(ProjectFile.GameFileIsCurrent(game, new ProjectFileSection[0]), Is.False, "a setting");
+            game.Settings.GameName = name;
+            Assert.That(ProjectFile.GameFileIsCurrent(game, new ProjectFileSection[0]), Is.True);
+
+            game.Settings.GameTextEncoding = "windows-1252";
+            Assert.That(ProjectFile.GameFileIsCurrent(game, new ProjectFileSection[0]), Is.False, "the text encoding");
+        }
+
+        [Test]
+        public void TheGameFileIsNotCurrentWhenOneByteDiffersOrItIsMissing()
+        {
+            Game game = LoadProject();
+            Assert.That(ProjectFile.Save(game, new RecordingSaveHost()), Is.True);
+            byte[] bytes = File.ReadAllBytes(ProjectFormat.GAME_FILE_NAME);
+            int middle = bytes.Length / 2;
+
+            bytes[middle] ^= 0x01;
+            File.WriteAllBytes(ProjectFormat.GAME_FILE_NAME, bytes);
+            Assert.That(ProjectFile.GameFileIsCurrent(game, new ProjectFileSection[0]), Is.False, "one byte");
+
+            bytes[middle] ^= 0x01;
+            File.WriteAllBytes(ProjectFormat.GAME_FILE_NAME, bytes.Concat(new byte[] { (byte)'\n' }).ToArray());
+            Assert.That(ProjectFile.GameFileIsCurrent(game, new ProjectFileSection[0]), Is.False, "one byte more");
+
+            File.Delete(ProjectFormat.GAME_FILE_NAME);
+            Assert.That(ProjectFile.GameFileIsCurrent(game, new ProjectFileSection[0]), Is.False, "no file");
+        }
+
+        [Test]
+        public void TheGameFilesTestWritesAndAssignsNothing()
+        {
+            Game game = LoadProject();
+            Assert.That(ProjectFile.Save(game, new RecordingSaveHost()), Is.True);
+            game.Settings.GameName = game.Settings.GameName + "!";
+            game.SavedXmlVersion = new System.Version(1, 2, 3, 4);
+            game.SavedXmlVersionIndex = 12345;
+            game.SavedXmlEncodingCodePage = 1252;
+            string before = FilesOnDisk();
+
+            Assert.That(ProjectFile.GameFileIsCurrent(game, OneSection("1")), Is.False);
+            Assert.That(ProjectFile.GameFileIsCurrent(game, new ProjectFileSection[0]), Is.False);
+
+            Assert.That(FilesOnDisk(), Is.EqualTo(before));
+            Assert.That(game.SavedXmlVersion, Is.EqualTo(new System.Version(1, 2, 3, 4)));
+            Assert.That(game.SavedXmlVersionIndex, Is.EqualTo(12345));
+            Assert.That(game.SavedXmlEncodingCodePage, Is.EqualTo(1252));
+        }
+
+        [Test]
+        public void AGameFileInAnotherEncodingIsCurrentAfterItsSave()
+        {
+            Game game = LoadProject();
+            game.Settings.GameTextEncoding = "windows-1252";
+            game.Settings.GameName = "Café";
+
+            Assert.That(ProjectFile.Save(game, new RecordingSaveHost()), Is.True);
+
+            Assert.That(ProjectFile.GameFileIsCurrent(game, new ProjectFileSection[0]), Is.True);
+        }
+
+        // A dialog of the sample, with the Dialogs folder made
+        private Dialog SampleDialog()
+        {
+            Game game = LoadProject();
+            Directory.CreateDirectory(Dialog.DIALOG_FILES_DIRECTORY);
+            return game.Dialogs[0];
+        }
+
+        [Test]
+        public void ADialogFileIsCurrentAfterItsSaveAndNotAfterAChange()
+        {
+            Dialog dialog = SampleDialog();
+            Assert.That(ProjectDialogs.DialogFileIsCurrent(dialog), Is.False, "no file");
+
+            ProjectDialogs.SaveDialogToXml(dialog);
+            Assert.That(ProjectDialogs.DialogFileIsCurrent(dialog), Is.True);
+
+            dialog.ShowTextParser = !dialog.ShowTextParser;
+            Assert.That(ProjectDialogs.DialogFileIsCurrent(dialog), Is.False, "a property");
+            dialog.ShowTextParser = !dialog.ShowTextParser;
+            Assert.That(ProjectDialogs.DialogFileIsCurrent(dialog), Is.True);
+
+            byte[] bytes = File.ReadAllBytes(dialog.DataFileName);
+            bytes[bytes.Length / 2] ^= 0x01;
+            File.WriteAllBytes(dialog.DataFileName, bytes);
+            Assert.That(ProjectDialogs.DialogFileIsCurrent(dialog), Is.False, "one byte");
+
+            string before = FilesOnDisk();
+            ProjectDialogs.DialogFileIsCurrent(dialog);
+            Assert.That(FilesOnDisk(), Is.EqualTo(before), "the test writes nothing");
+        }
+
+        [Test]
+        public void ADialogFileHasTheBytesOfTheWriterItHadBefore()
+        {
+            Dialog dialog = SampleDialog();
+            string earlier = Path.Combine(_projectDir, "earlier.xml");
+            // SaveDialogToXml as it was before it shared its writer with DialogFileIsCurrent
+            using (var writer = new XmlTextWriter(earlier, AGS.Types.Utilities.UTF8))
+            {
+                writer.Formatting = Formatting.Indented;
+                dialog.ToXmlDocument().Save(writer);
+            }
+
+            ProjectDialogs.SaveDialogToXml(dialog);
+
+            Assert.That(File.ReadAllBytes(dialog.DataFileName), Is.EqualTo(File.ReadAllBytes(earlier)));
+        }
     }
 }

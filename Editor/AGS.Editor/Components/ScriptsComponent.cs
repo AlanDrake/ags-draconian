@@ -731,6 +731,18 @@ namespace AGS.Editor.Components
             }
         }
 
+        public override string FindUnsavedChange()
+        {
+            foreach (KeyValuePair<Script, ContentDocument> editor in _editors)
+            {
+                if (!editor.Value.Control.IsDisposed && ((ScriptEditor)editor.Value.Control).IsModified)
+                {
+                    return "The script " + editor.Key.FileName + " has changes in its editor.";
+                }
+            }
+            return null;
+        }
+
         public override void RefreshDataFromGame()
         {
             Script.TextEncoding = _agsEditor.CurrentGame.TextEncoding;

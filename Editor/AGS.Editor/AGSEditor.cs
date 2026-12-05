@@ -904,6 +904,58 @@ namespace AGS.Editor
             return true;
         }
 
+        /// <summary>
+        /// What a save would change in the project's files, as a short reason, or null when a save would
+        /// write what the files hold: the files added or removed, what the components would write (the
+        /// open script, dialog and room panes, the loaded room), a modified script, the sprites, then the
+        /// bytes of Game.agf. A check that fails counts as a change. Not compared, as no save writes them
+        /// or "No" to the question does not either: Game.agf.user, the translations, the fonts, the
+        /// dialogs without a document. Writes nothing to disk; brings the model up to date in memory as
+        /// a save does (the custom properties with the schema, the plugins' list and data).
+        /// </summary>
+        public string FindUnsavedChange()
+        {
+            try
+            {
+                if (_game == null || string.IsNullOrEmpty(_game.DirectoryPath))
+                {
+                    return "The game has no project folder.";
+                }
+                if (_game.FilesAddedOrRemoved)
+                {
+                    return "Files were added, removed or renamed.";
+                }
+                string reason = Factory.ComponentController.FindUnsavedChange();
+                if (reason != null)
+                {
+                    return reason;
+                }
+                // Before the game file's text is made: Script.ToXml writes a modified script
+                foreach (Script script in _game.RootScriptFolder.AllScriptsFlat)
+                {
+                    if (script.Modified)
+                    {
+                        return "The script " + script.FileName + " is modified.";
+                    }
+                }
+                if (Factory.NativeProxy.AreSpritesModified)
+                {
+                    return "The sprites are modified.";
+                }
+                // The query may change the model in memory in the ways a save does, never the disk
+                ProjectCustomProperties.SyncWithSchema(_game);
+                if (!ProjectFile.GameFileIsCurrent(_game, Factory.ComponentController.GameFileSections))
+                {
+                    return "The game file would change.";
+                }
+                return null;
+            }
+            catch (Exception ex)
+            {
+                return "The project could not be compared with its files: " + ex.Message;
+            }
+        }
+
         // TODO: implement passing IWorkProgress into SaveGameFiles, and counting progress there.
         // This will also require passing it along with PreSaveGameEventArgs, and using everywhere
         // where PreSaveGame event is handled.

@@ -1987,8 +1987,12 @@ namespace AGS.Editor
             if (StdConsoleWriter.IsEnabled || !_agsEditor.TestIfCanSaveNow())
                 return false;
 
+            // A value still in a property grid's cell is part of what a save would write
+            CommitPropertyGridEdit();
             bool proceed = true;
-			DialogResult result = MessageBox.Show(message, "Save changes?", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+            // The question only when a save would change something; else as if the answer were No
+			DialogResult result = _agsEditor.FindUnsavedChange() == null ? DialogResult.No :
+                MessageBox.Show(message, "Save changes?", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
 			if (result == DialogResult.Cancel)
 			{
 				proceed = false;
@@ -2015,6 +2019,25 @@ namespace AGS.Editor
 			}
 			return proceed;
 		}
+
+        /// <summary>
+        /// Writes the text typed into a property grid's cell into its object. The grid does that only when
+        /// the cell loses the focus: never on a menu command (File > Open), and on the close of the main
+        /// form (its X, File > Exit) only after FormClosing. Moves the focus from the cell to its grid;
+        /// does nothing when the focus is in no property grid.
+        /// </summary>
+        public static void CommitPropertyGridEdit()
+        {
+            for (Control control = Utilities.GetControlThatHasFocus(); control != null; control = control.Parent)
+            {
+                PropertyGrid grid = control as PropertyGrid;
+                if (grid != null)
+                {
+                    grid.Focus();
+                    return;
+                }
+            }
+        }
 
         /// <summary>
         /// Tests if the Editor can close the project and shutdown application.

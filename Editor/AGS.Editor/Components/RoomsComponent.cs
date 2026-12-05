@@ -1739,6 +1739,34 @@ namespace AGS.Editor.Components
             }
         }
 
+        /// <summary>
+        /// A save writes the room scripts changed in their editors, and the loaded room when it is
+        /// modified (its data and images) or its design is (the room pane's user file).
+        /// </summary>
+        public override string FindUnsavedChange()
+        {
+            foreach (KeyValuePair<int, ContentDocument> editor in _roomScriptEditors)
+            {
+                if (!editor.Value.Control.IsDisposed && ((ScriptEditor)editor.Value.Control).IsModified)
+                {
+                    return "The script of room " + editor.Key + " has changes in its editor.";
+                }
+            }
+            if (_loadedRoom != null)
+            {
+                if (_loadedRoom.Modified)
+                {
+                    return "Room " + _loadedRoom.Number + " is modified.";
+                }
+                RoomSettingsEditor roomPane = _roomSettings?.Control as RoomSettingsEditor;
+                if (roomPane != null && roomPane.DesignModified)
+                {
+                    return "The design of room " + _loadedRoom.Number + " is modified.";
+                }
+            }
+            return null;
+        }
+
         public override void RefreshDataFromGame()
         {
             UnloadCurrentRoom();

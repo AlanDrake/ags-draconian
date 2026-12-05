@@ -158,6 +158,22 @@ namespace AGS.Editor.Components
 
         public override void BeforeSaveGame()
         {
+            RebuildGamePlugins();
+        }
+
+        public override string FindUnsavedChange()
+        {
+            // In memory, as a save does: the game file's bytes then hold the plugins' data
+            RebuildGamePlugins();
+            return null;
+        }
+
+        /// <summary>
+        /// Makes the game's plugin list the enabled plugins with their data (each one's SerializeData),
+        /// which drops a plugin of the game that is not installed.
+        /// </summary>
+        private void RebuildGamePlugins()
+        {
             List<Plugin> gamePlugins = _agsEditor.CurrentGame.Plugins;
             gamePlugins.Clear();
             foreach (NativePlugin plugin in _plugins)

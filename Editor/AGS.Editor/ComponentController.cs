@@ -156,6 +156,26 @@ namespace AGS.Editor
 			}
 		}
 
+        /// <summary>
+        /// The first component's answer, in the order they were added, to what a save would write for
+        /// it that is not written yet (BaseComponent.FindUnsavedChange), or null. A plugin's component
+        /// that is not a BaseComponent cannot answer: its section is in the game file, which the editor
+        /// compares; its other files, if any, are unknown.
+        /// </summary>
+        public string FindUnsavedChange()
+        {
+            foreach (IEditorComponent component in _components)
+            {
+                Components.BaseComponent baseComponent = component as Components.BaseComponent;
+                string reason = baseComponent != null ? baseComponent.FindUnsavedChange() : null;
+                if (reason != null)
+                {
+                    return reason;
+                }
+            }
+            return null;
+        }
+
 		/// <summary>
 		/// The sections of the game file (Game.agf): every component's, in the order they were added.
 		/// </summary>

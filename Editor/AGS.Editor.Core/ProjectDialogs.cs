@@ -1,5 +1,6 @@
 ﻿using AGS.Types;
 using System.IO;
+using System.Linq;
 using System.Xml;
 
 namespace AGS.Editor
@@ -26,7 +27,32 @@ namespace AGS.Editor
         /// </summary>
         public static void SaveDialogToXml(Dialog dialog)
         {
-            using (var writer = new XmlTextWriter(dialog.DataFileName, Types.Utilities.UTF8))
+            WriteDialogXml(dialog, new FileStream(dialog.DataFileName, FileMode.Create, FileAccess.Write, FileShare.Read));
+        }
+
+        /// <summary>
+        /// Tells whether the dialog's xml document exists and holds exactly the bytes SaveDialogToXml
+        /// would write. Writes nothing; reads the document (an exception when it cannot be read).
+        /// </summary>
+        public static bool DialogFileIsCurrent(Dialog dialog)
+        {
+            if (!File.Exists(dialog.DataFileName))
+            {
+                return false;
+            }
+
+            MemoryStream stream = new MemoryStream();
+            WriteDialogXml(dialog, stream);
+            return File.ReadAllBytes(dialog.DataFileName).SequenceEqual(stream.ToArray());
+        }
+
+        /// <summary>
+        /// Writes the dialog's xml document into the stream and closes it.
+        /// </summary>
+        private static void WriteDialogXml(Dialog dialog, Stream stream)
+        {
+            // the stream XmlTextWriter(fileName, encoding) opens itself: FileMode.Create, FileShare.Read
+            using (var writer = new XmlTextWriter(stream, Types.Utilities.UTF8))
             {
                 writer.Formatting = Formatting.Indented;
                 dialog.ToXmlDocument().Save(writer);
