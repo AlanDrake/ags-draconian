@@ -33,23 +33,12 @@ namespace AGS.Editor.Components
 
         public override void BeforeSaveGame()
         {
-            SyncCustomPropertiesWithSchema();
+            ProjectCustomProperties.SyncWithSchema(_agsEditor.CurrentGame);
         }
 
         public override void RefreshDataFromGame()
         {
-            SyncCustomPropertiesWithSchema();
-        }
-
-        private void SyncCustomPropertiesWithSchema()
-        {
-            // Note that this syncs only global objects.
-            // Room elements cannot be synced without loading each and every room into memory,
-            // which could be a pretty long process. So they are dealt with separately, by the RoomsComponent.
-            foreach (var c in _agsEditor.CurrentGame.Characters)
-                c.Properties.SyncWithSchema();
-            foreach (var i in _agsEditor.CurrentGame.InventoryItems)
-                i.Properties.SyncWithSchema();
+            ProjectCustomProperties.SyncWithSchema(_agsEditor.CurrentGame);
         }
 
         private void ShowSchemaEditor()

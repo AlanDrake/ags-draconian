@@ -44,8 +44,8 @@ namespace AGS.Editor
         public const string TEMPLATE_INCLUDE_FILE = "template.files";
         public const string TEMPLATES_DIRECTORY_NAME = "Templates";
         public const string AGS_REGISTRY_KEY = @"SOFTWARE\Adventure Game Studio\AGS Editor";
-        public const string SPRITE_FILE_NAME = "acsprset.spr";
-        public const string SPRITE_INDEX_FILE_NAME = "sprindex.dat";
+        public const string SPRITE_FILE_NAME = ProjectFormat.SPRITE_FILE_NAME;
+        public const string SPRITE_INDEX_FILE_NAME = ProjectFormat.SPRITE_INDEX_FILE_NAME;
 
         public const string AUDIO_VOX_FILE_NAME = "audio.vox";
         public const string COMPILED_DTA_FILE_NAME = "game28.dta";
@@ -436,49 +436,7 @@ namespace AGS.Editor
 
         public bool AttemptToGetWriteAccess(IList<string> fileNames)
         {
-            List<string> fileNamesWithFullPaths = new List<string>();
-            foreach (string fileName in fileNames)
-            {
-				if (File.Exists(fileName))
-				{
-					fileNamesWithFullPaths.Add(Path.GetFullPath(fileName));
-				}
-            }
-
-            bool success = true;
-            foreach (string fileName in fileNamesWithFullPaths)
-            {
-                success = success & CheckFileSystemWriteAccess(fileName);
-            }
-            return success;
-        }
-
-        private bool CheckFileSystemWriteAccess(string fileName)
-        {
-            if (!File.Exists(fileName))
-            {
-                try
-                {
-                    StreamWriter sw = new StreamWriter(fileName);
-                    sw.Close();
-					Utilities.TryDeleteFile(fileName);
-                }
-                catch (Exception ex)
-                {
-                    Factory.GUIController.ShowError("Unable to create the file '" + fileName + "' due to an error.", ex, MessageBoxIcon.Warning);
-                    return false;
-                }
-                // File does not exist, but we do have permission to create it
-                return true;
-            }
-
-            if ((File.GetAttributes(fileName) & FileAttributes.ReadOnly) != 0)
-            {
-                Factory.GUIController.ShowMessage("Unable to edit file '" + fileName + "' because it is read-only.", MessageBoxIcon.Warning);
-                return false;
-            }
-
-            return true;
+            return FileOperations.CanWriteFiles(fileNames, Factory.GUIController);
         }
 
         public void RefreshEditorAfterGameLoad(Game newGame, CompileMessages errors)
@@ -1219,7 +1177,7 @@ namespace AGS.Editor
             }
 
             // Create a backup file, by moving previous game file into backup
-            string gameFile = Utilities.ResolveSourcePath(GAME_FILE_NAME, _game.DirectoryPath);
+            string gameFile = ProjectPaths.ResolveSourcePath(GAME_FILE_NAME, _game.DirectoryPath);
             string backupFile = $"{gameFile}.{ProjectFormat.BACKUP_EXTENSION}";
             try
             {

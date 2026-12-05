@@ -1,8 +1,8 @@
 ﻿namespace AGS.Editor
 {
     /// <summary>
-    /// The names and versions of the project's files: Game.agf, its user data file (Game.agf.user) and
-    /// the lock file of an open project, with the history of their formats.
+    /// The names and versions of the project's files: Game.agf, its user data file (Game.agf.user), the
+    /// lock file of an open project and the sprite files, with the history of their formats.
     /// </summary>
     public static class ProjectFormat
     {
@@ -182,6 +182,8 @@
         public const string USER_DATA_FILE_NAME = GAME_FILE_NAME + USER_DATA_FILE_SUFFIX;
         public const string USER_DATA_FILE_SUFFIX = ".user";
         public const string LOCK_FILE_NAME = "_OpenInEditor.lock";
+        public const string SPRITE_FILE_NAME = "acsprset.spr";
+        public const string SPRITE_INDEX_FILE_NAME = "sprindex.dat";
         public const string XML_USER_DATA_ROOT_NODE_NAME = "AGSEditorUserData";
         public const string XML_ROOT_NODE_NAME = "AGSEditorDocument";
         public const string XML_ATTRIBUTE_VERSION = "Version";

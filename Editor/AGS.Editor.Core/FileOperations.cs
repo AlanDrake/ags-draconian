@@ -1,5 +1,6 @@
 ﻿using AGS.Types;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Xml;
@@ -59,6 +60,58 @@ namespace AGS.Editor
             {
                 throw new CannotDeleteFileException("Unable to delete the file '" + fileName + "'." + Environment.NewLine + ex.Message, ex);
             }
+        }
+
+        /// <summary>
+        /// Tells whether the files that exist among the given ones can be written; a file that cannot
+        /// (a read-only one) is reported to the user as a warning, each of them. A file that does not
+        /// exist is not checked.
+        /// </summary>
+        public static bool CanWriteFiles(IList<string> fileNames, IUserMessages messages)
+        {
+            List<string> fileNamesWithFullPaths = new List<string>();
+            foreach (string fileName in fileNames)
+            {
+				if (File.Exists(fileName))
+				{
+					fileNamesWithFullPaths.Add(Path.GetFullPath(fileName));
+				}
+            }
+
+            bool success = true;
+            foreach (string fileName in fileNamesWithFullPaths)
+            {
+                success = success & CheckFileSystemWriteAccess(fileName, messages);
+            }
+            return success;
+        }
+
+        private static bool CheckFileSystemWriteAccess(string fileName, IUserMessages messages)
+        {
+            if (!File.Exists(fileName))
+            {
+                try
+                {
+                    StreamWriter sw = new StreamWriter(fileName);
+                    sw.Close();
+					TryDeleteFile(fileName);
+                }
+                catch (Exception ex)
+                {
+                    messages.ShowMessage(UserMessageText.WithException("Unable to create the file '" + fileName + "' due to an error.", ex), MessageBoxIconType.Warning);
+                    return false;
+                }
+                // File does not exist, but we do have permission to create it
+                return true;
+            }
+
+            if ((File.GetAttributes(fileName) & FileAttributes.ReadOnly) != 0)
+            {
+                messages.ShowMessage("Unable to edit file '" + fileName + "' because it is read-only.", MessageBoxIconType.Warning);
+                return false;
+            }
+
+            return true;
         }
 
         /// <summary>

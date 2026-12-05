@@ -175,23 +175,7 @@ namespace AGS.Editor
 
         public static string ResolveSourcePath(string sourcePath)
         {
-            return ResolveSourcePath(sourcePath, Factory.AGSEditor.CurrentGame.DirectoryPath);
-        }
-
-        /// <summary>
-        /// Makes a path relative to the project directory absolute; an absolute path is returned as it is.
-        /// </summary>
-        public static string ResolveSourcePath(string sourcePath, string projectDirectory)
-        {
-            Uri baseUri = new Uri(projectDirectory + Path.DirectorySeparatorChar);
-            Uri absoluteUri;
-
-            if (Uri.TryCreate(baseUri, sourcePath, out absoluteUri))
-            {
-                sourcePath = absoluteUri.LocalPath;
-            }
-
-            return sourcePath;
+            return ProjectPaths.ResolveSourcePath(sourcePath, Factory.AGSEditor.CurrentGame.DirectoryPath);
         }
 
         public static bool PathsAreEqual(string path1, string path2)

@@ -88,6 +88,7 @@
     <Compile Include="IUserMessages.cs" />
     <Compile Include="IWorkProgress.cs" />
     <Compile Include="ObjectIDRepair.cs" />
+    <Compile Include="ProjectCustomProperties.cs" />
     <Compile Include="ProjectDialogs.cs" />
     <Compile Include="ProjectFile.cs" />
     <Compile Include="ProjectFonts.cs" />
