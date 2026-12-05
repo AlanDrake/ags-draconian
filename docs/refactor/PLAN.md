@@ -765,6 +765,28 @@ Framework-only.
      panel class with `View`/`HasFocus`, an `AGS.Types.Keys` with WinForms values, `IImage` and
      `IDrawingContext` abstractions. Breaks the editor plugin API (plugins recompile against the new
      `AGS.Types`; source changes are the type names): accepted, the plugin API is not part of C5; design the interfaces for the new editor, not for the old plugins.
+     *Open design note (2026-12-05), for the user to decide before this step starts: move instead of
+     abstract.* Measured on the fork (LOG.md "6.0 step 2, measured"): the plugin-facing surface is a closed
+     cluster of 17 files, 1,284 lines (`EditorContentPanel`, `ContentDocument`, `MenuCommand(s)`,
+     `BeforeShowContextMenuEventArgs`, `DockData`, the three templates, `IEditorComponent`, `IProjectTree`,
+     `IGUIController`, `IRoomController`, `IScriptEditorControl`, `IScriptEditor`, `IDockingContainer`,
+     `IAGSEditor`); no model class uses any of them, and they use nothing internal of `AGS.Types`.
+
+     | | A: abstract (the text above) | B: move the cluster |
+     |---|---|---|
+     | What happens | `Keys`, `IImage`, `IDrawingContext`, a plain panel class in `AGS.Types`; a WinForms pane base, adapters and casts in the editor | the 17 files go as they are, `namespace AGS.Types` kept, into a small WinForms assembly that the editor, `AGS.Native` (for the templates' `Icon`) and plugins reference; `PaintColorBlock` out of `Utilities` |
+     | Files and lines | about 75 files, about 800 lines changed and 600 new (estimated) | 17 moved (counted), about 8 project files and callers edited |
+     | Types added | about 7 | none (one assembly) |
+     | Plugin sources | change (`Keys`, images, the pane) | compile unchanged with one more reference |
+     | Risk to the WinForms editor | medium: 16 panes' base and focus, 284 uses of `Keys` in 39 files become ambiguous, 8-bit room masks through `IImage` | low: the compiler checks a move |
+     | Decided now | the shapes the Avalonia front end gets, before any of its code exists | where the files live; the shapes wait for 6.8 |
+
+     After either, the model's `Color`, `Point`, `Size` and `Rectangle` (139 uses) compile for
+     `netstandard2.0` and `net8.0` without `System.Drawing.Common`. With B the core of 6.3 takes a small
+     persistence interface out of `IEditorComponent` (`ComponentID`, `ToXml`, `FromXml`, the save hooks),
+     which A would need as well to keep `GetContextMenu` out of the core. Recommended: B, into a new
+     assembly and not `AGS.Controls` (6.3's rule: controls do not know editor components). A stays right if
+     a plugin must run in both editors, or once an Avalonia prototype shows the shapes it needs.
   3. **.NET Core differences** (shared with 6.1): `Encoding.Default` in `Utilities.cs` and
      `Translation.cs` is UTF-8 on .NET Core (Windows-1252 via the code-pages provider), the XML
      encoding name casing, `Path.GetInvalidFileNameChars()` off Windows, `Environment.NewLine`; the C5
@@ -778,6 +800,30 @@ Framework-only.
   encoding-name casing, invalid path characters, line breaks) are the known traps; ags-for-mac's
   compatibility rules (EDITOR-SPLIT.md §3) are the checklist.
   *Done when:* `dotnet build` builds them, tests pass, `AGS.Types` builds for `net8.0` (after 6.0).
+  *Probe (2026-12-05, LOG.md "6.1 probe"; its commits are the local branch `wip/6.1-probe`, not to be merged as
+  they are):* the four C# projects build as SDK-style projects with MSBuild and, without `AGS.Native`, with
+  `dotnet build`; identity, public API and resources of the four assemblies come out the same once two things
+  are set, which no test noticed: `EmbeddedResourceUseDependentUponConvention=true` (or 77 form resources get
+  their folder in the name and the forms throw at run time) and a direct package reference for Magick.NET in the
+  tests. Steps, each buildable:
+  1. [x] The four source files no project compiled are deleted (`[delete]`, done).
+  2. `Editor/Directory.Build.props` (output paths, `GenerateAssemblyInfo=false`) and `AGS.Types` SDK-style at
+     `net47`; `/restore` in `prepush.py`'s MSBuild call. Proof: the API and resource comparison of the probe
+     (`.compare/helpers/60/s61/`).
+  3. `AGS.Controls` and `AGSEditor` with `PackageReference`; proof: the resource names.
+  4. The tests; the NUnit runner without `Solutions/packages` (`dotnet test` on the built DLL gave the same
+     totals) in `prepush.py` and `ci.yml` (cache key, restore, the runner and the JUnit transform: **CI steps
+     that no local run tries**, so a probe branch).
+  5. `net48` and `LangVersion` 7.3: `AGS.Native`'s `.vcxproj` must go to v4.8 with them (MSBuild refuses a
+     net47 project that references a net48 one), `app.config`'s `sku` too.
+  6. Optional, `dotnet build` of the editor itself: needs preserialized resources, which add five DLLs that
+     the installer's explicit file list must name. Or the editor stays an MSBuild-only project and
+     `dotnet build` is for the UI-free libraries.
+  7. `AGS.Types` for `netstandard2.0` and `net8.0`: 59 errors per target, all in the 13 files of 6.0 step 2.
+  *To decide or set up before step 2:* the laptop's Build Tools lack the .NET SDK component
+  (`Microsoft.NetCore.Component.SDK`), so its `msbuild` stage would fail; `net48` on the user's machines;
+  Magick.NET 7.10.0 shows 165 advisories under NuGet's audit (upgrade or silence); the probe branch for
+  step 4.
 - [ ] **6.2 Format and analyzers.** `dotnet format` once per project (`[format]`,
   `.git-blame-ignore-revs`), `.editorconfig` severities from `suggestion` to `warning`,
   `EnforceCodeStyleInBuild`.
@@ -792,6 +838,42 @@ Framework-only.
   assembly, `AGS.Controls` references no editor assembly (upstream's rule from the U.6 review:
   controls must not know `GUIController` or editor components), checked by a test over the project
   references.
+  *Plan of the first step, project load, save and upgrade (2026-12-05, from an inventory: LOG.md "6.3
+  inventory"):* `AGS.Editor.Core` is for now an old-style .NET Framework 4.7 library like its neighbors (6.1
+  converts it with them; 6.0 step 2 and 6.1 step 7 let it target `netstandard2.0`), strong-named, its types
+  public and in `namespace AGS.Editor`, so no `using` changes. It references `AGS.Types` and never WinForms,
+  `AGS.Controls`, the editor or the native bridge (`CoreAssemblyTests`). Each cut is proved by the editor's
+  tests and by `compare_projects.py` against the editor of `pre-6.3`, on the test games' history and the
+  private corpus.
+  1. [x] **The project and the pure pieces** (2026-12-05, LOG.md "6.3 cut 1"): `IWorkProgress`, the format
+     constants (`ProjectFormat`; `AGSEditor` keeps `GAME_FILE_NAME` and `LATEST_XML_VERSION` as aliases, the
+     two names with the most users), `ProjectVersion`, the user data reader (`ProjectFile.ReadUserData`), the
+     script-name search (`ScriptNames`), the object ID repair (`ObjectIDRepair`).
+  2. [ ] **The upgrade** (about 1,300 lines): `IUpgradeGameTask` without wizard pages (the UI maps a task to
+     its pages; today `CreateWizardPages` returns a WinForms type and the rooms' task disables itself in it),
+     the common task, the selection and order of the tasks as a function of the game and a list of tasks, and
+     the execution behind a host interface of five calls that `GUIController` implements: a message, an error
+     with its exception, a yes/no question, the output messages, "run this with progress". The wizard stays
+     in the UI. The tasks whose bodies sit in components (dialogs, fonts, rooms, voice clips, text encoding,
+     backup) stay there and are handed in as a list until cuts 3 and 4 move that logic.
+  3. [ ] **Load:** `LoadGameFile`, the user data, the lock file, and the model fixups that components do
+     after a load today (the dialogs' script files, without which a loaded game has empty dialogs; the fonts'
+     defaults and files; the translations' conversion to PO; relative source paths). First:
+     `Game.DirectoryPath` is set before the load's events run (today after, so their handlers see the old
+     one), and the six readers of `Factory.AGSEditor.CurrentGame` on this path take the game they work on.
+  4. [ ] **Save:** the writers of `Game.agf` and `Game.agf.user`, `WriteMainGameFile`, the write access
+     checks, the script saves, the `<Component>` sections as an ordered list of section writers (26, in the
+     order the components are created; only the speech component's has content), and the sprite file's save
+     behind a host call.
+
+  Stays in the UI: the sprite file and `InitSpritesAfterGameLoad` (native, until 6.7),
+  `RefreshEditorAfterGameLoad`, the wizard, the recent games, the panes' `BeforeSaveGame`. Decided for this
+  step: component-owned model logic moves with cuts 3 and 4 (about 700 lines), since a load without it has no
+  dialogs and a save no sections; a load keeps filling the editor's one `Game` until the `CurrentGame` readers
+  are fixed; the core takes a runner from the host for the work that `BusyDialog` puts on a thread, and
+  `UpgradeAllRoomsOptional` stays `async void` until its defect is decided (OPEN.md "6.6"). When cut 4 is
+  done the MCP server of the note below has what its first slice needs (the read tools, `set`, `save_all`,
+  `build`).
   *Open design note, to evaluate when 6.3 is planned:* an MCP server, so that an agent edits the game that is
   open in the editor. It belongs to the core: not a plugin (`IAGSEditor` has no save, build, debugger or entity
   creation) and not a server on files (the editor's `Game` in memory is the authoritative copy while a game is
@@ -813,6 +895,22 @@ Framework-only.
   composition root only.
 - [ ] **6.5 Exceptions.** Triage the 122 catch-all handlers: narrow, log or rethrow (silently
   swallowed I/O errors can corrupt projects).
+  *Triage (2026-12-05, LOG.md "6.5 triage"; one row per handler in the local
+  `.compare/helpers/60/65-triage.tsv`):* 140 handlers today (134 in `AGS.Editor`, the rest in `AGS.Types`;
+  about 117 at the fork point, the fork added about 20). 83 are deliberate boundaries that report to the user
+  or the caller, 47 should catch specific types, 10 swallow what the user must hear. Order of work:
+  1. **The four that lose data** (OPEN.md "6.5"): a sprite file that fails to load is replaced by a new empty
+     one (`Tasks.cs:359`); a script, a dialog script or a translation that fails to read is empty in memory,
+     and the next save writes that over the file (`Script.cs:210`, `DialogScript.cs:121`,
+     `Translation.cs:79`). What the editor should do instead is the user's decision (refuse to open, or open
+     with the item marked unreadable and never written).
+  2. The six that hide a failed step from the user (a copy in `SafeCopyFileOverwrite`, the backup's file
+     pattern, two build target copies, a component's state at shutdown, a tool start).
+  3. By pattern, one decision each: wrap-and-rethrow keeps the inner exception (5); empty `catch` around a
+     delete or copy narrows to the I/O types (about 14); a text-to-value default narrows to the format types
+     (about 14); the color theme's setters narrow to `KeyNotFoundException` (8); `throw ex;` becomes `throw;`.
+  The editor has no log of its own (no file, no `Trace`): "log" today can only mean the output panel
+  (`CompileMessages`) or `ShowError`; a log file is a decision of this task.
 - [x] **6.6 Editor tests:** load/save round trip (C5) and old-project upgrade (`UpgradeGameManager`). Done
   2026-12-05 (LOG.md "6.6"), in the two forms today's code allows, since the components, `GUIController`, the
   busy dialogs and the upgrade wizard keep `LoadGameFile`, `SaveGameFiles` and `UpgradeGameManager` out of a

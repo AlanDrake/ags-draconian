@@ -1188,6 +1188,119 @@ agents (the last in a worktree).
   project that needs the 16-bit or the missing sprite file path, a reference editor of another commit (none
   differs yet), `Tools.Test.vcxproj` until the push's `prepush.py`.
 
+### 6.0 step 2, measured: abstract the plugin surface or move it
+
+2026-12-05, an Opus 5.5 agent, read-only; counts by grep, the sizes of option A estimated.
+
+- **The surface is closed.** Inside `AGS.Types` its 17 files are used only by each other (`IEditorComponent`
+  uses `MenuCommand`; `IProjectTree` and `BeforeShowContextMenuEventArgs` use both; `DockData` is used by
+  `ContentDocument` and `IDockingContainer` only). In `AGS.Editor`: `MenuCommand` 362 references in 27 files
+  (191 constructions, 36 with a `Keys` argument), `ContentDocument` 203 in 33, 16 panes deriving from
+  `EditorContentPanel` (15 with a designer file; 62 overrides, 11 taking `Keys`), 20 components through
+  `BaseComponent`. `AGS.Controls` and the tests use none; `AGS.Native` only the templates
+  (`NativeMethods.cpp:609`, an `Icon`).
+- **Where UI types cross:** `GUIController` (`RegisterIcon`, 128 calls on the concrete class; `DrawSprite`),
+  `AGSEditorController` (three sprite methods), `RoomsComponent` (eight `IRoomController` members, 26 calls from
+  the room panes, 8-bit indexed masks among them), the docking container, `ScintillaWrapper`;
+  `ContentDocument.Control` is used 62 times as a control and passed on 37 times.
+- **The two options and their sizes:** PLAN.md 6.0 step 2. A `TypeForwardedTo` for old plugin binaries is not
+  possible under B (`AGS.Types` would have to reference the WinForms assembly).
+
+### 6.1 probe: SDK-style projects
+
+2026-12-05, an Opus 5.5 agent in a scratch worktree; nothing of it is on the branch but the deletion below.
+
+- **Wiring found:** every `.csproj` imports `Solutions/AGS.OutputPaths.props`; `AGS.Native` (a `.vcxproj`)
+  references `AGS.Types.csproj` and targets v4.7, and the editor takes `AGS.Native.dll` through a `HintPath`
+  into `Editor/References`, the build order coming from the solution; `AGS.Types`' `packages.config`
+  (Newtonsoft) is used by nothing.
+- **Tried:** all four projects SDK-style at net47 (406, 304, 1416 and 180 lines of project file became 21, 21,
+  236 and 31): builds in 54 s (52 before), NUnit 688 tests as before, `AGS.Native` builds against it, identity
+  and public API identical. Two breaks that only a comparison of the built assemblies showed: the SDK names a
+  form's resources by folder on net4x (77 names) unless `EmbeddedResourceUseDependentUponConvention` is set,
+  and Magick.NET's native DLL no longer reaches the test folder. net48 with C# 7.3 builds once `AGS.Native`
+  targets v4.8 too. `dotnet build` builds the solution without `AGS.Native` after three changes (preserialized
+  resources and their five DLLs, the tests' reference to the `.vcxproj` made conditional, a `HintPath` to the
+  built `AGS.Native.dll`) and cannot build the full one (no C++ targets). `AGS.Types` for `netstandard2.0` and
+  `net8.0`: 59 errors per target (`Keys` 11, `Icon` 8, `Bitmap` 7, `Graphics` 5, the WinForms namespace 5,
+  three controls, one unused Remoting `using`), all in the files of 6.0 step 2; as `net8.0-windows` it builds.
+- **Taken:** four source files that no project compiled and globbing would have picked up are deleted
+  (`eaf16ff91`: a copy of `LookInDocumentType.cs` in `AGS.Editor`, `TranslationSection.cs`,
+  `TranslationEntryOptions.cs` and `Enums/RoomResolution.cs` in `AGS.Types`).
+- **Not tried:** the editor's window, a Debug build, Visual Studio's designer on the new projects, CI, the
+  laptop (its Build Tools have no .NET SDK).
+
+### 6.3 inventory: project load, save and upgrade
+
+2026-12-05, an Opus 5.5 agent, read-only; the cut it led to is PLAN.md 6.3.
+
+- **Message calls on the path:** 12 `ShowMessage`, 10 `ShowError`, 3 `ShowQuestion` (yes/no, a warning icon),
+  2 `ShowOutputPanel`; console mode is one static switch read in `GUIController` (`ShowMessage`,
+  `ShowOutputPanel`, `ShowQuestion`, which answers yes) and around the recent games; `BusyDialog` has no
+  console branch, so `/resave` still opens its modal window.
+- **Seams that exist:** `IWorkProgress` (UI-free, declared in `BusyDialog.cs`), `CompileMessages` and
+  `MessageBoxIconType` in `AGS.Types`; `NativeProxy` is a concrete internal singleton without an interface;
+  `InternalsVisibleTo` is used nowhere and would need the tests signed.
+- **Model logic inside component handlers:** the dialogs' `.agd` files are read after the load
+  (`DialogsComponent.cs:87`); the fonts' post-load adds a default font and binds the files (`:641`); the
+  translations' conversion to PO (`:595`) is a post-load handler, not an upgrade task; the source paths are
+  made relative in `ApplicationController` (`:114`); before a save `Game.Plugins` is rebuilt from the native
+  plugin list, which drops the plugins that were not found (`PluginsComponent.cs:159`); the custom properties
+  are synced with the schema before a save.
+- **Dead on the path:** the only `AttemptToSaveGame` handler ends in `&& false`
+  (`BuildCommandsComponent.cs:105`); `GamePostSave` has no subscriber; the scripts' post-load step is for
+  index < 3060110; `IAGSEditorDirectories` is used by the color themes only.
+- **Traps:** `Game.DirectoryPath` is assigned after `LoadGameFile` (`Tasks.cs:269`); the current directory
+  carries the lock file, the user data, `Dialogs`, `Fonts`, `Speech`, the translations, scripts and rooms;
+  the upgrade tasks and the save run on a thread of `BusyDialog`, and `SavingGame` and `SavingUserData` fire on
+  it; a `/resave` with explicit tasks saves twice, so `Game.agf.bak` holds the first save; the upgrade tasks
+  run in the order the components are created (common, dialogs, fonts, rooms, voice clips, then the text
+  encoding), `GamePostLoad` in the order `GUIController`, `ApplicationController`, settings, dialogs, fonts,
+  scripts, rooms, translations.
+
+### 6.3 cut 1: the core project and the pure pieces
+
+2026-12-05, designed and reviewed by Fable 5.2, built by an Opus 5.5 agent in a worktree.
+
+- **The project** (`e5d2e2391`): `Editor/AGS.Editor.Core`, an old-style net47 C# 6 library on
+  `AGS.Controls`' pattern, strong-named with its own key (the strong-named editor references it), in both
+  editor solutions, referenced by the editor and the tests, named in the installer's file list
+  (`Windows/Installer/ags.iss`) and `Windows/README.md`. `CoreAssemblyTests` reads the references of the
+  built assemblies: the core has none to WinForms, `AGS.Controls`, the editor, `AGS.Native` or the docking
+  library; `AGS.Controls` none to the editor or the core; `AGS.Types` none to the three. Seen to fail with a
+  WinForms `Label` put into the core. `IWorkProgress` came out of `BusyDialog.cs`.
+- **Moved** (`a41696d6f`, `844a9ee9e`): `ProjectFormat` (74 references named `AGSEditor`'s constants: 57 now
+  name `ProjectFormat`, two aliases stay), `ProjectVersion`, `ProjectFile.ReadUserData`,
+  `ScriptNames.GetFirstAvailableScriptName`, `ObjectIDRepair.FillGapsAndRenumberDuplicates` (returns the
+  report that `Tasks.HandleObjectIDErrors` still shows, or null), `UpgradeGameUtils`. Moved lines are the old
+  ones byte for byte but for class, modifiers and qualifiers (a script compared them with the parent).
+  **One difference in logic:** the script-name overload with the skipped numbers ignored its `game` and
+  searched the editor's current one; the core's searches the game it is given. Its only caller, the ID
+  repair, passed the current game at both of its call sites, so nothing observable changes.
+- **Tests:** 48 new (`CoreAssemblyTests` 4, `ProjectFileTests` 16, `ObjectIDRepairTests` 21, `ScriptNamesTests`
+  7); NUnit 808 tests, 783 passed, 25 skipped; three changes to the moved logic made 13 of them fail.
+- **Parity** against the editor of `pre-6.3` (`compare_projects.py`): the test game at 4.0.0.34, 4.0.0.31,
+  4.0.0.26 and the indexes 4000016 and 4000009, and the two private AGS 4 games: every saved folder
+  identical.
+- **Found, not fixed** (OPEN.md "6.3 cut 1"): `AGS.Editor.NoNative.sln` does not build; the sample game has
+  gaps in its IDs; two defects of the ID repair for audio clip types; the user data reader on a file without a
+  version.
+- **Not checked:** the Debug and AnyCPU configurations of the new project, the installer build, an editor
+  plugin that used `IWorkProgress` (now in another assembly).
+
+### 6.5 triage: the catch-all handlers
+
+2026-12-05, a Sonnet 5.5 agent, read-only; each `try` block and handler was read, callers only sampled.
+
+- 140 handlers (`catch`, `catch (Exception ...)`, with or without `when`) in `AGS.Editor` (134) and
+  `AGS.Types`; `AGS.Controls` has none of its own (ScintillaNET left out as third-party). By class: 83
+  deliberate boundaries, 47 to narrow, 10 that swallow a failure the user should hear of, none to remove. By
+  what the `try` does: file read 24, file write 24, a task boundary 20, a parse of input 14, UI 14, a delete
+  14, native 10, XML or config 6, plugin or reflection 5, process 3, network 3, mixed 3.
+- On the load and save paths the handlers of `WriteMainGameFile`, `SaveGameFiles`, the user data and the rooms
+  report and return; `SaveUserDataFile` and the dialog and translation writers have no catch-all. The
+  dangerous ones are loaders that give an empty default (PLAN.md 6.5, OPEN.md "6.5").
+
 ### 6.7d The editor builds through the tools
 
 - **Definition:** Build runs `agsbuild` (D7) with progress, `--json` errors with jump-to-line and cancel; tools ship with the editor; then the C# build code goes (`DataFileWriter.cs`, the dialog converter, the `.tra` writer, the in-process compile, the C# preprocessor). *Done when:* output byte-identical to the last C# build on the two test projects and every 6.7d-1 variant, tests pass, the C# build code is gone. Split 2026-11-06 into 13 steps: tool gaps first (ground rule 3), then the switch, then the deletions.
@@ -5971,6 +6084,24 @@ has sprites after it (OPEN.md).
   but is no drawing call: its dynamic sprites' branch is the same, and the engine calls it once per video frame.
   Confirmed by the user in the Editor; `prepush.py --auto --quick` passed on the laptop (every quick stage,
   emscripten and msbuild with the Editor's NUnit tests included).
+
+### The push of 2026-12-05 and the start of phase 6
+
+- **Pushed:** `949e2eaf6..770dfa6f3` (39 commits: 4.4 for the graphics drivers, 4.5 batch 10, the debug-only
+  rooms, F.4, F.5, F.6) after `prepush.py --auto` on the laptop: every stage passed (996 s; Linux 1710 tests,
+  five solutions and the Editor's NUnit). The tag `pre-phase-6` is on `770dfa6f3` (local).
+- **CI on it:** the full run (`ci.yml`, `full=true`) passed, 26 jobs; `macos.yml` passed, the engine and the
+  arm64 tools, the first macOS build since 5.11 (2026-11-16). `verify.yml` failed in "Linux (GCC)", in the
+  step "clang-tidy on changed lines": batch 10 changed comment lines of `Common/util/smart_ptr.h`, which
+  includes `<unknwn.h>`, and clang-tidy with the GCC database could not analyse it (the other 236 files were
+  clean). The local tidy stage runs with the MSVC database, and `linux_jobs.sh` leaves clang-tidy to it: a
+  header of another platform is what the two differ in.
+- **Fix** (`6f1d21cdf`, not pushed: the user had asked for one push): `tidy_diff.py` leaves out, and lists, a
+  header without a source of its own for which the build's header check has no stub although it checks the
+  header's directory. Tried on the MSVC database and two copies of it (without the stub, without any stub);
+  not run with a GCC database.
+- **Corpus:** the two private AGS 4 games resaved with the editor of `pre-6.3`, twice each: `Game.agf` is
+  rewritten with the same bytes as the input, nothing else changes.
 
 ### Open items from finished tasks
 
