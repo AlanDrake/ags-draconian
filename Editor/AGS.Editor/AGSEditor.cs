@@ -152,8 +152,7 @@ namespace AGS.Editor
         {
             get
             {
-                return string.IsNullOrWhiteSpace(_game.Settings.GameFileName) ?
-                    Path.GetFileName(this.GameDirectory) : _game.Settings.GameFileName;
+                return GameFileNames.BaseGameFileName(_game);
             }
         }
 

@@ -1,6 +1,8 @@
 ﻿using NUnit.Framework;
+using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.RegularExpressions;
 
 namespace AGS.Editor
 {
@@ -31,6 +33,26 @@ namespace AGS.Editor
         {
             AssertReferencesNone(typeof(IWorkProgress).Assembly,
                 "System.Windows.Forms", "AGS.Controls", "AGSEditor", "AGS.Native", "WeifenLuo.*");
+        }
+
+        [Test]
+        public void CoreSourcesUseOnlyTheDrawingPrimitives()
+        {
+            // The core references System.Drawing for Color, Point, Size and Rectangle only; on .NET
+            // Framework that assembly holds Bitmap, Graphics and the rest too, so its sources are read
+            // instead: a type name, not a member of the same name (a GUI button's Image), outside comments
+            const string types = "(Bitmap|Graphics|Icon|Image|Brush|Brushes|SolidBrush|Pen|Pens)";
+            var forbidden = new Regex(@"(?<![\w.])" + types + @"\b|System\.Drawing\." + types + @"\b|System\.Windows\.Forms");
+            string[] files = Directory.GetFiles(AGS.Types.ProjectSamples.FindFile(@"Editor\AGS.Editor.Core"), "*.cs",
+                SearchOption.AllDirectories);
+            string[] found = files
+                .SelectMany(f => File.ReadAllLines(f).Select((line, i) =>
+                    Path.GetFileName(f) + "(" + (i + 1) + "): " + Regex.Replace(line, "//.*$", "").Trim()))
+                .Where(line => forbidden.IsMatch(line.Substring(line.IndexOf("): ") + 3)))
+                .ToArray();
+
+            Assert.That(files.Length, Is.GreaterThan(10));
+            Assert.That(found, Is.Empty);
         }
 
         [Test]

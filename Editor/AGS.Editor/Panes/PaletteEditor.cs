@@ -107,7 +107,7 @@ namespace AGS.Editor
             {
                 int oldValue = 0;
                 int.TryParse(txtLegacyColorNumber.Text, out oldValue);
-                int newValue = ColorMapper.RemapFromLegacyColorNumber(oldValue,
+                int newValue = GameColors.RemapFromLegacyColorNumber(oldValue,
                     Factory.AGSEditor.CurrentGame.Palette,
                     Factory.AGSEditor.CurrentGame.Settings.ColorDepth, false);
                 _currentColor = Color.FromArgb(newValue);

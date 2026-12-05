@@ -70,14 +70,19 @@
   <ItemGroup>
     <Reference Include="System" />
     <Reference Include="System.Core" />
+    <!-- for Color, Point, Size and Rectangle only (CoreAssemblyTests) -->
+    <Reference Include="System.Drawing" />
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Entities\UpgradeGame\IUpgradeGameTask.cs" />
+    <Compile Include="Entities\UpgradeGame\UpgradeGameCommonTask.cs" />
     <Compile Include="Entities\UpgradeGame\UpgradeGameEventArgs.cs" />
     <Compile Include="Entities\UpgradeGame\UpgradeGameTaskBase.cs" />
     <Compile Include="Entities\UpgradeGame\UpgradeGameTasks.cs" />
     <Compile Include="Entities\UpgradeGame\UpgradeGameUtils.cs" />
+    <Compile Include="GameColors.cs" />
+    <Compile Include="GameFileNames.cs" />
     <Compile Include="IUserMessages.cs" />
     <Compile Include="IWorkProgress.cs" />
     <Compile Include="ObjectIDRepair.cs" />

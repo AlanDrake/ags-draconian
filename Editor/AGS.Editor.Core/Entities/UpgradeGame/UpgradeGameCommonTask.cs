@@ -119,7 +119,7 @@ namespace AGS.Editor
 
             if (xmlVersionIndex < 19)
             {
-                game.Settings.GameFileName = AGSEditor.Instance.BaseGameFileName ??
+                game.Settings.GameFileName = GameFileNames.BaseGameFileName(game) ??
                     Path.GetFileName(game.DirectoryPath);
 
                 var buildNames = new Dictionary<string, string>();
@@ -512,10 +512,10 @@ namespace AGS.Editor
         /// </summary>
         private static void RemapLegacyColorProperties(Game game)
         {
-            Tasks.RemapColorProperty remapColor = (color, isBg) => {
-                return ColorMapper.RemapFromLegacyColorNumber(color, game.Palette, game.Settings.ColorDepth, isBg);
+            GameColors.RemapColorProperty remapColor = (color, isBg) => {
+                return GameColors.RemapFromLegacyColorNumber(color, game.Palette, game.Settings.ColorDepth, isBg);
             };
-            Tasks.RemapColorProperties(game, remapColor);
+            GameColors.RemapColorProperties(game, remapColor);
         }
 
         /// <summary>
@@ -525,12 +525,12 @@ namespace AGS.Editor
         /// </summary>
         private static void RemapOpaqueColorProperties(Game game)
         {
-            Tasks.RemapColorProperty remapColor = (color, isBg) => {
+            GameColors.RemapColorProperty remapColor = (color, isBg) => {
                 if (isBg && (color == 0))
                     return 0;
-                return ColorMapper.MakeOpaque(color, game.Settings.ColorDepth);
+                return GameColors.MakeOpaque(color, game.Settings.ColorDepth);
             };
-            Tasks.RemapColorProperties(game, remapColor);
+            GameColors.RemapColorProperties(game, remapColor);
         }
 
         /// <summary>
@@ -566,9 +566,9 @@ namespace AGS.Editor
 
                 if (remapOldColors)
                 {
-                    but.BackgroundColor = ColorMapper.PaletteToToAgsColorNumberDirect(palette, but.BackgroundColor);
-                    but.BorderColor = ColorMapper.PaletteToToAgsColorNumberDirect(palette, but.BorderColor);
-                    but.BorderShadeColor = ColorMapper.PaletteToToAgsColorNumberDirect(palette, but.BorderShadeColor);
+                    but.BackgroundColor = GameColors.PaletteToToAgsColorNumberDirect(palette, but.BackgroundColor);
+                    but.BorderColor = GameColors.PaletteToToAgsColorNumberDirect(palette, but.BorderColor);
+                    but.BorderShadeColor = GameColors.PaletteToToAgsColorNumberDirect(palette, but.BorderShadeColor);
                 }
             }
             else if (control is GUIListBox)
@@ -590,10 +590,10 @@ namespace AGS.Editor
 
                 if (remapOldColors)
                 {
-                    slider.BackgroundColor = ColorMapper.PaletteToToAgsColorNumberDirect(palette, slider.BackgroundColor);
-                    slider.BorderColor = ColorMapper.PaletteToToAgsColorNumberDirect(palette, slider.BorderColor);
-                    slider.HandleColor = ColorMapper.PaletteToToAgsColorNumberDirect(palette, slider.HandleColor);
-                    slider.BorderShadeColor = ColorMapper.PaletteToToAgsColorNumberDirect(palette, slider.BorderShadeColor);
+                    slider.BackgroundColor = GameColors.PaletteToToAgsColorNumberDirect(palette, slider.BackgroundColor);
+                    slider.BorderColor = GameColors.PaletteToToAgsColorNumberDirect(palette, slider.BorderColor);
+                    slider.HandleColor = GameColors.PaletteToToAgsColorNumberDirect(palette, slider.HandleColor);
+                    slider.BorderShadeColor = GameColors.PaletteToToAgsColorNumberDirect(palette, slider.BorderShadeColor);
                 }
             }
             else if (control is GUITextBox)

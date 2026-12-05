@@ -483,16 +483,14 @@ namespace AGS.Editor
             }
         }
 
-        public delegate int RemapColorProperty(int color, bool isBackgroundColor = false);
-
         /// <summary>
         /// Remaps all color properties in game from old color depth to a new color depth;
         /// for example: from palette mode to 32-bit mode, or other way.
         /// </summary>
         public static void RemapColorPropertiesOnDepthChange(Game game, GameColorDepth oldColorDepth)
         {
-            RemapColorProperty remapColor = (color, isBg) => { return ColorMapper.RemapColorNumberToDepth(color, game.Palette, game.Settings.ColorDepth, oldColorDepth); };
-            RemapColorProperties(game, remapColor);
+            GameColors.RemapColorProperty remapColor = (color, isBg) => { return ColorMapper.RemapColorNumberToDepth(color, game.Palette, game.Settings.ColorDepth, oldColorDepth); };
+            GameColors.RemapColorProperties(game, remapColor);
         }
 
         /// <summary>
@@ -501,8 +499,8 @@ namespace AGS.Editor
         /// </summary>
         public static void RemapCharacterColors(Character character, Game game, GameColorDepth oldColorDepth)
         {
-            RemapColorProperty remapColor = (color, isBg) => { return ColorMapper.RemapColorNumberToDepth(color, game.Palette, game.Settings.ColorDepth, oldColorDepth); };
-            RemapColorProperties(character, remapColor);
+            GameColors.RemapColorProperty remapColor = (color, isBg) => { return ColorMapper.RemapColorNumberToDepth(color, game.Palette, game.Settings.ColorDepth, oldColorDepth); };
+            GameColors.RemapColorProperties(character, remapColor);
         }
 
         /// <summary>
@@ -511,8 +509,8 @@ namespace AGS.Editor
         /// </summary>
         public static void RemapGUIColors(GUI gui, Game game, GameColorDepth oldColorDepth)
         {
-            RemapColorProperty remapColor = (color, isBg) => { return ColorMapper.RemapColorNumberToDepth(color, game.Palette, game.Settings.ColorDepth, oldColorDepth); };
-            RemapColorProperties(gui, remapColor);
+            GameColors.RemapColorProperty remapColor = (color, isBg) => { return ColorMapper.RemapColorNumberToDepth(color, game.Palette, game.Settings.ColorDepth, oldColorDepth); };
+            GameColors.RemapColorProperties(gui, remapColor);
         }
 
         /// <summary>
@@ -521,106 +519,8 @@ namespace AGS.Editor
         /// </summary>
         public static void RemapGUIColors(GUIControl guiControl, Game game, GameColorDepth oldColorDepth)
         {
-            RemapColorProperty remapColor = (color, isBg) => { return ColorMapper.RemapColorNumberToDepth(color, game.Palette, game.Settings.ColorDepth, oldColorDepth); };
-            RemapColorProperties(guiControl, remapColor);
-        }
-
-        /// <summary>
-        /// Remaps all color properties in game using provided delegate.
-        /// </summary>
-        public static void RemapColorProperties(Game game, RemapColorProperty remapColor)
-        {
-            var settings = game.Settings;
-            settings.InventoryHotspotMarkerCrosshairColor = remapColor(settings.InventoryHotspotMarkerCrosshairColor);
-            settings.InventoryHotspotMarkerDotColor = remapColor(settings.InventoryHotspotMarkerDotColor);
-
-            foreach (var c in game.Characters)
-            {
-                RemapColorProperties(c, remapColor);
-            }
-
-            foreach (var gui in game.GUIs)
-            {
-                RemapColorProperties(gui, remapColor);
-            }
-        }
-
-        private static void RemapColorProperties(Character character, RemapColorProperty remapColor)
-        {
-            character.SpeechColor = remapColor(character.SpeechColor);
-        }
-
-        private static void RemapColorProperties(GUI gui, RemapColorProperty remapColor)
-        {
-            gui.BackgroundColor = remapColor(gui.BackgroundColor, isBackgroundColor: true);
-            if (gui is NormalGUI)
-            {
-                var ngui = gui as NormalGUI;
-                ngui.BorderColor = remapColor(ngui.BorderColor, isBackgroundColor: true);
-            }
-            else if (gui is TextWindowGUI)
-            {
-                var tw = gui as TextWindowGUI;
-                tw.TextColor = remapColor(tw.TextColor);
-                // NOTE: TextWindowGUI.BorderColor currently internally maps to TextColor
-            }
-
-            foreach (var ctrl in gui.Controls)
-            {
-                RemapColorProperties(ctrl, remapColor);
-            }
-        }
-
-        private static void RemapColorProperties(GUIControl guiControl, RemapColorProperty remapColor)
-        {
-            // TODO: instead of hard-coding every single Color property, which is very bug prone,
-            // assign a custom attribute to them, and use reflection: gather all properties with this
-            // attribute and remap them!
-
-            // 3.6.3 colors
-            guiControl.BackgroundColor = remapColor(guiControl.BackgroundColor);
-            guiControl.BorderColor = remapColor(guiControl.BorderColor);
-
-            if (guiControl is GUIButton)
-            {
-                GUIButton but = guiControl as GUIButton;
-                but.TextColor = remapColor(but.TextColor);
-                but.TextOutlineColor = remapColor(but.TextOutlineColor);
-                // 3.6.3 colors
-                but.BorderShadeColor = remapColor(but.BorderShadeColor);
-                but.MouseOverBackgroundColor = remapColor(but.MouseOverBackgroundColor);
-                but.MouseOverBorderColor = remapColor(but.MouseOverBorderColor);
-                but.MouseOverTextColor = remapColor(but.MouseOverTextColor);
-                but.PushedBackgroundColor = remapColor(but.PushedBackgroundColor);
-                but.PushedBorderColor = remapColor(but.PushedBorderColor);
-                but.PushedTextColor = remapColor(but.PushedTextColor);
-            }
-            else if (guiControl is GUILabel)
-            {
-                GUILabel lab = guiControl as GUILabel;
-                lab.TextColor = remapColor(lab.TextColor);
-                lab.TextOutlineColor = remapColor(lab.TextOutlineColor);
-            }
-            else if (guiControl is GUIListBox)
-            {
-                GUIListBox list = guiControl as GUIListBox;
-                list.TextColor = remapColor(list.TextColor);
-                list.TextOutlineColor = remapColor(list.TextOutlineColor);
-                list.SelectedTextColor = remapColor(list.SelectedTextColor);
-                list.SelectedBackgroundColor = remapColor(list.SelectedBackgroundColor, isBackgroundColor: true);
-            }
-            else if (guiControl is GUITextBox)
-            {
-                GUITextBox textbox = guiControl as GUITextBox;
-                textbox.TextColor = remapColor(textbox.TextColor);
-                textbox.TextOutlineColor = remapColor(textbox.TextOutlineColor);
-            }
-            else if (guiControl is GUISlider)
-            {
-                GUISlider slider = guiControl as GUISlider;
-                slider.HandleColor = remapColor(slider.HandleColor);
-                slider.BorderShadeColor = remapColor(slider.BorderShadeColor);
-            }
+            GameColors.RemapColorProperty remapColor = (color, isBg) => { return ColorMapper.RemapColorNumberToDepth(color, game.Palette, game.Settings.ColorDepth, oldColorDepth); };
+            GameColors.RemapColorProperties(guiControl, remapColor);
         }
 
         public void RunGameSetup()
