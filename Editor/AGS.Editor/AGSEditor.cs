@@ -972,6 +972,23 @@ namespace AGS.Editor
             }
         }
 
+        /// <summary>
+        /// Reads again the scripts that another program changed on disk and that are unmodified in
+        /// memory (ProjectScripts.RefreshFromDisk), and rebuilds the autocomplete data of each, the
+        /// headers first, which the scripts import. For the start of a save, a build, and a pass that
+        /// reads or rewrites the text of all scripts. A script's pane keeps the text it shows; its file
+        /// watcher asks the user whether to reload it.
+        /// </summary>
+        public ScriptRefresh RefreshScriptsFromDisk()
+        {
+            ScriptRefresh refresh = ProjectScripts.RefreshFromDisk(_game);
+            foreach (Script script in refresh.ReadAgain.OfType<Script>().OrderBy(s => s.IsHeader ? 0 : 1))
+            {
+                AutoComplete.ConstructCache(script, GetImportedScriptHeaders(script));
+            }
+            return refresh;
+        }
+
         // TODO: implement passing IWorkProgress into SaveGameFiles, and counting progress there.
         // This will also require passing it along with PreSaveGameEventArgs, and using everywhere
         // where PreSaveGame event is handled.
@@ -981,6 +998,9 @@ namespace AGS.Editor
             {
                 return false;
             }
+
+            // Before the save, the build that follows it, and the passes over all scripts that save first
+            RefreshScriptsFromDisk();
 
             return ProjectFile.Save(_game, new ProjectSaveHost(this), _changes);
         }

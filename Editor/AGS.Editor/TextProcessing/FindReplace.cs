@@ -108,6 +108,8 @@ namespace AGS.Editor.TextProcessing
                     return new List<IScript> { _script };
                 case LookInDocumentType.CurrentProject:
                     jumpToStart = false;
+                    // The search and the replacement work on the texts in memory
+                    _agsEditor.RefreshScriptsFromDisk();
                     List<IScript> scripts = _agsEditor.GetAllScripts();
                     if (!findAll)
                     {

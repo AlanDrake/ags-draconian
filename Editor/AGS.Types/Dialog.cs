@@ -35,6 +35,8 @@ namespace AGS.Types
         private DialogScript _script = new DialogScript();
         private List<DialogOption> _options = new List<DialogOption>();
         private CustomProperties _properties = new CustomProperties(CustomPropertyAppliesTo.Dialogs);
+        [NonSerialized]
+        private FileStamp _dataFileStamp;
 
         public Dialog()
         {
@@ -117,6 +119,17 @@ namespace AGS.Types
         public string ScriptFileName
         {
             get { return Path.Combine(DIALOG_FILES_DIRECTORY, $"{DialogFileNameBase}.{DialogScript.DIALOG_SCRIPT_FILE_EXT}"); }
+        }
+
+        /// <summary>
+        /// The xml document as the editor last read or wrote it (ProjectDialogs).
+        /// </summary>
+        [AGSNoSerialize]
+        [Browsable(false)]
+        public FileStamp DataFileStamp
+        {
+            get { return _dataFileStamp; }
+            set { _dataFileStamp = value; }
         }
 
         [Description("Whether to show a text box along with the options so that the user can type in custom text")]
@@ -279,6 +292,8 @@ namespace AGS.Types
         public object Clone()
         {
             Dialog copy = this.MemberwiseClone() as Dialog;
+            // The copy has no file read or written yet
+            copy._dataFileStamp = new FileStamp();
             copy._options = new List<DialogOption>();
             foreach (var option in this._options)
                 copy._options.Add(option.Clone() as DialogOption);

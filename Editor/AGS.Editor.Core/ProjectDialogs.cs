@@ -14,10 +14,12 @@ namespace AGS.Editor
         /// Loads the dialog from its two files, each when it exists: the data from its xml document,
         /// then the script from its script file, unmodified. Without a script file the dialog keeps the
         /// script it has: after its xml document, which holds none, an unmodified placeholder (the
-        /// dialog's pane writes the file when it opens).
+        /// dialog's pane writes the file when it opens). Records the xml document's stamp
+        /// (Dialog.DataFileStamp), that of a missing one too.
         /// </summary>
         public static void LoadDialogFiles(Dialog dialog)
         {
+            dialog.DataFileStamp = FileStamp.Read(dialog.DataFileName);
             XmlDocument xml = FileOperations.LoadXml(dialog.DataFileName);
             if (xml != null)
             {
@@ -30,11 +32,12 @@ namespace AGS.Editor
         }
 
         /// <summary>
-        /// Saves dialog data to its xml document.
+        /// Saves dialog data to its xml document, and records the document's stamp.
         /// </summary>
         public static void SaveDialogToXml(Dialog dialog)
         {
             WriteDialogXml(dialog, new FileStream(dialog.DataFileName, FileMode.Create, FileAccess.Write, FileShare.Read));
+            dialog.DataFileStamp = FileStamp.Read(dialog.DataFileName);
         }
 
         /// <summary>

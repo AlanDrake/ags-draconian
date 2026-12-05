@@ -1741,6 +1741,9 @@ namespace AGS.Editor
             if (OnGetScript == null)
                 return false;
 
+            // The function is added to the text in memory, which a save then writes
+            _agsEditor.RefreshScriptsFromDisk();
+
             Script script = null;
             OnGetScript(args.ScriptName, ref script);
             if (script == null)

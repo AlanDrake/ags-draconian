@@ -208,6 +208,7 @@
     <Compile Include="Exceptions\CompileMessages.cs" />
     <Compile Include="Exceptions\CompileWarning.cs" />
     <Compile Include="Exceptions\SpriteInUseException.cs" />
+    <Compile Include="FileStamp.cs" />
     <Compile Include="Font.cs" />
     <Compile Include="EditorFeatures\GameTemplate.cs" />
     <Compile Include="FontFile.cs" />

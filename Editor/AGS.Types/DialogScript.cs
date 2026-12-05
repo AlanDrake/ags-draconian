@@ -24,6 +24,9 @@ namespace AGS.Types
         private bool _isBeingSaved = false;
         [NonSerialized]
         private DateTime _lastSavedAt = DateTime.MinValue;
+        // The file as LoadFromDisk read it or SaveToDisk wrote it
+        [NonSerialized]
+        private FileStamp _fileStamp;
 
         public DialogScript()
         {
@@ -108,25 +111,67 @@ namespace AGS.Types
                     _isBeingSaved = false;
                 }
                 _modified = false;
+                _fileStamp = FileStamp.Read(_fileName);
             }
         }
 
-        public void LoadFromDisk()
+        /// <summary>
+        /// The file differs from what LoadFromDisk read or SaveToDisk wrote: another length or write
+        /// time, or gone. False when neither has run.
+        /// </summary>
+        public bool FileChangedOnDisk()
+        {
+            return _fileStamp.IsRecorded && FileStamp.Read(_fileName) != _fileStamp;
+        }
+
+        // The file's text, or false when it cannot be read
+        private bool ReadFile(out string text)
         {
             try
             {
                 using (BinaryReader reader = new BinaryReader(File.Open(_fileName, FileMode.Open, FileAccess.Read)))
                 {
                     byte[] bytes = reader.ReadBytes((int)reader.BaseStream.Length);
-                    _text = TextEncoding.GetString(bytes) ?? string.Empty;
+                    text = TextEncoding.GetString(bytes) ?? string.Empty;
+                    return true;
                 }
             }
             catch (Exception)
             {
                 // TODO: add warning? would require changes to report system
-                _text = string.Empty;
+                text = null;
+                return false;
             }
+        }
+
+        /// <summary>
+        /// Reads the file; a file that cannot be read gives an empty text.
+        /// </summary>
+        public void LoadFromDisk()
+        {
+            // The stamp before the read: a change during the read is seen by the next comparison
+            _fileStamp = FileStamp.Read(_fileName);
+            string text;
+            _text = ReadFile(out text) ? text : string.Empty;
             _modified = false;
+        }
+
+        /// <summary>
+        /// Reads the file again as LoadFromDisk does, but keeps the text, and returns false, when the
+        /// file cannot be read.
+        /// </summary>
+        public bool TryLoadFromDisk()
+        {
+            FileStamp stamp = FileStamp.Read(_fileName);
+            string text;
+            if (!ReadFile(out text))
+            {
+                return false;
+            }
+            _fileStamp = stamp;
+            _text = text;
+            _modified = false;
+            return true;
         }
     }
 }

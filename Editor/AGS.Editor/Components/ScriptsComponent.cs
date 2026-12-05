@@ -1,4 +1,4 @@
-using AGS.Editor.Preferences;
+﻿using AGS.Editor.Preferences;
 using AGS.Editor.Utils;
 using AGS.Types;
 using System;
@@ -228,6 +228,8 @@ namespace AGS.Editor.Components
         {
             try
             {
+                // The module file gets the texts in memory
+                _agsEditor.RefreshScriptsFromDisk();
                 ContentDocument document;
                 if (_editors.TryGetValue(header, out document))
                 {

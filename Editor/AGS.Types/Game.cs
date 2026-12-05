@@ -332,6 +332,11 @@ namespace AGS.Types
         }
 
         /// <summary>
+        /// The game file as the editor last read or wrote it (ProjectFile).
+        /// </summary>
+        public FileStamp GameFileStamp { get; set; }
+
+        /// <summary>
         /// The version of the Game.agf file that was loaded from disk.
         /// This is null if the game has not yet been saved.
         /// </summary>

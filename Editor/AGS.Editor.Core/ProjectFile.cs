@@ -105,12 +105,14 @@ namespace AGS.Editor
 
         /// <summary>
         /// Reads the game file (Game.agf) into the game: the versions it was saved with, then its
-        /// contents (Game.FromXml). Returns the document's root, whose Component sections the caller
-        /// hands to the components. Throws when the file is not an AGS game file or its version is one
-        /// this editor does not load.
+        /// contents (Game.FromXml), and records its stamp (Game.GameFileStamp). Returns the document's
+        /// root, whose Component sections the caller hands to the components. Throws when the file is
+        /// not an AGS game file or its version is one this editor does not load.
         /// </summary>
         public static XmlNode ReadGameFile(string fileName, Game game)
         {
+            // Before the read: a change during it is seen by the next comparison
+            game.GameFileStamp = FileStamp.Read(fileName);
             XmlDocument doc = new XmlDocument();
             doc.Load(fileName);
             if (doc.DocumentElement.Name != ProjectFormat.XML_ROOT_NODE_NAME)
@@ -429,6 +431,31 @@ namespace AGS.Editor
         }
 
         /// <summary>
+        /// The files of the project that changed on disk since the editor read or wrote them, as names
+        /// relative to the project's folder: the game file, the dialogs' xml documents, and the scripts
+        /// modified in memory whose file changed too (ProjectScripts.Conflicts; an unmodified script is
+        /// read again by ProjectScripts.RefreshFromDisk instead). A file whose stamp was never recorded
+        /// is not listed.
+        /// </summary>
+        public static IReadOnlyList<string> ChangedOnDisk(Game game)
+        {
+            var changed = new List<string>();
+            if (game.GameFileStamp.IsRecorded && FileStamp.Read(GameFilePath(game)) != game.GameFileStamp)
+            {
+                changed.Add(ProjectFormat.GAME_FILE_NAME);
+            }
+            foreach (Dialog dialog in game.Dialogs)
+            {
+                if (dialog.DataFileStamp.IsRecorded && FileStamp.Read(dialog.DataFileName) != dialog.DataFileStamp)
+                {
+                    changed.Add(dialog.DataFileName);
+                }
+            }
+            changed.AddRange(ProjectScripts.Conflicts(game).Select(script => script.FileName));
+            return changed.AsReadOnly();
+        }
+
+        /// <summary>
         /// The game file in the game's folder.
         /// </summary>
         private static string GameFilePath(Game game)
@@ -491,6 +518,7 @@ namespace AGS.Editor
             try
             {
                 File.Move(tempFile, gameFile);
+                game.GameFileStamp = FileStamp.Read(gameFile);
             }
             catch (Exception ex)
             {

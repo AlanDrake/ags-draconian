@@ -93,6 +93,8 @@ namespace AGS.Editor.TextProcessing
                 }
                 if (scriptStruct == null)
                 {
+                    // The search reads the texts in memory
+                    _agsEditor.RefreshScriptsFromDisk();
                     scriptsToSearch = _agsEditor.GetAllScripts();
                 }
                 else

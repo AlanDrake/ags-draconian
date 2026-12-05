@@ -100,8 +100,10 @@
     <Compile Include="Model\EntityChildren.cs" />
     <Compile Include="Model\EntityEntry.cs" />
     <Compile Include="Model\EntityPaths.cs" />
+    <Compile Include="Model\ProjectScripts.cs" />
     <Compile Include="Model\PropertyAccess.cs" />
     <Compile Include="Model\PropertyDescription.cs" />
+    <Compile Include="Model\ScriptRefresh.cs" />
     <Compile Include="ObjectIDRepair.cs" />
     <Compile Include="ProjectCustomProperties.cs" />
     <Compile Include="ProjectDialogs.cs" />
