@@ -258,15 +258,16 @@ namespace AGS.Editor
 
             Directory.SetCurrentDirectory(gameDirectory);
             Factory.NativeProxy.NewWorkingDirSet(gameDirectory);
-            Game game = null;
-
-            Factory.AGSEditor.LoadGameFile(gameToLoad);
-            game = Factory.AGSEditor.CurrentGame;
+            Game game = Factory.AGSEditor.CurrentGame;
 
             if (game == null)
                 return false;
 
+            // The game's folder and the current directory never disagree: the handlers of the load's
+            // events (the user data, the game file's components) see the folder of the game they load
             game.DirectoryPath = gameDirectory;
+
+            Factory.AGSEditor.LoadGameFile(gameToLoad);
 
             // Run game upgrade process if necessary
             UpgradeGameManager.UpgradeGameResult result;
