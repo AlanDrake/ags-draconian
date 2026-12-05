@@ -1,3 +1,4 @@
+using AGS.Controls;
 using AGS.Editor.Build;
 using AGS.Editor.Components;
 using AGS.Editor.Preferences;
