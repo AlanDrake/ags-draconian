@@ -11,7 +11,7 @@ namespace AGS.Editor.Components
 {
     class FontsComponent : BaseComponent, IDisposable
     {
-        public const string FONT_FILES_DIRECTORY = "Fonts";
+        public const string FONT_FILES_DIRECTORY = ProjectFormat.FONT_FILES_DIRECTORY;
 
         private const string TOP_LEVEL_COMMAND_ID = "Fonts";
         private const string FONT_FILES_FOLDER_NODE_ID = "FontFilesFolderNode";
@@ -29,7 +29,6 @@ namespace AGS.Editor.Components
         private const string ICON_KEY = "FontsIcon";
 
         private const string FONT_FILES_FILTER = "All supported fonts (*.ttf; *.wfn)|*.ttf;*.wfn|True-type font (*.ttf)|*.ttf|AGS Bitmap font (*.wfn)|*.wfn";
-        private const int DEFAULT_IMPORTED_FONT_SIZE = 10;
 
 
         private Dictionary<AGS.Types.Font, ContentDocument> _documents;
@@ -117,12 +116,7 @@ namespace AGS.Editor.Components
 
         private FontFile FindFontFileByName(string fontFileName)
         {
-            return FindFontFileByName(_agsEditor.CurrentGame, fontFileName);
-        }
-
-        private static FontFile FindFontFileByName(Game game, string fontFileName)
-        {
-            return game.FontFiles.Where(ff => ff.FileName == fontFileName).FirstOrDefault();
+            return ProjectFonts.FindFontFileByName(_agsEditor.CurrentGame, fontFileName);
         }
 
         private void ShowOrAddPane(FontFile chosenFontFile)
@@ -191,7 +185,7 @@ namespace AGS.Editor.Components
             {
                 RePopulateTreeView(GetNodeID(itemBeingEdited));
 
-                UpdateFont(_agsEditor.CurrentGame, itemBeingEdited); // update font which has a new source file
+                ProjectFonts.UpdateFont(_agsEditor.CurrentGame, itemBeingEdited); // update font which has a new source file
             }
             
             bool fontStyleChanged =
@@ -358,17 +352,6 @@ namespace AGS.Editor.Components
                 _guiController.ProjectTree.SelectNode(this, selectedNodeID);
         }
 
-        private FontFile NewFontFile(string filename, string sourceFilename = null)
-        {
-            if (sourceFilename == null)
-                sourceFilename = filename;
-            FontFile newItem = new FontFile();
-            newItem.FileName = Path.GetFileName(filename);
-            newItem.SourceFilename = sourceFilename;
-            UpdateFontFile(newItem);
-            return newItem;
-        }
-
         private void AddNewFontFile(Game game)
         {
             string selectedFile = _guiController.ShowOpenFileDialog("Select font file to add", FONT_FILES_FILTER);
@@ -380,7 +363,7 @@ namespace AGS.Editor.Components
                 return;
 
             IList<FontFile> items = game.FontFiles;
-            FontFile newItem = NewFontFile(fontFileName, Utilities.GetRelativeToProjectPath(selectedFile));
+            FontFile newItem = ProjectFonts.NewFontFile(fontFileName, Utilities.GetRelativeToProjectPath(selectedFile));
             items.Add(newItem);
             _guiController.ProjectTree.StartFromNode(this, FONT_FILES_FOLDER_NODE_ID);
             _guiController.ProjectTree.AddTreeLeaf(this, GetNodeID(newItem), GetNodeLabel(newItem), "FontFileIcon");
@@ -489,7 +472,7 @@ namespace AGS.Editor.Components
             {
                 fontFile.SourceFilename = selectedFile;
                 fontFile.FileName = fontFileName;
-                UpdateFontFile(fontFile);
+                ProjectFonts.UpdateFontFile(fontFile);
 
                 // Update all font instances that reference this font file object
                 // TODO: this should be done automatically, if the FontFile object changes?
@@ -512,23 +495,13 @@ namespace AGS.Editor.Components
             UpdateAllFontsForFile(fontFile.FileName);
         }
 
-        private void UpdateFontFile(FontFile fontFile)
-        {
-            // NOTE: if we decide to get format by loading and testing actual file contents,
-            // then this may be a good place to do that.
-            if (fontFile.FileName.EndsWith(".wfn", StringComparison.OrdinalIgnoreCase))
-                fontFile.FileFormat = FontFileFormat.WFN;
-            else if (fontFile.FileName.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase))
-                fontFile.FileFormat = FontFileFormat.TTF;
-        }
-
         private void DeleteFontFile(Game game, FontFile removedFile)
         {
             foreach (AGS.Types.Font font in game.Fonts)
             {
                 if (font.FontFileName == removedFile.FileName)
                 {
-                    AssignFontFileToFont(font, null);
+                    ProjectFonts.AssignFontFileToFont(font, null);
                     Factory.NativeProxy.OnFontUpdated(game, font.ID, true);
                 }
             }
@@ -540,51 +513,10 @@ namespace AGS.Editor.Components
             FontFileTypeConverter.SetFontFileList(game.FontFiles);
         }
 
-        private AGS.Types.Font NewFont(Game game, int id, string fontName, FontFile sourceFontFile)
-        {
-            AGS.Types.Font newItem = new AGS.Types.Font();
-            newItem.ID = id;
-            newItem.Name = fontName;
-            newItem.OutlineStyle = FontOutlineStyle.None;
-            newItem.PointSize = 0;
-            if (sourceFontFile != null)
-            {
-                AssignFontFileToFont(newItem, sourceFontFile);
-            }
-            return newItem;
-        }
-
-        private void AssignFontFileToFont(AGS.Types.Font font, FontFile fontFile)
-        {
-            font.FontFile = fontFile;
-            if (fontFile != null)
-            {
-                font.FontFileName = fontFile.FileName;
-                font.SourceFilename = fontFile.SourceFilename;
-                font.FamilyName = fontFile.FamilyName;
-                if (fontFile.FileFormat == FontFileFormat.TTF && font.PointSize == 0)
-                    font.PointSize = DEFAULT_IMPORTED_FONT_SIZE;
-                else if (fontFile.FileFormat == FontFileFormat.WFN)
-                    font.PointSize = 0; // CHECKME: should keep PointSize instead, just in case they switch back to TTF?
-            }
-            else
-            {
-                font.FontFileName = string.Empty;
-                font.SourceFilename = string.Empty;
-                font.FamilyName = string.Empty;
-                font.PointSize = 0;
-            }
-        }
-
-        private void UpdateFont(Game game, AGS.Types.Font font)
-        {
-            AssignFontFileToFont(font, FindFontFileByName(game, font.FontFileName));
-        }
-
         private void AddNewFont(Game game, FontFile sourceFontFile = null, bool selectRefNode = false)
         {
             IList<AGS.Types.Font> items = game.Fonts;
-            AGS.Types.Font newItem = NewFont(game, items.Count, "Font " + items.Count, sourceFontFile);
+            AGS.Types.Font newItem = ProjectFonts.NewFont(game, items.Count, "Font " + items.Count, sourceFontFile);
             items.Add(newItem);
             Factory.NativeProxy.OnFontAdded(game, newItem.ID);
             AddFontNode(newItem);
@@ -625,7 +557,7 @@ namespace AGS.Editor.Components
             FontHeightDefinition sizeType;
             int sizeValue;
             if (!ImportTTFDialog.Show(out sizeType, out sizeValue,
-                    font.PointSize > 0 ? font.PointSize : DEFAULT_IMPORTED_FONT_SIZE, Int32.MaxValue))
+                    font.PointSize > 0 ? font.PointSize : ProjectFonts.DEFAULT_IMPORTED_FONT_SIZE, Int32.MaxValue))
                 return font.PointSize;
 
             // If user asked to get a certain pixel height, then try to change the font's
@@ -640,97 +572,13 @@ namespace AGS.Editor.Components
 
         private void Events_GamePrepareUpgrade(UpgradeGameEventArgs args)
         {
-            args.Tasks.Add(new UpgradeGameFontsToFontFilesTask(ConvertAllFontsToFontAndFilePairs));
+            args.Tasks.Add(new UpgradeGameFontsToFontFilesTask(ProjectFonts.ConvertAllFontsToFontAndFilePairs));
         }
 
         private void PostGameLoadInit(Game game)
         {
-            AddDefaultFontsIfMissing(game);
-
-            // Update deserialized FontFiles, setup non-serialized properties, sync with assets on disk etc
-            foreach (FontFile ff in game.FontFiles)
-            {
-                UpdateFontFile(ff);
-            }
-
-            // Bind all deserialized Fonts to their FontFiles
-            foreach (AGS.Types.Font font in game.Fonts)
-            {
-                UpdateFont(game, font);
-            }
-        }
-
-        /// <summary>
-        /// Ensures that the game has at least a single fontfile and font,
-        /// so that it could display text.
-        /// </summary>
-        private void AddDefaultFontsIfMissing(Game game)
-        {
-            if (!Directory.Exists(FONT_FILES_DIRECTORY))
-            {
-                Directory.CreateDirectory(FONT_FILES_DIRECTORY);
-            }
-
-            if (game.FontFiles.Count == 0)
-            {
-                string destFilepath = Path.Combine(FONT_FILES_DIRECTORY, "AGSFNT0.WFN");
-                if (!File.Exists(destFilepath))
-                    Resources.ResourceManager.CopyFileFromResourcesToDisk("AGSFNT0.WFN", destFilepath);
-                FontFile fontfile = NewFontFile("AGSFNT0.WFN");
-                game.FontFiles.Add(fontfile);
-            }
-            if (game.Fonts.Count == 0)
-            {
-                AGS.Types.Font font = NewFont(game, 0, "Default", game.FontFiles[0]);
-                game.Fonts.Add(font);
-            }
-        }
-
-        private void ConvertAllFontsToFontAndFilePairs(Game game, IWorkProgress progress, CompileMessages errors)
-        {
-            if (game.SavedXmlVersionIndex >= ProjectFormat.AGS_4_0_0_XML_VERSION_INDEX_FONT_SOURCES)
-                return; // already converted
-
-            // If the fonts directory we want to write to already exists then backup
-            if (Directory.Exists(FONT_FILES_DIRECTORY))
-            {
-                string backupRootDir = Utilities.MakeUniqueDirectory(game.DirectoryPath, FONT_FILES_DIRECTORY, "Backup-");
-                Utilities.SafeMoveDirectoryFiles(FONT_FILES_DIRECTORY, backupRootDir);
-            }
-
-            Directory.CreateDirectory(FONT_FILES_DIRECTORY);
-
-#pragma warning disable 0612, 0618
-            int fontCount = game.Fonts.Count;
-            foreach (AGS.Types.Font font in game.Fonts)
-            {
-                FontFile ff;
-                if (File.Exists(font.TTFFileName))
-                {
-                    File.Move(font.TTFFileName, Path.Combine(FONT_FILES_DIRECTORY, font.TTFFileName));
-                    ff = NewFontFile(font.TTFFileName);
-                }
-                else if (File.Exists(font.WFNFileName))
-                {
-                    File.Move(font.WFNFileName, Path.Combine(FONT_FILES_DIRECTORY, font.WFNFileName));
-                    ff = NewFontFile(font.WFNFileName);
-                }
-                else
-                {
-                    // TODO: add a warning? perhaps will have to pass a list of warnings/errors to this method, or invent another way
-                    continue;
-                }
-
-                // Copy SourceFilename over to FontFile, this may be still used as a reference to original asset
-                // when upgrading an older project, where font files are renamed to agsfntN.ext.
-                ff.SourceFilename = font.SourceFilename;
-
-                game.FontFiles.Add(ff);
-                AssignFontFileToFont(font, ff);
-            }
-#pragma warning restore 0612, 0618
-
-            errors.Add(new CompileInformation($"Converted {fontCount} fonts into font file / font pairs"));
+            ProjectFonts.PostGameLoadInit(game, destFilepath =>
+                Resources.ResourceManager.CopyFileFromResourcesToDisk("AGSFNT0.WFN", destFilepath));
         }
 
         private void ReloadFontAfterFileChanged(Game game, Font font)

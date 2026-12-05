@@ -10,8 +10,6 @@ namespace AGS.Editor.Components
 {
     class AudioComponent : BaseComponentWithFolders<AudioClip, AudioClipFolder>, IProjectTreeSingleClickHandler
     {
-        public const string AUDIO_CACHE_DIRECTORY = "AudioCache";
-        private const string COMPILED_AUDIO_FILENAME_PREFIX = "au";
         private const string COMMAND_ADD_AUDIO = "AddAudioClipCmd";
         private const string COMMAND_REIMPORT_ALL = "ReimportAllAudioClipCmd";
         private const string COMMAND_REPLACE_AUDIO_SOURCE_FOLDER = "ReplaceAudioClipSourceFolderCmd";
@@ -91,20 +89,6 @@ namespace AGS.Editor.Components
         public override string ComponentID
         {
             get { return ComponentIDs.Audio; }
-        }
-
-        private static string GetCacheFileNameWithoutPath(int index, string sourceFileName)
-        {
-            return string.Format("{0}{1:X6}{2}", COMPILED_AUDIO_FILENAME_PREFIX, index, Path.GetExtension(sourceFileName));
-        }
-
-        private static string GetCacheFileName(int index, string sourceFileName)
-        {
-            return Path.Combine(AUDIO_CACHE_DIRECTORY, GetCacheFileNameWithoutPath(index, sourceFileName));
-        }
-        public static string GetCacheFileName(AudioClip clip)
-        {
-            return Path.Combine(AUDIO_CACHE_DIRECTORY, GetCacheFileNameWithoutPath(clip.Index, clip.SourceFileName));
         }
 
         protected override void ItemCommandClick(string controlID)
@@ -427,7 +411,7 @@ namespace AGS.Editor.Components
             }
 
             string sourceFileName = Utilities.GetRelativeToProjectPath(fullSourceFileName);
-            string newCacheFileName = GetCacheFileName(clip.Index, sourceFileName);
+            string newCacheFileName = ProjectPaths.GetCacheFileName(clip.Index, sourceFileName);
             DateTime lastModifiedDate = File.GetLastWriteTimeUtc(sourceFileName);
 
             string previousCacheFileName = clip.CacheFileName;

@@ -81,7 +81,7 @@ namespace AGS.Editor.Components
 
         private void Events_GamePrepareUpgrade(UpgradeGameEventArgs args)
         {
-            args.Tasks.Add(new UpgradeGameDialogsOpenFormat(ConvertDialogsToIndividualFiles));
+            args.Tasks.Add(new UpgradeGameDialogsOpenFormat(ProjectDialogs.ConvertDialogsToIndividualFiles));
         }
 
         private void Events_GamePostLoad(Game game)
@@ -93,34 +93,10 @@ namespace AGS.Editor.Components
             // they are loaded only when the dialog editor is about to open.
             foreach (Dialog dialog in game.Dialogs)
             {
-                LoadDialogFromXml(dialog);
+                ProjectDialogs.LoadDialogFromXml(dialog);
 
                 _dialogGuids[dialog] = Guid.NewGuid();
                 _dialogFiles[_dialogGuids[dialog]] = new DialogFiles(dialog);
-            }
-        }
-
-        /// <summary>
-        /// Loads dialog data from its xml document.
-        /// </summary>
-        private void LoadDialogFromXml(Dialog dialog)
-        {
-            XmlDocument xml = Utilities.LoadXml(dialog.DataFileName);
-            if (xml != null)
-            {
-                dialog.LoadFromXml(xml.SelectSingleNode("Dialog"));
-            }
-        }
-
-        /// <summary>
-        /// Saves dialog data to its xml document.
-        /// </summary>
-        private void SaveDialogToXml(Dialog dialog)
-        {
-            using (var writer = new XmlTextWriter(dialog.DataFileName, Types.Utilities.UTF8))
-            {
-                writer.Formatting = Formatting.Indented;
-                dialog.ToXmlDocument().Save(writer);
             }
         }
 
@@ -133,7 +109,7 @@ namespace AGS.Editor.Components
 
             newDialog.ID = _agsEditor.CurrentGame.RootDialogFolder.GetAllItemsCount();
             newDialog.ScriptName = _agsEditor.GetFirstAvailableScriptName(baseScriptName);
-            SaveDialogToXml(newDialog);
+            ProjectDialogs.SaveDialogToXml(newDialog);
             newDialog.Script.SaveToDisk(true);
             // NOTE: this assumes that Dialogs list always stays sorted and without gaps
             _agsEditor.CurrentGame.Dialogs.Add(newDialog);
@@ -330,12 +306,12 @@ namespace AGS.Editor.Components
                 _dialogFiles[_dialogGuids[dlg]] = new DialogFiles(dlg);
 
                 // Save the dialog xml after renaming in order to update ID and script name there
-                SaveDialogToXml(dlg);
+                ProjectDialogs.SaveDialogToXml(dlg);
             }
             // Resave those dialogs that only had their ID changed, but not filenames
             foreach (var dlg in updatedDialogs)
             {
-                SaveDialogToXml(dlg);
+                ProjectDialogs.SaveDialogToXml(dlg);
             }
         }
 
@@ -431,7 +407,7 @@ namespace AGS.Editor.Components
             if (!_documents.TryGetValue(chosenItem, out document)
                 || document.Control.IsDisposed)
             {
-                DialogEditor dialogEditor = new DialogEditor(chosenItem, _agsEditor, LoadDialogFromXml, SaveDialogToXml);
+                DialogEditor dialogEditor = new DialogEditor(chosenItem, _agsEditor, ProjectDialogs.LoadDialogFromXml, ProjectDialogs.SaveDialogToXml);
                 dialogEditor.DockingContainer = new DockingContainer(dialogEditor);
                 document = new ContentDocument(dialogEditor, chosenItem.WindowTitle,
                     this, ICON_KEY, ConstructPropertyObjectList(chosenItem));
@@ -606,29 +582,5 @@ namespace AGS.Editor.Components
             return _agsEditor.CurrentGame.DialogFlatList;
         }
 
-        protected void ConvertDialogsToIndividualFiles(Game game, IWorkProgress progress, CompileMessages errors)
-        {
-            if (game.SavedXmlVersion >= new System.Version(ProjectFormat.AGS_4_0_0_XML_VERSION_OPEN_DIALOGS))
-                return; // already converted
-
-            // If the dialogs directory we want to write to already exists then backup
-            if (Directory.Exists(Dialog.DIALOG_FILES_DIRECTORY))
-            {
-                string backupRootDir = Utilities.MakeUniqueDirectory(game.DirectoryPath, Dialog.DIALOG_FILES_DIRECTORY, "Backup-");
-                Utilities.SafeMoveDirectoryFiles(Dialog.DIALOG_FILES_DIRECTORY, backupRootDir);
-            }
-
-            Directory.CreateDirectory(Dialog.DIALOG_FILES_DIRECTORY);
-
-            // As the dialogs and their scripts are loaded into memory, we only need to resave them,
-            // and they will create respective files in the Dialogs folder.
-            foreach (var dialog in game.Dialogs)
-            {
-                SaveDialogToXml(dialog);
-                dialog.Script.SaveToDisk(true);
-            }
-
-            errors.Add(new CompileInformation($"Saved {game.Dialogs.Count} dialogs as {Dialog.DIALOG_DATA_FILE_EXT}/{DialogScript.DIALOG_SCRIPT_FILE_EXT} file pairs in the \"Dialogs\" folder"));
-        }
     }
 }

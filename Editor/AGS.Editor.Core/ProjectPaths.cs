@@ -1,0 +1,87 @@
+﻿using AGS.Types;
+using System;
+using System.Collections.Generic;
+using System.IO;
+
+namespace AGS.Editor
+{
+    /// <summary>
+    /// The project's standard folders and the paths of its files: relative to the project folder, and
+    /// those of the audio clips' cache.
+    /// </summary>
+    public static class ProjectPaths
+    {
+        public static void EnsureStandardSubFoldersExist()
+        {
+            // TODO: This list partially contradicts the Output Target concepts,
+            // because it explicitly mentions Data target's directories
+            List<string> foldersToCreate = new List<string> {
+                ProjectFormat.SPEECH_DIRECTORY,
+                ProjectFormat.AUDIO_CACHE_DIRECTORY,
+                ProjectFormat.OUTPUT_DIRECTORY, Path.Combine(ProjectFormat.OUTPUT_DIRECTORY, ProjectFormat.DATA_OUTPUT_DIRECTORY) };
+            foreach (string folderName in foldersToCreate)
+            {
+                if (!Directory.Exists(folderName))
+                {
+                    Directory.CreateDirectory(folderName);
+                }
+            }
+        }
+
+        public static string GetRelativeToBasePath(string absolutePath, string basePath)
+        {
+            if (String.IsNullOrEmpty(absolutePath) ||
+                !absolutePath.Contains(basePath))
+            {
+                return absolutePath;
+            }
+
+            Uri basePathUri = new Uri(basePath + Path.DirectorySeparatorChar);
+            Uri currentPathUri = new Uri(absolutePath);
+
+            return Uri.UnescapeDataString(basePathUri.MakeRelativeUri(currentPathUri).OriginalString);
+        }
+
+        /// <summary>
+        /// Makes the source paths of the sprites, font files and audio clips relative to the project's
+        /// folder, and sets the audio clips' cache file names (after a load).
+        /// </summary>
+        public static void MakeSourcePathsRelative(Game game)
+        {
+            // TODO: this may be noticably slow especially for sprites. Display some kind of
+            // progress window to notify user.
+            // Convert absolute paths to relative paths. This is an automatic fixup from when the
+            // editor stored absolute paths only
+            foreach (Sprite sprite in game.RootSpriteFolder.GetAllSpritesFromAllSubFolders())
+            {
+                sprite.SourceFile = GetRelativeToBasePath(sprite.SourceFile, game.DirectoryPath);
+            }
+            foreach (Types.FontFile ff in game.FontFiles)
+            {
+                ff.SourceFilename = GetRelativeToBasePath(ff.SourceFilename, game.DirectoryPath);
+            }
+            foreach (AudioClip audio in game.RootAudioClipFolder.GetAllAudioClipsFromAllSubFolders())
+            {
+                audio.SourceFileName = GetRelativeToBasePath(audio.SourceFileName, game.DirectoryPath);
+                audio.CacheFileName = GetCacheFileName(audio);
+            }
+        }
+
+        private const string COMPILED_AUDIO_FILENAME_PREFIX = "au";
+
+        private static string GetCacheFileNameWithoutPath(int index, string sourceFileName)
+        {
+            return string.Format("{0}{1:X6}{2}", COMPILED_AUDIO_FILENAME_PREFIX, index, Path.GetExtension(sourceFileName));
+        }
+
+        public static string GetCacheFileName(int index, string sourceFileName)
+        {
+            return Path.Combine(ProjectFormat.AUDIO_CACHE_DIRECTORY, GetCacheFileNameWithoutPath(index, sourceFileName));
+        }
+
+        public static string GetCacheFileName(AudioClip clip)
+        {
+            return Path.Combine(ProjectFormat.AUDIO_CACHE_DIRECTORY, GetCacheFileNameWithoutPath(clip.Index, clip.SourceFileName));
+        }
+    }
+}

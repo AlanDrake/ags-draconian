@@ -1618,7 +1618,7 @@ namespace AGS.Editor.Components
                 }
 
                 // Move any other custom files found in the old room dir, and delete the old dir
-                Utilities.SafeMoveDirectoryFiles(Path.Combine(_agsEditor.GameDirectory, oldRoomDirectory),
+                FileOperations.SafeMoveDirectoryFiles(Path.Combine(_agsEditor.GameDirectory, oldRoomDirectory),
                     Path.Combine(_agsEditor.GameDirectory, newRoomDirectory));
 
                 if (wasThisRoomLoaded)

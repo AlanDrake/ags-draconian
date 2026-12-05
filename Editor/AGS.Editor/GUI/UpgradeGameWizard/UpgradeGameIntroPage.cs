@@ -53,7 +53,7 @@ Note that \b this wizard will only backup standard game files \b0 that may in th
         private void UpgradeGameIntroPage_Load(object sender, EventArgs e)
         {
             _backupPath = Path.Combine(Game.DirectoryPath,
-                Utilities.MakeUniqueDirectory(Game.DirectoryPath, "Backup"));
+                FileOperations.MakeUniqueDirectory(Game.DirectoryPath, "Backup"));
             tbBackupPath.Text = _backupPath;
             FormatIntroText();
         }

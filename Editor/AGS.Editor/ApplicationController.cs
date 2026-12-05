@@ -113,23 +113,7 @@ namespace AGS.Editor
 
         private void _events_GamePostLoad(Game game)
         {
-            // TODO: this may be noticably slow especially for sprites. Display some kind of
-            // progress window to notify user.
-            // Convert absolute paths to relative paths. This is an automatic fixup from when the
-            // editor stored absolute paths only
-            foreach (Sprite sprite in game.RootSpriteFolder.GetAllSpritesFromAllSubFolders())
-            {
-                sprite.SourceFile = Utilities.GetRelativeToBasePath(sprite.SourceFile, game.DirectoryPath);
-            }
-            foreach (Types.FontFile ff in game.FontFiles)
-            {
-                ff.SourceFilename = Utilities.GetRelativeToBasePath(ff.SourceFilename, game.DirectoryPath);
-            }
-            foreach (AudioClip audio in game.RootAudioClipFolder.GetAllAudioClipsFromAllSubFolders())
-            {
-                audio.SourceFileName = Utilities.GetRelativeToBasePath(audio.SourceFileName, game.DirectoryPath);
-                audio.CacheFileName = AudioComponent.GetCacheFileName(audio);
-            }
+            ProjectPaths.MakeSourcePathsRelative(game);
         }
 
         private void _agsEditor_PreSaveGame(PreSaveGameEventArgs evArgs)

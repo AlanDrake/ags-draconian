@@ -34,8 +34,8 @@ namespace AGS.Editor
         public event CheckGameScriptsHandler CheckGameScripts;
 
 		public const string BUILT_IN_HEADER_FILE_NAME = "_BuiltInScriptHeader.ash";
-        public const string OUTPUT_DIRECTORY = "Compiled";
-        public const string DATA_OUTPUT_DIRECTORY = "Data"; // subfolder in OUTPUT_DIRECTORY for data file outputs
+        public const string OUTPUT_DIRECTORY = ProjectFormat.OUTPUT_DIRECTORY;
+        public const string DATA_OUTPUT_DIRECTORY = ProjectFormat.DATA_OUTPUT_DIRECTORY;
         public const string DEBUG_OUTPUT_DIRECTORY = "_Debug"; // the run layout of the Run commands (agsbuild --data-only)
         public const string DEBUG_ROOMS_DIRECTORY = "Rooms"; // subfolder in DEBUG_OUTPUT_DIRECTORY for the compiled rooms
         public const string BUILD_TEMP_DIRECTORY = "_obj"; // agsbuild's intermediate files, cleared by each build
@@ -59,8 +59,8 @@ namespace AGS.Editor
         public readonly string[] RestrictedGameDirectories = new string[]
         {
             OUTPUT_DIRECTORY, DEBUG_OUTPUT_DIRECTORY,
-            Components.AudioComponent.AUDIO_CACHE_DIRECTORY,
-            Components.SpeechComponent.SPEECH_DIRECTORY
+            ProjectFormat.AUDIO_CACHE_DIRECTORY,
+            ProjectFormat.SPEECH_DIRECTORY
         };
 
         private Game _game;
@@ -811,7 +811,7 @@ namespace AGS.Editor
             // An upgraded project (or one with rooms to upgrade) asks for a full build once; cleared below
             forceRebuild |= _game.WorkspaceState.RequiresRebuild;
 
-            Utilities.EnsureStandardSubFoldersExist();
+            ProjectPaths.EnsureStandardSubFoldersExist();
             // In case something went wrong during the editing session (plugins can also edit the
             // game data); before the save, which agsbuild reads
             _tasks.HandleObjectIDErrors(_game);

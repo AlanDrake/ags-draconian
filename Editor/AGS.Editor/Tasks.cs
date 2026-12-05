@@ -34,7 +34,7 @@ namespace AGS.Editor
         {
             Directory.CreateDirectory(newGameDirectory);
             Directory.SetCurrentDirectory(newGameDirectory);
-            Utilities.EnsureStandardSubFoldersExist();
+            ProjectPaths.EnsureStandardSubFoldersExist();
             Factory.NativeProxy.ExtractTemplateFiles(templateFileName);
 
             if (NewGameFilesExtracted != null)
@@ -73,8 +73,8 @@ namespace AGS.Editor
             {
                 mediaRes = new string[]
                 {
-                    $"{AudioComponent.AUDIO_CACHE_DIRECTORY}/*",
-                    $"{SpeechComponent.SPEECH_DIRECTORY}/*",
+                    $"{ProjectFormat.AUDIO_CACHE_DIRECTORY}/*",
+                    $"{ProjectFormat.SPEECH_DIRECTORY}/*",
                     "preload.pcx",
                     "flic*.fl?",
                     "*.ogv"
@@ -281,7 +281,7 @@ namespace AGS.Editor
             // because when filler objects are creaed, they are already complying to the current data version.
             HandleObjectIDErrors(game);
 
-            Utilities.EnsureStandardSubFoldersExist();
+            ProjectPaths.EnsureStandardSubFoldersExist();
 
             InitSpritesAfterGameLoad(game, errors);
 
@@ -567,8 +567,8 @@ namespace AGS.Editor
                 "\"\\\"" + Path.Combine(runDirectory, AGSEditor.DEBUG_ROOMS_DIRECTORY) + "\\\"\":\"\"" + "," +
                 "\"\\\"" + Factory.AGSEditor.GameDirectory + "\\\"\":\"\"" + "," +
                 "\"\\\"" + Path.Combine(Factory.AGSEditor.GameDirectory, FontsComponent.FONT_FILES_DIRECTORY) + "\\\"\":\"\"" + "," +
-                "\"\\\"" + AudioComponent.AUDIO_CACHE_DIRECTORY + "\\\"\":\"audio\"" + "," +
-                "\"\\\"" + SpeechComponent.SPEECH_DIRECTORY + "\\\"\":\"voice\"";
+                "\"\\\"" + ProjectFormat.AUDIO_CACHE_DIRECTORY + "\\\"\":\"audio\"" + "," +
+                "\"\\\"" + ProjectFormat.SPEECH_DIRECTORY + "\\\"\":\"voice\"";
 
             // Explicit path to the file containing main game data,
             // this is to ensure that the engine won't try to scan other places

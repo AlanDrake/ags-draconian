@@ -104,7 +104,7 @@ namespace AGS.Editor
             string filter;
             // Hack around in case fileName contains subdirectories.
             if (Path.IsPathRooted(fileName))
-                filter = Utilities.GetRelativeToBasePath(fileName, path);
+                filter = ProjectPaths.GetRelativeToBasePath(fileName, path);
             else
                 filter = fileName;
             string filterPath = Path.GetDirectoryName(filter);

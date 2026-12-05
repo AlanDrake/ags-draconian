@@ -37,7 +37,7 @@ namespace AGS.Editor
             {
                 string path = value;
                 if (!string.IsNullOrEmpty(_makeRelativeToThisDir))
-                    path = Utilities.GetRelativeToBasePath(path, _makeRelativeToThisDir);
+                    path = ProjectPaths.GetRelativeToBasePath(path, _makeRelativeToThisDir);
                 tbOldPath.Text = path;
             }
         }
@@ -49,7 +49,7 @@ namespace AGS.Editor
             {
                 string path = value;
                 if (!string.IsNullOrEmpty(_makeRelativeToThisDir))
-                    path = Utilities.GetRelativeToBasePath(path, _makeRelativeToThisDir);
+                    path = ProjectPaths.GetRelativeToBasePath(path, _makeRelativeToThisDir);
                 tbNewPath.Text = path;
             }
         }

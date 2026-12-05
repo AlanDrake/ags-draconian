@@ -17,7 +17,6 @@ namespace AGS.Editor.Components
 {
     class SpeechComponent : BaseComponent
     {
-        public const string SPEECH_DIRECTORY = "Speech";
         private const string PAMELA_FILE_FILTER = "*.pam";
         private const string PAMELA_FILE_EXTENSION = ".pam";
         private const string PAPAGAYO_FILE_FILTER = "*.dat";
@@ -51,10 +50,10 @@ namespace AGS.Editor.Components
         private void _agsEditor_PreCompileGame(PreCompileGameEventArgs args)
         {
             var errors = args.Errors;
-            MakeOneLipSyncDat(SPEECH_DIRECTORY, LIP_SYNC_DATA_OUTPUT, errors);
+            MakeOneLipSyncDat(ProjectFormat.SPEECH_DIRECTORY, LIP_SYNC_DATA_OUTPUT, errors);
             // Also try compile corresponding lipsync dat for each top-level subfolder
             // inside the main Speech folder.
-            foreach (string dir in Directory.GetDirectories(SPEECH_DIRECTORY))
+            foreach (string dir in Directory.GetDirectories(ProjectFormat.SPEECH_DIRECTORY))
             {
                 MakeOneLipSyncDat(dir, LIP_SYNC_DATA_OUTPUT, errors);
             }
@@ -86,8 +85,8 @@ namespace AGS.Editor.Components
 
         private void ConvertVoiceClipsToNewNamingStyle(Game game, IWorkProgress progress, CompileMessages messages)
         {
-            var dirs = Directory.GetDirectories(SPEECH_DIRECTORY).ToList();
-            dirs.Insert(0, SPEECH_DIRECTORY);
+            var dirs = Directory.GetDirectories(ProjectFormat.SPEECH_DIRECTORY).ToList();
+            dirs.Insert(0, ProjectFormat.SPEECH_DIRECTORY);
             progress.SetProgress(dirs.Count, 0, "Upgrading speech files", autoFormatProgress: false);
 
             int progressCount = 0;

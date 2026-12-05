@@ -187,5 +187,11 @@
         public const string XML_ATTRIBUTE_VERSION = "Version";
         public const string XML_ATTRIBUTE_VERSION_INDEX = "VersionIndex";
         public const string XML_ATTRIBUTE_EDITOR_VERSION = "EditorVersion";
+
+        public const string OUTPUT_DIRECTORY = "Compiled";
+        public const string DATA_OUTPUT_DIRECTORY = "Data"; // subfolder in OUTPUT_DIRECTORY for data file outputs
+        public const string SPEECH_DIRECTORY = "Speech";
+        public const string AUDIO_CACHE_DIRECTORY = "AudioCache";
+        public const string FONT_FILES_DIRECTORY = "Fonts";
     }
 }
