@@ -192,12 +192,9 @@
     <Compile Include="Entities\GenericMessagesArgs.cs" />
     <Compile Include="Entities\UpgradeGame\UpgradeGameCommonTask.cs" />
     <Compile Include="Entities\UpgradeGame\UpgradeGameDialogsOpenFormat.cs" />
-    <Compile Include="Entities\UpgradeGame\UpgradeGameTaskBase.cs" />
     <Compile Include="Entities\UpgradeGame\UpgradeGameTextEncodingTask.cs" />
-    <Compile Include="Entities\UpgradeGame\UpgradeGameEventArgs.cs" />
     <Compile Include="Entities\UpgradeGame\UpgradeGameFontsToFontFilesTask.cs" />
     <Compile Include="Entities\UpgradeGame\UpgradeGameIntroAndBackupTask.cs" />
-    <Compile Include="Entities\UpgradeGame\IUpgradeGameTask.cs" />
     <Compile Include="Entities\UpgradeGame\UpgradeGameRoomsOptionalTask.cs" />
     <Compile Include="Entities\UpgradeGame\UpgradeGameVoiceClipsTask.cs" />
     <Compile Include="Enums\AdjustMaskOptions.cs" />
