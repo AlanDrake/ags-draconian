@@ -12,7 +12,7 @@ namespace AGS.Editor
         /// </summary>
         public static string WithException(string message, Exception ex)
         {
-            return string.Format($"{message}{Environment.NewLine}Error: {ex.Message}{Environment.NewLine}{Environment.NewLine}Error details:{Environment.NewLine}{ex.ToString()}");
+            return $"{message}{Environment.NewLine}Error: {ex.Message}{Environment.NewLine}{Environment.NewLine}Error details:{Environment.NewLine}{ex.ToString()}";
         }
     }
 }

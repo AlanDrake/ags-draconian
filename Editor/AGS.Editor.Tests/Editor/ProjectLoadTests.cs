@@ -113,21 +113,47 @@ namespace AGS.Editor
         [Test]
         public void AnExceptionIsAppendedToAMessage()
         {
-            Exception ex;
-            try
-            {
-                throw new AGSEditorException("Broken.");
-            }
-            catch (Exception caught)
-            {
-                ex = caught;
-            }
+            Exception ex = Thrown(new AGSEditorException("Broken."));
 
             string text = UserMessageText.WithException("It failed.", ex);
 
             Assert.That(text, Is.EqualTo("It failed." + Environment.NewLine + "Error: Broken." + Environment.NewLine + Environment.NewLine +
                 "Error details:" + Environment.NewLine + ex.ToString()));
             Assert.That(ex.ToString(), Does.StartWith("AGS.Types.AGSEditorException: Broken."));
+        }
+
+        [Test]
+        public void BracesInTheExceptionAreKeptAsTheyAre()
+        {
+            Exception ex = Thrown(new AGSEditorException("Bad {0}, { and }} here."));
+
+            string text = UserMessageText.WithException("It failed.", ex);
+
+            Assert.That(text, Is.EqualTo("It failed." + Environment.NewLine + "Error: Bad {0}, { and }} here." + Environment.NewLine + Environment.NewLine +
+                "Error details:" + Environment.NewLine + ex.ToString()));
+        }
+
+        [Test]
+        public void BracesInTheMessageAreKeptAsTheyAre()
+        {
+            Exception ex = Thrown(new AGSEditorException("Broken."));
+
+            string text = UserMessageText.WithException("The file {name}.agf {{0}} failed.", ex);
+
+            Assert.That(text, Does.StartWith("The file {name}.agf {{0}} failed." + Environment.NewLine + "Error: Broken." + Environment.NewLine));
+        }
+
+        // The exception after it was thrown, with its stack trace
+        private static Exception Thrown(Exception thrown)
+        {
+            try
+            {
+                throw thrown;
+            }
+            catch (Exception caught)
+            {
+                return caught;
+            }
         }
 
         [Test]
