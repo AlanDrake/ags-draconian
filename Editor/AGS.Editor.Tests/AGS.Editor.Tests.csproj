@@ -120,6 +120,7 @@
     <Compile Include="Editor\Panes\RoomLayerTreeViewTests.cs" />
     <Compile Include="Editor\ProjectFilesTests.cs" />
     <Compile Include="Editor\ProjectFileTests.cs" />
+    <Compile Include="Editor\ProjectLoadTests.cs" />
     <Compile Include="Editor\ProjectVersionTests.cs" />
     <Compile Include="Editor\ScriptNamesTests.cs" />
     <Compile Include="Editor\Translations\TranslationTests.cs" />

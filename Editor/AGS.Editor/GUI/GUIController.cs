@@ -198,7 +198,7 @@ namespace AGS.Editor
         {
             if (ex != null)
             {
-                message = string.Format($"{message}{Environment.NewLine}Error: {ex.Message}{Environment.NewLine}{Environment.NewLine}Error details:{Environment.NewLine}{ex.ToString()}");
+                message = UserMessageText.WithException(message, ex);
             }
             ShowMessage(message, icon);
         }

@@ -482,122 +482,15 @@ namespace AGS.Editor
         }
 
         /// <summary>
-        /// Loads the project's user data file (Game.agf.user): the per-user editor state, that is the
-        /// components' preferences, the open windows and the workspace state. The file is ancillary and
-        /// must never keep the project from opening: when any part of it cannot be read, the user is
-        /// warned, the state starts from defaults, and the file is deleted (the next save writes a new one).
+        /// Reads the project's files into the current game (ProjectFile) and raises the editor's
+        /// events of the user data and of the game file.
         /// </summary>
-        private void LoadUserDataFile(string fileName)
-        {
-            try
-            {
-                XmlNode docNode = ProjectFile.ReadUserData(fileName);
-                Factory.Events.OnLoadedUserData(docNode);
-                _game.WorkspaceState.FromXml(docNode);
-                return;
-            }
-            catch (Exception ex)
-            {
-                Factory.GUIController.ShowError("Unable to read the user preferences file for this project (" + Path.GetFileName(fileName) +
-                    "). The file has been reset, so the editor's preferences for this project start from defaults.", ex, MessageBoxIcon.Warning);
-            }
-
-            Factory.Events.OnLoadedUserData(null);
-            _game.WorkspaceState.FromXml(null);
-            try
-            {
-                File.Delete(fileName);
-            }
-            catch (Exception)
-            {
-                // Not deletable (locked, read-only): the next save overwrites it
-            }
-        }
-
-        private void VerifyGameNotAlreadyOpenInAnotherEditor()
-        {
-            try
-            {
-                try
-                {
-                    File.Delete(ProjectFormat.LOCK_FILE_NAME);
-                }
-                catch (UnauthorizedAccessException)
-                {
-                    File.SetAttributes(ProjectFormat.LOCK_FILE_NAME, FileAttributes.Normal);
-                    File.Delete(ProjectFormat.LOCK_FILE_NAME);
-                }
-            }
-            catch
-            {
-                throw new AGSEditorException("Cannot load the game, because it is already open in another copy of the AGS Editor");
-            }
-        }
-
         public void LoadGameFile(string fileName)
         {
-            if (File.Exists(ProjectFormat.LOCK_FILE_NAME))
-            {
-                VerifyGameNotAlreadyOpenInAnotherEditor();
-            }
-
-            if (File.Exists(fileName + ProjectFormat.USER_DATA_FILE_SUFFIX))
-            {
-                LoadUserDataFile(fileName + ProjectFormat.USER_DATA_FILE_SUFFIX);
-            }
-            else
-            {
-                Factory.Events.OnLoadedUserData(null);
-            }
-
-            XmlDocument doc = new XmlDocument();
-            doc.Load(fileName);
-            if (doc.DocumentElement.Name != ProjectFormat.XML_ROOT_NODE_NAME)
-            {
-                throw new AGSEditorException("Invalid game data file. This is not a valid AGS game.");
-            }
-
-            string gameSavedWithEditorVersion = null;
-            XmlAttribute editorVersionNode = doc.DocumentElement.Attributes[ProjectFormat.XML_ATTRIBUTE_EDITOR_VERSION];
-            if (editorVersionNode != null)
-            {
-                gameSavedWithEditorVersion = editorVersionNode.InnerText;
-            }
-
-            string fileVersion = doc.DocumentElement.Attributes[ProjectFormat.XML_ATTRIBUTE_VERSION].InnerXml;
-            System.Version primaryVersion;
-            if (!System.Version.TryParse(fileVersion, out primaryVersion))
-            {
-                throw new AGSEditorException("Game data file has an invalid version identifier.");
-            }
-
-            // Numeric version indexes have been used in a long range of Editors between 3.0 and 4.0;
-            // we optionally check it too if it's present.
-            int? versionIndex = null;
-            XmlAttribute versionIndexNode = doc.DocumentElement.Attributes[ProjectFormat.XML_ATTRIBUTE_VERSION_INDEX];
-            if (versionIndexNode != null)
-            {
-                versionIndex = Convert.ToInt32(versionIndexNode.InnerText);
-            }
-
-            // Refuses a project newer than this editor or older than AGS 4.0; a project without
-            // a version index gets one derived from its version, in case we still use this
-            // somewhere in code (or if Editor plugins use it)
-            int savedVersionIndex = ProjectVersion.Check(primaryVersion, versionIndex, gameSavedWithEditorVersion);
-
-            _game.SavedXmlVersion = primaryVersion;
-            _game.SavedXmlVersionIndex = savedVersionIndex;
-            _game.SavedXmlEditorVersion = new System.Version(gameSavedWithEditorVersion);
-            try
-            { // Try to retrieve the xml encoding declaration, to be used as a fallback for older projects
-                XmlDeclaration dec = doc.FirstChild as XmlDeclaration;
-                _game.SavedXmlEncodingCodePage = Encoding.GetEncoding(dec.Encoding).CodePage;
-            }
-            catch (Exception) {}
-
-			_game.FromXml(doc.DocumentElement);
-
-            Factory.Events.OnGameLoad(doc.DocumentElement);
+            ProjectFile.CheckNotOpenInAnotherEditor();
+            ProjectFile.LoadUserData(fileName + ProjectFormat.USER_DATA_FILE_SUFFIX, _game, Factory.Events.OnLoadedUserData, Factory.GUIController);
+            XmlNode rootNode = ProjectFile.ReadGameFile(fileName, _game);
+            Factory.Events.OnGameLoad(rootNode);
         }
 
         public void RefreshEditorAfterGameLoad(Game newGame, CompileMessages errors)
@@ -626,15 +519,7 @@ namespace AGS.Editor
 
             CloseLockFile();
 
-            try
-            {
-                _lockFile = File.Create(ProjectFormat.LOCK_FILE_NAME, 32, FileOptions.DeleteOnClose);
-            }
-            catch (UnauthorizedAccessException)
-            {
-                // If the whole game folder is read-only, don't worry about it
-                _lockFile = null;
-            }
+            _lockFile = ProjectFile.TakeLock();
         }
 
         private void CloseLockFile()
