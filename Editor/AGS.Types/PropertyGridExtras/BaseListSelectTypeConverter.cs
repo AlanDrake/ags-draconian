@@ -62,7 +62,8 @@ namespace AGS.Types
         {
             foreach (KeyValuePair<TKey, TValue> entry in GetValueList(context))
             {
-                if (entry.Value == displayObject)
+                // By value: a text typed into the grid or read from a request is not the list's instance
+                if (EqualityComparer<TValue>.Default.Equals(entry.Value, displayObject))
                 {
                     return entry.Key;
                 }

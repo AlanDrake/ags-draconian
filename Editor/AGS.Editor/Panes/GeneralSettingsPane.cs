@@ -78,13 +78,22 @@ namespace AGS.Editor
 
         private void gameSettings_PropertyValueChanged(object s, PropertyValueChangedEventArgs e)
         {
+            // A value that a rule of the model refuses is written back (the main window's grid does the same)
+            string refusal = GridEdits.TakeBackRefused(Factory.AGSEditor.CurrentGame, propertyGrid.SelectedObjects, e.ChangedItem, e.OldValue);
+            if (refusal != null)
+            {
+                propertyGrid.Refresh();
+                Factory.GUIController.ShowMessage(refusal, MessageBoxIcon.Warning);
+                return;
+            }
+
             // TODO: I find it kind of wrong that general settings pane class decides which
             // properties need to call OnGameSettingsChanged, and which do not need. Perhaps
             // call it all the time?
             // TODO: find a better solution rather than detecting property by the title of the label
             if (e.ChangedItem.Label == AGS.Types.Settings.PROPERTY_GAME_NAME)
             {
-                Factory.AGSEditor.CurrentGame.Settings.SaveGameFolderName = Factory.AGSEditor.CurrentGame.Settings.GameName;
+                EditRules.Applied(Factory.AGSEditor.CurrentGame, Factory.AGSEditor.CurrentGame.Settings, "GameName", e.OldValue);
                 Factory.GUIController.GameNameUpdated();
 
                 DeleteAllCompiledTranslations();

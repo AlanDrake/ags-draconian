@@ -1,4 +1,4 @@
-using AGS.Editor.TextProcessing;
+﻿using AGS.Editor.TextProcessing;
 using AGS.Types;
 using System;
 using System.Collections.Generic;
@@ -238,8 +238,7 @@ namespace AGS.Editor.Components
         private void OnItemIDOrNameChanged(Dialog item, bool name_only)
         {
             // If it was ID, then DialogRef was updated first, so sync only name here
-            var dialogRef = _items.First((KeyValuePair<string, DialogRef> itemRef) => { return itemRef.Value.Dialog == item; });
-            dialogRef.Value.ScriptName = item.ScriptName;
+            EditRules.Applied(_agsEditor.CurrentGame, item, "ScriptName", null);
 
             // Refresh tree, property grid and open windows
             if (name_only)
@@ -317,15 +316,8 @@ namespace AGS.Editor.Components
 
             if (propertyName == "ScriptName")
             {
-                if (_agsEditor.CurrentGame.IsScriptNameAlreadyUsed(itemBeingEdited.ScriptName, itemBeingEdited))
-                {
-                    _guiController.ShowMessage("This script name is already used by another item.", MessageBoxIcon.Warning);
-                    itemBeingEdited.ScriptName = (string)oldValue;
-                }
-                else
-                {
-                    OnItemIDOrNameChanged(itemBeingEdited, true);
-                }
+                // A name that EditRules.Check refuses was taken back before (GridEdits)
+                OnItemIDOrNameChanged(itemBeingEdited, true);
             }
         }
 

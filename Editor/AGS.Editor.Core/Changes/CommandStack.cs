@@ -59,7 +59,8 @@ namespace AGS.Editor
 
         /// <summary>
         /// Runs the command's Do, then puts the command on the stack in place of the commands undone,
-        /// which can no longer be redone. When Do throws, the stack is left as it was.
+        /// which can no longer be redone. When Do throws, the stack is left as it was: also with a
+        /// NothingChangedException, from a command that found nothing changed.
         /// </summary>
         public void Execute(IProjectCommand command)
         {

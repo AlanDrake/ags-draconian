@@ -205,17 +205,9 @@ namespace AGS.Editor.Components
         {
             if (propertyName == "ScriptName")
             {
+                // A name that EditRules.Check refuses was taken back before (GridEdits)
                 InventoryItem itemToChange = ((InventoryEditor)_guiController.ActivePane.Control).ItemToEdit;
-
-                if (_agsEditor.CurrentGame.IsScriptNameAlreadyUsed(itemToChange.ScriptName, itemToChange))
-                {
-                    _guiController.ShowMessage("This script name is already used by another item.", MessageBoxIcon.Warning);
-                    itemToChange.ScriptName = (string)oldValue;
-                }
-                else
-                {
-                    OnItemIDOrNameChanged(itemToChange, true);
-                }
+                OnItemIDOrNameChanged(itemToChange, true);
             }
         }
 

@@ -1,0 +1,301 @@
+﻿using AGS.Types;
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Linq;
+
+namespace AGS.Editor
+{
+    /// <summary>
+    /// The model part of what the editor's property handlers do when a property of the grid changes,
+    /// keyed by the property's name (PropertyDescriptor.Name, not the display name the handlers are
+    /// given): the check that may refuse a value, and the follow-up that changes the model after the
+    /// write. The handlers and the MCP server's set call the same functions: a handler checks after the
+    /// grid wrote the value and writes the old value back with the message, a set checks before it
+    /// writes anything. Refusal says what a set does not take (because the editor's handler asks a
+    /// question, renames files or reads files through native code), in words for the one who calls set:
+    /// what the property is and where in the editor it is changed.
+    /// </summary>
+    public static class EditRules
+    {
+        public const string SCRIPT_NAME_USED = "This script name is already used by another item.";
+
+        private sealed class RefusedProperty
+        {
+            public Type Type;
+            public string Name;
+            public string Reason;
+        }
+
+        // What the property is, that set does not change it, and where in the editor it is changed
+        private static readonly RefusedProperty[] RefusedProperties =
+        {
+            new RefusedProperty { Type = typeof(Settings), Name = nameof(Settings.ColorDepth),
+                Reason = "the game's color depth: set does not change it yet; it is changed in the editor's general settings, which ask " +
+                    "whether to go on and remap the game's colors" },
+            new RefusedProperty { Type = typeof(Settings), Name = nameof(Settings.CustomResolution),
+                Reason = "the game's resolution: set does not change it yet; it is changed in the editor's general settings, which ask " +
+                    "whether to resize the GUIs" },
+            new RefusedProperty { Type = typeof(Settings), Name = nameof(Settings.GameTextEncoding),
+                Reason = "the game's text format: set does not change it yet; it is changed in the editor's general settings, which ask " +
+                    "whether to go on and convert the game's files" },
+            new RefusedProperty { Type = typeof(Settings), Name = nameof(Settings.BuildTargets),
+                Reason = "the platforms the game is built for: set does not change them yet; they are chosen in the editor's general " +
+                    "settings, which offer only the platforms this editor can build" },
+            new RefusedProperty { Type = typeof(Dialog), Name = nameof(Dialog.ScriptName),
+                Reason = "a dialog's script name, which also names its files: set does not change it yet; it is changed in the editor's " +
+                    "properties of the dialog, which renames the files" },
+            new RefusedProperty { Type = typeof(Font), Name = nameof(Font.FontFileName),
+                Reason = "the file a font is made from: set does not change it yet; it is changed in the editor's font pane, which " +
+                    "reads the file" },
+            new RefusedProperty { Type = typeof(GUIButton), Name = nameof(GUIButton.Image),
+                Reason = "a button's image: set does not change it yet; it is changed in the GUI editor, which also gives the button " +
+                    "the sprite's size" },
+        };
+
+        private sealed class SetterSideEffect
+        {
+            public Type Type;
+            public string Name;
+            public string[] AlsoWritten;
+        }
+
+        private static readonly SetterSideEffect[] SetterSideEffects =
+        {
+            // Movement on the axes apart starts from the uniform speed when the X speed is 0
+            new SetterSideEffect { Type = typeof(Character), Name = nameof(Character.UniformMovementSpeed), AlsoWritten = new[] { "MovementSpeedX", "MovementSpeedY" } },
+        };
+
+        /// <summary>
+        /// The other properties of the object that the property's setter may write; an undo writes their
+        /// values back after the property's.
+        /// </summary>
+        public static IReadOnlyList<string> AlsoWrittenBySetter(object target, string propertyName)
+        {
+            SetterSideEffect effect = SetterSideEffects.FirstOrDefault(e => e.Type.IsInstanceOfType(target) && e.Name == propertyName);
+            return effect != null ? effect.AlsoWritten : new string[0];
+        }
+
+        /// <summary>
+        /// Why a set does not take the property, or null when it does.
+        /// </summary>
+        public static string Refusal(object target, PropertyDescriptor descriptor)
+        {
+            if (descriptor.IsReadOnly)
+            {
+                return "the property is read-only in the editor's property grid: set does not change it";
+            }
+            if (target is IRoom)
+            {
+                return "a room's property: set does not change rooms yet; a room is changed in the editor's room editor";
+            }
+            if (target is Script)
+            {
+                return "a script's module information: set does not change it yet; it is changed in the editor's properties of the " +
+                    "script, and the script's text is a file to edit";
+            }
+            RefusedProperty refused = RefusedProperties.FirstOrDefault(r => r.Type.IsInstanceOfType(target) && r.Name == descriptor.Name);
+            if (refused != null)
+            {
+                return refused.Reason;
+            }
+            if (!descriptor.Converter.CanConvertFrom(PropertyAccess.ContextOf(target, descriptor), typeof(string)))
+            {
+                return "a value made of parts or edited in a dialog: set does not change it yet; it is changed in the editor's " +
+                    "property grid";
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// The message that refuses the value that the property holds, or null when it is taken: both
+        /// CheckHeld and CheckName. The grid's side (GridEdits) checks the value after the grid wrote it.
+        /// </summary>
+        public static string Check(Game game, object target, string propertyName, object value)
+        {
+            return CheckHeld(game, target, propertyName, value) ?? CheckName(game, target, propertyName, value);
+        }
+
+        /// <summary>
+        /// The message that refuses a script name that another object uses, or null: with the cases of the
+        /// types that the script also knows by another name (a character cEgo declares EGO, a GUI gMain
+        /// declares MAIN; a view's and a sprite's names are declared in upper case). A set checks it on the
+        /// value asked for, before anything is written.
+        /// </summary>
+        public static string CheckName(Game game, object target, string propertyName, object value)
+        {
+            string name = value as string ?? string.Empty;
+            bool used;
+            if (target is Character && propertyName == "ScriptName")
+            {
+                used = IsUsedWithPrefix(game, target, name, "c");
+            }
+            else if (target is GUI && (propertyName == "ScriptName" || propertyName == "Name"))
+            {
+                // GUI.Name is ScriptName under another name, and the grid shows both
+                used = IsUsedWithPrefix(game, target, name, "g");
+            }
+            else if ((target is View || target is Sprite) && propertyName == "ScriptName")
+            {
+                // The sprite's setter makes the name upper case
+                used = game.IsScriptNameAlreadyUsed(name.ToUpperInvariant(), target);
+            }
+            else if ((target is GUIControl || target is InventoryItem || target is Dialog || target is AudioClip) &&
+                propertyName == "ScriptName")
+            {
+                used = game.IsScriptNameAlreadyUsed(name, target);
+            }
+            else
+            {
+                return null;
+            }
+            return used ? SCRIPT_NAME_USED : null;
+        }
+
+        /// <summary>
+        /// The message that refuses the number of a view or a sprite that the game does not have, for a
+        /// property that the grid edits with the view or sprite selector (PropertyAccess.KindOf), or null;
+        /// 0 is none for each of them. Judged on the value the property holds after the write, as the grid
+        /// can judge only that: a setter may make the value asked for another one (a character's view
+        /// setter makes -1 0).
+        /// </summary>
+        public static string CheckHeld(Game game, object target, string propertyName, object value)
+        {
+            PropertyDescriptor descriptor = TypeDescriptor.GetProperties(target)[propertyName];
+            if (descriptor == null || !(value is int) || (int)value == 0)
+            {
+                return null;
+            }
+            int number = (int)value;
+            string kind = PropertyAccess.KindOf(descriptor);
+            if (kind == PropertyAccess.KIND_VIEW && game.FindViewByID(number) == null)
+            {
+                return "There is no view " + number + ".";
+            }
+            if (kind == PropertyAccess.KIND_SPRITE && game.RootSpriteFolder.FindSpriteByID(number, true) == null)
+            {
+                return "There is no sprite " + number + ".";
+            }
+            return null;
+        }
+
+        private static bool IsUsedWithPrefix(Game game, object target, string name, string prefix)
+        {
+            bool used = game.IsScriptNameAlreadyUsed(name, target);
+            if (name.StartsWith(prefix) && name.Length > 1)
+            {
+                used |= game.IsScriptNameAlreadyUsed(name.Substring(1).ToUpperInvariant(), target);
+            }
+            return used;
+        }
+
+        /// <summary>
+        /// The model's follow-up after the property was written (oldValue is its value before): a
+        /// cursor's event in the interaction schema, a dialog's reference in Game.agf, the z-order of a
+        /// GUI's other controls, the save folder after the game's title. Returns what takes the
+        /// follow-up back, to be run before the old value is written back (an undo), or null when there
+        /// was no follow-up.
+        /// </summary>
+        public static Action Applied(Game game, object target, string propertyName, object oldValue)
+        {
+            MouseCursor cursor = target as MouseCursor;
+            if (cursor != null && (propertyName == "Name" || propertyName == "CreateEvent" ||
+                propertyName == "EventLabel" || propertyName == "EventFunctionName"))
+            {
+                InteractionSchema schema = InteractionSchema.Instance;
+                InteractionEvent[] events = schema.Events;
+                SyncCursorsWithInteractionSchema(game.Cursors, schema);
+                return () => schema.Events = events;
+            }
+
+            Dialog dialog = target as Dialog;
+            if (dialog != null && propertyName == "ScriptName")
+            {
+                DialogRef reference = game.DialogFlatList.FirstOrDefault(r => r.Dialog == dialog);
+                if (reference == null)
+                {
+                    return null;
+                }
+                string name = reference.ScriptName;
+                reference.ScriptName = dialog.ScriptName;
+                return () => reference.ScriptName = name;
+            }
+
+            GUIControl control = target as GUIControl;
+            if (control != null && control.Parent != null && propertyName == "ZOrder")
+            {
+                List<GUIControl> controls = control.Parent.Controls.ToList();
+                int[] zOrders = controls.Select(c => c.ZOrder).ToArray();
+                UpdateControlsZOrder(control.Parent, control, (int)oldValue, control.ZOrder);
+                return () =>
+                {
+                    for (int i = 0; i < controls.Count; ++i)
+                    {
+                        controls[i].ZOrder = zOrders[i];
+                    }
+                };
+            }
+
+            Settings settings = target as Settings;
+            if (settings != null && propertyName == "GameName")
+            {
+                string folder = settings.SaveGameFolderName;
+                settings.SaveGameFolderName = settings.GameName;
+                return () => settings.SaveGameFolderName = folder;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Gives the schema an interaction event for each cursor that creates one, in place of the events
+        /// it had.
+        /// </summary>
+        public static void SyncCursorsWithInteractionSchema(IList<MouseCursor> cursors, InteractionSchema schema)
+        {
+            // TODO: maybe don't reset everything every time, but only do necessary change to the list?
+            List<InteractionEvent> events = new List<InteractionEvent>();
+            foreach (var cursor in cursors)
+            {
+                if (cursor.CreateEvent)
+                {
+                    string eventName = Utilities.RemoveInvalidCharactersFromScriptName(cursor.Name);
+                    string displayName = string.IsNullOrWhiteSpace(cursor.EventLabel) ? cursor.Name : cursor.EventLabel;
+                    string functionSuffix = string.IsNullOrWhiteSpace(cursor.EventFunctionName) ? eventName : cursor.EventFunctionName;
+                    events.Add(new InteractionEvent(cursor.ID, cursor.EventUID, eventName, displayName, functionSuffix));
+                }
+            }
+            schema.Events = events.ToArray();
+        }
+
+        /// <summary>
+        /// Moves the control from its old z-order to the new one, clamped to the GUI's controls; the
+        /// controls between the two shift by one towards the free place.
+        /// </summary>
+        public static void UpdateControlsZOrder(GUI gui, GUIControl thisControl, int oldZorder, int newZorder)
+        {
+            newZorder = Math.Max(0, Math.Min(newZorder, gui.Controls.Count - 1));
+            if (oldZorder == newZorder)
+                return; // no change
+
+            bool move_back = newZorder < oldZorder; // back is at zero index
+            int left = move_back ? newZorder : oldZorder;
+            int right = move_back ? oldZorder : newZorder;
+            foreach (GUIControl control in gui.Controls)
+            {
+                int i_zorder = control.ZOrder;
+                if (control == thisControl)
+                {
+                    control.ZOrder = newZorder; // the control we are moving
+                }
+                else if (i_zorder >= left && i_zorder <= right)
+                {
+                    // controls in between old and new positions shift towards free place
+                    if (move_back)
+                        control.ZOrder = (i_zorder + 1); // move to front
+                    else
+                        control.ZOrder = (i_zorder - 1); // move to back
+                }
+            }
+        }
+    }
+}

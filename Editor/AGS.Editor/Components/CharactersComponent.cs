@@ -252,21 +252,9 @@ namespace AGS.Editor.Components
 
             if (propertyName == Character.PROPERTY_NAME_SCRIPTNAME)
             {
-                bool nameInUse = _agsEditor.CurrentGame.IsScriptNameAlreadyUsed(itemBeingEdited.ScriptName, itemBeingEdited);
-                if (itemBeingEdited.ScriptName.StartsWith("c") && itemBeingEdited.ScriptName.Length > 1)
-                {
-                    nameInUse |= _agsEditor.CurrentGame.IsScriptNameAlreadyUsed(itemBeingEdited.ScriptName.Substring(1).ToUpperInvariant(), itemBeingEdited);
-                }
-                if (nameInUse)
-                {
-                    _guiController.ShowMessage("This script name is already used by another item.", MessageBoxIcon.Warning);
-                    itemBeingEdited.ScriptName = (string)oldValue;
-                }
-                else
-                {
-                    OnItemIDOrNameChanged(itemBeingEdited, true);
-                    OnCharacterIDChanged?.Invoke(this, new CharacterIDChangedEventArgs(itemBeingEdited, itemBeingEdited.ID));
-                }
+                // A name that EditRules.Check refuses was taken back before (GridEdits)
+                OnItemIDOrNameChanged(itemBeingEdited, true);
+                OnCharacterIDChanged?.Invoke(this, new CharacterIDChangedEventArgs(itemBeingEdited, itemBeingEdited.ID));
             }
             else if (propertyName == Character.PROPERTY_NAME_DISPLAYNAME)
             {

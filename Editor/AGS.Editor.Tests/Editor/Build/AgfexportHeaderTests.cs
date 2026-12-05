@@ -107,7 +107,7 @@ namespace AGS.Editor.Build
             game.SavedXmlVersionIndex = 0;
             game.SavedXmlEditorVersion = new System.Version(root.GetAttribute("EditorVersion"));
             game.FromXml(root);
-            Tasks.SyncCursorsWithInteractionSchema(game.Cursors, InteractionSchema.Instance);
+            EditRules.SyncCursorsWithInteractionSchema(game.Cursors, InteractionSchema.Instance);
             return game;
         }
 

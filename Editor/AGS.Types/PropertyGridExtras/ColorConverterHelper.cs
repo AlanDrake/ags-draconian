@@ -8,38 +8,62 @@ namespace AGS.Types
         public static GameColorDepth ColorMode = GameColorDepth.TrueColor;
         public const int SpecialColorSlotCount = 32;
 
-        public static Color ColorFromString(string value)
+        /// <summary>
+        /// The color of a text in one of the forms that the property grid takes (CustomColorConverter's
+        /// TEXT_FORMS); false for a text that is none of them, or has a part out of 0 to 255. An empty text
+        /// and "0" are transparent.
+        /// </summary>
+        public static bool TryColorFromString(string value, out Color color)
         {
             value = value.Trim();
-            if (string.IsNullOrEmpty(value))
-                return Color.FromArgb(0); // return transparent color on failure
+            color = Color.FromArgb(0);
             // Special case: input "0" is a shortcut for "transparent"
-            if (value == "0")
-                return Color.FromArgb(0);
+            if (value.Length == 0 || value == "0")
+                return true;
 
             // First check explicit notations
             if (value.StartsWith("#"))
             {
-                return Utilities.ColorFromHTMLHex(value);
+                color = Utilities.ColorFromHTMLHex(value);
             }
             else if (value.StartsWith("0x"))
             {
-                return Utilities.ColorFromARGBHex(value);
+                color = Utilities.ColorFromARGBHex(value);
             }
+            else
+            {
+                // If there's no explicit notation prefix, then try to parse as a HTML hex (expect failure!),
+                // then as color components separated either by comma or semicolon
+                color = Utilities.ColorFromHTMLHex(value);
+                if (color.IsEmpty)
+                    color = AGS.Types.Utilities.ColorFromSeparatedRGBA(value, ',');
+                if (color.IsEmpty)
+                    color = AGS.Types.Utilities.ColorFromSeparatedRGBA(value, ';');
+            }
+            return !color.IsEmpty;
+        }
 
-            // If there's no explicit notation prefix, then try to parse as a HTML hex (expect failure!)
-            Color color = Utilities.ColorFromHTMLHex(value);
-            if (!color.IsEmpty)
-                return color;
+        /// <summary>
+        /// The color of the text, transparent for a text that is none of the forms.
+        /// </summary>
+        public static Color ColorFromString(string value)
+        {
+            Color color;
+            return TryColorFromString(value, out color) ? color : Color.FromArgb(0); // return transparent color on failure
+        }
 
-            // If it's not hex of any kind, then try to parse as color components
-            // separated either by comma or semicolon
-            color = AGS.Types.Utilities.ColorFromSeparatedRGBA(value, ',');
-            if (color.IsEmpty)
-                color = AGS.Types.Utilities.ColorFromSeparatedRGBA(value, ';');
-            if (!color.IsEmpty)
-                return color;
-            return Color.FromArgb(0); // return transparent color on failure
+        /// <summary>
+        /// The color of the text; a FormatException for a text that is none of the forms. What the property
+        /// grid reads from what is typed into a cell.
+        /// </summary>
+        public static Color ReadColor(string value)
+        {
+            Color color;
+            if (!TryColorFromString(value, out color))
+            {
+                throw new FormatException("\"" + value + "\" is not a color; a color is " + CustomColorConverter.TEXT_FORMS + ".");
+            }
+            return color;
         }
 
         public static string ColorToString(Color color)
@@ -63,8 +87,19 @@ namespace AGS.Types
 
         public static int AgsColorNumberFromRGBString(string value)
         {
-            Color color = ColorFromString(value);
+            Color color = ReadColor(value);
             return AGSColor.ColorMapper.MapRgbColorToAgsColorNumber(color);
+        }
+
+        /// <summary>
+        /// The color number of the text as AgsColorNumberFromString gives it; a FormatException for a text
+        /// that is none of the forms.
+        /// </summary>
+        public static int ReadAgsColorNumber(string value)
+        {
+            if (ColorMode == GameColorDepth.Palette)
+                return int.Parse(value);
+            return AGSColor.ColorMapper.MapRgbColorToAgsColorNumber(ReadColor(value));
         }
 
         public static string AgsColorNumberToString(int value)

@@ -447,6 +447,7 @@
     <Compile Include="Panes\BigPropertySheet.Designer.cs">
       <DependentUpon>BigPropertySheet.cs</DependentUpon>
     </Compile>
+    <Compile Include="GUI\GridEdits.cs" />
     <Compile Include="GUI\GUIController.cs" />
     <Compile Include="Panes\GUIEditor.cs">
       <SubType>UserControl</SubType>

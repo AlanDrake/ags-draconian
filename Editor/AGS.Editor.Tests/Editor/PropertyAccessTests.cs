@@ -1,0 +1,373 @@
+﻿using AGS.Types;
+using NUnit.Framework;
+using System;
+using System.ComponentModel;
+using System.Drawing;
+using System.Globalization;
+using System.Linq;
+using System.Threading;
+
+namespace AGS.Editor
+{
+    /// <summary>
+    /// The properties of an object as the property grid shows them (PropertyAccess): the description of
+    /// each, the values as plain .NET values or invariant text, the conversion of a value through the
+    /// property's converter or as a number or bool, and the properties that are not set by name. The
+    /// sample's character cOne is the usual target; the current culture is Italian in each test, so that
+    /// a conversion that used it would read "0,5" where the invariant text is "0.5".
+    /// </summary>
+    [TestFixture]
+    public class PropertyAccessTests
+    {
+        private Game _game;
+        private Character _character;
+        private CultureInfo _oldCulture;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _game = ProjectSamples.LoadGame();
+            _character = _game.Characters.Single(c => c.ScriptName == "cOne");
+            _oldCulture = Thread.CurrentThread.CurrentCulture;
+            Thread.CurrentThread.CurrentCulture = new CultureInfo("it-IT");
+            RoomListTypeConverter.SetRoomList(_game.Rooms);
+            CustomColorConverter.ColorMode = _game.Settings.ColorDepth;
+            AGSColor.ColorMapper = new GameColorMapper(_game);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            Thread.CurrentThread.CurrentCulture = _oldCulture;
+            ProjectSamples.ResetSharedState();
+        }
+
+        private PropertyDescriptor Descriptor(string name)
+        {
+            return PropertyAccess.Find(_character, name);
+        }
+
+        private object Convert(string name, object value)
+        {
+            return PropertyAccess.Convert(_character, Descriptor(name), value);
+        }
+
+        private string ConvertError(string name, object value)
+        {
+            return Assert.Throws<AGSEditorException>(() => Convert(name, value)).Message;
+        }
+
+        [Test]
+        public void DescribeListsWhatTheGridLists()
+        {
+            string[] grid = TypeDescriptor.GetProperties(_character, new Attribute[] { BrowsableAttribute.Yes })
+                .Cast<PropertyDescriptor>().Select(p => p.Name).ToArray();
+
+            string[] described = PropertyAccess.Describe(_character).Select(p => p.Name).ToArray();
+
+            Assert.That(described, Is.EqualTo(grid));
+            Assert.That(described, Does.Contain("ScriptName").And.Contain("SpeechColor"));
+            Assert.That(described, Does.Not.Contain("Interactions").And.Not.Contain("OnAnyClick"), "the Events tab's");
+        }
+
+        // Font hides its outline thickness unless the outline is automatic (Font.GetProperties)
+        [Test]
+        public void APropertyThatTheTypeHidesByStateIsAbsent()
+        {
+            AGS.Types.Font font = _game.Fonts[0];
+            font.OutlineStyle = FontOutlineStyle.None;
+            Assert.That(PropertyAccess.Describe(font).Select(p => p.Name), Does.Not.Contain("AutoOutlineThickness"));
+
+            font.OutlineStyle = FontOutlineStyle.Automatic;
+            Assert.That(PropertyAccess.Describe(font).Select(p => p.Name), Does.Contain("AutoOutlineThickness"));
+        }
+
+        [Test]
+        public void ADescriptionGivesWhatTheGridShows()
+        {
+            PropertyDescription[] all = PropertyAccess.Describe(_character).ToArray();
+
+            PropertyDescription id = all.Single(p => p.Name == "ID");
+            Assert.That(id.ReadOnly, Is.True);
+            Assert.That(id.Settable, Is.False);
+            Assert.That(id.Refusal, Is.Not.Empty);
+            Assert.That(id.TypeName, Is.EqualTo("Int32"));
+            Assert.That(id.Category, Is.EqualTo(TypeDescriptor.GetProperties(_character)["ID"].Category), "as the grid shows it, translated");
+            Assert.That(id.Description, Is.EqualTo("The ID number of the character"));
+
+            PropertyDescription blendMode = all.Single(p => p.Name == "BlendMode");
+            Assert.That(blendMode.Settable, Is.True);
+            Assert.That(blendMode.Refusal, Is.Null);
+            Assert.That(blendMode.StandardValues, Does.Contain(PropertyAccess.Get(_character, "BlendMode")));
+            Assert.That(blendMode.StandardValues.Count, Is.EqualTo(Enum.GetValues(typeof(BlendMode)).Length));
+
+            PropertyDescription room = all.Single(p => p.Name == "StartingRoom");
+            Assert.That(room.StandardValues, Is.EqualTo(new[] { "(None)", "1: run test stage 1", "2: run test stage 2" }));
+
+            PropertyDescription speechColor = all.Single(p => p.Name == "SpeechColor");
+            Assert.That(speechColor.StandardValues, Is.Null);
+            Assert.That(speechColor.DisplayName, Is.EqualTo("SpeechColor"));
+
+            AGS.Types.Font font = _game.Fonts[0];
+            PropertyDescription size = PropertyAccess.Describe(font).Single(p => p.Name == "PointSize");
+            Assert.That(size.DisplayName, Is.EqualTo("Font Size"));
+        }
+
+        [Test]
+        public void AValueIsItselfOrItsInvariantText()
+        {
+            _character.GraphicOffset = new Point(-3, 4);
+
+            Assert.That(PropertyAccess.Get(_character, "AnimationDelay"), Is.EqualTo(_character.AnimationDelay).And.TypeOf<int>());
+            Assert.That(PropertyAccess.Get(_character, "Clickable"), Is.EqualTo(_character.Clickable).And.TypeOf<bool>());
+            Assert.That(PropertyAccess.Get(_character, "ScriptName"), Is.EqualTo("cOne"));
+            Assert.That(PropertyAccess.Get(_character, "BlendMode"), Is.TypeOf<string>());
+            Assert.That(PropertyAccess.Get(_character, "GraphicOffset"), Is.EqualTo("-3, 4"), "invariant, not the Italian \"-3; 4\"");
+        }
+
+        // The window run of cut 5: a get gave -240556 for the color the grid shows as 252; 84; 84, and
+        // 1 for the starting room the grid shows as 1: run test stage 1
+        [Test]
+        public void AnIntWithItsOwnConverterIsTheTextTheGridShows()
+        {
+            _character.SpeechColor = -240556;
+            _character.StartingRoom = 1;
+
+            Assert.That(PropertyAccess.Get(_character, "SpeechColor"), Is.EqualTo("252; 84; 84"));
+            Assert.That(PropertyAccess.Get(_character, "StartingRoom"), Is.EqualTo("1: run test stage 1"));
+        }
+
+        // The window run of cut 5: set SpeechColor 12345 stored 12345, which the grid shows as 0; the
+        // digits typed into the grid's cell give 0xFF012345, shown as 1; 35; 69
+        [Test]
+        public void ANumberForAPropertyWithItsOwnConverterIsReadAsItsDigitsAre()
+        {
+            Assert.That(Convert("SpeechColor", 12345), Is.EqualTo(unchecked((int)0xFF012345)));
+            _character.SpeechColor = unchecked((int)0xFF012345);
+            Assert.That(PropertyAccess.Get(_character, "SpeechColor"), Is.EqualTo("1; 35; 69"));
+
+            Assert.That(Convert("StartingRoom", 2), Is.EqualTo(2), "a list's key, whose digits the list does not read, as it is");
+        }
+
+        // A value whose text the converter does not read back as the same value (a color whose alpha
+        // is 0 shows 0; a list without its entries) is given as it is, and taken back as it is
+        [Test]
+        public void AValueWhoseTextDoesNotReadBackIsPlain()
+        {
+            _character.SpeechColor = 14;
+            Assert.That(PropertyAccess.Get(_character, "SpeechColor"), Is.EqualTo(14));
+            Assert.That(Convert("SpeechColor", 14), Is.EqualTo(14), "the property's own value");
+
+            _character.StartingRoom = 2;
+            RoomListTypeConverter.SetRoomList(new System.Collections.Generic.List<IRoom>());
+            Assert.That(PropertyAccess.Get(_character, "StartingRoom"), Is.EqualTo(2), "the list is not filled");
+        }
+
+        [Test]
+        public void TextGoesThroughTheConverterWithTheInvariantCulture()
+        {
+            Assert.That(Convert("GraphicOffset", "5, -6"), Is.EqualTo(new Point(5, -6)));
+            Assert.That(Convert("Opacity", "12"), Is.EqualTo(12));
+            Assert.That(Convert("Clickable", "False"), Is.EqualTo(false));
+            Assert.That(Convert("DisplayName", "Hello"), Is.EqualTo("Hello"));
+            Assert.That(PropertyAccess.Convert(_game.DefaultSetup, PropertyAccess.Find(_game.DefaultSetup, "MouseSpeed"), "1.5"), Is.EqualTo(1.5f));
+            string blendText = PropertyAccess.Describe(_character).Single(p => p.Name == "BlendMode").StandardValues.Last();
+            Assert.That(Convert("BlendMode", blendText), Is.EqualTo(Enum.GetValues(typeof(BlendMode)).Cast<BlendMode>().Last()));
+        }
+
+        // BaseListSelectTypeConverter compared the text with its entries by reference: a text that was
+        // not the converter's own instance was "not found"
+        [Test]
+        public void AListEntryIsFoundByItsText()
+        {
+            string text = new string("2: run test stage 2".ToCharArray());
+
+            Assert.That(Convert("StartingRoom", text), Is.EqualTo(2));
+            Assert.That(ConvertError("StartingRoom", "3: no such room"), Does.Contain("StartingRoom").And.Contain("1: run test stage 1"));
+        }
+
+        // A list's key given as text, as a number would be: one of the list's keys, or refused
+        [Test]
+        public void AListKeyGivenAsTextIsTakenAsTheKey()
+        {
+            Assert.That(Convert("StartingRoom", "2"), Is.EqualTo(2));
+            Assert.That(ConvertError("StartingRoom", "3"), Does.Contain("StartingRoom").And.Contain("1: run test stage 1"));
+            Assert.That(ConvertError("StartingRoom", "two"), Does.Contain("StartingRoom"));
+            Assert.That(ConvertError("BlendMode", "1"), Does.Contain("BlendMode"), "an enum's number is no key, as before");
+        }
+
+        // One text names a color's forms, in the note of the kind and in a refusal; a view's note says
+        // that 0 is none only where the property allows it, and the normal view's that a build needs one
+        [Test]
+        public void TheNotesOfAColorAndOfAViewSayWhatIsTrue()
+        {
+            var character = PropertyAccess.Describe(_character).ToDictionary(p => p.Name);
+            Assert.That(character["SpeechColor"].KindNote, Does.Contain(CustomColorConverter.TEXT_FORMS));
+            Assert.That(ConvertError("SpeechColor", "red"), Does.Contain(CustomColorConverter.TEXT_FORMS));
+            Assert.That(character["SpeechView"].KindNote, Does.Contain("0 is none where the property allows none"));
+            Assert.That(character["NormalView"].KindNote, Does.Contain("A character needs a normal view"));
+        }
+
+        // A list of texts (GraphicsFilterTypeConverter) has keys and shown texts: Get gives the shown
+        // text, as the grid, and a set takes both
+        [Test]
+        public void AListTextThatGetGivesIsTakenBackAsItsKey()
+        {
+            RuntimeSetup setup = _game.DefaultSetup;
+            PropertyDescriptor filter = PropertyAccess.Find(setup, "GraphicsFilter");
+            string key = setup.GraphicsFilter;
+            object shown = PropertyAccess.Get(setup, "GraphicsFilter");
+
+            Assert.That(shown, Is.TypeOf<string>().And.Not.EqualTo(key));
+            Assert.That(PropertyAccess.Convert(setup, filter, shown), Is.EqualTo(key));
+            Assert.That(PropertyAccess.Convert(setup, filter, key), Is.EqualTo(key));
+            foreach (string text in PropertyAccess.Describe(setup).Single(p => p.Name == "GraphicsFilter").StandardValues)
+            {
+                Assert.That(PropertyAccess.Convert(setup, filter, text), Is.TypeOf<string>(), text);
+            }
+        }
+
+        // CustomColorConverter.ConvertFrom reads the property's type from the context
+        [Test]
+        public void TheConverterHasTheInstanceAndThePropertyInItsContext()
+        {
+            Assert.That(Convert("SpeechColor", "255; 0; 0"), Is.EqualTo(GameColors.ColorToAgsColorNumberDirect(Color.FromArgb(255, 0, 0))));
+
+            ITypeDescriptorContext context = PropertyAccess.ContextOf(_character, Descriptor("SpeechColor"));
+            Assert.That(context.Instance, Is.SameAs(_character));
+            Assert.That(context.PropertyDescriptor.Name, Is.EqualTo("SpeechColor"));
+        }
+
+        [Test]
+        public void ANumberOrABoolThatFitsIsTakenAsItIs()
+        {
+            Assert.That(Convert("Opacity", 14), Is.EqualTo(14).And.TypeOf<int>());
+            Assert.That(Convert("Opacity", 14L), Is.EqualTo(14).And.TypeOf<int>());
+            Assert.That(Convert("Opacity", 14.0), Is.EqualTo(14).And.TypeOf<int>());
+            Assert.That(Convert("Clickable", false), Is.EqualTo(false));
+            Assert.That(PropertyAccess.Convert(_game.DefaultSetup, PropertyAccess.Find(_game.DefaultSetup, "MouseSpeed"), 2), Is.EqualTo(2f).And.TypeOf<float>());
+            Assert.That(Convert("StartingRoom", 2), Is.EqualTo(2));
+        }
+
+        [Test]
+        public void AValueThatDoesNotFitIsRefusedWithWhatIsAccepted()
+        {
+            Assert.That(ConvertError("Opacity", 14.5), Does.Contain("Opacity"));
+            Assert.That(ConvertError("Opacity", (long)int.MaxValue + 1), Does.Contain("Opacity"));
+            Assert.That(ConvertError("Opacity", true), Does.Contain("Opacity"));
+            Assert.That(ConvertError("Opacity", "many"), Does.Contain("Opacity").And.Contain("many"));
+            Assert.That(ConvertError("Clickable", 1), Does.Contain("Clickable"));
+            Assert.That(ConvertError("BlendMode", "NoSuchMode"), Does.Contain("BlendMode"));
+            Assert.That(ConvertError("BlendMode", "99"), Does.Contain("BlendMode"), "a number that the enum does not list");
+            Assert.That(ConvertError("StartingRoom", 3), Does.Contain("StartingRoom"), "a key that the list does not have");
+            Assert.That(ConvertError("GraphicOffset", new object()), Does.Contain("GraphicOffset"));
+        }
+
+        // The refusal says what the property takes; the converter's own exception text is left out
+        [Test]
+        public void ARefusalSaysWhatThePropertyTakesWithoutTheConvertersText()
+        {
+            Assert.That(ConvertError("Opacity", "abc"), Is.EqualTo("Character.Opacity does not take \"abc\"; it takes a whole number."));
+            Assert.That(Assert.Throws<AGSEditorException>(() => PropertyAccess.Find(_character, "NoSuchProperty")).Message,
+                Does.EndWith("describe gives the object's properties."));
+        }
+
+        // A date is ISO 8601 (round-trip), which a set takes back as unchanged
+        [Test]
+        public void ADateIsItsRoundTripText()
+        {
+            Settings settings = _game.Settings;
+            settings.ReleaseDate = new DateTime(2026, 3, 4, 5, 6, 7);
+            object got = PropertyAccess.Get(settings, "ReleaseDate");
+
+            Assert.That(got, Is.EqualTo("2026-03-04T05:06:07.0000000"));
+            Assert.That(PropertyAccess.Convert(settings, PropertyAccess.Find(settings, "ReleaseDate"), got), Is.EqualTo(settings.ReleaseDate));
+            Assert.That(SetPropertiesCommand.Create(_game, "Settings", new[] { new System.Collections.Generic.KeyValuePair<string, object>("ReleaseDate", got) }),
+                Is.Null, "unchanged");
+            Assert.That(PropertyAccess.Convert(settings, PropertyAccess.Find(settings, "ReleaseDate"), "2027-01-02"), Is.EqualTo(new DateTime(2027, 1, 2)));
+        }
+
+        // What a number means where the model says it: the property's editor, or a list converter
+        [Test]
+        public void TheKindOfAPropertyComesFromItsEditorOrItsList()
+        {
+            var character = PropertyAccess.Describe(_character).ToDictionary(p => p.Name);
+            Assert.That(character["SpeechColor"].Kind, Is.EqualTo("color"));
+            Assert.That(character["SpeechColor"].KindNote, Does.Contain("R; G; B").And.Contain("not an AGS color number"));
+            Assert.That(character["NormalView"].Kind, Is.EqualTo("view"));
+            Assert.That(character["StartingRoom"].Kind, Is.EqualTo("list"));
+            Assert.That(character["DisplayName"].Kind, Is.EqualTo("text"));
+            Assert.That(character["AnimationDelay"].Kind, Is.Null);
+            Assert.That(character["AnimationDelay"].KindNote, Is.Null);
+            Assert.That(character["BlendMode"].Kind, Is.Null, "an enum: its allowed values say what it takes");
+
+            var item = PropertyAccess.Describe(EntityPaths.Resolve(_game, "InventoryItems/iInvItemOne")).ToDictionary(p => p.Name);
+            Assert.That(item["Image"].Kind, Is.EqualTo("sprite"));
+            var clip = PropertyAccess.Describe(EntityPaths.Resolve(_game, "AudioClips/aSilence_1sec_01")).ToDictionary(p => p.Name);
+            Assert.That(clip["SourceFileName"].Kind, Is.EqualTo("file"));
+            Assert.That(clip["Type"].Kind, Is.EqualTo("list"));
+
+            CustomColorConverter.ColorMode = GameColorDepth.Palette;
+            Assert.That(PropertyAccess.Describe(_character).Single(p => p.Name == "SpeechColor").KindNote, Does.Contain("palette index"));
+        }
+
+        private object ConvertColorText(string text)
+        {
+            PropertyDescriptor descriptor = Descriptor("SpeechColor");
+            return descriptor.Converter.ConvertFrom(PropertyAccess.ContextOf(_character, descriptor), CultureInfo.InvariantCulture, text);
+        }
+
+        [TestCase("255; 0; 0", 255, 255, 0, 0)]
+        [TestCase("255, 0, 0", 255, 255, 0, 0)]
+        [TestCase("1; 2; 3; 128", 128, 1, 2, 3)]
+        [TestCase("#FF0000", 255, 255, 0, 0)]
+        [TestCase("FF0000", 255, 255, 0, 0)]
+        [TestCase("0x80FF0000", 128, 255, 0, 0)]
+        [TestCase("0", 0, 0, 0, 0)]
+        public void AColorTextIsReadInEachOfItsForms(string text, int a, int r, int g, int b)
+        {
+            Assert.That(ConvertColorText(text), Is.EqualTo(GameColors.ColorToAgsColorNumberDirect(Color.FromArgb(a, r, g, b))));
+        }
+
+        [TestCase("red")]
+        [TestCase("300; 0; 0")]
+        [TestCase("1; 2")]
+        [TestCase("1; 2; 3; 4; 5")]
+        [TestCase("#GG0000")]
+        [TestCase("-1; 0; 0")]
+        public void AColorTextThatIsNoneOfItsFormsIsRefused(string text)
+        {
+            Assert.Throws<FormatException>(() => ConvertColorText(text));
+            Assert.That(ConvertError("SpeechColor", text), Does.Contain("SpeechColor").And.Contain("R; G; B"));
+        }
+
+        // Digits that are no color (too many for a hexadecimal RGB) are refused as the grid refuses them,
+        // not taken as a color number
+        [Test]
+        public void DigitsThatAreNoColorAreRefused()
+        {
+            Assert.That(ConvertError("SpeechColor", 123456789), Does.Contain("SpeechColor"));
+        }
+
+        [Test]
+        public void AnEmptyColorTextGivesWhatItGave()
+        {
+            Assert.That(ConvertColorText(""), Is.EqualTo(ConvertColorText("0")), "transparent, as the text 0");
+        }
+
+        [Test]
+        public void APropertyThatIsNotInTheGridIsNotFound()
+        {
+            string unknown = Assert.Throws<AGSEditorException>(() => PropertyAccess.Find(_character, "NoSuchProperty")).Message;
+            Assert.That(unknown, Does.Contain("NoSuchProperty"));
+
+            string hidden = Assert.Throws<AGSEditorException>(() => PropertyAccess.Find(_character, "EffectiveBaseline")).Message;
+            Assert.That(hidden, Does.Contain("EffectiveBaseline"));
+
+            string anEvent = Assert.Throws<AGSEditorException>(() => PropertyAccess.Find(_character, "OnAnyClick")).Message;
+            Assert.That(anEvent, Does.Contain("OnAnyClick").And.Contain("Events"));
+
+            Assert.Throws<AGSEditorException>(() => PropertyAccess.Get(_character, "Interactions"));
+        }
+    }
+}

@@ -1,0 +1,634 @@
+﻿using AGS.Types;
+using NUnit.Framework;
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Drawing;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using System.Threading;
+using System.Windows.Forms;
+
+namespace AGS.Editor
+{
+    /// <summary>
+    /// A set through SetPropertiesCommand and an edit in the property grid leave the same project: two
+    /// copies of the sample are loaded; on the first, a real PropertyGrid on a form off the screen commits
+    /// each value, then the rule functions run as the editor's handler runs them (EditRules.Check, the
+    /// revert with the message, EditRules.Applied); on the second, the same value goes through a command;
+    /// both are saved and their folders compared byte for byte, property by property.
+    ///
+    /// The grid commits through its own code: PropertyGridView.CommitText, which the cell's edit box
+    /// calls when it loses the focus with the typed text (a cell whose text cannot be edited, a list of
+    /// exclusive standard values, commits the chosen entry through PropertyGridView.CommitValue, as its
+    /// drop-down list does). The text is the grid's own text for the value
+    /// (GridEntry.GetPropertyTextValue, with the current culture); the command gets the invariant text.
+    /// Both reach the internal members by reflection, so that no focus or typed keys are needed.
+    ///
+    /// The converters' lists are statics that the editor's components fill (TestProject.FillStaticState),
+    /// here from the grid's copy; both copies have the same lists.
+    /// </summary>
+    [TestFixture]
+    [Apartment(ApartmentState.STA)]
+    public class GridParityTests
+    {
+        private string _oldDirectory;
+        private CultureInfo _oldCulture;
+        private string _testDir;
+        private TestProject _grid;
+        private TestProject _command;
+        private Form _form;
+        private PropertyGrid _propertyGrid;
+        private readonly List<PropertyValueChangedEventArgs> _changed = new List<PropertyValueChangedEventArgs>();
+
+        private static readonly Type GridEntryType =
+            typeof(PropertyGrid).Assembly.GetType("System.Windows.Forms.PropertyGridInternal.GridEntry");
+        private const BindingFlags Internal = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _oldDirectory = Directory.GetCurrentDirectory();
+            _oldCulture = Thread.CurrentThread.CurrentCulture;
+            _testDir = Path.Combine(Path.GetTempPath(), "ags-grid-test-" + Path.GetRandomFileName());
+            _command = TestProject.Load(Path.Combine(_testDir, "Command"));
+            _grid = TestProject.Load(Path.Combine(_testDir, "Grid"));
+            _grid.FillStaticState();
+
+            _form = new Form();
+            _form.ShowInTaskbar = false;
+            _form.StartPosition = FormStartPosition.Manual;
+            _form.Location = new Point(-3000, -3000);
+            _propertyGrid = new PropertyGrid { Dock = DockStyle.Fill };
+            _propertyGrid.PropertyValueChanged += (s, e) => _changed.Add(e);
+            _form.Controls.Add(_propertyGrid);
+            _form.Show();
+            Application.DoEvents();
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            _form.Dispose();
+            Thread.CurrentThread.CurrentCulture = _oldCulture;
+            Directory.SetCurrentDirectory(_oldDirectory);
+            Directory.Delete(_testDir, true);
+            ProjectSamples.ResetSharedState();
+        }
+
+        // One object of each type: the singletons, the first element of each list, every control type
+        // of the sample's GUIs, a loop and a frame; by ID, since a set may change a script name
+        private List<string> RepresentativePaths()
+        {
+            var paths = new List<string>();
+            var typesSeen = new HashSet<string>();
+            foreach (KeyValuePair<string, object> entry in _grid.AllObjects(byID: true))
+            {
+                if (typesSeen.Add(entry.Value.GetType().Name))
+                {
+                    paths.Add(entry.Key);
+                }
+            }
+            return paths;
+        }
+
+        private GridItem FindGridItem(string propertyName)
+        {
+            GridItem root = _propertyGrid.SelectedGridItem;
+            while (root.Parent != null)
+            {
+                root = root.Parent;
+            }
+            // A top-level property is in a category, or under the root when the grid is not categorized
+            IEnumerable<GridItem> topLevel = root.GridItems.Cast<GridItem>()
+                .SelectMany(c => c.GridItemType == GridItemType.Category ? c.GridItems.Cast<GridItem>() : new[] { c });
+            return topLevel.Single(i => i.PropertyDescriptor != null && i.PropertyDescriptor.Name == propertyName);
+        }
+
+        private Control GridView()
+        {
+            return _propertyGrid.Controls.Cast<Control>().First(c => c.GetType().Name == "PropertyGridView");
+        }
+
+        // Selects the property's cell, as a click on it does
+        private GridItem SelectInTheGrid(string propertyName)
+        {
+            _propertyGrid.Refresh();
+            GridItem item = FindGridItem(propertyName);
+            _propertyGrid.SelectedGridItem = item;
+            return item;
+        }
+
+        private static bool IsTextEditable(GridItem item)
+        {
+            return (bool)GridEntryType.GetProperty("IsTextEditable", Internal).GetValue(item, null);
+        }
+
+        private static bool TextGivesTheValue(GridItem item, string text, object value)
+        {
+            try
+            {
+                return Equals(GridEntryType.GetMethod("ConvertTextToValue", Internal).Invoke(item, new object[] { text }), value);
+            }
+            catch (TargetInvocationException)
+            {
+                return false;
+            }
+        }
+
+        // The text a user types into the cell for the value: the text the grid shows for it; where that
+        // text does not convert back to the value (a font size shows "N/A" for a bitmap font), the
+        // number in the current culture; null when neither gives the value (a color number whose alpha
+        // is 0 shows "0"), which only the color dialog reaches. A cell whose text cannot be edited
+        // takes the value from its list.
+        private static string TypedText(GridItem item, object value, ISet<string> typedTexts)
+        {
+            if (!IsTextEditable(item))
+            {
+                return null;
+            }
+            string shown = (string)GridEntryType.GetMethod("GetPropertyTextValue", Internal, null, new[] { typeof(object) }, null)
+                .Invoke(item, new[] { value });
+            if (TextGivesTheValue(item, shown, value))
+            {
+                return shown;
+            }
+            string typed = Convert.ToString(value, CultureInfo.CurrentCulture);
+            if (TextGivesTheValue(item, typed, value))
+            {
+                typedTexts.Add(item.PropertyDescriptor.ComponentType.Name + "." + item.PropertyDescriptor.Name + " \"" + shown + "\"");
+                return typed;
+            }
+            return null;
+        }
+
+        // Commits the text (or, for a list, the value) as the edit box or the drop-down list does
+        private void CommitInTheGrid(GridItem item, string text, object value)
+        {
+            Control view = GridView();
+            bool committed;
+            if (IsTextEditable(item))
+            {
+                committed = (bool)view.GetType().GetMethod("CommitText", Internal, null, new[] { typeof(string) }, null)
+                    .Invoke(view, new object[] { text });
+            }
+            else
+            {
+                committed = (bool)view.GetType().GetMethod("CommitValue", Internal, null, new[] { typeof(object) }, null)
+                    .Invoke(view, new[] { value });
+            }
+            Assert.That(committed, Is.True, item.Label + ": the grid committed " + (text ?? value));
+        }
+
+        // What the editor does with the model after the grid wrote the value: the main window's check of
+        // the rules (GridEdits), then a component's PropertyChanged
+        private static string RunTheHandler(Game game, object target, GridItem item, object oldValue)
+        {
+            string message = GridEdits.TakeBackRefused(game, new[] { target }, item, oldValue);
+            if (message == null)
+            {
+                EditRules.Applied(game, target, item.PropertyDescriptor.Name, oldValue);
+            }
+            return message;
+        }
+
+        private static KeyValuePair<string, object>[] One(string name, object value)
+        {
+            return new[] { new KeyValuePair<string, object>(name, value) };
+        }
+
+        [TestCase("en-US")]
+        [TestCase("it-IT")]
+        public void EverySettablePropertyLeavesTheSameProjectThroughTheGridAndTheCommand(string culture)
+        {
+            Thread.CurrentThread.CurrentCulture = new CultureInfo(culture);
+            var failures = new List<string>();
+            var textsDiffer = new SortedSet<string>();
+            var typedTexts = new SortedSet<string>();
+            var stack = new CommandStack();
+            int properties = 0;
+            List<string> paths = RepresentativePaths();
+            foreach (string path in paths)
+            {
+                object gridTarget = EntityPaths.Resolve(_grid.Game, path);
+                object commandTarget = EntityPaths.Resolve(_command.Game, path);
+                _propertyGrid.SelectedObject = gridTarget;
+                Application.DoEvents();
+                foreach (PropertyDescription property in PropertyAccess.Describe(commandTarget).Where(p => p.Settable).ToArray())
+                {
+                    string name = gridTarget.GetType().Name + "." + property.Name;
+                    if (!PropertyAccess.Describe(commandTarget).Any(p => p.Name == property.Name && p.Settable))
+                    {
+                        continue; // hidden by an earlier change of the same object, on both copies
+                    }
+                    PropertyDescriptor descriptor = PropertyAccess.Find(commandTarget, property.Name);
+                    GridItem item = SelectInTheGrid(property.Name);
+                    SetPropertiesCommand command = null;
+                    string gridText = null;
+                    foreach (object candidate in SweepValues.Candidates(commandTarget, property))
+                    {
+                        try
+                        {
+                            object value = PropertyAccess.Convert(commandTarget, descriptor, candidate);
+                            gridText = TypedText(item, value, typedTexts);
+                            if (gridText == null && IsTextEditable(item))
+                            {
+                                continue;
+                            }
+                            // What a request gives: the value as Get gives it
+                            object request = PropertyAccess.Plain(commandTarget, descriptor, value);
+                            command = SetPropertiesCommand.Create(_command.Game, path, One(property.Name, request));
+                            if (command != null)
+                            {
+                                stack.Execute(command);
+                                break;
+                            }
+                        }
+                        catch (AGSEditorException)
+                        {
+                            command = null;
+                        }
+                    }
+                    if (command == null)
+                    {
+                        if (!SweepValues.NoOtherValue.ContainsKey(name))
+                        {
+                            failures.Add(path + " " + property.Name + ": no value taken");
+                        }
+                        continue;
+                    }
+                    properties++;
+                    object newValue = command.Changes[0].NewValue;
+                    object oldValue = PropertyAccess.Find(gridTarget, property.Name).GetValue(gridTarget);
+
+                    _changed.Clear();
+                    CommitInTheGrid(item, gridText, newValue);
+                    if (_changed.Count != 1 || !Equals(_changed[0].OldValue, oldValue))
+                    {
+                        failures.Add(path + " " + property.Name + ": PropertyValueChanged " + _changed.Count + " times, old value " +
+                            (_changed.Count > 0 ? _changed[0].OldValue : null) + " for " + oldValue);
+                    }
+                    RunTheHandler(_grid.Game, gridTarget, item, oldValue);
+                    if (gridText != null && gridText != PropertyAccess.ToText(commandTarget, descriptor, newValue))
+                    {
+                        textsDiffer.Add(name + " \"" + gridText + "\"");
+                    }
+
+                    Assert.That(_grid.Save(null), Is.True);
+                    Assert.That(_command.Save(stack), Is.True);
+                    List<string> different = TestProject.DifferentFiles(_grid.Files(), _command.Files());
+                    if (different.Count > 0)
+                    {
+                        // The copies are no longer alike: the properties after this one would differ too
+                        failures.Add(path + " " + command.Description + ": the files differ: " + string.Join(", ", different));
+                        Assert.Fail(string.Join(Environment.NewLine, failures));
+                    }
+                }
+            }
+
+            string report = "objects " + paths.Count + ", properties " + properties + "; the grid's text differs from the invariant one for: " +
+                string.Join(", ", textsDiffer) + "; the grid shows a text that does not convert back, the value is typed: " +
+                string.Join(", ", typedTexts);
+            TestContext.Progress.WriteLine(report);
+            Assert.That(failures, Is.Empty, report);
+            Assert.That(paths.Count, Is.GreaterThan(20));
+        }
+
+        private static string GridText(GridItem item, object value)
+        {
+            return (string)GridEntryType.GetMethod("GetPropertyTextValue", Internal, null, new[] { typeof(object) }, null)
+                .Invoke(item, new[] { value });
+        }
+
+        // get gives what the grid's cell shows (in the invariant culture), except where the grid's own
+        // text does not read back as the value, where it gives the value itself; a set of what get gave
+        // changes nothing
+        [Test]
+        public void GetGivesTheGridsTextAndASetOfItChangesNothing()
+        {
+            Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
+            var failures = new List<string>();
+            var plain = new SortedSet<string>();
+            var dates = new SortedSet<string>();
+            var nulls = new SortedSet<string>();
+            int compared = 0;
+            foreach (string path in RepresentativePaths())
+            {
+                object target = EntityPaths.Resolve(_grid.Game, path);
+                _propertyGrid.SelectedObject = target;
+                Application.DoEvents();
+                foreach (PropertyDescription property in PropertyAccess.Describe(target))
+                {
+                    string name = target.GetType().Name + "." + property.Name;
+                    GridItem item = SelectInTheGrid(property.Name);
+                    object value = PropertyAccess.Find(target, property.Name).GetValue(target);
+                    string gridText = GridText(item, value);
+                    object got = PropertyAccess.Get(target, property.Name);
+                    if (got == null && property.TypeName == "String")
+                    {
+                        nulls.Add(name);
+                    }
+                    string gotText = got as string ?? Convert.ToString(got, CultureInfo.InvariantCulture) ?? string.Empty;
+                    compared++;
+                    if (value is DateTime)
+                    {
+                        // A date is ISO 8601, the grid's text is month first
+                        if (gotText != ((DateTime)value).ToString("o", CultureInfo.InvariantCulture))
+                        {
+                            failures.Add(name + ": get " + gotText + " is not the date's ISO 8601 text");
+                        }
+                        dates.Add(name);
+                    }
+                    else if (gotText != gridText)
+                    {
+                        if (Equals(got, value) && !TextGivesTheValue(item, gridText, value))
+                        {
+                            plain.Add(name + " \"" + gridText + "\"");
+                        }
+                        else
+                        {
+                            failures.Add(name + ": get " + gotText + ", the grid " + gridText);
+                        }
+                    }
+                    if (property.Settable)
+                    {
+                        try
+                        {
+                            if (SetPropertiesCommand.Create(_grid.Game, path, One(property.Name, got)) != null)
+                            {
+                                failures.Add(name + ": a set of " + gotText + " is a change");
+                            }
+                        }
+                        catch (AGSEditorException ex)
+                        {
+                            failures.Add(name + ": a set of " + gotText + " is refused: " + ex.Message);
+                        }
+                    }
+                }
+            }
+
+            string report = compared + " properties; the grid's text does not read back, get gives the value: " + string.Join(", ", plain) +
+                "; dates in ISO 8601: " + string.Join(", ", dates);
+            Assert.That(dates, Does.Contain("Settings.ReleaseDate"));
+            Assert.That(nulls, Does.Contain("Settings.DialogScriptSayFunction"), "a text never set: get gives null, and a set of it changes nothing");
+            TestContext.Progress.WriteLine(report);
+            Assert.That(failures, Is.Empty, report);
+            Assert.That(compared, Is.GreaterThan(300));
+        }
+
+        // A number sent to an int property with its own converter is read as its digits typed into the
+        // cell would be (the window run of cut 5: SpeechColor 12345). An enum's cell takes no typed text,
+        // and a set refuses a number for it; a list's cell neither, and a set takes its key
+        [Test]
+        public void ANumberThroughSetLeavesTheProjectThatItsDigitsTypedIntoTheGridLeave()
+        {
+            Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
+            var failures = new List<string>();
+            var typed = new SortedSet<string>();
+            var stack = new CommandStack();
+            foreach (string path in RepresentativePaths())
+            {
+                object gridTarget = EntityPaths.Resolve(_grid.Game, path);
+                object commandTarget = EntityPaths.Resolve(_command.Game, path);
+                _propertyGrid.SelectedObject = gridTarget;
+                Application.DoEvents();
+                foreach (PropertyDescription property in PropertyAccess.Describe(commandTarget).Where(p => p.Settable).ToArray())
+                {
+                    string name = gridTarget.GetType().Name + "." + property.Name;
+                    PropertyDescriptor descriptor = PropertyAccess.Find(commandTarget, property.Name);
+                    Type type = descriptor.PropertyType;
+                    bool ownConverter = descriptor.Converter.GetType() != TypeDescriptor.GetConverter(type).GetType();
+                    if (!ownConverter || !(type == typeof(int) || type.IsEnum))
+                    {
+                        continue;
+                    }
+                    GridItem item = SelectInTheGrid(property.Name);
+                    if (type.IsEnum)
+                    {
+                        if (IsTextEditable(item))
+                        {
+                            failures.Add(name + ": an enum's cell takes typed text");
+                        }
+                        try
+                        {
+                            SetPropertiesCommand.Create(_command.Game, path, One(property.Name, 1));
+                            failures.Add(name + ": a set takes a number for an enum");
+                        }
+                        catch (AGSEditorException)
+                        {
+                            // Refused, as the cell takes no digits
+                        }
+                        continue;
+                    }
+                    if (!IsTextEditable(item))
+                    {
+                        continue; // a list: its entries only
+                    }
+                    int number = descriptor.Converter is CustomColorConverter ? 12345 : (int)descriptor.GetValue(commandTarget) + 1;
+                    string digits = number.ToString(CultureInfo.InvariantCulture);
+                    try
+                    {
+                        // What the cell's commit does with the text, without the message box of a failure
+                        GridEntryType.GetMethod("ConvertTextToValue", Internal).Invoke(item, new object[] { digits });
+                    }
+                    catch (TargetInvocationException ex)
+                    {
+                        failures.Add(name + ": the grid does not take " + digits + ": " + ex.InnerException.Message);
+                        continue;
+                    }
+                    object oldValue = descriptor.GetValue(gridTarget);
+                    try
+                    {
+                        SetPropertiesCommand command = SetPropertiesCommand.Create(_command.Game, path, One(property.Name, number));
+                        if (command != null)
+                        {
+                            stack.Execute(command);
+                        }
+                    }
+                    catch (AGSEditorException ex)
+                    {
+                        failures.Add(name + ": a set of " + number + " is refused: " + ex.Message);
+                        continue;
+                    }
+                    CommitInTheGrid(item, digits, null);
+                    RunTheHandler(_grid.Game, gridTarget, item, oldValue);
+                    typed.Add(name + " " + digits);
+
+                    Assert.That(_grid.Save(null), Is.True);
+                    Assert.That(_command.Save(stack), Is.True);
+                    List<string> different = TestProject.DifferentFiles(_grid.Files(), _command.Files());
+                    if (different.Count > 0)
+                    {
+                        failures.Add(name + " " + digits + ": the files differ: " + string.Join(", ", different));
+                        Assert.Fail(string.Join(Environment.NewLine, failures));
+                    }
+                }
+            }
+
+            string report = "typed: " + string.Join(", ", typed);
+            TestContext.Progress.WriteLine(report);
+            Assert.That(failures, Is.Empty, report);
+            Assert.That(typed.Any(t => t.StartsWith("Character.SpeechColor 12345")), Is.True, report);
+        }
+
+        // A view or a sprite that the game has is taken on both sides; one that it does not have is written
+        // by the grid and taken back by the editor's check, and refused by the command
+        [TestCase("Characters/cOne", "NormalView", 999, "There is no view 999.")]
+        [TestCase("InventoryItems/iInvItemOne", "Image", 4711, "There is no sprite 4711.")]
+        public void AViewOrASpriteNumberIsCheckedOnBothSides(string path, string property, int missing, string message)
+        {
+            object gridTarget = EntityPaths.Resolve(_grid.Game, path);
+            PropertyDescriptor descriptor = PropertyAccess.Find(gridTarget, property);
+            int old = (int)descriptor.GetValue(gridTarget);
+            int existing = property == "NormalView" ?
+                _grid.Game.ViewFlatList.Select(v => v.ID).First(id => id != old) :
+                _grid.Game.RootSpriteFolder.GetAllSpritesFromAllSubFolders().Select(s => s.Number).First(n => n != old && n != 0);
+            _propertyGrid.SelectedObject = gridTarget;
+            Application.DoEvents();
+
+            GridItem item = SelectInTheGrid(property);
+            CommitInTheGrid(item, missing.ToString(CultureInfo.CurrentCulture), null);
+            Assert.That(descriptor.GetValue(gridTarget), Is.EqualTo(missing), "the grid wrote it");
+            Assert.That(RunTheHandler(_grid.Game, gridTarget, item, old), Is.EqualTo(message));
+            Assert.That(descriptor.GetValue(gridTarget), Is.EqualTo(old), "taken back");
+            Assert.That(Assert.Throws<AGSEditorException>(() => new CommandStack().Execute(
+                SetPropertiesCommand.Create(_command.Game, path, One(property, missing)))).Message, Does.Contain(message));
+
+            item = SelectInTheGrid(property);
+            CommitInTheGrid(item, existing.ToString(CultureInfo.CurrentCulture), null);
+            Assert.That(RunTheHandler(_grid.Game, gridTarget, item, old), Is.Null);
+            var stack = new CommandStack();
+            stack.Execute(SetPropertiesCommand.Create(_command.Game, path, One(property, existing)));
+            Assert.That(_grid.Save(null), Is.True);
+            Assert.That(_command.Save(stack), Is.True);
+            Assert.That(TestProject.DifferentFiles(_grid.Files(), _command.Files()), Is.Empty);
+        }
+
+        // The empty text typed into the cell of a text never set (shown empty) is a change: the grid writes
+        // it, and a file holds a text never set (IsNull="True") apart from the empty one; a set of the empty
+        // text is the same change. The grid cannot write null; a set takes it to put a text back to never
+        // set, and there the two differ on purpose (SetPropertiesCommandTests)
+        [Test]
+        public void TheEmptyTextOnATextNeverSetIsAChangeOnBothSides()
+        {
+            Settings gridSettings = _grid.Game.Settings;
+            Assert.That(gridSettings.DialogScriptSayFunction, Is.Null);
+            _propertyGrid.SelectedObject = gridSettings;
+            Application.DoEvents();
+            _changed.Clear();
+
+            GridItem item = SelectInTheGrid("DialogScriptSayFunction");
+            CommitInTheGrid(item, string.Empty, null);
+            Assert.That(_changed.Count, Is.EqualTo(1));
+            Assert.That(gridSettings.DialogScriptSayFunction, Is.EqualTo(string.Empty));
+            var stack = new CommandStack();
+            stack.Execute(SetPropertiesCommand.Create(_command.Game, "Settings", One("DialogScriptSayFunction", string.Empty)));
+
+            Assert.That(_command.Game.Settings.DialogScriptSayFunction, Is.EqualTo(string.Empty));
+            Assert.That(_grid.Save(null), Is.True);
+            Assert.That(_command.Save(null), Is.True);
+            Assert.That(TestProject.DifferentFiles(_grid.Files(), _command.Files()), Is.Empty);
+        }
+
+        // -1 where the setter makes it 0 (a character's view): the grid sees 0, which is none, and so does
+        // set, which reports 0; both copies hold 0
+        [Test]
+        public void ANegativeViewThatTheSetterMakesNoneIsNoneOnBothSides()
+        {
+            object gridTarget = EntityPaths.Resolve(_grid.Game, "Characters/cOne");
+            Assert.That(((Character)gridTarget).NormalView, Is.Not.EqualTo(0));
+            int old = ((Character)gridTarget).NormalView;
+            _propertyGrid.SelectedObject = gridTarget;
+            Application.DoEvents();
+
+            GridItem item = SelectInTheGrid("NormalView");
+            CommitInTheGrid(item, "-1", null);
+            Assert.That(RunTheHandler(_grid.Game, gridTarget, item, old), Is.Null);
+            Assert.That(((Character)gridTarget).NormalView, Is.EqualTo(0));
+            var stack = new CommandStack();
+            SetPropertiesCommand command = SetPropertiesCommand.Create(_command.Game, "Characters/cOne", One("NormalView", -1));
+            stack.Execute(command);
+
+            Assert.That(command.Changes[0].NewValue, Is.EqualTo(0));
+            Assert.That(_grid.Save(null), Is.True);
+            Assert.That(_command.Save(stack), Is.True);
+            Assert.That(TestProject.DifferentFiles(_grid.Files(), _command.Files()), Is.Empty);
+        }
+
+        // -1 where the setter takes anything (the settings' dialog bullet sprite): refused on both sides,
+        // and both copies stay as they were
+        [Test]
+        public void ANegativeSpriteThatTheSetterKeepsIsRefusedOnBothSides()
+        {
+            Settings gridSettings = _grid.Game.Settings;
+            int old = gridSettings.DialogOptionsBullet;
+            _propertyGrid.SelectedObject = gridSettings;
+            Application.DoEvents();
+
+            GridItem item = SelectInTheGrid("DialogOptionsBullet");
+            CommitInTheGrid(item, "-1", null);
+            Assert.That(gridSettings.DialogOptionsBullet, Is.EqualTo(-1), "the grid wrote it");
+            Assert.That(RunTheHandler(_grid.Game, gridSettings, item, old), Is.EqualTo("There is no sprite -1."));
+            Assert.That(gridSettings.DialogOptionsBullet, Is.EqualTo(old));
+            var stack = new CommandStack();
+            Assert.That(Assert.Throws<AGSEditorException>(() => stack.Execute(
+                SetPropertiesCommand.Create(_command.Game, "Settings", One("DialogOptionsBullet", -1)))).Message,
+                Does.Contain("There is no sprite -1."));
+
+            Assert.That(_command.Game.Settings.DialogOptionsBullet, Is.EqualTo(old));
+            Assert.That(stack.CanUndo, Is.False);
+            Assert.That(_grid.Save(null), Is.True);
+            Assert.That(_command.Save(null), Is.True);
+            Assert.That(TestProject.DifferentFiles(_grid.Files(), _command.Files()), Is.Empty);
+        }
+
+        // A color's text that is none of its forms: the grid's conversion refuses it (the grid shows its own
+        // box and keeps the value), and so does the command; both copies stay as they were
+        [Test]
+        public void AnUnreadableColorLeavesBothProjectsAsTheyWere()
+        {
+            object gridTarget = EntityPaths.Resolve(_grid.Game, "Characters/cOne");
+            _propertyGrid.SelectedObject = gridTarget;
+            Application.DoEvents();
+            GridItem item = SelectInTheGrid("SpeechColor");
+
+            foreach (string text in new[] { "300; 0; 0", "red" })
+            {
+                var thrown = Assert.Throws<TargetInvocationException>(() =>
+                    GridEntryType.GetMethod("ConvertTextToValue", Internal).Invoke(item, new object[] { text }));
+                Assert.That(thrown.InnerException, Is.Not.Null, text);
+                Assert.Throws<AGSEditorException>(() => SetPropertiesCommand.Create(_command.Game, "Characters/cOne", One("SpeechColor", text)));
+            }
+            Assert.That(_grid.Save(null), Is.True);
+            Assert.That(_command.Save(null), Is.True);
+            Assert.That(TestProject.DifferentFiles(_grid.Files(), _command.Files()), Is.Empty);
+        }
+
+        // The grid writes the name, the handler's check reverts it; the command refuses it
+        [Test]
+        public void ADuplicateScriptNameLeavesBothProjectsAsTheyWere()
+        {
+            Assert.That(TestProject.DifferentFiles(_grid.Files(), _command.Files()), Is.Empty, "the two copies after their first save");
+            Character gridCharacter = (Character)EntityPaths.Resolve(_grid.Game, "Characters/cOne");
+            _propertyGrid.SelectedObject = gridCharacter;
+            Application.DoEvents();
+
+            GridItem item = SelectInTheGrid("ScriptName");
+            CommitInTheGrid(item, "cZero", null);
+            Assert.That(gridCharacter.ScriptName, Is.EqualTo("cZero"), "the grid wrote it");
+            Assert.That(RunTheHandler(_grid.Game, gridCharacter, item, "cOne"), Is.EqualTo(EditRules.SCRIPT_NAME_USED));
+            string message = Assert.Throws<AGSEditorException>(() =>
+                SetPropertiesCommand.Create(_command.Game, "Characters/cOne", One("ScriptName", "cZero"))).Message;
+
+            Assert.That(gridCharacter.ScriptName, Is.EqualTo("cOne"));
+            Assert.That(message, Does.Contain(EditRules.SCRIPT_NAME_USED));
+            Assert.That(_grid.Save(null), Is.True);
+            Assert.That(_command.Save(null), Is.True);
+            Assert.That(TestProject.DifferentFiles(_grid.Files(), _command.Files()), Is.Empty);
+            Assert.That(_grid.AllFilesCurrent(), Is.True);
+        }
+    }
+}

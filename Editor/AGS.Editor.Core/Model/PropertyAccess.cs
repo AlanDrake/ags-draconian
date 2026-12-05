@@ -1,0 +1,520 @@
+﻿using AGS.Types;
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Globalization;
+using System.Linq;
+
+namespace AGS.Editor
+{
+    /// <summary>
+    /// The properties of an object as the property grid shows them: the grid's call
+    /// (TypeDescriptor.GetProperties with BrowsableAttribute.Yes) lists them, so that a property a type
+    /// hides by its state is absent as in the grid, and the Events tab's properties are not among them.
+    /// Values are read as plain .NET values or as the converter's invariant text, and converted from
+    /// text through the property's converter with the invariant culture. Top-level properties only: an
+    /// expandable value is its converter's text.
+    /// </summary>
+    public static class PropertyAccess
+    {
+        private static readonly Attribute[] GridFilter = { BrowsableAttribute.Yes };
+
+        // What a converter is given: the object and the property, as the grid gives its GridEntry
+        private sealed class Context : ITypeDescriptorContext
+        {
+            private readonly object _instance;
+            private readonly PropertyDescriptor _descriptor;
+
+            public Context(object instance, PropertyDescriptor descriptor)
+            {
+                _instance = instance;
+                _descriptor = descriptor;
+            }
+
+            public IContainer Container
+            {
+                get { return null; }
+            }
+
+            public object Instance
+            {
+                get { return _instance; }
+            }
+
+            public PropertyDescriptor PropertyDescriptor
+            {
+                get { return _descriptor; }
+            }
+
+            public object GetService(Type serviceType)
+            {
+                return null;
+            }
+
+            public bool OnComponentChanging()
+            {
+                return true;
+            }
+
+            public void OnComponentChanged()
+            {
+            }
+        }
+
+        public static ITypeDescriptorContext ContextOf(object target, PropertyDescriptor descriptor)
+        {
+            return new Context(target, descriptor);
+        }
+
+        public static IReadOnlyList<PropertyDescription> Describe(object target)
+        {
+            var properties = new List<PropertyDescription>();
+            foreach (PropertyDescriptor descriptor in TypeDescriptor.GetProperties(target, GridFilter))
+            {
+                string kind = KindOf(descriptor);
+                // A text never set: null, which a set takes back
+                bool nullable = descriptor.PropertyType == typeof(string) && HasDefaultConverter(descriptor) &&
+                    descriptor.GetValue(target) == null;
+                properties.Add(new PropertyDescription(descriptor.Name, descriptor.DisplayName, descriptor.Category,
+                    descriptor.Description, descriptor.PropertyType.Name, descriptor.IsReadOnly,
+                    StandardValues(target, descriptor), EditRules.Refusal(target, descriptor), kind, KindNote(descriptor, kind),
+                    nullable));
+            }
+            return properties.AsReadOnly();
+        }
+
+        public const string KIND_COLOR = "color";
+        public const string KIND_SPRITE = "sprite";
+        public const string KIND_VIEW = "view";
+        public const string KIND_LIST = "list";
+        public const string KIND_FUNCTION = "function";
+        public const string KIND_TEXT = "text";
+        public const string KIND_FILE = "file";
+
+        // The kinds of the grid's editors (EditorAttribute), by their type names
+        private static readonly Dictionary<string, string> KindsOfEditors = new Dictionary<string, string>
+        {
+            { EditorTypeNames.ColorUIEditor, KIND_COLOR },
+            { EditorTypeNames.SpriteSelectUIEditor, KIND_SPRITE },
+            { EditorTypeNames.ViewUIEditor, KIND_VIEW },
+            { EditorTypeNames.ScriptFunctionUIEditor, KIND_FUNCTION },
+            { EditorTypeNames.MultiLineStringUIEditor, KIND_TEXT },
+            { EditorTypeNames.SpriteFileNameEditor, KIND_FILE },
+            { EditorTypeNames.AudioClipSourceFileUIEditor, KIND_FILE },
+        };
+
+        /// <summary>
+        /// What the property's value is where the model says it: the kind of the grid's editor of the
+        /// property, or list for a property whose converter is a list (BaseListSelectTypeConverter);
+        /// null otherwise (a plain number or text, an enum, whose allowed values say what it takes).
+        /// </summary>
+        public static string KindOf(PropertyDescriptor descriptor)
+        {
+            foreach (EditorAttribute editor in descriptor.Attributes.OfType<EditorAttribute>())
+            {
+                string kind;
+                if (KindsOfEditors.TryGetValue(editor.EditorTypeName, out kind))
+                {
+                    return kind;
+                }
+            }
+            for (Type type = descriptor.Converter.GetType(); type != null; type = type.BaseType)
+            {
+                if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(BaseListSelectTypeConverter<,>))
+                {
+                    return KIND_LIST;
+                }
+            }
+            return null;
+        }
+
+        // What a set takes for the kind; a color's text depends on the game's colors. A character's normal
+        // view is the one that a build requires (AGSEditor.RunPreCompilationChecks)
+        private static string KindNote(PropertyDescriptor descriptor, string kind)
+        {
+            switch (kind)
+            {
+                case KIND_COLOR:
+                    return CustomColorConverter.ColorMode == GameColorDepth.Palette ?
+                        "A color: a palette index from 0 to 255, as get gives it." :
+                        COLOR_NOTE;
+                case KIND_SPRITE:
+                    return "A sprite's number, as list Sprites gives them.";
+                case KIND_VIEW:
+                    return typeof(Character).IsAssignableFrom(descriptor.ComponentType) && descriptor.Name == nameof(Character.NormalView) ?
+                        VIEW_NOTE + " A character needs a normal view: a build reports a character whose normal view is 0." :
+                        VIEW_NOTE;
+                case KIND_LIST:
+                    return "One of the allowed values, as describe gives them, or its key: the number before the colon of a numbered entry.";
+                case KIND_FUNCTION:
+                    return "The name of a script function.";
+                case KIND_TEXT:
+                    return "Text, which may have several lines.";
+                case KIND_FILE:
+                    return "A file name.";
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>
+        /// What a set takes for a color in a game of more than 256 colors.
+        /// </summary>
+        public const string COLOR_NOTE =
+            "A color, as the text that get gives, in one of its forms: " + CustomColorConverter.TEXT_FORMS + ". Digits alone are " +
+            "read as the grid reads them typed into the cell, as a hexadecimal RGB (12345 is \"1; 35; 69\"): not an AGS color " +
+            "number, a palette index or a decimal RGB value.";
+
+        private const string VIEW_NOTE = "A view's number, as list Views gives them; 0 is none where the property allows none.";
+
+        private static IReadOnlyList<string> StandardValues(object target, PropertyDescriptor descriptor)
+        {
+            ITypeDescriptorContext context = ContextOf(target, descriptor);
+            TypeConverter converter = descriptor.Converter;
+            if (!converter.GetStandardValuesSupported(context))
+            {
+                return null;
+            }
+            ICollection values = converter.GetStandardValues(context);
+            if (values == null)
+            {
+                return null;
+            }
+            return values.Cast<object>()
+                .Select(value => converter.ConvertToString(context, CultureInfo.InvariantCulture, value))
+                .ToList().AsReadOnly();
+        }
+
+        /// <summary>
+        /// The property of the grid by its name (PropertyDescriptor.Name, not the display name). Throws
+        /// an AGSEditorException when the grid does not show it: unknown, hidden, or in the Events tab.
+        /// </summary>
+        public static PropertyDescriptor Find(object target, string name)
+        {
+            PropertyDescriptor descriptor = TypeDescriptor.GetProperties(target, GridFilter).Find(name, false);
+            if (descriptor != null)
+            {
+                return descriptor;
+            }
+            string typeName = target.GetType().Name;
+            PropertyDescriptor hidden = TypeDescriptor.GetProperties(target).Find(name, false);
+            if (hidden != null && hidden.Attributes.OfType<AGSEventsTabPropertyAttribute>().Any())
+            {
+                throw new AGSEditorException(name + " of " + typeName + " is an event: set does not change events; they are set in the " +
+                    "Events tab of the editor's property grid.");
+            }
+            throw new AGSEditorException(typeName + " has no property " + name + " in the property grid; describe gives the object's properties.");
+        }
+
+        /// <summary>
+        /// The value of the property as the grid's cell shows it, with the invariant culture: the
+        /// converter's text, except for an int, bool, string or double of a property with the default
+        /// converter of its type, which is the value as it is. A value whose text the converter does not
+        /// read back (a list that is not filled) is the value as it is.
+        /// </summary>
+        public static object Get(object target, string name)
+        {
+            PropertyDescriptor descriptor = Find(target, name);
+            return Plain(target, descriptor, descriptor.GetValue(target));
+        }
+
+        /// <summary>
+        /// A value of the property as Get gives it.
+        /// </summary>
+        public static object Plain(object target, PropertyDescriptor descriptor, object value)
+        {
+            if (value == null)
+            {
+                return null;
+            }
+            if (value is DateTime)
+            {
+                // ISO 8601, which Convert reads back; the converter's invariant text is month first
+                return ((DateTime)value).ToString("o", CultureInfo.InvariantCulture);
+            }
+            bool primitive = value is int || value is bool || value is string || value is double;
+            if (!primitive)
+            {
+                return ToText(target, descriptor, value);
+            }
+            if (HasDefaultConverter(descriptor))
+            {
+                return value;
+            }
+            try
+            {
+                string text = ToText(target, descriptor, value);
+                object readBack = descriptor.Converter.ConvertFrom(ContextOf(target, descriptor), CultureInfo.InvariantCulture, text);
+                return SameValue(readBack, value) ? (object)text : value;
+            }
+            catch (Exception)
+            {
+                // Converters throw what they like (see Convert)
+                return value;
+            }
+        }
+
+        // The converter is the framework's for the property's type (Int32Converter for an int), not one
+        // that the property names with TypeConverterAttribute
+        private static bool HasDefaultConverter(PropertyDescriptor descriptor)
+        {
+            return descriptor.Converter.GetType() == TypeDescriptor.GetConverter(descriptor.PropertyType).GetType();
+        }
+
+        /// <summary>
+        /// The converter's invariant text of a value of the property, which Convert reads back.
+        /// </summary>
+        public static string ToText(object target, PropertyDescriptor descriptor, object value)
+        {
+            return descriptor.Converter.ConvertToString(ContextOf(target, descriptor), CultureInfo.InvariantCulture, value);
+        }
+
+        /// <summary>
+        /// A value for the property: a string goes through the property's converter with the invariant
+        /// culture, and so does a number or a bool for a property with a converter of its own, as its
+        /// invariant text, as if typed into the grid's cell. A number or a bool that fits the property's
+        /// type is taken as it is when the property has the default converter of its type, or when the
+        /// converter does not take its text (the key of a list), and so are the digits of such a key given
+        /// as text; so is a text that is one of the standard values of a text property, and a value equal
+        /// to the property's own, which Get may give as it is when its text does not read back. null, a
+        /// text never set, is taken by a text property of the framework's converter only. A converter
+        /// with
+        /// exclusive standard values takes one of them only. Anything else is an AGSEditorException that
+        /// names the property and what it takes.
+        /// </summary>
+        public static object Convert(object target, PropertyDescriptor descriptor, object value)
+        {
+            ITypeDescriptorContext context = ContextOf(target, descriptor);
+            TypeConverter converter = descriptor.Converter;
+            object own = descriptor.GetValue(target);
+            object ownAsItIs = value is string || value == null ? value : FromNumberOrBool(descriptor.PropertyType, value);
+            if ((ownAsItIs != null || value == null) && Equals(ownAsItIs, own))
+            {
+                return own;
+            }
+            if (value == null)
+            {
+                // A text never set, which a text property of the framework's converter takes back; the
+                // setter may still need a text (SetPropertiesCommand says so)
+                if (descriptor.PropertyType == typeof(string) && HasDefaultConverter(descriptor))
+                {
+                    return null;
+                }
+                throw NotTaken(target, descriptor, value, null);
+            }
+            ICollection exclusiveValues = converter.GetStandardValuesSupported(context) && converter.GetStandardValuesExclusive(context) ?
+                converter.GetStandardValues(context) : null;
+            object result;
+            string text = value as string;
+            if (text != null && descriptor.PropertyType == typeof(string) && exclusiveValues != null &&
+                exclusiveValues.Cast<object>().Contains(text))
+            {
+                result = text;
+            }
+            else if (text != null && descriptor.PropertyType == typeof(DateTime) && IsoDate(text) != null)
+            {
+                result = IsoDate(text);
+            }
+            else if (text != null)
+            {
+                if (!converter.CanConvertFrom(context, typeof(string)))
+                {
+                    throw NotTaken(target, descriptor, value, null);
+                }
+                try
+                {
+                    result = converter.ConvertFrom(context, CultureInfo.InvariantCulture, text);
+                }
+                catch (Exception ex)
+                {
+                    // Converters throw what they like: FormatException, InvalidOperationException,
+                    // NotSupportedException, or Exception around the parser's (BaseNumberConverter).
+                    // A list that does not know the text takes it as its key, as it takes a number
+                    result = ListKey(context, converter, descriptor.PropertyType, text);
+                    if (result == null)
+                    {
+                        throw NotTaken(target, descriptor, value, ex.InnerException ?? ex);
+                    }
+                }
+            }
+            else
+            {
+                object asItIs = FromNumberOrBool(descriptor.PropertyType, value);
+                result = null;
+                if (!HasDefaultConverter(descriptor) && converter.CanConvertFrom(context, typeof(string)))
+                {
+                    result = FromTextOfNumberOrBool(context, converter, descriptor.PropertyType, value, exclusiveValues);
+                }
+                // Taken as it is with the default converter, or as the key of a list whose converter does not
+                // read its digits; a converter of its own that refuses the digits refuses the number
+                if (result == null && (HasDefaultConverter(descriptor) || converter.GetStandardValuesSupported(context) ||
+                    !converter.CanConvertFrom(context, typeof(string))))
+                {
+                    result = asItIs;
+                }
+                if (result == null)
+                {
+                    throw NotTaken(target, descriptor, value, null);
+                }
+            }
+
+            if (exclusiveValues != null && !exclusiveValues.Cast<object>().Any(v => SameValue(v, result)))
+            {
+                throw NotTaken(target, descriptor, value, null);
+            }
+            return result;
+        }
+
+        // The text as a key of a list (a converter with standard values) whose keys are whole numbers of the
+        // property's type, or null; the check that it is one of the list's comes after
+        private static object ListKey(ITypeDescriptorContext context, TypeConverter converter, Type type, string text)
+        {
+            long number;
+            if (!converter.GetStandardValuesSupported(context) ||
+                !long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out number))
+            {
+                return null;
+            }
+            return FromNumberOrBool(type, number);
+        }
+
+        // What the converter makes of the invariant text of a number or bool, as the grid of digits typed
+        // into the cell; null when it refuses the text or gives no value of the type it takes
+        private static object FromTextOfNumberOrBool(ITypeDescriptorContext context, TypeConverter converter, Type type,
+            object value, ICollection exclusiveValues)
+        {
+            object result;
+            try
+            {
+                result = converter.ConvertFrom(context, CultureInfo.InvariantCulture, System.Convert.ToString(value, CultureInfo.InvariantCulture));
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+            if (result == null || !type.IsInstanceOfType(result))
+            {
+                return null;
+            }
+            if (exclusiveValues != null && !exclusiveValues.Cast<object>().Any(v => SameValue(v, result)))
+            {
+                return null;
+            }
+            return result;
+        }
+
+        // A date in ISO 8601 (Get's text, or a date alone), or null
+        private static object IsoDate(string text)
+        {
+            DateTime date;
+            string[] formats = { "o", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd" };
+            if (DateTime.TryParseExact(text, formats, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out date))
+            {
+                return date;
+            }
+            return null;
+        }
+
+        // EnumTypeConverter's standard values are the enum's numbers, its conversions give the enum
+        private static bool SameValue(object standardValue, object value)
+        {
+            if (Equals(standardValue, value))
+            {
+                return true;
+            }
+            bool bothNumbers = (standardValue is Enum || IsWholeNumber(standardValue)) && (value is Enum || IsWholeNumber(value));
+            return bothNumbers && System.Convert.ToInt64(standardValue, CultureInfo.InvariantCulture) ==
+                System.Convert.ToInt64(value, CultureInfo.InvariantCulture);
+        }
+
+        private static bool IsWholeNumber(object value)
+        {
+            return value != null && WholeNumberTypes.Contains(value.GetType());
+        }
+
+        private static readonly Type[] WholeNumberTypes =
+        {
+            typeof(int), typeof(long), typeof(short), typeof(byte), typeof(sbyte), typeof(uint), typeof(ulong), typeof(ushort)
+        };
+
+        private static bool IsNumber(object value)
+        {
+            return value != null && (WholeNumberTypes.Contains(value.GetType()) || value is double || value is float || value is decimal);
+        }
+
+        // The number or bool as a value of the type, or null when it does not fit
+        private static object FromNumberOrBool(Type type, object value)
+        {
+            if (value is bool)
+            {
+                return type == typeof(bool) ? value : null;
+            }
+            if (!IsNumber(value))
+            {
+                return null;
+            }
+            if (type == typeof(double))
+            {
+                return System.Convert.ToDouble(value, CultureInfo.InvariantCulture);
+            }
+            if (type == typeof(float))
+            {
+                return System.Convert.ToSingle(value, CultureInfo.InvariantCulture);
+            }
+            if (!WholeNumberTypes.Contains(type))
+            {
+                return null;
+            }
+            try
+            {
+                decimal number = System.Convert.ToDecimal(value, CultureInfo.InvariantCulture);
+                if (number != decimal.Truncate(number))
+                {
+                    return null;
+                }
+                return System.Convert.ChangeType(number, type, CultureInfo.InvariantCulture);
+            }
+            catch (OverflowException)
+            {
+                return null;
+            }
+        }
+
+        private static AGSEditorException NotTaken(object target, PropertyDescriptor descriptor, object value, Exception cause)
+        {
+            ITypeDescriptorContext context = ContextOf(target, descriptor);
+            TypeConverter converter = descriptor.Converter;
+            Type type = descriptor.PropertyType;
+            string takes;
+            if (converter.GetStandardValuesSupported(context) && converter.GetStandardValuesExclusive(context))
+            {
+                takes = "one of: " + string.Join(", ", StandardValues(target, descriptor) ?? new string[0]);
+            }
+            else if (KindOf(descriptor) == KIND_COLOR)
+            {
+                takes = CustomColorConverter.ColorMode == GameColorDepth.Palette ? "a palette index from 0 to 255" :
+                    "a color: " + CustomColorConverter.TEXT_FORMS;
+            }
+            else if (type == typeof(bool))
+            {
+                takes = "true or false";
+            }
+            else if (WholeNumberTypes.Contains(type))
+            {
+                takes = "a whole number";
+            }
+            else if (type == typeof(double) || type == typeof(float))
+            {
+                takes = "a number";
+            }
+            else
+            {
+                takes = "text that converts to " + type.Name;
+            }
+            string given = value == null ? "null" : value is string ? "\"" + value + "\"" : System.Convert.ToString(value, CultureInfo.InvariantCulture);
+            return new AGSEditorException(target.GetType().Name + "." + descriptor.Name + " does not take " + given +
+                "; it takes " + takes + ".", cause);
+        }
+    }
+}

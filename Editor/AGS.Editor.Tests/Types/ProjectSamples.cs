@@ -53,7 +53,7 @@ namespace AGS.Types
             // The editor makes the interaction events from the cursors after it loads the game; the
             // events of characters, inventory items, room objects and hotspots are written with the
             // help of that schema
-            AGS.Editor.Tasks.SyncCursorsWithInteractionSchema(game.Cursors, InteractionSchema.Instance);
+            AGS.Editor.EditRules.SyncCursorsWithInteractionSchema(game.Cursors, InteractionSchema.Instance);
             return game;
         }
 
@@ -66,6 +66,8 @@ namespace AGS.Types
         {
             // the schema is shared by all the games of the process
             InteractionSchema.Instance.Events = new InteractionEvent[0];
+            // the editor sets it once; a test sets one on its game
+            AGSColor.ColorMapper = null;
         }
 
         public static string WriteIndented(Action<XmlTextWriter> write)

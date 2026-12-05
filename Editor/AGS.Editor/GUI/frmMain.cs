@@ -428,6 +428,15 @@ namespace AGS.Editor
         {
             //tabbedDocumentContainer1.Invalidate(true);
 
+            // A value that a rule of the model refuses is written back before the components hear of it
+            string refusal = GridEdits.TakeBackRefused(Factory.AGSEditor.CurrentGame, propertiesPanel.SelectedObjects, e.ChangedItem, e.OldValue);
+            if (refusal != null)
+            {
+                propertiesPanel.RefreshValues();
+                Factory.GUIController.ShowMessage(refusal, MessageBoxIcon.Warning);
+                return;
+            }
+
             if (OnPropertyChanged != null)
             {
                 OnPropertyChanged(e.ChangedItem.Label, e.OldValue);

@@ -152,7 +152,8 @@ namespace AGS.Editor.Components
             if (propertyName == "CreateEvent" ||
                 (propertyName == "Name" || propertyName == "EventLabel" || propertyName == "EventFunctionName"))
             {
-                SyncCursorsWithInteractionSchema();
+                MouseCursor cursor = ((CursorEditor)_guiController.ActivePane.Control).ItemToEdit;
+                EditRules.Applied(_agsEditor.CurrentGame, cursor, propertyName, oldValue);
             }
         }
 
@@ -249,7 +250,7 @@ namespace AGS.Editor.Components
         {
             var cursors = _agsEditor.CurrentGame.Cursors;
             var schema = InteractionSchema.Instance;
-            Tasks.SyncCursorsWithInteractionSchema(cursors, schema);
+            EditRules.SyncCursorsWithInteractionSchema(cursors, schema);
         }
     }
 }

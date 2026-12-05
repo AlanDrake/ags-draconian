@@ -1,0 +1,277 @@
+﻿using AGS.Types;
+using NUnit.Framework;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace AGS.Editor
+{
+    /// <summary>
+    /// The paths of the game's objects (EntityPaths) on the sample project: the roots, the elements of
+    /// each collection by script name and by ID, the nested collections, the message of a path that
+    /// names nothing, a list cut by offset and limit, and the documents that a change of an object names.
+    /// </summary>
+    [TestFixture]
+    public class EntityPathsTests
+    {
+        private Game _game;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _game = ProjectSamples.LoadGame();
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            ProjectSamples.ResetSharedState();
+        }
+
+        private static readonly string[] Roots = { "Settings", "DefaultSetup", "LipSync", "Characters", "InventoryItems", "GUIs",
+            "Views", "Dialogs", "Cursors", "Fonts", "AudioClips", "AudioClipTypes", "Sprites", "Palette", "TextParser", "Rooms", "Scripts" };
+
+        private static string Message(TestDelegate code)
+        {
+            return Assert.Throws<AGSEditorException>(code).Message;
+        }
+
+        [Test]
+        public void TheEmptyPathListsTheRoots()
+        {
+            EntityChildren roots = EntityPaths.Children(_game, "", 0, 100);
+
+            Assert.That(roots.Entries.Select(e => e.Path), Is.EqualTo(Roots));
+            Assert.That(roots.Total, Is.EqualTo(Roots.Length));
+            Assert.That(roots.Cut, Is.False);
+            Assert.That(roots.Entries[0].TypeName, Is.EqualTo("Settings"), "a singleton is its object's type");
+            Assert.That(roots.Entries[3].TypeName, Is.EqualTo(EntityPaths.COLLECTION_TYPE_NAME));
+            Assert.That(roots.Entries.All(e => e.ID == null), Is.True);
+        }
+
+        [Test]
+        public void TheSingletonsAreTheGamesObjects()
+        {
+            Assert.That(EntityPaths.Resolve(_game, "Settings"), Is.SameAs(_game.Settings));
+            Assert.That(EntityPaths.Resolve(_game, "DefaultSetup"), Is.SameAs(_game.DefaultSetup));
+            Assert.That(EntityPaths.Resolve(_game, "LipSync"), Is.SameAs(_game.LipSync));
+            Assert.That(EntityPaths.Resolve(_game, "/Settings/"), Is.SameAs(_game.Settings), "slashes around the path");
+            Assert.That(EntityPaths.Children(_game, "Settings", 0, 10).Entries, Is.Empty);
+        }
+
+        [Test]
+        public void AnElementIsFoundByScriptNameAndByID()
+        {
+            Character one = _game.Characters.Single(c => c.ScriptName == "cOne");
+            Assert.That(EntityPaths.Resolve(_game, "Characters/cOne"), Is.SameAs(one));
+            Assert.That(EntityPaths.Resolve(_game, "Characters/" + one.ID), Is.SameAs(one));
+            Assert.That(EntityPaths.Resolve(_game, "Dialogs/dDialog1"), Is.SameAs(_game.Dialogs[0]));
+            Assert.That(EntityPaths.Resolve(_game, "Dialogs/1"), Is.SameAs(_game.Dialogs[1]));
+            Assert.That(EntityPaths.Resolve(_game, "Views/VIEW1"), Is.SameAs(_game.FindViewByID(1)));
+            Assert.That(EntityPaths.Resolve(_game, "Cursors/2"), Is.SameAs(_game.Cursors[2]));
+            Assert.That(EntityPaths.Resolve(_game, "Fonts/1"), Is.SameAs(_game.Fonts[1]));
+            Assert.That(EntityPaths.Resolve(_game, "AudioClipTypes/2"), Is.SameAs(_game.AudioClipTypes.Single(t => t.TypeID == 2)));
+            Assert.That(EntityPaths.Resolve(_game, "Sprites/SPR_CIRCLE"), Is.SameAs(
+                _game.RootSpriteFolder.GetAllSpritesFromAllSubFolders().Single(s => s.ScriptName == "SPR_CIRCLE")));
+            Assert.That(EntityPaths.Resolve(_game, "Sprites/3"), Is.SameAs(
+                _game.RootSpriteFolder.GetAllSpritesFromAllSubFolders().Single(s => s.Number == 3)));
+            Assert.That(EntityPaths.Resolve(_game, "Palette/17"), Is.SameAs(_game.Palette[17]));
+            Assert.That(EntityPaths.Resolve(_game, "TextParser/2"), Is.SameAs(_game.TextParser.Words[2]));
+            Assert.That(EntityPaths.Resolve(_game, "Rooms/2"), Is.SameAs(_game.FindRoomByID(2)));
+        }
+
+        // The names that scripts use: a view's name in upper case, a font's, a cursor's and an audio type's
+        // script ID; exactly, and the canonical path stays the script name or the ID
+        [Test]
+        public void AnElementIsFoundByTheNameItsScriptsUse()
+        {
+            View view = _game.FindViewByID(1);
+            view.ScriptName = "vKeithWalk";
+            Font font = _game.Fonts[1];
+            MouseCursor walk = _game.Cursors[0];
+            AudioClipType type = _game.AudioClipTypes.Single(t => t.TypeID == 2);
+
+            Assert.That(EntityPaths.Resolve(_game, "Views/VKEITHWALK"), Is.SameAs(view));
+            Assert.That(EntityPaths.Resolve(_game, "Views/vKeithWalk"), Is.SameAs(view));
+            Assert.That(EntityPaths.Resolve(_game, "Fonts/" + font.ScriptID), Is.SameAs(font));
+            Assert.That(EntityPaths.Resolve(_game, "Cursors/eModeWalkto"), Is.SameAs(walk));
+            Assert.That(EntityPaths.Resolve(_game, "AudioClipTypes/" + type.ScriptID), Is.SameAs(type));
+            Assert.Throws<AGSEditorException>(() => EntityPaths.Resolve(_game, "Views/vkeithwalk"), "exactly");
+            Assert.Throws<AGSEditorException>(() => EntityPaths.Resolve(_game, "Cursors/emodewalkto"), "exactly");
+            Assert.That(EntityPaths.Children(_game, "Cursors", 0, 1).Entries[0].Path, Is.EqualTo("Cursors/0"), "the canonical path stays");
+            Assert.That(EntityPaths.Children(_game, "Views", 0, 1).Entries[0].Path, Is.EqualTo("Views/vKeithWalk"));
+        }
+
+        // A name that two elements use resolves as before: here not at all
+        [Test]
+        public void AScriptNameThatTwoElementsUseIsNotTaken()
+        {
+            _game.Fonts[0].Name = "Same";
+            _game.Fonts[1].Name = "Same";
+            Assert.That(_game.Fonts[0].ScriptID, Is.EqualTo(_game.Fonts[1].ScriptID));
+
+            Assert.Throws<AGSEditorException>(() => EntityPaths.Resolve(_game, "Fonts/" + _game.Fonts[1].ScriptID));
+        }
+
+        // A script is named by its file name, which compares without case as file names do on Windows
+        [Test]
+        public void AScriptIsFoundByItsFileName()
+        {
+            Script global = _game.RootScriptFolder.AllScriptsFlat.Single(s => s.FileName == Script.GLOBAL_SCRIPT_FILE_NAME);
+
+            Assert.That(EntityPaths.Resolve(_game, "Scripts/" + Script.GLOBAL_SCRIPT_FILE_NAME), Is.SameAs(global));
+            Assert.That(EntityPaths.Resolve(_game, "Scripts/" + Script.GLOBAL_SCRIPT_FILE_NAME.ToUpperInvariant()), Is.SameAs(global));
+        }
+
+        // Every element that a list gives is found again by its path, which is the canonical one: the
+        // script name where the type has one and the element has it set, else the ID
+        [Test]
+        public void EveryListedElementIsFoundByItsCanonicalPath()
+        {
+            int elements = 0;
+            var pending = new Queue<string>(Roots);
+            while (pending.Count > 0)
+            {
+                string path = pending.Dequeue();
+                foreach (EntityEntry entry in EntityPaths.Children(_game, path, 0, int.MaxValue).Entries)
+                {
+                    Assert.That(entry.Path, Does.StartWith(path + "/"));
+                    if (entry.TypeName != EntityPaths.COLLECTION_TYPE_NAME)
+                    {
+                        object element = EntityPaths.Resolve(_game, entry.Path);
+                        Assert.That(element.GetType().Name, Is.EqualTo(entry.TypeName), entry.Path);
+                        if (entry.ID != null && !entry.Path.EndsWith("/" + entry.ID))
+                        {
+                            string byID = entry.Path.Substring(0, entry.Path.LastIndexOf('/') + 1) + entry.ID;
+                            Assert.That(EntityPaths.Resolve(_game, byID), Is.SameAs(element), byID);
+                        }
+                        elements++;
+                    }
+                    pending.Enqueue(entry.Path);
+                }
+            }
+            Assert.That(elements, Is.GreaterThan(256 + 3 + 3 + 2), "the palette and the sample's entities");
+        }
+
+        private static void RemoveSprite(ISpriteFolder folder, Sprite sprite)
+        {
+            folder.Sprites.Remove(sprite);
+            foreach (ISpriteFolder subFolder in folder.SubFolders)
+            {
+                RemoveSprite(subFolder, sprite);
+            }
+        }
+
+        // Elements with IDs come in ID order, whatever their folders: here the lowest sprite moved into a
+        // folder of its own, after the other folders
+        [Test]
+        public void TheElementsOfAListComeInIDOrderAcrossFolders()
+        {
+            SpriteFolder root = _game.RootSpriteFolder;
+            Sprite lowest = root.GetAllSpritesFromAllSubFolders().OrderBy(s => s.Number).First();
+            RemoveSprite(root, lowest);
+            var folder = new SpriteFolder("Moved");
+            folder.Sprites.Add(lowest);
+            root.SubFolders.Add(folder);
+
+            foreach (string path in Roots)
+            {
+                int?[] ids = EntityPaths.Children(_game, path, 0, int.MaxValue).Entries.Select(e => e.ID).ToArray();
+                if (ids.Length == 0 || ids.Any(id => id == null))
+                {
+                    continue;
+                }
+                Assert.That(ids, Is.Ordered, path);
+            }
+            Assert.That(EntityPaths.Children(_game, "Sprites", 0, 1).Entries[0].ID, Is.EqualTo(lowest.Number));
+        }
+
+        [Test]
+        public void TheCanonicalPathIsTheScriptNameElseTheID()
+        {
+            EntityEntry[] characters = EntityPaths.Children(_game, "Characters", 0, 10).Entries.ToArray();
+            Assert.That(characters.Select(e => e.Path), Is.EqualTo(new[] { "Characters/cZero", "Characters/cOne", "Characters/cInteractive" }));
+            Assert.That(characters.Select(e => e.ID), Is.EqualTo(new int?[] { 0, 1, 7 }));
+            Assert.That(characters.Select(e => e.Name), Is.EqualTo(new[] { "cZero", "cOne", "cInteractive" }));
+            Assert.That(characters[0].TypeName, Is.EqualTo("Character"));
+
+            EntityEntry[] cursors = EntityPaths.Children(_game, "Cursors", 0, 10).Entries.ToArray();
+            Assert.That(cursors.Select(e => e.Path), Is.EqualTo(new[] { "Cursors/0", "Cursors/1", "Cursors/2" }));
+            Assert.That(cursors[0].Name, Is.EqualTo("Walk to"));
+
+            EntityEntry[] sprites = EntityPaths.Children(_game, "Sprites", 0, 10).Entries.ToArray();
+            Assert.That(sprites.Select(e => e.Path), Does.Contain("Sprites/SPR_CIRCLE").And.Contain("Sprites/2"), "a sprite without a name");
+
+            EntityEntry[] rooms = EntityPaths.Children(_game, "Rooms", 0, 10).Entries.ToArray();
+            Assert.That(rooms.Select(e => e.Path), Is.EqualTo(new[] { "Rooms/1", "Rooms/2" }));
+            Assert.That(rooms.Select(e => e.Name), Is.EqualTo(new[] { "run test stage 1", "run test stage 2" }), "a room's description");
+        }
+
+        [Test]
+        public void TheNestedCollectionsOfAGUIAndAView()
+        {
+            Assert.That(EntityPaths.Children(_game, "GUIs/gGui2", 0, 10).Entries.Select(e => e.Path), Is.EqualTo(new[] { "GUIs/gGui2/Controls" }));
+            GUI gui = _game.GUIs.Single(g => g.ScriptName == "gGui2");
+            Assert.That(EntityPaths.Resolve(_game, "GUIs/gGui2/Controls/Button2"), Is.SameAs(gui.Controls.Single(c => c.ScriptName == "Button2")));
+            GUIControl label = gui.Controls.Single(c => c.ScriptName == "Label1");
+            Assert.That(EntityPaths.Resolve(_game, "GUIs/" + gui.ID + "/Controls/" + label.ID), Is.SameAs(label));
+
+            View view = _game.FindViewByID(1);
+            Assert.That(EntityPaths.Children(_game, "Views/VIEW1", 0, 10).Entries.Select(e => e.Path), Is.EqualTo(new[] { "Views/VIEW1/Loops" }));
+            Assert.That(EntityPaths.Resolve(_game, "Views/VIEW1/Loops/0"), Is.SameAs(view.Loops[0]));
+            Assert.That(EntityPaths.Resolve(_game, "Views/1/Loops/0/Frames/0"), Is.SameAs(view.Loops[0].Frames[0]));
+            Assert.That(EntityPaths.Children(_game, "Views/VIEW1/Loops/0", 0, 10).Entries.Select(e => e.Path),
+                Is.EqualTo(new[] { "Views/VIEW1/Loops/0/Frames" }));
+        }
+
+        [Test]
+        public void APathThatNamesNothingNamesTheSegment()
+        {
+            Assert.That(Message(() => EntityPaths.Resolve(_game, "Characters/cNobody")), Does.Contain("cNobody").And.Contain("Characters"));
+            Assert.That(Message(() => EntityPaths.Resolve(_game, "Nothing/1")), Does.Contain("Nothing"));
+            Assert.That(Message(() => EntityPaths.Resolve(_game, "GUIs/gGui2/Controls/NoControl")), Does.Contain("NoControl").And.Contain("GUIs/gGui2/Controls"));
+            Assert.That(Message(() => EntityPaths.Resolve(_game, "GUIs/gGui2/Buttons/Button2")), Does.Contain("Buttons"));
+            Assert.That(Message(() => EntityPaths.Resolve(_game, "Settings/GameName")), Does.Contain("GameName"));
+            Assert.That(Message(() => EntityPaths.Resolve(_game, "Characters/99")), Does.Contain("99"));
+            Assert.That(Message(() => EntityPaths.Children(_game, "Characters/cNobody", 0, 10)), Does.Contain("cNobody"));
+        }
+
+        [Test]
+        public void ACollectionIsNotAnObject()
+        {
+            Assert.That(Message(() => EntityPaths.Resolve(_game, "Characters")), Does.Contain("Characters"));
+            Assert.That(Message(() => EntityPaths.Resolve(_game, "")), Is.Not.Empty);
+        }
+
+        [Test]
+        public void AListIsCutByOffsetAndLimit()
+        {
+            EntityChildren first = EntityPaths.Children(_game, "Palette", 0, 10);
+            Assert.That(first.Entries.Count, Is.EqualTo(10));
+            Assert.That(first.Total, Is.EqualTo(256));
+            Assert.That(first.Cut, Is.True);
+            Assert.That(first.Entries[0].Path, Is.EqualTo("Palette/0"));
+
+            EntityChildren last = EntityPaths.Children(_game, "Palette", 250, 10);
+            Assert.That(last.Entries.Select(e => e.Path), Is.EqualTo(Enumerable.Range(250, 6).Select(i => "Palette/" + i)));
+            Assert.That(last.Cut, Is.False);
+
+            EntityChildren beyond = EntityPaths.Children(_game, "Palette", 300, 10);
+            Assert.That(beyond.Entries, Is.Empty);
+            Assert.That(beyond.Total, Is.EqualTo(256));
+        }
+
+        // A dialog's ID and script name are also in Game.agf (DialogRef); its other properties are in its
+        // own files only
+        [Test]
+        public void TheDocumentsOfAChange()
+        {
+            Dialog dialog = _game.Dialogs[1];
+            Assert.That(EntityPaths.DocumentsOf(_game, dialog, new[] { "ShowTextParser" }), Is.EqualTo(new[] { ProjectDocument.Dialog(1) }));
+            Assert.That(EntityPaths.DocumentsOf(_game, dialog, new[] { "ScriptName" }), Is.EquivalentTo(new[] { ProjectDocument.Game, ProjectDocument.Dialog(1) }));
+            Assert.That(EntityPaths.DocumentsOf(_game, _game.Characters[0], new[] { "SpeechColor" }), Is.EqualTo(new[] { ProjectDocument.Game }));
+            Assert.That(EntityPaths.DocumentsOf(_game, _game.Settings, new[] { "GameName" }), Is.EqualTo(new[] { ProjectDocument.Game }));
+            Script global = _game.RootScriptFolder.AllScriptsFlat.First();
+            Assert.That(EntityPaths.DocumentsOf(_game, global, new[] { "Name" }), Is.EqualTo(new[] { ProjectDocument.Script(global.FileName) }));
+        }
+    }
+}

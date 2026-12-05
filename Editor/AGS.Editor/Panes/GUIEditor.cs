@@ -145,44 +145,18 @@ namespace AGS.Editor
         {
             // FIXME: this does not distinguish GUI and GUIControl properties!
             // so we have to always check whether it is _gui or _selectedControl.
-            if (propertyName == "ScriptName")
+            // A GUI's Name is its ScriptName, and the grid shows both
+            // A name that EditRules.Check refuses was taken back before (GridEdits)
+            if (propertyName == "ScriptName" || (propertyName == "Name" && _selectedControl == null))
             {
-                object objectBeingChanged = _gui;
-                string newName = _gui.Name;
-                if (_selectedControl != null)
+                if (_selectedControl != null && _selected.Count > 1)
                 {
                     // Safety bail-out in case multiple controls are selected,
                     // but this should not normally happen, because Name property
                     // must not be editable in case of multiple objects edit.
-                    if (_selected.Count > 1)
-                        return;
-                    objectBeingChanged = _selectedControl;
-                    newName = _selectedControl.ScriptName;
+                    return;
                 }
-                Game game = Factory.AGSEditor.CurrentGame;
-                bool nameInUse = game.IsScriptNameAlreadyUsed(newName, objectBeingChanged);
-
-                // For GUIs also check the uniqueness of name after 'g' prefix,
-                // because AGS generates constants named as an uppercase GUI name without 'g'.
-                if (_selectedControl == null &&
-                    newName.StartsWith("g") && newName.Length > 1)
-                {
-                    nameInUse |= game.IsScriptNameAlreadyUsed(newName.Substring(1).ToUpperInvariant(), objectBeingChanged);
-                }
-
-                if (nameInUse)
-                {
-                    Factory.GUIController.ShowMessage("This script name is already used by another item.", MessageBoxIcon.Warning);
-                    if (_selectedControl != null)
-                    {
-                        _selectedControl.ScriptName = (string)oldValue;
-                    }
-                    else
-                    {
-                        _gui.Name = (string)oldValue;
-                    }
-                }
-                else if (_selectedControl == null)
+                if (_selectedControl == null)
                 {
                     RaiseOnGuiNameChanged();
                 }
@@ -221,7 +195,7 @@ namespace AGS.Editor
             {
                 if (_selectedControl != null)
                 {
-                    UpdateControlsZOrder(_selectedControl, (int)oldValue, _selectedControl.ZOrder);
+                    EditRules.Applied(Factory.AGSEditor.CurrentGame, _selectedControl, "ZOrder", oldValue);
                 }
             }
 
@@ -769,33 +743,6 @@ namespace AGS.Editor
             }
             Factory.GUIController.RefreshPropertyGrid();
             bgPanel.Invalidate();
-        }
-
-        private void UpdateControlsZOrder(GUIControl thisControl, int oldZorder, int newZorder)
-        {
-            newZorder = MathExtra.Clamp(newZorder, 0, _gui.Controls.Count - 1);
-            if (oldZorder == newZorder)
-                return; // no change
-
-            bool move_back = newZorder < oldZorder; // back is at zero index
-            int left = move_back ? newZorder : oldZorder;
-            int right = move_back ? oldZorder : newZorder;
-            foreach (GUIControl control in  _gui.Controls)
-            {
-                int i_zorder = control.ZOrder;
-                if (control == thisControl)
-                {
-                    control.ZOrder = newZorder; // the control we are moving
-                }
-                else if (i_zorder >= left && i_zorder <= right)
-                {
-                    // controls in between old and new positions shift towards free place
-                    if (move_back)
-                        control.ZOrder = (i_zorder + 1); // move to front
-                    else
-                        control.ZOrder = (i_zorder - 1); // move to back
-                }
-            }
         }
 
         private void SendToBackClick(object sender, EventArgs e)

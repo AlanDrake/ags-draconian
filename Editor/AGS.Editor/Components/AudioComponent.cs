@@ -823,16 +823,9 @@ namespace AGS.Editor.Components
         {
             if (propertyName == "ScriptName")
             {
+                // A name that EditRules.Check refuses was taken back before (GridEdits)
                 AudioClip itemBeingEdited = (AudioClip)_editor.SelectedItem;
-                if (_agsEditor.CurrentGame.IsScriptNameAlreadyUsed(itemBeingEdited.ScriptName, itemBeingEdited))
-                {
-                    _guiController.ShowMessage("This script name is already used by another item.", MessageBoxIconType.Warning);
-                    itemBeingEdited.ScriptName = (string)oldValue;
-                }
-                else
-                {
-                    OnItemIDOrNameChanged(itemBeingEdited, true);
-                }
+                OnItemIDOrNameChanged(itemBeingEdited, true);
             }
             else if (propertyName == "Name")
             {

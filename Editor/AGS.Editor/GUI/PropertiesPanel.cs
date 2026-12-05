@@ -152,6 +152,14 @@ namespace AGS.Editor
             }
         }
 
+        /// <summary>
+        /// Reads the values of the objects shown again.
+        /// </summary>
+        public void RefreshValues()
+        {
+            propertiesGrid.Refresh();
+        }
+
         public object SelectedObject
         {
             get { return propertiesGrid.SelectedObject; }

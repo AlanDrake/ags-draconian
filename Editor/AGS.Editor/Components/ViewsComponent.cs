@@ -252,16 +252,9 @@ namespace AGS.Editor.Components
         {
             if (propertyName == "ScriptName")
             {
+                // A name that EditRules.Check refuses was taken back before (GridEdits)
                 View itemBeingEdited = ((ViewEditor)_guiController.ActivePane.Control).ViewToEdit;
-                if (_agsEditor.CurrentGame.IsScriptNameAlreadyUsed(itemBeingEdited.ScriptName.ToUpperInvariant(), itemBeingEdited))
-                {
-                    _guiController.ShowMessage("This script name is already used by another item.", MessageBoxIconType.Warning);
-                    itemBeingEdited.ScriptName = (string)oldValue;
-                }
-                else
-                {
-                    OnItemIDOrNameChanged(itemBeingEdited, true);
-                }
+                OnItemIDOrNameChanged(itemBeingEdited, true);
             }
         }
 

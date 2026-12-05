@@ -69,7 +69,7 @@ namespace AGS.Editor
 
             // Must sync interaction schema with cursors, because the rooms might
             // require converting old interactions
-            Tasks.SyncCursorsWithInteractionSchema(game.Cursors, InteractionSchema.Instance);
+            EditRules.SyncCursorsWithInteractionSchema(game.Cursors, InteractionSchema.Instance);
 
             _processRooms(game, _options, progress, errors);
         }

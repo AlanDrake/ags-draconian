@@ -95,13 +95,7 @@ namespace AGS.Editor
         {
             if (propertyName == "ScriptName" && _selectedSprites != null && _selectedSprites.Length == 1)
             {
-                Sprite sprite = _selectedSprites[0];
-                if (Factory.AGSEditor.CurrentGame.IsScriptNameAlreadyUsed(sprite.ScriptName, sprite))
-                {
-                    Factory.GUIController.ShowMessage("This script name is already used by another item.", MessageBoxIcon.Warning);
-                    sprite.ScriptName = (string)oldValue;
-                    Factory.GUIController.RefreshPropertyGrid();
-                }
+                // A name that EditRules.Check refuses was taken back before (GridEdits)
                 spriteSelector.RefreshSpriteTexts();
             }
             /*

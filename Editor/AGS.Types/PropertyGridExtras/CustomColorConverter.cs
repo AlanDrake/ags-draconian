@@ -8,6 +8,12 @@ namespace AGS.Types
 {
     public class CustomColorConverter : TypeConverter
     {
+        /// <summary>
+        /// The forms of a color's text that the converter reads, in a game of more than 256 colors.
+        /// </summary>
+        public const string TEXT_FORMS = "\"R; G; B\" or \"R; G; B; A\" with each part from 0 to 255 (or with commas), " +
+            "\"#RRGGBB\", \"0xAARRGGBB\", hexadecimal RRGGBB digits, or \"0\" for transparent";
+
         public CustomColorConverter()
         {
         }
@@ -57,17 +63,19 @@ namespace AGS.Types
             return base.ConvertTo(context, culture, value, destinationType);
         }
 
+        // A text that is none of the forms is a FormatException, which the grid shows as an invalid
+        // value, keeping the old one
         public override object ConvertFrom(ITypeDescriptorContext context, System.Globalization.CultureInfo culture, object value)
         {
             if (value is string)
             {
                 if (context.PropertyDescriptor.PropertyType == typeof(Color))
                 {
-                    return ColorConverterHelper.ColorFromString(value as string);
+                    return ColorConverterHelper.ReadColor(value as string);
                 }
                 else if (context.PropertyDescriptor.PropertyType == typeof(int))
                 {
-                    return ColorConverterHelper.AgsColorNumberFromString(value as string);
+                    return ColorConverterHelper.ReadAgsColorNumber(value as string);
                 }
             }
             return base.ConvertFrom(context, culture, value);
