@@ -30,6 +30,8 @@
 #include "data/scriptgen.h"
 #include "data/xml_fields.h"
 #include "gtest/gtest.h"
+#include "util/directory.h"
+#include "util/file.h"
 #include "util/path.h"
 
 using namespace AGS;
@@ -2403,6 +2405,66 @@ TEST(AGFReaderSample, ReadsWhatTheSampleHolds)
     ASSERT_EQ(1u, ref.NamedSprites.size());
     EXPECT_EQ(1, ref.NamedSprites[0].ID);
     EXPECT_STREQ("SPR_CIRCLE", ref.NamedSprites[0].ScriptName.GetCStr());
+}
+
+// A dialog's data is in Dialogs/<name>.xml beside Game.agf, in the form the editor writes: its custom
+// properties in a <Properties> element, which the editor writes only for a dialog with a value, between
+// ShowTextParser and DialogOptions. The sample has no dialog files: the project is the sample's Game.agf
+// copied into a folder named after the test (ctest runs the tests of this file in parallel).
+TEST(AGFReaderSample, ReadsADialogsPropertiesFromItsFile)
+{
+    const Common::String dir =
+        (std::string("agfreader_test_") + ::testing::UnitTest::GetInstance()->current_test_info()->name()).c_str();
+    const Common::String dialogs_dir = Common::Path::ConcatPaths(dir, "Dialogs");
+    const Common::String game_file = Common::Path::ConcatPaths(dir, "Game.agf");
+    const Common::String dialog_file = Common::Path::ConcatPaths(dialogs_dir, "dDialog1.xml");
+    ASSERT_TRUE(Common::Directory::CreateAllDirectories(".", dialogs_dir));
+    ASSERT_TRUE(Common::File::CopyFile(FindSampleFile().c_str(), game_file));
+    {
+        std::ofstream f(dialog_file.GetCStr());
+        f << R"xml(<?xml version="1.0" encoding="utf-8"?>
+<Dialog Version="4.0.0.33">
+  <ID>0</ID>
+  <ScriptName>dDialog1</ScriptName>
+  <ShowTextParser>True</ShowTextParser>
+  <Properties>
+    <CustomProperty>
+      <Name>Weight</Name>
+      <Value>7731</Value>
+    </CustomProperty>
+  </Properties>
+  <DialogOptions>
+    <DialogOption>
+      <ID>1</ID>
+      <Say>True</Say>
+      <Show>True</Show>
+      <Text>Hello</Text>
+    </DialogOption>
+  </DialogOptions>
+</Dialog>)xml";
+    }
+
+    AGF::AGFReader reader;
+    ASSERT_TRUE(reader.Open(game_file.GetCStr()));
+    DataUtil::GameData game;
+    AGF::XmlProblems::Clear();
+    AGF::ReadGameData(game, reader);
+    const std::vector<Common::String> problems = AGF::XmlProblems::Get();
+    AGF::XmlProblems::Clear();
+    reader.Close();
+    Common::File::DeleteFile(dialog_file);
+    Common::File::DeleteFile(game_file);
+    Common::Directory::DeleteDirectory(dialogs_dir);
+    Common::Directory::DeleteDirectory(dir);
+
+    EXPECT_TRUE(problems.empty()) << Join(problems);
+    ASSERT_EQ(2u, game.Dialogs.size());
+    ASSERT_EQ(1u, game.Dialogs[0].Properties.size());
+    EXPECT_STREQ("Weight", game.Dialogs[0].Properties[0].Name.GetCStr());
+    EXPECT_STREQ("7731", game.Dialogs[0].Properties[0].Value.GetCStr());
+    EXPECT_TRUE(game.Dialogs[0].ShowTextParser);
+    EXPECT_EQ(1, game.Dialogs[0].OptionCount);
+    EXPECT_TRUE(game.Dialogs[1].Properties.empty()) << "a dialog without a file";
 }
 
 // The room counterpart: Rooms/1/data.xml beside the sample is room 1 of the sample game, saved by the editor

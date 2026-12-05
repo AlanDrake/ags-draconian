@@ -716,6 +716,29 @@ TEST(DataFileWriter, RoundTripCustomPropertiesBlock)
     EXPECT_EQ(in->GetLength(), in->GetPosition());
 }
 
+// The dialogs' values, which the editor writes into each dialog's file (Dialogs/<name>.xml), go into the
+// extension "v400_customprops", after the audio clips'
+TEST(DataFileWriter, RoundTripExt400CustomPropsOfDialogs)
+{
+    DataUtil::GameData game;
+    DataUtil::DialogRef first_dialog;
+    first_dialog.Properties.push_back({"Weight", "7731"});
+    DataUtil::DialogRef second_dialog;
+    game.Dialogs = {first_dialog, second_dialog};
+
+    std::vector<uint8_t> buffer = WriteExtensionPayload(game, DataFileWriter::WriteExt400CustomProps);
+    auto in = std::make_unique<Stream>(std::make_unique<VectorStream>(buffer));
+
+    EXPECT_EQ(0, in->ReadInt32()); // audio clips
+    ASSERT_EQ(2, in->ReadInt32());
+    StringIMap dialog_properties[2];
+    for (auto &properties : dialog_properties)
+        ASSERT_EQ(kPropertyErr_NoError, Properties::ReadValues(properties, in.get()));
+    EXPECT_EQ(1u, dialog_properties[0].size());
+    EXPECT_STREQ("7731", dialog_properties[0]["Weight"].GetCStr());
+    EXPECT_TRUE(dialog_properties[1].empty());
+}
+
 TEST(DataFileWriter, RoundTripFontBlock)
 {
     DataUtil::GameData game;

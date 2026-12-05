@@ -91,6 +91,7 @@ void WriteExt363GameInfo(Stream *out, const DataUtil::GameData &game);
 // Writes the look properties of one GUI control (the part of "v363_guictrls2" common to all control types)
 void WriteGuiControlLooks363(Stream *out, const DataUtil::GUIControlData &control);
 void WriteExt363GuiControls(Stream *out, const DataUtil::GameData &game);
+void WriteExt400CustomProps(Stream *out, const DataUtil::GameData &game);
 
 using ExtensionWriter = std::function<void(Stream *, const DataUtil::GameData &)>;
 // Writes an extension record: the id, the payload's length and the payload that `writer` produces

@@ -234,6 +234,10 @@ namespace AGS.Types
                 _options.Add(new DialogOption(child));
             }
 
+            XmlNode propertiesNode = node.SelectSingleNode("Properties");
+            Properties = (propertiesNode != null) ? new CustomProperties(propertiesNode)
+                : new CustomProperties(CustomPropertyAppliesTo.Dialogs);
+
             _savedXmlVersion = xmlVersion;
         }
 
@@ -244,6 +248,12 @@ namespace AGS.Types
             writer.WriteElementString("ID", ID.ToString());
             writer.WriteElementString("ScriptName", _scriptName);
             writer.WriteElementString("ShowTextParser", _showTextParser.ToString());
+            // Only with a value: the file of a dialog without one stays what the editors before
+            // dialog properties wrote
+            if (_properties.PropertyValues.Count > 0)
+            {
+                _properties.ToXml(writer);
+            }
 
             writer.WriteStartElement("DialogOptions");
             foreach (DialogOption option in _options)

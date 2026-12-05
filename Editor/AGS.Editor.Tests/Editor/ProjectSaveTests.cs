@@ -1075,5 +1075,114 @@ namespace AGS.Editor
 
             Assert.That(ProjectDialogs.FindUnsavedChange(loaded), Is.Null);
         }
+
+        // --- a dialog's custom properties (defect (c)) ---
+
+        private static void AddWeightToSchema(Game game)
+        {
+            var item = new CustomPropertySchemaItem();
+            item.Name = "Weight";
+            game.PropertySchema.PropertyDefinitions.Add(item);
+        }
+
+        [Test]
+        public void ADialogsPropertyIsKeptThroughAProjectSaveAndLoad()
+        {
+            Game game = LoadProject();
+            AddWeightToSchema(game);
+            Dialog dialog = game.Dialogs[0];
+            dialog.Properties.PropertyValues.Add("Weight", new CustomProperty("Weight", "7731"));
+            Assert.That(dialog.Properties.AppliesTo, Is.EqualTo(CustomPropertyAppliesTo.Dialogs));
+
+            Assert.That(ProjectFile.Save(game, new RecordingSaveHost()), Is.True);
+            Game loaded = Load(GameFilePath(game));
+
+            Assert.That(loaded.Dialogs[0].Properties["Weight"].Value, Is.EqualTo("7731"));
+            Assert.That(loaded.Dialogs[0].Properties.AppliesTo, Is.EqualTo(CustomPropertyAppliesTo.Dialogs));
+            Assert.That(loaded.Dialogs[1].Properties.PropertyValues, Is.Empty);
+            Assert.That(File.ReadAllText(dialog.DataFileName), Does.Contain("7731"), "in the dialog's file");
+            Assert.That(File.ReadAllText(GameFilePath(game)), Does.Not.Contain("7731"), "not in Game.agf");
+        }
+
+        [Test]
+        public void ADialogWritesItsPropertiesAndIsReadWithThem()
+        {
+            Game game = LoadProject();
+            AddWeightToSchema(game);
+            Dialog dialog = game.Dialogs[0];
+            dialog.Properties.PropertyValues.Add("Weight", new CustomProperty("Weight", "7731"));
+
+            XmlDocument doc = dialog.ToXmlDocument();
+            var read = new Dialog(doc.SelectSingleNode("Dialog"));
+
+            Assert.That(doc.SelectSingleNode("Dialog/Properties/CustomProperty[Name='Weight']/Value").InnerText, Is.EqualTo("7731"),
+                "the form of the other entities, which the tools read (agfreader.cpp kDialogFields)");
+            Assert.That(read.Properties["Weight"].Value, Is.EqualTo("7731"));
+            Assert.That(read.Properties.AppliesTo, Is.EqualTo(CustomPropertyAppliesTo.Dialogs));
+        }
+
+        // An element written by hand, after the options where a save does not put it, is read; the next
+        // write keeps the value
+        [Test]
+        public void APropertiesElementWrittenByHandIsReadAndKept()
+        {
+            Game game = LoadProject();
+            AddWeightToSchema(game);
+            game.Characters[0].Properties.PropertyValues.Add("Weight", new CustomProperty("Weight", "7731"));
+            string propertiesXml = ProjectSamples.WriteIndented(game.Characters[0].Properties.ToXml);
+            Assert.That(ProjectFile.Save(game, new RecordingSaveHost()), Is.True);
+            Directory.CreateDirectory(Dialog.DIALOG_FILES_DIRECTORY);
+            ProjectDialogs.SaveDialogToXml(game.Dialogs[0]);
+            string fileName = game.Dialogs[0].DataFileName;
+            XmlDocument doc = ProjectSamples.LoadDocument(fileName);
+            var fragment = new XmlDocument();
+            fragment.LoadXml(propertiesXml);
+            doc.DocumentElement.AppendChild(doc.ImportNode(fragment.DocumentElement, true));
+            doc.Save(fileName);
+
+            Game loaded = Load(GameFilePath(game));
+
+            Assert.That(loaded.Dialogs[0].Properties["Weight"].Value, Is.EqualTo("7731"));
+            ProjectDialogs.SaveDialogToXml(loaded.Dialogs[0]);
+            Assert.That(File.ReadAllText(fileName), Does.Contain("7731"));
+            Assert.That(ProjectDialogs.DialogFileIsCurrent(loaded.Dialogs[0]), Is.True);
+            Assert.That(Load(GameFilePath(game)).Dialogs[0].Properties["Weight"].Value, Is.EqualTo("7731"));
+        }
+
+        // The data file of a dialog without property values has no Properties element: it has the bytes
+        // that the editors before the fix of (c) wrote (the tag pre-6.3 included), so that a project
+        // without dialog properties is saved as it was
+        [Test]
+        public void ADialogWithoutPropertyValuesWritesTheFileItWroteBefore()
+        {
+            Game game = LoadProject();
+            Directory.CreateDirectory(Dialog.DIALOG_FILES_DIRECTORY);
+            Dialog dialog = game.Dialogs[0];
+            var option = new DialogOption();
+            option.ID = 1;
+            option.Text = "Hello";
+            option.Say = true;
+            option.Show = true;
+            dialog.Options.Add(option);
+
+            ProjectDialogs.SaveDialogToXml(dialog);
+
+            string expected =
+                "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n" +
+                "<Dialog Version=\"4.0.0.33\">\r\n" +
+                "  <ID>0</ID>\r\n" +
+                "  <ScriptName>dDialog1</ScriptName>\r\n" +
+                "  <ShowTextParser>False</ShowTextParser>\r\n" +
+                "  <DialogOptions>\r\n" +
+                "    <DialogOption>\r\n" +
+                "      <ID>1</ID>\r\n" +
+                "      <Say>True</Say>\r\n" +
+                "      <Show>True</Show>\r\n" +
+                "      <Text>Hello</Text>\r\n" +
+                "    </DialogOption>\r\n" +
+                "  </DialogOptions>\r\n" +
+                "</Dialog>";
+            Assert.That(Encoding.UTF8.GetString(File.ReadAllBytes(dialog.DataFileName)), Is.EqualTo(expected));
+        }
     }
 }
