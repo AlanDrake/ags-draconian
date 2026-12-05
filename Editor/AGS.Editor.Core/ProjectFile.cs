@@ -201,12 +201,13 @@ namespace AGS.Editor
 
             // The model's work after a load, in the order of the editor's handlers that did it before
             ProjectPaths.MakeSourcePathsRelative(game);
-            // After the game document is loaded, we load all dialog documents,
-            // filling in actual dialog data. The scripts are not loaded here though,
-            // they are loaded only when the dialog editor is about to open.
+            // Game.agf names the dialogs; their data and scripts are in their own files. The passes
+            // over the dialogs' scripts (the speech numbering, the translation's text) and the save
+            // rely on a loaded script being the file's, not a placeholder. After an upgrade this reads
+            // back the files that it wrote from Game.agf.
             foreach (Dialog dialog in game.Dialogs)
             {
-                ProjectDialogs.LoadDialogFromXml(dialog);
+                ProjectDialogs.LoadDialogFiles(dialog);
             }
             ProjectFonts.PostGameLoadInit(game);
             // If there's a need to upgrade all rooms data, do not do that right away,

@@ -13,8 +13,9 @@ namespace AGS.Editor
     /// The save of a project in the core, with only the core and AGS.Types: the write access check
     /// (FileOperations.CanWriteFiles), the custom properties' sync with the schema
     /// (ProjectCustomProperties), the user data file and the game file (ProjectFile.SaveUserData,
-    /// SaveGameFile) and the whole save (ProjectFile.Save) of a project that ProjectFile.Load loaded;
-    /// the messages that the user would see and the calls of the save's host are recorded.
+    /// SaveGameFile) and the whole save (ProjectFile.Save) of a project that ProjectFile.Load loaded,
+    /// the dialogs' files and properties through that load and save included (ProjectDialogs); the
+    /// messages that the user would see and the calls of the save's host are recorded.
     ///
     /// Each test works in a project folder of its own in the temporary directory, which it makes the
     /// current directory, as the editor does with a project's folder; the TearDown restores the current
@@ -188,9 +189,12 @@ namespace AGS.Editor
 
         // --- the save ---
 
-        // The load's host of a test that only needs a loaded project
+        // The load's host of a test that only needs a loaded project; the upgrade does what AtUpgradeGame
+        // does, if anything
         private class LoadHost : RecordingMessages, IProjectLoadHost
         {
+            public Action<Game, CompileMessages> AtUpgradeGame;
+
             public void UserDataLoaded(XmlNode rootNode)
             {
             }
@@ -202,6 +206,10 @@ namespace AGS.Editor
             public bool UpgradeGame(Game game, CompileMessages errors, out bool forceSave)
             {
                 forceSave = false;
+                if (AtUpgradeGame != null)
+                {
+                    AtUpgradeGame(game, errors);
+                }
                 return true;
             }
 
@@ -289,10 +297,20 @@ namespace AGS.Editor
 
         private static Game Load(string gameFile)
         {
+            return Load(gameFile, new LoadHost());
+        }
+
+        private static Game Load(string gameFile, LoadHost host)
+        {
             var game = new Game();
             bool needToSave;
-            Assert.That(ProjectFile.Load(gameFile, game, new LoadHost(), new CompileMessages(), out needToSave), Is.True);
+            Assert.That(ProjectFile.Load(gameFile, game, host, new CompileMessages(), out needToSave), Is.True);
             return game;
+        }
+
+        private static string GameFilePath(Game game)
+        {
+            return Path.Combine(game.DirectoryPath, ProjectFormat.GAME_FILE_NAME);
         }
 
         private static string GameXml(Game game)
@@ -787,6 +805,153 @@ namespace AGS.Editor
             ProjectDialogs.SaveDialogToXml(dialog);
 
             Assert.That(File.ReadAllBytes(dialog.DataFileName), Is.EqualTo(File.ReadAllBytes(earlier)));
+        }
+
+        // --- the dialogs' files through a load and a save (OPEN.md "6.10 inventory", (a) to (c)) ---
+
+        // The script a test gives a dialog: a speech line, so that the text passes have a line to see
+        private static string ScriptOf(string dialogName)
+        {
+            return "// " + dialogName + "\n@S\nego: Hello from " + dialogName + ".\nreturn\n@1\nreturn\n";
+        }
+
+        // Gives each dialog of the loaded sample an option and its two files, as a project of the
+        // editor holds them; the sample's Game.agf has the dialogs' references only
+        private static void WriteDialogFiles(Game game)
+        {
+            Directory.CreateDirectory(Dialog.DIALOG_FILES_DIRECTORY);
+            foreach (Dialog dialog in game.Dialogs)
+            {
+                var option = new DialogOption();
+                option.ID = 1;
+                option.Text = "Option of " + dialog.ScriptName;
+                option.Say = true;
+                option.Show = true;
+                dialog.Options.Add(option);
+                ProjectDialogs.SaveDialogToXml(dialog);
+                File.WriteAllText(dialog.ScriptFileName, ScriptOf(dialog.ScriptName));
+            }
+        }
+
+        // The sample with its dialogs' files, loaded by ProjectFile.Load
+        private Game LoadProjectWithDialogFiles()
+        {
+            Game game = LoadProject();
+            WriteDialogFiles(game);
+            return Load(GameFilePath(game));
+        }
+
+        // The text of a new dialog's script, which a dialog without a script file keeps
+        private static string PlaceholderScript()
+        {
+            return new Dialog().Script.Text;
+        }
+
+        // Defect (a): the load left every dialog's script the placeholder until the dialog's pane opened
+        [Test]
+        public void ALoadReadsEveryDialogsScriptFromItsFile()
+        {
+            Game game = LoadProjectWithDialogFiles();
+
+            Assert.That(game.Dialogs.Count, Is.EqualTo(2));
+            foreach (Dialog dialog in game.Dialogs)
+            {
+                Assert.That(dialog.Script.Text, Is.EqualTo(ScriptOf(dialog.ScriptName)), dialog.ScriptName);
+                Assert.That(dialog.Script.Text, Is.EqualTo(File.ReadAllText(dialog.ScriptFileName)));
+                Assert.That(dialog.Script.Modified, Is.False, dialog.ScriptName);
+                Assert.That(dialog.Options[0].Text, Is.EqualTo("Option of " + dialog.ScriptName), "the data file is read too");
+            }
+        }
+
+        [Test]
+        public void ADialogWithoutAScriptFileKeepsTheUnmodifiedPlaceholder()
+        {
+            Game game = LoadProjectWithDialogFiles();
+            File.Delete(game.Dialogs[1].ScriptFileName);
+
+            Game loaded = Load(GameFilePath(game));
+
+            Assert.That(loaded.Dialogs[1].Script.Text, Is.EqualTo(PlaceholderScript()));
+            Assert.That(loaded.Dialogs[1].Script.Modified, Is.False);
+            Assert.That(File.Exists(loaded.Dialogs[1].ScriptFileName), Is.False, "the load writes no file");
+            Assert.That(loaded.Dialogs[0].Script.Text, Is.EqualTo(ScriptOf(loaded.Dialogs[0].ScriptName)));
+        }
+
+        // A project of a format before 4.0.0.33 keeps its dialogs in Game.agf; the upgrade writes their
+        // files from memory, and the load then reads the files: the scripts were placeholders after it
+        [Test]
+        public void TheUpgradeOfDialogsInTheGameFileLeavesTheirScripts()
+        {
+            string dir = Path.Combine(_projectDir, "Project");
+            Directory.CreateDirectory(dir);
+            string gameFile = Path.Combine(dir, ProjectFormat.GAME_FILE_NAME);
+            XmlDocument doc = ProjectSamples.LoadDocument(ProjectSamples.FindFile(ProjectSamples.GameFile));
+            const string olderFormat = "4.0.0.32";
+            Assert.That(new System.Version(olderFormat), Is.LessThan(new System.Version(ProjectFormat.AGS_4_0_0_XML_VERSION_OPEN_DIALOGS)));
+            doc.DocumentElement.SetAttribute("Version", olderFormat);
+            var dialogs = (XmlElement)doc.SelectSingleNode("AGSEditorDocument/Game/Dialogs");
+            dialogs.SetAttribute("Version", olderFormat);
+            foreach (XmlElement node in dialogs.SelectNodes(".//Dialog"))
+            {
+                XmlElement script = doc.CreateElement("Script");
+                script.AppendChild(doc.CreateCDataSection(ScriptOf(node.SelectSingleNode("ScriptName").InnerText)));
+                node.AppendChild(script);
+                node.AppendChild(doc.CreateElement("DialogOptions"));
+            }
+            doc.Save(gameFile);
+            var host = new LoadHost();
+            host.AtUpgradeGame = (g, errors) => ProjectDialogs.ConvertDialogsToIndividualFiles(g, null, errors);
+
+            Game game = Load(gameFile, host);
+
+            Assert.That(game.Dialogs.Count, Is.EqualTo(2));
+            foreach (Dialog dialog in game.Dialogs)
+            {
+                Assert.That(File.ReadAllText(dialog.ScriptFileName), Is.EqualTo(ScriptOf(dialog.ScriptName)), "the upgrade wrote the script");
+                Assert.That(dialog.Script.Text, Is.EqualTo(ScriptOf(dialog.ScriptName)), dialog.ScriptName);
+                Assert.That(dialog.Script.Modified, Is.False);
+            }
+        }
+
+        [Test]
+        public void ADialogScriptGivenTheTextItHasIsNotModified()
+        {
+            var script = new DialogScript("Dialogs/dTest.dasc", "@S\nreturn\n");
+
+            script.Text = "@S\nreturn\n";
+            Assert.That(script.Modified, Is.False);
+
+            script.Text = "@S\nstop\n";
+            Assert.That(script.Modified, Is.True);
+        }
+
+        // A text pass that changes nothing (the translation update, the voice acting script) assigns
+        // every dialog's script its own text: no file may change, and the placeholder must not be
+        // written over a script
+        [Test]
+        public void APassThatGivesEveryDialogScriptItsOwnTextChangesNoDialogFile()
+        {
+            Game game = LoadProjectWithDialogFiles();
+            var stamp = new DateTime(2020, 1, 2, 3, 4, 5);
+            var before = new Dictionary<string, byte[]>();
+            foreach (string file in Directory.GetFiles(Dialog.DIALOG_FILES_DIRECTORY))
+            {
+                File.SetLastWriteTime(file, stamp);
+                before[file] = File.ReadAllBytes(file);
+            }
+            Assert.That(before.Count, Is.EqualTo(4));
+
+            foreach (Dialog dialog in game.Dialogs)
+            {
+                dialog.Script.Text = string.Copy(dialog.Script.Text);
+            }
+            Assert.That(ProjectFile.Save(game, new RecordingSaveHost()), Is.True);
+
+            foreach (KeyValuePair<string, byte[]> file in before)
+            {
+                Assert.That(File.ReadAllBytes(file.Key), Is.EqualTo(file.Value), file.Key);
+                Assert.That(File.GetLastWriteTime(file.Key), Is.EqualTo(stamp), file.Key);
+            }
         }
     }
 }

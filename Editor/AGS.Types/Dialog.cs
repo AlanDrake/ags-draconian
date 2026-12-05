@@ -221,7 +221,7 @@ namespace AGS.Types
             }
             else
             {
-                // Create a default script placeholder (??)
+                // A placeholder until the script is read from its own file (ProjectDialogs.LoadDialogFiles)
                 _script = new DialogScript();
                 _script.Text = DEFAULT_NEW_DIALOG_SCRIPT;
             }

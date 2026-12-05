@@ -56,7 +56,7 @@ namespace AGS.Editor
             Assert.That(loaded.Dialogs[0].ShowTextParser, Is.Not.EqualTo(saved.Dialogs[0].ShowTextParser));
             foreach (Dialog dialog in loaded.Dialogs)
             {
-                ProjectDialogs.LoadDialogFromXml(dialog);
+                ProjectDialogs.LoadDialogFiles(dialog);
             }
 
             Assert.That(loaded.Dialogs.Select(d => d.ToXmlDocument().OuterXml),
@@ -70,7 +70,7 @@ namespace AGS.Editor
             Dialog dialog = game.Dialogs[0];
             string before = dialog.ToXmlDocument().OuterXml;
 
-            ProjectDialogs.LoadDialogFromXml(dialog);
+            ProjectDialogs.LoadDialogFiles(dialog);
 
             Assert.That(dialog.ToXmlDocument().OuterXml, Is.EqualTo(before));
         }

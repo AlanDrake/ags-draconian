@@ -11,14 +11,21 @@ namespace AGS.Editor
     public static class ProjectDialogs
     {
         /// <summary>
-        /// Loads dialog data from its xml document.
+        /// Loads the dialog from its two files, each when it exists: the data from its xml document,
+        /// then the script from its script file, unmodified. Without a script file the dialog keeps the
+        /// script it has: after its xml document, which holds none, an unmodified placeholder (the
+        /// dialog's pane writes the file when it opens).
         /// </summary>
-        public static void LoadDialogFromXml(Dialog dialog)
+        public static void LoadDialogFiles(Dialog dialog)
         {
             XmlDocument xml = FileOperations.LoadXml(dialog.DataFileName);
             if (xml != null)
             {
                 dialog.LoadFromXml(xml.SelectSingleNode("Dialog"));
+            }
+            if (File.Exists(dialog.Script.FileName))
+            {
+                dialog.Script.LoadFromDisk();
             }
         }
 

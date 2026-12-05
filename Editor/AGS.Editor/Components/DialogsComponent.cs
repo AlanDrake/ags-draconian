@@ -88,7 +88,7 @@ namespace AGS.Editor.Components
         {
             _dialogGuids.Clear();
             _dialogFiles.Clear();
-            // The dialogs' data were read from their files by the load (ProjectFile.Load)
+            // The dialogs' data and scripts were read from their files by the load (ProjectFile.Load)
             foreach (Dialog dialog in game.Dialogs)
             {
                 _dialogGuids[dialog] = Guid.NewGuid();
@@ -423,7 +423,7 @@ namespace AGS.Editor.Components
             if (!_documents.TryGetValue(chosenItem, out document)
                 || document.Control.IsDisposed)
             {
-                DialogEditor dialogEditor = new DialogEditor(chosenItem, _agsEditor, ProjectDialogs.LoadDialogFromXml, ProjectDialogs.SaveDialogToXml);
+                DialogEditor dialogEditor = new DialogEditor(chosenItem, _agsEditor, ProjectDialogs.SaveDialogToXml);
                 dialogEditor.DockingContainer = new DockingContainer(dialogEditor);
                 document = new ContentDocument(dialogEditor, chosenItem.WindowTitle,
                     this, ICON_KEY, ConstructPropertyObjectList(chosenItem));

@@ -55,8 +55,11 @@ namespace AGS.Types
             get { return _text; }
             set
             {
-                _text = value;
-                _modified = true;
+                if (_text != value)
+                {
+                    _text = value;
+                    _modified = true;
+                }
             }
         }
 
