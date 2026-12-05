@@ -127,6 +127,7 @@
     <Compile Include="Types\GameTests.cs" />
     <Compile Include="Types\GameXmlRoundTripTests.cs" />
     <Compile Include="Types\PaletteEntryTests.cs" />
+    <Compile Include="Types\PropertyGridAttributesTests.cs" />
     <Compile Include="Types\RuntimeSetupTests.cs" />
     <Compile Include="Types\InteractionsScriptModuleTests.cs" />
     <Compile Include="Types\RoomHotspotTests.cs" />
@@ -144,6 +145,10 @@
     <None Include="packages.config" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\AGS.Controls\AGS.Controls.csproj">
+      <Project>{D937E1F4-1B9F-4567-B28E-EED24AA31C9C}</Project>
+      <Name>AGS.Controls</Name>
+    </ProjectReference>
     <ProjectReference Include="..\AGS.Editor\AGSEditor.csproj">
       <Project>{6c0d2bf2-2f34-42ff-8356-79254ccf3131}</Project>
       <Name>AGSEditor</Name>
