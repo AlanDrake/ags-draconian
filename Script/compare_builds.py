@@ -58,6 +58,7 @@ import hashlib
 import os
 import re
 import shutil
+import stat
 import struct
 import subprocess
 import sys
@@ -118,9 +119,20 @@ def collect_tools(build_dir, sys_dir, api_header=None):
     return found
 
 
+def remove_tree(path):
+    """
+    shutil.rmtree that also removes what is read-only: a project folder that has the attribute (Windows sets
+    it on a folder with a custom icon or view) gives it to its copy, and rmtree then fails on the copy.
+    """
+    def make_writable_and_retry(func, failed_path, _):
+        os.chmod(failed_path, stat.S_IWRITE)
+        func(failed_path)
+    shutil.rmtree(path, onerror=make_writable_and_retry)
+
+
 def copy_project(src, dst):
     if os.path.isdir(dst):
-        shutil.rmtree(dst)
+        remove_tree(dst)
     # Build products stay behind: the output folders, and agsbuild's intermediate folder
     shutil.copytree(src, dst, ignore=shutil.ignore_patterns('Compiled', '_Debug', '_obj', '*.lock', '.git'))
     # The editor packs a compiled room that is newer than its sources as it is; both builds must
@@ -151,7 +163,7 @@ def flatten_output(out_dir, unpack_dir, agspak):
     place."""
     files = {}
     if os.path.isdir(unpack_dir):
-        shutil.rmtree(unpack_dir)  # files of an earlier run would show up as this run's output
+        remove_tree(unpack_dir)  # files of an earlier run would show up as this run's output
     if not os.path.isdir(out_dir):
         return files
     names = sorted(os.listdir(out_dir))
@@ -305,7 +317,7 @@ def compare_packages(ed_path, tool_path):
 def run_autotest(engine, files_dir, work_dir, timeout):
     run_dir = os.path.join(work_dir, 'run')
     if os.path.isdir(run_dir):
-        shutil.rmtree(run_dir)
+        remove_tree(run_dir)
     shutil.copytree(files_dir, run_dir)
     engine_dir = os.path.dirname(os.path.abspath(engine))
     for dll in glob.glob(os.path.join(engine_dir, '*.dll')):
@@ -422,7 +434,7 @@ VARIANT_DIRS = {'noname': 'folder-name', 'unicode': 'proj\u00e9 \u0436\u0434'}
 
 def make_variant(project, dst, name):
     if os.path.isdir(dst):
-        shutil.rmtree(dst)
+        remove_tree(dst)
     shutil.copytree(project, dst, ignore=shutil.ignore_patterns('Compiled', '_Debug', '*.lock', '.git'))
     agf_path = os.path.join(dst, 'Game.agf')
     with open(agf_path, encoding='utf-8', newline='') as f:
@@ -560,7 +572,7 @@ def compare(project, work, sys_dir, args, all_rows=True, engine=None, dir_name=N
     copy_project(project, tool_proj)
     tool_out = os.path.join(tool_proj, 'Compiled', 'Data') if args.tools_editor else os.path.join(work, 'tools-output')
     if os.path.isdir(tool_out):
-        shutil.rmtree(tool_out)
+        remove_tree(tool_out)
     steps = [('agsbuild', 'agsbuild.log')]
     if args.incremental:
         changed, restore = change_room_and_module(tool_proj)

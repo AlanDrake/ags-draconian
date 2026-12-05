@@ -80,7 +80,7 @@ def take_project(spec, dest):
     if rev is None:
         return repo
     if os.path.isdir(dest):
-        shutil.rmtree(dest)
+        compare_builds.remove_tree(dest)
     os.makedirs(dest)
     # A commit, not a tree, so that every file gets the commit's time
     res = subprocess.run(['git', '-C', repo, 'archive', '--format=tar', rev, '--', sub], capture_output=True)
