@@ -1347,6 +1347,62 @@ agents (the last in a worktree).
   anyone:** the editor used by hand (the wizard pressed through, a pane opened, a save from the window), the
   installer with the new DLL, `AGS.Editor.NoNative.sln`, a Debug build of the editor.
 
+### 6.3 cut 3: the load in the core
+
+2026-12-05, designed and reviewed by Fable 5.2, built by an Opus 5.5 agent in a worktree.
+
+- **`Game.DirectoryPath` with the current directory** (`c54c68289`): it was assigned after `LoadGameFile`, so
+  the handlers of the load's events saw the folder of the game that was open before, or none. Read handler by
+  handler, nothing between the two places reads it: the lock check, `LoadedUserData` (one component persists
+  user data, `DebugLogComponent`), `WorkspaceState.FromXml`, `Game.FromXml` (`AGS.Types` has no reader of the
+  property), `GameLoad` (only `SpeechComponent` overrides `BaseComponent.FromXml`), the file watchers and
+  timers that can fire while a message box of the load pumps messages. A plugin's component now sees the new
+  folder during the load.
+- **The reading** (`26a1a1745`): `ProjectFile.CheckNotOpenInAnotherEditor`, `TakeLock`, `LoadUserData`,
+  `ReadGameFile`, their lines kept but for qualifiers (compared with the parent by script). The text that
+  `GUIController.ShowError` appends for an exception is `UserMessageText.WithException` in the core, one copy
+  for both.
+- **`ProjectFile.Load` and `IProjectLoadHost`** (`2c807f5e7`): the order of `LoadGameFromDisk`, with two
+  changes of order, each read handler by handler. The model steps are no longer `GamePostLoad` handlers
+  (`ApplicationController`'s, the fonts', the rooms' and the translations' subscriptions are gone, the dialogs'
+  keeps its guid and file bookkeeping), so the handlers that stay run after all of them instead of between
+  them: `GUIController` clears four panels that no model step writes to, `SettingsComponent` sets the color
+  mode of two UI converters that no model step reads, `DialogsComponent` reads the dialogs after their files
+  as before, `ScriptsComponent`'s step is unreachable. The recent games are updated after the model steps
+  (before: before them), which shows only when a model step throws. `AGSFNT0.WFN` moved to the core's
+  resources under its old manifest name, so a load outside the editor gives a game without fonts its default
+  font; `AGSEditor.LoadGameFile` and the unused `interactive` parameter of `LoadGameFromDisk` are gone.
+- **A defect that came with the format** (`da7f7e494`): `ShowError` passed an interpolated string to
+  `string.Format`, so an error or exception text with a brace threw `FormatException` while it was being
+  reported. Fixed with two tests that failed before.
+- **A batch build never waits on the wizard** (`46ed2fa85`; the user's decision of OPEN.md "6.6"): where
+  `UpgradeGameManager.UpgradeWithWizard` would show the wizard and the editor is in console mode, the load
+  fails with a message that names `/resave`. `/compile` and `/maketemplate` are the batch paths that reach it;
+  a project whose upgrade has only implicit tasks, `/resave` and the window are unchanged.
+- **Tests:** `ProjectLoadTests` (20): the lock (none, stale, read-only, held), the user data (missing, good,
+  unreadable with the exact text, a handler that throws), the game file (read, another root, a bad version),
+  the load with a recording host (the order of the host calls, the folder set at the first of them, the
+  dialogs read, the default font, the rebuild flag, the upgrade's save request, an upgrade that fails, a
+  project open elsewhere), the exception text with braces. Three changes to the moved logic made four of them
+  fail. NUnit 875 tests, 850 passed, 25 skipped, in the main tree.
+- **Parity** against the editor of `pre-6.3`, in the main tree on the last commit: the five formats of the
+  test game and the two private games, every saved folder identical.
+- **Runs of the batch switches** (fresh copies, the build tools beside the editor): `/compile` on the current
+  test game exits with 0 and writes `Compiled`; on the 4.0.0.31 and 4.0.0.17 formats it exits with 1 in 2 s
+  with the message, the folder byte-identical after it; after `/resave` (exit 0) the load passes and the
+  build runs, and ends with the script errors of those older test games (script API that this fork does not
+  have), so no build of an upgraded project ended with 0.
+- **`prepush.py --auto` on the laptop**, on the branch's unpushed commits with these: every selected stage
+  passed (format, helpers, tidy, build, headers, libcxx, linux, msbuild with the editor's tests; `layers`,
+  `buildlists` and `emscripten` not selected by the changed files).
+- **Found, not fixed** (OPEN.md "6.3 cut 3"): a load that fails over an open game; `ReadGameFile` on a file
+  without `Version` or `EditorVersion`; the workspace state of the game opened before; `FreePanControlTests`
+  read the real keyboard.
+- **Not checked:** the editor used by hand (the wizard pressed through, a pane opened, a save from the
+  window); `/maketemplate`; a plugin's component; the installer; `AGS.Editor.NoNative.sln`; a Debug build.
+  The window smoke (`open_smoke.py`) is not reliable while the desktop is in use: in two runs the wizard was
+  passed through by input that was not the script's, with the reference editor too.
+
 ### 6.5 triage: the catch-all handlers
 
 2026-12-05, a Sonnet 5.5 agent, read-only; each `try` block and handler was read, callers only sampled.
