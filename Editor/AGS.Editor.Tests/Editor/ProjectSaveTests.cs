@@ -587,6 +587,114 @@ namespace AGS.Editor
             Assert.That(game.FilesAddedOrRemoved, Is.False);
         }
 
+        // --- the stack of commands that the save marks saved ---
+
+        // A command that changes nothing and names the game file
+        private class GameCommand : IProjectCommand
+        {
+            public string Description
+            {
+                get { return "a change of the game"; }
+            }
+
+            public IReadOnlyList<ProjectDocument> Documents
+            {
+                get { return new[] { ProjectDocument.Game }; }
+            }
+
+            public void Do()
+            {
+            }
+
+            public void Undo()
+            {
+            }
+        }
+
+        private static CommandStack UnsavedChanges()
+        {
+            var changes = new CommandStack();
+            changes.Execute(new GameCommand());
+            Assert.That(changes.IsUnsaved(ProjectDocument.Game), Is.True);
+            return changes;
+        }
+
+        [Test]
+        public void ASaveThatSucceedsMarksTheChangesSaved()
+        {
+            Game game = LoadProject();
+            CommandStack changes = UnsavedChanges();
+            var host = new RecordingSaveHost();
+
+            Assert.That(ProjectFile.Save(game, host, changes), Is.True);
+
+            Assert.That(host.Calls, Is.EqualTo(SavedCalls));
+            Assert.That(changes.UnsavedDocuments, Is.Empty);
+            Assert.That(changes.Done.Count, Is.EqualTo(1), "the change log stays");
+        }
+
+        [Test]
+        public void ASaveWhoseBeforeSaveFailsLeavesTheChangesUnsaved()
+        {
+            Game game = LoadProject();
+            CommandStack changes = UnsavedChanges();
+            var host = new RecordingSaveHost();
+            host.BeforeSaveResult = false;
+
+            Assert.That(ProjectFile.Save(game, host, changes), Is.False);
+
+            Assert.That(host.Calls, Is.EqualTo(SavedCalls), "the files were written");
+            Assert.That(changes.IsUnsaved(ProjectDocument.Game), Is.True);
+        }
+
+        [Test]
+        public void ASaveRefusedByTheWriteCheckLeavesTheChangesUnsaved()
+        {
+            Game game = LoadProject();
+            File.SetAttributes(ProjectFormat.GAME_FILE_NAME, FileAttributes.ReadOnly);
+            CommandStack changes = UnsavedChanges();
+            var host = new RecordingSaveHost();
+
+            Assert.That(ProjectFile.Save(game, host, changes), Is.False);
+
+            Assert.That(host.Calls, Is.EqualTo(new[] { "BeforeSave", "SpriteFileModified", ReadOnlyMessage(ProjectFormat.GAME_FILE_NAME) }));
+            Assert.That(changes.IsUnsaved(ProjectDocument.Game), Is.True);
+        }
+
+        [Test]
+        public void ASaveWhoseGameFileCannotBeWrittenLeavesTheChangesUnsaved()
+        {
+            Game game = LoadProject();
+            string backupFile = Path.Combine(game.DirectoryPath, ProjectFormat.GAME_FILE_NAME + "." + ProjectFormat.BACKUP_EXTENSION);
+            File.WriteAllText(backupFile, "older");
+            CommandStack changes = UnsavedChanges();
+            var host = new RecordingSaveHost();
+
+            bool saved;
+            using (new FileStream(backupFile, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                saved = ProjectFile.Save(game, host, changes);
+            }
+
+            Assert.That(saved, Is.False);
+            Assert.That(host.Calls.Last(), Is.EqualTo("WriteFiles returned False"));
+            Assert.That(changes.IsUnsaved(ProjectDocument.Game), Is.True);
+        }
+
+        [Test]
+        public void ASaveWithoutAStackSavesAndMarksNothing()
+        {
+            Game game = LoadProject();
+            CommandStack changes = UnsavedChanges();
+            var host = new RecordingSaveHost();
+
+            Assert.That(ProjectFile.Save(game, host), Is.True);
+            Assert.That(ProjectFile.Save(game, host, null), Is.True);
+
+            Assert.That(host.Calls, Is.EqualTo(SavedCalls.Concat(SavedCalls)));
+            Assert.That(changes.IsUnsaved(ProjectDocument.Game), Is.True, "a stack not given to the save");
+        }
+
         [Test]
         public void AnUnwritableUserDataFileIsReported()
         {

@@ -250,6 +250,15 @@ namespace AGS.Editor
         /// </summary>
         public static bool Save(Game game, IProjectSaveHost host)
         {
+            return Save(game, host, null);
+        }
+
+        /// <summary>
+        /// Saves the project as Save(game, host) does; when the save returns true, the changes, if
+        /// given, are marked saved.
+        /// </summary>
+        public static bool Save(Game game, IProjectSaveHost host, CommandStack changes)
+        {
             bool beforeSaveSucceeded = host.BeforeSave(game);
             ProjectCustomProperties.SyncWithSchema(game);
 
@@ -301,6 +310,10 @@ namespace AGS.Editor
 			{
 				result = false;
 			}
+            if (result && changes != null)
+            {
+                changes.MarkSaved();
+            }
             return result;
         }
 

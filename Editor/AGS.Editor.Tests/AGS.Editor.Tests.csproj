@@ -109,6 +109,7 @@
     <Compile Include="Editor\Build\TemplatePackageTests.cs" />
     <Compile Include="Editor\Build\TranslationCompilerTests.cs" />
     <Compile Include="Editor\BuildTargets\BuildTargetBaseTests.cs" />
+    <Compile Include="Editor\CommandStackTests.cs" />
     <Compile Include="Editor\ConvertToNative\NativeRoomTests.cs" />
     <Compile Include="Editor\CoreAssemblyTests.cs" />
     <Compile Include="Editor\GameColorsTests.cs" />
@@ -118,6 +119,7 @@
     <Compile Include="Editor\Panes\RoomAreaUsageTests.cs" />
     <Compile Include="Editor\Panes\RoomLayerTreeTests.cs" />
     <Compile Include="Editor\Panes\RoomLayerTreeViewTests.cs" />
+    <Compile Include="Editor\ProjectDocumentTests.cs" />
     <Compile Include="Editor\ProjectFilesTests.cs" />
     <Compile Include="Editor\ProjectFileTests.cs" />
     <Compile Include="Editor\ProjectLoadTests.cs" />

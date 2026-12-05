@@ -75,6 +75,11 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Changes\CommandRunEventArgs.cs" />
+    <Compile Include="Changes\CommandStack.cs" />
+    <Compile Include="Changes\DocumentKind.cs" />
+    <Compile Include="Changes\IProjectCommand.cs" />
+    <Compile Include="Changes\ProjectDocument.cs" />
     <Compile Include="Entities\UpgradeGame\IUpgradeGameTask.cs" />
     <Compile Include="Entities\UpgradeGame\UpgradeGameCommonTask.cs" />
     <Compile Include="Entities\UpgradeGame\UpgradeGameEventArgs.cs" />
