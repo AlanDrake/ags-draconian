@@ -86,8 +86,7 @@ namespace AGS.Editor
                 }
             }
 
-            string oldVersion = game.SavedXmlEditorVersion != null ?
-                $"AGS {game.SavedXmlEditorVersion}" : "a much older version";
+            string oldVersion = SavedWithVersionText(game);
             WizardDialog dialog = new WizardDialog("Upgrade Game Project",
                 $"You are about to upgrade your game from {oldVersion} to AGS {AGS.Types.Version.AGS_EDITOR_VERSION}.{Environment.NewLine}{Environment.NewLine}" +
                 $"This wizard will guide you through upgrading process, and will suggest you to make a backup copy of your project first, where you are free to either accept or ignore this suggestion.{Environment.NewLine}{Environment.NewLine}" +
@@ -130,6 +129,19 @@ namespace AGS.Editor
             return result.Success;
         }
 
+        // The version of AGS that saved the game, for a message: "AGS <version>" or "a much older version"
+        private static string SavedWithVersionText(Game game)
+        {
+            return game.SavedXmlEditorVersion != null ?
+                $"AGS {game.SavedXmlEditorVersion}" : "a much older version";
+        }
+
+        /// <summary>
+        /// Upgrades the game if its format is older: the wizard asks the user when a task that is not
+        /// implicit applies, and the tasks run with the choices made there. A batch operation (console
+        /// mode) never waits on the wizard: where it would be shown, the upgrade fails with an error
+        /// that names /resave, and the project is left as it is.
+        /// </summary>
         public static bool UpgradeWithWizard(Game game, CompileMessages errors, out UpgradeGameResult result)
         {
             var tasks = UpgradeGameTasks.SelectForGame(game, GetAllTasks(), new UpgradeGameIntroAndBackupTask());
@@ -146,6 +158,14 @@ namespace AGS.Editor
             // If there are tasks that require user attention, then gather pages
             if (mustShowWizard)
             {
+                if (StdConsoleWriter.IsEnabled)
+                {
+                    Factory.GUIController.ShowMessage($"This game project was saved with {SavedWithVersionText(game)} and must be upgraded before it can be built. " +
+                        "\"AGSEditor.exe /resave <Game.agf>\" upgrades it with the default choices and without a backup.", MessageBoxIcon.Error);
+                    result = new UpgradeGameResult(success: false, forceSave: false);
+                    return false;
+                }
+
                 var finalTasks = ShowWizard(game, tasks);
                 // We only cancel if the returned collection is null,
                 // but it's allowed to be empty, in which case we assume that project should
