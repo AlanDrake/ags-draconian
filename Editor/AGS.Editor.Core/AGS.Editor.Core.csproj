@@ -76,7 +76,9 @@
     <Compile Include="Entities\UpgradeGame\IUpgradeGameTask.cs" />
     <Compile Include="Entities\UpgradeGame\UpgradeGameEventArgs.cs" />
     <Compile Include="Entities\UpgradeGame\UpgradeGameTaskBase.cs" />
+    <Compile Include="Entities\UpgradeGame\UpgradeGameTasks.cs" />
     <Compile Include="Entities\UpgradeGame\UpgradeGameUtils.cs" />
+    <Compile Include="IUserMessages.cs" />
     <Compile Include="IWorkProgress.cs" />
     <Compile Include="ObjectIDRepair.cs" />
     <Compile Include="ProjectFile.cs" />

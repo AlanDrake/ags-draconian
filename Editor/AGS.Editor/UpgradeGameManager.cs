@@ -33,67 +33,19 @@ namespace AGS.Editor
             return tasks.ToArray();
         }
 
-        private static IUpgradeGameTask[] GetTasksForGame(Game game, bool offerBackup)
-        {
-            var allTasks = GetAllTasks();
-
-            List<IUpgradeGameTask> tasks = new List<IUpgradeGameTask>();
-            List<IUpgradeGameTask> preTasks = new List<IUpgradeGameTask>();
-            List<IUpgradeGameTask> postTasks = new List<IUpgradeGameTask>();
-            var gameVersion = game.SavedXmlVersion;
-            var gameVersionIndex = game.SavedXmlVersionIndex;
-            bool needBackup = false;
-            foreach (var task in allTasks)
-            {
-                if (((task.GameVersion == null) || // if no version is defined, then run always
-                    (gameVersion < task.GameVersion) ||
-                    (task.GameVersionIndex.HasValue && gameVersionIndex.HasValue && gameVersionIndex < task.GameVersionIndex))
-                    && task.ShouldApplyToGame(game))
-                {
-                    switch (task.Stage)
-                    {
-                        case UpgradeGameTaskStage.PreStage: preTasks.Add(task); break;
-                        case UpgradeGameTaskStage.PostStage: postTasks.Add(task); break;
-                        default: tasks.Add(task); break;
-                    }
-                    
-                    // We request Backup task whenever there's a non-implicit upgrade task;
-                    // the reasoning here is that explicit tasks define sensitive updates
-                    // that either changes project format, or may potentially alter the game's behavior.
-                    needBackup |= !task.Implicit;
-                }
-            }
-
-            // Insert pre- post- tasks either at the beginning or end of the main task list
-            foreach (var task in preTasks)
-                tasks.Insert(0, task);
-            foreach (var task in postTasks)
-                tasks.Add(task);
-
-            // If need a project backup task, always insert one at the beginning of the list
-            if (needBackup && offerBackup)
-            {
-                tasks.Insert(0, new UpgradeGameIntroAndBackupTask());
-            }
-
-            return tasks.ToArray();
-        }
-
         private class ExecuteTasksData
         {
             public Game Game;
             public IUpgradeGameTask[] UpgradeTasks;
             public CompileMessages Errors;
-            public bool AbortedOnError;
-            public bool CancelledByUser;
+            public UpgradeGameRunResult Result;
 
             public ExecuteTasksData(Game game, IUpgradeGameTask[] tasks, CompileMessages errors)
             {
                 Game = game;
                 UpgradeTasks = tasks;
                 Errors = errors;
-                AbortedOnError = false;
-                CancelledByUser = false;
+                Result = UpgradeGameRunResult.Completed;
             }
         }
 
@@ -106,76 +58,8 @@ namespace AGS.Editor
         private static object ExecuteTasksThread(IWorkProgress progress, object execDataObject)
         {
             ExecuteTasksData execData = (ExecuteTasksData)execDataObject;
-            int current = 0;
-            int total = execData.UpgradeTasks.Length;
-
-            foreach (IUpgradeGameTask task in execData.UpgradeTasks)
-            {
-                progress.SetProgress(total, current, task.Title, autoFormatProgress: true);
-
-                CompileMessages errors = new CompileMessages();
-                bool notifiedUserOfError = false;
-                try
-                {
-                    task.Execute(execData.Game, progress, errors);
-                }
-                catch (Exception ex)
-                {
-                    // Deal with exception
-                    string errorMessage = $"An error occured whilst performing operation: \"{task.Title}\".{Environment.NewLine}{Environment.NewLine}Error: {ex.Message}";
-                    if (task.AllowToSkipIfHadErrors)
-                    {
-                        if (task.RequestConfirmationOnErrors)
-                        {
-                            if (Factory.GUIController.ShowQuestion(errorMessage +
-                                $"{Environment.NewLine}{Environment.NewLine}Do you want to proceed and upgrade the game anyway?", MessageBoxIcon.Warning) == DialogResult.No)
-                            {
-                                execData.CancelledByUser = true;
-                                return null;
-                            }
-                            notifiedUserOfError = true;
-                        }
-                        errors.Add(new CompileError($"An error occured whilst performing operation: \"{task.Title}\".\nError: {ex.Message}"));
-                    }
-                    else
-                    {
-                        Factory.GUIController.ShowMessage(errorMessage +
-                            $"{Environment.NewLine}{Environment.NewLine}The upgrade process will be cancelled.", MessageBoxIcon.Error);
-                        execData.AbortedOnError = true;
-                        return null;
-                    }
-                }
-
-                // Deal with the errors which occured during this task
-                if (errors.HasErrors)
-                {
-                    string errorMessage = $"One or more errors have occured whilst performing operation: \"{task.Title}\".{Environment.NewLine}{Environment.NewLine}First error: {errors.FirstError.AsString}";
-                    if (task.AllowToSkipIfHadErrors)
-                    {
-                        if (!notifiedUserOfError && task.RequestConfirmationOnErrors)
-                        {
-                            if (Factory.GUIController.ShowQuestion(errorMessage +
-                                $"{Environment.NewLine}{Environment.NewLine}Do you want to proceed and upgrade the game anyway?", MessageBoxIcon.Warning) == DialogResult.No)
-                            {
-                                execData.CancelledByUser = true;
-                                return null;
-                            }
-                        }
-                    }
-                    else
-                    {
-                        Factory.GUIController.ShowMessage(errorMessage +
-                            $"{Environment.NewLine}{Environment.NewLine}The upgrade process will be cancelled.", MessageBoxIcon.Error);
-                        execData.AbortedOnError = true;
-                        return null;
-                    }
-                }
-
-                // Still running? Merge messages and go to the next task
-                execData.Errors.AddRange(errors);
-                current++;
-            }
-
+            execData.Result = UpgradeGameTasks.Run(execData.UpgradeTasks, execData.Game, execData.Errors,
+                progress, Factory.GUIController);
             return null; // we do not return anything (the upgraded game is saved in exec data)
         }
 
@@ -228,7 +112,7 @@ namespace AGS.Editor
         /// </summary>
         public static bool UpgradeWithoutWizard(Game game, CompileMessages errors, out UpgradeGameResult result)
         {
-            var tasks = GetTasksForGame(game, offerBackup: false);
+            var tasks = UpgradeGameTasks.SelectForGame(game, GetAllTasks(), backupTask: null);
             if (tasks.Length == 0)
             {
                 result = new UpgradeGameResult(success: true, forceSave: false);
@@ -238,7 +122,7 @@ namespace AGS.Editor
             bool hasExplicitTasks = tasks.FirstOrDefault(task => !task.Implicit) != null;
             var execData = new ExecuteTasksData(game, tasks, errors);
             ExecuteTasksOnBackgroundThread(execData);
-            result = new UpgradeGameResult(!execData.AbortedOnError && !execData.CancelledByUser && !errors.HasErrors, hasExplicitTasks);
+            result = new UpgradeGameResult(execData.Result == UpgradeGameRunResult.Completed && !errors.HasErrors, hasExplicitTasks);
             if (!result.Success)
             {
                 Factory.GUIController.ShowOutputPanel(errors);
@@ -248,7 +132,7 @@ namespace AGS.Editor
 
         public static bool UpgradeWithWizard(Game game, CompileMessages errors, out UpgradeGameResult result)
         {
-            var tasks = GetTasksForGame(game, offerBackup: true);
+            var tasks = UpgradeGameTasks.SelectForGame(game, GetAllTasks(), new UpgradeGameIntroAndBackupTask());
             // No tasks counts as auto-success, where we skip upgrading and end opening the project
             if (tasks.Length == 0)
             {
@@ -281,7 +165,7 @@ namespace AGS.Editor
 
             var execData = new ExecuteTasksData(game, tasks, errors);
             ExecuteTasksOnBackgroundThread(execData);
-            result = new UpgradeGameResult(!execData.AbortedOnError && !execData.CancelledByUser, hasExplicitTasks);
+            result = new UpgradeGameResult(execData.Result == UpgradeGameRunResult.Completed, hasExplicitTasks);
 
             if (errors.HasErrorsOrWarnings)
             {

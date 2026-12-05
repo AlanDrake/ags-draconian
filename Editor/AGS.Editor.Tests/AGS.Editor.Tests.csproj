@@ -122,6 +122,7 @@
     <Compile Include="Editor\ScriptNamesTests.cs" />
     <Compile Include="Editor\Translations\TranslationTests.cs" />
     <Compile Include="Editor\UpgradeGame\UpgradeGameCommonTaskTests.cs" />
+    <Compile Include="Editor\UpgradeGame\UpgradeGameTasksTests.cs" />
     <Compile Include="Editor\UpgradeGame\UpgradeGameTests.cs" />
     <Compile Include="Editor\Utilities\BitmapHelperTests.cs" />
     <Compile Include="Editor\Utilities\CommandLineOptionsTests.cs" />

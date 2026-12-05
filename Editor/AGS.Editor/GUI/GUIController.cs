@@ -17,7 +17,7 @@ using WeifenLuo.WinFormsUI.Docking;
 
 namespace AGS.Editor
 {
-    public class GUIController : IGUIController
+    public class GUIController : IGUIController, IUserMessages
     {
         public const string FILE_MENU_ID = "fileToolStripMenuItem";
         public const string HELP_MENU_ID = "HelpMenu";
@@ -154,7 +154,7 @@ namespace AGS.Editor
 
         public bool IsConsoleMode { get { return StdConsoleWriter.IsEnabled; } }
 
-        public void ShowMessage(string message, MessageBoxIconType icon)
+        private static MessageBoxIcon ToWindowsFormsIcon(MessageBoxIconType icon)
 		{
 			MessageBoxIcon windowsFormsIcon = MessageBoxIcon.Information;
 			if (icon == MessageBoxIconType.Warning)
@@ -165,8 +165,13 @@ namespace AGS.Editor
 			{
 				windowsFormsIcon = MessageBoxIcon.Error;
 			}
-			ShowMessage(message, windowsFormsIcon);
+			return windowsFormsIcon;
 		}
+
+        public void ShowMessage(string message, MessageBoxIconType icon)
+        {
+            ShowMessage(message, ToWindowsFormsIcon(icon));
+        }
 
         public void ShowMessage(string message, MessageBoxIcon icon)
         {
@@ -223,6 +228,14 @@ namespace AGS.Editor
             }
 
             return MessageBox.Show(message, "Adventure Game Studio", MessageBoxButtons.YesNo, icon);
+        }
+
+        /// <summary>
+        /// Asks a yes/no question (ShowQuestion); true for yes, which is the answer in console mode.
+        /// </summary>
+        public bool Confirm(string message, MessageBoxIconType icon)
+        {
+            return ShowQuestion(message, ToWindowsFormsIcon(icon)) != DialogResult.No;
         }
 
         public int GetSystemDPI()
