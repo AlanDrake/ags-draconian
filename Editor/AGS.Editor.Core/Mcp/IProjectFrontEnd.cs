@@ -1,0 +1,48 @@
+﻿using AGS.Types;
+using System;
+using System.Collections.Generic;
+
+namespace AGS.Editor
+{
+    /// <summary>
+    /// What the MCP server's tools (ProjectTools) need of the program that holds the project, the editor:
+    /// its game and its stack of changes, a place to run a call, and what only it does: save, build, and
+    /// read the scripts again with what it derives from their text.
+    /// </summary>
+    public interface IProjectFrontEnd
+    {
+        /// <summary>
+        /// Runs the call where the model may be read and changed (the editor's UI thread) and waits for
+        /// it, with what the program would show during it captured into messages (a message box must
+        /// never open for a call). False, with the reason and without running it, when no call can run
+        /// now.
+        /// </summary>
+        bool TryRun(Action call, IList<string> messages, out string busyReason);
+
+        /// <summary>
+        /// The project's game; null when no project is open.
+        /// </summary>
+        Game Game { get; }
+
+        CommandStack Changes { get; }
+
+        bool GameIsRunning { get; }
+
+        /// <summary>
+        /// Saves the project as the program's own save does.
+        /// </summary>
+        bool SaveAll();
+
+        /// <summary>
+        /// Saves and builds the game as the program's own build does.
+        /// </summary>
+        CompileMessages Build(bool rebuild);
+
+        /// <summary>
+        /// ProjectScripts.RefreshFromDisk, and what the program derives from the text of each script read
+        /// again. Text that the program shows for a script and has not put into it yet (a modified pane)
+        /// goes into the script first, so that it is a change in memory.
+        /// </summary>
+        ScriptRefresh RefreshScriptsFromDisk();
+    }
+}

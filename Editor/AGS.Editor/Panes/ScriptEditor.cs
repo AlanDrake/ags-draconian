@@ -1,4 +1,4 @@
-using AGS.Editor.TextProcessing;
+﻿using AGS.Editor.TextProcessing;
 using AGS.Types;
 using AGS.Types.AutoComplete;
 using AGS.Controls;
@@ -385,6 +385,18 @@ namespace AGS.Editor
         {
             _script.Text = scintilla.GetText();
             _editorTextModifiedSinceLastCopy = false;
+        }
+
+        /// <summary>
+        /// Copies the pane's text into its script when it changed since the last copy, as leaving the
+        /// pane does; nothing is written, and the pane stays modified.
+        /// </summary>
+        public void CopyTextIntoScriptIfModified()
+        {
+            if (_editorTextModifiedSinceLastCopy && !scintilla.IsDisposed)
+            {
+                UpdateScriptObjectWithLatestTextInWindow();
+            }
         }
 
         public override void SaveChanges()

@@ -46,6 +46,14 @@ namespace AGS.Editor.Components
             _settingsPane.RefreshData();
         }
 
+        public override void PropertiesChangedByCommand(object target, IReadOnlyList<PropertyChange> changes, bool undone)
+        {
+            if (target is RuntimeSetup)
+            {
+                _settingsPane.RefreshData();
+            }
+        }
+
         public override void RefreshDataFromGame()
         {
             RecreateDocument();

@@ -1,4 +1,4 @@
-using AGS.Editor.TextProcessing;
+﻿using AGS.Editor.TextProcessing;
 using AGS.Types;
 using System;
 using System.Collections.Generic;
@@ -232,6 +232,18 @@ namespace AGS.Editor
                 scintillaEditor.SetSavePoint();
             }
                 
+        }
+
+        /// <summary>
+        /// Copies the pane's text into the dialog's script when the pane is modified; nothing is
+        /// written, and the pane stays modified.
+        /// </summary>
+        public void CopyTextIntoScriptIfModified()
+        {
+            if (!scintillaEditor.IsDisposed && scintillaEditor.IsModified)
+            {
+                _script.Text = scintillaEditor.GetText();
+            }
         }
 
         // TODO: find a way to merge this with ScriptEditor.SaveChanges and move to ScriptEditorBase

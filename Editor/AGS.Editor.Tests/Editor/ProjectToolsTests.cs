@@ -1,0 +1,723 @@
+﻿using AGS.Types;
+using Newtonsoft.Json.Linq;
+using NUnit.Framework;
+using System;
+using System.IO;
+using System.Linq;
+
+namespace AGS.Editor
+{
+    /// <summary>
+    /// The MCP server's tools (ProjectTools) over a front end of the test's own (TestFrontEnd) on the
+    /// sample project loaded with ProjectFile.Load and saved once: each tool's result and refusals, the
+    /// checks of the arguments against the input schemas, the refresh of the scripts before each call,
+    /// and what save_all refuses.
+    /// </summary>
+    [TestFixture]
+    public class ProjectToolsTests
+    {
+        private string _oldDirectory;
+        private string _testDir;
+        private TestProject _project;
+        private TestFrontEnd _frontEnd;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _oldDirectory = Directory.GetCurrentDirectory();
+            _testDir = Path.Combine(Path.GetTempPath(), "ags-tools-test-" + Path.GetRandomFileName());
+            _project = TestProject.Load(Path.Combine(_testDir, "Project"));
+            _frontEnd = new TestFrontEnd(_project);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            Directory.SetCurrentDirectory(_oldDirectory);
+            foreach (string file in Directory.GetFiles(_testDir, "*", SearchOption.AllDirectories))
+            {
+                File.SetAttributes(file, FileAttributes.Normal);
+            }
+            Directory.Delete(_testDir, true);
+            ProjectSamples.ResetSharedState();
+        }
+
+        private JObject Call(string tool, string argumentsJson = "{}")
+        {
+            JObject result = ProjectTools.Call(_frontEnd, tool, JObject.Parse(argumentsJson));
+            Assert.That(result["content"][0]["type"].ToString(), Is.EqualTo("text"));
+            return result;
+        }
+
+        // The structured result of a call that succeeded; its text is the same JSON
+        private JObject Ok(string tool, string argumentsJson = "{}")
+        {
+            JObject result = Call(tool, argumentsJson);
+            Assert.That(result["isError"], Is.Null, (string)result["content"][0]["text"]);
+            JObject structured = (JObject)result["structuredContent"];
+            Assert.That(JToken.DeepEquals(JObject.Parse((string)result["content"][0]["text"]), structured), Is.True);
+            return structured;
+        }
+
+        private string Error(string tool, string argumentsJson = "{}")
+        {
+            JObject result = Call(tool, argumentsJson);
+            Assert.That((bool?)result["isError"], Is.True, result.ToString());
+            return (string)result["content"][0]["text"];
+        }
+
+        private Character Character(string name)
+        {
+            return _project.Game.Characters.Single(c => c.ScriptName == name);
+        }
+
+        private static void EditOutside(string file, string text)
+        {
+            File.WriteAllText(file, text);
+            File.SetLastWriteTimeUtc(file, new DateTime(2021, 6, 7, 8, 9, 10, DateTimeKind.Utc));
+        }
+
+        // --- what every call does ---
+
+        [Test]
+        public void ABusyEditorRefusesEveryCall()
+        {
+            _frontEnd.BusyReason = "a dialog is open";
+
+            Assert.That(Error("get_state"), Is.EqualTo("The editor is busy: a dialog is open"));
+            Assert.That(Error("set", "{\"path\":\"Characters/cOne\",\"values\":{\"AnimationDelay\":5}}"), Does.StartWith("The editor is busy"));
+        }
+
+        [Test]
+        public void WithoutAGameEveryCallIsRefused()
+        {
+            _frontEnd.NoGame = true;
+            Assert.That(Error("list"), Is.EqualTo("No project is open in the editor."));
+        }
+
+        [Test]
+        public void EveryCallReadsAgainTheScriptsEditedOnDisk()
+        {
+            _project.Enter();
+            Script script = _project.Game.RootScriptFolder.AllScriptsFlat.First();
+            EditOutside(script.FileName, "// edited outside, a longer text\n");
+
+            JObject state = Ok("get_state");
+
+            Assert.That(script.Text, Is.EqualTo("// edited outside, a longer text\n"));
+            Assert.That(_frontEnd.Calls, Does.Contain("Refresh"));
+            Assert.That(state["scriptsReadAgain"].Select(f => (string)f), Is.EqualTo(new[] { script.FileName }));
+        }
+
+        // A client sees its edit of a script arrive: the result of the call whose refresh read it says so
+        [Test]
+        public void AResultNamesTheScriptsItsRefreshReadAgain()
+        {
+            _project.Enter();
+            Script script = _project.Game.RootScriptFolder.AllScriptsFlat.First();
+            Assert.That(Ok("get_state")["scriptsReadAgain"], Is.Empty, "get_state always has the member");
+            Assert.That(Ok("list")["scriptsReadAgain"], Is.Null, "another tool has it when a script was read");
+
+            EditOutside(script.FileName, "// edited outside, a longer text\n");
+            JObject list = Ok("list");
+            Assert.That(list["scriptsReadAgain"].Select(f => (string)f), Is.EqualTo(new[] { script.FileName }));
+
+            EditOutside(script.FileName, "// edited outside again, a longer text still\n");
+            JObject error = Call("get", "{\"path\":\"Characters/cNobody\"}");
+            Assert.That((bool)error["isError"], Is.True);
+            Assert.That(error["content"].Select(c => (string)c["text"]), Has.Some.Contain(script.FileName), "an error result names them in its text");
+        }
+
+        // --- what a call shows ---
+
+        // The editor shows the change of a set (McpServerHost: the components' refresh); a message of
+        // that refresh is the call's, and the change stays done
+        [Test]
+        public void AMessageShownDuringASetComesBackWithItsResult()
+        {
+            _frontEnd.Changes.CommandRun += (sender, e) => _frontEnd.Show("The editor could not show the change.");
+
+            JObject result = Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"AnimationDelay\":14}}");
+
+            Assert.That(result["messages"].Select(m => (string)m), Is.EqualTo(new[] { "The editor could not show the change." }));
+            Assert.That(Character("cOne").AnimationDelay, Is.EqualTo(14));
+            Assert.That(_frontEnd.Changes.CanUndo, Is.True, "no command is lost");
+            Assert.That(_frontEnd.Shown, Is.Empty, "no message box");
+        }
+
+        [Test]
+        public void AToolErrorKeepsTheMessagesShownBeforeIt()
+        {
+            _frontEnd.MessageAtRefresh = "A script could not be read.";
+
+            JObject result = Call("undo");
+
+            Assert.That((bool)result["isError"], Is.True);
+            Assert.That(result["content"].Select(c => (string)c["text"]), Is.EqualTo(new[] { "There is no change to undo.", "A script could not be read." }),
+                "the error first, the messages after it");
+            Assert.That(_frontEnd.Shown, Is.Empty);
+        }
+
+        [Test]
+        public void AResultWithoutMessagesHasNoMessagesMember()
+        {
+            Assert.That(Ok("get_state")["messages"], Is.Null);
+            Assert.That(Ok("save_all")["messages"], Is.Empty, "save_all keeps its member");
+        }
+
+        [Test]
+        public void TheMessagesOfABuildFollowItsOwn()
+        {
+            _frontEnd.MessageAtRefresh = "A script could not be read.";
+            _frontEnd.BuildResult.Add(new CompileWarning("A warning"));
+
+            JObject build = Ok("build");
+
+            Assert.That(build["messages"].Select(m => (string)m["kind"] + ": " + (string)m["text"]),
+                Is.EqualTo(new[] { "warning: A warning", "message: A script could not be read." }));
+        }
+
+        // A call that throws ends its capture: the next call begins its own
+        [Test]
+        public void TheCaptureEndsWithACallThatThrows()
+        {
+            var messages = new System.Collections.Generic.List<string>();
+            string reason;
+
+            Assert.Throws<InvalidOperationException>(() => _frontEnd.TryRun(() =>
+            {
+                _frontEnd.Show("before the throw");
+                throw new InvalidOperationException("the call failed");
+            }, messages, out reason));
+
+            Assert.That(messages, Is.EqualTo(new[] { "before the throw" }));
+            Assert.That(Ok("get_state")["messages"], Is.Null, "the next call has a capture of its own");
+            Assert.That(_frontEnd.Shown, Is.Empty);
+        }
+
+        [Test]
+        public void AnArgumentThatTheSchemaDoesNotHaveIsRefused()
+        {
+            Assert.That(Error("get_state", "{\"verbose\":true}"), Does.Contain("verbose"));
+            Assert.That(Error("describe", "{}"), Does.Contain("path"), "a required one missing");
+            Assert.That(Error("list", "{\"offset\":\"ten\"}"), Does.Contain("offset"), "of another type");
+            Assert.That(Error("get", "{\"path\":\"Settings\",\"properties\":[1]}"), Does.Contain("properties"));
+            Assert.That(Error("list", "{\"limit\":0}"), Does.Contain("limit"));
+        }
+
+        // The tools' input schemas are object schemas that take no other argument (the MCP specification
+        // recommends additionalProperties false for a tool without arguments)
+        [Test]
+        public void EveryInputSchemaIsAClosedObjectSchema()
+        {
+            foreach (JObject tool in ProjectTools.ListTools())
+            {
+                JObject schema = (JObject)tool["inputSchema"];
+                string name = (string)tool["name"];
+                Assert.That((string)schema["type"], Is.EqualTo("object"), name);
+                Assert.That((bool)schema["additionalProperties"], Is.False, name);
+                JObject properties = (JObject)schema["properties"] ?? new JObject();
+                foreach (JToken required in (JArray)schema["required"] ?? new JArray())
+                {
+                    Assert.That(properties[(string)required], Is.Not.Null, name + " requires " + required);
+                }
+                Assert.That((string)tool["description"], Is.Not.Empty, name);
+                Assert.That((bool)tool["annotations"]["openWorldHint"], Is.False, name);
+            }
+        }
+
+        [Test]
+        public void TheReadOnlyToolsSayIt()
+        {
+            string[] readOnly = ProjectTools.ListTools().Where(t => (bool)t["annotations"]["readOnlyHint"]).Select(t => (string)t["name"]).ToArray();
+            Assert.That(readOnly, Is.EqualTo(new[] { "get_state", "list", "describe", "get" }));
+        }
+
+        // --- get_state, list, describe, get ---
+
+        [Test]
+        public void TheStateOfANewlyLoadedProject()
+        {
+            JObject state = Ok("get_state");
+
+            Assert.That((string)state["projectFolder"], Is.EqualTo(_project.Directory));
+            Assert.That((string)state["title"], Is.EqualTo(_project.Game.Settings.GameName));
+            Assert.That((string)state["gameFileName"], Is.EqualTo(_project.Game.Settings.GameFileName));
+            Assert.That((bool)state["gameRunning"], Is.False);
+            Assert.That(state["unsaved"], Is.Empty);
+            Assert.That(state["lastChanges"], Is.Empty);
+            Assert.That((bool)state["canUndo"], Is.False);
+            Assert.That((bool)state["canRedo"], Is.False);
+            Assert.That(state["nextRedo"].Type, Is.EqualTo(JTokenType.Null));
+            Assert.That(state["changedOnDisk"], Is.Empty);
+            Assert.That(state["conflicts"], Is.Empty);
+        }
+
+        [Test]
+        public void TheStateAfterChanges()
+        {
+            Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"AnimationDelay\":5}}");
+            Ok("set", "{\"path\":\"Dialogs/dDialog1\",\"values\":{\"ShowTextParser\":true}}");
+            Ok("undo");
+            _frontEnd.Running = true;
+
+            JObject state = Ok("get_state");
+
+            Assert.That(state["unsaved"].Select(d => (string)d), Is.EqualTo(new[] { "Game.agf" }));
+            Assert.That(state["lastChanges"].Select(d => (string)d), Is.EqualTo(new[] { "Set Characters/cOne AnimationDelay to 5" }));
+            Assert.That((bool)state["canUndo"], Is.True);
+            Assert.That((bool)state["canRedo"], Is.True);
+            Assert.That((string)state["nextRedo"], Is.EqualTo("Set Dialogs/dDialog1 ShowTextParser to True"));
+            Assert.That((bool)state["gameRunning"], Is.True);
+        }
+
+        [Test]
+        public void ListGivesTheChildrenOfAPath()
+        {
+            JObject roots = Ok("list");
+            Assert.That(roots["entries"].Select(e => (string)e["path"]), Does.Contain("Characters").And.Contain("Settings"));
+
+            JObject palette = Ok("list", "{\"path\":\"Palette\",\"offset\":10,\"limit\":5}");
+            Assert.That(palette["entries"].Select(e => (string)e["path"]), Is.EqualTo(Enumerable.Range(10, 5).Select(i => "Palette/" + i)));
+            Assert.That((int)palette["total"], Is.EqualTo(256));
+            Assert.That((bool)palette["cut"], Is.True);
+
+            JObject characters = Ok("list", "{\"path\":\"Characters\"}");
+            JToken one = characters["entries"].Single(e => (string)e["path"] == "Characters/cOne");
+            Assert.That((string)one["type"], Is.EqualTo("Character"));
+            Assert.That((int)one["id"], Is.EqualTo(1));
+            Assert.That((string)one["name"], Is.EqualTo("cOne"));
+
+            Assert.That(Error("list", "{\"path\":\"Characters/cNobody\"}"), Does.Contain("cNobody"));
+        }
+
+        [Test]
+        public void DescribeGivesTheProperties()
+        {
+            JObject description = Ok("describe", "{\"path\":\"Characters/1\"}");
+
+            Assert.That((string)description["path"], Is.EqualTo("Characters/1"));
+            Assert.That((string)description["type"], Is.EqualTo("Character"));
+            JToken scriptName = description["properties"].Single(p => (string)p["name"] == "ScriptName");
+            Assert.That((bool)scriptName["settable"], Is.True);
+            JToken id = description["properties"].Single(p => (string)p["name"] == "ID");
+            Assert.That((bool)id["settable"], Is.False);
+            Assert.That((string)id["refusal"], Does.Contain("read-only"));
+            JToken blendMode = description["properties"].Single(p => (string)p["name"] == "BlendMode");
+            Assert.That(blendMode["allowedValues"], Is.Not.Empty);
+            Assert.That(blendMode["allowedValuesCut"], Is.Null);
+            JToken speechColor = description["properties"].Single(p => (string)p["name"] == "SpeechColor");
+            Assert.That((string)speechColor["kind"], Is.EqualTo("color"));
+            Assert.That((string)speechColor["kindNote"], Does.Contain("R; G; B"));
+            Assert.That((string)description["properties"].Single(p => (string)p["name"] == "NormalView")["kind"], Is.EqualTo("view"));
+            Assert.That(description["properties"].Single(p => (string)p["name"] == "AnimationDelay")["kind"], Is.Null);
+            Assert.That(description["properties"].Select(p => (string)p["name"]), Does.Not.Contain("OnAnyClick"));
+        }
+
+        // About 600 languages: the list is cut, and describe of the one property gives it whole
+        [Test]
+        public void ALongListOfAllowedValuesIsCutAndOnePropertyGivesItWhole()
+        {
+            JObject settings = Ok("describe", "{\"path\":\"Settings\"}");
+            JToken language = settings["properties"].Single(p => (string)p["name"] == "GameTextLanguage");
+            int count = (int)language["allowedValuesCount"];
+
+            Assert.That(count, Is.GreaterThan(40));
+            Assert.That(language["allowedValues"].Count(), Is.EqualTo(40));
+            Assert.That((bool)language["allowedValuesCut"], Is.True);
+            Assert.That(settings["properties"].Where(p => p["allowedValues"] != null && p["allowedValuesCut"] == null), Is.Not.Empty);
+
+            JObject one = Ok("describe", "{\"path\":\"Settings\",\"property\":\"GameTextLanguage\"}");
+            Assert.That(one["properties"].Count(), Is.EqualTo(1));
+            Assert.That(one["properties"][0]["allowedValues"].Count(), Is.EqualTo(count));
+            Assert.That(one["properties"][0]["allowedValuesCut"], Is.Null);
+            Assert.That(Error("describe", "{\"path\":\"Settings\",\"property\":\"NoSuch\"}"), Does.Contain("NoSuch").And.Contain("describe"));
+        }
+
+        [Test]
+        public void GetGivesTheValues()
+        {
+            JObject all = Ok("get", "{\"path\":\"Characters/cOne\"}");
+            Assert.That((int)all["values"]["AnimationDelay"], Is.EqualTo(Character("cOne").AnimationDelay));
+            Assert.That((string)all["values"]["ScriptName"], Is.EqualTo("cOne"));
+            Assert.That(all["values"]["Clickable"].Type, Is.EqualTo(JTokenType.Boolean));
+
+            JObject some = Ok("get", "{\"path\":\"Characters/cOne\",\"properties\":[\"ScriptName\"]}");
+            Assert.That(((JObject)some["values"]).Properties().Select(p => p.Name), Is.EqualTo(new[] { "ScriptName" }));
+
+            Assert.That(Error("get", "{\"path\":\"Characters/cOne\",\"properties\":[\"NoSuch\"]}"), Does.Contain("NoSuch"));
+        }
+
+        // --- set, undo, redo ---
+
+        [Test]
+        public void SetThenGet()
+        {
+            JObject set = Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"AnimationDelay\":14,\"DisplayName\":\"Somebody\"}}");
+
+            Assert.That(set["changes"].Select(c => (string)c["property"]), Is.EqualTo(new[] { "AnimationDelay", "DisplayName" }));
+            Assert.That((int)set["changes"][0]["new"], Is.EqualTo(14));
+            Assert.That(set["unsaved"].Select(d => (string)d), Is.EqualTo(new[] { "Game.agf" }));
+            JObject get = Ok("get", "{\"path\":\"Characters/cOne\",\"properties\":[\"AnimationDelay\",\"DisplayName\"]}");
+            Assert.That((int)get["values"]["AnimationDelay"], Is.EqualTo(14));
+            Assert.That((string)get["values"]["DisplayName"], Is.EqualTo("Somebody"));
+        }
+
+        [Test]
+        public void ASetOfSeveralValuesIsOneUndoStep()
+        {
+            Character one = Character("cOne");
+            int delay = one.AnimationDelay;
+            string name = one.DisplayName;
+            Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"AnimationDelay\":14,\"DisplayName\":\"Somebody\"}}");
+
+            JObject undo = Ok("undo");
+
+            Assert.That((string)undo["undone"], Does.StartWith("Set Characters/cOne AnimationDelay to 14, DisplayName to Somebody"));
+            Assert.That(one.AnimationDelay, Is.EqualTo(delay));
+            Assert.That(one.DisplayName, Is.EqualTo(name));
+            Assert.That(undo["unsaved"], Is.Empty);
+            Assert.That((string)Ok("redo")["redone"], Does.StartWith("Set Characters/cOne"));
+            Assert.That(one.AnimationDelay, Is.EqualTo(14));
+        }
+
+        [Test]
+        public void ARefusedValueChangesNothing()
+        {
+            Character one = Character("cOne");
+            int delay = one.AnimationDelay;
+
+            Assert.That(Error("set", "{\"path\":\"Characters/cOne\",\"values\":{\"AnimationDelay\":3,\"ID\":5}}"), Does.Contain("ID"));
+            Assert.That(Error("set", "{\"path\":\"Characters/cOne\",\"values\":{\"AnimationDelay\":3,\"ScriptName\":\"cZero\"}}"), Does.Contain("already used"));
+
+            Assert.That(one.AnimationDelay, Is.EqualTo(delay));
+            Assert.That(_frontEnd.Changes.CanUndo, Is.False);
+        }
+
+        [Test]
+        public void ASetOfAViewOrAColorThatTheGameCannotHaveChangesNothing()
+        {
+            Character one = Character("cOne");
+            int delay = one.AnimationDelay;
+            int view = one.NormalView;
+            int color = one.SpeechColor;
+
+            Assert.That(Error("set", "{\"path\":\"Characters/cOne\",\"values\":{\"AnimationDelay\":9,\"NormalView\":999}}"),
+                Does.Contain("There is no view 999."));
+            Assert.That(Error("set", "{\"path\":\"Characters/cOne\",\"values\":{\"AnimationDelay\":9,\"SpeechColor\":\"300; 0; 0\"}}"),
+                Does.Contain("SpeechColor").And.Contain("R; G; B"));
+
+            Assert.That(one.AnimationDelay, Is.EqualTo(delay));
+            Assert.That(one.NormalView, Is.EqualTo(view));
+            Assert.That(one.SpeechColor, Is.EqualTo(color));
+            Assert.That(_frontEnd.Changes.CanUndo, Is.False);
+        }
+
+        // A character's view setter makes -1 0, which is none: set reports 0, and when it was 0, unchanged
+        [Test]
+        public void ANegativeViewThatTheSetterMakesNoneIsReportedAsNone()
+        {
+            Character one = Character("cOne");
+            Assert.That(one.NormalView, Is.Not.EqualTo(0));
+
+            JObject result = Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"NormalView\":-1}}");
+
+            Assert.That((int)result["changes"][0]["new"], Is.EqualTo(0));
+            Assert.That(one.NormalView, Is.EqualTo(0));
+            Assert.That((bool)Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"NormalView\":-1}}")["unchanged"], Is.True);
+        }
+
+        // A text never set is null in get, set takes null to put it back, and a save writes it as never set
+        [Test]
+        public void NullPutsATextBackToNeverSet()
+        {
+            _project.Enter();
+            Assert.That(Ok("get", "{\"path\":\"Settings\",\"properties\":[\"DialogScriptSayFunction\"]}")["values"]["DialogScriptSayFunction"].Type,
+                Is.EqualTo(JTokenType.Null));
+            Assert.That((bool)Ok("set", "{\"path\":\"Settings\",\"values\":{\"DialogScriptSayFunction\":null}}")["unchanged"], Is.True);
+            string name = Character("cOne").DisplayName;
+
+            JObject set = Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"DisplayName\":null}}");
+            Assert.That(set["changes"][0]["new"].Type, Is.EqualTo(JTokenType.Null));
+            Assert.That((bool)Ok("save_all")["saved"], Is.True);
+            Assert.That(File.ReadAllText(Path.Combine(_project.Directory, "Game.agf")), Does.Contain("<DisplayName IsNull=\"True\" />"));
+
+            Ok("undo");
+            Assert.That(Character("cOne").DisplayName, Is.EqualTo(name));
+            Assert.That(Error("set", "{\"path\":\"Characters/cOne\",\"values\":{\"AnimationDelay\":null}}"), Does.Contain("AnimationDelay"));
+        }
+
+        [Test]
+        public void DescribeSaysWhichTextIsNeverSet()
+        {
+            JObject settings = Ok("describe", "{\"path\":\"Settings\"}");
+
+            Assert.That((bool)settings["properties"].Single(p => (string)p["name"] == "DialogScriptSayFunction")["nullable"], Is.True);
+            Assert.That(settings["properties"].Single(p => (string)p["name"] == "GameName")["nullable"], Is.Null);
+        }
+
+        [Test]
+        public void AListKeyGivenAsTextIsTaken()
+        {
+            JObject result = Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"StartingRoom\":\"2\"}}");
+
+            Assert.That((string)result["changes"][0]["new"], Is.EqualTo("2: run test stage 2"));
+            Assert.That(Character("cOne").StartingRoom, Is.EqualTo(2));
+        }
+
+        // A refusal says what the property is, that set does not change it, and where it is changed; not
+        // how the editor is built
+        [Test]
+        public void TheRefusalsSayWhereAPropertyIsChanged()
+        {
+            int refusals = 0;
+            foreach (System.Collections.Generic.KeyValuePair<string, object> entry in _project.AllObjects(byID: true))
+            {
+                foreach (PropertyDescription property in PropertyAccess.Describe(entry.Value).Where(p => p.Refusal != null))
+                {
+                    string where = entry.Key + " " + property.Name + ": " + property.Refusal;
+                    Assert.That(property.Refusal, Does.Contain("set does not change"), where);
+                    Assert.That(property.Refusal, Does.Not.Contain("slice").And.Not.Contain("native").And.Not.Contain("(").And.Not.Contain("Component"), where);
+                    refusals++;
+                }
+            }
+            Assert.That(refusals, Is.GreaterThan(10));
+            Assert.That(Error("set", "{\"path\":\"Characters/cOne\",\"values\":{\"OnAnyClick\":\"f\"}}"), Does.Not.Contain("slice"));
+        }
+
+        [Test]
+        public void TheInstructionsSayWhatIsOutOfReachAndNameTheRoomScript()
+        {
+            Assert.That(ProjectTools.Instructions, Does.Contain("room<N>.asc"));
+            Assert.That(ProjectTools.Instructions, Does.Contain("custom properties").And.Contain("hotspots").And.Contain("a button's image"));
+            Assert.That(ProjectTools.Instructions, Does.Contain("scriptsReadAgain"));
+        }
+
+        [TestCase("[1,2]")]
+        [TestCase("{\"a\":1}")]
+        public void AValueThatIsNotAStringANumberABoolOrNullIsRefused(string json)
+        {
+            Assert.That(Error("set", "{\"path\":\"Characters/cOne\",\"values\":{\"DisplayName\":" + json + "}}"), Does.Contain("DisplayName"));
+            Assert.That(_frontEnd.Changes.CanUndo, Is.False);
+        }
+
+        [Test]
+        public void NumbersAndTextConvert()
+        {
+            Ok("set", "{\"path\":\"DefaultSetup\",\"values\":{\"MouseSpeed\":1.5}}");
+            Assert.That(_project.Game.DefaultSetup.MouseSpeed, Is.EqualTo(1.5f));
+            Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"Clickable\":false,\"BlendMode\":\"Add\",\"GraphicOffset\":\"3, 4\"}}");
+            Assert.That(Character("cOne").Clickable, Is.False);
+            Assert.That(Character("cOne").GraphicOffset, Is.EqualTo(new System.Drawing.Point(3, 4)));
+        }
+
+        // Opacity is kept from 0 to 255 by its setter: 300 leaves 255, which it was
+        [Test]
+        public void ASetThatASetterTakesBackToTheOldValueIsUnchanged()
+        {
+            Character one = Character("cOne");
+            Assert.That(one.Opacity, Is.EqualTo(255));
+
+            JObject result = Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"Opacity\":300}}");
+
+            Assert.That((bool)result["unchanged"], Is.True);
+            Assert.That(result["changes"], Is.Empty);
+            Assert.That(one.Opacity, Is.EqualTo(255));
+            Assert.That(_frontEnd.Changes.CanUndo, Is.False, "no step");
+            Assert.That(Ok("get_state")["unsaved"], Is.Empty);
+        }
+
+        [Test]
+        public void ASetIsReportedWithTheValuesThePropertiesGot()
+        {
+            Character one = Character("cOne");
+            one.Opacity = 100;
+
+            JObject result = Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"Opacity\":300,\"AnimationDelay\":7}}");
+
+            Assert.That((int)result["changes"][0]["old"], Is.EqualTo(100));
+            Assert.That((int)result["changes"][0]["new"], Is.EqualTo(255));
+            Assert.That((int)result["changes"][1]["new"], Is.EqualTo(7));
+            const string description = "Set Characters/cOne Opacity to 255, AnimationDelay to 7";
+            Assert.That((string)result["description"], Is.EqualTo(description));
+            Assert.That(Ok("get_state")["lastChanges"].Select(d => (string)d), Is.EqualTo(new[] { description }));
+            Assert.That((string)Ok("undo")["undone"], Is.EqualTo(description));
+            Assert.That(one.Opacity, Is.EqualTo(100));
+            Assert.That((string)Ok("redo")["redone"], Is.EqualTo(description));
+            Assert.That(one.Opacity, Is.EqualTo(255));
+        }
+
+        // The z-order's follow-up keeps it below the count of the GUI's controls
+        [Test]
+        public void AZOrderBeyondTheControlsIsReportedAsTheFollowUpLeftIt()
+        {
+            GUI gui = _project.Game.GUIs.First(g => g.Controls.Count > 1);
+            GUIControl control = gui.Controls.First(c => c.ZOrder < gui.Controls.Count - 1);
+            string path = "GUIs/" + gui.ID + "/Controls/" + control.ID;
+
+            JObject result = Ok("set", "{\"path\":\"" + path + "\",\"values\":{\"ZOrder\":99}}");
+
+            Assert.That((int)result["changes"][0]["new"], Is.EqualTo(gui.Controls.Count - 1));
+            Assert.That(control.ZOrder, Is.EqualTo(gui.Controls.Count - 1));
+        }
+
+        [Test]
+        public void ASetThatChangesNothingSaysSoAndRunsNoCommand()
+        {
+            JObject result = Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"ScriptName\":\"cOne\"}}");
+
+            Assert.That((bool)result["unchanged"], Is.True);
+            Assert.That(result["changes"], Is.Empty);
+            Assert.That(_frontEnd.Changes.CanUndo, Is.False);
+        }
+
+        [Test]
+        public void UndoOrRedoWithNothingToDoIsRefused()
+        {
+            Assert.That(Error("undo"), Is.EqualTo("There is no change to undo."));
+            Assert.That(Error("redo"), Is.EqualTo("There is no change to redo."));
+        }
+
+        // --- save_all ---
+
+        [Test]
+        public void SaveAllSavesAndMarksTheChangesSaved()
+        {
+            Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"AnimationDelay\":14}}");
+
+            JObject saved = Ok("save_all");
+
+            Assert.That((bool)saved["saved"], Is.True);
+            Assert.That(saved["unsaved"], Is.Empty);
+            Assert.That(_frontEnd.Calls.Count(c => c == "SaveAll"), Is.EqualTo(1));
+            Assert.That(_project.GameFileIsCurrent(), Is.True);
+        }
+
+        // The save says that the game file is read-only; under the call's capture the message is the
+        // result's and no message box is shown
+        [Test]
+        public void SaveAllGivesTheMessagesOfTheSave()
+        {
+            Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"AnimationDelay\":14}}");
+            _project.Enter();
+            File.SetAttributes(ProjectFormat.GAME_FILE_NAME, FileAttributes.ReadOnly);
+
+            JObject result = Call("save_all");
+
+            Assert.That((bool)result["isError"], Is.True, "not saved");
+            JObject saved = (JObject)result["structuredContent"];
+            Assert.That((bool)saved["saved"], Is.False);
+            Assert.That(saved["messages"].Select(m => (string)m).Single(), Does.Contain("read-only").And.Contain(ProjectFormat.GAME_FILE_NAME));
+            Assert.That(saved["unsaved"].Select(d => (string)d), Is.EqualTo(new[] { "Game.agf" }));
+            Assert.That(_frontEnd.Shown, Is.Empty, "nothing shown outside the capture");
+        }
+
+        [Test]
+        public void SaveAllRefusesAfterAnEditOfTheGameFileOutside()
+        {
+            _project.Enter();
+            EditOutside(ProjectFormat.GAME_FILE_NAME, File.ReadAllText(ProjectFormat.GAME_FILE_NAME) + "<!-- -->");
+
+            string message = Error("save_all");
+
+            Assert.That(message, Does.Contain(ProjectFormat.GAME_FILE_NAME).And.Contain("reload"));
+            Assert.That(_frontEnd.Calls, Does.Not.Contain("SaveAll"));
+            Assert.That(Ok("get_state")["changedOnDisk"].Select(f => (string)f), Is.EqualTo(new[] { ProjectFormat.GAME_FILE_NAME }));
+        }
+
+        [Test]
+        public void SaveAllRefusesAfterAnEditOfADialogsXmlOutside()
+        {
+            _project.Enter();
+            Dialog dialog = _project.Game.Dialogs[0];
+            EditOutside(dialog.DataFileName, File.ReadAllText(dialog.DataFileName) + "<!-- -->");
+
+            Assert.That(Error("save_all"), Does.Contain(dialog.DataFileName));
+            Assert.That(_frontEnd.Calls, Does.Not.Contain("SaveAll"));
+        }
+
+        [Test]
+        public void SaveAllRefusesWithAScriptInConflict()
+        {
+            _project.Enter();
+            Script script = _project.Game.RootScriptFolder.AllScriptsFlat.First();
+            script.Text = "// memory\n";
+            EditOutside(script.FileName, "// edited outside, a longer text\n");
+
+            Assert.That(Error("save_all"), Does.Contain(script.FileName));
+            Assert.That(_frontEnd.Calls, Does.Not.Contain("SaveAll"));
+            Assert.That(Ok("get_state")["conflicts"].Select(f => (string)f), Is.EqualTo(new[] { script.FileName }));
+        }
+
+        // A pane's text not yet in its script goes into it before the refresh (EditorFrontEnd): then an
+        // edit of the file outside is a conflict, where without the copy the refresh reads the file and
+        // a save would write the pane's text over it
+        [Test]
+        public void APanesTextCopiedAtTheRefreshConflictsWithAnEditOutside()
+        {
+            _project.Enter();
+            Script script = _project.Game.RootScriptFolder.AllScriptsFlat.First();
+            string typed = script.Text + "// typed in the pane\n";
+            EditOutside(script.FileName, "// edited outside, a longer text\n");
+            _frontEnd.AtRefresh = () => script.Text = typed;
+
+            Assert.That(Ok("get_state")["conflicts"].Select(f => (string)f), Is.EqualTo(new[] { script.FileName }));
+            Assert.That(Error("save_all"), Does.Contain(script.FileName));
+            Assert.That(_frontEnd.Calls, Does.Not.Contain("SaveAll"));
+            Assert.That(script.Text, Is.EqualTo(typed));
+        }
+
+        [Test]
+        public void WithoutTheCopyTheRefreshReadsTheEditOutside()
+        {
+            _project.Enter();
+            Script script = _project.Game.RootScriptFolder.AllScriptsFlat.First();
+            EditOutside(script.FileName, "// edited outside, a longer text\n");
+
+            Assert.That(Ok("get_state")["conflicts"], Is.Empty);
+            Assert.That(script.Text, Is.EqualTo("// edited outside, a longer text\n"));
+        }
+
+        // --- build ---
+
+        [Test]
+        public void BuildRunsTheFrontEndsBuildAndGivesItsMessages()
+        {
+            _frontEnd.BuildResult.Add(new CompileError("Undefined token 'foo'", "GlobalScript.asc", 12));
+            _frontEnd.BuildResult.Add(new CompileWarning("A warning"));
+
+            JObject result = Call("build", "{\"rebuild\":true}");
+
+            Assert.That(result["isError"], Is.Null, "a build that ran and found errors is the tool's result");
+            JObject build = (JObject)result["structuredContent"];
+            Assert.That((bool)build["succeeded"], Is.False);
+            Assert.That((string)build["messages"][0]["kind"], Is.EqualTo("error"));
+            Assert.That((string)build["messages"][0]["text"], Is.EqualTo("Undefined token 'foo'"));
+            Assert.That((string)build["messages"][0]["file"], Is.EqualTo("GlobalScript.asc"));
+            Assert.That((int)build["messages"][0]["line"], Is.EqualTo(12));
+            Assert.That((string)build["messages"][1]["kind"], Is.EqualTo("warning"));
+            Assert.That(_frontEnd.Calls, Does.Contain("Build True"));
+
+            _frontEnd.BuildResult.Clear();
+            Assert.That((bool)Ok("build")["succeeded"], Is.True);
+            Assert.That(_frontEnd.Calls, Does.Contain("Build False"));
+        }
+
+        [Test]
+        public void ABuildThatCouldNotRunIsAnError()
+        {
+            _frontEnd.BuildException = new InvalidOperationException("the build tool is missing");
+
+            Assert.That(Error("build"), Does.Contain("the build tool is missing"));
+        }
+
+        [Test]
+        public void BuildIsRefusedWhileTheGameRuns()
+        {
+            _frontEnd.Running = true;
+
+            Assert.That(Error("build"), Does.Contain("runs"));
+            Assert.That(_frontEnd.Calls.Any(c => c.StartsWith("Build")), Is.False);
+        }
+    }
+}

@@ -377,6 +377,14 @@ namespace AGS.Editor.Components
             }
         }
 
+        public override void CopyScriptPanesIntoScripts()
+        {
+            foreach (ContentDocument doc in _documents.Values)
+            {
+                ((DialogEditor)doc.Control).CopyTextIntoScriptIfModified();
+            }
+        }
+
         /// <summary>
         /// The text of a dialog's pane that is not in the dialog yet: a save puts it there and writes it.
         /// The dialogs themselves are compared with their files by the editor

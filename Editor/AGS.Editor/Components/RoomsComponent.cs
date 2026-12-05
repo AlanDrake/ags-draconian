@@ -1,4 +1,4 @@
-using AGS.Types;
+﻿using AGS.Types;
 using AGS.Types.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -1736,6 +1736,14 @@ namespace AGS.Editor.Components
             foreach (ContentDocument doc in _roomScriptEditors.Values)
             {
                 ((ScriptEditor)doc.Control).SaveChanges();
+            }
+        }
+
+        public override void CopyScriptPanesIntoScripts()
+        {
+            foreach (ContentDocument doc in _roomScriptEditors.Values)
+            {
+                ((ScriptEditor)doc.Control).CopyTextIntoScriptIfModified();
             }
         }
 

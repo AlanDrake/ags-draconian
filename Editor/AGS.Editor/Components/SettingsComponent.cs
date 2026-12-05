@@ -50,6 +50,21 @@ namespace AGS.Editor.Components
             _guiController.AddOrShowPane(_document);
         }
 
+        public override void PropertiesChangedByCommand(object target, IReadOnlyList<PropertyChange> changes, bool undone)
+        {
+            if (!(target is Settings))
+            {
+                return;
+            }
+            if (HasChange(changes, "GameName"))
+            {
+                _guiController.GameNameUpdated();
+                GeneralSettingsPane.DeleteAllCompiledTranslations();
+            }
+            Factory.Events.OnGameSettingsChanged();
+            _settingsPane.RefreshData();
+        }
+
         public override void RefreshDataFromGame()
         {
             RecreateDocument();

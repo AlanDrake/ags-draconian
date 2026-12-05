@@ -24,7 +24,7 @@ namespace AGS.Editor
             return "General settings";
         }
 
-        private void DeleteAllCompiledTranslations()
+        internal static void DeleteAllCompiledTranslations()
         {
             foreach (Translation translation in Factory.AGSEditor.CurrentGame.Translations)
             {

@@ -68,6 +68,9 @@
     <SignAssembly>true</SignAssembly>
   </PropertyGroup>
   <ItemGroup>
+    <Reference Include="Newtonsoft.Json, Version=13.0.0.0, Culture=neutral, PublicKeyToken=30ad4fe6b2a6aeed, processorArchitecture=MSIL">
+      <HintPath>..\..\Solutions\packages\Newtonsoft.Json.13.0.1\lib\net45\Newtonsoft.Json.dll</HintPath>
+    </Reference>
     <Reference Include="System" />
     <Reference Include="System.Core" />
     <!-- for Color, Point, Size and Rectangle only (CoreAssemblyTests) -->
@@ -96,6 +99,11 @@
     <Compile Include="IProjectSaveHost.cs" />
     <Compile Include="IUserMessages.cs" />
     <Compile Include="IWorkProgress.cs" />
+    <Compile Include="Mcp\IProjectFrontEnd.cs" />
+    <Compile Include="Mcp\McpServer.cs" />
+    <Compile Include="Mcp\PipeTransport.cs" />
+    <Compile Include="Mcp\ProjectTools.cs" />
+    <Compile Include="Mcp\StdioBridge.cs" />
     <Compile Include="Model\EditRules.cs" />
     <Compile Include="Model\EntityChildren.cs" />
     <Compile Include="Model\EntityEntry.cs" />
@@ -127,6 +135,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="AGS.Editor.Core.snk" />
+    <None Include="packages.config" />
   </ItemGroup>
   <ItemGroup>
     <!-- the default font of a game without fonts (ProjectFonts), named AGS.Editor.Resources.AGSFNT0.WFN -->

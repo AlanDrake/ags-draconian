@@ -511,6 +511,25 @@ namespace AGS.Editor.Preferences
         }
 
         [Browsable(true)]
+        [DisplayName("MCP server")]
+        [Description("Whether a program that speaks the Model Context Protocol, such as an AI agent, can read and change the open project " +
+            "through AGSEditor.exe /mcp <project folder>.")]
+        [Category("MCP Server")]
+        [UserScopedSettingAttribute()]
+        [DefaultSettingValueAttribute("False")]
+        public bool McpServerEnabled
+        {
+            get
+            {
+                return (bool)(this["McpServerEnabled"]);
+            }
+            set
+            {
+                this["McpServerEnabled"] = value;
+            }
+        }
+
+        [Browsable(true)]
         [DisplayName("Indent Uses Tabs")]
         [Description("Should editor use tabs instead of spaces when indenting?")]
         [Category("Script Editor")]

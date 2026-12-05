@@ -1,0 +1,127 @@
+﻿using AGS.Types;
+using System;
+using System.Collections.Generic;
+
+namespace AGS.Editor
+{
+    /// <summary>
+    /// A front end of the MCP server's tools over a TestProject: a call runs inline, in the project's
+    /// folder as the editor's current directory, under the capture of what it shows
+    /// (MessageCapture.Run, as EditorFrontEnd runs it); the test can make it busy, say that the game
+    /// runs, give the result of a build, and show a message or run an action (the copy of a pane's
+    /// text into its script) at the start of the refresh of the scripts. SaveAll
+    /// saves with ProjectFile.Save and marks the stack; the saves, the builds and the refreshes are
+    /// recorded.
+    /// </summary>
+    internal sealed class TestFrontEnd : IProjectFrontEnd
+    {
+        private readonly TestProject _project;
+        private readonly CommandStack _changes = new CommandStack();
+
+        public string BusyReason;
+        public bool Running;
+        public bool NoGame;
+        public string MessageAtRefresh;
+        public Action AtRefresh;
+        public CompileMessages BuildResult = new CompileMessages();
+        public Exception BuildException;
+        public readonly List<string> Calls = new List<string>();
+
+        // What was shown outside a capture: a message box in the editor
+        public readonly List<string> Shown = new List<string>();
+
+        public TestFrontEnd(TestProject project)
+        {
+            _project = project;
+        }
+
+        /// <summary>
+        /// What GUIController.ShowMessage does with a message: the capture's when one runs.
+        /// </summary>
+        public void Show(string message)
+        {
+            if (!MessageCapture.TryCaptureMessage(message))
+            {
+                Shown.Add(message);
+            }
+        }
+
+        public bool TryRun(Action call, IList<string> messages, out string busyReason)
+        {
+            busyReason = BusyReason;
+            if (BusyReason != null)
+            {
+                return false;
+            }
+            if (_project != null)
+            {
+                _project.Enter();
+            }
+            MessageCapture.Run(call, messages);
+            return true;
+        }
+
+        public Game Game
+        {
+            get { return NoGame || _project == null ? null : _project.Game; }
+        }
+
+        public CommandStack Changes
+        {
+            get { return _changes; }
+        }
+
+        public bool GameIsRunning
+        {
+            get { return Running; }
+        }
+
+        // The save's host whose messages go where GUIController's go
+        private sealed class ShowingSaveHost : TestProject.SaveHost
+        {
+            private readonly TestFrontEnd _frontEnd;
+
+            public ShowingSaveHost(TestFrontEnd frontEnd)
+            {
+                _frontEnd = frontEnd;
+            }
+
+            public override void ShowMessage(string message, MessageBoxIconType icon)
+            {
+                _frontEnd.Show(message);
+            }
+
+            public override bool Confirm(string message, MessageBoxIconType icon)
+            {
+                return !MessageCapture.TryCaptureQuestion(message) && base.Confirm(message, icon);
+            }
+        }
+
+        public bool SaveAll()
+        {
+            Calls.Add("SaveAll");
+            return ProjectFile.Save(_project.Game, new ShowingSaveHost(this), _changes);
+        }
+
+        public CompileMessages Build(bool rebuild)
+        {
+            Calls.Add("Build " + rebuild);
+            if (BuildException != null)
+            {
+                throw BuildException;
+            }
+            return BuildResult;
+        }
+
+        public ScriptRefresh RefreshScriptsFromDisk()
+        {
+            Calls.Add("Refresh");
+            AtRefresh?.Invoke();
+            if (MessageAtRefresh != null)
+            {
+                Show(MessageAtRefresh);
+            }
+            return ProjectScripts.RefreshFromDisk(_project.Game);
+        }
+    }
+}

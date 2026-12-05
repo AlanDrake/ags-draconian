@@ -66,6 +66,7 @@ namespace AGS.Editor
         private InteractiveTasks _interactiveTasks;
         private bool _exitFromWelcomeScreen = false;
 		private bool _batchProcessShutdown = false;
+        private McpServerHost _mcpServerHost;
 		private int _lastSelectedSprite = 0;
 		private string _lastImportDirectory = null;
         CommandLineOptions _commandOptions = new CommandLineOptions();
@@ -180,6 +181,11 @@ namespace AGS.Editor
                 StdConsoleWriter.WriteLine(message);
                 return;
             }
+            // During an MCP server call the message is the call's (EditorFrontEnd)
+            if (MessageCapture.TryCaptureMessage(message))
+            {
+                return;
+            }
 
             if ((Form.ActiveForm == null) || (Form.ActiveForm.InvokeRequired))
             {
@@ -225,6 +231,11 @@ namespace AGS.Editor
                         break;
                 }
                 return defaultResult;
+            }
+            // During an MCP server call the question is the call's, answered No
+            if (MessageCapture.TryCaptureQuestion(message))
+            {
+                return DialogResult.No;
             }
 
             return MessageBox.Show(message, "Adventure Game Studio", MessageBoxButtons.YesNo, icon);
@@ -872,6 +883,19 @@ namespace AGS.Editor
             _mainForm.RefreshPropertyGridForDocument(_mainForm.ActivePane);
         }
 
+        /// <summary>
+        /// The property grid's values read again and the open panes drawn again, after a change of the
+        /// model that no edit in them made (an MCP server command).
+        /// </summary>
+        public void ShowModelChanged()
+        {
+            _mainForm.RefreshPropertyGridValues();
+            foreach (ContentDocument pane in _mainForm.Panes)
+            {
+                pane.Control.Invalidate(true);
+            }
+        }
+
         public void SelectPropertyByName(string propertyName)
         {
             _mainForm.SelectPropertyByName(propertyName);
@@ -1056,6 +1080,7 @@ namespace AGS.Editor
                 _mainForm.OnMainWindowActivated += _mainForm_OnMainWindowActivated;
                 _interactiveTasks.TestGameStarting += () => _mainForm.SetGameRunning(true);
                 _interactiveTasks.TestGameFinished += () => _mainForm.SetGameRunning(false);
+                _mcpServerHost = new McpServerHost(_agsEditor, this, _mainForm, _interactiveTasks);
                 _menuManager.OnMenuClick += _mainForm_OnMenuClick;
                 AutoComplete.BackgroundCacheUpdateStatusChanged += AutoComplete_BackgroundCacheUpdateStatusChanged;
 				SystemEvents.DisplaySettingsChanged += SystemEvents_DisplaySettingsChanging;
@@ -2088,6 +2113,7 @@ namespace AGS.Editor
 			if (canShutDown)
 			{
 				SystemEvents.DisplaySettingsChanged -= new EventHandler(SystemEvents_DisplaySettingsChanging);
+                _mcpServerHost?.Dispose();
                 _agsEditor.Dispose();
 			}
 

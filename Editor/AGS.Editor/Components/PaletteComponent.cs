@@ -52,6 +52,22 @@ namespace AGS.Editor.Components
             _palEditor.OnShow();
 		}
 
+        public override void PropertiesChangedByCommand(object target, IReadOnlyList<PropertyChange> changes, bool undone)
+        {
+            if (!(target is PaletteEntry))
+            {
+                return;
+            }
+            if (HasChange(changes, PaletteEntry.PROPERTY_COLOR_TYPE))
+            {
+                Factory.NativeProxy.GameSettingsChanged(_agsEditor.CurrentGame);
+            }
+            if (HasChange(changes, PaletteEntry.PROPERTY_COLOR_RGB))
+            {
+                Factory.NativeProxy.PaletteColorsChanged(_agsEditor.CurrentGame);
+            }
+        }
+
         public override void PropertyChanged(string propertyName, object oldValue)
         {
             if (propertyName == PaletteEntry.PROPERTY_COLOR_TYPE)

@@ -678,7 +678,15 @@ namespace AGS.Editor
                 // The user data may have been amended by the building process
                 SaveUserDataFile();
             }
-            Factory.GUIController.PostOutputAndReportErrors(messages, "The game compiled", allowPopupOnSuccess: !forRun);
+            if (MessageCapture.IsRunning)
+            {
+                // An MCP server call has the messages in its result: no summary of them
+                Factory.GUIController.ShowOutputPanel(messages);
+            }
+            else
+            {
+                Factory.GUIController.PostOutputAndReportErrors(messages, "The game compiled", allowPopupOnSuccess: !forRun);
+            }
             return messages;
         }
 

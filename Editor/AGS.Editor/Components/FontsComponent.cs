@@ -162,6 +162,31 @@ namespace AGS.Editor.Components
             return false;
         }
 
+        public override void PropertiesChangedByCommand(object target, IReadOnlyList<PropertyChange> changes, bool undone)
+        {
+            AGS.Types.Font font = target as AGS.Types.Font;
+            if (font == null)
+            {
+                return;
+            }
+            if (HasChange(changes, "Name"))
+            {
+                RePopulateTreeView(GetNodeID(font));
+                foreach (ContentDocument doc in _documents.Values)
+                {
+                    doc.Name = ((FontEditor)doc.Control).ItemToEdit.WindowTitle;
+                }
+                FontTypeConverter.SetFontList(_agsEditor.CurrentGame.Fonts);
+            }
+            // Every other property changes the font's glyphs, as PropertyChanged says
+            bool fontStyleChanged = HasChange(changes, "PointSize") || HasChange(changes, "SizeMultiplier");
+            Factory.NativeProxy.OnFontUpdated(_agsEditor.CurrentGame, font.ID, false);
+            foreach (ContentDocument doc in _documents.Values.Where(d => ((FontEditor)d.Control).ItemToEdit == font))
+            {
+                ((FontEditor)doc.Control).OnFontUpdated(fontStyleChanged, true);
+            }
+        }
+
         public override void PropertyChanged(string propertyName, object oldValue)
         {
             FontEditor editor = ((FontEditor)_guiController.ActivePane.Control);

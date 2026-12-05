@@ -7,8 +7,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Windows.Forms;
+using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace AGS.Editor
 {
@@ -26,10 +29,59 @@ namespace AGS.Editor
         [STAThread]
         static int Main(string[] args)
         {
+            // The MCP bridge, before anything that loads WinForms: Main itself references none of its
+            // types, so that its JIT loads none (MainGui is not inlined)
+            if (args.Length > 0 && args[0] == MCP_SWITCH)
+            {
+                return RunMcpBridge(args);
+            }
+            return MainGui(args);
+        }
+
+        private const string MCP_SWITCH = "/mcp";
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static int MainGui(string[] args)
+        {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             RunApplication(args);
             return _exitCode;
+        }
+
+        /// <summary>
+        /// AGSEditor.exe /mcp &lt;project folder&gt;: the MCP server that a client starts, on the raw
+        /// standard streams (StdioBridge); 0 at the end of the input, 2 without a project folder that
+        /// holds a Game.agf. It must reach nothing of the editor's start (the splash screen,
+        /// ApplicationController, StdConsoleWriter), which writes to the standard output.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static int RunMcpBridge(string[] args)
+        {
+            var encoding = new UTF8Encoding(false);
+            using (Stream errorStream = Console.OpenStandardError())
+            using (var error = new StreamWriter(errorStream, encoding) { AutoFlush = true, NewLine = "\n" })
+            {
+                string folder = args.Length > 1 ? args[1] : null;
+                if (string.IsNullOrEmpty(folder) || !File.Exists(Path.Combine(folder, ProjectFormat.GAME_FILE_NAME)))
+                {
+                    error.WriteLine("Usage: AGSEditor.exe " + MCP_SWITCH + " <project folder>, the folder that holds the project's " +
+                        ProjectFormat.GAME_FILE_NAME + (folder == null ? "." : "; " + folder + " has none."));
+                    return 2;
+                }
+                using (Stream input = Console.OpenStandardInput())
+                using (Stream output = Console.OpenStandardOutput())
+                {
+                    StdioBridge.Run(Path.GetFullPath(folder), input, output, error);
+                }
+                // For a test of the bridge's start: the assemblies it loaded, one per line
+                string assembliesFile = Environment.GetEnvironmentVariable("AGS_MCP_BRIDGE_ASSEMBLIES");
+                if (!string.IsNullOrEmpty(assembliesFile))
+                {
+                    File.WriteAllLines(assembliesFile, AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetName().Name).OrderBy(n => n));
+                }
+                return 0;
+            }
         }
 
         private static void RunApplication(string[] args)

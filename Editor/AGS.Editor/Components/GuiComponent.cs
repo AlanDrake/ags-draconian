@@ -308,6 +308,15 @@ namespace AGS.Editor.Components
             }
         }
 
+        public override void PropertiesChangedByCommand(object target, IReadOnlyList<PropertyChange> changes, bool undone)
+        {
+            GUI gui = target as GUI;
+            if (gui != null && (HasChange(changes, "ScriptName") || HasChange(changes, "Name")))
+            {
+                OnItemIDOrNameChanged(gui, gui.ID, true);
+            }
+        }
+
         public override void PropertyChanged(string propertyName, object oldValue)
         {
             GUIEditor editor = (GUIEditor)_guiController.ActivePane.Control;

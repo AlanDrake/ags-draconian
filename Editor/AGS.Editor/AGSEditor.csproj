@@ -1273,6 +1273,10 @@
       <DependentUpon>PreferencesEditor.cs</DependentUpon>
     </Compile>
     <Compile Include="InteractiveTasks.cs" />
+    <Compile Include="Mcp\EditorCallDispatcher.cs" />
+    <Compile Include="Mcp\EditorFrontEnd.cs" />
+    <Compile Include="Mcp\McpServerHost.cs" />
+    <Compile Include="Mcp\MessageCapture.cs" />
     <Compile Include="Audio\MidiPlayer.cs" />
     <Compile Include="Panes\AudioEditor.cs">
       <SubType>UserControl</SubType>

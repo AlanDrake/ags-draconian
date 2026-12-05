@@ -81,6 +81,9 @@
     <Reference Include="NSubstitute, Version=4.2.0.0, Culture=neutral, PublicKeyToken=92dd2e9066daa5ca, processorArchitecture=MSIL">
       <HintPath>..\..\Solutions\packages\NSubstitute.4.2.0\lib\net46\NSubstitute.dll</HintPath>
     </Reference>
+    <Reference Include="Newtonsoft.Json, Version=13.0.0.0, Culture=neutral, PublicKeyToken=30ad4fe6b2a6aeed, processorArchitecture=MSIL">
+      <HintPath>..\..\Solutions\packages\Newtonsoft.Json.13.0.1\lib\net45\Newtonsoft.Json.dll</HintPath>
+    </Reference>
     <Reference Include="nunit.framework, Version=3.12.0.0, Culture=neutral, PublicKeyToken=2638cd05610744eb, processorArchitecture=MSIL">
       <HintPath>..\..\Solutions\packages\NUnit.3.12.0\lib\net45\nunit.framework.dll</HintPath>
     </Reference>
@@ -109,16 +112,21 @@
     <Compile Include="Editor\Build\TemplatePackageTests.cs" />
     <Compile Include="Editor\Build\TranslationCompilerTests.cs" />
     <Compile Include="Editor\BuildTargets\BuildTargetBaseTests.cs" />
+    <Compile Include="Editor\BridgeProcessTests.cs" />
     <Compile Include="Editor\ChangesAgainstFilesTests.cs" />
     <Compile Include="Editor\CommandStackTests.cs" />
     <Compile Include="Editor\ConvertToNative\NativeRoomTests.cs" />
     <Compile Include="Editor\CoreAssemblyTests.cs" />
     <Compile Include="Editor\EditRulesTests.cs" />
+    <Compile Include="Editor\EditorCallDispatcherTests.cs" />
     <Compile Include="Editor\EntityPathsTests.cs" />
     <Compile Include="Editor\ExternalEditTests.cs" />
     <Compile Include="Editor\GameColorsTests.cs" />
     <Compile Include="Editor\GridParityTests.cs" />
+    <Compile Include="Editor\McpServerTests.cs" />
+    <Compile Include="Editor\MessageCaptureTests.cs" />
     <Compile Include="Editor\ObjectIDRepairTests.cs" />
+    <Compile Include="Editor\PipeTransportTests.cs" />
     <Compile Include="Editor\Panes\FreePanControlTests.cs" />
     <Compile Include="Editor\Panes\FakeRoomLayer.cs" />
     <Compile Include="Editor\Panes\RoomAreaUsageTests.cs" />
@@ -128,6 +136,7 @@
     <Compile Include="Editor\ProjectFilesTests.cs" />
     <Compile Include="Editor\ProjectFileTests.cs" />
     <Compile Include="Editor\ProjectLoadTests.cs" />
+    <Compile Include="Editor\ProjectToolsTests.cs" />
     <Compile Include="Editor\ProjectSaveTests.cs" />
     <Compile Include="Editor\ProjectVersionTests.cs" />
     <Compile Include="Editor\PropertyGridEditTests.cs" />
@@ -135,6 +144,7 @@
     <Compile Include="Editor\ScriptNamesTests.cs" />
     <Compile Include="Editor\SetPropertiesCommandTests.cs" />
     <Compile Include="Editor\SweepValues.cs" />
+    <Compile Include="Editor\TestFrontEnd.cs" />
     <Compile Include="Editor\TestProject.cs" />
     <Compile Include="Editor\Translations\TranslationTests.cs" />
     <Compile Include="Editor\UpgradeGame\UpgradeGameCommonTaskTests.cs" />

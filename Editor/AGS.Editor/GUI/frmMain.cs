@@ -94,6 +94,11 @@ namespace AGS.Editor
             }
         }
 
+        public void RefreshPropertyGridValues()
+        {
+            propertiesPanel.RefreshValues();
+        }
+
         public void RefreshPropertyGridForDocument(ContentDocument document)
         {
             if (document == null)

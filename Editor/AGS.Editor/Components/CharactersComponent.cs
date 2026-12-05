@@ -246,6 +246,32 @@ namespace AGS.Editor.Components
             }
         }
 
+        public override void PropertiesChangedByCommand(object target, IReadOnlyList<PropertyChange> changes, bool undone)
+        {
+            Character character = target as Character;
+            if (character == null)
+            {
+                return;
+            }
+            foreach (PropertyChange change in changes)
+            {
+                if (change.Name == "ScriptName")
+                {
+                    OnItemIDOrNameChanged(character, true);
+                    OnCharacterIDChanged?.Invoke(this, new CharacterIDChangedEventArgs(character, character.ID));
+                }
+                else if (change.Name == "DisplayName")
+                {
+                    OnCharacterDisplayNameChanged?.Invoke(this, new CharacterDescriptionChangedEventArgs(character, (string)ValueBefore(change, undone)));
+                }
+                else if (change.Name == "StartingRoom")
+                {
+                    OnCharacterRoomChanged?.Invoke(this, new CharacterRoomChangedEventArgs(character, (int)ValueBefore(change, undone)));
+                }
+            }
+            UpdateCharacterViews();
+        }
+
         public override void PropertyChanged(string propertyName, object oldValue)
         {
             Character itemBeingEdited = ((CharacterEditor)_guiController.ActivePane.Control).ItemToEdit;

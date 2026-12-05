@@ -135,6 +135,18 @@ namespace AGS.Editor.Components
             return false;
         }
 
+        public override void PropertiesChangedByCommand(object target, IReadOnlyList<PropertyChange> changes, bool undone)
+        {
+            if (target is MouseCursor && HasChange(changes, "Name"))
+            {
+                RePopulateTreeView();
+                foreach (ContentDocument doc in _documents.Values)
+                {
+                    doc.Name = ((CursorEditor)doc.Control).ItemToEdit.WindowTitle;
+                }
+            }
+        }
+
         public override void PropertyChanged(string propertyName, object oldValue)
         {
             if (propertyName == "Name")

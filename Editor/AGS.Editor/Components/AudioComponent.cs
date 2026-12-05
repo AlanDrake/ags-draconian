@@ -819,6 +819,25 @@ namespace AGS.Editor.Components
             AudioClipTypeConverter.RefreshAudioClipList();
         }
 
+        public override void PropertiesChangedByCommand(object target, IReadOnlyList<PropertyChange> changes, bool undone)
+        {
+            AudioClip clip = target as AudioClip;
+            PropertyChange rename = changes.FirstOrDefault(c => c.Name == "ScriptName");
+            if (clip != null && rename != null)
+            {
+                // A clip's node is named after its script name (GetNodeID), so a new name needs the
+                // nodes made again; the selection stays, on the clip's new node if it was on the old one
+                string oldNodeID = ITEM_COMMAND_PREFIX + (string)ValueBefore(rename, undone);
+                string selected = _guiController.ProjectTree.SelectedNodeID;
+                RePopulateTreeView(selected == null || selected == oldNodeID ? GetNodeID(clip) : selected);
+                AudioClipTypeConverter.RefreshAudioClipList();
+            }
+            if (target is AudioClipType && HasChange(changes, "Name"))
+            {
+                RePopulateTreeView(AUDIO_TYPES_FOLDER_NODE_ID);
+            }
+        }
+
         public override void PropertyChanged(string propertyName, object oldValue)
         {
             if (propertyName == "ScriptName")

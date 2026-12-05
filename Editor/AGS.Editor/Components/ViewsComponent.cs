@@ -248,6 +248,15 @@ namespace AGS.Editor.Components
             ComponentController.Instance.FindComponent<CharactersComponent>()?.UpdateCharacterViews();
         }
 
+        public override void PropertiesChangedByCommand(object target, IReadOnlyList<PropertyChange> changes, bool undone)
+        {
+            View view = target as View;
+            if (view != null && HasChange(changes, "ScriptName"))
+            {
+                OnItemIDOrNameChanged(view, true);
+            }
+        }
+
         public override void PropertyChanged(string propertyName, object oldValue)
         {
             if (propertyName == "ScriptName")

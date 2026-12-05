@@ -35,6 +35,21 @@ namespace AGS.Editor
                 "System.Windows.Forms", "AGS.Controls", "AGSEditor", "AGS.Native", "WeifenLuo.*");
         }
 
+        // The framework's assemblies are signed with one of Microsoft's two keys
+        private static readonly string[] FrameworkKeys = { "b77a5c561934e089", "b03f5f7f11d50a3a" };
+
+        [Test]
+        public void CoreReferencesOnlyTheFrameworkTheTypesAndNewtonsoftJson()
+        {
+            string[] others = typeof(IWorkProgress).Assembly.GetReferencedAssemblies()
+                .Where(a => !FrameworkKeys.Contains(string.Concat(a.GetPublicKeyToken().Select(b => b.ToString("x2")))))
+                .Select(a => a.Name)
+                .OrderBy(n => n)
+                .ToArray();
+
+            Assert.That(others, Is.EqualTo(new[] { "AGS.Types", "Newtonsoft.Json" }));
+        }
+
         [Test]
         public void CoreSourcesUseOnlyTheDrawingPrimitives()
         {

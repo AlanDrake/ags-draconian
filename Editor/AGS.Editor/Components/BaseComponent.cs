@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -33,6 +33,36 @@ namespace AGS.Editor.Components
 
         public virtual void PropertyChanged(string propertyName, object oldValue)
         {
+        }
+
+        /// <summary>
+        /// An MCP server command (SetPropertiesCommand) changed properties of the object, or its undo
+        /// took them back (undone): the component shows the change as its PropertyChanged does after an
+        /// edit in the grid. The checks and the model's follow-ups ran in the command (EditRules).
+        /// </summary>
+        public virtual void PropertiesChangedByCommand(object target, IReadOnlyList<PropertyChange> changes, bool undone)
+        {
+        }
+
+        /// <summary>
+        /// Copies the text of the component's script panes into their scripts where a pane's text is
+        /// modified, so that the scripts in memory are what the panes show: before an MCP server call
+        /// compares the scripts with their files (EditorFrontEnd). Nothing is written, and the panes stay
+        /// modified.
+        /// </summary>
+        public virtual void CopyScriptPanesIntoScripts()
+        {
+        }
+
+        protected static bool HasChange(IReadOnlyList<PropertyChange> changes, string propertyName)
+        {
+            return changes.Any(c => c.Name == propertyName);
+        }
+
+        // The property's value before the command ran this time
+        protected static object ValueBefore(PropertyChange change, bool undone)
+        {
+            return undone ? change.NewValue : change.OldValue;
         }
 
         public virtual void BeforeSaveGame()

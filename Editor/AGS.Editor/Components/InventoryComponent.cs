@@ -201,6 +201,15 @@ namespace AGS.Editor.Components
             }
         }
 
+        public override void PropertiesChangedByCommand(object target, IReadOnlyList<PropertyChange> changes, bool undone)
+        {
+            InventoryItem item = target as InventoryItem;
+            if (item != null && HasChange(changes, "ScriptName"))
+            {
+                OnItemIDOrNameChanged(item, true);
+            }
+        }
+
         public override void PropertyChanged(string propertyName, object oldValue)
         {
             if (propertyName == "ScriptName")

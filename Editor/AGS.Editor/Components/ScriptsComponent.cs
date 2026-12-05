@@ -224,6 +224,14 @@ namespace AGS.Editor.Components
             return newFileName;
         }
 
+        public override void CopyScriptPanesIntoScripts()
+        {
+            foreach (ContentDocument document in _editors.Values)
+            {
+                ((ScriptEditor)document.Control).CopyTextIntoScriptIfModified();
+            }
+        }
+
         private void ExportScriptModule(Script header, Script script, string fileName)
         {
             try

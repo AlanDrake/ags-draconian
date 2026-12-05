@@ -1,0 +1,82 @@
+﻿using AGS.Types;
+using AGS.Editor.Components;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace AGS.Editor
+{
+    /// <summary>
+    /// The editor as the MCP server's tools see it (IProjectFrontEnd): the calls run on the main form's
+    /// thread through the dispatcher, each under the capture of what the editor would show
+    /// (MessageCapture.Run); the save and the build are the editor's own (SaveGameFiles, BuildGame). An
+    /// exception of a call goes to the tool's result (ProjectTools), never to the editor's error dialog.
+    /// </summary>
+    public sealed class EditorFrontEnd : IProjectFrontEnd
+    {
+        private readonly AGSEditor _editor;
+        private readonly EditorCallDispatcher _dispatcher;
+        private readonly Func<bool> _gameIsRunning;
+
+        public EditorFrontEnd(AGSEditor editor, EditorCallDispatcher dispatcher, Func<bool> gameIsRunning)
+        {
+            _editor = editor;
+            _dispatcher = dispatcher;
+            _gameIsRunning = gameIsRunning;
+        }
+
+        public bool TryRun(Action call, IList<string> messages, out string busyReason)
+        {
+            // The capture begins on the form's thread, after the dispatcher's checks
+            return _dispatcher.TryRun(() => MessageCapture.Run(call, messages), out busyReason);
+        }
+
+        /// <summary>
+        /// The editor's game; null before a project was loaded (the game of the start has no folder).
+        /// </summary>
+        public Game Game
+        {
+            get
+            {
+                Game game = _editor.CurrentGame;
+                return game != null && !string.IsNullOrEmpty(game.DirectoryPath) ? game : null;
+            }
+        }
+
+        public CommandStack Changes
+        {
+            get { return _editor.Changes; }
+        }
+
+        public bool GameIsRunning
+        {
+            get { return _gameIsRunning(); }
+        }
+
+        public bool SaveAll()
+        {
+            return _editor.SaveGameFiles();
+        }
+
+        public CompileMessages Build(bool rebuild)
+        {
+            return _editor.BuildGame(rebuild);
+        }
+
+        /// <summary>
+        /// First copies the text of the modified script panes into their scripts, so that a pane's text
+        /// not yet in its script is a change in memory, which conflicts with an edit of the file outside
+        /// instead of being lost to it. Every call of the server passes here before its tool reads the
+        /// project (ProjectTools); the editor's own save takes a pane's text when it writes the script
+        /// (BeforeSaveGame), and so does save_all through it.
+        /// </summary>
+        public ScriptRefresh RefreshScriptsFromDisk()
+        {
+            foreach (BaseComponent component in Factory.ComponentController.Components.OfType<BaseComponent>())
+            {
+                component.CopyScriptPanesIntoScripts();
+            }
+            return _editor.RefreshScriptsFromDisk();
+        }
+    }
+}

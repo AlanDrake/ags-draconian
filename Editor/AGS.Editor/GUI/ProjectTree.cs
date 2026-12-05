@@ -205,6 +205,14 @@ namespace AGS.Editor
             }
         }
 
+        /// <summary>
+        /// The ID of the selected node, or null when no node is selected.
+        /// </summary>
+        public string SelectedNodeID
+        {
+            get { return _projectTree.SelectedNode?.Name; }
+        }
+
         public void SelectNode(IEditorComponent plugin, string id)
         {
             TreeNode node = _projectTree.Nodes.FindUnique(id, true);
