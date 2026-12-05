@@ -82,15 +82,6 @@ namespace AGS.Editor
             return true;
         }
         /// <summary>
-        /// Provides WizardPage control(s) used to represent this upgrade task.
-        /// The page implementation may have this IUpgradeGameTask passed into
-        /// constructor in order to assign settings right into it.
-        /// </summary>
-        public virtual UpgradeGameWizardPage[] CreateWizardPages(Game game)
-        {
-            return null;
-        }
-        /// <summary>
         /// Apply task options reading them from the dictionary of key-values.
         /// </summary>
         public virtual void ApplyOptions(Dictionary<string, string> options)

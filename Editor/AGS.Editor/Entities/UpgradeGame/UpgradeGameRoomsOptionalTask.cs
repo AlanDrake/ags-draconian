@@ -9,7 +9,7 @@ namespace AGS.Editor
     /// Performs an optional all-rooms update, according to the user
     /// selection (made in related game wizard pages).
     /// </summary>
-    public class UpgradeGameRoomsOptionalTask : UpgradeGameTaskBase
+    public class UpgradeGameRoomsOptionalTask : UpgradeGameTaskBase, IUpgradeGameWizardPages
     {
         internal delegate void ProcessRooms(Game game, RoomsComponent.UpgradeOptions options, IWorkProgress progress, CompileMessages errors);
         private ProcessRooms _processRooms;
@@ -42,7 +42,7 @@ namespace AGS.Editor
         /// The page implementation may have this IUpgradeGameTask passed into
         /// constructor in order to assign settings right into it.
         /// </summary>
-        public override UpgradeGameWizardPage[] CreateWizardPages(Game game)
+        public UpgradeGameWizardPage[] CreateWizardPages(Game game)
         {
             // NOTE: we may use game.SavedXmlVersion or SavedRoomXmlVersion to decide which pages
             // and/or options to display! Return null if none are necessary.

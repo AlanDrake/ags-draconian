@@ -191,9 +191,10 @@ namespace AGS.Editor
             List<WizardPage> pages = new List<WizardPage>();
             foreach (var task in tasks)
             {
-                if (!task.Implicit)
+                var taskWithPages = task as IUpgradeGameWizardPages;
+                if (!task.Implicit && taskWithPages != null)
                 {
-                    var pagesForTask = task.CreateWizardPages(game);
+                    var pagesForTask = taskWithPages.CreateWizardPages(game);
                     if (pagesForTask != null)
                     {
                         pages.AddRange(pagesForTask);

@@ -4,7 +4,7 @@ using AGS.Types;
 
 namespace AGS.Editor
 {
-    public class UpgradeGameFontsToFontFilesTask : UpgradeGameTaskBase
+    public class UpgradeGameFontsToFontFilesTask : UpgradeGameTaskBase, IUpgradeGameWizardPages
     {
         // TODO: revise this later.
         // The conversion process is run via a delegate here, because at the time
@@ -37,7 +37,7 @@ namespace AGS.Editor
         /// The page implementation may have this IUpgradeGameTask passed into
         /// constructor in order to assign settings right into it.
         /// </summary>
-        public override UpgradeGameWizardPage[] CreateWizardPages(Game game)
+        public UpgradeGameWizardPage[] CreateWizardPages(Game game)
         {
             return new UpgradeGameWizardPage[] { new UpdateGameGenericInfoPage(game, this) };
         }

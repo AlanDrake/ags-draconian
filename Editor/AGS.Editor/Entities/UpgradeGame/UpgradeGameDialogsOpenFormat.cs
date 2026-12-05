@@ -3,7 +3,7 @@ using System;
 
 namespace AGS.Editor
 {
-    public class UpgradeGameDialogsOpenFormat : UpgradeGameTaskBase
+    public class UpgradeGameDialogsOpenFormat : UpgradeGameTaskBase, IUpgradeGameWizardPages
     {
         public delegate void ConvertDialogs(Game game, IWorkProgress progress, CompileMessages errors);
         private ConvertDialogs _convertDialogs;
@@ -29,7 +29,7 @@ namespace AGS.Editor
         /// The page implementation may have this IUpgradeGameTask passed into
         /// constructor in order to assign settings right into it.
         /// </summary>
-        public override UpgradeGameWizardPage[] CreateWizardPages(Game game)
+        public UpgradeGameWizardPage[] CreateWizardPages(Game game)
         {
             return new UpgradeGameWizardPage[] { new UpdateGameGenericInfoPage(game, this) };
         }

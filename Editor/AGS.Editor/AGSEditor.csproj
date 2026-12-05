@@ -280,6 +280,7 @@
     <Compile Include="GUI\StartNewGameTemplatesPage.Designer.cs">
       <DependentUpon>StartNewGameTemplatesPage.cs</DependentUpon>
     </Compile>
+    <Compile Include="GUI\UpgradeGameWizard\IUpgradeGameWizardPages.cs" />
     <Compile Include="GUI\UpgradeGameWizard\UpdateGameRoomsOptionalPage.cs">
       <SubType>UserControl</SubType>
     </Compile>

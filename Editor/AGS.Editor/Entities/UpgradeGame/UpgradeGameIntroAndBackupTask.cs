@@ -10,7 +10,7 @@ namespace AGS.Editor
     /// UpgradeGameIntroAndBackupTask performs an optional project backup;
     /// is supposed to be executed prior to any other upgrade tasks.
     /// </summary>
-    public class UpgradeGameIntroAndBackupTask : UpgradeGameTaskBase
+    public class UpgradeGameIntroAndBackupTask : UpgradeGameTaskBase, IUpgradeGameWizardPages
     {
         public UpgradeGameIntroAndBackupTask() : base("UpgradeGameIntroAndBackup")
         {
@@ -33,7 +33,7 @@ namespace AGS.Editor
         /// The page implementation may have this IUpgradeGameTask passed into
         /// constructor in order to assign settings right into it.
         /// </summary>
-        public override UpgradeGameWizardPage[] CreateWizardPages(Game game)
+        public UpgradeGameWizardPage[] CreateWizardPages(Game game)
         {
             return new UpgradeGameWizardPage[] { new UpgradeGameIntroPage(game, this) };
         }

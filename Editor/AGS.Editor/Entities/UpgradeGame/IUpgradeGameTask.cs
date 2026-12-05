@@ -25,7 +25,8 @@ namespace AGS.Editor
     ///
     /// Upgrade Task is defined by a title, may have a description, and one or
     /// a number of WizardPage(s) which let(s) user to read about and configure
-    /// this task.
+    /// this task: the editor asks a task that implements IUpgradeGameWizardPages
+    /// for them.
     /// Upgrade Task may be marked as "Implicit", in which case it's never
     /// shown to user and is performed unconditionally.
     /// Upgrade Task may be marked as "Optional", in which case user is
@@ -94,12 +95,6 @@ namespace AGS.Editor
         /// </summary>
         bool ShouldApplyToGame(Game game);
 
-        /// <summary>
-        /// Provides WizardPage control(s) used to represent this upgrade task.
-        /// The page implementation may have this IUpgradeGameTask passed into
-        /// constructor in order to assign settings right into it.
-        /// </summary>
-        UpgradeGameWizardPage[] CreateWizardPages(Game game);
         /// <summary>
         /// Apply task options reading them from the dictionary of key-values.
         /// </summary>

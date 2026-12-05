@@ -8,7 +8,7 @@ namespace AGS.Editor
     /// <summary>
     /// UpgradeGameTextEncodingTask enforces UTF-8 encoding.
     /// </summary>
-    public class UpgradeGameTextEncodingTask : UpgradeGameTaskBase
+    public class UpgradeGameTextEncodingTask : UpgradeGameTaskBase, IUpgradeGameWizardPages
     {
         public UpgradeGameTextEncodingTask() : base("UpgradeGameTextEncodingTask")
         {
@@ -39,7 +39,7 @@ namespace AGS.Editor
         /// The page implementation may have this IUpgradeGameTask passed into
         /// constructor in order to assign settings right into it.
         /// </summary>
-        public override UpgradeGameWizardPage[] CreateWizardPages(Game game)
+        public UpgradeGameWizardPage[] CreateWizardPages(Game game)
         {
             return new UpgradeGameWizardPage[] { new UpdateGameGenericInfoPage(game, this) };
         }

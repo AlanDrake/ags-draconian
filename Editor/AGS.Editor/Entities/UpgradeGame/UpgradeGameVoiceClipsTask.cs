@@ -8,7 +8,7 @@ namespace AGS.Editor
     /// <summary>
     /// UpgradeGameVoiceClips renames old-style voice clips to new-style format.
     /// </summary>
-    public class UpgradeGameVoiceClipsTask : UpgradeGameTaskBase
+    public class UpgradeGameVoiceClipsTask : UpgradeGameTaskBase, IUpgradeGameWizardPages
     {
         internal delegate void ProcessSpeechFiles(Game game, IWorkProgress progress, CompileMessages errors);
         private ProcessSpeechFiles _procSpeechFiles;
@@ -43,7 +43,7 @@ namespace AGS.Editor
         /// The page implementation may have this IUpgradeGameTask passed into
         /// constructor in order to assign settings right into it.
         /// </summary>
-        public override UpgradeGameWizardPage[] CreateWizardPages(Game game)
+        public UpgradeGameWizardPage[] CreateWizardPages(Game game)
         {
             return new UpgradeGameWizardPage[] { new UpgradeGameVoiceClipsPage(game, this) };
         }
