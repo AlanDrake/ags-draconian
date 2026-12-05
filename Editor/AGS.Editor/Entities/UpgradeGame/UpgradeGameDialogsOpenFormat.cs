@@ -14,7 +14,7 @@ namespace AGS.Editor
             Description = $"In AGS 4.0 the Dialogs will now be stored separately from the rest of the game data, inside the \"Dialogs\" folder, where each Dialog is saved as a {Dialog.DIALOG_DATA_FILE_EXT.ToUpper()} file, and each Dialog Script is saved as a {DialogScript.DIALOG_SCRIPT_FILE_EXT.ToUpper()} file." +
                     Environment.NewLine +
                     "If a \"Dialogs\" folder already exists, then it will be renamed into a backup folder. You can decide what to do with it on your own later.";
-            GameVersion = new System.Version(AGSEditor.AGS_4_0_0_XML_VERSION_OPEN_DIALOGS);
+            GameVersion = new System.Version(ProjectFormat.AGS_4_0_0_XML_VERSION_OPEN_DIALOGS);
             Implicit = false;
             Optional = false;
             AllowToSkipIfHadErrors = false;

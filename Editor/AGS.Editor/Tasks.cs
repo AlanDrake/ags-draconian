@@ -86,8 +86,8 @@ namespace AGS.Editor
             }
 
             string[] roomFiles = null;
-            if ((game.SavedXmlVersionIndex != null && game.SavedXmlVersionIndex >= AGSEditor.AGS_4_0_0_XML_VERSION_INDEX_OPEN_ROOMS)
-                || game.SavedXmlVersion >= new System.Version(AGSEditor.FIRST_XML_VERSION_WITHOUT_INDEX))
+            if ((game.SavedXmlVersionIndex != null && game.SavedXmlVersionIndex >= ProjectFormat.AGS_4_0_0_XML_VERSION_INDEX_OPEN_ROOMS)
+                || game.SavedXmlVersion >= new System.Version(ProjectFormat.FIRST_XML_VERSION_WITHOUT_INDEX))
             {
                 roomFiles = new string[] {
                     "Rooms/*/data.xml",
@@ -97,7 +97,7 @@ namespace AGS.Editor
             }
 
             string[] fontFiles = null;
-            if (game.SavedXmlVersionIndex != null && game.SavedXmlVersionIndex > 0 && game.SavedXmlVersionIndex < AGSEditor.AGS_4_0_0_XML_VERSION_INDEX_FONT_SOURCES)
+            if (game.SavedXmlVersionIndex != null && game.SavedXmlVersionIndex > 0 && game.SavedXmlVersionIndex < ProjectFormat.AGS_4_0_0_XML_VERSION_INDEX_FONT_SOURCES)
             {
                 fontFiles = new string[]
                 {
@@ -105,8 +105,8 @@ namespace AGS.Editor
                     "*.wfn"
                 };
             }
-            else if ((game.SavedXmlVersionIndex != null && game.SavedXmlVersionIndex >= AGSEditor.AGS_4_0_0_XML_VERSION_INDEX_FONT_SOURCES)
-                || game.SavedXmlVersion >= new System.Version(AGSEditor.FIRST_XML_VERSION_WITHOUT_INDEX))
+            else if ((game.SavedXmlVersionIndex != null && game.SavedXmlVersionIndex >= ProjectFormat.AGS_4_0_0_XML_VERSION_INDEX_FONT_SOURCES)
+                || game.SavedXmlVersion >= new System.Version(ProjectFormat.FIRST_XML_VERSION_WITHOUT_INDEX))
             {
                 fontFiles = new string[]
                 {
@@ -116,7 +116,7 @@ namespace AGS.Editor
             }
 
             string[] dialogFiles = null;
-            if (game.SavedXmlVersion >= new System.Version(AGSEditor.AGS_4_0_0_XML_VERSION_OPEN_DIALOGS))
+            if (game.SavedXmlVersion >= new System.Version(ProjectFormat.AGS_4_0_0_XML_VERSION_OPEN_DIALOGS))
             {
                 dialogFiles = new string[]
                 {

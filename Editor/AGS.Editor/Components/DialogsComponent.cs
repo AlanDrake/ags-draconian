@@ -608,7 +608,7 @@ namespace AGS.Editor.Components
 
         protected void ConvertDialogsToIndividualFiles(Game game, IWorkProgress progress, CompileMessages errors)
         {
-            if (_agsEditor.CurrentGame.SavedXmlVersion >= new System.Version(AGSEditor.AGS_4_0_0_XML_VERSION_OPEN_DIALOGS))
+            if (_agsEditor.CurrentGame.SavedXmlVersion >= new System.Version(ProjectFormat.AGS_4_0_0_XML_VERSION_OPEN_DIALOGS))
                 return; // already converted
 
             // If the dialogs directory we want to write to already exists then backup

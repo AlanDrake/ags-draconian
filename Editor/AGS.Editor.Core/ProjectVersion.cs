@@ -13,7 +13,7 @@ namespace AGS.Editor
         /// An older project keeps its rooms as room*.crm files of a format that the room reader refuses
         /// (3.x, or version 40 of the 3.99 alphas).
         /// </summary>
-        public const int LOWEST_SUPPORTED_VERSION_INDEX = AGSEditor.AGS_4_0_0_XML_VERSION_INDEX_OPEN_ROOMS;
+        public const int LOWEST_SUPPORTED_VERSION_INDEX = ProjectFormat.AGS_4_0_0_XML_VERSION_INDEX_OPEN_ROOMS;
 
         /// <summary>
         /// The first editor that wrote its own version into Game.agf (version index 25).
@@ -40,10 +40,10 @@ namespace AGS.Editor
         /// </summary>
         public static int Check(System.Version primaryVersion, int? versionIndex, string savedWithEditorVersion)
         {
-            bool usesIndex = primaryVersion >= new System.Version(AGSEditor.FIRST_XML_VERSION_USING_INDEX)
-                && primaryVersion < new System.Version(AGSEditor.FIRST_XML_VERSION_WITHOUT_INDEX);
-            if (primaryVersion > new System.Version(AGSEditor.LATEST_XML_VERSION)
-                || (usesIndex && versionIndex != null && (versionIndex < 1 || versionIndex > AGSEditor.LAST_XML_VERSION_INDEX)))
+            bool usesIndex = primaryVersion >= new System.Version(ProjectFormat.FIRST_XML_VERSION_USING_INDEX)
+                && primaryVersion < new System.Version(ProjectFormat.FIRST_XML_VERSION_WITHOUT_INDEX);
+            if (primaryVersion > new System.Version(ProjectFormat.LATEST_XML_VERSION)
+                || (usesIndex && versionIndex != null && (versionIndex < 1 || versionIndex > ProjectFormat.LAST_XML_VERSION_INDEX)))
             {
                 throw new AGSEditorException("Game data file is from " +
                     ((savedWithEditorVersion == null) ? "a newer version" : ("version " + savedWithEditorVersion))
@@ -51,7 +51,7 @@ namespace AGS.Editor
             }
 
             int index = versionIndex ?? ToVersionIndex(primaryVersion);
-            bool olderThan400 = primaryVersion < new System.Version(AGSEditor.FIRST_XML_VERSION_USING_INDEX)
+            bool olderThan400 = primaryVersion < new System.Version(ProjectFormat.FIRST_XML_VERSION_USING_INDEX)
                 || (usesIndex && index < LOWEST_SUPPORTED_VERSION_INDEX);
             if (olderThan400)
             {

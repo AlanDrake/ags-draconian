@@ -306,7 +306,7 @@ namespace AGS.Editor
                 // Default GUI colors are set as palette indexes. If we are upgrading from
                 // the project version where we already have 32-bit colors, then remap them
                 // to proper colors right away.
-                bool remapNow = xmlVersionIndex >= AGSEditor.AGS_4_0_0_XML_VERSION_INDEX_COLORS_32BIT;
+                bool remapNow = xmlVersionIndex >= ProjectFormat.AGS_4_0_0_XML_VERSION_INDEX_COLORS_32BIT;
 
                 foreach (GUI gui in game.GUIs)
                 {
@@ -383,7 +383,7 @@ namespace AGS.Editor
             }
 
             // Update all the ColorNumber property values in game
-            if (xmlVersionIndex < AGSEditor.AGS_4_0_0_XML_VERSION_INDEX_COLORS_32BIT)
+            if (xmlVersionIndex < ProjectFormat.AGS_4_0_0_XML_VERSION_INDEX_COLORS_32BIT)
             {
                 RemapLegacyColorProperties(game);
             }

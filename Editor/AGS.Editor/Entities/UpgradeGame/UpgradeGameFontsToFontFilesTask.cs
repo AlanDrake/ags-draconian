@@ -21,8 +21,8 @@ namespace AGS.Editor
             Description = "In AGS 4.0 there's a distinction between Font Files and Fonts. Previously you had to add a new font file to your project whenever you needed a font of different size. In 4.0 you can import a single font file, and then create multiple Fonts from it, each with different settings." +
                     Environment.NewLine + Environment.NewLine +
                     "During this upgrade step your project's font files will be moved to a \"Fonts\" folder, and there will be respective Font Files and Font items created in the project tree.";
-            GameVersion = new System.Version(AGSEditor.FIRST_XML_VERSION_USING_INDEX);
-            GameVersionIndex = AGSEditor.AGS_4_0_0_XML_VERSION_INDEX_FONT_SOURCES;
+            GameVersion = new System.Version(ProjectFormat.FIRST_XML_VERSION_USING_INDEX);
+            GameVersionIndex = ProjectFormat.AGS_4_0_0_XML_VERSION_INDEX_FONT_SOURCES;
             Implicit = false;
             Optional = false;
             AllowToSkipIfHadErrors = false;

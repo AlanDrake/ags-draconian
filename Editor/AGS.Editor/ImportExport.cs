@@ -820,7 +820,7 @@ namespace AGS.Editor
             writer.Formatting = Formatting.Indented;
             writer.WriteProcessingInstruction("xml", "version=\"1.0\" encoding=\"" + game.TextEncoding.WebName + "\"");
             writer.WriteStartElement(CustomPropertiesComponent.SCHEMA_FILE_ROOT_NODE);
-            writer.WriteAttributeString(AGSEditor.XML_ATTRIBUTE_VERSION_INDEX, CustomPropertySchema.LATEST_XML_VERSION_INDEX.ToString());
+            writer.WriteAttributeString(ProjectFormat.XML_ATTRIBUTE_VERSION_INDEX, CustomPropertySchema.LATEST_XML_VERSION_INDEX.ToString());
             schema.ToXml(writer);
             writer.WriteEndElement();
             writer.Close();

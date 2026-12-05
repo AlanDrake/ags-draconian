@@ -18,7 +18,7 @@ namespace AGS.Editor
         internal UpgradeGameRoomsOptionalTask(ProcessRooms processRooms) : base("UpgradeGameRoomsOptional")
         {
             Title = "Update Rooms (optional section)";
-            GameVersion = new System.Version(AGSEditor.FIRST_USER_DATA_VERSION_WITHOUT_INDEX);
+            GameVersion = new System.Version(ProjectFormat.FIRST_USER_DATA_VERSION_WITHOUT_INDEX);
             Implicit = false;
             Optional = true;
             AllowToSkipIfHadErrors = true;
@@ -47,7 +47,7 @@ namespace AGS.Editor
             // NOTE: we may use game.SavedXmlVersion or SavedRoomXmlVersion to decide which pages
             // and/or options to display! Return null if none are necessary.
             List<UpgradeGameWizardPage> pages = new List<UpgradeGameWizardPage>();
-            if (game.SavedXmlVersion < (new System.Version(AGSEditor.FIRST_USER_DATA_VERSION_WITHOUT_INDEX)))
+            if (game.SavedXmlVersion < (new System.Version(ProjectFormat.FIRST_USER_DATA_VERSION_WITHOUT_INDEX)))
             {
                 pages.Add(new UpdateGameRoomsOptionalPage(game, this));
             }

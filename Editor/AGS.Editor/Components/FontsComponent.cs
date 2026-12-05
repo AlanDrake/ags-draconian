@@ -683,7 +683,7 @@ namespace AGS.Editor.Components
 
         private void ConvertAllFontsToFontAndFilePairs(Game game, IWorkProgress progress, CompileMessages errors)
         {
-            if (_agsEditor.CurrentGame.SavedXmlVersionIndex >= AGSEditor.AGS_4_0_0_XML_VERSION_INDEX_FONT_SOURCES)
+            if (_agsEditor.CurrentGame.SavedXmlVersionIndex >= ProjectFormat.AGS_4_0_0_XML_VERSION_INDEX_FONT_SOURCES)
                 return; // already converted
 
             // If the fonts directory we want to write to already exists then backup
