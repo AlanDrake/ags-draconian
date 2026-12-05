@@ -8,6 +8,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Collections;
+using System.Collections.Concurrent;
 using System.ComponentModel;
 
 namespace AGS.Types
@@ -163,6 +164,37 @@ namespace AGS.Types
             writer.WriteEndElement();
         }
 
+        // A property that SerializePropertiesToXML writes, with what its attributes say
+        private sealed class SerializedProperty
+        {
+            public PropertyInfo Property;
+            public bool CanSerializeClass;
+            public bool CanUseTypeConverter;
+            public bool AsHex;
+        }
+
+        // The serialized properties of each type, in the order they are written, read once per type: the
+        // attribute lookups cost most of a game file's write (and of ProjectFile.GameFileIsCurrent)
+        private static readonly ConcurrentDictionary<Type, SerializedProperty[]> _serializedProperties =
+            new ConcurrentDictionary<Type, SerializedProperty[]>();
+
+        private static SerializedProperty[] SerializedPropertiesOf(Type type)
+        {
+            return _serializedProperties.GetOrAdd(type, t => t.GetProperties()
+                .OrderBy(p => p.Name, StringComparer.Ordinal)
+                .Where(p => p.GetCustomAttributes(typeof(AGSNoSerializeAttribute), true).Length == 0 &&
+                    p.GetCustomAttributes(typeof(ObsoleteAttribute), true).Length == 0 &&
+                    p.CanRead && p.CanWrite)
+                .Select(p => new SerializedProperty
+                {
+                    Property = p,
+                    CanSerializeClass = p.GetCustomAttribute(typeof(AGSSerializeClassAttribute), true) != null,
+                    CanUseTypeConverter = p.GetCustomAttribute(typeof(AGSSerializeWithTypeConverterAttribute), true) != null,
+                    AsHex = p.GetCustomAttribute(typeof(SerializeAsHex), true) != null,
+                })
+                .ToArray());
+        }
+
         /// <summary>
         /// Serializes properties of the object into the current node.
         /// </summary>
@@ -170,103 +202,94 @@ namespace AGS.Types
         /// <param name="writer"></param>
         public static void SerializePropertiesToXML(object obj, XmlTextWriter writer)
         {
-            IEnumerable<PropertyInfo> properties = obj.GetType().GetProperties().OrderBy(p => p.Name, StringComparer.Ordinal);
-
-            foreach (PropertyInfo prop in properties)
+            foreach (SerializedProperty serialized in SerializedPropertiesOf(obj.GetType()))
             {
-                if (prop.GetCustomAttributes(typeof(AGSNoSerializeAttribute), true).Length > 0 ||
-                    prop.GetCustomAttributes(typeof(ObsoleteAttribute), true).Length > 0)
-                {
-                    continue;
-                }
-                if ((prop.CanRead) && (prop.CanWrite))
-                {
-                    bool canSerializeClass = prop.GetCustomAttribute(typeof(AGSSerializeClassAttribute), true) != null;
-                    bool canUseTypeConverter = prop.GetCustomAttribute(typeof(AGSSerializeWithTypeConverterAttribute), true) != null;
+                PropertyInfo prop = serialized.Property;
+                bool canSerializeClass = serialized.CanSerializeClass;
+                bool canUseTypeConverter = serialized.CanUseTypeConverter;
 
-                    if (prop.GetValue(obj, null) == null)
+                if (prop.GetValue(obj, null) == null)
+                {
+                    writer.WriteStartElement(prop.Name);
+                    writer.WriteAttributeString("IsNull", "True");
+                    writer.WriteEndElement();
+                }
+                else if ((prop.PropertyType.IsClass) && (canSerializeClass))
+                {
+                    // FIXME: here's the problem: class's ToXml does not know the name of the property
+                    // this object is assigned to. Therefore it may write the name of class, but if there
+                    // are 2+ properties of the same type within the owning object, then we'll have a
+                    // duplicate node (?!). Likely we need to reorganize this, write start element
+                    // here with a property name, and make ToXml implementations write only inner contents.
+                    object theClass = prop.GetValue(obj, null);
+                    theClass.GetType().GetMethod("ToXml").Invoke(theClass, new object[] { writer });
+                }
+                else
+                {
+                    if (prop.PropertyType == typeof(string))
                     {
                         writer.WriteStartElement(prop.Name);
-                        writer.WriteAttributeString("IsNull", "True");
+                        string propValue = prop.GetValue(obj, null).ToString();
+                        if (propValue.IndexOf(' ') >= 0)
+                        {
+                            writer.WriteAttributeString("xml", "space", null, "preserve");
+                        }
+                        writer.WriteString(propValue);
                         writer.WriteEndElement();
                     }
-                    else if ((prop.PropertyType.IsClass) && (canSerializeClass))
+                    else if (prop.PropertyType == typeof(int))
                     {
-                        // FIXME: here's the problem: class's ToXml does not know the name of the property
-                        // this object is assigned to. Therefore it may write the name of class, but if there
-                        // are 2+ properties of the same type within the owning object, then we'll have a
-                        // duplicate node (?!). Likely we need to reorganize this, write start element
-                        // here with a property name, and make ToXml implementations write only inner contents.
-                        object theClass = prop.GetValue(obj, null);
-                        theClass.GetType().GetMethod("ToXml").Invoke(theClass, new object[] { writer });
+                        if (serialized.AsHex)
+                            writer.WriteElementString(prop.Name, $"0x{((int)prop.GetValue(obj, null)).ToString("X8")}");
+                        else
+                            writer.WriteElementString(prop.Name, prop.GetValue(obj, null).ToString());
+                    }
+                    else if (prop.PropertyType == typeof(short))
+                    {
+                        if (serialized.AsHex)
+                            writer.WriteElementString(prop.Name, $"0x{((short)prop.GetValue(obj, null)).ToString("X4")}");
+                        else
+                            writer.WriteElementString(prop.Name, prop.GetValue(obj, null).ToString());
+                    }
+                    // We must use InvariantCulture for floats and doubles, because their
+                    // format depends on local system settings used when the project was saved
+                    else if (prop.PropertyType == typeof(float))
+                    {
+                        writer.WriteElementString(prop.Name, ((float)prop.GetValue(obj, null)).ToString(CultureInfo.InvariantCulture));
+                    }
+                    else if (prop.PropertyType == typeof(double))
+                    {
+                        writer.WriteElementString(prop.Name, ((double)prop.GetValue(obj, null)).ToString(CultureInfo.InvariantCulture));
+                    }
+                    // TODO: perhaps use standard TypeConverters for the standard structs
+                    else if (prop.PropertyType == typeof(DateTime))
+                    {
+                        writer.WriteElementString(prop.Name, ((DateTime)prop.GetValue(obj, null)).ToString("yyyy-MM-dd"));
+                    }
+                    else if (prop.PropertyType == typeof(Point))
+                    {
+                        writer.WriteElementString(prop.Name, PointToCompactString((Point)prop.GetValue(obj, null)));
+                    }
+                    else if (prop.PropertyType == typeof(Size))
+                    {
+                        writer.WriteElementString(prop.Name, SizeToString((Size)prop.GetValue(obj, null)));
+                    }
+                    else if (prop.PropertyType == typeof(Rectangle))
+                    {
+                        writer.WriteElementString(prop.Name, RectToString((Rectangle)prop.GetValue(obj, null)));
+                    }
+                    else if (canUseTypeConverter)
+                    {
+                        var typeConverter = TypeDescriptor.GetConverter(prop.PropertyType);
+                        if (typeConverter == null)
+                        {
+                            throw new InvalidDataException("Type converter declared but not found for: " + prop.PropertyType.Name);
+                        }
+                        writer.WriteElementString(prop.Name, typeConverter.ConvertToInvariantString(prop.GetValue(obj, null)));
                     }
                     else
                     {
-                        if (prop.PropertyType == typeof(string))
-                        {
-                            writer.WriteStartElement(prop.Name);
-                            string propValue = prop.GetValue(obj, null).ToString();
-                            if (propValue.IndexOf(' ') >= 0)
-                            {
-                                writer.WriteAttributeString("xml", "space", null, "preserve");
-                            }
-                            writer.WriteString(propValue);
-                            writer.WriteEndElement();
-                        }
-                        else if (prop.PropertyType == typeof(int))
-                        {
-                            if (prop.GetCustomAttribute(typeof(SerializeAsHex), true) != null)
-                                writer.WriteElementString(prop.Name, $"0x{((int)prop.GetValue(obj, null)).ToString("X8")}");
-                            else
-                                writer.WriteElementString(prop.Name, prop.GetValue(obj, null).ToString());
-                        }
-                        else if (prop.PropertyType == typeof(short))
-                        {
-                            if (prop.GetCustomAttribute(typeof(SerializeAsHex), true) != null)
-                                writer.WriteElementString(prop.Name, $"0x{((short)prop.GetValue(obj, null)).ToString("X4")}");
-                            else
-                                writer.WriteElementString(prop.Name, prop.GetValue(obj, null).ToString());
-                        }
-                        // We must use InvariantCulture for floats and doubles, because their
-                        // format depends on local system settings used when the project was saved
-                        else if (prop.PropertyType == typeof(float))
-                        {
-                            writer.WriteElementString(prop.Name, ((float)prop.GetValue(obj, null)).ToString(CultureInfo.InvariantCulture));
-                        }
-                        else if (prop.PropertyType == typeof(double))
-                        {
-                            writer.WriteElementString(prop.Name, ((double)prop.GetValue(obj, null)).ToString(CultureInfo.InvariantCulture));
-                        }
-                        // TODO: perhaps use standard TypeConverters for the standard structs
-                        else if (prop.PropertyType == typeof(DateTime))
-                        {
-                            writer.WriteElementString(prop.Name, ((DateTime)prop.GetValue(obj, null)).ToString("yyyy-MM-dd"));
-                        }
-                        else if (prop.PropertyType == typeof(Point))
-                        {
-                            writer.WriteElementString(prop.Name, PointToCompactString((Point)prop.GetValue(obj, null)));
-                        }
-                        else if (prop.PropertyType == typeof(Size))
-                        {
-                            writer.WriteElementString(prop.Name, SizeToString((Size)prop.GetValue(obj, null)));
-                        }
-                        else if (prop.PropertyType == typeof(Rectangle))
-                        {
-                            writer.WriteElementString(prop.Name, RectToString((Rectangle)prop.GetValue(obj, null)));
-                        }
-                        else if (canUseTypeConverter)
-                        {
-                            var typeConverter = TypeDescriptor.GetConverter(prop.PropertyType);
-                            if (typeConverter == null)
-                            {
-                                throw new InvalidDataException("Type converter declared but not found for: " + prop.PropertyType.Name);
-                            }
-                            writer.WriteElementString(prop.Name, typeConverter.ConvertToInvariantString(prop.GetValue(obj, null)));
-                        }
-                        else
-                        {
-                            writer.WriteElementString(prop.Name, prop.GetValue(obj, null).ToString());
-                        }
+                        writer.WriteElementString(prop.Name, prop.GetValue(obj, null).ToString());
                     }
                 }
             }
