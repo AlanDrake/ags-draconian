@@ -16,7 +16,8 @@ namespace AGS.Editor.Build
     /// The tools are taken from the build tree next to the tests' (Solutions/.build/x86/Release
     /// for Solutions/.test/x86/Release), or from the folder in AGS_TOOLS_DIR. The project is the
     /// folder (or Game.agf) in AGS_TEST_PROJECT: the auto-test game of the test games repository
-    /// builds with the tools (Tools/test/data has only its Game.agf). Without either, the tests
+    /// builds with the tools (Tools/test/data has only its Game.agf and the data.xml of one room, no
+    /// scripts or images). Without either, the tests
     /// are ignored. The project is copied, so that it is not changed.
     /// </summary>
     [TestFixture]

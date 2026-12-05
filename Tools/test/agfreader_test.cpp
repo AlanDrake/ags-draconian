@@ -26,9 +26,11 @@
 #include <tinyxml2.h>
 
 #include "data/agfreader.h"
+#include "data/room_xml.h"
 #include "data/scriptgen.h"
 #include "data/xml_fields.h"
 #include "gtest/gtest.h"
+#include "util/path.h"
 
 using namespace AGS;
 
@@ -2401,4 +2403,34 @@ TEST(AGFReaderSample, ReadsWhatTheSampleHolds)
     ASSERT_EQ(1u, ref.NamedSprites.size());
     EXPECT_EQ(1, ref.NamedSprites[0].ID);
     EXPECT_STREQ("SPR_CIRCLE", ref.NamedSprites[0].ScriptName.GetCStr());
+}
+
+// The room counterpart: Rooms/1/data.xml beside the sample is room 1 of the sample game, saved by the editor
+// (the editor's test RoomXmlRoundTripTests). The room reader refuses an element it does not know.
+TEST(RoomXmlSample, ReadsTheEditorSample)
+{
+    const Common::String path =
+        Common::Path::ConcatPaths(Common::Path::GetParent(FindSampleFile().c_str()), "Rooms/1/data.xml");
+    DataUtil::RoomXml room;
+    const Common::HError err = DataUtil::ReadRoomXmlFile(path, room);
+    ASSERT_TRUE(err) << path.GetCStr() << ": " << (err ? "" : err->FullMessage().GetCStr());
+
+    EXPECT_STREQ(DataUtil::ROOM_XML_LATEST_VERSION, room.Version.GetCStr());
+    EXPECT_EQ(1, room.Number);
+    EXPECT_EQ(2, room.MaskResolution);
+    EXPECT_STREQ("room_Load", room.OnLoad.GetCStr());
+    EXPECT_EQ(2u, room.Properties.size());
+    ASSERT_EQ(2u, room.Objects.size());
+    EXPECT_STREQ("oDoor", room.Objects[0].ScriptName.GetCStr());
+    EXPECT_EQ(200, room.Objects[0].Opacity);
+    EXPECT_EQ(2u, room.Objects[0].Interactions.ByUID.size());
+    ASSERT_EQ(50u, room.Hotspots.size());
+    EXPECT_STREQ("hWindow", room.Hotspots[1].ScriptName.GetCStr());
+    ASSERT_EQ(16u, room.WalkableAreas.size());
+    EXPECT_EQ(50, room.WalkableAreas[1].MinScalingLevel);
+    ASSERT_EQ(16u, room.WalkBehinds.size());
+    EXPECT_EQ(170, room.WalkBehinds[1].Baseline);
+    ASSERT_EQ(16u, room.Regions.size());
+    EXPECT_EQ(-40, room.Regions[1].LightLevel);
+    EXPECT_STREQ("rShadow_WalksOff", room.Regions[1].OnWalksOff.GetCStr());
 }

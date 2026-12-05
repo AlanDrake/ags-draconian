@@ -1,0 +1,1073 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Room Version="4.0.0.34">
+  <BackgroundAnimationDelay>7</BackgroundAnimationDelay>
+  <BackgroundAnimationEnabled>False</BackgroundAnimationEnabled>
+  <BackgroundCount>2</BackgroundCount>
+  <BottomEdgeY>390</BottomEdgeY>
+  <ColorDepth>32</ColorDepth>
+  <Description xml:space="preserve">run test stage 1</Description>
+  <FaceDirectionRatio>1.5</FaceDirectionRatio>
+  <GameID>397687</GameID>
+  <Height>400</Height>
+  <LeftEdgeX>10</LeftEdgeX>
+  <MaskResolution>2</MaskResolution>
+  <Number>1</Number>
+  <OnAfterFadeIn>room_AfterFadeIn</OnAfterFadeIn>
+  <OnFirstTimeEnter>room_FirstLoad</OnFirstTimeEnter>
+  <OnLeave>room_Leave</OnLeave>
+  <OnLeaveBottom>room_LeaveBottom</OnLeaveBottom>
+  <OnLeaveLeft>room_LeaveLeft</OnLeaveLeft>
+  <OnLeaveRight>room_LeaveRight</OnLeaveRight>
+  <OnLeaveTop>room_LeaveTop</OnLeaveTop>
+  <OnLoad>room_Load</OnLoad>
+  <OnRepExec>room_RepExec</OnRepExec>
+  <OnUnload>room_Unload</OnUnload>
+  <PlayerCharacterView>2</PlayerCharacterView>
+  <Properties>
+    <CustomProperty>
+      <Name>Weight</Name>
+      <Value>5</Value>
+    </CustomProperty>
+    <CustomProperty>
+      <Name>Comment</Name>
+      <Value xml:space="preserve">a room with a comment</Value>
+    </CustomProperty>
+  </Properties>
+  <RightEdgeX>630</RightEdgeX>
+  <ShowPlayerCharacter>False</ShowPlayerCharacter>
+  <TopEdgeY>40</TopEdgeY>
+  <Width>640</Width>
+  <Objects>
+    <RoomObject>
+      <Baseline>150</Baseline>
+      <BlendMode>Screen</BlendMode>
+      <BlockingRectangle>-5,-2,10,4</BlockingRectangle>
+      <Clickable>False</Clickable>
+      <DisplayName xml:space="preserve">A door</DisplayName>
+      <Enabled>False</Enabled>
+      <GraphicAnchor>0.5, 0.75</GraphicAnchor>
+      <GraphicOffset>3,-4</GraphicOffset>
+      <Image>1</Image>
+      <OnAnyClick>oDoor_AnyClick</OnAnyClick>
+      <OnFrameEvent>oDoor_OnFrameEvent</OnFrameEvent>
+      <Opacity>200</Opacity>
+      <Properties>
+        <CustomProperty>
+          <Name>Weight</Name>
+          <Value>40</Value>
+        </CustomProperty>
+        <CustomProperty>
+          <Name>Fragile</Name>
+          <Value>True</Value>
+        </CustomProperty>
+      </Properties>
+      <ScriptName>oDoor</ScriptName>
+      <Solid>True</Solid>
+      <StartX>100</StartX>
+      <StartY>180</StartY>
+      <UseRoomAreaLighting>False</UseRoomAreaLighting>
+      <UseRoomAreaScaling>True</UseRoomAreaScaling>
+      <Visible>False</Visible>
+      <Interactions Version="4.0.0.24">
+        <Event Index="1" Name="Look_at" UID="Curs0002">oDoor_Look</Event>
+        <Event Index="2" Name="Interact" UID="Curs0003">oDoor_Interact</Event>
+      </Interactions>
+    </RoomObject>
+    <RoomObject>
+      <Baseline>0</Baseline>
+      <BlendMode>Normal</BlendMode>
+      <BlockingRectangle>0,0,0,0</BlockingRectangle>
+      <Clickable>True</Clickable>
+      <DisplayName>Key</DisplayName>
+      <Enabled>True</Enabled>
+      <GraphicAnchor>0, 1</GraphicAnchor>
+      <GraphicOffset>0,0</GraphicOffset>
+      <Image>2</Image>
+      <OnAnyClick />
+      <OnFrameEvent />
+      <Opacity>255</Opacity>
+      <Properties />
+      <ScriptName>oKey</ScriptName>
+      <Solid>False</Solid>
+      <StartX>200</StartX>
+      <StartY>190</StartY>
+      <UseRoomAreaLighting>True</UseRoomAreaLighting>
+      <UseRoomAreaScaling>False</UseRoomAreaScaling>
+      <Visible>True</Visible>
+      <Interactions Version="4.0.0.24" />
+    </RoomObject>
+  </Objects>
+  <Hotspots>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName xml:space="preserve">A window</DisplayName>
+      <OnAnyClick>hWindow_AnyClick</OnAnyClick>
+      <OnMouseMove>hWindow_MouseMove</OnMouseMove>
+      <OnWalkOn>hWindow_WalkOn</OnWalkOn>
+      <Properties>
+        <CustomProperty>
+          <Name>Comment</Name>
+          <Value xml:space="preserve">the window</Value>
+        </CustomProperty>
+      </Properties>
+      <ScriptName>hWindow</ScriptName>
+      <WalkToPoint>50,160</WalkToPoint>
+      <Interactions Version="4.0.0.24">
+        <Event Index="1" Name="Look_at" UID="Curs0002">hWindow_Look</Event>
+      </Interactions>
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName>Floor</DisplayName>
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName>hFloor</ScriptName>
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+    <RoomHotspot>
+      <DisplayName />
+      <OnAnyClick />
+      <OnMouseMove />
+      <OnWalkOn />
+      <Properties />
+      <ScriptName />
+      <WalkToPoint>0,0</WalkToPoint>
+      <Interactions Version="4.0.0.24" />
+    </RoomHotspot>
+  </Hotspots>
+  <WalkableAreas>
+    <RoomWalkableArea>
+      <AreaSpecificView>0</AreaSpecificView>
+      <FaceDirectionRatio>0</FaceDirectionRatio>
+      <MaxScalingLevel>100</MaxScalingLevel>
+      <MinScalingLevel>100</MinScalingLevel>
+      <Properties />
+      <ScalingLevel>100</ScalingLevel>
+      <ScriptName />
+      <UseContinuousScaling>False</UseContinuousScaling>
+    </RoomWalkableArea>
+    <RoomWalkableArea>
+      <AreaSpecificView>2</AreaSpecificView>
+      <FaceDirectionRatio>0.75</FaceDirectionRatio>
+      <MaxScalingLevel>120</MaxScalingLevel>
+      <MinScalingLevel>50</MinScalingLevel>
+      <Properties>
+        <CustomProperty>
+          <Name>Weight</Name>
+          <Value>2</Value>
+        </CustomProperty>
+      </Properties>
+      <ScalingLevel>80</ScalingLevel>
+      <ScriptName>waFloor</ScriptName>
+      <UseContinuousScaling>True</UseContinuousScaling>
+    </RoomWalkableArea>
+    <RoomWalkableArea>
+      <AreaSpecificView>0</AreaSpecificView>
+      <FaceDirectionRatio>0</FaceDirectionRatio>
+      <MaxScalingLevel>100</MaxScalingLevel>
+      <MinScalingLevel>100</MinScalingLevel>
+      <Properties />
+      <ScalingLevel>90</ScalingLevel>
+      <ScriptName>waStairs</ScriptName>
+      <UseContinuousScaling>False</UseContinuousScaling>
+    </RoomWalkableArea>
+    <RoomWalkableArea>
+      <AreaSpecificView>0</AreaSpecificView>
+      <FaceDirectionRatio>0</FaceDirectionRatio>
+      <MaxScalingLevel>100</MaxScalingLevel>
+      <MinScalingLevel>100</MinScalingLevel>
+      <Properties />
+      <ScalingLevel>100</ScalingLevel>
+      <ScriptName />
+      <UseContinuousScaling>False</UseContinuousScaling>
+    </RoomWalkableArea>
+    <RoomWalkableArea>
+      <AreaSpecificView>0</AreaSpecificView>
+      <FaceDirectionRatio>0</FaceDirectionRatio>
+      <MaxScalingLevel>100</MaxScalingLevel>
+      <MinScalingLevel>100</MinScalingLevel>
+      <Properties />
+      <ScalingLevel>100</ScalingLevel>
+      <ScriptName />
+      <UseContinuousScaling>False</UseContinuousScaling>
+    </RoomWalkableArea>
+    <RoomWalkableArea>
+      <AreaSpecificView>0</AreaSpecificView>
+      <FaceDirectionRatio>0</FaceDirectionRatio>
+      <MaxScalingLevel>100</MaxScalingLevel>
+      <MinScalingLevel>100</MinScalingLevel>
+      <Properties />
+      <ScalingLevel>100</ScalingLevel>
+      <ScriptName />
+      <UseContinuousScaling>False</UseContinuousScaling>
+    </RoomWalkableArea>
+    <RoomWalkableArea>
+      <AreaSpecificView>0</AreaSpecificView>
+      <FaceDirectionRatio>0</FaceDirectionRatio>
+      <MaxScalingLevel>100</MaxScalingLevel>
+      <MinScalingLevel>100</MinScalingLevel>
+      <Properties />
+      <ScalingLevel>100</ScalingLevel>
+      <ScriptName />
+      <UseContinuousScaling>False</UseContinuousScaling>
+    </RoomWalkableArea>
+    <RoomWalkableArea>
+      <AreaSpecificView>0</AreaSpecificView>
+      <FaceDirectionRatio>0</FaceDirectionRatio>
+      <MaxScalingLevel>100</MaxScalingLevel>
+      <MinScalingLevel>100</MinScalingLevel>
+      <Properties />
+      <ScalingLevel>100</ScalingLevel>
+      <ScriptName />
+      <UseContinuousScaling>False</UseContinuousScaling>
+    </RoomWalkableArea>
+    <RoomWalkableArea>
+      <AreaSpecificView>0</AreaSpecificView>
+      <FaceDirectionRatio>0</FaceDirectionRatio>
+      <MaxScalingLevel>100</MaxScalingLevel>
+      <MinScalingLevel>100</MinScalingLevel>
+      <Properties />
+      <ScalingLevel>100</ScalingLevel>
+      <ScriptName />
+      <UseContinuousScaling>False</UseContinuousScaling>
+    </RoomWalkableArea>
+    <RoomWalkableArea>
+      <AreaSpecificView>0</AreaSpecificView>
+      <FaceDirectionRatio>0</FaceDirectionRatio>
+      <MaxScalingLevel>100</MaxScalingLevel>
+      <MinScalingLevel>100</MinScalingLevel>
+      <Properties />
+      <ScalingLevel>100</ScalingLevel>
+      <ScriptName />
+      <UseContinuousScaling>False</UseContinuousScaling>
+    </RoomWalkableArea>
+    <RoomWalkableArea>
+      <AreaSpecificView>0</AreaSpecificView>
+      <FaceDirectionRatio>0</FaceDirectionRatio>
+      <MaxScalingLevel>100</MaxScalingLevel>
+      <MinScalingLevel>100</MinScalingLevel>
+      <Properties />
+      <ScalingLevel>100</ScalingLevel>
+      <ScriptName />
+      <UseContinuousScaling>False</UseContinuousScaling>
+    </RoomWalkableArea>
+    <RoomWalkableArea>
+      <AreaSpecificView>0</AreaSpecificView>
+      <FaceDirectionRatio>0</FaceDirectionRatio>
+      <MaxScalingLevel>100</MaxScalingLevel>
+      <MinScalingLevel>100</MinScalingLevel>
+      <Properties />
+      <ScalingLevel>100</ScalingLevel>
+      <ScriptName />
+      <UseContinuousScaling>False</UseContinuousScaling>
+    </RoomWalkableArea>
+    <RoomWalkableArea>
+      <AreaSpecificView>0</AreaSpecificView>
+      <FaceDirectionRatio>0</FaceDirectionRatio>
+      <MaxScalingLevel>100</MaxScalingLevel>
+      <MinScalingLevel>100</MinScalingLevel>
+      <Properties />
+      <ScalingLevel>100</ScalingLevel>
+      <ScriptName />
+      <UseContinuousScaling>False</UseContinuousScaling>
+    </RoomWalkableArea>
+    <RoomWalkableArea>
+      <AreaSpecificView>0</AreaSpecificView>
+      <FaceDirectionRatio>0</FaceDirectionRatio>
+      <MaxScalingLevel>100</MaxScalingLevel>
+      <MinScalingLevel>100</MinScalingLevel>
+      <Properties />
+      <ScalingLevel>100</ScalingLevel>
+      <ScriptName />
+      <UseContinuousScaling>False</UseContinuousScaling>
+    </RoomWalkableArea>
+    <RoomWalkableArea>
+      <AreaSpecificView>0</AreaSpecificView>
+      <FaceDirectionRatio>0</FaceDirectionRatio>
+      <MaxScalingLevel>100</MaxScalingLevel>
+      <MinScalingLevel>100</MinScalingLevel>
+      <Properties />
+      <ScalingLevel>100</ScalingLevel>
+      <ScriptName />
+      <UseContinuousScaling>False</UseContinuousScaling>
+    </RoomWalkableArea>
+    <RoomWalkableArea>
+      <AreaSpecificView>0</AreaSpecificView>
+      <FaceDirectionRatio>0</FaceDirectionRatio>
+      <MaxScalingLevel>100</MaxScalingLevel>
+      <MinScalingLevel>100</MinScalingLevel>
+      <Properties />
+      <ScalingLevel>100</ScalingLevel>
+      <ScriptName />
+      <UseContinuousScaling>False</UseContinuousScaling>
+    </RoomWalkableArea>
+  </WalkableAreas>
+  <WalkBehinds>
+    <RoomWalkBehind>
+      <Baseline>0</Baseline>
+      <ScriptName />
+    </RoomWalkBehind>
+    <RoomWalkBehind>
+      <Baseline>170</Baseline>
+      <ScriptName>wbPillar</ScriptName>
+    </RoomWalkBehind>
+    <RoomWalkBehind>
+      <Baseline>0</Baseline>
+      <ScriptName />
+    </RoomWalkBehind>
+    <RoomWalkBehind>
+      <Baseline>0</Baseline>
+      <ScriptName />
+    </RoomWalkBehind>
+    <RoomWalkBehind>
+      <Baseline>0</Baseline>
+      <ScriptName />
+    </RoomWalkBehind>
+    <RoomWalkBehind>
+      <Baseline>0</Baseline>
+      <ScriptName />
+    </RoomWalkBehind>
+    <RoomWalkBehind>
+      <Baseline>0</Baseline>
+      <ScriptName />
+    </RoomWalkBehind>
+    <RoomWalkBehind>
+      <Baseline>0</Baseline>
+      <ScriptName />
+    </RoomWalkBehind>
+    <RoomWalkBehind>
+      <Baseline>0</Baseline>
+      <ScriptName />
+    </RoomWalkBehind>
+    <RoomWalkBehind>
+      <Baseline>0</Baseline>
+      <ScriptName />
+    </RoomWalkBehind>
+    <RoomWalkBehind>
+      <Baseline>0</Baseline>
+      <ScriptName />
+    </RoomWalkBehind>
+    <RoomWalkBehind>
+      <Baseline>0</Baseline>
+      <ScriptName />
+    </RoomWalkBehind>
+    <RoomWalkBehind>
+      <Baseline>0</Baseline>
+      <ScriptName />
+    </RoomWalkBehind>
+    <RoomWalkBehind>
+      <Baseline>0</Baseline>
+      <ScriptName />
+    </RoomWalkBehind>
+    <RoomWalkBehind>
+      <Baseline>0</Baseline>
+      <ScriptName />
+    </RoomWalkBehind>
+    <RoomWalkBehind>
+      <Baseline>0</Baseline>
+      <ScriptName />
+    </RoomWalkBehind>
+  </WalkBehinds>
+  <Regions>
+    <RoomRegion>
+      <BlueTint>0</BlueTint>
+      <GreenTint>0</GreenTint>
+      <LightLevel>0</LightLevel>
+      <OnStanding />
+      <OnWalksOff />
+      <OnWalksOnto />
+      <Properties />
+      <RedTint>0</RedTint>
+      <ScriptName />
+      <TintLuminance>255</TintLuminance>
+      <TintSaturation>127</TintSaturation>
+      <UseColourTint>False</UseColourTint>
+    </RoomRegion>
+    <RoomRegion>
+      <BlueTint>30</BlueTint>
+      <GreenTint>20</GreenTint>
+      <LightLevel>-40</LightLevel>
+      <OnStanding>rShadow_Standing</OnStanding>
+      <OnWalksOff>rShadow_WalksOff</OnWalksOff>
+      <OnWalksOnto>rShadow_WalksOnto</OnWalksOnto>
+      <Properties>
+        <CustomProperty>
+          <Name>Comment</Name>
+          <Value xml:space="preserve">a dark corner</Value>
+        </CustomProperty>
+      </Properties>
+      <RedTint>10</RedTint>
+      <ScriptName>rShadow</ScriptName>
+      <TintLuminance>128</TintLuminance>
+      <TintSaturation>200</TintSaturation>
+      <UseColourTint>True</UseColourTint>
+    </RoomRegion>
+    <RoomRegion>
+      <BlueTint>0</BlueTint>
+      <GreenTint>0</GreenTint>
+      <LightLevel>60</LightLevel>
+      <OnStanding />
+      <OnWalksOff />
+      <OnWalksOnto />
+      <Properties />
+      <RedTint>0</RedTint>
+      <ScriptName>rLight</ScriptName>
+      <TintLuminance>255</TintLuminance>
+      <TintSaturation>127</TintSaturation>
+      <UseColourTint>False</UseColourTint>
+    </RoomRegion>
+    <RoomRegion>
+      <BlueTint>0</BlueTint>
+      <GreenTint>0</GreenTint>
+      <LightLevel>0</LightLevel>
+      <OnStanding />
+      <OnWalksOff />
+      <OnWalksOnto />
+      <Properties />
+      <RedTint>0</RedTint>
+      <ScriptName />
+      <TintLuminance>255</TintLuminance>
+      <TintSaturation>127</TintSaturation>
+      <UseColourTint>False</UseColourTint>
+    </RoomRegion>
+    <RoomRegion>
+      <BlueTint>0</BlueTint>
+      <GreenTint>0</GreenTint>
+      <LightLevel>0</LightLevel>
+      <OnStanding />
+      <OnWalksOff />
+      <OnWalksOnto />
+      <Properties />
+      <RedTint>0</RedTint>
+      <ScriptName />
+      <TintLuminance>255</TintLuminance>
+      <TintSaturation>127</TintSaturation>
+      <UseColourTint>False</UseColourTint>
+    </RoomRegion>
+    <RoomRegion>
+      <BlueTint>0</BlueTint>
+      <GreenTint>0</GreenTint>
+      <LightLevel>0</LightLevel>
+      <OnStanding />
+      <OnWalksOff />
+      <OnWalksOnto />
+      <Properties />
+      <RedTint>0</RedTint>
+      <ScriptName />
+      <TintLuminance>255</TintLuminance>
+      <TintSaturation>127</TintSaturation>
+      <UseColourTint>False</UseColourTint>
+    </RoomRegion>
+    <RoomRegion>
+      <BlueTint>0</BlueTint>
+      <GreenTint>0</GreenTint>
+      <LightLevel>0</LightLevel>
+      <OnStanding />
+      <OnWalksOff />
+      <OnWalksOnto />
+      <Properties />
+      <RedTint>0</RedTint>
+      <ScriptName />
+      <TintLuminance>255</TintLuminance>
+      <TintSaturation>127</TintSaturation>
+      <UseColourTint>False</UseColourTint>
+    </RoomRegion>
+    <RoomRegion>
+      <BlueTint>0</BlueTint>
+      <GreenTint>0</GreenTint>
+      <LightLevel>0</LightLevel>
+      <OnStanding />
+      <OnWalksOff />
+      <OnWalksOnto />
+      <Properties />
+      <RedTint>0</RedTint>
+      <ScriptName />
+      <TintLuminance>255</TintLuminance>
+      <TintSaturation>127</TintSaturation>
+      <UseColourTint>False</UseColourTint>
+    </RoomRegion>
+    <RoomRegion>
+      <BlueTint>0</BlueTint>
+      <GreenTint>0</GreenTint>
+      <LightLevel>0</LightLevel>
+      <OnStanding />
+      <OnWalksOff />
+      <OnWalksOnto />
+      <Properties />
+      <RedTint>0</RedTint>
+      <ScriptName />
+      <TintLuminance>255</TintLuminance>
+      <TintSaturation>127</TintSaturation>
+      <UseColourTint>False</UseColourTint>
+    </RoomRegion>
+    <RoomRegion>
+      <BlueTint>0</BlueTint>
+      <GreenTint>0</GreenTint>
+      <LightLevel>0</LightLevel>
+      <OnStanding />
+      <OnWalksOff />
+      <OnWalksOnto />
+      <Properties />
+      <RedTint>0</RedTint>
+      <ScriptName />
+      <TintLuminance>255</TintLuminance>
+      <TintSaturation>127</TintSaturation>
+      <UseColourTint>False</UseColourTint>
+    </RoomRegion>
+    <RoomRegion>
+      <BlueTint>0</BlueTint>
+      <GreenTint>0</GreenTint>
+      <LightLevel>0</LightLevel>
+      <OnStanding />
+      <OnWalksOff />
+      <OnWalksOnto />
+      <Properties />
+      <RedTint>0</RedTint>
+      <ScriptName />
+      <TintLuminance>255</TintLuminance>
+      <TintSaturation>127</TintSaturation>
+      <UseColourTint>False</UseColourTint>
+    </RoomRegion>
+    <RoomRegion>
+      <BlueTint>0</BlueTint>
+      <GreenTint>0</GreenTint>
+      <LightLevel>0</LightLevel>
+      <OnStanding />
+      <OnWalksOff />
+      <OnWalksOnto />
+      <Properties />
+      <RedTint>0</RedTint>
+      <ScriptName />
+      <TintLuminance>255</TintLuminance>
+      <TintSaturation>127</TintSaturation>
+      <UseColourTint>False</UseColourTint>
+    </RoomRegion>
+    <RoomRegion>
+      <BlueTint>0</BlueTint>
+      <GreenTint>0</GreenTint>
+      <LightLevel>0</LightLevel>
+      <OnStanding />
+      <OnWalksOff />
+      <OnWalksOnto />
+      <Properties />
+      <RedTint>0</RedTint>
+      <ScriptName />
+      <TintLuminance>255</TintLuminance>
+      <TintSaturation>127</TintSaturation>
+      <UseColourTint>False</UseColourTint>
+    </RoomRegion>
+    <RoomRegion>
+      <BlueTint>0</BlueTint>
+      <GreenTint>0</GreenTint>
+      <LightLevel>0</LightLevel>
+      <OnStanding />
+      <OnWalksOff />
+      <OnWalksOnto />
+      <Properties />
+      <RedTint>0</RedTint>
+      <ScriptName />
+      <TintLuminance>255</TintLuminance>
+      <TintSaturation>127</TintSaturation>
+      <UseColourTint>False</UseColourTint>
+    </RoomRegion>
+    <RoomRegion>
+      <BlueTint>0</BlueTint>
+      <GreenTint>0</GreenTint>
+      <LightLevel>0</LightLevel>
+      <OnStanding />
+      <OnWalksOff />
+      <OnWalksOnto />
+      <Properties />
+      <RedTint>0</RedTint>
+      <ScriptName />
+      <TintLuminance>255</TintLuminance>
+      <TintSaturation>127</TintSaturation>
+      <UseColourTint>False</UseColourTint>
+    </RoomRegion>
+    <RoomRegion>
+      <BlueTint>0</BlueTint>
+      <GreenTint>0</GreenTint>
+      <LightLevel>0</LightLevel>
+      <OnStanding />
+      <OnWalksOff />
+      <OnWalksOnto />
+      <Properties />
+      <RedTint>0</RedTint>
+      <ScriptName />
+      <TintLuminance>255</TintLuminance>
+      <TintSaturation>127</TintSaturation>
+      <UseColourTint>False</UseColourTint>
+    </RoomRegion>
+  </Regions>
+</Room>
