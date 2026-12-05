@@ -71,11 +71,15 @@ namespace AGS.Editor
             return loadedSuccessfully;
         }
 
-        public bool LoadGameFromDisk(string gameToLoad)
+        /// <summary>
+        /// Loads the game project and reports any error; upgradeWithoutWizard has the meaning
+        /// that Tasks.LoadGameFromDisk gives it.
+        /// </summary>
+        public bool LoadGameFromDisk(string gameToLoad, bool upgradeWithoutWizard = false)
         {
             try
             {
-                if (!_tasks.LoadGameFromDisk(gameToLoad, true))
+                if (!_tasks.LoadGameFromDisk(gameToLoad, true, upgradeWithoutWizard))
                     return false;
                 AGS.Types.Game game = Factory.AGSEditor.CurrentGame;
                 if ((game.SavedXmlVersion != null) && (game.SavedXmlVersion < new System.Version(AGSEditor.LATEST_XML_VERSION)))

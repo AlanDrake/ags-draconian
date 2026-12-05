@@ -16,6 +16,7 @@ namespace AGS.Editor
 	{
 		private bool _compileAndExit = false;
 		private bool _templateSaveAndExit = false;
+		private bool _resaveAndExit = false;
 		private string _projectPath = string.Empty;
         private List<string> _unknownArgs = new List<string>();
 
@@ -23,6 +24,7 @@ namespace AGS.Editor
 		{
 			_compileAndExit = false;
 			_templateSaveAndExit = false;
+			_resaveAndExit = false;
 
 			foreach (string arg in args)
 			{
@@ -33,6 +35,10 @@ namespace AGS.Editor
 				else if (arg.ToLower() == "/maketemplate")
 				{
 					_templateSaveAndExit = true;
+				}
+				else if (arg.ToLower() == "/resave")
+				{
+					_resaveAndExit = true;
 				}
 				else if (arg.StartsWith("/") || arg.StartsWith("-"))
 				{
@@ -70,6 +76,14 @@ namespace AGS.Editor
 			get { return _templateSaveAndExit;  }
 		}
 
+		/// <summary>
+		/// Open the project, upgrade it without the wizard if its format is older, save it and exit.
+		/// </summary>
+		public bool ResaveAndExit
+		{
+			get { return _resaveAndExit; }
+		}
+
 		public string ProjectPath
 		{
 			get { return _projectPath; }
@@ -81,7 +95,7 @@ namespace AGS.Editor
         /// </summary>
         public bool AutoOperationRequested
         {
-            get { return CompileAndExit || TemplateSaveAndExit; }
+            get { return CompileAndExit || TemplateSaveAndExit || ResaveAndExit; }
         }
 
         public List<string> UnknownArgs

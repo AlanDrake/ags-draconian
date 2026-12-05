@@ -120,6 +120,7 @@
     <Compile Include="Editor\UpgradeGame\UpgradeGameCommonTaskTests.cs" />
     <Compile Include="Editor\UpgradeGame\UpgradeGameTests.cs" />
     <Compile Include="Editor\Utilities\BitmapHelperTests.cs" />
+    <Compile Include="Editor\Utilities\CommandLineOptionsTests.cs" />
     <Compile Include="Editor\Utilities\IncludeUtilsTests.cs" />
     <Compile Include="Editor\Utilities\ScriptParsingTests.cs" />
     <Compile Include="Editor\Utilities\TextUtilsTests.cs" />

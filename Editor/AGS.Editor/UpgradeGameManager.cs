@@ -33,7 +33,7 @@ namespace AGS.Editor
             return tasks.ToArray();
         }
 
-        private static IUpgradeGameTask[] GetTasksForGame(Game game)
+        private static IUpgradeGameTask[] GetTasksForGame(Game game, bool offerBackup)
         {
             var allTasks = GetAllTasks();
 
@@ -71,7 +71,7 @@ namespace AGS.Editor
                 tasks.Add(task);
 
             // If need a project backup task, always insert one at the beginning of the list
-            if (needBackup)
+            if (needBackup && offerBackup)
             {
                 tasks.Insert(0, new UpgradeGameIntroAndBackupTask());
             }
@@ -219,20 +219,35 @@ namespace AGS.Editor
             return tasks.Where(t => t.Enabled).ToArray();
         }
 
-        public static bool UpgradeWithoutWizard(Game game, Dictionary<string, string> options, CompileMessages errors, out UpgradeGameResult result)
+        /// <summary>
+        /// Runs every upgrade task that applies to the game, with the choices that the wizard's pages
+        /// offer by default, and without the backup task: an unattended run leaves the backup to its
+        /// caller. Fails when a task fails, also one that the wizard lets the user skip; the messages
+        /// are then shown in the output panel (printed in console mode).
+        /// </summary>
+        public static bool UpgradeWithoutWizard(Game game, CompileMessages errors, out UpgradeGameResult result)
         {
-            var tasks = GetTasksForGame(game);
+            var tasks = GetTasksForGame(game, offerBackup: false);
+            if (tasks.Length == 0)
+            {
+                result = new UpgradeGameResult(success: true, forceSave: false);
+                return true;
+            }
+
             bool hasExplicitTasks = tasks.FirstOrDefault(task => !task.Implicit) != null;
-            // TODO: apply options to Tasks
             var execData = new ExecuteTasksData(game, tasks, errors);
             ExecuteTasksOnBackgroundThread(execData);
-            result = new UpgradeGameResult(!execData.AbortedOnError && !execData.CancelledByUser, hasExplicitTasks);
+            result = new UpgradeGameResult(!execData.AbortedOnError && !execData.CancelledByUser && !errors.HasErrors, hasExplicitTasks);
+            if (!result.Success)
+            {
+                Factory.GUIController.ShowOutputPanel(errors);
+            }
             return result.Success;
         }
 
         public static bool UpgradeWithWizard(Game game, CompileMessages errors, out UpgradeGameResult result)
         {
-            var tasks = GetTasksForGame(game);
+            var tasks = GetTasksForGame(game, offerBackup: true);
             // No tasks counts as auto-success, where we skip upgrading and end opening the project
             if (tasks.Length == 0)
             {

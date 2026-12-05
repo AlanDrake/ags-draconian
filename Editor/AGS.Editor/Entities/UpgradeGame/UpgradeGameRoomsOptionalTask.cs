@@ -26,6 +26,8 @@ namespace AGS.Editor
             Enabled = true;
 
             _processRooms = processRooms;
+            // The default choice, which the wizard's page shows and an upgrade without the wizard takes
+            _options.AdjustObjectsBy1YPixel = true;
         }
 
         // TODO: can we alternatively (optionally) use IUpgradeGameTask.ApplyOptions ?

@@ -243,7 +243,13 @@ namespace AGS.Editor
             }
         }
 
-        public bool LoadGameFromDisk(string gameToLoad, bool interactive)
+        /// <summary>
+        /// Loads the game project and upgrades it if its format is older. With upgradeWithoutWizard
+        /// the upgrade runs every task that applies with the choices the wizard offers by default,
+        /// makes no backup and fails when a task fails (UpgradeGameManager.UpgradeWithoutWizard).
+        /// A batch operation (console mode) leaves the recent games list as it is.
+        /// </summary>
+        public bool LoadGameFromDisk(string gameToLoad, bool interactive, bool upgradeWithoutWizard)
         {
             bool needToSave = false;
             string gameDirectory = Path.GetDirectoryName(gameToLoad);
@@ -264,7 +270,10 @@ namespace AGS.Editor
 
             // Run game upgrade process if necessary
             UpgradeGameManager.UpgradeGameResult result;
-            if (!UpgradeGameManager.UpgradeWithWizard(game, errors, out result))
+            bool upgraded = upgradeWithoutWizard ?
+                UpgradeGameManager.UpgradeWithoutWizard(game, errors, out result) :
+                UpgradeGameManager.UpgradeWithWizard(game, errors, out result);
+            if (!upgraded)
                 return false;
             needToSave = result.ForceSaveProject;
 
@@ -277,12 +286,15 @@ namespace AGS.Editor
             InitSpritesAfterGameLoad(game, errors);
 
             // Process after game load operations
-            RecentGame recentGame = new RecentGame(game.Settings.GameName, gameDirectory);
-            if (Factory.AGSEditor.Settings.RecentGames.Contains(recentGame))
+            if (!StdConsoleWriter.IsEnabled)
             {
-                Factory.AGSEditor.Settings.RecentGames.Remove(recentGame);
+                RecentGame recentGame = new RecentGame(game.Settings.GameName, gameDirectory);
+                if (Factory.AGSEditor.Settings.RecentGames.Contains(recentGame))
+                {
+                    Factory.AGSEditor.Settings.RecentGames.Remove(recentGame);
+                }
+                Factory.AGSEditor.Settings.RecentGames.Insert(0, recentGame);
             }
-            Factory.AGSEditor.Settings.RecentGames.Insert(0, recentGame);
 
             Factory.Events.OnGamePostLoad(game);
 

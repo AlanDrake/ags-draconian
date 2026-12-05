@@ -21,6 +21,7 @@ namespace AGS.Editor
             // NOTE: we may use game.SavedXmlVersion or SavedRoomXmlVersion to decide which pages
             // and/or options to display!
             _roomsOptionalTask = task as UpgradeGameRoomsOptionalTask;
+            chkAdjustAllObjectsBy1Pixel.Checked = _roomsOptionalTask.Options.AdjustObjectsBy1YPixel;
         }
 
         public override bool NextButtonPressed()

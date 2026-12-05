@@ -1172,6 +1172,36 @@ namespace AGS.Editor
             } , projectPath);
         }
 
+        /// <summary>
+        /// Loads the game project, upgrades it without the wizard if its format is older,
+        /// and saves it, also when nothing was upgraded; does not build.
+        /// </summary>
+        private bool LoadGameAndResave(string projectPath)
+        {
+            if (!_interactiveTasks.LoadGameFromDisk(projectPath, upgradeWithoutWizard: true))
+            {
+                return false;
+            }
+
+            try
+            {
+                return _agsEditor.SaveGameFiles();
+            }
+            catch (Exception ex)
+            {
+                InteractiveTasks.ReportTaskException("An error occurred whilst trying to save your game.", ex);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Open the game project, upgrade it unattended, save it and exit.
+        /// </summary>
+        public void ResaveAndExit(string projectPath)
+        {
+            PerformBatchTaskAndExit(LoadGameAndResave, projectPath);
+        }
+
         // TODO: ShowWelcomeScreen has a return value but it's never checked;
         // figure out if it needs one and what it's meaning is
         public bool ShowWelcomeScreen()
@@ -1205,6 +1235,10 @@ namespace AGS.Editor
                 else if (_commandOptions.TemplateSaveAndExit)
                 {
                     SaveAsTemplateAndExit(_commandOptions.ProjectPath);
+                }
+                else if (_commandOptions.ResaveAndExit)
+                {
+                    ResaveAndExit(_commandOptions.ProjectPath);
                 }
                 else if (!string.IsNullOrEmpty(_commandOptions.ProjectPath))
                 {
@@ -1330,7 +1364,7 @@ namespace AGS.Editor
                 string templateFileName = Path.Combine(_agsEditor.EditorDirectory, createFromTemplate.FileName);
                 _agsEditor.Tasks.CreateNewGameFromTemplate(templateFileName, newGamePath);
                 string newGameFileName = Path.Combine(newGamePath, AGSEditor.GAME_FILE_NAME);
-                if (_agsEditor.Tasks.LoadGameFromDisk(newGameFileName, false))
+                if (_agsEditor.Tasks.LoadGameFromDisk(newGameFileName, false, false))
                 {
                     _agsEditor.CurrentGame.Settings.GameFileName = newFileName;
                     _agsEditor.CurrentGame.Settings.GameName = newGameName;

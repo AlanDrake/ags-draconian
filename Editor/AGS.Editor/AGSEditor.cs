@@ -1391,14 +1391,17 @@ namespace AGS.Editor
             }
 
             // Make sure the game's name in the Recent list is updated, in
-            // case the user has just changed it
-            RecentGame recentGame = new RecentGame(_game.Settings.GameName, _game.DirectoryPath);
-            while (Settings.RecentGames.Contains(recentGame))
+            // case the user has just changed it; a batch operation (console mode) leaves the list as it is
+            if (!StdConsoleWriter.IsEnabled)
             {
-                Settings.RecentGames.Remove(recentGame);
+                RecentGame recentGame = new RecentGame(_game.Settings.GameName, _game.DirectoryPath);
+                while (Settings.RecentGames.Contains(recentGame))
+                {
+                    Settings.RecentGames.Remove(recentGame);
+                }
+                Settings.RecentGames.Insert(0, recentGame);
+                Settings.Save();
             }
-            Settings.RecentGames.Insert(0, recentGame);
-            Settings.Save();
 
             bool result;
             try
