@@ -946,7 +946,7 @@ namespace AGS.Editor
                 ProjectCustomProperties.SyncWithSchema(_game);
                 if (!ProjectFile.GameFileIsCurrent(_game, Factory.ComponentController.GameFileSections))
                 {
-                    return "The game file would change.";
+                    return "The game differs from the saved Game.agf.";
                 }
                 return null;
             }

@@ -1990,9 +1990,11 @@ namespace AGS.Editor
             // A value still in a property grid's cell is part of what a save would write
             CommitPropertyGridEdit();
             bool proceed = true;
-            // The question only when a save would change something; else as if the answer were No
-			DialogResult result = _agsEditor.FindUnsavedChange() == null ? DialogResult.No :
-                MessageBox.Show(message, "Save changes?", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+            // The question only when a save would change something, with what that is; else as if the
+            // answer were No
+            string unsavedChange = _agsEditor.FindUnsavedChange();
+			DialogResult result = unsavedChange == null ? DialogResult.No :
+                MessageBox.Show(message + Environment.NewLine + Environment.NewLine + unsavedChange, "Save changes?", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
 			if (result == DialogResult.Cancel)
 			{
 				proceed = false;
