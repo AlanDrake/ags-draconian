@@ -110,6 +110,7 @@
     <Compile Include="Editor\Build\TranslationCompilerTests.cs" />
     <Compile Include="Editor\BuildTargets\BuildTargetBaseTests.cs" />
     <Compile Include="Editor\ConvertToNative\NativeRoomTests.cs" />
+    <Compile Include="Editor\CoreAssemblyTests.cs" />
     <Compile Include="Editor\Panes\FreePanControlTests.cs" />
     <Compile Include="Editor\Panes\FakeRoomLayer.cs" />
     <Compile Include="Editor\Panes\RoomAreaUsageTests.cs" />
@@ -152,6 +153,10 @@
     <ProjectReference Include="..\AGS.Controls\AGS.Controls.csproj">
       <Project>{D937E1F4-1B9F-4567-B28E-EED24AA31C9C}</Project>
       <Name>AGS.Controls</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\AGS.Editor.Core\AGS.Editor.Core.csproj">
+      <Project>{26A3ED09-D62A-4A08-A88E-6728FB50A53B}</Project>
+      <Name>AGS.Editor.Core</Name>
     </ProjectReference>
     <ProjectReference Include="..\AGS.Editor\AGSEditor.csproj">
       <Project>{6c0d2bf2-2f34-42ff-8356-79254ccf3131}</Project>
