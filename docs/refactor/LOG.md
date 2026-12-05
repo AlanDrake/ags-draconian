@@ -1115,6 +1115,79 @@ private 8-bit game fails in `agscc` ("Unterminated string").
 - **Not verified:** GCC/Linux/macOS, a Debug build, ASan, the auto-test game, the private corpus; the tests are
   CMake-only at the time (added to the MSBuild test projects in 3.2c).
 
+### 6.0 step 1: the property grid's UI editors out of `AGS.Types`
+
+2026-12-05, supervised by Fable 5.2, ported by Sonnet 5.5 in a worktree.
+
+- **What:** PLAN.md 6.0 step 1 in the shape of upstream's #3192 as it stood that day (branch
+  `ags4-types-propertygrid`, open, no review decision; the fork does not wait): the editors go to
+  `AGS.Controls`, not to `AGS.Editor` as the plan first said, and the static delegate hooks stay. Three commits:
+  the move (58 files, +231 -171, the totals of upstream's `7d9ed361d`), the unused usings (6 `System.Drawing.Design`,
+  2 `System.Windows.Forms`, the `System.Design` reference of `AGS.Types.csproj`), the test.
+- **How:** not a cherry-pick (22 of the edited model files differ from upstream's): the U.6 scripts were
+  re-written with the tree as a parameter (`.compare/helpers/60/s1/`: `move.py`, `usings.py`, `addtest.py`), bytes
+  kept outside the edits. 16 files moved with `git mv` (15 sources and `event.bmp`, embedded as
+  `AGS.Controls.PropertyGridExtras.event.bmp`), `EditorTypeNames` added, 112 + 11 attributes rewritten, no
+  `typeof` form left; `StringListUIEditor.Separators` became `Utilities.StringListSeparators`; five `AGS.Editor`
+  files gained `using AGS.Controls;`.
+- **Checked:** the 18 moved or added files equal upstream's branch but for `ColorUIEditor.cs`, where the fork's
+  color mapper has its American names (`MapAgsColorNumberToRgbColor`). `Solutions/AGS.Editor.Full.sln` builds
+  (Release x64) with the nine `warning CS` lines it had; NUnit 688 tests, 663 passed, 25 skipped (682, 657, 25
+  before: the six new tests). The six tests prove that `Type.GetType("AGS.Controls.X, AGS.Controls")` resolves
+  against the strong-named assembly and that the tab's bitmap loads. The installer lists `AGS.Controls.dll`
+  already (`Windows/Installer/ags.iss`).
+- **Left:** steps 2 and 3 of 6.0. Five files of `AGS.Types` still use WinForms (`ContentDocument`,
+  `EditorContentPanel`, `MenuCommand`, `IDockingContainer`, `IScriptEditorControl`: step 2), and
+  `Utilities.PaintColorBlock` draws with GDI.
+
+### 6.6: the editor's tests before its logic moves
+
+2026-12-05, designed and supervised by Fable 5.2; an investigation, the tests and `/resave` by three Opus 5.5
+agents (the last in a worktree).
+
+- **What the investigation found:** nothing of the load, save and upgrade path runs in a test process. The 26
+  components are internal and their base constructor takes `GUIController.Instance` (the project tree is null
+  until the main form exists); `LoadGameFile` needs the `Game` that only `DoEditorInitialization` makes;
+  `UpgradeGameManager` runs its tasks in a `BusyDialog` and shows the wizard whenever a task that is not
+  implicit applies, under `/compile` too, where it blocks an unattended run. Of the sections after `<Game>` in
+  `Game.agf` only `SpeechComponent` writes content (`<PamFiles>`); the other 25 write an empty `<Component>`.
+  The repository held no sample room and no project older than 4.0.0.34.
+- **In the test process** (`5e690a69d`): `UpgradeGameCommonTaskTests`, 64 cases: each of the twelve reachable
+  steps below its version and at it (voice clip naming, the 40 FPS speed, the font height definition, the old
+  looks of buttons, list boxes, text boxes and sliders, the cleared text language, labels and inventory
+  hotspots, hidden border widths, the color remaps, the frame flip, the cursors' roles and events, the script
+  modules of characters and items, inventory item 0, the two messages), and a current project that comes out
+  as it went in. `Tools/test/data/Rooms/1/data.xml`, written by `Room.ToXmlDocument` as the editor saves a
+  room, every serialized property with a value that is not its default; `RoomXmlRoundTripTests` (current
+  format, the same XML after load and save, the content is there; `AGS_UPDATE_ROOM_SAMPLE=1` rewrites it) and
+  `RoomXmlSample.ReadsTheEditorSample` in `tools_test` (the tools' reader refuses an unknown element).
+  22 cases and the room tests were seen to fail on a changed gate, input or sample.
+- **`/resave`** (`4e00063a7`): a third batch operation through `/compile`'s path. `Tasks.LoadGameFromDisk` got
+  `upgradeWithoutWizard`; `UpgradeGameManager.UpgradeWithoutWizard`, which had no caller, lost its unused
+  `options`, runs every task that applies without the backup task and fails when a task reports an error, also
+  one the wizard lets the user skip. The rooms' optional step takes the page's default (move every object
+  1 pixel up), now held by the task. Exit code 1 on a failed load, upgrade or save. `/compile`, `/maketemplate`
+  and an open in the window take the branches they took. On purpose for all three batch operations: **the
+  recent games list is left alone** (`StdConsoleWriter.IsEnabled`); the settings are per user and shared by
+  every copy of the editor, so runs on temporary copies pushed the user's projects out of it.
+- **`Script/compare_projects.py`** (`81353f493`): imports `copy_project`, `run`, `status`, `hash_file` and
+  `compare_outputs` from `compare_builds.py` (which got a `labels` argument). Run with both sides the same
+  build, on the test games (`ags-test-games`, branch `ags4-draconian`): `auto-test` (4.0.0.34, no task),
+  `auto-test-patch` (4.0.0.31: the dialogs to the open format), `auto-test@09ea107` (4.0.0.26),
+  `@e642441` (index 4000016: the rooms' optional step) and `@5f2cd90` (index 4000009: the fonts too), and a
+  copy made to need the text encoding and voice clip tasks: every pair identical, 2 to 3 s a run, no
+  nondeterminism; a flipped byte gave a "different" row and exit code 1. A save of an unchanged current
+  project rewrites `Game.agf` only and adds `Game.agf.bak` and `Game.agf.user`.
+- **Found, not fixed** (OPEN.md "6.6"): a build target without its engine files is dropped when a project is
+  read; the rooms' optional step applies to AGS 4 projects saved before 4.0.0.20; the voice clip conversion
+  throws on a short character name; a failed upgrade leaves the project half converted;
+  `UpgradeAllRoomsOptional` is `async void`; the color remap takes a control's background and border colors
+  for foreground colors; `RoomObject`'s two area switches start false under `[DefaultValue(true)]`.
+- **Checked:** `AGS.Editor.Full.sln` Release x64 builds; NUnit 760 tests, 735 passed, 25 skipped (688, 663, 25
+  before 6.6); `tools_test` 278 passed. **Not checked:** an open with the wizard by hand, `/maketemplate`, a
+  project that needs the 16-bit or the missing sprite file path, a reference editor of another commit (none
+  differs yet), `Tools.Test.vcxproj` until the push's `prepush.py`.
+
 ### 6.7d The editor builds through the tools
 
 - **Definition:** Build runs `agsbuild` (D7) with progress, `--json` errors with jump-to-line and cancel; tools ship with the editor; then the C# build code goes (`DataFileWriter.cs`, the dialog converter, the `.tra` writer, the in-process compile, the C# preprocessor). *Done when:* output byte-identical to the last C# build on the two test projects and every 6.7d-1 variant, tests pass, the C# build code is gone. Split 2026-11-06 into 13 steps: tool gaps first (ground rule 3), then the switch, then the deletions.

@@ -747,17 +747,15 @@ editor logic target .NET Framework (Avalonia needs modern .NET), and C++/CLI is 
 Framework-only.
 
 - [ ] **6.0 `AGS.Types` UI-free** (counts and evidence: EDITOR-SPLIT.md).
-  1. **Property grid out** (also U.6): attributes to their string constructors
-     (`[Editor("AGS.Editor.ColorUIEditor, AGSEditor", "System.Drawing.Design.UITypeEditor, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a")]`:
-     the editor assembly is named `AGSEditor`, and the base type name must be fully qualified or the
-     grid drops the editor silently; `[PropertyTab("AGS.Editor.PropertyTabEvents, AGSEditor", PropertyTabScope.Component)]`); the 10
-     editor classes, `StringListUIEditorControl`, `PropertyTabEvents` + `event.bmp` and
-     `Utilities.PaintColorBlock` move to `AGS.Editor`, where the 9 static GUI delegates
-     (`GUIController.cs`, `FontsComponent.cs`) become direct calls; the 5 unused usings go. A test in
-     `AGS.Editor.Tests` resolves every attribute string with `Type.GetType` (a wrong string makes the
-     property grid silently drop the editor). No plugin API change. On the fork this is a re-run of
-     the U.6 scripts (`.compare/helpers/u6/`), not a cherry-pick: 14 of the 68 files conflict because
-     the fork's Editor files differ from upstream's in every line. Do it once the #1092 PR is stable.
+  1. [x] **Property grid out** (also U.6; done 2026-12-05 in the shape of upstream's #3192, LOG.md "6.0 step 1"):
+     the UI editor classes, `StringListUIEditorControl`, `PropertyTabEvents` and `event.bmp` are in
+     `AGS.Controls` (which `AGS.Types` does not reference), and the 112 `[Editor]` and 11 `[PropertyTab]`
+     attributes name them by string through `EditorTypeNames` (`AGS.Types/PropertyGridExtras`); the base type's
+     name is fully qualified, or the grid drops the editor silently. The static GUI delegates stay, as
+     upstream's review asked (controls must not know `GUIController`); `Utilities.PaintColorBlock` stays in
+     `AGS.Types` until step 2. `PropertyGridAttributesTests` resolves every attribute string with
+     `Type.GetType` and fails on a `UITypeEditor` or `PropertyTab` left in `AGS.Types`. No plugin API change
+     but for a plugin that names the editor types.
      *Open design note, to evaluate when step 2 is done and before 6.8, not earlier:* the string
      attributes still let the model name its WinForms editors; semantic attributes plus a host-side
      `TypeDescriptionProvider` would remove that (EDITOR-SPLIT.md §5).
@@ -815,7 +813,25 @@ Framework-only.
   composition root only.
 - [ ] **6.5 Exceptions.** Triage the 122 catch-all handlers: narrow, log or rethrow (silently
   swallowed I/O errors can corrupt projects).
-- [ ] **6.6 Editor tests:** load/save round trip (C5) and old-project upgrade (`UpgradeGameManager`).
+- [x] **6.6 Editor tests:** load/save round trip (C5) and old-project upgrade (`UpgradeGameManager`). Done
+  2026-12-05 (LOG.md "6.6"), in the two forms today's code allows, since the components, `GUIController`, the
+  busy dialogs and the upgrade wizard keep `LoadGameFile`, `SaveGameFiles` and `UpgradeGameManager` out of a
+  test process:
+  1. **In the test process** (`AGS.Editor.Tests`): every step of `UpgradeGameCommonTask` that an openable
+     project reaches (`UpgradeGameCommonTaskTests`), a sample room beside the sample game
+     (`Tools/test/data/Rooms/1/data.xml`, `RoomXmlRoundTripTests`; the tools' reader reads it too,
+     `RoomXmlSample`), and the game's round trip that 1.2 gave.
+  2. **Through the editor itself:** `AGSEditor.exe /resave <Game.agf>` opens a project, upgrades it without
+     the wizard (every task that applies, the wizard's default choices, no backup), saves it always and exits;
+     `python Script/compare_projects.py --reference <editor> --editor <editor> <project>...` has two editors
+     resave copies of the same projects (a directory, or `<checkout>@<revision>:<subdirectory>` for an older
+     format out of a repository's history) and compares the saved folders byte for byte. **This is the proof
+     that 6.0 steps 2 and 3, 6.1 and 6.3 owe:** the reference editor is the build of the tag `pre-6.3`
+     (the first commit with `/resave`; it moves only with an intended change of what a save writes), run
+     locally like `compare_builds.py`, over the test games' history and the private corpus. Both editors need
+     the same engine files beside them (a build target without its files is dropped on load, OPEN.md).
+  Not reachable either way until 6.3 moves the code: the selection and order of the upgrade tasks as a unit,
+  and each component's task alone (they are covered only through `/resave` on a project that needs them).
 - [ ] **6.7 Replace the C++/CLI bridge with C# plus a small C library.** `AGS.Native` (~6,800 lines)
   is **not** converted wholesale. Font/GUI rendering (pixel-identical previews) and room/sprite file
   I/O (shared with engine and tools, which the fork changes) stay native; compiling leaves the
