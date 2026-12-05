@@ -274,11 +274,28 @@ def header_args(build):
     return ['--extra-arg-before=-xc++'] + (['--extra-arg=-EHsc'] if msvc else [])
 
 
+def left_out_of_header_check(path, database):
+    """
+    True for a header that this build's header check (CMake/HeaderCheck.cmake, -DAGS_HEADER_CHECK=ON) leaves
+    out although it checks the header's directory: a header of another platform, which does not compile here
+    (Common/util/smart_ptr.h includes a Windows header and has no stub in a Linux build). The check has one
+    stub source per header, <build>/.../header_check/header_check_<directory>/<header>.cpp. A build without
+    the header check tells nothing, and the header is handed to clang-tidy as before.
+    """
+    top, _, rest = path.partition('/')
+    directory = os.path.normcase(os.path.join('header_check', 'header_check_' + top.lower(), ''))
+    stub = directory + os.path.normcase(os.path.normpath(rest)) + '.cpp'
+    return any(directory in entry for entry in database) and not any(entry.endswith(stub) for entry in database)
+
+
 def plan(changed, build):
-    """The files to hand to clang-tidy: sources of the compile database, and headers nothing else covers."""
+    """
+    The files to hand to clang-tidy: sources of the compile database, and headers nothing else covers.
+    Also the sources that the database lacks and the headers that are not for this build's platform.
+    """
     with open(os.path.join(build, 'compile_commands.json'), encoding='utf-8') as f:
         database = {os.path.normcase(os.path.normpath(e['file'])) for e in json.load(f)}
-    files, skipped = [], []
+    files, skipped, other_platform = [], [], []
     stems = {os.path.splitext(p)[0] for p in changed if p.endswith(SOURCES)}
     for path in sorted(changed):
         full = os.path.normcase(os.path.normpath(os.path.join(REPO, path)))
@@ -291,8 +308,13 @@ def plan(changed, build):
             stem = os.path.splitext(path)[0]
             own = [stem + ext for ext in SOURCES
                    if os.path.normcase(os.path.normpath(os.path.join(REPO, stem + ext))) in database]
-            files.append(own[0] if own else path)
-    return files, skipped
+            if own:
+                files.append(own[0])
+            elif left_out_of_header_check(path, database):
+                other_platform.append(path)
+            else:
+                files.append(path)
+    return files, skipped, other_platform
 
 
 def run_one(tidy, build, path, line_filter, lone_header_args):
@@ -329,9 +351,11 @@ def main():
     base = args.base or default_base()
     texts = base_texts(base)
     changed, kept = changed_lines(base, texts)
-    files, skipped = plan(changed, build)
+    files, skipped, other_platform = plan(changed, build)
     for path in skipped:
         print('not in the compile database, not checked: ' + path)
+    for path in other_platform:
+        print("left out of this build's header check (another platform's header), not checked: " + path)
     if not files:
         print('tidy_diff: no first-party C++ lines changed since %s' % base[:12])
         return 0
