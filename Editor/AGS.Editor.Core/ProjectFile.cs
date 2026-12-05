@@ -240,7 +240,8 @@ namespace AGS.Editor
         /// <summary>
         /// Saves the project of the game: has the host write into the game what it holds outside it,
         /// syncs the characters' and inventory items' custom properties with the schema, writes the
-        /// modified scripts that can be written (a read-only one is reported and stays modified), checks
+        /// modified scripts that can be written (a read-only one is reported and stays modified) and the
+        /// dialogs' files that differ from the dialogs (ProjectDialogs.SaveDialogFiles), checks
         /// that the user data file, the game file and, when the host has modified them, the sprite
         /// files can be written, then has the host run the writing of the user data file, the game file
         /// and the sprite file (SaveUserData, SaveGameFile, the host's SaveSpriteFile).
@@ -262,6 +263,8 @@ namespace AGS.Editor
                     }
                 }
             }
+            // After BeforeSave, in which the dialogs' panes put their text into the dialogs
+            ProjectDialogs.SaveDialogFiles(game, host);
 
             List<string> filesToCheck = new List<string>();
             filesToCheck.Add(ProjectFormat.USER_DATA_FILE_NAME);

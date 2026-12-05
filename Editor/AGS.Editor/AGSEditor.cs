@@ -907,10 +907,10 @@ namespace AGS.Editor
         /// <summary>
         /// What a save would change in the project's files, as a short reason, or null when a save would
         /// write what the files hold: the files added or removed, what the components would write (the
-        /// open script, dialog and room panes, the loaded room), a modified script, the sprites, then the
-        /// bytes of Game.agf. A check that fails counts as a change. Not compared, as no save writes them
-        /// or "No" to the question does not either: Game.agf.user, the translations, the fonts, the
-        /// dialogs without a document. Writes nothing to disk; brings the model up to date in memory as
+        /// open script, dialog and room panes, the loaded room), a modified script, the dialogs' files,
+        /// the sprites, then the bytes of Game.agf. A check that fails counts as a change. Not compared,
+        /// as no save writes them or "No" to the question does not either: Game.agf.user, the
+        /// translations, the fonts. Writes nothing to disk; brings the model up to date in memory as
         /// a save does (the custom properties with the schema, the plugins' list and data).
         /// </summary>
         public string FindUnsavedChange()
@@ -937,6 +937,11 @@ namespace AGS.Editor
                     {
                         return "The script " + script.FileName + " is modified.";
                     }
+                }
+                reason = ProjectDialogs.FindUnsavedChange(_game);
+                if (reason != null)
+                {
+                    return reason;
                 }
                 if (Factory.NativeProxy.AreSpritesModified)
                 {

@@ -386,8 +386,9 @@ namespace AGS.Editor.Components
         }
 
         /// <summary>
-        /// A save writes the script and the data of each dialog that has a document (its pane, open or
-        /// closed): the script when the editor has changed it, the data always.
+        /// The text of a dialog's pane that is not in the dialog yet: a save puts it there and writes it.
+        /// The dialogs themselves are compared with their files by the editor
+        /// (ProjectDialogs.FindUnsavedChange).
         /// </summary>
         public override string FindUnsavedChange()
         {
@@ -396,10 +397,6 @@ namespace AGS.Editor.Components
                 if (!document.Value.Control.IsDisposed && ((DialogEditor)document.Value.Control).IsModified)
                 {
                     return "The script of dialog " + document.Key.ScriptName + " has changes.";
-                }
-                if (!ProjectDialogs.DialogFileIsCurrent(document.Key))
-                {
-                    return "The dialog " + document.Key.ScriptName + " differs from its file.";
                 }
             }
             return null;

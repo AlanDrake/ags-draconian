@@ -953,5 +953,127 @@ namespace AGS.Editor
                 Assert.That(File.GetLastWriteTime(file.Key), Is.EqualTo(stamp), file.Key);
             }
         }
+
+        // Defect (b): only a dialog's pane wrote the dialog's files
+        [Test]
+        public void ASaveWritesTheChangedDialogsAndTheNextLoadReadsThem()
+        {
+            Game game = LoadProjectWithDialogFiles();
+            Dialog changed = game.Dialogs[1];
+            Dialog unchanged = game.Dialogs[0];
+            var stamp = new DateTime(2020, 1, 2, 3, 4, 5);
+            File.SetLastWriteTime(unchanged.DataFileName, stamp);
+            File.SetLastWriteTime(unchanged.ScriptFileName, stamp);
+            changed.Options[0].Text = "&1 Option, numbered";
+            changed.Script.Text = changed.Script.Text.Replace("ego: Hello", "ego: &2 Hello");
+            var host = new RecordingSaveHost();
+
+            Assert.That(ProjectFile.Save(game, host), Is.True);
+
+            Assert.That(host.Calls, Is.EqualTo(SavedCalls));
+            Assert.That(changed.Script.Modified, Is.False);
+            Assert.That(ProjectDialogs.DialogFileIsCurrent(changed), Is.True);
+            Assert.That(File.GetLastWriteTime(unchanged.DataFileName), Is.EqualTo(stamp), "a current file is not written");
+            Assert.That(File.GetLastWriteTime(unchanged.ScriptFileName), Is.EqualTo(stamp));
+            Game loaded = Load(GameFilePath(game));
+            Assert.That(loaded.Dialogs[1].Options[0].Text, Is.EqualTo("&1 Option, numbered"));
+            Assert.That(loaded.Dialogs[1].Script.Text, Does.Contain("ego: &2 Hello from " + changed.ScriptName));
+            Assert.That(loaded.Dialogs[0].Script.Text, Is.EqualTo(ScriptOf(unchanged.ScriptName)));
+        }
+
+        // The sample's dialogs have no files: a save gives them their data files, and their scripts stay
+        // as they are (the placeholder, unmodified, is not written)
+        [Test]
+        public void ASaveWritesTheDataFileOfADialogThatHasNone()
+        {
+            Game game = LoadProject();
+            Assert.That(Directory.Exists(Dialog.DIALOG_FILES_DIRECTORY), Is.False);
+
+            Assert.That(ProjectFile.Save(game, new RecordingSaveHost()), Is.True);
+
+            foreach (Dialog dialog in game.Dialogs)
+            {
+                Assert.That(ProjectDialogs.DialogFileIsCurrent(dialog), Is.True, dialog.ScriptName);
+                Assert.That(File.Exists(dialog.ScriptFileName), Is.False, dialog.ScriptName);
+            }
+        }
+
+        // A gap in the dialogs' IDs gets a filler in Game.Dialogs from ObjectIDRepair, without a reference
+        // in the dialog folders: no save writes it (OPEN.md "6.3 cut 4")
+        [Test]
+        public void AFillerDialogWithoutAReferenceGetsNoFiles()
+        {
+            Game game = LoadProjectWithDialogFiles();
+            XmlDocument doc = ProjectSamples.LoadDocument(GameFilePath(game));
+            MakeGap(doc, "Dialogs//Dialog", "ID");
+            doc.Save(GameFilePath(game));
+            Game loaded = Load(GameFilePath(game));
+            Dialog filler = loaded.Dialogs.Single(d => !loaded.DialogFlatList.Any(r => r.Dialog == d));
+            filler.Script.Text = "// changed";
+
+            Assert.That(ProjectFile.Save(loaded, new RecordingSaveHost()), Is.True);
+
+            Assert.That(File.Exists(filler.DataFileName), Is.False);
+            Assert.That(File.Exists(filler.ScriptFileName), Is.False);
+        }
+
+        [Test]
+        public void AReadOnlyDialogFileIsReportedAndLeftAsAReadOnlyScriptIs()
+        {
+            Game game = LoadProjectWithDialogFiles();
+            Dialog dialog = game.Dialogs[0];
+            byte[] data = File.ReadAllBytes(dialog.DataFileName);
+            byte[] script = File.ReadAllBytes(dialog.ScriptFileName);
+            File.SetAttributes(dialog.DataFileName, FileAttributes.ReadOnly);
+            File.SetAttributes(dialog.ScriptFileName, FileAttributes.ReadOnly);
+            dialog.Options[0].Text = "changed";
+            dialog.Script.Text = "// changed";
+            var host = new RecordingSaveHost();
+
+            bool saved = ProjectFile.Save(game, host);
+
+            Assert.That(saved, Is.True, "Game.agf does not hold the dialogs' files");
+            Assert.That(host.Calls, Is.EqualTo(new[] { "BeforeSave", ReadOnlyMessage(dialog.ScriptFileName),
+                ReadOnlyMessage(dialog.DataFileName) }.Concat(SavedCalls.Skip(1))));
+            Assert.That(dialog.Script.Modified, Is.True, "still to be written");
+            Assert.That(File.ReadAllBytes(dialog.DataFileName), Is.EqualTo(data));
+            Assert.That(File.ReadAllBytes(dialog.ScriptFileName), Is.EqualTo(script));
+        }
+
+        // The dialogs' part of the save question (AGSEditor.FindUnsavedChange): every dialog with a
+        // reference counts, not only one with a pane
+        [Test]
+        public void TheDialogsDifferFromTheirFilesWhenASaveWouldWriteOne()
+        {
+            Game game = LoadProjectWithDialogFiles();
+            Assert.That(ProjectDialogs.FindUnsavedChange(game), Is.Null, "after the load");
+
+            game.Dialogs[1].Options[0].Text = "changed";
+            Assert.That(ProjectDialogs.FindUnsavedChange(game), Is.EqualTo("The dialog dDialogWithParser differs from its file."));
+            game.Dialogs[1].Options[0].Text = "Option of dDialogWithParser";
+            Assert.That(ProjectDialogs.FindUnsavedChange(game), Is.Null);
+
+            game.Dialogs[0].Script.Text = "// changed";
+            Assert.That(ProjectDialogs.FindUnsavedChange(game), Is.EqualTo("The script of dialog dDialog1 has changes."));
+            Assert.That(ProjectFile.Save(game, new RecordingSaveHost()), Is.True);
+            Assert.That(ProjectDialogs.FindUnsavedChange(game), Is.Null, "after the save");
+
+            File.Delete(game.Dialogs[0].DataFileName);
+            Assert.That(ProjectDialogs.FindUnsavedChange(game), Is.EqualTo("The dialog dDialog1 differs from its file."), "a missing file");
+        }
+
+        [Test]
+        public void AFillerDialogWithoutAReferenceIsNotAskedAbout()
+        {
+            Game game = LoadProjectWithDialogFiles();
+            XmlDocument doc = ProjectSamples.LoadDocument(GameFilePath(game));
+            MakeGap(doc, "Dialogs//Dialog", "ID");
+            doc.Save(GameFilePath(game));
+            Game loaded = Load(GameFilePath(game));
+            Dialog filler = loaded.Dialogs.Single(d => !loaded.DialogFlatList.Any(r => r.Dialog == d));
+            filler.Script.Text = "// changed";
+
+            Assert.That(ProjectDialogs.FindUnsavedChange(loaded), Is.Null);
+        }
     }
 }

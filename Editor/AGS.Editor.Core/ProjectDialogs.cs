@@ -54,6 +54,52 @@ namespace AGS.Editor
         }
 
         /// <summary>
+        /// Writes the files of every dialog in the game's dialog folders that differ from it: the script
+        /// when it is modified, the xml document when it is not current, making the Dialogs folder if
+        /// needed. A read-only file is reported and not written; its script stays modified. A filler
+        /// that ObjectIDRepair put into Game.Dialogs has no reference in the folders and gets no files.
+        /// </summary>
+        public static void SaveDialogFiles(Game game, IUserMessages messages)
+        {
+            foreach (DialogRef dialogRef in game.DialogFlatList)
+            {
+                Dialog dialog = dialogRef.Dialog;
+                if (dialog.Script.Modified && FileOperations.CanWriteFiles(new string[] { dialog.Script.FileName }, messages))
+                {
+                    Directory.CreateDirectory(Dialog.DIALOG_FILES_DIRECTORY);
+                    dialog.Script.SaveToDisk();
+                }
+                if (!DialogFileIsCurrent(dialog) && FileOperations.CanWriteFiles(new string[] { dialog.DataFileName }, messages))
+                {
+                    Directory.CreateDirectory(Dialog.DIALOG_FILES_DIRECTORY);
+                    SaveDialogToXml(dialog);
+                }
+            }
+        }
+
+        /// <summary>
+        /// What SaveDialogFiles would write, as a short reason, or null: a modified script, or an xml
+        /// document that is not current. Writes nothing; reads the xml documents (an exception when one
+        /// cannot be read).
+        /// </summary>
+        public static string FindUnsavedChange(Game game)
+        {
+            foreach (DialogRef dialogRef in game.DialogFlatList)
+            {
+                Dialog dialog = dialogRef.Dialog;
+                if (dialog.Script.Modified)
+                {
+                    return "The script of dialog " + dialog.ScriptName + " has changes.";
+                }
+                if (!DialogFileIsCurrent(dialog))
+                {
+                    return "The dialog " + dialog.ScriptName + " differs from its file.";
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
         /// Writes the dialog's xml document into the stream and closes it.
         /// </summary>
         private static void WriteDialogXml(Dialog dialog, Stream stream)
