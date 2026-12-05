@@ -90,17 +90,18 @@ C2 is the fork's own save format (D8). The saves of upstream's engines, of any v
 Kept current as tasks land. Model and effort are recommendations for an AI session. The open items of finished
 tasks are in [OPEN.md](OPEN.md). Done (dates, measurements and bugs found on the way: [LOG.md](LOG.md)): phases
 0–2, 3.1, 3.2 (with 3.2c), 3.3, 3.4-1 to 3.4-4, 3.5, 3.7, 4.1, 5.1 steps 1 to 3, 5.1a, 5.2, 5.3,
-5.5 steps 1 to 4, 5.8, 5.9 steps 1 to 4 (step 3: the character, where it stops), 5.10 (closed with three operations left as copies), 5.11, 5.12, 5.13, 5.14, 5.15, 5.16, 2.10a, 2.10b item 2, 6.7a, 6.7d, 6.9, 7.1 (but 7.1n), F.1 (gamepad vibration, a feature), 5.17, F.3 (but its run on GLES2), F.5 (the player's preferred languages, a feature), F.6 (script names for sprites, a feature), 4.4 for the graphics drivers. The commits of 2026-12-01 (5.9 step 4, 5.8 step 2, 5.10, the script API level floor): LOG.md "The commits of 2026-12-01", "The script API level floor". Left of 5.9: step 5 (`RoomDef`, with 6.7e, and `GameDef`). The fork does not
+5.5 steps 1 to 4, 5.8, 5.9 steps 1 to 4 (step 3: the character, where it stops), 5.10 (closed with three operations left as copies), 5.11, 5.12, 5.13, 5.14, 5.15, 5.16, 2.10a, 2.10b item 2, 6.7a, 6.7d, 6.9, 7.1 (but 7.1n), F.1 (gamepad vibration, a feature), 5.17, F.3 (but its run on GLES2), F.5 (the player's preferred languages, a feature), F.6 (script names for sprites, a feature), 4.4 for the graphics drivers, 6.0 step 1, 6.6, and of 6.3's first step the cuts 1 and 2 with the preparation of cut 3. The commits of 2026-12-01 (5.9 step 4, 5.8 step 2, 5.10, the script API level floor): LOG.md "The commits of 2026-12-01", "The script API level floor". Left of 5.9: step 5 (`RoomDef`, with 6.7e, and `GameDef`). The fork does not
 wait for upstream review: a fork-only move that would conflict with an open offer is preceded by a tag of the
-pre-move tree for `port.py`. The redesign of the engine is closed, and everything up to 5.5 step 4 is pushed (2026-12-01, with a full CI run: LOG.md
-"5.5 step 4"; macOS has built nothing since 5.11, OPEN.md); 5.15 (the script VM
+pre-move tree for `port.py`. The redesign of the engine is closed, and everything up to F.6 is pushed (`770dfa6f3`, 2026-12-05, tag `pre-phase-6`, with a full CI run and a
+macOS run, both green: LOG.md "The push of 2026-12-05"; the commits of phase 6 after it are local); 5.15 (the script VM
 decoded at load, the one step meant to make the engine faster than upstream's) and 5.16 (a call into the engine
-as one instruction) are done; now come 5.4 to 5.7 and phase 6, and
+as one instruction) are done; phase 6 is started (2026-12-05), 5.4 to 5.7 are open beside it, and
 no new redesign of the engine is opened before those. 5.17 (the graphics drivers) comes first: a cleanup of the
 host ring, not a redesign. 5.5 step 5 is postponed by the user (2026-12-01), not waiting on a decision.
 
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
+| 0 | **Phase 6, the editor.** Done 2026-12-05: 6.0 step 1, 6.6 (the tests, `/resave`, `compare_projects.py`), 6.3 cuts 1 and 2 and the preparation of cut 3 (`AGS.Editor.Core`: 855 editor tests, parity with the editor of `pre-6.3` on the test games and the private corpus). **First, by the user:** push `6f1d21cdf` (the tidy fix for the red Verify run) and the rest when read; a run of the editor by hand (open, the upgrade wizard on an old project, a save). **Decisions waiting** (each written out where named): 6.0 step 2, abstract or move the plugin surface (PLAN.md 6.0); the unreachable upgrade steps, delete or move (OPEN.md "3.4-2"); 6.1's `net48`, the laptop's .NET SDK component and a probe branch for the CI steps (PLAN.md 6.1); what the editor does with a file it cannot read (PLAN.md 6.5); `/compile` on an old project and the rooms' optional upgrade step (OPEN.md "6.6"). **Next without a decision:** the rest of 6.3's cut 3 (the headless load), then cut 4 (save); after them the first slice of the MCP server | The safety net exists and the first moves hold; the load is half in the core | Fable 5.2 designs and reviews; Opus 5.5, `high`, builds in a worktree (`.compare/helpers/60/` has the build, parity and smoke helpers) |
 | 1 | **4.5 + 3.6 on what had no comment pass**: batches 9 and 10 are done (2026-12-02 and 2026-12-03, LOG.md "Batch 9", "Batch 10": every file outside the compiler, the tests and `Plugins/agspalrender`, under the new comment rules; findings OPEN.md "4.5 batch 10"). The tests get no pass of their own (STYLE.md "Tests", 2026-12-03: their comments are fixed when a test is edited; their TODO/FIXMEs, stale names and camelCase locals were cleaned the same day). Left: `Plugins/agspalrender` (after 7.2), `Engine/gfx/ogl_headers.h` (50 lines), and the compiler (`Compiler/`), which waits for a plan by function groups. Files without a pass: `.compare/helpers/b10/untouched.py`; brief `.compare/briefs/brief-45-batch10.md` (agents never run `prepush.py`) | Comments that say what a declaration's signature does not, nothing for the obvious (STYLE.md "Comments", 2026-12-02) | Sonnet 5.5, `medium`, parallel subagents, Opus 5.5 supervises; the compiler's plan Fable 5.2 |
 | 1a | **F.4 Directional walking** (the user, 2026-12-04): steps 1 and 2 done and committed 2026-12-04 (not pushed); left: a run in a game, the auto-test case with the test game's next release | A game played with a stick; the design is done (WALK-DIRECTION.md) | Opus 5.5, `high` |
 | 2 | **Upstream, when convenient:** U.10 (sprite renumbering, `SaveDIB`: a PR off `master`), U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192); `ags4-41-fixes` (#3227) is merged | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
@@ -849,18 +850,26 @@ Framework-only.
      constants (`ProjectFormat`; `AGSEditor` keeps `GAME_FILE_NAME` and `LATEST_XML_VERSION` as aliases, the
      two names with the most users), `ProjectVersion`, the user data reader (`ProjectFile.ReadUserData`), the
      script-name search (`ScriptNames`), the object ID repair (`ObjectIDRepair`).
-  2. [ ] **The upgrade** (about 1,300 lines): `IUpgradeGameTask` without wizard pages (the UI maps a task to
-     its pages; today `CreateWizardPages` returns a WinForms type and the rooms' task disables itself in it),
-     the common task, the selection and order of the tasks as a function of the game and a list of tasks, and
-     the execution behind a host interface of five calls that `GUIController` implements: a message, an error
-     with its exception, a yes/no question, the output messages, "run this with progress". The wizard stays
-     in the UI. The tasks whose bodies sit in components (dialogs, fonts, rooms, voice clips, text encoding,
-     backup) stay there and are handed in as a list until cuts 3 and 4 move that logic.
-  3. [ ] **Load:** `LoadGameFile`, the user data, the lock file, and the model fixups that components do
-     after a load today (the dialogs' script files, without which a loaded game has empty dialogs; the fonts'
-     defaults and files; the translations' conversion to PO; relative source paths). First:
-     `Game.DirectoryPath` is set before the load's events run (today after, so their handlers see the old
-     one), and the six readers of `Factory.AGSEditor.CurrentGame` on this path take the game they work on.
+  2. [x] **The upgrade** (2026-12-05, LOG.md "6.3 cut 2"): `IUpgradeGameTask` without wizard pages (the six
+     tasks that have pages implement the editor's `IUpgradeGameWizardPages`), the task types and the common
+     task with the color remaps it uses (`GameColors`; the core references `System.Drawing` for `Color` only,
+     which `CoreAssemblyTests` checks in the sources), the selection and order
+     (`UpgradeGameTasks.SelectForGame(game, allTasks, backupTask)`) and the run
+     (`UpgradeGameTasks.Run`, behind `IUserMessages`: `ShowMessage` and `Confirm`, which `GUIController`
+     implements). In the editor still: the wizard, the busy dialog, the output panel, and the six tasks whose
+     bodies sit in components (dialogs, fonts, rooms, voice clips, text encoding, backup), handed in as a
+     list until cuts 3 and 4 move that logic.
+  3. [ ] **Load.** Prepared (2026-12-05, LOG.md "6.3 cut 3, prepared"), no order of operations changed: the
+     functions on the path use the game they are given instead of `Factory.AGSEditor.CurrentGame`, and the
+     model logic that components ran after a load is in the core, called by the same handlers at the same
+     place: `ProjectDialogs` (the dialogs' script files, the conversion to the open format),
+     `ProjectTranslations` (the conversion to PO), `ProjectFonts` (the default font, the binding of font
+     files, the fonts' conversion), `ProjectPaths` (relative source paths, the standard folders),
+     `FileOperations`. **Left:** `LoadGameFile`, the user data and the lock file into `ProjectFile`; one
+     function of the core that runs the load in today's order without the components (the headless load of
+     6.3's "done when"), which the editor then calls in place of its own sequence; before it,
+     `Game.DirectoryPath` set ahead of the load's events (today after, so their handlers see the old one: a
+     change of order, to be looked at handler by handler).
   4. [ ] **Save:** the writers of `Game.agf` and `Game.agf.user`, `WriteMainGameFile`, the write access
      checks, the script saves, the `<Component>` sections as an ordered list of section writers (26, in the
      order the components are created; only the speech component's has content), and the sprite file's save

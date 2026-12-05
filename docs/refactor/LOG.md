@@ -1288,6 +1288,65 @@ agents (the last in a worktree).
 - **Not checked:** the Debug and AnyCPU configurations of the new project, the installer build, an editor
   plugin that used `IWorkProgress` (now in another assembly).
 
+### 6.3 cut 2: the upgrade in the core
+
+2026-12-05, designed and reviewed by Fable 5.2, built by the same Opus 5.5 agent.
+
+- **The pages** (`ee714ea8f`): `CreateWizardPages` returned a WinForms type, so it left `IUpgradeGameTask`
+  for the editor's `IUpgradeGameWizardPages`, which the tasks with pages implement and `ShowWizard` asks. The
+  rooms' task still disables itself in it when it has no page (only the wizard calls it).
+- **The types and the common task** (`97b65903f`, `d3adcf026`): `IUpgradeGameTask`, `UpgradeGameTaskStage`,
+  `UpgradeGameTaskBase`, `UpgradeGameEventArgs`; `UpgradeGameCommonTask` whole (14 changed lines, all
+  qualifiers; its unreachable branches kept). It needed the color-number functions of `ColorMapper`
+  (`RemapFromLegacyColorNumber` with its scale tables, `MakeOpaque`, the two `...ToAgsColorNumberDirect`) and
+  `Tasks.RemapColorProperties`: both are now `GameColors` in the core, the two halves of `ColorMapper` having
+  shared no state; `PaletteEditor` and the four color depth wrappers of `Tasks` call it. The decision here was
+  to let the core use `System.Drawing.Color` (a primitive, in `System.Drawing.Primitives` on .NET 8) and
+  nothing else of that assembly. `AGSEditor.BaseGameFileName` forwards to `GameFileNames.BaseGameFileName(Game)`.
+- **Selection and run** (`504bdfd3a`): `UpgradeGameTasks.SelectForGame` and `Run` (result `Completed`,
+  `AbortedOnError` or `CancelledByUser`), the texts and icons of the loop's messages unchanged (a question
+  with the warning icon, an abort with the error icon; console mode answers yes as before).
+- **Tests:** `UpgradeGameTasksTests` (20: selection by version and index, a task without a version, the stages'
+  order, the backup task first only when a task that is not implicit applies; the run: a task that throws or
+  reports errors, skippable or not, asked or not, with the exact texts the user got), `GameColorsTests` (17);
+  `UpgradeGameCommonTaskTests` pass unchanged and no longer make `AGSEditor.Instance`. NUnit 846 tests, 821
+  passed, 25 skipped.
+- **Parity** against the editor of `pre-6.3`: the five formats of the test game, a copy made to need the text
+  encoding and voice clip tasks (both editors fail the same way), and the two private AGS 4 games: identical.
+- **The window, without a user** (`.compare/helpers/60/open_smoke.py`: opens a copy of a project as a user
+  does, closes the beta warning, prints the window titles, ends the editor): the current test game reaches
+  the main form with its name in the title; the 4.0.0.31 and the index 4000009 projects reach the "Upgrade
+  Game Project" wizard. Nobody pressed Next: the wizard's pages and the run after it were read, not run.
+
+### 6.3 cut 3, prepared: the load path's model logic in the core
+
+2026-12-05, the same Opus 5.5 agent; no handler, event or order of operations changed.
+
+- **The game they are given** (`bdc118bbe`): the dialogs' and fonts' conversions, the translations' conversion
+  to PO, `RoomsComponent.ProcessAllRooms`, the rooms' and scripts' handlers of a text encoding change,
+  `UpdateFont` and `FindFontFileByName`, the relative paths of `ApplicationController`'s post-load handler and
+  of the backup task, and `Utilities.ResolveSourcePath` (an overload with the project folder) read the game
+  or folder they get. At every call site that is the object `CurrentGame` returns today: `GamePostLoad` is
+  raised only by `LoadGameFromDisk` with the game it took from `CurrentGame`, the upgrade tasks get that
+  game, and the encoding event carries it. Left: the components' save handlers and UI commands, which get no
+  game.
+- **Moved** (`3af225efb`): `ProjectDialogs`, `ProjectTranslations`, `ProjectFonts` (the editor's handler
+  passes a callback that copies `AGSFNT0.WFN` out of its resources: the one changed line), `ProjectPaths`,
+  `FileOperations` (`Utilities` keeps forwards for `LoadXml`, 20 callers, and `TryDeleteFile`, 35), five
+  folder constants in `ProjectFormat` (three aliases stay: `AGSEditor.OUTPUT_DIRECTORY`,
+  `DATA_OUTPUT_DIRECTORY`, `FontsComponent.FONT_FILES_DIRECTORY`). The dialogs' guid and file bookkeeping
+  stays in the component. Moved lines compared with the parent by script.
+- **Tests:** `ProjectFilesTests` (9), each in a temporary project folder made the current directory and
+  restored: the dialog files read into the sample game, the standard folders, the relative paths, a TRS source
+  converted to PO, the default font. NUnit 855 tests, 830 passed, 25 skipped.
+- **Parity** against the editor of `pre-6.3`: the five formats of the test game and the two private games
+  identical; the window smoke run reaches the main form on a current project (the test game, the private
+  8-bit game) and the wizard on an older one.
+- **The whole session's commits** were run through `prepush.py --auto` on the laptop (every selected stage
+  passed; `emscripten`, `layers` and `buildlists` not selected by the changed files). **Not checked by
+  anyone:** the editor used by hand (the wizard pressed through, a pane opened, a save from the window), the
+  installer with the new DLL, `AGS.Editor.NoNative.sln`, a Debug build of the editor.
+
 ### 6.5 triage: the catch-all handlers
 
 2026-12-05, a Sonnet 5.5 agent, read-only; each `try` block and handler was read, callers only sampled.
