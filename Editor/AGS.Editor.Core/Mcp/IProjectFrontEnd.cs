@@ -45,6 +45,12 @@ namespace AGS.Editor
         CompileMessages Build(bool rebuild);
 
         /// <summary>
+        /// Saves and builds the game as the program does before it runs the game (Run), without running
+        /// it: the game data of a run, no build target.
+        /// </summary>
+        CompileMessages BuildForRun();
+
+        /// <summary>
         /// ProjectScripts.RefreshFromDisk, and what the program derives from the text of each script read
         /// again. Text that the program shows for a script and has not put into it yet (a modified pane)
         /// goes into the script first, so that it is a change in memory. Also ProjectRooms.RefreshFromDisk,

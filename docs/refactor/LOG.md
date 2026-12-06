@@ -6764,6 +6764,27 @@ cases, the parity and the probes on the laptop, a third played a client on a cop
   snapshot ref per cut (`.compare/mcp64/cuts/`, `refs/wip/mcp2/*`), the laptop drivers and the client's log
   in `.compare/mcp64/`.
 
+### 6.3: the MCP server's tool `compile`
+
+*2026-12-06.* The server's `build` is the editor's Build EXE: it packs every selected build target and deletes
+the last built game first. A client that only wanted to know whether the game compiles had nothing lighter;
+the user asked whether a normal compile was missing, and it was. `compile`, a tenth tool, is what Run (F5)
+does before it starts the game, without starting it (`AGSEditor.BuildGameForRun`, through
+`IProjectFrontEnd.BuildForRun`): the same steps before the build tool (the links of event handlers, the
+save, the checks), then `agsbuild --data-only` into `_Debug`; the scripts and rooms that changed are
+compiled again, nothing is packed and no build target is touched. `build` and `compile` are one function in
+`ProjectTools` with the front end's call and the words of the refusals given to it: the same result, the
+same refusals (the game runs; a file changed on disk).
+
+- 49 lines added and 17 removed in the product, 137 of tests (8 new; 1454 tests, 1429 passed, 25 skipped);
+  two deliberate wrong changes caught (`compile` calling the Build EXE, `compile` not refusing a file changed
+  on disk). The descriptions are 12,078 characters together (the bound is 12,200 with the tenth tool).
+- In a real editor on the copy of a private game of 54 rooms: a compile with nothing changed took 2.8 s and
+  left `Compiled` as it was; a script error put in from outside came back as an error with its file and
+  line in 2.5 s, and the next compile, the script put back, succeeded. `prepush.py --auto --quick` on the
+  laptop passed. No parity run: no load or save code changed.
+- Left: OPEN.md "6.3 MCP, the tool `compile`".
+
 ### The push of 2026-12-05 and the start of phase 6
 
 - **Pushed:** `949e2eaf6..770dfa6f3` (39 commits: 4.4 for the graphics drivers, 4.5 batch 10, the debug-only

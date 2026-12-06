@@ -991,7 +991,7 @@ namespace AGS.Editor
             Assert.That(text("list"), Does.Contain("Properties"));
             Assert.That(ProjectTools.Instructions, Does.Not.Contain("the events of any object"));
             Assert.That(ProjectTools.Instructions, Does.Contain("custom property schema").And.Contain("/Properties")
-                .And.Contain("signature").And.Contain("next build links"));
+                .And.Contain("signature").And.Contain("next compile or build links"));
         }
 
         // What the tools' texts say of cut 3: a dialog's rename moves its files at once, the change stays unsaved until
@@ -1230,6 +1230,115 @@ namespace AGS.Editor
 
             Assert.That(Error("build"), Does.Contain("runs"));
             Assert.That(_frontEnd.Calls.Any(c => c.StartsWith("Build")), Is.False);
+        }
+
+        // --- compile: the build of Run (F5) without the run ---
+
+        private static JObject Tool(string name)
+        {
+            return ProjectTools.ListTools().Cast<JObject>().Single(t => (string)t["name"] == name);
+        }
+
+        [Test]
+        public void CompileIsAToolWithoutArgumentsAnnotatedAsBuild()
+        {
+            JObject compile = Tool("compile");
+
+            Assert.That(((JObject)compile["inputSchema"]["properties"]).Count, Is.EqualTo(0));
+            Assert.That(compile["inputSchema"]["required"], Is.Null);
+            Assert.That(JToken.DeepEquals(compile["annotations"]["readOnlyHint"], Tool("build")["annotations"]["readOnlyHint"]), Is.True);
+            Assert.That(JToken.DeepEquals(compile["annotations"]["idempotentHint"], Tool("build")["annotations"]["idempotentHint"]), Is.True);
+            Assert.That(Error("compile", "{\"rebuild\":true}"), Does.Contain("it takes none"));
+            Assert.That(_frontEnd.Calls.Any(c => c.StartsWith("Build")), Is.False);
+        }
+
+        [Test]
+        public void CompileRunsTheBuildOfRunAndBuildTheBuildExe()
+        {
+            Ok("compile");
+            Assert.That(_frontEnd.Calls.Where(c => c.StartsWith("Build")), Is.EqualTo(new[] { "BuildForRun" }));
+
+            _frontEnd.Calls.Clear();
+            Ok("build");
+            Assert.That(_frontEnd.Calls.Where(c => c.StartsWith("Build")), Is.EqualTo(new[] { "Build False" }));
+        }
+
+        // The same messages give the same result: errors in the result with succeeded false, the editor's
+        // messages after the build's own
+        [Test]
+        public void CompileGivesWhatBuildGivesForTheSameMessages()
+        {
+            _frontEnd.MessageAtRefresh = "A script could not be read.";
+            _frontEnd.BuildResult.Add(new CompileError("Undefined token 'foo'", "GlobalScript.asc", 12));
+            _frontEnd.BuildResult.Add(new CompileWarning("A warning"));
+            _frontEnd.BuildResult.Add(new CompileInformation("Linked cOne_Look"));
+
+            JObject compile = Call("compile");
+            JObject build = Call("build");
+
+            Assert.That(compile["isError"], Is.Null);
+            Assert.That(JToken.DeepEquals(compile, build), Is.True, compile + " against " + build);
+            Assert.That((bool)compile["structuredContent"]["succeeded"], Is.False);
+            Assert.That(compile["structuredContent"]["messages"].Select(m => (string)m["kind"]),
+                Is.EqualTo(new[] { "error", "warning", "information", "message" }));
+
+            _frontEnd.BuildResult.Clear();
+            Assert.That((bool)Ok("compile")["succeeded"], Is.True);
+        }
+
+        [Test]
+        public void ACompileThatCouldNotRunIsAnError()
+        {
+            _frontEnd.BuildException = new InvalidOperationException("the build tool is missing");
+
+            Assert.That(Error("compile"), Does.Contain("the build tool is missing"));
+        }
+
+        [Test]
+        public void CompileIsRefusedWhileTheGameRuns()
+        {
+            _frontEnd.Running = true;
+
+            Assert.That(Error("compile"), Does.Contain("runs").And.Contain("a compile can start"));
+            Assert.That(_frontEnd.Calls.Any(c => c.StartsWith("Build")), Is.False);
+        }
+
+        // A compile saves first: it refuses what save_all refuses, with its own first clause
+        [Test]
+        public void CompileRefusesAfterAnEditOfTheGameFileOutside()
+        {
+            _project.Enter();
+            EditOutside(ProjectFormat.GAME_FILE_NAME, File.ReadAllText(ProjectFormat.GAME_FILE_NAME) + "<!-- -->");
+
+            string message = Error("compile");
+
+            Assert.That(message, Does.StartWith("Not compiled, since a compile saves the project first: " + ProjectFormat.GAME_FILE_NAME));
+            Assert.That(message, Does.Contain("reload"));
+            Assert.That(_frontEnd.Calls.Any(c => c.StartsWith("Build") || c == "SaveAll"), Is.False);
+        }
+
+        [Test]
+        public void CompileRefusesARoomInConflict()
+        {
+            Ok("set", "{\"path\":\"Rooms/1\",\"values\":{\"BackgroundAnimationDelay\":9}}");
+            _project.EditRoomOutside(1, outside => outside.BackgroundAnimationDelay = 33);
+
+            Assert.That(Error("compile"), Does.StartWith("Not compiled").And.Contain(_project.Game.FindRoomByID(1).DataFileName));
+            Assert.That(_frontEnd.Calls.Any(c => c.StartsWith("Build")), Is.False);
+        }
+
+        // The texts: where a compile writes and what it leaves, the build's first sentence, the instructions
+        [Test]
+        public void TheToolTextsSayWhatCompileDoes()
+        {
+            string compile = (string)Tool("compile")["description"];
+            Assert.That(compile, Does.Contain("_Debug").And.Contain("the built game in Compiled stays as it is"));
+            Assert.That(compile, Does.Contain("refuses what build refuses").And.Contain("links event handlers"));
+            Assert.That((string)Tool("build")["description"], Does.StartWith("Saves the project, then builds the game as the editor's " +
+                "Build EXE command does (compile is the quick check"));
+            Assert.That(ProjectTools.Instructions, Does.Contain("(compile and build save first)"));
+            Assert.That(ProjectTools.Instructions, Does.Contain("The next compile or build links"));
+            Assert.That(ProjectTools.Instructions, Does.Not.Contain("(build saves first)"));
         }
 
         // --- events ---
@@ -2123,9 +2232,10 @@ namespace AGS.Editor
 
         // A client cuts a text it finds too long: Claude Code showed the instructions' first 4,096 characters (2026-12-06,
         // the last sentence was lost), and a client loads every description at its start (round 5: the cost of the
-        // texts). The instructions stay under 2,600 characters, a description under 3,000 and all of them under 11,500 (the
-        // texts as decided are 11,453 with undo's 15 more: over the 11,000 asked for, which the supervisor decides); they
-        // say what round 4 made exact (where to clear a file changed on disk, the refusal says: round three's test)
+        // texts). The instructions stay under 2,600 characters, a description under 3,000 and all of them under 12,200 (the
+        // texts as decided were 11,453 with undo's 15 more: over the 11,000 asked for, which the supervisor decided; the
+        // tenth tool, compile, raised the bound from 11,500); they say what round 4 made exact (where to clear a file
+        // changed on disk, the refusal says: round three's test)
         [Test]
         public void NoTextIsLongerThanAClientShows()
         {
@@ -2136,7 +2246,9 @@ namespace AGS.Editor
                 Assert.That(((string)tool["description"]).Length, Is.LessThan(3000), (string)tool["name"]);
                 all += ((string)tool["description"]).Length;
             }
-            Assert.That(all, Is.LessThan(11500), "the descriptions together");
+            TestContext.Progress.WriteLine("The texts: the instructions " + ProjectTools.Instructions.Length +
+                " characters, the descriptions together " + all);
+            Assert.That(all, Is.LessThan(12200), "the descriptions together");
             Func<string, string> text = name => (string)ProjectTools.ListTools().Single(t => (string)t["name"] == name)["description"];
             Assert.That(ProjectTools.Instructions, Does.Contain("get without properties gives every name"));
             Assert.That(text("set"), Does.Contain("the parameters are not compared"));

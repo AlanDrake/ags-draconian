@@ -7,7 +7,7 @@ namespace AGS.Editor
     /// <summary>
     /// The editor as the MCP server's tools see it (IProjectFrontEnd): the calls run on the main form's
     /// thread through the dispatcher, each under the capture of what the editor would show
-    /// (MessageCapture.Run); the save and the build are the editor's own (SaveGameFiles, BuildGame). An
+    /// (MessageCapture.Run); the save and the builds are the editor's own (SaveGameFiles, BuildGame, BuildGameForRun). An
     /// exception of a call goes to the tool's result (ProjectTools), never to the editor's error dialog.
     /// </summary>
     public sealed class EditorFrontEnd : IProjectFrontEnd
@@ -64,6 +64,11 @@ namespace AGS.Editor
         public CompileMessages Build(bool rebuild)
         {
             return _editor.BuildGame(rebuild);
+        }
+
+        public CompileMessages BuildForRun()
+        {
+            return _editor.BuildGameForRun();
         }
 
         /// <summary>

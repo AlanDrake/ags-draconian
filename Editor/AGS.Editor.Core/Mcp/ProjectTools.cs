@@ -29,12 +29,12 @@ namespace AGS.Editor
             "events too. Rooms (Rooms/<N>, with their objects, hotspots, regions, walkable areas and walk-behinds: " +
             "Rooms/<N>/Objects/oDoor) are in reach whether or not they are open in the room editor. An object's events are " +
             "among its properties (kind event): describe gives the signature of the handler and its script file, set links a " +
-            "function by name and writes no script; write the function with your own file tools. The next build links, in the " +
-            "whole project, every empty event whose script has a function of the event's default name. An object's custom " +
-            "properties are its child object at its path with /Properties added. Changed in the editor, not through this " +
-            "server: a room's number and mask resolution, its backgrounds and masks, the creation and deletion of objects, the " +
-            "custom property schema. A change made with set stays in the editor's memory until save_all (build saves first); " +
-            "undo and redo take it back and make it again, as Undo and Redo in the editor's File menu do. Scripts are files " +
+            "function by name and writes no script; write the function with your own file tools. The next compile or build " +
+            "links, in the whole project, every empty event whose script has a function of the event's default name. An " +
+            "object's custom properties are its child object at its path with /Properties added. Changed in the editor, not " +
+            "through this server: a room's number and mask resolution, its backgrounds and masks, the creation and deletion of " +
+            "objects, the custom property schema. A change made with set stays in the editor's memory until save_all (compile " +
+            "and build save first); undo and redo take it back and make it again, as Undo and Redo in the editor's File menu do. Scripts are files " +
             "(.asc and .ash, the dialogs' .dasc in the Dialogs folder, room<N>.asc in Rooms/<N>): edit them with your own file " +
             "tools; the editor reads a changed script again before each call. Game.agf, the dialogs' .xml files and the rooms' " +
             "data.xml are not edited as files while the project is open in the editor: change what they hold with set. Once " +
@@ -287,9 +287,10 @@ namespace AGS.Editor
             {
                 Name = "build",
                 Title = "Build the game",
-                Description = "Saves the project, then builds the game as the editor's Build EXE command does; rebuild true " +
-                    "builds everything again. Returns whether the build succeeded and its messages, each with its kind (error, " +
-                    "warning, information or message), its text, and the file and line where it has them. A build that ran and " +
+                Description = "Saves the project, then builds the game as the editor's Build EXE command does (compile is " +
+                    "the quick check, without the build targets); rebuild true builds everything again. Returns whether the " +
+                    "build succeeded and its messages, each with its kind (error, warning, information or message), its " +
+                    "text, and the file and line where it has them. A build that ran and " +
                     "found errors is a result with succeeded false; isError is for a build that could not run. Before the " +
                     "build tool runs, the build deletes the built game of each selected platform (the game's .ags data file, " +
                     "with the Windows .exe and the Linux start script): after a build that fails, the last built game is gone " +
@@ -304,7 +305,20 @@ namespace AGS.Editor
                 {
                     ["rebuild"] = new JObject { ["type"] = "boolean", ["description"] = "Build everything again; false when left out." },
                 },
-                Run = Build,
+                Run = (frontEnd, arguments, refresh) => Build(frontEnd, "a build", "Not built",
+                    () => frontEnd.Build(arguments["rebuild"] != null && (bool)arguments["rebuild"])),
+            },
+            new Tool
+            {
+                Name = "compile",
+                Title = "Compile the game",
+                Description = "Saves the project, then compiles the game as the editor does before it runs it (Run, F5), " +
+                    "without running it: the scripts and the rooms that changed since the last build are compiled again, and " +
+                    "the game data and the rooms go into the project's _Debug folder. The sprites, audio and speech are not " +
+                    "packed and no build target is touched: the built game in Compiled stays as it is. Use it to see whether " +
+                    "the game compiles, and build for the game to give out. It returns what build returns, refuses what build " +
+                    "refuses, and links event handlers as build does.",
+                Run = (frontEnd, arguments, refresh) => Build(frontEnd, "a compile", "Not compiled", frontEnd.BuildForRun),
             },
         };
 
@@ -1133,20 +1147,21 @@ namespace AGS.Editor
             }, !saved);
         }
 
-        private static JObject Build(IProjectFrontEnd frontEnd, JObject arguments, ScriptRefresh refresh)
+        // build and compile: the front end's build (the Build EXE, or the build of Run), named in the refusals by what ("a
+        // build") and by notDone ("Not built") for the start of a refusal of the save
+        private static JObject Build(IProjectFrontEnd frontEnd, string what, string notDone, Func<CompileMessages> build)
         {
             if (frontEnd.GameIsRunning)
             {
-                return ErrorResult("The game runs from the editor: a build can start when it has ended.");
+                return ErrorResult("The game runs from the editor: " + what + " can start when it has ended.");
             }
-            // A build saves the project first: what save_all refuses, a build refuses
+            // Either build saves the project first: what save_all refuses, it refuses
             string refusal = ChangedOnDiskRefusal(frontEnd);
             if (refusal != null)
             {
-                return ErrorResult("Not built, since a build saves the project first: " + refusal);
+                return ErrorResult(notDone + ", since " + what + " saves the project first: " + refusal);
             }
-            bool rebuild = arguments["rebuild"] != null && (bool)arguments["rebuild"];
-            CompileMessages results = frontEnd.Build(rebuild);
+            CompileMessages results = build();
             var items = new JArray();
             foreach (CompileMessage message in results)
             {

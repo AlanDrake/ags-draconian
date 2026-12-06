@@ -10,8 +10,8 @@ namespace AGS.Editor
     /// (MessageCapture.Run, as EditorFrontEnd runs it); the test can make it busy, say that the game
     /// runs, give the result of a build, and show a message or run an action (the copy of a pane's
     /// text into its script) at the start of the refresh of the scripts. SaveAll
-    /// saves with ProjectFile.Save and marks the stack; the saves, the builds and the refreshes are
-    /// recorded.
+    /// saves with ProjectFile.Save and marks the stack; the saves, the builds (Build EXE and the build
+    /// of Run) and the refreshes are recorded.
     /// </summary>
     internal sealed class TestFrontEnd : IProjectFrontEnd
     {
@@ -124,6 +124,17 @@ namespace AGS.Editor
         public CompileMessages Build(bool rebuild)
         {
             Calls.Add("Build " + rebuild);
+            if (BuildException != null)
+            {
+                throw BuildException;
+            }
+            return BuildResult;
+        }
+
+        // The build of Run, with the result and the exception of the Build EXE
+        public CompileMessages BuildForRun()
+        {
+            Calls.Add("BuildForRun");
             if (BuildException != null)
             {
                 throw BuildException;

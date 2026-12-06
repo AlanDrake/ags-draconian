@@ -163,7 +163,7 @@ namespace AGS.Editor
                     Assert.That(bridge.Error.Result, Is.Empty, "nothing on the error stream");
 
                     Assert.That((string)initialize["result"]["protocolVersion"], Is.EqualTo("2025-06-18"));
-                    Assert.That(list["result"]["tools"].Count(), Is.EqualTo(9));
+                    Assert.That(list["result"]["tools"].Count(), Is.EqualTo(10));
                     Assert.That(set["result"]["isError"], Is.Null, set.ToString());
                     Assert.That((int)get["result"]["structuredContent"]["values"]["AnimationDelay"], Is.EqualTo(14));
                     Assert.That((string)get["result"]["structuredContent"]["values"]["DisplayName"], Is.EqualTo("Café ⚡"));
@@ -245,7 +245,7 @@ namespace AGS.Editor
                     AssertComplete(discover);
                     Assert.That(discover["result"]["supportedVersions"].Select(v => (string)v), Does.Contain("2026-07-28"));
                     AssertComplete(list);
-                    Assert.That(list["result"]["tools"].Count(), Is.EqualTo(9));
+                    Assert.That(list["result"]["tools"].Count(), Is.EqualTo(10));
                     Assert.That((string)list["result"]["cacheScope"], Is.EqualTo("public"));
                     AssertComplete(set);
                     Assert.That(set["result"]["isError"], Is.Null, set.ToString());
