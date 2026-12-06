@@ -33,7 +33,8 @@ namespace AGS.Editor
             "function by name and writes no script; write the function with your own file tools. The next compile or build " +
             "links, in the whole project, every empty event whose script has a function of the event's default name. An " +
             "object's custom properties are its child object at its path with /Properties added. picture shows sprites as an " +
-            "image, by number, script name or folder. Changed in the editor, not " +
+            "image, by number, script name or folder; import_sprites and replace_sprites change them from picture files (one step " +
+            "for undo; save_all writes acsprset.spr). Changed in the editor, not " +
             "through this server: a room's number and mask resolution, its backgrounds and masks, the creation and deletion of " +
             "objects, the custom property schema. A change made with set stays in the editor's memory until save_all (compile " +
             "and build save first); undo and redo take it back and make it again, as Undo and Redo in the editor's File menu do. Scripts are files " +
@@ -72,6 +73,63 @@ namespace AGS.Editor
         private static JObject StringArgument(string description)
         {
             return new JObject { ["type"] = "string", ["description"] = description };
+        }
+
+        // The import dialog's sheet (SpriteSheet), for the sprite tools
+        private static JObject CellsArgument(string description)
+        {
+            return new JObject
+            {
+                ["type"] = "object",
+                ["properties"] = new JObject
+                {
+                    ["x"] = new JObject { ["type"] = "integer", ["minimum"] = 0 },
+                    ["y"] = new JObject { ["type"] = "integer", ["minimum"] = 0 },
+                    ["width"] = new JObject { ["type"] = "integer", ["minimum"] = 1 },
+                    ["height"] = new JObject { ["type"] = "integer", ["minimum"] = 1 },
+                    ["count"] = new JObject { ["type"] = "integer", ["minimum"] = 1 },
+                    ["marginX"] = new JObject { ["type"] = "integer", ["minimum"] = 0 },
+                    ["marginY"] = new JObject { ["type"] = "integer", ["minimum"] = 0 },
+                    ["direction"] = new JObject { ["type"] = "string", ["enum"] = new JArray("Right", "Down") },
+                },
+                ["required"] = new JArray("x", "y", "width", "height", "count"),
+                ["description"] = description,
+            };
+        }
+
+        // A list of rectangles of a picture, for the sprite tools
+        private static JObject RectanglesArgument(string description)
+        {
+            return new JObject
+            {
+                ["type"] = "array",
+                ["items"] = new JObject
+                {
+                    ["type"] = "object",
+                    ["properties"] = new JObject
+                    {
+                        ["x"] = new JObject { ["type"] = "integer", ["minimum"] = 0 },
+                        ["y"] = new JObject { ["type"] = "integer", ["minimum"] = 0 },
+                        ["width"] = new JObject { ["type"] = "integer", ["minimum"] = 1 },
+                        ["height"] = new JObject { ["type"] = "integer", ["minimum"] = 1 },
+                    },
+                    ["required"] = new JArray("x", "y", "width", "height"),
+                },
+                ["description"] = description,
+            };
+        }
+
+        private static JObject TransparencyArgument(string absent)
+        {
+            return new JObject
+            {
+                ["type"] = "string",
+                ["enum"] = new JArray(Enum.GetNames(typeof(SpriteImportTransparency)).Cast<object>().ToArray()),
+                ["description"] = "Which color is transparent, as in the import dialog: a corner (TopLeft, BottomLeft, TopRight, " +
+                    "BottomRight) makes the color of that corner's pixel transparent; LeaveAsIs keeps the pixels as they are (the " +
+                    "color 255, 0, 255 is AGS's transparent color); " +
+                    "NoTransparency makes every pixel opaque; the palette choices are for 8-bit sprites. " + absent,
+            };
         }
 
         private static readonly string PathDescription =
@@ -280,6 +338,63 @@ namespace AGS.Editor
                 Required = new[] { "path", "values" },
                 Idempotent = true,
                 Run = Set,
+            },
+            new Tool
+            {
+                Name = "import_sprites",
+                Title = "Import sprites",
+                Description = "Imports sprites from a picture file (its first frame), as the sprite manager's import does, into a " +
+                    "sprite folder; folders of the path that are missing are made. The whole picture makes one sprite; cells " +
+                    "(the import dialog's sheet: cells from x, y, to the right and wrapping, or down) or rects make one sprite " +
+                    "each, in order, with the lowest free numbers. names gives each new sprite a script name, which the scripts " +
+                    "can use for its number. All or nothing: a file that is no picture, a rectangle outside it, a name in use " +
+                    "or too many sprites changes nothing. Returns the sprites made (number, name, size), the folder and whether " +
+                    "it was made; picture shows them. The sprites stay in the editor's memory until save_all writes them " +
+                    "(acsprset.spr and Game.agf); one undo takes the whole call back.",
+                Properties = new JObject
+                {
+                    ["file"] = StringArgument("The picture file, absolute or relative to the project's folder."),
+                    ["folder"] = StringArgument("The sprite folder as list Sprites names it (Characters/Ego), \"\" for the root."),
+                    ["cells"] = CellsArgument("count cells of width by height from x, y, marginX and marginY apart; direction " +
+                        "Right (the default) or Down."),
+                    ["rects"] = RectanglesArgument("The rectangles of the picture, one sprite each."),
+                    ["names"] = new JObject
+                    {
+                        ["type"] = "array",
+                        ["items"] = new JObject { ["type"] = new JArray("string", "null") },
+                        ["description"] = "A script name for each sprite made, in order; null or \"\" for none. Stored in upper case.",
+                    },
+                    ["transparency"] = TransparencyArgument("Left out: LeaveAsIs."),
+                },
+                Required = new[] { "file", "folder" },
+                Run = ImportSprites,
+            },
+            new Tool
+            {
+                Name = "replace_sprites",
+                Title = "Replace sprites",
+                Description = "Replaces the pixels of sprites with a picture file (its first frame), as the sprite manager's " +
+                    "replace does. One sprite and neither cells nor rects: the whole picture; otherwise each sprite, in order, " +
+                    "takes one rectangle of cells or rects (as import_sprites takes them). A sprite keeps its number, name and " +
+                    "folder; its size follows the picture. What uses the sprite keeps its own size: a button with that image " +
+                    "keeps its width and height, a view's largest frame follows. All or nothing: checked before anything " +
+                    "changes. Returns each sprite's new and old size. The pixels stay in the editor's memory until save_all " +
+                    "writes them (acsprset.spr and Game.agf); one undo takes the whole call back.",
+                Properties = new JObject
+                {
+                    ["sprites"] = new JObject
+                    {
+                        ["type"] = "array",
+                        ["items"] = new JObject { ["type"] = new JArray("integer", "string") },
+                        ["description"] = "The sprites to replace, in order: numbers or script names, each once.",
+                    },
+                    ["file"] = StringArgument("The picture file, absolute or relative to the project's folder."),
+                    ["cells"] = CellsArgument("A sheet's cells, as import_sprites takes them: one for each sprite."),
+                    ["rects"] = RectanglesArgument("The rectangles of the picture, one for each sprite."),
+                    ["transparency"] = TransparencyArgument("Left out: each sprite's own choice, which the result gives."),
+                },
+                Required = new[] { "sprites", "file" },
+                Run = ReplaceSprites,
             },
             new Tool
             {
@@ -620,13 +735,14 @@ namespace AGS.Editor
                 case "object":
                     return value.Type == JTokenType.Object ? null : what + " is an object.";
                 case "array":
-                    // Of strings, or of numbers and strings where the items' schema names both (picture's sprites)
-                    JArray itemTypes = schema["items"]?["type"] as JArray;
-                    bool numbersToo = itemTypes != null && itemTypes.Any(t => (string)t == "integer");
-                    if (value.Type != JTokenType.Array ||
-                        value.Any(item => item.Type != JTokenType.String && !(numbersToo && item.Type == JTokenType.Integer)))
+                    // Of the types that the items' schema names: strings, numbers and strings (picture's sprites), strings
+                    // and nulls (import_sprites' names), objects (its rects, whose members the tool reads)
+                    JToken itemType = schema["items"]?["type"];
+                    string[] itemTypes = itemType == null ? new[] { "string" } :
+                        itemType.Type == JTokenType.Array ? itemType.Select(t => (string)t).ToArray() : new[] { (string)itemType };
+                    if (value.Type != JTokenType.Array || value.Any(item => !itemTypes.Contains(item.Type.ToString().ToLowerInvariant())))
                     {
-                        return what + (numbersToo ? " is an array of numbers and strings." : " is an array of strings.");
+                        return what + " is an array of " + string.Join(" and ", itemTypes.Select(t => t == "integer" ? "numbers" : t + "s")) + ".";
                     }
                     return null;
                 case "integer":
@@ -1230,6 +1346,230 @@ namespace AGS.Editor
             result["alsoChanged"] = new JArray();
             result["unsaved"] = Unsaved(frontEnd);
             return Result(result);
+        }
+
+        // --- import_sprites, replace_sprites: the arguments checked before anything changes ---
+
+        // The picture file as a full path, relative to the project's folder where the call gives it relative: the
+        // editor's import stores a file inside the project's folder relative to it
+        private static string PictureFile(Game game, JObject arguments)
+        {
+            return System.IO.Path.GetFullPath(System.IO.Path.Combine(game.DirectoryPath, (string)arguments["file"]));
+        }
+
+        private static string RectangleText(System.Drawing.Rectangle rect)
+        {
+            return "{x " + rect.X + ", y " + rect.Y + ", width " + rect.Width + ", height " + rect.Height + "}";
+        }
+
+        // A whole number of an object of the arguments (cells, an item of rects), at least the minimum; absent when
+        // missing, or refused when absent is null
+        private static int Integer(JObject item, string name, string what, int minimum, int? absent = null)
+        {
+            JToken value = item[name];
+            if (value == null && absent.HasValue)
+            {
+                return absent.Value;
+            }
+            if (value == null || value.Type != JTokenType.Integer || (long)value < minimum || (long)value > int.MaxValue)
+            {
+                throw new AGSEditorException(what + " needs " + name + " as a whole number of at least " + minimum + ".");
+            }
+            return (int)value;
+        }
+
+        // The rectangles of the picture that cells, rects or neither give, each inside the picture: the file's picture is
+        // read for its size (the store refuses a file that is no picture)
+        private static List<System.Drawing.Rectangle> PictureRectangles(IProjectFrontEnd frontEnd, string toolName, JObject arguments, string file)
+        {
+            JObject cells = arguments["cells"] as JObject;
+            JArray rects = arguments["rects"] as JArray;
+            if (cells != null && rects != null)
+            {
+                throw new AGSEditorException(toolName + " takes cells or rects, not both.");
+            }
+            System.Drawing.Size size = frontEnd.Sprites.ImageSize(file);
+            string picture = System.IO.Path.GetFileName(file) + " (" + size.Width + " x " + size.Height + ")";
+            if (cells != null)
+            {
+                string direction = (string)cells["direction"] ?? "Right";
+                if (direction != "Right" && direction != "Down")
+                {
+                    throw new AGSEditorException("cells takes the direction Right or Down, not " + direction + ".");
+                }
+                int count = Integer(cells, "count", "cells", 1);
+                var sheet = new Utils.SpriteSheet(new System.Drawing.Point(Integer(cells, "x", "cells", 0), Integer(cells, "y", "cells", 0)),
+                    new System.Drawing.Size(Integer(cells, "width", "cells", 1), Integer(cells, "height", "cells", 1)),
+                    new System.Drawing.Size(Integer(cells, "marginX", "cells", 0, 0), Integer(cells, "marginY", "cells", 0, 0)),
+                    direction == "Down" ? SpriteImportTilingDirection.Down : SpriteImportTilingDirection.Right, count);
+                List<System.Drawing.Rectangle> grid = sheet.GetSpriteSelections(size).ToList();
+                if (grid.Count < count)
+                {
+                    throw new AGSEditorException("Only " + grid.Count + " of the " + count + " cells fit in " + picture + ".");
+                }
+                return grid;
+            }
+            if (rects == null)
+            {
+                return new List<System.Drawing.Rectangle> { new System.Drawing.Rectangle(System.Drawing.Point.Empty, size) };
+            }
+            if (rects.Count == 0)
+            {
+                throw new AGSEditorException("rects is empty: give at least one rectangle, or leave rects out for the whole picture.");
+            }
+            var list = new List<System.Drawing.Rectangle>();
+            foreach (JObject item in rects)
+            {
+                var rect = new System.Drawing.Rectangle(Integer(item, "x", "An item of rects", int.MinValue), Integer(item, "y", "An item of rects", int.MinValue),
+                    Integer(item, "width", "An item of rects", int.MinValue), Integer(item, "height", "An item of rects", int.MinValue));
+                if (rect.Width < 1 || rect.Height < 1)
+                {
+                    throw new AGSEditorException("The rectangle " + RectangleText(rect) + " is empty.");
+                }
+                if (!Utils.SpriteSheet.SelectionFitsWithinBounds(rect, size))
+                {
+                    throw new AGSEditorException("The rectangle " + RectangleText(rect) + " is not inside " + picture + ".");
+                }
+                list.Add(rect);
+            }
+            return list;
+        }
+
+        private static SpriteImportTransparency Transparency(JToken token, SpriteImportTransparency absent)
+        {
+            SpriteImportTransparency transparency;
+            if (token == null)
+            {
+                return absent;
+            }
+            if (!Enum.TryParse((string)token, false, out transparency) || !Enum.IsDefined(typeof(SpriteImportTransparency), (string)token))
+            {
+                throw new AGSEditorException("transparency takes one of " + string.Join(", ", Enum.GetNames(typeof(SpriteImportTransparency))) +
+                    ", not " + (string)token + ".");
+            }
+            return transparency;
+        }
+
+        private static JObject ImportSprites(IProjectFrontEnd frontEnd, JObject arguments, ScriptRefresh refresh)
+        {
+            Game game = frontEnd.Game;
+            string folder = (string)arguments["folder"];
+            if (folder.Length > 0 && folder.Split('/').Any(name => name.Length == 0))
+            {
+                return ErrorResult("The sprite folder " + folder + " has an empty name in its path: name it as list Sprites does, the " +
+                    "folders' names joined with / (\"\" for the root).");
+            }
+            string file = PictureFile(game, arguments);
+            List<System.Drawing.Rectangle> rects = PictureRectangles(frontEnd, "import_sprites", arguments, file);
+
+            List<string> names = null;
+            if (arguments["names"] != null)
+            {
+                names = arguments["names"].Select(n => (string)n).ToList();
+                if (names.Count != rects.Count)
+                {
+                    return ErrorResult("names has " + names.Count + " names for " + rects.Count + " sprites: give one for each sprite, " +
+                        "null or \"\" for none.");
+                }
+                var given = new HashSet<string>();
+                foreach (string name in names.Where(n => !string.IsNullOrEmpty(n)))
+                {
+                    // By the rule of the sprite's ScriptName, as set takes it: the setter's check, then the names in use
+                    var probe = new Sprite(-1, 0, 0);
+                    try
+                    {
+                        probe.ScriptName = name;
+                    }
+                    catch (AGS.Types.InvalidDataException ex)
+                    {
+                        return ErrorResult("names: " + ex.Message);
+                    }
+                    string used = EditRules.CheckName(game, probe, "ScriptName", probe.ScriptName);
+                    if (used != null)
+                    {
+                        return ErrorResult("names: " + probe.ScriptName + ": " + used);
+                    }
+                    if (!given.Add(probe.ScriptName))
+                    {
+                        return ErrorResult("names: " + probe.ScriptName + " is given twice.");
+                    }
+                }
+            }
+            SpriteImportTransparency transparency = Transparency(arguments["transparency"], SpriteImportTransparency.LeaveAsIs);
+            // Sprite 0 is the default sprite: the others' numbers go from 1 to MaxSprites - 1
+            int have = game.RootSpriteFolder.GetAllSpritesFromAllSubFolders().Count(s => s.Number > 0);
+            int room = frontEnd.Sprites.MaxSprites - 1;
+            if (have + rects.Count > room)
+            {
+                return ErrorResult("The sprite numbers go from 1 to " + room + " (below " + frontEnd.Sprites.MaxSprites + "): the project has " +
+                    have + " sprites, and " + rects.Count + " more do not fit.");
+            }
+
+            var command = new ImportSpritesCommand(game, frontEnd.Sprites, folder, file, rects, names, transparency);
+            frontEnd.Changes.Execute(command);
+            return Result(new JObject
+            {
+                ["sprites"] = new JArray(command.Sprites.Select(s => new JObject
+                {
+                    ["number"] = s.Number,
+                    ["name"] = s.ScriptName.Length > 0 ? (JToken)s.ScriptName : JValue.CreateNull(),
+                    ["width"] = s.Width,
+                    ["height"] = s.Height,
+                }).Cast<object>().ToArray()),
+                ["folder"] = folder,
+                ["folderCreated"] = command.FolderCreated,
+                ["unsaved"] = Unsaved(frontEnd),
+            });
+        }
+
+        private static JObject ReplaceSprites(IProjectFrontEnd frontEnd, JObject arguments, ScriptRefresh refresh)
+        {
+            Game game = frontEnd.Game;
+            var sprites = new List<Sprite>();
+            foreach (JToken item in arguments["sprites"])
+            {
+                // As the path Sprites/<item> finds it, as picture does
+                Sprite sprite = EntityPaths.Resolve(game, "Sprites/" + (string)item) as Sprite;
+                if (sprite == null)
+                {
+                    return ErrorResult("The project has no sprite " + (string)item + ".");
+                }
+                if (sprites.Any(s => ReferenceEquals(s, sprite)))
+                {
+                    return ErrorResult("Sprite " + sprite.Number + " is named twice in sprites: give each sprite once.");
+                }
+                sprites.Add(sprite);
+            }
+            if (sprites.Count == 0)
+            {
+                return ErrorResult("sprites is empty: give the numbers or script names of the sprites to replace.");
+            }
+            string file = PictureFile(game, arguments);
+            List<System.Drawing.Rectangle> rects = PictureRectangles(frontEnd, "replace_sprites", arguments, file);
+            if (rects.Count != sprites.Count)
+            {
+                return ErrorResult("Each sprite takes one rectangle of the picture, in order: " + sprites.Count +
+                    (sprites.Count == 1 ? " sprite and " : " sprites and ") + rects.Count + (rects.Count == 1 ? " rectangle" : " rectangles") +
+                    (arguments["cells"] == null && arguments["rects"] == null ? " (the whole picture, without cells or rects)." : "."));
+            }
+            SpriteImportTransparency? transparency = arguments["transparency"] == null ? (SpriteImportTransparency?)null :
+                Transparency(arguments["transparency"], SpriteImportTransparency.LeaveAsIs);
+
+            var command = new ReplaceSpritesCommand(game, frontEnd.Sprites, sprites, file, rects, transparency);
+            frontEnd.Changes.Execute(command);
+            return Result(new JObject
+            {
+                ["sprites"] = new JArray(command.Sprites.Select((s, i) => new JObject
+                {
+                    ["number"] = s.Number,
+                    ["width"] = s.Width,
+                    ["height"] = s.Height,
+                    ["oldWidth"] = command.OldSizes[i].Width,
+                    ["oldHeight"] = command.OldSizes[i].Height,
+                    ["transparency"] = command.Transparencies[i].ToString(),
+                }).Cast<object>().ToArray()),
+                ["unsaved"] = Unsaved(frontEnd),
+            });
         }
 
         private static JObject Undo(IProjectFrontEnd frontEnd, JObject arguments, ScriptRefresh refresh)

@@ -11,14 +11,15 @@ namespace AGS.Editor
     /// says where they came from ("sprite 3" for a sprite of the game the store has not changed, "hero.png
     /// 0,0,16,16" for an import or a replace); a picture file is a name with a size (Images). An import makes
     /// sprites with the lowest free number from 1 and adds them to the folder; a change sets Modified. Each call
-    /// is recorded (Calls: the member's name, then its arguments), and FailNext makes the next call of a member
-    /// throw an AGSEditorException without a change. A picture is drawn by SpriteSheetPicture with a sprite of
+    /// is recorded (Calls: the member's name, then its arguments), and FailNext makes the next call of a member,
+    /// or the one after those it lets pass, throw an AGSEditorException without a change. A picture is drawn by SpriteSheetPicture with a sprite of
     /// one color per number at the model's size.
     /// </summary>
     internal sealed class FakeSpriteStore : ISpriteStore
     {
         private readonly Func<Game> _game;
         private readonly Dictionary<string, string> _failures = new Dictionary<string, string>();
+        private readonly Dictionary<string, int> _passing = new Dictionary<string, int>();
 
         // The pixels that the store made or put, by number
         public readonly Dictionary<int, string> Pixels = new Dictionary<int, string>();
@@ -50,9 +51,11 @@ namespace AGS.Editor
             get { return Max; }
         }
 
-        public void FailNext(string member, string message)
+        // The call of the member after the passing ones throws
+        public void FailNext(string member, string message, int passing = 0)
         {
             _failures[member] = message;
+            _passing[member] = passing;
         }
 
         // The tag of the number's pixels, null where there are none
@@ -74,7 +77,7 @@ namespace AGS.Editor
         {
             Calls.Add(string.Join(" ", new object[] { member }.Concat(arguments)));
             string message;
-            if (_failures.TryGetValue(member, out message))
+            if (_failures.TryGetValue(member, out message) && _passing[member]-- == 0)
             {
                 _failures.Remove(member);
                 throw new AGSEditorException(message);
@@ -171,6 +174,10 @@ namespace AGS.Editor
             Pixels[sprite.Number] = ((TaggedPixels)pixels).Tag;
             Removed.Remove(sprite.Number);
             Modified = true;
+            // What the editor's put writes into the model from the pixels (ReplaceSpriteWithBitmap): no room of the palette,
+            // the depth of the slot (32 here)
+            sprite.ColorsLockedToRoom = null;
+            sprite.ColorDepth = 32;
         }
 
         public void Remove(Sprite sprite)
@@ -179,6 +186,17 @@ namespace AGS.Editor
             Pixels.Remove(sprite.Number);
             Removed.Add(sprite.Number);
             Modified = true;
+        }
+
+        /// <summary>
+        /// What a test says uses a sprite, as the editor's check of a delete would find it.
+        /// </summary>
+        public readonly Dictionary<int, string> UsedBy = new Dictionary<int, string>();
+
+        public string Uses(int number)
+        {
+            string uses;
+            return UsedBy.TryGetValue(number, out uses) ? uses : null;
         }
 
         public SpritePicture Picture(IList<int> numbers, int scale, int page)

@@ -32,7 +32,7 @@ namespace AGS.Editor
             _guiController = guiController;
             _tasks = tasks;
             _frontEnd = new EditorFrontEnd(editor, new EditorCallDispatcher(mainForm), () => _testRunning || _editor.Debugger.IsActive,
-                new EditorSpriteStore(Factory.NativeProxy));
+                new EditorSpriteStore(Factory.NativeProxy, editor));
             Factory.Events.GamePostLoad += Events_GamePostLoad;
             _editor.Settings.PropertyChanged += Settings_PropertyChanged;
             _editor.Changes.CommandRun += Changes_CommandRun;
@@ -120,7 +120,9 @@ namespace AGS.Editor
                     }
                 }
             }
-            else if (!(e.Command is LinkHandlersCommand))
+            // The sprite manager follows a sprite command itself (the root folder's SpritesUpdated); the grid's values and
+            // the panes that draw a sprite are shown again here
+            else if (!(e.Command is LinkHandlersCommand || e.Command is ImportSpritesCommand || e.Command is ReplaceSpritesCommand))
             {
                 return;
             }

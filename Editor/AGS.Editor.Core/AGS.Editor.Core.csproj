@@ -83,11 +83,14 @@
     <Compile Include="Changes\UndoRedoMenuItems.cs" />
     <Compile Include="Changes\DocumentKind.cs" />
     <Compile Include="Changes\IProjectCommand.cs" />
+    <Compile Include="Changes\ImportSpritesCommand.cs" />
     <Compile Include="Changes\LinkHandlersCommand.cs" />
     <Compile Include="Changes\ProjectDocument.cs" />
     <Compile Include="Changes\NothingChangedException.cs" />
     <Compile Include="Changes\PropertyChange.cs" />
+    <Compile Include="Changes\ReplaceSpritesCommand.cs" />
     <Compile Include="Changes\SetPropertiesCommand.cs" />
+    <Compile Include="Changes\SpriteFields.cs" />
     <Compile Include="Entities\UpgradeGame\IUpgradeGameTask.cs" />
     <Compile Include="Entities\UpgradeGame\UpgradeGameCommonTask.cs" />
     <Compile Include="Entities\UpgradeGame\UpgradeGameEventArgs.cs" />

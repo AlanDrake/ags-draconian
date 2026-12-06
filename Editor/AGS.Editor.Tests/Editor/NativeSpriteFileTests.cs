@@ -1,11 +1,15 @@
+using AGS.Editor.Utils;
 using AGS.Native;
 using AGS.Types;
 using NUnit.Framework;
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Runtime.Serialization;
 
 namespace AGS.Editor
 {
@@ -283,7 +287,195 @@ namespace AGS.Editor
 
         private EditorSpriteStore Store()
         {
-            return new EditorSpriteStore(new NativeProxy(_native));
+            return new EditorSpriteStore(new NativeProxy(_native), _editor);
+        }
+
+        // The game of the store's import, replace and put
+        private Game _game;
+        private AGSEditor _editor;
+
+        // SpriteTools, which the store calls as the editor's sprite manager does, reaches the library and the game
+        // through the editor's singletons (Factory.NativeProxy, Factory.AGSEditor.CurrentGame): they get the fixture's
+        // library and a game of 32-bit colors in the project's folder, with the model's sprites 0 and 1 of
+        // LoadTwoSprites, and the library the game's settings, as the editor gives them at a load. AGSEditor is made
+        // without its constructor, which starts the editor; SpriteTools reads only its game
+        private Game LoadTheEditorsGame()
+        {
+            _game = new Game();
+            _game.DirectoryPath = _project;
+            _game.Settings.ColorDepth = GameColorDepth.TrueColor;
+            _game.RootSpriteFolder.Sprites.Add(new Sprite(0, 2, 2, 32, false));
+            _game.RootSpriteFolder.Sprites.Add(new Sprite(1, 3, 5, 32, false));
+            AGSEditor editor = _editor = (AGSEditor)FormatterServices.GetUninitializedObject(typeof(AGSEditor));
+            typeof(AGSEditor).GetField("_game", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(editor, _game);
+            SetEditorSingletons(editor, new NativeProxy(_native));
+            _native.GameSettingsChanged(_game);
+            return _game;
+        }
+
+        private static void SetEditorSingletons(AGSEditor editor, NativeProxy native)
+        {
+            typeof(AGSEditor).GetField("_instance", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, editor);
+            typeof(NativeProxy).GetField("_instance", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, native);
+        }
+
+        [TearDown]
+        public void LetTheEditorsGameGo()
+        {
+            SetEditorSingletons(null, null);
+            _game = null;
+            _editor = null;
+        }
+
+        // A picture of 2 by 2 cells of 3 by 2 pixels, each cell of one color of CellColors, row by row
+        private static readonly Color[] CellColors =
+        {
+            Color.FromArgb(255, 200, 10, 10), Color.FromArgb(255, 10, 200, 10), Color.FromArgb(255, 10, 10, 200), Color.FromArgb(255, 200, 200, 10),
+        };
+
+        private string WriteSheet()
+        {
+            string file = Path.Combine(_project, "sheet.png");
+            using (var image = new Bitmap(6, 4, PixelFormat.Format32bppArgb))
+            {
+                for (int y = 0; y < 4; ++y)
+                    for (int x = 0; x < 6; ++x)
+                        image.SetPixel(x, y, CellColors[(y / 2) * 2 + x / 3]);
+                image.Save(file, ImageFormat.Png);
+            }
+            return file;
+        }
+
+        private static readonly Rectangle[] SheetCells = new SpriteSheet(new Point(0, 0), new Size(3, 2), new Size(0, 0),
+            SpriteImportTilingDirection.Right, 4).GetSpriteSelections(new Size(6, 4)).ToArray();
+
+        // The sprite of the slot is of the size and of one color
+        private void AssertSprite(int number, int width, int height, Color color)
+        {
+            Assert.That(_native.DoesSpriteExist(number), Is.True, "sprite " + number);
+            using (Bitmap sprite = _native.GetSpriteBitmap(number))
+            {
+                Assert.That(sprite.Size, Is.EqualTo(new Size(width, height)), "sprite " + number);
+                for (int y = 0; y < height; ++y)
+                    for (int x = 0; x < width; ++x)
+                        Assert.That(sprite.GetPixel(x, y).ToArgb(), Is.EqualTo(color.ToArgb()), "sprite " + number + " at " + x + "," + y);
+            }
+        }
+
+        // The sheet's four cells into a new folder; undo empties their slots, and the redo puts the same pixels into the
+        // same slots (ISpriteStore.Put into a slot that Remove emptied), with the same Sprite objects
+        [Test]
+        public void AnImportOfASheetIsUndoneAndMadeAgainWithTheSamePixels()
+        {
+            LoadTwoSprites();
+            Game game = LoadTheEditorsGame();
+            string sheet = WriteSheet();
+            var changes = new CommandStack();
+            var command = new ImportSpritesCommand(game, Store(), "Sheet", sheet, SheetCells, new[] { "spr_a", null, null, null },
+                SpriteImportTransparency.LeaveAsIs);
+
+            changes.Execute(command);
+
+            Sprite[] made = command.Sprites.ToArray();
+            Assert.That(made.Select(s => s.Number), Is.EqualTo(new[] { 2, 3, 4, 5 }));
+            for (int i = 0; i < 4; ++i)
+            {
+                AssertSprite(2 + i, 3, 2, CellColors[i]);
+                Assert.That(new[] { made[i].Width, made[i].Height, made[i].ColorDepth }, Is.EqualTo(new[] { 3, 2, 32 }));
+            }
+            // A file inside the project's folder is stored relative to it, as the editor's import stores it
+            Assert.That(made[3].SourceFile, Is.EqualTo("sheet.png"));
+            Assert.That(new[] { made[3].OffsetX, made[3].OffsetY, made[3].ImportWidth, made[3].ImportHeight }, Is.EqualTo(new[] { 3, 2, 3, 2 }));
+            Assert.That(made[3].ImportAsTile, Is.True);
+            Assert.That(made[0].ScriptName, Is.EqualTo("SPR_A"));
+            Assert.That(game.RootSpriteFolder.SubFolders.Cast<SpriteFolder>().Single(f => f.Name == "Sheet").Sprites, Is.EqualTo(made));
+
+            changes.Undo();
+            Assert.That(Enumerable.Range(2, 4).Select(n => _native.DoesSpriteExist(n)), Is.All.False);
+            Assert.That(game.RootSpriteFolder.SubFolders.Cast<SpriteFolder>().Any(f => f.Name == "Sheet"), Is.False);
+            AssertSprite(1, 3, 5, Color.Blue);
+
+            changes.Redo();
+            for (int i = 0; i < 4; ++i)
+            {
+                AssertSprite(2 + i, 3, 2, CellColors[i]);
+                Assert.That(game.RootSpriteFolder.FindSpriteByID(2 + i, true), Is.SameAs(made[i]));
+                Assert.That(new[] { made[i].Width, made[i].Height, made[i].ColorDepth }, Is.EqualTo(new[] { 3, 2, 32 }));
+            }
+            Assert.That(made[3].SourceFile, Is.EqualTo("sheet.png"));
+        }
+
+        // The whole picture without a sheet: not a tile; a rectangle outside the picture is refused and makes nothing
+        [Test]
+        public void TheStoreImportsAWholePictureAndRefusesARectangleOutsideIt()
+        {
+            LoadTwoSprites();
+            Game game = LoadTheEditorsGame();
+            string sheet = WriteSheet();
+            EditorSpriteStore store = Store();
+
+            IList<Sprite> whole = store.Import(game.RootSpriteFolder, sheet, new[] { new Rectangle(0, 0, 6, 4) }, SpriteImportTransparency.LeaveAsIs);
+            Assert.That(whole.Single().ImportAsTile, Is.False);
+            Assert.That(new[] { whole[0].Width, whole[0].Height }, Is.EqualTo(new[] { 6, 4 }));
+            Assert.That(game.RootSpriteFolder.Sprites.Last(), Is.SameAs(whole[0]));
+
+            int count = game.RootSpriteFolder.Sprites.Count;
+            Assert.That(Assert.Throws<AGSEditorException>(() => store.Import(game.RootSpriteFolder, sheet,
+                new[] { new Rectangle(0, 0, 3, 2), new Rectangle(4, 0, 3, 2) }, SpriteImportTransparency.LeaveAsIs)).Message, Does.Contain("sheet.png"));
+            Assert.That(game.RootSpriteFolder.Sprites.Count, Is.EqualTo(count));
+            Assert.That(_native.DoesSpriteExist(3), Is.False);
+        }
+
+        // Sprite 1 (blue, 3 by 5) replaced with the sheet's last cell: its pixels and the fields of the import; undo puts
+        // back the old pixels and fields, a redo the new ones
+        [Test]
+        public void AReplaceIsUndoneWithTheOldPixels()
+        {
+            LoadTwoSprites();
+            Game game = LoadTheEditorsGame();
+            string sheet = WriteSheet();
+            Sprite one = game.RootSpriteFolder.FindSpriteByID(1, false);
+            var changes = new CommandStack();
+
+            changes.Execute(new ReplaceSpritesCommand(game, Store(), new[] { one }, sheet, new[] { SheetCells[3] }, SpriteImportTransparency.LeaveAsIs));
+
+            AssertSprite(1, 3, 2, CellColors[3]);
+            Assert.That(new[] { one.Width, one.Height, one.OffsetX, one.OffsetY }, Is.EqualTo(new[] { 3, 2, 3, 2 }));
+            Assert.That(one.SourceFile, Is.EqualTo("sheet.png"));
+            Assert.That(one.ImportAsTile, Is.True);
+
+            changes.Undo();
+            AssertSprite(1, 3, 5, Color.Blue);
+            Assert.That(new[] { one.Width, one.Height, one.OffsetX, one.OffsetY }, Is.EqualTo(new[] { 3, 5, 0, 0 }));
+            Assert.That(one.SourceFile, Is.EqualTo(string.Empty));
+            Assert.That(one.ImportAsTile, Is.False);
+            AssertSprite(0, 2, 2, Color.Red);
+
+            changes.Redo();
+            AssertSprite(1, 3, 2, CellColors[3]);
+            Assert.That(one.SourceFile, Is.EqualTo("sheet.png"));
+        }
+
+        // The editor's save after an import and its undo writes the file it wrote before the import, but its ID
+        [Test]
+        public void AnUndoneImportLeavesTheSavedSpriteFileAsBefore()
+        {
+            LoadTwoSprites();
+            Game game = LoadTheEditorsGame();
+            string sheet = WriteSheet();
+            Environment.SetEnvironmentVariable("TMP", _dir);
+            game.Settings.OptimizeSpriteStorage = true; // other storage than the file's: the first save writes it
+            _native.SaveGame(game);
+            byte[] before = File.ReadAllBytes(ProjectSpriteFile);
+            var changes = new CommandStack();
+
+            changes.Execute(new ImportSpritesCommand(game, Store(), "Sheet", sheet, SheetCells, null, SpriteImportTransparency.LeaveAsIs));
+            changes.Undo();
+            _native.SaveGame(game);
+
+            byte[] after = File.ReadAllBytes(ProjectSpriteFile);
+            Assert.That(after.Length, Is.EqualTo(before.Length));
+            Assert.That(after.Take(16).Concat(after.Skip(20)), Is.EqualTo(before.Take(16).Concat(before.Skip(20))));
         }
 
         private static Bitmap Solid(int width, int height, Color color)
@@ -316,6 +508,9 @@ namespace AGS.Editor
         {
             LoadTwoSprites();
             EditorSpriteStore store = Store();
+            // The library's flag of a change outlives the load of another sprite file (LoadNewSpriteFile keeps it): a test
+            // that changed the sprites before this one leaves it set
+            bool modified = store.Modified;
 
             using (ISpritePixels kept = store.Keep(1))
             {
@@ -329,7 +524,7 @@ namespace AGS.Editor
                 Assert.That(sprite.GetPixel(0, 0).ToArgb(), Is.EqualTo(Color.Blue.ToArgb()), "a copy");
             }
             Assert.That(Assert.Throws<AGSEditorException>(() => store.Keep(7)).Message, Does.Contain("7"));
-            Assert.That(store.Modified, Is.False);
+            Assert.That(store.Modified, Is.EqualTo(modified), "a keep changes nothing");
             Assert.That(store.MaxSprites, Is.EqualTo(90000));
         }
 

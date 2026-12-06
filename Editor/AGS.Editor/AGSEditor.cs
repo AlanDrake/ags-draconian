@@ -926,27 +926,39 @@ namespace AGS.Editor
 			return evArgs.AllowDelete;
 		}
 
-        public void DeleteSprite(Sprite sprite)
+        /// <summary>
+        /// Why DeleteSprite refuses the sprite now: what uses it (SpriteTools.GetSpriteUsageReport), or an editor
+        /// component that does not allow it (PreDeleteSprite, which the room open in its editor answers with a
+        /// message of its own); null when nothing keeps it. The MCP server's undo of an import asks it too.
+        /// </summary>
+        public string SpriteDeletionRefusal(int spriteNumber)
         {
-            string usageReport = SpriteTools.GetSpriteUsageReport(sprite.Number, _game);
+            string usageReport = SpriteTools.GetSpriteUsageReport(spriteNumber, _game);
             if (usageReport != null)
             {
-                throw new SpriteInUseException("Cannot delete a sprite because it is in use:" + Environment.NewLine + usageReport);
+                return "Cannot delete a sprite because it is in use:" + Environment.NewLine + usageReport;
             }
-            else if (AboutToDeleteSprite(sprite.Number))
+            if (!AboutToDeleteSprite(spriteNumber))
             {
-                SpriteFolder parent = _game.RootSpriteFolder.FindFolderThatContainsSprite(sprite.Number);
-                if (parent == null)
-                {
-                    throw new AGSEditorException("The sprite " + sprite.Number + " could not be found in any sprite folders");
-                }
-                parent.Sprites.Remove(sprite);
-                Factory.NativeProxy.DeleteSprite(sprite);
+                return "An editor component did not allow sprite " + spriteNumber + " to be deleted";
             }
-            else
+            return null;
+        }
+
+        public void DeleteSprite(Sprite sprite)
+        {
+            string refusal = SpriteDeletionRefusal(sprite.Number);
+            if (refusal != null)
             {
-                throw new SpriteInUseException("An editor component did not allow sprite " + sprite.Number + " to be deleted");
+                throw new SpriteInUseException(refusal);
             }
+            SpriteFolder parent = _game.RootSpriteFolder.FindFolderThatContainsSprite(sprite.Number);
+            if (parent == null)
+            {
+                throw new AGSEditorException("The sprite " + sprite.Number + " could not be found in any sprite folders");
+            }
+            parent.Sprites.Remove(sprite);
+            Factory.NativeProxy.DeleteSprite(sprite);
         }
 
         /// <summary>

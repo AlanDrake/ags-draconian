@@ -129,6 +129,7 @@
     <Compile Include="Editor\McpServerTests.cs" />
     <Compile Include="Editor\MessageCaptureTests.cs" />
     <Compile Include="Editor\NativeSpriteFileTests.cs" />
+    <Compile Include="Editor\SpriteCommandsTests.cs" />
     <Compile Include="Editor\SpriteSheetPictureTests.cs" />
     <Compile Include="Editor\ObjectIDRepairTests.cs" />
     <Compile Include="Editor\PipeTransportTests.cs" />

@@ -64,6 +64,14 @@ namespace AGS.Editor
         void Remove(Sprite sprite);
 
         /// <summary>
+        /// What keeps the sprite of the number from being deleted, as the editor's own delete refuses it (the
+        /// views, cursors, inventory items, GUIs and the rest that use it, or an editor component, such as the
+        /// room open in its editor): a text that a client can read, one use a line; null or empty when nothing
+        /// does.
+        /// </summary>
+        string Uses(int number);
+
+        /// <summary>
         /// Whether the sprites changed since the sprite file was loaded or saved: the next save writes the
         /// sprite file. An undo back to the save does not clear it; only a save does.
         /// </summary>

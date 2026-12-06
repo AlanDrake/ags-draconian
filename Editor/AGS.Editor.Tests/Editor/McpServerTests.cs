@@ -130,7 +130,7 @@ namespace AGS.Editor
             JArray tools = (JArray)Answer(Request(2, "tools/list"))["result"]["tools"];
 
             Assert.That(tools.Select(t => (string)t["name"]), Is.EqualTo(new[] {
-                "get_state", "list", "describe", "get", "picture", "set", "undo", "redo", "save_all", "build", "compile" }));
+                "get_state", "list", "describe", "get", "picture", "set", "import_sprites", "replace_sprites", "undo", "redo", "save_all", "build", "compile" }));
             foreach (JObject tool in tools)
             {
                 Assert.That((string)tool["description"], Is.Not.Empty);
@@ -220,7 +220,7 @@ namespace AGS.Editor
             JObject call = CompleteResult(Answer(Request(2, "tools/call", "{\"name\":\"get_state\",\"arguments\":{}," + Meta() + "}")));
 
             Assert.That(list["tools"].Select(t => (string)t["name"]), Is.EqualTo(new[] {
-                "get_state", "list", "describe", "get", "picture", "set", "undo", "redo", "save_all", "build", "compile" }));
+                "get_state", "list", "describe", "get", "picture", "set", "import_sprites", "replace_sprites", "undo", "redo", "save_all", "build", "compile" }));
             AssertCacheable(list);
             Assert.That((bool)call["isError"], Is.True);
             Assert.That((string)call["content"][0]["text"], Is.EqualTo("No project is open in the editor."));
@@ -267,7 +267,7 @@ namespace AGS.Editor
             JObject list = (JObject)Answer(Request(1, "tools/list", "{\"_meta\":{\"progressToken\":1}}"))["result"];
             JObject call = (JObject)Answer(Request(2, "tools/call", "{\"name\":\"get_state\"}"))["result"];
 
-            Assert.That(list["tools"].Count(), Is.EqualTo(11));
+            Assert.That(list["tools"].Count(), Is.EqualTo(ProjectTools.ListTools().Count));
             foreach (JObject result in new[] { list, call })
             {
                 Assert.That(result["resultType"], Is.Null);
@@ -283,7 +283,7 @@ namespace AGS.Editor
         {
             JObject list = (JObject)Answer(Request(1, "tools/list", "{" + Meta("2025-11-25") + "}"))["result"];
 
-            Assert.That(list["tools"].Count(), Is.EqualTo(11));
+            Assert.That(list["tools"].Count(), Is.EqualTo(ProjectTools.ListTools().Count));
             Assert.That(list["resultType"], Is.Null);
         }
 
@@ -387,7 +387,7 @@ namespace AGS.Editor
             Assert.That((string)response["id"], Is.EqualTo("x"));
             Assert.That((bool)response["result"]["isError"], Is.True);
             Assert.That((string)response["result"]["content"][0]["text"], Is.EqualTo("nobody"));
-            Assert.That(JObject.Parse(bridge.Handle(Request(1, "tools/list")))["result"]["tools"].Count(), Is.EqualTo(11),
+            Assert.That(JObject.Parse(bridge.Handle(Request(1, "tools/list")))["result"]["tools"].Count(), Is.EqualTo(ProjectTools.ListTools().Count),
                 "the bridge lists the tools itself");
         }
     }

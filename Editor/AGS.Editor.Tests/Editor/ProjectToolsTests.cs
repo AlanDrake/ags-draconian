@@ -2234,8 +2234,8 @@ namespace AGS.Editor
         // the last sentence was lost), and a client loads every description at its start (round 5: the cost of the
         // texts). The instructions stay under 2,600 characters, a description under 3,000 and all of them under 12,200 (the
         // texts as decided were 11,453 with undo's 15 more: over the 11,000 asked for, which the supervisor decided; the
-        // tenth tool, compile, raised the bound from 11,500; picture's 675 characters raised it from 12,200, and the
-        // sprite file in get_state's text was paid for by cuts in the same text); they say what round 4 made exact (where
+        // tenth tool, compile, raised the bound from 11,500; picture's 675 characters raised it from 12,200, import_sprites'
+        // 792 and replace_sprites' 689 from there, and the sprite file in get_state's text was paid for by cuts in the same text); they say what round 4 made exact (where
         // to clear a file changed on disk, the refusal says: round three's test)
         [Test]
         public void NoTextIsLongerThanAClientShows()
@@ -2249,10 +2249,19 @@ namespace AGS.Editor
             }
             TestContext.Progress.WriteLine("The texts: the instructions " + ProjectTools.Instructions.Length +
                 " characters, the descriptions together " + all);
-            Assert.That(all, Is.LessThan(12200 + 675), "the descriptions together");
-            Assert.That(((string)ProjectTools.ListTools().Single(t => (string)t["name"] == "picture")["description"]).Length,
-                Is.LessThan(900), "a new tool's description");
+            Assert.That(all, Is.LessThan(12200 + 675 + 792 + 689), "the descriptions together");
             Func<string, string> text = name => (string)ProjectTools.ListTools().Single(t => (string)t["name"] == name)["description"];
+            foreach (string name in new[] { "picture", "import_sprites", "replace_sprites" })
+            {
+                Assert.That(text(name).Length, Is.LessThan(900), "a new tool's description: " + name);
+                TestContext.Progress.WriteLine(name + ": " + text(name).Length + " characters");
+            }
+            Assert.That(ProjectTools.Instructions, Does.Contain("import_sprites and replace_sprites change them from picture files"));
+            foreach (string name in new[] { "import_sprites", "replace_sprites" })
+            {
+                Assert.That(text(name), Does.Contain("until save_all").And.Contain("one undo takes the whole call back"), name);
+            }
+            Assert.That(text("replace_sprites"), Does.Contain("a button with that image keeps its width and height"));
             Assert.That(ProjectTools.Instructions, Does.Contain("get without properties gives every name"));
             Assert.That(ProjectTools.Instructions, Does.Contain("picture shows sprites"));
             Assert.That(text("get_state"), Does.Contain(ProjectFormat.SPRITE_FILE_NAME));
@@ -2567,6 +2576,287 @@ namespace AGS.Editor
 
             Ok("save_all");
             Assert.That(Ok("get_state")["unsaved"], Is.Empty, "a save writes it");
+        }
+
+        // --- import_sprites ---
+
+        // A picture file of the fake store, in the project's folder: its full path
+        private string Sheet(string name, int width, int height)
+        {
+            string file = Path.Combine(_project.Directory, name);
+            _frontEnd.SpriteStore.Images[file] = new System.Drawing.Size(width, height);
+            return file;
+        }
+
+        private SpriteFolder FolderAt(string path)
+        {
+            SpriteFolder folder = _project.Game.RootSpriteFolder;
+            foreach (string name in path.Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                folder = folder.SubFolders.Cast<SpriteFolder>().FirstOrDefault(f => f.Name == name);
+                if (folder == null)
+                {
+                    return null;
+                }
+            }
+            return folder;
+        }
+
+        private int[] SpriteNumbers()
+        {
+            return _project.Game.RootSpriteFolder.GetAllSpritesFromAllSubFolders().Select(s => s.Number).OrderBy(n => n).ToArray();
+        }
+
+        // The import dialog's sheet: four cells of a picture, a file relative to the project's folder, names in upper case
+        [Test]
+        public void ImportSpritesGivesTheSpritesItMade()
+        {
+            string sheet = Sheet("sheet.png", 40, 40);
+
+            JObject result = Ok("import_sprites", "{\"file\":\"sheet.png\",\"folder\":\"DrawingSurfaceTests/Walk\",\"cells\":" +
+                "{\"x\":0,\"y\":0,\"width\":16,\"height\":16,\"count\":4,\"marginX\":2,\"marginY\":4},\"names\":[\"spr_walk1\",null,\"\",\"SPR_WALK4\"]," +
+                "\"transparency\":\"TopLeft\"}");
+
+            Assert.That(result["sprites"].ToString(Newtonsoft.Json.Formatting.None), Is.EqualTo(
+                "[{\"number\":5,\"name\":\"SPR_WALK1\",\"width\":16,\"height\":16},{\"number\":6,\"name\":null,\"width\":16,\"height\":16}," +
+                "{\"number\":7,\"name\":null,\"width\":16,\"height\":16},{\"number\":8,\"name\":\"SPR_WALK4\",\"width\":16,\"height\":16}]"));
+            Assert.That((string)result["folder"], Is.EqualTo("DrawingSurfaceTests/Walk"));
+            Assert.That((bool)result["folderCreated"], Is.True);
+            Assert.That(result["unsaved"].Select(d => (string)d), Is.EqualTo(new[] { "Game.agf", ProjectFormat.SPRITE_FILE_NAME }));
+            Assert.That(_frontEnd.SpriteStore.Calls, Is.EqualTo(new[] { "ImageSize " + sheet,
+                "Import Walk " + sheet + " 0,0,16,16 18,0,16,16 0,20,16,16 18,20,16,16 TopLeft" }));
+            Assert.That(FolderAt("DrawingSurfaceTests/Walk").Sprites.Select(s => s.Number), Is.EqualTo(new[] { 5, 6, 7, 8 }));
+
+            JObject state = Ok("get_state");
+            Assert.That(state["lastChanges"].Last().ToString(), Is.EqualTo("Import 4 sprites from sheet.png into sprite folder DrawingSurfaceTests/Walk"));
+            Assert.That((bool)state["canUndo"], Is.True);
+        }
+
+        // Neither cells nor rects: the whole picture; rects: each as given; a folder that exists is not made
+        [Test]
+        public void ImportSpritesTakesTheWholePictureOrItsRectangles()
+        {
+            string hero = Sheet("hero.png", 20, 30);
+
+            JObject whole = Ok("import_sprites", "{\"file\":\"" + hero.Replace("\\", "/") + "\",\"folder\":\"\"}");
+            Assert.That(whole["sprites"][0]["width"].ToString() + "x" + whole["sprites"][0]["height"], Is.EqualTo("20x30"));
+            Assert.That((bool)whole["folderCreated"], Is.False);
+            Assert.That((string)whole["folder"], Is.EqualTo(""));
+            Assert.That(_frontEnd.SpriteStore.Calls.Last(), Is.EqualTo("Import Main " + hero + " 0,0,20,30 LeaveAsIs"), "a full path, the default");
+
+            JObject parts = Ok("import_sprites", "{\"file\":\"hero.png\",\"folder\":\"DrawingSurfaceTests\",\"rects\":[{\"x\":1,\"y\":2,\"width\":3,\"height\":4},{\"x\":0,\"y\":0,\"width\":20,\"height\":30}]}");
+            Assert.That(parts["sprites"].Select(s => (int)s["number"]), Is.EqualTo(new[] { 6, 7 }));
+            Assert.That(_frontEnd.SpriteStore.Calls.Last(), Is.EqualTo("Import DrawingSurfaceTests " + hero + " 1,2,3,4 0,0,20,30 LeaveAsIs"));
+        }
+
+        // One undo takes the whole call back, the folder made too; a redo makes the same sprites again
+        [Test]
+        public void AnImportIsOneStepOfUndoAndRedo()
+        {
+            Sheet("sheet.png", 32, 16);
+            Ok("import_sprites", "{\"file\":\"sheet.png\",\"folder\":\"New/Deeper\",\"cells\":{\"x\":0,\"y\":0,\"width\":16,\"height\":16,\"count\":2}}");
+            Sprite[] made = FolderAt("New/Deeper").Sprites.ToArray();
+
+            JObject undone = Ok("undo");
+            Assert.That((string)undone["undone"], Is.EqualTo("Import 2 sprites from sheet.png into sprite folder New/Deeper"));
+            Assert.That(FolderAt("New"), Is.Null);
+            Assert.That(SpriteNumbers(), Is.EqualTo(new[] { 1, 2, 3, 4 }));
+            Assert.That(undone["unsaved"].Select(d => (string)d), Does.Contain(ProjectFormat.SPRITE_FILE_NAME), "the sprite set changed");
+
+            Ok("redo");
+            Assert.That(FolderAt("New/Deeper").Sprites[0], Is.SameAs(made[0]));
+            Assert.That(FolderAt("New/Deeper").Sprites[1], Is.SameAs(made[1]));
+            Assert.That(_frontEnd.SpriteStore.PixelsOf(6), Does.EndWith("16,0,16,16"));
+            JObject state = Ok("get_state");
+            Assert.That(state["unsaved"].Select(d => (string)d), Is.EqualTo(new[] { "Game.agf", ProjectFormat.SPRITE_FILE_NAME }));
+            Assert.That((bool)state["canRedo"], Is.False);
+        }
+
+        // A set of a new sprite's script name, then undo twice and redo twice: the name is back on the same sprite
+        [Test]
+        public void ASetAfterAnImportIsUndoneAndRedoneWithIt()
+        {
+            Sheet("one.png", 8, 8);
+            Ok("import_sprites", "{\"file\":\"one.png\",\"folder\":\"\"}");
+            Ok("set", "{\"path\":\"Sprites/5\",\"values\":{\"ScriptName\":\"spr_one\"}}");
+            Sprite sprite = _project.Game.RootSpriteFolder.FindSpriteByID(5, true);
+
+            Ok("undo");
+            Ok("undo");
+            Assert.That(_project.Game.RootSpriteFolder.FindSpriteByID(5, true), Is.Null);
+            Ok("redo");
+            Ok("redo");
+
+            Assert.That(_project.Game.RootSpriteFolder.FindSpriteByID(5, true), Is.SameAs(sprite));
+            Assert.That(sprite.ScriptName, Is.EqualTo("SPR_ONE"));
+            Assert.That((int)Ok("get", "{\"path\":\"Sprites/SPR_ONE\",\"properties\":[\"Number\"]}")["values"]["Number"], Is.EqualTo(5));
+        }
+
+        // The window deleted a sprite of the import in between: the undo is refused and changes nothing
+        [Test]
+        public void AnUndoOfAnImportIsRefusedAfterTheWindowDeletedOneOfItsSprites()
+        {
+            Sheet("sheet.png", 32, 16);
+            Ok("import_sprites", "{\"file\":\"sheet.png\",\"folder\":\"\",\"rects\":[{\"x\":0,\"y\":0,\"width\":16,\"height\":16},{\"x\":16,\"y\":0,\"width\":16,\"height\":16}]}");
+            Sprite six = _project.Game.RootSpriteFolder.FindSpriteByID(6, false);
+            _project.Game.RootSpriteFolder.Sprites.Remove(six);
+            _frontEnd.SpriteStore.Remove(six);
+            _frontEnd.SpriteStore.Calls.Clear();
+
+            Assert.That(Error("undo"), Does.Contain("sprite 6").And.Contain("refused"));
+
+            Assert.That(_frontEnd.SpriteStore.Calls, Is.Empty);
+            Assert.That(_project.Game.RootSpriteFolder.FindSpriteByID(5, false), Is.Not.Null);
+            Assert.That((bool)Ok("get_state")["canUndo"], Is.True);
+        }
+
+        // Every refusal comes before anything is made: the project, the store and the stack stay as they were
+        [Test]
+        public void ImportSpritesRefusesBeforeItMakesAnything()
+        {
+            Sheet("sheet.png", 32, 16);
+            _frontEnd.SpriteStore.Max = 7;
+            string cells = "\"cells\":{\"x\":0,\"y\":0,\"width\":16,\"height\":16,\"count\":2}";
+            Func<string, string> refused = arguments =>
+            {
+                string message = Error("import_sprites", arguments);
+                Assert.That(SpriteNumbers(), Is.EqualTo(new[] { 1, 2, 3, 4 }), arguments);
+                Assert.That(FolderAt("New"), Is.Null, arguments);
+                Assert.That(_frontEnd.Changes.CanUndo, Is.False, arguments);
+                Assert.That(_frontEnd.SpriteStore.Modified, Is.False, arguments);
+                // Only the store's failed import may have been called (it takes back what it made)
+                Assert.That(_frontEnd.SpriteStore.Calls.Where(c => !c.StartsWith("ImageSize ") && !c.StartsWith("Import ")), Is.Empty, arguments);
+                Assert.That(_frontEnd.SpriteStore.Calls.Count(c => c.StartsWith("Import ")), Is.EqualTo(message.Contains("cannot be read") ? 1 : 0), arguments);
+                return message;
+            };
+
+            Assert.That(refused("{\"file\":\"sheet.png\",\"folder\":\"New\"," + cells + ",\"rects\":[]}"), Does.Contain("cells").And.Contain("rects"));
+            Assert.That(refused("{\"file\":\"none.png\",\"folder\":\"New\"}"), Does.Contain("none.png"));
+            Assert.That(refused("{\"file\":\"sheet.png\",\"folder\":\"New\",\"cells\":{\"x\":0,\"y\":0,\"width\":16,\"height\":16,\"count\":3}}"),
+                Does.Contain("2"));
+            Assert.That(refused("{\"file\":\"sheet.png\",\"folder\":\"New\",\"cells\":{\"x\":0,\"y\":0,\"width\":16,\"height\":16}}"), Does.Contain("count"));
+            Assert.That(refused("{\"file\":\"sheet.png\",\"folder\":\"New\",\"cells\":{\"x\":0,\"y\":0,\"width\":0,\"height\":16,\"count\":1}}"), Does.Contain("width"));
+            Assert.That(refused("{\"file\":\"sheet.png\",\"folder\":\"New\",\"cells\":{\"x\":0,\"y\":0,\"width\":16,\"height\":16,\"count\":1,\"direction\":\"Up\"}}"),
+                Does.Contain("direction"));
+            Assert.That(refused("{\"file\":\"sheet.png\",\"folder\":\"New\",\"rects\":[{\"x\":20,\"y\":0,\"width\":16,\"height\":16}]}"),
+                Does.Contain("x 20, y 0, width 16, height 16").And.Contain("32 x 16"));
+            Assert.That(refused("{\"file\":\"sheet.png\",\"folder\":\"New\",\"rects\":[{\"x\":0,\"y\":0,\"width\":0,\"height\":16}]}"), Does.Contain("empty"));
+            Assert.That(refused("{\"file\":\"sheet.png\",\"folder\":\"New\",\"rects\":[{\"x\":0,\"y\":0,\"width\":4}]}"), Does.Contain("height"));
+            Assert.That(refused("{\"file\":\"sheet.png\",\"folder\":\"New\",\"rects\":[]}"), Does.Contain("rects"));
+            Assert.That(refused("{\"file\":\"sheet.png\",\"folder\":\"New\",\"rects\":[3]}"), Does.Contain("rects"));
+            Assert.That(refused("{\"file\":\"sheet.png\",\"folder\":\"New\"," + cells + ",\"names\":[\"A\"]}"), Does.Contain("names").And.Contain("2"));
+            Assert.That(refused("{\"file\":\"sheet.png\",\"folder\":\"New\"," + cells + ",\"names\":[\"1A\",null]}"), Does.Contain("1A"));
+            Assert.That(refused("{\"file\":\"sheet.png\",\"folder\":\"New\"," + cells + ",\"names\":[\"spr_circle\",null]}"),
+                Does.Contain("SPR_CIRCLE").And.Contain(EditRules.SCRIPT_NAME_USED));
+            Assert.That(refused("{\"file\":\"sheet.png\",\"folder\":\"New\"," + cells + ",\"names\":[\"spr_x\",\"SPR_X\"]}"), Does.Contain("SPR_X").And.Contain("twice"));
+            Assert.That(refused("{\"file\":\"sheet.png\",\"folder\":\"New\",\"transparency\":\"Magenta\"}"), Does.Contain("Magenta").And.Contain("LeaveAsIs"));
+            Assert.That(refused("{\"file\":\"sheet.png\",\"folder\":\"New//Deeper\"}"), Does.Contain("New//Deeper"));
+            _frontEnd.SpriteStore.Max = 6;
+            Assert.That(refused("{\"file\":\"sheet.png\",\"folder\":\"New\"," + cells + "}"), Does.Contain("6"));
+            _frontEnd.SpriteStore.Max = 90000;
+            _frontEnd.SpriteStore.FailNext("Import", "The sprite file cannot be read.");
+            Assert.That(refused("{\"file\":\"sheet.png\",\"folder\":\"New\"}"), Does.Contain("cannot be read"));
+            Assert.That(Error("import_sprites", "{\"folder\":\"New\"}"), Does.Contain("file"));
+            Assert.That(Error("import_sprites", "{\"file\":\"sheet.png\"}"), Does.Contain("folder"));
+            Assert.That(Error("import_sprites", "{\"file\":\"sheet.png\",\"folder\":\"New\",\"names\":[3]}"), Does.Contain("names"));
+        }
+
+        // --- replace_sprites ---
+
+        private Sprite SpriteNumbered(int number)
+        {
+            return _project.Game.RootSpriteFolder.FindSpriteByID(number, true);
+        }
+
+        // Each sprite, by number or script name, takes a cell in order; the result gives the new and the old sizes
+        [Test]
+        public void ReplaceSpritesGivesTheNewAndTheOldSizes()
+        {
+            string hero = Sheet("hero.png", 40, 16);
+
+            JObject result = Ok("replace_sprites", "{\"sprites\":[3,\"SPR_CIRCLE\"],\"file\":\"hero.png\",\"cells\":{\"x\":0,\"y\":0,\"width\":16,\"height\":16,\"count\":2}," +
+                "\"transparency\":\"NoTransparency\"}");
+
+            Assert.That(result["sprites"].ToString(Newtonsoft.Json.Formatting.None), Is.EqualTo(
+                "[{\"number\":3,\"width\":16,\"height\":16,\"oldWidth\":32,\"oldHeight\":16,\"transparency\":\"NoTransparency\"}," +
+                "{\"number\":1,\"width\":16,\"height\":16,\"oldWidth\":32,\"oldHeight\":16,\"transparency\":\"NoTransparency\"}]"));
+            Assert.That(result["unsaved"].Select(d => (string)d), Is.EqualTo(new[] { "Game.agf", ProjectFormat.SPRITE_FILE_NAME }));
+            Assert.That(_frontEnd.SpriteStore.Calls, Is.EqualTo(new[] { "ImageSize " + hero, "Keep 3", "Keep 1",
+                "Replace 3 " + hero + " 0,0,16,16 NoTransparency", "Replace 1 " + hero + " 16,0,16,16 NoTransparency" }));
+            Assert.That(Ok("get_state")["lastChanges"].Last().ToString(), Is.EqualTo("Replace sprites 3 and 1 from hero.png"));
+            Assert.That(SpriteNumbered(1).ScriptName, Is.EqualTo("SPR_CIRCLE"), "the number, name and folder stay");
+            Assert.That(FolderAt("DrawingSurfaceTests").Sprites.Select(s => s.Number), Is.EqualTo(new[] { 1, 2, 3, 4 }));
+        }
+
+        // Without transparency each sprite keeps the choice it was imported with, as the editor's replace proposes it
+        [Test]
+        public void AReplaceWithoutTransparencyTakesEachSpritesOwn()
+        {
+            string hero = Sheet("hero.png", 40, 16);
+            SpriteNumbered(3).TransparentColor = SpriteImportTransparency.TopLeft;
+            SpriteNumbered(1).TransparentColor = SpriteImportTransparency.NoTransparency;
+
+            JObject result = Ok("replace_sprites", "{\"sprites\":[3,1],\"file\":\"hero.png\",\"cells\":{\"x\":0,\"y\":0,\"width\":16,\"height\":16,\"count\":2}}");
+
+            Assert.That(result["sprites"].Select(s => (string)s["transparency"]), Is.EqualTo(new[] { "TopLeft", "NoTransparency" }));
+            Assert.That(_frontEnd.SpriteStore.Calls.Skip(_frontEnd.SpriteStore.Calls.Count - 2), Is.EqualTo(new[] {
+                "Replace 3 " + hero + " 0,0,16,16 TopLeft", "Replace 1 " + hero + " 16,0,16,16 NoTransparency" }));
+        }
+
+        // One sprite and neither cells nor rects: the whole picture; one undo takes the call back, redo makes it again
+        [Test]
+        public void AReplaceIsOneStepOfUndoAndRedo()
+        {
+            string hero = Sheet("hero.png", 20, 30);
+            SpriteImportTransparency own = SpriteNumbered(2).TransparentColor;
+            Ok("replace_sprites", "{\"sprites\":[2],\"file\":\"hero.png\"}");
+            Assert.That(_frontEnd.SpriteStore.Calls.Last(), Is.EqualTo("Replace 2 " + hero + " 0,0,20,30 " + own));
+
+            Assert.That((string)Ok("undo")["undone"], Is.EqualTo("Replace sprite 2 from hero.png"));
+            Assert.That(new[] { SpriteNumbered(2).Width, SpriteNumbered(2).Height }, Is.EqualTo(new[] { 32, 16 }));
+            Assert.That(_frontEnd.SpriteStore.PixelsOf(2), Is.EqualTo("sprite 2"));
+
+            Ok("redo");
+            Assert.That(new[] { SpriteNumbered(2).Width, SpriteNumbered(2).Height }, Is.EqualTo(new[] { 20, 30 }));
+            Assert.That(_frontEnd.SpriteStore.PixelsOf(2), Is.EqualTo(hero + " 0,0,20,30"));
+            Assert.That((bool)Ok("get_state")["canRedo"], Is.False);
+        }
+
+        // Every refusal comes before anything changes; a replace that fails in the store puts back what it replaced
+        [Test]
+        public void ReplaceSpritesRefusesBeforeItChangesAnything()
+        {
+            string hero = Sheet("hero.png", 32, 16);
+            Func<string, string> refused = arguments =>
+            {
+                string message = Error("replace_sprites", arguments);
+                Assert.That(_frontEnd.Changes.CanUndo, Is.False, arguments);
+                Assert.That(new[] { 1, 2, 3, 4 }.Select(n => _frontEnd.SpriteStore.PixelsOf(n)), Is.EqualTo(new[] { "sprite 1", "sprite 2", "sprite 3", "sprite 4" }), arguments);
+                Assert.That(new[] { 1, 2, 3, 4 }.Select(n => SpriteNumbered(n).Width), Is.All.EqualTo(32), arguments);
+                return message;
+            };
+            string two = "\"rects\":[{\"x\":0,\"y\":0,\"width\":16,\"height\":16},{\"x\":16,\"y\":0,\"width\":16,\"height\":16}]";
+
+            Assert.That(refused("{\"sprites\":[99],\"file\":\"hero.png\"}"), Does.Contain("99"));
+            Assert.That(refused("{\"sprites\":[\"NO_SUCH\"],\"file\":\"hero.png\"}"), Does.Contain("NO_SUCH"));
+            Assert.That(refused("{\"sprites\":[],\"file\":\"hero.png\"}"), Does.Contain("sprites"));
+            Assert.That(refused("{\"sprites\":[1,\"SPR_CIRCLE\"],\"file\":\"hero.png\"," + two + "}"), Does.Contain("1").And.Contain("twice"));
+            Assert.That(refused("{\"sprites\":[1,2],\"file\":\"hero.png\"}"), Does.Contain("2 sprites").And.Contain("1 rectangle"));
+            Assert.That(refused("{\"sprites\":[1,2,3],\"file\":\"hero.png\"," + two + "}"), Does.Contain("3 sprites").And.Contain("2 rectangles"));
+            Assert.That(refused("{\"sprites\":[1],\"file\":\"hero.png\",\"cells\":{\"x\":0,\"y\":0,\"width\":16,\"height\":16,\"count\":2}}"),
+                Does.Contain("1 sprite").And.Contain("2 rectangles"));
+            Assert.That(refused("{\"sprites\":[1],\"file\":\"none.png\"}"), Does.Contain("none.png"));
+            Assert.That(refused("{\"sprites\":[1],\"file\":\"hero.png\",\"rects\":[{\"x\":30,\"y\":0,\"width\":16,\"height\":16}]}"), Does.Contain("not inside"));
+            Assert.That(refused("{\"sprites\":[1],\"file\":\"hero.png\",\"transparency\":\"Pink\"}"), Does.Contain("Pink"));
+            Assert.That(refused("{\"sprites\":[1],\"file\":\"hero.png\",\"cells\":{\"x\":0,\"y\":0,\"width\":16,\"height\":16,\"count\":1},\"rects\":[]}"),
+                Does.Contain("not both"));
+            Assert.That(_frontEnd.SpriteStore.Calls.Where(c => !c.StartsWith("ImageSize ")), Is.Empty, "refused before the store changes a sprite");
+
+            _frontEnd.SpriteStore.FailNext("Replace", "The sprite file cannot be read.", 1);
+            Assert.That(refused("{\"sprites\":[1,2],\"file\":\"hero.png\"," + two + "}"), Does.Contain("cannot be read"));
+            Assert.That(_frontEnd.SpriteStore.Calls.Last(), Is.EqualTo("Put 1 sprite 1"), "the first sprite put back");
+            Assert.That(Error("replace_sprites", "{\"file\":\"hero.png\"}"), Does.Contain("sprites"));
+            Assert.That(Error("replace_sprites", "{\"sprites\":[1]}"), Does.Contain("file"));
         }
     }
 }
