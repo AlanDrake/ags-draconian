@@ -117,6 +117,7 @@
     <Compile Include="Editor\CommandStackTests.cs" />
     <Compile Include="Editor\ConvertToNative\NativeRoomTests.cs" />
     <Compile Include="Editor\CoreAssemblyTests.cs" />
+    <Compile Include="Editor\DialogFilesTests.cs" />
     <Compile Include="Editor\EditRulesTests.cs" />
     <Compile Include="Editor\EditorCallDispatcherTests.cs" />
     <Compile Include="Editor\EntityPathsTests.cs" />

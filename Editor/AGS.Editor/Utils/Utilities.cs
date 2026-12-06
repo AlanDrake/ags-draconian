@@ -439,15 +439,6 @@ namespace AGS.Editor
             return true;
         }
 
-        public static string BackupFile(string fileName)
-        {
-            if (!File.Exists(fileName))
-                return string.Empty;
-            string bkpFileName = fileName + ".bkp";
-            File.Copy(fileName, bkpFileName);
-            return bkpFileName;
-        }
-
         /// <summary>
         /// // Copies N bytes from one stream into another; returns number of bytes actually written.
         /// </summary>

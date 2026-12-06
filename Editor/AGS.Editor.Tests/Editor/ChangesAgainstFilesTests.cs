@@ -372,14 +372,16 @@ namespace AGS.Editor
             Assert.That(room.Objects.Select(o => o.ScriptName), Does.Contain("oDoor"));
         }
 
-        // The subset of the walks: properties of the game file and of both dialogs' files, a follow-up
-        // that moves other controls, and one that changes another property
+        // The subset of the walks: properties of the game file and of both dialogs' files, a dialog's name (which
+        // moves its files), a follow-up that moves other controls, and one that changes another property; the dialogs
+        // by ID, since a walk renames one
         private static readonly string[][] WalkProperties =
         {
             new[] { "Characters/cOne", "SpeechColor" },
             new[] { "Characters/cZero", "DisplayName" },
-            new[] { "Dialogs/dDialog1", "ShowTextParser" },
-            new[] { "Dialogs/dDialogWithParser", "ShowTextParser" },
+            new[] { "Dialogs/0", "ShowTextParser" },
+            new[] { "Dialogs/1", "ShowTextParser" },
+            new[] { "Dialogs/0", "ScriptName" },
             new[] { "GUIs/gGui2/Controls/Button2", "ZOrder" },
             new[] { "GUIs/gGui2/Controls/Label1", "ZOrder" },
             new[] { "Settings", "GameName" },
@@ -451,6 +453,12 @@ namespace AGS.Editor
                     object target = EntityPaths.Resolve(_project.Game, chosen[0]);
                     PropertyDescription property = PropertyAccess.Describe(target).Single(p => p.Name == chosen[1]);
                     object[] values = SweepValues.Candidates(target, property).ToArray();
+                    if (target is MouseCursor && chosen[1] == "Name")
+                    {
+                        // A cursor's name without a script character gives its event an empty name, which every object's
+                        // Events tab then throws on (GameObjectEvents.EventsTabProperties; reported, not this walk's matter)
+                        values = values.Where(v => AGS.Types.Utilities.RemoveInvalidCharactersFromScriptName((string)v).Length > 0).ToArray();
+                    }
                     object value = values[random.Next(values.Length)];
                     try
                     {

@@ -30,9 +30,21 @@ namespace AGS.Editor
         // What was shown outside a capture: a message box in the editor
         public readonly List<string> Shown = new List<string>();
 
+        // The room of the room pane, whose flag stays after a command (RoomsComponent's exception); null: none
+        public Room PaneRoom;
+
         public TestFrontEnd(TestProject project)
         {
             _project = project;
+            // What the room component does after each command (RoomsComponent.Changes_CommandRun)
+            _changes.CommandRun += (sender, e) =>
+            {
+                if (_project != null)
+                {
+                    _project.Enter();
+                    ProjectRooms.ClearModifiedWhereCurrent(_project.Game, _changes, room => room == PaneRoom);
+                }
+            };
         }
 
         /// <summary>

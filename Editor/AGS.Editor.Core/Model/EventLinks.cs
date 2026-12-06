@@ -135,7 +135,7 @@ namespace AGS.Editor
                     {
                         continue;
                     }
-                    links.Add(new EventLink(obj, evt.Name, function, functions[evt.Name]));
+                    links.Add(new EventLink(obj, GameObjectEvents.EventRow(obj, evt.Name), function, functions[evt.Name]));
                     handlers.Add(function);
                 }
             }

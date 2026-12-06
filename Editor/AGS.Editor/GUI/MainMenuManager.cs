@@ -182,6 +182,24 @@ namespace AGS.Editor
 			}
         }
 
+        /// <summary>
+        /// Gives the menu item its text, and its command, which a refresh of the menu reads again.
+        /// </summary>
+        public void SetMenuItemText(string id, string text)
+        {
+            ToolStripItem[] results = _mainMenu.Items.Find(id, true);
+            if (results.Length == 0)
+            {
+                throw new AGSEditorException("Menu item does not exist: " + id);
+            }
+            results[0].Text = text;
+
+            if (results[0].Tag is MenuCommand)
+            {
+                ((MenuCommand)results[0].Tag).Name = text;
+            }
+        }
+
         public void RefreshCurrentPane()
         {
             ShowPane(Factory.GUIController.ActivePane);

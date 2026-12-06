@@ -78,8 +78,44 @@ namespace AGS.Editor
             return new HashSet<string>(TypeDescriptor.GetProperties(target, GridFilter).Cast<PropertyDescriptor>().Select(d => d.Name));
         }
 
+        /// <summary>
+        /// Throws an AGSEditorException that names the two when two events of the object have one name, which
+        /// GameObjectEvents.GetEvents cannot hold and a name cannot tell apart: a cursor's event, which is named
+        /// after the cursor, named like a fixed event of the object or like another cursor's event. Describe,
+        /// get and set of such an object fail with it.
+        /// </summary>
+        public static void CheckEventNames(object target)
+        {
+            var seen = new Dictionary<string, PropertyDescriptor>();
+            foreach (PropertyDescriptor row in GameObjectEvents.EventsTabProperties(target).Cast<PropertyDescriptor>().Where(GameObjectEvents.IsEvent))
+            {
+                PropertyDescriptor first;
+                if (seen.TryGetValue(row.Name, out first))
+                {
+                    throw new AGSEditorException(target.GetType().Name + " has two events named " + row.Name + ", " + EventOrigin(first) +
+                        " and " + EventOrigin(row) + ": describe, get and set cannot tell them apart and refuse the object. A cursor's " +
+                        "event is named after the cursor's Name: give the cursor another name (set of its Name).");
+                }
+                seen[row.Name] = row;
+            }
+        }
+
+        // Where an event of the Events tab comes from, in CheckEventNames' message
+        private static string EventOrigin(PropertyDescriptor row)
+        {
+            InteractionEventPropertyDescriptor cursorRow = row as InteractionEventPropertyDescriptor;
+            if (cursorRow == null)
+            {
+                return "the fixed event " + row.Name;
+            }
+            InteractionEvent evt = InteractionSchema.Instance.Events.FirstOrDefault(e => e.UID == cursorRow.EventUID);
+            return evt != null ? "the event of the cursor " + evt.Index + " (Cursors/" + evt.Index + ")" :
+                "the cursor event " + cursorRow.EventUID;
+        }
+
         public static IReadOnlyList<PropertyDescription> Describe(object target)
         {
+            CheckEventNames(target);
             var properties = new List<PropertyDescription>();
             ISet<string> shownNow = ShownNow(target);
             foreach (PropertyDescriptor descriptor in TypeDescriptor.GetProperties(target).Cast<PropertyDescriptor>().Where(d => d.IsBrowsable))

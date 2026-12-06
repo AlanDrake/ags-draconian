@@ -25,7 +25,10 @@ namespace AGS.Editor
     /// setter needs a text or the object cannot hold it (a property read from the text fails). Undo
     /// takes the follow-ups back and writes the old values, with those of the other properties that a
     /// setter wrote (EditRules.AlsoWrittenBySetter), in the reverse order; for an object's custom
-    /// properties (the path's /Properties) it puts back each entry as it was stored, or none. Do and Undo
+    /// properties (the path's /Properties) it puts back each entry as it was stored, or none. An undo is
+    /// refused, and writes nothing, when a property no longer holds the value read back after Do (a custom
+    /// property its stored entry): a write since, in the editor or by another command, would be lost; a redo
+    /// likewise when a property no longer holds its old value. Do and Undo
     /// mark the room of a change in its data.xml modified (Room.Modified), so that a save writes it; the
     /// documents of custom properties are their owner's.
     /// </summary>
@@ -42,9 +45,13 @@ namespace AGS.Editor
             // (EditRules.AlsoWrittenBySetter)
             public List<KeyValuePair<PropertyDescriptor, object>> AlsoWritten;
             public Action TakeBack;
-            // For a custom property, the text stored before the write, null when none was
+            // For a custom property, the text stored before the write, null when none was, and after it
             public string StoredBefore;
+            public string StoredAfter;
         }
+
+        // Undo ran last: the next Do is a redo, which checks first that nothing was written since
+        private bool _undone;
 
         private readonly Game _game;
         private readonly List<Step> _steps;
@@ -78,6 +85,7 @@ namespace AGS.Editor
         {
             string trimmed = (path ?? string.Empty).Trim('/');
             object target = EntityPaths.Resolve(game, trimmed);
+            PropertyAccess.CheckEventNames(target);
             var steps = new List<Step>();
             var names = new HashSet<string>();
             foreach (KeyValuePair<string, object> value in values)
@@ -146,6 +154,10 @@ namespace AGS.Editor
         /// </summary>
         public void Do()
         {
+            if (_undone)
+            {
+                CheckNothingWrittenSince(false);
+            }
             var done = new List<Step>();
             Step current = null;
             try
@@ -211,8 +223,29 @@ namespace AGS.Editor
             for (int i = 0; i < _steps.Count; ++i)
             {
                 _steps[i].Change = new PropertyChange(_steps[i].Change.Name, _steps[i].Change.OldValue, got[i]);
+                _steps[i].StoredAfter = _customProperties != null ? _customProperties.StoredValue(_steps[i].Descriptor.Name) : null;
             }
             MarkRoomModified();
+            _undone = false;
+        }
+
+        // Throws an AGSEditorException, before anything is written, when a property no longer holds what the command
+        // left in it (a write since, in the editor or by another command): for an undo the value read back after Do,
+        // for a redo the old value that Undo wrote back; for a custom property its stored entry
+        private void CheckNothingWrittenSince(bool undo)
+        {
+            foreach (Step step in _steps)
+            {
+                bool holds = _customProperties != null ?
+                    _customProperties.StoredValue(step.Descriptor.Name) == (undo ? step.StoredAfter : step.StoredBefore) :
+                    Equals(PropertyAccess.ValueOf(Target, step.Descriptor), undo ? step.Change.NewValue : step.Change.OldValue);
+                if (!holds)
+                {
+                    throw new AGSEditorException(Path + " " + step.Change.Name + " was changed since this change was " + (undo ? "made" : "undone") +
+                        " (in the editor or by another command): the " + (undo ? "undo" : "redo") + " of \"" + Description +
+                        "\" is refused, and nothing was written.");
+                }
+            }
         }
 
         private void MarkRoomModified()
@@ -244,8 +277,10 @@ namespace AGS.Editor
 
         public void Undo()
         {
+            CheckNothingWrittenSince(true);
             TakeBack(_steps);
             MarkRoomModified();
+            _undone = true;
         }
 
         private void TakeBack(List<Step> steps)

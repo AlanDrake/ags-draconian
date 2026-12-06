@@ -43,6 +43,14 @@ namespace AGS.Types
             get { return _componentType; }
         }
 
+        /// <summary>
+        /// The UID of the interaction schema's event (InteractionEvent.UID), by which the entry is written.
+        /// </summary>
+        public string EventUID
+        {
+            get { return _eventUID; }
+        }
+
         public override object GetValue(object component)
         {
             PropertyInfo interactionsProperty = component.GetType().GetProperty("Interactions");

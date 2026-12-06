@@ -243,6 +243,8 @@ namespace AGS.Editor
                     GridItem item = SelectInTheGrid(property.Name);
                     SetPropertiesCommand command = null;
                     string gridText = null;
+                    // Each copy's own folder is the current directory of its edit: a dialog's rename moves its files
+                    _command.Enter();
                     foreach (object candidate in SweepValues.Candidates(commandTarget, property))
                     {
                         try
@@ -286,6 +288,7 @@ namespace AGS.Editor
                         failures.Add(path + " " + property.Name + ": PropertyValueChanged " + _changed.Count + " times, old value " +
                             (_changed.Count > 0 ? _changed[0].OldValue : null) + " for " + oldValue);
                     }
+                    _grid.Enter();
                     RunTheHandler(_grid.Game, gridTarget, item, oldValue);
                     if (gridText != null && gridText != PropertyAccess.ToText(commandTarget, descriptor, newValue))
                     {
@@ -346,6 +349,7 @@ namespace AGS.Editor
             GridItem item = SelectInTheGrid(property.Name);
             object oldValue = PropertyAccess.Find(gridTarget, property.Name).GetValue(gridTarget);
             SetPropertiesCommand command;
+            _command.Enter();
             try
             {
                 command = SetPropertiesCommand.Create(_command.Game, path, One(property.Name, value));
@@ -374,6 +378,7 @@ namespace AGS.Editor
                 failures.Add(path + " " + property.Name + ": PropertyValueChanged " + _changed.Count + " times, old value " +
                     (_changed.Count > 0 ? _changed[0].OldValue : null) + " for " + oldValue);
             }
+            _grid.Enter();
             RunTheHandler(_grid.Game, gridTarget, item, oldValue);
 
             Assert.That(_grid.Save(null), Is.True);
@@ -950,6 +955,50 @@ namespace AGS.Editor
             Assert.That(_command.Save(null), Is.True);
             Assert.That(TestProject.DifferentFiles(_grid.Files(), _command.Files()), Is.Empty);
             Assert.That(_grid.AllFilesCurrent(), Is.True);
+        }
+
+        // A dialog's rename, which moves its files at once: the grid's edit with the dialog component's rule
+        // (EditRules.Applied, the reference and the files) and set leave the same folders, before a save and after
+        // it; a name whose file is on disk is refused on both sides (the grid's after its write, the old name put back)
+        // before any file moves
+        [Test]
+        public void ADialogsRenameMovesTheSameFilesThroughTheGridAndTheCommand()
+        {
+            foreach (TestProject project in new[] { _grid, _command })
+            {
+                project.Enter();
+                File.WriteAllText(project.Game.Dialogs[0].ScriptFileName, "// dDialog1\r\n");
+                File.WriteAllText(@"Dialogs\dTaken.xml", "<Dialog />");
+            }
+            Dialog gridDialog = (Dialog)EntityPaths.Resolve(_grid.Game, "Dialogs/0");
+            _propertyGrid.SelectedObject = gridDialog;
+            Application.DoEvents();
+
+            _grid.Enter();
+            GridItem item = SelectInTheGrid("ScriptName");
+            CommitInTheGrid(item, "dTaken", null);
+            Assert.That(gridDialog.ScriptName, Is.EqualTo("dTaken"), "the grid wrote it");
+            Assert.That(RunTheHandler(_grid.Game, gridDialog, item, "dDialog1"), Does.Contain(@"Dialogs\dTaken.xml"));
+            Assert.That(gridDialog.ScriptName, Is.EqualTo("dDialog1"));
+            _command.Enter();
+            Assert.That(Assert.Throws<AGSEditorException>(() => SetPropertiesCommand.Create(_command.Game, "Dialogs/0", One("ScriptName", "dTaken"))).Message,
+                Does.Contain(@"Dialogs\dTaken.xml"));
+            Assert.That(TestProject.DifferentFiles(_grid.Files(), _command.Files()), Is.Empty);
+            Assert.That(File.Exists(Path.Combine(_grid.Directory, @"Dialogs\dDialog1.dasc")), Is.True);
+
+            var stack = new CommandStack();
+            _grid.Enter();
+            item = SelectInTheGrid("ScriptName");
+            CommitInTheGrid(item, "dRenamed", null);
+            Assert.That(RunTheHandler(_grid.Game, gridDialog, item, "dDialog1"), Is.Null);
+            _command.Enter();
+            stack.Execute(SetPropertiesCommand.Create(_command.Game, "Dialogs/0", One("ScriptName", "dRenamed")));
+
+            Assert.That(File.Exists(Path.Combine(_grid.Directory, @"Dialogs\dRenamed.dasc")), Is.True);
+            Assert.That(TestProject.DifferentFiles(_grid.Files(), _command.Files()), Is.Empty, "the files moved at once, before a save");
+            Assert.That(_grid.Save(null), Is.True);
+            Assert.That(_command.Save(stack), Is.True);
+            Assert.That(TestProject.DifferentFiles(_grid.Files(), _command.Files()), Is.Empty);
         }
 
         // A room object's or hotspot's name that the room or the game uses: the grid writes it and the rule

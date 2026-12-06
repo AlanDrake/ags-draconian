@@ -42,9 +42,6 @@ namespace AGS.Editor
             new RefusedProperty { Type = typeof(Settings), Name = nameof(Settings.BuildTargets),
                 Reason = "the platforms the game is built for: set does not change them yet; they are chosen in the editor's general " +
                     "settings, which offer only the platforms this editor can build" },
-            new RefusedProperty { Type = typeof(Dialog), Name = nameof(Dialog.ScriptName),
-                Reason = "a dialog's script name, which also names its files: set does not change it yet; it is changed in the editor's " +
-                    "properties of the dialog, which renames the files" },
             new RefusedProperty { Type = typeof(Font), Name = nameof(Font.FontFileName),
                 Reason = "the file a font is made from: set does not change it yet; it is changed in the editor's font pane, which " +
                     "reads the file" },
@@ -125,8 +122,10 @@ namespace AGS.Editor
         /// <summary>
         /// The message that refuses a script name that another object uses, or null: with the cases of the
         /// types that the script also knows by another name (a character cEgo declares EGO, a GUI gMain
-        /// declares MAIN; a view's and a sprite's names are declared in upper case). A set checks it on the
-        /// value asked for, before anything is written.
+        /// declares MAIN; a view's and a sprite's names are declared in upper case). A dialog's name, which
+        /// names its files, is also refused when the move of its files would fail (ProjectDialogs.RenameRefusal:
+        /// a file in their place, a .bkp left over). A set checks it on the value asked for, before anything is
+        /// written; the grid's side after the grid wrote it, before the follow-up moves a file.
         /// </summary>
         public static string CheckName(Game game, object target, string propertyName, object value)
         {
@@ -150,6 +149,10 @@ namespace AGS.Editor
                 propertyName == "ScriptName")
             {
                 used = game.IsScriptNameAlreadyUsed(name, target);
+                if (!used && target is Dialog)
+                {
+                    return ProjectDialogs.RenameRefusal((Dialog)target, name);
+                }
             }
             else if ((target is RoomObject || target is RoomHotspot) && propertyName == "ScriptName")
             {
@@ -202,7 +205,8 @@ namespace AGS.Editor
 
         /// <summary>
         /// The model's follow-up after the property was written (oldValue is its value before): a
-        /// cursor's event in the interaction schema, a dialog's reference in Game.agf, the z-order of a
+        /// cursor's event in the interaction schema, a dialog's reference in Game.agf and its files moved to
+        /// the new name (an AGSEditorException when the move fails: nothing moved), the z-order of a
         /// GUI's other controls, a button's size after its new image, the save folder after the game's
         /// title, a room's description and Debug only in the game's room. Returns what takes the
         /// follow-up back, to be run before the old value is written back (an undo), or null when there
@@ -226,17 +230,54 @@ namespace AGS.Editor
                 };
             }
 
+            // The dialog's reference in Game.agf, then its files moved to the new name at once
+            // (ProjectDialogs.MoveFilesToCurrentNames, which puts every file back when it fails: the reference is
+            // put back too). The take-back writes the old name first, then moves the files back
             Dialog dialog = target as Dialog;
             if (dialog != null && propertyName == "ScriptName")
             {
                 DialogRef reference = game.DialogFlatList.FirstOrDefault(r => r.Dialog == dialog);
-                if (reference == null)
+                string referenceName = reference != null ? reference.ScriptName : null;
+                Action putReferenceBack = () =>
                 {
-                    return null;
+                    if (reference != null)
+                    {
+                        reference.ScriptName = referenceName;
+                    }
+                };
+                if (reference != null)
+                {
+                    reference.ScriptName = dialog.ScriptName;
                 }
-                string name = reference.ScriptName;
-                reference.ScriptName = dialog.ScriptName;
-                return () => reference.ScriptName = name;
+                try
+                {
+                    ProjectDialogs.MoveFilesToCurrentNames(game);
+                }
+                catch (AGSEditorException)
+                {
+                    putReferenceBack();
+                    throw;
+                }
+                string newName = dialog.ScriptName;
+                string oldName = oldValue as string;
+                return () =>
+                {
+                    if (oldName != null)
+                    {
+                        dialog.ScriptName = oldName;
+                    }
+                    try
+                    {
+                        ProjectDialogs.MoveFilesToCurrentNames(game);
+                    }
+                    catch (AGSEditorException)
+                    {
+                        // The files stay under the new name, and so does the dialog
+                        dialog.ScriptName = newName;
+                        throw;
+                    }
+                    putReferenceBack();
+                };
             }
 
             GUIControl control = target as GUIControl;

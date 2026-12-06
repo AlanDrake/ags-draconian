@@ -192,7 +192,7 @@ namespace AGS.Types
         /// </summary>
         public static string GetFunction(object obj, string eventName)
         {
-            return (string)FindEvent(obj, eventName).GetValue(obj);
+            return (string)EventRow(obj, eventName).GetValue(obj);
         }
 
         /// <summary>
@@ -203,7 +203,7 @@ namespace AGS.Types
         /// </summary>
         public static void SetFunction(object obj, string eventName, string function)
         {
-            FindEvent(obj, eventName).SetValue(obj, function);
+            EventRow(obj, eventName).SetValue(obj, function);
         }
 
         private static AGSEditorException NoEvents(object obj)
@@ -211,7 +211,11 @@ namespace AGS.Types
             return new AGSEditorException($"An object of the type {obj.GetType().Name} has no event handlers.");
         }
 
-        private static PropertyDescriptor FindEvent(object obj, string eventName)
+        /// <summary>
+        /// The row of the Events tab (EventsTabProperties) of the object's event by the event's name (a name of
+        /// GetEvents), the first of that name. Throws an ArgumentException for an event the object does not have.
+        /// </summary>
+        public static PropertyDescriptor EventRow(object obj, string eventName)
         {
             PropertyDescriptor row = EventsTabProperties(obj).Cast<PropertyDescriptor>().FirstOrDefault(p => IsEvent(p) && p.Name == eventName);
             if (row == null)

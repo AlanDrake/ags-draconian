@@ -837,6 +837,115 @@ namespace AGS.Editor
             Assert.That(Ok("get_state")["unsaved"], Is.Empty);
         }
 
+        // An undo back to the saved state leaves the room unsaved no more, but the room of the pane, which the pane
+        // may have changed too
+        [Test]
+        public void AnUndoBackToTheSavedStateLeavesNoRoomUnsavedButThePanes()
+        {
+            Ok("set", "{\"path\":\"Rooms/1\",\"values\":{\"BackgroundAnimationDelay\":9}}");
+            Assert.That(Ok("get_state")["unsaved"].Select(d => (string)d), Is.EqualTo(new[] { "room 1" }));
+
+            Ok("undo");
+            Assert.That(Ok("get_state")["unsaved"], Is.Empty);
+            Assert.That(_project.Room(1).Modified, Is.False);
+
+            _frontEnd.PaneRoom = _project.Room(1);
+            Ok("redo");
+            Ok("undo");
+            Assert.That(Ok("get_state")["unsaved"].Select(d => (string)d), Is.EqualTo(new[] { "room 1" }));
+        }
+
+        // --- a dialog's script name ---
+
+        private bool DialogFilesAre(string name)
+        {
+            _project.Enter();
+            return File.Exists(@"Dialogs\" + name + ".xml") && File.Exists(@"Dialogs\" + name + ".dasc") &&
+                Directory.GetFiles("Dialogs").Length == 4;
+        }
+
+        // A dialog's rename moves its files at once, as the grid's does; Game.agf is unsaved (its reference); undo
+        // and redo move the files back and forth; after a save, and after an undo and a save, the files are current
+        [Test]
+        public void ADialogsRenameMovesItsFilesAndUndoMovesThemBack()
+        {
+            _project.Enter();
+            Dialog dialog = _project.Game.Dialogs[0];
+            File.WriteAllText(dialog.ScriptFileName, "// dDialog1\r\n");
+            File.WriteAllText(_project.Game.Dialogs[1].ScriptFileName, "// dDialogWithParser\r\n");
+
+            JObject set = Ok("set", "{\"path\":\"Dialogs/dDialog1\",\"values\":{\"ScriptName\":\"dRenamed\"}}");
+
+            Assert.That(set["unsaved"].Select(d => (string)d), Does.Contain("Game.agf"));
+            Assert.That(DialogFilesAre("dRenamed"), Is.True);
+            Assert.That(File.ReadAllText(@"Dialogs\dRenamed.dasc"), Is.EqualTo("// dDialog1\r\n"));
+            Assert.That(_project.Game.DialogFlatList.Single(r => r.Dialog == dialog).ScriptName, Is.EqualTo("dRenamed"));
+            Assert.That(_project.DialogIsCurrent(dialog), Is.True);
+            Assert.That(_project.GameFileIsCurrent(), Is.False);
+            Assert.That(Ok("get_state")["changedOnDisk"], Is.Empty);
+
+            Ok("undo");
+            Assert.That(DialogFilesAre("dDialog1"), Is.True);
+            Assert.That(_project.AllFilesCurrent(), Is.True);
+            Assert.That(Ok("get_state")["unsaved"], Is.Empty);
+
+            Ok("redo");
+            Assert.That(DialogFilesAre("dRenamed"), Is.True);
+            Assert.That((bool)Ok("save_all")["saved"], Is.True);
+            Assert.That(_project.AllFilesCurrent(), Is.True);
+
+            Ok("undo");
+            Assert.That(DialogFilesAre("dDialog1"), Is.True);
+            Assert.That(_project.GameFileIsCurrent(), Is.False, "Game.agf names dRenamed");
+            Assert.That((bool)Ok("save_all")["saved"], Is.True);
+            Assert.That(_project.AllFilesCurrent(), Is.True);
+            Assert.That(File.ReadAllText(@"Dialogs\dDialog1.dasc"), Is.EqualTo("// dDialog1\r\n"));
+        }
+
+        // A name whose file is on disk, and a .bkp left beside one of the dialog's files: refused with the file's
+        // name, nothing moved
+        [Test]
+        public void ADialogsNameWhoseFilesAreInTheWayIsRefused()
+        {
+            _project.Enter();
+            File.WriteAllText(@"Dialogs\dTaken.dasc", "// left over");
+            Assert.That(Error("set", "{\"path\":\"Dialogs/dDialog1\",\"values\":{\"ScriptName\":\"dTaken\"}}"), Does.Contain(@"Dialogs\dTaken.dasc"));
+
+            File.Delete(@"Dialogs\dTaken.dasc");
+            File.WriteAllText(@"Dialogs\dDialog1.xml.bkp", "left over");
+            Assert.That(Error("set", "{\"path\":\"Dialogs/dDialog1\",\"values\":{\"ScriptName\":\"dFree\"}}"), Does.Contain(@"Dialogs\dDialog1.xml.bkp"));
+
+            Assert.That(_project.Game.Dialogs[0].ScriptName, Is.EqualTo("dDialog1"));
+            Assert.That(File.Exists(@"Dialogs\dDialog1.xml"), Is.True);
+            Assert.That(_frontEnd.Changes.CanUndo, Is.False);
+            Assert.That(_project.AllFilesCurrent(), Is.True);
+        }
+
+        // A move that fails part-way (the old script held open by another program): refused, every file back, the
+        // name and the reference too
+        [Test]
+        public void ADialogsRenameThatFailsPartWayChangesNothing()
+        {
+            _project.Enter();
+            Dialog dialog = _project.Game.Dialogs[0];
+            File.WriteAllText(dialog.ScriptFileName, "// dDialog1\r\n");
+            File.WriteAllText(_project.Game.Dialogs[1].ScriptFileName, "// dDialogWithParser\r\n");
+
+            string error;
+            using (new FileStream(dialog.ScriptFileName, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                error = Error("set", "{\"path\":\"Dialogs/dDialog1\",\"values\":{\"ScriptName\":\"dRenamed\"}}");
+            }
+
+            Assert.That(error, Does.Contain(@"Dialogs\dDialog1.dasc"));
+            Assert.That(dialog.ScriptName, Is.EqualTo("dDialog1"));
+            Assert.That(_project.Game.DialogFlatList.Single(r => r.Dialog == dialog).ScriptName, Is.EqualTo("dDialog1"));
+            Assert.That(DialogFilesAre("dDialog1"), Is.True);
+            Assert.That(_frontEnd.Changes.CanUndo, Is.False);
+            Assert.That(Ok("get_state")["unsaved"], Is.Empty);
+            Assert.That(_project.AllFilesCurrent(), Is.True);
+        }
+
         // save_all writes a room that no pane holds, which only a command changed
         [Test]
         public void SaveAllWritesAHeldRoom()
@@ -882,6 +991,52 @@ namespace AGS.Editor
             Assert.That(ProjectTools.Instructions, Does.Not.Contain("the events of any object"));
             Assert.That(ProjectTools.Instructions, Does.Contain("custom property schema").And.Contain("/Properties")
                 .And.Contain("signature").And.Contain("next build links"));
+        }
+
+        // What the tools' texts say of cut 3: a dialog's rename moves its files at once, Game.agf stays unsaved; a
+        // room back at its saved state is unsaved no more, but the room editor's
+        [Test]
+        public void TheToolTextsSayWhatCutThreeAdded()
+        {
+            JObject[] tools = ProjectTools.ListTools().Cast<JObject>().ToArray();
+            Func<string, string> text = name => (string)tools.Single(t => (string)t["name"] == name)["description"];
+            Assert.That(text("set"), Does.Contain("A dialog's ScriptName").And.Contain("at once").And.Contain("Game.agf").And.Contain(".bkp"));
+            Assert.That(text("get_state"), Does.Contain("unsaved no more").And.Contain("room editor"));
+            Assert.That(text("undo"), Does.Contain("refused").And.Contain("changed since"));
+            Assert.That(text("redo"), Does.Contain("refused").And.Contain("changed since"));
+            Assert.That(ProjectTools.Instructions, Does.Contain("File menu"));
+        }
+
+        // An undo or a redo after a write that is not the command's (the grid's): refused as the tool's error, which
+        // names the property; nothing is written, and the change can still be undone once its value is back. A fixed
+        // event, a cursor event and a custom property's stored entry
+        [Test]
+        public void AnUndoOrARedoAfterALaterEditIsRefused()
+        {
+            string look = CursorEvent("Look").EventName;
+            Character one = Character("cOne");
+            Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"OnAnyClick\":\"cOne_Clicked\",\"" + look + "\":\"cOne_Look\"}}");
+            Ok("set", "{\"path\":\"Characters/cOne/Properties\",\"values\":{\"Weight\":9}}");
+
+            one.Properties.StoreValue("Weight", "12");
+            Assert.That(Error("undo"), Does.Contain("Weight").And.Contain("changed since"));
+            Assert.That(one.Properties.StoredValue("Weight"), Is.EqualTo("12"));
+            one.Properties.StoreValue("Weight", "9");
+            Ok("undo");
+
+            GameObjectEvents.SetFunction(one, look, null);
+            Assert.That(Error("undo"), Does.Contain(look).And.Contain("changed since"));
+            Assert.That(one.OnAnyClick, Is.EqualTo("cOne_Clicked"), "nothing was written");
+            GameObjectEvents.SetFunction(one, look, "cOne_Look");
+            one.OnAnyClick = "Mine";
+            Assert.That(Error("undo"), Does.Contain("OnAnyClick"));
+            one.OnAnyClick = "cOne_Clicked";
+            Ok("undo");
+            Assert.That(one.OnAnyClick, Is.Null);
+
+            one.OnAnyClick = "Mine";
+            Assert.That(Error("redo"), Does.Contain("OnAnyClick").And.Contain("changed since"));
+            Assert.That((bool)Ok("get_state")["canRedo"], Is.True);
         }
 
         [Test]
@@ -1391,6 +1546,33 @@ namespace AGS.Editor
             Assert.That(room.Modified, Is.False);
             Assert.That(_project.RoomIsCurrent(room), Is.True);
             Assert.That(Ok("get_state")["unsaved"], Is.Empty);
+        }
+
+        // Two events of one name, which GameObjectEvents.GetEvents cannot hold (a cursor's event named like a fixed
+        // event, or like another cursor's): describe, get and set of the object fail with a message that names the
+        // two, and nothing is written; the cursor itself is still in reach
+        // (a cursor's name has 9 characters at most: a hotspot's OnWalkOn is a fixed event that a cursor can be named)
+        [TestCase("2", "OnWalkOn", "Rooms/1/Hotspots/hWindow", "the fixed event OnWalkOn", "the event of the cursor 2 (Cursors/2)")]
+        [TestCase("1", "Interact", "Characters/cOne", "the event of the cursor 1 (Cursors/1)", "the event of the cursor 2 (Cursors/2)")]
+        public void AnObjectWithTwoEventsOfOneNameIsRefused(string cursor, string name, string path, string first, string second)
+        {
+            Ok("set", "{\"path\":\"Cursors/" + cursor + "\",\"values\":{\"Name\":\"" + name + "\"}}");
+            object target = EntityPaths.Resolve(_project.Game, path);
+
+            string[] errors =
+            {
+                Error("describe", "{\"path\":\"" + path + "\"}"),
+                Error("get", "{\"path\":\"" + path + "\"}"),
+                Error("get", "{\"path\":\"" + path + "\",\"properties\":[\"DisplayName\"]}"),
+                Error("set", "{\"path\":\"" + path + "\",\"values\":{\"DisplayName\":\"Changed\"}}"),
+            };
+
+            foreach (string error in errors)
+            {
+                Assert.That(error, Does.Contain("two events named " + name).And.Contain(first + " and " + second));
+            }
+            Assert.That(PropertyAccess.Get(target, "DisplayName"), Is.Not.EqualTo("Changed"));
+            Assert.That(Ok("describe", "{\"path\":\"Cursors/" + cursor + "\"}")["properties"], Is.Not.Empty);
         }
 
         // A cursor's name is free: a cursor named like a property gives its event the name event:<name>, which

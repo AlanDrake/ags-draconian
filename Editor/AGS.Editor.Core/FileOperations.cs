@@ -63,6 +63,19 @@ namespace AGS.Editor
         }
 
         /// <summary>
+        /// Copies the file to its name with ".bkp" added, which must not exist (an IOException when it does);
+        /// returns the copy's name, or the empty text when the file does not exist.
+        /// </summary>
+        public static string BackupFile(string fileName)
+        {
+            if (!File.Exists(fileName))
+                return string.Empty;
+            string bkpFileName = fileName + ".bkp";
+            File.Copy(fileName, bkpFileName);
+            return bkpFileName;
+        }
+
+        /// <summary>
         /// Tells whether the files that exist among the given ones can be written; a file that cannot
         /// (a read-only one) is reported to the user as a warning, each of them. A file that does not
         /// exist is not checked.

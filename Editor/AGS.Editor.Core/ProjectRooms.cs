@@ -319,6 +319,40 @@ namespace AGS.Editor
         }
 
         /// <summary>
+        /// After a command ran, was undone or redone (a command marks its room modified at Do and at Undo): each
+        /// held room that is modified, that the stack does not call unsaved and whose data.xml is current is
+        /// not modified any more, but a room that keepModified keeps (the room pane's, whose own changes are not
+        /// commands: the flag is all that tells them). Reads the file of each such room; a file that cannot be
+        /// read is not current. Returns the numbers of the rooms no longer modified.
+        /// </summary>
+        public static IReadOnlyList<int> ClearModifiedWhereCurrent(Game game, CommandStack changes, Func<Room, bool> keepModified)
+        {
+            var cleared = new List<int>();
+            foreach (Room room in game.HeldRooms.Values.Where(r => r.Modified).OrderBy(r => r.Number).ToList())
+            {
+                if (keepModified(room) || changes.IsUnsaved(ProjectDocument.Room(room.Number)))
+                {
+                    continue;
+                }
+                bool current;
+                try
+                {
+                    current = DataFileIsCurrent(room);
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    current = false;
+                }
+                if (current)
+                {
+                    room.Modified = false;
+                    cleared.Add(room.Number);
+                }
+            }
+            return cleared.AsReadOnly();
+        }
+
+        /// <summary>
         /// The data.xml of each held room that is modified and whose file changed since it was read or
         /// written: a save would write over the other program's edit.
         /// </summary>

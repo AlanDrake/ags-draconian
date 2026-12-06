@@ -147,6 +147,7 @@
     <Compile Include="CustomPropertySchema.cs" />
     <Compile Include="CustomPropertySchemaItem.cs" />
     <Compile Include="Dialog.cs" />
+    <Compile Include="DialogFiles.cs" />
     <Compile Include="DialogOption.cs" />
     <Compile Include="EditorFeatures\BaseTemplate.cs" />
     <Compile Include="EditorFeatures\BeforeShowContextMenuEventArgs.cs" />

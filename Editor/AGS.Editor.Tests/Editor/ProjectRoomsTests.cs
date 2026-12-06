@@ -451,5 +451,94 @@ namespace AGS.Editor
             Assert.That(ProjectRooms.DataFileIsCurrent(room), Is.False, "the save left it");
             Assert.That(File.ReadAllText(DataFile(1)), Does.Not.Contain("Not seen"));
         }
+
+        // --- the flag after a command (ClearModifiedWhereCurrent) ---
+
+        private static IReadOnlyList<int> ClearModified(Game game, CommandStack stack)
+        {
+            return ProjectRooms.ClearModifiedWhereCurrent(game, stack, room => false);
+        }
+
+        // An undo back to the saved state: the stack is clean and the file current, the room is not modified any more
+        [Test]
+        public void AnUndoBackToTheSavedStateClearsTheRoomsFlag()
+        {
+            var stack = new CommandStack();
+            Room room = ProjectRooms.Open(_game, 1);
+            stack.Execute(SetPropertiesCommand.Create(_game, "Rooms/1", One("ShowPlayerCharacter", !room.ShowPlayerCharacter)));
+            Assert.That(ClearModified(_game, stack), Is.Empty, "the stack calls it unsaved");
+            Assert.That(room.Modified, Is.True);
+
+            stack.Undo();
+            Assert.That(room.Modified, Is.True, "the undo marks it, as a save must write the undo of a saved change");
+
+            Assert.That(ClearModified(_game, stack), Is.EqualTo(new[] { 1 }));
+            Assert.That(room.Modified, Is.False);
+            Assert.That(ProjectRooms.FindUnsavedChange(_game), Is.Null);
+            Assert.That(ProjectRooms.DataFileIsCurrent(room), Is.True);
+        }
+
+        // An undo past a save: the stack calls the room unsaved, its file holds the change
+        [Test]
+        public void AnUndoPastASaveKeepsTheFlag()
+        {
+            var stack = new CommandStack();
+            Room room = ProjectRooms.Open(_game, 1);
+            stack.Execute(SetPropertiesCommand.Create(_game, "Rooms/1", One("ShowPlayerCharacter", !room.ShowPlayerCharacter)));
+            Assert.That(_project.Save(stack), Is.True);
+            stack.Undo();
+
+            Assert.That(ClearModified(_game, stack), Is.Empty);
+            Assert.That(room.Modified, Is.True);
+        }
+
+        // A change that no command made (a write past the stack, as the room pane makes them, which mark the room
+        // modified): the file is not current, and the flag stays after another command's undo
+        [Test]
+        public void AChangeOutsideTheStackKeepsTheFlag()
+        {
+            var stack = new CommandStack();
+            Room room = ProjectRooms.Open(_game, 1);
+            room.Objects[0].DisplayName = "Moved in the pane";
+            room.Modified = true;
+            stack.Execute(SetPropertiesCommand.Create(_game, "Rooms/1", One("ShowPlayerCharacter", !room.ShowPlayerCharacter)));
+            stack.Undo();
+
+            Assert.That(ClearModified(_game, stack), Is.Empty);
+            Assert.That(room.Modified, Is.True);
+        }
+
+        // The caller's exception (the room of the pane) keeps its flag; another room is cleared
+        [Test]
+        public void TheCallersExceptionKeepsItsFlag()
+        {
+            _project.AddRoomFromTheFirst(2);
+            var stack = new CommandStack();
+            Room first = ProjectRooms.Open(_game, 1);
+            Room second = ProjectRooms.Open(_game, 2);
+            stack.Execute(SetPropertiesCommand.Create(_game, "Rooms/1", One("ShowPlayerCharacter", !first.ShowPlayerCharacter)));
+            stack.Execute(SetPropertiesCommand.Create(_game, "Rooms/2", One("ShowPlayerCharacter", !second.ShowPlayerCharacter)));
+            stack.Undo();
+            stack.Undo();
+
+            Assert.That(ProjectRooms.ClearModifiedWhereCurrent(_game, stack, room => room == first), Is.EqualTo(new[] { 2 }));
+            Assert.That(first.Modified, Is.True);
+            Assert.That(second.Modified, Is.False);
+        }
+
+        // A room whose file is in an older form is not current, though nothing changed it: its flag stays, and a
+        // save writes it in the current form
+        [Test]
+        public void ARoomInAnOlderFormKeepsTheFlagAfterAnUndo()
+        {
+            TestProject.WriteInAnotherForm(DataFile(1));
+            var stack = new CommandStack();
+            Room room = ProjectRooms.Open(_game, 1);
+            stack.Execute(SetPropertiesCommand.Create(_game, "Rooms/1", One("ShowPlayerCharacter", !room.ShowPlayerCharacter)));
+            stack.Undo();
+
+            Assert.That(ClearModified(_game, stack), Is.Empty);
+            Assert.That(room.Modified, Is.True);
+        }
     }
 }

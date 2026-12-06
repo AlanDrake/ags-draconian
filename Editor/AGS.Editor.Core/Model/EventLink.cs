@@ -1,17 +1,23 @@
 ﻿using AGS.Types;
+using System.ComponentModel;
 
 namespace AGS.Editor
 {
     /// <summary>
     /// A function written into an empty event of an object at a build (EventLinks.Find), with what the
-    /// event held before, to take it back.
+    /// event held before, to take it back. The link holds the event's row of the Events tab
+    /// (GameObjectEvents.EventsTabProperties), the one writer of the event: a cursor event's row writes by
+    /// the event's UID, so the link reaches its event after the cursor was renamed.
     /// </summary>
     public sealed class EventLink
     {
-        public EventLink(object target, string eventName, string function, string oldFunction)
+        private readonly PropertyDescriptor _row;
+
+        public EventLink(object target, PropertyDescriptor row, string function, string oldFunction)
         {
             Target = target;
-            EventName = eventName;
+            _row = row;
+            EventName = row.Name;
             Function = function;
             OldFunction = oldFunction;
         }
@@ -19,7 +25,8 @@ namespace AGS.Editor
         public object Target { get; }
 
         /// <summary>
-        /// A name of GameObjectEvents.GetEvents: a fixed event's property or a cursor event's name.
+        /// The event's name when the link was made (GameObjectEvents.GetEvents): a fixed event's property or
+        /// a cursor event's name, which follows the cursor's.
         /// </summary>
         public string EventName { get; }
 
@@ -30,17 +37,25 @@ namespace AGS.Editor
         /// </summary>
         public string OldFunction { get; }
 
+        /// <summary>
+        /// What the event holds now: a fixed event's property, a cursor event's entry (null when none).
+        /// </summary>
+        public string Held
+        {
+            get { return (string)_row.GetValue(Target); }
+        }
+
         public void Apply()
         {
-            GameObjectEvents.SetFunction(Target, EventName, Function);
+            _row.SetValue(Target, Function);
         }
 
         /// <summary>
-        /// Writes the old function back; a cursor event's entry is removed (GameObjectEvents.SetFunction).
+        /// Writes the old function back; a cursor event's entry is removed (InteractionEventPropertyDescriptor).
         /// </summary>
         public void TakeBack()
         {
-            GameObjectEvents.SetFunction(Target, EventName, OldFunction);
+            _row.SetValue(Target, OldFunction);
         }
 
         /// <summary>

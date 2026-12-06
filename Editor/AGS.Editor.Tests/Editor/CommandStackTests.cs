@@ -490,5 +490,40 @@ namespace AGS.Editor
 
             Assert.That(seen, Is.SameAs(a));
         }
+
+        // The File menu's Undo and Redo (UndoRedoMenuItems): plain and disabled without a command, the description
+        // of the command that each would run, which a refused undo leaves as it was
+        [Test]
+        public void TheMenuItemsFollowTheStack()
+        {
+            var items = new UndoRedoMenuItems(_stack);
+            Assert.That(new[] { items.UndoText, items.RedoText }, Is.EqualTo(new[] { "Undo", "Redo" }));
+            Assert.That(new[] { items.UndoEnabled, items.RedoEnabled }, Is.EqualTo(new[] { false, false }));
+
+            Execute("Set Characters/cOne AnimationDelay to 5", ProjectDocument.Game);
+            RecordingCommand second = Execute("Set Rooms/1 Description to Hall", Room5);
+            items = new UndoRedoMenuItems(_stack);
+            Assert.That(items.UndoText, Is.EqualTo("Undo: Set Rooms/1 Description to Hall"));
+            Assert.That(items.UndoEnabled, Is.True);
+            Assert.That(new[] { items.RedoText }, Is.EqualTo(new[] { "Redo" }));
+            Assert.That(items.RedoEnabled, Is.False);
+
+            _stack.Undo();
+            items = new UndoRedoMenuItems(_stack);
+            Assert.That(items.UndoText, Is.EqualTo("Undo: Set Characters/cOne AnimationDelay to 5"));
+            Assert.That(items.RedoText, Is.EqualTo("Redo: Set Rooms/1 Description to Hall"));
+            Assert.That(items.UndoEnabled && items.RedoEnabled, Is.True);
+
+            _stack.Undo();
+            items = new UndoRedoMenuItems(_stack);
+            Assert.That(items.UndoText, Is.EqualTo("Undo"));
+            Assert.That(items.UndoEnabled, Is.False);
+            Assert.That(items.RedoText, Is.EqualTo("Redo: Set Characters/cOne AnimationDelay to 5"));
+
+            _stack.Redo();
+            second.ThrowInDo = true;
+            Assert.Throws<AGSEditorException>(() => _stack.Redo());
+            Assert.That(new UndoRedoMenuItems(_stack).RedoText, Is.EqualTo("Redo: Set Rooms/1 Description to Hall"), "a refused redo leaves it");
+        }
     }
 }

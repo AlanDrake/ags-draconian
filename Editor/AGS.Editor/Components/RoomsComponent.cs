@@ -126,6 +126,7 @@ namespace AGS.Editor.Components
             _agsEditor.PreCompileGame += AGSEditor_PreCompileGame;
             _agsEditor.PreSaveGame += AGSEditor_PreSaveGame;
             _agsEditor.HeldRoomsDropped += AGSEditor_HeldRoomsDropped;
+            _agsEditor.Changes.CommandRun += Changes_CommandRun;
             _agsEditor.ProcessAllGameTexts += AGSEditor_ProcessAllGameTexts;
 			_agsEditor.PreDeleteSprite += AGSEditor_PreDeleteSprite;
             Factory.Events.GamePrepareUpgrade += Events_GamePrepareUpgrade;
@@ -2676,6 +2677,17 @@ namespace AGS.Editor.Components
 
         // The rooms that the editor's refresh dropped from memory (ProjectRooms.RefreshFromDisk: unmodified, and
         // their data.xml changed on disk): the room of the pane is read again
+        // After a command ran, was undone or redone: a held room back at its saved state is not modified any more
+        // (ProjectRooms.ClearModifiedWhereCurrent), but the room of the pane: its own edits are not commands, and the
+        // flag that they set cannot be told from a command's
+        private void Changes_CommandRun(object sender, CommandRunEventArgs e)
+        {
+            if (_agsEditor.CurrentGame != null)
+            {
+                ProjectRooms.ClearModifiedWhereCurrent(_agsEditor.CurrentGame, _agsEditor.Changes, room => room == _loadedRoom);
+            }
+        }
+
         private void AGSEditor_HeldRoomsDropped(IReadOnlyList<int> roomNumbers)
         {
             if (_loadedRoom != null && roomNumbers.Contains(_loadedRoom.Number))

@@ -325,7 +325,7 @@ namespace AGS.Editor
             Assert.That(Refusal(_game.Settings, "ColorDepth"), Is.Not.Null);
             Assert.That(Refusal(_game.Settings, "CustomResolution"), Is.Not.Null);
             Assert.That(Refusal(_game.Settings, "GameTextEncoding"), Is.Not.Null);
-            Assert.That(Refusal(Find<Dialog>("Dialogs/dDialog1"), "ScriptName"), Does.Contain("file"));
+            Assert.That(Refusal(Find<Dialog>("Dialogs/dDialog1"), "ScriptName"), Is.Null, "set takes a dialog's name and moves its files");
             Assert.That(Refusal(_game.Fonts[0], "FontFileName"), Is.Not.Null);
             Script script = _game.RootScriptFolder.AllScriptsFlat.First();
             Assert.That(Refusal(script, "Name"), Is.Not.Null);

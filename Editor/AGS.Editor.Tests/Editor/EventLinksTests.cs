@@ -486,5 +486,81 @@ namespace AGS.Editor
             Assert.That(_project.GameFileIsCurrent(), Is.False);
             Assert.That(NoEmptyEntry(), Is.True);
         }
+
+        // A link's event written since (in the Events tab): the undo is refused with the event's name and writes
+        // nothing, the stack keeps its position; the redo likewise after an undo
+        [Test]
+        public void AnUndoOrARedoAfterAWriteOfALinkedEventIsRefused()
+        {
+            var stack = new CommandStack();
+            stack.Execute(new LinkHandlersCommand(SampleLinks()));
+            Character zero = CharacterNamed("cZero");
+            zero.OnAnyClick = "Mine";
+
+            AGSEditorException error = Assert.Throws<AGSEditorException>(() => stack.Undo());
+
+            Assert.That(error.Message, Does.Contain("OnAnyClick").And.Contain("changed since"));
+            Assert.That(zero.Interactions.ScriptFunctionNames.Values, Is.EqualTo(new[] { "cZero_Look" }), "nothing was written");
+            Assert.That(stack.CanUndo, Is.True);
+            zero.OnAnyClick = "cZero_AnyClick";
+            stack.Undo();
+
+            zero.OnAnyClick = "Mine";
+            Assert.That(Assert.Throws<AGSEditorException>(() => stack.Redo()).Message, Does.Contain("OnAnyClick"));
+            Assert.That(zero.Interactions.ScriptFunctionNames, Is.Empty);
+            Assert.That(stack.CanRedo, Is.True);
+        }
+
+        // The look cursor renamed through set: its event, which cZero's link wrote, is named after the cursor
+        private SetPropertiesCommand RenameTheLookCursor()
+        {
+            InteractionEvent look = InteractionSchema.Instance.Events.Single(e => e.FunctionSuffix == "Look");
+            SetPropertiesCommand rename = SetPropertiesCommand.Create(_project.Game, "Cursors/" + look.Index,
+                new[] { new KeyValuePair<string, object>("Name", "Peek") });
+            Assert.That(rename, Is.Not.Null);
+            return rename;
+        }
+
+        // A link holds its event's row, which writes a cursor event by its UID: after a rename of the cursor,
+        // whose event then has another name, the undo of the rename and then of the links leaves the game file
+        // as it was
+        [Test]
+        public void TheLinksAreUndoneAfterTheUndoOfACursorsRename()
+        {
+            var stack = new CommandStack();
+            List<EventLink> links = SampleLinks();
+            string lookName = links.Single(l => l.Function == "cZero_Look").EventName;
+            stack.Execute(new LinkHandlersCommand(links));
+            stack.Execute(RenameTheLookCursor());
+            Assert.That(InteractionSchema.Instance.Events.Any(e => e.EventName == lookName), Is.False, "the event has the cursor's new name");
+
+            stack.Undo();
+            stack.Undo();
+
+            Assert.That(CharacterNamed("cZero").OnAnyClick, Is.Null);
+            Assert.That(CharacterNamed("cZero").Interactions.ScriptFunctionNames, Is.Empty);
+            Assert.That(_project.GameFileIsCurrent(), Is.True);
+        }
+
+        // The links alone undone while the cursor keeps its new name, and done again: the event found by its UID
+        [Test]
+        public void TheLinksAloneAreUndoneAndDoneAgainAfterACursorsRename()
+        {
+            var stack = new CommandStack();
+            List<EventLink> links = SampleLinks();
+            var command = new LinkHandlersCommand(links);
+            command.Do();
+            stack.Execute(RenameTheLookCursor());
+            InteractionEvent look = InteractionSchema.Instance.Events.Single(e => e.FunctionSuffix == "Look");
+            Assert.That(look.EventName, Is.EqualTo("Peek"));
+
+            command.Undo();
+            Assert.That(CharacterNamed("cZero").Interactions.ScriptFunctionNames, Is.Empty, "the entry is gone");
+            Assert.That(CharacterNamed("cZero").OnAnyClick, Is.Null);
+
+            command.Do();
+            Assert.That(CharacterNamed("cZero").Interactions.ScriptFunctionNames[look.UID], Is.EqualTo("cZero_Look"));
+            Assert.That(GameObjectEvents.GetFunction(CharacterNamed("cZero"), "Peek"), Is.EqualTo("cZero_Look"));
+        }
     }
 }

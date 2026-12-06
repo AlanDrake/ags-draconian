@@ -40,7 +40,8 @@ namespace AGS.Editor
             "the creation and deletion of rooms and of other objects, and the custom property schema (which custom properties " +
             "there are, their types and defaults). " +
             "A change made with set stays in the editor's memory, " +
-            "where undo and redo take it back and make it again, until save_all writes the project's files; " +
+            "where undo and redo take it back and make it again (so do Undo and Redo in the editor's File menu; an undo is refused " +
+            "when the property was changed since in the editor), until save_all writes the project's files; " +
             "build saves the project first and then builds the game. " +
             "Scripts are files: edit the scripts (.asc and .ash), the dialogs' scripts (.dasc in the Dialogs folder) " +
             "and the room scripts (room<N>.asc in each room's folder, Rooms/<N>) with your own file tools; the editor reads a " +
@@ -109,7 +110,8 @@ namespace AGS.Editor
                     "dialogs' .xml files), the scripts and rooms in conflict (changed in the editor and on disk; a room by its data.xml), the " +
                     "scripts that could not be read again, and the scripts read again before this call (scriptsReadAgain; any tool's result " +
                     "names them when there are some). The unsaved documents include the rooms the editor holds with changes, also those " +
-                    "made in its room editor (room <N>). " +
+                    "made in its room editor (room <N>); a room that undo or redo brings back to what its data.xml holds is unsaved no " +
+                    "more, but the room open in the room editor, whose own edits are not changes that undo knows. " +
                     "Use it to see what a save would write and whether save_all can save.",
                 ReadOnly = true,
                 Run = GetState,
@@ -218,7 +220,11 @@ namespace AGS.Editor
                     "switch), each group keeping the order of the call; so a setter that also writes another property sees the values written before " +
                     "it (UniformMovementSpeed false starts MovementSpeedX and MovementSpeedY from MovementSpeed when MovementSpeedX is 0, " +
                     "and then a MovementSpeedX given in the same call is written). A button's image also gives the " +
-                    "button the sprite's size, as the GUI editor does. The values change together, as one step " +
+                    "button the sprite's size, as the GUI editor does. A dialog's ScriptName also names its two files (Dialogs/<name>.xml " +
+                    "and .dasc): set moves them to the new name at once, as the editor's property grid does, and undo moves them back; " +
+                    "Game.agf, which names the dialog, stays unsaved until save_all writes it. A dialog's name whose files would land on " +
+                    "a file already on disk, or whose move would meet a .bkp file left over, is refused with that file's name. " +
+                    "The values change together, as one step " +
                     "that undo takes back, or none changes: a refused value (a script name already used, a color text that is none of a " +
                     "color's forms, a property that set does not take, or a view or sprite number that the game does not have, judged on " +
                     "what the property holds after its setter, which makes a character's view of -1 into 0, none) changes nothing, and the " +
@@ -258,7 +264,9 @@ namespace AGS.Editor
                 Title = "Undo the last change",
                 Description = "Takes back the last change made with set (or made again with redo), and returns its description and the " +
                     "documents left with unsaved changes. The changes stay after a save, so an undo after save_all leaves the document " +
-                    "unsaved again.",
+                    "unsaved again. The editor's File menu has the same Undo and Redo, on the same changes. An undo is refused, as an " +
+                    "error that names the property and writes nothing, when a property that the change set was changed since (in the " +
+                    "editor's windows, or by a later change that was not undone): undo would write over that edit.",
                 Run = Undo,
             },
             new Tool
@@ -266,7 +274,9 @@ namespace AGS.Editor
                 Name = "redo",
                 Title = "Redo the change undone",
                 Description = "Makes again the last change that undo took back, and returns its description and the documents left with " +
-                    "unsaved changes. A set after an undo drops the changes that could be made again.",
+                    "unsaved changes. A set after an undo drops the changes that could be made again. A redo is refused, as an error " +
+                    "that names the property and writes nothing, when a property that the change sets was changed since the undo (in " +
+                    "the editor's windows).",
                 Run = Redo,
             },
             new Tool
@@ -743,6 +753,7 @@ namespace AGS.Editor
         {
             string path = (string)arguments["path"];
             object target = EntityPaths.Resolve(frontEnd.Game, path);
+            PropertyAccess.CheckEventNames(target);
             IEnumerable<string> names = arguments["properties"] != null ?
                 arguments["properties"].Select(p => (string)p) :
                 PropertyAccess.Describe(target).Select(p => p.Name);

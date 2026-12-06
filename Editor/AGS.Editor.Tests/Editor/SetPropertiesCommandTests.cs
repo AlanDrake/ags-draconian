@@ -333,5 +333,63 @@ namespace AGS.Editor
             stack.Undo();
             Assert.That(stack.UnsavedDocuments, Is.Empty);
         }
+
+        // --- an undo or a redo after a later write that is not the command's (the grid, a pane) ---
+
+        // The property no longer holds what the command wrote: the undo is refused with the property's name and writes
+        // nothing; the stack keeps its position and what it calls unsaved
+        [Test]
+        public void AnUndoAfterAWriteOfTheSamePropertyIsRefused()
+        {
+            var stack = new CommandStack();
+            int clickable = _character.Clickable ? 1 : 0;
+            stack.Execute(Create("Characters/cOne", "AnimationDelay", 21, "Clickable", clickable == 0));
+            _character.AnimationDelay = 30;
+
+            AGSEditorException error = Assert.Throws<AGSEditorException>(() => stack.Undo());
+
+            Assert.That(error.Message, Does.Contain("AnimationDelay").And.Contain("changed since"));
+            Assert.That(_character.AnimationDelay, Is.EqualTo(30));
+            Assert.That(_character.Clickable, Is.EqualTo(clickable == 0), "nothing was written");
+            Assert.That(stack.CanUndo, Is.True);
+            Assert.That(stack.Done.Count, Is.EqualTo(1));
+            Assert.That(stack.IsUnsaved(ProjectDocument.Game), Is.True);
+
+            _character.AnimationDelay = 21;
+            stack.Undo();
+            Assert.That(_character.Clickable, Is.EqualTo(clickable == 1), "with the value back, the undo goes through");
+        }
+
+        // A write of another property of the object does not stop the undo
+        [Test]
+        public void AnUndoAfterAWriteOfAnotherPropertyGoesThrough()
+        {
+            var stack = new CommandStack();
+            int delay = _character.AnimationDelay;
+            stack.Execute(Create("Characters/cOne", "AnimationDelay", delay + 5));
+            _character.SpeechColor++;
+
+            stack.Undo();
+
+            Assert.That(_character.AnimationDelay, Is.EqualTo(delay));
+        }
+
+        // The redo is refused when the property no longer holds the value the undo wrote back
+        [Test]
+        public void ARedoAfterAWriteOfTheSamePropertyIsRefused()
+        {
+            var stack = new CommandStack();
+            int delay = _character.AnimationDelay;
+            stack.Execute(Create("Characters/cOne", "AnimationDelay", delay + 5));
+            stack.Undo();
+            _character.AnimationDelay = delay + 9;
+
+            AGSEditorException error = Assert.Throws<AGSEditorException>(() => stack.Redo());
+
+            Assert.That(error.Message, Does.Contain("AnimationDelay").And.Contain("changed since"));
+            Assert.That(_character.AnimationDelay, Is.EqualTo(delay + 9));
+            Assert.That(stack.CanRedo, Is.True);
+            Assert.That(stack.CanUndo, Is.False);
+        }
     }
 }

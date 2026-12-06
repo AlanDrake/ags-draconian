@@ -37,6 +37,8 @@ namespace AGS.Types
         private CustomProperties _properties = new CustomProperties(CustomPropertyAppliesTo.Dialogs);
         [NonSerialized]
         private FileStamp _dataFileStamp;
+        [NonSerialized]
+        private DialogFiles _filesOnDisk;
 
         public Dialog()
         {
@@ -87,14 +89,27 @@ namespace AGS.Types
             set { ScriptName = value; }
         }
 
-        private string DialogFileNameBase
+        private static string DialogFileNameBase(string scriptName, int id)
         {
-            get
-            {
-                // If script name is assigned, then use the script name;
-                // otherwise use numeric ID, but prefix with a '@' symbol that cannot be used in script name
-                return string.IsNullOrEmpty(ScriptName) ? $"@dialog{ID}" : ScriptName;
-            }
+            // If script name is assigned, then use the script name;
+            // otherwise use numeric ID, but prefix with a '@' symbol that cannot be used in script name
+            return string.IsNullOrEmpty(scriptName) ? $"@dialog{id}" : scriptName;
+        }
+
+        /// <summary>
+        /// The name of the xml file of a dialog of the script name and ID (DataFileName).
+        /// </summary>
+        public static string DataFileNameFor(string scriptName, int id)
+        {
+            return Path.Combine(DIALOG_FILES_DIRECTORY, $"{DialogFileNameBase(scriptName, id)}.{DIALOG_DATA_FILE_EXT}");
+        }
+
+        /// <summary>
+        /// The name of the script file of a dialog of the script name and ID (ScriptFileName).
+        /// </summary>
+        public static string ScriptFileNameFor(string scriptName, int id)
+        {
+            return Path.Combine(DIALOG_FILES_DIRECTORY, $"{DialogFileNameBase(scriptName, id)}.{DialogScript.DIALOG_SCRIPT_FILE_EXT}");
         }
 
         /// <summary>
@@ -106,7 +121,7 @@ namespace AGS.Types
         [Category("Design")]
         public string DataFileName
         {
-            get { return Path.Combine(DIALOG_FILES_DIRECTORY, $"{DialogFileNameBase}.{DIALOG_DATA_FILE_EXT}"); }
+            get { return DataFileNameFor(ScriptName, ID); }
         }
 
         /// <summary>
@@ -118,7 +133,20 @@ namespace AGS.Types
         [Category("Design")]
         public string ScriptFileName
         {
-            get { return Path.Combine(DIALOG_FILES_DIRECTORY, $"{DialogFileNameBase}.{DialogScript.DIALOG_SCRIPT_FILE_EXT}"); }
+            get { return ScriptFileNameFor(ScriptName, ID); }
+        }
+
+        /// <summary>
+        /// The dialog's files on disk as the editor last read, wrote or moved them (ProjectDialogs); null for a
+        /// dialog whose files it never read or wrote. They differ from DataFileName and ScriptFileName when a
+        /// name or the ID changed since and the files were not moved yet (ProjectDialogs.MoveFilesToCurrentNames).
+        /// </summary>
+        [AGSNoSerialize]
+        [Browsable(false)]
+        public DialogFiles FilesOnDisk
+        {
+            get { return _filesOnDisk; }
+            set { _filesOnDisk = value; }
         }
 
         /// <summary>
@@ -294,6 +322,7 @@ namespace AGS.Types
             Dialog copy = this.MemberwiseClone() as Dialog;
             // The copy has no file read or written yet
             copy._dataFileStamp = new FileStamp();
+            copy._filesOnDisk = null;
             copy._options = new List<DialogOption>();
             foreach (var option in this._options)
                 copy._options.Add(option.Clone() as DialogOption);

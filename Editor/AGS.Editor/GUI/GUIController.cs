@@ -312,6 +312,12 @@ namespace AGS.Editor
             _menuManager.SetMenuItemEnabled(commandID, enabled);
         }
 
+        public void SetMenuItemText(IEditorComponent plugin, string id, string text)
+        {
+            string commandID = GetMenuCommandID(id, plugin);
+            _menuManager.SetMenuItemText(commandID, text);
+        }
+
         public void ReplaceMenuSubCommands(IEditorComponent plugin, string oldCommandId, IList<MenuCommand> commands)
         {
             string commandID = GetMenuCommandID(oldCommandId, plugin);

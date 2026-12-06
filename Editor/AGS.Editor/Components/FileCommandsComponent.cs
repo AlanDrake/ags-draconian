@@ -22,6 +22,8 @@ namespace AGS.Editor.Components
         private const string RECREATE_SPRITEFILE_COMMAND = "RecreateSpriteFile";
         private const string SHOW_PREFERENCES_COMMAND = "ShowPreferences";
         private const string EXIT_COMMAND = "Exit";
+        private const string UNDO_COMMAND = "Undo";
+        private const string REDO_COMMAND = "Redo";
         private const string OPEN_PROJ_FILE_EXPLORER_COMMAND = "OpenProjFileExplorerGame";
         private const string OPEN_GAME_SAVE_FOLDER_COMMAND = "OpenGameSaveFolder";
         private const string OPEN_GAME_APPDATA_FOLDER_COMMAND = "OpenGameAppDataFolder";
@@ -56,6 +58,14 @@ namespace AGS.Editor.Components
             commands.Commands.Add(new MenuCommand(GAME_STATS_COMMAND, "&Game statistics", Keys.Control | Keys.F2, "MenuIconStatistics"));
             commands.Commands.Add(new MenuCommand(JUMP_TO_EVENTS_TAB_COMMAND, "&Go to Events grid", Keys.F4, "MenuIconGoToEventsGrid"));
             _guiController.AddMenuItems(this, commands);
+
+            // Undo and Redo of the project's commands (AGSEditor.Changes: the MCP server's changes), without a shortcut key:
+            // Ctrl+Z belongs to the script and dialog panes and to the room's mask editor
+            commands = new MenuCommands(GUIController.FILE_MENU_ID, 60);
+            commands.Commands.Add(new MenuCommand(UNDO_COMMAND, UndoRedoMenuItems.UNDO) { Enabled = false });
+            commands.Commands.Add(new MenuCommand(REDO_COMMAND, UndoRedoMenuItems.REDO) { Enabled = false });
+            _guiController.AddMenuItems(this, commands);
+            _agsEditor.Changes.Changed += Changes_Changed;
 
 			commands = new MenuCommands(GUIController.FILE_MENU_ID, 100);
 			commands.Commands.Add(new MenuCommand(MAKE_TEMPLATE_COMMAND, "&Make template from this game...", "MenuIconMakeTemplate"));
@@ -94,6 +104,47 @@ namespace AGS.Editor.Components
         private void FileCommandsComponent_AfterRecentGamesChanged(object sender)
         {
             RefreshRecentGamesMenu();
+        }
+
+        // The Undo and Redo items follow the stack: their texts name the change each would run
+        private void Changes_Changed(object sender, EventArgs e)
+        {
+            var items = new UndoRedoMenuItems(_agsEditor.Changes);
+            // A description is text of the project: an ampersand in it is no access key
+            _guiController.SetMenuItemText(this, UNDO_COMMAND, items.UndoText.Replace("&", "&&"));
+            _guiController.SetMenuItemEnabled(this, UNDO_COMMAND, items.UndoEnabled);
+            _guiController.SetMenuItemText(this, REDO_COMMAND, items.RedoText.Replace("&", "&&"));
+            _guiController.SetMenuItemEnabled(this, REDO_COMMAND, items.RedoEnabled);
+        }
+
+        // Runs the stack's Undo or Redo; a refusal (a property changed since) or an error is shown, the stack keeps
+        // its position. The editor shows the change through the stack's CommandRun (McpServerHost)
+        private void UndoOrRedo(bool undo)
+        {
+            CommandStack changes = _agsEditor.Changes;
+            if (undo ? !changes.CanUndo : !changes.CanRedo)
+            {
+                return;
+            }
+            try
+            {
+                if (undo)
+                {
+                    changes.Undo();
+                }
+                else
+                {
+                    changes.Redo();
+                }
+            }
+            catch (AGSEditorException ex)
+            {
+                _guiController.ShowMessage(ex.Message, MessageBoxIcon.Warning);
+            }
+            catch (Exception ex)
+            {
+                _guiController.ShowError("The change could not be " + (undo ? "undone." : "made again."), ex);
+            }
         }
 
         private string GetRecentGameText(string name, string path)
@@ -201,6 +252,10 @@ namespace AGS.Editor.Components
             else if (controlID == SAVE_GAME_COMMAND)
             {
                 _agsEditor.SaveGameFiles();
+            }
+            else if (controlID == UNDO_COMMAND || controlID == REDO_COMMAND)
+            {
+                UndoOrRedo(controlID == UNDO_COMMAND);
             }
             else if (controlID == GAME_STATS_COMMAND)
             {
@@ -354,6 +409,7 @@ namespace AGS.Editor.Components
         public override void EditorShutdown()
         {
             Factory.AGSEditor.Settings.AfterRecentGamesChanged -= FileCommandsComponent_AfterRecentGamesChanged;
+            _agsEditor.Changes.Changed -= Changes_Changed;
         }
     }
 }

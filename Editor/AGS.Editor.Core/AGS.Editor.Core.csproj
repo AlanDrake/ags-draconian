@@ -80,6 +80,7 @@
   <ItemGroup>
     <Compile Include="Changes\CommandRunEventArgs.cs" />
     <Compile Include="Changes\CommandStack.cs" />
+    <Compile Include="Changes\UndoRedoMenuItems.cs" />
     <Compile Include="Changes\DocumentKind.cs" />
     <Compile Include="Changes\IProjectCommand.cs" />
     <Compile Include="Changes\LinkHandlersCommand.cs" />

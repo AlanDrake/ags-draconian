@@ -23,30 +23,6 @@ namespace AGS.Editor.Components
         
         private Dictionary<Dialog, ContentDocument> _documents;
         private DialogRef _itemRightClicked = null;
-        // Session-long dialog GUIDs, used to uniquely identify dialog's instance.
-        // It may make sense to create a Guid field in the Dialog itself (and other game types),
-        // but i am keeping this here until that is decided.
-        private Dictionary<Dialog, Guid> _dialogGuids = new Dictionary<Dialog, Guid>();
-        // Map of the files assigned to the dialogs, used to track changes when removing or renaming dialogs.
-        private struct DialogFiles
-        {
-            public int ID;
-            public string DataFile;
-            public string ScriptFile;
-            public DialogFiles(int id, string dataFile, string scriptFile)
-            {
-                ID = id;
-                DataFile = dataFile;
-                ScriptFile = scriptFile;
-            }
-            public DialogFiles(Dialog dialog)
-            {
-                ID = dialog.ID;
-                DataFile = dialog.DataFileName;
-                ScriptFile = dialog.ScriptFileName;
-            }
-        }
-        private Dictionary<Guid, DialogFiles> _dialogFiles = new Dictionary<Guid, DialogFiles>();
 
         public DialogsComponent(GUIController guiController, AGSEditor agsEditor)
             : base(guiController, agsEditor, DIALOGS_COMMAND_ID)
@@ -59,7 +35,6 @@ namespace AGS.Editor.Components
             _guiController.OnGetScriptEditorControl += _guiController_OnGetScriptEditorControl;
             _agsEditor.PreCompileGame += _agsEditor_PreCompileGame;
             Factory.Events.GamePrepareUpgrade += Events_GamePrepareUpgrade;
-            Factory.Events.GamePostLoad += Events_GamePostLoad;
             RePopulateTreeView();
         }
 
@@ -84,18 +59,6 @@ namespace AGS.Editor.Components
             args.Tasks.Add(new UpgradeGameDialogsOpenFormat(ProjectDialogs.ConvertDialogsToIndividualFiles));
         }
 
-        private void Events_GamePostLoad(Game game)
-        {
-            _dialogGuids.Clear();
-            _dialogFiles.Clear();
-            // The dialogs' data and scripts were read from their files by the load (ProjectFile.Load)
-            foreach (Dialog dialog in game.Dialogs)
-            {
-                _dialogGuids[dialog] = Guid.NewGuid();
-                _dialogFiles[_dialogGuids[dialog]] = new DialogFiles(dialog);
-            }
-        }
-
         private Dialog AddNewDialog(Dialog newDialog, string baseScriptName)
         {
             if (!Directory.Exists(Dialog.DIALOG_FILES_DIRECTORY))
@@ -109,8 +72,6 @@ namespace AGS.Editor.Components
             newDialog.Script.SaveToDisk(true);
             // NOTE: this assumes that Dialogs list always stays sorted and without gaps
             _agsEditor.CurrentGame.Dialogs.Add(newDialog);
-            _dialogGuids[newDialog] = Guid.NewGuid();
-            _dialogFiles[_dialogGuids[newDialog]] = new DialogFiles(newDialog);
             string newNodeID;
             if (_itemRightClicked != null)
                 newNodeID = AddSingleItem(new DialogRef(newDialog), GetNodeIDForFolder(FindFolderThatContainsItem(GetRootFolder(), _itemRightClicked)));
@@ -159,7 +120,8 @@ namespace AGS.Editor.Components
                 if (SafeSwapItemIDs(GetFlatList(), oldNumber, newNumber) &&
                     SafeSwapItemIDs(_agsEditor.CurrentGame.Dialogs, oldNumber, newNumber))
                 {
-                    OnItemIDOrNameChanged(_itemRightClicked.Dialog, false);
+                    ShowItemIDOrNameChanged(_itemRightClicked.Dialog, false);
+                    MoveDialogFiles();
                 }
             }
             else if (controlID == COMMAND_FIND_ALL_USAGES)
@@ -204,10 +166,6 @@ namespace AGS.Editor.Components
             Utilities.TryDeleteFile(dialog.DataFileName);
             Utilities.TryDeleteFile(dialog.Script.FileName);
 
-            // Remove dialog reference from the list of files and from guids
-            _dialogFiles.Remove(_dialogGuids[dialog]);
-            _dialogGuids.Remove(dialog);
-
             _agsEditor.CurrentGame.Dialogs.Remove(dialog);
             // Must shift all greater IDs down to fill the gap;
             // do this both for DialogRef and Dialog
@@ -219,7 +177,7 @@ namespace AGS.Editor.Components
                 }
             }
 
-            UpdateDialogFilesAfterRenameOrIDChange();
+            MoveDialogFiles();
 
             ContentDocument document;
             if (_documents.TryGetValue(dialog, out document))
@@ -235,12 +193,9 @@ namespace AGS.Editor.Components
             DeleteDialog(item.Dialog);
         }
 
-        private void OnItemIDOrNameChanged(Dialog item, bool name_only)
+        // Shows a dialog's new name or ID: the tree, and the open dialog panes' titles and property grid lists
+        private void ShowItemIDOrNameChanged(Dialog item, bool name_only)
         {
-            // If it was ID, then DialogRef was updated first, so sync only name here
-            EditRules.Applied(_agsEditor.CurrentGame, item, "ScriptName", null);
-
-            // Refresh tree, property grid and open windows
             if (name_only)
                 ChangeItemLabel(GetNodeID(item), GetNodeLabel(item));
             else
@@ -252,61 +207,21 @@ namespace AGS.Editor.Components
                 doc.Name = docItem.WindowTitle;
                 _guiController.SetPropertyGridObjectList(ConstructPropertyObjectList(docItem), doc, docItem);
             }
-
-            UpdateDialogFilesAfterRenameOrIDChange();
         }
 
         /// <summary>
-        /// Updates dialog files on disk in case one or multiple of them were renamed or have their IDs changed.
+        /// Makes the dialogs' files match their names and IDs after a change of IDs (ProjectDialogs.MoveFilesToCurrentNames);
+        /// a move that fails has put every file back and is shown.
         /// </summary>
-        private void UpdateDialogFilesAfterRenameOrIDChange()
+        private void MoveDialogFiles()
         {
-            // If any Dialog had its script name changed, then only its files need to be renamed,
-            // but if it had ID swapped, then there's at least another Dialog that had it changed too.
-            // Here we run through all Dialogs and check for those which cached filenames
-            // do not match the current Dialog names.
-            // IMPORTANT: in case of ID swap, we cannot simply rename a file, as that may overwrite
-            // existing file of another dialog. Instead we must first back all affected files
-            // to temporary files, delete old ones, and rename backups to proper names.
-            List<Tuple<Dialog, DialogFiles>> renamedDialogs = new List<Tuple<Dialog, DialogFiles>>();
-            List<Dialog> updatedDialogs = new List<Dialog>();
-            foreach (Dialog dlg in _agsEditor.CurrentGame.Dialogs)
+            try
             {
-                var files = _dialogFiles[_dialogGuids[dlg]];
-                if (files.DataFile != dlg.DataFileName || files.ScriptFile != dlg.ScriptFileName)
-                {
-                    string bkpDataFile = Utilities.BackupFile(files.DataFile);
-                    string bkpScriptFile = Utilities.BackupFile(files.ScriptFile);
-                    renamedDialogs.Add(new Tuple<Dialog, DialogFiles>(dlg, new DialogFiles(dlg.ID, bkpDataFile, bkpScriptFile)));
-                }
-                else if (files.ID != dlg.ID)
-                {
-                    updatedDialogs.Add(dlg); // we only need to resave this dialog with new ID
-                }
+                ProjectDialogs.MoveFilesToCurrentNames(_agsEditor.CurrentGame);
             }
-            // Move renamed dialogs to their final files.
-            foreach (var rename in renamedDialogs)
+            catch (AGSEditorException ex)
             {
-                Dialog dlg = rename.Item1;
-                var oldFiles = _dialogFiles[_dialogGuids[dlg]];
-                var bkpFiles = rename.Item2;
-                // Delete old files
-                Utilities.TryDeleteFile(oldFiles.DataFile);
-                Utilities.TryDeleteFile(oldFiles.ScriptFile);
-                // Rename backups to proper names
-                if (File.Exists(bkpFiles.DataFile))
-                    File.Move(bkpFiles.DataFile, dlg.DataFileName);
-                if (File.Exists(bkpFiles.ScriptFile))
-                    File.Move(bkpFiles.ScriptFile, dlg.ScriptFileName);
-                _dialogFiles[_dialogGuids[dlg]] = new DialogFiles(dlg);
-
-                // Save the dialog xml after renaming in order to update ID and script name there
-                ProjectDialogs.SaveDialogToXml(dlg);
-            }
-            // Resave those dialogs that only had their ID changed, but not filenames
-            foreach (var dlg in updatedDialogs)
-            {
-                ProjectDialogs.SaveDialogToXml(dlg);
+                _guiController.ShowMessage(ex.Message, MessageBoxIcon.Warning);
             }
         }
 
@@ -316,8 +231,33 @@ namespace AGS.Editor.Components
 
             if (propertyName == "ScriptName")
             {
-                // A name that EditRules.Check refuses was taken back before (GridEdits)
-                OnItemIDOrNameChanged(itemBeingEdited, true);
+                // A name that EditRules.Check refuses was taken back before (GridEdits). The rule's follow-up: the
+                // reference and the files moved; a move that fails has put every file back, and the old name goes
+                // back too
+                try
+                {
+                    EditRules.Applied(_agsEditor.CurrentGame, itemBeingEdited, "ScriptName", oldValue);
+                }
+                catch (AGSEditorException ex)
+                {
+                    itemBeingEdited.ScriptName = (string)oldValue;
+                    _guiController.RefreshPropertyGrid();
+                    _guiController.ShowMessage(ex.Message, MessageBoxIcon.Warning);
+                }
+                ShowItemIDOrNameChanged(itemBeingEdited, true);
+            }
+        }
+
+        /// <summary>
+        /// An MCP server command renamed a dialog, or its undo named it back (EditRules.Applied moved its files): the
+        /// tree, and the open dialog panes' titles and property grid lists.
+        /// </summary>
+        public override void PropertiesChangedByCommand(object target, IReadOnlyList<PropertyChange> changes, bool undone)
+        {
+            Dialog dialog = target as Dialog;
+            if (dialog != null && HasChange(changes, "ScriptName"))
+            {
+                ShowItemIDOrNameChanged(dialog, true);
             }
         }
 
