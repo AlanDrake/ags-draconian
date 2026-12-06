@@ -70,11 +70,83 @@ namespace AGS.Editor
 
             PropertyDescription[] described = PropertyAccess.Describe(_character).ToArray();
 
-            Assert.That(described.Where(p => !p.HiddenNow).Select(p => p.Name), Is.EqualTo(grid));
+            Assert.That(described.Where(p => !p.HiddenNow && !p.InEventsTab).Select(p => p.Name), Is.EqualTo(grid));
             Assert.That(described.Where(p => p.HiddenNow).Select(p => p.Name), Is.EquivalentTo(new[] { "MovementSpeedX", "MovementSpeedY", "Baseline" }));
             Assert.That(described.Select(p => p.Name), Does.Contain("ScriptName").And.Contain("SpeechColor"));
-            Assert.That(described.Select(p => p.Name), Does.Not.Contain("Interactions").And.Not.Contain("OnAnyClick"), "the Events tab's");
+            Assert.That(described.Select(p => p.Name), Does.Not.Contain("Interactions"));
             Assert.That(described.Select(p => p.Name), Does.Not.Contain("EffectiveBaseline"), "not browsable whatever the state");
+            // The Events tab's rows follow the main tab's properties
+            Assert.That(described.SkipWhile(p => !p.InEventsTab).All(p => p.InEventsTab), Is.True);
+            Assert.That(described.Where(p => p.InEventsTab).Select(p => p.Name),
+                Is.EqualTo(GameObjectEvents.EventsTabProperties(_character).Cast<PropertyDescriptor>().Select(p => p.Name)));
+        }
+
+        private static InteractionEvent LookEvent
+        {
+            get { return InteractionSchema.Instance.Events.Single(e => e.FunctionSuffix == "Look"); }
+        }
+
+        // An event is described with the kind "event": its display name, the function the editor would create for
+        // it (the default name, the parameters, the script file); the module's row of the Events tab is a list
+        [Test]
+        public void TheEventsAreDescribedAsTheEditorWouldCreateTheirFunctions()
+        {
+            PropertyDescription[] described = PropertyAccess.Describe(_character).ToArray();
+
+            PropertyDescription look = described.Single(p => p.Name == LookEvent.EventName);
+            Assert.That(look.Kind, Is.EqualTo(PropertyAccess.KIND_EVENT));
+            Assert.That(look.KindNote, Does.Contain("script function"));
+            Assert.That(look.DisplayName, Is.EqualTo(LookEvent.DisplayName));
+            Assert.That(look.Settable, Is.True);
+            Assert.That(look.InEventsTab, Is.True);
+            Assert.That(look.Event.DefaultName, Is.EqualTo("cOne_Look"));
+            Assert.That(look.Event.Parameters, Is.EqualTo("Character *theCharacter, CursorMode mode"));
+            Assert.That(look.Event.Signature, Is.EqualTo("function cOne_Look(Character *theCharacter, CursorMode mode)"));
+            Assert.That(look.Event.ScriptFile, Is.EqualTo("GlobalScript.asc"));
+
+            PropertyDescription anyClick = described.Single(p => p.Name == "OnAnyClick");
+            Assert.That(anyClick.Kind, Is.EqualTo(PropertyAccess.KIND_EVENT));
+            Assert.That(anyClick.DisplayName, Is.EqualTo("Any click on"));
+            Assert.That(anyClick.Event.Signature, Is.EqualTo("function cOne_AnyClick(Character *theCharacter, CursorMode mode)"));
+
+            PropertyDescription module = described.Single(p => p.Name == "ScriptModule");
+            Assert.That(module.Kind, Is.EqualTo(PropertyAccess.KIND_LIST));
+            Assert.That(module.InEventsTab, Is.True);
+            Assert.That(module.Event, Is.Null);
+            Assert.That(described.Where(p => !p.InEventsTab).Select(p => p.Event), Is.All.Null);
+        }
+
+        // An object without a name has no default names: no signature, the parameters all the same
+        [Test]
+        public void AnEventOfAnObjectWithoutANameHasNoDefaultName()
+        {
+            _character.ScriptName = string.Empty;
+            PropertyDescription look = PropertyAccess.Describe(_character).Single(p => p.Name == LookEvent.EventName);
+            Assert.That(look.Event.DefaultName, Is.Null);
+            Assert.That(look.Event.Signature, Is.Null);
+            Assert.That(look.Event.Parameters, Is.EqualTo("Character *theCharacter, CursorMode mode"));
+        }
+
+        // An event is found by its name, and a cursor event named like a property of the grid (a cursor's name
+        // is free) is found as event:<name>, the name its description gives; the plain name is the property
+        [Test]
+        public void AnEventNamedLikeAPropertyIsReachedWithThePrefix()
+        {
+            Assert.That(PropertyAccess.Find(_character, "OnAnyClick").Name, Is.EqualTo("OnAnyClick"));
+            Assert.That(PropertyAccess.Find(_character, LookEvent.EventName).Name, Is.EqualTo(LookEvent.EventName));
+            Assert.That(PropertyAccess.Find(_character, "event:OnAnyClick").Name, Is.EqualTo("OnAnyClick"));
+
+            MouseCursor interact = _game.Cursors.Single(c => c.Name == "Interact");
+            interact.Name = "Clickable";
+            EditRules.SyncCursorsWithInteractionSchema(_game.Cursors, InteractionSchema.Instance);
+
+            Assert.That(PropertyAccess.Find(_character, "Clickable").PropertyType, Is.EqualTo(typeof(bool)), "the property");
+            Assert.That(PropertyAccess.Find(_character, "event:Clickable"), Is.InstanceOf<InteractionEventPropertyDescriptor>());
+            PropertyDescription[] described = PropertyAccess.Describe(_character).ToArray();
+            Assert.That(described.Where(p => p.Kind == PropertyAccess.KIND_EVENT).Select(p => p.Name),
+                Does.Contain("event:Clickable").And.Contain(LookEvent.EventName).And.Not.Contain("Clickable"));
+            Assert.That(described.Count(p => p.Name == "Clickable"), Is.EqualTo(1));
+            Assert.That(PropertyAccess.Get(_character, "event:Clickable"), Is.Null);
         }
 
         // The seven types that hide properties by their state (their GetProperties(Attribute[])): each such
@@ -314,7 +386,7 @@ namespace AGS.Editor
         {
             Assert.That(ConvertError("Opacity", "abc"), Is.EqualTo("Character.Opacity does not take \"abc\"; it takes a whole number."));
             Assert.That(Assert.Throws<AGSEditorException>(() => PropertyAccess.Find(_character, "NoSuchProperty")).Message,
-                Does.EndWith("describe gives the object's properties."));
+                Does.EndWith("describe gives the object's properties and events."));
         }
 
         // A date is ISO 8601 (round-trip), which a set takes back as unchanged
@@ -400,6 +472,70 @@ namespace AGS.Editor
             Assert.That(ConvertColorText(""), Is.EqualTo(ConvertColorText("0")), "transparent, as the text 0");
         }
 
+        // --- custom properties ---
+
+        // The custom properties are the descriptors of the CustomProperties object, the schema's items that apply
+        // to the owner: name, type, the schema's description and default; the owner's Properties is a child
+        [Test]
+        public void TheCustomPropertiesAreDescribedFromTheSchema()
+        {
+            PropertyDescription[] described = PropertyAccess.Describe(_character.Properties).ToArray();
+
+            Assert.That(described.Select(p => p.Name), Is.EqualTo(new[] { "Weight", "Fragile", "Comment" }));
+            Assert.That(described.Select(p => p.TypeName), Is.EqualTo(new[] { "Int32", "Boolean", "String" }));
+            Assert.That(described.Select(p => p.Description), Is.EqualTo(new[] { "The weight", "The fragile", "The comment" }));
+            Assert.That(described.Select(p => p.DefaultValue), Is.EqualTo(new object[] { 3, false, "" }));
+            Assert.That(described.All(p => p.Settable && !p.HiddenNow && !p.InEventsTab), Is.True);
+            Assert.That(described[2].Kind, Is.EqualTo(PropertyAccess.KIND_TEXT));
+            Assert.That(PropertyAccess.Describe(_character).Where(p => p.Name != "Properties").Select(p => p.DefaultValue), Is.All.Null,
+                "a default only for a custom property");
+
+            PropertyDescription child = PropertyAccess.Describe(_character).Single(p => p.Name == "Properties");
+            Assert.That(child.Kind, Is.EqualTo(PropertyAccess.KIND_CHILD));
+            Assert.That(child.Settable, Is.False);
+            Assert.That(child.Refusal, Does.Contain("/Properties"));
+        }
+
+        // A value is converted as the grid's cell of the property converts it (bool, int, text); a value equal to
+        // the default is not stored, a Boolean whose default is the empty text too
+        [Test]
+        public void ACustomPropertyTakesWhatItsCellTakes()
+        {
+            CustomProperties properties = _character.Properties;
+            Assert.That(PropertyAccess.Get(properties, "Weight"), Is.EqualTo(70));
+            Assert.That(PropertyAccess.Convert(properties, PropertyAccess.Find(properties, "Weight"), "12"), Is.EqualTo(12));
+            Assert.That(PropertyAccess.Convert(properties, PropertyAccess.Find(properties, "Fragile"), "true"), Is.EqualTo(true));
+            Assert.That(Assert.Throws<AGSEditorException>(() => PropertyAccess.Convert(properties, PropertyAccess.Find(properties, "Weight"), "heavy"))
+                .Message, Does.Contain("whole number"));
+
+            var boolean = new CustomPropertySchemaItem { Name = "Lit", Type = CustomPropertyType.Boolean, DefaultValue = string.Empty };
+            CustomProperties.Schema.PropertyDefinitions.Add(boolean);
+            PropertyDescriptor lit = PropertyAccess.Find(properties, "Lit");
+            lit.SetValue(properties, true);
+            Assert.That(properties.PropertyValues["Lit"].Value, Is.EqualTo("1"));
+            lit.SetValue(properties, false);
+            Assert.That(properties.PropertyValues.ContainsKey("Lit"), Is.False, "false is the default of a Boolean whose default is empty");
+            PropertyAccess.Find(properties, "Weight").SetValue(properties, 3);
+            Assert.That(properties.PropertyValues.ContainsKey("Weight"), Is.False, "the default");
+        }
+
+        // A stored text that does not read under the property's type (a text under a Number, as after a change of
+        // the schema's type) is the text as it is stored, with a note, and a value can replace it
+        [Test]
+        public void AStoredValueThatDoesNotReadUnderItsTypeIsItsText()
+        {
+            CustomProperties properties = _character.Properties;
+            properties.PropertyValues["Weight"].Value = "heavy";
+            PropertyDescriptor weight = PropertyAccess.Find(properties, "Weight");
+
+            Assert.That(PropertyAccess.Get(properties, "Weight"), Is.EqualTo("heavy"));
+            Assert.That(PropertyAccess.Unreadable(properties, weight), Does.Contain("heavy").And.Contain("Number"));
+            Assert.That(PropertyAccess.Unreadable(properties, PropertyAccess.Find(properties, "Comment")), Is.Null);
+            Assert.That(PropertyAccess.Convert(properties, weight, 5), Is.EqualTo(5));
+            Assert.That(PropertyAccess.Convert(properties, weight, "heavy"), Is.EqualTo("heavy"), "the value it has");
+            Assert.DoesNotThrow(() => PropertyAccess.Describe(properties));
+        }
+
         [Test]
         public void APropertyThatIsNotInTheGridIsNotFound()
         {
@@ -409,10 +545,11 @@ namespace AGS.Editor
             string hidden = Assert.Throws<AGSEditorException>(() => PropertyAccess.Find(_character, "EffectiveBaseline")).Message;
             Assert.That(hidden, Does.Contain("EffectiveBaseline"));
 
-            string anEvent = Assert.Throws<AGSEditorException>(() => PropertyAccess.Find(_character, "OnAnyClick")).Message;
-            Assert.That(anEvent, Does.Contain("OnAnyClick").And.Contain("Events"));
-
             Assert.Throws<AGSEditorException>(() => PropertyAccess.Get(_character, "Interactions"));
+            Assert.That(Assert.Throws<AGSEditorException>(() => PropertyAccess.Find(_character, "event:SpeechColor")).Message,
+                Does.Contain("event:SpeechColor"), "a property is no event");
+            Assert.That(Assert.Throws<AGSEditorException>(() => PropertyAccess.Find(_character, "event:ScriptModule")).Message,
+                Does.Contain("ScriptModule"), "the module's row is no event");
         }
     }
 }

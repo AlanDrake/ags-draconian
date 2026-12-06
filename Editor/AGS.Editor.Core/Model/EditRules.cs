@@ -86,6 +86,11 @@ namespace AGS.Editor
         /// </summary>
         public static string Refusal(object target, PropertyDescriptor descriptor)
         {
+            if (descriptor.PropertyType == typeof(CustomProperties))
+            {
+                return "the object's custom properties: set does not change them here; they are the child object at the object's path " +
+                    "with /" + PropertyAccess.CUSTOM_PROPERTIES + " added, which describe, get and set take";
+            }
             if (descriptor.IsReadOnly)
             {
                 return "the property is read-only in the editor's property grid: set does not change it";

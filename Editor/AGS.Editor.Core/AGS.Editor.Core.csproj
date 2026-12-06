@@ -109,6 +109,7 @@
     <Compile Include="Model\EntityChildren.cs" />
     <Compile Include="Model\EntityEntry.cs" />
     <Compile Include="Model\EntityPaths.cs" />
+    <Compile Include="Model\EventDescription.cs" />
     <Compile Include="Model\EventLink.cs" />
     <Compile Include="Model\EventLinks.cs" />
     <Compile Include="Model\ProjectScripts.cs" />

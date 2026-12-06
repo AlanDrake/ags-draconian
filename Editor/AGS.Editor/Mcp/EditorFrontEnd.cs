@@ -70,5 +70,15 @@ namespace AGS.Editor
         {
             return _editor.RefreshScriptsFromPanesAndDisk();
         }
+
+        /// <summary>
+        /// AutoComplete.ConstructCacheIfStale, with a module script's imported headers as the build's links
+        /// make it (AGSEditor.LinkEventHandlers); a room's script without them.
+        /// </summary>
+        public void MakeScriptDataCurrent(Script script)
+        {
+            bool module = _editor.CurrentGame.ScriptsAndHeaders.GetScriptByFilename(script.FileName) == script;
+            AutoComplete.ConstructCacheIfStale(script, module ? _editor.GetImportedScriptHeaders(script) : null);
+        }
     }
 }

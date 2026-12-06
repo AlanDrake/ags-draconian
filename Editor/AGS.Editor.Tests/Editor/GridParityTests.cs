@@ -232,7 +232,7 @@ namespace AGS.Editor
                 object commandTarget = EntityPaths.Resolve(_command.Game, path);
                 _propertyGrid.SelectedObject = gridTarget;
                 Application.DoEvents();
-                foreach (PropertyDescription property in PropertyAccess.Describe(commandTarget).Where(p => p.Settable).ToArray())
+                foreach (PropertyDescription property in PropertyAccess.Describe(commandTarget).Where(p => p.Settable && !p.InEventsTab).ToArray())
                 {
                     string name = gridTarget.GetType().Name + "." + property.Name;
                     if (!PropertyAccess.Describe(commandTarget).Any(p => p.Name == property.Name && p.Settable && !p.HiddenNow))
@@ -315,6 +315,238 @@ namespace AGS.Editor
                 .And.Contain("Rooms/1/Regions/0").And.Contain("Rooms/1/WalkableAreas/0").And.Contain("Rooms/1/WalkBehinds/0"));
         }
 
+        // Shows the grid's Events tab, as its toolbar button does (PropertiesPanel.SelectTabInPropertyGrid); false
+        // when the selected object has none
+        private bool SelectEventsTab()
+        {
+            int index = 0;
+            foreach (System.Windows.Forms.Design.PropertyTab tab in _propertyGrid.PropertyTabs)
+            {
+                if (tab.TabName == "Events")
+                {
+                    if (tab != _propertyGrid.SelectedTab)
+                    {
+                        Hacks.SetSelectedTabInPropertyGrid(_propertyGrid, index);
+                    }
+                    Application.DoEvents();
+                    return true;
+                }
+                index++;
+            }
+            return false;
+        }
+
+        // Commits the value in the grid's cell of the property and through a command, with the handler's rules
+        // on the grid's side, saves both copies and compares their folders; false, with the failure, when the
+        // value was not taken or the folders differ
+        private bool CompareOneEdit(string path, object gridTarget, PropertyDescription property, object value, CommandStack stack,
+            List<string> failures)
+        {
+            object commandTarget = EntityPaths.Resolve(_command.Game, path);
+            GridItem item = SelectInTheGrid(property.Name);
+            object oldValue = PropertyAccess.Find(gridTarget, property.Name).GetValue(gridTarget);
+            SetPropertiesCommand command;
+            try
+            {
+                command = SetPropertiesCommand.Create(_command.Game, path, One(property.Name, value));
+            }
+            catch (AGSEditorException ex)
+            {
+                failures.Add(path + " " + property.Name + " " + value + ": refused: " + ex.Message);
+                return false;
+            }
+            if (command != null)
+            {
+                try
+                {
+                    stack.Execute(command);
+                }
+                catch (NothingChangedException)
+                {
+                }
+            }
+
+            _changed.Clear();
+            object gridValue = PropertyAccess.Convert(commandTarget, PropertyAccess.Find(commandTarget, property.Name), value);
+            CommitInTheGrid(item, IsTextEditable(item) ? (string)gridValue : null, gridValue);
+            if (_changed.Count != 1 || !Equals(_changed[0].OldValue, oldValue))
+            {
+                failures.Add(path + " " + property.Name + ": PropertyValueChanged " + _changed.Count + " times, old value " +
+                    (_changed.Count > 0 ? _changed[0].OldValue : null) + " for " + oldValue);
+            }
+            RunTheHandler(_grid.Game, gridTarget, item, oldValue);
+
+            Assert.That(_grid.Save(null), Is.True);
+            Assert.That(_command.Save(stack), Is.True);
+            List<string> different = TestProject.DifferentFiles(_grid.Files(), _command.Files());
+            if (different.Count > 0)
+            {
+                failures.Add(path + " " + property.Name + " " + value + ": the files differ: " + string.Join(", ", different));
+                return false;
+            }
+            return true;
+        }
+
+        // Every row of the Events tab of one object of each kind, in a real grid switched to that tab: a function's
+        // name typed into an event's cell and the same name through set leave the same project, and so does the
+        // cell cleared and the empty text through set (a cursor event's entry goes on both sides); the module's
+        // row is chosen from its list
+        [TestCase("en-US")]
+        [TestCase("it-IT")]
+        public void EveryRowOfTheEventsTabLeavesTheSameProjectThroughTheGridAndTheCommand(string culture)
+        {
+            Thread.CurrentThread.CurrentCulture = new CultureInfo(culture);
+            var failures = new List<string>();
+            var stack = new CommandStack();
+            var kinds = new SortedSet<string>();
+            int edits = 0;
+            foreach (string path in RepresentativePaths())
+            {
+                object gridTarget = EntityPaths.Resolve(_grid.Game, path);
+                PropertyDescription[] rows = PropertyAccess.Describe(gridTarget).Where(p => p.InEventsTab).ToArray();
+                if (rows.Length == 0)
+                {
+                    continue;
+                }
+                _propertyGrid.SelectedObject = gridTarget;
+                Application.DoEvents();
+                Assert.That(SelectEventsTab(), Is.True, path + ": the grid has an Events tab");
+                kinds.Add(gridTarget.GetType().Name);
+                foreach (PropertyDescription row in rows)
+                {
+                    object[] values = row.Kind == PropertyAccess.KIND_EVENT ?
+                        new object[] { "Handler" + edits, string.Empty } :
+                        new object[] { row.StandardValues.First(v => v != (string)PropertyAccess.Get(gridTarget, row.Name)) };
+                    foreach (object value in values)
+                    {
+                        if (!CompareOneEdit(path, gridTarget, row, value, stack, failures))
+                        {
+                            Assert.Fail(string.Join(Environment.NewLine, failures));
+                        }
+                        edits++;
+                    }
+                }
+            }
+
+            Assert.That(failures, Is.Empty);
+            Assert.That(kinds, Is.EquivalentTo(new[] { "Character", "InventoryItem", "NormalGUI", "TextWindowGUI", "GUIButton", "GUIListBox",
+                "GUISlider", "GUITextBox", "Room", "RoomObject", "RoomHotspot", "RoomRegion" }));
+            Assert.That(edits, Is.GreaterThan(40));
+            Assert.That(_command.Game.Characters.SelectMany(c => c.Interactions.ScriptFunctionNames.Values), Does.Not.Contain(string.Empty));
+        }
+
+        // The custom property's value through set and the same value committed in the cell (a text, or a
+        // Boolean's entry from its list), then both copies saved and their folders compared; the cell is the
+        // selected grid item. False with the failure when the files differ
+        private bool CompareCustomProperty(string ownerPath, object gridOwner, GridItem cell, CommandStack stack, List<string> failures,
+            Action gridHandler)
+        {
+            string path = ownerPath + "/Properties";
+            object commandProperties = EntityPaths.Resolve(_command.Game, path);
+            string name = cell.PropertyDescriptor.Name;
+            PropertyDescription property = PropertyAccess.Describe(commandProperties).Single(p => p.Name == name);
+            object value = PropertyAccess.Convert(commandProperties, PropertyAccess.Find(commandProperties, name),
+                SweepValues.Candidates(commandProperties, property).First());
+            stack.Execute(SetPropertiesCommand.Create(_command.Game, path, One(name, PropertyAccess.Plain(commandProperties,
+                PropertyAccess.Find(commandProperties, name), value))));
+
+            _changed.Clear();
+            CommitInTheGrid(cell, IsTextEditable(cell) ? GridText(cell, value) : null, value);
+            if (_changed.Count != 1)
+            {
+                failures.Add(path + " " + name + ": PropertyValueChanged " + _changed.Count + " times");
+            }
+            gridHandler();
+
+            Assert.That(_grid.Save(null), Is.True);
+            Assert.That(_command.Save(stack), Is.True);
+            List<string> different = TestProject.DifferentFiles(_grid.Files(), _command.Files());
+            if (different.Count > 0)
+            {
+                failures.Add(path + " " + name + " " + value + ": the files differ: " + string.Join(", ", different));
+                return false;
+            }
+            return true;
+        }
+
+        // The main grid expands the custom properties of a character, an inventory item, a room and its objects and
+        // hotspots ([AutoExpand]): a sub-row committed in the grid, with the editor's handlers (GridEdits skips a
+        // sub-row; the room pane marks its room modified), and the same value through set leave the same project
+        [TestCase("en-US")]
+        [TestCase("it-IT")]
+        public void ACustomPropertyInTheSubRowOfItsOwnerLeavesTheSameProjectAsSet(string culture)
+        {
+            Thread.CurrentThread.CurrentCulture = new CultureInfo(culture);
+            var failures = new List<string>();
+            var stack = new CommandStack();
+            int compared = 0;
+            foreach (string ownerPath in new[] { "Characters/cOne", "InventoryItems/iDummy1", "Rooms/1", "Rooms/1/Objects/oDoor", "Rooms/1/Hotspots/hWindow" })
+            {
+                object gridOwner = EntityPaths.Resolve(_grid.Game, ownerPath);
+                _propertyGrid.SelectedObject = gridOwner;
+                Application.DoEvents();
+                foreach (string name in new[] { "Weight", "Fragile", "Comment" })
+                {
+                    _propertyGrid.Refresh();
+                    GridItem properties = FindGridItem("Properties");
+                    properties.Expanded = true;
+                    GridItem cell = properties.GridItems.Cast<GridItem>().Single(i => i.PropertyDescriptor.Name == name);
+                    _propertyGrid.SelectedGridItem = cell;
+                    object oldValue = cell.PropertyDescriptor.GetValue(cell.Parent.Value);
+                    if (!CompareCustomProperty(ownerPath, gridOwner, cell, stack, failures, () => RunTheHandler(_grid.Game, gridOwner, cell, oldValue)))
+                    {
+                        Assert.Fail(string.Join(Environment.NewLine, failures));
+                    }
+                    compared++;
+                }
+            }
+            Assert.That(failures, Is.Empty);
+            Assert.That(compared, Is.EqualTo(15));
+        }
+
+        // The other owners open the dialog of custom properties (CustomPropertiesEditor), a grid of their own over a
+        // CustomPropertyBag; a room's region marks its room modified when the dialog closes (ItemModified). A value
+        // committed there and the same value through set leave the same project
+        [TestCase("Dialogs/dDialog1")]
+        [TestCase("Rooms/1/Regions/1")]
+        public void ACustomPropertyInTheDialogOfCustomPropertiesLeavesTheSameProjectAsSet(string ownerPath)
+        {
+            // The sample's schema applies to no region: an item for every owner, in both copies
+            foreach (TestProject project in new[] { _command, _grid })
+            {
+                project.Game.PropertySchema.PropertyDefinitions.Add(new CustomPropertySchemaItem
+                {
+                    Name = "Lit", Description = "Lit", Type = CustomPropertyType.Boolean, DefaultValue = string.Empty,
+                    AppliesTo = CustomPropertyAppliesTo.Everything,
+                });
+                Assert.That(project.Save(null), Is.True);
+            }
+            var failures = new List<string>();
+            var stack = new CommandStack();
+            object gridOwner = EntityPaths.Resolve(_grid.Game, ownerPath);
+            var properties = (CustomProperties)EntityPaths.Resolve(_grid.Game, ownerPath + "/Properties");
+            Type bagType = typeof(GridEdits).Assembly.GetType("AGS.Editor.CustomPropertyBag");
+            object bag = Activator.CreateInstance(bagType, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null,
+                new object[] { _grid.Game.PropertySchema, properties, properties.AppliesTo }, null);
+            _propertyGrid.SelectedObject = bag;
+            Application.DoEvents();
+
+            string[] names = PropertyAccess.Describe(properties).Select(p => p.Name).ToArray();
+            Assert.That(names, Does.Contain("Lit"));
+            foreach (string name in names)
+            {
+                GridItem cell = SelectInTheGrid(name);
+                Assert.That(CompareCustomProperty(ownerPath, gridOwner, cell, stack, failures, () =>
+                {
+                    var change = gridOwner as IChangeNotification;
+                    if (change != null)
+                    {
+                        change.ItemModified();
+                    }
+                }), Is.True, string.Join(Environment.NewLine, failures));
+            }
+        }
+
         private static string GridText(GridItem item, object value)
         {
             return (string)GridEntryType.GetMethod("GetPropertyTextValue", Internal, null, new[] { typeof(object) }, null)
@@ -338,7 +570,7 @@ namespace AGS.Editor
                 object target = EntityPaths.Resolve(_grid.Game, path);
                 _propertyGrid.SelectedObject = target;
                 Application.DoEvents();
-                foreach (PropertyDescription property in PropertyAccess.Describe(target).Where(p => !p.HiddenNow))
+                foreach (PropertyDescription property in PropertyAccess.Describe(target).Where(p => !p.HiddenNow && !p.InEventsTab))
                 {
                     string name = target.GetType().Name + "." + property.Name;
                     GridItem item = SelectInTheGrid(property.Name);
@@ -413,7 +645,7 @@ namespace AGS.Editor
                 object commandTarget = EntityPaths.Resolve(_command.Game, path);
                 _propertyGrid.SelectedObject = gridTarget;
                 Application.DoEvents();
-                foreach (PropertyDescription property in PropertyAccess.Describe(commandTarget).Where(p => p.Settable).ToArray())
+                foreach (PropertyDescription property in PropertyAccess.Describe(commandTarget).Where(p => p.Settable && !p.InEventsTab).ToArray())
                 {
                     string name = gridTarget.GetType().Name + "." + property.Name;
                     if (!PropertyAccess.Describe(commandTarget).Any(p => p.Name == property.Name && !p.HiddenNow))

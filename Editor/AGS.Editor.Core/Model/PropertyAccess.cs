@@ -10,9 +10,11 @@ namespace AGS.Editor
 {
     /// <summary>
     /// The properties of an object as the property grid shows them: the browsable properties of the
-    /// object, so that the Events tab's properties are not among them, with those that a type hides from
-    /// the grid by the object's state (its ICustomTypeDescriptor.GetProperties(Attribute[]), the grid's
-    /// call), which are marked so (HiddenNow) and read and set all the same.
+    /// object (the grid's main tab), with those that a type hides from the grid by the object's state (its
+    /// ICustomTypeDescriptor.GetProperties(Attribute[]), the grid's call), which are marked so (HiddenNow)
+    /// and read and set all the same; then the rows of the grid's Events tab
+    /// (GameObjectEvents.EventsTabProperties): the object's events, each a property of the kind event whose
+    /// value is the name of its function, and the module of the functions.
     /// Values are read as plain .NET values or as the converter's invariant text, and converted from
     /// text through the property's converter with the invariant culture. Top-level properties only: an
     /// expandable value is its converter's text.
@@ -82,17 +84,112 @@ namespace AGS.Editor
             ISet<string> shownNow = ShownNow(target);
             foreach (PropertyDescriptor descriptor in TypeDescriptor.GetProperties(target).Cast<PropertyDescriptor>().Where(d => d.IsBrowsable))
             {
-                string kind = KindOf(descriptor);
-                // A text never set: null, which a set takes back
-                bool nullable = descriptor.PropertyType == typeof(string) && HasDefaultConverter(descriptor) &&
-                    descriptor.GetValue(target) == null;
-                properties.Add(new PropertyDescription(descriptor.Name, descriptor.DisplayName, descriptor.Category,
-                    descriptor.Description, descriptor.PropertyType.Name, descriptor.IsReadOnly,
-                    StandardValues(target, descriptor), EditRules.Refusal(target, descriptor), kind, KindNote(descriptor, kind),
-                    nullable, !shownNow.Contains(descriptor.Name)));
+                properties.Add(DescribeOne(target, descriptor, descriptor.Name, KindOf(descriptor), !shownNow.Contains(descriptor.Name), null));
+            }
+            PropertyDescriptorCollection eventsTab = GameObjectEvents.EventsTabProperties(target);
+            if (eventsTab.Count > 0)
+            {
+                string prefix = GameObjectEvents.HandlerPrefix(target);
+                string scriptFile = GameObjectEvents.HandlerScriptFile(target);
+                foreach (PropertyDescriptor row in eventsTab)
+                {
+                    if (!GameObjectEvents.IsEvent(row))
+                    {
+                        properties.Add(DescribeOne(target, row, row.Name, KindOf(row), false, null));
+                        continue;
+                    }
+                    ScriptFunctionAttribute function = row.Attributes.OfType<ScriptFunctionAttribute>().FirstOrDefault();
+                    var handler = new EventDescription(function != null ? function.Parameters : string.Empty,
+                        GameObjectEvents.DefaultHandlerName(prefix, function != null ? function.Suffix : null), scriptFile);
+                    properties.Add(DescribeOne(target, row, EventName(target, row), KIND_EVENT, false, handler));
+                }
             }
             return properties.AsReadOnly();
         }
+
+        private static PropertyDescription DescribeOne(object target, PropertyDescriptor descriptor, string name, string kind, bool hiddenNow,
+            EventDescription handler)
+        {
+            // A text never set: null, which a set takes back
+            bool nullable = descriptor.PropertyType == typeof(string) && HasDefaultConverter(descriptor) &&
+                ValueOf(target, descriptor) == null;
+            DefaultValueAttribute defaultValue = descriptor is CustomPropertyDescriptor ?
+                descriptor.Attributes.OfType<DefaultValueAttribute>().FirstOrDefault() : null;
+            return new PropertyDescription(name, descriptor.DisplayName, descriptor.Category,
+                descriptor.Description, descriptor.PropertyType.Name, descriptor.IsReadOnly,
+                StandardValues(target, descriptor), EditRules.Refusal(target, descriptor), kind,
+                handler != null ? EVENT_NOTE : KindNote(descriptor, kind), nullable, hiddenNow,
+                GameObjectEvents.IsEventsTabRow(descriptor), handler, defaultValue != null ? defaultValue.Value : null);
+        }
+
+        /// <summary>
+        /// The value that the property holds (PropertyDescriptor.GetValue), but for a custom property whose
+        /// stored text does not read under its type (a text that is no number under a Number, as after a
+        /// change of the schema's type), that text as it is stored (Unreadable says why).
+        /// </summary>
+        public static object ValueOf(object target, PropertyDescriptor descriptor)
+        {
+            try
+            {
+                return descriptor.GetValue(target);
+            }
+            catch (Exception ex) when (descriptor is CustomPropertyDescriptor && (ex is FormatException || ex is OverflowException))
+            {
+                return ((CustomProperties)target).StoredValue(descriptor.Name);
+            }
+        }
+
+        /// <summary>
+        /// Why the value of a custom property is the text it is stored as (ValueOf): the text does not read
+        /// under the property's type; null for a value that reads, and for any other property.
+        /// </summary>
+        public static string Unreadable(object target, PropertyDescriptor descriptor)
+        {
+            CustomProperties properties = target as CustomProperties;
+            if (properties == null || !(descriptor is CustomPropertyDescriptor) || !(ValueOf(target, descriptor) is string) ||
+                descriptor.PropertyType == typeof(string))
+            {
+                return null;
+            }
+            string type = descriptor.PropertyType == typeof(int) ? "Number" : "Boolean";
+            return "The stored value \"" + properties.StoredValue(descriptor.Name) + "\" does not read as a " + type + " (the editor's " +
+                "grid cannot show it); get gives it as it is stored, and set replaces it with a value of the type.";
+        }
+
+        /// <summary>
+        /// The name of an event's row that describe, get and set use: the event's name, or EVENT_PREFIX and
+        /// the name when the object has a property of the grid of that name (the property keeps the plain
+        /// name), as a cursor's name, which names its event, is free.
+        /// </summary>
+        private static string EventName(object target, PropertyDescriptor row)
+        {
+            PropertyDescriptor named = Named(target, row.Name);
+            bool taken = named != null && !GameObjectEvents.IsEvent(named) && (named.IsBrowsable || GameObjectEvents.IsEventsTabRow(named));
+            return taken ? EVENT_PREFIX + row.Name : row.Name;
+        }
+
+        /// <summary>
+        /// The event of the object by its name (GameObjectEvents.GetEvents), or null.
+        /// </summary>
+        private static PropertyDescriptor Event(object target, string name)
+        {
+            return GameObjectEvents.EventsTabProperties(target).Cast<PropertyDescriptor>()
+                .FirstOrDefault(row => GameObjectEvents.IsEvent(row) && row.Name == name);
+        }
+
+        /// <summary>
+        /// The prefix of an event's name where a property of the grid has the event's name: event:Look.
+        /// </summary>
+        public const string EVENT_PREFIX = "event:";
+
+        public const string KIND_EVENT = "event";
+
+        private const string EVENT_NOTE =
+            "The name of the script function that the event runs, in the event's script file; null or the empty text takes the link " +
+            "away. set does not write the function and does not check that it exists (a build warns of a function that is not " +
+            "found): write the function into the script file, with the signature that describe gives for the default name; the " +
+            "next build links an empty event to the function of its default name. Use set for a function of another name, or for " +
+            "one function that runs for several events.";
 
         public const string KIND_COLOR = "color";
         public const string KIND_SPRITE = "sprite";
@@ -101,6 +198,13 @@ namespace AGS.Editor
         public const string KIND_FUNCTION = "function";
         public const string KIND_TEXT = "text";
         public const string KIND_FILE = "file";
+        public const string KIND_CHILD = "child";
+
+        /// <summary>
+        /// The name of an object's custom properties, its child object (EntityPaths: the owner's path and
+        /// /Properties).
+        /// </summary>
+        public const string CUSTOM_PROPERTIES = "Properties";
 
         // The kinds of the grid's editors (EditorAttribute), by their type names
         private static readonly Dictionary<string, string> KindsOfEditors = new Dictionary<string, string>
@@ -121,6 +225,10 @@ namespace AGS.Editor
         /// </summary>
         public static string KindOf(PropertyDescriptor descriptor)
         {
+            if (descriptor.PropertyType == typeof(CustomProperties))
+            {
+                return KIND_CHILD;
+            }
             foreach (EditorAttribute editor in descriptor.Attributes.OfType<EditorAttribute>())
             {
                 string kind;
@@ -163,6 +271,9 @@ namespace AGS.Editor
                     return "Text, which may have several lines.";
                 case KIND_FILE:
                     return "A file name.";
+                case KIND_CHILD:
+                    return "The object's custom properties: a child object at the object's path with /" + CUSTOM_PROPERTIES + " added, which " +
+                        "describe, get and set take; get gives that path here.";
                 default:
                     return null;
             }
@@ -208,23 +319,37 @@ namespace AGS.Editor
 
         /// <summary>
         /// The property of the grid by its name (PropertyDescriptor.Name, not the display name), also when
-        /// the object's state hides it from the grid now. Throws an AGSEditorException when the grid never
-        /// shows it: unknown, not browsable, or in the Events tab.
+        /// the object's state hides it from the grid now: a property of the main tab, else a row of the
+        /// Events tab (the module's row, an event); an event by EVENT_PREFIX and its name too, which is
+        /// how an event named like a property of the main tab is reached. Throws an AGSEditorException when
+        /// the grid never shows it: unknown, or not browsable.
         /// </summary>
         public static PropertyDescriptor Find(object target, string name)
         {
+            string typeName = target.GetType().Name;
+            if (name.StartsWith(EVENT_PREFIX, StringComparison.Ordinal))
+            {
+                PropertyDescriptor prefixed = Event(target, name.Substring(EVENT_PREFIX.Length));
+                if (prefixed == null)
+                {
+                    throw new AGSEditorException(typeName + " has no event " + name.Substring(EVENT_PREFIX.Length) + " (" + name +
+                        "); describe gives the object's events.");
+                }
+                return prefixed;
+            }
             PropertyDescriptor descriptor = Named(target, name);
-            if (descriptor != null && descriptor.IsBrowsable)
+            if (descriptor != null && (descriptor.IsBrowsable || GameObjectEvents.IsEventsTabRow(descriptor)))
             {
                 return descriptor;
             }
-            string typeName = target.GetType().Name;
-            if (descriptor != null && descriptor.Attributes.OfType<AGSEventsTabPropertyAttribute>().Any())
+            // A cursor event, which no property of the object is
+            descriptor = Event(target, name);
+            if (descriptor != null)
             {
-                throw new AGSEditorException(name + " of " + typeName + " is an event: set does not change events; they are set in the " +
-                    "Events tab of the editor's property grid.");
+                return descriptor;
             }
-            throw new AGSEditorException(typeName + " has no property " + name + " in the property grid; describe gives the object's properties.");
+            throw new AGSEditorException(typeName + " has no property " + name + " in the property grid; describe gives the object's properties " +
+                "and events.");
         }
 
         /// <summary>
@@ -236,7 +361,7 @@ namespace AGS.Editor
         public static object Get(object target, string name)
         {
             PropertyDescriptor descriptor = Find(target, name);
-            return Plain(target, descriptor, descriptor.GetValue(target));
+            return Plain(target, descriptor, ValueOf(target, descriptor));
         }
 
         /// <summary>
@@ -307,7 +432,7 @@ namespace AGS.Editor
         {
             ITypeDescriptorContext context = ContextOf(target, descriptor);
             TypeConverter converter = descriptor.Converter;
-            object own = descriptor.GetValue(target);
+            object own = ValueOf(target, descriptor);
             object ownAsItIs = value is string || value == null ? value : FromNumberOrBool(descriptor.PropertyType, value);
             if ((ownAsItIs != null || value == null) && Equals(ownAsItIs, own))
             {

@@ -111,7 +111,7 @@ namespace AGS.Editor
             Assert.That(EntityPaths.Resolve(_game, "Rooms/1/WalkBehinds/2"), Is.SameAs(held.WalkBehinds[2]));
             Assert.That(EntityPaths.Children(_game, "Rooms/1", 0, 10).Entries.Select(e => e.Path), Is.EqualTo(new[]
             {
-                "Rooms/1/Objects", "Rooms/1/Hotspots", "Rooms/1/Regions", "Rooms/1/WalkableAreas", "Rooms/1/WalkBehinds"
+                "Rooms/1/Objects", "Rooms/1/Hotspots", "Rooms/1/Regions", "Rooms/1/WalkableAreas", "Rooms/1/WalkBehinds", "Rooms/1/Properties"
             }));
             EntityEntry[] objects = EntityPaths.Children(_game, "Rooms/1/Objects", 0, 10).Entries.ToArray();
             Assert.That(objects.Take(2).Select(e => e.Path), Is.EqualTo(new[] { "Rooms/1/Objects/oDoor", "Rooms/1/Objects/oKey" }));
@@ -336,7 +336,8 @@ namespace AGS.Editor
         [Test]
         public void TheNestedCollectionsOfAGUIAndAView()
         {
-            Assert.That(EntityPaths.Children(_game, "GUIs/gGui2", 0, 10).Entries.Select(e => e.Path), Is.EqualTo(new[] { "GUIs/gGui2/Controls" }));
+            Assert.That(EntityPaths.Children(_game, "GUIs/gGui2", 0, 10).Entries.Select(e => e.Path),
+                Is.EqualTo(new[] { "GUIs/gGui2/Controls", "GUIs/gGui2/Properties" }));
             GUI gui = _game.GUIs.Single(g => g.ScriptName == "gGui2");
             Assert.That(EntityPaths.Resolve(_game, "GUIs/gGui2/Controls/Button2"), Is.SameAs(gui.Controls.Single(c => c.ScriptName == "Button2")));
             GUIControl label = gui.Controls.Single(c => c.ScriptName == "Label1");
@@ -348,6 +349,44 @@ namespace AGS.Editor
             Assert.That(EntityPaths.Resolve(_game, "Views/1/Loops/0/Frames/0"), Is.SameAs(view.Loops[0].Frames[0]));
             Assert.That(EntityPaths.Children(_game, "Views/VIEW1/Loops/0", 0, 10).Entries.Select(e => e.Path),
                 Is.EqualTo(new[] { "Views/VIEW1/Loops/0/Frames" }));
+        }
+
+        // The custom properties of each kind of object that has them are its child object Properties, which list
+        // gives after its lists and which has no children; the documents of a change of them are the owner's
+        [Test]
+        public void TheCustomPropertiesOfAnObjectAreItsChildProperties()
+        {
+            var owners = new Dictionary<string, object>
+            {
+                { "Characters/cOne", _game.Characters.Single(c => c.ScriptName == "cOne") },
+                { "InventoryItems/iDummy1", _game.InventoryItems.Single(i => i.ScriptName == "iDummy1") },
+                { "Dialogs/dDialog1", _game.Dialogs[0] },
+                { "GUIs/gGui2", _game.GUIs.Single(g => g.ScriptName == "gGui2") },
+                { "GUIs/gGui2/Controls/Button2", _game.GUIs.Single(g => g.ScriptName == "gGui2").Controls.Single(c => c.ScriptName == "Button2") },
+                { "AudioClips/aSilence_1sec_01", _game.AudioClips.First(a => a.ID == 0) },
+                { "Rooms/1", null },
+                { "Rooms/1/Objects/oDoor", null },
+                { "Rooms/1/Hotspots/hWindow", null },
+                { "Rooms/1/Regions/rShadow", null },
+                { "Rooms/1/WalkableAreas/waFloor", null },
+            };
+            foreach (KeyValuePair<string, object> owner in owners)
+            {
+                object ownerObject = EntityPaths.Resolve(_game, owner.Key);
+                Assert.That(ownerObject, Is.SameAs(owner.Value ?? ownerObject));
+                EntityEntry child = EntityPaths.Children(_game, owner.Key, 0, 100).Entries.Last();
+                Assert.That(child.Path, Is.EqualTo(owner.Key + "/Properties"));
+                Assert.That(child.TypeName, Is.EqualTo("CustomProperties"));
+                object properties = EntityPaths.Resolve(_game, owner.Key + "/Properties");
+                Assert.That(properties, Is.SameAs(PropertyAccess.Named(ownerObject, "Properties").GetValue(ownerObject)), owner.Key);
+                Assert.That(EntityPaths.Children(_game, owner.Key + "/Properties", 0, 100).Entries, Is.Empty);
+                Assert.That(EntityPaths.DocumentsOf(_game, ownerObject, new[] { "Properties" }), Is.EqualTo(
+                    owner.Key.StartsWith("Rooms") ? new[] { ProjectDocument.Room(1) } :
+                    owner.Key.StartsWith("Dialogs") ? new[] { ProjectDocument.Dialog(0) } : new[] { ProjectDocument.Game }), owner.Key);
+            }
+            Assert.That(EntityPaths.Children(_game, "Views/VIEW1", 0, 10).Entries.Select(e => e.Path), Does.Not.Contain("Views/VIEW1/Properties"));
+            Assert.That(Message(() => EntityPaths.Resolve(_game, "Characters/cOne/Properties/Weight")), Does.Contain("Weight"));
+            Assert.That(Message(() => EntityPaths.Resolve(_game, "Views/VIEW1/Properties")), Does.Contain("Properties"));
         }
 
         [Test]

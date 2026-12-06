@@ -133,15 +133,22 @@ namespace AGS.Editor
         public static TestProject Load(string directory)
         {
             System.IO.Directory.CreateDirectory(directory);
-            string gameFile = Path.Combine(directory, ProjectFormat.GAME_FILE_NAME);
-            File.Copy(ProjectSamples.FindFile(ProjectSamples.GameFile), gameFile);
+            File.Copy(ProjectSamples.FindFile(ProjectSamples.GameFile), Path.Combine(directory, ProjectFormat.GAME_FILE_NAME));
             CopySampleRoom(directory);
+            TestProject project = LoadFolder(directory);
+            Assert.That(project.Save(null), Is.True, "the first save");
+            return project;
+        }
+
+        // Loads the project of the folder as it is, and fills the static state; no save
+        public static TestProject LoadFolder(string directory)
+        {
             var game = new Game();
             bool needToSave;
-            Assert.That(ProjectFile.Load(gameFile, game, new LoadHost(), new CompileMessages(), out needToSave), Is.True);
+            Assert.That(ProjectFile.Load(Path.Combine(directory, ProjectFormat.GAME_FILE_NAME), game, new LoadHost(), new CompileMessages(),
+                out needToSave), Is.True);
             var project = new TestProject(directory, game);
             project.FillStaticState();
-            Assert.That(project.Save(null), Is.True, "the first save");
             return project;
         }
 

@@ -29,16 +29,24 @@ namespace AGS.Editor
             "A room (Rooms/<N>) is in reach with its properties and its objects, hotspots, regions, walkable areas and walk-behinds " +
             "(Rooms/<N>/Objects/oDoor), whether or not it is open in the editor's room editor: the editor holds a room in memory from " +
             "its first use, and a save writes it into its data.xml. " +
+            "An object's events (a character's Look at, a button's OnClick, a room's OnLoad) are among its properties, as the editor's " +
+            "Events tab shows them: describe gives each with the kind event, the signature of its handler and the script file the " +
+            "handler goes in, get gives the name of the function it runs and set links a function by its name. set writes no script: " +
+            "to add a handler, write the function with the signature that describe gives into that script file with your own file " +
+            "tools; the next build links an empty event to the function of its default name. " +
+            "An object's custom properties are its child object at its path with /Properties added (Characters/cEgo/Properties), " +
+            "which list shows and describe, get and set take. " +
             "Changed in the editor, not through this server: a room's number and mask resolution, its backgrounds and masks, " +
-            "the creation and deletion of rooms and of other objects, the events of any object and custom properties. " +
+            "the creation and deletion of rooms and of other objects, and the custom property schema (which custom properties " +
+            "there are, their types and defaults). " +
             "A change made with set stays in the editor's memory, " +
             "where undo and redo take it back and make it again, until save_all writes the project's files; " +
             "build saves the project first and then builds the game. " +
             "Scripts are files: edit the scripts (.asc and .ash), the dialogs' scripts (.dasc in the Dialogs folder) " +
             "and the room scripts (room<N>.asc in each room's folder, Rooms/<N>) with your own file tools; the editor reads a " +
             "changed script again before each call of these tools, before a save and before a build, and the call's result names " +
-            "it (scriptsReadAgain). The script of a room that is not open in the editor is not read by the editor and not named " +
-            "there: a build compiles that file itself. " +
+            "it (scriptsReadAgain). The script of a room that is not open in the editor is not held by the editor and not named " +
+            "there (describe reads its file to tell whether it has an event's handler): a build compiles that file itself. " +
             "Game.agf, the dialogs' .xml files and the rooms' data.xml files are not edited as files while the project is open in " +
             "the editor: a save writes them from the editor's memory, so an edit of them on disk would be lost, and save_all " +
             "refuses to save once one of them has changed on disk. Change what they hold with set. A room that the editor holds " +
@@ -86,7 +94,7 @@ namespace AGS.Editor
 
         private static readonly string PathDescription =
             "The path of an object, as list gives it: Settings, Characters/cEgo, GUIs/gMain/Controls/btnOk, Views/VWALK/Loops/0/Frames/2, " +
-            "Rooms/1, Rooms/1/Hotspots/hDoor. " +
+            "Rooms/1, Rooms/1/Hotspots/hDoor, and an object's custom properties Characters/cEgo/Properties. " +
             "An element is named by its script name or by its ID.";
 
         private static readonly Tool[] Tools =
@@ -113,7 +121,9 @@ namespace AGS.Editor
                 Description = "Lists the children of a path. With no path: the roots, which are objects (Settings, DefaultSetup, LipSync) or " +
                     "lists (Characters, InventoryItems, GUIs, Views, Dialogs, Cursors, Fonts, AudioClips, AudioClipTypes, Sprites, Palette, " +
                     "TextParser, Rooms, Scripts). For a list: its elements. For an element: its own lists (a GUI's Controls, a view's Loops, " +
-                    "a loop's Frames, a room's Objects, Hotspots, Regions, WalkableAreas and WalkBehinds: Rooms/1/Objects). Each entry has " +
+                    "a loop's Frames, a room's Objects, Hotspots, Regions, WalkableAreas and WalkBehinds: Rooms/1/Objects), then, for an " +
+                    "element that has custom properties, its child object Properties of the type CustomProperties " +
+                    "(Characters/cEgo/Properties), which describe, get and set take. Each entry has " +
                     "its path, its type (Collection for a list), and its ID and name where it has them; " +
                     "an element of a list kept in folders (Characters, InventoryItems, GUIs, Views, Dialogs, AudioClips, Sprites, Rooms, " +
                     "Scripts) also has its folder: the names of its folders from the top down, joined with /, empty for an element at the " +
@@ -142,12 +152,23 @@ namespace AGS.Editor
                 Description = "Describes the properties of the object at a path as the editor's property grid shows them: for each, the name " +
                     "to use with get and set, the display name, the category, the description, the type, whether it is read-only, the allowed " +
                     "values where the property has a list of them, and whether set takes it, with the reason (refusal) when it does not. " +
-                    "Where the editor says what a number or a text is, kind names it (color, sprite, view, list, function, text or file) and " +
+                    "Where the editor says what a number or a text is, kind names it (color, sprite, view, list, function, text, file, " +
+                    "child or event) and " +
                     "kindNote says what set takes for it. A list of more than " + ALLOWED_VALUES_LIMIT + " allowed values is cut to its first " +
                     ALLOWED_VALUES_LIMIT + ", with allowedValuesCount and allowedValuesCut; describe with property gives that one property " +
                     "with its whole list. A property that the grid does not show for the object's present state (a character's " +
                     "MovementSpeedX while UniformMovementSpeed is true) is among them, marked hiddenNow; get and set take it as any other. " +
-                    "Events and custom properties are not among them.",
+                    "After the properties come the rows of the grid's Events tab, marked with tab Events: the module of the event " +
+                    "handlers of a character, an inventory item or a GUI (ScriptModule, a list), and each event of the object with the " +
+                    "kind event, whose value is the name of the function it runs: its signature (the first line of the function the " +
+                    "editor would create for it: function cEgo_Look(Character *theCharacter, CursorMode mode)), its parameters, its " +
+                    "defaultName (null for an object without a script name, which has no default names and no signature), its " +
+                    "scriptFile, and whether that script has a function of the default name (scriptHasDefaultHandler) and the " +
+                    "function the event runs (scriptHasFunction, null when it runs none), as the editor knows the script's functions " +
+                    "now. An event named like a property of the object (a cursor's name is free) is named event:<name>, the plain name " +
+                    "being the property. An object's custom properties are its child object at its path with /Properties added: the " +
+                    "owner's property Properties has the kind child and names that path (child); describe of that path gives each " +
+                    "custom property with its type, the description and the default of the game's custom property schema (default).",
                 ReadOnly = true,
                 Properties = new JObject
                 {
@@ -162,9 +183,14 @@ namespace AGS.Editor
                 Name = "get",
                 Title = "Get property values",
                 Description = "Returns the values of the properties of the object at a path: all of them (those that describe marks " +
-                    "hiddenNow too), or those named in properties. " +
+                    "hiddenNow too, and the events), or those named in properties. " +
                     "Each value is the text the editor's property grid shows (a color, a size, an entry of a list), which set takes back; a " +
-                    "plain number, boolean or text is given as it is, and a date in ISO 8601. " + COLOR_SENTENCE + " " + NULL_SENTENCE,
+                    "plain number, boolean or text is given as it is, and a date in ISO 8601. " + COLOR_SENTENCE + " " + NULL_SENTENCE + " " +
+                    "An event's value is the name of the function it runs, null when it runs none. The owner's property Properties is " +
+                    "given as the path of its custom properties (Characters/cEgo/Properties), whose get gives each custom property's " +
+                    "value (the schema's default when none is stored); a stored value that does not read as the property's type (a " +
+                    "text under a Number, after a change of the schema) is given as it is stored, with a note in notes, and set can " +
+                    "replace it.",
                 ReadOnly = true,
                 Properties = new JObject
                 {
@@ -196,9 +222,20 @@ namespace AGS.Editor
                     "that undo takes back, or none changes: a refused value (a script name already used, a color text that is none of a " +
                     "color's forms, a property that set does not take, or a view or sprite number that the game does not have, judged on " +
                     "what the property holds after its setter, which makes a character's view of -1 into 0, none) changes nothing, and the " +
-                    "result says why. The change stays in the editor's memory " +
+                    "result says why. " +
+                    "An event (kind event in describe) takes the name of a function, or null or the empty text to take the link away; " +
+                    "set does not write the function into a script and does not check that it exists (a build warns of a function " +
+                    "that is not found): for a handler of the event's default name, write the function into the script and let the " +
+                    "next build link it; use set for a function of another name or one function for several events. " +
+                    "An object's custom properties are set at their own path, the object's path with /Properties added: a Boolean takes " +
+                    "true or false, a Number a whole number, a Text any text; a value equal to the schema's default is not stored, and " +
+                    "undo puts back what was stored, as it was stored. " +
+                    "The change stays in the editor's memory " +
                     "until save_all. Returns each property with its old value and the value it has now, which a setter may have kept in " +
                     "its range (an opacity of 300 is 255); when every property kept its value, nothing changed and the result says so. " +
+                    "alsoChanged lists, with their old and new values, the other properties of the same object that the change moved " +
+                    "(a button's Width and Height after a new image, MovementSpeedY after UniformMovementSpeed); other objects that a " +
+                    "change moves (the z-order of a GUI's other controls) are not listed. " +
                     "Also returns the documents with unsaved changes.",
                 Properties = new JObject
                 {
@@ -618,6 +655,9 @@ namespace AGS.Editor
                 PropertyAccess.Find(target, only);
             }
             var properties = new JArray();
+            // The script of the events' handlers, its functions made current once, at the first event
+            Script handlerScript = null;
+            bool handlerScriptRead = false;
             foreach (PropertyDescription property in PropertyAccess.Describe(target).Where(p => only == null || p.Name == only))
             {
                 var item = new JObject
@@ -647,6 +687,37 @@ namespace AGS.Editor
                 {
                     item["hiddenNow"] = true;
                 }
+                if (property.Kind == PropertyAccess.KIND_CHILD)
+                {
+                    item["child"] = ChildPath(path);
+                }
+                if (property.DefaultValue != null)
+                {
+                    item["default"] = ToJson(property.DefaultValue);
+                }
+                if (property.InEventsTab)
+                {
+                    item["tab"] = "Events";
+                }
+                if (property.Event != null)
+                {
+                    if (!handlerScriptRead)
+                    {
+                        handlerScript = EventLinks.HandlerScript(frontEnd.Game, target);
+                        if (handlerScript != null)
+                        {
+                            frontEnd.MakeScriptDataCurrent(handlerScript);
+                        }
+                        handlerScriptRead = true;
+                    }
+                    string function = PropertyAccess.Get(target, property.Name) as string;
+                    item["signature"] = ToJson(property.Event.Signature);
+                    item["parameters"] = property.Event.Parameters;
+                    item["defaultName"] = ToJson(property.Event.DefaultName);
+                    item["scriptFile"] = property.Event.ScriptFile;
+                    item["scriptHasDefaultHandler"] = property.Event.DefaultName != null && HasFunction(handlerScript, property.Event.DefaultName);
+                    item["scriptHasFunction"] = string.IsNullOrEmpty(function) ? JValue.CreateNull() : (JToken)HasFunction(handlerScript, function);
+                }
                 if (property.StandardValues != null && (only != null || property.StandardValues.Count <= ALLOWED_VALUES_LIMIT))
                 {
                     item["allowedValues"] = Strings(property.StandardValues);
@@ -662,6 +733,12 @@ namespace AGS.Editor
             return Result(new JObject { ["path"] = path, ["type"] = target.GetType().Name, ["properties"] = properties });
         }
 
+        // The script has the function, as its autocomplete data knows it
+        private static bool HasFunction(Script script, string function)
+        {
+            return script != null && script.AutoCompleteData.Populated && script.AutoCompleteData.FindFunction(function) != null;
+        }
+
         private static JObject Get(IProjectFrontEnd frontEnd, JObject arguments, ScriptRefresh refresh)
         {
             string path = (string)arguments["path"];
@@ -670,11 +747,29 @@ namespace AGS.Editor
                 arguments["properties"].Select(p => (string)p) :
                 PropertyAccess.Describe(target).Select(p => p.Name);
             var values = new JObject();
+            var notes = new JObject();
             foreach (string name in names)
             {
-                values[name] = ToJson(PropertyAccess.Get(target, name));
+                PropertyDescriptor descriptor = PropertyAccess.Find(target, name);
+                values[name] = PropertyAccess.KindOf(descriptor) == PropertyAccess.KIND_CHILD ? ChildPath(path) : ToJson(PropertyAccess.Get(target, name));
+                string unreadable = PropertyAccess.Unreadable(target, descriptor);
+                if (unreadable != null)
+                {
+                    notes[name] = unreadable;
+                }
             }
-            return Result(new JObject { ["path"] = path, ["values"] = values });
+            var result = new JObject { ["path"] = path, ["values"] = values };
+            if (notes.Count > 0)
+            {
+                result["notes"] = notes;
+            }
+            return Result(result);
+        }
+
+        // The path of the custom properties of the object at the path
+        private static string ChildPath(string path)
+        {
+            return (path ?? string.Empty).Trim('/') + "/" + PropertyAccess.CUSTOM_PROPERTIES;
         }
 
         private static JObject Set(IProjectFrontEnd frontEnd, JObject arguments, ScriptRefresh refresh)
@@ -690,6 +785,8 @@ namespace AGS.Editor
             {
                 return Unchanged(frontEnd, path);
             }
+            // The object's other properties, read before and after, for what a setter or a follow-up changed
+            Dictionary<string, JToken> before = PropertyValues(command.Target);
             try
             {
                 frontEnd.Changes.Execute(command);
@@ -710,13 +807,31 @@ namespace AGS.Editor
                     ["new"] = ToJson(PropertyAccess.Plain(command.Target, descriptor, change.NewValue)),
                 });
             }
+            var alsoChanged = new JArray();
+            foreach (KeyValuePair<string, JToken> after in PropertyValues(command.Target))
+            {
+                JToken old;
+                if (!command.Changes.Any(c => c.Name == after.Key) && before.TryGetValue(after.Key, out old) && !JToken.DeepEquals(old, after.Value))
+                {
+                    alsoChanged.Add(new JObject { ["property"] = after.Key, ["old"] = old, ["new"] = after.Value });
+                }
+            }
             return Result(new JObject
             {
                 ["path"] = command.Path,
                 ["description"] = command.Description,
                 ["changes"] = changes,
+                ["alsoChanged"] = alsoChanged,
                 ["unsaved"] = Unsaved(frontEnd),
             });
+        }
+
+        // The values of the object's properties as get gives them, those that the state hides included; not
+        // its events, which no setter or follow-up writes
+        private static Dictionary<string, JToken> PropertyValues(object target)
+        {
+            return PropertyAccess.Describe(target).Where(p => p.Kind != PropertyAccess.KIND_EVENT)
+                .ToDictionary(p => p.Name, p => ToJson(PropertyAccess.Get(target, p.Name)));
         }
 
         private static JObject Unchanged(IProjectFrontEnd frontEnd, string path)
@@ -727,6 +842,7 @@ namespace AGS.Editor
                 ["unchanged"] = true,
                 ["message"] = "Every property kept its value: nothing was changed.",
                 ["changes"] = new JArray(),
+                ["alsoChanged"] = new JArray(),
                 ["unsaved"] = Unsaved(frontEnd),
             });
         }

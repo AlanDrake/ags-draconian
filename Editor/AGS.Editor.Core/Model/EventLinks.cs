@@ -1,6 +1,7 @@
 ﻿using AGS.Types;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 
 namespace AGS.Editor
@@ -76,6 +77,30 @@ namespace AGS.Editor
                 Script script = game != null && fileName.EndsWith(".asc") ? game.ScriptsAndHeaders.GetScriptByFilename(fileName) : null;
                 return script != null ? script.AutoCompleteData : null;
             };
+        }
+
+        /// <summary>
+        /// The script that holds the object's event handlers (GameObjectEvents.HandlerScriptFile): a module's
+        /// script of the game; for a room and its contents the room's script as the editor holds it (the
+        /// room's, or the game's room's once its script was loaded), else the file read for this question
+        /// alone, which nothing keeps. Null when there is no such script or file.
+        /// </summary>
+        public static Script HandlerScript(Game game, object target)
+        {
+            string fileName = GameObjectEvents.HandlerScriptFile(target);
+            Room room = ProjectRooms.RoomOf(target);
+            if (room == null)
+            {
+                return game.ScriptsAndHeaders.GetScriptByFilename(fileName);
+            }
+            UnloadedRoom listed = game.FindRoomByID(room.Number);
+            Script held = room.Script ?? (listed != null ? listed.Script : null);
+            if (held != null)
+            {
+                return held;
+            }
+            var read = new Script(fileName, string.Empty, false);
+            return File.Exists(fileName) && read.TryLoadFromDisk() ? read : null;
         }
 
         /// <summary>

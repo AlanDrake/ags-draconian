@@ -124,5 +124,10 @@ namespace AGS.Editor
             ProjectRooms.RefreshFromDisk(_project.Game, _changes);
             return ProjectScripts.RefreshFromDisk(_project.Game);
         }
+
+        public void MakeScriptDataCurrent(Script script)
+        {
+            AutoComplete.ConstructCacheIfStale(script, null);
+        }
     }
 }

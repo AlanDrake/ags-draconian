@@ -67,11 +67,20 @@ namespace AGS.Types
             throw new Exception("The method or operation is not implemented.");
         }
 
+        /// <summary>
+        /// Writes the event's entry, found by the event's UID: null or the empty text (a cleared cell) takes
+        /// the entry away, as a project that is loaded has no empty entry (FromXml drops one); the grid,
+        /// GameObjectEvents.SetFunction and the MCP server's set write here.
+        /// </summary>
         public override void SetValue(object component, object value)
         {
             PropertyInfo interactionsProperty = component.GetType().GetProperty("Interactions");
             Interactions interactions = (Interactions)interactionsProperty.GetValue(component, null);
-            interactions.ScriptFunctionNames[_eventUID] = value.ToString();
+            string function = value != null ? value.ToString() : null;
+            if (string.IsNullOrEmpty(function))
+                interactions.ScriptFunctionNames.Remove(_eventUID);
+            else
+                interactions.ScriptFunctionNames[_eventUID] = function;
         }
 
         public override bool ShouldSerializeValue(object component)

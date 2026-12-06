@@ -90,6 +90,11 @@ namespace AGS.Types
             _properties.PropertyValues.Remove(_schemaItem.Name);
         }
 
+        /// <summary>
+        /// Stores the value as its text (a Boolean as 1 or 0); a value equal to the schema's default (its
+        /// text, or the typed default: false for a Boolean whose default is the empty text) is not stored,
+        /// and an entry stored for the property is taken away.
+        /// </summary>
         public override void SetValue(object component, object value)
         {
             string stringValue;
@@ -101,7 +106,7 @@ namespace AGS.Types
             {
                 stringValue = value.ToString();
             }
-            if (stringValue == _schemaItem.DefaultValue)
+            if (stringValue == _schemaItem.DefaultValue || Equals(value, _schemaItem.GetTypedDefaultValue()))
             {
                 if (_properties.PropertyValues.ContainsKey(_schemaItem.Name))
                 {

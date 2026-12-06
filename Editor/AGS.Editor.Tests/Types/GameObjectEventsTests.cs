@@ -160,14 +160,7 @@ namespace AGS.Types
         // InteractionEventPropertyDescriptor (PropertyTabEvents)
         private static PropertyDescriptor EventDescriptor(object obj, string eventName)
         {
-            PropertyDescriptor fixedEvent = TypeDescriptor.GetProperties(obj)[eventName];
-            if (fixedEvent != null)
-            {
-                return fixedEvent;
-            }
-            InteractionEvent cursorEvent = InteractionSchema.Instance.Events.Single(e => e.EventName == eventName);
-            return new InteractionEventPropertyDescriptor(obj, cursorEvent.UID, cursorEvent.EventName,
-                cursorEvent.DisplayName, "Cursor Events", cursorEvent.FunctionSuffix, string.Empty);
+            return GameObjectEvents.EventsTabProperties(obj).Find(eventName, false);
         }
 
         [Test]
@@ -239,6 +232,101 @@ namespace AGS.Types
             GameObjectEvents.SetFunction(character, look.EventName, "cZero_Look");
             GameObjectEvents.SetFunction(character, look.EventName, null);
             Assert.That(character.Interactions.ScriptFunctionNames, Is.Empty, "null removes the entry");
+        }
+
+        // Every object of the sample with an Events tab, and some without one
+        private IEnumerable<object> ObjectsOfEveryKind()
+        {
+            yield return CharacterNamed("cZero");
+            yield return ItemNamed("iDummy1");
+            foreach (GUI gui in _game.GUIs)
+            {
+                yield return gui;
+                foreach (GUIControl control in gui.Controls)
+                {
+                    yield return control;
+                }
+            }
+            yield return _room;
+            yield return _room.Objects[0];
+            yield return _room.Hotspots[1];
+            yield return _room.Regions[1];
+            yield return _room.WalkableAreas[1];
+            yield return _room.WalkBehinds[1];
+            yield return _room.Properties;
+            yield return _game.Settings;
+            yield return _game.Cursors[1];
+        }
+
+        // One enumeration of an object's events (GameObjectEvents.EventsTabProperties): the Events tab shows its
+        // rows, GetEvents gives its events, and the MCP server's description gives each row after the
+        // properties of the grid's main tab, an event with the kind "event"
+        [Test]
+        public void TheEventsTabTheEventsAndTheDescriptionAreOneEnumeration()
+        {
+            var kinds = new HashSet<string>();
+            foreach (object obj in ObjectsOfEveryKind())
+            {
+                string where = obj.GetType().Name;
+                string[] rows = GameObjectEvents.EventsTabProperties(obj).Cast<PropertyDescriptor>().Select(p => p.Name).ToArray();
+                string[] tab = new PropertyTabEvents().GetProperties(obj, null).Cast<PropertyDescriptor>().Select(p => p.Name).ToArray();
+                string[] events = GameObjectEvents.EventsTabProperties(obj).Cast<PropertyDescriptor>()
+                    .Where(GameObjectEvents.IsEvent).Select(p => p.Name).ToArray();
+
+                Assert.That(tab, Is.EqualTo(rows), where);
+                Assert.That(GameObjectEvents.GetEvents(obj).Keys, Is.EqualTo(events), where);
+                Assert.That(AGS.Editor.PropertyAccess.Describe(obj).Where(p => p.Kind == AGS.Editor.PropertyAccess.KIND_EVENT).Select(p => p.Name),
+                    Is.EqualTo(events), where);
+                Assert.That(AGS.Editor.PropertyAccess.Describe(obj).Where(p => p.InEventsTab).Select(p => p.Name), Is.EqualTo(rows), where);
+                if (events.Length > 0)
+                {
+                    kinds.Add(where);
+                }
+            }
+            Assert.That(kinds, Is.EquivalentTo(new[] { "Character", "InventoryItem", "NormalGUI", "GUIButton", "GUIListBox", "GUISlider",
+                "GUITextBox", "Room", "RoomObject", "RoomHotspot", "RoomRegion" }));
+            Assert.That(GameObjectEvents.EventsTabProperties(CharacterNamed("cZero")).Cast<PropertyDescriptor>().Select(p => p.Name),
+                Does.Contain("ScriptModule").And.Contain("OnAnyClick").And.Contain(LookEvent.EventName), "the row of the module, a fixed and a cursor event");
+            Assert.That(GameObjectEvents.EventsTabProperties(_room.Properties), Is.Empty, "custom properties give every property whatever the filter");
+        }
+
+        private static InteractionEvent LookEvent
+        {
+            get { return InteractionSchema.Instance.Events.Single(e => e.FunctionSuffix == "Look"); }
+        }
+
+        // The Events tab's cell of a cursor event that is cleared takes the entry away, as set does (a project
+        // that is loaded has no empty entry: FromXml drops one); null, which the grid never gives, too
+        [Test]
+        public void AClearedCursorEventCellLeavesNoEntry()
+        {
+            Character character = CharacterNamed("cZero");
+            PropertyDescriptor look = new PropertyTabEvents().GetProperties(character, null).Find(LookEvent.EventName, false);
+            look.SetValue(character, "cZero_Look");
+            Assert.That(character.Interactions.ScriptFunctionNames[LookEvent.UID], Is.EqualTo("cZero_Look"));
+
+            look.SetValue(character, string.Empty);
+            Assert.That(character.Interactions.ScriptFunctionNames, Is.Empty);
+            Assert.That(look.GetValue(character), Is.Null);
+            look.SetValue(character, "cZero_Look");
+            Assert.DoesNotThrow(() => look.SetValue(character, null));
+            Assert.That(character.Interactions.ScriptFunctionNames, Is.Empty);
+        }
+
+        // A cursor event's row writes its entry by the event's UID: a cursor renamed after the row was made
+        // (an undo of a set made before the rename) still finds the entry
+        [Test]
+        public void ACursorEventsRowWritesItsEntryAfterTheCursorIsRenamed()
+        {
+            Character character = CharacterNamed("cZero");
+            PropertyDescriptor look = GameObjectEvents.EventsTabProperties(character).Find(LookEvent.EventName, false);
+            _game.Cursors.Single(c => c.EventUID == LookEvent.UID).Name = "Watch";
+            AGS.Editor.EditRules.SyncCursorsWithInteractionSchema(_game.Cursors, InteractionSchema.Instance);
+
+            look.SetValue(character, "cZero_Look");
+
+            Assert.That(character.Interactions.ScriptFunctionNames[LookEvent.UID], Is.EqualTo("cZero_Look"));
+            Assert.That(GameObjectEvents.GetFunction(character, "Watch"), Is.EqualTo("cZero_Look"));
         }
 
         [Test]

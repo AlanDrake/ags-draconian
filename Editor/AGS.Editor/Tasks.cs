@@ -1092,7 +1092,7 @@ namespace AGS.Editor
         {
             bool isRoom = obj is Room;
             string scriptModule = GameObjectEvents.HandlerScriptFile(obj);
-            var events = GameObjectEvents.GetEvents(obj.GetType());
+            var events = GameObjectEvents.GetEvents(obj);
             var eventHandlers = GameObjectEvents.GetScriptFunctions(obj);
             var funcs = FindEventHandlersForObject(GameObjectEvents.HandlerPrefix(obj), events, eventHandlers, scriptModule, scriptData);
             if (funcs == null || funcs.Count == 0)

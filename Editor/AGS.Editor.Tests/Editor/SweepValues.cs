@@ -22,7 +22,7 @@ namespace AGS.Editor
         public static IEnumerable<object> Candidates(object target, PropertyDescription description)
         {
             PropertyDescriptor descriptor = PropertyAccess.Find(target, description.Name);
-            object current = descriptor.GetValue(target);
+            object current = PropertyAccess.ValueOf(target, descriptor);
             if (description.StandardValues != null)
             {
                 object currentText = PropertyAccess.Get(target, description.Name);

@@ -41,6 +41,31 @@ namespace AGS.Types
             get { return _properties[propertyName]; }
         }
 
+        /// <summary>
+        /// The text stored for the property, as it is stored; null when none is (the property has the
+        /// schema's default).
+        /// </summary>
+        public string StoredValue(string propertyName)
+        {
+            CustomProperty stored;
+            return _properties.TryGetValue(propertyName, out stored) ? stored.Value : null;
+        }
+
+        /// <summary>
+        /// Stores the text for the property as it is, into the entry stored for it or a new one; null takes
+        /// the entry away.
+        /// </summary>
+        public void StoreValue(string propertyName, string value)
+        {
+            CustomProperty stored;
+            if (value == null)
+                _properties.Remove(propertyName);
+            else if (_properties.TryGetValue(propertyName, out stored))
+                stored.Value = value;
+            else
+                _properties.Add(propertyName, new CustomProperty(propertyName, value));
+        }
+
         public CustomProperties(XmlNode propertiesNode)
         {
             foreach (XmlNode child in propertiesNode.ChildNodes)

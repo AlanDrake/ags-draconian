@@ -91,9 +91,30 @@ namespace AGS.Editor
             return null;
         }
 
+        // A Boolean custom property whose default is the empty text, for every kind of owner: the sample's
+        // schema applies to none of the GUIs, controls, regions and walkable areas. Saved, so that the files are
+        // current again
+        private void AddACustomPropertyForEveryOwner()
+        {
+            CustomProperties.Schema.PropertyDefinitions.Add(new CustomPropertySchemaItem
+            {
+                Name = "Lit", Description = "Lit", Type = CustomPropertyType.Boolean, DefaultValue = string.Empty,
+                AppliesTo = CustomPropertyAppliesTo.Everything,
+            });
+            Assert.That(_project.Save(null), Is.True);
+        }
+
+        // The type of the object whose custom properties the path's object is, or null
+        private string OwnerOfProperties(string path)
+        {
+            return path.EndsWith("/Properties") ? EntityPaths.Resolve(_project.Game, path.Substring(0, path.Length - "/Properties".Length)).GetType().Name : null;
+        }
+
         [Test]
         public void EverySettablePropertyIsUnsavedUntilSavedAndCleanAfterUndo()
         {
+            AddACustomPropertyForEveryOwner();
+            var sweptCustom = new SortedSet<string>();
             var failures = new List<string>();
             var noByteChange = new SortedSet<string>();
             var refused = new SortedDictionary<string, SortedSet<string>>();
@@ -103,6 +124,8 @@ namespace AGS.Editor
             int swept = 0;
             int saved = 0;
             var sweptHidden = new SortedSet<string>();
+            var sweptEventsTab = new SortedSet<string>();
+            int events = 0;
             foreach (KeyValuePair<string, object> entry in _project.AllObjects())
             {
                 string path = entry.Key;
@@ -110,10 +133,17 @@ namespace AGS.Editor
                 objects++;
                 foreach (PropertyDescription property in PropertyAccess.Describe(target))
                 {
-                    // The properties that the object's state hides from the grid are swept too
+                    // The properties that the object's state hides from the grid are swept too, and so are the
+                    // Events tab's rows: every event of every object, and the module of their functions
                     if (property.HiddenNow && property.Settable)
                     {
                         sweptHidden.Add(target.GetType().Name + "." + property.Name);
+                    }
+                    if (property.InEventsTab && property.Settable)
+                    {
+                        bool cursorEvent = PropertyAccess.Find(target, property.Name) is InteractionEventPropertyDescriptor;
+                        sweptEventsTab.Add(target.GetType().Name + "." + (cursorEvent ? "cursor event" : property.Name));
+                        events += property.Kind == PropertyAccess.KIND_EVENT ? 1 : 0;
                     }
                     string name = target.GetType().Name + "." + property.Name;
                     if (!property.Settable)
@@ -137,6 +167,10 @@ namespace AGS.Editor
                         continue;
                     }
                     swept++;
+                    if (target is CustomProperties)
+                    {
+                        sweptCustom.Add(OwnerOfProperties(path) + "." + property.Name);
+                    }
                     string step = path + " " + command.Description;
 
                     // Each file is compared once: what differs must be unsaved
@@ -186,6 +220,7 @@ namespace AGS.Editor
             }
             report.AppendLine("no byte changed: " + string.Join(", ", noByteChange));
             report.AppendLine("hidden by the state, swept: " + string.Join(", ", sweptHidden));
+            report.AppendLine("the Events tab's rows, swept (" + events + " events): " + string.Join(", ", sweptEventsTab));
             TestContext.Progress.WriteLine(report.ToString());
 
             Assert.That(failures.Count, Is.EqualTo(0), report + string.Join(Environment.NewLine, failures));
@@ -197,6 +232,105 @@ namespace AGS.Editor
             // The room of the sample and its contents (the sample has no data.xml of room 2)
             Assert.That(savedTypes, Does.Contain("Room").And.Contain("RoomObject").And.Contain("RoomHotspot").And.Contain("RoomRegion")
                 .And.Contain("RoomWalkableArea").And.Contain("RoomWalkBehind"), report.ToString());
+            // A fixed and a cursor event of each kind of object that has them, and the module's row
+            Assert.That(sweptEventsTab, Is.SupersetOf(new[]
+            {
+                "Character.OnAnyClick", "Character.cursor event", "Character.ScriptModule", "InventoryItem.OnAnyClick",
+                "InventoryItem.cursor event", "InventoryItem.ScriptModule", "NormalGUI.OnClick", "NormalGUI.ScriptModule",
+                "GUIButton.OnClick", "GUIListBox.OnSelectionChanged", "GUISlider.OnChange", "GUITextBox.OnActivate",
+                "Room.OnLoad", "RoomObject.OnAnyClick", "RoomObject.cursor event", "RoomHotspot.OnWalkOn", "RoomHotspot.cursor event",
+                "RoomRegion.OnStanding",
+            }), report.ToString());
+            Assert.That(events, Is.GreaterThan(100), report.ToString());
+            // The custom properties of every kind of owner
+            Assert.That(sweptCustom, Is.SupersetOf(new[]
+            {
+                "Character.Weight", "Character.Fragile", "Character.Comment", "Character.Lit", "InventoryItem.Weight", "Dialog.Weight",
+                "AudioClip.Weight", "NormalGUI.Lit", "TextWindowGUI.Lit", "GUIButton.Lit", "GUILabel.Lit", "Room.Weight", "RoomObject.Comment",
+                "RoomHotspot.Fragile", "RoomRegion.Lit", "RoomWalkableArea.Lit",
+            }), string.Join(", ", sweptCustom));
+        }
+
+        // Every custom property of every owner set to the schema's default: the entry is gone (a Boolean whose
+        // default is the empty text too, set to false), and undo gives back the stored entry, so that the files
+        // are current and nothing is unsaved
+        [Test]
+        public void EveryCustomPropertySetToItsDefaultIsNotStoredAndUndoRestoresTheEntry()
+        {
+            AddACustomPropertyForEveryOwner();
+            var stack = new CommandStack();
+            var failures = new List<string>();
+            int removed = 0;
+            foreach (KeyValuePair<string, object> entry in _project.AllObjects().Where(e => e.Value is CustomProperties))
+            {
+                var properties = (CustomProperties)entry.Value;
+                // A stored Boolean that is not the default, so that its default is a change too; a room's file is
+                // written when the room is modified
+                properties.PropertyValues["Lit"] = new CustomProperty("Lit", "1");
+                Room room = ProjectRooms.RoomOf(EntityPaths.Resolve(_project.Game, entry.Key.Substring(0, entry.Key.Length - "/Properties".Length)));
+                if (room != null)
+                {
+                    room.Modified = true;
+                }
+                Assert.That(_project.Save(null), Is.True);
+                foreach (PropertyDescription property in PropertyAccess.Describe(properties))
+                {
+                    if (!properties.PropertyValues.ContainsKey(property.Name))
+                    {
+                        continue;
+                    }
+                    string stored = properties.PropertyValues[property.Name].Value;
+                    string where = entry.Key + " " + property.Name;
+                    SetPropertiesCommand command = SetPropertiesCommand.Create(_project.Game, entry.Key, One(property.Name, property.DefaultValue));
+                    if (command == null)
+                    {
+                        // A stored text that reads as the default (the sample's True for a Boolean, which reads as
+                        // false): the value does not change, and the entry stays as stored
+                        continue;
+                    }
+                    stack.Execute(command);
+                    if (properties.PropertyValues.ContainsKey(property.Name))
+                    {
+                        failures.Add(where + ": the default is stored as " + properties.PropertyValues[property.Name].Value);
+                    }
+                    removed++;
+                    stack.Undo();
+                    if (!properties.PropertyValues.ContainsKey(property.Name) || properties.PropertyValues[property.Name].Value != stored ||
+                        stack.UnsavedDocuments.Any() || !_project.AllFilesCurrent())
+                    {
+                        failures.Add(where + ": after undo, unsaved " + string.Join(", ", stack.UnsavedDocuments) + "; changed " +
+                            string.Join(", ", _project.ChangedDocuments()));
+                    }
+                    stack.Clear();
+                }
+            }
+            Assert.That(failures, Is.Empty);
+            Assert.That(removed, Is.GreaterThan(15));
+        }
+
+        // A cursor event linked and then cleared in the Events tab leaves no entry, so the game file is the same
+        // after a save, a load and another save (an empty entry was written and dropped by the load)
+        [Test]
+        public void AClearedCursorEventLeavesTheGameFileStableAcrossASaveALoadAndASave()
+        {
+            Character character = _project.Game.Characters.Single(c => c.ScriptName == "cZero");
+            InteractionEvent look = InteractionSchema.Instance.Events.Single(e => e.FunctionSuffix == "Look");
+            PropertyDescriptor cell = GameObjectEvents.EventsTabProperties(character).Find(look.EventName, false);
+            cell.SetValue(character, "cZero_Look");
+            Assert.That(_project.Save(null), Is.True);
+
+            cell.SetValue(character, string.Empty);
+            Assert.That(_project.Save(null), Is.True);
+            string gameFile = Path.Combine(_project.Directory, ProjectFormat.GAME_FILE_NAME);
+            string first = File.ReadAllText(gameFile);
+            TestProject again = TestProject.LoadFolder(_project.Directory);
+            Assert.That(again.Save(null), Is.True);
+
+            // A load in the test process keeps only the build targets that are available, and none is: that
+            // element is left out of the comparison
+            Func<string, string> withoutTargets = text => System.Text.RegularExpressions.Regex.Replace(text, "<BuildTargets>[^<]*</BuildTargets>|<BuildTargets />", "");
+            Assert.That(withoutTargets(File.ReadAllText(gameFile)), Is.EqualTo(withoutTargets(first)));
+            Assert.That(first, Does.Not.Contain("UID=\"" + look.UID + "\"></Event>"));
         }
 
         // The follow-up of a button's image, its size, is in Game.agf and taken back by the undo

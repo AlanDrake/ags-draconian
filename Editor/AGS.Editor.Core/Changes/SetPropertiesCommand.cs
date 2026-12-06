@@ -9,7 +9,9 @@ using System.Reflection;
 namespace AGS.Editor
 {
     /// <summary>
-    /// Sets properties of one object of the game, all or nothing, as one undo step. Create reads and
+    /// Sets properties of one object of the game, all or nothing, as one undo step; an event of the
+    /// object is one of its properties (PropertyAccess.Find), whose old function an undo writes back (a
+    /// cursor event's missing entry as missing). Create reads and
     /// checks before anything is written: the path, each property (PropertyAccess.Find), its refusal and
     /// its name check (EditRules.CheckName), the conversion of its value and its old value. Do writes the
     /// values in their order, those of the properties that the object's state hid when the command was
@@ -22,8 +24,10 @@ namespace AGS.Editor
     /// it wrote and throws a NothingChangedException. null, a text never set, is refused where the
     /// setter needs a text or the object cannot hold it (a property read from the text fails). Undo
     /// takes the follow-ups back and writes the old values, with those of the other properties that a
-    /// setter wrote (EditRules.AlsoWrittenBySetter), in the reverse order. Do and Undo mark the room of a
-    /// change in its data.xml modified (Room.Modified), so that a save writes it.
+    /// setter wrote (EditRules.AlsoWrittenBySetter), in the reverse order; for an object's custom
+    /// properties (the path's /Properties) it puts back each entry as it was stored, or none. Do and Undo
+    /// mark the room of a change in its data.xml modified (Room.Modified), so that a save writes it; the
+    /// documents of custom properties are their owner's.
     /// </summary>
     public sealed class SetPropertiesCommand : IProjectCommand
     {
@@ -38,22 +42,29 @@ namespace AGS.Editor
             // (EditRules.AlsoWrittenBySetter)
             public List<KeyValuePair<PropertyDescriptor, object>> AlsoWritten;
             public Action TakeBack;
+            // For a custom property, the text stored before the write, null when none was
+            public string StoredBefore;
         }
 
         private readonly Game _game;
         private readonly List<Step> _steps;
         // The room whose data.xml the change is in, which Do and Undo mark modified so that a save writes it
         private readonly Room _room;
+        // The target's custom properties, when it is an object's custom properties
+        private readonly CustomProperties _customProperties;
 
-        private SetPropertiesCommand(Game game, string path, object target, List<Step> steps)
+        private SetPropertiesCommand(Game game, string path, object target, object owner, List<Step> steps)
         {
             _game = game;
             _steps = steps;
             Path = path;
             Target = target;
-            Documents = EntityPaths.DocumentsOf(game, target, steps.Select(s => s.Change.Name));
-            Room room = ProjectRooms.RoomOf(target);
+            // An object's custom properties are written where the object is, as its property Properties
+            Documents = owner != null ? EntityPaths.DocumentsOf(game, owner, new[] { PropertyAccess.CUSTOM_PROPERTIES }) :
+                EntityPaths.DocumentsOf(game, target, steps.Select(s => s.Change.Name));
+            Room room = ProjectRooms.RoomOf(owner ?? target);
             _room = room != null && Documents.Contains(ProjectDocument.Room(room.Number)) ? room : null;
+            _customProperties = target as CustomProperties;
         }
 
         /// <summary>
@@ -82,7 +93,7 @@ namespace AGS.Editor
                     throw new AGSEditorException(trimmed + " " + value.Key + ": " + refusal + ".");
                 }
                 object newValue = PropertyAccess.Convert(target, descriptor, value.Value);
-                object oldValue = descriptor.GetValue(target);
+                object oldValue = PropertyAccess.ValueOf(target, descriptor);
                 if (Equals(newValue, oldValue))
                 {
                     continue;
@@ -96,10 +107,11 @@ namespace AGS.Editor
                 steps.Add(new Step { Descriptor = descriptor, Requested = newValue, Change = new PropertyChange(value.Key, oldValue, newValue) });
             }
             // The grid changes a property that the object's state hides only after the switch that shows it:
-            // those values are written last (a stable sort keeps the order given in each group)
+            // those values are written last (a stable sort keeps the order given in each group). The Events
+            // tab's rows are always shown
             ISet<string> shownNow = PropertyAccess.ShownNow(target);
-            steps = steps.OrderBy(s => shownNow.Contains(s.Change.Name) ? 0 : 1).ToList();
-            return steps.Count > 0 ? new SetPropertiesCommand(game, trimmed, target, steps) : null;
+            steps = steps.OrderBy(s => shownNow.Contains(s.Descriptor.Name) || GameObjectEvents.IsEventsTabRow(s.Descriptor) ? 0 : 1).ToList();
+            return steps.Count > 0 ? new SetPropertiesCommand(game, trimmed, target, EntityPaths.PropertiesOwner(game, trimmed), steps) : null;
         }
 
         public string Path { get; }
@@ -146,6 +158,7 @@ namespace AGS.Editor
                         .Select(name => PropertyAccess.Named(Target, name))
                         .Select(written => new KeyValuePair<PropertyDescriptor, object>(written, written.GetValue(Target)))
                         .ToList();
+                    step.StoredBefore = _customProperties != null ? _customProperties.StoredValue(step.Descriptor.Name) : null;
                     step.Descriptor.SetValue(Target, step.Requested);
                     done.Add(step);
                     step.TakeBack = EditRules.Applied(_game, Target, step.Change.Name, step.Change.OldValue);
@@ -180,7 +193,7 @@ namespace AGS.Editor
             }
 
             // What the properties got, the follow-ups done
-            object[] got = _steps.Select(s => s.Descriptor.GetValue(Target)).ToArray();
+            object[] got = _steps.Select(s => PropertyAccess.ValueOf(Target, s.Descriptor)).ToArray();
             for (int i = 0; i < _steps.Count; ++i)
             {
                 string missing = EditRules.CheckHeld(_game, Target, _steps[i].Change.Name, got[i]);
@@ -244,6 +257,13 @@ namespace AGS.Editor
                 {
                     step.TakeBack();
                     step.TakeBack = null;
+                }
+                if (_customProperties != null)
+                {
+                    // The stored entry itself: a value equal to the default is not stored, and a stored text that
+                    // does not read under the property's type cannot be written through the property
+                    _customProperties.StoreValue(step.Descriptor.Name, step.StoredBefore);
+                    continue;
                 }
                 step.Descriptor.SetValue(Target, step.Change.OldValue);
                 foreach (KeyValuePair<PropertyDescriptor, object> written in step.AlsoWritten)

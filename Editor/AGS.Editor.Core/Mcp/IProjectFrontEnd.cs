@@ -45,5 +45,12 @@ namespace AGS.Editor
         /// and the program shows a room it shows read again.
         /// </summary>
         ScriptRefresh RefreshScriptsFromDisk();
+
+        /// <summary>
+        /// Makes the script's functions as the program knows them (Script.AutoCompleteData) current: made
+        /// again when they are missing or were made from another text than the script holds, as a build
+        /// does before it links the event handlers.
+        /// </summary>
+        void MakeScriptDataCurrent(Script script);
     }
 }

@@ -311,7 +311,7 @@ namespace AGS.Editor
             Assert.That((string)speechColor["kindNote"], Does.Contain("R; G; B"));
             Assert.That((string)description["properties"].Single(p => (string)p["name"] == "NormalView")["kind"], Is.EqualTo("view"));
             Assert.That(description["properties"].Single(p => (string)p["name"] == "AnimationDelay")["kind"], Is.Null);
-            Assert.That(description["properties"].Select(p => (string)p["name"]), Does.Not.Contain("OnAnyClick"));
+            Assert.That((string)description["properties"].Single(p => (string)p["name"] == "OnAnyClick")["kind"], Is.EqualTo("event"));
         }
 
         // About 600 languages: the list is cut, and describe of the one property gives it whole
@@ -482,7 +482,7 @@ namespace AGS.Editor
                 }
             }
             Assert.That(refusals, Is.GreaterThan(10));
-            Assert.That(Error("set", "{\"path\":\"Characters/cOne\",\"values\":{\"OnAnyClick\":\"f\"}}"), Does.Not.Contain("slice"));
+            Assert.That(Error("set", "{\"path\":\"Characters/cOne\",\"values\":{\"GraphicAnchor\":\"f\"}}"), Does.Not.Contain("slice"));
         }
 
         [Test]
@@ -611,6 +611,8 @@ namespace AGS.Editor
 
             Assert.That(result["changes"].Select(c => (string)c["property"]), Is.EqualTo(new[] { "UniformMovementSpeed", "MovementSpeedX" }));
             Assert.That((string)result["description"], Is.EqualTo("Set Characters/cOne UniformMovementSpeed to False, MovementSpeedX to 7"));
+            Assert.That(result["alsoChanged"].Select(c => (string)c["property"] + " " + c["old"] + " " + c["new"]),
+                Is.EqualTo(new[] { "MovementSpeedY 0 3" }), "what the setter filled, not asked for");
             Assert.That(one.UniformMovementSpeed, Is.False);
             Assert.That(one.MovementSpeedX, Is.EqualTo(7));
             Assert.That(one.MovementSpeedY, Is.EqualTo(3), "the uniform speed, as the grid's path gives it");
@@ -619,6 +621,25 @@ namespace AGS.Editor
             Assert.That(one.MovementSpeedX, Is.EqualTo(0));
             Assert.That(one.MovementSpeedY, Is.EqualTo(0));
             Assert.That(_project.GameFileIsCurrent(), Is.True);
+        }
+
+        // The result names apart the properties of the object that changed and were not asked for: what a setter
+        // filled (the speeds on the axes after UniformMovementSpeed false); none for a plain set; the other
+        // objects that a follow-up changed (the z-order of the other controls) are not named
+        [Test]
+        public void ASetNamesWhatElseChangedOnTheObject()
+        {
+            JObject uniform = Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"UniformMovementSpeed\":false}}");
+            Assert.That(uniform["alsoChanged"].Select(c => (string)c["property"] + " " + c["old"] + " " + c["new"]),
+                Is.EquivalentTo(new[] { "MovementSpeedX 0 3", "MovementSpeedY 0 3" }));
+
+            Assert.That(Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"AnimationDelay\":14}}")["alsoChanged"], Is.Empty);
+
+            GUI gui = _project.Game.GUIs.Single(g => g.ScriptName == "gGui2");
+            GUIControl first = gui.Controls.OrderBy(c => c.ZOrder).First();
+            JObject zOrder = Ok("set", "{\"path\":\"GUIs/gGui2/Controls/" + first.ID + "\",\"values\":{\"ZOrder\":" + (gui.Controls.Count - 1) + "}}");
+            Assert.That(zOrder["alsoChanged"], Is.Empty, "the other controls moved, and are not named");
+            Assert.That(zOrder["changes"].Single()["property"].ToString(), Is.EqualTo("ZOrder"));
         }
 
         [Test]
@@ -653,6 +674,9 @@ namespace AGS.Editor
             Assert.That((int)result["changes"][0]["new"], Is.EqualTo(sprite.Number));
             Assert.That(button.Width, Is.EqualTo(sprite.Width));
             Assert.That(button.Height, Is.EqualTo(sprite.Height));
+            // The size that the follow-up gave is named apart from what was asked
+            Assert.That(result["alsoChanged"].Select(c => (string)c["property"] + " " + c["old"] + " " + c["new"]),
+                Is.EquivalentTo(new[] { "Height " + height + " " + sprite.Height, "Width " + width + " " + sprite.Width }));
             Ok("undo");
             Assert.That(button.Width, Is.EqualTo(width));
             Assert.That(button.Height, Is.EqualTo(height));
@@ -838,6 +862,26 @@ namespace AGS.Editor
             Assert.That(text("save_all"), Does.Contain("data.xml"));
             Assert.That(ProjectTools.Instructions, Does.Contain("data.xml").And.Contain("mask resolution").And.Contain("backgrounds"));
             Assert.That(ProjectTools.Instructions, Does.Not.Contain("Rooms appear in list with their number and description only"));
+        }
+
+        // What cut 2 put in reach, the tools' texts and the instructions say; what stays out of reach is the
+        // custom property schema
+        [Test]
+        public void TheToolTextsSayThatEventsAndCustomPropertiesAreInReach()
+        {
+            JObject[] tools = ProjectTools.ListTools().Cast<JObject>().ToArray();
+            Func<string, string> text = name => (string)tools.Single(t => (string)t["name"] == name)["description"];
+            Assert.That(text("describe"), Does.Not.Contain("Events and custom properties are not among them"));
+            Assert.That(text("describe"), Does.Contain("kind event").And.Contain("signature").And.Contain("defaultName").And.Contain("scriptFile")
+                .And.Contain("scriptHasDefaultHandler").And.Contain("scriptHasFunction").And.Contain("event:").And.Contain("ScriptModule")
+                .And.Contain("/Properties").And.Contain("default"));
+            Assert.That(text("get"), Does.Contain("event").And.Contain("/Properties").And.Contain("notes"));
+            Assert.That(text("set"), Does.Contain("null or the empty text").And.Contain("does not write the function")
+                .And.Contain("/Properties").And.Contain("stored").And.Contain("alsoChanged").And.Contain("other objects"));
+            Assert.That(text("list"), Does.Contain("Properties"));
+            Assert.That(ProjectTools.Instructions, Does.Not.Contain("the events of any object"));
+            Assert.That(ProjectTools.Instructions, Does.Contain("custom property schema").And.Contain("/Properties")
+                .And.Contain("signature").And.Contain("next build links"));
         }
 
         [Test]
@@ -1029,6 +1073,344 @@ namespace AGS.Editor
 
             Assert.That(Error("build"), Does.Contain("runs"));
             Assert.That(_frontEnd.Calls.Any(c => c.StartsWith("Build")), Is.False);
+        }
+
+        // --- events ---
+
+        private static InteractionEvent CursorEvent(string suffix)
+        {
+            return InteractionSchema.Instance.Events.Single(e => e.FunctionSuffix == suffix);
+        }
+
+        private static JToken Entry(JObject description, string name)
+        {
+            return description["properties"].Single(p => (string)p["name"] == name);
+        }
+
+        // Each kind of object with events: every event of the Events tab is described with the kind event, after
+        // the properties, with the function the editor would create for it
+        [TestCase("Characters/cOne", "OnAnyClick", "cOne_AnyClick", "GlobalScript.asc")]
+        [TestCase("InventoryItems/iDummy1", "OnAnyClick", "iDummy1_AnyClick", "GlobalScript.asc")]
+        [TestCase("GUIs/gGui2", "OnClick", "gGui2_OnClick", "GlobalScript.asc")]
+        [TestCase("GUIs/gGui2/Controls/Button2", "OnClick", "Button2_OnClick", "GlobalScript.asc")]
+        [TestCase("GUIs/gGui2/Controls/ListBox1", "OnSelectionChanged", "ListBox1_OnSelectionChanged", "GlobalScript.asc")]
+        [TestCase("GUIs/gGui2/Controls/Slider1", "OnChange", "Slider1_OnChange", "GlobalScript.asc")]
+        [TestCase("GUIs/gGui2/Controls/TextBox1", "OnActivate", "TextBox1_OnActivate", "GlobalScript.asc")]
+        [TestCase("Rooms/1", "OnLoad", "room_Load", @"Rooms\1\room1.asc")]
+        [TestCase("Rooms/1/Objects/oDoor", "OnAnyClick", "oDoor_AnyClick", @"Rooms\1\room1.asc")]
+        [TestCase("Rooms/1/Hotspots/hWindow", "OnWalkOn", "hWindow_WalkOn", @"Rooms\1\room1.asc")]
+        [TestCase("Rooms/1/Regions/1", "OnStanding", "rShadow_Standing", @"Rooms\1\room1.asc")]
+        public void DescribeGivesTheEventsOfEachKindOfObject(string path, string eventName, string defaultName, string scriptFile)
+        {
+            JObject description = Ok("describe", "{\"path\":\"" + path + "\"}");
+
+            JToken[] entries = description["properties"].ToArray();
+            JToken evt = Entry(description, eventName);
+            Assert.That((string)evt["kind"], Is.EqualTo("event"));
+            Assert.That((string)evt["tab"], Is.EqualTo("Events"));
+            Assert.That((bool)evt["settable"], Is.True);
+            Assert.That((string)evt["defaultName"], Is.EqualTo(defaultName));
+            Assert.That((string)evt["signature"], Does.StartWith("function " + defaultName + "(").And.EndWith(")"));
+            Assert.That((string)evt["scriptFile"], Is.EqualTo(scriptFile));
+            Assert.That(evt["scriptHasDefaultHandler"].Type, Is.EqualTo(JTokenType.Boolean));
+            Assert.That(entries.SkipWhile(p => (string)p["tab"] != "Events").All(p => (string)p["tab"] == "Events"), Is.True, "after the properties");
+        }
+
+        // Whether the script has the function of the default name, and the function the event holds: the script's
+        // functions as the editor knows them, made again from a text changed since (a file read again before the call)
+        [Test]
+        public void DescribeSaysWhetherTheScriptHasTheFunctions()
+        {
+            _project.Enter();
+            Character("cOne").OnAnyClick = "OneClicked";
+            EditOutside(Script.GLOBAL_SCRIPT_FILE_NAME, "function cOne_Look(Character *theCharacter, CursorMode mode)\n{\n}\n");
+
+            JObject description = Ok("describe", "{\"path\":\"Characters/cOne\"}");
+            JToken look = Entry(description, CursorEvent("Look").EventName);
+            Assert.That((bool)look["scriptHasDefaultHandler"], Is.True);
+            Assert.That(look["scriptHasFunction"].Type, Is.EqualTo(JTokenType.Null), "the event holds none");
+            JToken anyClick = Entry(description, "OnAnyClick");
+            Assert.That((bool)anyClick["scriptHasDefaultHandler"], Is.False);
+            Assert.That((bool)anyClick["scriptHasFunction"], Is.False);
+
+            EditOutside(Script.GLOBAL_SCRIPT_FILE_NAME, "function OneClicked(Character *theCharacter, CursorMode mode)\n{\n}\n");
+            description = Ok("describe", "{\"path\":\"Characters/cOne\"}");
+            Assert.That((bool)Entry(description, "OnAnyClick")["scriptHasFunction"], Is.True);
+            Assert.That((bool)Entry(description, CursorEvent("Look").EventName)["scriptHasDefaultHandler"], Is.False, "made again");
+        }
+
+        // A room's script that the editor does not hold is read from its file for the question, and kept nowhere;
+        // the room stays unmodified
+        [Test]
+        public void DescribeReadsTheScriptOfARoomThatTheEditorDoesNotHold()
+        {
+            _project.Enter();
+            File.WriteAllText(Path.Combine("Rooms", "1", "room1.asc"), "function oDoor_Look()\n{\n}\nfunction hWindow_WalkOn()\n{\n}\n");
+
+            JObject door = Ok("describe", "{\"path\":\"Rooms/1/Objects/oDoor\"}");
+            Assert.That((bool)Entry(door, CursorEvent("Look").EventName)["scriptHasDefaultHandler"], Is.True);
+            Assert.That((bool)Entry(door, CursorEvent("Interact").EventName)["scriptHasDefaultHandler"], Is.False);
+            Assert.That((bool)Entry(Ok("describe", "{\"path\":\"Rooms/1/Hotspots/hWindow\"}"), "OnWalkOn")["scriptHasDefaultHandler"], Is.True);
+
+            Room room = _project.Room(1);
+            Assert.That(room.Script, Is.Null);
+            Assert.That(_project.Game.FindRoomByID(1).Script, Is.Null);
+            Assert.That(room.Modified, Is.False);
+            Assert.That(Ok("get_state")["unsaved"], Is.Empty);
+        }
+
+        // An object without a name has no default names: no signature, and its script cannot have the handler
+        [Test]
+        public void AnEventOfAnObjectWithoutANameHasNoDefaultName()
+        {
+            JObject hotspot = Ok("describe", "{\"path\":\"Rooms/1/Hotspots/3\"}");
+            JToken walkOn = Entry(hotspot, "OnWalkOn");
+            Assert.That(walkOn["defaultName"].Type, Is.EqualTo(JTokenType.Null));
+            Assert.That(walkOn["signature"].Type, Is.EqualTo(JTokenType.Null));
+            Assert.That((string)walkOn["parameters"], Is.EqualTo("Hotspot *theHotspot"));
+            Assert.That((bool)walkOn["scriptHasDefaultHandler"], Is.False);
+        }
+
+        // A fixed and a cursor event, set together as one step: get gives them, undo takes them back, a cursor
+        // event's entry as missing; the game file is as it was
+        [Test]
+        public void AFixedAndACursorEventOfACharacterAreSetGotAndUndone()
+        {
+            string look = CursorEvent("Look").EventName;
+            Character one = Character("cOne");
+            Assert.That(one.OnAnyClick, Is.Null);
+
+            JObject set = Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"OnAnyClick\":\"cOne_Clicked\",\"" + look + "\":\"cOne_Look\"}}");
+
+            Assert.That(set["changes"].Select(c => (string)c["property"] + " " + c["old"] + " " + c["new"]),
+                Is.EqualTo(new[] { "OnAnyClick  cOne_Clicked", look + "  cOne_Look" }));
+            Assert.That(set["unsaved"].Select(d => (string)d), Is.EqualTo(new[] { "Game.agf" }));
+            JObject got = Ok("get", "{\"path\":\"Characters/cOne\",\"properties\":[\"OnAnyClick\",\"" + look + "\",\"" +
+                CursorEvent("Interact").EventName + "\"]}");
+            Assert.That((string)got["values"]["OnAnyClick"], Is.EqualTo("cOne_Clicked"));
+            Assert.That((string)got["values"][look], Is.EqualTo("cOne_Look"));
+            Assert.That(got["values"][CursorEvent("Interact").EventName].Type, Is.EqualTo(JTokenType.Null), "no function");
+            Assert.That(Ok("get", "{\"path\":\"Characters/cOne\"}")["values"][look], Is.Not.Null, "get of all gives the events");
+
+            Ok("undo");
+            Assert.That(one.OnAnyClick, Is.Null);
+            Assert.That(one.Interactions.ScriptFunctionNames, Is.Empty, "the entry is missing again");
+            Assert.That(_project.GameFileIsCurrent(), Is.True);
+            Assert.That(Ok("get_state")["unsaved"], Is.Empty);
+        }
+
+        // null and the empty text take a link away: a cursor event's entry goes, a fixed event's text is null or
+        // empty as given; undo gives back what the event held
+        [Test]
+        public void NullOrTheEmptyTextTakesALinkAway()
+        {
+            string look = CursorEvent("Look").EventName;
+            Character interactive = Character("cInteractive");
+            Assert.That(interactive.OnAnyClick, Is.EqualTo("cInteractive_AnyClick"));
+
+            JObject set = Ok("set", "{\"path\":\"Characters/cInteractive\",\"values\":{\"" + look + "\":\"\",\"OnAnyClick\":null}}");
+
+            Assert.That(set["changes"].Select(c => (string)c["property"]), Is.EqualTo(new[] { look, "OnAnyClick" }));
+            Assert.That(set["changes"][0]["new"].Type, Is.EqualTo(JTokenType.Null), "the entry is gone");
+            Assert.That(interactive.Interactions.ScriptFunctionNames.ContainsKey(CursorEvent("Look").UID), Is.False);
+            Assert.That(interactive.OnAnyClick, Is.Null);
+            Ok("undo");
+            Assert.That(interactive.Interactions.ScriptFunctionNames[CursorEvent("Look").UID], Is.EqualTo("cInteractive_Look"));
+            Assert.That(interactive.OnAnyClick, Is.EqualTo("cInteractive_AnyClick"));
+            Assert.That(_project.GameFileIsCurrent(), Is.True);
+
+            Ok("set", "{\"path\":\"Characters/cInteractive\",\"values\":{\"OnAnyClick\":\"\"}}");
+            Assert.That(interactive.OnAnyClick, Is.Empty);
+            JObject unchanged = Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"" + look + "\":\"\"}}");
+            Assert.That((bool)unchanged["unchanged"], Is.True, "an event without a function keeps none");
+        }
+
+        // An event of a room's hotspot: the room is unsaved, an undo makes its file current again
+        [Test]
+        public void AnEventOfARoomEntityIsSetAndUndone()
+        {
+            string interact = CursorEvent("Interact").EventName;
+            JObject set = Ok("set", "{\"path\":\"Rooms/1/Hotspots/hWindow\",\"values\":{\"" + interact + "\":\"hWindow_Interact\",\"OnWalkOn\":\"Walked\"}}");
+
+            Assert.That(set["unsaved"].Select(d => (string)d), Is.EqualTo(new[] { "room 1" }));
+            Room room = _project.Room(1);
+            Assert.That(room.Modified, Is.True);
+            Assert.That(GameObjectEvents.GetFunction(room.Hotspots[1], interact), Is.EqualTo("hWindow_Interact"));
+            Ok("undo");
+            Assert.That(GameObjectEvents.GetFunction(room.Hotspots[1], interact), Is.Null);
+            Assert.That(GameObjectEvents.GetFunction(room.Hotspots[1], CursorEvent("Look").EventName), Is.EqualTo("hWindow_Look"), "the sample's");
+            Assert.That(_project.RoomIsCurrent(room), Is.True);
+            Assert.That(_frontEnd.Changes.UnsavedDocuments, Is.Empty);
+        }
+
+        // The Events tab's row of the module of the functions is a list property that set takes
+        [Test]
+        public void TheModuleOfTheFunctionsIsSetFromItsList()
+        {
+            JToken module = Entry(Ok("describe", "{\"path\":\"Characters/cOne\"}"), "ScriptModule");
+            Assert.That((string)module["kind"], Is.EqualTo("list"));
+            Assert.That((string)module["tab"], Is.EqualTo("Events"));
+            Assert.That((bool)module["settable"], Is.True);
+            string other = module["allowedValues"].Select(v => (string)v).First(v => v != Script.GLOBAL_SCRIPT_FILE_NAME);
+
+            Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"ScriptModule\":\"" + other + "\"}}");
+
+            Assert.That(Character("cOne").ScriptModule, Is.EqualTo(other));
+            Assert.That((string)Entry(Ok("describe", "{\"path\":\"Characters/cOne\"}"), "OnAnyClick")["scriptFile"], Is.EqualTo(other));
+            Ok("undo");
+            Assert.That(_project.GameFileIsCurrent(), Is.True);
+        }
+
+        // Reading the events of a room's entities writes nothing and marks nothing
+        [Test]
+        public void ReadingTheEventsOfARoomMarksNothing()
+        {
+            foreach (string path in new[] { "Rooms/1", "Rooms/1/Objects/oDoor", "Rooms/1/Hotspots/hWindow", "Rooms/1/Regions/1" })
+            {
+                Ok("describe", "{\"path\":\"" + path + "\"}");
+                Ok("get", "{\"path\":\"" + path + "\"}");
+            }
+
+            Room room = _project.Room(1);
+            Assert.That(room.Modified, Is.False);
+            Assert.That(_project.RoomIsCurrent(room), Is.True);
+            Assert.That(Ok("get_state")["unsaved"], Is.Empty);
+        }
+
+        // --- custom properties ---
+
+        // An object's custom properties are its child Properties: list shows it, describe gives the schema's
+        // items with their description and default, the owner's describe and get point to it
+        [Test]
+        public void TheCustomPropertiesAreAChildToFollow()
+        {
+            JToken child = Ok("list", "{\"path\":\"Characters/cOne\"}")["entries"].Single(e => (string)e["path"] == "Characters/cOne/Properties");
+            Assert.That((string)child["type"], Is.EqualTo("CustomProperties"));
+
+            JObject owner = Ok("describe", "{\"path\":\"Characters/cOne\"}");
+            JToken properties = Entry(owner, "Properties");
+            Assert.That((string)properties["kind"], Is.EqualTo("child"));
+            Assert.That((string)properties["child"], Is.EqualTo("Characters/cOne/Properties"));
+            Assert.That((bool)properties["settable"], Is.False);
+            Assert.That((string)Ok("get", "{\"path\":\"Characters/cOne\",\"properties\":[\"Properties\"]}")["values"]["Properties"],
+                Is.EqualTo("Characters/cOne/Properties"), "not (Properties)");
+
+            JObject description = Ok("describe", "{\"path\":\"Characters/cOne/Properties\"}");
+            Assert.That((string)description["type"], Is.EqualTo("CustomProperties"));
+            JToken weight = Entry(description, "Weight");
+            Assert.That((string)weight["type"], Is.EqualTo("Int32"));
+            Assert.That((string)weight["description"], Is.EqualTo("The weight"));
+            Assert.That((int)weight["default"], Is.EqualTo(3));
+            Assert.That((bool)Entry(description, "Fragile")["default"], Is.False);
+            JObject got = Ok("get", "{\"path\":\"Characters/cOne/Properties\"}");
+            Assert.That((int)got["values"]["Weight"], Is.EqualTo(70));
+            Assert.That((string)got["values"]["Comment"], Is.Empty);
+            Assert.That(got["notes"], Is.Null);
+        }
+
+        // A set changes the stored entry; a value equal to the default takes it away; undo gives back the entry
+        // that was stored, as it was stored (the sample stores True for a Boolean, which reads as false)
+        [Test]
+        public void ACustomPropertyIsSetAndItsStoredEntryRestoredByUndo()
+        {
+            CustomProperties properties = Character("cOne").Properties;
+            Assert.That(properties.PropertyValues["Fragile"].Value, Is.EqualTo("True"));
+
+            JObject set = Ok("set", "{\"path\":\"Characters/cOne/Properties\",\"values\":{\"Weight\":3,\"Fragile\":true,\"Comment\":\"light\"}}");
+
+            Assert.That(set["changes"].Select(c => (string)c["property"] + " " + c["old"] + " " + c["new"]),
+                Is.EqualTo(new[] { "Weight 70 3", "Fragile False True", "Comment  light" }));
+            Assert.That(set["unsaved"].Select(d => (string)d), Is.EqualTo(new[] { "Game.agf" }));
+            Assert.That(properties.PropertyValues.ContainsKey("Weight"), Is.False, "the default is not stored");
+            Assert.That(properties.PropertyValues["Fragile"].Value, Is.EqualTo("1"));
+            Ok("undo");
+            Assert.That(properties.PropertyValues["Weight"].Value, Is.EqualTo("70"));
+            Assert.That(properties.PropertyValues["Fragile"].Value, Is.EqualTo("True"), "the entry as it was stored");
+            Assert.That(properties.PropertyValues.ContainsKey("Comment"), Is.False);
+            Assert.That(_project.GameFileIsCurrent(), Is.True);
+            Ok("redo");
+            Assert.That(properties.PropertyValues["Comment"].Value, Is.EqualTo("light"));
+        }
+
+        // The owner's document: a dialog's .xml, a room's data.xml (the room is marked modified)
+        [Test]
+        public void TheCustomPropertiesOfADialogAndOfARoomEntityAreInTheirFiles()
+        {
+            JObject dialog = Ok("set", "{\"path\":\"Dialogs/dDialog1/Properties\",\"values\":{\"Weight\":9}}");
+            Assert.That(dialog["unsaved"].Select(d => (string)d), Is.EqualTo(new[] { "dialog 0" }));
+            Assert.That(_project.DialogIsCurrent(_project.Game.Dialogs[0]), Is.False);
+
+            JObject hotspot = Ok("set", "{\"path\":\"Rooms/1/Hotspots/hWindow/Properties\",\"values\":{\"Comment\":\"open\"}}");
+            Assert.That(hotspot["unsaved"].Select(d => (string)d), Is.EqualTo(new[] { "dialog 0", "room 1" }));
+            Room room = _project.Room(1);
+            Assert.That(room.Modified, Is.True);
+            Assert.That(room.Hotspots[1].Properties.PropertyValues["Comment"].Value, Is.EqualTo("open"));
+            Ok("undo");
+            Ok("undo");
+            Assert.That(room.Hotspots[1].Properties.PropertyValues["Comment"].Value, Is.EqualTo("the window"));
+            Assert.That(_project.RoomIsCurrent(room), Is.True);
+            Assert.That(_project.DialogIsCurrent(_project.Game.Dialogs[0]), Is.True);
+            Assert.That(_frontEnd.Changes.UnsavedDocuments, Is.Empty);
+        }
+
+        // A stored value that does not read under its type is given as stored, with a note; set replaces it and
+        // undo gives it back
+        [Test]
+        public void AStoredValueThatDoesNotReadIsGivenWithANoteAndReplaced()
+        {
+            CustomProperties properties = Character("cOne").Properties;
+            properties.PropertyValues["Weight"].Value = "heavy";
+            Assert.That(_project.Save(null), Is.True);
+
+            JObject got = Ok("get", "{\"path\":\"Characters/cOne/Properties\"}");
+            Assert.That((string)got["values"]["Weight"], Is.EqualTo("heavy"));
+            Assert.That((string)got["notes"]["Weight"], Does.Contain("heavy"));
+            Ok("describe", "{\"path\":\"Characters/cOne/Properties\"}");
+
+            JObject set = Ok("set", "{\"path\":\"Characters/cOne/Properties\",\"values\":{\"Weight\":4}}");
+            Assert.That((string)set["changes"][0]["old"], Is.EqualTo("heavy"));
+            Assert.That((int)set["changes"][0]["new"], Is.EqualTo(4));
+            Ok("undo");
+            Assert.That(properties.PropertyValues["Weight"].Value, Is.EqualTo("heavy"));
+            Assert.That(_project.GameFileIsCurrent(), Is.True);
+        }
+
+        // Reading the custom properties of a room and its entities writes nothing and marks nothing
+        [Test]
+        public void ReadingTheCustomPropertiesOfARoomMarksNothing()
+        {
+            foreach (string path in new[] { "Rooms/1", "Rooms/1/Objects/oDoor", "Rooms/1/Hotspots/hWindow", "Rooms/1/Regions/1", "Rooms/1/WalkableAreas/1" })
+            {
+                Ok("list", "{\"path\":\"" + path + "\"}");
+                Ok("describe", "{\"path\":\"" + path + "/Properties\"}");
+                Ok("get", "{\"path\":\"" + path + "/Properties\"}");
+                Ok("get", "{\"path\":\"" + path + "\",\"properties\":[\"Properties\"]}");
+            }
+
+            Room room = _project.Room(1);
+            Assert.That(room.Modified, Is.False);
+            Assert.That(_project.RoomIsCurrent(room), Is.True);
+            Assert.That(Ok("get_state")["unsaved"], Is.Empty);
+        }
+
+        // A cursor's name is free: a cursor named like a property gives its event the name event:<name>, which
+        // describe, get and set use; the plain name is the property
+        [Test]
+        public void ACursorNamedLikeAPropertyGivesItsEventThePrefix()
+        {
+            InteractionEvent interact = CursorEvent("Interact");
+            Ok("set", "{\"path\":\"Cursors/" + interact.Index +"\",\"values\":{\"Name\":\"Clickable\"}}");
+
+            JObject description = Ok("describe", "{\"path\":\"Characters/cOne\"}");
+            Assert.That((string)Entry(description, "event:Clickable")["kind"], Is.EqualTo("event"));
+            Assert.That((string)Entry(description, "Clickable")["type"], Is.EqualTo("Boolean"));
+            Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"event:Clickable\":\"cOne_Interact\",\"Clickable\":false}}");
+
+            Assert.That(Character("cOne").Interactions.ScriptFunctionNames[interact.UID], Is.EqualTo("cOne_Interact"));
+            Assert.That(Character("cOne").Clickable, Is.False);
+            JObject got = Ok("get", "{\"path\":\"Characters/cOne\",\"properties\":[\"Clickable\",\"event:Clickable\"]}");
+            Assert.That((bool)got["values"]["Clickable"], Is.False);
+            Assert.That((string)got["values"]["event:Clickable"], Is.EqualTo("cOne_Interact"));
         }
     }
 }

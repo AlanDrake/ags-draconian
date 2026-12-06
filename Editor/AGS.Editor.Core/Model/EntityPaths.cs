@@ -1,6 +1,7 @@
 ﻿using AGS.Types;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
 
@@ -9,7 +10,8 @@ namespace AGS.Editor
     /// <summary>
     /// The paths of the game's objects: a root, which is an object (Settings) or a list (Characters),
     /// then an element of a list by its script name or by its ID, then a list of that element and so on
-    /// (GUIs/gMain/Controls/btnOk, Views/VWALK/Loops/0/Frames/2). The roots and lists are a table of the
+    /// (GUIs/gMain/Controls/btnOk, Views/VWALK/Loops/0/Frames/2); an element's custom properties are its
+    /// child object Properties (Characters/cEgo/Properties). The roots and lists are a table of the
     /// game's collections, not a reflection over Game: what has no row is not reachable. A list's
     /// elements come in the order of their IDs, across folders.
     /// </summary>
@@ -28,6 +30,20 @@ namespace AGS.Editor
         private sealed class Singleton : Row
         {
             public Func<Game, object> Get;
+        }
+
+        // An element's custom properties, its child object Properties, which has no children
+        private sealed class PropertiesChild : Row
+        {
+        }
+
+        private static readonly PropertiesChild CustomPropertiesRow = new PropertiesChild { Name = PropertyAccess.CUSTOM_PROPERTIES };
+
+        // The custom properties of an object that has them (its property Properties), or null
+        private static CustomProperties CustomPropertiesOf(object element)
+        {
+            PropertyDescriptor descriptor = element != null ? PropertyAccess.Named(element, PropertyAccess.CUSTOM_PROPERTIES) : null;
+            return descriptor != null && descriptor.PropertyType == typeof(CustomProperties) ? (CustomProperties)descriptor.GetValue(element) : null;
         }
 
         // A list: its elements, read from the object that holds it (the game for a root), an element's
@@ -290,7 +306,8 @@ namespace AGS.Editor
             },
         };
 
-        // Where a path ends: an object (Object), or a list (List, with the object that holds it)
+        // Where a path ends: an object (Object), or a list (List, with the object that holds it); for an
+        // element's custom properties, the element (Owner)
         private sealed class Location
         {
             public string Path = string.Empty;
@@ -298,6 +315,7 @@ namespace AGS.Editor
             public Row Row;
             public Collection List;
             public object Holder;
+            public object Owner;
         }
 
         private static AGSEditorException NotFound(string where, string segment, string path)
@@ -388,7 +406,17 @@ namespace AGS.Editor
                 }
                 else
                 {
-                    Collection list = ((Collection)location.Row).Children.FirstOrDefault(c => c.Name == segments[i]);
+                    Collection list = location.Row is Collection ? ((Collection)location.Row).Children.FirstOrDefault(c => c.Name == segments[i]) : null;
+                    CustomProperties properties = location.Row is Collection && segments[i] == CustomPropertiesRow.Name ?
+                        CustomPropertiesOf(location.Object) : null;
+                    if (properties != null)
+                    {
+                        location.Path += "/" + CustomPropertiesRow.Name;
+                        location.Row = CustomPropertiesRow;
+                        location.Owner = location.Object;
+                        location.Object = properties;
+                        continue;
+                    }
                     if (list == null)
                     {
                         throw NotFound(location.Path, segments[i], trimmed);
@@ -420,9 +448,18 @@ namespace AGS.Editor
         }
 
         /// <summary>
+        /// The object whose custom properties the path's object is (a path that ends in /Properties), or null
+        /// for any other path. Throws as Resolve does.
+        /// </summary>
+        public static object PropertiesOwner(Game game, string path)
+        {
+            return Locate(game, path).Owner;
+        }
+
+        /// <summary>
         /// The children of the path, at most limit of them from offset: the roots for the empty path,
         /// the elements of a list (with their folders for a list kept in folders), the lists of an
-        /// element; an object without lists has none.
+        /// element and then its custom properties when it has them; an object without lists has none.
         /// </summary>
         public static EntityChildren Children(Game game, string path, int offset, int limit)
         {
@@ -467,6 +504,10 @@ namespace AGS.Editor
                 foreach (Collection list in ((Collection)location.Row).Children)
                 {
                     all.Add(new EntityEntry(location.Path + "/" + list.Name, COLLECTION_TYPE_NAME, null, null, null));
+                }
+                if (CustomPropertiesOf(location.Object) != null)
+                {
+                    all.Add(new EntityEntry(location.Path + "/" + CustomPropertiesRow.Name, typeof(CustomProperties).Name, null, null, null));
                 }
             }
 

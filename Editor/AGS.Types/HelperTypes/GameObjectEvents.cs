@@ -22,56 +22,94 @@ namespace AGS.Types
     }
 
     /// <summary>
-    /// GameObjectEvents gathers a map of events from the game class,
-    /// using reflection for event properties and accessing Interactions
-    /// instance if an object type provides one.
-    ///
-    /// TODO: consider gather PropertyDescriptorCollection here as well,
-    /// then this class may have all the event-gathering code and used
-    /// in PropertyTabEvents too.
-    ///
-    /// TODO: consider redesigning this into a non-static class that
-    /// parses and records properties of a Type, and then can read
-    /// script function values from an Object of that Type. This may
-    /// make things more optimal and faster.
+    /// GameObjectEvents gathers the events of an object: the rows of the Events tab of its property grid
+    /// (EventsTabProperties), which the tab (PropertyTabEvents), the build's links and scan and the MCP
+    /// server's property access all read; the default name of an event's handler and its script file;
+    /// one event's function by the event's name.
     /// </summary>
     public static class GameObjectEvents
     {
-        public static Dictionary<string, GameObjectEvent> GetEvents(object obj)
+        /// <summary>
+        /// The rows of the Events tab of the object's property grid, in the tab's order: the object's
+        /// properties marked AGSEventsTabProperty (its fixed events, and the ScriptModule row of a
+        /// character, an inventory item or a GUI), then one InteractionEventPropertyDescriptor for each
+        /// cursor event of the interaction schema when the object has Interactions that are not obsolete.
+        /// Empty for an object without events.
+        /// </summary>
+        public static PropertyDescriptorCollection EventsTabProperties(object obj)
         {
-            return GetEvents(obj.GetType());
+            var rows = new List<PropertyDescriptor>();
+            // A type's own GetProperties may give its properties whatever the filter (CustomProperties)
+            foreach (PropertyDescriptor p in TypeDescriptor.GetProperties(obj, new Attribute[] { new AGSEventsTabPropertyAttribute() }))
+            {
+                if (p.Attributes.OfType<AGSEventsTabPropertyAttribute>().Any())
+                    rows.Add(p);
+            }
+
+            // "Interactions" must not have the Obsolete attribute, which disables the cursor events
+            PropertyInfo interactionsProperty = obj.GetType().GetProperty("Interactions");
+            if (interactionsProperty != null && interactionsProperty.GetCustomAttribute(typeof(ObsoleteAttribute)) == null)
+            {
+                Interactions interactions = (Interactions)interactionsProperty.GetValue(obj, null);
+                var categoryAttr = (CategoryAttribute)interactionsProperty.GetCustomAttribute(typeof(CategoryAttribute));
+                var scriptFunctionAttr = (ScriptFunctionAttribute)interactionsProperty.GetCustomAttribute(typeof(ScriptFunctionAttribute));
+                string category = categoryAttr != null ? categoryAttr.Category : string.Empty;
+                string functionParameters = scriptFunctionAttr != null ? scriptFunctionAttr.Parameters : string.Empty;
+                foreach (InteractionEvent evt in interactions.Schema.Events)
+                {
+                    rows.Add(new InteractionEventPropertyDescriptor(obj, evt.UID,
+                        evt.EventName, evt.DisplayName, category, evt.FunctionSuffix, functionParameters));
+                }
+            }
+            return new PropertyDescriptorCollection(rows.ToArray());
         }
 
-        public static Dictionary<string, GameObjectEvent> GetEvents(Type objType)
+        /// <summary>
+        /// A row of the Events tab (EventsTabProperties) that is an event: a fixed event (AGSEventProperty)
+        /// or a cursor event; the ScriptModule row is not.
+        /// </summary>
+        public static bool IsEvent(PropertyDescriptor row)
+        {
+            return row is InteractionEventPropertyDescriptor || row.Attributes.OfType<AGSEventPropertyAttribute>().Any();
+        }
+
+        /// <summary>
+        /// A property that the Events tab shows (EventsTabProperties): a fixed or cursor event, or the
+        /// ScriptModule row; the main tab of the grid does not show it.
+        /// </summary>
+        public static bool IsEventsTabRow(PropertyDescriptor property)
+        {
+            return property is InteractionEventPropertyDescriptor || property.Attributes.OfType<AGSEventsTabPropertyAttribute>().Any();
+        }
+
+        /// <summary>
+        /// The object's events (the events of EventsTabProperties) by name, in the tab's order, with the
+        /// suffix of each event's handler names (ScriptFunctionAttribute).
+        /// </summary>
+        public static Dictionary<string, GameObjectEvent> GetEvents(object obj)
         {
             Dictionary<string, GameObjectEvent> events = new Dictionary<string, GameObjectEvent>();
-            PropertyDescriptorCollection eventProps =
-                TypeDescriptor.GetProperties(objType, new Attribute[] { new AGSEventPropertyAttribute() });
-            ScriptFunctionAttribute scriptFunctionAttr = new ScriptFunctionAttribute();
-            foreach (PropertyDescriptor p in eventProps)
+            foreach (PropertyDescriptor p in EventsTabProperties(obj).Cast<PropertyDescriptor>().Where(IsEvent))
             {
-                string suffix = string.Empty;
-                var scriptFunctionAttrib = p.Attributes[typeof(ScriptFunctionAttribute)];
-                if (scriptFunctionAttrib != null)
-                {
-                    suffix = (scriptFunctionAttrib as ScriptFunctionAttribute).Suffix;
-                }
-                events.Add(p.Name, new GameObjectEvent(p.Name, suffix));
+                var scriptFunctionAttrib = p.Attributes.OfType<ScriptFunctionAttribute>().FirstOrDefault();
+                events.Add(p.Name, new GameObjectEvent(p.Name, scriptFunctionAttrib != null ? scriptFunctionAttrib.Suffix : string.Empty));
             }
-            GetInteractionProperties(objType, events);
             return events;
         }
 
+        /// <summary>
+        /// The functions of the object's events by the events' names: every fixed event's property, null
+        /// too, and each cursor event that has an entry in Interactions.
+        /// </summary>
         public static Dictionary<string, string> GetScriptFunctions(object obj)
         {
             Dictionary<string, string> scriptFunctions = new Dictionary<string, string>();
-            PropertyDescriptorCollection eventProps =
-                TypeDescriptor.GetProperties(obj.GetType(), new Attribute[] { new AGSEventPropertyAttribute() });
-            foreach (PropertyDescriptor p in eventProps)
+            foreach (PropertyDescriptor p in EventsTabProperties(obj).Cast<PropertyDescriptor>().Where(IsEvent))
             {
-                scriptFunctions.Add(p.Name, (string)p.GetValue(obj));
+                string function = (string)p.GetValue(obj);
+                if (function != null || !(p is InteractionEventPropertyDescriptor))
+                    scriptFunctions.Add(p.Name, function);
             }
-            GetInteractionFunctions(obj, scriptFunctions);
             return scriptFunctions;
         }
 
@@ -148,40 +186,24 @@ namespace AGS.Types
         }
 
         /// <summary>
-        /// The function of the object's event (a name of GetEvents): a fixed event's property, which may be
-        /// null or empty, or a cursor event's entry in Interactions, null when there is none. Throws an
-        /// ArgumentException for an event the object does not have.
+        /// The function of the object's event (a name of GetEvents) through its row of the Events tab: a
+        /// fixed event's property, which may be null or empty, or a cursor event's entry in Interactions,
+        /// null when there is none. Throws an ArgumentException for an event the object does not have.
         /// </summary>
         public static string GetFunction(object obj, string eventName)
         {
-            PropertyDescriptor property = FindEventProperty(obj, eventName);
-            if (property != null)
-                return (string)property.GetValue(obj);
-            Interactions interactions;
-            InteractionEvent evt = FindCursorEvent(obj, eventName, out interactions);
-            string function;
-            return interactions.ScriptFunctionNames.TryGetValue(evt.UID, out function) ? function : null;
+            return (string)FindEvent(obj, eventName).GetValue(obj);
         }
 
         /// <summary>
-        /// Writes the function of the object's event: a fixed event's property as given, null too; a cursor
-        /// event's entry in Interactions, which null or the empty text removes, as a project that is
-        /// loaded has no empty entry. Throws an ArgumentException for an event the object does not have.
+        /// Writes the function of the object's event through its row of the Events tab, as the grid does:
+        /// a fixed event's property as given, null too; a cursor event's entry in Interactions, which null
+        /// or the empty text removes (InteractionEventPropertyDescriptor.SetValue). Throws an
+        /// ArgumentException for an event the object does not have.
         /// </summary>
         public static void SetFunction(object obj, string eventName, string function)
         {
-            PropertyDescriptor property = FindEventProperty(obj, eventName);
-            if (property != null)
-            {
-                property.SetValue(obj, function);
-                return;
-            }
-            Interactions interactions;
-            InteractionEvent evt = FindCursorEvent(obj, eventName, out interactions);
-            if (string.IsNullOrEmpty(function))
-                interactions.ScriptFunctionNames.Remove(evt.UID);
-            else
-                interactions.ScriptFunctionNames[evt.UID] = function;
+            FindEvent(obj, eventName).SetValue(obj, function);
         }
 
         private static AGSEditorException NoEvents(object obj)
@@ -189,63 +211,12 @@ namespace AGS.Types
             return new AGSEditorException($"An object of the type {obj.GetType().Name} has no event handlers.");
         }
 
-        private static PropertyDescriptor FindEventProperty(object obj, string eventName)
+        private static PropertyDescriptor FindEvent(object obj, string eventName)
         {
-            PropertyDescriptorCollection eventProps =
-                TypeDescriptor.GetProperties(obj.GetType(), new Attribute[] { new AGSEventPropertyAttribute() });
-            return eventProps.Find(eventName, false);
-        }
-
-        private static InteractionEvent FindCursorEvent(object obj, string eventName, out Interactions interactions)
-        {
-            interactions = GetInteractions(obj);
-            InteractionEvent evt = interactions == null ? null :
-                interactions.Schema.Events.FirstOrDefault(e => e.EventName == eventName);
-            if (evt == null)
+            PropertyDescriptor row = EventsTabProperties(obj).Cast<PropertyDescriptor>().FirstOrDefault(p => IsEvent(p) && p.Name == eventName);
+            if (row == null)
                 throw new ArgumentException($"An object of the type {obj.GetType().Name} has no event {eventName}.", nameof(eventName));
-            return evt;
-        }
-
-        // The object's Interactions; null when it has none, or an obsolete one, which is not shown
-        private static Interactions GetInteractions(object obj)
-        {
-            PropertyInfo interactionsProperty = obj.GetType().GetProperty("Interactions");
-            if (interactionsProperty == null || interactionsProperty.GetCustomAttribute(typeof(ObsoleteAttribute)) != null)
-                return null;
-            return (Interactions)interactionsProperty.GetValue(obj, null);
-        }
-
-        private static void GetInteractionProperties(Type objType, Dictionary<string, GameObjectEvent> events)
-        {
-            PropertyInfo interactionsProperty = objType.GetProperty("Interactions");
-            if (interactionsProperty != null)
-            {
-                // "Interactions" property must NOT have a Obsolete attribute,
-                // otherwise it's considered to be disabled.
-                if (interactionsProperty.GetCustomAttribute(typeof(ObsoleteAttribute)) != null)
-                    return;
-
-                var schema = InteractionSchema.Instance;
-                var interEvents = schema.Events;
-                foreach (var evt in interEvents)
-                {
-                    events.Add(evt.EventName, new GameObjectEvent(evt.EventName, evt.FunctionSuffix));
-                }
-            }
-        }
-
-        private static void GetInteractionFunctions(object obj, Dictionary<string, string> scriptFunctions)
-        {
-            Interactions interactions = GetInteractions(obj);
-            if (interactions != null)
-            {
-                foreach (var fn in interactions.ScriptFunctionNames)
-                {
-                    var evt = interactions.Schema.FindByUID(fn.Key);
-                    if (evt != null)
-                        scriptFunctions.Add(evt.EventName, fn.Value);
-                }
-            }
+            return row;
         }
     }
 }
