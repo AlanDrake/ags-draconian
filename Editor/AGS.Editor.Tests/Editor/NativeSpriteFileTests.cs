@@ -228,5 +228,42 @@ namespace AGS.Editor
             AssertWriteIsRefused(temporary);
             Assert.That(File.ReadAllBytes(ProjectSpriteFile), Is.EqualTo(before));
         }
+
+        // A sprite file cut in the middle of its second sprite's data, as a file truncated while the editor was
+        // closed: the save that copies that sprite from the file fails, the project's file is not touched and no
+        // temporary file is left
+        [Test]
+        public void ASaveFromACutFileFailsAndLeavesNoTemporaryFile()
+        {
+            using (var writer = new SpriteFileWriter(ProjectSpriteFile + ".whole"))
+            using (var bmp = new Bitmap(2, 2, PixelFormat.Format32bppArgb))
+            {
+                writer.Begin(0, SpriteCompression.None);
+                writer.WriteBitmap(bmp);
+                writer.WriteBitmap(bmp);
+                writer.End();
+            }
+            byte[] whole = File.ReadAllBytes(ProjectSpriteFile + ".whole");
+            File.Delete(ProjectSpriteFile + ".whole");
+            byte[] cut = new byte[whole.Length - 8];
+            Array.Copy(whole, cut, cut.Length);
+            LoadSpriteFileOf(_dir);
+            File.WriteAllBytes(ProjectSpriteFile, cut);
+            LoadSpriteFileOf(_project);
+            string temp = Path.Combine(_project, "temp");
+            Directory.CreateDirectory(temp);
+            Environment.SetEnvironmentVariable("TMP", temp);
+            Game game = new Game();
+            game.Settings.OptimizeSpriteStorage = false;
+            game.Settings.CompressSpritesType = SpriteCompression.None; // the file's: the sprite's bytes are copied
+            _native.DeleteSprite(0); // a change: the save writes the file
+
+            AGSEditorException error = Assert.Throws<AGSEditorException>(() => _native.SaveGame(game));
+
+            Assert.That(error.Message, Does.Contain("sprite 1"));
+            Assert.That(File.ReadAllBytes(ProjectSpriteFile), Is.EqualTo(cut));
+            Assert.That(Directory.GetFiles(temp), Is.Empty);
+            Assert.That(Directory.GetFiles(_project, "backup_*"), Is.Empty);
+        }
     }
 }

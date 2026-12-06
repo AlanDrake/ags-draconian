@@ -11,9 +11,15 @@
 // https://opensource.org/license/artistic-2-0/
 //
 //=============================================================================
+#include <algorithm>
+#include <utility>
+#include <vector>
+
 #include "game/game_struct_defines.h"
+#include "gfx/sprite_data_fmt.h"
 #include "gfx/sprite_file.h"
 #include "gtest/gtest.h"
+#include "util/file.h"
 #include "util/memory_compat.h"
 #include "util/memorystream.h"
 
@@ -115,4 +121,200 @@ TEST(SpriteFileWriter, WriteAndReadMetrics)
     ASSERT_EQ(metrics[3].Height, 0);
     ASSERT_EQ(metrics[4].Height, 0);
     ASSERT_EQ(metrics[10].Height, 10);
+}
+
+namespace
+{
+
+// WriteSpriteFile's file, made in memory, and its index
+std::vector<uint8_t> MakeSpriteFile(SpriteFileIndex *index = nullptr)
+{
+    std::vector<uint8_t> storage;
+    SpriteFileWriter sfw(std::make_unique<Stream>(std::make_unique<VectorStream>(storage, kStream_Write)));
+    WriteSpriteFile(&sfw);
+    if (index)
+        *index = sfw.GetIndex();
+    return storage;
+}
+
+// Opens a file in memory, which must stay alive as long as the reader; rebuilds the index if none is given
+void OpenSpriteFile(SpriteFile &file, const std::vector<uint8_t> &storage, std::unique_ptr<Stream> index = nullptr)
+{
+    HError err = file.OpenFile(std::make_unique<Stream>(std::make_unique<VectorStream>(storage)), std::move(index));
+    ASSERT_TRUE(err) << err->FullMessage().GetCStr();
+}
+
+// The list that spritepak passes, as the sprite cache does for sprites not in memory
+std::vector<std::pair<bool, BitmapData>> SpritesOf(SpriteFile &source)
+{
+    std::vector<std::pair<bool, BitmapData>> sprites(source.GetTopmostSprite() + 1);
+    for (sprkey_t i = 0; i <= source.GetTopmostSprite(); ++i)
+        sprites[i].first = source.DoesSpriteExist(i);
+    return sprites;
+}
+
+HError SaveCopy(SpriteFile &source, const std::vector<std::pair<bool, BitmapData>> &sprites, std::vector<uint8_t> &copy,
+                int store_flags = 0)
+{
+    SpriteFileIndex index;
+    return SaveSpriteFile(std::make_unique<Stream>(std::make_unique<VectorStream>(copy, kStream_Write)), sprites,
+                          &source, store_flags, kSprCompress_None, index);
+}
+
+// The file ID of the header (after the version, the signature and the compression) is the time of the write
+void ClearFileId(std::vector<uint8_t> &storage)
+{
+    std::fill(storage.begin() + 16, storage.begin() + 20, uint8_t(0));
+}
+
+} // namespace
+
+TEST(SaveSpriteFile, RawCopyHoldsTheSourcesBytes)
+{
+    std::vector<uint8_t> storage = MakeSpriteFile();
+    SpriteFile source;
+    OpenSpriteFile(source, storage);
+    std::vector<uint8_t> copy;
+
+    HError err = SaveCopy(source, SpritesOf(source), copy);
+
+    ASSERT_TRUE(err) << err->FullMessage().GetCStr();
+    ClearFileId(storage);
+    ClearFileId(copy);
+    EXPECT_EQ(storage, copy);
+}
+
+// The editor keeps a sprite of the project that its file lacks as an asset without an image: the list says it
+// exists, the source has an empty slot there or no slot at all, and the copy has an empty slot
+TEST(SaveSpriteFile, ASpriteTheSourceLacksIsAnEmptySlot)
+{
+    std::vector<uint8_t> storage = MakeSpriteFile();
+    SpriteFile source;
+    OpenSpriteFile(source, storage);
+    std::vector<std::pair<bool, BitmapData>> sprites = SpritesOf(source);
+    sprites[3].first = true;
+    sprites.resize(13);
+    sprites[12].first = true;
+    std::vector<uint8_t> copy;
+
+    HError err = SaveCopy(source, sprites, copy);
+    ASSERT_TRUE(err) << err->FullMessage().GetCStr();
+    std::vector<GraphicResolution> metrics;
+    SpriteFile saved;
+    err = saved.OpenFile(std::make_unique<Stream>(std::make_unique<VectorStream>(copy)), nullptr, metrics);
+
+    ASSERT_TRUE(err) << err->FullMessage().GetCStr();
+    ASSERT_EQ(13u, metrics.size());
+    EXPECT_EQ(3u, saved.GetSpriteCount());
+    EXPECT_EQ(10, metrics[10].Width);
+    EXPECT_TRUE(metrics[3].IsNull());
+    EXPECT_TRUE(metrics[11].IsNull());
+    EXPECT_TRUE(metrics[12].IsNull());
+}
+
+// A file cut in the middle of the last sprite's data: its header is whole, so the sprite is in the index
+TEST(SaveSpriteFile, ACutSourceIsAnError)
+{
+    std::vector<uint8_t> storage = MakeSpriteFile();
+    storage.resize(storage.size() - 50);
+    SpriteFile source;
+    OpenSpriteFile(source, storage);
+    ASSERT_TRUE(source.DoesSpriteExist(10));
+
+    SpriteDatHeader hdr;
+    std::vector<uint8_t> data;
+    HError err = source.LoadRawData(10, hdr, data);
+    EXPECT_FALSE(err);
+    EXPECT_TRUE(data.empty());
+    EXPECT_EQ(0, hdr.BPP);
+
+    std::vector<uint8_t> copy;
+    err = SaveCopy(source, SpritesOf(source), copy);
+    ASSERT_FALSE(err);
+    EXPECT_TRUE(err->FullMessage().FindString("sprite 10") != String::NoIndex) << err->FullMessage().GetCStr();
+}
+
+// A header that gives a data size of about 4 GB: nothing of that size is allocated
+TEST(SaveSpriteFile, AHugeDataSizeIsAnError)
+{
+    SpriteFileIndex index;
+    std::vector<uint8_t> storage = MakeSpriteFile(&index);
+    const size_t size_at = static_cast<size_t>(index.Offsets[10]) + 8; // after the sprite's 8-byte header
+    for (size_t i = 0; i < 4; ++i)
+        storage[size_at + i] = 0xFF;
+    SpriteFile source;
+    OpenSpriteFile(source, storage);
+    ASSERT_TRUE(source.DoesSpriteExist(10));
+
+    SpriteDatHeader hdr;
+    std::vector<uint8_t> data;
+    HError err = source.LoadRawData(10, hdr, data);
+    EXPECT_FALSE(err);
+    EXPECT_TRUE(data.empty());
+    EXPECT_LT(data.capacity(), 1024u);
+
+    std::vector<uint8_t> copy;
+    err = SaveCopy(source, SpritesOf(source), copy);
+    ASSERT_FALSE(err);
+    EXPECT_TRUE(err->FullMessage().FindString("sprite 10") != String::NoIndex) << err->FullMessage().GetCStr();
+}
+
+namespace
+{
+
+// Opens a file in memory with the index of the whole file, as the editor loads the project's sprindex.dat
+void OpenWithIndex(SpriteFile &file, const std::vector<uint8_t> &storage, const SpriteFileIndex &index)
+{
+    const String index_file =
+        String::FromFormat("spritefile_test_%s.dat", testing::UnitTest::GetInstance()->current_test_info()->name());
+    ASSERT_TRUE(SaveSpriteIndex(index_file, index));
+    OpenSpriteFile(file, storage, File::OpenFileRead(index_file));
+    File::DeleteFile(index_file);
+}
+
+// Both the raw copy and the load for other storage options stop at sprite 10
+void ExpectSaveStopsAtSprite10(SpriteFile &source)
+{
+    for (int store_flags : {0, static_cast<int>(kSprStore_OptimizeForSize)})
+    {
+        SCOPED_TRACE(store_flags);
+        std::vector<uint8_t> copy;
+        HError err = SaveCopy(source, SpritesOf(source), copy, store_flags);
+        ASSERT_FALSE(err);
+        EXPECT_TRUE(err->FullMessage().FindString("sprite 10") != String::NoIndex) << err->FullMessage().GetCStr();
+    }
+}
+
+} // namespace
+
+// A file cut after sprite 2, as a file truncated while the editor was closed: the index's offsets of later
+// sprites are past the end
+TEST(SaveSpriteFile, OffsetsPastTheEndAreAnError)
+{
+    SpriteFileIndex index;
+    std::vector<uint8_t> storage = MakeSpriteFile(&index);
+    storage.resize(static_cast<size_t>(index.Offsets[3]));
+    SpriteFile source;
+    OpenWithIndex(source, storage, index);
+    ASSERT_TRUE(source.DoesSpriteExist(10));
+
+    SpriteDatHeader hdr;
+    std::vector<uint8_t> data;
+    HError err = source.LoadRawData(10, hdr, data);
+    EXPECT_FALSE(err);
+    EXPECT_TRUE(data.empty());
+    ExpectSaveStopsAtSprite10(source);
+}
+
+// The file has an empty slot where its index has a sprite
+TEST(SaveSpriteFile, AnEmptySlotWhereTheIndexHasASpriteIsAnError)
+{
+    SpriteFileIndex index;
+    std::vector<uint8_t> storage = MakeSpriteFile(&index);
+    storage[static_cast<size_t>(index.Offsets[10])] = 0; // the color depth, 0 for an empty slot
+    SpriteFile source;
+    OpenWithIndex(source, storage, index);
+    ASSERT_TRUE(source.DoesSpriteExist(10));
+
+    ExpectSaveStopsAtSprite10(source);
 }

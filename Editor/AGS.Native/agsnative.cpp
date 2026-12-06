@@ -1414,8 +1414,12 @@ void SaveTempSpritefile(int store_flags, AGS::Common::SpriteCompression compress
     AGS::Common::SpriteFileIndex index;
     HAGSError err = spriteset.SaveToFile(n_temp_spritefile, store_flags, compressSprites, index);
     if (!err)
-        throw gcnew AGSEditorException(String::Format("Unable to save the sprites. An error occurred whilst writing the sprite file:{0}{1}{2}Temp path: {1}",
-            Environment::NewLine, gcnew String(err->FullMessage().GetCStr()), Environment::NewLine, temp_spritefile));
+    {
+        IO::File::Delete(temp_spritefile); // written in part, of no use
+        IO::File::Delete(temp_indexfile);
+        throw gcnew AGSEditorException(String::Format("Unable to save the sprites. An error occurred whilst writing the sprite file:{0}{1}",
+            Environment::NewLine, gcnew String(err->FullMessage().GetCStr())));
+    }
     saved_spritefile = n_temp_spritefile;
     err = AGS::Common::SaveSpriteIndex(n_temp_indexfile, index);
     if (err)

@@ -110,7 +110,8 @@ public:
     bool DoesSpriteExist(sprkey_t index);
     // A slot that is not in the file gives an empty sprite and no error
     HError LoadSprite(sprkey_t index, PixelBuffer &sprite);
-    // Loads a raw sprite element data into the buffer, stores header info separately
+    // Loads a raw sprite element data into the buffer, stores header info separately;
+    // data past the end of the file is an error, which leaves the header and the buffer empty
     HError LoadRawData(sprkey_t index, SpriteDatHeader &hdr, std::vector<uint8_t> &data);
 
 private:
@@ -191,7 +192,9 @@ private:
 // Saves all sprites to file; fills in index data for external use.
 // Accepts available sprites as pairs of bool and BitmapData buffers, where boolean value
 // tells if sprite exists, and BitmapData may be invalid;
-// If a sprite's bitmap is missing, it will try reading one from the input file stream.
+// If a sprite's bitmap is missing, it will try reading one from the input file stream:
+// a sprite that the input file has and that cannot be read from it is an error, which stops the save
+// (the output holds what was written so far); one that the input file lacks is saved as an empty slot.
 HError SaveSpriteFile(const String &save_to_file, const std::vector<std::pair<bool, BitmapData>> &sprites,
                       SpriteFile *read_from_file, // optional file to read missing sprites from
                       int store_flags, SpriteCompression compress, SpriteFileIndex &index);

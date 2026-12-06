@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cinttypes>
 #include <ctime>
 
 #include "data/assetmanager.h"
@@ -362,13 +363,31 @@ HError SpriteFile::LoadRawData(sprkey_t index, SpriteDatHeader &hdr, std::vector
     SeekToSprite(index);
     _curPos = -2; // mark undefined pos
 
+    // A cut or damaged file has offsets and sizes past its end: no buffer is sized from them
+    const soff_t length = _stream->GetLength();
+    if (_stream->GetPosition() >= length)
+        return new Error("LoadRawData: sprite %d at offset %" PRId64 " is past the file's end (%" PRId64 ").", index,
+                         _spriteData[index].Offset, length);
     ReadSpriteHeader(hdr, _stream.get(), _version, _compress);
     if (hdr.BPP == 0)
         return HError::None(); // empty slot, this is normal
-    size_t data_size = GetSpriteDataSize(hdr, _stream.get(), _version, _compress);
+    const size_t data_size = GetSpriteDataSize(hdr, _stream.get(), _version, _compress);
+    const soff_t data_pos = _stream->GetPosition();
+    if (data_pos > length || data_size > static_cast<uint64_t>(length - data_pos))
+    {
+        hdr = SpriteDatHeader();
+        return new Error("LoadRawData: sprite %d has %zu bytes of data at offset %" PRId64
+                         ", past the end of the file (%" PRId64 " bytes).",
+                         index, data_size, data_pos, length);
+    }
     // Seek back and read all at once
     data.resize(data_size);
-    _stream->Read(data.data(), data_size);
+    if (_stream->Read(data.data(), data_size) != data_size)
+    {
+        hdr = SpriteDatHeader();
+        data.clear();
+        return new Error("LoadRawData: failed to read the %zu bytes of sprite %d's data.", data_size, index);
+    }
 
     _curPos = index + 1; // mark correct pos
     return HError::None();
@@ -427,11 +446,20 @@ HError SaveSpriteFile(std::unique_ptr<Stream> &&out, const std::vector<std::pair
         }
 
         const BitmapData *image = &sprites[i].second;
+        // Not in memory, and not in the source file either: an empty slot (the editor keeps a sprite of the
+        // project that its file lacks so); a sprite that the source has must be read from it, or nothing is saved
+        if (!*image && (!read_from_file || !read_from_file->DoesSpriteExist(i)))
+        {
+            writer.WriteEmptySlot();
+            continue;
+        }
         // if compression setting is different, load the sprite into memory
         // (otherwise we will be able to simply copy bytes from one file to another)
         if ((!*image) && diff_compress)
         {
-            read_from_file->LoadSprite(i, temp_bmp);
+            HError err = read_from_file->LoadSprite(i, temp_bmp);
+            if (!err)
+                return new Error(err, "SaveSpriteFile: failed to read sprite %d from the source file.", i);
             image = &temp_bmp;
         }
 
@@ -443,20 +471,17 @@ HError SaveSpriteFile(std::unique_ptr<Stream> &&out, const std::vector<std::pair
         }
         else if (diff_compress)
         {
-            // sprite doesn't exist
-            writer.WriteEmptySlot();
-            continue;
+            return new Error("SaveSpriteFile: sprite %d has no data in the source file, which lists it.", i);
         }
 
         // Not in memory - and same compression option;
         // Directly copy the sprite bytes from the input file to the output
         SpriteDatHeader hdr;
-        read_from_file->LoadRawData(i, hdr, mem_buf);
+        HError err = read_from_file->LoadRawData(i, hdr, mem_buf);
+        if (!err)
+            return new Error(err, "SaveSpriteFile: failed to read sprite %d from the source file.", i);
         if (hdr.BPP == 0)
-        { // empty slot
-            writer.WriteEmptySlot();
-            continue;
-        }
+            return new Error("SaveSpriteFile: sprite %d has no data in the source file, which lists it.", i);
         writer.WriteRawData(hdr, mem_buf.data(), mem_buf.size());
     }
     writer.Finalize();
