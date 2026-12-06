@@ -320,6 +320,8 @@ namespace AGS
 			{
 				throw gcnew AGSEditorException(gcnew String("Unable to load spriteset from ACSPRSET.SPR.\n") + TextHelper::ConvertUTF8(err->FullMessage()));
 			}
+			// The sprites are the loaded file's: a change made to the sprites held before is gone with them
+			spritesModified = false;
 		}
 
         void NativeMethods::ReplaceSpriteFile(String ^srcFileName, String ^srcIndexFileName)

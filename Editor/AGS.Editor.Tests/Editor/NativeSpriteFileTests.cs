@@ -157,6 +157,17 @@ namespace AGS.Editor
             }
         }
 
+        [Test]
+        public void ALoadedFileHasNoUnsavedChange()
+        {
+            _native.DeleteSprite(0);
+            Assert.That(_native.HaveSpritesBeenModified(), Is.True);
+
+            LoadSpriteFileOf(_project);
+
+            Assert.That(_native.HaveSpritesBeenModified(), Is.False);
+        }
+
         // A file that another program has open for writing at the load is read as before the hold, without it: a
         // failed load would make the editor replace the project's sprite file by an empty one
         [TestCase(FileShare.ReadWrite)]
