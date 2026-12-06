@@ -165,23 +165,10 @@ namespace AGS.Editor
             }
 			else if (propertyName == "Image")
 			{
-                // For all selected Buttons: adjust their sizes to match the new image
-                foreach (var control in _selected)
+                // Each selected button takes the size of its new image
+                foreach (GUIControl control in _selected)
                 {
-                    if (control is GUIButton)
-                    {
-                        GUIButton selectedButton = (GUIButton)control;
-                        if (selectedButton.Image > 0 && (selectedButton.Image != (int)oldValue))
-                        {
-                            int newWidth, newHeight;
-                            Utilities.GetSizeSpriteWillBeRenderedInGame(selectedButton.Image, out newWidth, out newHeight);
-                            if (newWidth > 0 && newHeight > 0)
-                            {
-                                selectedButton.Width = newWidth;
-                                selectedButton.Height = newHeight;
-                            }
-                        }
-                    }
+                    EditRules.Applied(Factory.AGSEditor.CurrentGame, control, "Image", oldValue);
                 }
 			}
             else if (propertyName == "Width" || propertyName == "Height")

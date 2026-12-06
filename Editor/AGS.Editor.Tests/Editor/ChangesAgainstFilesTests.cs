@@ -101,6 +101,7 @@ namespace AGS.Editor
             int objects = 0;
             int swept = 0;
             int saved = 0;
+            var sweptHidden = new SortedSet<string>();
             foreach (KeyValuePair<string, object> entry in _project.AllObjects())
             {
                 string path = entry.Key;
@@ -108,6 +109,11 @@ namespace AGS.Editor
                 objects++;
                 foreach (PropertyDescription property in PropertyAccess.Describe(target))
                 {
+                    // The properties that the object's state hides from the grid are swept too
+                    if (property.HiddenNow && property.Settable)
+                    {
+                        sweptHidden.Add(target.GetType().Name + "." + property.Name);
+                    }
                     string name = target.GetType().Name + "." + property.Name;
                     if (!property.Settable)
                     {
@@ -178,11 +184,53 @@ namespace AGS.Editor
                 report.AppendLine("refused (" + reason.Value.Count + "): " + reason.Key + ": " + string.Join(", ", reason.Value));
             }
             report.AppendLine("no byte changed: " + string.Join(", ", noByteChange));
+            report.AppendLine("hidden by the state, swept: " + string.Join(", ", sweptHidden));
             TestContext.Progress.WriteLine(report.ToString());
 
             Assert.That(failures.Count, Is.EqualTo(0), report + string.Join(Environment.NewLine, failures));
             Assert.That(noByteChange, Is.EquivalentTo(NoByteChange.Keys), "a property whose change writes the same files is listed with its reason");
             Assert.That(swept, Is.GreaterThan(300));
+            Assert.That(sweptHidden, Does.Contain("Character.MovementSpeedX").And.Contain("GUIButton.MouseOverBackgroundColor")
+                .And.Contain("Settings.GlobalSpeechAnimationDelay").And.Contain("RuntimeSetup.CustomSavePath"), report.ToString());
+        }
+
+        // The follow-up of a button's image, its size, is in Game.agf and taken back by the undo
+        [Test]
+        public void AButtonsImageAndItsSizeAreUnsavedUntilSavedAndCleanAfterUndo()
+        {
+            GUIButton button = _project.Game.GUIs.SelectMany(g => g.Controls).OfType<GUIButton>().First();
+            Sprite sprite = _project.Game.RootSpriteFolder.GetAllSpritesFromAllSubFolders()
+                .First(s => s.Number > 0 && s.Number != button.Image && (s.Width != button.Width || s.Height != button.Height));
+            var stack = new CommandStack();
+
+            stack.Execute(SetPropertiesCommand.Create(_project.Game, "GUIs/" + button.Parent.ID + "/Controls/" + button.ID, One("Image", sprite.Number)));
+
+            Assert.That(new[] { button.Width, button.Height }, Is.EqualTo(new[] { sprite.Width, sprite.Height }));
+            Assert.That(_project.UnsavedButNotSaid(stack), Is.Empty);
+            Assert.That(_project.GameFileIsCurrent(), Is.False);
+            stack.Undo();
+            Assert.That(stack.UnsavedDocuments, Is.Empty);
+            Assert.That(_project.AllFilesCurrent(), Is.True, "the size is taken back with the image");
+            stack.Redo();
+            Assert.That(_project.Save(stack), Is.True);
+            Assert.That(_project.AllFilesCurrent(), Is.True);
+        }
+
+        // The sample's room 1 is in the project (TestProject); the sample has no data.xml of room 2
+        [Test]
+        public void TheProjectHasTheSamplesRoom()
+        {
+            string file = Path.Combine(_project.Directory, "Rooms", "1", "data.xml");
+            Assert.That(File.Exists(file), Is.True);
+            Assert.That(File.Exists(Path.Combine(_project.Directory, "Rooms", "2", "data.xml")), Is.False);
+
+            var document = new System.Xml.XmlDocument();
+            document.Load(file);
+            Room room = new Room(document.SelectSingleNode("Room"));
+
+            Assert.That(room.Number, Is.EqualTo(1));
+            Assert.That(room.Description, Is.EqualTo(_project.Game.Rooms.Single(r => r.Number == 1).Description));
+            Assert.That(room.Objects.Select(o => o.ScriptName), Does.Contain("oDoor"));
         }
 
         // The subset of the walks: properties of the game file and of both dialogs' files, a follow-up

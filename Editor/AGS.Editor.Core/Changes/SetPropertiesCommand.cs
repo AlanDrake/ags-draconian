@@ -131,9 +131,9 @@ namespace AGS.Editor
                 {
                     current = step;
                     step.TakeBack = null;
-                    PropertyDescriptorCollection all = TypeDescriptor.GetProperties(Target);
                     step.AlsoWritten = EditRules.AlsoWrittenBySetter(Target, step.Change.Name)
-                        .Select(name => new KeyValuePair<PropertyDescriptor, object>(all[name], all[name].GetValue(Target)))
+                        .Select(name => PropertyAccess.Named(Target, name))
+                        .Select(written => new KeyValuePair<PropertyDescriptor, object>(written, written.GetValue(Target)))
                         .ToList();
                     step.Descriptor.SetValue(Target, step.Requested);
                     done.Add(step);

@@ -30,6 +30,10 @@ namespace AGS.Editor
     ///
     /// The converters' lists are statics that the editor's components fill (TestProject.FillStaticState),
     /// here from the grid's copy; both copies have the same lists.
+    ///
+    /// A property that the object's state hides from the grid (PropertyDescription.HiddenNow: a character's
+    /// MovementSpeedX while its speed is uniform) has no cell to compare with: set takes it and the sweep of
+    /// ChangesAgainstFilesTests covers it, the grid cannot, and these tests leave it out.
     /// </summary>
     [TestFixture]
     [Apartment(ApartmentState.STA)]
@@ -220,9 +224,9 @@ namespace AGS.Editor
                 foreach (PropertyDescription property in PropertyAccess.Describe(commandTarget).Where(p => p.Settable).ToArray())
                 {
                     string name = gridTarget.GetType().Name + "." + property.Name;
-                    if (!PropertyAccess.Describe(commandTarget).Any(p => p.Name == property.Name && p.Settable))
+                    if (!PropertyAccess.Describe(commandTarget).Any(p => p.Name == property.Name && p.Settable && !p.HiddenNow))
                     {
-                        continue; // hidden by an earlier change of the same object, on both copies
+                        continue; // hidden by the state, at the start or after an earlier change of the same object, on both copies
                     }
                     PropertyDescriptor descriptor = PropertyAccess.Find(commandTarget, property.Name);
                     GridItem item = SelectInTheGrid(property.Name);
@@ -320,7 +324,7 @@ namespace AGS.Editor
                 object target = EntityPaths.Resolve(_grid.Game, path);
                 _propertyGrid.SelectedObject = target;
                 Application.DoEvents();
-                foreach (PropertyDescription property in PropertyAccess.Describe(target))
+                foreach (PropertyDescription property in PropertyAccess.Describe(target).Where(p => !p.HiddenNow))
                 {
                     string name = target.GetType().Name + "." + property.Name;
                     GridItem item = SelectInTheGrid(property.Name);
@@ -398,6 +402,10 @@ namespace AGS.Editor
                 foreach (PropertyDescription property in PropertyAccess.Describe(commandTarget).Where(p => p.Settable).ToArray())
                 {
                     string name = gridTarget.GetType().Name + "." + property.Name;
+                    if (!PropertyAccess.Describe(commandTarget).Any(p => p.Name == property.Name && !p.HiddenNow))
+                    {
+                        continue; // no cell while the state hides it
+                    }
                     PropertyDescriptor descriptor = PropertyAccess.Find(commandTarget, property.Name);
                     Type type = descriptor.PropertyType;
                     bool ownConverter = descriptor.Converter.GetType() != TypeDescriptor.GetConverter(type).GetType();
@@ -505,6 +513,73 @@ namespace AGS.Editor
             Assert.That(_grid.Save(null), Is.True);
             Assert.That(_command.Save(stack), Is.True);
             Assert.That(TestProject.DifferentFiles(_grid.Files(), _command.Files()), Is.Empty);
+        }
+
+        // A sprite of the game whose size is not the button's
+        private static Sprite SpriteOfAnotherSize(Game game, GUIButton button)
+        {
+            return game.RootSpriteFolder.GetAllSpritesFromAllSubFolders()
+                .First(s => s.Number > 0 && s.Number != button.Image && s.Width > 0 && s.Height > 0 &&
+                    (s.Width != button.Width || s.Height != button.Height));
+        }
+
+        // A button's image through the grid with the GUI editor's handler (its rule, EditRules.Applied, for the
+        // selected button) and through set: the button takes the sprite's size on both sides
+        [Test]
+        public void AButtonsImageGivesItsSizeThroughTheGridAndTheCommand()
+        {
+            GUIButton gridButton = _grid.Game.GUIs.SelectMany(g => g.Controls).OfType<GUIButton>().First();
+            string path = "GUIs/" + gridButton.Parent.ID + "/Controls/" + gridButton.ID;
+            Sprite sprite = SpriteOfAnotherSize(_grid.Game, gridButton);
+            int old = gridButton.Image;
+            _propertyGrid.SelectedObject = gridButton;
+            Application.DoEvents();
+
+            GridItem item = SelectInTheGrid("Image");
+            CommitInTheGrid(item, sprite.Number.ToString(CultureInfo.CurrentCulture), null);
+            Assert.That(RunTheHandler(_grid.Game, gridButton, item, old), Is.Null);
+            var stack = new CommandStack();
+            stack.Execute(SetPropertiesCommand.Create(_command.Game, path, One("Image", sprite.Number)));
+
+            Assert.That(new[] { gridButton.Width, gridButton.Height }, Is.EqualTo(new[] { sprite.Width, sprite.Height }));
+            Assert.That(_grid.Save(null), Is.True);
+            Assert.That(_command.Save(stack), Is.True);
+            Assert.That(TestProject.DifferentFiles(_grid.Files(), _command.Files()), Is.Empty);
+        }
+
+        // Several buttons selected in the grid: with the same old image the grid gives it as the old value,
+        // and the handler's rule gives each button the new image's size; with images that differed it gives
+        // none, and no button is resized (the handler's code before the rule threw on that null)
+        [TestCase(true)]
+        [TestCase(false)]
+        public void SeveralButtonsTakeTheSizeOnlyWhenTheGridGivesTheOldImage(bool sameImage)
+        {
+            // The sample has one button; the second is the grid's only
+            GUIButton[] buttons = { _grid.Game.GUIs.SelectMany(g => g.Controls).OfType<GUIButton>().First(), new GUIButton(0, 0, 10, 10) };
+            Sprite sprite = SpriteOfAnotherSize(_grid.Game, buttons[0]);
+            int other = _grid.Game.RootSpriteFolder.GetAllSpritesFromAllSubFolders()
+                .Select(s => s.Number).First(n => n > 0 && n != sprite.Number);
+            buttons[0].Image = other;
+            buttons[1].Image = sameImage ? other : 0;
+            int[] sizes = buttons.SelectMany(b => new[] { b.Width, b.Height }).ToArray();
+            _propertyGrid.SelectedObjects = buttons;
+            Application.DoEvents();
+            _changed.Clear();
+
+            GridItem item = SelectInTheGrid("Image");
+            CommitInTheGrid(item, sprite.Number.ToString(CultureInfo.CurrentCulture), null);
+            Assert.That(_changed.Count, Is.EqualTo(1));
+            object oldValue = _changed[0].OldValue;
+            Assert.That(oldValue, sameImage ? (NUnit.Framework.Constraints.IResolveConstraint)Is.EqualTo(other) : Is.Null);
+            Assert.That(GridEdits.TakeBackRefused(_grid.Game, buttons, item, oldValue), Is.Null);
+            foreach (GUIButton button in buttons)
+            {
+                EditRules.Applied(_grid.Game, button, "Image", oldValue);
+            }
+
+            Assert.That(buttons.Select(b => b.Image), Is.All.EqualTo(sprite.Number));
+            Assert.That(buttons.SelectMany(b => new[] { b.Width, b.Height }),
+                Is.EqualTo(sameImage ? new[] { sprite.Width, sprite.Height, sprite.Width, sprite.Height } : sizes));
         }
 
         // The empty text typed into the cell of a text never set (shown empty) is a change: the grid writes

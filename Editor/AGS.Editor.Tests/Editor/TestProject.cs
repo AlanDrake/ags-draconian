@@ -9,9 +9,10 @@ using System.Xml;
 namespace AGS.Editor
 {
     /// <summary>
-    /// A copy of the sample project in a folder of a test's own, loaded with ProjectFile.Load and saved
-    /// once, as the editor would have it after its first save, with the static state that the editor's
-    /// components fill when a game is loaded: the converters' lists and the cursors' interaction schema.
+    /// A copy of the sample project (Game.agf and the data.xml of room 1) in a folder of a test's own,
+    /// loaded with ProjectFile.Load and saved once, as the editor would have it after its first save, with
+    /// the static state that the editor's components fill when a game is loaded: the converters' lists and
+    /// the cursors' interaction schema.
     /// The project's folder is the current directory of a load, a save and the tests of the files
     /// (Enter), as in the editor; two projects of one test take turns.
     /// </summary>
@@ -108,12 +109,19 @@ namespace AGS.Editor
             }
         }
 
+        // The sample's room files: the data.xml of room 1 (Game.agf lists rooms 1 and 2; the repository has
+        // no file of room 2, nor a room's script or images)
+        private const string SampleRoomFile = @"Rooms\1\data.xml";
+
         // Copies the sample into the folder, loads it, fills the static state and saves it once
         public static TestProject Load(string directory)
         {
             System.IO.Directory.CreateDirectory(directory);
             string gameFile = Path.Combine(directory, ProjectFormat.GAME_FILE_NAME);
             File.Copy(ProjectSamples.FindFile(ProjectSamples.GameFile), gameFile);
+            string roomFile = Path.Combine(directory, SampleRoomFile);
+            System.IO.Directory.CreateDirectory(Path.GetDirectoryName(roomFile));
+            File.Copy(ProjectSamples.FindFile(Path.Combine(Path.GetDirectoryName(ProjectSamples.GameFile), SampleRoomFile)), roomFile);
             var game = new Game();
             bool needToSave;
             Assert.That(ProjectFile.Load(gameFile, game, new LoadHost(), new CompileMessages(), out needToSave), Is.True);

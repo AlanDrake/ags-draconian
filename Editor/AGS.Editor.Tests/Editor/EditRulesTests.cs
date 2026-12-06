@@ -242,6 +242,69 @@ namespace AGS.Editor
             Assert.That(_game.Settings.SaveGameFolderName, Is.EqualTo("Folder"), "not the old title");
         }
 
+        private GUIButton Button()
+        {
+            return Find<GUIButton>("GUIs/gGui2/Controls/Button2");
+        }
+
+        // A sprite of the game whose size is not the button's
+        private Sprite SpriteOfAnotherSize(GUIButton button)
+        {
+            return _game.RootSpriteFolder.GetAllSpritesFromAllSubFolders()
+                .First(s => s.Number > 0 && s.Number != button.Image && s.Width > 0 && s.Height > 0 &&
+                    (s.Width != button.Width || s.Height != button.Height));
+        }
+
+        // The GUI editor's handler as it was: the button takes the size of its new image, from the model's
+        // sprite (equal to the sprite file's, LOG.md "6.3: the second slice's inventories and probes")
+        [Test]
+        public void AButtonTakesTheSizeOfItsNewImage()
+        {
+            GUIButton button = Button();
+            Sprite sprite = SpriteOfAnotherSize(button);
+            int oldImage = button.Image;
+            int width = button.Width;
+            int height = button.Height;
+
+            button.Image = sprite.Number;
+            Action takeBack = EditRules.Applied(_game, button, "Image", oldImage);
+
+            Assert.That(button.Width, Is.EqualTo(sprite.Width));
+            Assert.That(button.Height, Is.EqualTo(sprite.Height));
+            Assert.That(takeBack, Is.Not.Null);
+            takeBack();
+            Assert.That(button.Width, Is.EqualTo(width));
+            Assert.That(button.Height, Is.EqualTo(height));
+            Assert.That(button.Image, Is.EqualTo(sprite.Number), "the image is the write's, not the follow-up's");
+        }
+
+        // No image, the image it had, a sprite the game does not have (refused after the follow-up), a
+        // sprite without a size, and no old value: the grid gives none for several buttons whose images
+        // differed, and the handler then resized none (it threw on the null)
+        [Test]
+        public void AButtonKeepsItsSizeWithoutANewImageOfASize()
+        {
+            GUIButton button = Button();
+            Sprite sprite = SpriteOfAnotherSize(button);
+            int width = button.Width;
+            int height = button.Height;
+
+            button.Image = 0;
+            Assert.That(EditRules.Applied(_game, button, "Image", sprite.Number), Is.Null, "no image");
+            button.Image = sprite.Number;
+            Assert.That(EditRules.Applied(_game, button, "Image", sprite.Number), Is.Null, "the image it had");
+            Assert.That(EditRules.Applied(_game, button, "Image", null), Is.Null, "no old value");
+            button.Image = 4711;
+            Assert.That(EditRules.Applied(_game, button, "Image", 0), Is.Null, "no such sprite");
+            sprite.Width = 0;
+            button.Image = sprite.Number;
+            Assert.That(EditRules.Applied(_game, button, "Image", 0), Is.Null, "a sprite without a size");
+
+            Assert.That(button.Width, Is.EqualTo(width));
+            Assert.That(button.Height, Is.EqualTo(height));
+            Assert.That(EditRules.Applied(_game, button, "MouseoverImage", 0), Is.Null, "the other images give no size");
+        }
+
         [Test]
         public void OtherPropertiesHaveNoFollowUp()
         {
@@ -259,7 +322,6 @@ namespace AGS.Editor
             Assert.That(Refusal(_game.Settings, "GameTextEncoding"), Is.Not.Null);
             Assert.That(Refusal(Find<Dialog>("Dialogs/dDialog1"), "ScriptName"), Does.Contain("file"));
             Assert.That(Refusal(_game.Fonts[0], "FontFileName"), Is.Not.Null);
-            Assert.That(Refusal(Find<GUIControl>("GUIs/gGui2/Controls/Button2"), "Image"), Is.Not.Null);
             Assert.That(Refusal(Find<UnloadedRoom>("Rooms/1"), "Description"), Is.Not.Null);
             Script script = _game.RootScriptFolder.AllScriptsFlat.First();
             Assert.That(Refusal(script, "Name"), Is.Not.Null);
@@ -281,6 +343,7 @@ namespace AGS.Editor
             Assert.That(Refusal(Find<Character>("Characters/cOne"), "ScriptName"), Is.Null);
             Assert.That(Refusal(Find<Dialog>("Dialogs/dDialog1"), "ShowTextParser"), Is.Null);
             Assert.That(Refusal(Find<GUIControl>("GUIs/gGui2/Controls/Button2"), "MouseoverImage"), Is.Null);
+            Assert.That(Refusal(Find<GUIControl>("GUIs/gGui2/Controls/Button2"), "Image"), Is.Null, "the size follows in EditRules.Applied");
             Assert.That(Refusal(Find<GUIControl>("GUIs/gGui2/Controls/Button2"), "ZOrder"), Is.Null);
         }
 

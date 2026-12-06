@@ -489,7 +489,7 @@ namespace AGS.Editor
         public void TheInstructionsSayWhatIsOutOfReachAndNameTheRoomScript()
         {
             Assert.That(ProjectTools.Instructions, Does.Contain("room<N>.asc"));
-            Assert.That(ProjectTools.Instructions, Does.Contain("custom properties").And.Contain("hotspots").And.Contain("a button's image"));
+            Assert.That(ProjectTools.Instructions, Does.Contain("custom properties").And.Contain("hotspots"));
             Assert.That(ProjectTools.Instructions, Does.Contain("scriptsReadAgain"));
         }
 
@@ -569,6 +569,116 @@ namespace AGS.Editor
             Assert.That((bool)result["unchanged"], Is.True);
             Assert.That(result["changes"], Is.Empty);
             Assert.That(_frontEnd.Changes.CanUndo, Is.False);
+        }
+
+        // The first slice's defect: the result read each property again from the grid's list of the object's
+        // new state, which a uniform speed turned off no longer shows MovementSpeed in; the call failed after
+        // the command was on the stack, and the client got an error for a change that was made
+        [Test]
+        public void ASetThatHidesOneOfItsOwnPropertiesGivesItsChanges()
+        {
+            Character one = Character("cOne");
+            Assert.That(one.UniformMovementSpeed, Is.True);
+
+            JObject result = Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"MovementSpeed\":5,\"UniformMovementSpeed\":false}}");
+
+            Assert.That(result["changes"].Select(c => (string)c["property"] + " " + c["old"] + " " + c["new"]),
+                Is.EqualTo(new[] { "MovementSpeed 3 5", "UniformMovementSpeed True False" }));
+            Assert.That(_frontEnd.Changes.Done.Count, Is.EqualTo(1));
+            Assert.That((string)result["description"], Is.EqualTo(_frontEnd.Changes.Done[0].Description));
+            Assert.That(result["unsaved"].Select(d => (string)d), Is.EqualTo(new[] { "Game.agf" }));
+            Ok("undo");
+            Assert.That(one.UniformMovementSpeed, Is.True);
+            Assert.That(one.MovementSpeed, Is.EqualTo(3));
+            Assert.That(one.MovementSpeedX, Is.EqualTo(0), "what the setter wrote is taken back");
+            Assert.That(_project.GameFileIsCurrent(), Is.True);
+        }
+
+        // A property that the object's state hides from the grid is taken, whatever the order: the values are
+        // written in the order given, so the setter of UniformMovementSpeed, which starts the speeds on the
+        // axes from the uniform speed when the X speed is 0, fills the Y speed only when it comes first
+        [TestCase("{\"UniformMovementSpeed\":false,\"MovementSpeedX\":7}", 3)]
+        [TestCase("{\"MovementSpeedX\":7,\"UniformMovementSpeed\":false}", 0)]
+        public void ASetTakesAPropertyThatTheStateHides(string values, int speedY)
+        {
+            Character one = Character("cOne");
+            Assert.That(one.MovementSpeedX, Is.EqualTo(0));
+
+            Ok("set", "{\"path\":\"Characters/cOne\",\"values\":" + values + "}");
+
+            Assert.That(one.UniformMovementSpeed, Is.False);
+            Assert.That(one.MovementSpeedX, Is.EqualTo(7));
+            Assert.That(one.MovementSpeedY, Is.EqualTo(speedY));
+            Ok("undo");
+            Assert.That(one.UniformMovementSpeed, Is.True);
+            Assert.That(one.MovementSpeedX, Is.EqualTo(0));
+            Assert.That(one.MovementSpeedY, Is.EqualTo(0));
+            Assert.That(_project.GameFileIsCurrent(), Is.True);
+        }
+
+        [Test]
+        public void DescribeAndGetGiveAPropertyThatTheStateHides()
+        {
+            JObject description = Ok("describe", "{\"path\":\"Characters/cOne\"}");
+            JToken speedX = description["properties"].Single(p => (string)p["name"] == "MovementSpeedX");
+            Assert.That((bool)speedX["hiddenNow"], Is.True);
+            Assert.That((bool)speedX["settable"], Is.True);
+            Assert.That(description["properties"].Single(p => (string)p["name"] == "MovementSpeed")["hiddenNow"], Is.Null, "shown now");
+            Assert.That(description["properties"].Select(p => (string)p["name"]), Does.Not.Contain("EffectiveBaseline"), "never shown");
+            Assert.That((bool)Ok("describe", "{\"path\":\"Characters/cOne\",\"property\":\"MovementSpeedY\"}")["properties"][0]["hiddenNow"], Is.True);
+
+            Assert.That((int)Ok("get", "{\"path\":\"Characters/cOne\"}")["values"]["MovementSpeedX"], Is.EqualTo(0));
+            Assert.That((int)Ok("get", "{\"path\":\"Characters/cOne\",\"properties\":[\"MovementSpeedY\"]}")["values"]["MovementSpeedY"], Is.EqualTo(0));
+            Assert.That(Error("get", "{\"path\":\"Characters/cOne\",\"properties\":[\"EffectiveBaseline\"]}"), Does.Contain("EffectiveBaseline"));
+        }
+
+        // The GUI editor gives a button the size of its new image (EditRules.Applied); an undo takes both back
+        [Test]
+        public void ASetOfAButtonsImageGivesItTheSpritesSize()
+        {
+            GUIButton button = _project.Game.GUIs.SelectMany(g => g.Controls).OfType<GUIButton>().First();
+            Sprite sprite = _project.Game.RootSpriteFolder.GetAllSpritesFromAllSubFolders()
+                .First(s => s.Number > 0 && s.Number != button.Image && (s.Width != button.Width || s.Height != button.Height));
+            int width = button.Width;
+            int height = button.Height;
+            string path = "GUIs/" + button.Parent.ID + "/Controls/" + button.ID;
+
+            JObject result = Ok("set", "{\"path\":\"" + path + "\",\"values\":{\"Image\":" + sprite.Number + "}}");
+
+            Assert.That((int)result["changes"][0]["new"], Is.EqualTo(sprite.Number));
+            Assert.That(button.Width, Is.EqualTo(sprite.Width));
+            Assert.That(button.Height, Is.EqualTo(sprite.Height));
+            Ok("undo");
+            Assert.That(button.Width, Is.EqualTo(width));
+            Assert.That(button.Height, Is.EqualTo(height));
+            Assert.That(_project.GameFileIsCurrent(), Is.True);
+        }
+
+        // A folder-based kind gives each entry its folder, from the root down without the root's own name;
+        // the sample has its sprites in a folder, and scripts in folders and in the root
+        [Test]
+        public void ListGivesTheFolderOfAnElement()
+        {
+            JObject sprites = Ok("list", "{\"path\":\"Sprites\",\"limit\":1000}");
+            Assert.That(sprites["entries"].Select(e => (string)e["folder"]), Is.All.EqualTo("DrawingSurfaceTests"));
+            JObject scripts = Ok("list", "{\"path\":\"Scripts\",\"limit\":1000}");
+            Assert.That(scripts["entries"].Select(e => (string)e["folder"]), Does.Contain("modules").And.Contain(""));
+            Assert.That(Ok("list", "{\"path\":\"Characters\"}")["entries"].Select(e => (string)e["folder"]), Is.All.EqualTo(""));
+            Assert.That(Ok("list", "{\"path\":\"Cursors\"}")["entries"].Select(e => e["folder"]), Is.All.Null, "no folders");
+            Assert.That(Ok("list")["entries"].Select(e => e["folder"]), Is.All.Null);
+        }
+
+        // What cut 0 made set, describe, get and list do, the tools' texts say
+        [Test]
+        public void TheToolTextsSayWhatCutZeroAdded()
+        {
+            JObject[] tools = ProjectTools.ListTools().Cast<JObject>().ToArray();
+            Func<string, string> text = name => (string)tools.Single(t => (string)t["name"] == name)["description"];
+            Assert.That(text("describe"), Does.Contain("hiddenNow"));
+            Assert.That(text("get"), Does.Contain("hidden"));
+            Assert.That(text("set"), Does.Contain("hidden").And.Contain("in the order given").And.Contain("sprite's size"));
+            Assert.That(text("list"), Does.Contain("folder"));
+            Assert.That(ProjectTools.Instructions, Does.Not.Contain("a button's image"));
         }
 
         [Test]

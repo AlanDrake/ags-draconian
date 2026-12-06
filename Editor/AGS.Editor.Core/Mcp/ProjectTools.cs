@@ -26,7 +26,7 @@ namespace AGS.Editor
             "describe gives an object's property names, types and allowed values and says which ones set takes, " +
             "get reads property values and set changes them. " +
             "A room's contents (its objects, hotspots, regions, walkable areas and its events) and a room's properties, the " +
-            "events of any object, custom properties and a button's image are changed in the editor, not through this server. " +
+            "events of any object and custom properties are changed in the editor, not through this server. " +
             "Rooms appear in list with their number and description only. " +
             "A change made with set stays in the editor's memory, " +
             "where undo and redo take it back and make it again, until save_all writes the project's files; " +
@@ -104,7 +104,10 @@ namespace AGS.Editor
                 Description = "Lists the children of a path. With no path: the roots, which are objects (Settings, DefaultSetup, LipSync) or " +
                     "lists (Characters, InventoryItems, GUIs, Views, Dialogs, Cursors, Fonts, AudioClips, AudioClipTypes, Sprites, Palette, " +
                     "TextParser, Rooms, Scripts). For a list: its elements. For an element: its own lists (a GUI's Controls, a view's Loops, " +
-                    "a loop's Frames). Each entry has its path, its type (Collection for a list), and its ID and name where it has them. " +
+                    "a loop's Frames). Each entry has its path, its type (Collection for a list), and its ID and name where it has them; " +
+                    "an element of a list kept in folders (Characters, InventoryItems, GUIs, Views, Dialogs, AudioClips, Sprites, Rooms, " +
+                    "Scripts) also has its folder: the names of its folders from the top down, joined with /, empty for an element at the " +
+                    "top. " +
                     "An element's path uses its script name, or its ID when it has none; a path with IDs is taken too (Characters/0, " +
                     "GUIs/2/Controls/1), and so is the name a script uses where it differs from the script name, exactly: a view's name in " +
                     "upper case (Views/VWALK), a font's, a cursor's and an audio type's script ID (Fonts/eFontNormal, Cursors/eModeWalkto, " +
@@ -131,7 +134,9 @@ namespace AGS.Editor
                     "Where the editor says what a number or a text is, kind names it (color, sprite, view, list, function, text or file) and " +
                     "kindNote says what set takes for it. A list of more than " + ALLOWED_VALUES_LIMIT + " allowed values is cut to its first " +
                     ALLOWED_VALUES_LIMIT + ", with allowedValuesCount and allowedValuesCut; describe with property gives that one property " +
-                    "with its whole list. Events and custom properties are not among them.",
+                    "with its whole list. A property that the grid does not show for the object's present state (a character's " +
+                    "MovementSpeedX while UniformMovementSpeed is true) is among them, marked hiddenNow; get and set take it as any other. " +
+                    "Events and custom properties are not among them.",
                 ReadOnly = true,
                 Properties = new JObject
                 {
@@ -145,7 +150,8 @@ namespace AGS.Editor
             {
                 Name = "get",
                 Title = "Get property values",
-                Description = "Returns the values of the properties of the object at a path: all of them, or those named in properties. " +
+                Description = "Returns the values of the properties of the object at a path: all of them (those that describe marks " +
+                    "hiddenNow too), or those named in properties. " +
                     "Each value is the text the editor's property grid shows (a color, a size, an entry of a list), which set takes back; a " +
                     "plain number, boolean or text is given as it is, and a date in ISO 8601. " + COLOR_SENTENCE + " " + NULL_SENTENCE,
                 ReadOnly = true,
@@ -169,7 +175,11 @@ namespace AGS.Editor
                 Description = "Sets properties of the object at a path: values maps property names, as describe gives them, to new values. " +
                     "A value is a string, a number, a boolean or null; a property of another type takes its text, as get gives it, and a property " +
                     "with a list takes one of the allowed values that describe gives. A number for a property that get gives as text is read " +
-                    "as its digits typed into the property grid would be. " + COLOR_SENTENCE + " " + NULL_SENTENCE + " The values change together, as one step " +
+                    "as its digits typed into the property grid would be. " + COLOR_SENTENCE + " " + NULL_SENTENCE + " A property that " +
+                    "describe marks hiddenNow is taken too. The values are written in the order given, as if typed into the grid one after " +
+                    "the other, so a setter that also writes another property sees the values written before it (UniformMovementSpeed false " +
+                    "starts MovementSpeedX and MovementSpeedY from MovementSpeed when MovementSpeedX is 0). A button's image also gives the " +
+                    "button the sprite's size, as the GUI editor does. The values change together, as one step " +
                     "that undo takes back, or none changes: a refused value (a script name already used, a color text that is none of a " +
                     "color's forms, a property that set does not take, or a view or sprite number that the game does not have, judged on " +
                     "what the property holds after its setter, which makes a character's view of -1 into 0, none) changes nothing, and the " +
@@ -560,6 +570,10 @@ namespace AGS.Editor
                 {
                     item["name"] = entry.Name;
                 }
+                if (entry.Folder != null)
+                {
+                    item["folder"] = entry.Folder;
+                }
                 entries.Add(item);
             }
             return Result(new JObject
@@ -579,7 +593,7 @@ namespace AGS.Editor
             object target = EntityPaths.Resolve(frontEnd.Game, path);
             if (only != null)
             {
-                // Throws for a property the grid does not show
+                // Throws for a property the grid never shows
                 PropertyAccess.Find(target, only);
             }
             var properties = new JArray();
@@ -607,6 +621,10 @@ namespace AGS.Editor
                 if (property.Nullable)
                 {
                     item["nullable"] = true;
+                }
+                if (property.HiddenNow)
+                {
+                    item["hiddenNow"] = true;
                 }
                 if (property.StandardValues != null && (only != null || property.StandardValues.Count <= ALLOWED_VALUES_LIMIT))
                 {

@@ -28,7 +28,7 @@ namespace AGS.Editor
             }
             foreach (object target in targets)
             {
-                PropertyDescriptor own = TypeDescriptor.GetProperties(target)[descriptor.Name];
+                PropertyDescriptor own = PropertyAccess.Named(target, descriptor.Name);
                 string message = own != null ? EditRules.Check(game, target, descriptor.Name, own.GetValue(target)) : null;
                 if (message == null)
                 {
@@ -38,7 +38,7 @@ namespace AGS.Editor
                 {
                     foreach (object written in targets)
                     {
-                        PropertyDescriptor writtenProperty = TypeDescriptor.GetProperties(written)[descriptor.Name];
+                        PropertyDescriptor writtenProperty = PropertyAccess.Named(written, descriptor.Name);
                         if (writtenProperty != null)
                         {
                             writtenProperty.SetValue(written, oldValue);

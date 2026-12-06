@@ -1,6 +1,7 @@
 ﻿using AGS.Types;
 using NUnit.Framework;
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
 using System.Globalization;
@@ -57,29 +58,73 @@ namespace AGS.Editor
             return Assert.Throws<AGSEditorException>(() => Convert(name, value)).Message;
         }
 
+        // What the grid lists now, in its order, and the properties that the character's state hides from
+        // it (a uniform speed hides the speeds on the axes, a baseline not overridden the baseline)
         [Test]
-        public void DescribeListsWhatTheGridLists()
+        public void DescribeListsWhatTheGridListsAndWhatTheStateHides()
         {
             string[] grid = TypeDescriptor.GetProperties(_character, new Attribute[] { BrowsableAttribute.Yes })
                 .Cast<PropertyDescriptor>().Select(p => p.Name).ToArray();
+            Assert.That(_character.UniformMovementSpeed, Is.True);
+            Assert.That(_character.BaselineOverridden, Is.False);
 
-            string[] described = PropertyAccess.Describe(_character).Select(p => p.Name).ToArray();
+            PropertyDescription[] described = PropertyAccess.Describe(_character).ToArray();
 
-            Assert.That(described, Is.EqualTo(grid));
-            Assert.That(described, Does.Contain("ScriptName").And.Contain("SpeechColor"));
-            Assert.That(described, Does.Not.Contain("Interactions").And.Not.Contain("OnAnyClick"), "the Events tab's");
+            Assert.That(described.Where(p => !p.HiddenNow).Select(p => p.Name), Is.EqualTo(grid));
+            Assert.That(described.Where(p => p.HiddenNow).Select(p => p.Name), Is.EquivalentTo(new[] { "MovementSpeedX", "MovementSpeedY", "Baseline" }));
+            Assert.That(described.Select(p => p.Name), Does.Contain("ScriptName").And.Contain("SpeechColor"));
+            Assert.That(described.Select(p => p.Name), Does.Not.Contain("Interactions").And.Not.Contain("OnAnyClick"), "the Events tab's");
+            Assert.That(described.Select(p => p.Name), Does.Not.Contain("EffectiveBaseline"), "not browsable whatever the state");
         }
 
-        // Font hides its outline thickness unless the outline is automatic (Font.GetProperties)
+        // The seven types that hide properties by their state (their GetProperties(Attribute[])): each such
+        // property is described, marked while the state hides it, found and read; the mark follows the state
         [Test]
-        public void APropertyThatTheTypeHidesByStateIsAbsent()
+        public void APropertyThatTheTypeHidesByStateIsDescribedAndMarked()
         {
             AGS.Types.Font font = _game.Fonts[0];
             font.OutlineStyle = FontOutlineStyle.None;
-            Assert.That(PropertyAccess.Describe(font).Select(p => p.Name), Does.Not.Contain("AutoOutlineThickness"));
+            GUIButton button = new GUIButton(0, 0, 10, 10);
+            MouseCursor cursor = _game.Cursors.First(c => !c.CreateEvent);
+            Sprite sprite = _game.RootSpriteFolder.GetAllSpritesFromAllSubFolders().First();
+            sprite.ImportAsTile = false;
+            Assert.That(_game.Settings.UseGlobalSpeechAnimationDelay, Is.False);
+            Assert.That(_game.DefaultSetup.UseCustomSavePath, Is.False);
+            var hidden = new[]
+            {
+                new KeyValuePair<object, string>(_character, "MovementSpeedX"),
+                new KeyValuePair<object, string>(button, "MouseOverBackgroundColor"),
+                new KeyValuePair<object, string>(font, "AutoOutlineThickness"),
+                new KeyValuePair<object, string>(cursor, "EventLabel"),
+                new KeyValuePair<object, string>(_game.Settings, "GlobalSpeechAnimationDelay"),
+                new KeyValuePair<object, string>(_game.DefaultSetup, "CustomSavePath"),
+                new KeyValuePair<object, string>(sprite, "ImportWidth"),
+            };
+            foreach (KeyValuePair<object, string> entry in hidden)
+            {
+                string where = entry.Key.GetType().Name + "." + entry.Value;
+                PropertyDescription description = PropertyAccess.Describe(entry.Key).SingleOrDefault(p => p.Name == entry.Value);
+                Assert.That(description, Is.Not.Null, where);
+                Assert.That(description.HiddenNow, Is.True, where);
+                Assert.That(PropertyAccess.Find(entry.Key, entry.Value).Name, Is.EqualTo(entry.Value), where);
+                Assert.DoesNotThrow(() => PropertyAccess.Get(entry.Key, entry.Value), where);
+            }
 
             font.OutlineStyle = FontOutlineStyle.Automatic;
-            Assert.That(PropertyAccess.Describe(font).Select(p => p.Name), Does.Contain("AutoOutlineThickness"));
+            Assert.That(PropertyAccess.Describe(font).Single(p => p.Name == "AutoOutlineThickness").HiddenNow, Is.False);
+            _character.UniformMovementSpeed = false;
+            Assert.That(PropertyAccess.Describe(_character).Single(p => p.Name == "MovementSpeedX").HiddenNow, Is.False);
+            Assert.That(PropertyAccess.Describe(_character).Single(p => p.Name == "MovementSpeed").HiddenNow, Is.True);
+        }
+
+        // The one lookup by name, whatever the object's state shows: what the grid's check, the rules and
+        // the command read (PropertyAccess.Named), and what Find takes when the grid can show it
+        [Test]
+        public void ThePropertyNamedIsFoundWhateverTheStateShows()
+        {
+            Assert.That(PropertyAccess.Named(_character, "MovementSpeedX"), Is.Not.Null, "hidden by the state");
+            Assert.That(PropertyAccess.Named(_character, "EffectiveBaseline"), Is.Not.Null, "not browsable, still a property");
+            Assert.That(PropertyAccess.Named(_character, "NoSuchProperty"), Is.Null);
         }
 
         [Test]

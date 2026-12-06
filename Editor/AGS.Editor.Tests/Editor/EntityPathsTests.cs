@@ -206,6 +206,71 @@ namespace AGS.Editor
             Assert.That(rooms.Select(e => e.Name), Is.EqualTo(new[] { "run test stage 1", "run test stage 2" }), "a room's description");
         }
 
+        private string FolderOf(string listPath, string elementPath)
+        {
+            return EntityPaths.Children(_game, listPath, 0, int.MaxValue).Entries.Single(e => e.Path == elementPath).Folder;
+        }
+
+        // An element's folder: the names of its folders from the root down, without the root's own name;
+        // empty in the root. The sample has its sprites and audio clips in folders, and scripts in folders
+        // and in the root; the other places are made here
+        [Test]
+        public void AnElementOfAFolderBasedKindHasItsFolder()
+        {
+            Assert.That(FolderOf("Sprites", "Sprites/SPR_CIRCLE"), Is.EqualTo("DrawingSurfaceTests"));
+            ISpriteFolder drawing = _game.RootSpriteFolder.SubFolders.Single(f => f.Name == "DrawingSurfaceTests");
+            Sprite nested = drawing.Sprites[1];
+            drawing.Sprites.Remove(nested);
+            _game.RootSpriteFolder.SubFolders.Single(f => f.Name == "GUITests").SubFolders.Single(f => f.Name == "GUIColored363").Sprites.Add(nested);
+            Sprite top = drawing.Sprites[1];
+            drawing.Sprites.Remove(top);
+            _game.RootSpriteFolder.Sprites.Add(top);
+            Assert.That(FolderOf("Sprites", "Sprites/" + nested.Number), Is.EqualTo("GUITests/GUIColored363"));
+            Assert.That(FolderOf("Sprites", "Sprites/" + top.Number), Is.EqualTo(""));
+            ScriptAndHeader module = _game.RootScriptFolder.SubFolders.Single(f => f.Name == "modules").Items[0];
+            Assert.That(FolderOf("Scripts", "Scripts/" + module.Script.FileName), Is.EqualTo("modules"));
+            Assert.That(FolderOf("Scripts", "Scripts/" + module.Header.FileName), Is.EqualTo("modules"), "a header is in its script's folder");
+
+            CharacterFolder people = _game.RootCharacterFolder.CreateChildFolder("People");
+            CharacterFolder heroes = people.CreateChildFolder("Heroes");
+            _game.RootCharacterFolder.SubFolders.Add(people);
+            people.SubFolders.Add(heroes);
+            Character one = _game.Characters.Single(c => c.ScriptName == "cOne");
+            _game.RootCharacterFolder.Items.Remove(one);
+            heroes.Items.Add(one);
+            DialogFolder talks = _game.RootDialogFolder.CreateChildFolder("Talks");
+            _game.RootDialogFolder.SubFolders.Add(talks);
+            DialogRef dialog = _game.DialogFlatList[1];
+            _game.RootDialogFolder.Items.Remove(dialog);
+            talks.Items.Add(dialog);
+            UnloadedRoomFolder stages = _game.RootRoomFolder.CreateChildFolder("Stages");
+            _game.RootRoomFolder.SubFolders.Add(stages);
+            IRoom room = _game.Rooms.Single(r => r.Number == 2);
+            _game.RootRoomFolder.Items.Remove(room);
+            stages.Items.Add(room);
+
+            Assert.That(FolderOf("Characters", "Characters/cOne"), Is.EqualTo("People/Heroes"));
+            Assert.That(FolderOf("Characters", "Characters/cZero"), Is.EqualTo(""));
+            Assert.That(FolderOf("Dialogs", "Dialogs/" + dialog.Dialog.ScriptName), Is.EqualTo("Talks"), "a dialog through its reference");
+            Assert.That(FolderOf("Rooms", "Rooms/2"), Is.EqualTo("Stages"));
+            Assert.That(FolderOf("Rooms", "Rooms/1"), Is.EqualTo(""));
+            Assert.That(FolderOf("AudioClips", "AudioClips/aSilence_1sec_02"), Is.EqualTo("SoundsType1Chan"));
+            foreach (string list in new[] { "InventoryItems", "GUIs", "Views" })
+            {
+                Assert.That(EntityPaths.Children(_game, list, 0, int.MaxValue).Entries.Select(e => e.Folder), Is.All.EqualTo(""), list);
+            }
+        }
+
+        [Test]
+        public void AnElementOfAKindWithoutFoldersHasNone()
+        {
+            foreach (string list in new[] { "", "Cursors", "Fonts", "AudioClipTypes", "Palette", "TextParser", "GUIs/gGui2/Controls",
+                "Views/VIEW1/Loops", "Views/VIEW1/Loops/0/Frames", "GUIs/gGui2" })
+            {
+                Assert.That(EntityPaths.Children(_game, list, 0, int.MaxValue).Entries.Select(e => e.Folder), Is.All.Null, list);
+            }
+        }
+
         [Test]
         public void TheNestedCollectionsOfAGUIAndAView()
         {

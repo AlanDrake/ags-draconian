@@ -9,9 +9,10 @@ using System.Linq;
 namespace AGS.Editor
 {
     /// <summary>
-    /// The properties of an object as the property grid shows them: the grid's call
-    /// (TypeDescriptor.GetProperties with BrowsableAttribute.Yes) lists them, so that a property a type
-    /// hides by its state is absent as in the grid, and the Events tab's properties are not among them.
+    /// The properties of an object as the property grid shows them: the browsable properties of the
+    /// object, so that the Events tab's properties are not among them, with those that a type hides from
+    /// the grid by the object's state (its ICustomTypeDescriptor.GetProperties(Attribute[]), the grid's
+    /// call), which are marked so (HiddenNow) and read and set all the same.
     /// Values are read as plain .NET values or as the converter's invariant text, and converted from
     /// text through the property's converter with the invariant culture. Top-level properties only: an
     /// expandable value is its converter's text.
@@ -70,7 +71,8 @@ namespace AGS.Editor
         public static IReadOnlyList<PropertyDescription> Describe(object target)
         {
             var properties = new List<PropertyDescription>();
-            foreach (PropertyDescriptor descriptor in TypeDescriptor.GetProperties(target, GridFilter))
+            var shownNow = new HashSet<string>(TypeDescriptor.GetProperties(target, GridFilter).Cast<PropertyDescriptor>().Select(d => d.Name));
+            foreach (PropertyDescriptor descriptor in TypeDescriptor.GetProperties(target).Cast<PropertyDescriptor>().Where(d => d.IsBrowsable))
             {
                 string kind = KindOf(descriptor);
                 // A text never set: null, which a set takes back
@@ -79,7 +81,7 @@ namespace AGS.Editor
                 properties.Add(new PropertyDescription(descriptor.Name, descriptor.DisplayName, descriptor.Category,
                     descriptor.Description, descriptor.PropertyType.Name, descriptor.IsReadOnly,
                     StandardValues(target, descriptor), EditRules.Refusal(target, descriptor), kind, KindNote(descriptor, kind),
-                    nullable));
+                    nullable, !shownNow.Contains(descriptor.Name)));
             }
             return properties.AsReadOnly();
         }
@@ -187,19 +189,29 @@ namespace AGS.Editor
         }
 
         /// <summary>
-        /// The property of the grid by its name (PropertyDescriptor.Name, not the display name). Throws
-        /// an AGSEditorException when the grid does not show it: unknown, hidden, or in the Events tab.
+        /// The property of the object by its name (PropertyDescriptor.Name), whatever the object's state
+        /// shows in the grid, browsable or not; null when the object has none. The one lookup of a
+        /// property by name: a description, a set, the rules and the grid's check read it.
+        /// </summary>
+        public static PropertyDescriptor Named(object target, string name)
+        {
+            return TypeDescriptor.GetProperties(target).Find(name, false);
+        }
+
+        /// <summary>
+        /// The property of the grid by its name (PropertyDescriptor.Name, not the display name), also when
+        /// the object's state hides it from the grid now. Throws an AGSEditorException when the grid never
+        /// shows it: unknown, not browsable, or in the Events tab.
         /// </summary>
         public static PropertyDescriptor Find(object target, string name)
         {
-            PropertyDescriptor descriptor = TypeDescriptor.GetProperties(target, GridFilter).Find(name, false);
-            if (descriptor != null)
+            PropertyDescriptor descriptor = Named(target, name);
+            if (descriptor != null && descriptor.IsBrowsable)
             {
                 return descriptor;
             }
             string typeName = target.GetType().Name;
-            PropertyDescriptor hidden = TypeDescriptor.GetProperties(target).Find(name, false);
-            if (hidden != null && hidden.Attributes.OfType<AGSEventsTabPropertyAttribute>().Any())
+            if (descriptor != null && descriptor.Attributes.OfType<AGSEventsTabPropertyAttribute>().Any())
             {
                 throw new AGSEditorException(name + " of " + typeName + " is an event: set does not change events; they are set in the " +
                     "Events tab of the editor's property grid.");

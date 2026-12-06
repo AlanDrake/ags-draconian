@@ -3,13 +3,16 @@
 namespace AGS.Editor
 {
     /// <summary>
-    /// A property of an object as the property grid shows it (PropertyAccess.Describe).
+    /// A property of an object as the property grid shows it, or would show it in another state of the
+    /// object (PropertyAccess.Describe).
     /// </summary>
     public sealed class PropertyDescription
     {
         public PropertyDescription(string name, string displayName, string category, string description, string typeName,
-            bool readOnly, IReadOnlyList<string> standardValues, string refusal, string kind, string kindNote, bool nullable)
+            bool readOnly, IReadOnlyList<string> standardValues, string refusal, string kind, string kindNote, bool nullable,
+            bool hiddenNow)
         {
+            HiddenNow = hiddenNow;
             Kind = kind;
             KindNote = kindNote;
             Nullable = nullable;
@@ -60,6 +63,12 @@ namespace AGS.Editor
         /// A text never set: its value is null, which a set takes back (the empty text is another value).
         /// </summary>
         public bool Nullable { get; }
+
+        /// <summary>
+        /// The grid does not show the property for the object's present state (a character's MovementSpeedX
+        /// while its speed is uniform); it is read and set all the same.
+        /// </summary>
+        public bool HiddenNow { get; }
 
         public bool Settable
         {

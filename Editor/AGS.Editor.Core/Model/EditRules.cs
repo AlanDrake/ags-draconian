@@ -48,9 +48,6 @@ namespace AGS.Editor
             new RefusedProperty { Type = typeof(Font), Name = nameof(Font.FontFileName),
                 Reason = "the file a font is made from: set does not change it yet; it is changed in the editor's font pane, which " +
                     "reads the file" },
-            new RefusedProperty { Type = typeof(GUIButton), Name = nameof(GUIButton.Image),
-                Reason = "a button's image: set does not change it yet; it is changed in the GUI editor, which also gives the button " +
-                    "the sprite's size" },
         };
 
         private sealed class SetterSideEffect
@@ -161,7 +158,7 @@ namespace AGS.Editor
         /// </summary>
         public static string CheckHeld(Game game, object target, string propertyName, object value)
         {
-            PropertyDescriptor descriptor = TypeDescriptor.GetProperties(target)[propertyName];
+            PropertyDescriptor descriptor = PropertyAccess.Named(target, propertyName);
             if (descriptor == null || !(value is int) || (int)value == 0)
             {
                 return null;
@@ -192,7 +189,8 @@ namespace AGS.Editor
         /// <summary>
         /// The model's follow-up after the property was written (oldValue is its value before): a
         /// cursor's event in the interaction schema, a dialog's reference in Game.agf, the z-order of a
-        /// GUI's other controls, the save folder after the game's title. Returns what takes the
+        /// GUI's other controls, a button's size after its new image, the save folder after the game's
+        /// title. Returns what takes the
         /// follow-up back, to be run before the old value is written back (an undo), or null when there
         /// was no follow-up.
         /// </summary>
@@ -233,6 +231,29 @@ namespace AGS.Editor
                     {
                         controls[i].ZOrder = zOrders[i];
                     }
+                };
+            }
+
+            // The button takes the size of its new image, which the model's sprite holds as the sprite
+            // file does. An old value that is not known (the grid gives none for several buttons whose
+            // images differed) leaves the size
+            GUIButton button = target as GUIButton;
+            if (button != null && propertyName == nameof(GUIButton.Image))
+            {
+                Sprite sprite = button.Image > 0 && oldValue is int && (int)oldValue != button.Image ?
+                    game.RootSpriteFolder.FindSpriteByID(button.Image, true) : null;
+                if (sprite == null || sprite.Width <= 0 || sprite.Height <= 0)
+                {
+                    return null;
+                }
+                int width = button.Width;
+                int height = button.Height;
+                button.Width = sprite.Width;
+                button.Height = sprite.Height;
+                return () =>
+                {
+                    button.Width = width;
+                    button.Height = height;
                 };
             }
 

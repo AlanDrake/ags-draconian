@@ -32,8 +32,8 @@ namespace AGS.Editor
 
         // A list: its elements, read from the object that holds it (the game for a root), an element's
         // ID, its key (a script name or a file name; an element without one is named by its ID), the name
-        // the scripts know it by where that differs from its key (ScriptName), its name for a list, and
-        // the lists of an element
+        // the scripts know it by where that differs from its key (ScriptName), its name for a list, the
+        // lists of an element, and for a root list kept in folders, the folder of each element
         private sealed class Collection : Row
         {
             public Func<object, IEnumerable<object>> Items;
@@ -43,6 +43,43 @@ namespace AGS.Editor
             public StringComparison KeyComparison = StringComparison.Ordinal;
             public Func<object, string> Label = item => null;
             public Collection[] Children = new Collection[0];
+            public Func<Game, Dictionary<object, string>> Folders;
+        }
+
+        // The folder of each element of a folder tree: the names of its folders from the root down, joined
+        // with '/', without the root's own name (empty in the root). One walk of the tree for a whole list,
+        // since an element knows no parent folder
+        private static Dictionary<object, string> FolderPaths<TFolder>(TFolder root, Func<TFolder, IEnumerable<TFolder>> subFolders,
+            Func<TFolder, string> name, Func<TFolder, IEnumerable<object>> elements)
+        {
+            var folders = new Dictionary<object, string>();
+            var pending = new Stack<KeyValuePair<TFolder, string>>();
+            pending.Push(new KeyValuePair<TFolder, string>(root, string.Empty));
+            while (pending.Count > 0)
+            {
+                KeyValuePair<TFolder, string> folder = pending.Pop();
+                foreach (object element in elements(folder.Key))
+                {
+                    folders[element] = folder.Value;
+                }
+                foreach (TFolder subFolder in subFolders(folder.Key))
+                {
+                    string path = folder.Value.Length == 0 ? name(subFolder) : folder.Value + "/" + name(subFolder);
+                    pending.Push(new KeyValuePair<TFolder, string>(subFolder, path));
+                }
+            }
+            return folders;
+        }
+
+        // The same for a tree of the editor's folders, whose item is the element, or holds the elements
+        // (a script and its header, a dialog's reference)
+        private static Dictionary<object, string> FolderPaths<TItem, TFolder>(BaseFolderCollection<TItem, TFolder> root,
+            Func<TItem, IEnumerable<object>> elements = null)
+            where TItem : IToXml
+            where TFolder : BaseFolderCollection<TItem, TFolder>
+        {
+            Func<TItem, IEnumerable<object>> elementsOf = elements ?? (item => new object[] { item });
+            return FolderPaths((TFolder)root, folder => folder.SubFolders, folder => folder.Name, folder => folder.Items.SelectMany(elementsOf));
         }
 
         private static readonly Collection ViewFrames = new Collection
@@ -81,6 +118,7 @@ namespace AGS.Editor
                 ID = (game, item) => ((Character)item).ID,
                 Key = item => ((Character)item).ScriptName,
                 Label = item => ((Character)item).ScriptName,
+                Folders = game => FolderPaths(game.RootCharacterFolder),
             },
             new Collection
             {
@@ -89,6 +127,7 @@ namespace AGS.Editor
                 ID = (game, item) => ((InventoryItem)item).ID,
                 Key = item => ((InventoryItem)item).ScriptName,
                 Label = item => ((InventoryItem)item).ScriptName,
+                Folders = game => FolderPaths(game.RootInventoryItemFolder),
             },
             new Collection
             {
@@ -98,6 +137,7 @@ namespace AGS.Editor
                 Key = item => ((GUI)item).ScriptName,
                 Label = item => ((GUI)item).ScriptName,
                 Children = new[] { GUIControls },
+                Folders = game => FolderPaths(game.RootGUIFolder),
             },
             new Collection
             {
@@ -109,6 +149,7 @@ namespace AGS.Editor
                 ScriptName = item => ((View)item).ScriptName.ToUpperInvariant(),
                 Label = item => ((View)item).ScriptName,
                 Children = new[] { ViewLoops },
+                Folders = game => FolderPaths(game.RootViewFolder),
             },
             new Collection
             {
@@ -117,6 +158,7 @@ namespace AGS.Editor
                 ID = (game, item) => ((Dialog)item).ID,
                 Key = item => ((Dialog)item).ScriptName,
                 Label = item => ((Dialog)item).ScriptName,
+                Folders = game => FolderPaths(game.RootDialogFolder, reference => new object[] { reference.Dialog }),
             },
             new Collection
             {
@@ -141,6 +183,7 @@ namespace AGS.Editor
                 ID = (game, item) => ((AudioClip)item).ID,
                 Key = item => ((AudioClip)item).ScriptName,
                 Label = item => ((AudioClip)item).ScriptName,
+                Folders = game => FolderPaths(game.RootAudioClipFolder),
             },
             new Collection
             {
@@ -157,6 +200,8 @@ namespace AGS.Editor
                 ID = (game, item) => ((Sprite)item).Number,
                 Key = item => ((Sprite)item).ScriptName,
                 Label = item => ((Sprite)item).ScriptName,
+                Folders = game => FolderPaths<ISpriteFolder>(game.RootSpriteFolder, folder => folder.SubFolders, folder => folder.Name,
+                    folder => folder.Sprites),
             },
             new Collection
             {
@@ -177,6 +222,7 @@ namespace AGS.Editor
                 Items = game => ((Game)game).Rooms,
                 ID = (game, item) => ((IRoom)item).Number,
                 Label = item => ((IRoom)item).Description,
+                Folders = game => FolderPaths(game.RootRoomFolder),
             },
             new Collection
             {
@@ -185,6 +231,7 @@ namespace AGS.Editor
                 Key = item => ((Script)item).FileName,
                 KeyComparison = StringComparison.OrdinalIgnoreCase,
                 Label = item => ((Script)item).FileName,
+                Folders = game => FolderPaths(game.RootScriptFolder, scripts => new object[] { scripts.Header, scripts.Script }),
             },
         };
 
@@ -319,7 +366,8 @@ namespace AGS.Editor
 
         /// <summary>
         /// The children of the path, at most limit of them from offset: the roots for the empty path,
-        /// the elements of a list, the lists of an element; an object without lists has none.
+        /// the elements of a list (with their folders for a list kept in folders), the lists of an
+        /// element; an object without lists has none.
         /// </summary>
         public static EntityChildren Children(Game game, string path, int offset, int limit)
         {
@@ -340,24 +388,30 @@ namespace AGS.Editor
                 {
                     Singleton singleton = root as Singleton;
                     all.Add(new EntityEntry(root.Name, singleton != null ? singleton.Get(game).GetType().Name : COLLECTION_TYPE_NAME,
-                        null, null));
+                        null, null, null));
                 }
             }
             else if (location.List != null)
             {
                 Collection list = location.List;
+                Dictionary<object, string> folders = list.Folders != null ? list.Folders(game) : null;
                 // In ID order where the elements have IDs, whatever their folders (a stable sort)
                 foreach (object item in list.Items(location.Holder).OrderBy(item => list.ID(location.Holder, item) ?? int.MaxValue))
                 {
+                    string folder = null;
+                    if (folders != null)
+                    {
+                        folders.TryGetValue(item, out folder);
+                    }
                     all.Add(new EntityEntry(location.Path + "/" + Canonical(list, location.Holder, item), item.GetType().Name,
-                        list.ID(location.Holder, item), list.Label(item)));
+                        list.ID(location.Holder, item), list.Label(item), folder));
                 }
             }
             else if (location.Row is Collection)
             {
                 foreach (Collection list in ((Collection)location.Row).Children)
                 {
-                    all.Add(new EntityEntry(location.Path + "/" + list.Name, COLLECTION_TYPE_NAME, null, null));
+                    all.Add(new EntityEntry(location.Path + "/" + list.Name, COLLECTION_TYPE_NAME, null, null, null));
                 }
             }
 
