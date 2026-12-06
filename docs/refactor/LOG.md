@@ -7353,6 +7353,46 @@ same refusals (the game runs; a file changed on disk).
   `AGSEditor.BuildGameForRun`, the build that Run does before it starts the game: the changed scripts and
   rooms into `_Debug`, nothing packed, no build target touched; `build` stays the Build EXE.
 
+### 6.3: the MCP server's third slice
+
+Pictures and sprites (2026-12-06; rules: EDITOR.md "Sprites"; open items: OPEN.md "6.3 MCP, the third slice").
+
+**Measured before the design.** A client (Claude Code) shows a picture of up to 1932 pixels a side as sent, shrinks
+a larger one without a word, re-encodes a PNG over about 500,000 bytes lossy, shows transparency as white, and
+drops a result's text when the result has `structuredContent`; about 200 numbered cells read well, a 6x10 digit
+font reads cleanly. In a real editor: an import is memory only until a save; undo by removing the sprites leaves
+the saved files equal but the 4-byte file ID; putting a sprite's old pixels back through the replace call was
+lossless on every sprite of three games, but a 32-bit alpha sprite imported with a corner's color as transparent.
+
+**The sprite file against outside writes.** The editor reads sprites by the offsets of its load, through a
+buffer, and `fopen` let another program write into the file. Measured: a sprite read while a foreign file was on
+disk stayed in the cache after the old bytes were put back, and the next save wrote it into the project; reading
+every sprite then crashed the editor twice of two tries; a save with the foreign file still there wrote 67 empty
+slots in one run and a 21.6 GB file from a 13 KB one in another, each reported as saved. Decided: the editor's
+open denies write sharing (no stamp guard: it would refuse the save, not the poisoned cache). With the hold every
+write from outside is refused; reads, copies, the editor's save, reload, recreation from sources, the load of a
+16-bit game, `build`, `compile` and Run work as before, and a second editor refuses the project by itself.
+
+**Built**, each its own commit:
+- `[delete]` and `[move]`: `SpriteSheet.cs` to the core, without its one method that named `Bitmap`.
+- The hold (`reset_sprite_file`); a file that another program has open for writing at the load is read without
+  it, since a failed load replaces the sprite file by an empty one.
+- The save's fallback to temporary files could never reopen its file (`OpenAsset` takes no full path): fixed.
+- `Common`: `SaveSpriteFile` returns the error of a sprite it cannot read instead of writing an empty slot, and
+  `LoadRawData` refuses a size or an offset past the file's end; the editor deletes its half-written temporary
+  files. Upstream has the same code.
+- The store, `acsprset.spr` in `get_state`'s `unsaved`, `picture`; `import_sprites` and `replace_sprites` with
+  their commands; `LoadNewSpriteFile` clears the native "modified" flag.
+
+**Verified.** The editor's suite (1528 tests); the full `prepush.py --auto` on the `Common` change; in a real
+editor on the test game and a private game: every outside write refused with the hold, the three callers of
+`ReplaceSpriteFile` the same with and without it, a cut sprite file refused by a save that names the sprite, and
+with the tools: import, undo and save equal to the files before; redo and save equal to the first save; replace,
+undo and save equal to before; a 56-sprite page in 170 to 335 ms.
+
+**Not verified:** the picture in a real client; the sprite manager's pane during a command; an 8-bit sprite of a
+32-bit game through an undo; the in-use refusal in a window.
+
 ### The push of 2026-12-05 and the start of phase 6
 
 - **Pushed:** `949e2eaf6..770dfa6f3` (39 commits: 4.4 for the graphics drivers, 4.5 batch 10, the debug-only

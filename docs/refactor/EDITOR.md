@@ -3,7 +3,7 @@
 The rules for code that changes the editor's model: the command stack, property edits, rooms and dialogs as
 documents, the MCP server, and the links of event handlers at a build. Read when changing editor code (`Editor/`)
 or the MCP server. The plan of the editor's split is PLAN.md phase 6 (6.3 has the server's note); how each slice
-went is in LOG.md ("6.3: the MCP server's first slice", "6.3: the MCP server's second slice", "F.8"); its open
+went is in LOG.md ("6.3: the MCP server's first slice", "... second slice", "... third slice", "F.8"); its open
 items are in OPEN.md ("6.3 MCP").
 
 ## Where things are
@@ -60,6 +60,24 @@ one is open or a build runs.
   `ProjectFile.Save` writes each dialog that differs from its files, with or without a pane. A dialog's custom
   properties are a `<Properties>` element in its `.xml`, written only when it has a value; upstream's editor neither
   writes nor reads it (PLAN.md U.11) and drops it when it saves.
+
+## Sprites
+
+- **The editor holds a project's `acsprset.spr` without write sharing** (`reset_sprite_file`, `AGS.Native`): it reads
+  sprites by the offsets of its load, so another process may read and copy the file and may not write into it. A
+  file that another program has open for writing at the load is read without the hold.
+- **The sprite tools go through `ISpriteStore`** (core); the editor's `EditorSpriteStore` calls `SpriteTools` and
+  `NativeProxy` as they are, the tests' `FakeSpriteStore` stands in. The core names no `Bitmap`
+  (`CoreAssemblyTests`): pixels cross the store as `ISpritePixels`, a picture as PNG bytes.
+- A sprite command (`ImportSpritesCommand`, `ReplaceSpritesCommand`) holds the pixels that are not in the sprite set
+  at the time and puts back the same `Sprite` objects; its document is `Game.agf`. `get_state` lists `acsprset.spr`
+  as unsaved while the native sprite set is modified, the window's imports too.
+- The undo of an import refuses while one of its sprites is in use (`AGSEditor.SpriteDeletionRefusal`, which the
+  editor's own delete asks too).
+- `picture` answers content only (a text, the PNG, a legend) and no `structuredContent`, beside which a client
+  drops the text. The sheet's limits (200 sprites, 1932 pixels a side, 500,000 bytes, every pixel opaque, the
+  composer's own digits) are measurements of a client (LOG.md "6.3: the MCP server's third slice").
+- The native library starts once in a process: a test that needs it goes into `NativeSpriteFileTests`.
 
 ## Events and custom properties
 

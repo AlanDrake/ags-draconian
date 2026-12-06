@@ -86,7 +86,8 @@ Entry points, in reading order:
   Editor's `Tasks.RegenerateScriptHeader` and the tools' `scriptgen.cpp`, compared by `AgfexportHeaderTests`).
   Upstream's editor opens such a project and drops the names when it saves.
 - **The editor's own behavior** (EDITOR.md): a dialog's `.xml` and `.dasc` are read at a load and written by a
-  save, its custom properties are a `<Properties>` element that upstream's editor drops; the editor has an MCP
+  save, its custom properties are a `<Properties>` element that upstream's editor drops; it holds an open
+  project's `acsprset.spr` without write sharing (another program can read it, not write it); the editor has an MCP
   server (preference "MCP server", off by default; `AGSEditor.exe /mcp <project folder>`); a build links empty
   events to functions of their default names, where upstream's editor warns (F.8; `agsbuild` alone links nothing).
 - **No Direct3D 9 driver** (PLAN.md 5.17 step 4): Direct3D 11 is the default on Windows, then OpenGL, then

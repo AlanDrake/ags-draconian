@@ -387,6 +387,11 @@ a. [x] `Script/refactor_metrics.py` reads a ninja log; the total and the median 
 
 ## Finished parts of tasks that are still open
 
+**6.3, the MCP server's third slice** (LOG.md "6.3: the MCP server's third slice"): the editor holds the sprite
+file without write sharing; a sprite file save fails when a sprite cannot be read (`Common`); the tools `picture`
+(sprites as a numbered sheet), `import_sprites` (a picture file, its cells or rectangles, script names) and
+`replace_sprites`, each change one step of undo.
+
 **Contract: `RunAGSGame`:**
 
 Reason: it was the only thing that gave the loaded game file a shorter life than the process, it was untested and
