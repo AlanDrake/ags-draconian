@@ -1,0 +1,75 @@
+# The editor's core and its MCP server
+
+The rules for code that changes the editor's model: the command stack, property edits, rooms and dialogs as
+documents, the MCP server, and the links of event handlers at a build. Read when changing editor code (`Editor/`)
+or the MCP server. The plan of the editor's split is PLAN.md phase 6 (6.3 has the server's note); how each slice
+went is in LOG.md ("6.3: the MCP server's first slice", "6.3: the MCP server's second slice", "F.8"); its open
+items are in OPEN.md ("6.3 MCP").
+
+## Where things are
+
+- `Editor/AGS.Editor.Core/Changes`, `Model` and `Mcp` with `Editor/AGS.Editor/Mcp`: the command stack, the paths
+  and rules, the MCP server.
+- `Editor/AGS.Editor/Build/`: the editor's tool runners. A game is built by the C++ tools (`agsbuild`), the
+  editor's build too (AGENTS.md "Facts that differ from upstream").
+
+## The MCP server
+
+The server is behind the preference "MCP server" (off by default): a client starts
+`AGSEditor.exe /mcp <project folder>`, which speaks MCP on stdin and stdout and passes each tool call to the
+running editor over a named pipe. A call runs on the main form's thread, never opens a dialog and is refused while
+one is open or a build runs.
+
+- **A tool is a row in `ProjectTools` over core functions that the editor calls too, never a second
+  implementation.**
+- **A change of the model made by a tool is an `IProjectCommand` run through `AGSEditor.Changes`** (`CommandStack`:
+  undo, redo, the documents that differ from their files; `ProjectFile.Save` marks it).
+- A command's undo checks that the object still holds what it wrote and restores exactly what was there (a missing
+  entry as missing).
+- A new tool text is read as a client reads it: it says what the tool does to files and to the undo history.
+
+## Property edits
+
+- **The model part of a property edit is in `EditRules`**: what refuses a value (`CheckName` on the value asked
+  for, `CheckHeld` on what the property holds after its setter), the follow-up (`Applied`) and what `set` does not
+  take (`Refusal`).
+- Every edit of the main property grid passes `GridEdits.TakeBackRefused` before a component hears of it, and `set`
+  passes the same rules: a check or a follow-up written into a component's handler is not seen by `set`.
+- A value is what the property grid shows and takes (`PropertyAccess`).
+- `ChangesAgainstFilesTests` sweeps every settable property (set, undo: the files are current) and
+  `GridParityTests` compares `set` with the same edit in a real `PropertyGrid`: a new property passes both or is
+  refused.
+
+## Documents and their files
+
+- A script unmodified in memory and changed on disk is read again (`ProjectScripts.RefreshFromDisk`: before a
+  save, a build, a pass over all scripts, each call); a pass that reads every script's text calls
+  `AGSEditor.RefreshScriptsFromDisk` first.
+- **Rooms are documents** (LOG.md "6.3: the MCP server's second slice"): `ProjectRooms.Open(game, n)` gives the one
+  `Room` instance of a number (`Game.HeldRooms`; read from `data.xml` with the load's model fix-ups), which the room
+  pane adopts; never `new Room(...)` for a room of the project.
+- **`Room.Modified` is the one mark that memory may differ from the file**: a command that changes a room or its
+  entity sets it at `Do` and `Undo`, a pane edit sets it, **a read never does** (opening a room, `get`, `describe`,
+  `list`), and a save writes the held rooms that carry it.
+- A room dropped without a save (`ProjectRooms.Drop`: the pane's "No", a file changed outside) cuts the stack's
+  history (`CommandStack.ForgetHistory`), since its commands hold objects that are gone.
+- A file whose stamp differs is changed only if it does not hold what a save would write
+  (`FileStamp.ChangedSince`).
+- **A dialog's files are whole after a load, and a save writes them** (LOG.md "The dialog defects of the 6.10
+  inventory"): `ProjectFile.Load` reads every dialog's `.xml` and `.dasc` (`ProjectDialogs.LoadDialogFiles`),
+  `ProjectFile.Save` writes each dialog that differs from its files, with or without a pane. A dialog's custom
+  properties are a `<Properties>` element in its `.xml`, written only when it has a value; upstream's editor neither
+  writes nor reads it (PLAN.md U.11) and drops it when it saves.
+
+## Events and custom properties
+
+An object's events are read and written through `GameObjectEvents` (one enumeration for the Events tab, the build
+and the server; a cursor event by its UID, an empty text removes the entry), its custom properties as the child
+`<entity>/Properties`.
+
+**The editor links event handlers at a build** (PLAN.md F.8): an empty event whose script has a function of its
+default name (`GameObjectEvents.DefaultHandlerName`: `cEgo_Look`, `room_Load`, `btnOk_OnClick`) gets that name, in
+the model and the project files, before the save that the tools read; upstream's editor warns instead. One command
+on the stack for the game's objects and the pane's room (`LinkHandlersCommand`), the other rooms' `data.xml` written
+at once. The tools link nothing: `agsbuild` alone builds what the files hold. The default name has one definition,
+in `GameObjectEvents`; no other code builds it.

@@ -113,6 +113,13 @@ U.5, U.7, U.9) are only there.
   checked for the order of the main calls only, and section 7's overlap table and the compiler list of
   `FieldsCoverStruct` are as the old text had them. This file was not trimmed: it is the dated record.
 
+*PLAN.md's text of this task, moved here when the docs were trimmed (2026-12-06):*
+
+- [x] **0.8 The docs trimmed again** (2026-11-23; LOG.md): `AGENTS.md` 46.8 → 19.9 KB, this file 139 → 68 KB,
+  `RUNTIME-SPLIT.md` 122 → 85 KB. `AGENTS.md` holds rules and the map of where things are; `RUNTIME-SPLIT.md` the
+  design as built; this file what is left to do; [OPEN.md](OPEN.md) every open item, one line each, deleted when
+  a later task closes it; LOG.md the dates, the measurements and the history of all of them.
+
 ### Decisions and contract: history
 
 Dated notes that PLAN.md's "Compatibility contract" and "Decisions" carried (moved out 2026-11-23; PLAN.md states what holds now).
@@ -1140,6 +1147,18 @@ private 8-bit game fails in `agscc` ("Unterminated string").
   `EditorContentPanel`, `MenuCommand`, `IDockingContainer`, `IScriptEditorControl`: step 2), and
   `Utilities.PaintColorBlock` draws with GDI.
 
+*PLAN.md's text of this task, moved here when the docs were trimmed (2026-12-06):*
+
+  1. [x] **Property grid out** (also U.6; done 2026-12-05 in the shape of upstream's #3192, LOG.md "6.0 step 1"):
+     the UI editor classes, `StringListUIEditorControl`, `PropertyTabEvents` and `event.bmp` are in
+     `AGS.Controls` (which `AGS.Types` does not reference), and the 112 `[Editor]` and 11 `[PropertyTab]`
+     attributes name them by string through `EditorTypeNames` (`AGS.Types/PropertyGridExtras`); the base type's
+     name is fully qualified, or the grid drops the editor silently. The static GUI delegates stay, as
+     upstream's review asked (controls must not know `GUIController`); `Utilities.PaintColorBlock` stays in
+     `AGS.Types` until step 2. `PropertyGridAttributesTests` resolves every attribute string with
+     `Type.GetType` and fails on a `UITypeEditor` or `PropertyTab` left in `AGS.Types`. No plugin API change
+     but for a plugin that names the editor types.
+
 ### 6.6: the editor's tests before its logic moves
 
 2026-12-05, designed and supervised by Fable 5.2; an investigation, the tests and `/resave` by three Opus 5.5
@@ -1187,6 +1206,30 @@ agents (the last in a worktree).
   before 6.6); `tools_test` 278 passed. **Not checked:** an open with the wizard by hand, `/maketemplate`, a
   project that needs the 16-bit or the missing sprite file path, a reference editor of another commit (none
   differs yet), `Tools.Test.vcxproj` until the push's `prepush.py`.
+
+*PLAN.md's text of this task, moved here when the docs were trimmed (2026-12-06):*
+
+- [x] **6.6 Editor tests:** load/save round trip (C5) and old-project upgrade (`UpgradeGameManager`). Done
+  2026-12-05 (LOG.md "6.6"), in the two forms today's code allows, since the components, `GUIController`, the
+  busy dialogs and the upgrade wizard keep `LoadGameFile`, `SaveGameFiles` and `UpgradeGameManager` out of a
+  test process:
+  1. **In the test process** (`AGS.Editor.Tests`): every step of `UpgradeGameCommonTask` that an openable
+     project reaches (`UpgradeGameCommonTaskTests`), a sample room beside the sample game
+     (`Tools/test/data/Rooms/1/data.xml`, `RoomXmlRoundTripTests`; the tools' reader reads it too,
+     `RoomXmlSample`), and the game's round trip that 1.2 gave.
+  2. **Through the editor itself:** `AGSEditor.exe /resave <Game.agf>` opens a project, upgrades it without
+     the wizard (every task that applies, the wizard's default choices, no backup), saves it always and exits;
+     `/compile` and `/maketemplate` refuse a project whose upgrade would show the wizard, with a message that
+     names `/resave`, and leave it as it is (exit code 1);
+     `python Script/compare_projects.py --reference <editor> --editor <editor> <project>...` has two editors
+     resave copies of the same projects (a directory, or `<checkout>@<revision>:<subdirectory>` for an older
+     format out of a repository's history) and compares the saved folders byte for byte. **This is the proof
+     that 6.0 steps 2 and 3, 6.1 and 6.3 owe:** the reference editor is the build of the tag `pre-6.3`
+     (the first commit with `/resave`; it moves only with an intended change of what a save writes), run
+     locally like `compare_builds.py`, over the test games' history and the private corpus. Both editors need
+     the same engine files beside them (a build target without its files is dropped on load, OPEN.md).
+  Not reachable either way until 6.3 moves the code: the selection and order of the upgrade tasks as a unit,
+  and each component's task alone (they are covered only through `/resave` on a project that needs them).
 
 ### 6.0 step 2, measured: abstract the plugin surface or move it
 
@@ -1453,6 +1496,60 @@ wrote the local helper that drives the editor's window.
 - **Not checked:** a plugin's component (its `BeforeSaveGame`, its section); the installer;
   `AGS.Editor.NoNative.sln`; a Debug build.
 
+*PLAN.md's text of this task, moved here when the docs were trimmed (2026-12-06):*
+
+  1. [x] **The project and the pure pieces** (2026-12-05, LOG.md "6.3 cut 1"): `IWorkProgress`, the format
+     constants (`ProjectFormat`; `AGSEditor` keeps `GAME_FILE_NAME` and `LATEST_XML_VERSION` as aliases, the
+     two names with the most users), `ProjectVersion`, the user data reader (`ProjectFile.ReadUserData`), the
+     script-name search (`ScriptNames`), the object ID repair (`ObjectIDRepair`).
+  2. [x] **The upgrade** (2026-12-05, LOG.md "6.3 cut 2"): `IUpgradeGameTask` without wizard pages (the six
+     tasks that have pages implement the editor's `IUpgradeGameWizardPages`), the task types and the common
+     task with the color remaps it uses (`GameColors`; the core references `System.Drawing` for `Color` only,
+     which `CoreAssemblyTests` checks in the sources), the selection and order
+     (`UpgradeGameTasks.SelectForGame(game, allTasks, backupTask)`) and the run
+     (`UpgradeGameTasks.Run`, behind `IUserMessages`: `ShowMessage` and `Confirm`, which `GUIController`
+     implements). In the editor still: the wizard, the busy dialog, the output panel, and the six tasks whose
+     bodies sit in components (dialogs, fonts, rooms, voice clips, text encoding, backup), handed in as a
+     list until cuts 3 and 4 move that logic.
+  3. [x] **Load** (2026-12-05, LOG.md "6.3 cut 3, prepared", "6.3 cut 3"): `ProjectFile.Load(gameFile, game,
+     host, errors, out needToSave)` runs the load in the core, and `Tasks.LoadGameFromDisk` calls it: the
+     current directory and `Game.DirectoryPath` together (the folder was assigned after the load's events
+     before), the lock check, the user data, the game file (`CheckNotOpenInAnotherEditor`, `LoadUserData`,
+     `ReadGameFile`; `TakeLock` for the editor's lock), the ID repair, the standard folders, and the model
+     work that components did in `GamePostLoad` (relative source paths, the dialogs' files, the fonts with
+     the default font, now a resource of the core, the rooms' rebuild flag, the conversion to PO). The host
+     (`IProjectLoadHost`, five members over `IUserMessages`) has what stays with the editor: the components'
+     sections of both files, the upgrade (the wizard, the busy dialog, the six tasks with pages), the sprite
+     file, and `GameLoaded`, which raises `GamePostLoad` for the handlers that are user interface. A test
+     loads a project with a recording host and no editor type (`ProjectLoadTests`). **Left for later:** the
+     six upgrade tasks stay editor classes because they make their wizard pages, so a load outside the editor
+     upgrades with the common task only; the load fills the editor's one `Game`. **Decided (the user, 2026-12-05):** a load reads into a fresh
+     `Game` that becomes the editor's only when the load succeeded, once the `CurrentGame` readers are
+     fixed; that is also the fix for a load that fails over an open game (OPEN.md "6.3 cut 3"), which
+     gets no guard of its own before.
+  4. [x] **Save** (2026-12-05, LOG.md "6.3 cut 4"): `ProjectFile.Save(game, host)` runs the save in the
+     core, and `AGSEditor.SaveGameFiles` calls it after `TestIfCanSaveNow`: the host's `BeforeSave` (the
+     editor's `PreSaveGame`), the custom properties' sync with the schema, the modified scripts, the write
+     access checks (`FileOperations.CanWriteFiles`), then the writing of `Game.agf.user`, `Game.agf` and the
+     sprite file (`SaveUserData`, `SaveGameFile`, the host's `SaveSpriteFile`), which the host runs (the
+     editor: on the busy dialog's thread, after the recent games). The `<Component>` sections of both files
+     are ordered lists of `ProjectFileSection` that `ComponentController` gives (26 for `Game.agf`, in the
+     order the components are created; only the speech component's has content). The host
+     (`IProjectSaveHost`, six members over `IUserMessages`) keeps what stays with the editor: the panes,
+     the plugins' data and the loaded room before the save, the sprite file, the recent games, the busy
+     dialog. A test saves a project with a recording host and no editor type (`ProjectSaveTests`).
+     **Left for later:** a save outside the editor needs the build targets registered and has no
+     component's section to write (OPEN.md "6.3 cut 4").
+
+  Stays in the UI: the sprite file and `InitSpritesAfterGameLoad` (native, until 6.7),
+  `RefreshEditorAfterGameLoad`, the wizard, the recent games, the panes' `BeforeSaveGame`. Decided for this
+  step: component-owned model logic moves with cuts 3 and 4 (about 700 lines), since a load without it has no
+  dialogs and a save no sections; a load keeps filling the editor's one `Game` until the `CurrentGame` readers
+  are fixed; the core takes a runner from the host for the work that `BusyDialog` puts on a thread, and
+  `UpgradeAllRoomsOptional` stays `async void` until its defect is decided (OPEN.md "6.6"). When cut 4 is
+  done the MCP server of the note below has what its first slice needs (the read tools, `set`, `save_all`,
+  `build`).
+
 ### 6.10: the save question only when a save would change something
 
 2026-12-05, asked for by the user during 6.3's cut 4 ("it asks if I want to save when I just saved"); designed
@@ -1499,6 +1596,34 @@ and reviewed by Fable 5.2, the inventory and the build by the Opus 5.5 agent of 
 - **Found by the inventory, not fixed** (OPEN.md "6.10 inventory"): three defects of the dialogs' separate
   files, two of them a loss of data (run and fixed the same day, the next section); the sprite file's
   rewrite on a settings change.
+
+*PLAN.md's text of this task, moved here when the docs were trimmed (2026-12-06):*
+
+- [x] **6.10 The save question only when a save would change something** (the user, 2026-12-05; a defect fix
+  of the WinForms editor, D4; done the same day, LOG.md "6.10"). The editor asked "Do you want to save the
+  game before exiting?" (and the same before another game is loaded) every time, also right after a save.
+  `GUIController.QueryWhetherToSaveGameBeforeContinuing` now asks only when `AGSEditor.FindUnsavedChange()`
+  gives a reason, which is shown under the question: no flag that every edit would have to set; the question is asked when **a file the save
+  writes always would get other content, or an object with a modified flag of its own has it set**:
+  `Game.FilesAddedOrRemoved`; the components (`BaseComponent.FindUnsavedChange`, beside `BeforeSaveGame`:
+  the text in the open script, dialog and room script panes, the loaded room and its design); a modified
+  script; every dialog's script flag and its `.xml` against what a save would write
+  (`ProjectDialogs.FindUnsavedChange`, since the dialogs' fix of 2026-12-05); the sprite file's flag; then the bytes of `Game.agf` (`ProjectFile.GameFileIsCurrent`, with the components' sections,
+  after the schema sync and the plugins' list are brought up to date in memory as a save does). A check that
+  throws counts as unsaved; the text still in a property grid's cell is committed first
+  (`GUIController.CommitPropertyGridEdit`). Not checked, since no save writes them: `Game.agf.user`, the
+  translations, the fonts. **A question with no edit of the user's stays** where
+  a save would change a file: after a build that rebuilt lip-sync data (the speech section's file times),
+  after a click on a room layer (`DesignModified`), on a machine that lacks a project's build targets, on a
+  project the load changed in memory (an older format, fillers, an uninstalled plugin).
+  *Not the usual design, on purpose:* an editor normally knows it is unsaved because every edit passes
+  through one command or undo layer, and "unsaved" is "the undo position is not the one of the last save".
+  This editor has no such layer (the property grid, the panes and plugins write into the model directly), so
+  a flag would need a hook at every edit and one missed hook loses work silently. The comparison is the fix
+  for the WinForms editor; the lasting design is the core's commands (the MCP note of 6.3: each change is a
+  core command), which give the unsaved state, a mark in the title and undo to the front end of 6.8; the
+  comparison then stays as a test that the stack says "unsaved" whenever the bytes differ (since the MCP
+  server's first slice: `ChangesAgainstFilesTests`).
 
 ### The dialog defects of the 6.10 inventory
 
@@ -4418,6 +4543,25 @@ built", step 6.
 - **Not verified:** `libcxx`, `emscripten`, `linux` and `msbuild` (left for the run before a push); the corpus
   save's read and write time; the Linux builder image's GCC 8, macOS, Android.
 
+*PLAN.md's text of this task, moved here when the docs were trimmed (2026-12-06):*
+
+- [x] **5.12 A new save format** (RUNTIME-SPLIT.md 6a): the fork's own format is written from the field rows
+  (one revision number for the whole save, names inside it, a snapshot of the saved schema as the guard) and is
+  the only one the engine reads; an object that equals a new game's is left out; the old format's reader is
+  deleted (D8) and a file with upstream's signature is refused (`kSvgErr_OtherEngineFormat`). The corpus game's
+  save: 26,244 bytes in the old format, about 25,870 now. The codec parses from a buffer (block of 300 views and
+  200 characters: write 2.61 to 1.46 ms and read 2.72 to 2.01 ms, MSVC). The steps: 1 the mechanism and the
+  blocks with tables, 2 only what differs, 3 what no save held and the lists' script names, 4 the room blocks as
+  records, 5 the legacy reader deleted, 6 the codec (LOG.md "5.12 step 1", "step 2", "step 3", "steps 4 and 5",
+  "step 6"). The values still narrowed to 16 bits for the old format's sake are in OPEN.md.
+- [x] **5.13 The save readers hardened:** a restore's error means that the game goes on, so a save is checked
+  while it is read: the readers that trusted a saved index, a restored room object's and character's view
+  numbers, `Game.SetAudioTypeVolume`, `AGSDeSerializer` (LOG.md "5.13 step 1", "5.13 the restored character's
+  numbers"); a fuzz target for `ReadSaveIntoGame` (`Engine/test/save_fuzz.cpp`, `prepush.py --only fuzz`) that
+  found a heap overflow in every file reader (a string's negative length) and unbounded sizes, counts and handles, all fixed; 30 minutes, 220,515 inputs, no finding
+  (LOG.md "5.13 step 2"). Not fixed: a float past `int`'s range converted to `int` (no fix: a saturating
+  conversion cost too much on the hit test; LOG.md); a saved enum's number kept whatever it is (OPEN.md).
+
 ### 5.1a step 5 parts 1 and 2: the GUI's data as records, its save block from the tables
 
 *Definition:* PLAN.md 5.1a step 5 and what was left of 5.12 ("Next up" rows 2 and 3). The design is
@@ -4967,6 +5111,32 @@ space), Opus 5.5 `medium` (the event tables), Opus 5.5 `high` (the derived field
   auto-test game on the four renderers (not run); a restored character's derived fields in a real
   restore beyond `restore_flow` passing; no performance reading.
 
+*PLAN.md's text of this task, moved here when the docs were trimmed (2026-12-06):*
+
+  2. [x] **The character whole:** the graphic space is a member of the state (`CharacterState::Space`, and
+     `RoomObjectState::Space`; the live classes declare no data), the definitions' event tables are compared
+     (`game/script_event_fields.h`, eleven rows `FromDefinition`), and `Character::UpdateDerivedValues` computes
+     the seven `Derived` fields and the graphic space for the update and for a restore, with a test that compares
+     them after a restore. `GetEvents()` stays: the game file's reader is one template over the definitions and
+     the GUI classes, whose `Events` is behind that accessor (LOG.md "5.9 step 2").
+  3. [x] **Script properties bound from the member, the character:** `FieldGetter`, `FieldSetter`, `FlagGetter`
+     and `FlagSetter` in `script_binder.h`; `Script/bind_fields.py` converts a type's rows and converts a
+     function only when the template's code is identical to it; 74 of the character's 139 property functions
+     are rows without a function (`character.cpp` and `character.h` 570 lines shorter), each proven in the
+     objects and in the Release executable by `Script/compare_bindings.py` (LOG.md "5.9 step 3"). **It stops at the
+     character** (the user, 2026-12-01): the tool as it is would convert 6 more functions (`AudioClip`) of 855,
+     since the other properties resolve a handle, call an accessor or read a context, which would need other
+     templates; the 6 stay functions.
+  4. [x] **The drift check of `agsdefns.sh`:** `ScriptApiHeader.*` in `compiler_test` compiles the header in
+     every configuration a project can choose and compares its imports with
+     `Engine/test/data/script_exports.txt` (every import registered, a `readonly` attribute without a setter,
+     every registered name declared); the names that fail are in
+     `Engine/test/data/script_api_drift.txt`, each under its reason, and the list is exact. Five defects of the
+     header and the registrations found (LOG.md "5.9 step 4"), decided by the user and fixed on 2026-12-01: a
+     project is built at the level v399 or higher and the header has no gate below it, `Dialog`'s property
+     functions are its methods, `Game.UseNativeCoordinates` is gone, `Object.LightLevel` stays readonly (LOG.md
+     "The script API level floor").
+
 ### 2.10b item 2: a precompiled header of stable content, kept local
 
 *Definition:* PLAN.md 2.10b item 2: lower the fixed cost of a file (about 2.4 s of its 2.7 s) with a
@@ -5438,6 +5608,71 @@ The design, the change and the runs are Fable 5.2's; no subagent. Numbers and me
 - **Left open** (OPEN.md): the 1–5% on every other instruction on the i7-4790K and GCC's 1.5–2%; the second
   machine's two states.
 
+*PLAN.md's text of this task, moved here when the docs were trimmed (2026-12-06):*
+
+- [x] **5.15 The script VM: bytecode decoded at load** (D9;
+  `docs/performance/script-vm-stack-walk.md`). After 5.12 and 5.1a step 5. Today every instruction builds up
+  to three 32-byte `RuntimeScriptValue` arguments, applies its fixups at run time (`FixupArgument`) and reads
+  or writes memory through two type switches; `SCMD_LOADSPOFFS` walks the stack. The script is decoded once
+  when it is loaded: fixups resolved, the byte offsets of locals rewritten as entry indexes, the kinds of the
+  operands known. The bytecode on disk and the compiler do not change (C3). Design first, with the user:
+  what the decoded form is, and what a plugin or the debugger sees of the old one. Safety net: the script VM
+  tests, the auto-test game and the corpus run; the unreachable `kScValStaticArray` branches (open item of
+  3.5) go in the same work. Measured before and after with the benchmark of the document above and an
+  instruction count of the auto-test game, MSVC and GCC: this is a step meant to be faster, so its numbers
+  are part of its definition, whatever D10 says of the others.
+  *Done when:* the design is agreed; the VM's time per instruction on the benchmark and the two games is
+  recorded before and after; every test and both games pass.
+  *Status (2026-11-27):* done and committed, not pushed (`docs/performance/script-vm-decoded.md`, LOG.md "5.15").
+  The games' VM time per instruction: −47% (the auto-test game) and −44% (the private game), MSVC; the benchmark
+  2.0× to 5.6× faster with GCC. The compares before the `switch` stay (D11); calls into the engine are 5.16.
+- [x] **5.16 The script VM: calls into the engine** (D9; `docs/performance/script-vm-decoded.md` "Not done").
+  After 5.15. A call into the engine is the push of each argument onto the call stack (`SCMD_PUSHREAL`), the
+  count (`SCMD_NUMFUNCARGS`), the import loaded (`kScmd_LitToRegImport`, a lookup of the import table), the object
+  for a method (`SCMD_CALLOBJ`), the call (`SCMD_CALLEXT`) and the drop (`SCMD_SUBREALSTACK`). These instructions
+  are 12–18% of what the two games execute. The call itself still converts every argument to a plain pointer
+  (`DirectPtr`), calls through a function pointer with an array of 32-byte `RuntimeScriptValue`s that the binder
+  unpacks (`script_binder.h`), returns a 32-byte value and tests the error state. 5.15's timing build stops its
+  clock around the call, so its numbers hold none of this.
+  1. **Measure first:** a timing build in the harness of 5.15 (`.compare/helpers/515`) that times the call path
+     apart from the engine function's own body, from `SCMD_CALLEXT` to the function's entry and back, with the
+     instructions that prepare it. Counted by kind: static function, method, plugin function, and the number of
+     arguments. Run on the benchmark (`call-engine`, with a case per kind) and the two games, MSVC. Result: ns
+     per call, and the share of a game's script time spent on the way into the engine and back.
+  2. **Design, with the user, if step 1 shows a share worth it.** What can be decided at load: whether the
+     import is a static function, a method or a plugin function, and its address, written into the code in place
+     of the import's index. The arguments are pushed with other instructions in between, each computed first, so
+     the sequence is not one instruction as `kScmd_LocalRead` is. What can go from each call: the import table's
+     lookup, the type tests of `SCMD_CALLEXT`, the conversion of arguments that are already plain values, copies
+     of 32-byte values. What must not change: the script API's names and signatures (C3); a plugin function is
+     still called with `intptr_t` arguments through `CallPluginFunction` (C4). A change of the binder's
+     signature is free (internal), but it touches every generated wrapper: its compile time and code size are
+     part of the design.
+  3. **Build and measure** as 5.15 was: before and after, the benchmark and both games, MSVC and GCC.
+  *Done when:* step 1's numbers are recorded and the user has decided on step 2; if it is done, its design is
+  agreed, its time per call and the games' script time are recorded before and after, and every test and both
+  games pass.
+  *Status (2026-11-27):* step 1 is done (`docs/performance/script-vm-engine-calls.md`, LOG.md "5.16"): a call
+  costs 27–122 ns with MSVC on the i7-4790K, 18–69 ns on a second machine and 7–29 ns with GCC there; the way into
+  the engine and back is about 20–25% of the auto-test game's script time and 11–14% of the private game's, most
+  of it the preparing instructions, not `SCMD_CALLEXT`. A first change (those instructions in the compare chain)
+  is rejected: calls 30–43% cheaper on the i7-4790K only, every other instruction 15–25% slower with MSVC, because
+  the loop's registers were allocated differently. **Step 2 waits for the user's decision.** What step 1 says for
+  its design: remove instructions from a call (the count, the import load and the drop folded into the call
+  instruction) and do not grow the loop; any change of the loop is looked at with
+  `.compare/helpers/516/back_edge.py` before it is timed; the timing build must count per call, not per
+  instruction, and game timings on the second machine are not trusted yet.
+  *Status of step 2 (2026-11-27): done and committed, not pushed; the user kept it after its numbers.* A call of
+  a function of the engine or of a plugin is one instruction, decided when the imports are resolved (`kScmd_CallStatic`,
+  `kScmd_CallMethod`, `kScmd_CallPlugin`, and `kScmd_CallObjMethod` with the object's instruction; the function's
+  address in the code; `RuntimeScript::DecodeEngineCall`): a method's call is one instruction where it was five.
+  Its code is a function of its own (`ScriptExecutor::CallDecoded`, `NOINLINE`, given the position): in the loop
+  it cost every instruction, as in step 1. With MSVC a call is 16–51% cheaper in the benchmark on the i7-4790K
+  (20–33 ns) and 13–35% on the second machine, and the auto-test game's script time 3–5% lower on both; **every
+  other instruction is 1–5% slower on the i7-4790K** in this build, and 1.5–2% with GCC (where the loop's code
+  lies, with the same instructions in it). The binder is not touched. Tests, both games and `prepush.py --auto`
+  pass. Open (OPEN.md): that cost.
+
 ### 5.9 step 3: the character's script properties bound from the member
 
 *Definition:* PLAN.md 5.9 step 3: a script property that only returns a data member, assigns one, or tests or
@@ -5664,6 +5899,22 @@ the records; `Tools/data/data_file_writer.cpp` becomes the conversion from the p
   game and of the private 8-bit game, in all ten variants) nor build a project that calls `Joystick.Rumble`; the
   tool built before the first edit gives the same result for all 20 variants (OPEN.md).
 
+*PLAN.md's text of this task, moved here when the docs were trimmed (2026-12-06):*
+
+  2. [x] **The game file's writers in Common, for the records the tools can link:** characters, inventory items,
+     cursors, views, audio clip types and audio clips write themselves (`WriteToFile` beside each reader; the
+     tools convert their project struct and call it; every `game28.dta` of eight projects byte for byte as
+     before; `GameCompatRecord.*` and `GameCompat.RecordsAreWrittenAsTheyWereRead` guard C1 without the engine;
+     LOG.md "5.8 step 2"). **The header, the GUIs and the extension blocks stay written by hand in
+     `Tools/data/data_file_writer.cpp`** (the user, 2026-12-01): their writers would be methods of `GameDef` and
+     of the GUI classes, and the tools cannot link a `GameDef`, which holds the GUI classes by value; the
+     tools' round-trip tests and the build parity guard the two sides. The way to the rest is L.5.
+  3. Optional: layout rows for the game file (RUNTIME-SPLIT.md 6), when a record's code is touched anyway.
+
+  *Done when:* no `Savegame` method is left in `Common/`; every record of the game file that the tools can link
+  has its writer beside its reader; build parity holds; the engine's and Common's file counts are not higher
+  than before. (Until 2026-12-01 it asked that `data_file_writer.cpp` write no stream: L.5.)
+
 ### 5.10 step 1: the inventory, the pins and the interaction dispatch
 
 *Definition:* PLAN.md 5.10: one implementation each of the logic that the entity types repeat; each part starts
@@ -5775,6 +6026,53 @@ as they were decided), Fable 5.2 reviewed.
 - **Found, not fixed** (OPEN.md): `Object.DestinationX/Y` and `Character.DestinationX/Y` give a backward path
   move's start; a `MotionPath.Create` path never frees its list; `ABut_CheckViewFrame` keeps a reference across a
   frame event; `Character.IsCollidingWithObject` differs between the software and the hardware renderers.
+
+*PLAN.md's text of this task, moved here when the docs were trimmed (2026-12-06):*
+
+  1. [x] **Today's behaviour pinned per type** (74 tests: `GameInteractions.*`, `GameAnimations.*`,
+     `ObjectAnimation.*`, `OverlayAnimation.*` and new ones in `LoadedRoom.*` and `OverlayLayout.*`; a script
+     fixture whose functions record that they ran, `RecordingScripts`), from an inventory of the five operations
+     read in the code (LOG.md "5.10 step 1"). Not pinned: every `quit`, the cursor's animation, frame sounds,
+     what needs the pathfinder or the masks.
+  2. [x] **The `Run...Interaction` dispatch once** (`RememberUsedInventory`, `RunModeInteraction`,
+     `IsInteractionAvailableFor` in `game/event.cpp`; the four callers 116 lines before, 17 and 61 shared after);
+     `RunRegionInteraction` is no cursor dispatch and stays, the global `IsInteractionAvailable(x, y, mode)` keeps
+     its copy (not pinned: it needs masks).
+  3. [x] **The differences between the types, decided by the user (2026-12-01)**, each a behaviour change with its
+     pinned test (the numbers are the tests' `D<n>`; LOG.md "5.10 step 2"):
+
+     | # | The difference that was | Now, for every type |
+     |---|---|---|
+     | D1 | after `OnceAndReset` a button and an overlay stayed on the last frame | the frame where the animation stopped is shown: the loop's first one (the getters after the end, and the button's lost mouse-over and pushed graphics, are as they were) |
+     | D2 | an object, a button and an overlay ran a frame's sound and event at every step | only when the step changed the frame number, as a character (a step into the next loop on the same number runs nothing) |
+     | D6 | a disabled character with a bad loop quit; a character without a view quit | a refused `Character.Animate` warns and changes nothing, as an object's (a button's and an overlay's view is an argument: an invalid one quits as before) |
+     | D7 | `Object.AudioSpeed` kept a negative value | clamped to 0 |
+     | D9 | the animation wait was 16 bits on objects and buttons | an `int` |
+     | D12 | `Object.MovePath(eBackwards)` put the object on the path's first point | on its last, where the move starts |
+     | D13 | a request that goes nowhere (a null array, a path of one point or of two equal ones, a destination where it stands) left an object's move going | it stops the move in progress, as a character's |
+     | D14 | a second `Object.Move` left the first move list allocated and `Object.MotionPath` on it | the move in progress is released when the new one starts |
+     | D15 | `Object.SetLightLevel` was not clamped | clamped to ±255 |
+     | D19 | `Button.GraphicFlip` kept the low bits of any number | validated, as `Overlay.Flip` |
+     | D20, D21 | an object's blocking rectangle was one row shorter by default and for an odd height, and -4 wide before its first scaling | the character's rows (Y-2..Y+3 by default, the set height exactly); the sprite's width as the fallback |
+
+     Kept as they are: D16 (the overlay's zeroed tint values), D17 for overlays and GUIs (any scale factor,
+     negatives too). By type, no decision: D3, D4, D5, D10, D22, D23. Not seen by a script or a player: D8, D11,
+     D18.
+  4. [x] **One implementation where the decisions allow it:** the view animation's tick of objects, buttons and
+     overlays (`StepViewAnim` beside `CycleViewAnim`; the character keeps its own: speech, idle and its wait at the
+     end sit inside it) and the blocking rectangle (`BlockingRectAt`, `walkable_area.cpp`;
+     `Character::get_blocking_top` and `get_blocking_bottom` are gone).
+  5. [x] **D17, the scale of characters and objects as a float factor** (the user, 2026-12-01: "all scales in
+     float, 1.0 is 100%"; LOG.md "5.10 step 3"): `GraphicState::Scale` and the character's `OffsetScale` (were
+     `Zoom`, `OffsetZoom`, a percent). **The base only:** every consumer keeps its integer arithmetic on the
+     nearest whole percent (`ScalePercent`, `ScaleFromPercent`, `entity_state.h`), the area scaling and the
+     script's `Scaling` stay whole percents, a manual scale stays 1 to 32767 percent, so nothing a player or a
+     script sees changed. Save revision 5; revision 4 is refused. What uses the fraction is F.2.
+  6. **Left as copies, by the code's measure, and 5.10 closed with them** (the user, 2026-12-01): the tint family
+     (one implementation was longer than the copies), the two move starts (too different), the animation's start
+     (no line saved). "5.10 defect 3" is in OPEN.md.
+  *Done when:* each operation above has one implementation; the pinned tests pass or their change is recorded.
+  Closed short of it: the three operations of step 6 keep their copies.
 
 ### 5.10 step 3: the scale of characters and room objects as a float factor
 
@@ -5990,6 +6288,33 @@ tree's `.tidy/dev`, one lock for all builds), their diffs applied to the main tr
   `sanitizers` and `fuzz` not run (no save code changed).
 - **Found, not fixed** (OPEN.md): ten defects of the script's string functions and the parser, four quirks of
   the two `Path` functions, three of the mobile and web platform files.
+
+*PLAN.md's text of this task, moved here when the docs were trimmed (2026-12-06):*
+
+  1. [x] **Includes, text, paths, blender setup, start-up** (2026-12-01; LOG.md "5.5 step 1"). The
+     count of includes understated the use: 44 files included an Allegro header, 74 used its identifiers, most
+     through `gfx/bitmap.h`. Now 5 files include one: `Common/gfx/bitmapdata.h` (`RGB`, `PALETTE`, the
+     constants), `allegrobitmap.h` (`BITMAP`), `blender.cpp`, and two that step 4 took off the list. No first-party
+     code calls Allegro's text or file-name functions: text is read by `Utf8` (the `...Lenient` functions give
+     what Allegro's decoder gave, proven over every sequence), paths by `Path`; a blender is set through
+     `gfx/blender.h`, the library started and the pixel formats set through `BitmapHelper`. No new class.
+  2. [x] **The profile** (same entry): in a private AGS 4 game on the software renderer 56 to 58% of the main
+     thread's busy samples are in blenders called per pixel, all through one path (`TransBlendBlt`,
+     `_linear_draw_trans_sprite32`); nothing in the auto-test game or an 8-bit game. The condition for a loop per
+     span is met for that path.
+  3. [x] **The blenders' divisions; the loop per span measured and not taken** (2026-12-01; LOG.md
+     "5.5 step 3"). The cost of that path is not the call per pixel (about 1 ns of 6 to 34) but the divisions by
+     an alpha inside the blenders. They are multiplications by a table entry now, with the same result for every
+     input: 1.4 to 2.1 times faster per pixel with MSVC and GCC, and the private game's engine CPU time on the
+     software renderer 29% lower. A loop per span on top of it changed that time by less than the difference
+     between two takes, so `TransBlendBlt` keeps Allegro's loop.
+  4. [x] **The Editor's GDI drawing and the tools' inline glue** (2026-12-01; LOG.md "5.5 step 4"). The
+     Editor draws its previews through four Windows-only functions of `BitmapHelper` (`CreateGdiPalette`,
+     `SelectPaletteIntoGdi`, `DrawToGdi`, `StretchToGdi`), each holding the library call the Editor made;
+     the glue file of the tools' partial build of the library lies beside the library. Three files include
+     `allegro.h` or a header under it, all in `Common/gfx`; `allegrobitmap.cpp` includes `winalleg.h` on
+     Windows for the four functions.
+  5. [ ] **Postponed by the user** (2026-12-01, after steps 1 to 4; not in "Next up"): whether `gfx/bitmap.h` stops showing `allegro.h` to the 60 files that use
 
 ### 5.5 step 3: the blenders' divisions by table; the loop per span measured and not taken
 
@@ -6371,6 +6696,103 @@ three lambdas (about 40 fewer, after the two entering tests are reconciled) were
 Found on the way, read and not run: the software renderer's entering test misses an empty nested batch whose parent
 has sprites after it (OPEN.md).
 
+*PLAN.md's text of this task, moved here when the docs were trimmed (2026-12-06):*
+
+- [x] **5.17 The graphics drivers: the filters as data, D3D9 retired, the shared code once** (the user,
+  2026-12-02). Measured (2026-12-02, function bodies compared by name): the three hardware drivers share 74
+  member functions, about 5,850 lines in the three copies; 21 are identical in all three (about 390 lines), 616
+  lines are at least 0.85 alike in all three and 1,585 at least 0.70; D3D9 and D3D11 alone share 1,264 lines at
+  0.85; `RenderTexture` (about 300 lines in each) is 0.40 to 0.55 alike. The filters are 15 files, 749 lines: a
+  nearest and a linear class per renderer (D3D11 uses D3D9's) whose only content is an id, a name and whether the
+  sampling is linear. `SetFilteringForStandardSprite` and `SetSamplerStateForStandardSprite` have no caller,
+  `UseLinearFiltering` and `NeedToColorEdgeLines` ask the same thing, `SetTranslation` returns its argument
+  (`_filterRect` is written and never read), and `Initialize`, `UnInitialize`, `MinScale`, `MaxScale` and
+  `ScalingGfxFilter::_scaling` do nothing; the four factories repeat the filter list.
+  1. [x] **The screenshot comparison first** (ground rule 3; done 2026-12-02, LOG.md "5.17 steps 1 to 3a"). The auto-test game's 70 or so screenshot checks cover
+     texture updates, GUI, text and overlays, not tint, light level, blend modes, rotation, shaders, fades, gamma
+     or render targets. A local scene matrix (`.compare/render-matrix`): every blend mode; tint at saturation 0,
+     128 and 255 with luminance; light levels from -255 to 255; the four flips; rotation about a pivot; nearest
+     and linear filter with smooth scaling on and off; opacity; a custom shader with constants and a second
+     sampler; render to texture; `FadeOut`, `TintScreen`; gamma below and above 100 in a window; camera zoom; the
+     screen read back at native and window size. Each case is saved per renderer (`--windowed --background`, an
+     absolute `--user-data-dir`) and compared byte for byte with the baseline engine's; a case that differs
+     between two baseline runs is left out. The references stay in `.compare/render-refs/`, never in the
+     repository (they depend on the GPU and its driver). D3D11's exact blend modes are compared with Software's.
+     Brief: `.compare/briefs/brief-517-1-matrix.md`; the laptop (`ssh ags-laptop`, Intel UHD 630) gives a second set.
+  2. [x] **The filters as data** (the user's choice; `1a613cae1`, 2026-12-02): `GfxFilterInfo` gains `Linear`; the two infos (`StdScale`,
+     `Linear`: config values, C6) are one table in `gfxfilter.cpp`; no filter classes; the factory's filter
+     functions once, in `GfxDriverFactoryBase`; each driver turns `Linear` into its API's value in one place
+     (D3D11 no longer tests D3D9's constants). 15 files to 2; the build lists (CMake, `Solutions`,
+     `OSX/xcode/AGSKit`). Checked: the matrix with both filters, the setup dialog's list, `gfx_filter=Linear`
+     from the config, the `emscripten` and `linux` stages (GLES2). Brief: `.compare/briefs/brief-517-2-filters.md`.
+  3. [x] **D3D11 does what D3D9 does** (upstream #3115 and the code, 2026-12-02). *3a done* (`f43e5efdf`): the
+     gamma below; the gamma is, by the user's choice, a display adjustment in D3D11 and OpenGL,
+     drawn on the screen frame only (not in render textures, screenshots or the fade's snapshot). *3b done*
+     (2026-12-03, LOG.md "5.17 step 3b"): the recovery below, and the return to exclusive fullscreen after alt-tab,
+     which the user's checks found missing (with the window minimized on Alt+Tab and its border kept across
+     Alt+Enter); a real TDR and a disabled adapter recover on the laptop. Remote Desktop skipped (the user: not a
+     real scenario).
+     - *The fake gamma* (`RenderSoftwareGamma`, as D3D9 and OpenGL have it; the user): the hardware gamma ramp,
+       which works in exclusive fullscreen only, goes.
+     - *Recovery after the device is removed* (the user: as D3D9 recovers). What D3D9's reset handles (leaving
+       exclusive fullscreen, a locked screen, another program's mode change) does not lose a D3D11 device: the
+       swap chain leaves fullscreen and must return to it, which is tested, not coded. What removes a D3D11
+       device (a GPU hang, a driver update or crash, a disabled adapter) loses every resource, and D3D11 has no
+       managed pool that keeps a copy as D3D9's does; today it throws and the game ends. Recovery: the device,
+       the swap chain and the device objects made again; the driver's own textures (screen, render targets,
+       effects) made again in place, empty, as D3D9 makes its render targets; the render loop catches the
+       driver's exception, as it does `Ali3DFullscreenLostException`, drops the draw caches as a restore does
+       (`clear_drawobj_cache(false)`, `texturecache_clear()`), so every sprite's texture is made again from its
+       bitmap, and retries the frame. Tested with `dxcap -forcetdr` and an adapter disabled and enabled while a
+       game runs.
+     - *Tested*, as #3115 asks: render targets across a window resize, a fullscreen toggle and a DPI change;
+       alt-tab, a locked screen and Remote Desktop in exclusive fullscreen.
+     - Kept: feature level 10.0 as the floor (a DX9-class GPU falls back to OpenGL or Software); a partial
+       `ClearRectangle` skipped without D3D 11.1 (every frame is redrawn).
+     Briefs: `.compare/briefs/brief-517-3a-gamma-shaders.md` (the gamma), `brief-517-3b-recovery.md`.
+     *3c done* (2026-12-03, LOG.md "5.17 step 3c"), *found by step 1's comparison* (the renderers' own defects,
+     before D3D9 goes): D3D11's tint is its own (object tint 95 from Software, D3D9 and OpenGL 2) and must match
+     D3D9's; OpenGL takes the filter only in
+     `SetupViewport`, so the Linear filter does nothing at screen resolution (it is set after the viewport); OpenGL's
+     screen read-back at screen resolution reads the front buffer (black while the session is locked or the display
+     off: re-render and read the back buffer, as for the gamma); the UI-layer read-back (`eRenderLayerUI`) is black
+     on the hardware renderers. With them: a layer read-back left its partial frame for the next read-back, and
+     OpenGL's copy of the screen took the screen's junk alpha (the laptop's Intel driver).
+  4. [x] **D3D9 deleted** (`[delete]`, about 3,240 lines with `tintshader.*` and its setup entry), so step 5 shares
+     between two drivers and nothing between D3D9 and D3D11. With it, not before (while D3D9 exists, `D3D9` means
+     D3D9): the default on Windows becomes D3D11 (`config_defaults`, the order of `GetGfxDriverFactoryNames`);
+     `D3D9` in an `acsetup.cfg` or a project is read as D3D11 (C5, C6); CI's Windows jobs run D3D11 (a probe
+     branch, then one full run). Upstream's D3D9 commits become "not taken" in `docs/UPSTREAM.md`.
+     *Done* (2026-12-03, LOG.md "5.17 step 4"): with the driver went what only it used
+     (`D3DCompiler.lib`, `AGS_HAS_DIRECT3D`, `Ali3DFullscreenLostException`, `ShouldReleaseRenderTargets` and
+     `release_drawobj_rendertargets`); `D3D9` is read as D3D11 by the engine's
+     `load_common_config`, the Editor's `GraphicsDriver` conversion and the tools' `MakeGfxDriverConfig`. CI's
+     Windows jobs ran Direct3D 11 on the probe branch `probe-5.17-4`, every job green.
+  5. [x] **The shared code of D3D11 and OpenGL:** a class template between `VideoMemoryGraphicsDriver` and the
+     drivers (`VideoMemoryDriverT<TDriver, TBitmap, TBatch>`) holds the draw lists, their backups and the
+     functions alike in both; a per-sprite hook reaches the driver through the template parameter, not a new
+     virtual call; the `Bitmap` classes' common members go to `BaseDDB`. Then `RenderTexture`: what to draw (the
+     shader, the tint and light constants, the alpha, each tile's quad, flip and transform, the area under the
+     quad that a blend mode reads) is computed once; each driver issues its own calls and keeps its blend states.
+     Before it: upstream's pending renderer fixes taken, the tree before the moves tagged for `port.py`, the moves
+     in a `.tsv`. Proof: the matrix and a per-function compare of the Release `ags.exe` (`.compare/55`), MSVC and
+     GCC; `RenderTexture` runs per sprite and frame (STYLE.md "Performance"), so its generated code or a frame
+     time on a scene with many sprites is compared before and after.
+     *Done* (2026-12-03, LOG.md "5.17 step 5"; the user chose the bitmaps' common members in a template
+     `VideoMemoryDDB<TTexture>` between `BaseDDB` and the two hardware bitmaps, so the software bitmap keeps its
+     layout, and `RenderTexture`'s shared part as data the drivers read, the blend modes as one table
+     `kBlendModeDraws`): `Engine/gfx/videomemorydriver.h`; upstream had no renderer fix pending; the moves in
+     `docs/refactor/moves-5.17.tsv`, read by `port.py where`; the tree before them is the tag `pre-5.17-5`.
+  6. [x] The software renderer shares only the draw-list bookkeeping: looked at last, taken only where it is the
+     same code. *Done* (2026-12-03, LOG.md "5.17 step 6"): nothing taken, by the user's choice. The base already
+     holds the batch descriptions and their ranges; what is the same code is three one-line functions over a
+     list whose element type differs per driver.
+  Then F.3, then 4.4's renames of the `Engine/gfx` files, so that they move once.
+  *Done when:* one filter table; no D3D9; D3D11 has the fake gamma and recovers from a removed device; what the
+  two drivers share exists once; the matrix and the auto-test game pass on Software, D3D11 and OpenGL.
+  *Status (2026-12-03):* done, steps 1 to 6 (LOG.md "5.17 steps 1 to 3a", "5.17 step 3b", "5.17 step 3c",
+  "5.17 step 4", "5.17 step 5", "5.17 step 6"); F.3 followed (LOG.md "F.3").
+
 ### F.3: exact blend modes on OpenGL
 
 2026-12-03, Opus 5.5 (no agent).
@@ -6524,6 +6946,80 @@ has sprites after it (OPEN.md).
   Confirmed by the user in the Editor; `prepush.py --auto --quick` passed on the laptop (every quick stage,
   emscripten and msbuild with the Editor's NUnit tests included).
 
+*PLAN.md's text of this task, moved here when the docs were trimmed (2026-12-06):*
+
+- [x] **F.6 Script names for sprites** (the user, 2026-12-04; built, LOG.md "F.6"). A sprite may have a script
+  name, typed in the sprite manager's property grid; a named sprite becomes `#define GFX_OPTIONS_BG 83` in
+  `_AutoGenerated.ash`, where a game's own header had the line by hand. Editor and tools only: the name is a
+  compile-time constant, so no engine change, no game data, no script API level, no save revision.
+  **Decided** (the user, unless marked): names are optional and empty by default, and only named sprites are
+  declared (a game with 1062 sprites gets as many lines as it has names); a plain `#define`, not an enum
+  (`NormalGraphic` and the like take an `int`); the Editor checks the name as it does a view's; **the name is
+  upper-cased** ("auto uppercase", the user, 2026-12-04, against a proposal to declare it as typed): the
+  property's setter does it, so the grid shows at once what a script writes, and the stored name is the declared
+  one; deleting a named sprite is not refused (the name is no "use" in `GetSpriteUsageReport`, which also guards
+  renumbering; a script that still has the name fails to compile with the name in the message); the name is
+  shown in the sprite list (step 4). *Proposed and not objected to:* **the Editor adds no prefix**: the name is
+  the whole identifier, as a view's is, so `GFX_` or `SPR_` is the project's habit and no code.
+  **The project format** (C5): a child element `<ScriptName>` of `<Sprite>`, before `<Source>`, **written only
+  when set**: a project without names saves byte for byte as before, and upstream's editor opens a project with
+  names and drops them when it saves. An element, not an attribute beside `Slot`: `agf_elements.txt` lists
+  elements only, so the tools fail their test until they read it. No format version change (as `DebugOnly` of
+  a room).
+  1. **`AGS.Types`.** `Sprite.ScriptName` (`Sprite.cs`): `[Category("Design")]`, `[BrowsableMultiedit(false)]`
+     as `Number` has, `[RefreshProperties(RefreshProperties.All)]` so that the grid shows the upper-cased name,
+     the setter through `Utilities.ValidateScriptName` (a digit first or another character than a letter, digit
+     or `_` throws, which the property grid shows, as for every script name) and `ToUpperInvariant`; read in
+     `Sprite(XmlNode)` when the element is there, written in `ToXml` when not empty.
+     `Game.IsScriptNameAlreadyUsed` (`Game.cs`) gets the sprites, by a recursive `IsNameUsedBySprite` beside
+     `IsNameUsedByView` (no list of every sprite per call: `GetFirstAvailableScriptName` calls it in a loop), so
+     that a view, character, GUI or variable cannot take a sprite's name either (a sprite's name is compared as
+     stored, being upper case already). Tests: `SpriteTests` (the property, `gfx_bg` read back as `GFX_BG`, a bad
+     name, both XML directions, no element for an empty name), a new `GameTests` fixture (there is none) for the
+     uniqueness in both directions (a view `VWalk` against a sprite `VWALK`); `AgfElementsTests`' sample sprite
+     gets a name (as `UnloadedRoom`'s `DebugOnly`) and `Tools/data/agf_elements.txt` is regenerated
+     (`AGS_UPDATE_AGF_ELEMENTS=1`): `Sprite: ScriptName Source`.
+  2. **The tools.** `SpriteData::ScriptName` and its row in `kSpriteFields` (`agfreader.cpp`);
+     `GameRef::NamedSprites` (`std::vector<EntityRef>`, ID the slot, by slot, the named ones only), filled in
+     `ReadGameRef` from `GetAllSprites`, the one reader of a `<Sprite>`; `MakeGameAutoScriptHeader`
+     (`scriptgen.cpp`) declares them after the views, upper-cased as the views are: the Editor stores the name
+     in upper case, and a `Game.agf` edited by hand must give the same header from both. Tests
+     (`agfreader_test.cpp`): the name in `AGFReaderBlocks.Sprites`; a new test of the header from `ReadGameRef`
+     (a named sprite's line, a lower-case name declared in upper case, none for an unnamed one: the first test of `MakeGameAutoScriptHeader`, which has none today). One sprite of the
+     sample `Tools/test/data/Game.agf` gets a name by hand, so that `GameXmlRoundTripTests` proves the Editor
+     writes it where it reads it and `AGFReaderSample` that the tools know it.
+  3. **The Editor.** `Tasks.RegenerateScriptHeader` gets `AppendSpritesToHeader` after the views (its header
+     is the one autocomplete reads; `ScriptEditor.OnWindowActivated` regenerates it, so a rename needs no
+     notification); `AgfexportHeaderTests` compares it with `agfexport`'s (it sorts a run of `#define` lines, so
+     folder order against slot order is no difference), run on the sample with the named sprite.
+     `SpriteManager.OnPropertyChanged`: on `ScriptName` with one sprite selected, a name
+     `IsScriptNameAlreadyUsed` reports is refused with the views' message and the old value put back
+     (`ViewsComponent.PropertyChanged` is the model).
+  4. **The name in the sprite list** (the user, 2026-12-04; about 10 lines). `SpriteSelector`'s
+     item text (`GetTextForItem`) gets a named sprite's name on a line of its own, refreshed after a rename;
+     without it a name is seen only by selecting its sprite. The sprite chooser dialog uses the same control.
+  **Already true, to confirm in a run, not to build:** "Change sprite number", "Assign sequential numbers" and
+  "Replace from source" keep the `Sprite` object (`NativeMethods::ChangeSpriteNumber` assigns `Number`), so the
+  name follows the sprite and the next build declares the new number: what the hand-written line could not do.
+  An imported sprite is a new object without a name.
+  **Not done:** no check in the tools (a `Game.agf` edited by hand with a name twice fails at "Macro ... is
+  already defined" in `_AutoGenerated.ash`, as two views would); no rename across scripts; no import of
+  existing `#define` lines (for the user's game a one-off script outside the repository sets `<ScriptName>`
+  from them; the hand-written lines are deleted in the same step, or every name is defined twice).
+  **Verify:** per batch the tools' tests by name in `.tidy/dev` (`ctest -R "AGFReader|AgfElements"`) and the
+  Editor's NUnit fixtures named above; `Script/compare_builds.py` on a scratch copy of the test game with one
+  sprite named and one script line using the name (the Editor's build and `agsbuild` byte for byte); then
+  `prepush.py --auto --quick`. The reference editor of `pre-6.7d` cannot build a project that uses a sprite's
+  name (as one that calls `Joystick.Rumble`): AGENTS.md's sentence on `compare_builds.py` and OPEN.md say so.
+  A run in the Editor by the user: name a sprite, see it in autocomplete, build, renumber the sprite, build
+  again. Docs with it: AGENTS.md ("Facts that differ from upstream": the element, and that upstream's editor
+  drops it), LOG.md "F.6". One behavior commit (`Editor, Tools: script names for sprites (F.6)`) and one for
+  the docs, as F.5.
+  *Status (2026-12-04):* steps 1 to 4 built as planned and committed (not pushed); the tools' tests, the Editor's
+  NUnit suite, `AgfexportHeaderTests` on the sample, `compare_builds.py` (parity) and `prepush.py --auto --quick`
+  passed (LOG.md "F.6"). *Status (2026-12-05):* done; the user ran it in the Editor (completed and tested), and
+  `libcxx` and `linux` ran with the `prepush.py --auto` before the push of that day.
+
 ### F.8: event handlers linked at a build
 
 2026-12-06 (decided by the user on 2026-12-05, during the design of the MCP server's second slice): designed
@@ -6586,6 +7082,33 @@ and reviewed by Fable 5.2, built by one Opus 5.5 agent (`high`) in a worktree, r
 - **Size:** about 710 lines added and 200 removed in the product (15 files changed, 4 new: `EventLink`,
   `EventLinks`, `LinkHandlersCommand`, `ProjectRooms`), 745 of tests.
 - **Not run, found and not fixed:** OPEN.md "F.8".
+
+*PLAN.md's text of this task, moved here when the docs were trimmed (2026-12-06):*
+
+- [x] **F.8 Event handlers linked at a build** (the user, 2026-12-05; built 2026-12-06, LOG.md "F.8").
+  The editor's build warned about a function with an event's default name on an empty event
+  ("looks like an event handler, but is not linked"); it now writes the function's name into the event, in the
+  model and so in the Events tab, `Game.agf` and the room's `data.xml`. **Decided:** the link is made by the
+  editor at a build and stored, not resolved by a convention when the game data is written: a stored name
+  survives a rename of the object, the Events tab shows what runs, and the project stays one that upstream's
+  editor builds alike; the C++ tools are not touched, so a game built by `agsbuild` alone links nothing ("this
+  is editor work"). A name set by hand stays (one function for several events); an event whose default-named
+  function already is another event's handler of the same object stays empty; an object without a script
+  name has no default name.
+  **The default name has one definition** (`GameObjectEvents.HandlerPrefix`, `HandlerScriptFile`,
+  `DefaultHandlerName` in `AGS.Types`): `<prefix>_<suffix>`, the prefix a character's, inventory item's,
+  control's, room object's or hotspot's script name, a GUI's name, `room` for a room, a region's script name or
+  `region<ID>`; the suffix the event's (`ScriptFunctionAttribute`), a cursor event's the cursor's event function
+  name or event name; the script the object's `ScriptModule`, a control's GUI's, the room's script. The "..."
+  button of the Events tab, the GUI editor's double-click, the build's scan and the linking use it.
+  **Where it runs:** `AGSEditor.BuildGame`, before the save that the tools read (Build EXE, Run, `/compile`, the
+  MCP server's `build`): the panes' text and the files changed on disk go into the scripts, the function lists
+  that are missing or stale are made again, then the game's objects and the room loaded in its pane are linked
+  by one `LinkHandlersCommand` on `AGSEditor.Changes` (an undo takes the names out again, a cursor event's
+  entry included); every other room is linked when the build's room pass loads it (once per build, as before)
+  and only its `data.xml` is written, at once. One information line per link in the build's messages.
+  **Not done:** a warning for a function that looks like a handler of an object that does not exist; the
+  convention in the tools.
 
 ### 6.3: the second slice's inventories and probes
 
@@ -6785,6 +7308,51 @@ same refusals (the game runs; a file changed on disk).
   laptop passed. No parity run: no load or save code changed.
 - Left: OPEN.md "6.3 MCP, the tool `compile`".
 
+*PLAN.md's text of this task, moved here when the docs were trimmed (2026-12-06):*
+
+  the game). Both points that were not verified were run before the design (LOG.md "6.3: the MCP server's
+  first slice"): redirected stdio of the GUI-subsystem `AGSEditor.exe` works; a script that is not open in a
+  pane was never read again, which the slice changed.
+  *First slice, built 2026-12-05* (LOG.md "6.3: the MCP server's first slice"; decided by the user that day):
+  the server is in the running editor, behind the preference "MCP server" (off by default), on a named pipe
+  of the project's folder for the current user; `AGSEditor.exe /mcp <project folder>` is the bridge a client
+  starts, which answers the protocol itself (the handshake revisions up to `2025-11-25` and the revision
+  `2026-07-28`) and passes each tool call to the pipe. Tools: `get_state`, `list`, `describe`, `get`, `set`,
+  `undo`, `redo`, `save_all`, `build`, over `AGS.Editor.Core` (`Changes/`, `Model/`, `Mcp/`). A change is an
+  `IProjectCommand` on `AGSEditor.Changes` (`CommandStack`), which `ProjectFile.Save` marks saved; the model
+  part of the editor's property handlers is `EditRules`, which the handlers and `set` both call; a value is
+  what the property grid shows and takes. `set` refuses what asks a question, renames files or needs native
+  code (color depth, resolution, text format, a dialog's script name, a font's file, a button's image, the
+  build targets, rooms, the events tab, custom properties), and `describe` says so; `set` and the grid alike
+  refuse a view or sprite number the game does not have and a color text that cannot be read; `set` takes
+  `null` to put a text back to never set. A script unmodified in
+  memory and changed on disk is read again before a save, a build, a pass over all scripts and each call; one
+  changed on both sides is a conflict that `save_all` refuses, as it refuses when `Game.agf` or a dialog's
+  `.xml` changed on disk. Left for the next slices: `create`, `delete`, `find_usages`, `render`, `show`, `run`,
+  and what `set` refuses.
+  *Second slice, built 2026-12-06* (LOG.md "6.3: the MCP server's second slice"; the user's choices of that
+  day, after a design report with eight choices shown as code): what `set` refused. **Rooms
+  are documents:** `Rooms/<n>` is the whole room with its lists `Objects`, `Hotspots`, `Regions`,
+  `WalkableAreas`, `WalkBehinds`, in its pane or not; a room read by the server is held in memory, one
+  instance per number (`ProjectRooms.Open`, `Game.HeldRooms`), and the pane adopts that instance; `Room.Modified`
+  is the one mark that memory may differ from the file (a command and a pane edit set it, a read never does),
+  a save writes the held rooms that carry it; a room dropped without a save cuts the stack's history
+  (`CommandStack.ForgetHistory`). The watcher's reload reads the whole room; the server reads an unmodified
+  room again when its file changed and reports a modified one as a conflict that `save_all` and `build`
+  refuse; a file put back to what a save would write is not changed. **Events** are properties of the object
+  (`describe` gives the signature, the default name, the script and whether it has the function; `set` links
+  by hand, the build links by name: F.8), **custom properties** the child `<entity>/Properties`. A button's
+  image, the properties hidden by an object's state, a dialog's script name (its files move at once, as in the
+  grid) are taken; `list` gives folders and, on request, values; a `set`'s result names what else changed on
+  the object. **Undo and Redo are in the File menu**; an undo is refused when the object no longer holds what
+  the command wrote. Still refused, each with where it is changed: a room's number and mask resolution, the
+  custom property schema, the build targets, a font's file, color depth, resolution, text format, a script's
+  module information. Left for the next slices: `create`, `delete`, `find_usages`, `render` (a sprite or a
+  GUI as a picture), `show`, `run`, a reload of the project (OPEN.md "6.3 MCP, the second slice").
+  *`compile`, 2026-12-06* (LOG.md "6.3: the MCP server's tool `compile`"): a tenth tool over
+  `AGSEditor.BuildGameForRun`, the build that Run does before it starts the game: the changed scripts and
+  rooms into `_Debug`, nothing packed, no build target touched; `build` stays the Build EXE.
+
 ### The push of 2026-12-05 and the start of phase 6
 
 - **Pushed:** `949e2eaf6..770dfa6f3` (39 commits: 4.4 for the graphics drivers, 4.5 batch 10, the debug-only
@@ -6802,6 +7370,34 @@ same refusals (the game runs; a file changed on disk).
   not run with a GCC database.
 - **Corpus:** the two private AGS 4 games resaved with the editor of `pre-6.3`, twice each: `Game.agf` is
   rewritten with the same bytes as the input, nothing else changes.
+
+### The docs trimmed for agents: history moved out
+
+2026-12-06: `AGENTS.md`, `STYLE.md`, `OPEN.md` and PLAN.md's finished tasks were trimmed of history, dates and
+repeated facts; the editor's rules went into a document of their own, `docs/refactor/EDITOR.md`. History that no
+other entry held was moved here:
+
+- **Shared helpers** (STYLE.md "Shared helpers", `Script/check_helpers.py`): four reviews of upstream PR #3190 asked
+  for the same thing: a private `UnescapeText` next to `StrUtil::Unescape`, `EscapeText` and `EscapeUnescapedQuotes`
+  that belonged in `StrUtil`, a second `WriteTRA` next to the first.
+
+*PLAN.md's "Next up" as it stood before the trim (its introduction and rows 0, 1 and 1a):*
+
+Kept current as tasks land. Model and effort are recommendations for an AI session. The open items of finished
+tasks are in [OPEN.md](OPEN.md). Done (dates, measurements and bugs found on the way: [LOG.md](LOG.md)): phases
+0–2, 3.1, 3.2 (with 3.2c), 3.3, 3.4-1 to 3.4-4, 3.5, 3.7, 4.1, 5.1 steps 1 to 3, 5.1a, 5.2, 5.3,
+5.5 steps 1 to 4, 5.8, 5.9 steps 1 to 4 (step 3: the character, where it stops), 5.10 (closed with three operations left as copies), 5.11, 5.12, 5.13, 5.14, 5.15, 5.16, 2.10a, 2.10b item 2, 6.7a, 6.7d, 6.9, 7.1 (but 7.1n), F.1 (gamepad vibration, a feature), 5.17, F.3 (but its run on GLES2), F.5 (the player's preferred languages, a feature), F.6 (script names for sprites, a feature), 4.4 for the graphics drivers, 6.0 step 1, 6.6, 6.3's first step (the cuts 1 to 4), and 6.10. The commits of 2026-12-01 (5.9 step 4, 5.8 step 2, 5.10, the script API level floor): LOG.md "The commits of 2026-12-01", "The script API level floor". Left of 5.9: step 5 (`RoomDef`, with 6.7e, and `GameDef`). The fork does not
+wait for upstream review: a fork-only move that would conflict with an open offer is preceded by a tag of the
+pre-move tree for `port.py`. The redesign of the engine is closed, and everything up to F.6 is pushed (`770dfa6f3`, 2026-12-05, tag `pre-phase-6`, with a full CI run and a
+macOS run, both green: LOG.md "The push of 2026-12-05"; the commits of phase 6 after it are local); 5.15 (the script VM
+decoded at load, the one step meant to make the engine faster than upstream's) and 5.16 (a call into the engine
+as one instruction) are done; phase 6 is started (2026-12-05), 5.4 to 5.7 are open beside it, and
+no new redesign of the engine is opened before those. 5.17 (the graphics drivers) comes first: a cleanup of the
+host ring, not a redesign. 5.5 step 5 is postponed by the user (2026-12-01), not waiting on a decision.
+
+| 0 | **Phase 6, the editor.** Done 2026-12-05: 6.0 step 1, 6.6 (the tests, `/resave`, `compare_projects.py`), 6.3 cuts 1 to 4 (`AGS.Editor.Core`: the upgrade, the load and the save run in the core, 908 editor tests, parity with the editor of `pre-6.3` on the test games and the private corpus). **By the user:** a run of the editor by hand (open, the upgrade wizard on an old project, a save). **No push yet** (the user, 2026-12-05): phase 6 goes further first, since its local history may still be rewritten; `6f1d21cdf`, the tidy fix for the red Verify run, is the first of the local commits. **Decisions waiting** (each written out where named): 6.0 step 2, abstract or move the plugin surface (PLAN.md 6.0); the unreachable upgrade steps, delete or move (OPEN.md "3.4-2"); 6.1's `net48`, the laptop's .NET SDK component and a probe branch for the CI steps (PLAN.md 6.1); what the editor does with a file it cannot read (PLAN.md 6.5); the rooms' optional upgrade step (OPEN.md "6.6"). 6.10 (the save question only when a save would change something). **The three dialog defects of OPEN.md "6.10 inventory" were run (2026-12-05): all confirmed, in the fork and in upstream's editor, and fixed here the same day by the user's decision (LOG.md "The dialog defects of the 6.10 inventory"; `b21ca22b9`, `7f4efbe20`, `5dd8d4e91`); upstream is U.11; a speech numbering that ends with an error stays as it is.** **Done 2026-12-05: the first slice of the MCP server** (PLAN.md 6.3's note, LOG.md "6.3: the MCP server's first slice"): the pipe and the stdio bridge (`AGSEditor.exe /mcp <project folder>`), `get_state`, `list`, `describe`, `get`, `set`, `undo`, `redo`, `save_all`, `build`, a command stack that a save marks, the scripts read again from disk. Two sessions of a real client (Claude Code in VS Code, on a private AGS 4 game) were run the same day and what they found is fixed. **Built 2026-12-06: F.8** (the editor links event handlers by their default names at a build, PLAN.md F.8) **and the server's second slice** (PLAN.md 6.3's note, LOG.md "6.3: the MCP server's second slice"): rooms as documents, events and custom properties, a button's image, a dialog's script name, hidden properties, undo and redo in the File menu. The user's own client ran on the real game (2026-12-06, with the first slice's texts in its conversation); its findings and the user's notes on token cost are fixed (round 3, LOG.md). Two reruns of the client in new conversations confirmed them. A cost round followed (`list` is a table, the texts are about a third shorter), and the commits. **Decided by the user (2026-12-06):** a Build EXE that fails behaves as the editor's does. **Next:** the server's third slice, design first: pictures and sprites (a sprite and a contact sheet of sprites as pictures, an import from a file or from a sheet's rectangles, a replace from a file: OPEN.md "6.3 MCP, the second slice"), then `create` and `delete`. The tool `compile` followed the same day (what Run builds before it starts the game, without the build targets: LOG.md "6.3: the MCP server's tool `compile`") | The safety net exists and the first moves hold; the load and the save are in the core | Fable 5.2 designs and reviews; Opus 5.5, `high`, builds in a worktree (`.compare/helpers/60/` has the build, parity and smoke helpers) |
+| 1 | **4.5 + 3.6 on what had no comment pass**: batches 9 and 10 are done (2026-12-02 and 2026-12-03, LOG.md "Batch 9", "Batch 10": every file outside the compiler, the tests and `Plugins/agspalrender`, under the new comment rules; findings OPEN.md "4.5 batch 10"). The tests get no pass of their own (STYLE.md "Tests", 2026-12-03: their comments are fixed when a test is edited; their TODO/FIXMEs, stale names and camelCase locals were cleaned the same day). Left: `Plugins/agspalrender` (after 7.2), `Engine/gfx/ogl_headers.h` (50 lines), and the compiler (`Compiler/`), which waits for a plan by function groups. Files without a pass: `.compare/helpers/b10/untouched.py`; brief `.compare/briefs/brief-45-batch10.md` (agents never run `prepush.py`) | Comments that say what a declaration's signature does not, nothing for the obvious (STYLE.md "Comments", 2026-12-02) | Sonnet 5.5, `medium`, parallel subagents, Opus 5.5 supervises; the compiler's plan Fable 5.2 |
+| 1a | **F.4 Directional walking** (the user, 2026-12-04): steps 1 and 2 done and committed 2026-12-04 (not pushed); left: a run in a game, the auto-test case with the test game's next release | A game played with a stick; the design is done (WALK-DIRECTION.md) | Opus 5.5, `high` |
 
 ### Open items from finished tasks
 

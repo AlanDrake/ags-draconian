@@ -60,7 +60,8 @@ use takes the direct form. A definition read more than once, or once inside a lo
 game.Def();` after the `game` local. **A loop does not reload the accessor**: a helper called for each drawn or
 updated entity takes the contexts from its caller as its first parameters, in the order `Game &`, `Room &`,
 `EngineServices &` (`update_object_scale(Game &, Room &, ...)`). The reason is the extra pointer load on the draw
-and update loops; it was measured at a few instructions a function (LOG.md "5.1a step 4a").
+and update loops; it was measured at a few instructions a function (LOG.md "5.1a step 4a"). No campaign against
+`Game::Current()`: a function is converted when it is edited anyway.
 
 ### Placements that are easy to get wrong
 
@@ -759,7 +760,8 @@ float (PLAN.md 5.10 item 5). The script functions stay per type (C3) and call th
 the game does: a sprite freed or replaced in a game aside drops no texture and calls no sprite user, a script shader
 disposed there deletes no driver shader. Sprite numbers and shader numbers are per game and the caches are keyed by
 number: without this, ending a refused game would delete the running game's shader of the same number. Code reached
-aside must not load a room, export to the script system, call a plugin or touch the driver. The driver's shader programs
+aside must not load a room, export to the script system, call a plugin or touch the driver (only `ExportGameEntities`,
+once, gives addresses to the script system). The driver's shader programs
 and instances are derived from the running game's script objects: all are deleted when a game is suspended and built
 again by `RestoreShaders` when one is entered or resumed.
 

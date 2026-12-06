@@ -1,6 +1,6 @@
 # AGS Draconian code style
 
-For all first-party code. It formalises the style the newer upstream code (`Common/util`,
+For all first-party code. It formalizes the style the newer upstream code (`Common/util`,
 `Common/game`, `Engine/game`, `Compiler/script`) already follows. **[enforced]** rules are checked by
 CI; the rest in review.
 
@@ -57,9 +57,9 @@ docstring).
 - 4 spaces, no tabs, 120 columns; Allman braces for functions, classes, namespaces and control
   statements.
 - Every `if`/`for`/`while` body on its own line. Braces optional for one statement, required if any
-  branch of the same `if`/`else` chain has them (a review rule: no clang-tidy setting of
-  `readability-braces-around-statements` matches it, so the check is off; the gate's
-  `readability-misleading-indentation` catches a second statement indented as if it were in the body).
+  branch of the same `if`/`else` chain has them (a review rule: `readability-braces-around-statements` cannot
+  express it and is off; the gate's `readability-misleading-indentation` catches a second statement indented as if it were in
+  the body).
 - Namespace contents not indented; access specifiers at the class's level.
 - `Bitmap *bmp`, `const String &name`; short inline members may stay on one line.
 
@@ -106,10 +106,9 @@ private:
   `texx`, `widd`, `iit`, `vii`, `charid`, `objid`, `invi`, `newval`, `newwid`, `newhit` are on the `refactor_metrics.py` watchlist and banned in new code
   **[enforced]**: `tidy_diff.py` flags a new variable or parameter so named.
 - **One concept, one name:** a `Character*` is `ch` (or `character`) everywhere, not `chaa`,
-  `chap`, `chin`, `chinfo`, `char1` or `chi`. Name the concept, not the struct: `ch` stayed right when
-  `CharacterInfo` became the definition `CharacterDef` and the engine's character a `Character` (PLAN.md
-  5.1a). A definition beside its live object is `def` (`explicit Character(const CharacterDef &def)`); the
-  word is not reserved, since `def` is also a default value in older code.
+  `chap`, `chin`, `chinfo`, `char1` or `chi`. Name the concept, not the struct: `ch` is a `CharacterDef` and a
+  `Character` alike. A definition beside its live object is `def` (`explicit Character(const CharacterDef &def)`);
+  the word is not reserved, since `def` is also a default value in older code.
 - **Reserved names** mean exactly one thing in first-party code, so a reader never has to check
   **[enforced]** (`tidy_diff.py` flags a variable or parameter so named with another explicit type;
   `auto` is not checked): `ch` = a character (`Character`, its definition `CharacterDef`, the plugin API's
@@ -122,23 +121,24 @@ private:
   `new_width`, not `newval`, `newwid`. A name is added here once the code uses it for nothing else.
 - Booleans are predicates (`is_visible`, `HasAlpha()`, `_needsRedraw`); functions are verbs, types
   nouns; ambiguous units go in the name (`delay_ms`, `volume_percent`, `speed_fps`). A boolean field takes
-  a prefix that says so where the sense allows it (the user, 2026-11-16): `Is` for a state (`IsEnabled`,
+  a prefix that says so where the sense allows it: `Is` for a state (`IsEnabled`,
   `IsPaletteShared`), `Has` and `Needs` where they fit (`HasSpeechVoice`). An instruction to act
   starts with its verb, which says it already (`ShowPlayerCharacter`, `ProcessIdleThisTime`,
   `KeepScreenDuringInstantTransition`); `Do` is for the rare name that cannot be turned to start with one. This is the engine's convention for its own fields, whatever type holds the flag (a
   region's `IsEnabled` is a `char` that takes a save's byte, a room state's `IsVisited` an `int`); a flag
   that only ever holds 0 or 1 becomes a `bool` when that changes nothing a game or a save can see. The
   script's names are another matter and do not follow (`Region.Enabled`, `game.disable_antialiasing`).
-  **A boolean is named for the positive sense** (the user, 2026-11-16): `IsEnabled`, `ShowPlayerCharacter`,
+  **A boolean is named for the positive sense**: `IsEnabled`, `ShowPlayerCharacter`,
   never `IsDisabled` or `IsPlayerCharacterOff`. A flag that a file, a save or the script holds with the
   negative sense is turned round where it is read from and written to that side, which keeps its old
-  polarity (`game.disable_antialiasing` reads `!IsAntialiasingEnabled`); the turn is a behaviour-neutral
-  change of its own, with a test, not part of a rename.
-- **A field is named for what it does, not for what an older interface calls it** (the user, 2026-11-16): a
-  view frame's `speed` is added to the animation's delay, so the field is `Delay`. Where the script's name
-  differs, it goes in the trailing comment (`// script: Speed`), as for `Zoom` and `TintLevel`.
-- **No new mutable globals.** The existing ones (`game`, `play`, `thisroom`, `croom`, `objs`, ...)
-  move into context objects in PLAN.md phase 5; don't mass-rename them before that.
+  polarity (`game.disable_antialiasing` reads `!IsAntialiasingEnabled`); the turn is a behavior-neutral
+  change of its own, with a test, not part of a rename. A script switch with a negative name in `GameState`
+  stays the script's `int` and the logic asks a positive predicate (RUNTIME-SPLIT.md 2, "`Game`").
+- **A field is named for what it does, not for what an older interface calls it**: a
+  view frame's `speed` is added to the animation's delay, so the field is `Delay`. Where the script's or the
+  Editor's name differs, it goes in the trailing comment (`// script: Speed`), as for `Zoom` and `TintLevel`.
+- **No new mutable globals:** a new value is a member of its context (`EngineServices`, `Game`, `Room`;
+  RUNTIME-SPLIT.md 2); the globals that stay are listed in `EXTERN_ALLOWED` (`Script/check_layers.py`).
 
 ### Headers and includes
 
@@ -171,30 +171,22 @@ private:
 - `auto` when the type is obvious from the right-hand side or an iterator; no C-style casts.
 - Fixed-width integers (`int32_t`, `uint8_t`) for anything serialized (game data, saves, the
   script ABI); plain `int` / `size_t` elsewhere.
-- A definition or state struct (`XDef`, `XState`; PLAN.md 5.1a) is an **aggregate**: public data members with
+- A definition or state struct (`XDef`, `XState`) is an **aggregate**: public data members with
   initializers, no constructor written out, no virtual function. Each data member has one row in the struct's
-  field table, which is in its source file (`util/field_table.h`: `Field<&CharacterState::Z>("Z")`, with
-  `FieldRole::Derived` for a field computed from others, `OpaqueField` for a cache or a pointer), and the
-  struct declares `static AGS::Common::FieldTable<X> Fields();`, which returns the table with its name
-  (`return {"X", kXFields};`). The `static_assert(FieldsCoverStruct(...))`
-  under the table fails the build for a field without a row **[enforced]**. A row says what the field is and
-  nothing else: its default is the member initializer, and what happens when it changes stays in functions
-  (RUNTIME-SPLIT.md 6). Every `XDef` and `XState` has its table but `RoomDef` and `GameDef`.
-- **A table's name and a row's name are a part of the save format** (PLAN.md 5.12): a save holds a struct as a
-  record of its `Saved` rows under those names, so both stay when the C++ type or member is renamed, and no two
-  tables have the same name. A change of what a save holds (a `Saved` row added, dropped or renamed, a role
-  that changed, a block's layout) takes `kSaveRev_Current` up by one (`Engine/game/save/savegame.h`) and the
-  snapshot `Engine/test/data/save_schema.txt` is written again (`SaveSchema.MatchesTheSnapshot` says how)
+  field table, in its source file; the `static_assert(FieldsCoverStruct(...))` under the table fails the build for a
+  field without a row **[enforced]**. The form of a table and its rows, and what a row does not hold:
+  RUNTIME-SPLIT.md 6. Every `XDef` and `XState` has its table but `RoomDef` and `GameDef`.
+- **A table's name and a row's name are a part of the save format**: both stay when the C++ type or member is
+  renamed, and no two tables have the same name. A change of what a save holds (a `Saved` row added, dropped or
+  renamed, a role that changed, a block's layout) takes `kSaveRev_Current` up by one (`Engine/game/save/savegame.h`)
+  and the snapshot `Engine/test/data/save_schema.txt` is written again (`SaveSchema.MatchesTheSnapshot` says how)
   **[enforced]** by that test; a meaning that changes under an unchanged name and type is the case no test
-  sees: it also needs a step in `UpgradeRestoredGame`.
+  sees: it also needs a step in `UpgradeRestoredGame` (RUNTIME-SPLIT.md 6a).
 
 ### Shared helpers
 
 Before writing a function that works on text, bytes, paths or files in general (nothing in it is about
-the task at hand), look for it: `grep -rn "<the word>" Common/util Common/data/data_helpers.h`. Four
-reviews of upstream PR #3190 asked for the same thing: a private `UnescapeText` next to
-`StrUtil::Unescape`, `EscapeText` and `EscapeUnescapedQuotes` that belonged in `StrUtil`, a second
-`WriteTRA` next to the first.
+the task at hand), look for it: `grep -rn "<the word>" Common/util Common/data/data_helpers.h`.
 
 - The shared function is used. Where it falls short it is **extended** (a parameter, a case), with a
   test in `Common/test`, not copied with one line changed.
@@ -224,7 +216,7 @@ reviews of upstream PR #3190 asked for the same thing: a private `UnescapeText` 
 
 - New and rewritten functions stay under **4 levels of nesting and 7 parameters**
   (`readability-function-size`); early returns over nested `if` pyramids; no new `goto`.
-- **A function's length is not limited** (the user, 2026-11-22). A long function that reads from top to bottom
+- **A function's length is not limited.** A long function that reads from top to bottom
   stays whole: its order of events is on the page. A piece becomes a function of its own when it is used in
   more than one place, when it needs a test of its own, or when that ends state shared across a long stretch;
   never to reach a line count, and not as a helper called once that the reader has to look up. A long stretch is
@@ -232,14 +224,10 @@ reviews of upstream PR #3190 asked for the same thing: a private `UnescapeText` 
 - **No new `quit()` in library-level code** (`Common/`, engine subsystems): return `HError` /
   `HGameFileError`, or log and recover. Only the top-level engine loop decides to abort.
 - A script API function is a plain function, `Type_Member` (or better a member of the engine object), in the
-  domain file under `Engine/game/`, declared in its header. One row of the table in
-  `Engine/game/script_api/<type>_api.cpp` binds it: `ScMethod<&Character_AddInventory>("Character::AddInventory^2")`
-  when its first parameter is the object the script calls it on, `ScStatic<&Random>("Random")` when there is
-  none. The binder (`script/script_binder.h`) makes the wrapper the VM calls from the function's signature, so
-  there is no wrapper to write. Where the script expects something the signature does not say, the row says so
-  with a tag (`ScVoidResult`, `ScBoolArg<1>`; the list is in `script_binder.h`). A function whose last parameter
-  is a formatted text is bound with `ScMethodFormat` or `ScStaticFormat` and a C variadic `ScPl_*` function for
-  plugins. An `Sc_*` function is written by hand only for what no row can say (`Sc_System_Log`).
+  domain file under `Engine/game/`, declared in its header, and bound by one row of the table in
+  `Engine/game/script_api/<type>_api.cpp`; the binder (`script/script_binder.h`) makes the wrapper from the
+  signature, so there is no wrapper to write. The rows, their tags and the declaration in `agsdefns.sh`:
+  `Engine/game/README.md` "Script bindings".
 
 ### Portability
 
@@ -267,7 +255,7 @@ MSVC is the local compiler; each rule is a CI break it let through (LOG.md task 
 
 A change that is not meant to make something faster must not make it slower in the builds given to
 users: MSVC Release (`/O2`), GCC and Clang Release (`-O3`, LTO). Debug builds are used internally only
-and do not count (2026-11-06). A fix for a sanitizer report, a warning or a lint finding is such a
+and do not count. A fix for a sanitizer report, a warning or a lint finding is such a
 change. What the first case taught is marked [1.5b-3] (LOG.md).
 
 - **Hot paths:** the script VM (`Engine/script/`) and what it calls per instruction; the loops over
@@ -287,9 +275,9 @@ change. What the first case taught is marked [1.5b-3] (LOG.md).
   call with GCC's `_FORTIFY_SOURCE=3` (Ubuntu's default) when the size of the destination is known.
 - **An integer at an address that may be misaligned** is read and written with `Memory::ReadInt32` and
   its siblings (`util/memory.h`): they go through the unaligned types of `platform/types.h`, which are
-  defined behaviour and the same load or store as the cast pointer they replace [1.5b-3].
+  defined behavior and the same load or store as the cast pointer they replace [1.5b-3].
 - A new allocation, `String` or container copy, virtual or `std::function` call, lock or log line
-  inside a loop over pixels, script instructions, samples or bytes is a behaviour change to measure,
+  inside a loop over pixels, script instructions, samples or bytes is a behavior change to measure,
   not a detail of a refactoring.
 
 ### Comments
@@ -307,7 +295,7 @@ change. What the first case taught is marked [1.5b-3] (LOG.md).
     case exists); a new one one is unsure of is not written.
   - **No comment for symmetry:** one function of a group needing a comment does not give its neighbors one.
   - A comment that only makes up for a bad name stays, and the name is reported (4.2 renames functions).
-  - Section banners stay (the user, 2026-12-02), as do field comments that give a unit, a sentinel or the
+  - Section banners stay, as do field comments that give a unit, a sentinel or the
     script's name.
 - **Worth a comment:** an order or invariant the code depends on, a tie to code elsewhere, something
   kept for the compatibility contract (name it: "C3, script ABI"), a hot path that was measured. The
@@ -361,8 +349,8 @@ Layout and naming are in `/.editorconfig`, mirroring the existing code:
 
 Extends `CONTRIBUTING.md` (one program per commit, prefixes like `Engine:`, 72-character title):
 
-1. **Mechanical and behavioural changes never share a commit**: a commit is format-only,
-   rename-only, move-only, delete-only, or a behaviour change.
+1. **Mechanical and behavioral changes never share a commit**: a commit is format-only,
+   rename-only, move-only, delete-only, or a behavior change.
 2. Titles name the kind: `Engine: [rename] chaa -> ch in character.cpp`, `Common: [format] util/`,
    `Engine: [move] route_finder -> game/navigation/`.
 3. Every format-only commit's hash goes into `.git-blame-ignore-revs`.

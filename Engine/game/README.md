@@ -67,3 +67,16 @@ old script API (`Display()`, `SetGlobalInt()`) are in `global_api.cpp`; `exports
 register all the tables. The files of `script_api/` are the only ones in the game ring that include
 `script/script_api.h` (the text formatting of the `ScPl_*` functions) directly (`check_layers.py` enforces
 it).
+
+**A property that only returns or assigns a data member of the script object, or tests or sets one bit, has no
+function:** its row binds the member (`ScMethod<&FieldGetter<Character, &Character::Z>>("Character::get_Z")`,
+`FieldSetter`, `FlagGetter`, `FlagSetter`). A check, a clamp or a call after the write needs a function.
+`Script/bind_fields.py` converts existing functions, only where the code stays identical.
+
+**The declaration goes with it:** a new function or property is declared in
+`Editor/AGS.Editor/Resources/agsdefns.sh` in the same change. `ScriptApiHeader.*` (`compiler_test`) compares the
+header's imports with `Engine/test/data/script_exports.txt`; a name registered and not declared, or declared and not
+registered, fails unless `Engine/test/data/script_api_drift.txt` lists it under its reason (the list is exact: a name
+that is fixed is taken out of it).
+
+The script reads game state (`game.*`) by offset, not through a binding (`Engine/game/dynobj/script_game.cpp`; C3).
