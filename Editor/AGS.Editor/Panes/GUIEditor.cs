@@ -1388,13 +1388,8 @@ namespace AGS.Editor
 
 		private void CreateScriptFunctionForGUIItem(string eventHandler, object objectToCheck, PropertyInfo property)
 		{
-			string itemName;
-			if (objectToCheck is GUI)
-				itemName = ((GUI)objectToCheck).Name;
-			else
-				itemName = ((GUIControl)objectToCheck).ScriptName;
-
-			if (string.IsNullOrEmpty(itemName))
+			string itemName = GameObjectEvents.HandlerPrefix(objectToCheck);
+			if (itemName == null)
 			{
 				Factory.GUIController.ShowMessage("You need to give this a name before you can create a script for it. Set the Name property in the properties grid to the right.", MessageBoxIcon.Warning);
 				return;
@@ -1404,7 +1399,8 @@ namespace AGS.Editor
 			if (paramsAttribute.Length > 0)
 			{
 				property.SetValue(objectToCheck, ScriptFunctionUIEditor.CreateOrOpenScriptFunction(
-                    eventHandler, itemName, property.Name, (ScriptFunctionAttribute)paramsAttribute[0], _gui.ScriptModule), null);
+                    eventHandler, itemName, property.Name, (ScriptFunctionAttribute)paramsAttribute[0],
+                    GameObjectEvents.HandlerScriptFile(objectToCheck)), null);
 			}
 		}
 

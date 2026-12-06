@@ -120,6 +120,7 @@
     <Compile Include="Editor\EditRulesTests.cs" />
     <Compile Include="Editor\EditorCallDispatcherTests.cs" />
     <Compile Include="Editor\EntityPathsTests.cs" />
+    <Compile Include="Editor\EventLinksTests.cs" />
     <Compile Include="Editor\ExternalEditTests.cs" />
     <Compile Include="Editor\GameColorsTests.cs" />
     <Compile Include="Editor\GridParityTests.cs" />
@@ -160,6 +161,7 @@
     <Compile Include="Types\BaseListSelectTypeConverterTests.cs" />
     <Compile Include="Types\FileStampTests.cs" />
     <Compile Include="Types\GameTests.cs" />
+    <Compile Include="Types\GameObjectEventsTests.cs" />
     <Compile Include="Types\GameXmlRoundTripTests.cs" />
     <Compile Include="Types\PaletteEntryTests.cs" />
     <Compile Include="Types\ProjectSamples.cs" />

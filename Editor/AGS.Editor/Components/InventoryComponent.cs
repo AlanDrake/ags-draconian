@@ -327,12 +327,10 @@ namespace AGS.Editor.Components
         private void ScanAndReportMissingEventHandlers(GenericMessagesArgs args)
         {
             var errors = args.Messages;
-            //var events = GameObjectEvents.GetEvents(typeof(Character));
-            //var scriptFunctions = GameObjectEvents.GetScriptFunctions(inv);
             foreach (InventoryItem inv in _agsEditor.CurrentGame.InventoryItems)
             {
                 _agsEditor.Tasks.ScanAndReportMissingEventHandlers(inv, "Inventory", "InventoryItem",
-                    inv.ScriptName, inv.ID, inv.ScriptModule, true, errors);
+                    inv.ScriptName, inv.ID, -1, null, null, errors);
             }
         }
     }

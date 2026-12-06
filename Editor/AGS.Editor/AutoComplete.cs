@@ -398,8 +398,24 @@ namespace AGS.Editor
             ApplyManagedBase(newCache, structsLookup);
             GenerateDynamicArrayStructs(newCache, structsLookup);
 
+            newCache.ParsedText = originalText;
             scriptToCache.AutoCompleteData.CopyFrom(newCache);
 			scriptToCache.AutoCompleteData.Populated = true;
+        }
+
+        /// <summary>
+        /// Makes the script's cache again (ConstructCache) when it is missing or was made from another text
+        /// than the script holds: a pane's text copied into the script, the file read again, a text written
+        /// by other code. A cache that is current stays.
+        /// </summary>
+        public static void ConstructCacheIfStale(Script scriptToCache, IEnumerable<Script> importScripts)
+        {
+            ScriptAutoCompleteData cache = scriptToCache.AutoCompleteData;
+            if (cache.Populated && string.Equals(cache.ParsedText, scriptToCache.Text, StringComparison.Ordinal))
+            {
+                return;
+            }
+            ConstructCache(scriptToCache, importScripts);
         }
 
         private static void ApplyManagedBase(ScriptAutoCompleteData data, List<ScriptStruct> structsLookup)

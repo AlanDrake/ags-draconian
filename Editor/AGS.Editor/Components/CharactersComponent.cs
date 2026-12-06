@@ -444,7 +444,7 @@ namespace AGS.Editor.Components
             var errors = args.Messages;
             foreach (Character c in _agsEditor.CurrentGame.Characters)
             {
-                _agsEditor.Tasks.ScanAndReportMissingEventHandlers(c, "Character", "Character", c.ScriptName, c.ID, c.ScriptModule, true, errors);
+                _agsEditor.Tasks.ScanAndReportMissingEventHandlers(c, "Character", "Character", c.ScriptName, c.ID, -1, null, null, errors);
             }
         }
     }

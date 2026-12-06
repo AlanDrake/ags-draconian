@@ -809,11 +809,7 @@ namespace AGS.Editor.Components
                 if (room.Modified)
                 {
                     SaveImages(room, false);
-                    using (var writer = new XmlTextWriter(room.DataFileName, Types.Utilities.UTF8))
-                    {
-                        writer.Formatting = Formatting.Indented;
-                        room.ToXmlDocument().Save(writer);
-                    }
+                    ProjectRooms.WriteDataXml(room.DataFileName, room.ToXmlDocument().Save);
                     room.Modified = false;
                 }
                 IsBeingSaved = false;
@@ -983,8 +979,7 @@ namespace AGS.Editor.Components
 
             // Scan after saving, because saving a room here is a more critical task,
             // and scanning is rather a extra aid.
-            if (!room.Script.AutoCompleteData.Populated)
-                AutoComplete.ConstructCache(room.Script, null);
+            AutoComplete.ConstructCacheIfStale(room.Script, null);
             ScanAndReportMissingEventHandlers(room, par.Errors);
 
             return null;
@@ -1610,11 +1605,7 @@ namespace AGS.Editor.Components
                 oldRoom.Number = numberRequested;
                 XDocument newRoomXml = XDocument.Load(tempNewRoom.DataFileName);
                 newRoomXml.Element("Room").SetElementValue("Number", numberRequested);
-                using (var writer = new XmlTextWriter(tempNewRoom.DataFileName, Types.Utilities.UTF8))
-                {
-                    writer.Formatting = Formatting.Indented;
-                    newRoomXml.Save(writer);
-                }
+                ProjectRooms.WriteDataXml(tempNewRoom.DataFileName, newRoomXml.Save);
 
                 // Move any other custom files found in the old room dir, and delete the old dir
                 FileOperations.SafeMoveDirectoryFiles(Path.Combine(_agsEditor.GameDirectory, oldRoomDirectory),
@@ -1956,24 +1947,25 @@ namespace AGS.Editor.Components
 
             if (evArgs.AllowCompilation)
             {
-                ScanAllRoomsForMissingEventHandlers(evArgs.Errors);
+                LinkAndCheckEventHandlersOfAllRooms(evArgs.Errors);
             }
         }
 
         /// <summary>
-        /// Reports the event handlers of every room that are missing or not linked, before the
-        /// build; agsbuild compiles the rooms and does not check them.
+        /// Before the build, as agsbuild compiles the rooms and does not check them: links the empty
+        /// events of every room but the loaded one to the functions of their default names, writing the
+        /// room's data.xml (the loaded room was linked with the game before the save: AGSEditor.BuildGame),
+        /// then reports the event handlers that are missing or not linked. Each room is loaded once.
         /// </summary>
-        private void ScanAllRoomsForMissingEventHandlers(CompileMessages errors)
+        private void LinkAndCheckEventHandlersOfAllRooms(CompileMessages errors)
         {
             foreach (UnloadedRoom unloadedRoom in _agsEditor.CurrentGame.RootRoomFolder.AllItemsFlat)
             {
+                bool isLoadedRoom = _loadedRoom != null && unloadedRoom.Number == _loadedRoom.Number;
                 Room room;
                 try
                 {
-                    room = (_loadedRoom != null && unloadedRoom.Number == _loadedRoom.Number) ?
-                        _loadedRoom
-                      : LoadRoomAsTemporary(unloadedRoom, errors, doLoadScript: true);
+                    room = isLoadedRoom ? _loadedRoom : LoadRoomAsTemporary(unloadedRoom, errors, doLoadScript: true);
                 }
                 catch (Exception ex) when (ex is IOException || ex is System.Xml.XmlException)
                 {
@@ -1981,15 +1973,56 @@ namespace AGS.Editor.Components
                     errors.Add(new CompileWarning($"Could not check the event handlers of room {unloadedRoom.Number}: {ex.Message}"));
                     continue;
                 }
-                if (!room.Script.AutoCompleteData.Populated)
+                AutoComplete.ConstructCacheIfStale(room.Script, null);
+                if (!isLoadedRoom)
                 {
-                    AutoComplete.ConstructCache(room.Script, null);
+                    LinkEventHandlersOfTemporaryRoom(room, errors);
                 }
                 ScanAndReportMissingEventHandlers(room, errors);
                 if (room != _loadedRoom)
                 {
                     UnloadRoom(room);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Links the room's empty events (EventLinks) and writes its data.xml at once, as the room is not
+        /// kept: data.xml only, since SaveRoomData writes the component's images, which are the loaded
+        /// room's. A room that cannot be written is a warning, and keeps its events.
+        /// </summary>
+        private void LinkEventHandlersOfTemporaryRoom(Room room, CompileMessages errors)
+        {
+            List<EventLink> links = EventLinks.Find(EventLinks.RoomObjects(room), EventLinks.ScriptData(null, room));
+            if (links.Count == 0)
+            {
+                return;
+            }
+
+            // The fix-ups that SaveRoomDirectly does before a write. Not its AttemptToGetWriteAccess, which
+            // shows a message box for a read-only file: here the write's own failure is the warning
+            PerformPreSaveChecks(room);
+            string notLinked = $"The event handlers of room {room.Number} were not linked: ";
+            foreach (EventLink link in links)
+            {
+                link.Apply();
+            }
+            try
+            {
+                ProjectRooms.WriteDataXml(room.DataFileName, room.ToXmlDocument().Save);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                for (int i = links.Count - 1; i >= 0; --i)
+                {
+                    links[i].TakeBack();
+                }
+                errors.Add(new CompileWarning(notLinked + ex.Message));
+                return;
+            }
+            foreach (EventLink link in links)
+            {
+                errors.Add(new CompileInformation(link.Description));
             }
         }
 
@@ -2493,28 +2526,30 @@ namespace AGS.Editor.Components
             return editor.TrySelectObjectByName(name);
         }
 
+        // Object<ID>, Hotspot<ID> and Region<ID> name an object in the messages only: the default names of
+        // the handlers are GameObjectEvents'
         private void ScanAndReportMissingEventHandlers(Room room, CompileMessages errors)
         {
-            _agsEditor.Tasks.ScanAndReportMissingEventHandlers(room, "Room", "Room", null, -1, room.Number,
-                room.ScriptFileName, true, room.Script.AutoCompleteData, true, errors);
+            _agsEditor.Tasks.ScanAndReportMissingEventHandlers(room, "Room", "Room", null, -1, room.Number, null,
+                room.Script.AutoCompleteData, errors);
 
             foreach (var obj in room.Objects)
             {
                 _agsEditor.Tasks.ScanAndReportMissingEventHandlers(obj, "Object", "Object",
-                    string.IsNullOrEmpty(obj.ScriptName) ? $"Object{obj.ID}" : obj.ScriptName, obj.ID, room.Number, room.ScriptFileName, false, room.Script.AutoCompleteData, true, errors);
+                    string.IsNullOrEmpty(obj.ScriptName) ? $"Object{obj.ID}" : obj.ScriptName, obj.ID, room.Number, null, room.Script.AutoCompleteData, errors);
             }
 
             foreach (var hot in room.Hotspots)
             {
                 _agsEditor.Tasks.ScanAndReportMissingEventHandlers(hot, "Hotspot", "Hotspot",
-                    string.IsNullOrEmpty(hot.ScriptName) ? $"Hotspot{hot.ID}" : hot.ScriptName, hot.ID, room.Number, room.ScriptFileName, false, room.Script.AutoCompleteData, true, errors);
+                    string.IsNullOrEmpty(hot.ScriptName) ? $"Hotspot{hot.ID}" : hot.ScriptName, hot.ID, room.Number, null, room.Script.AutoCompleteData, errors);
 
             }
 
             foreach (var reg in room.Regions)
             {
                 _agsEditor.Tasks.ScanAndReportMissingEventHandlers(reg, "Region", "Region",
-                    $"Region{reg.ID}", reg.ID, room.Number, room.ScriptFileName, false, room.Script.AutoCompleteData, true, errors);
+                    $"Region{reg.ID}", reg.ID, room.Number, null, room.Script.AutoCompleteData, errors);
             }
         }
 
@@ -2807,11 +2842,7 @@ namespace AGS.Editor.Components
             CompileMessages errors)
         {
             // Save room's data.xml
-            using (var writer = new XmlTextWriter(room.DataFileName, Types.Utilities.UTF8))
-            {
-                writer.Formatting = Formatting.Indented;
-                room.ToXmlDocument().Save(writer);
-            }
+            ProjectRooms.WriteDataXml(room.DataFileName, room.ToXmlDocument().Save);
 
             // Save room's script
             if (room.Script != null)
@@ -2987,13 +3018,7 @@ namespace AGS.Editor.Components
         }
 
         private Task SaveXmlAsync(XmlDocument document, string filename) => Task.Run(() =>
-        {
-            using (var writer = new XmlTextWriter(filename, Types.Utilities.UTF8))
-            {
-                writer.Formatting = Formatting.Indented;
-                document.Save(writer);
-            }
-        });
+            ProjectRooms.WriteDataXml(filename, document.Save));
 
         private Task SaveAndDisposeBitmapAsync(Bitmap bmp, string filename) => Task.Run(() =>
         {

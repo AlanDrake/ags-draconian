@@ -82,6 +82,7 @@
     <Compile Include="Changes\CommandStack.cs" />
     <Compile Include="Changes\DocumentKind.cs" />
     <Compile Include="Changes\IProjectCommand.cs" />
+    <Compile Include="Changes\LinkHandlersCommand.cs" />
     <Compile Include="Changes\ProjectDocument.cs" />
     <Compile Include="Changes\NothingChangedException.cs" />
     <Compile Include="Changes\PropertyChange.cs" />
@@ -108,6 +109,8 @@
     <Compile Include="Model\EntityChildren.cs" />
     <Compile Include="Model\EntityEntry.cs" />
     <Compile Include="Model\EntityPaths.cs" />
+    <Compile Include="Model\EventLink.cs" />
+    <Compile Include="Model\EventLinks.cs" />
     <Compile Include="Model\ProjectScripts.cs" />
     <Compile Include="Model\PropertyAccess.cs" />
     <Compile Include="Model\PropertyDescription.cs" />
@@ -120,6 +123,7 @@
     <Compile Include="ProjectFonts.cs" />
     <Compile Include="ProjectFormat.cs" />
     <Compile Include="ProjectPaths.cs" />
+    <Compile Include="ProjectRooms.cs" />
     <Compile Include="ProjectTranslations.cs" />
     <Compile Include="ProjectVersion.cs" />
     <Compile Include="ScriptNames.cs" />

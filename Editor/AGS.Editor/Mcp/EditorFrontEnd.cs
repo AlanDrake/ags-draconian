@@ -1,8 +1,6 @@
 ﻿using AGS.Types;
-using AGS.Editor.Components;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace AGS.Editor
 {
@@ -64,19 +62,13 @@ namespace AGS.Editor
         }
 
         /// <summary>
-        /// First copies the text of the modified script panes into their scripts, so that a pane's text
-        /// not yet in its script is a change in memory, which conflicts with an edit of the file outside
-        /// instead of being lost to it. Every call of the server passes here before its tool reads the
-        /// project (ProjectTools); the editor's own save takes a pane's text when it writes the script
-        /// (BeforeSaveGame), and so does save_all through it.
+        /// AGSEditor.RefreshScriptsFromPanesAndDisk: the panes' text first. Every call of the server
+        /// passes here before its tool reads the project (ProjectTools); the editor's own save takes a
+        /// pane's text when it writes the script (BeforeSaveGame), and so does save_all through it.
         /// </summary>
         public ScriptRefresh RefreshScriptsFromDisk()
         {
-            foreach (BaseComponent component in Factory.ComponentController.Components.OfType<BaseComponent>())
-            {
-                component.CopyScriptPanesIntoScripts();
-            }
-            return _editor.RefreshScriptsFromDisk();
+            return _editor.RefreshScriptsFromPanesAndDisk();
         }
     }
 }

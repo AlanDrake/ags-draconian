@@ -22,7 +22,14 @@ namespace AGS.Types
             this._enums = other.Enums;
             this._structs = other.Structs;
 			this._populated = other.Populated;
+            this.ParsedText = other.ParsedText;
         }
+
+        /// <summary>
+        /// The script's text that the data was made from; null when it was not made from a text. The data
+        /// is stale when the script's text is another.
+        /// </summary>
+        public string ParsedText { get; set; }
 
         public ScriptFunction FindFunction(string name)
         {

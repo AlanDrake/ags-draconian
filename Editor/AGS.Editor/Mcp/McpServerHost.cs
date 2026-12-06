@@ -13,9 +13,9 @@ namespace AGS.Editor
     /// The MCP server in the editor: the project's pipe (PipeTransport) answered by an McpServer over an
     /// EditorFrontEnd, while the preference McpServerEnabled is on and a project is loaded; never in the
     /// batch modes. It starts again with each game loaded and when the preference changes, and ends at
-    /// Dispose (the editor's exit). It also shows in the editor what a command of the server changed:
-    /// the components' tree labels and lists (BaseComponent.PropertiesChangedByCommand), the property
-    /// grid and the open panes.
+    /// Dispose (the editor's exit). It also shows in the editor what a command of the server or the
+    /// links of a build changed: the components' tree labels and lists
+    /// (BaseComponent.PropertiesChangedByCommand), the property grid and the open panes.
     /// </summary>
     internal sealed class McpServerHost : IDisposable
     {
@@ -98,26 +98,30 @@ namespace AGS.Editor
             }
         }
 
-        // A command runs on the main form's thread (EditorCallDispatcher), under the call's capture. The
+        // A command runs on the main form's thread (EditorCallDispatcher), under the call's capture, or
+        // in a build (the links of LinkHandlersCommand, whose events no tree label or list shows). The
         // command is done when this runs: a refresh that fails is reported (to the call's messages) and
         // the other refreshes go on
         private void Changes_CommandRun(object sender, CommandRunEventArgs e)
         {
             SetPropertiesCommand command = e.Command as SetPropertiesCommand;
-            if (command == null)
+            if (command != null)
+            {
+                foreach (BaseComponent component in Factory.ComponentController.Components.OfType<BaseComponent>())
+                {
+                    try
+                    {
+                        component.PropertiesChangedByCommand(command.Target, command.Changes, e.Undone);
+                    }
+                    catch (Exception ex)
+                    {
+                        _guiController.ShowError(COULD_NOT_SHOW, ex);
+                    }
+                }
+            }
+            else if (!(e.Command is LinkHandlersCommand))
             {
                 return;
-            }
-            foreach (BaseComponent component in Factory.ComponentController.Components.OfType<BaseComponent>())
-            {
-                try
-                {
-                    component.PropertiesChangedByCommand(command.Target, command.Changes, e.Undone);
-                }
-                catch (Exception ex)
-                {
-                    _guiController.ShowError(COULD_NOT_SHOW, ex);
-                }
             }
             try
             {

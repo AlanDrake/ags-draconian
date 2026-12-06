@@ -29,64 +29,16 @@ namespace AGS.Controls
 
         public override object EditValue(ITypeDescriptorContext context, IServiceProvider provider, object value)
         {
-            string itemName = string.Empty;
-            string scriptModule = Script.GLOBAL_SCRIPT_FILE_NAME;
-            if (context.Instance is GUI)
-            {
-                itemName = ((GUI)context.Instance).Name;
-                scriptModule = ((GUI)context.Instance).ScriptModule;
-            }
-            else if (context.Instance is GUIControl)
-            {
-                itemName = ((GUIControl)context.Instance).ScriptName;
-                GUI gui = ((GUIControl)context.Instance).Parent;
-                if (gui != null)
-                    scriptModule = gui.ScriptModule;
-            }
-            else if (context.Instance is InventoryItem)
-            {
-                itemName = ((InventoryItem)context.Instance).ScriptName;
-                scriptModule = ((InventoryItem)context.Instance).ScriptModule;
-            }
-            else if (context.Instance is Character)
-            {
-                itemName = ((Character)context.Instance).ScriptName;
-                scriptModule = ((Character)context.Instance).ScriptModule;
-            }
-            else if (context.Instance is Room)
-            {
-                itemName = "room";
-                scriptModule = ((Room)context.Instance).ScriptFileName;
-            }
-            else if (context.Instance is RoomHotspot)
-            {
-                itemName = ((RoomHotspot)context.Instance).ScriptName;
-                scriptModule = ((RoomHotspot)context.Instance).Room.ScriptFileName;
-            }
-            else if (context.Instance is RoomObject)
-            {
-                itemName = ((RoomObject)context.Instance).ScriptName;
-                scriptModule = ((RoomObject)context.Instance).Room.ScriptFileName;
-            }
-            else if (context.Instance is RoomRegion)
-            {
-                itemName = string.IsNullOrEmpty(((RoomRegion)context.Instance).ScriptName) ?
-                    "region" + ((RoomRegion)context.Instance).ID : ((RoomRegion)context.Instance).ScriptName;
-                scriptModule = ((RoomRegion)context.Instance).Room.ScriptFileName;
-            }
-            else
-            {
-                throw new AGSEditorException($"Invalid object type for editing: {context.Instance.GetType().Name}");
-            }
-
-            if (!scriptModule.EndsWith(".asc"))
-                scriptModule = scriptModule + ".asc";
+            // The handler's default name and its script: the rule the build's links follow too
+            string itemName = GameObjectEvents.HandlerPrefix(context.Instance);
+            string scriptModule = GameObjectEvents.HandlerScriptFile(context.Instance);
 
             ScriptFunctionAttribute scriptFunctionAttribute = ((ScriptFunctionAttribute)context.PropertyDescriptor.Attributes[typeof(ScriptFunctionAttribute)]);
 
 			return CreateOrOpenScriptFunction((string)value, itemName, context.PropertyDescriptor.Name, scriptFunctionAttribute, scriptModule);
         }
 
+        // itemName and scriptModule: GameObjectEvents.HandlerPrefix and HandlerScriptFile of the object
 		public static string CreateOrOpenScriptFunction(string stringValue, string itemName, string eventName, ScriptFunctionAttribute scriptFunctionAttribute, string scriptModule)
 		{
             if (string.IsNullOrEmpty(stringValue))
@@ -105,7 +57,7 @@ namespace AGS.Controls
                         suffix = scriptFunctionAttribute.Suffix;
                         parameters = scriptFunctionAttribute.Parameters;
                     }
-                    string newStringValue = itemName + "_" + suffix;
+                    string newStringValue = GameObjectEvents.DefaultHandlerName(itemName, suffix);
                     if (CreateScriptFunction.Invoke(new CreateScriptFunctionArgs(scriptModule, newStringValue, parameters)))
                     {
                         stringValue = newStringValue;

@@ -1025,28 +1025,23 @@ namespace AGS.Editor
 
         /// <summary>
         /// Scans corresponding script module looking for the event functions.
-        /// Creates a dictionary of FunctionLocations with event names as keys.
-        /// If checkDefaultMatches is true, then also scans for the default event function names,
-        /// otherwise only scans for the function names actually assigned to the event.
+        /// Creates a dictionary of FunctionLocations with event names as keys: the function linked to
+        /// an event, or the default name of an empty one (GameObjectEvents.DefaultHandlerName) when
+        /// functionPrefix is not null.
         /// Returns null on any error.
         /// </summary>
-        public Dictionary<string, FunctionLocation> FindEventHandlersForObject(string objectName,
+        public Dictionary<string, FunctionLocation> FindEventHandlersForObject(string functionPrefix,
             Dictionary<string, GameObjectEvent> events, Dictionary<string, string> eventHandlers,
-            bool checkDefaultMatches, string scriptModule, bool isRoom, ScriptAutoCompleteData autoCompleteData = null)
+            string scriptModule, ScriptAutoCompleteData autoCompleteData = null)
         {
             if (string.IsNullOrEmpty(scriptModule))
                 return null;
 
             // We generate default function names for those interactions that *DO NOT* have a function linked.
-            string functionPrefix = isRoom ? "room" : objectName;
-            var lookupFunctionNames = checkDefaultMatches ?
-                eventHandlers
-                    .Select(f => { return new KeyValuePair<string, string>(f.Key,
-                        // Get or generate expected function name
-                        !string.IsNullOrEmpty(f.Value) ? f.Value : (events.ContainsKey(f.Key) ? $"{functionPrefix}_{events[f.Key].Suffix}" : string.Empty)
-                        ); })
-                    .ToDictionary(f => f.Key, f => f.Value)
-                : eventHandlers;
+            var lookupFunctionNames = eventHandlers.ToDictionary(f => f.Key,
+                // Get or generate expected function name
+                f => !string.IsNullOrEmpty(f.Value) ? f.Value :
+                    (events.ContainsKey(f.Key) ? GameObjectEvents.DefaultHandlerName(functionPrefix, events[f.Key].Suffix) : null) ?? string.Empty);
             if (autoCompleteData != null)
                 return FindEventHandlers(scriptModule, autoCompleteData, lookupFunctionNames);
             else
@@ -1084,46 +1079,22 @@ namespace AGS.Editor
         }
 
         /// <summary>
-        /// Scans scripts for the functions matching given interactions list.
-        /// Reports if a linked function is missing, or if a present function looks like
-        /// a event handler, but is not linked to any interaction event.
-        /// </summary>
-        public void ScanAndReportMissingEventHandlers(object obj,
-            string objectFriendlyName, string objectTypeName, string objScriptName, int objid,
-            string scriptModule, bool checkDefaultMatches, CompileMessages errors)
-        {
-            ScanAndReportMissingEventHandlers(obj, objectTypeName, objectTypeName, objScriptName, objid, -1,
-               null, scriptModule, false, null, checkDefaultMatches, errors);
-        }
-
-        public void ScanAndReportMissingEventHandlers(object obj,
-            string objectFriendlyName, string objectTypeName, string objScriptName, int objid, string objectContext,
-            string scriptModule, bool checkDefaultMatches, CompileMessages errors)
-        {
-            ScanAndReportMissingEventHandlers(obj, objectTypeName, objectTypeName, objScriptName, objid, -1,
-                null, scriptModule, false, null, checkDefaultMatches, errors);
-        }
-
-        public void ScanAndReportMissingEventHandlers(object obj,
-            string objectFriendlyName, string objectTypeName, string objScriptName, int objid, int roomNumber,
-            string scriptModule, bool isRoom, ScriptAutoCompleteData scriptData, bool checkDefaultMatches, CompileMessages errors)
-        {
-            ScanAndReportMissingEventHandlers(obj, objectFriendlyName, objectTypeName, objScriptName, objid, roomNumber,
-                null, scriptModule, isRoom, scriptData, checkDefaultMatches, errors);
-        }
-
-        /// <summary> FIXME SUMMARY ags4
-        /// Scans scripts for the functions matching given interactions list.
-        /// Reports if a linked function is missing, or if a present function looks like
-        /// a event handler, but is not linked to any interaction event.
+        /// Scans the script of the object's event handlers (GameObjectEvents.HandlerScriptFile) for the
+        /// functions of its events. Reports if a linked function is missing, or if a present function
+        /// looks like a event handler, but is not linked to any interaction event. The names are for the
+        /// messages: objScriptName may be a stand-in for an object without a name; roomNumber is -1 for
+        /// an object of the game; objectContext, the GUI of a control, or null. scriptData: the room's
+        /// script for an object of a room, null for one of the game, whose script is found by its name.
         /// </summary>
         public void ScanAndReportMissingEventHandlers(object obj,
             string objectFriendlyName, string objectTypeName, string objScriptName, int objid, int roomNumber, string objectContext,
-            string scriptModule, bool isRoom, ScriptAutoCompleteData scriptData, bool checkDefaultMatches, CompileMessages errors)
+            ScriptAutoCompleteData scriptData, CompileMessages errors)
         {
+            bool isRoom = obj is Room;
+            string scriptModule = GameObjectEvents.HandlerScriptFile(obj);
             var events = GameObjectEvents.GetEvents(obj.GetType());
             var eventHandlers = GameObjectEvents.GetScriptFunctions(obj);
-            var funcs = FindEventHandlersForObject(objScriptName, events, eventHandlers, checkDefaultMatches, scriptModule, isRoom, scriptData);
+            var funcs = FindEventHandlersForObject(GameObjectEvents.HandlerPrefix(obj), events, eventHandlers, scriptModule, scriptData);
             if (funcs == null || funcs.Count == 0)
                 return;
 
@@ -1171,7 +1142,9 @@ namespace AGS.Editor
                                 objTypeName, objScriptName, true));
                     }
                 }
-                // If we don't have an assignment, but has a similar function - report a possible unlinked function
+                // If we don't have an assignment, but has a similar function - report a possible unlinked function.
+                // A build links such a function first (EventLinks); this is reached by the scan of a room's save
+                // outside a build, and at a build by a room whose data.xml could not be written.
                 else if (!has_interaction && has_function)
                 {
                     // ...but first test if this function may accidentally be linked to another event by user's decision

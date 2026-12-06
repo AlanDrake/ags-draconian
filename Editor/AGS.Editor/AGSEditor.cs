@@ -498,11 +498,46 @@ namespace AGS.Editor
             // if done right after the compilation. Search for a better way later?
             foreach (ScriptAndHeader scripts in _game.RootScriptFolder.AllItemsFlat)
             {
-                if (!scripts.Script.AutoCompleteData.Populated)
-                    AutoComplete.ConstructCache(scripts.Script, null);
+                AutoComplete.ConstructCacheIfStale(scripts.Script, null);
             }
 
             CheckGameScripts.Invoke(new GenericMessagesArgs(errors));
+        }
+
+        /// <summary>
+        /// Links the empty events of the game's objects and of the room loaded in its pane to the
+        /// functions of their default names (EventLinks), as one command on Changes, and reports each
+        /// link in the messages; before the save that precedes a build, which writes them (the rooms not
+        /// loaded are linked and written by the rooms component at PreCompileGame). The scripts are
+        /// brought up to date first: the panes' text, the files changed on disk, the autocomplete data
+        /// that is missing or stale.
+        /// </summary>
+        private void LinkEventHandlers(CompileMessages messages)
+        {
+            RefreshScriptsFromPanesAndDisk();
+            foreach (Script script in _game.RootScriptFolder.AllScriptsFlat.OrderBy(s => s.IsHeader ? 0 : 1))
+            {
+                AutoComplete.ConstructCacheIfStale(script, GetImportedScriptHeaders(script));
+            }
+            IRoomController rooms = (IRoomController)Factory.ComponentController.FindComponentThatImplementsInterface(typeof(IRoomController));
+            Room room = rooms != null ? rooms.CurrentRoom as Room : null;
+            IEnumerable<object> objects = EventLinks.GameObjects(_game);
+            if (room != null && room.Script != null)
+            {
+                AutoComplete.ConstructCacheIfStale(room.Script, null);
+                objects = objects.Concat(EventLinks.RoomObjects(room));
+            }
+
+            List<EventLink> links = EventLinks.Find(objects, EventLinks.ScriptData(_game, room));
+            if (links.Count == 0)
+            {
+                return;
+            }
+            _changes.Execute(new LinkHandlersCommand(links));
+            foreach (EventLink link in links)
+            {
+                messages.Add(new CompileInformation(link.Description));
+            }
         }
 
         private bool DoesGraphicDriverSupportPaletteEffects(GraphicsDriver driver)
@@ -625,7 +660,8 @@ namespace AGS.Editor
 
         /// <summary>
         /// Builds the game with agsbuild (Build EXE, Rebuild all, /compile, a new game): repairs the
-        /// object IDs, saves the project, which is what agsbuild reads, lets the components prepare
+        /// object IDs, links the empty events to the functions of their default names
+        /// (LinkEventHandlers), saves the project, which is what agsbuild reads, lets the components prepare
         /// the sources (PreCompileGame), runs the editor's checks, builds Compiled/Data with agsbuild
         /// and deploys the other build targets from there. Saves the user data after a successful
         /// build. Reports the messages in the output panel and returns them.
@@ -663,13 +699,17 @@ namespace AGS.Editor
                 messages.Add(new CompileError("The game cannot be run, because the engine '" + enginePath +
                     "' is missing. Your AGS installation may be incomplete."));
             }
-            else if (!SaveGameFiles())
-            {
-                messages.Add(new CompileError("The game was not built, because the project could not be saved."));
-            }
             else
             {
-                BuildSavedGame(forceRebuild, forRun, messages);
+                LinkEventHandlers(messages);
+                if (!SaveGameFiles())
+                {
+                    messages.Add(new CompileError("The game was not built, because the project could not be saved."));
+                }
+                else
+                {
+                    BuildSavedGame(forceRebuild, forRun, messages);
+                }
             }
 
             if (!messages.HasErrors)
@@ -995,6 +1035,21 @@ namespace AGS.Editor
                 AutoComplete.ConstructCache(script, GetImportedScriptHeaders(script));
             }
             return refresh;
+        }
+
+        /// <summary>
+        /// First copies the text of the modified script panes into their scripts, so that a pane's text
+        /// not yet in its script is a change in memory, which conflicts with an edit of the file outside
+        /// instead of being lost to it; then RefreshScriptsFromDisk. Nothing is written, and the panes
+        /// stay modified.
+        /// </summary>
+        public ScriptRefresh RefreshScriptsFromPanesAndDisk()
+        {
+            foreach (Components.BaseComponent component in Factory.ComponentController.Components.OfType<Components.BaseComponent>())
+            {
+                component.CopyScriptPanesIntoScripts();
+            }
+            return RefreshScriptsFromDisk();
         }
 
         // TODO: implement passing IWorkProgress into SaveGameFiles, and counting progress there.

@@ -1,0 +1,77 @@
+﻿using AGS.Types;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace AGS.Editor
+{
+    /// <summary>
+    /// Writes the functions of a build's links (EventLinks.Find) into their events, as one undo step. Undo
+    /// writes back what each event held, so that the files a save writes are those of before: a cursor
+    /// event that had no entry has none again. Do and Undo mark each room of the links modified, so that
+    /// a save writes its data.xml.
+    /// </summary>
+    public sealed class LinkHandlersCommand : IProjectCommand
+    {
+        private readonly List<EventLink> _links;
+        private readonly List<Room> _rooms;
+
+        /// <summary>
+        /// Throws an ArgumentException when there is no link.
+        /// </summary>
+        public LinkHandlersCommand(IEnumerable<EventLink> links)
+        {
+            _links = links.ToList();
+            if (_links.Count == 0)
+            {
+                throw new ArgumentException("There is no event handler to link.", nameof(links));
+            }
+            _rooms = _links.Select(l => EventLinks.RoomOf(l.Target)).Where(r => r != null).Distinct().ToList();
+            var documents = new List<ProjectDocument>();
+            if (_links.Any(l => EventLinks.RoomOf(l.Target) == null))
+            {
+                documents.Add(ProjectDocument.Game);
+            }
+            documents.AddRange(_rooms.Select(r => ProjectDocument.Room(r.Number)));
+            Documents = documents.AsReadOnly();
+        }
+
+        public IReadOnlyList<EventLink> Links
+        {
+            get { return _links.AsReadOnly(); }
+        }
+
+        public string Description
+        {
+            get { return _links.Count == 1 ? "Link 1 event handler" : "Link " + _links.Count + " event handlers"; }
+        }
+
+        public IReadOnlyList<ProjectDocument> Documents { get; }
+
+        public void Do()
+        {
+            foreach (EventLink link in _links)
+            {
+                link.Apply();
+            }
+            MarkRoomsModified();
+        }
+
+        public void Undo()
+        {
+            for (int i = _links.Count - 1; i >= 0; --i)
+            {
+                _links[i].TakeBack();
+            }
+            MarkRoomsModified();
+        }
+
+        private void MarkRoomsModified()
+        {
+            foreach (Room room in _rooms)
+            {
+                room.Modified = true;
+            }
+        }
+    }
+}

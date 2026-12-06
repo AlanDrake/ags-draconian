@@ -476,9 +476,7 @@ namespace AGS.Editor.Components
 
                 // TODO: the following code would be simpler if there was an indexed Events table in each GUI and control class;
                 // see also: how Interactions class is done for Characters etc.
-                List<Tuple<string, string>> events = new List<Tuple<string, string>>();
-                events.Add(new Tuple<string, string>("OnClick", ngui.OnClick));
-                _agsEditor.Tasks.ScanAndReportMissingEventHandlers(ngui, "GUI", "GUI", ngui.Name, ngui.ID, ngui.ScriptModule, true, errors);
+                _agsEditor.Tasks.ScanAndReportMissingEventHandlers(ngui, "GUI", "GUI", ngui.Name, ngui.ID, -1, null, null, errors);
 
                 var buttons = ngui.Controls.Where(c => c is GUIButton).Select(c => c as GUIButton);
                 var listboxes = ngui.Controls.Where(c => c is GUIListBox).Select(c => c as GUIListBox);
@@ -488,22 +486,22 @@ namespace AGS.Editor.Components
 
                 foreach (var button in buttons)
                 {
-                    _agsEditor.Tasks.ScanAndReportMissingEventHandlers(button, button.ControlType, button.ControlType, button.ScriptName, button.ID, objectContext, ngui.ScriptModule, true, errors);
+                    _agsEditor.Tasks.ScanAndReportMissingEventHandlers(button, button.ControlType, button.ControlType, button.ScriptName, button.ID, -1, objectContext, null, errors);
                 }
 
                 foreach (var listbox in listboxes)
                 {
-                    _agsEditor.Tasks.ScanAndReportMissingEventHandlers(listbox, listbox.ControlType, listbox.ControlType, listbox.ScriptName, listbox.ID, objectContext, ngui.ScriptModule, true, errors);
+                    _agsEditor.Tasks.ScanAndReportMissingEventHandlers(listbox, listbox.ControlType, listbox.ControlType, listbox.ScriptName, listbox.ID, -1, objectContext, null, errors);
                 }
 
                 foreach (var slider in sliders)
                 {
-                    _agsEditor.Tasks.ScanAndReportMissingEventHandlers(slider, slider.ControlType, slider.ControlType, slider.ScriptName, slider.ID, objectContext, ngui.ScriptModule, true, errors);
+                    _agsEditor.Tasks.ScanAndReportMissingEventHandlers(slider, slider.ControlType, slider.ControlType, slider.ScriptName, slider.ID, -1, objectContext, null, errors);
                 }
 
                 foreach (var textbox in textboxes)
                 {
-                    _agsEditor.Tasks.ScanAndReportMissingEventHandlers(textbox, textbox.ControlType, textbox.ControlType, textbox.ScriptName, textbox.ID, objectContext, ngui.ScriptModule, true, errors);
+                    _agsEditor.Tasks.ScanAndReportMissingEventHandlers(textbox, textbox.ControlType, textbox.ControlType, textbox.ScriptName, textbox.ID, -1, objectContext, null, errors);
                 }
             }
         }
