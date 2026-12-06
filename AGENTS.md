@@ -105,6 +105,25 @@ Entry points, in reading order:
   edit in a real `PropertyGrid`: a new property passes both or is refused. A script unmodified in memory and
   changed on disk is read again (`ProjectScripts.RefreshFromDisk`: before a save, a build, a pass over all
   scripts, each call); a pass that reads every script's text calls `AGSEditor.RefreshScriptsFromDisk` first.
+  **Rooms are documents** (LOG.md "6.3: the MCP server's second slice"): `ProjectRooms.Open(game, n)` gives the
+  one `Room` instance of a number (`Game.HeldRooms`; read from `data.xml` with the load's model fix-ups), which
+  the room pane adopts; never `new Room(...)` for a room of the project. **`Room.Modified` is the one mark that
+  memory may differ from the file**: a command that changes a room or its entity sets it at `Do` and `Undo`, a
+  pane edit sets it, **a read never does** (opening a room, `get`, `describe`, `list`), and a save writes the
+  held rooms that carry it. A room dropped without a save (`ProjectRooms.Drop`: the pane's "No", a file changed
+  outside) cuts the stack's history (`CommandStack.ForgetHistory`), since its commands hold objects that are
+  gone. A file whose stamp differs is changed only if it does not hold what a save would write
+  (`FileStamp.ChangedSince`). An object's events are read and written through `GameObjectEvents` (one
+  enumeration for the Events tab, the build and the server; a cursor event by its UID, an empty text removes
+  the entry), its custom properties as the child `<entity>/Properties`. A command's undo checks that the
+  object still holds what it wrote and restores exactly what was there (a missing entry as missing). A new
+  tool text is read as a client reads it: it says what the tool does to files and to the undo history.
+- **The editor links event handlers at a build** (PLAN.md F.8): an empty event whose script has a function of
+  its default name (`GameObjectEvents.DefaultHandlerName`: `cEgo_Look`, `room_Load`, `btnOk_OnClick`) gets that
+  name, in the model and the project files, before the save that the tools read; upstream's editor warns
+  instead. One command on the stack for the game's objects and the pane's room (`LinkHandlersCommand`), the
+  other rooms' `data.xml` written at once. The tools link nothing: `agsbuild` alone builds what the files hold.
+  The default name has one definition, in `GameObjectEvents`; no other code builds it.
 - **No Direct3D 9 driver** (PLAN.md 5.17 step 4): Direct3D 11 is the default on Windows, then OpenGL, then
   Software; `D3D9` in an `acsetup.cfg`, on the command line or in a project is read as `D3D11` (C5, C6:
   `load_common_config`, the Editor's `GraphicsDriver` conversion, the tools' `MakeGfxDriverConfig`). Upstream's

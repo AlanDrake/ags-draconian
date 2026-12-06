@@ -101,7 +101,7 @@ host ring, not a redesign. 5.5 step 5 is postponed by the user (2026-12-01), not
 
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
-| 0 | **Phase 6, the editor.** Done 2026-12-05: 6.0 step 1, 6.6 (the tests, `/resave`, `compare_projects.py`), 6.3 cuts 1 to 4 (`AGS.Editor.Core`: the upgrade, the load and the save run in the core, 908 editor tests, parity with the editor of `pre-6.3` on the test games and the private corpus). **By the user:** a run of the editor by hand (open, the upgrade wizard on an old project, a save). **No push yet** (the user, 2026-12-05): phase 6 goes further first, since its local history may still be rewritten; `6f1d21cdf`, the tidy fix for the red Verify run, is the first of the local commits. **Decisions waiting** (each written out where named): 6.0 step 2, abstract or move the plugin surface (PLAN.md 6.0); the unreachable upgrade steps, delete or move (OPEN.md "3.4-2"); 6.1's `net48`, the laptop's .NET SDK component and a probe branch for the CI steps (PLAN.md 6.1); what the editor does with a file it cannot read (PLAN.md 6.5); the rooms' optional upgrade step (OPEN.md "6.6"). 6.10 (the save question only when a save would change something). **The three dialog defects of OPEN.md "6.10 inventory" were run (2026-12-05): all confirmed, in the fork and in upstream's editor, and fixed here the same day by the user's decision (LOG.md "The dialog defects of the 6.10 inventory"; `b21ca22b9`, `7f4efbe20`, `5dd8d4e91`); upstream is U.11; a speech numbering that ends with an error stays as it is.** **Done 2026-12-05: the first slice of the MCP server** (PLAN.md 6.3's note, LOG.md "6.3: the MCP server's first slice"): the pipe and the stdio bridge (`AGSEditor.exe /mcp <project folder>`), `get_state`, `list`, `describe`, `get`, `set`, `undo`, `redo`, `save_all`, `build`, a command stack that a save marks, the scripts read again from disk. Two sessions of a real client (Claude Code in VS Code, on a private AGS 4 game) were run the same day and what they found is fixed. **For the user to decide:** whether a Build EXE that fails should keep the last built game (OPEN.md "6.3 MCP"). **Next:** the user's choice: the server's second slice (`create`, `delete`, events, a dialog's rename, as each component's logic is extracted; OPEN.md "6.3 MCP") or one of the decisions waiting | The safety net exists and the first moves hold; the load and the save are in the core | Fable 5.2 designs and reviews; Opus 5.5, `high`, builds in a worktree (`.compare/helpers/60/` has the build, parity and smoke helpers) |
+| 0 | **Phase 6, the editor.** Done 2026-12-05: 6.0 step 1, 6.6 (the tests, `/resave`, `compare_projects.py`), 6.3 cuts 1 to 4 (`AGS.Editor.Core`: the upgrade, the load and the save run in the core, 908 editor tests, parity with the editor of `pre-6.3` on the test games and the private corpus). **By the user:** a run of the editor by hand (open, the upgrade wizard on an old project, a save). **No push yet** (the user, 2026-12-05): phase 6 goes further first, since its local history may still be rewritten; `6f1d21cdf`, the tidy fix for the red Verify run, is the first of the local commits. **Decisions waiting** (each written out where named): 6.0 step 2, abstract or move the plugin surface (PLAN.md 6.0); the unreachable upgrade steps, delete or move (OPEN.md "3.4-2"); 6.1's `net48`, the laptop's .NET SDK component and a probe branch for the CI steps (PLAN.md 6.1); what the editor does with a file it cannot read (PLAN.md 6.5); the rooms' optional upgrade step (OPEN.md "6.6"). 6.10 (the save question only when a save would change something). **The three dialog defects of OPEN.md "6.10 inventory" were run (2026-12-05): all confirmed, in the fork and in upstream's editor, and fixed here the same day by the user's decision (LOG.md "The dialog defects of the 6.10 inventory"; `b21ca22b9`, `7f4efbe20`, `5dd8d4e91`); upstream is U.11; a speech numbering that ends with an error stays as it is.** **Done 2026-12-05: the first slice of the MCP server** (PLAN.md 6.3's note, LOG.md "6.3: the MCP server's first slice"): the pipe and the stdio bridge (`AGSEditor.exe /mcp <project folder>`), `get_state`, `list`, `describe`, `get`, `set`, `undo`, `redo`, `save_all`, `build`, a command stack that a save marks, the scripts read again from disk. Two sessions of a real client (Claude Code in VS Code, on a private AGS 4 game) were run the same day and what they found is fixed. **Built 2026-12-06: F.8** (the editor links event handlers by their default names at a build, PLAN.md F.8) **and the server's second slice** (PLAN.md 6.3's note, LOG.md "6.3: the MCP server's second slice"): rooms as documents, events and custom properties, a button's image, a dialog's script name, hidden properties, undo and redo in the File menu. The user's own client ran on the real game (2026-12-06, with the first slice's texts in its conversation); its findings and the user's notes on token cost are fixed (round 3, LOG.md). Two reruns of the client in new conversations confirmed them. A cost round followed (`list` is a table, the texts are about a third shorter), and the commits. **Decided by the user (2026-12-06):** a Build EXE that fails behaves as the editor's does. **Next:** the server's third slice, design first: pictures and sprites (a sprite and a contact sheet of sprites as pictures, an import from a file or from a sheet's rectangles, a replace from a file: OPEN.md "6.3 MCP, the second slice"), then `create` and `delete`. **For the user to decide:** whether the server gets the compile that Run does before it starts the game (a tool `compile` over `AGSEditor.BuildGameForRun`) | The safety net exists and the first moves hold; the load and the save are in the core | Fable 5.2 designs and reviews; Opus 5.5, `high`, builds in a worktree (`.compare/helpers/60/` has the build, parity and smoke helpers) |
 | 1 | **4.5 + 3.6 on what had no comment pass**: batches 9 and 10 are done (2026-12-02 and 2026-12-03, LOG.md "Batch 9", "Batch 10": every file outside the compiler, the tests and `Plugins/agspalrender`, under the new comment rules; findings OPEN.md "4.5 batch 10"). The tests get no pass of their own (STYLE.md "Tests", 2026-12-03: their comments are fixed when a test is edited; their TODO/FIXMEs, stale names and camelCase locals were cleaned the same day). Left: `Plugins/agspalrender` (after 7.2), `Engine/gfx/ogl_headers.h` (50 lines), and the compiler (`Compiler/`), which waits for a plan by function groups. Files without a pass: `.compare/helpers/b10/untouched.py`; brief `.compare/briefs/brief-45-batch10.md` (agents never run `prepush.py`) | Comments that say what a declaration's signature does not, nothing for the obvious (STYLE.md "Comments", 2026-12-02) | Sonnet 5.5, `medium`, parallel subagents, Opus 5.5 supervises; the compiler's plan Fable 5.2 |
 | 1a | **F.4 Directional walking** (the user, 2026-12-04): steps 1 and 2 done and committed 2026-12-04 (not pushed); left: a run in a game, the auto-test case with the test game's next release | A game played with a stick; the design is done (WALK-DIRECTION.md) | Opus 5.5, `high` |
 | 2 | **Upstream, when convenient:** U.10 (sprite renumbering, `SaveDIB`: a PR off `master`), U.11 (the dialogs' separate files, the speech numbering that never returns), U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192); `ags4-41-fixes` (#3227) is merged | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
@@ -937,6 +937,25 @@ Framework-only.
   changed on both sides is a conflict that `save_all` refuses, as it refuses when `Game.agf` or a dialog's
   `.xml` changed on disk. Left for the next slices: `create`, `delete`, `find_usages`, `render`, `show`, `run`,
   and what `set` refuses.
+  *Second slice, built 2026-12-06* (LOG.md "6.3: the MCP server's second slice"; the user's choices of that
+  day, after a design report with eight choices shown as code): what `set` refused. **Rooms
+  are documents:** `Rooms/<n>` is the whole room with its lists `Objects`, `Hotspots`, `Regions`,
+  `WalkableAreas`, `WalkBehinds`, in its pane or not; a room read by the server is held in memory, one
+  instance per number (`ProjectRooms.Open`, `Game.HeldRooms`), and the pane adopts that instance; `Room.Modified`
+  is the one mark that memory may differ from the file (a command and a pane edit set it, a read never does),
+  a save writes the held rooms that carry it; a room dropped without a save cuts the stack's history
+  (`CommandStack.ForgetHistory`). The watcher's reload reads the whole room; the server reads an unmodified
+  room again when its file changed and reports a modified one as a conflict that `save_all` and `build`
+  refuse; a file put back to what a save would write is not changed. **Events** are properties of the object
+  (`describe` gives the signature, the default name, the script and whether it has the function; `set` links
+  by hand, the build links by name: F.8), **custom properties** the child `<entity>/Properties`. A button's
+  image, the properties hidden by an object's state, a dialog's script name (its files move at once, as in the
+  grid) are taken; `list` gives folders and, on request, values; a `set`'s result names what else changed on
+  the object. **Undo and Redo are in the File menu**; an undo is refused when the object no longer holds what
+  the command wrote. Still refused, each with where it is changed: a room's number and mask resolution, the
+  custom property schema, the build targets, a font's file, color depth, resolution, text format, a script's
+  module information. Left for the next slices: `create`, `delete`, `find_usages`, `render` (a sprite or a
+  GUI as a picture), `show`, `run`, a reload of the project (OPEN.md "6.3 MCP, the second slice").
 - [ ] **6.4 Constructor injection over `Factory`** (965 references); `Factory` stays as the
   composition root only.
 - [ ] **6.5 Exceptions.** Triage the 122 catch-all handlers: narrow, log or rethrow (silently
@@ -1216,6 +1235,30 @@ New behaviour of the fork, asked for by the user; not part of the refactor and n
   NUnit suite, `AgfexportHeaderTests` on the sample, `compare_builds.py` (parity) and `prepush.py --auto --quick`
   passed (LOG.md "F.6"). *Status (2026-12-05):* done; the user ran it in the Editor (completed and tested), and
   `libcxx` and `linux` ran with the `prepush.py --auto` before the push of that day.
+- [x] **F.8 Event handlers linked at a build** (the user, 2026-12-05; built 2026-12-06, LOG.md "F.8").
+  The editor's build warned about a function with an event's default name on an empty event
+  ("looks like an event handler, but is not linked"); it now writes the function's name into the event, in the
+  model and so in the Events tab, `Game.agf` and the room's `data.xml`. **Decided:** the link is made by the
+  editor at a build and stored, not resolved by a convention when the game data is written: a stored name
+  survives a rename of the object, the Events tab shows what runs, and the project stays one that upstream's
+  editor builds alike; the C++ tools are not touched, so a game built by `agsbuild` alone links nothing ("this
+  is editor work"). A name set by hand stays (one function for several events); an event whose default-named
+  function already is another event's handler of the same object stays empty; an object without a script
+  name has no default name.
+  **The default name has one definition** (`GameObjectEvents.HandlerPrefix`, `HandlerScriptFile`,
+  `DefaultHandlerName` in `AGS.Types`): `<prefix>_<suffix>`, the prefix a character's, inventory item's,
+  control's, room object's or hotspot's script name, a GUI's name, `room` for a room, a region's script name or
+  `region<ID>`; the suffix the event's (`ScriptFunctionAttribute`), a cursor event's the cursor's event function
+  name or event name; the script the object's `ScriptModule`, a control's GUI's, the room's script. The "..."
+  button of the Events tab, the GUI editor's double-click, the build's scan and the linking use it.
+  **Where it runs:** `AGSEditor.BuildGame`, before the save that the tools read (Build EXE, Run, `/compile`, the
+  MCP server's `build`): the panes' text and the files changed on disk go into the scripts, the function lists
+  that are missing or stale are made again, then the game's objects and the room loaded in its pane are linked
+  by one `LinkHandlersCommand` on `AGSEditor.Changes` (an undo takes the names out again, a cursor event's
+  entry included); every other room is linked when the build's room pass loads it (once per build, as before)
+  and only its `data.xml` is written, at once. One information line per link in the build's messages.
+  **Not done:** a warning for a function that looks like a handler of an object that does not exist; the
+  convention in the tools.
 
 ---
 

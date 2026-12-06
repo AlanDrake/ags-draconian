@@ -6524,6 +6524,246 @@ has sprites after it (OPEN.md).
   Confirmed by the user in the Editor; `prepush.py --auto --quick` passed on the laptop (every quick stage,
   emscripten and msbuild with the Editor's NUnit tests included).
 
+### F.8: event handlers linked at a build
+
+2026-12-06 (decided by the user on 2026-12-05, during the design of the MCP server's second slice): designed
+and reviewed by Fable 5.2, built by one Opus 5.5 agent (`high`) in a worktree, run on the laptop by a second.
+
+- **What:** at a build the editor writes into every empty event the function of its default name when the
+  object's script has it, where it used to warn ("looks like an event handler, but is not linked"). The user
+  first asked for a link by convention; resolved when the game data is written it would have left the Events
+  tab empty for an event that runs, unlinked every handler at a rename of its object and needed the suffixes
+  in the C++ tools; the user's second proposal, to store the name when the build finds the function, has none
+  of the three and is what was built. Editor only: the tools are as they were.
+- **One rule in place of three.** The "..." button of the Events tab (`ScriptFunctionUIEditor`), the GUI
+  editor's double-click and the build's scan each built the default name themselves, and disagreed: the scan
+  looked for `Object<ID>_`, `Hotspot<ID>_` and `Region<ID>_` where the button makes nothing for an unnamed
+  object and `region<ID>_` or the script name for a region. The rule is now in `GameObjectEvents` (`AGS.Types`:
+  `HandlerPrefix`, `HandlerScriptFile`, `DefaultHandlerName`, and `GetFunction` / `SetFunction` of one event by
+  its name, a fixed event's property or a cursor event's entry, which an empty function removes), and all of
+  them call it. The scan's four overloads became one; its texts changed where the overloads had dropped a
+  part (a control's warning names its GUI again, an inventory item is "Inventory", the script always shows
+  `.asc`).
+- **What the scan never saw:** `GameObjectEvents.GetScriptFunctions` gives a cursor event only when the object
+  has an entry for it, so a "Look at" that was never set was not checked at all. `EventLinks.Find` (core) goes
+  over every event of the object.
+- **Stale function lists.** A script read again from disk had its autocomplete data made again; a pane's text
+  copied into its script, and a room script, could keep the data of the old text. `ScriptAutoCompleteData`
+  remembers the text it was made from and `AutoComplete.ConstructCacheIfStale` makes it again when the script
+  holds another (the build's linking, `RunGameScriptChecks`, the room pass, the scan at a room's save).
+- **The build** (`AGSEditor.LinkEventHandlers`, before `SaveGameFiles`): the game's objects (characters,
+  inventory items, normal GUIs and their buttons, list boxes, sliders and text boxes) and the room loaded in
+  its pane as one `LinkHandlersCommand` on the stack, which marks the room modified so that the save writes
+  it; the grid and the panes follow (`McpServerHost.Changes_CommandRun`). The other rooms in
+  `RoomsComponent.LinkAndCheckEventHandlersOfAllRooms`, the pass that loaded every room once for the scan and
+  still does: linked directly and **only `data.xml` written**, since `SaveRoomData` also writes the component's
+  image caches, which are the loaded room's (read at `SaveImages`; not run). The lines that write a
+  `data.xml` existed four times in `RoomsComponent`; they are `ProjectRooms.WriteDataXml` (core). A room that
+  cannot be written is a warning and the build goes on; the first build showed a message box there in the
+  window (`AttemptToGetWriteAccess`), which the pass no longer calls.
+- **The "not linked" warning stays** for the two cases that still reach it: the scan at a room's own save
+  outside a build, and a room whose `data.xml` could not be written at a build.
+- **Tests:** 27 new, 1242 in the editor's suite (1217 passed, 25 skipped). The rule for every kind of object,
+  named and unnamed, and the button's generated name equal to it for more than 30 events; every empty event
+  of every kind linked, a second run links nothing, a cursor event without an entry, another name left, a
+  function that is another event's handler left, no prefix, another file, another case; the command: `Do`,
+  `Undo` and `ProjectFile.GameFileIsCurrent`, its documents, on the stack with a save; the stale data; the
+  room pass's model part on the sample's `data.xml`. Four deliberate wrong changes, each caught by two to
+  four tests.
+- **On the laptop** (`.compare/mcp64/runs-laptop/E*`, the build `.compare/mcp64/builds/evlink2`): `/compile` of
+  the untouched test game links nothing and leaves the same project and built files as the build of
+  `66a4a1e1a`; with handlers appended to `GlobalScript.asc` and two room scripts, 14 links on every kind of
+  object, one line each, none for a name in another case, an event with another name, a function that is
+  another event's handler and an unnamed hotspot, the names in the built game data, and a second `/compile`
+  changes no file; the MCP `build` with a room in its pane: 16 information lines, `succeeded`, "Link 13 event
+  handlers" as the last change and nothing unsaved, an `undo` and `save_all` empty the 13 events in the files
+  again while the room that was not loaded keeps its three, a second `build` links them again; Build EXE from
+  the window: the lines in the output panel, the names in the Events tab; a read-only `data.xml`: a warning,
+  the build goes on; the 62 images under `Rooms` unchanged in every case; a room of XML version 4.0.0.27 that
+  gets a link is written in the current form and builds. Parity against the editor of `pre-6.3`: the seven
+  projects identical. `prepush.py --auto --quick` on the worktree's diff: the one selected stage passed
+  (msbuild: the tools, `AGS.Editor.Full`, the editor's tests).
+- **Size:** about 710 lines added and 200 removed in the product (15 files changed, 4 new: `EventLink`,
+  `EventLinks`, `LinkHandlersCommand`, `ProjectRooms`), 745 of tests.
+- **Not run, found and not fixed:** OPEN.md "F.8".
+
+### 6.3: the second slice's inventories and probes
+
+2026-12-05, for the design of the MCP server's second slice (PLAN.md 6.3's note; the design report is with
+the user, nothing of the slice is built): four read-only inventories and two probes, each by an Opus 5.5
+agent, the design by Fable 5.2. Local: `.compare/mcp64/` (the model probes in `model/`, the window probe's runs
+in `runs-laptop/`, its driver `probe64.py`).
+
+- **A sprite's size is in the model.** `Sprite.Width` and `Height` of `Game.agf` against `sprindex.dat` and
+  every sprite's header in `acsprset.spr`: no difference in the test game (70 sprites) and the two private
+  games (1086 and 412). The native call the button resize uses returns the stored size without scaling.
+- **A room's `data.xml` through a load and a save** (`new Room(node)`, `ToXmlDocument`, with and without the
+  editor's fix-ups): byte-identical for 63 of the 64 rooms of the private games; the other loses an event
+  entry without a function, which the writer leaves out. The test game's rooms are XML version 4.0.0.27 and
+  are rewritten by the upgrade.
+- **A room's `data.xml` changed on disk** (15 window cases on the laptop). *Not loaded:* safe: nothing lists
+  it, `save_all` leaves it, opening the room shows it, a build compiles it. *Loaded:* the watcher's reload
+  (`RoomsComponent.RefreshData`, `SerializeUtils.DeserializeFromXML` on the loaded room) assigns the room's
+  own properties only; the objects, hotspots and areas are get-only lists that it does not visit, so a changed,
+  added or removed object never arrives, and the room is not marked modified. The outside edit stays on disk
+  until the next edit of the room, whose save writes the old lists over it without a word; answering No, or
+  the preference "never", ends the same way. Through the server `save_all` and `build` raise the question
+  during the call, answer it No and write over the file when the room is modified; `get_state` shows neither
+  the change on disk nor a room modified in its pane. One write with the editor active asks twice.
+- **The inventories** (read, not run): what each component does at a create and a delete (the pure kinds:
+  characters, inventory items, GUIs, controls, views with loops and frames, cursors, audio types, room objects;
+  with files or native code: dialogs, fonts, font files, audio clips, translations, rooms; a delete renumbers
+  the others for every kind but views and rooms); the Events tab and custom properties; the room model and
+  pane (the model part of a room is XML only; no model setter marks a room modified; the pane's layers cache
+  their items); a dialog's rename, a button's image, the properties hidden by an object's state, folders, the
+  menus. What they found wrong: OPEN.md "6.3 MCP, the second slice's inventories".
+
+### 6.3: the MCP server's second slice
+
+2026-12-06, PLAN.md 6.3's note: designed and reviewed by Fable 5.2 (the design report with eight choices as
+code, each with a line range and a "stop here"; the user took the recommendations after F.8 was built first),
+built by Opus 5.5 agents (`high`), one per cut, in the worktree of F.8; a second Opus 5.5 agent ran the window
+cases, the parity and the probes on the laptop, a third played a client on a copy of a private game.
+
+- **Cut 0, the small refusals.** A `set` that hid one of its own properties (`{MovementSpeed,
+  UniformMovementSpeed: false}`) looked the property up again after the command was on the stack and threw:
+  `PropertyAccess.Named` is the one lookup, whatever the object's state shows. `describe` lists a property
+  that the state hides (`hiddenNow`), `get` returns it, `set` takes it, and writes such values after the
+  others, so that the switch and its value can come in one call in any order (X speed before "uniform off"
+  had left the Y speed at 0). A button's `Image` gives the button the sprite's size from the model
+  (`EditRules.Applied`; the GUI editor's handler calls it in place of the native call: with several buttons
+  whose old images differed the old handler threw a null reference, run on the laptop; now nothing is
+  resized there). A `list` entry of a folder-based kind has its folder. `TestProject` copies the sample's room.
+- **Cut 1, rooms as documents.** `ProjectRooms` (core): `Open` (one instance per number in `Game.HeldRooms`;
+  the load's model fix-ups, moved from `RoomsComponent`), `SaveData` (the pre-save checks and the name check,
+  moved), `RefreshFromDisk`, `Conflicts`, `Drop`. The pane adopts the held instance
+  (`LoadNewRoomForEditing`); "No" at the pane's save question drops a modified room and cuts the stack's
+  history (`CommandStack.ForgetHistory`). `Room.Modified` is the one mark: a command sets it at `Do` and
+  `Undo`, the pane as before, **a read never** (the first build of the cut marked a room whose file was in
+  another form, so a `get` would have made `save_all` rewrite it: reversed by the supervisor; the upgrade of an
+  older room is computed again at each read and reaches the file when the room is saved for a reason). The
+  save writes the held rooms that are modified. `EntityPaths`: `Rooms/<n>` and its five lists; a room's
+  description names `Game.agf` and the room, `DebugOnly` `Game.agf`. `EditRules`: the number and the mask
+  resolution refused, an object's and a hotspot's script name checked at the edit, for the grid too (it took
+  a duplicate and the save refused), the description into the game's room entry. The watcher's reload reads
+  the whole room into the pane; the server's refresh reads an unmodified room again and lists a modified one
+  whose file changed as a conflict; a watcher's question is not asked while a server call runs. The server's
+  `build` refuses what `save_all` refuses (it saved over a `Game.agf` changed on disk since the first slice).
+  A cursor's name and event fields change what every held room would write: that command marks them. **Not
+  done, by the builder's reasons:** F.8's links of the rooms that are not held stay written at once, since
+  linking them in the build's command would turn a read-only room into a failed build and rewrite every older
+  room at the first build of a session.
+- **Cut 2, events and custom properties.** One enumeration of an object's events
+  (`GameObjectEvents.EventsTabProperties`; the Events tab, the build's scan and `PropertyAccess` read it); a
+  cursor event's row writes by the event's UID and an empty text removes the entry, in the grid too (it stored
+  an empty entry that the next load dropped: `Game.agf` differed across a save, a load and a save). `describe`
+  gives each event's signature, default name, script file and whether the script has the function (a room's
+  script is read for it and not kept); `event:<name>` reaches an event named like a property. Custom
+  properties: `<entity>/Properties`; the command's undo restores the stored entry itself; a Boolean whose
+  default is the empty text no longer stores "0" for false (the grid alike). `set`'s result has `alsoChanged`.
+- **Cut 3.** A dialog's script name: the file move is the core's (`ProjectDialogs.MoveFilesToCurrentNames`,
+  the names on disk kept with the dialog), `EditRules` refuses a name whose files are on disk and a leftover
+  `.bkp` before anything moves, a move that fails part-way is put back; the old handler, with a file in the
+  way, deleted both of the dialog's files and threw (run with its code, and in the window with the build of
+  `66a4a1e1a`: only the two `.bkp` copies stay). "Undo: ..." and "Redo: ..." in the File menu, without a
+  shortcut; an undo or redo is refused when a property no longer holds what the command wrote. F.8's links
+  hold their event's row (an undo after a cursor's rename threw). A room back at its saved state is not
+  modified any more, except the pane's room.
+- **What the laptop found in cut 1 and its fix:** a reload started by a file change while the editor was
+  the active window left the editor without its room pane and deaf to Ctrl+S and close, 4 of 4 runs: the
+  watcher's thread waited (`Invoke`) for a reload that disposes that watcher. It now posts the reload
+  (`GUIController.BeginInvoke`) and drops the further events of one write: 6 of 6 runs on the final build, one
+  question each. The fix was made on that reading; no dump of the stuck process was taken.
+- **A client's session** (an Opus 5.5 agent with a command line MCP client, on a copy of a private game of 54
+  rooms and 1086 sprites, from the server's texts only; 225 calls, 7 to 60 ms each, a build 2 to 5 s): no
+  crash, and what it used in earnest worked; rooms it only read stayed byte-identical, the room it changed
+  differs where it changed it. What it found, fixed the same night: one edit of `Game.agf` put back to the
+  same bytes blocked every save and build for the session (a stamp is length and write time): a file whose
+  stamp differs but which holds what a save would write is not changed (`FileStamp.ChangedSince`, for
+  `Game.agf`, a dialog's `.xml`, a room's `data.xml`, scripts); a room read again cut the undo history without
+  a word: results have `roomsReadAgain` and `historyCut`; the texts did not say that a build links across the
+  whole project (its first build linked 13 events in 8 rooms it had not touched, written at once); a kind's
+  note was repeated on every row of `describe` (a room's `describe` on the sample: 15,197 characters before,
+  10,531 after); reading one room took about 90 calls: `list` takes `properties` and gives those values per
+  entry (the supervisor's addition, not among the user's choices). With it: a room in an older form was never
+  "back at its saved state" (seen on the laptop): a held room keeps a hash of what it would have been written
+  as when it was read or saved.
+- **Tests:** 1429 in the editor's suite (1404 passed, 25 skipped; 1242 after F.8). The sweep sets 2573
+  properties, events and custom properties on 417 objects, the room's among them: set, undo: the files are
+  current; the walks got an abandon step and an outside write of a room; grid parity on each room entity
+  type, the Events tab's rows and custom property sub-rows, under `en-US` and `it-IT`. Each cut's tests were
+  checked by deliberate wrong changes (three or four a cut).
+- **On the laptop** (`.compare/mcp64/runs-*-laptop`): after every cut the parity against the editor of
+  `pre-6.3` on the seven projects, identical each time, and the cut's window cases: every pair of the grid
+  with Ctrl+S against `set` with `save_all` left byte-identical folders (a button's image, also against the
+  old build's grid; a room property, an object, a hotspot, the room in its pane and not loaded; events;
+  custom properties; a dialog's rename, also against the old build); the fifteen outside-edit cases of the
+  probe again: Yes and "always" bring the whole room back, the server reads an unmodified room again without
+  a question and refuses a conflict; F.8's build cases unchanged. `prepush.py --auto --quick` after cut 1,
+  after cut 3 and after the fixes: the selected stage passed (msbuild with the editor's tests). On the last build with the fixes: the put-back of `Game.agf` and of a room in both orders, the older-form room after a set and its undo, `list` with values, a touched script, one regression case of each cut and the parity, all as expected; the client's second session on that build confirmed its findings fixed but one: a file put back while the editor holds an unsaved change of that document stays "changed" (the texts now say when a put-back clears; three strings changed after the last window run).
+- **Behavior that changed in the window:** a duplicate script name in a room is refused at the edit; a
+  cleared event cell leaves no entry; after "No" to the reload question (or with the preference "never") the
+  next save reads an unmodified room from disk anyway, so the outside edit is kept, where a later save
+  destroyed it; a dialog's rename onto existing files is refused.
+- **Size:** about 2,780 lines added and 680 removed in the product (cut 0: 162, cut 1: 970, cut 2: 591,
+  cut 3: 721, the fixes: 428), 3,940 of tests; the estimate was 1,270 to 2,200, with a stated reserve 1,650 to
+  2,850. Cuts 2 and 3 came out above their own ranges (the one enumeration of events and the texts; the
+  put-back of a dialog's failed move).
+- **The user's client on the real game (2026-12-06) and round 3.** Their Claude Code session ran ten steps on
+  the real game with the final build. Its conversation still held the first slice's tool texts (the bridge
+  served the new ones: an example it quoted exists only in builds before the first slice's commit), so part
+  of what it reported as untold is said by the texts: a room's script that is not named among the scripts
+  read again, `nullable`, a value kept in its range, the other controls of a z-order change. Fixed from its
+  report and from the user's notes on the cost in tokens (`refs/wip/mcp2/r3`; 201 lines added and 110
+  removed in the product, 293 of tests; 1440 tests, 1415 passed, 25 skipped): the sentence of a history cut
+  is a member of the structured result (`historyCutNote`: Claude Code showed the structured result alone); a
+  `set` that links an event says whether the script has the function, one of a property that the object's
+  state hides after the call marks it `hiddenNow`, one that changes nothing gives what the properties hold
+  (`values`); every result names the documents in conflict while there are some (`conflicts`); an event that
+  runs no function is `null` in every result (the model's null or empty text stays as stored); the refusal of
+  a file changed on disk gives the order: the old bytes back first, then undo and redo (the client had undone
+  first: the room, then without changes, was read again, the history cut, and an unrelated unsaved change
+  could no longer be undone). `describe` takes `properties` in place of `property` (a single name gives its
+  whole list of allowed values), a kind's note is one sentence (1355 characters to 730 for all kinds), and
+  `list` leaves out an empty name and folder and gives the entries' type once (`entryType`; the entries became
+  the rows of a table in round 5): 1000 sprites
+  with two values on the copy of the real game went from 121,078 characters to 95,766. Three deliberate
+  wrong changes were each caught by a test. Run in a real editor on the copy of the game (each fix's call;
+  the put-back in the order the refusal gives clears the conflict and leaves the file as it was);
+  `prepush.py --auto --quick` on the laptop passed and the parity against the editor of `pre-6.3` is identical on the seven projects.
+- **The client's rerun in a new conversation, and the texts under a client's cut.** With the current texts every
+  result told the client what it needed, and the put-back worked. Claude Code had cut the server's instructions
+  at 4,096 characters (they were 4,120 after round 3; the last sentence was lost): the instructions are 3,764
+  characters now and `set`'s description 3,871 (it was 4,590), and a test keeps every text under 4,000. Made
+  exact: the undo and redo after a put-back are needed only while `get_state` still lists the file (a put-back
+  that restores the file's time clears at once, as the client's did); a history cut counts a change already
+  undone; `scriptHasFunction` looks for the name and does not compare the parameters; `get` without
+  `properties` is the short way to an object's names, the events too (`refs/wip/mcp2/r4`; 1441 tests, 1416
+  passed; `prepush.py --auto --quick` on the laptop passed; no parity run: texts and one test). A third run of
+  the client on that build, again in a new conversation: no text arrives cut, every step works as the texts
+  say (the put-back with a new file time needs the undo, as told; a room read again cuts the history only
+  when the history holds a change of it), and nothing it needed is missing. What it still finds costly: a
+  whole `get` of an object (half of it events) and a long `list` with values, about 45 tokens an entry.
+- **The cost round (round 5; the user: "commit after a cost round").** The client had measured where the
+  tokens go: the texts a client loads at its start, a whole `describe`, a long `list` with values. `list`
+  returns a table (`columns`, and one array per child in `rows`; `type` is a column only when the children
+  differ, `id`, `name` and `folder` only when a child has one; `entries` is gone): 1000 sprites with two
+  values on the copy of the real game are 50,992 characters (121,078 before round 3, 95,766 after it). The
+  instructions and every description were written again, each rule said once and where a client reads it
+  when it needs it: the instructions 2,391 characters (3,764), the descriptions 11,468 together (16,038),
+  the whole tool list 15,694 (20,435); a test holds the instructions under 2,600, a description under 3,000
+  and all of them under 11,500. The steps to clear a file changed on disk are in the refusal alone, with one
+  clause in the instructions; `get_state` no longer says that a room brought back to its saved state is
+  unsaved no more (it still is so). 1446 tests (1421 passed, 25 skipped), two deliberate wrong changes
+  caught; run in a real editor on the copy of the game; `prepush.py --auto --quick` on the laptop passed and
+  the parity is identical on the seven projects. The user's client then ran once more on that build, in a new
+  conversation: the shorter texts and the table served every step and it misread no cell; what still costs
+  is a whole `describe` and a long page of a list (a page of 200 sprites is about 10,200 characters).
+- **Left, found and not run:** OPEN.md "6.3 MCP, the second slice".
+- Local: the design `.compare/mcp64/design.md`, the briefs `.compare/briefs/brief-mcp2*.md`, a patch and a
+  snapshot ref per cut (`.compare/mcp64/cuts/`, `refs/wip/mcp2/*`), the laptop drivers and the client's log
+  in `.compare/mcp64/`.
+
 ### The push of 2026-12-05 and the start of phase 6
 
 - **Pushed:** `949e2eaf6..770dfa6f3` (39 commits: 4.4 for the graphics drivers, 4.5 batch 10, the debug-only
