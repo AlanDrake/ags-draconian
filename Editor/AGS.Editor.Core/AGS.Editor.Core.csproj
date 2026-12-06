@@ -131,6 +131,7 @@
     <Compile Include="ScriptNames.cs" />
     <Compile Include="UserMessageText.cs" />
     <Compile Include="Utils\DirectoryInfoExtensions.cs" />
+    <Compile Include="Utils\SpriteSheet.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>

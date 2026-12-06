@@ -654,7 +654,6 @@
     <Compile Include="Utils\BitmapExtensions.cs" />
     <Compile Include="GUI\TabbedDocumentManager.cs">
     </Compile>
-    <Compile Include="Utils\SpriteSheet.cs" />
     <Compile Include="Utils\Utilities.cs" />
   </ItemGroup>
   <ItemGroup>
