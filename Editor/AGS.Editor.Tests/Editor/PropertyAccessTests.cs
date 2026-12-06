@@ -1,4 +1,5 @@
 ﻿using AGS.Types;
+using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using System;
 using System.Collections.Generic;
@@ -313,13 +314,18 @@ namespace AGS.Editor
             Assert.That(ConvertError("BlendMode", "1"), Does.Contain("BlendMode"), "an enum's number is no key, as before");
         }
 
-        // One text names a color's forms, in the note of the kind and in a refusal; a view's note says
-        // that 0 is none only where the property allows it, and the normal view's that a build needs one
+        // A color's forms are named in set's description and in a refusal, get's names the text it gives (the note of
+        // the kind is one short sentence, round 3); a view's note says that 0 is none only where the property allows
+        // it, and the normal view's that a build needs one
         [Test]
         public void TheNotesOfAColorAndOfAViewSayWhatIsTrue()
         {
             var character = PropertyAccess.Describe(_character).ToDictionary(p => p.Name);
-            Assert.That(character["SpeechColor"].KindNote, Does.Contain(CustomColorConverter.TEXT_FORMS));
+            Assert.That(character["SpeechColor"].KindNote.Length, Is.AtMost(160));
+            Func<string, string> text = name => (string)ProjectTools.ListTools().Single(t => (string)t["name"] == name)["description"];
+            Assert.That(text("set"), Does.Contain("\"R; G; B\" or \"R; G; B; A\"").And.Contain("\"#RRGGBB\", \"0xAARRGGBB\" or \"0\" for transparent")
+                .And.Contain("hexadecimal RRGGBB"));
+            Assert.That(text("get"), Does.Contain("a color as \"R; G; B\""));
             Assert.That(ConvertError("SpeechColor", "red"), Does.Contain(CustomColorConverter.TEXT_FORMS));
             Assert.That(character["SpeechView"].KindNote, Does.Contain("0 is none where the property allows none"));
             Assert.That(character["NormalView"].KindNote, Does.Contain("A character needs a normal view"));

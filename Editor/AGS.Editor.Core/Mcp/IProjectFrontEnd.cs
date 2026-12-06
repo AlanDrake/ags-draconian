@@ -29,6 +29,12 @@ namespace AGS.Editor
         bool GameIsRunning { get; }
 
         /// <summary>
+        /// The sections that the program's save writes into the game file after the game (its components'),
+        /// for what a save would write now (ProjectFile.ChangedOnDisk).
+        /// </summary>
+        IEnumerable<ProjectFileSection> GameFileSections { get; }
+
+        /// <summary>
         /// Saves the project as the program's own save does.
         /// </summary>
         bool SaveAll();

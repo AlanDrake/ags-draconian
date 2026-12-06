@@ -206,7 +206,7 @@ namespace AGS.Editor
             Assert.That(Save(game), Is.True);
 
             AssertNothing(ProjectScripts.RefreshFromDisk(game));
-            Assert.That(ProjectFile.ChangedOnDisk(game), Is.Empty);
+            Assert.That(ProjectFile.ChangedOnDisk(game, new ProjectFileSection[0]), Is.Empty);
             Assert.That(script.Text, Is.EqualTo("// memory, saved by the editor\n"));
         }
 
@@ -227,11 +227,11 @@ namespace AGS.Editor
             Assert.That(script.Text, Is.EqualTo("// memory\n"));
             Assert.That(script.Modified, Is.True);
             Assert.That(File.ReadAllText(fileName), Is.EqualTo(External(fileName)));
-            Assert.That(ProjectFile.ChangedOnDisk(game), Is.EqualTo(new[] { fileName }));
+            Assert.That(ProjectFile.ChangedOnDisk(game, new ProjectFileSection[0]), Is.EqualTo(new[] { fileName }));
 
             Assert.That(Save(game), Is.True);
             Assert.That(File.ReadAllText(fileName), Is.EqualTo("// memory\n"), "memory wins");
-            Assert.That(ProjectFile.ChangedOnDisk(game), Is.Empty);
+            Assert.That(ProjectFile.ChangedOnDisk(game, new ProjectFileSection[0]), Is.Empty);
         }
 
         [Test]
@@ -372,7 +372,7 @@ namespace AGS.Editor
 
             Assert.That(ProjectScripts.RefreshFromDisk(game).Conflicts, Is.EqualTo(new IScript[] { dialog.Script }));
             Assert.That(dialog.Script.Text, Is.EqualTo("// memory\n"));
-            Assert.That(ProjectFile.ChangedOnDisk(game), Is.EqualTo(new[] { dialog.ScriptFileName }));
+            Assert.That(ProjectFile.ChangedOnDisk(game, new ProjectFileSection[0]), Is.EqualTo(new[] { dialog.ScriptFileName }));
 
             Assert.That(Save(game), Is.True);
             Assert.That(File.ReadAllText(dialog.ScriptFileName), Is.EqualTo("// memory\n"), "memory wins");
@@ -388,13 +388,13 @@ namespace AGS.Editor
             Assert.That(external, Is.Not.EqualTo(written));
             EditOutside(dialog.DataFileName, external);
 
-            Assert.That(ProjectFile.ChangedOnDisk(game), Is.EqualTo(new[] { dialog.DataFileName }));
+            Assert.That(ProjectFile.ChangedOnDisk(game, new ProjectFileSection[0]), Is.EqualTo(new[] { dialog.DataFileName }));
             Assert.That(ProjectDialogs.FindUnsavedChange(game), Is.EqualTo("The dialog " + dialog.ScriptName + " differs from its file."));
             AssertNothing(ProjectScripts.RefreshFromDisk(game));
             Assert.That(Save(game), Is.True);
 
             Assert.That(File.ReadAllText(dialog.DataFileName), Is.EqualTo(written), "memory wins: the external edit is lost");
-            Assert.That(ProjectFile.ChangedOnDisk(game), Is.Empty);
+            Assert.That(ProjectFile.ChangedOnDisk(game, new ProjectFileSection[0]), Is.Empty);
         }
 
         [Test]
@@ -417,10 +417,10 @@ namespace AGS.Editor
         public void NothingIsChangedOnDiskAfterALoadAndAfterASave()
         {
             Game game = LoadAndSaveProject();
-            Assert.That(ProjectFile.ChangedOnDisk(game), Is.Empty, "after the save");
+            Assert.That(ProjectFile.ChangedOnDisk(game, new ProjectFileSection[0]), Is.Empty, "after the save");
 
             Game again = Load(Path.Combine(game.DirectoryPath, ProjectFormat.GAME_FILE_NAME));
-            Assert.That(ProjectFile.ChangedOnDisk(again), Is.Empty, "after the load");
+            Assert.That(ProjectFile.ChangedOnDisk(again, new ProjectFileSection[0]), Is.Empty, "after the load");
             AssertNothing(ProjectScripts.RefreshFromDisk(again));
         }
 
@@ -431,20 +431,86 @@ namespace AGS.Editor
             string text = File.ReadAllText(ProjectFormat.GAME_FILE_NAME);
             EditOutside(ProjectFormat.GAME_FILE_NAME, text + "<!-- edited outside -->");
 
-            Assert.That(ProjectFile.ChangedOnDisk(game), Is.EqualTo(new[] { ProjectFormat.GAME_FILE_NAME }));
+            Assert.That(ProjectFile.ChangedOnDisk(game, new ProjectFileSection[0]), Is.EqualTo(new[] { ProjectFormat.GAME_FILE_NAME }));
             Assert.That(ProjectFile.GameFileIsCurrent(game, new ProjectFileSection[0]), Is.False);
             Assert.That(Save(game), Is.True);
-            Assert.That(ProjectFile.ChangedOnDisk(game), Is.Empty);
+            Assert.That(ProjectFile.ChangedOnDisk(game, new ProjectFileSection[0]), Is.Empty);
         }
 
+        // A file whose stamp differs and whose bytes are what a save would write now is not changed (round 1): its
+        // stamp is recorded again, so that the next call compares the stamps alone (memory changed then is not
+        // compared with the file); a file of other content stays listed, call after call
         [Test]
-        public void AGameFileTouchedOutsideIsListedThoughItsBytesAreTheSame()
+        public void AGameFileTouchedOrPutBackIsNotListedAndItsStampIsRecordedAgain()
         {
             Game game = LoadAndSaveProject();
+            byte[] saved = File.ReadAllBytes(ProjectFormat.GAME_FILE_NAME);
             File.SetLastWriteTimeUtc(ProjectFormat.GAME_FILE_NAME, new DateTime(2021, 6, 7, 8, 9, 10, DateTimeKind.Utc));
 
-            Assert.That(ProjectFile.ChangedOnDisk(game), Is.EqualTo(new[] { ProjectFormat.GAME_FILE_NAME }));
-            Assert.That(ProjectFile.GameFileIsCurrent(game, new ProjectFileSection[0]), Is.True);
+            Assert.That(ProjectFile.ChangedOnDisk(game, new ProjectFileSection[0]), Is.Empty, "touched");
+            Assert.That(game.GameFileStamp, Is.EqualTo(FileStamp.Read(ProjectFormat.GAME_FILE_NAME)));
+
+            EditOutside(ProjectFormat.GAME_FILE_NAME, File.ReadAllText(ProjectFormat.GAME_FILE_NAME) + "<!-- edited outside -->");
+            Assert.That(ProjectFile.ChangedOnDisk(game, new ProjectFileSection[0]), Is.EqualTo(new[] { ProjectFormat.GAME_FILE_NAME }));
+            Assert.That(ProjectFile.ChangedOnDisk(game, new ProjectFileSection[0]), Is.EqualTo(new[] { ProjectFormat.GAME_FILE_NAME }), "again");
+
+            File.WriteAllBytes(ProjectFormat.GAME_FILE_NAME, saved);
+            Assert.That(ProjectFile.ChangedOnDisk(game, new ProjectFileSection[0]), Is.Empty, "put back");
+            game.Settings.GameName = "Changed past the stack";
+            Assert.That(ProjectFile.ChangedOnDisk(game, new ProjectFileSection[0]), Is.Empty, "the stamps alone");
+        }
+
+        // What a save would write needs the game file's text, which writes a modified script (Script.ToXml): while a
+        // script is modified the game file is not compared, and a file whose stamp differs stays listed
+        [Test]
+        public void AGameFileIsNotComparedWhileAScriptIsModified()
+        {
+            Game game = LoadAndSaveProject();
+            Script script = ScriptByFile(game, "tap.asc");
+            script.Text = "// memory\n";
+            File.SetLastWriteTimeUtc(ProjectFormat.GAME_FILE_NAME, new DateTime(2021, 6, 7, 8, 9, 10, DateTimeKind.Utc));
+
+            Assert.That(ProjectFile.ChangedOnDisk(game, new ProjectFileSection[0]), Is.EqualTo(new[] { ProjectFormat.GAME_FILE_NAME }));
+            Assert.That(File.ReadAllText("tap.asc"), Is.EqualTo(Original("tap.asc")), "the script is not written");
+            Assert.That(script.Modified, Is.True);
+        }
+
+        // A dialog's xml document put back: not listed, its stamp recorded again
+        [Test]
+        public void ADialogsXmlPutBackIsNotListed()
+        {
+            Game game = LoadAndSaveProject();
+            Dialog dialog = game.Dialogs[0];
+            byte[] saved = File.ReadAllBytes(dialog.DataFileName);
+            EditOutside(dialog.DataFileName, File.ReadAllText(dialog.DataFileName) + "<!-- -->");
+            Assert.That(ProjectFile.ChangedOnDisk(game, new ProjectFileSection[0]), Is.EqualTo(new[] { dialog.DataFileName }));
+
+            File.WriteAllBytes(dialog.DataFileName, saved);
+
+            Assert.That(ProjectFile.ChangedOnDisk(game, new ProjectFileSection[0]), Is.Empty);
+            Assert.That(dialog.DataFileStamp, Is.EqualTo(FileStamp.Read(dialog.DataFileName)));
+        }
+
+        // A script whose file holds the text memory holds (touched, or put back): an unmodified one is not read again
+        // for nothing, a modified one is no conflict; the stamp is recorded again
+        [Test]
+        public void AScriptWhoseFileHoldsItsTextIsNeitherReadAgainNorAConflict()
+        {
+            Game game = LoadAndSaveProject();
+            Script unmodified = ScriptByFile(game, "tap.asc");
+            File.SetLastWriteTimeUtc("tap.asc", new DateTime(2021, 6, 7, 8, 9, 10, DateTimeKind.Utc));
+            Script modified = ScriptByFile(game, "GlobalScript.asc");
+            modified.Text = "// memory\n";
+            EditOutside("GlobalScript.asc", "// memory\n");
+            Dialog dialog = game.Dialogs[0];
+            File.SetLastWriteTimeUtc(dialog.ScriptFileName, new DateTime(2021, 6, 7, 8, 9, 10, DateTimeKind.Utc));
+
+            AssertNothing(ProjectScripts.RefreshFromDisk(game));
+
+            Assert.That(ProjectFile.ChangedOnDisk(game, new ProjectFileSection[0]), Is.Empty);
+            Assert.That(unmodified.FileChangedOnDisk(), Is.False);
+            Assert.That(modified.Modified, Is.True, "a save writes the same text");
+            Assert.That(dialog.Script.FileChangedOnDisk(), Is.False);
         }
 
         [Test]
@@ -459,7 +525,7 @@ namespace AGS.Editor
             EditOutside("GlobalScript.asc", External("GlobalScript.asc"));
             EditOutside("tap.asc", External("tap.asc"));
 
-            Assert.That(ProjectFile.ChangedOnDisk(game), Is.EqualTo(new[] { ProjectFormat.GAME_FILE_NAME, dialog.DataFileName, "GlobalScript.asc" }),
+            Assert.That(ProjectFile.ChangedOnDisk(game, new ProjectFileSection[0]), Is.EqualTo(new[] { ProjectFormat.GAME_FILE_NAME, dialog.DataFileName, "GlobalScript.asc" }),
                 "an unmodified script changed on disk is no conflict: the refresh reads it");
         }
     }

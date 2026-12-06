@@ -84,6 +84,38 @@ namespace AGS.Types
             Assert.That(default(FileStamp).IsRecorded, Is.False);
         }
 
+        // ChangedSince compares the file with what the editor would write only when the stamp differs, once: a
+        // file that holds it gets its stamp recorded, and the next call compares the stamps alone
+        [Test]
+        public void AFileIsComparedOnlyWhenItsStampDiffersAndThenOnce()
+        {
+            Write("a.txt", "abc", Time);
+            FileStamp recorded = FileStamp.Read("a.txt");
+            int comparisons = 0;
+            Func<bool> isCurrent = () => { comparisons++; return File.ReadAllText("a.txt") == "abc"; };
+            Action<FileStamp> record = stamp => recorded = stamp;
+
+            Assert.That(FileStamp.ChangedSince(recorded, "a.txt", isCurrent, record), Is.False);
+            Assert.That(comparisons, Is.EqualTo(0), "the stamps are equal");
+
+            Write("a.txt", "abc", Time.AddSeconds(1));
+            Assert.That(FileStamp.ChangedSince(recorded, "a.txt", isCurrent, record), Is.False);
+            Assert.That(comparisons, Is.EqualTo(1));
+            Assert.That(recorded, Is.EqualTo(FileStamp.Read("a.txt")), "recorded again");
+            Assert.That(FileStamp.ChangedSince(recorded, "a.txt", isCurrent, record), Is.False);
+            Assert.That(comparisons, Is.EqualTo(1), "once");
+
+            Write("a.txt", "xyzw", Time);
+            Assert.That(FileStamp.ChangedSince(recorded, "a.txt", isCurrent, record), Is.True);
+            Assert.That(FileStamp.ChangedSince(recorded, "a.txt", isCurrent, record), Is.True, "other content stays changed");
+            Assert.That(comparisons, Is.EqualTo(3));
+
+            File.Delete("a.txt");
+            Assert.That(FileStamp.ChangedSince(recorded, "a.txt", () => File.ReadAllText("a.txt") == "abc", record), Is.True,
+                "a file that cannot be read has changed");
+            Assert.That(FileStamp.ChangedSince(default(FileStamp), "a.txt", isCurrent, record), Is.False, "nothing recorded");
+        }
+
         [Test]
         public void AScriptKnowsWhetherItsFileChangedSinceItReadOrWroteIt()
         {
@@ -94,6 +126,8 @@ namespace AGS.Types
             script.LoadFromDisk();
             Assert.That(script.FileChangedOnDisk(), Is.False);
             Write("a.asc", "// one", Time.AddSeconds(1));
+            Assert.That(script.FileChangedOnDisk(), Is.False, "touched: the file holds the script's text");
+            Write("a.asc", "// six", Time.AddSeconds(2));
             Assert.That(script.FileChangedOnDisk(), Is.True);
 
             script.Text = "// two, a longer text";

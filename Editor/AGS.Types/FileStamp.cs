@@ -33,6 +33,42 @@ namespace AGS.Types
                 new FileStamp(false, 0, 0);
         }
 
+        /// <summary>
+        /// Whether the file changed since the editor read or wrote it, the recorded stamp: the stamp is
+        /// recorded and the file's differs, and the file does not hold what isCurrent says the editor would
+        /// write now (a file put back, or written with what memory holds, is not changed). isCurrent runs only
+        /// when the stamp differs, so that the ordinary call reads no file; when it says yes, record is given
+        /// the file's stamp, read before isCurrent reads the file (a change during the read is seen by the next
+        /// comparison), and the next call compares the stamps alone. A file that isCurrent cannot read (an
+        /// IOException, an UnauthorizedAccessException) has changed.
+        /// </summary>
+        public static bool ChangedSince(FileStamp recorded, string fileName, Func<bool> isCurrent, Action<FileStamp> record)
+        {
+            if (!recorded.IsRecorded)
+            {
+                return false;
+            }
+            FileStamp now = Read(fileName);
+            if (now == recorded)
+            {
+                return false;
+            }
+            bool current;
+            try
+            {
+                current = now.Exists && isCurrent();
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                current = false;
+            }
+            if (current)
+            {
+                record(now);
+            }
+            return !current;
+        }
+
         public bool IsRecorded
         {
             get { return _recorded; }

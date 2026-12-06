@@ -51,6 +51,11 @@ namespace AGS.Editor
             get { return _gameIsRunning(); }
         }
 
+        public IEnumerable<ProjectFileSection> GameFileSections
+        {
+            get { return Factory.ComponentController.GameFileSections; }
+        }
+
         public bool SaveAll()
         {
             return _editor.SaveGameFiles();

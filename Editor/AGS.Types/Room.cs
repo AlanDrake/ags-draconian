@@ -138,6 +138,15 @@ namespace AGS.Types
         public FileStamp DataFileStamp { get; set; }
 
         /// <summary>
+        /// A hash of what the room would have been written as right after the editor last read or wrote its
+        /// data.xml (ProjectRooms): its saved state, in whatever form its file has, which a room that undo or
+        /// redo brings back is at again.
+        /// </summary>
+        [AGSNoSerialize]
+        [Browsable(false)]
+        public byte[] DataHash { get; set; }
+
+        /// <summary>
         /// The room in memory may differ from its data.xml as it was read or written: a change of the room
         /// pane or of a command, or a fix-up of the load. A save writes a modified room.
         /// </summary>

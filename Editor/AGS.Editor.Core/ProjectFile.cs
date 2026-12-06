@@ -439,18 +439,24 @@ namespace AGS.Editor
         /// relative to the project's folder: the game file, the dialogs' xml documents, and the scripts
         /// and the held rooms' data.xml modified in memory whose file changed too (ProjectScripts.Conflicts,
         /// ProjectRooms.Conflicts; an unmodified one is read again by RefreshFromDisk instead). A file whose
-        /// stamp was never recorded is not listed.
+        /// stamp was never recorded is not listed, nor is a file whose stamp differs but which holds what a save
+        /// would write now (the game file with the sections, GameFileIsCurrent; a dialog's DialogFileIsCurrent):
+        /// its stamp is recorded again (FileStamp.ChangedSince). The game file is not compared while a script is
+        /// modified, since its text writes a modified script (Script.ToXml): it is listed then.
         /// </summary>
-        public static IReadOnlyList<string> ChangedOnDisk(Game game)
+        public static IReadOnlyList<string> ChangedOnDisk(Game game, IEnumerable<ProjectFileSection> gameFileSections)
         {
             var changed = new List<string>();
-            if (game.GameFileStamp.IsRecorded && FileStamp.Read(GameFilePath(game)) != game.GameFileStamp)
+            if (FileStamp.ChangedSince(game.GameFileStamp, GameFilePath(game),
+                () => !game.RootScriptFolder.AllScriptsFlat.Any(script => script.Modified) && GameFileIsCurrent(game, gameFileSections),
+                stamp => game.GameFileStamp = stamp))
             {
                 changed.Add(ProjectFormat.GAME_FILE_NAME);
             }
             foreach (Dialog dialog in game.Dialogs)
             {
-                if (dialog.DataFileStamp.IsRecorded && FileStamp.Read(dialog.DataFileName) != dialog.DataFileStamp)
+                if (FileStamp.ChangedSince(dialog.DataFileStamp, dialog.DataFileName, () => ProjectDialogs.DialogFileIsCurrent(dialog),
+                    stamp => dialog.DataFileStamp = stamp))
                 {
                     changed.Add(dialog.DataFileName);
                 }

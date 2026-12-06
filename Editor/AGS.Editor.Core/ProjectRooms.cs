@@ -66,6 +66,8 @@ namespace AGS.Editor
             // when the room is saved for another reason (a change of a command or of the room pane)
             UpgradeRoomFeatures(room);
             SyncCustomProperties(room);
+            // Its saved state, whatever form the file has
+            room.DataHash = Hash(DataBytes(room));
             game.HeldRooms[number] = room;
             return room;
         }
@@ -227,8 +229,9 @@ namespace AGS.Editor
 
         /// <summary>
         /// The data.xml half of a room's save: the check of the script names (an error writes nothing and
-        /// returns false), the fix-ups, the file, its stamp; the room is no longer modified. The room pane's
-        /// save writes the images first, and asks for the file's write access. Throws what the write throws.
+        /// returns false), the fix-ups, the file, its stamp and hash (WriteData); the room is no longer
+        /// modified. The room pane's save writes the images first, and asks for the file's write access.
+        /// Throws what the write throws.
         /// </summary>
         public static bool SaveData(Game game, Room room, CompileMessages errors)
         {
@@ -237,10 +240,26 @@ namespace AGS.Editor
                 return false;
             }
             PerformPreSaveChecks(game, room);
-            WriteDataXml(room.DataFileName, room.ToXmlDocument().Save);
-            room.DataFileStamp = FileStamp.Read(room.DataFileName);
+            WriteData(room);
             room.Modified = false;
             return true;
+        }
+
+        /// <summary>
+        /// Writes the room's data.xml as it is in memory (DataBytes), and records the file's stamp and the hash
+        /// of what it holds (Room.DataFileStamp, DataHash): the room's saved state. No check, no fix-up, and the
+        /// modified flag is left. Throws what the write throws.
+        /// </summary>
+        public static void WriteData(Room room)
+        {
+            byte[] bytes = DataBytes(room);
+            // What XmlTextWriter(fileName, encoding) opens: FileMode.Create, FileShare.Read
+            using (var file = new FileStream(room.DataFileName, FileMode.Create, FileAccess.Write, FileShare.Read))
+            {
+                file.Write(bytes, 0, bytes.Length);
+            }
+            room.DataFileStamp = FileStamp.Read(room.DataFileName);
+            room.DataHash = Hash(bytes);
         }
 
         /// <summary>
@@ -303,16 +322,18 @@ namespace AGS.Editor
         /// <summary>
         /// Drops each held room that is not modified and whose data.xml changed since it was read or written
         /// (it is read again at its next use), and cuts the history of the commands when one names it
-        /// (CommandStack.ForgetHistory). A modified room whose file changed is a conflict (Conflicts) and is
-        /// left as it is. Returns the numbers of the rooms dropped; the editor reads again the room of its pane.
+        /// (CommandStack.ForgetHistory; historyCut). A file put back, that holds what the room would write, has
+        /// not changed (FileChanged). A modified room whose file changed is a conflict (Conflicts) and is left
+        /// as it is. Returns the numbers of the rooms dropped; the editor reads again the room of its pane.
         /// </summary>
-        public static IReadOnlyList<int> RefreshFromDisk(Game game, CommandStack changes)
+        public static IReadOnlyList<int> RefreshFromDisk(Game game, CommandStack changes, out bool historyCut)
         {
+            historyCut = false;
             var dropped = new List<int>();
             foreach (Room room in game.HeldRooms.Values.Where(r => !r.Modified && FileChanged(r)).OrderBy(r => r.Number).ToList())
             {
                 Drop(game, room.Number);
-                changes.ForgetHistory(ProjectDocument.Room(room.Number));
+                historyCut |= changes.ForgetHistory(ProjectDocument.Room(room.Number));
                 dropped.Add(room.Number);
             }
             return dropped.AsReadOnly();
@@ -320,10 +341,11 @@ namespace AGS.Editor
 
         /// <summary>
         /// After a command ran, was undone or redone (a command marks its room modified at Do and at Undo): each
-        /// held room that is modified, that the stack does not call unsaved and whose data.xml is current is
-        /// not modified any more, but a room that keepModified keeps (the room pane's, whose own changes are not
-        /// commands: the flag is all that tells them). Reads the file of each such room; a file that cannot be
-        /// read is not current. Returns the numbers of the rooms no longer modified.
+        /// held room that is modified, that the stack does not call unsaved and that is back at its saved state
+        /// (it would be written as right after its data.xml was last read or written: Room.DataHash, whatever
+        /// form the file has) is not modified any more, but a room that keepModified keeps (the room pane's,
+        /// whose own changes are not commands: the flag is all that tells them). Reads no file. Returns the
+        /// numbers of the rooms no longer modified.
         /// </summary>
         public static IReadOnlyList<int> ClearModifiedWhereCurrent(Game game, CommandStack changes, Func<Room, bool> keepModified)
         {
@@ -334,16 +356,7 @@ namespace AGS.Editor
                 {
                     continue;
                 }
-                bool current;
-                try
-                {
-                    current = DataFileIsCurrent(room);
-                }
-                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-                {
-                    current = false;
-                }
-                if (current)
+                if (room.DataHash != null && Hash(DataBytes(room)).SequenceEqual(room.DataHash))
                 {
                     room.Modified = false;
                     cleared.Add(room.Number);
@@ -354,7 +367,8 @@ namespace AGS.Editor
 
         /// <summary>
         /// The data.xml of each held room that is modified and whose file changed since it was read or
-        /// written: a save would write over the other program's edit.
+        /// written: a save would write over the other program's edit. A file that holds what the room would
+        /// write is no conflict (FileChanged).
         /// </summary>
         public static IReadOnlyList<string> Conflicts(Game game)
         {
@@ -371,10 +385,28 @@ namespace AGS.Editor
             return modified != null ? "Room " + modified.Number + " is modified." : null;
         }
 
-        // The room's file is not the one it read or wrote
+        // The room's file is not the one it read or wrote, and does not hold what the room would write now; a file
+        // that holds it (put back, or written with what memory holds) has its stamp recorded again, and is the
+        // room's saved state (FileStamp.ChangedSince)
         private static bool FileChanged(Room room)
         {
-            return room.DataFileStamp.IsRecorded && FileStamp.Read(room.DataFileName) != room.DataFileStamp;
+            byte[] wouldWrite = null;
+            return FileStamp.ChangedSince(room.DataFileStamp, room.DataFileName,
+                () => File.ReadAllBytes(room.DataFileName).SequenceEqual(wouldWrite = DataBytes(room)),
+                stamp =>
+                {
+                    room.DataFileStamp = stamp;
+                    room.DataHash = Hash(wouldWrite);
+                });
+        }
+
+        // The hash of a room's data.xml as DataBytes gives it (Room.DataHash)
+        private static byte[] Hash(byte[] bytes)
+        {
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+            {
+                return sha.ComputeHash(bytes);
+            }
         }
 
         /// <summary>

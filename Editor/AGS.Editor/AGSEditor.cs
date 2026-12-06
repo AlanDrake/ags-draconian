@@ -1038,11 +1038,12 @@ namespace AGS.Editor
         /// reads or rewrites the text of all scripts. A script's pane keeps the text it shows; its file
         /// watcher asks the user whether to reload it. First the rooms held in memory: an unmodified one
         /// whose data.xml changed is dropped (ProjectRooms.RefreshFromDisk), and the room pane shows its room
-        /// read again (HeldRoomsDropped).
+        /// read again (HeldRoomsDropped). The result has the rooms dropped too (ScriptRefresh.WithRooms).
         /// </summary>
         public ScriptRefresh RefreshScriptsFromDisk()
         {
-            IReadOnlyList<int> droppedRooms = ProjectRooms.RefreshFromDisk(_game, _changes);
+            bool historyCut;
+            IReadOnlyList<int> droppedRooms = ProjectRooms.RefreshFromDisk(_game, _changes, out historyCut);
             if (droppedRooms.Count > 0)
             {
                 HeldRoomsDropped?.Invoke(droppedRooms);
@@ -1052,7 +1053,7 @@ namespace AGS.Editor
             {
                 AutoComplete.ConstructCache(script, GetImportedScriptHeaders(script));
             }
-            return refresh;
+            return refresh.WithRooms(droppedRooms, historyCut);
         }
 
         /// <summary>

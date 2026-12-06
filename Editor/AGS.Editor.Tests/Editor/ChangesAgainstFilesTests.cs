@@ -437,12 +437,14 @@ namespace AGS.Editor
                     bool anotherForm = random.Next(2) == 0;
                     _project.EditRoomOutside(1, room => room.BackgroundAnimationDelay = delay, anotherForm);
                     bool modified = _project.Game.HeldRooms.ContainsKey(1) && _project.Game.HeldRooms[1].Modified;
-                    IReadOnlyList<int> dropped = ProjectRooms.RefreshFromDisk(_project.Game, stack);
+                    bool historyCut;
+                    IReadOnlyList<int> dropped = ProjectRooms.RefreshFromDisk(_project.Game, stack, out historyCut);
                     log.Add("outside " + delay + (anotherForm ? " in an older form" : "") +
                         (modified ? ", a conflict" : ", dropped " + string.Join(",", dropped)));
-                    if (modified)
+                    // A file that holds what memory would write is no conflict (its stamp is recorded again)
+                    if (modified && !ProjectRooms.DataFileIsCurrent(_project.Game.HeldRooms[1]))
                     {
-                        Assert.That(ProjectFile.ChangedOnDisk(_project.Game), Does.Contain(_project.Game.FindRoomByID(1).DataFileName),
+                        Assert.That(ProjectFile.ChangedOnDisk(_project.Game, new ProjectFileSection[0]), Does.Contain(_project.Game.FindRoomByID(1).DataFileName),
                             "step " + step + ":\n" + string.Join("\n", log));
                         conflicts++;
                     }
@@ -486,7 +488,7 @@ namespace AGS.Editor
                 }
                 else if (action == 9)
                 {
-                    if (ProjectFile.ChangedOnDisk(_project.Game).Count > 0)
+                    if (ProjectFile.ChangedOnDisk(_project.Game, new ProjectFileSection[0]).Count > 0)
                     {
                         log.Add("save refused");
                     }

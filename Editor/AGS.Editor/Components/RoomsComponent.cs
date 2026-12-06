@@ -2029,9 +2029,9 @@ namespace AGS.Editor.Components
             }
             try
             {
-                ProjectRooms.WriteDataXml(room.DataFileName, room.ToXmlDocument().Save);
-                // A room held in memory (the build's save wrote its changes before) has its file again
-                room.DataFileStamp = FileStamp.Read(room.DataFileName);
+                // A room held in memory (the build's save wrote its changes before) has its file again, and its
+                // saved state is what it holds
+                ProjectRooms.WriteData(room);
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {

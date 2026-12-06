@@ -292,20 +292,34 @@ namespace AGS.Editor
 
         // --- changed on disk ---
 
+        private IReadOnlyList<int> Refresh(CommandStack stack)
+        {
+            bool historyCut;
+            return ProjectRooms.RefreshFromDisk(_game, stack, out historyCut);
+        }
+
+        // Writes the bytes into the file with a time of its own, as another program putting back what it had
+        // changed: the stamp differs from the one recorded
+        private static void PutBack(string file, byte[] bytes)
+        {
+            File.WriteAllBytes(file, bytes);
+            File.SetLastWriteTimeUtc(file, new DateTime(2022, 3, 4, 5, 6, 7, DateTimeKind.Utc));
+        }
+
         [Test]
         public void TheRefreshDropsAnUnmodifiedRoomWhoseFileChanged()
         {
             Room room = ProjectRooms.Open(_game, 1);
             var stack = new CommandStack();
-            Assert.That(ProjectRooms.RefreshFromDisk(_game, stack), Is.Empty, "nothing changed");
+            Assert.That(Refresh(stack), Is.Empty, "nothing changed");
             _project.EditRoomOutside(1, outside => outside.BackgroundAnimationDelay = 33);
 
-            Assert.That(ProjectRooms.RefreshFromDisk(_game, stack), Is.EqualTo(new[] { 1 }));
+            Assert.That(Refresh(stack), Is.EqualTo(new[] { 1 }));
 
             Assert.That(_game.HeldRooms, Is.Empty);
             Assert.That(ProjectRooms.Open(_game, 1).BackgroundAnimationDelay, Is.EqualTo(33));
             Assert.That(ProjectRooms.Conflicts(_game), Is.Empty);
-            Assert.That(ProjectFile.ChangedOnDisk(_game), Is.Empty);
+            Assert.That(ProjectFile.ChangedOnDisk(_game, new ProjectFileSection[0]), Is.Empty);
         }
 
         [Test]
@@ -316,12 +330,12 @@ namespace AGS.Editor
             room.Modified = true;
             _project.EditRoomOutside(1, outside => outside.BackgroundAnimationDelay = 33);
 
-            Assert.That(ProjectRooms.RefreshFromDisk(_game, new CommandStack()), Is.Empty);
+            Assert.That(Refresh(new CommandStack()), Is.Empty);
 
             Assert.That(ProjectRooms.Open(_game, 1), Is.SameAs(room));
             Assert.That(room.BackgroundAnimationDelay, Is.EqualTo(42), "the memory's change stays");
             Assert.That(ProjectRooms.Conflicts(_game), Is.EqualTo(new[] { room.DataFileName }));
-            Assert.That(ProjectFile.ChangedOnDisk(_game), Is.EqualTo(new[] { room.DataFileName }));
+            Assert.That(ProjectFile.ChangedOnDisk(_game, new ProjectFileSection[0]), Is.EqualTo(new[] { room.DataFileName }));
             ProjectRooms.SaveData(_game, room, new CompileMessages());
             Assert.That(ProjectRooms.Conflicts(_game), Is.Empty, "its own write");
         }
@@ -338,8 +352,10 @@ namespace AGS.Editor
             Assert.That(ProjectRooms.Open(_game, 1).Modified, Is.False, "saved");
             _project.EditRoomOutside(1, outside => outside.BackgroundAnimationDelay = 33);
 
-            ProjectRooms.RefreshFromDisk(_game, stack);
+            bool historyCut;
+            Assert.That(ProjectRooms.RefreshFromDisk(_game, stack, out historyCut), Is.EqualTo(new[] { 1 }));
 
+            Assert.That(historyCut, Is.True);
             Assert.That(stack.CanUndo, Is.False);
             Assert.That(stack.UnsavedDocuments, Is.EqualTo(new[] { ProjectDocument.Game }));
         }
@@ -352,9 +368,58 @@ namespace AGS.Editor
             stack.Execute(SetPropertiesCommand.Create(_game, "Characters/cOne", One("AnimationDelay", 21)));
             _project.EditRoomOutside(1, outside => outside.BackgroundAnimationDelay = 33);
 
-            Assert.That(ProjectRooms.RefreshFromDisk(_game, stack), Is.EqualTo(new[] { 1 }));
+            bool historyCut;
+            Assert.That(ProjectRooms.RefreshFromDisk(_game, stack, out historyCut), Is.EqualTo(new[] { 1 }));
 
+            Assert.That(historyCut, Is.False);
             Assert.That(stack.Done.Count, Is.EqualTo(1));
+        }
+
+        // A file put back with the bytes the room would write is not changed: an unmodified room is not read again
+        // (the history stays), its stamp is recorded again, and the next refresh compares the stamps alone (a
+        // write into memory past the flag is not compared with the file then)
+        [Test]
+        public void AnUnmodifiedRoomWhoseFileIsPutBackIsNotReadAgain()
+        {
+            var stack = new CommandStack();
+            Room room = ProjectRooms.Open(_game, 1);
+            stack.Execute(SetPropertiesCommand.Create(_game, "Rooms/1", One("BackgroundAnimationDelay", 9)));
+            stack.Undo();
+            ProjectRooms.ClearModifiedWhereCurrent(_game, stack, r => false);
+            Assert.That(room.Modified, Is.False);
+            PutBack(DataFile(1), File.ReadAllBytes(DataFile(1)));
+            Assert.That(room.DataFileStamp, Is.Not.EqualTo(FileStamp.Read(DataFile(1))));
+
+            bool historyCut;
+            Assert.That(ProjectRooms.RefreshFromDisk(_game, stack, out historyCut), Is.Empty);
+
+            Assert.That(historyCut, Is.False);
+            Assert.That(stack.CanRedo, Is.True);
+            Assert.That(_game.HeldRooms[1], Is.SameAs(room));
+            Assert.That(room.DataFileStamp, Is.EqualTo(FileStamp.Read(DataFile(1))), "recorded again");
+            room.Objects[0].DisplayName = "Past the flag";
+            Assert.That(Refresh(stack), Is.Empty, "the stamps alone");
+            Assert.That(ProjectRooms.Conflicts(_game), Is.Empty);
+        }
+
+        // A modified room whose file is written outside with what memory holds is no conflict: its stamp is recorded
+        // again, and it stays modified while the stack calls it unsaved
+        [Test]
+        public void AModifiedRoomWhoseFileHoldsWhatMemoryHoldsIsNoConflict()
+        {
+            var stack = new CommandStack();
+            Room room = ProjectRooms.Open(_game, 1);
+            stack.Execute(SetPropertiesCommand.Create(_game, "Rooms/1", One("BackgroundAnimationDelay", 9)));
+            byte[] memory = ProjectRooms.DataBytes(room);
+            _project.EditRoomOutside(1, outside => outside.BackgroundAnimationDelay = 33);
+            Assert.That(ProjectRooms.Conflicts(_game), Is.EqualTo(new[] { room.DataFileName }));
+
+            PutBack(DataFile(1), memory);
+
+            Assert.That(ProjectRooms.Conflicts(_game), Is.Empty);
+            Assert.That(ProjectFile.ChangedOnDisk(_game, new ProjectFileSection[0]), Is.Empty);
+            Assert.That(room.DataFileStamp, Is.EqualTo(FileStamp.Read(DataFile(1))));
+            Assert.That(room.Modified, Is.True, "the stack calls it unsaved");
         }
 
         // --- the project's save ---
@@ -526,16 +591,36 @@ namespace AGS.Editor
             Assert.That(second.Modified, Is.False);
         }
 
-        // A room whose file is in an older form is not current, though nothing changed it: its flag stays, and a
-        // save writes it in the current form
+        // A room whose file is in an older form (round 1, point 5): its file is never what a save would write, but
+        // an undo brings the room back to what it would have been written as right after its read (Room.DataHash),
+        // so its flag goes, and a save leaves the file
         [Test]
-        public void ARoomInAnOlderFormKeepsTheFlagAfterAnUndo()
+        public void ARoomInAnOlderFormIsBackAtItsSavedStateAfterAnUndo()
         {
             TestProject.WriteInAnotherForm(DataFile(1));
+            byte[] before = File.ReadAllBytes(DataFile(1));
             var stack = new CommandStack();
             Room room = ProjectRooms.Open(_game, 1);
             stack.Execute(SetPropertiesCommand.Create(_game, "Rooms/1", One("ShowPlayerCharacter", !room.ShowPlayerCharacter)));
             stack.Undo();
+
+            Assert.That(ClearModified(_game, stack), Is.EqualTo(new[] { 1 }));
+            Assert.That(room.Modified, Is.False);
+            Assert.That(ProjectRooms.DataFileIsCurrent(room), Is.False, "the file keeps its form");
+            Assert.That(_project.Save(stack), Is.True);
+            Assert.That(File.ReadAllBytes(DataFile(1)), Is.EqualTo(before));
+        }
+
+        // A cursor's rename changes what a held room would write (its events' names): the room is not back at its
+        // saved state until it is saved, also when the stack calls nothing unsaved
+        [Test]
+        public void ACursorsRenameKeepsAHeldRoomFromItsSavedState()
+        {
+            var stack = new CommandStack();
+            Room room = ProjectRooms.Open(_game, 1);
+            stack.Execute(SetPropertiesCommand.Create(_game, "Cursors/1", One("Name", "Poke")));
+            Assert.That(room.Modified, Is.True);
+            stack.MarkSaved();
 
             Assert.That(ClearModified(_game, stack), Is.Empty);
             Assert.That(room.Modified, Is.True);

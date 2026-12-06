@@ -139,7 +139,9 @@ namespace AGS.Editor
         {
             get
             {
-                return "Set " + Path + " " + string.Join(", ", _steps.Select(s => s.Change.Name + " to " + (s.Change.NewValue == null ? "null" :
+                // The empty text as "", which would read as nothing
+                return "Set " + Path + " " + string.Join(", ", _steps.Select(s => s.Change.NewValue == null ? s.Change.Name + " to null" :
+                    s.Change.Name + " to " + (string.Empty.Equals(s.Change.NewValue) ? "\"\"" :
                     System.Convert.ToString(PropertyAccess.Plain(Target, s.Descriptor, s.Change.NewValue), CultureInfo.InvariantCulture))));
             }
         }

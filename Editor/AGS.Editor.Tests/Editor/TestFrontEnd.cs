@@ -88,6 +88,12 @@ namespace AGS.Editor
             get { return Running; }
         }
 
+        // The sections of TestProject's saves: none
+        public IEnumerable<ProjectFileSection> GameFileSections
+        {
+            get { return new ProjectFileSection[0]; }
+        }
+
         // The save's host whose messages go where GUIController's go
         private sealed class ShowingSaveHost : TestProject.SaveHost
         {
@@ -133,8 +139,9 @@ namespace AGS.Editor
             {
                 Show(MessageAtRefresh);
             }
-            ProjectRooms.RefreshFromDisk(_project.Game, _changes);
-            return ProjectScripts.RefreshFromDisk(_project.Game);
+            bool historyCut;
+            IReadOnlyList<int> droppedRooms = ProjectRooms.RefreshFromDisk(_project.Game, _changes, out historyCut);
+            return ProjectScripts.RefreshFromDisk(_project.Game).WithRooms(droppedRooms, historyCut);
         }
 
         public void MakeScriptDataCurrent(Script script)

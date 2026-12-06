@@ -146,15 +146,15 @@ namespace AGS.Editor
         private static PropertyDescription DescribeOne(object target, PropertyDescriptor descriptor, string name, string kind, bool hiddenNow,
             EventDescription handler)
         {
-            // A text never set: null, which a set takes back
+            // A text never set: null, which a set takes back; not an event, which is null whenever it runs no function
             bool nullable = descriptor.PropertyType == typeof(string) && HasDefaultConverter(descriptor) &&
-                ValueOf(target, descriptor) == null;
+                ValueOf(target, descriptor) == null && kind != KIND_EVENT;
             DefaultValueAttribute defaultValue = descriptor is CustomPropertyDescriptor ?
                 descriptor.Attributes.OfType<DefaultValueAttribute>().FirstOrDefault() : null;
             return new PropertyDescription(name, descriptor.DisplayName, descriptor.Category,
                 descriptor.Description, descriptor.PropertyType.Name, descriptor.IsReadOnly,
                 StandardValues(target, descriptor), EditRules.Refusal(target, descriptor), kind,
-                handler != null ? EVENT_NOTE : KindNote(descriptor, kind), nullable, hiddenNow,
+                KindNote(descriptor, kind), nullable, hiddenNow,
                 GameObjectEvents.IsEventsTabRow(descriptor), handler, defaultValue != null ? defaultValue.Value : null);
         }
 
@@ -221,11 +221,8 @@ namespace AGS.Editor
         public const string KIND_EVENT = "event";
 
         private const string EVENT_NOTE =
-            "The name of the script function that the event runs, in the event's script file; null or the empty text takes the link " +
-            "away. set does not write the function and does not check that it exists (a build warns of a function that is not " +
-            "found): write the function into the script file, with the signature that describe gives for the default name; the " +
-            "next build links an empty event to the function of its default name. Use set for a function of another name, or for " +
-            "one function that runs for several events.";
+            "The name of the script function that the event runs, null for none; null or \"\" takes the link away. set writes no " +
+            "function into a script (see set).";
 
         public const string KIND_COLOR = "color";
         public const string KIND_SPRITE = "sprite";
@@ -283,12 +280,26 @@ namespace AGS.Editor
             return null;
         }
 
-        // What a set takes for the kind; a color's text depends on the game's colors. A character's normal
-        // view is the one that a build requires (AGSEditor.RunPreCompilationChecks)
+        // The note of the property: its kind's, and for a character's normal view what a build requires
+        // (AGSEditor.RunPreCompilationChecks)
         private static string KindNote(PropertyDescriptor descriptor, string kind)
+        {
+            string note = KindNote(kind);
+            return kind == KIND_VIEW && typeof(Character).IsAssignableFrom(descriptor.ComponentType) && descriptor.Name == nameof(Character.NormalView) ?
+                note + " A character needs a normal view: a build reports a character whose normal view is 0." :
+                note;
+        }
+
+        /// <summary>
+        /// What a set takes for a value of the kind, the same for every property of the kind (a property may say
+        /// more: PropertyDescription.KindNote); null for no kind. A color's text depends on the game's colors.
+        /// </summary>
+        public static string KindNote(string kind)
         {
             switch (kind)
             {
+                case KIND_EVENT:
+                    return EVENT_NOTE;
                 case KIND_COLOR:
                     return CustomColorConverter.ColorMode == GameColorDepth.Palette ?
                         "A color: a palette index from 0 to 255, as get gives it." :
@@ -296,9 +307,7 @@ namespace AGS.Editor
                 case KIND_SPRITE:
                     return "A sprite's number, as list Sprites gives them.";
                 case KIND_VIEW:
-                    return typeof(Character).IsAssignableFrom(descriptor.ComponentType) && descriptor.Name == nameof(Character.NormalView) ?
-                        VIEW_NOTE + " A character needs a normal view: a build reports a character whose normal view is 0." :
-                        VIEW_NOTE;
+                    return VIEW_NOTE;
                 case KIND_LIST:
                     return "One of the allowed values, as describe gives them, or its key: the number before the colon of a numbered entry.";
                 case KIND_FUNCTION:
@@ -308,20 +317,20 @@ namespace AGS.Editor
                 case KIND_FILE:
                     return "A file name.";
                 case KIND_CHILD:
-                    return "The object's custom properties: a child object at the object's path with /" + CUSTOM_PROPERTIES + " added, which " +
-                        "describe, get and set take; get gives that path here.";
+                    return "The object's custom properties: the child object at its path with /" + CUSTOM_PROPERTIES + " added, which describe, " +
+                        "get and set take; get gives that path.";
                 default:
                     return null;
             }
         }
 
         /// <summary>
-        /// What a set takes for a color in a game of more than 256 colors.
+        /// What a set takes for a color in a game of more than 256 colors, in one sentence; set's description
+        /// names every form (ProjectTools).
         /// </summary>
         public const string COLOR_NOTE =
-            "A color, as the text that get gives, in one of its forms: " + CustomColorConverter.TEXT_FORMS + ". Digits alone are " +
-            "read as the grid reads them typed into the cell, as a hexadecimal RGB (12345 is \"1; 35; 69\"): not an AGS color " +
-            "number, a palette index or a decimal RGB value.";
+            "A color as get gives it, \"R; G; B\"; digits alone are a hexadecimal RGB, not an AGS color number (set lists " +
+            "every form).";
 
         private const string VIEW_NOTE = "A view's number, as list Views gives them; 0 is none where the property allows none.";
 
@@ -384,9 +393,21 @@ namespace AGS.Editor
             {
                 return descriptor;
             }
+            if (target is CustomProperties)
+            {
+                throw new AGSEditorException(typeName + " has no property " + name + ": the game's custom property schema has no such " +
+                    "property for this object; describe gives those it has. " + SCHEMA_SENTENCE);
+            }
             throw new AGSEditorException(typeName + " has no property " + name + " in the property grid; describe gives the object's properties " +
                 "and events.");
         }
+
+        /// <summary>
+        /// Where the custom properties that an object can have are made, which set cannot do.
+        /// </summary>
+        public const string SCHEMA_SENTENCE =
+            "A custom property is added to the schema, or made to apply to more kinds of objects, in the editor's window: the " +
+            "project tree's Custom Properties, Edit Schema...; set cannot change the schema.";
 
         /// <summary>
         /// The value of the property as the grid's cell shows it, with the invariant culture: the
@@ -401,11 +422,12 @@ namespace AGS.Editor
         }
 
         /// <summary>
-        /// A value of the property as Get gives it.
+        /// A value of the property as Get gives it; for an event that runs no function null, whether the
+        /// model holds null or the empty text for it.
         /// </summary>
         public static object Plain(object target, PropertyDescriptor descriptor, object value)
         {
-            if (value == null)
+            if (value == null || (string.Empty.Equals(value) && GameObjectEvents.IsEvent(descriptor)))
             {
                 return null;
             }
@@ -459,16 +481,20 @@ namespace AGS.Editor
         /// converter does not take its text (the key of a list), and so are the digits of such a key given
         /// as text; so is a text that is one of the standard values of a text property, and a value equal
         /// to the property's own, which Get may give as it is when its text does not read back. null, a
-        /// text never set, is taken by a text property of the framework's converter only. A converter
-        /// with
-        /// exclusive standard values takes one of them only. Anything else is an AGSEditorException that
-        /// names the property and what it takes.
+        /// text never set, is taken by a text property of the framework's converter only. An event that
+        /// runs no function (null or the empty text) takes null and the empty text as its own value: a clear
+        /// of it changes nothing. A converter with exclusive standard values takes one of them only.
+        /// Anything else is an AGSEditorException that names the property and what it takes.
         /// </summary>
         public static object Convert(object target, PropertyDescriptor descriptor, object value)
         {
             ITypeDescriptorContext context = ContextOf(target, descriptor);
             TypeConverter converter = descriptor.Converter;
             object own = ValueOf(target, descriptor);
+            if ((value == null || string.Empty.Equals(value)) && string.IsNullOrEmpty(own as string) && GameObjectEvents.IsEvent(descriptor))
+            {
+                return own;
+            }
             object ownAsItIs = value is string || value == null ? value : FromNumberOrBool(descriptor.PropertyType, value);
             if ((ownAsItIs != null || value == null) && Equals(ownAsItIs, own))
             {
@@ -688,6 +714,10 @@ namespace AGS.Editor
             else if (type == typeof(double) || type == typeof(float))
             {
                 takes = "a number";
+            }
+            else if (type == typeof(string) && HasDefaultConverter(descriptor))
+            {
+                takes = "a text, given as a JSON string (\"5\", not 5)";
             }
             else
             {

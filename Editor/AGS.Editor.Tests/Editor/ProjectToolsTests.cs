@@ -275,18 +275,17 @@ namespace AGS.Editor
         public void ListGivesTheChildrenOfAPath()
         {
             JObject roots = Ok("list");
-            Assert.That(roots["entries"].Select(e => (string)e["path"]), Does.Contain("Characters").And.Contain("Settings"));
+            Assert.That(Column(roots, "path").Select(p => (string)p), Does.Contain("Characters").And.Contain("Settings"));
 
             JObject palette = Ok("list", "{\"path\":\"Palette\",\"offset\":10,\"limit\":5}");
-            Assert.That(palette["entries"].Select(e => (string)e["path"]), Is.EqualTo(Enumerable.Range(10, 5).Select(i => "Palette/" + i)));
+            Assert.That(Column(palette, "path").Select(p => (string)p), Is.EqualTo(Enumerable.Range(10, 5).Select(i => "Palette/" + i)));
             Assert.That((int)palette["total"], Is.EqualTo(256));
             Assert.That((bool)palette["cut"], Is.True);
 
             JObject characters = Ok("list", "{\"path\":\"Characters\"}");
-            JToken one = characters["entries"].Single(e => (string)e["path"] == "Characters/cOne");
-            Assert.That((string)one["type"], Is.EqualTo("Character"));
-            Assert.That((int)one["id"], Is.EqualTo(1));
-            Assert.That((string)one["name"], Is.EqualTo("cOne"));
+            Assert.That((string)characters["entryType"], Is.EqualTo("Character"));
+            Assert.That((int)Cell(characters, "Characters/cOne", "id"), Is.EqualTo(1));
+            Assert.That((string)Cell(characters, "Characters/cOne", "name"), Is.EqualTo("cOne"));
 
             Assert.That(Error("list", "{\"path\":\"Characters/cNobody\"}"), Does.Contain("cNobody"));
         }
@@ -308,7 +307,8 @@ namespace AGS.Editor
             Assert.That(blendMode["allowedValuesCut"], Is.Null);
             JToken speechColor = description["properties"].Single(p => (string)p["name"] == "SpeechColor");
             Assert.That((string)speechColor["kind"], Is.EqualTo("color"));
-            Assert.That((string)speechColor["kindNote"], Does.Contain("R; G; B"));
+            Assert.That((string)description["kindNotes"]["color"], Does.Contain("R; G; B"), "the kind's note, once");
+            Assert.That(speechColor["kindNote"], Is.Null);
             Assert.That((string)description["properties"].Single(p => (string)p["name"] == "NormalView")["kind"], Is.EqualTo("view"));
             Assert.That(description["properties"].Single(p => (string)p["name"] == "AnimationDelay")["kind"], Is.Null);
             Assert.That((string)description["properties"].Single(p => (string)p["name"] == "OnAnyClick")["kind"], Is.EqualTo("event"));
@@ -327,11 +327,11 @@ namespace AGS.Editor
             Assert.That((bool)language["allowedValuesCut"], Is.True);
             Assert.That(settings["properties"].Where(p => p["allowedValues"] != null && p["allowedValuesCut"] == null), Is.Not.Empty);
 
-            JObject one = Ok("describe", "{\"path\":\"Settings\",\"property\":\"GameTextLanguage\"}");
+            JObject one = Ok("describe", "{\"path\":\"Settings\",\"properties\":[\"GameTextLanguage\"]}");
             Assert.That(one["properties"].Count(), Is.EqualTo(1));
             Assert.That(one["properties"][0]["allowedValues"].Count(), Is.EqualTo(count));
             Assert.That(one["properties"][0]["allowedValuesCut"], Is.Null);
-            Assert.That(Error("describe", "{\"path\":\"Settings\",\"property\":\"NoSuch\"}"), Does.Contain("NoSuch").And.Contain("describe"));
+            Assert.That(Error("describe", "{\"path\":\"Settings\",\"properties\":[\"NoSuch\"]}"), Does.Contain("NoSuch").And.Contain("describe"));
         }
 
         [Test]
@@ -651,7 +651,7 @@ namespace AGS.Editor
             Assert.That((bool)speedX["settable"], Is.True);
             Assert.That(description["properties"].Single(p => (string)p["name"] == "MovementSpeed")["hiddenNow"], Is.Null, "shown now");
             Assert.That(description["properties"].Select(p => (string)p["name"]), Does.Not.Contain("EffectiveBaseline"), "never shown");
-            Assert.That((bool)Ok("describe", "{\"path\":\"Characters/cOne\",\"property\":\"MovementSpeedY\"}")["properties"][0]["hiddenNow"], Is.True);
+            Assert.That((bool)Ok("describe", "{\"path\":\"Characters/cOne\",\"properties\":[\"MovementSpeedY\"]}")["properties"][0]["hiddenNow"], Is.True);
 
             Assert.That((int)Ok("get", "{\"path\":\"Characters/cOne\"}")["values"]["MovementSpeedX"], Is.EqualTo(0));
             Assert.That((int)Ok("get", "{\"path\":\"Characters/cOne\",\"properties\":[\"MovementSpeedY\"]}")["values"]["MovementSpeedY"], Is.EqualTo(0));
@@ -683,18 +683,19 @@ namespace AGS.Editor
             Assert.That(_project.GameFileIsCurrent(), Is.True);
         }
 
-        // A folder-based kind gives each entry its folder, from the root down without the root's own name;
-        // the sample has its sprites in a folder, and scripts in folders and in the root
+        // A folder-based kind gives each element its folder, from the root down without the root's own name, and
+        // none for an element in the root (round 3: an empty folder is left out; round 5: a null cell, no column
+        // when no element has a folder); the sample has its sprites in a folder, and scripts in folders and in the root
         [Test]
         public void ListGivesTheFolderOfAnElement()
         {
             JObject sprites = Ok("list", "{\"path\":\"Sprites\",\"limit\":1000}");
-            Assert.That(sprites["entries"].Select(e => (string)e["folder"]), Is.All.EqualTo("DrawingSurfaceTests"));
+            Assert.That(Column(sprites, "folder").Select(f => (string)f), Is.All.EqualTo("DrawingSurfaceTests"));
             JObject scripts = Ok("list", "{\"path\":\"Scripts\",\"limit\":1000}");
-            Assert.That(scripts["entries"].Select(e => (string)e["folder"]), Does.Contain("modules").And.Contain(""));
-            Assert.That(Ok("list", "{\"path\":\"Characters\"}")["entries"].Select(e => (string)e["folder"]), Is.All.EqualTo(""));
-            Assert.That(Ok("list", "{\"path\":\"Cursors\"}")["entries"].Select(e => e["folder"]), Is.All.Null, "no folders");
-            Assert.That(Ok("list")["entries"].Select(e => e["folder"]), Is.All.Null);
+            Assert.That(Column(scripts, "folder").Select(f => (string)f), Does.Contain("modules").And.Contain(null));
+            Assert.That(Columns(Ok("list", "{\"path\":\"Characters\"}")), Does.Not.Contain("folder"), "all in the root");
+            Assert.That(Columns(Ok("list", "{\"path\":\"Cursors\"}")), Does.Not.Contain("folder"), "no folders");
+            Assert.That(Columns(Ok("list")), Does.Not.Contain("folder"));
         }
 
         // What cut 0 made set, describe, get and list do, the tools' texts say
@@ -739,10 +740,10 @@ namespace AGS.Editor
         [Test]
         public void ListGivesARoomsContents()
         {
-            Assert.That(Ok("list", "{\"path\":\"Rooms\"}")["entries"].Select(e => (string)e["type"]), Is.All.EqualTo("Room"));
+            Assert.That((string)Ok("list", "{\"path\":\"Rooms\"}")["entryType"], Is.EqualTo("Room"));
             Assert.That(_project.Game.HeldRooms, Is.Empty, "list Rooms reads no file");
-            Assert.That(Ok("list", "{\"path\":\"Rooms/1\"}")["entries"].Select(e => (string)e["path"]), Does.Contain("Rooms/1/Hotspots"));
-            Assert.That(Ok("list", "{\"path\":\"Rooms/1/Objects\"}")["entries"].Select(e => (string)e["path"]), Does.Contain("Rooms/1/Objects/oKey"));
+            Assert.That(Column(Ok("list", "{\"path\":\"Rooms/1\"}"), "path").Select(p => (string)p), Does.Contain("Rooms/1/Hotspots"));
+            Assert.That(Column(Ok("list", "{\"path\":\"Rooms/1/Objects\"}"), "path").Select(p => (string)p), Does.Contain("Rooms/1/Objects/oKey"));
             Assert.That(Error("list", "{\"path\":\"Rooms/2\"}"), Does.Contain(_project.Game.FindRoomByID(2).DataFileName));
         }
 
@@ -965,7 +966,7 @@ namespace AGS.Editor
         {
             JObject[] tools = ProjectTools.ListTools().Cast<JObject>().ToArray();
             Func<string, string> text = name => (string)tools.Single(t => (string)t["name"] == name)["description"];
-            Assert.That(text("list"), Does.Contain("Rooms/1/Objects").And.Contain("Hotspots").And.Contain("WalkBehinds"));
+            Assert.That(text("list"), Does.Contain("a room's Objects").And.Contain("Hotspots").And.Contain("WalkBehinds"));
             Assert.That(text("list"), Does.Not.Contain("number and description only"));
             Assert.That(text("get_state"), Does.Contain("rooms"));
             Assert.That(text("save_all"), Does.Contain("data.xml"));
@@ -984,7 +985,7 @@ namespace AGS.Editor
             Assert.That(text("describe"), Does.Contain("kind event").And.Contain("signature").And.Contain("defaultName").And.Contain("scriptFile")
                 .And.Contain("scriptHasDefaultHandler").And.Contain("scriptHasFunction").And.Contain("event:").And.Contain("ScriptModule")
                 .And.Contain("/Properties").And.Contain("default"));
-            Assert.That(text("get"), Does.Contain("event").And.Contain("/Properties").And.Contain("notes"));
+            Assert.That(text("get"), Does.Contain("event").And.Contain("the path of the object's custom properties").And.Contain("notes"));
             Assert.That(text("set"), Does.Contain("null or the empty text").And.Contain("does not write the function")
                 .And.Contain("/Properties").And.Contain("stored").And.Contain("alsoChanged").And.Contain("other objects"));
             Assert.That(text("list"), Does.Contain("Properties"));
@@ -993,15 +994,16 @@ namespace AGS.Editor
                 .And.Contain("signature").And.Contain("next build links"));
         }
 
-        // What the tools' texts say of cut 3: a dialog's rename moves its files at once, Game.agf stays unsaved; a
-        // room back at its saved state is unsaved no more, but the room editor's
+        // What the tools' texts say of cut 3: a dialog's rename moves its files at once, the change stays unsaved until
+        // save_all; the room editor's changes are unsaved too
         [Test]
         public void TheToolTextsSayWhatCutThreeAdded()
         {
             JObject[] tools = ProjectTools.ListTools().Cast<JObject>().ToArray();
             Func<string, string> text = name => (string)tools.Single(t => (string)t["name"] == name)["description"];
-            Assert.That(text("set"), Does.Contain("A dialog's ScriptName").And.Contain("at once").And.Contain("Game.agf").And.Contain(".bkp"));
-            Assert.That(text("get_state"), Does.Contain("unsaved no more").And.Contain("room editor"));
+            Assert.That(text("set"), Does.Contain("a dialog's ScriptName").And.Contain("at once").And.Contain("until save_all")
+                .And.Contain("a file already on disk"));
+            Assert.That(text("get_state"), Does.Contain("room editor"));
             Assert.That(text("undo"), Does.Contain("refused").And.Contain("changed since"));
             Assert.That(text("redo"), Does.Contain("refused").And.Contain("changed since"));
             Assert.That(ProjectTools.Instructions, Does.Contain("File menu"));
@@ -1439,8 +1441,9 @@ namespace AGS.Editor
         [Test]
         public void TheCustomPropertiesAreAChildToFollow()
         {
-            JToken child = Ok("list", "{\"path\":\"Characters/cOne\"}")["entries"].Single(e => (string)e["path"] == "Characters/cOne/Properties");
-            Assert.That((string)child["type"], Is.EqualTo("CustomProperties"));
+            JObject children = Ok("list", "{\"path\":\"Characters/cOne\"}");
+            Assert.That(Column(children, "path").Select(p => (string)p), Is.EqualTo(new[] { "Characters/cOne/Properties" }));
+            Assert.That((string)children["entryType"], Is.EqualTo("CustomProperties"), "the type of every child, once");
 
             JObject owner = Ok("describe", "{\"path\":\"Characters/cOne\"}");
             JToken properties = Entry(owner, "Properties");
@@ -1593,6 +1596,696 @@ namespace AGS.Editor
             JObject got = Ok("get", "{\"path\":\"Characters/cOne\",\"properties\":[\"Clickable\",\"event:Clickable\"]}");
             Assert.That((bool)got["values"]["Clickable"], Is.False);
             Assert.That((string)got["values"]["event:Clickable"], Is.EqualTo("cOne_Interact"));
+        }
+
+        // --- round 1: what a real client ran into ---
+
+        // Writes the bytes into the file with a time of its own, as another program putting back what it had
+        // changed: the stamp differs from the one recorded
+        private static void PutBack(string file, byte[] bytes)
+        {
+            File.WriteAllBytes(file, bytes);
+            File.SetLastWriteTimeUtc(file, new DateTime(2022, 3, 4, 5, 6, 7, DateTimeKind.Utc));
+        }
+
+        private string RoomDataFile(int number)
+        {
+            return _project.Game.FindRoomByID(number).DataFileName;
+        }
+
+        // The client's first sequence: nothing unsaved, Game.agf edited outside (save_all and build refused, call after
+        // call), then its bytes put back: not changed any more, its stamp recorded again, so that the next call
+        // compares the stamps alone (a change of memory past the stack is not seen then); save_all goes through
+        [Test]
+        public void AGameFilePutBackWithNothingUnsavedIsNotChangedOnDisk()
+        {
+            _project.Enter();
+            byte[] saved = File.ReadAllBytes(ProjectFormat.GAME_FILE_NAME);
+            EditOutside(ProjectFormat.GAME_FILE_NAME, File.ReadAllText(ProjectFormat.GAME_FILE_NAME) + "<!-- -->");
+            Assert.That(Error("save_all"), Does.Contain(ProjectFormat.GAME_FILE_NAME));
+            Assert.That(Error("build"), Does.Contain(ProjectFormat.GAME_FILE_NAME));
+            Assert.That(Ok("get_state")["changedOnDisk"].Select(f => (string)f), Is.EqualTo(new[] { ProjectFormat.GAME_FILE_NAME }),
+                "other content stays changed");
+
+            PutBack(ProjectFormat.GAME_FILE_NAME, saved);
+
+            Assert.That(Ok("get_state")["changedOnDisk"], Is.Empty);
+            Assert.That(_project.Game.GameFileStamp, Is.EqualTo(FileStamp.Read(ProjectFormat.GAME_FILE_NAME)), "recorded again");
+            string name = _project.Game.Settings.GameName;
+            _project.Game.Settings.GameName = "Changed past the stack";
+            Assert.That(Ok("get_state")["changedOnDisk"], Is.Empty, "the stamps alone");
+            _project.Game.Settings.GameName = name;
+            Assert.That((bool)Ok("save_all")["saved"], Is.True);
+            Assert.That(File.ReadAllBytes(ProjectFormat.GAME_FILE_NAME), Is.EqualTo(saved));
+            Assert.That((bool)Ok("build")["succeeded"], Is.True);
+        }
+
+        // The client's second sequence: a set on a hotspot, an edit of the room's data.xml outside (a conflict), the
+        // set undone and the file's bytes put back, in either order: the room is neither unsaved nor a conflict, it is
+        // not read again (the history stays), and save_all writes nothing new
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ARoomPutBackAfterAConflictAndAnUndoIsNeitherUnsavedNorAConflict(bool putBackFirst)
+        {
+            _project.Enter();
+            string dataFile = RoomDataFile(1);
+            byte[] saved = File.ReadAllBytes(dataFile);
+            Ok("set", "{\"path\":\"Rooms/1/Hotspots/hWindow\",\"values\":{\"DisplayName\":\"A set window\"}}");
+            Room room = _project.Room(1);
+            _project.EditRoomOutside(1, outside => outside.BackgroundAnimationDelay = 33);
+            Assert.That(Ok("get_state")["conflicts"].Select(f => (string)f), Is.EqualTo(new[] { dataFile }));
+
+            if (putBackFirst)
+            {
+                PutBack(dataFile, saved);
+                Ok("undo");
+            }
+            else
+            {
+                Ok("undo");
+                PutBack(dataFile, saved);
+            }
+
+            JObject state = Ok("get_state");
+            Assert.That(state["unsaved"], Is.Empty);
+            Assert.That(state["conflicts"], Is.Empty);
+            Assert.That(state["changedOnDisk"], Is.Empty);
+            Assert.That(state["roomsReadAgain"], Is.Empty);
+            Assert.That((bool)state["canRedo"], Is.True, "the history stays");
+            Assert.That(_project.Game.HeldRooms[1], Is.SameAs(room));
+            Assert.That(room.Modified, Is.False);
+            Assert.That((bool)Ok("save_all")["saved"], Is.True);
+            Assert.That(File.ReadAllBytes(dataFile), Is.EqualTo(saved));
+        }
+
+        // Seen in the window (point 5): a room whose file is in an older form, a set and its undo: not unsaved, nothing
+        // written by save_all; the same after an undo past a save and a redo back to it
+        [Test]
+        public void ARoomInAnOlderFormIsBackAtItsSavedStateAfterAnUndoOrARedo()
+        {
+            _project.Enter();
+            string dataFile = RoomDataFile(1);
+            TestProject.WriteInAnotherForm(dataFile);
+            byte[] older = File.ReadAllBytes(dataFile);
+
+            Ok("set", "{\"path\":\"Rooms/1/Objects/oDoor\",\"values\":{\"Opacity\":100}}");
+            Ok("undo");
+
+            Assert.That(Ok("get_state")["unsaved"], Is.Empty);
+            Assert.That(_project.Room(1).Modified, Is.False);
+            Assert.That((bool)Ok("save_all")["saved"], Is.True);
+            Assert.That(File.ReadAllBytes(dataFile), Is.EqualTo(older), "nothing written");
+
+            Ok("set", "{\"path\":\"Rooms/1/Objects/oDoor\",\"values\":{\"Opacity\":100}}");
+            Assert.That((bool)Ok("save_all")["saved"], Is.True);
+            byte[] current = File.ReadAllBytes(dataFile);
+            Assert.That(current, Is.Not.EqualTo(older), "written in the current form");
+            Ok("undo");
+            Assert.That(Ok("get_state")["unsaved"].Select(d => (string)d), Is.EqualTo(new[] { "room 1" }));
+            Ok("redo");
+
+            Assert.That(Ok("get_state")["unsaved"], Is.Empty);
+            Assert.That(_project.Room(1).Modified, Is.False);
+            Assert.That((bool)Ok("save_all")["saved"], Is.True);
+            Assert.That(File.ReadAllBytes(dataFile), Is.EqualTo(current));
+        }
+
+        // A room read again before a call is named in the call's result, as the scripts are (roomsReadAgain); when a
+        // change named it, the history is cut, which the result says (historyCut, and a sentence in its text)
+        [Test]
+        public void ARoomReadAgainIsNamedWithTheCutOfTheHistory()
+        {
+            string dataFile = RoomDataFile(1);
+            Ok("set", "{\"path\":\"Rooms/1\",\"values\":{\"BackgroundAnimationDelay\":9}}");
+            Assert.That((bool)Ok("save_all")["saved"], Is.True);
+            Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"AnimationDelay\":21}}");
+            _project.EditRoomOutside(1, outside => outside.BackgroundAnimationDelay = 33);
+
+            JObject result = Call("get", "{\"path\":\"Rooms/1\",\"properties\":[\"BackgroundAnimationDelay\"]}");
+
+            JObject got = (JObject)result["structuredContent"];
+            Assert.That((int)got["values"]["BackgroundAnimationDelay"], Is.EqualTo(33));
+            Assert.That(got["roomsReadAgain"].Select(f => (string)f), Is.EqualTo(new[] { dataFile }));
+            Assert.That((bool)got["historyCut"], Is.True);
+            Assert.That(result["content"].Select(c => (string)c["text"]), Has.Some.Contain("can no longer be undone"));
+            JObject state = Ok("get_state");
+            Assert.That((bool)state["canUndo"], Is.False);
+            Assert.That(state["unsaved"].Select(d => (string)d), Is.EqualTo(new[] { "Game.agf" }), "the change made stays");
+            Assert.That(state["roomsReadAgain"], Is.Empty, "get_state has the member always");
+            Assert.That(state["historyCut"], Is.Null);
+        }
+
+        [Test]
+        public void GetStateNamesARoomReadAgainAndTheCutOfTheHistory()
+        {
+            string dataFile = RoomDataFile(1);
+            Ok("set", "{\"path\":\"Rooms/1\",\"values\":{\"BackgroundAnimationDelay\":9}}");
+            Assert.That((bool)Ok("save_all")["saved"], Is.True);
+            _project.EditRoomOutside(1, outside => outside.BackgroundAnimationDelay = 33);
+
+            JObject state = Ok("get_state");
+
+            Assert.That(state["roomsReadAgain"].Select(f => (string)f), Is.EqualTo(new[] { dataFile }));
+            Assert.That((bool)state["historyCut"], Is.True);
+            Assert.That((bool)state["canUndo"], Is.False);
+        }
+
+        // No cut when no change named the room: the result names the room and not a cut; another tool has the member
+        // only when a room was read again
+        [Test]
+        public void ARoomReadAgainThatNoChangeNamedCutsNothing()
+        {
+            string dataFile = RoomDataFile(1);
+            Ok("get", "{\"path\":\"Rooms/1\",\"properties\":[\"BackgroundAnimationDelay\"]}");
+            Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"AnimationDelay\":21}}");
+            Assert.That(Ok("list")["roomsReadAgain"], Is.Null);
+            _project.EditRoomOutside(1, outside => outside.BackgroundAnimationDelay = 33);
+
+            JObject result = Call("list", "{\"path\":\"Rooms/1\"}");
+
+            JObject list = (JObject)result["structuredContent"];
+            Assert.That(list["roomsReadAgain"].Select(f => (string)f), Is.EqualTo(new[] { dataFile }));
+            Assert.That(list["historyCut"], Is.Null);
+            Assert.That(result["content"].Count(), Is.EqualTo(1), "no sentence of a cut");
+            Assert.That((bool)Ok("get_state")["canUndo"], Is.True);
+        }
+
+        // What round 1 changed, the tools' texts and the instructions say
+        [Test]
+        public void TheToolTextsSayWhatRoundOneChanged()
+        {
+            JObject[] tools = ProjectTools.ListTools().Cast<JObject>().ToArray();
+            Func<string, string> text = name => (string)tools.Single(t => (string)t["name"] == name)["description"];
+            Assert.That(text("build"), Does.Contain("whole project").And.Contain("Link N event handlers").And.Contain("at once")
+                .And.Contain("information").And.Contain("first time"));
+            Assert.That(ProjectTools.Instructions, Does.Contain("whole project"));
+            Assert.That(text("get_state"), Does.Not.Contain("brings back to what its data.xml holds"));
+            Assert.That(text("get_state"), Does.Contain("not a comparison").And.Contain("roomsReadAgain").And.Contain("historyCut"));
+            Assert.That(ProjectTools.Instructions, Does.Contain("roomsReadAgain").And.Contain("historyCut"));
+            Assert.That(text("set"), Does.Contain("JSON string").And.Contain("(\"5\", not 5)"));
+            Assert.That(text("describe"), Does.Contain("kindNotes"));
+            Assert.That(text("describe"), Does.Contain("Edit Schema"));
+            Assert.That(text("list"), Does.Contain("properties").And.Contain("[\"Width\",\"Height\"]"));
+        }
+
+        // A text property takes a JSON string: a number is refused with a word on it; the command's description shows
+        // an empty text as ""
+        [Test]
+        public void ATextPropertyTakesAStringAndTheEmptyTextIsShownQuoted()
+        {
+            Assert.That(Error("set", "{\"path\":\"Characters/cOne\",\"values\":{\"DisplayName\":5}}"), Does.Contain("JSON string"));
+
+            JObject set = Ok("set", "{\"path\":\"Rooms/1/Objects/oDoor\",\"values\":{\"DisplayName\":\"\"}}");
+
+            Assert.That((string)set["description"], Is.EqualTo("Set Rooms/1/Objects/oDoor DisplayName to \"\""));
+        }
+
+        // A custom property the schema does not have: the refusal says where the schema is changed; an entity to whose
+        // kind the schema applies no property has a note in describe and get, not an empty list without a word
+        [Test]
+        public void TheCustomPropertiesSayWhereTheSchemaIsChanged()
+        {
+            Assert.That(Error("set", "{\"path\":\"Characters/cOne/Properties\",\"values\":{\"Mood\":1}}"),
+                Does.Contain("Mood").And.Contain("Edit Schema"));
+
+            JObject description = Ok("describe", "{\"path\":\"Rooms/1/Regions/1/Properties\"}");
+            Assert.That(description["properties"], Is.Empty);
+            Assert.That((string)description["note"], Does.Contain("RoomRegion").And.Contain("Edit Schema"));
+            JObject got = Ok("get", "{\"path\":\"Rooms/1/Regions/1/Properties\"}");
+            Assert.That(got["values"], Is.Empty);
+            Assert.That((string)got["note"], Does.Contain("Edit Schema"));
+            Assert.That(Ok("describe", "{\"path\":\"Characters/cOne/Properties\"}")["note"], Is.Null);
+            Assert.That(Ok("get", "{\"path\":\"Characters/cOne/Properties\"}")["note"], Is.Null);
+        }
+
+        // The note of a kind is given once per result, in kindNotes; a row has a note of its own only where it says
+        // more than its kind's (a character's normal view)
+        [Test]
+        public void DescribeGivesTheNoteOfEachKindOnce()
+        {
+            JObject character = Ok("describe", "{\"path\":\"Characters/cOne\"}");
+            JObject kindNotes = (JObject)character["kindNotes"];
+            Assert.That(kindNotes.Properties().Select(p => p.Name),
+                Is.EquivalentTo(character["properties"].Where(p => p["kind"] != null).Select(p => (string)p["kind"]).Distinct()));
+            Assert.That((string)kindNotes["event"], Does.Contain("script function"));
+            Assert.That(character["properties"].Where(p => p["kindNote"] != null).Select(p => (string)p["name"]),
+                Is.EqualTo(new[] { "NormalView" }));
+            Assert.That((string)Entry(character, "NormalView")["kindNote"], Does.Contain("A character needs a normal view"));
+
+            JObject room = Ok("describe", "{\"path\":\"Rooms/1\"}");
+            Assert.That((string)room["kindNotes"]["event"], Does.Contain("script function"));
+            Assert.That(room["properties"].Where(p => p["kindNote"] != null), Is.Empty);
+            Assert.That(Ok("describe", "{\"path\":\"Characters/cOne\",\"properties\":[\"AnimationDelay\"]}")["kindNotes"], Is.Empty);
+        }
+
+        // list with properties: each row has the named values as get gives them; a name an element does not have and an
+        // event are left out and named once in notes; paging as without; nothing is marked
+        [Test]
+        public void ListGivesTheValuesOfTheNamedProperties()
+        {
+            JObject characters = Ok("list", "{\"path\":\"Characters\",\"properties\":[\"ScriptName\",\"DisplayName\",\"Mood\",\"OnAnyClick\"]}");
+            Assert.That(Columns(characters).Skip(3), Is.EqualTo(new[] { "ScriptName", "DisplayName" }));
+            foreach (JToken row in characters["rows"])
+            {
+                JObject got = Ok("get", "{\"path\":\"" + (string)row[0] + "\",\"properties\":[\"ScriptName\",\"DisplayName\"]}");
+                Assert.That(JToken.DeepEquals(new JArray(row[3], row[4]), new JArray(got["values"]["ScriptName"], got["values"]["DisplayName"])),
+                    Is.True, (string)row[0]);
+            }
+            Assert.That(((JObject)characters["notes"]).Properties().Select(p => p.Name), Is.EquivalentTo(new[] { "Mood", "OnAnyClick" }));
+
+            string[] five = { "ScriptName", "DisplayName", "StartX", "StartY", "Image" };
+            JObject objects = Ok("list", "{\"path\":\"Rooms/1/Objects\",\"properties\":[\"ScriptName\",\"DisplayName\",\"StartX\",\"StartY\",\"Image\"]}");
+            Assert.That((string)Cell(objects, "Rooms/1/Objects/oDoor", "DisplayName"), Is.EqualTo("A door"));
+            Assert.That(five.Select(name => Cell(objects, "Rooms/1/Objects/oDoor", name).Type), Has.None.EqualTo(JTokenType.Null));
+            Assert.That(objects["notes"], Is.Null);
+
+            JObject sprites = Ok("list", "{\"path\":\"Sprites\",\"properties\":[\"Width\",\"Height\"],\"offset\":1,\"limit\":2}");
+            Assert.That(sprites["rows"].Count(), Is.EqualTo(2));
+            Assert.That((bool)sprites["cut"], Is.True);
+            Assert.That(Column(sprites, "Width").Select(w => w.Type), Is.All.EqualTo(JTokenType.Integer));
+            JObject plain = Ok("list", "{\"path\":\"Sprites\",\"offset\":1,\"limit\":2}");
+            Assert.That(Column(sprites, "path").Select(p => (string)p), Is.EqualTo(Column(plain, "path").Select(p => (string)p)));
+            Assert.That(Columns(plain), Does.Not.Contain("Width"));
+
+            Assert.That(Columns(Ok("list", "{\"path\":\"Rooms/1\",\"properties\":[\"ScriptName\"]}")), Does.Not.Contain("ScriptName"),
+                "a list has no values, and the room's custom properties no script name");
+            Assert.That(Ok("get_state")["unsaved"], Is.Empty);
+            Assert.That(_project.Room(1).Modified, Is.False);
+            Assert.That(_project.RoomIsCurrent(_project.Room(1)), Is.True);
+            Assert.That(_frontEnd.Changes.CanUndo, Is.False);
+        }
+
+        // --- round 3: the user's client on a real game ---
+
+        // A room read again that cuts the history, before the call
+        private void CutTheHistoryAtTheNextCall()
+        {
+            Ok("set", "{\"path\":\"Rooms/1\",\"values\":{\"BackgroundAnimationDelay\":" + (_project.Room(1).BackgroundAnimationDelay + 1) + "}}");
+            Assert.That((bool)Ok("save_all")["saved"], Is.True);
+            _project.EditRoomOutside(1, outside => outside.BackgroundAnimationDelay = 33);
+        }
+
+        // 1. A client that shows the structured result alone sees the sentence of the cut there (historyCutNote), and the
+        // result has one content item, the structured result's text; an error result, which has no structured result,
+        // keeps the sentence as text
+        [Test]
+        public void TheCutOfTheHistoryIsNotedInTheStructuredResult()
+        {
+            CutTheHistoryAtTheNextCall();
+
+            JObject result = Call("list", "{\"path\":\"Rooms/1\"}");
+
+            JObject list = (JObject)result["structuredContent"];
+            Assert.That((bool)list["historyCut"], Is.True);
+            Assert.That((string)list["historyCutNote"], Does.Contain("can no longer be undone").And.Contain("one already undone"));
+            Assert.That(result["content"].Count(), Is.EqualTo(1), "the structured result's text alone");
+            Assert.That(JToken.DeepEquals(JObject.Parse((string)result["content"][0]["text"]), list), Is.True);
+
+            CutTheHistoryAtTheNextCall();
+            JObject error = Call("get", "{\"path\":\"Characters/cNobody\"}");
+            Assert.That((bool)error["isError"], Is.True);
+            Assert.That(error["content"].Select(c => (string)c["text"]), Has.Some.Contain("can no longer be undone"));
+        }
+
+        // 2. A set that links an event to a function says, in the change's item, the script file of the event's handlers and
+        // whether it has that function, as describe gives them; not for a cleared event, nor for a property
+        [Test]
+        public void ASetOfAnEventSaysWhetherTheScriptHasTheFunction()
+        {
+            _project.Enter();
+            string look = CursorEvent("Look").EventName;
+            EditOutside(Script.GLOBAL_SCRIPT_FILE_NAME, "function cOne_Clicked(Character *theCharacter, CursorMode mode)\n{\n}\n");
+
+            JObject set = Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"OnAnyClick\":\"cOne_Clicked\",\"" + look +
+                "\":\"NotWritten\",\"AnimationDelay\":9}}");
+
+            JToken anyClick = set["changes"].Single(c => (string)c["property"] == "OnAnyClick");
+            Assert.That((string)anyClick["scriptFile"], Is.EqualTo(Script.GLOBAL_SCRIPT_FILE_NAME));
+            Assert.That((bool)anyClick["scriptHasFunction"], Is.True);
+            JToken lookChange = set["changes"].Single(c => (string)c["property"] == look);
+            Assert.That((bool)lookChange["scriptHasFunction"], Is.False, "a link to a function the script does not have");
+            JToken delay = set["changes"].Single(c => (string)c["property"] == "AnimationDelay");
+            Assert.That(delay["scriptFile"], Is.Null);
+            Assert.That(delay["scriptHasFunction"], Is.Null);
+            JObject description = Ok("describe", "{\"path\":\"Characters/cOne\",\"properties\":[\"OnAnyClick\",\"" + look + "\"]}");
+            foreach (JToken change in new[] { anyClick, lookChange })
+            {
+                JToken described = Entry(description, (string)change["property"]);
+                Assert.That(JToken.DeepEquals(change["scriptFile"], described["scriptFile"]), Is.True);
+                Assert.That(JToken.DeepEquals(change["scriptHasFunction"], described["scriptHasFunction"]), Is.True);
+            }
+
+            JToken cleared = Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"OnAnyClick\":null}}")["changes"].Single();
+            Assert.That(cleared["scriptFile"], Is.Null);
+            Assert.That(cleared["scriptHasFunction"], Is.Null);
+        }
+
+        // 3. A property that the object's state hides after the call is marked in its change's item, as describe marks it;
+        // a property shown again after the call is not
+        [Test]
+        public void AChangeOfAPropertyThatTheCallHidesIsMarkedHiddenNow()
+        {
+            JObject set = Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"MovementSpeed\":5,\"UniformMovementSpeed\":false}}");
+
+            Assert.That((bool)set["changes"].Single(c => (string)c["property"] == "MovementSpeed")["hiddenNow"], Is.True);
+            Assert.That(set["changes"].Single(c => (string)c["property"] == "UniformMovementSpeed")["hiddenNow"], Is.Null);
+            Assert.That((bool)Ok("describe", "{\"path\":\"Characters/cOne\",\"properties\":[\"MovementSpeed\"]}")["properties"][0]["hiddenNow"],
+                Is.True, "as describe marks it");
+
+            JObject back = Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"MovementSpeed\":6,\"UniformMovementSpeed\":true}}");
+            Assert.That(back["changes"].Select(c => (string)c["property"]), Is.EquivalentTo(new[] { "MovementSpeed", "UniformMovementSpeed" }));
+            Assert.That(back["changes"].Select(c => c["hiddenNow"]), Is.All.Null, "shown after the call");
+        }
+
+        // 4. A set that changes nothing gives what the properties asked for hold now, as get gives them: 300 asked, 255
+        // held; a path or a property that does not resolve is refused as before
+        [Test]
+        public void AnUnchangedSetGivesWhatThePropertiesHold()
+        {
+            JObject result = Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"Opacity\":300,\"ScriptName\":\"cOne\"}}");
+
+            Assert.That((bool)result["unchanged"], Is.True);
+            Assert.That((string)result["message"], Is.EqualTo("Every property kept its value: nothing was changed."));
+            Assert.That((int)result["values"]["Opacity"], Is.EqualTo(255));
+            Assert.That(JToken.DeepEquals(result["values"], Ok("get", "{\"path\":\"Characters/cOne\",\"properties\":[\"Opacity\",\"ScriptName\"]}")["values"]),
+                Is.True, "as get gives them");
+            Assert.That((string)Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"ScriptName\":\"cOne\"}}")["values"]["ScriptName"],
+                Is.EqualTo("cOne"), "values equal to the old ones");
+            Assert.That(Error("set", "{\"path\":\"Characters/cNobody\",\"values\":{\"Opacity\":300}}"), Does.Contain("cNobody"));
+            Assert.That(Error("set", "{\"path\":\"Characters/cOne\",\"values\":{\"Opacity\":300,\"NoSuch\":1}}"), Does.Contain("NoSuch"));
+        }
+
+        // 5. A document in conflict is named in every structured result while there is one, as get_state names it: the
+        // client's get of a room in conflict gives the editor's value and the conflict
+        [Test]
+        public void EveryResultNamesTheDocumentsInConflict()
+        {
+            Assert.That(Ok("list")["conflicts"], Is.Null, "none, no member");
+            Ok("set", "{\"path\":\"Rooms/1\",\"values\":{\"BackgroundAnimationDelay\":9}}");
+            _project.EditRoomOutside(1, outside => outside.BackgroundAnimationDelay = 33);
+
+            JObject got = Ok("get", "{\"path\":\"Rooms/1\",\"properties\":[\"BackgroundAnimationDelay\"]}");
+
+            Assert.That((int)got["values"]["BackgroundAnimationDelay"], Is.EqualTo(9), "the editor's value");
+            Assert.That(got["conflicts"].Select(f => (string)f), Is.EqualTo(new[] { RoomDataFile(1) }));
+            Assert.That(JToken.DeepEquals(got["conflicts"], Ok("get_state")["conflicts"]), Is.True);
+
+            _project.Enter();
+            Script script = _project.Game.RootScriptFolder.AllScriptsFlat.First();
+            script.Text = "// memory\n";
+            EditOutside(script.FileName, "// edited outside, a longer text\n");
+            JObject set = Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"AnimationDelay\":21}}");
+            Assert.That(set["conflicts"].Select(f => (string)f), Is.EqualTo(new[] { script.FileName, RoomDataFile(1) }));
+            Assert.That(JToken.DeepEquals(set["conflicts"], Ok("get_state")["conflicts"]), Is.True);
+        }
+
+        // 7. An event that runs no function is null wherever a value is given (get, describe's scriptHasFunction, set's old and
+        // new), whether the model holds null or the empty text (the sample's cInteractive.OnFrameEvent and hotspots' OnWalkOn);
+        // describe does not call an event nullable; set takes null and "" to clear one, and a clear of an empty event
+        // changes nothing
+        [Test]
+        public void AnEventWithoutAFunctionIsNull()
+        {
+            Character interactive = Character("cInteractive");
+            Assert.That(interactive.OnFrameEvent, Is.Empty);
+            Assert.That(Character("cOne").OnAnyClick, Is.Null);
+            Assert.That(Ok("get", "{\"path\":\"Characters/cInteractive\",\"properties\":[\"OnFrameEvent\"]}")["values"]["OnFrameEvent"].Type,
+                Is.EqualTo(JTokenType.Null));
+            Assert.That(Ok("get", "{\"path\":\"Characters/cInteractive\"}")["values"]["OnFrameEvent"].Type, Is.EqualTo(JTokenType.Null));
+            Assert.That(Ok("get", "{\"path\":\"Rooms/1/Hotspots/3\"}")["values"]["OnWalkOn"].Type, Is.EqualTo(JTokenType.Null));
+            JObject described = Ok("describe", "{\"path\":\"Characters/cOne\"}");
+            Assert.That(described["properties"].Where(p => (string)p["kind"] == "event" && p["nullable"] != null), Is.Empty);
+
+            foreach (string clear in new[] { "null", "\"\"" })
+            {
+                JObject unchanged = Ok("set", "{\"path\":\"Characters/cInteractive\",\"values\":{\"OnFrameEvent\":" + clear + "}}");
+                Assert.That((bool)unchanged["unchanged"], Is.True, "the empty text cleared by " + clear);
+                Assert.That(unchanged["values"]["OnFrameEvent"].Type, Is.EqualTo(JTokenType.Null));
+                Assert.That((bool)Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"OnAnyClick\":" + clear + "}}")["unchanged"], Is.True,
+                    "null cleared by " + clear);
+            }
+            Assert.That(interactive.OnFrameEvent, Is.Empty, "the model keeps what it held");
+            Assert.That(Character("cOne").OnAnyClick, Is.Null);
+
+            foreach (string clear in new[] { "null", "\"\"" })
+            {
+                JObject set = Ok("set", "{\"path\":\"Characters/cInteractive\",\"values\":{\"OnAnyClick\":" + clear + "}}");
+                Assert.That((string)set["changes"][0]["old"], Is.EqualTo("cInteractive_AnyClick"));
+                Assert.That(set["changes"][0]["new"].Type, Is.EqualTo(JTokenType.Null), "cleared by " + clear);
+                Ok("undo");
+            }
+        }
+
+        // 7. The files after a set of an event to null, to "" and back are current (the sweep's form), for a fixed event and
+        // a cursor event, of the game and of a room
+        [Test]
+        public void AnEventClearedAndLinkedAgainLeavesTheFilesCurrent()
+        {
+            string look = CursorEvent("Look").EventName;
+            var events = new[]
+            {
+                new { Path = "Characters/cInteractive", Name = "OnAnyClick", Function = "cInteractive_AnyClick" },
+                new { Path = "Characters/cInteractive", Name = look, Function = "cInteractive_Look" },
+                new { Path = "Rooms/1/Hotspots/hWindow", Name = "OnWalkOn", Function = "hWindow_WalkOn" },
+            };
+            foreach (var evt in events)
+            {
+                foreach (string clear in new[] { "null", "\"\"" })
+                {
+                    string where = evt.Path + " " + evt.Name + " " + clear;
+                    Ok("set", "{\"path\":\"" + evt.Path + "\",\"values\":{\"" + evt.Name + "\":" + clear + "}}");
+                    Ok("undo");
+                    Assert.That(_project.GameFileIsCurrent() && _project.RoomIsCurrent(_project.Room(1)), Is.True, where + ", undone");
+                    Ok("set", "{\"path\":\"" + evt.Path + "\",\"values\":{\"" + evt.Name + "\":" + clear + "}}");
+                    Ok("set", "{\"path\":\"" + evt.Path + "\",\"values\":{\"" + evt.Name + "\":\"" + evt.Function + "\"}}");
+                    Assert.That(_project.GameFileIsCurrent() && _project.RoomIsCurrent(_project.Room(1)), Is.True, where + ", and back");
+                    Ok("undo");
+                    Ok("undo");
+                }
+            }
+        }
+
+        // 9. describe takes the names of the properties to describe (properties, as get and list take them): those alone,
+        // kindNotes for their kinds; a single name gives the whole list of allowed values. The old argument property is
+        // refused with a sentence that names properties, as any argument the schema does not have
+        [Test]
+        public void DescribeWithPropertiesDescribesThoseAlone()
+        {
+            string look = CursorEvent("Look").EventName;
+            JObject some = Ok("describe", "{\"path\":\"Characters/cOne\",\"properties\":[\"SpeechColor\",\"AnimationDelay\",\"" + look + "\"]}");
+
+            Assert.That(some["properties"].Select(p => (string)p["name"]), Is.EquivalentTo(new[] { "SpeechColor", "AnimationDelay", look }));
+            Assert.That(((JObject)some["kindNotes"]).Properties().Select(p => p.Name), Is.EquivalentTo(new[] { "color", "event" }));
+            JObject two = Ok("describe", "{\"path\":\"Settings\",\"properties\":[\"GameTextLanguage\",\"GameName\"]}");
+            Assert.That((bool)Entry(two, "GameTextLanguage")["allowedValuesCut"], Is.True, "more than one name: cut");
+            Assert.That(Error("describe", "{\"path\":\"Characters/cOne\",\"properties\":[\"AnimationDelay\",\"NoSuch\"]}"), Does.Contain("NoSuch"));
+
+            Assert.That(Error("describe", "{\"path\":\"Settings\",\"property\":\"GameName\"}"), Does.Contain("properties"));
+            JObject schema = (JObject)ProjectTools.ListTools().Single(t => (string)t["name"] == "describe")["inputSchema"]["properties"];
+            Assert.That(schema.Properties().Select(p => p.Name), Is.EquivalentTo(new[] { "path", "properties" }));
+        }
+
+        // 10. A kind's note is one short sentence; the long form is in set's description
+        [Test]
+        public void TheNotesOfTheKindsAreShort()
+        {
+            foreach (string kind in new[] { "event", "color", "sprite", "view", "list", "function", "text", "file", "child" })
+            {
+                Assert.That(PropertyAccess.KindNote(kind).Length, Is.AtMost(160), kind + ": " + PropertyAccess.KindNote(kind));
+            }
+        }
+
+        // 11. A list's row has no empty name or folder (null instead), and the type once for the result when every child has
+        // it (entryType), else a column; measured on list Sprites with Width and Height
+        [Test]
+        public void ListRowsCarryNoEmptyCellsAndTheTypeOnce()
+        {
+            JObject sprites = Ok("list", "{\"path\":\"Sprites\",\"properties\":[\"Width\",\"Height\"],\"limit\":1000}");
+            JToken[] rows = sprites["rows"].ToArray();
+            TestContext.Progress.WriteLine("list Sprites with Width and Height: " + rows.Length + " rows, " +
+                rows.Sum(e => e.ToString(Newtonsoft.Json.Formatting.None).Length) / rows.Length + " characters per row, " +
+                sprites.ToString(Newtonsoft.Json.Formatting.None).Length + " in the result");
+
+            Assert.That((string)sprites["entryType"], Is.EqualTo("Sprite"));
+            Assert.That(Columns(sprites), Does.Not.Contain("type"));
+            Assert.That(rows.Select(row => row.Count()), Is.All.EqualTo(Columns(sprites).Length));
+            JObject hotspots = Ok("list", "{\"path\":\"Rooms/1/Hotspots\"}");
+            Assert.That((string)hotspots["entryType"], Is.EqualTo("RoomHotspot"));
+            Assert.That(Column(hotspots, "name").Select(n => (string)n), Has.Some.Null, "a hotspot without a script name");
+            Assert.That(Column(hotspots, "name").Select(n => (string)n).Where(n => n != null), Has.None.Empty);
+
+            JObject roots = Ok("list");
+            Assert.That(roots["entryType"], Is.Null, "objects and lists");
+            Assert.That(Column(roots, "type").Select(t => (string)t), Has.None.Null);
+            JObject room = Ok("list", "{\"path\":\"Rooms/1\"}");
+            Assert.That(Column(room, "type").Select(t => (string)t), Does.Contain("Collection").And.Contain("CustomProperties"));
+        }
+
+        // A client cuts a text it finds too long: Claude Code showed the instructions' first 4,096 characters (2026-12-06,
+        // the last sentence was lost), and a client loads every description at its start (round 5: the cost of the
+        // texts). The instructions stay under 2,600 characters, a description under 3,000 and all of them under 11,500 (the
+        // texts as decided are 11,453 with undo's 15 more: over the 11,000 asked for, which the supervisor decides); they
+        // say what round 4 made exact (where to clear a file changed on disk, the refusal says: round three's test)
+        [Test]
+        public void NoTextIsLongerThanAClientShows()
+        {
+            Assert.That(ProjectTools.Instructions.Length, Is.LessThan(2600), "the instructions");
+            int all = 0;
+            foreach (JObject tool in ProjectTools.ListTools())
+            {
+                Assert.That(((string)tool["description"]).Length, Is.LessThan(3000), (string)tool["name"]);
+                all += ((string)tool["description"]).Length;
+            }
+            Assert.That(all, Is.LessThan(11500), "the descriptions together");
+            Func<string, string> text = name => (string)ProjectTools.ListTools().Single(t => (string)t["name"] == name)["description"];
+            Assert.That(ProjectTools.Instructions, Does.Contain("get without properties gives every name"));
+            Assert.That(text("set"), Does.Contain("the parameters are not compared"));
+            Assert.That(text("describe"), Does.Contain("the parameters are not compared"));
+        }
+
+        // The texts of round 3: the order of a file put back (6), describe with properties (9), what set's changes say
+        // (2, 3, 4), the list's entries (11), the conflicts in every result (5)
+        [Test]
+        public void TheToolTextsSayWhatRoundThreeChanged()
+        {
+            JObject[] tools = ProjectTools.ListTools().Cast<JObject>().ToArray();
+            Func<string, string> text = name => (string)tools.Single(t => (string)t["name"] == name)["description"];
+            Assert.That(text("save_all"), Does.Not.Contain("undo them, put the bytes back, redo"));
+            Assert.That(text("save_all"), Does.Contain("says how to clear it"));
+            Assert.That(ProjectTools.Instructions, Does.Contain("put its old bytes back before any undo (the refusal gives the steps)"));
+            Assert.That(text("describe"), Does.Contain("properties").And.Not.Contain("describe with property "));
+            Assert.That(ProjectTools.Instructions, Does.Contain("describe a type of object once"));
+            Assert.That(text("set"), Does.Contain("hiddenNow").And.Contain("scriptHasFunction").And.Contain("values"));
+            Assert.That(text("list"), Does.Contain("entryType"));
+            Assert.That(ProjectTools.Instructions, Does.Contain("conflicts"));
+
+            _project.Enter();
+            EditOutside(ProjectFormat.GAME_FILE_NAME, File.ReadAllText(ProjectFormat.GAME_FILE_NAME) + "<!-- -->");
+            string refusal = Error("save_all");
+            Assert.That(refusal, Does.Contain("first put the file's old bytes back").And.Contain("never undo while the file still differs")
+                .And.Contain("when it still lists the file"));
+            Assert.That(refusal, Does.Not.Contain("undo them first"));
+        }
+
+        // --- round 5: list gives a table ---
+
+        // The names of a list's columns
+        private static string[] Columns(JObject list)
+        {
+            Assert.That(list["columns"], Is.Not.Null, "a list's result is a table: " + list.ToString(Newtonsoft.Json.Formatting.None));
+            return list["columns"].Select(c => (string)c).ToArray();
+        }
+
+        // The cells of a list's column, in the rows' order
+        private static JToken[] Column(JObject list, string column)
+        {
+            int index = Array.IndexOf(Columns(list), column);
+            Assert.That(index, Is.Not.EqualTo(-1), "no column " + column);
+            return list["rows"].Select(row => row[index]).ToArray();
+        }
+
+        // The row of a list's child by its path, as its text
+        private static string Row(JObject list, string path)
+        {
+            Assert.That(Columns(list)[0], Is.EqualTo("path"));
+            return list["rows"].Single(row => (string)row[0] == path).ToString(Newtonsoft.Json.Formatting.None);
+        }
+
+        // The cell of a list's child, by its path, in a column
+        private static JToken Cell(JObject list, string path, string column)
+        {
+            int index = Array.IndexOf(Columns(list), column);
+            Assert.That(index, Is.Not.EqualTo(-1), "no column " + column);
+            return list["rows"].Single(row => (string)row[0] == path)[index];
+        }
+
+        // The roots differ in type: the columns are path and type, without entryType; a row has the cells in the
+        // columns' order, and there are no entries
+        [Test]
+        public void TheListOfTheRootsIsATableWithTheirTypes()
+        {
+            JObject roots = Ok("list");
+
+            Assert.That(Columns(roots), Is.EqualTo(new[] { "path", "type" }));
+            Assert.That(roots["entryType"], Is.Null);
+            Assert.That(roots["entries"], Is.Null);
+            Assert.That(Row(roots, "Settings"), Is.EqualTo("[\"Settings\",\"Settings\"]"));
+            Assert.That(Row(roots, "DefaultSetup"), Is.EqualTo("[\"DefaultSetup\",\"RuntimeSetup\"]"));
+            Assert.That(Row(roots, "Characters"), Is.EqualTo("[\"Characters\",\"Collection\"]"));
+            Assert.That(roots["rows"].Count(), Is.EqualTo((int)roots["total"]));
+        }
+
+        // The children of one type: entryType once and no type column; id, name and folder where a child has one, null
+        // where a child has none
+        [Test]
+        public void AListOfOneTypeGivesItOnceAndTheColumnsItsChildrenHave()
+        {
+            JObject characters = Ok("list", "{\"path\":\"Characters\"}");
+            Assert.That((string)characters["entryType"], Is.EqualTo("Character"));
+            Assert.That(Columns(characters), Is.EqualTo(new[] { "path", "id", "name" }), "all in the root: no folder");
+            Assert.That(Row(characters, "Characters/cOne"), Is.EqualTo("[\"Characters/cOne\",1,\"cOne\"]"));
+
+            JObject scripts = Ok("list", "{\"path\":\"Scripts\",\"limit\":1000}");
+            Assert.That(Columns(scripts), Does.Contain("folder").And.Not.Contain("type"));
+            Assert.That(Column(scripts, "folder").Where(f => f.Type == JTokenType.String).Select(f => (string)f), Does.Contain("modules"));
+            Assert.That(Column(scripts, "folder").Select(f => f.Type), Does.Contain(JTokenType.Null), "a script in the root");
+
+            JObject hotspots = Ok("list", "{\"path\":\"Rooms/1/Hotspots\"}");
+            Assert.That((string)hotspots["entryType"], Is.EqualTo("RoomHotspot"));
+            Assert.That(Column(hotspots, "name").Select(n => n.Type), Does.Contain(JTokenType.Null).And.Contain(JTokenType.String),
+                "a hotspot without a script name");
+            Assert.That(Columns(Ok("list", "{\"path\":\"Cursors\"}")), Does.Not.Contain("folder"), "no folders");
+        }
+
+        // With properties: their columns after the child's own, in the order given, each once; a cell is the value that get
+        // gives; a name that no child has gets no column and is in notes, as an event
+        [Test]
+        public void AListWithPropertiesHasTheirColumnsInTheOrderGiven()
+        {
+            JObject characters = Ok("list", "{\"path\":\"Characters\",\"properties\":[\"DisplayName\",\"Mood\",\"ScriptName\",\"OnAnyClick\",\"DisplayName\"]}");
+
+            Assert.That(Columns(characters), Is.EqualTo(new[] { "path", "id", "name", "DisplayName", "ScriptName" }));
+            Assert.That(((JObject)characters["notes"]).Properties().Select(p => p.Name), Is.EquivalentTo(new[] { "Mood", "OnAnyClick" }));
+            Assert.That(characters["rows"].Count(), Is.EqualTo(_project.Game.Characters.Count));
+            foreach (JToken row in characters["rows"])
+            {
+                JObject got = Ok("get", "{\"path\":\"" + (string)row[0] + "\",\"properties\":[\"DisplayName\",\"ScriptName\"]}");
+                Assert.That(row.ToString(Newtonsoft.Json.Formatting.None), Is.EqualTo(new JArray(row[0], row[1], row[2],
+                    got["values"]["DisplayName"], got["values"]["ScriptName"]).ToString(Newtonsoft.Json.Formatting.None)));
+            }
+            JObject sprites = Ok("list", "{\"path\":\"Sprites\",\"properties\":[\"Width\",\"Height\"]}");
+            Assert.That(Columns(sprites).Skip(Columns(sprites).Length - 2), Is.EqualTo(new[] { "Width", "Height" }));
+            Assert.That(Column(sprites, "Width").Select(w => w.Type), Is.All.EqualTo(JTokenType.Integer));
+        }
+
+        // A cell is null where the child has no such value: a child that is a list, an object without the property
+        [Test]
+        public void ACellIsNullWhereTheChildHasNoValue()
+        {
+            JObject roots = Ok("list", "{\"properties\":[\"GameName\",\"NoSuch\"]}");
+
+            Assert.That(Columns(roots), Is.EqualTo(new[] { "path", "type", "GameName" }));
+            Assert.That(Row(roots, "Settings"), Is.EqualTo(new JArray("Settings", "Settings", _project.Game.Settings.GameName).ToString(Newtonsoft.Json.Formatting.None)));
+            Assert.That(Row(roots, "DefaultSetup"), Is.EqualTo("[\"DefaultSetup\",\"RuntimeSetup\",null]"));
+            Assert.That(Row(roots, "Characters"), Is.EqualTo("[\"Characters\",\"Collection\",null]"));
+            Assert.That(((JObject)roots["notes"]).Properties().Select(p => p.Name), Is.EquivalentTo(new[] { "GameName", "NoSuch" }));
+        }
+
+        // A long list in parts: path, offset, total and cut as before, the rows of the part
+        [Test]
+        public void ATableComesInParts()
+        {
+            JObject palette = Ok("list", "{\"path\":\"Palette\",\"offset\":10,\"limit\":5}");
+            Assert.That((string)palette["path"], Is.EqualTo("Palette"));
+            Assert.That((int)palette["offset"], Is.EqualTo(10));
+            Assert.That((int)palette["total"], Is.EqualTo(256));
+            Assert.That((bool)palette["cut"], Is.True);
+            Assert.That(Column(palette, "path").Select(p => (string)p), Is.EqualTo(Enumerable.Range(10, 5).Select(i => "Palette/" + i)));
+
+            JObject last = Ok("list", "{\"path\":\"Palette\",\"offset\":250,\"limit\":100}");
+            Assert.That(last["rows"].Count(), Is.EqualTo(6));
+            Assert.That((bool)last["cut"], Is.False);
+            Assert.That(last["rows"].Select(row => row.Count()), Is.All.EqualTo(Columns(last).Length));
         }
     }
 }

@@ -1,6 +1,7 @@
 ﻿using AGS.Types.Interfaces;
 using System;
 using System.IO;
+using System.Linq;
 using System.Text;
 
 namespace AGS.Types
@@ -117,11 +118,14 @@ namespace AGS.Types
 
         /// <summary>
         /// The file differs from what LoadFromDisk read or SaveToDisk wrote: another length or write
-        /// time, or gone. False when neither has run.
+        /// time, or gone, and other bytes than SaveToDisk would write of the text (a file that holds them,
+        /// touched or put back, gets its stamp recorded again: FileStamp.ChangedSince). False when neither
+        /// has run.
         /// </summary>
         public bool FileChangedOnDisk()
         {
-            return _fileStamp.IsRecorded && FileStamp.Read(_fileName) != _fileStamp;
+            return FileStamp.ChangedSince(_fileStamp, _fileName, () => File.ReadAllBytes(_fileName).SequenceEqual(TextEncoding.GetBytes(_text)),
+                stamp => _fileStamp = stamp);
         }
 
         // The file's text, or false when it cannot be read

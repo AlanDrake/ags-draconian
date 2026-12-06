@@ -103,7 +103,7 @@ namespace AGS.Editor
             Assert.That(files["dRenamed.dasc"], Is.EqualTo(script));
             Assert.That(Text(files, "dRenamed.xml"), Does.Contain("<ScriptName>dRenamed</ScriptName>"));
             Assert.That(ProjectDialogs.DialogFileIsCurrent(First), Is.True);
-            Assert.That(ProjectFile.ChangedOnDisk(_game), Is.Empty);
+            Assert.That(ProjectFile.ChangedOnDisk(_game, new ProjectFileSection[0]), Is.Empty);
             Assert.That(First.FilesOnDisk.DataFile, Is.EqualTo(First.DataFileName));
             Assert.That(First.Script.FileName, Is.EqualTo(First.ScriptFileName));
 
@@ -125,7 +125,7 @@ namespace AGS.Editor
             SortedDictionary<string, byte[]> files = DialogFolder();
             Assert.That(files.Keys, Is.EqualTo(new[] { "dDialogWithParser.dasc", "dDialogWithParser.xml", "dNamedAgain.dasc", "dNamedAgain.xml" }));
             Assert.That(files["dNamedAgain.dasc"], Is.EqualTo(script));
-            Assert.That(ProjectFile.ChangedOnDisk(_game), Is.Empty);
+            Assert.That(ProjectFile.ChangedOnDisk(_game, new ProjectFileSection[0]), Is.Empty);
         }
 
         // A script modified in memory stays modified: the file moved is the disk's, the save writes the memory's
@@ -162,7 +162,7 @@ namespace AGS.Editor
             Assert.That(Text(files, "dDialog1.xml"), Does.Contain("<ID>1</ID>"));
             Assert.That(Text(files, "dDialogWithParser.xml"), Does.Contain("<ID>0</ID>"));
             Assert.That(First.FilesOnDisk.ID, Is.EqualTo(1));
-            Assert.That(ProjectFile.ChangedOnDisk(_game), Is.Empty);
+            Assert.That(ProjectFile.ChangedOnDisk(_game, new ProjectFileSection[0]), Is.Empty);
         }
 
         // Two dialogs without names whose IDs were swapped: the first moves onto the other's file, which is still
@@ -212,7 +212,7 @@ namespace AGS.Editor
             Assert.That(First.FilesOnDisk, Is.SameAs(record));
             Assert.That(First.DataFileStamp, Is.EqualTo(stamp));
             First.ScriptName = "dDialog1";
-            Assert.That(ProjectFile.ChangedOnDisk(_game), Is.Empty, "the times too");
+            Assert.That(ProjectFile.ChangedOnDisk(_game, new ProjectFileSection[0]), Is.Empty, "the times too");
         }
 
         // A write of the xml document that fails (the moved document is read-only) puts back the moves made before
@@ -227,7 +227,7 @@ namespace AGS.Editor
 
             Assert.That(TestProject.DifferentFiles(DialogFolder(), before), Is.Empty);
             First.ScriptName = "dDialog1";
-            Assert.That(ProjectFile.ChangedOnDisk(_game), Is.Empty);
+            Assert.That(ProjectFile.ChangedOnDisk(_game, new ProjectFileSection[0]), Is.Empty);
         }
 
         // --- the check of a name ---

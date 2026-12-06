@@ -153,11 +153,12 @@ namespace AGS.Editor
         /// read again after another program changed it): when a command names it, every command goes, the
         /// redo tail too, since they hold objects that are gone; the documents that were unsaved stay
         /// unsaved, but this one. When no command names it, the commands stay and only this document is no
-        /// longer unsaved.
+        /// longer unsaved. Returns whether the commands went.
         /// </summary>
-        public void ForgetHistory(ProjectDocument document)
+        public bool ForgetHistory(ProjectDocument document)
         {
-            if (_commands.Any(c => c.Documents.Contains(document)))
+            bool cut = _commands.Any(c => c.Documents.Contains(document));
+            if (cut)
             {
                 var unsaved = new HashSet<ProjectDocument>(UnsavedDocuments);
                 _commands.Clear();
@@ -168,6 +169,7 @@ namespace AGS.Editor
             }
             _lost.Remove(document);
             OnChanged();
+            return cut;
         }
 
         public bool IsUnsaved(ProjectDocument document)
