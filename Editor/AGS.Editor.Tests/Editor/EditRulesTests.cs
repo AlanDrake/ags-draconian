@@ -9,22 +9,27 @@ namespace AGS.Editor
     /// <summary>
     /// The model part of the editor's property handlers (EditRules) on the sample project: the script
     /// name checks with their per-type cases, the follow-ups after a write and what takes them back, the
-    /// properties that a set refuses, and the cursors' interaction schema.
+    /// properties that a set refuses, and the cursors' interaction schema. A room is read from the sample's
+    /// data.xml (ProjectRooms.Open), whose folder is the current directory; nothing is written.
     /// </summary>
     [TestFixture]
     public class EditRulesTests
     {
         private Game _game;
+        private string _oldDirectory;
 
         [SetUp]
         public void SetUp()
         {
             _game = ProjectSamples.LoadGame();
+            _oldDirectory = System.IO.Directory.GetCurrentDirectory();
+            System.IO.Directory.SetCurrentDirectory(System.IO.Path.GetDirectoryName(ProjectSamples.FindFile(ProjectSamples.GameFile)));
         }
 
         [TearDown]
         public void TearDown()
         {
+            System.IO.Directory.SetCurrentDirectory(_oldDirectory);
             ProjectSamples.ResetSharedState();
         }
 
@@ -322,9 +327,79 @@ namespace AGS.Editor
             Assert.That(Refusal(_game.Settings, "GameTextEncoding"), Is.Not.Null);
             Assert.That(Refusal(Find<Dialog>("Dialogs/dDialog1"), "ScriptName"), Does.Contain("file"));
             Assert.That(Refusal(_game.Fonts[0], "FontFileName"), Is.Not.Null);
-            Assert.That(Refusal(Find<UnloadedRoom>("Rooms/1"), "Description"), Is.Not.Null);
             Script script = _game.RootScriptFolder.AllScriptsFlat.First();
             Assert.That(Refusal(script, "Name"), Is.Not.Null);
+        }
+
+        // A room's number names its files, which the editor renames; its mask resolution is a question and a
+        // rescale of the masks. The rest of a room is taken
+        [Test]
+        public void ARoomsNumberAndMaskResolutionAreRefused()
+        {
+            Room room = Find<Room>("Rooms/1");
+
+            Assert.That(Refusal(room, "Number"), Does.StartWith("a room's number").And.Contain("set does not change it").And.Contain("files"));
+            Assert.That(Refusal(room, "MaskResolution"), Does.StartWith("the resolution of a room's masks").And.Contain("set does not change it")
+                .And.Contain("asks"));
+            Assert.That(Refusal(room, "Description"), Is.Null);
+            Assert.That(Refusal(room, "DebugOnly"), Is.Null);
+            Assert.That(Refusal(room, "BackgroundAnimationDelay"), Is.Null);
+            Assert.That(Refusal(room, "Width"), Does.Contain("read-only"));
+            Assert.That(Refusal(Find<RoomObject>("Rooms/1/Objects/oDoor"), "ScriptName"), Is.Null);
+            Assert.That(Refusal(Find<RoomRegion>("Rooms/1/Regions/1"), "LightLevel"), Is.Null);
+        }
+
+        // An object's and a hotspot's script name are checked against the game's names and the room's, as the
+        // save of a room checks them; the editor checks no other room entity's
+        [TestCase("Rooms/1/Objects/oKey", "oDoor")]
+        [TestCase("Rooms/1/Objects/oKey", "hWindow")]
+        [TestCase("Rooms/1/Objects/oKey", "cOne")]
+        [TestCase("Rooms/1/Objects/oKey", "gGui2")]
+        [TestCase("Rooms/1/Hotspots/hFloor", "hWindow")]
+        [TestCase("Rooms/1/Hotspots/hFloor", "oKey")]
+        [TestCase("Rooms/1/Hotspots/hFloor", "iInvItemOne")]
+        public void ARoomObjectsOrHotspotsNameThatIsUsedIsRefused(string path, string name)
+        {
+            Assert.That(Check(path, "ScriptName", name), Is.EqualTo(EditRules.SCRIPT_NAME_USED));
+        }
+
+        [TestCase("Rooms/1/Objects/oKey", "oKey")]
+        [TestCase("Rooms/1/Objects/oKey", "oNew")]
+        [TestCase("Rooms/1/Objects/oKey", "")]
+        [TestCase("Rooms/1/Regions/1", "oDoor")]
+        [TestCase("Rooms/1/WalkableAreas/1", "hWindow")]
+        [TestCase("Rooms/1/WalkBehinds/1", "cOne")]
+        public void ARoomNameThatIsFreeOrNotCheckedIsTaken(string path, string name)
+        {
+            Assert.That(Check(path, "ScriptName", name), Is.Null);
+        }
+
+        // The description and Debug only of a room are also the game's room's (Game.agf), which the room
+        // editor copies; the take-back restores them
+        [TestCase("Description", "A described room")]
+        [TestCase("DebugOnly", true)]
+        public void ARoomsDescriptionAndDebugOnlyGoIntoTheGamesRoom(string property, object value)
+        {
+            Room room = Find<Room>("Rooms/1");
+            UnloadedRoom listed = _game.FindRoomByID(1);
+            PropertyDescriptor descriptor = TypeDescriptor.GetProperties(room)[property];
+            object old = descriptor.GetValue(room);
+            Assert.That(descriptor.GetValue(listed), Is.EqualTo(old));
+
+            descriptor.SetValue(room, value);
+            Action takeBack = EditRules.Applied(_game, room, property, old);
+
+            Assert.That(descriptor.GetValue(listed), Is.EqualTo(value));
+            takeBack();
+            Assert.That(descriptor.GetValue(listed), Is.EqualTo(old));
+            Assert.That(EditRules.Applied(_game, room, "BackgroundAnimationDelay", 7), Is.Null, "another property");
+        }
+
+        // An object's switch of its own baseline writes the baseline
+        [Test]
+        public void TheBaselineSwitchWritesTheBaseline()
+        {
+            Assert.That(EditRules.AlsoWrittenBySetter(Find<RoomObject>("Rooms/1/Objects/oDoor"), "BaselineOverridden"), Is.EqualTo(new[] { "Baseline" }));
         }
 
         [Test]

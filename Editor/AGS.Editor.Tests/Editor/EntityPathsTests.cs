@@ -1,6 +1,7 @@
 ﻿using AGS.Types;
 using NUnit.Framework;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 
 namespace AGS.Editor
@@ -9,21 +10,32 @@ namespace AGS.Editor
     /// The paths of the game's objects (EntityPaths) on the sample project: the roots, the elements of
     /// each collection by script name and by ID, the nested collections, the message of a path that
     /// names nothing, a list cut by offset and limit, and the documents that a change of an object names.
+    /// A room's path opens the room from its data.xml (ProjectRooms.Open): the current directory is a
+    /// folder of the test's own with the sample's room 1 and a room 2 made from it.
     /// </summary>
     [TestFixture]
     public class EntityPathsTests
     {
         private Game _game;
+        private string _oldDirectory;
+        private string _testDir;
 
         [SetUp]
         public void SetUp()
         {
             _game = ProjectSamples.LoadGame();
+            _oldDirectory = Directory.GetCurrentDirectory();
+            _testDir = Path.Combine(Path.GetTempPath(), "ags-paths-test-" + Path.GetRandomFileName());
+            TestProject.CopySampleRoom(_testDir);
+            TestProject.AddRoomFromTheFirst(_testDir, 2);
+            Directory.SetCurrentDirectory(_testDir);
         }
 
         [TearDown]
         public void TearDown()
         {
+            Directory.SetCurrentDirectory(_oldDirectory);
+            Directory.Delete(_testDir, true);
             ProjectSamples.ResetSharedState();
         }
 
@@ -76,7 +88,56 @@ namespace AGS.Editor
                 _game.RootSpriteFolder.GetAllSpritesFromAllSubFolders().Single(s => s.Number == 3)));
             Assert.That(EntityPaths.Resolve(_game, "Palette/17"), Is.SameAs(_game.Palette[17]));
             Assert.That(EntityPaths.Resolve(_game, "TextParser/2"), Is.SameAs(_game.TextParser.Words[2]));
-            Assert.That(EntityPaths.Resolve(_game, "Rooms/2"), Is.SameAs(_game.FindRoomByID(2)));
+            Assert.That(EntityPaths.Resolve(_game, "Rooms/2"), Is.SameAs(ProjectRooms.Open(_game, 2)));
+        }
+
+        // A room's path is the whole room, held in memory (ProjectRooms.Open); its lists are its objects,
+        // hotspots, regions, walkable areas and walk-behinds, each element by its script name or its ID
+        [Test]
+        public void ARoomAndItsContentsAreFoundByScriptNameAndByID()
+        {
+            object room = EntityPaths.Resolve(_game, "Rooms/1");
+            Assert.That(room, Is.InstanceOf<Room>());
+            Assert.That(room, Is.SameAs(_game.HeldRooms[1]));
+            Room held = (Room)room;
+
+            Assert.That(EntityPaths.Resolve(_game, "Rooms/1/Objects/oDoor"), Is.SameAs(held.Objects.Single(o => o.ScriptName == "oDoor")));
+            Assert.That(EntityPaths.Resolve(_game, "Rooms/1/Objects/1"), Is.SameAs(held.Objects[1]));
+            Assert.That(EntityPaths.Resolve(_game, "Rooms/1/Hotspots/hWindow"), Is.SameAs(held.Hotspots.Single(h => h.ScriptName == "hWindow")));
+            Assert.That(EntityPaths.Resolve(_game, "Rooms/1/Hotspots/0"), Is.SameAs(held.Hotspots[0]));
+            Assert.That(EntityPaths.Resolve(_game, "Rooms/1/Regions/1"), Is.SameAs(held.Regions[1]));
+            Assert.That(EntityPaths.Resolve(_game, "Rooms/1/WalkableAreas/waFloor"), Is.SameAs(held.WalkableAreas[1]));
+            Assert.That(EntityPaths.Resolve(_game, "Rooms/1/WalkableAreas/1"), Is.SameAs(held.WalkableAreas[1]));
+            Assert.That(EntityPaths.Resolve(_game, "Rooms/1/WalkBehinds/2"), Is.SameAs(held.WalkBehinds[2]));
+            Assert.That(EntityPaths.Children(_game, "Rooms/1", 0, 10).Entries.Select(e => e.Path), Is.EqualTo(new[]
+            {
+                "Rooms/1/Objects", "Rooms/1/Hotspots", "Rooms/1/Regions", "Rooms/1/WalkableAreas", "Rooms/1/WalkBehinds"
+            }));
+            EntityEntry[] objects = EntityPaths.Children(_game, "Rooms/1/Objects", 0, 10).Entries.ToArray();
+            Assert.That(objects.Take(2).Select(e => e.Path), Is.EqualTo(new[] { "Rooms/1/Objects/oDoor", "Rooms/1/Objects/oKey" }));
+            Assert.That(objects[0].TypeName, Is.EqualTo("RoomObject"));
+            Assert.That(EntityPaths.Children(_game, "Rooms/1/Hotspots", 0, 100).Total, Is.EqualTo(Room.MAX_HOTSPOTS));
+        }
+
+        // list Rooms gives the game's list of rooms and reads no file; a room's own path opens it
+        [Test]
+        public void TheListOfRoomsOpensNoRoom()
+        {
+            EntityEntry[] rooms = EntityPaths.Children(_game, "Rooms", 0, 10).Entries.ToArray();
+
+            Assert.That(rooms.Select(e => e.TypeName), Is.All.EqualTo("Room"), "the type its path resolves to");
+            Assert.That(_game.HeldRooms, Is.Empty);
+            EntityPaths.Children(_game, "Rooms/2", 0, 10);
+            Assert.That(_game.HeldRooms.Keys, Is.EqualTo(new[] { 2 }));
+        }
+
+        [Test]
+        public void ARoomWithoutItsFileNamesTheFile()
+        {
+            File.Delete(Path.Combine(_testDir, "Rooms", "2", "data.xml"));
+
+            Assert.That(Message(() => EntityPaths.Resolve(_game, "Rooms/2/Objects/0")), Does.Contain(_game.FindRoomByID(2).DataFileName));
+            Assert.That(EntityPaths.Children(_game, "Rooms", 0, 10).Total, Is.EqualTo(2), "listed all the same");
         }
 
         // The names that scripts use: a view's name in upper case, a font's, a cursor's and an audio type's
@@ -265,7 +326,8 @@ namespace AGS.Editor
         public void AnElementOfAKindWithoutFoldersHasNone()
         {
             foreach (string list in new[] { "", "Cursors", "Fonts", "AudioClipTypes", "Palette", "TextParser", "GUIs/gGui2/Controls",
-                "Views/VIEW1/Loops", "Views/VIEW1/Loops/0/Frames", "GUIs/gGui2" })
+                "Views/VIEW1/Loops", "Views/VIEW1/Loops/0/Frames", "GUIs/gGui2", "Rooms/1", "Rooms/1/Objects", "Rooms/1/Hotspots",
+                "Rooms/1/Regions", "Rooms/1/WalkableAreas", "Rooms/1/WalkBehinds" })
             {
                 Assert.That(EntityPaths.Children(_game, list, 0, int.MaxValue).Entries.Select(e => e.Folder), Is.All.Null, list);
             }
@@ -337,6 +399,25 @@ namespace AGS.Editor
             Assert.That(EntityPaths.DocumentsOf(_game, _game.Settings, new[] { "GameName" }), Is.EqualTo(new[] { ProjectDocument.Game }));
             Script global = _game.RootScriptFolder.AllScriptsFlat.First();
             Assert.That(EntityPaths.DocumentsOf(_game, global, new[] { "Name" }), Is.EqualTo(new[] { ProjectDocument.Script(global.FileName) }));
+        }
+
+        // A room's description is in Game.agf and in its data.xml, Debug only in Game.agf only, everything else
+        // of a room and of its contents in its data.xml
+        [Test]
+        public void TheDocumentsOfAChangeOfARoom()
+        {
+            Room room = (Room)EntityPaths.Resolve(_game, "Rooms/2");
+            ProjectDocument file = ProjectDocument.Room(2);
+
+            Assert.That(EntityPaths.DocumentsOf(_game, room, new[] { "Description" }), Is.EquivalentTo(new[] { ProjectDocument.Game, file }));
+            Assert.That(EntityPaths.DocumentsOf(_game, room, new[] { "DebugOnly" }), Is.EqualTo(new[] { ProjectDocument.Game }));
+            Assert.That(EntityPaths.DocumentsOf(_game, room, new[] { "BackgroundAnimationDelay" }), Is.EqualTo(new[] { file }));
+            Assert.That(EntityPaths.DocumentsOf(_game, room, new[] { "DebugOnly", "ShowPlayerCharacter" }), Is.EquivalentTo(new[] { ProjectDocument.Game, file }));
+            Assert.That(EntityPaths.DocumentsOf(_game, room.Objects[0], new[] { "ScriptName" }), Is.EqualTo(new[] { file }));
+            Assert.That(EntityPaths.DocumentsOf(_game, room.Hotspots[1], new[] { "DisplayName" }), Is.EqualTo(new[] { file }));
+            Assert.That(EntityPaths.DocumentsOf(_game, room.Regions[1], new[] { "LightLevel" }), Is.EqualTo(new[] { file }));
+            Assert.That(EntityPaths.DocumentsOf(_game, room.WalkableAreas[1], new[] { "ScalingLevel" }), Is.EqualTo(new[] { file }));
+            Assert.That(EntityPaths.DocumentsOf(_game, room.WalkBehinds[1], new[] { "Baseline" }), Is.EqualTo(new[] { file }));
         }
     }
 }

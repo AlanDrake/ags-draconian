@@ -64,6 +64,7 @@ namespace AGS.Editor
             public void LoadSpriteFile(Game game, CompileMessages errors) { }
             public void GameLoaded(Game game) { }
             public bool BeforeSave(Game game) { return true; }
+            public bool SavesRoom(Room room) { return false; }
             public IEnumerable<ProjectFileSection> UserDataSections { get { return new ProjectFileSection[0]; } }
             public IEnumerable<ProjectFileSection> GameFileSections { get { return new ProjectFileSection[0]; } }
             public bool SpriteFileModified { get { return false; } }

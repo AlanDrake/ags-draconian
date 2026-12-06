@@ -19,7 +19,9 @@ namespace AGS.Editor
     /// copies of the sample are loaded; on the first, a real PropertyGrid on a form off the screen commits
     /// each value, then the rule functions run as the editor's handler runs them (EditRules.Check, the
     /// revert with the message, EditRules.Applied); on the second, the same value goes through a command;
-    /// both are saved and their folders compared byte for byte, property by property.
+    /// both are saved and their folders compared byte for byte, property by property. The sample's room 1
+    /// and one of each kind of its contents are among the objects: each copy holds its room (ProjectRooms),
+    /// the grid's edit marks it modified as the room pane does, and the core's save writes its data.xml.
     ///
     /// The grid commits through its own code: PropertyGridView.CommitText, which the cell's edit box
     /// calls when it loses the focus with the typed text (a cell whose text cannot be edited, a list of
@@ -61,6 +63,9 @@ namespace AGS.Editor
             _command = TestProject.Load(Path.Combine(_testDir, "Command"));
             _grid = TestProject.Load(Path.Combine(_testDir, "Grid"));
             _grid.FillStaticState();
+            // Each copy holds its room, read from its own folder: a path resolves without the current directory
+            _command.Room(1);
+            _grid.Room(1);
 
             _form = new Form();
             _form.ShowInTaskbar = false;
@@ -188,13 +193,19 @@ namespace AGS.Editor
         }
 
         // What the editor does with the model after the grid wrote the value: the main window's check of
-        // the rules (GridEdits), then a component's PropertyChanged
+        // the rules (GridEdits), then a component's PropertyChanged, and for a room or one of its contents
+        // the room pane's, which marks the room modified (RoomSettingsEditor.OnPropertyChanged)
         private static string RunTheHandler(Game game, object target, GridItem item, object oldValue)
         {
             string message = GridEdits.TakeBackRefused(game, new[] { target }, item, oldValue);
             if (message == null)
             {
                 EditRules.Applied(game, target, item.PropertyDescriptor.Name, oldValue);
+                Room room = ProjectRooms.RoomOf(target);
+                if (room != null)
+                {
+                    room.Modified = true;
+                }
             }
             return message;
         }
@@ -299,6 +310,9 @@ namespace AGS.Editor
             TestContext.Progress.WriteLine(report);
             Assert.That(failures, Is.Empty, report);
             Assert.That(paths.Count, Is.GreaterThan(20));
+            // The room of the sample and one of each of its kinds of contents, held by each copy
+            Assert.That(paths, Does.Contain("Rooms/1").And.Contain("Rooms/1/Objects/0").And.Contain("Rooms/1/Hotspots/0")
+                .And.Contain("Rooms/1/Regions/0").And.Contain("Rooms/1/WalkableAreas/0").And.Contain("Rooms/1/WalkBehinds/0"));
         }
 
         private static string GridText(GridItem item, object value)
@@ -700,6 +714,32 @@ namespace AGS.Editor
 
             Assert.That(gridCharacter.ScriptName, Is.EqualTo("cOne"));
             Assert.That(message, Does.Contain(EditRules.SCRIPT_NAME_USED));
+            Assert.That(_grid.Save(null), Is.True);
+            Assert.That(_command.Save(null), Is.True);
+            Assert.That(TestProject.DifferentFiles(_grid.Files(), _command.Files()), Is.Empty);
+            Assert.That(_grid.AllFilesCurrent(), Is.True);
+        }
+
+        // A room object's or hotspot's name that the room or the game uses: the grid writes it and the rule
+        // takes it back at the edit (the save of the room refused it before), the command refuses it
+        [TestCase("Rooms/1/Objects/oKey", "oKey", "oDoor")]
+        [TestCase("Rooms/1/Hotspots/hFloor", "hFloor", "hWindow")]
+        [TestCase("Rooms/1/Hotspots/hFloor", "hFloor", "cOne")]
+        public void ADuplicateNameInARoomLeavesBothProjectsAsTheyWere(string path, string name, string used)
+        {
+            _grid.Enter();
+            object gridTarget = EntityPaths.Resolve(_grid.Game, path);
+            _propertyGrid.SelectedObject = gridTarget;
+            Application.DoEvents();
+
+            GridItem item = SelectInTheGrid("ScriptName");
+            CommitInTheGrid(item, used, null);
+            Assert.That(RunTheHandler(_grid.Game, gridTarget, item, name), Is.EqualTo(EditRules.SCRIPT_NAME_USED));
+            _command.Enter();
+            Assert.That(Assert.Throws<AGSEditorException>(() => SetPropertiesCommand.Create(_command.Game, path, One("ScriptName", used))).Message,
+                Does.Contain(EditRules.SCRIPT_NAME_USED));
+
+            Assert.That(PropertyAccess.Get(gridTarget, "ScriptName"), Is.EqualTo(name));
             Assert.That(_grid.Save(null), Is.True);
             Assert.That(_command.Save(null), Is.True);
             Assert.That(TestProject.DifferentFiles(_grid.Files(), _command.Files()), Is.Empty);

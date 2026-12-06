@@ -148,6 +148,28 @@ namespace AGS.Editor
             OnChanged();
         }
 
+        /// <summary>
+        /// The document was dropped from memory and is its file again (a room abandoned without a save, or
+        /// read again after another program changed it): when a command names it, every command goes, the
+        /// redo tail too, since they hold objects that are gone; the documents that were unsaved stay
+        /// unsaved, but this one. When no command names it, the commands stay and only this document is no
+        /// longer unsaved.
+        /// </summary>
+        public void ForgetHistory(ProjectDocument document)
+        {
+            if (_commands.Any(c => c.Documents.Contains(document)))
+            {
+                var unsaved = new HashSet<ProjectDocument>(UnsavedDocuments);
+                _commands.Clear();
+                _position = 0;
+                _savedPosition = 0;
+                _lost.Clear();
+                _lost.UnionWith(unsaved);
+            }
+            _lost.Remove(document);
+            OnChanged();
+        }
+
         public bool IsUnsaved(ProjectDocument document)
         {
             return _lost.Contains(document) || CommandsSinceSave().Any(c => c.Documents.Contains(document));

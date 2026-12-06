@@ -79,6 +79,8 @@ namespace AGS.Editor.Components
 
         private readonly List<RoomImage> _backgroundCache = new List<RoomImage>(Room.MAX_BACKGROUNDS);
         private readonly Dictionary<RoomAreaMaskType, RoomImage> _maskCache = new Dictionary<RoomAreaMaskType, RoomImage>(Enum.GetValues(typeof(RoomAreaMaskType)).Length);
+        // The room whose images the caches hold (LoadImageCache): a save of another room writes no image
+        private Room _imageCacheRoom;
         private readonly FileWatcherCollection _fileWatchers = new FileWatcherCollection();
 
         public event PreSaveRoomHandler PreSaveRoom;
@@ -123,6 +125,7 @@ namespace AGS.Editor.Components
             _guiController.OnGetScriptEditorControl += _guiController_OnGetScriptEditorControl;
             _agsEditor.PreCompileGame += AGSEditor_PreCompileGame;
             _agsEditor.PreSaveGame += AGSEditor_PreSaveGame;
+            _agsEditor.HeldRoomsDropped += AGSEditor_HeldRoomsDropped;
             _agsEditor.ProcessAllGameTexts += AGSEditor_ProcessAllGameTexts;
 			_agsEditor.PreDeleteSprite += AGSEditor_PreDeleteSprite;
             Factory.Events.GamePrepareUpgrade += Events_GamePrepareUpgrade;
@@ -208,10 +211,14 @@ namespace AGS.Editor.Components
             {
                 UnloadedRoom room = FindRoomByID(_rightClickedRoomNumber);
                 room.DebugOnly = !room.DebugOnly;
-                if (_loadedRoom != null && _loadedRoom.Number == room.Number)
+                Room held;
+                if (_agsEditor.CurrentGame.HeldRooms.TryGetValue(room.Number, out held))
                 {
-                    _loadedRoom.DebugOnly = room.DebugOnly;
-                    _guiController.RefreshPropertyGrid();
+                    held.DebugOnly = room.DebugOnly;
+                    if (held == _loadedRoom)
+                    {
+                        _guiController.RefreshPropertyGrid();
+                    }
                 }
                 RePopulateTreeView(GetItemNodeID(room));
             }
@@ -382,6 +389,8 @@ namespace AGS.Editor.Components
         private bool DeleteRoom(IRoom roomToDelete)
         {
             UnloadRoom(roomToDelete);
+            // Its changes in memory go with it
+            DropRoom(roomToDelete.Number);
 
             CloseRoomScriptEditorIfOpen(roomToDelete.Number);
 
@@ -536,6 +545,17 @@ namespace AGS.Editor.Components
             {
                 UnloadCurrentRoom();
             }
+        }
+
+        /// <summary>
+        /// Lets go of the room held in memory without saving it (ProjectRooms.Drop): its next use reads its
+        /// file again; the commands that changed it hold objects that are gone, and the history is cut when
+        /// one did (CommandStack.ForgetHistory).
+        /// </summary>
+        private void DropRoom(int roomNumber)
+        {
+            ProjectRooms.Drop(_agsEditor.CurrentGame, roomNumber);
+            _agsEditor.Changes.ForgetHistory(ProjectDocument.Room(roomNumber));
         }
 
         private void ImportExistingRoomFile(string fileName)
@@ -785,7 +805,7 @@ namespace AGS.Editor.Components
         private void SaveRoomDirectly(Room room, CompileMessages errors)
         {
             // Do any automatic fixups that do not raise errors
-            PerformPreSaveChecks(room);
+            ProjectRooms.PerformPreSaveChecks(_agsEditor.CurrentGame, room);
 
             if (!_agsEditor.AttemptToGetWriteAccess(room.DataFileName))
             {
@@ -794,23 +814,27 @@ namespace AGS.Editor.Components
             }
 
             // Save room data
-            SaveRoomData(room);
+            SaveRoomData(room, errors);
         }
 
         /// <summary>
-        /// Stops File Watchers and writes the room data to disk
-        /// (xml data, images, and everything).
+        /// Stops File Watchers and writes the room to disk when it is modified: its images when they are the
+        /// image cache's (the room of the pane, or a room whose images a pass over all rooms loaded), then its
+        /// data.xml (ProjectRooms.SaveData). A script name that the room or the game uses is an error in
+        /// errors, and nothing is written.
         /// </summary>
-        private void SaveRoomData(Room room)
+        private void SaveRoomData(Room room, CompileMessages errors)
         {
             _fileWatchers.TemporarilyDisable(() =>
             {
                 IsBeingSaved = true;
-                if (room.Modified)
+                if (room.Modified && ProjectRooms.CheckScriptNames(_agsEditor.CurrentGame, room, errors))
                 {
-                    SaveImages(room, false);
-                    ProjectRooms.WriteDataXml(room.DataFileName, room.ToXmlDocument().Save);
-                    room.Modified = false;
+                    if (room == _imageCacheRoom)
+                    {
+                        SaveImages(room, false);
+                    }
+                    ProjectRooms.SaveData(_agsEditor.CurrentGame, room, errors);
                 }
                 IsBeingSaved = false;
                 LastSavedAt = DateTime.Now;
@@ -822,12 +846,12 @@ namespace AGS.Editor.Components
 			lock (_roomLoadingOrSavingLock)
 			{
                 // First test the Room for valid content
-                if (!EnsureScriptNamesAreUnique(room, errors))
+                if (!ProjectRooms.CheckScriptNames(_agsEditor.CurrentGame, room, errors))
                     return;
 
                 // Do any automatic fixups that do not raise errors
                 // TODO: perhaps a wrong place to do so, find another time and place for this?
-                room.Modified |= (PerformPreSaveChecks(room) > 0);
+                room.Modified |= (ProjectRooms.PerformPreSaveChecks(_agsEditor.CurrentGame, room) > 0);
 
 				if (!_agsEditor.AttemptToGetWriteAccess(room.DataFileName))
 				{
@@ -900,62 +924,6 @@ namespace AGS.Editor.Components
             return SaveRoomComponentsAndShowErrors(room, null, false);
         }
 
-        private bool EnsureScriptNamesAreUnique(Room room, CompileMessages errors)
-        {
-            foreach (RoomHotspot hotspot in room.Hotspots)
-            {
-                if (string.IsNullOrEmpty(hotspot.ScriptName))
-                    continue;
-                if (_agsEditor.CurrentGame.IsScriptNameAlreadyUsed(hotspot.ScriptName, hotspot) ||
-                    room.IsScriptNameAlreadyUsed(hotspot.ScriptName, hotspot))
-                {
-                    errors.Add(new CompileError("Hotspot '" + hotspot.ScriptName + "' script name conflicts with other game item"));
-                }
-            }
-            foreach (RoomObject obj in room.Objects)
-            {
-                if (string.IsNullOrEmpty(obj.ScriptName))
-                    continue;
-                if (_agsEditor.CurrentGame.IsScriptNameAlreadyUsed(obj.ScriptName, obj) ||
-                    room.IsScriptNameAlreadyUsed(obj.ScriptName, obj))
-                {
-                    errors.Add(new CompileError("Object '" + obj.ScriptName + "' script name conflicts with other game item"));
-                }
-            }
-            return !errors.HasErrors;
-        }
-
-        // CHECKME: is there a need to return number of fixups? perhaps return simply "was modified" bool?
-        private int PerformPreSaveChecks(Room room)
-        {
-            int fixups = 0;
-
-            if (SyncCustomProperties(room))
-                fixups++;
-
-            foreach (RoomWalkableArea area in room.WalkableAreas) 
-            {
-                if (area.UseContinuousScaling)
-                {
-                    if (area.MaxScalingLevel < area.MinScalingLevel)
-                    {
-                        int temp = area.MaxScalingLevel;
-                        area.MaxScalingLevel = area.MinScalingLevel;
-                        area.MinScalingLevel = temp;
-                        fixups++;
-                    }
-                }
-            }
-
-            if (room.GameID != _agsEditor.CurrentGame.Settings.UniqueID)
-            {
-                room.GameID = _agsEditor.CurrentGame.Settings.UniqueID;
-                fixups++;
-            }
-
-            return fixups;
-        }
-
         private class CompileRoomParameters
         {
             internal Room Room { get; set; }
@@ -975,7 +943,7 @@ namespace AGS.Editor.Components
 
             // Save the room sources only: the room script is compiled, and room<n>.crm
             // built, by the game build (agsbuild), which reports the script's errors.
-            SaveRoomData(room);
+            SaveRoomData(room, par.Errors);
 
             // Scan after saving, because saving a room here is a more critical task,
             // and scanning is rather a extra aid.
@@ -1154,7 +1122,13 @@ namespace AGS.Editor.Components
 			_loadedRoom = null;
 		}
 
-        private Room LoadNewRoomForEditing(UnloadedRoom newRoom, CompileMessages errors)
+        /// <summary>
+        /// Makes the room held in memory (ProjectRooms.Open, which reads it the first time with the load's
+        /// fix-ups) the room of the pane: with the game's room's script, its images and palette, and the
+        /// fix-ups that need them. The instance stays held when the pane closes; the pane's edits and the
+        /// commands change the same room. imagesMissing: an image was missing and made empty.
+        /// </summary>
+        private Room LoadNewRoomForEditing(UnloadedRoom newRoom, CompileMessages errors, out bool imagesMissing)
         {
             // IMPORTANT: we **MUST** create Script object in the UnloadedRoom object,
             // because then it will be shared between UnloadedRoom and LoadedRoom.
@@ -1172,15 +1146,20 @@ namespace AGS.Editor.Components
 
             // Load the room into the editing state;
             // currently AGS Editor supports only a single room in edit state.
-           // DebugOnly is the game's (Game.agf), not in the room's data.xml
-           _loadedRoom = new Room(LoadData(newRoom)) { Script = newRoom.Script, DebugOnly = newRoom.DebugOnly };
+            // The room held in memory, with its changes; DebugOnly is the game's (Game.agf), not in the room's data.xml
+            _loadedRoom = ProjectRooms.Open(_agsEditor.CurrentGame, newRoom.Number);
+            _loadedRoom.Script = newRoom.Script;
+            _loadedRoom.DebugOnly = newRoom.DebugOnly;
 
             // Update and fixup room as necessary
             CheckRoomForValidity(_loadedRoom, errors);
-            UpdateRoomToCurrentVersion(_loadedRoom, errors);
 
-            // Sync the loaded room with the up-to-date game data
-            SyncRoomWithGame(_loadedRoom, true);
+            // Sync the loaded room with the up-to-date game data: what needs the room's images and palette
+            if (_loadedRoom.GameID != _agsEditor.CurrentGame.Settings.UniqueID)
+            {
+                _loadedRoom.Modified |= ApplyDefaultMaskResolution(_loadedRoom);
+            }
+            CopyGamePalette();
 
             // Force reload room script into the respective editor panel, if necessary
             if (_loadedRoom.Script.Modified)
@@ -1192,10 +1171,30 @@ namespace AGS.Editor.Components
             }
 
             // Post-load setup
-            LoadImageCache(_loadedRoom, errors, silent: false);
+            imagesMissing = LoadImageCache(_loadedRoom, errors, silent: false);
             _fileWatchers.Clear();
             _fileWatchers.AddRange(LoadFileWatchers());
             return _loadedRoom;
+        }
+
+        /// <summary>
+        /// The room for a pass over all rooms: the room held in memory when there is one (with the changes
+        /// in memory, which the pass's own save then writes; with the game's room's script, read when asked
+        /// and not modified), else a room read for the pass alone (LoadRoomAsTemporary), which is not held.
+        /// </summary>
+        private Room RoomForPass(UnloadedRoom unloadedRoom, CompileMessages errors, bool doLoadScript)
+        {
+            Room held;
+            if (!_agsEditor.CurrentGame.HeldRooms.TryGetValue(unloadedRoom.Number, out held))
+            {
+                return LoadRoomAsTemporary(unloadedRoom, errors, doLoadScript);
+            }
+            if (doLoadScript && held != _loadedRoom)
+            {
+                LoadRoomScript(unloadedRoom, errors, silentIfMissing: true);
+                held.Script = unloadedRoom.Script;
+            }
+            return held;
         }
 
         private Room LoadRoomAsTemporary(UnloadedRoom newRoom, CompileMessages errors, bool doLoadScript)
@@ -1243,7 +1242,7 @@ namespace AGS.Editor.Components
         /// </summary>
         private void UpdateRoomToCurrentVersion(Room room, CompileMessages errors, bool updateScript = true)
         {
-            room.Modified |= UpgradeRoomFeatures(room, errors);
+            room.Modified |= ProjectRooms.UpgradeRoomFeatures(room);
         }
 
         /// <summary>
@@ -1252,7 +1251,7 @@ namespace AGS.Editor.Components
         /// </summary>
         private void SyncRoomWithGame(Room room, bool loadedForEditing)
         {
-            room.Modified |= SyncCustomProperties(room);
+            room.Modified |= ProjectRooms.SyncCustomProperties(room);
             if (room.GameID != _agsEditor.CurrentGame.Settings.UniqueID)
             {
                 room.Modified |= ApplyDefaultMaskResolution(room);
@@ -1261,35 +1260,6 @@ namespace AGS.Editor.Components
             {
                 CopyGamePalette();
             }
-        }
-
-        /// <summary>
-        /// Standard Room upgrade process, done unconditionally when a room
-        /// of an older format is loaded.
-        /// </summary>
-        private bool UpgradeRoomFeatures(Room room, CompileMessages errors)
-        {
-#pragma warning disable 0612
-            bool modified = false;
-            // Add operations here as necessary
-
-            if (room.SavedXmlVersion != null && room.SavedXmlVersion < new System.Version(Room.XML_VERSION_VALUE_RANGES))
-            {
-                // Region light level was 0-200 (100 = normal), tint saturation
-                // and luminance were 0-100; now they all use the full 0-255 range,
-                // and the light level is -255 to 255 (0 = normal).
-                // NOTE: RoomObject.Transparency is converted on deserialization.
-                foreach (RoomRegion r in room.Regions)
-                {
-                    r.LightLevel = (r.LightLevel - 100) * 255 / 100;
-                    r.TintSaturation = r.TintSaturation * 255 / 100;
-                    r.TintLuminance = r.TintLuminance * 255 / 100;
-                }
-                modified = true;
-            }
-
-            return modified;
-#pragma warning restore 0612
         }
 
         internal struct UpgradeOptions
@@ -1323,20 +1293,6 @@ namespace AGS.Editor.Components
             return modified;
         }
 
-        private bool SyncCustomProperties(Room room)
-        {
-            bool wasModified = room.Properties.SyncWithSchema();
-            foreach (var h in room.Hotspots)
-                wasModified |= h.Properties.SyncWithSchema();
-            foreach (var o in room.Objects)
-                wasModified |= o.Properties.SyncWithSchema();
-            foreach (var r in room.Regions)
-                wasModified |= r.Properties.SyncWithSchema();
-            foreach (var wa in room.WalkableAreas)
-                wasModified |= wa.Properties.SyncWithSchema();
-            return wasModified;
-        }
-
         private bool ApplyDefaultMaskResolution(Room room)
         {
             int mask = _agsEditor.CurrentGame.Settings.DefaultRoomMaskResolution;
@@ -1348,9 +1304,11 @@ namespace AGS.Editor.Components
             return false;
         }
 
-        private bool LoadDifferentRoom(UnloadedRoom newRoom)
+        // askToSave: the pane of the room loaded now asks whether to save its changes (not for a reload of the
+        // room read again from its file, whose changes are gone)
+        private bool LoadDifferentRoom(UnloadedRoom newRoom, bool askToSave = true)
         {
-            if ((_roomSettings != null) && (_roomSettings.Visible))
+            if (askToSave && (_roomSettings != null) && (_roomSettings.Visible))
             {
                 // give them a chance to save the current room first
                 bool cancelLoad = false;
@@ -1381,13 +1339,15 @@ namespace AGS.Editor.Components
 				{
 					CompileMessages errors = new CompileMessages();
 
-					LoadNewRoomForEditing(newRoom, errors);
+                    // Before the room was held in memory, Modified at this point told that an image was missing
+                    bool imagesMissing;
+					LoadNewRoomForEditing(newRoom, errors, out imagesMissing);
 
 					_loadedRoom.RoomModifiedChanged += _modifiedChangedHandler;
 
                     CreateRoomSettings(previousDockData);
 
-					if (_loadedRoom.Modified)
+					if (imagesMissing)
 					{
 						CreateOrShowScript(_loadedRoom);
 					}
@@ -1397,7 +1357,7 @@ namespace AGS.Editor.Components
 					{
                         ScriptEditor editor = ((ScriptEditor)document.Control);
                         editor.Room = _loadedRoom;
-						if (_loadedRoom.Modified)
+						if (imagesMissing)
 						{
                             editor.ScriptModifiedExternally();
 						}
@@ -1446,11 +1406,17 @@ namespace AGS.Editor.Components
             editor.DesignModified = false;
         }
 
+        // The pane's "No" to saving its changes: the pane closes, and a modified room is dropped from memory
+        // with the history of its commands (DropRoom); a room whose design only changed stays held
         private void RoomsComponent_AbandonChanges(Room room)
         {
             if (room == _loadedRoom)
             {
                 UnloadCurrentRoomAndGreyOutTree();
+                if (room.Modified)
+                {
+                    DropRoom(room.Number);
+                }
             }
         }
 
@@ -1496,25 +1462,12 @@ namespace AGS.Editor.Components
 
         private void RoomPropertyChanged(string propertyName, object oldValue)
         {
-            if ((propertyName == UnloadedRoom.PROPERTY_NAME_DESCRIPTION) && (_loadedRoom != null))
+            if ((propertyName == UnloadedRoom.PROPERTY_NAME_DESCRIPTION || propertyName == UnloadedRoom.PROPERTY_NAME_DEBUG_ONLY) &&
+                (_loadedRoom != null))
             {
-                UnloadedRoom room = FindRoomByID(_loadedRoom.Number);
-                room.Description = _loadedRoom.Description;
-                RePopulateTreeView(GetItemNodeID(room));
-                RoomListTypeConverter.RefreshRoomList();
-                ContentDocument doc;
-                if (_roomScriptEditors.TryGetValue(_loadedRoom.Number, out doc) && doc != null)
-                {
-                    ScriptEditor scriptEditor = ((ScriptEditor)doc.Control);
-                    scriptEditor.UpdateWindowTitle(); // TODO: achieve this using events instead of direct call
-                }
-            }
-
-            if ((propertyName == UnloadedRoom.PROPERTY_NAME_DEBUG_ONLY) && (_loadedRoom != null))
-            {
-                UnloadedRoom room = FindRoomByID(_loadedRoom.Number);
-                room.DebugOnly = _loadedRoom.DebugOnly;
-                RePopulateTreeView(GetItemNodeID(room));
+                // The model's part (the game's room) is the rule's, which a set runs too
+                EditRules.Applied(_agsEditor.CurrentGame, _loadedRoom, propertyName, oldValue);
+                ShowListedRoomChanged(_loadedRoom.Number, propertyName == UnloadedRoom.PROPERTY_NAME_DESCRIPTION);
             }
 
             if ((propertyName == UnloadedRoom.PROPERTY_NAME_NUMBER) && (_loadedRoom != null))
@@ -1528,6 +1481,54 @@ namespace AGS.Editor.Components
             if ((propertyName == Room.PROPERTY_NAME_MASKRESOLUTION) && (_loadedRoom != null))
             {
                 AdjustRoomMaskResolution(Convert.ToInt32(oldValue), _loadedRoom.MaskResolution);
+            }
+        }
+
+        // A room's description or Debug only changed in the game's room: its node in the project tree, and for the
+        // description the list of rooms, the room's script pane and room pane titles
+        private void ShowListedRoomChanged(int roomNumber, bool descriptionChanged)
+        {
+            RePopulateTreeView(GetItemNodeID(FindRoomByID(roomNumber)));
+            if (!descriptionChanged)
+            {
+                return;
+            }
+            RoomListTypeConverter.RefreshRoomList();
+            ContentDocument doc;
+            if (_roomScriptEditors.TryGetValue(roomNumber, out doc) && doc != null)
+            {
+                ScriptEditor scriptEditor = ((ScriptEditor)doc.Control);
+                scriptEditor.UpdateWindowTitle(); // TODO: achieve this using events instead of direct call
+            }
+            if (_loadedRoom != null && _loadedRoom.Number == roomNumber && _roomSettings != null)
+            {
+                _roomSettings.Name = GetRoomSettingsTabName();
+                _guiController.DocumentTitlesChanged();
+            }
+        }
+
+        /// <summary>
+        /// An MCP server command changed properties of a room or of its contents, or its undo took them back:
+        /// the project tree, the list of rooms and the titles for a room's description or Debug only, and the
+        /// room pane of the room as its edit refreshes it (RoomSettingsEditor.ShowChangedByCommand). A room
+        /// pane is never opened or closed here.
+        /// </summary>
+        public override void PropertiesChangedByCommand(object target, IReadOnlyList<PropertyChange> changes, bool undone)
+        {
+            Room room = ProjectRooms.RoomOf(target);
+            if (room == null)
+            {
+                return;
+            }
+            bool descriptionChanged = HasChange(changes, UnloadedRoom.PROPERTY_NAME_DESCRIPTION);
+            if (target == room && (descriptionChanged || HasChange(changes, UnloadedRoom.PROPERTY_NAME_DEBUG_ONLY)))
+            {
+                ShowListedRoomChanged(room.Number, descriptionChanged);
+            }
+            RoomSettingsEditor pane = _roomSettings?.Control as RoomSettingsEditor;
+            if (room == _loadedRoom && pane != null && !pane.IsDisposed)
+            {
+                pane.ShowChangedByCommand(changes.Select(c => c.Name));
             }
         }
 
@@ -1570,6 +1571,24 @@ namespace AGS.Editor.Components
                     CloseRoomScriptEditorIfOpen(currentNumber);
                     UnloadCurrentRoom();
                 }
+                else
+                {
+                    // A room held in memory with changes is saved first, as the room of the pane is
+                    Room held;
+                    if (_agsEditor.CurrentGame.HeldRooms.TryGetValue(currentNumber, out held) && held.Modified)
+                    {
+                        CompileMessages errors = new CompileMessages();
+                        SaveRoomButDoNotShowAnyErrors(held, errors, "Please wait while the room is saved...");
+                        if (errors.HasErrors)
+                        {
+                            _guiController.ShowMessage("The room was not renumbered, because it could not be saved: " + errors.FirstError.Message,
+                                MessageBoxIcon.Warning);
+                            return;
+                        }
+                    }
+                }
+                // The room held in memory has the old number and files: it is read again under the new one
+                DropRoom(currentNumber);
 
                 UnloadedRoom oldRoom = FindRoomByID(currentNumber);
                 UnloadedRoom tempNewRoom = new UnloadedRoom(numberRequested);
@@ -1965,7 +1984,7 @@ namespace AGS.Editor.Components
                 Room room;
                 try
                 {
-                    room = isLoadedRoom ? _loadedRoom : LoadRoomAsTemporary(unloadedRoom, errors, doLoadScript: true);
+                    room = isLoadedRoom ? _loadedRoom : RoomForPass(unloadedRoom, errors, doLoadScript: true);
                 }
                 catch (Exception ex) when (ex is IOException || ex is System.Xml.XmlException)
                 {
@@ -2001,7 +2020,7 @@ namespace AGS.Editor.Components
 
             // The fix-ups that SaveRoomDirectly does before a write. Not its AttemptToGetWriteAccess, which
             // shows a message box for a read-only file: here the write's own failure is the warning
-            PerformPreSaveChecks(room);
+            ProjectRooms.PerformPreSaveChecks(_agsEditor.CurrentGame, room);
             string notLinked = $"The event handlers of room {room.Number} were not linked: ";
             foreach (EventLink link in links)
             {
@@ -2010,6 +2029,8 @@ namespace AGS.Editor.Components
             try
             {
                 ProjectRooms.WriteDataXml(room.DataFileName, room.ToXmlDocument().Save);
+                // A room held in memory (the build's save wrote its changes before) has its file again
+                room.DataFileStamp = FileStamp.Read(room.DataFileName);
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
@@ -2091,7 +2112,7 @@ namespace AGS.Editor.Components
             {
                 Room room = (_loadedRoom != null && unloadedRoom.Number == _loadedRoom.Number) ?
                     _loadedRoom
-                  : LoadRoomAsTemporary(unloadedRoom, errors, doLoadScript: true);
+                  : RoomForPass(unloadedRoom, errors, doLoadScript: true);
 
                 string roomContext = $"Room:{room.Number}";
 
@@ -2191,7 +2212,13 @@ namespace AGS.Editor.Components
                 throw new InvalidOperationException("No room is currently loaded");
             }
 
-            SaveRoomData(_loadedRoom);
+            CompileMessages errors = new CompileMessages();
+            SaveRoomData(_loadedRoom, errors);
+            if (errors.HasErrors)
+            {
+                // The room's save refuses a script name that the room or the game uses, and writes nothing
+                throw new AGSEditorException(errors.FirstError.Message);
+            }
         }
 
         Bitmap IRoomController.GetBackground(int background)
@@ -2566,14 +2593,17 @@ namespace AGS.Editor.Components
         }
 
         /// <summary>
-        /// Loads the Room's background and mask images into the cache.
+        /// Loads the Room's background and mask images into the cache. An image that is missing is made
+        /// empty and marks the room modified (a room modified before stays so: the room held in memory may
+        /// have changes of commands). Returns whether an image was missing.
         /// TODO: the cache is currently implemented as a static instance, and can hold only
         /// single Room's resources at a time. Must be reimplemented to allow multiple
         /// loaded room resources, or editing multiple rooms at once.
         /// </summary>
-        private void LoadImageCache(Room room, CompileMessages errors, bool silent = false)
+        private bool LoadImageCache(Room room, CompileMessages errors, bool silent = false)
         {
             ClearImageCache();
+            _imageCacheRoom = room;
 
             for (int i = 0; i < room.BackgroundCount; i++)
             {
@@ -2622,7 +2652,8 @@ namespace AGS.Editor.Components
                 }
             }
 
-            room.Modified = imageNotFound;
+            room.Modified |= imageNotFound;
+            return imageNotFound;
         }
 
         private XmlNode LoadData(UnloadedRoom room)
@@ -2631,10 +2662,49 @@ namespace AGS.Editor.Components
                 ?.SelectSingleNode("Room");
         }
 
+        // The watcher's reload of the room's data.xml, which another program changed: the room is dropped from
+        // memory with its changes and the history of its commands, and read again whole into the pane
         private void RefreshData()
         {
-            SerializeUtils.DeserializeFromXML(_loadedRoom, LoadData(_loadedRoom));
-            _guiController.RefreshPropertyGrid();
+            if (_loadedRoom == null)
+            {
+                return;
+            }
+            DropRoom(_loadedRoom.Number);
+            ReloadRoomInPane();
+        }
+
+        // The rooms that the editor's refresh dropped from memory (ProjectRooms.RefreshFromDisk: unmodified, and
+        // their data.xml changed on disk): the room of the pane is read again
+        private void AGSEditor_HeldRoomsDropped(IReadOnlyList<int> roomNumbers)
+        {
+            if (_loadedRoom != null && roomNumbers.Contains(_loadedRoom.Number))
+            {
+                ReloadRoomInPane();
+            }
+        }
+
+        /// <summary>
+        /// Shows in the pane the room read again from its files (ProjectRooms.Open; the caller dropped the
+        /// room held before): the room, its objects, hotspots and areas, its images. The pane is made again,
+        /// without the question about the changes, which are gone; its design (the layers shown and locked, the
+        /// selection) is kept through the room's user file.
+        /// </summary>
+        private void ReloadRoomInPane()
+        {
+            int roomNumber = _loadedRoom.Number;
+            bool shown = _roomSettings != null && _roomSettings.Visible;
+            RoomSettingsEditor pane = _roomSettings?.Control as RoomSettingsEditor;
+            if (pane != null && !pane.IsDisposed && pane.DesignModified)
+            {
+                RoomDesignData.SaveToUserFile(_loadedRoom, pane, new CompileMessages());
+                pane.DesignModified = false;
+            }
+            if (LoadDifferentRoom(FindRoomByID(roomNumber), askToSave: false) && shown)
+            {
+                _roomSettings.TreeNodeID = TREE_PREFIX_ROOM_SETTINGS + roomNumber;
+                _guiController.AddOrShowPane(_roomSettings);
+            }
         }
 
         private Bitmap LoadBackground(Room room, int i)
@@ -2767,6 +2837,7 @@ namespace AGS.Editor.Components
         {
             ClearBackgroundCache();
             ClearMaskCache();
+            _imageCacheRoom = null;
         }
 
         private void ClearBackgroundCache()
@@ -3084,7 +3155,7 @@ namespace AGS.Editor.Components
             progress.Current = 0;
             foreach (UnloadedRoom unloadedRoom in _agsEditor.CurrentGame.RootRoomFolder.AllItemsFlat)
             {
-                Room room = LoadRoomAsTemporary(unloadedRoom, modifyRoom.Errors, modifyRoom.ModifyScript);
+                Room room = RoomForPass(unloadedRoom, modifyRoom.Errors, modifyRoom.ModifyScript);
                 // If modification action promises to modify room images, then load them up into memory
                 if (modifyRoom.ModifyImages)
                     LoadImageCache(room, modifyRoom.Errors, silent: true);

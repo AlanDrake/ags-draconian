@@ -242,13 +242,15 @@ namespace AGS.Editor
         /// <summary>
         /// Saves the project of the game: has the host write into the game what it holds outside it,
         /// syncs the characters' and inventory items' custom properties with the schema, writes the
-        /// modified scripts that can be written (a read-only one is reported and stays modified) and the
-        /// dialogs' files that differ from the dialogs (ProjectDialogs.SaveDialogFiles), checks
+        /// modified scripts that can be written (a read-only one is reported and stays modified), the
+        /// dialogs' files that differ from the dialogs (ProjectDialogs.SaveDialogFiles) and the data.xml of
+        /// each modified room held in memory but the host's (ProjectRooms.SaveModifiedRooms), checks
         /// that the user data file, the game file and, when the host has modified them, the sprite
         /// files can be written, then has the host run the writing of the user data file, the game file
         /// and the sprite file (SaveUserData, SaveGameFile, the host's SaveSpriteFile).
         /// Returns false when a file cannot be written (nothing is written then), when the game file
-        /// could not be written, or when the host's BeforeSave failed (the files are written then).
+        /// could not be written, or when the host's BeforeSave failed or a room was not written (the
+        /// other files are written then).
         /// </summary>
         public static bool Save(Game game, IProjectSaveHost host)
         {
@@ -276,6 +278,8 @@ namespace AGS.Editor
             }
             // After BeforeSave, in which the dialogs' panes put their text into the dialogs
             ProjectDialogs.SaveDialogFiles(game, host);
+            // The rooms held in memory, but the one that BeforeSave wrote with its images
+            bool roomsSaved = ProjectRooms.SaveModifiedRooms(game, host);
 
             List<string> filesToCheck = new List<string>();
             filesToCheck.Add(ProjectFormat.USER_DATA_FILE_NAME);
@@ -308,7 +312,7 @@ namespace AGS.Editor
                 return true;
             });
 
-			if (!beforeSaveSucceeded)
+			if (!beforeSaveSucceeded || !roomsSaved)
 			{
 				result = false;
 			}
@@ -433,9 +437,9 @@ namespace AGS.Editor
         /// <summary>
         /// The files of the project that changed on disk since the editor read or wrote them, as names
         /// relative to the project's folder: the game file, the dialogs' xml documents, and the scripts
-        /// modified in memory whose file changed too (ProjectScripts.Conflicts; an unmodified script is
-        /// read again by ProjectScripts.RefreshFromDisk instead). A file whose stamp was never recorded
-        /// is not listed.
+        /// and the held rooms' data.xml modified in memory whose file changed too (ProjectScripts.Conflicts,
+        /// ProjectRooms.Conflicts; an unmodified one is read again by RefreshFromDisk instead). A file whose
+        /// stamp was never recorded is not listed.
         /// </summary>
         public static IReadOnlyList<string> ChangedOnDisk(Game game)
         {
@@ -452,6 +456,7 @@ namespace AGS.Editor
                 }
             }
             changed.AddRange(ProjectScripts.Conflicts(game).Select(script => script.FileName));
+            changed.AddRange(ProjectRooms.Conflicts(game));
             return changed.AsReadOnly();
         }
 

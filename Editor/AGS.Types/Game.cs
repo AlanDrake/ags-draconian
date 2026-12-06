@@ -337,6 +337,13 @@ namespace AGS.Types
         public FileStamp GameFileStamp { get; set; }
 
         /// <summary>
+        /// The whole rooms held in memory, by number: one instance per room for the session, read from its
+        /// data.xml when it is first used (ProjectRooms.Open) and kept until it is dropped. Not saved in the
+        /// game file; a save writes a held room that is modified into its data.xml.
+        /// </summary>
+        public IDictionary<int, Room> HeldRooms { get; } = new Dictionary<int, Room>();
+
+        /// <summary>
         /// The version of the Game.agf file that was loaded from disk.
         /// This is null if the game has not yet been saved.
         /// </summary>

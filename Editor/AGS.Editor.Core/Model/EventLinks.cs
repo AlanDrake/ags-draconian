@@ -118,31 +118,6 @@ namespace AGS.Editor
         }
 
         /// <summary>
-        /// The room whose data.xml holds the object: the room itself, or the room of an object, hotspot or
-        /// region; null for an object of the game.
-        /// </summary>
-        public static Room RoomOf(object target)
-        {
-            if (target is Room)
-            {
-                return (Room)target;
-            }
-            if (target is RoomObject)
-            {
-                return ((RoomObject)target).Room;
-            }
-            if (target is RoomHotspot)
-            {
-                return ((RoomHotspot)target).Room;
-            }
-            if (target is RoomRegion)
-            {
-                return ((RoomRegion)target).Room;
-            }
-            return null;
-        }
-
-        /// <summary>
         /// The object as the build's event handler messages name it: "Character (3) cEgo",
         /// "GUI (2) gMenu: Button (0) btnOk", "Room 5", "Room 5: Hotspot (1) hDoor".
         /// </summary>
@@ -166,7 +141,7 @@ namespace AGS.Editor
                 string label = Named(control.ControlType, control.ID, control.ScriptName);
                 return control.Parent != null ? Label(control.Parent) + ": " + label : label;
             }
-            Room room = RoomOf(target);
+            Room room = ProjectRooms.RoomOf(target);
             if (target is Room)
             {
                 return "Room " + room.Number;

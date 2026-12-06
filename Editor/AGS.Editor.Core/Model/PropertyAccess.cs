@@ -68,10 +68,18 @@ namespace AGS.Editor
             return new Context(target, descriptor);
         }
 
+        /// <summary>
+        /// The names of the properties that the grid shows for the object's present state.
+        /// </summary>
+        public static ISet<string> ShownNow(object target)
+        {
+            return new HashSet<string>(TypeDescriptor.GetProperties(target, GridFilter).Cast<PropertyDescriptor>().Select(d => d.Name));
+        }
+
         public static IReadOnlyList<PropertyDescription> Describe(object target)
         {
             var properties = new List<PropertyDescription>();
-            var shownNow = new HashSet<string>(TypeDescriptor.GetProperties(target, GridFilter).Cast<PropertyDescriptor>().Select(d => d.Name));
+            ISet<string> shownNow = ShownNow(target);
             foreach (PropertyDescriptor descriptor in TypeDescriptor.GetProperties(target).Cast<PropertyDescriptor>().Where(d => d.IsBrowsable))
             {
                 string kind = KindOf(descriptor);

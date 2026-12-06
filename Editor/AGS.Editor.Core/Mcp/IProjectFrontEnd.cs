@@ -41,7 +41,8 @@ namespace AGS.Editor
         /// <summary>
         /// ProjectScripts.RefreshFromDisk, and what the program derives from the text of each script read
         /// again. Text that the program shows for a script and has not put into it yet (a modified pane)
-        /// goes into the script first, so that it is a change in memory.
+        /// goes into the script first, so that it is a change in memory. Also ProjectRooms.RefreshFromDisk,
+        /// and the program shows a room it shows read again.
         /// </summary>
         ScriptRefresh RefreshScriptsFromDisk();
     }

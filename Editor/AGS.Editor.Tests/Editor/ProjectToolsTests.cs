@@ -594,21 +594,26 @@ namespace AGS.Editor
             Assert.That(_project.GameFileIsCurrent(), Is.True);
         }
 
-        // A property that the object's state hides from the grid is taken, whatever the order: the values are
-        // written in the order given, so the setter of UniformMovementSpeed, which starts the speeds on the
-        // axes from the uniform speed when the X speed is 0, fills the Y speed only when it comes first
-        [TestCase("{\"UniformMovementSpeed\":false,\"MovementSpeedX\":7}", 3)]
-        [TestCase("{\"MovementSpeedX\":7,\"UniformMovementSpeed\":false}", 0)]
-        public void ASetTakesAPropertyThatTheStateHides(string values, int speedY)
+        // A property that the object's state hides from the grid is taken, whatever the order: the values of
+        // the properties hidden when the call starts are written after the others, as the grid can change them
+        // only after the switch that shows them, so the setter of UniformMovementSpeed, which starts the speeds
+        // on the axes from the uniform speed when the X speed is 0, fills the Y speed in both orders (cut 0
+        // wrote the values in the order given, and the second order left the Y speed at 0). The result lists
+        // the changes in the order written
+        [TestCase("{\"UniformMovementSpeed\":false,\"MovementSpeedX\":7}")]
+        [TestCase("{\"MovementSpeedX\":7,\"UniformMovementSpeed\":false}")]
+        public void ASetTakesAPropertyThatTheStateHides(string values)
         {
             Character one = Character("cOne");
             Assert.That(one.MovementSpeedX, Is.EqualTo(0));
 
-            Ok("set", "{\"path\":\"Characters/cOne\",\"values\":" + values + "}");
+            JObject result = Ok("set", "{\"path\":\"Characters/cOne\",\"values\":" + values + "}");
 
+            Assert.That(result["changes"].Select(c => (string)c["property"]), Is.EqualTo(new[] { "UniformMovementSpeed", "MovementSpeedX" }));
+            Assert.That((string)result["description"], Is.EqualTo("Set Characters/cOne UniformMovementSpeed to False, MovementSpeedX to 7"));
             Assert.That(one.UniformMovementSpeed, Is.False);
             Assert.That(one.MovementSpeedX, Is.EqualTo(7));
-            Assert.That(one.MovementSpeedY, Is.EqualTo(speedY));
+            Assert.That(one.MovementSpeedY, Is.EqualTo(3), "the uniform speed, as the grid's path gives it");
             Ok("undo");
             Assert.That(one.UniformMovementSpeed, Is.True);
             Assert.That(one.MovementSpeedX, Is.EqualTo(0));
@@ -676,9 +681,163 @@ namespace AGS.Editor
             Func<string, string> text = name => (string)tools.Single(t => (string)t["name"] == name)["description"];
             Assert.That(text("describe"), Does.Contain("hiddenNow"));
             Assert.That(text("get"), Does.Contain("hidden"));
-            Assert.That(text("set"), Does.Contain("hidden").And.Contain("in the order given").And.Contain("sprite's size"));
+            Assert.That(text("set"), Does.Contain("hidden").And.Contain("written after the others").And.Contain("sprite's size"));
+            Assert.That(text("set"), Does.Not.Contain("in the order given"));
             Assert.That(text("list"), Does.Contain("folder"));
             Assert.That(ProjectTools.Instructions, Does.Not.Contain("a button's image"));
+        }
+
+        // --- rooms ---
+
+        [Test]
+        public void ARoomIsDescribedReadAndSet()
+        {
+            JObject description = Ok("describe", "{\"path\":\"Rooms/1\"}");
+            Assert.That((string)description["type"], Is.EqualTo("Room"));
+            JToken number = description["properties"].Single(p => (string)p["name"] == "Number");
+            Assert.That((bool)number["settable"], Is.False);
+            Assert.That((string)number["refusal"], Does.StartWith("a room's number"));
+            Assert.That((bool)description["properties"].Single(p => (string)p["name"] == "Description")["settable"], Is.True);
+            Assert.That((int)Ok("get", "{\"path\":\"Rooms/1\",\"properties\":[\"BackgroundAnimationDelay\"]}")["values"]["BackgroundAnimationDelay"],
+                Is.EqualTo(7));
+
+            JObject set = Ok("set", "{\"path\":\"Rooms/1/Objects/oDoor\",\"values\":{\"DisplayName\":\"A set door\",\"Opacity\":100}}");
+
+            Assert.That(set["unsaved"].Select(d => (string)d), Is.EqualTo(new[] { "room 1" }));
+            Room room = _project.Room(1);
+            Assert.That(room.Objects[0].DisplayName, Is.EqualTo("A set door"));
+            Assert.That(room.Modified, Is.True);
+            Ok("undo");
+            Assert.That(room.Objects[0].DisplayName, Is.EqualTo("A door"));
+            Assert.That(_project.RoomIsCurrent(room), Is.True);
+        }
+
+        [Test]
+        public void ListGivesARoomsContents()
+        {
+            Assert.That(Ok("list", "{\"path\":\"Rooms\"}")["entries"].Select(e => (string)e["type"]), Is.All.EqualTo("Room"));
+            Assert.That(_project.Game.HeldRooms, Is.Empty, "list Rooms reads no file");
+            Assert.That(Ok("list", "{\"path\":\"Rooms/1\"}")["entries"].Select(e => (string)e["path"]), Does.Contain("Rooms/1/Hotspots"));
+            Assert.That(Ok("list", "{\"path\":\"Rooms/1/Objects\"}")["entries"].Select(e => (string)e["path"]), Does.Contain("Rooms/1/Objects/oKey"));
+            Assert.That(Error("list", "{\"path\":\"Rooms/2\"}"), Does.Contain(_project.Game.FindRoomByID(2).DataFileName));
+        }
+
+        [Test]
+        public void ARoomsDescriptionGoesIntoTheGameFileToo()
+        {
+            JObject set = Ok("set", "{\"path\":\"Rooms/1\",\"values\":{\"Description\":\"A new name\"}}");
+
+            Assert.That(set["unsaved"].Select(d => (string)d), Is.EqualTo(new[] { "Game.agf", "room 1" }));
+            Assert.That(_project.Game.FindRoomByID(1).Description, Is.EqualTo("A new name"));
+            Assert.That((bool)Ok("save_all")["saved"], Is.True);
+            Assert.That(File.ReadAllText(Path.Combine(_project.Directory, "Game.agf")), Does.Contain("A new name"));
+            Assert.That(File.ReadAllText(Path.Combine(_project.Directory, "Rooms", "1", "data.xml")), Does.Contain("A new name"));
+            Assert.That(Ok("get_state")["unsaved"], Is.Empty);
+        }
+
+        [Test]
+        public void ADuplicateNameInARoomIsRefused()
+        {
+            Assert.That(Error("set", "{\"path\":\"Rooms/1/Objects/oKey\",\"values\":{\"ScriptName\":\"hWindow\"}}"), Does.Contain(EditRules.SCRIPT_NAME_USED));
+            Assert.That(Error("set", "{\"path\":\"Rooms/1/Hotspots/hFloor\",\"values\":{\"ScriptName\":\"cOne\"}}"), Does.Contain(EditRules.SCRIPT_NAME_USED));
+            Assert.That(_frontEnd.Changes.CanUndo, Is.False);
+        }
+
+        // A room modified without a command (in its pane) is unsaved too
+        [Test]
+        public void GetStateListsARoomModifiedOutsideTheStack()
+        {
+            _project.Room(1).Modified = true;
+
+            JObject state = Ok("get_state");
+
+            Assert.That(state["unsaved"].Select(d => (string)d), Is.EqualTo(new[] { "room 1" }));
+            Assert.That(_frontEnd.Changes.CanUndo, Is.False);
+        }
+
+        // An unmodified room whose file changed is read again before the call: the call sees the file
+        [Test]
+        public void ARoomChangedOnDiskIsReadAgainBeforeACall()
+        {
+            Room room = _project.Room(1);
+            _project.EditRoomOutside(1, outside => outside.BackgroundAnimationDelay = 33);
+
+            JObject state = Ok("get_state");
+
+            Assert.That(state["changedOnDisk"], Is.Empty);
+            Assert.That(state["conflicts"], Is.Empty);
+            Assert.That((int)Ok("get", "{\"path\":\"Rooms/1\",\"properties\":[\"BackgroundAnimationDelay\"]}")["values"]["BackgroundAnimationDelay"],
+                Is.EqualTo(33));
+            Assert.That(_project.Game.HeldRooms[1], Is.Not.SameAs(room));
+        }
+
+        // A modified room whose file changed is a conflict: listed, and save_all refuses
+        [Test]
+        public void AModifiedRoomChangedOnDiskIsAConflictThatSaveAllRefuses()
+        {
+            Ok("set", "{\"path\":\"Rooms/1\",\"values\":{\"BackgroundAnimationDelay\":9}}");
+            _project.EditRoomOutside(1, outside => outside.BackgroundAnimationDelay = 33);
+            string dataFile = _project.Game.FindRoomByID(1).DataFileName;
+
+            JObject state = Ok("get_state");
+
+            Assert.That(state["conflicts"].Select(f => (string)f), Is.EqualTo(new[] { dataFile }));
+            Assert.That(state["changedOnDisk"], Is.Empty, "a conflict is listed once");
+            Assert.That(Error("save_all"), Does.Contain(dataFile).And.Contain("reload"));
+            Assert.That(_frontEnd.Calls, Does.Not.Contain("SaveAll"));
+            Assert.That(_project.Room(1).BackgroundAnimationDelay, Is.EqualTo(9), "the memory's change stays");
+        }
+
+        // A read of a room never makes it unsaved: a room whose file is in an older form (an older version with
+        // its region ranges, a stale cursor event name, an event entry without a function) is read by get and
+        // describe, and save_all leaves its file; a set then writes it in the current form
+        [Test]
+        public void ReadingARoomInAnOlderFormWritesNothing()
+        {
+            string dataFile = Path.Combine(_project.Directory, "Rooms", "1", "data.xml");
+            TestProject.WriteInAnotherForm(dataFile);
+            byte[] before = File.ReadAllBytes(dataFile);
+
+            Ok("get", "{\"path\":\"Rooms/1/Regions/1\"}");
+            Ok("describe", "{\"path\":\"Rooms/1\"}");
+
+            Assert.That(Ok("get_state")["unsaved"], Is.Empty);
+            Assert.That((bool)Ok("save_all")["saved"], Is.True);
+            Assert.That(File.ReadAllBytes(dataFile), Is.EqualTo(before));
+
+            Ok("set", "{\"path\":\"Rooms/1/Objects/oDoor\",\"values\":{\"Opacity\":100}}");
+            Assert.That((bool)Ok("save_all")["saved"], Is.True);
+            string text = File.ReadAllText(dataFile);
+            Assert.That(text, Does.Contain("Version=\"" + Room.LATEST_XML_VERSION + "\"").And.Contain("Name=\"Look_at\"")
+                .And.Not.Contain("Look_old").And.Not.Contain("Curs0099"));
+            Assert.That(Ok("get_state")["unsaved"], Is.Empty);
+        }
+
+        // save_all writes a room that no pane holds, which only a command changed
+        [Test]
+        public void SaveAllWritesAHeldRoom()
+        {
+            Ok("set", "{\"path\":\"Rooms/1/Regions/1\",\"values\":{\"LightLevel\":-77}}");
+
+            Assert.That((bool)Ok("save_all")["saved"], Is.True);
+
+            Assert.That(File.ReadAllText(Path.Combine(_project.Directory, "Rooms", "1", "data.xml")), Does.Contain("<LightLevel>-77</LightLevel>"));
+            Assert.That(Ok("get_state")["unsaved"], Is.Empty);
+            Assert.That(_project.Room(1).Modified, Is.False);
+        }
+
+        // What the tools' texts say now that rooms are in reach, and what stays out of it
+        [Test]
+        public void TheToolTextsSayWhatOfARoomIsInReach()
+        {
+            JObject[] tools = ProjectTools.ListTools().Cast<JObject>().ToArray();
+            Func<string, string> text = name => (string)tools.Single(t => (string)t["name"] == name)["description"];
+            Assert.That(text("list"), Does.Contain("Rooms/1/Objects").And.Contain("Hotspots").And.Contain("WalkBehinds"));
+            Assert.That(text("list"), Does.Not.Contain("number and description only"));
+            Assert.That(text("get_state"), Does.Contain("rooms"));
+            Assert.That(text("save_all"), Does.Contain("data.xml"));
+            Assert.That(ProjectTools.Instructions, Does.Contain("data.xml").And.Contain("mask resolution").And.Contain("backgrounds"));
+            Assert.That(ProjectTools.Instructions, Does.Not.Contain("Rooms appear in list with their number and description only"));
         }
 
         [Test]
@@ -819,6 +978,48 @@ namespace AGS.Editor
             _frontEnd.BuildException = new InvalidOperationException("the build tool is missing");
 
             Assert.That(Error("build"), Does.Contain("the build tool is missing"));
+        }
+
+        // A build saves first: it refuses what save_all refuses, with the same list (decision 2 of the slice)
+        [Test]
+        public void BuildRefusesAfterAnEditOfTheGameFileOutside()
+        {
+            _project.Enter();
+            EditOutside(ProjectFormat.GAME_FILE_NAME, File.ReadAllText(ProjectFormat.GAME_FILE_NAME) + "<!-- -->");
+
+            string message = Error("build");
+
+            Assert.That(message, Does.Contain(ProjectFormat.GAME_FILE_NAME).And.Contain("reload").And.Contain("saves the project first"));
+            Assert.That(_frontEnd.Calls.Any(c => c.StartsWith("Build")), Is.False);
+        }
+
+        [Test]
+        public void BuildRefusesAfterAnEditOfADialogsXmlOutside()
+        {
+            _project.Enter();
+            Dialog dialog = _project.Game.Dialogs[0];
+            EditOutside(dialog.DataFileName, File.ReadAllText(dialog.DataFileName) + "<!-- -->");
+
+            Assert.That(Error("build"), Does.Contain(dialog.DataFileName));
+            Assert.That(_frontEnd.Calls.Any(c => c.StartsWith("Build")), Is.False);
+        }
+
+        [Test]
+        public void BuildRefusesARoomInConflict()
+        {
+            Ok("set", "{\"path\":\"Rooms/1\",\"values\":{\"BackgroundAnimationDelay\":9}}");
+            _project.EditRoomOutside(1, outside => outside.BackgroundAnimationDelay = 33);
+
+            Assert.That(Error("build"), Does.Contain(_project.Game.FindRoomByID(1).DataFileName));
+            Assert.That(_frontEnd.Calls.Any(c => c.StartsWith("Build")), Is.False);
+            Assert.That(_project.Room(1).BackgroundAnimationDelay, Is.EqualTo(9));
+        }
+
+        [Test]
+        public void TheBuildsTextSaysItRefusesWhatSaveAllRefuses()
+        {
+            string build = (string)ProjectTools.ListTools().Cast<JObject>().Single(t => (string)t["name"] == "build")["description"];
+            Assert.That(build, Does.Contain("refuses").And.Contain("save_all"));
         }
 
         [Test]

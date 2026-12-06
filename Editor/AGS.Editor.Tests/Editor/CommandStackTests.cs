@@ -342,6 +342,67 @@ namespace AGS.Editor
             Assert.That(_stack.UnsavedDocuments, Is.Empty, "the saved position is the start");
         }
 
+        // A room dropped from memory (abandoned, or read again from its file): its commands hold objects that
+        // are gone, so every command and the redo tail go; the documents that were unsaved stay unsaved, but
+        // the dropped one, whose memory is its file again
+        [Test]
+        public void ForgetHistoryDropsTheCommandsAndKeepsWhatWasUnsaved()
+        {
+            Execute("a", ProjectDocument.Game);
+            Execute("b", Room5);
+            _stack.MarkSaved();
+            Execute("c", Dialog3);
+            Execute("d", Room5);
+            Execute("e", ProjectDocument.Script("GlobalScript.asc"));
+            _stack.Undo();
+            _changedCount = 0;
+
+            _stack.ForgetHistory(Room5);
+
+            Assert.That(_stack.Done, Is.Empty);
+            Assert.That(_stack.CanUndo, Is.False);
+            Assert.That(_stack.CanRedo, Is.False, "the redo tail too");
+            Assert.That(_stack.UnsavedDocuments, Is.EquivalentTo(new[] { Dialog3 }));
+            Assert.That(_stack.IsUnsaved(Room5), Is.False);
+            Assert.That(_changedCount, Is.EqualTo(1));
+            Assert.That(_log, Is.EqualTo(new[] { "Do a", "Do b", "Do c", "Do d", "Do e", "Undo e" }), "nothing runs");
+            _stack.MarkSaved();
+            Assert.That(_stack.UnsavedDocuments, Is.Empty);
+        }
+
+        [Test]
+        public void ForgetHistoryOfADocumentThatOnlyTheSavedStateNamesKeepsTheCommandsUnsaved()
+        {
+            Execute("a", ProjectDocument.Game);
+            Execute("b", Room5);
+            _stack.MarkSaved();
+            _stack.Undo();
+            _stack.Undo();
+
+            _stack.ForgetHistory(Room5);
+
+            Assert.That(_stack.Done, Is.Empty);
+            Assert.That(_stack.UnsavedDocuments, Is.EquivalentTo(new[] { ProjectDocument.Game }), "undone after the save");
+        }
+
+        // No command names the document: the history stays; a document lost before is current again
+        [Test]
+        public void ForgetHistoryOfADocumentThatNoCommandNamesKeepsTheHistory()
+        {
+            Execute("b", Room5);
+            _stack.MarkSaved();
+            _stack.Undo();
+            Execute("c", ProjectDocument.Game);
+            Assert.That(_stack.UnsavedDocuments, Is.EquivalentTo(new[] { Room5, ProjectDocument.Game }), "b's room is lost");
+
+            _stack.ForgetHistory(Room5);
+
+            Assert.That(DoneDescriptions(), Is.EqualTo(new[] { "c" }));
+            Assert.That(_stack.UnsavedDocuments, Is.EqualTo(new[] { ProjectDocument.Game }));
+            _stack.Undo();
+            Assert.That(_stack.UnsavedDocuments, Is.Empty);
+        }
+
         [Test]
         public void ChangedIsRaisedOncePerChange()
         {

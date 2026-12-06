@@ -130,6 +130,17 @@ namespace AGS.Types
             set { _savedXmlVersion = value; }
         }
 
+        /// <summary>
+        /// The room's data.xml as the editor last read or wrote it (ProjectRooms).
+        /// </summary>
+        [AGSNoSerialize]
+        [Browsable(false)]
+        public FileStamp DataFileStamp { get; set; }
+
+        /// <summary>
+        /// The room in memory may differ from its data.xml as it was read or written: a change of the room
+        /// pane or of a command, or a fix-up of the load. A save writes a modified room.
+        /// </summary>
         [AGSNoSerialize]
         [Browsable(false)]
         public bool Modified

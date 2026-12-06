@@ -121,6 +121,7 @@ namespace AGS.Editor
             {
                 Show(MessageAtRefresh);
             }
+            ProjectRooms.RefreshFromDisk(_project.Game, _changes);
             return ProjectScripts.RefreshFromDisk(_project.Game);
         }
     }

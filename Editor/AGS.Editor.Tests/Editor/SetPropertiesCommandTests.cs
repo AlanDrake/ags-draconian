@@ -296,6 +296,22 @@ namespace AGS.Editor
             Assert.That(_character.MovementSpeedY, Is.EqualTo(0));
         }
 
+        // The values of the properties that the object's state hides when the command is made are written
+        // after the others; each group keeps the order given
+        [Test]
+        public void TheValuesOfHiddenPropertiesAreWrittenAfterTheOthers()
+        {
+            Assert.That(_character.UniformMovementSpeed, Is.True);
+            SetPropertiesCommand command = Create("Characters/cOne", "MovementSpeedY", 4, "AnimationDelay", 9, "MovementSpeedX", 7,
+                "UniformMovementSpeed", false, "Clickable", !_character.Clickable);
+
+            Assert.That(command.Changes.Select(c => c.Name),
+                Is.EqualTo(new[] { "AnimationDelay", "UniformMovementSpeed", "Clickable", "MovementSpeedY", "MovementSpeedX" }));
+            command.Do();
+            Assert.That(new[] { _character.MovementSpeedX, _character.MovementSpeedY }, Is.EqualTo(new[] { 7, 4 }));
+            Assert.That(command.Changes.Select(c => c.Name).Last(), Is.EqualTo("MovementSpeedX"), "after Do too");
+        }
+
         [Test]
         public void ADialogsOwnPropertyNamesTheDialogOnly()
         {

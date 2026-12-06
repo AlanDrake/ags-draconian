@@ -11,7 +11,8 @@ namespace AGS.Editor
     /// <summary>
     /// The MCP server's tools: a table of their names, descriptions, input schemas and handlers over an
     /// IProjectFrontEnd. A call checks its arguments against the tool's schema, then runs in the front
-    /// end (refused while it is busy), with a game, after the scripts changed on disk were read again.
+    /// end (refused while it is busy), with a game, after the scripts and the unmodified rooms changed on
+    /// disk were read again.
     /// A result is its JSON as text content and as structured content; a refusal is a result with
     /// isError and the reason as its text. The descriptions and Instructions are read by a model.
     /// </summary>
@@ -25,9 +26,11 @@ namespace AGS.Editor
             "on the project as the editor holds it in memory. list gives the paths of the project's objects, " +
             "describe gives an object's property names, types and allowed values and says which ones set takes, " +
             "get reads property values and set changes them. " +
-            "A room's contents (its objects, hotspots, regions, walkable areas and its events) and a room's properties, the " +
-            "events of any object and custom properties are changed in the editor, not through this server. " +
-            "Rooms appear in list with their number and description only. " +
+            "A room (Rooms/<N>) is in reach with its properties and its objects, hotspots, regions, walkable areas and walk-behinds " +
+            "(Rooms/<N>/Objects/oDoor), whether or not it is open in the editor's room editor: the editor holds a room in memory from " +
+            "its first use, and a save writes it into its data.xml. " +
+            "Changed in the editor, not through this server: a room's number and mask resolution, its backgrounds and masks, " +
+            "the creation and deletion of rooms and of other objects, the events of any object and custom properties. " +
             "A change made with set stays in the editor's memory, " +
             "where undo and redo take it back and make it again, until save_all writes the project's files; " +
             "build saves the project first and then builds the game. " +
@@ -36,11 +39,14 @@ namespace AGS.Editor
             "changed script again before each call of these tools, before a save and before a build, and the call's result names " +
             "it (scriptsReadAgain). The script of a room that is not open in the editor is not read by the editor and not named " +
             "there: a build compiles that file itself. " +
-            "Game.agf and the dialogs' .xml files are not edited as files while the project is open in the editor: " +
-            "a save writes them from the editor's memory, so an edit of them on disk would be lost, and save_all " +
-            "refuses to save once one of them has changed on disk. Change what they hold with set. " +
+            "Game.agf, the dialogs' .xml files and the rooms' data.xml files are not edited as files while the project is open in " +
+            "the editor: a save writes them from the editor's memory, so an edit of them on disk would be lost, and save_all " +
+            "refuses to save once one of them has changed on disk. Change what they hold with set. A room that the editor holds " +
+            "without changes and whose data.xml changed on disk is read again before the next call, as a script is (the changes " +
+            "that undo could take back are then forgotten when one of them was in that room); a room held with changes is then in " +
+            "conflict. " +
             "get_state tells which documents have unsaved changes, the last changes, the files changed on disk, and " +
-            "the scripts in conflict (changed both in the editor and on disk). " +
+            "the scripts and rooms in conflict (changed both in the editor and on disk). " +
             "While the editor is busy (a dialog is open in it, a build runs) a call is refused with the reason; " +
             "it can be made again later.";
 
@@ -79,7 +85,8 @@ namespace AGS.Editor
         }
 
         private static readonly string PathDescription =
-            "The path of an object, as list gives it: Settings, Characters/cEgo, GUIs/gMain/Controls/btnOk, Views/VWALK/Loops/0/Frames/2. " +
+            "The path of an object, as list gives it: Settings, Characters/cEgo, GUIs/gMain/Controls/btnOk, Views/VWALK/Loops/0/Frames/2, " +
+            "Rooms/1, Rooms/1/Hotspots/hDoor. " +
             "An element is named by its script name or by its ID.";
 
         private static readonly Tool[] Tools =
@@ -91,8 +98,10 @@ namespace AGS.Editor
                 Description = "Returns the state of the project open in the editor: its folder, its game file name and title, whether the game is " +
                     "running, the documents with unsaved changes, the last ten changes, whether undo and redo are possible and the change " +
                     "that redo would make again (nextRedo), the files changed on disk since the editor read or wrote them (Game.agf, the " +
-                    "dialogs' .xml files), the scripts in conflict (changed in the editor and on disk), the scripts that could not be read " +
-                    "again, and the scripts read again before this call (scriptsReadAgain; any tool's result names them when there are some). " +
+                    "dialogs' .xml files), the scripts and rooms in conflict (changed in the editor and on disk; a room by its data.xml), the " +
+                    "scripts that could not be read again, and the scripts read again before this call (scriptsReadAgain; any tool's result " +
+                    "names them when there are some). The unsaved documents include the rooms the editor holds with changes, also those " +
+                    "made in its room editor (room <N>). " +
                     "Use it to see what a save would write and whether save_all can save.",
                 ReadOnly = true,
                 Run = GetState,
@@ -104,15 +113,17 @@ namespace AGS.Editor
                 Description = "Lists the children of a path. With no path: the roots, which are objects (Settings, DefaultSetup, LipSync) or " +
                     "lists (Characters, InventoryItems, GUIs, Views, Dialogs, Cursors, Fonts, AudioClips, AudioClipTypes, Sprites, Palette, " +
                     "TextParser, Rooms, Scripts). For a list: its elements. For an element: its own lists (a GUI's Controls, a view's Loops, " +
-                    "a loop's Frames). Each entry has its path, its type (Collection for a list), and its ID and name where it has them; " +
+                    "a loop's Frames, a room's Objects, Hotspots, Regions, WalkableAreas and WalkBehinds: Rooms/1/Objects). Each entry has " +
+                    "its path, its type (Collection for a list), and its ID and name where it has them; " +
                     "an element of a list kept in folders (Characters, InventoryItems, GUIs, Views, Dialogs, AudioClips, Sprites, Rooms, " +
                     "Scripts) also has its folder: the names of its folders from the top down, joined with /, empty for an element at the " +
                     "top. " +
                     "An element's path uses its script name, or its ID when it has none; a path with IDs is taken too (Characters/0, " +
                     "GUIs/2/Controls/1), and so is the name a script uses where it differs from the script name, exactly: a view's name in " +
                     "upper case (Views/VWALK), a font's, a cursor's and an audio type's script ID (Fonts/eFontNormal, Cursors/eModeWalkto, " +
-                    "AudioClipTypes/eAudioTypeMusic). Rooms are listed with their number and description only; scripts are files to edit " +
-                    "with your own tools. " +
+                    "AudioClipTypes/eAudioTypeMusic). A room's element is named by its number, and the list of Rooms reads no room's file; " +
+                    "a path into a room reads the room's data.xml at its first use (a room whose file is missing is an error). Scripts are " +
+                    "files to edit with your own tools. " +
                     "A long list is given in parts: offset and limit choose the part, total counts all the entries, and cut says that more follow.",
                 ReadOnly = true,
                 Properties = new JObject
@@ -176,9 +187,11 @@ namespace AGS.Editor
                     "A value is a string, a number, a boolean or null; a property of another type takes its text, as get gives it, and a property " +
                     "with a list takes one of the allowed values that describe gives. A number for a property that get gives as text is read " +
                     "as its digits typed into the property grid would be. " + COLOR_SENTENCE + " " + NULL_SENTENCE + " A property that " +
-                    "describe marks hiddenNow is taken too. The values are written in the order given, as if typed into the grid one after " +
-                    "the other, so a setter that also writes another property sees the values written before it (UniformMovementSpeed false " +
-                    "starts MovementSpeedX and MovementSpeedY from MovementSpeed when MovementSpeedX is 0). A button's image also gives the " +
+                    "describe marks hiddenNow is taken too. The values are written one after the other, as if typed into the grid, the " +
+                    "values of the properties hidden when the call starts written after the others (the grid shows them only after the " +
+                    "switch), each group keeping the order of the call; so a setter that also writes another property sees the values written before " +
+                    "it (UniformMovementSpeed false starts MovementSpeedX and MovementSpeedY from MovementSpeed when MovementSpeedX is 0, " +
+                    "and then a MovementSpeedX given in the same call is written). A button's image also gives the " +
                     "button the sprite's size, as the GUI editor does. The values change together, as one step " +
                     "that undo takes back, or none changes: a refused value (a script name already used, a color text that is none of a " +
                     "color's forms, a property that set does not take, or a view or sprite number that the game does not have, judged on " +
@@ -223,11 +236,13 @@ namespace AGS.Editor
             {
                 Name = "save_all",
                 Title = "Save the project",
-                Description = "Saves the project as the editor's Save command does: Game.agf, the dialogs' files, the scripts changed in the " +
-                    "editor and the rest of what the editor holds. It first reads again the scripts changed on disk; it refuses to save when " +
-                    "Game.agf, a dialog's .xml file, or a script also changed in the editor, has changed on disk since the editor read or " +
-                    "wrote it, since the save would write over that change: the project must then be reloaded in the editor, or saved from " +
-                    "the editor's window. Returns whether the project was saved, the editor's messages and the documents with unsaved changes. " +
+                Description = "Saves the project as the editor's Save command does: Game.agf, the dialogs' files, the data.xml of each room " +
+                    "the editor holds with changes (open in its room editor or not), the scripts changed in the editor and the rest of what " +
+                    "the editor holds. It first reads again the scripts and the unchanged rooms changed on disk; it refuses to save when " +
+                    "Game.agf, a dialog's .xml file, or a script or a room's data.xml also changed in the editor, has changed on disk since " +
+                    "the editor read or wrote it, since the save would write over that change: the project must then be reloaded in the " +
+                    "editor, or saved from the editor's window. A room with a script name that the room or the game uses already is not " +
+                    "saved. Returns whether the project was saved, the editor's messages and the documents with unsaved changes. " +
                     "A refusal, and a save that did not happen, is an error result (isError).",
                 Idempotent = true,
                 Run = SaveAll,
@@ -242,7 +257,9 @@ namespace AGS.Editor
                     "not an error result; isError is for a build that could not run. Once the editor's own checks have passed, and before " +
                     "the build tool runs, the build deletes the built game from each selected platform (the game's .ags data file, with the " +
                     "Windows .exe and the Linux start script), so after a build that then fails the last working game is gone until a build " +
-                    "succeeds. Refused while the game is running from the editor.",
+                    "succeeds. Refused while the game is running from the editor. Since it saves first, it refuses what save_all refuses: " +
+                    "a build does not start while Game.agf, a dialog's .xml file, or a script or a room's data.xml also changed in the " +
+                    "editor, has changed on disk since the editor read or wrote it.",
                 Properties = new JObject
                 {
                     ["rebuild"] = new JObject { ["type"] = "boolean", ["description"] = "Build everything again; false when left out." },
@@ -517,9 +534,13 @@ namespace AGS.Editor
             return value == null ? JValue.CreateNull() : JToken.FromObject(value);
         }
 
+        // The documents that the stack calls unsaved, and the held rooms that are modified, also when no command
+        // changed them (the room pane)
         private static JArray Unsaved(IProjectFrontEnd frontEnd)
         {
-            return new JArray(frontEnd.Changes.UnsavedDocuments.Select(d => d.ToString()).OrderBy(d => d, StringComparer.Ordinal).Cast<object>().ToArray());
+            var documents = new HashSet<ProjectDocument>(frontEnd.Changes.UnsavedDocuments);
+            documents.UnionWith(frontEnd.Game.HeldRooms.Values.Where(r => r.Modified).Select(r => ProjectDocument.Room(r.Number)));
+            return new JArray(documents.Select(d => d.ToString()).OrderBy(d => d, StringComparer.Ordinal).Cast<object>().ToArray());
         }
 
         private static JArray Strings(IEnumerable<string> strings)
@@ -533,7 +554,7 @@ namespace AGS.Editor
         {
             Game game = frontEnd.Game;
             CommandStack changes = frontEnd.Changes;
-            List<string> conflicts = ProjectScripts.Conflicts(game).Select(s => s.FileName).ToList();
+            List<string> conflicts = ProjectScripts.Conflicts(game).Select(s => s.FileName).Concat(ProjectRooms.Conflicts(game)).ToList();
             return Result(new JObject
             {
                 ["projectFolder"] = game.DirectoryPath,
@@ -734,14 +755,26 @@ namespace AGS.Editor
             return Result(new JObject { ["redone"] = command.Description, ["unsaved"] = Unsaved(frontEnd) });
         }
 
-        private static JObject SaveAll(IProjectFrontEnd frontEnd, JObject arguments, ScriptRefresh refresh)
+        // Why a save may not write the project now: the files changed on disk that it would write over
+        // (ProjectFile.ChangedOnDisk), or null
+        private static string ChangedOnDiskRefusal(IProjectFrontEnd frontEnd)
         {
             IReadOnlyList<string> changedOnDisk = ProjectFile.ChangedOnDisk(frontEnd.Game);
-            if (changedOnDisk.Count > 0)
+            if (changedOnDisk.Count == 0)
             {
-                return ErrorResult("Not saved: " + string.Join(", ", changedOnDisk) + " changed on disk since the editor read or wrote " +
-                    (changedOnDisk.Count == 1 ? "it" : "them") + ", and a save would write over that change. The project has to be " +
-                    "reloaded in the editor to take the change, or saved from the editor's window to keep what the editor holds.");
+                return null;
+            }
+            return string.Join(", ", changedOnDisk) + " changed on disk since the editor read or wrote " +
+                (changedOnDisk.Count == 1 ? "it" : "them") + ", and a save would write over that change. The project has to be " +
+                "reloaded in the editor to take the change, or saved from the editor's window to keep what the editor holds.";
+        }
+
+        private static JObject SaveAll(IProjectFrontEnd frontEnd, JObject arguments, ScriptRefresh refresh)
+        {
+            string refusal = ChangedOnDiskRefusal(frontEnd);
+            if (refusal != null)
+            {
+                return ErrorResult("Not saved: " + refusal);
             }
             // The save's messages are the call's (ProjectTools.Call)
             bool saved = frontEnd.SaveAll();
@@ -758,6 +791,12 @@ namespace AGS.Editor
             if (frontEnd.GameIsRunning)
             {
                 return ErrorResult("The game runs from the editor: a build can start when it has ended.");
+            }
+            // A build saves the project first: what save_all refuses, a build refuses
+            string refusal = ChangedOnDiskRefusal(frontEnd);
+            if (refusal != null)
+            {
+                return ErrorResult("Not built, since a build saves the project first: " + refusal);
             }
             bool rebuild = arguments["rebuild"] != null && (bool)arguments["rebuild"];
             CompileMessages results = frontEnd.Build(rebuild);

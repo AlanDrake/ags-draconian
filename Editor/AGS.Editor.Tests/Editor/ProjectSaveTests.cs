@@ -240,6 +240,11 @@ namespace AGS.Editor
                 return BeforeSaveResult;
             }
 
+            public bool SavesRoom(Room room)
+            {
+                return false;
+            }
+
             public IEnumerable<ProjectFileSection> UserDataSections
             {
                 get

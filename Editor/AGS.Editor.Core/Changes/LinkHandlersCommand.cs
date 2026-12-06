@@ -26,9 +26,9 @@ namespace AGS.Editor
             {
                 throw new ArgumentException("There is no event handler to link.", nameof(links));
             }
-            _rooms = _links.Select(l => EventLinks.RoomOf(l.Target)).Where(r => r != null).Distinct().ToList();
+            _rooms = _links.Select(l => ProjectRooms.RoomOf(l.Target)).Where(r => r != null).Distinct().ToList();
             var documents = new List<ProjectDocument>();
-            if (_links.Any(l => EventLinks.RoomOf(l.Target) == null))
+            if (_links.Any(l => ProjectRooms.RoomOf(l.Target) == null))
             {
                 documents.Add(ProjectDocument.Game);
             }

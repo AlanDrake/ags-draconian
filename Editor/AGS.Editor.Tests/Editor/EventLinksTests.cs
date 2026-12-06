@@ -139,7 +139,7 @@ namespace AGS.Editor
                     {
                         continue;
                     }
-                    (EventLinks.RoomOf(obj) != null ? roomFunctions : gameFunctions).Add(name);
+                    (ProjectRooms.RoomOf(obj) != null ? roomFunctions : gameFunctions).Add(name);
                     expected.Add(name + " " + evt.Name);
                 }
             }

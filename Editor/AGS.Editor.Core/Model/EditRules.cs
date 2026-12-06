@@ -48,6 +48,12 @@ namespace AGS.Editor
             new RefusedProperty { Type = typeof(Font), Name = nameof(Font.FontFileName),
                 Reason = "the file a font is made from: set does not change it yet; it is changed in the editor's font pane, which " +
                     "reads the file" },
+            new RefusedProperty { Type = typeof(Room), Name = nameof(Room.Number),
+                Reason = "a room's number, which also names its files: set does not change it yet; it is changed in the editor, in the " +
+                    "room's properties or with Change room's number in the project tree, which renames the files" },
+            new RefusedProperty { Type = typeof(Room), Name = nameof(Room.MaskResolution),
+                Reason = "the resolution of a room's masks: set does not change it yet; it is changed in the editor's properties of the " +
+                    "room, which asks whether to go on and rescales the masks" },
         };
 
         private sealed class SetterSideEffect
@@ -61,6 +67,8 @@ namespace AGS.Editor
         {
             // Movement on the axes apart starts from the uniform speed when the X speed is 0
             new SetterSideEffect { Type = typeof(Character), Name = nameof(Character.UniformMovementSpeed), AlsoWritten = new[] { "MovementSpeedX", "MovementSpeedY" } },
+            // The switch of an object's own baseline is the baseline: 1 when it is turned on, 0 when off
+            new SetterSideEffect { Type = typeof(RoomObject), Name = nameof(RoomObject.BaselineOverridden), AlsoWritten = new[] { "Baseline" } },
         };
 
         /// <summary>
@@ -81,10 +89,6 @@ namespace AGS.Editor
             if (descriptor.IsReadOnly)
             {
                 return "the property is read-only in the editor's property grid: set does not change it";
-            }
-            if (target is IRoom)
-            {
-                return "a room's property: set does not change rooms yet; a room is changed in the editor's room editor";
             }
             if (target is Script)
             {
@@ -142,6 +146,11 @@ namespace AGS.Editor
             {
                 used = game.IsScriptNameAlreadyUsed(name, target);
             }
+            else if ((target is RoomObject || target is RoomHotspot) && propertyName == "ScriptName")
+            {
+                // What the save of a room checks (ProjectRooms.CheckScriptNames): the game's names and the room's
+                used = game.IsScriptNameAlreadyUsed(name, target) || ProjectRooms.RoomOf(target).IsScriptNameAlreadyUsed(name, target);
+            }
             else
             {
                 return null;
@@ -190,20 +199,26 @@ namespace AGS.Editor
         /// The model's follow-up after the property was written (oldValue is its value before): a
         /// cursor's event in the interaction schema, a dialog's reference in Game.agf, the z-order of a
         /// GUI's other controls, a button's size after its new image, the save folder after the game's
-        /// title. Returns what takes the
+        /// title, a room's description and Debug only in the game's room. Returns what takes the
         /// follow-up back, to be run before the old value is written back (an undo), or null when there
         /// was no follow-up.
         /// </summary>
         public static Action Applied(Game game, object target, string propertyName, object oldValue)
         {
             MouseCursor cursor = target as MouseCursor;
-            if (cursor != null && (propertyName == "Name" || propertyName == "CreateEvent" ||
-                propertyName == "EventLabel" || propertyName == "EventFunctionName"))
+            if (cursor != null && IsInteractionSchemaProperty(propertyName))
             {
                 InteractionSchema schema = InteractionSchema.Instance;
                 InteractionEvent[] events = schema.Events;
                 SyncCursorsWithInteractionSchema(game.Cursors, schema);
-                return () => schema.Events = events;
+                // The schema names the cursor events that a room's objects and hotspots write into its data.xml:
+                // each room held in memory differs from its file, after the change and after its take-back
+                MarkHeldRoomsModified(game);
+                return () =>
+                {
+                    schema.Events = events;
+                    MarkHeldRoomsModified(game);
+                };
             }
 
             Dialog dialog = target as Dialog;
@@ -264,7 +279,42 @@ namespace AGS.Editor
                 settings.SaveGameFolderName = settings.GameName;
                 return () => settings.SaveGameFolderName = folder;
             }
+
+            // A room's description and Debug only are also the game's room's (Game.agf), which the game's list
+            // of rooms shows and a build reads
+            Room room = target as Room;
+            UnloadedRoom listed = room != null ? game.FindRoomByID(room.Number) : null;
+            if (listed != null && listed != room && propertyName == UnloadedRoom.PROPERTY_NAME_DESCRIPTION)
+            {
+                string description = listed.Description;
+                listed.Description = room.Description;
+                return () => listed.Description = description;
+            }
+            if (listed != null && listed != room && propertyName == UnloadedRoom.PROPERTY_NAME_DEBUG_ONLY)
+            {
+                bool debugOnly = listed.DebugOnly;
+                listed.DebugOnly = room.DebugOnly;
+                return () => listed.DebugOnly = debugOnly;
+            }
             return null;
+        }
+
+        /// <summary>
+        /// A cursor's property that its event in the interaction schema is made from (SyncCursorsWithInteractionSchema),
+        /// which the game file and the rooms' files write with the events of characters, inventory items, room
+        /// objects and hotspots.
+        /// </summary>
+        public static bool IsInteractionSchemaProperty(string propertyName)
+        {
+            return propertyName == "Name" || propertyName == "CreateEvent" || propertyName == "EventLabel" || propertyName == "EventFunctionName";
+        }
+
+        private static void MarkHeldRoomsModified(Game game)
+        {
+            foreach (Room room in game.HeldRooms.Values)
+            {
+                room.Modified = true;
+            }
         }
 
         /// <summary>

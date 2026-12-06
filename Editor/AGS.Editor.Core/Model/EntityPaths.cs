@@ -33,7 +33,9 @@ namespace AGS.Editor
         // A list: its elements, read from the object that holds it (the game for a root), an element's
         // ID, its key (a script name or a file name; an element without one is named by its ID), the name
         // the scripts know it by where that differs from its key (ScriptName), its name for a list, the
-        // lists of an element, and for a root list kept in folders, the folder of each element
+        // lists of an element, and for a root list kept in folders, the folder of each element. The object
+        // that a path to an element resolves to is Open's, the element itself where the list has none (a
+        // room of the game's list is the whole room held in memory), with its type's name
         private sealed class Collection : Row
         {
             public Func<object, IEnumerable<object>> Items;
@@ -44,6 +46,8 @@ namespace AGS.Editor
             public Func<object, string> Label = item => null;
             public Collection[] Children = new Collection[0];
             public Func<Game, Dictionary<object, string>> Folders;
+            public Func<Game, object, object> Open = (game, item) => item;
+            public Func<object, string> TypeName = item => item.GetType().Name;
         }
 
         // The folder of each element of a folder tree: the names of its folders from the root down, joined
@@ -104,6 +108,52 @@ namespace AGS.Editor
             ID = (gui, control) => ((GUIControl)control).ID,
             Key = control => ((GUIControl)control).ScriptName,
             Label = control => ((GUIControl)control).ScriptName,
+        };
+
+        // A room's contents: elements by script name, else by ID (an ID is the element's place in its list)
+        private static readonly Collection RoomObjects = new Collection
+        {
+            Name = "Objects",
+            Items = room => ((Room)room).Objects,
+            ID = (room, item) => ((RoomObject)item).ID,
+            Key = item => ((RoomObject)item).ScriptName,
+            Label = item => ((RoomObject)item).ScriptName,
+        };
+
+        private static readonly Collection RoomHotspots = new Collection
+        {
+            Name = "Hotspots",
+            Items = room => ((Room)room).Hotspots,
+            ID = (room, item) => ((RoomHotspot)item).ID,
+            Key = item => ((RoomHotspot)item).ScriptName,
+            Label = item => ((RoomHotspot)item).ScriptName,
+        };
+
+        private static readonly Collection RoomRegions = new Collection
+        {
+            Name = "Regions",
+            Items = room => ((Room)room).Regions,
+            ID = (room, item) => ((RoomRegion)item).ID,
+            Key = item => ((RoomRegion)item).ScriptName,
+            Label = item => ((RoomRegion)item).ScriptName,
+        };
+
+        private static readonly Collection RoomWalkableAreas = new Collection
+        {
+            Name = "WalkableAreas",
+            Items = room => ((Room)room).WalkableAreas,
+            ID = (room, item) => ((RoomWalkableArea)item).ID,
+            Key = item => ((RoomWalkableArea)item).ScriptName,
+            Label = item => ((RoomWalkableArea)item).ScriptName,
+        };
+
+        private static readonly Collection RoomWalkBehinds = new Collection
+        {
+            Name = "WalkBehinds",
+            Items = room => ((Room)room).WalkBehinds,
+            ID = (room, item) => ((RoomWalkBehind)item).ID,
+            Key = item => ((RoomWalkBehind)item).ScriptName,
+            Label = item => ((RoomWalkBehind)item).ScriptName,
         };
 
         private static readonly Row[] Roots =
@@ -216,13 +266,18 @@ namespace AGS.Editor
                 ID = (game, item) => ((Game)game).TextParser.Words.IndexOf((TextParserWord)item),
                 Label = item => ((TextParserWord)item).Word,
             },
+            // The game's list of rooms (Game.agf), which reads no file; an element is the whole room, held in
+            // memory (ProjectRooms.Open)
             new Collection
             {
                 Name = "Rooms",
                 Items = game => ((Game)game).Rooms,
                 ID = (game, item) => ((IRoom)item).Number,
                 Label = item => ((IRoom)item).Description,
+                Children = new[] { RoomObjects, RoomHotspots, RoomRegions, RoomWalkableAreas, RoomWalkBehinds },
                 Folders = game => FolderPaths(game.RootRoomFolder),
+                Open = (game, item) => ProjectRooms.Open(game, ((IRoom)item).Number),
+                TypeName = item => typeof(Room).Name,
             },
             new Collection
             {
@@ -328,7 +383,7 @@ namespace AGS.Editor
                     }
                     location.Path += "/" + Canonical(location.List, location.Holder, element);
                     location.Row = location.List;
-                    location.Object = element;
+                    location.Object = location.List.Open(game, element);
                     location.List = null;
                 }
                 else
@@ -403,7 +458,7 @@ namespace AGS.Editor
                     {
                         folders.TryGetValue(item, out folder);
                     }
-                    all.Add(new EntityEntry(location.Path + "/" + Canonical(list, location.Holder, item), item.GetType().Name,
+                    all.Add(new EntityEntry(location.Path + "/" + Canonical(list, location.Holder, item), list.TypeName(item),
                         list.ID(location.Holder, item), list.Label(item), folder));
                 }
             }
@@ -422,8 +477,9 @@ namespace AGS.Editor
         /// <summary>
         /// The documents that a change of the properties of the object must name: a dialog's own files
         /// hold its properties, Game.agf its ID and script name too (DialogRef); a script is its file;
-        /// a room has its files and its number and description in Game.agf; every other object is in
-        /// Game.agf.
+        /// a room's data.xml holds the room and its contents, Game.agf its description too and its Debug
+        /// only alone (UnloadedRoom); a cursor's event, which the interaction schema makes, is written into
+        /// Game.agf and the rooms' files (each room held in memory); every other object is in Game.agf.
         /// </summary>
         public static IReadOnlyList<ProjectDocument> DocumentsOf(Game game, object target, IEnumerable<string> propertyNames)
         {
@@ -440,10 +496,24 @@ namespace AGS.Editor
             {
                 return new[] { ProjectDocument.Script(script.FileName) };
             }
-            IRoom room = target as IRoom;
+            Room room = ProjectRooms.RoomOf(target);
             if (room != null)
             {
-                return new[] { ProjectDocument.Game, ProjectDocument.Room(room.Number) };
+                var documents = new List<ProjectDocument>();
+                if (target == room && propertyNames.Any(name => name == UnloadedRoom.PROPERTY_NAME_DESCRIPTION || name == UnloadedRoom.PROPERTY_NAME_DEBUG_ONLY))
+                {
+                    documents.Add(ProjectDocument.Game);
+                }
+                if (target != room || propertyNames.Any(name => name != UnloadedRoom.PROPERTY_NAME_DEBUG_ONLY))
+                {
+                    documents.Add(ProjectDocument.Room(room.Number));
+                }
+                return documents;
+            }
+            if (target is MouseCursor && propertyNames.Any(EditRules.IsInteractionSchemaProperty))
+            {
+                // The cursors' events are written into the rooms' files too: each room held in memory
+                return new[] { ProjectDocument.Game }.Concat(game.HeldRooms.Keys.OrderBy(n => n).Select(ProjectDocument.Room)).ToList();
             }
             return new[] { ProjectDocument.Game };
         }

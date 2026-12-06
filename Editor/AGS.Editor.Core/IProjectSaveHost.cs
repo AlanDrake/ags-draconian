@@ -18,6 +18,12 @@ namespace AGS.Editor
         bool BeforeSave(Game game);
 
         /// <summary>
+        /// The front end writes the held room in its BeforeSave (the room of its pane, with its images): the
+        /// save does not write it (ProjectRooms.SaveModifiedRooms).
+        /// </summary>
+        bool SavesRoom(Room room);
+
+        /// <summary>
         /// The components' sections of Game.agf.user, in the order they are written.
         /// </summary>
         IEnumerable<ProjectFileSection> UserDataSections { get; }

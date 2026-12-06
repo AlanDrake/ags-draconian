@@ -92,6 +92,9 @@ namespace AGS.Editor
 
         private bool _changed;
         private bool _changedProcessing;
+        private bool _disposed;
+        // A change seen while the editor is active is on its way to the UI thread or being asked about
+        private volatile bool _loadPosted;
 
         public FileWatcher(string fileName, ISaveable saveable, Action loadFile)
         {
@@ -137,6 +140,7 @@ namespace AGS.Editor
 
         public void Dispose()
         {
+            _disposed = true;
             _fileWatcher.Dispose();
             _guiController.OnMainWindowActivated -= OnMainWindowActivated;
         }
@@ -153,8 +157,8 @@ namespace AGS.Editor
             if (_changed && !_changedProcessing)
             {
                 _changedProcessing = true;
-                LoadFile();
-                _changed = _changedProcessing = false;
+                _changed = !LoadFile();
+                _changedProcessing = false;
             }
         }
 
@@ -176,7 +180,14 @@ namespace AGS.Editor
                     //On Mono can't use the Win API to check if application is in focus.
                     //Hopefully the prompt will be triggered by its second usage,
                     //when the main window is activated.
-                    _guiController.Invoke((LoadFileOnGUIThread)LoadFile); // GuiController.Invoke runs on UI thread
+                    // Posted to the UI thread, not sent: this thread must not wait for the reload, which may
+                    // dispose this watcher (a room read again whole makes new ones). One write raises more
+                    // than one event: those that come while the first is posted or asked about are dropped
+                    if (!_loadPosted)
+                    {
+                        _loadPosted = true;
+                        _guiController.BeginInvoke((LoadFileOnGUIThread)LoadFileNow);
+                    }
                 }
                 else
                 {
@@ -187,14 +198,55 @@ namespace AGS.Editor
             }
         }
 
-        private void LoadFile()
+        // The change seen while the editor is the active application
+        private void LoadFileNow()
         {
+            try
+            {
+                if (_disposed || _changedProcessing)
+                {
+                    return;
+                }
+                _changedProcessing = true;
+                if (!LoadFile())
+                {
+                    _changed = true;
+                    if (!_disposed)
+                    {
+                        _fileWatcher.EnableRaisingEvents = false;
+                    }
+                }
+            }
+            finally
+            {
+                _changedProcessing = false;
+                _loadPosted = false;
+            }
+        }
+
+        /// <summary>
+        /// Asks whether to reload the file and reloads it, then watches again; returns true. While a call
+        /// of the MCP server runs, whose capture would answer the question No on its own, nothing is asked
+        /// and false is returned: the question waits for the next activation of the editor's window (the
+        /// call read again what changed on disk and was not modified in the editor: a room, a script).
+        /// </summary>
+        private bool LoadFile()
+        {
+            if (MessageCapture.IsRunning)
+            {
+                return false;
+            }
             if (ShouldLoad())
             {
                 _loadFile();
             }
 
-            _fileWatcher.EnableRaisingEvents = true;
+            // The reload may have made new watchers in place of this one (a room read again whole)
+            if (!_disposed)
+            {
+                _fileWatcher.EnableRaisingEvents = true;
+            }
+            return true;
         }
 
         private bool ShouldLoad()

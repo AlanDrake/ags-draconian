@@ -32,6 +32,11 @@ namespace AGS.Editor
         public event ProcessAllGameTextsHandler ProcessAllGameTexts;
         public delegate void CheckGameScriptsHandler(GenericMessagesArgs args);
         public event CheckGameScriptsHandler CheckGameScripts;
+        /// <summary>
+        /// The refresh dropped rooms held in memory, unmodified, whose data.xml changed on disk
+        /// (ProjectRooms.RefreshFromDisk), by number: the rooms component reads again the room of its pane.
+        /// </summary>
+        public event Action<IReadOnlyList<int>> HeldRoomsDropped;
 
 		public const string BUILT_IN_HEADER_FILE_NAME = "_BuiltInScriptHeader.ash";
         public const string OUTPUT_DIRECTORY = ProjectFormat.OUTPUT_DIRECTORY;
@@ -989,6 +994,12 @@ namespace AGS.Editor
                 {
                     return reason;
                 }
+                // The rooms held in memory with changes, in the room pane or not
+                reason = ProjectRooms.FindUnsavedChange(_game);
+                if (reason != null)
+                {
+                    return reason;
+                }
                 // Before the game file's text is made: Script.ToXml writes a modified script
                 foreach (Script script in _game.RootScriptFolder.AllScriptsFlat)
                 {
@@ -1025,10 +1036,17 @@ namespace AGS.Editor
         /// memory (ProjectScripts.RefreshFromDisk), and rebuilds the autocomplete data of each, the
         /// headers first, which the scripts import. For the start of a save, a build, and a pass that
         /// reads or rewrites the text of all scripts. A script's pane keeps the text it shows; its file
-        /// watcher asks the user whether to reload it.
+        /// watcher asks the user whether to reload it. First the rooms held in memory: an unmodified one
+        /// whose data.xml changed is dropped (ProjectRooms.RefreshFromDisk), and the room pane shows its room
+        /// read again (HeldRoomsDropped).
         /// </summary>
         public ScriptRefresh RefreshScriptsFromDisk()
         {
+            IReadOnlyList<int> droppedRooms = ProjectRooms.RefreshFromDisk(_game, _changes);
+            if (droppedRooms.Count > 0)
+            {
+                HeldRoomsDropped?.Invoke(droppedRooms);
+            }
             ScriptRefresh refresh = ProjectScripts.RefreshFromDisk(_game);
             foreach (Script script in refresh.ReadAgain.OfType<Script>().OrderBy(s => s.IsHeader ? 0 : 1))
             {
@@ -1100,6 +1118,13 @@ namespace AGS.Editor
                     _editor.PreSaveGame(evArgs);
                 }
                 return evArgs.SaveSucceeded;
+            }
+
+            // The room in the rooms component's pane, which its PreSaveGame handler saves with its images
+            public bool SavesRoom(Room room)
+            {
+                IRoomController rooms = (IRoomController)Factory.ComponentController.FindComponentThatImplementsInterface(typeof(IRoomController));
+                return rooms != null && rooms.CurrentRoom == room;
             }
 
             public IEnumerable<ProjectFileSection> UserDataSections

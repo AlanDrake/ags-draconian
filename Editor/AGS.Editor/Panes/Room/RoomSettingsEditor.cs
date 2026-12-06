@@ -994,8 +994,21 @@ namespace AGS.Editor
                 }
             }
 
-            if (needRefresh ||
-                propertyName == RoomHotspot.PROPERTY_NAME_SCRIPTNAME ||
+            if (needRefresh || IsNameProperty(propertyName))
+            {
+                RefreshLayerItemNames();
+            }
+            else if (_layer is BaseAreasEditorFilter)
+            {
+                // Any property of an area can make it used or unused
+                RefreshLayersTree();
+            }
+        }
+
+        // A property that the layers show an item by: its script name or its display name
+        private static bool IsNameProperty(string propertyName)
+        {
+            return propertyName == RoomHotspot.PROPERTY_NAME_SCRIPTNAME ||
                 propertyName == RoomHotspot.PROPERTY_NAME_DISPLAYNAME ||
                 propertyName == RoomObject.PROPERTY_NAME_SCRIPTNAME ||
                 propertyName == RoomObject.PROPERTY_NAME_DISPLAYNAME ||
@@ -1003,20 +1016,35 @@ namespace AGS.Editor
                 propertyName == Character.PROPERTY_NAME_DISPLAYNAME ||
                 propertyName == RoomRegion.PROPERTY_NAME_SCRIPTNAME ||
                 propertyName == RoomWalkableArea.PROPERTY_NAME_SCRIPTNAME ||
-                propertyName == RoomWalkBehind.PROPERTY_NAME_SCRIPTNAME)
+                propertyName == RoomWalkBehind.PROPERTY_NAME_SCRIPTNAME;
+        }
+
+        private void RefreshLayerItemNames()
+        {
+            if (_layer != null)
             {
-                if (_layer != null)
-                {
-                    // Force the layer to refresh its property list with the new name   
-                    // TODO: find out if this hack can be avoided             
-                    _layer.FilterOff();
-                    _layer.FilterOn();
-                }
-                RefreshLayersTree();
+                // Force the layer to refresh its property list with the new name
+                // TODO: find out if this hack can be avoided
+                _layer.FilterOff();
+                _layer.FilterOn();
             }
-            else if (_layer is BaseAreasEditorFilter)
+            RefreshLayersTree();
+        }
+
+        /// <summary>
+        /// An MCP server command changed properties of the room or of its contents, or its undo took them
+        /// back (the command marked the room modified): the room drawn again, the layers' item names when a
+        /// name changed, and the layer tree, whose items an area's property can make used or unused.
+        /// </summary>
+        public void ShowChangedByCommand(IEnumerable<string> propertyNames)
+        {
+            bufferedPanel1.Invalidate();
+            if (propertyNames.Any(IsNameProperty))
             {
-                // Any property of an area can make it used or unused
+                RefreshLayerItemNames();
+            }
+            else
+            {
                 RefreshLayersTree();
             }
         }

@@ -12,7 +12,9 @@ namespace AGS.Editor
     /// Sets properties of one object of the game, all or nothing, as one undo step. Create reads and
     /// checks before anything is written: the path, each property (PropertyAccess.Find), its refusal and
     /// its name check (EditRules.CheckName), the conversion of its value and its old value. Do writes the
-    /// values in their order and runs each follow-up (EditRules.Applied), then reads each property back:
+    /// values in their order, those of the properties that the object's state hid when the command was
+    /// made after the others (as the grid can change them only after the switch that shows them), and
+    /// runs each follow-up (EditRules.Applied), then reads each property back:
     /// a view's or sprite's number that the game does not have (EditRules.CheckHeld, judged on what the
     /// property holds, as the grid judges it) takes back what was written and is refused; the changes and
     /// the description are the values the properties got (a setter keeps a value in its range, a
@@ -20,7 +22,8 @@ namespace AGS.Editor
     /// it wrote and throws a NothingChangedException. null, a text never set, is refused where the
     /// setter needs a text or the object cannot hold it (a property read from the text fails). Undo
     /// takes the follow-ups back and writes the old values, with those of the other properties that a
-    /// setter wrote (EditRules.AlsoWrittenBySetter), in the reverse order.
+    /// setter wrote (EditRules.AlsoWrittenBySetter), in the reverse order. Do and Undo mark the room of a
+    /// change in its data.xml modified (Room.Modified), so that a save writes it.
     /// </summary>
     public sealed class SetPropertiesCommand : IProjectCommand
     {
@@ -39,6 +42,8 @@ namespace AGS.Editor
 
         private readonly Game _game;
         private readonly List<Step> _steps;
+        // The room whose data.xml the change is in, which Do and Undo mark modified so that a save writes it
+        private readonly Room _room;
 
         private SetPropertiesCommand(Game game, string path, object target, List<Step> steps)
         {
@@ -47,6 +52,8 @@ namespace AGS.Editor
             Path = path;
             Target = target;
             Documents = EntityPaths.DocumentsOf(game, target, steps.Select(s => s.Change.Name));
+            Room room = ProjectRooms.RoomOf(target);
+            _room = room != null && Documents.Contains(ProjectDocument.Room(room.Number)) ? room : null;
         }
 
         /// <summary>
@@ -88,6 +95,10 @@ namespace AGS.Editor
                 }
                 steps.Add(new Step { Descriptor = descriptor, Requested = newValue, Change = new PropertyChange(value.Key, oldValue, newValue) });
             }
+            // The grid changes a property that the object's state hides only after the switch that shows it:
+            // those values are written last (a stable sort keeps the order given in each group)
+            ISet<string> shownNow = PropertyAccess.ShownNow(target);
+            steps = steps.OrderBy(s => shownNow.Contains(s.Change.Name) ? 0 : 1).ToList();
             return steps.Count > 0 ? new SetPropertiesCommand(game, trimmed, target, steps) : null;
         }
 
@@ -188,6 +199,15 @@ namespace AGS.Editor
             {
                 _steps[i].Change = new PropertyChange(_steps[i].Change.Name, _steps[i].Change.OldValue, got[i]);
             }
+            MarkRoomModified();
+        }
+
+        private void MarkRoomModified()
+        {
+            if (_room != null)
+            {
+                _room.Modified = true;
+            }
         }
 
         private const string NO_NULL = "the property does not take null, only a text (the empty text too).";
@@ -212,6 +232,7 @@ namespace AGS.Editor
         public void Undo()
         {
             TakeBack(_steps);
+            MarkRoomModified();
         }
 
         private void TakeBack(List<Step> steps)

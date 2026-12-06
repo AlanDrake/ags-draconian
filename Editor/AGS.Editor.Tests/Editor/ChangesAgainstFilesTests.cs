@@ -13,9 +13,10 @@ namespace AGS.Editor
     /// The stack of commands says "unsaved" for a document whenever its file differs from what a save
     /// would write (PLAN.md 6.3, the MCP server's first slice): on the sample project loaded with
     /// ProjectFile.Load and saved once, every property that Describe calls settable on every object that
-    /// the paths reach is set through a SetPropertiesCommand and undone, then set and saved (the sweep);
-    /// seeded walks of set, undo, redo and save follow; a save that fails and a write into the model
-    /// past the stack are pinned.
+    /// the paths reach, the sample's room and its contents included, is set through a SetPropertiesCommand
+    /// and undone, then set and saved (the sweep); seeded walks of set, undo, redo and save follow, with a
+    /// room dropped without a save and a room's file written by another program; a save that fails and a
+    /// write into the model past the stack are pinned.
     ///
     /// A property whose change alters no byte of any file is listed in NoByteChange with its reason; a
     /// property that the sweep finds wrong gets a rule or a refusal (EditRules), it is never skipped here.
@@ -191,7 +192,11 @@ namespace AGS.Editor
             Assert.That(noByteChange, Is.EquivalentTo(NoByteChange.Keys), "a property whose change writes the same files is listed with its reason");
             Assert.That(swept, Is.GreaterThan(300));
             Assert.That(sweptHidden, Does.Contain("Character.MovementSpeedX").And.Contain("GUIButton.MouseOverBackgroundColor")
-                .And.Contain("Settings.GlobalSpeechAnimationDelay").And.Contain("RuntimeSetup.CustomSavePath"), report.ToString());
+                .And.Contain("Settings.GlobalSpeechAnimationDelay").And.Contain("RuntimeSetup.CustomSavePath")
+                .And.Contain("RoomObject.Baseline").And.Contain("RoomRegion.RedTint").And.Contain("RoomWalkableArea.MinScalingLevel"), report.ToString());
+            // The room of the sample and its contents (the sample has no data.xml of room 2)
+            Assert.That(savedTypes, Does.Contain("Room").And.Contain("RoomObject").And.Contain("RoomHotspot").And.Contain("RoomRegion")
+                .And.Contain("RoomWalkableArea").And.Contain("RoomWalkBehind"), report.ToString());
         }
 
         // The follow-up of a button's image, its size, is in Game.agf and taken back by the undo
@@ -246,21 +251,67 @@ namespace AGS.Editor
             new[] { "Settings", "GameName" },
             new[] { "Cursors/1", "Name" },
             new[] { "Sprites/2", "ScriptName" },
+            new[] { "Rooms/1", "Description" },
+            new[] { "Rooms/1", "ShowPlayerCharacter" },
+            new[] { "Rooms/1/Objects/oDoor", "Opacity" },
+            new[] { "Rooms/1/Objects/1", "BaselineOverridden" },
+            new[] { "Rooms/1/Hotspots/hWindow", "DisplayName" },
+            new[] { "Rooms/1/Regions/1", "LightLevel" },
+            new[] { "Rooms/1/WalkableAreas/1", "ScalingLevel" },
         };
 
+        // A walk of sets, undos, redos and saves, with a room abandoned (dropped from memory without a save,
+        // as the room pane's "No" does) and a room's file written by another program, in the current form or an
+        // older one, then read again or left in conflict (ProjectRooms.RefreshFromDisk, before each call of the
+        // MCP server). After every step, a document that is not unsaved has the file a save would write, and a
+        // room that is not unsaved would be written as it would have been right after it was read or written
+        // (TestProject.RoomIsCurrent); a save is refused, as save_all refuses it, while a file changed on disk is
+        // listed
         [TestCase(1)]
         [TestCase(2)]
         [TestCase(3)]
         [TestCase(4)]
+        [TestCase(5)]
+        [TestCase(6)]
         public void ARandomWalkNeverLeavesAChangedFileThatIsNotUnsaved(int seed)
         {
+            _project.Enter();
             var random = new Random(seed);
             var stack = new CommandStack();
             var log = new List<string>();
-            for (int step = 0; step < 120; ++step)
+            int conflicts = 0;
+            for (int step = 0; step < 150; ++step)
             {
-                int action = random.Next(10);
-                if (action < 5)
+                // The room read again when it was dropped, through the project, which records what it would be
+                // written as right after the read (a room in an older form is not modified by its read)
+                _project.Room(1);
+                int action = random.Next(12);
+                if (action == 10)
+                {
+                    if (_project.Game.HeldRooms.ContainsKey(1))
+                    {
+                        ProjectRooms.Drop(_project.Game, 1);
+                        stack.ForgetHistory(ProjectDocument.Room(1));
+                        log.Add("abandon room 1");
+                    }
+                }
+                else if (action == 11)
+                {
+                    int delay = random.Next(1, 200);
+                    bool anotherForm = random.Next(2) == 0;
+                    _project.EditRoomOutside(1, room => room.BackgroundAnimationDelay = delay, anotherForm);
+                    bool modified = _project.Game.HeldRooms.ContainsKey(1) && _project.Game.HeldRooms[1].Modified;
+                    IReadOnlyList<int> dropped = ProjectRooms.RefreshFromDisk(_project.Game, stack);
+                    log.Add("outside " + delay + (anotherForm ? " in an older form" : "") +
+                        (modified ? ", a conflict" : ", dropped " + string.Join(",", dropped)));
+                    if (modified)
+                    {
+                        Assert.That(ProjectFile.ChangedOnDisk(_project.Game), Does.Contain(_project.Game.FindRoomByID(1).DataFileName),
+                            "step " + step + ":\n" + string.Join("\n", log));
+                        conflicts++;
+                    }
+                }
+                else if (action < 5)
                 {
                     string[] chosen = WalkProperties[random.Next(WalkProperties.Length)];
                     object target = EntityPaths.Resolve(_project.Game, chosen[0]);
@@ -293,15 +344,26 @@ namespace AGS.Editor
                 }
                 else if (action == 9)
                 {
-                    Assert.That(_project.Save(stack), Is.True);
-                    log.Add("save");
+                    if (ProjectFile.ChangedOnDisk(_project.Game).Count > 0)
+                    {
+                        log.Add("save refused");
+                    }
+                    else
+                    {
+                        Assert.That(_project.Save(stack), Is.True);
+                        log.Add("save");
+                    }
                 }
 
                 List<string> notSaid = _project.UnsavedButNotSaid(stack);
                 Assert.That(notSaid, Is.Empty, "step " + step + ":\n" + string.Join("\n", log));
             }
-            Assert.That(log.Count(l => l == "save"), Is.GreaterThan(3));
+            Assert.That(log.Count(l => l == "save"), Is.GreaterThan(2));
+            Assert.That(log.Count(l => l == "save" || l == "save refused"), Is.GreaterThan(3));
             Assert.That(log.Count(l => l == "undo"), Is.GreaterThan(10));
+            Assert.That(log.Count(l => l.StartsWith("abandon")), Is.GreaterThan(2));
+            Assert.That(log.Count(l => l.StartsWith("outside")), Is.GreaterThan(2));
+            TestContext.Progress.WriteLine("seed " + seed + ": " + conflicts + " conflicts, " + log.Count(l => l == "save refused") + " saves refused");
         }
 
         [Test]
@@ -331,6 +393,43 @@ namespace AGS.Editor
 
             Assert.That(stack.UnsavedDocuments, Is.Empty);
             Assert.That(_project.GameFileIsCurrent(), Is.False);
+        }
+
+        // The same for a held room: a write into it that is not a command and does not mark it modified (the
+        // room pane marks it) is neither unsaved nor written by a save
+        [Test]
+        public void AWriteIntoAHeldRoomPastTheStackAndItsFlagIsNotSeen()
+        {
+            var stack = new CommandStack();
+            Room room = _project.Room(1);
+
+            room.Hotspots[1].DisplayName = "Not seen";
+
+            Assert.That(stack.UnsavedDocuments, Is.Empty);
+            Assert.That(_project.UnsavedButNotSaid(stack), Is.EqualTo(new[] { ProjectDocument.Room(1).ToString() }));
+            Assert.That(_project.Save(stack), Is.True);
+            Assert.That(_project.RoomIsCurrent(room), Is.False, "the save did not write it");
+        }
+
+        // A room changed through a command, then abandoned: what else was unsaved stays unsaved, the room is
+        // read again from its file, and nothing can be undone
+        [Test]
+        public void AnAbandonedRoomIsItsFileAgainAndTheRestStaysUnsaved()
+        {
+            var stack = new CommandStack();
+            stack.Execute(SetPropertiesCommand.Create(_project.Game, "Rooms/1", One("Description", "Changed and abandoned")));
+            stack.Execute(SetPropertiesCommand.Create(_project.Game, "Rooms/1/Objects/oDoor", One("Opacity", 10)));
+            Assert.That(stack.UnsavedDocuments, Is.EquivalentTo(new[] { ProjectDocument.Game, ProjectDocument.Room(1) }));
+
+            ProjectRooms.Drop(_project.Game, 1);
+            stack.ForgetHistory(ProjectDocument.Room(1));
+
+            Assert.That(stack.CanUndo, Is.False);
+            Assert.That(stack.UnsavedDocuments, Is.EqualTo(new[] { ProjectDocument.Game }), "the game's room keeps the description");
+            Assert.That(_project.Room(1).Objects[0].Opacity, Is.EqualTo(200), "the file's");
+            Assert.That(_project.UnsavedButNotSaid(stack), Is.Empty);
+            Assert.That(_project.Save(stack), Is.True);
+            Assert.That(_project.AllFilesCurrent(), Is.True);
         }
     }
 }

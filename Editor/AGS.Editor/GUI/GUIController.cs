@@ -282,6 +282,14 @@ namespace AGS.Editor
             _mainForm.Invoke(method, args);
         }
 
+        /// <summary>
+        /// Posts the call to the main form's thread and returns at once.
+        /// </summary>
+        public void BeginInvoke(Delegate method)
+        {
+            _mainForm.BeginInvoke(method);
+        }
+
         public bool InvokeRequired
         {
             get { return _mainForm.InvokeRequired; }
