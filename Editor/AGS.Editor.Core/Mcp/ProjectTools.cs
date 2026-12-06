@@ -13,8 +13,9 @@ namespace AGS.Editor
     /// IProjectFrontEnd. A call checks its arguments against the tool's schema, then runs in the front
     /// end (refused while it is busy), with a game, after the scripts and the unmodified rooms changed on
     /// disk were read again.
-    /// A result is its JSON as text content and as structured content; a refusal is a result with
-    /// isError and the reason as its text. The descriptions and Instructions are read by a model.
+    /// A result is its JSON as text content and as structured content (picture's: a text, an image and a
+    /// text, without structured content); a refusal is a result with isError and the reason as its text.
+    /// The descriptions and Instructions are read by a model.
     /// </summary>
     public static class ProjectTools
     {
@@ -31,7 +32,8 @@ namespace AGS.Editor
             "among its properties (kind event): describe gives the signature of the handler and its script file, set links a " +
             "function by name and writes no script; write the function with your own file tools. The next compile or build " +
             "links, in the whole project, every empty event whose script has a function of the event's default name. An " +
-            "object's custom properties are its child object at its path with /Properties added. Changed in the editor, not " +
+            "object's custom properties are its child object at its path with /Properties added. picture shows sprites as an " +
+            "image, by number, script name or folder. Changed in the editor, not " +
             "through this server: a room's number and mask resolution, its backgrounds and masks, the creation and deletion of " +
             "objects, the custom property schema. A change made with set stays in the editor's memory until save_all (compile " +
             "and build save first); undo and redo take it back and make it again, as Undo and Redo in the editor's File menu do. Scripts are files " +
@@ -51,6 +53,9 @@ namespace AGS.Editor
         private const int MAX_LIMIT = 1000;
         // The allowed values that describe gives of a property when it describes all of them
         private const int ALLOWED_VALUES_LIMIT = 40;
+        // The largest scale that picture takes, and the folders that its refusal of a folder lists
+        private const int SPRITE_SCALE_MAX = 8;
+        private const int FOLDERS_LISTED = 30;
 
         private sealed class Tool
         {
@@ -80,15 +85,15 @@ namespace AGS.Editor
             {
                 Name = "get_state",
                 Title = "Project state",
-                Description = "Returns the state of the project open in the editor: its folder, its game file name and title, " +
-                    "whether the game is running, the documents with unsaved changes (unsaved; a room as room <N>, also one " +
-                    "changed in the room editor), the last ten changes, whether undo and redo are possible and the change that " +
-                    "redo would make again (nextRedo), the files changed on disk since the editor read or wrote them " +
-                    "(changedOnDisk: Game.agf and the dialogs' .xml files), the scripts and rooms changed both in the editor " +
-                    "and on disk (conflicts; a room by its data.xml), the scripts that could not be read again, and what was " +
-                    "read again before this call (scriptsReadAgain, roomsReadAgain; historyCut with historyCutNote when that " +
-                    "forgot the undo history). unsaved follows the changes made since the last save, not a comparison with the " +
-                    "files: after an undo past a save a document is listed though its content may equal its file. save_all can " +
+                Description = "Returns the state of the project open in the editor: its folder, game file name and title, " +
+                    "whether the game runs, the documents with unsaved changes (unsaved; a room as room <N>, also one " +
+                    "changed in the room editor; acsprset.spr when sprites changed), the last ten changes, whether undo and redo " +
+                    "can run and the change that redo would make again (nextRedo), the files changed on disk since the editor " +
+                    "read or wrote them (changedOnDisk: Game.agf and the dialogs' .xml files), the scripts and rooms changed in " +
+                    "the editor and on disk (conflicts; a room by its data.xml), the scripts that could not be read again, and " +
+                    "what was read again before this call (scriptsReadAgain, roomsReadAgain; historyCut with historyCutNote when " +
+                    "that cut the undo history). unsaved follows the changes since the last save, not a comparison with the " +
+                    "files: after an undo past a save a document is listed though it may equal its file. save_all can " +
                     "save when changedOnDisk and conflicts are empty.",
                 ReadOnly = true,
                 Run = GetState,
@@ -198,6 +203,35 @@ namespace AGS.Editor
                 },
                 Required = new[] { "path" },
                 Run = Get,
+            },
+            new Tool
+            {
+                Name = "picture",
+                Title = "Picture of sprites",
+                Description = "Shows sprites as an image: a PNG of a sheet, each sprite with its number above it, over a gray " +
+                    "checker where it is transparent, enlarged by a whole scale. Give sprites (numbers or script names) or " +
+                    "folder (a folder as list Sprites gives it, \"\" for the root; its own sprites, by number), not both. A page " +
+                    "holds at most 200 sprites; page gives the next ones. Left out, scale enlarges small sprites where they fit. " +
+                    "The result is a text that says what the image holds (page, pages, scale, columns), the image, and a legend: " +
+                    "the numbers row by row, a script name beside its number, and the sprites drawn smaller to fit their cell. " +
+                    "Read only: it changes no file and no undo history.",
+                ReadOnly = true,
+                Properties = new JObject
+                {
+                    ["sprites"] = new JObject
+                    {
+                        ["type"] = "array",
+                        ["items"] = new JObject { ["type"] = new JArray("integer", "string") },
+                        ["description"] = "The sprites to draw, in this order: numbers or script names, as in [12, \"GFX_BTN_A\"].",
+                    },
+                    ["folder"] = StringArgument("A sprite folder as list Sprites gives it in its folder column (Characters/Ego), " +
+                        "\"\" for the root: its own sprites, not its subfolders'."),
+                    ["scale"] = new JObject { ["type"] = "integer", ["minimum"] = 1, ["maximum"] = SPRITE_SCALE_MAX,
+                        ["description"] = "The sprites' pixels drawn this many times larger, lowered where a cell would not fit; " +
+                            "chosen when left out." },
+                    ["page"] = new JObject { ["type"] = "integer", ["minimum"] = 1, ["description"] = "The page, from 1; 1 when left out." },
+                },
+                Run = Picture,
             },
             new Tool
             {
@@ -586,9 +620,13 @@ namespace AGS.Editor
                 case "object":
                     return value.Type == JTokenType.Object ? null : what + " is an object.";
                 case "array":
-                    if (value.Type != JTokenType.Array || value.Any(item => item.Type != JTokenType.String))
+                    // Of strings, or of numbers and strings where the items' schema names both (picture's sprites)
+                    JArray itemTypes = schema["items"]?["type"] as JArray;
+                    bool numbersToo = itemTypes != null && itemTypes.Any(t => (string)t == "integer");
+                    if (value.Type != JTokenType.Array ||
+                        value.Any(item => item.Type != JTokenType.String && !(numbersToo && item.Type == JTokenType.Integer)))
                     {
-                        return what + " is an array of strings.";
+                        return what + (numbersToo ? " is an array of numbers and strings." : " is an array of strings.");
                     }
                     return null;
                 case "integer":
@@ -638,13 +676,18 @@ namespace AGS.Editor
             return value == null ? JValue.CreateNull() : JToken.FromObject(value);
         }
 
-        // The documents that the stack calls unsaved, and the held rooms that are modified, also when no command
-        // changed them (the room pane)
+        // The documents that the stack calls unsaved, the held rooms that are modified, also when no command
+        // changed them (the room pane), and the sprite file while the sprites are modified (the window's imports too)
         private static JArray Unsaved(IProjectFrontEnd frontEnd)
         {
             var documents = new HashSet<ProjectDocument>(frontEnd.Changes.UnsavedDocuments);
             documents.UnionWith(frontEnd.Game.HeldRooms.Values.Where(r => r.Modified).Select(r => ProjectDocument.Room(r.Number)));
-            return new JArray(documents.Select(d => d.ToString()).OrderBy(d => d, StringComparer.Ordinal).Cast<object>().ToArray());
+            IEnumerable<string> names = documents.Select(d => d.ToString());
+            if (frontEnd.Sprites.Modified)
+            {
+                names = names.Concat(new[] { ProjectFormat.SPRITE_FILE_NAME });
+            }
+            return new JArray(names.OrderBy(d => d, StringComparer.Ordinal).Cast<object>().ToArray());
         }
 
         private static JArray Strings(IEnumerable<string> strings)
@@ -992,6 +1035,108 @@ namespace AGS.Editor
         private static string ChildPath(string path)
         {
             return (path ?? string.Empty).Trim('/') + "/" + PropertyAccess.CUSTOM_PROPERTIES;
+        }
+
+        // The sprites of the numbers or script names, or of a folder as list Sprites names it, as a picture of the store:
+        // a text that says what it holds, the image, the legend; no structured content, which would hide the texts
+        private static JObject Picture(IProjectFrontEnd frontEnd, JObject arguments, ScriptRefresh refresh)
+        {
+            Game game = frontEnd.Game;
+            JToken sprites = arguments["sprites"];
+            JToken folder = arguments["folder"];
+            if ((sprites == null) == (folder == null))
+            {
+                return ErrorResult("picture takes either sprites or folder, " + (sprites == null ? "and neither was given." : "not both."));
+            }
+            var numbers = new List<int>();
+            string what;
+            if (sprites != null)
+            {
+                var listed = new HashSet<int>();
+                foreach (JToken item in sprites)
+                {
+                    // As the path Sprites/<item> finds it, which names what it does not find
+                    Sprite sprite = EntityPaths.Resolve(game, "Sprites/" + (string)item) as Sprite;
+                    if (sprite == null)
+                    {
+                        return ErrorResult("The project has no sprite " + (string)item + ".");
+                    }
+                    if (listed.Add(sprite.Number))
+                    {
+                        numbers.Add(sprite.Number);
+                    }
+                }
+                if (numbers.Count == 0)
+                {
+                    return ErrorResult("sprites is empty: give the numbers or script names of the sprites to draw.");
+                }
+                if (numbers.Count == 1)
+                {
+                    what = "Sprite " + numbers[0];
+                }
+                else if (numbers.Count <= 3)
+                {
+                    what = "Sprites " + string.Join(", ", numbers.Take(numbers.Count - 1)) + " and " + numbers.Last();
+                }
+                else
+                {
+                    what = "Sprites " + numbers[0] + ", " + numbers[1] + " and " + (numbers.Count - 2) + " more";
+                }
+            }
+            else
+            {
+                string name = (string)folder;
+                string named = name.Length == 0 ? "\"\" (the root)" : name;
+                List<EntityEntry> all = EntityPaths.Children(game, "Sprites", 0, int.MaxValue).Entries.ToList();
+                numbers = all.Where(e => e.Folder == name).Select(e => e.ID.Value).ToList();
+                if (numbers.Count == 0)
+                {
+                    List<string> folders = all.Select(e => e.Folder.Length == 0 ? "\"\" (the root)" : e.Folder).Distinct()
+                        .OrderBy(f => f, StringComparer.Ordinal).ToList();
+                    return ErrorResult("The sprite folder " + named + " has no sprites of its own, or there is no such folder. The " +
+                        "folders with sprites (" + folders.Count + "): " + string.Join(", ", folders.Take(FOLDERS_LISTED)) +
+                        (folders.Count > FOLDERS_LISTED ? " and " + (folders.Count - FOLDERS_LISTED) + " more (list Sprites gives them all)." : "."));
+                }
+                what = "Folder " + named + ", " + numbers.Count + (numbers.Count == 1 ? " sprite" : " sprites");
+            }
+
+            SpritePicture picture = frontEnd.Sprites.Picture(numbers, arguments["scale"] != null ? (int)arguments["scale"] : 0,
+                arguments["page"] != null ? (int)arguments["page"] : 1);
+
+            string label = what + ": page " + picture.Page + " of " + picture.Pages + ", " +
+                (picture.Count == 1 ? "scale " + picture.Scale + "x, " + picture.Width + " x " + picture.Height + " pixels, no number drawn; " :
+                    picture.Numbers.Count + " of " + picture.Count + " on this page, scale " + picture.Scale + "x, " + picture.Columns +
+                    (picture.Columns == 1 ? " column, " : " columns, ") + picture.Width + " x " + picture.Height + " pixels; each " +
+                    "sprite's number is above it and ") +
+                "a gray checker shows where a sprite is transparent." +
+                (picture.Page < picture.Pages ? " Call again with page " + (picture.Page + 1) + " for the next sprites." : string.Empty);
+            var names = new Dictionary<int, string>();
+            foreach (Sprite sprite in game.RootSpriteFolder.GetAllSpritesFromAllSubFolders())
+            {
+                names[sprite.Number] = sprite.ScriptName;
+            }
+            var legend = new System.Text.StringBuilder("The numbers row by row:\n");
+            for (int i = 0; i < picture.Numbers.Count; i += picture.Columns)
+            {
+                legend.Append(string.Join(", ", picture.Numbers.Skip(i).Take(picture.Columns).Select(n =>
+                {
+                    string scriptName;
+                    return names.TryGetValue(n, out scriptName) && !string.IsNullOrEmpty(scriptName) ? n + " " + scriptName : n.ToString();
+                })));
+                legend.Append('\n');
+            }
+            if (picture.Shrunk.Count > 0)
+            {
+                legend.Append("Drawn smaller than the scale to fit the cell: " +
+                    string.Join(", ", picture.Shrunk.OrderBy(s => s.Key).Select(s => s.Key + " at 1/" + s.Value)) + ".");
+            }
+            return new JObject
+            {
+                ["content"] = new JArray(
+                    Text(label),
+                    new JObject { ["type"] = "image", ["data"] = Convert.ToBase64String(picture.Png), ["mimeType"] = "image/png" },
+                    Text(legend.ToString().TrimEnd('\n'))),
+            };
         }
 
         private static JObject Set(IProjectFrontEnd frontEnd, JObject arguments, ScriptRefresh refresh)

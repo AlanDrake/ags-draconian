@@ -123,11 +123,13 @@
     <Compile Include="Editor\EntityPathsTests.cs" />
     <Compile Include="Editor\EventLinksTests.cs" />
     <Compile Include="Editor\ExternalEditTests.cs" />
+    <Compile Include="Editor\FakeSpriteStore.cs" />
     <Compile Include="Editor\GameColorsTests.cs" />
     <Compile Include="Editor\GridParityTests.cs" />
     <Compile Include="Editor\McpServerTests.cs" />
     <Compile Include="Editor\MessageCaptureTests.cs" />
     <Compile Include="Editor\NativeSpriteFileTests.cs" />
+    <Compile Include="Editor\SpriteSheetPictureTests.cs" />
     <Compile Include="Editor\ObjectIDRepairTests.cs" />
     <Compile Include="Editor\PipeTransportTests.cs" />
     <Compile Include="Editor\Panes\FreePanControlTests.cs" />

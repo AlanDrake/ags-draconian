@@ -130,7 +130,7 @@ namespace AGS.Editor
             JArray tools = (JArray)Answer(Request(2, "tools/list"))["result"]["tools"];
 
             Assert.That(tools.Select(t => (string)t["name"]), Is.EqualTo(new[] {
-                "get_state", "list", "describe", "get", "set", "undo", "redo", "save_all", "build", "compile" }));
+                "get_state", "list", "describe", "get", "picture", "set", "undo", "redo", "save_all", "build", "compile" }));
             foreach (JObject tool in tools)
             {
                 Assert.That((string)tool["description"], Is.Not.Empty);
@@ -220,7 +220,7 @@ namespace AGS.Editor
             JObject call = CompleteResult(Answer(Request(2, "tools/call", "{\"name\":\"get_state\",\"arguments\":{}," + Meta() + "}")));
 
             Assert.That(list["tools"].Select(t => (string)t["name"]), Is.EqualTo(new[] {
-                "get_state", "list", "describe", "get", "set", "undo", "redo", "save_all", "build", "compile" }));
+                "get_state", "list", "describe", "get", "picture", "set", "undo", "redo", "save_all", "build", "compile" }));
             AssertCacheable(list);
             Assert.That((bool)call["isError"], Is.True);
             Assert.That((string)call["content"][0]["text"], Is.EqualTo("No project is open in the editor."));
@@ -267,7 +267,7 @@ namespace AGS.Editor
             JObject list = (JObject)Answer(Request(1, "tools/list", "{\"_meta\":{\"progressToken\":1}}"))["result"];
             JObject call = (JObject)Answer(Request(2, "tools/call", "{\"name\":\"get_state\"}"))["result"];
 
-            Assert.That(list["tools"].Count(), Is.EqualTo(10));
+            Assert.That(list["tools"].Count(), Is.EqualTo(11));
             foreach (JObject result in new[] { list, call })
             {
                 Assert.That(result["resultType"], Is.Null);
@@ -283,7 +283,7 @@ namespace AGS.Editor
         {
             JObject list = (JObject)Answer(Request(1, "tools/list", "{" + Meta("2025-11-25") + "}"))["result"];
 
-            Assert.That(list["tools"].Count(), Is.EqualTo(10));
+            Assert.That(list["tools"].Count(), Is.EqualTo(11));
             Assert.That(list["resultType"], Is.Null);
         }
 
@@ -311,6 +311,30 @@ namespace AGS.Editor
             Assert.That((int)refused["error"]["code"], Is.EqualTo(-32022));
             Assert.That(forwarded, Is.Null, "not forwarded");
             CompleteResult(JObject.Parse(bridge.Handle(Request(3, "server/discover", "{" + Meta() + "}"))));
+        }
+
+        // The editor's picture result, an image between two texts without structured content, passes the bridge as it
+        // came, in both eras (the new one adds its fields only)
+        [Test]
+        public void AForwardedPictureResultPassesUnchanged()
+        {
+            var result = new JObject
+            {
+                ["content"] = new JArray(
+                    new JObject { ["type"] = "text", ["text"] = "Sprite 1: page 1 of 1" },
+                    new JObject { ["type"] = "image", ["data"] = System.Convert.ToBase64String(new byte[] { 0x89, 0x50, 0x4E, 0x47, 1, 2, 3 }), ["mimeType"] = "image/png" },
+                    new JObject { ["type"] = "text", ["text"] = "1" }),
+            };
+            var bridge = new McpServer((id, line) =>
+                new JObject { ["jsonrpc"] = "2.0", ["id"] = id, ["result"] = result.DeepClone() }.ToString(Newtonsoft.Json.Formatting.None));
+
+            JObject handshake = (JObject)JObject.Parse(bridge.Handle(Request(1, "tools/call", "{\"name\":\"picture\",\"arguments\":{\"sprites\":[1]}}")))["result"];
+            JObject modern = CompleteResult(JObject.Parse(bridge.Handle(Request(2, "tools/call",
+                "{\"name\":\"picture\",\"arguments\":{\"sprites\":[1]}," + Meta() + "}"))));
+
+            Assert.That(JToken.DeepEquals(handshake, result), Is.True, handshake.ToString());
+            Assert.That(JToken.DeepEquals(modern["content"], result["content"]), Is.True);
+            Assert.That(modern["structuredContent"], Is.Null);
         }
 
         [Test]
@@ -363,7 +387,7 @@ namespace AGS.Editor
             Assert.That((string)response["id"], Is.EqualTo("x"));
             Assert.That((bool)response["result"]["isError"], Is.True);
             Assert.That((string)response["result"]["content"][0]["text"], Is.EqualTo("nobody"));
-            Assert.That(JObject.Parse(bridge.Handle(Request(1, "tools/list")))["result"]["tools"].Count(), Is.EqualTo(10),
+            Assert.That(JObject.Parse(bridge.Handle(Request(1, "tools/list")))["result"]["tools"].Count(), Is.EqualTo(11),
                 "the bridge lists the tools itself");
         }
     }

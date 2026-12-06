@@ -102,6 +102,7 @@
     <Compile Include="IUserMessages.cs" />
     <Compile Include="IWorkProgress.cs" />
     <Compile Include="Mcp\IProjectFrontEnd.cs" />
+    <Compile Include="Mcp\ISpriteStore.cs" />
     <Compile Include="Mcp\McpServer.cs" />
     <Compile Include="Mcp\PipeTransport.cs" />
     <Compile Include="Mcp\ProjectTools.cs" />

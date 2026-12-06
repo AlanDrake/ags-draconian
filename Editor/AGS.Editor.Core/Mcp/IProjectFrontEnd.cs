@@ -64,5 +64,10 @@ namespace AGS.Editor
         /// does before it links the event handlers.
         /// </summary>
         void MakeScriptDataCurrent(Script script);
+
+        /// <summary>
+        /// The sprites' pixels as the program holds them.
+        /// </summary>
+        ISpriteStore Sprites { get; }
     }
 }

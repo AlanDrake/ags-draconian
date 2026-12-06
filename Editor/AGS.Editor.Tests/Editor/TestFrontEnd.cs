@@ -33,9 +33,13 @@ namespace AGS.Editor
         // The room of the room pane, whose flag stays after a command (RoomsComponent's exception); null: none
         public Room PaneRoom;
 
+        // The sprites' pixels over the project's game; a save clears its Modified, as the editor's save of the sprite file
+        public readonly FakeSpriteStore SpriteStore;
+
         public TestFrontEnd(TestProject project)
         {
             _project = project;
+            SpriteStore = new FakeSpriteStore(() => _project.Game);
             // What the room component does after each command (RoomsComponent.Changes_CommandRun)
             _changes.CommandRun += (sender, e) =>
             {
@@ -118,7 +122,12 @@ namespace AGS.Editor
         public bool SaveAll()
         {
             Calls.Add("SaveAll");
-            return ProjectFile.Save(_project.Game, new ShowingSaveHost(this), _changes);
+            bool saved = ProjectFile.Save(_project.Game, new ShowingSaveHost(this), _changes);
+            if (saved)
+            {
+                SpriteStore.Modified = false;
+            }
+            return saved;
         }
 
         public CompileMessages Build(bool rebuild)
@@ -158,6 +167,11 @@ namespace AGS.Editor
         public void MakeScriptDataCurrent(Script script)
         {
             AutoComplete.ConstructCacheIfStale(script, null);
+        }
+
+        public ISpriteStore Sprites
+        {
+            get { return SpriteStore; }
         }
     }
 }

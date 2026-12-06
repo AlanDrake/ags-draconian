@@ -31,7 +31,8 @@ namespace AGS.Editor
             _editor = editor;
             _guiController = guiController;
             _tasks = tasks;
-            _frontEnd = new EditorFrontEnd(editor, new EditorCallDispatcher(mainForm), () => _testRunning || _editor.Debugger.IsActive);
+            _frontEnd = new EditorFrontEnd(editor, new EditorCallDispatcher(mainForm), () => _testRunning || _editor.Debugger.IsActive,
+                new EditorSpriteStore(Factory.NativeProxy));
             Factory.Events.GamePostLoad += Events_GamePostLoad;
             _editor.Settings.PropertyChanged += Settings_PropertyChanged;
             _editor.Changes.CommandRun += Changes_CommandRun;

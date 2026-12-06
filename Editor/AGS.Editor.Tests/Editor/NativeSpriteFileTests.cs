@@ -5,6 +5,7 @@ using System;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Linq;
 
 namespace AGS.Editor
 {
@@ -264,6 +265,112 @@ namespace AGS.Editor
             Assert.That(File.ReadAllBytes(ProjectSpriteFile), Is.EqualTo(cut));
             Assert.That(Directory.GetFiles(temp), Is.Empty);
             Assert.That(Directory.GetFiles(_project, "backup_*"), Is.Empty);
+        }
+
+        // --- the MCP server's sprite store over the library (EditorSpriteStore), in this fixture since the library
+        // starts once in a process ---
+
+        private EditorSpriteStore Store()
+        {
+            return new EditorSpriteStore(new NativeProxy(_native));
+        }
+
+        private static Bitmap Solid(int width, int height, Color color)
+        {
+            var image = new Bitmap(width, height, PixelFormat.Format32bppArgb);
+            for (int y = 0; y < height; ++y)
+                for (int x = 0; x < width; ++x)
+                    image.SetPixel(x, y, color);
+            return image;
+        }
+
+        // The project's sprite file with two sprites: 0 red, 2 by 2, and 1 blue, 3 by 5
+        private void LoadTwoSprites()
+        {
+            LoadSpriteFileOf(_dir);
+            using (var writer = new SpriteFileWriter(ProjectSpriteFile))
+            using (Bitmap red = Solid(2, 2, Color.Red))
+            using (Bitmap blue = Solid(3, 5, Color.Blue))
+            {
+                writer.Begin(0, SpriteCompression.None);
+                writer.WriteBitmap(red);
+                writer.WriteBitmap(blue);
+                writer.End();
+            }
+            LoadSpriteFileOf(_project);
+        }
+
+        [Test]
+        public void TheStoreKeepsACopyOfASpritesPixels()
+        {
+            LoadTwoSprites();
+            EditorSpriteStore store = Store();
+
+            using (ISpritePixels kept = store.Keep(1))
+            {
+                Bitmap image = ((EditorSpriteStore.KeptPixels)kept).Image;
+                Assert.That(image.Size, Is.EqualTo(new Size(3, 5)));
+                Assert.That(image.GetPixel(2, 4).ToArgb(), Is.EqualTo(Color.Blue.ToArgb()));
+                image.SetPixel(0, 0, Color.Lime);
+            }
+            using (Bitmap sprite = _native.GetSpriteBitmap(1))
+            {
+                Assert.That(sprite.GetPixel(0, 0).ToArgb(), Is.EqualTo(Color.Blue.ToArgb()), "a copy");
+            }
+            Assert.That(Assert.Throws<AGSEditorException>(() => store.Keep(7)).Message, Does.Contain("7"));
+            Assert.That(store.Modified, Is.False);
+            Assert.That(store.MaxSprites, Is.EqualTo(90000));
+        }
+
+        [Test]
+        public void TheStoresPictureIsAPngOfTheLayoutsSize()
+        {
+            LoadTwoSprites();
+
+            SpritePicture picture = Store().Picture(new[] { 0, 1 }, 0, 1);
+
+            SpriteSheetPicture.PageLayout layout = SpriteSheetPicture.LayoutPage(new[] { new Size(2, 2), new Size(3, 5) }, 0, 200, 0);
+            Assert.That(picture.Png.Take(8), Is.EqualTo(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }));
+            Assert.That(new[] { picture.Width, picture.Height }, Is.EqualTo(new[] { layout.Width, layout.Height }));
+            using (var sheet = new Bitmap(new MemoryStream(picture.Png)))
+            {
+                Assert.That(sheet.Size, Is.EqualTo(new Size(layout.Width, layout.Height)));
+                int top = 2 + SpriteSheetPicture.LABEL_HEIGHT;
+                Assert.That(sheet.GetPixel(2, top).ToArgb(), Is.EqualTo(Color.Red.ToArgb()));
+                Assert.That(sheet.GetPixel(2 + layout.OuterWidth + 2, top).ToArgb(), Is.EqualTo(Color.Blue.ToArgb()));
+            }
+            Assert.That(picture.Numbers, Is.EqualTo(new[] { 0, 1 }));
+            Assert.That(picture.Scale, Is.EqualTo(layout.Scale));
+        }
+
+        [Test]
+        public void TheStoreRemovesASpriteAndSaysTheSpritesAreModified()
+        {
+            LoadTwoSprites();
+            EditorSpriteStore store = Store();
+
+            store.Remove(new Sprite(1, 3, 5));
+
+            Assert.That(_native.DoesSpriteExist(1), Is.False);
+            Assert.That(_native.DoesSpriteExist(0), Is.True);
+            Assert.That(store.Modified, Is.True);
+        }
+
+        [Test]
+        public void TheStoreReadsTheSizeOfAPictureFile()
+        {
+            string png = Path.Combine(_project, "seven.png");
+            using (Bitmap image = Solid(7, 3, Color.Red))
+            {
+                image.Save(png, ImageFormat.Png);
+            }
+            string text = Path.Combine(_project, "not-a-picture.png");
+            File.WriteAllText(text, "text");
+
+            Assert.That(Store().ImageSize(png), Is.EqualTo(new Size(7, 3)));
+            Assert.That(Assert.Throws<AGSEditorException>(() => Store().ImageSize(text)).Message, Does.Contain("not-a-picture.png"));
+            Assert.That(Assert.Throws<AGSEditorException>(() => Store().ImageSize(Path.Combine(_project, "none.png"))).Message,
+                Does.Contain("none.png"));
         }
     }
 }

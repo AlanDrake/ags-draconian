@@ -8,7 +8,7 @@ using System.Text;
 
 namespace AGS.Editor
 {
-    class NativeProxy : IDisposable
+    public class NativeProxy : IDisposable
     {
         [DllImport("kernel32.dll")]
         public static extern IntPtr LoadLibrary(string dllToLoad);
@@ -47,6 +47,15 @@ namespace AGS.Editor
         {
 			_native = new NativeMethods(AGS.Types.Version.AGS_EDITOR_VERSION);
             _native.Initialize();
+        }
+
+        /// <summary>
+        /// A proxy over a library that the caller started (Initialize) and shuts down; the editor's own is
+        /// Instance. The library's state is the process's, so one library at a time is started (the tests').
+        /// </summary>
+        public NativeProxy(NativeMethods native)
+        {
+            _native = native;
         }
 
         public void NewWorkingDirSet(String workingDir)

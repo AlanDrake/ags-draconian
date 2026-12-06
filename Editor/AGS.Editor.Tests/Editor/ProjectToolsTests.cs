@@ -230,7 +230,7 @@ namespace AGS.Editor
         public void TheReadOnlyToolsSayIt()
         {
             string[] readOnly = ProjectTools.ListTools().Where(t => (bool)t["annotations"]["readOnlyHint"]).Select(t => (string)t["name"]).ToArray();
-            Assert.That(readOnly, Is.EqualTo(new[] { "get_state", "list", "describe", "get" }));
+            Assert.That(readOnly, Is.EqualTo(new[] { "get_state", "list", "describe", "get", "picture" }));
         }
 
         // --- get_state, list, describe, get ---
@@ -2234,8 +2234,9 @@ namespace AGS.Editor
         // the last sentence was lost), and a client loads every description at its start (round 5: the cost of the
         // texts). The instructions stay under 2,600 characters, a description under 3,000 and all of them under 12,200 (the
         // texts as decided were 11,453 with undo's 15 more: over the 11,000 asked for, which the supervisor decided; the
-        // tenth tool, compile, raised the bound from 11,500); they say what round 4 made exact (where to clear a file
-        // changed on disk, the refusal says: round three's test)
+        // tenth tool, compile, raised the bound from 11,500; picture's 675 characters raised it from 12,200, and the
+        // sprite file in get_state's text was paid for by cuts in the same text); they say what round 4 made exact (where
+        // to clear a file changed on disk, the refusal says: round three's test)
         [Test]
         public void NoTextIsLongerThanAClientShows()
         {
@@ -2248,9 +2249,14 @@ namespace AGS.Editor
             }
             TestContext.Progress.WriteLine("The texts: the instructions " + ProjectTools.Instructions.Length +
                 " characters, the descriptions together " + all);
-            Assert.That(all, Is.LessThan(12200), "the descriptions together");
+            Assert.That(all, Is.LessThan(12200 + 675), "the descriptions together");
+            Assert.That(((string)ProjectTools.ListTools().Single(t => (string)t["name"] == "picture")["description"]).Length,
+                Is.LessThan(900), "a new tool's description");
             Func<string, string> text = name => (string)ProjectTools.ListTools().Single(t => (string)t["name"] == name)["description"];
             Assert.That(ProjectTools.Instructions, Does.Contain("get without properties gives every name"));
+            Assert.That(ProjectTools.Instructions, Does.Contain("picture shows sprites"));
+            Assert.That(text("get_state"), Does.Contain(ProjectFormat.SPRITE_FILE_NAME));
+            Assert.That(text("picture"), Does.Contain("changes no file and no undo history"));
             Assert.That(text("set"), Does.Contain("the parameters are not compared"));
             Assert.That(text("describe"), Does.Contain("the parameters are not compared"));
         }
@@ -2398,6 +2404,169 @@ namespace AGS.Editor
             Assert.That(last["rows"].Count(), Is.EqualTo(6));
             Assert.That((bool)last["cut"], Is.False);
             Assert.That(last["rows"].Select(row => row.Count()), Is.All.EqualTo(Columns(last).Length));
+        }
+
+        // --- picture ---
+
+        // The content of a picture that succeeded: the label, the image, the legend, and no structured content (with
+        // it a client drops the text); the image's data is a PNG
+        private JArray Picture(string argumentsJson)
+        {
+            JObject result = Call("picture", argumentsJson);
+            Assert.That(result["isError"], Is.Null, (string)result["content"][0]["text"]);
+            Assert.That(result["structuredContent"], Is.Null);
+            JArray content = (JArray)result["content"];
+            Assert.That(content.Count, Is.EqualTo(3), content.ToString());
+            Assert.That(((JObject)content[1]).Properties().Select(p => p.Name), Is.EquivalentTo(new[] { "type", "data", "mimeType" }));
+            Assert.That((string)content[1]["type"], Is.EqualTo("image"));
+            Assert.That((string)content[1]["mimeType"], Is.EqualTo("image/png"));
+            byte[] png = Convert.FromBase64String((string)content[1]["data"]);
+            Assert.That(png.Take(8), Is.EqualTo(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }));
+            Assert.That((string)content[2]["type"], Is.EqualTo("text"));
+            return content;
+        }
+
+        private static string Label(JArray content)
+        {
+            return (string)content[0]["text"];
+        }
+
+        private static string Legend(JArray content)
+        {
+            return (string)content[2]["text"];
+        }
+
+        private void AddRootSprites(int first, int count, int size)
+        {
+            for (int n = first; n < first + count; ++n)
+            {
+                _project.Game.RootSpriteFolder.Sprites.Add(new Sprite(n, size, size));
+            }
+        }
+
+        [Test]
+        public void PictureDrawsSpritesByNumberAndByScriptName()
+        {
+            JArray content = Picture("{\"sprites\":[3,\"SPR_CIRCLE\",\"3\"]}");
+
+            Assert.That(_frontEnd.SpriteStore.Calls, Is.EqualTo(new[] { "Picture 3,1 0 1" }), "in the order given, once each");
+            Assert.That(Label(content), Does.StartWith("Sprites 3 and 1: page 1 of 1"));
+            Assert.That(Label(content), Does.Contain("scale 4x").And.Contain("2 columns"));
+            Assert.That(Legend(content), Does.Contain("3, 1 SPR_CIRCLE"));
+            Assert.That(Legend(content), Does.Not.Contain("smaller"));
+
+            JArray one = Picture("{\"sprites\":[\"SPR_CIRCLE\"],\"scale\":2}");
+            Assert.That(_frontEnd.SpriteStore.Calls.Last(), Is.EqualTo("Picture 1 2 1"));
+            Assert.That(Label(one), Does.StartWith("Sprite 1: ").And.Contain("scale 2x").And.Contain("no number"));
+        }
+
+        // A folder as list Sprites names it: its own sprites in the order of their numbers, not its subfolders'; "" is
+        // the root
+        [Test]
+        public void PictureDrawsTheSpritesOfAFolder()
+        {
+            JArray content = Picture("{\"folder\":\"DrawingSurfaceTests\"}");
+            Assert.That(_frontEnd.SpriteStore.Calls, Is.EqualTo(new[] { "Picture 1,2,3,4 0 1" }));
+            Assert.That(Label(content), Does.StartWith("Folder DrawingSurfaceTests, 4 sprites: page 1 of 1"));
+
+            _project.Game.RootSpriteFolder.Sprites.Add(new Sprite(12, 8, 8));
+            _project.Game.RootSpriteFolder.Sprites.Add(new Sprite(10, 8, 8));
+            Picture("{\"folder\":\"\"}");
+            Assert.That(_frontEnd.SpriteStore.Calls.Last(), Is.EqualTo("Picture 10,12 0 1"));
+        }
+
+        [Test]
+        public void PictureRefusesWhatItCannotDraw()
+        {
+            Assert.That(Error("picture", "{\"sprites\":[1],\"folder\":\"\"}"), Does.Contain("sprites").And.Contain("folder"));
+            Assert.That(Error("picture", "{}"), Does.Contain("sprites").And.Contain("folder"));
+            Assert.That(Error("picture", "{\"sprites\":[]}"), Does.Contain("sprites"));
+            Assert.That(Error("picture", "{\"sprites\":[1,999]}"), Does.Contain("999"));
+            Assert.That(Error("picture", "{\"sprites\":[\"NO_SUCH\"]}"), Does.Contain("NO_SUCH"));
+            string folder = Error("picture", "{\"folder\":\"Nope\"}");
+            Assert.That(folder, Does.Contain("Nope").And.Contain("DrawingSurfaceTests"));
+            Assert.That(Error("picture", "{\"folder\":\"\"}"), Does.Contain("DrawingSurfaceTests"), "the root has no sprites of its own");
+            Assert.That(Error("picture", "{\"sprites\":[true]}"), Does.Contain("sprites"));
+            Assert.That(Error("picture", "{\"sprites\":[1],\"scale\":9}"), Does.Contain("scale"));
+            Assert.That(Error("picture", "{\"sprites\":[1],\"page\":0}"), Does.Contain("page"));
+            Assert.That(_frontEnd.SpriteStore.Calls, Is.Empty, "refused before the store draws");
+            Assert.That(Error("picture", "{\"sprites\":[1],\"page\":2}"), Does.Contain("page 2"));
+        }
+
+        [Test]
+        public void PictureGivesTheNextPageWhenAsked()
+        {
+            AddRootSprites(1000, 250, 8);
+
+            JArray first = Picture("{\"folder\":\"\"}");
+            JArray second = Picture("{\"folder\":\"\",\"page\":2}");
+
+            Assert.That(Label(first), Does.StartWith("Folder \"\" (the root), 250 sprites: page 1 of 2, 200 of 250 on this page"));
+            Assert.That(Label(first), Does.Contain("page 2 for the next"), "says how to ask for the next");
+            Assert.That(Label(second), Does.StartWith("Folder \"\" (the root), 250 sprites: page 2 of 2, 50 of 250 on this page"));
+            Assert.That(Label(second), Does.Not.Contain("for the next"));
+            string[] rows = Legend(second).Split('\n').Where(line => line.Length > 0 && char.IsDigit(line[0])).ToArray();
+            Assert.That(rows.Length, Is.EqualTo(3), "20 columns: 50 in three rows");
+            Assert.That(rows[0], Does.StartWith("1200, 1201, "));
+            Assert.That(rows[2], Does.EndWith("1249"));
+        }
+
+        [Test]
+        public void PictureNamesTheSpritesDrawnSmaller()
+        {
+            _project.Game.RootSpriteFolder.Sprites.Add(new Sprite(20, 600, 30));
+
+            JArray content = Picture("{\"sprites\":[20,1]}");
+
+            Assert.That(Legend(content), Does.Contain("20 at 1/3"));
+        }
+
+        // A picture changes no file and no undo history: get_state reads as before it
+        [Test]
+        public void PictureChangesNothing()
+        {
+            string before = Ok("get_state").ToString();
+
+            Picture("{\"folder\":\"DrawingSurfaceTests\"}");
+
+            Assert.That(Ok("get_state").ToString(), Is.EqualTo(before));
+            Assert.That(_frontEnd.Changes.CanUndo, Is.False);
+            Assert.That(_frontEnd.SpriteStore.Modified, Is.False);
+        }
+
+        // What the call's refresh read again, and what the editor showed during it, follow the legend: the image stays
+        // the second item
+        [Test]
+        public void APictureKeepsTheRefreshAndTheMessagesAfterItsLegend()
+        {
+            _project.Enter();
+            Script script = _project.Game.RootScriptFolder.AllScriptsFlat.First();
+            EditOutside(script.FileName, "// edited outside, a longer text\n");
+            _frontEnd.MessageAtRefresh = "A script could not be read.";
+
+            JObject result = Call("picture", "{\"sprites\":[1]}");
+
+            Assert.That(result["isError"], Is.Null);
+            Assert.That(result["structuredContent"], Is.Null);
+            Assert.That(result["content"].Select(c => (string)c["type"]), Is.EqualTo(new[] { "text", "image", "text", "text", "text" }));
+            Assert.That((string)result["content"][3]["text"], Does.Contain(script.FileName));
+            Assert.That((string)result["content"][4]["text"], Is.EqualTo("A script could not be read."));
+        }
+
+        // --- the sprite file in unsaved ---
+
+        [Test]
+        public void TheSpriteFileIsUnsavedWhileTheSpritesAreModified()
+        {
+            Assert.That(Ok("get_state")["unsaved"], Is.Empty);
+
+            _frontEnd.SpriteStore.Modified = true;
+            Assert.That(Ok("get_state")["unsaved"].Select(d => (string)d), Is.EqualTo(new[] { ProjectFormat.SPRITE_FILE_NAME }));
+            Assert.That(Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"AnimationDelay\":14}}")["unsaved"].Select(d => (string)d),
+                Does.Contain(ProjectFormat.SPRITE_FILE_NAME).And.Contain("Game.agf"));
+
+            Ok("save_all");
+            Assert.That(Ok("get_state")["unsaved"], Is.Empty, "a save writes it");
         }
     }
 }

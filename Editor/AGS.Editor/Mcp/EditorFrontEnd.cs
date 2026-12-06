@@ -15,12 +15,14 @@ namespace AGS.Editor
         private readonly AGSEditor _editor;
         private readonly EditorCallDispatcher _dispatcher;
         private readonly Func<bool> _gameIsRunning;
+        private readonly ISpriteStore _sprites;
 
-        public EditorFrontEnd(AGSEditor editor, EditorCallDispatcher dispatcher, Func<bool> gameIsRunning)
+        public EditorFrontEnd(AGSEditor editor, EditorCallDispatcher dispatcher, Func<bool> gameIsRunning, ISpriteStore sprites)
         {
             _editor = editor;
             _dispatcher = dispatcher;
             _gameIsRunning = gameIsRunning;
+            _sprites = sprites;
         }
 
         public bool TryRun(Action call, IList<string> messages, out string busyReason)
@@ -89,6 +91,11 @@ namespace AGS.Editor
         {
             bool module = _editor.CurrentGame.ScriptsAndHeaders.GetScriptByFilename(script.FileName) == script;
             AutoComplete.ConstructCacheIfStale(script, module ? _editor.GetImportedScriptHeaders(script) : null);
+        }
+
+        public ISpriteStore Sprites
+        {
+            get { return _sprites; }
         }
     }
 }
