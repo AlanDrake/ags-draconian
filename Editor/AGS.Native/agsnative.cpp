@@ -1172,24 +1172,22 @@ HAGSError reset_sprite_file(const AGSString &spritefile, const AGSString &indexf
 {
     // Held without write sharing: sprites are read by the offsets of the load, and a write into the file by
     // another program gave foreign pictures or a crash, which the next save kept.
-    // The name is in the game's folder (the asset manager's first library, as OpenAsset finds it). A file that
-    // another program has open for writing cannot be held: it is read without the hold, as before, since a
-    // failed load replaces it by an empty one.
+    // A name is in the game's folder (the asset manager's first library, as OpenAsset found it), a full path
+    // (a save's temporary file) is opened as it is. A file that another program has open for writing cannot
+    // be held: it is read without the hold, as before, since a failed load replaces it by an empty one.
+    const AGSString path = AGSPath::IsRelativePath(spritefile) ?
+        AGSPath::ConcatPaths(AssetMgr->GetLibraryEntry(0).Path, spritefile) : spritefile;
+    std::vector<wchar_t> wide_path;
+    AGS::Common::StrUtil::ConvertUtf8ToWstr(path.GetCStr(), wide_path);
     std::unique_ptr<Stream> sprite_file;
-    if (AGSPath::IsRelativePath(spritefile))
-    {
-        const AGSString path = AGSPath::ConcatPaths(AssetMgr->GetLibraryEntry(0).Path, spritefile);
-        std::vector<wchar_t> wide_path;
-        AGS::Common::StrUtil::ConvertUtf8ToWstr(path.GetCStr(), wide_path);
-        if (FILE *held = _wfsopen(wide_path.data(), L"rb", _SH_DENYWR))
-            sprite_file = std::make_unique<Stream>(std::make_unique<AGS::Common::BufferedStream>(
-                AGS::Common::FileStream::OwnHandle(held, AGS::Common::kStream_Read)));
-    }
-    if (!sprite_file)
+    if (FILE *held = _wfsopen(wide_path.data(), L"rb", _SH_DENYWR))
+        sprite_file = std::make_unique<Stream>(std::make_unique<AGS::Common::BufferedStream>(
+            AGS::Common::FileStream::OwnHandle(held, AGS::Common::kStream_Read)));
+    else
         sprite_file = AssetMgr->OpenAsset(spritefile);
     if (!sprite_file)
         return new AGSError("Failed to open spriteset file '%s'.",
-            spritefile.GetCStr());
+            path.GetCStr());
     auto index_file = AssetMgr->OpenAsset(indexfile);
 	HAGSError err = spriteset.InitFile(std::move(sprite_file), std::move(index_file));
     if (!err)

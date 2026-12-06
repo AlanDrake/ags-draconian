@@ -19,6 +19,7 @@ namespace AGS.Editor
     {
         private NativeMethods _native;
         private string _oldDirectory;
+        private string _oldTemp;
         private string _dir;
         private string _project;
 
@@ -31,6 +32,7 @@ namespace AGS.Editor
         public void StartTheLibrary()
         {
             _oldDirectory = Directory.GetCurrentDirectory();
+            _oldTemp = Environment.GetEnvironmentVariable("TMP");
             _dir = Path.Combine(Path.GetTempPath(), "ags-native-sprites-" + Path.GetRandomFileName());
             Directory.CreateDirectory(_dir);
             // The library opens the sprite file of the current directory when it starts, the editor's own
@@ -59,6 +61,7 @@ namespace AGS.Editor
         [TearDown]
         public void LetTheProjectGo()
         {
+            Environment.SetEnvironmentVariable("TMP", _oldTemp);
             LoadSpriteFileOf(_dir);
             Directory.Delete(_project, true);
         }
@@ -199,6 +202,31 @@ namespace AGS.Editor
             Assert.That(File.ReadAllBytes(backup), Is.EqualTo(old));
             using (OpenForWriting(backup)) { }
             AssertWriteIsRefused(ProjectSpriteFile);
+        }
+
+        // A save that cannot move its file into the project (another handle holds the file without delete
+        // sharing, as a second editor of the project does) goes on from the temporary file, which the library
+        // opens by its full path and holds
+        [Test]
+        public void ASaveThatCannotReplaceTheFileGoesOnFromTheTemporaryFile()
+        {
+            byte[] before = File.ReadAllBytes(ProjectSpriteFile);
+            // The save's temporary files go into the test's folder
+            Environment.SetEnvironmentVariable("TMP", _dir);
+            Game game = new Game();
+            game.Settings.OptimizeSpriteStorage = true; // other storage than the file's: the save writes it
+            AGSEditorException error;
+            using (new FileStream(ProjectSpriteFile, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                error = Assert.Throws<AGSEditorException>(() => _native.SaveGame(game));
+            }
+
+            Assert.That(error.Message, Does.Contain("saved to a temporary location"));
+            string[] lines = error.Message.Split(new[] { Environment.NewLine }, StringSplitOptions.None);
+            string temporary = lines[lines.Length - 1];
+            Assert.That(Path.GetDirectoryName(temporary), Is.EqualTo(_dir.TrimEnd(Path.DirectorySeparatorChar)));
+            AssertWriteIsRefused(temporary);
+            Assert.That(File.ReadAllBytes(ProjectSpriteFile), Is.EqualTo(before));
         }
     }
 }
