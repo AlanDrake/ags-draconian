@@ -11,6 +11,7 @@
 // https://opensource.org/license/artistic-2-0/
 //
 //=============================================================================
+#include <share.h>
 #include <stdio.h>
 void ThrowManagedException(const char *message);
 #pragma unmanaged
@@ -37,6 +38,7 @@ extern "C" bool Scintilla_RegisterClasses(void *hInstance);
 #include "gui/guitextbox.h"
 #include "gui/guilistbox.h"
 #include "gui/guislider.h"
+#include "util/bufferedstream.h"
 #include "util/compress.h"
 #include "util/string_types.h"
 #include "util/string_utils.h"    // fputstring, etc
@@ -1168,7 +1170,23 @@ HAGSError reset_sprite_file()
 
 HAGSError reset_sprite_file(const AGSString &spritefile, const AGSString &indexfile)
 {
-    auto sprite_file = AssetMgr->OpenAsset(spritefile);
+    // Held without write sharing: sprites are read by the offsets of the load, and a write into the file by
+    // another program gave foreign pictures or a crash, which the next save kept.
+    // The name is in the game's folder (the asset manager's first library, as OpenAsset finds it). A file that
+    // another program has open for writing cannot be held: it is read without the hold, as before, since a
+    // failed load replaces it by an empty one.
+    std::unique_ptr<Stream> sprite_file;
+    if (AGSPath::IsRelativePath(spritefile))
+    {
+        const AGSString path = AGSPath::ConcatPaths(AssetMgr->GetLibraryEntry(0).Path, spritefile);
+        std::vector<wchar_t> wide_path;
+        AGS::Common::StrUtil::ConvertUtf8ToWstr(path.GetCStr(), wide_path);
+        if (FILE *held = _wfsopen(wide_path.data(), L"rb", _SH_DENYWR))
+            sprite_file = std::make_unique<Stream>(std::make_unique<AGS::Common::BufferedStream>(
+                AGS::Common::FileStream::OwnHandle(held, AGS::Common::kStream_Read)));
+    }
+    if (!sprite_file)
+        sprite_file = AssetMgr->OpenAsset(spritefile);
     if (!sprite_file)
         return new AGSError("Failed to open spriteset file '%s'.",
             spritefile.GetCStr());
