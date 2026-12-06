@@ -104,10 +104,5 @@ namespace AGS.Editor.Utils
                 selection.Top >= 0 &&
                 selection.Top + selection.Height <= bounds.Height;
         }
-
-        public static bool SelectionFitsWithinBitmap(Rectangle selection, Bitmap bmp)
-        {
-            return SelectionFitsWithinBounds(selection, new Size(bmp.Width, bmp.Height));
-        }
     }
 }
