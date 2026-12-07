@@ -7,7 +7,8 @@ namespace AGS.Editor
 {
     /// <summary>
     /// Performs an optional all-rooms update, according to the user
-    /// selection (made in related game wizard pages).
+    /// selection (made in related game wizard pages). It is for every project saved before the room
+    /// objects' Y position was fixed (4.0.0.20), AGS 4 ones included.
     /// </summary>
     public class UpgradeGameRoomsOptionalTask : UpgradeGameTaskBase, IUpgradeGameWizardPages
     {

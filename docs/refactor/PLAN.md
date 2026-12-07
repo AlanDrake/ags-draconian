@@ -89,7 +89,7 @@ Kept current as tasks land. The open items of finished tasks are in [OPEN.md](OP
 
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
-| 0 | **Phase 6, the editor, on the way to the Avalonia front end (6.8): the plan document of 6.8 is next** (with the note on the property grid's attributes: DONE.md, 6.0 step 1) and, beside it, 6.7c. 6.0 and 6.1 are done: every C# project is SDK-style at `net48`; the model and the core are also built for `net8.0`, and their tests run for both frameworks and on Linux (tag `pre-6.0-2` is the state before 6.0 step 2). Decisions waiting, each written out where named: the unreachable upgrade steps (OPEN.md "3.4-2"); what the editor does with a file it cannot read (6.5); the rooms' optional upgrade step (OPEN.md "6.6"). By the user: a run of the editor by hand, with a plugin if one is at hand | `AGS.Types` knows no WinForms; the load and the save are in the core; both build and pass their tests on .NET 8 and on Linux | Fable designs and reviews; Opus, `high`, builds in a worktree (`.compare/helpers/60/`) |
+| 0 | **Phase 6, the editor, on the way to the Avalonia front end (6.8): the plan document of 6.8 is next** (with the note on the property grid's attributes: DONE.md, 6.0 step 1) and, beside it, 6.7c. 6.0 and 6.1 are done: every C# project is SDK-style at `net48`; the model and the core are also built for `net8.0`, and their tests run for both frameworks and on Linux (tag `pre-6.0-2` is the state before 6.0 step 2). Decision waiting: what the editor does with a text file it cannot read (OPEN.md "6.5, text files"). By the user: a run of the editor by hand, with a plugin if one is at hand | `AGS.Types` knows no WinForms; the load and the save are in the core; both build and pass their tests on .NET 8 and on Linux | Fable designs and reviews; Opus, `high`, builds in a worktree (`.compare/helpers/60/`) |
 | 1 | **4.5 + 3.6**: left `Plugins/agspalrender` (after 7.2), `Engine/gfx/ogl_headers.h`, and the compiler (`Compiler/`), which waits for a plan by function groups | Comments that say what a signature does not (STYLE.md "Comments") | Sonnet, `medium`, parallel subagents; the compiler's plan Fable |
 | 1a | **F.4 Directional walking**: a run in a game, the auto-test case with the test game's next release | A game played with a stick; the design is done (WALK-DIRECTION.md) | Opus 5.5, `high` |
 | 2 | **Upstream, when convenient:** U.10 (sprite renumbering, `SaveDIB`: a PR off `master`), U.11 (the dialogs' separate files, the speech numbering that never returns), U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192); `ags4-41-fixes` (#3227) is merged | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
@@ -277,8 +277,10 @@ Framework-only.
   1. **The four that lose data** (OPEN.md "6.5"): a sprite file that fails to load is replaced by a new empty
      one (`Tasks.cs:359`); a script, a dialog script or a translation that fails to read is empty in memory,
      and the next save writes that over the file (`Script.cs:210`, `DialogScript.cs:121`,
-     `Translation.cs:79`). What the editor should do instead is the user's decision (refuse to open, or open
-     with the item marked unreadable and never written).
+     `Translation.cs:79`). *Decided:* a sprite file that fails to load is never replaced without a word: the
+     user chooses between a reimport of the sprites whose source is recorded, the backup of `acsprset.spr`,
+     and no change. A script, a dialog script or a translation is a text file: unreadable, it was deleted or
+     something is very wrong; what the editor then does is still open (OPEN.md "6.5, text files").
   2. The six that hide a failed step from the user (a copy in `SafeCopyFileOverwrite`, the backup's file
      pattern, two build target copies, a component's state at shutdown, a tool start).
   3. By pattern, one decision each: wrap-and-rethrow keeps the inner exception (5); empty `catch` around a
@@ -436,7 +438,9 @@ Wanted, but not before phases 3–7 are done; nothing is kept in the code to mak
   3.x format is final, so the copy never drifts), and writes `Rooms/<n>/` sources: `data.xml` (a
   C++ writer, the mirror of `Tools/data/room_xml.cpp`, table-driven), backgrounds and masks as PNG.
   The editor keeps the C# half (`Game.agf` upgrade: the 78 `[Obsolete]` shims in `AGS.Types`, the
-  `UpgradeGame*Task` classes, the version-index checks; `room<n>.asc` and `.crm.user` moves). Not a
+  `UpgradeGame*Task` classes, the version-index checks; `room<n>.asc` and `.crm.user` moves); the upgrade
+  steps below the floor (index 3999901) are deleted and come back from upstream's `UpgradeGameCommonTask.cs`
+  and `ScriptsComponent.cs` (LOG.md "Three decisions and the upgrade steps below the floor"). Not a
   C# port of the reader (a second implementation of the block format, with LZW, and no fixture) and
   not a copy inside the editor's native library (6.7c stays small). Safety net first: a 3.6.3 room
   fixture built with the 3.6.3 release editor as `make_fixtures.py` builds the 4.0 ones, and the

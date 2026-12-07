@@ -1462,6 +1462,26 @@ after the MCP server's `create` and `delete`, option B as recommended. Tag `pre-
   laptop.
 - **CI and the whole run:** one full `ci.yml` run (47920007903) and `verify.yml` on the branch `probe-6.0-3` (deleted since): 27 and 3 jobs, all passed; the Linux job passed 887 tests with 4 ignored (the two with another user ran there through `sudo`), the Windows editor job 722, 889 and 891 in Debug and Release. `prepush.py --auto` on the laptop: 11 stages passed; `editorcore`, which its WSL cannot run, passed on the desktop (885, 6 ignored).
 
+### Three decisions and the upgrade steps below the floor
+
+2026-12-07, decided by the user:
+
+- **The unreachable upgrade steps are deleted** (OPEN.md had them as "3.4-2"); L.1 takes them from upstream,
+  where they stay. Out of `UpgradeGameCommonTask.Execute`: every step for a project index below 3999901 (the
+  steps `< 2` to `< 3060109`, the line-break conversion of `< 3999901`), the button padding of 3.6.2 projects,
+  the four helpers only they used, `UpgradeGameUtils` with its test, and `ScriptsComponent`'s
+  `SetRestartPoint()` step. 387 lines. The conditions that name a 3.6 index beside a 4.0 one stay as
+  upstream writes them. Proofs: 882 and 884 core tests (7 cases of the deleted converter gone), on Linux 878
+  with 6 ignored; the editor's 722 (697 passed, 25 skipped); `AGS.Editor.Core` loses the public
+  `UpgradeGameUtils` and nothing else changes (`api6.sh`); `compare_projects.py` against the editor of
+  `pre-6.3` is identical on the test game at five revisions (project indexes 4000009 to current) and the two
+  private games; the window smoke passes.
+- **The rooms' optional upgrade step stays as it is:** "move every room object 1 pixel up" is for every
+  project saved before the fix of the room objects' Y position (4.0.0.20), AGS 4 ones included.
+- **6.5, a file the editor cannot read:** for the sprite file the user chooses (a reimport of the sprites
+  whose source is recorded, the backup of `acsprset.spr`, or no change); for the text files the case is "the
+  file was deleted or something is very wrong", and what the editor does is still open.
+
 ### 6.3 inventory: project load, save and upgrade
 
 2026-12-05, an Opus 5.5 agent, read-only; the cut it led to is PLAN.md 6.3.
