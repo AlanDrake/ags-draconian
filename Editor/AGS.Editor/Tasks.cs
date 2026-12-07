@@ -509,38 +509,7 @@ namespace AGS.Editor
         /// </summary>
         public static void RemapColorPropertiesOnDepthChange(Game game, GameColorDepth oldColorDepth)
         {
-            GameColors.RemapColorProperty remapColor = (color, isBg) => { return GameColors.RemapColorNumberToDepth(color, game.Palette, game.Settings.ColorDepth, oldColorDepth); };
-            GameColors.RemapColorProperties(game, remapColor);
-        }
-
-        /// <summary>
-        /// Remaps color properties in particular Character from old color depth to a new color depth;
-        /// for example: from palette mode to 32-bit mode, or other way.
-        /// </summary>
-        public static void RemapCharacterColors(Character character, Game game, GameColorDepth oldColorDepth)
-        {
-            GameColors.RemapColorProperty remapColor = (color, isBg) => { return GameColors.RemapColorNumberToDepth(color, game.Palette, game.Settings.ColorDepth, oldColorDepth); };
-            GameColors.RemapColorProperties(character, remapColor);
-        }
-
-        /// <summary>
-        /// Remaps color properties in particular GUI from old color depth to a new color depth;
-        /// for example: from palette mode to 32-bit mode, or other way.
-        /// </summary>
-        public static void RemapGUIColors(GUI gui, Game game, GameColorDepth oldColorDepth)
-        {
-            GameColors.RemapColorProperty remapColor = (color, isBg) => { return GameColors.RemapColorNumberToDepth(color, game.Palette, game.Settings.ColorDepth, oldColorDepth); };
-            GameColors.RemapColorProperties(gui, remapColor);
-        }
-
-        /// <summary>
-        /// Remaps color properties in particular GUI control from old color depth to a new color depth;
-        /// for example: from palette mode to 32-bit mode, or other way.
-        /// </summary>
-        public static void RemapGUIColors(GUIControl guiControl, Game game, GameColorDepth oldColorDepth)
-        {
-            GameColors.RemapColorProperty remapColor = (color, isBg) => { return GameColors.RemapColorNumberToDepth(color, game.Palette, game.Settings.ColorDepth, oldColorDepth); };
-            GameColors.RemapColorProperties(guiControl, remapColor);
+            GameColors.RemapColorProperties(game, GameColors.ToGameDepth(game, oldColorDepth));
         }
 
         public void RunGameSetup()

@@ -902,7 +902,7 @@ namespace AGS.Editor
                 // This event is repeated for each control
                 Factory.AGSEditor.CurrentGame.NotifyClientsGUIControlAddedOrRemoved(_gui, control);
                 _selected.RemoveAt(i);
-                _gui.DeleteControl(control);
+                EntityPaths.Remove(Factory.AGSEditor.CurrentGame, ControlsPath, control);
                 if (control.MemberOf != null)
                 {
                     control.MemberOf.RemoveFromGroup(control);
@@ -1141,41 +1141,38 @@ namespace AGS.Editor
                 return;
             }
 
-            GUIControl newControl = null;
-
+            Type type;
             switch (_controlAddMode)
             {
                 case GUIAddType.Button:
-                    newControl = new GUIButton(left, top, width, height);
+                    type = typeof(GUIButton);
                     break;
                 case GUIAddType.Label:
-                    newControl = new GUILabel(left, top, width, height);
-                    // Labels are non-clickable by default.
-                    newControl.Clickable = false;
+                    type = typeof(GUILabel);
                     break;
                 case GUIAddType.TextBox:
-                    newControl = new GUITextBox(left, top, width, height);
+                    type = typeof(GUITextBox);
                     break;
                 case GUIAddType.ListBox:
-                    newControl = new GUIListBox(left, top, width, height);
+                    type = typeof(GUIListBox);
                     break;
                 case GUIAddType.Slider:
-                    newControl = new GUISlider(left, top, width, height);
+                    type = typeof(GUISlider);
                     break;
                 case GUIAddType.InvWindow:
-                    newControl = new GUIInventory(left, top, width, height);
+                    type = typeof(GUIInventory);
                     break;
                 default:
                     throw new AGSEditorException("Unknown control type added: " + _controlAddMode.ToString());
             }
 
-            newControl.ScriptName = Factory.AGSEditor.GetFirstAvailableScriptName(newControl.ControlType);
-            newControl.ZOrder = _gui.Controls.Count;
-            newControl.Parent = _gui;
-            newControl.ID = _gui.Controls.Count;
-            // Default GUI colors are set as palette indexes, remap them to proper colors
-            Tasks.RemapGUIColors(newControl, Factory.AGSEditor.CurrentGame, GameColorDepth.Palette);
-            _gui.Controls.Add(newControl);
+            Game game = Factory.AGSEditor.CurrentGame;
+            GUIControl newControl = (GUIControl)EntityPaths.New(game, ControlsPath, type.Name);
+            newControl.Left = left;
+            newControl.Top = top;
+            newControl.Width = width;
+            newControl.Height = height;
+            EntityPaths.Insert(game, ControlsPath, newControl, new ListPlace(null, _gui.Controls.Count, newControl.ID));
             SelectControl(newControl);
             _selected.Clear();
             _selected.Add(newControl);
@@ -1188,6 +1185,33 @@ namespace AGS.Editor
             UpdateCursorImage();
             // Revert back to Select cursor
             OnCommandClick(Components.GuiComponent.MODE_SELECT_CONTROLS);
+        }
+
+        // The path of the GUI's controls (EntityPaths)
+        private string ControlsPath
+        {
+            get { return "GUIs/" + _gui.ID + "/Controls"; }
+        }
+
+        /// <summary>
+        /// A command put the control into the GUI or took it out (GuiComponent.ListChangedByCommand): a removed control
+        /// leaves the selection, and the GUI is drawn again.
+        /// </summary>
+        public void ControlListChangedByCommand(GUIControl control, bool removed)
+        {
+            if (removed)
+            {
+                _selected.Remove(control);
+                if (control == _selectedControl)
+                {
+                    SelectControl(_selected.Count > 0 ? _selected[_selected.Count - 1] : null);
+                }
+            }
+            if (GUIController.Instance.ActivePane == ContentDocument)
+            {
+                RefreshProperties();
+            }
+            bgPanel.Invalidate();
         }
 
         private void RaiseOnControlsChanged()

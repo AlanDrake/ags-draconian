@@ -575,5 +575,84 @@ namespace AGS.Editor
             Assert.That(_project.Save(stack), Is.True);
             Assert.That(_project.AllFilesCurrent(), Is.True);
         }
+
+        // The project's files but the backup that each save makes of Game.agf
+        private SortedDictionary<string, byte[]> SavedFiles()
+        {
+            SortedDictionary<string, byte[]> files = _project.Files();
+            foreach (string backup in files.Keys.Where(f => f.EndsWith("." + ProjectFormat.BACKUP_EXTENSION)).ToList())
+            {
+                files.Remove(backup);
+            }
+            return files;
+        }
+
+        // Every list that create and delete change, each type of a list of several: a create is unsaved where its
+        // file differs, and its undo leaves the files current; a create saved, then deleted and undone, leaves every
+        // file of the project the saved one, byte for byte; so does an undone delete of an element that was there
+        [TestCase("Characters", null)]
+        [TestCase("InventoryItems", null)]
+        [TestCase("GUIs", "NormalGUI")]
+        [TestCase("GUIs", "TextWindowGUI")]
+        [TestCase("GUIs/gGui2/Controls", "GUIButton")]
+        [TestCase("GUIs/gGui2/Controls", "GUILabel")]
+        [TestCase("GUIs/gGui2/Controls", "GUITextBox")]
+        [TestCase("GUIs/gGui2/Controls", "GUIListBox")]
+        [TestCase("GUIs/gGui2/Controls", "GUISlider")]
+        [TestCase("GUIs/gGui2/Controls", "GUIInventory")]
+        [TestCase("Views", null)]
+        [TestCase("Views/VIEW1/Loops", null)]
+        [TestCase("Views/VIEW1/Loops/0/Frames", null)]
+        [TestCase("Rooms/1/Objects", null)]
+        public void ACreateAndADeleteAreUnsavedUntilSavedAndTheirUndoGivesTheFilesBack(string listPath, string type)
+        {
+            var stack = new CommandStack();
+            _project.Room(1);
+            var one = new List<IList<KeyValuePair<string, object>>> { new List<KeyValuePair<string, object>>() };
+
+            ListChangeCommand create = ListChangeCommand.Create(_project.Game, listPath, type, null, one);
+            stack.Execute(create);
+            Assert.That(_project.ChangedDocuments(), Is.Not.Empty, "the create changes a file");
+            Assert.That(_project.UnsavedButNotSaid(stack), Is.Empty);
+            stack.Undo();
+            Assert.That(stack.UnsavedDocuments, Is.Empty);
+            Assert.That(_project.ChangedDocuments(), Is.Empty, "after the undo of the create");
+
+            stack.Redo();
+            if (listPath == "GUIs")
+            {
+                // The settings that name a GUI: the GUI made, which is deleted below, and the first GUI, deleted last
+                _project.Game.Settings.ThoughtGUI = ((GUI)create.Items[0]).ID;
+                _project.Game.Settings.TextWindowGUI = _project.Game.GUIs.Min(g => g.ID);
+                _project.Game.Settings.DialogOptionsGUI = _project.Game.GUIs.Min(g => g.ID) + 1;
+            }
+            int[] guiSettings = { _project.Game.Settings.TextWindowGUI, _project.Game.Settings.DialogOptionsGUI, _project.Game.Settings.ThoughtGUI };
+            Assert.That(_project.Save(stack), Is.True);
+            SortedDictionary<string, byte[]> saved = SavedFiles();
+            string path = EntityPaths.Entry(_project.Game, create.ListPath, create.Items[0]).Path;
+            stack.Execute(ListChangeCommand.Delete(_project.Game, path));
+            Assert.That(_project.ChangedDocuments(), Is.Not.Empty, "the delete changes a file");
+            Assert.That(_project.UnsavedButNotSaid(stack), Is.Empty);
+            stack.Undo();
+            Assert.That(stack.UnsavedDocuments, Is.Empty);
+            Assert.That(_project.ChangedDocuments(), Is.Empty, "after the undo of the delete");
+            Assert.That(_project.Save(stack), Is.True);
+            Assert.That(TestProject.DifferentFiles(saved, SavedFiles()), Is.Empty);
+
+            // An element that was there before, the first that the editor deletes
+            string listed = EntityPaths.Children(_project.Game, create.ListPath, 0, int.MaxValue).Entries
+                .Select(e => e.Path).First(p => p != path && EntityPaths.RemoveRefusal(_project.Game, EntityPaths.Resolve(_project.Game, p)) == null);
+            stack.Execute(ListChangeCommand.Delete(_project.Game, listed));
+            Assert.That(_project.UnsavedButNotSaid(stack), Is.Empty);
+            if (listPath == "GUIs")
+            {
+                Assert.That(_project.Game.Settings.DialogOptionsGUI, Is.EqualTo(guiSettings[1] - 1), "a setting above the GUI deleted");
+            }
+            stack.Undo();
+            Assert.That(new[] { _project.Game.Settings.TextWindowGUI, _project.Game.Settings.DialogOptionsGUI, _project.Game.Settings.ThoughtGUI },
+                Is.EqualTo(guiSettings));
+            Assert.That(_project.Save(stack), Is.True);
+            Assert.That(TestProject.DifferentFiles(saved, SavedFiles()), Is.Empty, "after the undo of the delete of " + listed);
+        }
     }
 }

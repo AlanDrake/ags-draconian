@@ -41,13 +41,14 @@ namespace AGS.Editor.Components
             get { return ComponentIDs.ViewEditor; }
         }
 
-        private View AddNewView(View newView, string baseScriptName)
+        protected override string ListPath
         {
-            newView.ID = _agsEditor.CurrentGame.FindAndAllocateAvailableViewID();
-            if (string.IsNullOrEmpty(baseScriptName))
-                newView.ScriptName = "View" + newView.ID;
-            else
-                newView.ScriptName = _agsEditor.GetFirstAvailableScriptName(baseScriptName);
+            get { return "Views"; }
+        }
+
+        // Puts the view into the folder clicked (EntityPaths.Insert, which takes its ID from the game's free IDs)
+        private View AddNewView(View newView)
+        {
             string newNodeID;
             View viewClicked;
             _items.TryGetValue(_rightClickedID, out viewClicked);
@@ -67,7 +68,7 @@ namespace AGS.Editor.Components
 				View viewToDelete = _items[_rightClickedID];
 				if (_guiController.ShowQuestion("Are you sure you want to delete view '" + viewToDelete.ScriptName + "'?" + Environment.NewLine + Environment.NewLine + "If it is used as an animation anywhere it could cause crashes in the game.") == System.Windows.Forms.DialogResult.Yes)
 				{
-					string usage = GetViewUsageReport(viewToDelete.ID);
+					string usage = EntityPaths.ViewUsageReport(_agsEditor.CurrentGame, viewToDelete.ID);
 					if (usage != null)
 					{
 						_guiController.ShowMessage(usage, MessageBoxIconType.Warning);
@@ -108,8 +109,7 @@ namespace AGS.Editor.Components
             }
             else if (controlID == COMMAND_NEW_VIEW)
             {
-                View newView = new View();
-                AddNewView(newView, null);
+                AddNewView((View)EntityPaths.New(_agsEditor.CurrentGame, ListPath, null));
             }
             else if (controlID == COMMAND_COPY_ITEM)
             {
@@ -120,7 +120,9 @@ namespace AGS.Editor.Components
                 View newView = ClipboardUtils.PasteFromClipboard(typeof(View)) as View;
                 if (newView == null)
                     return;
-                AddNewView(newView, newView.ScriptName);
+                newView.ID = _agsEditor.CurrentGame.FindAvailableViewID();
+                newView.ScriptName = _agsEditor.GetFirstAvailableScriptName(newView.ScriptName);
+                AddNewView(newView);
             }
             else if (controlID == COMMAND_RENAME)
             {
@@ -159,38 +161,13 @@ namespace AGS.Editor.Components
             ShowOrAddPane(view);
         }
 
-        private void MarkViewAsDeleted(View viewToDelete)
+        private void ClosePane(View viewToDelete)
 		{
-			_agsEditor.CurrentGame.ViewDeleted(viewToDelete.ID);
-
 			if (_documents.ContainsKey(viewToDelete))
 			{
 				_guiController.RemovePaneIfExists(_documents[viewToDelete]);
 				_documents.Remove(viewToDelete);
 			}
-		}
-
-		private string CheckIfAnyViewsInFolderTreeAreUsed(ViewFolder startFromFolder)
-		{
-			foreach (View view in startFromFolder.Views)
-			{
-				string result = GetViewUsageReport(view.ID);
-				if (result != null)
-				{
-					return result;
-				}
-			}
-
-			foreach (ViewFolder subFolder in startFromFolder.SubFolders)
-			{
-				string result = CheckIfAnyViewsInFolderTreeAreUsed(subFolder);
-				if (result != null)
-				{
-					return result;
-				}
-			}
-
-			return null;
 		}
 
 		private void ShowOrAddPane(View chosenItem)
@@ -311,54 +288,6 @@ namespace AGS.Editor.Components
             RePopulateTreeView();
         }
 
-		private string GetViewUsageReport(int viewNumber)
-		{
-			StringBuilder usageReport = new StringBuilder(5000);
-			Game game = Factory.AGSEditor.CurrentGame;
-
-            foreach (Character character in game.RootCharacterFolder.AllItemsFlat)
-			{
-				string charText = "character " + character.ID + " (" + character.DisplayName + ")";
-
-				if (character.BlinkingView == viewNumber)
-				{
-					usageReport.AppendLine("Blinking view for " + charText);
-				}
-				if (character.NormalView == viewNumber)
-				{
-					usageReport.AppendLine("Normal view for " + charText);
-				}
-				if (character.IdleView == viewNumber)
-				{
-					usageReport.AppendLine("Idle view for " + charText);
-				}
-				if (character.ThinkingView == viewNumber)
-				{
-					usageReport.AppendLine("Thinking view for " + charText);
-				}
-				if (character.SpeechView == viewNumber)
-				{
-					usageReport.AppendLine("Speech view for " + charText);
-				}
-			}
-
-			foreach (MouseCursor item in game.Cursors)
-			{
-				if (item.View == viewNumber)
-				{
-					usageReport.AppendLine("Mouse cursor " + item.ID + " (" + item.Name + ")");
-				}
-			}
-
-			if (usageReport.Length > 0)
-			{
-				string resultText = "View " + viewNumber + " is used in the following places. It may also be used in animations controlled by script commands; we cannot detect those uses automatically.";
-				resultText += Environment.NewLine + Environment.NewLine + usageReport.ToString();
-				return resultText;
-			}
-			return null;
-		}
-
         private string GetNodeID(View item)
         {
             return ITEM_COMMAND_PREFIX + item.ID;
@@ -409,18 +338,33 @@ namespace AGS.Editor.Components
 
         protected override bool CanFolderBeDeleted(ViewFolder folder)
         {
-            string usageReport = CheckIfAnyViewsInFolderTreeAreUsed(folder);
-            if (usageReport != null)
-            {
-                _guiController.ShowMessage(usageReport, MessageBoxIconType.Warning);
-                return false;
-            }
+            // A view in use is refused before (EntityPaths.RemoveRefusal)
             return true;
         }
 
         protected override void DeleteResourcesUsedByItem(View item)
         {
-            MarkViewAsDeleted(item);
+            EntityPaths.Remove(_agsEditor.CurrentGame, ListPath, item);
+            ClosePane(item);
+        }
+
+        protected override void ItemChangedByCommand(View item, bool removed)
+        {
+            if (removed)
+            {
+                ClosePane(item);
+            }
+        }
+
+        // A command's loop or frame: the view's panes make their loops again (View.ViewUpdated)
+        public override void ListChangedByCommand(object holder, object item, bool removed)
+        {
+            base.ListChangedByCommand(holder, item, removed);
+            View view = holder as View ?? _agsEditor.CurrentGame.ViewFlatList.FirstOrDefault(v => v.Loops.Contains(holder as ViewLoop));
+            if (view != null && (item is ViewLoop || item is ViewFrame))
+            {
+                view.NotifyClientsOfUpdate();
+            }
         }
 
         protected override string GetFolderDeleteConfirmationText()

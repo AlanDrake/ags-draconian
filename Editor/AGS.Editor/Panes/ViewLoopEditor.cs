@@ -46,6 +46,8 @@ namespace AGS.Editor
 
         private float _zoomLevel = 1.0f;
         private ViewLoop _loop;
+        // The view of the loop, for the path of its frames
+        private readonly AGS.Types.View _view;
         private bool _isLastLoop;
         private int _loopDisplayY;
         private List<int> _selectedFrames = new List<int>();
@@ -54,11 +56,12 @@ namespace AGS.Editor
         private int _framelessWidth;
         private GUIController _guiController;
 
-        public ViewLoopEditor(ViewLoop loopToEdit, GUIController guiController, ViewEditClipboard clipboard)
+        public ViewLoopEditor(AGS.Types.View view, ViewLoop loopToEdit, GUIController guiController, ViewEditClipboard clipboard)
         {
             InitializeComponent();
             _guiController = guiController;
             _clipboard = clipboard;
+            _view = view;
             _loop = loopToEdit;
             lblLoopTitle.Text = "Loop " + _loop.ID + " (" + _loop.DirectionDescription + ")";
             chkRunNextLoop.DataBindings.Add("Checked", _loop, "RunNextLoop", false, DataSourceUpdateMode.OnPropertyChanged);
@@ -199,11 +202,7 @@ namespace AGS.Editor
             foreach (int sel in _selectedFrames)
             {
                 int remove_index = sel - (removedCount++);
-                _loop.Frames.RemoveAt(remove_index);
-                for (int frame = remove_index; frame < _loop.Frames.Count; ++frame)
-                {
-                    _loop.Frames[frame].ID--;
-                }
+                EntityPaths.Remove(Factory.AGSEditor.CurrentGame, FramesPath, _loop.Frames[remove_index]);
             }
 
             UpdateControlWidth();
@@ -213,6 +212,12 @@ namespace AGS.Editor
                 ChangeSelectedFrame(nextFrame != null ? nextFrame.ID : _loop.Frames.Count - 1, MultiSelectAction.Set);
             else
                 ChangeSelectedFrame(-1, MultiSelectAction.ClearAll);
+        }
+
+        // The path of the loop's frames (EntityPaths)
+        private string FramesPath
+        {
+            get { return "Views/" + _view.ID + "/Loops/" + _loop.ID + "/Frames"; }
         }
 
         private void UpdateControlWidth()
@@ -281,21 +286,10 @@ namespace AGS.Editor
             if (afterIndex < 0) afterIndex = -1;
             if (afterIndex >= _loop.Frames.Count) afterIndex = _loop.Frames.Count - 1;
 
-            // Shift later frames IDs
-            foreach (ViewFrame frame in _loop.Frames)
-            {
-                if (frame.ID > afterIndex)
-                {
-                    frame.ID += newFrames.Length;
-                }
-            }
-
-            // Insert new frames, assigning new IDs
+            // Insert new frames, assigning new IDs: the later frames' IDs move up
             for (int i = 0; i < newFrames.Length; ++i)
             {
-                ViewFrame frame = newFrames[i];
-                frame.ID = afterIndex + 1 + i;
-                _loop.Frames.Insert(afterIndex + 1 + i, frame);
+                EntityPaths.Insert(Factory.AGSEditor.CurrentGame, FramesPath, newFrames[i], new ListPlace(null, afterIndex + 1 + i, afterIndex + 1 + i));
             }
 
             UpdateControlWidth();

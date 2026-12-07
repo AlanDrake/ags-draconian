@@ -511,15 +511,28 @@ namespace AGS.Types
 		/// </summary>
 		public int FindAndAllocateAvailableViewID()
         {
-			if (_deletedViewIDs.Count > 0)
-			{
-				foreach (int availableID in _deletedViewIDs.Keys)
-				{
-					_deletedViewIDs.Remove(availableID);
-					return availableID;
-				}
-			}
+            return GetAndAllocateViewID(FindAvailableViewID());
+        }
+
+        /// <summary>
+        /// Returns the View ID that FindAndAllocateAvailableViewID would give, without allocating it:
+        /// the lowest ID that a deleted view left free, else the one above the highest View.
+        /// </summary>
+        public int FindAvailableViewID()
+        {
+            foreach (int availableID in _deletedViewIDs.Keys)
+            {
+                return availableID;
+            }
             return FindHighestViewNumber(_views.RootFolder) + 1;
+        }
+
+        /// <summary>
+        /// Whether the View ID is one that a deleted view left free (ViewDeleted), which is not allocated again yet.
+        /// </summary>
+        public bool IsViewIDFree(int id)
+        {
+            return _deletedViewIDs.ContainsKey(id);
         }
 
         /// <summary>

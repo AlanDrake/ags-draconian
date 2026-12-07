@@ -1036,6 +1036,24 @@ namespace AGS.Editor
         /// back (the command marked the room modified): the room drawn again, the layers' item names when a
         /// name changed, and the layer tree, whose items an area's property can make used or unused.
         /// </summary>
+        /// <summary>
+        /// A command put the room's object or a character of the room into its list or took it out: the objects or the
+        /// characters layer makes its table again.
+        /// </summary>
+        public void ListChangedByCommand(object item, bool removed)
+        {
+            foreach (ObjectsEditorFilter layer in _layers.OfType<ObjectsEditorFilter>().Where(l => item is RoomObject))
+            {
+                layer.ObjectListChangedByCommand((RoomObject)item, removed);
+            }
+            foreach (CharactersEditorFilter layer in _layers.OfType<CharactersEditorFilter>().Where(l => item is Character))
+            {
+                layer.CharacterListChangedByCommand((Character)item, removed);
+            }
+            RefreshLayersTree();
+            bufferedPanel1.Invalidate();
+        }
+
         public void ShowChangedByCommand(IEnumerable<string> propertyNames)
         {
             bufferedPanel1.Invalidate();

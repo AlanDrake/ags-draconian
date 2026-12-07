@@ -1533,6 +1533,19 @@ namespace AGS.Editor.Components
             }
         }
 
+        public override void ListChangedByCommand(object holder, object item, bool removed)
+        {
+            // A room object of the pane's room, a character whose starting room is the pane's (a removed one keeps it)
+            RoomSettingsEditor pane = _roomSettings?.Control as RoomSettingsEditor;
+            Character character = item as Character;
+            bool ofThePanesRoom = (item is RoomObject && holder == _loadedRoom) ||
+                (character != null && _loadedRoom != null && character.StartingRoom == _loadedRoom.Number);
+            if (ofThePanesRoom && pane != null && !pane.IsDisposed)
+            {
+                pane.ListChangedByCommand(item, removed);
+            }
+        }
+
         private void CharacterPropertyChanged(string propertyName, object oldValue)
         {
             if (propertyName == Character.PROPERTY_NAME_SCRIPTNAME)

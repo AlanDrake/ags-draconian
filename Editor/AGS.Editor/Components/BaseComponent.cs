@@ -45,6 +45,15 @@ namespace AGS.Editor.Components
         }
 
         /// <summary>
+        /// A command (ListChangeCommand, run by the MCP server or its undo and redo) put the item into the list that the
+        /// holder holds (the game for a root list) or took it out (removed); the IDs of the others moved with it. The
+        /// component shows it as after its own create or delete: its tree, its panes; the model is changed already.
+        /// </summary>
+        public virtual void ListChangedByCommand(object holder, object item, bool removed)
+        {
+        }
+
+        /// <summary>
         /// Copies the text of the component's script panes into their scripts where a pane's text is
         /// modified, so that the scripts in memory are what the panes show: before an MCP server call
         /// compares the scripts with their files (EditorFrontEnd). Nothing is written, and the panes stay

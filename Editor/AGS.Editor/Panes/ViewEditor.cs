@@ -109,7 +109,7 @@ namespace AGS.Editor
 
         private ViewLoopEditor AddNewLoopPane(ViewLoop loop)
         {
-            ViewLoopEditor loopPane = new ViewLoopEditor(loop, _guiController, _clipboard);
+            ViewLoopEditor loopPane = new ViewLoopEditor(_editingView, loop, _guiController, _clipboard);
             loopPane.Left = 10 + editorPanel.AutoScrollPosition.X;
             loopPane.ZoomLevel = sldZoomLevel.ZoomScale;
             loopPane.Top = 10 + _loopPanes.Count * loopPane.Height + editorPanel.AutoScrollPosition.Y;
@@ -153,24 +153,11 @@ namespace AGS.Editor
 
 		private void loopPane_NewFrameAdded(ViewLoop loop, int newSelectedFrame)
 		{
-			if (newSelectedFrame > 0)
+			// The sprite that comes after the previous frame's in the sprite manager, where there is one
+			int image = EntityPaths.NewFrameImage(Factory.AGSEditor.CurrentGame, loop, newSelectedFrame);
+			if (image > 0)
 			{
-				// Attempt to initialize the new frame to the sprite that
-				// comes after the previous frame in the sprite manager
-				int previousFrameImage = loop.Frames[newSelectedFrame - 1].Image;
-				SpriteFolder parent = Factory.AGSEditor.CurrentGame.RootSpriteFolder.FindFolderThatContainsSprite(previousFrameImage);
-				if ((parent != null) && (previousFrameImage > 0))
-				{
-					for (int i = 0; i < parent.Sprites.Count; i++)
-					{
-						if ((parent.Sprites[i].Number == previousFrameImage) &&
-							(i < parent.Sprites.Count - 1))
-						{
-							loop.Frames[newSelectedFrame].Image = parent.Sprites[i + 1].Number;
-							break;
-						}
-					}
-				}
+				loop.Frames[newSelectedFrame].Image = image;
 			}
 		}
 
@@ -434,13 +421,21 @@ namespace AGS.Editor
             _guiController.OnPropertyObjectChanged -= GUIController_OnPropertyObjectChanged;
         }
 
+        // The path of the view's loops (EntityPaths)
+        private string LoopsPath
+        {
+            get { return "Views/" + _editingView.ID + "/Loops"; }
+        }
+
         private void btnNewLoop_Click(object sender, EventArgs e)
         {
             if (_loopPanes.Count > 0)
             {
                 _loopPanes[_loopPanes.Count - 1].IsLastLoop = false;
             }
-            ViewLoop newLoop = _editingView.AddNewLoop();
+            Game game = Factory.AGSEditor.CurrentGame;
+            ViewLoop newLoop = (ViewLoop)EntityPaths.New(game, LoopsPath, null);
+            EntityPaths.Insert(game, LoopsPath, newLoop, new ListPlace(null, _editingView.Loops.Count, newLoop.ID));
             ViewLoopEditor newPane = AddNewLoopPane(newLoop);
             btnNewLoop.Top = 10 + newPane.Top + newPane.Height;
             btnDeleteLastLoop.Top = btnNewLoop.Top;
@@ -454,7 +449,7 @@ namespace AGS.Editor
             btnDeleteLastLoop.Top = btnNewLoop.Top;
             btnNewLoop.Visible = true;
 
-            _editingView.Loops.RemoveAt(_editingView.Loops.Count - 1);
+            EntityPaths.Remove(Factory.AGSEditor.CurrentGame, LoopsPath, _editingView.Loops[_editingView.Loops.Count - 1]);
             _loopPanes[_loopPanes.Count - 1].Dispose();
             _loopPanes.RemoveAt(_loopPanes.Count - 1);
 

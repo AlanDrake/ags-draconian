@@ -51,10 +51,13 @@ namespace AGS.Editor.Components
             get { return ComponentIDs.Characters; }
         }
 
-        private Character AddNewCharacter(Character newItem, string baseScriptName)
+        protected override string ListPath
         {
-            newItem.ID = _agsEditor.CurrentGame.RootCharacterFolder.GetAllItemsCount();
-            newItem.ScriptName = _agsEditor.GetFirstAvailableScriptName(baseScriptName);
+            get { return CHARACTERS_COMMAND_ID; }
+        }
+
+        private Character AddNewCharacter(Character newItem)
+        {
             string newNodeID;
             if (_itemRightClicked != null)
                 newNodeID = AddSingleItem(newItem, GetNodeIDForFolder(FindFolderThatContainsItem(GetRootFolder(), _itemRightClicked)));
@@ -68,13 +71,8 @@ namespace AGS.Editor.Components
         protected override void ItemCommandClick(string controlID)
         {
             if (controlID == COMMAND_NEW_ITEM)
-            {                
-                Character newItem = new Character();
-                newItem.DisplayName = "New character";
-                newItem.StartingRoom = -1;
-                // Default Character colors are set as palette indexes, remap them to proper colors
-                Tasks.RemapCharacterColors(newItem, _agsEditor.CurrentGame, GameColorDepth.Palette);
-                AddNewCharacter(newItem, "cChar");
+            {
+                AddNewCharacter((Character)EntityPaths.New(_agsEditor.CurrentGame, ListPath, null));
             }
             else if (controlID == COMMAND_IMPORT)
             {
@@ -101,6 +99,12 @@ namespace AGS.Editor.Components
             {
                 if (MessageBox.Show("Are you sure you want to delete this character? Doing so could break any scripts that refer to characters by number.", "Confirm delete", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                 {
+                    string refusal = EntityPaths.RemoveRefusal(_agsEditor.CurrentGame, _itemRightClicked);
+                    if (refusal != null)
+                    {
+                        _guiController.ShowMessage(refusal, MessageBoxIcon.Warning);
+                        return;
+                    }
                     Character c = _itemRightClicked;
                     // For a lack of better solution at the moment, pretend that character leaves current room before being deleted
                     int oldRoom = c.StartingRoom;
@@ -119,7 +123,9 @@ namespace AGS.Editor.Components
                 if (newItem == null)
                     return;
                 newItem.Interactions.Schema = InteractionSchema.Instance; // schema reference is lost when deserializing
-                AddNewCharacter(newItem, newItem.ScriptName);
+                newItem.ID = _agsEditor.CurrentGame.RootCharacterFolder.GetAllItemsCount();
+                newItem.ScriptName = _agsEditor.GetFirstAvailableScriptName(newItem.ScriptName);
+                AddNewCharacter(newItem);
             }
             else if (controlID == COMMAND_CHANGE_ID)
             {
@@ -169,22 +175,32 @@ namespace AGS.Editor.Components
 
         private void DeleteCharacter(Character character)
         {
-            int removingID = character.ID;
+            EntityPaths.Remove(_agsEditor.CurrentGame, ListPath, character);
+            CharacterRemovedOrPutBack(character, true);
+        }
+
+        // The characters whose ID the character's removal (or its return) moved by one get their event; a removed
+        // character's pane is closed
+        private void CharacterRemovedOrPutBack(Character character, bool removed)
+        {
             foreach (Character item in _agsEditor.CurrentGame.RootCharacterFolder.AllItemsFlat)
             {
-                if (item.ID > removingID)
+                if (item != character && item.ID >= character.ID + (removed ? 0 : 1))
                 {
-                    item.ID--;
-                    OnCharacterIDChanged?.Invoke(this, new CharacterIDChangedEventArgs(item, item.ID + 1));
+                    OnCharacterIDChanged?.Invoke(this, new CharacterIDChangedEventArgs(item, removed ? item.ID + 1 : item.ID - 1));
                 }
             }
-
             ContentDocument document;
-            if (_documents.TryGetValue(character, out document))
+            if (removed && _documents.TryGetValue(character, out document))
             {
                 _guiController.RemovePaneIfExists(document);
                 _documents.Remove(character);
-            }            
+            }
+        }
+
+        protected override void ItemChangedByCommand(Character item, bool removed)
+        {
+            CharacterRemovedOrPutBack(item, removed);
         }
 
         private void ShowOrAddPane(Character chosenItem)

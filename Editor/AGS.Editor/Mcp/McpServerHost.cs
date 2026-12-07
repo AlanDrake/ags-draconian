@@ -2,6 +2,7 @@
 using AGS.Editor.Preferences;
 using AGS.Types;
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
@@ -15,7 +16,7 @@ namespace AGS.Editor
     /// batch modes. It starts again with each game loaded and when the preference changes, and ends at
     /// Dispose (the editor's exit). It also shows in the editor what a command of the server or the
     /// links of a build changed: the components' tree labels and lists
-    /// (BaseComponent.PropertiesChangedByCommand), the property grid and the open panes.
+    /// (BaseComponent.PropertiesChangedByCommand, ListChangedByCommand), the property grid and the open panes.
     /// </summary>
     internal sealed class McpServerHost : IDisposable
     {
@@ -106,6 +107,7 @@ namespace AGS.Editor
         private void Changes_CommandRun(object sender, CommandRunEventArgs e)
         {
             SetPropertiesCommand command = e.Command as SetPropertiesCommand;
+            ListChangeCommand listChange = e.Command as ListChangeCommand;
             if (command != null)
             {
                 foreach (BaseComponent component in Factory.ComponentController.Components.OfType<BaseComponent>())
@@ -117,6 +119,26 @@ namespace AGS.Editor
                     catch (Exception ex)
                     {
                         _guiController.ShowError(COULD_NOT_SHOW, ex);
+                    }
+                }
+            }
+            else if (listChange != null)
+            {
+                // Each element, in the order the command put them in or took them out (an undo turns it around)
+                bool removed = listChange.Removes != e.Undone;
+                IEnumerable<object> items = removed ? listChange.Items.Reverse() : listChange.Items;
+                foreach (object item in items)
+                {
+                    foreach (BaseComponent component in Factory.ComponentController.Components.OfType<BaseComponent>())
+                    {
+                        try
+                        {
+                            component.ListChangedByCommand(listChange.Holder, item, removed);
+                        }
+                        catch (Exception ex)
+                        {
+                            _guiController.ShowError(COULD_NOT_SHOW, ex);
+                        }
                     }
                 }
             }

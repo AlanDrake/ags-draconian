@@ -48,6 +48,12 @@ namespace AGS.Editor
                     _project.Enter();
                     ProjectRooms.ClearModifiedWhereCurrent(_project.Game, _changes, room => room == PaneRoom);
                 }
+                // What the GUI component does after a command that made or deleted a GUI (GuiComponent.ItemChangedByCommand):
+                // the GUIs that a setting can name, by ID, as get gives them
+                if (e.Command is ListChangeCommand && ((ListChangeCommand)e.Command).ListPath == "GUIs")
+                {
+                    GUIIndexTypeConverter.SetGUIList(_project.Game.GUIs);
+                }
             };
         }
 

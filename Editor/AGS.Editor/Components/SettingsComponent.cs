@@ -100,13 +100,20 @@ namespace AGS.Editor.Components
             return propertyValue;
         }
 
+        // A GUI made or deleted in the window: the settings that name a GUI moved with it in the model's row
+        // (EntityPaths.Remove), and the pane shows them
         private void CurrentGame_GUIRemoved(GUI gui)
         {
-            // Pass 0 as a "new id", since 0 is used as "no gui"
-            _agsEditor.CurrentGame.Settings.TextWindowGUI = UpdatePropertyOnGuiMove(_agsEditor.CurrentGame.Settings.TextWindowGUI, gui.ID, 0, true);
-            _agsEditor.CurrentGame.Settings.DialogOptionsGUI = UpdatePropertyOnGuiMove(_agsEditor.CurrentGame.Settings.DialogOptionsGUI, gui.ID, 0, true);
-            _agsEditor.CurrentGame.Settings.ThoughtGUI = UpdatePropertyOnGuiMove(_agsEditor.CurrentGame.Settings.ThoughtGUI, gui.ID, 0, true);
             _settingsPane.RefreshData();
+        }
+
+        // A GUI made, deleted or put back by a command: as in the window
+        public override void ListChangedByCommand(object holder, object item, bool removed)
+        {
+            if (item is GUI)
+            {
+                _settingsPane.RefreshData();
+            }
         }
 
         private void GuiComponent_GUIChangedID(GUI gui, int oldID)

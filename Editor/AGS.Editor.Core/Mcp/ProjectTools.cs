@@ -23,30 +23,31 @@ namespace AGS.Editor
         /// What the server's initialize answers as its instructions.
         /// </summary>
         public const string Instructions =
-            "This server works on the Adventure Game Studio (AGS) project open in the AGS Editor, as the editor holds it in " +
-            "memory. list gives the paths of the project's objects, describe an object's properties (names, types, allowed " +
-            "values, what set takes), get reads values and set changes them. A description is long: describe a type of object " +
-            "once, then use get and set with named properties; get without properties gives every name with its value, the " +
-            "events too. Rooms (Rooms/<N>, with their objects, hotspots, regions, walkable areas and walk-behinds: " +
-            "Rooms/<N>/Objects/oDoor) are in reach whether or not they are open in the room editor. An object's events are " +
-            "among its properties (kind event): describe gives the signature of the handler and its script file, set links a " +
-            "function by name and writes no script; write the function with your own file tools. The next compile or build " +
-            "links, in the whole project, every empty event whose script has a function of the event's default name. An " +
-            "object's custom properties are its child object at its path with /Properties added. picture shows sprites as an " +
-            "image, by number, script name or folder; import_sprites and replace_sprites change them from picture files (one step " +
-            "for undo; save_all writes acsprset.spr). Changed in the editor, not " +
-            "through this server: a room's number and mask resolution, its backgrounds and masks, the creation and deletion of " +
-            "objects, the custom property schema. A change made with set stays in the editor's memory until save_all (compile " +
-            "and build save first); undo and redo take it back and make it again, as Undo and Redo in the editor's File menu do. Scripts are files " +
-            "(.asc and .ash, the dialogs' .dasc in the Dialogs folder, room<N>.asc in Rooms/<N>): edit them with your own file " +
-            "tools; the editor reads a changed script again before each call. Game.agf, the dialogs' .xml files and the rooms' " +
-            "data.xml are not edited as files while the project is open in the editor: change what they hold with set. Once " +
-            "one of them has changed on disk, save_all and build refuse; to clear a file you changed, put its old bytes back " +
-            "before any undo (the refusal gives the steps). A room held without changes whose data.xml changed is read again " +
-            "instead, which forgets the undo history when it holds a change of that room. Results name what a call found " +
-            "changed on disk (scriptsReadAgain, roomsReadAgain, historyCut, conflicts); get_state tells the unsaved documents, " +
-            "the last changes and whether a save can run. While the editor is busy (a dialog is open in it, a build runs) a " +
-            "call is refused with the reason and can be made again later.";
+            "This server works on the Adventure Game Studio (AGS) project open in the AGS Editor, in its memory. list " +
+            "gives the paths of the project's objects, describe an object's properties, get reads values and set changes " +
+            "them; create and delete make and delete characters, inventory items, GUIs, their controls, views, their loops " +
+            "and frames, and room objects. A description is long: describe a type of object once, then get and set named " +
+            "properties; get without properties gives every name with its value, the events too. Rooms (Rooms/<N>, with " +
+            "their objects, hotspots, regions, walkable areas and walk-behinds) are in reach, open in the room editor or " +
+            "not. An object's events are among its properties (kind event): describe gives the signature of the handler " +
+            "and its script file, set links a function by name and writes no script; write the function with your file " +
+            "tools. The next compile or build links, in the whole project, every empty event whose script has a function " +
+            "of the event's default name. An object's custom properties are its child object at its path with /Properties " +
+            "added. picture shows sprites, by number, script name or folder; import_sprites and replace_sprites change " +
+            "them from picture files (one step for undo; save_all writes acsprset.spr). Changed in the editor, not through " +
+            "this server: a room's number, mask resolution, backgrounds and masks; dialogs, fonts, audio, cursors, rooms, " +
+            "scripts, translations and folders made or deleted; the custom property schema. A change stays in the editor's " +
+            "memory until save_all (compile and build save first); undo and redo take it back and make it again, as Undo " +
+            "and Redo in the editor's File menu do. Scripts are files (.asc and .ash, the dialogs' .dasc in the Dialogs " +
+            "folder, room<N>.asc in Rooms/<N>): edit them with your own file tools; the editor reads a changed script " +
+            "again before each call. Game.agf, the dialogs' .xml files and the rooms' data.xml are not edited as files " +
+            "while the project is open: change what they hold with the tools. Once one has changed on disk, save_all and " +
+            "build refuse; to clear a file you changed, put its old bytes back before any undo (the refusal gives the " +
+            "steps). A room held without changes whose data.xml changed is read again instead, which forgets the undo " +
+            "history when it holds a change of that room. Results name what a call found changed on disk " +
+            "(scriptsReadAgain, roomsReadAgain, historyCut, conflicts); get_state tells the unsaved documents, the last " +
+            "changes and whether a save can run. While the editor is busy (a dialog open, a build) a call is refused with " +
+            "the reason; call again later.";
 
         private const string NOT_OPEN = "No project is open in the editor.";
         private const string BUSY = "The editor is busy: ";
@@ -298,10 +299,9 @@ namespace AGS.Editor
                 Description = "Sets properties of the object at a path: values maps property names, as describe gives them, to " +
                     "new values. A value is a string, a number, a boolean or null: a property with a list takes one of its " +
                     "allowed values, a property of another type its text as get gives it, a text property (type String) a JSON " +
-                    "string only (\"5\", not 5), and null puts a text back to never set where describe marks it nullable. A " +
-                    "color takes \"R; G; B\" or \"R; G; B; A\" (each part from 0 to 255), \"#RRGGBB\", \"0xAARRGGBB\" or \"0\" for " +
-                    "transparent; digits alone are read as the grid reads them typed, as hexadecimal RRGGBB (12345 is " +
-                    "\"1; 35; 69\"), not as an AGS color number or a decimal value; in a game of 256 colors a color is a palette index. " +
+                    "string only (\"5\", not 5), and null puts a text back to never set where describe marks it nullable; " +
+                    "describe's kindNotes say what each kind takes. A color takes \"R; G; B\" or \"R; G; B; A\", \"#RRGGBB\", " +
+                    "\"0xAARRGGBB\" or \"0\" for transparent; digits alone are hexadecimal RRGGBB. " +
                     "The values are written in the call's order, as if typed into the grid, those of the properties hidden " +
                     "when the call starts (hiddenNow) written after the others, so that a switch and the value it shows go in " +
                     "one call (UniformMovementSpeed false with MovementSpeedX 4). They change together, as one step that undo " +
@@ -310,10 +310,7 @@ namespace AGS.Editor
                     "and the result says why. Some properties do more: a button's image gives the button the sprite's size; a " +
                     "dialog's ScriptName moves its two files (Dialogs/<name>.xml and .dasc) at once, as the property grid " +
                     "does, undo moves them back, and a name whose files would land on a file already on disk is refused. An " +
-                    "event (kind event) takes the name of a function, or null or the empty text to take the link away; set " +
-                    "does not write the function into a script and does not refuse one that the script lacks: for a handler of " +
-                    "the event's default name, write the function into the script and let the next build link it; use set for " +
-                    "a function of another name or one function for several events. Custom properties are set at the object's " +
+                    "event takes a function's name, also one that the script lacks. Custom properties are set at the object's " +
                     "path with /Properties added: a Boolean takes true or false, a Number a whole number, a Text any text; a " +
                     "value equal to the schema's default is not stored. Returns each changed property with its old value and " +
                     "the value it has now, which a setter may have kept in its range (an opacity of 300 is 255); hiddenNow " +
@@ -395,6 +392,47 @@ namespace AGS.Editor
                 },
                 Required = new[] { "sprites", "file" },
                 Run = ReplaceSprites,
+            },
+            new Tool
+            {
+                Name = "create",
+                Title = "Create elements",
+                Description = "Makes elements as the editor's New does (its defaults, the next ID, the first free script name), at " +
+                    "the end of the list or folder, then sets their values as set does. All or nothing, one step that undo takes " +
+                    "back; unsaved until save_all. Returns each one's path, id, name, type and set's changes.",
+                Properties = new JObject
+                {
+                    ["path"] = StringArgument("The list, as list gives it: Characters, InventoryItems, GUIs, a GUI's Controls " +
+                        "(GUIs/gMain/Controls), Views, a view's Loops (Views/VWALK/Loops), a loop's Frames (Views/VWALK/Loops/0/Frames), " +
+                        "a room's Objects (Rooms/3/Objects)."),
+                    ["type"] = StringArgument("For GUIs: NormalGUI or TextWindowGUI. For a GUI's Controls: GUIButton, GUILabel, " +
+                        "GUITextBox, GUIListBox, GUISlider or GUIInventory, made at 0, 0, 40 by 20. Left out for the other lists."),
+                    ["folder"] = StringArgument("For Characters, InventoryItems, GUIs and Views: a folder as list gives it; left out " +
+                        "or \"\" for the root."),
+                    ["values"] = new JObject
+                    {
+                        ["type"] = new JArray("object", "array"),
+                        ["items"] = new JObject { ["type"] = "object" },
+                        ["description"] = "The element's values as set takes them; an array of them makes one element each. Left " +
+                            "out: one element with its defaults.",
+                    },
+                },
+                Required = new[] { "path" },
+                Run = Create,
+            },
+            new Tool
+            {
+                Name = "delete",
+                Title = "Delete an element",
+                Description = "Deletes an element of a list that create takes, as the editor does: those above it get the next lower " +
+                    "ID (not views). Refused for the player character and a view in use. One undo step puts the same object back; " +
+                    "unsaved until save_all. Returns renumbered: how many got a new ID.",
+                Properties = new JObject
+                {
+                    ["path"] = StringArgument("The element: Characters/cGuard, Views/VGUARD/Loops/0/Frames/2."),
+                },
+                Required = new[] { "path" },
+                Run = Delete,
             },
             new Tool
             {
@@ -724,8 +762,21 @@ namespace AGS.Editor
 
         private static string CheckValue(string toolName, string name, JToken value, JObject schema)
         {
-            string type = (string)schema["type"];
             string what = "The argument " + name + " of " + toolName;
+            // Of one of several types (create's values: an object or an array of them), as the schema of that type
+            JArray types = schema["type"] as JArray;
+            if (types != null)
+            {
+                string kind = value.Type.ToString().ToLowerInvariant();
+                if (!types.Any(t => (string)t == kind))
+                {
+                    return what + " is " + string.Join(" or ", types.Select(t => ("aeiou".IndexOf(((string)t)[0]) >= 0 ? "an " : "a ") + t)) + ".";
+                }
+                var one = (JObject)schema.DeepClone();
+                one["type"] = kind;
+                return CheckValue(toolName, name, value, one);
+            }
+            string type = (string)schema["type"];
             switch (type)
             {
                 case "string":
@@ -1280,6 +1331,31 @@ namespace AGS.Editor
                 return Unchanged(frontEnd, path, values.Select(v => v.Key));
             }
             IReadOnlyList<PropertyDescription> described = PropertyAccess.Describe(command.Target);
+            JArray changes = ChangesOf(frontEnd, command, described);
+            var alsoChanged = new JArray();
+            foreach (KeyValuePair<string, JToken> after in PropertyValues(command.Target, described))
+            {
+                JToken old;
+                if (!command.Changes.Any(c => c.Name == after.Key) && before.TryGetValue(after.Key, out old) && !JToken.DeepEquals(old, after.Value))
+                {
+                    alsoChanged.Add(new JObject { ["property"] = after.Key, ["old"] = old, ["new"] = after.Value });
+                }
+            }
+            return Result(new JObject
+            {
+                ["path"] = command.Path,
+                ["description"] = command.Description,
+                ["changes"] = changes,
+                ["alsoChanged"] = alsoChanged,
+                ["unsaved"] = Unsaved(frontEnd),
+            });
+        }
+
+        // The changes of a set done, as set gives them: each property with its old value and the value it has now, marked
+        // hiddenNow where the object's state hides it (described: the object's description after the set), an event
+        // linked to a function with its script
+        private static JArray ChangesOf(IProjectFrontEnd frontEnd, SetPropertiesCommand command, IReadOnlyList<PropertyDescription> described)
+        {
             // The script of the events' handlers, read at the first event linked to a function
             var handlerScript = new Lazy<Script>(() => HandlerScriptMadeCurrent(frontEnd, command.Target));
             var changes = new JArray();
@@ -1304,23 +1380,7 @@ namespace AGS.Editor
                 }
                 changes.Add(item);
             }
-            var alsoChanged = new JArray();
-            foreach (KeyValuePair<string, JToken> after in PropertyValues(command.Target, described))
-            {
-                JToken old;
-                if (!command.Changes.Any(c => c.Name == after.Key) && before.TryGetValue(after.Key, out old) && !JToken.DeepEquals(old, after.Value))
-                {
-                    alsoChanged.Add(new JObject { ["property"] = after.Key, ["old"] = old, ["new"] = after.Value });
-                }
-            }
-            return Result(new JObject
-            {
-                ["path"] = command.Path,
-                ["description"] = command.Description,
-                ["changes"] = changes,
-                ["alsoChanged"] = alsoChanged,
-                ["unsaved"] = Unsaved(frontEnd),
-            });
+            return changes;
         }
 
         // The values of the object's properties (its description) as get gives them, those that the state hides
@@ -1570,6 +1630,71 @@ namespace AGS.Editor
                 }).Cast<object>().ToArray()),
                 ["unsaved"] = Unsaved(frontEnd),
             });
+        }
+
+        private static JObject Create(IProjectFrontEnd frontEnd, JObject arguments, ScriptRefresh refresh)
+        {
+            // One element for each object of values: none given is one element with its defaults
+            JToken given = arguments["values"];
+            IEnumerable<JObject> objects = given == null ? new[] { new JObject() } :
+                given.Type == JTokenType.Array ? given.Children<JObject>().ToArray() : new[] { (JObject)given };
+            var values = new List<IList<KeyValuePair<string, object>>>();
+            foreach (JObject item in objects)
+            {
+                values.Add(item.Properties().Select(p => new KeyValuePair<string, object>(p.Name, ValueOf(p.Name, p.Value))).ToList());
+            }
+            if (values.Count == 0)
+            {
+                return ErrorResult("values is empty: give an object of values for each element to make, {} for one with its defaults.");
+            }
+            ListChangeCommand command = ListChangeCommand.Create(frontEnd.Game, (string)arguments["path"], (string)arguments["type"],
+                (string)arguments["folder"], values);
+            frontEnd.Changes.Execute(command);
+            var created = new JArray();
+            for (int i = 0; i < command.Items.Count; ++i)
+            {
+                EntityEntry entry = EntityPaths.Entry(frontEnd.Game, command.ListPath, command.Items[i]);
+                var item = new JObject
+                {
+                    ["path"] = entry.Path,
+                    ["id"] = entry.ID.HasValue ? (JToken)entry.ID.Value : JValue.CreateNull(),
+                    ["name"] = string.IsNullOrEmpty(entry.Name) ? JValue.CreateNull() : (JToken)entry.Name,
+                    ["type"] = entry.TypeName,
+                };
+                SetPropertiesCommand set = command.Values[i];
+                if (set != null)
+                {
+                    item["changes"] = ChangesOf(frontEnd, set, PropertyAccess.Describe(set.Target));
+                }
+                created.Add(item);
+            }
+            return Result(new JObject { ["created"] = created, ["unsaved"] = Unsaved(frontEnd) });
+        }
+
+        private static JObject Delete(IProjectFrontEnd frontEnd, JObject arguments, ScriptRefresh refresh)
+        {
+            ListChangeCommand command = ListChangeCommand.Delete(frontEnd.Game, (string)arguments["path"]);
+            string deleted = EntityPaths.Entry(frontEnd.Game, command.ListPath, command.Items[0]).Path;
+            // The settings, read before and after, for those that name a GUI by its ID (a GUI's delete moves them)
+            Settings settings = frontEnd.Game.Settings;
+            IReadOnlyList<PropertyDescription> described = PropertyAccess.Describe(settings);
+            Dictionary<string, JToken> before = PropertyValues(settings, described);
+            frontEnd.Changes.Execute(command);
+            var result = new JObject { ["deleted"] = deleted, ["renumbered"] = command.Renumbered };
+            var alsoChanged = new JArray();
+            foreach (KeyValuePair<string, JToken> after in PropertyValues(settings, described))
+            {
+                if (!JToken.DeepEquals(before[after.Key], after.Value))
+                {
+                    alsoChanged.Add(new JObject { ["path"] = "Settings", ["property"] = after.Key, ["old"] = before[after.Key], ["new"] = after.Value });
+                }
+            }
+            if (alsoChanged.Count > 0)
+            {
+                result["alsoChanged"] = alsoChanged;
+            }
+            result["unsaved"] = Unsaved(frontEnd);
+            return Result(result);
         }
 
         private static JObject Undo(IProjectFrontEnd frontEnd, JObject arguments, ScriptRefresh refresh)

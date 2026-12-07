@@ -41,10 +41,13 @@ namespace AGS.Editor.Components
             get { return ComponentIDs.Inventory; }
         }
 
-        private InventoryItem AddNewItem(InventoryItem newItem, string baseScriptName)
+        protected override string ListPath
         {
-            newItem.ID = _agsEditor.CurrentGame.RootInventoryItemFolder.GetAllItemsCount();
-            newItem.ScriptName = _agsEditor.GetFirstAvailableScriptName(baseScriptName);
+            get { return "InventoryItems"; }
+        }
+
+        private InventoryItem AddNewItem(InventoryItem newItem)
+        {
             string newNodeID;
             if (_itemRightClicked != null)
                 newNodeID = AddSingleItem(newItem, GetNodeIDForFolder(FindFolderThatContainsItem(GetRootFolder(), _itemRightClicked)));
@@ -58,9 +61,7 @@ namespace AGS.Editor.Components
         {
             if (controlID == COMMAND_NEW_ITEM)
             {
-                InventoryItem newItem = new InventoryItem();
-                AddNewItem(newItem, "iInvItem");
-                newItem.DisplayName = "New inventory item";
+                AddNewItem((InventoryItem)EntityPaths.New(_agsEditor.CurrentGame, ListPath, null));
             }
             else if (controlID == COMMAND_DELETE_ITEM)
             {
@@ -79,7 +80,9 @@ namespace AGS.Editor.Components
                 if (newItem == null)
                     return;
                 newItem.Interactions.Schema = InteractionSchema.Instance; // schema reference is lost when deserializing
-                AddNewItem(newItem, newItem.ScriptName);
+                newItem.ID = _agsEditor.CurrentGame.RootInventoryItemFolder.GetAllItemsCount();
+                newItem.ScriptName = _agsEditor.GetFirstAvailableScriptName(newItem.ScriptName);
+                AddNewItem(newItem);
             }
             else if (controlID == COMMAND_CHANGE_ID)
             {
@@ -131,16 +134,8 @@ namespace AGS.Editor.Components
             ShowOrAddPane(item);
         }
 
-        private void DeleteInventoryItem(InventoryItem inventoryItem)
+        private void ClosePane(InventoryItem inventoryItem)
         {
-            int removingID = inventoryItem.ID;
-            foreach (InventoryItem item in _agsEditor.CurrentGame.RootInventoryItemFolder.AllItemsFlat)
-            {
-                if (item.ID > removingID)
-                {
-                    item.ID--;
-                }
-            }
             ContentDocument document;
             if (_documents.TryGetValue(inventoryItem, out document))
             {
@@ -151,7 +146,16 @@ namespace AGS.Editor.Components
 
         protected override void DeleteResourcesUsedByItem(InventoryItem item)
         {
-            DeleteInventoryItem(item);
+            EntityPaths.Remove(_agsEditor.CurrentGame, ListPath, item);
+            ClosePane(item);
+        }
+
+        protected override void ItemChangedByCommand(InventoryItem item, bool removed)
+        {
+            if (removed)
+            {
+                ClosePane(item);
+            }
         }
 
 		private void ShowOrAddPane(InventoryItem chosenItem)

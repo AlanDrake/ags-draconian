@@ -273,6 +273,22 @@ namespace AGS.Editor
         }
 
         /// <summary>
+        /// A command put the character into the game or took it out (RoomsComponent.ListChangedByCommand), the character
+        /// of this room: the table of the room's characters is made again, and a removed character is no longer selected.
+        /// </summary>
+        public void CharacterListChangedByCommand(Character character, bool removed)
+        {
+            InitRoomItemRefs(CollectItemRefs());
+            if (removed && (_selectedObject == character || _lastSelectedObject == character))
+            {
+                _selectedObject = null;
+                _lastSelectedObject = null;
+            }
+            OnItemsChanged?.Invoke(this, null);
+            _panel.Invalidate();
+        }
+
+        /// <summary>
         /// Initialize dictionary of current item references.
         /// </summary>
         private SortedDictionary<string, Character> CollectItemRefs()

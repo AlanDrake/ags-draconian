@@ -85,6 +85,7 @@
     <Compile Include="Changes\IProjectCommand.cs" />
     <Compile Include="Changes\ImportSpritesCommand.cs" />
     <Compile Include="Changes\LinkHandlersCommand.cs" />
+    <Compile Include="Changes\ListChangeCommand.cs" />
     <Compile Include="Changes\ProjectDocument.cs" />
     <Compile Include="Changes\NothingChangedException.cs" />
     <Compile Include="Changes\ObjectGoneException.cs" />
@@ -118,6 +119,7 @@
     <Compile Include="Model\EventDescription.cs" />
     <Compile Include="Model\EventLink.cs" />
     <Compile Include="Model\EventLinks.cs" />
+    <Compile Include="Model\ListPlace.cs" />
     <Compile Include="Model\ProjectScripts.cs" />
     <Compile Include="Model\PropertyAccess.cs" />
     <Compile Include="Model\PropertyDescription.cs" />

@@ -345,7 +345,9 @@ namespace AGS.Editor
         /// </summary>
         protected void UpdateObjectRef(TThing obj, string oldID)
         {
-            if (!RoomItemRefs.ContainsKey(oldID))
+            // Another object under the old key: the table was made again since the ID changed (a command's list change)
+            TThing atOldID;
+            if (!RoomItemRefs.TryGetValue(oldID, out atOldID) || !ReferenceEquals(atOldID, obj))
                 return;
             string newID = GetItemID(obj);
             if (newID == oldID)

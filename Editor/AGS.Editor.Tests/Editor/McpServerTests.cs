@@ -130,7 +130,7 @@ namespace AGS.Editor
             JArray tools = (JArray)Answer(Request(2, "tools/list"))["result"]["tools"];
 
             Assert.That(tools.Select(t => (string)t["name"]), Is.EqualTo(new[] {
-                "get_state", "list", "describe", "get", "picture", "set", "import_sprites", "replace_sprites", "undo", "redo", "save_all", "build", "compile" }));
+                "get_state", "list", "describe", "get", "picture", "set", "import_sprites", "replace_sprites", "create", "delete", "undo", "redo", "save_all", "build", "compile" }));
             foreach (JObject tool in tools)
             {
                 Assert.That((string)tool["description"], Is.Not.Empty);
@@ -220,7 +220,7 @@ namespace AGS.Editor
             JObject call = CompleteResult(Answer(Request(2, "tools/call", "{\"name\":\"get_state\",\"arguments\":{}," + Meta() + "}")));
 
             Assert.That(list["tools"].Select(t => (string)t["name"]), Is.EqualTo(new[] {
-                "get_state", "list", "describe", "get", "picture", "set", "import_sprites", "replace_sprites", "undo", "redo", "save_all", "build", "compile" }));
+                "get_state", "list", "describe", "get", "picture", "set", "import_sprites", "replace_sprites", "create", "delete", "undo", "redo", "save_all", "build", "compile" }));
             AssertCacheable(list);
             Assert.That((bool)call["isError"], Is.True);
             Assert.That((string)call["content"][0]["text"], Is.EqualTo("No project is open in the editor."));

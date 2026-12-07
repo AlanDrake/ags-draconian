@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using AGS.Controls;
 using AGS.Types;
 using AGS.Editor.Resources;
@@ -54,6 +55,42 @@ namespace AGS.Editor.Components
         protected string _rightClickedID;
 
         protected virtual bool CreateItemsAtTop { get { return false; } }
+
+        // The path of the component's list where the model's rows put an item in and take it out (EntityPaths.Insert,
+        // Remove: the others' IDs move with it), which the component's DeleteResourcesUsedByItem calls; null for a list
+        // that the component changes itself
+        protected virtual string ListPath { get { return null; } }
+
+        // After a command put the item into the list or took it out (ListChangedByCommand), with the tree made again:
+        // the component's own part, such as a removed item's pane
+        protected virtual void ItemChangedByCommand(ItemType item, bool removed)
+        {
+        }
+
+        public override void ListChangedByCommand(object holder, object item, bool removed)
+        {
+            if (ListPath == null || holder != _agsEditor.CurrentGame || !(item is ItemType))
+            {
+                return;
+            }
+            RePopulateTreeView(_guiController.ProjectTree.SelectedNodeID ?? TOP_LEVEL_COMMAND_ID);
+            ItemChangedByCommand((ItemType)item, removed);
+        }
+
+        // Why an item of the folder or of its subfolders is not deleted (EntityPaths.RemoveRefusal), the first found:
+        // the folder's items, then each subfolder's; null when none is refused
+        private string RemoveRefusal(FolderType folder)
+        {
+            foreach (ItemType item in folder.Items)
+            {
+                string refusal = EntityPaths.RemoveRefusal(_agsEditor.CurrentGame, item);
+                if (refusal != null)
+                {
+                    return refusal;
+                }
+            }
+            return folder.SubFolders.Select(RemoveRefusal).FirstOrDefault(refusal => refusal != null);
+        }
 
         public BaseComponentWithFolders(GUIController guiController, AGSEditor agsEditor, string topLevelCommandId)
             : base(guiController, agsEditor)
@@ -115,7 +152,12 @@ namespace AGS.Editor.Components
 
         private void DeleteFolder(FolderType deleteThis)
         {
-            if (CanFolderBeDeleted(deleteThis))
+            string refusal = ListPath != null ? RemoveRefusal(deleteThis) : null;
+            if (refusal != null)
+            {
+                _guiController.ShowMessage(refusal, MessageBoxIconType.Warning);
+            }
+            else if (CanFolderBeDeleted(deleteThis))
             {
                 DeleteResourcesUsedByFolder(deleteThis);
 
@@ -134,7 +176,11 @@ namespace AGS.Editor.Components
         protected void DeleteSingleItem(ItemType item)
         {
             FolderType parentFolder = this.FindFolderThatContainsItem(this.GetRootFolder(), item);
-            parentFolder.Items.Remove(item);
+            if (ListPath == null)
+            {
+                parentFolder.Items.Remove(item);
+            }
+            // With a ListPath, this takes the item out (EntityPaths.Remove)
             DeleteResourcesUsedByItem(item);
             RePopulateTreeView(GetNodeIDForFolder(parentFolder));
             _guiController.ProjectTree.ExpandNode(this, GetNodeIDForFolder(parentFolder));
@@ -147,13 +193,19 @@ namespace AGS.Editor.Components
 
         protected string AddSingleItem(ItemType item, string parentFolderID)
         {
-            if (CreateItemsAtTop)
+            FolderType folder = _folders[parentFolderID];
+            if (ListPath != null)
             {
-                _folders[parentFolderID].Items.Insert(0, item);
+                EntityPaths.Insert(_agsEditor.CurrentGame, ListPath, item,
+                    new ListPlace(folder, CreateItemsAtTop ? 0 : folder.Items.Count, ((IHasID)item).ID));
+            }
+            else if (CreateItemsAtTop)
+            {
+                folder.Items.Insert(0, item);
             }
             else
             {
-                _folders[parentFolderID].Items.Add(item);
+                folder.Items.Add(item);
             }
 
             _guiController.ProjectTree.StartFromNode(this, parentFolderID);

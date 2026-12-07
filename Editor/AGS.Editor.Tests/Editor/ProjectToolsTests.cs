@@ -986,7 +986,9 @@ namespace AGS.Editor
                 .And.Contain("scriptHasDefaultHandler").And.Contain("scriptHasFunction").And.Contain("event:").And.Contain("ScriptModule")
                 .And.Contain("/Properties").And.Contain("default"));
             Assert.That(text("get"), Does.Contain("event").And.Contain("the path of the object's custom properties").And.Contain("notes"));
-            Assert.That(text("set"), Does.Contain("null or the empty text").And.Contain("does not write the function")
+            // What an event takes is its kind's note, to which set points (kindNotes)
+            Assert.That(PropertyAccess.KindNote(PropertyAccess.KIND_EVENT), Does.Contain("null or \"\" takes the link away").And.Contain("writes no function"));
+            Assert.That(text("set"), Does.Contain("kindNotes").And.Contain("also one that the script lacks")
                 .And.Contain("/Properties").And.Contain("stored").And.Contain("alsoChanged").And.Contain("other objects"));
             Assert.That(text("list"), Does.Contain("Properties"));
             Assert.That(ProjectTools.Instructions, Does.Not.Contain("the events of any object"));
@@ -2877,6 +2879,152 @@ namespace AGS.Editor
             Assert.That(_frontEnd.SpriteStore.Calls.Last(), Is.EqualTo("Put 1 sprite 1"), "the first sprite put back");
             Assert.That(Error("replace_sprites", "{\"file\":\"hero.png\"}"), Does.Contain("sprites"));
             Assert.That(Error("replace_sprites", "{\"sprites\":[1]}"), Does.Contain("file"));
+        }
+
+        // --- create, delete ---
+
+        // create gives each element's path, ID, name and type, and set's changes where values were given; one undo takes
+        // the whole call back
+        [Test]
+        public void CreateGivesTheElementsItMadeWithTheirChanges()
+        {
+            int characters = _project.Game.Characters.Count;
+            JObject result = Ok("create", "{\"path\":\"Characters\",\"values\":{\"ScriptName\":\"cGuard\",\"AnimationDelay\":7}}");
+
+            JObject created = (JObject)result["created"].Single();
+            Assert.That((string)created["path"], Is.EqualTo("Characters/cGuard"));
+            Assert.That((int)created["id"], Is.EqualTo(characters));
+            Assert.That((string)created["name"], Is.EqualTo("cGuard"));
+            Assert.That((string)created["type"], Is.EqualTo("Character"));
+            Assert.That(created["changes"].Select(c => (string)c["property"]), Is.EqualTo(new[] { "ScriptName", "AnimationDelay" }));
+            Assert.That((int)created["changes"][1]["new"], Is.EqualTo(7));
+            Assert.That(result["unsaved"].Select(d => (string)d), Is.EqualTo(new[] { "Game.agf" }));
+            Assert.That(Character("cGuard").AnimationDelay, Is.EqualTo(7));
+
+            JObject frames = Ok("create", "{\"path\":\"Views/1/Loops/0/Frames\",\"values\":[{\"Delay\":2},{},{\"Delay\":4}]}");
+            int first = _project.Game.FindViewByID(1).Loops[0].Frames.Count - 3;
+            Assert.That(frames["created"].Select(c => (string)c["path"]), Is.EqualTo(new[] { first, first + 1, first + 2 }
+                .Select(n => "Views/VIEW1/Loops/0/Frames/" + n)));
+            Assert.That(frames["created"].Select(c => c["changes"] != null), Is.EqualTo(new[] { true, false, true }));
+            Assert.That(frames["created"][0]["name"].Type, Is.EqualTo(JTokenType.Null));
+
+            JObject button = Ok("create", "{\"path\":\"GUIs/gGui2/Controls\",\"type\":\"GUIButton\",\"values\":{\"ScriptName\":\"btnOk\",\"Left\":10}}");
+            Assert.That((string)button["created"][0]["path"], Is.EqualTo("GUIs/gGui2/Controls/btnOk"));
+            Assert.That((string)button["created"][0]["type"], Is.EqualTo("GUIButton"));
+
+            Assert.That((string)Ok("undo")["undone"], Is.EqualTo("Create GUIs/gGui2/Controls/btnOk"));
+            Assert.That((string)Ok("undo")["undone"], Is.EqualTo("Create 3 elements in Views/VIEW1/Loops/0/Frames"));
+            Assert.That(_project.Game.FindViewByID(1).Loops[0].Frames.Count, Is.EqualTo(first));
+            Ok("undo");
+            Assert.That(_project.Game.Characters.Count, Is.EqualTo(characters));
+            Assert.That(Ok("get_state")["unsaved"], Is.Empty);
+        }
+
+        // What create refuses changes nothing and leaves no step: a list it does not take (the lists it takes are named),
+        // a type missing, unknown or not taken, a folder that is not there, a value that set refuses
+        [Test]
+        public void CreateRefusesBeforeItLeavesAnything()
+        {
+            int characters = _project.Game.Characters.Count;
+            Assert.That(Error("create", "{\"path\":\"Dialogs\"}"), Does.Contain("Characters").And.Contain("Rooms/*/Objects"));
+            Assert.That(Error("create", "{\"path\":\"Characters/cOne\"}"), Does.Contain("Characters"));
+            Assert.That(Error("create", "{\"path\":\"GUIs\"}"), Does.Contain("NormalGUI").And.Contain("TextWindowGUI"));
+            Assert.That(Error("create", "{\"path\":\"GUIs/gGui2/Controls\",\"type\":\"GUIWindow\"}"), Does.Contain("GUIWindow"));
+            Assert.That(Error("create", "{\"path\":\"Characters\",\"type\":\"Character\"}"), Does.Contain("type"));
+            Assert.That(Error("create", "{\"path\":\"Characters\",\"folder\":\"NPCs\"}"), Does.Contain("NPCs"));
+            Assert.That(Error("create", "{\"path\":\"Views/VIEW1/Loops\",\"folder\":\"NPCs\"}"), Does.Contain("folder"));
+            Assert.That(Error("create", "{\"path\":\"Characters\",\"values\":[]}"), Does.Contain("values"));
+            Assert.That(Error("create", "{\"path\":\"Characters\",\"values\":5}"), Does.Contain("an object or an array"));
+            Assert.That(Error("create", "{\"path\":\"Characters\",\"values\":[{},{\"ScriptName\":\"cOne\"}]}"), Does.Contain("ScriptName"));
+            Assert.That(Error("create", "{\"path\":\"Characters\",\"values\":{\"NoSuch\":1}}"), Does.Contain("NoSuch"));
+
+            Assert.That(_project.Game.Characters.Count, Is.EqualTo(characters));
+            Assert.That(_frontEnd.Changes.CanUndo, Is.False);
+            Assert.That(_project.AllFilesCurrent(), Is.True);
+        }
+
+        // delete gives the path and how many others got a new ID; undo puts the element back
+        [Test]
+        public void DeleteGivesThePathAndTheElementsRenumbered()
+        {
+            Character one = Character("cOne");
+            int above = _project.Game.Characters.Count(c => c.ID > one.ID);
+            JObject result = Ok("delete", "{\"path\":\"Characters/cOne\"}");
+
+            Assert.That((string)result["deleted"], Is.EqualTo("Characters/cOne"));
+            Assert.That((int)result["renumbered"], Is.EqualTo(above));
+            Assert.That(result["unsaved"].Select(d => (string)d), Is.EqualTo(new[] { "Game.agf" }));
+            Assert.That(_project.Game.Characters, Does.Not.Contain(one));
+            Assert.That((int)Ok("delete", "{\"path\":\"Views/VDYNAMIC\"}")["renumbered"], Is.EqualTo(0), "a view keeps the others' IDs");
+
+            Ok("undo");
+            Assert.That((string)Ok("undo")["undone"], Is.EqualTo("Delete Characters/cOne"));
+            Assert.That(Character("cOne"), Is.SameAs(one));
+            Assert.That(_project.AllFilesCurrent(), Is.True);
+        }
+
+        // A GUI's delete names the settings that it changed, as get gives them and as set names what else changed
+        // (alsoChanged), with their path: a setting that named the GUI deleted is none; one that names a GUI above it
+        // follows that GUI's new ID, and still names the same GUI, so it is not listed. A delete that changed none has
+        // no alsoChanged
+        [Test]
+        public void ADeleteOfAGUINamesTheSettingsItChanged()
+        {
+            GUI textWindow = _project.Game.GUIs.Single(g => g.Name == "gTextWindow1");
+            GUI normal = _project.Game.GUIs.Single(g => g.Name == "gGui2");
+            Assert.That(normal.ID, Is.LessThan(textWindow.ID));
+            int id = textWindow.ID;
+            _project.Game.Settings.TextWindowGUI = id;
+            _project.Game.Settings.ThoughtGUI = 0;
+            _project.Game.Settings.DialogOptionsGUI = 0;
+
+            JObject result = Ok("delete", "{\"path\":\"GUIs/gGui2\"}");
+            Assert.That(result["alsoChanged"], Is.Null);
+            Assert.That(_project.Game.Settings.TextWindowGUI, Is.EqualTo(id - 1).And.EqualTo(textWindow.ID));
+
+            result = Ok("delete", "{\"path\":\"GUIs/gTextWindow1\"}");
+            JObject changed = (JObject)result["alsoChanged"].Single();
+            Assert.That((string)changed["path"], Is.EqualTo("Settings"));
+            Assert.That((string)changed["property"], Is.EqualTo("TextWindowGUI"));
+            Assert.That((string)changed["old"], Is.EqualTo("gTextWindow1"));
+            Assert.That((string)changed["new"], Is.EqualTo("(None)"));
+            Assert.That(_project.Game.Settings.TextWindowGUI, Is.EqualTo(0));
+
+            Ok("undo");
+            Ok("undo");
+            Assert.That(_project.Game.Settings.TextWindowGUI, Is.EqualTo(id));
+            Assert.That(Ok("delete", "{\"path\":\"Characters/cOne\"}")["alsoChanged"], Is.Null);
+        }
+
+        [Test]
+        public void DeleteRefusesThePlayerAViewInUseAndWhatItDoesNotTake()
+        {
+            Assert.That(Error("delete", "{\"path\":\"Characters/" + _project.Game.PlayerCharacter.ScriptName + "\"}"), Does.Contain("player"));
+            Assert.That(Error("delete", "{\"path\":\"Views/VIEW1\"}"), Does.Contain("Normal view for character"));
+            Assert.That(Error("delete", "{\"path\":\"Dialogs/dDialog1\"}"), Does.Contain("Rooms/*/Objects"));
+            Assert.That(Error("delete", "{\"path\":\"Characters\"}"), Does.Contain("Characters"));
+            Assert.That(Error("delete", "{\"path\":\"Characters/cNobody\"}"), Does.Contain("cNobody"));
+            Assert.That(_frontEnd.Changes.CanUndo, Is.False);
+        }
+
+        // The texts of create and delete say what they do to files and to the undo history; the instructions name them
+        // and the kinds they do not make
+        [Test]
+        public void TheToolTextsSayWhatCreateAndDeleteDo()
+        {
+            Func<string, JObject> tool = name => (JObject)ProjectTools.ListTools().Single(t => (string)t["name"] == name);
+            foreach (string name in new[] { "create", "delete" })
+            {
+                Assert.That((bool)tool(name)["annotations"]["readOnlyHint"], Is.False, name);
+                Assert.That((bool)tool(name)["annotations"]["idempotentHint"], Is.False, name);
+                Assert.That((string)tool(name)["description"], Does.Contain("undo"), name);
+            }
+            Assert.That((string)tool("create")["description"], Does.Contain("until save_all"));
+            Assert.That((string)tool("create")["inputSchema"]["properties"]["type"]["description"], Does.Contain("40 by 20").And.Contain("TextWindowGUI"));
+            Assert.That((string)tool("create")["inputSchema"]["properties"]["path"]["description"], Does.Contain("Rooms/3/Objects"));
+            Assert.That(((string)tool("create")["description"]).Length, Is.AtMost(600));
+            Assert.That(((string)tool("delete")["description"]).Length, Is.AtMost(350));
+            Assert.That(ProjectTools.Instructions, Does.Contain("create and delete").And.Not.Contain("the creation and deletion of objects"));
         }
     }
 }

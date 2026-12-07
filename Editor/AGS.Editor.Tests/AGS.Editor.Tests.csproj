@@ -150,6 +150,7 @@
     <Compile Include="Editor\PropertyAccessTests.cs" />
     <Compile Include="Editor\ScriptNamesTests.cs" />
     <Compile Include="Editor\SetPropertiesCommandTests.cs" />
+    <Compile Include="Editor\ListChangeCommandTests.cs" />
     <Compile Include="Editor\SweepValues.cs" />
     <Compile Include="Editor\TestFrontEnd.cs" />
     <Compile Include="Editor\TestProject.cs" />

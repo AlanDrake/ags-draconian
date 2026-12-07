@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
+using System.Text;
 
 namespace AGS.Editor
 {
@@ -52,7 +53,11 @@ namespace AGS.Editor
         // lists of an element, and for a root list kept in folders, the folder of each element. The object
         // that a path to an element resolves to is Open's, the element itself where the list has none (a
         // room of the game's list is the whole room held in memory), with its type's name; Held's is that object
-        // where it is in memory already, null where it is not (no room's file is read for it)
+        // where it is in memory already, null where it is not (no room's file is read for it).
+        // For a list whose elements the editor makes and deletes (null for the others): New (the game, the holder,
+        // a type of Types, the type names of a list of several types), the place at the end of a folder of a list
+        // kept in folders (FolderEnd: the folder's path, the ID), Insert (the place taken) and Remove (the place
+        // of the Insert it takes back, or null; the place it had), what refuses a put-back (InsertRefusal, or null)
         private sealed class Collection : Row
         {
             public Func<Game, object, object> Held = (game, item) => item;
@@ -66,7 +71,190 @@ namespace AGS.Editor
             public Func<Game, Dictionary<object, string>> Folders;
             public Func<Game, object, object> Open = (game, item) => item;
             public Func<object, string> TypeName = item => item.GetType().Name;
+            public string[] Types;
+            public Func<Game, object, string, object> New;
+            public Func<Game, string, int, ListPlace> FolderEnd;
+            public Func<Game, object, object, ListPlace, ListPlace> Insert;
+            public Func<Game, object, object, ListPlace, ListPlace> Remove;
+            public Func<Game, object, object, ListPlace, string> InsertRefusal = (game, holder, item, place) => null;
         }
+
+        // --- the rows' Insert and Remove ---
+
+        // The folders of a folder tree, each with its path as list gives a folder (empty for the root)
+        private static Dictionary<object, string> AllFolders<TItem, TFolder>(TFolder root)
+            where TItem : IToXml
+            where TFolder : BaseFolderCollection<TItem, TFolder>
+        {
+            return FolderPaths(root, folder => folder.SubFolders, folder => folder.Name, folder => new object[] { folder });
+        }
+
+        // The place at the end of the folder of the path, for a list kept in folders; a folder that does not exist is
+        // refused with the folders there are
+        private static ListPlace FolderEnd<TItem, TFolder>(TFolder root, string listName, string path, int id)
+            where TItem : IToXml
+            where TFolder : BaseFolderCollection<TItem, TFolder>
+        {
+            const int LISTED = 30;
+            Dictionary<object, string> folders = AllFolders<TItem, TFolder>(root);
+            TFolder folder = (TFolder)folders.FirstOrDefault(f => f.Value == (path ?? string.Empty)).Key;
+            if (folder == null)
+            {
+                List<string> names = folders.Values.OrderBy(f => f, StringComparer.Ordinal).Select(f => f.Length == 0 ? "\"\" (the root)" : f).ToList();
+                throw new AGSEditorException(listName + " has no folder " + path + ". Its folders (" + names.Count + "): " +
+                    string.Join(", ", names.Take(LISTED)) + (names.Count > LISTED ? " and " + (names.Count - LISTED) + " more." : "."));
+            }
+            return new ListPlace(folder, folder.Items.Count, id);
+        }
+
+        // The element into its folder at the place's index, with the place's ID: where renumber, the IDs at and above it
+        // move up (an ID past the elements' count is their count); else the ID is the element's own
+        private static ListPlace InsertInFolders<TItem, TFolder>(TFolder root, TItem item, ListPlace place, bool renumber)
+            where TItem : class, IHasID, IToXml
+            where TFolder : BaseFolderCollection<TItem, TFolder>
+        {
+            var folder = (TFolder)place.Folder;
+            int index = Math.Min(place.Index, folder.Items.Count);
+            int id = renumber ? Math.Min(place.ID, root.GetAllItemsCount()) : place.ID;
+            if (renumber)
+            {
+                foreach (TItem other in root.AllItemsFlat.Where(other => other.ID >= id))
+                {
+                    other.ID++;
+                }
+            }
+            item.ID = id;
+            folder.Items.Insert(index, item);
+            return new ListPlace(folder, index, id);
+        }
+
+        // The element out of its folder: where renumber, the IDs above it move down
+        private static ListPlace RemoveFromFolders<TItem, TFolder>(TFolder root, TItem item, bool renumber)
+            where TItem : class, IHasID, IToXml
+            where TFolder : BaseFolderCollection<TItem, TFolder>
+        {
+            var folder = (TFolder)AllFolders<TItem, TFolder>(root).Keys.First(f => ((TFolder)f).Items.Contains(item));
+            int index = folder.Items.IndexOf(item);
+            folder.Items.RemoveAt(index);
+            List<TItem> above = renumber ? root.AllItemsFlat.Where(other => other.ID > item.ID).ToList() : new List<TItem>();
+            foreach (TItem other in above)
+            {
+                other.ID--;
+            }
+            return new ListPlace(folder, index, item.ID, null, false, above.Count);
+        }
+
+        // The refusal of a put-back into a folder that is no longer in the tree
+        private static string FolderGone<TItem, TFolder>(TFolder root, ListPlace place)
+            where TItem : IToXml
+            where TFolder : BaseFolderCollection<TItem, TFolder>
+        {
+            return AllFolders<TItem, TFolder>(root).ContainsKey(place.Folder) ? null : "its folder is no longer in the project";
+        }
+
+        // The element into a list without folders whose IDs are the places of its elements: at the place's index, with
+        // its ID, the IDs at and above it moving up
+        private static ListPlace InsertInList<T>(IList<T> list, T item, ListPlace place) where T : class, IHasID
+        {
+            int id = Math.Min(place.ID, list.Count);
+            foreach (T other in list.Where(other => other.ID >= id))
+            {
+                other.ID++;
+            }
+            item.ID = id;
+            int index = Math.Min(place.Index, list.Count);
+            list.Insert(index, item);
+            return new ListPlace(null, index, id);
+        }
+
+        private static ListPlace RemoveFromList<T>(IList<T> list, T item) where T : class, IHasID
+        {
+            int index = list.IndexOf(item);
+            list.RemoveAt(index);
+            List<T> above = list.Where(other => other.ID > item.ID).ToList();
+            foreach (T other in above)
+            {
+                other.ID--;
+            }
+            return new ListPlace(null, index, item.ID, null, false, above.Count);
+        }
+
+        // A new element's default colors are palette indexes, in the game's color depth
+        private static T WithColorsOfTheGame<T>(Game game, T element, Action<T, GameColors.RemapColorProperty> remap)
+        {
+            remap(element, GameColors.ToGameDepth(game, GameColorDepth.Palette));
+            return element;
+        }
+
+        // The settings that name a GUI by its ID, 0 for none, which follow the GUIs' IDs
+        private sealed class GUISetting
+        {
+            public string Name;
+            public Func<Settings, int> Get;
+            public Action<Settings, int> Set;
+        }
+
+        private static readonly GUISetting[] GUISettings =
+        {
+            new GUISetting { Name = nameof(Settings.TextWindowGUI), Get = s => s.TextWindowGUI, Set = (s, v) => s.TextWindowGUI = v },
+            new GUISetting { Name = nameof(Settings.DialogOptionsGUI), Get = s => s.DialogOptionsGUI, Set = (s, v) => s.DialogOptionsGUI = v },
+            new GUISetting { Name = nameof(Settings.ThoughtGUI), Get = s => s.ThoughtGUI, Set = (s, v) => s.ThoughtGUI = v },
+        };
+
+        // A GUI out of its folder, as the editor's delete has always moved the settings: one that named it is 0 (none), one
+        // above it moves down; the place names those made 0, with the values they had
+        private static ListPlace RemoveGUI(Game game, GUI gui)
+        {
+            ListPlace had = RemoveFromFolders(game.RootGUIFolder, gui, true);
+            var madeNone = new Dictionary<string, int>();
+            foreach (GUISetting setting in GUISettings)
+            {
+                int value = setting.Get(game.Settings);
+                int moved = value == had.ID ? 0 : value > had.ID ? value - 1 : value;
+                if (moved == 0 && value != 0)
+                {
+                    madeNone[setting.Name] = value;
+                }
+                setting.Set(game.Settings, moved);
+            }
+            return new ListPlace(had.Folder, had.Index, had.ID, null, false, had.Renumbered, madeNone);
+        }
+
+        // A GUI into its folder: a setting at or above its ID moves up (0 stays none), and each that the place made 0
+        // and that is 0 still gets back its value, from the ID the GUI takes now
+        private static ListPlace InsertGUI(Game game, GUI gui, ListPlace place)
+        {
+            ListPlace taken = InsertInFolders(game.RootGUIFolder, gui, place, true);
+            foreach (GUISetting setting in GUISettings)
+            {
+                int value = setting.Get(game.Settings);
+                int had;
+                if (value == 0 && place.SettingsMadeNone.TryGetValue(setting.Name, out had))
+                {
+                    setting.Set(game.Settings, had - place.ID + taken.ID);
+                }
+                else if (value > 0 && value >= taken.ID)
+                {
+                    setting.Set(game.Settings, value + 1);
+                }
+            }
+            return taken;
+        }
+
+        private const string TEXT_WINDOW_CONTROLS = "A text window GUI's controls are its eight edges, which it always has: create and " +
+            "delete do not change them.";
+
+        // The controls that a GUI's New makes, at 0, 0, 40 by 20, by type name
+        private static readonly KeyValuePair<string, Func<GUIControl>>[] NewControls =
+        {
+            new KeyValuePair<string, Func<GUIControl>>(typeof(GUIButton).Name, () => new GUIButton(0, 0, 40, 20)),
+            // Labels are not clickable by default
+            new KeyValuePair<string, Func<GUIControl>>(typeof(GUILabel).Name, () => new GUILabel(0, 0, 40, 20) { Clickable = false }),
+            new KeyValuePair<string, Func<GUIControl>>(typeof(GUITextBox).Name, () => new GUITextBox(0, 0, 40, 20)),
+            new KeyValuePair<string, Func<GUIControl>>(typeof(GUIListBox).Name, () => new GUIListBox(0, 0, 40, 20)),
+            new KeyValuePair<string, Func<GUIControl>>(typeof(GUISlider).Name, () => new GUISlider(0, 0, 40, 20)),
+            new KeyValuePair<string, Func<GUIControl>>(typeof(GUIInventory).Name, () => new GUIInventory(0, 0, 40, 20)),
+        };
 
         // The folder of each element of a folder tree: the names of its folders from the root down, joined
         // with '/', without the root's own name (empty in the root). One walk of the tree for a whole list,
@@ -109,6 +297,14 @@ namespace AGS.Editor
             Name = "Frames",
             Items = loop => ((ViewLoop)loop).Frames,
             ID = (loop, frame) => ((ViewFrame)frame).ID,
+            New = (game, loop, type) =>
+            {
+                var frame = new ViewFrame(((ViewLoop)loop).Frames.Count);
+                frame.Image = NewFrameImage(game, (ViewLoop)loop, frame.ID);
+                return frame;
+            },
+            Insert = (game, loop, frame, place) => InsertInList(((ViewLoop)loop).Frames, (ViewFrame)frame, place),
+            Remove = (game, loop, frame, insertedAt) => RemoveFromList(((ViewLoop)loop).Frames, (ViewFrame)frame),
         };
 
         private static readonly Collection ViewLoops = new Collection
@@ -117,8 +313,14 @@ namespace AGS.Editor
             Items = view => ((View)view).Loops,
             ID = (view, loop) => ((ViewLoop)loop).ID,
             Children = new[] { ViewFrames },
+            New = (game, view, type) => new ViewLoop(((View)view).Loops.Count),
+            Insert = (game, view, loop, place) => InsertInList(((View)view).Loops, (ViewLoop)loop, place),
+            Remove = (game, view, loop, insertedAt) => RemoveFromList(((View)view).Loops, (ViewLoop)loop),
         };
 
+        // A GUI's controls: a new one at the end of the z-order; a delete brings it to the front first (GUI.DeleteControl),
+        // so that the others' z-orders close the gap, and its undo puts it back at its own, those at and above it moving
+        // up. A text window GUI's controls are its edges, which do not change
         private static readonly Collection GUIControls = new Collection
         {
             Name = "Controls",
@@ -126,9 +328,53 @@ namespace AGS.Editor
             ID = (gui, control) => ((GUIControl)control).ID,
             Key = control => ((GUIControl)control).ScriptName,
             Label = control => ((GUIControl)control).ScriptName,
+            Types = NewControls.Select(c => c.Key).ToArray(),
+            New = (game, holder, type) =>
+            {
+                var gui = (GUI)holder;
+                if (!(gui is NormalGUI))
+                {
+                    throw new AGSEditorException(TEXT_WINDOW_CONTROLS);
+                }
+                GUIControl control = WithColorsOfTheGame<GUIControl>(game, NewControls.First(c => c.Key == type).Value(), GameColors.RemapColorProperties);
+                control.ScriptName = ScriptNames.GetFirstAvailableScriptName(game, control.ControlType);
+                control.ZOrder = gui.Controls.Count;
+                control.Parent = gui;
+                control.ID = gui.Controls.Count;
+                return control;
+            },
+            Insert = (game, holder, item, place) =>
+            {
+                var gui = (GUI)holder;
+                var control = (GUIControl)item;
+                int zOrder = Math.Min(place.ZOrder ?? control.ZOrder, gui.Controls.Count);
+                foreach (GUIControl other in gui.Controls.Where(other => other.ZOrder >= zOrder))
+                {
+                    other.ZOrder++;
+                }
+                ListPlace taken = InsertInList(gui.Controls, control, place);
+                control.ZOrder = zOrder;
+                control.Parent = gui;
+                return new ListPlace(null, taken.Index, taken.ID, zOrder);
+            },
+            Remove = (game, holder, item, insertedAt) =>
+            {
+                var gui = (GUI)holder;
+                var control = (GUIControl)item;
+                if (!(gui is NormalGUI))
+                {
+                    throw new AGSEditorException(TEXT_WINDOW_CONTROLS);
+                }
+                int index = gui.Controls.IndexOf(control);
+                int zOrder = control.ZOrder;
+                int above = gui.Controls.Count(other => other.ID > control.ID);
+                gui.DeleteControl(control);
+                return new ListPlace(null, index, control.ID, zOrder, false, above);
+            },
         };
 
-        // A room's contents: elements by script name, else by ID (an ID is the element's place in its list)
+        // A room's contents: elements by script name, else by ID (an ID is the element's place in its list). A new object
+        // is named oObject from 0 within the room, and has the room's script module
         private static readonly Collection RoomObjects = new Collection
         {
             Name = "Objects",
@@ -136,6 +382,25 @@ namespace AGS.Editor
             ID = (room, item) => ((RoomObject)item).ID,
             Key = item => ((RoomObject)item).ScriptName,
             Label = item => ((RoomObject)item).ScriptName,
+            New = (game, holder, type) =>
+            {
+                var room = (Room)holder;
+                if (room.Objects.Count >= Room.MAX_OBJECTS)
+                {
+                    throw new AGSEditorException("This room already has the maximum " + Room.MAX_OBJECTS + " objects.");
+                }
+                var obj = new RoomObject(room);
+                obj.ID = room.Objects.Count;
+                obj.ScriptName = ScriptNames.GetFirstAvailableScriptName(game, "oObject", 0, room);
+#pragma warning disable 0612
+                obj.Interactions.ScriptModule = room.Interactions.ScriptModule;
+#pragma warning restore 0612
+                return obj;
+            },
+            Insert = (game, room, obj, place) => InsertInList(((Room)room).Objects, (RoomObject)obj, place),
+            Remove = (game, room, obj, insertedAt) => RemoveFromList(((Room)room).Objects, (RoomObject)obj),
+            InsertRefusal = (game, room, obj, place) => ((Room)room).Objects.Count >= Room.MAX_OBJECTS ?
+                "the room already has the maximum " + Room.MAX_OBJECTS + " objects" : null,
         };
 
         private static readonly Collection RoomHotspots = new Collection
@@ -187,6 +452,19 @@ namespace AGS.Editor
                 Key = item => ((Character)item).ScriptName,
                 Label = item => ((Character)item).ScriptName,
                 Folders = game => FolderPaths(game.RootCharacterFolder),
+                New = (game, holder, type) =>
+                {
+                    Character character = WithColorsOfTheGame(game, new Character(), GameColors.RemapColorProperties);
+                    character.DisplayName = "New character";
+                    character.StartingRoom = -1;
+                    character.ID = game.RootCharacterFolder.GetAllItemsCount();
+                    character.ScriptName = ScriptNames.GetFirstAvailableScriptName(game, "cChar");
+                    return character;
+                },
+                FolderEnd = (game, folder, id) => FolderEnd<Character, CharacterFolder>(game.RootCharacterFolder, "Characters", folder, id),
+                Insert = (game, holder, item, place) => InsertInFolders(game.RootCharacterFolder, (Character)item, place, true),
+                Remove = (game, holder, item, insertedAt) => RemoveFromFolders(game.RootCharacterFolder, (Character)item, true),
+                InsertRefusal = (game, holder, item, place) => FolderGone<Character, CharacterFolder>(game.RootCharacterFolder, place),
             },
             new Collection
             {
@@ -196,6 +474,18 @@ namespace AGS.Editor
                 Key = item => ((InventoryItem)item).ScriptName,
                 Label = item => ((InventoryItem)item).ScriptName,
                 Folders = game => FolderPaths(game.RootInventoryItemFolder),
+                New = (game, holder, type) =>
+                {
+                    var item = new InventoryItem();
+                    item.ID = game.RootInventoryItemFolder.GetAllItemsCount();
+                    item.ScriptName = ScriptNames.GetFirstAvailableScriptName(game, "iInvItem");
+                    item.DisplayName = "New inventory item";
+                    return item;
+                },
+                FolderEnd = (game, folder, id) => FolderEnd<InventoryItem, InventoryItemFolder>(game.RootInventoryItemFolder, "InventoryItems", folder, id),
+                Insert = (game, holder, item, place) => InsertInFolders(game.RootInventoryItemFolder, (InventoryItem)item, place, true),
+                Remove = (game, holder, item, insertedAt) => RemoveFromFolders(game.RootInventoryItemFolder, (InventoryItem)item, true),
+                InsertRefusal = (game, holder, item, place) => FolderGone<InventoryItem, InventoryItemFolder>(game.RootInventoryItemFolder, place),
             },
             new Collection
             {
@@ -206,6 +496,20 @@ namespace AGS.Editor
                 Label = item => ((GUI)item).ScriptName,
                 Children = new[] { GUIControls },
                 Folders = game => FolderPaths(game.RootGUIFolder),
+                Types = new[] { typeof(NormalGUI).Name, typeof(TextWindowGUI).Name },
+                New = (game, holder, type) =>
+                {
+                    System.Drawing.Size size = NormalGUI.DefaultSize(game.Settings.CustomResolution);
+                    GUI gui = WithColorsOfTheGame<GUI>(game, type == typeof(NormalGUI).Name ? new NormalGUI(size.Width, size.Height) :
+                        (GUI)new TextWindowGUI(), GameColors.RemapColorProperties);
+                    gui.ID = game.RootGUIFolder.GetAllItemsCount();
+                    gui.ScriptName = ScriptNames.GetFirstAvailableScriptName(game, "gGui");
+                    return gui;
+                },
+                FolderEnd = (game, folder, id) => FolderEnd<GUI, GUIFolder>(game.RootGUIFolder, "GUIs", folder, id),
+                Insert = (game, holder, item, place) => InsertGUI(game, (GUI)item, place),
+                Remove = (game, holder, item, insertedAt) => RemoveGUI(game, (GUI)item),
+                InsertRefusal = (game, holder, item, place) => FolderGone<GUI, GUIFolder>(game.RootGUIFolder, place),
             },
             new Collection
             {
@@ -218,6 +522,35 @@ namespace AGS.Editor
                 Label = item => ((View)item).ScriptName,
                 Children = new[] { ViewLoops },
                 Folders = game => FolderPaths(game.RootViewFolder),
+                // A view keeps its ID: a new one takes the lowest that a deleted view left free, a deleted one leaves its
+                // own free (Game.ViewDeleted), and the undo of a create leaves it as free as it was
+                New = (game, holder, type) =>
+                {
+                    var view = new View();
+                    view.ID = game.FindAvailableViewID();
+                    view.ScriptName = "View" + view.ID;
+                    return view;
+                },
+                FolderEnd = (game, folder, id) => FolderEnd<View, ViewFolder>(game.RootViewFolder, "Views", folder, id),
+                Insert = (game, holder, item, place) =>
+                {
+                    bool free = game.IsViewIDFree(place.ID);
+                    ListPlace taken = InsertInFolders(game.RootViewFolder, (View)item, place, false);
+                    game.GetAndAllocateViewID(taken.ID);
+                    return new ListPlace(taken.Folder, taken.Index, taken.ID, null, free, 0);
+                },
+                Remove = (game, holder, item, insertedAt) =>
+                {
+                    ListPlace had = RemoveFromFolders(game.RootViewFolder, (View)item, false);
+                    bool free = insertedAt == null || insertedAt.IDFree;
+                    if (free)
+                    {
+                        game.ViewDeleted(had.ID);
+                    }
+                    return new ListPlace(had.Folder, had.Index, had.ID, null, free, 0);
+                },
+                InsertRefusal = (game, holder, item, place) => FolderGone<View, ViewFolder>(game.RootViewFolder, place) ??
+                    (game.FindViewByID(place.ID) != null ? "the view number " + place.ID + " was taken" : null),
             },
             new Collection
             {
@@ -537,13 +870,7 @@ namespace AGS.Editor
                 // In ID order where the elements have IDs, whatever their folders (a stable sort)
                 foreach (object item in list.Items(location.Holder).OrderBy(item => list.ID(location.Holder, item) ?? int.MaxValue))
                 {
-                    string folder = null;
-                    if (folders != null)
-                    {
-                        folders.TryGetValue(item, out folder);
-                    }
-                    all.Add(new EntityEntry(location.Path + "/" + Canonical(list, location.Holder, item), list.TypeName(item),
-                        list.ID(location.Holder, item), list.Label(item), folder));
+                    all.Add(EntryOf(list, location.Holder, location.Path, folders, item));
                 }
             }
             else if (location.Row is Collection)
@@ -560,6 +887,312 @@ namespace AGS.Editor
 
             List<EntityEntry> entries = all.Skip(offset).Take(limit).ToList();
             return new EntityChildren(entries.AsReadOnly(), offset, all.Count);
+        }
+
+        // An element of the list at the list's path, with its folder where folders has it
+        private static EntityEntry EntryOf(Collection list, object holder, string listPath, Dictionary<object, string> folders, object item)
+        {
+            string folder = null;
+            if (folders != null)
+            {
+                folders.TryGetValue(item, out folder);
+            }
+            return new EntityEntry(listPath + "/" + Canonical(list, holder, item), list.TypeName(item), list.ID(holder, item), list.Label(item), folder);
+        }
+
+        // --- the lists that create and delete change ---
+
+        // The lists of the row and of its children whose elements the rows change, as ChangeableLists names them
+        private static IEnumerable<KeyValuePair<string, Collection>> ChangeableBelow(string prefix, Collection list)
+        {
+            string path = prefix + list.Name;
+            IEnumerable<KeyValuePair<string, Collection>> own = list.New != null ?
+                new[] { new KeyValuePair<string, Collection>(path, list) } : new KeyValuePair<string, Collection>[0];
+            return own.Concat(list.Children.SelectMany(child => ChangeableBelow(path + "/*/", child)));
+        }
+
+        private static readonly KeyValuePair<string, Collection>[] Changeable =
+            Roots.OfType<Collection>().SelectMany(root => ChangeableBelow(string.Empty, root)).ToArray();
+
+        /// <summary>
+        /// The lists whose elements New makes and Insert and Remove change, as patterns of their paths (an element of a
+        /// list in between as *): Characters, GUIs/*/Controls, Rooms/*/Objects.
+        /// </summary>
+        public static IReadOnlyList<string> ChangeableLists
+        {
+            get { return Changeable.Select(c => c.Key).ToList().AsReadOnly(); }
+        }
+
+        private static AGSEditorException NotChangeable(string what)
+        {
+            return new AGSEditorException(what + ": create and delete take the elements of " + string.Join(", ", ChangeableLists) +
+                " (* is an element of the list before it).");
+        }
+
+        // The list at the path, which the rows change
+        private static Location LocateChangeable(Game game, string listPath)
+        {
+            Location location = Locate(game, listPath);
+            if (location.List == null || location.List.New == null)
+            {
+                throw NotChangeable(location.List == null ? location.Path + " is not a list" : location.Path + " is a list that create does not take");
+            }
+            return location;
+        }
+
+        // The row of the list that the path names by the names of its lists (the segments of elements are not read)
+        private static Collection ChangeableRow(string listPath)
+        {
+            string[] segments = listPath.Split('/');
+            var pattern = string.Join("/", segments.Select((segment, i) => i % 2 == 1 ? "*" : segment));
+            return Changeable.First(c => c.Key == pattern).Value;
+        }
+
+        /// <summary>
+        /// The object that holds the list at the path (the game for a root list) and the list's canonical path, for a
+        /// list that New, Insert and Remove change. Throws an AGSEditorException for a path that names nothing, or no
+        /// such list (with ChangeableLists).
+        /// </summary>
+        public static object ChangeableList(Game game, string listPath, out string canonical)
+        {
+            Location location = LocateChangeable(game, listPath);
+            canonical = location.Path;
+            return location.Holder;
+        }
+
+        /// <summary>
+        /// The element at the path, of a list that Remove changes, with its list's canonical path and the object that
+        /// holds the list. Throws as ChangeableList does, and for a path that is no element.
+        /// </summary>
+        public static object ChangeableElement(Game game, string path, out string listPath, out object holder)
+        {
+            Location location = Locate(game, path);
+            Collection list = location.Row as Collection;
+            if (location.List != null || location.Object == null || list == null || list.Remove == null)
+            {
+                throw NotChangeable(location.Path.Length == 0 ? "The empty path is no element" : location.List != null ?
+                    location.Path + " is a list, not an element" : location.Path + " is not an element of a list that delete takes");
+            }
+            listPath = location.Path.Substring(0, location.Path.LastIndexOf('/'));
+            holder = location.Holder;
+            return location.Object;
+        }
+
+        /// <summary>
+        /// A new element of the list at the path, as the editor's New command makes it (its defaults, the next ID, the
+        /// first free script name), which is not in the list yet: put it there with Insert. type is a type name as list
+        /// gives it, for a list of several types (GUIs: NormalGUI, TextWindowGUI; a GUI's Controls: GUIButton, GUILabel,
+        /// GUITextBox, GUIListBox, GUISlider, GUIInventory), null for the others. Throws an AGSEditorException for a type
+        /// missing, unknown or not taken, and for a list that is full (a room's objects) or takes none (a text window
+        /// GUI's controls, its edges).
+        /// </summary>
+        public static object New(Game game, string listPath, string type)
+        {
+            Location location = LocateChangeable(game, listPath);
+            Collection list = location.List;
+            if (list.Types == null && type != null)
+            {
+                throw new AGSEditorException(location.Path + " has elements of one type: leave the type out.");
+            }
+            if (list.Types != null && !list.Types.Contains(type))
+            {
+                throw new AGSEditorException((type == null ? location.Path + " needs a type" : "The type " + type + " is not one of " + location.Path) +
+                    ": " + string.Join(", ", list.Types) + ".");
+            }
+            return list.New(game, location.Holder, type);
+        }
+
+        /// <summary>
+        /// The place after the last element of the folder (for a list kept in folders: its path as list gives it, null
+        /// or empty for the root) or of the list, with the element's ID, where Insert puts an element that New made.
+        /// Throws an AGSEditorException for a folder that does not exist (with the folders there are) and for a folder
+        /// given for a list without folders.
+        /// </summary>
+        public static ListPlace PlaceAtEnd(Game game, string listPath, object item, string folder)
+        {
+            Location location = LocateChangeable(game, listPath);
+            Collection list = location.List;
+            int id = list.ID(location.Holder, item) ?? 0;
+            if (list.FolderEnd != null)
+            {
+                return list.FolderEnd(game, folder ?? string.Empty, id);
+            }
+            if (!string.IsNullOrEmpty(folder))
+            {
+                throw new AGSEditorException(location.Path + " is not kept in folders: leave the folder out.");
+            }
+            return new ListPlace(null, list.Items(location.Holder).Count(), id);
+        }
+
+        /// <summary>
+        /// Puts the element into the list at the place: into its folder at its index, with its ID, the IDs at and above
+        /// it moved up (a view keeps its ID, taken from the game's free IDs; a GUI's control also takes its z-order, the
+        /// others' at and above it moved up). An index or ID past the list's end is its end. Returns the place it took,
+        /// with whether the ID was free before. What refuses a put-back is InsertRefusal's, which this does not check.
+        /// </summary>
+        public static ListPlace Insert(Game game, string listPath, object item, ListPlace place)
+        {
+            Location location = LocateChangeable(game, listPath);
+            return location.List.Insert(game, location.Holder, item, place);
+        }
+
+        /// <summary>
+        /// Takes the element out of the list: the IDs above it move down (a view's ID is left free for a new view; a
+        /// GUI's control is first brought to the front: GUI.DeleteControl). Returns the place it had, the count of the
+        /// elements that got a new ID with it. insertedAt is the place that Insert returned when this takes that insert
+        /// back (the undo of a create): a view's ID is then left as free as it was before; null for a delete. Throws an
+        /// AGSEditorException, and changes nothing, for a refused delete (RemoveRefusal) and for the edges of a text
+        /// window GUI.
+        /// </summary>
+        public static ListPlace Remove(Game game, string listPath, object item, ListPlace insertedAt = null)
+        {
+            Location location = LocateChangeable(game, listPath);
+            return Remove(game, location.List, location.Holder, item, insertedAt);
+        }
+
+        private static ListPlace Remove(Game game, Collection list, object holder, object item, ListPlace insertedAt)
+        {
+            string refusal = RemoveRefusal(game, item);
+            if (refusal != null)
+            {
+                throw new AGSEditorException(refusal);
+            }
+            return list.Remove(game, holder, item, insertedAt);
+        }
+
+        // Insert, Remove and InsertRefusal of the list that the path names by the names of its lists (its elements'
+        // segments are not read), in the object that holds it: for a command, whose list's holder may have been renamed
+        internal static ListPlace Insert(Game game, string listPath, object holder, object item, ListPlace place)
+        {
+            return ChangeableRow(listPath).Insert(game, holder, item, place);
+        }
+
+        internal static ListPlace Remove(Game game, string listPath, object holder, object item, ListPlace insertedAt)
+        {
+            return Remove(game, ChangeableRow(listPath), holder, item, insertedAt);
+        }
+
+        /// <summary>
+        /// Why the element is not put back at the place (an undo of its delete, a redo of its create), or null: its script
+        /// name is used by another (EditRules.CheckName), its folder is no longer in the project, a view's ID is taken, the
+        /// list is full.
+        /// </summary>
+        internal static string InsertRefusal(Game game, string listPath, object holder, object item, ListPlace place)
+        {
+            Collection list = ChangeableRow(listPath);
+            string name = list.Key(item);
+            if (!string.IsNullOrEmpty(name) && EditRules.CheckName(game, item, "ScriptName", name) != null)
+            {
+                return "the script name " + name + " was given to another item";
+            }
+            return list.InsertRefusal(game, holder, item, place);
+        }
+
+        /// <summary>
+        /// Why the editor does not delete the element, or null: the game's player character; a view that a character or
+        /// a cursor uses (ViewUsageReport).
+        /// </summary>
+        public static string RemoveRefusal(Game game, object item)
+        {
+            Character character = item as Character;
+            if (character != null && character == game.PlayerCharacter)
+            {
+                return character.ScriptName + " is the player character, with whom the game starts: make another character the " +
+                    "player first (Make this the player character, in a character's pane in the editor).";
+            }
+            View view = item as View;
+            return view != null ? ViewUsageReport(game, view.ID) : null;
+        }
+
+        /// <summary>
+        /// The uses of the view by the game's characters and cursors, as the editor shows them when it refuses to delete
+        /// the view; null when there are none.
+        /// </summary>
+        public static string ViewUsageReport(Game game, int viewNumber)
+        {
+            StringBuilder usageReport = new StringBuilder(5000);
+
+            foreach (Character character in game.RootCharacterFolder.AllItemsFlat)
+            {
+                string charText = "character " + character.ID + " (" + character.DisplayName + ")";
+
+                if (character.BlinkingView == viewNumber)
+                {
+                    usageReport.AppendLine("Blinking view for " + charText);
+                }
+                if (character.NormalView == viewNumber)
+                {
+                    usageReport.AppendLine("Normal view for " + charText);
+                }
+                if (character.IdleView == viewNumber)
+                {
+                    usageReport.AppendLine("Idle view for " + charText);
+                }
+                if (character.ThinkingView == viewNumber)
+                {
+                    usageReport.AppendLine("Thinking view for " + charText);
+                }
+                if (character.SpeechView == viewNumber)
+                {
+                    usageReport.AppendLine("Speech view for " + charText);
+                }
+            }
+
+            foreach (MouseCursor item in game.Cursors)
+            {
+                if (item.View == viewNumber)
+                {
+                    usageReport.AppendLine("Mouse cursor " + item.ID + " (" + item.Name + ")");
+                }
+            }
+
+            if (usageReport.Length > 0)
+            {
+                string resultText = "View " + viewNumber + " is used in the following places. It may also be used in animations controlled by script commands; we cannot detect those uses automatically.";
+                resultText += Environment.NewLine + Environment.NewLine + usageReport.ToString();
+                return resultText;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// The element of the list as Children gives it: its canonical path, type, ID, name and folder.
+        /// </summary>
+        public static EntityEntry Entry(Game game, string listPath, object item)
+        {
+            Location location = Locate(game, listPath);
+            Collection list = location.List;
+            if (list == null)
+            {
+                throw new AGSEditorException(location.Path + " is not a list.");
+            }
+            return EntryOf(list, location.Holder, location.Path, list.Folders != null ? list.Folders(game) : null, item);
+        }
+
+        /// <summary>
+        /// The sprite of a new frame at the index of the loop, as the view editor gives it: the sprite after the previous
+        /// frame's in that sprite's folder, 0 (none) for the first frame or where there is no such sprite.
+        /// </summary>
+        public static int NewFrameImage(Game game, ViewLoop loop, int index)
+        {
+            if (index <= 0 || index > loop.Frames.Count)
+            {
+                return 0;
+            }
+            int previous = loop.Frames[index - 1].Image;
+            SpriteFolder parent = previous > 0 ? game.RootSpriteFolder.FindFolderThatContainsSprite(previous) : null;
+            if (parent == null)
+            {
+                return 0;
+            }
+            for (int i = 0; i < parent.Sprites.Count - 1; i++)
+            {
+                if (parent.Sprites[i].Number == previous)
+                {
+                    return parent.Sprites[i + 1].Number;
+                }
+            }
+            return 0;
         }
 
         /// <summary>

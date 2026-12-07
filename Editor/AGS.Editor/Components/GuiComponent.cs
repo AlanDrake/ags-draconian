@@ -70,10 +70,13 @@ namespace AGS.Editor.Components
             get { return ComponentIDs.GUIs; }
         }
 
-        private GUI AddNewGUI(GUI newGui, string baseScriptName)
+        protected override string ListPath
         {
-            newGui.ID = _agsEditor.CurrentGame.RootGUIFolder.GetAllItemsCount();
-            newGui.Name = _agsEditor.GetFirstAvailableScriptName(baseScriptName);
+            get { return "GUIs"; }
+        }
+
+        private GUI AddNewGUI(GUI newGui)
+        {
             string newNodeID;
             if (_guiRightClicked != null)
                 newNodeID = AddSingleItem(newGui, GetNodeIDForFolder(FindFolderThatContainsItem(GetRootFolder(), _guiRightClicked)));
@@ -90,18 +93,11 @@ namespace AGS.Editor.Components
         {
             if (controlID == COMMAND_NEW_GUI)
             {
-                Size size = NormalGUI.DefaultSize(_agsEditor.CurrentGame.Settings.CustomResolution);
-                GUI newGUI = new NormalGUI(size.Width, size.Height);
-                // Default GUI colors are set as palette indexes, remap them to proper colors
-                Tasks.RemapGUIColors(newGUI, _agsEditor.CurrentGame, GameColorDepth.Palette);
-                AddNewGUI(newGUI, "gGui");
+                AddNewGUI((GUI)EntityPaths.New(_agsEditor.CurrentGame, ListPath, typeof(NormalGUI).Name));
             }
             else if (controlID == COMMAND_NEW_TEXTWINDOW)
             {
-                GUI newGUI = new TextWindowGUI();
-                // Default GUI colors are set as palette indexes, remap them to proper colors
-                Tasks.RemapGUIColors(newGUI, _agsEditor.CurrentGame, GameColorDepth.Palette);
-                AddNewGUI(newGUI, "gGui");
+                AddNewGUI((GUI)EntityPaths.New(_agsEditor.CurrentGame, ListPath, typeof(TextWindowGUI).Name));
             }
             else if (controlID == COMMAND_IMPORT_GUI)
             {
@@ -164,7 +160,9 @@ namespace AGS.Editor.Components
                     newGUI = ClipboardUtils.PasteFromClipboard(typeof(TextWindowGUI)) as TextWindowGUI;
                 if (newGUI == null)
                     return;
-                AddNewGUI(newGUI, newGUI.Name);
+                newGUI.ID = _agsEditor.CurrentGame.RootGUIFolder.GetAllItemsCount();
+                newGUI.Name = _agsEditor.GetFirstAvailableScriptName(newGUI.Name);
+                AddNewGUI(newGUI);
                 _agsEditor.CurrentGame.NotifyClientsGUIAddedOrRemoved(newGUI);
             }
             else if (controlID == COMMAND_CHANGE_ID)
@@ -211,16 +209,8 @@ namespace AGS.Editor.Components
             ShowOrAddPane(gui);
         }
 
-        private void DeleteGUI(GUI guiToDelete)
+        private void ClosePane(GUI guiToDelete)
         {
-            int removingID = guiToDelete.ID;
-            foreach (GUI gui in _agsEditor.CurrentGame.RootGUIFolder.AllItemsFlat)
-            {
-                if (gui.ID > removingID)
-                {
-                    gui.ID--;
-                }
-            }
             ContentDocument document;
             if (_documents.TryGetValue(guiToDelete, out document))
             {
@@ -231,7 +221,29 @@ namespace AGS.Editor.Components
 
         protected override void DeleteResourcesUsedByItem(GUI item)
         {
-            DeleteGUI(item);
+            EntityPaths.Remove(_agsEditor.CurrentGame, ListPath, item);
+            ClosePane(item);
+        }
+
+        protected override void ItemChangedByCommand(GUI item, bool removed)
+        {
+            if (removed)
+            {
+                ClosePane(item);
+            }
+            GUIIndexTypeConverter.SetGUIList(_agsEditor.CurrentGame.GUIs);
+        }
+
+        // A command's control: the GUI's pane drops a removed one from its selection and shows the GUI again
+        public override void ListChangedByCommand(object holder, object item, bool removed)
+        {
+            base.ListChangedByCommand(holder, item, removed);
+            GUI gui = holder as GUI;
+            ContentDocument document;
+            if (gui != null && item is GUIControl && _documents.TryGetValue(gui, out document) && !document.Control.IsDisposed)
+            {
+                ((GUIEditor)document.Control).ControlListChangedByCommand((GUIControl)item, removed);
+            }
         }
 
 		private void ShowOrAddPane(GUI chosenGui)

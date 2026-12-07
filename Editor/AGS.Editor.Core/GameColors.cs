@@ -101,6 +101,15 @@ namespace AGS.Editor
         }
 
         /// <summary>
+        /// The remap of a color number from the old depth to the game's own (RemapColorNumberToDepth), for
+        /// RemapColorProperties: a new object's default colors are palette indexes.
+        /// </summary>
+        public static RemapColorProperty ToGameDepth(Game game, GameColorDepth oldColorDepth)
+        {
+            return (color, isBackgroundColor) => RemapColorNumberToDepth(color, game.Palette, game.Settings.ColorDepth, oldColorDepth);
+        }
+
+        /// <summary>
         /// (LEGACY) Lookup table for scaling 5 bit colors up to 8 bits,
         /// copied from Allegro 4 library in order to match Editor and Engine.
         /// </summary>

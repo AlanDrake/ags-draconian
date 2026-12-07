@@ -134,20 +134,29 @@ namespace AGS.Editor
             return bbox.Contains(x, y);
         }
 
+        // The path of the room's objects (EntityPaths)
+        private string ObjectsPath
+        {
+            get { return "Rooms/" + _room.Number + "/Objects"; }
+        }
+
         private void CommandNewObject()
         {
-            if (_room.Objects.Count >= Room.MAX_OBJECTS)
+            Game game = Factory.AGSEditor.CurrentGame;
+            RoomObject newObj;
+            try
             {
-                Factory.GUIController.ShowMessage("This room already has the maximum " + Room.MAX_OBJECTS + " objects.", MessageBoxIcon.Information);
+                newObj = (RoomObject)EntityPaths.New(game, ObjectsPath, null);
+            }
+            catch (AGSEditorException ex)
+            {
+                // The room has the most objects it can have
+                Factory.GUIController.ShowMessage(ex.Message, MessageBoxIcon.Information);
                 return;
             }
-            RoomObject newObj = new RoomObject(_room);
-            newObj.ID = _room.Objects.Count;
-            newObj.ScriptName = Factory.AGSEditor.GetFirstAvailableScriptName("oObject", 0, _room);
             newObj.StartX = MenuClickPos.X;
             newObj.StartY = MenuClickPos.Y;
-            newObj.Interactions.ScriptModule = _room.Interactions.ScriptModule;
-            _room.Objects.Add(newObj);
+            EntityPaths.Insert(game, ObjectsPath, newObj, new ListPlace(null, _room.Objects.Count, newObj.ID));
             AddObjectRef(newObj);
             OnItemsChanged(this, null);
             SetSelectedObject(newObj);
@@ -161,16 +170,15 @@ namespace AGS.Editor
         {
             if (Factory.GUIController.ShowQuestion("Are you sure you want to delete this object?") == DialogResult.Yes)
             {
-                _room.Objects.Remove(_selectedObject);
+                EntityPaths.Remove(Factory.AGSEditor.CurrentGame, ObjectsPath, _selectedObject);
                 _objectBaselines.Remove(_selectedObject);
                 RemoveObjectRef(_selectedObject);
+                // The objects above it got the next lower ID
                 foreach (RoomObject obj in _room.Objects)
                 {
                     if (obj.ID >= _selectedObject.ID)
                     {
-                        string oldID = GetItemID(obj);
-                        obj.ID--;
-                        UpdateObjectRef(obj, oldID);
+                        UpdateObjectRef(obj, ItemID(obj.ID + 1));
                     }
                 }
                 OnItemsChanged(this, null);
@@ -324,8 +332,29 @@ namespace AGS.Editor
 
         protected override string GetItemID(RoomObject obj)
         {
+            return ItemID(obj.ID);
+        }
+
+        private static string ItemID(int id)
+        {
             // Use numeric object's ID as a "unique identifier", for now (script name is optional!)
-            return obj.ID.ToString("D4");
+            return id.ToString("D4");
+        }
+
+        /// <summary>
+        /// A command put the object into the room or took it out (RoomsComponent.ListChangedByCommand): the table of the
+        /// objects is made again, and a removed object is no longer selected.
+        /// </summary>
+        public void ObjectListChangedByCommand(RoomObject obj, bool removed)
+        {
+            InitRoomItemRefs(CollectItemRefs());
+            if (removed && (_selectedObject == obj || _lastSelectedObject == obj))
+            {
+                _selectedObject = null;
+                _lastSelectedObject = null;
+            }
+            OnItemsChanged?.Invoke(this, null);
+            _panel.Invalidate();
         }
 
         /// <summary>
