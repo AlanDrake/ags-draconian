@@ -56,7 +56,10 @@ items are in OPEN.md ("6.3 MCP").
 
 The server is behind the preference "MCP server" (off by default): a client starts
 `AGSEditor.exe /mcp <project folder>`, which speaks MCP on stdin and stdout and passes each tool call to the
-running editor over a named pipe (the current user's only; a Unix domain socket on Linux and macOS). A call runs on the main form's thread, never opens a dialog and is refused while
+running editor over a named pipe (the current user's only, named after the project's folder; on Linux and macOS a
+Unix domain socket in the temporary folder, where the folder's case counts, .NET refuses a client of another
+user and the bridge a server of another user: `PipeTransportTests`, whose two tests with another user need `sudo`
+without a password, as a CI runner has, or a run as root). A call runs on the main form's thread, never opens a dialog and is refused while
 one is open or a build runs.
 
 - **A tool is a row in `ProjectTools` over core functions that the editor calls too, never a second

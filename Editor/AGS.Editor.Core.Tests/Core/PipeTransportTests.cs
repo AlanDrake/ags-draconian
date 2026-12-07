@@ -1,5 +1,6 @@
 ﻿using NUnit.Framework;
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
 using System.Linq;
@@ -44,6 +45,10 @@ namespace AGS.Editor
             {
                 Assert.That(PipeTransport.PipeName(game.ToLowerInvariant()), Is.EqualTo(name), "case");
                 Assert.That(PipeTransport.PipeName(game.Replace('\\', '/') + "/"), Is.EqualTo(name), "forward slashes");
+            }
+            else
+            {
+                Assert.That(PipeTransport.PipeName(game.ToLowerInvariant()), Is.Not.EqualTo(name), "case names another folder");
             }
         }
 
@@ -169,5 +174,133 @@ namespace AGS.Editor
                 Assert.That(denied, Is.EqualTo(new[] { new SecurityIdentifier(WellKnownSidType.NetworkSid, null) }), "nothing from the network");
             }
         }
+
+#if NET
+        // On Linux and macOS the pipe is a socket file in the temporary folder, and its tests need a
+        // program of another user: root's through sudo where it asks no password (a CI runner), nobody's
+        // where the tests run as root. The Python code gets the socket's path.
+        private const string BecomeNobody = @"
+import os, pwd
+nobody = pwd.getpwnam('nobody')
+os.setgid(nobody.pw_gid)
+os.setuid(nobody.pw_uid)";
+
+        private const string ConnectAndSayWhatHappened = @"
+import socket, sys
+client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+client.settimeout(5)
+try:
+    client.connect(sys.argv[1])
+    client.sendall(b'hello\n')
+    print('answered' if client.recv(100) else 'refused')
+except OSError:
+    print('refused')";
+
+        // Lets everyone in, as a program that wants the bridge's requests would
+        private const string ServeOneClient = @"
+import os, socket, sys
+server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+server.bind(sys.argv[1])
+os.chmod(sys.argv[1], 0o777)
+server.listen(1)
+print('listening', flush=True)
+server.settimeout(10)
+try:
+    client, _ = server.accept()
+    client.settimeout(5)
+    client.recv(100)
+    client.sendall(b'from another user\n')
+except OSError:
+    pass
+finally:
+    os.unlink(sys.argv[1])";
+
+        private static Process StartAsAnotherUser(string python, string socketPath)
+        {
+            bool root = Environment.UserName == "root";
+            var start = new ProcessStartInfo(root ? "python3" : "sudo") { RedirectStandardOutput = true, RedirectStandardError = true };
+            if (!root)
+            {
+                start.ArgumentList.Add("-n");
+                start.ArgumentList.Add("python3");
+            }
+            start.ArgumentList.Add("-c");
+            start.ArgumentList.Add(root ? BecomeNobody + python : python);
+            start.ArgumentList.Add(socketPath);
+            return Process.Start(start);
+        }
+
+        // The socket file of the pipe; ends the test as ignored where there is none, or no other user
+        private static string SocketOf(string pipeName)
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                Assert.Ignore("The pipe is a socket file on Linux and macOS only");
+            }
+            bool otherUser;
+            try
+            {
+                using (Process probe = StartAsAnotherUser("", ""))
+                {
+                    probe.WaitForExit();
+                    otherUser = probe.ExitCode == 0;
+                }
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                otherUser = false;
+            }
+            if (!otherUser)
+            {
+                Assert.Ignore("Needs a program of another user: python3, and sudo without a password or a run as root");
+            }
+            return Path.Combine(Path.GetTempPath(), "CoreFxPipe_" + pipeName);
+        }
+
+        private static string CallWithin(string pipeName, string line)
+        {
+            Task<string> call = Task.Run(() => PipeTransport.Call(pipeName, line, 2000));
+            Assert.That(call.Wait(Timeout), Is.True, "the call ends");
+            return call.Result;
+        }
+
+        // .NET refuses the client while the server waits for one: that wait's failure is not the end
+        [Test]
+        public void AClientOfAnotherUserIsRefusedAndTheNextIsAnswered()
+        {
+            string name = UniqueName();
+            string socket = SocketOf(name);
+            using (new PipeTransport(name, l => "answer to " + l))
+            {
+                if (!OperatingSystem.IsWindows())
+                {
+                    // The file's mode lets in its owner and root; with this, nobody too
+                    File.SetUnixFileMode(socket, (UnixFileMode)0x1FF);
+                }
+                using (Process other = StartAsAnotherUser(ConnectAndSayWhatHappened, socket))
+                {
+                    Assert.That(other.StandardOutput.ReadToEnd().Trim(), Is.EqualTo("refused"));
+                    other.WaitForExit();
+                }
+
+                Assert.That(CallWithin(name, "hello"), Is.EqualTo("answer to hello"), "the server still takes its user's clients");
+            }
+        }
+
+        // The temporary folder is everyone's: another user can make a socket at the pipe's path
+        [Test]
+        public void AServerOfAnotherUserIsNotCalled()
+        {
+            string name = UniqueName();
+            string socket = SocketOf(name);
+            using (Process other = StartAsAnotherUser(ServeOneClient, socket))
+            {
+                Assert.That(other.StandardOutput.ReadLine(), Is.EqualTo("listening"), () => other.StandardError.ReadToEnd());
+
+                Assert.That(CallWithin(name, "hello"), Is.Null);
+                other.WaitForExit();
+            }
+        }
+#endif
     }
 }

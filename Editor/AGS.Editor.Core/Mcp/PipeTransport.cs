@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.IO.Pipes;
+using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
@@ -15,7 +16,8 @@ namespace AGS.Editor
     /// The named pipe between the MCP bridge and the editor that has the project open: text lines in
     /// UTF-8, each request line answered by one line. The server takes any number of clients at a time,
     /// each on a thread of its own, and only the current user may open the pipe; a client connects for
-    /// one call. On Linux and macOS (.NET only) the pipe is a Unix domain socket.
+    /// one call. On Linux and macOS (.NET only) the pipe is a Unix domain socket, a file in the temporary
+    /// folder: .NET refuses a client of another user, and the client a server of another user.
     /// </summary>
     public sealed class PipeTransport : IDisposable
     {
@@ -30,14 +32,18 @@ namespace AGS.Editor
 
         /// <summary>
         /// The pipe's name for the project's folder: the SHA-256 of the folder's full path, without a
-        /// trailing separator, in upper case (Windows compares paths without case).
+        /// trailing separator; on Windows, which compares paths without case, of the path in upper case.
         /// </summary>
         public static string PipeName(string projectDirectory)
         {
             string path = Path.GetFullPath(projectDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            {
+                path = path.ToUpperInvariant();
+            }
             using (SHA256 sha = SHA256.Create())
             {
-                byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(path.ToUpperInvariant()));
+                byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(path));
                 var name = new StringBuilder("ags-editor-mcp-");
                 for (int i = 0; i < 16; ++i)
                 {
@@ -48,12 +54,21 @@ namespace AGS.Editor
         }
 
         /// <summary>
-        /// Sends the line to the pipe's server and returns its answer; null when no server takes the
-        /// connection within the timeout, or when it ends the connection without an answer.
+        /// Sends the line to the pipe's server and returns its answer; null when no server of the
+        /// current user takes the connection within the timeout, or when it ends the connection without
+        /// an answer.
         /// </summary>
         public static string Call(string pipeName, string line, int connectTimeoutMs)
         {
-            using (var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut))
+            PipeOptions options = PipeOptions.None;
+#if NET
+            if (!OperatingSystem.IsWindows())
+            {
+                // Another user can make a socket at the pipe's path: .NET then refuses to connect
+                options = PipeOptions.CurrentUserOnly;
+            }
+#endif
+            using (var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, options))
             {
                 try
                 {
@@ -65,6 +80,11 @@ namespace AGS.Editor
                 }
                 catch (IOException)
                 {
+                    return null;
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    // The pipe of that name is another user's
                     return null;
                 }
                 try
@@ -128,15 +148,16 @@ namespace AGS.Editor
         {
             while (true)
             {
+                bool connected = true;
                 try
                 {
                     instance.WaitForConnectionAsync(_stop.Token).Wait();
                 }
                 catch (AggregateException)
                 {
-                    // Dispose cancelled the wait
-                    instance.Dispose();
-                    return;
+                    // Dispose cancelled the wait, or the wait failed for its client: one of another user, which
+                    // .NET refuses on Linux and macOS, or one that went before it was taken
+                    connected = false;
                 }
                 lock (_lock)
                 {
@@ -145,10 +166,16 @@ namespace AGS.Editor
                         instance.Dispose();
                         return;
                     }
-                    _connections.Add(instance);
+                    if (connected)
+                    {
+                        _connections.Add(instance);
+                    }
                 }
-                NamedPipeServerStream connection = instance;
-                new Thread(() => Serve(connection)) { IsBackground = true, Name = "MCP pipe client" }.Start();
+                NamedPipeServerStream waited = instance;
+                if (connected)
+                {
+                    new Thread(() => Serve(waited)) { IsBackground = true, Name = "MCP pipe client" }.Start();
+                }
                 try
                 {
                     instance = CreateInstance();
@@ -156,6 +183,15 @@ namespace AGS.Editor
                 catch (IOException)
                 {
                     // The pipe cannot take another instance: the server stops taking clients
+                    instance = null;
+                }
+                if (!connected)
+                {
+                    // Once the next instance is there: the socket file goes with the pipe's last instance
+                    waited.Dispose();
+                }
+                if (instance == null)
+                {
                     return;
                 }
             }
