@@ -1249,6 +1249,44 @@ agents (the last in a worktree).
 - **The two options and their sizes:** PLAN.md 6.0 step 2. A `TypeForwardedTo` for old plugin binaries is not
   possible under B (`AGS.Types` would have to reference the WinForms assembly).
 
+### 6.0 step 2: the plugin-facing types in an assembly of their own
+
+2026-12-07, Fable 5.2, in the main tree (a move: no builder agent); the user chose to start the way to 6.8
+after the MCP server's `create` and `delete`, option B as recommended. Tag `pre-6.0-2` is the state before.
+
+- **What:** the 17 files of "6.0 step 2, measured" moved with `git mv`, folders kept, into
+  `Editor/AGS.Types.WinForms` (assembly `AGS.Types.WinForms`, namespace `AGS.Types`, .NET Framework 4.7, C# 6,
+  signed with the key of `AGS.Types`; references `AGS.Types`, `System.Drawing`, `System.Windows.Forms`). 21
+  public types: the 17 files' and four delegates and enums declared in them. `AGS.Types.csproj` loses the
+  files and its `System.Windows.Forms` reference; `AGSEditor.csproj`, the tests and `NativeDLL.vcxproj` (the
+  templates' `Icon`) get the project reference; both editor solutions, the installer's list, `Windows/README.md`
+  and the editor's assembly resolver name the new DLL. `Utilities.PaintColorBlock` went to `AGS.Controls` as
+  `ColorBlock.Paint` (its two callers: the property grid's color editor and the palette pane). One unused
+  `using System.Runtime.Remoting.Contexts` deleted from `GraphicAnchorTypeConverter.cs`.
+- **No source of the editor, the bridge or the tests changed** but the two callers of the color block: the
+  namespace is the same, so the first build passed.
+- **Proof of the move:** the listing of exported types and their public and protected members
+  (`.compare/helpers/60/s61/api.ps1`) of `AGS.Types` at `pre-6.0-2` equals that of `AGS.Types` plus
+  `AGS.Types.WinForms` now, minus `PaintColorBlock`; `AGSEditor.exe`, `AGS.Editor.Core` and `AGS.Native` list
+  the same as before, `AGS.Controls` gains `ColorBlock`.
+- **Tests** (`CoreAssemblyTests`, 8): `AGS.Types` references no `System.Windows.Forms` and no
+  `AGS.Types.WinForms`; neither do the core and the controls; `AGS.Types.WinForms` references only the
+  framework and `AGS.Types`; the sources of `AGS.Types` name no `Bitmap`, `Graphics`, `Icon`, `Image`, brush
+  or pen type (the pattern of the core's test, now shared, reads a declaration, a `new`, a `typeof` or a type
+  argument for `Icon` and `Image`, which members of the model are named too, and skips texts; checked against
+  the files at `pre-6.0-2`: it finds each of the 11 moved files that used such a type and `Utilities.cs`).
+- **Modern .NET, tried with scratch SDK-style projects** (`dotnet build`, `netstandard2.0` and `net8.0`, no
+  `System.Drawing.Common`): the sources of `AGS.Types` compile, 0 errors (59 per target before, LOG.md "6.1
+  probe"); those of `AGS.Editor.Core` compile but for `Mcp/PipeTransport.cs` lines 102 to 107, the pipe's
+  access rule (`PipeSecurity`, `PipeAccessRule`, `WindowsIdentity` and the `NamedPipeServerStream`
+  constructor that takes them: 6 errors per target). Compiled, not run.
+- **Verified:** the editor's solution, Release x64, and its NUnit suite (1,577 tests: 1,552 passed, 25 skipped for
+  the tools the editor's output folder lacks); the new project alone in Debug x64 and in both AnyCPU
+  configurations; `compare_projects.py` against the editor of `pre-6.3`: identical on the test game at its five
+  revisions and on the two private games; the window opens the test game (`open_smoke.py`);
+  `prepush.py --auto --quick` on the laptop (`buildlists`, `msbuild` with the editor's NUnit).
+- **Left:** OPEN.md "6.0 step 2".
+
 ### 6.1 probe: SDK-style projects
 
 2026-12-05, an Opus 5.5 agent in a scratch worktree; nothing of it is on the branch but the deletion below.

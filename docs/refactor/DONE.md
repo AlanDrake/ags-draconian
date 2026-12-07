@@ -303,6 +303,43 @@ a. [x] `Script/refactor_metrics.py` reads a ninja log; the total and the median 
    attributes still let the model name its WinForms editors; semantic attributes plus a host-side
    `TypeDescriptionProvider` would remove that (EDITOR-SPLIT.md §5).
 
+2. [x] **Plugin-facing surface, moved** (option B of the note below; LOG.md "6.0 step 2"): the 17 files are
+   the assembly `AGS.Types.WinForms` (`Editor/AGS.Types.WinForms`, namespace `AGS.Types` kept), referenced by
+   the editor, its tests and `AGS.Native`; `Utilities.PaintColorBlock` is `AGS.Controls.ColorBlock.Paint`.
+   `AGS.Types` references no `System.Windows.Forms`, and `CoreAssemblyTests` fails on a use of it or of a
+   `System.Drawing` type other than `Color`, `Point`, `Size` and `Rectangle` in its sources. A plugin is
+   rebuilt with one more reference, its sources unchanged. Option A stays possible once 6.8 shows the shapes
+   the new front end needs. *The plan's text of the step:*
+
+   **Plugin-facing surface** (`EditorContentPanel : UserControl`, `ContentDocument`, `MenuCommand`'s
+     `Keys`, `IDockingContainer`, `IScriptEditorControl`, `IGUIController`, `IRoomController`,
+     `IAGSEditor`, the templates' `Icon`), with ags-for-mac's replacements as the template: a plain
+     panel class with `View`/`HasFocus`, an `AGS.Types.Keys` with WinForms values, `IImage` and
+     `IDrawingContext` abstractions. Breaks the editor plugin API (plugins recompile against the new
+     `AGS.Types`; source changes are the type names): accepted, the plugin API is not part of C5; design the interfaces for the new editor, not for the old plugins.
+     *Open design note (2026-12-05), for the user to decide before this step starts: move instead of
+     abstract.* Measured on the fork (LOG.md "6.0 step 2, measured"): the plugin-facing surface is a closed
+     cluster of 17 files, 1,284 lines (`EditorContentPanel`, `ContentDocument`, `MenuCommand(s)`,
+     `BeforeShowContextMenuEventArgs`, `DockData`, the three templates, `IEditorComponent`, `IProjectTree`,
+     `IGUIController`, `IRoomController`, `IScriptEditorControl`, `IScriptEditor`, `IDockingContainer`,
+     `IAGSEditor`); no model class uses any of them, and they use nothing internal of `AGS.Types`.
+
+     | | A: abstract (the text above) | B: move the cluster |
+     |---|---|---|
+     | What happens | `Keys`, `IImage`, `IDrawingContext`, a plain panel class in `AGS.Types`; a WinForms pane base, adapters and casts in the editor | the 17 files go as they are, `namespace AGS.Types` kept, into a small WinForms assembly that the editor, `AGS.Native` (for the templates' `Icon`) and plugins reference; `PaintColorBlock` out of `Utilities` |
+     | Files and lines | about 75 files, about 800 lines changed and 600 new (estimated) | 17 moved (counted), about 8 project files and callers edited |
+     | Types added | about 7 | none (one assembly) |
+     | Plugin sources | change (`Keys`, images, the pane) | compile unchanged with one more reference |
+     | Risk to the WinForms editor | medium: 16 panes' base and focus, 284 uses of `Keys` in 39 files become ambiguous, 8-bit room masks through `IImage` | low: the compiler checks a move |
+     | Decided now | the shapes the Avalonia front end gets, before any of its code exists | where the files live; the shapes wait for 6.8 |
+
+     After either, the model's `Color`, `Point`, `Size` and `Rectangle` (139 uses) compile for
+     `netstandard2.0` and `net8.0` without `System.Drawing.Common`. With B the core of 6.3 takes a small
+     persistence interface out of `IEditorComponent` (`ComponentID`, `ToXml`, `FromXml`, the save hooks),
+     which A would need as well to keep `GetContextMenu` out of the core. Recommended: B, into a new
+     assembly and not `AGS.Controls` (6.3's rule: controls do not know editor components). A stays right if
+     a plugin must run in both editors, or once an Avalonia prototype shows the shapes it needs.
+
 **Steps of 6.1 SDK-style projects:**
 
 1. [x] The four source files no project compiled are deleted (`[delete]`, done).
@@ -409,7 +446,7 @@ Kept current as tasks land. Model and effort are recommendations for an AI sessi
 tasks are in [OPEN.md](OPEN.md). Done (dates, measurements and bugs found on the way: [LOG.md](LOG.md)): phases
 0–2, 3.1, 3.2 (with 3.2c), 3.3, 3.4-1 to 3.4-4, 3.5, 3.7, 4.1, 4.4 for the graphics drivers, 5.1 steps 1 to 3,
 5.1a, 5.2, 5.3, 5.5 steps 1 to 4, 5.8, 5.9 steps 1 to 4 (step 3: the character, where it stops), 5.10 (closed with
-three operations left as copies), 5.11 to 5.17, 2.10a, 2.10b item 2, 6.0 step 1, 6.3's first step (the cuts 1 to
+three operations left as copies), 5.11 to 5.17, 2.10a, 2.10b item 2, 6.0 steps 1 and 2, 6.3's first step (the cuts 1 to
 4) and the MCP server's first slices, 6.6, 6.7a, 6.7d, 6.9, 6.10, 7.1 (but 7.1n), F.1, F.3 (but its run on GLES2),
 F.5, F.6, F.8. Left of 5.9: step 5 (`RoomDef`, with 6.7e, and `GameDef`). Pushed: everything up to F.6
 (`770dfa6f3`, tag `pre-phase-6`); the commits of phase 6 after it are local. The redesign of the engine is closed:

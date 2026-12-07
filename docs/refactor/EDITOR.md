@@ -11,6 +11,11 @@ items are in OPEN.md ("6.3 MCP").
 
 - `Editor/AGS.Editor.Core/Changes`, `Model` and `Mcp` with `Editor/AGS.Editor/Mcp`: the command stack, the paths
   and rules, the MCP server.
+- `Editor/AGS.Types.WinForms`: what the WinForms editor shows to its components and plugins (the pane base
+  `EditorContentPanel`, `ContentDocument`, `MenuCommand`, the templates, `IEditorComponent`, `IAGSEditor` and the
+  controller interfaces), in the namespace `AGS.Types`. `AGS.Types` and `AGS.Editor.Core` reference neither it
+  nor `System.Windows.Forms`, and of `System.Drawing` they use `Color`, `Point`, `Size` and `Rectangle` only
+  (`CoreAssemblyTests`): a type that needs a control, a key, an icon or a bitmap goes there or into the editor.
 - `Editor/AGS.Editor/Build/`: the editor's tool runners. A game is built by the C++ tools (`agsbuild`), the
   editor's build too (AGENTS.md "Facts that differ from upstream").
 

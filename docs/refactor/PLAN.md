@@ -89,7 +89,7 @@ Kept current as tasks land. The open items of finished tasks are in [OPEN.md](OP
 
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
-| 0 | **Phase 6, the editor: the user chooses what follows the MCP server's `create` and `delete`** (6.3's note lists what the server lacks, 6.4 is the next task). Decisions waiting, each written out where named: 6.0 step 2 (abstract or move the plugin surface); the unreachable upgrade steps (OPEN.md "3.4-2"); 6.1's `net48`, the laptop's .NET SDK component and a probe branch; what the editor does with a file it cannot read (6.5); the rooms' optional upgrade step (OPEN.md "6.6"). By the user: a run of the editor by hand | The load and the save are in the core | Fable designs and reviews; Opus, `high`, builds in a worktree (`.compare/helpers/60/`) |
+| 0 | **Phase 6, the editor, on the way to the Avalonia front end (6.8): 6.1 SDK-style projects is next** (tag `pre-6.0-2` is the state before 6.0 step 2), then 6.0 step 3, the plan document of 6.8 and, beside it, 6.7c. To decide or set up before 6.1 step 2: `net48` on the user's machines, the laptop's .NET SDK component, Magick.NET's advisories, a probe branch for step 4. Other decisions waiting, each written out where named: the unreachable upgrade steps (OPEN.md "3.4-2"); what the editor does with a file it cannot read (6.5); the rooms' optional upgrade step (OPEN.md "6.6"). By the user: a run of the editor by hand, with a plugin if one is at hand | `AGS.Types` knows no WinForms; the load and the save are in the core | Fable designs and reviews; Opus, `high`, builds in a worktree (`.compare/helpers/60/`) |
 | 1 | **4.5 + 3.6**: left `Plugins/agspalrender` (after 7.2), `Engine/gfx/ogl_headers.h`, and the compiler (`Compiler/`), which waits for a plan by function groups | Comments that say what a signature does not (STYLE.md "Comments") | Sonnet, `medium`, parallel subagents; the compiler's plan Fable |
 | 1a | **F.4 Directional walking**: a run in a game, the auto-test case with the test game's next release | A game played with a stick; the design is done (WALK-DIRECTION.md) | Opus 5.5, `high` |
 | 2 | **Upstream, when convenient:** U.10 (sprite renumbering, `SaveDIB`: a PR off `master`), U.11 (the dialogs' separate files, the speech numbering that never returns), U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192); `ags4-41-fixes` (#3227) is merged | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
@@ -245,41 +245,14 @@ editor logic target .NET Framework (Avalonia needs modern .NET), and C++/CLI is 
 Framework-only.
 
 - [ ] **6.0 `AGS.Types` UI-free** (counts and evidence: EDITOR-SPLIT.md).
-  2. **Plugin-facing surface** (`EditorContentPanel : UserControl`, `ContentDocument`, `MenuCommand`'s
-     `Keys`, `IDockingContainer`, `IScriptEditorControl`, `IGUIController`, `IRoomController`,
-     `IAGSEditor`, the templates' `Icon`), with ags-for-mac's replacements as the template: a plain
-     panel class with `View`/`HasFocus`, an `AGS.Types.Keys` with WinForms values, `IImage` and
-     `IDrawingContext` abstractions. Breaks the editor plugin API (plugins recompile against the new
-     `AGS.Types`; source changes are the type names): accepted, the plugin API is not part of C5; design the interfaces for the new editor, not for the old plugins.
-     *Open design note (2026-12-05), for the user to decide before this step starts: move instead of
-     abstract.* Measured on the fork (LOG.md "6.0 step 2, measured"): the plugin-facing surface is a closed
-     cluster of 17 files, 1,284 lines (`EditorContentPanel`, `ContentDocument`, `MenuCommand(s)`,
-     `BeforeShowContextMenuEventArgs`, `DockData`, the three templates, `IEditorComponent`, `IProjectTree`,
-     `IGUIController`, `IRoomController`, `IScriptEditorControl`, `IScriptEditor`, `IDockingContainer`,
-     `IAGSEditor`); no model class uses any of them, and they use nothing internal of `AGS.Types`.
-
-     | | A: abstract (the text above) | B: move the cluster |
-     |---|---|---|
-     | What happens | `Keys`, `IImage`, `IDrawingContext`, a plain panel class in `AGS.Types`; a WinForms pane base, adapters and casts in the editor | the 17 files go as they are, `namespace AGS.Types` kept, into a small WinForms assembly that the editor, `AGS.Native` (for the templates' `Icon`) and plugins reference; `PaintColorBlock` out of `Utilities` |
-     | Files and lines | about 75 files, about 800 lines changed and 600 new (estimated) | 17 moved (counted), about 8 project files and callers edited |
-     | Types added | about 7 | none (one assembly) |
-     | Plugin sources | change (`Keys`, images, the pane) | compile unchanged with one more reference |
-     | Risk to the WinForms editor | medium: 16 panes' base and focus, 284 uses of `Keys` in 39 files become ambiguous, 8-bit room masks through `IImage` | low: the compiler checks a move |
-     | Decided now | the shapes the Avalonia front end gets, before any of its code exists | where the files live; the shapes wait for 6.8 |
-
-     After either, the model's `Color`, `Point`, `Size` and `Rectangle` (139 uses) compile for
-     `netstandard2.0` and `net8.0` without `System.Drawing.Common`. With B the core of 6.3 takes a small
-     persistence interface out of `IEditorComponent` (`ComponentID`, `ToXml`, `FromXml`, the save hooks),
-     which A would need as well to keep `GetContextMenu` out of the core. Recommended: B, into a new
-     assembly and not `AGS.Controls` (6.3's rule: controls do not know editor components). A stays right if
-     a plugin must run in both editors, or once an Avalonia prototype shows the shapes it needs.
   3. **.NET Core differences** (shared with 6.1): `Encoding.Default` in `Utilities.cs` and
      `Translation.cs` is UTF-8 on .NET Core (Windows-1252 via the code-pages provider), the XML
      encoding name casing, `Path.GetInvalidFileNameChars()` off Windows, `Environment.NewLine`; the C5
      round-trip test covers each.
 
   Same `Game.agf` as before (C5). *Done when:* no reference to `System.Windows.Forms`,
-  `System.Drawing.Common` or `System.Drawing.Design`, tests pass on Linux.
+  `System.Drawing.Common` or `System.Drawing.Design` (so it is since step 2, `CoreAssemblyTests`), tests pass
+  on Linux.
 - [ ] **6.1 SDK-style projects** with `PackageReference` instead of `packages.config`. The WinForms app stays `net48` (Windows 7
   SP1, D6), `LangVersion` 7.3; UI-free libraries (`AGS.Types`, 6.3's core) multi-target
   `netstandard2.0` and `net8.0`. The .NET Core differences 6.0 step 3 lists (`Encoding.Default`,
@@ -304,7 +277,10 @@ Framework-only.
   6. Optional, `dotnet build` of the editor itself: needs preserialized resources, which add five DLLs that
      the installer's explicit file list must name. Or the editor stays an MSBuild-only project and
      `dotnet build` is for the UI-free libraries.
-  7. `AGS.Types` for `netstandard2.0` and `net8.0`: 59 errors per target, all in the 13 files of 6.0 step 2.
+  7. `AGS.Types` and `AGS.Editor.Core` for `netstandard2.0` and `net8.0`. Tried with scratch projects after
+     6.0 step 2 (LOG.md "6.0 step 2"): the sources of `AGS.Types` compile for both; the core's compile but for
+     the access rule of the MCP server's pipe (`Mcp/PipeTransport.cs`: `PipeSecurity` and the constructor that
+     takes it are .NET Framework's; .NET has `NamedPipeServerStreamAcl.Create` in a package, Windows only).
   *To decide or set up before step 2:* the laptop's Build Tools lack the .NET SDK component
   (`Microsoft.NetCore.Component.SDK`), so its `msbuild` stage would fail; `net48` on the user's machines;
   Magick.NET 7.10.0 shows 165 advisories under NuGet's audit (upgrade or silence); the probe branch for
@@ -395,7 +371,10 @@ Framework-only.
   *Done when:* no C++/CLI left; the native dependency is one C library built by CMake for Windows,
   Linux and macOS, and `AGS.Editor.Core` loads it on Windows and Linux in CI.
 - [ ] **6.8 Avalonia front end** (after 6.3, 6.7 and 6.9), on a branch over `AGS.Editor.Core`, read-only
-  views first (project tree, room viewer). Planned in its own document once the core exists.
+  views first (project tree, room viewer). Planned in its own document once the core exists. Before that
+  document: 6.1 (the model and the core built for `net8.0`), and the note on the property grid's attributes
+  (DONE.md, 6.0 step 1). The project tree and a room's background and masks need no native code; a sprite,
+  a font or a GUI preview needs 6.7c.
 
 ## Phase 7: Build tools, plugins and ports
 
