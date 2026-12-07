@@ -2,7 +2,7 @@
   <!-- The game's model: references no WinForms (Editor/AGS.Editor.Tests/Editor/CoreAssemblyTests.cs checks it).
        What the projects under Editor/ share is in Editor/Directory.Build.props -->
   <PropertyGroup>
-    <TargetFramework>net47</TargetFramework>
+    <TargetFramework>net48</TargetFramework>
     <RootNamespace>AGS.Types</RootNamespace>
     <SignAssembly>true</SignAssembly>
     <AssemblyOriginatorKeyFile>AGS.Types.snk</AssemblyOriginatorKeyFile>

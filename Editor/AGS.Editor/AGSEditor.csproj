@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <!-- The WinForms editor. What the projects under Editor/ share is in Editor/Directory.Build.props -->
   <PropertyGroup>
-    <TargetFramework>net47</TargetFramework>
+    <TargetFramework>net48</TargetFramework>
     <OutputType>WinExe</OutputType>
     <RootNamespace>AGS.Editor</RootNamespace>
     <AssemblyName>AGSEditor</AssemblyName>

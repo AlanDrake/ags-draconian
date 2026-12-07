@@ -3,7 +3,7 @@
        WinForms, docking or native assembly, and no editor assembly but AGS.Types; of System.Drawing it uses
        Color, Point, Size and Rectangle only (Editor/AGS.Editor.Tests/Editor/CoreAssemblyTests.cs checks it) -->
   <PropertyGroup>
-    <TargetFramework>net47</TargetFramework>
+    <TargetFramework>net48</TargetFramework>
     <RootNamespace>AGS.Editor</RootNamespace>
     <SignAssembly>true</SignAssembly>
     <AssemblyOriginatorKeyFile>AGS.Editor.Core.snk</AssemblyOriginatorKeyFile>

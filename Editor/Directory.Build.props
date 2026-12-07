@@ -13,7 +13,7 @@
   <Import Project="..\Solutions\AGS.OutputPaths.props" Condition="'$(UsingMicrosoftNETSdk)' == 'true'" />
   <PropertyGroup Condition="'$(UsingMicrosoftNETSdk)' == 'true'">
     <Platforms>AnyCPU;x64</Platforms>
-    <LangVersion>6</LangVersion>
+    <LangVersion>7.3</LangVersion>
     <!-- NuGet's files of a project, one set for every configuration; the objects where they always were -->
     <BaseIntermediateOutputPath>$(AgsSolutionsDir).obj\nuget\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
     <IntermediateOutputPath>$(AgsObjDir)</IntermediateOutputPath>

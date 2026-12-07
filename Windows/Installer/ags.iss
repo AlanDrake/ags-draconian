@@ -228,12 +228,12 @@ const
   VCPP_REDIST_MAJOR_VERSION = 14;
   VCPP_REDIST_BUILD_VERSION = 34433;
 
-  // .NET Framework 4.7 or newer
-  // in theory this is only needed for OS versions older than Windows 10
+  // .NET Framework 4.8 or newer
+  // in theory this is only needed for OS versions older than Windows 10 version 1903
   // https://docs.microsoft.com/en-us/dotnet/framework/migration-guide/how-to-determine-which-versions-are-installed#minimum-version
-  DOTNET_FRAMEWORK_RELEASE_VERSION = 460798;
-  NEED_DOTNET_ERROR_MESSAGE = 'The AGS Editor requires the .NET Framework 4.7 (or later) Runtime to be installed. Press OK to visit the .NET website and download it, then re-run this setup after installing it.';
-  DOTNET_INSTALL_URL = 'https://dotnet.microsoft.com/en-us/download/dotnet-framework/net47';
+  DOTNET_FRAMEWORK_RELEASE_VERSION = 528040;
+  NEED_DOTNET_ERROR_MESSAGE = 'The AGS Editor requires the .NET Framework 4.8 (or later) Runtime to be installed. Press OK to visit the .NET website and download it, then re-run this setup after installing it.';
+  DOTNET_INSTALL_URL = 'https://dotnet.microsoft.com/en-us/download/dotnet-framework/net48';
 
 function VCRedistInstalled: Boolean;
 var
@@ -250,7 +250,7 @@ begin
     bld)) AND (bld >= VCPP_REDIST_BUILD_VERSION);
 end;
 
-function DotNet46Installed: Boolean;
+function DotNet48OrNewerInstalled: Boolean;
 var
   version: Cardinal;
 begin
@@ -284,7 +284,7 @@ begin
   begin
     MsgBox(PLATFORM_CHECK_ERROR_MESSAGE, mbCriticalError, MB_OK);
   end;
-  if NOT DotNet46Installed then
+  if NOT DotNet48OrNewerInstalled then
   begin
     if NOT WizardSilent then
     begin

@@ -2,10 +2,9 @@
   <!-- The editor's NUnit tests, run with `dotnet test <output>/AGS.Editor.Tests.dll`. What the projects under
        Editor/ share is in Editor/Directory.Build.props -->
   <PropertyGroup>
-    <TargetFramework>net47</TargetFramework>
+    <TargetFramework>net48</TargetFramework>
     <RootNamespace>AGS</RootNamespace>
     <OutputPath>$(AgsTestOutDir)</OutputPath>
-    <LangVersion>7.3</LangVersion>
     <PlatformTarget Condition="'$(Platform)' == 'AnyCPU'">x86</PlatformTarget>
   </PropertyGroup>
   <ItemGroup>

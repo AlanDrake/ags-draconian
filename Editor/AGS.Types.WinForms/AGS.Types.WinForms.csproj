@@ -4,7 +4,7 @@
        references no WinForms; no model class and no AGS.Editor.Core class uses a type of this assembly
        (Editor/AGS.Editor.Tests/Editor/CoreAssemblyTests.cs checks it) -->
   <PropertyGroup>
-    <TargetFramework>net47</TargetFramework>
+    <TargetFramework>net48</TargetFramework>
     <RootNamespace>AGS.Types</RootNamespace>
     <SignAssembly>true</SignAssembly>
     <AssemblyOriginatorKeyFile>..\AGS.Types\AGS.Types.snk</AssemblyOriginatorKeyFile>

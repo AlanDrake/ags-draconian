@@ -29,7 +29,7 @@ Compiler/      agscc. compiler.cpp, main.cpp; preproc/ (C++ preprocessor; the Ed
                script/ = old compiler, script2/ = new (default for new projects); test/, test2/
 Tools/         agf2dta agfexport agf2dlgasc agsbuild agspak crmpak spriteimport spritepak trac
                data/: agfreader (Game.agf), data_file_writer (game28.dta), scriptgen, tra_utils; test/: tools_test
-Editor/        C# 6, .NET Framework 4.7, WinForms, Windows only (runs under Wine)
+Editor/        C# 7.3, .NET Framework 4.8, WinForms, Windows only (runs under Wine)
   AGS.Types/     project model, Game.agf (de)serialization; Enums/ScriptAPIVersion.cs
   AGS.Editor/    Components/ (one per tree node), Panes/, BuildTargets/, Tasks.cs, DataFileWriter.cs,
                  UpgradeGameManager.cs, Debugger/, Resources/agsdefns.sh (THE script API header)
