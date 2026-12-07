@@ -34,4 +34,14 @@
     <DebugType>pdbonly</DebugType>
     <DebugType Condition="'$(Configuration)' == 'Debug'">full</DebugType>
   </PropertyGroup>
+  <!-- The model and the core are also built for .NET (AGS.Types, AGS.Editor.Core: TargetFrameworks), which
+       nothing on Windows runs yet: beside the static libraries, in a folder of the framework's name, as
+       portable code with portable PDBs (no other system writes a Windows PDB). A project with one target
+       has no TargetFramework here yet, and is net48 -->
+  <PropertyGroup Condition="'$(UsingMicrosoftNETSdk)' == 'true' and '$(TargetFramework)' != '' and '$(TargetFramework)' != 'net48'">
+    <IntermediateOutputPath>$(AgsObjDir)$(TargetFramework)\</IntermediateOutputPath>
+    <OutputPath>$(AgsLibOutDir)$(TargetFramework)\</OutputPath>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DebugType>portable</DebugType>
+  </PropertyGroup>
 </Project>

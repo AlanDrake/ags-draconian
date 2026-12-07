@@ -15,7 +15,7 @@ namespace AGS.Editor
     /// The named pipe between the MCP bridge and the editor that has the project open: text lines in
     /// UTF-8, each request line answered by one line. The server takes any number of clients at a time,
     /// each on a thread of its own, and only the current user may open the pipe; a client connects for
-    /// one call.
+    /// one call. On Linux and macOS (.NET only) the pipe is a Unix domain socket.
     /// </summary>
     public sealed class PipeTransport : IDisposable
     {
@@ -99,13 +99,27 @@ namespace AGS.Editor
 
         private NamedPipeServerStream CreateInstance()
         {
+#if NET
+            if (!OperatingSystem.IsWindows())
+            {
+                // A Unix domain socket, which no other computer reaches: .NET refuses a client of another user
+                return new NamedPipeServerStream(_name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
+                    PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            }
+#endif
             var security = new PipeSecurity();
             security.AddAccessRule(new PipeAccessRule(WindowsIdentity.GetCurrent().User, PipeAccessRights.FullControl, AccessControlType.Allow));
             // Not from another computer
             security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.NetworkSid, null),
                 PipeAccessRights.FullControl, AccessControlType.Deny));
+#if NETFRAMEWORK
             return new NamedPipeServerStream(_name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
                 PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, security);
+#else
+            // .NET has no such constructor
+            return NamedPipeServerStreamAcl.Create(_name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
+                PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, security);
+#endif
         }
 
         // Waits for a client on each instance in turn; each connection gets a thread and the next

@@ -2,11 +2,11 @@
   <!-- The game's model: references no WinForms (Editor/AGS.Editor.Tests/Editor/CoreAssemblyTests.cs checks it).
        What the projects under Editor/ share is in Editor/Directory.Build.props -->
   <PropertyGroup>
-    <TargetFramework>net48</TargetFramework>
+    <TargetFrameworks>net48;net8.0</TargetFrameworks>
     <RootNamespace>AGS.Types</RootNamespace>
     <SignAssembly>true</SignAssembly>
     <AssemblyOriginatorKeyFile>AGS.Types.snk</AssemblyOriginatorKeyFile>
-    <DocumentationFile>$(AgsFinalOutDir)AGS.Types.XML</DocumentationFile>
+    <DocumentationFile>$(OutputPath)AGS.Types.XML</DocumentationFile>
     <NoWarn>$(NoWarn);1591</NoWarn>
   </PropertyGroup>
   <ItemGroup>

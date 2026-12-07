@@ -855,6 +855,22 @@ jobs:
           include-hidden-files: true
           path: Solutions/.build/x64/Release/*
 
+  # The editor's model and core as built for .NET (docs/refactor/PLAN.md 6.1 step 7), on the system that tells
+  # file names apart by case; the Windows job above builds them too. Their tests on Linux come with 6.0 step 3
+  editor-core-linux:
+    name: Editor core (.NET, Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Build AGS.Types and AGS.Editor.Core for net8.0
+        env:
+          DOTNET_CLI_TELEMETRY_OPTOUT: 1
+        run: dotnet build Editor/AGS.Editor.Core/AGS.Editor.Core.csproj -c Release -f net8.0 --nologo
+
   # Builds the auto-test project with the editor (which runs the agsbuild next to it, 6.7d-9) and with a
   # plain agsbuild run, and fails unless the packages match file by file (docs/refactor/PLAN.md, 7.1j and
   # 6.7d-13): the guard that the editor's command line and pre-build steps add nothing and lose nothing.
