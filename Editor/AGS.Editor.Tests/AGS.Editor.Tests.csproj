@@ -199,6 +199,10 @@
       <Project>{26A3ED09-D62A-4A08-A88E-6728FB50A53B}</Project>
       <Name>AGS.Editor.Core</Name>
     </ProjectReference>
+    <ProjectReference Include="..\AGS.Types.WinForms\AGS.Types.WinForms.csproj">
+      <Project>{7B1E5C0A-4D3F-4E8B-9A6C-2F0D8E1B6A57}</Project>
+      <Name>AGS.Types.WinForms</Name>
+    </ProjectReference>
     <ProjectReference Include="..\AGS.Editor\AGSEditor.csproj">
       <Project>{6c0d2bf2-2f34-42ff-8356-79254ccf3131}</Project>
       <Name>AGSEditor</Name>

@@ -62,7 +62,7 @@ namespace AGS.Controls
             if (e.Value != null)
             {
                 Color color = ColorFromPropertyValue(e.Context, e.Value);
-                Utilities.PaintColorBlock(color, e.Graphics, e.Bounds);
+                ColorBlock.Paint(color, e.Graphics, e.Bounds);
             }
         }
     }

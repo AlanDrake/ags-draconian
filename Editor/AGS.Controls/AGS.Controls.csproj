@@ -157,6 +157,7 @@
     <Compile Include="Controls\ListViewExtended.cs">
       <SubType>Component</SubType>
     </Compile>
+    <Compile Include="Controls\ColorBlock.cs" />
     <Compile Include="Controls\ListViewExtensions.cs" />
     <Compile Include="Controls\MenuStripExtended.cs">
       <SubType>Component</SubType>

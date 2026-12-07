@@ -149,6 +149,7 @@ In any case, there is a number of files that have to be prepared for installer t
   - AGS.Editor.Core.dll
   - AGS.Native.dll
   - AGS.Types.dll
+  - AGS.Types.WinForms.dll
   - ikpMP3.dll
   - irrKlang.NET4.dll
   - Magick.NET-Q8-AnyCPU.dll

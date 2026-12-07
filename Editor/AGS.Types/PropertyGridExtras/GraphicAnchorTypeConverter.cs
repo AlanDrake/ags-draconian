@@ -5,7 +5,6 @@ using System.ComponentModel.Design.Serialization;
 using System.Drawing;
 using System.Globalization;
 using System.Reflection;
-using System.Runtime.Remoting.Contexts;
 using System.Text.RegularExpressions;
 
 namespace AGS.Types

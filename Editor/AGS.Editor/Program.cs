@@ -171,6 +171,7 @@ namespace AGS.Editor
                     case "AGS.Controls":
                     case "AGS.Native":
                     case "AGS.Types":
+                    case "AGS.Types.WinForms":
                         // UnsafeLoadFrom prevents the assembly being blocked
                         // by ZoneIdentifiers in NTFS alternate stream data
                         resolved = Assembly.UnsafeLoadFrom(assembly.Name + ".dll");

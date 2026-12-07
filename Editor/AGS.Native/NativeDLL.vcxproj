@@ -331,6 +331,11 @@ copy "$(AGS_SDL_DLL)" "$(SolutionDir)..\Editor\References\x64"</Command>
       <CopyLocalSatelliteAssemblies>true</CopyLocalSatelliteAssemblies>
       <ReferenceOutputAssembly>true</ReferenceOutputAssembly>
     </ProjectReference>
+    <ProjectReference Include="..\AGS.Types.WinForms\AGS.Types.WinForms.csproj">
+      <Project>{7b1e5c0a-4d3f-4e8b-9a6c-2f0d8e1b6a57}</Project>
+      <CopyLocalSatelliteAssemblies>true</CopyLocalSatelliteAssemblies>
+      <ReferenceOutputAssembly>true</ReferenceOutputAssembly>
+    </ProjectReference>
   </ItemGroup>
   <ItemGroup>
     <Reference Include="System" />

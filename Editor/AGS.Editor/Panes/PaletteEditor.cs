@@ -158,7 +158,7 @@ namespace AGS.Editor
 
         private void blockOfColor_Paint(object sender, PaintEventArgs e)
         {
-            AGS.Types.Utilities.PaintColorBlock(_currentColor, e.Graphics, e.ClipRectangle);
+            AGS.Controls.ColorBlock.Paint(_currentColor, e.Graphics, e.ClipRectangle);
         }
 
         private void palettePanel_Paint(object sender, PaintEventArgs e)

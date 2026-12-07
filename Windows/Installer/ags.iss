@@ -100,6 +100,7 @@ Source: "Source\Editor\AGS.Controls.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "Source\Editor\AGS.Editor.Core.dll"; DestDir: "{app}"; Flags: ignoreversion; Components: main
 Source: "Source\Editor\AGS.Native.dll"; DestDir: "{app}"; Flags: ignoreversion; Components: main
 Source: "Source\Editor\AGS.Types.dll"; DestDir: "{app}"; Flags: ignoreversion; Components: main
+Source: "Source\Editor\AGS.Types.WinForms.dll"; DestDir: "{app}"; Flags: ignoreversion; Components: main
 Source: "Source\Editor\AGSEditor.exe"; DestDir: "{app}"; Flags: ignoreversion; Components: main
 Source: "Source\Editor\AGSEditor.exe.config"; DestDir: "{app}"; Flags: ignoreversion; Components: main
 Source: "Source\Editor\ikpMP3.dll"; DestDir: "{app}"; Flags: ignoreversion; Components: main

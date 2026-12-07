@@ -13,8 +13,9 @@ namespace AGS.Editor
     /// no editor. A reference that the code does not use is not written by the compiler, so a project
     /// reference alone does not fail these tests; a use does.
     ///
-    /// Not checked yet: that AGS.Types references no System.Windows.Forms (PLAN.md 6.0 step 2 removes
-    /// its last uses).
+    /// What the WinForms editor shows to its components and plugins (panes, menu commands, templates, the
+    /// controller interfaces) is in AGS.Types.WinForms, which only the editor and AGS.Native use
+    /// (PLAN.md 6.0 step 2).
     /// </summary>
     [TestFixture]
     public class CoreAssemblyTests
@@ -32,7 +33,7 @@ namespace AGS.Editor
         public void CoreReferencesNoUserInterfaceAndNoEditor()
         {
             AssertReferencesNone(typeof(IWorkProgress).Assembly,
-                "System.Windows.Forms", "AGS.Controls", "AGSEditor", "AGS.Native", "WeifenLuo.*");
+                "System.Windows.Forms", "AGS.Types.WinForms", "AGS.Controls", "AGSEditor", "AGS.Native", "WeifenLuo.*");
         }
 
         // The framework's assemblies are signed with one of Microsoft's two keys
@@ -50,23 +51,51 @@ namespace AGS.Editor
             Assert.That(others, Is.EqualTo(new[] { "AGS.Types", "Newtonsoft.Json" }));
         }
 
+        // The lines of a project's sources that name a type of System.Drawing other than Color, Point, Size
+        // and Rectangle, or System.Windows.Forms. On .NET Framework the assembly System.Drawing holds Bitmap,
+        // Graphics and the rest beside those four, so the sources are read instead of the references,
+        // outside comments and texts. 'ambiguous' are type names that a member of the model has too (a GUI button's
+        // Image, a compile message's Icon): they count where a declaration, a 'new', a 'typeof' or a type
+        // argument uses them.
+        private static string[] LinesThatDraw(string projectFolder, out int fileCount)
+        {
+            const string types = "(Bitmap|Graphics|Brush|Brushes|SolidBrush|Pen|Pens)";
+            const string ambiguous = "(Icon|Image)";
+            var forbidden = new Regex(@"(?<![\w.])" + types + @"\b"
+                + @"|(?<![\w.])" + ambiguous + @"\s+_?[A-Za-z]\w*\s*([;=,)({]|in\b|$)"
+                + @"|\b(new|typeof\s*\()\s*" + ambiguous + @"\b|<\s*" + ambiguous + @"\s*[>,]"
+                + @"|System\.Drawing\.(" + types + "|" + ambiguous + @"|Font)\b"
+                + @"|System\.Windows\.Forms");
+            string[] files = Directory.GetFiles(AGS.Types.ProjectSamples.FindFile(projectFolder), "*.cs",
+                    SearchOption.AllDirectories)
+                .Where(f => !f.Contains(@"\obj\") && !f.Contains(@"\bin\"))
+                .ToArray();
+            fileCount = files.Length;
+            return files
+                .SelectMany(f => File.ReadAllLines(f).Select((line, i) =>
+                    Path.GetFileName(f) + "(" + (i + 1) + "): "
+                    + Regex.Replace(Regex.Replace(line, "\"[^\"]*\"", "\"\""), "//.*$", "").Trim()))
+                .Where(line => forbidden.IsMatch(line.Substring(line.IndexOf("): ") + 3)))
+                .ToArray();
+        }
+
         [Test]
         public void CoreSourcesUseOnlyTheDrawingPrimitives()
         {
-            // The core references System.Drawing for Color, Point, Size and Rectangle only; on .NET
-            // Framework that assembly holds Bitmap, Graphics and the rest too, so its sources are read
-            // instead: a type name, not a member of the same name (a GUI button's Image), outside comments
-            const string types = "(Bitmap|Graphics|Icon|Image|Brush|Brushes|SolidBrush|Pen|Pens)";
-            var forbidden = new Regex(@"(?<![\w.])" + types + @"\b|System\.Drawing\." + types + @"\b|System\.Windows\.Forms");
-            string[] files = Directory.GetFiles(AGS.Types.ProjectSamples.FindFile(@"Editor\AGS.Editor.Core"), "*.cs",
-                SearchOption.AllDirectories);
-            string[] found = files
-                .SelectMany(f => File.ReadAllLines(f).Select((line, i) =>
-                    Path.GetFileName(f) + "(" + (i + 1) + "): " + Regex.Replace(line, "//.*$", "").Trim()))
-                .Where(line => forbidden.IsMatch(line.Substring(line.IndexOf("): ") + 3)))
-                .ToArray();
+            int fileCount;
+            string[] found = LinesThatDraw(@"Editor\AGS.Editor.Core", out fileCount);
 
-            Assert.That(files.Length, Is.GreaterThan(10));
+            Assert.That(fileCount, Is.GreaterThan(10));
+            Assert.That(found, Is.Empty);
+        }
+
+        [Test]
+        public void TypesSourcesUseOnlyTheDrawingPrimitives()
+        {
+            int fileCount;
+            string[] found = LinesThatDraw(@"Editor\AGS.Types", out fileCount);
+
+            Assert.That(fileCount, Is.GreaterThan(100));
             Assert.That(found, Is.Empty);
         }
 
@@ -74,14 +103,25 @@ namespace AGS.Editor
         public void ControlsReferenceNoEditorAssembly()
         {
             AssertReferencesNone(typeof(AGS.Controls.ContextMenuTriggerEventArgs).Assembly,
-                "AGSEditor", "AGS.Editor.Core");
+                "AGSEditor", "AGS.Editor.Core", "AGS.Types.WinForms");
         }
 
         [Test]
-        public void TypesReferenceNoEditorAssembly()
+        public void TypesReferenceNoUserInterfaceAndNoEditor()
         {
             AssertReferencesNone(typeof(AGS.Types.Game).Assembly,
-                "AGSEditor", "AGS.Editor.Core", "AGS.Controls");
+                "System.Windows.Forms", "AGS.Types.WinForms", "AGSEditor", "AGS.Editor.Core", "AGS.Controls");
+        }
+
+        [Test]
+        public void TheWinFormsTypesReferenceOnlyTheFrameworkAndTheTypes()
+        {
+            string[] others = typeof(AGS.Types.MenuCommand).Assembly.GetReferencedAssemblies()
+                .Where(a => !FrameworkKeys.Contains(string.Concat(a.GetPublicKeyToken().Select(b => b.ToString("x2")))))
+                .Select(a => a.Name)
+                .ToArray();
+
+            Assert.That(others, Is.EqualTo(new[] { "AGS.Types" }));
         }
 
         [Test]
@@ -91,6 +131,7 @@ namespace AGS.Editor
             Assert.That(typeof(IWorkProgress).Assembly.GetName().Name, Is.EqualTo("AGS.Editor.Core"));
             Assert.That(typeof(AGS.Controls.ContextMenuTriggerEventArgs).Assembly.GetName().Name, Is.EqualTo("AGS.Controls"));
             Assert.That(typeof(AGS.Types.Game).Assembly.GetName().Name, Is.EqualTo("AGS.Types"));
+            Assert.That(typeof(AGS.Types.MenuCommand).Assembly.GetName().Name, Is.EqualTo("AGS.Types.WinForms"));
         }
     }
 }
