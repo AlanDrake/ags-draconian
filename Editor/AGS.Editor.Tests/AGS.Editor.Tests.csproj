@@ -125,6 +125,7 @@
     <Compile Include="Editor\ExternalEditTests.cs" />
     <Compile Include="Editor\FakeSpriteStore.cs" />
     <Compile Include="Editor\GameColorsTests.cs" />
+    <Compile Include="Editor\GifDecoderTests.cs" />
     <Compile Include="Editor\GridParityTests.cs" />
     <Compile Include="Editor\McpServerTests.cs" />
     <Compile Include="Editor\MessageCaptureTests.cs" />
@@ -148,6 +149,7 @@
     <Compile Include="Editor\ProjectVersionTests.cs" />
     <Compile Include="Editor\PropertyGridEditTests.cs" />
     <Compile Include="Editor\PropertyAccessTests.cs" />
+    <Compile Include="Editor\ResourceNamesTests.cs" />
     <Compile Include="Editor\ScriptNamesTests.cs" />
     <Compile Include="Editor\SetPropertiesCommandTests.cs" />
     <Compile Include="Editor\ListChangeCommandTests.cs" />
