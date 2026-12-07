@@ -417,7 +417,7 @@ namespace AGS.Editor
         {
             if (_game.Settings.ColorDepth == GameColorDepth.Palette)
             {
-                return ColorMapper.FindNearestColorInGamePalette(rgbColor, _game.Palette);
+                return GameColors.FindNearestColorInGamePalette(rgbColor, _game.Palette);
             }
             return GameColors.ColorToAgsColorNumberDirect(rgbColor);
         }
@@ -429,7 +429,7 @@ namespace AGS.Editor
                 return agsColorNumber < 0 || agsColorNumber >= _game.Palette.Length ?
                     System.Drawing.Color.FromArgb(0) : _game.Palette[agsColorNumber].Color;
             }
-            return ColorMapper.AgsColorNumberToColorDirect(agsColorNumber);
+            return GameColors.AgsColorNumberToColorDirect(agsColorNumber);
         }
     }
 }

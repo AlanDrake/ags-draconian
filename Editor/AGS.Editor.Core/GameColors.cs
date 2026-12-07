@@ -24,6 +24,83 @@ namespace AGS.Editor
         }
 
         /// <summary>
+        /// Converts AGS color number to RGB Color directly, without use of palette or "special" entries.
+        /// </summary>
+        public static Color AgsColorNumberToColorDirect(int agsColorNumber)
+        {
+            return Color.FromArgb(
+                (agsColorNumber >> 24) & 0xff,
+                (agsColorNumber >> 16) & 0xff,
+                (agsColorNumber >> 8) & 0xff,
+                agsColorNumber & 0xff);
+        }
+
+        /// <summary>
+        /// Finds a palette index which color is closest to the given RGB.
+        /// Any non-zero alpha value is ignored; any color with zero alpha is treated as the
+        /// same "transparent color" palette entry
+        /// </summary>
+        public static int FindNearestColorInGamePalette(Color rgbColor, PaletteEntry[] palette)
+        {
+            // Special case: ARGB colors with zero alpha are converted to transparent entry 0
+            if (rgbColor.A == 0)
+                return 0;
+
+            int nearestDistance = int.MaxValue;
+            int nearestIndex = 0;
+
+            foreach (PaletteEntry entry in palette)
+            {
+                int thisDistance = System.Math.Abs(entry.Color.R - rgbColor.R) +
+                                   System.Math.Abs(entry.Color.G - rgbColor.G) +
+                                   System.Math.Abs(entry.Color.B - rgbColor.B);
+
+                if (thisDistance < nearestDistance)
+                {
+                    nearestDistance = thisDistance;
+                    nearestIndex = entry.Index;
+                }
+            }
+
+            return nearestIndex;
+        }
+
+        /// <summary>
+        /// Remaps a color number between two game depths.
+        /// </summary>
+        public static int RemapColorNumberToDepth(int colorNumber, PaletteEntry[] palette,
+            GameColorDepth gameColorDepth, GameColorDepth oldColorDepth)
+        {
+            // If depth settings are identical, then simply return same color
+            if (gameColorDepth == oldColorDepth)
+                return colorNumber;
+
+            // First get a rgb Color from the old color number
+            Color rgbColor;
+            if (oldColorDepth == GameColorDepth.Palette)
+            {
+                if (colorNumber >= 0 && colorNumber < palette.Length)
+                    rgbColor = palette[colorNumber].Color;
+                else
+                    rgbColor = Color.FromArgb(0);
+            }
+            else
+            {
+                rgbColor = AgsColorNumberToColorDirect(colorNumber);
+            }
+
+            // Then generate a new color number for the new depth setting
+            if (gameColorDepth == GameColorDepth.Palette)
+            {
+                return FindNearestColorInGamePalette(rgbColor, palette);
+            }
+            else
+            {
+                return ColorToAgsColorNumberDirect(rgbColor);
+            }
+        }
+
+        /// <summary>
         /// (LEGACY) Lookup table for scaling 5 bit colors up to 8 bits,
         /// copied from Allegro 4 library in order to match Editor and Engine.
         /// </summary>
