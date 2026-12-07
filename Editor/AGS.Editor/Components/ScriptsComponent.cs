@@ -72,7 +72,6 @@ namespace AGS.Editor.Components
             _guiController.OnGetScriptEditorControl += _guiController_OnGetScriptEditorControl;
             _guiController.ProjectTree.OnAfterLabelEdit += ProjectTree_OnAfterLabelEdit;
 
-            Factory.Events.GamePostLoad += Events_GamePostLoad;
             Factory.Events.GameTextEncodingChanged += Events_GameTextEncodingChanged;
         }
 
@@ -952,24 +951,6 @@ namespace AGS.Editor.Components
         protected override IList<ScriptAndHeader> GetFlatList()
         {
             return null;
-        }
-
-        private void Events_GamePostLoad(Game game)
-        {
-            if (game.SavedXmlVersionIndex >= 3060110)
-                return; // no upgrade necessary
-
-            // < 3060110 - SetRestartPoint() has to be added to Global Script's game_start,
-            // emulate legacy behavior where its call was hardcoded in the engine.
-            if (game.SavedXmlVersionIndex < 3060110)
-            {
-                Script script = game.RootScriptFolder.GetScriptByFileName(Script.GLOBAL_SCRIPT_FILE_NAME, true);
-                if (script != null)
-                {
-                    script.Text = 
-                        ScriptGeneration.InsertFunction(script.Text, "game_start", "", "  SetRestartPoint();", amendExisting: true);
-                }
-            }
         }
 
         private void Events_GameTextEncodingChanged(GameTextEncodingChangedArgs evArgs)

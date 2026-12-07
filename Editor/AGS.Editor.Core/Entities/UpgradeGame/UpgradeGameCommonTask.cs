@@ -1,9 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Text;
-using System.Text.RegularExpressions;
 using AGS.Types;
 
 namespace AGS.Editor
@@ -54,234 +50,6 @@ namespace AGS.Editor
                 xmlVersionIndex = game.SavedXmlVersionIndex.Value;
             }
 
-            if (xmlVersionIndex < 2)
-            {
-                // Upgrade old games to use the Anti-Glide Mode setting
-                foreach (Character character in game.RootCharacterFolder.AllItemsFlat)
-                {
-                    character.MovementLinkedToAnimation = game.Settings.AntiGlideMode;
-                }
-            }
-
-            if (xmlVersionIndex < 3)
-            {
-                // Upgrade old games to flatten the dialog scripts
-                foreach (Dialog dialog in game.Dialogs)
-                {
-                    dialog.Script.Text = RemoveAllLeadingSpacesFromLines(dialog.Script.Text);
-                }
-            }
-
-            if (xmlVersionIndex < 8)
-            {
-                // GUIListBox Translated property should be false, as they never translated in older games
-                foreach (GUI gui in game.GUIs)
-                {
-                    foreach (GUIControl guic in gui.Controls)
-                    {
-                        if (guic is GUIListBox)
-                            (guic as GUIListBox).Translated = false;
-                    }
-                }
-            }
-
-            if (xmlVersionIndex < 15)
-            {
-                game.DefaultSetup.SetDefaults();
-            }
-
-            if (xmlVersionIndex < 18)
-            {
-                foreach (Font font in game.Fonts)
-                    font.SizeMultiplier = 1;
-                // Apply font scaling to each individual font settings.
-                // Bitmap fonts save multiplier explicitly, while vector fonts have their size doubled.
-                if (game.Settings.HighResolution && !game.Settings.FontsForHiRes)
-                {
-                    foreach (Font font in game.Fonts)
-                    {
-                        if (font.PointSize == 0)
-                        {
-                            font.SizeMultiplier = 2;
-                        }
-                        else
-                        {
-                            font.PointSize *= 2;
-                        }
-                    }
-                }
-            }
-
-            if (xmlVersionIndex < 18)
-            {
-                game.Settings.DefaultRoomMaskResolution = 1;
-            }
-
-            if (xmlVersionIndex < 19)
-            {
-                game.Settings.GameFileName = GameFileNames.BaseGameFileName(game) ??
-                    Path.GetFileName(game.DirectoryPath);
-
-                var buildNames = new Dictionary<string, string>();
-                foreach (IBuildTarget target in BuildTargetsInfo.GetRegisteredBuildTargets())
-                {
-                    buildNames[target.Name] = game.Settings.GameFileName;
-                }
-                game.WorkspaceState.SetLastBuildGameFiles(buildNames);
-            }
-
-            if (xmlVersionIndex < 20)
-            {
-                // Set the alpha channel requests for re-import based on the presence of an alpha channel
-                foreach (Sprite sprite in game.RootSpriteFolder.GetAllSpritesFromAllSubFolders())
-                {
-                    sprite.ImportAlphaChannel = sprite.AlphaChannel;
-                }
-            }
-
-            if (xmlVersionIndex < 21)
-            {
-                // Assign audio clip ids to match and solidify their current position in AudioClips array.
-                int clipId = 0;
-                foreach (AudioClip clip in game.RootAudioClipFolder.GetAllAudioClipsFromAllSubFolders())
-                {
-                    clip.ID = clipId++;
-                }
-                game.RootAudioClipFolder.Sort(true);
-            }
-
-            if (xmlVersionIndex < 23)
-            {
-                // Set the import dimensions based on existing sprite dimensions
-                foreach (Sprite sprite in game.RootSpriteFolder.GetAllSpritesFromAllSubFolders())
-                {
-                    sprite.ImportWidth = sprite.Width;
-                    sprite.ImportHeight = sprite.Height;
-                }
-            }
-
-            if (xmlVersionIndex < 24)
-            {
-                // get all known source images and their largest known size
-                // (avoiding System.Drawing / GDI as a dependency to load the project)
-                Dictionary<string, Tuple<int, int>> sourceMaxSize = new Dictionary<string, Tuple<int, int>>(StringComparer.OrdinalIgnoreCase);
-
-                foreach (Sprite sprite in game.RootSpriteFolder.GetAllSpritesFromAllSubFolders())
-                {
-                    if (!string.IsNullOrWhiteSpace(sprite.SourceFile))
-                    {
-                        int currentX = sprite.OffsetX + sprite.ImportWidth;
-                        int currentY = sprite.OffsetY + sprite.ImportHeight;
-
-                        if (sourceMaxSize.ContainsKey(sprite.SourceFile))
-                        {
-                            int maxX = sourceMaxSize[sprite.SourceFile].Item1;
-                            int maxY = sourceMaxSize[sprite.SourceFile].Item2;
-                            if (maxX < currentX) maxX = currentX;
-                            if (maxY < currentY) maxY = currentY;
-                            sourceMaxSize[sprite.SourceFile] = Tuple.Create(maxX, maxY);
-                        }
-                        else
-                        {
-                            sourceMaxSize.Add(sprite.SourceFile, Tuple.Create(currentX, currentY));
-                        }
-                    }
-                }
-
-                // Set the tiled image flag for existing imports - the only misdetection would be
-                // a single import from a source image that starts at 0,0, but wasn't for the
-                // entire image
-                foreach (Sprite sprite in game.RootSpriteFolder.GetAllSpritesFromAllSubFolders())
-                {
-                    if (sprite.OffsetX > 0 || sprite.OffsetY > 0)
-                    {
-                        sprite.ImportAsTile = true;
-                    }
-                    else if (sourceMaxSize.ContainsKey(sprite.SourceFile))
-                    {
-                        int maxX = sourceMaxSize[sprite.SourceFile].Item1;
-                        int maxY = sourceMaxSize[sprite.SourceFile].Item2;
-                        sprite.ImportAsTile = sprite.ImportWidth < maxX || sprite.ImportHeight < maxY;
-                    }
-                    else
-                    {
-                        sprite.ImportAsTile = false;
-                    }
-                }
-            }
-
-            if (xmlVersionIndex >= 21 && xmlVersionIndex <= 25)
-            {
-                // Remap erroneous volatile clip ID references back to Fixed Index
-                Dictionary<int, int> audioIDToIndex = new Dictionary<int, int>();
-                foreach (AudioClip clip in game.RootAudioClipFolder.GetAllAudioClipsFromAllSubFolders())
-                {
-                    audioIDToIndex.Add(clip.ID, clip.Index);
-                }
-
-                foreach (Types.View view in game.RootViewFolder.AllItemsFlat)
-                {
-                    foreach (Types.ViewLoop loop in view.Loops)
-                    {
-                        foreach (Types.ViewFrame frame in loop.Frames)
-                        {
-                            if (frame.Sound == AudioClip.IDNoValue)
-                            {
-                                frame.Sound = AudioClip.FixedIndexNoValue;
-                            }
-                            else
-                            {
-                                frame.Sound = RemapAudioClipIDToFixedIndex(frame.Sound, audioIDToIndex);
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (xmlVersionIndex < 3060000)
-            {
-                foreach (Character c in game.Characters)
-                {
-                    c.IdleAnimationDelay = c.AnimationDelay + 5;
-                }
-
-                game.Settings.TTFHeightDefinedBy = FontHeightDefinition.NominalHeight;
-                game.Settings.TTFMetricsFixup = FontMetricsFixup.SetAscenderToHeight;
-                foreach (Font font in game.Fonts)
-                {
-                    // For scaled-up bitmap fonts outline is xN
-                    // NOTE: unfortunately as of now there's no direct way to determine if
-                    // this is a bitmap font or TTF
-                    if (!File.Exists(font.TTFFileName))
-                    {
-                        font.AutoOutlineThickness = font.SizeMultiplier;
-                    }
-                    font.TTFMetricsFixup = FontMetricsFixup.SetAscenderToHeight;
-                    font.HeightDefinedBy = FontHeightDefinition.NominalHeight;
-                }
-                game.Settings.ClipGUIControls = false;
-            }
-
-            if (xmlVersionIndex < 3060020)
-            {
-                if (game.SavedXmlEncodingCodePage.HasValue &&
-                    game.SavedXmlEncodingCodePage.Value == 65001)
-                {
-                    game.Settings.GameTextEncoding = "UTF-8";
-                }
-                else
-                { // NOTE: use Encoding.GetEncoding(game.SavedXmlEncodingCodePage) if actual codepage is needed
-                    game.Settings.GameTextEncoding = "ANSI";
-                }
-
-                game.Settings.UseOldKeyboardHandling = true;
-            }
-
-            if (xmlVersionIndex < 3060109)
-            {
-                game.Settings.ScaleCharacterSpriteOffsets = false;
-            }
-
             if (xmlVersionIndex < 3060200 || (xmlVersionIndex >= 3999900 && xmlVersionIndex < 4000010))
             {
                 game.Settings.UseOldVoiceClipNaming = true;
@@ -312,7 +80,7 @@ namespace AGS.Editor
                 {
                     foreach (GUIControl gc in gui.Controls)
                     {
-                        SetDefaultColorsForGUIControls(game, gc, xmlVersionIndex, remapNow);
+                        SetDefaultColorsForGUIControls(game, gc, remapNow);
 
                         // Special case: buttons that had NO graphic and NO text were not drawn previously.
                         // Now they are. In order to emulate same behavior, we disable their background and border
@@ -377,10 +145,6 @@ namespace AGS.Editor
 
             // The ScriptCompiler selection is checked at the end: there's one compiler since the
             // legacy one was removed, whatever an older project selected
-            if (xmlVersionIndex < 3999901)
-            {
-                ConvertLinebreakInTextProperties(game);
-            }
 
             // Update all the ColorNumber property values in game
             if (xmlVersionIndex < ProjectFormat.AGS_4_0_0_XML_VERSION_INDEX_COLORS_32BIT)
@@ -483,30 +247,6 @@ namespace AGS.Editor
                 errors.Add(new CompileInformation($"Upgraded game from {projectVersion} to {AGS.Types.Version.AGS_EDITOR_VERSION}"));
         }
 
-        private string RemoveAllLeadingSpacesFromLines(string script)
-        {
-            StringReader sr = new StringReader(script);
-            StringWriter sw = new StringWriter();
-            string thisLine;
-            while ((thisLine = sr.ReadLine()) != null)
-            {
-                sw.WriteLine(thisLine.Trim());
-            }
-            string returnValue = sw.ToString();
-            sr.Close();
-            sw.Close();
-            return returnValue;
-        }
-
-        private static int RemapAudioClipIDToFixedIndex(int id, Dictionary<int, int> audioIDToIndex)
-        {
-            int fixedIndex;
-            if (audioIDToIndex.TryGetValue(id, out fixedIndex))
-                return fixedIndex;
-            else
-                return AudioClip.FixedIndexNoValue;
-        }
-
         /// <summary>
         /// Remaps historical 16-bit R6G5B6 values to proper 32-bit ARGB.
         /// </summary>
@@ -536,7 +276,7 @@ namespace AGS.Editor
         /// <summary>
         /// Set default colors and control frame properties for GUI controls.
         /// </summary>
-        private static void SetDefaultColorsForGUIControls(Game game, GUIControl control, int xmlVersionIndex, bool remapOldColors)
+        private static void SetDefaultColorsForGUIControls(Game game, GUIControl control, bool remapOldColors)
         {
 #pragma warning disable 0612, 0618
             // Remap is only necessary if we have a non palette based game
@@ -552,17 +292,8 @@ namespace AGS.Editor
                 but.BackgroundColor = 7;
                 but.BorderColor = 15;
                 but.BorderShadeColor = 8;
-                if ((xmlVersionIndex < 3060202) || (xmlVersionIndex >= 3999900 && xmlVersionIndex < 4000026))
-                {
-                    but.PaddingX = 1;
-                    but.PaddingY = 1;
-                }
-                else
-                {
-                    // 3.6.2 TextPadding was an offset from exterior control edge
-                    but.PaddingX = Math.Max(0, but.TextPaddingHorizontal - 1);
-                    but.PaddingY = Math.Max(0, but.TextPaddingVertical - 1);
-                }
+                but.PaddingX = 1;
+                but.PaddingY = 1;
 
                 if (remapOldColors)
                 {
@@ -605,40 +336,6 @@ namespace AGS.Editor
                 tbox.PaddingY = 1;
             }
 #pragma warning restore 0612, 0618
-        }
-
-        private static void ConvertLinebreakInTextProperties(Game game)
-        {
-            foreach (GUI gui in game.GUIs)
-            {
-                foreach (GUIControl gc in gui.Controls)
-                {
-                    ConvertLinebreakInTextControl(gc);
-                }
-            }
-
-            foreach (Dialog dialog in game.Dialogs)
-            {
-                foreach (DialogOption option in dialog.Options)
-                {
-                    option.Text = UpgradeGameUtils.ConvertOldStyleLinebreak(option.Text);
-                }
-            }
-        }
-
-        private static void ConvertLinebreakInTextControl(GUIControl control)
-        {
-            if (control is GUIButton)
-            {
-                var button = control as GUIButton;
-                if (button.WrapText)
-                    button.Text = UpgradeGameUtils.ConvertOldStyleLinebreak(button.Text);
-            }
-            else if (control is GUILabel)
-            {
-                var label = control as GUILabel;
-                label.Text = UpgradeGameUtils.ConvertOldStyleLinebreak(label.Text);
-            }
         }
     }
 }
