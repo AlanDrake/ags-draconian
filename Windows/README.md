@@ -16,6 +16,7 @@ The following are instructions on how to build the Engine and Editor from the so
   - libtheora-1.0 or higher ([Download](https://www.xiph.org/downloads/))
   - libvorbis-1.2.0 or higher ([Download](https://www.xiph.org/downloads/))
 - Specifically for the Editor:
+  - Visual Studio 2022 version 17.8 or higher with the components ".NET SDK" and ".NET Framework 4.8 targeting pack": the Editor's projects are SDK-style, target .NET Framework 4.8, and two of its libraries are also built for .NET 8.
   - irrKlang 1.6 (64-bit) assembly pack for .NET 4.7 ([Download](https://www.ambiera.com/irrklang/downloads.html)).
 - To build Windows installer:
   - Inno Setup 6.2.2 or higher ([Download](http://www.jrsoftware.org/isdl.php))
@@ -105,7 +106,7 @@ In order to direct Studio to necessary libraries and their headers setup followi
 Editor has two related solutions: Solutions\AGS.Editor.Full.sln and Solutions\AGS.Editor.NoNative.sln. The latter is useful if your version of MSVS cannot build mixed (C#/C++) assemblies, or if you specifically do not want to work with and/or compile C++ code.
 Within the solution there are several library projects, and "AGSEditor" project is the one creating the executable.
 
-Editor demands several third-party .NET libraries, most of them will be downloaded automatically as NuGet packages, but you will have to manually get [irrKlang 1.6 (64-bit) for .NET 4.5](https://www.ambiera.com/irrklang/downloads.html) and put irrKlang.NET4.dll, ikpMP3.dll and ikpFlac.dll into the Editor/References/x64 subdirectory. Build the solution as `x64`: the `x86` configuration is no longer released or built by CI.
+Editor demands several third-party .NET libraries, most of them will be downloaded automatically as NuGet packages (Visual Studio restores them when it builds; on the command line pass `/restore` to `msbuild`), but you will have to manually get [irrKlang 1.6 (64-bit) for .NET 4.5](https://www.ambiera.com/irrklang/downloads.html) and put irrKlang.NET4.dll, ikpMP3.dll and ikpFlac.dll into the Editor/References/x64 subdirectory. Build the solution as `x64`: the `x86` configuration is no longer released or built by CI.
 
 As noted before, you may download the missing libraries [here](https://www.dropbox.com/s/3vdq7qw01tdtfux/ags-prebuilt-libs-3.5.x.zip?dl=0).
 

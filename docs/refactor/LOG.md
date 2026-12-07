@@ -1340,6 +1340,86 @@ after the MCP server's `create` and `delete`, option B as recommended. Tag `pre-
 - **Not verified:** CI (the `/restore` lines run first on step 4's probe branch); Visual Studio's project
   system and designer on the new files; an x86 build of the solution.
 
+### 6.1 steps 3 to 7: every project SDK-style at net48, the model and the core also for net8.0
+
+2026-12-07. Steps 3 to 5a: an Opus 5.5 agent (`high`) in a worktree, reviewed and amended by Fable 5.2; step
+7: Fable 5.2 in the main tree. `58c09841e` (the tests first), `1a0c2e6f1` (3), `1e8342489` and `564eb53e3`
+(4), `c21b2a62a` (5), `9cf85127f` (5a), `63c6b405b` (7), `b478c2f8e` (a test of 6.3 that CI failed).
+
+- **Tests first:** `ResourceNamesTests` (every `.resources` name of `AGSEditor.exe` and `AGS.Controls.dll` is
+  the name of a type, as `ComponentResourceManager` looks it up) and `GifDecoderTests` (the sprite import's
+  reader of animated GIFs, the only user of Magick.NET, on a GIF of three frames written into the test): 1,582
+  tests, 5 new.
+- **Step 3:** `AGS.Controls` and `AGSEditor` (305 and 1,423 lines of project file became 22 and 235). Sources
+  and the forms' `.resx` come from the SDK's globs; the editor's 170 other embedded files stay a list (its
+  `Resources` folder holds files that are not embedded). Without `EmbeddedResourceUseDependentUponConvention`
+  `ResourceNamesTests` fails with 75 names.
+- **Step 4:** the tests (236 lines became 29). `dotnet test <dll>` gives the totals that `nunit3-console`
+  gives on the same DLL; `prepush.py` asks for English messages (`DOTNET_CLI_UI_LANGUAGE`) and reports the
+  tests as not run when there is no `dotnet`. Nothing reads `Solutions/packages` any more.
+- **Step 5:** `net48` and C# 7.3 for the six projects, `AGS.Native` at v4.8, `app.config`, the installer's
+  check (release 528040). No source changed.
+- **Step 5a:** Magick.NET 14.13.1 with `Magick.NET.SystemDrawing` 8.0.22; `GetColormap` is `GetColormapColor`.
+  The package's build files copy the native DLLs of x64, x86 and arm64 (62 MB) beside every .NET Framework
+  project that sees the package: `MagickCopyNativeWindows` is off and the editor copies its platform's, which
+  reaches the tests' folder through the project reference. `Magick.Native-Q8-x64.dll` of 14.13.1 imports
+  neither `WaitOnAddress` nor `WakeByAddress` (`dumpbin /imports`).
+- **Step 7:** `AGS.Types` and `AGS.Editor.Core` target `net48;net8.0`. `netstandard2.0`, which the plan named,
+  is left out: the goal is an editor that builds on Linux and macOS with the same features (the user), which
+  loads `net8.0`; a `netstandard2.0` core has no way to make a pipe with an access rule
+  (`NamedPipeServerStreamAcl` is missing there even with the package `System.IO.Pipes.AccessControl`). The
+  `net8.0` assemblies go to `Solutions/.lib/<platform>/<configuration>/net8.0` (CI packs the whole `.build`
+  folder), as AnyCPU code with portable PDBs. The pipe: on Windows both frameworks set the same rule (the
+  current user, nothing from the network; .NET through `NamedPipeServerStreamAcl.Create`), on Linux and macOS
+  it is a Unix domain socket made with `PipeOptions.CurrentUserOnly`. `ci.yml` gets the job
+  `editor-core-linux` (`dotnet build -f net8.0` of the core).
+- **Found:** an IDE that had the main tree open rewrote `Editor/AGS.Editor/Properties/Resources.Designer.cs`
+  four seconds after an SDK-style `AGSEditor.csproj` arrived that named `ResXFileCodeGenerator` on the `.resx`
+  (90 lines of members gone, CS0117 in the build): the project names no generator and the designer file stays
+  written by hand. The tests need no package reference to Magick.NET (the probe's finding held for the
+  old-style test project only). `AGSEditor.exe.config` is written by the SDK's binding redirect step: the same
+  content with a space before `/>` and no final line break; no redirect, and no facade DLL on `net48`.
+  `AGS.Controls.dll` has the default image base and file alignment (0x11000000 and 4096 were set). A folder
+  that built an older revision keeps what the new projects no longer copy (`Magick.NET-Q8-x64.Native.dll`, the
+  packages' `.xml` files) until it is cleaned. Building the editor now needs an MSBuild that takes a .NET 8
+  SDK (Visual Studio 2022 17.8 by Microsoft's table; both machines have 17.14) and the .NET Framework 4.8
+  targeting pack. `prepush.py --auto --quick` on the laptop passes on each step's commit, and the whole
+  `--auto` on the last. Step 3's commit fails once on a tree that last built step 2 (MSB3030: its test
+  project, old-style until step 4, copies `Magick.NET-Q8-x64.Native.dll` from the editor's output, where the
+  first build over the older tree does not put it; a second build and step 4 pass; reproduced, the cause
+  inside MSBuild's incremental copy not looked for). The tip builds and passes its tests over a tree that last
+  built the pushed state.
+- **Differences in the output:** new in Release `AGS.Controls.pdb` and `AGSEditor.pdb`; gone the `.xml` files
+  of the packages (the tests' folder: 43 files became 36 at step 4, `nunit.framework.pdb` among them); the
+  `TargetFrameworkAttribute` of every assembly says 4.8; `AGSEditor.exe` references Magick.NET 14.13,
+  `Magick.NET.Core` and `Magick.NET.SystemDrawing`; the folder loses `Magick.NET-Q8-x64.Native.dll` (14.5 MB;
+  7.10.0 also embedded its native libraries, 12.5 MB, and extracted them to the temporary folder) and gains
+  `Magick.NET.Core.dll`, `Magick.NET.SystemDrawing.dll` and `Magick.Native-Q8-x64.dll` (23 MB). Step 7 changes
+  no file of the two folders.
+- **Proof, each step:** identity, PE kind, references, attributes, resource names and sizes and the public and
+  protected members of the six assemblies and the tests are the same as before the step but for the
+  differences above (`s61/api6.sh`); the solution in Release x64 and Debug x64; `dotnet test`: 1,557 of 1,582
+  passed, 25 skipped; `compare_projects.py` against the editor of `pre-6.3`: identical on the test game at its
+  five revisions and on the two private games; the window opens the test game. Step 7 also: `AGS.Native`,
+  rebuilt from nothing, references the `net48` `AGS.Types`; the two projects in both AnyCPU configurations and
+  with `dotnet build`; a scratch program (`.compare/s61/run7`) with the `net8.0` assemblies on Windows loads
+  the test game and saves it to the bytes the `net48` ones write, and a line goes through the pipe and back;
+  on Linux (WSL, Ubuntu 24.04, .NET SDK 8.0.428 in `~/.dotnet`, installed for this) both projects build from
+  an export of the commit in the Linux file system, the program loads and saves the test game (the saved files
+  differ from Windows' in their line ends only) and the pipe answers.
+- **CI**, two full runs on the branch `probe-6.1-4` (deleted since). The first built the editor with
+  `/restore` from an empty cache (the runner's SDK is 10.0.115), ran `dotnet test` and kept the `.trx`, and
+  failed on one test of 6.3 that had never been in CI: `PipeTransportTests.ThePipeIsTheCurrentUsersOnly`
+  looked for the user's SID in the SDDL text of the pipe's rules, where the runner's user, the built-in
+  administrator, is the alias `LA`. The test reads the rules as SIDs now and also checks the deny rule
+  (`b478c2f8e`; the pipe is unchanged). The second run passed, 27 jobs of 27: the editor in Debug and
+  Release with its tests, `editor-core-linux`, the build parity with `agsbuild`, and the installer, built
+  with the new Magick.NET files.
+- **Not verified:** Visual Studio's project system and designer on the new projects; the installer run
+  (CI builds it; its check for .NET Framework 4.8 was not tried); Windows 7 (Magick.NET's native DLL: its
+  import table only); an x86 build of the editor; macOS; a client of another user on the Unix socket; a
+  build with Visual Studio 2019 or an older 2022.
+
 ### 6.3 inventory: project load, save and upgrade
 
 2026-12-05, an Opus 5.5 agent, read-only; the cut it led to is PLAN.md 6.3.

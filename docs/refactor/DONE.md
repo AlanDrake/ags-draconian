@@ -340,14 +340,39 @@ a. [x] `Script/refactor_metrics.py` reads a ninja log; the total and the median 
      assembly and not `AGS.Controls` (6.3's rule: controls do not know editor components). A stays right if
      a plugin must run in both editors, or once an Avalonia prototype shows the shapes it needs.
 
-**Steps of 6.1 SDK-style projects:**
+- [x] **6.1 SDK-style projects** (LOG.md "6.1 probe", "6.1 step 2", "6.1 steps 3 to 7"): the six C# projects
+  are SDK-style with `PackageReference` (no `packages.config`, no `Solutions/packages`) and target `net48`
+  (Windows 7 SP1, D6) with C# 7.3; `Editor/Directory.Build.props` holds what they share. `AGS.Types` and
+  `AGS.Editor.Core` are also built for `net8.0`, on Linux too; not for `netstandard2.0`, which the plan
+  named (nothing would load it, and it cannot make the MCP pipe with an access rule). MSBuild builds the
+  editor, `dotnet build` the two libraries; the tests run with `dotnet test` on the built DLL.
+  1. [x] The four source files no project compiled are deleted (`[delete]`).
+  2. [x] **The three libraries** (LOG.md "6.1 step 2"): `Editor/Directory.Build.props` (output paths,
+     `GenerateAssemblyInfo=false`) and `AGS.Types`, `AGS.Types.WinForms` and `AGS.Editor.Core` SDK-style at
+     `net47` (the last two are newer than the probe and were converted beside `AGS.Types`); `/restore` in
+     `prepush.py`'s MSBuild call and in `ci.yml`'s two build lines. Proof: the API and resource comparison
+     of the probe (`.compare/helpers/60/s61/`).
+  3. [x] **`AGS.Controls` and `AGSEditor`** with `PackageReference`. A form's resources keep the name of
+     its class through `EmbeddedResourceUseDependentUponConvention` (`ResourceNamesTests`, written before
+     the step with `GifDecoderTests`: neither the names nor the GIF import had a test).
+  4. [x] **The tests** SDK-style; `dotnet test` on the built DLL in `prepush.py` and `ci.yml` (the cache is
+     the global packages folder, the results are `.trx` files); the JUnit transform is deleted.
+  5. [x] **`net48` and C# 7.3**; `AGS.Native` targets v4.8 with them, the installer asks for .NET Framework
+     4.8.
+  5a. [x] **Magick.NET 7.10.0 to 14.13.1** with `Magick.NET.SystemDrawing` 8.0.22, and no newer while D6
+     holds: from 14.14.0 on the native DLL imports `WaitOnAddress`, which Windows 7 lacks. Of 165
+     advisories 42 stay (3 high, 20 moderate, 19 low; none from 14.16.0 on), silenced on that package
+     reference alone; the editor copies the native DLL of its platform only (`MagickCopyNativeWindows` is
+     off).
+  6. Not done, by the user's decision: `dotnet build` of the editor itself. The editor stays an MSBuild
+     project: `dotnet build` cannot build `AGS.Native`, and the WinForms editor gets bug fixes only (D4).
+  7. [x] **`AGS.Types` and `AGS.Editor.Core` for `net48` and `net8.0`**: the one source that differs is the
+     MCP pipe (`Mcp/PipeTransport.cs`), the same access rule on Windows in both frameworks and a Unix domain
+     socket of the current user on Linux and macOS; `ci.yml`'s job `editor-core-linux` builds both.
 
-1. [x] The four source files no project compiled are deleted (`[delete]`, done).
-2. [x] **The three libraries** (LOG.md "6.1 step 2"): `Editor/Directory.Build.props` (output paths,
-   `GenerateAssemblyInfo=false`) and `AGS.Types`, `AGS.Types.WinForms` and `AGS.Editor.Core` SDK-style at
-   `net47` (the last two are newer than the probe and were converted beside `AGS.Types`); `/restore` in
-   `prepush.py`'s MSBuild call and in `ci.yml`'s two build lines. Proof: the API and resource comparison
-   of the probe (`.compare/helpers/60/s61/`).
+  *Done when:* `dotnet build` builds them, tests pass, `AGS.Types` builds for `net8.0`. *Set up:* both of
+  the user's machines have a .NET SDK and the .NET Framework 4.8 targeting pack (the laptop's Build Tools
+  got `Microsoft.NetCore.Component.SDK`, SDK 9.0.316, and `Microsoft.Net.Component.4.8.TargetingPack`).
 
 **Steps of 6.3 Logic out of the big UI classes:**
 

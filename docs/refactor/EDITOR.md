@@ -18,12 +18,24 @@ items are in OPEN.md ("6.3 MCP").
   (`CoreAssemblyTests`): a type that needs a control, a key, an icon or a bitmap goes there or into the editor.
 - `Editor/AGS.Editor/Build/`: the editor's tool runners. A game is built by the C++ tools (`agsbuild`), the
   editor's build too (AGENTS.md "Facts that differ from upstream").
+- **The projects** (PLAN.md 6.1): every C# project under `Editor/` is SDK-style, `net48` and C# 7.3, and takes
+  what the projects share from `Editor/Directory.Build.props`. A source file and a form's `.resx` need no
+  entry; a file embedded in `AGSEditor.exe` that is no `.resx` is listed in `AGSEditor.csproj`. A form's
+  resources are named after its class (`ResourceNamesTests`); the project names no resource generator, so
+  `Properties/Resources.Designer.cs` is written by hand. MSBuild builds the editor
+  (`msbuild /restore Solutions\AGS.Editor.Full.sln`); the tests run with `dotnet test` on the built
+  `AGS.Editor.Tests.dll`.
+- **`AGS.Types` and `AGS.Editor.Core` are also built for `net8.0`**
+  (`Solutions/.lib/<platform>/<configuration>/net8.0`; `dotnet build` builds the two) **and build on Linux**
+  (`ci.yml`, `editor-core-linux`): what only one framework or system has goes behind `#if NET`,
+  `#if NETFRAMEWORK` or `OperatingSystem.IsWindows()`, as the pipe's access rule does
+  (`Mcp/PipeTransport.cs`); a file is named with the case it has on disk.
 
 ## The MCP server
 
 The server is behind the preference "MCP server" (off by default): a client starts
 `AGSEditor.exe /mcp <project folder>`, which speaks MCP on stdin and stdout and passes each tool call to the
-running editor over a named pipe. A call runs on the main form's thread, never opens a dialog and is refused while
+running editor over a named pipe (the current user's only; a Unix domain socket on Linux and macOS). A call runs on the main form's thread, never opens a dialog and is refused while
 one is open or a build runs.
 
 - **A tool is a row in `ProjectTools` over core functions that the editor calls too, never a second

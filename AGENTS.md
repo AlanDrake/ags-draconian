@@ -121,7 +121,7 @@ Entry points, in reading order:
 `docs/context/repository.md` applies, with these differences:
 `Editor/AGS.Editor.Core/Changes`, `Model` and `Mcp` with `Editor/AGS.Editor/Mcp` (the command stack, the paths
 and rules, the MCP server: EDITOR.md), `Editor/AGS.Types.WinForms` (the WinForms editor's plugin-facing types, out
-of `AGS.Types`, which references no WinForms; a plugin references both), `Editor/AGS.Editor/Build/` (the editor's tool runners; no `DataFileWriter.cs`, no `ScriptCompiler.cpp` in
+of `AGS.Types`, which references no WinForms; a plugin references both), `Editor/Directory.Build.props` (the C# projects are SDK-style, `net48`; `AGS.Types` and `AGS.Editor.Core` are also built for `net8.0` and build on Linux: EDITOR.md "Where things are"), `Editor/AGS.Editor/Build/` (the editor's tool runners; no `DataFileWriter.cs`, no `ScriptCompiler.cpp` in
 `AGS.Native`, `AGS.CScript.Compiler` is gone, `FastString` is in `Editor/AGS.Editor/Utils/`), `Tools/crmbuild`,
 `ci/corpus/`, and `Script/` (`prepush.py`, `compare_objects.py`, `compare_builds.py`, `compare_projects.py`, `refactor_metrics.py`,
 `tidy_fix.py`, `rename_fields.py`). Local helpers and build trees: the git-ignored `.compare/` and `.tidy/`.

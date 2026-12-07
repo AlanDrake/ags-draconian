@@ -14,7 +14,8 @@ cmake --build build --config Release --parallel 8
 ```
 
 MSBuild (Windows; the only way to build the Editor; v142 toolset on VS 2022; x64 exists for
-engine and tools; Editor needs NuGet restore + irrKlang DLLs in `Editor/References/`
+engine and tools; Editor needs `/restore`, a .NET SDK (8 or newer), the .NET Framework 4.8 targeting pack
+and irrKlang DLLs in `Editor/References/`
 (`Windows/README.md`); output `Solutions/.build/<platform>/<config>/`):
 
 ```bat
@@ -22,7 +23,7 @@ msbuild Solutions\Engine.sln          /m /p:PlatformToolset=v142 /p:Configuratio
 msbuild Solutions\Tools.sln           /m /p:PlatformToolset=v142 /p:Configuration=Release /p:Platform=x86
 msbuild Solutions\Compiler.App.sln    /m /p:PlatformToolset=v142 /p:Configuration=Release /p:Platform=x86
 msbuild Solutions\Tests.sln           /m /p:PlatformToolset=v142 /p:Configuration=Release /p:Platform=x86
-msbuild Solutions\AGS.Editor.Full.sln /m /p:PlatformToolset=v142 /p:Configuration=Release /p:Platform=x86
+msbuild Solutions\AGS.Editor.Full.sln /restore /m /p:PlatformToolset=v142 /p:Configuration=Release /p:Platform=x86
 ```
 
 Makefiles (Linux/macOS, no CMake): `make --directory=Engine`, `make --directory=Compiler`,
