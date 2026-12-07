@@ -2,8 +2,10 @@
 using System;
 using System.IO;
 using System.IO.Pipes;
+using System.Linq;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -147,10 +149,12 @@ namespace AGS.Editor
             using (var client = new NamedPipeClientStream(".", name, PipeDirection.InOut))
             {
                 client.Connect(2000);
-                string rules = client.GetAccessControl().GetSecurityDescriptorSddlForm(System.Security.AccessControl.AccessControlSections.Access);
-                string user = System.Security.Principal.WindowsIdentity.GetCurrent().User.Value;
-                Assert.That(rules, Does.Contain(user));
-                Assert.That(Regex.Matches(rules, @"\(A;").Count, Is.EqualTo(1), "one allow rule: " + rules);
+                // By SID: the text form of the rules names a well-known account by an alias
+                var rules = client.GetAccessControl().GetAccessRules(true, false, typeof(SecurityIdentifier)).Cast<PipeAccessRule>().ToList();
+                var allowed = rules.Where(r => r.AccessControlType == AccessControlType.Allow).Select(r => r.IdentityReference).ToList();
+                var denied = rules.Where(r => r.AccessControlType == AccessControlType.Deny).Select(r => r.IdentityReference).ToList();
+                Assert.That(allowed, Is.EqualTo(new[] { WindowsIdentity.GetCurrent().User }), "one allow rule, the current user's");
+                Assert.That(denied, Is.EqualTo(new[] { new SecurityIdentifier(WellKnownSidType.NetworkSid, null) }), "nothing from the network");
             }
         }
     }
