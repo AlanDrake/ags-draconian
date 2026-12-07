@@ -47,7 +47,7 @@ items are in OPEN.md ("6.3 MCP").
   file name or a path is checked against `Utilities.InvalidFileNameChars` and `InvalidPathChars`, never
   `Path.GetInvalid...Chars()` (off Windows they name NUL and `/`), so that a project made on one system opens
   on another. **A save writes the system's line end** (`Environment.NewLine`: CRLF on Windows, LF on Linux and
-  macOS; decided, PLAN.md 6.0 step 3); a script is written as it is held. A test compares saved text with the
+  macOS; decided, DONE.md 6.0 step 3); a script is written as it is held. A test compares saved text with the
   line ends made the same, or bytes with a file the same system wrote. **Off Windows a file that a program
   holds open can be deleted and moved**: a check that rests on such a failure opens the file without sharing
   there, as the lock file's does (`ProjectFile.CheckNotOpenInAnotherEditor`; .NET's lock is advisory).

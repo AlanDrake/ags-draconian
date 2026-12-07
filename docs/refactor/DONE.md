@@ -340,6 +340,31 @@ a. [x] `Script/refactor_metrics.py` reads a ninja log; the total and the median 
      assembly and not `AGS.Controls` (6.3's rule: controls do not know editor components). A stays right if
      a plugin must run in both editors, or once an Avalonia prototype shows the shapes it needs.
 
+3. [x] **.NET differences, and the tests on Linux** (LOG.md "6.0 step 3"; what it left: OPEN.md "6.0 step 3"):
+   the tests of the model and the core are the project `Editor/AGS.Editor.Core.Tests` (`net48` and `net8.0`,
+   889 and 891 tests; the editor's project keeps 722), run on Windows for both frameworks and on Linux (`ci.yml`'s
+   `editor-core-linux`, `prepush.py`'s stage `editorcore`). `Utilities.AnsiEncoding`, `RegisterCodePages`,
+   `XmlEncodingName`, `InvalidFileNameChars` and `InvalidPathChars` give one answer on every framework and
+   system (EDITOR.md "Where things are"). **A save writes the system's line end** (the user's decision, over
+   CRLF everywhere). On Linux the lock file's check tells an open project from a stale file, and the MCP pipe
+   keeps its server when a client of another user is refused, calls no server of another user and has a
+   name per folder. **With it 6.0 is done:** the same `Game.agf` as before (C5), no reference to
+   `System.Windows.Forms`, `System.Drawing.Common` or `System.Drawing.Design` (`CoreAssemblyTests`), tests
+   pass on Linux. *The plan's text of the step:*
+
+   **.NET differences**: `Encoding.Default` in `Utilities.cs` and
+     `Translation.cs` is UTF-8 on .NET (Windows-1252 via the code-pages provider), the XML
+     encoding name casing, `Path.GetInvalidFileNameChars()` off Windows, `Environment.NewLine`; the C5
+     round-trip test covers each. ags-for-mac's compatibility rules (EDITOR-SPLIT.md §3) are the checklist.
+     *From 6.1* (LOG.md "6.1 steps 3 to 7"): both assemblies are built for `net8.0`
+     (`Solutions/.lib/<platform>/<configuration>/net8.0`) and no test runs them: the test project is `net48`
+     and references the WinForms editor, so the tests of the model and the core need a project of their
+     own for both frameworks, run on Linux by `ci.yml`'s job `editor-core-linux` (it only builds today) and
+     by a `prepush.py` stage (the desktop's WSL has a .NET 8 SDK in `~/.dotnet`, the laptop's has none).
+     Run by hand on Linux: the test game loads and saves, and the saved `Game.agf` and `Game.agf.user`
+     differ from the ones written on Windows in their line ends only (LF). The Unix branch of the MCP
+     pipe gets its test there (OPEN.md "6.1").
+
 - [x] **6.1 SDK-style projects** (LOG.md "6.1 probe", "6.1 step 2", "6.1 steps 3 to 7"): the six C# projects
   are SDK-style with `PackageReference` (no `packages.config`, no `Solutions/packages`) and target `net48`
   (Windows 7 SP1, D6) with C# 7.3; `Editor/Directory.Build.props` holds what they share. `AGS.Types` and
@@ -476,7 +501,7 @@ Kept current as tasks land. Model and effort are recommendations for an AI sessi
 tasks are in [OPEN.md](OPEN.md). Done (dates, measurements and bugs found on the way: [LOG.md](LOG.md)): phases
 0–2, 3.1, 3.2 (with 3.2c), 3.3, 3.4-1 to 3.4-4, 3.5, 3.7, 4.1, 4.4 for the graphics drivers, 5.1 steps 1 to 3,
 5.1a, 5.2, 5.3, 5.5 steps 1 to 4, 5.8, 5.9 steps 1 to 4 (step 3: the character, where it stops), 5.10 (closed with
-three operations left as copies), 5.11 to 5.17, 2.10a, 2.10b item 2, 6.0 steps 1 and 2, 6.3's first step (the cuts 1 to
+three operations left as copies), 5.11 to 5.17, 2.10a, 2.10b item 2, 6.0, 6.1, 6.3's first step (the cuts 1 to
 4) and the MCP server's first slices, 6.6, 6.7a, 6.7d, 6.9, 6.10, 7.1 (but 7.1n), F.1, F.3 (but its run on GLES2),
 F.5, F.6, F.8. Left of 5.9: step 5 (`RoomDef`, with 6.7e, and `GameDef`). Pushed: everything up to F.6
 (`770dfa6f3`, tag `pre-phase-6`); the commits of phase 6 after it are local. The redesign of the engine is closed:

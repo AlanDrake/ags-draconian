@@ -1420,6 +1420,48 @@ after the MCP server's `create` and `delete`, option B as recommended. Tag `pre-
   import table only); an x86 build of the editor; macOS; a client of another user on the Unix socket; a
   build with Visual Studio 2019 or an older 2022.
 
+### 6.0 step 3: the model and the core answer alike on .NET, their tests run on Linux
+
+2026-12-07, Fable 5.2 in the main tree. `68632221a` (the test project), `45d27a475` (the .NET differences),
+`e620523fe` (Linux), `e5c9ada26` (the pipe). **Decided by the user:** the tests move to a project of their own
+(not linked sources); a save writes the system's line end (not CRLF everywhere).
+
+- **The test project:** `Editor/AGS.Editor.Core.Tests` (`net48` and `net8.0`) took 44 files and 860 of the
+  1,582 tests with `git mv`; 722 stay in `AGS.Editor.Tests`, which compiles the three shared helpers from the
+  new project. Measured before the move: 845 tests compile against the two assemblies as written, 15 more
+  after a change of one name; 252 test classes of the core and stay behind because their fixtures use the
+  editor (OPEN.md).
+- **The .NET differences**, each with a test that fails before its fix (29 new tests, 889): `Encoding.Default`
+  is `Utilities.AnsiEncoding`; .NET knows no code page until `Utilities.RegisterCodePages()`; the XML
+  declaration's name comes from `Utilities.XmlEncodingName` (56 of the 143 encodings both frameworks know
+  differ in the name's case; of the Windows code pages only `Windows-1252`); `Utilities.InvalidFileNameChars`
+  and `InvalidPathChars` are Windows' lists on every system. Without the fixes 13 tests fail on .NET on
+  Windows and 10 more on Linux. `Environment.NewLine` needed no change: `ASaveWritesTheSystemsLineEnd` pins
+  the decision.
+- **Linux** (WSL, Ubuntu 24.04, .NET 8.0.428; sources with LF): 881 of 889 passed at first. One product
+  defect: `ProjectFile.CheckNotOpenInAnotherEditor` took another editor's lock file for a stale one, since
+  Linux deletes a file that is open; off Windows the file is first opened without sharing. The rest was the
+  tests' own: `\` in file names, `C:\` folders, CRLF in an expected text. Four tests end as ignored off
+  Windows (three make a write fail by holding the file open, one reads a Windows pipe's access rules).
+  `ci.yml`'s `editor-core-linux` runs the tests, `prepush.py` has the stage `editorcore`
+  (`Script/linux_jobs.sh editor`; `--quick` leaves it out, NOT RUN without a .NET SDK in the distro).
+- **The pipe's Unix branch**, measured with two users in WSL and no longer only read: a client of root ended
+  the server (the refused wait was taken for the cancellation, the socket file went with the last instance);
+  the bridge called a socket that another user made at the pipe's path in the temporary folder, and got its
+  answer; `PipeName` folded case on every system. Fixed with three tests; the two that need another user
+  start a Python program through `sudo -n` (a CI runner) or as `nobody` in a run as root.
+- **Traps:** `git archive` applies the checkout's line-end conversion, so the first Linux runs had CRLF
+  sources and three failures that were not real (`-c core.autocrlf=false -c core.eol=lf`); NUnit 3.12's
+  `[Platform]` on .NET leaves the whole fixture out without a word (880 tests listed for 889);
+  `PropertyGridEditTests.AClosingFormHasNotCommittedTheCellAtFormClosing` fails on a desktop in use, with
+  the build before the step too.
+- **Proofs, at each step:** the public surface of the product assemblies against the build before
+  (`api6.sh`: step 2 adds five members to `AGS.Types`, the others add none); the editor's 722 tests (697
+  passed, 25 skipped); `compare_projects.py` against the editor of `pre-6.3` (the test game at five
+  revisions and the two private games: identical) and the window smoke; `prepush.py --auto --quick` on the
+  laptop.
+- **CI and the whole run:** one full `ci.yml` run (47920007903) and `verify.yml` on the branch `probe-6.0-3` (deleted since): 27 and 3 jobs, all passed; the Linux job passed 887 tests with 4 ignored (the two with another user ran there through `sudo`), the Windows editor job 722, 889 and 891 in Debug and Release. `prepush.py --auto` on the laptop: 11 stages passed; `editorcore`, which its WSL cannot run, passed on the desktop (885, 6 ignored).
+
 ### 6.3 inventory: project load, save and upgrade
 
 2026-12-05, an Opus 5.5 agent, read-only; the cut it led to is PLAN.md 6.3.

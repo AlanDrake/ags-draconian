@@ -89,7 +89,7 @@ Kept current as tasks land. The open items of finished tasks are in [OPEN.md](OP
 
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
-| 0 | **Phase 6, the editor, on the way to the Avalonia front end (6.8): 6.0 step 3 is next** (the .NET differences of the model and the core, their tests on Linux; tag `pre-6.0-2` is the state before 6.0 step 2), then the plan document of 6.8 and, beside it, 6.7c. 6.1 is done: every C# project is SDK-style at `net48`, the model and the core are also built for `net8.0`, on Linux too. Decisions waiting, each written out where named: the unreachable upgrade steps (OPEN.md "3.4-2"); what the editor does with a file it cannot read (6.5); the rooms' optional upgrade step (OPEN.md "6.6"). By the user: a run of the editor by hand, with a plugin if one is at hand | `AGS.Types` knows no WinForms; the load and the save are in the core; both build for .NET 8 on Linux | Fable designs and reviews; Opus, `high`, builds in a worktree (`.compare/helpers/60/`) |
+| 0 | **Phase 6, the editor, on the way to the Avalonia front end (6.8): the plan document of 6.8 is next** (with the note on the property grid's attributes: DONE.md, 6.0 step 1) and, beside it, 6.7c. 6.0 and 6.1 are done: every C# project is SDK-style at `net48`; the model and the core are also built for `net8.0`, and their tests run for both frameworks and on Linux (tag `pre-6.0-2` is the state before 6.0 step 2). Decisions waiting, each written out where named: the unreachable upgrade steps (OPEN.md "3.4-2"); what the editor does with a file it cannot read (6.5); the rooms' optional upgrade step (OPEN.md "6.6"). By the user: a run of the editor by hand, with a plugin if one is at hand | `AGS.Types` knows no WinForms; the load and the save are in the core; both build and pass their tests on .NET 8 and on Linux | Fable designs and reviews; Opus, `high`, builds in a worktree (`.compare/helpers/60/`) |
 | 1 | **4.5 + 3.6**: left `Plugins/agspalrender` (after 7.2), `Engine/gfx/ogl_headers.h`, and the compiler (`Compiler/`), which waits for a plan by function groups | Comments that say what a signature does not (STYLE.md "Comments") | Sonnet, `medium`, parallel subagents; the compiler's plan Fable |
 | 1a | **F.4 Directional walking**: a run in a game, the auto-test case with the test game's next release | A game played with a stick; the design is done (WALK-DIRECTION.md) | Opus 5.5, `high` |
 | 2 | **Upstream, when convenient:** U.10 (sprite renumbering, `SaveDIB`: a PR off `master`), U.11 (the dialogs' separate files, the speech numbering that never returns), U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192); `ags4-41-fixes` (#3227) is merged | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
@@ -244,23 +244,6 @@ future Avalonia front end. Two blockers, removed by 6.0, 6.1, 6.3 and 6.7: `AGS.
 editor logic target .NET Framework (Avalonia needs modern .NET), and C++/CLI is Windows- and
 Framework-only.
 
-- [ ] **6.0 `AGS.Types` UI-free** (counts and evidence: EDITOR-SPLIT.md).
-  3. **.NET differences**: `Encoding.Default` in `Utilities.cs` and
-     `Translation.cs` is UTF-8 on .NET (Windows-1252 via the code-pages provider), the XML
-     encoding name casing, `Path.GetInvalidFileNameChars()` off Windows, `Environment.NewLine`; the C5
-     round-trip test covers each. ags-for-mac's compatibility rules (EDITOR-SPLIT.md §3) are the checklist.
-     *From 6.1* (LOG.md "6.1 steps 3 to 7"): both assemblies are built for `net8.0`
-     (`Solutions/.lib/<platform>/<configuration>/net8.0`) and no test runs them: the test project is `net48`
-     and references the WinForms editor, so the tests of the model and the core need a project of their
-     own for both frameworks, run on Linux by `ci.yml`'s job `editor-core-linux` (it only builds today) and
-     by a `prepush.py` stage (the desktop's WSL has a .NET 8 SDK in `~/.dotnet`, the laptop's has none).
-     Run by hand on Linux: the test game loads and saves, and the saved `Game.agf` and `Game.agf.user`
-     differ from the ones written on Windows in their line ends only (LF). The Unix branch of the MCP
-     pipe gets its test there (OPEN.md "6.1").
-
-  Same `Game.agf` as before (C5). *Done when:* no reference to `System.Windows.Forms`,
-  `System.Drawing.Common` or `System.Drawing.Design` (so it is since step 2, `CoreAssemblyTests`), tests pass
-  on Linux.
 - [ ] **6.2 Format and analyzers.** `dotnet format` once per project (`[format]`,
   `.git-blame-ignore-revs`), `.editorconfig` severities from `suggestion` to `warning`,
   `EnforceCodeStyleInBuild`.
@@ -348,9 +331,8 @@ Framework-only.
   Linux and macOS, and `AGS.Editor.Core` loads it on Windows and Linux in CI.
 - [ ] **6.8 Avalonia front end** (after 6.3, 6.7 and 6.9), on a branch over `AGS.Editor.Core`, read-only
   views first (project tree, room viewer). Planned in its own document once the core exists. Before that
-  document: 6.0 step 3 (the model and the core are built for `net8.0` since 6.1, and no test runs them
-  there), and the note on the property grid's attributes
-  (DONE.md, 6.0 step 1). The project tree and a room's background and masks need no native code; a sprite,
+  document: the note on the property grid's attributes (DONE.md, 6.0 step 1); what the first run on Linux
+  left is in OPEN.md "6.0 step 3" (stored paths with `\`, a project's line ends on another system). The project tree and a room's background and masks need no native code; a sprite,
   a font or a GUI preview needs 6.7c.
 
 ## Phase 7: Build tools, plugins and ports
