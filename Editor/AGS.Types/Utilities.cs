@@ -241,7 +241,7 @@ namespace AGS.Types
 
         public static bool PathIsValid(string path)
         {
-            return !(path.IndexOfAny(Path.GetInvalidPathChars()) >= 0);
+            return !(path.IndexOfAny(InvalidPathChars) >= 0);
         }
 
         public static Size UserStringToResolution(string s)
@@ -316,10 +316,75 @@ namespace AGS.Types
         public static Encoding EncodingFromName(string name)
         {
             if (string.Compare(name, "ANSI", true) == 0)
-                return Encoding.Default;
+                return AnsiEncoding;
             else if (string.Compare(name, "UTF-8", true) == 0)
                 return Utilities.UTF8; // UTF-8 w/o BOM
+            RegisterCodePages();
             return Encoding.GetEncoding(name);
+        }
+
+        /// <summary>
+        /// Makes the code pages known to Encoding.GetEncoding and to the XML reader, before a file of an
+        /// older project that is in one is read. .NET Framework knows them; .NET knows the Unicode
+        /// encodings, ASCII and Latin-1 until this provider is registered (a second time does nothing).
+        /// </summary>
+        public static void RegisterCodePages()
+        {
+#if NET
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+#endif
+        }
+
+        /// <summary>
+        /// The encoding of text that names none ("ANSI"): the system's code page on Windows, which is
+        /// what Encoding.Default gives on .NET Framework (on .NET it is UTF-8 on every system), and
+        /// Windows-1252 on a system that has no code page of its own.
+        /// </summary>
+        public static Encoding AnsiEncoding
+        {
+            get
+            {
+#if NETFRAMEWORK
+                return Encoding.Default;
+#else
+                RegisterCodePages();
+                return OperatingSystem.IsWindows() ? Encoding.GetEncoding(0) : Encoding.GetEncoding(1252);
+#endif
+            }
+        }
+
+        /// <summary>
+        /// The name of an encoding in a game file's XML declaration, as .NET Framework spells it, so that
+        /// the file is the same whichever runtime wrote it. .NET's names are all lower case; of the
+        /// encodings a game's text can be in, .NET Framework has one that is not, "Windows-1252".
+        /// </summary>
+        public static string XmlEncodingName(Encoding encoding)
+        {
+            return encoding.CodePage == 1252 ? "Windows-1252" : encoding.WebName;
+        }
+
+        /// <summary>
+        /// The characters that a file name cannot have on Windows, the same on every system: a project
+        /// made on Linux or macOS, where Path.GetInvalidFileNameChars() names '/' and NUL only, must
+        /// open on Windows.
+        /// </summary>
+        public static readonly char[] InvalidFileNameChars = WithControlCharacters("\"<>|:*?\\/");
+
+        /// <summary>
+        /// The characters that a path cannot have, as .NET Framework lists them: .NET on Windows no
+        /// longer lists the quote and the angle brackets, and on other systems it lists NUL only.
+        /// </summary>
+        public static readonly char[] InvalidPathChars = WithControlCharacters("\"<>|");
+
+        private static char[] WithControlCharacters(string characters)
+        {
+            char[] all = new char[32 + characters.Length];
+            for (int i = 0; i < 32; i++)
+            {
+                all[i] = (char)i;
+            }
+            characters.CopyTo(0, all, 32, characters.Length);
+            return all;
         }
 
         /// <summary>

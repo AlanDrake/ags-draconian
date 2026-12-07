@@ -790,7 +790,8 @@ jobs:
           msbuild AGS.Editor.Full.sln /restore /m /p:MultiProcessorCompilation=true /p:PlatformToolset=v143 /p:Configuration=Debug /p:Platform=x64 /maxcpucount /nologo
 
       # dotnet test runs the built tests through the NUnit adapter beside them: the editor's, then those of the
-      # model and the core (Editor/AGS.Editor.Core.Tests); every assembly runs, and one failure fails the step
+      # model and the core (Editor/AGS.Editor.Core.Tests) for .NET Framework and for .NET; every assembly runs, and
+      # one failure fails the step
       - name: Run NUnit tests (Debug)
         if: needs.plan.outputs.full == 'true'
         shell: cmd
@@ -800,6 +801,7 @@ jobs:
           set FAILED=0
           dotnet test Solutions\.test\x64\Debug\AGS.Editor.Tests.dll --nologo --logger "trx;LogFileName=editor-debug.trx" --results-directory TestResults || set FAILED=1
           dotnet test Solutions\.test\x64\Debug\AGS.Editor.Core.Tests.dll --nologo --logger "trx;LogFileName=editor-core-debug.trx" --results-directory TestResults || set FAILED=1
+          dotnet test Solutions\.test\x64\Debug\net8.0\AGS.Editor.Core.Tests.dll --nologo --logger "trx;LogFileName=editor-core-net8-debug.trx" --results-directory TestResults || set FAILED=1
           exit /b %FAILED%
 
       - name: Build Editor (Release)
@@ -816,6 +818,7 @@ jobs:
           set FAILED=0
           dotnet test Solutions\.test\x64\Release\AGS.Editor.Tests.dll --nologo --logger "trx;LogFileName=editor-release.trx" --results-directory TestResults || set FAILED=1
           dotnet test Solutions\.test\x64\Release\AGS.Editor.Core.Tests.dll --nologo --logger "trx;LogFileName=editor-core-release.trx" --results-directory TestResults || set FAILED=1
+          dotnet test Solutions\.test\x64\Release\net8.0\AGS.Editor.Core.Tests.dll --nologo --logger "trx;LogFileName=editor-core-net8-release.trx" --results-directory TestResults || set FAILED=1
           exit /b %FAILED%
 
       - name: Upload test results

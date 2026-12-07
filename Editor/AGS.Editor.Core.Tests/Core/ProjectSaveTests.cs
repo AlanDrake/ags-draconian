@@ -390,6 +390,24 @@ namespace AGS.Editor
             Assert.That(game.SavedXmlEncodingCodePage, Is.EqualTo(1252));
         }
 
+        // The files of a save have the system's line end: CRLF on Windows, LF on Linux and macOS
+        // (decided, PLAN.md 6.0 step 3; a script is written as it is held)
+        [Test]
+        public void ASaveWritesTheSystemsLineEnd()
+        {
+            Game game = LoadProject();
+
+            Assert.That(ProjectFile.Save(game, new RecordingSaveHost()), Is.True);
+
+            foreach (string file in new[] { ProjectFormat.GAME_FILE_NAME, ProjectFormat.USER_DATA_FILE_NAME })
+            {
+                string text = File.ReadAllText(file, Encoding.UTF8);
+                Assert.That(text, Does.Contain(">" + Environment.NewLine + "  <"), file);
+                Assert.That(text.Replace(Environment.NewLine, string.Empty), Does.Not.Contain("\n").And.Not.Contain("\r"),
+                    file + " has no other line end");
+            }
+        }
+
         // With no build target registered (the editor registers them), a load reads an empty
         // BuildTargets as DataFile and DataFile as empty, so that line is compared with the file instead.
         [Test]

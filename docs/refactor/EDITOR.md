@@ -34,6 +34,16 @@ items are in OPEN.md ("6.3 MCP").
   (`ci.yml`, `editor-core-linux`): what only one framework or system has goes behind `#if NET`,
   `#if NETFRAMEWORK` or `OperatingSystem.IsWindows()`, as the pipe's access rule does
   (`Mcp/PipeTransport.cs`); a file is named with the case it has on disk.
+- **One answer on every framework and system** (`AGS.Types/Utilities.cs`, `RuntimeDifferencesTests`): text
+  without a named encoding is read with `Utilities.AnsiEncoding`, never `Encoding.Default` (UTF-8 on .NET); an
+  encoding is found with `Utilities.EncodingFromName`, and a file that may be in a code page is read after
+  `Utilities.RegisterCodePages()` (.NET knows none without it); the encoding in an XML declaration is written
+  with `Utilities.XmlEncodingName` (.NET's names are lower case, .NET Framework's `Windows-1252` is not); a
+  file name or a path is checked against `Utilities.InvalidFileNameChars` and `InvalidPathChars`, never
+  `Path.GetInvalid...Chars()` (off Windows they name NUL and `/`), so that a project made on one system opens
+  on another. **A save writes the system's line end** (`Environment.NewLine`: CRLF on Windows, LF on Linux and
+  macOS; decided, PLAN.md 6.0 step 3); a script is written as it is held. A test compares saved text with the
+  line ends made the same, or bytes with a file the same system wrote.
 
 ## The MCP server
 

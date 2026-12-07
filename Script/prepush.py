@@ -123,8 +123,8 @@ SOLUTIONS = ['Compiler.Lib', 'Tests', 'Engine', 'Tools', 'AGS.Editor.Full']  # T
 TEST_RUNNERS = {'Compiler.Lib': ['Compiler.Lib.Test.exe'],
                 'Tests': ['Common.Lib.Test.exe', 'Engine.App.Test.exe', 'Engine.Full.Test.exe', 'Tools.Test.exe']}
 # The editor's NUnit assemblies under .test/x64/Release, built by AGS.Editor.Full: the editor's tests, and those of
-# the model and the core (Editor/AGS.Editor.Core.Tests)
-EDITOR_TESTS = ['AGS.Editor.Tests.dll', 'AGS.Editor.Core.Tests.dll']
+# the model and the core (Editor/AGS.Editor.Core.Tests) for .NET Framework and for .NET
+EDITOR_TESTS = ['AGS.Editor.Tests.dll', 'AGS.Editor.Core.Tests.dll', os.path.join('net8.0', 'AGS.Editor.Core.Tests.dll')]
 # --auto: (pattern of a repository path, the solutions of the msbuild stage that a change there needs). The first
 # pattern found decides; a path with none needs every solution. From what each solution compiles: Tests and
 # Engine are Common.Lib, Engine.App and the test projects; the editor's is Common.Lib and the editor's own

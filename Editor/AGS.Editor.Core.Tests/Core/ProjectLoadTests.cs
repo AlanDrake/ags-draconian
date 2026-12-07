@@ -258,6 +258,24 @@ namespace AGS.Editor
             Assert.That(game.Dialogs.Count, Is.EqualTo(root.SelectNodes("Game/Dialogs//Dialog").Count));
         }
 
+        // A project of an editor whose text was not UTF-8 yet. The sample is ASCII, and the e with its
+        // accent is the byte 0xE9 in Latin-1 as in Windows-1252
+        [Test]
+        public void AGameFileInACodePageIsRead()
+        {
+            string text = File.ReadAllText(ProjectSamples.FindFile(ProjectSamples.GameFile), Encoding.UTF8)
+                .Replace("encoding=\"utf-8\"", "encoding=\"Windows-1252\"")
+                .Replace("<GameName>ags4-auto-test</GameName>", "<GameName>Café</GameName>");
+            string gameFile = Path.Combine(Directory.GetCurrentDirectory(), ProjectFormat.GAME_FILE_NAME);
+            File.WriteAllBytes(gameFile, Encoding.GetEncoding("iso-8859-1").GetBytes(text));
+            var game = new Game();
+
+            ProjectFile.ReadGameFile(gameFile, game);
+
+            Assert.That(game.Settings.GameName, Is.EqualTo("Café"));
+            Assert.That(game.SavedXmlEncodingCodePage, Is.EqualTo(1252));
+        }
+
         [Test]
         public void AnotherDocumentIsNotAGameFile()
         {

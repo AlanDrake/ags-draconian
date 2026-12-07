@@ -178,7 +178,7 @@ namespace AGS.Types
             get { return _gameFileName; }
             set
             {
-                if (value.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                if (value.IndexOfAny(Utilities.InvalidFileNameChars) >= 0)
                 {
                     throw new ArgumentException("Game file name contains invalid characters");
                 }
@@ -1111,7 +1111,7 @@ namespace AGS.Types
             set
             {
                 // Strip out any invalid path characters
-                char[] invalidChars = System.IO.Path.GetInvalidFileNameChars();
+                char[] invalidChars = Utilities.InvalidFileNameChars;
                 _saveGamesFolderName = string.Empty;
                 foreach (char thisChar in value)
                 {
