@@ -28,7 +28,8 @@ namespace AGS.Editor
     /// properties (the path's /Properties) it puts back each entry as it was stored, or none. An undo is
     /// refused, and writes nothing, when a property no longer holds the value read back after Do (a custom
     /// property its stored entry): a write since, in the editor or by another command, would be lost; a redo
-    /// likewise when a property no longer holds its old value. Do and Undo
+    /// likewise when a property no longer holds its old value; either throws an ObjectGoneException when the
+    /// game no longer holds the object (deleted in the editor), for which the stack cuts its history. Do and Undo
     /// mark the room of a change in its data.xml modified (Room.Modified), so that a save writes it; the
     /// documents of custom properties are their owner's.
     /// </summary>
@@ -233,9 +234,16 @@ namespace AGS.Editor
 
         // Throws an AGSEditorException, before anything is written, when a property no longer holds what the command
         // left in it (a write since, in the editor or by another command): for an undo the value read back after Do,
-        // for a redo the old value that Undo wrote back; for a custom property its stored entry
+        // for a redo the old value that Undo wrote back; for a custom property its stored entry. Before that, an
+        // ObjectGoneException when the game no longer holds the object (EntityPaths.Holds), whose values nobody reads
         private void CheckNothingWrittenSince(bool undo)
         {
+            if (!EntityPaths.Holds(_game, Path, Target))
+            {
+                throw new ObjectGoneException("The object of " + Path + " is no longer in the game (deleted or replaced in the editor since " +
+                    "this change was " + (undo ? "made" : "undone") + "): the " + (undo ? "undo" : "redo") + " of \"" + Description +
+                    "\" cannot run, and nothing was written.");
+            }
             foreach (Step step in _steps)
             {
                 bool holds = _customProperties != null ?

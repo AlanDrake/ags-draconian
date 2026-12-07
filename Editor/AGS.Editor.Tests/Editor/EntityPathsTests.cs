@@ -200,6 +200,8 @@ namespace AGS.Editor
                     {
                         object element = EntityPaths.Resolve(_game, entry.Path);
                         Assert.That(element.GetType().Name, Is.EqualTo(entry.TypeName), entry.Path);
+                        Assert.That(EntityPaths.Holds(_game, entry.Path, element), Is.True, entry.Path);
+                        Assert.That(EntityPaths.Holds(_game, entry.Path, new object()), Is.False, entry.Path);
                         if (entry.ID != null && !entry.Path.EndsWith("/" + entry.ID))
                         {
                             string byID = entry.Path.Substring(0, entry.Path.LastIndexOf('/') + 1) + entry.ID;
@@ -211,6 +213,58 @@ namespace AGS.Editor
                 }
             }
             Assert.That(elements, Is.GreaterThan(256 + 3 + 3 + 2), "the palette and the sample's entities");
+        }
+
+        // The game holds an object while it is an element of the lists its path went through, by reference: a
+        // rename leaves the path's names behind and the object is held; an element taken out of its list is not,
+        // nor what was below it; a room that is not in memory is not read for the question
+        [Test]
+        public void TheGameHoldsAnObjectUntilItLeavesItsList()
+        {
+            Character character = _game.Characters.Single(c => c.ScriptName == "cOne");
+            object properties = EntityPaths.Resolve(_game, "Characters/cOne/Properties");
+            GUI gui = _game.GUIs.First(g => g.Controls.Count > 0);
+            GUIControl control = gui.Controls[0];
+            string controlPath = "GUIs/" + gui.ScriptName + "/Controls/" + control.ScriptName;
+            Assert.That(EntityPaths.Resolve(_game, controlPath), Is.SameAs(control));
+            View view = _game.ViewFlatList.First(v => v.Loops.Count > 0 && v.Loops[0].Frames.Count > 0);
+            ViewFrame frame = view.Loops[0].Frames[0];
+            string framePath = "Views/" + view.ID + "/Loops/0/Frames/0";
+            var door = (RoomObject)EntityPaths.Resolve(_game, "Rooms/1/Objects/oDoor");
+            object doorProperties = EntityPaths.Resolve(_game, "Rooms/1/Objects/oDoor/Properties");
+            Room room = _game.HeldRooms[1];
+
+            character.ScriptName = "cRenamed";
+            control.ScriptName = control.ScriptName + "Renamed";
+            door.ScriptName = "oGate";
+
+            Assert.That(EntityPaths.Holds(_game, "Characters/cOne", character), Is.True);
+            Assert.That(EntityPaths.Holds(_game, "Characters/cOne/Properties", properties), Is.True);
+            Assert.That(EntityPaths.Holds(_game, "Characters/cOne", properties), Is.False, "not an element of the list");
+            Assert.That(EntityPaths.Holds(_game, controlPath, control), Is.True);
+            Assert.That(EntityPaths.Holds(_game, framePath, frame), Is.True);
+            Assert.That(EntityPaths.Holds(_game, "Rooms/1", room), Is.True);
+            Assert.That(EntityPaths.Holds(_game, "Rooms/1/Objects/oDoor", door), Is.True);
+            Assert.That(EntityPaths.Holds(_game, "Rooms/1/Objects/oDoor/Properties", doorProperties), Is.True);
+            Assert.That(EntityPaths.Holds(_game, "Rooms/2/Objects/oDoor", door), Is.True, "found in the lists, whatever the names");
+            Assert.That(_game.HeldRooms.Keys, Is.EqualTo(new[] { 1 }), "room 2 was not read");
+
+            _game.Characters.Remove(character);
+            gui.Controls.Remove(control);
+            view.Loops[0].Frames.Remove(frame);
+            room.Objects.Remove(door);
+
+            Assert.That(EntityPaths.Holds(_game, "Characters/cOne", character), Is.False);
+            Assert.That(EntityPaths.Holds(_game, "Characters/cOne/Properties", properties), Is.False);
+            Assert.That(EntityPaths.Holds(_game, controlPath, control), Is.False);
+            Assert.That(EntityPaths.Holds(_game, framePath, frame), Is.False);
+            Assert.That(EntityPaths.Holds(_game, "Rooms/1/Objects/oDoor", door), Is.False);
+            Assert.That(EntityPaths.Holds(_game, "Rooms/1/Objects/oDoor/Properties", doorProperties), Is.False);
+            Assert.That(EntityPaths.Holds(_game, "Rooms/1", room), Is.True);
+
+            _game.HeldRooms.Remove(1);
+            Assert.That(EntityPaths.Holds(_game, "Rooms/1", room), Is.False, "a room dropped from memory");
+            Assert.That(_game.HeldRooms, Is.Empty);
         }
 
         private static void RemoveSprite(ISpriteFolder folder, Sprite sprite)

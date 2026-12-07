@@ -2692,9 +2692,29 @@ namespace AGS.Editor
             Assert.That((int)Ok("get", "{\"path\":\"Sprites/SPR_ONE\",\"properties\":[\"Number\"]}")["values"]["Number"], Is.EqualTo(5));
         }
 
-        // The window deleted a sprite of the import in between: the undo is refused and changes nothing
+        // The window deleted the character of a set in between: the undo is an error that names the path, writes
+        // nothing and cuts the history, the earlier change too; what was changed stays unsaved
         [Test]
-        public void AnUndoOfAnImportIsRefusedAfterTheWindowDeletedOneOfItsSprites()
+        public void AnUndoOfASetCutsTheHistoryAfterTheWindowDeletedItsObject()
+        {
+            Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"AnimationDelay\":21}}");
+            Ok("set", "{\"path\":\"Characters/cOne\",\"values\":{\"Clickable\":false,\"Solid\":false}}");
+            Character one = _project.Game.Characters.Single(c => c.ScriptName == "cOne");
+            _project.Game.Characters.Remove(one);
+
+            string error = Error("undo");
+
+            Assert.That(error, Does.Contain("Characters/cOne is no longer in the game").And.EndWith(CommandStack.HISTORY_CUT));
+            Assert.That(one.Clickable, Is.False, "nothing was written");
+            JObject state = Ok("get_state");
+            Assert.That((bool)state["canUndo"], Is.False);
+            Assert.That(state["lastChanges"], Is.Empty);
+            Assert.That(state["unsaved"].Select(d => (string)d), Is.EqualTo(new[] { "Game.agf" }));
+        }
+
+        // The window deleted a sprite of the import in between: the undo changes nothing and cuts the history
+        [Test]
+        public void AnUndoOfAnImportCutsTheHistoryAfterTheWindowDeletedOneOfItsSprites()
         {
             Sheet("sheet.png", 32, 16);
             Ok("import_sprites", "{\"file\":\"sheet.png\",\"folder\":\"\",\"rects\":[{\"x\":0,\"y\":0,\"width\":16,\"height\":16},{\"x\":16,\"y\":0,\"width\":16,\"height\":16}]}");
@@ -2703,11 +2723,11 @@ namespace AGS.Editor
             _frontEnd.SpriteStore.Remove(six);
             _frontEnd.SpriteStore.Calls.Clear();
 
-            Assert.That(Error("undo"), Does.Contain("sprite 6").And.Contain("refused"));
+            Assert.That(Error("undo"), Does.Contain("sprite 6").And.EndWith(CommandStack.HISTORY_CUT));
 
             Assert.That(_frontEnd.SpriteStore.Calls, Is.Empty);
             Assert.That(_project.Game.RootSpriteFolder.FindSpriteByID(5, false), Is.Not.Null);
-            Assert.That((bool)Ok("get_state")["canUndo"], Is.True);
+            Assert.That((bool)Ok("get_state")["canUndo"], Is.False);
         }
 
         // Every refusal comes before anything is made: the project, the store and the stack stay as they were

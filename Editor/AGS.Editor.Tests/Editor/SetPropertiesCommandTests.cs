@@ -391,5 +391,64 @@ namespace AGS.Editor
             Assert.That(stack.CanRedo, Is.True);
             Assert.That(stack.CanUndo, Is.False);
         }
+
+        // The character was deleted in the editor: the undo writes nothing into the object that is no longer the
+        // game's, and the stack cuts its history, the earlier command of another object too; what was unsaved stays so
+        [Test]
+        public void AnUndoAfterTheObjectWasDeletedCutsTheHistory()
+        {
+            var stack = new CommandStack();
+            stack.Execute(Create("Settings", "GameName", "Another name"));
+            int delay = _character.AnimationDelay;
+            stack.Execute(Create("Characters/cOne", "AnimationDelay", delay + 5));
+            _game.Characters.Remove(_character);
+
+            AGSEditorException error = Assert.Throws<AGSEditorException>(() => stack.Undo());
+
+            Assert.That(error.Message, Does.Contain("Characters/cOne is no longer in the game").And.Contain("the undo of").And.EndWith(CommandStack.HISTORY_CUT));
+            Assert.That(_character.AnimationDelay, Is.EqualTo(delay + 5), "nothing was written");
+            Assert.That(stack.CanUndo, Is.False);
+            Assert.That(_game.Settings.GameName, Is.EqualTo("Another name"), "the changes made stay");
+            Assert.That(stack.IsUnsaved(ProjectDocument.Game), Is.True);
+        }
+
+        [Test]
+        public void ARedoAfterTheObjectWasDeletedCutsTheHistory()
+        {
+            var stack = new CommandStack();
+            int delay = _character.AnimationDelay;
+            stack.Execute(Create("Characters/cOne", "AnimationDelay", delay + 5));
+            stack.Undo();
+            _game.Characters.Remove(_character);
+
+            AGSEditorException error = Assert.Throws<AGSEditorException>(() => stack.Redo());
+
+            Assert.That(error.Message, Does.Contain("Characters/cOne is no longer in the game").And.Contain("the redo of"));
+            Assert.That(_character.AnimationDelay, Is.EqualTo(delay));
+            Assert.That(stack.CanRedo, Is.False);
+        }
+
+        // The object is looked for by reference: a rename in the editor, or the command's own, leaves the path's name
+        // behind and the undo goes through
+        [Test]
+        public void AnUndoAfterARenameOfTheObjectGoesThrough()
+        {
+            var stack = new CommandStack();
+            int delay = _character.AnimationDelay;
+            stack.Execute(Create("Characters/cOne", "AnimationDelay", delay + 5));
+            stack.Execute(Create("Characters/cOne", "ScriptName", "cRenamed"));
+            stack.Execute(Create("Characters/cRenamed", "Clickable", !_character.Clickable));
+            _character.ScriptName = "cRenamedInTheEditor";
+            stack.Undo();
+            _character.ScriptName = "cRenamed";
+
+            stack.Undo();
+            stack.Undo();
+
+            Assert.That(_character.ScriptName, Is.EqualTo("cOne"));
+            Assert.That(_character.AnimationDelay, Is.EqualTo(delay));
+            stack.Redo();
+            Assert.That(_character.AnimationDelay, Is.EqualTo(delay + 5));
+        }
     }
 }

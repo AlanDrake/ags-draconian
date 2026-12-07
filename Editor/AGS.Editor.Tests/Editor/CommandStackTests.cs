@@ -22,6 +22,8 @@ namespace AGS.Editor
 
             public bool ThrowInDo;
             public bool ThrowInUndo;
+            // The command's object is no longer in the game: Do and Undo throw an ObjectGoneException
+            public bool Gone;
 
             public RecordingCommand(string description, List<string> log, params ProjectDocument[] documents)
             {
@@ -39,6 +41,10 @@ namespace AGS.Editor
 
             public void Do()
             {
+                if (Gone)
+                {
+                    throw new ObjectGoneException("The object of " + Description + " is gone.");
+                }
                 if (ThrowInDo)
                 {
                     throw new AGSEditorException("Do of " + Description + " failed");
@@ -48,6 +54,10 @@ namespace AGS.Editor
 
             public void Undo()
             {
+                if (Gone)
+                {
+                    throw new ObjectGoneException("The object of " + Description + " is gone.");
+                }
                 if (ThrowInUndo)
                 {
                     throw new AGSEditorException("Undo of " + Description + " failed");
@@ -305,6 +315,51 @@ namespace AGS.Editor
             Assert.That(DoneDescriptions(), Is.EqualTo(new[] { "a" }));
             Assert.That(_stack.CanRedo, Is.True);
             Assert.That(_changedCount, Is.EqualTo(0));
+        }
+
+        // A command whose object is no longer in the game can never run again: its undo cuts the history as
+        // ForgetHistory does (every command and the redo tail go, what was unsaved stays unsaved) and the error
+        // says both; nothing runs
+        [Test]
+        public void AnUndoOfACommandWhoseObjectIsGoneCutsTheHistory()
+        {
+            Execute("a", ProjectDocument.Game);
+            _stack.MarkSaved();
+            RecordingCommand b = Execute("b", Dialog3);
+            Execute("c", Room5);
+            _stack.Undo();
+            b.Gone = true;
+            _changedCount = 0;
+            _log.Clear();
+
+            AGSEditorException error = Assert.Throws<AGSEditorException>(() => _stack.Undo());
+
+            Assert.That(error.Message, Is.EqualTo("The object of b is gone. " + CommandStack.HISTORY_CUT));
+            Assert.That(_stack.Done, Is.Empty);
+            Assert.That(_stack.CanUndo, Is.False);
+            Assert.That(_stack.CanRedo, Is.False, "the redo tail too");
+            Assert.That(_stack.UnsavedDocuments, Is.EquivalentTo(new[] { Dialog3 }));
+            Assert.That(_changedCount, Is.EqualTo(1));
+            Assert.That(_log, Is.Empty);
+        }
+
+        [Test]
+        public void ARedoOfACommandWhoseObjectIsGoneCutsTheHistory()
+        {
+            Execute("a", ProjectDocument.Game);
+            RecordingCommand b = Execute("b", Dialog3);
+            _stack.MarkSaved();
+            _stack.Undo();
+            b.Gone = true;
+            _changedCount = 0;
+
+            AGSEditorException error = Assert.Throws<AGSEditorException>(() => _stack.Redo());
+
+            Assert.That(error.Message, Does.StartWith("The object of b is gone.").And.EndWith(CommandStack.HISTORY_CUT));
+            Assert.That(_stack.CanUndo, Is.False);
+            Assert.That(_stack.CanRedo, Is.False);
+            Assert.That(_stack.UnsavedDocuments, Is.EquivalentTo(new[] { Dialog3 }), "the undo after the save");
+            Assert.That(_changedCount, Is.EqualTo(1));
         }
 
         [Test]

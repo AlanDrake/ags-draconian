@@ -11,8 +11,9 @@ namespace AGS.Editor
     /// the folders of the path that are missing are made, and the sprites get their script names. The
     /// caller has checked the rectangles, the names and the count. Undo keeps the sprites' pixels, takes
     /// the sprites out of their folder and their slots, and takes away the folders it made where they are
-    /// empty; it is refused, and changes nothing, when a sprite is no longer in its folder or no longer the
-    /// project's sprite of its number. A redo puts back the same Sprite objects with their kept pixels (the
+    /// empty; it is refused, and changes nothing, when a sprite is no longer in its folder, and throws an
+    /// ObjectGoneException (the stack cuts its history) when one is no longer the project's sprite of its
+    /// number. A redo puts back the same Sprite objects with their kept pixels (the
     /// file is not read again), the folders taken away first; it is refused, and changes nothing, when a
     /// number or a script name was taken since, or the folder is no longer in the project. Do and Undo
     /// raise the root folder's SpritesUpdated (NotifyClientsOfUpdate), which the sprite manager follows.
@@ -200,13 +201,18 @@ namespace AGS.Editor
 
         public void Undo()
         {
-            Sprite moved = _sprites.FirstOrDefault(s => !_folder.Sprites.Any(f => ReferenceEquals(f, s)) ||
-                !ReferenceEquals(_game.RootSpriteFolder.FindSpriteByID(s.Number, true), s));
+            Sprite gone = _sprites.FirstOrDefault(s => !ReferenceEquals(_game.RootSpriteFolder.FindSpriteByID(s.Number, true), s));
+            if (gone != null)
+            {
+                throw new ObjectGoneException("The undo of \"" + Description + "\" cannot run, and nothing was changed: sprite " +
+                    gone.Number + " is no longer the project's sprite that this import made (it was deleted or replaced in the editor).");
+            }
+            Sprite moved = _sprites.FirstOrDefault(s => !_folder.Sprites.Any(f => ReferenceEquals(f, s)));
             if (moved != null)
             {
                 throw new AGSEditorException("The undo of \"" + Description + "\" is refused, and nothing was changed: sprite " +
                     moved.Number + " is no longer in " + (FolderPath.Length == 0 ? "the root sprite folder" : "sprite folder " + FolderPath) +
-                    " as the sprite this import made (it was moved, deleted or renumbered in the editor).");
+                    " (it was moved in the editor).");
             }
             // As the editor's own delete: a sprite that something uses stays (a use made by a later command is
             // undone before this one; what is found here was set in the editor's window)

@@ -13,8 +13,8 @@ namespace AGS.Editor
     /// when one replace fails, the sprites already replaced get their pixels and fields back and the error
     /// goes on. Undo and a redo put the pixels and fields of the other state into the sprites
     /// (ISpriteStore.Put; the file is not read again) and keep the ones they take out; each is refused, and
-    /// changes nothing, when a sprite is no longer the project's sprite of its number or no longer holds the
-    /// fields that the command left in it. Do and Undo raise the root folder's SpritesUpdated
+    /// changes nothing, when a sprite no longer holds the fields that the command left in it, and throws an
+    /// ObjectGoneException (the stack cuts its history) when one is no longer the project's sprite of its number. Do and Undo raise the root folder's SpritesUpdated
     /// (NotifyClientsOfUpdate), which the sprite manager follows.
     /// </summary>
     public sealed class ReplaceSpritesCommand : IProjectCommand
@@ -130,17 +130,22 @@ namespace AGS.Editor
             _game.RootSpriteFolder.NotifyClientsOfUpdate();
         }
 
-        // Refuses, before anything changes, when a sprite is no longer the project's sprite of its number or no longer
-        // holds the fields the command left in it
+        // Before anything changes: an ObjectGoneException when a sprite is no longer the project's sprite of its number,
+        // a refusal when one no longer holds the fields the command left in it
         private void CheckHeld(SpriteFields[] fields, string what)
         {
             for (int i = 0; i < _sprites.Count; ++i)
             {
                 Sprite sprite = _sprites[i];
-                if (!ReferenceEquals(_game.RootSpriteFolder.FindSpriteByID(sprite.Number, true), sprite) || !fields[i].Equals(SpriteFields.Of(sprite)))
+                if (!ReferenceEquals(_game.RootSpriteFolder.FindSpriteByID(sprite.Number, true), sprite))
+                {
+                    throw new ObjectGoneException("The " + what + " of \"" + Description + "\" cannot run, and nothing was changed: sprite " +
+                        sprite.Number + " is no longer the project's sprite that was replaced (it was deleted or replaced in the editor).");
+                }
+                if (!fields[i].Equals(SpriteFields.Of(sprite)))
                 {
                     throw new AGSEditorException("The " + what + " of \"" + Description + "\" is refused, and nothing was changed: sprite " +
-                        sprite.Number + " was deleted, renumbered, replaced or changed since (in the editor or by another command).");
+                        sprite.Number + " was changed since (in the editor or by another command).");
                 }
             }
         }

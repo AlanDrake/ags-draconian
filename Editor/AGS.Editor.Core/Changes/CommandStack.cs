@@ -1,4 +1,5 @@
-﻿using System;
+﻿using AGS.Types;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -12,6 +13,11 @@ namespace AGS.Editor
     /// </summary>
     public sealed class CommandStack
     {
+        /// <summary>
+        /// What the error of an undo or redo says after the command's own words, when the history was cut for it.
+        /// </summary>
+        public const string HISTORY_CUT = "The undo history was cut: the changes made so far stay; they can no longer be undone or redone.";
+
         private readonly List<IProjectCommand> _commands = new List<IProjectCommand>();
         // The count of the commands done
         private int _position;
@@ -90,8 +96,10 @@ namespace AGS.Editor
         }
 
         /// <summary>
-        /// Runs the Undo of the last command done. When it throws, the position stays. Throws an
-        /// InvalidOperationException when there is no command to undo.
+        /// Runs the Undo of the last command done. When it throws, the position stays; but an
+        /// ObjectGoneException (the game no longer holds an object of the command, which can never run
+        /// again) cuts the history as ForgetHistory does, and goes on as an AGSEditorException that says so.
+        /// Throws an InvalidOperationException when there is no command to undo.
         /// </summary>
         public void Undo()
         {
@@ -101,15 +109,23 @@ namespace AGS.Editor
             }
 
             IProjectCommand command = _commands[_position - 1];
-            command.Undo();
+            try
+            {
+                command.Undo();
+            }
+            catch (ObjectGoneException ex)
+            {
+                throw CutHistoryFor(ex);
+            }
             _position--;
             OnCommandRun(command, true);
             OnChanged();
         }
 
         /// <summary>
-        /// Runs the Do of the first command undone. When it throws, the position stays. Throws an
-        /// InvalidOperationException when there is no command to redo.
+        /// Runs the Do of the first command undone. When it throws, the position stays; an
+        /// ObjectGoneException cuts the history, as in Undo. Throws an InvalidOperationException when there
+        /// is no command to redo.
         /// </summary>
         public void Redo()
         {
@@ -119,7 +135,14 @@ namespace AGS.Editor
             }
 
             IProjectCommand command = _commands[_position];
-            command.Do();
+            try
+            {
+                command.Do();
+            }
+            catch (ObjectGoneException ex)
+            {
+                throw CutHistoryFor(ex);
+            }
             _position++;
             OnCommandRun(command, false);
             OnChanged();
@@ -160,16 +183,30 @@ namespace AGS.Editor
             bool cut = _commands.Any(c => c.Documents.Contains(document));
             if (cut)
             {
-                var unsaved = new HashSet<ProjectDocument>(UnsavedDocuments);
-                _commands.Clear();
-                _position = 0;
-                _savedPosition = 0;
-                _lost.Clear();
-                _lost.UnionWith(unsaved);
+                CutHistory();
             }
             _lost.Remove(document);
             OnChanged();
             return cut;
+        }
+
+        // Every command goes, the redo tail too; the documents that were unsaved stay unsaved
+        private void CutHistory()
+        {
+            var unsaved = new HashSet<ProjectDocument>(UnsavedDocuments);
+            _commands.Clear();
+            _position = 0;
+            _savedPosition = 0;
+            _lost.Clear();
+            _lost.UnionWith(unsaved);
+        }
+
+        // The history cut for a command whose object is gone, and the error that says both
+        private AGSEditorException CutHistoryFor(ObjectGoneException ex)
+        {
+            CutHistory();
+            OnChanged();
+            return new AGSEditorException(ex.Message + " " + HISTORY_CUT, ex);
         }
 
         public bool IsUnsaved(ProjectDocument document)

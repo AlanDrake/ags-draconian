@@ -87,6 +87,7 @@
     <Compile Include="Changes\LinkHandlersCommand.cs" />
     <Compile Include="Changes\ProjectDocument.cs" />
     <Compile Include="Changes\NothingChangedException.cs" />
+    <Compile Include="Changes\ObjectGoneException.cs" />
     <Compile Include="Changes\PropertyChange.cs" />
     <Compile Include="Changes\ReplaceSpritesCommand.cs" />
     <Compile Include="Changes\SetPropertiesCommand.cs" />

@@ -118,7 +118,8 @@ namespace AGS.Editor.Components
         }
 
         // Runs the stack's Undo or Redo; a refusal (a property changed since) or an error is shown, the stack keeps
-        // its position. The editor shows the change through the stack's CommandRun (McpServerHost)
+        // its position, or has cut its history for an object deleted since, which the message says. The editor shows
+        // the change through the stack's CommandRun (McpServerHost)
         private void UndoOrRedo(bool undo)
         {
             CommandStack changes = _agsEditor.Changes;

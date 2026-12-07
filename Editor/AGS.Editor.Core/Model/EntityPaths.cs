@@ -51,9 +51,11 @@ namespace AGS.Editor
         // the scripts know it by where that differs from its key (ScriptName), its name for a list, the
         // lists of an element, and for a root list kept in folders, the folder of each element. The object
         // that a path to an element resolves to is Open's, the element itself where the list has none (a
-        // room of the game's list is the whole room held in memory), with its type's name
+        // room of the game's list is the whole room held in memory), with its type's name; Held's is that object
+        // where it is in memory already, null where it is not (no room's file is read for it)
         private sealed class Collection : Row
         {
+            public Func<Game, object, object> Held = (game, item) => item;
             public Func<object, IEnumerable<object>> Items;
             public Func<object, object, int?> ID = (holder, item) => null;
             public Func<object, string> Key = item => null;
@@ -293,6 +295,11 @@ namespace AGS.Editor
                 Children = new[] { RoomObjects, RoomHotspots, RoomRegions, RoomWalkableAreas, RoomWalkBehinds },
                 Folders = game => FolderPaths(game.RootRoomFolder),
                 Open = (game, item) => ProjectRooms.Open(game, ((IRoom)item).Number),
+                Held = (game, item) =>
+                {
+                    Room held;
+                    return game.HeldRooms.TryGetValue(((IRoom)item).Number, out held) ? held : null;
+                },
                 TypeName = item => typeof(Room).Name,
             },
             new Collection
@@ -445,6 +452,46 @@ namespace AGS.Editor
                     location.Path + " is a list, not an object; its elements are.");
             }
             return location.Object;
+        }
+
+        /// <summary>
+        /// Whether the game still holds the object that the path named when it was resolved: the object is
+        /// looked for by reference in the lists that the path goes through, whatever its names and IDs are now,
+        /// so an element renamed or renumbered since is held and one deleted is not. No room's file is read: a
+        /// room and its contents are held while the room is in memory.
+        /// </summary>
+        public static bool Holds(Game game, string path, object target)
+        {
+            string[] segments = (path ?? string.Empty).Trim('/').Split('/');
+            Row root = Roots.FirstOrDefault(r => r.Name == segments[0]);
+            Singleton singleton = root as Singleton;
+            if (singleton != null)
+            {
+                return ReferenceEquals(singleton.Get(game), target);
+            }
+            return root != null && HoldsBelow(game, (Collection)root, game, segments, 1, target);
+        }
+
+        // The segment at the index named an element of the list; the next one, a list of that element or its
+        // custom properties
+        private static bool HoldsBelow(Game game, Collection list, object holder, string[] segments, int index, object target)
+        {
+            if (index >= segments.Length)
+            {
+                return false;
+            }
+            bool last = index == segments.Length - 1;
+            Collection child = last ? null : list.Children.FirstOrDefault(c => c.Name == segments[index + 1]);
+            foreach (object element in list.Items(holder).Select(item => list.Held(game, item)).Where(element => element != null))
+            {
+                if (last ? ReferenceEquals(element, target) :
+                    child != null ? HoldsBelow(game, child, element, segments, index + 2, target) :
+                    ReferenceEquals(CustomPropertiesOf(element), target))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>

@@ -193,16 +193,48 @@ namespace AGS.Editor
             Assert.That(Numbers(), Is.EqualTo(new[] { 1, 2 }));
         }
 
+        // A sprite of the import that is no longer the project's can never be taken out again: nothing changes and
+        // the stack cuts its history
         [Test]
-        public void AnUndoIsRefusedWhenAnotherSpriteHasTheNumber()
+        public void AnUndoCutsTheHistoryWhenAnotherSpriteHasTheNumber()
         {
             ImportSpritesCommand command = Import("Hero", 1);
             // The sprite of the import deleted in the editor, and another one made with its number
             Folder("Hero").Sprites.Clear();
             Folder("Hero").Sprites.Add(new Sprite(3, 4, 4));
+            _store.Calls.Clear();
 
-            Assert.That(Assert.Throws<AGSEditorException>(() => _changes.Undo()).Message, Does.Contain("sprite 3"));
+            string message = Assert.Throws<AGSEditorException>(() => _changes.Undo()).Message;
+
+            Assert.That(message, Does.Contain("sprite 3").And.Contain(command.Description).And.EndWith(CommandStack.HISTORY_CUT));
             Assert.That(Folder("Hero").Sprites.Count, Is.EqualTo(1));
+            Assert.That(_store.Calls, Is.Empty);
+            Assert.That(_changes.CanUndo, Is.False);
+            Assert.That(_changes.IsUnsaved(ProjectDocument.Game), Is.True);
+        }
+
+        [Test]
+        public void AnUndoOfAReplaceCutsTheHistoryWhenASpriteWasDeleted()
+        {
+            Replace(2);
+            Sprite two = _game.RootSpriteFolder.FindSpriteByID(2, true);
+            RemoveFromItsFolder(_game.RootSpriteFolder, two);
+            _store.Calls.Clear();
+
+            string message = Assert.Throws<AGSEditorException>(() => _changes.Undo()).Message;
+
+            Assert.That(message, Does.Contain("sprite 2").And.Contain("undo").And.EndWith(CommandStack.HISTORY_CUT));
+            Assert.That(_store.Calls, Is.Empty);
+            Assert.That(_changes.CanUndo, Is.False);
+        }
+
+        private static void RemoveFromItsFolder(ISpriteFolder folder, Sprite sprite)
+        {
+            folder.Sprites.Remove(sprite);
+            foreach (ISpriteFolder subFolder in folder.SubFolders)
+            {
+                RemoveFromItsFolder(subFolder, sprite);
+            }
         }
 
         // A redo after the number or the name was taken, or after the folder went, is refused and changes nothing
