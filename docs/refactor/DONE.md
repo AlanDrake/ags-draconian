@@ -437,9 +437,10 @@ a. [x] `Script/refactor_metrics.py` reads a ninja log; the total and the median 
 **Steps of 6.8 Avalonia front end:**
 
 1. [x] **The plan document** (LOG.md "6.8: the plan document of the Avalonia front end"):
-   [AVALONIA.md](AVALONIA.md), after four decisions of the user: the property grid's attribute strings stay;
-   `net10.0` and Avalonia 12.2, with the model and the core; stored paths are converted at load, in the
-   model; the default branch and two projects. *The plan's text of the task before it:*
+   [AVALONIA.md](AVALONIA.md), after the user's decisions (its section 1): the property grid's attribute
+   strings stay; Avalonia 11.3, the program for `net48` (Windows, D6) and `net10.0`, the model and the core
+   for both; stored paths are converted at load, in the model; the default branch and two projects.
+   *The plan's text of the task before it:*
 
    **6.8 Avalonia front end** (after 6.3, 6.7 and 6.9), on a branch over `AGS.Editor.Core`, read-only
      views first (project tree, room viewer). Planned in its own document once the core exists. Before that

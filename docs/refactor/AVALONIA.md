@@ -6,16 +6,28 @@ that runs on Windows, Linux and macOS and replaces the WinForms editor when it d
 [EDITOR.md](EDITOR.md); the evidence behind the split is [EDITOR-SPLIT.md](EDITOR-SPLIT.md).
 
 Counts are of the commit `2780b3450` and come from the commands of section 8. "Measured" is a run or a
-count; "read" is a page or code that was read and not run. Section 7 holds what is not decided.
+count; "read" is a page or code that was read and not run.
 
 ## 1. Decisions
 
 | # | Question | Decision | What follows |
 |---|---|---|---|
 | 1 | The property grid's attributes | **The strings stay.** The model keeps `[Editor(EditorTypeNames.X, ...)]`; the new front end never reads them: it chooses a cell from `PropertyDescription.Kind` | `PropertyAccess.KindsOfEditors` gets a row for each of the three editors without a kind (font size, custom resolution, build targets). The strings go with the WinForms editor, as a plain attribute swap (section 6) |
-| 2 | Target framework | **`net10.0` and Avalonia 12.2**, and `AGS.Types`, `AGS.Editor.Core` and their tests move with it: `net48;net10.0` | The `net10.0` target compiles with C# 8, `net48` with C# 7.3, so the source stays C# 7.3 (step 0a) |
+| 2 | Target framework | **Avalonia 11.3, the program built for `net48` and `net10.0`:** .NET Framework on Windows, so that D6 (Windows 7+) holds for the new editor too; .NET 10 on Linux and macOS. `AGS.Types`, `AGS.Editor.Core` and their tests move to `net48;net10.0` | The libraries' `net10.0` target compiles with C# 8, `net48` with C# 7.3, so their source stays C# 7.3 (step 0a). Avalonia 12 is not built for .NET Framework and lists Windows 10 as its oldest: a move to it ends Windows 7 and 8, and is the user's to decide. `Dock.Avalonia` (decision 12) stays at 11.3.11.22, the last built for .NET Standard 2.0 |
 | 3 | Stored paths | **Converted at load, in the model:** a relative path is held and written with `/` | `ProjectPaths.MakeSourcePathsRelative` and `agfreader` (step 0b). An older project's `Game.agf` changes at its first save |
-| 4 | Where it lives | **On the default branch, two projects:** `Editor/AGS.Editor.Avalonia` (the program; view models in a folder) and `Editor/AGS.Editor.Avalonia.Tests` (NUnit 4, `Avalonia.Headless.NUnit`) | Built by `dotnet build`, outside the MSBuild solution; tested on Windows and Linux (step 0c). Not in the installer until the user says so |
+| 4 | Where it lives | **On the default branch, two projects:** `Editor/AGS.Editor.Avalonia` (the program; view models in a folder) and `Editor/AGS.Editor.Avalonia.Tests` (NUnit 3.13, which `Avalonia.Headless.NUnit` 11.3 asks for) | Built by `dotnet build`, outside the MSBuild solution; tested on Windows and Linux (step 0c). Not in the installer until the user says so |
+| 5 | The WinForms editor and moved code | **It calls what a slice moves into the core** where a body becomes one call; where the structure differs (`RePopulateTreeView`, the filters) it keeps its own | One definition of the tree's labels, the masks' colors and the rectangles (section 6) |
+| 6 | Editor plugins | **A new plugin interface, designed for the new editor.** WinForms plugins are not loaded | Designed in slice 8, over what the core has by then (commands, the rows of `EntityPaths`, a pane as an Avalonia control), and put to the user as a plan of its own |
+| 7 | Icons | **Drawn new as vector pictures** (XAML drawings, one resource per icon key), sharp at any scale. The 175 `.ico` files stay with the WinForms editor | Each slice draws the icons its views need; the user sees them as a sheet at 100% and 200% before the slice ends |
+| 8 | The reference editor of `compare_projects.py` | **A new reference when step 0b is done:** built from the commit of 0b | Until then the tag `pre-6.3` |
+| 9 | The program's name | **As today:** "AGS Editor", `AGSEditor` (`AGSEditor.exe` on Windows) | Built into an output folder of its own while both editors exist |
+| 10 | macOS | **A CI job from step 0c on** that builds the program and runs the headless tests; it does not fail the run (`continue-on-error`), and is left out with a line in OPEN.md if it cannot be made to build | A new job, changed blind: one run on a probe branch first (AGENTS.md) |
+| 11 | The script editor | **`Avalonia.AvaloniaEdit`** (11.4.1), not Scintilla: Scintilla builds for GTK and Cocoa, but as a native widget it needs a host per system, a new wrapper and cannot be drawn headless | Slice 3. Its completion list, call tips (`OverloadInsightWindow`), folding and breakpoint margin against what `ScintillaWrapper` does: not tried |
+| 12 | Docking | **`Dock.Avalonia` with `Dock.Model.Mvvm`, from slice 1**, in the shape `ags-for-mac` has: fixed tools (project, properties, output) around one document area; the program's own document list is the truth and a bridge mirrors it into the dock's tabs | The Dock types are in the bridge only, so that a fixed layout (splitters and a tab control) can take its place: the version is pinned and gets no fix. Drag, float and pin are tried by hand on `net48` and on Linux before slice 1 ends (3.3). The arrangement is saved from slice 8 on (preferences) |
+| 13 | The property grid | **A grid of the fork's own**, of the shape and size of `ags-for-mac`'s (403 lines: rows as view models, a template per kind) and none of its code: rows from `PropertyAccess.Describe`, a cell from `PropertyDescription.Kind`, an edit as a `SetPropertiesCommand` on the stack, a refusal shown in the row | Slice 2. It has what the WinForms grid has and that one lacks: several objects selected, nested properties (two model classes use `ExpandableObjectConverter`), the list of the pane's objects above the grid, the description of the selected row |
+| 14 | The audio preview | **The engine is the player:** a mode of the engine program (a file to play, commands on its input, the position on its output), started by a class of the core. It plays what a game plays, with the engine's decoders (`Engine/media/audio`, SDL_sound), on every system | Slice 8; about 100 lines in the engine and 120 in the core, a process while a pane plays. The WinForms editor can call the same class, which ends irrKlang and `mciSendString` there. Not taken: the C library (it would link SDL2, SDL_sound and MojoAL), a .NET audio package (its own formats), no player |
+| 15 | Windows 7 and 8.1 | **The user runs the `net48` build in a virtual machine** | First at the end of slice 1 (3.3), then when a slice adds a package or a native call. Until the first run D6 rests, for the new editor, on Avalonia's page |
+| 16 | Builds for the user | **Each slice ends with a build the user tries**, to see that the direction is right, before the next slice starts | A release to others stays the user's word (decision 4) |
 
 What the decisions rest on:
 
@@ -28,10 +40,17 @@ What the decisions rest on:
 - **2, measured:** `AGS.Types` does not compile for `net10.0` with C# 7.3: `ICustomTypeDescriptor` has four
   members with default implementations since .NET 9, and each of the 12 classes that implement it fails on
   each (48 errors, CS8706). With C# 8 for that target the model, the core and their tests build, and the
-  tests pass on .NET 10 on Windows (882 passed and 2 skipped of 884, the count of `net8.0`). **Read:** .NET 8 and .NET 9 are
-  past their support (2026-11-10); .NET 10 is supported until 2028-11-14; Avalonia 12.2.1 is built for
-  `net8.0` and `net10.0` and recommends the second; its headless test package asks for NUnit 4.5.1 (the
-  editor's tests are NUnit 3.12, hence a test project of its own).
+  tests pass on .NET 10 on Windows (882 passed and 2 skipped of 884, the count of `net8.0`). A scratch
+  program on Avalonia 11.3.23 (the project's lists in a tree, a room's background and the global script in
+  `AvaloniaEdit` 11.4.1, the three docked with `Dock.Avalonia` 11.3.11.22) draws the same 433 visual
+  elements on .NET Framework 4.8 and .NET 10 on Windows 10, without a display and in a real window, and on
+  .NET 8 in WSL without a display. **Read:** .NET 8 and .NET 9 are past their support (2026-11-10) and do
+  not run on Windows 7 or 8; .NET 10 is supported until 2028-11-14. The packages of Avalonia 11.3 hold a
+  .NET Standard 2.0 build, those of 12 `net8.0` and `net10.0` only; `Dock.Avalonia` dropped its own with
+  11.3.12. Avalonia 11's page lists Windows 8.1, 10 and 11, and says of Windows 7 that programs run there
+  with "limited support" and no fix for a defect of that system alone. Its last release is 11.3.23 of
+  2026-11-09, seven months after 12.0.0; no end date was found. **Not run:** Windows 7 and 8.1 (no machine
+  here).
 - **3, measured:** the editor writes `/` whenever it makes a path relative (`Uri.MakeRelativeUri`); `\` stays
   in a value it never rewrote. Of the 656 sprite, audio and font paths of three projects that name a folder,
   62 are relative with `\` (none of the test game's 73, 33 of 554 in a private AGS 4 game, all 29 of a
@@ -41,9 +60,8 @@ What the decisions rest on:
 - **4:** every slice moves code out of `AGS.Editor` into the core, which the WinForms editor then calls: on a
   branch of its own each move would land on the default branch first and the branch be rebased after it.
 
-**The new editor runs on Windows 10 and later only** (read: .NET 8 and later do not run on Windows 7 or 8;
-Avalonia 12 lists Windows 10 22H2 as the oldest it tests). D6 then holds for the engine, the tools and the
-WinForms editor (section 7, question 2).
+**On Windows the new editor is a .NET Framework 4.8 program**, as the WinForms editor is, and so has that
+editor's floor (Windows 7 SP1, 8.1); nobody has run it there (decision 15).
 
 ## 2. What the core gives a front end today
 
@@ -59,10 +77,11 @@ Measured with two scratch programs over the `net8.0` build of the model and the 
 | Room objects, and those whose sprite the model does not list | 8, 0 | 143, 0 | 16, 0 |
 | Rooms marked modified by opening them | 0 | 0 | 0 |
 
-The same numbers on both systems. A scratch Avalonia 12.2.1 program put those lists into a `TreeView` and a
-room's background into an `Image` and drew the window without a display: on Windows with .NET 8 and .NET
-10, in WSL with .NET 8 (about 0.9 s to the first frame). The frames of the two systems differ in their
-bytes, so a test compares what a view holds, or pixels of the picture area, never a whole frame.
+The same numbers on both systems. A scratch Avalonia program put those lists into a `TreeView` and a
+room's background into an `Image` and drew the window without a display: with Avalonia 12.2.1 on Windows
+(.NET 8, .NET 10) and in WSL (.NET 8), then with 11.3.23 (decision 2). The frames of the two
+frameworks on Windows are the same bytes; those of the two systems differ, so a test compares what a view
+holds, or pixels of the picture area, never a whole frame.
 
 What the runs showed that the plan has to answer:
 
@@ -97,15 +116,16 @@ What the runs showed that the plan has to answer:
   *Done when:* a core test loads a sample with `\` values and finds them with `/`, in memory and in the
   saved file, on both systems; a tools test builds a project with such an audio path on Linux;
   `compare_builds.py` is unchanged; `compare_projects.py` is identical on the test game and differs on the
-  two private games in those lines only, after which the reference editor moves (question 9).
-- **0c. The two projects.** `AGSEditor.Avalonia <Game.agf>` loads the project through `ProjectFile.Load` and
-  shows a window with the game's name; a project that needs an upgrade is refused with a message (the
-  upgrade's wizard and six of its tasks are in `AGS.Editor`). `ci.yml`'s Linux job and a step of the Windows
-  editor job build and test both projects; in `prepush.py` a change under `Editor/AGS.Editor.Avalonia`
-  needs `editorcore` (Linux) and a `dotnet test` of the new tests on Windows; a rule test keeps the program from referencing
+  two private games in those lines only, after which the reference editor moves (decision 8).
+- **0c. The two projects**, for `net48` and `net10.0`. `AGSEditor <Game.agf>` loads the project through
+  `ProjectFile.Load` and shows a window with the game's name; a project that needs an upgrade is refused
+  with a message (the upgrade's wizard and six of its tasks are in `AGS.Editor`). `ci.yml`'s Linux job and
+  a step of the Windows editor job build and test both projects, and a macOS job tries to (decision 10);
+  in `prepush.py` a change under `Editor/AGS.Editor.Avalonia` needs `editorcore` (Linux) and a `dotnet test`
+  of the new tests on Windows, for both frameworks; a rule test keeps the program from referencing
   `AGS.Editor`, `AGS.Controls` or `AGS.Types.WinForms`.
-  *Done when:* a headless test opens `Tools/test/data` and reads the window's title, on Windows and on Linux
-  in CI.
+  *Done when:* a headless test opens `Tools/test/data` and reads the window's title, on Windows for `net48`
+  and `net10.0` and on Linux for `net10.0`, in CI.
 
 ### 3.1 The project tree
 
@@ -130,9 +150,9 @@ script, "Font Files" and "Fonts", the audio's "Speech" and "Types") and the fold
 
 1. `ProjectTreeNodes` in the core: the nodes of a game as data (ID, label, icon key, greyed out, children),
    written from the 405 lines; a test lists the nodes of the sample. About 250 lines.
-2. The WinForms components take their labels from it where a body becomes a call (question 1).
-3. The view and its view model in the new program; the icons (question 8). No context menu, no rename, no
-   drag: they come with the slice that edits the kind.
+2. The WinForms components take their labels from it where a body becomes a call (decision 5).
+3. The view and its view model in the new program; the tree's icons, drawn new (decision 7). No context
+   menu, no rename, no drag: they come with the slice that edits the kind.
 
 ### 3.2 The room viewer
 
@@ -178,7 +198,9 @@ Headless tests, on Windows and on Linux in CI: the tree of the sample shows the 
 `ProjectTreeNodes`; a room's view holds a picture of the room's size; a pixel inside a hotspot has the
 mask's color with the hotspot layer shown and the background's without. By hand, once, on each system:
 the program opens the test game and the two private games, every room opens, and the project's files are
-the ones they were (`git status`, or a listing with hashes, but for the standard folders).
+the ones they were (`git status`, or a listing with hashes, but for the standard folders); on Windows with
+the `net48` build and on Linux a pane is dragged to another side, floated, docked again and pinned
+(decision 12). Then the build goes to the user, who tries it, on Windows 7 and 8.1 too (decisions 15, 16).
 
 ## 4. What waits for 6.7c
 
@@ -207,8 +229,8 @@ into the core first, as `[move]` commits where a file moves whole.
 | 5 | **Room editing:** masks painted, things moved, edges, backgrounds imported, the layers' lock and visibility in `.crm.user` | The filters' logic without paint (`BaseAreasEditorFilter` 861, `BaseThingEditorFilter` 581 and the six others), `RoomDesignData`, a writer in `PaletteImage`, the background's 8-bit remap (`PaletteUtilities.cs`, 298 lines over `System.Drawing`) | A mask painted in a headless test is the file `crmbuild` reads; `compare_projects.py` on a room saved by both editors | A room is made and edited whole in the program, and the engine's corpus run passes on it |
 | 6 | **Sprites** (after 6.7e's sprite area): the sprite manager, import, the panes of views, characters, inventory items and cursors with their previews, objects and characters drawn in rooms | `SpriteTools.cs` (975) and the import's rules over `ISpriteStore`; the view loop's drawing is the UI's (PLAN.md 6.7) | The sprite commands' tests over the real store on both systems; a pixel comparison of previews with the WinForms editor's | The sprite file written by the program is byte for byte the WinForms editor's for the same imports |
 | 7 | **Fonts and GUIs** (after 6.7e's font and GUI areas): the font pane, the GUI editor | `GUIEditor.cs`'s model part (1,521 lines) | The pixel comparison of GUI and font output that 6.7c owes, through the new program | Every GUI of the corpus draws as in the WinForms editor |
-| 8 | **The rest:** preferences, color themes, the start page, a new game from a template (6.7b), the debugger (`Debugger/`, 983 lines, has a file-based channel beside the named pipes), help, the palette pane | `EditorPreferences.cs` (1,166, over `System.Configuration`), `Debugger/` | Headless tests; a debug session on Linux | The list of the WinForms editor's menu commands has no entry without a counterpart or a written "dropped" |
-| 9 | **Packages:** self-contained builds for Windows, Linux and macOS with the engine and the tools beside the program; CI's release jobs | | A package of each system starts and builds the test game on a clean machine or container | The user releases it |
+| 8 | **The rest:** preferences, color themes, the start page, a new game from a template (6.7b), the debugger (`Debugger/`, 983 lines, has a file-based channel beside the named pipes), help, the palette pane, the audio preview (decision 14), the plugin interface (decision 6) | `EditorPreferences.cs` (1,166, over `System.Configuration`), `Debugger/` | Headless tests; a debug session on Linux; a sample plugin built and loaded in a test | The list of the WinForms editor's menu commands has no entry without a counterpart or a written "dropped" |
+| 9 | **Packages:** the `net48` build for Windows, self-contained `net10.0` builds for Linux and macOS, with the engine and the tools beside the program; CI's release jobs | | A package of each system starts and builds the test game on a clean machine or container | The user releases it |
 
 For scale, the WinForms side today: `AGS.Editor` 85,942 lines (panes 25,550, of which the script editor's
 three files 4,558, the sprite panes 2,822, the GUI editor 1,521; components 13,055; `GUI/` 21,326),
@@ -217,42 +239,22 @@ three files 4,558, the sprite panes 2,822, the GUI editor 1,521; components 13,0
 ## 6. The WinForms editor
 
 - **It stays the editor that is released** until slice 9 is done and the user says the new one replaces it.
-- **It gets bug fixes, and calls into the core:** when a slice moves a function into the core, the WinForms
-  code calls it, so that there is one definition (EDITOR.md: a tool is a row over core functions that the
-  editor calls too). No new pane, control or command.
+- **It gets bug fixes, and calls into the core** (decision 5): when a slice moves a function into the core,
+  the WinForms code calls it, so that there is one definition (EDITOR.md: a tool is a row over core
+  functions that the editor calls too). No new pane, control or command.
 - **Its proofs stay:** `AGS.Editor.Tests` in the `msbuild` stage, `compare_projects.py`, `compare_builds.py`.
   A core function that both editors call is tested in `AGS.Editor.Core.Tests`.
 - **`AGS.Native` goes before it** (6.7f), whatever the new front end's state.
 - **At the switch, deleted in one task:** `AGS.Editor`, `AGS.Controls`, `AGS.Types.WinForms`, `AGS.Editor.Tests`
-  but what moved; the `net48` targets of the libraries, and with them C# 7.3; `EditorTypeNames`, the 110
-  `[Editor]` and 11 `[PropertyTab]` strings (a `[ValueKind]` attribute in their place, which `KindOf` reads);
-  DockPanelSuite, `Editor/scintilla`, irrKlang, `Magick.NET.SystemDrawing`; the MSBuild editor solutions and
-  their CI jobs. Editor plugins end there unless question 7 says otherwise. L.1 (the import of 3.x
-  projects) is built after it, on the new editor.
+  but what moved; `EditorTypeNames`, the 110 `[Editor]` and 11 `[PropertyTab]` strings (a `[ValueKind]`
+  attribute in their place, which `KindOf` reads); the 175 `.ico` files; DockPanelSuite, `Editor/scintilla`,
+  irrKlang, `Magick.NET.SystemDrawing`; the MSBuild editor solutions and their CI jobs. WinForms plugins
+  end there (decision 6). The libraries' `net48` targets stay: the new editor's Windows build runs on
+  them. L.1 (the import of 3.x projects) is built after it, on the new editor.
 
 ## 7. Not decided
 
-1. **Does the WinForms editor call the functions this plan moves into the core** (the tree's labels, the
-   mask's colors, the rectangles), or keep its copies until it is deleted? Recommended: it calls them where
-   a body becomes one call; where the structure differs (`RePopulateTreeView`, the filters) it keeps its
-   own. The second means two definitions during the transition.
-2. **Windows 7 and 8:** the new editor cannot run there. Is D6 from then on the engine's, the tools' and
-   the WinForms editor's floor only?
-3. **Docking:** a fixed layout (tree, tabs, properties) until slice 5, then a docking library
-   (`Dock.Avalonia` 12.2.0 exists; not evaluated), or docking from the start?
-4. **The property grid:** a control of the fork's own over `PropertyDescription` (recommended: kinds,
-   refusals and the Events tab are the core's), or `bodong.Avalonia.PropertyGrid` (12.1.1.1; not evaluated)?
-5. **The script editor:** `Avalonia.AvaloniaEdit` 12.0.0 is the candidate; not evaluated against what
-   `ScintillaWrapper` does (call tips, the completion list, folding, breakpoint markers).
-6. **Audio preview off Windows:** irrKlang is a Windows DLL. Which player, or none at first?
-7. **Editor plugins:** WinForms plugins cannot load in the new editor. A new plugin interface, or none
-   (the MCP server as the way to extend)?
-8. **Icons:** the 175 `.ico` files linked into the new project (whether Avalonia loads them was not
-   tested), or new pictures?
-9. **The reference editor of `compare_projects.py`** after step 0b: a new tag for it, by the user.
-10. **The program's name**, and whether a preview of it is released before the switch.
-11. **macOS:** nobody runs it here. A CI job that builds and runs the headless tests there from slice 1 on,
-    or only at slice 9?
+Nothing at present.
 
 Known and not a question: a project written on one system and opened on another has every line changed by
 its first save (OPEN.md "6.0 step 3"), so a parity run across systems compares with line ends made the same.
@@ -287,11 +289,16 @@ At `2780b3450`, from the repository's root, with Git Bash.
   `AGS.Editor.Core.Tests.dll` (.NET SDK 10.0.404).
 - The scratch programs (local, under `.compare/s68/`, none of it in the repository): `probe` (the core's path
   functions; a load, the lists, every room), `provider` (a `TypeDescriptionProvider` over a semantic
-  attribute), `ava` (Avalonia 12.2.1 over the core, drawn headless); their runs in WSL through
-  `.compare/helpers/68/`.
+  attribute), `ava` (Avalonia 12.2.1 over the core, drawn headless), `ava11` (the same on Avalonia 11.3.23
+  with `Dock.Avalonia` and `AvaloniaEdit`, for `net48` and `net10.0`, drawn headless or in a window closed
+  after a second); their runs in WSL through `.compare/helpers/68/`.
+- A package's frameworks and release date: `https://api.nuget.org/v3-flatcontainer/<id>/<version>/<id>.nuspec`
+  (`targetFramework`) and `https://api.nuget.org/v3/registration5-gz-semver2/<id>/<version>.json` (`published`).
+- `ags-for-mac`: a shallow clone of `a-riddle-fan/ags-for-mac` at `3a5ba45`, outside the repository; its
+  `.csproj` files, `wc -l` of the named files of `src/AGS.Editor.Avalonia`, `grep -rlE "Insight|Folding" src`.
 
-**Not run:** .NET 10 on Linux (the WSL has the .NET 8 SDK); macOS; a window on a display (the frames were
-drawn headless); Avalonia with `.ico` files; `AvaloniaEdit`, `Dock.Avalonia` and the property grid package;
-the model's sprite sizes against the native ones. **Read, not run:** Avalonia's pages on supported systems
+**Not run:** Windows 7 and 8.1; .NET 10 on Linux (the WSL has the .NET 8 SDK); macOS; `AvaloniaEdit` and
+`Dock.Avalonia` beyond one editor and one layout shown (no completion list, no drag of a pane); an audio
+player; the model's sprite sizes against the native ones. **Read, not run:** Avalonia's pages on supported systems
 and on the changes of version 12, the NuGet packages' version lists and dependencies, .NET's support dates.
 The 252 tests of slice 3 are OPEN.md's count; the line estimates of new code ("about") are estimates.
