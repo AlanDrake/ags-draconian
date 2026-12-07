@@ -1,159 +1,21 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
-<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003" ToolsVersion="14.0">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <!-- The editor's logic without its user interface (docs/refactor/PLAN.md 6.3): references no
-       WinForms, docking or native assembly, and no editor assembly but AGS.Types
-       (Editor/AGS.Editor.Tests/Editor/CoreAssemblyTests.cs checks it) -->
+       WinForms, docking or native assembly, and no editor assembly but AGS.Types; of System.Drawing it uses
+       Color, Point, Size and Rectangle only (Editor/AGS.Editor.Tests/Editor/CoreAssemblyTests.cs checks it) -->
   <PropertyGroup>
-    <ProjectType>Local</ProjectType>
-    <SchemaVersion>2.0</SchemaVersion>
-    <ProjectGuid>{26A3ED09-D62A-4A08-A88E-6728FB50A53B}</ProjectGuid>
-    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
-    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
-    <AssemblyName>AGS.Editor.Core</AssemblyName>
-    <AssemblyOriginatorKeyFile>AGS.Editor.Core.snk</AssemblyOriginatorKeyFile>
-    <DelaySign>false</DelaySign>
-    <OutputType>Library</OutputType>
+    <TargetFramework>net47</TargetFramework>
     <RootNamespace>AGS.Editor</RootNamespace>
-    <TargetFrameworkVersion>v4.7</TargetFrameworkVersion>
-    <TargetFrameworkProfile />
-  </PropertyGroup>
-  <!-- csproj AnyCPU alias to "x86" to adjust output directories before AGS.OutputPaths.props -->
-  <PropertyGroup>
-    <PlatformFolderName Condition="'$(Platform)'=='AnyCPU'">x86</PlatformFolderName>
-  </PropertyGroup>
-  <Import Project="..\..\Solutions\AGS.OutputPaths.props" />
-  <PropertyGroup>
-    <IntermediateOutputPath>$(AgsObjDir)</IntermediateOutputPath>
-  </PropertyGroup>
-  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
-    <OutputPath>$(AgsFinalOutDir)</OutputPath>
-    <DefineConstants>DEBUG;TRACE</DefineConstants>
-    <DebugSymbols>true</DebugSymbols>
-    <DebugType>full</DebugType>
-    <Optimize>false</Optimize>
-    <WarningLevel>4</WarningLevel>
-    <ErrorReport>prompt</ErrorReport>
-    <LangVersion>6</LangVersion>
-    <Prefer32Bit>false</Prefer32Bit>
-  </PropertyGroup>
-  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
-    <OutputPath>$(AgsFinalOutDir)</OutputPath>
-    <DefineConstants>TRACE</DefineConstants>
-    <DebugSymbols>false</DebugSymbols>
-    <DebugType>none</DebugType>
-    <Optimize>true</Optimize>
-    <WarningLevel>4</WarningLevel>
-    <ErrorReport>prompt</ErrorReport>
-    <LangVersion>6</LangVersion>
-    <Prefer32Bit>false</Prefer32Bit>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">
-    <OutputPath>$(AgsFinalOutDir)</OutputPath>
-    <DefineConstants>DEBUG;TRACE</DefineConstants>
-    <DebugSymbols>true</DebugSymbols>
-    <DebugType>full</DebugType>
-    <PlatformTarget>x64</PlatformTarget>
-    <LangVersion>6</LangVersion>
-    <ErrorReport>prompt</ErrorReport>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">
-    <OutputPath>$(AgsFinalOutDir)</OutputPath>
-    <DefineConstants>TRACE</DefineConstants>
-    <Optimize>true</Optimize>
-    <PlatformTarget>x64</PlatformTarget>
-    <LangVersion>6</LangVersion>
-    <ErrorReport>prompt</ErrorReport>
-  </PropertyGroup>
-  <PropertyGroup>
     <SignAssembly>true</SignAssembly>
+    <AssemblyOriginatorKeyFile>AGS.Editor.Core.snk</AssemblyOriginatorKeyFile>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="Newtonsoft.Json, Version=13.0.0.0, Culture=neutral, PublicKeyToken=30ad4fe6b2a6aeed, processorArchitecture=MSIL">
-      <HintPath>..\..\Solutions\packages\Newtonsoft.Json.13.0.1\lib\net45\Newtonsoft.Json.dll</HintPath>
-    </Reference>
-    <Reference Include="System" />
-    <Reference Include="System.Core" />
-    <!-- for Color, Point, Size and Rectangle only (CoreAssemblyTests) -->
-    <Reference Include="System.Drawing" />
-    <Reference Include="System.Xml" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.1" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="Changes\CommandRunEventArgs.cs" />
-    <Compile Include="Changes\CommandStack.cs" />
-    <Compile Include="Changes\UndoRedoMenuItems.cs" />
-    <Compile Include="Changes\DocumentKind.cs" />
-    <Compile Include="Changes\IProjectCommand.cs" />
-    <Compile Include="Changes\ImportSpritesCommand.cs" />
-    <Compile Include="Changes\LinkHandlersCommand.cs" />
-    <Compile Include="Changes\ListChangeCommand.cs" />
-    <Compile Include="Changes\ProjectDocument.cs" />
-    <Compile Include="Changes\NothingChangedException.cs" />
-    <Compile Include="Changes\ObjectGoneException.cs" />
-    <Compile Include="Changes\PropertyChange.cs" />
-    <Compile Include="Changes\ReplaceSpritesCommand.cs" />
-    <Compile Include="Changes\SetPropertiesCommand.cs" />
-    <Compile Include="Changes\SpriteFields.cs" />
-    <Compile Include="Entities\UpgradeGame\IUpgradeGameTask.cs" />
-    <Compile Include="Entities\UpgradeGame\UpgradeGameCommonTask.cs" />
-    <Compile Include="Entities\UpgradeGame\UpgradeGameEventArgs.cs" />
-    <Compile Include="Entities\UpgradeGame\UpgradeGameTaskBase.cs" />
-    <Compile Include="Entities\UpgradeGame\UpgradeGameTasks.cs" />
-    <Compile Include="Entities\UpgradeGame\UpgradeGameUtils.cs" />
-    <Compile Include="FileOperations.cs" />
-    <Compile Include="GameColors.cs" />
-    <Compile Include="GameFileNames.cs" />
-    <Compile Include="IProjectLoadHost.cs" />
-    <Compile Include="IProjectSaveHost.cs" />
-    <Compile Include="IUserMessages.cs" />
-    <Compile Include="IWorkProgress.cs" />
-    <Compile Include="Mcp\IProjectFrontEnd.cs" />
-    <Compile Include="Mcp\ISpriteStore.cs" />
-    <Compile Include="Mcp\McpServer.cs" />
-    <Compile Include="Mcp\PipeTransport.cs" />
-    <Compile Include="Mcp\ProjectTools.cs" />
-    <Compile Include="Mcp\StdioBridge.cs" />
-    <Compile Include="Model\EditRules.cs" />
-    <Compile Include="Model\EntityChildren.cs" />
-    <Compile Include="Model\EntityEntry.cs" />
-    <Compile Include="Model\EntityPaths.cs" />
-    <Compile Include="Model\EventDescription.cs" />
-    <Compile Include="Model\EventLink.cs" />
-    <Compile Include="Model\EventLinks.cs" />
-    <Compile Include="Model\ListPlace.cs" />
-    <Compile Include="Model\ProjectScripts.cs" />
-    <Compile Include="Model\PropertyAccess.cs" />
-    <Compile Include="Model\PropertyDescription.cs" />
-    <Compile Include="Model\ScriptRefresh.cs" />
-    <Compile Include="ObjectIDRepair.cs" />
-    <Compile Include="ProjectCustomProperties.cs" />
-    <Compile Include="ProjectDialogs.cs" />
-    <Compile Include="ProjectFile.cs" />
-    <Compile Include="ProjectFileSection.cs" />
-    <Compile Include="ProjectFonts.cs" />
-    <Compile Include="ProjectFormat.cs" />
-    <Compile Include="ProjectPaths.cs" />
-    <Compile Include="ProjectRooms.cs" />
-    <Compile Include="ProjectTranslations.cs" />
-    <Compile Include="ProjectVersion.cs" />
-    <Compile Include="ScriptNames.cs" />
-    <Compile Include="UserMessageText.cs" />
-    <Compile Include="Utils\DirectoryInfoExtensions.cs" />
-    <Compile Include="Utils\SpriteSheet.cs" />
-    <Compile Include="Properties\AssemblyInfo.cs" />
-  </ItemGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\AGS.Types\AGS.Types.csproj">
-      <Project>{3EBBEDAB-214C-4201-BB5A-5152D56908DD}</Project>
-      <Name>AGS.Types</Name>
-    </ProjectReference>
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="AGS.Editor.Core.snk" />
-    <None Include="packages.config" />
+    <ProjectReference Include="..\AGS.Types\AGS.Types.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- the default font of a game without fonts (ProjectFonts), named AGS.Editor.Resources.AGSFNT0.WFN -->
     <EmbeddedResource Include="Resources\AGSFNT0.WFN" />
   </ItemGroup>
-  <Import Project="$(MSBuildBinPath)\Microsoft.CSharp.targets" />
 </Project>

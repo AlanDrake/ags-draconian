@@ -1,0 +1,31 @@
+<Project>
+  <!--
+    What the SDK-style C# projects under Editor/ share (docs/refactor/PLAN.md 6.1). Microsoft.Common.props
+    imports this file before the SDK sets its defaults. AGS.Native (a .vcxproj) and a project that is not
+    SDK-style take nothing from it.
+  -->
+  <PropertyGroup Condition="'$(UsingMicrosoftNETSdk)' == 'true'">
+    <Configuration Condition="'$(Configuration)' == ''">Debug</Configuration>
+    <Platform Condition="'$(Platform)' == ''">AnyCPU</Platform>
+    <!-- an AnyCPU build goes to the "x86" folders of Solutions/AGS.OutputPaths.props -->
+    <PlatformFolderName Condition="'$(Platform)' == 'AnyCPU'">x86</PlatformFolderName>
+  </PropertyGroup>
+  <Import Project="..\Solutions\AGS.OutputPaths.props" Condition="'$(UsingMicrosoftNETSdk)' == 'true'" />
+  <PropertyGroup Condition="'$(UsingMicrosoftNETSdk)' == 'true'">
+    <Platforms>AnyCPU;x64</Platforms>
+    <LangVersion>6</LangVersion>
+    <!-- NuGet's files of a project, one set for every configuration; the objects where they always were -->
+    <BaseIntermediateOutputPath>$(AgsSolutionsDir).obj\nuget\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
+    <IntermediateOutputPath>$(AgsObjDir)</IntermediateOutputPath>
+    <!-- a checkout that built an older revision has obj and bin folders beside the sources -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj\**;bin\**</DefaultItemExcludes>
+    <OutputPath>$(AgsFinalOutDir)</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <!-- each project has its Properties/AssemblyInfo.cs -->
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <!-- Windows PDBs, as the crash dump tools read them -->
+    <DebugType>pdbonly</DebugType>
+    <DebugType Condition="'$(Configuration)' == 'Debug'">full</DebugType>
+  </PropertyGroup>
+</Project>

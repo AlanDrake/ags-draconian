@@ -8,3 +8,6 @@ Engine.App/test.ini
 **/Release
 **/Release_MD
 **/Release_NoMP3
+
+# NuGet files of the SDK-style projects (Editor/Directory.Build.props)
+.obj/nuget

@@ -633,9 +633,11 @@ def stage_msbuild():
     if stale:
         print('   removed %d stale object(s) of Engine.App: %s' % (len(stale), ', '.join(stale)))
     for sln in _solutions:
+        # /restore: the editor's SDK-style projects take their packages and their NuGet files from it
+        restore = ['/restore'] if sln == 'AGS.Editor.Full' else []
         run('msbuild', [msbuild, os.path.join(REPO, 'Solutions', sln + '.sln'), '/m', '/nologo', '/v:minimal',
                         '/p:MultiProcessorCompilation=true', '/p:PlatformToolset=v143', '/p:Configuration=Release',
-                        '/p:Platform=x64', '/p:AgsSolutionsDir=' + out_dir])
+                        '/p:Platform=x64', '/p:AgsSolutionsDir=' + out_dir] + restore)
         for exe in TEST_RUNNERS.get(sln, []):
             path = os.path.join(MSB, '.test', 'x64', 'Release', exe)
             if not os.path.isfile(path):

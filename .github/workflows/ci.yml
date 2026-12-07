@@ -779,20 +779,21 @@ jobs:
         uses: actions/cache@v5
         with:
           path: Solutions\packages
-          key: nuget-${{ hashFiles('Editor/AGS.Editor/packages.config', 'Editor/AGS.Types/packages.config', 'Editor/AGS.Editor.Tests/packages.config') }}
+          key: nuget-${{ hashFiles('Editor/AGS.Editor/packages.config', 'Editor/AGS.Editor.Tests/packages.config') }}
 
       - name: Restore NuGet packages
         if: steps.cache-nuget.outputs.cache-hit != 'true'
         shell: cmd
         run: nuget restore Solutions\AGS.Editor.Full.sln
 
+      # /restore: the SDK-style projects take their packages and their NuGet files from it
       # Debug in a full run only (the plan job)
       - name: Build Editor (Debug)
         if: needs.plan.outputs.full == 'true'
         shell: cmd
         run: |
           cd Solutions
-          msbuild AGS.Editor.Full.sln /m /p:MultiProcessorCompilation=true /p:PlatformToolset=v143 /p:Configuration=Debug /p:Platform=x64 /maxcpucount /nologo
+          msbuild AGS.Editor.Full.sln /restore /m /p:MultiProcessorCompilation=true /p:PlatformToolset=v143 /p:Configuration=Debug /p:Platform=x64 /maxcpucount /nologo
 
       - name: Run NUnit tests (Debug)
         if: needs.plan.outputs.full == 'true'
@@ -807,7 +808,7 @@ jobs:
         shell: cmd
         run: |
           cd Solutions
-          msbuild AGS.Editor.Full.sln /m /p:MultiProcessorCompilation=true /p:PlatformToolset=v143 /p:Configuration=Release /p:Platform=x64 /maxcpucount /nologo
+          msbuild AGS.Editor.Full.sln /restore /m /p:MultiProcessorCompilation=true /p:PlatformToolset=v143 /p:Configuration=Release /p:Platform=x64 /maxcpucount /nologo
 
       - name: Run NUnit tests (Release)
         shell: cmd
