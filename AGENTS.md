@@ -15,6 +15,7 @@ Entry points, in reading order:
 | [docs/refactor/RUNTIME-SPLIT.md](docs/refactor/RUNTIME-SPLIT.md) | the engine's contexts, definitions and live objects (2, 3), field tables (6), the save format (6a), restore, restart, `ExchangeContents` (8) | working on 5.x, a global, a game struct, a saved field or save code |
 | [Engine/README.md](Engine/README.md), [Engine/game/README.md](Engine/game/README.md) | the engine's rings and directories, where new code goes, script bindings | changing engine code |
 | [docs/refactor/EDITOR.md](docs/refactor/EDITOR.md) | the editor's core: commands and undo, property edits, rooms as documents, dialogs' files, the MCP server, handlers linked at a build | changing editor code (`Editor/`) or the MCP server |
+| [docs/refactor/AVALONIA.md](docs/refactor/AVALONIA.md) | the plan of the Avalonia front end (6.8): its decisions, the slices with what each moves into the core, the open questions | working on 6.8, or moving editor code into the core |
 | [docs/context/](docs/context/README.md) | upstream knowledge about `ags4` | changing engine/editor/tools code, designing, preparing an upstream PR |
 | [docs/UPSTREAM.md](docs/UPSTREAM.md) | cherry-pick ledger, branches sent upstream | taking or sending upstream changes |
 

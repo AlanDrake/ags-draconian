@@ -1,0 +1,297 @@
+# The Avalonia front end: plan of 6.8
+
+The plan of PLAN.md 6.8: a second front end over `AGS.Types` and `AGS.Editor.Core`, written with Avalonia,
+that runs on Windows, Linux and macOS and replaces the WinForms editor when it does all that editor does
+(D4). Read when working on 6.8 or on a move of editor code into the core. The rules of the core are
+[EDITOR.md](EDITOR.md); the evidence behind the split is [EDITOR-SPLIT.md](EDITOR-SPLIT.md).
+
+Counts are of the commit `2780b3450` and come from the commands of section 8. "Measured" is a run or a
+count; "read" is a page or code that was read and not run. Section 7 holds what is not decided.
+
+## 1. Decisions
+
+| # | Question | Decision | What follows |
+|---|---|---|---|
+| 1 | The property grid's attributes | **The strings stay.** The model keeps `[Editor(EditorTypeNames.X, ...)]`; the new front end never reads them: it chooses a cell from `PropertyDescription.Kind` | `PropertyAccess.KindsOfEditors` gets a row for each of the three editors without a kind (font size, custom resolution, build targets). The strings go with the WinForms editor, as a plain attribute swap (section 6) |
+| 2 | Target framework | **`net10.0` and Avalonia 12.2**, and `AGS.Types`, `AGS.Editor.Core` and their tests move with it: `net48;net10.0` | The `net10.0` target compiles with C# 8, `net48` with C# 7.3, so the source stays C# 7.3 (step 0a) |
+| 3 | Stored paths | **Converted at load, in the model:** a relative path is held and written with `/` | `ProjectPaths.MakeSourcePathsRelative` and `agfreader` (step 0b). An older project's `Game.agf` changes at its first save |
+| 4 | Where it lives | **On the default branch, two projects:** `Editor/AGS.Editor.Avalonia` (the program; view models in a folder) and `Editor/AGS.Editor.Avalonia.Tests` (NUnit 4, `Avalonia.Headless.NUnit`) | Built by `dotnet build`, outside the MSBuild solution; tested on Windows and Linux (step 0c). Not in the installer until the user says so |
+
+What the decisions rest on:
+
+- **1, measured:** 110 `[Editor]` attributes of 11 editors in 31 files and 11 `[PropertyTab]`; the core maps 7 of
+  the 11 names to a kind and knows the custom properties by their type, and `PropertyAccess.Describe` gives
+  a front end the kind and whether a row belongs to the Events tab. A host-side
+  `TypeDescriptionProvider` over a semantic attribute does work (a scratch program, .NET Framework 4.8 and
+  .NET 8, also for a class that implements `ICustomTypeDescriptor` as 12 model classes do), but it costs 121
+  changed lines, three types and a change of the WinForms grid for an editor that gets bug fixes only.
+- **2, measured:** `AGS.Types` does not compile for `net10.0` with C# 7.3: `ICustomTypeDescriptor` has four
+  members with default implementations since .NET 9, and each of the 12 classes that implement it fails on
+  each (48 errors, CS8706). With C# 8 for that target the model, the core and their tests build, and the
+  tests pass on .NET 10 on Windows (882 passed and 2 skipped of 884, the count of `net8.0`). **Read:** .NET 8 and .NET 9 are
+  past their support (2026-11-10); .NET 10 is supported until 2028-11-14; Avalonia 12.2.1 is built for
+  `net8.0` and `net10.0` and recommends the second; its headless test package asks for NUnit 4.5.1 (the
+  editor's tests are NUnit 3.12, hence a test project of its own).
+- **3, measured:** the editor writes `/` whenever it makes a path relative (`Uri.MakeRelativeUri`); `\` stays
+  in a value it never rewrote. Of the 656 sprite, audio and font paths of three projects that name a folder,
+  62 are relative with `\` (none of the test game's 73, 33 of 554 in a private AGS 4 game, all 29 of a
+  private 8-bit game, its audio clips) and 4 are absolute Windows paths (font files). On Linux `ProjectPaths.ResolveSourcePath`, `File.Exists`
+  and `Path.GetFileName` take a `\` for a letter of the name: the file is not found. The C++ tools do the
+  same (`Path::FixupPath` converts on Windows only), so `agsbuild` on Linux does not find such a source.
+- **4:** every slice moves code out of `AGS.Editor` into the core, which the WinForms editor then calls: on a
+  branch of its own each move would land on the default branch first and the branch be rebased after it.
+
+**The new editor runs on Windows 10 and later only** (read: .NET 8 and later do not run on Windows 7 or 8;
+Avalonia 12 lists Windows 10 22H2 as the oldest it tests). D6 then holds for the engine, the tools and the
+WinForms editor (section 7, question 2).
+
+## 2. What the core gives a front end today
+
+Measured with two scratch programs over the `net8.0` build of the model and the core, on Windows and in WSL
+(Ubuntu 24.04), on copies of the test game and of two private games:
+
+| | Test game | Private AGS 4 game | Private 8-bit game |
+|---|---:|---:|---:|
+| `ProjectFile.Load` with a host that does nothing | 0.18 s | 0.36 s | 0.24 s |
+| Entries of twelve lists (`EntityPaths.Children`) | 212 | 1,490 | 546 |
+| Rooms opened by `ProjectRooms.Open`, of the game's | 3 of 3 | 55 of 55 | 9 of 9 |
+| Background files found, mask files found, missing | 3, 12, 0 | 87, 220, 0 | 13, 36, 0 |
+| Room objects, and those whose sprite the model does not list | 8, 0 | 143, 0 | 16, 0 |
+| Rooms marked modified by opening them | 0 | 0 | 0 |
+
+The same numbers on both systems. A scratch Avalonia 12.2.1 program put those lists into a `TreeView` and a
+room's background into an `Image` and drew the window without a display: on Windows with .NET 8 and .NET
+10, in WSL with .NET 8 (about 0.9 s to the first frame). The frames of the two systems differ in their
+bytes, so a test compares what a view holds, or pixels of the picture area, never a whole frame.
+
+What the runs showed that the plan has to answer:
+
+- **A load is not read-only on disk:** it makes the current directory the project's, and creates the standard
+  folders (`AudioCache`, `Compiled`, `Compiled/Data`, `Fonts`, `Speech`). "Read-only" below means no edit
+  and no save.
+- **The lists of the type converters are empty outside the WinForms editor:** a character's `StartingRoom`
+  has no standard values. Eight converters of `AGS.Types/PropertyGridExtras` hold a static list that the
+  components set (43 calls in 6 component files, and `ColorMode` in `SettingsComponent`). Slice 2 moves that.
+- **Avalonia's decoder is not enough for a palette image.** All 272 masks are 8-bit palette PNGs whose
+  palette holds one color more than once, so an index cannot be read back from a color; 14 of the 15
+  backgrounds of the 8-bit game carry a `tRNS` chunk, which Avalonia draws as holes. The core needs a
+  reader that gives the indices (section 3.2).
+- **One project per process:** the core reads rooms and scripts relative to the current directory, and the
+  converters' lists are static. The new front end opens one project, as the WinForms editor does.
+
+## 3. The first slice, read-only: the project tree and the room viewer
+
+### 3.0 Step 0, before any view
+
+- **0a. The libraries to `net48;net10.0`.** `TargetFrameworks` of `AGS.Types`, `AGS.Editor.Core` and
+  `AGS.Editor.Core.Tests`; `LangVersion` 8.0 under the condition `'$(TargetFramework)' == 'net10.0'` in
+  `Editor/Directory.Build.props`; `dotnet-version: 10.0.x` in `ci.yml`'s `editor-core-linux`;
+  `Script/linux_jobs.sh editor`; the texts that name `net8.0` (`prepush.py`, EDITOR.md, AGENTS.md); the
+  .NET 10 SDK in the desktop's WSL (it has 8.0 only; the laptop's has none).
+  *Done when:* the tests of the model and the core pass for `net48` and `net10.0` on Windows and for
+  `net10.0` on Linux, and the `net48` assemblies have the public API they had (`.compare/helpers/60/s61/api6.sh`).
+- **0b. Stored paths with `/`.** In `ProjectPaths.MakeSourcePathsRelative`, which runs at every load over the
+  sprites, the font files and the audio clips: a relative path gets `/` for `\`; a path absolute on any
+  system (`C:\...`, `\\server\...`, `/...`) stays as it is. The same in `Tools/data/agfreader.cpp` for the
+  three fields, since the tools read `Game.agf` themselves.
+  *Done when:* a core test loads a sample with `\` values and finds them with `/`, in memory and in the
+  saved file, on both systems; a tools test builds a project with such an audio path on Linux;
+  `compare_builds.py` is unchanged; `compare_projects.py` is identical on the test game and differs on the
+  two private games in those lines only, after which the reference editor moves (question 9).
+- **0c. The two projects.** `AGSEditor.Avalonia <Game.agf>` loads the project through `ProjectFile.Load` and
+  shows a window with the game's name; a project that needs an upgrade is refused with a message (the
+  upgrade's wizard and six of its tasks are in `AGS.Editor`). `ci.yml`'s Linux job and a step of the Windows
+  editor job build and test both projects; in `prepush.py` a change under `Editor/AGS.Editor.Avalonia`
+  needs `editorcore` (Linux) and a `dotnet test` of the new tests on Windows; a rule test keeps the program from referencing
+  `AGS.Editor`, `AGS.Controls` or `AGS.Types.WinForms`.
+  *Done when:* a headless test opens `Tools/test/data` and reads the window's title, on Windows and on Linux
+  in CI.
+
+### 3.1 The project tree
+
+**Calls in the core today:** `ProjectFile.Load`, the game's folder trees (`Game.RootCharacterFolder` and the
+others), `EntityPaths.Children` (17 roots: three objects and 14 lists, an element with its ID, name and
+folder).
+
+**Still in `AGS.Editor`:**
+
+| What | Where | Lines |
+|---|---|---:|
+| The tree's nodes: 20 roots (one per component, in the order `ApplicationController` adds them), the folders, the leaves, their IDs, labels and icon keys | 47 methods of 13 files in `Components/` (those that call `AddTreeRoot`, `AddTreeBranch` or `AddTreeLeaf`, and `GetNodeID`, `GetNodeLabel`, `RePopulateTreeView`), and one line of each of the 20 constructors | 405 |
+| The tree control's wrapper: context menus, label edit, drag and drop, keys | `GUI/ProjectTree.cs`, `GUI/ProjectTreeItem.cs` | 584, 35 |
+| Folders: new, rename, delete, move, with the tree | `Components/BaseComponentWithFolders.cs` | 689 |
+| The icons: 127 `RegisterIcon` calls over 175 `.ico` files | `Resources/` of `AGSEditor.exe` | |
+
+What the core's lists lack for the tree: four roots (custom properties, global variables, plugins,
+translations), the fixed branches (a room's "Edit room" and "Room script", a script module's header and
+script, "Font Files" and "Fonts", the audio's "Speech" and "Types") and the folders as nodes.
+
+**Order:**
+
+1. `ProjectTreeNodes` in the core: the nodes of a game as data (ID, label, icon key, greyed out, children),
+   written from the 405 lines; a test lists the nodes of the sample. About 250 lines.
+2. The WinForms components take their labels from it where a body becomes a call (question 1).
+3. The view and its view model in the new program; the icons (question 8). No context menu, no rename, no
+   drag: they come with the slice that edits the kind.
+
+### 3.2 The room viewer
+
+**Calls in the core today:** `ProjectRooms.Open(game, n)` (the room of `data.xml`, the one instance of its
+number), `UnloadedRoom.GetBackgroundFileName` and `GetMaskFileName`, the room's lists (objects, hotspots,
+regions, walkable areas, walk-behinds, edges), the game's characters, views and sprite sizes.
+
+**Still in `AGS.Editor`:**
+
+| What | Where | Lines |
+|---|---|---:|
+| The layer tree's model, the areas' use and the layer interface: no WinForms, no `Factory` | `Panes/Room/RoomLayerTree.cs`, `RoomAreaUsage.cs`, `RoomEditFilters/IRoomLayer.cs`, `DesignTimeProperties.cs`, `AreaDrawMode.cs` | 393, 120, 74, 31, 11 |
+| Their tests | `AGS.Editor.Tests/Editor/Panes/RoomLayerTreeTests.cs`, `RoomAreaUsageTests.cs` | 357, 174 |
+| The images of a room: load, the 8-bit remap, the cache | `Components/RoomsComponent.cs:2617-2671`, `2735-2752`, `2800` | 74 |
+| The background and a mask over it: the mask's colors (gray for the others, the selected one bright, index 0 clear), its transparency | `RoomsComponent.cs:2423-2482` | 60 |
+| The rectangle of an object and of a character (the size from the native sprite set) | `ObjectsEditorFilter.cs:110-115`, `CharactersEditorFilter.cs:69-90`, `Utils/Utilities.cs:577-580` | 32 |
+| What each of the eight layers holds: its items, their names and states | `GetItemName`, `GetItemState`, `GetItemID`, `InitGameEntities` of the filters in `RoomEditFilters/` | about 100 |
+| Painting, per layer | `Paint` of five filters, `DrawCharacter` | 216 |
+| Room and window coordinates, zoom | `RoomEditorState`, `Panes/Room/RoomSettingsEditor.cs:1182-1280` | 99 |
+| The pane, the filters' mouse and keys, the layer tree's control, the design data of `.crm.user` | the rest of `Panes/Room/` (6,211 lines in all), `Components/RoomDesignData.cs` | |
+
+**Order:**
+
+1. `[move]` the five files of the first row and their two tests into the core and its tests (629 and 531
+   lines), namespaces kept.
+2. `PaletteImage` in the core: reads an 8-bit palette PNG into its size, indices and palette (all five row
+   filters; `tRNS` read and not applied). About 150 lines. *Proof:* a test in `AGS.Editor.Tests` compares
+   its indices with GDI+'s for every PNG of a sample folder, and by hand for the 377 room images of the
+   three projects.
+3. `RoomMaskColors` in the core: the 256 colors a mask is drawn with, from `RoomsComponent.cs:2444-2470`.
+4. The rectangles of objects and characters in the core, with the size of the model's `Sprite` (every
+   room object of the three projects has its sprite in the model's list; not compared with the native
+   sizes).
+5. The layers' contents in the core: classes that implement `IRoomLayer` over a room and the game, without
+   paint or mouse. About 150 lines. The filters keep theirs until slice 5.
+6. The view: the background (the decoder's picture; for an 8-bit room `PaletteImage` with the room's
+   palette), a mask over it, the edges, objects and characters as outlined rectangles with their names
+   (their pixels wait for 6.7c), zoom and pan, the layer tree with its visibility marks.
+
+### 3.3 Done when
+
+Headless tests, on Windows and on Linux in CI: the tree of the sample shows the nodes of
+`ProjectTreeNodes`; a room's view holds a picture of the room's size; a pixel inside a hotspot has the
+mask's color with the hotspot layer shown and the background's without. By hand, once, on each system:
+the program opens the test game and the two private games, every room opens, and the project's files are
+the ones they were (`git status`, or a listing with hashes, but for the standard folders).
+
+## 4. What waits for 6.7c
+
+| Waits for the C library (6.7c, 6.7e) | Does not |
+|---|---|
+| A sprite's pixels: the sprite manager, import and export; the previews of views, characters, inventory items and cursors; objects and characters drawn in a room | The project tree; a room's background, masks, edges and outlines |
+| Fonts: the font pane's preview, a GUI's text | Properties, events, undo and redo, the save (the sprite file is not touched while nothing changes a sprite) |
+| A GUI's preview: the GUI editor | Scripts and dialog scripts as text; the build and the run through the tools |
+| `.crm` read: "Import existing room", room templates | Global variables, the text parser, lip sync, the custom property schema, translations, the audio clips' list, settings |
+| The 8-bit import's palette work, if it stays native | Painting masks (`PaletteImage` gets a writer) |
+
+41 functions of `NativeProxy` are called from 180 places in `AGS.Editor`; 112 of the calls are
+`GetNativeConstant`, which 6.7b ports to C#. The sprite tools already cross `ISpriteStore`: 6.7e's implementation over the C
+library serves both editors.
+
+## 5. The later slices
+
+In this order; each ends with its proof passing in CI on Windows and Linux. A slice moves what it needs
+into the core first, as `[move]` commits where a file moves whole.
+
+| # | Slice | Moves into the core | Proof | Done when |
+|---|---|---|---|---|
+| 2 | **Properties, events, undo, save.** A grid over `PropertyAccess.Describe`, edits through `SetPropertiesCommand` and `CommandStack`, the Events tab from `GameObjectEvents`, `ProjectFile.Save` | The converters' lists as one function of the game (the 43 calls); `GridEdits` (53 lines); the names and order of the 26 `<Component>` sections of `Game.agf`, which a save writes although the program has no such component | The sweep of `ChangesAgainstFilesTests` through the new grid; `AGSEditor.Avalonia --resave` under `compare_projects.py` against the WinForms editor | Every settable property of the sample is set, undone and saved from the grid; the resaved folders are identical on Windows, and on Linux but for line ends |
+| 3 | **Scripts, build, run, the MCP server.** A text editor with autocompletion and call tips, the output panel, build and run through `agsbuild`, `IProjectFrontEnd` implemented by the new program | `Build/` (11 files, 2,393 lines, no WinForms, no `Factory`), `AutoComplete.cs` (1,064), `Utils/ScriptParsing.cs` (589), the UI-free files of `TextProcessing/` and `BuildTargets/`, the build's steps of `AGSEditor.cs` and `Tasks.cs` | `compare_builds.py` with the new program as the editor; of the 252 tests that stayed in `AGS.Editor.Tests` for their fixtures, those that need `MessageCapture` and `AutoComplete` move to the core's tests and run on both frameworks (those that need the sprite sheet's picture wait for slice 6) | The test game builds and runs from the program on Windows and Linux, byte for byte what `agsbuild` builds; an MCP client drives it |
+| 4 | **The panes without pictures:** dialogs, global variables, text parser, lip sync, custom property schema, translations, audio clips (list and import), general settings, default setup, new, delete, rename, folders and drag in the tree | What each component does to the model at its commands (`BaseComponentWithFolders` 689 lines, and the components' handlers) as rows of `EntityPaths` and commands | The sweep of create, undo, delete, undo for each new kind; headless tests per pane | Each of these kinds is made, edited, deleted and saved, and the WinForms editor opens the result unchanged |
+| 5 | **Room editing:** masks painted, things moved, edges, backgrounds imported, the layers' lock and visibility in `.crm.user` | The filters' logic without paint (`BaseAreasEditorFilter` 861, `BaseThingEditorFilter` 581 and the six others), `RoomDesignData`, a writer in `PaletteImage`, the background's 8-bit remap (`PaletteUtilities.cs`, 298 lines over `System.Drawing`) | A mask painted in a headless test is the file `crmbuild` reads; `compare_projects.py` on a room saved by both editors | A room is made and edited whole in the program, and the engine's corpus run passes on it |
+| 6 | **Sprites** (after 6.7e's sprite area): the sprite manager, import, the panes of views, characters, inventory items and cursors with their previews, objects and characters drawn in rooms | `SpriteTools.cs` (975) and the import's rules over `ISpriteStore`; the view loop's drawing is the UI's (PLAN.md 6.7) | The sprite commands' tests over the real store on both systems; a pixel comparison of previews with the WinForms editor's | The sprite file written by the program is byte for byte the WinForms editor's for the same imports |
+| 7 | **Fonts and GUIs** (after 6.7e's font and GUI areas): the font pane, the GUI editor | `GUIEditor.cs`'s model part (1,521 lines) | The pixel comparison of GUI and font output that 6.7c owes, through the new program | Every GUI of the corpus draws as in the WinForms editor |
+| 8 | **The rest:** preferences, color themes, the start page, a new game from a template (6.7b), the debugger (`Debugger/`, 983 lines, has a file-based channel beside the named pipes), help, the palette pane | `EditorPreferences.cs` (1,166, over `System.Configuration`), `Debugger/` | Headless tests; a debug session on Linux | The list of the WinForms editor's menu commands has no entry without a counterpart or a written "dropped" |
+| 9 | **Packages:** self-contained builds for Windows, Linux and macOS with the engine and the tools beside the program; CI's release jobs | | A package of each system starts and builds the test game on a clean machine or container | The user releases it |
+
+For scale, the WinForms side today: `AGS.Editor` 85,942 lines (panes 25,550, of which the script editor's
+three files 4,558, the sprite panes 2,822, the GUI editor 1,521; components 13,055; `GUI/` 21,326),
+`AGS.Controls` 21,031.
+
+## 6. The WinForms editor
+
+- **It stays the editor that is released** until slice 9 is done and the user says the new one replaces it.
+- **It gets bug fixes, and calls into the core:** when a slice moves a function into the core, the WinForms
+  code calls it, so that there is one definition (EDITOR.md: a tool is a row over core functions that the
+  editor calls too). No new pane, control or command.
+- **Its proofs stay:** `AGS.Editor.Tests` in the `msbuild` stage, `compare_projects.py`, `compare_builds.py`.
+  A core function that both editors call is tested in `AGS.Editor.Core.Tests`.
+- **`AGS.Native` goes before it** (6.7f), whatever the new front end's state.
+- **At the switch, deleted in one task:** `AGS.Editor`, `AGS.Controls`, `AGS.Types.WinForms`, `AGS.Editor.Tests`
+  but what moved; the `net48` targets of the libraries, and with them C# 7.3; `EditorTypeNames`, the 110
+  `[Editor]` and 11 `[PropertyTab]` strings (a `[ValueKind]` attribute in their place, which `KindOf` reads);
+  DockPanelSuite, `Editor/scintilla`, irrKlang, `Magick.NET.SystemDrawing`; the MSBuild editor solutions and
+  their CI jobs. Editor plugins end there unless question 7 says otherwise. L.1 (the import of 3.x
+  projects) is built after it, on the new editor.
+
+## 7. Not decided
+
+1. **Does the WinForms editor call the functions this plan moves into the core** (the tree's labels, the
+   mask's colors, the rectangles), or keep its copies until it is deleted? Recommended: it calls them where
+   a body becomes one call; where the structure differs (`RePopulateTreeView`, the filters) it keeps its
+   own. The second means two definitions during the transition.
+2. **Windows 7 and 8:** the new editor cannot run there. Is D6 from then on the engine's, the tools' and
+   the WinForms editor's floor only?
+3. **Docking:** a fixed layout (tree, tabs, properties) until slice 5, then a docking library
+   (`Dock.Avalonia` 12.2.0 exists; not evaluated), or docking from the start?
+4. **The property grid:** a control of the fork's own over `PropertyDescription` (recommended: kinds,
+   refusals and the Events tab are the core's), or `bodong.Avalonia.PropertyGrid` (12.1.1.1; not evaluated)?
+5. **The script editor:** `Avalonia.AvaloniaEdit` 12.0.0 is the candidate; not evaluated against what
+   `ScintillaWrapper` does (call tips, the completion list, folding, breakpoint markers).
+6. **Audio preview off Windows:** irrKlang is a Windows DLL. Which player, or none at first?
+7. **Editor plugins:** WinForms plugins cannot load in the new editor. A new plugin interface, or none
+   (the MCP server as the way to extend)?
+8. **Icons:** the 175 `.ico` files linked into the new project (whether Avalonia loads them was not
+   tested), or new pictures?
+9. **The reference editor of `compare_projects.py`** after step 0b: a new tag for it, by the user.
+10. **The program's name**, and whether a preview of it is released before the switch.
+11. **macOS:** nobody runs it here. A CI job that builds and runs the headless tests there from slice 1 on,
+    or only at slice 9?
+
+Known and not a question: a project written on one system and opened on another has every line changed by
+its first save (OPEN.md "6.0 step 3"), so a parity run across systems compares with line ends made the same.
+
+## 8. How the counts were made
+
+At `2780b3450`, from the repository's root, with Git Bash.
+
+- Lines of a project: `git ls-files Editor/<project> | grep -E '\.(cs|cpp|h)$' | xargs -d '\n' cat | wc -l`;
+  of a file: `wc -l`; of a folder with its subfolders: `find <folder> -name '*.cs' | xargs cat | wc -l`.
+- `[Editor]` attributes: `grep -rhoE "\[Editor(Attribute)?\(EditorTypeNames\.[A-Za-z]+" --include=*.cs Editor/AGS.Types | sed 's/.*\.//' | sort | uniq -c`
+  (110 of 11 names; files: the same with `-l`); `[PropertyTab]`: `grep -rcE "\[PropertyTab\(EditorTypeNames" --include=*.cs Editor/AGS.Types`;
+  classes that describe their own properties: `grep -rlE "class [A-Za-z]+ *:.*ICustomTypeDescriptor" --include=*.cs Editor/AGS.Types`.
+- The tree: `grep -c AddTreeRoot Editor/AGS.Editor/Components/*.cs` (20 files with one);
+  `grep -rn "RegisterIcon(" --include=*.cs Editor/AGS.Editor | wc -l`; the 47 methods are those of
+  `Components/*.cs` whose body calls `AddTreeRoot`, `AddTreeBranch` or `AddTreeLeaf` or whose name is
+  `GetNodeID`, `GetItemNodeID`, `GetNodeIDForFolder`, `GetNodeLabel`, `GetItemNodeLabel`, `GetFolderIconKey`,
+  `RoomNodeIcon`, `RePopulateTreeView...` or `PopulateTreeFor...`, counted from the signature to the
+  closing brace by a local script; a file's range given as `file:first-last` is read with `sed -n`.
+- The converters' lists: `grep -rEh "TypeConverter\.(Set|Refresh)[A-Za-z]*(List|Range)\(" --include=*.cs Editor/AGS.Editor | wc -l`.
+- `NativeProxy`: `grep -rhoE "NativeProxy\.(Instance\.)?[A-Za-z]+" --include=*.cs Editor/AGS.Editor | sed 's/.*\.//' | sort | uniq -c`,
+  without `Instance` and the four Win32 imports of the same file.
+- Folders without WinForms and `Factory`: `grep -l "System.Windows.Forms\|Factory\." <folder>/*.cs`.
+- `<Component>` sections: `grep -o '<Component Name="[^"]*"' Game.agf` on the test game (26, one with
+  content).
+- Stored paths: the elements of `Game.agf` whose text holds `\` or `/` and no space or `//`, by element
+  name, on the test game (`AlanDrake/ags-test-games`, branch `ags4-draconian`, `ags4/auto-test`) and two
+  private games. Room images: the `IHDR` chunk (bit depth, color type), the `PLTE` and `tRNS` chunks of
+  every `Rooms/<n>/*.png`.
+- .NET 10: `dotnet build Editor/AGS.Editor.Core.Tests/AGS.Editor.Core.Tests.csproj -c Release -p:TargetFrameworks=net10.0 -p:AgsSolutionsDir=<a scratch folder>/`
+  fails with 48 errors, and with `-p:LangVersion=8.0` builds; `dotnet test` on the built
+  `AGS.Editor.Core.Tests.dll` (.NET SDK 10.0.404).
+- The scratch programs (local, under `.compare/s68/`, none of it in the repository): `probe` (the core's path
+  functions; a load, the lists, every room), `provider` (a `TypeDescriptionProvider` over a semantic
+  attribute), `ava` (Avalonia 12.2.1 over the core, drawn headless); their runs in WSL through
+  `.compare/helpers/68/`.
+
+**Not run:** .NET 10 on Linux (the WSL has the .NET 8 SDK); macOS; a window on a display (the frames were
+drawn headless); Avalonia with `.ico` files; `AvaloniaEdit`, `Dock.Avalonia` and the property grid package;
+the model's sprite sizes against the native ones. **Read, not run:** Avalonia's pages on supported systems
+and on the changes of version 12, the NuGet packages' version lists and dependencies, .NET's support dates.
+The 252 tests of slice 3 are OPEN.md's count; the line estimates of new code ("about") are estimates.

@@ -20,7 +20,8 @@ LOG.md, and updating "Next up"; an open task says only what is left. Commits and
 `docs/context/` (on par with upstream PR #3185, AGS 4 only); the fork's plan against it is
 `ALIGNMENT.md`; the evidence behind the editor split (6.0, 6.7c, U.6) is `EDITOR-SPLIT.md`; the design of the
 engine's contexts, definitions and live objects (5.1, 5.1a, 5.8 to 5.12) is `RUNTIME-SPLIT.md`; the rules of the
-editor's core and its MCP server (6.3) are `EDITOR.md`.
+editor's core and its MCP server (6.3) are `EDITOR.md`; the plan of the Avalonia front end (6.8) is
+`AVALONIA.md`.
 
 ## Ground rules
 
@@ -89,7 +90,7 @@ Kept current as tasks land. The open items of finished tasks are in [OPEN.md](OP
 
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
-| 0 | **Phase 6, the editor, on the way to the Avalonia front end (6.8): the plan document of 6.8 is next** (with the note on the property grid's attributes: DONE.md, 6.0 step 1) and, beside it, 6.7c. 6.0 and 6.1 are done: every C# project is SDK-style at `net48`; the model and the core are also built for `net8.0`, and their tests run for both frameworks and on Linux (tag `pre-6.0-2` is the state before 6.0 step 2). Decision waiting: what the editor does with a text file it cannot read (OPEN.md "6.5, text files"). By the user: a run of the editor by hand, with a plugin if one is at hand | `AGS.Types` knows no WinForms; the load and the save are in the core; both build and pass their tests on .NET 8 and on Linux | Fable designs and reviews; Opus, `high`, builds in a worktree (`.compare/helpers/60/`) |
+| 0 | **Phase 6, the Avalonia front end (6.8): step 0 is next** (AVALONIA.md 3.0: the libraries to `net48;net10.0`, stored paths with `/`, the two new projects with their CI), then slice 1 (the project tree and the room viewer, read-only); beside it 6.7c. The plan document is done and its four decisions are taken; what is not decided is AVALONIA.md 7, of which questions 1 (does the WinForms editor call what moves into the core) and 9 (the reference editor after the paths change) are met first. Also waiting: what the editor does with a text file it cannot read (OPEN.md "6.5, text files"). By the user: a run of the editor by hand, with a plugin if one is at hand | The core gives a front end the project's lists and every room on Linux today (measured); the first slice needs no native code | Fable designs and reviews; Opus, `high`, builds in a worktree (`.compare/helpers/60/`) |
 | 1 | **4.5 + 3.6**: left `Plugins/agspalrender` (after 7.2), `Engine/gfx/ogl_headers.h`, and the compiler (`Compiler/`), which waits for a plan by function groups | Comments that say what a signature does not (STYLE.md "Comments") | Sonnet, `medium`, parallel subagents; the compiler's plan Fable |
 | 1a | **F.4 Directional walking**: a run in a game, the auto-test case with the test game's next release | A game played with a stick; the design is done (WALK-DIRECTION.md) | Opus 5.5, `high` |
 | 2 | **Upstream, when convenient:** U.10 (sprite renumbering, `SaveDIB`: a PR off `master`), U.11 (the dialogs' separate files, the speech numbering that never returns), U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192); `ags4-41-fixes` (#3227) is merged | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
@@ -331,11 +332,25 @@ Framework-only.
 
   *Done when:* no C++/CLI left; the native dependency is one C library built by CMake for Windows,
   Linux and macOS, and `AGS.Editor.Core` loads it on Windows and Linux in CI.
-- [ ] **6.8 Avalonia front end** (after 6.3, 6.7 and 6.9), on a branch over `AGS.Editor.Core`, read-only
-  views first (project tree, room viewer). Planned in its own document once the core exists. Before that
-  document: the note on the property grid's attributes (DONE.md, 6.0 step 1); what the first run on Linux
-  left is in OPEN.md "6.0 step 3" (stored paths with `\`, a project's line ends on another system). The project tree and a room's background and masks need no native code; a sprite,
-  a font or a GUI preview needs 6.7c.
+- [ ] **6.8 Avalonia front end.** Planned in [AVALONIA.md](AVALONIA.md): the decisions, what each slice
+  moves into the core, its proof and its "done when"; what is not decided is its section 7. On the default
+  branch, in `Editor/AGS.Editor.Avalonia` and `Editor/AGS.Editor.Avalonia.Tests`, on `net10.0` and Avalonia
+  12.2, over `AGS.Types` and `AGS.Editor.Core`, which move to `net48;net10.0` with it. The WinForms editor
+  stays the released one, with bug fixes and calls into the core, until the user says the new one replaces
+  it.
+  - [ ] **Step 0** (AVALONIA.md 3.0): the libraries to `net10.0` (the `net10.0` target needs C# 8); stored
+    paths held and written with `/`, in the model at load and in `agfreader`; the two projects with their
+    CI job and `prepush.py` rule.
+  - [ ] **Slice 1, read-only** (AVALONIA.md 3): the project tree and the room viewer. No native code; the
+    core gets the tree's nodes, the room layers' model (`[move]`), a reader of palette PNGs and the masks'
+    colors.
+  - [ ] **Slices 2 to 5** (AVALONIA.md 5): properties, events, undo and save; scripts, build, run and the
+    MCP server; the panes without pictures; room editing. No native code.
+  - [ ] **Slices 6 and 7:** sprites; fonts and GUIs. After 6.7e's areas.
+  - [ ] **Slices 8 and 9:** the rest of the panes; packages for Windows, Linux and macOS.
+
+  *Done when:* each slice's "done when" of AVALONIA.md holds in CI on Windows and Linux; the last is the
+  user's release of the new editor and the deletion of the WinForms one (AVALONIA.md 6).
 
 ## Phase 7: Build tools, plugins and ports
 

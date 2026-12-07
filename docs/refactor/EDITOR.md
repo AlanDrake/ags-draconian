@@ -2,7 +2,8 @@
 
 The rules for code that changes the editor's model: the command stack, property edits, rooms and dialogs as
 documents, the MCP server, and the links of event handlers at a build. Read when changing editor code (`Editor/`)
-or the MCP server. The plan of the editor's split is PLAN.md phase 6 (6.3 has the server's note); how each slice
+or the MCP server. The plan of the editor's split is PLAN.md phase 6 (6.3 has the server's note), that of the
+Avalonia front end [AVALONIA.md](AVALONIA.md); how each slice
 went is in LOG.md ("6.3: the MCP server's first slice", "... second slice", "... third slice", "... `create` and
 `delete`", "F.8"); its open
 items are in OPEN.md ("6.3 MCP").

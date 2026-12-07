@@ -2154,6 +2154,28 @@ load adds and reports it again.
   - A Debug/Release switch now relies on the cache's inputs instead of the time stamp (not verified).
   - Linux and macOS (the harness needs the editor).
 
+### 6.8: the plan document of the Avalonia front end
+
+2026-12-07. [AVALONIA.md](AVALONIA.md); no product code. The user took four decisions, each put as today,
+option A and option B in code: the property grid's attribute strings stay; `net10.0` and Avalonia 12.2, the
+model and the core with it; stored paths converted at load, in the model; the default branch and two projects.
+
+- **Measured** (commands and scratch programs: AVALONIA.md 8; the programs are local, under `.compare/s68/`):
+  the counts of the attributes, of the project tree's code and of the room pane's; the stored paths and the
+  room images of the test game and two private games; a load, the lists and every room through the core on
+  Windows and in WSL; a `TypeDescriptionProvider` over a semantic attribute on .NET Framework 4.8 and .NET 8;
+  Avalonia 12.2.1 over the core, drawn headless, on Windows (.NET 8, .NET 10) and in WSL (.NET 8); the core's
+  tests on .NET 10 on Windows (882 passed, 2 skipped).
+- **Found on the way:** `AGS.Types` does not compile for `net10.0` with C# 7.3 (`ICustomTypeDescriptor`'s new
+  members with default implementations: 48 errors), and does with C# 8. A stored path with `\` is not found
+  on Linux, by the core and by the C++ tools. The type converters' lists are filled by the WinForms
+  components only. A room's masks, and an 8-bit game's backgrounds, need a reader of palette PNGs: Avalonia's
+  decoder gives colors, and every mask's palette holds a color twice. A load creates the standard folders.
+- **Not run:** .NET 10 on Linux, macOS, a window on a display, the candidate packages for the script editor,
+  docking and the property grid.
+- **Proof:** `python Script/prepush.py --auto --dry-run --base HEAD` on the uncommitted docs: "would run: no
+  stage" (without `--base` the run lists the stages of every unpushed commit of phase 6).
+
 ### 6.9 Room editor layer tree
 
 - **Definition** (the user, 2026-11-13): the room editor's breadcrumb bar (a drop-down per level, with eye and lock

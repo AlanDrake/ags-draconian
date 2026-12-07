@@ -301,7 +301,8 @@ a. [x] `Script/refactor_metrics.py` reads a ninja log; the total and the median 
    silently. `PropertyGridAttributesTests` fails on a `UITypeEditor` or `PropertyTab` left in `AGS.Types`.
    *Open design note, to evaluate when step 2 is done and before 6.8, not earlier:* the string
    attributes still let the model name its WinForms editors; semantic attributes plus a host-side
-   `TypeDescriptionProvider` would remove that (EDITOR-SPLIT.md §5).
+   `TypeDescriptionProvider` would remove that (EDITOR-SPLIT.md §5). *Decided with the plan of 6.8
+   (AVALONIA.md 1):* the strings stay while the WinForms editor does.
 
 2. [x] **Plugin-facing surface, moved** (option B of the note below; LOG.md "6.0 step 2"): the 17 files are
    the assembly `AGS.Types.WinForms` (`Editor/AGS.Types.WinForms`, namespace `AGS.Types` kept), referenced by
@@ -433,6 +434,20 @@ a. [x] `Script/refactor_metrics.py` reads a ninja log; the total and the median 
 - [x] **6.7d The editor builds through the tools:** Build, Run, templates and translations run `agsbuild`,
   `agspak`, `crmbuild`, `po2tra`; the C# build code is gone; the output is byte-identical to the reference
   editor's (tag `pre-6.7d`) in every variant (LOG.md).
+**Steps of 6.8 Avalonia front end:**
+
+1. [x] **The plan document** (LOG.md "6.8: the plan document of the Avalonia front end"):
+   [AVALONIA.md](AVALONIA.md), after four decisions of the user: the property grid's attribute strings stay;
+   `net10.0` and Avalonia 12.2, with the model and the core; stored paths are converted at load, in the
+   model; the default branch and two projects. *The plan's text of the task before it:*
+
+   **6.8 Avalonia front end** (after 6.3, 6.7 and 6.9), on a branch over `AGS.Editor.Core`, read-only
+     views first (project tree, room viewer). Planned in its own document once the core exists. Before that
+     document: the note on the property grid's attributes (DONE.md, 6.0 step 1); what the first run on Linux
+     left is in OPEN.md "6.0 step 3" (stored paths with `\`, a project's line ends on another system). The
+     project tree and a room's background and masks need no native code; a sprite, a font or a GUI preview
+     needs 6.7c.
+
 - [x] **6.9 Room editor layer tree:** the last planned WinForms UI change, done before 6.8 so the Avalonia front
   end ports one settled design: the breadcrumb bar became a tree on the left of the room pane (`RoomLayerTree`
   without UI, `RoomLayerTreeView`), the unused area slots in a collapsed "Unused (n)" group (`RoomAreaUsage`), the

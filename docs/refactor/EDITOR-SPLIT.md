@@ -147,7 +147,8 @@ of a C++/CLI file.
    string attributes still let the model name its WinForms editors (`EditorTypeNames`, 112 `[Editor]`,
    11 `[PropertyTab]`), and the base-type string pins `System.Drawing 4.0.0.0`; semantic attributes in
    the model with a host-side `TypeDescriptionProvider` mapping them to editors would remove both.
-   Not evaluated now: the refactor comes first, Avalonia last.
+   Not evaluated now: the refactor comes first, Avalonia last. *Decided with the plan of 6.8 (AVALONIA.md 1):*
+   the strings stay while the WinForms editor does; the new front end reads `PropertyDescription.Kind`.
 5. Nothing from ags-for-mac's patches is left to pick: #3144, #3163 and #3164 are in `ags4` and in the
    fork; the `LoadPNG` truecolor copy it noted uses `GetDataSize()` in the fork, so the 3.6 note does not
    apply.
