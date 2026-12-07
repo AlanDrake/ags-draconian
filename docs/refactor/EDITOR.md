@@ -29,6 +29,11 @@ items are in OPEN.md ("6.3 MCP").
   `Core/` for the core) references `AGS.Types` and `AGS.Editor.Core` only: **a test that needs no other assembly
   goes there**, and runs on both frameworks. `Editor/AGS.Editor.Tests` (`net48`) references the editor, and
   compiles the three helpers both use (`TestProject`, `ProjectSamples`, `SweepValues`) from the other project.
+  The first also runs on Linux (`ci.yml`'s `editor-core-linux`; `prepush.py`'s stage `editorcore`, which is
+  `Script/linux_jobs.sh editor`): a test names a file with `/` or `Path.Combine`, roots a folder in
+  `Path.GetTempPath()`, and where its system cannot make what it tests it ends with `Assert.Ignore`
+  (`ProjectSamples.NeedsAnOpenFileToBeHeld`), never with `[Platform]`: NUnit 3.12 on .NET then leaves the whole
+  fixture out, without a word.
 - **`AGS.Types` and `AGS.Editor.Core` are also built for `net8.0`**
   (`Solutions/.lib/<platform>/<configuration>/net8.0`; `dotnet build` builds the two) **and build on Linux**
   (`ci.yml`, `editor-core-linux`): what only one framework or system has goes behind `#if NET`,
@@ -43,7 +48,9 @@ items are in OPEN.md ("6.3 MCP").
   `Path.GetInvalid...Chars()` (off Windows they name NUL and `/`), so that a project made on one system opens
   on another. **A save writes the system's line end** (`Environment.NewLine`: CRLF on Windows, LF on Linux and
   macOS; decided, PLAN.md 6.0 step 3); a script is written as it is held. A test compares saved text with the
-  line ends made the same, or bytes with a file the same system wrote.
+  line ends made the same, or bytes with a file the same system wrote. **Off Windows a file that a program
+  holds open can be deleted and moved**: a check that rests on such a failure opens the file without sharing
+  there, as the lock file's does (`ProjectFile.CheckNotOpenInAnotherEditor`; .NET's lock is advisory).
 
 ## The MCP server
 

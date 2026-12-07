@@ -1,11 +1,14 @@
 #!/bin/bash
 # The Linux jobs of the workflows, run on a Linux machine or in a WSL distro (the stages linux,
-# sanitizers and coverage of Script/prepush.py; docs/refactor/PLAN.md, 1.5b):
+# editorcore, sanitizers and coverage of Script/prepush.py; docs/refactor/PLAN.md, 1.5b):
 #
 #   Script/linux_jobs.sh gcc          verify.yml "Linux (GCC)": build with warnings as errors, header
 #                                     check, ctest (clang-tidy is prepush's tidy stage; the auto-test
 #                                     game, which the workflow runs too, is left to it and to the
 #                                     sanitizers job below: it would add two minutes to every run)
+#   Script/linux_jobs.sh editor       ci.yml "Editor core (.NET, Linux)": the tests of the editor's model
+#                                     and core (Editor/AGS.Editor.Core.Tests) built for net8.0; exit
+#                                     code 3 without a .NET SDK
 #   Script/linux_jobs.sh sanitizers   analysis.yml "Sanitizers (ASan, UBSan)": unit tests and the
 #                                     auto-test game; exit code 1 if there is any finding
 #   Script/linux_jobs.sh coverage     analysis.yml "Coverage": the same runs, a table per directory
@@ -16,6 +19,7 @@
 #
 # Keep the commands in step with the workflows. Needs the packages their "Set up ..." steps install
 # (clang and llvm for coverage) and, for the jobs that run the game, tap.py (on PATH or in ~/venv).
+# The editor job needs the .NET 8 SDK alone (dotnet on PATH or in ~/.dotnet).
 #
 # AGS_JOBS_WORK   build trees, logs and reports (default: ~/build)
 # AGS_AUTO_TEST   a checkout of the auto-test project (default: cloned into the work directory at
@@ -86,6 +90,20 @@ job_gcc() {
     step build cmake --build "$build" --parallel "$JOBS" -- -k || return 1
     step "header check" cmake --build "$build" --target header_check --parallel "$JOBS" -- -k || return 1
     step "unit tests" ctest --test-dir "$build" --output-on-failure
+}
+
+job_editor() {
+    if ! command -v dotnet > /dev/null && [ -x "$HOME/.dotnet/dotnet" ]; then
+        export DOTNET_ROOT="$HOME/.dotnet"
+        PATH="$DOTNET_ROOT:$PATH"
+    fi
+    if ! command -v dotnet > /dev/null; then
+        echo "no .NET SDK: dotnet is neither on PATH nor in ~/.dotnet" >&2
+        exit 3
+    fi
+    export DOTNET_CLI_TELEMETRY_OPTOUT=1
+    step "editor core tests" dotnet test "$SRC/Editor/AGS.Editor.Core.Tests/AGS.Editor.Core.Tests.csproj" \
+        -c Release -f net8.0 --nologo
 }
 
 sanitizers_unit_tests() {
@@ -228,11 +246,12 @@ job_fuzz() {
 mkdir -p "$WORK"
 case "${1:-}" in
     gcc) job_gcc ;;
+    editor) job_editor ;;
     sanitizers) job_sanitizers ;;
     coverage) job_coverage ;;
     fuzz) job_fuzz "${2:-1800}" "${3:-1}" ;;
     *)
-        echo "usage: $0 gcc|sanitizers|coverage|fuzz [seconds [jobs]]" >&2
+        echo "usage: $0 gcc|editor|sanitizers|coverage|fuzz [seconds [jobs]]" >&2
         exit 2
         ;;
 esac

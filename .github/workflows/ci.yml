@@ -867,8 +867,9 @@ jobs:
           include-hidden-files: true
           path: Solutions/.build/x64/Release/*
 
-  # The editor's model and core as built for .NET (docs/refactor/PLAN.md 6.1 step 7), on the system that tells
-  # file names apart by case; the Windows job above builds them too. Their tests on Linux come with 6.0 step 3
+  # The editor's model and core as built for .NET, and their tests (docs/refactor/PLAN.md 6.1 step 7, 6.0 step 3),
+  # on the system that tells file names apart by case, ends a line with LF and deletes an open file; the Windows
+  # job above runs the same tests for .NET Framework and .NET. Locally: Script/linux_jobs.sh editor
   editor-core-linux:
     name: Editor core (.NET, Linux)
     runs-on: ubuntu-latest
@@ -878,10 +879,31 @@ jobs:
         with:
           persist-credentials: false
 
+      # The runner's image has it today; .NET 8 is past its end of support and will leave the image
+      - name: Set up the .NET 8 SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+
       - name: Build AGS.Types and AGS.Editor.Core for net8.0
         env:
           DOTNET_CLI_TELEMETRY_OPTOUT: 1
         run: dotnet build Editor/AGS.Editor.Core/AGS.Editor.Core.csproj -c Release -f net8.0 --nologo
+
+      - name: Run the tests of the model and the core
+        env:
+          DOTNET_CLI_TELEMETRY_OPTOUT: 1
+        run: >
+          dotnet test Editor/AGS.Editor.Core.Tests/AGS.Editor.Core.Tests.csproj -c Release -f net8.0 --nologo
+          --logger "trx;LogFileName=editor-core-linux.trx" --results-directory TestResults
+
+      - name: Upload the test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: editor-core-linux-test-results
+          path: TestResults/*.trx
+          if-no-files-found: ignore
 
   # Builds the auto-test project with the editor (which runs the agsbuild next to it, 6.7d-9) and with a
   # plain agsbuild run, and fails unless the packages match file by file (docs/refactor/PLAN.md, 7.1j and

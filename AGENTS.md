@@ -187,7 +187,8 @@ script object, or tests or sets one bit, has no function:** its row binds the me
 
 `prepush.py --auto` runs the stages the changed files need (`AUTO_RULES`) and lists changed files no stage
 verifies (`--dry-run`, `--list`); without `--auto` every stage runs, which a repository-wide change needs.
-`--quick` leaves out `libcxx`, `emscripten`, `linux` and `msbuild`, except
+`--quick` leaves out `libcxx`, `emscripten`, `linux`, `editorcore` (the tests of the editor's model and core on
+Linux, in WSL with a .NET 8 SDK) and `msbuild`, except
 where nothing else builds the code (editor code keeps `msbuild`; a platform `#if` or a platform directory other
 than `windows` keeps `emscripten`). On demand with `--only`: `sanitizers`, `coverage`, `fuzz`. `AGS_IPO` is ON
 in every build that verifies or is given to users; nothing is measured in a tree with it off. A googletest

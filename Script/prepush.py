@@ -39,6 +39,9 @@ anyway). Among the stages that build, a failed one does not stop the later ones;
            Android and FreeBSD code
   linux    the CI's "Linux (GCC)" job (Script/linux_jobs.sh gcc): GCC build with warnings as errors,
            header check and ctest. On Windows it runs in a WSL 2 distro, on a copy of the working tree
+  editorcore  the CI's "Editor core (.NET, Linux)" job (Script/linux_jobs.sh editor): the tests of the
+           editor's model and core built for net8.0 and run on Linux, where a path, a line end and an
+           open file are not Windows'. In the WSL 2 distro as `linux`; needs the .NET 8 SDK there
   msbuild  the solutions the CI builds (Compiler.Lib, Tests, Engine, Tools, Compiler.App, Editor.Full;
            x64 Release) with their test runners, into .tidy/prepush/msb so that the PDBs of the
            regular Solutions/.build are not overwritten
@@ -47,18 +50,18 @@ anyway). Among the stages that build, a failed one does not stop the later ones;
 the base revision and the working tree (the unpushed commits, the uncommitted and the untracked files;
 --base names another revision, which the `tidy` and `helpers` stages then diff against too) are
 matched against AUTO_RULES below. A change to the editor's C# code
-needs `msbuild` alone, one to the tools everything but `emscripten`, one to Common or Engine every
-stage; a path no rule knows needs every stage. It prints the choice with a path that caused it, and
+needs `msbuild` alone (with `editorcore` when it is the model's, the core's or their tests'), one to
+the tools everything but `emscripten`, one to Common or Engine every stage but `editorcore`; a path no rule knows needs every stage. It prints the choice with a path that caused it, and
 the changed files that no stage verifies (workflows, packaging, most scripts). Without --auto nothing
 is left out: use that after a repository-wide change, or when the rules may not fit. The `msbuild`
 stage builds the solutions that the changed paths need (MSBUILD_RULES): the editor's solution compiles
 no file of the engine, and the engine's none of the editor.
 
 --quick (PLAN.md 2.9f) is for a step of the work, not for a push: it leaves out the stages that compile
-the same code a second time with another compiler or build system (`libcxx`, `emscripten`, `linux`,
-`msbuild`: QUICK_LEAVES_OUT), which found 10 failures of their own in 378 runs and 14 hours (2026-11-04
+the same code a second time with another compiler, build system or operating system (`libcxx`,
+`emscripten`, `linux`, `editorcore`, `msbuild`: QUICK_LEAVES_OUT), which found 10 failures of their own in 378 runs and 14 hours (2026-11-04
 to 22). Two cases keep such a stage: a path that no quick stage builds (the editor's code keeps
-`msbuild`, Emscripten/ keeps `emscripten`), and a Common, Engine or Plugins file with code that MSVC
+`msbuild`, which runs the same tests on Windows, and not `editorcore`; Emscripten/ keeps `emscripten`), and a Common, Engine or Plugins file with code that MSVC
 does not compile (a platform directory other than windows, a file with a platform #if), which keeps
 `emscripten`: its Clang compiles the non-Windows branches and syntax-checks the Linux ones, without
 WSL. The summary names what was left out; a push still needs the run without --quick.
@@ -84,7 +87,8 @@ as NOT RUN and makes the exit code non-zero: "not verified" is not "passed". Bui
 the git-ignored .tidy/prepush. Stages that do not apply to the platform are skipped silently.
 
 The Linux stages need a WSL 2 distro (--wsl-distro, $AGS_WSL_DISTRO, default Ubuntu-24.04, the CI's
-ubuntu-latest) with what Script/linux_jobs.sh lists. The working tree, uncommitted and untracked
+ubuntu-latest) with what Script/linux_jobs.sh lists (`editorcore`: the .NET 8 SDK, on PATH or in
+~/.dotnet). The working tree, uncommitted and untracked
 files included, goes there as a commit under refs/prepush/worktree (no branch or index changes),
 checked out in ~/ags-draconian; the build trees are in ~/build. On Linux the stages run in place,
 with the build trees in .tidy/prepush/linux.
@@ -135,12 +139,14 @@ MSBUILD_RULES = [
     (r'^Engine/', ['Tests', 'Engine']),
     (r'^Editor/', ['Tools', 'AGS.Editor.Full']),
 ]
-STAGES = ['format', 'helpers', 'layers', 'buildlists', 'tidy', 'build', 'headers', 'libcxx', 'emscripten', 'linux', 'msbuild']
+STAGES = ['format', 'helpers', 'layers', 'buildlists', 'tidy', 'build', 'headers', 'libcxx', 'emscripten', 'linux', 'editorcore',
+          'msbuild']
 # The stages that read the sources and build nothing. They run first, and a failure there stops the run
 # before the stages that build (--keep-going): of 252 runs, 41 failed in tidy alone and built everything.
 CHECKS = ['format', 'helpers', 'layers', 'buildlists', 'tidy']
-# --quick leaves these out: another compiler or build system for code that `build` has compiled
-QUICK_LEAVES_OUT = ['libcxx', 'emscripten', 'linux', 'msbuild']
+# --quick leaves these out: another compiler, build system or operating system for code that a quick stage has
+# compiled (`editorcore`: the tests that `msbuild` runs on Windows)
+QUICK_LEAVES_OUT = ['libcxx', 'emscripten', 'linux', 'editorcore', 'msbuild']
 # Run only when named in --only: long, and a report more than a gate (analysis.yml is on demand too)
 ON_DEMAND = ['sanitizers', 'coverage', 'fuzz']
 # --auto: (pattern of a repository path, the stages a change there needs, what no stage verifies or None).
@@ -148,7 +154,8 @@ ON_DEMAND = ['sanitizers', 'coverage', 'fuzz']
 # `tidy` and `helpers` for one that clang-tidy checks (tidy_diff.is_checked). The stage lists rest on what each build
 # reads: the Emscripten build reads Common, Engine, Plugins and the libraries, nothing under Compiler or
 # Tools (`ninja -t deps`); MSBuild reads no CMake file; only MSBuild builds the editor; the tests of the
-# compiler and the tools read the script API header.
+# compiler and the tools read the script API header; the tests of the editor's model and core, which `editorcore`
+# runs on Linux, read the sample project of Tools/test/data and Tools/data/agf_elements.txt.
 SOURCE_EXTENSIONS = tuple(g[1:] for g in SOURCE_GLOBS)
 COMPILED = ['layers', 'build', 'headers', 'libcxx', 'emscripten', 'linux', 'msbuild']
 CMAKE_BUILDS = ['build', 'headers', 'libcxx', 'emscripten', 'linux']
@@ -161,11 +168,14 @@ AUTO_RULES = [
     (r'\.vcxproj\.filters$', [], None),  # the IDE's tree of folders: no build reads it
     (r'(^|/)(libsrc|libinclude)/', ['build', 'emscripten', 'linux', 'msbuild'], None),
     (r'^Editor/AGS\.Editor/Resources/agsdefns\.sh$', NOT_IN_THE_WEB_BUILD, None),
+    (r'^Editor/(AGS\.Types|AGS\.Editor\.Core|AGS\.Editor\.Core\.Tests)/|^Editor/Directory\.Build\.props$'
+     r'|^Solutions/AGS\.OutputPaths\.props$', ['msbuild', 'editorcore'], None),
     (r'^(Editor|Solutions)/', ['msbuild'], None),
     (r'^(Common|Engine|Plugins)/', COMPILED, None),
+    (r'^Tools/(test/data/|data/agf_elements\.txt$)', NOT_IN_THE_WEB_BUILD + ['editorcore'], None),
     (r'^(Compiler|Tools)/', NOT_IN_THE_WEB_BUILD, None),
     (r'^Emscripten/', ['emscripten'], None),
-    (r'^Script/linux_jobs\.sh$', ['linux'], None),
+    (r'^Script/linux_jobs\.sh$', ['linux', 'editorcore'], None),
     (r'^Script/(tidy_diff|refactor_metrics)\.py$', ['tidy'], None),
     (r'^Script/header_check_libcxx\.py$', ['libcxx'], None),
     (r'^Script/check_build_lists\.py$', ['buildlists'], None),
@@ -190,6 +200,8 @@ LAST_RUN = os.path.join(WORK, 'last_run.json')
 WSL_DISTRO = 'Ubuntu-24.04'
 WSL_CLONE = 'ags-draconian'
 WSL_REF = 'refs/prepush/worktree'
+# Script/linux_jobs.sh editor: its exit code without a .NET SDK
+NO_DOTNET_SDK = 3
 # The row of Script/coverage_summary.py with the number for the whole tree
 COVERAGE_TOTAL = '| **Total** |'
 # The emscripten stage's syntax check of the Linux branches: what marks a file as having one (platform.h
@@ -568,6 +580,16 @@ def stage_linux():
     return last_match('linux', 'tests passed')
 
 
+def stage_editorcore():
+    try:
+        linux_job('editorcore', 'editor')
+    except subprocess.CalledProcessError as e:
+        if e.returncode == NO_DOTNET_SDK:
+            raise NotRun('no .NET 8 SDK where the Linux stages run (dotnet on PATH or in ~/.dotnet)')
+        raise
+    return last_match('editorcore', 'Passed!')
+
+
 def stage_sanitizers():
     try:
         linux_job('sanitizers', 'sanitizers')
@@ -723,7 +745,9 @@ def quick_stages(path, stages, touched):
     """What --quick keeps of the stages that a rule gives a path (QUICK_LEAVES_OUT and its two exceptions)."""
     kept = [stage for stage in stages if stage not in QUICK_LEAVES_OUT]
     if not kept:
-        return stages  # no quick stage builds this path: the editor's code, Emscripten/
+        # No quick stage builds this path (the editor's code, Emscripten/): its stages stay, but for the second
+        # run of the tests that `msbuild` has run
+        return [stage for stage in stages if stage != 'editorcore'] or stages
     if 'emscripten' in stages and path.endswith(SOURCE_EXTENSIONS) and has_code_msvc_skips(path, touched):
         kept.append('emscripten')
     return kept
@@ -802,7 +826,7 @@ def print_auto_plan(base, paths, needed, uncovered, later):
 
 RUNNERS = {'format': stage_format, 'helpers': stage_helpers, 'layers': stage_layers, 'buildlists': stage_buildlists, 'build': stage_build, 'tidy': stage_tidy,
            'headers': stage_headers, 'libcxx': stage_libcxx, 'emscripten': stage_emscripten, 'linux': stage_linux,
-           'msbuild': stage_msbuild,
+           'editorcore': stage_editorcore, 'msbuild': stage_msbuild,
            'sanitizers': stage_sanitizers, 'coverage': stage_coverage, 'fuzz': stage_fuzz}
 
 

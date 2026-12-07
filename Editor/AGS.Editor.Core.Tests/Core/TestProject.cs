@@ -119,7 +119,7 @@ namespace AGS.Editor
 
         // The sample's room files: the data.xml of room 1 (Game.agf lists rooms 1 and 2; the repository has
         // no file of room 2, nor a room's script or images)
-        private const string SampleRoomFile = @"Rooms\1\data.xml";
+        private const string SampleRoomFile = "Rooms/1/data.xml";
 
         // Copies the sample's room 1 into the project's folder
         public static void CopySampleRoom(string directory)

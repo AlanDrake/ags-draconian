@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Xml;
 
@@ -17,8 +18,11 @@ namespace AGS.Editor
     public static class ProjectFile
     {
         /// <summary>
-        /// Throws when the project's folder has a lock file that cannot be deleted, which is that of
-        /// another editor that has the project open; deletes a stale one.
+        /// Throws when the project's folder has the lock file of another editor that has the project
+        /// open; deletes a stale one. On Windows the lock file of an open project cannot be deleted.
+        /// The other systems delete a file under the program that holds it, so there the file is
+        /// opened first as TakeLock holds it, without sharing: .NET keeps an advisory lock on such a
+        /// file, which a second open does not get.
         /// </summary>
         public static void CheckNotOpenInAnotherEditor()
         {
@@ -29,6 +33,12 @@ namespace AGS.Editor
 
             try
             {
+                if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+                {
+                    using (new FileStream(ProjectFormat.LOCK_FILE_NAME, FileMode.Open, FileAccess.Read, FileShare.None))
+                    {
+                    }
+                }
                 try
                 {
                     File.Delete(ProjectFormat.LOCK_FILE_NAME);

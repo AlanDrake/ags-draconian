@@ -31,7 +31,7 @@ namespace AGS.Types
     public class RoomXmlRoundTripTests
     {
         private const int SampleRoomNumber = 1;
-        private const string SampleFile = @"Tools\test\data\Rooms\1\data.xml";
+        private const string SampleFile = "Tools/test/data/Rooms/1/data.xml";
         private const string UpdateVariable = "AGS_UPDATE_ROOM_SAMPLE";
 
         [SetUp]

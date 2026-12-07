@@ -687,6 +687,7 @@ namespace AGS.Editor
         [Test]
         public void ASaveWhoseGameFileCannotBeWrittenLeavesTheChangesUnsaved()
         {
+            ProjectSamples.NeedsAnOpenFileToBeHeld();
             Game game = LoadProject();
             string backupFile = Path.Combine(game.DirectoryPath, ProjectFormat.GAME_FILE_NAME + "." + ProjectFormat.BACKUP_EXTENSION);
             File.WriteAllText(backupFile, "older");
@@ -739,6 +740,7 @@ namespace AGS.Editor
         [Test]
         public void ABackupThatCannotBeMadeKeepsTheGameFileAndTheSpriteFile()
         {
+            ProjectSamples.NeedsAnOpenFileToBeHeld();
             Game game = LoadProject();
             byte[] gameFile = File.ReadAllBytes(ProjectFormat.GAME_FILE_NAME);
             string backupFile = Path.Combine(game.DirectoryPath, ProjectFormat.GAME_FILE_NAME + "." + ProjectFormat.BACKUP_EXTENSION);
@@ -1313,7 +1315,8 @@ namespace AGS.Editor
                 "    </DialogOption>\r\n" +
                 "  </DialogOptions>\r\n" +
                 "</Dialog>";
-            Assert.That(Encoding.UTF8.GetString(File.ReadAllBytes(dialog.DataFileName)), Is.EqualTo(expected));
+            Assert.That(Encoding.UTF8.GetString(File.ReadAllBytes(dialog.DataFileName)),
+                Is.EqualTo(expected.Replace("\r\n", Environment.NewLine)), "with the system's line end");
         }
     }
 }

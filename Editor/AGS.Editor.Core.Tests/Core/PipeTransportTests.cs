@@ -3,6 +3,7 @@ using System;
 using System.IO;
 using System.IO.Pipes;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
@@ -30,14 +31,20 @@ namespace AGS.Editor
         [Test]
         public void TheNameComesFromTheProjectsFolder()
         {
-            string name = PipeTransport.PipeName(@"C:\Game");
+            // A folder of this system: "C:\Game" is a relative path on another
+            string game = Path.Combine(Path.GetTempPath(), "Game");
+            string name = PipeTransport.PipeName(game);
 
             Assert.That(name, Does.Match("^ags-editor-mcp-[0-9a-f]{32}$"));
-            Assert.That(PipeTransport.PipeName(@"C:\Game"), Is.EqualTo(name), "stable");
-            Assert.That(PipeTransport.PipeName(@"c:\game\"), Is.EqualTo(name), "case and a trailing separator");
-            Assert.That(PipeTransport.PipeName("C:/Game/"), Is.EqualTo(name), "forward slashes");
-            Assert.That(PipeTransport.PipeName(@"C:\Other"), Is.Not.EqualTo(name));
-            Assert.That(PipeTransport.PipeName(@"C:\Game\Sub"), Is.Not.EqualTo(name));
+            Assert.That(PipeTransport.PipeName(game), Is.EqualTo(name), "stable");
+            Assert.That(PipeTransport.PipeName(game + Path.DirectorySeparatorChar), Is.EqualTo(name), "a trailing separator");
+            Assert.That(PipeTransport.PipeName(Path.Combine(Path.GetTempPath(), "Other")), Is.Not.EqualTo(name));
+            Assert.That(PipeTransport.PipeName(Path.Combine(game, "Sub")), Is.Not.EqualTo(name));
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            {
+                Assert.That(PipeTransport.PipeName(game.ToLowerInvariant()), Is.EqualTo(name), "case");
+                Assert.That(PipeTransport.PipeName(game.Replace('\\', '/') + "/"), Is.EqualTo(name), "forward slashes");
+            }
         }
 
         [Test]
@@ -144,6 +151,11 @@ namespace AGS.Editor
         [Test]
         public void ThePipeIsTheCurrentUsersOnly()
         {
+            // Not [Platform]: NUnit 3.12 on .NET then leaves the whole fixture out, without a word
+            if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            {
+                Assert.Ignore("The access rules of a Windows pipe");
+            }
             string name = UniqueName();
             using (new PipeTransport(name, l => l))
             using (var client = new NamedPipeClientStream(".", name, PipeDirection.InOut))

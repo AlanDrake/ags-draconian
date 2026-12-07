@@ -1,6 +1,7 @@
 ﻿using NUnit.Framework;
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Xml;
 
@@ -17,19 +18,33 @@ namespace AGS.Types
     /// </summary>
     internal static class ProjectSamples
     {
-        public const string GameFile = @"Tools\test\data\Game.agf";
+        // A path of the tests is written with '/', which every system takes
+        public const string GameFile = "Tools/test/data/Game.agf";
 
         public static string FindFile(string relativePath)
         {
             string dir = TestContext.CurrentContext.TestDirectory;
             while (!string.IsNullOrEmpty(dir))
             {
-                if (Directory.Exists(Path.Combine(dir, @"Tools\test")))
+                if (Directory.Exists(Path.Combine(dir, "Tools/test")))
                     return Path.Combine(dir, relativePath);
                 dir = Path.GetDirectoryName(dir);
             }
             Assert.Fail("Cannot find " + relativePath + " above " + TestContext.CurrentContext.TestDirectory);
             return null;
+        }
+
+        /// <summary>
+        /// Ends the test as ignored on a system that deletes and moves a file while a program holds it
+        /// open (every one but Windows): a test that makes a write fail by holding the file cannot
+        /// make that failure there.
+        /// </summary>
+        public static void NeedsAnOpenFileToBeHeld()
+        {
+            if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            {
+                Assert.Ignore("An open file can be deleted and moved on this system: the failure this test makes does not happen");
+            }
         }
 
         public static XmlDocument LoadDocument(string path)

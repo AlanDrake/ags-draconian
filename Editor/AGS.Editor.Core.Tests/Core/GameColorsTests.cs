@@ -1,6 +1,7 @@
 ﻿using AGS.Types;
 using NUnit.Framework;
 using System.Drawing;
+using System.IO;
 using System.Linq;
 
 namespace AGS.Editor
@@ -89,7 +90,7 @@ namespace AGS.Editor
         public void TheBaseGameFileNameIsTheSetting()
         {
             var game = new Game();
-            game.DirectoryPath = @"C:\Games\MyProject";
+            game.DirectoryPath = Path.Combine(Path.GetTempPath(), "Games", "MyProject");
             game.Settings.GameFileName = "mygame";
 
             Assert.That(GameFileNames.BaseGameFileName(game), Is.EqualTo("mygame"));
@@ -100,7 +101,7 @@ namespace AGS.Editor
         public void TheBaseGameFileNameIsTheProjectFolderWithoutTheSetting(string setting)
         {
             var game = new Game();
-            game.DirectoryPath = @"C:\Games\MyProject";
+            game.DirectoryPath = Path.Combine(Path.GetTempPath(), "Games", "MyProject");
             game.Settings.GameFileName = setting;
 
             Assert.That(GameFileNames.BaseGameFileName(game), Is.EqualTo("MyProject"));

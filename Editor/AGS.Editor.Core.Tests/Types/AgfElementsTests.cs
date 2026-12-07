@@ -22,7 +22,7 @@ namespace AGS.Types
     [TestFixture]
     public class AgfElementsTests
     {
-        private const string ListFile = @"Tools\data\agf_elements.txt";
+        private const string ListFile = "Tools/data/agf_elements.txt";
         private const string UpdateVariable = "AGS_UPDATE_AGF_ELEMENTS";
 
         // One default object for each class that the tools read from Game.agf
@@ -130,7 +130,7 @@ namespace AGS.Types
             while (!string.IsNullOrEmpty(dir))
             {
                 // the directory is there even when the list is yet to be written
-                if (Directory.Exists(Path.Combine(dir, @"Tools\data")))
+                if (Directory.Exists(Path.Combine(dir, "Tools/data")))
                     return Path.Combine(dir, ListFile);
                 dir = Path.GetDirectoryName(dir);
             }

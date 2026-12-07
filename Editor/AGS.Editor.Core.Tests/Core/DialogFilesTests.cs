@@ -69,6 +69,12 @@ namespace AGS.Editor
             return System.Text.Encoding.UTF8.GetString(files[name]);
         }
 
+        // A file of the dialogs' folder, as the product names it
+        private static string InDialogs(string file)
+        {
+            return Path.Combine("Dialogs", file);
+        }
+
         private Dialog First
         {
             get { return _game.Dialogs[0]; }
@@ -79,11 +85,11 @@ namespace AGS.Editor
         [Test]
         public void TheRecordIsTheFilesAsReadOrWritten()
         {
-            Assert.That(First.FilesOnDisk.DataFile, Is.EqualTo(@"Dialogs\dDialog1.xml"));
-            Assert.That(First.FilesOnDisk.ScriptFile, Is.EqualTo(@"Dialogs\dDialog1.dasc"));
+            Assert.That(First.FilesOnDisk.DataFile, Is.EqualTo(InDialogs("dDialog1.xml")));
+            Assert.That(First.FilesOnDisk.ScriptFile, Is.EqualTo(InDialogs("dDialog1.dasc")));
             Assert.That(First.FilesOnDisk.ID, Is.EqualTo(0));
             Assert.That(((Dialog)First.Clone()).FilesOnDisk, Is.Null, "a copy has no files yet");
-            Assert.That(TestProject.LoadFolder(_project.Directory).Game.Dialogs[1].FilesOnDisk.DataFile, Is.EqualTo(@"Dialogs\dDialogWithParser.xml"),
+            Assert.That(TestProject.LoadFolder(_project.Directory).Game.Dialogs[1].FilesOnDisk.DataFile, Is.EqualTo(InDialogs("dDialogWithParser.xml")),
                 "recorded by the load");
             _project.Enter();
         }
@@ -142,8 +148,8 @@ namespace AGS.Editor
             Assert.That(File.ReadAllText(First.ScriptFileName), Is.EqualTo(ScriptOf("dDialog1")));
             Assert.That(First.Script.Modified, Is.True);
             Assert.That(_project.Save(null), Is.True);
-            Assert.That(File.ReadAllText(@"Dialogs\dRenamed.dasc"), Is.EqualTo(First.Script.Text));
-            Assert.That(File.Exists(@"Dialogs\dDialog1.dasc"), Is.False);
+            Assert.That(File.ReadAllText(InDialogs("dRenamed.dasc")), Is.EqualTo(First.Script.Text));
+            Assert.That(File.Exists(InDialogs("dDialog1.dasc")), Is.False);
         }
 
         // An ID changed alone (swapped, as the editor's Change ID does): the files keep their names, the xml
@@ -191,7 +197,11 @@ namespace AGS.Editor
         [TestCase(false)]
         public void AMoveThatFailsPartWayPutsEverythingBack(bool targetInTheWay)
         {
-            string target = @"Dialogs\dLocked.dasc";
+            if (!targetInTheWay)
+            {
+                ProjectSamples.NeedsAnOpenFileToBeHeld();
+            }
+            string target = InDialogs("dLocked.dasc");
             if (targetInTheWay)
             {
                 File.WriteAllText(target, "another program's");
@@ -202,12 +212,12 @@ namespace AGS.Editor
             First.ScriptName = "dLocked";
 
             AGSEditorException error;
-            using (new FileStream(targetInTheWay ? target : @"Dialogs\dDialog1.dasc", FileMode.Open, FileAccess.Read, FileShare.Read))
+            using (new FileStream(targetInTheWay ? target : InDialogs("dDialog1.dasc"), FileMode.Open, FileAccess.Read, FileShare.Read))
             {
                 error = Assert.Throws<AGSEditorException>(() => ProjectDialogs.MoveFilesToCurrentNames(_game));
             }
 
-            Assert.That(error.Message, Does.Contain(targetInTheWay ? target : @"Dialogs\dDialog1.dasc"));
+            Assert.That(error.Message, Does.Contain(targetInTheWay ? target : InDialogs("dDialog1.dasc")));
             Assert.That(TestProject.DifferentFiles(DialogFolder(), before), Is.Empty, "the files and their bytes, no .bkp");
             Assert.That(First.FilesOnDisk, Is.SameAs(record));
             Assert.That(First.DataFileStamp, Is.EqualTo(stamp));
@@ -237,10 +247,10 @@ namespace AGS.Editor
         [Test]
         public void ANameWhoseFileIsOnDiskIsRefused()
         {
-            File.WriteAllText(@"Dialogs\dLeftOver.xml", "<Dialog />");
+            File.WriteAllText(InDialogs("dLeftOver.xml"), "<Dialog />");
 
-            Assert.That(EditRules.CheckName(_game, First, "ScriptName", "dLeftOver"), Does.Contain(@"Dialogs\dLeftOver.xml"));
-            Assert.That(ProjectDialogs.RenameRefusal(First, "dLeftOver"), Does.Contain(@"Dialogs\dLeftOver.xml"));
+            Assert.That(EditRules.CheckName(_game, First, "ScriptName", "dLeftOver"), Does.Contain(InDialogs("dLeftOver.xml")));
+            Assert.That(ProjectDialogs.RenameRefusal(First, "dLeftOver"), Does.Contain(InDialogs("dLeftOver.xml")));
             Assert.That(ProjectDialogs.RenameRefusal(First, "DDIALOG1"), Is.Null, "its own files");
             Assert.That(ProjectDialogs.RenameRefusal(First, "dFree"), Is.Null);
             Assert.That(EditRules.CheckName(_game, First, "ScriptName", "dDialogWithParser"), Is.EqualTo(EditRules.SCRIPT_NAME_USED));
@@ -250,10 +260,10 @@ namespace AGS.Editor
         [Test]
         public void TheCheckAfterTheWriteJudgesByTheFilesOnDisk()
         {
-            File.WriteAllText(@"Dialogs\dLeftOver.dasc", "// left");
+            File.WriteAllText(InDialogs("dLeftOver.dasc"), "// left");
             First.ScriptName = "dLeftOver";
 
-            Assert.That(EditRules.Check(_game, First, "ScriptName", First.ScriptName), Does.Contain(@"Dialogs\dLeftOver.dasc"));
+            Assert.That(EditRules.Check(_game, First, "ScriptName", First.ScriptName), Does.Contain(InDialogs("dLeftOver.dasc")));
             First.ScriptName = "dFree";
             Assert.That(EditRules.Check(_game, First, "ScriptName", First.ScriptName), Is.Null);
         }
@@ -262,9 +272,9 @@ namespace AGS.Editor
         [Test]
         public void ALeftoverBackupIsRefused()
         {
-            File.WriteAllText(@"Dialogs\dDialog1.dasc.bkp", "left over");
+            File.WriteAllText(InDialogs("dDialog1.dasc.bkp"), "left over");
 
-            Assert.That(ProjectDialogs.RenameRefusal(First, "dFree"), Does.Contain(@"Dialogs\dDialog1.dasc.bkp"));
+            Assert.That(ProjectDialogs.RenameRefusal(First, "dFree"), Does.Contain(InDialogs("dDialog1.dasc.bkp")));
             Assert.That(ProjectDialogs.RenameRefusal(First, "dDialog1"), Is.Null, "no move, no copy");
         }
     }
