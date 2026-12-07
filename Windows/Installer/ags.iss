@@ -107,7 +107,9 @@ Source: "Source\Editor\ikpMP3.dll"; DestDir: "{app}"; Flags: ignoreversion; Comp
 Source: "Source\Editor\ikpFlac.dll"; DestDir: "{app}"; Flags: ignoreversion; Components: main
 Source: "Source\Editor\irrKlang.NET4.dll"; DestDir: "{app}"; Flags: ignoreversion; Components: main
 Source: "Source\Editor\Magick.NET-Q8-AnyCPU.dll"; DestDir: "{app}"; Flags: ignoreversion; Components: main
-Source: "Source\Editor\Magick.NET-Q8-x64.Native.dll"; DestDir: "{app}"; Flags: ignoreversion; Components: main
+Source: "Source\Editor\Magick.NET.Core.dll"; DestDir: "{app}"; Flags: ignoreversion; Components: main
+Source: "Source\Editor\Magick.NET.SystemDrawing.dll"; DestDir: "{app}"; Flags: ignoreversion; Components: main
+Source: "Source\Editor\Magick.Native-Q8-x64.dll"; DestDir: "{app}"; Flags: ignoreversion; Components: main
 Source: "Source\Editor\Newtonsoft.Json.dll"; DestDir: "{app}"; Flags: ignoreversion; Components: main
 Source: "Source\Editor\WeifenLuo.WinFormsUI.Docking.dll"; DestDir: "{app}"; Flags: ignoreversion; Components: main
 Source: "Source\Editor\WeifenLuo.WinFormsUI.Docking.ThemeVS2015.dll"; DestDir: "{app}"; Flags: ignoreversion; Components: main

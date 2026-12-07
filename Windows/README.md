@@ -153,7 +153,9 @@ In any case, there is a number of files that have to be prepared for installer t
   - ikpMP3.dll
   - irrKlang.NET4.dll
   - Magick.NET-Q8-AnyCPU.dll
-  - Magick.NET-Q8-x64.Native.dll
+  - Magick.NET.Core.dll
+  - Magick.NET.SystemDrawing.dll
+  - Magick.Native-Q8-x64.dll
   - Newtonsoft.Json.dll
   - WeifenLuo.WinFormsUI.Docking.dll
   - AGSEditor.exe.config

@@ -40,7 +40,7 @@ namespace AGS.Editor
             var image = collection[0];
             Color[] cols = new Color[image.ColormapSize];
             for (int i = 0; i < image.ColormapSize; ++i)
-                cols[i] = image.GetColormap(i).ToColor();
+                cols[i] = image.GetColormapColor(i).ToColor();
             return cols;
         }
 

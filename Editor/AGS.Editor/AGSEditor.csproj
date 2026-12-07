@@ -34,8 +34,11 @@
   <ItemGroup>
     <PackageReference Include="DockPanelSuite" Version="3.0.6" />
     <PackageReference Include="DockPanelSuite.ThemeVS2015" Version="3.0.6" />
-    <!-- its advisories are known; the upgrade is docs/refactor/PLAN.md 6.1 step 5a -->
-    <PackageReference Include="Magick.NET-Q8-AnyCPU" Version="7.10.0" NoWarn="NU1901;NU1902;NU1903" />
+    <!-- 14.13.1 and no newer: from 14.14.0 on the native DLL imports WaitOnAddress, which Windows 7 lacks
+         (docs/refactor/PLAN.md 6.1 step 5a); the advisories that remain are known -->
+    <PackageReference Include="Magick.NET-Q8-AnyCPU" Version="14.13.1" NoWarn="NU1901;NU1902;NU1903"
+                      GeneratePathProperty="true" />
+    <PackageReference Include="Magick.NET.SystemDrawing" Version="8.0.22" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.1" />
   </ItemGroup>
   <ItemGroup>
@@ -44,14 +47,20 @@
     <ProjectReference Include="..\AGS.Editor.Core\AGS.Editor.Core.csproj" />
     <ProjectReference Include="..\AGS.Controls\AGS.Controls.csproj" />
   </ItemGroup>
-  <!-- Files copied beside the editor. SDL2.dll has no copy for AnyCPU, as before -->
+  <!-- Files copied beside the editor, and from there beside the tests. SDL2.dll has no copy for AnyCPU, as
+       before. Magick.NET's native DLL of the platform only: the package would copy the three Windows ones
+       (MagickCopyNativeWindows, Editor/Directory.Build.props) -->
   <ItemGroup Condition="'$(Platform)' == 'AnyCPU'">
     <None Include="..\References\ikpMP3.dll;..\References\ikpFlac.dll" Link="%(Filename)%(Extension)"
           CopyToOutputDirectory="Always" />
+    <None Include="$(PkgMagick_NET-Q8-AnyCPU)\runtimes\win-x86\native\Magick.Native-Q8-x86.dll"
+          Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup Condition="'$(Platform)' == 'x64'">
     <None Include="..\References\x64\ikpMP3.dll;..\References\x64\ikpFlac.dll;..\References\x64\SDL2.dll"
           Link="%(Filename)%(Extension)" CopyToOutputDirectory="Always" />
+    <None Include="$(PkgMagick_NET-Q8-AnyCPU)\runtimes\win-x64\native\Magick.Native-Q8-x64.dll"
+          Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <None Update="acsprset.spr" CopyToOutputDirectory="Always" />
