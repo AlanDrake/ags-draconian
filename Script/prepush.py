@@ -646,13 +646,14 @@ def stage_msbuild():
     built = '%d solutions' % len(_solutions) if len(_solutions) == len(SOLUTIONS) else ', '.join(_solutions)
     if 'AGS.Editor.Full' not in _solutions:
         return built
-    # The editor's NUnit tests, when NuGet has restored the runner
-    runners = glob.glob(os.path.join(REPO, 'Solutions', 'packages', 'NUnit.ConsoleRunner.3.*', 'tools', 'nunit3-console.exe'))
-    dll = os.path.join(MSB, '.test', 'x64', 'Release', 'AGS.Editor.Tests.dll')
-    if runners and os.path.isfile(dll):
-        run('msbuild', [runners[0], dll, '--noresult'])
-        return built + ', Editor NUnit'
-    return built + ' (Editor NUnit runner not restored: not run)'
+    # The editor's NUnit tests, through the test adapter the project references; messages in English
+    dotnet = shutil.which('dotnet')
+    if not dotnet:
+        raise NotRun('dotnet not found: %s built, the Editor NUnit tests not run (they need a .NET SDK)' % built)
+    env = dict(os.environ, DOTNET_CLI_UI_LANGUAGE='en', VSLANG='1033')
+    run('msbuild', [dotnet, 'test', os.path.join(MSB, '.test', 'x64', 'Release', 'AGS.Editor.Tests.dll'), '--nologo'],
+        env=env)
+    return built + ', Editor NUnit'
 
 
 def changed_paths(base):

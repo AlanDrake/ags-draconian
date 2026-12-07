@@ -775,18 +775,12 @@ jobs:
           Copy-Item C:\Lib\irrKlang\x64\*.dll Editor\References\x64
 
       - name: Cache NuGet packages
-        id: cache-nuget
         uses: actions/cache@v5
         with:
-          path: Solutions\packages
-          key: nuget-${{ hashFiles('Editor/AGS.Editor.Tests/packages.config') }}
+          path: ~/.nuget/packages
+          key: nuget-${{ hashFiles('Editor/**/*.csproj', 'Editor/Directory.Build.props') }}
 
-      - name: Restore NuGet packages
-        if: steps.cache-nuget.outputs.cache-hit != 'true'
-        shell: cmd
-        run: nuget restore Solutions\AGS.Editor.Full.sln
-
-      # /restore: the SDK-style projects take their packages and their NuGet files from it
+      # /restore: the projects take their packages and their NuGet files from it
       # Debug in a full run only (the plan job)
       - name: Build Editor (Debug)
         if: needs.plan.outputs.full == 'true'
@@ -795,14 +789,13 @@ jobs:
           cd Solutions
           msbuild AGS.Editor.Full.sln /restore /m /p:MultiProcessorCompilation=true /p:PlatformToolset=v143 /p:Configuration=Debug /p:Platform=x64 /maxcpucount /nologo
 
+      # dotnet test runs the built tests through the NUnit adapter beside them
       - name: Run NUnit tests (Debug)
         if: needs.plan.outputs.full == 'true'
         shell: cmd
-        run: |
-          pushd Solutions\packages\NUnit.ConsoleRunner.3.*
-          set RUNNER="%CD%\tools\nunit3-console.exe"
-          popd
-          cmd /v:on /c "!RUNNER! Solutions\.test\x64\Debug\AGS.Editor.Tests.dll --result=TestResult-junit.xml;transform=Editor\AGS.Editor.Tests\nunit3-junit.xslt"
+        env:
+          DOTNET_CLI_UI_LANGUAGE: en
+        run: dotnet test Solutions\.test\x64\Debug\AGS.Editor.Tests.dll --nologo --logger "trx;LogFileName=editor-debug.trx" --results-directory TestResults
 
       - name: Build Editor (Release)
         shell: cmd
@@ -812,19 +805,16 @@ jobs:
 
       - name: Run NUnit tests (Release)
         shell: cmd
-        run: |
-          pushd Solutions\packages\NUnit.ConsoleRunner.3.*
-          set RUNNER="%CD%\tools\nunit3-console.exe"
-          popd
-          cmd /v:on /c "!RUNNER! Solutions\.test\x64\Release\AGS.Editor.Tests.dll --result=TestResult-junit.xml;transform=Editor\AGS.Editor.Tests\nunit3-junit.xslt"
+        env:
+          DOTNET_CLI_UI_LANGUAGE: en
+        run: dotnet test Solutions\.test\x64\Release\AGS.Editor.Tests.dll --nologo --logger "trx;LogFileName=editor-release.trx" --results-directory TestResults
 
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: editor-test-results
-          include-hidden-files: true
-          path: TestResult-junit.xml
+          path: TestResults/*.trx
 
       - name: Upload Editor PDBs
         uses: actions/upload-artifact@v7

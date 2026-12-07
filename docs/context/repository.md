@@ -63,7 +63,7 @@ CI = GitHub Actions since 2026 (`.disabled.cirrus.yml` is the old Cirrus config)
 | Suite | Target | Run |
 |---|---|---|
 | GoogleTest | `common_test` `engine_test` `compiler_test` `tools_test` (CMake `-DAGS_TESTS=ON`; MSBuild `Tests.sln`) | `ctest` in the build dir |
-| NUnit | `Editor/AGS.Editor.Tests` | `nunit3-console` after `AGS.Editor.Full.sln` |
+| NUnit | `Editor/AGS.Editor.Tests` | `dotnet test` on the built `AGS.Editor.Tests.dll` after `AGS.Editor.Full.sln` |
 | auto-test game | `ags-test-games`: `ags4/auto-test`; scripts emit TAP | engine `--gfxdriver Software --no-message-box ...`, then `tappy agstest.tap` (workflows.md) |
 
 Engine coverage ≈ the auto-test game; `engine_test` is 3 files.

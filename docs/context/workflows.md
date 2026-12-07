@@ -36,7 +36,7 @@ Other: `Emscripten/README.md` (emsdk 3.1.74 in CI), `Android/README.md` (Gradle,
 
 ```sh
 cd build && ctest -C Release --output-on-failure     # common_test engine_test compiler_test tools_test
-Solutions\packages\NUnit.ConsoleRunner.3.*\tools\nunit3-console.exe Solutions\.test\x86\Release\AGS.Editor.Tests.dll
+dotnet test Solutions\.test\x86\Release\AGS.Editor.Tests.dll
 ```
 
 Auto-test game (the only end-to-end engine test). Source: `adventuregamestudio/ags-test-games`
