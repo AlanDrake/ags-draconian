@@ -31,7 +31,7 @@ namespace AGS.Editor
         [TestCase("3.0.3.2", 3999901, "3.99.99.1", ExpectedResult = 3999901)] // open-format rooms
         [TestCase("3.0.3.2", 4000019, "4.0.0.19", ExpectedResult = 4000019)]
         [TestCase("4.0.0.20", null, "4.0.0.20", ExpectedResult = 4000020)]    // no index any more
-        [TestCase(AGSEditor.LATEST_XML_VERSION, null, AGSEditor.LATEST_XML_VERSION, ExpectedResult = 4000034)]
+        [TestCase(ProjectFormat.LATEST_XML_VERSION, null, ProjectFormat.LATEST_XML_VERSION, ExpectedResult = 4000034)]
         public int From400IsOpened(string version, int? versionIndex, string editorVersion)
         {
             return ProjectVersion.Check(new System.Version(version), versionIndex, editorVersion);

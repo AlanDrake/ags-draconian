@@ -15,6 +15,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AGS.Types", "..\Editor\AGS.
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AGS.Editor.Tests", "..\Editor\AGS.Editor.Tests\AGS.Editor.Tests.csproj", "{6D85D3E7-5D23-405F-BEF4-6F09A93ABCCC}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AGS.Editor.Core.Tests", "..\Editor\AGS.Editor.Core.Tests\AGS.Editor.Core.Tests.csproj", "{081788C1-A445-40FF-90F9-D005B64EED70}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -71,6 +73,14 @@ Global
 		{6D85D3E7-5D23-405F-BEF4-6F09A93ABCCC}.Release|x64.Build.0 = Release|x64
 		{6D85D3E7-5D23-405F-BEF4-6F09A93ABCCC}.Release|x86.ActiveCfg = Release|Any CPU
 		{6D85D3E7-5D23-405F-BEF4-6F09A93ABCCC}.Release|x86.Build.0 = Release|Any CPU
+		{081788C1-A445-40FF-90F9-D005B64EED70}.Debug|x64.ActiveCfg = Debug|x64
+		{081788C1-A445-40FF-90F9-D005B64EED70}.Debug|x64.Build.0 = Debug|x64
+		{081788C1-A445-40FF-90F9-D005B64EED70}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{081788C1-A445-40FF-90F9-D005B64EED70}.Debug|x86.Build.0 = Debug|Any CPU
+		{081788C1-A445-40FF-90F9-D005B64EED70}.Release|x64.ActiveCfg = Release|x64
+		{081788C1-A445-40FF-90F9-D005B64EED70}.Release|x64.Build.0 = Release|x64
+		{081788C1-A445-40FF-90F9-D005B64EED70}.Release|x86.ActiveCfg = Release|Any CPU
+		{081788C1-A445-40FF-90F9-D005B64EED70}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -24,7 +24,11 @@ items are in OPEN.md ("6.3 MCP").
   resources are named after its class (`ResourceNamesTests`); the project names no resource generator, so
   `Properties/Resources.Designer.cs` is written by hand. MSBuild builds the editor
   (`msbuild /restore Solutions\AGS.Editor.Full.sln`); the tests run with `dotnet test` on the built
-  `AGS.Editor.Tests.dll`.
+  `AGS.Editor.Tests.dll` and `AGS.Editor.Core.Tests.dll`.
+- **The tests are two projects.** `Editor/AGS.Editor.Core.Tests` (`net48` and `net8.0`; `Types/` for the model,
+  `Core/` for the core) references `AGS.Types` and `AGS.Editor.Core` only: **a test that needs no other assembly
+  goes there**, and runs on both frameworks. `Editor/AGS.Editor.Tests` (`net48`) references the editor, and
+  compiles the three helpers both use (`TestProject`, `ProjectSamples`, `SweepValues`) from the other project.
 - **`AGS.Types` and `AGS.Editor.Core` are also built for `net8.0`**
   (`Solutions/.lib/<platform>/<configuration>/net8.0`; `dotnet build` builds the two) **and build on Linux**
   (`ci.yml`, `editor-core-linux`): what only one framework or system has goes behind `#if NET`,

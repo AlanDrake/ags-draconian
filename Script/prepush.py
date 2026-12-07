@@ -122,6 +122,9 @@ SOLUTIONS = ['Compiler.Lib', 'Tests', 'Engine', 'Tools', 'AGS.Editor.Full']  # T
 # The test programs that a solution builds, run after it
 TEST_RUNNERS = {'Compiler.Lib': ['Compiler.Lib.Test.exe'],
                 'Tests': ['Common.Lib.Test.exe', 'Engine.App.Test.exe', 'Engine.Full.Test.exe', 'Tools.Test.exe']}
+# The editor's NUnit assemblies under .test/x64/Release, built by AGS.Editor.Full: the editor's tests, and those of
+# the model and the core (Editor/AGS.Editor.Core.Tests)
+EDITOR_TESTS = ['AGS.Editor.Tests.dll', 'AGS.Editor.Core.Tests.dll']
 # --auto: (pattern of a repository path, the solutions of the msbuild stage that a change there needs). The first
 # pattern found decides; a path with none needs every solution. From what each solution compiles: Tests and
 # Engine are Common.Lib, Engine.App and the test projects; the editor's is Common.Lib and the editor's own
@@ -646,13 +649,13 @@ def stage_msbuild():
     built = '%d solutions' % len(_solutions) if len(_solutions) == len(SOLUTIONS) else ', '.join(_solutions)
     if 'AGS.Editor.Full' not in _solutions:
         return built
-    # The editor's NUnit tests, through the test adapter the project references; messages in English
+    # The editor's NUnit tests, through the test adapter the projects reference; messages in English
     dotnet = shutil.which('dotnet')
     if not dotnet:
         raise NotRun('dotnet not found: %s built, the Editor NUnit tests not run (they need a .NET SDK)' % built)
     env = dict(os.environ, DOTNET_CLI_UI_LANGUAGE='en', VSLANG='1033')
-    run('msbuild', [dotnet, 'test', os.path.join(MSB, '.test', 'x64', 'Release', 'AGS.Editor.Tests.dll'), '--nologo'],
-        env=env)
+    for dll in EDITOR_TESTS:
+        run('msbuild', [dotnet, 'test', os.path.join(MSB, '.test', 'x64', 'Release', dll), '--nologo'], env=env)
     return built + ', Editor NUnit'
 
 

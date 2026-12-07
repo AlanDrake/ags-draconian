@@ -1,6 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
-  <!-- The editor's NUnit tests, run with `dotnet test <output>/AGS.Editor.Tests.dll`. What the projects under
-       Editor/ share is in Editor/Directory.Build.props -->
+  <!-- The editor's NUnit tests, run with `dotnet test <output>/AGS.Editor.Tests.dll`. The tests that need only
+       the model and the core are in Editor/AGS.Editor.Core.Tests. What the projects under Editor/ share is in
+       Editor/Directory.Build.props -->
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
     <RootNamespace>AGS</RootNamespace>
@@ -9,6 +10,12 @@
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="System.Windows.Forms" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- the helpers of the model's and the core's tests that these tests use too -->
+    <Compile Include="..\AGS.Editor.Core.Tests\Core\SweepValues.cs" Link="Shared\SweepValues.cs" />
+    <Compile Include="..\AGS.Editor.Core.Tests\Core\TestProject.cs" Link="Shared\TestProject.cs" />
+    <Compile Include="..\AGS.Editor.Core.Tests\Types\ProjectSamples.cs" Link="Shared\ProjectSamples.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="16.4.0" />

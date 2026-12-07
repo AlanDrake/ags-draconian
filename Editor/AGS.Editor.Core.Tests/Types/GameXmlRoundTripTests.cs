@@ -48,7 +48,7 @@ namespace AGS.Types
         {
             XmlDocument doc = ProjectSamples.LoadDocument(ProjectSamples.FindFile(SampleFile));
             Assert.AreEqual("AGSEditorDocument", doc.DocumentElement.Name);
-            Assert.AreEqual(AGS.Editor.AGSEditor.LATEST_XML_VERSION, doc.DocumentElement.GetAttribute("Version"),
+            Assert.AreEqual(AGS.Editor.ProjectFormat.LATEST_XML_VERSION, doc.DocumentElement.GetAttribute("Version"),
                 "The project format version changed. Regenerate the sample (see the summary of this class).");
         }
 
@@ -73,7 +73,7 @@ namespace AGS.Types
                 var newGame = new XmlDocument();
                 newGame.LoadXml(saved);
                 doc.DocumentElement.ReplaceChild(doc.ImportNode(newGame.DocumentElement, true), oldGame);
-                doc.DocumentElement.SetAttribute("Version", AGS.Editor.AGSEditor.LATEST_XML_VERSION);
+                doc.DocumentElement.SetAttribute("Version", AGS.Editor.ProjectFormat.LATEST_XML_VERSION);
                 var settings = new XmlWriterSettings { Indent = true, Encoding = new UTF8Encoding(false) };
                 using (XmlWriter w = XmlWriter.Create(path, settings))
                     doc.Save(w);
