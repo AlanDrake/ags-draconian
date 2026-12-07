@@ -192,6 +192,11 @@
   <ItemGroup>
     <None Include="packages.config" />
   </ItemGroup>
+  <!-- Magick.NET's native DLL, which the editor's package reference copies beside the editor only -->
+  <ItemGroup>
+    <None Condition="'$(Platform)' == 'x64'" Include="$(AgsFinalOutDir)Magick.NET-Q8-x64.Native.dll"
+          Link="Magick.NET-Q8-x64.Native.dll" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\AGS.Controls\AGS.Controls.csproj">
       <Project>{D937E1F4-1B9F-4567-B28E-EED24AA31C9C}</Project>

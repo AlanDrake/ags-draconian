@@ -24,6 +24,9 @@
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <!-- each project has its Properties/AssemblyInfo.cs -->
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <!-- a form's .resx is named after the class of its .cs, which ComponentResourceManager looks up, not after its
+         folder (Editor/AGS.Editor.Tests/Editor/ResourceNamesTests.cs) -->
+    <EmbeddedResourceUseDependentUponConvention>true</EmbeddedResourceUseDependentUponConvention>
     <!-- Windows PDBs, as the crash dump tools read them -->
     <DebugType>pdbonly</DebugType>
     <DebugType Condition="'$(Configuration)' == 'Debug'">full</DebugType>
