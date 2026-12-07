@@ -1311,6 +1311,35 @@ after the MCP server's `create` and `delete`, option B as recommended. Tag `pre-
 - **Not tried:** the editor's window, a Debug build, Visual Studio's designer on the new projects, CI, the
   laptop (its Build Tools have no .NET SDK).
 
+### 6.1 step 2: the three libraries SDK-style
+
+2026-12-07, Fable 5.2, in the main tree; `4aab59a23`.
+
+- **What:** `AGS.Types`, `AGS.Types.WinForms` and `AGS.Editor.Core` (the last two are newer than the probe)
+  are SDK-style projects for `net47`: 406, 114 and 159 lines of project file became 15, 20 and 21.
+  `Editor/Directory.Build.props` holds what they share (the output layout of
+  `Solutions/AGS.OutputPaths.props`, objects where they were, NuGet's files in `.obj/nuget/<project>`, C# 6,
+  no generated `AssemblyInfo`, Windows PDBs) under the condition `UsingMicrosoftNETSdk`, so an old-style
+  project and `AGS.Native` take nothing from it. The core's Newtonsoft.Json is a `PackageReference`; both
+  `packages.config` files are deleted (the one of `AGS.Types` named a package nothing used). The editor's
+  solution is built with `/restore` (`prepush.py`, `ci.yml`).
+- **Found:** an `obj` or `bin` folder beside the sources, left by a build of an old revision, is taken by
+  the SDK's globs (a second `TargetFrameworkAttribute`): the props file excludes both. An IDE's C# language
+  service restores into `Solutions/.obj/nuget` (ignored now). `s61/dn.py` given a relative tree writes
+  under each project's folder: pass an absolute path.
+- **Differences in the output:** `AGS.Editor.Core.pdb` is new in Release (one debug type for every
+  project; the old project asked for none); `AGS.Types.XML` holds the same lines in another order.
+- **Proof:** identity, PE kind, references, attributes, resource names and sizes and the public and
+  protected members of the six assemblies and the tests are the same as before the step
+  (`.compare/helpers/60/s61/api6.sh`: the probe's listing plus the PE kind, the references, the two newer
+  assemblies and the folders' file lists). The solution in Release x64 and the NUnit suite (1,577 tests:
+  1,552 passed, 25 skipped); the three projects alone in Debug x64 and both AnyCPU configurations, and with
+  `dotnet build`; `compare_projects.py` against the editor of `pre-6.3`: identical on the test game at its
+  five revisions and on the two private games; the window opens the test game; `prepush.py --auto --quick`
+  on the laptop.
+- **Not verified:** CI (the `/restore` lines run first on step 4's probe branch); Visual Studio's project
+  system and designer on the new files; an x86 build of the solution.
+
 ### 6.3 inventory: project load, save and upgrade
 
 2026-12-05, an Opus 5.5 agent, read-only; the cut it led to is PLAN.md 6.3.

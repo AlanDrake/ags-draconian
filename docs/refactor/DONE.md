@@ -343,6 +343,11 @@ a. [x] `Script/refactor_metrics.py` reads a ninja log; the total and the median 
 **Steps of 6.1 SDK-style projects:**
 
 1. [x] The four source files no project compiled are deleted (`[delete]`, done).
+2. [x] **The three libraries** (LOG.md "6.1 step 2"): `Editor/Directory.Build.props` (output paths,
+   `GenerateAssemblyInfo=false`) and `AGS.Types`, `AGS.Types.WinForms` and `AGS.Editor.Core` SDK-style at
+   `net47` (the last two are newer than the probe and were converted beside `AGS.Types`); `/restore` in
+   `prepush.py`'s MSBuild call and in `ci.yml`'s two build lines. Proof: the API and resource comparison
+   of the probe (`.compare/helpers/60/s61/`).
 
 **Steps of 6.3 Logic out of the big UI classes:**
 

@@ -89,7 +89,7 @@ Kept current as tasks land. The open items of finished tasks are in [OPEN.md](OP
 
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
-| 0 | **Phase 6, the editor, on the way to the Avalonia front end (6.8): 6.1 SDK-style projects is next** (tag `pre-6.0-2` is the state before 6.0 step 2), then 6.0 step 3, the plan document of 6.8 and, beside it, 6.7c. To decide or set up before 6.1 step 2: `net48` on the user's machines, the laptop's .NET SDK component, Magick.NET's advisories, a probe branch for step 4. Other decisions waiting, each written out where named: the unreachable upgrade steps (OPEN.md "3.4-2"); what the editor does with a file it cannot read (6.5); the rooms' optional upgrade step (OPEN.md "6.6"). By the user: a run of the editor by hand, with a plugin if one is at hand | `AGS.Types` knows no WinForms; the load and the save are in the core | Fable designs and reviews; Opus, `high`, builds in a worktree (`.compare/helpers/60/`) |
+| 0 | **Phase 6, the editor, on the way to the Avalonia front end (6.8): 6.1 SDK-style projects is next** (tag `pre-6.0-2` is the state before 6.0 step 2), then 6.0 step 3, the plan document of 6.8 and, beside it, 6.7c. 6.1's decisions are made and both machines are set up (its section); its step 2 is done (the three libraries), steps 3 to 5a and 7 are left, step 6 is a question for the user. Other decisions waiting, each written out where named: the unreachable upgrade steps (OPEN.md "3.4-2"); what the editor does with a file it cannot read (6.5); the rooms' optional upgrade step (OPEN.md "6.6"). By the user: a run of the editor by hand, with a plugin if one is at hand | `AGS.Types` knows no WinForms; the load and the save are in the core | Fable designs and reviews; Opus, `high`, builds in a worktree (`.compare/helpers/60/`) |
 | 1 | **4.5 + 3.6**: left `Plugins/agspalrender` (after 7.2), `Engine/gfx/ogl_headers.h`, and the compiler (`Compiler/`), which waits for a plan by function groups | Comments that say what a signature does not (STYLE.md "Comments") | Sonnet, `medium`, parallel subagents; the compiler's plan Fable |
 | 1a | **F.4 Directional walking**: a run in a game, the auto-test case with the test game's next release | A game played with a stick; the design is done (WALK-DIRECTION.md) | Opus 5.5, `high` |
 | 2 | **Upstream, when convenient:** U.10 (sprite renumbering, `SaveDIB`: a PR off `master`), U.11 (the dialogs' separate files, the speech numbering that never returns), U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192); `ags4-41-fixes` (#3227) is merged | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
@@ -264,16 +264,24 @@ Framework-only.
   `dotnet build`; identity, public API and resources of the four assemblies come out the same once two things
   are set, which no test noticed: `EmbeddedResourceUseDependentUponConvention=true` (or 77 form resources get
   their folder in the name and the forms throw at run time) and a direct package reference for Magick.NET in the
-  tests. Steps, each buildable:
-  2. `Editor/Directory.Build.props` (output paths, `GenerateAssemblyInfo=false`) and `AGS.Types` SDK-style at
-     `net47`; `/restore` in `prepush.py`'s MSBuild call. Proof: the API and resource comparison of the probe
-     (`.compare/helpers/60/s61/`).
+  tests. Steps, each buildable (step 2, the three libraries, is done: DONE.md):
   3. `AGS.Controls` and `AGSEditor` with `PackageReference`; proof: the resource names.
   4. The tests; the NUnit runner without `Solutions/packages` (`dotnet test` on the built DLL gave the same
      totals) in `prepush.py` and `ci.yml` (cache key, restore, the runner and the JUnit transform: **CI steps
      that no local run tries**, so a probe branch).
   5. `net48` and `LangVersion` 7.3: `AGS.Native`'s `.vcxproj` must go to v4.8 with them (MSBuild refuses a
      net47 project that references a net48 one), `app.config`'s `sku` too.
+  5a. **Magick.NET 7.10.0 to 14.13.1** (the user's choice; only `GIFLoader/GifDecoder.cs` uses it), after step 5
+     and a behavior commit of its own: on `net47` a `netstandard2.0` package brings 96 facade DLLs into the
+     output, on `net48` none. Before it, a test of the sprite import with an animated GIF (frame count, palette,
+     an indexed frame): none exists. `Magick.NET.SystemDrawing` 8.0.22 comes with it (`ToBitmap`, `ToColor`),
+     `GetColormap` is `GetColormapColor`; the output gets `Magick.NET.Core.dll` and
+     `Magick.NET.SystemDrawing.dll`, the native DLL is `Magick.Native-Q8-x64.dll` (23 MB, was 14): the
+     installer's list and the two `NativeDLL` items follow. Tried in a scratch project for `net48`: the
+     decoder's calls compile and read a three-frame GIF. **14.13.1 and no newer** while D6 holds: from 14.14.0
+     on the native DLL imports `WaitOnAddress`, which Windows 7 lacks (read from the import tables, not run on
+     Windows 7). Of 165 advisories 42 stay (3 high, 20 moderate, 19 low; none from 14.16.0 on): silenced on
+     that package reference alone (`NoWarn="NU1901;NU1902;NU1903"`), in step 3 already for 7.10.0.
   6. Optional, `dotnet build` of the editor itself: needs preserialized resources, which add five DLLs that
      the installer's explicit file list must name. Or the editor stays an MSBuild-only project and
      `dotnet build` is for the UI-free libraries.
@@ -281,10 +289,11 @@ Framework-only.
      6.0 step 2 (LOG.md "6.0 step 2"): the sources of `AGS.Types` compile for both; the core's compile but for
      the access rule of the MCP server's pipe (`Mcp/PipeTransport.cs`: `PipeSecurity` and the constructor that
      takes it are .NET Framework's; .NET has `NamedPipeServerStreamAcl.Create` in a package, Windows only).
-  *To decide or set up before step 2:* the laptop's Build Tools lack the .NET SDK component
-  (`Microsoft.NetCore.Component.SDK`), so its `msbuild` stage would fail; `net48` on the user's machines;
-  Magick.NET 7.10.0 shows 165 advisories under NuGet's audit (upgrade or silence); the probe branch for
-  step 4.
+  *Decided:* Magick.NET is upgraded (step 5a); step 4's probe branch is `probe-6.1-4`, deleted on the remote
+  once its run is read. *Set up:* both of the user's machines have a .NET SDK and the .NET Framework 4.8
+  targeting pack (the laptop's Build Tools got `Microsoft.NetCore.Component.SDK`, SDK 9.0.316, and
+  `Microsoft.Net.Component.4.8.TargetingPack`; a scratch SDK-style project for `net47`, `net48`,
+  `netstandard2.0` and `net8.0` builds there with MSBuild and with `dotnet build`).
 - [ ] **6.2 Format and analyzers.** `dotnet format` once per project (`[format]`,
   `.git-blame-ignore-revs`), `.editorconfig` severities from `suggestion` to `warning`,
   `EnforceCodeStyleInBuild`.
