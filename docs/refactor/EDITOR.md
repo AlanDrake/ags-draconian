@@ -3,7 +3,8 @@
 The rules for code that changes the editor's model: the command stack, property edits, rooms and dialogs as
 documents, the MCP server, and the links of event handlers at a build. Read when changing editor code (`Editor/`)
 or the MCP server. The plan of the editor's split is PLAN.md phase 6 (6.3 has the server's note); how each slice
-went is in LOG.md ("6.3: the MCP server's first slice", "... second slice", "... third slice", "F.8"); its open
+went is in LOG.md ("6.3: the MCP server's first slice", "... second slice", "... third slice", "... `create` and
+`delete`", "F.8"); its open
 items are in OPEN.md ("6.3 MCP").
 
 ## Where things are
@@ -26,6 +27,10 @@ one is open or a build runs.
   undo, redo, the documents that differ from their files; `ProjectFile.Save` marks it).
 - A command's undo checks that the object still holds what it wrote and restores exactly what was there (a missing
   entry as missing).
+- **A command checks, before an undo or a redo writes, that the game still holds its object** (`EntityPaths.Holds`:
+  by reference in the path's lists, so a rename or a new ID does not matter) and throws an `ObjectGoneException`
+  when it does not: the stack then cuts its history, as `ForgetHistory` does, and the error says so. The window's
+  deletes are not commands; this is how the stack learns of one.
 - A new tool text is read as a client reads it: it says what the tool does to files and to the undo history.
 
 ## Property edits
@@ -39,6 +44,22 @@ one is open or a build runs.
 - `ChangesAgainstFilesTests` sweeps every settable property (set, undo: the files are current) and
   `GridParityTests` compares `set` with the same edit in a real `PropertyGrid`: a new property passes both or is
   refused.
+
+## Making and deleting elements
+
+- **An element is made, put into its list and taken out through its list's row in `EntityPaths`** (`New`, `Insert`,
+  `Remove`, with `PlaceAtEnd` and `RemoveRefusal`; a `ListPlace` is where the element is or was: folder, index, ID,
+  z-order). The row renumbers the others and moves what names an ID (`Settings.TextWindowGUI`, `DialogOptionsGUI`,
+  `ThoughtGUI`). The window's New and Delete call the rows, and so does `ListChangeCommand` (the tools `create` and
+  `delete`): a rule written into a component's handler is not seen by a tool.
+- The window's New and Delete are not commands: they keep their questions, panes and selection, and a window delete
+  of a command's object cuts the history (`ObjectGoneException`).
+- **A component follows a command through `BaseComponent.ListChangedByCommand(holder, item, removed)`**, which
+  `McpServerHost` calls for each element after a `ListChangeCommand` ran (turned around for an undo): the project
+  tree, the pane of a removed element, the GUI, view and room panes, the General Settings pane.
+- The rows that have these functions: characters, inventory items, GUIs, a GUI's controls, views, loops, frames, a
+  room's objects. A new kind is its row's functions and a case in the sweep of `ChangesAgainstFilesTests` (create,
+  undo; delete, undo: the files are current).
 
 ## Documents and their files
 

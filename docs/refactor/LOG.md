@@ -7393,6 +7393,42 @@ undo and save equal to before; a 56-sprite page in 170 to 335 ms.
 **Not verified:** the picture in a real client; the sprite manager's pane during a command; an 8-bit sprite of a
 32-bit game through an undo; the in-use refusal in a window.
 
+### 6.3: the MCP server's `create` and `delete`
+
+2026-12-06; rules: EDITOR.md "Making and deleting elements" and "The MCP server"; open items: OPEN.md "6.3 MCP,
+`create` and `delete`" and "6.3 MCP, a command whose object was deleted in the window".
+
+**Before it: a command's object deleted in the window.** A window delete is no command, so an undo wrote into an
+object the game no longer held. A command now checks `EntityPaths.Holds` (by reference, in the path's lists) before
+an undo or a redo writes, and throws `ObjectGoneException`; `CommandStack` cuts its history and the error says so.
+
+**Decided by the user:** the window's New and Delete call the same core functions for the model part and stay off
+the undo stack (the other option, the window's edits as commands, is not built).
+
+**Built**, one cut:
+- The list rows of `EntityPaths` got `New`, `Insert` and `Remove` (renumbering inside, `ListPlace` for the place)
+  for characters, inventory items, GUIs, a GUI's controls, views, loops, frames and a room's objects. Moved into
+  them from the components: the IDs of the others, a control's z-order, a view's ID kept and freed, the three GUI
+  settings that name a GUI by its ID, the view usage report, a new frame's image; the color remap functions went
+  from `ColorMapper` to `GameColors`.
+- `ListChangeCommand`: a create makes each element as the editor's New does and writes its values through a
+  `SetPropertiesCommand`, a refused value takes every element of the call out again; a delete is refused for the
+  player character and a view in use; an undo puts the same objects back at their places and IDs.
+- The tools `create {path, type?, folder?, values}` (one element or a list of them, one undo step) and
+  `delete {path}` (the result names what was renumbered and which settings changed). Their texts were paid for from
+  `set`'s description and the instructions: the bounds of `NoTextIsLongerThanAClientShows` did not move.
+- The window: the components' New and Delete call the rows; `BaseComponent.ListChangedByCommand` lets the tree and
+  the panes follow a command. New in the window: the player character's delete is refused.
+
+**Verified.** The editor's suite (1,575 tests; on the laptop through `prepush.py --auto --quick`, with the tools); wrong changes made on purpose were caught (two for the liveness check, five for the lists). In a real
+editor on the laptop, by saved folders: the window's New against the tool's `create` for a character, an inventory
+item, both GUI types, a view, a loop, a frame, a drawn button and a room object; the window's delete against the
+tool's and against the editor of `pre-6.3`, the GUI settings included; the refusals; the tree, the panes, the
+General Settings pane and the room pane's layers after `create`, `delete`, `undo` and `redo`; the history cut after
+a window delete; a user's session with a reopen.
+
+**Not verified:** OPEN.md's "Not run" of the two lines above.
+
 ### The push of 2026-12-05 and the start of phase 6
 
 - **Pushed:** `949e2eaf6..770dfa6f3` (39 commits: 4.4 for the graphics drivers, 4.5 batch 10, the debug-only

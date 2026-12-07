@@ -89,7 +89,7 @@ Kept current as tasks land. The open items of finished tasks are in [OPEN.md](OP
 
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
-| 0 | **Phase 6, the editor: the MCP server's `create` and `delete`** (6.3), design first. Decisions waiting, each written out where named: 6.0 step 2 (abstract or move the plugin surface); the unreachable upgrade steps (OPEN.md "3.4-2"); 6.1's `net48`, the laptop's .NET SDK component and a probe branch; what the editor does with a file it cannot read (6.5); the rooms' optional upgrade step (OPEN.md "6.6"). By the user: a run of the editor by hand | The load and the save are in the core | Fable designs and reviews; Opus, `high`, builds in a worktree (`.compare/helpers/60/`) |
+| 0 | **Phase 6, the editor: the user chooses what follows the MCP server's `create` and `delete`** (6.3's note lists what the server lacks, 6.4 is the next task). Decisions waiting, each written out where named: 6.0 step 2 (abstract or move the plugin surface); the unreachable upgrade steps (OPEN.md "3.4-2"); 6.1's `net48`, the laptop's .NET SDK component and a probe branch; what the editor does with a file it cannot read (6.5); the rooms' optional upgrade step (OPEN.md "6.6"). By the user: a run of the editor by hand | The load and the save are in the core | Fable designs and reviews; Opus, `high`, builds in a worktree (`.compare/helpers/60/`) |
 | 1 | **4.5 + 3.6**: left `Plugins/agspalrender` (after 7.2), `Engine/gfx/ogl_headers.h`, and the compiler (`Compiler/`), which waits for a plan by function groups | Comments that say what a signature does not (STYLE.md "Comments") | Sonnet, `medium`, parallel subagents; the compiler's plan Fable |
 | 1a | **F.4 Directional walking**: a run in a game, the auto-test case with the test game's next release | A game played with a stick; the design is done (WALK-DIRECTION.md) | Opus 5.5, `high` |
 | 2 | **Upstream, when convenient:** U.10 (sprite renumbering, `SaveDIB`: a PR off `master`), U.11 (the dialogs' separate files, the speech numbering that never returns), U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192); `ags4-41-fixes` (#3227) is merged | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
@@ -326,8 +326,9 @@ Framework-only.
   *The first step* (load, save and upgrade in the core, cuts 1 to 4) is done; `InitSpritesAfterGameLoad` and
   the sprite file stay in the UI until 6.7.
   *The MCP server* (EDITOR.md): built are `get_state`, `list`, `describe`, `get`, `set`, `undo`, `redo`,
-  `save_all`, `build`, `compile`, `picture`, `import_sprites`, `replace_sprites`. Left: `create`, `delete`,
-  `find_usages`, `render` of a GUI (after 6.7), `show`, `run`, a reload of the project (OPEN.md "6.3 MCP"). Still refused by `set`, each with where it is changed: a room's number and mask resolution,
+  `save_all`, `build`, `compile`, `picture`, `import_sprites`, `replace_sprites`, `create`, `delete` (characters,
+  inventory items, GUIs and their controls, views with loops and frames, a room's objects). Left: `create` and
+  `delete` of the other kinds (OPEN.md "6.3 MCP, `create` and `delete`"), `find_usages`, `render` of a GUI (after 6.7), `show`, `run`, a reload of the project (OPEN.md "6.3 MCP"). Still refused by `set`, each with where it is changed: a room's number and mask resolution,
   the custom property schema, the build targets, a font's file, color depth, resolution, text format, a
   script's module information.
 - [ ] **6.4 Constructor injection over `Factory`** (965 references); `Factory` stays as the
