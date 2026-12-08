@@ -106,7 +106,9 @@ What the runs showed that the plan has to answer:
   `AGS.Editor.Core.Tests`; `LangVersion` 8.0 under the condition `'$(TargetFramework)' == 'net10.0'` in
   `Editor/Directory.Build.props`; `dotnet-version: 10.0.x` in `ci.yml`'s `editor-core-linux`;
   `Script/linux_jobs.sh editor`; the texts that name `net8.0` (`prepush.py`, EDITOR.md, AGENTS.md); the
-  .NET 10 SDK in the desktop's WSL (it has 8.0 only; the laptop's has none).
+  .NET 10 SDK in the WSL of the desktop and the laptop. Visual Studio 2022's `MSBuild.exe` cannot build for
+  `net10.0` (measured: NETSDK1045, it takes the .NET 9 SDK), so the solutions build `net48` alone and
+  `dotnet build` the `net10.0` target (EDITOR.md "Where things are").
   *Done when:* the tests of the model and the core pass for `net48` and `net10.0` on Windows and for
   `net10.0` on Linux, and the `net48` assemblies have the public API they had (`.compare/helpers/60/s61/api6.sh`).
 - **0b. Stored paths with `/`.** In `ProjectPaths.MakeSourcePathsRelative`, which runs at every load over the

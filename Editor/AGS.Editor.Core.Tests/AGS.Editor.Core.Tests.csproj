@@ -1,11 +1,12 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <!-- The NUnit tests of the model and the core (AGS.Types, AGS.Editor.Core), for both of their frameworks. They
-       reference no other assembly of the editor, so they build and run on Linux and macOS too (net8.0): a test
+       reference no other assembly of the editor, so they build and run on Linux and macOS too (net10.0): a test
        that needs the editor, a control or a bitmap goes to Editor/AGS.Editor.Tests. Run with
-       `dotnet test <output>/AGS.Editor.Core.Tests.dll`; the net8.0 build is in the folder net8.0 beside the
-       net48 one. What the projects under Editor/ share is in Editor/Directory.Build.props -->
+       `dotnet test <output>/AGS.Editor.Core.Tests.dll`; the net10.0 build, which `dotnet build` makes and the
+       solutions do not, is in the folder net10.0 beside the net48 one. What the projects under Editor/ share,
+       the two frameworks too, is in Editor/Directory.Build.props -->
   <PropertyGroup>
-    <TargetFrameworks>net48;net8.0</TargetFrameworks>
+    <TargetFrameworks>$(AgsLibraryFrameworks)</TargetFrameworks>
     <RootNamespace>AGS</RootNamespace>
     <OutputPath>$(AgsTestOutDir)</OutputPath>
     <OutputPath Condition="'$(TargetFramework)' != 'net48'">$(AgsTestOutDir)$(TargetFramework)\</OutputPath>

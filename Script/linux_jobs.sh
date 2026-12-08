@@ -7,8 +7,8 @@
 #                                     game, which the workflow runs too, is left to it and to the
 #                                     sanitizers job below: it would add two minutes to every run)
 #   Script/linux_jobs.sh editor       ci.yml "Editor core (.NET, Linux)": the tests of the editor's model
-#                                     and core (Editor/AGS.Editor.Core.Tests) built for net8.0; exit
-#                                     code 3 without a .NET SDK
+#                                     and core (Editor/AGS.Editor.Core.Tests) built for net10.0; exit
+#                                     code 3 without a .NET 10 SDK
 #   Script/linux_jobs.sh sanitizers   analysis.yml "Sanitizers (ASan, UBSan)": unit tests and the
 #                                     auto-test game; exit code 1 if there is any finding
 #   Script/linux_jobs.sh coverage     analysis.yml "Coverage": the same runs, a table per directory
@@ -19,7 +19,7 @@
 #
 # Keep the commands in step with the workflows. Needs the packages their "Set up ..." steps install
 # (clang and llvm for coverage) and, for the jobs that run the game, tap.py (on PATH or in ~/venv).
-# The editor job needs the .NET 8 SDK alone (dotnet on PATH or in ~/.dotnet).
+# The editor job needs the .NET 10 SDK alone (dotnet on PATH or in ~/.dotnet).
 #
 # AGS_JOBS_WORK   build trees, logs and reports (default: ~/build)
 # AGS_AUTO_TEST   a checkout of the auto-test project (default: cloned into the work directory at
@@ -101,9 +101,13 @@ job_editor() {
         echo "no .NET SDK: dotnet is neither on PATH nor in ~/.dotnet" >&2
         exit 3
     fi
+    if ! dotnet --list-sdks | grep -q '^10\.'; then
+        echo "no .NET 10 SDK: dotnet has $(dotnet --list-sdks | cut -d' ' -f1 | tr '\n' ' ')" >&2
+        exit 3
+    fi
     export DOTNET_CLI_TELEMETRY_OPTOUT=1
     step "editor core tests" dotnet test "$SRC/Editor/AGS.Editor.Core.Tests/AGS.Editor.Core.Tests.csproj" \
-        -c Release -f net8.0 --nologo
+        -c Release -f net10.0 --nologo
 }
 
 sanitizers_unit_tests() {

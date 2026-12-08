@@ -250,7 +250,7 @@ Framework-only.
   `EnforceCodeStyleInBuild`.
 - [ ] **6.3 Logic out of the big UI classes** (`RoomsComponent.cs` 3,113 lines, `ScintillaWrapper.cs`
   3,040, `GUIController.cs` 2,120, `SpriteSelector.cs` 2,045, `AGSEditor.cs` 1,920) into a new
-  `AGS.Editor.Core` (`netstandard2.0` + `net8.0`, no WinForms or `System.Drawing`), tested there.
+  `AGS.Editor.Core` (`net48` + `net10.0`, no WinForms or `System.Drawing`), tested there.
   Start with project load/save/upgrade (`UpgradeGameManager`). The build does **not** move there: the
   editor runs the tools (D7, 6.7d), so `Tasks.cs` and `BuildTargets/` shrink to "save, run
   `agsbuild`, show results".
@@ -326,7 +326,7 @@ Framework-only.
     tests in `Editor/native/test/`, plus a pixel comparison of the GUI and font output against the
     C++/CLI bridge before 6.7e switches (ags-for-mac's GUI test checks only sizes).
   - [ ] **6.7e Switch to the C library** via a C# P/Invoke wrapper in `AGS.Editor.Core` (`net48` and
-    `net8.0`), one area at a time (sprites, rooms, fonts, GUI previews), each covered by 6.6 tests;
+    `net10.0`), one area at a time (sprites, rooms, fonts, GUI previews), each covered by 6.6 tests;
     view and sprite drawing move to the UI at the same time.
   - [ ] **6.7f Delete `AGS.Native`.**
 

@@ -25,8 +25,13 @@ items are in OPEN.md ("6.3 MCP").
   resources are named after its class (`ResourceNamesTests`); the project names no resource generator, so
   `Properties/Resources.Designer.cs` is written by hand. MSBuild builds the editor
   (`msbuild /restore Solutions\AGS.Editor.Full.sln`); the tests run with `dotnet test` on the built
-  `AGS.Editor.Tests.dll` and `AGS.Editor.Core.Tests.dll`.
-- **The tests are two projects.** `Editor/AGS.Editor.Core.Tests` (`net48` and `net8.0`; `Types/` for the model,
+  `AGS.Editor.Tests.dll` and `AGS.Editor.Core.Tests.dll`. **The solutions build `net48` alone:** the .NET 10 SDK
+  needs MSBuild 18, and Visual Studio 2022's `MSBuild.exe` takes an older SDK, which fails on `net10.0`
+  (NETSDK1045). The frameworks of the three projects built for both are one property of
+  `Editor/Directory.Build.props` (`AgsLibraryFrameworks`), `net48` under `MSBuild.exe`; `dotnet build
+  Editor/AGS.Editor.Core.Tests/AGS.Editor.Core.Tests.csproj -f net10.0 -p:Platform=x64` builds the other into
+  the folder `net10.0` beside the first (`prepush.py`'s `msbuild` stage and CI's Windows editor job do).
+- **The tests are two projects.** `Editor/AGS.Editor.Core.Tests` (`net48` and `net10.0`; `Types/` for the model,
   `Core/` for the core) references `AGS.Types` and `AGS.Editor.Core` only: **a test that needs no other assembly
   goes there**, and runs on both frameworks. `Editor/AGS.Editor.Tests` (`net48`) references the editor, and
   compiles the three helpers both use (`TestProject`, `ProjectSamples`, `SweepValues`) from the other project.
@@ -35,8 +40,9 @@ items are in OPEN.md ("6.3 MCP").
   `Path.GetTempPath()`, and where its system cannot make what it tests it ends with `Assert.Ignore`
   (`ProjectSamples.NeedsAnOpenFileToBeHeld`), never with `[Platform]`: NUnit 3.12 on .NET then leaves the whole
   fixture out, without a word.
-- **`AGS.Types` and `AGS.Editor.Core` are also built for `net8.0`**
-  (`Solutions/.lib/<platform>/<configuration>/net8.0`; `dotnet build` builds the two) **and build on Linux**
+- **`AGS.Types` and `AGS.Editor.Core` are also built for `net10.0`**
+  (`Solutions/.lib/<platform>/<configuration>/net10.0`; `dotnet build` builds the two; their source stays
+  C# 7.3 and that target compiles as C# 8, which .NET's `ICustomTypeDescriptor` needs) **and build on Linux**
   (`ci.yml`, `editor-core-linux`): what only one framework or system has goes behind `#if NET`,
   `#if NETFRAMEWORK` or `OperatingSystem.IsWindows()`, as the pipe's access rule does
   (`Mcp/PipeTransport.cs`); a file is named with the case it has on disk.

@@ -40,11 +40,13 @@ anyway). Among the stages that build, a failed one does not stop the later ones;
   linux    the CI's "Linux (GCC)" job (Script/linux_jobs.sh gcc): GCC build with warnings as errors,
            header check and ctest. On Windows it runs in a WSL 2 distro, on a copy of the working tree
   editorcore  the CI's "Editor core (.NET, Linux)" job (Script/linux_jobs.sh editor): the tests of the
-           editor's model and core built for net8.0 and run on Linux, where a path, a line end and an
-           open file are not Windows'. In the WSL 2 distro as `linux`; needs the .NET 8 SDK there
+           editor's model and core built for net10.0 and run on Linux, where a path, a line end and an
+           open file are not Windows'. In the WSL 2 distro as `linux`; needs the .NET 10 SDK there
   msbuild  the solutions the CI builds (Compiler.Lib, Tests, Engine, Tools, Compiler.App, Editor.Full;
            x64 Release) with their test runners, into .tidy/prepush/msb so that the PDBs of the
-           regular Solutions/.build are not overwritten
+           regular Solutions/.build are not overwritten; after the editor's solution, `dotnet build` for
+           what MSBuild.exe does not build (EDITOR_DOTNET_BUILDS; needs the .NET 10 SDK), then the
+           editor's NUnit tests
 
 --auto (PLAN.md 2.9) runs only the stages that the changed files need: the paths that differ between
 the base revision and the working tree (the unpushed commits, the uncommitted and the untracked files;
@@ -87,7 +89,7 @@ as NOT RUN and makes the exit code non-zero: "not verified" is not "passed". Bui
 the git-ignored .tidy/prepush. Stages that do not apply to the platform are skipped silently.
 
 The Linux stages need a WSL 2 distro (--wsl-distro, $AGS_WSL_DISTRO, default Ubuntu-24.04, the CI's
-ubuntu-latest) with what Script/linux_jobs.sh lists (`editorcore`: the .NET 8 SDK, on PATH or in
+ubuntu-latest) with what Script/linux_jobs.sh lists (`editorcore`: the .NET 10 SDK, on PATH or in
 ~/.dotnet). The working tree, uncommitted and untracked
 files included, goes there as a commit under refs/prepush/worktree (no branch or index changes),
 checked out in ~/ags-draconian; the build trees are in ~/build. On Linux the stages run in place,
@@ -126,9 +128,12 @@ SOLUTIONS = ['Compiler.Lib', 'Tests', 'Engine', 'Tools', 'AGS.Editor.Full']  # T
 # The test programs that a solution builds, run after it
 TEST_RUNNERS = {'Compiler.Lib': ['Compiler.Lib.Test.exe'],
                 'Tests': ['Common.Lib.Test.exe', 'Engine.App.Test.exe', 'Engine.Full.Test.exe', 'Tools.Test.exe']}
-# The editor's NUnit assemblies under .test/x64/Release, built by AGS.Editor.Full: the editor's tests, and those of
-# the model and the core (Editor/AGS.Editor.Core.Tests) for .NET Framework and for .NET
-EDITOR_TESTS = ['AGS.Editor.Tests.dll', 'AGS.Editor.Core.Tests.dll', os.path.join('net8.0', 'AGS.Editor.Core.Tests.dll')]
+# What `dotnet build` builds after AGS.Editor.Full, into the same folders: (project, framework). Visual Studio
+# 2022's MSBuild.exe cannot build for net10.0 (Editor/Directory.Build.props, AgsLibraryFrameworks)
+EDITOR_DOTNET_BUILDS = [('Editor/AGS.Editor.Core.Tests/AGS.Editor.Core.Tests.csproj', 'net10.0')]
+# The editor's NUnit assemblies under .test/x64/Release: the editor's tests, and those of the model and the core
+# (Editor/AGS.Editor.Core.Tests) for .NET Framework, built by AGS.Editor.Full, and for .NET
+EDITOR_TESTS = ['AGS.Editor.Tests.dll', 'AGS.Editor.Core.Tests.dll', os.path.join('net10.0', 'AGS.Editor.Core.Tests.dll')]
 # --auto: (pattern of a repository path, the solutions of the msbuild stage that a change there needs). The first
 # pattern found decides; a path with none needs every solution. From what each solution compiles: Tests and
 # Engine are Common.Lib, Engine.App and the test projects; the editor's is Common.Lib and the editor's own
@@ -585,7 +590,7 @@ def stage_editorcore():
         linux_job('editorcore', 'editor')
     except subprocess.CalledProcessError as e:
         if e.returncode == NO_DOTNET_SDK:
-            raise NotRun('no .NET 8 SDK where the Linux stages run (dotnet on PATH or in ~/.dotnet)')
+            raise NotRun('no .NET 10 SDK where the Linux stages run (dotnet on PATH or in ~/.dotnet)')
         raise
     return last_match('editorcore', 'Passed!')
 
@@ -676,6 +681,12 @@ def stage_msbuild():
     if not dotnet:
         raise NotRun('dotnet not found: %s built, the Editor NUnit tests not run (they need a .NET SDK)' % built)
     env = dict(os.environ, DOTNET_CLI_UI_LANGUAGE='en', VSLANG='1033')
+    sdks = subprocess.run([dotnet, '--list-sdks'], capture_output=True, text=True).stdout
+    if not re.search(r'^10\.', sdks, re.M):
+        raise NotRun('no .NET 10 SDK: %s built, the Editor NUnit tests not run' % built)
+    for project, framework in EDITOR_DOTNET_BUILDS:
+        run('msbuild', [dotnet, 'build', os.path.join(REPO, *project.split('/')), '-c', 'Release', '-f', framework,
+                        '-p:Platform=x64', '-p:AgsSolutionsDir=' + out_dir, '--nologo', '-v:minimal'], env=env)
     for dll in EDITOR_TESTS:
         run('msbuild', [dotnet, 'test', os.path.join(MSB, '.test', 'x64', 'Release', dll), '--nologo'], env=env)
     return built + ', Editor NUnit'

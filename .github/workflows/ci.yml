@@ -780,6 +780,13 @@ jobs:
           path: ~/.nuget/packages
           key: nuget-${{ hashFiles('Editor/**/*.csproj', 'Editor/Directory.Build.props') }}
 
+      # For the `dotnet build` steps below: Visual Studio 2022's MSBuild.exe cannot build for net10.0, and takes an
+      # older SDK of the image whatever is installed here (Editor/Directory.Build.props, AgsLibraryFrameworks)
+      - name: Set up the .NET 10 SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
       # /restore: the projects take their packages and their NuGet files from it
       # Debug in a full run only (the plan job)
       - name: Build Editor (Debug)
@@ -788,6 +795,15 @@ jobs:
         run: |
           cd Solutions
           msbuild AGS.Editor.Full.sln /restore /m /p:MultiProcessorCompilation=true /p:PlatformToolset=v143 /p:Configuration=Debug /p:Platform=x64 /maxcpucount /nologo
+
+      # The solution builds the model, the core and their tests for .NET Framework; dotnet build for .NET, into
+      # the folder net10.0 beside them
+      - name: Build the model, the core and their tests for .NET 10 (Debug)
+        if: needs.plan.outputs.full == 'true'
+        shell: cmd
+        env:
+          DOTNET_CLI_UI_LANGUAGE: en
+        run: dotnet build Editor\AGS.Editor.Core.Tests\AGS.Editor.Core.Tests.csproj -c Debug -f net10.0 -p:Platform=x64 --nologo
 
       # dotnet test runs the built tests through the NUnit adapter beside them: the editor's, then those of the
       # model and the core (Editor/AGS.Editor.Core.Tests) for .NET Framework and for .NET; every assembly runs, and
@@ -801,7 +817,7 @@ jobs:
           set FAILED=0
           dotnet test Solutions\.test\x64\Debug\AGS.Editor.Tests.dll --nologo --logger "trx;LogFileName=editor-debug.trx" --results-directory TestResults || set FAILED=1
           dotnet test Solutions\.test\x64\Debug\AGS.Editor.Core.Tests.dll --nologo --logger "trx;LogFileName=editor-core-debug.trx" --results-directory TestResults || set FAILED=1
-          dotnet test Solutions\.test\x64\Debug\net8.0\AGS.Editor.Core.Tests.dll --nologo --logger "trx;LogFileName=editor-core-net8-debug.trx" --results-directory TestResults || set FAILED=1
+          dotnet test Solutions\.test\x64\Debug\net10.0\AGS.Editor.Core.Tests.dll --nologo --logger "trx;LogFileName=editor-core-net10-debug.trx" --results-directory TestResults || set FAILED=1
           exit /b %FAILED%
 
       - name: Build Editor (Release)
@@ -809,6 +825,12 @@ jobs:
         run: |
           cd Solutions
           msbuild AGS.Editor.Full.sln /restore /m /p:MultiProcessorCompilation=true /p:PlatformToolset=v143 /p:Configuration=Release /p:Platform=x64 /maxcpucount /nologo
+
+      - name: Build the model, the core and their tests for .NET 10 (Release)
+        shell: cmd
+        env:
+          DOTNET_CLI_UI_LANGUAGE: en
+        run: dotnet build Editor\AGS.Editor.Core.Tests\AGS.Editor.Core.Tests.csproj -c Release -f net10.0 -p:Platform=x64 --nologo
 
       - name: Run NUnit tests (Release)
         shell: cmd
@@ -818,7 +840,7 @@ jobs:
           set FAILED=0
           dotnet test Solutions\.test\x64\Release\AGS.Editor.Tests.dll --nologo --logger "trx;LogFileName=editor-release.trx" --results-directory TestResults || set FAILED=1
           dotnet test Solutions\.test\x64\Release\AGS.Editor.Core.Tests.dll --nologo --logger "trx;LogFileName=editor-core-release.trx" --results-directory TestResults || set FAILED=1
-          dotnet test Solutions\.test\x64\Release\net8.0\AGS.Editor.Core.Tests.dll --nologo --logger "trx;LogFileName=editor-core-net8-release.trx" --results-directory TestResults || set FAILED=1
+          dotnet test Solutions\.test\x64\Release\net10.0\AGS.Editor.Core.Tests.dll --nologo --logger "trx;LogFileName=editor-core-net10-release.trx" --results-directory TestResults || set FAILED=1
           exit /b %FAILED%
 
       - name: Upload test results
@@ -879,22 +901,21 @@ jobs:
         with:
           persist-credentials: false
 
-      # The runner's image has it today; .NET 8 is past its end of support and will leave the image
-      - name: Set up the .NET 8 SDK
+      - name: Set up the .NET 10 SDK
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
-      - name: Build AGS.Types and AGS.Editor.Core for net8.0
+      - name: Build AGS.Types and AGS.Editor.Core for net10.0
         env:
           DOTNET_CLI_TELEMETRY_OPTOUT: 1
-        run: dotnet build Editor/AGS.Editor.Core/AGS.Editor.Core.csproj -c Release -f net8.0 --nologo
+        run: dotnet build Editor/AGS.Editor.Core/AGS.Editor.Core.csproj -c Release -f net10.0 --nologo
 
       - name: Run the tests of the model and the core
         env:
           DOTNET_CLI_TELEMETRY_OPTOUT: 1
         run: >
-          dotnet test Editor/AGS.Editor.Core.Tests/AGS.Editor.Core.Tests.csproj -c Release -f net8.0 --nologo
+          dotnet test Editor/AGS.Editor.Core.Tests/AGS.Editor.Core.Tests.csproj -c Release -f net10.0 --nologo
           --logger "trx;LogFileName=editor-core-linux.trx" --results-directory TestResults
 
       - name: Upload the test results

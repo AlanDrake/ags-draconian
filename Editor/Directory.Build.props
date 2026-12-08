@@ -14,6 +14,15 @@
   <PropertyGroup Condition="'$(UsingMicrosoftNETSdk)' == 'true'">
     <Platforms>AnyCPU;x64</Platforms>
     <LangVersion>7.3</LangVersion>
+    <!-- The source stays C# 7.3. .NET 9 gave ICustomTypeDescriptor members with a default implementation, and a
+         class that implements such an interface compiles from C# 8 on (CS8706) -->
+    <LangVersion Condition="'$(TargetFramework)' == 'net10.0'">8.0</LangVersion>
+    <!-- The frameworks of the model, the core and their tests (AGS.Types, AGS.Editor.Core, AGS.Editor.Core.Tests:
+         TargetFrameworks). The .NET 10 SDK needs MSBuild 18, and Visual Studio 2022's MSBuild.exe (17.14) takes an
+         older SDK, which fails on net10.0 (NETSDK1045): MSBuild.exe, so the solutions, builds net48 alone, and
+         `dotnet build` both -->
+    <AgsLibraryFrameworks>net48;net10.0</AgsLibraryFrameworks>
+    <AgsLibraryFrameworks Condition="'$(MSBuildRuntimeType)' == 'Full'">net48</AgsLibraryFrameworks>
     <!-- NuGet's files of a project, one set for every configuration; the objects where they always were -->
     <BaseIntermediateOutputPath>$(AgsSolutionsDir).obj\nuget\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
     <IntermediateOutputPath>$(AgsObjDir)</IntermediateOutputPath>
@@ -34,10 +43,9 @@
     <DebugType>pdbonly</DebugType>
     <DebugType Condition="'$(Configuration)' == 'Debug'">full</DebugType>
   </PropertyGroup>
-  <!-- The model and the core are also built for .NET (AGS.Types, AGS.Editor.Core: TargetFrameworks), which
-       nothing on Windows runs yet: beside the static libraries, in a folder of the framework's name, as
-       portable code with portable PDBs (no other system writes a Windows PDB). A project with one target
-       has no TargetFramework here yet, and is net48 -->
+  <!-- The model and the core are also built for .NET (AgsLibraryFrameworks above): beside the static
+       libraries, in a folder of the framework's name, as portable code with portable PDBs (no other system
+       writes a Windows PDB). A project with one target has no TargetFramework here yet, and is net48 -->
   <PropertyGroup Condition="'$(UsingMicrosoftNETSdk)' == 'true' and '$(TargetFramework)' != '' and '$(TargetFramework)' != 'net48'">
     <IntermediateOutputPath>$(AgsObjDir)$(TargetFramework)\</IntermediateOutputPath>
     <OutputPath>$(AgsLibOutDir)$(TargetFramework)\</OutputPath>

@@ -84,8 +84,8 @@ from `EditorContentPanel`, build `MenuCommand`s with `Keys`, receive `IGUIContro
 property-grid part (step 1 below) leaves plugins untouched, except a plugin that puts AGS's own UI editor
 types on its properties.
 
-Compatibility rules ags-for-mac had to establish for .NET Core and non-Windows, all relevant to 6.1's
-`net8.0` build and to tests on Linux (6.0/6.3): `Encoding.Default`; the XML encoding name written as
+Compatibility rules ags-for-mac had to establish for .NET Core and non-Windows, all relevant to the
+libraries' .NET build (6.1; `net10.0` since 6.8) and to tests on Linux (6.0/6.3): `Encoding.Default`; the XML encoding name written as
 `Windows-1252` (Framework casing) not `windows-1252`; `Path.GetInvalidFileNameChars()` rejects only `/`
 and NUL off Windows; `Environment.NewLine`; stored paths keep `\`; the current directory is the game folder
 while a project is open.

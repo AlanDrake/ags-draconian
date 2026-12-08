@@ -16,7 +16,7 @@ The following are instructions on how to build the Engine and Editor from the so
   - libtheora-1.0 or higher ([Download](https://www.xiph.org/downloads/))
   - libvorbis-1.2.0 or higher ([Download](https://www.xiph.org/downloads/))
 - Specifically for the Editor:
-  - Visual Studio 2022 version 17.8 or higher with the components ".NET SDK" and ".NET Framework 4.8 targeting pack": the Editor's projects are SDK-style, target .NET Framework 4.8, and two of its libraries are also built for .NET 8.
+  - Visual Studio 2022 version 17.8 or higher with the components ".NET SDK" and ".NET Framework 4.8 targeting pack": the Editor's projects are SDK-style and target .NET Framework 4.8. Two of its libraries and their tests are also built for .NET 10, by `dotnet build` with the .NET 10 SDK and not by the solutions (Visual Studio 2022 cannot build for it); the Editor itself needs neither.
   - irrKlang 1.6 (64-bit) assembly pack for .NET 4.7 ([Download](https://www.ambiera.com/irrklang/downloads.html)).
 - To build Windows installer:
   - Inno Setup 6.2.2 or higher ([Download](http://www.jrsoftware.org/isdl.php))
