@@ -373,6 +373,17 @@ void FixupPath(String &path)
     path.MergeSequences('/');
 }
 
+String MakeStoredPath(const String &path)
+{
+    const char *name = path.GetCStr();
+    const bool has_drive = ((name[0] >= 'a' && name[0] <= 'z') || (name[0] >= 'A' && name[0] <= 'Z')) && name[1] == ':';
+    if (name[0] == '/' || name[0] == '\\' || has_drive)
+        return path;
+    String stored = path;
+    stored.Replace('\\', '/');
+    return stored;
+}
+
 String MakePathNoSlash(const String &path)
 {
     String dir_path = path;

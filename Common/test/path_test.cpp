@@ -147,6 +147,22 @@ TEST(Path, IsSameOrSubDirOfAbsolutePaths)
     EXPECT_FALSE(Path::IsSameOrSubDir(Concat(root, "/\xC3\xA9/"), Concat(root, "/\xC3\xA8/x")));
 }
 
+TEST(Path, MakeStoredPath)
+{
+    // The same answers on every system
+    EXPECT_STREQ("Music/theme.ogg", Path::MakeStoredPath("Music\\theme.ogg").GetCStr());
+    EXPECT_STREQ("Music/theme.ogg", Path::MakeStoredPath("Music/theme.ogg").GetCStr());
+    EXPECT_STREQ("../shared/Art/hero.png", Path::MakeStoredPath("..\\shared/Art\\hero.png").GetCStr());
+    EXPECT_STREQ("theme.ogg", Path::MakeStoredPath("theme.ogg").GetCStr());
+    EXPECT_STREQ("", Path::MakeStoredPath("").GetCStr());
+    // Absolute on some system: as it is
+    EXPECT_STREQ("C:\\Fonts\\arial.ttf", Path::MakeStoredPath("C:\\Fonts\\arial.ttf").GetCStr());
+    EXPECT_STREQ("c:Fonts\\arial.ttf", Path::MakeStoredPath("c:Fonts\\arial.ttf").GetCStr());
+    EXPECT_STREQ("\\\\server\\share\\a.png", Path::MakeStoredPath("\\\\server\\share\\a.png").GetCStr());
+    EXPECT_STREQ("\\Art\\a.png", Path::MakeStoredPath("\\Art\\a.png").GetCStr());
+    EXPECT_STREQ("/home/ags/Art\\a.png", Path::MakeStoredPath("/home/ags/Art\\a.png").GetCStr());
+}
+
 TEST(Path, MakeAbsolutePathOfRelativePaths)
 {
     const String cur = CurrentDirPrefix();
@@ -291,6 +307,14 @@ TEST(Path, IsSameOrSubDirWithDrives)
 }
 
 #else // !AGS_PLATFORM_OS_WINDOWS
+
+// Read from the code, not run on Windows
+TEST(Path, AStoredPathWithBackslashesNamesTheFileOnPosix)
+{
+    // What a project written on Windows may hold: read as it is, the whole text is one file name here
+    EXPECT_TRUE(Path::IsOnlyFilename("Music\\theme.ogg"));
+    EXPECT_FALSE(Path::IsOnlyFilename(Path::MakeStoredPath("Music\\theme.ogg")));
+}
 
 // Read from the code, not run on Windows
 TEST(Path, MakeAbsolutePathOfBackslashesOnPosix)

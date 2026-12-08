@@ -1538,7 +1538,7 @@ static const XmlField<AudioClipXml> kAudioClipFields[] = {
     {"Index", Read<&AudioClipXml::Index>},
     {"Properties", ReadElement<&AudioClipXml::Properties, ReadPropertyList>},
     {"ScriptName", nullptr}, // the entity reference
-    {"SourceFileName", Read<&AudioClipXml::SourceFileName>},
+    {"SourceFileName", ReadConverted<&AudioClipXml::SourceFileName, Path::MakeStoredPath>},
     {"Type", Read<&AudioClipXml::Type>},
 };
 
@@ -1841,7 +1841,7 @@ static bool ParseSpriteImportColorDepth(const char *text, int &value)
 }
 
 static const XmlField<DataUtil::SpriteData> kSpriteSourceFields[] = {
-    {"FileName", Read<&DataUtil::SpriteData::SourceFile>},
+    {"FileName", ReadConverted<&DataUtil::SpriteData::SourceFile, Path::MakeStoredPath>},
     {"Frame", Read<&DataUtil::SpriteData::ImportFrame>},
     {"ImportAlphaChannel", Read<&DataUtil::SpriteData::ImportAlphaChannel>}, // older projects
     {"ImportAsTile", Read<&DataUtil::SpriteData::ImportAsTile>},

@@ -1167,6 +1167,31 @@ TEST_F(AGFReaderBlocks, AudioClip)
     EXPECT_EQ(65, clip.Volume);
 }
 
+TEST_F(AGFReaderBlocks, SourcePathsAreReadWithSlashes)
+{
+    // A project that an older editor wrote on Windows may hold a relative source path with '\\', which names
+    // nothing on another system: it is read as the editor holds it after a load (ProjectPaths.MakeStoredPath).
+    // An absolute path stays as it is.
+    AGF::AudioClip parser;
+    DataUtil::AudioClipData relative, absolute;
+    parser.ReadAllData(
+        Parse(R"xml(<AudioClip><Index>3</Index><SourceFileName>Music\Night\theme.ogg</SourceFileName></AudioClip>)xml"),
+        relative);
+    parser.ReadAllData(
+        Parse(R"xml(<AudioClip><Index>4</Index><SourceFileName>C:\Music\theme.ogg</SourceFileName></AudioClip>)xml"),
+        absolute);
+    EXPECT_STREQ("Music/Night/theme.ogg", relative.SourceFileName.GetCStr());
+    EXPECT_STREQ("au000003.ogg", relative.CacheFileName.GetCStr());
+    EXPECT_STREQ("C:\\Music\\theme.ogg", absolute.SourceFileName.GetCStr());
+
+    std::vector<DataUtil::SpriteData> sprites;
+    AGF::ReadSpriteList(sprites, Parse(R"xml(<Game><Sprites><SpriteFolder Name="Main"><SubFolders /><Sprites>
+        <Sprite Slot="2" Width="16" Height="24" ColorDepth="32"><Source><FileName>Sprites\hero.png</FileName></Source></Sprite>
+        </Sprites></SpriteFolder></Sprites></Game>)xml"));
+    ASSERT_EQ(1u, sprites.size());
+    EXPECT_STREQ("Sprites/hero.png", sprites[0].SourceFile.GetCStr());
+}
+
 TEST_F(AGFReaderBlocks, AudioClipTakesDefaultsFromFolder)
 {
     // A clip that does not set a property inherits it from the folder it is in.

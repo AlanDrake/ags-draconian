@@ -108,6 +108,23 @@ namespace AGS.Editor
             Assert.That(clip.CacheFileName, Is.EqualTo(Path.Combine("AudioCache", string.Format("au{0:X6}.ogg", clip.Index))));
         }
 
+        // The answers of Path::MakeStoredPath (Common/test/path_test.cpp), the same on every system
+        [TestCase(@"Music\theme.ogg", "Music/theme.ogg")]
+        [TestCase("Music/theme.ogg", "Music/theme.ogg")]
+        [TestCase(@"..\shared/Art\hero.png", "../shared/Art/hero.png")]
+        [TestCase("theme.ogg", "theme.ogg")]
+        [TestCase("", "")]
+        [TestCase(null, null)]
+        [TestCase(@"C:\Fonts\arial.ttf", @"C:\Fonts\arial.ttf")]
+        [TestCase(@"c:Fonts\arial.ttf", @"c:Fonts\arial.ttf")]
+        [TestCase(@"\\server\share\a.png", @"\\server\share\a.png")]
+        [TestCase(@"\Art\a.png", @"\Art\a.png")]
+        [TestCase(@"/home/ags/Art\a.png", @"/home/ags/Art\a.png")]
+        public void AStoredPathHasSlashesUnlessItIsAbsoluteOnSomeSystem(string path, string stored)
+        {
+            Assert.That(ProjectPaths.MakeStoredPath(path), Is.EqualTo(stored));
+        }
+
         // --- ProjectTranslations ---
 
         private static Game GameWithTranslation(int versionIndex)

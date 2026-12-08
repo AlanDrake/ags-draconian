@@ -197,7 +197,7 @@ program's tests are registered with `ags_register_tests(<target>)`. CI confirms,
 the auto-test game; `compare_objects.py` for mechanical commits; `compare_builds.py` for tool or `agfreader`
 changes; `compare_projects.py` for a change to the editor's project load, save or upgrade code, or to how
 `AGS.Types` reads and writes a project (two editors run `AGSEditor.exe /resave` on copies of the same projects,
-the reference being the build of the tag `pre-6.3`; the saved folders must be identical). A game run on the user's desktop passes `--windowed --background` and an absolute `--user-data-dir`.
+the reference being the build of the tag `pre-6.8-1`; the saved folders must be identical). A game run on the user's desktop passes `--windowed --background` and an absolute `--user-data-dir`.
 
 CI: `verify.yml` (every push), `ci.yml` (`ags4draconian*`, PRs; `gh workflow run ci.yml -f full=true` for
 every platform). Windows builds are x64 only. A local build may use a precompiled header (`CMake/PrecompiledHeaders.cmake`; never a game

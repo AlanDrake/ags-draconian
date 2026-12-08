@@ -19,7 +19,7 @@ count; "read" is a page or code that was read and not run.
 | 5 | The WinForms editor and moved code | **It calls what a slice moves into the core** where a body becomes one call; where the structure differs (`RePopulateTreeView`, the filters) it keeps its own | One definition of the tree's labels, the masks' colors and the rectangles (section 6) |
 | 6 | Editor plugins | **A new plugin interface, designed for the new editor.** WinForms plugins are not loaded | Designed in slice 8, over what the core has by then (commands, the rows of `EntityPaths`, a pane as an Avalonia control), and put to the user as a plan of its own |
 | 7 | Icons | **Drawn new as vector pictures** (XAML drawings, one resource per icon key), sharp at any scale. The 175 `.ico` files stay with the WinForms editor | Each slice draws the icons its views need; the user sees them as a sheet at 100% and 200% before the slice ends |
-| 8 | The reference editor of `compare_projects.py` | **A new reference when step 0b is done:** built from the commit of 0b | Until then the tag `pre-6.3` |
+| 8 | The reference editor of `compare_projects.py` | **The build of the tag `pre-6.8-1`**, the commit of step 0b | The tag `pre-6.3` stays; its build is no longer compared with |
 | 9 | The program's name | **As today:** "AGS Editor", `AGSEditor` (`AGSEditor.exe` on Windows) | Built into an output folder of its own while both editors exist |
 | 10 | macOS | **A CI job from step 0c on** that builds the program and runs the headless tests; it does not fail the run (`continue-on-error`), and is left out with a line in OPEN.md if it cannot be made to build | A new job, changed blind: one run on a probe branch first (AGENTS.md) |
 | 11 | The script editor | **`Avalonia.AvaloniaEdit`** (11.4.1), not Scintilla: Scintilla builds for GTK and Cocoa, but as a native widget it needs a host per system, a new wrapper and cannot be drawn headless | Slice 3. Its completion list, call tips (`OverloadInsightWindow`), folding and breakpoint margin against what `ScintillaWrapper` does: not tried |
@@ -113,8 +113,9 @@ What the runs showed that the plan has to answer:
   `net10.0` on Linux, and the `net48` assemblies have the public API they had (`.compare/helpers/60/s61/api6.sh`).
 - **0b. Stored paths with `/`.** In `ProjectPaths.MakeSourcePathsRelative`, which runs at every load over the
   sprites, the font files and the audio clips: a relative path gets `/` for `\`; a path absolute on any
-  system (`C:\...`, `\\server\...`, `/...`) stays as it is. The same in `Tools/data/agfreader.cpp` for the
-  three fields, since the tools read `Game.agf` themselves.
+  system (`C:\...`, `\\server\...`, `/...`) stays as it is (`ProjectPaths.MakeStoredPath`). The same in
+  `Tools/data/agfreader.cpp` for the sprites and the audio clips (`Path::MakeStoredPath`), since the tools
+  read `Game.agf` themselves; they do not read a font's source file.
   *Done when:* a core test loads a sample with `\` values and finds them with `/`, in memory and in the
   saved file, on both systems; a tools test builds a project with such an audio path on Linux;
   `compare_builds.py` is unchanged; `compare_projects.py` is identical on the test game and differs on the

@@ -433,6 +433,47 @@ namespace AGS.Editor
             return string.Join("\n", xml.Split('\n').Where(line => !line.TrimStart().StartsWith("<BuildTargets")));
         }
 
+        // The editor wrote '/' whenever it made a source path relative, and left a path that it never
+        // rewrote as it was: a project may hold a relative path with '\', which names no file off
+        // Windows. A load holds such a path with '/' and the next save writes it so; a path that is
+        // absolute on either system stays as it is.
+        [Test]
+        public void RelativeSourcePathsWithBackslashesAreLoadedAndSavedWithSlashes()
+        {
+            Game game = LoadProject();
+            XmlDocument doc = ProjectSamples.LoadDocument(GameFilePath(game));
+            XmlNodeList sprites = doc.SelectNodes("//Sprite/Source/FileName");
+            XmlNodeList clips = doc.SelectNodes("//AudioClip/SourceFileName");
+            XmlNodeList fonts = doc.SelectNodes("//FontFile/SourceFilename");
+            sprites[0].InnerText = @"Sprites\DrawingSurfaceTests\circle.png";
+            sprites[1].InnerText = @"C:\Art\line.png";
+            clips[0].InnerText = @"Sounds\silence-1sec.ogg";
+            clips[1].InnerText = @"\\server\share\silence-1sec.ogg";
+            fonts[0].InnerText = @"..\Fonts\agsfnt0.wfn";
+            fonts[1].InnerText = @"/usr/share/fonts\agsfnt1.wfn";
+            doc.Save(GameFilePath(game));
+
+            Game loaded = Load(GameFilePath(game));
+
+            string[] expected = { "Sprites/DrawingSurfaceTests/circle.png", @"C:\Art\line.png", "Sounds/silence-1sec.ogg",
+                @"\\server\share\silence-1sec.ogg", "../Fonts/agsfnt0.wfn", @"/usr/share/fonts\agsfnt1.wfn" };
+            List<Sprite> loadedSprites = loaded.RootSpriteFolder.GetAllSpritesFromAllSubFolders().ToList();
+            List<AudioClip> loadedClips = loaded.RootAudioClipFolder.GetAllAudioClipsFromAllSubFolders().ToList();
+            Assert.That(new[] { loadedSprites[0].SourceFile, loadedSprites[1].SourceFile, loadedClips[0].SourceFileName,
+                loadedClips[1].SourceFileName, loaded.FontFiles[0].SourceFilename, loaded.FontFiles[1].SourceFilename },
+                Is.EqualTo(expected), "in memory");
+            Assert.That(loadedClips[0].CacheFileName, Is.EqualTo(Path.Combine("AudioCache", string.Format("au{0:X6}.ogg", loadedClips[0].Index))));
+
+            Assert.That(ProjectFile.Save(loaded, new RecordingSaveHost()), Is.True);
+
+            doc = ProjectSamples.LoadDocument(GameFilePath(loaded));
+            sprites = doc.SelectNodes("//Sprite/Source/FileName");
+            clips = doc.SelectNodes("//AudioClip/SourceFileName");
+            fonts = doc.SelectNodes("//FontFile/SourceFilename");
+            Assert.That(new[] { sprites[0].InnerText, sprites[1].InnerText, clips[0].InnerText, clips[1].InnerText,
+                fonts[0].InnerText, fonts[1].InnerText }, Is.EqualTo(expected), "in the saved file");
+        }
+
         // Moves the last item of a list in the game file one ID up, which leaves a gap before it
         private static void MakeGap(XmlDocument doc, string itemPath, string idElement)
         {

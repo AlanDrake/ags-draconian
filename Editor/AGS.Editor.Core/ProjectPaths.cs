@@ -59,26 +59,46 @@ namespace AGS.Editor
         }
 
         /// <summary>
+        /// The form in which the project stores a path: a relative path with '/' for each '\', on every
+        /// system, so that a project written on Windows names the same file elsewhere. A path that is
+        /// absolute on some system is returned as it is: one that starts with '/' or '\' (a UNC path
+        /// too), or with a letter and ':'. The tools read a stored path the same way
+        /// (Path::MakeStoredPath, Common/util/path.h).
+        /// </summary>
+        public static string MakeStoredPath(string path)
+        {
+            if (string.IsNullOrEmpty(path) || path[0] == '/' || path[0] == '\\')
+            {
+                return path;
+            }
+            bool hasDrive = path.Length > 1 && path[1] == ':' &&
+                ((path[0] >= 'a' && path[0] <= 'z') || (path[0] >= 'A' && path[0] <= 'Z'));
+            return hasDrive ? path : path.Replace('\\', '/');
+        }
+
+        /// <summary>
         /// Makes the source paths of the sprites, font files and audio clips relative to the project's
-        /// folder, and sets the audio clips' cache file names (after a load).
+        /// folder and gives them their stored form (MakeStoredPath), and sets the audio clips' cache
+        /// file names (after a load).
         /// </summary>
         public static void MakeSourcePathsRelative(Game game)
         {
             // TODO: this may be noticably slow especially for sprites. Display some kind of
             // progress window to notify user.
             // Convert absolute paths to relative paths. This is an automatic fixup from when the
-            // editor stored absolute paths only
+            // editor stored absolute paths only. A relative path that an older editor never rewrote
+            // may have '\', which names no file off Windows
             foreach (Sprite sprite in game.RootSpriteFolder.GetAllSpritesFromAllSubFolders())
             {
-                sprite.SourceFile = GetRelativeToBasePath(sprite.SourceFile, game.DirectoryPath);
+                sprite.SourceFile = MakeStoredPath(GetRelativeToBasePath(sprite.SourceFile, game.DirectoryPath));
             }
             foreach (Types.FontFile ff in game.FontFiles)
             {
-                ff.SourceFilename = GetRelativeToBasePath(ff.SourceFilename, game.DirectoryPath);
+                ff.SourceFilename = MakeStoredPath(GetRelativeToBasePath(ff.SourceFilename, game.DirectoryPath));
             }
             foreach (AudioClip audio in game.RootAudioClipFolder.GetAllAudioClipsFromAllSubFolders())
             {
-                audio.SourceFileName = GetRelativeToBasePath(audio.SourceFileName, game.DirectoryPath);
+                audio.SourceFileName = MakeStoredPath(GetRelativeToBasePath(audio.SourceFileName, game.DirectoryPath));
                 audio.CacheFileName = GetCacheFileName(audio);
             }
         }

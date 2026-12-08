@@ -31,7 +31,7 @@ run exited with 0).
 
 Options:
   --editor PATH      the editor under test
-  --reference PATH   the reference editor: built from the commit tagged before PLAN.md 6.3, from
+  --reference PATH   the reference editor: built from the tag pre-6.8-1 (before PLAN.md 6.8: pre-6.3), from
                      Solutions/AGS.Editor.Full.sln, configuration Release, platform x64, e.g.
                      `msbuild Solutions/AGS.Editor.Full.sln /p:Configuration=Release /p:Platform=x64
                      /p:AgsSolutionsDir=<dir>\\` in a worktree of that commit; AGSEditor.exe is then in

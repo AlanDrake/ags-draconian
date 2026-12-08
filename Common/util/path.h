@@ -72,6 +72,11 @@ bool IsOnlyFilename(const String &path);
 void FixupPath(String &path);
 // Fixups path and removes trailing slash, but not of "/" or (on Windows) of "x:/"
 String MakePathNoSlash(const String &path);
+// The form in which a project file stores a path (Game.agf's source files): a relative path with '/' for
+// each '\\', on every system, so that a project written on Windows names the same file elsewhere. A path
+// that is absolute on some system is returned as it is: one that starts with '/' or '\\' (a UNC path
+// too), or with a letter and ':'.
+String MakeStoredPath(const String &path);
 // Converts any path to an absolute path; relative paths are assumed to
 // refer to the current working directory (on Windows, of the drive they name).
 // The result has '/' separators, no "." or ".." name but at the end, and on Windows
