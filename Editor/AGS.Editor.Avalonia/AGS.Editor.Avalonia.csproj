@@ -3,14 +3,15 @@
        AGS.Editor.Core, for .NET 10: Windows 10 and later, Linux, macOS (docs/refactor/AVALONIA.md, decision
        2). It references no assembly of the WinForms editor (Editor/AGS.Editor.Avalonia.Tests/
        ProgramAssemblyTests.cs checks it). Built by `dotnet build`, and in no solution: Visual Studio 2022's
-       MSBuild.exe cannot build for net10.0. It is compiled as C# 8, as the libraries' net10.0 target
-       (Editor/Directory.Build.props, which the projects under Editor/ share; it reads TargetFramework,
-       which a project has there only when it names its framework in TargetFrameworks). The WinForms
-       editor has the same name, so the output goes to a folder of its own:
-       Solutions/.avalonia/<platform>/<configuration>/<framework> -->
+       MSBuild.exe cannot build for net10.0. It is compiled as C# 14, .NET 10's own, set here:
+       Editor/Directory.Build.props, which the projects under Editor/ share, holds the others to C# 7.3
+       source (and reads TargetFramework, which a project has there only when it names its framework in
+       TargetFrameworks). The WinForms editor has the same name, so the output goes to a folder of its
+       own: Solutions/.avalonia/<platform>/<configuration>/<framework> -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFrameworks>net10.0</TargetFrameworks>
+    <LangVersion>14.0</LangVersion>
     <AssemblyName>AGSEditor</AssemblyName>
     <RootNamespace>AGS.Editor</RootNamespace>
     <OutputPath>$(AgsSolutionsDir).avalonia\$(PlatformFolderName)\$(Configuration)\$(TargetFramework)\</OutputPath>

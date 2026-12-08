@@ -19,7 +19,7 @@ items are in OPEN.md ("6.3 MCP").
   (`CoreAssemblyTests`): a type that needs a control, a key, an icon or a bitmap goes there or into the editor.
 - `Editor/AGS.Editor/Build/`: the editor's tool runners. A game is built by the C++ tools (`agsbuild`), the
   editor's build too (AGENTS.md "Facts that differ from upstream").
-- **The projects** (PLAN.md 6.1): every C# project under `Editor/` is SDK-style, `net48` and C# 7.3, and takes
+- **The projects** (PLAN.md 6.1): every C# project under `Editor/` is SDK-style, `net48` and C# 7.3 (but the Avalonia front end's two: `net10.0` and C# 14), and takes
   what the projects share from `Editor/Directory.Build.props`. A source file and a form's `.resx` need no
   entry; a file embedded in `AGSEditor.exe` that is no `.resx` is listed in `AGSEditor.csproj`. A form's
   resources are named after its class (`ResourceNamesTests`); the project names no resource generator, so

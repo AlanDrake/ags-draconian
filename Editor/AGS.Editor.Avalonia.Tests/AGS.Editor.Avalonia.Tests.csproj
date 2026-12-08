@@ -3,10 +3,11 @@
        program's windows are made and read without a display (Avalonia.Headless.NUnit, which asks for
        NUnit 4), so the tests run on Windows, Linux and macOS, in CI too. Built by `dotnet build`, in no
        solution; run with `dotnet test <output>/AGS.Editor.Avalonia.Tests.dll`, the output being
-       Solutions/.test/<platform>/<configuration>/Avalonia/<framework>. What the projects under Editor/
-       share is in Editor/Directory.Build.props -->
+       Solutions/.test/<platform>/<configuration>/Avalonia/<framework>. C# 14, as the program. What the
+       projects under Editor/ share is in Editor/Directory.Build.props -->
   <PropertyGroup>
     <TargetFrameworks>net10.0</TargetFrameworks>
+    <LangVersion>14.0</LangVersion>
     <RootNamespace>AGS.Editor</RootNamespace>
     <OutputPath>$(AgsTestOutDir)Avalonia\$(TargetFramework)\</OutputPath>
     <AvaloniaVersion>12.2.1</AvaloniaVersion>

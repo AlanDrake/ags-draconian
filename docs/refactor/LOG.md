@@ -2266,6 +2266,12 @@ the audio preview's player; a build for the user at the end of each slice.
   unchanged by checksum, the 4 known warnings and no other; on the laptop `prepush.py --auto --base HEAD`:
   `editorcore` (894 of 900, then 8 of 8 on Linux) and `avalonia` (8 of 8) passed, 155 s. The output folder
   is 565 MB (129 before), 304 of them native PDBs (OPEN.md "6.8 step 0").
+- **Then the two projects went to C# 14** (the user; a Sonnet agent): `LangVersion` 14.0 in the two project
+  files, where they had the 8.0 that `Editor/Directory.Build.props` gives the libraries' `net10.0` target.
+  Measured: the effective `LangVersion` for `net10.0` is 14.0 for the two and 8.0 as before for the model,
+  the core and their tests; the build gives the 4 known warnings and no other; 8 of 8 on Windows; on the
+  laptop `editorcore` (894 of 900, then 8 of 8 on Linux) and `avalonia` (8 of 8) passed, 54 s. No source
+  file changed: new code uses the language, what exists is not rewritten for it.
 
 ### 6.9 Room editor layer tree
 
