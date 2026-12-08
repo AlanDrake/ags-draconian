@@ -455,7 +455,8 @@ a. [x] `Script/refactor_metrics.py` reads a ninja log; the total and the median 
    `prepush.py` rule. *As built:* MSBuild.exe builds the solutions for `net48` and `dotnet build` what is for
    `net10.0` and the two new projects, which no solution holds; the reference editor of `compare_projects.py`
    is the build of the tag `pre-6.8-1`; the program `AGSEditor` opens a project that needs no upgrade and
-   shows the game's name in its window's title.
+   shows the game's name in its window's title. Then, by the user's decision, the program and its tests are
+   for `net10.0` alone: Windows 10 is the new editor's floor (AVALONIA.md decisions 2 and 15).
 
 - [x] **6.9 Room editor layer tree:** the last planned WinForms UI change, done before 6.8 so the Avalonia front
   end ports one settled design: the breadcrumb bar became a tree on the left of the room pane (`RoomLayerTree`

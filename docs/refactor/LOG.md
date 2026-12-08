@@ -2242,6 +2242,24 @@ the audio preview's player; a build for the user at the end of each slice.
 - **Decided by the user after it:** the macOS job's probe is postponed; the embedded Inter font stays
   (AVALONIA.md decision 17); the program keeps the lock and its refusal of an older format; the two
   warnings of the `net10.0` build stay; no branch protection names the Linux job.
+- **Then Windows 10 became the new editor's floor** (the user: the Windows 7 machine at hand is 32-bit,
+  which no build of the fork runs on, and nobody uses 8.1). The program and its tests are for `net10.0`
+  alone; the model and the core keep `net48` for the WinForms editor; D6 holds for the engine and that
+  editor. Measured: the Avalonia tests 8 of 8 on Windows and on Linux; the build wrote no `net48` library
+  and changed none of the release folder's editor files (checksums); the program in a window on Windows 10
+  shows the test game's title and leaves no lock file; on the laptop `prepush.py --auto --base HEAD`:
+  `editorcore` (894 of 900, then 8 of 8), `avalonia` (8 of 8) and `msbuild` (5 solutions; 697 of 722, 898
+  and 898 of 900) passed, 294 s; actionlint passes on `ci.yml`, whose steps have still never run.
+- **Avalonia 12, measured for the user's decision** (an Opus agent, in a side tree; nothing of it is
+  committed): with 12.2.1, NUnit 4.5.1, `NUnit3TestAdapter` 6.4.0 and `Microsoft.NET.Test.Sdk` 18.12.0 the
+  two projects build with no source change, as C# 8, and the tests pass 8 of 8 on Windows and in WSL; the
+  window shows the title. The scratch program (`.compare/s68/ava12`, from `ava11`) on `Dock.Avalonia` and
+  `Dock.Model.Mvvm` 12.2.0 and `AvaloniaEdit` 12.0.0: one line of 168 changed (its own resource address),
+  431 visual elements with the room's tab in front and 509 with the script's, on Windows and Linux, where
+  11.3 gives 433 and 511 (the 2 not explained); `Bitmap.Save(string, int?)` is obsolete there. The
+  program's output folder: 565 MB against 129, from SkiaSharp 3.119.4 and HarfBuzzSharp 8.3.1.3, which
+  bring 304 MB of native PDBs for Windows; for Windows x64 alone 130 MB against 26 (100 MB of it PDBs).
+  Not tried: a pane dragged or floated, a real window on Linux, a build for one runtime.
 
 ### 6.9 Room editor layer tree
 

@@ -13,7 +13,7 @@ count; "read" is a page or code that was read and not run.
 | # | Question | Decision | What follows |
 |---|---|---|---|
 | 1 | The property grid's attributes | **The strings stay.** The model keeps `[Editor(EditorTypeNames.X, ...)]`; the new front end never reads them: it chooses a cell from `PropertyDescription.Kind` | `PropertyAccess.KindsOfEditors` gets a row for each of the three editors without a kind (font size, custom resolution, build targets). The strings go with the WinForms editor, as a plain attribute swap (section 6) |
-| 2 | Target framework | **Avalonia 11.3, the program built for `net48` and `net10.0`:** .NET Framework on Windows, so that D6 (Windows 7+) holds for the new editor too; .NET 10 on Linux and macOS. `AGS.Types`, `AGS.Editor.Core` and their tests move to `net48;net10.0` | The libraries' `net10.0` target compiles with C# 8, `net48` with C# 7.3, so their source stays C# 7.3 (step 0a). Avalonia 12 is not built for .NET Framework and lists Windows 10 as its oldest: a move to it ends Windows 7 and 8, and is the user's to decide. `Dock.Avalonia` (decision 12) stays at 11.3.11.22, the last built for .NET Standard 2.0 |
+| 2 | Target framework | **Avalonia 11.3, the program built for `net10.0` alone**, on every system: on Windows it needs Windows 10 or later (the user, after step 0: nobody uses 8.1, and Windows 7 stays with the WinForms editor until the switch). `AGS.Types`, `AGS.Editor.Core` and their tests are built for `net48;net10.0`, `net48` for the WinForms editor | D6 (Windows 7+) holds for the engine and the WinForms editor, not for the new one. The libraries' `net10.0` target compiles with C# 8, `net48` with C# 7.3, so their source stays C# 7.3 (step 0a); the two new projects compile as C# 8. Step 0 built the program for `net48` too; the commit after it took that target out. Nothing holds the program to Avalonia 11.3 any more (section 7) |
 | 3 | Stored paths | **Converted at load, in the model:** a relative path is held and written with `/` | `ProjectPaths.MakeSourcePathsRelative` and `agfreader` (step 0b). An older project's `Game.agf` changes at its first save |
 | 4 | Where it lives | **On the default branch, two projects:** `Editor/AGS.Editor.Avalonia` (the program; view models in a folder) and `Editor/AGS.Editor.Avalonia.Tests` (NUnit 3.13, which `Avalonia.Headless.NUnit` 11.3 asks for) | Built by `dotnet build`, outside the MSBuild solution; tested on Windows and Linux (step 0c). Not in the installer until the user says so |
 | 5 | The WinForms editor and moved code | **It calls what a slice moves into the core** where a body becomes one call; where the structure differs (`RePopulateTreeView`, the filters) it keeps its own | One definition of the tree's labels, the masks' colors and the rectangles (section 6) |
@@ -23,10 +23,10 @@ count; "read" is a page or code that was read and not run.
 | 9 | The program's name | **As today:** "AGS Editor", `AGSEditor` (`AGSEditor.exe` on Windows) | Built into an output folder of its own while both editors exist |
 | 10 | macOS | **A CI job from step 0c on** that builds the program and runs the headless tests; it does not fail the run (`continue-on-error`), and is left out with a line in OPEN.md if it cannot be made to build | A new job, changed blind: one run on a probe branch first (AGENTS.md) |
 | 11 | The script editor | **`Avalonia.AvaloniaEdit`** (11.4.1), not Scintilla: Scintilla builds for GTK and Cocoa, but as a native widget it needs a host per system, a new wrapper and cannot be drawn headless | Slice 3. Its completion list, call tips (`OverloadInsightWindow`), folding and breakpoint margin against what `ScintillaWrapper` does: not tried |
-| 12 | Docking | **`Dock.Avalonia` with `Dock.Model.Mvvm`, from slice 1**, in the shape `ags-for-mac` has: fixed tools (project, properties, output) around one document area; the program's own document list is the truth and a bridge mirrors it into the dock's tabs | The Dock types are in the bridge only, so that a fixed layout (splitters and a tab control) can take its place: the version is pinned and gets no fix. Drag, float and pin are tried by hand on `net48` and on Linux before slice 1 ends (3.3). The arrangement is saved from slice 8 on (preferences) |
+| 12 | Docking | **`Dock.Avalonia` with `Dock.Model.Mvvm`, from slice 1**, in the shape `ags-for-mac` has: fixed tools (project, properties, output) around one document area; the program's own document list is the truth and a bridge mirrors it into the dock's tabs | The Dock types are in the bridge only, so that a fixed layout (splitters and a tab control) can take its place: the version is pinned and gets no fix. Drag, float and pin are tried by hand on Windows and on Linux before slice 1 ends (3.3). The arrangement is saved from slice 8 on (preferences) |
 | 13 | The property grid | **A grid of the fork's own**, of the shape and size of `ags-for-mac`'s (403 lines: rows as view models, a template per kind) and none of its code: rows from `PropertyAccess.Describe`, a cell from `PropertyDescription.Kind`, an edit as a `SetPropertiesCommand` on the stack, a refusal shown in the row | Slice 2. It has what the WinForms grid has and that one lacks: several objects selected, nested properties (two model classes use `ExpandableObjectConverter`), the list of the pane's objects above the grid, the description of the selected row |
 | 14 | The audio preview | **The engine is the player:** a mode of the engine program (a file to play, commands on its input, the position on its output), started by a class of the core. It plays what a game plays, with the engine's decoders (`Engine/media/audio`, SDL_sound), on every system | Slice 8; about 100 lines in the engine and 120 in the core, a process while a pane plays. The WinForms editor can call the same class, which ends irrKlang and `mciSendString` there. Not taken: the C library (it would link SDL2, SDL_sound and MojoAL), a .NET audio package (its own formats), no player |
-| 15 | Windows 7 and 8.1 | **The user runs the `net48` build in a virtual machine** | First at the end of slice 1 (3.3), then when a slice adds a package or a native call. Until the first run D6 rests, for the new editor, on Avalonia's page |
+| 15 | Windows 7 and 8.1 | **Not the new editor's systems** (the user, after step 0): its floor is Windows 10 | No run in a virtual machine. The WinForms editor runs there until the switch (section 6); after it the editor needs Windows 10 |
 | 16 | Builds for the user | **Each slice ends with a build the user tries**, to see that the direction is right, before the next slice starts | A release to others stays the user's word (decision 4) |
 | 17 | The program's font | **Inter, embedded** (`Avalonia.Fonts.Inter`, `WithInterFont` in `Program.cs`), not each system's own font | Text has the same widths on every system, so a layout is checked once |
 
@@ -61,8 +61,8 @@ What the decisions rest on:
 - **4:** every slice moves code out of `AGS.Editor` into the core, which the WinForms editor then calls: on a
   branch of its own each move would land on the default branch first and the branch be rebased after it.
 
-**On Windows the new editor is a .NET Framework 4.8 program**, as the WinForms editor is, and so has that
-editor's floor (Windows 7 SP1, 8.1); nobody has run it there (decision 15).
+**On Windows the new editor is a .NET 10 program** and needs Windows 10 or later (decision 2); the WinForms
+editor, a .NET Framework 4.8 program, keeps Windows 7 SP1 and 8.1 until the switch.
 
 ## 2. What the core gives a front end today
 
@@ -124,17 +124,17 @@ Done, but for the runs in CI: nothing is pushed, and the macOS job has never run
   saved file, on both systems; a tools test builds a project with such an audio path on Linux;
   `compare_builds.py` is unchanged; `compare_projects.py` is identical on the test game and differs on the
   two private games in those lines only, after which the reference editor moves (decision 8).
-- **0c. The two projects**, for `net48` and `net10.0`. `AGSEditor <Game.agf>` loads the project through
+- **0c. The two projects**, for `net10.0` (for `net48` too as first built: decision 2). `AGSEditor <Game.agf>` loads the project through
   `ProjectFile.Load` and shows a window with the game's name; a project that needs an upgrade is refused
   with a message (the upgrade's wizard and six of its tasks are in `AGS.Editor`); it holds the project's
   lock as the WinForms editor does. `ci.yml`'s Linux job and a step of the Windows editor job build and
   test both projects, and a macOS job tries to in a full run (decision 10; section 7); in `prepush.py` a
-  change under `Editor/AGS.Editor.Avalonia` needs `editorcore` (Linux) and the stage `avalonia` (Windows,
-  both frameworks); two rule tests keep the program to the model and the core (`ProgramAssemblyTests`).
+  change under `Editor/AGS.Editor.Avalonia` needs `editorcore` (Linux) and the stage `avalonia` (Windows);
+  two rule tests keep the program to the model and the core (`ProgramAssemblyTests`).
   No solution holds the projects and `dotnet build` writes nothing where MSBuild.exe builds the WinForms
   editor (EDITOR.md "Where things are").
-  *Done when:* a headless test opens `Tools/test/data` and reads the window's title, on Windows for `net48`
-  and `net10.0` and on Linux for `net10.0`, in CI.
+  *Done when:* a headless test opens `Tools/test/data` and reads the window's title, on Windows and on
+  Linux, in CI.
 
 ### 3.1 The project tree
 
@@ -207,9 +207,9 @@ Headless tests, on Windows and on Linux in CI: the tree of the sample shows the 
 `ProjectTreeNodes`; a room's view holds a picture of the room's size; a pixel inside a hotspot has the
 mask's color with the hotspot layer shown and the background's without. By hand, once, on each system:
 the program opens the test game and the two private games, every room opens, and the project's files are
-the ones they were (`git status`, or a listing with hashes, but for the standard folders); on Windows with
-the `net48` build and on Linux a pane is dragged to another side, floated, docked again and pinned
-(decision 12). Then the build goes to the user, who tries it, on Windows 7 and 8.1 too (decisions 15, 16).
+the ones they were (`git status`, or a listing with hashes, but for the standard folders); on Windows and on
+Linux a pane is dragged to another side, floated, docked again and pinned
+(decision 12). Then the build goes to the user, who tries it (decision 16).
 
 ## 4. What waits for 6.7c
 
@@ -239,7 +239,7 @@ into the core first, as `[move]` commits where a file moves whole.
 | 6 | **Sprites** (after 6.7e's sprite area): the sprite manager, import, the panes of views, characters, inventory items and cursors with their previews, objects and characters drawn in rooms | `SpriteTools.cs` (975) and the import's rules over `ISpriteStore`; the view loop's drawing is the UI's (PLAN.md 6.7) | The sprite commands' tests over the real store on both systems; a pixel comparison of previews with the WinForms editor's | The sprite file written by the program is byte for byte the WinForms editor's for the same imports |
 | 7 | **Fonts and GUIs** (after 6.7e's font and GUI areas): the font pane, the GUI editor | `GUIEditor.cs`'s model part (1,521 lines) | The pixel comparison of GUI and font output that 6.7c owes, through the new program | Every GUI of the corpus draws as in the WinForms editor |
 | 8 | **The rest:** preferences, color themes, the start page, a new game from a template (6.7b), the debugger (`Debugger/`, 983 lines, has a file-based channel beside the named pipes), help, the palette pane, the audio preview (decision 14), the plugin interface (decision 6) | `EditorPreferences.cs` (1,166, over `System.Configuration`), `Debugger/` | Headless tests; a debug session on Linux; a sample plugin built and loaded in a test | The list of the WinForms editor's menu commands has no entry without a counterpart or a written "dropped" |
-| 9 | **Packages:** the `net48` build for Windows, self-contained `net10.0` builds for Linux and macOS, with the engine and the tools beside the program; CI's release jobs | | A package of each system starts and builds the test game on a clean machine or container | The user releases it |
+| 9 | **Packages:** self-contained `net10.0` builds for Windows, Linux and macOS, with the engine and the tools beside the program; CI's release jobs | | A package of each system starts and builds the test game on a clean machine or container | The user releases it |
 
 For scale, the WinForms side today: `AGS.Editor` 85,942 lines (panes 25,550, of which the script editor's
 three files 4,558, the sprite panes 2,822, the GUI editor 1,521; components 13,055; `GUI/` 21,326),
@@ -258,8 +258,9 @@ three files 4,558, the sprite panes 2,822, the GUI editor 1,521; components 13,0
   but what moved; `EditorTypeNames`, the 110 `[Editor]` and 11 `[PropertyTab]` strings (a `[ValueKind]`
   attribute in their place, which `KindOf` reads); the 175 `.ico` files; DockPanelSuite, `Editor/scintilla`,
   irrKlang, `Magick.NET.SystemDrawing`; the MSBuild editor solutions and their CI jobs. WinForms plugins
-  end there (decision 6). The libraries' `net48` targets stay: the new editor's Windows build runs on
-  them. L.1 (the import of 3.x projects) is built after it, on the new editor.
+  end there (decision 6). The libraries' `net48` targets go with it: nothing runs on .NET Framework then, the
+  editor needs Windows 10 (decision 2) and the model's and the core's source is no longer held to C# 7.3.
+  L.1 (the import of 3.x projects) is built after it, on the new editor.
 
 ## 7. Not decided
 
@@ -267,6 +268,18 @@ three files 4,558, the sprite panes 2,822, the GUI editor 1,521; components 13,0
   jobs: `ci.yml` lets nothing wait on a hosted macOS runner. In every run instead it would keep a light run
   in progress while it waits for a runner. The job has never run: its probe (decision 10) is postponed by
   the user, so its first run is the next full run.
+- **Avalonia 11.3 or 12.** 11.3 and `Dock.Avalonia` 11.3.11.22 were chosen for their .NET Standard 2.0
+  builds, which .NET Framework needed and the program no longer does. Measured in a side tree (LOG.md
+  "6.8 step 0"): on 12.2.1 the two projects build as C# 8 with their version numbers changed alone
+  (`Avalonia.Headless.NUnit` 12.2.1 asks for NUnit 4.5.1; no test changed), the 8 tests pass on Windows and
+  on Linux and the window shows its title; the scratch program of decision 2's measurement builds on
+  `Dock.Avalonia` 12.2.0 and `AvaloniaEdit` 12.0.0 with no line of its docking or editor code changed and
+  draws 431 visual elements where 11.3 draws 433 (the 2 not explained). The output folder is 565 MB against
+  129: SkiaSharp 3's native libraries of every system, 304 MB of them PDBs. For one system, read from the
+  folders: Windows x64 130 MB against 26, of which 100 MB are PDBs; Linux x64 25 against 22. Not tried:
+  drag and float of a pane, a build that names one runtime.
+- **The C# version of the two projects:** C# 8 today, as the libraries' `net10.0` target
+  (`Editor/Directory.Build.props`); nothing else holds them to it.
 
 Known and not a question: a project written on one system and opened on another has every line changed by
 its first save (OPEN.md "6.0 step 3"), so a parity run across systems compares with line ends made the same.

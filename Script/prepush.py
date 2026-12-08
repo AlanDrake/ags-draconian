@@ -44,8 +44,8 @@ anyway). Among the stages that build, a failed one does not stop the later ones;
            where a path, a line end and an open file are not Windows'. In the WSL 2 distro as `linux`; needs
            the .NET 10 SDK there
   avalonia the Avalonia front end (Editor/AGS.Editor.Avalonia, in no solution) and its headless tests,
-           which `dotnet build` builds and `dotnet test` runs: on Windows for net48 and net10.0, into
-           .tidy/prepush/msb as `msbuild`; elsewhere for net10.0, in place. Needs the .NET 10 SDK
+           which `dotnet build` builds and `dotnet test` runs, for net10.0: on Windows into
+           .tidy/prepush/msb as `msbuild`, elsewhere in place. Needs the .NET 10 SDK
   msbuild  the solutions the CI builds (Compiler.Lib, Tests, Engine, Tools, Compiler.App, Editor.Full;
            x64 Release) with their test runners, into .tidy/prepush/msb so that the PDBs of the
            regular Solutions/.build are not overwritten; after the editor's solution, `dotnet build` for
@@ -140,10 +140,9 @@ EDITOR_DOTNET_BUILDS = [('Editor/AGS.Editor.Core.Tests/AGS.Editor.Core.Tests.csp
 # The editor's NUnit assemblies under .test/x64/Release: the editor's tests, and those of the model and the core
 # (Editor/AGS.Editor.Core.Tests) for .NET Framework, built by AGS.Editor.Full, and for .NET
 EDITOR_TESTS = ['AGS.Editor.Tests.dll', 'AGS.Editor.Core.Tests.dll', os.path.join('net10.0', 'AGS.Editor.Core.Tests.dll')]
-# The avalonia stage: the project of the front end's tests, whose build builds the program, and the frameworks
-# built on Windows; the tests of each are in .test/x64/Release/Avalonia/<framework>
+# The avalonia stage: the project of the front end's tests, whose build builds the program; on Windows the
+# tests are in .test/x64/Release/Avalonia/net10.0
 AVALONIA_TESTS = 'Editor/AGS.Editor.Avalonia.Tests/AGS.Editor.Avalonia.Tests.csproj'
-AVALONIA_FRAMEWORKS = ['net48', 'net10.0']
 # --auto: (pattern of a repository path, the solutions of the msbuild stage that a change there needs). The first
 # pattern found decides; a path with none needs every solution. From what each solution compiles: Tests and
 # Engine are Common.Lib, Engine.App and the test projects; the editor's is Common.Lib and the editor's own
@@ -634,14 +633,12 @@ def stage_avalonia():
     dotnet, env = dotnet_10('the Avalonia front end not built')
     project = os.path.join(REPO, *AVALONIA_TESTS.split('/'))
     if os.name == 'nt':
-        # Every framework, x64 as the solutions, into the msbuild stage's tree
+        # x64 as the solutions, into the msbuild stage's tree
         run('avalonia', [dotnet, 'build', project, '-c', 'Release', '-p:Platform=x64',
                          '-p:AgsSolutionsDir=' + MSB + '\\', '--nologo', '-v:minimal'], env=env)
-        for framework in AVALONIA_FRAMEWORKS:
-            run('avalonia', [dotnet, 'test', os.path.join(MSB, '.test', 'x64', 'Release', 'Avalonia', framework,
-                                                          'AGS.Editor.Avalonia.Tests.dll'), '--nologo'], env=env)
+        run('avalonia', [dotnet, 'test', os.path.join(MSB, '.test', 'x64', 'Release', 'Avalonia', 'net10.0',
+                                                      'AGS.Editor.Avalonia.Tests.dll'), '--nologo'], env=env)
     else:
-        # net48 builds and runs on Windows alone
         run('avalonia', [dotnet, 'test', project, '-c', 'Release', '-f', 'net10.0', '--nologo'], env=env)
     return '; '.join(matching_lines('avalonia', 'Passed!'))
 

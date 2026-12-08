@@ -843,21 +843,17 @@ jobs:
           dotnet test Solutions\.test\x64\Release\net10.0\AGS.Editor.Core.Tests.dll --nologo --logger "trx;LogFileName=editor-core-net10-release.trx" --results-directory TestResults || set FAILED=1
           exit /b %FAILED%
 
-      # The Avalonia front end (Editor/AGS.Editor.Avalonia), in no solution, and its headless tests, for .NET Framework
-      # and .NET: the program goes to Solutions\.avalonia, the tests to Solutions\.test\x64\Release\Avalonia and
-      # the model and the core that `dotnet build` compiles to Solutions\.lib\x64\Release\net48 and net10.0
-      # (Editor/Directory.Build.props), so nothing that the steps below upload is written. Every assembly runs, and
-      # one failure fails the step
+      # The Avalonia front end (Editor/AGS.Editor.Avalonia), in no solution, and its headless tests, for .NET: the
+      # program goes to Solutions\.avalonia, the tests to Solutions\.test\x64\Release\Avalonia and the model and
+      # the core that `dotnet build` compiles to Solutions\.lib\x64\Release\net10.0 (Editor/Directory.Build.props),
+      # so nothing that the steps below upload is written
       - name: Build and run the tests of the Avalonia front end (Release)
         shell: cmd
         env:
           DOTNET_CLI_UI_LANGUAGE: en
         run: |
           dotnet build Editor\AGS.Editor.Avalonia.Tests\AGS.Editor.Avalonia.Tests.csproj -c Release -p:Platform=x64 --nologo || exit /b 1
-          set FAILED=0
-          dotnet test Solutions\.test\x64\Release\Avalonia\net48\AGS.Editor.Avalonia.Tests.dll --nologo --logger "trx;LogFileName=editor-avalonia-release.trx" --results-directory TestResults || set FAILED=1
-          dotnet test Solutions\.test\x64\Release\Avalonia\net10.0\AGS.Editor.Avalonia.Tests.dll --nologo --logger "trx;LogFileName=editor-avalonia-net10-release.trx" --results-directory TestResults || set FAILED=1
-          exit /b %FAILED%
+          dotnet test Solutions\.test\x64\Release\Avalonia\net10.0\AGS.Editor.Avalonia.Tests.dll --nologo --logger "trx;LogFileName=editor-avalonia-release.trx" --results-directory TestResults
 
       - name: Upload test results
         if: always()
@@ -908,7 +904,7 @@ jobs:
   # The editor's model and core as built for .NET, and their tests (docs/refactor/PLAN.md 6.1 step 7, 6.0 step 3),
   # then the Avalonia front end and its headless tests (docs/refactor/AVALONIA.md, step 0c), on the system that
   # tells file names apart by case, ends a line with LF and deletes an open file; the Windows job above runs the
-  # same tests for .NET Framework and .NET. Locally: Script/linux_jobs.sh editor
+  # same tests, the model's and the core's for .NET Framework too. Locally: Script/linux_jobs.sh editor
   editor-core-linux:
     name: Editor (.NET, Linux)
     runs-on: ubuntu-latest

@@ -47,19 +47,21 @@ items are in OPEN.md ("6.3 MCP").
   `#if NETFRAMEWORK` or `OperatingSystem.IsWindows()`, as the pipe's access rule does
   (`Mcp/PipeTransport.cs`); a file is named with the case it has on disk.
 - **The Avalonia front end** (AVALONIA.md; PLAN.md 6.8). `Editor/AGS.Editor.Avalonia` is the program `AGSEditor`
-  for `net48` and `net10.0`, in the namespace `AGS.Editor` (a namespace `AGS.Editor.Avalonia` would hide
+  for `net10.0` alone (Windows 10 and later, Linux, macOS), in the namespace `AGS.Editor` (a namespace `AGS.Editor.Avalonia` would hide
   `Avalonia`); of the editor's assemblies it references the model and the core only (`ProgramAssemblyTests`).
   `Editor/AGS.Editor.Avalonia.Tests` are its tests without a display (`Avalonia.Headless.NUnit`: a test marked
   `[AvaloniaTest]` makes the program's windows and reads what they hold), each on a copy of the sample project
   in the temporary directory, since a load makes the project's folder the current directory and creates folders
   in it. **No solution holds the two projects:** `dotnet build
-  Editor/AGS.Editor.Avalonia.Tests/AGS.Editor.Avalonia.Tests.csproj -c Release -p:Platform=x64` builds both for
-  both frameworks, the program into `Solutions/.avalonia/<platform>/<configuration>/<framework>` (the WinForms
+  Editor/AGS.Editor.Avalonia.Tests/AGS.Editor.Avalonia.Tests.csproj -c Release -p:Platform=x64` builds both,
+  the program into `Solutions/.avalonia/<platform>/<configuration>/<framework>` (the WinForms
   editor has the same name) and the tests into `Solutions/.test/<platform>/<configuration>/Avalonia/<framework>`.
-  **`dotnet build` writes nothing into `Solutions/.build`:** its `net48` model and core go to
-  `Solutions/.lib/<platform>/<configuration>/net48`, beside the `net10.0` ones (`Editor/Directory.Build.props`),
-  and the WinForms editor's assemblies stay those that MSBuild.exe compiled. `prepush.py`'s stage `avalonia`
-  builds the two and runs the tests on Windows for both frameworks, `editorcore` on Linux for `net10.0`; in CI
+  **`dotnet build` writes nothing into `Solutions/.build`:** the model and the core it builds go to
+  `Solutions/.lib/<platform>/<configuration>/net10.0`, and to `net48` beside it when a build names no
+  framework (`Editor/Directory.Build.props`); the WinForms editor's assemblies stay those that MSBuild.exe
+  compiled. A project with one framework still names it in `TargetFrameworks`: that file reads
+  `TargetFramework`, which such a project has there only then. `prepush.py`'s stage `avalonia`
+  builds the two and runs the tests on Windows, `editorcore` on Linux; in CI
   the Windows editor job, "Editor (.NET, Linux)" and, in a full run only, "Editor (.NET, macOS)", which fails no
   run. **What both editors say or decide has one definition, in the model or the core**
   (`AGS.Types.Version.AGS_EDITOR_TITLE`, `ProjectVersion.IsOlderFormat`): the WinForms editor calls it.

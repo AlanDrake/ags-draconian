@@ -1,14 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- The Avalonia front end (docs/refactor/AVALONIA.md): the program AGSEditor over AGS.Types and
-       AGS.Editor.Core, for .NET Framework 4.8 (Windows) and .NET 10 (Linux, macOS). It references no
-       assembly of the WinForms editor (Editor/AGS.Editor.Avalonia.Tests/ProgramAssemblyTests.cs checks it).
-       Built by `dotnet build`, and in no solution: Visual Studio 2022's MSBuild.exe cannot build for
-       net10.0. The source is C# 7.3, as the libraries' (Editor/Directory.Build.props, which the projects
-       under Editor/ share). The WinForms editor has the same name, so the output goes to a folder of its
-       own: Solutions/.avalonia/<platform>/<configuration>/<framework> -->
+       AGS.Editor.Core, for .NET 10: Windows 10 and later, Linux, macOS (docs/refactor/AVALONIA.md, decision
+       2). It references no assembly of the WinForms editor (Editor/AGS.Editor.Avalonia.Tests/
+       ProgramAssemblyTests.cs checks it). Built by `dotnet build`, and in no solution: Visual Studio 2022's
+       MSBuild.exe cannot build for net10.0. It is compiled as C# 8, as the libraries' net10.0 target
+       (Editor/Directory.Build.props, which the projects under Editor/ share; it reads TargetFramework,
+       which a project has there only when it names its framework in TargetFrameworks). The WinForms
+       editor has the same name, so the output goes to a folder of its own:
+       Solutions/.avalonia/<platform>/<configuration>/<framework> -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFrameworks>net48;net10.0</TargetFrameworks>
+    <TargetFrameworks>net10.0</TargetFrameworks>
     <AssemblyName>AGSEditor</AssemblyName>
     <RootNamespace>AGS.Editor</RootNamespace>
     <OutputPath>$(AgsSolutionsDir).avalonia\$(PlatformFolderName)\$(Configuration)\$(TargetFramework)\</OutputPath>
