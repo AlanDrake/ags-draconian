@@ -449,6 +449,14 @@ a. [x] `Script/refactor_metrics.py` reads a ninja log; the total and the median 
      project tree and a room's background and masks need no native code; a sprite, a font or a GUI preview
      needs 6.7c.
 
+2. [x] **Step 0** (LOG.md "6.8 step 0"; AVALONIA.md 3.0). *The plan's text:* the libraries to `net10.0` (the
+   `net10.0` target needs C# 8); stored paths held and written with `/`, in the model at load and in
+   `agfreader`; the two projects with their CI jobs (Windows, Linux, and macOS without failing the run) and
+   `prepush.py` rule. *As built:* MSBuild.exe builds the solutions for `net48` and `dotnet build` what is for
+   `net10.0` and the two new projects, which no solution holds; the reference editor of `compare_projects.py`
+   is the build of the tag `pre-6.8-1`; the program `AGSEditor` opens a project that needs no upgrade and
+   shows the game's name in its window's title.
+
 - [x] **6.9 Room editor layer tree:** the last planned WinForms UI change, done before 6.8 so the Avalonia front
   end ports one settled design: the breadcrumb bar became a tree on the left of the room pane (`RoomLayerTree`
   without UI, `RoomLayerTreeView`), the unused area slots in a collapsed "Unused (n)" group (`RoomAreaUsage`), the
@@ -518,7 +526,7 @@ tasks are in [OPEN.md](OPEN.md). Done (dates, measurements and bugs found on the
 0–2, 3.1, 3.2 (with 3.2c), 3.3, 3.4-1 to 3.4-4, 3.5, 3.7, 4.1, 4.4 for the graphics drivers, 5.1 steps 1 to 3,
 5.1a, 5.2, 5.3, 5.5 steps 1 to 4, 5.8, 5.9 steps 1 to 4 (step 3: the character, where it stops), 5.10 (closed with
 three operations left as copies), 5.11 to 5.17, 2.10a, 2.10b item 2, 6.0, 6.1, 6.3's first step (the cuts 1 to
-4) and the MCP server's first slices, 6.6, 6.7a, 6.7d, 6.9, 6.10, 7.1 (but 7.1n), F.1, F.3 (but its run on GLES2),
+4) and the MCP server's first slices, 6.6, 6.7a, 6.7d, 6.8's plan and step 0, 6.9, 6.10, 7.1 (but 7.1n), F.1, F.3 (but its run on GLES2),
 F.5, F.6, F.8. Left of 5.9: step 5 (`RoomDef`, with 6.7e, and `GameDef`). Pushed: everything up to F.6
 (`770dfa6f3`, tag `pre-phase-6`); the commits of phase 6 after it are local. The redesign of the engine is closed:
 5.4 to 5.7 are open beside phase 6, and no new redesign of the engine is opened before those. 5.5 step 5 is

@@ -90,7 +90,7 @@ Kept current as tasks land. The open items of finished tasks are in [OPEN.md](OP
 
 | # | Task | Why now | Model / effort |
 |---|---|---|---|
-| 0 | **Phase 6, the Avalonia front end (6.8): step 0 is next** (AVALONIA.md 3.0: the libraries to `net48;net10.0`, stored paths with `/`, the two new projects with their CI), then slice 1 (the project tree and the room viewer, read-only); beside it 6.7c. The plan document is done and its decisions are taken (AVALONIA.md 1); each slice ends with a build that the user tries, on Windows 7 and 8.1 in a virtual machine too. Also waiting: what the editor does with a text file it cannot read (OPEN.md "6.5, text files"). By the user: a run of the editor by hand, with a plugin if one is at hand | The core gives a front end the project's lists and every room on Linux today (measured); the first slice needs no native code | Fable designs and reviews; Opus, `high`, builds in a worktree (`.compare/helpers/60/`) |
+| 0 | **Phase 6, the Avalonia front end (6.8): slice 1 is next** (AVALONIA.md 3.1 and 3.2: the project tree and the room viewer, read-only); beside it 6.7c. Step 0 is done (LOG.md "6.8 step 0"): the model and the core for `net48;net10.0`, stored paths with `/`, the program `AGSEditor` that opens a project in a window, with its tests, its `prepush.py` stage and its CI jobs. **By the user:** a try of step 0's build (Windows 10, and `net48` on Windows 7 and 8.1 in a virtual machine); the probe of the macOS job, which has never run, is postponed (OPEN.md "6.8 step 0"). Each slice ends with a build that the user tries. Also waiting: what the editor does with a text file it cannot read (OPEN.md "6.5, text files"). By the user: a run of the editor by hand, with a plugin if one is at hand | The core gives a front end the project's lists and every room on Linux today (measured); the first slice needs no native code | Fable designs and reviews; Opus, `high`, builds in a worktree (`.compare/helpers/60/`) |
 | 1 | **4.5 + 3.6**: left `Plugins/agspalrender` (after 7.2), `Engine/gfx/ogl_headers.h`, and the compiler (`Compiler/`), which waits for a plan by function groups | Comments that say what a signature does not (STYLE.md "Comments") | Sonnet, `medium`, parallel subagents; the compiler's plan Fable |
 | 1a | **F.4 Directional walking**: a run in a game, the auto-test case with the test game's next release | A game played with a stick; the design is done (WALK-DIRECTION.md) | Opus 5.5, `high` |
 | 2 | **Upstream, when convenient:** U.10 (sprite renumbering, `SaveDIB`: a PR off `master`), U.11 (the dialogs' separate files, the speech numbering that never returns), U.8; under review: U.3 (#3188, #3189), U.4 (#3185), U.6 (#3192); `ags4-41-fixes` (#3227) is merged | Real defects, small | Sonnet 5.5, `medium` (U.6: the user first) |
@@ -338,9 +338,6 @@ Framework-only.
   for `net48` (Windows, so that D6 holds) and `net10.0` (Linux, macOS), over `AGS.Types` and
   `AGS.Editor.Core`, which move to `net48;net10.0` with it. The WinForms editor stays the released one,
   with bug fixes and calls into the core, until the user says the new one replaces it.
-  - [ ] **Step 0** (AVALONIA.md 3.0): the libraries to `net10.0` (the `net10.0` target needs C# 8); stored
-    paths held and written with `/`, in the model at load and in `agfreader`; the two projects with their
-    CI jobs (Windows, Linux, and macOS without failing the run) and `prepush.py` rule.
   - [ ] **Slice 1, read-only** (AVALONIA.md 3): the project tree and the room viewer. No native code; the
     core gets the tree's nodes, the room layers' model (`[move]`), a reader of palette PNGs and the masks'
     colors.

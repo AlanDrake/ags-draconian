@@ -2184,6 +2184,65 @@ the audio preview's player; a build for the user at the end of each slice.
 - **Proof:** `python Script/prepush.py --auto --dry-run --base HEAD` on the uncommitted docs: "would run: no
   stage" (without `--base` the run lists the stages of every unpushed commit of phase 6).
 
+### 6.8 step 0: the libraries for .NET 10, stored paths, the two projects
+
+2026-12-08. AVALONIA.md 3.0, in its three parts; local commits, the tag `pre-6.8-1` on the commit of 0b.
+
+- **Decided by the user before the code:** the two new projects' source is C# 7.3, as the libraries'
+  (measured in a probe: Avalonia's XAML build compiles at C# 7.3, 8.0 and 14.0 for both frameworks without a
+  warning; at 14 on `net48` some features need added types, 8 types and 52 lines there, and the compiler
+  refuses others); the reference editor of `compare_projects.py` is the build of the tag `pre-6.8-1`, and
+  the tag `pre-6.3` stays with its build unused.
+- **0a, the model, the core and their tests for `net48;net10.0`.** **Found:** Visual Studio 2022's
+  `MSBuild.exe` (17.14: the desktop, the laptop, CI's `windows-2022`) takes the .NET 9 SDK, which fails on
+  `net10.0` (NETSDK1045). So the three projects' frameworks are one property (`AgsLibraryFrameworks`, `net48`
+  under `MSBuild.exe`), the solutions build `net48` alone, and `prepush.py`'s `msbuild` stage and CI's Windows
+  editor job run `dotnet build -f net10.0` after the editor's solution. Measured: the tests of the model and
+  the core, 882 passed for `net48` and 882 of 884 for `net10.0` on Windows (2 ignored), 878 of 884 on Linux
+  with .NET 10.0.404 (6 ignored); the public API of the two `net48` assemblies as before (4,465 and 693
+  lines, `.compare/helpers/60/s61/api6.sh`). The .NET 10 SDK was installed on the laptop and in the WSL of
+  both machines (`~/.dotnet`).
+- **0b, stored paths.** `ProjectPaths.MakeStoredPath` at every load, `Path::MakeStoredPath` (`Common/util`) in
+  `agfreader` for a sprite's `FileName` and an audio clip's `SourceFileName` (the tools read no font's source
+  file). Measured: the tests of the model and the core, 894 for `net48` and 894 of 896 for `net10.0` on
+  Windows, 890 of 896 on Linux; ctest with GCC on Linux 1722 of 1722 (1719 before); `agsbuild` on Linux on
+  the test game with its 4 clips' paths written with `\` and no `AudioCache`: 4 "Audio file missing" errors
+  before, built after (by hand, `.compare/helpers/68/wsl_backslash_audio.sh`: no test builds a whole project);
+  `compare_projects.py` against the editor of `pre-6.3`: identical on the test game at its five revisions,
+  the two private games different in `Game.agf` alone, in 33 and 29 lines, each by its separators alone;
+  `compare_builds.py` on the three projects: parity (59, 226 and 53 files). Then the new reference against
+  the editor of the tree after it: identical on the seven projects.
+- **0c, the two projects.** `Editor/AGS.Editor.Avalonia` (the program `AGSEditor`: `OpenProject` over
+  `ProjectFile.Load` with the project's lock, a view model, one window) and `Editor/AGS.Editor.Avalonia.Tests`
+  (6 tests of the window without a display, 2 rule tests on what the program references). Two definitions
+  that both editors use went to the model and the core, and the WinForms editor calls them
+  (`Version.AGS_EDITOR_TITLE`, `ProjectVersion.IsOlderFormat`). `prepush.py` has the stage `avalonia`
+  (Windows, both frameworks) and `editorcore` runs the new tests after the core's; `ci.yml`: a step of the
+  Windows editor job, a step of "Editor (.NET, Linux)" (the job's new name) and the job "Editor (.NET, macOS)",
+  in a full run only, which fails no run.
+  **Found:** a `dotnet build` of a project that references the model and the core built their `net48`
+  assemblies where MSBuild.exe builds them for the WinForms editor, with the .NET 10 SDK's compiler (read
+  in the project files, not run: in CI it would have come before the upload of the editor's binaries). Under
+  `dotnet build` they now go to `Solutions/.lib/<platform>/<configuration>/net48`
+  (`Editor/Directory.Build.props`). Measured in one tree (`.compare/helpers/68/s0c_two_builders.sh`): after
+  MSBuild.exe built the editor, the `dotnet build` of the Avalonia tests changed none of the editor's five
+  files compared by checksum; MSBuild.exe again compiled nothing (6 s); `dotnet build` again changed none.
+  Measured: the Avalonia tests, 8 of 8 for `net48` and for `net10.0` on Windows and for `net10.0` on Linux
+  (.NET 10.0.404, WSL); the tests of the model and the core, 898 passed for `net48` and 898 of 900 for `net10.0` on Windows (2 ignored), 894 of 900 on Linux (6 ignored);
+  `compare_projects.py` against the editor of `pre-6.8-1`: identical on the seven projects, and the WinForms
+  window's title as before. The program in a real window: on Windows 10 both frameworks show
+  "ags4-auto-test - AGS Editor (Draconian Edition)" on a copy of the test game (`window_smoke.py`), and the
+  lock file is gone after the end; in WSL (WSLg) the `net10.0` program runs on a copy of the sample and
+  holds the lock file, a second one beside it does not get it, and a lock file that a killed program left
+  stops no later start.
+- **Proof:** the whole `prepush.py --auto` on the laptop, on every unpushed commit and the tree of 0c: all 13 stages passed (567 s): `linux` 1722 of 1722, `editorcore` 894 of 900 (6 ignored) and 8 of 8, `avalonia` 8 of 8 for each framework, `msbuild` 5 solutions with the editor's tests (697 of 722, 25 skipped). It lists `ci.yml`, `prepush.py`, `compare_projects.py` and (from earlier commits) `compare_builds.py` and `Windows/Installer/ags.iss` as verified by no stage; actionlint passes on `ci.yml`. Each part before it: 0a `--auto --quick` and 0b `--auto --base HEAD` on the laptop, passed (0b's `editorcore` in the desktop's WSL).
+- **Not run:** macOS (the job has never run); `ci.yml`'s new job and changed steps (nothing was pushed);
+  Windows 7 and 8.1 (the user, in virtual machines); the window's title on Linux in a real window (read
+  without a display only); Visual Studio 2026's MSBuild on the solutions and the two projects.
+- **Decided by the user after it:** the macOS job's probe is postponed; the embedded Inter font stays
+  (AVALONIA.md decision 17); the program keeps the lock and its refusal of an older format; the two
+  warnings of the `net10.0` build stay; no branch protection names the Linux job.
+
 ### 6.9 Room editor layer tree
 
 - **Definition** (the user, 2026-11-13): the room editor's breadcrumb bar (a drop-down per level, with eye and lock

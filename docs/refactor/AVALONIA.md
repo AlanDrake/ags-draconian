@@ -28,6 +28,7 @@ count; "read" is a page or code that was read and not run.
 | 14 | The audio preview | **The engine is the player:** a mode of the engine program (a file to play, commands on its input, the position on its output), started by a class of the core. It plays what a game plays, with the engine's decoders (`Engine/media/audio`, SDL_sound), on every system | Slice 8; about 100 lines in the engine and 120 in the core, a process while a pane plays. The WinForms editor can call the same class, which ends irrKlang and `mciSendString` there. Not taken: the C library (it would link SDL2, SDL_sound and MojoAL), a .NET audio package (its own formats), no player |
 | 15 | Windows 7 and 8.1 | **The user runs the `net48` build in a virtual machine** | First at the end of slice 1 (3.3), then when a slice adds a package or a native call. Until the first run D6 rests, for the new editor, on Avalonia's page |
 | 16 | Builds for the user | **Each slice ends with a build the user tries**, to see that the direction is right, before the next slice starts | A release to others stays the user's word (decision 4) |
+| 17 | The program's font | **Inter, embedded** (`Avalonia.Fonts.Inter`, `WithInterFont` in `Program.cs`), not each system's own font | Text has the same widths on every system, so a layout is checked once |
 
 What the decisions rest on:
 
@@ -101,6 +102,9 @@ What the runs showed that the plan has to answer:
 ## 3. The first slice, read-only: the project tree and the room viewer
 
 ### 3.0 Step 0, before any view
+
+Done, but for the runs in CI: nothing is pushed, and the macOS job has never run (LOG.md "6.8 step 0", OPEN.md
+"6.8 step 0").
 
 - **0a. The libraries to `net48;net10.0`.** `TargetFrameworks` of `AGS.Types`, `AGS.Editor.Core` and
   `AGS.Editor.Core.Tests`; `LangVersion` 8.0 under the condition `'$(TargetFramework)' == 'net10.0'` in
@@ -261,9 +265,8 @@ three files 4,558, the sprite panes 2,822, the GUI editor 1,521; components 13,0
 
 - **The macOS job runs in a full run only** (a tag, the weekly schedule, `-f full=true`), as `macos.yml`'s
   jobs: `ci.yml` lets nothing wait on a hosted macOS runner. In every run instead it would keep a light run
-  in progress while it waits for a runner.
-- **The program's font is Inter, embedded** (`Avalonia.Fonts.Inter`, Avalonia's template), so text has the
-  same widths on every system; the other choice is each system's own font. To look at with step 0's build.
+  in progress while it waits for a runner. The job has never run: its probe (decision 10) is postponed by
+  the user, so its first run is the next full run.
 
 Known and not a question: a project written on one system and opened on another has every line changed by
 its first save (OPEN.md "6.0 step 3"), so a parity run across systems compares with line ends made the same.
