@@ -6,9 +6,10 @@
 #                                     check, ctest (clang-tidy is prepush's tidy stage; the auto-test
 #                                     game, which the workflow runs too, is left to it and to the
 #                                     sanitizers job below: it would add two minutes to every run)
-#   Script/linux_jobs.sh editor       ci.yml "Editor core (.NET, Linux)": the tests of the editor's model
-#                                     and core (Editor/AGS.Editor.Core.Tests) built for net10.0; exit
-#                                     code 3 without a .NET 10 SDK
+#   Script/linux_jobs.sh editor       ci.yml "Editor (.NET, Linux)": the tests of the editor's model and
+#                                     core (Editor/AGS.Editor.Core.Tests), then those of the Avalonia
+#                                     front end (Editor/AGS.Editor.Avalonia.Tests), built for net10.0;
+#                                     exit code 3 without a .NET 10 SDK
 #   Script/linux_jobs.sh sanitizers   analysis.yml "Sanitizers (ASan, UBSan)": unit tests and the
 #                                     auto-test game; exit code 1 if there is any finding
 #   Script/linux_jobs.sh coverage     analysis.yml "Coverage": the same runs, a table per directory
@@ -107,6 +108,8 @@ job_editor() {
     fi
     export DOTNET_CLI_TELEMETRY_OPTOUT=1
     step "editor core tests" dotnet test "$SRC/Editor/AGS.Editor.Core.Tests/AGS.Editor.Core.Tests.csproj" \
+        -c Release -f net10.0 --nologo || return 1
+    step "avalonia tests" dotnet test "$SRC/Editor/AGS.Editor.Avalonia.Tests/AGS.Editor.Avalonia.Tests.csproj" \
         -c Release -f net10.0 --nologo
 }
 

@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Avalonia front end (docs/refactor/AVALONIA.md): the program AGSEditor over AGS.Types and
+       AGS.Editor.Core, for .NET Framework 4.8 (Windows) and .NET 10 (Linux, macOS). It references no
+       assembly of the WinForms editor (Editor/AGS.Editor.Avalonia.Tests/ProgramAssemblyTests.cs checks it).
+       Built by `dotnet build`, and in no solution: Visual Studio 2022's MSBuild.exe cannot build for
+       net10.0. The source is C# 7.3, as the libraries' (Editor/Directory.Build.props, which the projects
+       under Editor/ share). The WinForms editor has the same name, so the output goes to a folder of its
+       own: Solutions/.avalonia/<platform>/<configuration>/<framework> -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFrameworks>net48;net10.0</TargetFrameworks>
+    <AssemblyName>AGSEditor</AssemblyName>
+    <RootNamespace>AGS.Editor</RootNamespace>
+    <OutputPath>$(AgsSolutionsDir).avalonia\$(PlatformFolderName)\$(Configuration)\$(TargetFramework)\</OutputPath>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AvaloniaVersion>11.3.23</AvaloniaVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="$(AvaloniaVersion)" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AGS.Editor.Core\AGS.Editor.Core.csproj" />
+    <ProjectReference Include="..\AGS.Types\AGS.Types.csproj" />
+  </ItemGroup>
+</Project>

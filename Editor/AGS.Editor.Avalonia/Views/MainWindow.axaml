@@ -1,0 +1,13 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:AGS.Editor.ViewModels"
+        x:Class="AGS.Editor.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="{Binding Title}"
+        Width="1000" Height="700" MinWidth="400" MinHeight="300">
+  <TextBlock x:Name="MessageText"
+             Text="{Binding Message}"
+             IsVisible="{Binding HasMessage}"
+             TextWrapping="Wrap" MaxWidth="640"
+             HorizontalAlignment="Center" VerticalAlignment="Center" />
+</Window>

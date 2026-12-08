@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The tests of the Avalonia front end (Editor/AGS.Editor.Avalonia), for both of its frameworks: the
+       program's windows are made and read without a display (Avalonia.Headless.NUnit, which asks for
+       NUnit 3.13), so the tests run on Windows, Linux and macOS, in CI too. Built by `dotnet build`, in no
+       solution; run with `dotnet test <output>/AGS.Editor.Avalonia.Tests.dll`, the output being
+       Solutions/.test/<platform>/<configuration>/Avalonia/<framework>. What the projects under Editor/
+       share is in Editor/Directory.Build.props -->
+  <PropertyGroup>
+    <TargetFrameworks>net48;net10.0</TargetFrameworks>
+    <RootNamespace>AGS.Editor</RootNamespace>
+    <OutputPath>$(AgsTestOutDir)Avalonia\$(TargetFramework)\</OutputPath>
+    <AvaloniaVersion>11.3.23</AvaloniaVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- the sample project's finder of the model's and the core's tests -->
+    <Compile Include="..\AGS.Editor.Core.Tests\Types\ProjectSamples.cs" Link="Shared\ProjectSamples.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Headless.NUnit" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="NUnit" Version="3.13.3" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AGS.Editor.Avalonia\AGS.Editor.Avalonia.csproj" />
+    <ProjectReference Include="..\AGS.Editor.Core\AGS.Editor.Core.csproj" />
+    <ProjectReference Include="..\AGS.Types\AGS.Types.csproj" />
+  </ItemGroup>
+</Project>

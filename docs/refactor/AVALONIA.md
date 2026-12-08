@@ -122,11 +122,13 @@ What the runs showed that the plan has to answer:
   two private games in those lines only, after which the reference editor moves (decision 8).
 - **0c. The two projects**, for `net48` and `net10.0`. `AGSEditor <Game.agf>` loads the project through
   `ProjectFile.Load` and shows a window with the game's name; a project that needs an upgrade is refused
-  with a message (the upgrade's wizard and six of its tasks are in `AGS.Editor`). `ci.yml`'s Linux job and
-  a step of the Windows editor job build and test both projects, and a macOS job tries to (decision 10);
-  in `prepush.py` a change under `Editor/AGS.Editor.Avalonia` needs `editorcore` (Linux) and a `dotnet test`
-  of the new tests on Windows, for both frameworks; a rule test keeps the program from referencing
-  `AGS.Editor`, `AGS.Controls` or `AGS.Types.WinForms`.
+  with a message (the upgrade's wizard and six of its tasks are in `AGS.Editor`); it holds the project's
+  lock as the WinForms editor does. `ci.yml`'s Linux job and a step of the Windows editor job build and
+  test both projects, and a macOS job tries to in a full run (decision 10; section 7); in `prepush.py` a
+  change under `Editor/AGS.Editor.Avalonia` needs `editorcore` (Linux) and the stage `avalonia` (Windows,
+  both frameworks); two rule tests keep the program to the model and the core (`ProgramAssemblyTests`).
+  No solution holds the projects and `dotnet build` writes nothing where MSBuild.exe builds the WinForms
+  editor (EDITOR.md "Where things are").
   *Done when:* a headless test opens `Tools/test/data` and reads the window's title, on Windows for `net48`
   and `net10.0` and on Linux for `net10.0`, in CI.
 
@@ -257,7 +259,11 @@ three files 4,558, the sprite panes 2,822, the GUI editor 1,521; components 13,0
 
 ## 7. Not decided
 
-Nothing at present.
+- **The macOS job runs in a full run only** (a tag, the weekly schedule, `-f full=true`), as `macos.yml`'s
+  jobs: `ci.yml` lets nothing wait on a hosted macOS runner. In every run instead it would keep a light run
+  in progress while it waits for a runner.
+- **The program's font is Inter, embedded** (`Avalonia.Fonts.Inter`, Avalonia's template), so text has the
+  same widths on every system; the other choice is each system's own font. To look at with step 0's build.
 
 Known and not a question: a project written on one system and opened on another has every line changed by
 its first save (OPEN.md "6.0 step 3"), so a parity run across systems compares with line ends made the same.

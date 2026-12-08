@@ -52,4 +52,11 @@
     <PlatformTarget>AnyCPU</PlatformTarget>
     <DebugType>portable</DebugType>
   </PropertyGroup>
+  <!-- `dotnet build`, which builds the Avalonia front end (in no solution), puts the net48 model and core there
+       too, in the folder net48: it never writes where MSBuild.exe builds the WinForms editor (Solutions/.build
+       and that build's objects), whose compiler is another -->
+  <PropertyGroup Condition="'$(UsingMicrosoftNETSdk)' == 'true' and '$(TargetFramework)' == 'net48' and '$(MSBuildRuntimeType)' == 'Core'">
+    <IntermediateOutputPath>$(AgsObjDir)$(TargetFramework)\</IntermediateOutputPath>
+    <OutputPath>$(AgsLibOutDir)$(TargetFramework)\</OutputPath>
+  </PropertyGroup>
 </Project>

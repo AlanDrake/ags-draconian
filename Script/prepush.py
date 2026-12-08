@@ -39,9 +39,13 @@ anyway). Among the stages that build, a failed one does not stop the later ones;
            Android and FreeBSD code
   linux    the CI's "Linux (GCC)" job (Script/linux_jobs.sh gcc): GCC build with warnings as errors,
            header check and ctest. On Windows it runs in a WSL 2 distro, on a copy of the working tree
-  editorcore  the CI's "Editor core (.NET, Linux)" job (Script/linux_jobs.sh editor): the tests of the
-           editor's model and core built for net10.0 and run on Linux, where a path, a line end and an
-           open file are not Windows'. In the WSL 2 distro as `linux`; needs the .NET 10 SDK there
+  editorcore  the CI's "Editor (.NET, Linux)" job (Script/linux_jobs.sh editor): the tests of the
+           editor's model and core, then those of the Avalonia front end, built for net10.0 and run on Linux,
+           where a path, a line end and an open file are not Windows'. In the WSL 2 distro as `linux`; needs
+           the .NET 10 SDK there
+  avalonia the Avalonia front end (Editor/AGS.Editor.Avalonia, in no solution) and its headless tests,
+           which `dotnet build` builds and `dotnet test` runs: on Windows for net48 and net10.0, into
+           .tidy/prepush/msb as `msbuild`; elsewhere for net10.0, in place. Needs the .NET 10 SDK
   msbuild  the solutions the CI builds (Compiler.Lib, Tests, Engine, Tools, Compiler.App, Editor.Full;
            x64 Release) with their test runners, into .tidy/prepush/msb so that the PDBs of the
            regular Solutions/.build are not overwritten; after the editor's solution, `dotnet build` for
@@ -52,7 +56,8 @@ anyway). Among the stages that build, a failed one does not stop the later ones;
 the base revision and the working tree (the unpushed commits, the uncommitted and the untracked files;
 --base names another revision, which the `tidy` and `helpers` stages then diff against too) are
 matched against AUTO_RULES below. A change to the editor's C# code
-needs `msbuild` alone (with `editorcore` when it is the model's, the core's or their tests'), one to
+needs `msbuild` alone (with `editorcore` and `avalonia` when it is the model's, the core's or their
+tests'; the Avalonia front end's needs `avalonia` and `editorcore`, not `msbuild`), one to
 the tools everything but `emscripten`, one to Common or Engine every stage but `editorcore`; a path no rule knows needs every stage. It prints the choice with a path that caused it, and
 the changed files that no stage verifies (workflows, packaging, most scripts). Without --auto nothing
 is left out: use that after a repository-wide change, or when the rules may not fit. The `msbuild`
@@ -63,7 +68,8 @@ no file of the engine, and the engine's none of the editor.
 the same code a second time with another compiler, build system or operating system (`libcxx`,
 `emscripten`, `linux`, `editorcore`, `msbuild`: QUICK_LEAVES_OUT), which found 10 failures of their own in 378 runs and 14 hours (2026-11-04
 to 22). Two cases keep such a stage: a path that no quick stage builds (the editor's code keeps
-`msbuild`, which runs the same tests on Windows, and not `editorcore`; Emscripten/ keeps `emscripten`), and a Common, Engine or Plugins file with code that MSVC
+`msbuild`, which runs the same tests on Windows, and not `editorcore`; Emscripten/ keeps `emscripten`;
+`avalonia` does not count, it runs the front end's tests alone), and a Common, Engine or Plugins file with code that MSVC
 does not compile (a platform directory other than windows, a file with a platform #if), which keeps
 `emscripten`: its Clang compiles the non-Windows branches and syntax-checks the Linux ones, without
 WSL. The summary names what was left out; a push still needs the run without --quick.
@@ -134,10 +140,15 @@ EDITOR_DOTNET_BUILDS = [('Editor/AGS.Editor.Core.Tests/AGS.Editor.Core.Tests.csp
 # The editor's NUnit assemblies under .test/x64/Release: the editor's tests, and those of the model and the core
 # (Editor/AGS.Editor.Core.Tests) for .NET Framework, built by AGS.Editor.Full, and for .NET
 EDITOR_TESTS = ['AGS.Editor.Tests.dll', 'AGS.Editor.Core.Tests.dll', os.path.join('net10.0', 'AGS.Editor.Core.Tests.dll')]
+# The avalonia stage: the project of the front end's tests, whose build builds the program, and the frameworks
+# built on Windows; the tests of each are in .test/x64/Release/Avalonia/<framework>
+AVALONIA_TESTS = 'Editor/AGS.Editor.Avalonia.Tests/AGS.Editor.Avalonia.Tests.csproj'
+AVALONIA_FRAMEWORKS = ['net48', 'net10.0']
 # --auto: (pattern of a repository path, the solutions of the msbuild stage that a change there needs). The first
 # pattern found decides; a path with none needs every solution. From what each solution compiles: Tests and
 # Engine are Common.Lib, Engine.App and the test projects; the editor's is Common.Lib and the editor's own
-# projects, no file of the engine (NativeDLL.vcxproj), and its tests start the tools.
+# projects, no file of the engine (NativeDLL.vcxproj), and its tests start the tools. The Avalonia front end is
+# in no solution: AUTO_RULES gives its paths to `avalonia`, never to `msbuild`.
 MSBUILD_RULES = [
     (r'^Editor/AGS\.Editor/Resources/agsdefns\.sh$', SOLUTIONS),
     (r'\.(vcxproj|sln|props|targets)$', SOLUTIONS),
@@ -145,7 +156,7 @@ MSBUILD_RULES = [
     (r'^Editor/', ['Tools', 'AGS.Editor.Full']),
 ]
 STAGES = ['format', 'helpers', 'layers', 'buildlists', 'tidy', 'build', 'headers', 'libcxx', 'emscripten', 'linux', 'editorcore',
-          'msbuild']
+          'avalonia', 'msbuild']
 # The stages that read the sources and build nothing. They run first, and a failure there stops the run
 # before the stages that build (--keep-going): of 252 runs, 41 failed in tidy alone and built everything.
 CHECKS = ['format', 'helpers', 'layers', 'buildlists', 'tidy']
@@ -158,9 +169,11 @@ ON_DEMAND = ['sanitizers', 'coverage', 'fuzz']
 # The first pattern found in a path decides. Added to what the rule says: `format` for a C or C++ file,
 # `tidy` and `helpers` for one that clang-tidy checks (tidy_diff.is_checked). The stage lists rest on what each build
 # reads: the Emscripten build reads Common, Engine, Plugins and the libraries, nothing under Compiler or
-# Tools (`ninja -t deps`); MSBuild reads no CMake file; only MSBuild builds the editor; the tests of the
-# compiler and the tools read the script API header; the tests of the editor's model and core, which `editorcore`
-# runs on Linux, read the sample project of Tools/test/data and Tools/data/agf_elements.txt.
+# Tools (`ninja -t deps`); MSBuild reads no CMake file; only MSBuild builds the editor, but for the Avalonia front
+# end, which `dotnet build` builds (`avalonia`, and `editorcore` on Linux) with the model, the core and a file of
+# their tests; the tests of the compiler and the tools read the script API header; the tests of the editor's model
+# and core, which `editorcore` runs on Linux, read the sample project of Tools/test/data and
+# Tools/data/agf_elements.txt, the front end's the sample project.
 SOURCE_EXTENSIONS = tuple(g[1:] for g in SOURCE_GLOBS)
 COMPILED = ['layers', 'build', 'headers', 'libcxx', 'emscripten', 'linux', 'msbuild']
 CMAKE_BUILDS = ['build', 'headers', 'libcxx', 'emscripten', 'linux']
@@ -173,11 +186,13 @@ AUTO_RULES = [
     (r'\.vcxproj\.filters$', [], None),  # the IDE's tree of folders: no build reads it
     (r'(^|/)(libsrc|libinclude)/', ['build', 'emscripten', 'linux', 'msbuild'], None),
     (r'^Editor/AGS\.Editor/Resources/agsdefns\.sh$', NOT_IN_THE_WEB_BUILD, None),
+    (r'^Editor/AGS\.Editor\.Avalonia(\.Tests)?/', ['editorcore', 'avalonia'], None),
     (r'^Editor/(AGS\.Types|AGS\.Editor\.Core|AGS\.Editor\.Core\.Tests)/|^Editor/Directory\.Build\.props$'
-     r'|^Solutions/AGS\.OutputPaths\.props$', ['msbuild', 'editorcore'], None),
+     r'|^Solutions/AGS\.OutputPaths\.props$', ['editorcore', 'avalonia', 'msbuild'], None),
     (r'^(Editor|Solutions)/', ['msbuild'], None),
     (r'^(Common|Engine|Plugins)/', COMPILED, None),
-    (r'^Tools/(test/data/|data/agf_elements\.txt$)', NOT_IN_THE_WEB_BUILD + ['editorcore'], None),
+    (r'^Tools/test/data/', NOT_IN_THE_WEB_BUILD + ['editorcore', 'avalonia'], None),
+    (r'^Tools/data/agf_elements\.txt$', NOT_IN_THE_WEB_BUILD + ['editorcore'], None),
     (r'^(Compiler|Tools)/', NOT_IN_THE_WEB_BUILD, None),
     (r'^Emscripten/', ['emscripten'], None),
     (r'^Script/linux_jobs\.sh$', ['linux', 'editorcore'], None),
@@ -573,10 +588,15 @@ def linux_job(stage, job, *job_args):
         raise NotRun('the Linux stages need Linux, or Windows with a WSL 2 distro')
 
 
+def matching_lines(stage, pattern):
+    """The lines of the stage's log that have the pattern."""
+    with open(log_path(stage), encoding='utf-8', errors='replace') as log:
+        return [line.strip() for line in log if pattern in line]
+
+
 def last_match(stage, pattern):
     """The last line of the stage's log that has the pattern, or ''."""
-    with open(log_path(stage), encoding='utf-8', errors='replace') as log:
-        found = [line.strip() for line in log if pattern in line]
+    found = matching_lines(stage, pattern)
     return found[-1] if found else ''
 
 
@@ -592,7 +612,38 @@ def stage_editorcore():
         if e.returncode == NO_DOTNET_SDK:
             raise NotRun('no .NET 10 SDK where the Linux stages run (dotnet on PATH or in ~/.dotnet)')
         raise
-    return last_match('editorcore', 'Passed!')
+    # The core's tests, then the front end's
+    return '; '.join(matching_lines('editorcore', 'Passed!'))
+
+
+def dotnet_10(not_run):
+    """
+    dotnet, which has a .NET 10 SDK, and an environment that gives its messages in English; else NotRun, which says
+    what was not run. The stages that build the editor's net10.0 code call it.
+    """
+    dotnet = shutil.which('dotnet')
+    if not dotnet:
+        raise NotRun('dotnet not found: ' + not_run)
+    sdks = subprocess.run([dotnet, '--list-sdks'], capture_output=True, text=True).stdout
+    if not re.search(r'^10\.', sdks, re.M):
+        raise NotRun('no .NET 10 SDK: ' + not_run)
+    return dotnet, dict(os.environ, DOTNET_CLI_UI_LANGUAGE='en', VSLANG='1033')
+
+
+def stage_avalonia():
+    dotnet, env = dotnet_10('the Avalonia front end not built')
+    project = os.path.join(REPO, *AVALONIA_TESTS.split('/'))
+    if os.name == 'nt':
+        # Every framework, x64 as the solutions, into the msbuild stage's tree
+        run('avalonia', [dotnet, 'build', project, '-c', 'Release', '-p:Platform=x64',
+                         '-p:AgsSolutionsDir=' + MSB + '\\', '--nologo', '-v:minimal'], env=env)
+        for framework in AVALONIA_FRAMEWORKS:
+            run('avalonia', [dotnet, 'test', os.path.join(MSB, '.test', 'x64', 'Release', 'Avalonia', framework,
+                                                          'AGS.Editor.Avalonia.Tests.dll'), '--nologo'], env=env)
+    else:
+        # net48 builds and runs on Windows alone
+        run('avalonia', [dotnet, 'test', project, '-c', 'Release', '-f', 'net10.0', '--nologo'], env=env)
+    return '; '.join(matching_lines('avalonia', 'Passed!'))
 
 
 def stage_sanitizers():
@@ -676,14 +727,8 @@ def stage_msbuild():
     built = '%d solutions' % len(_solutions) if len(_solutions) == len(SOLUTIONS) else ', '.join(_solutions)
     if 'AGS.Editor.Full' not in _solutions:
         return built
-    # The editor's NUnit tests, through the test adapter the projects reference; messages in English
-    dotnet = shutil.which('dotnet')
-    if not dotnet:
-        raise NotRun('dotnet not found: %s built, the Editor NUnit tests not run (they need a .NET SDK)' % built)
-    env = dict(os.environ, DOTNET_CLI_UI_LANGUAGE='en', VSLANG='1033')
-    sdks = subprocess.run([dotnet, '--list-sdks'], capture_output=True, text=True).stdout
-    if not re.search(r'^10\.', sdks, re.M):
-        raise NotRun('no .NET 10 SDK: %s built, the Editor NUnit tests not run' % built)
+    # The editor's NUnit tests, through the test adapter the projects reference
+    dotnet, env = dotnet_10('%s built, the Editor NUnit tests not run' % built)
     for project, framework in EDITOR_DOTNET_BUILDS:
         run('msbuild', [dotnet, 'build', os.path.join(REPO, *project.split('/')), '-c', 'Release', '-f', framework,
                         '-p:Platform=x64', '-p:AgsSolutionsDir=' + out_dir, '--nologo', '-v:minimal'], env=env)
@@ -755,9 +800,9 @@ def has_code_msvc_skips(path, touched):
 def quick_stages(path, stages, touched):
     """What --quick keeps of the stages that a rule gives a path (QUICK_LEAVES_OUT and its two exceptions)."""
     kept = [stage for stage in stages if stage not in QUICK_LEAVES_OUT]
-    if not kept:
-        # No quick stage builds this path (the editor's code, Emscripten/): its stages stay, but for the second
-        # run of the tests that `msbuild` has run
+    if not [stage for stage in kept if stage != 'avalonia']:
+        # No quick stage builds this path (the editor's code, Emscripten/; `avalonia` runs the front end's tests
+        # alone): its stages stay, but for the second run of the tests that `msbuild` and `avalonia` have run
         return [stage for stage in stages if stage != 'editorcore'] or stages
     if 'emscripten' in stages and path.endswith(SOURCE_EXTENSIONS) and has_code_msvc_skips(path, touched):
         kept.append('emscripten')
@@ -837,7 +882,7 @@ def print_auto_plan(base, paths, needed, uncovered, later):
 
 RUNNERS = {'format': stage_format, 'helpers': stage_helpers, 'layers': stage_layers, 'buildlists': stage_buildlists, 'build': stage_build, 'tidy': stage_tidy,
            'headers': stage_headers, 'libcxx': stage_libcxx, 'emscripten': stage_emscripten, 'linux': stage_linux,
-           'editorcore': stage_editorcore, 'msbuild': stage_msbuild,
+           'editorcore': stage_editorcore, 'avalonia': stage_avalonia, 'msbuild': stage_msbuild,
            'sanitizers': stage_sanitizers, 'coverage': stage_coverage, 'fuzz': stage_fuzz}
 
 

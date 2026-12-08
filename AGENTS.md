@@ -121,7 +121,7 @@ Entry points, in reading order:
 
 `docs/context/repository.md` applies, with these differences:
 `Editor/AGS.Editor.Core/Changes`, `Model` and `Mcp` with `Editor/AGS.Editor/Mcp` (the command stack, the paths
-and rules, the MCP server: EDITOR.md), `Editor/AGS.Editor.Core.Tests` (the tests of the model and the core, for `net48` and `net10.0`; `Editor/AGS.Editor.Tests` keeps those that need the editor), `Editor/AGS.Types.WinForms` (the WinForms editor's plugin-facing types, out
+and rules, the MCP server: EDITOR.md), `Editor/AGS.Editor.Core.Tests` (the tests of the model and the core, for `net48` and `net10.0`; `Editor/AGS.Editor.Tests` keeps those that need the editor), `Editor/AGS.Editor.Avalonia` and `Editor/AGS.Editor.Avalonia.Tests` (the Avalonia front end, 6.8: the program `AGSEditor` over the model and the core alone and its tests without a display, for `net48` and `net10.0`; in no solution, built by `dotnet build` into `Solutions/.avalonia`: EDITOR.md "Where things are"), `Editor/AGS.Types.WinForms` (the WinForms editor's plugin-facing types, out
 of `AGS.Types`, which references no WinForms; a plugin references both), `Editor/Directory.Build.props` (the C# projects are SDK-style, `net48`; `AGS.Types` and `AGS.Editor.Core` are also built for `net10.0`, by `dotnet build` and not by the solutions, and build on Linux: EDITOR.md "Where things are"), `Editor/AGS.Editor/Build/` (the editor's tool runners; no `DataFileWriter.cs`, no `ScriptCompiler.cpp` in
 `AGS.Native`, `AGS.CScript.Compiler` is gone, `FastString` is in `Editor/AGS.Editor/Utils/`), `Tools/crmbuild`,
 `ci/corpus/`, and `Script/` (`prepush.py`, `compare_objects.py`, `compare_builds.py`, `compare_projects.py`, `refactor_metrics.py`,
@@ -188,10 +188,10 @@ script object, or tests or sets one bit, has no function:** its row binds the me
 
 `prepush.py --auto` runs the stages the changed files need (`AUTO_RULES`) and lists changed files no stage
 verifies (`--dry-run`, `--list`); without `--auto` every stage runs, which a repository-wide change needs.
-`--quick` leaves out `libcxx`, `emscripten`, `linux`, `editorcore` (the tests of the editor's model and core on
+`--quick` leaves out `libcxx`, `emscripten`, `linux`, `editorcore` (the tests of the editor's model and core and of the Avalonia front end on
 Linux, in WSL with a .NET 10 SDK) and `msbuild`, except
 where nothing else builds the code (editor code keeps `msbuild`; a platform `#if` or a platform directory other
-than `windows` keeps `emscripten`). On demand with `--only`: `sanitizers`, `coverage`, `fuzz`. `AGS_IPO` is ON
+than `windows` keeps `emscripten`). The stage `avalonia` builds the Avalonia front end and runs its tests on Windows, for `net48` and `net10.0`. On demand with `--only`: `sanitizers`, `coverage`, `fuzz`. `AGS_IPO` is ON
 in every build that verifies or is given to users; nothing is measured in a tree with it off. A googletest
 program's tests are registered with `ags_register_tests(<target>)`. CI confirms, it does not discover. Also:
 the auto-test game; `compare_objects.py` for mechanical commits; `compare_builds.py` for tool or `agfreader`

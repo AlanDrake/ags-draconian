@@ -108,6 +108,7 @@ Engine/ags
 **/.build
 **/.lib
 **/.test
+**/.avalonia
 
 
 # Various tools output (merge/diff backups, etc)
