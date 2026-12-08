@@ -82,7 +82,7 @@ namespace AGS.Editor
                 if (!_tasks.LoadGameFromDisk(gameToLoad, upgradeWithoutWizard))
                     return false;
                 AGS.Types.Game game = Factory.AGSEditor.CurrentGame;
-                if ((game.SavedXmlVersion != null) && (game.SavedXmlVersion < new System.Version(AGSEditor.LATEST_XML_VERSION)))
+                if (ProjectVersion.IsOlderFormat(game))
                 {
                     Factory.GUIController.ShowMessage("This game was last saved with " +
                         ((game.SavedXmlEditorVersion == null) ? "an older version" : ("version " + game.SavedXmlEditorVersion))

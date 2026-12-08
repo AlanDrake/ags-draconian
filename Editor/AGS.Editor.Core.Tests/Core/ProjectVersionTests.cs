@@ -45,5 +45,16 @@ namespace AGS.Editor
                 () => ProjectVersion.Check(new System.Version(version), versionIndex, editorVersion));
             StringAssert.Contains("Please check the AGS website for a newer version of the editor.", ex.Message);
         }
+
+        [TestCase("3.0.3.2", ExpectedResult = true)]
+        [TestCase("4.0.0.33", ExpectedResult = true)]
+        [TestCase(ProjectFormat.LATEST_XML_VERSION, ExpectedResult = false)]
+        [TestCase(null, ExpectedResult = false)] // a game that no file was read into
+        public bool AGameFileOfAnEarlierVersionIsOfAnOlderFormat(string version)
+        {
+            var game = new Game();
+            game.SavedXmlVersion = version == null ? null : new System.Version(version);
+            return ProjectVersion.IsOlderFormat(game);
+        }
     }
 }

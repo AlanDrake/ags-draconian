@@ -63,5 +63,14 @@ namespace AGS.Editor
             }
             return index;
         }
+
+        /// <summary>
+        /// Tells whether the loaded game file is of an older format than this editor writes: the
+        /// editor's next save upgrades it, and earlier editors then do not open it.
+        /// </summary>
+        public static bool IsOlderFormat(Game game)
+        {
+            return game.SavedXmlVersion != null && game.SavedXmlVersion < new System.Version(ProjectFormat.LATEST_XML_VERSION);
+        }
     }
 }

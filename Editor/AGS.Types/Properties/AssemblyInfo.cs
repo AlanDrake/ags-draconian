@@ -25,6 +25,10 @@ namespace AGS.Types
         public static readonly bool IS_BETA_VERSION = true;
         public const string AGS_EDITOR_DATE = "October 2026";
         public const string AGS_EDITOR_FRIENDLY_VERSION = "4.0.0";
+        /// <summary>
+        /// The editor's name in the title of its main window, after the game's name.
+        /// </summary>
+        public const string AGS_EDITOR_TITLE = "AGS Editor (Draconian Edition)";
         public const string AGS_EDITOR_VERSION = "4.00.00.34";
         public const string AGS_EDITOR_COPYRIGHT = "Copyright © 2006-2011 Chris Jones and 2011-2026 others.";
         public static readonly string AGS_EDITOR_TARGETNAME =

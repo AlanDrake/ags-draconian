@@ -297,7 +297,7 @@ namespace AGS.Editor
 
         public void GameNameUpdated()
         {
-            _mainForm.Text = _titleBarPrefix + _agsEditor.CurrentGame.Settings.GameName + " - AGS Editor (Draconian Edition)";
+            _mainForm.Text = _titleBarPrefix + _agsEditor.CurrentGame.Settings.GameName + " - " + AGS.Types.Version.AGS_EDITOR_TITLE;
         }
 
         public void SetTitleBarPrefix(string prefix)
