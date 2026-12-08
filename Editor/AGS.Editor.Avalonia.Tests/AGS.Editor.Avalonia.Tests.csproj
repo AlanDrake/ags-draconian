@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- The tests of the Avalonia front end (Editor/AGS.Editor.Avalonia), for net10.0 as the program: the
        program's windows are made and read without a display (Avalonia.Headless.NUnit, which asks for
-       NUnit 3.13), so the tests run on Windows, Linux and macOS, in CI too. Built by `dotnet build`, in no
+       NUnit 4), so the tests run on Windows, Linux and macOS, in CI too. Built by `dotnet build`, in no
        solution; run with `dotnet test <output>/AGS.Editor.Avalonia.Tests.dll`, the output being
        Solutions/.test/<platform>/<configuration>/Avalonia/<framework>. What the projects under Editor/
        share is in Editor/Directory.Build.props -->
@@ -9,7 +9,7 @@
     <TargetFrameworks>net10.0</TargetFrameworks>
     <RootNamespace>AGS.Editor</RootNamespace>
     <OutputPath>$(AgsTestOutDir)Avalonia\$(TargetFramework)\</OutputPath>
-    <AvaloniaVersion>11.3.23</AvaloniaVersion>
+    <AvaloniaVersion>12.2.1</AvaloniaVersion>
   </PropertyGroup>
   <ItemGroup>
     <!-- the sample project's finder of the model's and the core's tests -->
@@ -18,9 +18,9 @@
   <ItemGroup>
     <PackageReference Include="Avalonia.Headless.NUnit" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
-    <PackageReference Include="NUnit" Version="3.13.3" />
-    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="NUnit" Version="4.5.1" />
+    <PackageReference Include="NUnit3TestAdapter" Version="6.4.0" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\AGS.Editor.Avalonia\AGS.Editor.Avalonia.csproj" />

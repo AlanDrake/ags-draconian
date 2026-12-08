@@ -15,7 +15,7 @@
     <RootNamespace>AGS.Editor</RootNamespace>
     <OutputPath>$(AgsSolutionsDir).avalonia\$(PlatformFolderName)\$(Configuration)\$(TargetFramework)\</OutputPath>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <AvaloniaVersion>11.3.23</AvaloniaVersion>
+    <AvaloniaVersion>12.2.1</AvaloniaVersion>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
   <ItemGroup>

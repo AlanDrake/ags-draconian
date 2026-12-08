@@ -2260,6 +2260,12 @@ the audio preview's player; a build for the user at the end of each slice.
   program's output folder: 565 MB against 129, from SkiaSharp 3.119.4 and HarfBuzzSharp 8.3.1.3, which
   bring 304 MB of native PDBs for Windows; for Windows x64 alone 130 MB against 26 (100 MB of it PDBs).
   Not tried: a pane dragged or floated, a real window on Linux, a build for one runtime.
+- **Then the program moved to Avalonia 12.2.1** (the user; a Sonnet agent applied the versions): the two
+  project files' version numbers alone, the tests on NUnit 4.5.1. Measured: 8 of 8 on Windows, the window
+  on Windows 10 shows the test game's title and leaves no lock file, the release folder's 14 editor files
+  unchanged by checksum, the 4 known warnings and no other; on the laptop `prepush.py --auto --base HEAD`:
+  `editorcore` (894 of 900, then 8 of 8 on Linux) and `avalonia` (8 of 8) passed, 155 s. The output folder
+  is 565 MB (129 before), 304 of them native PDBs (OPEN.md "6.8 step 0").
 
 ### 6.9 Room editor layer tree
 
