@@ -1,0 +1,590 @@
+<!--
+  The project tree's icons and the layer tree's marks, drawn for the Avalonia front end (PLAN.md 6.8).
+  A 16 by 16 grid: outlines are 1 pixel on half pixels, fills end on whole pixels. Outlines and paper follow the
+  theme (IconStroke, IconPaper); the accent brushes are shared mid tones that read on light and dark.
+  A variant is its base drawing with a mark: the base is cut back along the mark's own outline (IconCut*), nothing is filled behind the mark.
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="IconStroke" Color="#2F2F2F" />
+      <SolidColorBrush x:Key="IconPaper" Color="#FFFFFF" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="IconStroke" Color="#D8D8D8" />
+      <SolidColorBrush x:Key="IconPaper" Color="#3B3B3B" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+
+  <!-- Accents -->
+  <SolidColorBrush x:Key="IconRed" Color="#E5534B" />
+  <SolidColorBrush x:Key="IconOrange" Color="#F0883E" />
+  <SolidColorBrush x:Key="IconYellow" Color="#F2C14E" />
+  <SolidColorBrush x:Key="IconGreen" Color="#4CAF50" />
+  <SolidColorBrush x:Key="IconTeal" Color="#26A69A" />
+  <SolidColorBrush x:Key="IconBlue" Color="#3D8BE0" />
+  <SolidColorBrush x:Key="IconIndigo" Color="#6F7BF7" />
+  <SolidColorBrush x:Key="IconPurple" Color="#A06CE0" />
+  <SolidColorBrush x:Key="IconPink" Color="#E46FA7" />
+  <SolidColorBrush x:Key="IconBrown" Color="#A8743F" />
+  <SolidColorBrush x:Key="IconGray" Color="#9AA3AE" />
+  <SolidColorBrush x:Key="IconWhite" Color="#FFFFFF" />
+
+  <!-- The one stroke weight: an outline (round), a line inside a shape (flat ends) -->
+  <Pen x:Key="IconPen" Brush="{DynamicResource IconStroke}" Thickness="1" LineJoin="Round" LineCap="Round" />
+  <Pen x:Key="IconLinePen" Brush="{DynamicResource IconStroke}" Thickness="1" LineJoin="Round" LineCap="Flat" />
+  <Pen x:Key="IconWhitePen" Brush="{StaticResource IconWhite}" Thickness="1" LineJoin="Round" LineCap="Round" />
+  <Pen x:Key="IconBlueLinePen" Brush="{StaticResource IconBlue}" Thickness="1" LineJoin="Round" LineCap="Flat" />
+
+  <!-- Every icon spans the whole 16 by 16 box, whatever it draws -->
+  <GeometryDrawing x:Key="IconBox" Brush="Transparent" Geometry="M0,0 H16 V16 H0 Z" />
+  <!-- The base drawing is cut back along each mark's own outline, one pixel wider, so that the mark sits on
+       nothing: the box minus the mark's grown silhouette (even-odd) -->
+  <StreamGeometry x:Key="IconCutFile">M-2,-2 H18 V18 H-2 Z M8,7 H13.1 L16,9.9 V17 H8 Z</StreamGeometry>
+  <StreamGeometry x:Key="IconCutDisabled">M-2,-2 H18 V18 H-2 Z M8,12.5 A4.5,4.5 0 1 1 17,12.5 A4.5,4.5 0 1 1 8,12.5 Z</StreamGeometry>
+  <StreamGeometry x:Key="IconCutSaving">M-2,-2 H18 V18 H-2 Z M8,8 H14.9 L17,10.1 V17 H8 Z</StreamGeometry>
+  <StreamGeometry x:Key="IconCutDebug">M-2,-2 H18 V18 H-2 Z M-1,-1 H4 C7.5,-1 9.5,1.8 9.5,5 C9.5,8.2 7.5,11 4,11 H-1 Z</StreamGeometry>
+  <StreamGeometry x:Key="IconCutLock">M-2,-2 H18 V18 H-2 Z M8,17 V10.5 H9 A3.5,3.5 0 0 1 16,10.5 H17 V17 Z</StreamGeometry>
+  <StreamGeometry x:Key="IconCutDebugSaving">M-2,-2 H18 V18 H-2 Z M-1,-1 H4 C7.5,-1 9.5,1.8 9.5,5 C9.5,6.2 9.2,7.2 8.7,8 H14.9 L17,10.1 V17 H8 V10.4 C6.9,10.8 5.5,11 4,11 H-1 Z</StreamGeometry>
+
+  <!-- ===== Marks ===== -->
+  <DrawingGroup x:Key="MarkDebug">
+    <GeometryDrawing Brush="{StaticResource IconRed}" Pen="{StaticResource IconPen}"
+                     Geometry="M0.5,0.5 H4 C6.5,0.5 8,2.5 8,5 C8,7.5 6.5,9.5 4,9.5 H0.5 Z M3,3 H4 C5,3 5.5,4 5.5,5 C5.5,6 5,7 4,7 H3 Z" />
+  </DrawingGroup>
+  <DrawingGroup x:Key="MarkSaving">
+    <GeometryDrawing Brush="{StaticResource IconBlue}" Pen="{StaticResource IconPen}" Geometry="M9.5,9.5 H14.5 L15.5,10.5 V15.5 H9.5 Z" />
+    <GeometryDrawing Brush="{StaticResource IconWhite}" Geometry="M11,12 H14 V15 H11 Z" />
+    <GeometryDrawing Brush="{StaticResource IconWhite}" Geometry="M11,10 H13 V11 H11 Z" />
+  </DrawingGroup>
+  <DrawingGroup x:Key="MarkLock">
+    <GeometryDrawing Pen="{StaticResource IconPen}" Geometry="M10.5,11.5 V10.5 A2,2 0 0 1 14.5,10.5 V11.5" />
+    <GeometryDrawing Brush="{StaticResource IconGray}" Pen="{StaticResource IconPen}" Geometry="M9.5,11.5 H15.5 V15.5 H9.5 Z" />
+  </DrawingGroup>
+  <DrawingGroup x:Key="MarkDisabled">
+    <GeometryDrawing Brush="{StaticResource IconRed}" Pen="{StaticResource IconPen}" Geometry="M9.5,12.5 A3,3 0 1 1 15.5,12.5 A3,3 0 1 1 9.5,12.5 Z" />
+    <GeometryDrawing Brush="{StaticResource IconWhite}" Geometry="M11,12 H14 V13 H11 Z" />
+  </DrawingGroup>
+  <DrawingGroup x:Key="MarkFile">
+    <GeometryDrawing Brush="{DynamicResource IconPaper}" Pen="{StaticResource IconPen}" Geometry="M9.5,8.5 H12.5 L14.5,10.5 V15.5 H9.5 Z" />
+    <GeometryDrawing Pen="{StaticResource IconPen}" Geometry="M12.5,8.5 V10.5 H14.5" />
+  </DrawingGroup>
+
+  <!-- ===== Shared geometry ===== -->
+  <StreamGeometry x:Key="FolderBack">M1.5,13.5 V3.5 A1,1 0 0 1 2.5,2.5 H6 L7.5,4 H13.5 A1,1 0 0 1 14.5,5 V13.5 Z</StreamGeometry>
+  <StreamGeometry x:Key="FolderFront">M1.5,13.5 V6.5 H14.5 V13.5 Z</StreamGeometry>
+  <StreamGeometry x:Key="RoomBackWall">M2.5,1.5 H13.5 V9.5 H2.5 Z</StreamGeometry>
+  <StreamGeometry x:Key="RoomFloor">M2.5,9.5 H13.5 L15.5,14.5 H0.5 Z</StreamGeometry>
+  <StreamGeometry x:Key="RoomDoor">M8.5,9.5 V3.5 H11.5 V9.5</StreamGeometry>
+  <StreamGeometry x:Key="RoomWindow">M4.5,3.5 H6.5 V6.5 H4.5 Z</StreamGeometry>
+  <StreamGeometry x:Key="PuzzlePiece">M1.5,5.5 H5 A2,2 0 1 1 8,5.5 H11.5 V9 A2,2 0 1 1 11.5,12 V15.5 H1.5 Z</StreamGeometry>
+  <StreamGeometry x:Key="Arrow">M3.5,0.5 V12.5 L6.5,9.5 L8.5,14.5 L11.5,13.5 L9.5,9.5 H13.5 Z</StreamGeometry>
+  <StreamGeometry x:Key="LetterA">M1.5,14.5 L6.5,1.5 H9.5 L14.5,14.5 H11.5 L10.4,11.5 H5.6 L4.5,14.5 Z M6.5,9 H9.5 L8,5 Z</StreamGeometry>
+  <StreamGeometry x:Key="Page">M3.5,1.5 H9.5 L12.5,4.5 V14.5 H3.5 Z</StreamGeometry>
+  <StreamGeometry x:Key="PageFold">M9.5,1.5 V4.5 H12.5</StreamGeometry>
+  <StreamGeometry x:Key="AudioTile">M3,1.5 H13 A1.5,1.5 0 0 1 14.5,3 V13 A1.5,1.5 0 0 1 13,14.5 H3 A1.5,1.5 0 0 1 1.5,13 V3 A1.5,1.5 0 0 1 3,1.5 Z</StreamGeometry>
+  <StreamGeometry x:Key="Key">M8,6.5 H14.5 V11.5 H12.5 V9.5 H11.5 V11.5 H9.5 V9.5 H8 Z</StreamGeometry>
+  <StreamGeometry x:Key="KeyBow">M1.5,8 A3.5,3.5 0 1 1 8.5,8 A3.5,3.5 0 1 1 1.5,8 Z M3.5,8 A1.5,1.5 0 1 0 6.5,8 A1.5,1.5 0 1 0 3.5,8 Z</StreamGeometry>
+
+  <!-- ===== Base drawings ===== -->
+  <DrawingGroup x:Key="FolderDrawing">
+    <GeometryDrawing Brush="{StaticResource IconYellow}" Pen="{StaticResource IconPen}" Geometry="{StaticResource FolderBack}" />
+    <GeometryDrawing Brush="{StaticResource IconYellow}" Pen="{StaticResource IconPen}" Geometry="{StaticResource FolderFront}" />
+  </DrawingGroup>
+  <DrawingGroup x:Key="RoomDrawing">
+    <GeometryDrawing Brush="{DynamicResource IconPaper}" Pen="{StaticResource IconPen}" Geometry="{StaticResource RoomBackWall}" />
+    <GeometryDrawing Brush="{StaticResource IconOrange}" Pen="{StaticResource IconPen}" Geometry="{StaticResource RoomFloor}" />
+    <GeometryDrawing Brush="{StaticResource IconOrange}" Pen="{StaticResource IconPen}" Geometry="{StaticResource RoomDoor}" />
+    <GeometryDrawing Pen="{StaticResource IconPen}" Geometry="{StaticResource RoomWindow}" />
+  </DrawingGroup>
+  <DrawingGroup x:Key="RoomGrayDrawing">
+    <GeometryDrawing Brush="{DynamicResource IconPaper}" Pen="{StaticResource IconPen}" Geometry="{StaticResource RoomBackWall}" />
+    <GeometryDrawing Brush="{StaticResource IconGray}" Pen="{StaticResource IconPen}" Geometry="{StaticResource RoomFloor}" />
+    <GeometryDrawing Brush="{StaticResource IconGray}" Pen="{StaticResource IconPen}" Geometry="{StaticResource RoomDoor}" />
+    <GeometryDrawing Pen="{StaticResource IconPen}" Geometry="{StaticResource RoomWindow}" />
+  </DrawingGroup>
+  <DrawingGroup x:Key="RoomAreasDrawing">
+    <GeometryDrawing Brush="{StaticResource IconBlue}" Pen="{StaticResource IconPen}" Geometry="{StaticResource RoomBackWall}" />
+    <GeometryDrawing Brush="{StaticResource IconGreen}" Pen="{StaticResource IconPen}" Geometry="{StaticResource RoomFloor}" />
+    <GeometryDrawing Brush="{StaticResource IconOrange}" Pen="{StaticResource IconPen}" Geometry="{StaticResource RoomDoor}" />
+    <GeometryDrawing Pen="{StaticResource IconPen}" Geometry="{StaticResource RoomWindow}" />
+  </DrawingGroup>
+  <DrawingGroup x:Key="PageDrawing">
+    <GeometryDrawing Brush="{DynamicResource IconPaper}" Pen="{StaticResource IconPen}" Geometry="{StaticResource Page}" />
+    <GeometryDrawing Pen="{StaticResource IconPen}" Geometry="{StaticResource PageFold}" />
+  </DrawingGroup>
+  <DrawingGroup x:Key="BluePageDrawing">
+    <GeometryDrawing Brush="{StaticResource IconBlue}" Pen="{StaticResource IconPen}" Geometry="{StaticResource Page}" />
+    <GeometryDrawing Pen="{StaticResource IconPen}" Geometry="{StaticResource PageFold}" />
+  </DrawingGroup>
+  <DrawingGroup x:Key="PuzzleDrawing">
+    <GeometryDrawing Brush="{StaticResource IconGreen}" Pen="{StaticResource IconPen}" Geometry="{StaticResource PuzzlePiece}" />
+  </DrawingGroup>
+  <DrawingGroup x:Key="LetterADrawing">
+    <GeometryDrawing Brush="{StaticResource IconRed}" Pen="{StaticResource IconPen}" Geometry="{StaticResource LetterA}" />
+  </DrawingGroup>
+  <DrawingGroup x:Key="KeyDrawing">
+    <GeometryDrawing Brush="{StaticResource IconYellow}" Pen="{StaticResource IconPen}" Geometry="{StaticResource Key}" />
+    <GeometryDrawing Brush="{StaticResource IconYellow}" Pen="{StaticResource IconPen}" Geometry="{StaticResource KeyBow}" />
+  </DrawingGroup>
+  <DrawingGroup x:Key="GlassesDrawing">
+    <GeometryDrawing Pen="{StaticResource IconPen}" Geometry="M1.5,8.5 L2.5,4.5 M14.5,8.5 L13.5,4.5 M7,8.5 Q8,7.5 9,8.5" />
+    <GeometryDrawing Brush="{StaticResource IconBrown}" Pen="{StaticResource IconPen}" Geometry="M1.5,9.5 A3,3 0 1 1 7.5,9.5 A3,3 0 1 1 1.5,9.5 Z" />
+    <GeometryDrawing Brush="{StaticResource IconBrown}" Pen="{StaticResource IconPen}" Geometry="M8.5,9.5 A3,3 0 1 1 14.5,9.5 A3,3 0 1 1 8.5,9.5 Z" />
+  </DrawingGroup>
+  <DrawingGroup x:Key="TranslationDrawing">
+    <GeometryDrawing Brush="{DynamicResource IconPaper}" Pen="{StaticResource IconPen}" Geometry="M1.5,1.5 H9.5 V9.5 H1.5 Z" />
+    <GeometryDrawing Pen="{StaticResource IconPen}" Geometry="M3,8 L5.5,3 L8,8 M4,6.5 H7" />
+    <GeometryDrawing Brush="{StaticResource IconBlue}" Pen="{StaticResource IconPen}" Geometry="M6.5,6.5 H14.5 V14.5 H6.5 Z" />
+    <GeometryDrawing Pen="{StaticResource IconWhitePen}" Geometry="M12.5,13 V8.5 H10.5 A1.5,1.5 0 0 0 10.5,11.5 H12.5 M10.5,11.5 L8.5,13" />
+  </DrawingGroup>
+
+  <DrawingGroup x:Key="EyeDrawing">
+    <GeometryDrawing Brush="{DynamicResource IconPaper}" Pen="{StaticResource IconPen}" Geometry="M0.5,8 C3,3.5 13,3.5 15.5,8 C13,12.5 3,12.5 0.5,8 Z" />
+    <GeometryDrawing Brush="{StaticResource IconBlue}" Pen="{StaticResource IconPen}" Geometry="M5.5,8 A2.5,2.5 0 1 1 10.5,8 A2.5,2.5 0 1 1 5.5,8 Z" />
+    <GeometryDrawing Brush="{DynamicResource IconStroke}" Geometry="M7,8 A1,1 0 1 1 9,8 A1,1 0 1 1 7,8 Z" />
+  </DrawingGroup>
+
+  <!-- ===== Roots ===== -->
+  <DrawingImage x:Key="AGSAudioClipsIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{StaticResource IconPurple}" Pen="{StaticResource IconPen}" Geometry="M1.5,5.5 H4.5 L8.5,2.5 V13.5 L4.5,10.5 H1.5 Z" />
+      <GeometryDrawing Pen="{StaticResource IconPen}" Geometry="M10.5,5.5 A3,3 0 0 1 10.5,10.5 M12.5,3.5 A5.5,5.5 0 0 1 12.5,12.5" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="CharactersIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{DynamicResource IconPaper}" Pen="{StaticResource IconPen}" Geometry="M8.5,4 A2.5,2.5 0 1 1 13.5,4 A2.5,2.5 0 1 1 8.5,4 Z" />
+      <GeometryDrawing Brush="{DynamicResource IconPaper}" Pen="{StaticResource IconPen}" Geometry="M6.5,13.5 V11 C6.5,9 8.5,7.5 11,7.5 C13.5,7.5 15.5,9 15.5,11 V13.5 Z" />
+      <GeometryDrawing Brush="{StaticResource IconPink}" Pen="{StaticResource IconPen}" Geometry="M2.5,7 A2.5,2.5 0 1 1 7.5,7 A2.5,2.5 0 1 1 2.5,7 Z" />
+      <GeometryDrawing Brush="{StaticResource IconPink}" Pen="{StaticResource IconPen}" Geometry="M0.5,15.5 V14 C0.5,12 2.5,10.5 5,10.5 C7.5,10.5 9.5,12 9.5,14 V15.5 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="CursorsIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{DynamicResource IconPaper}" Pen="{StaticResource IconPen}" Geometry="{StaticResource Arrow}" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="CustomPropertiesIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{StaticResource IconTeal}" Pen="{StaticResource IconPen}" Geometry="M1.5,8 L5.5,3.5 H14.5 V12.5 H5.5 Z M5,8 A1,1 0 1 0 7,8 A1,1 0 1 0 5,8 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="SettingsIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{StaticResource IconGray}" Pen="{StaticResource IconPen}"
+                       Geometry="M6.39,3.05 L6.50,1.16 L9.50,1.16 L9.61,3.05 L10.36,3.37 L11.77,2.10 L13.90,4.23 L12.63,5.64 L12.95,6.39 L14.84,6.50 L14.84,9.50 L12.95,9.61 L12.63,10.36 L13.90,11.77 L11.77,13.90 L10.36,12.63 L9.61,12.95 L9.50,14.84 L6.50,14.84 L6.39,12.95 L5.64,12.63 L4.23,13.90 L2.10,11.77 L3.37,10.36 L3.05,9.61 L1.16,9.50 L1.16,6.50 L3.05,6.39 L3.37,5.64 L2.10,4.23 L4.23,2.10 L5.64,3.37 Z M6,8 A2,2 0 1 0 10,8 A2,2 0 1 0 6,8 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="DialogsIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{DynamicResource IconPaper}" Pen="{StaticResource IconPen}"
+                       Geometry="M7.5,0.5 H13.5 A2,2 0 0 1 15.5,2.5 V6.5 A2,2 0 0 1 13.5,8.5 V10.5 L11.5,8.5 H7.5 A2,2 0 0 1 5.5,6.5 V2.5 A2,2 0 0 1 7.5,0.5 Z" />
+      <GeometryDrawing Brush="{StaticResource IconTeal}" Pen="{StaticResource IconPen}"
+                       Geometry="M2.5,4.5 H9.5 A2,2 0 0 1 11.5,6.5 V10.5 A2,2 0 0 1 9.5,12.5 H5.5 L2.5,15.5 V12.5 A2,2 0 0 1 0.5,10.5 V6.5 A2,2 0 0 1 2.5,4.5 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="FontsIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <StaticResource ResourceKey="LetterADrawing" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="GlobalVarsIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{StaticResource IconTeal}" Pen="{StaticResource IconPen}" Geometry="M1.5,8 A6.5,6.5 0 1 1 14.5,8 A6.5,6.5 0 1 1 1.5,8 Z" />
+      <GeometryDrawing Pen="{StaticResource IconPen}" Geometry="M8,1.5 C4.5,4 4.5,12 8,14.5 C11.5,12 11.5,4 8,1.5 M1.5,8.5 H14.5" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="GUIsIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{DynamicResource IconPaper}" Pen="{StaticResource IconPen}" Geometry="M4.5,0.5 H15.5 V9.5 H4.5 Z" />
+      <GeometryDrawing Brush="{StaticResource IconIndigo}" Pen="{StaticResource IconPen}" Geometry="M4.5,0.5 H15.5 V3.5 H4.5 Z" />
+      <GeometryDrawing Brush="{DynamicResource IconPaper}" Pen="{StaticResource IconPen}" Geometry="M0.5,5.5 H11.5 V15.5 H0.5 Z" />
+      <GeometryDrawing Brush="{StaticResource IconIndigo}" Pen="{StaticResource IconPen}" Geometry="M0.5,5.5 H11.5 V8.5 H0.5 Z" />
+      <GeometryDrawing Brush="{StaticResource IconIndigo}" Pen="{StaticResource IconPen}" Geometry="M5.5,11.5 H9.5 V13.5 H5.5 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="InventorysIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <StaticResource ResourceKey="KeyDrawing" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="LipSyncIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{StaticResource IconRed}" Pen="{StaticResource IconPen}"
+                       Geometry="M1,8.5 C3,11.5 5.5,12.5 8,12.5 C10.5,12.5 13,11.5 15,8.5 Z" />
+      <GeometryDrawing Brush="{StaticResource IconRed}" Pen="{StaticResource IconPen}"
+                       Geometry="M1,8.5 C3,6 4.5,4 6.5,4.5 C7.3,4.7 7.7,5.2 8,5.5 C8.3,5.2 8.7,4.7 9.5,4.5 C11.5,4 13,6 15,8.5 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="PaletteIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{DynamicResource IconPaper}" Pen="{StaticResource IconPen}"
+                       Geometry="M8,1.5 C3.5,1.5 1.5,5 1.5,8 C1.5,12 4.5,14.5 8,14.5 C9.5,14.5 10,13.5 9.5,12.5 C9,11.5 9.5,10.5 11,10.5 H12.5 C13.8,10.5 14.5,9.5 14.5,8 C14.5,4.5 11.5,1.5 8,1.5 Z" />
+      <GeometryDrawing Brush="{StaticResource IconRed}" Geometry="M3.5,7.5 A1.5,1.5 0 1 1 6.5,7.5 A1.5,1.5 0 1 1 3.5,7.5 Z" />
+      <GeometryDrawing Brush="{StaticResource IconYellow}" Geometry="M6.5,4.5 A1.5,1.5 0 1 1 9.5,4.5 A1.5,1.5 0 1 1 6.5,4.5 Z" />
+      <GeometryDrawing Brush="{StaticResource IconGreen}" Geometry="M10,6.5 A1.5,1.5 0 1 1 13,6.5 A1.5,1.5 0 1 1 10,6.5 Z" />
+      <GeometryDrawing Brush="{StaticResource IconBlue}" Geometry="M4,11 A1.5,1.5 0 1 1 7,11 A1.5,1.5 0 1 1 4,11 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="PluginIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <StaticResource ResourceKey="PuzzleDrawing" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="RoomsIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <StaticResource ResourceKey="RoomDrawing" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="ScriptsIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{DynamicResource IconPaper}" Pen="{StaticResource IconPen}" Geometry="M5.5,0.5 H11.5 L14.5,3.5 V12.5 H5.5 Z" />
+      <GeometryDrawing Pen="{StaticResource IconPen}" Geometry="M11.5,0.5 V3.5 H14.5" />
+      <GeometryDrawing Brush="{DynamicResource IconPaper}" Pen="{StaticResource IconPen}" Geometry="M1.5,3.5 H7.5 L10.5,6.5 V15.5 H1.5 Z" />
+      <GeometryDrawing Pen="{StaticResource IconPen}" Geometry="M7.5,3.5 V6.5 H10.5" />
+      <GeometryDrawing Pen="{StaticResource IconBlueLinePen}" Geometry="M3,8.5 H6 M4,10.5 H9 M4,12.5 H8 M3,14.5 H5" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="SpriteManagerIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{DynamicResource IconPaper}" Pen="{StaticResource IconPen}" Geometry="M1.5,2.5 H14.5 V13.5 H1.5 Z" />
+      <GeometryDrawing Brush="{StaticResource IconGreen}" Pen="{StaticResource IconPen}" Geometry="M1.5,13.5 V11.5 L5.5,7.5 L9.5,11.5 L11,10 L14.5,13.5 Z" />
+      <GeometryDrawing Brush="{StaticResource IconYellow}" Pen="{StaticResource IconPen}" Geometry="M9.5,6 A1.5,1.5 0 1 1 12.5,6 A1.5,1.5 0 1 1 9.5,6 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="TextParserIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{DynamicResource IconPaper}" Pen="{StaticResource IconPen}" Geometry="M1.5,3.5 H14.5 V12.5 H1.5 Z" />
+      <GeometryDrawing Pen="{StaticResource IconPen}" Geometry="M4,6 L6,8 L4,10" />
+      <GeometryDrawing Pen="{StaticResource IconLinePen}" Geometry="M8,10.5 H12" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="TranslationsIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <StaticResource ResourceKey="TranslationDrawing" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="ViewsIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <StaticResource ResourceKey="GlassesDrawing" />
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- ===== Leaves ===== -->
+  <DrawingImage x:Key="CharacterIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{StaticResource IconPink}" Pen="{StaticResource IconPen}" Geometry="M5.5,5 A2.5,2.5 0 1 1 10.5,5 A2.5,2.5 0 1 1 5.5,5 Z" />
+      <GeometryDrawing Brush="{StaticResource IconPink}" Pen="{StaticResource IconPen}" Geometry="M2.5,14.5 V12.5 C2.5,10 5,8.5 8,8.5 C11,8.5 13.5,10 13.5,12.5 V14.5 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="CursorIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{DynamicResource IconPaper}" Pen="{StaticResource IconPen}" Geometry="{StaticResource Arrow}" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="DialogIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{StaticResource IconTeal}" Pen="{StaticResource IconPen}"
+                       Geometry="M4,2.5 H12 A2.5,2.5 0 0 1 14.5,5 V9 A2.5,2.5 0 0 1 12,11.5 H7.5 L4.5,14.5 V11.5 H4 A2.5,2.5 0 0 1 1.5,9 V5 A2.5,2.5 0 0 1 4,2.5 Z" />
+      <GeometryDrawing Brush="{StaticResource IconWhite}" Geometry="M4,6 H6 V8 H4 Z M7,6 H9 V8 H7 Z M10,6 H12 V8 H10 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="FontIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <StaticResource ResourceKey="LetterADrawing" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="FontFileIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <DrawingGroup ClipGeometry="{StaticResource IconCutFile}">
+        <StaticResource ResourceKey="LetterADrawing" />
+      </DrawingGroup>
+      <StaticResource ResourceKey="MarkFile" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="GUIIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{DynamicResource IconPaper}" Pen="{StaticResource IconPen}" Geometry="M1.5,2.5 H14.5 V13.5 H1.5 Z" />
+      <GeometryDrawing Brush="{StaticResource IconIndigo}" Pen="{StaticResource IconPen}" Geometry="M1.5,2.5 H14.5 V5.5 H1.5 Z" />
+      <GeometryDrawing Brush="{StaticResource IconIndigo}" Pen="{StaticResource IconPen}" Geometry="M8.5,9.5 H12.5 V11.5 H8.5 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="InventoryIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <StaticResource ResourceKey="KeyDrawing" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="ViewIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <StaticResource ResourceKey="GlassesDrawing" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="TranslationIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <StaticResource ResourceKey="TranslationDrawing" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="PluginDisabledIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <DrawingGroup ClipGeometry="{StaticResource IconCutDisabled}">
+        <GeometryDrawing Brush="{StaticResource IconGray}" Pen="{StaticResource IconPen}" Geometry="{StaticResource PuzzlePiece}" />
+      </DrawingGroup>
+      <StaticResource ResourceKey="MarkDisabled" />
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- Audio clips: a purple tile with the kind's sign -->
+  <DrawingImage x:Key="AGSAudioClipIconMidi">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{StaticResource IconPurple}" Pen="{StaticResource IconPen}" Geometry="{StaticResource AudioTile}" />
+      <GeometryDrawing Brush="{StaticResource IconWhite}" Geometry="M3,4 H14 V12 H3 Z" />
+      <GeometryDrawing Brush="{StaticResource IconPurple}" Geometry="M5,4 H8 V8 H5 Z M9,4 H12 V8 H9 Z M6,8 H7 V12 H6 Z M10,8 H11 V12 H10 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="AGSAudioClipIconMod">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{StaticResource IconPurple}" Pen="{StaticResource IconPen}" Geometry="{StaticResource AudioTile}" />
+      <GeometryDrawing Brush="{StaticResource IconWhite}" Geometry="M4,4 H7 V5 H4 Z M9,4 H12 V5 H9 Z M4,6 H7 V7 H4 Z M4,8 H7 V9 H4 Z M9,8 H12 V9 H9 Z M9,10 H12 V11 H9 Z M4,12 H7 V13 H4 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="AGSAudioClipIconMp3">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{StaticResource IconPurple}" Pen="{StaticResource IconPen}" Geometry="{StaticResource AudioTile}" />
+      <GeometryDrawing Brush="{StaticResource IconWhite}" Geometry="M4.5,11 A2,1.5 0 1 1 8.5,11 A2,1.5 0 1 1 4.5,11 Z M8,3.5 H9 V11 H8 Z" />
+      <GeometryDrawing Pen="{StaticResource IconWhitePen}" Geometry="M9,4 C10.5,4.5 11.5,5.5 11.5,7.5" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="AGSAudioClipIconOgg">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{StaticResource IconPurple}" Pen="{StaticResource IconPen}" Geometry="{StaticResource AudioTile}" />
+      <GeometryDrawing Brush="{StaticResource IconWhite}"
+                       Geometry="M3.5,11.5 A1.8,1.3 0 1 1 7.1,11.5 A1.8,1.3 0 1 1 3.5,11.5 Z M8.5,10.5 A1.8,1.3 0 1 1 12.1,10.5 A1.8,1.3 0 1 1 8.5,10.5 Z M6,5 H7 V11.5 H6 Z M11,4 H12 V10.5 H11 Z M6,4.5 L12,3.5 V5.5 L6,6.5 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="AGSAudioClipIconWav">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{StaticResource IconPurple}" Pen="{StaticResource IconPen}" Geometry="{StaticResource AudioTile}" />
+      <GeometryDrawing Pen="{StaticResource IconWhitePen}" Geometry="M3.5,8 C4.5,3 6,3 6.5,8 C7,13 8.5,13 9.5,8 C10,3 11.5,3 12.5,8" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="AGSAudioClipIconVoc">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{StaticResource IconPurple}" Pen="{StaticResource IconPen}" Geometry="{StaticResource AudioTile}" />
+      <GeometryDrawing Pen="{StaticResource IconWhitePen}" Geometry="M3.5,10.5 V5.5 H6.5 V10.5 H9.5 V5.5 H12.5 V10.5" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="AGSAudioClipIconFlac">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{StaticResource IconPurple}" Pen="{StaticResource IconPen}" Geometry="{StaticResource AudioTile}" />
+      <GeometryDrawing Brush="{StaticResource IconWhite}" Geometry="M4,8 H5 V12 H4 Z M6,5 H7 V12 H6 Z M8,7 H9 V12 H8 Z M10,4 H11 V12 H10 Z M12,9 H13 V12 H12 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="AGSAudioClipTypeIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Pen="{StaticResource IconPen}" Geometry="M4.5,1.5 V14.5 M8.5,1.5 V14.5 M12.5,1.5 V14.5" />
+      <GeometryDrawing Brush="{StaticResource IconPurple}" Pen="{StaticResource IconPen}" Geometry="M2.5,9.5 H6.5 V12.5 H2.5 Z M6.5,3.5 H10.5 V6.5 H6.5 Z M10.5,7.5 H14.5 V10.5 H10.5 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="AGSAudioSpeechIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Pen="{StaticResource IconPen}" Geometry="M2.5,8 C2.5,11 4.5,12.5 7.5,12.5 C10.5,12.5 12.5,11 12.5,8 M7.5,12.5 V14.5 M4.5,14.5 H10.5" />
+      <GeometryDrawing Brush="{StaticResource IconPurple}" Pen="{StaticResource IconPen}" Geometry="M4.5,4.5 A3,3 0 0 1 10.5,4.5 V7.5 A3,3 0 0 1 4.5,7.5 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- Scripts -->
+  <DrawingImage x:Key="ScriptIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <StaticResource ResourceKey="PageDrawing" />
+      <GeometryDrawing Pen="{StaticResource IconBlueLinePen}" Geometry="M5,6.5 H9 M6,8.5 H11 M6,10.5 H10 M5,12.5 H7" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="MenuIconGlobalScript">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <StaticResource ResourceKey="BluePageDrawing" />
+      <GeometryDrawing Pen="{StaticResource IconWhitePen}" Geometry="M10.5,6.5 H7.5 A1,1 0 0 0 6.5,7.5 V11.5 A1,1 0 0 0 7.5,12.5 H10.5" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="MenuIconGlobalHeader">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <StaticResource ResourceKey="BluePageDrawing" />
+      <GeometryDrawing Pen="{StaticResource IconWhitePen}" Geometry="M5.5,6.5 V12.5 M10.5,6.5 V12.5 M5.5,9.5 H10.5" />
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- Rooms -->
+  <DrawingImage x:Key="RoomIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <StaticResource ResourceKey="RoomGrayDrawing" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="RoomColorIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <StaticResource ResourceKey="RoomAreasDrawing" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="RoomIconSaving">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <DrawingGroup ClipGeometry="{StaticResource IconCutSaving}">
+        <StaticResource ResourceKey="RoomGrayDrawing" />
+      </DrawingGroup>
+      <StaticResource ResourceKey="MarkSaving" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="RoomColorIconSaving">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <DrawingGroup ClipGeometry="{StaticResource IconCutSaving}">
+        <StaticResource ResourceKey="RoomAreasDrawing" />
+      </DrawingGroup>
+      <StaticResource ResourceKey="MarkSaving" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="RoomsIconDebug">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <DrawingGroup ClipGeometry="{StaticResource IconCutDebug}">
+        <StaticResource ResourceKey="RoomDrawing" />
+      </DrawingGroup>
+      <StaticResource ResourceKey="MarkDebug" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="RoomIconDebug">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <DrawingGroup ClipGeometry="{StaticResource IconCutDebug}">
+        <StaticResource ResourceKey="RoomGrayDrawing" />
+      </DrawingGroup>
+      <StaticResource ResourceKey="MarkDebug" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="RoomColorIconDebug">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <DrawingGroup ClipGeometry="{StaticResource IconCutDebug}">
+        <StaticResource ResourceKey="RoomAreasDrawing" />
+      </DrawingGroup>
+      <StaticResource ResourceKey="MarkDebug" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="RoomIconSavingDebug">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <DrawingGroup ClipGeometry="{StaticResource IconCutDebugSaving}">
+        <StaticResource ResourceKey="RoomGrayDrawing" />
+      </DrawingGroup>
+      <StaticResource ResourceKey="MarkSaving" />
+      <StaticResource ResourceKey="MarkDebug" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="RoomColorIconSavingDebug">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <DrawingGroup ClipGeometry="{StaticResource IconCutDebugSaving}">
+        <StaticResource ResourceKey="RoomAreasDrawing" />
+      </DrawingGroup>
+      <StaticResource ResourceKey="MarkSaving" />
+      <StaticResource ResourceKey="MarkDebug" />
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- Folders -->
+  <DrawingImage x:Key="GenericFolderIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <StaticResource ResourceKey="FolderDrawing" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="FixedFolderIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <DrawingGroup ClipGeometry="{StaticResource IconCutLock}">
+        <StaticResource ResourceKey="FolderDrawing" />
+      </DrawingGroup>
+      <StaticResource ResourceKey="MarkLock" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="RoomFolderIconDebug">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <DrawingGroup ClipGeometry="{StaticResource IconCutDebug}">
+        <StaticResource ResourceKey="FolderDrawing" />
+      </DrawingGroup>
+      <StaticResource ResourceKey="MarkDebug" />
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- The layer tree's visibility marks -->
+  <DrawingImage x:Key="LayerVisibleIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <StaticResource ResourceKey="EyeDrawing" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="LayerHiddenIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <DrawingGroup Opacity="0.45">
+        <StaticResource ResourceKey="EyeDrawing" />
+      </DrawingGroup>
+      <GeometryDrawing Pen="{StaticResource IconPen}" Geometry="M2.5,13.5 L13.5,2.5" />
+    </DrawingGroup>
+  </DrawingImage>
+
+
+
+  <!-- The tree's icon for a node whose kind has none of its own -->
+  <DrawingImage x:Key="DefaultTreeIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{StaticResource IconGray}" Pen="{StaticResource IconPen}" Geometry="M4,2.5 H12 A1.5,1.5 0 0 1 13.5,4 V12 A1.5,1.5 0 0 1 12,13.5 H4 A1.5,1.5 0 0 1 2.5,12 V4 A1.5,1.5 0 0 1 4,2.5 Z" />
+      <GeometryDrawing Brush="{DynamicResource IconStroke}" Geometry="M6.5,8 A1.5,1.5 0 1 1 9.5,8 A1.5,1.5 0 1 1 6.5,8 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+</ResourceDictionary>
