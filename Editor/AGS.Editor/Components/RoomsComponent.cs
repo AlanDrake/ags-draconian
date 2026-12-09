@@ -1727,7 +1727,7 @@ namespace AGS.Editor.Components
 
         protected override string GetFolderIconKey(UnloadedRoomFolder folder)
         {
-            return GetRootFolder().FindDebugOnlyFolderOf(folder) != null ? FOLDER_ICON_DEBUG : base.GetFolderIconKey(folder);
+            return ProjectTreeNodes.RoomFolderIcon(_agsEditor.CurrentGame, folder);
         }
 
         public override IList<MenuCommand> GetContextMenu(string controlID)
@@ -2174,19 +2174,12 @@ namespace AGS.Editor.Components
 
         protected override ProjectTreeItem CreateTreeItemForItem(IRoom room)
 		{
-            string nodeIconName = room.StateSaving ? ROOM_ICON_SAVE_UNLOADED : ROOM_ICON_UNLOADED;
-            string iconName = ROOM_ICON_UNLOADED;
-
-            if ((_loadedRoom != null) && (room.Number == _loadedRoom.Number))
-			{
-                nodeIconName = room.StateSaving ? ROOM_ICON_SAVE_LOADED : ROOM_ICON_LOADED;
-                iconName = ROOM_ICON_LOADED;
-			}
-
+            bool loaded = (_loadedRoom != null) && (room.Number == _loadedRoom.Number);
 			ProjectTree treeController = _guiController.ProjectTree;
 			ProjectTreeItem treeItem = treeController.AddTreeBranch(this, GetItemNodeID(room), GetItemNodeLabel(room),
-                RoomNodeIcon(room, nodeIconName));
-			treeController.AddTreeLeaf(this, TREE_PREFIX_ROOM_SETTINGS + room.Number, "Edit room", iconName);
+                ProjectTreeNodes.RoomIcon(_agsEditor.CurrentGame, room, loaded));
+			treeController.AddTreeLeaf(this, TREE_PREFIX_ROOM_SETTINGS + room.Number, "Edit room",
+                ProjectTreeNodes.RoomEditIcon(loaded));
             treeController.AddTreeLeaf(this, TREE_PREFIX_ROOM_SCRIPT + room.Number, "Room script", SCRIPT_ICON);
             return treeItem;
 		}
@@ -2540,12 +2533,12 @@ namespace AGS.Editor.Components
 
         private string GetItemNodeID(IRoom room)
         {
-            return TREE_PREFIX_ROOM_NODE + room.Number;
+            return ProjectTreeNodes.ID(room);
         }
 
         private string GetItemNodeLabel(IRoom room)
         {
-            return room.Number.ToString() + ": " + room.Description;
+            return ProjectTreeNodes.Label(room);
         }
 
         public override IList<string> GetManagedScriptElements()

@@ -35,7 +35,6 @@ namespace AGS.Editor.Components
         private const int DEFAULT_AUDIO_TYPE_SOUND = 3;
 
         private Dictionary<string, AudioClipFileType> _fileTypeMappings = new Dictionary<string, AudioClipFileType>();
-        private Dictionary<AudioClipFileType, string> _iconMappings = new Dictionary<AudioClipFileType, string>();
         private AudioEditor _editor;
         private ContentDocument _document;
 
@@ -52,15 +51,6 @@ namespace AGS.Editor.Components
             _fileTypeMappings.Add(".xm", AudioClipFileType.MOD);
             _fileTypeMappings.Add(".s3m", AudioClipFileType.MOD);
             _fileTypeMappings.Add(".it", AudioClipFileType.MOD);
-
-            _iconMappings.Add(AudioClipFileType.Unknown, string.Empty);
-            _iconMappings.Add(AudioClipFileType.MP3, "AGSAudioClipIconMp3");
-            _iconMappings.Add(AudioClipFileType.OGG, "AGSAudioClipIconOgg");
-            _iconMappings.Add(AudioClipFileType.VOC, "AGSAudioClipIconVoc");
-            _iconMappings.Add(AudioClipFileType.FLAC, "AGSAudioClipIconFlac");
-            _iconMappings.Add(AudioClipFileType.WAV, "AGSAudioClipIconWav");
-            _iconMappings.Add(AudioClipFileType.MIDI, "AGSAudioClipIconMidi");
-            _iconMappings.Add(AudioClipFileType.MOD, "AGSAudioClipIconMod");
 
             _agsEditor.PreCompileGame += _agsEditor_PreCompileGame;
 
@@ -807,7 +797,7 @@ namespace AGS.Editor.Components
 
         private string GetIconKeyForAudioClip(AudioClip clip)
         {
-            return _iconMappings[clip.FileType];
+            return ProjectTreeNodes.AudioClipIcon(clip);
         }
 
         private void OnItemIDOrNameChanged(AudioClip item, bool name_only)
@@ -899,17 +889,17 @@ namespace AGS.Editor.Components
 
         private string GetClipTypeNodeID(AudioClipType clipType)
         {
-            return NODE_ID_PREFIX_CLIP_TYPE + clipType.TypeID;
+            return ProjectTreeNodes.ID(clipType);
         }
 
         private string GetNodeID(AudioClip clip)
         {
-            return ITEM_COMMAND_PREFIX + clip.ScriptName;
+            return ProjectTreeNodes.ID(clip);
         }
 
         private string GetNodeLabel(AudioClip item)
         {
-            return item.ID.ToString() + ": " + item.ScriptName;
+            return ProjectTreeNodes.Label(item);
         }
 
         protected override ProjectTreeItem CreateTreeItemForItem(AudioClip item)

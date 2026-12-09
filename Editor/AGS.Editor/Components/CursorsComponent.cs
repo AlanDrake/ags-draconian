@@ -223,12 +223,12 @@ namespace AGS.Editor.Components
 
         private string GetNodeID(MouseCursor item)
         {
-            return "Cur" + item.ID;
+            return ProjectTreeNodes.ID(item);
         }
 
         private string GetNodeLabel(MouseCursor item)
         {
-            return item.ID.ToString() + ": " + item.Name;
+            return ProjectTreeNodes.Label(item);
         }
 
         private void RePopulateTreeView()

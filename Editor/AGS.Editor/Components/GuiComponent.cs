@@ -433,12 +433,12 @@ namespace AGS.Editor.Components
 
         private string GetNodeID(GUI item)
         {
-            return ITEM_COMMAND_PREFIX + item.ID;
+            return ProjectTreeNodes.ID(item);
         }
 
         private string GetNodeLabel(GUI item)
         {
-            return item.ID.ToString() + ": " + item.Name;
+            return ProjectTreeNodes.Label(item);
         }
 
         protected override ProjectTreeItem CreateTreeItemForItem(GUI item)

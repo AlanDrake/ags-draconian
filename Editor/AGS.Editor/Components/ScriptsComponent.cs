@@ -920,12 +920,12 @@ namespace AGS.Editor.Components
 
         private string GetNodeID(Script script)
         {
-            return ITEM_COMMAND_PREFIX + script.FileName;
+            return ProjectTreeNodes.ID(script);
         }
 
         private string GetNodeID(ScriptAndHeader scripts)
         {
-            return ITEM_COMMAND_PREFIX + scripts.Name;
+            return ProjectTreeNodes.ID(scripts);
         }
 
         private string GetNodeID(ScriptModuleDef scriptDef)

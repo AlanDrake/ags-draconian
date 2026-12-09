@@ -290,12 +290,12 @@ namespace AGS.Editor.Components
 
         private string GetNodeID(View item)
         {
-            return ITEM_COMMAND_PREFIX + item.ID;
+            return ProjectTreeNodes.ID(item);
         }
 
         private string GetNodeLabel(View item)
         {
-            return item.ID.ToString() + ": " + item.ScriptName;
+            return ProjectTreeNodes.Label(item);
         }
 
         protected override ViewFolder GetRootFolder()

@@ -305,24 +305,22 @@ namespace AGS.Editor.Components
 
         private string GetNodeID(AGS.Types.FontFile item)
         {
-            return FONT_FILE_ITEM_PREFIX + item.FileName;
+            return ProjectTreeNodes.ID(item);
         }
 
         private string GetNodeLabel(AGS.Types.FontFile item)
         {
-            return item.FileName;
+            return ProjectTreeNodes.Label(item);
         }
 
         private string GetNodeID(AGS.Types.Font item, bool isRefNode = false)
         {
-            return isRefNode ?
-                FONT_ITEM_REF_PREFIX + item.ID :
-                FONT_ITEM_PREFIX + item.ID;
+            return ProjectTreeNodes.ID(item, isRefNode);
         }
 
         private string GetNodeLabel(AGS.Types.Font item)
         {
-            return item.ID.ToString() + ": " + item.Name;
+            return ProjectTreeNodes.Label(item);
         }
 
         private void AddFontNode(AGS.Types.Font item)
