@@ -2,15 +2,19 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using AGS.Editor.Panes.Room;
 using AGS.Types;
 
 namespace AGS.Editor.ViewModels
 {
     /// <summary>
     /// What the main window shows: the title with the game's name, and a text where there is no project
-    /// (none was named, or the one named was not opened); with a project, its tree (ProjectTreeNodes) and the
-    /// documents open on it. The list of documents and the active one are the truth: the window's docking
-    /// shows them (decision 12). It owns the open project.
+    /// (none was named, or the one named was not opened); with a project, its tree (ProjectTreeNodes), the
+    /// documents open on it, the property grid of what was selected last (in the tree, or in a room document),
+    /// and undo and redo of the project's commands. The list of documents and the active one are the truth: the
+    /// window's docking shows them (decision 12). After every command (CommandStack.CommandRun) the model's
+    /// statics are filled again, the tree is made again, each document and the grid are refreshed. It owns the
+    /// open project.
     /// </summary>
     public sealed class MainWindowViewModel : ViewModelBase, IDisposable
     {
@@ -26,8 +30,187 @@ namespace AGS.Editor.ViewModels
             Title = project == null ? Types.Version.AGS_EDITOR_TITLE
                 : project.Game.Settings.GameName + " - " + Types.Version.AGS_EDITOR_TITLE;
             Documents = new ObservableCollection<DocumentViewModel>();
-            Documents.CollectionChanged += (sender, e) => RebuildTreeIfRoomsChanged();
+            Documents.CollectionChanged += DocumentsChanged;
             RebuildTree();
+            if (project != null)
+            {
+                Properties = new PropertyGridViewModel(project.Game, project.Changes);
+                UndoCommand = new StackCommand(Undo, () => CanUndo);
+                RedoCommand = new StackCommand(Redo, () => CanRedo);
+                project.Changes.CommandRun += (sender, e) => AfterCommand();
+                project.Changes.Changed += (sender, e) => UndoRedoChanged();
+            }
+        }
+
+        /// <summary>
+        /// The property grid of the selection; null without a project.
+        /// </summary>
+        public PropertyGridViewModel Properties { get; }
+
+        /// <summary>
+        /// Where the messages and questions go; the main window gives its own when none is set.
+        /// </summary>
+        public IUserDialogs Dialogs { get; set; }
+
+        private UndoRedoMenuItems UndoRedo
+        {
+            get { return new UndoRedoMenuItems(Project != null ? Project.Changes : new CommandStack()); }
+        }
+
+        public string UndoText
+        {
+            get { return UndoRedo.UndoText; }
+        }
+
+        public string RedoText
+        {
+            get { return UndoRedo.RedoText; }
+        }
+
+        public bool CanUndo
+        {
+            get { return UndoRedo.UndoEnabled; }
+        }
+
+        public bool CanRedo
+        {
+            get { return UndoRedo.RedoEnabled; }
+        }
+
+        /// <summary>
+        /// The menu's Undo and Redo, enabled as CanUndo and CanRedo say; null without a project.
+        /// </summary>
+        public StackCommand UndoCommand { get; }
+
+        public StackCommand RedoCommand { get; }
+
+        /// <summary>
+        /// Takes back the last command; a refusal, or the history cut for an object that is gone, is shown as a message.
+        /// </summary>
+        public void Undo()
+        {
+            RunOnStack(changes => changes.Undo(), CanUndo);
+        }
+
+        public void Redo()
+        {
+            RunOnStack(changes => changes.Redo(), CanRedo);
+        }
+
+        private void RunOnStack(Action<CommandStack> run, bool can)
+        {
+            if (!can)
+            {
+                return;
+            }
+            try
+            {
+                run(Project.Changes);
+            }
+            catch (AGSEditorException ex)
+            {
+                Dialogs?.ShowMessage(ex.Message);
+            }
+        }
+
+        private void UndoRedoChanged()
+        {
+            OnPropertyChanged(nameof(UndoText));
+            OnPropertyChanged(nameof(RedoText));
+            OnPropertyChanged(nameof(CanUndo));
+            OnPropertyChanged(nameof(CanRedo));
+            UndoCommand?.Refresh();
+            RedoCommand?.Refresh();
+        }
+
+        // What follows a command, its undo and its redo: the statics, the tree, the documents and the grid
+        private void AfterCommand()
+        {
+            GameStatics.Fill(Project.Game);
+            RebuildTree();
+            foreach (RoomDocumentViewModel room in Documents.OfType<RoomDocumentViewModel>())
+            {
+                room.Refresh();
+            }
+            Properties.Reload();
+        }
+
+        /// <summary>
+        /// What is selected in the project tree, which the grid shows: each node's object, a room's node the room
+        /// held in memory; a room that is not held is not opened for it, and the grid says that its properties are
+        /// shown once it is open.
+        /// </summary>
+        public void SelectTreeNodes(IReadOnlyList<ProjectTreeNode> nodes)
+        {
+            if (Properties == null)
+            {
+                return;
+            }
+            var targets = new List<object>();
+            string roomLine = null;
+            foreach (ProjectTreeNode node in nodes)
+            {
+                object item = node.Item;
+                if (item is IRoom room && !(item is Room))
+                {
+                    Room held;
+                    if (!Project.Game.HeldRooms.TryGetValue(room.Number, out held))
+                    {
+                        roomLine = roomLine ?? RoomNotOpenLine(room.Number);
+                        continue;
+                    }
+                    item = held;
+                }
+                targets.Add(item);
+            }
+            if (roomLine != null && !targets.Any(target => target != null && EntityPaths.PathOf(Project.Game, target) != null))
+            {
+                Properties.ShowNothing(roomLine);
+                return;
+            }
+            Properties.Select(targets, null, nodes.Count == 1 ? nodes[0].Label : null);
+        }
+
+        /// <summary>
+        /// The grid's line for a room that is not in memory.
+        /// </summary>
+        public static string RoomNotOpenLine(int number)
+        {
+            return "Room " + number + "'s properties are shown once it is open";
+        }
+
+        // A room document's selection, which the grid shows: the object of the selected layer item, else the room;
+        // the list above the grid holds the room and the objects of its layers' items
+        private void SelectFromRoom(RoomDocumentViewModel document)
+        {
+            if (Properties == null)
+            {
+                return;
+            }
+            RoomLayerNode node = document.SelectedNode;
+            object target = null;
+            if (node != null && node.Kind == RoomLayerNodeKind.Item && node.Layer is RoomLayer layer)
+            {
+                target = layer.GetItemObject(node.ItemID);
+            }
+            var objects = new List<object> { document.Room };
+            objects.AddRange(document.Layers.SelectMany(l => l.Items.Keys.Select(l.GetItemObject)).Where(o => o != null));
+            Properties.Select(new[] { target ?? document.Room }, objects);
+        }
+
+        private void DocumentsChanged(object sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+        {
+            foreach (RoomDocumentViewModel added in (e.NewItems ?? new object[0]).OfType<RoomDocumentViewModel>())
+            {
+                added.PropertyChanged += (s, args) =>
+                {
+                    if (args.PropertyName == nameof(RoomDocumentViewModel.SelectedNode))
+                    {
+                        SelectFromRoom(added);
+                    }
+                };
+            }
+            RebuildTreeIfRoomsChanged();
         }
 
         /// <summary>
@@ -67,7 +250,14 @@ namespace AGS.Editor.ViewModels
         public DocumentViewModel ActiveDocument
         {
             get { return _activeDocument; }
-            set { SetField(ref _activeDocument, value != null && Documents.Contains(value) ? value : null); }
+            set
+            {
+                if (SetField(ref _activeDocument, value != null && Documents.Contains(value) ? value : null) &&
+                    _activeDocument is RoomDocumentViewModel room)
+                {
+                    SelectFromRoom(room);
+                }
+            }
         }
 
         /// <summary>

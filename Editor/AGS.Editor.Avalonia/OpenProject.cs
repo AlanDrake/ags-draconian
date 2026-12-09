@@ -7,8 +7,9 @@ using System.Xml;
 namespace AGS.Editor
 {
     /// <summary>
-    /// The project that the program has open: its game, as ProjectFile.Load made it, and the lock file
-    /// that keeps another editor from opening the project, held until Dispose. A process opens one
+    /// The project that the program has open: its game, as ProjectFile.Load made it, with the model's statics
+    /// filled from it (GameStatics), the stack of its commands, and the lock file that keeps another editor from
+    /// opening the project, held until Dispose. A process opens one
     /// project: the load makes the project's folder the current directory, which the core reads the
     /// rooms and scripts from (docs/refactor/AVALONIA.md 2).
     /// </summary>
@@ -21,9 +22,15 @@ namespace AGS.Editor
             Game = game;
             LoadMessages = loadMessages;
             _lock = lockFile;
+            GameStatics.Fill(game);
         }
 
         public Game Game { get; private set; }
+
+        /// <summary>
+        /// The project's commands, with undo and redo, and the documents that differ from their files.
+        /// </summary>
+        public CommandStack Changes { get; } = new CommandStack();
 
         /// <summary>
         /// What the load told the user, in its order.

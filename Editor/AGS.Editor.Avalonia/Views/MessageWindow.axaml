@@ -1,0 +1,24 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:AGS.Editor.ViewModels"
+        x:Class="AGS.Editor.Views.MessageWindow"
+        x:DataType="vm:MessageViewModel"
+        Title="AGS Editor" SizeToContent="WidthAndHeight" CanResize="False"
+        WindowStartupLocation="CenterOwner" MinWidth="320" MaxWidth="640">
+  <!-- A message or a question: the text and a button for each choice; a choice closes the window with it -->
+  <StackPanel Margin="16" Spacing="16">
+    <SelectableTextBlock x:Name="MessageText" Text="{Binding Text}" TextWrapping="Wrap" />
+    <ItemsControl x:Name="ChoiceButtons" ItemsSource="{Binding Choices}" HorizontalAlignment="Right">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <StackPanel Orientation="Horizontal" Spacing="8" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="x:String">
+          <Button Content="{Binding}" MinWidth="80" HorizontalContentAlignment="Center" Click="ChoiceClick" />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</Window>

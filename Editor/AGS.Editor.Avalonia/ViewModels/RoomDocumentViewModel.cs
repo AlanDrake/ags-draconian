@@ -51,6 +51,8 @@ namespace AGS.Editor.ViewModels
         private int _maskTransparency = DEFAULT_MASK_TRANSPARENCY;
         private RoomLayerNode _selectedNode;
         private LayerNodeViewModel _selectedLayerNode;
+        private IReadOnlyList<LayerNodeViewModel> _layerRoots;
+        private bool _refreshing;
 
         public RoomDocumentViewModel(Game game, Room room)
         {
@@ -60,7 +62,7 @@ namespace AGS.Editor.ViewModels
             Masks = masks;
             Layers = RoomLayers.Of(room, game, masks);
             LayerTree = new RoomLayerTree(Layers);
-            LayerRoots = new[] { new LayerNodeViewModel(this, LayerTree.Root) };
+            _layerRoots = new[] { new LayerNodeViewModel(this, LayerTree.Root) };
             _zoomSteps = (room.Width <= 320 ? 200 : 100) / ZOOM_STEP_PERCENT;
             var missing = new List<string>();
             for (int i = 0; i < room.BackgroundCount; ++i)
@@ -107,7 +109,48 @@ namespace AGS.Editor.ViewModels
         /// <summary>
         /// The layer tree as its view shows it: the room's node, with the layers below it.
         /// </summary>
-        public IReadOnlyList<LayerNodeViewModel> LayerRoots { get; }
+        public IReadOnlyList<LayerNodeViewModel> LayerRoots
+        {
+            get { return _layerRoots; }
+        }
+
+        /// <summary>
+        /// Shows the room again after a command changed it or the game: the layer tree made again from the items'
+        /// names and states, with the expanded nodes and the selected one kept by key (a node gone: its layer's), the
+        /// picture and its outlines drawn again. The selection is kept, not made again: what a view selected last
+        /// stays selected.
+        /// </summary>
+        public void Refresh()
+        {
+            var expanded = new HashSet<string>(AllNodes(_layerRoots).Where(node => node.IsExpanded).Select(node => node.Node.Key));
+            string selected = _selectedNode?.Key;
+            LayerTree.Rebuild();
+            _layerRoots = new[] { new LayerNodeViewModel(this, LayerTree.Root) };
+            foreach (LayerNodeViewModel node in AllNodes(_layerRoots).Where(node => expanded.Contains(node.Node.Key)))
+            {
+                node.IsExpanded = true;
+            }
+            _selectedNode = selected == null ? null : LayerTree.FindNearest(selected);
+            _selectedLayerNode = _layerRoots.Select(root => root.Find(_selectedNode)).FirstOrDefault(found => found != null);
+            _refreshing = true;
+            try
+            {
+                OnPropertyChanged(nameof(LayerRoots));
+            }
+            finally
+            {
+                _refreshing = false;
+            }
+            OnPropertyChanged(nameof(SelectedLayerNode));
+            OnPropertyChanged(nameof(Title));
+            OnPropertyChanged(nameof(SelectedArea));
+            PictureChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        private static IEnumerable<LayerNodeViewModel> AllNodes(IEnumerable<LayerNodeViewModel> nodes)
+        {
+            return nodes.SelectMany(node => new[] { node }.Concat(AllNodes(node.Children)));
+        }
 
         public IReadOnlyDictionary<RoomAreaMaskType, PaletteImage> Masks { get; }
 
@@ -231,7 +274,8 @@ namespace AGS.Editor.ViewModels
             get { return _selectedLayerNode; }
             set
             {
-                if (SetField(ref _selectedLayerNode, value))
+                // the view's tree lets its selection go while Refresh gives it new nodes
+                if (!_refreshing && SetField(ref _selectedLayerNode, value))
                 {
                     SelectedNode = value?.Node;
                 }

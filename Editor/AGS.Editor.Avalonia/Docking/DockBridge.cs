@@ -17,7 +17,8 @@ namespace AGS.Editor.Docking
 {
     /// <summary>
     /// The one class of the program that names the docking package's types (decision 12): it lays the main
-    /// window's tools (the project tree, at the right as in the WinForms editor) around one document area, and
+    /// window's tools (the project tree with the property grid below it, at the right as in the WinForms editor)
+    /// around one document area, and
     /// mirrors MainWindowViewModel.Documents and ActiveDocument into that area's tabs, and the active tab and a
     /// closed tab back into them. The list is the truth: should the package fail the program, a fixed layout of
     /// splitters and a tab control can take this class's place.
@@ -49,18 +50,29 @@ namespace AGS.Editor.Docking
         private bool _mirroring;
 
         /// <summary>
-        /// projectTree: the project tree's view; makeView: the view of a document.
+        /// projectTree: the project tree's view; properties: the property grid's view; makeView: the view of a document.
         /// </summary>
-        public DockBridge(MainWindowViewModel model, Control projectTree, Func<DocumentViewModel, Control> makeView)
+        public DockBridge(MainWindowViewModel model, Control projectTree, Control properties, Func<DocumentViewModel, Control> makeView)
         {
             _model = model;
             _makeView = makeView;
 
             var project = new ViewTool { Id = "Project", Title = "Project", View = projectTree, CanClose = false };
-            var tools = new ToolDock
+            var projectDock = new ToolDock
             {
-                Id = "Tools", Proportion = TOOLS_PROPORTION, Alignment = Alignment.Right,
+                Id = "ProjectTools", Proportion = 0.5, Alignment = Alignment.Right,
                 VisibleDockables = _factory.CreateList<IDockable>(project), ActiveDockable = project,
+            };
+            var grid = new ViewTool { Id = "Properties", Title = "Properties", View = properties, CanClose = false };
+            var gridDock = new ToolDock
+            {
+                Id = "PropertyTools", Proportion = 0.5, Alignment = Alignment.Right,
+                VisibleDockables = _factory.CreateList<IDockable>(grid), ActiveDockable = grid,
+            };
+            var tools = new ProportionalDock
+            {
+                Id = "Tools", Proportion = TOOLS_PROPORTION, Orientation = Orientation.Vertical,
+                VisibleDockables = _factory.CreateList<IDockable>(projectDock, new ProportionalDockSplitter(), gridDock),
             };
             // the document area stays when it holds no document (an empty dock would be collapsed out of the layout)
             _documents = new DocumentDock
@@ -133,6 +145,14 @@ namespace AGS.Editor.Docking
             var tab = new ViewDocument { Id = document.Id, Title = document.Title, Model = document, View = _makeView(document), CanClose = true };
             _tabs.Add(document, tab);
             _factory.AddDockable(_documents, tab);
+            // the tab's title follows the document's (a room's description changed by a command)
+            document.PropertyChanged += (sender, e) =>
+            {
+                if (e.PropertyName == nameof(DocumentViewModel.Title))
+                {
+                    tab.Title = document.Title;
+                }
+            };
         }
 
         private void DocumentsChanged(object sender, NotifyCollectionChangedEventArgs e)

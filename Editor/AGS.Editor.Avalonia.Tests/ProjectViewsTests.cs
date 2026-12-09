@@ -31,7 +31,7 @@ namespace AGS.Editor
     /// not drawn; opening and closing a room changes no file of the project.
     /// </summary>
     [TestFixture]
-    public class ProjectViewsTests
+    public partial class ProjectViewsTests
     {
         // A hotspot drawn in the room's mask (MaskResolution 2: half the room's size), and the background's color
         private static readonly Rectangle HotspotInRoom = new Rectangle(80, 60, 100, 50);
@@ -74,9 +74,13 @@ namespace AGS.Editor
             ProjectSamples.ResetSharedState();
         }
 
+        // The window on the project, its messages recorded
         private MainWindow Show()
         {
-            _window = new MainWindow { DataContext = MainWindowViewModel.ForCommandLine(new[] { _gameFile }), Width = 1400, Height = 900 };
+            MainWindowViewModel model = MainWindowViewModel.ForCommandLine(new[] { _gameFile });
+            _dialogs = new RecordingDialogs();
+            model.Dialogs = _dialogs;
+            _window = new MainWindow { DataContext = model, Width = 1400, Height = 900 };
             _window.Show();
             Dispatcher.UIThread.RunJobs();
             return _window;

@@ -1,0 +1,170 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AGS.Editor.ViewModels"
+             xmlns:views="using:AGS.Editor.Views"
+             x:Class="AGS.Editor.Views.PropertyGridView"
+             x:DataType="vm:PropertyGridViewModel">
+  <!-- The property grid: the list of the pane's objects, the tabs Properties and Events with their categories and
+       rows (a virtualizing list; a template per cell kind, CellTemplates), and the selected row's description. Name
+       on the left, cell on the right, a splitter between. The code-behind commits a text cell on Enter and when it
+       loses the focus, puts the value back on Escape, moves the splitter and opens the file dialog -->
+  <UserControl.Resources>
+    <views:CellTemplates x:Key="Cells">
+      <DataTemplate x:Key="Text" x:DataType="vm:PropertyRowViewModel">
+        <TextBox Classes="cell" Text="{Binding EditText}" ToolTip.Tip="{Binding Tip}" />
+      </DataTemplate>
+      <DataTemplate x:Key="Number" x:DataType="vm:PropertyRowViewModel">
+        <TextBox Classes="cell" Text="{Binding EditText}" ToolTip.Tip="{Binding Tip}" />
+      </DataTemplate>
+      <DataTemplate x:Key="Check" x:DataType="vm:PropertyRowViewModel">
+        <CheckBox IsChecked="{Binding CheckValue}" ToolTip.Tip="{Binding Tip}" />
+      </DataTemplate>
+      <DataTemplate x:Key="Choice" x:DataType="vm:PropertyRowViewModel">
+        <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Choices}" SelectedItem="{Binding ChoiceValue}"
+                  ToolTip.Tip="{Binding Tip}" />
+      </DataTemplate>
+      <DataTemplate x:Key="Color" x:DataType="vm:PropertyRowViewModel">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBox Classes="cell" Text="{Binding EditText}" ToolTip.Tip="{Binding Tip}" />
+          <Border Grid.Column="1" Width="18" Height="18" Margin="4,0" BorderBrush="Gray" BorderThickness="1"
+                  Background="{Binding SwatchArgb, Converter={x:Static views:SwatchBrushes.Converter}}" />
+        </Grid>
+      </DataTemplate>
+      <DataTemplate x:Key="MultiLine" x:DataType="vm:PropertyRowViewModel">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBox Classes="cell" Text="{Binding EditText}" ToolTip.Tip="{Binding Tip}" />
+          <Button Grid.Column="1" Classes="more" Content="..." ToolTip.Tip="Edit several lines">
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedRight">
+                <StackPanel Spacing="4">
+                  <TextBox Classes="lines" Text="{Binding EditText}" AcceptsReturn="True" TextWrapping="Wrap"
+                           Width="320" Height="140" />
+                  <Button Classes="commitLines" Content="OK" HorizontalAlignment="Right" />
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+        </Grid>
+      </DataTemplate>
+      <DataTemplate x:Key="File" x:DataType="vm:PropertyRowViewModel">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBox Classes="cell" Text="{Binding EditText}" ToolTip.Tip="{Binding Tip}" />
+          <Button Grid.Column="1" Classes="browse" Content="..." ToolTip.Tip="Choose a file" />
+        </Grid>
+      </DataTemplate>
+      <DataTemplate x:Key="Child" x:DataType="vm:PropertyRowViewModel">
+        <TextBlock Classes="value" Text="{Binding Value}" ToolTip.Tip="{Binding Tip}" />
+      </DataTemplate>
+      <DataTemplate x:Key="ReadOnly" x:DataType="vm:PropertyRowViewModel">
+        <TextBlock Classes="value readOnly" Text="{Binding Value}" ToolTip.Tip="{Binding Tip}" />
+      </DataTemplate>
+    </views:CellTemplates>
+  </UserControl.Resources>
+  <UserControl.Styles>
+    <!-- text tabs of the size of the rows -->
+    <Style Selector="TabControl#Tabs TabItem">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="MinHeight" Value="28" />
+      <Setter Property="Padding" Value="8,2" />
+    </Style>
+    <Style Selector="ListBox.rows ListBoxItem">
+      <Setter Property="Padding" Value="2,1" />
+      <Setter Property="MinHeight" Value="26" />
+    </Style>
+    <Style Selector="TextBox.cell">
+      <Setter Property="MinHeight" Value="24" />
+      <Setter Property="Padding" Value="4,2" />
+    </Style>
+    <Style Selector="TextBlock.value">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="5,0" />
+    </Style>
+    <Style Selector="TextBlock.readOnly">
+      <Setter Property="Opacity" Value="0.5" />
+    </Style>
+    <Style Selector="StackPanel.readOnly">
+      <Setter Property="Opacity" Value="0.5" />
+    </Style>
+    <!-- a drawn expander: a triangle pointing right, down when expanded -->
+    <Style Selector="ToggleButton.expander">
+      <Setter Property="Width" Value="16" />
+      <Setter Property="Height" Value="16" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="Transparent">
+            <Path x:Name="Arrow" Data="M 4,2 L 10,7 L 4,12 Z" Fill="{DynamicResource TextControlForeground}"
+                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="ToggleButton.expander:checked /template/ Path#Arrow">
+      <Setter Property="Data" Value="M 2,4 L 12,4 L 7,10 Z" />
+    </Style>
+  </UserControl.Styles>
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="vm:PropertyCategoryViewModel">
+      <StackPanel Orientation="Horizontal" Spacing="2">
+        <ToggleButton Classes="expander" IsChecked="{Binding IsExpanded}" />
+        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate DataType="vm:PropertyRowViewModel">
+      <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+        <StackPanel Orientation="Horizontal" Width="{Binding Grid.NameWidth}" ClipToBounds="True"
+                    Classes.readOnly="{Binding IsReadOnly}" ToolTip.Tip="{Binding Tip}">
+          <Border Width="{Binding Indent}" />
+          <Panel Width="18">
+            <ToggleButton Classes="expander" IsVisible="{Binding HasChildren}" IsChecked="{Binding IsExpanded}" />
+          </Panel>
+          <TextBlock x:Name="RowName" Text="{Binding DisplayName}" VerticalAlignment="Center" />
+        </StackPanel>
+        <ContentControl Grid.Column="1" Content="{Binding}" ContentTemplate="{StaticResource Cells}"
+                        HorizontalContentAlignment="Stretch" />
+        <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Classes="error" Foreground="OrangeRed" TextWrapping="Wrap"
+                   Text="{Binding Error}" IsVisible="{Binding HasError}" />
+      </Grid>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <DockPanel>
+    <ComboBox x:Name="ObjectList" x:FieldModifier="public" DockPanel.Dock="Top" HorizontalAlignment="Stretch"
+              ItemsSource="{Binding Objects}" SelectedItem="{Binding SelectedObject}">
+      <ComboBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:GridObjectViewModel">
+          <TextBlock Text="{Binding Name}" />
+        </DataTemplate>
+      </ComboBox.ItemTemplate>
+    </ComboBox>
+    <Border DockPanel.Dock="Bottom" BorderBrush="Gray" BorderThickness="0,1,0,0" Padding="6,4" Height="90">
+      <StackPanel Spacing="2">
+        <TextBlock x:Name="DescriptionTitle" Text="{Binding DescriptionTitle}" FontWeight="SemiBold" />
+        <TextBlock x:Name="DescriptionText" Text="{Binding DescriptionText}" TextWrapping="Wrap" />
+      </StackPanel>
+    </Border>
+    <Panel>
+      <TextBlock x:Name="EmptyLine" x:FieldModifier="public" Text="{Binding EmptyText}" IsVisible="{Binding IsEmpty}"
+                 TextWrapping="Wrap" Margin="8" HorizontalAlignment="Center" VerticalAlignment="Top" Opacity="0.7" />
+      <TabControl x:Name="Tabs" x:FieldModifier="public" IsVisible="{Binding HasRows}" Padding="0">
+        <TabItem Header="Properties">
+          <DockPanel>
+            <!-- the splitter between the names and the cells -->
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,*" Height="6">
+              <Border Width="{Binding NameWidth}" />
+              <Thumb Grid.Column="1" Classes="splitter" Width="6" Cursor="SizeWestEast" Background="Gray" Opacity="0.4" />
+            </Grid>
+            <ListBox x:Name="PropertyList" x:FieldModifier="public" Classes="rows"
+                     ItemsSource="{Binding PropertyItems}" SelectedItem="{Binding SelectedItem}" />
+          </DockPanel>
+        </TabItem>
+        <TabItem Header="Events" IsVisible="{Binding HasEvents}">
+          <ListBox x:Name="EventList" x:FieldModifier="public" Classes="rows"
+                   ItemsSource="{Binding EventItems}" SelectedItem="{Binding SelectedItem}" />
+        </TabItem>
+      </TabControl>
+    </Panel>
+  </DockPanel>
+</UserControl>

@@ -13,9 +13,13 @@
     <AvaloniaVersion>12.2.1</AvaloniaVersion>
   </PropertyGroup>
   <ItemGroup>
-    <!-- the sample project's finder and the PNG writer of the model's and the core's tests -->
+    <!-- the sample project's finder and the PNG writer of the model's and the core's tests, and the sweep of every
+         settable property (PropertySweep) with the project and the values it runs on -->
     <Compile Include="..\AGS.Editor.Core.Tests\Core\PngFiles.cs" Link="Shared\PngFiles.cs" />
     <Compile Include="..\AGS.Editor.Core.Tests\Types\ProjectSamples.cs" Link="Shared\ProjectSamples.cs" />
+    <Compile Include="..\AGS.Editor.Core.Tests\Core\TestProject.cs" Link="Shared\TestProject.cs" />
+    <Compile Include="..\AGS.Editor.Core.Tests\Core\SweepValues.cs" Link="Shared\SweepValues.cs" />
+    <Compile Include="..\AGS.Editor.Core.Tests\Core\PropertySweep.cs" Link="Shared\PropertySweep.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Headless.NUnit" Version="$(AvaloniaVersion)" />

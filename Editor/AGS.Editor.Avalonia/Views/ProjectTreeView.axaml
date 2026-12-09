@@ -17,7 +17,7 @@
       <Setter Property="Opacity" Value="0.5" />
     </Style>
   </UserControl.Styles>
-  <TreeView x:Name="Tree" x:FieldModifier="public" ItemsSource="{Binding TreeRoots}">
+  <TreeView x:Name="Tree" x:FieldModifier="public" ItemsSource="{Binding TreeRoots}" SelectionMode="Multiple">
     <TreeView.ItemTemplate>
       <TreeDataTemplate DataType="core:ProjectTreeNode" ItemsSource="{Binding Children}">
         <StackPanel Orientation="Horizontal" Spacing="4" Classes.greyed="{Binding GreyedOut}">

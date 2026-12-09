@@ -14,12 +14,12 @@ namespace AGS.Editor
     /// would write (PLAN.md 6.3, the MCP server's first slice): on the sample project loaded with
     /// ProjectFile.Load and saved once, every property that Describe calls settable on every object that
     /// the paths reach, the sample's room and its contents included, is set through a SetPropertiesCommand
-    /// and undone, then set and saved (the sweep); seeded walks of set, undo, redo and save follow, with a
-    /// room dropped without a save and a room's file written by another program; a save that fails and a
-    /// write into the model past the stack are pinned.
+    /// and undone, then set and saved (the sweep, PropertySweep); seeded walks of set, undo, redo and save
+    /// follow, with a room dropped without a save and a room's file written by another program; a save that
+    /// fails and a write into the model past the stack are pinned.
     ///
-    /// A property whose change alters no byte of any file is listed in NoByteChange with its reason; a
-    /// property that the sweep finds wrong gets a rule or a refusal (EditRules), it is never skipped here.
+    /// A property whose change alters no byte of any file is listed in PropertySweep's NoByteChange with its
+    /// reason; a property that the sweep finds wrong gets a rule or a refusal (EditRules), it is never skipped.
     /// </summary>
     [TestFixture]
     public class ChangesAgainstFilesTests
@@ -27,11 +27,6 @@ namespace AGS.Editor
         private string _oldDirectory;
         private string _testDir;
         private TestProject _project;
-
-        // Type.Property: why a change of it writes the same files
-        private static readonly Dictionary<string, string> NoByteChange = new Dictionary<string, string>
-        {
-        };
 
         [SetUp]
         public void SetUp()
@@ -58,197 +53,12 @@ namespace AGS.Editor
             return new[] { new KeyValuePair<string, object>(name, value) };
         }
 
-        // Executes a change of the property with the first candidate value that the command takes and
-        // that the setter does not turn into the old value (a clamp); null when there is none (the
-        // errors in rejected)
-        private static SetPropertiesCommand ExecuteAnother(Game game, CommandStack stack, string path, object target,
-            PropertyDescription property, List<string> rejected)
-        {
-            foreach (object value in SweepValues.Candidates(target, property))
-            {
-                try
-                {
-                    SetPropertiesCommand command = SetPropertiesCommand.Create(game, path, One(property.Name, value));
-                    if (command == null)
-                    {
-                        continue;
-                    }
-                    stack.Execute(command);
-                    PropertyDescriptor descriptor = PropertyAccess.Find(target, property.Name);
-                    if (Equals(descriptor.GetValue(target), command.Changes[0].OldValue))
-                    {
-                        stack.Undo();
-                        rejected.Add(value + ": the setter kept the old value");
-                        continue;
-                    }
-                    return command;
-                }
-                catch (AGSEditorException ex)
-                {
-                    rejected.Add(value + ": " + ex.Message);
-                }
-            }
-            return null;
-        }
-
-        // A Boolean custom property whose default is the empty text, for every kind of owner: the sample's
-        // schema applies to none of the GUIs, controls, regions and walkable areas. Saved, so that the files are
-        // current again
-        private void AddACustomPropertyForEveryOwner()
-        {
-            CustomProperties.Schema.PropertyDefinitions.Add(new CustomPropertySchemaItem
-            {
-                Name = "Lit", Description = "Lit", Type = CustomPropertyType.Boolean, DefaultValue = string.Empty,
-                AppliesTo = CustomPropertyAppliesTo.Everything,
-            });
-            Assert.That(_project.Save(null), Is.True);
-        }
-
-        // The type of the object whose custom properties the path's object is, or null
-        private string OwnerOfProperties(string path)
-        {
-            return path.EndsWith("/Properties") ? EntityPaths.Resolve(_project.Game, path.Substring(0, path.Length - "/Properties".Length)).GetType().Name : null;
-        }
-
+        // The sweep (PropertySweep), each value written as a SetPropertiesCommand; the Avalonia front end's tests run the
+        // same body through its property grid
         [Test]
         public void EverySettablePropertyIsUnsavedUntilSavedAndCleanAfterUndo()
         {
-            AddACustomPropertyForEveryOwner();
-            var sweptCustom = new SortedSet<string>();
-            var failures = new List<string>();
-            var noByteChange = new SortedSet<string>();
-            var refused = new SortedDictionary<string, SortedSet<string>>();
-            var stack = new CommandStack();
-            var savedTypes = new HashSet<string>();
-            int objects = 0;
-            int swept = 0;
-            int saved = 0;
-            var sweptHidden = new SortedSet<string>();
-            var sweptEventsTab = new SortedSet<string>();
-            int events = 0;
-            foreach (KeyValuePair<string, object> entry in _project.AllObjects())
-            {
-                string path = entry.Key;
-                object target = entry.Value;
-                objects++;
-                foreach (PropertyDescription property in PropertyAccess.Describe(target))
-                {
-                    // The properties that the object's state hides from the grid are swept too, and so are the
-                    // Events tab's rows: every event of every object, and the module of their functions
-                    if (property.HiddenNow && property.Settable)
-                    {
-                        sweptHidden.Add(target.GetType().Name + "." + property.Name);
-                    }
-                    if (property.InEventsTab && property.Settable)
-                    {
-                        bool cursorEvent = PropertyAccess.Find(target, property.Name) is InteractionEventPropertyDescriptor;
-                        sweptEventsTab.Add(target.GetType().Name + "." + (cursorEvent ? "cursor event" : property.Name));
-                        events += property.Kind == PropertyAccess.KIND_EVENT ? 1 : 0;
-                    }
-                    string name = target.GetType().Name + "." + property.Name;
-                    if (!property.Settable)
-                    {
-                        if (!refused.ContainsKey(property.Refusal))
-                        {
-                            refused[property.Refusal] = new SortedSet<string>();
-                        }
-                        refused[property.Refusal].Add(name);
-                        continue;
-                    }
-
-                    var rejected = new List<string>();
-                    SetPropertiesCommand command = ExecuteAnother(_project.Game, stack, path, target, property, rejected);
-                    if (command == null)
-                    {
-                        if (!SweepValues.NoOtherValue.ContainsKey(name))
-                        {
-                            failures.Add(path + " " + property.Name + ": no other value was taken: " + string.Join(" | ", rejected));
-                        }
-                        continue;
-                    }
-                    swept++;
-                    if (target is CustomProperties)
-                    {
-                        sweptCustom.Add(OwnerOfProperties(path) + "." + property.Name);
-                    }
-                    string step = path + " " + command.Description;
-
-                    // Each file is compared once: what differs must be unsaved
-                    List<string> changed = _project.ChangedDocuments();
-                    List<string> notSaid = changed.Where(document => !stack.UnsavedDocuments.Any(d => d.ToString() == document)).ToList();
-                    if (notSaid.Count > 0)
-                    {
-                        failures.Add(step + ": changed and not unsaved: " + string.Join(", ", notSaid));
-                    }
-                    if (changed.Count == 0)
-                    {
-                        noByteChange.Add(name);
-                    }
-
-                    stack.Undo();
-                    List<string> changedAfterUndo = _project.ChangedDocuments();
-                    if (stack.UnsavedDocuments.Any() || changedAfterUndo.Count > 0)
-                    {
-                        failures.Add(step + ": after undo, unsaved " + string.Join(", ", stack.UnsavedDocuments) +
-                            "; changed " + string.Join(", ", changedAfterUndo));
-                    }
-
-                    // The save mark does not depend on the property: one property per type is saved
-                    if (savedTypes.Add(target.GetType().Name))
-                    {
-                        stack.Redo();
-                        if (!_project.Save(stack) || stack.UnsavedDocuments.Any() || !_project.AllFilesCurrent())
-                        {
-                            failures.Add(step + ": after the save, unsaved " + string.Join(", ", stack.UnsavedDocuments) +
-                                "; files current " + _project.AllFilesCurrent());
-                        }
-
-                        // Back to the files of the start for the next property
-                        stack.Undo();
-                        Assert.That(_project.Save(stack), Is.True);
-                        saved++;
-                    }
-                    stack.Clear();
-                }
-            }
-
-            var report = new StringBuilder();
-            report.AppendLine("objects " + objects + ", properties swept " + swept + ", saved for " + saved + " types");
-            foreach (KeyValuePair<string, SortedSet<string>> reason in refused)
-            {
-                report.AppendLine("refused (" + reason.Value.Count + "): " + reason.Key + ": " + string.Join(", ", reason.Value));
-            }
-            report.AppendLine("no byte changed: " + string.Join(", ", noByteChange));
-            report.AppendLine("hidden by the state, swept: " + string.Join(", ", sweptHidden));
-            report.AppendLine("the Events tab's rows, swept (" + events + " events): " + string.Join(", ", sweptEventsTab));
-            TestContext.Progress.WriteLine(report.ToString());
-
-            Assert.That(failures.Count, Is.EqualTo(0), report + string.Join(Environment.NewLine, failures));
-            Assert.That(noByteChange, Is.EquivalentTo(NoByteChange.Keys), "a property whose change writes the same files is listed with its reason");
-            Assert.That(swept, Is.GreaterThan(300));
-            Assert.That(sweptHidden, Does.Contain("Character.MovementSpeedX").And.Contain("GUIButton.MouseOverBackgroundColor")
-                .And.Contain("Settings.GlobalSpeechAnimationDelay").And.Contain("RuntimeSetup.CustomSavePath")
-                .And.Contain("RoomObject.Baseline").And.Contain("RoomRegion.RedTint").And.Contain("RoomWalkableArea.MinScalingLevel"), report.ToString());
-            // The room of the sample and its contents (the sample has no data.xml of room 2)
-            Assert.That(savedTypes, Does.Contain("Room").And.Contain("RoomObject").And.Contain("RoomHotspot").And.Contain("RoomRegion")
-                .And.Contain("RoomWalkableArea").And.Contain("RoomWalkBehind"), report.ToString());
-            // A fixed and a cursor event of each kind of object that has them, and the module's row
-            Assert.That(sweptEventsTab, Is.SupersetOf(new[]
-            {
-                "Character.OnAnyClick", "Character.cursor event", "Character.ScriptModule", "InventoryItem.OnAnyClick",
-                "InventoryItem.cursor event", "InventoryItem.ScriptModule", "NormalGUI.OnClick", "NormalGUI.ScriptModule",
-                "GUIButton.OnClick", "GUIListBox.OnSelectionChanged", "GUISlider.OnChange", "GUITextBox.OnActivate",
-                "Room.OnLoad", "RoomObject.OnAnyClick", "RoomObject.cursor event", "RoomHotspot.OnWalkOn", "RoomHotspot.cursor event",
-                "RoomRegion.OnStanding",
-            }), report.ToString());
-            Assert.That(events, Is.GreaterThan(100), report.ToString());
-            // The custom properties of every kind of owner
-            Assert.That(sweptCustom, Is.SupersetOf(new[]
-            {
-                "Character.Weight", "Character.Fragile", "Character.Comment", "Character.Lit", "InventoryItem.Weight", "Dialog.Weight",
-                "AudioClip.Weight", "NormalGUI.Lit", "TextWindowGUI.Lit", "GUIButton.Lit", "GUILabel.Lit", "Room.Weight", "RoomObject.Comment",
-                "RoomHotspot.Fragile", "RoomRegion.Lit", "RoomWalkableArea.Lit",
-            }), string.Join(", ", sweptCustom));
+            PropertySweep.AssertComplete(PropertySweep.Run(_project, PropertySweep.ByCommand));
         }
 
         // Every custom property of every owner set to the schema's default: the entry is gone (a Boolean whose
@@ -257,7 +67,7 @@ namespace AGS.Editor
         [Test]
         public void EveryCustomPropertySetToItsDefaultIsNotStoredAndUndoRestoresTheEntry()
         {
-            AddACustomPropertyForEveryOwner();
+            PropertySweep.AddACustomPropertyForEveryOwner(_project);
             var stack = new CommandStack();
             var failures = new List<string>();
             int removed = 0;
