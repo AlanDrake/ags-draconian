@@ -17,6 +17,7 @@
     <OutputPath>$(AgsSolutionsDir).avalonia\$(PlatformFolderName)\$(Configuration)\$(TargetFramework)\</OutputPath>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AvaloniaVersion>12.2.1</AvaloniaVersion>
+    <DockVersion>12.2.0</DockVersion>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
   <ItemGroup>
@@ -24,6 +25,10 @@
     <PackageReference Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="$(AvaloniaVersion)" />
+    <!-- the docking of the tools and documents: only Docking/DockBridge.cs names its types (decision 12) -->
+    <PackageReference Include="Dock.Avalonia" Version="$(DockVersion)" />
+    <PackageReference Include="Dock.Avalonia.Themes.Fluent" Version="$(DockVersion)" />
+    <PackageReference Include="Dock.Model.Mvvm" Version="$(DockVersion)" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\AGS.Editor.Core\AGS.Editor.Core.csproj" />

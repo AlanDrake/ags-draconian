@@ -1,0 +1,74 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AGS.Editor.ViewModels"
+             xmlns:views="using:AGS.Editor.Views"
+             x:Class="AGS.Editor.Views.RoomDocumentView"
+             x:DataType="vm:RoomDocumentViewModel">
+  <!-- A room's document: at its left the room's layer tree with a visibility mark on each node that has one; at
+       its right the zoom, the mask's transparency, the background shown where the room has more than one and the
+       room's images that are missing, above the picture (RoomPicture) in a ScrollViewer -->
+  <UserControl.Styles>
+    <!-- rows of about 24 pixels, the mark 16 by 16 -->
+    <Style Selector="TreeView#LayerTree TreeViewItem" x:DataType="vm:LayerNodeViewModel">
+      <Setter Property="MinHeight" Value="24" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+    </Style>
+    <Style Selector="Button.mark">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+  </UserControl.Styles>
+  <Grid ColumnDefinitions="240,4,*">
+    <TreeView x:Name="LayerTree" x:FieldModifier="public"
+              ItemsSource="{Binding LayerRoots}" SelectedItem="{Binding SelectedLayerNode}">
+      <TreeView.ItemTemplate>
+        <TreeDataTemplate DataType="vm:LayerNodeViewModel" ItemsSource="{Binding Children}">
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <Panel Width="16" Height="16" VerticalAlignment="Center">
+              <Button Classes="mark" IsVisible="{Binding HasVisibleToggle}" Command="{Binding ToggleVisible}"
+                      ToolTip.Tip="{Binding MarkTip}">
+                <Image Width="16" Height="16" Source="{Binding MarkKey, Converter={x:Static views:IconImages.Converter}}" />
+              </Button>
+            </Panel>
+            <TextBlock Text="{Binding Text}" VerticalAlignment="Center" />
+          </StackPanel>
+        </TreeDataTemplate>
+      </TreeView.ItemTemplate>
+    </TreeView>
+    <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
+    <DockPanel Grid.Column="2">
+      <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4">
+        <StackPanel Orientation="Horizontal" Spacing="6" Margin="8,0">
+          <TextBlock Text="Zoom" VerticalAlignment="Center" />
+          <!-- the steps of RoomDocumentViewModel: ZOOM_MIN_STEPS to ZOOM_MAX_STEPS -->
+          <Slider Width="160" Minimum="1" Maximum="24"
+                  SmallChange="1" LargeChange="1" TickFrequency="1" IsSnapToTickEnabled="True"
+                  Value="{Binding ZoomSteps}" />
+          <TextBlock Text="{Binding ZoomText}" MinWidth="40" VerticalAlignment="Center" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="6" Margin="8,0">
+          <TextBlock Text="Mask transparency" VerticalAlignment="Center" />
+          <!-- in steps of RoomDocumentViewModel.MASK_TRANSPARENCY_STEP -->
+          <Slider Width="120" Minimum="0" Maximum="100" SmallChange="5" LargeChange="20"
+                  TickFrequency="5" IsSnapToTickEnabled="True"
+                  Value="{Binding MaskTransparency}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="6" Margin="8,0" IsVisible="{Binding HasSeveralBackgrounds}">
+          <TextBlock Text="Background" VerticalAlignment="Center" />
+          <ComboBox MinWidth="60" ItemsSource="{Binding BackgroundNumbers}" SelectedItem="{Binding BackgroundNumber}" />
+        </StackPanel>
+      </WrapPanel>
+      <TextBlock DockPanel.Dock="Top" Foreground="OrangeRed" TextWrapping="Wrap" Margin="4,2"
+                 Text="{Binding MissingText}" IsVisible="{Binding HasMissingFiles}" />
+      <ScrollViewer x:Name="Scroller" x:FieldModifier="public"
+                    HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+        <views:RoomPicture x:Name="Picture" x:FieldModifier="public" Document="{Binding}"
+                           HorizontalAlignment="Left" VerticalAlignment="Top" />
+      </ScrollViewer>
+    </DockPanel>
+  </Grid>
+</UserControl>

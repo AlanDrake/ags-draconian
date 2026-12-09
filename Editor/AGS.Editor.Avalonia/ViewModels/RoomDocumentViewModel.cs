@@ -1,0 +1,345 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using AGS.Editor.Panes.Room;
+using AGS.Types;
+using Rectangle = System.Drawing.Rectangle;
+
+namespace AGS.Editor.ViewModels
+{
+    /// <summary>
+    /// A thing the room's picture outlines: an edge (a line across the room), an object or a character, with
+    /// its layer, its item's name and its rectangle in room coordinates.
+    /// </summary>
+    public sealed class RoomOutline
+    {
+        public RoomOutline(string layer, string itemID, string name, Rectangle bounds)
+        {
+            Layer = layer;
+            ItemID = itemID;
+            Name = name;
+            Bounds = bounds;
+        }
+
+        public string Layer { get; }
+
+        public string ItemID { get; }
+
+        public string Name { get; }
+
+        public Rectangle Bounds { get; }
+    }
+
+    /// <summary>
+    /// A room open as a document, read-only: the room (ProjectRooms.Open), its layers and their tree (as the
+    /// WinForms room pane has them, hidden at first), its masks, the background shown, the zoom and the mask's
+    /// transparency (the pane's steps, range and defaults), and what the picture draws. Opening a room changes
+    /// nothing of it and writes no file: an image that is missing is listed in MissingFiles and shown empty.
+    /// </summary>
+    public sealed class RoomDocumentViewModel : DocumentViewModel
+    {
+        // The room pane's zoom: steps of 25%, from 25% to 600%; 200% for a room up to 320 wide, else 100%
+        public const int ZOOM_STEP_PERCENT = 25;
+        public const int ZOOM_MIN_STEPS = 1;
+        public const int ZOOM_MAX_STEPS = 600 / ZOOM_STEP_PERCENT;
+        public const int DEFAULT_MASK_TRANSPARENCY = 70;
+        public const int MASK_TRANSPARENCY_STEP = 5;
+
+        private int _backgroundNumber;
+        private int _zoomSteps;
+        private int _maskTransparency = DEFAULT_MASK_TRANSPARENCY;
+        private RoomLayerNode _selectedNode;
+        private LayerNodeViewModel _selectedLayerNode;
+
+        public RoomDocumentViewModel(Game game, Room room)
+        {
+            Game = game;
+            Room = room;
+            Dictionary<RoomAreaMaskType, PaletteImage> masks = RoomLayers.ReadMasks(room, game);
+            Masks = masks;
+            Layers = RoomLayers.Of(room, game, masks);
+            LayerTree = new RoomLayerTree(Layers);
+            LayerRoots = new[] { new LayerNodeViewModel(this, LayerTree.Root) };
+            _zoomSteps = (room.Width <= 320 ? 200 : 100) / ZOOM_STEP_PERCENT;
+            var missing = new List<string>();
+            for (int i = 0; i < room.BackgroundCount; ++i)
+            {
+                if (!File.Exists(room.GetBackgroundFileName(i)))
+                {
+                    missing.Add(room.GetBackgroundFileName(i));
+                }
+            }
+            foreach (RoomAreaMaskType mask in Enum.GetValues(typeof(RoomAreaMaskType)))
+            {
+                if (mask != RoomAreaMaskType.None && !File.Exists(room.GetMaskFileName(mask)))
+                {
+                    missing.Add(room.GetMaskFileName(mask));
+                }
+            }
+            MissingFiles = missing;
+        }
+
+        public Game Game { get; }
+
+        public Room Room { get; }
+
+        public int Number
+        {
+            get { return Room.Number; }
+        }
+
+        public override string Id
+        {
+            get { return "Room" + Number; }
+        }
+
+        // As the room pane's title
+        public override string Title
+        {
+            get { return string.IsNullOrEmpty(Room.Description) ? "Room " + Number : "Room " + Number + ": " + Room.Description; }
+        }
+
+        public IReadOnlyList<RoomLayer> Layers { get; }
+
+        public RoomLayerTree LayerTree { get; }
+
+        /// <summary>
+        /// The layer tree as its view shows it: the room's node, with the layers below it.
+        /// </summary>
+        public IReadOnlyList<LayerNodeViewModel> LayerRoots { get; }
+
+        public IReadOnlyDictionary<RoomAreaMaskType, PaletteImage> Masks { get; }
+
+        /// <summary>
+        /// The room's images that are not on disk, shown empty.
+        /// </summary>
+        public IReadOnlyList<string> MissingFiles { get; }
+
+        public bool HasMissingFiles
+        {
+            get { return MissingFiles.Count > 0; }
+        }
+
+        public string MissingText
+        {
+            get { return HasMissingFiles ? "Not found, shown empty: " + string.Join(", ", MissingFiles) : string.Empty; }
+        }
+
+        /// <summary>
+        /// Raised when what the picture draws changed: the background, the zoom, the transparency, a layer or an
+        /// item shown or hidden, the selected area.
+        /// </summary>
+        public event EventHandler PictureChanged;
+
+        public IReadOnlyList<int> BackgroundNumbers
+        {
+            get { return Enumerable.Range(0, Math.Max(1, Room.BackgroundCount)).ToList(); }
+        }
+
+        public bool HasSeveralBackgrounds
+        {
+            get { return Room.BackgroundCount > 1; }
+        }
+
+        public int BackgroundNumber
+        {
+            get { return _backgroundNumber; }
+            set
+            {
+                if (SetField(ref _backgroundNumber, Math.Clamp(value, 0, Math.Max(0, Room.BackgroundCount - 1))))
+                {
+                    PictureChanged?.Invoke(this, EventArgs.Empty);
+                }
+            }
+        }
+
+        public int ZoomSteps
+        {
+            get { return _zoomSteps; }
+            set
+            {
+                if (SetField(ref _zoomSteps, Math.Clamp(value, ZOOM_MIN_STEPS, ZOOM_MAX_STEPS)))
+                {
+                    OnPropertyChanged(nameof(Scale));
+                    OnPropertyChanged(nameof(ZoomText));
+                    PictureChanged?.Invoke(this, EventArgs.Empty);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Picture pixels per room pixel.
+        /// </summary>
+        public double Scale
+        {
+            get { return _zoomSteps * ZOOM_STEP_PERCENT / 100.0; }
+        }
+
+        public string ZoomText
+        {
+            get { return _zoomSteps * ZOOM_STEP_PERCENT + "%"; }
+        }
+
+        /// <summary>
+        /// The transparency the shown mask is drawn with, 0 to 100 (RoomMaskColors.Alpha).
+        /// </summary>
+        public int MaskTransparency
+        {
+            get { return _maskTransparency; }
+            set
+            {
+                if (SetField(ref _maskTransparency, Math.Clamp(value, 0, 100)))
+                {
+                    PictureChanged?.Invoke(this, EventArgs.Empty);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The node selected in the layer tree. Selecting it shows its layer while it stays selected, by the
+        /// tree's own rule (RoomLayerTree.ShowForSelection), as the room pane does.
+        /// </summary>
+        public RoomLayerNode SelectedNode
+        {
+            get { return _selectedNode; }
+            set
+            {
+                if (!SetField(ref _selectedNode, value))
+                {
+                    return;
+                }
+                if (value != null)
+                {
+                    LayerTree.ShowForSelection(value);
+                }
+                if (_selectedLayerNode?.Node != value)
+                {
+                    _selectedLayerNode = LayerRoots.Select(root => root.Find(value)).FirstOrDefault(found => found != null);
+                    OnPropertyChanged(nameof(SelectedLayerNode));
+                }
+                _selectedLayerNode?.ExpandAncestors();
+                VisibilityChanged();
+            }
+        }
+
+        /// <summary>
+        /// The view model of the selected layer tree node, which the tree's view binds; setting it selects its node.
+        /// </summary>
+        public LayerNodeViewModel SelectedLayerNode
+        {
+            get { return _selectedLayerNode; }
+            set
+            {
+                if (SetField(ref _selectedLayerNode, value))
+                {
+                    SelectedNode = value?.Node;
+                }
+            }
+        }
+
+        // After the tree showed or hid a layer or an item: the marks, the selected area and the picture
+        private void VisibilityChanged()
+        {
+            foreach (LayerNodeViewModel root in LayerRoots)
+            {
+                root.Refresh();
+            }
+            OnPropertyChanged(nameof(SelectedArea));
+            PictureChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>
+        /// The area drawn bright in the shown mask: the selected item of that mask's layer, else none (0).
+        /// </summary>
+        public int SelectedArea
+        {
+            get
+            {
+                RoomLayerNode node = _selectedNode;
+                if (node == null || node.Kind != RoomLayerNodeKind.Item || node.Layer.MaskToDraw == RoomAreaMaskType.None ||
+                    node.Layer.MaskToDraw != ShownMask)
+                {
+                    return 0;
+                }
+                return (int)((RoomLayer)node.Layer).Items[node.ItemID];
+            }
+        }
+
+        /// <summary>
+        /// The mask drawn over the background: that of the visible layer with a mask (the tree keeps at most
+        /// one), else none.
+        /// </summary>
+        public RoomAreaMaskType ShownMask
+        {
+            get
+            {
+                RoomLayer shown = Layers.FirstOrDefault(layer => layer.MaskToDraw != RoomAreaMaskType.None && layer.Visible);
+                return shown != null ? shown.MaskToDraw : RoomAreaMaskType.None;
+            }
+        }
+
+        /// <summary>
+        /// Shows or hides a layer or an item, as its mark in the tree does; returns whether anything changed.
+        /// </summary>
+        public bool SetVisible(RoomLayerNode node, bool visible)
+        {
+            if (!LayerTree.SetVisible(node, visible))
+            {
+                return false;
+            }
+            VisibilityChanged();
+            return true;
+        }
+
+        /// <summary>
+        /// What the picture outlines over the background and the mask: the edges, objects and characters whose
+        /// layer and item are visible, the objects and characters with the sizes of the project's sprites.
+        /// </summary>
+        public IReadOnlyList<RoomOutline> Outlines()
+        {
+            var outlines = new List<RoomOutline>();
+            foreach (RoomLayer layer in Layers.Where(layer => layer.MaskToDraw == RoomAreaMaskType.None && layer.Visible))
+            {
+                foreach (KeyValuePair<string, object> item in layer.Items)
+                {
+                    if (!layer.DesignItems[item.Key].Visible)
+                    {
+                        continue;
+                    }
+                    Rectangle bounds;
+                    if (item.Value is RoomObject obj)
+                    {
+                        bounds = RoomItemBounds.Of(Game, obj);
+                    }
+                    else if (item.Value is Character character)
+                    {
+                        bounds = RoomItemBounds.Of(Game, character);
+                    }
+                    else
+                    {
+                        bounds = EdgeBounds((string)item.Value);
+                    }
+                    outlines.Add(new RoomOutline(layer.Name, item.Key, layer.GetItemName(item.Key), bounds));
+                }
+            }
+            return outlines;
+        }
+
+        // An edge as a line one pixel wide across the room
+        private Rectangle EdgeBounds(string edge)
+        {
+            switch (edge)
+            {
+                case "Left":
+                    return new Rectangle(Room.LeftEdgeX, 0, 1, Room.Height);
+                case "Right":
+                    return new Rectangle(Room.RightEdgeX, 0, 1, Room.Height);
+                case "Top":
+                    return new Rectangle(0, Room.TopEdgeY, Room.Width, 1);
+                default:
+                    return new Rectangle(0, Room.BottomEdgeY, Room.Width, 1);
+            }
+        }
+    }
+}

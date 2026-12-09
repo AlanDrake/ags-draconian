@@ -1,0 +1,31 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AGS.Editor.ViewModels"
+             xmlns:core="using:AGS.Editor"
+             xmlns:views="using:AGS.Editor.Views"
+             x:Class="AGS.Editor.Views.ProjectTreeView"
+             x:DataType="vm:MainWindowViewModel">
+  <!-- The project tree: the core's nodes (ProjectTreeNodes), each with its icon and label, greyed out where the
+       node says so. The code-behind opens a node's document and keeps the expansion and selection over a rebuild -->
+  <UserControl.Styles>
+    <!-- rows of about 24 pixels, the icon 16 by 16 -->
+    <Style Selector="TreeView#Tree TreeViewItem">
+      <Setter Property="MinHeight" Value="24" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="StackPanel.greyed">
+      <Setter Property="Opacity" Value="0.5" />
+    </Style>
+  </UserControl.Styles>
+  <TreeView x:Name="Tree" x:FieldModifier="public" ItemsSource="{Binding TreeRoots}">
+    <TreeView.ItemTemplate>
+      <TreeDataTemplate DataType="core:ProjectTreeNode" ItemsSource="{Binding Children}">
+        <StackPanel Orientation="Horizontal" Spacing="4" Classes.greyed="{Binding GreyedOut}">
+          <Image Width="16" Height="16"
+                 Source="{Binding IconKey, Converter={x:Static views:IconImages.Converter}}" />
+          <TextBlock x:Name="Label" Text="{Binding Label}" VerticalAlignment="Center" />
+        </StackPanel>
+      </TreeDataTemplate>
+    </TreeView.ItemTemplate>
+  </TreeView>
+</UserControl>
