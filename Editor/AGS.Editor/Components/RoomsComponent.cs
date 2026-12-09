@@ -1095,10 +1095,7 @@ namespace AGS.Editor.Components
                     ((ScriptEditor)_roomScriptEditors[_loadedRoom.Number].Control).Room = null;
                 }
 
-                ProjectTree treeController = _guiController.ProjectTree;
-                treeController.ChangeNodeIcon(this, TREE_PREFIX_ROOM_NODE + _loadedRoom.Number,
-                    RoomNodeIcon(_loadedRoom.Number, _loadedRoom.StateSaving ? ROOM_ICON_SAVE_UNLOADED : ROOM_ICON_UNLOADED));
-                treeController.ChangeNodeIcon(this, TREE_PREFIX_ROOM_SETTINGS + _loadedRoom.Number, ROOM_ICON_UNLOADED);
+                SetRoomNodeIcons(_loadedRoom.Number, false);
             }
 
             UnloadCurrentRoom();
@@ -1364,10 +1361,7 @@ namespace AGS.Editor.Components
 						}
 					}
 
-                    ProjectTree treeController = _guiController.ProjectTree;
-					treeController.ChangeNodeIcon(this, TREE_PREFIX_ROOM_NODE + _loadedRoom.Number,
-                        RoomNodeIcon(_loadedRoom.Number, _loadedRoom.StateSaving ? ROOM_ICON_SAVE_LOADED : ROOM_ICON));
-					treeController.ChangeNodeIcon(this, TREE_PREFIX_ROOM_SETTINGS + _loadedRoom.Number, ROOM_ICON_LOADED);
+                    SetRoomNodeIcons(_loadedRoom.Number, true);
 
 					_guiController.ShowOutputPanel(errors);
                     return true;
@@ -1707,22 +1701,19 @@ namespace AGS.Editor.Components
             return command;
         }
 
-        // Whether a release build leaves the room out: it is marked, or a folder that holds it is
-        private bool IsRoomDebugOnly(IRoom room)
-        {
-            return room.DebugOnly || GetRootFolder().FindDebugOnlyFolderOf(room) != null;
-        }
-
-        // The icon of a room's node: the debug-only variant of the given one, if the room is
-        private string RoomNodeIcon(IRoom room, string iconKey)
-        {
-            return IsRoomDebugOnly(room) ? DEBUG_ONLY_ICONS[iconKey] : iconKey;
-        }
-
-        private string RoomNodeIcon(int roomNumber, string iconKey)
+        // The icons of a room's node and its "Edit room" node when its pane opens or closes: those a rebuilt
+        // tree gives (ProjectTreeNodes)
+        private void SetRoomNodeIcons(int roomNumber, bool open)
         {
             UnloadedRoom room = FindRoomByID(roomNumber);
-            return room != null ? RoomNodeIcon(room, iconKey) : iconKey;
+            if (room == null)
+            {
+                return;
+            }
+            ProjectTree treeController = _guiController.ProjectTree;
+            treeController.ChangeNodeIcon(this, ProjectTreeNodes.ID(room),
+                ProjectTreeNodes.RoomIcon(_agsEditor.CurrentGame, room, open));
+            treeController.ChangeNodeIcon(this, TREE_PREFIX_ROOM_SETTINGS + roomNumber, ProjectTreeNodes.RoomEditIcon(open));
         }
 
         protected override string GetFolderIconKey(UnloadedRoomFolder folder)
