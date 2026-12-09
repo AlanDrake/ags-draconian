@@ -325,11 +325,7 @@ namespace AGS.Editor
             string first = File.ReadAllText(gameFile);
             TestProject again = TestProject.LoadFolder(_project.Directory);
             Assert.That(again.Save(null), Is.True);
-
-            // A load in the test process keeps only the build targets that are available, and none is: that
-            // element is left out of the comparison
-            Func<string, string> withoutTargets = text => System.Text.RegularExpressions.Regex.Replace(text, "<BuildTargets>[^<]*</BuildTargets>|<BuildTargets />", "");
-            Assert.That(withoutTargets(File.ReadAllText(gameFile)), Is.EqualTo(withoutTargets(first)));
+            Assert.That(File.ReadAllText(gameFile), Is.EqualTo(first));
             Assert.That(first, Does.Not.Contain("UID=\"" + look.UID + "\"></Event>"));
         }
 

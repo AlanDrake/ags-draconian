@@ -16,8 +16,8 @@ namespace AGS.Types
     /// loads it with Game.FromXml and writes it with Game.ToXml, and compares the two &lt;Game&gt;
     /// elements. What it leaves out: the attributes of the root element, and the sections that the
     /// editor's components write after the &lt;Game&gt; element (&lt;Component&gt;), which are not part
-    /// of the Game class; and the value of the setting BuildTargets, which the editor limits to the
-    /// build targets that are registered in it (none in a test, unless a test made AGSEditor.Instance).
+    /// of the Game class; and the value of the setting BuildTargets, which is empty in the sample and
+    /// read as DataFile (an empty list is the data file alone).
     ///
     /// If the editor writes the project differently on purpose (a new property, a new format
     /// version), regenerate the sample: run this test with AGS_UPDATE_GAME_SAMPLE=1 in the
@@ -60,8 +60,7 @@ namespace AGS.Types
             Game game = ProjectSamples.LoadGame(doc);
             var savedDoc = new XmlDocument();
             savedDoc.LoadXml(ProjectSamples.WriteIndented(w => game.ToXml(w)));
-            // The editor keeps only the build targets that are registered in it, and which are
-            // registered in a test depends on the tests that ran before
+            // An empty list of build targets is read as DataFile
             IgnoreBuildTargets(doc.DocumentElement["Game"]);
             IgnoreBuildTargets(savedDoc.DocumentElement);
             string saved = ProjectSamples.WriteIndented(w => savedDoc.DocumentElement.WriteTo(w));

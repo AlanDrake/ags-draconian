@@ -1163,7 +1163,8 @@ namespace AGS.Types
 
             set
             {
-                _buildTargets = GetBuildTargetsString(value, true);
+                // A target that this editor cannot build stays: the project may be built elsewhere
+                _buildTargets = GetBuildTargetsString(value, false);
             }
         }
 

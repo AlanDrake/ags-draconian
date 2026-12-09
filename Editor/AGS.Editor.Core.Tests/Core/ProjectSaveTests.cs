@@ -408,8 +408,6 @@ namespace AGS.Editor
             }
         }
 
-        // With no build target registered (the editor registers them), a load reads an empty
-        // BuildTargets as DataFile and DataFile as empty, so that line is compared with the file instead.
         [Test]
         public void AProjectSavedAndLoadedAgainIsTheSameGame()
         {
@@ -419,18 +417,35 @@ namespace AGS.Editor
             host.GameSections.Add(new ProjectFileSection("First", w => w.WriteElementString("Value", "1")));
 
             Assert.That(ProjectFile.Save(game, host), Is.True);
-            string saved = WithoutBuildTargets(GameXml(game));
+            string saved = GameXml(game);
             Game loaded = Load(gameFile);
 
-            string reloaded = WithoutBuildTargets(GameXml(loaded));
+            string reloaded = GameXml(loaded);
             Assert.That(reloaded == saved, Is.True, ProjectSamples.FirstDifferences(saved, reloaded));
             Assert.That(ProjectSamples.LoadDocument(gameFile).SelectSingleNode("AGSEditorDocument/Game/Settings/BuildTargets").InnerText,
                 Is.EqualTo(game.Settings.BuildTargets));
         }
 
-        private static string WithoutBuildTargets(string xml)
+        // A project may name a platform that the editor cannot build (one made on another system, or before
+        // the editor's files were installed); no target is registered in a test, so none can be built. A load
+        // keeps them, and so does the save (OPEN.md 6.6: a load dropped them).
+        [Test]
+        public void TheBuildTargetsAreKeptWhenNoneCanBeBuilt()
         {
-            return string.Join("\n", xml.Split('\n').Where(line => !line.TrimStart().StartsWith("<BuildTargets")));
+            Assert.That(new Settings { BuildTargets = "Windows, Linux" }.BuildTargets, Is.EqualTo("Windows, Linux"));
+            Assert.That(new Settings { BuildTargets = "DataFile,Windows,Linux" }.BuildTargets, Is.EqualTo("Windows, Linux"),
+                "the data file is named only when it is the only target");
+
+            Game game = LoadProject();
+            XmlDocument doc = ProjectSamples.LoadDocument(GameFilePath(game));
+            doc.SelectSingleNode("AGSEditorDocument/Game/Settings/BuildTargets").InnerText = "Windows, Linux";
+            doc.Save(GameFilePath(game));
+
+            Game loaded = Load(GameFilePath(game));
+            Assert.That(loaded.Settings.BuildTargets, Is.EqualTo("Windows, Linux"));
+            Assert.That(ProjectFile.Save(loaded, new RecordingSaveHost()), Is.True);
+            Assert.That(ProjectSamples.LoadDocument(GameFilePath(loaded)).SelectSingleNode("AGSEditorDocument/Game/Settings/BuildTargets").InnerText,
+                Is.EqualTo("Windows, Linux"));
         }
 
         // The editor wrote '/' whenever it made a source path relative, and left a path that it never

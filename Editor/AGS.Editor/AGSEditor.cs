@@ -805,8 +805,21 @@ namespace AGS.Editor
         private object BuildWithToolsAndDeploy(IWorkProgress progress, CompileMessages errors, bool forceRebuild,
             IList<string> pluginHeaders, System.Threading.CancellationToken cancel)
         {
+            // A selected target that this editor cannot build stays in the project and is left out
+            IList<IBuildTarget> targets = new List<IBuildTarget>();
+            foreach (IBuildTarget target in BuildTargetsInfo.GetSelectedBuildTargets())
+            {
+                if (target.IsAvailable)
+                {
+                    targets.Add(target);
+                    continue;
+                }
+                string missingFile = (target as BuildTargetBase)?.MissingFile;
+                errors.Add(new CompileWarning("The game is not built for " + target.Name + ", because " +
+                    (missingFile != null ? "the file '" + missingFile + "' is unavailable." : "the target is unavailable.")));
+            }
+
             // Old game files are deleted from every target, also those of an earlier game file name
-            IList<IBuildTarget> targets = BuildTargetsInfo.GetSelectedBuildTargets();
             Dictionary<string, string> buildNames = _game.WorkspaceState.GetLastBuildGameFiles();
             foreach (IBuildTarget target in targets)
             {

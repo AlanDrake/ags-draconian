@@ -37,9 +37,11 @@ Options:
                      /p:AgsSolutionsDir=<dir>\\` in a worktree of that commit; AGSEditor.exe is then in
                      <dir>/.build/x64/Release/. Both editors must have the same version
                      (AGS.Types.Version), which every saved Game.agf holds, and the same engine files
-                     beside them (acwin.exe, linux/, web/, android/): reading a project drops from
-                     Settings.BuildTargets every target whose files the editor's folder lacks, so a
-                     folder without acwin.exe saves <BuildTargets /> where the input says Windows
+                     beside them (acwin.exe, linux/, web/, android/): the reference, reading a project,
+                     drops from Settings.BuildTargets every target whose files its folder lacks, so a
+                     folder without acwin.exe saves <BuildTargets /> where the input says Windows. An
+                     editor from 6.8 slice 2 on keeps the targets, so it differs from the reference in
+                     <BuildTargets> where the reference's folder lacks a target of the input
   --work-dir DIR     where the copies and logs go (default: .compare/projects); each project gets a
                      folder <n>-<name> with input/, reference/, editor/ and the editors' logs
   --timeout SEC      per editor run (default: 600)

@@ -66,6 +66,12 @@ namespace AGS.Editor
         {
         }
 
+        // The required file that the last read of IsAvailable did not find; null when it found all
+        public string MissingFile
+        {
+            get { return missingFile; }
+        }
+
         public virtual bool IsAvailable
         {
             get

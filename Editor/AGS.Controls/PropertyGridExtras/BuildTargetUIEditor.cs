@@ -29,9 +29,19 @@ namespace AGS.Controls
 
         public override object EditValue(ITypeDescriptorContext context, IServiceProvider provider, object value)
         {
-            return base.EditValueHelper(context, provider, string.Format("{0}{1}{2}", BuildTargetsInfo.DATAFILE_TARGET_NAME,
-                StringListUIEditor.Separators[0], value.ToString()),
-                new List<string>(BuildTargetsInfo.GetAvailableBuildTargetNames()));
+            List<string> offered = new List<string>(BuildTargetsInfo.GetAvailableBuildTargetNames());
+            List<string> chosen = new List<string>(base.EditValueHelper(context, provider, string.Format("{0}{1}{2}",
+                BuildTargetsInfo.DATAFILE_TARGET_NAME, StringListUIEditor.Separators[0], value.ToString()), offered)
+                .Split(StringListUIEditor.Separators, StringSplitOptions.RemoveEmptyEntries));
+            // A selected target that this editor cannot build is not offered, and stays selected
+            foreach (string name in value.ToString().Split(StringListUIEditor.Separators, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (!offered.Contains(name) && !chosen.Contains(name))
+                {
+                    chosen.Add(name);
+                }
+            }
+            return string.Join(StringListUIEditor.Separators[0], chosen.ToArray());
         }
     }
 }
