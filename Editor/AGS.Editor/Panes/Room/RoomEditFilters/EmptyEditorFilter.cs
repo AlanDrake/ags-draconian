@@ -7,7 +7,7 @@ using AGS.Types;
 
 namespace AGS.Editor
 {
-    public class EmptyEditorFilter : BaseRoomEditorFilter, IRoomEditorFilter
+    public class EmptyEditorFilter : IRoomEditorFilter
     {
 		private Panel _panel;
         private Room _room;

@@ -109,9 +109,7 @@ namespace AGS.Editor
         /// </summary>
         private Rectangle GetObjectRectImpl(RoomObject obj)
         {
-            int width, height;
-            Utilities.GetSizeSpriteWillBeRenderedInGame(obj.Image, out width, out height);
-            return Utilities.GetBoundingBox(obj.StartX, obj.StartY, width, height, obj.GraphicAnchor, obj.GraphicOffset);
+            return RoomItemBounds.Of(obj, Utilities.GetSizeSpriteWillBeRenderedInGame);
         }
 
         /// <summary>
@@ -308,7 +306,7 @@ namespace AGS.Editor
         /// </summary>
         protected override string GetTreeItemTitle(RoomObject obj)
         {
-            return MakeLayerItemName("Object", obj.ScriptName, obj.DisplayName, obj.ID);
+            return RoomLayers.ObjectItemName(obj);
         }
 
         public override bool AllowClicksInterception()
@@ -338,7 +336,7 @@ namespace AGS.Editor
         private static string ItemID(int id)
         {
             // Use numeric object's ID as a "unique identifier", for now (script name is optional!)
-            return id.ToString("D4");
+            return RoomLayers.ItemID(id);
         }
 
         /// <summary>

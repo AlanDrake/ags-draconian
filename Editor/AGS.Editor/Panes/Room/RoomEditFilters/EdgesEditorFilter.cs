@@ -8,7 +8,7 @@ using System.Windows.Forms;
 
 namespace AGS.Editor
 {
-    public class EdgesEditorFilter : BaseRoomEditorFilter, IRoomEditorFilter
+    public class EdgesEditorFilter : IRoomEditorFilter
     {
         private enum SelectedEdge
         {

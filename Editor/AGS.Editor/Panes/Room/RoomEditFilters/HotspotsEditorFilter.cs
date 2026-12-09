@@ -49,11 +49,6 @@ namespace AGS.Editor
             }
         }
 
-        protected override string GetItemName(int id)
-        {
-            return MakeLayerItemName("Hotspot", _room.Hotspots[id].ScriptName, _room.Hotspots[id].DisplayName, id);
-        }
-
         /// <summary>
         /// Tries to find and select a room item either matching its script name, or,
         /// if no such matching script name was found, then by its numeric ID,

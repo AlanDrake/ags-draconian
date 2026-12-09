@@ -9,7 +9,7 @@ using System.Windows.Forms;
 
 namespace AGS.Editor
 {
-    public abstract class BaseAreasEditorFilter : BaseRoomEditorFilter, IRoomEditorFilter
+    public abstract class BaseAreasEditorFilter : IRoomEditorFilter
     {
         protected const string SELECT_AREA_COMMAND = "SelectArea";
         protected const string DRAW_LINE_COMMAND = "DrawLine";
@@ -23,8 +23,6 @@ namespace AGS.Editor
 
         protected const int TOOLBAR_INDEX_UNDO = 5;
 		protected const int TOOLBAR_INDEX_GREY_OUT_MASKS = 8;
-
-        private const string ERASER = "Eraser";      
 
 		private readonly Brush[] _brushesForAreas = new Brush[]{Brushes.Black, Brushes.DarkBlue,
 			Brushes.DarkGreen, Brushes.DarkCyan, Brushes.DarkRed, Brushes.DarkMagenta, 
@@ -770,19 +768,12 @@ namespace AGS.Editor
 
         protected string GetItemID(int id)
         {
-            // Use numeric area ID as a "unique identifier", for now
-            return id.ToString("D4");
+            return RoomLayers.ItemID(id);
         }
 
-        /// <summary>
-        /// Gets a human-readable area name.
-        /// </summary>
-        /// <param name="id"></param>
-        protected abstract string GetItemName(int id);
-        
         protected string GetValidItemName(int id)
         {
-            return id == 0 ? ERASER : GetItemName(id);
+            return RoomLayers.AreaItemName(_room, MaskToDraw, id);
         }
 
         /// <summary>

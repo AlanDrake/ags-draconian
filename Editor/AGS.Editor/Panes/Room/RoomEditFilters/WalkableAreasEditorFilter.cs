@@ -33,11 +33,6 @@ namespace AGS.Editor
             SetPropertyGridObject(_room.WalkableAreas[areaNumber]);
         }
 
-        protected override string GetItemName(int id)
-        {
-            return MakeLayerItemName("Walkable area", null, null, id);
-        }
-
         /// <summary>
         /// Tries to find and select a room item either matching its script name, or,
         /// if no such matching script name was found, then by its numeric ID,

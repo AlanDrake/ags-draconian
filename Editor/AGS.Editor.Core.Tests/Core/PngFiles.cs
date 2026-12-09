@@ -1,0 +1,172 @@
+﻿using System;
+using System.Drawing;
+using System.IO;
+using System.IO.Compression;
+using System.Text;
+
+namespace AGS.Editor
+{
+    /// <summary>
+    /// Palette PNG files made by the tests of PaletteImage, in both test assemblies: a given filter per row, any
+    /// bit depth of a palette image, a tRNS chunk, and files of another color type or interlaced. The chunks have
+    /// their CRCs, the image data its zlib header and Adler-32, so that GDI+ reads them too.
+    /// </summary>
+    internal static class PngFiles
+    {
+        private static readonly byte[] Signature = { 137, 80, 78, 71, 13, 10, 26, 10 };
+        private static uint[] _crcTable;
+
+        /// <summary>
+        /// A palette PNG of these indices (width by height, row by row), its palette and, unless null, a tRNS
+        /// chunk; row y is filtered with filters[y % filters.Length] (0 to 4).
+        /// </summary>
+        public static byte[] Palette(int width, int height, int bitDepth, byte[] indices, Color[] palette,
+            byte[] transparency, params int[] filters)
+        {
+            int rowBytes = (width * bitDepth + 7) / 8;
+            byte[] raw = new byte[rowBytes * height];
+            int pixelsPerByte = 8 / bitDepth;
+            for (int y = 0; y < height; ++y)
+            {
+                for (int x = 0; x < width; ++x)
+                {
+                    int shift = 8 - bitDepth * (x % pixelsPerByte + 1);
+                    raw[y * rowBytes + x / pixelsPerByte] |= (byte)(indices[y * width + x] << shift);
+                }
+            }
+            byte[] filtered = new byte[(rowBytes + 1) * height];
+            for (int y = 0; y < height; ++y)
+            {
+                int filter = filters.Length > 0 ? filters[y % filters.Length] : 0;
+                filtered[y * (rowBytes + 1)] = (byte)filter;
+                for (int i = 0; i < rowBytes; ++i)
+                {
+                    int left = i > 0 ? raw[y * rowBytes + i - 1] : 0;
+                    int up = y > 0 ? raw[(y - 1) * rowBytes + i] : 0;
+                    int upLeft = y > 0 && i > 0 ? raw[(y - 1) * rowBytes + i - 1] : 0;
+                    int predictor = filter == 1 ? left : filter == 2 ? up : filter == 3 ? (left + up) / 2 :
+                        filter == 4 ? Paeth(left, up, upLeft) : 0;
+                    filtered[y * (rowBytes + 1) + 1 + i] = (byte)(raw[y * rowBytes + i] - predictor);
+                }
+            }
+
+            var png = new MemoryStream();
+            png.Write(Signature, 0, Signature.Length);
+            WriteChunk(png, "IHDR", Header(width, height, bitDepth, 3, 0));
+            byte[] plte = new byte[palette.Length * 3];
+            for (int i = 0; i < palette.Length; ++i)
+            {
+                plte[i * 3] = palette[i].R;
+                plte[i * 3 + 1] = palette[i].G;
+                plte[i * 3 + 2] = palette[i].B;
+            }
+            WriteChunk(png, "PLTE", plte);
+            if (transparency != null)
+            {
+                WriteChunk(png, "tRNS", transparency);
+            }
+            WriteChunk(png, "IDAT", Zlib(filtered));
+            WriteChunk(png, "IEND", new byte[0]);
+            return png.ToArray();
+        }
+
+        /// <summary>
+        /// A PNG of a header and no image: enough for a reader to refuse its color type or interlace.
+        /// </summary>
+        public static byte[] HeaderOnly(int width, int height, int bitDepth, int colorType, int interlace)
+        {
+            var png = new MemoryStream();
+            png.Write(Signature, 0, Signature.Length);
+            WriteChunk(png, "IHDR", Header(width, height, bitDepth, colorType, interlace));
+            WriteChunk(png, "IEND", new byte[0]);
+            return png.ToArray();
+        }
+
+        /// <summary>
+        /// A palette of the given size whose colors differ from each other.
+        /// </summary>
+        public static Color[] Colors(int count)
+        {
+            var colors = new Color[count];
+            for (int i = 0; i < count; ++i)
+            {
+                colors[i] = Color.FromArgb(i, 255 - i, (i * 37) & 255);
+            }
+            return colors;
+        }
+
+        private static byte[] Header(int width, int height, int bitDepth, int colorType, int interlace)
+        {
+            return new byte[]
+            {
+                (byte)(width >> 24), (byte)(width >> 16), (byte)(width >> 8), (byte)width,
+                (byte)(height >> 24), (byte)(height >> 16), (byte)(height >> 8), (byte)height,
+                (byte)bitDepth, (byte)colorType, 0, 0, (byte)interlace,
+            };
+        }
+
+        private static int Paeth(int left, int up, int upLeft)
+        {
+            int estimate = left + up - upLeft;
+            int toLeft = Math.Abs(estimate - left), toUp = Math.Abs(estimate - up), toUpLeft = Math.Abs(estimate - upLeft);
+            if (toLeft <= toUp && toLeft <= toUpLeft)
+            {
+                return left;
+            }
+            return toUp <= toUpLeft ? up : upLeft;
+        }
+
+        private static byte[] Zlib(byte[] data)
+        {
+            var stream = new MemoryStream();
+            stream.WriteByte(0x78);
+            stream.WriteByte(0x9C);
+            using (var deflate = new DeflateStream(stream, CompressionMode.Compress, true))
+            {
+                deflate.Write(data, 0, data.Length);
+            }
+            uint a = 1, b = 0;
+            foreach (byte value in data)
+            {
+                a = (a + value) % 65521;
+                b = (b + a) % 65521;
+            }
+            uint adler = (b << 16) | a;
+            stream.Write(new[] { (byte)(adler >> 24), (byte)(adler >> 16), (byte)(adler >> 8), (byte)adler }, 0, 4);
+            return stream.ToArray();
+        }
+
+        private static void WriteChunk(Stream stream, string type, byte[] data)
+        {
+            byte[] typeBytes = Encoding.ASCII.GetBytes(type);
+            stream.Write(new[] { (byte)(data.Length >> 24), (byte)(data.Length >> 16), (byte)(data.Length >> 8), (byte)data.Length }, 0, 4);
+            stream.Write(typeBytes, 0, 4);
+            stream.Write(data, 0, data.Length);
+            uint crc = Crc(Crc(0xFFFFFFFF, typeBytes), data) ^ 0xFFFFFFFF;
+            stream.Write(new[] { (byte)(crc >> 24), (byte)(crc >> 16), (byte)(crc >> 8), (byte)crc }, 0, 4);
+        }
+
+        private static uint Crc(uint crc, byte[] data)
+        {
+            if (_crcTable == null)
+            {
+                var table = new uint[256];
+                for (uint n = 0; n < 256; ++n)
+                {
+                    uint c = n;
+                    for (int k = 0; k < 8; ++k)
+                    {
+                        c = (c & 1) != 0 ? 0xEDB88320 ^ (c >> 1) : c >> 1;
+                    }
+                    table[n] = c;
+                }
+                _crcTable = table;
+            }
+            foreach (byte value in data)
+            {
+                crc = _crcTable[(crc ^ value) & 0xFF] ^ (crc >> 8);
+            }
+            return crc;
+        }
+    }
+}

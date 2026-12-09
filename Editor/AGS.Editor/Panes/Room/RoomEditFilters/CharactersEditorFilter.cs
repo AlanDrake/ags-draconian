@@ -68,25 +68,9 @@ namespace AGS.Editor
         /// </summary>
         private Rectangle GetCharacterRectInRoom(Character character, AgsView view = null)
         {
-            Rectangle bbox;
-            {
-                if (view == null)
-                    view = _game.FindViewByID(character.NormalView);
-
-                if (view == null || view.Loops.Count == 0 || view.Loops[0].Frames.Count == 0)
-                {
-                    bbox = new Rectangle(character.StartX - 5, character.StartY - 5, 10, 10);
-                }
-                else
-                {
-                    ViewFrame thisFrame = view.Loops[0].Frames[0];
-                    int spriteNum = thisFrame.Image;
-                    int width, height;
-                    Utilities.GetSizeSpriteWillBeRenderedInGame(spriteNum, out width, out height);
-                    bbox = Utilities.GetBoundingBox(character.StartX, character.StartY, width, height, character.GraphicAnchor, character.GraphicOffset);
-                }
-            }
-            return bbox;
+            if (view == null)
+                view = _game.FindViewByID(character.NormalView);
+            return RoomItemBounds.Of(character, view, Utilities.GetSizeSpriteWillBeRenderedInGame);
         }
 
         /// <summary>
@@ -269,7 +253,7 @@ namespace AGS.Editor
 
         private string GetItemID(int numID)
         {
-            return numID.ToString("D4");
+            return RoomLayers.ItemID(numID);
         }
 
         /// <summary>
@@ -323,7 +307,7 @@ namespace AGS.Editor
         /// </summary>
         protected override string GetTreeItemTitle(Character obj)
         {
-            return MakeLayerItemName("Character", obj.ScriptName, obj.DisplayName, obj.ID);
+            return RoomLayers.CharacterItemName(obj);
         }
 
         /// <summary>

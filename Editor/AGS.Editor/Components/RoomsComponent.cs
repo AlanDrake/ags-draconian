@@ -2419,10 +2419,8 @@ namespace AGS.Editor.Components
             {
                 throw new InvalidOperationException("No room is currently loaded");
             }
-            if ((maskTransparency < 0) || (maskTransparency > 100))
-            {
-                throw new ArgumentOutOfRangeException("maskTransparency", "Mask Transparency must be between 0 and 100");
-            }
+            // Prepare alpha component; it refuses a transparency outside 0 to 100
+            float alpha = RoomMaskColors.Alpha(maskTransparency);
 
             Bitmap background = _backgroundCache[backgroundNumber].Image;
 
@@ -2438,35 +2436,17 @@ namespace AGS.Editor.Components
                 ColorPalette paletteBackup = mask8bpp.Palette;
                 ColorPalette paletteDrawing = mask8bpp.Palette;
 
-                // Color not selected mask areas to gray
-                if (_grayOutMasks)
+                // The areas gray but the selected one, or the mask's own colors; index 0 (no area) clear
+                Color[] colors = RoomMaskColors.Of(paletteDrawing.Entries, _agsEditor.CurrentGame.Palette, selectedArea,
+                    _grayOutMasks);
+                for (int i = 0; i < paletteDrawing.Entries.Length && i < colors.Length; i++)
                 {
-                    for (int i = 1; i < 256; i++) // Skip i == 0 because no area should be transparent
-                    {
-                        const int intensity = 6; // Force the gray scale lighter so that it's easier to see
-                        int gray = i < Room.MAX_HOTSPOTS && i > 0 ? ((Room.MAX_HOTSPOTS - i) % 30) * intensity : 0;
-                        paletteDrawing.Entries[i] = Color.FromArgb(gray, gray, gray);
-                    }
-
-                    // Highlight the currently selected area color
-                    // NOTE: we're using default game palette for displaying masks
-                    if (selectedArea > 0)
-                    {
-                        // if a bright color, use it, else, draw in red
-                        paletteDrawing.Entries[selectedArea] = selectedArea < 15 && selectedArea != 7 && selectedArea != 8
-                            ? _agsEditor.CurrentGame.Palette[selectedArea].Color
-                            : Color.FromArgb(255, 0, 0);
-                    }
+                    paletteDrawing.Entries[i] = colors[i];
                 }
 
-                // Prepare alpha component
-                float alpha = (100 - maskTransparency + 155) / 255f;
                 ColorMatrix colorMatrix = new ColorMatrix { Matrix33 = alpha };
                 ImageAttributes attributes = new ImageAttributes();
                 attributes.SetColorMatrix(colorMatrix, ColorMatrixFlag.Default, ColorAdjustType.Bitmap);
-
-                // Force that palette index 0 (No Area) is transparent
-                paletteDrawing.Entries[0] = Color.FromArgb(0, 255, 255, 255);
 
                 mask8bpp.Palette = paletteDrawing;
                 g.DrawImage(mask8bpp, drawingArea, 0, 0, mask8bpp.Width, mask8bpp.Height, GraphicsUnit.Pixel, attributes);

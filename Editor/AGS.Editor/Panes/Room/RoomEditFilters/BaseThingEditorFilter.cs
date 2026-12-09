@@ -12,7 +12,7 @@ namespace AGS.Editor
     /// individual "things": something that has exact coordinates, simple visual
     /// representation, and may be moved around.
     /// </summary>
-    public abstract class BaseThingEditorFilter<TThing> : BaseRoomEditorFilter, IRoomEditorFilter
+    public abstract class BaseThingEditorFilter<TThing> : IRoomEditorFilter
         where TThing : class
     {
         private bool _isOn = false;
