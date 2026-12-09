@@ -101,6 +101,13 @@ What the runs showed that the plan has to answer:
 
 ## 3. The first slice, read-only: the project tree and the room viewer
 
+Done, but for the checks by hand of 3.3 (LOG.md "6.8 slice 1", OPEN.md "6.8 slice 1"). Where it was built
+otherwise than planned below: the sample of `Tools/test/data` holds no PNG, so the tests of `PaletteImage`
+make their files, and the comparison with GDI+ ran on the 377 room images of the three projects; the room
+pane has seven layers (the eighth filter, "Nothing", is no layer); the rectangles are `RoomItemBounds`; the
+viewer reads no `.crm.user`, so every layer starts hidden as the pane's do without that file, and selecting a
+layer shows it; the views are XAML with compiled bindings (EDITOR.md "Where things are").
+
 ### 3.0 Step 0, before any view
 
 Done, but for the runs in CI: nothing is pushed, and the macOS job has never run (LOG.md "6.8 step 0", OPEN.md

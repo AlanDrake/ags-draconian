@@ -65,6 +65,27 @@ items are in OPEN.md ("6.3 MCP").
   the Windows editor job, "Editor (.NET, Linux)" and, in a full run only, "Editor (.NET, macOS)", which fails no
   run. **What both editors say or decide has one definition, in the model or the core**
   (`AGS.Types.Version.AGS_EDITOR_TITLE`, `ProjectVersion.IsOlderFormat`): the WinForms editor calls it.
+- **The program's views** (`Editor/AGS.Editor.Avalonia`): a view is XAML with compiled bindings (`x:DataType`)
+  over a view model of `ViewModels/`; its code-behind holds only what a binding cannot say. **The list of
+  documents is the program's own** (`MainWindowViewModel.Documents`, `ActiveDocument`), and
+  **`Docking/DockBridge.cs` is the one file that names a `Dock.*` namespace** (`ProgramResourcesTests`): it
+  mirrors the list into the dock's tabs and the active and the closed tab back (in another C# file a bare
+  `Dock.Top` binds to the package: write `Avalonia.Controls.Dock.Top`). An icon is a `DrawingImage` of
+  `Icons/ProjectIcons.axaml` whose `x:Key` is the icon key the core gives (`IconImages.Converter`; a key of
+  `ProjectTreeNodes.IconKeys` without a drawing fails a test). The tests draw with Skia
+  (`TestApp`: `UseHeadlessDrawing = false`), so `CaptureRenderedFrame` gives real pixels: a test compares
+  pixels of a picture area, never a whole frame, reads both `Rgba8888` (Windows) and `Bgra8888`, and runs
+  `Dispatcher.UIThread.RunJobs()`, `AvaloniaHeadlessPlatform.ForceRenderTimerTick()` and `RunJobs()` again
+  before it reads a layout or a frame.
+- **The project tree and a room's layers have one definition, in the core.** `Model/ProjectTreeNodes.cs`: the
+  tree's 20 roots as data, and the ID, label and icon key of each kind of node, which the WinForms components
+  call (their `RePopulateTreeView` and the tree's structure stay their own). `Rooms/`: `RoomLayerTree` and
+  `IRoomLayer` (the layer tree's model), `RoomLayers` (the seven layers of a room with their items, names and
+  states, and the item IDs and names that the WinForms filters take from it), `RoomMaskColors`,
+  `RoomItemBounds` (the size of a sprite comes from a function: the model's list, or the WinForms editor's
+  native sprite set), `PaletteImage` (an 8-bit palette PNG as indices and palette: Avalonia's and GDI+'s
+  decoders give colors). Opening a room in the program reads and never writes: a missing image is shown as
+  empty and named in the document.
 - **One answer on every framework and system** (`AGS.Types/Utilities.cs`, `RuntimeDifferencesTests`): text
   without a named encoding is read with `Utilities.AnsiEncoding`, never `Encoding.Default` (UTF-8 on .NET); an
   encoding is found with `Utilities.EncodingFromName`, and a file that may be in a code page is read after

@@ -2273,6 +2273,60 @@ the audio preview's player; a build for the user at the end of each slice.
   laptop `editorcore` (894 of 900, then 8 of 8 on Linux) and `avalonia` (8 of 8) passed, 54 s. No source
   file changed: new code uses the language, what exists is not rewritten for it.
 
+### 6.8 slice 1: the project tree and the room viewer, read-only
+
+2026-12-09. AVALONIA.md 3.1 to 3.3. Fable 5.2 designed and reviewed; an Opus agent (`high`) built in a
+worktree, in two batches (the core, then the views) and one rework; a second Opus agent drew the icons in a
+scratch folder. Six local commits.
+
+- **`[move]`:** `RoomLayerTree`, `RoomAreaUsage`, `IRoomLayer`, `DesignTimeProperties` and `AreaDrawMode` to
+  `Editor/AGS.Editor.Core/Rooms`, their two test files and the tests' `FakeRoomLayer` to the core's tests
+  (`AGS.Editor.Tests` compiles the fake from there): eight renames at 100%, 51 tests moved (the editor's 722
+  to 671, the core's 898 to 949 for `net48` and 900 to 951 for `net10.0`).
+- **`ProjectTreeNodes`** (core): the tree's 20 roots as data and the ID, label and icon key of each kind of
+  node; the WinForms components call those. **Measured:** the WinForms tree, read by TreeView messages,
+  against the core's nodes on copies of the test game and of two private games: 225, 637 and 190 nodes, the
+  same labels in the same order and depth. **Found:** `ProjectTree.AddTreeBranch` puts a folder of the generic
+  icon above a folder of another icon that came before it (copied, with a test); an ID can repeat inside a
+  component; the WinForms Plugins root lists libraries, not the game's plugins (OPEN.md "6.8 slice 1").
+- **The room viewer's model** (core): `PaletteImage` (palette PNGs of 1, 2, 4 and 8 bits, the five row
+  filters, `tRNS` read and not applied, zlib through `DeflateStream`), `RoomMaskColors`, `RoomItemBounds`,
+  `RoomLayers` (seven layers). `IRoomController.DrawRoomBackground` takes its colors and alpha from the core,
+  the filters their item IDs, names and rectangles (with their native sprite sizes); `BaseRoomEditorFilter`
+  and `Utilities.GetBoundingBox` are gone. **Measured:** `PaletteImage` against GDI+ on the three projects'
+  377 room images: 287 palette images, 287 equal (261 by index and palette; 26 with `tRNS`, which GDI+ gives
+  as 32-bit colors, by pixel), 90 of another color type, none interlaced; the WinForms room pane's layer tree
+  against `RoomLayerTree` over `RoomLayers.Of`: equal in 3 of 3, 55 of 55 and 9 of 9 rooms (351, 6,411 and
+  1,044 nodes). The sample of `Tools/test/data` holds no PNG: the tests make theirs (`PngFiles`).
+- **A WinForms defect fixed on the way:** an opened room's tree node got the Rooms root's icon until the tree
+  was built again. Measured by the node's image index: 133, 132 with its pane open, 133 after; now 133, 134
+  (its "Edit room" leaf's), 133.
+- **The icons** (decision 7): `Icons/ProjectIcons.axaml`, 56 `DrawingImage` resources keyed by the core's icon
+  keys and two layer marks, on a 16 by 16 grid, the outline in the theme's text color. A variant's mark (the
+  debug "D", the lock, the "saving" disk, the disabled plugin) sits on the base with the base cut back along
+  the mark's own outline and nothing filled behind it (the user, on the sheet). The user accepted the sheets
+  at 100% and 200%, light and dark (local, `.compare/s68/icons`).
+- **The views:** `MainWindowViewModel` holds the tree's roots and the documents; `DockBridge` mirrors them into
+  `Dock.Avalonia` 12.2.0 (the document area is told not to collapse when empty, or it leaves the layout); the
+  tree and a room's document are XAML with compiled bindings (first built in C#: 376 lines became 120 of C#
+  and 105 of XAML); a room's picture is one control drawn in code (background, the shown mask in the gray-out
+  colors, edges, outlines with names); tree rows of 24 pixels. **Measured:** the Avalonia tests 8 to 17, on
+  Windows and in WSL, the hotspot's pixel among them (Skia draws without a display on both; the frame is
+  `Rgba8888` on Windows); through the view models on copies of the three projects, every room opened with a
+  picture of its size (3 of 3, 9 of 9, 55 of 55), each layer shown in turn, no room marked modified and no
+  file changed (224, 203 and 1,655 files by hash); an 8-bit room's background has the RGB of the WinForms load
+  path on the 15 backgrounds of the private 8-bit game; the program in a window on Windows 10 shows the test
+  game's title and tree.
+- **Proof:** the whole `prepush.py --auto` on the laptop, on the six commits (`--base` the commit before
+  them): the three stages their files need passed, 302 s: `editorcore` (Linux: the core's tests 990 of 996, 6
+  ignored; the Avalonia tests 17 of 17), `avalonia` (Windows, 17 of 17), `msbuild` (the tools, the editor's
+  solution, the editor's tests and the core's for both frameworks). The same after the core's three commits
+  alone (990 of 996; 8 of 8). The builder's numbers on the desktop: the editor's tests 677 (652 passed, 25
+  skipped), the core's 994 for `net48` and 996 for `net10.0` (2 skipped).
+- **Not run:** a pane dragged, floated, docked again or pinned; a real key or mouse on the tree or the picture;
+  a real window on Linux; macOS; the model's sprite sizes against the native ones; `compare_projects.py`
+  (no code of a load or a save changed). OPEN.md "6.8 slice 1".
+
 ### 6.9 Room editor layer tree
 
 - **Definition** (the user, 2026-11-13): the room editor's breadcrumb bar (a drop-down per level, with eye and lock

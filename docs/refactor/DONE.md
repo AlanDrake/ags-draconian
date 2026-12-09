@@ -458,6 +458,12 @@ a. [x] `Script/refactor_metrics.py` reads a ninja log; the total and the median 
    shows the game's name in its window's title. Then, by the user's decision, the program and its tests are
    for `net10.0` alone, on Avalonia 12 and in C# 14: Windows 10 is the new editor's floor (AVALONIA.md
    decisions 2 and 15).
+3. [x] **Slice 1, read-only** (LOG.md "6.8 slice 1"; AVALONIA.md 3). *The plan's text:* the project tree and
+   the room viewer. No native code; the core gets the tree's nodes, the room layers' model (`[move]`), a
+   reader of palette PNGs and the masks' colors. *As built:* `ProjectTreeNodes`, `PaletteImage`,
+   `RoomMaskColors`, `RoomItemBounds` and `RoomLayers` in the core, which the WinForms components and
+   filters call; in the program the tree and a room's document behind `Dock.Avalonia`, the views in XAML,
+   56 icons as vector drawings. The checks by hand of AVALONIA.md 3.3 are the user's (OPEN.md "6.8 slice 1").
 
 - [x] **6.9 Room editor layer tree:** the last planned WinForms UI change, done before 6.8 so the Avalonia front
   end ports one settled design: the breadcrumb bar became a tree on the left of the room pane (`RoomLayerTree`
