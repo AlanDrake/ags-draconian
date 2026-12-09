@@ -11,14 +11,18 @@ namespace AGS.Editor.ViewModels
     /// What the main window shows: the title with the game's name, and a text where there is no project
     /// (none was named, or the one named was not opened); with a project, its tree (ProjectTreeNodes), the
     /// documents open on it, the property grid of what was selected last (in the tree, or in a room document),
-    /// and undo and redo of the project's commands. The list of documents and the active one are the truth: the
-    /// window's docking shows them (decision 12). After every command (CommandStack.CommandRun) the model's
-    /// statics are filled again, the tree is made again, each document and the grid are refreshed. It owns the
-    /// open project.
+    /// undo and redo of the project's commands, the save, and the question at close when changes are not saved.
+    /// The list of documents and the active one are the truth: the window's docking shows them (decision 12).
+    /// After every command (CommandStack.CommandRun) the model's statics are filled again, the tree is made
+    /// again, each document and the grid are refreshed. It owns the open project.
     /// </summary>
     public sealed class MainWindowViewModel : ViewModelBase, IDisposable
     {
         public const string NoProjectMessage = "No project is open. Start the editor with a game file: AGSEditor <Game.agf>";
+        public const string UNSAVED_QUESTION = "The project has changes that are not saved. Save them before the editor closes?";
+        public const string SAVE = "Save";
+        public const string DONT_SAVE = "Don't save";
+        public const string CANCEL = "Cancel";
 
         private DocumentViewModel _activeDocument;
         private IReadOnlyList<ProjectTreeNode> _treeRoots = Array.Empty<ProjectTreeNode>();
@@ -37,6 +41,7 @@ namespace AGS.Editor.ViewModels
                 Properties = new PropertyGridViewModel(project.Game, project.Changes);
                 UndoCommand = new StackCommand(Undo, () => CanUndo);
                 RedoCommand = new StackCommand(Redo, () => CanRedo);
+                SaveCommand = new StackCommand(() => Save(), () => true);
                 project.Changes.CommandRun += (sender, e) => AfterCommand();
                 project.Changes.Changed += (sender, e) => UndoRedoChanged();
             }
@@ -83,6 +88,48 @@ namespace AGS.Editor.ViewModels
         public StackCommand UndoCommand { get; }
 
         public StackCommand RedoCommand { get; }
+
+        /// <summary>
+        /// The menu's Save; null without a project.
+        /// </summary>
+        public StackCommand SaveCommand { get; }
+
+        /// <summary>
+        /// Saves the project; the save's messages are shown as one. Returns whether it was saved.
+        /// </summary>
+        public bool Save()
+        {
+            if (Project == null)
+            {
+                return false;
+            }
+            var told = new System.IO.StringWriter();
+            bool saved = Project.Save(new TextUserMessages(told));
+            string text = told.ToString().Trim();
+            if (text.Length > 0)
+            {
+                Dialogs?.ShowMessage(text);
+            }
+            return saved;
+        }
+
+        /// <summary>
+        /// Whether the window may close: yes when nothing is unsaved; else the user is asked, and Save closes when the
+        /// save succeeds, Don't save closes, Cancel (or the question closed) keeps the window open.
+        /// </summary>
+        public async System.Threading.Tasks.Task<bool> CanClose()
+        {
+            if (Project == null || !Project.Changes.UnsavedDocuments.Any() || Dialogs == null)
+            {
+                return true;
+            }
+            string answer = await Dialogs.Ask(UNSAVED_QUESTION, new[] { SAVE, DONT_SAVE, CANCEL });
+            if (answer == SAVE)
+            {
+                return Save();
+            }
+            return answer == DONT_SAVE;
+        }
 
         /// <summary>
         /// Takes back the last command; a refusal, or the history cut for an object that is gone, is shown as a message.

@@ -6,10 +6,10 @@
         Title="{Binding Title}"
         Width="1000" Height="700" MinWidth="400" MinHeight="300">
   <DockPanel>
-    <!-- Ctrl+Z and Ctrl+Y are the menu's where no text box has the focus (the code-behind) -->
+    <!-- Ctrl+Z and Ctrl+Y are the menu's where no text box has the focus, Ctrl+S everywhere (the code-behind) -->
     <Menu x:Name="MainMenu" x:FieldModifier="public" DockPanel.Dock="Top">
       <MenuItem Header="_File">
-        <MenuItem x:Name="SaveItem" Header="_Save" InputGesture="Ctrl+S" IsEnabled="False" />
+        <MenuItem x:Name="SaveItem" x:FieldModifier="public" Header="_Save" InputGesture="Ctrl+S" Command="{Binding SaveCommand}" />
         <Separator />
         <MenuItem x:Name="ExitItem" Header="E_xit" Click="ExitClick" />
       </MenuItem>

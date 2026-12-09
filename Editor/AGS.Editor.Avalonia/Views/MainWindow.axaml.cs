@@ -15,15 +15,18 @@ namespace AGS.Editor.Views
             AddHandler(KeyDownEvent, MenuKeyDown, RoutingStrategies.Bubble);
         }
 
-        // Ctrl+Z and Ctrl+Y undo and redo the project's commands, but in a text box, whose own undo they are
+        // Ctrl+Z and Ctrl+Y undo and redo the project's commands, but in a text box, whose own undo they are; Ctrl+S
+        // saves
         private void MenuKeyDown(object sender, KeyEventArgs e)
         {
             var model = DataContext as MainWindowViewModel;
-            if (e.Handled || model == null || e.KeyModifiers != KeyModifiers.Control || FocusManager?.GetFocusedElement() is TextBox)
+            if (e.Handled || model == null || e.KeyModifiers != KeyModifiers.Control)
             {
                 return;
             }
-            StackCommand command = e.Key == Key.Z ? model.UndoCommand : e.Key == Key.Y ? model.RedoCommand : null;
+            bool inText = FocusManager?.GetFocusedElement() is TextBox;
+            StackCommand command = e.Key == Key.S ? model.SaveCommand : inText ? null :
+                e.Key == Key.Z ? model.UndoCommand : e.Key == Key.Y ? model.RedoCommand : null;
             if (command != null)
             {
                 command.Execute(null);
@@ -79,6 +82,32 @@ namespace AGS.Editor.Views
         {
             return new RoomDocumentView { DataContext = document };
         }
+
+        // A close with changes not saved asks first (MainWindowViewModel.CanClose): the close waits for the answer
+        protected override async void OnClosing(WindowClosingEventArgs e)
+        {
+            base.OnClosing(e);
+            var model = DataContext as MainWindowViewModel;
+            if (_closeAnswered || e.Cancel || model == null)
+            {
+                return;
+            }
+            System.Threading.Tasks.Task<bool> canClose = model.CanClose();
+            if (canClose.IsCompleted)
+            {
+                // answered at once (nothing unsaved, or a test's dialogs): no second close
+                e.Cancel = !canClose.Result;
+                return;
+            }
+            e.Cancel = true;
+            if (await canClose)
+            {
+                _closeAnswered = true;
+                Close();
+            }
+        }
+
+        private bool _closeAnswered;
 
         // The window's contents own the open project, whose lock goes with the window
         protected override void OnClosed(EventArgs e)

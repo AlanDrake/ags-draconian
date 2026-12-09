@@ -159,7 +159,9 @@ namespace AGS.Editor
             var files = new Dictionary<string, string>();
             using (SHA256 sha = SHA256.Create())
             {
-                foreach (string file in Directory.GetFiles(folder, "*", SearchOption.AllDirectories))
+                // the lock of the open project is no file of the project, and cannot be read while it is held
+                foreach (string file in Directory.GetFiles(folder, "*", SearchOption.AllDirectories)
+                    .Where(file => Path.GetFileName(file) != ProjectFormat.LOCK_FILE_NAME))
                 {
                     files[file.Substring(folder.Length + 1).Replace('\\', '/')] = Convert.ToHexString(sha.ComputeHash(File.ReadAllBytes(file)));
                 }

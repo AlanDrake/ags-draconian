@@ -22,10 +22,12 @@ namespace AGS.Editor
     /// </summary>
     public partial class ProjectViewsTests
     {
-        // The program's messages and questions, recorded; a question is answered with its first choice
+        // The program's messages and questions, recorded; a question is answered at once (a completed task) with Answer,
+        // else with its first choice
         private sealed class RecordingDialogs : IUserDialogs
         {
             public readonly List<string> Shown = new List<string>();
+            public string Answer;
 
             public Task ShowMessage(string text)
             {
@@ -36,7 +38,7 @@ namespace AGS.Editor
             public Task<string> Ask(string text, IReadOnlyList<string> choices)
             {
                 Shown.Add(text);
-                return Task.FromResult(choices.FirstOrDefault());
+                return Task.FromResult(Answer ?? choices.FirstOrDefault());
             }
         }
 
