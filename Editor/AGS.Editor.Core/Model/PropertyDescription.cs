@@ -59,7 +59,8 @@ namespace AGS.Editor
 
         /// <summary>
         /// What the value is where the model says it (PropertyAccess.KindOf): color, sprite, view, list,
-        /// function, text, file or child (the custom properties), or event for an event; null otherwise.
+        /// function, text, file, fontsize, resolution, buildtargets or child (the custom properties), or event
+        /// for an event; null otherwise.
         /// </summary>
         public string Kind { get; }
 

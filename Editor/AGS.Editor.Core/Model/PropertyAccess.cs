@@ -232,6 +232,9 @@ namespace AGS.Editor
         public const string KIND_TEXT = "text";
         public const string KIND_FILE = "file";
         public const string KIND_CHILD = "child";
+        public const string KIND_FONT_SIZE = "fontsize";
+        public const string KIND_RESOLUTION = "resolution";
+        public const string KIND_BUILD_TARGETS = "buildtargets";
 
         /// <summary>
         /// The name of an object's custom properties, its child object (EntityPaths: the owner's path and
@@ -249,6 +252,9 @@ namespace AGS.Editor
             { EditorTypeNames.MultiLineStringUIEditor, KIND_TEXT },
             { EditorTypeNames.SpriteFileNameEditor, KIND_FILE },
             { EditorTypeNames.AudioClipSourceFileUIEditor, KIND_FILE },
+            { EditorTypeNames.FontSizeUIEditor, KIND_FONT_SIZE },
+            { EditorTypeNames.CustomResolutionUIEditor, KIND_RESOLUTION },
+            { EditorTypeNames.BuildTargetUIEditor, KIND_BUILD_TARGETS },
         };
 
         /// <summary>
@@ -316,6 +322,12 @@ namespace AGS.Editor
                     return "Text, which may have several lines.";
                 case KIND_FILE:
                     return "A file name.";
+                case KIND_FONT_SIZE:
+                    return "A TTF font's size in points; a font of another format has none and shows N/A.";
+                case KIND_RESOLUTION:
+                    return "A width and a height in pixels: \"640 x 480\".";
+                case KIND_BUILD_TARGETS:
+                    return "The platforms the game is built for, by name, separated by commas: \"Windows, Linux\"; the data file is always built.";
                 case KIND_CHILD:
                     return "The object's custom properties: the child object at its path with /" + CUSTOM_PROPERTIES + " added, which describe, " +
                         "get and set take; get gives that path.";

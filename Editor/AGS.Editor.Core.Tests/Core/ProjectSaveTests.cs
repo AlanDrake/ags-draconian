@@ -194,13 +194,23 @@ namespace AGS.Editor
         private class LoadHost : RecordingMessages, IProjectLoadHost
         {
             public Action<Game, CompileMessages> AtUpgradeGame;
+            // The sections of the files, read where a front end without the WinForms components reads them; null: not read
+            public ProjectSections Sections;
 
             public void UserDataLoaded(XmlNode rootNode)
             {
+                if (Sections != null)
+                {
+                    Sections.ReadUserData(rootNode);
+                }
             }
 
             public void GameFileLoaded(XmlNode rootNode)
             {
+                if (Sections != null)
+                {
+                    Sections.ReadGameFile(rootNode);
+                }
             }
 
             public bool UpgradeGame(Game game, CompileMessages errors, out bool forceSave)
@@ -424,6 +434,126 @@ namespace AGS.Editor
             Assert.That(reloaded == saved, Is.True, ProjectSamples.FirstDifferences(saved, reloaded));
             Assert.That(ProjectSamples.LoadDocument(gameFile).SelectSingleNode("AGSEditorDocument/Game/Settings/BuildTargets").InnerText,
                 Is.EqualTo(game.Settings.BuildTargets));
+        }
+
+        // The sample was written by the WinForms editor: its sections are that editor's components, in their order
+        [Test]
+        public void TheSectionsOfTheComponentsAreTheSamples()
+        {
+            XmlElement root = ProjectSamples.LoadDocument(ProjectSamples.FindFile(ProjectSamples.GameFile)).DocumentElement;
+
+            Assert.That(ProjectSections.GameFileNames, Is.EqualTo(ComponentNames(root)));
+            Assert.That(ProjectSections.GameFileNames.Count, Is.EqualTo(26));
+            Assert.That(ProjectSections.UserDataNames, Is.EqualTo(new[] { "DebugLog" }));
+        }
+
+        // The part of a project file from its first section to the end of its root
+        private static string SectionsText(string text)
+        {
+            int start = text.IndexOf("  <Component ", StringComparison.Ordinal);
+            return text.Substring(start, text.LastIndexOf("</", StringComparison.Ordinal) - start);
+        }
+
+        // The sections that a front end without the WinForms components writes (ProjectSections) are those components':
+        // empty, but MusicAndSpeech's PamFiles as SpeechComponent writes it (an obsolete SpeechVoxFiles goes, a missing
+        // PamFiles is written empty); a section of another name (a WinForms plugin's) is dropped, as the WinForms editor
+        // without that plugin drops it
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TheSectionsAreThoseTheComponentsWrite(bool speechWithContent)
+        {
+            string dir = Path.Combine(_projectDir, "Project");
+            Directory.CreateDirectory(dir);
+            string gameFile = Path.Combine(dir, ProjectFormat.GAME_FILE_NAME);
+            string nl = Environment.NewLine;
+            string sample = File.ReadAllText(ProjectSamples.FindFile(ProjectSamples.GameFile)).Replace("\r\n", "\n").Replace("\n", nl);
+            string emptySpeech = "  <Component Name=\"MusicAndSpeech\"></Component>";
+            Assert.That(sample, Does.Contain(emptySpeech));
+            string pamFiles = "    <PamFiles>" + nl + "      <Folder Name=\"Speech\">" + nl +
+                "        <File Name=\"ego1.pam\" FileTime=\"2026-01-02 03:04:05Z\" />" + nl + "      </Folder>" + nl + "    </PamFiles>" + nl;
+            string voxFiles = "    <SpeechVoxFiles>" + nl + "      <Folder Name=\"Speech\" />" + nl + "    </SpeechVoxFiles>" + nl;
+            string plugin = "  <Component Name=\"SomePlugin\">" + nl + "    <Value>1</Value>" + nl + "  </Component>" + nl;
+            string input = sample.Replace("  <Component Name=\"Welcome\" />", plugin + "  <Component Name=\"Welcome\" />");
+            string expected;
+            if (speechWithContent)
+            {
+                input = input.Replace(emptySpeech, "  <Component Name=\"MusicAndSpeech\">" + nl + voxFiles + pamFiles + "  </Component>");
+                expected = sample.Replace(emptySpeech, "  <Component Name=\"MusicAndSpeech\">" + nl + pamFiles + "  </Component>");
+            }
+            else
+            {
+                expected = sample.Replace(emptySpeech, "  <Component Name=\"MusicAndSpeech\">" + nl + "    <PamFiles />" + nl + "  </Component>");
+            }
+            File.WriteAllText(gameFile, input, new UTF8Encoding(false));
+
+            var sections = new ProjectSections();
+            Game game = Load(gameFile, new LoadHost { Sections = sections });
+            var host = new RecordingSaveHost();
+            host.GameSections.AddRange(sections.GameFileSections);
+            Assert.That(ProjectFile.Save(game, host), Is.True);
+
+            Assert.That(SectionsText(File.ReadAllText(gameFile)), Is.EqualTo(SectionsText(expected)));
+        }
+
+        // The DebugLog section of Game.agf.user as DebugLogComponent has it: the model's DebugLog read from the section,
+        // its defaults without the file or the section; another section is dropped
+        [TestCase(true)]
+        [TestCase(false)]
+        public void TheUserDataHasTheDebugLogOfItsFileElseTheDefaults(bool withSection)
+        {
+            Game game = LoadProject();
+            var changed = new DebugLog();
+            changed.LogOutput.Main = AGS.Types.Enums.LogLevel.Debug;
+            changed.LogFilter.Script = AGS.Types.Enums.LogLevel.Warn;
+            var written = new List<ProjectFileSection> { new ProjectFileSection("SomePlugin", w => w.WriteElementString("Value", "2")) };
+            if (withSection)
+            {
+                written.Insert(0, new ProjectFileSection("DebugLog", changed.ToXml));
+            }
+            ProjectFile.SaveUserData(game, written, new RecordingMessages());
+            // What the section is when DebugLogComponent writes the expected log
+            Func<DebugLog, string> sectionOf = log =>
+            {
+                string reference = Path.Combine(_projectDir, "Reference");
+                Directory.CreateDirectory(reference);
+                string current = Directory.GetCurrentDirectory();
+                Directory.SetCurrentDirectory(reference);
+                ProjectFile.SaveUserData(new Game(), new[] { new ProjectFileSection("DebugLog", log.ToXml) }, new RecordingMessages());
+                Directory.SetCurrentDirectory(current);
+                return ProjectSamples.LoadDocument(Path.Combine(reference, ProjectFormat.USER_DATA_FILE_NAME))
+                    .SelectSingleNode("//Component[@Name='DebugLog']").OuterXml;
+            };
+            string expected = sectionOf(withSection ? changed : new DebugLog());
+
+            var sections = new ProjectSections();
+            Game loaded = Load(GameFilePath(game), new LoadHost { Sections = sections });
+            var host = new RecordingSaveHost();
+            host.UserSections.AddRange(sections.UserDataSections);
+            Assert.That(ProjectFile.Save(loaded, host), Is.True);
+
+            XmlDocument saved = ProjectSamples.LoadDocument(Path.Combine(loaded.DirectoryPath, ProjectFormat.USER_DATA_FILE_NAME));
+            Assert.That(saved.SelectSingleNode("//Component[@Name='DebugLog']").OuterXml, Is.EqualTo(expected));
+            Assert.That(saved.SelectSingleNode("//Component[@Name='SomePlugin']"), Is.Null);
+            Assert.That(expected.Contains(">Debug<"), Is.EqualTo(withSection), "the section's own values");
+        }
+
+        [Test]
+        public void WithoutAFileTheSectionsAreTheComponentsEmptyOnes()
+        {
+            var sections = new ProjectSections();
+            sections.ReadGameFile(null);
+            sections.ReadUserData(null);
+            var host = new RecordingSaveHost();
+            host.GameSections.AddRange(sections.GameFileSections);
+            Game game = LoadProject();
+
+            Assert.That(ProjectFile.Save(game, host), Is.True);
+
+            XmlElement root = ProjectSamples.LoadDocument(GameFilePath(game)).DocumentElement;
+            Assert.That(ComponentNames(root), Is.EqualTo(ProjectSections.GameFileNames));
+            Assert.That(root.SelectNodes("Component").Cast<XmlElement>().Where(e => !e.IsEmpty).Select(e => e.GetAttribute("Name") + ": " + e.InnerXml),
+                Is.EqualTo(new[] { "MusicAndSpeech: <PamFiles />" }));
+            Assert.That(sections.UserDataSections.Select(s => s.Name), Is.EqualTo(new[] { "DebugLog" }));
         }
 
         // A project may name a platform that the editor cannot build (one made on another system, or before

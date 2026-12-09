@@ -37,15 +37,15 @@ namespace AGS.Editor
             {
                 new RoomLayer("Edges", "Edges", RoomAreaMaskType.None, true,
                     new SortedDictionary<string, object>(Edges.ToDictionary(edge => edge, edge => (object)edge)),
-                    item => (string)item, item => RoomLayerItemState.Normal),
+                    item => (string)item, item => RoomLayerItemState.Normal, item => null),
                 new RoomLayer("Characters", "Characters", RoomAreaMaskType.None, true,
                     new SortedDictionary<string, object>(game.RootCharacterFolder.AllItemsFlat
                         .Where(character => character.StartingRoom == room.Number)
                         .ToDictionary(character => ItemID(character.ID), character => (object)character)),
-                    item => CharacterItemName((Character)item), item => RoomLayerItemState.Normal),
+                    item => CharacterItemName((Character)item), item => RoomLayerItemState.Normal, item => item),
                 new RoomLayer("Objects", "Objects", RoomAreaMaskType.None, true,
                     new SortedDictionary<string, object>(room.Objects.ToDictionary(obj => ItemID(obj.ID), obj => (object)obj)),
-                    item => ObjectItemName((RoomObject)item), item => RoomLayerItemState.Normal),
+                    item => ObjectItemName((RoomObject)item), item => RoomLayerItemState.Normal, item => item),
             };
             foreach (RoomAreaMaskType mask in Masks)
             {
@@ -62,7 +62,8 @@ namespace AGS.Editor
                 layers.Add(new RoomLayer(mask.ToString(), AreaLayerDisplayName(mask), mask, false, areas,
                     item => AreaItemName(room, mask, (int)item),
                     item => RoomAreaUsage.GetItemState((int)item, drawn[(int)item],
-                        RoomAreaUsage.HasDefaultProperties(room, mask, (int)item))));
+                        RoomAreaUsage.HasDefaultProperties(room, mask, (int)item)),
+                    item => AreaObject(room, mask, (int)item)));
             }
             return layers;
         }
@@ -143,6 +144,22 @@ namespace AGS.Editor
                     return ItemName("Walk-behind area", null, null, area);
                 default:
                     return ItemName("Region", null, null, area);
+            }
+        }
+
+        // The area of the mask by its number, as the pane's filters select it
+        private static object AreaObject(Room room, RoomAreaMaskType mask, int area)
+        {
+            switch (mask)
+            {
+                case RoomAreaMaskType.Hotspots:
+                    return room.Hotspots[area];
+                case RoomAreaMaskType.WalkableAreas:
+                    return room.WalkableAreas[area];
+                case RoomAreaMaskType.WalkBehinds:
+                    return room.WalkBehinds[area];
+                default:
+                    return room.Regions[area];
             }
         }
 

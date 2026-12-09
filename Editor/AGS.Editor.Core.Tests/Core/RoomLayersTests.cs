@@ -85,6 +85,24 @@ namespace AGS.Editor
                 Is.All.EqualTo(RoomLayerItemState.Normal));
         }
 
+        // What a view selects for an item: the model object the room pane shows in the property grid
+        [Test]
+        public void AnItemGivesItsModelObject()
+        {
+            IReadOnlyList<RoomLayer> layers = RoomLayers.Of(_room, _game, RoomLayers.ReadMasks(_room, _game));
+
+            Assert.That(Layer(layers, "Objects").GetItemObject("0001"), Is.SameAs(_room.Objects[1]));
+            Assert.That(Layer(layers, "Characters").GetItemObject("0000"), Is.SameAs(_game.FindCharacterByID(0)));
+            Assert.That(Layer(layers, "Hotspots").GetItemObject("0002"), Is.SameAs(_room.Hotspots[2]));
+            Assert.That(Layer(layers, "Hotspots").GetItemObject("0000"), Is.SameAs(_room.Hotspots[0]), "the eraser, as the pane selects it");
+            Assert.That(Layer(layers, "WalkableAreas").GetItemObject("0001"), Is.SameAs(_room.WalkableAreas[1]));
+            Assert.That(Layer(layers, "WalkBehinds").GetItemObject("0003"), Is.SameAs(_room.WalkBehinds[3]));
+            Assert.That(Layer(layers, "Regions").GetItemObject("0004"), Is.SameAs(_room.Regions[4]));
+            Assert.That(Layer(layers, "Edges").GetItemObject("Left"), Is.Null, "an edge is no object");
+            Assert.That(Layer(layers, "Objects").GetItemObject("0099"), Is.Null);
+            Assert.That(Layer(layers, "Objects").GetItemObject(null), Is.Null);
+        }
+
         [Test]
         public void AreasAreListedByWhatTheirMaskHolds()
         {

@@ -429,6 +429,12 @@ namespace AGS.Editor
             var clip = PropertyAccess.Describe(EntityPaths.Resolve(_game, "AudioClips/aSilence_1sec_01")).ToDictionary(p => p.Name);
             Assert.That(clip["SourceFileName"].Kind, Is.EqualTo("file"));
             Assert.That(clip["Type"].Kind, Is.EqualTo("list"));
+            // The three editors that open a window of the WinForms editor
+            Assert.That(PropertyAccess.Describe(_game.Fonts[0]).Single(p => p.Name == "PointSize").Kind, Is.EqualTo("fontsize"));
+            var settings = PropertyAccess.Describe(_game.Settings).ToDictionary(p => p.Name);
+            Assert.That(settings["CustomResolution"].Kind, Is.EqualTo("resolution"));
+            Assert.That(settings["BuildTargets"].Kind, Is.EqualTo("buildtargets"));
+            Assert.That(settings["BuildTargets"].KindNote, Does.Contain("separated by commas"));
 
             CustomColorConverter.ColorMode = GameColorDepth.Palette;
             Assert.That(PropertyAccess.Describe(_character).Single(p => p.Name == "SpeechColor").KindNote, Does.Contain("palette index"));

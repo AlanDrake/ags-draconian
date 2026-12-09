@@ -2200,7 +2200,8 @@ namespace AGS.Editor
         [Test]
         public void TheNotesOfTheKindsAreShort()
         {
-            foreach (string kind in new[] { "event", "color", "sprite", "view", "list", "function", "text", "file", "child" })
+            foreach (string kind in new[] { "event", "color", "sprite", "view", "list", "function", "text", "file", "fontsize", "resolution",
+                "buildtargets", "child" })
             {
                 Assert.That(PropertyAccess.KindNote(kind).Length, Is.AtMost(160), kind + ": " + PropertyAccess.KindNote(kind));
             }
@@ -2237,7 +2238,8 @@ namespace AGS.Editor
         // texts). The instructions stay under 2,600 characters, a description under 3,000 and all of them under 12,200 (the
         // texts as decided were 11,453 with undo's 15 more: over the 11,000 asked for, which the supervisor decided; the
         // tenth tool, compile, raised the bound from 11,500; picture's 675 characters raised it from 12,200, import_sprites'
-        // 792 and replace_sprites' 689 from there, and the sprite file in get_state's text was paid for by cuts in the same text); they say what round 4 made exact (where
+        // 792 and replace_sprites' 689 from there, and the sprite file in get_state's text was paid for by cuts in the same text;
+        // describe's three kinds fontsize, resolution and buildtargets raised it by their 36); they say what round 4 made exact (where
         // to clear a file changed on disk, the refusal says: round three's test)
         [Test]
         public void NoTextIsLongerThanAClientShows()
@@ -2251,7 +2253,7 @@ namespace AGS.Editor
             }
             TestContext.Progress.WriteLine("The texts: the instructions " + ProjectTools.Instructions.Length +
                 " characters, the descriptions together " + all);
-            Assert.That(all, Is.LessThan(12200 + 675 + 792 + 689), "the descriptions together");
+            Assert.That(all, Is.LessThan(12200 + 675 + 792 + 689 + 36), "the descriptions together");
             Func<string, string> text = name => (string)ProjectTools.ListTools().Single(t => (string)t["name"] == name)["description"];
             foreach (string name in new[] { "picture", "import_sprites", "replace_sprites" })
             {

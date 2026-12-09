@@ -15,7 +15,7 @@ namespace AGS.Editor
     public class CommandStackTests
     {
         // A command that records its calls in a log shared by the test; it throws in Do or Undo when told
-        private class RecordingCommand : IProjectCommand
+        internal class RecordingCommand : IProjectCommand
         {
             private readonly List<string> _log;
             private readonly ProjectDocument[] _documents;
@@ -24,6 +24,8 @@ namespace AGS.Editor
             public bool ThrowInUndo;
             // The command's object is no longer in the game: Do and Undo throw an ObjectGoneException
             public bool Gone;
+            // Do finds that it changes nothing and throws a NothingChangedException
+            public bool NothingChanged;
 
             public RecordingCommand(string description, List<string> log, params ProjectDocument[] documents)
             {
@@ -48,6 +50,10 @@ namespace AGS.Editor
                 if (ThrowInDo)
                 {
                     throw new AGSEditorException("Do of " + Description + " failed");
+                }
+                if (NothingChanged)
+                {
+                    throw new NothingChangedException(Description + " changed nothing");
                 }
                 _log.Add("Do " + Description);
             }

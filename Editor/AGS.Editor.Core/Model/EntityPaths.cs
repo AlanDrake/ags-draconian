@@ -828,6 +828,70 @@ namespace AGS.Editor
         }
 
         /// <summary>
+        /// The canonical path of the object, which Resolve takes back to it, or null when no path leads to it.
+        /// The object is looked for by reference, as Holds looks: no room's file is read, so a room and its
+        /// contents have a path while the room is held in memory. An element's custom properties are the
+        /// element's path with /Properties added.
+        /// </summary>
+        public static string PathOf(Game game, object target)
+        {
+            if (target == null)
+            {
+                return null;
+            }
+            foreach (Row root in Roots)
+            {
+                Singleton singleton = root as Singleton;
+                if (singleton != null)
+                {
+                    if (ReferenceEquals(singleton.Get(game), target))
+                    {
+                        return root.Name;
+                    }
+                    continue;
+                }
+                string below = PathBelow(game, (Collection)root, game, target);
+                if (below != null)
+                {
+                    return root.Name + "/" + below;
+                }
+            }
+            return null;
+        }
+
+        // The path of the target below the list, from the element that holds it; null when no element does. A path is
+        // made on the way back from the target only: the elements passed by make no text
+        private static string PathBelow(Game game, Collection list, object holder, object target)
+        {
+            bool properties = target is CustomProperties;
+            foreach (object item in list.Items(holder))
+            {
+                object element = list.Held(game, item);
+                if (element == null)
+                {
+                    continue;
+                }
+                if (ReferenceEquals(element, target))
+                {
+                    return Canonical(list, holder, item);
+                }
+                if (properties && ReferenceEquals(CustomPropertiesOf(element), target))
+                {
+                    return Canonical(list, holder, item) + "/" + CustomPropertiesRow.Name;
+                }
+                foreach (Collection child in list.Children)
+                {
+                    string below = PathBelow(game, child, element, target);
+                    if (below != null)
+                    {
+                        return Canonical(list, holder, item) + "/" + child.Name + "/" + below;
+                    }
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
         /// The object whose custom properties the path's object is (a path that ends in /Properties), or null
         /// for any other path. Throws as Resolve does.
         /// </summary>

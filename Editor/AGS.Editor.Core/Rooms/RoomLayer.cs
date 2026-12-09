@@ -7,17 +7,19 @@ namespace AGS.Editor
     /// <summary>
     /// A layer of a room as the room pane lists it, without paint or mouse (RoomLayers.Of makes them): its items by
     /// ID, each with the model object it stands for (a RoomObject, a Character, an area's number, an edge's name),
-    /// its name and how the layer tree lists it, and the design-time state of the layer and its items.
+    /// its name, how the layer tree lists it and the object a view selects for it, and the design-time state of the
+    /// layer and its items.
     /// </summary>
     public sealed class RoomLayer : IRoomLayer
     {
         private readonly SortedDictionary<string, object> _items;
         private readonly Func<object, string> _itemName;
         private readonly Func<object, RoomLayerItemState> _itemState;
+        private readonly Func<object, object> _itemObject;
 
         internal RoomLayer(string name, string displayName, RoomAreaMaskType mask, bool supportVisibleItems,
             SortedDictionary<string, object> items, Func<object, string> itemName,
-            Func<object, RoomLayerItemState> itemState)
+            Func<object, RoomLayerItemState> itemState, Func<object, object> itemObject)
         {
             Name = name;
             DisplayName = displayName;
@@ -26,6 +28,7 @@ namespace AGS.Editor
             _items = items;
             _itemName = itemName;
             _itemState = itemState;
+            _itemObject = itemObject;
             DesignItems = new SortedDictionary<string, DesignTimeProperties>();
             foreach (string id in items.Keys)
             {
@@ -70,6 +73,17 @@ namespace AGS.Editor
         {
             object item;
             return id != null && _items.TryGetValue(id, out item) ? _itemState(item) : RoomLayerItemState.Normal;
+        }
+
+        /// <summary>
+        /// The model object of the item, which a view selects and the property grid shows, as the room pane does: a
+        /// RoomObject, a Character, a RoomHotspot, RoomWalkableArea, RoomWalkBehind or RoomRegion (area 0, the eraser,
+        /// too); null for an edge and for an ID that the layer does not have.
+        /// </summary>
+        public object GetItemObject(string id)
+        {
+            object item;
+            return id != null && _items.TryGetValue(id, out item) ? _itemObject(item) : null;
         }
     }
 }

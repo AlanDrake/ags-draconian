@@ -267,6 +267,54 @@ namespace AGS.Editor
             Assert.That(_game.HeldRooms, Is.Empty);
         }
 
+        // Each object that a path reaches has that path, the canonical one, and the path leads back to it
+        [Test]
+        public void EveryObjectHasItsCanonicalPath()
+        {
+            TestProject project = TestProject.Load(Path.Combine(_testDir, "Project"));
+            List<KeyValuePair<string, object>> objects = project.AllObjects();
+
+            foreach (KeyValuePair<string, object> pair in objects)
+            {
+                string path = EntityPaths.PathOf(project.Game, pair.Value);
+                Assert.That(path, Is.EqualTo(pair.Key));
+                Assert.That(EntityPaths.Resolve(project.Game, path), Is.SameAs(pair.Value), path);
+            }
+            Assert.That(objects.Select(o => o.Value).OfType<CustomProperties>().Count(), Is.GreaterThan(3), "custom properties");
+            Assert.That(objects.Count(o => o.Key.StartsWith("Rooms/1/")), Is.GreaterThan(3), "a room's contents");
+        }
+
+        [Test]
+        public void AnObjectOutsideTheGameHasNoPath()
+        {
+            Character character = _game.Characters.Single(c => c.ScriptName == "cOne");
+            object properties = EntityPaths.Resolve(_game, "Characters/cOne/Properties");
+            _game.Characters.Remove(character);
+
+            Assert.That(EntityPaths.PathOf(_game, character), Is.Null);
+            Assert.That(EntityPaths.PathOf(_game, properties), Is.Null);
+            Assert.That(EntityPaths.PathOf(_game, new Character()), Is.Null);
+            Assert.That(EntityPaths.PathOf(_game, new object()), Is.Null);
+            Assert.That(EntityPaths.PathOf(_game, null), Is.Null);
+        }
+
+        // A room's contents are looked for in the rooms held in memory: one dropped from it is not read again
+        [Test]
+        public void TheContentsOfARoomThatIsNotHeldHaveNoPath()
+        {
+            var door = (RoomObject)EntityPaths.Resolve(_game, "Rooms/1/Objects/oDoor");
+            Room room = _game.HeldRooms[1];
+            Assert.That(EntityPaths.PathOf(_game, door), Is.EqualTo("Rooms/1/Objects/oDoor"));
+            Assert.That(EntityPaths.PathOf(_game, room), Is.EqualTo("Rooms/1"));
+
+            _game.HeldRooms.Remove(1);
+
+            Assert.That(EntityPaths.PathOf(_game, door), Is.Null);
+            Assert.That(EntityPaths.PathOf(_game, room), Is.Null);
+            Assert.That(EntityPaths.PathOf(_game, _game.Rooms[0]), Is.Null, "the game's list holds no room's object");
+            Assert.That(_game.HeldRooms, Is.Empty, "no room was read");
+        }
+
         private static void RemoveSprite(ISpriteFolder folder, Sprite sprite)
         {
             folder.Sprites.Remove(sprite);
