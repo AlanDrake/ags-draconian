@@ -90,7 +90,9 @@ Entry points, in reading order:
   save, its custom properties are a `<Properties>` element that upstream's editor drops; it holds an open
   project's `acsprset.spr` without write sharing (another program can read it, not write it); the editor has an MCP
   server (preference "MCP server", off by default; `AGSEditor.exe /mcp <project folder>`); a build links empty
-  events to functions of their default names, where upstream's editor warns (F.8; `agsbuild` alone links nothing).
+  events to functions of their default names, where upstream's editor warns (F.8; `agsbuild` alone links nothing);
+  a load keeps the project's build targets whatever engine files are beside the editor, and a build leaves an
+  unavailable one out with a warning (upstream's load drops it, so its save writes fewer).
 - **No Direct3D 9 driver** (PLAN.md 5.17 step 4): Direct3D 11 is the default on Windows, then OpenGL, then
   Software; `D3D9` in an `acsetup.cfg`, on the command line or in a project is read as `D3D11` (C5, C6:
   `load_common_config`, the Editor's `GraphicsDriver` conversion, the tools' `MakeGfxDriverConfig`). Upstream's
@@ -197,7 +199,8 @@ program's tests are registered with `ags_register_tests(<target>)`. CI confirms,
 the auto-test game; `compare_objects.py` for mechanical commits; `compare_builds.py` for tool or `agfreader`
 changes; `compare_projects.py` for a change to the editor's project load, save or upgrade code, or to how
 `AGS.Types` reads and writes a project (two editors run `AGSEditor.exe /resave` on copies of the same projects,
-the reference being the build of the tag `pre-6.8-1`; the saved folders must be identical). A game run on the user's desktop passes `--windowed --background` and an absolute `--user-data-dir`.
+the reference being the build of the tag `pre-6.8-1`; the saved folders must be identical; the Avalonia program
+is run as the editor too, `--editor <its AGSEditor.exe>`, on projects that have their sprite file). A game run on the user's desktop passes `--windowed --background` and an absolute `--user-data-dir`.
 
 CI: `verify.yml` (every push), `ci.yml` (`ags4draconian*`, PRs; `gh workflow run ci.yml -f full=true` for
 every platform). Windows builds are x64 only. A local build may use a precompiled header (`CMake/PrecompiledHeaders.cmake`; never a game

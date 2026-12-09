@@ -2327,6 +2327,69 @@ scratch folder. Six local commits.
   a real window on Linux; macOS; the model's sprite sizes against the native ones; `compare_projects.py`
   (no code of a load or a save changed). OPEN.md "6.8 slice 1".
 
+### 6.8 slice 2: properties, events, undo and save
+
+2026-12-09. AVALONIA.md 5, row 2. Fable 5.2 designed and reviewed; one Opus agent (`high`) built in a worktree
+from a written brief, in three batches (the core, the grid, the save), two reworks and a fourth batch after the
+user's try. Seven local commits.
+The user chose four designs shown as code: a load keeps the build targets; several objects from the tree
+now; the statics as one function; the core finds an object's path.
+
+- **A load keeps the project's build targets.** The setter of `Settings.BuildTargets` dropped every target
+  whose engine files the editor's folder lacked, so a save wrote fewer than the project had (OPEN.md 6.6's
+  first item, now gone). The WinForms build leaves an unavailable target out with a warning that names the
+  missing file.
+- **`GameStatics.Fill(game)`** (core): the eight converters' lists, the range of the mask resolutions, the
+  color mode, the color mapper and the cursors' interaction schema, in one function. The WinForms
+  components' 43 calls and `SettingsComponent`'s two became it; `GameColorMapper` moved from the tests into
+  the core, and the editor's `ColorMapper` keeps one function.
+- **The core, for the grid and the save:** `EntityPaths.PathOf(game, object)` (by reference, no room file
+  read); `CommandGroup` (several commands as one step; a member that fails takes the others back);
+  the kinds `fontsize`, `resolution` and `buildtargets` (decision 1); `RoomLayer.GetItemObject`;
+  `PropertyGridTitles`; `ProjectSections`. **Found:** `ProjectSections` first wrote each `<Component>`
+  section as read, which kept an obsolete `SpeechVoxFiles` element of the test game that the WinForms
+  component drops: it now writes what the components write (25 empty sections, `PamFiles`, `DebugLog`).
+- **`GridEdits` did not move** (the plan had it): it names `GridItem`, and the new grid writes a
+  `SetPropertiesCommand`, which passes the rules of `EditRules` itself.
+- **The program:** the property grid below the tree (rows by category on two tabs, a cell per kind, the
+  description of the selected row, the list of the pane's objects, custom properties expanded in place,
+  several objects showing the rows they share), fed by the tree's selection or a room's selected layer
+  item; undo and redo; the menu; the save; the question at close; `AGSEditor --resave <Game.agf>` before
+  Avalonia starts. After every command the statics, the tree, the room documents and the grid are made
+  again; the grid keeps its rows when the same rows are listed. **Measured** on a private AGS 4 game, median
+  of ten: 11.2 ms with the room of the most items (114) open and one selected (34.4 ms before `PathOf` built
+  its text on the way back only and the grid's list stopped asking for each object's path), 9.3 ms with a
+  character selected.
+- **After the user's try of the build** (two commits): the names' column kept 130 pixels, so a wide grid gave
+  the rest to the cells: it is now a share of the rows' width (half, as the WinForms grid; the splitter
+  changes the share, a resize keeps it). General Settings and Default Setup, which slice 4 listed, open as
+  documents with a full grid (`PropertySheetDocumentViewModel`), as the WinForms editor's `BigPropertySheet`
+  panes; the side grid leaves the two out; the window's title follows the game's name.
+- **The sweep** (`PropertySweep`, one body compiled by both test projects) through commands and through the
+  grid's cells gives the same numbers: 531 objects, 2,575 properties swept, saved for 32 types, 36 hidden,
+  370 events (35 rows of the Events tab), 39 custom, the same swept paths.
+- **Parity** (`compare_projects.py`, the reference editor of `pre-6.8-1`): the program's `--resave` on the
+  test game and two private games, each with its sprite file: identical (167, 2,573 and 304 files). On
+  Linux (WSL) against the Windows program's output, line ends made the same: 160, 2,571 and 296 files the
+  same bytes, 7, 2 and 8 the same but for line ends, none different. The WinForms editor of the series
+  against the reference on seven projects: three identical; four older revisions of the test game differ in
+  `Game.agf` and its `.bak` in `<BuildTargets>` alone (`Windows, Linux` where the reference, without the
+  Linux engine, wrote `Windows`), as the first commit means.
+- **Tests:** the core's 1,015 passed and 2 skipped of 1,017 (`net10.0`), 1,015 of 1,015 (`net48`), on Linux
+  1,011 and 6 skipped; the Avalonia tests 17 to 49, on Windows and on Linux; the editor's 652 passed and 25
+  skipped of 677. Four `FreePanControlTests` failed once and passed in the next run (they read the desktop's
+  state: OPEN.md "6.3 cut 3"). The program in a window on Windows 10, a character selected in the tree
+  through UI Automation, shows the character's rows.
+- **Proof:** the whole `prepush.py --auto` on the laptop, on the five commits (`--base` the commit before
+  them): the three stages their files need passed, 380 s: `editorcore` (Linux: the core's tests 1,011 of
+  1,017, 6 ignored; the Avalonia tests 41 of 41), `avalonia` (Windows, 41 of 41), `msbuild` (the tools, the
+  editor's solution, the editor's tests and the core's for both frameworks). The same after the core's
+  three commits (309 s; 17 of 17) and after the grid's (378 s; 33 of 33). The two commits after the try:
+  `editorcore` (1,011 of 1,017; 49 of 49) and `avalonia` (49 of 49) passed, 160 s; they change the program
+  alone, so `msbuild` was not selected.
+- **Not run:** a real window for the question at close, the file dialog, the flyout and a drag of the
+  splitter; a real window on Linux; macOS. OPEN.md "6.8 slice 2".
+
 ### 6.9 Room editor layer tree
 
 - **Definition** (the user, 2026-11-13): the room editor's breadcrumb bar (a drop-down per level, with eye and lock

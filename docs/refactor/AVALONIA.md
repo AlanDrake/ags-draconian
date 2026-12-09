@@ -12,7 +12,7 @@ count; "read" is a page or code that was read and not run.
 
 | # | Question | Decision | What follows |
 |---|---|---|---|
-| 1 | The property grid's attributes | **The strings stay.** The model keeps `[Editor(EditorTypeNames.X, ...)]`; the new front end never reads them: it chooses a cell from `PropertyDescription.Kind` | `PropertyAccess.KindsOfEditors` gets a row for each of the three editors without a kind (font size, custom resolution, build targets). The strings go with the WinForms editor, as a plain attribute swap (section 6) |
+| 1 | The property grid's attributes | **The strings stay.** The model keeps `[Editor(EditorTypeNames.X, ...)]`; the new front end never reads them: it chooses a cell from `PropertyDescription.Kind` | `PropertyAccess.KindsOfEditors` has a row for each of the three editors that had no kind (`fontsize`, `resolution`, `buildtargets`: slice 2). The strings go with the WinForms editor, as a plain attribute swap (section 6) |
 | 2 | Target framework | **Avalonia 12, the program built for `net10.0` alone**, on every system: on Windows it needs Windows 10 or later (the user, after step 0: nobody uses 8.1, and Windows 7 stays with the WinForms editor until the switch). `AGS.Types`, `AGS.Editor.Core` and their tests are built for `net48;net10.0`, `net48` for the WinForms editor | D6 (Windows 7+) holds for the engine and the WinForms editor, not for the new one. The libraries' `net10.0` target compiles with C# 8, `net48` with C# 7.3, so their source stays C# 7.3 (step 0a); the two new projects compile as C# 14, .NET 10's own, set in their project files (the user): code that is to move into the core is written as C# 7.3. Step 0 built the program for `net48` too; the commit after it took that target out. Step 0 was on Avalonia 11.3.23, the last line with a .NET Standard 2.0 build, which .NET Framework needed; with `net48` gone the user moved it to 12 (12.2.1) before slice 1, with no source change (LOG.md "6.8 step 0") |
 | 3 | Stored paths | **Converted at load, in the model:** a relative path is held and written with `/` | `ProjectPaths.MakeSourcePathsRelative` and `agfreader` (step 0b). An older project's `Game.agf` changes at its first save |
 | 4 | Where it lives | **On the default branch, two projects:** `Editor/AGS.Editor.Avalonia` (the program; view models in a folder) and `Editor/AGS.Editor.Avalonia.Tests` (NUnit 4, which `Avalonia.Headless.NUnit` 12 asks for) | Built by `dotnet build`, outside the MSBuild solution; tested on Windows and Linux (step 0c). Not in the installer until the user says so |
@@ -91,7 +91,8 @@ What the runs showed that the plan has to answer:
   and no save.
 - **The lists of the type converters are empty outside the WinForms editor:** a character's `StartingRoom`
   has no standard values. Eight converters of `AGS.Types/PropertyGridExtras` hold a static list that the
-  components set (43 calls in 6 component files, and `ColorMode` in `SettingsComponent`). Slice 2 moves that.
+  components set (43 calls in 6 component files, and `ColorMode` in `SettingsComponent`). Slice 2 moved that:
+  `GameStatics.Fill` (EDITOR.md "Property edits").
 - **Avalonia's decoder is not enough for a palette image.** All 272 masks are 8-bit palette PNGs whose
   palette holds one color more than once, so an index cannot be read back from a color; 14 of the 15
   backgrounds of the 8-bit game carry a `tRNS` chunk, which Avalonia draws as holes. The core needs a
@@ -236,6 +237,17 @@ library serves both editors.
 
 In this order; each ends with its proof passing in CI on Windows and Linux. A slice moves what it needs
 into the core first, as `[move]` commits where a file moves whole.
+
+**Slice 2 is done**, but for a try in a real window (LOG.md "6.8 slice 2", OPEN.md "6.8 slice 2"). Where it
+was built otherwise than its row says: `GridEdits` stays in the WinForms editor (it names `GridItem`; the
+new grid writes commands, which pass `EditRules` themselves); the core's `ProjectSections` holds, beside the
+sections' names and order, what the WinForms components write into them, so that the program's save is the
+WinForms editor's; a load keeps the project's build targets, so a save no longer depends on the engine
+files beside the editor; the program is `AGSEditor --resave`; several objects are edited at once, from the
+tree (decision 13). A property that `set` refuses has a read-only row and no cell yet, and a color, a sprite
+and a view are typed as numbers: their choosers come with the slices of their panes. After the user's try,
+General Settings and Default Setup of row 4 open as documents with a full grid already; row 4 keeps what
+their grids lack (a date cell, the refused properties' cells).
 
 | # | Slice | Moves into the core | Proof | Done when |
 |---|---|---|---|---|

@@ -86,6 +86,25 @@ items are in OPEN.md ("6.3 MCP").
   native sprite set), `PaletteImage` (an 8-bit palette PNG as indices and palette: Avalonia's and GDI+'s
   decoders give colors). Opening a room in the program reads and never writes: a missing image is shown as
   empty and named in the document.
+- **The program's grid, undo and save.** `OpenProject` holds the game, its `CommandStack` (`Changes`) and what
+  a save needs (`Save`). `PropertyGridViewModel` shows what was selected last, the tree's nodes or a room's
+  layer item (`MainWindowViewModel.SelectTreeNodes`, `SelectFromRoom`): its rows are
+  `PropertyAccess.Describe`'s, those that every selected object has, and a row's cell is chosen from the
+  description (`PropertyRowViewModel.CellKindOf`). **A cell writes through `PropertyRowViewModel.Commit`
+  alone**: a `SetPropertiesCommand` per object (its path from `EntityPaths.PathOf`), a `CommandGroup` for
+  several, run on the stack; a refusal stays in the row. **After every command, an undo and a redo included,
+  `MainWindowViewModel.AfterCommand` makes the statics, the tree, the room documents and the grid again**: a
+  view never patches itself after its own edit. The grid then keeps its row objects when the same rows are
+  listed (focus and scroll offset stay) and builds them again otherwise. **General Settings and Default Setup
+  open as documents** (`PropertySheetDocumentViewModel`: a grid of its own over the one object, the same view),
+  as the WinForms editor's `BigPropertySheet` panes, and the side grid leaves them out; another object that is
+  to open so needs its line in `PropertySheetDocumentViewModel.IsSheet` alone. The names' column of a grid is
+  a share of its width (`NameShare`, half; `NameWidth` is computed). A question or a message goes through
+  `IUserDialogs`, which a test replaces. `AGSEditor --resave <Game.agf>` (`/resave` too) loads and saves
+  before Avalonia starts, so it needs no display: `compare_projects.py` runs it as the editor.
+- **What a save writes for the components** (`ProjectSections`, core): the 26 `<Component>` sections of
+  `Game.agf` and `DebugLog` of `Game.agf.user`, with what the WinForms components write into them, for a
+  front end that has no such component. A component that starts to write something is added there.
 - **One answer on every framework and system** (`AGS.Types/Utilities.cs`, `RuntimeDifferencesTests`): text
   without a named encoding is read with `Utilities.AnsiEncoding`, never `Encoding.Default` (UTF-8 on .NET); an
   encoding is found with `Utilities.EncodingFromName`, and a file that may be in a code page is read after
@@ -126,12 +145,22 @@ one is open or a build runs.
 - **The model part of a property edit is in `EditRules`**: what refuses a value (`CheckName` on the value asked
   for, `CheckHeld` on what the property holds after its setter), the follow-up (`Applied`) and what `set` does not
   take (`Refusal`).
-- Every edit of the main property grid passes `GridEdits.TakeBackRefused` before a component hears of it, and `set`
-  passes the same rules: a check or a follow-up written into a component's handler is not seen by `set`.
-- A value is what the property grid shows and takes (`PropertyAccess`).
-- `ChangesAgainstFilesTests` sweeps every settable property (set, undo: the files are current) and
-  `GridParityTests` compares `set` with the same edit in a real `PropertyGrid`: a new property passes both or is
-  refused.
+- Every edit of the WinForms property grid passes `GridEdits.TakeBackRefused` before a component hears of it, and
+  `set` passes the same rules: a check or a follow-up written into a component's handler is not seen by `set`.
+  The Avalonia grid has no path of its own: its cells run `SetPropertiesCommand`.
+- A value is what the property grid shows and takes (`PropertyAccess`); a cell's kind comes from
+  `PropertyDescription.Kind` (`PropertyAccess.KindsOfEditors`: an `[Editor]` name without a row there has no
+  kind).
+- **The model's statics of the open game** (the lists of eight type converters, the range of the mask
+  resolutions, the color mode, the color mapper, the cursors of the interaction schema) **are set by
+  `GameStatics.Fill(game)` and nowhere else**: a front end calls it after a load and after a change of a list
+  it reads. A new static of the model gets its line there and in `GameStaticsTests`.
+- **Several commands as one step are a `CommandGroup`:** a member that changes nothing is left out, a member
+  that fails takes the others back.
+- `ChangesAgainstFilesTests` sweeps every settable property (set, undo: the files are current),
+  `PropertyGridSweepTests` runs the same sweep (`PropertySweep`) through the Avalonia grid's cells, and
+  `GridParityTests` compares `set` with the same edit in a real `PropertyGrid`: a new property passes all
+  three or is refused.
 
 ## Making and deleting elements
 

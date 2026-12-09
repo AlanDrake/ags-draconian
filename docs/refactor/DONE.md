@@ -464,6 +464,17 @@ a. [x] `Script/refactor_metrics.py` reads a ninja log; the total and the median 
    `RoomMaskColors`, `RoomItemBounds` and `RoomLayers` in the core, which the WinForms components and
    filters call; in the program the tree and a room's document behind `Dock.Avalonia`, the views in XAML,
    56 icons as vector drawings. The checks by hand of AVALONIA.md 3.3 are the user's (OPEN.md "6.8 slice 1").
+4. [x] **Slice 2** (LOG.md "6.8 slice 2"; AVALONIA.md 5). *The plan's text:* properties, events, undo and
+   save: a grid over `PropertyAccess.Describe`, edits through `SetPropertiesCommand` and `CommandStack`, the
+   Events tab from `GameObjectEvents`, `ProjectFile.Save`; into the core the converters' lists as one
+   function, `GridEdits` and the `<Component>` sections of `Game.agf`. *As built:* `GameStatics.Fill`,
+   `EntityPaths.PathOf`, `CommandGroup` (several objects, one step) and `ProjectSections` in the core;
+   `GridEdits` stays in the WinForms editor (it names `GridItem`, and the new grid writes commands, which
+   pass the same rules); a load keeps the project's build targets; in the program the grid with its two
+   tabs, undo and redo, the menu, the save, the question at close and `--resave`. No cell yet for a
+   property that `set` refuses, no chooser for a color, a sprite or a view (OPEN.md "6.8 slice 2"). After the
+   user's try: the names' column is a share of the grid's width, and General Settings and Default Setup
+   open as documents with a full grid, as in the WinForms editor (slice 4 listed them).
 
 - [x] **6.9 Room editor layer tree:** the last planned WinForms UI change, done before 6.8 so the Avalonia front
   end ports one settled design: the breadcrumb bar became a tree on the left of the room pane (`RoomLayerTree`
