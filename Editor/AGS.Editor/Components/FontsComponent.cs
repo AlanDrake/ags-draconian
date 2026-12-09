@@ -176,7 +176,7 @@ namespace AGS.Editor.Components
                 {
                     doc.Name = ((FontEditor)doc.Control).ItemToEdit.WindowTitle;
                 }
-                FontTypeConverter.SetFontList(_agsEditor.CurrentGame.Fonts);
+                GameStatics.Fill(_agsEditor.CurrentGame);
             }
             // Every other property changes the font's glyphs, as PropertyChanged says
             bool fontStyleChanged = HasChange(changes, "PointSize") || HasChange(changes, "SizeMultiplier");
@@ -201,7 +201,7 @@ namespace AGS.Editor.Components
                     doc.Name = ((FontEditor)doc.Control).ItemToEdit.WindowTitle;
                 }
 
-                FontTypeConverter.SetFontList(_agsEditor.CurrentGame.Fonts);
+                GameStatics.Fill(_agsEditor.CurrentGame);
                 return;
             }
 
@@ -286,8 +286,7 @@ namespace AGS.Editor.Components
             _fileWatcher.EnableRaisingEvents = true;
 
             RePopulateTreeView();
-            FontFileTypeConverter.SetFontFileList(_agsEditor.CurrentGame.FontFiles);
-            FontTypeConverter.SetFontList(_agsEditor.CurrentGame.Fonts);
+            GameStatics.Fill(_agsEditor.CurrentGame);
         }
         
         public override void GameSettingsChanged()
@@ -391,7 +390,7 @@ namespace AGS.Editor.Components
             _guiController.ProjectTree.AddTreeLeaf(this, GetNodeID(newItem), GetNodeLabel(newItem), "FontFileIcon");
             _guiController.ProjectTree.SelectNode(this, GetNodeID(newItem));
             ShowOrAddPane(newItem);
-            FontFileTypeConverter.SetFontFileList(game.FontFiles);
+            GameStatics.Fill(game);
         }
 
         /// <summary>
@@ -509,7 +508,7 @@ namespace AGS.Editor.Components
 
                 game.FilesAddedOrRemoved = true;
                 RePopulateTreeView(GetNodeID(fontFile));
-                FontFileTypeConverter.SetFontFileList(game.FontFiles);
+                GameStatics.Fill(game);
             }
 
             // Notify components about updated font(s).
@@ -532,7 +531,7 @@ namespace AGS.Editor.Components
             game.FontFiles.Remove(removedFile);
             game.FilesAddedOrRemoved = true;
             RePopulateTreeView(FONT_FILES_FOLDER_NODE_ID);
-            FontFileTypeConverter.SetFontFileList(game.FontFiles);
+            GameStatics.Fill(game);
         }
 
         private void AddNewFont(Game game, FontFile sourceFontFile = null, bool selectRefNode = false)
@@ -544,7 +543,7 @@ namespace AGS.Editor.Components
             AddFontNode(newItem);
             _guiController.ProjectTree.SelectNode(this, GetNodeID(newItem, selectRefNode));
             ShowOrAddPane(newItem);
-            FontTypeConverter.SetFontList(game.Fonts);
+            GameStatics.Fill(game);
         }
 
         private void DeleteFont(Game game, AGS.Types.Font removedFont)
@@ -565,7 +564,7 @@ namespace AGS.Editor.Components
             game.Fonts.Remove(removedFont);
             Factory.NativeProxy.OnFontDeleted(game, removingID);
             RePopulateTreeView(FONTS_FOLDER_NODE_ID);
-            FontTypeConverter.SetFontList(game.Fonts);
+            GameStatics.Fill(game);
         }
 
         private int FontImportSize(AGS.Types.Font font)

@@ -11,8 +11,8 @@ namespace AGS.Editor
     /// <summary>
     /// A copy of the sample project (Game.agf and the data.xml of room 1) in a folder of a test's own,
     /// loaded with ProjectFile.Load and saved once, as the editor would have it after its first save, with
-    /// the static state that the editor's components fill when a game is loaded: the converters' lists and
-    /// the cursors' interaction schema.
+    /// the static state that a front end fills when a game is loaded (GameStatics.Fill): the converters'
+    /// lists, the color conversions and the cursors' interaction schema.
     /// The project's folder is the current directory of a load, a save and the tests of the files
     /// (Enter), as in the editor; two projects of one test take turns.
     /// </summary>
@@ -152,23 +152,10 @@ namespace AGS.Editor
             return project;
         }
 
-        // What the editor's components set when a game is loaded (AudioComponent, FontsComponent,
-        // GuiComponent, RoomsComponent, ScriptsComponent, TranslationsComponent, SettingsComponent,
-        // CursorsComponent); the statics hold one game's lists for the whole process
+        // The statics hold one game's lists for the whole process
         public void FillStaticState()
         {
-            AudioClipTypeConverter.SetAudioClipList(Game.RootAudioClipFolder.GetAllAudioClipsFromAllSubFolders());
-            AudioClipTypeTypeConverter.SetAudioClipTypeList(Game.AudioClipTypes);
-            FontFileTypeConverter.SetFontFileList(Game.FontFiles);
-            FontTypeConverter.SetFontList(Game.Fonts);
-            GUIIndexTypeConverter.SetGUIList(Game.GUIs);
-            RoomListTypeConverter.SetRoomList(Game.Rooms);
-            RoomMaskResolutionTypeConverter.SetResolutionRange(1, 4);
-            ScriptListTypeConverter.SetScriptList(Game.ScriptsAndHeaders);
-            TranslationListTypeConverter.SetTranslationsList(Game.Translations);
-            CustomColorConverter.ColorMode = Game.Settings.ColorDepth;
-            AGSColor.ColorMapper = new GameColorMapper(Game);
-            EditRules.SyncCursorsWithInteractionSchema(Game.Cursors, InteractionSchema.Instance);
+            GameStatics.Fill(Game);
         }
 
         public void Enter()
@@ -398,38 +385,6 @@ namespace AGS.Editor
             }
             RecordNewlyHeldRooms(heldBefore);
             return objects;
-        }
-    }
-
-    /// <summary>
-    /// The editor's ColorMapper on a game of the test's own (the editor's reads AGSEditor.CurrentGame).
-    /// </summary>
-    internal sealed class GameColorMapper : IColorMapper
-    {
-        private readonly Game _game;
-
-        public GameColorMapper(Game game)
-        {
-            _game = game;
-        }
-
-        public int MapRgbColorToAgsColorNumber(System.Drawing.Color rgbColor)
-        {
-            if (_game.Settings.ColorDepth == GameColorDepth.Palette)
-            {
-                return GameColors.FindNearestColorInGamePalette(rgbColor, _game.Palette);
-            }
-            return GameColors.ColorToAgsColorNumberDirect(rgbColor);
-        }
-
-        public System.Drawing.Color MapAgsColorNumberToRgbColor(int agsColorNumber)
-        {
-            if (_game.Settings.ColorDepth == GameColorDepth.Palette)
-            {
-                return agsColorNumber < 0 || agsColorNumber >= _game.Palette.Length ?
-                    System.Drawing.Color.FromArgb(0) : _game.Palette[agsColorNumber].Color;
-            }
-            return GameColors.AgsColorNumberToColorDirect(agsColorNumber);
         }
     }
 }

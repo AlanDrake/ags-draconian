@@ -82,7 +82,7 @@ namespace AGS.Editor.Components
                 newNodeID = AddSingleItem(newGui, GetNodeIDForFolder(FindFolderThatContainsItem(GetRootFolder(), _guiRightClicked)));
             else
                 newNodeID = AddSingleItem(newGui, _rightClickedID);
-            GUIIndexTypeConverter.SetGUIList(_agsEditor.CurrentGame.GUIs);
+            GameStatics.Fill(_agsEditor.CurrentGame);
             _guiController.ProjectTree.SelectNode(this, newNodeID);
             ShowOrAddPane(newGui);
             _agsEditor.CurrentGame.NotifyClientsGUIAddedOrRemoved(newGui);
@@ -109,7 +109,7 @@ namespace AGS.Editor.Components
                         GUI newGUI = ImportExport.ImportGUIFromFile(fileName, _agsEditor.CurrentGame);
                         newGUI.ID = _agsEditor.CurrentGame.RootGUIFolder.GetAllItemsCount();
                         AddSingleItem(newGUI);
-                        GUIIndexTypeConverter.SetGUIList(_agsEditor.CurrentGame.GUIs);
+                        GameStatics.Fill(_agsEditor.CurrentGame);
                         _agsEditor.CurrentGame.NotifyClientsGUIAddedOrRemoved(newGUI);
                     }
                     catch (Exception ex)
@@ -144,7 +144,7 @@ namespace AGS.Editor.Components
                 {
                     _agsEditor.CurrentGame.NotifyClientsGUIAddedOrRemoved(_guiRightClicked);
                     DeleteSingleItem(_guiRightClicked);
-                    GUIIndexTypeConverter.SetGUIList(_agsEditor.CurrentGame.GUIs);
+                    GameStatics.Fill(_agsEditor.CurrentGame);
                 }
             }
             else if (controlID == COMMAND_COPY_ITEM)
@@ -231,7 +231,7 @@ namespace AGS.Editor.Components
             {
                 ClosePane(item);
             }
-            GUIIndexTypeConverter.SetGUIList(_agsEditor.CurrentGame.GUIs);
+            GameStatics.Fill(_agsEditor.CurrentGame);
         }
 
         // A command's control: the GUI's pane drops a removed one from its selection and shows the GUI again
@@ -309,7 +309,7 @@ namespace AGS.Editor.Components
             else
                 RePopulateTreeView(GetNodeID(item)); // currently this is the only way to update tree item ids
 
-            GUIIndexTypeConverter.RefreshGUIList();
+            GameStatics.Fill(_agsEditor.CurrentGame);
             GUIChangedID?.Invoke(item, oldID); // invoke even if only name changed, may need to refresh property view
 
             foreach (ContentDocument doc in _documents.Values)
@@ -395,7 +395,7 @@ namespace AGS.Editor.Components
             _documents.Clear();
 
             RePopulateTreeView();
-            GUIIndexTypeConverter.SetGUIList(_agsEditor.CurrentGame.GUIs);
+            GameStatics.Fill(_agsEditor.CurrentGame);
         }
 
         public override void GameSettingsChanged()
@@ -428,7 +428,7 @@ namespace AGS.Editor.Components
         {
             GUI itemBeingEdited = ((GUIEditor)_guiController.ActivePane.Control).GuiToEdit;
             RePopulateTreeView(GetNodeID(itemBeingEdited));
-            GUIIndexTypeConverter.SetGUIList(_agsEditor.CurrentGame.GUIs);
+            GameStatics.Fill(_agsEditor.CurrentGame);
         }
 
         private string GetNodeID(GUI item)

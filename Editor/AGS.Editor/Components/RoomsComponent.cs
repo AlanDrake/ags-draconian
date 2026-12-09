@@ -206,7 +206,7 @@ namespace AGS.Editor.Components
             {
                 _agsEditor.CurrentGame.RootRoomFolder.Sort(true);
                 RePopulateTreeView();
-                RoomListTypeConverter.SetRoomList(_agsEditor.CurrentGame.Rooms);
+                GameStatics.Fill(_agsEditor.CurrentGame);
             }
             else if (controlID == COMMAND_DEBUG_ONLY_ROOM)
             {
@@ -379,7 +379,7 @@ namespace AGS.Editor.Components
                 return;
 
             RenameRoom(oldNumber, newNumber);
-            RoomListTypeConverter.RefreshRoomList();
+            GameStatics.Fill(_agsEditor.CurrentGame);
         }
 
         protected override void DeleteResourcesUsedByItem(IRoom item)
@@ -398,7 +398,7 @@ namespace AGS.Editor.Components
             if (!DeleteRoomFiles(roomToDelete))
                 return false;
 
-            RoomListTypeConverter.SetRoomList(_agsEditor.CurrentGame.Rooms);
+            GameStatics.Fill(_agsEditor.CurrentGame);
             _agsEditor.CurrentGame.FilesAddedOrRemoved = true;
             return true;
         }
@@ -651,7 +651,7 @@ namespace AGS.Editor.Components
                 var nodeId = AddSingleItem(newRoom);
 				_agsEditor.CurrentGame.FilesAddedOrRemoved = true;
                 RePopulateTreeView(nodeId);
-                RoomListTypeConverter.SetRoomList(_agsEditor.CurrentGame.Rooms);
+                GameStatics.Fill(_agsEditor.CurrentGame);
                 _guiController.ShowMessage("Room file imported successfully as room " + newRoomNumber + ".", MessageBoxIcon.Information);
             }
             catch (Exception ex)
@@ -790,7 +790,7 @@ namespace AGS.Editor.Components
                 string newNodeID = AddSingleItem(newRoom);
                 _agsEditor.CurrentGame.FilesAddedOrRemoved = true;
                 _guiController.ProjectTree.SelectNode(this, newNodeID);
-                RoomListTypeConverter.SetRoomList(_agsEditor.CurrentGame.Rooms);
+                GameStatics.Fill(_agsEditor.CurrentGame);
             }
             catch (Exception ex)
             {
@@ -1470,7 +1470,7 @@ namespace AGS.Editor.Components
                 int numberRequested = _loadedRoom.Number;
                 _loadedRoom.Number = Convert.ToInt32(oldValue);
                 RenameRoom(_loadedRoom.Number, numberRequested);
-                RoomListTypeConverter.RefreshRoomList();
+                GameStatics.Fill(_agsEditor.CurrentGame);
             }
 
             if ((propertyName == Room.PROPERTY_NAME_MASKRESOLUTION) && (_loadedRoom != null))
@@ -1488,7 +1488,7 @@ namespace AGS.Editor.Components
             {
                 return;
             }
-            RoomListTypeConverter.RefreshRoomList();
+            GameStatics.Fill(_agsEditor.CurrentGame);
             ContentDocument doc;
             if (_roomScriptEditors.TryGetValue(roomNumber, out doc) && doc != null)
             {
@@ -1801,9 +1801,7 @@ namespace AGS.Editor.Components
             _roomScriptEditors.Clear();
 
             RePopulateTreeView();
-            RoomListTypeConverter.SetRoomList(_agsEditor.CurrentGame.Rooms);
-            // Allow room mask resolutions from 1:1 to 1:4
-            RoomMaskResolutionTypeConverter.SetResolutionRange(1, 4);
+            GameStatics.Fill(_agsEditor.CurrentGame);
         }
 
         private int GetRoomNumberForFileName(string fileName, bool isDebugExecutionPoint)

@@ -132,13 +132,13 @@ namespace AGS.Editor.Components
         private void Events_GamePostLoad(Game game)
         {
             ColorUIEditor.ColorMode = game.Settings.ColorDepth;
-            CustomColorConverter.ColorMode = game.Settings.ColorDepth;
+            GameStatics.Fill(game);
         }
 
         private void Events_GameSettingsChanged()
         {
             ColorUIEditor.ColorMode = _agsEditor.CurrentGame.Settings.ColorDepth;
-            CustomColorConverter.ColorMode = _agsEditor.CurrentGame.Settings.ColorDepth;
+            GameStatics.Fill(_agsEditor.CurrentGame);
         }
     }
 }

@@ -101,7 +101,7 @@ namespace AGS.Editor.Components
                 {
                     ScriptAndHeader chosenItem = _agsEditor.CurrentGame.RootScriptFolder.GetScriptAndHeaderByName(_rightClickedScript, true);
                     DeleteSingleItem(chosenItem);
-                    ScriptListTypeConverter.SetScriptList(Factory.AGSEditor.CurrentGame.ScriptsAndHeaders);
+                    GameStatics.Fill(Factory.AGSEditor.CurrentGame);
                 }
             }
             else if (controlID == MENU_COMMAND_IMPORT)
@@ -137,7 +137,7 @@ namespace AGS.Editor.Components
             {
                 var scripts = AddNewScript("NewScript", "// new module header\r\n", "// new module script\r\n");
                 AddSingleItem(scripts);
-                ScriptListTypeConverter.SetScriptList(Factory.AGSEditor.CurrentGame.ScriptsAndHeaders);
+                GameStatics.Fill(Factory.AGSEditor.CurrentGame);
                 _guiController.ProjectTree.BeginLabelEdit(this, ITEM_COMMAND_PREFIX + scripts.Script.NameForLabelEdit);
             }
 			else if (controlID == COMMAND_OPEN_GLOBAL_HEADER)
@@ -504,7 +504,7 @@ namespace AGS.Editor.Components
             if (!string.IsNullOrEmpty(lastAddedScriptNodeID))
             {
                 RePopulateTreeView(lastAddedScriptNodeID);
-                ScriptListTypeConverter.SetScriptList(Factory.AGSEditor.CurrentGame.ScriptsAndHeaders);
+                GameStatics.Fill(Factory.AGSEditor.CurrentGame);
             }
 
             if (errors.Count > 0)
@@ -524,7 +524,7 @@ namespace AGS.Editor.Components
             newScripts[1].SaveToDisk();
             ScriptAndHeader scripts = new ScriptAndHeader(newScripts[0], newScripts[1]);
             AddSingleItem(scripts);
-            ScriptListTypeConverter.SetScriptList(Factory.AGSEditor.CurrentGame.ScriptsAndHeaders);
+            GameStatics.Fill(Factory.AGSEditor.CurrentGame);
             _agsEditor.CurrentGame.FilesAddedOrRemoved = true;
             foreach (Script script in newScripts)
                 AutoComplete.ConstructCache(script, _agsEditor.GetImportedScriptHeaders(script));
@@ -767,7 +767,7 @@ namespace AGS.Editor.Components
             _editors.Clear();
 
             RePopulateTreeView(null);
-            ScriptListTypeConverter.SetScriptList(Factory.AGSEditor.CurrentGame.ScriptsAndHeaders);
+            GameStatics.Fill(Factory.AGSEditor.CurrentGame);
         }
 
         public override void GameSettingsChanged()
@@ -889,7 +889,7 @@ namespace AGS.Editor.Components
             }
 
             RePopulateTreeView(GetNodeID(renamedScript));
-            ScriptListTypeConverter.SetScriptList(Factory.AGSEditor.CurrentGame.ScriptsAndHeaders);
+            GameStatics.Fill(Factory.AGSEditor.CurrentGame);
         }
 
         protected override ProjectTreeItem CreateTreeItemForItem(ScriptAndHeader item)

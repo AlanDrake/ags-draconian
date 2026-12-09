@@ -236,7 +236,7 @@ namespace AGS.Editor.Components
                 _agsEditor.CurrentGame.AudioClipTypes.Remove(typeToDelete);
                 AdjustAudioTypeIDsAfterDeletingOne(typeToDelete);
                 RePopulateTreeView(AUDIO_TYPES_FOLDER_NODE_ID);
-                AudioClipTypeTypeConverter.RefreshAudioClipTypeList();
+                GameStatics.Fill(_agsEditor.CurrentGame);
             }
         }
 
@@ -288,7 +288,7 @@ namespace AGS.Editor.Components
             _agsEditor.CurrentGame.AudioClipTypes.Add(newClipType);
             string newNodeID = AddTreeNodeForAudioClipType(newClipType);
             _guiController.ProjectTree.BeginLabelEdit(this, newNodeID);
-            AudioClipTypeTypeConverter.RefreshAudioClipTypeList();
+            GameStatics.Fill(_agsEditor.CurrentGame);
         }
 
         public override IList<string> GetManagedScriptElements()
@@ -373,7 +373,7 @@ namespace AGS.Editor.Components
             if (lastAddedNodeId != null)
             {
                 RePopulateTreeView(lastAddedNodeId);
-                AudioClipTypeConverter.SetAudioClipList(_agsEditor.CurrentGame.RootAudioClipFolder.GetAllAudioClipsFromAllSubFolders());
+                GameStatics.Fill(_agsEditor.CurrentGame);
             }
         }
 
@@ -484,9 +484,7 @@ namespace AGS.Editor.Components
                 CreateDefaultAudioClipTypes();
             }
 
-            IList<AudioClip> allAudio = _agsEditor.CurrentGame.RootAudioClipFolder.GetAllAudioClipsFromAllSubFolders();
-            AudioClipTypeTypeConverter.SetAudioClipTypeList(_agsEditor.CurrentGame.AudioClipTypes);
-            AudioClipTypeConverter.SetAudioClipList(allAudio);
+            GameStatics.Fill(_agsEditor.CurrentGame);
 
             RePopulateTreeView();
         }
@@ -776,7 +774,7 @@ namespace AGS.Editor.Components
             {
                 // this must be first because the AudioClipType prefix
                 // is also the AudioClip prefix if we don't check this!
-                AudioClipTypeTypeConverter.RefreshAudioClipTypeList();
+                GameStatics.Fill(_agsEditor.CurrentGame);
             }
             else if ((commandID.StartsWith(ITEM_COMMAND_PREFIX)) &&
                 (!commandID.StartsWith(NODE_ID_PREFIX_FOLDER)))
@@ -806,7 +804,7 @@ namespace AGS.Editor.Components
                 ChangeItemLabel(GetNodeID(item), GetNodeLabel(item));
             else
                 RePopulateTreeView(GetNodeID(item)); // currently this is the only way to update tree item ids
-            AudioClipTypeConverter.RefreshAudioClipList();
+            GameStatics.Fill(_agsEditor.CurrentGame);
         }
 
         public override void PropertiesChangedByCommand(object target, IReadOnlyList<PropertyChange> changes, bool undone)
@@ -820,7 +818,7 @@ namespace AGS.Editor.Components
                 string oldNodeID = ITEM_COMMAND_PREFIX + (string)ValueBefore(rename, undone);
                 string selected = _guiController.ProjectTree.SelectedNodeID;
                 RePopulateTreeView(selected == null || selected == oldNodeID ? GetNodeID(clip) : selected);
-                AudioClipTypeConverter.RefreshAudioClipList();
+                GameStatics.Fill(_agsEditor.CurrentGame);
             }
             if (target is AudioClipType && HasChange(changes, "Name"))
             {
@@ -988,7 +986,7 @@ namespace AGS.Editor.Components
             }
 
             DeleteResourcesForAudioClip(clip);
-            AudioClipTypeConverter.SetAudioClipList(_agsEditor.CurrentGame.RootAudioClipFolder.GetAllAudioClipsFromAllSubFolders());
+            GameStatics.Fill(_agsEditor.CurrentGame);
         }
 
         private void DeleteResourcesForAudioClip(AudioClip clipToDelete)

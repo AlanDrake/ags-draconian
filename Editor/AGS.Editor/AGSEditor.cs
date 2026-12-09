@@ -77,7 +77,6 @@ namespace AGS.Editor
         private Tasks _tasks = new Tasks();
         private IEngineCommunication _engineComms;
         private DebugController _debugger;
-        private ColorMapper _colorMapper;
 		private bool _applicationStarted = false;
         private FileStream _lockFile = null;
 
@@ -197,11 +196,6 @@ namespace AGS.Editor
             get { return _debugger; }
         }
 
-        public ColorMapper ColorMapper
-        {
-            get { return _colorMapper; }
-        }
-
 		public bool ApplicationStarted
 		{
             get { return _applicationStarted; }
@@ -223,10 +217,9 @@ namespace AGS.Editor
                 // the parent folder, so don't try too hard to force this
             }
 
-            _colorMapper = new ColorMapper(this);
-            AGSColor.ColorMapper = _colorMapper;
-
+            // The one game of the editor's process: a load reads the project into it
             _game = new Game();
+            GameStatics.Fill(_game);
             _engineComms = new NamedPipesEngineCommunication();
             _debugger = new DebugController(_engineComms);
             _debugger.BreakAtLocation += _debugger_BreakAtLocation;

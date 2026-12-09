@@ -52,7 +52,7 @@ namespace AGS.Editor
                 // the GUIs that a setting can name, by ID, as get gives them
                 if (e.Command is ListChangeCommand && ((ListChangeCommand)e.Command).ListPath == "GUIs")
                 {
-                    GUIIndexTypeConverter.SetGUIList(_project.Game.GUIs);
+                    GameStatics.Fill(_project.Game);
                 }
             };
         }

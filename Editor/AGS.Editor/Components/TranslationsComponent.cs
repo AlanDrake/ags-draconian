@@ -422,7 +422,7 @@ namespace AGS.Editor.Components
 						_agsEditor.DeleteFileOnDisk(_itemRightClicked.FileName);
                     }
                     RePopulateTreeView();
-                    TranslationListTypeConverter.SetTranslationsList(_agsEditor.CurrentGame.Translations);
+                    GameStatics.Fill(_agsEditor.CurrentGame);
                 }
             }
             else
@@ -503,7 +503,7 @@ namespace AGS.Editor.Components
             _documents.Clear();
             */
             RePopulateTreeView();
-            TranslationListTypeConverter.SetTranslationsList(_agsEditor.CurrentGame.Translations);
+            GameStatics.Fill(_agsEditor.CurrentGame);
         }
 
         private void _timer_Tick(object sender, EventArgs e)
@@ -536,7 +536,7 @@ namespace AGS.Editor.Components
                     }
                 }
             }
-            TranslationListTypeConverter.SetTranslationsList(_agsEditor.CurrentGame.Translations);
+            GameStatics.Fill(_agsEditor.CurrentGame);
         }
 
         private void ProjectTree_OnAfterLabelEdit(string commandID, ProjectTreeItem treeItem)
