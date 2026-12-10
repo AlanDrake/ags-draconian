@@ -52,7 +52,6 @@ namespace AGS.Editor.Components
             _fileTypeMappings.Add(".s3m", AudioClipFileType.MOD);
             _fileTypeMappings.Add(".it", AudioClipFileType.MOD);
 
-            _agsEditor.PreCompileGame += _agsEditor_PreCompileGame;
 
             RecreateDocument();
             _guiController.RegisterIcon("AGSAudioClipsIcon", Resources.ResourceManager.GetIcon("audio.ico"));
@@ -520,36 +519,6 @@ namespace AGS.Editor.Components
             }
         }
 
-        private void SetActualAudioClipProperties(AudioClip clip, int inheritedVolume, bool inheritedRepeat, AudioClipPriority inheritedPriority)
-        {
-            if (clip.DefaultPriority == AudioClipPriority.Inherit)
-            {
-                clip.ActualPriority = inheritedPriority;
-            }
-            else
-            {
-                clip.ActualPriority = clip.DefaultPriority;
-            }
-
-            if (clip.DefaultRepeat == InheritableBool.Inherit)
-            {
-                clip.ActualRepeat = inheritedRepeat;
-            }
-            else
-            {
-                clip.ActualRepeat = (clip.DefaultRepeat == InheritableBool.True);
-            }
-
-            if (clip.DefaultVolume < 0)
-            {
-                clip.ActualVolume = inheritedVolume;
-            }
-            else
-            {
-                clip.ActualVolume = clip.DefaultVolume;
-            }
-        }
-
         private void CommandForceReimportOfAudioClip(AudioClip clip)
         {
             if (!ForceReimportOfAudioClip(clip))
@@ -694,78 +663,6 @@ namespace AGS.Editor.Components
             {
                 Factory.GUIController.ShowMessage($"No audio clips with the matching old paths found, no changes were made.", MessageBoxIcon.Information);
             }
-        }
-
-        private void AddAudioClipToListIfFileNeedsToBeCopiedFromSource(AudioClip clip, PreCompileGameEventArgs evArgs, List<AudioClip> filesToCopy, List<string> fileNamesToUpdate)
-        {
-            string compiledFileName = clip.CacheFileName;
-            if (File.Exists(clip.SourceFileName))
-            {
-                bool needToCopy = false;
-                if ((!File.Exists(compiledFileName)) || (evArgs.ForceRebuild))
-                {
-                    needToCopy = true;
-                }
-                else if (File.GetLastWriteTimeUtc(compiledFileName) != File.GetLastWriteTimeUtc(clip.SourceFileName))
-                {
-                    needToCopy = true;
-                }
-
-                if (needToCopy)
-                {
-                    filesToCopy.Add(clip);
-                    fileNamesToUpdate.Add(compiledFileName);
-                }
-            }
-            else if (!File.Exists(compiledFileName))
-            {
-                evArgs.AllowCompilation = false;
-                evArgs.Errors.Add(new CompileError(clip.ScriptName + " file missing: " + clip.SourceFileName));
-            }
-        }
-
-        private void PerformPreCompilationStepForFolder(AudioClipFolder folder, PreCompileGameEventArgs evArgs, List<AudioClip> filesToCopy, List<string> fileNamesToUpdate, int inheritedVolume, bool inheritedRepeat, AudioClipPriority inheritedPriority)
-        {
-            if (folder.DefaultPriority != AudioClipPriority.Inherit)
-            {
-                inheritedPriority = folder.DefaultPriority;
-            }
-            if (folder.DefaultRepeat != InheritableBool.Inherit)
-            {
-                inheritedRepeat = (folder.DefaultRepeat == InheritableBool.True) ? true : false;
-            }
-            if (folder.DefaultVolume >= 0)
-            {
-                inheritedVolume = folder.DefaultVolume;
-            }
-
-            foreach (AudioClip clip in folder.Items)
-            {
-                AddAudioClipToListIfFileNeedsToBeCopiedFromSource(clip, evArgs, filesToCopy, fileNamesToUpdate);
-                SetActualAudioClipProperties(clip, inheritedVolume, inheritedRepeat, inheritedPriority);
-            }
-
-            foreach (AudioClipFolder subFolder in folder.SubFolders)
-            {
-                PerformPreCompilationStepForFolder(subFolder, evArgs, filesToCopy, fileNamesToUpdate, inheritedVolume, inheritedRepeat, inheritedPriority);
-            }
-        }
-
-        private void _agsEditor_PreCompileGame(PreCompileGameEventArgs evArgs)
-        {
-            List<AudioClip> filesToCopy = new List<AudioClip>();
-            List<string> fileNamesToUpdate = new List<string>();
-            PerformPreCompilationStepForFolder(_agsEditor.CurrentGame.RootAudioClipFolder, evArgs, filesToCopy, fileNamesToUpdate, 100, false, AudioClipPriority.Normal);
-
-            if (_agsEditor.AttemptToGetWriteAccess(fileNamesToUpdate))
-            {
-                for (int i = 0; i < filesToCopy.Count; i++)
-                {
-                    Utilities.CopyFileAndSetDestinationWritable(filesToCopy[i].SourceFileName, fileNamesToUpdate[i]);
-                }
-            }
-
-            _agsEditor.CurrentGame.UpdateAudioClipMap();
         }
 
         private void ProjectTree_OnAfterLabelEdit(string commandID, ProjectTreeItem treeItem)

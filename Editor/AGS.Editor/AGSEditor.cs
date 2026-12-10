@@ -40,8 +40,8 @@ namespace AGS.Editor
 
         public const string OUTPUT_DIRECTORY = ProjectFormat.OUTPUT_DIRECTORY;
         public const string DATA_OUTPUT_DIRECTORY = ProjectFormat.DATA_OUTPUT_DIRECTORY;
-        public const string DEBUG_OUTPUT_DIRECTORY = "_Debug"; // the run layout of the Run commands (agsbuild --data-only)
-        public const string DEBUG_ROOMS_DIRECTORY = "Rooms"; // subfolder in DEBUG_OUTPUT_DIRECTORY for the compiled rooms
+        public const string DEBUG_OUTPUT_DIRECTORY = ProjectFormat.DEBUG_OUTPUT_DIRECTORY;
+        public const string DEBUG_ROOMS_DIRECTORY = ProjectFormat.DEBUG_ROOMS_DIRECTORY;
         public const string BUILD_TEMP_DIRECTORY = "_obj"; // agsbuild's intermediate files, cleared by each build
         public const string GAME_FILE_NAME = ProjectFormat.GAME_FILE_NAME;
         public const string LATEST_XML_VERSION = ProjectFormat.LATEST_XML_VERSION;
@@ -352,13 +352,7 @@ namespace AGS.Editor
 
         public IList<Script> GetAllScriptHeaders()
         {
-            List<Script> scripts = GetInternalScriptHeaders();
-
-            foreach (ScriptAndHeader script in _game.RootScriptFolder.AllItemsFlat)
-            {
-                scripts.Add(script.Header);
-            }
-            return scripts;
+            return ScriptImports.AllHeaders(_game, GetInternalScriptHeaders());
         }
 
         /// <summary>
@@ -368,13 +362,7 @@ namespace AGS.Editor
         /// </summary>
         public Script GetScriptHeaderFor(Script script)
         {
-            if (script.IsHeader) return script;
-            foreach (ScriptAndHeader sh in _game.RootScriptFolder.AllItemsFlat)
-            {
-                if (sh.Script.UniqueKey == script.UniqueKey)
-                    return sh.Header;
-            }
-            return null;
+            return ScriptImports.HeaderFor(_game, script);
         }
 
         /// <summary>
@@ -384,13 +372,17 @@ namespace AGS.Editor
         /// </summary>
         public List<Script> GetImportedScriptHeaders(Script script, bool onlyInternal = false)
         {
-            Script header = GetScriptHeaderFor(script);
-            int hkey = header != null ? header.UniqueKey : -1;
-            var allHeaders = onlyInternal ? GetInternalScriptHeaders() : GetAllScriptHeaders();
-            var list = allHeaders.TakeWhile(s => s.UniqueKey != hkey).ToList();
-            if (header != null)
-                list.Add(header);
-            return list;
+            return ScriptImports.ImportedHeaders(_game, script, GetInternalScriptHeaders(), onlyInternal);
+        }
+
+        /// <summary>
+        /// AutoComplete.ConstructCacheIfStale, with a module script's imported headers; a room's script without
+        /// them (the build's links, IProjectFrontEnd.MakeScriptDataCurrent).
+        /// </summary>
+        public void MakeScriptDataCurrent(Script script)
+        {
+            bool module = _game.ScriptsAndHeaders.GetScriptByFilename(script.FileName) == script;
+            AutoComplete.ConstructCacheIfStale(script, module ? GetImportedScriptHeaders(script) : null);
         }
 
         public void CreateDirectoryInProject(string directoryName)
@@ -486,176 +478,6 @@ namespace AGS.Editor
         }
 
         /// <summary>
-        /// Runs few optional script checks.
-        /// </summary>
-        private void RunGameScriptChecks(CompileMessages errors)
-        {
-            // Update autocomplete for all the script modules, if necessary
-            // TODO: this is not a ideal solution, as it's likely duplicating script parsing by the script compiler
-            // if done right after the compilation. Search for a better way later?
-            foreach (ScriptAndHeader scripts in _game.RootScriptFolder.AllItemsFlat)
-            {
-                AutoComplete.ConstructCacheIfStale(scripts.Script, null);
-            }
-
-            CheckGameScripts.Invoke(new GenericMessagesArgs(errors));
-        }
-
-        /// <summary>
-        /// Links the empty events of the game's objects and of the room loaded in its pane to the
-        /// functions of their default names (EventLinks), as one command on Changes, and reports each
-        /// link in the messages; before the save that precedes a build, which writes them (the rooms not
-        /// loaded are linked and written by the rooms component at PreCompileGame). The scripts are
-        /// brought up to date first: the panes' text, the files changed on disk, the autocomplete data
-        /// that is missing or stale.
-        /// </summary>
-        private void LinkEventHandlers(CompileMessages messages)
-        {
-            RefreshScriptsFromPanesAndDisk();
-            foreach (Script script in _game.RootScriptFolder.AllScriptsFlat.OrderBy(s => s.IsHeader ? 0 : 1))
-            {
-                AutoComplete.ConstructCacheIfStale(script, GetImportedScriptHeaders(script));
-            }
-            IRoomController rooms = (IRoomController)Factory.ComponentController.FindComponentThatImplementsInterface(typeof(IRoomController));
-            Room room = rooms != null ? rooms.CurrentRoom as Room : null;
-            IEnumerable<object> objects = EventLinks.GameObjects(_game);
-            if (room != null && room.Script != null)
-            {
-                AutoComplete.ConstructCacheIfStale(room.Script, null);
-                objects = objects.Concat(EventLinks.RoomObjects(room));
-            }
-
-            List<EventLink> links = EventLinks.Find(objects, EventLinks.ScriptData(_game, room));
-            if (links.Count == 0)
-            {
-                return;
-            }
-            _changes.Execute(new LinkHandlersCommand(links));
-            foreach (EventLink link in links)
-            {
-                messages.Add(new CompileInformation(link.Description));
-            }
-        }
-
-        private bool DoesGraphicDriverSupportPaletteEffects(GraphicsDriver driver)
-        {
-            switch (driver)
-            {
-                case GraphicsDriver.Software: return true;
-                case GraphicsDriver.D3D11: return false;
-                case GraphicsDriver.OpenGL: return false;
-                default: return false;
-            }
-        }
-
-        private void RunPreCompilationChecks(CompileMessages errors)
-        {
-            if (_game.PlayerCharacter == null)
-            {
-                errors.Add(new CompileError("No character has been set as the player character"));
-            }
-            else if (_game.FindRoomByID(_game.PlayerCharacter.StartingRoom) == null)
-            {
-                errors.Add(new CompileError($"The player character {_game.PlayerCharacter.ScriptName} has StartingRoom set to room {_game.PlayerCharacter.StartingRoom} which does not exist"));
-            }
-
-            if ((_game.Settings.ColorDepth == GameColorDepth.Palette) && !DoesGraphicDriverSupportPaletteEffects(_game.DefaultSetup.GraphicsDriver))
-            {
-                errors.Add(new CompileWarning(
-                    string.Format("{0} selected as a default graphics driver may not be well suited for a 256-color game. Consider Software driver instead.",
-                        Types.Utilities.GetEnumValueDescription(_game.DefaultSetup.GraphicsDriver))));
-            }
-
-			if ((_game.Settings.ColorDepth == GameColorDepth.Palette) &&
-				(_game.Settings.RoomTransition == RoomTransitionStyle.CrossFade))
-			{
-				errors.Add(new CompileError("You cannot use the CrossFade room transition with 256-color games"));
-			}
-
-			if ((_game.Settings.DialogOptionsGUI < 0) ||
-				(_game.Settings.DialogOptionsGUI >= _game.RootGUIFolder.GetAllItemsCount()))
-			{
-				if (_game.Settings.DialogOptionsGUI != 0)
-				{
-					errors.Add(new CompileError("Invalid GUI number set for Dialog Options GUI"));
-				}
-			}
-
-			foreach (Character character in _game.RootCharacterFolder.AllItemsFlat)
-			{
-				AGS.Types.View view = _game.FindViewByID(character.NormalView);
-				if (view == null)
-				{
-					errors.Add(new CompileError("Character " + character.ID + " (" + character.ScriptName + ") has invalid normal view."));
-				}
-			}
-
-			Dictionary<string, AGS.Types.View> viewNames = new Dictionary<string, AGS.Types.View>();
-			EnsureViewNamesAreUnique(_game.RootViewFolder, viewNames, errors);
-
-            // Test if reserved audio channels do not exceed supported limit
-            int reservedChans = 0;
-            foreach (AudioClipType type in _game.AudioClipTypes)
-            {
-                if (type.MaxChannels <= 0) continue;
-                reservedChans += type.MaxChannels;
-                if (reservedChans > Game.MAX_USER_SOUND_CHANNELS)
-                {
-                    errors.Add(new CompileError("Audio type " + type.Name + " exceeds the limit of sound channels by " +
-                        Math.Min(type.MaxChannels, reservedChans - Game.MAX_USER_SOUND_CHANNELS) +
-                        ". The sum of reserved channels in ALL user audio types should not exceed " + Game.MAX_USER_SOUND_CHANNELS + "."));
-                }
-            }
-            foreach (AudioClip clip in _game.RootAudioClipFolder.GetAllAudioClipsFromAllSubFolders())
-            {
-                if (!File.Exists(clip.CacheFileName))
-                {
-                    errors.Add(new CompileError("Audio file missing for " + clip.ScriptName + ": " + clip.CacheFileName));
-                }
-            }
-        }
-
-		private void EnsureViewNamesAreUnique(ViewFolder folder, Dictionary<string, AGS.Types.View> viewNames, CompileMessages errors)
-		{
-			foreach (ViewFolder subFolder in folder.SubFolders)
-			{
-				EnsureViewNamesAreUnique(subFolder, viewNames, errors);
-			}
-
-			foreach (AGS.Types.View view in folder.Views)
-			{
-				if (!string.IsNullOrEmpty(view.ScriptName))
-				{
-					if (viewNames.ContainsKey(view.ScriptName.ToLowerInvariant()))
-					{
-						errors.Add(new CompileError("There are two or more views with the same name '" + view.ScriptName + "'"));
-					}
-					else
-					{
-						viewNames.Add(view.ScriptName.ToLowerInvariant(), view);
-					}
-				}
-			}
-		}
-
-		public bool NeedsRebuildForDebugMode()
-		{
-			bool result;
-			BuildConfiguration pending;
-
-			pending = this._game.Settings.DebugMode ? BuildConfiguration.Debug : BuildConfiguration.Release;
-			if (this._game.WorkspaceState.LastBuildConfiguration != pending)
-			{
-				result = true;
-				this._game.WorkspaceState.LastBuildConfiguration = pending;
-			}
-			else
-				result = false;
-
-			return result;
-		}
-
-        /// <summary>
         /// Builds the game with agsbuild (Build EXE, Rebuild all, /compile, a new game): repairs the
         /// object IDs, links the empty events to the functions of their default names
         /// (LinkEventHandlers), saves the project, which is what agsbuild reads, lets the components prepare
@@ -682,39 +504,9 @@ namespace AGS.Editor
         private CompileMessages BuildGame(bool forceRebuild, bool forRun)
         {
             Factory.GUIController.ClearOutputPanel();
-            CompileMessages messages = new CompileMessages();
-            // An upgraded project (or one with rooms to upgrade) asks for a full build once; cleared below
-            forceRebuild |= _game.WorkspaceState.RequiresRebuild;
-
-            ProjectPaths.EnsureStandardSubFoldersExist();
-            // In case something went wrong during the editing session (plugins can also edit the
-            // game data); before the save, which agsbuild reads
-            _tasks.HandleObjectIDErrors(_game);
-            string enginePath = Path.Combine(EditorDirectory, ENGINE_EXE_FILE_NAME);
-            if (forRun && !File.Exists(enginePath))
-            {
-                messages.Add(new CompileError("The game cannot be run, because the engine '" + enginePath +
-                    "' is missing. Your AGS installation may be incomplete."));
-            }
-            else
-            {
-                LinkEventHandlers(messages);
-                if (!SaveGameFiles())
-                {
-                    messages.Add(new CompileError("The game was not built, because the project could not be saved."));
-                }
-                else
-                {
-                    BuildSavedGame(forceRebuild, forRun, messages);
-                }
-            }
-
-            if (!messages.HasErrors)
-            {
-                _game.WorkspaceState.RequiresRebuild = false;
-                // The user data may have been amended by the building process
-                SaveUserDataFile();
-            }
+            var host = new BuildHost(this);
+            CompileMessages messages = forRun ? ProjectBuild.BuildForRun(_game, _changes, host) :
+                ProjectBuild.Build(_game, _changes, host, forceRebuild);
             if (MessageCapture.IsRunning)
             {
                 // An MCP server call has the messages in its result: no summary of them
@@ -727,54 +519,92 @@ namespace AGS.Editor
             return messages;
         }
 
-        private void BuildSavedGame(bool forceRebuild, bool forRun, CompileMessages messages)
+        /// <summary>
+        /// The WinForms editor's side of a build (ProjectBuild): the editor's folder, the room of the room pane, the
+        /// save, PreCompileGame and CheckGameScripts for the components and plugins, the busy dialog.
+        /// </summary>
+        private sealed class BuildHost : IBuildHost
         {
-            forceRebuild |= NeedsRebuildForDebugMode();
-            forceRebuild |= _game.WorkspaceState.RequiresRebuild;
+            private readonly AGSEditor _editor;
 
-            PreCompileGameEventArgs evArgs = new PreCompileGameEventArgs(forceRebuild);
-            evArgs.Errors = messages;
-            PreCompileGame?.Invoke(evArgs);
-            if (!evArgs.AllowCompilation)
+            public BuildHost(AGSEditor editor)
             {
-                return;
+                _editor = editor;
             }
-            RunPreCompilationChecks(messages);
-            if (messages.HasErrors)
-            {
-                return;
-            }
-            RunGameScriptChecks(messages);
 
-            // On this thread: the event's handlers belong to the components and plugins
-            List<Script> pluginHeaders = GetPluginScriptHeaders();
-            try
+            public string ToolsDirectory
             {
-                using (ScriptHeaderFiles headerFiles = new ScriptHeaderFiles(pluginHeaders))
-                using (System.Threading.CancellationTokenSource cancel = new System.Threading.CancellationTokenSource())
+                get { return _editor.EditorDirectory; }
+            }
+
+            public IEnumerable<Room> OpenRooms
+            {
+                get
                 {
-                    BusyDialog.ProcessingHandler build;
-                    if (forRun)
-                    {
-                        build = (progress, parameter) => BuildRunLayout(progress, messages, forceRebuild,
-                            headerFiles.Paths, cancel.Token);
-                    }
-                    else
-                    {
-                        build = (progress, parameter) => BuildWithToolsAndDeploy(progress, messages, forceRebuild,
-                            headerFiles.Paths, cancel.Token);
-                    }
-                    BusyDialog.Show("Building the game", build, null, 0, cancel);
-                    headerFiles.Dispose();
-                    if (headerFiles.DeleteError != null)
-                    {
-                        messages.Add(new CompileWarning(headerFiles.DeleteError));
-                    }
+                    IRoomController rooms = (IRoomController)Factory.ComponentController.FindComponentThatImplementsInterface(typeof(IRoomController));
+                    Room room = rooms != null ? rooms.CurrentRoom as Room : null;
+                    return room != null ? new[] { room } : new Room[0];
                 }
             }
-            catch (Exception ex)
+
+            public IUserMessages UserMessages
             {
-                messages.Add(new CompileError("Unexpected error: " + ex.Message));
+                get { return Factory.GUIController; }
+            }
+
+            public void RefreshScripts()
+            {
+                _editor.RefreshScriptsFromPanesAndDisk();
+            }
+
+            public void MakeScriptDataCurrent(Script script)
+            {
+                _editor.MakeScriptDataCurrent(script);
+            }
+
+            public bool Save()
+            {
+                return _editor.SaveGameFiles();
+            }
+
+            public bool PrepareSources(CompileMessages messages, bool forceRebuild)
+            {
+                PreCompileGameEventArgs evArgs = new PreCompileGameEventArgs(forceRebuild);
+                evArgs.Errors = messages;
+                _editor.PreCompileGame?.Invoke(evArgs);
+                return evArgs.AllowCompilation;
+            }
+
+            public void CheckScripts(CompileMessages messages)
+            {
+                _editor.CheckGameScripts?.Invoke(new GenericMessagesArgs(messages));
+            }
+
+            public IList<Script> PluginScriptHeaders()
+            {
+                return _editor.GetPluginScriptHeaders();
+            }
+
+            public void RunWithProgress(string title, Action<IWorkProgress, System.Threading.CancellationToken> work)
+            {
+                using (System.Threading.CancellationTokenSource cancel = new System.Threading.CancellationTokenSource())
+                {
+                    BusyDialog.Show(title, (progress, parameter) =>
+                    {
+                        work(progress, cancel.Token);
+                        return null;
+                    }, null, 0, cancel);
+                }
+            }
+
+            public void SaveUserData()
+            {
+                _editor.SaveUserDataFile();
+            }
+
+            public string MissingFileOf(IBuildTarget target)
+            {
+                return (target as BuildTargetBase)?.MissingFile;
             }
         }
 
@@ -786,139 +616,8 @@ namespace AGS.Editor
         {
             List<Script> headers = new List<Script>();
             GetScriptHeaderList?.Invoke(new GetScriptHeaderListEventArgs(headers));
-            headers.RemoveAll(h => h.FileName == Components.GlobalVariablesComponent.GLOBAL_VARS_HEADER_FILE_NAME);
+            headers.RemoveAll(h => h.FileName == GeneratedHeaders.GLOBAL_VARIABLES_HEADER_NAME);
             return headers;
-        }
-
-        /// <summary>
-        /// Runs agsbuild into Compiled/Data, then the other selected build targets, which copy
-        /// from there. Runs on the busy dialog's thread.
-        /// </summary>
-        private object BuildWithToolsAndDeploy(IWorkProgress progress, CompileMessages errors, bool forceRebuild,
-            IList<string> pluginHeaders, System.Threading.CancellationToken cancel)
-        {
-            // A selected target that this editor cannot build stays in the project and is left out
-            IList<IBuildTarget> targets = new List<IBuildTarget>();
-            foreach (IBuildTarget target in BuildTargetsInfo.GetSelectedBuildTargets())
-            {
-                if (target.IsAvailable)
-                {
-                    targets.Add(target);
-                    continue;
-                }
-                string missingFile = (target as BuildTargetBase)?.MissingFile;
-                errors.Add(new CompileWarning("The game is not built for " + target.Name + ", because " +
-                    (missingFile != null ? "the file '" + missingFile + "' is unavailable." : "the target is unavailable.")));
-            }
-
-            // Old game files are deleted from every target, also those of an earlier game file name
-            Dictionary<string, string> buildNames = _game.WorkspaceState.GetLastBuildGameFiles();
-            foreach (IBuildTarget target in targets)
-            {
-                target.DeleteMainGameData(BaseGameFileName, errors);
-                string oldName;
-                if (buildNames.TryGetValue(target.Name, out oldName) && !string.IsNullOrWhiteSpace(oldName) &&
-                    oldName != BaseGameFileName)
-                {
-                    target.DeleteMainGameData(oldName, errors);
-                }
-            }
-
-            string outputDirectory = Path.Combine(_game.DirectoryPath, OUTPUT_DIRECTORY, DATA_OUTPUT_DIRECTORY);
-            if (!RunBuildTool(progress, errors, outputDirectory, false, forceRebuild, pluginHeaders, cancel))
-            {
-                return null;
-            }
-
-            IBuildTarget dataTarget = BuildTargetsInfo.FindBuildTargetByName(BuildTargetsInfo.DATAFILE_TARGET_NAME);
-            foreach (IBuildTarget target in targets)
-            {
-                if (target != dataTarget)
-                {
-                    if (cancel.IsCancellationRequested)
-                    {
-                        errors.Add(new CompileError("The build was cancelled before the game was deployed for " + target.Name + "."));
-                        break;
-                    }
-                    progress.SetProgress(0, 0, "Deploying the game for " + target.Name, false);
-                    target.Build(errors, forceRebuild);
-                }
-                buildNames[target.Name] = BaseGameFileName;
-            }
-            _game.WorkspaceState.SetLastBuildGameFiles(buildNames);
-            return null;
-        }
-
-        /// <summary>
-        /// Runs agsbuild --data-only into _Debug, after deleting the game package of the last run,
-        /// also one of an earlier game file name, and the game EXE that editors before agsbuild made
-        /// there. Runs on the busy dialog's thread.
-        /// </summary>
-        private object BuildRunLayout(IWorkProgress progress, CompileMessages errors, bool forceRebuild,
-            IList<string> pluginHeaders, System.Threading.CancellationToken cancel)
-        {
-            IBuildTarget target = BuildTargetsInfo.FindBuildTargetByName(BuildTargetDebug.DEBUG_TARGET_NAME);
-            Dictionary<string, string> buildNames = _game.WorkspaceState.GetLastBuildGameFiles();
-            target.DeleteMainGameData(BaseGameFileName, errors);
-            string oldName;
-            if (buildNames.TryGetValue(target.Name, out oldName) && !string.IsNullOrWhiteSpace(oldName) &&
-                oldName != BaseGameFileName)
-            {
-                target.DeleteMainGameData(oldName, errors);
-            }
-
-            string outputDirectory = Path.Combine(_game.DirectoryPath, DEBUG_OUTPUT_DIRECTORY);
-            if (RunBuildTool(progress, errors, outputDirectory, true, forceRebuild, pluginHeaders, cancel))
-            {
-                buildNames[target.Name] = BaseGameFileName;
-                _game.WorkspaceState.SetLastBuildGameFiles(buildNames);
-            }
-            return null;
-        }
-
-        /// <summary>
-        /// Builds the game with agsbuild from the editor's folder into the given folder, the run
-        /// layout if dataOnly; every room if forceRebuild, else only those whose sources changed.
-        /// True if the build succeeded.
-        /// </summary>
-        private bool RunBuildTool(IWorkProgress progress, CompileMessages errors, string outputDirectory, bool dataOnly,
-            bool forceRebuild, IList<string> pluginHeaders, System.Threading.CancellationToken cancel)
-        {
-            Directory.CreateDirectory(outputDirectory);
-            BuildToolOptions options = new BuildToolOptions
-            {
-                ProjectFile = Path.Combine(_game.DirectoryPath, GAME_FILE_NAME),
-                OutputDirectory = outputDirectory,
-                ToolsDirectory = EditorDirectory,
-                DataOnly = dataOnly,
-                Rebuild = forceRebuild,
-            };
-            options.ScriptHeaders.AddRange(pluginHeaders);
-
-            BuildToolResult result = new BuildToolRunner().Run(options, p =>
-            {
-                string message = p.Task == null ? "Building the game" : "Building the game" + Environment.NewLine + p.Task;
-                progress.SetProgress(p.Total, p.Done, message, p.Total > 0);
-            }, cancel);
-
-            // The tools' information lines tell about their own workings (agspak: "found pattern file"
-            // for the lists agsbuild writes); the editor showed none from its own build either
-            errors.AddRange(result.Messages.Where(m => m is CompileError || m is CompileWarning));
-            switch (result.Outcome)
-            {
-                case BuildToolOutcome.Success:
-                    return true;
-                case BuildToolOutcome.Cancelled:
-                    errors.Add(new CompileError("The build was cancelled."));
-                    return false;
-                default:
-                    if (!result.Messages.HasErrors)
-                    {
-                        errors.Add(new CompileError(string.Format("{0} failed ({1}, exit code {2}) without saying why.",
-                            BuildToolRunner.ToolFileName, result.Outcome, result.ExitCode)));
-                    }
-                    return false;
-            }
         }
 
 		public bool AboutToDeleteSprite(int spriteNumber)

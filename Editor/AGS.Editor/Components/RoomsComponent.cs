@@ -1,4 +1,5 @@
-﻿using AGS.Types;
+﻿using AGS.Editor.Build;
+using AGS.Types;
 using AGS.Types.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -949,7 +950,7 @@ namespace AGS.Editor.Components
             // Scan after saving, because saving a room here is a more critical task,
             // and scanning is rather a extra aid.
             AutoComplete.ConstructCacheIfStale(room.Script, null);
-            ScanAndReportMissingEventHandlers(room, par.Errors);
+            EventHandlerChecks.ForRoom(room, par.Errors);
 
             return null;
         }
@@ -1899,46 +1900,6 @@ namespace AGS.Editor.Components
             }
         }
 
-        /// <summary>
-        /// Checks that the source files of every room exist (script, data, first background
-        /// and masks), which the build reads.
-        /// </summary>
-        private bool CheckRoomFilesExist(CompileMessages errors)
-        {
-            bool success = true;
-            foreach (UnloadedRoom unloadedRoom in _agsEditor.CurrentGame.RootRoomFolder.AllItemsFlat)
-            {
-                IEnumerable<string> missingMasks = Enum
-                    .GetValues(typeof(RoomAreaMaskType))
-                    .Cast<RoomAreaMaskType>()
-                    .Where(m => m != RoomAreaMaskType.None)
-                    .Select(m => unloadedRoom.GetMaskFileName(m))
-                    .Where(f => !File.Exists(f));
-
-                if (!File.Exists(unloadedRoom.ScriptFileName))
-                {
-                    errors.Add(new CompileError("File not found: " + unloadedRoom.ScriptFileName + "; If you deleted this file, delete the room in the Project Explorer using a context menu."));
-                    success = false;
-                }
-                else if (!File.Exists(unloadedRoom.DataFileName))
-                {
-                    errors.Add(new CompileError("File not found: " + unloadedRoom.DataFileName + "; If you deleted this file, delete the room from the Project Explorer using a context menu."));
-                    success = false;
-                }
-                else if (!File.Exists(unloadedRoom.GetBackgroundFileName(0)))
-                {
-                    errors.Add(new CompileError("File not found: " + unloadedRoom.GetBackgroundFileName(0) + "; If you deleted this file, delete the room from the Project Explorer using a context menu."));
-                    success = false;
-                }
-                else if (missingMasks.Any())
-                {
-                    errors.AddRange(missingMasks.Select(f => new CompileError("File not found: " + f + "; If you deleted this file, delete the room from the Project Explorer using a context menu.")));
-                    success = false;
-                }
-            }
-            return success;
-        }
-
 		private void AGSEditor_PreDeleteSprite(PreDeleteSpriteEventArgs evArgs)
 		{
 			if (_loadedRoom != null)
@@ -1960,11 +1921,6 @@ namespace AGS.Editor.Components
             if (_loadedRoom != null)
             {
                 evArgs.AllowCompilation = SaveRoomIfModifiedAndShowErrors(_loadedRoom, _roomSettings?.Control as RoomSettingsEditor);
-            }
-
-            if (evArgs.AllowCompilation)
-            {
-                evArgs.AllowCompilation = CheckRoomFilesExist(evArgs.Errors);
             }
 
             if (evArgs.AllowCompilation)
@@ -2000,7 +1956,7 @@ namespace AGS.Editor.Components
                 {
                     LinkEventHandlersOfTemporaryRoom(room, errors);
                 }
-                ScanAndReportMissingEventHandlers(room, errors);
+                EventHandlerChecks.ForRoom(room, errors);
                 if (room != _loadedRoom)
                 {
                     UnloadRoom(room);
@@ -2009,45 +1965,13 @@ namespace AGS.Editor.Components
         }
 
         /// <summary>
-        /// Links the room's empty events (EventLinks) and writes its data.xml at once, as the room is not
-        /// kept: data.xml only, since SaveRoomData writes the component's images, which are the loaded
-        /// room's. A room that cannot be written is a warning, and keeps its events.
+        /// Links the room's empty events and writes its data.xml at once, as the room is not kept
+        /// (ProjectBuild.LinkRoomInItsFile): data.xml only, since SaveRoomData writes the component's images,
+        /// which are the loaded room's.
         /// </summary>
         private void LinkEventHandlersOfTemporaryRoom(Room room, CompileMessages errors)
         {
-            List<EventLink> links = EventLinks.Find(EventLinks.RoomObjects(room), EventLinks.ScriptData(null, room));
-            if (links.Count == 0)
-            {
-                return;
-            }
-
-            // The fix-ups that SaveRoomDirectly does before a write. Not its AttemptToGetWriteAccess, which
-            // shows a message box for a read-only file: here the write's own failure is the warning
-            ProjectRooms.PerformPreSaveChecks(_agsEditor.CurrentGame, room);
-            string notLinked = $"The event handlers of room {room.Number} were not linked: ";
-            foreach (EventLink link in links)
-            {
-                link.Apply();
-            }
-            try
-            {
-                // A room held in memory (the build's save wrote its changes before) has its file again, and its
-                // saved state is what it holds
-                ProjectRooms.WriteData(room);
-            }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-            {
-                for (int i = links.Count - 1; i >= 0; --i)
-                {
-                    links[i].TakeBack();
-                }
-                errors.Add(new CompileWarning(notLinked + ex.Message));
-                return;
-            }
-            foreach (EventLink link in links)
-            {
-                errors.Add(new CompileInformation(link.Description));
-            }
+            ProjectBuild.LinkRoomInItsFile(_agsEditor.CurrentGame, room, errors);
         }
 
         private void AGSEditor_PreSaveGame(PreSaveGameEventArgs evArgs)
@@ -2527,33 +2451,6 @@ namespace AGS.Editor.Components
             _guiController.AddOrShowPane(_roomSettings);
             var editor = _roomSettings.Control as RoomSettingsEditor;
             return editor.TrySelectObjectByName(name);
-        }
-
-        // Object<ID>, Hotspot<ID> and Region<ID> name an object in the messages only: the default names of
-        // the handlers are GameObjectEvents'
-        private void ScanAndReportMissingEventHandlers(Room room, CompileMessages errors)
-        {
-            _agsEditor.Tasks.ScanAndReportMissingEventHandlers(room, "Room", "Room", null, -1, room.Number, null,
-                room.Script.AutoCompleteData, errors);
-
-            foreach (var obj in room.Objects)
-            {
-                _agsEditor.Tasks.ScanAndReportMissingEventHandlers(obj, "Object", "Object",
-                    string.IsNullOrEmpty(obj.ScriptName) ? $"Object{obj.ID}" : obj.ScriptName, obj.ID, room.Number, null, room.Script.AutoCompleteData, errors);
-            }
-
-            foreach (var hot in room.Hotspots)
-            {
-                _agsEditor.Tasks.ScanAndReportMissingEventHandlers(hot, "Hotspot", "Hotspot",
-                    string.IsNullOrEmpty(hot.ScriptName) ? $"Hotspot{hot.ID}" : hot.ScriptName, hot.ID, room.Number, null, room.Script.AutoCompleteData, errors);
-
-            }
-
-            foreach (var reg in room.Regions)
-            {
-                _agsEditor.Tasks.ScanAndReportMissingEventHandlers(reg, "Region", "Region",
-                    $"Region{reg.ID}", reg.ID, room.Number, null, room.Script.AutoCompleteData, errors);
-            }
         }
 
         private void CopyGamePalette()

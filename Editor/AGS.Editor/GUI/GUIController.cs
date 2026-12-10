@@ -682,7 +682,7 @@ namespace AGS.Editor
                     Factory.GUIController.ShowMessage("This symbol is internally defined by AGS.", MessageBoxIcon.Information);
                 }
             }
-            else if (scriptName == GlobalVariablesComponent.GLOBAL_VARS_HEADER_FILE_NAME)
+            else if (scriptName == GeneratedHeaders.GLOBAL_VARIABLES_HEADER_NAME)
             {
                 IGlobalVariablesController globalVariables = (IGlobalVariablesController)Factory.ComponentController.FindComponentThatImplementsInterface(typeof(IGlobalVariablesController));
                 globalVariables.SelectGlobalVariable(symbolName);

@@ -10,21 +10,17 @@ namespace AGS.Editor.Components
     class GlobalVariablesComponent : BaseComponent, IGlobalVariablesController
     {
         private const string TOP_LEVEL_COMMAND_ID = "GlobalVariables";
-        public const string GLOBAL_VARS_HEADER_FILE_NAME = "_GlobalVariables.ash";
         private const string ICON_KEY = "GlobalVarsIcon";
         
         private GlobalVariablesEditor _editor;
         private ContentDocument _document;
-        private Script _scriptHeader;
 
         public GlobalVariablesComponent(GUIController guiController, AGSEditor agsEditor)
             : base(guiController, agsEditor)
         {
             RecreateDocument();
-            _scriptHeader = new Script(GLOBAL_VARS_HEADER_FILE_NAME, string.Empty, true);
             _guiController.RegisterIcon(ICON_KEY, Resources.ResourceManager.GetIcon("globalvars.ico"));
             _guiController.ProjectTree.AddTreeRoot(this, TOP_LEVEL_COMMAND_ID, "Global variables", ICON_KEY);
-            _editor.GlobalVariableChanged += _editor_GlobalVariableChanged;
             _agsEditor.GetScriptHeaderList += _agsEditor_GetScriptHeaderList;
         }
 
@@ -34,24 +30,12 @@ namespace AGS.Editor.Components
             _editor.SelectGlobalVariable(variableName);
         }
 
-        private void _editor_GlobalVariableChanged()
-        {
-            UpdateScriptHeader();
-        }
-
-        private void UpdateScriptHeader()
-        {
-            _scriptHeader.Text = GeneratedHeaders.GlobalVariables(_agsEditor.CurrentGame.GlobalVariables.ToList());
-            AutoComplete.ConstructCache(_scriptHeader, null);
-        }
-
         private void _agsEditor_GetScriptHeaderList(GetScriptHeaderListEventArgs evArgs)
         {
-            UpdateScriptHeader();
-
-            if (_scriptHeader.Text.Length > 0)
+            Script header = GeneratedHeaders.GlobalVariablesHeader(_agsEditor.CurrentGame.GlobalVariables.ToList());
+            if (header != null)
             {
-                evArgs.ScriptHeaders.Add(_scriptHeader);
+                evArgs.ScriptHeaders.Add(header);
             }
         }
 

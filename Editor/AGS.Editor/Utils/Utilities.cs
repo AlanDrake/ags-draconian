@@ -402,8 +402,7 @@ namespace AGS.Editor
         /// </summary>
         public static void CopyFileAndSetDestinationWritable(string sourceFileName, string destFileName)
         {
-            File.Copy(sourceFileName, destFileName, true);
-            File.SetAttributes(destFileName, FileAttributes.Archive);
+            FileOperations.CopyFileAndSetDestinationWritable(sourceFileName, destFileName);
         }
 
         public static bool SafeCopyFileOverwrite(string sourceFileName, string destFileName, bool makeDestinationWritable = false)

@@ -1,4 +1,5 @@
-﻿using AGS.Types;
+﻿using AGS.Editor.Build;
+using AGS.Types;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -8,7 +9,7 @@ namespace AGS.Editor
     public class BuildTargetDebug : BuildTargetBase
     {
         public const string DEBUG_DIRECTORY = AGSEditor.DEBUG_OUTPUT_DIRECTORY;
-        public const string DEBUG_TARGET_NAME = "_Debug";
+        public const string DEBUG_TARGET_NAME = ProjectBuild.DEBUG_TARGET_NAME;
 
         public override IDictionary<string, string> GetRequiredLibraryPaths()
         {

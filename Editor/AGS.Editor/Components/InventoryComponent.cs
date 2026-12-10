@@ -32,7 +32,6 @@ namespace AGS.Editor.Components
             _guiController.RegisterIcon("InventoryIcon", Resources.ResourceManager.GetIcon("iconinv-item.ico"));
             _guiController.RegisterIcon(ICON_KEY, Resources.ResourceManager.GetIcon("iconinv.ico"));
             _guiController.ProjectTree.AddTreeRoot(this, TOP_LEVEL_COMMAND_ID, "Inventory items", ICON_KEY);
-            _agsEditor.CheckGameScripts += ScanAndReportMissingEventHandlers;
             RePopulateTreeView();
         }
 
@@ -326,16 +325,6 @@ namespace AGS.Editor.Components
         protected override IList<InventoryItem> GetFlatList()
         {
             return _agsEditor.CurrentGame.InventoryFlatList;
-        }
-
-        private void ScanAndReportMissingEventHandlers(GenericMessagesArgs args)
-        {
-            var errors = args.Messages;
-            foreach (InventoryItem inv in _agsEditor.CurrentGame.InventoryItems)
-            {
-                _agsEditor.Tasks.ScanAndReportMissingEventHandlers(inv, "Inventory", "InventoryItem",
-                    inv.ScriptName, inv.ID, -1, null, null, errors);
-            }
         }
     }
 }

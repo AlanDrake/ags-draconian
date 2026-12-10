@@ -66,6 +66,16 @@ namespace AGS.Editor
         /// Copies the file to its name with ".bkp" added, which must not exist (an IOException when it does);
         /// returns the copy's name, or the empty text when the file does not exist.
         /// </summary>
+        /// <summary>
+        /// Copies the source to destination, and makes sure that the newly
+        /// created destination file is not read-only.
+        /// </summary>
+        public static void CopyFileAndSetDestinationWritable(string sourceFileName, string destFileName)
+        {
+            File.Copy(sourceFileName, destFileName, true);
+            File.SetAttributes(destFileName, FileAttributes.Archive);
+        }
+
         public static string BackupFile(string fileName)
         {
             if (!File.Exists(fileName))
