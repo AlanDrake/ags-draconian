@@ -20,7 +20,7 @@ namespace AGS.Editor.Build
     public static class TranslationCompiler
     {
         /// <summary>The tool's file name, in the editor's folder.</summary>
-        public const string ToolFileName = "po2tra.exe";
+        public static readonly string ToolFileName = ToolFiles.FileName("po2tra");
 
         /// <summary>
         /// Compiles one translation source with po2tra from toolsDirectory into traFile, creating the

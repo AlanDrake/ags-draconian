@@ -19,8 +19,8 @@ namespace AGS.Editor.Build
     /// </summary>
     public static class TemplatePackage
     {
-        public const string PackToolFileName = "agspak.exe";
-        public const string RoomToolFileName = "crmbuild.exe";
+        public static readonly string PackToolFileName = ToolFiles.FileName("agspak");
+        public static readonly string RoomToolFileName = ToolFiles.FileName("crmbuild");
 
         /// <summary>
         /// Packs the assets into a new AGS package at packagePath with agspak: each asset is a stored

@@ -25,7 +25,7 @@ namespace AGS.Editor.Build
     [Timeout(60000)]
     public class AgfexportHeaderTests
     {
-        private const string ToolFileName = "agfexport.exe";
+        private static readonly string ToolFileName = ToolFiles.FileName("agfexport");
         private const string ToolsVariable = "AGS_TOOLS_DIR";
         private const string ProjectVariable = "AGS_TEST_PROJECT";
 

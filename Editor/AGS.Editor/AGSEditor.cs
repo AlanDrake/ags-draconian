@@ -54,7 +54,7 @@ namespace AGS.Editor
         public const string AUDIO_VOX_FILE_NAME = "audio.vox";
         public const string COMPILED_DTA_FILE_NAME = "game28.dta";
         public const string CONFIG_FILE_NAME = "acsetup.cfg";
-        public const string ENGINE_EXE_FILE_NAME = "acwin.exe";
+        public static readonly string ENGINE_EXE_FILE_NAME = ToolFiles.EngineFileName;
         public const string CUSTOM_ICON_FILE_NAME = "user.ico";
         public const string SETUP_ICON_FILE_NAME = "setup.ico";
         public const string SETUP_PROGRAM_SOURCE_FILE = "setup.dat";

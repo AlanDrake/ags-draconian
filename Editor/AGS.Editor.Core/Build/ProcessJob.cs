@@ -24,10 +24,16 @@ namespace AGS.Editor.Build
         }
 
         /// <summary>
-        /// Makes an empty job, or returns null if Windows refuses.
+        /// Makes an empty job, or returns null if Windows refuses, and on another system.
         /// </summary>
         public static ProcessJob Create()
         {
+#if NET
+            if (!OperatingSystem.IsWindows())
+            {
+                return null;
+            }
+#endif
             SafeJobHandle handle = CreateJobObject(IntPtr.Zero, null);
             if (handle.IsInvalid)
             {

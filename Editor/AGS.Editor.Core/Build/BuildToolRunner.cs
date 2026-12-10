@@ -28,7 +28,8 @@ namespace AGS.Editor.Build
     /// Cancelling writes the line "cancel" to the tool's standard input, after which agsbuild stops
     /// its tools and reports the end. A tool that has not exited after the grace period is killed
     /// with every process it started: they are all in a Windows job object, or, where Windows
-    /// refuses one (Windows 7 when the editor is in a job already), killed with taskkill /T.
+    /// refuses one (Windows 7 when the editor is in a job already), killed with taskkill /T; on
+    /// another system .NET kills the tool with its descendants.
     /// The input is closed when nothing is left to cancel: when all the tasks are done, or at the
     /// end. After its end report the tool has a second (at most the grace period) to exit, and is
     /// killed after that; whatever it leaves running when it exits is killed too.
@@ -39,7 +40,7 @@ namespace AGS.Editor.Build
     public sealed class BuildToolRunner
     {
         /// <summary>The executable that <see cref="Run(BuildToolOptions, Action{BuildToolProgress}, CancellationToken)"/> runs.</summary>
-        public const string ToolFileName = "agsbuild.exe";
+        public static readonly string ToolFileName = ToolFiles.FileName("agsbuild");
 
         /// <summary>How long a cancelled tool has to exit on its own, unless the constructor says otherwise.</summary>
         public static readonly TimeSpan DefaultCancelGracePeriod = TimeSpan.FromSeconds(5);
@@ -584,7 +585,7 @@ namespace AGS.Editor.Build
                     return; // without the job, what it may have left running cannot be found
                 }
                 // taskkill finds the tool's processes through the tool, so it runs before the tool is killed
-                string failure = RunTaskkill(_process.Id);
+                string failure = KillDescendants(_process);
                 if (!_process.HasExited)
                 {
                     try
@@ -604,6 +605,31 @@ namespace AGS.Editor.Build
                 {
                     _messages.Add(new CompileWarning("Could not stop all the processes of " + ToolName + ": " + failure));
                 }
+            }
+
+            // Kills the processes that the tool started, and on another system than Windows the tool too;
+            // returns why that failed, or null
+            private static string KillDescendants(Process process)
+            {
+#if NET
+                if (!OperatingSystem.IsWindows())
+                {
+                    try
+                    {
+                        process.Kill(true);
+                        return null;
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        return null; // it has exited
+                    }
+                    catch (Win32Exception ex)
+                    {
+                        return ex.Message;
+                    }
+                }
+#endif
+                return RunTaskkill(process.Id);
             }
 
             // Returns why taskkill failed, or null
