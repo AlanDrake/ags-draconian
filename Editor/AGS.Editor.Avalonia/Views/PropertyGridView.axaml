@@ -115,7 +115,7 @@
     </DataTemplate>
     <DataTemplate DataType="vm:PropertyRowViewModel">
       <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
-        <StackPanel Orientation="Horizontal" Width="{Binding Grid.NameWidth}" ClipToBounds="True"
+        <StackPanel x:Name="NamePanel" Orientation="Horizontal" Width="{Binding Grid.NameWidth}" ClipToBounds="True"
                     Classes.readOnly="{Binding IsReadOnly}" ToolTip.Tip="{Binding Tip}">
           <Border Width="{Binding Indent}" />
           <Panel Width="18">

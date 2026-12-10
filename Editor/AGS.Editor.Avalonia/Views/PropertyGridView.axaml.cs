@@ -17,7 +17,8 @@ namespace AGS.Editor.Views
     /// The property grid (PropertyGridView.axaml) over a PropertyGridViewModel. What a binding cannot say is here: a
     /// text cell commits on Enter and when it loses the focus, Escape puts the value back; the focus in a row selects
     /// it; the multi-line flyout's OK commits; a file cell's button opens the system's file dialog; the splitter moves
-    /// the names' column; the lists keep their scroll offsets when the grid makes them again for the same objects.
+    /// the share of the names' column, whose width follows the lists' width; the lists keep their scroll offsets when the
+    /// grid makes them again for the same objects.
     /// </summary>
     public partial class PropertyGridView : UserControl
     {
@@ -33,6 +34,8 @@ namespace AGS.Editor.Views
             AddHandler(GotFocusEvent, RowGotFocus, RoutingStrategies.Bubble);
             AddHandler(Button.ClickEvent, ButtonClick, RoutingStrategies.Bubble);
             AddHandler(Thumb.DragDeltaEvent, SplitterDragged, RoutingStrategies.Bubble);
+            PropertyList.SizeChanged += ListSizeChanged;
+            EventList.SizeChanged += ListSizeChanged;
         }
 
         protected override void OnDataContextChanged(EventArgs e)
@@ -162,11 +165,20 @@ namespace AGS.Editor.Views
             }
         }
 
+        // The names' column is a share of the rows' width: the grid is told the width of the list that is shown
+        private void ListSizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (DataContext is PropertyGridViewModel grid && e.NewSize.Width > 0)
+            {
+                grid.ViewWidth = e.NewSize.Width;
+            }
+        }
+
         private void SplitterDragged(object sender, VectorEventArgs e)
         {
             if (e.Source is Thumb thumb && thumb.Classes.Contains("splitter") && DataContext is PropertyGridViewModel grid)
             {
-                grid.NameWidth += e.Vector.X;
+                grid.MoveSplitter(e.Vector.X);
             }
         }
     }

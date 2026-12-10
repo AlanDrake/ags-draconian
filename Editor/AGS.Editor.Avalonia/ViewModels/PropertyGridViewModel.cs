@@ -77,6 +77,8 @@ namespace AGS.Editor.ViewModels
         public const string NOTHING_SELECTED = "Nothing selected";
         public const string NOTHING_SHARED = "The selected objects share no property";
         public const double DEFAULT_NAME_WIDTH = 130;
+        public const double DEFAULT_NAME_SHARE = 0.5;
+        public const double MIN_COLUMN_WIDTH = 60;
 
         private IReadOnlyList<object> _requested = Array.Empty<object>();
         private IReadOnlyList<object> _requestedObjects;
@@ -89,7 +91,8 @@ namespace AGS.Editor.ViewModels
         private IReadOnlyList<PropertyCategoryViewModel> _propertyCategories = Array.Empty<PropertyCategoryViewModel>();
         private IReadOnlyList<PropertyCategoryViewModel> _eventCategories = Array.Empty<PropertyCategoryViewModel>();
         private PropertyRowViewModel _selectedRow;
-        private double _nameWidth = DEFAULT_NAME_WIDTH;
+        private double _nameShare = DEFAULT_NAME_SHARE;
+        private double _viewWidth;
         // Kept by name over every selection and reload: the collapsed categories (tab and name) and the custom
         // properties' rows that are expanded
         private readonly HashSet<string> _collapsed = new HashSet<string>();
@@ -273,12 +276,60 @@ namespace AGS.Editor.ViewModels
         }
 
         /// <summary>
-        /// The width of the names' column, which the splitter between names and cells changes.
+        /// The names' column's share of the rows' width, as the WinForms grid has it: half at first; the splitter
+        /// changes it, and a resize keeps it.
+        /// </summary>
+        public double NameShare
+        {
+            get { return _nameShare; }
+            set
+            {
+                if (SetField(ref _nameShare, Math.Max(0, Math.Min(1, value))))
+                {
+                    OnPropertyChanged(nameof(NameWidth));
+                }
+            }
+        }
+
+        /// <summary>
+        /// The width of the rows' area, which the view tells; 0 before it does.
+        /// </summary>
+        public double ViewWidth
+        {
+            get { return _viewWidth; }
+            set
+            {
+                if (SetField(ref _viewWidth, Math.Max(0, value)))
+                {
+                    OnPropertyChanged(nameof(NameWidth));
+                }
+            }
+        }
+
+        /// <summary>
+        /// The width of the names' column: its share of the rows' width, each column at least MIN_COLUMN_WIDTH where
+        /// the width allows; DEFAULT_NAME_WIDTH before the view told its width.
         /// </summary>
         public double NameWidth
         {
-            get { return _nameWidth; }
-            set { SetField(ref _nameWidth, Math.Max(40, value)); }
+            get { return _viewWidth > 0 ? ClampedName(_nameShare * _viewWidth) : DEFAULT_NAME_WIDTH; }
+        }
+
+        private double ClampedName(double width)
+        {
+            return _viewWidth >= 2 * MIN_COLUMN_WIDTH ? Math.Max(MIN_COLUMN_WIDTH, Math.Min(_viewWidth - MIN_COLUMN_WIDTH, width)) :
+                Math.Max(0, Math.Min(_viewWidth, width));
+        }
+
+        /// <summary>
+        /// The splitter moved by delta pixels: the share becomes that of the new position, held as NameWidth holds it.
+        /// </summary>
+        public void MoveSplitter(double delta)
+        {
+            if (_viewWidth > 0)
+            {
+                NameShare = ClampedName(NameWidth + delta) / _viewWidth;
+            }
         }
 
         /// <summary>
