@@ -17,8 +17,22 @@ items are in OPEN.md ("6.3 MCP").
   controller interfaces), in the namespace `AGS.Types`. `AGS.Types` and `AGS.Editor.Core` reference neither it
   nor `System.Windows.Forms`, and of `System.Drawing` they use `Color`, `Point`, `Size` and `Rectangle` only
   (`CoreAssemblyTests`): a type that needs a control, a key, an icon or a bitmap goes there or into the editor.
-- `Editor/AGS.Editor/Build/`: the editor's tool runners. A game is built by the C++ tools (`agsbuild`), the
-  editor's build too (AGENTS.md "Facts that differ from upstream").
+- **A build is the core's** (`Editor/AGS.Editor.Core/Build/`, `BuildTargets/`, `Scripts/`, `TextProcessing/`). A
+  game is built by the C++ tools (`agsbuild`), the editors' builds too (AGENTS.md "Facts that differ from
+  upstream"): `Build/` holds the tool runners (`BuildToolRunner`, `ToolProcess`; a tool's file name is
+  `ToolFiles.FileName`, so they run off Windows) and **`ProjectBuild.Build` and `BuildForRun`, the build's steps
+  for every front end**, over an `IBuildHost` (the tools' folder, the open rooms, the save, the progress display,
+  what a front end adds before the tools run: the WinForms editor's components and plugins); `TestRun` is the
+  run's command line and start. `BuildTargets/` holds the targets Data, Debug (the run's layout in `_Debug`),
+  Linux and Web over a `BuildSite`; Windows and Android stay in the WinForms editor (`AGS.Native`, the Android
+  tools), and a front end registers the targets it has, a build leaving out a selected one that is not
+  registered, with a warning. A target's `acsetup.cfg` is written by `agfexport game-cfg` (`--gfx-driver` for
+  the target's driver). `Scripts/`: the scripts' parsing (`AutoComplete`), **the completion list, the call tip
+  and "go to definition" as rules over `IScriptText`** (`ScriptCompletion`: what a pane shows of its text, a
+  position in the pane's own unit; `ScintillaWrapper` and the program's script pane both call it), the
+  generated headers (`GeneratedHeaders`; `agsdefns.sh` is embedded once, in the core, from
+  `Editor/AGS.Editor/Resources`), `ScriptImports`, `ScriptGeneration`. `TextProcessing/`: the text processors
+  without UI.
 - **The projects** (PLAN.md 6.1): every C# project under `Editor/` is SDK-style, `net48` and C# 7.3 (but the Avalonia front end's two: `net10.0` and C# 14), and takes
   what the projects share from `Editor/Directory.Build.props`. A source file and a form's `.resx` need no
   entry; a file embedded in `AGSEditor.exe` that is no `.resx` is listed in `AGSEditor.csproj`. A form's
@@ -102,6 +116,16 @@ items are in OPEN.md ("6.3 MCP").
   a share of its width (`NameShare`, half; `NameWidth` is computed). A question or a message goes through
   `IUserDialogs`, which a test replaces. `AGSEditor --resave <Game.agf>` (`/resave` too) loads and saves
   before Avalonia starts, so it needs no display: `compare_projects.py` runs it as the editor.
+- **The program's scripts, build and run.** A script opens as a document (`ScriptDocumentViewModel` over an
+  AvaloniaEdit `TextDocument`; `ScriptText` is its `IScriptText`, in UTF-16 units). **A script edit is no
+  command of the stack:** the document has its own undo, and its text goes into `Script.Text` through
+  `CopyIntoScript` alone, at a save, a build, a refresh of the scripts and a close. `MainWindowViewModel.Build.cs`
+  holds Build, Rebuild, Run and Stop over `ProjectBuild` with the program's host (`ProgramBuild`: no components,
+  no plugins), the progress view (the window's content is disabled under it) and the output panel
+  (`OutputViewModel`), whose message opens its script at the line. **The tools and the engine are looked for
+  beside the program, or in the folder `--tools-dir` names.** `AGSEditor --compile <Game.agf>` (`/compile` too)
+  builds without a window and prints as the WinForms editor's batch mode: `compare_builds.py` runs it as the
+  editor. A test builds with a stand-in tool (`AGS.Editor.Avalonia.Tests/FakeTool`), never the real ones.
 - **What a save writes for the components** (`ProjectSections`, core): the 26 `<Component>` sections of
   `Game.agf` and `DebugLog` of `Game.agf.user`, with what the WinForms components write into them, for a
   front end that has no such component. A component that starts to write something is added there.
@@ -127,6 +151,13 @@ Unix domain socket in the temporary folder, where the folder's case counts, .NET
 user and the bridge a server of another user: `PipeTransportTests`, whose two tests with another user need `sudo`
 without a password, as a CI runner has, or a run as root). A call runs on the main form's thread, never opens a dialog and is refused while
 one is open or a build runs.
+
+**The Avalonia program has the same server** over a front end of its own (`ProgramFrontEnd`, an
+`IProjectFrontEnd`; `MainWindowViewModel.Mcp.cs`): on by the check item Tools > MCP server (off at each start,
+nothing stored yet) or `--mcp-server`; `AGSEditor --mcp <project folder>` is its bridge, which loads no Avalonia
+assembly. It has no sprite store (`IProjectFrontEnd.Sprites` is null: the sprite tools answer that this editor
+cannot read or change sprites yet). A message or a question of the program during a call goes to the call's
+capture (`WindowDialogs`: a question is answered No).
 
 - **A tool is a row in `ProjectTools` over core functions that the editor calls too, never a second
   implementation.**

@@ -475,6 +475,20 @@ a. [x] `Script/refactor_metrics.py` reads a ninja log; the total and the median 
    property that `set` refuses, no chooser for a color, a sprite or a view (OPEN.md "6.8 slice 2"). After the
    user's try: the names' column is a share of the grid's width, and General Settings and Default Setup
    open as documents with a full grid, as in the WinForms editor (slice 4 listed them).
+5. [x] **Slice 3** (LOG.md "6.8 slice 3"; AVALONIA.md 5). *The plan's text:* scripts, build, run, the MCP
+   server: a text editor with autocompletion and call tips, the output panel, build and run through
+   `agsbuild`, `IProjectFrontEnd` implemented by the new program; into the core `Build/`, `AutoComplete.cs`,
+   `Utils/ScriptParsing.cs`, the UI-free files of `TextProcessing/` and `BuildTargets/`, the build's steps of
+   `AGSEditor.cs` and `Tasks.cs`. *As built:* those in the core, and with them the build as one function for
+   every front end (`ProjectBuild` over `IBuildHost`), the run (`TestRun`), the generated headers
+   (`GeneratedHeaders`), the completion's rules out of `ScintillaWrapper` (`ScriptCompletion` over
+   `IScriptText`), `ScriptGeneration`; the targets Data, Debug, Linux and Web (Windows and Android stay in the
+   WinForms editor); a target's `acsetup.cfg` from `agfexport game-cfg --gfx-driver` (the editor's writer was
+   native code); `IProjectFrontEnd.Sprites` may be null. In the program the script pane (AvaloniaEdit), Build,
+   Rebuild, Run and Stop, the progress view, the output panel, `--tools-dir`, `--compile`, the MCP server
+   (Tools > MCP server, `--mcp-server`) and its bridge (`--mcp <project folder>`). Three text generators and
+   `TextProcessingHelper` stay in the WinForms editor; no hover tip, brace matching, folding, search across
+   scripts or breakpoints yet (OPEN.md "6.8 slice 3").
 
 - [x] **6.9 Room editor layer tree:** the last planned WinForms UI change, done before 6.8 so the Avalonia front
   end ports one settled design: the breadcrumb bar became a tree on the left of the room pane (`RoomLayerTree`

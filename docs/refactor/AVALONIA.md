@@ -22,13 +22,17 @@ count; "read" is a page or code that was read and not run.
 | 8 | The reference editor of `compare_projects.py` | **The build of the tag `pre-6.8-1`**, the commit of step 0b | The tag `pre-6.3` stays; its build is no longer compared with |
 | 9 | The program's name | **As today:** "AGS Editor", `AGSEditor` (`AGSEditor.exe` on Windows) | Built into an output folder of its own while both editors exist |
 | 10 | macOS | **A CI job from step 0c on** that builds the program and runs the headless tests; it does not fail the run (`continue-on-error`), and is left out with a line in OPEN.md if it cannot be made to build | A new job, changed blind: one run on a probe branch first (AGENTS.md) |
-| 11 | The script editor | **`Avalonia.AvaloniaEdit`** (12.0.0), not Scintilla: Scintilla builds for GTK and Cocoa, but as a native widget it needs a host per system, a new wrapper and cannot be drawn headless | Slice 3. Its completion list, call tips (`OverloadInsightWindow`), folding and breakpoint margin against what `ScintillaWrapper` does: not tried |
+| 11 | The script editor | **`Avalonia.AvaloniaEdit`** (12.0.0), not Scintilla: Scintilla builds for GTK and Cocoa, but as a native widget it needs a host per system, a new wrapper and cannot be drawn headless | Slice 3 has its completion list (`CompletionWindow`) and call tips over the core's rules (decision 18); folding and the breakpoint margin: slice 8, not tried |
 | 12 | Docking | **`Dock.Avalonia` with `Dock.Model.Mvvm`, from slice 1**, in the shape `ags-for-mac` has: fixed tools (project, properties, output) around one document area; the program's own document list is the truth and a bridge mirrors it into the dock's tabs | The Dock types are in the bridge only, so that a fixed layout (splitters and a tab control) can take its place should the package fail the program (12.2.0; its static layout was drawn on Avalonia 12, nothing more). Drag, float and pin are tried by hand on Windows and on Linux before slice 1 ends (3.3). The arrangement is saved from slice 8 on (preferences) |
 | 13 | The property grid | **A grid of the fork's own**, of the shape and size of `ags-for-mac`'s (403 lines: rows as view models, a template per kind) and none of its code: rows from `PropertyAccess.Describe`, a cell from `PropertyDescription.Kind`, an edit as a `SetPropertiesCommand` on the stack, a refusal shown in the row | Slice 2. It has what the WinForms grid has and that one lacks: several objects selected, nested properties (two model classes use `ExpandableObjectConverter`), the list of the pane's objects above the grid, the description of the selected row |
 | 14 | The audio preview | **The engine is the player:** a mode of the engine program (a file to play, commands on its input, the position on its output), started by a class of the core. It plays what a game plays, with the engine's decoders (`Engine/media/audio`, SDL_sound), on every system | Slice 8; about 100 lines in the engine and 120 in the core, a process while a pane plays. The WinForms editor can call the same class, which ends irrKlang and `mciSendString` there. Not taken: the C library (it would link SDL2, SDL_sound and MojoAL), a .NET audio package (its own formats), no player |
 | 15 | Windows 7 and 8.1 | **Not the new editor's systems** (the user, after step 0): its floor is Windows 10 | No run in a virtual machine. The WinForms editor runs there until the switch (section 6); after it the editor needs Windows 10 |
 | 16 | Builds for the user | **Each slice ends with a build the user tries**, to see that the direction is right, before the next slice starts | A release to others stays the user's word (decision 4) |
 | 17 | The program's font | **Inter, embedded** (`Avalonia.Fonts.Inter`, `WithInterFont` in `Program.cs`), not each system's own font | Text has the same widths on every system, so a layout is checked once |
+| 18 | The script completion's rules | **One definition, in the core** (the user, slice 3): the list, the call tip and "go to definition" moved out of `ScintillaWrapper` into `ScriptCompletion`, over what a pane shows of its text (`IScriptText`) | Both panes call it. The move kept every answer (a recording of each position of three games' scripts before and after), the rules' defects included (OPEN.md "6.8 slice 3"): one is fixed once, for both |
+| 19 | The program's build targets | **Data, the run's layout, Linux and Web** (the user, slice 3); Windows and Android stay the WinForms editor's (native code, the Android tools) | A project that names another target is built without it, with a warning. When the two come: section 7 |
+| 20 | The MCP server's switch | **A check item, Tools > MCP server, off at each start, and `--mcp-server`** (the user, slice 3) | Nothing is stored before slice 8's preferences |
+| 21 | The script pane's commands | **Slice 3:** find and replace in the document, go to line, toggle line comment, go to definition, switch between script and header, a build message opens its line (the user). **Slice 8:** find and replace across scripts, find all usages, folding, breakpoints | A script's text is the document's own history, not a command of the stack |
 
 What the decisions rest on:
 
@@ -249,6 +253,16 @@ and a view are typed as numbers: their choosers come with the slices of their pa
 General Settings and Default Setup of row 4 open as documents with a full grid already; row 4 keeps what
 their grids lack (a date cell, the refused properties' cells).
 
+**Slice 3 is done**, but for a try in a real window (LOG.md "6.8 slice 3", OPEN.md "6.8 slice 3"). Where it
+was built otherwise than its row says: the build's steps became one function for every front end
+(`ProjectBuild` over `IBuildHost`), not moved bodies; the completion's rules moved too (decision 18), which
+the row did not list; of `BuildTargets/` the targets Data, Debug, Linux and Web moved (decision 19), and the
+editor's native writer of `acsetup.cfg` gave way to `agfexport game-cfg --gfx-driver`; of `TextProcessing/`
+the three generators that raise the editor's "process all game texts" event stay with `TextProcessingHelper`;
+the MCP server's tests moved whole but those of the sprite tools, and a front end may have no sprite store.
+The program is `AGSEditor --compile` under `compare_builds.py`. The script pane has no hover tip, brace
+matching, folding or breakpoints, and a build message about a dialog script opens nothing before slice 4.
+
 | # | Slice | Moves into the core | Proof | Done when |
 |---|---|---|---|---|
 | 2 | **Properties, events, undo, save.** A grid over `PropertyAccess.Describe`, edits through `SetPropertiesCommand` and `CommandStack`, the Events tab from `GameObjectEvents`, `ProjectFile.Save` | The converters' lists as one function of the game (the 43 calls); `GridEdits` (53 lines); the names and order of the 26 `<Component>` sections of `Game.agf`, which a save writes although the program has no such component | The sweep of `ChangesAgainstFilesTests` through the new grid; `AGSEditor.Avalonia --resave` under `compare_projects.py` against the WinForms editor | Every settable property of the sample is set, undone and saved from the grid; the resaved folders are identical on Windows, and on Linux but for line ends |
@@ -287,6 +301,10 @@ three files 4,558, the sprite panes 2,822, the GUI editor 1,521; components 13,0
   jobs: `ci.yml` lets nothing wait on a hosted macOS runner. In every run instead it would keep a light run
   in progress while it waits for a runner. The job has never run: its probe (decision 10) is postponed by
   the user, so its first run is the next full run.
+
+- **When the targets Windows and Android come to the program** (decision 19). Windows needs what `AGS.Native`
+  does to the engine's `.exe` (its icon and version information), Android its tools; neither is
+  in a slice's row. Slice 9's packages are the latest place.
 
 Known and not a question: a project written on one system and opened on another has every line changed by
 its first save (OPEN.md "6.0 step 3"), so a parity run across systems compares with line ends made the same.
