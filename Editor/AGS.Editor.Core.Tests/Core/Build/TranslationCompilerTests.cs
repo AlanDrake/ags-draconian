@@ -9,7 +9,7 @@ namespace AGS.Editor.Build
 {
     /// <summary>
     /// TranslationCompiler with the real po2tra, taken from the build tree next to the tests'
-    /// (Solutions/.build/x86/Release for Solutions/.test/x86/Release), or from the folder in
+    /// (ToolsFolder: Solutions/.build/x64/Release beside Solutions/.test), or from the folder in
     /// AGS_TOOLS_DIR. Without it, the tests are ignored.
     /// </summary>
     [TestFixture]
@@ -39,7 +39,7 @@ namespace AGS.Editor.Build
             _toolsDir = FindTools();
             if (_toolsDir == null)
             {
-                Assert.Ignore(TranslationCompiler.ToolFileName + " is neither in " + DefaultToolsDir() + " nor in " +
+                Assert.Ignore(TranslationCompiler.ToolFileName + " is neither in " + ToolsFolder.OfTheBuildTree() + " nor in " +
                               ToolsVariable + ": build Solutions/Tools.sln, or set " + ToolsVariable + ".");
             }
             _dir = Path.Combine(Path.GetTempPath(), "AGS.Editor.Tests", "TranslationCompiler-" + Guid.NewGuid().ToString("N"));
@@ -177,14 +177,9 @@ namespace AGS.Editor.Build
             return string.Join(Environment.NewLine, messages.Select(m => m.GetType().Name + " " + m.Message));
         }
 
-        private static string DefaultToolsDir()
-        {
-            return Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, @"..\..\..\.build\x86\Release"));
-        }
-
         private static string FindTools()
         {
-            foreach (string dir in new[] { DefaultToolsDir(), Environment.GetEnvironmentVariable(ToolsVariable) })
+            foreach (string dir in new[] { ToolsFolder.OfTheBuildTree(), Environment.GetEnvironmentVariable(ToolsVariable) })
             {
                 if (!string.IsNullOrEmpty(dir) && File.Exists(Path.Combine(dir, TranslationCompiler.ToolFileName)))
                 {

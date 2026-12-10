@@ -803,10 +803,16 @@ namespace AGS.Editor
 
         // --- a dialog's script name ---
 
+        // A file of the Dialogs folder, named as the system does (as the editor names it in a message)
+        private static string DialogFile(string name)
+        {
+            return Path.Combine("Dialogs", name);
+        }
+
         private bool DialogFilesAre(string name)
         {
             _project.Enter();
-            return File.Exists(@"Dialogs\" + name + ".xml") && File.Exists(@"Dialogs\" + name + ".dasc") &&
+            return File.Exists(DialogFile(name + ".xml")) && File.Exists(DialogFile(name + ".dasc")) &&
                 Directory.GetFiles("Dialogs").Length == 4;
         }
 
@@ -824,7 +830,7 @@ namespace AGS.Editor
 
             Assert.That(set["unsaved"].Select(d => (string)d), Does.Contain("Game.agf"));
             Assert.That(DialogFilesAre("dRenamed"), Is.True);
-            Assert.That(File.ReadAllText(@"Dialogs\dRenamed.dasc"), Is.EqualTo("// dDialog1\r\n"));
+            Assert.That(File.ReadAllText(DialogFile("dRenamed.dasc")), Is.EqualTo("// dDialog1\r\n"));
             Assert.That(_project.Game.DialogFlatList.Single(r => r.Dialog == dialog).ScriptName, Is.EqualTo("dRenamed"));
             Assert.That(_project.DialogIsCurrent(dialog), Is.True);
             Assert.That(_project.GameFileIsCurrent(), Is.False);
@@ -845,7 +851,7 @@ namespace AGS.Editor
             Assert.That(_project.GameFileIsCurrent(), Is.False, "Game.agf names dRenamed");
             Assert.That((bool)Ok("save_all")["saved"], Is.True);
             Assert.That(_project.AllFilesCurrent(), Is.True);
-            Assert.That(File.ReadAllText(@"Dialogs\dDialog1.dasc"), Is.EqualTo("// dDialog1\r\n"));
+            Assert.That(File.ReadAllText(DialogFile("dDialog1.dasc")), Is.EqualTo("// dDialog1\r\n"));
         }
 
         // A name whose file is on disk, and a .bkp left beside one of the dialog's files: refused with the file's
@@ -854,15 +860,15 @@ namespace AGS.Editor
         public void ADialogsNameWhoseFilesAreInTheWayIsRefused()
         {
             _project.Enter();
-            File.WriteAllText(@"Dialogs\dTaken.dasc", "// left over");
-            Assert.That(Error("set", "{\"path\":\"Dialogs/dDialog1\",\"values\":{\"ScriptName\":\"dTaken\"}}"), Does.Contain(@"Dialogs\dTaken.dasc"));
+            File.WriteAllText(DialogFile("dTaken.dasc"), "// left over");
+            Assert.That(Error("set", "{\"path\":\"Dialogs/dDialog1\",\"values\":{\"ScriptName\":\"dTaken\"}}"), Does.Contain(DialogFile("dTaken.dasc")));
 
-            File.Delete(@"Dialogs\dTaken.dasc");
-            File.WriteAllText(@"Dialogs\dDialog1.xml.bkp", "left over");
-            Assert.That(Error("set", "{\"path\":\"Dialogs/dDialog1\",\"values\":{\"ScriptName\":\"dFree\"}}"), Does.Contain(@"Dialogs\dDialog1.xml.bkp"));
+            File.Delete(DialogFile("dTaken.dasc"));
+            File.WriteAllText(DialogFile("dDialog1.xml.bkp"), "left over");
+            Assert.That(Error("set", "{\"path\":\"Dialogs/dDialog1\",\"values\":{\"ScriptName\":\"dFree\"}}"), Does.Contain(DialogFile("dDialog1.xml.bkp")));
 
             Assert.That(_project.Game.Dialogs[0].ScriptName, Is.EqualTo("dDialog1"));
-            Assert.That(File.Exists(@"Dialogs\dDialog1.xml"), Is.True);
+            Assert.That(File.Exists(DialogFile("dDialog1.xml")), Is.True);
             Assert.That(_frontEnd.Changes.CanUndo, Is.False);
             Assert.That(_project.AllFilesCurrent(), Is.True);
         }
@@ -872,6 +878,7 @@ namespace AGS.Editor
         [Test]
         public void ADialogsRenameThatFailsPartWayChangesNothing()
         {
+            ProjectSamples.NeedsAnOpenFileToBeHeld();
             _project.Enter();
             Dialog dialog = _project.Game.Dialogs[0];
             File.WriteAllText(dialog.ScriptFileName, "// dDialog1\r\n");
@@ -883,7 +890,7 @@ namespace AGS.Editor
                 error = Error("set", "{\"path\":\"Dialogs/dDialog1\",\"values\":{\"ScriptName\":\"dRenamed\"}}");
             }
 
-            Assert.That(error, Does.Contain(@"Dialogs\dDialog1.dasc"));
+            Assert.That(error, Does.Contain(DialogFile("dDialog1.dasc")));
             Assert.That(dialog.ScriptName, Is.EqualTo("dDialog1"));
             Assert.That(_project.Game.DialogFlatList.Single(r => r.Dialog == dialog).ScriptName, Is.EqualTo("dDialog1"));
             Assert.That(DialogFilesAre("dDialog1"), Is.True);
@@ -1301,7 +1308,7 @@ namespace AGS.Editor
         }
 
         // Each kind of object with events: every event of the Events tab is described with the kind event, after
-        // the properties, with the function the editor would create for it
+        // the properties, with the function the editor would create for it and its script, named as the system does
         [TestCase("Characters/cOne", "OnAnyClick", "cOne_AnyClick", "GlobalScript.asc")]
         [TestCase("InventoryItems/iDummy1", "OnAnyClick", "iDummy1_AnyClick", "GlobalScript.asc")]
         [TestCase("GUIs/gGui2", "OnClick", "gGui2_OnClick", "GlobalScript.asc")]
@@ -1309,10 +1316,10 @@ namespace AGS.Editor
         [TestCase("GUIs/gGui2/Controls/ListBox1", "OnSelectionChanged", "ListBox1_OnSelectionChanged", "GlobalScript.asc")]
         [TestCase("GUIs/gGui2/Controls/Slider1", "OnChange", "Slider1_OnChange", "GlobalScript.asc")]
         [TestCase("GUIs/gGui2/Controls/TextBox1", "OnActivate", "TextBox1_OnActivate", "GlobalScript.asc")]
-        [TestCase("Rooms/1", "OnLoad", "room_Load", @"Rooms\1\room1.asc")]
-        [TestCase("Rooms/1/Objects/oDoor", "OnAnyClick", "oDoor_AnyClick", @"Rooms\1\room1.asc")]
-        [TestCase("Rooms/1/Hotspots/hWindow", "OnWalkOn", "hWindow_WalkOn", @"Rooms\1\room1.asc")]
-        [TestCase("Rooms/1/Regions/1", "OnStanding", "rShadow_Standing", @"Rooms\1\room1.asc")]
+        [TestCase("Rooms/1", "OnLoad", "room_Load", "Rooms/1/room1.asc")]
+        [TestCase("Rooms/1/Objects/oDoor", "OnAnyClick", "oDoor_AnyClick", "Rooms/1/room1.asc")]
+        [TestCase("Rooms/1/Hotspots/hWindow", "OnWalkOn", "hWindow_WalkOn", "Rooms/1/room1.asc")]
+        [TestCase("Rooms/1/Regions/1", "OnStanding", "rShadow_Standing", "Rooms/1/room1.asc")]
         public void DescribeGivesTheEventsOfEachKindOfObject(string path, string eventName, string defaultName, string scriptFile)
         {
             JObject description = Ok("describe", "{\"path\":\"" + path + "\"}");
@@ -1324,7 +1331,7 @@ namespace AGS.Editor
             Assert.That((bool)evt["settable"], Is.True);
             Assert.That((string)evt["defaultName"], Is.EqualTo(defaultName));
             Assert.That((string)evt["signature"], Does.StartWith("function " + defaultName + "(").And.EndWith(")"));
-            Assert.That((string)evt["scriptFile"], Is.EqualTo(scriptFile));
+            Assert.That((string)evt["scriptFile"], Is.EqualTo(Path.Combine(scriptFile.Split('/'))));
             Assert.That(evt["scriptHasDefaultHandler"].Type, Is.EqualTo(JTokenType.Boolean));
             Assert.That(entries.SkipWhile(p => (string)p["tab"] != "Events").All(p => (string)p["tab"] == "Events"), Is.True, "after the properties");
         }

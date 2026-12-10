@@ -17,7 +17,7 @@ namespace AGS.Editor.Build
     /// makes. These tests compare the two, line by line, so that they cannot drift apart.
     ///
     /// agfexport is taken from the folder in AGS_TOOLS_DIR, or from the build tree next to the tests'
-    /// (Solutions/.build/x86/Release for Solutions/.test/x86/Release). The project is the folder
+    /// (ToolsFolder: Solutions/.build/x64/Release beside Solutions/.test). The project is the folder
     /// (or Game.agf) in AGS_TEST_PROJECT, such as the auto-test game of the test games repository.
     /// Without either, the tests are ignored. The project is only read.
     /// </summary>
@@ -40,7 +40,7 @@ namespace AGS.Editor.Build
             _tool = FindTool();
             if (_tool == null)
             {
-                Assert.Ignore(ToolFileName + " is neither in " + DefaultToolsDir() + " nor in " + ToolsVariable +
+                Assert.Ignore(ToolFileName + " is neither in " + ToolsFolder.OfTheBuildTree() + " nor in " + ToolsVariable +
                               ": build Solutions/Tools.sln, or set " + ToolsVariable + ".");
             }
             _project = FindProject();
@@ -181,15 +181,10 @@ namespace AGS.Editor.Build
             return text.Length == 0 ? new string[0] : text.Split('\n');
         }
 
-        private static string DefaultToolsDir()
-        {
-            return Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, @"..\..\..\.build\x86\Release"));
-        }
-
         private static string FindTool()
         {
             // the variable first: the default directory may hold a tool of an older build
-            foreach (string dir in new[] { Environment.GetEnvironmentVariable(ToolsVariable), DefaultToolsDir() })
+            foreach (string dir in new[] { Environment.GetEnvironmentVariable(ToolsVariable), ToolsFolder.OfTheBuildTree() })
             {
                 if (!string.IsNullOrEmpty(dir) && File.Exists(Path.Combine(dir, ToolFileName)))
                 {

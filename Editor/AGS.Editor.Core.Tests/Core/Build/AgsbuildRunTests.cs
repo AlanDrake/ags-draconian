@@ -13,8 +13,8 @@ namespace AGS.Editor.Build
     /// <summary>
     /// BuildToolRunner with the real agsbuild, building a real project.
     ///
-    /// The tools are taken from the build tree next to the tests' (Solutions/.build/x86/Release
-    /// for Solutions/.test/x86/Release), or from the folder in AGS_TOOLS_DIR. The project is the
+    /// The tools are taken from the build tree next to the tests' (ToolsFolder: Solutions/.build/x64/Release
+    /// beside Solutions/.test), or from the folder in AGS_TOOLS_DIR. The project is the
     /// folder (or Game.agf) in AGS_TEST_PROJECT: the auto-test game of the test games repository
     /// builds with the tools (Tools/test/data has only its Game.agf and the data.xml of one room, no
     /// scripts or images). Without either, the tests
@@ -40,7 +40,7 @@ namespace AGS.Editor.Build
             _toolsDir = FindTools();
             if (_toolsDir == null)
             {
-                Assert.Ignore("agsbuild.exe is neither in " + DefaultToolsDir() + " nor in " + ToolsVariable +
+                Assert.Ignore("agsbuild.exe is neither in " + ToolsFolder.OfTheBuildTree() + " nor in " + ToolsVariable +
                               ": build Solutions/Tools.sln, or set " + ToolsVariable + ".");
             }
             _sourceProject = FindProject();
@@ -204,14 +204,9 @@ namespace AGS.Editor.Build
                    Environment.NewLine + log;
         }
 
-        private static string DefaultToolsDir()
-        {
-            return Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, @"..\..\..\.build\x86\Release"));
-        }
-
         private static string FindTools()
         {
-            foreach (string dir in new[] { DefaultToolsDir(), Environment.GetEnvironmentVariable(ToolsVariable) })
+            foreach (string dir in new[] { ToolsFolder.OfTheBuildTree(), Environment.GetEnvironmentVariable(ToolsVariable) })
             {
                 if (!string.IsNullOrEmpty(dir) && File.Exists(Path.Combine(dir, BuildToolRunner.ToolFileName)))
                 {

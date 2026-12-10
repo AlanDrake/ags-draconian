@@ -11,8 +11,8 @@ namespace AGS.Editor.Build
     /// <summary>
     /// TemplatePackage with the real agspak and crmbuild.
     ///
-    /// The tools are taken from the build tree next to the tests' (Solutions/.build/x86/Release
-    /// for Solutions/.test/x86/Release), or from the folder in AGS_TOOLS_DIR; without them the
+    /// The tools are taken from the build tree next to the tests' (ToolsFolder: Solutions/.build/x64/Release
+    /// beside Solutions/.test), or from the folder in AGS_TOOLS_DIR; without them the
     /// tests are ignored. Building a room file from a real project needs the folder (or Game.agf)
     /// in AGS_TEST_PROJECT, such as the auto-test game of the test games repository; the project
     /// is copied, so that it is not changed.
@@ -37,7 +37,7 @@ namespace AGS.Editor.Build
             if (_toolsDir == null)
             {
                 Assert.Ignore(TemplatePackage.PackToolFileName + " and " + TemplatePackage.RoomToolFileName +
-                              " are neither in " + DefaultToolsDir() + " nor in " + ToolsVariable +
+                              " are neither in " + ToolsFolder.OfTheBuildTree() + " nor in " + ToolsVariable +
                               ": build Solutions/Tools.sln, or set " + ToolsVariable + ".");
             }
             // With a space and letters outside ASCII, so that the paths need quoting and Unicode
@@ -271,14 +271,9 @@ namespace AGS.Editor.Build
             return string.Join(Environment.NewLine, messages.Select(m => m.GetType().Name + " " + m.Message));
         }
 
-        private static string DefaultToolsDir()
-        {
-            return Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, @"..\..\..\.build\x86\Release"));
-        }
-
         private static string FindTools()
         {
-            foreach (string dir in new[] { DefaultToolsDir(), Environment.GetEnvironmentVariable(ToolsVariable) })
+            foreach (string dir in new[] { ToolsFolder.OfTheBuildTree(), Environment.GetEnvironmentVariable(ToolsVariable) })
             {
                 if (!string.IsNullOrEmpty(dir) && File.Exists(Path.Combine(dir, TemplatePackage.PackToolFileName)) &&
                     File.Exists(Path.Combine(dir, TemplatePackage.RoomToolFileName)))
