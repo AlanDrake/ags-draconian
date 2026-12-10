@@ -39,6 +39,11 @@
           <MenuItem x:Name="BuildItem" x:FieldModifier="public" Header="_Build EXE" InputGesture="F7" HotKey="F7" Command="{Binding BuildCommand}" />
           <MenuItem Header="Rebuild _all files" Command="{Binding RebuildCommand}" />
         </MenuItem>
+        <!-- with a project; off at each start unless the command line asks for it (ProgramOptions.MCP_SERVER) -->
+        <MenuItem Header="_Tools" IsVisible="{Binding Output, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <MenuItem x:Name="McpServerItem" x:FieldModifier="public" Header="_MCP server" ToggleType="CheckBox"
+                    IsChecked="{Binding McpServerOn, Mode=TwoWay}" />
+        </MenuItem>
       </Menu>
       <!-- the status area: the last build's result, or the running game; the active script's caret -->
       <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"

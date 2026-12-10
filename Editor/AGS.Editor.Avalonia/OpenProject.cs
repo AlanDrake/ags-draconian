@@ -36,6 +36,14 @@ namespace AGS.Editor
         public CommandStack Changes { get; } = new CommandStack();
 
         /// <summary>
+        /// The Component sections of the game file as they were read, which a save writes back after the game.
+        /// </summary>
+        public IEnumerable<ProjectFileSection> GameFileSections
+        {
+            get { return _sections.GameFileSections; }
+        }
+
+        /// <summary>
         /// What the load told the user, in its order.
         /// </summary>
         public IReadOnlyList<string> LoadMessages { get; private set; }

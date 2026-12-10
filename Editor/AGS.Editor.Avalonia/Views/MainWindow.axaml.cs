@@ -68,6 +68,7 @@ namespace AGS.Editor.Views
             {
                 model.Dialogs = new WindowDialogs(this);
             }
+            model?.StartRequested();
             if (model == null || model.Project == null)
             {
                 ProjectTree = null;

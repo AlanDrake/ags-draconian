@@ -148,12 +148,26 @@ namespace AGS.Editor.ViewModels
             {
                 return null;
             }
-            CompileMessages messages = RunBuild(host => ProjectBuild.BuildForRun(Project.Game, Project.Changes, host));
-            ShowBuildResult(messages);
+            CompileMessages messages = BuildForRun();
             if (!messages.HasErrors)
             {
                 StartGame(messages);
             }
+            return messages;
+        }
+
+        /// <summary>
+        /// The build of Run without the run (the MCP server's compile): the run layout built in _Debug. Returns the
+        /// messages, also shown in the output panel; null when no build can run now.
+        /// </summary>
+        public CompileMessages BuildForRun()
+        {
+            if (!CanBuild)
+            {
+                return null;
+            }
+            CompileMessages messages = RunBuild(host => ProjectBuild.BuildForRun(Project.Game, Project.Changes, host));
+            ShowBuildResult(messages);
             return messages;
         }
 
@@ -251,9 +265,15 @@ namespace AGS.Editor.ViewModels
             }
         }
 
+        // The output panel, and the status area's line, which an MCP server call's result says instead (as the WinForms
+        // editor shows no summary for one)
         private void ShowBuildResult(CompileMessages messages)
         {
             Output.Show(messages);
+            if (MessageCapture.IsRunning)
+            {
+                return;
+            }
             int errors = messages.Count(m => m is CompileError);
             int warnings = messages.Count(m => m is CompileWarning);
             if (errors > 0)
@@ -322,13 +342,21 @@ namespace AGS.Editor.ViewModels
                 _model = model;
             }
 
+            // An MCP server call's capture takes them first, on any thread: a posted message would come after the call
             public void ShowMessage(string message, MessageBoxIconType icon)
             {
-                Dispatcher.UIThread.Post(() => _model.Dialogs?.ShowMessage(message));
+                if (!MessageCapture.TryCaptureMessage(message))
+                {
+                    Dispatcher.UIThread.Post(() => _model.Dialogs?.ShowMessage(message));
+                }
             }
 
             public bool Confirm(string message, MessageBoxIconType icon)
             {
+                if (MessageCapture.TryCaptureQuestion(message))
+                {
+                    return false;
+                }
                 if (!Dispatcher.UIThread.CheckAccess())
                 {
                     return Dispatcher.UIThread.InvokeAsync(() => Ask(message)).GetAwaiter().GetResult();

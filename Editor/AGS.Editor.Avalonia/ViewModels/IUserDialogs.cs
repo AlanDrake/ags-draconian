@@ -24,6 +24,14 @@ namespace AGS.Editor.ViewModels
         {
             return Task.FromResult<string>(null);
         }
+
+        /// <summary>
+        /// A dialog is open (an MCP server call is refused meanwhile); a dialogs' object that opens none says no.
+        /// </summary>
+        bool IsShowing
+        {
+            get { return false; }
+        }
     }
 
     /// <summary>

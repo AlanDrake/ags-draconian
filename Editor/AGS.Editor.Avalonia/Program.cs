@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text;
 using AGS.Editor.Build;
 using AGS.Editor.ViewModels;
@@ -20,11 +21,56 @@ namespace AGS.Editor
             return AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont().LogToTrace();
         }
 
-        // AGSEditor [<Game.agf>] [--tools-dir <folder>]; AGSEditor --resave <Game.agf> (or /resave, as
+        // AGSEditor [<Game.agf>] [--tools-dir <folder>] [--mcp-server]; AGSEditor --resave <Game.agf> (or /resave, as
         // Script/compare_projects.py passes it); AGSEditor --compile <Game.agf> (or /compile, as Script/compare_builds.py
-        // passes it): ProgramOptions
+        // passes it): ProgramOptions. AGSEditor --mcp <project folder> (or /mcp): the MCP bridge, before anything that
+        // loads Avalonia: Main references none of its types, so that its JIT loads none (MainProgram is not inlined)
         [STAThread]
         public static int Main(string[] args)
+        {
+            if (ProgramOptions.IsMcpBridge(args))
+            {
+                return RunMcpBridge(args);
+            }
+            return MainProgram(args);
+        }
+
+        /// <summary>
+        /// AGSEditor --mcp &lt;project folder&gt;: the MCP server that a client starts, on the raw standard streams
+        /// (StdioBridge), as the WinForms editor's AGSEditor.exe /mcp runs it: 0 at the end of the input, 2 without a
+        /// project folder that holds a Game.agf. The environment variable AGS_MCP_BRIDGE_ASSEMBLIES names a file into
+        /// which it writes the assemblies it loaded, at its end, for a test of its start.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static int RunMcpBridge(string[] args)
+        {
+            var encoding = new UTF8Encoding(false);
+            using (Stream errorStream = Console.OpenStandardError())
+            using (var error = new StreamWriter(errorStream, encoding) { AutoFlush = true, NewLine = "\n" })
+            {
+                string folder = args.Length > 1 ? args[1] : null;
+                if (string.IsNullOrEmpty(folder) || !File.Exists(Path.Combine(folder, ProjectFormat.GAME_FILE_NAME)))
+                {
+                    error.WriteLine("Usage: AGSEditor --mcp <project folder>, the folder that holds the project's " +
+                        ProjectFormat.GAME_FILE_NAME + (folder == null ? "." : "; " + folder + " has none."));
+                    return 2;
+                }
+                using (Stream input = Console.OpenStandardInput())
+                using (Stream output = Console.OpenStandardOutput())
+                {
+                    StdioBridge.Run(Path.GetFullPath(folder), input, output, error);
+                }
+                string assembliesFile = Environment.GetEnvironmentVariable("AGS_MCP_BRIDGE_ASSEMBLIES");
+                if (!string.IsNullOrEmpty(assembliesFile))
+                {
+                    File.WriteAllLines(assembliesFile, AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetName().Name).OrderBy(n => n));
+                }
+                return 0;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static int MainProgram(string[] args)
         {
             ProgramOptions options = ProgramOptions.Parse(args);
             if (options.Resave)

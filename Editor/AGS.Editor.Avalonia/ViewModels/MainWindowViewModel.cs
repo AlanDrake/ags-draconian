@@ -19,7 +19,7 @@ namespace AGS.Editor.ViewModels
     /// document's own, its text goes into the script at a save, at a refresh of the scripts and when it closes
     /// (CopyIntoScript), the files changed on disk are read again before a save and when the window is activated
     /// (RefreshFromDisk), and the Script menu acts on the active one. The Build menu, the output panel and the status
-    /// area are MainWindowViewModel.Build.cs's.
+    /// area are MainWindowViewModel.Build.cs's, the MCP server MainWindowViewModel.Mcp.cs's.
     /// </summary>
     public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     {
@@ -36,7 +36,7 @@ namespace AGS.Editor.ViewModels
         private IReadOnlyList<ProjectTreeNode> _treeRoots = Array.Empty<ProjectTreeNode>();
         private readonly ScriptHeaders _scriptHeaders;
 
-        private MainWindowViewModel(OpenProject project, string message, string toolsDirectory)
+        private MainWindowViewModel(OpenProject project, string message, string toolsDirectory, bool mcpServer = false)
         {
             Project = project;
             _toolsDirectory = toolsDirectory;
@@ -53,6 +53,7 @@ namespace AGS.Editor.ViewModels
                 RedoCommand = new StackCommand(Redo, () => CanRedo);
                 SaveCommand = new StackCommand(() => Save(), () => !IsBuilding);
                 MakeBuildCommands();
+                MakeMcpServer(mcpServer);
                 GoToLineCommand = new StackCommand(() => _ = GoToLine(), () => ActiveScript != null);
                 ToggleLineCommentCommand = new StackCommand(() => ActiveScript?.ToggleLineComment(), () => ActiveScript != null);
                 GoToDefinitionCommand = new StackCommand(() => GoToDefinition(), () => ActiveScript != null);
@@ -163,8 +164,11 @@ namespace AGS.Editor.ViewModels
         }
 
         /// <summary>
-        /// Puts every script document's text into its script (CopyIntoScript), then reads again the scripts changed on
-        /// disk (RefreshFromDisk): before a save, a build, and a call of the MCP server.
+        /// Puts every script document's text into its script (CopyIntoScript), then reads again the rooms whose data.xml
+        /// changed on disk (ProjectRooms.RefreshFromDisk; a room document of one dropped is opened again on the room read
+        /// again, as the WinForms editor's room pane is) and the scripts (RefreshFromDisk), whose functions are made again
+        /// (AutoComplete.ConstructCache), as AGSEditor.RefreshScriptsFromPanesAndDisk does: before a save, a build, and a
+        /// call of the MCP server. The result has the rooms read again and whether that cut the history.
         /// </summary>
         public ScriptRefresh RefreshScripts()
         {
@@ -172,7 +176,42 @@ namespace AGS.Editor.ViewModels
             {
                 script.CopyIntoScript();
             }
-            return RefreshFromDisk();
+            if (Project == null)
+            {
+                return null;
+            }
+            IReadOnlyList<int> dropped = ProjectRooms.RefreshFromDisk(Project.Game, Project.Changes, out bool historyCut);
+            ReopenRooms(dropped);
+            ScriptRefresh refresh = RefreshFromDisk();
+            foreach (Script script in refresh.ReadAgain.OfType<Script>().OrderBy(s => s.IsHeader ? 0 : 1))
+            {
+                AutoComplete.ConstructCache(script, _scriptHeaders.ModuleOf(script) != null ? _scriptHeaders.ImportedFor(script, null) : null);
+            }
+            return refresh.WithRooms(dropped, historyCut);
+        }
+
+        /// <summary>
+        /// Makes the script's functions current (AutoComplete.ConstructCacheIfStale), a module's with the headers it
+        /// imports (ScriptHeaders), as AGSEditor.MakeScriptDataCurrent: the MCP server's and the build's.
+        /// </summary>
+        public void MakeScriptDataCurrent(Script script)
+        {
+            AutoComplete.ConstructCacheIfStale(script, _scriptHeaders.ModuleOf(script) != null ? _scriptHeaders.ImportedFor(script, null) : null);
+        }
+
+        // The documents of the rooms dropped by a refresh, on the rooms read again, in their places
+        private void ReopenRooms(IReadOnlyList<int> dropped)
+        {
+            foreach (RoomDocumentViewModel old in Documents.OfType<RoomDocumentViewModel>().Where(d => dropped.Contains(d.Number)).ToList())
+            {
+                bool active = ActiveDocument == old;
+                var again = new RoomDocumentViewModel(Project.Game, ProjectRooms.Open(Project.Game, old.Number));
+                Documents[Documents.IndexOf(old)] = again;
+                if (active)
+                {
+                    ActiveDocument = again;
+                }
+            }
         }
 
         /// <summary>
@@ -512,7 +551,7 @@ namespace AGS.Editor.ViewModels
 
             try
             {
-                return new MainWindowViewModel(OpenProject.Load(options.GameFile), string.Empty, options.ToolsDirectory);
+                return new MainWindowViewModel(OpenProject.Load(options.GameFile), string.Empty, options.ToolsDirectory, options.McpServer);
             }
             catch (Exception ex)
             {
@@ -783,6 +822,7 @@ namespace AGS.Editor.ViewModels
 
         public void Dispose()
         {
+            StopMcpServer();
             if (Project != null)
             {
                 Project.Dispose();
