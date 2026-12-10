@@ -66,7 +66,10 @@ namespace AGS.Editor
         void MakeScriptDataCurrent(Script script);
 
         /// <summary>
-        /// The sprites' pixels as the program holds them.
+        /// The sprites' pixels as the program holds them; null in a program that has no sprite store (the Avalonia
+        /// front end until its sprite slice). Without one, picture, import_sprites and replace_sprites answer an
+        /// error before they look at their arguments, and no result lists acsprset.spr as unsaved; no other tool
+        /// reads it.
         /// </summary>
         ISpriteStore Sprites { get; }
     }

@@ -51,6 +51,8 @@ namespace AGS.Editor
 
         private const string NOT_OPEN = "No project is open in the editor.";
         private const string BUSY = "The editor is busy: ";
+        // The answer of a tool that reads or changes the sprites' pixels in a program without a sprite store
+        private const string NO_SPRITE_STORE = "This editor cannot read or change sprites yet.";
         private const int DEFAULT_LIMIT = 100;
         private const int MAX_LIMIT = 1000;
         // The allowed values that describe gives of a property when it describes all of them
@@ -68,6 +70,8 @@ namespace AGS.Editor
             public string[] Required = new string[0];
             public bool ReadOnly;
             public bool Idempotent;
+            // Reads or changes the sprites' pixels (IProjectFrontEnd.Sprites)
+            public bool NeedsSprites;
             public Func<IProjectFrontEnd, JObject, ScriptRefresh, JObject> Run;
         }
 
@@ -276,6 +280,7 @@ namespace AGS.Editor
                     "the numbers row by row, a script name beside its number, and the sprites drawn smaller to fit their cell. " +
                     "Read only: it changes no file and no undo history.",
                 ReadOnly = true,
+                NeedsSprites = true,
                 Properties = new JObject
                 {
                     ["sprites"] = new JObject
@@ -365,6 +370,7 @@ namespace AGS.Editor
                     ["transparency"] = TransparencyArgument("Left out: LeaveAsIs."),
                 },
                 Required = new[] { "file", "folder" },
+                NeedsSprites = true,
                 Run = ImportSprites,
             },
             new Tool
@@ -392,6 +398,7 @@ namespace AGS.Editor
                     ["transparency"] = TransparencyArgument("Left out: each sprite's own choice, which the result gives."),
                 },
                 Required = new[] { "sprites", "file" },
+                NeedsSprites = true,
                 Run = ReplaceSprites,
             },
             new Tool
@@ -555,6 +562,10 @@ namespace AGS.Editor
             if (tool == null)
             {
                 throw new ArgumentException("No tool " + name, nameof(name));
+            }
+            if (tool.NeedsSprites && frontEnd.Sprites == null)
+            {
+                return ErrorResult(NO_SPRITE_STORE);
             }
             string invalid = CheckArguments(tool, arguments);
             if (invalid != null)
@@ -845,13 +856,14 @@ namespace AGS.Editor
         }
 
         // The documents that the stack calls unsaved, the held rooms that are modified, also when no command
-        // changed them (the room pane), and the sprite file while the sprites are modified (the window's imports too)
+        // changed them (the room pane), and the sprite file while the sprites are modified (the window's imports too;
+        // never in a program without a sprite store)
         private static JArray Unsaved(IProjectFrontEnd frontEnd)
         {
             var documents = new HashSet<ProjectDocument>(frontEnd.Changes.UnsavedDocuments);
             documents.UnionWith(frontEnd.Game.HeldRooms.Values.Where(r => r.Modified).Select(r => ProjectDocument.Room(r.Number)));
             IEnumerable<string> names = documents.Select(d => d.ToString());
-            if (frontEnd.Sprites.Modified)
+            if (frontEnd.Sprites != null && frontEnd.Sprites.Modified)
             {
                 names = names.Concat(new[] { ProjectFormat.SPRITE_FILE_NAME });
             }

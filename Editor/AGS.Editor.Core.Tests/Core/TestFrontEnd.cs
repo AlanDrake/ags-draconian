@@ -11,7 +11,8 @@ namespace AGS.Editor
     /// runs, give the result of a build, and show a message or run an action (the copy of a pane's
     /// text into its script) at the start of the refresh of the scripts. SaveAll
     /// saves with ProjectFile.Save and marks the stack; the saves, the builds (Build EXE and the build
-    /// of Run) and the refreshes are recorded.
+    /// of Run) and the refreshes are recorded. The sprite store is the maker's: none here, the editor's
+    /// tests give theirs (FakeSpriteStore), which Saved clears as the editor's save of the sprite file.
     /// </summary>
     internal sealed class TestFrontEnd : IProjectFrontEnd
     {
@@ -33,13 +34,15 @@ namespace AGS.Editor
         // The room of the room pane, whose flag stays after a command (RoomsComponent's exception); null: none
         public Room PaneRoom;
 
-        // The sprites' pixels over the project's game; a save clears its Modified, as the editor's save of the sprite file
-        public readonly FakeSpriteStore SpriteStore;
+        private readonly ISpriteStore _sprites;
 
-        public TestFrontEnd(TestProject project)
+        // Run after a save that succeeded
+        public Action Saved;
+
+        public TestFrontEnd(TestProject project, ISpriteStore sprites = null)
         {
             _project = project;
-            SpriteStore = new FakeSpriteStore(() => _project.Game);
+            _sprites = sprites;
             // What the room component does after each command (RoomsComponent.Changes_CommandRun)
             _changes.CommandRun += (sender, e) =>
             {
@@ -131,7 +134,7 @@ namespace AGS.Editor
             bool saved = ProjectFile.Save(_project.Game, new ShowingSaveHost(this), _changes);
             if (saved)
             {
-                SpriteStore.Modified = false;
+                Saved?.Invoke();
             }
             return saved;
         }
@@ -177,7 +180,7 @@ namespace AGS.Editor
 
         public ISpriteStore Sprites
         {
-            get { return SpriteStore; }
+            get { return _sprites; }
         }
     }
 }

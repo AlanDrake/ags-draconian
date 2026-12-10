@@ -15,7 +15,9 @@
     <!-- the helpers of the model's and the core's tests that these tests use too -->
     <Compile Include="..\AGS.Editor.Core.Tests\Core\FakeRoomLayer.cs" Link="Shared\FakeRoomLayer.cs" />
     <Compile Include="..\AGS.Editor.Core.Tests\Core\PngFiles.cs" Link="Shared\PngFiles.cs" />
+    <Compile Include="..\AGS.Editor.Core.Tests\Core\ProjectToolsFixture.cs" Link="Shared\ProjectToolsFixture.cs" />
     <Compile Include="..\AGS.Editor.Core.Tests\Core\SweepValues.cs" Link="Shared\SweepValues.cs" />
+    <Compile Include="..\AGS.Editor.Core.Tests\Core\TestFrontEnd.cs" Link="Shared\TestFrontEnd.cs" />
     <Compile Include="..\AGS.Editor.Core.Tests\Core\TestProject.cs" Link="Shared\TestProject.cs" />
     <Compile Include="..\AGS.Editor.Core.Tests\Types\ProjectSamples.cs" Link="Shared\ProjectSamples.cs" />
   </ItemGroup>
