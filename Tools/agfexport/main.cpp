@@ -89,6 +89,8 @@ const char *HELP_GAMECFG = ""
                            "                         project's DebugMode\n"
                            "  --build-release        Write the config of a release build (wins over\n"
                            "                         --build-debug)\n"
+                           "  --gfx-driver <NAME>    Write this graphics driver instead of the project's:\n"
+                           "                         Software, D3D11 or OGL (a build target's own)\n"
                            "  -h, --help             Show this help message\n";
 
 const char *HELP_GLVAR = ""
@@ -366,7 +368,7 @@ HError GlVarCommand(AGF::AGFReader &reader, const String &header_file, const Str
 }
 
 HError GameCfgCommand(AGF::AGFReader &reader, const String &dst, const String &base_cfg,
-                      const BuildModeArgs &build_mode)
+                      const BuildModeArgs &build_mode, const String &gfx_driver)
 {
     fprintf(StdFile, "Output config file: %s\n", dst.GetCStr());
 
@@ -379,6 +381,11 @@ HError GameCfgCommand(AGF::AGFReader &reader, const String &dst, const String &b
     // Copy runtime setup to config tree
     ConfigTree cfg;
     WriteConfig(setup, &settings, cfg);
+    if (!gfx_driver.IsEmpty() && !SetGfxDriverConfig(cfg, gfx_driver))
+    {
+        return new Error(
+            String::FromFormat("Unknown graphics driver '%s': give Software, D3D11 or OGL.", gfx_driver.GetCStr()));
+    }
 
     if (File::IsFile(dst))
         File::DeleteFile(dst);
@@ -405,7 +412,7 @@ HError GameCfgCommand(AGF::AGFReader &reader, const String &dst, const String &b
 
 int main(int argc, char *argv[])
 {
-    std::set<String> options_with_values = {"--base"};
+    std::set<String> options_with_values = {"--base", "--gfx-driver"};
 
     auto result = CmdLineOpts::Parse(CmdLineOpts::InitProgramArgs(argc, argv), options_with_values);
 
@@ -421,11 +428,16 @@ int main(int argc, char *argv[])
     build_mode.Debug = result.Opt.count("--build-debug") > 0;
     build_mode.Release = result.Opt.count("--build-release") > 0;
     String base_cfg;
+    String gfx_driver;
     for (const auto &opt : result.OptWithValue)
     {
         if (opt.first == "--base")
         {
             base_cfg = opt.second;
+        }
+        else if (opt.first == "--gfx-driver")
+        {
+            gfx_driver = opt.second;
         }
     }
     if (stdout_list_print)
@@ -510,7 +522,7 @@ int main(int argc, char *argv[])
         break;
     case kCmdAutoAsh: err = AutoAshCommand(reader, out_file, no_empty_files); break;
     case kCmdGlVar: err = GlVarCommand(reader, out_file, result.PosArgs[3], no_empty_files); break;
-    case kCmdGameCfg: err = GameCfgCommand(reader, out_file, base_cfg, build_mode); break;
+    case kCmdGameCfg: err = GameCfgCommand(reader, out_file, base_cfg, build_mode, gfx_driver); break;
     case kCmdMAX:
     default:
         // should never happen but handle just in case

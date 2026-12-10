@@ -817,5 +817,10 @@ inline String TextProperty(const String &text)
 // Optionally uses GameSettings to adjust certain config options.
 void WriteConfig(const RuntimeSetup &setup, const GameSettings *settings, AGS::Common::ConfigTree &cfg);
 
+// Writes the graphics driver of a build target into the config instead of the project's (agfexport game-cfg
+// --gfx-driver): one of the engine's names Software, D3D11 and OGL. False, and the config unchanged, for
+// another name.
+bool SetGfxDriverConfig(AGS::Common::ConfigTree &cfg, const String &driver);
+
 } // namespace DataUtil
 } // namespace AGS

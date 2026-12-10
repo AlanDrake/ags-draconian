@@ -46,6 +46,26 @@ TEST(GameUtils, ConfigGraphicsDriver)
     EXPECT_STREQ("", ConfigValue(setup, "graphics", "driver").GetCStr());
 }
 
+// A build target's own driver goes over the project's (agfexport game-cfg --gfx-driver): one of the engine's
+// names only; another name leaves the config as it was
+TEST(GameUtils, ConfigGraphicsDriverOfATarget)
+{
+    DataUtil::RuntimeSetup setup;
+    setup.GraphicsDriver = "D3D11";
+    ConfigTree cfg;
+    DataUtil::WriteConfig(setup, nullptr, cfg);
+    for (const char *driver : {"OGL", "Software", "D3D11"})
+    {
+        EXPECT_TRUE(DataUtil::SetGfxDriverConfig(cfg, driver));
+        EXPECT_STREQ(driver, cfg["graphics"]["driver"].GetCStr());
+    }
+    for (const char *driver : {"OpenGL", "D3D9", "ogl", ""})
+    {
+        EXPECT_FALSE(DataUtil::SetGfxDriverConfig(cfg, driver));
+        EXPECT_STREQ("D3D11", cfg["graphics"]["driver"].GetCStr());
+    }
+}
+
 // The mouse speed keeps its fraction, as the editor's float.ToString() writes it
 TEST(GameUtils, ConfigMouseSpeed)
 {

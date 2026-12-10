@@ -141,6 +141,16 @@ void WriteConfig(const RuntimeSetup &setup, const GameSettings *settings, Config
     }
 }
 
+bool SetGfxDriverConfig(ConfigTree &cfg, const String &driver)
+{
+    if (driver != "Software" && driver != "D3D11" && driver != "OGL")
+    {
+        return false;
+    }
+    cfg["graphics"]["driver"] = driver;
+    return true;
+}
+
 HError CheckPlayerRoomInBuild(const GameData &game)
 {
     for (size_t i = 0; i < game.Characters.size(); ++i)
