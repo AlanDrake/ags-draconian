@@ -499,7 +499,7 @@ namespace AGS.Editor
 
         public void RunGameSetup()
         {
-            RunGameEXE("--setup", false);
+            RunGameEXE("--setup");
         }
 
         /// <summary>
@@ -508,9 +508,6 @@ namespace AGS.Editor
         /// </summary>
         public void TestGame(bool withDebugger)
         {
-            string exePath = Path.Combine(Factory.AGSEditor.EditorDirectory, AGSEditor.ENGINE_EXE_FILE_NAME);
-            string runDirectory = Path.Combine(Factory.AGSEditor.GameDirectory, AGSEditor.DEBUG_OUTPUT_DIRECTORY);
-            string gameDataPath = Path.Combine(runDirectory, Factory.AGSEditor.BaseGameFileName + ".ags");
             string parameter = string.Empty;
                         
             if (withDebugger)
@@ -528,29 +525,12 @@ namespace AGS.Editor
                 parameter = "--fullscreen";
             }
             _runningGameWithDebugger = withDebugger;
-            // The run layout is the install folder (the config, the translations) and its rooms folder
-            // the first data folder, so that a room file left in the project folder is never loaded;
-            // the other data folders are where the project keeps what the run layout leaves out.
-            // Command syntax is:
-            //    --runfromide <INSTALLDIR> [OPT_PATH1:FILTER[,OPT_PATH2:FILTER[, ...]]]
-            //
-            // NOTE: OPT_PATHs and FILTERs must be encased in doublequotes, and separated by a single comma (no spaces).
-            //
-            parameter += " --runfromide" +
-                " \"" + runDirectory + "\" " +
-                "\"\\\"" + Path.Combine(runDirectory, AGSEditor.DEBUG_ROOMS_DIRECTORY) + "\\\"\":\"\"" + "," +
-                "\"\\\"" + Factory.AGSEditor.GameDirectory + "\\\"\":\"\"" + "," +
-                "\"\\\"" + Path.Combine(Factory.AGSEditor.GameDirectory, FontsComponent.FONT_FILES_DIRECTORY) + "\\\"\":\"\"" + "," +
-                "\"\\\"" + ProjectFormat.AUDIO_CACHE_DIRECTORY + "\\\"\":\"audio\"" + "," +
-                "\"\\\"" + ProjectFormat.SPEECH_DIRECTORY + "\\\"\":\"voice\"";
-
-            // Explicit path to the file containing main game data,
-            // this is to ensure that the engine won't try to scan other places
-            parameter += " \"" + gameDataPath + "\"";
 
             Factory.GUIController.ClearEngineLogMessages();
 
-            RunEXEFile(exePath, parameter, true);
+            // The arguments of the run layout follow the debugger's or the window style's (TestRun.Arguments)
+            _testGameProcess = TestRun.Start(Factory.AGSEditor.CurrentGame, Factory.AGSEditor.EditorDirectory, parameter,
+                TestGameExited);
 
             if (withDebugger)
             {
@@ -559,7 +539,7 @@ namespace AGS.Editor
 
         }
 
-        private void RunGameEXE(string parameter, bool raiseEventOnExit)
+        private void RunGameEXE(string parameter)
         {
             string gameDirectory = Directory.GetCurrentDirectory();
             try
@@ -569,7 +549,7 @@ namespace AGS.Editor
                 Directory.CreateDirectory(exeDir); // creates Windows directory if it does not exist
                 Directory.SetCurrentDirectory(exeDir); // change into Windows directory to run setup
 
-                RunEXEFile(exeName, parameter, raiseEventOnExit);
+                RunEXEFile(exeName, parameter);
             }
             finally
             {
@@ -577,37 +557,22 @@ namespace AGS.Editor
             }
         }
 
-        private void RunEXEFile(string exeName, string parameter, bool raiseEventOnExit)
+        private void RunEXEFile(string exeName, string parameter)
         {
-            try
+            if (!File.Exists(exeName))
             {
-                if (!File.Exists(exeName))
-                {
-                    throw new FileNotFoundException("Game EXE '" + exeName + "' has not been built. Use the Build EXE command and then try again.");
-                }
+                throw new FileNotFoundException("Game EXE '" + exeName + "' has not been built. Use the Build EXE command and then try again.");
+            }
 
-                _testGameProcess = new Process();
-                _testGameProcess.StartInfo.UseShellExecute = false;
-                _testGameProcess.StartInfo.FileName = exeName;
-                _testGameProcess.StartInfo.Arguments = parameter;
-                if (raiseEventOnExit)
-                {
-                    _testGameProcess.EnableRaisingEvents = true;
-                    _testGameProcess.Exited += _testGameProcess_Exited;
-                }
-                _testGameProcess.Start();
-            }
-            catch (Exception ex)
-            {
-                if (raiseEventOnExit)
-                {
-                    _testGameProcess_Exited(null, null);
-                }
-                throw ex;
-            }
+            _testGameProcess = new Process();
+            _testGameProcess.StartInfo.UseShellExecute = false;
+            _testGameProcess.StartInfo.FileName = exeName;
+            _testGameProcess.StartInfo.Arguments = parameter;
+            _testGameProcess.Start();
         }
 
-        private void _testGameProcess_Exited(object sender, EventArgs e)
+        // The end of the run of TestGame, from another thread; -1 when the engine did not start
+        private void TestGameExited(int exitCode)
         {
             if (_runningGameWithDebugger)
             {
@@ -615,20 +580,7 @@ namespace AGS.Editor
                 _runningGameWithDebugger = false;
             }
 
-            if (TestGameFinished != null)
-            {
-                int exitCode = -1;
-                try
-                {
-                    // the ExitCode property will throw an exception
-                    // if the process didn't start, in which case
-                    // we use -1 as the exit code
-                    exitCode = _testGameProcess.ExitCode;
-                }
-                catch (InvalidOperationException) { }
-
-                TestGameFinished(exitCode);
-            }
+            TestGameFinished?.Invoke(exitCode);
 
             _testGameProcess = null;
         }
