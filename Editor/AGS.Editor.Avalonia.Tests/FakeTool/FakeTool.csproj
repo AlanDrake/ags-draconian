@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A stand-in of agsbuild and of the engine for the Avalonia front end's build and run tests (BuildPaneTests): the
+       tests copy it into a tools folder under the name the program starts (agsbuild.exe or acwin.exe on Windows,
+       agsbuild or ags elsewhere), with a file of lines that says what it does (Program.cs). A batch file cannot run
+       under an .exe name, so the stand-in is a program. Built with the tests (their ProjectReference), into the folder
+       FakeTool beside them (the SDK also copies a referenced program's host beside them, as faketool, so the folder
+       has another name) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net10.0</TargetFrameworks>
+    <LangVersion>14.0</LangVersion>
+    <AssemblyName>faketool</AssemblyName>
+    <RootNamespace>AGS.Editor</RootNamespace>
+    <OutputPath>$(AgsTestOutDir)Avalonia\$(TargetFramework)\FakeTool\</OutputPath>
+  </PropertyGroup>
+</Project>

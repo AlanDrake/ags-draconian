@@ -17,8 +17,8 @@ namespace AGS.Editor.Docking
 {
     /// <summary>
     /// The one class of the program that names the docking package's types (decision 12): it lays the main
-    /// window's tools (the project tree with the property grid below it, at the right as in the WinForms editor)
-    /// around one document area, and
+    /// window's tools (the project tree with the property grid below it, at the right as in the WinForms editor, and
+    /// the output panel below the documents) around one document area, and
     /// mirrors MainWindowViewModel.Documents and ActiveDocument into that area's tabs, and the active tab and a
     /// closed tab back into them. The list is the truth: should the package fail the program, a fixed layout of
     /// splitters and a tab control can take this class's place.
@@ -26,6 +26,7 @@ namespace AGS.Editor.Docking
     public sealed class DockBridge
     {
         private const double TOOLS_PROPORTION = 0.25;
+        private const double OUTPUT_PROPORTION = 0.25;
 
         private sealed class ViewTool : Tool
         {
@@ -46,13 +47,17 @@ namespace AGS.Editor.Docking
         private readonly Func<DocumentViewModel, Control> _makeView;
         private readonly LayoutFactory _factory = new LayoutFactory();
         private readonly DocumentDock _documents;
+        private readonly ToolDock _outputDock;
+        private readonly ViewTool _output;
         private readonly Dictionary<DocumentViewModel, ViewDocument> _tabs = new Dictionary<DocumentViewModel, ViewDocument>();
         private bool _mirroring;
 
         /// <summary>
-        /// projectTree: the project tree's view; properties: the property grid's view; makeView: the view of a document.
+        /// projectTree: the project tree's view; properties: the property grid's view; output: the output panel's view;
+        /// makeView: the view of a document.
         /// </summary>
-        public DockBridge(MainWindowViewModel model, Control projectTree, Control properties, Func<DocumentViewModel, Control> makeView)
+        public DockBridge(MainWindowViewModel model, Control projectTree, Control properties, Control output,
+            Func<DocumentViewModel, Control> makeView)
         {
             _model = model;
             _makeView = makeView;
@@ -77,13 +82,24 @@ namespace AGS.Editor.Docking
             // the document area stays when it holds no document (an empty dock would be collapsed out of the layout)
             _documents = new DocumentDock
             {
-                Id = "Documents", CanCreateDocument = false, IsCollapsable = false, Proportion = 1 - TOOLS_PROPORTION,
+                Id = "Documents", CanCreateDocument = false, IsCollapsable = false, Proportion = 1 - OUTPUT_PROPORTION,
                 VisibleDockables = _factory.CreateList<IDockable>(),
+            };
+            _output = new ViewTool { Id = "Output", Title = "Output", View = output, CanClose = false };
+            _outputDock = new ToolDock
+            {
+                Id = "OutputTools", Proportion = OUTPUT_PROPORTION, Alignment = Alignment.Bottom,
+                VisibleDockables = _factory.CreateList<IDockable>(_output), ActiveDockable = _output,
+            };
+            var documentsColumn = new ProportionalDock
+            {
+                Id = "DocumentsColumn", Proportion = 1 - TOOLS_PROPORTION, Orientation = Orientation.Vertical,
+                VisibleDockables = _factory.CreateList<IDockable>(_documents, new ProportionalDockSplitter(), _outputDock),
             };
             var main = new ProportionalDock
             {
                 Orientation = Orientation.Horizontal,
-                VisibleDockables = _factory.CreateList<IDockable>(_documents, new ProportionalDockSplitter(), tools),
+                VisibleDockables = _factory.CreateList<IDockable>(documentsColumn, new ProportionalDockSplitter(), tools),
             };
             IRootDock root = _factory.CreateRootDock();
             root.VisibleDockables = _factory.CreateList<IDockable>(main);
@@ -100,6 +116,10 @@ namespace AGS.Editor.Docking
             _factory.DockableClosed += FactoryDockableClosed;
             _model.Documents.CollectionChanged += DocumentsChanged;
             _model.PropertyChanged += ModelPropertyChanged;
+            if (_model.Output != null)
+            {
+                _model.Output.ShowRequested += (sender, e) => ShowOutput();
+            }
             foreach (DocumentViewModel document in _model.Documents)
             {
                 AddTab(document);
@@ -126,6 +146,27 @@ namespace AGS.Editor.Docking
         public string ActiveTabTitle
         {
             get { return _documents.ActiveDockable?.Title; }
+        }
+
+        /// <summary>
+        /// The output panel's tool is in the layout and the active one of its dock.
+        /// </summary>
+        public bool OutputShown
+        {
+            get
+            {
+                return _outputDock.VisibleDockables != null && _outputDock.VisibleDockables.Contains(_output) &&
+                    _outputDock.ActiveDockable == _output;
+            }
+        }
+
+        // A build ended with messages: the output panel comes to the front of its dock
+        private void ShowOutput()
+        {
+            if (_output.Owner is IDock)
+            {
+                _factory.SetActiveDockable(_output);
+            }
         }
 
         /// <summary>

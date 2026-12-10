@@ -1,6 +1,10 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text;
+using AGS.Editor.Build;
+using AGS.Editor.ViewModels;
+using AGS.Types;
 using Avalonia;
 
 namespace AGS.Editor
@@ -16,20 +20,22 @@ namespace AGS.Editor
             return AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont().LogToTrace();
         }
 
-        // AGSEditor [<Game.agf>]; AGSEditor --resave <Game.agf> (or /resave, as Script/compare_projects.py passes it)
+        // AGSEditor [<Game.agf>] [--tools-dir <folder>]; AGSEditor --resave <Game.agf> (or /resave, as
+        // Script/compare_projects.py passes it); AGSEditor --compile <Game.agf> (or /compile, as Script/compare_builds.py
+        // passes it): ProgramOptions
         [STAThread]
         public static int Main(string[] args)
         {
-            if (args.Any(IsResave))
+            ProgramOptions options = ProgramOptions.Parse(args);
+            if (options.Resave)
             {
-                return Resave(args.FirstOrDefault(arg => !IsResave(arg)), Console.Error);
+                return Resave(options.GameFile, Console.Error);
+            }
+            if (options.Compile)
+            {
+                return Compile(options.GameFile, options.ToolsDirectory, Console.Out);
             }
             return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
-        }
-
-        private static bool IsResave(string arg)
-        {
-            return string.Equals(arg, "--resave", StringComparison.OrdinalIgnoreCase) || string.Equals(arg, "/resave", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>
@@ -66,6 +72,119 @@ namespace AGS.Editor
                 // A file that cannot be read, or a project that the editor refuses (AGSEditorException)
                 errors.WriteLine("The project " + gameFile + " was not saved: " + ex.Message);
                 return 1;
+            }
+        }
+
+        /// <summary>
+        /// Loads the project of the game file and builds it as Build EXE does (ProjectBuild.Build with the tools of the
+        /// folder given), without a window or a display, and writes as the WinForms editor's /compile does: each line
+        /// after "AGS: " (StdConsoleWriter), what the load and the build told (a question answered yes), each of the
+        /// build's messages (CompileMessage.AsString) and the same last line for a build with errors or with warnings;
+        /// no progress, as the WinForms editor's busy dialog prints none. 0 when the game was built, 1 when the build has
+        /// errors or did not run.
+        /// </summary>
+        public static int Compile(string gameFile, string toolsDirectory, TextWriter output)
+        {
+            var batch = new BatchWriter(output);
+            if (string.IsNullOrEmpty(gameFile))
+            {
+                batch.WriteLine("No game file to compile: AGSEditor --compile <Game.agf>");
+                return 1;
+            }
+            try
+            {
+                using (OpenProject project = OpenProject.Load(gameFile))
+                {
+                    foreach (string message in project.LoadMessages)
+                    {
+                        batch.WriteLine(message);
+                    }
+                    var user = new TextUserMessages(batch);
+                    CompileMessages messages = BuildWithoutWindow(project, toolsDirectory, user);
+                    foreach (CompileMessage message in messages)
+                    {
+                        batch.WriteLine(message.AsString);
+                    }
+                    // GUIController.ReportErrorsIfAppropriate in the batch mode
+                    if (messages.HasErrors)
+                    {
+                        batch.WriteLine("The game compiled with errors. See the output window for details.");
+                    }
+                    else if (messages.HasErrorsOrWarnings)
+                    {
+                        batch.WriteLine("The game compiled with warnings. See the output window for more details.");
+                    }
+                    return messages.HasErrors ? 1 : 0;
+                }
+            }
+            catch (Exception ex)
+            {
+                // A file that cannot be read, or a project that the editor refuses (AGSEditorException)
+                batch.WriteLine("The project " + gameFile + " was not built: " + ex.Message);
+                return 1;
+            }
+        }
+
+        // Build EXE on this thread, the project's files the only scripts: no window, no open document
+        private static CompileMessages BuildWithoutWindow(OpenProject project, string toolsDirectory, IUserMessages user)
+        {
+            string missing = ProgramBuildHost.MissingTools(toolsDirectory);
+            if (missing != null)
+            {
+                return new CompileMessages(new CompileError(missing));
+            }
+            ProgramBuildHost.RegisterTargets(() => project.Game, () => toolsDirectory);
+            var host = new ProgramBuildHost(project, new ScriptHeaders(project.Game), toolsDirectory, user,
+                Enumerable.Empty<Room>, () => ProjectScripts.RefreshFromDisk(project.Game), () => project.Save(user),
+                (title, work) => work(new SilentProgress(), System.Threading.CancellationToken.None));
+            return ProjectBuild.Build(project.Game, project.Changes, host, false);
+        }
+
+        // Each line after the WinForms editor's prefix of the batch mode
+        private sealed class BatchWriter : TextWriter
+        {
+            private const string PREFIX = "AGS: ";
+            private readonly TextWriter _output;
+
+            public BatchWriter(TextWriter output)
+            {
+                _output = output;
+            }
+
+            public override Encoding Encoding
+            {
+                get { return _output.Encoding; }
+            }
+
+            public override void WriteLine(string value)
+            {
+                _output.WriteLine(PREFIX + value);
+                _output.Flush();
+            }
+        }
+
+        // The batch build's progress, which nothing shows
+        private sealed class SilentProgress : IWorkProgress
+        {
+            public int? Total { get; set; }
+
+            public int? Current { get; set; }
+
+            public string Message { get; set; }
+
+            public bool AutoFormatProgress { get; set; }
+
+            public void SetProgress(int current, string message)
+            {
+                Current = current;
+                Message = message;
+            }
+
+            public void SetProgress(int total, int current, string message, bool autoFormatProgress)
+            {
+                Total = total;
+                AutoFormatProgress = autoFormatProgress;
+                SetProgress(current, message);
             }
         }
     }

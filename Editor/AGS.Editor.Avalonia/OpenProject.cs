@@ -181,6 +181,15 @@ namespace AGS.Editor
         }
 
         /// <summary>
+        /// Writes the project's user data file (ProjectFile.SaveUserData) with the sections as they were read, as a
+        /// build does after it has run; what went wrong is told to messages.
+        /// </summary>
+        public void SaveUserData(IUserMessages messages)
+        {
+            ProjectFile.SaveUserData(Game, _sections.UserDataSections, messages);
+        }
+
+        /// <summary>
         /// Gives the project's lock back: another editor can open the project.
         /// </summary>
         public void Dispose()

@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AGS.Editor.ViewModels"
+             x:Class="AGS.Editor.Views.OutputView"
+             x:DataType="vm:OutputViewModel">
+  <!-- The output panel: the build's messages, each with its kind, its text, and its script and line where it has
+       them, as the WinForms editor's panel lists them. The code-behind opens a message's script (a double click or
+       Enter) -->
+  <UserControl.Styles>
+    <Style Selector="ListBox#List ListBoxItem">
+      <Setter Property="Padding" Value="4,1" />
+      <Setter Property="MinHeight" Value="22" />
+    </Style>
+    <Style Selector="TextBlock.kind">
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.error">
+      <Setter Property="Foreground" Value="#D13438" />
+    </Style>
+    <Style Selector="TextBlock.warning">
+      <Setter Property="Foreground" Value="#C08000" />
+    </Style>
+    <Style Selector="TextBlock.information">
+      <Setter Property="Foreground" Value="#2B88D8" />
+    </Style>
+  </UserControl.Styles>
+  <DockPanel>
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="96,*,160,56" Margin="8,2" Opacity="0.7">
+      <TextBlock Grid.Column="0" Text="Kind" />
+      <TextBlock Grid.Column="1" Text="Description" />
+      <TextBlock Grid.Column="2" Text="File" />
+      <TextBlock Grid.Column="3" Text="Line" />
+    </Grid>
+    <ListBox x:Name="List" x:FieldModifier="public" ItemsSource="{Binding Lines}" SelectedItem="{Binding Selected}">
+      <ListBox.ItemTemplate>
+        <DataTemplate DataType="vm:OutputLineViewModel">
+          <Grid ColumnDefinitions="96,*,160,56">
+            <TextBlock Grid.Column="0" Text="{Binding Kind}" Classes="kind" Classes.error="{Binding IsError}"
+                       Classes.warning="{Binding IsWarning}" Classes.information="{Binding IsInformation}" />
+            <TextBlock Grid.Column="1" Text="{Binding Text}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Text}" />
+            <TextBlock Grid.Column="2" Text="{Binding ScriptName}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Column="3" Text="{Binding LineText}" />
+          </Grid>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</UserControl>

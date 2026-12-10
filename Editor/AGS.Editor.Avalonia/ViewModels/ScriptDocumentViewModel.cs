@@ -117,7 +117,25 @@ namespace AGS.Editor.ViewModels
         public int CaretOffset
         {
             get { return _caretOffset; }
-            set { _caretOffset = Math.Clamp(value, 0, Document.TextLength); }
+            set
+            {
+                if (SetField(ref _caretOffset, Math.Clamp(value, 0, Document.TextLength)))
+                {
+                    OnPropertyChanged(nameof(PositionText));
+                }
+            }
+        }
+
+        /// <summary>
+        /// The caret's place for the window's status area: "Line 3, Column 7", both from 1, the column in characters.
+        /// </summary>
+        public string PositionText
+        {
+            get
+            {
+                TextLocation location = Document.GetLocation(Math.Clamp(_caretOffset, 0, Document.TextLength));
+                return "Line " + location.Line + ", Column " + location.Column;
+            }
         }
 
         public int SelectionStart { get; set; }

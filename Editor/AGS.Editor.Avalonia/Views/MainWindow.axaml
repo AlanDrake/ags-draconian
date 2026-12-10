@@ -5,36 +5,75 @@
         x:DataType="vm:MainWindowViewModel"
         Title="{Binding Title}"
         Width="1000" Height="700" MinWidth="400" MinHeight="300">
-  <DockPanel>
-    <!-- Ctrl+Z and Ctrl+Y are the menu's where no text box has the focus, Ctrl+S everywhere (the code-behind) -->
-    <Menu x:Name="MainMenu" x:FieldModifier="public" DockPanel.Dock="Top">
-      <MenuItem Header="_File">
-        <MenuItem x:Name="SaveItem" x:FieldModifier="public" Header="_Save" InputGesture="Ctrl+S" Command="{Binding SaveCommand}" />
-        <Separator />
-        <MenuItem x:Name="ExitItem" Header="E_xit" Click="ExitClick" />
-      </MenuItem>
-      <MenuItem Header="_Edit">
-        <MenuItem x:Name="UndoItem" x:FieldModifier="public" Header="{Binding UndoText}" Command="{Binding UndoCommand}"
-                  InputGesture="Ctrl+Z" />
-        <MenuItem x:Name="RedoItem" x:FieldModifier="public" Header="{Binding RedoText}" Command="{Binding RedoCommand}"
-                  InputGesture="Ctrl+Y" />
-      </MenuItem>
-      <!-- while a script document is active; the keys are the pane's (ScriptDocumentView) -->
-      <MenuItem x:Name="ScriptMenu" x:FieldModifier="public" Header="_Script" IsVisible="{Binding IsScriptActive}">
-        <MenuItem Header="_Go to Line..." InputGesture="Ctrl+G" Command="{Binding GoToLineCommand}" />
-        <MenuItem Header="Go to _Definition" InputGesture="F12" Command="{Binding GoToDefinitionCommand}" />
-        <MenuItem Header="Switch to _Matching Script or Header" InputGesture="Ctrl+M" Command="{Binding SwitchScriptCommand}" />
-        <MenuItem Header="_Toggle Line Comment" InputGesture="Ctrl+Shift+Q" Command="{Binding ToggleLineCommentCommand}" />
-      </MenuItem>
-    </Menu>
-    <Panel>
-      <!-- the tools and documents of an open project, laid out by Docking/DockBridge -->
-      <ContentControl x:Name="DockHost" />
-      <TextBlock x:Name="MessageText"
-                 Text="{Binding Message}"
-                 IsVisible="{Binding HasMessage}"
-                 TextWrapping="Wrap" MaxWidth="640"
-                 HorizontalAlignment="Center" VerticalAlignment="Center" />
-    </Panel>
-  </DockPanel>
+  <Grid>
+    <!-- disabled while a build's progress view is up: no key reaches a script or a grid cell, nothing edits the model
+         while the tool runs -->
+    <DockPanel x:Name="MainContent" x:FieldModifier="public"
+               IsEnabled="{Binding Progress, Converter={x:Static ObjectConverters.IsNull}}">
+      <!-- Ctrl+Z and Ctrl+Y are the menu's where no text box has the focus, Ctrl+S everywhere (the code-behind) -->
+      <Menu x:Name="MainMenu" x:FieldModifier="public" DockPanel.Dock="Top">
+        <MenuItem Header="_File">
+          <MenuItem x:Name="SaveItem" x:FieldModifier="public" Header="_Save" InputGesture="Ctrl+S" Command="{Binding SaveCommand}" />
+          <Separator />
+          <MenuItem x:Name="ExitItem" Header="E_xit" Click="ExitClick" />
+        </MenuItem>
+        <MenuItem Header="_Edit">
+          <MenuItem x:Name="UndoItem" x:FieldModifier="public" Header="{Binding UndoText}" Command="{Binding UndoCommand}"
+                    InputGesture="Ctrl+Z" />
+          <MenuItem x:Name="RedoItem" x:FieldModifier="public" Header="{Binding RedoText}" Command="{Binding RedoCommand}"
+                    InputGesture="Ctrl+Y" />
+        </MenuItem>
+        <!-- while a script document is active; the keys are the pane's (ScriptDocumentView) -->
+        <MenuItem x:Name="ScriptMenu" x:FieldModifier="public" Header="_Script" IsVisible="{Binding IsScriptActive}">
+          <MenuItem Header="_Go to Line..." InputGesture="Ctrl+G" Command="{Binding GoToLineCommand}" />
+          <MenuItem Header="Go to _Definition" InputGesture="F12" Command="{Binding GoToDefinitionCommand}" />
+          <MenuItem Header="Switch to _Matching Script or Header" InputGesture="Ctrl+M" Command="{Binding SwitchScriptCommand}" />
+          <MenuItem Header="_Toggle Line Comment" InputGesture="Ctrl+Shift+Q" Command="{Binding ToggleLineCommentCommand}" />
+        </MenuItem>
+        <!-- with a project; Run without the debugger, which is slice 8's, both ways -->
+        <MenuItem x:Name="BuildMenu" x:FieldModifier="public" Header="_Build" IsVisible="{Binding Output, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <MenuItem x:Name="RunItem" x:FieldModifier="public" Header="_Run" InputGesture="F5" HotKey="F5" Command="{Binding RunCommand}" />
+          <MenuItem Header="Run without _debugger" InputGesture="Ctrl+F5" HotKey="Ctrl+F5" Command="{Binding RunCommand}" />
+          <MenuItem x:Name="StopItem" x:FieldModifier="public" Header="_Stop" InputGesture="Shift+F5" HotKey="Shift+F5" Command="{Binding StopCommand}" />
+          <Separator />
+          <MenuItem x:Name="BuildItem" x:FieldModifier="public" Header="_Build EXE" InputGesture="F7" HotKey="F7" Command="{Binding BuildCommand}" />
+          <MenuItem Header="Rebuild _all files" Command="{Binding RebuildCommand}" />
+        </MenuItem>
+      </Menu>
+      <!-- the status area: the last build's result, or the running game; the active script's caret -->
+      <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+              Padding="8,2" IsVisible="{Binding Output, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock x:Name="StatusText" x:FieldModifier="public" Grid.Column="0" Text="{Binding StatusText}" />
+          <TextBlock x:Name="CaretText" x:FieldModifier="public" Grid.Column="1" Text="{Binding ActiveScript.PositionText, FallbackValue=''}" />
+        </Grid>
+      </Border>
+      <Panel>
+        <!-- the tools and documents of an open project, laid out by Docking/DockBridge -->
+        <ContentControl x:Name="DockHost" />
+        <TextBlock x:Name="MessageText"
+                   Text="{Binding Message}"
+                   IsVisible="{Binding HasMessage}"
+                   TextWrapping="Wrap" MaxWidth="640"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+      </Panel>
+    </DockPanel>
+    <!-- while a build's work runs (MainWindowViewModel.RunWithProgress): over the whole window, which stays alive -->
+    <ContentControl x:Name="ProgressView" x:FieldModifier="public" Background="#60000000" Content="{Binding Progress}"
+                    IsVisible="{Binding Progress, Converter={x:Static ObjectConverters.IsNotNull}}"
+                    HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+      <ContentControl.ContentTemplate>
+        <DataTemplate DataType="vm:BuildProgressViewModel">
+          <Border Background="{DynamicResource SystemControlBackgroundAltHighBrush}" CornerRadius="4" Padding="16" Width="420">
+            <StackPanel Spacing="8">
+              <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+              <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+              <ProgressBar Minimum="0" Maximum="{Binding Maximum}" Value="{Binding Value}" IsIndeterminate="{Binding IsIndeterminate}" />
+              <Button Content="Cancel" HorizontalAlignment="Right" Command="{Binding CancelCommand}" />
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ContentControl.ContentTemplate>
+    </ContentControl>
+  </Grid>
 </Window>

@@ -22,7 +22,8 @@ namespace AGS.Editor.Views
         private void MenuKeyDown(object sender, KeyEventArgs e)
         {
             var model = DataContext as MainWindowViewModel;
-            if (e.Handled || model == null || e.KeyModifiers != KeyModifiers.Control)
+            // nothing while a build runs (its progress view is up and the content disabled)
+            if (e.Handled || model == null || model.IsBuilding || e.KeyModifiers != KeyModifiers.Control)
             {
                 return;
             }
@@ -48,12 +49,17 @@ namespace AGS.Editor.Views
         public PropertyGridView Properties { get; private set; }
 
         /// <summary>
+        /// The output panel's view, with a project.
+        /// </summary>
+        public OutputView Output { get; private set; }
+
+        /// <summary>
         /// The docking of the tools and documents, with a project.
         /// </summary>
         public DockBridge Docking { get; private set; }
 
-        // With a project: the project tree, the property grid and the document area; the messages go to dialogs
-        // over this window unless the model has its own
+        // With a project: the project tree, the property grid, the output panel and the document area; the messages
+        // go to dialogs over this window unless the model has its own
         protected override void OnDataContextChanged(EventArgs e)
         {
             base.OnDataContextChanged(e);
@@ -66,13 +72,15 @@ namespace AGS.Editor.Views
             {
                 ProjectTree = null;
                 Properties = null;
+                Output = null;
                 Docking = null;
                 DockHost.Content = null;
                 return;
             }
             ProjectTree = new ProjectTreeView { DataContext = model };
             Properties = new PropertyGridView { DataContext = model.Properties };
-            Docking = new DockBridge(model, ProjectTree, Properties, MakeDocumentView);
+            Output = new OutputView { DataContext = model.Output };
+            Docking = new DockBridge(model, ProjectTree, Properties, Output, MakeDocumentView);
             DockHost.Content = Docking.Control;
         }
 

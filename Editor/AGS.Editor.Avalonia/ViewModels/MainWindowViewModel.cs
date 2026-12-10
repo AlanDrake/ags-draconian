@@ -18,9 +18,10 @@ namespace AGS.Editor.ViewModels
     /// Scripts open as documents (ScriptDocumentViewModel): the Edit menu's Undo and Redo are the active script
     /// document's own, its text goes into the script at a save, at a refresh of the scripts and when it closes
     /// (CopyIntoScript), the files changed on disk are read again before a save and when the window is activated
-    /// (RefreshFromDisk), and the Script menu acts on the active one.
+    /// (RefreshFromDisk), and the Script menu acts on the active one. The Build menu, the output panel and the status
+    /// area are MainWindowViewModel.Build.cs's.
     /// </summary>
-    public sealed class MainWindowViewModel : ViewModelBase, IDisposable
+    public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     {
         public const string NoProjectMessage = "No project is open. Start the editor with a game file: AGSEditor <Game.agf>";
         public const string UNSAVED_QUESTION = "The project has changes that are not saved. Save them before the editor closes?";
@@ -35,9 +36,10 @@ namespace AGS.Editor.ViewModels
         private IReadOnlyList<ProjectTreeNode> _treeRoots = Array.Empty<ProjectTreeNode>();
         private readonly ScriptHeaders _scriptHeaders;
 
-        private MainWindowViewModel(OpenProject project, string message)
+        private MainWindowViewModel(OpenProject project, string message, string toolsDirectory)
         {
             Project = project;
+            _toolsDirectory = toolsDirectory;
             Message = message;
             Title = TitleOf(project);
             Documents = new ObservableCollection<DocumentViewModel>();
@@ -49,7 +51,8 @@ namespace AGS.Editor.ViewModels
                 _scriptHeaders = new ScriptHeaders(project.Game);
                 UndoCommand = new StackCommand(Undo, () => CanUndo);
                 RedoCommand = new StackCommand(Redo, () => CanRedo);
-                SaveCommand = new StackCommand(() => Save(), () => true);
+                SaveCommand = new StackCommand(() => Save(), () => !IsBuilding);
+                MakeBuildCommands();
                 GoToLineCommand = new StackCommand(() => _ = GoToLine(), () => ActiveScript != null);
                 ToggleLineCommentCommand = new StackCommand(() => ActiveScript?.ToggleLineComment(), () => ActiveScript != null);
                 GoToDefinitionCommand = new StackCommand(() => GoToDefinition(), () => ActiveScript != null);
@@ -213,11 +216,20 @@ namespace AGS.Editor.ViewModels
         }
 
         /// <summary>
-        /// Whether the window may close: yes when nothing is unsaved; else the user is asked, and Save closes when the
+        /// Whether the window may close: not while a build runs or the game the program started runs (which is told, as
+        /// the WinForms editor tells it); yes when nothing is unsaved; else the user is asked, and Save closes when the
         /// save succeeds, Don't save closes, Cancel (or the question closed) keeps the window open.
         /// </summary>
         public async System.Threading.Tasks.Task<bool> CanClose()
         {
+            if (GameIsRunning || IsBuilding)
+            {
+                if (GameIsRunning)
+                {
+                    Dialogs?.ShowMessage(CLOSE_WHILE_RUNNING);
+                }
+                return false;
+            }
             if (Project == null || (!Project.Changes.UnsavedDocuments.Any() && !ScriptsUnsaved) || Dialogs == null)
             {
                 return true;
@@ -483,25 +495,30 @@ namespace AGS.Editor.ViewModels
         }
 
         /// <summary>
-        /// The window's contents for the program's arguments: the project of the game file that the first one
-        /// names, or the reason why it was not opened.
+        /// The window's contents for the program's arguments (ProgramOptions): the project of the game file they name,
+        /// or the reason why it was not opened; the tools' folder of --tools-dir, else the program's.
         /// </summary>
         public static MainWindowViewModel ForCommandLine(string[] args)
         {
-            if (args == null || args.Length == 0)
+            ProgramOptions options = ProgramOptions.Parse(args);
+            if (options.Error != null)
             {
-                return new MainWindowViewModel(null, NoProjectMessage);
+                return new MainWindowViewModel(null, options.Error, options.ToolsDirectory);
+            }
+            if (options.GameFile == null)
+            {
+                return new MainWindowViewModel(null, NoProjectMessage, options.ToolsDirectory);
             }
 
             try
             {
-                return new MainWindowViewModel(OpenProject.Load(args[0]), string.Empty);
+                return new MainWindowViewModel(OpenProject.Load(options.GameFile), string.Empty, options.ToolsDirectory);
             }
             catch (Exception ex)
             {
                 // A file that cannot be read, or a project that the editor refuses (AGSEditorException)
-                return new MainWindowViewModel(null, "The project " + args[0] + " was not opened." +
-                    Environment.NewLine + Environment.NewLine + ex.Message);
+                return new MainWindowViewModel(null, "The project " + options.GameFile + " was not opened." +
+                    Environment.NewLine + Environment.NewLine + ex.Message, options.ToolsDirectory);
             }
         }
 

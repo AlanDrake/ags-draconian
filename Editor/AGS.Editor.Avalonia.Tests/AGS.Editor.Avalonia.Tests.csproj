@@ -29,6 +29,9 @@
     <PackageReference Include="NUnit3TestAdapter" Version="6.4.0" />
   </ItemGroup>
   <ItemGroup>
+    <!-- the stand-in of agsbuild and the engine (FakeTool/), a program of its own: built first, not referenced -->
+    <Compile Remove="FakeTool\**" />
+    <ProjectReference Include="FakeTool\FakeTool.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\AGS.Editor.Avalonia\AGS.Editor.Avalonia.csproj" />
     <ProjectReference Include="..\AGS.Editor.Core\AGS.Editor.Core.csproj" />
     <ProjectReference Include="..\AGS.Types\AGS.Types.csproj" />

@@ -10,11 +10,21 @@ namespace AGS.Editor
     public sealed class BuildSite
     {
         private readonly Func<Game> _game;
+        private readonly Func<string> _toolsDirectory;
 
         public BuildSite(Func<Game> game, string toolsDirectory)
+            : this(game, () => toolsDirectory)
+        {
+        }
+
+        /// <summary>
+        /// A site whose tools' folder is the program's choice at each read (the Avalonia program's --tools-dir, which the
+        /// targets it registers once per process read).
+        /// </summary>
+        public BuildSite(Func<Game> game, Func<string> toolsDirectory)
         {
             _game = game;
-            ToolsDirectory = toolsDirectory;
+            _toolsDirectory = toolsDirectory;
         }
 
         public Game Game
@@ -22,6 +32,9 @@ namespace AGS.Editor
             get { return _game(); }
         }
 
-        public string ToolsDirectory { get; }
+        public string ToolsDirectory
+        {
+            get { return _toolsDirectory(); }
+        }
     }
 }
