@@ -2,7 +2,6 @@ using AGS.Types;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Runtime.Remoting.Contexts;
 using System.Text;
 
 namespace AGS.Editor
