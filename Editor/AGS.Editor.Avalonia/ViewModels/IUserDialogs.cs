@@ -15,6 +15,31 @@ namespace AGS.Editor.ViewModels
         /// The choice the user made, one of choices; null when the question was closed without one.
         /// </summary>
         Task<string> Ask(string text, IReadOnlyList<string> choices);
+
+        /// <summary>
+        /// A line of text the user typed after the text, the value given at first; null when the question was closed
+        /// without one (a dialogs' object without prompts answers so).
+        /// </summary>
+        Task<string> Prompt(string text, string value)
+        {
+            return Task.FromResult<string>(null);
+        }
+    }
+
+    /// <summary>
+    /// A prompt as its window shows it: the text and the value the user changes.
+    /// </summary>
+    public sealed class PromptViewModel
+    {
+        public PromptViewModel(string text, string value)
+        {
+            Text = text;
+            Value = value;
+        }
+
+        public string Text { get; }
+
+        public string Value { get; set; }
     }
 
     /// <summary>

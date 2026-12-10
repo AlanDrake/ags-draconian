@@ -15,6 +15,10 @@ namespace AGS.Editor.ViewModels
     /// The list of documents and the active one are the truth: the window's docking shows them (decision 12).
     /// After every command (CommandStack.CommandRun) the model's statics are filled again, the tree is made
     /// again, each document and the grid are refreshed. It owns the open project.
+    /// Scripts open as documents (ScriptDocumentViewModel): the Edit menu's Undo and Redo are the active script
+    /// document's own, its text goes into the script at a save, at a refresh of the scripts and when it closes
+    /// (CopyIntoScript), the files changed on disk are read again before a save and when the window is activated
+    /// (RefreshFromDisk), and the Script menu acts on the active one.
     /// </summary>
     public sealed class MainWindowViewModel : ViewModelBase, IDisposable
     {
@@ -24,8 +28,12 @@ namespace AGS.Editor.ViewModels
         public const string DONT_SAVE = "Don't save";
         public const string CANCEL = "Cancel";
 
+        public const string NAME_NEEDED = "You must give this object a name before creating scripts for it. Set the Name property on the main properties page.";
+        public const string GO_TO_LINE = "Go to line:";
+
         private DocumentViewModel _activeDocument;
         private IReadOnlyList<ProjectTreeNode> _treeRoots = Array.Empty<ProjectTreeNode>();
+        private readonly ScriptHeaders _scriptHeaders;
 
         private MainWindowViewModel(OpenProject project, string message)
         {
@@ -37,10 +45,15 @@ namespace AGS.Editor.ViewModels
             RebuildTree();
             if (project != null)
             {
-                Properties = new PropertyGridViewModel(project.Game, project.Changes);
+                Properties = new PropertyGridViewModel(project.Game, project.Changes) { EventFunction = MakeOrOpenEventFunction };
+                _scriptHeaders = new ScriptHeaders(project.Game);
                 UndoCommand = new StackCommand(Undo, () => CanUndo);
                 RedoCommand = new StackCommand(Redo, () => CanRedo);
                 SaveCommand = new StackCommand(() => Save(), () => true);
+                GoToLineCommand = new StackCommand(() => _ = GoToLine(), () => ActiveScript != null);
+                ToggleLineCommentCommand = new StackCommand(() => ActiveScript?.ToggleLineComment(), () => ActiveScript != null);
+                GoToDefinitionCommand = new StackCommand(() => GoToDefinition(), () => ActiveScript != null);
+                SwitchScriptCommand = new StackCommand(() => SwitchToMatchingScript(), () => ActiveScript != null);
                 project.Changes.CommandRun += (sender, e) => AfterCommand();
                 project.Changes.Changed += (sender, e) => UndoRedoChanged();
             }
@@ -61,24 +74,41 @@ namespace AGS.Editor.ViewModels
             get { return new UndoRedoMenuItems(Project != null ? Project.Changes : new CommandStack()); }
         }
 
+        /// <summary>
+        /// The active document when it is a script's; null otherwise.
+        /// </summary>
+        public ScriptDocumentViewModel ActiveScript
+        {
+            get { return _activeDocument as ScriptDocumentViewModel; }
+        }
+
+        /// <summary>
+        /// A script document is active: the Script menu is shown.
+        /// </summary>
+        public bool IsScriptActive
+        {
+            get { return ActiveScript != null; }
+        }
+
+        // The Edit menu's Undo and Redo: the active script document's text, else the project's commands
         public string UndoText
         {
-            get { return UndoRedo.UndoText; }
+            get { return ActiveScript != null ? UndoRedoMenuItems.UNDO : UndoRedo.UndoText; }
         }
 
         public string RedoText
         {
-            get { return UndoRedo.RedoText; }
+            get { return ActiveScript != null ? UndoRedoMenuItems.REDO : UndoRedo.RedoText; }
         }
 
         public bool CanUndo
         {
-            get { return UndoRedo.UndoEnabled; }
+            get { return ActiveScript != null ? ActiveScript.Document.UndoStack.CanUndo : UndoRedo.UndoEnabled; }
         }
 
         public bool CanRedo
         {
-            get { return UndoRedo.RedoEnabled; }
+            get { return ActiveScript != null ? ActiveScript.Document.UndoStack.CanRedo : UndoRedo.RedoEnabled; }
         }
 
         /// <summary>
@@ -94,7 +124,19 @@ namespace AGS.Editor.ViewModels
         public StackCommand SaveCommand { get; }
 
         /// <summary>
-        /// Saves the project; the save's messages are shown as one. Returns whether it was saved.
+        /// The Script menu's commands, which act on the active script document; null without a project.
+        /// </summary>
+        public StackCommand GoToLineCommand { get; }
+
+        public StackCommand ToggleLineCommentCommand { get; }
+
+        public StackCommand GoToDefinitionCommand { get; }
+
+        public StackCommand SwitchScriptCommand { get; }
+
+        /// <summary>
+        /// Saves the project, the script documents' text put into their scripts and the files changed on disk read
+        /// again first (RefreshScripts); the save's messages are shown as one. Returns whether it was saved.
         /// </summary>
         public bool Save()
         {
@@ -102,8 +144,13 @@ namespace AGS.Editor.ViewModels
             {
                 return false;
             }
+            RefreshScripts();
             var told = new System.IO.StringWriter();
             bool saved = Project.Save(new TextUserMessages(told));
+            foreach (ScriptDocumentViewModel script in Documents.OfType<ScriptDocumentViewModel>())
+            {
+                script.ScriptStateChanged();
+            }
             string text = told.ToString().Trim();
             if (text.Length > 0)
             {
@@ -113,12 +160,65 @@ namespace AGS.Editor.ViewModels
         }
 
         /// <summary>
+        /// Puts every script document's text into its script (CopyIntoScript), then reads again the scripts changed on
+        /// disk (RefreshFromDisk): before a save, a build, and a call of the MCP server.
+        /// </summary>
+        public ScriptRefresh RefreshScripts()
+        {
+            foreach (ScriptDocumentViewModel script in Documents.OfType<ScriptDocumentViewModel>())
+            {
+                script.CopyIntoScript();
+            }
+            return RefreshFromDisk();
+        }
+
+        /// <summary>
+        /// Reads again each unmodified script whose file changed on disk (ProjectScripts.RefreshFromDisk); its document
+        /// shows the new text unless it is modified. When the window is activated, and in RefreshScripts.
+        /// </summary>
+        public ScriptRefresh RefreshFromDisk()
+        {
+            if (Project == null)
+            {
+                return null;
+            }
+            ScriptRefresh refresh = ProjectScripts.RefreshFromDisk(Project.Game);
+            foreach (ScriptDocumentViewModel script in Documents.OfType<ScriptDocumentViewModel>()
+                .Where(document => refresh.ReadAgain.Contains(document.Script)))
+            {
+                script.ScriptReadAgain();
+            }
+            if (refresh.ReadAgain.Count > 0)
+            {
+                _scriptHeaders?.Invalidate();
+            }
+            return refresh;
+        }
+
+        /// <summary>
+        /// Whether a script holds what its file does not: a script document's text, or a script modified in memory.
+        /// </summary>
+        public bool ScriptsUnsaved
+        {
+            get
+            {
+                if (Project == null)
+                {
+                    return false;
+                }
+                return Documents.OfType<ScriptDocumentViewModel>().Any(document => document.IsUnsaved) ||
+                    Project.Game.RootScriptFolder.AllScriptsFlat.Any(script => script.Modified) ||
+                    Project.Game.RootRoomFolder.AllItemsFlat.Any(room => room.Script != null && room.Script.Modified);
+            }
+        }
+
+        /// <summary>
         /// Whether the window may close: yes when nothing is unsaved; else the user is asked, and Save closes when the
         /// save succeeds, Don't save closes, Cancel (or the question closed) keeps the window open.
         /// </summary>
         public async System.Threading.Tasks.Task<bool> CanClose()
         {
-            if (Project == null || !Project.Changes.UnsavedDocuments.Any() || Dialogs == null)
+            if (Project == null || (!Project.Changes.UnsavedDocuments.Any() && !ScriptsUnsaved) || Dialogs == null)
             {
                 return true;
             }
@@ -135,11 +235,27 @@ namespace AGS.Editor.ViewModels
         /// </summary>
         public void Undo()
         {
+            if (ActiveScript != null)
+            {
+                if (CanUndo)
+                {
+                    ActiveScript.Document.UndoStack.Undo();
+                }
+                return;
+            }
             RunOnStack(changes => changes.Undo(), CanUndo);
         }
 
         public void Redo()
         {
+            if (ActiveScript != null)
+            {
+                if (CanRedo)
+                {
+                    ActiveScript.Document.UndoStack.Redo();
+                }
+                return;
+            }
             RunOnStack(changes => changes.Redo(), CanRedo);
         }
 
@@ -182,6 +298,12 @@ namespace AGS.Editor.ViewModels
             foreach (PropertySheetDocumentViewModel sheet in Documents.OfType<PropertySheetDocumentViewModel>())
             {
                 sheet.Grid.Reload();
+            }
+            // the game's names may have changed: the generated header is made again
+            _scriptHeaders.Invalidate();
+            foreach (ScriptDocumentViewModel script in Documents.OfType<ScriptDocumentViewModel>())
+            {
+                script.HeadersChanged();
             }
             Properties.Reload();
         }
@@ -253,6 +375,16 @@ namespace AGS.Editor.ViewModels
 
         private void DocumentsChanged(object sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
         {
+            foreach (ScriptDocumentViewModel added in (e.NewItems ?? new object[0]).OfType<ScriptDocumentViewModel>())
+            {
+                added.UndoChanged += (s, args) =>
+                {
+                    if (ActiveDocument == added)
+                    {
+                        UndoRedoChanged();
+                    }
+                };
+            }
             foreach (RoomDocumentViewModel added in (e.NewItems ?? new object[0]).OfType<RoomDocumentViewModel>())
             {
                 added.PropertyChanged += (s, args) =>
@@ -323,6 +455,13 @@ namespace AGS.Editor.ViewModels
                 {
                     return;
                 }
+                UndoRedoChanged();
+                OnPropertyChanged(nameof(ActiveScript));
+                OnPropertyChanged(nameof(IsScriptActive));
+                GoToLineCommand?.Refresh();
+                ToggleLineCommentCommand?.Refresh();
+                GoToDefinitionCommand?.Refresh();
+                SwitchScriptCommand?.Refresh();
                 if (_activeDocument is RoomDocumentViewModel room)
                 {
                     SelectFromRoom(room);
@@ -385,12 +524,189 @@ namespace AGS.Editor.ViewModels
                 ActiveDocument = sheet;
                 return sheet;
             }
+            if (node != null && Project != null && node.Children.Count == 0 && node.Item is Script script)
+            {
+                return OpenScript(script);
+            }
+            int? roomOfScript = node != null && Project != null ? ProjectTreeNodes.RoomOfScriptNode(node.ID) : null;
+            if (roomOfScript.HasValue)
+            {
+                return OpenRoomScript(roomOfScript.Value);
+            }
             IRoom room = node?.Item as IRoom;
             if (room == null || node.Children.Count > 0)
             {
                 return null;
             }
             return OpenRoom(room.Number);
+        }
+
+        /// <summary>
+        /// Opens a module's header or script as a document, or brings its document to the front.
+        /// </summary>
+        public ScriptDocumentViewModel OpenScript(Script script)
+        {
+            return OpenScript(script, null);
+        }
+
+        private ScriptDocumentViewModel OpenScript(Script script, int? roomNumber)
+        {
+            ScriptDocumentViewModel document = Documents.OfType<ScriptDocumentViewModel>().FirstOrDefault(d => d.Script == script);
+            if (document == null)
+            {
+                document = new ScriptDocumentViewModel(Project.Game, _scriptHeaders, script, roomNumber);
+                Documents.Add(document);
+            }
+            ActiveDocument = document;
+            return document;
+        }
+
+        /// <summary>
+        /// Opens the room's script as a document, the script loaded first as the WinForms editor loads it
+        /// (RoomsComponent.TryLoadScriptAndCreateMissing: UnloadedRoom.LoadScript, and an empty file made for a missing
+        /// one, which is told); the room held in memory gets the same script.
+        /// </summary>
+        public ScriptDocumentViewModel OpenRoomScript(int number)
+        {
+            Script script = RoomScript(number);
+            return script == null ? null : OpenScript(script, number);
+        }
+
+        // The room's script, loaded once
+        private Script RoomScript(int number)
+        {
+            UnloadedRoom listed = Project.Game.FindRoomByID(number);
+            if (listed == null)
+            {
+                return null;
+            }
+            if (listed.Script == null)
+            {
+                try
+                {
+                    listed.LoadScript();
+                }
+                catch (System.IO.FileNotFoundException)
+                {
+                    listed.Script.SaveToDisk(true);
+                    Dialogs?.ShowMessage($"The script file '{listed.ScriptFileName}' is missing. An empty script file has been created instead.");
+                }
+                RebuildTree();
+            }
+            if (Project.Game.HeldRooms.TryGetValue(number, out Room held) && held.Script == null)
+            {
+                held.Script = listed.Script;
+            }
+            return listed.Script;
+        }
+
+        /// <summary>
+        /// Asks for a line and puts the active script's caret there (Ctrl+G).
+        /// </summary>
+        public async System.Threading.Tasks.Task GoToLine()
+        {
+            ScriptDocumentViewModel script = ActiveScript;
+            if (script == null || Dialogs == null)
+            {
+                return;
+            }
+            int current = script.Document.GetLineByOffset(script.CaretOffset).LineNumber;
+            string answer = await Dialogs.Prompt(GO_TO_LINE, current.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            if (int.TryParse(answer, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int line))
+            {
+                script.GoToLine(line);
+            }
+        }
+
+        /// <summary>
+        /// Opens the declaration of the name at the active script's caret (F12): its script's document, the caret at the
+        /// declaration. Returns the document, or null when there is none to open (a name of the script API's header).
+        /// </summary>
+        public ScriptDocumentViewModel GoToDefinition()
+        {
+            var found = ActiveScript?.DefinitionAtCaret();
+            if (found == null)
+            {
+                return null;
+            }
+            ScriptDocumentViewModel document = OpenScriptOfFile(found.Value.Script);
+            document?.Select(Math.Clamp(found.Value.Position, 0, document.Document.TextLength));
+            return document;
+        }
+
+        // The document of a game's module script or header, or of a loaded room's script
+        private ScriptDocumentViewModel OpenScriptOfFile(Script script)
+        {
+            if (_scriptHeaders.ModuleOf(script) != null)
+            {
+                return OpenScript(script);
+            }
+            IRoom room = Project.Game.RootRoomFolder.AllItemsFlat.FirstOrDefault(r => r.Script == script);
+            return room != null ? OpenScript(script, room.Number) : null;
+        }
+
+        /// <summary>
+        /// Opens the header of the active module script, or the script of the active header (Ctrl+M).
+        /// </summary>
+        public ScriptDocumentViewModel SwitchToMatchingScript()
+        {
+            ScriptAndHeader module = ActiveScript != null ? _scriptHeaders.ModuleOf(ActiveScript.Script) : null;
+            if (module == null)
+            {
+                return null;
+            }
+            return OpenScript(ActiveScript.Script == module.Header ? module.Script : module.Header);
+        }
+
+        /// <summary>
+        /// An event's button in the grid: an empty event gets the function of its default name (a command, which one Undo
+        /// takes back; the function's text stays, as in the WinForms editor), which goes into the script's text (the open
+        /// document's, else the script's) when the script has none; then the script opens at the function's body.
+        /// </summary>
+        public void MakeOrOpenEventFunction(PropertyRowViewModel row)
+        {
+            EventDescription description = row.Event;
+            if (description == null)
+            {
+                return;
+            }
+            string function = row.Value;
+            if (string.IsNullOrEmpty(function))
+            {
+                if (string.IsNullOrEmpty(description.DefaultName))
+                {
+                    Dialogs?.ShowMessage(NAME_NEEDED);
+                    return;
+                }
+                row.Commit(description.DefaultName);
+                if (row.HasError)
+                {
+                    return;
+                }
+                function = description.DefaultName;
+            }
+            Room room = ProjectRooms.RoomOf(row.Target);
+            Script script = room != null ? RoomScript(room.Number) : Project.Game.ScriptsAndHeaders.GetScriptByFilename(description.ScriptFile);
+            if (script == null)
+            {
+                Dialogs?.ShowMessage("The script " + description.ScriptFile + " is not in the project.");
+                return;
+            }
+            ScriptDocumentViewModel open = Documents.OfType<ScriptDocumentViewModel>().FirstOrDefault(d => d.Script == script);
+            if (open != null)
+            {
+                open.ReplaceText(ScriptGeneration.InsertFunction(open.Document.Text, function, description.Parameters));
+            }
+            else
+            {
+                script.Text = ScriptGeneration.InsertFunction(script.Text, function, description.Parameters);
+            }
+            ScriptDocumentViewModel document = OpenScript(script, room?.Number);
+            int body = ScriptGeneration.FindFunctionBody(document.Document.Text, function);
+            if (body >= 0)
+            {
+                document.Select(body);
+            }
         }
 
         /// <summary>
@@ -417,6 +733,11 @@ namespace AGS.Editor.ViewModels
             if (index < 0)
             {
                 return;
+            }
+            if (document is ScriptDocumentViewModel script)
+            {
+                script.CopyIntoScript();
+                script.Dispose();
             }
             Documents.RemoveAt(index);
             if (ActiveDocument == document || ActiveDocument == null)

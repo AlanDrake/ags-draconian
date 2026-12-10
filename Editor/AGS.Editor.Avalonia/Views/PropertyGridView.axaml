@@ -52,6 +52,12 @@
           <Button Grid.Column="1" Classes="browse" Content="..." ToolTip.Tip="Choose a file" />
         </Grid>
       </DataTemplate>
+      <DataTemplate x:Key="Event" x:DataType="vm:PropertyRowViewModel">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBox Classes="cell" Text="{Binding EditText}" ToolTip.Tip="{Binding Tip}" />
+          <Button Grid.Column="1" Classes="function" Content="..." ToolTip.Tip="Make the function, or open it" />
+        </Grid>
+      </DataTemplate>
       <DataTemplate x:Key="Child" x:DataType="vm:PropertyRowViewModel">
         <TextBlock Classes="value" Text="{Binding Value}" ToolTip.Tip="{Binding Tip}" />
       </DataTemplate>

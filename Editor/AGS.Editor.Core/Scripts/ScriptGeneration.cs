@@ -55,6 +55,17 @@ namespace AGS.Editor
         }
 
         /// <summary>
+        /// Where the body of an event function (SCRIPT_EVENT_FUNCTION_PATTERN) begins in a script's text: the
+        /// position after its opening brace, where the editor puts the caret to open it; -1 when the text has no
+        /// such function.
+        /// </summary>
+        public static int FindFunctionBody(string text, string functionName)
+        {
+            var match = Regex.Match(text, string.Format(SCRIPT_EVENT_FUNCTION_PATTERN, Regex.Escape(functionName)));
+            return match.Success ? match.Index + match.Length : -1;
+        }
+
+        /// <summary>
         /// Appends a function with optional parameter list and optional contents to a
         /// script's text.
         /// </summary>

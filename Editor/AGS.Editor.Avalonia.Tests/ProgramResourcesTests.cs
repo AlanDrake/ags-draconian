@@ -28,6 +28,15 @@ namespace AGS.Editor
             Assert.That(IconImages.Converter.Convert("RoomIcon", typeof(IImage), null, null), Is.SameAs(IconImages.Find("RoomIcon")));
         }
 
+        // The completion list's entries: an icon for each kind (Icons/ScriptIcons.axaml)
+        [AvaloniaTest]
+        public void EveryKindOfCompletionEntryHasAnImage()
+        {
+            CompletionKind[] kinds = (CompletionKind[])System.Enum.GetValues(typeof(CompletionKind));
+            Assert.That(kinds.Length, Is.EqualTo(12));
+            Assert.That(kinds.Where(kind => !(IconImages.Find(ScriptCompletionData.ICON_PREFIX + kind) is DrawingImage)), Is.Empty);
+        }
+
         [Test]
         public void OnlyTheBridgeNamesTheDockingPackage()
         {

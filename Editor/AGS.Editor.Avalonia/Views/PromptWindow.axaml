@@ -1,0 +1,17 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:AGS.Editor.ViewModels"
+        x:Class="AGS.Editor.Views.PromptWindow"
+        x:DataType="vm:PromptViewModel"
+        Title="AGS Editor" SizeToContent="WidthAndHeight" CanResize="False"
+        WindowStartupLocation="CenterOwner" MinWidth="280" MaxWidth="480">
+  <!-- A line to type: the text, the value, OK (Enter) closes with the value, Cancel (Escape) without -->
+  <StackPanel Margin="16" Spacing="12">
+    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+    <TextBox x:Name="ValueBox" Text="{Binding Value}" />
+    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+      <Button Content="OK" MinWidth="80" HorizontalContentAlignment="Center" IsDefault="True" Click="OkClick" />
+      <Button Content="Cancel" MinWidth="80" HorizontalContentAlignment="Center" IsCancel="True" Click="CancelClick" />
+    </StackPanel>
+  </StackPanel>
+</Window>

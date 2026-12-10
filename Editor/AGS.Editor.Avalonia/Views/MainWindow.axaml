@@ -19,6 +19,13 @@
         <MenuItem x:Name="RedoItem" x:FieldModifier="public" Header="{Binding RedoText}" Command="{Binding RedoCommand}"
                   InputGesture="Ctrl+Y" />
       </MenuItem>
+      <!-- while a script document is active; the keys are the pane's (ScriptDocumentView) -->
+      <MenuItem x:Name="ScriptMenu" x:FieldModifier="public" Header="_Script" IsVisible="{Binding IsScriptActive}">
+        <MenuItem Header="_Go to Line..." InputGesture="Ctrl+G" Command="{Binding GoToLineCommand}" />
+        <MenuItem Header="Go to _Definition" InputGesture="F12" Command="{Binding GoToDefinitionCommand}" />
+        <MenuItem Header="Switch to _Matching Script or Header" InputGesture="Ctrl+M" Command="{Binding SwitchScriptCommand}" />
+        <MenuItem Header="_Toggle Line Comment" InputGesture="Ctrl+Shift+Q" Command="{Binding ToggleLineCommentCommand}" />
+      </MenuItem>
     </Menu>
     <Panel>
       <!-- the tools and documents of an open project, laid out by Docking/DockBridge -->

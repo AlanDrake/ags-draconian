@@ -21,6 +21,7 @@ namespace AGS.Editor.ViewModels
         File,
         Child,
         ReadOnly,
+        Event,
     }
 
     /// <summary>
@@ -65,6 +66,15 @@ namespace AGS.Editor.ViewModels
             if (first.Event != null && !string.IsNullOrEmpty(first.Event.DefaultName))
             {
                 EventTip = "The function's default name: " + first.Event.DefaultName;
+            }
+            // An event of one object: the cell's button makes the function or opens it
+            // (MainWindowViewModel.MakeOrOpenEventFunction)
+            if (Kind == CellKind.Text && first.Kind == PropertyAccess.KIND_EVENT && first.Event != null && targets.Count == 1)
+            {
+                Kind = CellKind.Event;
+                Event = first.Event;
+                EventTip = (EventTip != null ? EventTip + ". " : string.Empty) +
+                    "The button makes the function and links it, or opens it; Undo takes the link back, the function's text stays";
             }
 
             List<string> values = targets.Select(target => Text(PropertyAccess.Get(target, Name))).Distinct().ToList();
@@ -154,6 +164,27 @@ namespace AGS.Editor.ViewModels
         }
 
         public PropertyGridViewModel Grid { get; }
+
+        /// <summary>
+        /// The object of the row when it shows one; null for several.
+        /// </summary>
+        public object Target
+        {
+            get { return _targets.Count == 1 ? _targets[0] : null; }
+        }
+
+        /// <summary>
+        /// What an event's row needs of its handler (the default name, the script, the parameters); null for another row.
+        /// </summary>
+        public EventDescription Event { get; }
+
+        /// <summary>
+        /// The event cell's button: the grid's EventFunction.
+        /// </summary>
+        public void MakeOrOpenFunction()
+        {
+            Grid.EventFunction?.Invoke(this);
+        }
 
         /// <summary>
         /// The property's name for get and set; an event's row has the event's name.

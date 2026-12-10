@@ -106,6 +106,11 @@ namespace AGS.Editor.ViewModels
 
         public Game Game { get; }
 
+        /// <summary>
+        /// What an event cell's button runs: the main window's model makes the function or opens it.
+        /// </summary>
+        public Action<PropertyRowViewModel> EventFunction { get; set; }
+
         public CommandStack Changes { get; }
 
         /// <summary>

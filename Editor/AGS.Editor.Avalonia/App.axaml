@@ -7,10 +7,14 @@
       <ResourceDictionary.MergedDictionaries>
         <!-- the project tree's icons and the layer tree's marks, one image per key (Views/IconImages) -->
         <ResourceInclude Source="avares://AGSEditor/Icons/ProjectIcons.axaml" />
+        <!-- the completion list's kinds of entries (Views/ScriptIcons) -->
+        <ResourceInclude Source="avares://AGSEditor/Icons/ScriptIcons.axaml" />
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>
   </Application.Resources>
   <Application.Styles>
     <FluentTheme />
+    <!-- the script editor's controls: the text area, the completion list, the call tip, the search panel -->
+    <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
   </Application.Styles>
 </Application>

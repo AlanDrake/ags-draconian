@@ -234,6 +234,22 @@ namespace AGS.Editor
             return nameof(ScriptAndHeader) + item.FileName;
         }
 
+        /// <summary>
+        /// The number of the room whose "Room script" node has this ID; null for another node. The node holds the room's
+        /// script, which is null until the script is loaded.
+        /// </summary>
+        public static int? RoomOfScriptNode(string id)
+        {
+            int number;
+            if (id != null && id.StartsWith(ROOM_SCRIPT_ID_PREFIX, StringComparison.Ordinal) &&
+                int.TryParse(id.Substring(ROOM_SCRIPT_ID_PREFIX.Length), System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out number))
+            {
+                return number;
+            }
+            return null;
+        }
+
         public static string ID(IRoom item)
         {
             return ROOM_ID_PREFIX + item.Number;

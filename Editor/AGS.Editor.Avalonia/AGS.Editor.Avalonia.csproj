@@ -25,6 +25,8 @@
     <PackageReference Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="$(AvaloniaVersion)" />
+    <!-- the script editor (decision 11): text, undo, colors, the completion list and call tips, find and replace -->
+    <PackageReference Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
     <!-- the docking of the tools and documents: only Docking/DockBridge.cs names its types (decision 12) -->
     <PackageReference Include="Dock.Avalonia" Version="$(DockVersion)" />
     <PackageReference Include="Dock.Avalonia.Themes.Fluent" Version="$(DockVersion)" />

@@ -147,6 +147,11 @@ namespace AGS.Editor.Views
                 button.FindLogicalAncestorOfType<Popup>()?.SetCurrentValue(Popup.IsOpenProperty, false);
                 e.Handled = true;
             }
+            else if (button.Classes.Contains("function"))
+            {
+                e.Handled = true;
+                row.MakeOrOpenFunction();
+            }
             else if (button.Classes.Contains("browse"))
             {
                 e.Handled = true;

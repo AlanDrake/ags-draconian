@@ -125,8 +125,18 @@ namespace AGS.Editor
                 return _messages.Confirm(message, icon);
             }
 
+            // The rooms' scripts, which ProjectFile.Save leaves to the program (the WinForms editor's rooms component
+            // writes them): each modified one that can be written
             public bool BeforeSave(Game game)
             {
+                foreach (IRoom room in game.RootRoomFolder.AllItemsFlat)
+                {
+                    if (room.Script != null && room.Script.Modified &&
+                        FileOperations.CanWriteFiles(new[] { room.Script.FileName }, _messages))
+                    {
+                        room.Script.SaveToDisk();
+                    }
+                }
                 return true;
             }
 

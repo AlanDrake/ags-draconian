@@ -13,6 +13,8 @@ namespace AGS.Editor.Views
         {
             InitializeComponent();
             AddHandler(KeyDownEvent, MenuKeyDown, RoutingStrategies.Bubble);
+            // a script changed on disk is read again when the user comes back to the window
+            Activated += (sender, e) => (DataContext as MainWindowViewModel)?.RefreshFromDisk();
         }
 
         // Ctrl+Z and Ctrl+Y undo and redo the project's commands, but in a text box, whose own undo they are; Ctrl+S
@@ -24,7 +26,8 @@ namespace AGS.Editor.Views
             {
                 return;
             }
-            bool inText = FocusManager?.GetFocusedElement() is TextBox;
+            object focused = FocusManager?.GetFocusedElement();
+            bool inText = focused is TextBox || focused is AvaloniaEdit.Editing.TextArea;
             StackCommand command = e.Key == Key.S ? model.SaveCommand : inText ? null :
                 e.Key == Key.Z ? model.UndoCommand : e.Key == Key.Y ? model.RedoCommand : null;
             if (command != null)
@@ -83,6 +86,10 @@ namespace AGS.Editor.Views
             if (document is PropertySheetDocumentViewModel sheet)
             {
                 return new PropertyGridView { DataContext = sheet.Grid };
+            }
+            if (document is ScriptDocumentViewModel)
+            {
+                return new ScriptDocumentView { DataContext = document };
             }
             return new RoomDocumentView { DataContext = document };
         }

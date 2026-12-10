@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AGS.Editor.ViewModels"
+             xmlns:ae="using:AvaloniaEdit"
+             x:Class="AGS.Editor.Views.ScriptDocumentView"
+             x:DataType="vm:ScriptDocumentViewModel">
+  <!-- A script's text (ScriptDocumentViewModel.Document) in AvaloniaEdit's editor: its own undo, the colors of
+       ScriptSyntax, the search panel; the code-behind shows the completion list and the call tip when the WinForms
+       pane does, and passes the caret and the selection to the model -->
+  <ae:TextEditor x:Name="Editor" x:FieldModifier="public"
+                 Document="{Binding Document}"
+                 ShowLineNumbers="True"
+                 FontFamily="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, Liberation Mono, monospace"
+                 FontSize="13"
+                 HorizontalScrollBarVisibility="Auto"
+                 VerticalScrollBarVisibility="Auto" />
+</UserControl>

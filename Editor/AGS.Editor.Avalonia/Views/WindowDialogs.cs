@@ -27,5 +27,11 @@ namespace AGS.Editor.Views
             var window = new MessageWindow { DataContext = new MessageViewModel(text, choices) };
             return window.ShowDialog<string>(_owner);
         }
+
+        public Task<string> Prompt(string text, string value)
+        {
+            var window = new PromptWindow { DataContext = new PromptViewModel(text, value) };
+            return window.ShowDialog<string>(_owner);
+        }
     }
 }
