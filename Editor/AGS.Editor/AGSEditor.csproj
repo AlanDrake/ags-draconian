@@ -83,7 +83,6 @@
     <EmbeddedResource Include="Resources\statmeth.xpm" />
     <EmbeddedResource Include="Resources\statprop.xpm" />
     <EmbeddedResource Include="Resources\struct.xpm" />
-    <EmbeddedResource Include="Resources\agsdefns.sh" />
     <EmbeddedResource Include="Resources\iconplug.ico" />
     <EmbeddedResource Include="Resources\iconsett.ico" />
     <EmbeddedResource Include="Resources\arrow.ico" />

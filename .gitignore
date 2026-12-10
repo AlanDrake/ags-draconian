@@ -63,7 +63,6 @@ Android/library/runtime/libs/
 # ... but not the editor's build code (core.ignorecase makes the line above match "Build" on Windows)
 !Editor/AGS.Editor.Core/Build/
 !Editor/AGS.Editor.Core.Tests/Core/Build/
-!Editor/AGS.Editor.Tests/Editor/Build/
 
 ## Xcode Various settings
 *.pbxuser

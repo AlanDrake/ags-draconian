@@ -75,7 +75,7 @@ namespace AGS.Editor
         private void PopulateScriptTypeList()
         {
             _apiTypes.Clear();
-            string api = Resources.ResourceManager.GetResourceAsString("agsdefns.sh");
+            string api = GeneratedHeaders.BuiltIn().Text;
             var regex = new Regex(@"\b(?:(internalstring|autoptr|builtin|managed)\s+)+struct\s+(\w+)", RegexOptions.Compiled);
             for (Match m = regex.Match(api); m.Success; m = m.NextMatch())
             {

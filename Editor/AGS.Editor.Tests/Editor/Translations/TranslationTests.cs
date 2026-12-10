@@ -1075,7 +1075,7 @@ function f(int score, String name)
         [Test]
         public void FormatFunctionsOfScriptAPI_Test()
         {
-            var header = new Script("_BuiltInScriptHeader.ash", Resources.ResourceManager.GetResourceAsString("agsdefns.sh"), true);
+            var header = GeneratedHeaders.BuiltIn();
             var functions = ScriptFormatFunctions.FromHeaders(new Script[] { header });
             Assert.IsTrue(functions.IsFormatArgument("Display", 0));
             Assert.IsTrue(functions.IsFormatArgument("DisplayTopBar", 4));

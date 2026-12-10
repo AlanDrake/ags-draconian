@@ -41,7 +41,7 @@ namespace AGS.Editor.Components
 
         private void UpdateScriptHeader()
         {
-            _scriptHeader.Text = Tasks.MakeGlobalVariablesHeader(_agsEditor.CurrentGame.GlobalVariables.ToList());
+            _scriptHeader.Text = GeneratedHeaders.GlobalVariables(_agsEditor.CurrentGame.GlobalVariables.ToList());
             AutoComplete.ConstructCache(_scriptHeader, null);
         }
 

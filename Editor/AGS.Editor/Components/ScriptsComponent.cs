@@ -638,7 +638,7 @@ namespace AGS.Editor.Components
                 return; // operation has been completed by another handler
             }
 
-            if (evArgs.FileName == Tasks.AUTO_GENERATED_HEADER_NAME)
+            if (evArgs.FileName == GeneratedHeaders.AUTO_GENERATED_HEADER_NAME)
 			{
                 evArgs.Result = ZoomToFileResult.ScriptNotFound;
                 _guiController.ShowMessage("The error was within an automatically generated script file, so you cannot edit the script. The most likely cause of errors here is that two things in your game have the same name. For example, two characters or two fonts with the same script name could cause this error. Please consult the error message for more clues.", MessageBoxIcon.Warning);

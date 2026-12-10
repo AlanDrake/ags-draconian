@@ -659,7 +659,7 @@ namespace AGS.Editor
         /// </summary>
         public void ZoomToAnyScriptSymbol(string scriptName, string symbolName, string typeName, int scriptCharPos)
         {
-            if (scriptName == AGSEditor.BUILT_IN_HEADER_FILE_NAME)
+            if (scriptName == GeneratedHeaders.BUILT_IN_HEADER_FILE_NAME)
             {
                 if (symbolName == "player")
                 {
@@ -671,7 +671,7 @@ namespace AGS.Editor
                     Factory.GUIController.LaunchHelpForKeyword(symbolName);
                 }
             }
-            else if (scriptName == Tasks.AUTO_GENERATED_HEADER_NAME)
+            else if (scriptName == GeneratedHeaders.AUTO_GENERATED_HEADER_NAME)
             {
                 if (!string.IsNullOrEmpty(typeName))
                 {

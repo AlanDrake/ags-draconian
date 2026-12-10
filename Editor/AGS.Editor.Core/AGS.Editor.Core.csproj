@@ -17,5 +17,8 @@
   <ItemGroup>
     <!-- the default font of a game without fonts (ProjectFonts), named AGS.Editor.Resources.AGSFNT0.WFN -->
     <EmbeddedResource Include="Resources\AGSFNT0.WFN" />
+    <!-- the script API's header (GeneratedHeaders.BuiltIn), named AGS.Editor.Resources.agsdefns.sh; the file stays in the
+         editor's folder, where the tools, the engine's tests and Script/compare_builds.py name it -->
+    <EmbeddedResource Include="..\AGS.Editor\Resources\agsdefns.sh" Link="Resources\agsdefns.sh" />
   </ItemGroup>
 </Project>
