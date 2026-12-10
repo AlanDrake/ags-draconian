@@ -10,6 +10,11 @@ namespace AGS.Editor
 {
     public class BuildTargetWindows : BuildTargetBase
     {
+        public BuildTargetWindows(BuildSite site)
+            : base(site)
+        {
+        }
+
         public const string WINDOWS_DIRECTORY = "Windows";
         // Ends a game EXE with the game data attached, after the data's offset (TailSig in Common/data/multifilelib.cpp)
         private const string CLIB_END_SIGNATURE = "CLIB\x1\x2\x3\x4SIGE";
@@ -141,7 +146,7 @@ namespace AGS.Editor
             // Copy DLLs
             File.Copy(Path.Combine(Factory.AGSEditor.EditorDirectory, "SDL2.dll"), Path.Combine(GetCompiledPath(), "SDL2.dll"), true);
             // Update config file with current game parameters
-            GenerateConfigFile(GetCompiledPath());
+            GenerateConfigFile(GetCompiledPath(), errors);
             // Copy Windows plugins
             CopyPlugins(errors);
             return true;

@@ -16,9 +16,6 @@ namespace AGS.Editor.Build
     /// </summary>
     public static class ProjectBuild
     {
-        // The name of the build target of the run layout (the WinForms editor's BuildTargetDebug)
-        public const string DEBUG_TARGET_NAME = "_Debug";
-
         /// <summary>
         /// Build EXE and Rebuild all: Compiled/Data with agsbuild, then the other selected targets, which copy from
         /// there. Saves the user data after a successful build.
@@ -572,7 +569,7 @@ namespace AGS.Editor.Build
                     targets.Add(target);
                     continue;
                 }
-                string missingFile = host.MissingFileOf(target);
+                string missingFile = (target as BuildTargetBase)?.MissingFile;
                 errors.Add(new CompileWarning("The game is not built for " + target.Name + ", because " +
                     (missingFile != null ? "the file '" + missingFile + "' is unavailable." : "the target is unavailable.")));
             }
@@ -623,7 +620,7 @@ namespace AGS.Editor.Build
             IList<string> pluginHeaders, CancellationToken cancel)
         {
             string baseGameFileName = GameFileNames.BaseGameFileName(game);
-            IBuildTarget target = BuildTargetsInfo.FindBuildTargetByName(DEBUG_TARGET_NAME);
+            IBuildTarget target = BuildTargetsInfo.FindBuildTargetByName(BuildTargetDebug.DEBUG_TARGET_NAME);
             Dictionary<string, string> buildNames = game.WorkspaceState.GetLastBuildGameFiles();
             target.DeleteMainGameData(baseGameFileName, errors);
             string oldName;

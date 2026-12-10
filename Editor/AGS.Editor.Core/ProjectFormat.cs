@@ -194,6 +194,7 @@
         public const string DATA_OUTPUT_DIRECTORY = "Data"; // subfolder in OUTPUT_DIRECTORY for data file outputs
         public const string DEBUG_OUTPUT_DIRECTORY = "_Debug"; // the run layout of the Run commands (agsbuild --data-only)
         public const string DEBUG_ROOMS_DIRECTORY = "Rooms"; // subfolder in DEBUG_OUTPUT_DIRECTORY for the compiled rooms
+        public const string CONFIG_FILE_NAME = "acsetup.cfg";
         public const string SPEECH_DIRECTORY = "Speech";
         public const string AUDIO_CACHE_DIRECTORY = "AudioCache";
         public const string FONT_FILES_DIRECTORY = "Fonts";

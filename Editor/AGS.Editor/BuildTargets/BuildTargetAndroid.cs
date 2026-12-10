@@ -24,6 +24,11 @@ namespace AGS.Editor
 
         private const string ANDROID_CFG = "android.cfg";
 
+        public BuildTargetAndroid(BuildSite site)
+            : base(site)
+        {
+        }
+
         private const string ICON_PROJECT_DIR = "icons\\android";
         private const string ICON_FILENAME = "ic_launcher.png";
         private const string ICON_ROUND_FILENAME = "ic_launcher_round.png";
@@ -615,7 +620,7 @@ namespace AGS.Editor
             }
 
             // Update config file with current game parameters
-            GenerateConfigFile(assetsDir);
+            GenerateConfigFile(assetsDir, errors);
             WriteAndroidCfg(assetsDir);
 
             Dictionary<string, string> all_file_paths = new Dictionary<string, string>(GetRequiredLibraryPaths());

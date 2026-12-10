@@ -5,6 +5,11 @@ namespace AGS.Editor
 {
     public class BuildTargetDataFile : BuildTargetBase
     {
+        public BuildTargetDataFile(BuildSite site)
+            : base(site)
+        {
+        }
+
         public override IDictionary<string, string> GetRequiredLibraryPaths()
         {
             return new Dictionary<string, string>();
@@ -40,7 +45,7 @@ namespace AGS.Editor
         {
             get
             {
-                return AGSEditor.DATA_OUTPUT_DIRECTORY;
+                return ProjectFormat.DATA_OUTPUT_DIRECTORY;
             }
         }
     }

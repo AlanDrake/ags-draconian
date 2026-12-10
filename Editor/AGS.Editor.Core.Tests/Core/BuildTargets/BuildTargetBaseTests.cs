@@ -79,6 +79,11 @@ namespace AGS.Editor.BuildTargets
 
         private class TestBuildTarget : BuildTargetBase
         {
+            private TestBuildTarget(BuildSite site)
+                : base(site)
+            {
+            }
+
             public static RuntimeSetup PublicCloneRuntimeSetup(RuntimeSetup setup, Settings settings)
             {
                 return BuildTargetBase.CloneRuntimeSetup(setup, settings);

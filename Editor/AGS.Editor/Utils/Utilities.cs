@@ -24,9 +24,6 @@ namespace AGS.Editor
     {
         private const int ERROR_NO_MORE_FILES = 18;
 
-        [DllImport("Kernel32.dll", CharSet = CharSet.Unicode)]
-        internal static extern bool CreateHardLink(string lpFileName, string lpExistingFileName, IntPtr lpSecurityAttributes);
-
         [DllImport("user32.dll", CharSet = CharSet.Auto, CallingConvention = CallingConvention.Winapi)]
         internal static extern IntPtr GetFocus();
 
@@ -180,9 +177,7 @@ namespace AGS.Editor
 
         public static bool PathsAreEqual(string path1, string path2)
         {
-            Uri uri1 = new Uri(path1);
-            Uri uri2 = new Uri(path2);
-            return uri1.Equals(uri2);
+            return FileOperations.PathsAreEqual(path1, path2);
         }
 
         public static bool AnyPathsAreEqual(string path1, string path2)
@@ -339,7 +334,7 @@ namespace AGS.Editor
         /// </summary>
         public static string[] GetDirectoryFileList(string directory, string fileMask)
         {
-            return GetDirectoryFileList(directory, fileMask, SearchOption.TopDirectoryOnly);
+            return FileOperations.GetDirectoryFileList(directory, fileMask);
         }
 
         /// <summary>
@@ -348,22 +343,7 @@ namespace AGS.Editor
         /// </summary>
         public static string[] GetDirectoryFileList(string directory, string fileMask, SearchOption searchOption, bool relativePaths = false)
         {
-            try
-            {
-                var files = Directory.GetFiles(directory, fileMask, searchOption);
-                if (relativePaths)
-                {
-                    for (int i = 0; i < files.Length; ++i)
-                    {
-                        files[i] = files[i].Substring(directory.Length + 1);
-                    }
-                }
-                return files;
-            }
-            catch (IOException)
-            {
-                return new string[] { };
-            }
+            return FileOperations.GetDirectoryFileList(directory, fileMask, searchOption, relativePaths);
         }
 
         public static void TryDeleteFile(string fileName)
@@ -749,25 +729,7 @@ namespace AGS.Editor
         /// <returns></returns>
         public static bool HardlinkOrCopy(string destFileName, string sourceFileName, bool overwrite)
         {
-            sourceFileName = ResolveSourcePath(sourceFileName);
-            destFileName = ResolveSourcePath(destFileName);
-
-            if (File.Exists(destFileName))
-            {
-                if (!overwrite)
-                {
-                    return false;
-                }
-
-                TryDeleteFile(destFileName);
-            }
-
-            if (IsMonoRunning() || !CreateHardLink(destFileName, sourceFileName, IntPtr.Zero))
-            {
-                File.Copy(sourceFileName, destFileName, overwrite);
-            }
-
-            return true;
+            return FileOperations.HardlinkOrCopy(ResolveSourcePath(destFileName), ResolveSourcePath(sourceFileName), overwrite);
         }
 
         /// <summary>
@@ -862,36 +824,12 @@ namespace AGS.Editor
         }
 
         /// <summary>
-        /// Do a simple shallow copy of properties that are both readableand writeable from one object to the other
-        /// TO-DO: If we do add a Clone or Duplicate to the objects in AGS.Types, move this to Utilities there.
-        /// </summary>
-        public static void NaiveCopyProperties(object source_obj, object clone)
-        {
-            IEnumerable<PropertyInfo> properties = source_obj.GetType().GetProperties()
-                .Where(f => f.CanWrite && f.CanRead);
-
-            foreach (PropertyInfo prop in properties)
-            {
-                prop.SetValue(clone, prop.GetValue(source_obj));
-            }
-        }
-
-        /// <summary>
         /// Runs an action inside a try-catch block. If any exception is thrown,
         /// then catches it, adds to the errors collection and returns a failure.
         /// </summary>
         public static bool ExecuteOrError(Action action, string errorMsg, CompileMessages errors)
         {
-            try
-            {
-                action.Invoke();
-                return true;
-            }
-            catch (Exception ex)
-            {
-                errors.Add(new CompileError(errorMsg, ex));
-                return false;
-            }
+            return FileOperations.ExecuteOrError(action, errorMsg, errors);
         }
 
         /// <summary>

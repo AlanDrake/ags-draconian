@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Xml;
 
 namespace AGS.Editor
@@ -66,6 +67,98 @@ namespace AGS.Editor
         /// Copies the file to its name with ".bkp" added, which must not exist (an IOException when it does);
         /// returns the copy's name, or the empty text when the file does not exist.
         /// </summary>
+        /// <summary>
+        /// Wraps Directory.GetFiles in a handler to deal with an exception
+        /// erroneously being thrown on Linux network shares if no files match.
+        /// </summary>
+        public static string[] GetDirectoryFileList(string directory, string fileMask)
+        {
+            return GetDirectoryFileList(directory, fileMask, SearchOption.TopDirectoryOnly);
+        }
+
+        /// <summary>
+        /// Wraps Directory.GetFiles in a handler to deal with an exception
+        /// erroneously being thrown on Linux network shares if no files match.
+        /// </summary>
+        public static string[] GetDirectoryFileList(string directory, string fileMask, SearchOption searchOption, bool relativePaths = false)
+        {
+            try
+            {
+                var files = Directory.GetFiles(directory, fileMask, searchOption);
+                if (relativePaths)
+                {
+                    for (int i = 0; i < files.Length; ++i)
+                    {
+                        files[i] = files[i].Substring(directory.Length + 1);
+                    }
+                }
+                return files;
+            }
+            catch (IOException)
+            {
+                return new string[] { };
+            }
+        }
+
+        public static bool PathsAreEqual(string path1, string path2)
+        {
+            Uri uri1 = new Uri(path1);
+            Uri uri2 = new Uri(path2);
+            return uri1.Equals(uri2);
+        }
+
+        [DllImport("Kernel32.dll", CharSet = CharSet.Unicode)]
+        private static extern bool CreateHardLink(string lpFileName, string lpExistingFileName, IntPtr lpSecurityAttributes);
+
+        /// <summary>
+        /// Creates hardlink, if failed then creates file's copy. Off Windows, where the editor makes no hard link
+        /// (CreateHardLink is a Windows function), a copy.
+        /// </summary>
+        /// <param name="destFileName">Destination file path, name of the created hardlink</param>
+        /// <param name="sourceFileName">Source file path, what hardlink to</param>
+        /// <param name="overwrite">Whether overwrite existing hardlink or not</param>
+        public static bool HardlinkOrCopy(string destFileName, string sourceFileName, bool overwrite)
+        {
+            if (File.Exists(destFileName))
+            {
+                if (!overwrite)
+                {
+                    return false;
+                }
+
+                TryDeleteFile(destFileName);
+            }
+
+            bool windows = true;
+#if NET
+            windows = OperatingSystem.IsWindows();
+#endif
+            if (!windows || !CreateHardLink(destFileName, sourceFileName, IntPtr.Zero))
+            {
+                File.Copy(sourceFileName, destFileName, overwrite);
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Runs an action inside a try-catch block. If any exception is thrown,
+        /// then catches it, adds to the errors collection and returns a failure.
+        /// </summary>
+        public static bool ExecuteOrError(Action action, string errorMsg, CompileMessages errors)
+        {
+            try
+            {
+                action.Invoke();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                errors.Add(new CompileError(errorMsg, ex));
+                return false;
+            }
+        }
+
         /// <summary>
         /// Copies the source to destination, and makes sure that the newly
         /// created destination file is not read-only.

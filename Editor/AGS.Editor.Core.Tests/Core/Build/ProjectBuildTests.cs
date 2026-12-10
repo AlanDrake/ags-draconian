@@ -237,11 +237,6 @@ namespace AGS.Editor.Build
             {
                 Calls.Add("SaveUserData");
             }
-
-            public string MissingFileOf(IBuildTarget target)
-            {
-                return null;
-            }
         }
 
         [Test]

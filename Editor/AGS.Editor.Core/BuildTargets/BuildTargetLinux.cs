@@ -1,9 +1,9 @@
-﻿using AGS.Types;
+﻿using AGS.Editor.Build;
+using AGS.Types;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
-using System.Windows.Forms;
 
 namespace AGS.Editor
 {
@@ -15,6 +15,11 @@ namespace AGS.Editor
         public const string LINUX_LICENSES_DIR = "licenses";
         public const string LINUX_DATA_DIR = "data";
         private IList<string> _plugins = new List<string>();
+
+        public BuildTargetLinux(BuildSite site)
+            : base(site)
+        {
+        }
 
         private string GetScriptFileNameFromBasename(string basename)
         {
@@ -40,7 +45,7 @@ namespace AGS.Editor
                 "libtheora0-copyright",
                 "libvorbis0a-copyright"
             };
-            string linuxDir = Path.Combine(Factory.AGSEditor.EditorDirectory, LINUX_DIR);
+            string linuxDir = Path.Combine(Site.ToolsDirectory, LINUX_DIR);
             foreach (string lib in libs)
             {
                 paths.Add(Path.Combine(LINUX_LIB32_DIR, lib), linuxDir);
@@ -70,16 +75,16 @@ namespace AGS.Editor
             DeleteCommonGameFiles(Path.Combine(OutputDirectoryFullPath, LINUX_DATA_DIR), name, errors);
 
             string script_filename = Path.Combine(OutputDirectoryFullPath, GetScriptFileNameFromBasename(name));
-            Utilities.ExecuteOrError(() => { Utilities.TryDeleteFile(script_filename); }, $"Failed to delete an old file {script_filename}.", errors);
+            FileOperations.ExecuteOrError(() => { FileOperations.TryDeleteFile(script_filename); }, $"Failed to delete an old file {script_filename}.", errors);
         }
 
         private void CheckPluginsHaveSharedLibraries(CompileMessages errors)
         {
             _plugins.Clear();
-            string linuxDir = Path.Combine(Factory.AGSEditor.EditorDirectory, LINUX_DIR);
+            string linuxDir = Path.Combine(Site.ToolsDirectory, LINUX_DIR);
             string lib32Dir = Path.Combine(linuxDir, LINUX_LIB32_DIR);
             string lib64Dir = Path.Combine(linuxDir, LINUX_LIB64_DIR);
-            foreach (Plugin plugin in Factory.AGSEditor.CurrentGame.Plugins)
+            foreach (Plugin plugin in Site.Game.Plugins)
             {
                 string soName = "lib" + plugin.FileName.Substring(0, plugin.FileName.Length - 3) + "so";
                 bool has32bit = File.Exists(Path.Combine(lib32Dir, soName));
@@ -117,19 +122,19 @@ namespace AGS.Editor
         {
             if (!base.Build(errors, forceRebuild)) return false;
             CheckPluginsHaveSharedLibraries(errors);
-            foreach (string fileName in Directory.GetFiles(Path.Combine(AGSEditor.OUTPUT_DIRECTORY, AGSEditor.DATA_OUTPUT_DIRECTORY)))
+            foreach (string fileName in Directory.GetFiles(Path.Combine(ProjectFormat.OUTPUT_DIRECTORY, ProjectFormat.DATA_OUTPUT_DIRECTORY)))
             {
                 if ((File.GetAttributes(fileName) & (FileAttributes.Hidden | FileAttributes.System | FileAttributes.Temporary)) != 0)
                     continue;
                 if ((!fileName.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)) &&
                     (!Path.GetFileName(fileName).Equals("winsetup.exe", StringComparison.OrdinalIgnoreCase)) &&
-                    (!Path.GetFileName(fileName).Equals(AGSEditor.CONFIG_FILE_NAME, StringComparison.OrdinalIgnoreCase)))
+                    (!Path.GetFileName(fileName).Equals(ProjectFormat.CONFIG_FILE_NAME, StringComparison.OrdinalIgnoreCase)))
                 {
-                    Utilities.HardlinkOrCopy(GetCompiledPath(LINUX_DATA_DIR, Path.GetFileName(fileName)), fileName, true);
+                    HardlinkOrCopy(GetCompiledPath(LINUX_DATA_DIR, Path.GetFileName(fileName)), fileName, true);
                 }
             }
             // Update config file with current game parameters
-            GenerateConfigFile(GetCompiledPath(LINUX_DATA_DIR));
+            GenerateConfigFile(GetCompiledPath(LINUX_DATA_DIR), errors);
 
             foreach (KeyValuePair<string, string> pair in GetRequiredLibraryPaths())
             {
@@ -142,12 +147,12 @@ namespace AGS.Editor
                     // should have lib32 or lib64 subdirectories as part of their name
                     folderName = Path.GetFileName(Path.GetDirectoryName(fileName).TrimEnd(Path.DirectorySeparatorChar));
                 }
-                Utilities.HardlinkOrCopy(GetCompiledPath(LINUX_DATA_DIR, folderName, Path.GetFileName(fileName)),
+                HardlinkOrCopy(GetCompiledPath(LINUX_DATA_DIR, folderName, Path.GetFileName(fileName)),
                     fileName, true);
             }
             string linuxDataLib32Dir = GetCompiledPath(LINUX_DATA_DIR, LINUX_LIB32_DIR);
             string linuxDataLib64Dir = GetCompiledPath(LINUX_DATA_DIR, LINUX_LIB64_DIR);
-            string editorLinuxDir = Path.Combine(Factory.AGSEditor.EditorDirectory, LINUX_DIR);
+            string editorLinuxDir = Path.Combine(Site.ToolsDirectory, LINUX_DIR);
             string editorLinuxLib32Dir = Path.Combine(editorLinuxDir, LINUX_LIB32_DIR);
             string editorLinuxLib64Dir = Path.Combine(editorLinuxDir, LINUX_LIB64_DIR);
             foreach (string soName in _plugins)
@@ -158,15 +163,15 @@ namespace AGS.Editor
                 string pathSoData64bit = Path.Combine(linuxDataLib64Dir, soName);
                 if (File.Exists(pathSoEditor32bit))
                 {
-                    Utilities.HardlinkOrCopy(pathSoData32bit, pathSoEditor32bit, true);
+                    HardlinkOrCopy(pathSoData32bit, pathSoEditor32bit, true);
                 }
                 if(File.Exists(pathSoEditor64bit))
                 {
-                    Utilities.HardlinkOrCopy(pathSoData64bit, pathSoEditor64bit, true);
+                    HardlinkOrCopy(pathSoData64bit, pathSoEditor64bit, true);
                 }
                 
             }
-            string scriptFileName = GetCompiledPath(GetScriptFileNameFromBasename(Factory.AGSEditor.BaseGameFileName)); 
+            string scriptFileName = GetCompiledPath(GetScriptFileNameFromBasename(GameFileNames.BaseGameFileName(Site.Game))); 
             string scriptText =
 @"#!/bin/sh
 scriptpath=$(readlink -f ""$0"")

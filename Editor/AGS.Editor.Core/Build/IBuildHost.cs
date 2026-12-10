@@ -68,11 +68,5 @@ namespace AGS.Editor.Build
         void RunWithProgress(string title, Action<IWorkProgress, CancellationToken> work);
 
         void SaveUserData();
-
-        /// <summary>
-        /// The file whose absence makes the target unavailable, as its last IsAvailable found it; null when it is not
-        /// known.
-        /// </summary>
-        string MissingFileOf(IBuildTarget target);
     }
 }
