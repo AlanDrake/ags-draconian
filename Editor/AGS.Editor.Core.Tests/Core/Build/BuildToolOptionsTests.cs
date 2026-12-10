@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using AGS.Types;
 using NUnit.Framework;
 
 namespace AGS.Editor.Build
@@ -14,6 +15,12 @@ namespace AGS.Editor.Build
     [TestFixture]
     public class BuildToolOptionsTests
     {
+        [SetUp]
+        public void SetUp()
+        {
+            ProjectSamples.NeedsTheToolRunnersOfWindows();
+        }
+
         private static readonly string[] QuotingCases =
         {
             "",

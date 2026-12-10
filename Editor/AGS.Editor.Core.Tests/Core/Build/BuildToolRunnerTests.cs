@@ -27,6 +27,7 @@ namespace AGS.Editor.Build
         {
             _dir = Path.Combine(Path.GetTempPath(), "AGS.Editor.Tests", "BuildToolRunner-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_dir);
+            ProjectSamples.NeedsTheToolRunnersOfWindows();
         }
 
         [TearDown]

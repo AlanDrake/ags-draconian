@@ -35,6 +35,7 @@ namespace AGS.Editor.Build
         [SetUp]
         public void SetUp()
         {
+            ProjectSamples.NeedsTheToolRunnersOfWindows();
             _toolsDir = FindTools();
             if (_toolsDir == null)
             {

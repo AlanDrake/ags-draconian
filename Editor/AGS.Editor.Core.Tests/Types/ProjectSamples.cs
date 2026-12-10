@@ -47,6 +47,18 @@ namespace AGS.Types
             }
         }
 
+        /// <summary>
+        /// Ends the test as ignored on a system other than Windows: the tool runners (AGS.Editor.Build) run the
+        /// tools by their .exe names, in a job object, stop them with taskkill, and their tests write batch files.
+        /// </summary>
+        public static void NeedsTheToolRunnersOfWindows()
+        {
+            if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            {
+                Assert.Ignore("The tool runners run Windows programs only (.exe names, a job object, taskkill, batch files)");
+            }
+        }
+
         public static XmlDocument LoadDocument(string path)
         {
             var doc = new XmlDocument();

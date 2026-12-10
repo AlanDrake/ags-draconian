@@ -82,6 +82,7 @@ namespace AGS.Editor.Build
         [Test]
         public void Dispose_ReportsAFileThatCannotBeDeleted()
         {
+            ProjectSamples.NeedsAnOpenFileToBeHeld();
             var files = new ScriptHeaderFiles(new[] { new Script("x.ash", "", true) });
             using (File.Open(files.Paths[0], FileMode.Open, FileAccess.Read, FileShare.None))
             {
