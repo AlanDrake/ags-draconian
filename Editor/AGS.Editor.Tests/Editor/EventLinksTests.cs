@@ -20,7 +20,7 @@ namespace AGS.Editor
     [TestFixture]
     public class EventLinksTests
     {
-        private const string SampleRoomFile = @"Tools\test\data\Rooms\1\data.xml";
+        private const string SampleRoomFile = "Tools/test/data/Rooms/1/data.xml";
 
         private Game _game;
         private Room _room;
@@ -449,7 +449,7 @@ namespace AGS.Editor
         [Test]
         public void ARoomsLinksNameTheRoomAndMarkItModified()
         {
-            Room room = new Room(ProjectSamples.LoadDocument(ProjectSamples.FindFile(@"Tools\test\data\Rooms\1\data.xml")).SelectSingleNode("Room"));
+            Room room = new Room(ProjectSamples.LoadDocument(ProjectSamples.FindFile("Tools/test/data/Rooms/1/data.xml")).SelectSingleNode("Room"));
             room.Script = new Script(room.ScriptFileName, "function oKey_AnyClick()\r\n{\r\n}\r\n", false);
             AutoComplete.ConstructCache(room.Script, null);
             List<EventLink> roomLinks = EventLinks.Find(EventLinks.RoomObjects(room), EventLinks.ScriptData(null, room));
