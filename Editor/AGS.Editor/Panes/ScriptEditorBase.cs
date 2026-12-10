@@ -385,8 +385,11 @@ namespace AGS.Editor
                 {
                     Factory.GUIController.AddVariableToWatchPanel(_goToDefinition);
                 }
-                else if (command == GO_TO_DEFINITION_COMMAND ||
-                    command == FIND_ALL_USAGES_COMMAND)
+                else if (command == GO_TO_DEFINITION_COMMAND)
+                {
+                    GoToDefinition();
+                }
+                else if (command == FIND_ALL_USAGES_COMMAND)
                 {
                     string[] structAndMember = _goToDefinition.Split('.');
                     string structName = null;
@@ -397,14 +400,7 @@ namespace AGS.Editor
                         memberName = structAndMember[1];
                     }
 
-                    if (command == GO_TO_DEFINITION_COMMAND)
-                    {
-                        GoToDefinition(structName, memberName);
-                    }
-                    else
-                    {
-                        FindAllUsages(structName, memberName);
-                    }
+                    FindAllUsages(structName, memberName);
                 }
                 else if (command == GO_TO_SPRITE_COMMAND)
                 {
@@ -648,54 +644,6 @@ namespace AGS.Editor
             _lastSearchText = searchText;
         }
 
-        private ScriptToken FindTokenInScript(Script script, string structName, string memberName)
-        {
-            ScriptToken found = null;
-
-            if (structName != null)
-            {
-                ScriptStruct struc = script.AutoCompleteData.FindStruct(structName);
-                if (struc != null)
-                {
-                    found = struc.FindMemberFunction(memberName);
-                    if (found == null)
-                    {
-                        found = struc.FindMemberVariable(memberName);
-                    }
-                }
-                else
-                {
-                    found = script.AutoCompleteData.FindFunction(_goToDefinition.Replace(".", "::"));
-                }
-            }
-            else
-            {
-                found = script.AutoCompleteData.FindFunction(memberName);
-                if (found == null)
-                {
-                    found = script.AutoCompleteData.FindVariable(memberName);
-                }
-                if (found == null)
-                {
-                    found = script.AutoCompleteData.FindStruct(memberName);
-                }
-                if (found == null)
-                {
-                    found = script.AutoCompleteData.FindEnum(memberName);
-                }
-                if (found == null)
-                {
-                    found = script.AutoCompleteData.FindEnumValue(memberName);
-                }
-                if (found == null)
-                {
-                    found = script.AutoCompleteData.FindDefine(memberName);
-                }
-            }
-
-            return found;
-        }
-
         public ScriptStruct FindGlobalVariableOrType(string type)
         {
             return _scintilla.FindGlobalVariableOrType(type);
@@ -703,16 +651,7 @@ namespace AGS.Editor
 
         public ScriptToken FindTokenAsLocalVariable(string memberName, bool searchWholeFunction)
         {
-            ScriptToken found = null;
-            List<ScriptVariable> localVars = _scintilla.GetListOfLocalVariablesForCurrentPosition(searchWholeFunction);
-            foreach (ScriptVariable localVar in localVars)
-            {
-                if (localVar.VariableName == memberName)
-                {
-                    found = localVar;
-                }
-            }
-            return found;
+            return _scintilla.Completion.FindLocalVariableAtCaret(memberName, searchWholeFunction);
         }
 
         private void FindAllUsages(string structName, string memberName)
@@ -722,49 +661,10 @@ namespace AGS.Editor
             findAllUsages.Find(structName, memberName);
         }
 
-        private void GoToDefinition(string structName, string memberName)
+        private void GoToDefinition()
         {
-            ScriptToken found = null;
-            Script foundInScript = null;
-            List<IScript> scriptsToSearch = new List<IScript>();
-            scriptsToSearch.AddRange(_agsEditor.GetAllScriptHeaders()); // all scripts!
-            scriptsToSearch.Add(_iScript);
-
-            foreach (Script script in scriptsToSearch)
-            {
-                found = FindTokenInScript(script, structName, memberName);
-                foundInScript = script;
-
-                if ((found != null) && (script.IsHeader))
-                {
-                    // Always prefer the definition in the main script to
-                    // the import in the header
-                    Script mainScript = _agsEditor.CurrentGame.RootScriptFolder.FindMatchingScriptOrHeader(script);
-                    if (mainScript != null)
-                    {
-                        if (!mainScript.AutoCompleteData.Populated)
-                        {
-                            AutoComplete.ConstructCache(mainScript, _agsEditor.GetImportedScriptHeaders(mainScript));
-                        }
-                        ScriptToken foundInScriptBody = FindTokenInScript(mainScript, structName, memberName);
-                        if (foundInScriptBody != null)
-                        {
-                            found = foundInScriptBody;
-                            foundInScript = mainScript;
-                        }
-                    }
-                }
-
-                if (found != null)
-                {
-                    break;
-                }
-            }
-
-            if ((found == null) && (structName == null))
-            {
-                found = FindTokenAsLocalVariable(memberName, false);
-            }
+            IScript foundInScript;
+            ScriptToken found = _scintilla.Completion.FindDefinition(_goToDefinition, _iScript, MainScriptOf, out foundInScript);
 
             if (found != null)
             {
@@ -780,6 +680,20 @@ namespace AGS.Editor
 
                 Factory.GUIController.ZoomToAnyScriptSymbol(foundInScript.FileName, _goToDefinition, scriptElementType, found.StartsAtCharacterIndex);
             }
+        }
+
+        // The script of a header, its autocomplete data made; null when the header has none
+        private Script MainScriptOf(Script header)
+        {
+            Script mainScript = _agsEditor.CurrentGame.RootScriptFolder.FindMatchingScriptOrHeader(header);
+            if (mainScript != null)
+            {
+                if (!mainScript.AutoCompleteData.Populated)
+                {
+                    AutoComplete.ConstructCache(mainScript, _agsEditor.GetImportedScriptHeaders(mainScript));
+                }
+            }
+            return mainScript;
         }
 
         #endregion

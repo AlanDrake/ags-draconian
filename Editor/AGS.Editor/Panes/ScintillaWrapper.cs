@@ -17,9 +17,10 @@ namespace AGS.Editor
     /// ScrintillaWrapper is a wrapper around Scintilla editor control.
     /// Hides some implementation details. Provides additional functionality.
     /// 
-    /// TODO: move portions of AutoComplete-related code to Utilities.
+    /// What the completion list, the call tips and "go to definition" show is decided by the core's
+    /// ScriptCompletion over the control's text (IScriptText); the control shows it.
     /// </summary>
-    public partial class ScintillaWrapper : UserControl, IScriptEditorControl
+    public partial class ScintillaWrapper : UserControl, IScriptEditorControl, IScriptText
     {
         public enum WordListType
         {
@@ -39,23 +40,9 @@ namespace AGS.Editor
         private const string CONTEXT_MENU_COPY = "CtxCopy";
         private const string CONTEXT_MENU_PASTE = "CtxPaste";
 
-        private const string THIS_STRUCT = "this";
         private const int INVALID_POSITION = -1;
         private const int AUTOCOMPLETE_MINIMUM_WORD_LENGTH = 3;
-        private const int SCAN_BACK_DISTANCE = 50;
         private const string AUTO_COMPLETE_CANCEL_CHARS = ")}; ";
-        private const int IMAGE_INDEX_PROPERTY = 1;
-        private const int IMAGE_INDEX_METHOD = 2;
-        private const int IMAGE_INDEX_GLOBAL_VARIABLE = 3;
-        private const int IMAGE_INDEX_ENUM = 4;
-        private const int IMAGE_INDEX_STATIC_PROPERTY = 5;
-        private const int IMAGE_INDEX_STATIC_METHOD = 6;
-        private const int IMAGE_INDEX_READONLY_PROPERTY = 7;
-        private const int IMAGE_INDEX_STRUCT = 8;
-        private const int IMAGE_INDEX_DEFINE = 9;
-        private const int IMAGE_INDEX_KEYWORD = 10;
-        private const int IMAGE_INDEX_EXTENDER_METHOD = 11;
-        private const int IMAGE_INDEX_LOCAL_VARIABLE = 12;
         private const int MARKER_TYPE_BREAKPOINT = 1;
         private const int MARKER_TYPE_BREAKPOINT2 = 2;
         private const int MARKER_TYPE_CURRENT_STATEMENT = 3;
@@ -87,8 +74,8 @@ namespace AGS.Editor
         private List<string> _keywords = new List<string>();
         // Full keyword list, dialog-specific
         private List<string> _dialogKeywords = new List<string>();
-        // Autocomplete list
-        private List<string> _autoCKeywords = new List<string>();
+        // The rules of the completion list, the call tips and "go to definition", over this control's text
+        private readonly ScriptCompletion _completion;
 
         private bool _skipBraceMatchOnce = false;
         private bool _doAlignIdentation = false;
@@ -101,10 +88,8 @@ namespace AGS.Editor
         private bool _callTipsEnabled = true;
         private bool _autoSpaceAfterComma = true;
         private bool _autoDedentClosingBrace = true;
-        private IScript _autoCompleteForThis = null;
         private bool _dwellCalltipVisible = false;
         private ErrorPopup _errorPopup = null;
-        private string _fixedTypeForThisKeyword = null;
         private bool _activated = false;
 
         private string _scriptFont = Factory.AGSEditor.Settings.ScriptFont;
@@ -296,6 +281,8 @@ namespace AGS.Editor
 
         public ScintillaWrapper()
         {
+            _completion = new ScriptCompletion(this, () => Factory.AGSEditor.GetAllScriptHeaders(), () => Factory.AGSEditor.CurrentGame.Settings);
+
             // Scintilla is statically linked to our AGS.Native, therefore point to it
             ScintillaNET.Scintilla.SetModulePath("AGS.Native.dll");
 
@@ -469,8 +456,16 @@ namespace AGS.Editor
 
         public string FixedTypeForThisKeyword
         {
-            get { return _fixedTypeForThisKeyword; }
-            set { _fixedTypeForThisKeyword = value; }
+            get { return _completion.FixedTypeForThis; }
+            set { _completion.FixedTypeForThis = value; }
+        }
+
+        /// <summary>
+        /// The rules of the completion list, the call tips and "go to definition" over this control's text.
+        /// </summary>
+        public ScriptCompletion Completion
+        {
+            get { return _completion; }
         }
 
         public bool CallTipsEnabled
@@ -746,7 +741,7 @@ namespace AGS.Editor
             }
             foreach (var set in _keywordSets) set.Clear();
             _keywords.Clear();
-            _autoCKeywords.Clear();
+            _completion.Keywords.Clear();
         }
 
         // We need this to comply to the IScriptEditorControl
@@ -763,9 +758,7 @@ namespace AGS.Editor
             if (_keywordSets[(int)type] == null) _keywordSets[(int)type] = new List<string>();
             if (type == WordListType.Keywords) // other words are added differently
             {
-                foreach (var k in _keywordSets[(int)type])
-                    _autoCKeywords.Remove(k);
-                AddAutoCompleteKeyWords(keyWords);
+                _completion.AddKeywords(keyWords);
             }
             // Need to remove keywords from the full list, only corresponding to the given kind and set
             var thisKeyList = dialogKeywords ? _dialogKeywords : _keywords;
@@ -786,19 +779,6 @@ namespace AGS.Editor
                 {
                     _keywordSets[(int)type].Add(s_trimmed);
                     thisKeyList.Add(s_trimmed);
-                }
-            }
-        }
-
-        private void AddAutoCompleteKeyWords(string keyWords)
-        {
-            string[] keywordArray = keyWords.Split(' ');
-            foreach (string keyword in keywordArray)
-            {
-                // "true" and "false" are actually enums, so don't list them as keywords
-                if ((keyword != "true") && (keyword != "false"))
-                {
-                    _autoCKeywords.Add(keyword + "?" + IMAGE_INDEX_KEYWORD);
                 }
             }
         }
@@ -844,7 +824,7 @@ namespace AGS.Editor
 
         public void SetAutoCompleteSource(IScript script)
         {
-            _autoCompleteForThis = script;
+            _completion.Source = script;
         }
 
         public void ModifyText(string newText)
@@ -1072,7 +1052,7 @@ namespace AGS.Editor
                 CurrentLine = line,
                 LineIndex = lineIndex,
                 Token = this.SelectedText,
-                Script = _autoCompleteForThis
+                Script = _completion.Source
             };
         }
 
@@ -1088,30 +1068,7 @@ namespace AGS.Editor
 
         public string GetFullTypeNameAtPosition(int charIndex)
         {
-            string fullTypeName;
-            bool staticAccess;
-            bool isThis;
-
-            ScriptStruct foundType = ParsePreviousExpression(charIndex - 1, out fullTypeName, out staticAccess, out isThis);
-            if (foundType != null)
-            {
-                fullTypeName = foundType.Name + "." + fullTypeName;
-            }
-            while (charIndex < scintillaControl1.TextLength)
-            {
-                int thisChar = scintillaControl1.GetCharAt(charIndex);
-                if (Char.IsLetterOrDigit((char)thisChar) || (thisChar == '_'))
-                {
-                    fullTypeName += (char)thisChar;
-                }
-                else
-                {
-                    break;
-                }
-                charIndex++;
-            }
-
-            return fullTypeName;
+            return _completion.FullTypeNameAt(charIndex);
         }
 
         public void OnSavePointLeft(object sender, EventArgs e)
@@ -1382,500 +1339,30 @@ namespace AGS.Editor
                 _activated && !TabbedDocumentManager.HoveringTabs
                 && !ScriptEditor.HoveringCombo)
             {
-                ShowCalltip(FindEndOfCurrentWord(e.Position), -1, false);
+                ShowCalltip(_completion.HoverTipAt(e.Position));
                 _dwellCalltipVisible = true;
             }
         }
 
-        private int FindEndOfCurrentWord(int currentPos)
-        {
-            int pos = currentPos;
-            while (true)
-            {
-                char theChar = (char)scintillaControl1.GetCharAt(pos);
-                if ((!Char.IsLetterOrDigit(theChar)) && (theChar != '_'))
-                {
-                    pos--;
-                    break;
-                }
-                pos++;
-            }
-            return pos;
-        }
-
-        private string GetPreviousPathedExpression(int startAtPos, bool skipSpacesBeforeCursor)
-        {
-            bool startedParsingExpression = !skipSpacesBeforeCursor;
-            if (startAtPos < 0) startAtPos = 0;
-            int cursorPos = startAtPos;
-
-            while (cursorPos > 0)
-            {
-                int thisChar = scintillaControl1.GetCharAt(cursorPos);
-                if (thisChar == ']')
-                {
-                    int bracketDepth = 1;
-                    cursorPos--;
-                    while ((bracketDepth > 0) && (cursorPos > 0))
-                    {
-                        int checkChar = scintillaControl1.GetCharAt(cursorPos);
-                        if (checkChar == ']') bracketDepth++;
-                        if (checkChar == '[') bracketDepth--;
-                        // FIXME: why do we stop at the linebreak? opening and closing brackets are allowed to be on separate lines!
-                        if ((checkChar == '\n') || (checkChar == '\r'))
-                        {
-                            break; // don't advance cursorPos here, that may lead to infinite loop if ']' is a first char in the line
-                        }
-                        cursorPos--;
-                    }
-                    startedParsingExpression = true;
-                }
-                else if ((thisChar == '.') || (thisChar == '_') ||
-                         (Char.IsLetterOrDigit((char)thisChar)))
-                {
-                    cursorPos--;
-                    startedParsingExpression = true;
-                }
-                else if ((thisChar == ' ') && (!startedParsingExpression))
-                {
-                    // if they put a space between function name and parameter
-                    // list, skip back over it
-                    cursorPos--;
-                }
-                else
-                {
-                    cursorPos++;
-                    break;
-                }
-
-                if (cursorPos < startAtPos - 200)
-                {
-                    // there is probably some invalid syntax like too many
-                    // closing brackets, so abort
-                    return string.Empty;
-                }
-            }
-            if (cursorPos == 0)
-            {
-                // parse error
-                return string.Empty;
-            }
-            if (startAtPos < cursorPos)
-            {
-                return string.Empty;
-            }
-            int lineNumber = scintillaControl1.LineFromPosition(cursorPos);
-            int startOfLine = scintillaControl1.Lines[lineNumber].Position;
-            string lineText = scintillaControl1.Lines[lineNumber].Text;
-            int startAtIndex = cursorPos - startOfLine;
-
-            if (startAtIndex >= lineText.Length)
-            {
-                // can happen if the cursor is at the end of the line
-                return string.Empty;
-            }
-            return lineText.Substring(startAtIndex, (startAtPos - cursorPos) + 1).Trim();
-        }
-
-        private string GetPreviousWord()
-        {
-            int cursorPos = scintillaControl1.CurrentPosition;
-            int lineNumber = scintillaControl1.LineFromPosition(cursorPos);
-            int startOfLine = scintillaControl1.Lines[lineNumber].Position;
-            string lineText = scintillaControl1.Lines[lineNumber].Text;
-            int offset = (cursorPos - startOfLine) - 1;
-
-            if ((offset > 0) && (lineText[offset] == '.'))
-            {
-                offset--;
-            }
-
-            int numChars = 0;
-            while (offset >= 0)
-            {
-                if ((lineText[offset] == '_') || Char.IsLetterOrDigit(lineText, offset))
-                {
-                    offset--;
-                    numChars++;
-                }
-                else
-                {
-                    break;
-                }
-            }
-            offset++;
-
-            return lineText.Substring(offset, numChars);
-        }
-
         public ScriptStruct FindGlobalVariableOrType(string type)
         {
-            bool dummy = false;
-            return FindGlobalVariableOrType(type, out dummy);
+            return _completion.FindGlobalVariableOrType(type);
         }
 
-        private IList<IScript> GetAutoCompleteScriptList()
+        private void ShowAutoComplete(CompletionList list)
         {
-            var scriptListConcrete = Factory.AGSEditor.GetAllScriptHeaders();
-            IList<IScript> scriptList = new List<IScript>();
-            foreach (Script script in scriptListConcrete)
+            if (list == null)
             {
-                scriptList.Add(script);
+                return;
             }
-
-            if (_autoCompleteForThis != null &&
-                _autoCompleteForThis.AutoCompleteData != null)
-            {
-                scriptList.Add(_autoCompleteForThis);
-            }
-            return scriptList;
-        }
-
-        private ScriptStruct FindGlobalType(string type)
-        {
-            foreach (IScript script in GetAutoCompleteScriptList())
-            {
-                foreach (ScriptStruct structDef in script.AutoCompleteData.Structs)
-                {
-                    if ((structDef.Name == type) && (structDef.FullDefinition))
-                    {
-                        return structDef;
-                    }
-                }
-            }
-            return null;
-        }
-
-        private ScriptVariable FindGlobalVariableWithName(string name)
-        {
-            foreach (IScript script in GetAutoCompleteScriptList())
-            {
-                foreach (ScriptVariable varDef in script.AutoCompleteData.Variables)
-                {
-                    if (varDef.VariableName == name)
-                    {
-                        return varDef;
-                    }
-                }
-            }
-            return null;
-        }
-
-        private ScriptStruct FindGlobalVariableOrType(string type, out bool staticAccess)
-        {
-            // First try search for a type that has this name
-            var foundType = FindGlobalType(type);
-            if (foundType != null)
-            {
-                staticAccess = true;
-                return foundType;
-            }
-
-            // Then, search for a variable that has this name, and try retrieving its type
-            staticAccess = false;
-            ScriptVariable var = FindGlobalVariableWithName(type);
-            if (var != null)
-            {
-                return FindGlobalType(var.Type);
-            }
-            return null;
-        }
-
-        // FIXME: this function basically parses a variable access, idk why it's called ReadNextWord
-        private string ReadNextWord(ref string pathedExpression, out bool indexedAccess, out int dimAccess)
-        {
-            string thisWord = string.Empty;
-            indexedAccess = false;
-            dimAccess = 0;
-            while ((pathedExpression.Length > 0) &&
-                pathedExpression[0].IsScriptWordChar())
-            {
-                thisWord += pathedExpression[0];
-                pathedExpression = pathedExpression.Substring(1);
-            }
-            pathedExpression = pathedExpression.TrimStart();
-            // TODO: this ugly code parses multi-dimensional array access;
-            // probably could be merged with similar parsing in autocomplete?
-            while (pathedExpression.Length > 0 && (pathedExpression[0] == '['))
-            {
-                indexedAccess = true;
-                dimAccess++;
-                int bracketDepth = 1;
-                int cursorPos = 1;
-                while ((bracketDepth > 0) && (cursorPos < pathedExpression.Length))
-                {
-                    int checkChar = pathedExpression[cursorPos];
-                    if (checkChar == ']') bracketDepth--;
-                    if (checkChar == '[') bracketDepth++;
-                    cursorPos++;
-                }
-                pathedExpression = pathedExpression.Substring(cursorPos);
-                pathedExpression = pathedExpression.TrimStart();
-            }
-            if ((pathedExpression.Length > 0) && (pathedExpression[0] == '.'))
-            {
-                pathedExpression = pathedExpression.Substring(1);
-            }
-            return thisWord;
-        }
-
-        private string FindTypeForThis(int startAtPos)
-        {
-            if (_fixedTypeForThisKeyword != null)
-            {
-                return _fixedTypeForThisKeyword;
-            }
-            int lineNumber = scintillaControl1.LineFromPosition(startAtPos) - 1;
-            int searchBackUntil = (lineNumber > SCAN_BACK_DISTANCE) ? lineNumber - SCAN_BACK_DISTANCE : 0;
-            while (lineNumber > searchBackUntil)
-            {
-                string lineText = scintillaControl1.Lines[lineNumber].Text;
-                int structNameEnd = lineText.IndexOf("::");
-                if (structNameEnd >= 0)
-                {
-                    int structNameStart = structNameEnd - 1;
-                    while ((structNameStart >= 0) && (Char.IsLetterOrDigit(lineText[structNameStart]) || (lineText[structNameStart] == '_')))
-                    {
-                        structNameStart--;
-                    }
-                    structNameStart++;
-                    return lineText.Substring(structNameStart, structNameEnd - structNameStart);
-                }
-                int extenderFunction = lineText.IndexOf("(this ");
-                if (extenderFunction >= 0)
-                {
-                    int structNameStart = extenderFunction + 5;
-                    while (lineText[structNameStart] == ' ')
-                    {
-                        structNameStart++;
-                    }
-                    structNameEnd = structNameStart + 1;
-                    while (Char.IsLetterOrDigit(lineText[structNameEnd]))
-                    {
-                        structNameEnd++;
-                    }
-                    return lineText.Substring(structNameStart, structNameEnd - structNameStart);
-                }
-                if (lineText.IndexOf("function ") >= 0)
-                {
-                    // we're in a function that wasn't a struct member
-                    break;
-                }
-                lineNumber--;
-            }
-            return string.Empty;
-        }
-
-        private ScriptStruct ParsePreviousExpression(int startAtPos, out string charactersAfterDot, out bool staticAccess, out bool isThis)
-        {
-            isThis = false;
-
-            string pathedExpression = GetPreviousPathedExpression(startAtPos, true);
-            // strip off anything after the last dot (since that's what they're typing now)
-            int lastIndex = pathedExpression.LastIndexOf('.');
-            charactersAfterDot = string.Empty;
-            if (lastIndex >= 0)
-            {
-                charactersAfterDot = pathedExpression.Substring(lastIndex + 1);
-                pathedExpression = pathedExpression.Substring(0, lastIndex);
-            }
-            else
-            {
-                charactersAfterDot = pathedExpression;
-                pathedExpression = string.Empty;
-            }
-
-            bool indexedAccess = false;
-            int dimAccess = 0;
-            staticAccess = false;
-            string thisWord = ReadNextWord(ref pathedExpression, out indexedAccess, out dimAccess);
-            ScriptStruct foundType = null;
-
-            if (thisWord == THIS_STRUCT)
-            {
-                thisWord = FindTypeForThis(startAtPos);
-                foundType = FindGlobalVariableOrType(thisWord, out staticAccess);
-                isThis = true;
-                // force this to false for the "this" variable
-                staticAccess = false;
-            }
-            else if (thisWord.Length > 0)
-            {
-                // First try search for a type that has this name
-                foundType = FindGlobalType(thisWord);
-                if (foundType != null)
-                {
-                    if (indexedAccess)
-                        return null; // element access of type? bad syntax...
-                    staticAccess = true;
-                }
-                else
-                {
-                    // Then lookup for a global variable of this name
-                    ScriptVariable var = FindGlobalVariableWithName(thisWord);
-                    if (var != null)
-                    {
-                        foundType = ProcessVariableAccess(var, indexedAccess, dimAccess);
-                    }
-                }
-
-                // Not a type or global variable? try if that's a local variable
-                if (foundType == null)
-                {
-                    ScriptVariable var = FindLocalVariableWithName(startAtPos, thisWord);
-                    if (var != null)
-                    {
-                        foundType = ProcessVariableAccess(var, indexedAccess, dimAccess);
-                    }
-                }
-            }
-
-            while ((pathedExpression.Length > 0) && (foundType != null))
-            {
-                thisWord = ReadNextWord(ref pathedExpression, out indexedAccess, out dimAccess);
-                ScriptVariable memberVar = foundType.FindMemberVariable(thisWord);
-                if (memberVar != null)
-                {
-                    foundType = ProcessVariableAccess(memberVar, indexedAccess, dimAccess);
-                    if (foundType == null)
-                        return null;
-                    staticAccess = false;
-                }
-                else
-                {
-                    foundType = null;
-                }
-            }
-            return foundType;
-        }
-
-        private ScriptStruct ProcessVariableAccess(ScriptVariable var, bool indexedAccess, int accessDims = 1)
-        {
-            if (indexedAccess && !var.IsArray && !var.IsIndexedAttribute)
-                return null; // accessing element of non-array (and not indexed attrib), bad syntax...
-
-            if (!indexedAccess && ((var.IsArray && !var.IsDynamicArray) || (var.IsIndexedAttribute)))
-                return null; // accessing member of static array (or indexed attribute), no result
-
-            ScriptStruct foundType = FindGlobalType(var.Type);
-            if (foundType == null)
-                return null;
-
-            // Dynamic array variable has a type of T[]; and in case of a
-            // indexed access we have to resolve that to the base type,
-            // following a number of dimensions.
-            if (var.IsDynamicArray && indexedAccess)
-            {
-                for (int i = 0; i < accessDims; ++i)
-                {
-                    foundType = FindGlobalType(foundType.BaseType);
-                }
-            }
-
-            return foundType;
-        }
-
-        private void ShowStructMemberAutoComplete()
-        {
-            string charactersAfterDot;
-            bool staticAccess;
-            bool isThis;
-
-            ScriptStruct foundType = ParsePreviousExpression(scintillaControl1.CurrentPosition - 1, out charactersAfterDot, out staticAccess, out isThis);
-
-            if (foundType != null)
-            {
-                // NOTE: we display members not just for 1 struct, but for all registered structs
-                // with the matching names, because of how local script's extender functions are registered:
-                // they are gathered separately into a locally declared struct, which may duplicate existing global struct.
-                var allStructs = GetAllStructs();
-                var forStructs = GetAllStructsWithMatchingName(foundType.Name);
-                ShowAutoComplete(charactersAfterDot.Length, ConstructScintillaAutocompleteList(forStructs, allStructs, staticAccess, isThis, null));
-            }
-        }
-
-        private List<ScriptStruct> GetAllStructs()
-        {
-            List<ScriptStruct> allTypes = new List<ScriptStruct>();
-            foreach (IScript script in GetAutoCompleteScriptList())
-            {
-                foreach (ScriptStruct structDef in script.AutoCompleteData.Structs)
-                {
-                    allTypes.Add(structDef);
-                }
-            }
-            return allTypes;
-        }
-
-        private List<ScriptStruct> GetAllStructsWithMatchingName(string structName)
-        {
-            List<ScriptStruct> matchingTypes = new List<ScriptStruct>();
-            foreach (IScript script in GetAutoCompleteScriptList())
-            {
-                foreach (ScriptStruct structDef in script.AutoCompleteData.Structs)
-                {
-                    if (structDef.Name == structName)
-                    {
-                        matchingTypes.Add(structDef);
-                    }
-                }
-            }
-            return matchingTypes;
-        }
-
-        private void ShowAutoComplete(int charsTyped, string autoCompleteList)
-        {
             if (OnBeforeShowingAutoComplete != null)
             {
                 OnBeforeShowingAutoComplete(this, null);
             }
-            if (autoCompleteList.Length > 0)
+            if (list.Entries.Count > 0)
             {
-                scintillaControl1.AutoCShow(charsTyped, autoCompleteList);
+                scintillaControl1.AutoCShow(list.CharsTyped, string.Join(" ", list.Entries));
             }
-        }
-
-        private bool CheckForAndShowEnumAutocomplete(int checkAtPos)
-        {
-            if (this.scintillaControl1.GetCharAt(checkAtPos) == ' ')
-            {
-                // potential enum autocomplete
-                bool atLeastOneEquals = false;
-                checkAtPos--;
-                while (checkAtPos > 0 && ((this.scintillaControl1.GetCharAt(checkAtPos) == ' ') ||
-                       (this.scintillaControl1.GetCharAt(checkAtPos) == '=')))
-                {
-                    if (this.scintillaControl1.GetCharAt(checkAtPos) == '=')
-                    {
-                        atLeastOneEquals = true;
-                    }
-                    checkAtPos--;
-                }
-
-                if (atLeastOneEquals)
-                {
-                    ScriptStruct structType;
-                    ScriptToken token = GetFinalPartOfExpression(checkAtPos, out structType, false);
-                    if (token != null)
-                    {
-                        string checkForType = null;
-                        if (token is ScriptVariable)
-                        {
-                            checkForType = ((ScriptVariable)token).Type;
-                        }
-                        else if (token is ScriptFunction)
-                        {
-                            checkForType = ((ScriptFunction)token).Type;
-                        }
-
-                        if (ShowAutoCompleteForEnum(checkForType))
-                        {
-                            return true;
-                        }
-                    }
-                }
-            }
-            return false;
         }
 
         /// <summary>
@@ -1890,43 +1377,7 @@ namespace AGS.Editor
 
         public bool InsideStringOrComment(int position)
         {
-            int style = scintillaControl1.GetStyleAt(position);
-            if ((style == Style.Cpp.CommentLine) || (style == Style.Cpp.Comment) ||
-                (style == Style.Cpp.CommentDoc) || (style == Style.Cpp.CommentLineDoc) ||
-                (style == Style.Cpp.String))
-            {
-                return true;
-            }
-
-            int lineNumber = this.scintillaControl1.LineFromPosition(position);
-            int lineStart = this.scintillaControl1.Lines[lineNumber].Position;
-            string curLine = this.scintillaControl1.Lines[lineNumber].Text;
-            if (curLine.Length > 0)
-            {
-                int length = position - lineStart;
-                if (length >= curLine.Length)
-                {
-                    length = curLine.Length - 1;
-                }
-                curLine = curLine.Substring(0, length);
-            }
-            if (curLine.IndexOf('"') >= 0)
-            {
-                int curIndex = 0;
-                int numSpeechMarks = 0;
-                while ((curIndex = curLine.IndexOf('"', curIndex)) >= 0)
-                {
-                    numSpeechMarks++;
-                    curIndex++;
-                }
-                if (numSpeechMarks % 2 == 1)
-                {
-                    // in a string literal
-                    return true;
-                }
-            }
-
-            return false;
+            return _completion.InsideStringOrComment(position);
         }
 
         public bool InsideStringOrCommentStyleOnly(int position)
@@ -1969,520 +1420,37 @@ namespace AGS.Editor
 
         private void ShowAutoCompleteIfAppropriate(int minimumLength)
         {
-            if ((InsideStringOrComment(false)) || (IgnoringCurrentLine()))
+            if (IgnoringCurrentLine())
             {
                 return;
             }
-
-            int checkAtPos = this.scintillaControl1.CurrentPosition - 1;
-            if (CheckForAndShowEnumAutocomplete(checkAtPos))
-            {
-                return;
-            }
-
-            string pathedExpression = GetPreviousPathedExpression(checkAtPos, false);
-            if (pathedExpression.IndexOf('.') >= 0)
-            {
-                ShowStructMemberAutoComplete();
-            }
-            else
-            {
-                string previousWord = GetPreviousWord();
-                if ((previousWord.Length >= minimumLength) &&
-                    ((previousWord.Length == 0) || (!Char.IsDigit(previousWord[0]))))
-                {
-                    string needMatch = previousWord;
-                    if (minimumLength == 0)
-                    {
-                        needMatch = null;
-                    }
-                    ShowAutoComplete(previousWord.Length, ConstructScintillaAutocompleteList(null, null, false, false, needMatch));
-                }
-            }
-        }
-
-        private ScriptFunction FindGlobalFunction(string name)
-        {
-            foreach (IScript script in GetAutoCompleteScriptList())
-            {
-                foreach (ScriptFunction func in script.AutoCompleteData.Functions)
-                {
-                    if (func.FunctionName == name)
-                    {
-                        return func;
-                    }
-                }
-            }
-            return null;
-        }
-
-        // Max chars of a function call to parse when calculating current parameter (for autocomplete)
-        private const int AUTOC_FUNCPARAMS_MAXCHARS = 256;
-
-        /// <summary>
-        /// Parses the assumed function call *backwards*, returns the found start of
-        /// the function call and the assumed parameter index under currentPos.
-        /// Returns -1 if the call start was not found within AUTOC_FUNCPARAMS_MAXCHARS.
-        /// </summary>
-        private int FindStartOfFunctionCall(int currentPos, out int parameterIndex)
-        {
-            int bracketDepth = 0;
-            parameterIndex = 0;
-            if ((char)this.scintillaControl1.GetCharAt(currentPos) == ')')
-            {
-                // if they already have   Func(1);  and insert a comma after 
-                // the 1, don't count it as opening a new sub-function
-                currentPos--;
-            }
-
-            int charsCounted = 0;
-            // This parses the function call *backwards* from the current cursor pos
-            // trying to find the start of the call (an opening bracket at level 0)
-            while (currentPos > 0)
-            {
-                char thisChar = (char)this.scintillaControl1.GetCharAt(currentPos);
-                if ((thisChar == '(' || thisChar == ')' || thisChar == ',') &&
-                    !InsideStringOrCommentStyleOnly(currentPos))
-                {
-                    if ((thisChar == '(') && (bracketDepth == 0))
-                    {
-                        break;
-                    }
-                    else if (thisChar == '(') bracketDepth--;
-                    else if (thisChar == ')') bracketDepth++;
-                    else if ((thisChar == ',') && (bracketDepth == 0))
-                    {
-                        parameterIndex++;
-                    }
-                }
-                currentPos--;
-                charsCounted++;
-
-                if (charsCounted > AUTOC_FUNCPARAMS_MAXCHARS)
-                {
-                    // not inside function parmaeters
-                    return -1;
-                }
-            }
-            return currentPos;
-        }
-
-        private ScriptToken GetFinalPartOfExpression(int currentPos, out ScriptStruct memberOfStruct, bool functionsOnly)
-        {
-            string charactersAfterDot;
-            bool staticAccess;
-            bool isThis;
-
-            ScriptStruct foundType = ParsePreviousExpression(currentPos, out charactersAfterDot, out staticAccess, out isThis);
-            memberOfStruct = foundType;
-
-            ScriptToken functionTyped = null;
-            if (charactersAfterDot.IndexOf('(') > 0)
-            {
-                charactersAfterDot = charactersAfterDot.Substring(0, charactersAfterDot.IndexOf('('));
-            }
-
-            if (foundType != null)
-            {
-                foreach (ScriptStruct thisStruct in GetAllStructsWithMatchingName(foundType.Name))
-                {
-                    functionTyped = thisStruct.FindMemberFunction(charactersAfterDot);
-
-                    if ((!functionsOnly) && (functionTyped == null))
-                    {
-                        functionTyped = thisStruct.FindMemberVariable(charactersAfterDot);
-                    }
-
-                    if (functionTyped != null)
-                    {
-                        break;
-                    }
-                }
-            }
-            else
-            {
-                functionTyped = FindGlobalFunction(charactersAfterDot);
-
-                if (functionTyped == null)
-                {
-                    functionTyped = FindLocalVariableWithName(currentPos, charactersAfterDot);
-                }
-            }
-            return functionTyped;
+            ShowAutoComplete(_completion.ListAtCaret(minimumLength));
         }
 
         private void ShowFunctionCalltip()
         {
-            int parameterIndex;
-            int currentPos = FindStartOfFunctionCall(this.scintillaControl1.CurrentPosition, out parameterIndex) - 1;
-            if (currentPos > 0)
-            {
-                ShowCalltip(currentPos, parameterIndex, true);
-            }
+            ShowCalltip(_completion.CallTipAtCaret());
         }
 
-        private void ShowCalltip(int openingBracketPos, int parameterIndex, bool functionsOnly)
+        private void ShowCalltip(CallTip callTip)
         {
-            ScriptStruct foundType;
-
-            ScriptToken tokenFound = GetFinalPartOfExpression(openingBracketPos, out foundType, functionsOnly);
-            if (tokenFound != null)
+            if (callTip == null)
             {
-                int nameLength = 0;
-                if (tokenFound is ScriptFunction)
-                {
-                    nameLength = ((ScriptFunction)tokenFound).FunctionName.Length;
-                }
-                else if (tokenFound is ScriptVariable)
-                {
-                    nameLength = ((ScriptVariable)tokenFound).VariableName.Length;
-                }
-
-                ConstructAndShowCalltip((openingBracketPos - nameLength) + 1, parameterIndex, foundType, tokenFound);
+                return;
             }
-        }
-
-        private string ConstructFunctionCalltipText(ScriptFunction func, ScriptStruct owningStruct, int selectedParameter, out int selectionStart, out int selectionEnd)
-        {
-            string callTip = func.Type + " ";
-            if (owningStruct != null)
+            if (callTip.EnumList != null)
             {
-                callTip += owningStruct.Name + ".";
+                ShowAutoComplete(callTip.EnumList);
+                return;
             }
-            callTip += func.FunctionName + "(";
-
-            selectionStart = 0;
-            selectionEnd = 0;
-
-            string[] paramList = func.ParamList.Split(',');
-            for (int i = 0; i < paramList.Length; i++)
-            {
-                string thisParam = paramList[i].Trim();
-                if (thisParam.IndexOf('=') > 0)
-                {
-                    thisParam = "optional " + thisParam.Substring(0, thisParam.IndexOf('='));
-                }
-                if (i == selectedParameter)
-                {
-                    selectionStart = callTip.Length;
-                    selectionEnd = callTip.Length + thisParam.Length;
-
-                    if (ShowEnumForParameterIfAppropriate(thisParam))
-                    {
-                        // showing enum list rather than calltip
-                        return null;
-                    }
-                }
-                callTip += thisParam;
-                if (i < paramList.Length - 1)
-                {
-                    callTip += ", ";
-                }
-            }
-
-            callTip += ")";
-            return callTip;
-        }
-
-        private string ConstructVariableCalltipText(ScriptVariable variable, ScriptStruct owningStruct)
-        {
-            string callTip = "";
-            if (variable.IsReadOnly)
-            {
-                callTip += "readonly ";
-            }
-            callTip += variable.Type;
-            callTip += " ";
-            if (owningStruct != null)
-            {
-                callTip += owningStruct.Name + ".";
-            }
-            callTip += variable.VariableName;
-            if (variable.IsArray && !variable.IsDynamicArray)
-            {
-                for (int i = 0; i < variable.ArrayDimensions; ++i)
-                    callTip += "[]";
-            }
-            // Replace all "[]" with "[ ]" because "[]" looks bad in the Calltip's font
-            callTip = callTip.Replace("[]", "[ ]");
-            return callTip;
-        }
-
-        private void ConstructAndShowCalltip(int currentPos, int selectedParameter, ScriptStruct owningStruct, ScriptToken func)
-        {
-            int selectionStart = 0, selectionEnd = 0;
-            string callTip;
-
-            if (func is ScriptFunction)
-            {
-                callTip = ConstructFunctionCalltipText((ScriptFunction)func, owningStruct, selectedParameter, out selectionStart, out selectionEnd);
-            }
-            else
-            {
-                callTip = ConstructVariableCalltipText((ScriptVariable)func, owningStruct);
-            }
-
-            if (callTip != null)
-            {
-                if (!string.IsNullOrEmpty(func.Description))
-                {
-                    callTip += "\n" + func.Description;
-                }
-
-                this.scintillaControl1.CallTipShow(currentPos, callTip);
-                this.scintillaControl1.CallTipSetHlt(selectionStart, selectionEnd);
-            }
-        }
-
-        private bool ShowEnumForParameterIfAppropriate(string parameter)
-        {
-            if (parameter.StartsWith("optional "))
-            {
-                parameter = parameter.Substring(9);
-            }
-
-            int spaceLocation = parameter.IndexOf(' ');
-            if (spaceLocation > 0)
-            {
-                parameter = parameter.Substring(0, spaceLocation);
-            }
-
-            return ShowAutoCompleteForEnum(parameter);
-        }
-
-        private bool ShowAutoCompleteForEnum(string typeName)
-        {
-            foreach (IScript script in GetAutoCompleteScriptList())
-            {
-                foreach (ScriptEnum scEnum in script.AutoCompleteData.Enums)
-                {
-                    if (scEnum.Name == typeName)
-                    {
-                        List<string> enumMembers = new List<string>();
-                        AddEnumValuesToAutocompleteList(enumMembers, scEnum);
-                        ShowAutoComplete(0, ConvertAutocompleteListToScintillaFormat(enumMembers));
-                        return true;
-                    }
-                }
-            }
-
-            return false;
-        }
-
-        private ScriptAPIVersion? GetAPIVersionFromString(String s)
-        {
-            try
-            {
-                return (ScriptAPIVersion)Enum.Parse(typeof(ScriptAPIVersion), s);
-            }
-            catch (ArgumentException)
-            {
-                return null;
-            }
-        }
-
-        private bool ShouldShowThis(ScriptToken token, List<ScriptDefine> defines)
-        {
-            Settings gameSettings = Factory.AGSEditor.CurrentGame.Settings;
-            // Some settings have become obsolete and now have default values
-            // EnforceObjectBasedScript => true
-            if (token.IfNDefOnly == "STRICT")
-            {
-                return false;
-            }
-            // EnforceNewStrings => true
-            if (token.IfNDefOnly == "STRICT_STRINGS")
-            {
-                return false;
-            }
-            // EnforceNewAudio => true
-            if (token.IfNDefOnly == "STRICT_AUDIO")
-            {
-                return false;
-            }
-            // UseOldCustomDialogOptionsAPI => false
-            if (token.IfNDefOnly == "NEW_DIALOGOPTS_API")
-            {
-                return false;
-            }
-            if ((token.IfNDefOnly == "NEW_KEYINPUT_API") && (!gameSettings.UseOldKeyboardHandling))
-            {
-                return false;
-            }
-            if ((token.IfDefOnly == "NEW_KEYINPUT_API") && (gameSettings.UseOldKeyboardHandling))
-            {
-                return false;
-            }
-            if (token.IfNDefOnly != null && token.IfNDefOnly.StartsWith("SCRIPT_API_"))
-            {
-                ScriptAPIVersion? v = GetAPIVersionFromString(token.IfNDefOnly.Substring("SCRIPT_API_".Length));
-                if (v.HasValue && v <= gameSettings.ScriptAPIVersionReal)
-                    return false;
-            }
-            if (token.IfDefOnly != null && token.IfDefOnly.StartsWith("SCRIPT_API_"))
-            {
-                ScriptAPIVersion? v = GetAPIVersionFromString(token.IfDefOnly.Substring("SCRIPT_API_".Length));
-                if (v.HasValue && v > gameSettings.ScriptAPIVersionReal)
-                    return false;
-            }
-            if (token.IfNDefOnly != null && token.IfNDefOnly.StartsWith("SCRIPT_COMPAT_"))
-            {
-                ScriptAPIVersion? v = GetAPIVersionFromString(token.IfNDefOnly.Substring("SCRIPT_COMPAT_".Length));
-                if (v.HasValue && v >= gameSettings.ScriptCompatLevelReal)
-                    return false;
-            }
-            if (token.IfDefOnly != null && token.IfDefOnly.StartsWith("SCRIPT_COMPAT_"))
-            {
-                ScriptAPIVersion? v = GetAPIVersionFromString(token.IfDefOnly.Substring("SCRIPT_COMPAT_".Length));
-                if (v.HasValue && v < gameSettings.ScriptCompatLevelReal)
-                    return false;
-            }
-            // Some settings have become obsolete and now have default values
-            // EnforceObjectBasedScript => true
-            return true;
-        }
-
-        private void AddEnumValuesToAutocompleteList(List<string> list, ScriptEnum se)
-        {
-            foreach (ScriptEnumValue enumValue in se.EnumValues)
-            {
-                list.Add(enumValue.Name + "?" + IMAGE_INDEX_ENUM);
-            }
-        }
-
-        private void AddGlobalsFromScript(List<string> globalsList, IScript script, Dictionary<string, object> addedNames, int onlyShowIfDefinitionBeforePos)
-        {
-            List<ScriptDefine> defines = script.AutoCompleteData.Defines;
-            foreach (ScriptVariable sv in script.AutoCompleteData.Variables)
-            {
-                if (!addedNames.ContainsKey(sv.VariableName))
-                {
-                    if (ShouldShowThis(sv, defines))
-                    {
-                        globalsList.Add(sv.VariableName + "?" + IMAGE_INDEX_GLOBAL_VARIABLE);
-                        addedNames.Add(sv.VariableName, null);
-                    }
-                }
-            }
-            foreach (ScriptFunction sf in script.AutoCompleteData.Functions)
-            {
-                if (!addedNames.ContainsKey(sf.FunctionName))
-                {
-                    if ((ShouldShowThis(sf, defines)) &&
-                        (sf.StartsAtCharacterIndex < onlyShowIfDefinitionBeforePos) &&
-                        (!sf.HideOnMainFunctionList))
-                    {
-                        globalsList.Add(sf.FunctionName + "?" + IMAGE_INDEX_METHOD);
-                        addedNames.Add(sf.FunctionName, null);
-                    }
-                }
-            }
-            foreach (ScriptDefine sd in script.AutoCompleteData.Defines)
-            {
-                if (ShouldShowThis(sd, defines))
-                {
-                    globalsList.Add(sd.Name + "?" + IMAGE_INDEX_DEFINE);
-                }
-            }
-            foreach (ScriptEnum se in script.AutoCompleteData.Enums)
-            {
-                if (ShouldShowThis(se, defines))
-                {
-                    globalsList.Add(se.Name + "?" + IMAGE_INDEX_STRUCT);
-                    AddEnumValuesToAutocompleteList(globalsList, se);
-                }
-            }
-            foreach (ScriptStruct ss in script.AutoCompleteData.Structs)
-            {
-                // Display only basic types that have full definition AND are not derived types,
-                // i.e. not dynamic arrays of T or pointer to T.
-                if ((ShouldShowThis(ss, defines)) && (ss.FullDefinition) && (string.IsNullOrEmpty(ss.BaseType)))
-                {
-                    globalsList.Add(ss.Name + "?" + IMAGE_INDEX_STRUCT);
-                }
-            }
-        }
-
-        private void AddMembersOfStruct(List<string> autoCompleteList, List<ScriptStruct> scriptStructs, List<ScriptStruct> allStructsRef, bool staticOnly, bool extenderOnly, bool isThis)
-        {
-            Dictionary<string, object> alreadyAdded = new Dictionary<string, object>();
-            AddMembersOfStruct(autoCompleteList, alreadyAdded, scriptStructs, allStructsRef, staticOnly, extenderOnly, isThis);
-        }
-
-        private void AddMembersOfStruct(List<string> autoCompleteList, Dictionary<string, object> alreadyAdded,
-            List<ScriptStruct> scriptStructs, List<ScriptStruct> allStructsRef, bool staticOnly, bool extenderOnly, bool isThis)
-        {
-            foreach (ScriptStruct scriptStruct in scriptStructs)
-            {
-                /// NOTE: as AGS script allows to call static struct members from the instance,
-                /// autocomplete must display static members for the instance by default, unless
-                /// these are tagged with "$AUTOCOMPLETESTATICONLY$"
-
-                foreach (ScriptFunction sf in scriptStruct.Functions)
-                {
-                    if ((!staticOnly || sf.IsStatic) &&
-                        (staticOnly || !sf.IsStaticOnly) &&
-                        (!extenderOnly || sf.IsExtenderMethod) &&
-                        (isThis || !sf.IsProtected) &&
-                        ShouldShowThis(sf, null) &&
-                        !alreadyAdded.ContainsKey(sf.FunctionName))
-                    {
-                        int imageIndex = IMAGE_INDEX_METHOD;
-                        if (sf.IsStatic)
-                        {
-                            imageIndex = IMAGE_INDEX_STATIC_METHOD;
-                        }
-                        else if (sf.IsExtenderMethod)
-                        {
-                            imageIndex = IMAGE_INDEX_EXTENDER_METHOD;
-                        }
-                        autoCompleteList.Add(sf.FunctionName + "?" + imageIndex);
-                        alreadyAdded.Add(sf.FunctionName, null);
-                    }
-                }
-                foreach (ScriptVariable sv in scriptStruct.Variables)
-                {
-                    if ((!staticOnly || sv.IsStatic) &&
-                        (staticOnly || !sv.IsStaticOnly) &&
-                        // TODO: support extender attributes here
-                        (!extenderOnly) && // variables cannot be extenders
-                        (isThis || !sv.IsProtected) &&
-                        ShouldShowThis(sv, null))
-                    {
-                        autoCompleteList.Add(sv.VariableName + "?" + (sv.IsStatic ? IMAGE_INDEX_STATIC_PROPERTY : IMAGE_INDEX_PROPERTY));
-                    }
-                }
-
-                // Add extenders of parent types separately, because they are not listed
-                // as child type members when parsing the script.
-                if (!string.IsNullOrEmpty(scriptStruct.ParentType))
-                {
-                    var parentStructs = allStructsRef.FindAll((s) => { return s.Name == scriptStruct.ParentType; });
-                    if (parentStructs.Count > 0)
-                    {
-                        AddMembersOfStruct(autoCompleteList, alreadyAdded, parentStructs, allStructsRef, staticOnly, true, isThis);
-                    }
-                }
-            }
-        }
-
-        private ScriptVariable FindLocalVariableWithName(int startAtPos, string nameToFind)
-        {
-            List<ScriptVariable> localVars = GetListOfLocalVariablesForCurrentPosition(false, startAtPos);
-            foreach (ScriptVariable var in localVars)
-            {
-                if (var.VariableName == nameToFind)
-                {
-                    return var;
-                }
-            }
-            return null;
+            this.scintillaControl1.CallTipShow(callTip.Position, callTip.Text);
+            this.scintillaControl1.CallTipSetHlt(callTip.HighlightStart, callTip.HighlightEnd);
         }
 
         public ScriptFunction FindFunctionAtCurrentPosition()
         {
             int currentPos = this.scintillaControl1.CurrentPosition;
-            ScriptFunction func = _autoCompleteForThis.AutoCompleteData.Functions.Find(
+            ScriptFunction func = _completion.Source.AutoCompleteData.Functions.Find(
                 c => c.StartsAtCharacterIndex <= currentPos && c.EndsAtCharacterIndex >= currentPos);
             return func;
         }
@@ -2494,135 +1462,7 @@ namespace AGS.Editor
 
         public List<ScriptVariable> GetListOfLocalVariablesForCurrentPosition(bool searchWholeFunction, int currentPos)
         {
-            List<ScriptVariable> toReturn;
-
-            if (_autoCompleteForThis != null && _autoCompleteForThis.AutoCompleteData != null)
-            {
-                string scriptExtract = scintillaControl1.Text;
-                foreach (ScriptFunction func in _autoCompleteForThis.AutoCompleteData.Functions)
-                {
-                    toReturn = CheckFunctionForLocalVariables(currentPos, func, scriptExtract, searchWholeFunction);
-                    if (toReturn != null)
-                    {
-                        return toReturn;
-                    }
-                }
-
-                foreach (ScriptStruct struc in _autoCompleteForThis.AutoCompleteData.Structs)
-                {
-                    foreach (ScriptFunction func in struc.Functions)
-                    {
-                        toReturn = CheckFunctionForLocalVariables(currentPos, func, scriptExtract, searchWholeFunction);
-                        if (toReturn != null)
-                        {
-                            return toReturn;
-                        }
-                    }
-                }
-            }
-            return new List<ScriptVariable>();
-        }
-
-        private List<ScriptVariable> CheckFunctionForLocalVariables(int currentPos, ScriptFunction func, string scriptExtract, bool searchWholeFunction)
-        {
-            if ((func.EndsAtCharacterIndex > currentPos) &&
-                (func.StartsAtCharacterIndex >= 0))
-            {
-                if ((scriptExtract.Length > currentPos) &&
-                    (currentPos > func.StartsAtCharacterIndex))
-                {
-                    int startPos = func.StartsAtCharacterIndex;
-                    int endPos = searchWholeFunction ? func.EndsAtCharacterIndex :
-                        currentPos;
-                    scriptExtract = scriptExtract.Substring(func.StartsAtCharacterIndex, (endPos - func.StartsAtCharacterIndex));
-                    int openBracketOffset = scriptExtract.IndexOf("{");
-                    if (openBracketOffset > 0)
-                    {
-                        startPos += openBracketOffset;
-                        scriptExtract = scriptExtract.Substring(openBracketOffset);
-                    }
-
-                    var localStructs = _autoCompleteForThis.AutoCompleteData.Structs;
-                    List<ScriptVariable> localVars = AutoComplete.GetLocalVariableDeclarations(func, localStructs, scriptExtract, startPos);
-                    return localVars;
-                }
-            }
-            return null;
-        }
-
-        private string ConstructScintillaAutocompleteList(List<ScriptStruct> onlyMembersOf, List<ScriptStruct> allStructsRef, bool staticOnly, bool isThis, string onlyIfMatchForThis)
-        {
-            List<string> globalsList = new List<string>();
-
-            if (onlyMembersOf != null)
-            {
-                AddMembersOfStruct(globalsList, onlyMembersOf, allStructsRef, staticOnly, false, isThis);
-            }
-            else
-            {
-                foreach (string keyword in _autoCKeywords)
-                {
-                    globalsList.Add(keyword);
-                }
-
-                Dictionary<string, object> addedNames = new Dictionary<string, object>();
-
-                foreach (IScript script in GetAutoCompleteScriptList())
-                {
-                    int onlyShowIfDefinitionBeforePos = Int32.MaxValue;
-                    if (script == _autoCompleteForThis)
-                    {
-                        onlyShowIfDefinitionBeforePos = scintillaControl1.CurrentPosition;
-                    }
-                    AddGlobalsFromScript(globalsList, script, addedNames, onlyShowIfDefinitionBeforePos);
-                }
-
-                List<ScriptVariable> variables = GetListOfLocalVariablesForCurrentPosition(false);
-                foreach (ScriptVariable var in variables)
-                {
-                    globalsList.Add(var.VariableName + "?" + IMAGE_INDEX_LOCAL_VARIABLE);
-                }
-            }
-
-            if (onlyIfMatchForThis != null)
-            {
-                onlyIfMatchForThis = onlyIfMatchForThis.ToLower();
-                int matchLength = onlyIfMatchForThis.Length;
-                bool foundMatch = false;
-                foreach (string entry in globalsList)
-                {
-                    if (entry.Length >= matchLength)
-                    {
-                        if (entry.Substring(0, matchLength).ToLower() == onlyIfMatchForThis)
-                        {
-                            foundMatch = true;
-                            break;
-                        }
-                    }
-                }
-                if (!foundMatch)
-                {
-                return string.Empty;
-                }
-            }
-
-            return ConvertAutocompleteListToScintillaFormat(globalsList);
-        }
-
-        private string ConvertAutocompleteListToScintillaFormat(List<string> list)
-        {
-            StringBuilder sb = new StringBuilder(1000);
-            list.Sort();
-
-            foreach (string global in list)
-            {
-                if (sb.Length > 0)
-                {
-                    sb.Append(' ');
-                }
-                sb.Append(global);
-            }
-            return sb.ToString();
+            return _completion.LocalVariablesAt(currentPos, searchWholeFunction);
         }
 
         private void ContextMenuChooseOption(object sender, EventArgs e)
@@ -3025,6 +1865,46 @@ namespace AGS.Editor
                     token == '+' ||
                     token == '=' ||
                     token == '*');
+        }
+
+        int IScriptText.Length
+        {
+            get { return scintillaControl1.TextLength; }
+        }
+
+        int IScriptText.Caret
+        {
+            get { return scintillaControl1.CurrentPosition; }
+        }
+
+        int IScriptText.CharAt(int position)
+        {
+            return scintillaControl1.GetCharAt(position);
+        }
+
+        int IScriptText.LineOf(int position)
+        {
+            return scintillaControl1.LineFromPosition(position);
+        }
+
+        int IScriptText.LineStart(int line)
+        {
+            return scintillaControl1.Lines[line].Position;
+        }
+
+        string IScriptText.LineText(int line)
+        {
+            return scintillaControl1.Lines[line].Text;
+        }
+
+        string IScriptText.Text
+        {
+            get { return scintillaControl1.Text; }
+        }
+
+        bool IScriptText.StyledAsStringOrComment(int position)
+        {
+            return InsideStringOrCommentStyleOnly(position);
         }
 
         public void SetWrapMode(WrapMode wrapmode)
