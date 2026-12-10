@@ -111,14 +111,21 @@ namespace AGS.Editor
             return false;
         }
 
-        // The control that shows the row in the grid's view, scrolled into view
-        private Control RowView(PropertyRowViewModel row)
+        // The view of the row's grid: the side grid, or a sheet document's
+        private PropertyGridView GridView(PropertyGridViewModel grid)
         {
             Settle();
-            ListBox list = row.InEventsTab ? _window.Properties.EventList : _window.Properties.PropertyList;
+            return _window.GetVisualDescendants().OfType<PropertyGridView>().First(view => view.DataContext == grid);
+        }
+
+        // The control that shows the row in its grid's view, scrolled into view
+        private Control RowView(PropertyRowViewModel row)
+        {
+            PropertyGridView view = GridView(row.Grid);
+            ListBox list = row.InEventsTab ? view.EventList : view.PropertyList;
             if (row.InEventsTab)
             {
-                _window.Properties.Tabs.SelectedIndex = 1;
+                view.Tabs.SelectedIndex = 1;
                 Settle();
             }
             list.ScrollIntoView(row);
@@ -242,15 +249,15 @@ namespace AGS.Editor
         public void ARefusedPropertysRowIsReadOnlyWithItsReason()
         {
             Show();
-            ClickNode(Node("General Settings"));
+            var sheet = (PropertySheetDocumentViewModel)Model.OpenNode(Node("General Settings"));
 
-            PropertyRowViewModel targets = Grid.FindRow("BuildTargets");
+            PropertyRowViewModel targets = sheet.Grid.FindRow("BuildTargets");
             Assert.That(targets.Kind, Is.EqualTo(CellKind.ReadOnly));
             Assert.That(targets.Refusal, Does.Contain("platforms"));
             Assert.That(targets.Tip, Is.EqualTo(targets.Refusal));
             Assert.That(RowView(targets).GetVisualDescendants().OfType<TextBox>(), Is.Empty, "no cell to type into");
-            Grid.SelectedRow = targets;
-            Assert.That(Grid.DescriptionText, Does.Contain(targets.Refusal));
+            sheet.Grid.SelectedRow = targets;
+            Assert.That(sheet.Grid.DescriptionText, Does.Contain(targets.Refusal));
         }
 
         [AvaloniaTest]

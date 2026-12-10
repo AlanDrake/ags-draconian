@@ -80,6 +80,10 @@ namespace AGS.Editor.Views
 
         private static Control MakeDocumentView(DocumentViewModel document)
         {
+            if (document is PropertySheetDocumentViewModel sheet)
+            {
+                return new PropertyGridView { DataContext = sheet.Grid };
+            }
             return new RoomDocumentView { DataContext = document };
         }
 

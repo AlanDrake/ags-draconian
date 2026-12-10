@@ -31,8 +31,7 @@ namespace AGS.Editor.ViewModels
         {
             Project = project;
             Message = message;
-            Title = project == null ? Types.Version.AGS_EDITOR_TITLE
-                : project.Game.Settings.GameName + " - " + Types.Version.AGS_EDITOR_TITLE;
+            Title = TitleOf(project);
             Documents = new ObservableCollection<DocumentViewModel>();
             Documents.CollectionChanged += DocumentsChanged;
             RebuildTree();
@@ -170,14 +169,19 @@ namespace AGS.Editor.ViewModels
             RedoCommand?.Refresh();
         }
 
-        // What follows a command, its undo and its redo: the statics, the tree, the documents and the grid
+        // What follows a command, its undo and its redo: the statics, the title, the tree, the documents and the grid
         private void AfterCommand()
         {
             GameStatics.Fill(Project.Game);
+            Title = TitleOf(Project);
             RebuildTree();
             foreach (RoomDocumentViewModel room in Documents.OfType<RoomDocumentViewModel>())
             {
                 room.Refresh();
+            }
+            foreach (PropertySheetDocumentViewModel sheet in Documents.OfType<PropertySheetDocumentViewModel>())
+            {
+                sheet.Grid.Reload();
             }
             Properties.Reload();
         }
@@ -195,6 +199,8 @@ namespace AGS.Editor.ViewModels
             }
             var targets = new List<object>();
             string roomLine = null;
+            // General Settings and Default Setup are shown by their documents (OpenNode), not by this grid
+            nodes = nodes.Where(node => !PropertySheetDocumentViewModel.IsSheet(Project.Game, node.Item)).ToList();
             foreach (ProjectTreeNode node in nodes)
             {
                 object item = node.Item;
@@ -265,7 +271,21 @@ namespace AGS.Editor.ViewModels
         /// </summary>
         public OpenProject Project { get; private set; }
 
-        public string Title { get; private set; }
+        private string _title;
+
+        /// <summary>
+        /// The window's title: the game's name with the editor's, which follows a change of the name.
+        /// </summary>
+        public string Title
+        {
+            get { return _title; }
+            private set { SetField(ref _title, value); }
+        }
+
+        private static string TitleOf(OpenProject project)
+        {
+            return project == null ? Types.Version.AGS_EDITOR_TITLE : project.Game.Settings.GameName + " - " + Types.Version.AGS_EDITOR_TITLE;
+        }
 
         /// <summary>
         /// Why there is no project; empty with one.
@@ -299,10 +319,18 @@ namespace AGS.Editor.ViewModels
             get { return _activeDocument; }
             set
             {
-                if (SetField(ref _activeDocument, value != null && Documents.Contains(value) ? value : null) &&
-                    _activeDocument is RoomDocumentViewModel room)
+                if (!SetField(ref _activeDocument, value != null && Documents.Contains(value) ? value : null))
+                {
+                    return;
+                }
+                if (_activeDocument is RoomDocumentViewModel room)
                 {
                     SelectFromRoom(room);
+                }
+                else if (_activeDocument is PropertySheetDocumentViewModel && Properties != null)
+                {
+                    // the sheet shows its object: the side grid shows nothing
+                    Properties.Select(Array.Empty<object>());
                 }
             }
         }
@@ -340,11 +368,23 @@ namespace AGS.Editor.ViewModels
 
         /// <summary>
         /// Opens what a node of the tree stands for, as a double click or Enter does: a room's "Edit room" leaf
-        /// (a node without children that holds the room) opens the room as a document, or brings its document to
-        /// the front. Returns the document, or null for a node that opens nothing yet.
+        /// (a node without children that holds the room) opens the room as a document, General Settings and Default
+        /// Setup open as sheets (PropertySheetDocumentViewModel); an open one's document comes to the front. Returns
+        /// the document, or null for a node that opens nothing yet.
         /// </summary>
         public DocumentViewModel OpenNode(ProjectTreeNode node)
         {
+            if (node != null && Project != null && PropertySheetDocumentViewModel.IsSheet(Project.Game, node.Item))
+            {
+                DocumentViewModel sheet = Documents.FirstOrDefault(d => d.Id == node.ID);
+                if (sheet == null)
+                {
+                    sheet = new PropertySheetDocumentViewModel(Project.Game, Project.Changes, node);
+                    Documents.Add(sheet);
+                }
+                ActiveDocument = sheet;
+                return sheet;
+            }
             IRoom room = node?.Item as IRoom;
             if (room == null || node.Children.Count > 0)
             {

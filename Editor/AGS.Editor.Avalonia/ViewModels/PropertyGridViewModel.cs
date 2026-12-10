@@ -109,6 +109,11 @@ namespace AGS.Editor.ViewModels
         public CommandStack Changes { get; }
 
         /// <summary>
+        /// Whether the view shows the list of objects above the grid; a sheet's grid has none.
+        /// </summary>
+        public bool ShowsObjectList { get; set; } = true;
+
+        /// <summary>
         /// The objects shown, each with a path.
         /// </summary>
         public IReadOnlyList<object> Targets

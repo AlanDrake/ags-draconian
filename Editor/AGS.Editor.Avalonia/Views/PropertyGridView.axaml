@@ -132,6 +132,7 @@
   </UserControl.DataTemplates>
   <DockPanel>
     <ComboBox x:Name="ObjectList" x:FieldModifier="public" DockPanel.Dock="Top" HorizontalAlignment="Stretch"
+              IsVisible="{Binding ShowsObjectList}"
               ItemsSource="{Binding Objects}" SelectedItem="{Binding SelectedObject}">
       <ComboBox.ItemTemplate>
         <DataTemplate x:DataType="vm:GridObjectViewModel">
