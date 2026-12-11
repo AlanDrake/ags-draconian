@@ -41,7 +41,7 @@ namespace AGS.Editor
 
         private static readonly string[] Roots = { "Settings", "DefaultSetup", "LipSync", "Characters", "InventoryItems", "GUIs",
             "Views", "Dialogs", "Cursors", "Fonts", "AudioClips", "AudioClipTypes", "Sprites", "Palette", "TextParser", "GlobalVariables",
-            "PropertySchema", "Rooms", "Scripts" };
+            "PropertySchema", "Rooms", "Scripts", "Folders" };
 
         private static string Message(TestDelegate code)
         {
@@ -59,6 +59,63 @@ namespace AGS.Editor
             Assert.That(roots.Entries[0].TypeName, Is.EqualTo("Settings"), "a singleton is its object's type");
             Assert.That(roots.Entries[3].TypeName, Is.EqualTo(EntityPaths.COLLECTION_TYPE_NAME));
             Assert.That(roots.Entries.All(e => e.ID == null), Is.True);
+        }
+
+        // Folders/<list> is a list's root folder, a folder below it is named by the names of the folders down to it (as
+        // list gives an element's folder); a folder's children are its subfolders; a folder is held whatever its name
+        [Test]
+        public void TheFoldersHavePaths()
+        {
+            Assert.That(EntityPaths.Children(_game, "Folders", 0, 100).Entries.Select(e => e.Path), Is.EqualTo(new[]
+            {
+                "Folders/Characters", "Folders/InventoryItems", "Folders/GUIs", "Folders/Views", "Folders/Dialogs", "Folders/AudioClips",
+                "Folders/Rooms", "Folders/Scripts",
+            }));
+            Assert.That(EntityPaths.Resolve(_game, "Folders/AudioClips"), Is.SameAs(_game.RootAudioClipFolder));
+            AudioClipFolder free = _game.RootAudioClipFolder.SubFolders[0];
+            Assert.That(EntityPaths.Resolve(_game, "Folders/AudioClips/SoundsTypeFree"), Is.SameAs(free));
+            EntityEntry[] below = EntityPaths.Children(_game, "Folders/AudioClips", 0, 100).Entries.ToArray();
+            Assert.That(below.Select(e => e.Path).First(), Is.EqualTo("Folders/AudioClips/SoundsTypeFree"));
+            Assert.That(below.Select(e => e.TypeName).Distinct(), Is.EqualTo(new[] { "AudioClipFolder" }));
+            Assert.That(below[0].Folder, Is.EqualTo(""));
+            Assert.That(EntityPaths.PathOf(_game, free), Is.EqualTo("Folders/AudioClips/SoundsTypeFree"));
+            Assert.That(EntityPaths.PathOf(_game, _game.RootScriptFolder), Is.EqualTo("Folders/Scripts"));
+
+            free.Name = "Renamed";
+            Assert.That(EntityPaths.Holds(_game, "Folders/AudioClips/SoundsTypeFree", free), Is.True, "held whatever its name");
+            Assert.That(EntityPaths.Holds(_game, "Folders/Characters", free), Is.False, "another list's");
+
+            // A second folder of a name: the first is meant, and the second has no path
+            AudioClipFolder twin = _game.RootAudioClipFolder.CreateChildFolder("Renamed");
+            _game.RootAudioClipFolder.SubFolders.Add(twin);
+            Assert.That(EntityPaths.Resolve(_game, "Folders/AudioClips/Renamed"), Is.SameAs(free));
+            Assert.That(EntityPaths.PathOf(_game, twin), Is.Null);
+
+            Assert.That(Message(() => EntityPaths.Resolve(_game, "Folders")), Does.Contain("is a list"));
+            Assert.That(Message(() => EntityPaths.Resolve(_game, "Folders/Sprites")), Does.Contain("Characters, InventoryItems"));
+            Assert.That(Message(() => EntityPaths.Resolve(_game, "Folders/Scripts/nothing")), Does.Contain("Folders/Scripts has no nothing"));
+        }
+
+        // A folder's properties through describe and set: the name (not the root's), an audio folder's defaults, a room
+        // folder's Debug only
+        [Test]
+        public void AFoldersPropertiesAreSet()
+        {
+            Assert.That(PropertyAccess.Describe(_game.RootCharacterFolder).Single(p => p.Name == "Name").Refusal, Does.Contain("root folder"));
+            Assert.That(PropertyAccess.Describe(_game.RootAudioClipFolder).Where(p => p.Settable).Select(p => p.Name), Is.EquivalentTo(new[]
+            {
+                "DefaultVolume", "DefaultPriority", "DefaultRepeat", "DefaultBundlingType", "DefaultType",
+            }));
+            Assert.That(PropertyAccess.Describe(_game.RootRoomFolder).Where(p => p.Settable).Select(p => p.Name), Is.EquivalentTo(new[] { "DebugOnly" }));
+            var stack = new CommandStack();
+            Assert.That(Message(() => SetPropertiesCommand.Create(_game, "Folders/AudioClips/SoundsTypeFree", new[]
+                { new KeyValuePair<string, object>("Name", "a/b") })), Does.Contain("/"));
+            stack.Execute(SetPropertiesCommand.Create(_game, "Folders/AudioClips/SoundsTypeFree", new[]
+                { new KeyValuePair<string, object>("Name", "Free"), new KeyValuePair<string, object>("DefaultVolume", 50) }));
+            Assert.That(_game.RootAudioClipFolder.SubFolders[0].Name, Is.EqualTo("Free"));
+            Assert.That(stack.UnsavedDocuments, Is.EqualTo(new[] { ProjectDocument.Game }));
+            stack.Undo();
+            Assert.That(_game.RootAudioClipFolder.SubFolders[0].Name, Is.EqualTo("SoundsTypeFree"));
         }
 
         [Test]

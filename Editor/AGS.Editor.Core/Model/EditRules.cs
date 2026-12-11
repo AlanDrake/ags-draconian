@@ -117,7 +117,7 @@ namespace AGS.Editor
 
         // What the object's other properties make of the property now, as the editor's dialogs disable a box: a global
         // variable's default value (an array's, a managed type's) and size (but a fixed array's), a schema item's
-        // Translated (but a Text property's)
+        // Translated (but a Text property's); the name of a list's root folder, which the project tree never edits
         private static string RefusalByState(object target, string propertyName)
         {
             GlobalVariable variable = target as GlobalVariable;
@@ -140,6 +140,12 @@ namespace AGS.Editor
             if (item != null && propertyName == nameof(CustomPropertySchemaItem.Translated) && item.Type != CustomPropertyType.Text)
             {
                 return "only a Text property is translated: set does not change it while the Type is not Text; set Type to Text first";
+            }
+            IProjectFolder folder = target as IProjectFolder;
+            if (folder != null && folder.IsRoot && propertyName == nameof(IProjectFolder.Name))
+            {
+                return "the root folder of a list, which the project tree shows as the list: set does not change its name; name the " +
+                    "folders below it";
             }
             return null;
         }
@@ -179,6 +185,19 @@ namespace AGS.Editor
         }
 
         /// <summary>
+        /// The message that refuses the name for a folder of a list, or null: not empty, and no /, which separates the
+        /// folders of a path (Folders/Characters/Town).
+        /// </summary>
+        public static string FolderNameRefusal(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+            {
+                return "A folder needs a name.";
+            }
+            return name.Contains("/") ? "A folder's name has no /, which separates the folders of a path." : null;
+        }
+
+        /// <summary>
         /// The message that refuses the default value for an item of the custom property schema of the type, or null: a
         /// Boolean's is empty, 0 or 1, a Number's a whole number, a Text's anything.
         /// </summary>
@@ -209,7 +228,8 @@ namespace AGS.Editor
         /// The message that refuses a script name that another object uses, or null: with the cases of the
         /// types that the script also knows by another name (a character cEgo declares EGO, a GUI gMain
         /// declares MAIN; a view's and a sprite's names are declared in upper case); a global variable's name
-        /// (GlobalVariableNameRefusal) and a custom property's (SchemaItemNameRefusal) too. A dialog's name, which
+        /// (GlobalVariableNameRefusal), a custom property's (SchemaItemNameRefusal) and a folder's (FolderNameRefusal)
+        /// too. A dialog's name, which
         /// names its files, is also refused when the move of its files would fail (ProjectDialogs.RenameRefusal:
         /// a file in their place, a .bkp left over). A set checks it on the value asked for, before anything is
         /// written; the grid's side after the grid wrote it, before the follow-up moves a file.
@@ -253,6 +273,10 @@ namespace AGS.Editor
             else if (target is CustomPropertySchemaItem && propertyName == nameof(CustomPropertySchemaItem.Name))
             {
                 return SchemaItemNameRefusal(game.PropertySchema, (CustomPropertySchemaItem)target, name);
+            }
+            else if (target is IProjectFolder && propertyName == nameof(IProjectFolder.Name))
+            {
+                return FolderNameRefusal(name);
             }
             else
             {

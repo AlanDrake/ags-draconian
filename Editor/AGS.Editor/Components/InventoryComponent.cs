@@ -206,6 +206,7 @@ namespace AGS.Editor.Components
 
         public override void PropertiesChangedByCommand(object target, IReadOnlyList<PropertyChange> changes, bool undone)
         {
+            base.PropertiesChangedByCommand(target, changes, undone);
             InventoryItem item = target as InventoryItem;
             if (item != null && HasChange(changes, "ScriptName"))
             {

@@ -77,6 +77,18 @@ namespace AGS.Editor.Components
             ItemChangedByCommand((ItemType)item, removed);
         }
 
+        /// <summary>
+        /// A command changed one of the component's folders (its name): the tree is made again. A component that
+        /// overrides this calls it.
+        /// </summary>
+        public override void PropertiesChangedByCommand(object target, IReadOnlyList<PropertyChange> changes, bool undone)
+        {
+            if (target is FolderType)
+            {
+                RePopulateTreeView(_guiController.ProjectTree.SelectedNodeID ?? TOP_LEVEL_COMMAND_ID);
+            }
+        }
+
         // Why an item of the folder or of its subfolders is not deleted (EntityPaths.RemoveRefusal), the first found:
         // the folder's items, then each subfolder's; null when none is refused
         private string RemoveRefusal(FolderType folder)
@@ -463,20 +475,8 @@ namespace AGS.Editor.Components
             _guiController.ProjectTree.SelectNode(this, source.ID);
         }
 
-        /// <summary>
-        /// Call this method when moving folders/folder items as part of a big transaction that shouldn't actually
-        /// affect IDs ordering
-        /// </summary>
-        /// <param name="folder">The folder to perform the action on</param>
-        /// <param name="action">The action to perform on the folder</param>
-        private void PerformActionWithoutNotification(FolderType folder, Action<FolderType> action)
-        {
-            bool skipNotification = folder.ShouldSkipChangeNotifications;
-            folder.ShouldSkipChangeNotifications = true;
-            action(folder);
-            folder.ShouldSkipChangeNotifications = skipNotification;
-        }
-
+        // The drops move through the model's moves (FolderMoves, which MoveCommand runs): no ID changes, and the list's
+        // order stays
         private bool DragFolderRelativeToFolderImpl(FolderType folderToMove, FolderType targetFolder, bool after)
         {
             if (!IsValidFolderMove(folderToMove, targetFolder))
@@ -484,39 +484,7 @@ namespace AGS.Editor.Components
                 _guiController.ShowMessage("You cannot move a folder up itself or one of its children.", MessageBoxIconType.Warning);
                 return false;
             }
-
-            FolderType parentOfSource = FindParentFolder(GetRootFolder(), folderToMove);
-            if (parentOfSource == null)
-            {
-                throw new AGSEditorException("Folder being moved has no parent");
-            }
-            if (folderToMove == targetFolder)
-            {
-                throw new AGSEditorException("Source folder and target folder are the same");
-            }
-
-            FolderType parentOfTarget = FindParentFolder(GetRootFolder(), targetFolder);
-            if (parentOfTarget == null)
-            {
-                throw new AGSEditorException("Target folder has no parent");
-            }
-
-            int targetIndex = parentOfTarget.SubFolders.IndexOf(targetFolder);
-            if (targetIndex == -1)
-            {
-                throw new AGSEditorException("Target folder not found in parent folder");
-            }
-            if (parentOfTarget == folderToMove)
-            {
-                throw new AGSEditorException("Folder to move and target parent folder are the same");
-            }
-
-            PerformActionWithoutNotification(parentOfSource, folder => folder.SubFolders.Remove(folderToMove));
-
-            targetIndex = parentOfTarget.SubFolders.IndexOf(targetFolder);  // removal may have changed index
-            if (after) targetIndex++;                                       // inserts before if 'after' is false
-
-            PerformActionWithoutNotification(parentOfTarget, folder => folder.SubFolders.Insert(targetIndex, folderToMove));
+            FolderMoves.MoveFolderBeside<ItemType, FolderType>(GetRootFolder(), folderToMove, targetFolder, after);
             return true;
         }
 
@@ -531,28 +499,7 @@ namespace AGS.Editor.Components
 
         private void DragItemRelativeToItemImpl(ItemType itemToMove, ItemType targetItem, bool after)
         {
-            FolderType sourceFolder = FindFolderThatContainsItem(this.GetRootFolder(), itemToMove);
-            if (sourceFolder == null)
-            {
-                throw new AGSEditorException("Source item was not in a folder");
-            }
-            FolderType targetFolder = FindFolderThatContainsItem(this.GetRootFolder(), targetItem);
-            if (targetFolder == null)
-            {
-                throw new AGSEditorException("Target item was not in a folder");
-            }
-            int targetIndex = targetFolder.Items.IndexOf(targetItem);
-            if (targetIndex == -1)
-            {
-                throw new AGSEditorException("Target item was not found in folder");
-            }
-
-            PerformActionWithoutNotification(sourceFolder, folder => folder.Items.Remove(itemToMove));
-
-            targetIndex = targetFolder.Items.IndexOf(targetItem);  // removal may have changed index
-            if(after) targetIndex++;                               // inserts before if 'after' is false
-
-            PerformActionWithoutNotification(targetFolder, folder => folder.Items.Insert(targetIndex, itemToMove));
+            FolderMoves.MoveItemBeside(GetRootFolder(), itemToMove, targetItem, after);
         }
 
         private void DragItemToBeBeforeItem(ItemType itemToMove, ItemType targetItem)
@@ -567,14 +514,7 @@ namespace AGS.Editor.Components
 
         private void DragItemToFolder(ItemType itemToMove, FolderType targetFolder)
         {
-            FolderType sourceFolder = FindFolderThatContainsItem(this.GetRootFolder(), itemToMove);
-            if (sourceFolder == null)
-            {
-                throw new AGSEditorException("Source item was not in a folder");
-            }
-
-            PerformActionWithoutNotification(sourceFolder, folder => folder.Items.Remove(itemToMove));
-            PerformActionWithoutNotification(targetFolder, folder => folder.Items.Add(itemToMove));            
+            FolderMoves.MoveItemInto(GetRootFolder(), itemToMove, targetFolder);
         }
 
         private bool DropFolderToFolder(FolderType folderToMove, FolderType targetFolder)
@@ -585,19 +525,11 @@ namespace AGS.Editor.Components
                 return false;
             }
 
-            FolderType parentOfSource = FindParentFolder(this.GetRootFolder(), folderToMove);
-            if (parentOfSource == null)
-            {
-                throw new AGSEditorException("Folder being moved has no parent?");
-            }
-
-            if (parentOfSource == targetFolder)
+            if (FindParentFolder(this.GetRootFolder(), folderToMove) == targetFolder)
             {
                 return false;
             }
-
-            PerformActionWithoutNotification(parentOfSource, folder => folder.SubFolders.Remove(folderToMove));
-            PerformActionWithoutNotification(targetFolder, folder => folder.SubFolders.Add(folderToMove));            
+            FolderMoves.MoveFolderInto<ItemType, FolderType>(GetRootFolder(), folderToMove, targetFolder);
             return true;
         }
 

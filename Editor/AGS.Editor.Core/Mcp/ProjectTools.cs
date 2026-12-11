@@ -167,7 +167,8 @@ namespace AGS.Editor
                 Description = "Lists the children of a path as a table: columns names the columns, and each row of rows is one " +
                     "child. With no path: the roots, which are objects (Settings, DefaultSetup, LipSync) or lists (Characters, " +
                     "InventoryItems, GUIs, Views, Dialogs, Cursors, Fonts, AudioClips, AudioClipTypes, Sprites, Palette, " +
-                    "TextParser, GlobalVariables, PropertySchema, Rooms, Scripts). For a list: its elements. For an element: its own lists (a GUI's Controls, a " +
+                    "TextParser, GlobalVariables, PropertySchema, Rooms, Scripts, Folders: the folders of the lists kept in " +
+                    "folders, Folders/Characters/Town). For a list: its elements; for a folder: its folders. For an element: its own lists (a GUI's Controls, a " +
                     "view's Loops, a loop's Frames, a dialog's Options, a room's Objects, Hotspots, Regions, WalkableAreas and WalkBehinds) and, " +
                     "where it has custom properties, its child object Properties. The columns are path; type when the children " +
                     "differ in type (otherwise the result gives it once, as entryType; Collection is a list); id, name and " +

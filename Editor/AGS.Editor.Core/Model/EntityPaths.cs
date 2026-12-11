@@ -14,7 +14,10 @@ namespace AGS.Editor
     /// (GUIs/gMain/Controls/btnOk, Views/VWALK/Loops/0/Frames/2); an element's custom properties are its
     /// child object Properties (Characters/cEgo/Properties). The roots and lists are a table of the
     /// game's collections, not a reflection over Game: what has no row is not reachable. A list's
-    /// elements come in the order of their IDs, across folders.
+    /// elements come in the order of their IDs, across folders. The folders of a list kept in folders
+    /// are the last root's, Folders: Folders/Characters is the root folder of the characters,
+    /// Folders/Characters/Town/Shops a folder below it, named as list gives an element's folder (where two
+    /// sibling folders have one name, the first is meant: PathOf gives no path of the second).
     /// </summary>
     public static class EntityPaths
     {
@@ -39,6 +42,18 @@ namespace AGS.Editor
         }
 
         private static readonly PropertiesChild CustomPropertiesRow = new PropertiesChild { Name = PropertyAccess.CUSTOM_PROPERTIES };
+
+        /// <summary>
+        /// The root of the folders' paths: Folders/&lt;list&gt;/&lt;folder&gt;/...
+        /// </summary>
+        public const string FOLDERS = "Folders";
+
+        // The folders of the lists kept in folders (FolderTrees), the last root
+        private sealed class FoldersRoot : Row
+        {
+        }
+
+        private static readonly FoldersRoot FoldersRow = new FoldersRoot { Name = FOLDERS };
 
         // The custom properties of an object that has them (its property Properties), or null
         private static CustomProperties CustomPropertiesOf(object element)
@@ -932,6 +947,8 @@ namespace AGS.Editor
             public Collection List;
             public object Holder;
             public object Owner;
+            // For a folder's path: the tree of the folder's list (Object is the folder; null for Folders alone)
+            public IFolderTree Tree;
         }
 
         private static AGSEditorException NotFound(string where, string segment, string path)
@@ -987,6 +1004,10 @@ namespace AGS.Editor
             }
 
             string[] segments = trimmed.Split('/');
+            if (segments[0] == FOLDERS)
+            {
+                return LocateFolder(game, segments, trimmed);
+            }
             Row root = Roots.FirstOrDefault(r => r.Name == segments[0]);
             if (root == null)
             {
@@ -1047,6 +1068,35 @@ namespace AGS.Editor
             return location;
         }
 
+        // A folder's path: Folders, the list, the names of its folders from the root down (the first of a name)
+        private static Location LocateFolder(Game game, string[] segments, string trimmed)
+        {
+            var location = new Location { Path = FOLDERS, Row = FoldersRow };
+            if (segments.Length == 1)
+            {
+                return location;
+            }
+            location.Tree = FolderTrees.Of(segments[1]);
+            if (location.Tree == null)
+            {
+                throw new AGSEditorException(FOLDERS + " has no " + segments[1] + " (path " + trimmed + "): the lists kept in folders are " +
+                    string.Join(", ", FolderTrees.All.Select(t => t.List)) + ".");
+            }
+            location.Path += "/" + location.Tree.List;
+            location.Object = location.Tree.Root(game);
+            for (int i = 2; i < segments.Length; ++i)
+            {
+                object folder = location.Tree.SubFolders(location.Object).FirstOrDefault(f => ((IProjectFolder)f).Name == segments[i]);
+                if (folder == null)
+                {
+                    throw NotFound(location.Path, segments[i], trimmed);
+                }
+                location.Path += "/" + segments[i];
+                location.Object = folder;
+            }
+            return location;
+        }
+
         /// <summary>
         /// The object of the path. Throws an AGSEditorException that names the segment that was not
         /// found, or when the path is a list or empty.
@@ -1072,6 +1122,12 @@ namespace AGS.Editor
         public static bool Holds(Game game, string path, object target)
         {
             string[] segments = (path ?? string.Empty).Trim('/').Split('/');
+            if (segments[0] == FOLDERS)
+            {
+                // A folder of the list, whatever its name and its place in the tree are now
+                IFolderTree tree = segments.Length > 1 ? FolderTrees.Of(segments[1]) : null;
+                return tree != null && FolderTrees.FoldersWithPaths(tree, game).Any(f => ReferenceEquals(f.Key, target));
+            }
             Row root = Roots.FirstOrDefault(r => r.Name == segments[0]);
             Singleton singleton = root as Singleton;
             if (singleton != null)
@@ -1132,6 +1188,20 @@ namespace AGS.Editor
                     return root.Name + "/" + below;
                 }
             }
+            return FolderPathOf(game, target);
+        }
+
+        // The path of a folder, or null: also for a folder that a sibling of its name before it hides
+        private static string FolderPathOf(Game game, object target)
+        {
+            foreach (IFolderTree tree in FolderTrees.All.Where(t => t.IsFolder(target)))
+            {
+                foreach (KeyValuePair<object, string> folder in FolderTrees.FoldersWithPaths(tree, game).Where(f => ReferenceEquals(f.Key, target)))
+                {
+                    string path = FOLDERS + "/" + tree.List + (folder.Value.Length > 0 ? "/" + folder.Value : string.Empty);
+                    return ReferenceEquals(Locate(game, path).Object, target) ? path : null;
+                }
+            }
             return null;
         }
 
@@ -1180,6 +1250,8 @@ namespace AGS.Editor
         /// The children of the path, at most limit of them from offset: the roots for the empty path,
         /// the elements of a list (with their folders for a list kept in folders), the lists of an
         /// element and then its custom properties when it has them; an object without lists has none.
+        /// Folders: the root folder of each list kept in folders; a folder: its subfolders (its elements
+        /// are its list's, with their folders).
         /// </summary>
         public static EntityChildren Children(Game game, string path, int offset, int limit)
         {
@@ -1201,6 +1273,26 @@ namespace AGS.Editor
                     Singleton singleton = root as Singleton;
                     all.Add(new EntityEntry(root.Name, singleton != null ? singleton.Get(game).GetType().Name : COLLECTION_TYPE_NAME,
                         null, null, null));
+                }
+                all.Add(new EntityEntry(FOLDERS, COLLECTION_TYPE_NAME, null, null, null));
+            }
+            else if (location.Row == FoldersRow && location.Tree == null)
+            {
+                // The root folder of each list
+                foreach (IFolderTree tree in FolderTrees.All)
+                {
+                    object root = tree.Root(game);
+                    all.Add(new EntityEntry(FOLDERS + "/" + tree.List, root.GetType().Name, null, ((IProjectFolder)root).Name, null));
+                }
+            }
+            else if (location.Row == FoldersRow)
+            {
+                // The subfolders, each in the folder whose path list gives (empty for the root)
+                string below = location.Path.Substring((FOLDERS + "/" + location.Tree.List).Length).TrimStart('/');
+                foreach (object folder in location.Tree.SubFolders(location.Object))
+                {
+                    string name = ((IProjectFolder)folder).Name;
+                    all.Add(new EntityEntry(location.Path + "/" + name, folder.GetType().Name, null, name, below));
                 }
             }
             else if (location.List != null)
@@ -1542,6 +1634,63 @@ namespace AGS.Editor
                 return resultText;
             }
             return null;
+        }
+
+        /// <summary>
+        /// The folder of the path (Folders/&lt;list&gt;/...), with its list's tree and its canonical path. Throws an
+        /// AGSEditorException for a path that names nothing or no folder.
+        /// </summary>
+        internal static object FolderAt(Game game, string folderPath, out IFolderTree tree, out string canonical)
+        {
+            string trimmed = (folderPath ?? string.Empty).Trim('/');
+            Location location = trimmed.Split('/')[0] == FOLDERS ? Locate(game, trimmed) : null;
+            if (location == null || location.Tree == null)
+            {
+                throw new AGSEditorException((trimmed.Length == 0 ? "The empty path" : trimmed) + " is no folder: a folder's path is " + FOLDERS +
+                    "/<list>, then the names of its folders (Folders/Characters/Town), for the lists " +
+                    string.Join(", ", FolderTrees.All.Select(t => t.List)) + ".");
+            }
+            tree = location.Tree;
+            canonical = location.Path;
+            return location.Object;
+        }
+
+        /// <summary>
+        /// What a move moves: the folder of a folder's path, or the folder's item of an element of a list kept in folders
+        /// (the element itself, a dialog's reference, a script's pair of files, a room of the game's list, whose file is
+        /// not read), with its list's tree and the canonical path. Throws an AGSEditorException for a path that names
+        /// nothing, or neither.
+        /// </summary>
+        internal static object MovedAt(Game game, string path, out IFolderTree tree, out string canonical)
+        {
+            string[] segments = (path ?? string.Empty).Trim('/').Split('/');
+            if (segments[0] == FOLDERS)
+            {
+                return FolderAt(game, path, out tree, out canonical);
+            }
+            tree = FolderTrees.Of(segments[0]);
+            Collection list = tree != null ? (Collection)Roots.First(r => r.Name == segments[0]) : null;
+            if (list == null || segments.Length != 2)
+            {
+                throw new AGSEditorException((path ?? string.Empty).Trim('/') + ": a move takes a folder (" + FOLDERS + "/<list>/...) or an " +
+                    "element of a list kept in folders: " + string.Join(", ", FolderTrees.All.Select(t => t.List)) + ".");
+            }
+            object element = FindElement(list, game, segments[1]);
+            if (element == null)
+            {
+                throw NotFound(list.Name, segments[1], string.Join("/", segments));
+            }
+            canonical = list.Name + "/" + Canonical(list, game, element);
+            return tree.ItemOf(game, element);
+        }
+
+        /// <summary>
+        /// Whether the list has Remove (the editor's delete of its elements through the rows).
+        /// </summary>
+        internal static bool ListTakesDelete(string listName)
+        {
+            Collection list = Roots.OfType<Collection>().FirstOrDefault(r => r.Name == listName);
+            return list != null && list.Remove != null;
         }
 
         /// <summary>

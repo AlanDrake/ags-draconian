@@ -321,6 +321,7 @@ namespace AGS.Editor.Components
 
         public override void PropertiesChangedByCommand(object target, IReadOnlyList<PropertyChange> changes, bool undone)
         {
+            base.PropertiesChangedByCommand(target, changes, undone);
             GUI gui = target as GUI;
             if (gui != null && (HasChange(changes, "ScriptName") || HasChange(changes, "Name")))
             {

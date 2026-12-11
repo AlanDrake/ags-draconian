@@ -2205,7 +2205,7 @@ namespace AGS.Editor
             }
             TestContext.Progress.WriteLine("The texts: the instructions " + ProjectTools.Instructions.Length +
                 " characters, the descriptions together " + all);
-            Assert.That(all, Is.LessThan(12200 + 675 + 792 + 689 + 36 + 130), "the descriptions together");
+            Assert.That(all, Is.LessThan(12200 + 675 + 792 + 689 + 36 + 220), "the descriptions together");
             Func<string, string> text = name => (string)ProjectTools.ListTools().Single(t => (string)t["name"] == name)["description"];
             foreach (string name in new[] { "picture", "import_sprites", "replace_sprites" })
             {

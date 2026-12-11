@@ -227,6 +227,7 @@ namespace AGS.Editor.Components
 
         public override void PropertiesChangedByCommand(object target, IReadOnlyList<PropertyChange> changes, bool undone)
         {
+            base.PropertiesChangedByCommand(target, changes, undone);
             View view = target as View;
             if (view != null && HasChange(changes, "ScriptName"))
             {

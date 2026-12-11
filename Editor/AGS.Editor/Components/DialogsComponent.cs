@@ -271,6 +271,7 @@ namespace AGS.Editor.Components
         /// </summary>
         public override void PropertiesChangedByCommand(object target, IReadOnlyList<PropertyChange> changes, bool undone)
         {
+            base.PropertiesChangedByCommand(target, changes, undone);
             DialogOption option = target as DialogOption;
             if (option != null)
             {

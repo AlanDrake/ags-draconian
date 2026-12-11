@@ -18,6 +18,7 @@ namespace AGS.Types
         public FolderListHybrid(TFolder folder)
         {
             _folder = folder;
+            _folder.IsRoot = true;
             List<TFolderItem> items = new List<TFolderItem>();
             foreach (TFolderItem item in _folder.AllItemsFlat)
             {

@@ -12,7 +12,7 @@ namespace AGS.Types
     /// </summary>
     /// <typeparam name="TFolderItem">type of the item, eg. View</typeparam>
     /// <typeparam name="TFolder">type of the folder, eg. ViewFolder</typeparam>
-    public abstract class BaseFolderCollection<TFolderItem, TFolder> : IToXml
+    public abstract class BaseFolderCollection<TFolderItem, TFolder> : IToXml, IProjectFolder
         where TFolderItem : IToXml
         where TFolder : BaseFolderCollection<TFolderItem, TFolder>
     {
@@ -68,6 +68,13 @@ namespace AGS.Types
         [AGSNoSerialize]
         [Browsable(false)]
         public bool ShouldSkipChangeNotifications { get; set; }
+
+        /// <summary>
+        /// Whether the folder is the root folder of its list (FolderListHybrid.RootFolder).
+        /// </summary>
+        [AGSNoSerialize]
+        [Browsable(false)]
+        public bool IsRoot { get; internal set; }
 
         protected virtual string RootNodeName { get { return null; } }
 
@@ -205,6 +212,9 @@ namespace AGS.Types
                     break;
                 case FolderChange.ItemAdded:                    
                     folder.OnFolderChange += folder_OnFolderChange;
+                    // A folder taken out and put in again (a move, the undo of a delete) has its own lists' handlers
+                    // again, which BeforeRemoving took away: else what is added to it later reaches no flat list
+                    folder.AttachListHandlers();
                     break;
             }
         }
@@ -212,11 +222,25 @@ namespace AGS.Types
         private void BeforeRemoving()
         {
             _items_BeforeClearing(this, null);
+            DetachListHandlers();
+        }
 
+        private void DetachListHandlers()
+        {
             _items.BeforeChanging -= _items_BeforeChanging;
             _items.BeforeClearing -= _items_BeforeClearing;
             _subFolders.BeforeChanging -= _subFolders_BeforeChanging;
             _subFolders.BeforeClearing -= _subFolders_BeforeClearing;
+        }
+
+        // Each handler once, whether it was attached or not
+        private void AttachListHandlers()
+        {
+            DetachListHandlers();
+            _items.BeforeChanging += _items_BeforeChanging;
+            _items.BeforeClearing += _items_BeforeClearing;
+            _subFolders.BeforeChanging += _subFolders_BeforeChanging;
+            _subFolders.BeforeClearing += _subFolders_BeforeClearing;
         }
 
         private void _items_BeforeClearing(object sender, EventArgs e)

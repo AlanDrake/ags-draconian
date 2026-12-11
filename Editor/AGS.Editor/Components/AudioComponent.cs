@@ -688,6 +688,7 @@ namespace AGS.Editor.Components
 
         public override void PropertiesChangedByCommand(object target, IReadOnlyList<PropertyChange> changes, bool undone)
         {
+            base.PropertiesChangedByCommand(target, changes, undone);
             AudioClip clip = target as AudioClip;
             PropertyChange rename = changes.FirstOrDefault(c => c.Name == "ScriptName");
             if (clip != null && rename != null)

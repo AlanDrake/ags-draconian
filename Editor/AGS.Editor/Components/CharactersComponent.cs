@@ -263,6 +263,7 @@ namespace AGS.Editor.Components
 
         public override void PropertiesChangedByCommand(object target, IReadOnlyList<PropertyChange> changes, bool undone)
         {
+            base.PropertiesChangedByCommand(target, changes, undone);
             Character character = target as Character;
             if (character == null)
             {

@@ -386,7 +386,8 @@ namespace AGS.Editor
             Assert.That(Model.Project.Game.Characters.Single(c => c.ScriptName == "cOne").StartingRoom, Is.EqualTo(1));
         }
 
-        // A room's node selects the room held in memory; one that is not held is not read for it
+        // A room's node selects the room held in memory; one that is not held is not read for it. A list's node is its root
+        // folder (Folders/Characters), whose name is not set
         [AvaloniaTest]
         public void ARoomNotInMemoryIsNotOpenedForTheGrid()
         {
@@ -397,7 +398,8 @@ namespace AGS.Editor
             Assert.That(Model.Project.Game.HeldRooms, Is.Empty);
 
             ClickNode(Node("Characters"));
-            Assert.That(Grid.EmptyText, Is.EqualTo("Characters has no properties here"));
+            Assert.That(Grid.Targets, Is.EqualTo(new object[] { Model.Project.Game.RootCharacterFolder }));
+            Assert.That(Grid.FindRow("Name").IsReadOnly, Is.True);
 
             Model.OpenRoom(2);
             ClickNode(Node("Rooms").Children[1].Children[0]);
