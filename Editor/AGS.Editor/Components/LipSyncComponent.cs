@@ -50,6 +50,15 @@ namespace AGS.Editor.Components
             _guiController.AddOrShowPane(_document);
 		}
 
+        // A command changed the lip sync (its type, a frame's letters): the pane shows it again
+        public override void PropertiesChangedByCommand(object target, IReadOnlyList<PropertyChange> changes, bool undone)
+        {
+            if (target is LipSync && !_editor.IsDisposed)
+            {
+                _editor.ShowLipSync();
+            }
+        }
+
         public override void RefreshDataFromGame()
         {
             _guiController.RemovePaneIfExists(_document);

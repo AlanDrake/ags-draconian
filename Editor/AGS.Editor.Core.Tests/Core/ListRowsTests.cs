@@ -341,6 +341,27 @@ namespace AGS.Editor
             Assert.That(_game.PropertySchema.PropertyDefinitions[0].Name, Is.EqualTo("Weight"));
         }
 
+        // The lip sync's twenty frames are text properties of LipSync, named by their frame, which Game.agf writes as its
+        // CharsForFrame elements as before
+        [Test]
+        public void TheLipSyncsFramesAreTextProperties()
+        {
+            IReadOnlyList<PropertyDescription> described = PropertyAccess.Describe(_game.LipSync);
+            List<PropertyDescription> frames = described.Where(p => p.Name.StartsWith("Frame") && p.Name != "DefaultFrame").ToList();
+            Assert.That(frames.Select(p => p.Name), Is.EqualTo(Enumerable.Range(0, LipSync.MAX_LIP_SYNC_FRAMES).Select(i => "Frame" + i)));
+            Assert.That(frames.All(p => p.Settable && p.TypeName == "String" && p.Category == "Frames"), Is.True);
+            Assert.That(frames[5].DisplayName, Is.EqualTo("Frame 5"));
+
+            Set("LipSync", "Frame5", "C/D/G");
+            Assert.That(_game.LipSync.CharactersPerFrame[5], Is.EqualTo("C/D/G"));
+            Assert.That(_stack.UnsavedDocuments, Is.EqualTo(new[] { ProjectDocument.Game }));
+            Assert.That(_project.Save(_stack), Is.True);
+            string text = File.ReadAllText(Path.Combine(_project.Directory, ProjectFormat.GAME_FILE_NAME));
+            Assert.That(text, Does.Contain("<CharsForFrame>C/D/G</CharsForFrame>").And.Not.Contain("<Frame5>"));
+            _stack.Undo();
+            Assert.That(_game.LipSync.CharactersPerFrame[5], Is.Empty);
+        }
+
         // An insert's element whose script name another element took is refused, and nothing is put in
         [Test]
         public void AnInsertOfATakenScriptNameIsRefused()

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
 using System.Data;
+using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 
@@ -85,6 +86,22 @@ namespace AGS.Editor
 
         protected override void OnPropertyChanged(string propertyName, object oldValue)
         {
+            ShowLipSync();
+        }
+
+        /// <summary>
+        /// Shows the lip sync's frames again, after the grid or a command changed them, and whether they are used.
+        /// </summary>
+        public void ShowLipSync()
+        {
+            foreach (TextBox textBox in tableLayoutPanelLP.Controls.OfType<TextBox>())
+            {
+                string text = _lipSync.CharactersPerFrame[(int)textBox.Tag];
+                if (textBox.Text != text)
+                {
+                    textBox.Text = text;
+                }
+            }
             UpdateControlsEnabled();
         }
 
