@@ -147,6 +147,27 @@ namespace AGS.Editor
                 Does.Contain("1 of the Dialogs, which delete does not take"));
         }
 
+        // Two folders of one parent never get one name: a new folder, a rename, the undo of a delete of a folder whose
+        // name another folder took since
+        [Test]
+        public void AFolderOfASiblingsNameIsRefused()
+        {
+            _stack.Execute(FolderChangeCommand.Create(_game, "Folders/AudioClips", "Loops"));
+            Assert.That(Assert.Throws<AGSEditorException>(() => FolderChangeCommand.Create(_game, "Folders/AudioClips", "Loops")).Message,
+                Does.Contain("has a folder named Loops already"));
+            Assert.That(FolderChangeCommand.Create(_game, "Folders/AudioClips", "loops"), Is.Not.Null, "compared as paths are, with case");
+            Assert.That(FolderChangeCommand.Create(_game, "Folders/AudioClips/SoundsTypeFree", "Loops"), Is.Not.Null, "another parent");
+
+            Assert.That(Assert.Throws<AGSEditorException>(() => SetPropertiesCommand.Create(_game, "Folders/AudioClips/SoundsType1Chan",
+                new[] { new KeyValuePair<string, object>("Name", "SoundsTypeFree") })).Message, Does.Contain("named SoundsTypeFree"));
+
+            // Deleted, then a folder of its name made in the window
+            _stack.Execute(FolderChangeCommand.Delete(_game, "Folders/AudioClips/Loops"));
+            _game.RootAudioClipFolder.SubFolders.Add(_game.RootAudioClipFolder.CreateChildFolder("Loops"));
+            AGSEditorException refused = Assert.Throws<AGSEditorException>(() => _stack.Undo());
+            Assert.That(refused.Message, Does.Contain("is refused").And.Contain("named Loops"));
+        }
+
         // A folder that the window deleted since: the undo of its create cuts the history
         [Test]
         public void AFolderDeletedInTheWindowIsAnObjectGone()

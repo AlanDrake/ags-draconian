@@ -35,14 +35,15 @@ namespace AGS.Editor
         /// <summary>
         /// The command that makes a folder of the name in the folder of the path (Folders/Characters for the root folder of
         /// the characters). Throws an AGSEditorException, before anything is made, for a path that is no folder and a name
-        /// that a folder does not take (EditRules.FolderNameRefusal).
+        /// that a folder does not take (EditRules.FolderNameRefusal) or that another folder of the parent has; the redo is
+        /// refused when one has it since.
         /// </summary>
         public static FolderChangeCommand Create(Game game, string parentFolderPath, string name)
         {
             IFolderTree tree;
             string canonical;
             object parent = EntityPaths.FolderAt(game, parentFolderPath, out tree, out canonical);
-            string refusal = EditRules.FolderNameRefusal(name);
+            string refusal = EditRules.FolderNameRefusal(name) ?? FolderTrees.SiblingNameRefusal(tree, parent, null, name);
             if (refusal != null)
             {
                 throw new AGSEditorException(refusal);
@@ -195,6 +196,11 @@ namespace AGS.Editor
             if (!Holds(_parent))
             {
                 throw new ObjectGoneException(Gone("The folder that held the folder", run));
+            }
+            string taken = FolderTrees.SiblingNameRefusal(_tree, _parent, _folder, ((IProjectFolder)_folder).Name);
+            if (taken != null)
+            {
+                throw new AGSEditorException("The " + run + " of \"" + Description + "\" is refused, and nothing was changed: " + taken);
             }
             _tree.InsertFolder(_parent, _index, _folder);
         }

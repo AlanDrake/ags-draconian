@@ -7,7 +7,8 @@ namespace AGS.Editor
     /// Moves an element of a list kept in folders, or a folder, to an index among the elements or the subfolders of a
     /// folder of the same list, as one undo step (FolderMoves, as a drag in the project tree moves): no ID changes and the
     /// list's order stays; the undo puts it back where it was. Its document is Game.agf. Refused: a folder of another list,
-    /// a folder into itself or into a folder below it, the root folder; a move to where it is changes nothing
+    /// a folder into itself or into a folder below it, the root folder, a folder into a folder that has one of its name;
+    /// a move to where it is changes nothing
     /// (NothingChangedException). Before an undo or a redo writes, what the move moved or a folder it moved between that
     /// the game no longer holds is an ObjectGoneException, for which the stack cuts its history.
     /// </summary>
@@ -53,7 +54,7 @@ namespace AGS.Editor
             }
             if (tree.IsFolder(moved))
             {
-                string refusal = tree.MoveRefusal(game, moved, target);
+                string refusal = tree.MoveRefusal(game, moved, target) ?? FolderTrees.SiblingNameRefusal(tree, target, moved, ((IProjectFolder)moved).Name);
                 if (refusal != null)
                 {
                     throw new AGSEditorException(refusal);
@@ -85,10 +86,21 @@ namespace AGS.Editor
             }
         }
 
+        // A folder does not go where a folder of its name is (since the command was made, for an undo or a redo)
+        private void CheckName(string run, object target)
+        {
+            string taken = _tree.IsFolder(_moved) ? FolderTrees.SiblingNameRefusal(_tree, target, _moved, ((IProjectFolder)_moved).Name) : null;
+            if (taken != null)
+            {
+                throw new AGSEditorException("The " + run + " of \"" + Description + "\" is refused, and nothing was changed: " + taken);
+            }
+        }
+
         public void Do()
         {
             bool redo = _source != null;
             CheckHeld(redo ? "redo" : "move", _target);
+            CheckName(redo ? "redo" : "move", _target);
             int index;
             object source = _tree.ParentOf(_game, _moved, out index);
             _tree.Move(_game, _moved, _target, _index);
@@ -104,6 +116,7 @@ namespace AGS.Editor
         public void Undo()
         {
             CheckHeld("undo", _source);
+            CheckName("undo", _source);
             _tree.Move(_game, _moved, _source, _sourceIndex);
         }
     }

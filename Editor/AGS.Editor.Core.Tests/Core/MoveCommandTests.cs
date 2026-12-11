@@ -128,6 +128,9 @@ namespace AGS.Editor
                 Does.Contain("one of its folders"));
             Assert.That(Assert.Throws<AGSEditorException>(() => MoveCommand.Create(_game, "Folders/Scripts", "Folders/Scripts/modules", 0)).Message,
                 Does.Contain("root folder"));
+            _stack.Execute(FolderChangeCommand.Create(_game, "Folders/Scripts/tests-stage3", "modules"));
+            Assert.That(Assert.Throws<AGSEditorException>(() => MoveCommand.Create(_game, "Folders/Scripts/modules", "Folders/Scripts/tests-stage3", 0)).Message,
+                Does.Contain("has a folder named modules already"));
             Assert.That(Assert.Throws<AGSEditorException>(() => MoveCommand.Create(_game, "Characters/cOne", "Folders/Scripts", 0)).Message,
                 Does.Contain("Characters only"));
             Assert.That(Assert.Throws<AGSEditorException>(() => MoveCommand.Create(_game, "Cursors/1", "Folders/Scripts", 0)).Message,

@@ -186,7 +186,8 @@ namespace AGS.Editor
 
         /// <summary>
         /// The message that refuses the name for a folder of a list, or null: not empty, and no /, which separates the
-        /// folders of a path (Folders/Characters/Town).
+        /// folders of a path (Folders/Characters/Town). A rename (CheckName) and a new folder (FolderChangeCommand) also
+        /// refuse the name of another folder of the same parent.
         /// </summary>
         public static string FolderNameRefusal(string name)
         {
@@ -276,7 +277,11 @@ namespace AGS.Editor
             }
             else if (target is IProjectFolder && propertyName == nameof(IProjectFolder.Name))
             {
-                return FolderNameRefusal(name);
+                // Not empty, no /, no sibling's name
+                IFolderTree tree = FolderTrees.OfFolder(game, target);
+                int index;
+                object parent = tree != null ? tree.ParentOf(game, target, out index) : null;
+                return FolderNameRefusal(name) ?? (parent != null ? FolderTrees.SiblingNameRefusal(tree, parent, target, name) : null);
             }
             else
             {

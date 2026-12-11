@@ -187,6 +187,18 @@ namespace AGS.Editor
         }
 
         /// <summary>
+        /// The message that refuses the name for a folder in the parent, or null: another folder of the parent has it
+        /// (compared as paths compare, ordinal), which a path could not tell apart. folder is the folder that is to have
+        /// the name (null for a new one), which is not compared with itself.
+        /// </summary>
+        public static string SiblingNameRefusal(IFolderTree tree, object parent, object folder, string name)
+        {
+            return tree.SubFolders(parent).Any(other => !ReferenceEquals(other, folder) && ((IProjectFolder)other).Name == name) ?
+                "The folder " + ((IProjectFolder)parent).Name + " has a folder named " + name + " already: two folders of one name in one " +
+                "folder would have one path. Give it another name." : null;
+        }
+
+        /// <summary>
         /// The tree that the folder is in, or null.
         /// </summary>
         public static IFolderTree OfFolder(Game game, object folder)
