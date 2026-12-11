@@ -1921,6 +1921,15 @@ namespace AGS.Editor
             return tree.ItemOf(game, element);
         }
 
+        /// <summary>
+        /// The canonical path of an element of the root list, made without a walk of the list (a room's file is not
+        /// read): the list's name and the element's key, or its ID.
+        /// </summary>
+        internal static string ElementPath(Game game, string listName, object item)
+        {
+            return listName + "/" + Canonical((Collection)Roots.First(r => r.Name == listName), game, item);
+        }
+
         // What a new element of the list takes of the folder of the place (Collection.InFolder)
         internal static void TakeFolderDefaults(Game game, string listPath, object item, ListPlace place)
         {

@@ -12,9 +12,10 @@ namespace AGS.Editor
         private static readonly ProjectTreeNode[] NoChildren = new ProjectTreeNode[0];
 
         public ProjectTreeNode(string id, string label, string iconKey, object item, bool greyedOut = false,
-            IReadOnlyList<ProjectTreeNode> children = null)
+            IReadOnlyList<ProjectTreeNode> children = null, string path = null)
         {
             ID = id;
+            Path = path;
             Label = label;
             IconKey = iconKey;
             Item = item;
@@ -44,5 +45,14 @@ namespace AGS.Editor
         public object Item { get; }
 
         public IReadOnlyList<ProjectTreeNode> Children { get; }
+
+        /// <summary>
+        /// The path (EntityPaths) of what the node stands for, which the tree's commands act on
+        /// (ProjectTreeCommands): an element of a list (Characters/cEgo, Rooms/5), a folder (Folders/Characters/Town;
+        /// a list's node kept in folders is its root folder, Folders/Characters), a list without folders (Cursors,
+        /// AudioClipTypes, Translations); null for a node that stands for none of them (General Settings, a room's
+        /// "Edit room", a module's "Edit Header").
+        /// </summary>
+        public string Path { get; }
     }
 }

@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using AGS.Types;
 
 namespace AGS.Editor
@@ -97,26 +98,28 @@ namespace AGS.Editor
                 Leaf("TextParser", "Text Parser", "TextParserIcon", game.TextParser),
                 Leaf("LipSync", "Lip sync", "LipSyncIcon", game.LipSync),
                 Leaf("CustomProperties", "Custom Properties", "CustomPropertiesIcon", game.PropertySchema),
-                FolderRoot<GUI, GUIFolder>("GUI", "GUIs", "GUIsIcon", game.RootGUIFolder, f => FOLDER_ICON,
-                    gui => Leaf(ID(gui), Label(gui), "GUIIcon", gui)),
+                FolderRoot<GUI, GUIFolder>("GUI", "GUIs", "GUIsIcon", game.RootGUIFolder, "GUIs", f => FOLDER_ICON,
+                    gui => Leaf(ID(gui), Label(gui), "GUIIcon", gui, EntityPaths.ElementPath(game, "GUIs", gui))),
                 FolderRoot<InventoryItem, InventoryItemFolder>("Inventory", "Inventory items", "InventorysIcon",
-                    game.RootInventoryItemFolder, f => FOLDER_ICON,
-                    item => Leaf(ID(item), Label(item), "InventoryIcon", item)),
-                FolderRoot<DialogRef, DialogFolder>("Dialogs", "Dialogs", "DialogsIcon", game.RootDialogFolder,
-                    f => FOLDER_ICON, dialog => Leaf(ID(dialog.Dialog), Label(dialog.Dialog), "DialogIcon", dialog.Dialog)),
-                FolderRoot<View, ViewFolder>("ViewEditor", "Views", "ViewsIcon", game.RootViewFolder, f => FOLDER_ICON,
-                    view => Leaf(ID(view), Label(view), "ViewIcon", view)),
+                    game.RootInventoryItemFolder, "InventoryItems", f => FOLDER_ICON,
+                    item => Leaf(ID(item), Label(item), "InventoryIcon", item, EntityPaths.ElementPath(game, "InventoryItems", item))),
+                FolderRoot<DialogRef, DialogFolder>("Dialogs", "Dialogs", "DialogsIcon", game.RootDialogFolder, "Dialogs",
+                    f => FOLDER_ICON, dialog => Leaf(ID(dialog.Dialog), Label(dialog.Dialog), "DialogIcon", dialog.Dialog,
+                    EntityPaths.ElementPath(game, "Dialogs", dialog.Dialog))),
+                FolderRoot<View, ViewFolder>("ViewEditor", "Views", "ViewsIcon", game.RootViewFolder, "Views", f => FOLDER_ICON,
+                    view => Leaf(ID(view), Label(view), "ViewIcon", view, EntityPaths.ElementPath(game, "Views", view))),
                 FolderRoot<Character, CharacterFolder>("Characters", "Characters", "CharactersIcon",
-                    game.RootCharacterFolder, f => FOLDER_ICON,
-                    character => Leaf(ID(character), Label(character), "CharacterIcon", character)),
+                    game.RootCharacterFolder, "Characters", f => FOLDER_ICON,
+                    character => Leaf(ID(character), Label(character), "CharacterIcon", character,
+                        EntityPaths.ElementPath(game, "Characters", character))),
                 CursorsRoot(game),
                 FontsRoot(game),
                 AudioRoot(game),
                 Leaf("GlobalVariables", "Global variables", "GlobalVarsIcon", game.GlobalVariables),
-                FolderRoot<ScriptAndHeader, ScriptFolder>("ScriptsCmd", "Scripts", "ScriptsIcon", game.RootScriptFolder,
-                    f => FOLDER_ICON, ScriptNode),
+                FolderRoot<ScriptAndHeader, ScriptFolder>("ScriptsCmd", "Scripts", "ScriptsIcon", game.RootScriptFolder, "ScriptModules",
+                    f => FOLDER_ICON, module => ScriptNode(game, module)),
                 PluginsRoot(game),
-                FolderRoot<IRoom, UnloadedRoomFolder>("Rooms", "Rooms", "RoomsIcon", game.RootRoomFolder,
+                FolderRoot<IRoom, UnloadedRoomFolder>("Rooms", "Rooms", "RoomsIcon", game.RootRoomFolder, "Rooms",
                     folder => RoomFolderIcon(game, folder), room => RoomNode(game, room, openRooms != null && openRooms.Contains(room.Number))),
                 TranslationsRoot(game),
             };
@@ -289,25 +292,28 @@ namespace AGS.Editor
             return game.RootRoomFolder.FindDebugOnlyFolderOf(folder) != null ? ROOM_FOLDER_DEBUG_ICON : FOLDER_ICON;
         }
 
-        private static ProjectTreeNode Leaf(string id, string label, string iconKey, object item)
+        private static ProjectTreeNode Leaf(string id, string label, string iconKey, object item, string path = null)
         {
-            return new ProjectTreeNode(id, label, iconKey, item);
+            return new ProjectTreeNode(id, label, iconKey, item, false, null, path);
         }
 
-        private static ProjectTreeNode FolderRoot<TItem, TFolder>(string id, string label, string iconKey, TFolder root,
+        // A list kept in folders: its root folder's node (Folders/<list>), with its folders and elements
+        private static ProjectTreeNode FolderRoot<TItem, TFolder>(string id, string label, string iconKey, TFolder root, string list,
             Func<TFolder, string> folderIcon, Func<TItem, ProjectTreeNode> itemNode)
             where TItem : IToXml
             where TFolder : BaseFolderCollection<TItem, TFolder>
         {
             var children = new List<ProjectTreeNode>();
-            AddFolderContents(children, root, new HashSet<string>(), folderIcon, itemNode, true);
-            return new ProjectTreeNode(id, label, iconKey, root, false, children);
+            string path = EntityPaths.FOLDERS + "/" + list;
+            AddFolderContents(children, root, path, new HashSet<string>(), folderIcon, itemNode, true);
+            return new ProjectTreeNode(id, label, iconKey, root, false, children, path);
         }
 
         // The subfolders, then the items of a folder, as BaseComponentWithFolders.PopulateTreeForFolder adds them;
         // a folder's ID is the item type's name, "Fldr" and the folder's name, with an "A" added while another
-        // folder of the walk has it
-        private static void AddFolderContents<TItem, TFolder>(List<ProjectTreeNode> nodes, TFolder folder,
+        // folder of the walk has it; its path the folder's path and its name, none (null) for a folder that a sibling of its
+        // name before it hides, and for those below it
+        private static void AddFolderContents<TItem, TFolder>(List<ProjectTreeNode> nodes, TFolder folder, string path,
             HashSet<string> folderIDs, Func<TFolder, string> folderIcon, Func<TItem, ProjectTreeNode> itemNode,
             bool foldersOnTop)
             where TItem : IToXml
@@ -321,8 +327,10 @@ namespace AGS.Editor
                     id += "A";
                 }
                 var children = new List<ProjectTreeNode>();
-                AddFolderContents(children, subFolder, folderIDs, folderIcon, itemNode, true);
-                AddBranch(nodes, new ProjectTreeNode(id, subFolder.Name, folderIcon(subFolder), subFolder, false, children),
+                bool hidden = folder.SubFolders.TakeWhile(f => f != subFolder).Any(f => f.Name == subFolder.Name);
+                string subPath = path == null || hidden ? null : path + "/" + subFolder.Name;
+                AddFolderContents(children, subFolder, subPath, folderIDs, folderIcon, itemNode, true);
+                AddBranch(nodes, new ProjectTreeNode(id, subFolder.Name, folderIcon(subFolder), subFolder, false, children, subPath),
                     foldersOnTop);
             }
             foreach (TItem item in folder.Items)
@@ -353,9 +361,9 @@ namespace AGS.Editor
             var children = new List<ProjectTreeNode>();
             foreach (MouseCursor cursor in game.Cursors)
             {
-                children.Add(Leaf(ID(cursor), Label(cursor), "CursorIcon", cursor));
+                children.Add(Leaf(ID(cursor), Label(cursor), "CursorIcon", cursor, EntityPaths.ElementPath(game, "Cursors", cursor)));
             }
-            return new ProjectTreeNode("Cursors", "Mouse cursors", "CursorsIcon", game.Cursors, false, children);
+            return new ProjectTreeNode("Cursors", "Mouse cursors", "CursorsIcon", game.Cursors, false, children, "Cursors");
         }
 
         // FontsComponent.RePopulateTreeView: the font files, each with the fonts made from it, then the fonts
@@ -393,29 +401,31 @@ namespace AGS.Editor
             var types = new List<ProjectTreeNode>();
             foreach (AudioClipType type in game.AudioClipTypes)
             {
-                types.Add(Leaf(ID(type), type.Name, "AGSAudioClipTypeIcon", type));
+                types.Add(Leaf(ID(type), type.Name, "AGSAudioClipTypeIcon", type, EntityPaths.ElementPath(game, "AudioClipTypes", type)));
             }
             var children = new List<ProjectTreeNode>
             {
                 Leaf("DummySpeechNode", "Speech", "AGSAudioSpeechIcon", null),
-                new ProjectTreeNode("AudioTypesFolderNode", "Types", FIXED_FOLDER_ICON, game.AudioClipTypes, false, types),
+                new ProjectTreeNode("AudioTypesFolderNode", "Types", FIXED_FOLDER_ICON, game.AudioClipTypes, false, types, "AudioClipTypes"),
             };
-            AddFolderContents<AudioClip, AudioClipFolder>(children, game.RootAudioClipFolder, new HashSet<string>(),
-                f => FOLDER_ICON, clip => Leaf(ID(clip), Label(clip), AudioClipIcon(clip), clip), false);
+            string path = EntityPaths.FOLDERS + "/AudioClips";
+            AddFolderContents<AudioClip, AudioClipFolder>(children, game.RootAudioClipFolder, path, new HashSet<string>(),
+                f => FOLDER_ICON, clip => Leaf(ID(clip), Label(clip), AudioClipIcon(clip), clip, EntityPaths.ElementPath(game, "AudioClips", clip)),
+                false);
             return new ProjectTreeNode("AGSAudioClips", "Audio", "AGSAudioClipsIcon", game.RootAudioClipFolder, false,
-                children);
+                children, path);
         }
 
         // ScriptsComponent.CreateTreeItemForItem: a module with its header and its script; the global script's
         // two have icons of their own
-        private static ProjectTreeNode ScriptNode(ScriptAndHeader item)
+        private static ProjectTreeNode ScriptNode(Game game, ScriptAndHeader item)
         {
             bool global = item.Name == Path.GetFileNameWithoutExtension(Script.GLOBAL_HEADER_FILE_NAME);
             return new ProjectTreeNode(ID(item), item.Name, SCRIPT_ICON, item, false, new[]
             {
                 Leaf(ID(item.Header), "Edit Header", global ? "MenuIconGlobalHeader" : SCRIPT_ICON, item.Header),
                 Leaf(ID(item.Script), "Edit Script", global ? "MenuIconGlobalScript" : SCRIPT_ICON, item.Script),
-            });
+            }, EntityPaths.ElementPath(game, "ScriptModules", item));
         }
 
         // RoomsComponent.CreateTreeItemForItem. The room script's node holds room.Script, which is null until the
@@ -426,7 +436,7 @@ namespace AGS.Editor
             {
                 Leaf(ROOM_EDIT_ID_PREFIX + room.Number, "Edit room", RoomEditIcon(open), room),
                 Leaf(ROOM_SCRIPT_ID_PREFIX + room.Number, "Room script", SCRIPT_ICON, room.Script),
-            });
+            }, EntityPaths.ElementPath(game, "Rooms", room));
         }
 
         // The WinForms editor lists the plugins it finds beside its program, by the name each gives and its file,
@@ -449,10 +459,10 @@ namespace AGS.Editor
             for (int index = 0; index < game.Translations.Count; ++index)
             {
                 children.Add(Leaf("Trl" + index, game.Translations[index].Name, "TranslationIcon",
-                    game.Translations[index]));
+                    game.Translations[index], EntityPaths.ElementPath(game, "Translations", game.Translations[index])));
             }
             return new ProjectTreeNode("Translations", "Translations", "TranslationsIcon", game.Translations, false,
-                children);
+                children, "Translations");
         }
     }
 }
