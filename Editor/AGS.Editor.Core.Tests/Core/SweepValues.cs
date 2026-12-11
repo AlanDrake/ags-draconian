@@ -18,12 +18,26 @@ namespace AGS.Editor
         {
             { "RuntimeSetup.Translation", "the sample has no translation: the list has the default language only" },
             { "AudioClip.SourceFileName", "the sample's copy has no audio file: a source is a file on disk" },
+            { "Settings.BuildTargets", "a test program without the editor's or the program's targets registers none (BuildTargetsInfo): the " +
+                "check refuses a name that is no target, and the sample names the data file alone" },
         };
 
         public static IEnumerable<object> Candidates(object target, PropertyDescription description)
         {
             PropertyDescriptor descriptor = PropertyAccess.Find(target, description.Name);
             object current = PropertyAccess.ValueOf(target, descriptor);
+            if (description.Kind == PropertyAccess.KIND_BUILD_TARGETS)
+            {
+                // The targets registered in the test's program, each alone
+                foreach (string name in AGS.Types.BuildTargetsInfo.GetRegisteredBuildTargetNames(true))
+                {
+                    if (!Equals(name, current))
+                    {
+                        yield return name;
+                    }
+                }
+                yield break;
+            }
             if (description.StandardValues != null)
             {
                 object currentText = PropertyAccess.Get(target, description.Name);

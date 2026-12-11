@@ -274,9 +274,9 @@ namespace AGS.Editor
             Show();
             var sheet = (PropertySheetDocumentViewModel)Model.OpenNode(Node("General Settings"));
 
-            PropertyRowViewModel targets = sheet.Grid.FindRow("BuildTargets");
+            PropertyRowViewModel targets = sheet.Grid.FindRow("GameTextEncoding");
             Assert.That(targets.Kind, Is.EqualTo(CellKind.ReadOnly));
-            Assert.That(targets.Refusal, Does.Contain("platforms"));
+            Assert.That(targets.Refusal, Does.Contain("text format"));
             Assert.That(targets.Tip, Is.EqualTo(targets.Refusal));
             Assert.That(RowView(targets).GetVisualDescendants().OfType<TextBox>(), Is.Empty, "no cell to type into");
             sheet.Grid.SelectedRow = targets;

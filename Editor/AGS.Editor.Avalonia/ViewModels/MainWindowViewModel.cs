@@ -53,6 +53,8 @@ namespace AGS.Editor.ViewModels
                     CommitOverride = SettingsCommit,
                 };
                 _scriptHeaders = new ScriptHeaders(project.Game);
+                // the targets a build takes, which the grid's build targets' cell lists and marks
+                ProgramBuildHost.RegisterTargets(() => Project.Game, () => _toolsDirectory);
                 UndoCommand = new StackCommand(Undo, () => CanUndo);
                 RedoCommand = new StackCommand(Redo, () => CanRedo);
                 SaveCommand = new StackCommand(() => Save(), () => !IsBuilding);

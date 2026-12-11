@@ -212,8 +212,8 @@ namespace AGS.Editor
                     "values, where otherwise a list of more than " + ALLOWED_VALUES_LIMIT +
                     " is cut to its first " + ALLOWED_VALUES_LIMIT +
                     " (allowedValuesCount, allowedValuesCut). kind says what a number or a text is (color, sprite, view, list, " +
-                    "function, text, file, fontsize, resolution, buildtargets, child or event), and kindNotes says, once for " +
-                    "each kind in the result, what set takes for it; a property with a note of its own has kindNote. hiddenNow " +
+                    "function, text, file, fontsize, resolution, buildtargets, date, child or event), and kindNotes says, once a " +
+                    "kind in the result, what set takes for it; a property with a note of its own has kindNote. hiddenNow " +
                     "marks a property that the grid " +
                     "does not show for the object's present state (MovementSpeedX while UniformMovementSpeed is true); get and " +
                     "set take it as any other. The rows of the grid's Events tab follow, marked tab Events: ScriptModule (the " +

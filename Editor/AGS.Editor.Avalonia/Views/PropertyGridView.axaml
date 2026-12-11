@@ -19,6 +19,18 @@
       <DataTemplate x:Key="Check" x:DataType="vm:PropertyRowViewModel">
         <CheckBox IsChecked="{Binding CheckValue}" ToolTip.Tip="{Binding Tip}" />
       </DataTemplate>
+      <DataTemplate x:Key="Date" x:DataType="vm:PropertyRowViewModel">
+        <CalendarDatePicker HorizontalAlignment="Stretch" SelectedDate="{Binding DateValue}" ToolTip.Tip="{Binding Tip}" />
+      </DataTemplate>
+      <DataTemplate x:Key="BuildTargets" x:DataType="vm:PropertyRowViewModel">
+        <ItemsControl ItemsSource="{Binding ShownTargets}" ToolTip.Tip="{Binding Tip}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:BuildTargetChoice">
+              <CheckBox Content="{Binding Label}" IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanChange}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </DataTemplate>
       <DataTemplate x:Key="Choice" x:DataType="vm:PropertyRowViewModel">
         <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Choices}" SelectedItem="{Binding ChoiceValue}"
                   ToolTip.Tip="{Binding Tip}" />

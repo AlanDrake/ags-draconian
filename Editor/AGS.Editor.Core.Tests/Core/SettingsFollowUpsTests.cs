@@ -122,6 +122,60 @@ namespace AGS.Editor
             Assert.That(messages.Single().Message, Is.EqualTo(ProjectSettings.NOT_SAVED));
         }
 
+        // The build targets' check: a name this editor knows or the project names now is taken, another refused; the data
+        // file stays out of a list of other targets (the setter)
+        [Test]
+        public void TheBuildTargetsAreChecked()
+        {
+            Settings settings = _game.Settings;
+            settings.BuildTargets = "Windows, Linux";
+            Assert.That(EditRules.Check(_game, settings, nameof(Settings.BuildTargets), "Linux"), Is.Null, "a target the project names");
+            Assert.That(EditRules.Check(_game, settings, nameof(Settings.BuildTargets), "DataFile"), Is.Null);
+            Assert.That(EditRules.Check(_game, settings, nameof(Settings.BuildTargets), "Linux, Nowhere"),
+                Does.Contain("There is no build target \"Nowhere\""));
+            Set(nameof(Settings.BuildTargets), "Linux");
+            Assert.That(settings.BuildTargets, Is.EqualTo("Linux"));
+            Assert.That(() => Set(nameof(Settings.BuildTargets), "Nowhere"), Throws.TypeOf<AGSEditorException>());
+            _stack.Undo();
+            Assert.That(settings.BuildTargets, Is.EqualTo("Windows, Linux"));
+        }
+
+        // A new title owes the removal of the compiled translations at the next save; its undo owes them back
+        [Test]
+        public void ANewTitleRemovesTheCompiledTranslationsAtTheSave()
+        {
+            var translation = new Translation("French", _game.Settings.GameTextLanguage);
+            _game.Translations.Add(translation);
+            string compiled = Path.Combine(ProjectFormat.OUTPUT_DIRECTORY, ProjectFormat.DATA_OUTPUT_DIRECTORY, translation.CompiledFileName);
+            Directory.CreateDirectory(Path.GetDirectoryName(compiled));
+            File.WriteAllBytes(compiled, new byte[] { 1, 2, 3 });
+            Assert.That(_project.Save(null), Is.True);
+
+            Set("GameName", "Another title");
+            Assert.That(File.Exists(compiled), Is.True, "nothing removed before the save");
+            Assert.That(_project.Save(null), Is.True);
+            Assert.That(File.Exists(compiled), Is.False);
+
+            _stack.Undo();
+            Assert.That(_project.Save(null), Is.True);
+            Assert.That(File.ReadAllBytes(compiled), Is.EqualTo(new byte[] { 1, 2, 3 }), "the undo's save puts it back");
+        }
+
+        // The graphics driver's setter writes the filter: the undo puts the filter back too
+        [Test]
+        public void TheGraphicsDriversUndoPutsTheFilterBack()
+        {
+            RuntimeSetup setup = _game.DefaultSetup;
+            setup.GraphicsFilter = "a filter no driver has";
+            GraphicsDriver driver = setup.GraphicsDriver;
+            GraphicsDriver other = driver == GraphicsDriver.OpenGL ? GraphicsDriver.Software : GraphicsDriver.OpenGL;
+            _stack.Execute(SetPropertiesCommand.Create(_game, "DefaultSetup", new[] { new KeyValuePair<string, object>("GraphicsDriver", other.ToString()) }));
+            Assert.That(setup.GraphicsFilter, Is.Not.EqualTo("a filter no driver has"), "the driver's default filter");
+            _stack.Undo();
+            Assert.That(setup.GraphicsDriver, Is.EqualTo(driver));
+            Assert.That(setup.GraphicsFilter, Is.EqualTo("a filter no driver has"));
+        }
+
         // Each normal GUI's and control's size and place
         private List<string> GuiPlaces()
         {

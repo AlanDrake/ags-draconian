@@ -22,6 +22,58 @@ namespace AGS.Editor.ViewModels
         Child,
         ReadOnly,
         Event,
+        Date,
+        BuildTargets,
+    }
+
+    /// <summary>
+    /// A target of a build targets' cell: its name, whether the value names it, whether this program can build it (one
+    /// that it cannot is listed and marked so), and whether it may be unchecked (the data file is always built).
+    /// </summary>
+    public sealed class BuildTargetChoice
+    {
+        private readonly PropertyRowViewModel _row;
+
+        internal BuildTargetChoice(PropertyRowViewModel row, string name, bool isChecked, bool available, bool fixedOn)
+        {
+            _row = row;
+            Name = name;
+            IsAvailable = available;
+            CanChange = !fixedOn;
+            _isChecked = isChecked;
+        }
+
+        private bool _isChecked;
+
+        public string Name { get; }
+
+        public bool IsAvailable { get; }
+
+        public bool CanChange { get; }
+
+        /// <summary>
+        /// The name, marked when this program cannot build the target.
+        /// </summary>
+        public string Label
+        {
+            get { return IsAvailable ? Name : Name + " (cannot be built here)"; }
+        }
+
+        /// <summary>
+        /// Whether the value names the target; a change commits the row's new list.
+        /// </summary>
+        public bool IsChecked
+        {
+            get { return _isChecked; }
+            set
+            {
+                if (_isChecked != value && CanChange)
+                {
+                    _isChecked = value;
+                    _row.CommitTargets();
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -114,10 +166,13 @@ namespace AGS.Editor.ViewModels
                     return CellKind.File;
                 case PropertyAccess.KIND_CHILD:
                     return CellKind.Child;
+                case PropertyAccess.KIND_DATE:
+                    return CellKind.Date;
+                case PropertyAccess.KIND_BUILD_TARGETS:
+                    return CellKind.BuildTargets;
                 case PropertyAccess.KIND_EVENT:
                 case PropertyAccess.KIND_FUNCTION:
                 case PropertyAccess.KIND_RESOLUTION:
-                case PropertyAccess.KIND_BUILD_TARGETS:
                     return CellKind.Text;
             }
             if (description.TypeName == nameof(Boolean))
@@ -278,6 +333,74 @@ namespace AGS.Editor.ViewModels
         }
 
         /// <summary>
+        /// A date cell's date (the day; the time of the value is kept): null when the objects differ; setting another day
+        /// commits it, in ISO 8601 as get gives a date.
+        /// </summary>
+        public DateTime? DateValue
+        {
+            get
+            {
+                DateTime value;
+                return HasCommonValue && DateTime.TryParse(Value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out value) ?
+                    value : (DateTime?)null;
+            }
+            set
+            {
+                if (_updating || !value.HasValue)
+                {
+                    return;
+                }
+                DateTime? current = DateValue;
+                DateTime day = value.Value.Date;
+                if (current.HasValue && current.Value.Date == day)
+                {
+                    return;
+                }
+                TimeSpan time = current.HasValue ? current.Value.TimeOfDay : TimeSpan.Zero;
+                Commit(day.Add(time).ToString("o", CultureInfo.InvariantCulture));
+            }
+        }
+
+        /// <summary>
+        /// A build targets' cell's targets: the data file first, then the targets that this program knows
+        /// (BuildTargetsInfo's registered ones) and those the value names, each checked where the value names it.
+        /// </summary>
+        public IReadOnlyList<BuildTargetChoice> TargetChoices
+        {
+            get
+            {
+                if (Kind != CellKind.BuildTargets)
+                {
+                    return Array.Empty<BuildTargetChoice>();
+                }
+                IReadOnlyList<string> named = EditRules.TargetNames(Value);
+                var available = new HashSet<string>(BuildTargetsInfo.GetAvailableBuildTargetNames());
+                var names = new List<string> { BuildTargetsInfo.DATAFILE_TARGET_NAME };
+                names.AddRange(BuildTargetsInfo.GetRegisteredBuildTargetNames(true).Concat(named)
+                    .Where(name => name != BuildTargetsInfo.DATAFILE_TARGET_NAME).Distinct().OrderBy(name => name, StringComparer.Ordinal));
+                return names.Select(name => name == BuildTargetsInfo.DATAFILE_TARGET_NAME ?
+                    new BuildTargetChoice(this, name, true, true, true) :
+                    new BuildTargetChoice(this, name, named.Contains(name), available.Contains(name), false)).ToList();
+            }
+        }
+
+        private IReadOnlyList<BuildTargetChoice> _shownTargets;
+
+        /// <summary>
+        /// The targets the cell shows, made again when the value changes.
+        /// </summary>
+        public IReadOnlyList<BuildTargetChoice> ShownTargets
+        {
+            get { return _shownTargets ?? (_shownTargets = TargetChoices); }
+        }
+
+        // A target checked or unchecked: the list of the checked ones, the data file left to the setter
+        internal void CommitTargets()
+        {
+            Commit(string.Join(", ", ShownTargets.Where(choice => choice.IsChecked && choice.CanChange).Select(choice => choice.Name)));
+        }
+
+        /// <summary>
         /// The choice shown; choosing another commits it.
         /// </summary>
         public string ChoiceValue
@@ -350,8 +473,10 @@ namespace AGS.Editor.ViewModels
             {
                 _updating = false;
             }
+            _shownTargets = null;
             foreach (string name in new[] { nameof(Value), nameof(HasCommonValue), nameof(Refusal), nameof(SwatchArgb), nameof(EventTip),
-                nameof(Tip), nameof(EditText), nameof(CheckValue), nameof(ChoiceValue), nameof(Error), nameof(HasError) })
+                nameof(Tip), nameof(EditText), nameof(CheckValue), nameof(ChoiceValue), nameof(Error), nameof(HasError), nameof(DateValue),
+                nameof(ShownTargets) })
             {
                 OnPropertyChanged(name);
             }

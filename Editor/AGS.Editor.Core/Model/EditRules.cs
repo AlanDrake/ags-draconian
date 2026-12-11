@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.IO;
 using System.Linq;
 
 namespace AGS.Editor
@@ -34,9 +35,6 @@ namespace AGS.Editor
                 Reason = "the game's text format: set does not change it, as no command does: a change converts every script's file " +
                     "and saves the project, which cannot be undone; a game of this editor is " +
                     "UTF-8, the one format it offers, and the upgrade of an older project converts it" },
-            new RefusedProperty { Type = typeof(Settings), Name = nameof(Settings.BuildTargets),
-                Reason = "the platforms the game is built for: set does not change them yet; they are chosen in the editor's general " +
-                    "settings, which offer only the platforms this editor can build" },
             new RefusedProperty { Type = typeof(Font), Name = nameof(Font.FontFileName),
                 Reason = "the file a font is made from: set does not change it yet; it is changed in the editor's font pane, which " +
                     "reads the file" },
@@ -61,6 +59,8 @@ namespace AGS.Editor
             new SetterSideEffect { Type = typeof(Character), Name = nameof(Character.UniformMovementSpeed), AlsoWritten = new[] { "MovementSpeedX", "MovementSpeedY" } },
             // The switch of an object's own baseline is the baseline: 1 when it is turned on, 0 when off
             new SetterSideEffect { Type = typeof(RoomObject), Name = nameof(RoomObject.BaselineOverridden), AlsoWritten = new[] { "Baseline" } },
+            // A graphics driver keeps the filter where it has it, else gives its default one
+            new SetterSideEffect { Type = typeof(RuntimeSetup), Name = nameof(RuntimeSetup.GraphicsDriver), AlsoWritten = new[] { nameof(RuntimeSetup.GraphicsFilter) } },
         };
 
         /// <summary>
@@ -301,11 +301,35 @@ namespace AGS.Editor
         }
 
         /// <summary>
+        /// Why the value of the game's build targets is refused, or null: a name that is neither a target that this editor
+        /// knows (BuildTargetsInfo's registered targets, the data file among them) nor one that the project names now (a
+        /// load keeps a target that the editor cannot build). The data file is always built: the setter keeps it out of a
+        /// list of other targets and makes an empty list the data file alone.
+        /// </summary>
+        public static string BuildTargetsRefusal(Settings settings, string value)
+        {
+            var known = new SortedSet<string>(BuildTargetsInfo.GetRegisteredBuildTargetNames(true), StringComparer.Ordinal);
+            known.Add(BuildTargetsInfo.DATAFILE_TARGET_NAME);
+            known.UnionWith(TargetNames(settings.BuildTargets));
+            string unknown = TargetNames(value).FirstOrDefault(name => !known.Contains(name));
+            return unknown == null ? null : "There is no build target \"" + unknown + "\": the targets are " + string.Join(", ", known) + ".";
+        }
+
+        /// <summary>
+        /// The names of a value of the build targets, as the setter splits it.
+        /// </summary>
+        public static IReadOnlyList<string> TargetNames(string value)
+        {
+            return (value ?? string.Empty).Split(Types.Utilities.StringListSeparators, StringSplitOptions.RemoveEmptyEntries)
+                .Select(name => name.Trim()).Where(name => name.Length > 0).ToList();
+        }
+
+        /// <summary>
         /// The message that refuses a script name that another object uses, or null: with the cases of the
         /// types that the script also knows by another name (a character cEgo declares EGO, a GUI gMain
         /// declares MAIN; a view's and a sprite's names are declared in upper case); a global variable's name
         /// (GlobalVariableNameRefusal), a custom property's (SchemaItemNameRefusal) and a folder's (FolderNameRefusal)
-        /// too. A dialog's name, which
+        /// too, and the names of the game's build targets (BuildTargetsRefusal). A dialog's name, which
         /// names its files, is also refused when the move of its files would fail (ProjectDialogs.RenameRefusal:
         /// a file in their place, a .bkp left over). A set checks it on the value asked for, before anything is
         /// written; the grid's side after the grid wrote it, before the follow-up moves a file.
@@ -313,6 +337,10 @@ namespace AGS.Editor
         public static string CheckName(Game game, object target, string propertyName, object value)
         {
             string name = value as string ?? string.Empty;
+            if (target is Settings && propertyName == nameof(Settings.BuildTargets))
+            {
+                return BuildTargetsRefusal((Settings)target, name);
+            }
             bool used;
             if (target is Character && propertyName == "ScriptName")
             {
@@ -607,11 +635,26 @@ namespace AGS.Editor
                     GameColors.RemapColorProperties(game, (color, isBackgroundColor) => before[next++]);
                 };
             }
+            // A new title: the save folder follows it, and the next save removes the compiled translations, whose files hold
+            // the old title (the WinForms pane removes them at once)
             if (settings != null && propertyName == "GameName")
             {
                 string folder = settings.SaveGameFolderName;
                 settings.SaveGameFolderName = settings.GameName;
-                return () => settings.SaveGameFolderName = folder;
+                List<string> compiled = game.Translations.Select(t => Path.Combine(ProjectFormat.OUTPUT_DIRECTORY,
+                    ProjectFormat.DATA_OUTPUT_DIRECTORY, t.CompiledFileName)).ToList();
+                foreach (string file in compiled)
+                {
+                    ProjectFileChanges.Remove(game, file);
+                }
+                return () =>
+                {
+                    for (int i = compiled.Count - 1; i >= 0; --i)
+                    {
+                        ProjectFileChanges.Restore(game, compiled[i]);
+                    }
+                    settings.SaveGameFolderName = folder;
+                };
             }
 
             // A room's description and Debug only are also the game's room's (Game.agf), which the game's list

@@ -235,6 +235,7 @@ namespace AGS.Editor
         public const string KIND_FONT_SIZE = "fontsize";
         public const string KIND_RESOLUTION = "resolution";
         public const string KIND_BUILD_TARGETS = "buildtargets";
+        public const string KIND_DATE = "date";
 
         /// <summary>
         /// The name of an object's custom properties, its child object (EntityPaths: the owner's path and
@@ -283,6 +284,10 @@ namespace AGS.Editor
                     return KIND_LIST;
                 }
             }
+            if (descriptor.PropertyType == typeof(DateTime))
+            {
+                return KIND_DATE;
+            }
             return null;
         }
 
@@ -328,6 +333,8 @@ namespace AGS.Editor
                     return "A width and a height in pixels: \"640 x 480\".";
                 case KIND_BUILD_TARGETS:
                     return "The platforms the game is built for, by name, separated by commas: \"Windows, Linux\"; the data file is always built.";
+                case KIND_DATE:
+                    return "A date and time, in ISO 8601 as get gives it (2027-01-02T00:00:00.0000000); a date alone (2027-01-02) is taken.";
                 case KIND_CHILD:
                     return "The object's custom properties: the child object at its path with /" + CUSTOM_PROPERTIES + " added, which describe, " +
                         "get and set take; get gives that path.";
