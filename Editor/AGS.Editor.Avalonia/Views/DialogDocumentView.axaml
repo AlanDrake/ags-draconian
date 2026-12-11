@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AGS.Editor.ViewModels"
+             xmlns:views="using:AGS.Editor.Views"
+             x:Class="AGS.Editor.Views.DialogDocumentView"
+             x:DataType="vm:DialogDocumentViewModel">
+  <!-- A dialog's document, as the WinForms dialog pane: above, its options (the number, the text in a text box, Show
+       and Say in check boxes, a refusal under the text) with New option and Delete last option; below, the dialog's
+       script in the script pane's view. The code-behind commits a text on Enter and when its box loses the focus,
+       Escape puts the text back, and tells the model when the script has the focus -->
+  <Grid RowDefinitions="Auto,*,4,2*">
+    <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="4" Margin="4">
+      <Button Content="New option" Command="{Binding NewOptionCommand}" />
+      <Button Content="Delete last option" Command="{Binding DeleteLastOptionCommand}" />
+    </StackPanel>
+    <ScrollViewer Grid.Row="1">
+      <ItemsControl x:Name="OptionList" x:FieldModifier="public" ItemsSource="{Binding Options}" Margin="4,0">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:DialogOptionRowViewModel">
+            <Grid ColumnDefinitions="32,*,Auto,Auto" RowDefinitions="Auto,Auto" Margin="0,2">
+              <TextBlock Grid.Column="0" Text="{Binding Number}" VerticalAlignment="Center" />
+              <TextBox Grid.Column="1" x:Name="OptionText" Text="{Binding Text.EditText}" ToolTip.Tip="{Binding Text.Tip}" />
+              <CheckBox Grid.Column="2" Content="Show" IsChecked="{Binding Show.CheckValue}" Margin="8,0" />
+              <CheckBox Grid.Column="3" Content="Say" IsChecked="{Binding Say.CheckValue}" Margin="8,0" />
+              <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" Foreground="Red" TextWrapping="Wrap"
+                         Text="{Binding Text.Error}" IsVisible="{Binding Text.HasError}" />
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+    <GridSplitter Grid.Row="2" ResizeDirection="Rows" />
+    <views:ScriptDocumentView Grid.Row="3" x:Name="ScriptView" x:FieldModifier="public" DataContext="{Binding ScriptPart}" />
+  </Grid>
+</UserControl>

@@ -376,9 +376,16 @@ namespace AGS.Editor.ViewModels
             }
         }
 
-        // A message's script at its line, or at its event's function
+        // A message's script at its line, or at its event's function; a dialog's ("Dialog <ID>", as the tools name a
+        // dialog's script) in its document
         private bool OpenOutputLine(OutputLineViewModel line)
         {
+            Dialog dialog = DialogOfScriptName(line.ScriptName);
+            if (dialog != null)
+            {
+                OpenDialog(dialog).ScriptPart.GoToLine(Math.Max(1, line.LineNumber));
+                return true;
+            }
             Script script = ScriptOfFile(line.ScriptName);
             if (script == null)
             {
@@ -397,6 +404,19 @@ namespace AGS.Editor.ViewModels
                 document.Select(body);
             }
             return true;
+        }
+
+        // The dialog of a script's name "Dialog <ID>" (the tools' name of a dialog's script), or null
+        private Dialog DialogOfScriptName(string scriptName)
+        {
+            const string prefix = "Dialog ";
+            if (Project == null || string.IsNullOrEmpty(scriptName) || !scriptName.StartsWith(prefix, StringComparison.Ordinal) ||
+                !int.TryParse(scriptName.Substring(prefix.Length), System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out int id))
+            {
+                return null;
+            }
+            return Project.Game.Dialogs.FirstOrDefault(d => d.ID == id);
         }
 
         // A module's script or header, or a room's script (loaded as its node loads it), by its file's name

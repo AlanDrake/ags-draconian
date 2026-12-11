@@ -303,16 +303,12 @@ namespace AGS.Editor.ViewModels
             return RunTreeCommand(() => up ? ProjectTreeCommands.MoveUp(Project.Game, node) : ProjectTreeCommands.MoveDown(Project.Game, node)) != null;
         }
 
-        // After a command: a script document whose script the game no longer has (its module deleted) is closed, its text
-        // put into the script first, so that an undo brings the module back with it; the undo does not open it again
+        // After a command: a document whose object the game no longer holds (DocumentViewModel.IsHeldBy: a deleted script
+        // module or dialog) is closed, a script's text put into its script first, so that an undo brings the module or
+        // the dialog back with it; the undo does not open it again
         private void CloseDocumentsOfGoneObjects()
         {
-            var scripts = new HashSet<Script>(Project.Game.RootScriptFolder.AllScriptsFlat);
-            foreach (IRoom room in Project.Game.RootRoomFolder.AllItemsFlat.Where(r => r.Script != null))
-            {
-                scripts.Add(room.Script);
-            }
-            foreach (ScriptDocumentViewModel document in Documents.OfType<ScriptDocumentViewModel>().Where(d => !scripts.Contains(d.Script)).ToList())
+            foreach (DocumentViewModel document in Documents.Where(d => !d.IsHeldBy(Project.Game)).ToList())
             {
                 CloseDocument(document);
             }

@@ -24,8 +24,8 @@ namespace AGS.Editor.Views
     /// OnUpdateUI): a list of names after three letters, digits, '_' or a space, a member list after '.', a tip after
     /// '(' and ',' outside a string or a comment, which ')' and '}' close; Ctrl+Space lists every name; the keys
     /// AUTOCOMPLETE_ACCEPT_KEYS choose the selected entry and are typed after it, ')', '}', ';' and a space close the
-    /// list; Escape closes either. A space follows a typed ',' and Enter indents as the line before, one step more after
-    /// '{' (the WinForms pane's defaults).
+    /// list; Escape closes either. A space follows a typed ',' (not in a dialog's script) and Enter indents as the line
+    /// before, one step more after '{' (the WinForms pane's defaults). The view is also a dialog document's script part.
     /// </summary>
     public partial class ScriptDocumentView : UserControl
     {
@@ -183,7 +183,7 @@ namespace AGS.Editor.Views
             else if (typed == '(' || typed == ',')
             {
                 bool inside = _model.InsideStringOrComment(area.Caret.Offset - 1);
-                if (typed == ',' && !inside)
+                if (typed == ',' && !inside && _model.SpaceAfterComma)
                 {
                     area.Document.Insert(area.Caret.Offset, " ");
                 }

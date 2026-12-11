@@ -10,13 +10,17 @@ using AvaloniaEdit.Document;
 namespace AGS.Editor.ViewModels
 {
     /// <summary>
-    /// A script open as a document, as the WinForms editor's script pane: a module's header or script, or a room's script.
-    /// The document holds its text and its own undo; the text goes into Script.Text (which marks the script modified)
-    /// through CopyIntoScript alone, which the window's model calls at a save, at a refresh of the scripts and when the
-    /// document closes. A script edit is no command of the project's stack. The completion list, the call tips and "go
-    /// to definition" are ScriptCompletion's over the document (ScriptText), whose declarations come from a copy of the
-    /// script made from the document's text when it changed and a list or a tip is asked, as the WinForms pane makes its
-    /// script's before a list.
+    /// A script open as a document, as the WinForms editor's script pane: a module's header or script, or a room's script;
+    /// or a dialog's script, the script part of its document (DialogDocumentViewModel).
+    /// The document holds its text and its own undo; the text goes into the script's Text (which marks the script
+    /// modified) through CopyIntoScript alone, which the window's model calls at a save, at a refresh of the scripts and
+    /// when the document closes. A script edit is no command of the project's stack. The completion list, the call tips
+    /// and "go to definition" are ScriptCompletion's over the document (ScriptText), whose declarations come from a copy of
+    /// the script made from the document's text when it changed and a list or a tip is asked, as the WinForms pane makes
+    /// its script's before a list. A dialog's script has what the WinForms dialog pane's editor has of these
+    /// (DialogEditor.InitScintilla): the list and the tips on an indented line only (its other lines are the dialog's own
+    /// commands), "this" of the type Dialog, the game's headers' names and the script's keywords, no declarations of its
+    /// own, no space typed after a comma; no tip under the pointer.
     /// </summary>
     public sealed class ScriptDocumentViewModel : DocumentViewModel, IDisposable
     {
@@ -25,17 +29,23 @@ namespace AGS.Editor.ViewModels
         public const int AUTOCOMPLETE_MINIMUM_WORD_LENGTH = 3;
         private const string COMMENT_LINE = "//";
 
+        // The type of "this" in a dialog's script (DialogEditor.InitScintilla)
+        private const string DIALOG_THIS_TYPE = "Dialog";
+
         private readonly ScriptHeaders _headers;
         private readonly ScriptText _text;
         private Script _data;
         private bool _dataStale = true;
         private int _caretOffset;
 
-        public ScriptDocumentViewModel(Game game, ScriptHeaders headers, Script script, int? roomNumber)
+        /// <summary>
+        /// script: a module's or a room's Script, or a dialog's DialogScript; roomNumber: the room of a room's script.
+        /// </summary>
+        public ScriptDocumentViewModel(Game game, ScriptHeaders headers, IScript script, int? roomNumber)
         {
             Game = game;
             _headers = headers;
-            Script = script;
+            Source = script;
             RoomNumber = roomNumber;
             Document = new TextDocument(script.Text ?? string.Empty);
             Document.UndoStack.MarkAsOriginalFile();
@@ -49,11 +59,64 @@ namespace AGS.Editor.ViewModels
             Completion = new ScriptCompletion(_text, () => _headers.All(RoomNumber).Select(h => (IScript)(h == Script && _data != null ? _data : h)),
                 () => Game.Settings);
             Completion.AddKeywords(Constants.SCRIPT_KEY_WORDS);
+            if (IsDialogScript)
+            {
+                Completion.FixedTypeForThis = DIALOG_THIS_TYPE;
+            }
         }
 
         public Game Game { get; }
 
-        public Script Script { get; }
+        /// <summary>
+        /// The script edited: a Script, or a dialog's DialogScript.
+        /// </summary>
+        public IScript Source { get; }
+
+        /// <summary>
+        /// The module's or the room's script; null for a dialog's.
+        /// </summary>
+        public Script Script
+        {
+            get { return Source as Script; }
+        }
+
+        /// <summary>
+        /// The script is a dialog's.
+        /// </summary>
+        public bool IsDialogScript
+        {
+            get { return Source is DialogScript; }
+        }
+
+        /// <summary>
+        /// A space follows a typed ',' (the WinForms panes' default; not in a dialog's script).
+        /// </summary>
+        public bool SpaceAfterComma
+        {
+            get { return !IsDialogScript; }
+        }
+
+        // The script's text and its modified mark, of either class
+        private string SourceText
+        {
+            get { return Source.Text; }
+            set
+            {
+                if (Source is DialogScript dialogScript)
+                {
+                    dialogScript.Text = value;
+                }
+                else
+                {
+                    Script.Text = value;
+                }
+            }
+        }
+
+        private bool SourceModified
+        {
+            get { return Source is DialogScript dialogScript ? dialogScript.Modified : Script.Modified; }
+        }
 
         /// <summary>
         /// The room whose script this is; null for a module's.
@@ -77,14 +140,27 @@ namespace AGS.Editor.ViewModels
         /// </summary>
         public event EventHandler UndoChanged;
 
-        public static string IdOf(Script script)
+        public static string IdOf(IScript script)
         {
             return ID_PREFIX + script.FileName.Replace('\\', '/');
         }
 
         public override string Id
         {
-            get { return IdOf(Script); }
+            get { return IdOf(Source); }
+        }
+
+        /// <summary>
+        /// The script is a module's of the game, a room's, or a dialog's of the game.
+        /// </summary>
+        public override bool IsHeldBy(Game game)
+        {
+            if (IsDialogScript)
+            {
+                return game.Dialogs.Any(dialog => dialog.Script == Source);
+            }
+            return game.RootScriptFolder.AllScriptsFlat.Contains(Script) ||
+                game.RootRoomFolder.AllItemsFlat.Any(room => room.Script == Script);
         }
 
         /// <summary>
@@ -92,7 +168,7 @@ namespace AGS.Editor.ViewModels
         /// </summary>
         public override string Title
         {
-            get { return Path.GetFileName(Script.FileName) + (IsUnsaved ? " *" : string.Empty); }
+            get { return Path.GetFileName(Source.FileName) + (IsUnsaved ? " *" : string.Empty); }
         }
 
         /// <summary>
@@ -108,7 +184,7 @@ namespace AGS.Editor.ViewModels
         /// </summary>
         public bool IsUnsaved
         {
-            get { return IsModified || Script.Modified; }
+            get { return IsModified || SourceModified; }
         }
 
         /// <summary>
@@ -163,7 +239,7 @@ namespace AGS.Editor.ViewModels
         {
             if (IsModified)
             {
-                Script.Text = Document.Text;
+                SourceText = Document.Text;
                 Document.UndoStack.MarkAsOriginalFile();
             }
             OnPropertyChanged(nameof(Title));
@@ -175,9 +251,9 @@ namespace AGS.Editor.ViewModels
         /// </summary>
         public void ScriptReadAgain()
         {
-            if (!IsModified && Document.Text != Script.Text)
+            if (!IsModified && Document.Text != SourceText)
             {
-                Document.Text = Script.Text;
+                Document.Text = SourceText;
                 Document.UndoStack.ClearAll();
                 Document.UndoStack.MarkAsOriginalFile();
             }
@@ -200,17 +276,40 @@ namespace AGS.Editor.ViewModels
             _dataStale = true;
         }
 
-        // The declarations of the document's text, as the WinForms pane makes its script's before a list
+        // The declarations of the document's text, as the WinForms pane makes its script's before a list; a dialog's
+        // script has none of its own (its pane's source has no declarations made)
         private void MakeDataCurrent()
         {
             if (!_dataStale && _data != null)
             {
                 return;
             }
-            _data = new Script(Script.FileName, Document.Text, Script.IsHeader);
-            AutoComplete.ConstructCache(_data, _headers.ImportedFor(Script, RoomNumber));
-            Completion.Source = Script.IsHeader ? null : _data;
+            if (IsDialogScript)
+            {
+                _data = new Script(Source.FileName, string.Empty, false);
+                AutoComplete.ConstructCache(_data, null);
+                Completion.Source = _data;
+            }
+            else
+            {
+                _data = new Script(Script.FileName, Document.Text, Script.IsHeader);
+                AutoComplete.ConstructCache(_data, _headers.ImportedFor(Script, RoomNumber));
+                Completion.Source = Script.IsHeader ? null : _data;
+            }
             _dataStale = false;
+        }
+
+        // A dialog script's line that does not start with a space or a tab is a dialog command: no list and no tip
+        // there (ScintillaWrapper.IgnoringCurrentLine)
+        private bool IgnoresCaretLine()
+        {
+            if (!IsDialogScript)
+            {
+                return false;
+            }
+            DocumentLine line = Document.GetLineByOffset(Math.Clamp(CaretOffset, 0, Document.TextLength));
+            char first = line.Length > 0 ? Document.GetCharAt(line.Offset) : ' ';
+            return line.Length == 0 || (first != ' ' && first != '\t');
         }
 
         /// <summary>
@@ -218,18 +317,30 @@ namespace AGS.Editor.ViewModels
         /// </summary>
         public CompletionList ListAtCaret(int minimumLength)
         {
+            if (IgnoresCaretLine())
+            {
+                return null;
+            }
             MakeDataCurrent();
             return Completion.ListAtCaret(minimumLength);
         }
 
         public CallTip CallTipAtCaret()
         {
+            if (IgnoresCaretLine())
+            {
+                return null;
+            }
             MakeDataCurrent();
             return Completion.CallTipAtCaret();
         }
 
         public CallTip HoverTipAt(int position)
         {
+            if (IsDialogScript)
+            {
+                return null;
+            }
             MakeDataCurrent();
             return Completion.HoverTipAt(position);
         }

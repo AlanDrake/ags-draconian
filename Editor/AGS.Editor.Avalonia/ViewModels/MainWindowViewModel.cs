@@ -79,11 +79,28 @@ namespace AGS.Editor.ViewModels
         }
 
         /// <summary>
-        /// The active document when it is a script's; null otherwise.
+        /// The active document when it is a script's, or the script part of the active dialog document while it has the
+        /// focus; null otherwise.
         /// </summary>
         public ScriptDocumentViewModel ActiveScript
         {
-            get { return _activeDocument as ScriptDocumentViewModel; }
+            get
+            {
+                return _activeDocument as ScriptDocumentViewModel ??
+                    (_activeDocument is DialogDocumentViewModel dialog && dialog.ScriptFocused ? dialog.ScriptPart : null);
+            }
+        }
+
+        /// <summary>
+        /// The script documents and the dialog documents' script parts: their text goes into their scripts at a save, a
+        /// build, a refresh and a close.
+        /// </summary>
+        private IEnumerable<ScriptDocumentViewModel> ScriptDocuments
+        {
+            get
+            {
+                return Documents.OfType<ScriptDocumentViewModel>().Concat(Documents.OfType<DialogDocumentViewModel>().Select(d => d.ScriptPart));
+            }
         }
 
         /// <summary>
@@ -151,7 +168,7 @@ namespace AGS.Editor.ViewModels
             RefreshScripts();
             var told = new System.IO.StringWriter();
             bool saved = Project.Save(new TextUserMessages(told));
-            foreach (ScriptDocumentViewModel script in Documents.OfType<ScriptDocumentViewModel>())
+            foreach (ScriptDocumentViewModel script in ScriptDocuments)
             {
                 script.ScriptStateChanged();
             }
@@ -172,7 +189,7 @@ namespace AGS.Editor.ViewModels
         /// </summary>
         public ScriptRefresh RefreshScripts()
         {
-            foreach (ScriptDocumentViewModel script in Documents.OfType<ScriptDocumentViewModel>())
+            foreach (ScriptDocumentViewModel script in ScriptDocuments)
             {
                 script.CopyIntoScript();
             }
@@ -225,8 +242,7 @@ namespace AGS.Editor.ViewModels
                 return null;
             }
             ScriptRefresh refresh = ProjectScripts.RefreshFromDisk(Project.Game);
-            foreach (ScriptDocumentViewModel script in Documents.OfType<ScriptDocumentViewModel>()
-                .Where(document => refresh.ReadAgain.Contains(document.Script)))
+            foreach (ScriptDocumentViewModel script in ScriptDocuments.Where(document => refresh.ReadAgain.Contains(document.Source)).ToList())
             {
                 script.ScriptReadAgain();
             }
@@ -238,7 +254,8 @@ namespace AGS.Editor.ViewModels
         }
 
         /// <summary>
-        /// Whether a script holds what its file does not: a script document's text, or a script modified in memory.
+        /// Whether a script holds what its file does not: a script document's text (a dialog document's script part's
+        /// too), or a script modified in memory, a dialog's included.
         /// </summary>
         public bool ScriptsUnsaved
         {
@@ -248,8 +265,9 @@ namespace AGS.Editor.ViewModels
                 {
                     return false;
                 }
-                return Documents.OfType<ScriptDocumentViewModel>().Any(document => document.IsUnsaved) ||
+                return ScriptDocuments.Any(document => document.IsUnsaved) ||
                     Project.Game.RootScriptFolder.AllScriptsFlat.Any(script => script.Modified) ||
+                    Project.Game.Dialogs.Any(dialog => dialog.Script.Modified) ||
                     Project.Game.RootRoomFolder.AllItemsFlat.Any(room => room.Script != null && room.Script.Modified);
             }
         }
@@ -356,9 +374,13 @@ namespace AGS.Editor.ViewModels
             {
                 list.Refresh();
             }
+            foreach (DialogDocumentViewModel dialog in Documents.OfType<DialogDocumentViewModel>())
+            {
+                dialog.Refresh();
+            }
             // the game's names may have changed: the generated header is made again
             _scriptHeaders.Invalidate();
-            foreach (ScriptDocumentViewModel script in Documents.OfType<ScriptDocumentViewModel>())
+            foreach (ScriptDocumentViewModel script in ScriptDocuments)
             {
                 script.HeadersChanged();
                 script.ScriptStateChanged();
@@ -458,6 +480,23 @@ namespace AGS.Editor.ViewModels
                     }
                 };
             }
+            foreach (DialogDocumentViewModel added in (e.NewItems ?? new object[0]).OfType<DialogDocumentViewModel>())
+            {
+                added.ScriptPart.UndoChanged += (s, args) =>
+                {
+                    if (ActiveScript == added.ScriptPart)
+                    {
+                        UndoRedoChanged();
+                    }
+                };
+                added.PropertyChanged += (s, args) =>
+                {
+                    if (args.PropertyName == nameof(DialogDocumentViewModel.ScriptFocused) && ActiveDocument == added)
+                    {
+                        ActiveScriptChanged();
+                    }
+                };
+            }
             foreach (ListDocumentViewModel added in (e.NewItems ?? new object[0]).OfType<ListDocumentViewModel>())
             {
                 added.SelectionChanged += (s, args) =>
@@ -538,13 +577,7 @@ namespace AGS.Editor.ViewModels
                 {
                     return;
                 }
-                UndoRedoChanged();
-                OnPropertyChanged(nameof(ActiveScript));
-                OnPropertyChanged(nameof(IsScriptActive));
-                GoToLineCommand?.Refresh();
-                ToggleLineCommentCommand?.Refresh();
-                GoToDefinitionCommand?.Refresh();
-                SwitchScriptCommand?.Refresh();
+                ActiveScriptChanged();
                 if (_activeDocument is RoomDocumentViewModel room)
                 {
                     SelectFromRoom(room);
@@ -559,6 +592,18 @@ namespace AGS.Editor.ViewModels
                     Properties.Select(Array.Empty<object>());
                 }
             }
+        }
+
+        // The Edit menu's Undo and Redo and the Script menu follow the active script
+        private void ActiveScriptChanged()
+        {
+            UndoRedoChanged();
+            OnPropertyChanged(nameof(ActiveScript));
+            OnPropertyChanged(nameof(IsScriptActive));
+            GoToLineCommand?.Refresh();
+            ToggleLineCommentCommand?.Refresh();
+            GoToDefinitionCommand?.Refresh();
+            SwitchScriptCommand?.Refresh();
         }
 
         /// <summary>
@@ -601,11 +646,16 @@ namespace AGS.Editor.ViewModels
         /// Opens what a node of the tree stands for, as a double click or Enter does: a room's "Edit room" leaf
         /// (a node without children that holds the room) opens the room as a document, General Settings, Default
         /// Setup and the lip sync open as sheets (PropertySheetDocumentViewModel), the global variables, the text
-        /// parser and the custom property schema as lists (ListDocumentViewModel); an open one's document comes to the
-        /// front. Returns the document, or null for a node that opens nothing yet.
+        /// parser and the custom property schema as lists (ListDocumentViewModel), a dialog as its document
+        /// (DialogDocumentViewModel); an open one's document comes to the front. Returns the document, or null for a node
+        /// that opens nothing yet.
         /// </summary>
         public DocumentViewModel OpenNode(ProjectTreeNode node)
         {
+            if (node != null && Project != null && node.Item is Dialog dialog)
+            {
+                return OpenDialog(dialog);
+            }
             if (node != null && Project != null && ListDocumentViewModel.IsList(Project.Game, node.Item))
             {
                 DocumentViewModel list = Documents.FirstOrDefault(d => d.Id == node.ID);
@@ -643,6 +693,21 @@ namespace AGS.Editor.ViewModels
                 return null;
             }
             return OpenRoom(room.Number);
+        }
+
+        /// <summary>
+        /// Opens the dialog as a document, or brings its document to the front.
+        /// </summary>
+        public DialogDocumentViewModel OpenDialog(Dialog dialog)
+        {
+            DialogDocumentViewModel document = Documents.OfType<DialogDocumentViewModel>().FirstOrDefault(d => d.Dialog == dialog);
+            if (document == null)
+            {
+                document = new DialogDocumentViewModel(Project.Game, Project.Changes, _scriptHeaders, dialog, RunTreeCommand);
+                Documents.Add(document);
+            }
+            ActiveDocument = document;
+            return document;
         }
 
         /// <summary>
@@ -842,6 +907,11 @@ namespace AGS.Editor.ViewModels
             {
                 script.CopyIntoScript();
                 script.Dispose();
+            }
+            else if (document is DialogDocumentViewModel dialog)
+            {
+                dialog.ScriptPart.CopyIntoScript();
+                dialog.Dispose();
             }
             Documents.RemoveAt(index);
             if (ActiveDocument == document || ActiveDocument == null)
