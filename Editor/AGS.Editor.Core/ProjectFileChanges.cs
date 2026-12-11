@@ -177,8 +177,10 @@ namespace AGS.Editor
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is AGSEditorException)
                 {
-                    messages.ShowMessage("The save could not " + Describe(change) + ": " + ex.Message + " This and the changes of files after it " +
-                        "are made at the next save.", MessageBoxIconType.Warning);
+                    // An AGSEditorException says the way out; a file that cannot be read or written is held, or locked
+                    string wayOut = ex is AGSEditorException ? "" : " If another program holds the file, close it; then save again.";
+                    messages.ShowMessage("The save could not " + Describe(change) + ": " + ex.Message + wayOut + " This and the changes " +
+                        "of files after it are made at the next save.", MessageBoxIconType.Warning);
                     return false;
                 }
                 change.Done = true;
@@ -230,7 +232,8 @@ namespace AGS.Editor
                     {
                         if (File.Exists(change.Target))
                         {
-                            throw new AGSEditorException(change.Target + " is on disk already.");
+                            throw new AGSEditorException(change.Target + " is on disk already: move that file away or delete it, then " +
+                                "save again.");
                         }
                         string directory = Path.GetDirectoryName(change.Target);
                         if (directory.Length > 0)
@@ -247,7 +250,8 @@ namespace AGS.Editor
                 default:
                     if (!File.Exists(change.File))
                     {
-                        throw new AGSEditorException(change.File + " is not on disk.");
+                        throw new AGSEditorException(change.File + " is not on disk: give the audio clip another source (its " +
+                            "SourceFileName), delete the clip, or undo what made it (an import, a new source), then save again.");
                     }
                     Directory.CreateDirectory(Path.GetDirectoryName(change.Target));
                     FileOperations.CopyFileAndSetDestinationWritable(change.File, change.Target);

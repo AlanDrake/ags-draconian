@@ -125,7 +125,8 @@ namespace AGS.Editor
             var host = new TestProject.SaveHost();
             Assert.That(ProjectFile.Save(_game, host, null), Is.False);
 
-            Assert.That(host.Messages.Single(), Does.Contain("move second.txt to taken.txt").And.Contain("next save"));
+            Assert.That(host.Messages.Single(), Does.Contain("move second.txt to taken.txt").And.Contain("move that file away")
+                .And.Contain("next save"));
             Assert.That(File.Exists(Path.Combine(_project.Directory, "first.txt")), Is.False, "made before the failure");
             Assert.That(_game.OwedFileChanges.Pending.Select(c => c.File), Is.EqualTo(new[] { "second.txt", "Game.agf.user" }));
             Assert.That(_project.GameFileIsCurrent(), Is.False, "nothing more written");
@@ -133,6 +134,18 @@ namespace AGS.Editor
             File.Delete(Path.Combine(_project.Directory, "taken.txt"));
             Assert.That(_project.Save(null), Is.True);
             Assert.That(File.ReadAllText(Path.Combine(_project.Directory, "taken.txt")), Is.EqualTo("the second file"));
+        }
+
+        // A copy whose source is gone says the way out
+        [Test]
+        public void ACopyWhoseSourceIsGoneSaysTheWayOut()
+        {
+            ProjectFileChanges.Copy(_game, "gone.ogg", Path.Combine(ProjectFormat.AUDIO_CACHE_DIRECTORY, "au000001.ogg"));
+            _project.Enter();
+            var host = new TestProject.SaveHost();
+            Assert.That(ProjectFile.Save(_game, host, null), Is.False);
+            Assert.That(host.Messages.Single(), Does.Contain("gone.ogg is not on disk").And.Contain("delete the clip").And.Contain("undo"));
+            _game.OwedFileChanges.Pending.Clear();
         }
 
         // A save of a project that owes nothing writes what it wrote before: the files are those of the first save
