@@ -352,6 +352,10 @@ namespace AGS.Editor.ViewModels
             {
                 sheet.Grid.Reload();
             }
+            foreach (ListDocumentViewModel list in Documents.OfType<ListDocumentViewModel>())
+            {
+                list.Refresh();
+            }
             // the game's names may have changed: the generated header is made again
             _scriptHeaders.Invalidate();
             foreach (ScriptDocumentViewModel script in Documents.OfType<ScriptDocumentViewModel>())
@@ -375,7 +379,7 @@ namespace AGS.Editor.ViewModels
             }
             var targets = new List<object>();
             string roomLine = null;
-            // General Settings and Default Setup are shown by their documents (OpenNode), not by this grid
+            // General Settings, Default Setup and the lip sync are shown by their documents (OpenNode), not by this grid
             nodes = nodes.Where(node => !PropertySheetDocumentViewModel.IsSheet(Project.Game, node.Item)).ToList();
             foreach (ProjectTreeNode node in nodes)
             {
@@ -432,6 +436,16 @@ namespace AGS.Editor.ViewModels
             Properties.Select(new[] { target ?? document.Room }, objects);
         }
 
+        // A list document's selection, which the grid shows: the selected rows' elements (the properties they share);
+        // the list above the grid holds every row's
+        private void SelectFromList(ListDocumentViewModel document)
+        {
+            if (Properties != null)
+            {
+                Properties.Select(document.SelectedItems, document.Rows.Select(row => row.Item).ToList());
+            }
+        }
+
         private void DocumentsChanged(object sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
         {
             foreach (ScriptDocumentViewModel added in (e.NewItems ?? new object[0]).OfType<ScriptDocumentViewModel>())
@@ -441,6 +455,16 @@ namespace AGS.Editor.ViewModels
                     if (ActiveDocument == added)
                     {
                         UndoRedoChanged();
+                    }
+                };
+            }
+            foreach (ListDocumentViewModel added in (e.NewItems ?? new object[0]).OfType<ListDocumentViewModel>())
+            {
+                added.SelectionChanged += (s, args) =>
+                {
+                    if (ActiveDocument == added)
+                    {
+                        SelectFromList(added);
                     }
                 };
             }
@@ -525,6 +549,10 @@ namespace AGS.Editor.ViewModels
                 {
                     SelectFromRoom(room);
                 }
+                else if (_activeDocument is ListDocumentViewModel list)
+                {
+                    SelectFromList(list);
+                }
                 else if (_activeDocument is PropertySheetDocumentViewModel && Properties != null)
                 {
                     // the sheet shows its object: the side grid shows nothing
@@ -571,12 +599,24 @@ namespace AGS.Editor.ViewModels
 
         /// <summary>
         /// Opens what a node of the tree stands for, as a double click or Enter does: a room's "Edit room" leaf
-        /// (a node without children that holds the room) opens the room as a document, General Settings and Default
-        /// Setup open as sheets (PropertySheetDocumentViewModel); an open one's document comes to the front. Returns
-        /// the document, or null for a node that opens nothing yet.
+        /// (a node without children that holds the room) opens the room as a document, General Settings, Default
+        /// Setup and the lip sync open as sheets (PropertySheetDocumentViewModel), the global variables, the text
+        /// parser and the custom property schema as lists (ListDocumentViewModel); an open one's document comes to the
+        /// front. Returns the document, or null for a node that opens nothing yet.
         /// </summary>
         public DocumentViewModel OpenNode(ProjectTreeNode node)
         {
+            if (node != null && Project != null && ListDocumentViewModel.IsList(Project.Game, node.Item))
+            {
+                DocumentViewModel list = Documents.FirstOrDefault(d => d.Id == node.ID);
+                if (list == null)
+                {
+                    list = new ListDocumentViewModel(Project.Game, node, RunTreeCommand, () => Dialogs);
+                    Documents.Add(list);
+                }
+                ActiveDocument = list;
+                return list;
+            }
             if (node != null && Project != null && PropertySheetDocumentViewModel.IsSheet(Project.Game, node.Item))
             {
                 DocumentViewModel sheet = Documents.FirstOrDefault(d => d.Id == node.ID);

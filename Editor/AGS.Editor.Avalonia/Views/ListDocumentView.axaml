@@ -1,0 +1,67 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AGS.Editor.ViewModels"
+             x:Class="AGS.Editor.Views.ListDocumentView"
+             x:DataType="vm:ListDocumentViewModel">
+  <!-- A list document: its commands above (New, Delete, and the text parser's Add synonym and Find word), the
+       columns' headers, then a row of each element, each column as wide as its header's. The code-behind gives the
+       selection to the model and back, and takes Insert and Del -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.cell">
+      <Setter Property="Width" Value="200" />
+      <Setter Property="Margin" Value="4,0" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ListBox#Rows ListBoxItem">
+      <Setter Property="MinHeight" Value="24" />
+      <Setter Property="Padding" Value="4,0" />
+    </Style>
+  </UserControl.Styles>
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="4" Margin="4">
+      <Button Content="New" Command="{Binding NewCommand}" ToolTip.Tip="Insert" />
+      <Button Content="Delete" Command="{Binding DeleteCommand}" ToolTip.Tip="Del" />
+      <Button Content="Add synonym" Command="{Binding AddSynonymCommand}" IsVisible="{Binding HasParserCommands}" />
+      <Button Content="Find word..." Command="{Binding FindWordCommand}" IsVisible="{Binding HasParserCommands}" />
+    </StackPanel>
+    <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Columns}" Margin="4,0">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <StackPanel Orientation="Horizontal" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="x:String">
+          <TextBlock Classes="cell" Text="{Binding}" FontWeight="Bold" />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <ListBox x:Name="Rows" x:FieldModifier="public" ItemsSource="{Binding Rows}" SelectionMode="Multiple">
+      <ListBox.ContextMenu>
+        <ContextMenu>
+          <MenuItem Header="New" InputGesture="Insert" Command="{Binding NewCommand}" />
+          <MenuItem Header="Delete" InputGesture="Delete" Command="{Binding DeleteCommand}" />
+          <MenuItem Header="Add synonym" Command="{Binding AddSynonymCommand}" IsVisible="{Binding HasParserCommands}" />
+          <MenuItem Header="Find word..." Command="{Binding FindWordCommand}" IsVisible="{Binding HasParserCommands}" />
+        </ContextMenu>
+      </ListBox.ContextMenu>
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:ListRowViewModel">
+          <ItemsControl ItemsSource="{Binding Cells}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <TextBlock Classes="cell" Text="{Binding}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</UserControl>

@@ -100,6 +100,10 @@ namespace AGS.Editor.Views
             {
                 return new ScriptDocumentView { DataContext = document };
             }
+            if (document is ListDocumentViewModel)
+            {
+                return new ListDocumentView { DataContext = document };
+            }
             return new RoomDocumentView { DataContext = document };
         }
 

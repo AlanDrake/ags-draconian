@@ -40,6 +40,15 @@ namespace AGS.Editor
                 Shown.Add(text);
                 return Task.FromResult(Answer ?? choices.FirstOrDefault());
             }
+
+            // What a prompt is answered with
+            public string PromptAnswer;
+
+            public Task<string> Prompt(string text, string value)
+            {
+                Shown.Add(text);
+                return Task.FromResult(PromptAnswer);
+            }
         }
 
         private RecordingDialogs _dialogs;
