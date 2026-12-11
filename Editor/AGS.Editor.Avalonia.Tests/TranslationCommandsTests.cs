@@ -69,6 +69,35 @@ namespace AGS.Editor
             Assert.That(Model.Project.Game.HeldRooms, Is.Empty, "the rooms read for the pass let go");
         }
 
+        // A save that fails stops Update and Make default: the messages say so, the history stays
+        [AvaloniaTest]
+        public void AFailedSaveStopsUpdateAndMakeDefault()
+        {
+            Show();
+            Translation translation = NewSavedTranslation();
+            Run(Node("Characters"), MainWindowViewModel.NEW_FOLDER);
+            Model.CancelRename();
+            string gameFile = Path.Combine(_projectDir, ProjectFormat.GAME_FILE_NAME);
+            File.SetAttributes(gameFile, FileAttributes.ReadOnly);
+            try
+            {
+                CompileMessages messages = Done(Model.UpdateTranslations(new[] { translation }));
+                Assert.That(messages.Select(m => m.Message), Is.EqualTo(new[] { ProjectTranslations.NOT_SAVED }));
+                Assert.That(Model.Output.Lines.Select(l => l.Text), Has.Member(ProjectTranslations.NOT_SAVED));
+                Assert.That(_dialogs.Shown.Last(), Is.EqualTo(MainWindowViewModel.TRANSLATIONS_NOT_UPDATED));
+                Assert.That(Model.CanUndo, Is.True, "the history kept");
+
+                messages = Done(Model.MakeDefaultLanguage(translation));
+                Assert.That(messages.Select(m => m.Message), Is.EqualTo(new[] { ProjectTranslations.NOT_SAVED }));
+                Assert.That(_dialogs.Shown.Last(), Is.EqualTo(ProjectTranslations.NOT_SAVED));
+                Assert.That(Model.CanUndo, Is.True);
+            }
+            finally
+            {
+                File.SetAttributes(gameFile, FileAttributes.Normal);
+            }
+        }
+
         // Compile runs the tools' po2tra on the source into Compiled/Data
         [AvaloniaTest]
         public void CompileRunsTheToolsPo2tra()

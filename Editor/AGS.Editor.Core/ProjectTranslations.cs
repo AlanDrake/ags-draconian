@@ -13,11 +13,18 @@ namespace AGS.Editor
     /// a translation's Update, Compile and Make default language (the editor's TranslationsComponent's), which no
     /// command makes: Update saves the project and writes the sources, Make default replaces the game's texts and
     /// re-keys every translation; neither can be undone, so their caller forgets the history (CommandStack.Clear) and
-    /// asks before. A long part runs through runLong when it is given (the caller's busy dialog or progress view).
+    /// asks before. A long part runs through runLong when it is given (the caller's busy dialog or progress view). Both
+    /// save the project first (saveProject, which says whether it saved): a save that fails stops them before anything
+    /// is read, replaced or written, and their caller keeps the history.
     /// </summary>
     public static class ProjectTranslations
     {
         private const string TRANSLATION_SOURCE_FILE_LEGACY_EXTENSION = ".trs";
+
+        /// <summary>
+        /// The error of Update and Make default when the project's save before them failed.
+        /// </summary>
+        public const string NOT_SAVED = "The project could not be saved: nothing was done to the translations or the game's texts.";
 
         /// <summary>
         /// Writes the empty source file (<name>.po) of each new translation (made by a command: modified, without a
@@ -37,18 +44,23 @@ namespace AGS.Editor
         }
 
         /// <summary>
-        /// Update (Update all): saves the project first (saveProject); reads each translation's source again (one that
+        /// Update (Update all): saves the project first (saveProject; saved: whether it did, and when not, the messages
+        /// hold NOT_SAVED and nothing more is done); reads each translation's source again (one that
         /// cannot be read is left out, its errors in the messages); gathers the game's texts (TranslationGenerator: the
         /// format functions of the scripts' headers, made after the save, the rooms' pass processRooms), and when that has
         /// no error merges
         /// them into each translation (UpdateTranslation) and writes each changed source that can be written (host asks
         /// for write access). Returns the messages.
         /// </summary>
-        public static CompileMessages Update(Game game, IList<Translation> translations, Action saveProject,
+        public static CompileMessages Update(Game game, IList<Translation> translations, Func<bool> saveProject,
             Func<ScriptFormatFunctions> formatFunctions, Action<IGameTextProcessor, CompileMessages> processRooms, IUserMessages host,
-            Func<Func<CompileMessages>, CompileMessages> runLong = null)
+            out bool saved, Func<Func<CompileMessages>, CompileMessages> runLong = null)
         {
-            saveProject();
+            saved = saveProject();
+            if (!saved)
+            {
+                return new CompileMessages(new CompileError(NOT_SAVED));
+            }
 
             List<Translation> translationsToUpdate = new List<Translation>();
             // reload current translations, in case the trs files were modified externally
@@ -221,19 +233,23 @@ namespace AGS.Editor
         }
 
         /// <summary>
-        /// Make default language: saves the project first (saveProject); with every translation's source writable (host
+        /// Make default language: saves the project first (saveProject; a save that fails is NOT_SAVED in the messages and
+        /// nothing more is done); with every translation's source writable (host
         /// asks) and this one read without an error, replaces the game's texts with its translations (TextImporter, the
         /// rooms' pass processRooms) and re-keys every translation to the new texts and writes it
         /// (UpdateAllTranslationsWithNewDefaultText). replaced: whether the texts were replaced; false when a source is
         /// not writable or this one has errors (in the messages), and nothing was changed. The caller refreshes what it
         /// shows of the game and saves the project again.
         /// </summary>
-        public static CompileMessages MakeDefault(Game game, Translation translation, Action saveProject,
+        public static CompileMessages MakeDefault(Game game, Translation translation, Func<bool> saveProject,
             Action<IGameTextProcessor, CompileMessages> processRooms, IUserMessages host, out bool replaced,
             Func<Func<CompileMessages>, CompileMessages> runLong = null)
         {
             replaced = false;
-            saveProject();
+            if (!saveProject())
+            {
+                return new CompileMessages(new CompileError(NOT_SAVED));
+            }
 
             if (!FileOperations.CanWriteFiles(game.Translations.Select(t => t.FileName).ToList(), host))
             {

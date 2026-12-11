@@ -21,6 +21,7 @@ namespace AGS.Editor.ViewModels
         public const string TRANSLATIONS_NOT_UPDATED = "Translation(s) update failed. Check the output window for details.";
         public const string TRANSLATION_NOT_READ = "There were errors when loading the translation. Please consult the output window for details.";
         public const string GAME_TEXT_REPLACED = "Game text replaced with the translation text.";
+        public const string GAME_TEXT_REPLACED_NOT_SAVED = "Game text replaced with the translation text, but the project could not be saved: save it again.";
 
         // The rooms' pass of the game texts: the core's, over the rooms held in memory and read for it
         private void ProcessAllRoomTexts(IGameTextProcessor processor, CompileMessages errors)
@@ -55,19 +56,23 @@ namespace AGS.Editor.ViewModels
                 return null;
             }
             CompileMessages messages;
+            bool saved;
             Output.Clear();
             IsBuilding = true;
             try
             {
-                messages = ProjectTranslations.Update(Project.Game, translations, () => Save(),
+                messages = ProjectTranslations.Update(Project.Game, translations, Save,
                     () => ScriptFormatFunctions.FromHeaders(_scriptHeaders.All(null)), ProcessAllRoomTexts, new DialogMessages(this),
-                    RunLong("Updating the translation(s)"));
+                    out saved, RunLong("Updating the translation(s)"));
             }
             finally
             {
                 IsBuilding = false;
             }
-            Project.Changes.Clear();
+            if (saved)
+            {
+                Project.Changes.Clear();
+            }
             AfterCommand();
             Output.Show(messages);
             Dialogs?.ShowMessage(messages.HasErrors ? TRANSLATIONS_NOT_UPDATED : TRANSLATIONS_UPDATED);
@@ -116,7 +121,7 @@ namespace AGS.Editor.ViewModels
             IsBuilding = true;
             try
             {
-                messages = ProjectTranslations.MakeDefault(Project.Game, translation, () => Save(), ProcessAllRoomTexts,
+                messages = ProjectTranslations.MakeDefault(Project.Game, translation, Save, ProcessAllRoomTexts,
                     new DialogMessages(this), out replaced, RunLong("Replacing the game's text"));
             }
             finally
@@ -128,7 +133,7 @@ namespace AGS.Editor.ViewModels
                 if (messages.HasErrors)
                 {
                     Output.Show(messages);
-                    Dialogs?.ShowMessage(TRANSLATION_NOT_READ);
+                    Dialogs?.ShowMessage(messages.Any(m => m.Message == ProjectTranslations.NOT_SAVED) ? ProjectTranslations.NOT_SAVED : TRANSLATION_NOT_READ);
                 }
                 return messages;
             }
@@ -140,8 +145,7 @@ namespace AGS.Editor.ViewModels
             }
             AfterCommand();
             Output.Show(messages);
-            Save();
-            Dialogs?.ShowMessage(GAME_TEXT_REPLACED);
+            Dialogs?.ShowMessage(Save() ? GAME_TEXT_REPLACED : GAME_TEXT_REPLACED_NOT_SAVED);
             return messages;
         }
 

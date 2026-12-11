@@ -46,10 +46,17 @@ namespace AGS.Editor
             ProjectSamples.ResetSharedState();
         }
 
-        private void Save()
+        private bool Save()
         {
             _saves++;
             Assert.That(_project.Save(null), Is.True);
+            return true;
+        }
+
+        private bool FailedSave()
+        {
+            _saves++;
+            return false;
         }
 
         private void ProcessRooms(IGameTextProcessor processor, CompileMessages errors)
@@ -82,8 +89,10 @@ namespace AGS.Editor
         public void UpdateAddsTheNewTextsAndMarksOrRemovesTheGoneOnes()
         {
             Translation french = AddTranslation("French", ("A door", "Une porte"), ("Gone, translated", "Parti"), ("Gone, empty", ""));
+            bool saved;
             CompileMessages messages = ProjectTranslations.Update(_game, new[] { french }, Save, () => null, ProcessRooms,
-                new TestProject.SaveHost());
+                new TestProject.SaveHost(), out saved);
+            Assert.That(saved, Is.True);
 
             Assert.That(messages.HasErrors, Is.False, string.Join(Environment.NewLine, messages.Select(m => m.Message)));
             Assert.That(_saves, Is.EqualTo(1), "the project saved first");
@@ -118,6 +127,29 @@ namespace AGS.Editor
             Assert.That(german["Une porte"].Value, Is.EqualTo("Eine Tür"));
             Dictionary<string, TranslationEntry> frenchNow = Read("French");
             Assert.That(frenchNow["Une porte"].Value, Is.Empty, "its own text is now the source text");
+        }
+
+        // A save that fails before Update or Make default stops them: nothing read, replaced or written
+        [Test]
+        public void AFailedSaveStopsUpdateAndMakeDefault()
+        {
+            Translation french = AddTranslation("French", ("A door", "Une porte"), ("Gone, empty", ""));
+            byte[] source = File.ReadAllBytes(french.FileName);
+            bool saved;
+            CompileMessages messages = ProjectTranslations.Update(_game, new[] { french }, FailedSave, () => null, ProcessRooms,
+                new TestProject.SaveHost(), out saved);
+            Assert.That(saved, Is.False);
+            Assert.That(messages.Single().Message, Is.EqualTo(ProjectTranslations.NOT_SAVED));
+            Assert.That(File.ReadAllBytes(french.FileName), Is.EqualTo(source));
+            Assert.That(_game.HeldRooms, Is.Empty, "no room read");
+
+            bool replaced;
+            messages = ProjectTranslations.MakeDefault(_game, french, FailedSave, ProcessRooms, new TestProject.SaveHost(), out replaced);
+            Assert.That(replaced, Is.False);
+            Assert.That(messages.Single().Message, Is.EqualTo(ProjectTranslations.NOT_SAVED));
+            Assert.That(_game.HeldRooms, Is.Empty);
+            Assert.That(File.ReadAllBytes(french.FileName), Is.EqualTo(source));
+            Assert.That(_saves, Is.EqualTo(2));
         }
 
         [Test]

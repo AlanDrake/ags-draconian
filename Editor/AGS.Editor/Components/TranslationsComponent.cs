@@ -74,11 +74,15 @@ namespace AGS.Editor.Components
 
         private void DoTranslationUpdate(IList<Translation> translations)
         {
-            CompileMessages messages = ProjectTranslations.Update(_agsEditor.CurrentGame, translations, () => _agsEditor.SaveGameFiles(),
+            bool saved;
+            CompileMessages messages = ProjectTranslations.Update(_agsEditor.CurrentGame, translations, _agsEditor.SaveGameFiles,
                 () => ScriptFormatFunctions.FromHeaders(_agsEditor.GetAllScriptHeaders()), _agsEditor.RunProcessAllGameTextsEvent,
-                _guiController, work => RunBusy("Please wait while the translation(s) are updated...", work));
-            // No command: what the commands changed before is saved, and their undo is not taken after this
-            _agsEditor.Changes.Clear();
+                _guiController, out saved, work => RunBusy("Please wait while the translation(s) are updated...", work));
+            if (saved)
+            {
+                // No command: what the commands changed before is saved, and their undo is not taken after this
+                _agsEditor.Changes.Clear();
+            }
             _guiController.ShowOutputPanel(messages);
             if (!messages.HasErrors)
                 _guiController.ShowMessage("Translation(s) updated.", MessageBoxIcon.Information);
@@ -89,7 +93,7 @@ namespace AGS.Editor.Components
         private void ReplaceGameTextWithTranslation(Translation translation)
         {
             bool replaced;
-            CompileMessages errors = ProjectTranslations.MakeDefault(_agsEditor.CurrentGame, translation, () => _agsEditor.SaveGameFiles(),
+            CompileMessages errors = ProjectTranslations.MakeDefault(_agsEditor.CurrentGame, translation, _agsEditor.SaveGameFiles,
                 _agsEditor.RunProcessAllGameTextsEvent, _guiController, out replaced,
                 work => RunBusy("Please wait while the game text is replaced...", work));
             if (!replaced)
