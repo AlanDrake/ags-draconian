@@ -1,5 +1,4 @@
-﻿using AGS.Editor.Components;
-using AGS.Types;
+﻿using AGS.Types;
 using NUnit.Framework;
 using System;
 using System.Collections.Generic;
@@ -7,8 +6,6 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
-using static System.Net.Mime.MediaTypeNames;
-using static System.Windows.Forms.VisualStyles.VisualStyleElement.TaskbarClock;
 
 namespace AGS.Editor
 {
