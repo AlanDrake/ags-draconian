@@ -87,6 +87,23 @@ namespace AGS.Editor
             Assert.That(Directory.Exists(Path.Combine("Compiled", "Data")), Is.True);
         }
 
+        // The replace of a path's base, relative to the project's folder (the WinForms editor's "Replace source paths")
+        [Test]
+        public void APathsBaseIsReplacedRelativeToTheProject()
+        {
+            string newPath;
+            Assert.That(ProjectPaths.ReplacePathBaseProjectRelative("Sounds/door.ogg", "Sounds", "Moved/Audio", _projectDir, out newPath), Is.True);
+            Assert.That(newPath, Is.EqualTo("Moved/Audio/door.ogg"));
+            Assert.That(ProjectPaths.ReplacePathBaseProjectRelative(Path.Combine(_projectDir, "Sounds", "b.ogg"), Path.Combine(_projectDir, "Sounds"),
+                "Other", _projectDir, out newPath), Is.True);
+            Assert.That(newPath, Is.EqualTo("Other/b.ogg"), "an absolute path in the project");
+            Assert.That(ProjectPaths.ReplacePathBaseProjectRelative("Music/theme.ogg", "Sounds", "Moved", _projectDir, out newPath), Is.False);
+            Assert.That(newPath, Is.EqualTo("Music/theme.ogg"), "a path not under the old base stays");
+            string outside = Path.Combine(Path.GetTempPath(), "elsewhere");
+            Assert.That(ProjectPaths.ReplacePathBaseProjectRelative("Sounds/door.ogg", "Sounds", outside, _projectDir, out newPath), Is.True);
+            Assert.That(newPath, Is.EqualTo(Path.Combine(outside, "door.ogg")), "a new base outside the project stays absolute");
+        }
+
         [Test]
         public void SourcePathsInTheProjectFolderBecomeRelative()
         {

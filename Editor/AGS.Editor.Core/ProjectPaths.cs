@@ -110,6 +110,60 @@ namespace AGS.Editor
             return string.Format("{0}{1:X6}{2}", COMPILED_AUDIO_FILENAME_PREFIX, index, Path.GetExtension(sourceFileName));
         }
 
+        /// <summary>
+        /// Replaces "oldBase" parent part of the "path" with the "newBase", assigns "newPath" and returns a result.
+        /// If "path" does not contain "oldBase", then fails.
+        /// </summary>
+        public static bool ReplacePathBase(string path, string oldBase, string newBase, out string newPath)
+        {
+            Uri oldBaseUri = new Uri(oldBase + Path.DirectorySeparatorChar);
+            Uri pathUri = new Uri(path);
+            if (!oldBaseUri.IsBaseOf(pathUri))
+            {
+                newPath = path;
+                return false;
+            }
+
+            Uri relativeUri = pathUri.MakeRelativeUri(oldBaseUri);
+            Uri newBaseUri = new Uri(newBase + Path.DirectorySeparatorChar);
+            Uri absoluteUri;
+            if (Uri.TryCreate(newBaseUri, relativeUri, out absoluteUri))
+            {
+                if (pathUri.IsFile)
+                    newPath = Path.Combine(absoluteUri.LocalPath, Path.GetFileName(path));
+                else
+                    newPath = absoluteUri.LocalPath;
+                return true;
+            }
+            newPath = path;
+            return false;
+        }
+
+        /// <summary>
+        /// ReplacePathBase of paths that may be relative to the project's folder (projectDirectory): the result relative
+        /// to it where it is inside it. False, and the path as it was, when the path is not under oldBase.
+        /// </summary>
+        public static bool ReplacePathBaseProjectRelative(string path, string oldBase, string newBase, string projectDirectory,
+            out string newPath)
+        {
+            string originalPath = path;
+            if (!Path.IsPathRooted(oldBase))
+                oldBase = Path.Combine(projectDirectory, oldBase);
+            if (!Path.IsPathRooted(newBase))
+                newBase = Path.Combine(projectDirectory, newBase);
+            if (!Path.IsPathRooted(path))
+                path = Path.Combine(projectDirectory, path);
+
+            if (!ReplacePathBase(path, oldBase, newBase, out newPath))
+            {
+                newPath = originalPath;
+                return false;
+            }
+
+            newPath = GetRelativeToBasePath(newPath, projectDirectory);
+            return true;
+        }
+
         public static string GetCacheFileName(int index, string sourceFileName)
         {
             return Path.Combine(ProjectFormat.AUDIO_CACHE_DIRECTORY, GetCacheFileNameWithoutPath(index, sourceFileName));

@@ -604,7 +604,8 @@ namespace AGS.Editor.Components
                     continue;
 
                 string newPath;
-                if (Utilities.ReplacePathBaseProjectRelative(clip.SourceFileName, replaceDirs.Item1, replaceDirs.Item2, out newPath))
+                if (ProjectPaths.ReplacePathBaseProjectRelative(clip.SourceFileName, replaceDirs.Item1, replaceDirs.Item2,
+                    _agsEditor.CurrentGame.DirectoryPath, out newPath))
                 {
                     clip.SourceFileName = newPath;
                     itemCount++;

@@ -1300,7 +1300,8 @@ namespace AGS.Editor
                     continue;
 
                 string newPath;
-                 if (Utilities.ReplacePathBaseProjectRelative(sprite.SourceFile, replaceDirs.Item1, replaceDirs.Item2, out newPath))
+                 if (ProjectPaths.ReplacePathBaseProjectRelative(sprite.SourceFile, replaceDirs.Item1, replaceDirs.Item2,
+                     Factory.AGSEditor.CurrentGame.DirectoryPath, out newPath))
                 {
                     sprite.SourceFile = newPath;
                     itemCount++;
