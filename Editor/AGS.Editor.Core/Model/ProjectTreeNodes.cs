@@ -405,7 +405,7 @@ namespace AGS.Editor
             }
             var children = new List<ProjectTreeNode>
             {
-                Leaf("DummySpeechNode", "Speech", "AGSAudioSpeechIcon", null),
+                Leaf(ProjectTreeCommands.SPEECH_NODE_ID, "Speech", "AGSAudioSpeechIcon", null),
                 new ProjectTreeNode("AudioTypesFolderNode", "Types", FIXED_FOLDER_ICON, game.AudioClipTypes, false, types, "AudioClipTypes"),
             };
             string path = EntityPaths.FOLDERS + "/AudioClips";

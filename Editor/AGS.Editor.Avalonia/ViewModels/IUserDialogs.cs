@@ -26,6 +26,15 @@ namespace AGS.Editor.ViewModels
         }
 
         /// <summary>
+        /// The files the user chose to open, several allowed, of the patterns ("*.ogg") under the filter's name; empty when
+        /// the dialog was closed without a choice (a dialogs' object without file dialogs answers so).
+        /// </summary>
+        Task<IReadOnlyList<string>> OpenFiles(string title, string filterName, IReadOnlyList<string> patterns)
+        {
+            return Task.FromResult<IReadOnlyList<string>>(new string[0]);
+        }
+
+        /// <summary>
         /// A dialog is open (an MCP server call is refused meanwhile); a dialogs' object that opens none says no.
         /// </summary>
         bool IsShowing

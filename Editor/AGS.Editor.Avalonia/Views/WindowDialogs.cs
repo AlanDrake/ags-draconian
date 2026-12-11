@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using AGS.Editor.ViewModels;
 using Avalonia.Controls;
+using Avalonia.Platform.Storage;
 
 namespace AGS.Editor.Views
 {
@@ -55,6 +56,30 @@ namespace AGS.Editor.Views
             }
             var window = new PromptWindow { DataContext = new PromptViewModel(text, value) };
             return Showing(window.ShowDialog<string>(_owner));
+        }
+
+        public async Task<IReadOnlyList<string>> OpenFiles(string title, string filterName, IReadOnlyList<string> patterns)
+        {
+            if (MessageCapture.TryCaptureQuestion(title))
+            {
+                return new string[0];
+            }
+            var options = new FilePickerOpenOptions
+            {
+                Title = title,
+                AllowMultiple = true,
+                FileTypeFilter = new[] { new FilePickerFileType(filterName) { Patterns = patterns.ToList() } },
+            };
+            _open++;
+            try
+            {
+                IReadOnlyList<IStorageFile> files = await _owner.StorageProvider.OpenFilePickerAsync(options);
+                return files.Select(file => file.TryGetLocalPath()).Where(path => path != null).ToList();
+            }
+            finally
+            {
+                _open--;
+            }
         }
 
         // Counts the dialog as open until it closed

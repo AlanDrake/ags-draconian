@@ -1,6 +1,7 @@
 ﻿using AGS.Types;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 
 namespace AGS.Editor
@@ -97,6 +98,16 @@ namespace AGS.Editor
         UpdateAllTranslations,
         /// <summary>ProjectTranslations.Compile of every translation.</summary>
         CompileAllTranslations,
+        /// <summary>Audio files chosen by the user made clips of the node's folder (AddAudioFiles).</summary>
+        AddAudioFiles,
+        /// <summary>The clips' sources under a base the user gives moved to another (ProjectAudio.ReplaceSourcePaths).</summary>
+        ReplaceAudioSourcePaths,
+        /// <summary>Every clip's source copied over its cache file (ProjectAudio.ReimportAll).</summary>
+        ReimportAllAudio,
+        /// <summary>The node's clip's source copied over its cache file (ProjectAudio.Reimport).</summary>
+        ReimportAudioClip,
+        /// <summary>The message of how speech is imported (SPEECH_HELP).</summary>
+        SpeechHelp,
     }
 
     /// <summary>
@@ -125,6 +136,17 @@ namespace AGS.Editor
     {
         public const string NEW_FOLDER = "New folder";
         private const string TRANSLATIONS = "Translations";
+        private const string AUDIO_CLIPS = "AudioClips";
+
+        /// <summary>
+        /// The ID of the audio's fixed Speech node (ProjectTreeNodes).
+        /// </summary>
+        public const string SPEECH_NODE_ID = "DummySpeechNode";
+
+        /// <summary>
+        /// The WinForms editor's message of the Speech node.
+        /// </summary>
+        public const string SPEECH_HELP = "You create voice speech files by placing them in the Speech sub-folder in explorer, and they must have special names corresponding to the line of text that they represent.\n\nPlease look up 'Voice Speech' in the help file for details.";
 
         // What New makes in each list that the tree shows as a node, with the WinForms menus' labels; the audio clips
         // (a file to choose), rooms and fonts are not made here
@@ -217,14 +239,32 @@ namespace AGS.Editor
 
         /// <summary>
         /// What the node runs that is no command, with the WinForms menus' labels: a translation's Update, Compile and Make
-        /// default language; the translations' node's Update all and Compile all, when there is a translation. Empty for
-        /// another node.
+        /// default language; the translations' node's Update all and Compile all, when there is a translation; the audio's
+        /// node's and a folder's Add audio file(s)..., Replace source paths for audio clips... and Force reimport all
+        /// file(s); a clip's Force Reimport; the Speech node's How do I import speech?. Empty for another node.
         /// </summary>
         public static IReadOnlyList<TreeActionEntry> Actions(Game game, ProjectTreeNode node)
         {
             var actions = new List<TreeActionEntry>();
+            if (node != null && node.ID == SPEECH_NODE_ID)
+            {
+                actions.Add(new TreeActionEntry("How do I import speech?", TreeAction.SpeechHelp));
+                return actions;
+            }
             if (node == null || node.Path == null)
             {
+                return actions;
+            }
+            if (FolderTreeOf(node)?.List == AUDIO_CLIPS)
+            {
+                actions.Add(new TreeActionEntry("Add audio file(s)...", TreeAction.AddAudioFiles));
+                actions.Add(new TreeActionEntry("Replace source paths for audio clips...", TreeAction.ReplaceAudioSourcePaths));
+                actions.Add(new TreeActionEntry("Force reimport all file(s)", TreeAction.ReimportAllAudio));
+                return actions;
+            }
+            if (ListOfElement(node) == AUDIO_CLIPS)
+            {
+                actions.Add(new TreeActionEntry("Force Reimport", TreeAction.ReimportAudioClip));
                 return actions;
             }
             if (node.Path == TRANSLATIONS && game.Translations.Count > 0)
@@ -239,6 +279,44 @@ namespace AGS.Editor
                 actions.Add(new TreeActionEntry("Make default language", TreeAction.MakeDefaultLanguage));
             }
             return actions;
+        }
+
+        /// <summary>
+        /// Add audio file(s)... of an audio folder's node (the audio's node for the root): a clip for each file that is a
+        /// source (ProjectAudio.NewClipsForFiles: its path made relative to the project's folder where it is inside it), put
+        /// into the folder by one ListChangeCommand.Insert; the files that are no source are left out, each with its
+        /// refusal (ProjectAudio.SourceRefusal) in refused. Returns the command, or null when no file is a source.
+        /// </summary>
+        public static ListChangeCommand AddAudioFiles(Game game, ProjectTreeNode node, IEnumerable<string> files,
+            out IReadOnlyList<string> refused)
+        {
+            IFolderTree tree = FolderTreeOf(node);
+            if (tree == null || tree.List != AUDIO_CLIPS)
+            {
+                throw new AGSEditorException((node?.Label ?? "The node") + " is no folder of the audio clips.");
+            }
+            var refusals = new List<string>();
+            var sources = new List<string>();
+            foreach (string file in files)
+            {
+                string source = Path.IsPathRooted(file) ? ProjectPaths.GetRelativeToBasePath(file, game.DirectoryPath) : file;
+                string refusal = ProjectAudio.SourceRefusal(source);
+                if (refusal != null)
+                {
+                    refusals.Add(refusal);
+                }
+                else
+                {
+                    sources.Add(source);
+                }
+            }
+            refused = refusals;
+            if (sources.Count == 0)
+            {
+                return null;
+            }
+            IList<AudioClip> clips = ProjectAudio.NewClipsForFiles(game, sources, (AudioClipFolder)node.Item);
+            return ListChangeCommand.Insert(game, AUDIO_CLIPS, clips.Cast<object>().ToList(), string.Join("/", Segments(node).Skip(2)));
         }
 
         /// <summary>

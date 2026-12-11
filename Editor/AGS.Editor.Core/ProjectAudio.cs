@@ -133,6 +133,42 @@ namespace AGS.Editor
         }
 
         /// <summary>
+        /// Force reimport all file(s): every clip's source copied over its cache file at once (Reimport). Returns the clips
+        /// whose copy failed.
+        /// </summary>
+        public static IReadOnlyList<AudioClip> ReimportAll(Game game)
+        {
+            return game.RootAudioClipFolder.AllItemsFlat.Where(clip => !Reimport(clip)).ToList();
+        }
+
+        /// <summary>
+        /// Replace source paths for audio clips: one command (a CommandGroup of SetPropertiesCommand, one a clip) that
+        /// gives each clip whose source is under oldBase the same path under newBase (ProjectPaths.ReplacePathBaseProjectRelative:
+        /// relative paths are the project's), as the editor's own; null when no clip's source is under oldBase. The set
+        /// of a source checks it (EditRules: it must be on disk) and owes its copy into the cache to the next save.
+        /// </summary>
+        public static IProjectCommand ReplaceSourcePaths(Game game, string oldBase, string newBase)
+        {
+            var sets = new List<IProjectCommand>();
+            foreach (AudioClip clip in game.RootAudioClipFolder.AllItemsFlat)
+            {
+                string newPath;
+                if (!string.IsNullOrEmpty(clip.SourceFileName) &&
+                    ProjectPaths.ReplacePathBaseProjectRelative(clip.SourceFileName, oldBase, newBase, game.DirectoryPath, out newPath) &&
+                    newPath != clip.SourceFileName)
+                {
+                    sets.Add(SetPropertiesCommand.Create(game, EntityPaths.PathOf(game, clip),
+                        new[] { new KeyValuePair<string, object>(nameof(AudioClip.SourceFileName), newPath) }));
+                }
+            }
+            if (sets.Count == 0)
+            {
+                return null;
+            }
+            return sets.Count == 1 ? sets[0] : new CommandGroup("Replace the source paths of " + sets.Count + " audio clips", sets);
+        }
+
+        /// <summary>
         /// Copies the clip's source over its cache file at once (Force reimport): false when the source is not on disk, the
         /// clip has no cache file's name, or the copy fails.
         /// </summary>

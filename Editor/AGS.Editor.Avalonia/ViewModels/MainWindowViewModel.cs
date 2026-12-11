@@ -647,11 +647,16 @@ namespace AGS.Editor.ViewModels
         /// (a node without children that holds the room) opens the room as a document, General Settings, Default
         /// Setup and the lip sync open as sheets (PropertySheetDocumentViewModel), the global variables, the text
         /// parser and the custom property schema as lists (ListDocumentViewModel), a dialog as its document
-        /// (DialogDocumentViewModel); an open one's document comes to the front. Returns the document, or null for a node
-        /// that opens nothing yet.
+        /// (DialogDocumentViewModel); an open one's document comes to the front; the audio's Speech node shows its
+        /// message. Returns the document, or null for a node that opens nothing (yet).
         /// </summary>
         public DocumentViewModel OpenNode(ProjectTreeNode node)
         {
+            if (node != null && node.ID == ProjectTreeCommands.SPEECH_NODE_ID)
+            {
+                Dialogs?.ShowMessage(ProjectTreeCommands.SPEECH_HELP);
+                return null;
+            }
             if (node != null && Project != null && node.Item is Dialog dialog)
             {
                 return OpenDialog(dialog);

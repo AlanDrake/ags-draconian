@@ -345,7 +345,7 @@ namespace AGS.Editor
             Assert.That(_dialogs.Shown.Last(), Does.Contain("player character"));
             Assert.That(MenuHeaders(NodeOfItem(Model.Project.Game.RootScriptFolder.AllItemsFlat.Single(m => m.Name == "GlobalScript"))), Is.Empty);
             Assert.That(MenuHeaders(Node("Audio", "Types")), Is.EqualTo(new[] { "New audio type" }));
-            Assert.That(MenuHeaders(Node("Audio")), Is.EqualTo(new[] { MainWindowViewModel.NEW_FOLDER }));
+            Assert.That(MenuHeaders(Node("Audio")).Take(1), Is.EqualTo(new[] { MainWindowViewModel.NEW_FOLDER }), "then the audio's actions");
             Assert.That(MenuHeaders(Node("General Settings")), Is.Empty);
             Assert.That(MenuHeaders(Node("Rooms").Children.First(n => n.Item is IRoom)), Is.Empty);
             Assert.That(MenuEntry(CharacterNode("cOne"), MainWindowViewModel.RENAME).Gesture, Is.EqualTo("F2"));

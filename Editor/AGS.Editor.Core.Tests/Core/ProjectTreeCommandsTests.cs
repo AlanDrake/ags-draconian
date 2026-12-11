@@ -78,6 +78,56 @@ namespace AGS.Editor
             Assert.That(ActionLabels(NodeOf("GeneralSettings")), Is.Empty);
         }
 
+        // The audio's actions: its node's and a folder's, a clip's, the Speech node's; none on the types
+        [Test]
+        public void TheAudiosNodesHaveTheirActions()
+        {
+            string[] folder = { "Add audio file(s)...", "Replace source paths for audio clips...", "Force reimport all file(s)" };
+            Assert.That(ActionLabels(NodeOf("AGSAudioClips")), Is.EqualTo(folder));
+            Assert.That(ActionLabels(Node("Folders/AudioClips/SoundsTypeFree")), Is.EqualTo(folder));
+            Assert.That(ActionLabels(Node("AudioClips/aSilence_1sec_01")), Is.EqualTo(new[] { "Force Reimport" }));
+            Assert.That(ActionLabels(NodeOf(ProjectTreeCommands.SPEECH_NODE_ID)), Is.EqualTo(new[] { "How do I import speech?" }));
+            Assert.That(ActionLabels(NodeOf("AudioTypesFolderNode")), Is.Empty);
+        }
+
+        // Add audio file(s): the sources made clips of the folder by one insert, which undo takes out; the refused files
+        // left out with their reasons
+        [Test]
+        public void AudioFilesAreAddedToTheFolder()
+        {
+            _project.Enter();
+            Directory.CreateDirectory("Sounds");
+            File.WriteAllBytes(Path.Combine("Sounds", "door.ogg"), new byte[] { 0x4F, 0x67, 0x67, 0x53 });
+            File.WriteAllBytes(Path.Combine("Sounds", "bell.wav"), new byte[] { 1, 2, 3 });
+            File.WriteAllBytes(Path.Combine("Sounds", "empty.ogg"), new byte[0]);
+            AudioClipFolder folder = _game.RootAudioClipFolder.SubFolders[0];
+            int inFolder = folder.Items.Count;
+            IReadOnlyList<string> refused;
+            ListChangeCommand add = ProjectTreeCommands.AddAudioFiles(_game, Node("Folders/AudioClips/SoundsTypeFree"),
+                new[] { Path.Combine(_testDir, "Project", "Sounds", "door.ogg"), "Sounds/empty.ogg", "Sounds/bell.wav" }, out refused);
+            Assert.That(refused.Single(), Does.Contain("empty.ogg").And.Contain("empty"));
+            _stack.Execute(add);
+            Assert.That(folder.Items.Skip(inFolder).Select(c => (c.ScriptName, c.SourceFileName)),
+                Is.EqualTo(new[] { ("aDoor", "Sounds/door.ogg"), ("aBell", "Sounds/bell.wav") }), "a path in the project made relative");
+            _stack.Undo();
+            Assert.That(folder.Items.Count, Is.EqualTo(inFolder));
+            Assert.That(ProjectTreeCommands.AddAudioFiles(_game, NodeOf("AGSAudioClips"), new[] { "Sounds/empty.ogg" }, out refused), Is.Null);
+        }
+
+        // Replace source paths: one command over the clips under the old base, which one undo takes back
+        [Test]
+        public void TheAudioSourcePathsAreReplacedInOneStep()
+        {
+            _project.Enter();
+            Directory.CreateDirectory("Moved");
+            File.WriteAllBytes(Path.Combine("Moved", "silence-1sec.ogg"), new byte[] { 0x4F, 0x67, 0x67, 0x53 });
+            Assert.That(ProjectAudio.ReplaceSourcePaths(_game, "Elsewhere", "Moved"), Is.Null, "no source under the base");
+            _stack.Execute(ProjectAudio.ReplaceSourcePaths(_game, "Sounds", "Moved"));
+            Assert.That(_game.RootAudioClipFolder.AllItemsFlat.Select(c => c.SourceFileName), Is.All.EqualTo("Moved/silence-1sec.ogg"));
+            _stack.Undo();
+            Assert.That(_game.RootAudioClipFolder.AllItemsFlat.Select(c => c.SourceFileName), Is.All.EqualTo("Sounds/silence-1sec.ogg"));
+        }
+
         [Test]
         public void TheNodesHaveThePathsOfWhatTheyStandFor()
         {

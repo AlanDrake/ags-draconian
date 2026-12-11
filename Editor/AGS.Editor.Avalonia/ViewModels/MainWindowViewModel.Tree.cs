@@ -138,6 +138,7 @@ namespace AGS.Editor.ViewModels
             if (Project != null)
             {
                 RunTranslationAction(action, node);
+                RunAudioAction(action, node);
             }
         }
 

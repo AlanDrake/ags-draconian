@@ -41,14 +41,28 @@ namespace AGS.Editor
                 return Task.FromResult(Answer ?? choices.FirstOrDefault());
             }
 
-            // What a prompt is answered with
+            // What a prompt is answered with: the next of PromptAnswers, else PromptAnswer
             public string PromptAnswer;
+            public readonly Queue<string> PromptAnswers = new Queue<string>();
 
             public Task<string> Prompt(string text, string value)
             {
                 Shown.Add(text);
-                return Task.FromResult(PromptAnswer);
+                return Task.FromResult(PromptAnswers.Count > 0 ? PromptAnswers.Dequeue() : PromptAnswer);
             }
+
+            // The files a file dialog is answered with
+            public IReadOnlyList<string> FilesAnswer = new string[0];
+
+            public Task<IReadOnlyList<string>> OpenFiles(string title, string filterName, IReadOnlyList<string> patterns)
+            {
+                Shown.Add(title);
+                FilePatterns = patterns;
+                return Task.FromResult(FilesAnswer);
+            }
+
+            // The patterns the last file dialog was given
+            public IReadOnlyList<string> FilePatterns;
         }
 
         private RecordingDialogs _dialogs;
