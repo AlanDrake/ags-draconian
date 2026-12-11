@@ -10,8 +10,9 @@ namespace AGS.Editor
     /// <summary>
     /// The follow-ups of the general settings that the WinForms pane ran after its question, in the core: a new color
     /// depth remaps the game's colors and its undo puts every value back; a new resolution alone, or with the GUIs
-    /// resized (ProjectSettings.ResizeAllGUIs) in one step, and their undo; on the sample loaded and saved once, against
-    /// the saved files.
+    /// resized (ProjectSettings.ResizeAllGUIs) in one step, and their undo; the scripts converted to a new text format
+    /// and the save after it (ProjectSettings.ConvertTextEncoding); on the sample loaded and saved once, against the
+    /// saved files.
     /// </summary>
     [TestFixture]
     public class SettingsFollowUpsTests
@@ -81,6 +82,44 @@ namespace AGS.Editor
 
             _stack.Redo();
             Assert.That(Colors(), Is.EqualTo(remapped));
+        }
+
+        // A module's script and header and a room's script written in Latin-1, read in it and written in UTF-8, the game's
+        // format; a room's script loaded before keeps its object; the save after it, and a save that fails
+        [Test]
+        public void TheScriptsAreConvertedToTheGamesTextFormatAndSaved()
+        {
+            System.Text.Encoding latin1 = System.Text.Encoding.GetEncoding("iso-8859-1");
+            ScriptAndHeader module = _game.RootScriptFolder.AllItemsFlat.First(m => m.Name != "GlobalScript");
+            File.WriteAllBytes(module.Script.FileName, latin1.GetBytes("// café\r\n"));
+            File.WriteAllBytes(module.Header.FileName, latin1.GetBytes("// en-tête\r\n"));
+            UnloadedRoom room = _game.FindRoomByID(1);
+            File.WriteAllBytes(room.ScriptFileName, latin1.GetBytes("// pièce\r\n"));
+            room.LoadScript();
+            Script roomScript = room.Script;
+            // the sample lists a room 2 without files: its folder, which the write of its script needs
+            Directory.CreateDirectory(Path.GetDirectoryName(_game.FindRoomByID(2).ScriptFileName));
+            Assert.That(_game.TextEncoding.WebName, Is.EqualTo("utf-8"));
+            int saves = 0;
+
+            CompileMessages messages = ProjectSettings.ConvertTextEncoding(_game, latin1, null, () =>
+            {
+                saves++;
+                return _project.Save(null);
+            });
+
+            Assert.That(messages, Is.Empty);
+            Assert.That(saves, Is.EqualTo(1));
+            Assert.That(File.ReadAllBytes(module.Script.FileName), Is.EqualTo(System.Text.Encoding.UTF8.GetBytes("// café\r\n")));
+            Assert.That(File.ReadAllBytes(module.Header.FileName), Is.EqualTo(System.Text.Encoding.UTF8.GetBytes("// en-tête\r\n")));
+            Assert.That(File.ReadAllBytes(room.ScriptFileName), Is.EqualTo(System.Text.Encoding.UTF8.GetBytes("// pièce\r\n")));
+            Assert.That(module.Script.Text, Is.EqualTo("// café\r\n"));
+            Assert.That(room.Script, Is.SameAs(roomScript), "a room's script that was loaded stays loaded");
+            Assert.That(_game.FindRoomByID(2).Script, Is.Null, "one that was not is let go");
+            Assert.That(Script.TextEncoding.WebName, Is.EqualTo("utf-8"));
+
+            messages = ProjectSettings.ConvertTextEncoding(_game, System.Text.Encoding.UTF8, null, () => false);
+            Assert.That(messages.Single().Message, Is.EqualTo(ProjectSettings.NOT_SAVED));
         }
 
         // Each normal GUI's and control's size and place

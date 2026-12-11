@@ -71,8 +71,6 @@ namespace AGS.Editor.Components
             _guiController.OnScriptChanged += GUIController_OnScriptChanged;
             _guiController.OnGetScriptEditorControl += _guiController_OnGetScriptEditorControl;
             _guiController.ProjectTree.OnAfterLabelEdit += ProjectTree_OnAfterLabelEdit;
-
-            Factory.Events.GameTextEncodingChanged += Events_GameTextEncodingChanged;
         }
 
         private void _guiController_OnGetScriptEditorControl(GetScriptEditorControlEventArgs evArgs)
@@ -997,31 +995,6 @@ namespace AGS.Editor.Components
         protected override IList<ScriptAndHeader> GetFlatList()
         {
             return null;
-        }
-
-        private void Events_GameTextEncodingChanged(GameTextEncodingChangedArgs evArgs)
-        {
-            // Convert all scripts
-            IWorkProgress progress = evArgs.Progress;
-            int total = evArgs.Game.ScriptsAndHeaders.Count;
-            int current = 0;
-            foreach (var script in evArgs.Game.ScriptsAndHeaders)
-            {
-                // TODO: this is ugly, make TextEncoding non-static per script property?
-                // or pass into Load/Save method (but some more changes are necessary)
-                Script.TextEncoding = evArgs.OldEncoding;
-                script.Header.LoadFromDisk();
-                script.Script.LoadFromDisk();
-                Script.TextEncoding = evArgs.Game.TextEncoding;
-                script.Header.Modified = true;
-                script.Header.SaveToDisk();
-                script.Script.Modified = true;
-                script.Script.SaveToDisk();
-
-                if (progress != null)
-                    progress.SetProgress(total, current, $"Game scripts: {current} / {total}", false);
-                current++;
-            }
         }
     }
 }

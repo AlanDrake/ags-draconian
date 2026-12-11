@@ -596,21 +596,19 @@ namespace AGS.Editor
         public void ConvertAllGameTexts(Encoding oldEnc, Encoding newEnc, IWorkProgress progress)
         {
             // TODO: have these messages passed into the function, and used in outer code
-            CompileMessages messages = new CompileMessages();
-            GameTextEncodingChangedArgs evArgs = new GameTextEncodingChangedArgs(Factory.AGSEditor.CurrentGame, oldEnc, progress, messages);
-            Factory.Events.OnGameTextEncodingChanged(evArgs);
-
-            // Save game with a new encoding
-            // TODO: implement passing IWorkProgress and CompileMessages into SaveGameFiles, and counting progress there
-            progress.SetProgress(0, 0, "Saving game files...", false);
-            if (Factory.GUIController.InvokeRequired)
+            ProjectSettings.ConvertTextEncoding(Factory.AGSEditor.CurrentGame, oldEnc, progress, () =>
             {
-                Factory.GUIController.Invoke(new Func<bool>(Factory.AGSEditor.SaveGameFiles));
-            }
-            else
-            {
-                Factory.AGSEditor.SaveGameFiles();
-            }
+                bool saved = false;
+                if (Factory.GUIController.InvokeRequired)
+                {
+                    Factory.GUIController.Invoke(new Action(() => saved = Factory.AGSEditor.SaveGameFiles()));
+                }
+                else
+                {
+                    saved = Factory.AGSEditor.SaveGameFiles();
+                }
+                return saved;
+            });
         }
 
         /// <summary>
@@ -620,13 +618,9 @@ namespace AGS.Editor
         /// This variant of the operation does not save game itself, only separate
         /// components such as scripts.
         /// </summary>
-        /// <param name="game"></param>
-        /// <param name="oldEnc"></param>
-        /// <param name="progress"></param>
         public void ConvertAllGameTextsNoSaveGame(Game game, Encoding oldEnc, IWorkProgress progress, CompileMessages messages)
         {
-            GameTextEncodingChangedArgs evArgs = new GameTextEncodingChangedArgs(game, oldEnc, progress, messages);
-            Factory.Events.OnGameTextEncodingChanged(evArgs);
+            messages.AddRange(ProjectSettings.ConvertTextEncoding(game, oldEnc, progress, null));
         }
 
         /// <summary>

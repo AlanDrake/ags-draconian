@@ -131,7 +131,6 @@ namespace AGS.Editor.Components
             _agsEditor.ProcessAllGameTexts += AGSEditor_ProcessAllGameTexts;
 			_agsEditor.PreDeleteSprite += AGSEditor_PreDeleteSprite;
             Factory.Events.GamePrepareUpgrade += Events_GamePrepareUpgrade;
-            Factory.Events.GameTextEncodingChanged += Events_GameTextEncodingChanged;
             _modifiedChangedHandler = _loadedRoom_RoomModifiedChanged;
             RePopulateTreeView();
         }
@@ -1989,28 +1988,6 @@ namespace AGS.Editor.Components
         private void Events_GamePrepareUpgrade(UpgradeGameEventArgs args)
         {
             args.Tasks.Add(new UpgradeGameRoomsOptionalTask(UpgradeAllRoomsOptional));
-        }
-
-        private void Events_GameTextEncodingChanged(GameTextEncodingChangedArgs evArgs)
-        {
-            // Load and re-save (using new encoding) every room room script
-            // NOTE: there's no need to resave room documents as we always have them saved with UTF-8
-            IWorkProgress progress = evArgs.Progress;
-            int total = evArgs.Game.Rooms.Count;
-            int current = 0;
-            foreach (var room in evArgs.Game.Rooms)
-            {
-                Script.TextEncoding = evArgs.OldEncoding;
-                room.LoadScript();
-                Script.TextEncoding = evArgs.Game.TextEncoding;
-                room.Script.Modified = true;
-                room.Script.SaveToDisk();
-                room.UnloadScript();
-
-                if (progress != null)
-                    progress.SetProgress(total, current, $"Room scripts: {current} / {total}", false);
-                current++;
-            }
         }
 
         private bool CheckOutAllRoomsAndScripts()

@@ -31,8 +31,9 @@ namespace AGS.Editor
         private static readonly RefusedProperty[] RefusedProperties =
         {
             new RefusedProperty { Type = typeof(Settings), Name = nameof(Settings.GameTextEncoding),
-                Reason = "the game's text format: set does not change it yet; it is changed in the editor's general settings, which ask " +
-                    "whether to go on and convert the game's files" },
+                Reason = "the game's text format: set does not change it, as no command does: a change converts every script's file " +
+                    "and saves the project, which cannot be undone; a game of this editor is " +
+                    "UTF-8, the one format it offers, and the upgrade of an older project converts it" },
             new RefusedProperty { Type = typeof(Settings), Name = nameof(Settings.BuildTargets),
                 Reason = "the platforms the game is built for: set does not change them yet; they are chosen in the editor's general " +
                     "settings, which offer only the platforms this editor can build" },
