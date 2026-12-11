@@ -32,7 +32,16 @@ items are in OPEN.md ("6.3 MCP").
   position in the pane's own unit; `ScintillaWrapper` and the program's script pane both call it), the
   generated headers (`GeneratedHeaders`; `agsdefns.sh` is embedded once, in the core, from
   `Editor/AGS.Editor/Resources`), `ScriptImports`, `ScriptGeneration`. `TextProcessing/`: the text processors
-  without UI.
+  without UI, and the pass over all game texts with its generators (`TextProcessingHelper.ProcessAllGameText`
+  takes the rooms' pass: the WinForms editor's handler, or `ProjectRooms.ProcessAllRoomTexts`, which marks rooms
+  modified and saves nothing).
+- **What a pane did to the game beyond one property is a core function** beside the project's other ones:
+  `ProjectTranslations` (Update, Compile, Make default language), `ProjectAudio` (a source file's checks, the
+  clips made for files, the reimport, the replaced source paths), `ProjectSettings` (the GUIs resized, the
+  scripts converted to a new text format), `ProjectCustomProperties` (the schema's changes on the objects'
+  values). **Update, Make default and the conversion are no commands:** they save the project (a `Func<bool>`
+  of the caller; false stops them) and cannot be undone, so the caller asks first and forgets the history
+  (`CommandStack.Clear`).
 - **The projects** (PLAN.md 6.1): every C# project under `Editor/` is SDK-style, `net48` and C# 7.3 (but the Avalonia front end's two: `net10.0` and C# 14), and takes
   what the projects share from `Editor/Directory.Build.props`. A source file and a form's `.resx` need no
   entry; a file embedded in `AGSEditor.exe` that is no `.resx` is listed in `AGSEditor.csproj`. A form's
@@ -126,6 +135,19 @@ items are in OPEN.md ("6.3 MCP").
   beside the program, or in the folder `--tools-dir` names.** `AGSEditor --compile <Game.agf>` (`/compile` too)
   builds without a window and prints as the WinForms editor's batch mode: `compare_builds.py` runs it as the
   editor. A test builds with a stand-in tool (`AGS.Editor.Avalonia.Tests/FakeTool`), never the real ones.
+- **The program's tree, lists and dialogs.** `MainWindowViewModel.Tree.cs` makes a node's menu from
+  `ProjectTreeCommands` (an entry that cannot run is not shown), renames in place (F2; a refusal keeps the box
+  open), deletes without a question and drops nodes (`DropTreeNodes`: the pointer's code-behind of
+  `ProjectTreeView` calls it, and so do the tests). **After a command a document whose object the game no
+  longer holds is closed** (`CloseDocumentsOfGoneObjects`, `DocumentViewModel.IsHeldBy`); an undo does not open
+  it again. Global variables, the text parser and the custom property schema open as one list pane
+  (`ListDocumentViewModel`: a list's columns, order and extras are a row of its table; the selected rows are the
+  grid's objects), the lip sync as a sheet. A dialog opens as `DialogDocumentViewModel`: its options are edited
+  in place through the grid's commit, its script in the script pane's editor, with the script documents' rule
+  for its text. A translation's Update and Make default ask, run under the build's progress view, save and
+  forget the history (`MainWindowViewModel.Translations.cs`). **A setting whose change asks first** (the color
+  depth, the resolution) is taken by `PropertyGridViewModel.CommitOverride` (`MainWindowViewModel.Settings.cs`):
+  "No" writes nothing.
 - **What a save writes for the components** (`ProjectSections`, core): the 26 `<Component>` sections of
   `Game.agf` and `DebugLog` of `Game.agf.user`, with what the WinForms components write into them, for a
   front end that has no such component. A component that starts to write something is added there.
@@ -182,6 +204,11 @@ capture (`WindowDialogs`: a question is answered No).
 - A value is what the property grid shows and takes (`PropertyAccess`); a cell's kind comes from
   `PropertyDescription.Kind` (`PropertyAccess.KindsOfEditors`: an `[Editor]` name without a row there has no
   kind).
+- **A follow-up that a pane ran after its question is `EditRules.Applied`'s**, and the question stays the
+  front end's, asked before the command runs: the colors remapped after `ColorDepth` (its undo writes back the
+  values it recorded, since the remap loses bits), the compiled translations owed for removal after `GameName`.
+  `CustomResolution` with the GUIs resized is a `CommandGroup` of the set and `ProjectSettings.ResizeAllGUIs`.
+  `GameTextEncoding` stays refused: no command converts every script and saves.
 - **The model's statics of the open game** (the lists of eight type converters, the range of the mask
   resolutions, the color mode, the color mapper, the cursors of the interaction schema) **are set by
   `GameStatics.Fill(game)` and nowhere else**: a front end calls it after a load and after a change of a list
@@ -206,8 +233,16 @@ capture (`WindowDialogs`: a question is answered No).
   `McpServerHost` calls for each element after a `ListChangeCommand` ran (turned around for an undo): the project
   tree, the pane of a removed element, the GUI, view and room panes, the General Settings pane.
 - The rows that have these functions: characters, inventory items, GUIs, a GUI's controls, views, loops, frames, a
-  room's objects. A new kind is its row's functions and a case in the sweep of `ChangesAgainstFilesTests` (create,
+  room's objects, cursors, audio types and clips, parser words, dialogs and their options, global variables, the
+  custom property schema's items, script modules, translations. A new kind is its row's functions and a case in the sweep of `ChangesAgainstFilesTests` (create,
   undo; delete, undo: the files are current).
+- **Folders have paths and commands** (`Folders/<List>/<name>/...`; `FolderTrees`): `FolderChangeCommand` makes
+  and deletes a folder (`DeleteWithContents`: with its elements, one step), `MoveCommand` puts an element or a
+  folder into a folder at an index and changes no ID. Two sibling folders of one name are refused.
+- **What a node of the project tree can do is `ProjectTreeCommands`** (core): New's entries, New folder, the
+  rename of the property that the label shows, Delete, a drop before, into or after a node, a folder's Move up
+  and down, each as a command or a refusal, and what a node runs that is no command (`Actions`). A front end
+  shows and runs what it gives; the WinForms tree keeps its menus.
 
 ## Documents and their files
 
@@ -224,6 +259,16 @@ capture (`WindowDialogs`: a question is answered No).
   history (`CommandStack.ForgetHistory`), since its commands hold objects that are gone.
 - A file whose stamp differs is changed only if it does not hold what a save would write
   (`FileStamp.ChangedSince`).
+- **A command changes no file of an element; a save does** (AVALONIA.md, decision 22). A create, a delete or a
+  rename of a dialog, a script module, a translation or an audio clip by a command owes its file changes in
+  `Game.OwedFileChanges` (remove, move, copy; not written to `Game.agf`) through `ProjectFileChanges`, and an undo
+  before the save cancels what its command owed. `ProjectFile.Save` makes them (`ProjectFileChanges.Apply`)
+  after the host's `BeforeSave` and before it writes a file; a change that cannot be made is reported, the save
+  returns false, writes nothing more and still owes it. **A removed file is moved to the process's holding
+  folder** (`<temp>/AGSEditor-held/<pid>`), so that delete, save, undo, save brings it back; the folder is
+  emptied when the history is cut or forgotten (`CommandStack.HistoryForgotten`) and when the project closes.
+  At once, as before: a dialog's rename (`EditRules.Applied`), `ProjectAudio.Reimport`, and the WinForms
+  editor's own menus for these four kinds, which are outside the stack.
 - **A dialog's files are whole after a load, and a save writes them** (LOG.md "The dialog defects of the 6.10
   inventory"): `ProjectFile.Load` reads every dialog's `.xml` and `.dasc` (`ProjectDialogs.LoadDialogFiles`),
   `ProjectFile.Save` writes each dialog that differs from its files, with or without a pane. A dialog's custom

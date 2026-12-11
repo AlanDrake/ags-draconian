@@ -92,7 +92,10 @@ Entry points, in reading order:
   server (preference "MCP server", off by default; `AGSEditor.exe /mcp <project folder>`); a build links empty
   events to functions of their default names, where upstream's editor warns (F.8; `agsbuild` alone links nothing);
   a load keeps the project's build targets whatever engine files are beside the editor, and a build leaves an
-  unavailable one out with a warning (upstream's load drops it, so its save writes fewer).
+  unavailable one out with a warning (upstream's load drops it, so its save writes fewer); the files of a dialog,
+  a script module, a translation or an audio clip that a command makes, deletes or renames (the MCP server, the
+  Avalonia program) change at the next save, where the WinForms menus change them at once (EDITOR.md "Documents
+  and their files").
 - **No Direct3D 9 driver** (PLAN.md 5.17 step 4): Direct3D 11 is the default on Windows, then OpenGL, then
   Software; `D3D9` in an `acsetup.cfg`, on the command line or in a project is read as `D3D11` (C5, C6:
   `load_common_config`, the Editor's `GraphicsDriver` conversion, the tools' `MakeGfxDriverConfig`). Upstream's

@@ -2468,6 +2468,69 @@ commands of this slice.
 - **Not run:** macOS; the engine on a real display on Linux; a double click in the output panel and a
   build's question in a real window; an MCP call under a real dialog. OPEN.md "6.8 slice 3".
 
+### 6.8 slice 4: the panes without pictures
+
+2026-12-11. AVALONIA.md 5, row 4. Fable 5.2 designed and reviewed; two Opus agents first listed what each
+WinForms pane and tree handler does to the model and to files; one Opus agent (`high`) built in a worktree
+from written briefs, in six batches (the plain lists and folders, the lists that own files, the tree, the
+panes, translations and audio, the settings). Twenty-seven local commits: 129 files, 10,862 lines added,
+1,080 removed. The user chose three designs (AVALONIA.md, decisions 22 to 24): an element's files change at
+the save; a delete asks nothing; one list pane, edited in the grid.
+
+- **Rows of `EntityPaths`** (`New`, `Insert`, `Remove`, the refusals, a case in the sweep): cursors, audio
+  types, parser words, a dialog's options, global variables (`GlobalVariableTypes`), schema items, dialogs,
+  script modules (a new list of `ScriptAndHeader`), translations, audio clips. The lip sync's twenty frames
+  are properties. The schema's changes on the objects' values moved to the core as a `[move]` commit
+  (`ProjectCustomProperties`).
+- **Folders:** paths `Folders/<List>/<name>/...`, `FolderChangeCommand` (create, delete, delete with
+  contents), `MoveCommand` (an element or a folder to a folder and an index); two sibling folders of one name
+  are refused.
+- **Files at the save** (decision 22): `Game.OwedFileChanges` and `ProjectFileChanges` (remove, move, copy; a
+  holding folder outside the project, so that delete, save, undo, save brings a file back with its bytes); a
+  step of `ProjectFile.Save` before anything is written. Six outcomes, each with its test: no command changes
+  a file; a save makes the folder match; an undo before the save cancels; a deleted file comes back; a change
+  that cannot be made stops the save and stays owed; a project that no command changed is saved as before.
+- **The audio in the core** (`ProjectAudio`): the checks of a source file, a clip made for a file with its
+  folder's defaults, the reimport, the replaced source paths as one `CommandGroup`.
+- **What a tree node can do** (`ProjectTreeCommands`): New's entries, New folder, rename, delete, drop, a
+  folder's Move up and down, and the actions that are no commands.
+- **The pass over all game texts** takes the rooms' pass as a parameter; `TextProcessingHelper`,
+  `TextImporter`, `TranslationGenerator` and `VoiceActorScriptGenerator` moved to the core as a `[move]`
+  commit, `TranslationTests` (39) to the core's tests; `ProjectRooms.ProcessAllRoomTexts` is the pass for a
+  front end without the WinForms handler. A translation's Update, Compile and Make default are
+  `ProjectTranslations`'; a save that fails stops Update and Make default.
+- **The settings:** a new color depth remaps the colors in `EditRules.Applied`, its undo writes back the
+  values it recorded; a new resolution with the GUIs resized is one `CommandGroup`
+  (`ProjectSettings.ResizeAllGUIs`); the scripts' conversion to a new text format is
+  `ProjectSettings.ConvertTextEncoding` (the WinForms event `GameTextEncodingChanged` and its two handlers are
+  gone); `BuildTargets` is checked and no longer refused; a new title owes the removal of the compiled
+  translations; `RuntimeSetup.GraphicsDriver`'s undo restores the filter.
+- **The program:** the tree's menu, rename in place (F2), Del without a question, drag and drop, a document
+  closed when its object is gone; the list pane for global variables, parser words and schema items; the lip
+  sync as a sheet; the dialog document (options in place, the script in the script pane's editor, a build
+  message opens its line); Update, Compile and Make default language; "Add audio file(s)...", reimport,
+  "Replace source paths"; a date cell, the build targets' checklist, the questions of the color depth and the
+  resolution.
+- **Changed for the WinForms editor:** it forgets the command history after a translation's Update and Make
+  default; "Replace source paths" (audio and sprites) keeps the path below the old base, where it put a file
+  of a subfolder beside the new base; a text format's conversion keeps a loaded room script loaded; a new
+  global variable's dialog opens with `variable1`, a variable added after a delete goes to the end, the rules'
+  messages are the core's; "Force reimport" has no `.bkp` rollback.
+- **Found on the way and fixed:** a folder taken out of its parent and put back lost its list handlers
+  (`BaseFolderCollection`, both editors); a deleted audio type left folders' `DefaultType` on it; a dialog's
+  new `ID` did not reach its script's file name; `ReplacePathBase` (above).
+- **Tests:** the core's 1,575 passed and 27 skipped of 1,602 (`net10.0`, Windows; 1,488 before), 1,486 and
+  116 skipped on Linux; the Avalonia tests 85 to 123, on Windows and on Linux; the editor's 253 to 214 (39
+  moved to the core's).
+- **Proof:** `prepush.py --auto --quick` in the worktree after the second, the fifth and the sixth batch
+  (`avalonia`, `msbuild` with the tools, the editor's solution and its tests). After each of the three,
+  `compare_projects.py` of the WinForms editor against slice 3's build: identical on the test game at five
+  revisions and two private games (167, 167, 96, 52, 48, 2,608 and 304 files); `compare_builds.py` against
+  `agsbuild`: identical (59, 226 and 53 files). The whole `prepush.py --auto` on the desktop, in the main checkout with the chain taken in (481 s; the laptop did not answer): `editorcore` on Linux with the core's 1,486 of 1,602, 116 ignored, and the Avalonia tests 123 of 123; `avalonia` on Windows, 123 of 123; `msbuild` with the tools, the editor's solution and its tests.
+- **Not run:** anything in a real window (the menu, the rename box, a drag with a pointer, the file dialog,
+  the date picker); the WinForms editor opening a project that the program changed; an MCP client on the new
+  kinds; macOS. OPEN.md "6.8 slice 4".
+
 ### 6.9 Room editor layer tree
 
 - **Definition** (the user, 2026-11-13): the room editor's breadcrumb bar (a drop-down per level, with eye and lock

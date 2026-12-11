@@ -489,6 +489,20 @@ a. [x] `Script/refactor_metrics.py` reads a ninja log; the total and the median 
    (Tools > MCP server, `--mcp-server`) and its bridge (`--mcp <project folder>`). Three text generators and
    `TextProcessingHelper` stay in the WinForms editor; no hover tip, brace matching, folding, search across
    scripts or breakpoints yet (OPEN.md "6.8 slice 3").
+6. [x] **Slice 4** (LOG.md "6.8 slice 4"; AVALONIA.md 5). *The plan's text:* the panes without pictures:
+   dialogs, global variables, text parser, lip sync, custom property schema, translations, audio clips (list
+   and import), general settings, default setup, new, delete, rename, folders and drag in the tree; into the
+   core what each component does to the model at its commands, as rows of `EntityPaths` and commands. *As
+   built:* rows for cursors, audio types, parser words, a dialog's options, global variables, schema items,
+   dialogs, script modules, translations and audio clips; folders as paths with `FolderChangeCommand` and
+   `MoveCommand`; an element's files change at the save (`Game.OwedFileChanges`, `ProjectFileChanges`); what a
+   tree node can do as one core class (`ProjectTreeCommands`); the pass over all game texts with its three
+   generators, a translation's Update, Compile and Make default, the audio import, and the follow-ups of the
+   color depth, the resolution and the text format in the core. In the program the tree's menu, rename in
+   place, Del and drag and drop, one list pane for global variables, parser words and schema items, the lip
+   sync as a sheet, the dialog document, the translations' and the audio's commands, a date cell and the build
+   targets' checklist. Not in the slice: copy and paste, "Change ID", import and export, "Find all usages",
+   a cell for the text format (OPEN.md "6.8 slice 4").
 
 - [x] **6.9 Room editor layer tree:** the last planned WinForms UI change, done before 6.8 so the Avalonia front
   end ports one settled design: the breadcrumb bar became a tree on the left of the room pane (`RoomLayerTree`

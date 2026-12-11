@@ -33,6 +33,9 @@ count; "read" is a page or code that was read and not run.
 | 19 | The program's build targets | **Data, the run's layout, Linux and Web** (the user, slice 3); Windows and Android stay the WinForms editor's (native code, the Android tools) | A project that names another target is built without it, with a warning. When the two come: section 7 |
 | 20 | The MCP server's switch | **A check item, Tools > MCP server, off at each start, and `--mcp-server`** (the user, slice 3) | Nothing is stored before slice 8's preferences |
 | 21 | The script pane's commands | **Slice 3:** find and replace in the document, go to line, toggle line comment, go to definition, switch between script and header, a build message opens its line (the user). **Slice 8:** find and replace across scripts, find all usages, folding, breakpoints | A script's text is the document's own history, not a command of the stack |
+| 22 | An element's files | **A command changes the model only; a save makes the project's folder match it** (the user, slice 4): a create, a delete or a rename of a dialog, a script module, a translation or an audio clip owes its file changes (`Game.OwedFileChanges`); a file that a save removes is kept in a holding folder outside the project while an undo can reach it | Closing without a save leaves the folder as it was. A dialog's rename still moves its files at once, and the WinForms editor's own menus change files at once, as before |
+| 23 | A delete in the program | **Asks nothing** (the user, slice 4): it is one undo step. Only what cannot be undone asks: a translation's Update and Make default language | A refused delete is a message |
+| 24 | Global variables, parser words, schema items | **One list pane; the selected row is edited in the property grid**, each edit an undo step (the user, slice 4). No modal editor | A list of this shape is a row of `ListDocumentViewModel`'s table |
 
 What the decisions rest on:
 
@@ -262,6 +265,16 @@ the three generators that raise the editor's "process all game texts" event stay
 the MCP server's tests moved whole but those of the sprite tools, and a front end may have no sprite store.
 The program is `AGSEditor --compile` under `compare_builds.py`. The script pane has no hover tip, brace
 matching, folding or breakpoints, and a build message about a dialog script opens nothing before slice 4.
+
+**Slice 4 is done**, but for a try in a real window (LOG.md "6.8 slice 4", OPEN.md "6.8 slice 4"). Where it
+was built otherwise than its row says: `BaseComponentWithFolders` did not move: folders became paths and
+commands of the core (`FolderChangeCommand`, `MoveCommand`) and the WinForms components keep their handlers,
+which for the four kinds that own files still change files at once (decision 22); what a tree node can do is
+one core class for a front end (`ProjectTreeCommands`); the pass over all game texts, its three generators and
+a translation's Update, Compile and Make default moved, which slice 3 had left; the follow-ups of the color
+depth and the resolution are the core's, and the text format has no cell (the editors offer UTF-8 alone). Not
+built: copy and paste, "Change ID", import and export, "Find all usages". The row's "the WinForms editor opens
+the result unchanged" was not run: the core's tests save and load what the commands made.
 
 | # | Slice | Moves into the core | Proof | Done when |
 |---|---|---|---|---|
