@@ -194,7 +194,9 @@ namespace AGS.Editor
 
         // What the editor does with the model after the grid wrote the value: the main window's check of
         // the rules (GridEdits), then a component's PropertyChanged, and for a room or one of its contents
-        // the room pane's, which marks the room modified (RoomSettingsEditor.OnPropertyChanged)
+        // the room pane's, which marks the room modified (RoomSettingsEditor.OnPropertyChanged); after a
+        // setting, the settings component's (OnGameSettingsChanged: GameStatics.Fill, the color mode that a
+        // new color depth changes)
         private static string RunTheHandler(Game game, object target, GridItem item, object oldValue)
         {
             string message = GridEdits.TakeBackRefused(game, new[] { target }, item, oldValue);
@@ -205,6 +207,10 @@ namespace AGS.Editor
                 if (room != null)
                 {
                     room.Modified = true;
+                }
+                if (target is Settings)
+                {
+                    GameStatics.Fill(game);
                 }
             }
             return message;

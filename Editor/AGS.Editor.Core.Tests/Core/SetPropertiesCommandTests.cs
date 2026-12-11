@@ -227,7 +227,7 @@ namespace AGS.Editor
             Assert.That(Refused("Characters/cOne", "AnimationDelay", 3, "NoSuchProperty", 1), Does.Contain("NoSuchProperty"));
             Assert.That(Refused("Characters/cOne", "AnimationDelay", 3, "AnimationDelay", 4), Does.Contain("AnimationDelay"), "a property given twice");
             Assert.That(Refused("Characters/cNobody", "AnimationDelay", 3), Does.Contain("cNobody"));
-            Assert.That(Refused("Settings", "ColorDepth", "Palette"), Does.Contain("ColorDepth"));
+            Assert.That(Refused("Settings", "GameTextEncoding", "UTF-8"), Does.Contain("GameTextEncoding"));
 
             Assert.That(_character.AnimationDelay, Is.EqualTo(oldDelay));
         }

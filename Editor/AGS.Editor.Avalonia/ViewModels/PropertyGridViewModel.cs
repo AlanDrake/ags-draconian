@@ -111,6 +111,12 @@ namespace AGS.Editor.ViewModels
         /// </summary>
         public Action<PropertyRowViewModel> EventFunction { get; set; }
 
+        /// <summary>
+        /// What a commit of a row runs instead of its set when it returns true (the main window's model: a question
+        /// before a setting whose follow-up the user decides on); null, or false, for the row's own set.
+        /// </summary>
+        public Func<PropertyRowViewModel, object, bool> CommitOverride { get; set; }
+
         public CommandStack Changes { get; }
 
         /// <summary>

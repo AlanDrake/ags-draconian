@@ -47,7 +47,11 @@ namespace AGS.Editor.ViewModels
             RebuildTree();
             if (project != null)
             {
-                Properties = new PropertyGridViewModel(project.Game, project.Changes) { EventFunction = MakeOrOpenEventFunction };
+                Properties = new PropertyGridViewModel(project.Game, project.Changes)
+                {
+                    EventFunction = MakeOrOpenEventFunction,
+                    CommitOverride = SettingsCommit,
+                };
                 _scriptHeaders = new ScriptHeaders(project.Game);
                 UndoCommand = new StackCommand(Undo, () => CanUndo);
                 RedoCommand = new StackCommand(Redo, () => CanRedo);
@@ -677,7 +681,9 @@ namespace AGS.Editor.ViewModels
                 DocumentViewModel sheet = Documents.FirstOrDefault(d => d.Id == node.ID);
                 if (sheet == null)
                 {
-                    sheet = new PropertySheetDocumentViewModel(Project.Game, Project.Changes, node);
+                    var made = new PropertySheetDocumentViewModel(Project.Game, Project.Changes, node);
+                    made.Grid.CommitOverride = SettingsCommit;
+                    sheet = made;
                     Documents.Add(sheet);
                 }
                 ActiveDocument = sheet;

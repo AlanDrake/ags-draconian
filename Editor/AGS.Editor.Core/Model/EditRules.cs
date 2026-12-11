@@ -30,9 +30,6 @@ namespace AGS.Editor
         // What the property is, that set does not change it, and where in the editor it is changed
         private static readonly RefusedProperty[] RefusedProperties =
         {
-            new RefusedProperty { Type = typeof(Settings), Name = nameof(Settings.ColorDepth),
-                Reason = "the game's color depth: set does not change it yet; it is changed in the editor's general settings, which ask " +
-                    "whether to go on and remap the game's colors" },
             new RefusedProperty { Type = typeof(Settings), Name = nameof(Settings.CustomResolution),
                 Reason = "the game's resolution: set does not change it yet; it is changed in the editor's general settings, which ask " +
                     "whether to resize the GUIs" },
@@ -436,7 +433,7 @@ namespace AGS.Editor
         /// cursor's event in the interaction schema, a dialog's reference in Game.agf and its files moved to
         /// the new name (an AGSEditorException when the move fails: nothing moved), the z-order of a
         /// GUI's other controls, a button's size after its new image, the save folder after the game's
-        /// title, a room's description and Debug only in the game's room, a global variable's name in the
+        /// title, the game's colors after its color depth (GameColors.RemapColorProperties), a room's description and Debug only in the game's room, a global variable's name in the
         /// game's variables and its default value and size after its type, a custom property's name in the
         /// objects' values (ProjectCustomProperties.RenameValues) and its Translated after its type. Returns what takes the
         /// follow-up back, to be run before the old value is written back (an undo), or null when there
@@ -589,6 +586,24 @@ namespace AGS.Editor
             }
 
             Settings settings = target as Settings;
+            // A new color depth remaps the game's color properties (GameColors.RemapColorProperties); the remap loses bits,
+            // so the take-back writes back the values each had, in the order the remap went through them
+            if (settings != null && propertyName == nameof(Settings.ColorDepth) && oldValue is GameColorDepth &&
+                (GameColorDepth)oldValue != settings.ColorDepth)
+            {
+                var before = new List<int>();
+                GameColors.RemapColorProperties(game, (color, isBackgroundColor) =>
+                {
+                    before.Add(color);
+                    return color;
+                });
+                GameColors.RemapColorProperties(game, GameColors.ToGameDepth(game, (GameColorDepth)oldValue));
+                return () =>
+                {
+                    int next = 0;
+                    GameColors.RemapColorProperties(game, (color, isBackgroundColor) => before[next++]);
+                };
+            }
             if (settings != null && propertyName == "GameName")
             {
                 string folder = settings.SaveGameFolderName;

@@ -382,10 +382,23 @@ namespace AGS.Editor.ViewModels
         }
 
         /// <summary>
-        /// Writes the value into every shown object, as a SetPropertiesCommand each, one step on the stack. A value
-        /// that every object has already changes nothing; a refusal is kept in Error, and the cell keeps what was typed.
+        /// Writes the value into every shown object, as a SetPropertiesCommand each, one step on the stack, unless the
+        /// grid's CommitOverride takes the commit (CommitNow then does the set). A value that every object has already
+        /// changes nothing; a refusal is kept in Error, and the cell keeps what was typed.
         /// </summary>
         public void Commit(object value)
+        {
+            if (Grid.CommitOverride != null && Grid.CommitOverride(this, value))
+            {
+                return;
+            }
+            CommitNow(value);
+        }
+
+        /// <summary>
+        /// The set of Commit, without the grid's CommitOverride.
+        /// </summary>
+        public void CommitNow(object value)
         {
             try
             {

@@ -106,7 +106,7 @@ namespace AGS.Editor
                 }
                 else
                 {
-                    Tasks.RemapColorPropertiesOnDepthChange(Factory.AGSEditor.CurrentGame, (GameColorDepth)e.OldValue);
+                    EditRules.Applied(Factory.AGSEditor.CurrentGame, Factory.AGSEditor.CurrentGame.Settings, nameof(Settings.ColorDepth), e.OldValue);
                     Factory.Events.OnGameSettingsChanged();
                 }
             }

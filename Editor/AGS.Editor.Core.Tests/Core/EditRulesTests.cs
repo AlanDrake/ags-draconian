@@ -322,7 +322,7 @@ namespace AGS.Editor
         [Test]
         public void WhatAsksAQuestionRenamesFilesOrNeedsNativeCodeIsRefused()
         {
-            Assert.That(Refusal(_game.Settings, "ColorDepth"), Is.Not.Null);
+            Assert.That(Refusal(_game.Settings, "ColorDepth"), Is.Null, "set takes the color depth and remaps the colors (Applied)");
             Assert.That(Refusal(_game.Settings, "CustomResolution"), Is.Not.Null);
             Assert.That(Refusal(_game.Settings, "GameTextEncoding"), Is.Not.Null);
             Assert.That(Refusal(Find<Dialog>("Dialogs/dDialog1"), "ScriptName"), Is.Null, "set takes a dialog's name and moves its files");
