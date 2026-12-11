@@ -43,44 +43,28 @@ namespace AGS.Editor
             btnRename.Enabled = !isNewItem;
         }
 
+        // The checks of the model's rules (EditRules), which a set of the item's properties runs too, against the schema
+        // that the schema's dialog edits
         private void btnOK_Click(object sender, EventArgs e)
         {
             CustomPropertyType propertyType = (CustomPropertyType)(cmbType.SelectedIndex + 1);
-            if (_copyOfItem.Name == string.Empty)
+            string nameRefusal = EditRules.SchemaItemNameRefusal(_schema, _itemToEdit, _copyOfItem.Name);
+            if (nameRefusal != null)
             {
-                MessageBox.Show("You must enter a name for the new property.", "Name missing", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(nameRefusal, "Invalid name", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 txtName.Focus();
                 return;
             }
-            // Test if there is no item of this name, except for the item which we current edit
-            if (_schema.PropertyDefinitions.Find(pd => pd != _itemToEdit && pd.Name.ToLowerInvariant() == _copyOfItem.Name.ToLowerInvariant()) != null)
+            string defaultValueRefusal = EditRules.SchemaDefaultValueRefusal(propertyType, _copyOfItem.DefaultValue);
+            if (defaultValueRefusal != null)
             {
-                MessageBox.Show("You already have a property with this name.", "Property already exists", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                txtName.Focus();
+                MessageBox.Show(defaultValueRefusal, "Validation error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                txtDefaultValue.Focus();
                 return;
-            }
-            if (propertyType == CustomPropertyType.Boolean)
-            {
-                if ((_copyOfItem.DefaultValue != string.Empty) &&
-                    (_copyOfItem.DefaultValue != "1") &&
-                    (_copyOfItem.DefaultValue != "0"))
-                {
-                    MessageBox.Show("The default value for a Boolean item must be 0 or 1.", "Validation error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    txtDefaultValue.Focus();
-                    return;
-                }
-            }
-            if (propertyType == CustomPropertyType.Number)
-            {
-                int result;
-                if (!Int32.TryParse(_copyOfItem.DefaultValue, out result))
-                {
-                    MessageBox.Show("The default value for a Number item must be a valid integer.", "Validation error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    txtDefaultValue.Focus();
-                    return;
-                }
             }
             _copyOfItem.Type = propertyType;
+            // Only a Text property is translated, as a set of the type makes it
+            _copyOfItem.Translated &= propertyType == CustomPropertyType.Text;
 
             _itemToEdit.CopyFrom(_copyOfItem);
             this.DialogResult = DialogResult.OK;

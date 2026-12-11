@@ -1,5 +1,8 @@
 ﻿using AGS.Types;
+using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 
 namespace AGS.Editor
 {
@@ -72,6 +75,52 @@ namespace AGS.Editor
                 allProps.Add(wa.Properties);
             ApplySchemaChanges(allProps, schemaChanges);
             room.Modified = true;
+        }
+
+        /// <summary>
+        /// The numbers of the game's rooms whose values a rename of a custom property changes: each room held in memory,
+        /// and each whose data file is in the project's folder (the current directory).
+        /// </summary>
+        public static IReadOnlyList<int> RoomsWithValues(Game game)
+        {
+            return game.Rooms.Where(r => game.HeldRooms.ContainsKey(r.Number) || File.Exists(((UnloadedRoom)r).DataFileName))
+                .Select(r => r.Number).ToList().AsReadOnly();
+        }
+
+        /// <summary>
+        /// The values of a custom property of the schema renamed from oldName to the item's name, as the editor's schema
+        /// dialog renames them: on the game's objects and in every room (RoomsWithValues), each opened and held in memory
+        /// (ProjectRooms.Open) and marked modified, so that a save writes it. A room is read while the schema still has the
+        /// old name, which its read would otherwise drop (SyncWithSchema). Returns what renames them back (the rooms
+        /// marked modified again); throws what ProjectRooms.Open throws for a room that cannot be read, before any value
+        /// is renamed.
+        /// </summary>
+        public static Action RenameValues(Game game, CustomPropertySchemaItem item, string oldName)
+        {
+            string newName = item.Name;
+            item.Name = oldName;
+            try
+            {
+                foreach (int number in RoomsWithValues(game))
+                {
+                    ProjectRooms.Open(game, number);
+                }
+            }
+            finally
+            {
+                item.Name = newName;
+            }
+            Action<string, string> rename = (from, to) =>
+            {
+                var changes = new List<CustomPropertyDefChange> { new CustomPropertyDefChange(CustomPropertyDefChangeType.Edit, from, to) };
+                ApplySchemaChanges(game, changes);
+                foreach (Room room in game.HeldRooms.Values)
+                {
+                    ApplySchemaChanges(room, changes);
+                }
+            };
+            rename(oldName, newName);
+            return () => rename(newName, oldName);
         }
 
         /// <summary>

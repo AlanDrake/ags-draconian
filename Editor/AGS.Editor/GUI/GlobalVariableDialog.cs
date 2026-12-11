@@ -12,17 +12,15 @@ namespace AGS.Editor
 {
     public partial class GlobalVariableDialog : Form
     {
-        private const string VARIABLE_NAME_REGEX = @"^[a-zA-Z_][a-zA-Z0-9_]*$";
-
         private GlobalVariable _variable;
         private Game _game;
 
-        public GlobalVariableDialog(GlobalVariable variable, Game game, IEnumerable<APITypeDef> apiTypes)
+        public GlobalVariableDialog(GlobalVariable variable, Game game)
         {
             InitializeComponent();
             _variable = variable;
             _game = game;
-            PopulateTypeList(apiTypes);
+            PopulateTypeList();
             txtName.Text = variable.Name ?? string.Empty;
             txtDefaultValue.Text = variable.DefaultValue ?? string.Empty;
 
@@ -41,53 +39,37 @@ namespace AGS.Editor
             Utilities.CheckLabelWidthsOnForm(this);
         }
 
-        private void PopulateTypeList(IEnumerable<APITypeDef> apiTypes)
+        // The model's list of types (GlobalVariableTypes)
+        private void PopulateTypeList()
         {
             cmbType.Items.Clear();
-            cmbType.Items.Add(new GlobalVariableType("int", @"^\-?[0-9]+$"));
-            cmbType.Items.Add(new GlobalVariableType("String", @"^.*$"));
-            cmbType.Items.Add(new GlobalVariableType("float", @"^\-?[0-9]+(\.[0-9]+)?$"));
-            cmbType.Items.Add(new GlobalVariableType("bool", @"^true$|^false$"));
-            if (apiTypes != null)
+            foreach (string type in GlobalVariableTypes.Names)
             {
-                foreach (var def in apiTypes)
-                {
-                    if (!def.Managed || def.String) continue;
-                    if (def.Autoptr)
-                        cmbType.Items.Add(new GlobalVariableType(def.Name, null));
-                    else
-                        cmbType.Items.Add(new GlobalVariableType(string.Format("{0}*", def.Name), null));
-                }
+                cmbType.Items.Add(new GlobalVariableType(type));
             }
             cmbType.SelectedIndex = 0;
         }
 
-        public static DialogResult Show(GlobalVariable variable, Game game, IEnumerable<APITypeDef> apiTypes)
+        public static DialogResult Show(GlobalVariable variable, Game game)
         {
-            GlobalVariableDialog dialog = new GlobalVariableDialog(variable, game, apiTypes);
+            GlobalVariableDialog dialog = new GlobalVariableDialog(variable, game);
             DialogResult result = dialog.ShowDialog();
             dialog.Dispose();
             return result;
         }
 
+        // The checks of the model's rules (EditRules, GlobalVariableTypes), which a set of the variable's properties runs too
         private void btnOK_Click(object sender, EventArgs e)
         {
-            if ((!string.IsNullOrEmpty(txtDefaultValue.Text)) &&
-                (!((GlobalVariableType)cmbType.SelectedItem).IsDefaultValueValid(txtDefaultValue.Text)))
+            string defaultValueRefusal = GlobalVariableTypes.DefaultValueRefusal(cmbType.SelectedItem.ToString(), txtDefaultValue.Text);
+            string nameRefusal = EditRules.GlobalVariableNameRefusal(_game, _variable, txtName.Text);
+            if (defaultValueRefusal != null)
             {
-                MessageBox.Show("The default value '" + txtDefaultValue.Text + "' is not valid for this type of variable. Please try again.", "Invalid default value", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(defaultValueRefusal, "Invalid default value", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
-            else if (txtName.Text == string.Empty)
+            else if (nameRefusal != null)
             {
-                MessageBox.Show("You must type in a name for the new variable.", "Invalid variable name", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            }
-            else if (!Regex.IsMatch(txtName.Text, VARIABLE_NAME_REGEX))
-            {
-                MessageBox.Show("The variable name '" + txtName.Text + "' is not a valid variable name. It can contain only letters, numbers and the underscore character; and cannot begin with a number.", "Invalid variable name", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            }
-            else if (_game.IsScriptNameAlreadyUsed(txtName.Text, _variable))
-            {
-                MessageBox.Show("The variable name '" + txtName.Text + "' is already being used by something else in the game. Please choose another name.", "Invalid variable name", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(nameRefusal, "Invalid variable name", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             else
             {
@@ -103,9 +85,7 @@ namespace AGS.Editor
 
         private void cmbType_SelectedIndexChanged(object sender, EventArgs e)
         {
-            GlobalVariableType chosenType = (GlobalVariableType)cmbType.SelectedItem;
-
-            bool defaultValid = chosenType.CanHaveDefaultValue;
+            bool defaultValid = GlobalVariableTypes.HasDefaultValue(cmbType.SelectedItem.ToString());
             txtDefaultValue.Enabled = defaultValid;
             if (!defaultValid)
             {
@@ -120,7 +100,7 @@ namespace AGS.Editor
             {
                 label5.Enabled = false;
                 udArraySize.Enabled = false;
-                txtDefaultValue.Enabled = ((GlobalVariableType)cmbType.SelectedItem).CanHaveDefaultValue;
+                txtDefaultValue.Enabled = GlobalVariableTypes.HasDefaultValue(cmbType.SelectedItem.ToString());
             }
             else
             {
@@ -135,22 +115,10 @@ namespace AGS.Editor
         private class GlobalVariableType
         {
             public string TypeName;
-            private string _validationRegEx;
 
-            public GlobalVariableType(string typeName, string validationRegEx)
+            public GlobalVariableType(string typeName)
             {
                 this.TypeName = typeName;
-                this._validationRegEx = validationRegEx;
-            }
-
-            public bool CanHaveDefaultValue
-            {
-                get { return (_validationRegEx != null); }
-            }
-
-            public bool IsDefaultValueValid(string defaultValue)
-            {
-                return Regex.IsMatch(defaultValue, _validationRegEx, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
             }
 
             public override string ToString()

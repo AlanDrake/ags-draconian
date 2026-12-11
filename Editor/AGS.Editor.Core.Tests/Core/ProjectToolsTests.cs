@@ -926,8 +926,8 @@ namespace AGS.Editor
             Assert.That(ProjectTools.Instructions, Does.Not.Contain("Rooms appear in list with their number and description only"));
         }
 
-        // What cut 2 put in reach, the tools' texts and the instructions say; what stays out of reach is the
-        // custom property schema
+        // What cut 2 put in reach, the tools' texts and the instructions say; the custom property schema is a list of
+        // its own
         [Test]
         public void TheToolTextsSayThatEventsAndCustomPropertiesAreInReach()
         {
@@ -2205,7 +2205,7 @@ namespace AGS.Editor
             }
             TestContext.Progress.WriteLine("The texts: the instructions " + ProjectTools.Instructions.Length +
                 " characters, the descriptions together " + all);
-            Assert.That(all, Is.LessThan(12200 + 675 + 792 + 689 + 36 + 90), "the descriptions together");
+            Assert.That(all, Is.LessThan(12200 + 675 + 792 + 689 + 36 + 130), "the descriptions together");
             Func<string, string> text = name => (string)ProjectTools.ListTools().Single(t => (string)t["name"] == name)["description"];
             foreach (string name in new[] { "picture", "import_sprites", "replace_sprites" })
             {

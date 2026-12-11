@@ -40,7 +40,8 @@ namespace AGS.Editor
         }
 
         private static readonly string[] Roots = { "Settings", "DefaultSetup", "LipSync", "Characters", "InventoryItems", "GUIs",
-            "Views", "Dialogs", "Cursors", "Fonts", "AudioClips", "AudioClipTypes", "Sprites", "Palette", "TextParser", "Rooms", "Scripts" };
+            "Views", "Dialogs", "Cursors", "Fonts", "AudioClips", "AudioClipTypes", "Sprites", "Palette", "TextParser", "GlobalVariables",
+            "PropertySchema", "Rooms", "Scripts" };
 
         private static string Message(TestDelegate code)
         {

@@ -71,6 +71,8 @@ namespace AGS.Editor
                 }
                 yield return "Z";
                 yield return "Sweep";
+                // A text of digits, for a text that holds a number or a switch (a custom property's default value)
+                yield return value == "1" ? "0" : "1";
             }
             else if (type == typeof(DateTime))
             {

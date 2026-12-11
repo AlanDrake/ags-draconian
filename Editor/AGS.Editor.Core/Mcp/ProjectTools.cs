@@ -32,10 +32,10 @@ namespace AGS.Editor
             "and its script file, set links a function by name and writes no script; write the function with your file " +
             "tools. The next compile or build links, in the whole project, every empty event whose script has a function " +
             "of the event's default name. An object's custom properties are its child object at its path with /Properties " +
-            "added. picture shows sprites, by number, script name or folder; import_sprites and replace_sprites change " +
+            "added; the custom property schema is the list PropertySchema. picture shows sprites, by number, script name or folder; import_sprites and replace_sprites change " +
             "them from picture files (one step for undo; save_all writes acsprset.spr). Changed in the editor, not through " +
             "this server: a room's number, mask resolution, backgrounds and masks; dialogs, fonts, audio clips, rooms, " +
-            "scripts, translations and folders made or deleted; the custom property schema. A change stays in the editor's " +
+            "scripts, translations and folders made or deleted. A change stays in the editor's " +
             "memory until save_all (compile and build save first); undo and redo take it back and make it again, as Undo " +
             "and Redo in the editor's File menu do. Scripts are files (.asc and .ash, the dialogs' .dasc in the Dialogs " +
             "folder, room<N>.asc in Rooms/<N>): edit them with your own file tools; the editor reads a changed script " +
@@ -167,7 +167,7 @@ namespace AGS.Editor
                 Description = "Lists the children of a path as a table: columns names the columns, and each row of rows is one " +
                     "child. With no path: the roots, which are objects (Settings, DefaultSetup, LipSync) or lists (Characters, " +
                     "InventoryItems, GUIs, Views, Dialogs, Cursors, Fonts, AudioClips, AudioClipTypes, Sprites, Palette, " +
-                    "TextParser, Rooms, Scripts). For a list: its elements. For an element: its own lists (a GUI's Controls, a " +
+                    "TextParser, GlobalVariables, PropertySchema, Rooms, Scripts). For a list: its elements. For an element: its own lists (a GUI's Controls, a " +
                     "view's Loops, a loop's Frames, a dialog's Options, a room's Objects, Hotspots, Regions, WalkableAreas and WalkBehinds) and, " +
                     "where it has custom properties, its child object Properties. The columns are path; type when the children " +
                     "differ in type (otherwise the result gives it once, as entryType; Collection is a list); id, name and " +
@@ -223,8 +223,8 @@ namespace AGS.Editor
                     "are not compared. An event named like a property of the object is named event:<name>. An object's custom " +
                     "properties are described at its path with /Properties added (the owner's property Properties, kind child, " +
                     "names that path): each with its type, description and default from the game's custom property schema, " +
-                    "which is changed in the editor (Custom Properties, Edit Schema...), not with set; when the schema applies " +
-                    "none, the list is empty and note says so.",
+                    "the list PropertySchema (or the editor's Custom Properties, Edit Schema...); when the schema applies none, " +
+                    "the list is empty and note says so.",
                 ReadOnly = true,
                 Properties = new JObject
                 {
@@ -412,7 +412,8 @@ namespace AGS.Editor
                     ["path"] = StringArgument("The list, as list gives it: Characters, InventoryItems, GUIs, a GUI's Controls " +
                         "(GUIs/gMain/Controls), Views, a view's Loops (Views/VWALK/Loops), a loop's Frames (Views/VWALK/Loops/0/Frames), " +
                         "a room's Objects (Rooms/3/Objects), Cursors, AudioClipTypes, TextParser (a word in a new word group), a " +
-                        "dialog's Options (Dialogs/dMerchant/Options; the dialog's script, a file, gets no @N entry point)."),
+                        "dialog's Options (Dialogs/dMerchant/Options; the dialog's script, a file, gets no @N entry point), " +
+                        "GlobalVariables, PropertySchema (the custom properties)."),
                     ["type"] = StringArgument("For GUIs: NormalGUI or TextWindowGUI. For a GUI's Controls: GUIButton, GUILabel, " +
                         "GUITextBox, GUIListBox, GUISlider or GUIInventory, made at 0, 0, 40 by 20. Left out for the other lists."),
                     ["folder"] = StringArgument("For Characters, InventoryItems, GUIs and Views: a folder as list gives it; left out " +

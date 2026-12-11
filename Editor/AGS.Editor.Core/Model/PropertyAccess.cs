@@ -415,11 +415,12 @@ namespace AGS.Editor
         }
 
         /// <summary>
-        /// Where the custom properties that an object can have are made, which set cannot do.
+        /// Where the custom properties that an object can have are made.
         /// </summary>
         public const string SCHEMA_SENTENCE =
-            "A custom property is added to the schema, or made to apply to more kinds of objects, in the editor's window: the " +
-            "project tree's Custom Properties, Edit Schema...; set cannot change the schema.";
+            "A custom property is added to the schema with create PropertySchema, and made to apply to more kinds of objects " +
+            "with set of its AppliesTo... switches (PropertySchema/<name>), or in the editor's window: the project tree's " +
+            "Custom Properties, Edit Schema....";
 
         /// <summary>
         /// The value of the property as the grid's cell shows it, with the invariant culture: the

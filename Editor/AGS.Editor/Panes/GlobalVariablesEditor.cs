@@ -23,27 +23,35 @@ namespace AGS.Editor
         public delegate void GlobalVariableChangedHandler();
         public event GlobalVariableChangedHandler GlobalVariableChanged;
 
+        // The model's path of the variables, whose row makes, puts in and takes out a variable (EntityPaths)
+        private const string LIST_PATH = "GlobalVariables";
+
         private GlobalVariables _variables;
         private Game _game;
-        private SortedSet<APITypeDef> _apiTypes = new SortedSet<APITypeDef>();
 
         public GlobalVariablesEditor(Game game)
         {
             InitializeComponent();
             _game = game;
             _variables = game.GlobalVariables;
+            ShowVariables();
+        }
 
+        /// <summary>
+        /// Lists the game's variables again, the selected one still selected: after a command changed them.
+        /// </summary>
+        public void ShowVariables()
+        {
+            object selected = lvwVars.SelectedItems.Count > 0 ? lvwVars.SelectedItems[0].Tag : null;
+            lvwVars.BeginUpdate();
+            lvwVars.Items.Clear();
             foreach (GlobalVariable variable in _variables.ToList())
             {
-                lvwVars.Items.Add(CreateListItemFromVariable(variable));
+                ListViewItem item = lvwVars.Items.Add(CreateListItemFromVariable(variable));
+                item.Selected = variable == selected;
             }
             lvwVars.Sort();
-
-            try
-            {
-                PopulateScriptTypeList();
-            }
-            catch (Exception) { }
+            lvwVars.EndUpdate();
         }
 
         public void SelectGlobalVariable(string variableName)
@@ -69,26 +77,6 @@ namespace AGS.Editor
             if (lvwVars.SelectedItems.Count > 0)
             {
                 UpdateListItemFromVariableObject(lvwVars.SelectedItems[0]);
-            }
-        }
-
-        private void PopulateScriptTypeList()
-        {
-            _apiTypes.Clear();
-            string api = GeneratedHeaders.BuiltIn().Text;
-            var regex = new Regex(@"\b(?:(internalstring|autoptr|builtin|managed)\s+)+struct\s+(\w+)", RegexOptions.Compiled);
-            for (Match m = regex.Match(api); m.Success; m = m.NextMatch())
-            {
-                bool is_string = false;
-                bool is_managed = false;
-                bool is_autoptr = false;
-                foreach (Capture c in m.Groups[1].Captures)
-                {
-                    is_string |= c.Value == "internalstring";
-                    is_managed |= c.Value == "managed";
-                    is_autoptr |= c.Value == "autoptr";
-                }
-                _apiTypes.Add(new APITypeDef(m.Groups[2].Captures[0].Value, is_autoptr, is_managed, is_string));
             }
         }
 
@@ -156,8 +144,9 @@ namespace AGS.Editor
             }
             else if (item.Name == MENU_ITEM_ADD_WORD)
             {
-                GlobalVariable variable = new GlobalVariable();
-                if (GlobalVariableDialog.Show(variable, _game, _apiTypes) == DialogResult.OK)
+                // As the model's row makes it: the first free name, the first type
+                var variable = (GlobalVariable)EntityPaths.New(_game, LIST_PATH, null);
+                if (GlobalVariableDialog.Show(variable, _game) == DialogResult.OK)
                 {
                     AddNewVariableToList(variable);
                 }
@@ -167,7 +156,7 @@ namespace AGS.Editor
                 if (Factory.GUIController.ShowQuestion("Are you sure you want to remove the variable '" + selectedVariable.Name + "'? If you are using it in your scripts, your game will no longer compile.", MessageBoxIcon.Warning) == DialogResult.Yes)
                 {
                     lvwVars.Items.RemoveAt(lvwVars.SelectedIndices[0]);
-                    _variables.Remove(selectedVariable);
+                    EntityPaths.Remove(_game, LIST_PATH, selectedVariable);
                     OnGlobalVariableChanged();
                 }
             }
@@ -176,7 +165,7 @@ namespace AGS.Editor
         private void EditSelectedVariable(GlobalVariable variable)
         {
             string nameWas = variable.Name;
-            if (GlobalVariableDialog.Show(variable, _game, _apiTypes) == DialogResult.OK)
+            if (GlobalVariableDialog.Show(variable, _game) == DialogResult.OK)
             {
                 if (variable.Name != nameWas)
                 {
@@ -197,7 +186,7 @@ namespace AGS.Editor
 
         private void AddNewVariableToList(GlobalVariable variable)
         {
-            _variables.Add(variable);
+            EntityPaths.Insert(_game, LIST_PATH, variable, EntityPaths.PlaceAtEnd(_game, LIST_PATH, variable, null));
             int addAtIndex = 0;
             if (lvwVars.SelectedIndices.Count > 0)
             {

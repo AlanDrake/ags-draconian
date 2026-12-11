@@ -414,6 +414,8 @@ namespace AGS.Editor
         [TestCase("AudioClipTypes", null)]
         [TestCase("TextParser", null)]
         [TestCase("Dialogs/dDialog1/Options", null)]
+        [TestCase("GlobalVariables", null)]
+        [TestCase("PropertySchema", null)]
         public void ACreateAndADeleteAreUnsavedUntilSavedAndTheirUndoGivesTheFilesBack(string listPath, string type)
         {
             var stack = new CommandStack();

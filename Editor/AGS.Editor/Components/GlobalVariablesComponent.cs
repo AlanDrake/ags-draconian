@@ -69,6 +69,22 @@ namespace AGS.Editor.Components
             _guiController.AddOrShowPane(_document);
         }
 
+        public override void ListChangedByCommand(object holder, object item, bool removed)
+        {
+            if (item is GlobalVariable && !_editor.IsDisposed)
+            {
+                _editor.ShowVariables();
+            }
+        }
+
+        public override void PropertiesChangedByCommand(object target, IReadOnlyList<PropertyChange> changes, bool undone)
+        {
+            if (target is GlobalVariable && !_editor.IsDisposed)
+            {
+                _editor.ShowVariables();
+            }
+        }
+
         public override void RefreshDataFromGame()
         {
             _guiController.RemovePaneIfExists(_document);

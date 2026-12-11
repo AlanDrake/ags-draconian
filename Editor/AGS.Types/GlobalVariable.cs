@@ -32,6 +32,7 @@ namespace AGS.Types
             set { _name = value; }
         }
 
+        [TypeConverter(typeof(GlobalVariableTypeConverter))]
         public string Type
         {
             get { return _type; }

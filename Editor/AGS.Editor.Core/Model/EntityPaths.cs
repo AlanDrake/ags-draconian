@@ -66,6 +66,8 @@ namespace AGS.Editor
             public Func<object, string> Key = item => null;
             public Func<object, string> ScriptName = item => null;
             public StringComparison KeyComparison = StringComparison.Ordinal;
+            // The property that the key is, whose name check (EditRules.CheckName) refuses a put-back
+            public string KeyProperty = "ScriptName";
             public Func<object, string> Label = item => null;
             public Collection[] Children = new Collection[0];
             public Func<Game, Dictionary<object, string>> Folders;
@@ -422,6 +424,36 @@ namespace AGS.Editor
                 return new ListPlace(null, index, index + 1);
             },
         };
+
+        // An element into a list without IDs of its own, whose ID is its index (a global variable, an item of the custom
+        // property schema), at the place's index; those after it move on
+        private static ListPlace InsertAtIndex<T>(IList<T> list, T item, ListPlace place, Action<int, T> insert)
+        {
+            int index = Math.Min(place.Index, list.Count);
+            insert(index, item);
+            return new ListPlace(null, index, index);
+        }
+
+        private static ListPlace RemoveAtIndex<T>(IList<T> list, T item, Action<T> remove)
+        {
+            int index = list.IndexOf(item);
+            int after = list.Count - index - 1;
+            remove(item);
+            return new ListPlace(null, index, index, null, false, after);
+        }
+
+        // The first name of the prefix and a number from 1 that no item of the schema has, compared without case
+        private static string FirstFreeSchemaName(Game game, string prefix)
+        {
+            for (int number = 1; ; ++number)
+            {
+                string name = prefix + number;
+                if (!game.PropertySchema.PropertyDefinitions.Any(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return name;
+                }
+            }
+        }
 
         // The dialog that has the option, or null
         private static Dialog DialogOf(Game game, DialogOption option)
@@ -816,6 +848,50 @@ namespace AGS.Editor
                 New = (game, holder, type) => new TextParserWord(game.TextParser.GetAvailableWordGroupID(), string.Empty, TextParserWordType.Normal),
                 Insert = (game, holder, item, place) => InsertWord(game, (TextParserWord)item, place),
                 Remove = (game, holder, item, insertedAt) => RemoveWord(game, (TextParserWord)item),
+            },
+            // The global variables in their order (an ID is a place in it), by name. A new one is as the editor's dialog
+            // shows a new variable: the first free name of variable1, variable2..., of the first type, int
+            new Collection
+            {
+                Name = "GlobalVariables",
+                Items = game => ((Game)game).GlobalVariables.ToList(),
+                ID = (game, item) => ((Game)game).GlobalVariables.IndexOf((GlobalVariable)item),
+                Key = item => ((GlobalVariable)item).Name,
+                KeyProperty = nameof(GlobalVariable.Name),
+                Label = item => ((GlobalVariable)item).Name,
+                New = (game, holder, type) => new GlobalVariable
+                {
+                    Name = ScriptNames.GetFirstAvailableScriptName(game, "variable"),
+                    Type = GlobalVariableTypes.Names[0],
+                },
+                Insert = (game, holder, item, place) => InsertAtIndex(game.GlobalVariables.ToList(), (GlobalVariable)item, place,
+                    game.GlobalVariables.Insert),
+                Remove = (game, holder, item, insertedAt) => RemoveAtIndex(game.GlobalVariables.ToList(), (GlobalVariable)item,
+                    game.GlobalVariables.Remove),
+            },
+            // The custom property schema's items in their order (an ID is a place in it), by name, which is compared without
+            // case. A new one is as the editor's dialog shows a new item, a Boolean, with the first free name of Property1,
+            // Property2... Its delete leaves the values that objects have of it, as the editor's schema dialog does (a save
+            // drops those of characters and inventory items, and of a room that it writes: SyncWithSchema), so that its undo
+            // finds them
+            new Collection
+            {
+                Name = "PropertySchema",
+                Items = game => ((Game)game).PropertySchema.PropertyDefinitions,
+                ID = (game, item) => ((Game)game).PropertySchema.PropertyDefinitions.IndexOf((CustomPropertySchemaItem)item),
+                Key = item => ((CustomPropertySchemaItem)item).Name,
+                KeyComparison = StringComparison.OrdinalIgnoreCase,
+                KeyProperty = nameof(CustomPropertySchemaItem.Name),
+                Label = item => ((CustomPropertySchemaItem)item).Name,
+                New = (game, holder, type) => new CustomPropertySchemaItem
+                {
+                    Name = FirstFreeSchemaName(game, "Property"),
+                    Type = CustomPropertyType.Boolean,
+                },
+                Insert = (game, holder, item, place) => InsertAtIndex(game.PropertySchema.PropertyDefinitions, (CustomPropertySchemaItem)item,
+                    place, game.PropertySchema.PropertyDefinitions.Insert),
+                Remove = (game, holder, item, insertedAt) => RemoveAtIndex(game.PropertySchema.PropertyDefinitions,
+                    (CustomPropertySchemaItem)item, i => game.PropertySchema.PropertyDefinitions.Remove(i)),
             },
             // The game's list of rooms (Game.agf), which reads no file; an element is the whole room, held in
             // memory (ProjectRooms.Open)
@@ -1345,9 +1421,9 @@ namespace AGS.Editor
         {
             Collection list = ChangeableRow(listPath);
             string name = list.Key(item);
-            if (!string.IsNullOrEmpty(name) && EditRules.CheckName(game, item, "ScriptName", name) != null)
+            if (!string.IsNullOrEmpty(name) && EditRules.CheckName(game, item, list.KeyProperty, name) != null)
             {
-                return "the script name " + name + " was given to another item";
+                return (list.KeyProperty == "ScriptName" ? "the script name " : "the name ") + name + " was given to another item";
             }
             return list.InsertRefusal(game, holder, item, place);
         }
@@ -1515,7 +1591,8 @@ namespace AGS.Editor
         /// only alone (UnloadedRoom); a cursor's event, which the interaction schema makes, is written into
         /// Game.agf and the rooms' files (each room held in memory), and so is a cursor made or deleted (no
         /// property names), which may move the other cursors' events; a dialog's option is in its dialog's
-        /// files; every other object is in Game.agf.
+        /// files; a custom property's name is in Game.agf and in the values of the rooms that have a data file
+        /// or are held; every other object is in Game.agf.
         /// </summary>
         public static IReadOnlyList<ProjectDocument> DocumentsOf(Game game, object target, IEnumerable<string> propertyNames)
         {
@@ -1551,6 +1628,11 @@ namespace AGS.Editor
                     documents.Add(ProjectDocument.Room(room.Number));
                 }
                 return documents;
+            }
+            if (target is CustomPropertySchemaItem && propertyNames.Contains(nameof(CustomPropertySchemaItem.Name)))
+            {
+                // A rename renames the values of the objects, in each room too (ProjectCustomProperties.RenameValues)
+                return new[] { ProjectDocument.Game }.Concat(ProjectCustomProperties.RoomsWithValues(game).Select(ProjectDocument.Room)).ToList();
             }
             if (target is MouseCursor && (!propertyNames.Any() || propertyNames.Any(EditRules.IsInteractionSchemaProperty)))
             {

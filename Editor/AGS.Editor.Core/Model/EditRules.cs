@@ -97,6 +97,11 @@ namespace AGS.Editor
                 return "a script's module information: set does not change it yet; it is changed in the editor's properties of the " +
                     "script, and the script's text is a file to edit";
             }
+            string byState = RefusalByState(target, descriptor.Name);
+            if (byState != null)
+            {
+                return byState;
+            }
             RefusedProperty refused = RefusedProperties.FirstOrDefault(r => r.Type.IsInstanceOfType(target) && r.Name == descriptor.Name);
             if (refused != null)
             {
@@ -106,6 +111,87 @@ namespace AGS.Editor
             {
                 return "a value made of parts or edited in a dialog: set does not change it yet; it is changed in the editor's " +
                     "property grid";
+            }
+            return null;
+        }
+
+        // What the object's other properties make of the property now, as the editor's dialogs disable a box: a global
+        // variable's default value (an array's, a managed type's) and size (but a fixed array's), a schema item's
+        // Translated (but a Text property's)
+        private static string RefusalByState(object target, string propertyName)
+        {
+            GlobalVariable variable = target as GlobalVariable;
+            if (variable != null && propertyName == nameof(GlobalVariable.DefaultValue) && variable.ArrayType != GlobalVariableArrayType.None)
+            {
+                return "an array has no default value: set does not change it while ArrayType is Array or DynamicArray; set ArrayType " +
+                    "to None first";
+            }
+            if (variable != null && propertyName == nameof(GlobalVariable.DefaultValue) && !GlobalVariableTypes.HasDefaultValue(variable.Type))
+            {
+                return "a variable of a managed type has no default value: set does not change it while the Type is " + variable.Type +
+                    "; set Type to int, String, float or bool first";
+            }
+            if (variable != null && propertyName == nameof(GlobalVariable.ArraySize) && variable.ArrayType != GlobalVariableArrayType.Array)
+            {
+                return "only an array of a fixed size has a size: set does not change it while ArrayType is not Array; set ArrayType " +
+                    "to Array first";
+            }
+            CustomPropertySchemaItem item = target as CustomPropertySchemaItem;
+            if (item != null && propertyName == nameof(CustomPropertySchemaItem.Translated) && item.Type != CustomPropertyType.Text)
+            {
+                return "only a Text property is translated: set does not change it while the Type is not Text; set Type to Text first";
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// The message that refuses the name for the global variable, or null: as the editor's dialog checks it, the name
+        /// not empty, of letters, digits and the underscore and not beginning with a digit, and not used by another
+        /// variable or object of the game (Game.IsScriptNameAlreadyUsed).
+        /// </summary>
+        public static string GlobalVariableNameRefusal(Game game, GlobalVariable variable, string name)
+        {
+            if (string.IsNullOrEmpty(name))
+            {
+                return "A variable needs a name.";
+            }
+            if (!System.Text.RegularExpressions.Regex.IsMatch(name, "^[a-zA-Z_][a-zA-Z0-9_]*$"))
+            {
+                return "The variable name '" + name + "' is not a valid variable name. It can contain only letters, numbers and the " +
+                    "underscore character; and cannot begin with a number.";
+            }
+            return game.IsScriptNameAlreadyUsed(name, variable) ? "The variable name '" + name + "' is already being used by something " +
+                "else in the game. Please choose another name." : null;
+        }
+
+        /// <summary>
+        /// The message that refuses the name for the item of the custom property schema, or null: not empty, and no other
+        /// item of the schema has it, compared without case.
+        /// </summary>
+        public static string SchemaItemNameRefusal(CustomPropertySchema schema, CustomPropertySchemaItem item, string name)
+        {
+            if (string.IsNullOrEmpty(name))
+            {
+                return "A custom property needs a name.";
+            }
+            return schema.PropertyDefinitions.Any(other => other != item && string.Equals(other.Name, name, StringComparison.OrdinalIgnoreCase)) ?
+                "The schema has a property named " + name + " already (names are compared without case)." : null;
+        }
+
+        /// <summary>
+        /// The message that refuses the default value for an item of the custom property schema of the type, or null: a
+        /// Boolean's is empty, 0 or 1, a Number's a whole number, a Text's anything.
+        /// </summary>
+        public static string SchemaDefaultValueRefusal(CustomPropertyType type, string value)
+        {
+            int number;
+            if (type == CustomPropertyType.Boolean && !string.IsNullOrEmpty(value) && value != "0" && value != "1")
+            {
+                return "The default value for a Boolean item must be 0 or 1.";
+            }
+            if (type == CustomPropertyType.Number && !int.TryParse(value, out number))
+            {
+                return "The default value for a Number item must be a valid integer.";
             }
             return null;
         }
@@ -122,7 +208,8 @@ namespace AGS.Editor
         /// <summary>
         /// The message that refuses a script name that another object uses, or null: with the cases of the
         /// types that the script also knows by another name (a character cEgo declares EGO, a GUI gMain
-        /// declares MAIN; a view's and a sprite's names are declared in upper case). A dialog's name, which
+        /// declares MAIN; a view's and a sprite's names are declared in upper case); a global variable's name
+        /// (GlobalVariableNameRefusal) and a custom property's (SchemaItemNameRefusal) too. A dialog's name, which
         /// names its files, is also refused when the move of its files would fail (ProjectDialogs.RenameRefusal:
         /// a file in their place, a .bkp left over). A set checks it on the value asked for, before anything is
         /// written; the grid's side after the grid wrote it, before the follow-up moves a file.
@@ -159,6 +246,14 @@ namespace AGS.Editor
                 // What the save of a room checks (ProjectRooms.CheckScriptNames): the game's names and the room's
                 used = game.IsScriptNameAlreadyUsed(name, target) || ProjectRooms.RoomOf(target).IsScriptNameAlreadyUsed(name, target);
             }
+            else if (target is GlobalVariable && propertyName == nameof(GlobalVariable.Name))
+            {
+                return GlobalVariableNameRefusal(game, (GlobalVariable)target, name);
+            }
+            else if (target is CustomPropertySchemaItem && propertyName == nameof(CustomPropertySchemaItem.Name))
+            {
+                return SchemaItemNameRefusal(game.PropertySchema, (CustomPropertySchemaItem)target, name);
+            }
             else
             {
                 return null;
@@ -167,7 +262,8 @@ namespace AGS.Editor
         }
 
         /// <summary>
-        /// The message that refuses the number of a view or a sprite that the game does not have, for a
+        /// The message that refuses a default value that does not go with the type (a global variable's,
+        /// a custom property's), and the number of a view or a sprite that the game does not have, for a
         /// property that the grid edits with the view or sprite selector (PropertyAccess.KindOf), or null;
         /// 0 is none for each of them. Judged on the value the property holds after the write, as the grid
         /// can judge only that: a setter may make the value asked for another one (a character's view
@@ -175,6 +271,17 @@ namespace AGS.Editor
         /// </summary>
         public static string CheckHeld(Game game, object target, string propertyName, object value)
         {
+            // A default value against the type, whichever of the two changed
+            GlobalVariable variable = target as GlobalVariable;
+            if (variable != null && (propertyName == nameof(GlobalVariable.DefaultValue) || propertyName == nameof(GlobalVariable.Type)))
+            {
+                return GlobalVariableTypes.DefaultValueRefusal(variable.Type, variable.DefaultValue);
+            }
+            CustomPropertySchemaItem item = target as CustomPropertySchemaItem;
+            if (item != null && (propertyName == nameof(CustomPropertySchemaItem.DefaultValue) || propertyName == nameof(CustomPropertySchemaItem.Type)))
+            {
+                return SchemaDefaultValueRefusal(item.Type, item.DefaultValue);
+            }
             PropertyDescriptor descriptor = PropertyAccess.Named(target, propertyName);
             if (descriptor == null || !(value is int) || (int)value == 0)
             {
@@ -208,7 +315,9 @@ namespace AGS.Editor
         /// cursor's event in the interaction schema, a dialog's reference in Game.agf and its files moved to
         /// the new name (an AGSEditorException when the move fails: nothing moved), the z-order of a
         /// GUI's other controls, a button's size after its new image, the save folder after the game's
-        /// title, a room's description and Debug only in the game's room. Returns what takes the
+        /// title, a room's description and Debug only in the game's room, a global variable's name in the
+        /// game's variables and its default value and size after its type, a custom property's name in the
+        /// objects' values (ProjectCustomProperties.RenameValues) and its Translated after its type. Returns what takes the
         /// follow-up back, to be run before the old value is written back (an undo), or null when there
         /// was no follow-up.
         /// </summary>
@@ -318,6 +427,27 @@ namespace AGS.Editor
                 };
             }
 
+            Action globalVariable = GlobalVariableApplied(game, target as GlobalVariable, propertyName, oldValue);
+            if (globalVariable != null)
+            {
+                return globalVariable;
+            }
+
+            CustomPropertySchemaItem item = target as CustomPropertySchemaItem;
+            // A rename gives the objects' values the new name, the rooms' too (each opened and held, marked modified); a
+            // name that differs only in case is the schema's at the next read or save of a value (SyncWithSchema)
+            if (item != null && propertyName == nameof(CustomPropertySchemaItem.Name) && oldValue is string &&
+                !string.Equals((string)oldValue, item.Name, StringComparison.OrdinalIgnoreCase))
+            {
+                return ProjectCustomProperties.RenameValues(game, item, (string)oldValue);
+            }
+            // Only a Text property is translated
+            if (item != null && propertyName == nameof(CustomPropertySchemaItem.Type) && item.Type != CustomPropertyType.Text && item.Translated)
+            {
+                item.Translated = false;
+                return () => item.Translated = true;
+            }
+
             Settings settings = target as Settings;
             if (settings != null && propertyName == "GameName")
             {
@@ -343,6 +473,51 @@ namespace AGS.Editor
                 return () => listed.DebugOnly = debugOnly;
             }
             return null;
+        }
+
+        // A global variable's follow-ups, as the editor's dialog does them: a rename gives the game's variables the new
+        // name (GlobalVariables.VariableRenamed); a managed type has no default value; an array has none either, and a
+        // size only when it is of a fixed size (from 1)
+        private static Action GlobalVariableApplied(Game game, GlobalVariable variable, string propertyName, object oldValue)
+        {
+            if (variable == null)
+            {
+                return null;
+            }
+            if (propertyName == nameof(GlobalVariable.Name) && oldValue is string)
+            {
+                string oldName = (string)oldValue;
+                string newName = variable.Name;
+                game.GlobalVariables.VariableRenamed(variable, oldName);
+                return () =>
+                {
+                    variable.Name = oldName;
+                    game.GlobalVariables.VariableRenamed(variable, newName);
+                };
+            }
+            if (propertyName != nameof(GlobalVariable.Type) && propertyName != nameof(GlobalVariable.ArrayType))
+            {
+                return null;
+            }
+            string defaultValue = variable.DefaultValue;
+            int size = variable.ArraySize;
+            if (!GlobalVariableTypes.HasDefaultValue(variable.Type) || variable.ArrayType != GlobalVariableArrayType.None)
+            {
+                variable.DefaultValue = string.Empty;
+            }
+            if (propertyName == nameof(GlobalVariable.ArrayType))
+            {
+                variable.ArraySize = variable.ArrayType == GlobalVariableArrayType.Array ? Math.Max(1, variable.ArraySize) : 0;
+            }
+            if (variable.DefaultValue == defaultValue && variable.ArraySize == size)
+            {
+                return null;
+            }
+            return () =>
+            {
+                variable.DefaultValue = defaultValue;
+                variable.ArraySize = size;
+            };
         }
 
         /// <summary>

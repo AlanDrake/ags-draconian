@@ -9,8 +9,8 @@ namespace AGS.Editor
     /// </summary>
     public static class GameStatics
     {
-        // Fills the eight converters' lists (audio clips, audio clip types, font files, fonts, GUIs,
-        // rooms, scripts, translations), the mask resolutions (1 to 4), the color mode,
+        // Fills the nine converters' lists (audio clips, audio clip types, font files, fonts, GUIs,
+        // rooms, scripts, translations, the global variables' types), the mask resolutions (1 to 4), the color mode,
         // AGSColor.ColorMapper and the cursors' interaction schema from the game. A second call changes
         // nothing more; the schema's events are made again, as new objects (an object's events are
         // found by their UID).
@@ -25,6 +25,7 @@ namespace AGS.Editor
             RoomMaskResolutionTypeConverter.SetResolutionRange(1, 4);
             ScriptListTypeConverter.SetScriptList(game.ScriptsAndHeaders);
             TranslationListTypeConverter.SetTranslationsList(game.Translations);
+            GlobalVariableTypeConverter.SetTypeList(GlobalVariableTypes.Names);
             CustomColorConverter.ColorMode = game.Settings.ColorDepth;
             AGSColor.ColorMapper = new GameColorMapper(game);
             EditRules.SyncCursorsWithInteractionSchema(game.Cursors, InteractionSchema.Instance);

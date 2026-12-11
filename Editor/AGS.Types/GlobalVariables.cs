@@ -5,15 +5,19 @@ using System.Xml;
 
 namespace AGS.Types
 {
+    /// <summary>
+    /// The game's global variables, by name, in their order: the order of Game.agf, a new one at the end.
+    /// </summary>
     public class GlobalVariables
     {
         private Dictionary<string, GlobalVariable> _variables = new Dictionary<string,GlobalVariable>();
+        private List<GlobalVariable> _ordered = new List<GlobalVariable>();
 
         public GlobalVariables() { }
 
         public GlobalVariable this[string varName]
         {
-            get 
+            get
             {
                 if (_variables.ContainsKey(varName))
                 {
@@ -25,12 +29,27 @@ namespace AGS.Types
 
         public void Add(GlobalVariable variable)
         {
+            Insert(_ordered.Count, variable);
+        }
+
+        /// <summary>
+        /// Puts the variable at the index of the order.
+        /// </summary>
+        public void Insert(int index, GlobalVariable variable)
+        {
             _variables.Add(variable.Name, variable);
+            _ordered.Insert(index, variable);
         }
 
         public void Remove(GlobalVariable variable)
         {
             _variables.Remove(variable.Name);
+            _ordered.Remove(variable);
+        }
+
+        public int IndexOf(GlobalVariable variable)
+        {
+            return _ordered.IndexOf(variable);
         }
 
         public void VariableRenamed(GlobalVariable variable, string oldName)
@@ -41,24 +60,21 @@ namespace AGS.Types
 
         public IList<GlobalVariable> ToList()
         {
-            List<GlobalVariable> list = new List<GlobalVariable>();
-            list.AddRange(_variables.Values);
-            return list;
+            return new List<GlobalVariable>(_ordered);
         }
 
         public GlobalVariables(XmlNode node)
         {
             foreach (XmlNode childNode in SerializeUtils.GetChildNodes(node, "Variables"))
             {
-                GlobalVariable newVariable = new GlobalVariable(childNode);
-                _variables.Add(newVariable.Name, newVariable);
+                Add(new GlobalVariable(childNode));
             }
         }
 
         public void ToXml(XmlTextWriter writer)
         {
             writer.WriteStartElement("Variables");
-            foreach (GlobalVariable variable in _variables.Values)
+            foreach (GlobalVariable variable in _ordered)
             {
                 variable.ToXml(writer);
             }

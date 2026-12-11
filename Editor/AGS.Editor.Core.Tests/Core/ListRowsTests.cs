@@ -10,7 +10,8 @@ namespace AGS.Editor
     /// What is particular to the rows of the lists without files (EntityPaths), on the sample project loaded and saved
     /// once: cursors (the built-in ones, the counter of the event UIDs, the interaction schema), audio types (what names
     /// a type by its ID), the text parser's words (the word groups that the parser needs, a synonym), a dialog's
-    /// options (only the last is deleted; their documents are the dialog's), and ListChangeCommand.Insert. The sweep of
+    /// options (only the last is deleted; their documents are the dialog's), the global variables and the custom property
+    /// schema (their names, their checks and follow-ups), and ListChangeCommand.Insert. The sweep of
     /// ChangesAgainstFilesTests covers every list's create, delete and undo against the files.
     /// </summary>
     [TestFixture]
@@ -65,7 +66,7 @@ namespace AGS.Editor
         public void TheListsWithoutFilesAreChangeable()
         {
             Assert.That(EntityPaths.ChangeableLists, Does.Contain("Cursors").And.Contain("AudioClipTypes").And.Contain("TextParser")
-                .And.Contain("Dialogs/*/Options"));
+                .And.Contain("Dialogs/*/Options").And.Contain("GlobalVariables").And.Contain("PropertySchema"));
         }
 
         // A new cursor is named after its ID and takes the next event UID, which the counter gets at the insert and gives
@@ -240,6 +241,104 @@ namespace AGS.Editor
             Assert.That(delete.Documents, Is.EqualTo(new[] { ProjectDocument.Dialog(dialog.ID) }));
             _stack.Undo();
             Assert.That(dialog.Options.Last(), Is.SameAs(option));
+        }
+
+        private void Set(string path, string name, object value)
+        {
+            _stack.Execute(SetPropertiesCommand.Create(_game, path, new[] { Value(name, value) }));
+        }
+
+        private string SetRefusal(string path, string name, object value)
+        {
+            return Assert.Throws<AGSEditorException>(() => _stack.Execute(SetPropertiesCommand.Create(_game, path, new[] { Value(name, value) }))).Message;
+        }
+
+        // A new variable as the editor's dialog shows one; its name, type, default value and array as the dialog checks and
+        // changes them, a rename in the game's variables by name, each taken back by undo
+        [Test]
+        public void AGlobalVariableIsCheckedAndFollowedAsTheEditorsDialogDoes()
+        {
+            ListChangeCommand create = Create("GlobalVariables");
+            var variable = (GlobalVariable)create.Items.Single();
+            Assert.That(variable.Name, Is.EqualTo("variable1"));
+            Assert.That(variable.Type, Is.EqualTo("int"));
+            Assert.That(_game.GlobalVariables.ToList().Last(), Is.SameAs(variable));
+            Assert.That(EntityPaths.Resolve(_game, "GlobalVariables/variable1"), Is.SameAs(variable));
+            PropertyDescription type = PropertyAccess.Describe(variable).Single(p => p.Name == "Type");
+            Assert.That(type.Kind, Is.EqualTo(PropertyAccess.KIND_LIST));
+            Assert.That(type.StandardValues, Is.EqualTo(GlobalVariableTypes.Names));
+
+            Assert.That(SetRefusal("GlobalVariables/variable1", "Name", "1st"), Does.Contain("not a valid variable name"));
+            Assert.That(SetRefusal("GlobalVariables/variable1", "Name", "LastInteraction"), Does.Contain("already being used"));
+            Assert.That(SetRefusal("GlobalVariables/variable1", "Name", ""), Does.Contain("needs a name"));
+            Set("GlobalVariables/variable1", "Name", "counter");
+            Assert.That(_game.GlobalVariables["counter"], Is.SameAs(variable));
+            Assert.That(_game.GlobalVariables["variable1"], Is.Null);
+            _stack.Undo();
+            Assert.That(_game.GlobalVariables["variable1"], Is.SameAs(variable));
+            Assert.That(_game.GlobalVariables["counter"], Is.Null);
+
+            Assert.That(SetRefusal("GlobalVariables/variable1", "DefaultValue", "abc"), Does.Contain("not valid for a variable of the type int"));
+            Set("GlobalVariables/variable1", "DefaultValue", "-12");
+            Set("GlobalVariables/variable1", "Type", "Character*");
+            Assert.That(variable.DefaultValue, Is.Empty, "a managed type has none");
+            Assert.That(PropertyAccess.Describe(variable).Single(p => p.Name == "DefaultValue").Settable, Is.False);
+            _stack.Undo();
+            Assert.That(variable.DefaultValue, Is.EqualTo("-12"));
+
+            Assert.That(PropertyAccess.Describe(variable).Single(p => p.Name == "ArraySize").Refusal, Does.Contain("ArrayType to Array"));
+            Set("GlobalVariables/variable1", "ArrayType", "Array");
+            Assert.That(new object[] { variable.DefaultValue, variable.ArraySize }, Is.EqualTo(new object[] { "", 1 }));
+            Set("GlobalVariables/variable1", "ArraySize", 10);
+            Set("GlobalVariables/variable1", "ArrayType", "DynamicArray");
+            Assert.That(variable.ArraySize, Is.EqualTo(0));
+            _stack.Undo();
+            _stack.Undo();
+            _stack.Undo();
+            Assert.That(new object[] { variable.DefaultValue, variable.ArraySize, variable.ArrayType }, Is.EqualTo(new object[] { "-12", 0, GlobalVariableArrayType.None }));
+        }
+
+        // A rename of a custom property gives the objects' values the new name, in each room too (opened, held, modified),
+        // and its undo the old one; a delete leaves the values; the checks of the editor's item dialog
+        [Test]
+        public void ACustomPropertysRenameRenamesTheValuesInTheRoomsToo()
+        {
+            Character one = _game.Characters.Single(c => c.ScriptName == "cOne");
+            Assert.That(_game.HeldRooms.ContainsKey(1), Is.False);
+            SetPropertiesCommand rename = SetPropertiesCommand.Create(_game, "PropertySchema/weight", new[] { Value("Name", "Mass") });
+            Assert.That(rename.Documents, Is.EqualTo(new[] { ProjectDocument.Game, ProjectDocument.Room(1) }), "the sample has no file of room 2");
+            _stack.Execute(rename);
+
+            Room room = _game.HeldRooms[1];
+            Assert.That(room.Modified, Is.True);
+            Assert.That(one.Properties.PropertyValues.ContainsKey("Mass") && !one.Properties.PropertyValues.ContainsKey("Weight"), Is.True);
+            Assert.That(room.Properties.PropertyValues["Mass"].Value, Is.EqualTo("5"));
+            Assert.That(room.Objects.Single(o => o.ScriptName == "oDoor").Properties.PropertyValues["Mass"].Value, Is.EqualTo("40"));
+            Assert.That(PropertyAccess.Get(EntityPaths.Resolve(_game, "Characters/cOne/Properties"), "Mass"), Is.EqualTo(70));
+
+            _stack.Undo();
+            Assert.That(one.Properties.PropertyValues["Weight"].Value, Is.EqualTo("70"));
+            Assert.That(room.Properties.PropertyValues["Weight"].Value, Is.EqualTo("5"));
+            Assert.That(room.Properties.PropertyValues.ContainsKey("Mass"), Is.False);
+
+            Assert.That(SetRefusal("PropertySchema/Weight", "Name", "FRAGILE"), Does.Contain("already"));
+            Assert.That(SetRefusal("PropertySchema/Weight", "DefaultValue", "heavy"), Does.Contain("valid integer"));
+            Assert.That(SetRefusal("PropertySchema/Fragile", "DefaultValue", "2"), Does.Contain("0 or 1"));
+            Assert.That(PropertyAccess.Describe(_game.PropertySchema.PropertyDefinitions[0]).Single(p => p.Name == "Translated").Settable, Is.False);
+            Assert.That(PropertyAccess.Describe(_game.PropertySchema.PropertyDefinitions[0]).Select(p => p.Name), Does.Not.Contain("AppliesTo"));
+            Set("PropertySchema/Comment", "Translated", true);
+            Set("PropertySchema/Comment", "Type", "Boolean");
+            Assert.That(_game.PropertySchema.PropertyDefinitions.Single(p => p.Name == "Comment").Translated, Is.False, "only a Text is translated");
+            _stack.Undo();
+            Assert.That(_game.PropertySchema.PropertyDefinitions.Single(p => p.Name == "Comment").Translated, Is.True);
+
+            ListChangeCommand create = Create("PropertySchema");
+            var item = (CustomPropertySchemaItem)create.Items.Single();
+            Assert.That(new object[] { item.Name, item.Type }, Is.EqualTo(new object[] { "Property1", CustomPropertyType.Boolean }));
+            _stack.Execute(ListChangeCommand.Delete(_game, "PropertySchema/Weight"));
+            Assert.That(one.Properties.PropertyValues["Weight"].Value, Is.EqualTo("70"), "a delete leaves the values");
+            _stack.Undo();
+            Assert.That(_game.PropertySchema.PropertyDefinitions[0].Name, Is.EqualTo("Weight"));
         }
 
         // An insert's element whose script name another element took is refused, and nothing is put in

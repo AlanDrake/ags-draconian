@@ -41,6 +41,7 @@ namespace AGS.Editor
                 StandardValues(_game.Settings, nameof(Settings.TextWindowGUI)),
                 StandardValues(_game.GUIs.SelectMany(g => g.Controls).OfType<GUILabel>().First(), nameof(GUILabel.Font)),
                 StandardValues(_game.RootAudioClipFolder.GetAllAudioClipsFromAllSubFolders()[0], nameof(AudioClip.Type)),
+                StandardValues(_game.GlobalVariables.ToList()[0], nameof(GlobalVariable.Type)),
             };
         }
 
@@ -55,6 +56,11 @@ namespace AGS.Editor
                 .OrderBy(g => g.Name).Select(g => g.Name))));
             Assert.That(values[2], Is.EqualTo(new[] { "Null Font" }.Concat(_game.Fonts.Select(f => f.ScriptID))));
             Assert.That(values[3], Is.EqualTo(_game.AudioClipTypes.Select(t => t.Name)));
+            Assert.That(values[4], Is.EqualTo(GlobalVariableTypes.Names));
+            Assert.That(values[4].Take(4), Is.EqualTo(new[] { "int", "String", "float", "bool" }));
+            Assert.That(values[4], Does.Contain("Character*").And.Contain("Overlay*").And.Not.Contain("String*"));
+            Assert.That(PropertyAccess.Describe(_game.GlobalVariables.ToList()[0]).Single(d => d.Name == nameof(GlobalVariable.Type)).Kind,
+                Is.EqualTo(PropertyAccess.KIND_LIST));
             Assert.That(values.Select(v => v.Count), Is.All.GreaterThan(1), "each list holds more than its empty entry");
 
             Assert.That(CustomColorConverter.ColorMode, Is.EqualTo(_game.Settings.ColorDepth));

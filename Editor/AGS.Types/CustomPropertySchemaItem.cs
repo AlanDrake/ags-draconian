@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Text;
 using System.Xml;
 
@@ -40,7 +41,9 @@ namespace AGS.Types
             set { _defaultValue = value; }
         }
 
+        // The AppliesTo... switches say the same, one by one
         [AGSNoSerialize]
+        [Browsable(false)]
         public CustomPropertyAppliesTo AppliesTo
         {
             get { return _appliesTo; }
@@ -126,6 +129,7 @@ namespace AGS.Types
         }
 
         [AGSNoSerialize]
+        [Browsable(false)]
         public string AppliesToAsString
         {
             get

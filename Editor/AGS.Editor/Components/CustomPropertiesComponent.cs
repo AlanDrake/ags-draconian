@@ -31,6 +31,23 @@ namespace AGS.Editor.Components
             get { return ComponentIDs.CustomProperties; }
         }
 
+        // A command made, deleted or changed an item of the schema: the grid shows an object's custom properties again
+        public override void ListChangedByCommand(object holder, object item, bool removed)
+        {
+            if (item is CustomPropertySchemaItem)
+            {
+                _guiController.RefreshPropertyGrid();
+            }
+        }
+
+        public override void PropertiesChangedByCommand(object target, IReadOnlyList<PropertyChange> changes, bool undone)
+        {
+            if (target is CustomPropertySchemaItem)
+            {
+                _guiController.RefreshPropertyGrid();
+            }
+        }
+
         public override void RefreshDataFromGame()
         {
             ProjectCustomProperties.SyncWithSchema(_agsEditor.CurrentGame);
