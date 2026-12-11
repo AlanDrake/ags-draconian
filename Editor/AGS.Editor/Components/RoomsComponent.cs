@@ -2042,32 +2042,11 @@ namespace AGS.Editor.Components
                     _loadedRoom
                   : RoomForPass(unloadedRoom, errors, doLoadScript: true);
 
-                string roomContext = $"Room:{room.Number}";
+                TextProcessingHelper.ProcessRoom(_agsEditor.CurrentGame, room, processor, errors);
 
-                room.Script.Text = processor.ProcessText(GameTextLine.MakeScript(room.Script.Text, room.ScriptFileName, roomContext), GameTextType.Script);
                 if (processor.MakesChanges)
                 {
                     room.Script.SaveToDisk();
-                }
-
-                TextProcessingHelper.ProcessProperties(processor, _agsEditor.CurrentGame.PropertySchema, room.Properties, roomContext, errors);
-
-                foreach (RoomHotspot hotspot in room.Hotspots)
-                {
-                    string sourceRef = $"{roomContext}/{TextProcessingHelper.NameOrID(hotspot.ScriptName, hotspot.ID)}";
-                    hotspot.DisplayName = processor.ProcessText(TextProcessingHelper.MakeItemLine(hotspot.DisplayName, sourceRef, "Hotspot name"), GameTextType.ItemDescription);
-                    TextProcessingHelper.ProcessProperties(processor, _agsEditor.CurrentGame.PropertySchema, hotspot.Properties, sourceRef, errors);
-                }
-
-                foreach (RoomObject obj in room.Objects)
-                {
-                    string sourceRef = $"{roomContext}/{TextProcessingHelper.NameOrID(obj.ScriptName, obj.ID)}";
-                    obj.DisplayName = processor.ProcessText(TextProcessingHelper.MakeItemLine(obj.DisplayName, sourceRef, "Object name"), GameTextType.ItemDescription);
-                    TextProcessingHelper.ProcessProperties(processor, _agsEditor.CurrentGame.PropertySchema, obj.Properties, sourceRef, errors);
-                }
-
-                if (processor.MakesChanges)
-                {
                     // The names and properties set above do not mark the room modified, and only a
                     // modified room is written (its images are on disk: the game was saved first)
                     room.Modified = true;

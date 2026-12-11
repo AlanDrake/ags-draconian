@@ -103,6 +103,34 @@ namespace AGS.Editor
             processRooms(processor, errors);
         }
 
+        /// <summary>
+        /// Passes the processor over the texts of a room (its script must be there): its script, its custom properties,
+        /// and the names and custom properties of its hotspots and objects. The rooms' passes (the WinForms editor's and
+        /// ProjectRooms.ProcessAllRoomTexts) call it for each room.
+        /// </summary>
+        public static void ProcessRoom(Game game, Room room, IGameTextProcessor processor, CompileMessages errors)
+        {
+            string roomContext = $"Room:{room.Number}";
+
+            room.Script.Text = processor.ProcessText(GameTextLine.MakeScript(room.Script.Text, room.ScriptFileName, roomContext), GameTextType.Script);
+
+            ProcessProperties(processor, game.PropertySchema, room.Properties, roomContext, errors);
+
+            foreach (RoomHotspot hotspot in room.Hotspots)
+            {
+                string sourceRef = $"{roomContext}/{NameOrID(hotspot.ScriptName, hotspot.ID)}";
+                hotspot.DisplayName = processor.ProcessText(MakeItemLine(hotspot.DisplayName, sourceRef, "Hotspot name"), GameTextType.ItemDescription);
+                ProcessProperties(processor, game.PropertySchema, hotspot.Properties, sourceRef, errors);
+            }
+
+            foreach (RoomObject obj in room.Objects)
+            {
+                string sourceRef = $"{roomContext}/{NameOrID(obj.ScriptName, obj.ID)}";
+                obj.DisplayName = processor.ProcessText(MakeItemLine(obj.DisplayName, sourceRef, "Object name"), GameTextType.ItemDescription);
+                ProcessProperties(processor, game.PropertySchema, obj.Properties, sourceRef, errors);
+            }
+        }
+
         private static void ProcessPropertySchema(IGameTextProcessor processor, CustomPropertySchema schema,
             CompileMessages errors)
         {

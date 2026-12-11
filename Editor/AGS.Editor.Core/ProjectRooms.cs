@@ -73,6 +73,49 @@ namespace AGS.Editor
         }
 
         /// <summary>
+        /// The rooms' pass of the game texts (TextProcessingHelper.ProcessAllGameText's processRooms) for a front end
+        /// without the WinForms editor's: each room of the game, held in memory (Open) with its script (read when it is
+        /// not: UnloadedRoom.LoadScript, a missing file an empty script), passed with
+        /// TextProcessingHelper.ProcessRoom. For a processor that makes changes each room is marked modified and so is a
+        /// script whose text changed, so that the next save writes them: the pass saves nothing itself. A room that was
+        /// not held before is let go again after a processor that makes none. A room that cannot be read is an error, and
+        /// the others are passed.
+        /// </summary>
+        public static void ProcessAllRoomTexts(Game game, IGameTextProcessor processor, CompileMessages errors)
+        {
+            foreach (UnloadedRoom listed in game.RootRoomFolder.AllItemsFlat.ToList())
+            {
+                bool wasHeld = game.HeldRooms.ContainsKey(listed.Number);
+                Room room;
+                try
+                {
+                    room = Open(game, listed.Number);
+                }
+                catch (AGSEditorException ex)
+                {
+                    errors.Add(new CompileError(ex.Message));
+                    continue;
+                }
+                if (listed.Script == null)
+                {
+                    listed.LoadScript();
+                }
+                room.Script = listed.Script;
+
+                TextProcessingHelper.ProcessRoom(game, room, processor, errors);
+
+                if (processor.MakesChanges)
+                {
+                    room.Modified = true;
+                }
+                else if (!wasHeld)
+                {
+                    Drop(game, listed.Number);
+                }
+            }
+        }
+
+        /// <summary>
         /// Lets go of the room held in memory, if any: its next use reads its file again. What it held that
         /// was not saved is lost; the commands that changed it hold it still (CommandStack.ForgetHistory).
         /// </summary>
