@@ -93,14 +93,14 @@ namespace AGS.Editor
         {
             ScriptFolder second = _game.RootScriptFolder.SubFolders[1];
             Assert.That(second.Items, Is.Empty);
-            AssertDoUndoRedo(FolderChangeCommand.Delete(_game, "Folders/Scripts/" + second.Name));
+            AssertDoUndoRedo(FolderChangeCommand.Delete(_game, "Folders/ScriptModules/" + second.Name));
             Assert.That(_game.RootScriptFolder.SubFolders, Does.Not.Contain(second));
             _stack.Undo();
             Assert.That(_game.RootScriptFolder.SubFolders[1], Is.SameAs(second));
 
-            AGSEditorException holds = Assert.Throws<AGSEditorException>(() => _stack.Execute(FolderChangeCommand.Delete(_game, "Folders/Scripts/modules")));
+            AGSEditorException holds = Assert.Throws<AGSEditorException>(() => _stack.Execute(FolderChangeCommand.Delete(_game, "Folders/ScriptModules/modules")));
             Assert.That(holds.Message, Does.Contain("holds 1 elements").And.Contain("with its contents"));
-            Assert.That(Assert.Throws<AGSEditorException>(() => FolderChangeCommand.Delete(_game, "Folders/Scripts")).Message,
+            Assert.That(Assert.Throws<AGSEditorException>(() => FolderChangeCommand.Delete(_game, "Folders/ScriptModules")).Message,
                 Does.Contain("root folder"));
         }
 
@@ -141,10 +141,10 @@ namespace AGS.Editor
                 Does.Contain("player character"));
             Assert.That(_game.Characters.Count, Is.EqualTo(count));
 
-            _stack.Execute(FolderChangeCommand.Create(_game, "Folders/Dialogs", "Shop"));
-            _stack.Execute(MoveCommand.Create(_game, "Dialogs/dDialog1", "Folders/Dialogs/Shop", 0));
-            Assert.That(Assert.Throws<AGSEditorException>(() => FolderChangeCommand.DeleteWithContents(_game, "Folders/Dialogs/Shop")).Message,
-                Does.Contain("1 of the Dialogs, which delete does not take"));
+            _stack.Execute(FolderChangeCommand.Create(_game, "Folders/Rooms", "Town"));
+            _stack.Execute(MoveCommand.Create(_game, "Rooms/1", "Folders/Rooms/Town", 0));
+            Assert.That(Assert.Throws<AGSEditorException>(() => FolderChangeCommand.DeleteWithContents(_game, "Folders/Rooms/Town")).Message,
+                Does.Contain("1 of the Rooms, which delete does not take"));
         }
 
         // Two folders of one parent never get one name: a new folder, a rename, the undo of a delete of a folder whose

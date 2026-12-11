@@ -17,6 +17,7 @@ namespace AGS.Editor
         public static readonly Dictionary<string, string> NoOtherValue = new Dictionary<string, string>
         {
             { "RuntimeSetup.Translation", "the sample has no translation: the list has the default language only" },
+            { "AudioClip.SourceFileName", "the sample's copy has no audio file: a source is a file on disk" },
         };
 
         public static IEnumerable<object> Candidates(object target, PropertyDescription description)

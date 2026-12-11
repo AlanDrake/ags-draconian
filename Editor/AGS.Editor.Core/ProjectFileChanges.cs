@@ -70,7 +70,7 @@ namespace AGS.Editor
 
         /// <summary>
         /// Owes the removal of the file (a path relative to the project's folder): cancels a pending restore of it
-        /// instead, whose kept file stays kept.
+        /// instead, whose kept file stays kept, and a pending copy over it where it is not on disk (an import taken back).
         /// </summary>
         public static void Remove(Game game, string file)
         {
@@ -80,27 +80,35 @@ namespace AGS.Editor
                 game.OwedFileChanges.Pending.Remove(last);
                 return;
             }
+            if (last != null && last.Kind == OwedFileChangeKind.Copy && SameFile(last.Target, file) && !File.Exists(file))
+            {
+                game.OwedFileChanges.Pending.Remove(last);
+                return;
+            }
             game.OwedFileChanges.Pending.Add(new OwedFileChange(OwedFileChangeKind.Remove, file));
         }
 
         /// <summary>
         /// Owes the file back as a removal left it: cancels a pending removal of it, or owes the move of the file that
-        /// the last save's removal kept aside back to its place; nothing when no save removed it.
+        /// the last save's removal kept aside back to its place. Returns false, and owes nothing, when no removal of it is
+        /// pending or was made.
         /// </summary>
-        public static void Restore(Game game, string file)
+        public static bool Restore(Game game, string file)
         {
             OwedFileChange last = LastPendingOf(game, file);
             if (last != null && last.Kind == OwedFileChangeKind.Remove && SameFile(last.File, file))
             {
                 game.OwedFileChanges.Pending.Remove(last);
-                return;
+                return true;
             }
             OwedFileChange removed = game.OwedFileChanges.Done.LastOrDefault(c => SameFile(c.File, file) && c.Kept != null &&
                 !game.OwedFileChanges.Pending.Any(p => p.Restores == c));
             if (removed != null)
             {
                 game.OwedFileChanges.Pending.Add(new OwedFileChange(OwedFileChangeKind.Move, removed.Kept, file) { Restores = removed });
+                return true;
             }
+            return false;
         }
 
         /// <summary>

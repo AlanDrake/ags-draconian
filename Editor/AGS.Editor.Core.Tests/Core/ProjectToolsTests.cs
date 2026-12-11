@@ -2205,7 +2205,7 @@ namespace AGS.Editor
             }
             TestContext.Progress.WriteLine("The texts: the instructions " + ProjectTools.Instructions.Length +
                 " characters, the descriptions together " + all);
-            Assert.That(all, Is.LessThan(12200 + 675 + 792 + 689 + 36 + 220), "the descriptions together");
+            Assert.That(all, Is.LessThan(12200 + 675 + 792 + 689 + 36 + 420), "the descriptions together");
             Func<string, string> text = name => (string)ProjectTools.ListTools().Single(t => (string)t["name"] == name)["description"];
             foreach (string name in new[] { "picture", "import_sprites", "replace_sprites" })
             {
@@ -2448,7 +2448,7 @@ namespace AGS.Editor
         public void CreateRefusesBeforeItLeavesAnything()
         {
             int characters = _project.Game.Characters.Count;
-            Assert.That(Error("create", "{\"path\":\"Dialogs\"}"), Does.Contain("Characters").And.Contain("Rooms/*/Objects"));
+            Assert.That(Error("create", "{\"path\":\"Fonts\"}"), Does.Contain("Characters").And.Contain("Rooms/*/Objects"));
             Assert.That(Error("create", "{\"path\":\"Characters/cOne\"}"), Does.Contain("Characters"));
             Assert.That(Error("create", "{\"path\":\"GUIs\"}"), Does.Contain("NormalGUI").And.Contain("TextWindowGUI"));
             Assert.That(Error("create", "{\"path\":\"GUIs/gGui2/Controls\",\"type\":\"GUIWindow\"}"), Does.Contain("GUIWindow"));
@@ -2523,7 +2523,7 @@ namespace AGS.Editor
         {
             Assert.That(Error("delete", "{\"path\":\"Characters/" + _project.Game.PlayerCharacter.ScriptName + "\"}"), Does.Contain("player"));
             Assert.That(Error("delete", "{\"path\":\"Views/VIEW1\"}"), Does.Contain("Normal view for character"));
-            Assert.That(Error("delete", "{\"path\":\"Dialogs/dDialog1\"}"), Does.Contain("Rooms/*/Objects"));
+            Assert.That(Error("delete", "{\"path\":\"Fonts/1\"}"), Does.Contain("Rooms/*/Objects"));
             Assert.That(Error("delete", "{\"path\":\"Characters\"}"), Does.Contain("Characters"));
             Assert.That(Error("delete", "{\"path\":\"Characters/cNobody\"}"), Does.Contain("cNobody"));
             Assert.That(_frontEnd.Changes.CanUndo, Is.False);

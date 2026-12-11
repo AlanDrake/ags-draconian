@@ -192,10 +192,12 @@ namespace AGS.Editor
             }
         }
 
+        // The game file's text writes a modified script (Script.ToXml): with one, the game file differs, as the editor's
+        // FindUnsavedChange says before it makes the text
         public bool GameFileIsCurrent()
         {
             Enter();
-            return ProjectFile.GameFileIsCurrent(Game, new ProjectFileSection[0]);
+            return !Game.RootScriptFolder.AllScriptsFlat.Any(script => script.Modified) && ProjectFile.GameFileIsCurrent(Game, new ProjectFileSection[0]);
         }
 
         public bool DialogIsCurrent(Dialog dialog)

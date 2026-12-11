@@ -203,6 +203,16 @@ namespace AGS.Editor
                 _fileWatcher.Enabled = true;
         }
 
+        /// <summary>
+        /// The script's file name changed (a command renamed its module; the next save moves the file): the title, and the
+        /// file watcher on the new name.
+        /// </summary>
+        public void FileNameChanged()
+        {
+            EnableFileWatcher();
+            UpdateWindowTitle();
+        }
+
         private void OnFileChangedExternally()
         {
             ScriptChangedExternally?.Invoke(this, new EventArgs());

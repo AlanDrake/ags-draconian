@@ -83,6 +83,8 @@ namespace AGS.Editor
             public StringComparison KeyComparison = StringComparison.Ordinal;
             // The property that the key is, whose name check (EditRules.CheckName) refuses a put-back
             public string KeyProperty = "ScriptName";
+            // What a new element takes of the folder that a create puts it in (an audio clip: the folder's defaults)
+            public Action<object, object> InFolder = (item, folder) => { };
             public Func<object, string> Label = item => null;
             public Collection[] Children = new Collection[0];
             public Func<Game, Dictionary<object, string>> Folders;
@@ -470,6 +472,164 @@ namespace AGS.Editor
             }
         }
 
+        // --- the lists of elements that own files: the rows change the model, and owe the change of the files to the next
+        // save (ProjectFileChanges): a removed element's files go (kept aside, for an undo after the save), an element put
+        // back gets them back, a renamed one's files move ---
+
+        // A dialog's two files, by its name and ID now
+        private static string[] DialogFiles(Dialog dialog)
+        {
+            return new[] { dialog.DataFileName, dialog.ScriptFileName };
+        }
+
+        // The dialogs given a new ID, each with its files before: a dialog without a script name, whose files are named
+        // after its ID (@dialog<ID>), owes their move, in the order given
+        private static void MoveRenumberedDialogFiles(Game game, IEnumerable<KeyValuePair<Dialog, string[]>> renumbered)
+        {
+            foreach (KeyValuePair<Dialog, string[]> dialog in renumbered)
+            {
+                string[] now = DialogFiles(dialog.Key);
+                for (int i = 0; i < now.Length; ++i)
+                {
+                    ProjectFileChanges.Move(game, dialog.Value[i], now[i]);
+                }
+                dialog.Key.Script.FileName = dialog.Key.ScriptFileName;
+            }
+        }
+
+        // A dialog into its folder (a reference of it) and into the game's dialogs at the place's ID, those at and above it
+        // moving up: their files first, from the highest, then the dialog's own back
+        private static ListPlace InsertDialog(Game game, Dialog dialog, ListPlace place)
+        {
+            int id = Math.Min(place.ID, game.Dialogs.Count);
+            List<KeyValuePair<Dialog, string[]>> above = game.Dialogs.Where(d => d.ID >= id).OrderByDescending(d => d.ID)
+                .Select(d => new KeyValuePair<Dialog, string[]>(d, DialogFiles(d))).ToList();
+            ListPlace taken = InsertInFolders(game.RootDialogFolder, new DialogRef(dialog), place, true);
+            game.Dialogs.Insert(Math.Min(taken.ID, game.Dialogs.Count), dialog);
+            MoveRenumberedDialogFiles(game, above);
+            dialog.Script.FileName = dialog.ScriptFileName;
+            foreach (string file in DialogFiles(dialog))
+            {
+                ProjectFileChanges.Restore(game, file);
+            }
+            return taken;
+        }
+
+        // A dialog out of its folder and of the game's dialogs: its files owed removed first, then those above it move
+        // down, their files from the lowest
+        private static ListPlace RemoveDialog(Game game, Dialog dialog)
+        {
+            foreach (string file in DialogFiles(dialog))
+            {
+                ProjectFileChanges.Remove(game, file);
+            }
+            List<KeyValuePair<Dialog, string[]>> above = game.Dialogs.Where(d => d.ID > dialog.ID).OrderBy(d => d.ID)
+                .Select(d => new KeyValuePair<Dialog, string[]>(d, DialogFiles(d))).ToList();
+            ListPlace had = RemoveFromFolders(game.RootDialogFolder, game.DialogFlatList.First(r => r.Dialog == dialog), true);
+            game.Dialogs.Remove(dialog);
+            MoveRenumberedDialogFiles(game, above);
+            return had;
+        }
+
+        // A script module's two files
+        private static string[] ModuleFiles(ScriptAndHeader module)
+        {
+            return new[] { module.Header.FileName, module.Script.FileName };
+        }
+
+        /// <summary>
+        /// A new script module as the editor's New script makes it: a header and a script with their first texts, both
+        /// modified (the next save writes them), named after the first of NewScript, NewScript1... that no module has
+        /// (without case) and that no file on disk has.
+        /// </summary>
+        public static ScriptAndHeader NewScriptModule(Game game)
+        {
+            for (int attempt = 0; ; ++attempt)
+            {
+                string name = "NewScript" + (attempt > 0 ? attempt.ToString(CultureInfo.InvariantCulture) : string.Empty);
+                if (game.RootScriptFolder.AllItemsFlat.Any(m => string.Equals(m.Name, name, StringComparison.OrdinalIgnoreCase)) ||
+                    System.IO.File.Exists(name + Script.SCRIPT_EXTENSION) || System.IO.File.Exists(name + Script.HEADER_EXTENSION))
+                {
+                    continue;
+                }
+                var header = new Script(name + Script.HEADER_EXTENSION, "// new module header", true) { Modified = true };
+                var script = new Script(name + Script.SCRIPT_EXTENSION, "// new module script", false) { Modified = true };
+                return new ScriptAndHeader(header, script);
+            }
+        }
+
+        private static ListPlace InsertScriptModule(Game game, ScriptAndHeader module, ListPlace place)
+        {
+            var folder = (ScriptFolder)place.Folder;
+            int index = Math.Min(place.Index, folder.Items.Count);
+            folder.Items.Insert(index, module);
+            foreach (string file in ModuleFiles(module))
+            {
+                ProjectFileChanges.Restore(game, file);
+            }
+            return new ListPlace(folder, index, 0);
+        }
+
+        private static ListPlace RemoveScriptModule(Game game, ScriptAndHeader module)
+        {
+            foreach (string file in ModuleFiles(module))
+            {
+                ProjectFileChanges.Remove(game, file);
+            }
+            var folder = (ScriptFolder)AllFolders<ScriptAndHeader, ScriptFolder>(game.RootScriptFolder).Keys
+                .First(f => ((ScriptFolder)f).Items.Any(m => ReferenceEquals(m, module)));
+            int index = Enumerable.Range(0, folder.Items.Count).First(i => ReferenceEquals(folder.Items[i], module));
+            folder.Items.RemoveAt(index);
+            return new ListPlace(folder, index, 0);
+        }
+
+        // The first name of New Translation, New Translation2... that no translation has (without case)
+        private static string FirstFreeTranslationName(Game game)
+        {
+            for (int attempt = 1; ; ++attempt)
+            {
+                string name = "New Translation" + (attempt > 1 ? attempt.ToString(CultureInfo.InvariantCulture) : string.Empty);
+                if (!game.Translations.Any(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return name;
+                }
+            }
+        }
+
+        // An audio clip into its folder, those at and above its ID moving up: the counter of the audio indexes goes on to
+        // its own where it is behind it (a create, an import, their redo); its cache file back, or, for a clip that never
+        // had one in the cache (an import), its source owed copied there
+        private static ListPlace InsertAudioClip(Game game, AudioClip clip, ListPlace place)
+        {
+            ListPlace taken = InsertInFolders(game.RootAudioClipFolder, clip, place, true);
+            if (clip.Index > game.Settings.AudioIndexer)
+            {
+                game.Settings.AudioIndexer = clip.Index;
+            }
+            if (!string.IsNullOrEmpty(clip.CacheFileName) && !ProjectFileChanges.Restore(game, clip.CacheFileName) &&
+                !System.IO.File.Exists(clip.CacheFileName) && System.IO.File.Exists(clip.SourceFileName))
+            {
+                ProjectFileChanges.Copy(game, clip.SourceFileName, clip.CacheFileName);
+            }
+            return taken;
+        }
+
+        // An audio clip out of its folder, those above it moving down: its cache file owed removed; the undo of its create
+        // (insertedAt) gives back the audio index that it took, when it was the last one given
+        private static ListPlace RemoveAudioClip(Game game, AudioClip clip, ListPlace insertedAt)
+        {
+            if (!string.IsNullOrEmpty(clip.CacheFileName))
+            {
+                ProjectFileChanges.Remove(game, clip.CacheFileName);
+            }
+            ListPlace had = RemoveFromFolders(game.RootAudioClipFolder, clip, true);
+            if (insertedAt != null && clip.Index == game.Settings.AudioIndexer)
+            {
+                game.Settings.AudioIndexer--;
+            }
+            return had;
+        }
+
         // The dialog that has the option, or null
         private static Dialog DialogOf(Game game, DialogOption option)
         {
@@ -796,6 +956,20 @@ namespace AGS.Editor
                 Label = item => ((Dialog)item).ScriptName,
                 Children = new[] { DialogOptions },
                 Folders = game => FolderPaths(game.RootDialogFolder, reference => new object[] { reference.Dialog }),
+                // As the editor's New dialog: the next ID, the first free dDialog<n>, the default script, which the next save
+                // writes with the dialog's xml document
+                New = (game, holder, type) =>
+                {
+                    var dialog = new Dialog();
+                    dialog.ID = game.RootDialogFolder.GetAllItemsCount();
+                    dialog.ScriptName = ScriptNames.GetFirstAvailableScriptName(game, "dDialog");
+                    dialog.Script.Modified = true;
+                    return dialog;
+                },
+                FolderEnd = (game, folder, id) => FolderEnd<DialogRef, DialogFolder>(game.RootDialogFolder, "Dialogs", folder, id),
+                Insert = (game, holder, item, place) => InsertDialog(game, (Dialog)item, place),
+                Remove = (game, holder, item, insertedAt) => RemoveDialog(game, (Dialog)item),
+                InsertRefusal = (game, holder, item, place) => FolderGone<DialogRef, DialogFolder>(game.RootDialogFolder, place),
             },
             new Collection
             {
@@ -824,6 +998,15 @@ namespace AGS.Editor
                 Key = item => ((AudioClip)item).ScriptName,
                 Label = item => ((AudioClip)item).ScriptName,
                 Folders = game => FolderPaths(game.RootAudioClipFolder),
+                // A clip without a source (an import makes one with its source: ProjectAudio.NewClipsForFiles); a create in
+                // a folder gives it the folder's defaults
+                New = (game, holder, type) => new AudioClip(game.RootAudioClipFolder.GetAllItemsCount(),
+                    ScriptNames.GetFirstAvailableScriptName(game, "aClip"), game.Settings.AudioIndexer + 1),
+                InFolder = (item, folder) => ProjectAudio.TakeFolderDefaults((AudioClip)item, (AudioClipFolder)folder),
+                FolderEnd = (game, folder, id) => FolderEnd<AudioClip, AudioClipFolder>(game.RootAudioClipFolder, "AudioClips", folder, id),
+                Insert = (game, holder, item, place) => InsertAudioClip(game, (AudioClip)item, place),
+                Remove = (game, holder, item, insertedAt) => RemoveAudioClip(game, (AudioClip)item, insertedAt),
+                InsertRefusal = (game, holder, item, place) => FolderGone<AudioClip, AudioClipFolder>(game.RootAudioClipFolder, place),
             },
             new Collection
             {
@@ -908,6 +1091,31 @@ namespace AGS.Editor
                 Remove = (game, holder, item, insertedAt) => RemoveAtIndex(game.PropertySchema.PropertyDefinitions,
                     (CustomPropertySchemaItem)item, i => game.PropertySchema.PropertyDefinitions.Remove(i)),
             },
+            // The translations in their order (an ID is a place in it), by name, compared without case as their files'
+            // names are. A new one as the editor's New translation, of the game's text language: the next save writes its
+            // empty <name>.po unless one is there. A delete owes its .po removed; the compiled .tra stays
+            new Collection
+            {
+                Name = "Translations",
+                Items = game => ((Game)game).Translations,
+                ID = (game, item) => ((Game)game).Translations.IndexOf((Translation)item),
+                Key = item => ((Translation)item).Name,
+                KeyComparison = StringComparison.OrdinalIgnoreCase,
+                KeyProperty = nameof(Translation.Name),
+                Label = item => ((Translation)item).Name,
+                New = (game, holder, type) => new Translation(FirstFreeTranslationName(game), game.Settings.GameTextLanguage) { Modified = true },
+                Insert = (game, holder, item, place) =>
+                {
+                    ListPlace taken = InsertAtIndex(game.Translations, (Translation)item, place, game.Translations.Insert);
+                    ProjectFileChanges.Restore(game, ((Translation)item).FileName);
+                    return taken;
+                },
+                Remove = (game, holder, item, insertedAt) =>
+                {
+                    ProjectFileChanges.Remove(game, ((Translation)item).FileName);
+                    return RemoveAtIndex(game.Translations, (Translation)item, t => game.Translations.Remove(t));
+                },
+            },
             // The game's list of rooms (Game.agf), which reads no file; an element is the whole room, held in
             // memory (ProjectRooms.Open)
             new Collection
@@ -926,6 +1134,7 @@ namespace AGS.Editor
                 },
                 TypeName = item => typeof(Room).Name,
             },
+            // The scripts and headers one by one, by their files' names
             new Collection
             {
                 Name = "Scripts",
@@ -934,6 +1143,28 @@ namespace AGS.Editor
                 KeyComparison = StringComparison.OrdinalIgnoreCase,
                 Label = item => ((Script)item).FileName,
                 Folders = game => FolderPaths(game.RootScriptFolder, scripts => new object[] { scripts.Header, scripts.Script }),
+            },
+            // The script modules, each a header and a script, by their name without the extension, compared without case,
+            // in their folders (Folders/ScriptModules). A new one as the editor's New script, at the top of its folder; the
+            // global script is not deleted
+            new Collection
+            {
+                Name = "ScriptModules",
+                Items = game => ((Game)game).RootScriptFolder.AllItemsFlat,
+                Key = item => ((ScriptAndHeader)item).Name,
+                KeyComparison = StringComparison.OrdinalIgnoreCase,
+                KeyProperty = nameof(ScriptAndHeader.Name),
+                Label = item => ((ScriptAndHeader)item).Name,
+                Folders = game => FolderPaths(game.RootScriptFolder),
+                New = (game, holder, type) => NewScriptModule(game),
+                FolderEnd = (game, folder, id) =>
+                {
+                    ListPlace end = FolderEnd<ScriptAndHeader, ScriptFolder>(game.RootScriptFolder, "ScriptModules", folder, id);
+                    return new ListPlace(end.Folder, 0, id);
+                },
+                Insert = (game, holder, item, place) => InsertScriptModule(game, (ScriptAndHeader)item, place),
+                Remove = (game, holder, item, insertedAt) => RemoveScriptModule(game, (ScriptAndHeader)item),
+                InsertRefusal = (game, holder, item, place) => FolderGone<ScriptAndHeader, ScriptFolder>(game.RootScriptFolder, place),
             },
         };
 
@@ -1574,6 +1805,12 @@ namespace AGS.Editor
                 return "The word \"" + word.Word + "\" is the last of the word group " + word.WordGroup + ", " + group.Value + ", which " +
                     "the text parser needs a word of: change its text instead, or add a synonym first.";
             }
+            ScriptAndHeader module = item as ScriptAndHeader;
+            if (module != null && string.Equals(module.Script.FileName, Script.GLOBAL_SCRIPT_FILE_NAME, StringComparison.OrdinalIgnoreCase))
+            {
+                return "The global script (" + Script.GLOBAL_SCRIPT_FILE_NAME + " and its header) is the game's own: it cannot be deleted. " +
+                    "Delete a script module of your own.";
+            }
             DialogOption option = item as DialogOption;
             Dialog dialog = option != null ? DialogOf(game, option) : null;
             if (dialog != null && dialog.Options.LastOrDefault() != option)
@@ -1684,6 +1921,15 @@ namespace AGS.Editor
             return tree.ItemOf(game, element);
         }
 
+        // What a new element of the list takes of the folder of the place (Collection.InFolder)
+        internal static void TakeFolderDefaults(Game game, string listPath, object item, ListPlace place)
+        {
+            if (place.Folder != null)
+            {
+                ChangeableRow(listPath).InFolder(item, place.Folder);
+            }
+        }
+
         /// <summary>
         /// Whether the list has Remove (the editor's delete of its elements through the rows).
         /// </summary>
@@ -1752,6 +1998,12 @@ namespace AGS.Editor
                 return new[] { ProjectDocument.Dialog(owner.ID) };
             }
             Dialog dialog = target as Dialog;
+            if (dialog != null && !propertyNames.Any())
+            {
+                // Made or deleted: Game.agf, the dialog's files and those of the dialogs whose IDs moved with it
+                return new[] { ProjectDocument.Game }.Concat(Enumerable.Range(dialog.ID, Math.Max(1, game.Dialogs.Count - dialog.ID))
+                    .Select(ProjectDocument.Dialog)).ToList();
+            }
             if (dialog != null)
             {
                 bool inGameFile = propertyNames.Any(name => name == "ID" || name == "ScriptName");

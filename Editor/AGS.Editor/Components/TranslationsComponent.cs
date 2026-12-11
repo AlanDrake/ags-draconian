@@ -444,6 +444,25 @@ namespace AGS.Editor.Components
             }
         }
 
+        // A translation that a command made, deleted or renamed (its file is the next save's): the tree and the lists
+        public override void ListChangedByCommand(object holder, object item, bool removed)
+        {
+            if (item is Translation)
+            {
+                RePopulateTreeView();
+                GameStatics.Fill(_agsEditor.CurrentGame);
+            }
+        }
+
+        public override void PropertiesChangedByCommand(object target, IReadOnlyList<PropertyChange> changes, bool undone)
+        {
+            if (target is Translation)
+            {
+                RePopulateTreeView();
+                GameStatics.Fill(_agsEditor.CurrentGame);
+            }
+        }
+
         public override void PropertyChanged(string propertyName, object oldValue)
         {
             if (propertyName == "Name")

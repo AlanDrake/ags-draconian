@@ -5,11 +5,28 @@ using TypeUtils = AGS.Types.Utilities;
 namespace AGS.Editor
 {
     /// <summary>
-    /// The translations' source files: the conversion of the legacy TRS sources to PO.
+    /// The translations' source files: the conversion of the legacy TRS sources to PO, the file of a new translation.
     /// </summary>
     public static class ProjectTranslations
     {
         private const string TRANSLATION_SOURCE_FILE_LEGACY_EXTENSION = ".trs";
+
+        /// <summary>
+        /// Writes the empty source file (<name>.po) of each new translation (made by a command: modified, without a
+        /// file), as the editor's New translation writes it; a file of the name that is there already is kept. A step of
+        /// ProjectFile.Save.
+        /// </summary>
+        public static void WriteNewFiles(Game game)
+        {
+            foreach (Translation translation in game.Translations)
+            {
+                if (translation.Modified && !File.Exists(translation.FileName))
+                {
+                    File.WriteAllBytes(translation.FileName, new byte[0]);
+                    translation.Modified = false;
+                }
+            }
+        }
 
         /// <summary>
         /// Finishes migration from old translation sources to the new PO format.

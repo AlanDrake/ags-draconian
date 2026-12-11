@@ -82,6 +82,7 @@ namespace AGS.Types
             }
         }
 
+        [System.ComponentModel.Description("The name of the translation, which names its file (<name>.po)")]
         public string Name
         {
             get { return _name; }
@@ -92,22 +93,26 @@ namespace AGS.Types
             }
         }
         
+        [System.ComponentModel.Browsable(false)]
         public string FileName
         {
             get { return _fileName; }
         }
 
+        [System.ComponentModel.Browsable(false)]
         public string CompiledFileName
         {
             get { return _name + TRANSLATION_COMPILED_FILE_EXTENSION; }
         }
 
+        [System.ComponentModel.Browsable(false)]
         public int GameID
         {
             get { return _gameID; }
             set { _gameID = value; }
         }
 
+        [System.ComponentModel.Browsable(false)]
         public string GameName
         {
             get { return _gameName; }
@@ -117,6 +122,7 @@ namespace AGS.Types
         // FIXME: this storage does not fully matches the PO format capability:
         // the PO format allows to have a combined key made of a msgid + msgctxt pair,
         // meaning there may be two identical untranslated lines with different context.
+        [System.ComponentModel.Browsable(false)]
         public Dictionary<string, TranslationEntry> TranslatedEntries
         {
             get { return _translatedEntries; }
@@ -131,35 +137,41 @@ namespace AGS.Types
         /// - fill returned dictionary with actual values?
         /// </summary>
         [Obsolete]
+        [System.ComponentModel.Browsable(false)]
         public Dictionary<string, string> TranslatedLines
         {
             get { return new Dictionary<string, string>(); }
         }
 
+        [System.ComponentModel.Browsable(false)]
         public int? NormalFont
         {
             get { return _normalFont; }
             set { _normalFont = value; }
         }
 
+        [System.ComponentModel.Browsable(false)]
         public int? SpeechFont
         {
             get { return _speechFont; }
             set { _speechFont = value; }
         }
 
+        [System.ComponentModel.Browsable(false)]
         public bool? RightToLeftText
         {
             get { return _rightToLeftText; }
             set { _rightToLeftText = value; }
         }
 
+        [System.ComponentModel.Browsable(false)]
         public bool AutoTranslateParserSaid
         {
             get { return _autoTranslateParserSaid; }
             set { _autoTranslateParserSaid = value; }
         }
 
+        [System.ComponentModel.Browsable(false)]
         public string EncodingHint
         {
             get { return _encodingHint; }
@@ -175,11 +187,13 @@ namespace AGS.Types
             }
         }
 
+        [System.ComponentModel.Browsable(false)]
         public Encoding Encoding
         {
             get { return _encoding; }
         }
 
+        [System.ComponentModel.Browsable(false)]
         public string TextLanguage
         {
             get { return _language; }
@@ -194,18 +208,21 @@ namespace AGS.Types
         /// Otherwise, this instructs that the new font should be generated with
         /// the given set of properties.
         /// </summary>
+        [System.ComponentModel.Browsable(false)]
         public Dictionary<int, FontOverride> FontOverrides
         {
             get { return _fontOverrides; }
             set { _fontOverrides = value; }
         }
 
+        [System.ComponentModel.Browsable(false)]
         public bool Modified
         {
             get { return _modified; }
             set { _modified = value; }
         }
 
+        [System.ComponentModel.Browsable(false)]
         public string BaseLanguage
         {
             get { return _baseLanguage; }

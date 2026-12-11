@@ -174,7 +174,8 @@ namespace AGS.Editor
                 foreach (Element element in _elements)
                 {
                     // A dialog's options are in the dialog's files, whose list holds no deleted option
-                    IEnumerable<ProjectDocument> named = EntityPaths.DocumentsOf(_game, Holder is Dialog ? Holder : element.Item, new string[0]);
+                    IEnumerable<ProjectDocument> named = Holder is Dialog ? new[] { ProjectDocument.Dialog(((Dialog)Holder).ID) } :
+                        EntityPaths.DocumentsOf(_game, element.Item, new string[0]);
                     if (element.Values != null)
                     {
                         named = named.Concat(element.Values.Documents);
@@ -224,8 +225,9 @@ namespace AGS.Editor
                 foreach (IList<KeyValuePair<string, object>> values in _values)
                 {
                     var element = new Element { Item = EntityPaths.New(_game, ListPath, _type) };
-                    element.Place = EntityPaths.Insert(_game, ListPath, Holder, element.Item,
-                        EntityPaths.PlaceAtEnd(_game, ListPath, element.Item, _folder));
+                    ListPlace end = EntityPaths.PlaceAtEnd(_game, ListPath, element.Item, _folder);
+                    EntityPaths.TakeFolderDefaults(_game, ListPath, element.Item, end);
+                    element.Place = EntityPaths.Insert(_game, ListPath, Holder, element.Item, end);
                     _elements.Add(element);
                     string path = EntityPaths.Entry(_game, ListPath, element.Item).Path;
                     SetPropertiesCommand command = values.Count > 0 ? SetPropertiesCommand.Create(_game, path, values) : null;

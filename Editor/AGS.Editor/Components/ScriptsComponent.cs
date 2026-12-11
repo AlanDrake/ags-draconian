@@ -223,6 +223,52 @@ namespace AGS.Editor.Components
             return newFileName;
         }
 
+        // A module that a command made or deleted (its files are the next save's): the tree; a removed one's panes closed,
+        // as the editor's delete closes them
+        public override void ListChangedByCommand(object holder, object item, bool removed)
+        {
+            ScriptAndHeader module = item as ScriptAndHeader;
+            if (module == null)
+            {
+                return;
+            }
+            if (removed)
+            {
+                foreach (Script script in new[] { module.Script, module.Header })
+                {
+                    ContentDocument document;
+                    if (_editors.TryGetValue(script, out document))
+                    {
+                        _guiController.RemovePaneIfExists(document);
+                    }
+                }
+            }
+            RePopulateTreeView(_guiController.ProjectTree.SelectedNodeID ?? TOP_LEVEL_COMMAND_ID);
+            GameStatics.Fill(_agsEditor.CurrentGame);
+        }
+
+        // A module that a command renamed (its files move at the next save): the tree, and its open panes, whose titles
+        // and file watchers follow the new file names
+        public override void PropertiesChangedByCommand(object target, IReadOnlyList<PropertyChange> changes, bool undone)
+        {
+            base.PropertiesChangedByCommand(target, changes, undone);
+            ScriptAndHeader module = target as ScriptAndHeader;
+            if (module == null || !HasChange(changes, "Name"))
+            {
+                return;
+            }
+            foreach (Script script in new[] { module.Script, module.Header })
+            {
+                ContentDocument document;
+                if (_editors.TryGetValue(script, out document))
+                {
+                    ((ScriptEditorBase)document.Control).FileNameChanged();
+                }
+            }
+            RePopulateTreeView(_guiController.ProjectTree.SelectedNodeID ?? TOP_LEVEL_COMMAND_ID);
+            GameStatics.Fill(_agsEditor.CurrentGame);
+        }
+
         public override void CopyScriptPanesIntoScripts()
         {
             foreach (ContentDocument document in _editors.Values)

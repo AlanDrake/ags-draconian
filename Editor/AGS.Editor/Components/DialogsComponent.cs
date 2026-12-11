@@ -254,6 +254,19 @@ namespace AGS.Editor.Components
         public override void ListChangedByCommand(object holder, object item, bool removed)
         {
             ShowOptionsChanged(holder as Dialog);
+            // A dialog that a command made or deleted (its files are the next save's): the tree; a removed one's pane
+            // closed, as the editor's delete closes it; the IDs of others moved
+            Dialog dialog = item as Dialog;
+            if (dialog != null)
+            {
+                ContentDocument document;
+                if (removed && _documents.TryGetValue(dialog, out document))
+                {
+                    _guiController.RemovePaneIfExists(document);
+                    _documents.Remove(dialog);
+                }
+                ShowItemIDOrNameChanged(dialog, false);
+            }
         }
 
         private void ShowOptionsChanged(Dialog dialog)

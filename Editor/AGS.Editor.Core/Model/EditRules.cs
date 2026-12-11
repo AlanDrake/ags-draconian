@@ -141,6 +141,11 @@ namespace AGS.Editor
             {
                 return "only a Text property is translated: set does not change it while the Type is not Text; set Type to Text first";
             }
+            ScriptAndHeader module = target as ScriptAndHeader;
+            if (module != null && propertyName == nameof(ScriptAndHeader.Name) && IsGlobalScript(module))
+            {
+                return "the global script, which every game has: set does not change its name; rename a script module of your own";
+            }
             IProjectFolder folder = target as IProjectFolder;
             if (folder != null && folder.IsRoot && propertyName == nameof(IProjectFolder.Name))
             {
@@ -182,6 +187,81 @@ namespace AGS.Editor
             }
             return schema.PropertyDefinitions.Any(other => other != item && string.Equals(other.Name, name, StringComparison.OrdinalIgnoreCase)) ?
                 "The schema has a property named " + name + " already (names are compared without case)." : null;
+        }
+
+        private static bool IsGlobalScript(ScriptAndHeader module)
+        {
+            return string.Equals(module.Script.FileName, Script.GLOBAL_SCRIPT_FILE_NAME, StringComparison.OrdinalIgnoreCase);
+        }
+
+        // A name that names a file: not empty, without the characters no file name has on any system
+        private static string FileNameRefusal(string what, string name)
+        {
+            if (string.IsNullOrEmpty(name))
+            {
+                return what + " needs a name.";
+            }
+            return name.IndexOfAny(Types.Utilities.InvalidFileNameChars) >= 0 ? "The name " + name + " cannot name a file: it has one of " +
+                "the characters a file's name has not (" + new string(Types.Utilities.InvalidFileNameChars.Where(c => !char.IsControl(c)).ToArray()) +
+                ")." : null;
+        }
+
+        /// <summary>
+        /// The message that refuses the name for the script module, or null: the global script keeps its name; the name
+        /// names files; no other module has it (without case); no file of the name (.asc, .ash) is on disk that no module
+        /// owns (the files of the module move there at the next save).
+        /// </summary>
+        public static string ScriptModuleNameRefusal(Game game, ScriptAndHeader module, string name)
+        {
+            if (IsGlobalScript(module))
+            {
+                return "The global script keeps its name.";
+            }
+            string refusal = FileNameRefusal("A script module", name);
+            if (refusal != null)
+            {
+                return refusal;
+            }
+            List<ScriptAndHeader> modules = game.RootScriptFolder.AllItemsFlat.ToList();
+            if (modules.Any(m => m != module && string.Equals(m.Name, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                return "A script module named " + name + " is in the game already.";
+            }
+            foreach (string file in new[] { name + Script.HEADER_EXTENSION, name + Script.SCRIPT_EXTENSION })
+            {
+                if (System.IO.File.Exists(file) && !modules.Any(m => string.Equals(m.Header.FileName, file, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(m.Script.FileName, file, StringComparison.OrdinalIgnoreCase)) && !ProjectFileChanges.Owes(game, file))
+                {
+                    return file + " is on disk, and no script module of the game has it: the module's files would be moved onto it. " +
+                        "Choose another name, or move that file away.";
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// The message that refuses the name for the translation, or null: the name names a file; no other translation
+        /// has it (without case); no file of the name (.po) is on disk that no translation owns.
+        /// </summary>
+        public static string TranslationNameRefusal(Game game, Translation translation, string name)
+        {
+            string refusal = FileNameRefusal("A translation", name);
+            if (refusal != null)
+            {
+                return refusal;
+            }
+            if (game.Translations.Any(t => t != translation && string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                return "A translation named " + name + " is in the game already.";
+            }
+            string file = name + Translation.TRANSLATION_SOURCE_FILE_EXTENSION;
+            if (System.IO.File.Exists(file) && !game.Translations.Any(t => string.Equals(t.FileName, file, StringComparison.OrdinalIgnoreCase)) &&
+                !ProjectFileChanges.Owes(game, file))
+            {
+                return file + " is on disk, and no translation of the game has it: the translation's file would be moved onto it. " +
+                    "Choose another name, or move that file away.";
+            }
+            return null;
         }
 
         /// <summary>
@@ -274,6 +354,18 @@ namespace AGS.Editor
             else if (target is CustomPropertySchemaItem && propertyName == nameof(CustomPropertySchemaItem.Name))
             {
                 return SchemaItemNameRefusal(game.PropertySchema, (CustomPropertySchemaItem)target, name);
+            }
+            else if (target is ScriptAndHeader && propertyName == nameof(ScriptAndHeader.Name))
+            {
+                return ScriptModuleNameRefusal(game, (ScriptAndHeader)target, name);
+            }
+            else if (target is Translation && propertyName == nameof(Translation.Name))
+            {
+                return TranslationNameRefusal(game, (Translation)target, name);
+            }
+            else if (target is AudioClip && propertyName == nameof(AudioClip.SourceFileName))
+            {
+                return ProjectAudio.SourceRefusal(name);
             }
             else if (target is IProjectFolder && propertyName == nameof(IProjectFolder.Name))
             {
@@ -462,6 +554,25 @@ namespace AGS.Editor
                 return globalVariable;
             }
 
+            // A script module's or a translation's new name: the next save moves its files (ProjectFileChanges), and the
+            // take-back owes them moved back (or cancels the moves still owed)
+            ScriptAndHeader module = target as ScriptAndHeader;
+            if (module != null && propertyName == nameof(ScriptAndHeader.Name) && oldValue is string)
+            {
+                string[] extensions = { Script.HEADER_EXTENSION, Script.SCRIPT_EXTENSION };
+                return OweMoves(game, extensions.Select(e => (string)oldValue + e).ToArray(), extensions.Select(e => module.Name + e).ToArray());
+            }
+            Translation translation = target as Translation;
+            if (translation != null && propertyName == nameof(Translation.Name) && oldValue is string)
+            {
+                return OweMoves(game, new[] { (string)oldValue + Translation.TRANSLATION_SOURCE_FILE_EXTENSION }, new[] { translation.FileName });
+            }
+            AudioClip clip = target as AudioClip;
+            if (clip != null && propertyName == nameof(AudioClip.SourceFileName))
+            {
+                return AudioSourceApplied(game, clip, oldValue as string);
+            }
+
             CustomPropertySchemaItem item = target as CustomPropertySchemaItem;
             // A rename gives the objects' values the new name, the rooms' too (each opened and held, marked modified); a
             // name that differs only in case is the schema's at the next read or save of a value (SyncWithSchema)
@@ -502,6 +613,68 @@ namespace AGS.Editor
                 return () => listed.DebugOnly = debugOnly;
             }
             return null;
+        }
+
+        // Owes each file moved to its new name, and gives what owes them moved back
+        private static Action OweMoves(Game game, string[] from, string[] to)
+        {
+            for (int i = 0; i < from.Length; ++i)
+            {
+                ProjectFileChanges.Move(game, from[i], to[i]);
+            }
+            return () =>
+            {
+                for (int i = from.Length - 1; i >= 0; --i)
+                {
+                    ProjectFileChanges.Move(game, to[i], from[i]);
+                }
+            };
+        }
+
+        // An audio clip's new source, as the editor's Replace Source File does it to the model (ProjectAudio.SetSource:
+        // the file type, the file's date, the cache file's name); the next save copies the source into the cache and
+        // removes the cache file whose name the clip left. The take-back gives the clip its old values, cancels the copy
+        // still owed or owes the old source copied back, and gets the old cache file back
+        private static Action AudioSourceApplied(Game game, AudioClip clip, string oldSource)
+        {
+            AudioClipFileType fileType = clip.FileType;
+            DateTime date = clip.FileLastModifiedDate;
+            string oldCache = clip.CacheFileName;
+            TimeSpan length = clip.Length;
+            ProjectAudio.SetSource(clip, clip.SourceFileName);
+            string newSource = clip.SourceFileName;
+            string newCache = clip.CacheFileName;
+            ProjectFileChanges.Copy(game, newSource, newCache);
+            OwedFileChange copy = game.OwedFileChanges.Pending.Last();
+            bool cacheRenamed = !string.IsNullOrEmpty(oldCache) && !string.Equals(oldCache, newCache, StringComparison.OrdinalIgnoreCase);
+            if (cacheRenamed)
+            {
+                ProjectFileChanges.Remove(game, oldCache);
+            }
+            return () =>
+            {
+                clip.FileType = fileType;
+                clip.FileLastModifiedDate = date;
+                clip.SourceFileName = oldSource;
+                clip.CacheFileName = oldCache;
+                clip.Length = length;
+                if (game.OwedFileChanges.Pending.Contains(copy))
+                {
+                    ProjectFileChanges.Cancel(game, copy);
+                }
+                else if (cacheRenamed)
+                {
+                    ProjectFileChanges.Remove(game, newCache);
+                }
+                else if (System.IO.File.Exists(oldSource ?? string.Empty))
+                {
+                    ProjectFileChanges.Copy(game, oldSource, oldCache);
+                }
+                if (cacheRenamed)
+                {
+                    ProjectFileChanges.Restore(game, oldCache);
+                }
+            };
         }
 
         // A global variable's follow-ups, as the editor's dialog does them: a rename gives the game's variables the new

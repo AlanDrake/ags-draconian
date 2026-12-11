@@ -172,12 +172,12 @@ namespace AGS.Editor
         public void TheListsThatCreateAndDeleteTake()
         {
             Assert.That(EntityPaths.ChangeableLists, Is.EqualTo(new[] { "Characters", "InventoryItems", "GUIs", "GUIs/*/Controls", "Views",
-                "Views/*/Loops", "Views/*/Loops/*/Frames", "Dialogs/*/Options", "Cursors", "AudioClipTypes", "TextParser", "GlobalVariables",
-                "PropertySchema", "Rooms/*/Objects" }));
+                "Views/*/Loops", "Views/*/Loops/*/Frames", "Dialogs", "Dialogs/*/Options", "Cursors", "AudioClips", "AudioClipTypes", "TextParser",
+                "GlobalVariables", "PropertySchema", "Translations", "Rooms/*/Objects", "ScriptModules" }));
             string canonical;
             Assert.That(EntityPaths.ChangeableList(_game, "Views/1/Loops/0/Frames", out canonical), Is.SameAs(_game.FindViewByID(1).Loops[0]));
             Assert.That(canonical, Is.EqualTo("Views/VIEW1/Loops/0/Frames"));
-            Assert.That(Assert.Throws<AGSEditorException>(() => EntityPaths.ChangeableList(_game, "Dialogs", out canonical)).Message,
+            Assert.That(Assert.Throws<AGSEditorException>(() => EntityPaths.ChangeableList(_game, "Fonts", out canonical)).Message,
                 Does.Contain("Rooms/*/Objects"));
             Assert.That(Assert.Throws<AGSEditorException>(() => EntityPaths.ChangeableList(_game, "Characters/cOne", out canonical)).Message,
                 Does.Contain("Characters"));

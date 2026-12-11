@@ -50,7 +50,7 @@ namespace AGS.Editor
 
     /// <summary>
     /// The folder trees of the lists kept in folders, in the order of EntityPaths' roots: characters, inventory items,
-    /// GUIs, views, dialogs, audio clips, rooms, scripts. The sprites' folders are another type.
+    /// GUIs, views, dialogs, audio clips, rooms, script modules. The sprites' folders are another type.
     /// </summary>
     internal static class FolderTrees
     {
@@ -154,7 +154,7 @@ namespace AGS.Editor
             new Tree<DialogRef, DialogFolder>("Dialogs", game => game.RootDialogFolder, reference => new object[] { reference.Dialog }),
             new Tree<AudioClip, AudioClipFolder>("AudioClips", game => game.RootAudioClipFolder),
             new Tree<IRoom, UnloadedRoomFolder>("Rooms", game => game.RootRoomFolder),
-            new Tree<ScriptAndHeader, ScriptFolder>("Scripts", game => game.RootScriptFolder, scripts => new object[] { scripts.Header, scripts.Script }),
+            new Tree<ScriptAndHeader, ScriptFolder>("ScriptModules", game => game.RootScriptFolder),
         };
 
         /// <summary>

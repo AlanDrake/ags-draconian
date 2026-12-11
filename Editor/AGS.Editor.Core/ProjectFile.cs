@@ -284,6 +284,7 @@ namespace AGS.Editor
             {
                 return false;
             }
+            ProjectTranslations.WriteNewFiles(game);
 
             foreach (Script script in game.RootScriptFolder.AllScriptsFlat)
             {

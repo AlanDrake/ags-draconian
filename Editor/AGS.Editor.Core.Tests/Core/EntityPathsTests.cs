@@ -41,7 +41,7 @@ namespace AGS.Editor
 
         private static readonly string[] Roots = { "Settings", "DefaultSetup", "LipSync", "Characters", "InventoryItems", "GUIs",
             "Views", "Dialogs", "Cursors", "Fonts", "AudioClips", "AudioClipTypes", "Sprites", "Palette", "TextParser", "GlobalVariables",
-            "PropertySchema", "Rooms", "Scripts", "Folders" };
+            "PropertySchema", "Translations", "Rooms", "Scripts", "ScriptModules", "Folders" };
 
         private static string Message(TestDelegate code)
         {
@@ -69,7 +69,7 @@ namespace AGS.Editor
             Assert.That(EntityPaths.Children(_game, "Folders", 0, 100).Entries.Select(e => e.Path), Is.EqualTo(new[]
             {
                 "Folders/Characters", "Folders/InventoryItems", "Folders/GUIs", "Folders/Views", "Folders/Dialogs", "Folders/AudioClips",
-                "Folders/Rooms", "Folders/Scripts",
+                "Folders/Rooms", "Folders/ScriptModules",
             }));
             Assert.That(EntityPaths.Resolve(_game, "Folders/AudioClips"), Is.SameAs(_game.RootAudioClipFolder));
             AudioClipFolder free = _game.RootAudioClipFolder.SubFolders[0];
@@ -79,7 +79,7 @@ namespace AGS.Editor
             Assert.That(below.Select(e => e.TypeName).Distinct(), Is.EqualTo(new[] { "AudioClipFolder" }));
             Assert.That(below[0].Folder, Is.EqualTo(""));
             Assert.That(EntityPaths.PathOf(_game, free), Is.EqualTo("Folders/AudioClips/SoundsTypeFree"));
-            Assert.That(EntityPaths.PathOf(_game, _game.RootScriptFolder), Is.EqualTo("Folders/Scripts"));
+            Assert.That(EntityPaths.PathOf(_game, _game.RootScriptFolder), Is.EqualTo("Folders/ScriptModules"));
 
             free.Name = "Renamed";
             Assert.That(EntityPaths.Holds(_game, "Folders/AudioClips/SoundsTypeFree", free), Is.True, "held whatever its name");
@@ -93,7 +93,7 @@ namespace AGS.Editor
 
             Assert.That(Message(() => EntityPaths.Resolve(_game, "Folders")), Does.Contain("is a list"));
             Assert.That(Message(() => EntityPaths.Resolve(_game, "Folders/Sprites")), Does.Contain("Characters, InventoryItems"));
-            Assert.That(Message(() => EntityPaths.Resolve(_game, "Folders/Scripts/nothing")), Does.Contain("Folders/Scripts has no nothing"));
+            Assert.That(Message(() => EntityPaths.Resolve(_game, "Folders/ScriptModules/nothing")), Does.Contain("Folders/ScriptModules has no nothing"));
         }
 
         // A folder's properties through describe and set: the name (not the root's), an audio folder's defaults, a room

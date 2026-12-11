@@ -416,9 +416,20 @@ namespace AGS.Editor
         [TestCase("Dialogs/dDialog1/Options", null)]
         [TestCase("GlobalVariables", null)]
         [TestCase("PropertySchema", null)]
+        [TestCase("Dialogs", null)]
+        [TestCase("ScriptModules", null)]
+        [TestCase("Translations", null)]
+        [TestCase("AudioClips", null)]
         public void ACreateAndADeleteAreUnsavedUntilSavedAndTheirUndoGivesTheFilesBack(string listPath, string type)
         {
             var stack = new CommandStack();
+            // A command, its undo and its redo change no file: the next save does (ProjectFileChanges)
+            Action<Action> noFile = run =>
+            {
+                SortedDictionary<string, byte[]> before = SavedFiles();
+                run();
+                Assert.That(TestProject.DifferentFiles(before, SavedFiles()), Is.Empty, "a command changes no file");
+            };
             _project.Room(1);
             var one = new List<IList<KeyValuePair<string, object>>> { new List<KeyValuePair<string, object>>() };
             if (listPath == "Cursors")
@@ -433,14 +444,15 @@ namespace AGS.Editor
             }
 
             ListChangeCommand create = ListChangeCommand.Create(_project.Game, listPath, type, null, one);
-            stack.Execute(create);
+            noFile(() => stack.Execute(create));
             Assert.That(_project.ChangedDocuments(), Is.Not.Empty, "the create changes a file");
             Assert.That(_project.UnsavedButNotSaid(stack), Is.Empty);
-            stack.Undo();
+            noFile(stack.Undo);
             Assert.That(stack.UnsavedDocuments, Is.Empty);
             Assert.That(_project.ChangedDocuments(), Is.Empty, "after the undo of the create");
+            Assert.That(_project.Game.OwedFileChanges.Pending.Where(c => File.Exists(c.File)), Is.Empty, "the undo owes no change of a file there");
 
-            stack.Redo();
+            noFile(stack.Redo);
             if (listPath == "GUIs")
             {
                 // The settings that name a GUI: the GUI made, which is deleted below, and the first GUI, deleted last
@@ -451,15 +463,26 @@ namespace AGS.Editor
             int[] guiSettings = { _project.Game.Settings.TextWindowGUI, _project.Game.Settings.DialogOptionsGUI, _project.Game.Settings.ThoughtGUI };
             Assert.That(_project.Save(stack), Is.True);
             SortedDictionary<string, byte[]> saved = SavedFiles();
+            // The save after the create wrote the element's files
+            string[] own = OwnFiles(create.Items[0]);
+            Assert.That(own.Where(f => !File.Exists(Path.Combine(_project.Directory, f))), Is.Empty, "written by the save");
             string path = EntityPaths.Entry(_project.Game, create.ListPath, create.Items[0]).Path;
-            stack.Execute(ListChangeCommand.Delete(_project.Game, path));
+            noFile(() => stack.Execute(ListChangeCommand.Delete(_project.Game, path)));
             Assert.That(_project.ChangedDocuments(), Is.Not.Empty, "the delete changes a file");
             Assert.That(_project.UnsavedButNotSaid(stack), Is.Empty);
-            stack.Undo();
+            noFile(stack.Undo);
             Assert.That(stack.UnsavedDocuments, Is.Empty);
             Assert.That(_project.ChangedDocuments(), Is.Empty, "after the undo of the delete");
             Assert.That(_project.Save(stack), Is.True);
-            Assert.That(TestProject.DifferentFiles(saved, SavedFiles()), Is.Empty);
+            Assert.That(TestProject.DifferentFiles(saved, SavedFiles()), Is.Empty, "an undo before the save owes nothing");
+
+            // Delete, save: the files are gone; undo, save: they are back with the bytes they had
+            noFile(() => stack.Execute(ListChangeCommand.Delete(_project.Game, path)));
+            Assert.That(_project.Save(stack), Is.True);
+            Assert.That(own.Where(f => File.Exists(Path.Combine(_project.Directory, f))), Is.Empty, "removed by the save");
+            noFile(stack.Undo);
+            Assert.That(_project.Save(stack), Is.True);
+            Assert.That(TestProject.DifferentFiles(saved, SavedFiles()), Is.Empty, "the save after the undo puts them back");
 
             // An element that was there before, the first that the editor deletes; where the sample has none (its cursors are
             // the built-in ones, its audio types have clips, its dialogs no options), one more is made and saved, and the
@@ -476,17 +499,49 @@ namespace AGS.Editor
                 path = EntityPaths.Entry(_project.Game, create.ListPath, create.Items[0]).Path;
                 listed = deletable(path) ? path : EntityPaths.Entry(_project.Game, another.ListPath, another.Items[0]).Path;
             }
-            stack.Execute(ListChangeCommand.Delete(_project.Game, listed));
+            noFile(() => stack.Execute(ListChangeCommand.Delete(_project.Game, listed)));
             Assert.That(_project.UnsavedButNotSaid(stack), Is.Empty);
             if (listPath == "GUIs")
             {
                 Assert.That(_project.Game.Settings.DialogOptionsGUI, Is.EqualTo(guiSettings[1] - 1), "a setting above the GUI deleted");
             }
-            stack.Undo();
+            noFile(stack.Undo);
             Assert.That(new[] { _project.Game.Settings.TextWindowGUI, _project.Game.Settings.DialogOptionsGUI, _project.Game.Settings.ThoughtGUI },
                 Is.EqualTo(guiSettings));
             Assert.That(_project.Save(stack), Is.True);
             Assert.That(TestProject.DifferentFiles(saved, SavedFiles()), Is.Empty, "after the undo of the delete of " + listed);
+            if (OwnFiles(EntityPaths.Resolve(_project.Game, listed)).Length > 0)
+            {
+                // An element that owns files: deleted and saved, then undone and saved (a custom property's delete, saved,
+                // drops the values of characters and inventory items: SyncWithSchema)
+                noFile(stack.Redo);
+                Assert.That(_project.Save(stack), Is.True);
+                noFile(stack.Undo);
+                Assert.That(_project.Save(stack), Is.True);
+                Assert.That(TestProject.DifferentFiles(saved, SavedFiles()), Is.Empty, "after the save of the delete of " + listed + ", its undo and a save");
+            }
+        }
+
+        // The files that an element owns, which a save writes, removes and puts back
+        private static string[] OwnFiles(object element)
+        {
+            Dialog dialog = element as Dialog;
+            if (dialog != null)
+            {
+                return new[] { dialog.DataFileName, dialog.ScriptFileName };
+            }
+            ScriptAndHeader module = element as ScriptAndHeader;
+            if (module != null)
+            {
+                return new[] { module.Header.FileName, module.Script.FileName };
+            }
+            Translation translation = element as Translation;
+            if (translation != null)
+            {
+                return new[] { translation.FileName };
+            }
+            AudioClip clip = element as AudioClip;
+            return clip != null && !string.IsNullOrEmpty(clip.CacheFileName) ? new[] { clip.CacheFileName } : new string[0];
         }
     }
 }

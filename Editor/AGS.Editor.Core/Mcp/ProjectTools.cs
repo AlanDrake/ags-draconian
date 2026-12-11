@@ -34,8 +34,8 @@ namespace AGS.Editor
             "of the event's default name. An object's custom properties are its child object at its path with /Properties " +
             "added; the custom property schema is the list PropertySchema. picture shows sprites, by number, script name or folder; import_sprites and replace_sprites change " +
             "them from picture files (one step for undo; save_all writes acsprset.spr). Changed in the editor, not through " +
-            "this server: a room's number, mask resolution, backgrounds and masks; dialogs, fonts, audio clips, rooms, " +
-            "scripts, translations and folders made or deleted. A change stays in the editor's " +
+            "this server: a room's number, mask resolution, backgrounds and masks; fonts, rooms and folders made or " +
+            "deleted. An element's files change at save_all. A change stays in the editor's " +
             "memory until save_all (compile and build save first); undo and redo take it back and make it again, as Undo " +
             "and Redo in the editor's File menu do. Scripts are files (.asc and .ash, the dialogs' .dasc in the Dialogs " +
             "folder, room<N>.asc in Rooms/<N>): edit them with your own file tools; the editor reads a changed script " +
@@ -167,7 +167,8 @@ namespace AGS.Editor
                 Description = "Lists the children of a path as a table: columns names the columns, and each row of rows is one " +
                     "child. With no path: the roots, which are objects (Settings, DefaultSetup, LipSync) or lists (Characters, " +
                     "InventoryItems, GUIs, Views, Dialogs, Cursors, Fonts, AudioClips, AudioClipTypes, Sprites, Palette, " +
-                    "TextParser, GlobalVariables, PropertySchema, Rooms, Scripts, Folders: the folders of the lists kept in " +
+                    "TextParser, GlobalVariables, PropertySchema, Translations, Rooms, Scripts, ScriptModules, Folders: the " +
+                    "folders of the lists kept in " +
                     "folders, Folders/Characters/Town). For a list: its elements; for a folder: its folders. For an element: its own lists (a GUI's Controls, a " +
                     "view's Loops, a loop's Frames, a dialog's Options, a room's Objects, Hotspots, Regions, WalkableAreas and WalkBehinds) and, " +
                     "where it has custom properties, its child object Properties. The columns are path; type when the children " +
@@ -315,7 +316,8 @@ namespace AGS.Editor
                     "property that set does not take, a view or sprite number that the game does not have) changes nothing, " +
                     "and the result says why. Some properties do more: a button's image gives the button the sprite's size; a " +
                     "dialog's ScriptName moves its two files (Dialogs/<name>.xml and .dasc) at once, as the property grid " +
-                    "does, undo moves them back, and a name whose files would land on a file already on disk is refused. An " +
+                    "does, undo moves them back, and a name whose files would land on a file already on disk is refused; a script " +
+                    "module's or a translation's Name and an audio clip's SourceFileName move or copy files at save_all. An " +
                     "event takes a function's name, also one that the script lacks. Custom properties are set at the object's " +
                     "path with /Properties added: a Boolean takes true or false, a Number a whole number, a Text any text; a " +
                     "value equal to the schema's default is not stored. Returns each changed property with its old value and " +
@@ -407,14 +409,16 @@ namespace AGS.Editor
                 Title = "Create elements",
                 Description = "Makes elements as the editor's New does (its defaults, the next ID, the first free script name), at " +
                     "the end of the list or folder, then sets their values as set does. All or nothing, one step that undo takes " +
-                    "back; unsaved until save_all. Returns each one's path, id, name, type and set's changes.",
+                    "back; unsaved until save_all, which writes the files of a new dialog, script module or translation. Returns " +
+                    "each one's path, id, name, type and set's changes.",
                 Properties = new JObject
                 {
                     ["path"] = StringArgument("The list, as list gives it: Characters, InventoryItems, GUIs, a GUI's Controls " +
                         "(GUIs/gMain/Controls), Views, a view's Loops (Views/VWALK/Loops), a loop's Frames (Views/VWALK/Loops/0/Frames), " +
                         "a room's Objects (Rooms/3/Objects), Cursors, AudioClipTypes, TextParser (a word in a new word group), a " +
                         "dialog's Options (Dialogs/dMerchant/Options; the dialog's script, a file, gets no @N entry point), " +
-                        "GlobalVariables, PropertySchema (the custom properties)."),
+                        "GlobalVariables, PropertySchema (the custom properties), Dialogs, ScriptModules (a header and a " +
+                        "script, at the top of the folder), Translations, AudioClips (without a source; set SourceFileName)."),
                     ["type"] = StringArgument("For GUIs: NormalGUI or TextWindowGUI. For a GUI's Controls: GUIButton, GUILabel, " +
                         "GUITextBox, GUIListBox, GUISlider or GUIInventory, made at 0, 0, 40 by 20. Left out for the other lists."),
                     ["folder"] = StringArgument("For Characters, InventoryItems, GUIs and Views: a folder as list gives it; left out " +
@@ -434,9 +438,9 @@ namespace AGS.Editor
             {
                 Name = "delete",
                 Title = "Delete an element",
-                Description = "Deletes an element of a list that create takes, as the editor does: those above it get the next lower " +
-                    "ID (not views). Refused where the editor refuses: the player character, a view in use, a built-in cursor, an " +
-                    "audio type that clips have. One undo step puts the same object back; unsaved until save_all. Returns " +
+                Description = "Deletes an element of a list that create takes: those above it get the next lower ID (not views). " +
+                    "Refused where the editor refuses: the player, a view in use, a built-in cursor, an audio type in use, the " +
+                    "global script. One undo step puts it back; save_all removes its files, kept for an undo. Returns " +
                     "renumbered: how many got a new ID.",
                 Properties = new JObject
                 {

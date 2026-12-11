@@ -34,24 +34,12 @@ namespace AGS.Editor.Components
         private const int DEFAULT_AUDIO_TYPE_MUSIC = 2;
         private const int DEFAULT_AUDIO_TYPE_SOUND = 3;
 
-        private Dictionary<string, AudioClipFileType> _fileTypeMappings = new Dictionary<string, AudioClipFileType>();
         private AudioEditor _editor;
         private ContentDocument _document;
 
         public AudioComponent(GUIController guiController, AGSEditor agsEditor)
             : base(guiController, agsEditor, "AGSAudioClips")
         {
-            _fileTypeMappings.Add(".mp3", AudioClipFileType.MP3);
-            _fileTypeMappings.Add(".ogg", AudioClipFileType.OGG);
-            _fileTypeMappings.Add(".voc", AudioClipFileType.VOC);
-            _fileTypeMappings.Add(".flac", AudioClipFileType.FLAC);
-            _fileTypeMappings.Add(".wav", AudioClipFileType.WAV);
-            _fileTypeMappings.Add(".mid", AudioClipFileType.MIDI);
-            _fileTypeMappings.Add(".mod", AudioClipFileType.MOD);
-            _fileTypeMappings.Add(".xm", AudioClipFileType.MOD);
-            _fileTypeMappings.Add(".s3m", AudioClipFileType.MOD);
-            _fileTypeMappings.Add(".it", AudioClipFileType.MOD);
-
 
             RecreateDocument();
             _guiController.RegisterIcon("AGSAudioClipsIcon", Resources.ResourceManager.GetIcon("audio.ico"));
@@ -237,6 +225,17 @@ namespace AGS.Editor.Components
                 RePopulateTreeView(AUDIO_TYPES_FOLDER_NODE_ID);
                 GameStatics.Fill(_agsEditor.CurrentGame);
             }
+            // A clip that a command made or deleted (its cache file is the next save's): the tree, the pane's selection
+            AudioClip clip = item as AudioClip;
+            if (clip != null)
+            {
+                if (removed && _editor.SelectedItem == clip)
+                {
+                    _editor.SelectedItem = null;
+                }
+                RePopulateTreeView(_guiController.ProjectTree.SelectedNodeID ?? TOP_LEVEL_COMMAND_ID);
+                GameStatics.Fill(_agsEditor.CurrentGame);
+            }
         }
 
         private AudioClipType FindAudioClipTypeByNodeID(string nodeID, bool mustFind)
@@ -376,7 +375,7 @@ namespace AGS.Editor.Components
             }
 
             string fileExtension = Path.GetExtension(fullSourceFileName).ToLower();
-            if (!_fileTypeMappings.ContainsKey(fileExtension))
+            if (ProjectAudio.FileTypeOf(fileExtension) == AudioClipFileType.Unknown)
             {
                 throw new InvalidOperationException("Source file is of unsupported type.");
             }
@@ -394,7 +393,7 @@ namespace AGS.Editor.Components
             Utilities.TryDeleteFile(Path.Combine(AGSEditor.OUTPUT_DIRECTORY,
                 Path.Combine(AGSEditor.DATA_OUTPUT_DIRECTORY, AGSEditor.AUDIO_VOX_FILE_NAME)));
 
-            clip.FileType = _fileTypeMappings[fileExtension];
+            clip.FileType = ProjectAudio.FileTypeOf(fileExtension);
             clip.FileLastModifiedDate = lastModifiedDate;
             clip.SourceFileName = sourceFileName;
             clip.CacheFileName = newCacheFileName;
@@ -406,8 +405,7 @@ namespace AGS.Editor.Components
 
         private AudioClip CreateAudioClipForFile(string sourceFileName)
         {
-            string newScriptName = EnsureScriptNameIsUnique(
-                Path.GetFileNameWithoutExtension(sourceFileName));
+            string newScriptName = ProjectAudio.ScriptNameForFile(_agsEditor.CurrentGame, sourceFileName);
             AudioClip newClip = new AudioClip(
                 _agsEditor.CurrentGame.RootAudioClipFolder.GetAllItemsCount(),
                 newScriptName,
@@ -433,29 +431,6 @@ namespace AGS.Editor.Components
         {
             clip.Length = TimeSpan.FromMilliseconds(editor.LengthMs);
             clip.Format = editor.Format;
-        }
-
-        private string EnsureScriptNameIsUnique(string nameToTry, int truncateToLength = Int32.MaxValue)
-        {
-            nameToTry = AGS.Types.Utilities.RemoveInvalidCharactersFromScriptName(nameToTry);
-            nameToTry = "a" + Char.ToUpperInvariant(nameToTry[0]) + nameToTry.Substring(1);
-            string tryThisTime = nameToTry.Length > truncateToLength ?
-                nameToTry.Substring(0, truncateToLength) : nameToTry;
-            int suffix = 0;
-            while (_agsEditor.CurrentGame.IsScriptNameAlreadyUsed(tryThisTime, null))
-            {
-                suffix++;
-                string suffixStr = suffix.ToString();
-                if (nameToTry.Length + suffixStr.Length > truncateToLength)
-                {
-                    tryThisTime = nameToTry.Substring(0, truncateToLength - suffixStr.Length) + suffix;
-                }
-                else
-                {
-                    tryThisTime = nameToTry + suffix;
-                }
-            }
-            return tryThisTime;
         }
 
         public override void RefreshDataFromGame()
@@ -520,7 +495,7 @@ namespace AGS.Editor.Components
 
         private bool ForceReimportOfAudioClip(AudioClip clip)
         {
-            return ForceReimportOfAudioClip(clip.SourceFileName, clip.CacheFileName);
+            return ProjectAudio.Reimport(clip);
         }
 
         private void DoForceReimportOfAudioClips(IEnumerable<AudioClip> audioClips, IWorkProgress progress, out List<AudioClip> failedClips)

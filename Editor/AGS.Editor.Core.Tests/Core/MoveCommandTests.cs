@@ -93,7 +93,7 @@ namespace AGS.Editor
         public void AScriptAndARoomMoveByTheirFoldersItem()
         {
             ScriptAndHeader tap = _game.RootScriptFolder.SubFolders.Single(f => f.Name == "modules").Items.Single();
-            AssertMoveUndoRedo(MoveCommand.Create(_game, "Scripts/" + tap.Script.FileName, "Folders/Scripts/tests-stage2", 0));
+            AssertMoveUndoRedo(MoveCommand.Create(_game, "ScriptModules/" + tap.Name, "Folders/ScriptModules/tests-stage2", 0));
             Assert.That(_game.RootScriptFolder.SubFolders.Single(f => f.Name == "tests-stage2").Items.Single(), Is.SameAs(tap));
 
             _stack.Execute(FolderChangeCommand.Create(_game, "Folders/Rooms", "Town"));
@@ -107,33 +107,33 @@ namespace AGS.Editor
         public void AFolderMovesWithItsContents()
         {
             List<ScriptFolder> folders = _game.RootScriptFolder.SubFolders.ToList();
-            AssertMoveUndoRedo(MoveCommand.Create(_game, "Folders/Scripts/modules", "Folders/Scripts/tests-stage3", 0));
+            AssertMoveUndoRedo(MoveCommand.Create(_game, "Folders/ScriptModules/modules", "Folders/ScriptModules/tests-stage3", 0));
             Assert.That(folders.Last().SubFolders.Single(), Is.SameAs(folders[0]));
-            Assert.That(EntityPaths.PathOf(_game, folders[0]), Is.EqualTo("Folders/Scripts/tests-stage3/modules"));
+            Assert.That(EntityPaths.PathOf(_game, folders[0]), Is.EqualTo("Folders/ScriptModules/tests-stage3/modules"));
             Assert.That(EntityPaths.Entry(_game, "Scripts", folders[0].Items[0].Script).Folder, Is.EqualTo("tests-stage3/modules"));
             _stack.Undo();
 
             // Move down: the index after its sibling
-            AssertMoveUndoRedo(MoveCommand.Create(_game, "Folders/Scripts/modules", "Folders/Scripts", 1));
+            AssertMoveUndoRedo(MoveCommand.Create(_game, "Folders/ScriptModules/modules", "Folders/ScriptModules", 1));
             Assert.That(_game.RootScriptFolder.SubFolders.Take(2), Is.EqualTo(new[] { folders[1], folders[0] }));
         }
 
         [Test]
         public void TheMovesThatATreeRefusesAreRefused()
         {
-            _stack.Execute(FolderChangeCommand.Create(_game, "Folders/Scripts/modules", "inner"));
-            Assert.That(Assert.Throws<AGSEditorException>(() => MoveCommand.Create(_game, "Folders/Scripts/modules", "Folders/Scripts/modules", 0)).Message,
+            _stack.Execute(FolderChangeCommand.Create(_game, "Folders/ScriptModules/modules", "inner"));
+            Assert.That(Assert.Throws<AGSEditorException>(() => MoveCommand.Create(_game, "Folders/ScriptModules/modules", "Folders/ScriptModules/modules", 0)).Message,
                 Does.Contain("into itself"));
-            Assert.That(Assert.Throws<AGSEditorException>(() => MoveCommand.Create(_game, "Folders/Scripts/modules", "Folders/Scripts/modules/inner", 0)).Message,
+            Assert.That(Assert.Throws<AGSEditorException>(() => MoveCommand.Create(_game, "Folders/ScriptModules/modules", "Folders/ScriptModules/modules/inner", 0)).Message,
                 Does.Contain("one of its folders"));
-            Assert.That(Assert.Throws<AGSEditorException>(() => MoveCommand.Create(_game, "Folders/Scripts", "Folders/Scripts/modules", 0)).Message,
+            Assert.That(Assert.Throws<AGSEditorException>(() => MoveCommand.Create(_game, "Folders/ScriptModules", "Folders/ScriptModules/modules", 0)).Message,
                 Does.Contain("root folder"));
-            _stack.Execute(FolderChangeCommand.Create(_game, "Folders/Scripts/tests-stage3", "modules"));
-            Assert.That(Assert.Throws<AGSEditorException>(() => MoveCommand.Create(_game, "Folders/Scripts/modules", "Folders/Scripts/tests-stage3", 0)).Message,
+            _stack.Execute(FolderChangeCommand.Create(_game, "Folders/ScriptModules/tests-stage3", "modules"));
+            Assert.That(Assert.Throws<AGSEditorException>(() => MoveCommand.Create(_game, "Folders/ScriptModules/modules", "Folders/ScriptModules/tests-stage3", 0)).Message,
                 Does.Contain("has a folder named modules already"));
-            Assert.That(Assert.Throws<AGSEditorException>(() => MoveCommand.Create(_game, "Characters/cOne", "Folders/Scripts", 0)).Message,
+            Assert.That(Assert.Throws<AGSEditorException>(() => MoveCommand.Create(_game, "Characters/cOne", "Folders/ScriptModules", 0)).Message,
                 Does.Contain("Characters only"));
-            Assert.That(Assert.Throws<AGSEditorException>(() => MoveCommand.Create(_game, "Cursors/1", "Folders/Scripts", 0)).Message,
+            Assert.That(Assert.Throws<AGSEditorException>(() => MoveCommand.Create(_game, "Cursors/1", "Folders/ScriptModules", 0)).Message,
                 Does.Contain("kept in folders"));
         }
 

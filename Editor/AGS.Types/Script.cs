@@ -13,6 +13,8 @@ namespace AGS.Types
     {
         public const string GLOBAL_SCRIPT_FILE_NAME = "GlobalScript.asc";
         public const string GLOBAL_HEADER_FILE_NAME = "GlobalScript.ash";
+        public const string SCRIPT_EXTENSION = ".asc";
+        public const string HEADER_EXTENSION = ".ash";
         public const string CURRENT_ROOM_SCRIPT_FILE_NAME = "___CurrentRoomScript__.asc";
         public const string DIALOG_SCRIPTS_FILE_NAME = "__DialogScripts.asc";
 
