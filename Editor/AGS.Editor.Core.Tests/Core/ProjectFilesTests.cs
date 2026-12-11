@@ -97,6 +97,18 @@ namespace AGS.Editor
             Assert.That(ProjectPaths.ReplacePathBaseProjectRelative(Path.Combine(_projectDir, "Sounds", "b.ogg"), Path.Combine(_projectDir, "Sounds"),
                 "Other", _projectDir, out newPath), Is.True);
             Assert.That(newPath, Is.EqualTo("Other/b.ogg"), "an absolute path in the project");
+            Assert.That(ProjectPaths.ReplacePathBaseProjectRelative("Sounds/a/b.ogg", "Sounds", "Other", _projectDir, out newPath), Is.True);
+            Assert.That(newPath, Is.EqualTo("Other/a/b.ogg"), "the folders below the old base kept");
+            Assert.That(ProjectPaths.ReplacePathBaseProjectRelative("Sounds/a/b.ogg", "Sounds/", "Other/", _projectDir, out newPath), Is.True);
+            Assert.That(newPath, Is.EqualTo("Other/a/b.ogg"), "bases with a separator at their end");
+            Assert.That(ProjectPaths.ReplacePathBaseProjectRelative("My Sounds/la mer/vague 1.ogg", "My Sounds", "New Sounds", _projectDir, out newPath),
+                Is.True);
+            Assert.That(newPath, Is.EqualTo("New Sounds/la mer/vague 1.ogg"), "spaces");
+            Assert.That(ProjectPaths.ReplacePathBaseProjectRelative("Sons/été/clé.ogg", "Sons", "Bruits", _projectDir, out newPath), Is.True);
+            Assert.That(newPath, Is.EqualTo("Bruits/été/clé.ogg"), "non-ASCII characters");
+            Assert.That(ProjectPaths.ReplacePathBaseProjectRelative("SoundsExtra/b.ogg", "Sounds", "Other", _projectDir, out newPath), Is.False,
+                "a folder whose name starts with the base's is not under it");
+            Assert.That(newPath, Is.EqualTo("SoundsExtra/b.ogg"));
             Assert.That(ProjectPaths.ReplacePathBaseProjectRelative("Music/theme.ogg", "Sounds", "Moved", _projectDir, out newPath), Is.False);
             Assert.That(newPath, Is.EqualTo("Music/theme.ogg"), "a path not under the old base stays");
             string outside = Path.Combine(Path.GetTempPath(), "elsewhere");

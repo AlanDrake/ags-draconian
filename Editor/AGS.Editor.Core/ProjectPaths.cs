@@ -111,32 +111,24 @@ namespace AGS.Editor
         }
 
         /// <summary>
-        /// Replaces "oldBase" parent part of the "path" with the "newBase", assigns "newPath" and returns a result.
-        /// If "path" does not contain "oldBase", then fails.
+        /// Replaces the folder oldBase that the path is under with newBase, the path below it kept (Sounds/a/b.ogg, Sounds
+        /// replaced by Other: Other/a/b.ogg): newPath, and true. False, and the path as it is, when the path is not under
+        /// oldBase. The paths are compared whole (made full, ".." resolved), without case on Windows.
         /// </summary>
         public static bool ReplacePathBase(string path, string oldBase, string newBase, out string newPath)
         {
-            Uri oldBaseUri = new Uri(oldBase + Path.DirectorySeparatorChar);
-            Uri pathUri = new Uri(path);
-            if (!oldBaseUri.IsBaseOf(pathUri))
+            string fullPath = Path.GetFullPath(path);
+            string fullBase = Path.GetFullPath(oldBase).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) +
+                Path.DirectorySeparatorChar;
+            StringComparison comparison = Path.DirectorySeparatorChar == '\\' ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            if (!fullPath.StartsWith(fullBase, comparison))
             {
                 newPath = path;
                 return false;
             }
-
-            Uri relativeUri = pathUri.MakeRelativeUri(oldBaseUri);
-            Uri newBaseUri = new Uri(newBase + Path.DirectorySeparatorChar);
-            Uri absoluteUri;
-            if (Uri.TryCreate(newBaseUri, relativeUri, out absoluteUri))
-            {
-                if (pathUri.IsFile)
-                    newPath = Path.Combine(absoluteUri.LocalPath, Path.GetFileName(path));
-                else
-                    newPath = absoluteUri.LocalPath;
-                return true;
-            }
-            newPath = path;
-            return false;
+            string below = fullPath.Substring(fullBase.Length);
+            newPath = Path.IsPathRooted(newBase) ? Path.GetFullPath(Path.Combine(newBase, below)) : Path.Combine(newBase, below);
+            return true;
         }
 
         /// <summary>
