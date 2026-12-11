@@ -66,136 +66,19 @@ namespace AGS.Editor.Components
             _guiController.ProjectTree.BeginLabelEdit(this, nodeID);
         }
 
-        private object UpdateTranslationsProcess(IWorkProgress progress, object translationList)
+        // The busy dialog over a long part of a translation's command
+        private static CompileMessages RunBusy(string message, Func<CompileMessages> work)
         {
-            List<Translation> translations = (List<Translation>)translationList;
-            TranslationGenerator generator = new TranslationGenerator();
-            CompileMessages messages = generator.CreateTranslationList(_agsEditor.CurrentGame,
-                ScriptFormatFunctions.FromHeaders(_agsEditor.GetAllScriptHeaders()), _agsEditor.RunProcessAllGameTextsEvent);
-            if (messages.HasErrors)
-                return messages; // abort for avoiding corrupting translations
-
-            // Merge game texts in
-            var gameTexts = generator.LinesForTranslation;
-            HashSet<string> keyedTexts = new HashSet<string>(gameTexts.Select((l) => { return l.Text; }));
-            foreach (Translation translation in translations)
-            {
-                UpdateSingleTranslationProcess(translation, gameTexts, keyedTexts, messages);
-            }
-
-            foreach (Translation translation in translations)
-            {
-                if (translation.Modified)
-                {
-                    if (_agsEditor.AttemptToGetWriteAccess(translation.FileName))
-                    {
-                        translation.SaveData();
-                    }
-                }
-            }
-            return messages;
-        }
-
-        private static void UpdateSingleTranslationProcess(Translation translation,
-            ICollection<GameTextLine> gameTexts, HashSet<string> keyedTexts,
-            CompileMessages messages)
-        {
-            // Remove or mark as obsolete those texts that are not found in game
-            List<string> removeLines = new List<string>();
-            foreach (var entry in translation.TranslatedEntries.Values)
-            {
-                if (!keyedTexts.Contains(entry.Key))
-                {
-                    if (string.IsNullOrEmpty(entry.Value))
-                    {
-                        removeLines.Add(entry.Key);
-                        translation.Modified = true;
-                    }
-                    else
-                    {
-                        if (!entry.IsObsolete)
-                        {
-                            entry.IsObsolete = true;
-                            translation.Modified = true;
-                        }
-                    }
-                }
-            }
-
-            // Remove obsolete translation lines
-            foreach (var remKey in removeLines)
-            {
-                translation.TranslatedEntries.Remove(remKey);
-            }
-
-            // Add current game texts
-            foreach (var line in gameTexts)
-            {
-                TranslationEntry existingEntry;
-                if (translation.TranslatedEntries.TryGetValue(line.Text, out existingEntry))
-                {
-                    // Entry already existed, but we may have to update meta data;
-                    // this also revives the entry if it was marked obsolete earlier
-                    existingEntry.SourceReference = line.SourceRef;
-                    existingEntry.ExtractedComments = SplitComment(line.Comment);
-                    existingEntry.IsCFormat = line.IsFormat && !existingEntry.Flags.Contains(TranslationEntry.FLAG_NO_C_FORMAT);
-                    existingEntry.IsObsolete = false;
-                    if (line.ParserWordID >= 0)
-                        existingEntry.ParserWordID = line.ParserWordID;
-                    else if (existingEntry.IsParserDictionary)
-                        existingEntry.ParserWordID = -1;
-                    translation.Modified = true;
-                }
-                else
-                {
-                    // Add new entry
-                    var entry = new TranslationEntry(line.Text);
-                    entry.SourceReference = line.SourceRef;
-                    entry.ExtractedComments = SplitComment(line.Comment);
-                    entry.IsCFormat = line.IsFormat;
-                    // For parser words, set respective context
-                    // FIXME: this is not good, the PO format allows to have a combined key made of
-                    // a msgid + msgctxt pair. Context could serve to distinguish parser words here.
-                    // but we'd need to change how translated entries are stored (the keys type?).
-                    if (line.ParserWordID >= 0)
-                        entry.ParserWordID = line.ParserWordID;
-                    translation.TranslatedEntries.Add(line.Text, entry);
-                    translation.Modified = true;
-                }
-            }
-        }
-
-        private static List<string> SplitComment(string comment)
-        {
-            if (string.IsNullOrEmpty(comment))
-                return new List<string>();
-            return comment.Split('\n').Select(c => c.Trim()).Where(c => c.Length > 0).ToList();
+            return (CompileMessages)BusyDialog.Show(message, new BusyDialog.ProcessingHandler((progress, parameter) => work()), null);
         }
 
         private void DoTranslationUpdate(IList<Translation> translations)
         {
-            _agsEditor.SaveGameFiles();
-
-            List<Translation> translationsToUpdate = new List<Translation>();
-            // reload current translations, in case the trs files were modified externally
-            CompileMessages messages = new CompileMessages();
-            foreach (var translation in translations)
-            {
-                CompileMessages errors = null;
-                if (File.Exists(translation.FileName))
-                {
-                    errors = translation.TryLoadData();
-                    messages.AddRange(errors);
-                }
-                if (errors == null || !errors.HasErrors)
-                    translationsToUpdate.Add(translation);
-            }
-
-            if (translationsToUpdate.Count > 0)
-            {
-                messages.AddRange((CompileMessages)BusyDialog.Show("Please wait while the translation(s) are updated...",
-                    new BusyDialog.ProcessingHandler(UpdateTranslationsProcess), translationsToUpdate));
-            }
+            CompileMessages messages = ProjectTranslations.Update(_agsEditor.CurrentGame, translations, () => _agsEditor.SaveGameFiles(),
+                () => ScriptFormatFunctions.FromHeaders(_agsEditor.GetAllScriptHeaders()), _agsEditor.RunProcessAllGameTextsEvent,
+                _guiController, work => RunBusy("Please wait while the translation(s) are updated...", work));
+            // No command: what the commands changed before is saved, and their undo is not taken after this
+            _agsEditor.Changes.Clear();
             _guiController.ShowOutputPanel(messages);
             if (!messages.HasErrors)
                 _guiController.ShowMessage("Translation(s) updated.", MessageBoxIcon.Information);
@@ -203,110 +86,26 @@ namespace AGS.Editor.Components
                 _guiController.ShowMessage("Translation(s) update failed. Check the output window for details.", MessageBoxIcon.Error);
         }
 
-        private void UpdateAllTranslationsWithNewDefaultText(Dictionary<string, TranslationEntry> textChanges, CompileMessages errors)
-        {
-            foreach (Translation otherTranslation in _agsEditor.CurrentGame.Translations)
-            {
-                var load_errors = otherTranslation.TryLoadData();
-                errors.AddRange(load_errors);
-                if (load_errors.HasErrors)
-                    continue; // failure
-
-                Dictionary<string, TranslationEntry> newTranslation = new Dictionary<string, TranslationEntry>();
-
-                foreach (string sourceLine in otherTranslation.TranslatedEntries.Keys)
-                {
-                    TranslationEntry otherTranslationOfThisLine = otherTranslation.TranslatedEntries[sourceLine];
-                    string newKeyName = null;
-                    if ((textChanges.ContainsKey(sourceLine)) && (textChanges[sourceLine].Value.Length > 0))
-                    {
-                        newKeyName = textChanges[sourceLine].Value;
-
-                        if (newTranslation.ContainsKey(newKeyName))
-                        {
-                            if (!string.IsNullOrEmpty(otherTranslationOfThisLine.Value))
-                            {
-                                errors.Add(new CompileWarning("Text '" + newKeyName + "' already has a translation; '" + sourceLine + "' translation will be lost"));
-                            }
-                            newKeyName = null;
-                        }
-                    }
-                    else if (!newTranslation.ContainsKey(sourceLine))
-                    {
-                        newKeyName = sourceLine;
-                    }
-
-                    if (newKeyName != null)
-                    {
-                        if (newKeyName == otherTranslationOfThisLine.Value)
-                        {
-                            TranslationEntry entry = new TranslationEntry();
-                            entry.Key = newKeyName;
-                            entry.Value = string.Empty;
-                            newTranslation.Add(newKeyName, entry);
-                        }
-                        else
-                        {
-                            otherTranslationOfThisLine.Key = newKeyName;
-                            newTranslation.Add(newKeyName, otherTranslationOfThisLine);
-                        }
-                    }
-                }
-
-                otherTranslation.TranslatedEntries = newTranslation;
-                otherTranslation.Modified = true;
-                otherTranslation.SaveData();
-            }
-        }
-
-        private object ReplaceGameTextWithTranslationProcess(IWorkProgress progress, object translationAsObj)
-        {
-            Translation translation = (Translation)translationAsObj;
-            CompileMessages errors = TextImporter.ReplaceAllGameText(_agsEditor.CurrentGame, translation, _agsEditor.RunProcessAllGameTextsEvent);
-            // Make a copy of the dictionary, otherwise it can get overwritten
-            // while updating its translation
-            Dictionary<string, TranslationEntry> textChanges = new Dictionary<string, TranslationEntry>();
-            foreach (string key in translation.TranslatedEntries.Keys)
-            {
-                textChanges.Add(key, translation.TranslatedEntries[key]);
-            }
-
-            UpdateAllTranslationsWithNewDefaultText(textChanges, errors);
-            return errors;
-        }
-
-        private bool CheckAllTranslationsAreWritable()
-        {
-            List<string> fileNames = new List<string>();
-            foreach (Translation trans in _agsEditor.CurrentGame.Translations)
-            {
-                fileNames.Add(trans.FileName);
-            }
-            return _agsEditor.AttemptToGetWriteAccess(fileNames);
-        }
-
         private void ReplaceGameTextWithTranslation(Translation translation)
         {
-            _agsEditor.SaveGameFiles();
-
-            if (!CheckAllTranslationsAreWritable())
+            bool replaced;
+            CompileMessages errors = ProjectTranslations.MakeDefault(_agsEditor.CurrentGame, translation, () => _agsEditor.SaveGameFiles(),
+                _agsEditor.RunProcessAllGameTextsEvent, _guiController, out replaced,
+                work => RunBusy("Please wait while the game text is replaced...", work));
+            if (!replaced)
             {
+                if (errors.HasErrors)
+                {
+                    _guiController.ShowOutputPanel(errors);
+                    _guiController.ShowMessage("There were errors when loading the translation. Please consult the output window for details.", MessageBoxIcon.Error);
+                }
                 return;
             }
-
-            CompileMessages errors = translation.TryLoadData();
-            if (errors.HasErrors)
-            {
-            _guiController.ShowOutputPanel(errors);
-                _guiController.ShowMessage("There were errors when loading the translation. Please consult the output window for details.", MessageBoxIcon.Error);
-                return;
-            }
-
-            errors.AddRange((CompileMessages)BusyDialog.Show("Please wait while the game text is replaced...",
-                new BusyDialog.ProcessingHandler(ReplaceGameTextWithTranslationProcess), translation));
+            // No command: the game's texts and the translations changed, and the commands before cannot be undone
+            _agsEditor.Changes.Clear();
             _guiController.ShowOutputPanel(errors);
             Factory.Events.OnRefreshAllComponentsFromGame();
-            _agsEditor.SaveGameFiles(); 
+            _agsEditor.SaveGameFiles();
             _guiController.ShowMessage("Game text replaced with the translation text.", MessageBoxIcon.Information);
         }
 
@@ -318,35 +117,10 @@ namespace AGS.Editor.Components
             }
         }
 
-        public static CompileMessages UpdateTranslation(Translation translation, ICollection<GameTextLine> gameTexts)
-        {
-            CompileMessages messages = new CompileMessages();
-            HashSet<string> keyedTexts = new HashSet<string>(gameTexts.Select((l) => { return l.Text; }));
-            UpdateSingleTranslationProcess(translation, gameTexts, keyedTexts, messages);
-            return messages;
-        }
-
         // Compiles the sources as they are on disk with po2tra, into Compiled/Data
         private void CompileTranslations(IList<Translation> translations)
         {
-            var errors = new CompileMessages();
-            string projectDirectory = _agsEditor.CurrentGame.DirectoryPath;
-            string dataDirectory = Path.Combine(projectDirectory, AGSEditor.OUTPUT_DIRECTORY, AGSEditor.DATA_OUTPUT_DIRECTORY);
-            foreach (var translation in translations)
-            {
-                string poFile = Path.Combine(projectDirectory, translation.FileName);
-                if (!File.Exists(poFile))
-                {
-                    errors.Add(new CompileError("Translation source " + translation.FileName + " not found"));
-                    continue;
-                }
-                errors.AddRange(TranslationCompiler.Compile(_agsEditor.EditorDirectory, poFile,
-                    Path.Combine(dataDirectory, translation.CompiledFileName),
-                    _agsEditor.CurrentGame.Settings.GameName, _agsEditor.CurrentGame.Settings.UniqueID));
-            }
-
-            if (!errors.HasErrors)
-                errors.Add(new CompileInformation("Translation(s) compiled successfully", new CompileMessageIcon("BuildIcon")));
+            CompileMessages errors = ProjectTranslations.Compile(_agsEditor.CurrentGame, translations, _agsEditor.EditorDirectory);
             _guiController.PostOutputAndReportErrors(errors, "Translation(s) compiled",
                 allowPopupOnSuccess: true, showFirstError: true);
         }

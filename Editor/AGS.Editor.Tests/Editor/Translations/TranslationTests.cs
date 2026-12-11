@@ -420,7 +420,7 @@ msgstr ""bonsoir""
                 new GameTextLine("This is a new line"),
                 new GameTextLine("This is another new line"),
             };
-            errors = TranslationsComponent.UpdateTranslation(translation, gameTexts);
+            errors = ProjectTranslations.UpdateTranslation(translation, gameTexts);
 
             ms = new MemoryStream();
             using (StreamWriter sw = new StreamWriter(ms, translation.Encoding))
@@ -496,7 +496,7 @@ msgstr """"
                 new GameTextLine("This is a new line", "source.code: 30"),
                 new GameTextLine("This is another new line", "source.code: 40"),
             };
-            errors = TranslationsComponent.UpdateTranslation(translation, gameTexts);
+            errors = ProjectTranslations.UpdateTranslation(translation, gameTexts);
 
             ms = new MemoryStream();
             using (StreamWriter sw = new StreamWriter(ms, translation.Encoding))
@@ -782,7 +782,7 @@ msgstr ""Du texte""
 
             var line = new GameTextLine("first line", "Character:cEgo");
             line.Comment = "Character name\nGUI label, 100 px wide";
-            TranslationsComponent.UpdateTranslation(translation, new GameTextLine[] { line });
+            ProjectTranslations.UpdateTranslation(translation, new GameTextLine[] { line });
 
             CollectionAssert.AreEqual(new string[] { "keep this" }, entry.TranslatorComments);
             CollectionAssert.AreEqual(new string[] { "Character name", "GUI label, 100 px wide" }, entry.ExtractedComments);
@@ -960,7 +960,7 @@ msgstr ""réplique active""
                 new GameTextLine("old line"),
                 new GameTextLine("word"), // no longer a parser word
             };
-            TranslationsComponent.UpdateTranslation(translation, gameTexts);
+            ProjectTranslations.UpdateTranslation(translation, gameTexts);
 
             var oldLine = translation.TranslatedEntries["old line"];
             Assert.IsFalse(oldLine.IsObsolete);
@@ -994,7 +994,7 @@ msgstr ""réplique active""
             Assert.AreEqual("GUI:gMain/lblInfo GlobalScript.asc:1", lines["Line 1\\nLine 2"].SourceRef);
 
             Translation translation = CreateTranslationForTest();
-            TranslationsComponent.UpdateTranslation(translation, processor.LinesForTranslation);
+            ProjectTranslations.UpdateTranslation(translation, processor.LinesForTranslation);
             string result = SaveTranslationToString(translation);
             StringAssert.Contains("msgid \"Line 1\\nLine 2\"\n", result);
             StringAssert.Contains("msgid \"Open \\\"C:\\\\\\\"\"\n", result);
@@ -1110,7 +1110,7 @@ function f(int score, String name)
                 new GameTextLine("Lives: %d"),
             };
             lines[0].IsFormat = lines[2].IsFormat = lines[3].IsFormat = true;
-            TranslationsComponent.UpdateTranslation(translation, lines);
+            ProjectTranslations.UpdateTranslation(translation, lines);
 
             CollectionAssert.AreEqual(new string[] { "fuzzy", "c-format" }, score.Flags);
             CollectionAssert.IsEmpty(formerFormat.Flags);
