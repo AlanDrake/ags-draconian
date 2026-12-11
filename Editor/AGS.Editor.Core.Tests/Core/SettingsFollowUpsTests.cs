@@ -9,7 +9,8 @@ namespace AGS.Editor
 {
     /// <summary>
     /// The follow-ups of the general settings that the WinForms pane ran after its question, in the core: a new color
-    /// depth remaps the game's colors and its undo puts every value back; on the sample loaded and saved once, against
+    /// depth remaps the game's colors and its undo puts every value back; a new resolution alone, or with the GUIs
+    /// resized (ProjectSettings.ResizeAllGUIs) in one step, and their undo; on the sample loaded and saved once, against
     /// the saved files.
     /// </summary>
     [TestFixture]
@@ -80,6 +81,46 @@ namespace AGS.Editor
 
             _stack.Redo();
             Assert.That(Colors(), Is.EqualTo(remapped));
+        }
+
+        // Each normal GUI's and control's size and place
+        private List<string> GuiPlaces()
+        {
+            return _game.RootGUIFolder.AllItemsFlat.OfType<NormalGUI>().SelectMany(gui => new[] { gui.Width + "x" + gui.Height + "@" + gui.Left + "," + gui.Top }
+                .Concat(gui.Controls.Select(c => c.Width + "x" + c.Height + "@" + c.Left + "," + c.Top))).ToList();
+        }
+
+        [Test]
+        public void ANewResolutionAloneOrWithTheGUIsResizedIsUndone()
+        {
+            System.Drawing.Size old = _game.Settings.CustomResolution;
+            var doubled = new System.Drawing.Size(old.Width * 2, old.Height * 2);
+            List<string> places = GuiPlaces();
+            byte[] gameFile = File.ReadAllBytes(ProjectFormat.GAME_FILE_NAME);
+
+            Set(nameof(Settings.CustomResolution), "" + doubled.Width + " x " + doubled.Height);
+            Assert.That(_game.Settings.CustomResolution, Is.EqualTo(doubled));
+            Assert.That(GuiPlaces(), Is.EqualTo(places), "the resolution alone");
+            _stack.Undo();
+            Assert.That(_game.Settings.CustomResolution, Is.EqualTo(old));
+
+            IProjectCommand resize = ProjectSettings.ResizeAllGUIs(_game, old, doubled);
+            _stack.Execute(new CommandGroup("resolution and GUIs", new[]
+            {
+                SetPropertiesCommand.Create(_game, "Settings", new[] { new KeyValuePair<string, object>(nameof(Settings.CustomResolution), Types.Utilities.ResolutionToUserString(doubled)) }),
+                resize,
+            }));
+            NormalGUI first = _game.RootGUIFolder.AllItemsFlat.OfType<NormalGUI>().First();
+            Assert.That(GuiPlaces(), Is.Not.EqualTo(places));
+            Assert.That(GuiPlaces()[0], Is.EqualTo(places[0].Split('x', '@', ',').Select(int.Parse).ToArray() is int[] p ?
+                (p[0] * 2) + "x" + (p[1] * 2) + "@" + (p[2] * 2) + "," + (p[3] * 2) : null), "the first GUI doubled");
+            _stack.Undo();
+            Assert.That(GuiPlaces(), Is.EqualTo(places));
+            Assert.That(_project.Save(null), Is.True);
+            Assert.That(File.ReadAllBytes(ProjectFormat.GAME_FILE_NAME), Is.EqualTo(gameFile));
+
+            Assert.That(EditRules.Check(_game, _game.Settings, nameof(Settings.CustomResolution), new System.Drawing.Size(0, 200)), Does.Contain("at least 1"));
+            Assert.That(ProjectSettings.ResizeAllGUIs(_game, old, old), Is.Null, "nothing to resize");
         }
     }
 }

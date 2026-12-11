@@ -19,6 +19,45 @@ namespace AGS.Editor
             return sheet;
         }
 
+        // A new resolution: the question whether to resize the GUIs; No sets the resolution alone, Yes both in one undo
+        // step; a resolution without a width is refused at the cell
+        [AvaloniaTest]
+        public void ANewResolutionAsksWhetherToResizeTheGUIs()
+        {
+            Show();
+            Game game = Model.Project.Game;
+            System.Drawing.Size old = game.Settings.CustomResolution;
+            NormalGUI gui = game.RootGUIFolder.AllItemsFlat.OfType<NormalGUI>().First();
+            int width = gui.Width;
+            PropertySheetDocumentViewModel sheet = OpenGeneralSettings();
+            string doubled = (old.Width * 2) + " x " + (old.Height * 2);
+
+            _dialogs.Answer = MainWindowViewModel.NO;
+            sheet.Grid.FindRow("CustomResolution").Commit(doubled);
+            Settle();
+            Assert.That(_dialogs.Shown.Last(), Is.EqualTo(MainWindowViewModel.ResizeGUIsQuestion(old, new System.Drawing.Size(old.Width * 2, old.Height * 2))));
+            Assert.That(game.Settings.CustomResolution.Width, Is.EqualTo(old.Width * 2));
+            Assert.That(gui.Width, Is.EqualTo(width), "the GUIs as they were");
+            Model.Undo();
+            Assert.That(game.Settings.CustomResolution, Is.EqualTo(old));
+
+            _dialogs.Answer = null;
+            sheet.Grid.FindRow("CustomResolution").Commit(doubled);
+            Settle();
+            Assert.That(game.Settings.CustomResolution.Width, Is.EqualTo(old.Width * 2));
+            Assert.That(gui.Width, Is.EqualTo(width * 2));
+            Model.Undo();
+            Assert.That(game.Settings.CustomResolution, Is.EqualTo(old), "one undo step");
+            Assert.That(gui.Width, Is.EqualTo(width));
+
+            PropertyRowViewModel row = sheet.Grid.FindRow("CustomResolution");
+            row.Commit("0 x 200");
+            Assert.That(row.Error, Does.Contain("at least 1"));
+            row.Commit("wide");
+            Assert.That(row.HasError, Is.True);
+            Assert.That(game.Settings.CustomResolution, Is.EqualTo(old));
+        }
+
         [AvaloniaTest]
         public void TheColorDepthAsksFirst()
         {

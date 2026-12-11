@@ -30,9 +30,6 @@ namespace AGS.Editor
         // What the property is, that set does not change it, and where in the editor it is changed
         private static readonly RefusedProperty[] RefusedProperties =
         {
-            new RefusedProperty { Type = typeof(Settings), Name = nameof(Settings.CustomResolution),
-                Reason = "the game's resolution: set does not change it yet; it is changed in the editor's general settings, which ask " +
-                    "whether to resize the GUIs" },
             new RefusedProperty { Type = typeof(Settings), Name = nameof(Settings.GameTextEncoding),
                 Reason = "the game's text format: set does not change it yet; it is changed in the editor's general settings, which ask " +
                     "whether to go on and convert the game's files" },
@@ -381,7 +378,7 @@ namespace AGS.Editor
 
         /// <summary>
         /// The message that refuses a default value that does not go with the type (a global variable's,
-        /// a custom property's), and the number of a view or a sprite that the game does not have, for a
+        /// a custom property's), a game's resolution without a width or a height, and the number of a view or a sprite that the game does not have, for a
         /// property that the grid edits with the view or sprite selector (PropertyAccess.KindOf), or null;
         /// 0 is none for each of them. Judged on the value the property holds after the write, as the grid
         /// can judge only that: a setter may make the value asked for another one (a character's view
@@ -399,6 +396,11 @@ namespace AGS.Editor
             if (item != null && (propertyName == nameof(CustomPropertySchemaItem.DefaultValue) || propertyName == nameof(CustomPropertySchemaItem.Type)))
             {
                 return SchemaDefaultValueRefusal(item.Type, item.DefaultValue);
+            }
+            if (target is Settings && propertyName == nameof(Settings.CustomResolution) && value is System.Drawing.Size &&
+                (((System.Drawing.Size)value).Width < 1 || ((System.Drawing.Size)value).Height < 1))
+            {
+                return "A resolution's width and height are at least 1 pixel: \"640 x 480\".";
             }
             PropertyDescriptor descriptor = PropertyAccess.Named(target, propertyName);
             if (descriptor == null || !(value is int) || (int)value == 0)
