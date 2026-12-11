@@ -17,8 +17,14 @@ namespace AGS.Editor
         private bool _removeNumbering;
         private int? _characterID;
         private StreamWriter _referenceFile;
+        private Action<IGameTextProcessor, CompileMessages> _processRooms;
 
-        public CompileMessages NumberSpeechLines(Game game, bool includeNarrator, bool combineIdenticalLines, bool removeNumbering, int? characterID)
+        /// <summary>
+        /// Numbers the game's speech lines, writing the reference file (processRooms: the rooms' pass, as
+        /// TextProcessingHelper.ProcessAllGameText takes it).
+        /// </summary>
+        public CompileMessages NumberSpeechLines(Game game, bool includeNarrator, bool combineIdenticalLines, bool removeNumbering, int? characterID,
+            Action<IGameTextProcessor, CompileMessages> processRooms)
         {
 			_speechableFunctionCalls = GetFunctionCallsToProcessForSpeech(includeNarrator);
 
@@ -27,6 +33,7 @@ namespace AGS.Editor
             _combineIdenticalLines = combineIdenticalLines;
             _removeNumbering = removeNumbering;
             _characterID = characterID;
+            _processRooms = processRooms;
 
             if (Factory.AGSEditor.AttemptToGetWriteAccess(SPEECH_REFERENCE_FILE_NAME))
             {
@@ -79,7 +86,7 @@ namespace AGS.Editor
                 throw new Exception("Errors encountered. Check the output window for details.");
             }
 
-            Factory.AGSEditor.RunProcessAllGameTextsEvent(processor, _errors);
+            _processRooms(processor, _errors);
         }
 
     }

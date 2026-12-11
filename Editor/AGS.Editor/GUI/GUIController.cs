@@ -1695,14 +1695,15 @@ namespace AGS.Editor
             bool doNarrator = (data.Options & AutoNumberSpeechOptions.DoNarrator) != 0;
             bool combineIdenticalLines = (data.Options & AutoNumberSpeechOptions.CombineIdenticalLines) != 0;
             bool removeNumbering = (data.Options & AutoNumberSpeechOptions.RemoveNumbering) != 0;
-            return new SpeechLinesNumbering().NumberSpeechLines(_agsEditor.CurrentGame, doNarrator, combineIdenticalLines, removeNumbering, data.CharacterID);
+            return new SpeechLinesNumbering().NumberSpeechLines(_agsEditor.CurrentGame, doNarrator, combineIdenticalLines, removeNumbering, data.CharacterID,
+                _agsEditor.RunProcessAllGameTextsEvent);
         }
 
 		private object CreateVoiceActingScriptProcess(IWorkProgress progress, object parameter)
 		{
 			string outputFile = (string)parameter;
 			VoiceActorScriptGenerator generator = new VoiceActorScriptGenerator();
-			CompileMessages results = generator.CreateVoiceActingScript(_agsEditor.CurrentGame);
+			CompileMessages results = generator.CreateVoiceActingScript(_agsEditor.CurrentGame, _agsEditor.RunProcessAllGameTextsEvent);
 			if (!results.HasErrors)
 			{
 				if (_agsEditor.AttemptToGetWriteAccess(outputFile))

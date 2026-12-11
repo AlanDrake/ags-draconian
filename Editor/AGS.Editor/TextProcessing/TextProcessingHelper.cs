@@ -8,7 +8,12 @@ namespace AGS.Editor
 {
     public class TextProcessingHelper
     {
-        public static void ProcessAllGameText(IGameTextProcessor processor, Game game, CompileMessages errors)
+        /// <summary>
+        /// Passes the processor over every text of the game, then over the rooms' through processRooms: the WinForms
+        /// editor's handler of its rooms (AGSEditor.RunProcessAllGameTextsEvent), or a front end's pass over the rooms.
+        /// </summary>
+        public static void ProcessAllGameText(IGameTextProcessor processor, Game game, CompileMessages errors,
+            Action<IGameTextProcessor, CompileMessages> processRooms)
         {
             // Game info
             // NOTE: source references are made in "Type:Owner/Member" form, as they may not contain whitespace
@@ -95,7 +100,7 @@ namespace AGS.Editor
                 }
             }
 
-            Factory.AGSEditor.RunProcessAllGameTextsEvent(processor, errors);
+            processRooms(processor, errors);
         }
 
         private static void ProcessPropertySchema(IGameTextProcessor processor, CustomPropertySchema schema,

@@ -71,7 +71,7 @@ namespace AGS.Editor.Components
             List<Translation> translations = (List<Translation>)translationList;
             TranslationGenerator generator = new TranslationGenerator();
             CompileMessages messages = generator.CreateTranslationList(_agsEditor.CurrentGame,
-                ScriptFormatFunctions.FromHeaders(_agsEditor.GetAllScriptHeaders()));
+                ScriptFormatFunctions.FromHeaders(_agsEditor.GetAllScriptHeaders()), _agsEditor.RunProcessAllGameTextsEvent);
             if (messages.HasErrors)
                 return messages; // abort for avoiding corrupting translations
 
@@ -262,7 +262,7 @@ namespace AGS.Editor.Components
         private object ReplaceGameTextWithTranslationProcess(IWorkProgress progress, object translationAsObj)
         {
             Translation translation = (Translation)translationAsObj;
-            CompileMessages errors = TextImporter.ReplaceAllGameText(_agsEditor.CurrentGame, translation);
+            CompileMessages errors = TextImporter.ReplaceAllGameText(_agsEditor.CurrentGame, translation, _agsEditor.RunProcessAllGameTextsEvent);
             // Make a copy of the dictionary, otherwise it can get overwritten
             // while updating its translation
             Dictionary<string, TranslationEntry> textChanges = new Dictionary<string, TranslationEntry>();
