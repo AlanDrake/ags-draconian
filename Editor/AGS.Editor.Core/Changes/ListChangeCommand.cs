@@ -12,6 +12,7 @@ namespace AGS.Editor
     /// element's path: a refusal takes every element of the call out again and goes on as the error. Its undo takes
     /// the elements out, the last first, each keeping the values it has (taking it out also closes the gap its z-order
     /// left among a GUI's controls, the one follow-up of a value on another object); a redo puts the same objects back.
+    /// An insert (Insert) is a create of elements that its caller made: its Do puts them at the end as they are.
     /// A delete's Do takes the element out (refused for the player character and a view in use); its undo puts the
     /// same object back at its place and ID. Before anything is written, an element or the object holding its list
     /// that the game no longer holds is an ObjectGoneException (EntityPaths.Holds), for which the stack cuts its
@@ -30,7 +31,7 @@ namespace AGS.Editor
 
         private readonly Game _game;
         private readonly string _type;
-        private readonly string _folder;
+        private string _folder;
         private readonly IList<IList<KeyValuePair<string, object>>> _values;
         private readonly List<Element> _elements = new List<Element>();
         // The path of the object that holds the list, empty for a root list
@@ -78,6 +79,34 @@ namespace AGS.Editor
             object probe = EntityPaths.New(game, canonical, type);
             EntityPaths.PlaceAtEnd(game, canonical, probe, folder);
             return new ListChangeCommand(game, canonical, holder, type, folder, values.ToList());
+        }
+
+        /// <summary>
+        /// The command that puts elements that the caller made (a paste, an import, a parser word's synonym: NewSynonym)
+        /// into the list, in their order, at the end of the folder (for a list kept in folders, null or empty for the
+        /// root) or of the list, as a create puts what it makes: each with its own values, the ID the list gives at the
+        /// end. Its undo takes them out, the last first; its redo puts the same objects back. Throws an
+        /// AGSEditorException, before anything is put in, for a list that create does not take, a folder that it
+        /// refuses and no elements; an element that the list refuses (its script name used: InsertRefusal) is refused
+        /// by Do, which then puts none in.
+        /// </summary>
+        public static ListChangeCommand Insert(Game game, string listPath, IList<object> elements, string folder)
+        {
+            string canonical;
+            object holder = EntityPaths.ChangeableList(game, listPath, out canonical);
+            if (elements == null || elements.Count == 0)
+            {
+                throw new AGSEditorException("No element to put into " + canonical + ".");
+            }
+            EntityPaths.PlaceAtEnd(game, canonical, elements[0], folder);
+            var command = new ListChangeCommand(game, canonical, holder, false);
+            command._folder = folder;
+            foreach (object element in elements)
+            {
+                command._elements.Add(new Element { Item = element });
+            }
+            command._description = elements.Count == 1 ? "Add an element to " + canonical : "Add " + elements.Count + " elements to " + canonical;
+            return command;
         }
 
         /// <summary>
@@ -144,7 +173,8 @@ namespace AGS.Editor
                 var documents = new List<ProjectDocument>();
                 foreach (Element element in _elements)
                 {
-                    IEnumerable<ProjectDocument> named = EntityPaths.DocumentsOf(_game, element.Item, new string[0]);
+                    // A dialog's options are in the dialog's files, whose list holds no deleted option
+                    IEnumerable<ProjectDocument> named = EntityPaths.DocumentsOf(_game, Holder is Dialog ? Holder : element.Item, new string[0]);
                     if (element.Values != null)
                     {
                         named = named.Concat(element.Values.Documents);
@@ -247,7 +277,7 @@ namespace AGS.Editor
                         " is no longer in the game (deleted or replaced in the editor since this change was " + (undo ? "made" : "undone") +
                         "): the " + Run(undo) + " cannot run, and nothing was changed.");
                 }
-                string refusal = EntityPaths.RemoveRefusal(_game, element.Item);
+                string refusal = EntityPaths.RemoveRefusal(_game, element.Item, Removes ? null : element.Place);
                 if (refusal != null)
                 {
                     throw new AGSEditorException(first ? refusal : "The " + Run(undo) + " is refused, and nothing was changed: " + refusal);
@@ -275,8 +305,9 @@ namespace AGS.Editor
             Renumbered = renumbered;
         }
 
-        // A delete's undo, a create's redo: the object holding the list is checked to be in the game, then each element
-        // put back, the first first; a refusal takes back those put back
+        // A delete's undo, a create's redo, an insert's Do: the object holding the list is checked to be in the game, then
+        // each element put back, the first first (an insert's first Do puts each at the end); a refusal takes back those
+        // put back
         private void PutBack(bool undo)
         {
             if (_holderPath.Length > 0 && !EntityPaths.Holds(_game, _holderPath, Holder))
@@ -284,30 +315,39 @@ namespace AGS.Editor
                 throw new ObjectGoneException("The object of " + _holderPath + " is no longer in the game (deleted or replaced in the editor since " +
                     "this change was " + (undo ? "made" : "undone") + "): the " + Run(undo) + " cannot run, and nothing was changed.");
             }
+            bool first = _elements[0].Place == null;
             for (int i = 0; i < _elements.Count; ++i)
             {
                 try
                 {
-                    string refusal = EntityPaths.InsertRefusal(_game, ListPath, Holder, _elements[i].Item, _elements[i].Place);
+                    ListPlace place = _elements[i].Place ?? EntityPaths.PlaceAtEnd(_game, ListPath, _elements[i].Item, _folder);
+                    string refusal = EntityPaths.InsertRefusal(_game, ListPath, Holder, _elements[i].Item, place);
                     if (refusal != null)
                     {
                         throw new AGSEditorException(refusal);
                     }
-                    _elements[i].Place = EntityPaths.Insert(_game, ListPath, Holder, _elements[i].Item, _elements[i].Place);
+                    _elements[i].Place = EntityPaths.Insert(_game, ListPath, Holder, _elements[i].Item, place);
                 }
                 catch (Exception ex)
                 {
                     for (int j = i - 1; j >= 0; --j)
                     {
-                        _elements[j].Place = EntityPaths.Remove(_game, ListPath, Holder, _elements[j].Item, _elements[j].Place);
+                        ListPlace had = EntityPaths.Remove(_game, ListPath, Holder, _elements[j].Item, _elements[j].Place);
+                        _elements[j].Place = first ? null : had;
                     }
                     if (ex is AGSEditorException)
                     {
-                        throw new AGSEditorException("The " + Run(undo) + " is refused, and nothing was changed: " + ex.Message.TrimEnd('.') +
-                            " (in the editor or by another command).", ex);
+                        throw new AGSEditorException((first ? "Nothing was added to " + ListPath + ": " : "The " + Run(undo) +
+                            " is refused, and nothing was changed: ") + ex.Message.TrimEnd('.') +
+                            (first ? "." : " (in the editor or by another command)."), ex);
                     }
                     throw;
                 }
+            }
+            if (first)
+            {
+                _description = _elements.Count == 1 ? "Add " + EntityPaths.Entry(_game, ListPath, _elements[0].Item).Path :
+                    "Add " + _elements.Count + " elements to " + ListPath;
             }
         }
 

@@ -199,11 +199,14 @@ namespace AGS.Editor.Components
             }
         }
 
+        // The model's row refuses the only type and a type that clips have, and moves what names the types above it: the
+        // clips' types and the folders' default types (EntityPaths.Remove)
         private void DeleteAudioClipType(AudioClipType typeToDelete)
         {
-            if (_agsEditor.CurrentGame.AudioClipTypes.Count <= 1)
+            string refusal = EntityPaths.RemoveRefusal(_agsEditor.CurrentGame, typeToDelete);
+            if (refusal != null)
             {
-                _guiController.ShowMessage("You cannot delete this audio type, as the game must contain at least one.", MessageBoxIconType.Warning);
+                _guiController.ShowMessage(refusal, MessageBoxIconType.Warning);
                 return;
             }
 
@@ -215,46 +218,24 @@ namespace AGS.Editor.Components
                 }
             }
 
-            int typeUsedByClipCount = 0;
-            foreach (AudioClip clip in _agsEditor.CurrentGame.RootAudioClipFolder.GetAllAudioClipsFromAllSubFolders())
-            {
-                if (clip.Type == typeToDelete.TypeID)
-                {
-                    typeUsedByClipCount++;
-                }
-            }
-
-            if (typeUsedByClipCount > 0)
-            {
-                _guiController.ShowMessage("This audio type is in use by " + typeUsedByClipCount + " audio clips and cannot be deleted", MessageBoxIconType.Warning);
-                return;
-            }
-
             if (_guiController.ShowQuestion("Are you sure you want to delete audio type '" + typeToDelete.Name + "'?") == System.Windows.Forms.DialogResult.Yes)
             {
-                _agsEditor.CurrentGame.AudioClipTypes.Remove(typeToDelete);
-                AdjustAudioTypeIDsAfterDeletingOne(typeToDelete);
+                EntityPaths.Remove(_agsEditor.CurrentGame, AUDIO_TYPES_LIST_PATH, typeToDelete);
                 RePopulateTreeView(AUDIO_TYPES_FOLDER_NODE_ID);
                 GameStatics.Fill(_agsEditor.CurrentGame);
             }
         }
 
-        private void AdjustAudioTypeIDsAfterDeletingOne(AudioClipType typeJustDeleted)
-        {
-            foreach (AudioClipType type in _agsEditor.CurrentGame.AudioClipTypes)
-            {
-                if (type.TypeID > typeJustDeleted.TypeID)
-                {
-                    type.TypeID--;
-                }
-            }
+        // The model's path of the audio types, whose row makes, puts in and takes out a type (EntityPaths)
+        private const string AUDIO_TYPES_LIST_PATH = "AudioClipTypes";
 
-            foreach (AudioClip clip in _agsEditor.CurrentGame.RootAudioClipFolder.GetAllAudioClipsFromAllSubFolders())
+        public override void ListChangedByCommand(object holder, object item, bool removed)
+        {
+            base.ListChangedByCommand(holder, item, removed);
+            if (item is AudioClipType)
             {
-                if (clip.Type > typeJustDeleted.TypeID)
-                {
-                    clip.Type--;
-                }
+                RePopulateTreeView(AUDIO_TYPES_FOLDER_NODE_ID);
+                GameStatics.Fill(_agsEditor.CurrentGame);
             }
         }
 
@@ -283,8 +264,9 @@ namespace AGS.Editor.Components
         private void CreateNewAudioClipType()
         {
             _guiController.ProjectTree.StartFromNode(this, AUDIO_TYPES_FOLDER_NODE_ID);
-            AudioClipType newClipType = new AudioClipType(_agsEditor.CurrentGame.AudioClipTypes.Count + 1, "New audio type", 0, 0, false, CrossfadeSpeed.No);
-            _agsEditor.CurrentGame.AudioClipTypes.Add(newClipType);
+            Game game = _agsEditor.CurrentGame;
+            var newClipType = (AudioClipType)EntityPaths.New(game, AUDIO_TYPES_LIST_PATH, null);
+            EntityPaths.Insert(game, AUDIO_TYPES_LIST_PATH, newClipType, EntityPaths.PlaceAtEnd(game, AUDIO_TYPES_LIST_PATH, newClipType, null));
             string newNodeID = AddTreeNodeForAudioClipType(newClipType);
             _guiController.ProjectTree.BeginLabelEdit(this, newNodeID);
             GameStatics.Fill(_agsEditor.CurrentGame);

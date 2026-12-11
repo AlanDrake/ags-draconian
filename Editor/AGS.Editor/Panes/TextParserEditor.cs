@@ -29,11 +29,27 @@ namespace AGS.Editor
             _parser = parser;
 
             lvwWords.Sorting = SortOrder.Ascending;
-            foreach (TextParserWord word in parser.Words)
+            ShowWords();
+        }
+
+        // The model's path of the words, whose row makes, puts in and takes out a word (EntityPaths)
+        private const string LIST_PATH = "TextParser";
+
+        /// <summary>
+        /// Lists the parser's words again, the selected one still selected: after a command changed them.
+        /// </summary>
+        public void ShowWords()
+        {
+            object selected = lvwWords.SelectedItems.Count > 0 ? lvwWords.SelectedItems[0].Tag : null;
+            lvwWords.BeginUpdate();
+            lvwWords.Items.Clear();
+            foreach (TextParserWord word in _parser.Words)
             {
-                lvwWords.Items.Add(CreateListItemFromWord(word));
+                ListViewItem item = lvwWords.Items.Add(CreateListItemFromWord(word));
+                item.Selected = word == selected;
             }
             lvwWords.Sort();
+            lvwWords.EndUpdate();
         }
 
 
@@ -91,18 +107,23 @@ namespace AGS.Editor
             }
             else if (item.Name == MENU_ITEM_ADD_SYNONYM)
             {
-                TextParserWord word = new TextParserWord(selectedWord.WordGroup, "", selectedWord.Type);
-                AddNewWordToList(word);
+                AddNewWordToList(EntityPaths.NewSynonym(selectedWord));
             }
             else if (item.Name == MENU_ITEM_ADD_WORD)
             {
-                TextParserWord word = new TextParserWord(_parser.GetAvailableWordGroupID(), "", TextParserWordType.Normal);
-                AddNewWordToList(word);
+                AddNewWordToList((TextParserWord)EntityPaths.New(Factory.AGSEditor.CurrentGame, LIST_PATH, null));
             }
             else if (item.Name == MENU_ITEM_DELETE_WORD)
             {
+                // The model's row refuses the last word of a group that the parser needs, which the menu leaves out
+                string refusal = EntityPaths.RemoveRefusal(Factory.AGSEditor.CurrentGame, selectedWord);
+                if (refusal != null)
+                {
+                    Factory.GUIController.ShowMessage(refusal, MessageBoxIcon.Warning);
+                    return;
+                }
                 lvwWords.Items.RemoveAt(lvwWords.SelectedIndices[0]);
-                _parser.Words.Remove(selectedWord);
+                EntityPaths.Remove(Factory.AGSEditor.CurrentGame, LIST_PATH, selectedWord);
             }
             else if (item.Name == MENU_ITEM_FIND_WORD)
             {
@@ -131,7 +152,8 @@ namespace AGS.Editor
 
         private void AddNewWordToList(TextParserWord word)
         {
-            _parser.Words.Add(word);
+            Game game = Factory.AGSEditor.CurrentGame;
+            EntityPaths.Insert(game, LIST_PATH, word, EntityPaths.PlaceAtEnd(game, LIST_PATH, word, null));
             int addAtIndex = 0;
             if (lvwWords.SelectedIndices.Count > 0)
             {

@@ -611,7 +611,25 @@ namespace AGS.Types
 
         public string GetNextCursorEventUID()
         {
-            return string.Format($"Curs{++_settings.CursorEventIndexer:0000}");
+            return CursorEventUID(++_settings.CursorEventIndexer);
+        }
+
+        /// <summary>
+        /// The UID of a cursor's event of the number that Settings.CursorEventIndexer counts: Curs0001.
+        /// </summary>
+        public static string CursorEventUID(int number)
+        {
+            return string.Format($"Curs{number:0000}");
+        }
+
+        /// <summary>
+        /// The number of a cursor's event UID that CursorEventUID made, or -1 for another text.
+        /// </summary>
+        public static int CursorEventNumber(string uid)
+        {
+            int number;
+            return uid != null && uid.StartsWith("Curs") && int.TryParse(uid.Substring(4), System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out number) ? number : -1;
         }
 
         public PaletteEntry[] ReadPaletteFromXML(XmlNode parentOfPaletteNode)

@@ -249,11 +249,33 @@ namespace AGS.Editor.Components
         }
 
         /// <summary>
+        /// A command made or deleted an option of a dialog (its holder): the dialog's open pane shows its options again.
+        /// </summary>
+        public override void ListChangedByCommand(object holder, object item, bool removed)
+        {
+            ShowOptionsChanged(holder as Dialog);
+        }
+
+        private void ShowOptionsChanged(Dialog dialog)
+        {
+            ContentDocument document;
+            if (dialog != null && _documents.TryGetValue(dialog, out document))
+            {
+                ((DialogEditor)document.Control).OptionsChangedByCommand();
+            }
+        }
+
+        /// <summary>
         /// An MCP server command renamed a dialog, or its undo named it back (EditRules.Applied moved its files): the
-        /// tree, and the open dialog panes' titles and property grid lists.
+        /// tree, and the open dialog panes' titles and property grid lists. A change of an option: its dialog's pane.
         /// </summary>
         public override void PropertiesChangedByCommand(object target, IReadOnlyList<PropertyChange> changes, bool undone)
         {
+            DialogOption option = target as DialogOption;
+            if (option != null)
+            {
+                ShowOptionsChanged(_agsEditor.CurrentGame.Dialogs.FirstOrDefault(d => d.Options.Contains(option)));
+            }
             Dialog dialog = target as Dialog;
             if (dialog != null && HasChange(changes, "ScriptName"))
             {

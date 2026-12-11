@@ -25,8 +25,7 @@ namespace AGS.Editor
         public const string Instructions =
             "This server works on the Adventure Game Studio (AGS) project open in the AGS Editor, in its memory. list " +
             "gives the paths of the project's objects, describe an object's properties, get reads values and set changes " +
-            "them; create and delete make and delete characters, inventory items, GUIs, their controls, views, their loops " +
-            "and frames, and room objects. A description is long: describe a type of object once, then get and set named " +
+            "them; create and delete make and delete the elements of the lists that create's path names. A description is long: describe a type of object once, then get and set named " +
             "properties; get without properties gives every name with its value, the events too. Rooms (Rooms/<N>, with " +
             "their objects, hotspots, regions, walkable areas and walk-behinds) are in reach, open in the room editor or " +
             "not. An object's events are among its properties (kind event): describe gives the signature of the handler " +
@@ -35,7 +34,7 @@ namespace AGS.Editor
             "of the event's default name. An object's custom properties are its child object at its path with /Properties " +
             "added. picture shows sprites, by number, script name or folder; import_sprites and replace_sprites change " +
             "them from picture files (one step for undo; save_all writes acsprset.spr). Changed in the editor, not through " +
-            "this server: a room's number, mask resolution, backgrounds and masks; dialogs, fonts, audio, cursors, rooms, " +
+            "this server: a room's number, mask resolution, backgrounds and masks; dialogs, fonts, audio clips, rooms, " +
             "scripts, translations and folders made or deleted; the custom property schema. A change stays in the editor's " +
             "memory until save_all (compile and build save first); undo and redo take it back and make it again, as Undo " +
             "and Redo in the editor's File menu do. Scripts are files (.asc and .ash, the dialogs' .dasc in the Dialogs " +
@@ -169,7 +168,7 @@ namespace AGS.Editor
                     "child. With no path: the roots, which are objects (Settings, DefaultSetup, LipSync) or lists (Characters, " +
                     "InventoryItems, GUIs, Views, Dialogs, Cursors, Fonts, AudioClips, AudioClipTypes, Sprites, Palette, " +
                     "TextParser, Rooms, Scripts). For a list: its elements. For an element: its own lists (a GUI's Controls, a " +
-                    "view's Loops, a loop's Frames, a room's Objects, Hotspots, Regions, WalkableAreas and WalkBehinds) and, " +
+                    "view's Loops, a loop's Frames, a dialog's Options, a room's Objects, Hotspots, Regions, WalkableAreas and WalkBehinds) and, " +
                     "where it has custom properties, its child object Properties. The columns are path; type when the children " +
                     "differ in type (otherwise the result gives it once, as entryType; Collection is a list); id, name and " +
                     "folder where a child has one (folder: the names of the element's folders from the top down, joined with " +
@@ -412,7 +411,8 @@ namespace AGS.Editor
                 {
                     ["path"] = StringArgument("The list, as list gives it: Characters, InventoryItems, GUIs, a GUI's Controls " +
                         "(GUIs/gMain/Controls), Views, a view's Loops (Views/VWALK/Loops), a loop's Frames (Views/VWALK/Loops/0/Frames), " +
-                        "a room's Objects (Rooms/3/Objects)."),
+                        "a room's Objects (Rooms/3/Objects), Cursors, AudioClipTypes, TextParser (a word in a new word group), a " +
+                        "dialog's Options (Dialogs/dMerchant/Options; the dialog's script, a file, gets no @N entry point)."),
                     ["type"] = StringArgument("For GUIs: NormalGUI or TextWindowGUI. For a GUI's Controls: GUIButton, GUILabel, " +
                         "GUITextBox, GUIListBox, GUISlider or GUIInventory, made at 0, 0, 40 by 20. Left out for the other lists."),
                     ["folder"] = StringArgument("For Characters, InventoryItems, GUIs and Views: a folder as list gives it; left out " +
@@ -433,8 +433,9 @@ namespace AGS.Editor
                 Name = "delete",
                 Title = "Delete an element",
                 Description = "Deletes an element of a list that create takes, as the editor does: those above it get the next lower " +
-                    "ID (not views). Refused for the player character and a view in use. One undo step puts the same object back; " +
-                    "unsaved until save_all. Returns renumbered: how many got a new ID.",
+                    "ID (not views). Refused where the editor refuses: the player character, a view in use, a built-in cursor, an " +
+                    "audio type that clips have. One undo step puts the same object back; unsaved until save_all. Returns " +
+                    "renumbered: how many got a new ID.",
                 Properties = new JObject
                 {
                     ["path"] = StringArgument("The element: Characters/cGuard, Views/VGUARD/Loops/0/Frames/2."),

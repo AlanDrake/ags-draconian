@@ -7,7 +7,8 @@ namespace AGS.Editor
     /// list kept in folders, null for another list), its index in the folder or the list, its ID, and for a GUI's
     /// control its z-order (null: the control's own). What Insert and Remove return also says whether the ID is
     /// among the game's free IDs (a view's, which a new view takes first) and, from Remove, how many other elements
-    /// got a new ID and which settings that name a GUI by its ID it made 0 (none).
+    /// got a new ID, which settings that name a GUI by its ID it made 0 (none) and which audio folders it gave the first
+    /// audio type.
     /// </summary>
     public sealed class ListPlace
     {
@@ -17,9 +18,10 @@ namespace AGS.Editor
         }
 
         internal ListPlace(object folder, int index, int id, int? zOrder, bool idFree, int renumbered,
-            IReadOnlyDictionary<string, int> settingsMadeNone = null)
+            IReadOnlyDictionary<string, int> settingsMadeNone = null, IReadOnlyList<object> foldersMadeFirstType = null)
         {
             SettingsMadeNone = settingsMadeNone ?? new Dictionary<string, int>();
+            FoldersMadeFirstType = foldersMadeFirstType ?? new object[0];
             Folder = folder;
             Index = index;
             ID = id;
@@ -53,5 +55,11 @@ namespace AGS.Editor
         /// named the GUI above it. Insert gives each of them back where it is still 0. Empty elsewhere.
         /// </summary>
         public IReadOnlyDictionary<string, int> SettingsMadeNone { get; }
+
+        /// <summary>
+        /// From an audio type's delete: the audio clip folders whose default type (AudioClipFolder.DefaultType) was the
+        /// type, which it gave the first type. Insert gives each of them the type back. Empty elsewhere.
+        /// </summary>
+        public IReadOnlyList<object> FoldersMadeFirstType { get; }
     }
 }

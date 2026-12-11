@@ -355,6 +355,23 @@ namespace AGS.Editor
             return propertyName == "Name" || propertyName == "CreateEvent" || propertyName == "EventLabel" || propertyName == "EventFunctionName";
         }
 
+        /// <summary>
+        /// Gives the schema the events of the game's cursors (SyncCursorsWithInteractionSchema) after a cursor was made or
+        /// deleted; when the events that a room's data.xml writes changed (index, name, UID), each room held in memory is
+        /// marked modified, as after a change of a cursor's event.
+        /// </summary>
+        internal static void SyncCursorEvents(Game game)
+        {
+            InteractionSchema schema = InteractionSchema.Instance;
+            Func<InteractionEvent[], string> written = events => string.Join("|", events.Select(e => e.Index + " " + e.EventName + " " + e.UID));
+            string before = written(schema.Events);
+            SyncCursorsWithInteractionSchema(game.Cursors, schema);
+            if (written(schema.Events) != before)
+            {
+                MarkHeldRoomsModified(game);
+            }
+        }
+
         private static void MarkHeldRoomsModified(Game game)
         {
             foreach (Room room in game.HeldRooms.Values)

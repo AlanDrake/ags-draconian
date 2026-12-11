@@ -410,11 +410,25 @@ namespace AGS.Editor
         [TestCase("Views/VIEW1/Loops", null)]
         [TestCase("Views/VIEW1/Loops/0/Frames", null)]
         [TestCase("Rooms/1/Objects", null)]
+        [TestCase("Cursors", null)]
+        [TestCase("AudioClipTypes", null)]
+        [TestCase("TextParser", null)]
+        [TestCase("Dialogs/dDialog1/Options", null)]
         public void ACreateAndADeleteAreUnsavedUntilSavedAndTheirUndoGivesTheFilesBack(string listPath, string type)
         {
             var stack = new CommandStack();
             _project.Room(1);
             var one = new List<IList<KeyValuePair<string, object>>> { new List<KeyValuePair<string, object>>() };
+            if (listPath == "Cursors")
+            {
+                // The sample's three cursors are built-in ones (0 to 7), which are not deleted: the game gets the other five
+                while (_project.Game.Cursors.Count < EntityPaths.BUILT_IN_CURSORS)
+                {
+                    stack.Execute(ListChangeCommand.Create(_project.Game, listPath, type, null, one));
+                }
+                Assert.That(_project.Save(stack), Is.True);
+                stack.Clear();
+            }
 
             ListChangeCommand create = ListChangeCommand.Create(_project.Game, listPath, type, null, one);
             stack.Execute(create);
@@ -445,9 +459,21 @@ namespace AGS.Editor
             Assert.That(_project.Save(stack), Is.True);
             Assert.That(TestProject.DifferentFiles(saved, SavedFiles()), Is.Empty);
 
-            // An element that was there before, the first that the editor deletes
+            // An element that was there before, the first that the editor deletes; where the sample has none (its cursors are
+            // the built-in ones, its audio types have clips, its dialogs no options), one more is made and saved, and the
+            // first of the two that the editor deletes is deleted
+            Func<string, bool> deletable = p => EntityPaths.RemoveRefusal(_project.Game, EntityPaths.Resolve(_project.Game, p)) == null;
             string listed = EntityPaths.Children(_project.Game, create.ListPath, 0, int.MaxValue).Entries
-                .Select(e => e.Path).First(p => p != path && EntityPaths.RemoveRefusal(_project.Game, EntityPaths.Resolve(_project.Game, p)) == null);
+                .Select(e => e.Path).FirstOrDefault(p => p != path && deletable(p));
+            if (listed == null)
+            {
+                ListChangeCommand another = ListChangeCommand.Create(_project.Game, listPath, type, null, one);
+                stack.Execute(another);
+                Assert.That(_project.Save(stack), Is.True);
+                saved = SavedFiles();
+                path = EntityPaths.Entry(_project.Game, create.ListPath, create.Items[0]).Path;
+                listed = deletable(path) ? path : EntityPaths.Entry(_project.Game, another.ListPath, another.Items[0]).Path;
+            }
             stack.Execute(ListChangeCommand.Delete(_project.Game, listed));
             Assert.That(_project.UnsavedButNotSaid(stack), Is.Empty);
             if (listPath == "GUIs")

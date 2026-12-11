@@ -15,7 +15,6 @@ namespace AGS.Editor.Components
         private const string COMMAND_DELETE_ITEM = "DeleteCursor";
         private const string COMMAND_COPY_ITEM = "CopyCursor";
         private const string COMMAND_PASTE_ITEM = "PasteCursor";
-        private const int BUILT_IN_CURSORS = 8;
         private const string ICON_KEY = "CursorsIcon";
 
         private Dictionary<MouseCursor, ContentDocument> _documents;
@@ -36,14 +35,12 @@ namespace AGS.Editor.Components
             get { return ComponentIDs.Cursors; }
         }
 
+        // Puts the cursor that the model's row made (EntityPaths.New, AsNewCursor) at the end of the list: the counter of
+        // the event UIDs and the interaction schema follow it
         private MouseCursor AddNewCursor(MouseCursor newItem)
         {
-            IList<MouseCursor> items = _agsEditor.CurrentGame.Cursors;
-            newItem.ID = items.Count;
-            newItem.Name = "Cursor" + newItem.ID;
-                newItem.EventUID = _agsEditor.CurrentGame.GetNextCursorEventUID();
-            items.Add(newItem);
-                SyncCursorsWithInteractionSchema();
+            Game game = _agsEditor.CurrentGame;
+            EntityPaths.Insert(game, TOP_LEVEL_COMMAND_ID, newItem, EntityPaths.PlaceAtEnd(game, TOP_LEVEL_COMMAND_ID, newItem, null));
             _guiController.ProjectTree.StartFromNode(this, TOP_LEVEL_COMMAND_ID);
             _guiController.ProjectTree.AddTreeLeaf(this, GetNodeID(newItem), GetNodeLabel(newItem), "CursorIcon");
             _guiController.ProjectTree.SelectNode(this, GetNodeID(newItem));
@@ -55,28 +52,20 @@ namespace AGS.Editor.Components
         {
             if (controlID == COMMAND_NEW_ITEM)
             {
-                MouseCursor newItem = new MouseCursor();
-                AddNewCursor(newItem);
+                AddNewCursor((MouseCursor)EntityPaths.New(_agsEditor.CurrentGame, TOP_LEVEL_COMMAND_ID, null));
             }
             else if (controlID == COMMAND_DELETE_ITEM)
             {
-                if (MessageBox.Show("Are you sure you want to delete this cursor? Doing so will break any scripts that refer to cursors by their number.", "Confirm delete", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                string refusal = EntityPaths.RemoveRefusal(_agsEditor.CurrentGame, _itemRightClicked);
+                if (refusal != null)
                 {
-                    int removingID = _itemRightClicked.ID;
-                    foreach (MouseCursor item in _agsEditor.CurrentGame.Cursors)
-                    {
-                        if (item.ID > removingID)
-                        {
-                            item.ID--;
-                        }
-                    }
-                    if (_documents.ContainsKey(_itemRightClicked))
-                    {
-                        _guiController.RemovePaneIfExists(_documents[_itemRightClicked]);
-                        _documents.Remove(_itemRightClicked);
-                    }
-                    _agsEditor.CurrentGame.Cursors.Remove(_itemRightClicked);
-                    SyncCursorsWithInteractionSchema();
+                    _guiController.ShowMessage(refusal, MessageBoxIconType.Warning);
+                }
+                else if (MessageBox.Show("Are you sure you want to delete this cursor? Doing so will break any scripts that refer to cursors by their number.", "Confirm delete", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                {
+                    RemovePane(_itemRightClicked);
+                    // The cursors above it move down, the interaction schema follows
+                    EntityPaths.Remove(_agsEditor.CurrentGame, TOP_LEVEL_COMMAND_ID, _itemRightClicked);
                     RePopulateTreeView();
                 }
             }
@@ -89,7 +78,7 @@ namespace AGS.Editor.Components
                 MouseCursor newItem = ClipboardUtils.PasteFromClipboard(typeof(MouseCursor)) as MouseCursor;
                 if (newItem == null)
                     return;
-                AddNewCursor(newItem);
+                AddNewCursor(EntityPaths.AsNewCursor(_agsEditor.CurrentGame, newItem));
             }
             else if (controlID != TOP_LEVEL_COMMAND_ID)
             {
@@ -133,6 +122,34 @@ namespace AGS.Editor.Components
                 }
             }
             return false;
+        }
+
+        private void RemovePane(MouseCursor cursor)
+        {
+            if (_documents.ContainsKey(cursor))
+            {
+                _guiController.RemovePaneIfExists(_documents[cursor]);
+                _documents.Remove(cursor);
+            }
+        }
+
+        public override void ListChangedByCommand(object holder, object item, bool removed)
+        {
+            MouseCursor cursor = item as MouseCursor;
+            if (cursor == null)
+            {
+                return;
+            }
+            if (removed)
+            {
+                RemovePane(cursor);
+            }
+            // The others' IDs moved with it, and the titles of their panes
+            RePopulateTreeView();
+            foreach (ContentDocument doc in _documents.Values)
+            {
+                doc.Name = ((CursorEditor)doc.Control).ItemToEdit.WindowTitle;
+            }
         }
 
         public override void PropertiesChangedByCommand(object target, IReadOnlyList<PropertyChange> changes, bool undone)
@@ -189,7 +206,7 @@ namespace AGS.Editor.Components
                     if (ClipboardUtils.IsAvailableOnClipboard(typeof(MouseCursor)))
                         menu.Add(new MenuCommand(COMMAND_PASTE_ITEM, "Paste cursor", null));
                     menu.Add(new MenuCommand(COMMAND_DELETE_ITEM, "Delete this cursor", null));
-                    if (cursorID < BUILT_IN_CURSORS)
+                    if (cursorID < EntityPaths.BUILT_IN_CURSORS)
                     {
                         // can't delete built-in cursors
                         menu[menu.Count - 1].Enabled = false;

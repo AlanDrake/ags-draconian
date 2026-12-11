@@ -37,8 +37,23 @@ namespace AGS.Editor
             base.Script = dialog.Script;
 
             InitScintilla();
+            ShowOptions();
+            RegisterEvents();
+            scintillaEditor.ActivateTextEditor();
+        }
 
+        // An editor of each option of the dialog, then the buttons New and Delete (Delete where there is an option)
+        private void ShowOptions()
+        {
+            foreach (DialogOptionEditor optionEditor in _optionPanes)
+            {
+                UnregisterDialogOptionsEditorEvents(optionEditor);
+                flowLayoutPanel1.Controls.Remove(optionEditor);
+                optionEditor.Dispose();
+            }
+            _optionPanes.Clear();
             flowLayoutPanel1.Controls.Remove(btnNewOption);
+            flowLayoutPanel1.Controls.Remove(btnDeleteOption);
             foreach (DialogOption option in _dialog.Options)
             {
                 DialogOptionEditor optionEditor = new DialogOptionEditor(option, DialogOptionChanged);
@@ -48,14 +63,22 @@ namespace AGS.Editor
             }
             flowLayoutPanel1.Controls.Add(btnNewOption);
             flowLayoutPanel1.Controls.Add(btnDeleteOption);
+            btnDeleteOption.Visible = _dialog.Options.Count > 0;
+        }
 
-            if (_dialog.Options.Count < 1)
-            {
-                btnDeleteOption.Visible = false;
-            }
+        /// <summary>
+        /// A command made or deleted an option of the dialog, or changed one (DialogsComponent): the options are shown
+        /// again.
+        /// </summary>
+        public void OptionsChangedByCommand()
+        {
+            ShowOptions();
+        }
 
-            RegisterEvents();
-            scintillaEditor.ActivateTextEditor();
+        // The model's path of the dialog's options, whose row makes, puts in and takes out an option (EntityPaths)
+        private string OptionsPath
+        {
+            get { return EntityPaths.PathOf(Factory.AGSEditor.CurrentGame, _dialog) + "/Options"; }
         }
 
         private void RegisterDialogOptionsEditorEvents(DialogOptionEditor dialogOptionEditor)
@@ -298,7 +321,7 @@ namespace AGS.Editor
         {
             if (Factory.GUIController.ShowQuestion("Are you sure you want to delete the last option?") == DialogResult.Yes)
             {
-                _dialog.Options.RemoveAt(_dialog.Options.Count - 1);
+                EntityPaths.Remove(Factory.AGSEditor.CurrentGame, OptionsPath, _dialog.Options[_dialog.Options.Count - 1]);
                 DialogOptionEditor editorToDelete = _optionPanes[_optionPanes.Count - 1];
                 UnregisterDialogOptionsEditorEvents(editorToDelete);
                 flowLayoutPanel1.Controls.Remove(editorToDelete);
@@ -375,20 +398,11 @@ namespace AGS.Editor
 
         private void btnNewOption_Click(object sender, EventArgs e)
         {
-            DialogOption newOption = new DialogOption();
-            newOption.ID = _dialog.Options.Count + 1;
-            if (_dialog.Options.Count > 0)
-            {
-                // Copy Show & Say settings from previous option
-                newOption.Say = _dialog.Options[_dialog.Options.Count - 1].Say;
-                newOption.Show = _dialog.Options[_dialog.Options.Count - 1].Show;
-            }
-            else
-            {
-                newOption.Say = true;
-                newOption.Show = true;
-            }
-            _dialog.Options.Add(newOption);
+            // Numbered after the last, showing and saying as the last does
+            Game game = Factory.AGSEditor.CurrentGame;
+            string optionsPath = OptionsPath;
+            var newOption = (DialogOption)EntityPaths.New(game, optionsPath, null);
+            EntityPaths.Insert(game, optionsPath, newOption, EntityPaths.PlaceAtEnd(game, optionsPath, newOption, null));
             DialogOptionEditor newEditor = new DialogOptionEditor(newOption, DialogOptionChanged);
             RegisterDialogOptionsEditorEvents(newEditor);
 

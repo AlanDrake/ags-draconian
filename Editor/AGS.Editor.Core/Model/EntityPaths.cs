@@ -241,6 +241,194 @@ namespace AGS.Editor
             return taken;
         }
 
+        /// <summary>
+        /// The cursor as the editor's New makes it, from a new cursor or a pasted one: the next ID, the name Cursor and
+        /// its ID, the event UID after the last one given (Settings.CursorEventIndexer, which Insert moves on to it).
+        /// </summary>
+        public static MouseCursor AsNewCursor(Game game, MouseCursor cursor)
+        {
+            cursor.ID = game.Cursors.Count;
+            cursor.Name = "Cursor" + cursor.ID;
+            cursor.EventUID = Game.CursorEventUID(game.Settings.CursorEventIndexer + 1);
+            return cursor;
+        }
+
+        // A cursor into the list at the place's index and ID, those at and above it moving up; the counter of the event
+        // UIDs goes on to the cursor's own where it is behind it (the create's first insert and its redo), and the
+        // schema's events are made again
+        private static ListPlace InsertCursor(Game game, MouseCursor cursor, ListPlace place)
+        {
+            ListPlace taken = InsertInList(game.Cursors, cursor, place);
+            int number = Game.CursorEventNumber(cursor.EventUID);
+            if (number > game.Settings.CursorEventIndexer)
+            {
+                game.Settings.CursorEventIndexer = number;
+            }
+            EditRules.SyncCursorEvents(game);
+            return taken;
+        }
+
+        // A cursor out of the list, those above it moving down; the undo of its create (insertedAt) gives back the event
+        // UID that the create took, when it was the last one given
+        private static ListPlace RemoveCursor(Game game, MouseCursor cursor, ListPlace insertedAt)
+        {
+            ListPlace had = RemoveFromList(game.Cursors, cursor);
+            if (insertedAt != null && Game.CursorEventNumber(cursor.EventUID) == game.Settings.CursorEventIndexer)
+            {
+                game.Settings.CursorEventIndexer--;
+            }
+            EditRules.SyncCursorEvents(game);
+            return had;
+        }
+
+        /// <summary>
+        /// The count of the built-in cursors, IDs 0 to 7 (walk to, look at, interact, talk to, use inventory, pick up,
+        /// pointer, wait), which the engine's cursor modes are: never deleted.
+        /// </summary>
+        public const int BUILT_IN_CURSORS = 8;
+
+        // Every audio clip folder of the game, the root's too
+        private static List<AudioClipFolder> AudioClipFolders(Game game)
+        {
+            return AllFolders<AudioClip, AudioClipFolder>(game.RootAudioClipFolder).Keys.Cast<AudioClipFolder>().ToList();
+        }
+
+        // An audio type into the list with the place's ID (from 1): the types at and above it move up, and so does what
+        // names a type by its ID, a clip's type and a folder's default type, within the types there are (a number past
+        // them names no type, and stays); each folder that the delete gave the first type gets the type back
+        private static ListPlace InsertAudioType(Game game, AudioClipType type, ListPlace place)
+        {
+            IList<AudioClipType> types = game.AudioClipTypes;
+            int count = types.Count;
+            int id = Math.Max(AudioClipType.FIRST_VALID_ID, Math.Min(place.ID, count + 1));
+            Func<int, int> moved = value => value >= id && value <= count ? value + 1 : value;
+            foreach (AudioClipType other in types)
+            {
+                other.TypeID = moved(other.TypeID);
+            }
+            foreach (AudioClip clip in game.RootAudioClipFolder.GetAllAudioClipsFromAllSubFolders())
+            {
+                clip.Type = moved(clip.Type);
+            }
+            foreach (AudioClipFolder folder in AudioClipFolders(game))
+            {
+                folder.DefaultType = place.FoldersMadeFirstType.Contains(folder) ? id : moved(folder.DefaultType);
+            }
+            type.TypeID = id;
+            int index = Math.Min(place.Index, types.Count);
+            types.Insert(index, type);
+            return new ListPlace(null, index, id);
+        }
+
+        // An audio type out of the list: the types above it move down, and so does what names them; a delete (not the
+        // undo of a create, insertedAt) gives each folder whose default type it was the first type, as no clip has it
+        private static ListPlace RemoveAudioType(Game game, AudioClipType type, ListPlace insertedAt)
+        {
+            IList<AudioClipType> types = game.AudioClipTypes;
+            int count = types.Count;
+            int id = type.TypeID;
+            int index = types.IndexOf(type);
+            types.RemoveAt(index);
+            Func<int, int> moved = value => value > id && value <= count ? value - 1 : value;
+            int renumbered = types.Count(other => other.TypeID > id);
+            foreach (AudioClipType other in types)
+            {
+                other.TypeID = moved(other.TypeID);
+            }
+            foreach (AudioClip clip in game.RootAudioClipFolder.GetAllAudioClipsFromAllSubFolders())
+            {
+                clip.Type = moved(clip.Type);
+            }
+            var madeFirst = new List<object>();
+            foreach (AudioClipFolder folder in AudioClipFolders(game))
+            {
+                if (insertedAt == null && folder.DefaultType == id)
+                {
+                    madeFirst.Add(folder);
+                    folder.DefaultType = AudioClipType.FIRST_VALID_ID;
+                }
+                else
+                {
+                    folder.DefaultType = moved(folder.DefaultType);
+                }
+            }
+            return new ListPlace(null, index, id, null, false, renumbered, null, madeFirst);
+        }
+
+        // A word of the text parser into its list at the place's index, which is its ID; those after it move on
+        private static ListPlace InsertWord(Game game, TextParserWord word, ListPlace place)
+        {
+            List<TextParserWord> words = game.TextParser.Words;
+            int index = Math.Min(place.Index, words.Count);
+            words.Insert(index, word);
+            return new ListPlace(null, index, index);
+        }
+
+        private static ListPlace RemoveWord(Game game, TextParserWord word)
+        {
+            List<TextParserWord> words = game.TextParser.Words;
+            int index = words.IndexOf(word);
+            words.RemoveAt(index);
+            return new ListPlace(null, index, index, null, false, words.Count - index);
+        }
+
+        /// <summary>
+        /// A new word of the text parser in the word group of the word, of its type, with no text: a synonym, which Insert
+        /// (or ListChangeCommand.Insert) puts at the end of the list.
+        /// </summary>
+        public static TextParserWord NewSynonym(TextParserWord word)
+        {
+            return new TextParserWord(word.WordGroup, string.Empty, word.Type);
+        }
+
+        // The word groups that the parser always needs a word of: ignore, any word, the rest of the input
+        private static readonly KeyValuePair<int, string>[] SpecialWordGroups =
+        {
+            new KeyValuePair<int, string>(TextParser.WORD_GROUP_ID_IGNORE, "the words to ignore"),
+            new KeyValuePair<int, string>(TextParser.WORD_GROUP_ID_ANYWORD, "any word (anyword)"),
+            new KeyValuePair<int, string>(TextParser.WORD_GROUP_ID_REST_OF_LINE, "the rest of the input (rol)"),
+        };
+
+        // A dialog's option: a new one is numbered after the last and shows and says as the last does (both, for the
+        // first). Its number is its place from 1, which the dialog's script names (@1, @2): only the last is taken out
+        private static readonly Collection DialogOptions = new Collection
+        {
+            Name = "Options",
+            Items = dialog => ((Dialog)dialog).Options,
+            ID = (dialog, option) => ((DialogOption)option).ID,
+            Label = option => ((DialogOption)option).Text,
+            New = (game, holder, type) =>
+            {
+                List<DialogOption> options = ((Dialog)holder).Options;
+                DialogOption last = options.LastOrDefault();
+                return new DialogOption { ID = options.Count + 1, Say = last == null || last.Say, Show = last == null || last.Show };
+            },
+            Insert = (game, holder, item, place) =>
+            {
+                List<DialogOption> options = ((Dialog)holder).Options;
+                int index = Math.Min(place.Index, options.Count);
+                options.Insert(index, (DialogOption)item);
+                for (int i = 0; i < options.Count; ++i)
+                {
+                    options[i].ID = i + 1;
+                }
+                return new ListPlace(null, index, index + 1);
+            },
+            Remove = (game, holder, item, insertedAt) =>
+            {
+                List<DialogOption> options = ((Dialog)holder).Options;
+                int index = options.IndexOf((DialogOption)item);
+                options.RemoveAt(index);
+                return new ListPlace(null, index, index + 1);
+            },
+        };
+
+        // The dialog that has the option, or null
+        private static Dialog DialogOf(Game game, DialogOption option)
+        {
+            return game.Dialogs.FirstOrDefault(d => d.Options.Contains(option));
+        }
+
         private const string TEXT_WINDOW_CONTROLS = "A text window GUI's controls are its eight edges, which it always has: create and " +
             "delete do not change them.";
 
@@ -559,6 +747,7 @@ namespace AGS.Editor
                 ID = (game, item) => ((Dialog)item).ID,
                 Key = item => ((Dialog)item).ScriptName,
                 Label = item => ((Dialog)item).ScriptName,
+                Children = new[] { DialogOptions },
                 Folders = game => FolderPaths(game.RootDialogFolder, reference => new object[] { reference.Dialog }),
             },
             new Collection
@@ -568,6 +757,9 @@ namespace AGS.Editor
                 ID = (game, item) => ((MouseCursor)item).ID,
                 ScriptName = item => ((MouseCursor)item).ScriptID,
                 Label = item => ((MouseCursor)item).Name,
+                New = (game, holder, type) => AsNewCursor(game, new MouseCursor()),
+                Insert = (game, holder, item, place) => InsertCursor(game, (MouseCursor)item, place),
+                Remove = (game, holder, item, insertedAt) => RemoveCursor(game, (MouseCursor)item, insertedAt),
             },
             new Collection
             {
@@ -593,6 +785,10 @@ namespace AGS.Editor
                 ID = (game, item) => ((AudioClipType)item).TypeID,
                 ScriptName = item => ((AudioClipType)item).ScriptID,
                 Label = item => ((AudioClipType)item).Name,
+                New = (game, holder, type) => new AudioClipType(((Game)holder).AudioClipTypes.Count + 1, "New audio type", 0, 0, false,
+                    CrossfadeSpeed.No),
+                Insert = (game, holder, item, place) => InsertAudioType(game, (AudioClipType)item, place),
+                Remove = (game, holder, item, insertedAt) => RemoveAudioType(game, (AudioClipType)item, insertedAt),
             },
             new Collection
             {
@@ -616,6 +812,10 @@ namespace AGS.Editor
                 Items = game => ((Game)game).TextParser.Words,
                 ID = (game, item) => ((Game)game).TextParser.Words.IndexOf((TextParserWord)item),
                 Label = item => ((TextParserWord)item).Word,
+                // A new word is in the lowest free word group, of the normal type, with no text
+                New = (game, holder, type) => new TextParserWord(game.TextParser.GetAvailableWordGroupID(), string.Empty, TextParserWordType.Normal),
+                Insert = (game, holder, item, place) => InsertWord(game, (TextParserWord)item, place),
+                Remove = (game, holder, item, insertedAt) => RemoveWord(game, (TextParserWord)item),
             },
             // The game's list of rooms (Game.agf), which reads no file; an element is the whole room, held in
             // memory (ProjectRooms.Open)
@@ -1116,7 +1316,7 @@ namespace AGS.Editor
 
         private static ListPlace Remove(Game game, Collection list, object holder, object item, ListPlace insertedAt)
         {
-            string refusal = RemoveRefusal(game, item);
+            string refusal = RemoveRefusal(game, item, insertedAt);
             if (refusal != null)
             {
                 throw new AGSEditorException(refusal);
@@ -1154,9 +1354,19 @@ namespace AGS.Editor
 
         /// <summary>
         /// Why the editor does not delete the element, or null: the game's player character; a view that a character or
-        /// a cursor uses (ViewUsageReport).
+        /// a cursor uses (ViewUsageReport); a built-in cursor; the only audio type, and one that audio clips have; the last
+        /// word of a word group that the parser needs; a dialog's option but the last.
         /// </summary>
         public static string RemoveRefusal(Game game, object item)
+        {
+            return RemoveRefusal(game, item, null);
+        }
+
+        /// <summary>
+        /// The same for the undo of the element's create (insertedAt, the place its insert took: see Remove), which takes
+        /// back a cursor that the create made among the built-in ones, as the game had none of that number before.
+        /// </summary>
+        internal static string RemoveRefusal(Game game, object item, ListPlace insertedAt)
         {
             Character character = item as Character;
             if (character != null && character == game.PlayerCharacter)
@@ -1165,7 +1375,46 @@ namespace AGS.Editor
                     "player first (Make this the player character, in a character's pane in the editor).";
             }
             View view = item as View;
-            return view != null ? ViewUsageReport(game, view.ID) : null;
+            if (view != null)
+            {
+                return ViewUsageReport(game, view.ID);
+            }
+            MouseCursor cursor = item as MouseCursor;
+            if (cursor != null && cursor.ID < BUILT_IN_CURSORS && insertedAt == null)
+            {
+                return "Cursor " + cursor.ID + " (" + cursor.Name + ") is one of the " + BUILT_IN_CURSORS + " built-in cursors (0 to " +
+                    (BUILT_IN_CURSORS - 1) + "), which are the engine's cursor modes: it cannot be deleted. Change its properties " +
+                    "instead, or delete a cursor of your own (" + BUILT_IN_CURSORS + " and up).";
+            }
+            AudioClipType audioType = item as AudioClipType;
+            if (audioType != null && game.AudioClipTypes.Count <= 1)
+            {
+                return "The audio type " + audioType.Name + " is the game's only one, and a game needs one: make another audio type " +
+                    "first.";
+            }
+            if (audioType != null)
+            {
+                int clips = game.RootAudioClipFolder.GetAllAudioClipsFromAllSubFolders().Count(clip => clip.Type == audioType.TypeID);
+                return clips > 0 ? "The audio type " + audioType.Name + " is the type of " + clips + " audio clip" + (clips == 1 ? "" : "s") +
+                    ": give " + (clips == 1 ? "it" : "them") + " another type first (an audio clip's Type)." : null;
+            }
+            TextParserWord word = item as TextParserWord;
+            KeyValuePair<int, string> group = word != null ? SpecialWordGroups.FirstOrDefault(g => g.Key == word.WordGroup) :
+                default(KeyValuePair<int, string>);
+            if (group.Value != null && game.TextParser.CountWordsInWordGroup(word.WordGroup) <= 1)
+            {
+                return "The word \"" + word.Word + "\" is the last of the word group " + word.WordGroup + ", " + group.Value + ", which " +
+                    "the text parser needs a word of: change its text instead, or add a synonym first.";
+            }
+            DialogOption option = item as DialogOption;
+            Dialog dialog = option != null ? DialogOf(game, option) : null;
+            if (dialog != null && dialog.Options.LastOrDefault() != option)
+            {
+                return "Option " + option.ID + " of " + dialog.ScriptName + " is not its last: only a dialog's last option is deleted, " +
+                    "since the dialog's script names the options by their numbers (@1, @2...). Delete the last one, or change this " +
+                    "one's text and Show instead.";
+            }
+            return null;
         }
 
         /// <summary>
@@ -1264,10 +1513,18 @@ namespace AGS.Editor
         /// hold its properties, Game.agf its ID and script name too (DialogRef); a script is its file;
         /// a room's data.xml holds the room and its contents, Game.agf its description too and its Debug
         /// only alone (UnloadedRoom); a cursor's event, which the interaction schema makes, is written into
-        /// Game.agf and the rooms' files (each room held in memory); every other object is in Game.agf.
+        /// Game.agf and the rooms' files (each room held in memory), and so is a cursor made or deleted (no
+        /// property names), which may move the other cursors' events; a dialog's option is in its dialog's
+        /// files; every other object is in Game.agf.
         /// </summary>
         public static IReadOnlyList<ProjectDocument> DocumentsOf(Game game, object target, IEnumerable<string> propertyNames)
         {
+            DialogOption option = target as DialogOption;
+            Dialog owner = option != null ? DialogOf(game, option) : null;
+            if (owner != null)
+            {
+                return new[] { ProjectDocument.Dialog(owner.ID) };
+            }
             Dialog dialog = target as Dialog;
             if (dialog != null)
             {
@@ -1295,7 +1552,7 @@ namespace AGS.Editor
                 }
                 return documents;
             }
-            if (target is MouseCursor && propertyNames.Any(EditRules.IsInteractionSchemaProperty))
+            if (target is MouseCursor && (!propertyNames.Any() || propertyNames.Any(EditRules.IsInteractionSchemaProperty)))
             {
                 // The cursors' events are written into the rooms' files too: each room held in memory
                 return new[] { ProjectDocument.Game }.Concat(game.HeldRooms.Keys.OrderBy(n => n).Select(ProjectDocument.Room)).ToList();

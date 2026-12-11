@@ -172,7 +172,7 @@ namespace AGS.Editor
         public void TheListsThatCreateAndDeleteTake()
         {
             Assert.That(EntityPaths.ChangeableLists, Is.EqualTo(new[] { "Characters", "InventoryItems", "GUIs", "GUIs/*/Controls", "Views",
-                "Views/*/Loops", "Views/*/Loops/*/Frames", "Rooms/*/Objects" }));
+                "Views/*/Loops", "Views/*/Loops/*/Frames", "Dialogs/*/Options", "Cursors", "AudioClipTypes", "TextParser", "Rooms/*/Objects" }));
             string canonical;
             Assert.That(EntityPaths.ChangeableList(_game, "Views/1/Loops/0/Frames", out canonical), Is.SameAs(_game.FindViewByID(1).Loops[0]));
             Assert.That(canonical, Is.EqualTo("Views/VIEW1/Loops/0/Frames"));

@@ -49,6 +49,22 @@ namespace AGS.Editor.Components
             _guiController.AddOrShowPane(_document);
 		}
 
+        public override void ListChangedByCommand(object holder, object item, bool removed)
+        {
+            if (item is TextParserWord && !_editor.IsDisposed)
+            {
+                _editor.ShowWords();
+            }
+        }
+
+        public override void PropertiesChangedByCommand(object target, IReadOnlyList<PropertyChange> changes, bool undone)
+        {
+            if (target is TextParserWord && !_editor.IsDisposed)
+            {
+                _editor.ShowWords();
+            }
+        }
+
         public override void RefreshDataFromGame()
         {
             _guiController.RemovePaneIfExists(_document);
