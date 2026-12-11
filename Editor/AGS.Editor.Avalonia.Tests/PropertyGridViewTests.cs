@@ -387,7 +387,7 @@ namespace AGS.Editor
         }
 
         // A room's node selects the room held in memory; one that is not held is not read for it. A list's node is its root
-        // folder (Folders/Characters), whose name is not set
+        // folder, shown where it has a property to set (the audio's defaults)
         [AvaloniaTest]
         public void ARoomNotInMemoryIsNotOpenedForTheGrid()
         {
@@ -398,8 +398,9 @@ namespace AGS.Editor
             Assert.That(Model.Project.Game.HeldRooms, Is.Empty);
 
             ClickNode(Node("Characters"));
-            Assert.That(Grid.Targets, Is.EqualTo(new object[] { Model.Project.Game.RootCharacterFolder }));
-            Assert.That(Grid.FindRow("Name").IsReadOnly, Is.True);
+            Assert.That(Grid.EmptyText, Is.EqualTo("Characters has no properties here"));
+            ClickNode(Node("Audio"));
+            Assert.That(Grid.Targets, Is.EqualTo(new object[] { Model.Project.Game.RootAudioClipFolder }));
 
             Model.OpenRoom(2);
             ClickNode(Node("Rooms").Children[1].Children[0]);

@@ -336,12 +336,14 @@ namespace AGS.Editor.ViewModels
             RedoCommand?.Refresh();
         }
 
-        // What follows a command, its undo and its redo: the statics, the title, the tree, the documents and the grid
+        // What follows a command, its undo and its redo: the statics, the title, the tree, the documents (a script's whose
+        // module is gone closed; a renamed one's title) and the grid
         private void AfterCommand()
         {
             GameStatics.Fill(Project.Game);
             Title = TitleOf(Project);
             RebuildTree();
+            CloseDocumentsOfGoneObjects();
             foreach (RoomDocumentViewModel room in Documents.OfType<RoomDocumentViewModel>())
             {
                 room.Refresh();
@@ -355,6 +357,7 @@ namespace AGS.Editor.ViewModels
             foreach (ScriptDocumentViewModel script in Documents.OfType<ScriptDocumentViewModel>())
             {
                 script.HeadersChanged();
+                script.ScriptStateChanged();
             }
             Properties.Reload();
         }
@@ -377,6 +380,11 @@ namespace AGS.Editor.ViewModels
             foreach (ProjectTreeNode node in nodes)
             {
                 object item = node.Item;
+                // A list's node is its root folder, shown where it has a property to set (the audio's defaults)
+                if (item is IProjectFolder folder && folder.IsRoot && !PropertyAccess.Describe(item).Any(p => p.Settable))
+                {
+                    item = null;
+                }
                 if (item is IRoom room && !(item is Room))
                 {
                     Room held;

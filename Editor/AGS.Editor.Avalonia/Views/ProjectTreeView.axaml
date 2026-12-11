@@ -6,7 +6,9 @@
              x:Class="AGS.Editor.Views.ProjectTreeView"
              x:DataType="vm:MainWindowViewModel">
   <!-- The project tree: the core's nodes (ProjectTreeNodes), each with its icon and label, greyed out where the
-       node says so. The code-behind opens a node's document and keeps the expansion and selection over a rebuild -->
+       node says so; the label of the node in rename (MainWindowViewModel.RenamingNodeID) is a text box. The
+       code-behind opens a node's document, keeps the expansion and selection over a rebuild, shows a node's context
+       menu (MainWindowViewModel.TreeMenu), takes F2, Del and the rename's Enter and Escape, and drags and drops -->
   <UserControl.Styles>
     <!-- rows of about 24 pixels, the icon 16 by 16 -->
     <Style Selector="TreeView#Tree TreeViewItem">
@@ -16,15 +18,50 @@
     <Style Selector="StackPanel.greyed">
       <Setter Property="Opacity" Value="0.5" />
     </Style>
+    <!-- where a drag would drop: a line above or below the row, or the row highlighted -->
+    <Style Selector="Border#Row">
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Border#Row.dropBefore">
+      <Setter Property="BorderThickness" Value="0,2,0,0" />
+    </Style>
+    <Style Selector="Border#Row.dropAfter">
+      <Setter Property="BorderThickness" Value="0,0,0,2" />
+    </Style>
+    <Style Selector="Border#Row.dropInto">
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListLowBrush}" />
+    </Style>
   </UserControl.Styles>
   <TreeView x:Name="Tree" x:FieldModifier="public" ItemsSource="{Binding TreeRoots}" SelectionMode="Multiple">
     <TreeView.ItemTemplate>
       <TreeDataTemplate DataType="core:ProjectTreeNode" ItemsSource="{Binding Children}">
-        <StackPanel Orientation="Horizontal" Spacing="4" Classes.greyed="{Binding GreyedOut}">
-          <Image Width="16" Height="16"
-                 Source="{Binding IconKey, Converter={x:Static views:IconImages.Converter}}" />
-          <TextBlock x:Name="Label" Text="{Binding Label}" VerticalAlignment="Center" />
-        </StackPanel>
+        <Border x:Name="Row">
+          <StackPanel Orientation="Horizontal" Spacing="4" Classes.greyed="{Binding GreyedOut}">
+            <Image Width="16" Height="16"
+                   Source="{Binding IconKey, Converter={x:Static views:IconImages.Converter}}" />
+            <Panel>
+              <TextBlock x:Name="Label" Text="{Binding Label}" VerticalAlignment="Center">
+                <TextBlock.IsVisible>
+                  <MultiBinding Converter="{x:Static views:TreeRename.IsNotRenaming}">
+                    <Binding Path="ID" />
+                    <Binding Path="$parent[TreeView].((vm:MainWindowViewModel)DataContext).RenamingNodeID" />
+                  </MultiBinding>
+                </TextBlock.IsVisible>
+              </TextBlock>
+              <TextBox x:Name="RenameBox" MinWidth="120" Padding="2,0" VerticalAlignment="Center"
+                       Text="{Binding $parent[TreeView].((vm:MainWindowViewModel)DataContext).RenameText, Mode=TwoWay}">
+                <TextBox.IsVisible>
+                  <MultiBinding Converter="{x:Static views:TreeRename.IsRenaming}">
+                    <Binding Path="ID" />
+                    <Binding Path="$parent[TreeView].((vm:MainWindowViewModel)DataContext).RenamingNodeID" />
+                  </MultiBinding>
+                </TextBox.IsVisible>
+              </TextBox>
+            </Panel>
+          </StackPanel>
+        </Border>
       </TreeDataTemplate>
     </TreeView.ItemTemplate>
   </TreeView>
