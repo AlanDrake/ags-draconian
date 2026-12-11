@@ -51,7 +51,7 @@ namespace AGS.Editor
         public const string SPRITE_FILE_NAME = ProjectFormat.SPRITE_FILE_NAME;
         public const string SPRITE_INDEX_FILE_NAME = ProjectFormat.SPRITE_INDEX_FILE_NAME;
 
-        public const string AUDIO_VOX_FILE_NAME = "audio.vox";
+        public const string AUDIO_VOX_FILE_NAME = ProjectFormat.AUDIO_VOX_FILE_NAME;
         public const string COMPILED_DTA_FILE_NAME = "game28.dta";
         public const string CONFIG_FILE_NAME = ProjectFormat.CONFIG_FILE_NAME;
         public static readonly string ENGINE_EXE_FILE_NAME = ToolFiles.EngineFileName;
@@ -96,6 +96,8 @@ namespace AGS.Editor
         private AGSEditor()
         {
             CreateAppSettings();
+            // The files that a save removed are kept aside while an undo can reach them (ProjectFileChanges)
+            _changes.HistoryForgotten += (sender, e) => ProjectFileChanges.ReleaseHeld(_game);
         }
 
         static AGSEditor()

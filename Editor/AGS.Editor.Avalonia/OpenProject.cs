@@ -25,6 +25,8 @@ namespace AGS.Editor
             LoadMessages = loadMessages;
             _sections = sections;
             _lock = lockFile;
+            // The files that a save removed are kept aside while an undo can reach them (ProjectFileChanges)
+            Changes.HistoryForgotten += (sender, e) => ProjectFileChanges.ReleaseHeld(Game);
             GameStatics.Fill(game);
         }
 
@@ -202,6 +204,7 @@ namespace AGS.Editor
         /// </summary>
         public void Dispose()
         {
+            ProjectFileChanges.ReleaseHeld(null);
             if (_lock != null)
             {
                 _lock.Dispose();

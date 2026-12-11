@@ -253,7 +253,9 @@ namespace AGS.Editor
 
         /// <summary>
         /// Saves the project of the game: has the host write into the game what it holds outside it,
-        /// syncs the characters' and inventory items' custom properties with the schema, writes the
+        /// syncs the characters' and inventory items' custom properties with the schema, makes the changes
+        /// of files that the commands owe (ProjectFileChanges.Apply: a change that cannot be made is
+        /// reported, and the save writes nothing more and returns false), writes the
         /// modified scripts that can be written (a read-only one is reported and stays modified), the
         /// dialogs' files that differ from the dialogs (ProjectDialogs.SaveDialogFiles) and the data.xml of
         /// each modified room held in memory but the host's (ProjectRooms.SaveModifiedRooms), checks
@@ -277,6 +279,11 @@ namespace AGS.Editor
         {
             bool beforeSaveSucceeded = host.BeforeSave(game);
             ProjectCustomProperties.SyncWithSchema(game);
+            // The files moved, removed and copied before the scripts and dialogs are written under their names
+            if (!ProjectFileChanges.Apply(game, host))
+            {
+                return false;
+            }
 
             foreach (Script script in game.RootScriptFolder.AllScriptsFlat)
             {
@@ -465,7 +472,8 @@ namespace AGS.Editor
             {
                 changed.Add(ProjectFormat.GAME_FILE_NAME);
             }
-            foreach (Dialog dialog in game.Dialogs)
+            // A file that the save moves or removes first is not what the model says yet
+            foreach (Dialog dialog in game.Dialogs.Where(d => !ProjectFileChanges.Owes(game, d.DataFileName)))
             {
                 if (FileStamp.ChangedSince(dialog.DataFileStamp, dialog.DataFileName, () => ProjectDialogs.DialogFileIsCurrent(dialog),
                     stamp => dialog.DataFileStamp = stamp))

@@ -63,7 +63,8 @@ namespace AGS.Editor
 
         /// <summary>
         /// Reads again each script that is unmodified in memory and whose file changed since it was read
-        /// or written. A script modified in memory whose file changed too is a conflict: nothing is done.
+        /// or written, but one whose file the next save moves (ProjectFileChanges.Owes: renamed, its file is
+        /// not under the new name yet). A script modified in memory whose file changed too is a conflict: nothing is done.
         /// An unmodified script whose file is gone or cannot be read keeps its text. A script never read
         /// or written is left alone.
         /// </summary>
@@ -72,7 +73,7 @@ namespace AGS.Editor
             var readAgain = new List<IScript>();
             var conflicts = new List<IScript>();
             var unreadable = new List<IScript>();
-            foreach (Entry entry in Scripts(game).Where(e => e.FileChanged).ToList())
+            foreach (Entry entry in Scripts(game).Where(e => e.FileChanged && !ProjectFileChanges.Owes(game, e.Script.FileName)).ToList())
             {
                 if (entry.Modified)
                 {
@@ -100,7 +101,8 @@ namespace AGS.Editor
         /// </summary>
         public static IReadOnlyList<IScript> Conflicts(Game game)
         {
-            return Scripts(game).Where(e => e.Modified && e.FileChanged).Select(e => e.Script).ToList().AsReadOnly();
+            return Scripts(game).Where(e => e.Modified && e.FileChanged && !ProjectFileChanges.Owes(game, e.Script.FileName))
+                .Select(e => e.Script).ToList().AsReadOnly();
         }
     }
 }

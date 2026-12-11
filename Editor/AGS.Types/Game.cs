@@ -410,6 +410,12 @@ namespace AGS.Types
             get { return string.IsNullOrEmpty(_settings.SaveGameFolderName) ? _settings.GameName : _settings.SaveGameFolderName; }
         }
 
+        /// <summary>
+        /// The changes of files that the next save owes (the commands that make, delete or rename an element that owns
+        /// files); not written to Game.agf.
+        /// </summary>
+        public OwedFileChanges OwedFileChanges { get; } = new OwedFileChanges();
+
 		/// <summary>
 		/// If this is set, then the editor is more forceful about making
 		/// the user save the game on exit.

@@ -197,6 +197,8 @@
         public const string CONFIG_FILE_NAME = "acsetup.cfg";
         public const string SPEECH_DIRECTORY = "Speech";
         public const string AUDIO_CACHE_DIRECTORY = "AudioCache";
+        // The audio clips packed by a build, in DATA_OUTPUT_DIRECTORY of OUTPUT_DIRECTORY
+        public const string AUDIO_VOX_FILE_NAME = "audio.vox";
         public const string FONT_FILES_DIRECTORY = "Fonts";
     }
 }

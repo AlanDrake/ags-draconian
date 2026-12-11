@@ -37,6 +37,12 @@ namespace AGS.Editor
         /// </summary>
         public event EventHandler<CommandRunEventArgs> CommandRun;
 
+        /// <summary>
+        /// Raised when every command went (Clear, a history cut), before Changed: no undo reaches what a command kept,
+        /// such as the files that a save removed and keeps aside (ProjectFileChanges.ReleaseHeld).
+        /// </summary>
+        public event EventHandler HistoryForgotten;
+
         public bool CanUndo
         {
             get { return _position > 0; }
@@ -168,6 +174,7 @@ namespace AGS.Editor
             _position = 0;
             _savedPosition = 0;
             _lost.Clear();
+            OnHistoryForgotten();
             OnChanged();
         }
 
@@ -199,6 +206,7 @@ namespace AGS.Editor
             _savedPosition = 0;
             _lost.Clear();
             _lost.UnionWith(unsaved);
+            OnHistoryForgotten();
         }
 
         // The history cut for a command whose object is gone, and the error that says both
@@ -245,6 +253,15 @@ namespace AGS.Editor
             if (commandRun != null)
             {
                 commandRun(this, new CommandRunEventArgs(command, undone));
+            }
+        }
+
+        private void OnHistoryForgotten()
+        {
+            EventHandler forgotten = HistoryForgotten;
+            if (forgotten != null)
+            {
+                forgotten(this, EventArgs.Empty);
             }
         }
 
