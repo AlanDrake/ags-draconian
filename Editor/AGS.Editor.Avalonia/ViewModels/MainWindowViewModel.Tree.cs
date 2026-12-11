@@ -81,7 +81,8 @@ namespace AGS.Editor.ViewModels
         /// <summary>
         /// The context menu of the node, the selection being nodes (the node among them): its New entries, New folder,
         /// then Rename (F2), Delete (Del, of the selection), and a folder's Move up and Move down; an entry that cannot
-        /// run now is left out (Del on such a node tells why). Empty for a node that has none.
+        /// run now is left out (Del on such a node tells why); then what the node runs that is no command
+        /// (ProjectTreeCommands.Actions: a translation's Update...). Empty for a node that has none.
         /// </summary>
         public IReadOnlyList<TreeMenuEntry> TreeMenu(ProjectTreeNode node, IReadOnlyList<ProjectTreeNode> selection)
         {
@@ -122,7 +123,22 @@ namespace AGS.Editor.ViewModels
                 entries.Add(TreeMenuEntry.Separator);
             }
             entries.AddRange(edits);
+            IReadOnlyList<TreeActionEntry> actions = ProjectTreeCommands.Actions(game, node);
+            if (entries.Count > 0 && actions.Count > 0)
+            {
+                entries.Add(TreeMenuEntry.Separator);
+            }
+            entries.AddRange(actions.Select(action => new TreeMenuEntry(action.Label, null, () => RunTreeAction(action.Action, node))));
             return entries;
+        }
+
+        // What a node runs that is no command
+        private void RunTreeAction(TreeAction action, ProjectTreeNode node)
+        {
+            if (Project != null)
+            {
+                RunTranslationAction(action, node);
+            }
         }
 
         // Runs the command that make gives on the stack: a refusal (thrown while it is made or while it runs) is a

@@ -82,13 +82,49 @@ namespace AGS.Editor
     }
 
     /// <summary>
+    /// What a node of the project tree runs that is no command of the stack (a translation's Update...): the front end
+    /// runs it, with its questions and its progress view.
+    /// </summary>
+    public enum TreeAction
+    {
+        /// <summary>ProjectTranslations.Update of the node's translation.</summary>
+        UpdateTranslation,
+        /// <summary>ProjectTranslations.Compile of the node's translation.</summary>
+        CompileTranslation,
+        /// <summary>ProjectTranslations.MakeDefault of the node's translation.</summary>
+        MakeDefaultLanguage,
+        /// <summary>ProjectTranslations.Update of every translation.</summary>
+        UpdateAllTranslations,
+        /// <summary>ProjectTranslations.Compile of every translation.</summary>
+        CompileAllTranslations,
+    }
+
+    /// <summary>
+    /// An entry of a node's menu that runs a TreeAction: its label, as the WinForms menus have it, and the action.
+    /// </summary>
+    public sealed class TreeActionEntry
+    {
+        internal TreeActionEntry(string label, TreeAction action)
+        {
+            Label = label;
+            Action = action;
+        }
+
+        public string Label { get; }
+
+        public TreeAction Action { get; }
+    }
+
+    /// <summary>
     /// What a node of the project tree (ProjectTreeNodes, with its Path) can do, as commands of the stack: what New makes
     /// under it, a new folder, the rename of its label, the delete of nodes, the move of nodes dropped on another, a
-    /// folder's Move up and Move down. A front end shows and runs what this gives; nothing here runs a command.
+    /// folder's Move up and Move down; and what it runs that is no command (Actions). A front end shows and runs what
+    /// this gives; nothing here runs a command.
     /// </summary>
     public static class ProjectTreeCommands
     {
         public const string NEW_FOLDER = "New folder";
+        private const string TRANSLATIONS = "Translations";
 
         // What New makes in each list that the tree shows as a node, with the WinForms menus' labels; the audio clips
         // (a file to choose), rooms and fonts are not made here
@@ -177,6 +213,32 @@ namespace AGS.Editor
                 return new TreeNewEntry[0];
             }
             return entries.Select(e => new TreeNewEntry(e.Key, list, e.Value, folder)).ToList().AsReadOnly();
+        }
+
+        /// <summary>
+        /// What the node runs that is no command, with the WinForms menus' labels: a translation's Update, Compile and Make
+        /// default language; the translations' node's Update all and Compile all, when there is a translation. Empty for
+        /// another node.
+        /// </summary>
+        public static IReadOnlyList<TreeActionEntry> Actions(Game game, ProjectTreeNode node)
+        {
+            var actions = new List<TreeActionEntry>();
+            if (node == null || node.Path == null)
+            {
+                return actions;
+            }
+            if (node.Path == TRANSLATIONS && game.Translations.Count > 0)
+            {
+                actions.Add(new TreeActionEntry("Update all", TreeAction.UpdateAllTranslations));
+                actions.Add(new TreeActionEntry("Compile all", TreeAction.CompileAllTranslations));
+            }
+            else if (node.Item is Translation && ListOfElement(node) == TRANSLATIONS)
+            {
+                actions.Add(new TreeActionEntry("Update", TreeAction.UpdateTranslation));
+                actions.Add(new TreeActionEntry("Compile", TreeAction.CompileTranslation));
+                actions.Add(new TreeActionEntry("Make default language", TreeAction.MakeDefaultLanguage));
+            }
+            return actions;
         }
 
         /// <summary>

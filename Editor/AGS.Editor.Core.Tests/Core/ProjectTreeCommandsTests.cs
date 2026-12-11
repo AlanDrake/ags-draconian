@@ -58,6 +58,26 @@ namespace AGS.Editor
             return ProjectTreeCommands.NewEntries(_game, node).Select(e => e.Label).ToList();
         }
 
+        private IReadOnlyList<string> ActionLabels(ProjectTreeNode node)
+        {
+            return ProjectTreeCommands.Actions(_game, node).Select(e => e.Label).ToList();
+        }
+
+        // The translations' actions: none on the translations' node without a translation, Update all and Compile all
+        // with one; a translation's Update, Compile and Make default language; none on another node
+        [Test]
+        public void TheTranslationsNodesHaveTheirActions()
+        {
+            Assert.That(ActionLabels(NodeOf("Translations")), Is.Empty);
+            _stack.Execute(ProjectTreeCommands.NewEntries(_game, NodeOf("Translations")).Single().Command(_game));
+            Assert.That(ActionLabels(NodeOf("Translations")), Is.EqualTo(new[] { "Update all", "Compile all" }));
+            Assert.That(ProjectTreeCommands.Actions(_game, NodeOf("Trl0")).Select(e => e.Action),
+                Is.EqualTo(new[] { TreeAction.UpdateTranslation, TreeAction.CompileTranslation, TreeAction.MakeDefaultLanguage }));
+            Assert.That(ActionLabels(NodeOf("Trl0")), Is.EqualTo(new[] { "Update", "Compile", "Make default language" }));
+            Assert.That(ActionLabels(NodeOf("Characters")), Is.Empty);
+            Assert.That(ActionLabels(NodeOf("GeneralSettings")), Is.Empty);
+        }
+
         [Test]
         public void TheNodesHaveThePathsOfWhatTheyStandFor()
         {
