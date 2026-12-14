@@ -71,8 +71,26 @@ namespace AGS.Editor
                 _window = null;
             }
             Directory.SetCurrentDirectory(_oldDirectory);
-            Directory.Delete(_projectDir, true);
+            DeleteFolder(_projectDir);
             ProjectSamples.ResetSharedState();
+        }
+
+        // Deletes the project's copy; a file that a process just ended still holds for a moment (the stand-in tool of a
+        // build: agsbuild.exe) is tried again for a while
+        private static void DeleteFolder(string folder)
+        {
+            for (int attempt = 0; ; ++attempt)
+            {
+                try
+                {
+                    Directory.Delete(folder, true);
+                    return;
+                }
+                catch (Exception ex) when ((ex is IOException || ex is UnauthorizedAccessException) && attempt < 50)
+                {
+                    System.Threading.Thread.Sleep(100);
+                }
+            }
         }
 
         // The window on the project, its messages recorded
