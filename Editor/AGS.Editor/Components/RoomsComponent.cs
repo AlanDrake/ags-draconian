@@ -2200,6 +2200,11 @@ namespace AGS.Editor.Components
 
             _backgroundCache[background]?.Dispose();
             _backgroundCache.RemoveAt(background);
+            // The later ones moved down: the save writes each at its new number
+            for (int i = background; i < _backgroundCache.Count; i++)
+            {
+                _backgroundCache[i].Modified = true;
+            }
             _fileWatchers[_loadedRoom.GetBackgroundFileName(--_loadedRoom.BackgroundCount)].Enabled = false;
             _loadedRoom.Modified = true;
         }
@@ -2465,11 +2470,17 @@ namespace AGS.Editor.Components
             ClearImageCache();
             _imageCacheRoom = room;
 
+            // A missing background moves the later ones down: each of those is written at its new number by the save
+            bool moved = false;
             for (int i = 0; i < room.BackgroundCount; i++)
             {
                 if (File.Exists(room.GetBackgroundFileName(i)))
                 {
-                    _backgroundCache.Add(new RoomImage(LoadBackground(room, i), false));
+                    _backgroundCache.Add(new RoomImage(LoadBackground(room, i), moved));
+                }
+                else
+                {
+                    moved = true;
                 }
             }
 
