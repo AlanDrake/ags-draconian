@@ -1,53 +1,52 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Linq;
 
 namespace AGS.Editor
 {
     /// <summary>
     /// The drawing of a room's mask, for both editors: a line, a filled rectangle and a flood fill over the
     /// indices of an 8-bit image, a byte a pixel in rows of stride bytes, width by height. A point is in room
-    /// coordinates and is scaled to the mask (scale: Room.GetMaskScale).
+    /// coordinates and is scaled to the mask (scale: Room.GetMaskScale; a mask pixel is (int)(coordinate *
+    /// scale)); what falls outside the mask is not drawn, never an error. Each function returns the rectangle of
+    /// the mask's pixels whose value it changed, empty when it changed none.
     /// </summary>
     public static class MaskDrawing
     {
         /// <summary>
-        /// Draws a line.
+        /// Draws a line one mask pixel wide from p0 to p1, both ends included (Bresenham).
         /// </summary>
-        /// <param name="color">The color index of the line.</param>
-        /// <param name="p0">The starting point for the line.</param>
-        /// <param name="p1">The end point for the line.</param>
-        /// <param name="scale">Adjust coordinates for the input scale.</param>
-        public static void Line(byte[] pixels, int stride, int width, int height, int color, Point p0, Point p1, double scale = 1.0)
+        public static Rectangle Line(byte[] pixels, int stride, int width, int height, int color, Point p0, Point p1, double scale = 1.0)
         {
             p0 = new Point((int)(p0.X * scale), (int)(p0.Y * scale));
             p1 = new Point((int)(p1.X * scale), (int)(p1.Y * scale));
 
             IEnumerable<Point> points;
             if (Math.Abs(p1.Y - p0.Y) < Math.Abs(p1.X - p0.X))
-                points = p0.X > p1.X
-                    ? BresenhamsLineLow(p1, p0)
-                    : BresenhamsLineLow(p0, p1);
+            {
+                points = p0.X > p1.X ? BresenhamsLineLow(p1, p0) : BresenhamsLineLow(p0, p1);
+            }
             else
-                points = p0.Y > p1.Y
-                    ? BresenhamsLineHigh(p1, p0)
-                    : BresenhamsLineHigh(p0, p1);
+            {
+                points = p0.Y > p1.Y ? BresenhamsLineHigh(p1, p0) : BresenhamsLineHigh(p0, p1);
+            }
 
-            byte colorAsByte = (byte)color;
-
-            foreach (int i in points.Where(p => Intersects(width, height, p)).Select(p => (stride * p.Y) + p.X))
-                pixels[i] = colorAsByte;
+            var changed = new ChangedPixels(pixels, stride, (byte)color);
+            foreach (Point p in points)
+            {
+                if (p.X >= 0 && p.X < width && p.Y >= 0 && p.Y < height)
+                {
+                    changed.Set(p.X, p.Y);
+                }
+            }
+            return changed.Bounds;
         }
 
         /// <summary>
-        /// Draws a rectangle.
+        /// Fills the rectangle of the two corners, both included; its origin and its size are scaled each on its
+        /// own, as the room pane has always drawn it.
         /// </summary>
-        /// <param name="color">The color index of the line.</param>
-        /// <param name="p0">The starting point for the line.</param>
-        /// <param name="p1">The end point for the line.</param>
-        /// <param name="scale">Adjust coordinates for the input scale.</param>
-        public static void FillRectangle(byte[] pixels, int stride, int width, int height, int color, Point p0, Point p1, double scale = 1.0)
+        public static Rectangle FillRectangle(byte[] pixels, int stride, int width, int height, int color, Point p0, Point p1, double scale = 1.0)
         {
             Point origin = new Point(Math.Min(p0.X, p1.X), Math.Min(p0.Y, p1.Y));
             Point originScaled = new Point((int)(origin.X * scale), (int)(origin.Y * scale));
@@ -55,35 +54,98 @@ namespace AGS.Editor
             Size size = new Size(Math.Abs(p0.X - p1.X), Math.Abs(p0.Y - p1.Y));
             Size sizeScaled = new Size((int)(size.Width * scale), (int)(size.Height * scale));
 
-            byte colorAsByte = (byte)color;
-            IEnumerable<Point> points = CalculatRecanglePixels(originScaled, sizeScaled);
-
-            foreach (int i in points.Where(p => Intersects(width, height, p)).Select(p => (stride * p.Y) + p.X))
-                pixels[i] = colorAsByte;
+            var changed = new ChangedPixels(pixels, stride, (byte)color);
+            int left = Math.Max(0, originScaled.X), right = Math.Min(width - 1, originScaled.X + sizeScaled.Width);
+            int top = Math.Max(0, originScaled.Y), bottom = Math.Min(height - 1, originScaled.Y + sizeScaled.Height);
+            for (int y = top; y <= bottom; y++)
+            {
+                for (int x = left; x <= right; x++)
+                {
+                    changed.Set(x, y);
+                }
+            }
+            return changed.Bounds;
         }
 
         /// <summary>
-        /// Fills the area with the target color
+        /// Fills the area of the value under the point, its pixels joined by their sides, with the color. A point
+        /// outside the mask fills nothing.
         /// </summary>
-        /// <param name="color">The color to use for the filling.</param>
-        /// <param name="position">The position we want to fill from.</param>
-        /// <param name="scale">Adjust coordinates for the input scale.</param>
-        public static void FillArea(byte[] pixels, int stride, int width, int height, int color, Point position, double scale)
+        public static Rectangle FillArea(byte[] pixels, int stride, int width, int height, int color, Point position, double scale)
         {
-            Point positionScaled = new Point((int)(position.X * scale), (int)(position.Y * scale));
-            FloodFillImage(pixels, stride, positionScaled, new Size(width, height), pixels[(positionScaled.Y * stride) + positionScaled.X], (byte)color);
+            Point start = new Point((int)(position.X * scale), (int)(position.Y * scale));
+            var changed = new ChangedPixels(pixels, stride, (byte)color);
+            if (start.X < 0 || start.X >= width || start.Y < 0 || start.Y >= height)
+            {
+                return changed.Bounds;
+            }
+            byte initial = pixels[(start.Y * stride) + start.X];
+            if (initial == (byte)color)
+            {
+                return changed.Bounds;
+            }
+
+            // A queue instead of recursion, which would overflow the stack
+            Queue<Point> queue = new Queue<Point>();
+            queue.Enqueue(start);
+            while (queue.Count > 0)
+            {
+                Point p = queue.Dequeue();
+                if (p.X >= 0 && p.X < width && p.Y >= 0 && p.Y < height && pixels[(p.Y * stride) + p.X] == initial)
+                {
+                    changed.Set(p.X, p.Y);
+                    queue.Enqueue(new Point(p.X + 1, p.Y));
+                    queue.Enqueue(new Point(p.X - 1, p.Y));
+                    queue.Enqueue(new Point(p.X, p.Y + 1));
+                    queue.Enqueue(new Point(p.X, p.Y - 1));
+                }
+            }
+            return changed.Bounds;
         }
 
-        private static bool Intersects(int width, int height, Point position)
+        // Writes the color into pixels and keeps the bounds of those whose value it changed
+        private struct ChangedPixels
         {
-            return position.X >= 0 && position.X < width && position.Y >= 0 && position.Y < height;
-        }
+            private readonly byte[] _pixels;
+            private readonly int _stride;
+            private readonly byte _color;
+            private int _left, _top, _right, _bottom;
+            private bool _any;
 
-        private static IEnumerable<Point> CalculatRecanglePixels(Point origin, Size size)
-        {
-            for (int y = origin.Y; y <= origin.Y + size.Height; y++)
-                for (int x = origin.X; x <= origin.X + size.Width; x++)
-                    yield return new Point(x, y);
+            public ChangedPixels(byte[] pixels, int stride, byte color)
+            {
+                _pixels = pixels;
+                _stride = stride;
+                _color = color;
+                _left = _top = _right = _bottom = 0;
+                _any = false;
+            }
+
+            public void Set(int x, int y)
+            {
+                int i = (y * _stride) + x;
+                if (_pixels[i] == _color)
+                {
+                    return;
+                }
+                _pixels[i] = _color;
+                if (!_any)
+                {
+                    _left = _right = x;
+                    _top = _bottom = y;
+                    _any = true;
+                    return;
+                }
+                _left = Math.Min(_left, x);
+                _right = Math.Max(_right, x);
+                _top = Math.Min(_top, y);
+                _bottom = Math.Max(_bottom, y);
+            }
+
+            public Rectangle Bounds
+            {
+                get { return _any ? Rectangle.FromLTRB(_left, _top, _right + 1, _bottom + 1) : Rectangle.Empty; }
+            }
         }
 
         private static IEnumerable<Point> BresenhamsLineLow(Point p0, Point p1)
@@ -109,7 +171,9 @@ namespace AGS.Editor
                     difference += 2 * (delta.Y - delta.X);
                 }
                 else
+                {
                     difference += 2 * delta.Y;
+                }
             }
         }
 
@@ -136,44 +200,8 @@ namespace AGS.Editor
                     difference += 2 * (delta.X - delta.Y);
                 }
                 else
-                    difference += 2 * delta.X;
-            }
-        }
-
-        /// <summary>
-        /// Flood fill algorithm with for-loop instead of recursion to avoid stack overflow issues.
-        /// </summary>
-        /// <param name="image">The raw byte array of the image.</param>
-        /// <param name="paddedWidth">The padded width of the image.</param>
-        /// <param name="position">The starting position for the fill.</param>
-        /// <param name="size">The dimensions of the image.</param>
-        /// <param name="initial">The color of the starting position.</param>
-        /// <param name="replacement">The color to replace the pixels with.</param>
-        private static void FloodFillImage(byte[] image, int paddedWidth, Point position, Size size, byte initial, byte replacement)
-        {
-            if  (initial == replacement)
-                return;
-
-            Queue<Point> queue = new Queue<Point>();
-            queue.Enqueue(position);
-
-            while (queue.Any())
-            {
-                position = queue.Dequeue();
-
-                if (position.X >= 0 && position.X < size.Width && position.Y >= 0 && position.Y < size.Height)
                 {
-                    int i = (position.Y * paddedWidth) + position.X;
-
-                    if (image[i] == initial)
-                    {
-                        image[i] = replacement;
-
-                        queue.Enqueue(new Point(position.X + 1, position.Y));
-                        queue.Enqueue(new Point(position.X - 1, position.Y));
-                        queue.Enqueue(new Point(position.X, position.Y + 1));
-                        queue.Enqueue(new Point(position.X, position.Y - 1));
-                    }
+                    difference += 2 * delta.X;
                 }
             }
         }
