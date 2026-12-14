@@ -1,15 +1,19 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Text;
+using NUnit.Framework;
 
 namespace AGS.Editor
 {
     /// <summary>
     /// Palette PNG files made by the tests of PaletteImage, in both test assemblies: a given filter per row, any
     /// bit depth of a palette image, a tRNS chunk, and files of another color type or interlaced. The chunks have
-    /// their CRCs, the image data its zlib header and Adler-32, so that GDI+ reads them too.
+    /// their CRCs, the image data its zlib header and Adler-32, so that GDI+ reads them too. And the checks of a
+    /// written file with the same arithmetic: its chunks and their CRCs, its image data and its Adler-32.
     /// </summary>
     internal static class PngFiles
     {
@@ -125,15 +129,68 @@ namespace AGS.Editor
             {
                 deflate.Write(data, 0, data.Length);
             }
+            uint adler = Adler32(data);
+            stream.Write(new[] { (byte)(adler >> 24), (byte)(adler >> 16), (byte)(adler >> 8), (byte)adler }, 0, 4);
+            return stream.ToArray();
+        }
+
+        private static uint Adler32(byte[] data)
+        {
             uint a = 1, b = 0;
             foreach (byte value in data)
             {
                 a = (a + value) % 65521;
                 b = (b + a) % 65521;
             }
-            uint adler = (b << 16) | a;
-            stream.Write(new[] { (byte)(adler >> 24), (byte)(adler >> 16), (byte)(adler >> 8), (byte)adler }, 0, 4);
-            return stream.ToArray();
+            return (b << 16) | a;
+        }
+
+        /// <summary>
+        /// The chunks of a PNG file, each its type and data, in their order, after the checks of a reader that
+        /// trusts nothing: the signature, each chunk's length and CRC (this class's arithmetic), IEND last.
+        /// </summary>
+        public static List<KeyValuePair<string, byte[]>> Chunks(byte[] png)
+        {
+            Assert.That(png.Take(Signature.Length), Is.EqualTo(Signature), "the signature");
+            var chunks = new List<KeyValuePair<string, byte[]>>();
+            int at = Signature.Length;
+            while (at < png.Length)
+            {
+                Assert.That(at + 12, Is.LessThanOrEqualTo(png.Length), "a chunk cut short");
+                int length = (png[at] << 24) | (png[at + 1] << 16) | (png[at + 2] << 8) | png[at + 3];
+                Assert.That(length, Is.GreaterThanOrEqualTo(0).And.LessThanOrEqualTo(png.Length - at - 12), "a chunk's length");
+                byte[] typeBytes = png.Skip(at + 4).Take(4).ToArray();
+                byte[] data = png.Skip(at + 8).Take(length).ToArray();
+                uint stored = ((uint)png[at + 8 + length] << 24) | ((uint)png[at + 9 + length] << 16) |
+                    ((uint)png[at + 10 + length] << 8) | png[at + 11 + length];
+                string type = Encoding.ASCII.GetString(typeBytes);
+                Assert.That(stored, Is.EqualTo(Crc(Crc(0xFFFFFFFF, typeBytes), data) ^ 0xFFFFFFFF), "the CRC of " + type);
+                chunks.Add(new KeyValuePair<string, byte[]>(type, data));
+                at += length + 12;
+            }
+            Assert.That(chunks.Last().Key, Is.EqualTo("IEND"));
+            return chunks;
+        }
+
+        /// <summary>
+        /// The bytes of a zlib stream, after the checks of its two header bytes (deflate, a multiple of 31) and
+        /// of its Adler-32 (this class's arithmetic).
+        /// </summary>
+        public static byte[] Inflate(byte[] zlib)
+        {
+            Assert.That(zlib[0] & 0x0F, Is.EqualTo(8), "deflate");
+            Assert.That((zlib[0] * 256 + zlib[1]) % 31, Is.EqualTo(0), "the header's check bits");
+            Assert.That(zlib[1] & 0x20, Is.EqualTo(0), "no preset dictionary");
+            var inflated = new MemoryStream();
+            using (var deflate = new DeflateStream(new MemoryStream(zlib, 2, zlib.Length - 6), CompressionMode.Decompress))
+            {
+                deflate.CopyTo(inflated);
+            }
+            byte[] data = inflated.ToArray();
+            int end = zlib.Length - 4;
+            uint stored = ((uint)zlib[end] << 24) | ((uint)zlib[end + 1] << 16) | ((uint)zlib[end + 2] << 8) | zlib[end + 3];
+            Assert.That(stored, Is.EqualTo(Adler32(data)), "the Adler-32");
+            return data;
         }
 
         private static void WriteChunk(Stream stream, string type, byte[] data)

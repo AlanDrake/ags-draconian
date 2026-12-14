@@ -10,11 +10,11 @@ namespace AGS.Editor
     /// A palette PNG (color type 3, bit depth 1, 2, 4 or 8, not interlaced) read into its size, one palette index
     /// per pixel and its palette: what a room's mask holds, and the background of an 8-bit room. A picture
     /// decoder gives colors, and a mask's palette holds one color more than once, so its indices cannot be read
-    /// back from them. The tRNS chunk is read into Transparency and not applied to the palette.
+    /// back from them. The tRNS chunk is read into Transparency and not applied to the palette. Written as a
+    /// palette PNG of bit depth 8 (Write).
     /// </summary>
     public sealed class PaletteImage
     {
-        private static readonly byte[] Signature = { 137, 80, 78, 71, 13, 10, 26, 10 };
         private const int PALETTE_COLOR_TYPE = 3;
 
         public PaletteImage(int width, int height, byte[] indices, Color[] palette, byte[] transparency = null)
@@ -89,7 +89,7 @@ namespace AGS.Editor
         /// </summary>
         public static PaletteImage Read(Stream stream)
         {
-            byte[] signature = new byte[Signature.Length];
+            byte[] signature = new byte[PngContainer.Signature.Length];
             if (ReadFully(stream, signature, 0, signature.Length) < signature.Length || !HasSignature(signature))
             {
                 throw new InvalidDataException("not a PNG file");
@@ -172,11 +172,50 @@ namespace AGS.Editor
             }
         }
 
+        /// <summary>
+        /// Writes the image as a palette PNG: color type 3, bit depth 8, not interlaced, the palette (1 to 256
+        /// entries; their alpha is not written) and, when Transparency is not null, a tRNS chunk of it.
+        /// DeflateStream compresses differently on each framework: the file is the same in its pixels, not in its
+        /// bytes. Throws an ArgumentException for an image without pixels, a palette of no entry or more than
+        /// 256, or a Transparency longer than the palette.
+        /// </summary>
+        public void Write(Stream stream)
+        {
+            if (Palette.Length == 0 || Palette.Length > 256)
+            {
+                throw new ArgumentException(string.Format("A palette PNG has 1 to 256 colors, not {0}.", Palette.Length));
+            }
+            if (Transparency != null && Transparency.Length > Palette.Length)
+            {
+                throw new ArgumentException("The transparency has more entries than the palette.");
+            }
+            byte[] plte = new byte[Palette.Length * 3];
+            for (int i = 0; i < Palette.Length; ++i)
+            {
+                plte[i * 3] = Palette[i].R;
+                plte[i * 3 + 1] = Palette[i].G;
+                plte[i * 3 + 2] = Palette[i].B;
+            }
+            PngContainer.Write(stream, Width, Height, PALETTE_COLOR_TYPE, Width, Indices, Tuple.Create("PLTE", plte),
+                Transparency != null ? Tuple.Create("tRNS", Transparency) : null);
+        }
+
+        /// <summary>
+        /// Writes the image as a palette PNG file (Write(Stream)), creating or replacing it; the file is opened
+        /// once the image is encoded, so that a refused image leaves it as it was.
+        /// </summary>
+        public void Write(string path)
+        {
+            var encoded = new MemoryStream();
+            Write(encoded);
+            PngContainer.WriteFile(path, encoded);
+        }
+
         private static bool HasSignature(byte[] bytes)
         {
-            for (int i = 0; i < Signature.Length; ++i)
+            for (int i = 0; i < PngContainer.Signature.Length; ++i)
             {
-                if (bytes[i] != Signature[i])
+                if (bytes[i] != PngContainer.Signature[i])
                 {
                     return false;
                 }

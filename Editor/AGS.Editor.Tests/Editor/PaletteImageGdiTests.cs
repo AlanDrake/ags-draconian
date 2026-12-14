@@ -11,7 +11,8 @@ namespace AGS.Editor
     /// <summary>
     /// The core's reader of palette PNGs (PaletteImage) against GDI+, which the WinForms editor reads room images
     /// with: the same size, indices and palette. On files made in the test (each bit depth, the five filters, a
-    /// tRNS chunk) and on a mask that GDI+ writes, as the editor saves a room's mask (Bitmap.Save as PNG).
+    /// tRNS chunk) and on a mask that GDI+ writes, as the editor saves a room's mask (Bitmap.Save as PNG). And the
+    /// core's writers against GDI+: a palette image and a true color image that they write read as GDI+ reads them.
     /// </summary>
     [TestFixture]
     public class PaletteImageGdiTests
@@ -148,6 +149,61 @@ namespace AGS.Editor
             Assert.That(CompareWithGdi(file), Is.EqualTo(PixelFormat.Format8bppIndexed));
             PaletteImage image = PaletteImage.Read(file);
             Assert.That(image.Indices[22 * 37 + 36], Is.EqualTo((36 / 5 + 22 / 4) % 20));
+        }
+
+        // The core's writer of palette PNGs: GDI+ reads the file as an 8-bit image of the same indices and palette
+        [TestCase(1, 1, 256, false)]
+        [TestCase(37, 23, 256, false)]
+        [TestCase(5, 9, 20, false)]
+        [TestCase(8, 8, 256, true)]
+        public void AWrittenPaletteImageReadsAsGdiReadsIt(int width, int height, int colors, bool transparency)
+        {
+            var random = new Random(width * height);
+            byte[] indices = Enumerable.Range(0, width * height).Select(i => (byte)random.Next(colors)).ToArray();
+            var image = new PaletteImage(width, height, indices, PngFiles.Colors(colors), transparency ? new byte[] { 0, 64, 255, 128 } : null);
+            string file = Path.Combine(_dir, "written.png");
+            image.Write(file);
+
+            PixelFormat format = CompareWithGdi(file);
+            if (!transparency)
+            {
+                Assert.That(format, Is.EqualTo(PixelFormat.Format8bppIndexed));
+            }
+            PaletteImage read = PaletteImage.Read(file);
+            Assert.That(read.Indices, Is.EqualTo(indices));
+            Assert.That(read.Palette, Is.EqualTo(image.Palette));
+        }
+
+        // The core's writer of true color PNGs: GDI+ reads the file with the same pixels, alpha included
+        [Test]
+        public void AWrittenTrueColorImageReadsAsGdiReadsIt()
+        {
+            const int width = 19, height = 7;
+            var random = new Random(4);
+            byte[] rgba = new byte[width * height * 4];
+            random.NextBytes(rgba);
+            for (int i = 3; i < rgba.Length; i += 16)
+            {
+                rgba[i] = 255;
+            }
+            string file = Path.Combine(_dir, "rgba.png");
+            TrueColorPng.Write(file, width, height, rgba);
+
+            using (var bitmap = new Bitmap(file))
+            {
+                Assert.That(bitmap.Width, Is.EqualTo(width));
+                Assert.That(bitmap.Height, Is.EqualTo(height));
+                Assert.That(bitmap.PixelFormat, Is.EqualTo(PixelFormat.Format32bppArgb));
+                for (int y = 0; y < height; ++y)
+                {
+                    for (int x = 0; x < width; ++x)
+                    {
+                        int at = (y * width + x) * 4;
+                        Color expected = Color.FromArgb(rgba[at + 3], rgba[at], rgba[at + 1], rgba[at + 2]);
+                        Assert.That(bitmap.GetPixel(x, y).ToArgb(), Is.EqualTo(expected.ToArgb()), "pixel {0}, {1}", x, y);
+                    }
+                }
+            }
         }
     }
 }
