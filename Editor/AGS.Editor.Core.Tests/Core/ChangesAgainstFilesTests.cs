@@ -470,6 +470,7 @@ namespace AGS.Editor
         [TestCase("ScriptModules", null)]
         [TestCase("Translations", null)]
         [TestCase("AudioClips", null)]
+        [TestCase("Rooms", null)]
         public void ACreateAndADeleteAreUnsavedUntilSavedAndTheirUndoGivesTheFilesBack(string listPath, string type)
         {
             var stack = new CommandStack();
@@ -589,6 +590,12 @@ namespace AGS.Editor
             if (translation != null)
             {
                 return new[] { translation.FileName };
+            }
+            Room room = element as Room;
+            if (room != null)
+            {
+                return new[] { room.DataFileName, room.ScriptFileName, room.GetBackgroundFileName(0) }
+                    .Concat(RoomImages.MaskTypes.Select(room.GetMaskFileName)).ToArray();
             }
             AudioClip clip = element as AudioClip;
             return clip != null && !string.IsNullOrEmpty(clip.CacheFileName) ? new[] { clip.CacheFileName } : new string[0];

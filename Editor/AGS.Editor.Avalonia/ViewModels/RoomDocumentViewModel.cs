@@ -95,6 +95,12 @@ namespace AGS.Editor.ViewModels
             get { return "Room" + Number; }
         }
 
+        // A room that a command deleted is no longer in the game's list
+        public override bool IsHeldBy(Game game)
+        {
+            return game.FindRoomByID(Number) != null;
+        }
+
         // As the room pane's title
         public override string Title
         {

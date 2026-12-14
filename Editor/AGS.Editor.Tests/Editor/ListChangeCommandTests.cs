@@ -173,7 +173,7 @@ namespace AGS.Editor
         {
             Assert.That(EntityPaths.ChangeableLists, Is.EqualTo(new[] { "Characters", "InventoryItems", "GUIs", "GUIs/*/Controls", "Views",
                 "Views/*/Loops", "Views/*/Loops/*/Frames", "Dialogs", "Dialogs/*/Options", "Cursors", "AudioClips", "AudioClipTypes", "TextParser",
-                "GlobalVariables", "PropertySchema", "Translations", "Rooms/*/Objects", "ScriptModules" }));
+                "GlobalVariables", "PropertySchema", "Translations", "Rooms", "Rooms/*/Objects", "ScriptModules" }));
             string canonical;
             Assert.That(EntityPaths.ChangeableList(_game, "Views/1/Loops/0/Frames", out canonical), Is.SameAs(_game.FindViewByID(1).Loops[0]));
             Assert.That(canonical, Is.EqualTo("Views/VIEW1/Loops/0/Frames"));

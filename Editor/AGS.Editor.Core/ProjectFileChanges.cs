@@ -159,7 +159,7 @@ namespace AGS.Editor
 
         /// <summary>
         /// Makes the pending changes in their order, in the project's folder (the current directory): a remove moves the
-        /// file into the holding folder (nothing when there is none), a move moves it (nothing when there is none; a
+        /// file into the holding folder (nothing when there is none; a room's folder that it leaves empty goes too), a move moves it (nothing when there is none; a
         /// file at the target refuses), a copy copies over the target. A change that cannot be made is reported, and it
         /// and those after it stay owed; those made are done. When a change touched the audio cache, the built
         /// audio.vox goes (it is built again). Returns false when a change could not be made.
@@ -225,6 +225,7 @@ namespace AGS.Editor
                         File.Move(change.File, kept);
                         change.Kept = kept;
                         game.OwedFileChanges.Done.Add(change);
+                        RemoveEmptyRoomFolder(Path.GetDirectoryName(change.File));
                     }
                     break;
                 case OwedFileChangeKind.Move:
@@ -256,6 +257,16 @@ namespace AGS.Editor
                     Directory.CreateDirectory(Path.GetDirectoryName(change.Target));
                     FileOperations.CopyFileAndSetDestinationWritable(change.File, change.Target);
                     break;
+            }
+        }
+
+        // A room's folder (Rooms/<n>) that a removal left empty goes with it; a put-back makes it again (Make, a move)
+        private static void RemoveEmptyRoomFolder(string folder)
+        {
+            if (!string.IsNullOrEmpty(folder) && string.Equals(Path.GetDirectoryName(folder), UnloadedRoom.ROOM_DIRECTORY, StringComparison.OrdinalIgnoreCase) &&
+                Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any())
+            {
+                Directory.Delete(folder);
             }
         }
 

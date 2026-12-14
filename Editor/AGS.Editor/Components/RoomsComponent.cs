@@ -710,20 +710,11 @@ namespace AGS.Editor.Components
         /// </summary>
         private Room CreateEmptyRoom(int roomNumber, bool genScript, List<Bitmap> backgrounds, List<Bitmap> masks)
         {
-            Room room = new Room(roomNumber);
-            var gameSettings = _agsEditor.CurrentGame.Settings;
-            room.GameID = gameSettings.UniqueID;
-            room.Width = gameSettings.CustomResolution.Width;
-            room.Height = gameSettings.CustomResolution.Height;
-            room.MaskResolution = gameSettings.DefaultRoomMaskResolution;
-            room.ColorDepth = (int)gameSettings.ColorDepth * 8; // from bytes to bits per pixel
-            room.BackgroundCount = 1;
-            room.RightEdgeX = room.Width - 1;
-            room.BottomEdgeY = room.Height - 1;
-
-            if (genScript)
+            // The blank room's data, as the core makes it for a command (RoomList.NewRoom)
+            Room room = RoomList.Blank(_agsEditor.CurrentGame, roomNumber);
+            if (!genScript)
             {
-                room.Script = new Script(room.ScriptFileName, "// room script file", false);
+                room.Script = null;
             }
 
             if (backgrounds != null)
@@ -1556,6 +1547,19 @@ namespace AGS.Editor.Components
 
         public override void ListChangedByCommand(object holder, object item, bool removed)
         {
+            // A room that a command made or deleted (its files are the next save's): the tree; a deleted one's pane and
+            // script pane closed without a question, as the room is gone from the game with what it held
+            IRoom room = item as IRoom;
+            if (room != null && holder == _agsEditor.CurrentGame)
+            {
+                if (removed)
+                {
+                    UnloadRoom(room);
+                    CloseRoomScriptEditorIfOpen(room.Number);
+                }
+                RePopulateTreeView(_guiController.ProjectTree.SelectedNodeID ?? TOP_LEVEL_COMMAND_ID);
+                return;
+            }
             // A room object of the pane's room, a character whose starting room is the pane's (a removed one keeps it)
             RoomSettingsEditor pane = _roomSettings?.Control as RoomSettingsEditor;
             Character character = item as Character;

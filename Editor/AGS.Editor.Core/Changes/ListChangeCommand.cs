@@ -161,6 +161,14 @@ namespace AGS.Editor
         /// </summary>
         public int Renumbered { get; private set; }
 
+        /// <summary>
+        /// For a room's delete, after Do: the characters that started in it, which have no starting room now (-1).
+        /// </summary>
+        public IReadOnlyList<Character> CharactersWithoutRoom
+        {
+            get { return _elements.Where(e => e.Place != null).SelectMany(e => e.Place.CharactersWithoutRoom).ToList().AsReadOnly(); }
+        }
+
         public string Description
         {
             get { return _description; }

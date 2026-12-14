@@ -149,7 +149,7 @@ namespace AGS.Editor
         public const string SPEECH_HELP = "You create voice speech files by placing them in the Speech sub-folder in explorer, and they must have special names corresponding to the line of text that they represent.\n\nPlease look up 'Voice Speech' in the help file for details.";
 
         // What New makes in each list that the tree shows as a node, with the WinForms menus' labels; the audio clips
-        // (a file to choose), rooms and fonts are not made here
+        // (a file to choose) and fonts are not made here; a room is made blank, its number the first free one
         private static readonly Dictionary<string, KeyValuePair<string, string>[]> NewOfList = new Dictionary<string, KeyValuePair<string, string>[]>
         {
             { "Characters", new[] { new KeyValuePair<string, string>("New character", null) } },
@@ -162,6 +162,7 @@ namespace AGS.Editor
             { "Cursors", new[] { new KeyValuePair<string, string>("New Cursor", null) } },
             { "AudioClipTypes", new[] { new KeyValuePair<string, string>("New audio type", null) } },
             { "Translations", new[] { new KeyValuePair<string, string>("New translation", null) } },
+            { "Rooms", new[] { new KeyValuePair<string, string>("New room", null) } },
         };
 
         // The lists without folders that the tree shows as a node of their own

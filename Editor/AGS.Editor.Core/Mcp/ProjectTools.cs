@@ -34,7 +34,7 @@ namespace AGS.Editor
             "of the event's default name. An object's custom properties are its child object at its path with /Properties " +
             "added; the custom property schema is the list PropertySchema. picture shows sprites, by number, script name or folder; import_sprites and replace_sprites change " +
             "them from picture files (one step for undo; save_all writes acsprset.spr). Changed in the editor, not through " +
-            "this server: a room's number, mask resolution, backgrounds and masks; fonts, rooms and folders made or " +
+            "this server: a room's number, mask resolution, backgrounds and masks; fonts and folders made or " +
             "deleted. An element's files change at save_all. A change stays in the editor's " +
             "memory until save_all (compile and build save first); undo and redo take it back and make it again, as Undo " +
             "and Redo in the editor's File menu do. Scripts are files (.asc and .ash, the dialogs' .dasc in the Dialogs " +
@@ -409,7 +409,7 @@ namespace AGS.Editor
                 Title = "Create elements",
                 Description = "Makes elements as the editor's New does (its defaults, the next ID, the first free script name), at " +
                     "the end of the list or folder, then sets their values as set does. All or nothing, one step that undo takes " +
-                    "back; unsaved until save_all, which writes the files of a new dialog, script module or translation. Returns " +
+                    "back; unsaved until save_all, which writes the files of a new dialog, script module, translation or room. Returns " +
                     "each one's path, id, name, type and set's changes.",
                 Properties = new JObject
                 {
@@ -418,10 +418,12 @@ namespace AGS.Editor
                         "a room's Objects (Rooms/3/Objects), Cursors, AudioClipTypes, TextParser (a word in a new word group), a " +
                         "dialog's Options (Dialogs/dMerchant/Options; the dialog's script, a file, gets no @N entry point), " +
                         "GlobalVariables, PropertySchema (the custom properties), Dialogs, ScriptModules (a header and a " +
-                        "script, at the top of the folder), Translations, AudioClips (without a source; set SourceFileName)."),
+                        "script, at the top of the folder), Translations, AudioClips (without a source; set SourceFileName), Rooms (a " +
+                        "blank room of the game's size, its number the first free one from 1, its background black and its masks " +
+                        "empty)."),
                     ["type"] = StringArgument("For GUIs: NormalGUI or TextWindowGUI. For a GUI's Controls: GUIButton, GUILabel, " +
                         "GUITextBox, GUIListBox, GUISlider or GUIInventory, made at 0, 0, 40 by 20. Left out for the other lists."),
-                    ["folder"] = StringArgument("For Characters, InventoryItems, GUIs and Views: a folder as list gives it; left out " +
+                    ["folder"] = StringArgument("For Characters, InventoryItems, GUIs, Views and Rooms: a folder as list gives it; left out " +
                         "or \"\" for the root."),
                     ["values"] = new JObject
                     {
@@ -444,7 +446,8 @@ namespace AGS.Editor
                     "renumbered: how many got a new ID.",
                 Properties = new JObject
                 {
-                    ["path"] = StringArgument("The element: Characters/cGuard, Views/VGUARD/Loops/0/Frames/2."),
+                    ["path"] = StringArgument("The element: Characters/cGuard, Views/VGUARD/Loops/0/Frames/2, Rooms/5 (the characters " +
+                        "that start in a room deleted start in none; charactersWithoutRoom names them)."),
                 },
                 Required = new[] { "path" },
                 Run = Delete,
@@ -1701,6 +1704,10 @@ namespace AGS.Editor
             Dictionary<string, JToken> before = PropertyValues(settings, described);
             frontEnd.Changes.Execute(command);
             var result = new JObject { ["deleted"] = deleted, ["renumbered"] = command.Renumbered };
+            if (command.CharactersWithoutRoom.Count > 0)
+            {
+                result["charactersWithoutRoom"] = new JArray(command.CharactersWithoutRoom.Select(c => EntityPaths.PathOf(frontEnd.Game, c)));
+            }
             var alsoChanged = new JArray();
             foreach (KeyValuePair<string, JToken> after in PropertyValues(settings, described))
             {

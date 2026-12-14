@@ -347,7 +347,7 @@ namespace AGS.Editor
             Assert.That(MenuHeaders(Node("Audio", "Types")), Is.EqualTo(new[] { "New audio type" }));
             Assert.That(MenuHeaders(Node("Audio")).Take(1), Is.EqualTo(new[] { MainWindowViewModel.NEW_FOLDER }), "then the audio's actions");
             Assert.That(MenuHeaders(Node("General Settings")), Is.Empty);
-            Assert.That(MenuHeaders(Node("Rooms").Children.First(n => n.Item is IRoom)), Is.Empty);
+            Assert.That(MenuHeaders(Node("Rooms").Children.First(n => n.Item is IRoom)), Is.EqualTo(new[] { MainWindowViewModel.DELETE }), "a room");
             Assert.That(MenuEntry(CharacterNode("cOne"), MainWindowViewModel.RENAME).Gesture, Is.EqualTo("F2"));
             Assert.That(MenuEntry(CharacterNode("cOne"), MainWindowViewModel.DELETE).Gesture, Is.EqualTo("Delete"));
         }

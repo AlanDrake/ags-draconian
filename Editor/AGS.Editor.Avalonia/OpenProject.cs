@@ -136,7 +136,7 @@ namespace AGS.Editor
             }
 
             // The rooms' scripts, which ProjectFile.Save leaves to the program (the WinForms editor's rooms component
-            // writes them): each modified one that can be written
+            // writes them): each modified one that can be written, into its room's folder (a new room's is made then)
             public bool BeforeSave(Game game)
             {
                 foreach (IRoom room in game.RootRoomFolder.AllItemsFlat)
@@ -144,6 +144,7 @@ namespace AGS.Editor
                     if (room.Script != null && room.Script.Modified &&
                         FileOperations.CanWriteFiles(new[] { room.Script.FileName }, _messages))
                     {
+                        Directory.CreateDirectory(room.Directory);
                         room.Script.SaveToDisk();
                     }
                 }

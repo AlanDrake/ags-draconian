@@ -7,8 +7,8 @@ namespace AGS.Editor
     /// list kept in folders, null for another list), its index in the folder or the list, its ID, and for a GUI's
     /// control its z-order (null: the control's own). What Insert and Remove return also says whether the ID is
     /// among the game's free IDs (a view's, which a new view takes first) and, from Remove, how many other elements
-    /// got a new ID, which settings that name a GUI by its ID it made 0 (none) and which audio folders it gave the first
-    /// audio type.
+    /// got a new ID, which settings that name a GUI by its ID it made 0 (none), which audio folders it gave the first
+    /// audio type and which characters it gave no starting room.
     /// </summary>
     public sealed class ListPlace
     {
@@ -18,8 +18,10 @@ namespace AGS.Editor
         }
 
         internal ListPlace(object folder, int index, int id, int? zOrder, bool idFree, int renumbered,
-            IReadOnlyDictionary<string, int> settingsMadeNone = null, IReadOnlyList<object> foldersMadeFirstType = null)
+            IReadOnlyDictionary<string, int> settingsMadeNone = null, IReadOnlyList<object> foldersMadeFirstType = null,
+            IReadOnlyList<AGS.Types.Character> charactersWithoutRoom = null)
         {
+            CharactersWithoutRoom = charactersWithoutRoom ?? new AGS.Types.Character[0];
             SettingsMadeNone = settingsMadeNone ?? new Dictionary<string, int>();
             FoldersMadeFirstType = foldersMadeFirstType ?? new object[0];
             Folder = folder;
@@ -61,5 +63,11 @@ namespace AGS.Editor
         /// type, which it gave the first type. Insert gives each of them the type back. Empty elsewhere.
         /// </summary>
         public IReadOnlyList<object> FoldersMadeFirstType { get; }
+
+        /// <summary>
+        /// From a room's Remove: the characters that started in the room, which it gave no starting room (-1). Insert
+        /// gives the room back to each of them that still has none. Empty elsewhere.
+        /// </summary>
+        public IReadOnlyList<AGS.Types.Character> CharactersWithoutRoom { get; }
     }
 }

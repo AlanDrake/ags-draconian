@@ -171,7 +171,8 @@ namespace AGS.Editor
             Assert.That(NewLabels(NodeOf("Cursors")), Is.EqualTo(new[] { "New Cursor" }));
             Assert.That(NewLabels(NodeOf("AudioTypesFolderNode")), Is.EqualTo(new[] { "New audio type" }));
             Assert.That(NewLabels(NodeOf("Translations")), Is.EqualTo(new[] { "New translation" }));
-            foreach (string id in new[] { "AGSAudioClips", "Rooms", "Fonts", "GeneralSettings", "TextParser", "Cur1", "Rom1", "Plugins" })
+            Assert.That(NewLabels(NodeOf("Rooms")), Is.EqualTo(new[] { "New room" }));
+            foreach (string id in new[] { "AGSAudioClips", "Fonts", "GeneralSettings", "TextParser", "Cur1", "Rom1", "Plugins" })
             {
                 Assert.That(NewLabels(NodeOf(id)), Is.Empty, id);
             }
@@ -226,10 +227,11 @@ namespace AGS.Editor
         [Test]
         public void ADeleteOfSeveralNodesLeavesOutWhatADeletedFolderHolds()
         {
-            foreach (string id in new[] { "Characters", "GeneralSettings", "Rom1", "Roe1", "Cursors", "AudioTypesFolderNode", "Fonts", "ScriptsCmd" })
+            foreach (string id in new[] { "Characters", "GeneralSettings", "Roe1", "Cursors", "AudioTypesFolderNode", "Fonts", "ScriptsCmd" })
             {
                 Assert.That(ProjectTreeCommands.CanDelete(_game, NodeOf(id)), Is.False, id);
             }
+            Assert.That(ProjectTreeCommands.CanDelete(_game, NodeOf("Rom1")), Is.True, "a room");
             Assert.That(ProjectTreeCommands.CanDelete(_game, Node("Characters/cOne")), Is.True);
             Assert.That(ProjectTreeCommands.CanDelete(_game, NodeOf("Cur1")), Is.True, "refused by DeleteRefusal: a built-in cursor");
             Assert.That(ProjectTreeCommands.DeleteRefusal(_game, new[] { NodeOf("Cur1") }), Does.Contain("built-in"));
@@ -250,7 +252,7 @@ namespace AGS.Editor
             _stack.Undo();
             Assert.That(_game.Characters.Count, Is.EqualTo(count));
 
-            Assert.That(Assert.Throws<AGSEditorException>(() => ProjectTreeCommands.Delete(_game, new[] { NodeOf("Rom1") })).Message,
+            Assert.That(Assert.Throws<AGSEditorException>(() => ProjectTreeCommands.Delete(_game, new[] { NodeOf("Roe1") })).Message,
                 Does.Contain("not deleted"));
         }
 

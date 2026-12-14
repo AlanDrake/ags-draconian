@@ -11,7 +11,8 @@ namespace AGS.Editor
     /// The images of a room held in memory, one object per Room instance (Of; a room let go takes its images
     /// with it): its four masks as PaletteImage, each read from its file at its first use, changed in place by
     /// the commands (MaskChangeCommand) and marked as differing from its file, which the room's save writes
-    /// (ProjectRooms.SaveModifiedRooms). A room's paths are relative to the project's folder, the current
+    /// (ProjectRooms.SaveModifiedRooms); and the backgrounds that commands changed, as their PNG files' bytes until the
+    /// save. A room's paths are relative to the project's folder, the current
     /// directory. A read changes nothing: a mask is held as its file has it, values above the mask's limit and
     /// another size than the room gives it included. The WinForms room pane holds the images of its room as
     /// its own Bitmaps and saves them itself.
@@ -31,6 +32,8 @@ namespace AGS.Editor
 
         private readonly Game _game;
         private readonly Dictionary<RoomAreaMaskType, Mask> _masks = new Dictionary<RoomAreaMaskType, Mask>();
+        // The backgrounds that commands changed, as their PNG files' bytes, by number
+        private readonly SortedDictionary<int, byte[]> _backgrounds = new SortedDictionary<int, byte[]>();
 
         // A mask as read (Image; null when its file is no palette PNG, then Refusal says why), its mark and the
         // count of its changes
@@ -194,7 +197,34 @@ namespace AGS.Editor
         /// </summary>
         public IReadOnlyList<string> ChangedFiles
         {
-            get { return MaskTypes.Where(MaskChanged).Select(type => Room.GetMaskFileName(type)).ToList().AsReadOnly(); }
+            get
+            {
+                return _backgrounds.Keys.Select(Room.GetBackgroundFileName).Concat(MaskTypes.Where(MaskChanged).Select(type => Room.GetMaskFileName(type)))
+                    .ToList().AsReadOnly();
+            }
+        }
+
+        /// <summary>
+        /// The background of the number as the bytes of its PNG file, when a command changed it (held until the save,
+        /// which writes them); null when its file has it.
+        /// </summary>
+        public byte[] BackgroundBytes(int number)
+        {
+            byte[] bytes;
+            return _backgrounds.TryGetValue(number, out bytes) ? bytes : null;
+        }
+
+        // A command gave the background of the number these PNG file's bytes; null: its file has it again
+        internal void SetBackground(int number, byte[] png)
+        {
+            if (png == null)
+            {
+                _backgrounds.Remove(number);
+            }
+            else
+            {
+                _backgrounds[number] = png;
+            }
         }
 
         // A command changed the mask: marked, and its version grows
@@ -227,12 +257,18 @@ namespace AGS.Editor
             {
                 mask.Changed = false;
             }
+            _backgrounds.Clear();
         }
 
         // Writes each marked mask with the game's palette (every entry opaque, as the WinForms editor writes a
         // mask) and clears its mark; throws what a write throws, and the masks not yet written stay marked
         internal void WriteChanged()
         {
+            foreach (int number in _backgrounds.Keys.ToList())
+            {
+                File.WriteAllBytes(Room.GetBackgroundFileName(number), _backgrounds[number]);
+                _backgrounds.Remove(number);
+            }
             Color[] palette = _game.Palette.Select(entry => Color.FromArgb(255, entry.Color)).ToArray();
             foreach (RoomAreaMaskType type in MaskTypes.Where(MaskChanged))
             {

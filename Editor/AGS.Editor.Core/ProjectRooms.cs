@@ -309,7 +309,8 @@ namespace AGS.Editor
         /// <summary>
         /// Writes each held room that is modified, but the rooms that the host writes in its BeforeSave (the room
         /// of its pane, with its images): the room's folder made when it is missing, its images that commands
-        /// changed (RoomImages.ChangedFiles; each one's mark cleared once it is written), then its data.xml. A
+        /// changed (RoomImages.ChangedFiles; each one's mark cleared once it is written), its script when it is
+        /// modified (a new room's: a front end writes the scripts of its panes before), then its data.xml. A
         /// read-only file, a refused name or a failed write is reported and the room stays modified, with the
         /// marks of the images not written. Returns false when a room was not written.
         /// </summary>
@@ -325,6 +326,11 @@ namespace AGS.Editor
                     files.AddRange(images.ChangedFiles);
                 }
                 files.Add(room.DataFileName);
+                bool script = room.Script != null && room.Script.Modified;
+                if (script)
+                {
+                    files.Add(room.Script.FileName);
+                }
                 if (!FileOperations.CanWriteFiles(files, host))
                 {
                     saved = false;
@@ -340,6 +346,10 @@ namespace AGS.Editor
                         if (images != null)
                         {
                             images.WriteChanged();
+                        }
+                        if (script)
+                        {
+                            room.Script.SaveToDisk();
                         }
                         ProjectRooms.SaveData(game, room, errors);
                     }

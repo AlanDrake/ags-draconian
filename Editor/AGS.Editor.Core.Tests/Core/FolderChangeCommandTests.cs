@@ -128,8 +128,7 @@ namespace AGS.Editor
             Assert.That(_game.RootCharacterFolder.SubFolders.Single().SubFolders.Single().Items.Single(), Is.SameAs(interactive));
         }
 
-        // Every element's refusal is asked before anything is deleted: the player character; a folder of a list whose
-        // elements delete does not take yet is refused with what it holds
+        // Every element's refusal is asked before anything is deleted: the player character
         [Test]
         public void ADeleteWithContentsIsRefusedBeforeAnythingIsDeleted()
         {
@@ -141,10 +140,6 @@ namespace AGS.Editor
                 Does.Contain("player character"));
             Assert.That(_game.Characters.Count, Is.EqualTo(count));
 
-            _stack.Execute(FolderChangeCommand.Create(_game, "Folders/Rooms", "Town"));
-            _stack.Execute(MoveCommand.Create(_game, "Rooms/1", "Folders/Rooms/Town", 0));
-            Assert.That(Assert.Throws<AGSEditorException>(() => FolderChangeCommand.DeleteWithContents(_game, "Folders/Rooms/Town")).Message,
-                Does.Contain("1 of the Rooms, which delete does not take"));
         }
 
         // Two folders of one parent never get one name: a new folder, a rename, the undo of a delete of a folder whose

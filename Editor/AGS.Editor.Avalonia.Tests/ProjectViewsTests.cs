@@ -364,6 +364,30 @@ namespace AGS.Editor
             Assert.That(document.Outlines().Select(outline => outline.Name), Is.EqualTo(new[] { "oDoor, A door (ID 0)" }));
         }
 
+        // A room made by a command is in the tree and opens; its delete closes its document, and the undo does not
+        // open it again
+        [AvaloniaTest]
+        public void ARoomMadeAndDeletedByACommandIsInTheTreeAndItsDocumentCloses()
+        {
+            Show();
+            Model.Project.Changes.Execute(ListChangeCommand.Create(Model.Project.Game, "Rooms", null, null,
+                new List<IList<KeyValuePair<string, object>>> { new List<KeyValuePair<string, object>>() }));
+            Settle();
+            int number = Model.Project.Game.Rooms.Max(r => r.Number);
+            Assert.That(EditRoomNode(number), Is.Not.Null);
+            RoomDocumentViewModel document = Model.OpenRoom(number);
+            Assert.That(Model.Documents, Does.Contain(document));
+            Assert.That(document.Images.ChangedFiles.Count, Is.EqualTo(5), "its background and masks, until the save");
+
+            Model.Project.Changes.Execute(ListChangeCommand.Delete(Model.Project.Game, "Rooms/" + number));
+            Settle();
+            Assert.That(Model.Documents, Does.Not.Contain(document));
+            Model.Undo();
+            Settle();
+            Assert.That(Model.Documents, Does.Not.Contain(document));
+            Assert.That(EditRoomNode(number), Is.Not.Null);
+        }
+
         [AvaloniaTest]
         public void AHiddenItemIsNotDrawn()
         {

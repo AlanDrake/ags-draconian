@@ -1117,7 +1117,8 @@ namespace AGS.Editor
                 },
             },
             // The game's list of rooms (Game.agf), which reads no file; an element is the whole room, held in
-            // memory (ProjectRooms.Open)
+            // memory (ProjectRooms.Open). A new room is blank and the first free number from 1 (RoomList); a delete takes
+            // the held room with it and owes its files, and gives the characters that start in it no room
             new Collection
             {
                 Name = "Rooms",
@@ -1133,6 +1134,12 @@ namespace AGS.Editor
                     return game.HeldRooms.TryGetValue(((IRoom)item).Number, out held) ? held : null;
                 },
                 TypeName = item => typeof(Room).Name,
+                New = (game, holder, type) => RoomList.NewRoom(game, RoomList.FirstFreeNumber(game)),
+                FolderEnd = (game, folder, id) => FolderEnd<IRoom, UnloadedRoomFolder>(game.RootRoomFolder, "Rooms", folder, id),
+                Insert = (game, holder, item, place) => RoomList.Insert(game, (Room)item, place),
+                Remove = (game, holder, item, insertedAt) => RoomList.Remove(game, (Room)item),
+                InsertRefusal = (game, holder, item, place) => FolderGone<IRoom, UnloadedRoomFolder>(game.RootRoomFolder, place) ??
+                    (game.FindRoomByID(((IRoom)item).Number) != null ? "the room number " + ((IRoom)item).Number + " was taken" : null),
             },
             // The scripts and headers one by one, by their files' names
             new Collection
@@ -2026,6 +2033,11 @@ namespace AGS.Editor
                 return new[] { ProjectDocument.Script(script.FileName) };
             }
             Room room = ProjectRooms.RoomOf(target);
+            if (room != null && target == room && !propertyNames.Any())
+            {
+                // Made or deleted: Game.agf lists it, and its files are made or removed
+                return new[] { ProjectDocument.Game, ProjectDocument.Room(room.Number) };
+            }
             if (room != null)
             {
                 var documents = new List<ProjectDocument>();
