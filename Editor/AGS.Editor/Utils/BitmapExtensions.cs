@@ -694,7 +694,7 @@ namespace AGS.Editor
         }
 
         /// <summary>
-        /// Gives a scaled deep copy of the input image.
+        /// Gives a scaled deep copy of the input image (MaskDrawing.Scale).
         /// </summary>
         /// <param name="bmp">The image to copy and scale.</param>
         /// <param name="width">Scale the image to this width.</param>
@@ -707,24 +707,11 @@ namespace AGS.Editor
             if (height <= 0) throw new ArgumentException("Scale factor must be greater than 0.", nameof(height));
 
             Bitmap res = new Bitmap(width, height, bmp.PixelFormat) { Palette = bmp.Palette };
-            int bmpRowPaddedWidth = bmp.GetStride();
             int resRowPaddedWidth = res.GetStride();
-            byte[] resultRawData = new byte[resRowPaddedWidth * height];
-            byte[] bmpRawData = bmp.GetRawData();
+            byte[] resultRawData = new byte[resRowPaddedWidth * height]; // padded area 0
 
-            // Nearest Neighbor Interpolation
-            double ratioWidth = (double)bmp.Width / width;
-            double ratioHeight = (double)bmp.Height / height;
-            int[] rowMap =
-                Enumerable.Range(0, width).Select(i => (int)Math.Floor((double)(i * ratioWidth))).ToArray();
-            int[] columnMap =
-                Enumerable.Range(0, height).Select(i => (int)Math.Floor((double)(i * ratioHeight))).ToArray();
-
-            for (int y = 0; y < height; y++)
-                for (int x = 0; x < resRowPaddedWidth; x++)
-                    resultRawData[(resRowPaddedWidth * y) + x] = x < width
-                        ? bmpRawData[(bmpRowPaddedWidth * columnMap[y]) + rowMap[x]]
-                        : (byte)0; // Padded area 0
+            // Nearest Neighbor Interpolation, as crmbuild scales a mask
+            MaskDrawing.Scale(bmp.GetRawData(), bmp.GetStride(), bmp.Width, bmp.Height, resultRawData, resRowPaddedWidth, width, height);
 
             res.SetRawData(resultRawData);
             return res;

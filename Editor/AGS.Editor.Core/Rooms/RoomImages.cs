@@ -115,6 +115,81 @@ namespace AGS.Editor
         }
 
         /// <summary>
+        /// The area at a room point, as the pick tool selects it: the mask's value at the point times the mask's
+        /// scale (Room.GetMaskScale); 0 outside the mask and for a mask that is not there.
+        /// </summary>
+        public int AreaAt(RoomAreaMaskType type, Point roomPoint)
+        {
+            PaletteImage image = MaskImage(type);
+            double scale = Room.GetMaskScale(type);
+            int x = (int)(roomPoint.X * scale), y = (int)(roomPoint.Y * scale);
+            if (image == null || x < 0 || y < 0 || x >= image.Width || y >= image.Height)
+            {
+                return 0;
+            }
+            return image.Indices[y * image.Width + x];
+        }
+
+        /// <summary>
+        /// The command that puts the indices of a palette PNG file (any bit depth: PaletteImage.Read) into the
+        /// mask, its values at or above the mask's limit (Room.GetMaskMaxColor) cleared to 0, whose count is
+        /// cleared; null when the mask already holds them. Its palette is not taken: a mask is written with the
+        /// game's. Throws an AGSEditorException, the mask unchanged, for a file that is no palette PNG or cannot be
+        /// read, or of another size than the mask's (both sizes in the text), and for a mask that is not there.
+        /// </summary>
+        public MaskChangeCommand ImportMask(RoomAreaMaskType type, string file, out int cleared)
+        {
+            cleared = 0;
+            PaletteImage mask = MaskImage(type);
+            if (mask == null)
+            {
+                throw new AGSEditorException(MaskRefusal(type));
+            }
+            PaletteImage imported;
+            try
+            {
+                imported = PaletteImage.Read(file);
+            }
+            catch (System.Exception ex) when (ex is System.IO.InvalidDataException || ex is IOException || ex is System.UnauthorizedAccessException)
+            {
+                throw new AGSEditorException("The " + MaskChangeCommand.MaskName(type) + " mask cannot be imported: " +
+                    ex.Message + (ex is System.IO.InvalidDataException ? " (a mask is a palette PNG: an image of 8 bits or fewer with a palette)" : ""), ex);
+            }
+            if (imported.Width != mask.Width || imported.Height != mask.Height)
+            {
+                throw new AGSEditorException(string.Format("{0} cannot be imported as the {1} mask of room {2}: it is {3} x {4}, " +
+                    "and the mask is {5} x {6} (the room's size at its mask resolution).", file, MaskChangeCommand.MaskName(type),
+                    Room.Number, imported.Width, imported.Height, mask.Width, mask.Height));
+            }
+            int max = Room.GetMaskMaxColor(type);
+            byte[] indices = imported.Indices;
+            for (int i = 0; i < indices.Length; ++i)
+            {
+                if (indices[i] >= max)
+                {
+                    indices[i] = 0;
+                    cleared++;
+                }
+            }
+            return MaskChangeCommand.Between(_game, Room, type, mask.Indices, indices, null, "Import " +
+                MaskChangeCommand.MaskName(type) + " of room " + Room.Number + " from " + Path.GetFileName(file));
+        }
+
+        /// <summary>
+        /// Writes the mask as it is held, its palette included, to a palette PNG file (PaletteImage.Write). Throws
+        /// an AGSEditorException for a mask that is not there, and what the write throws.
+        /// </summary>
+        public void ExportMask(RoomAreaMaskType type, string file)
+        {
+            PaletteImage mask = MaskImage(type);
+            if (mask == null)
+            {
+                throw new AGSEditorException(MaskRefusal(type));
+            }
+            mask.Write(file);
+        }
+
+        /// <summary>
         /// The files that the room's save writes: those of the marked masks.
         /// </summary>
         public IReadOnlyList<string> ChangedFiles

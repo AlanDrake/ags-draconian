@@ -6,10 +6,11 @@ namespace AGS.Editor
 {
     /// <summary>
     /// The drawing of a room's mask, for both editors: a line, a filled rectangle and a flood fill over the
-    /// indices of an 8-bit image, a byte a pixel in rows of stride bytes, width by height. A point is in room
-    /// coordinates and is scaled to the mask (scale: Room.GetMaskScale; a mask pixel is (int)(coordinate *
-    /// scale)); what falls outside the mask is not drawn, never an error. Each function returns the rectangle of
-    /// the mask's pixels whose value it changed, empty when it changed none.
+    /// indices of an 8-bit image, a byte a pixel in rows of stride bytes, width by height, and its scaling to
+    /// another size. A point of a drawing is in room coordinates and is scaled to the mask (scale:
+    /// Room.GetMaskScale; a mask pixel is (int)(coordinate * scale)); what falls outside the mask is not drawn,
+    /// never an error. Each drawing returns the rectangle of the mask's pixels whose value it changed, empty when
+    /// it changed none.
     /// </summary>
     public static class MaskDrawing
     {
@@ -101,6 +102,26 @@ namespace AGS.Editor
                 }
             }
             return changed.Bounds;
+        }
+
+        /// <summary>
+        /// Scales a mask to another size by the nearest pixel, as crmbuild scales a mask (ScaleMask in
+        /// Tools/data/room_build.cpp: target pixel x takes source pixel x * width / targetWidth, in integers), so that a
+        /// build does not scale it again: from the source's pixels (rows of sourceStride bytes) into the target's
+        /// (rows of targetStride bytes, the padding left as it is).
+        /// </summary>
+        public static void Scale(byte[] source, int sourceStride, int width, int height, byte[] target, int targetStride,
+            int targetWidth, int targetHeight)
+        {
+            for (int y = 0; y < targetHeight; ++y)
+            {
+                int from = (int)((long)y * height / targetHeight) * sourceStride;
+                int to = y * targetStride;
+                for (int x = 0; x < targetWidth; ++x)
+                {
+                    target[to + x] = source[from + (int)((long)x * width / targetWidth)];
+                }
+            }
         }
 
         // Writes the color into pixels and keeps the bounds of those whose value it changed

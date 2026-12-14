@@ -2231,7 +2231,7 @@ namespace AGS.Editor.Components
 
             Bitmap mask = _maskCache[maskType].Image;
 
-            if (x < 0 || y < 0 || x > mask.Width || y > mask.Height) return 0;
+            if (x < 0 || y < 0 || x >= mask.Width || y >= mask.Height) return 0;
 
             return mask.GetRawData()[(y * mask.GetStride()) + x];
         }

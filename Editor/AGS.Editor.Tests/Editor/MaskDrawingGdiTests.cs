@@ -10,7 +10,7 @@ namespace AGS.Editor
     /// The core's mask drawing (MaskDrawing) against the WinForms editor's IndexedGraphics on an 8-bit Bitmap,
     /// whose rows are padded to four bytes: the same lines (the eight octants, a point, ends outside the mask),
     /// rectangles (given by either pair of corners, outside the mask in part) and fills give the same indices, at
-    /// the mask scales of the resolutions 1 to 4.
+    /// the mask scales of the resolutions 1 to 4. And ScaleIndexed gives the core's scaling (MaskDrawing.Scale).
     /// </summary>
     [TestFixture]
     public class MaskDrawingGdiTests
@@ -117,6 +117,23 @@ namespace AGS.Editor
                 Compare("rectangle " + rect[0] + " to " + rect[1],
                     g => g.FillRectangle(4, rect[0], rect[1], scale),
                     (pixels, stride) => MaskDrawing.FillRectangle(pixels, stride, WIDTH, HEIGHT, 4, rect[0], rect[1], scale));
+            }
+        }
+
+        // The WinForms editor's mask scaling (a new mask resolution) is the core's, through padded rows both ways
+        [TestCase(11, 8)]
+        [TestCase(46, 34)]
+        [TestCase(7, 17)]
+        public void ScaleIndexedIsTheCoresScale(int width, int height)
+        {
+            using (Bitmap bitmap = PatternBitmap())
+            using (Bitmap scaled = bitmap.ScaleIndexed(width, height))
+            {
+                int stride = scaled.GetStride();
+                byte[] expected = new byte[stride * height];
+                MaskDrawing.Scale(bitmap.GetRawData(), bitmap.GetStride(), WIDTH, HEIGHT, expected, stride, width, height);
+                Assert.That(scaled.GetRawData(), Is.EqualTo(expected));
+                Assert.That(scaled.GetRawData()[(height - 1) * stride + width - 1], Is.EqualTo(Pattern((width - 1) * WIDTH / width, (height - 1) * HEIGHT / height)));
             }
         }
 
