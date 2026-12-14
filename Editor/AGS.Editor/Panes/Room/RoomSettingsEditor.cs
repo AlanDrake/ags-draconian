@@ -58,6 +58,11 @@ namespace AGS.Editor
         }
 
         /// <summary>
+        /// The layer tree over the layers, which the room's design-time user file is read into and written from.
+        /// </summary>
+        public RoomLayerTree LayerTree { get { return _layerTree; } }
+
+        /// <summary>
         /// Tells whether a layer is visible by the user's choice, not only for the selection:
         /// what the room's design-time user file keeps.
         /// </summary>

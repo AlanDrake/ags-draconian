@@ -111,6 +111,14 @@ namespace AGS.Editor.Panes.Room
         public RoomLayerNode Root { get; private set; }
 
         /// <summary>
+        /// The layers, in their order.
+        /// </summary>
+        public IReadOnlyList<IRoomLayer> Layers
+        {
+            get { return _layers; }
+        }
+
+        /// <summary>
         /// Builds the nodes again from the layers' current items, names and item states.
         /// Nodes from an earlier build are not updated: look them up again by key.
         /// </summary>

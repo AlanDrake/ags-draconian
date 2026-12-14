@@ -882,6 +882,32 @@ namespace AGS.Editor.Components
 			}
         }
 
+        // Reads the loaded room's design-time user file into the pane's layers, then selects what it stores; a file
+        // that cannot be read is a message, and changes nothing
+        private void LoadDesignData(RoomSettingsEditor editor)
+        {
+            string selectedPath;
+            string error = RoomDesignData.Load(_loadedRoom.UserFileName, editor.LayerTree, out selectedPath);
+            if (error != null)
+            {
+                _guiController.ShowMessage(error, MessageBoxIcon.Warning);
+            }
+            else if (selectedPath != null)
+            {
+                editor.TrySelectNodeByPath(selectedPath);
+            }
+        }
+
+        // Writes the loaded room's design-time user file from the pane's layers; a write that fails is a warning
+        private void SaveDesignData(RoomSettingsEditor editor, CompileMessages errors)
+        {
+            string warning = RoomDesignData.Save(_loadedRoom.UserFileName, editor.LayerTree, editor.SelectedNodePath);
+            if (warning != null)
+            {
+                errors.Add(new CompileWarning(warning));
+            }
+        }
+
         private bool SaveRoomComponentsAndShowErrors(Room room, RoomSettingsEditor editor, bool onlyIfModified)
         {
             CompileMessages errors = new CompileMessages();
@@ -890,7 +916,7 @@ namespace AGS.Editor.Components
             // in the editor class, therefore we need an instance on one to do this.
             if (editor != null && (editor.DesignModified || !onlyIfModified))
             {
-                RoomDesignData.SaveToUserFile(_loadedRoom, editor, errors);
+                SaveDesignData(editor, errors);
                 editor.DesignModified = false;
             }
 
@@ -1395,7 +1421,7 @@ namespace AGS.Editor.Components
             _roomSettings.SelectedPropertyGridObject = _loadedRoom;
             editor.SaveRoom += RoomEditor_SaveRoom;
             editor.AbandonChanges += RoomsComponent_AbandonChanges;
-            RoomDesignData.LoadFromUserFile(_loadedRoom, editor);
+            LoadDesignData(editor);
             editor.RefreshLayersTree();
             // Reset the Modified flag in case initialization triggered some events
             editor.DesignModified = false;
@@ -2538,7 +2564,7 @@ namespace AGS.Editor.Components
             RoomSettingsEditor pane = _roomSettings?.Control as RoomSettingsEditor;
             if (pane != null && !pane.IsDisposed && pane.DesignModified)
             {
-                RoomDesignData.SaveToUserFile(_loadedRoom, pane, new CompileMessages());
+                SaveDesignData(pane, new CompileMessages());
                 pane.DesignModified = false;
             }
             if (LoadDifferentRoom(FindRoomByID(roomNumber), askToSave: false) && shown)
