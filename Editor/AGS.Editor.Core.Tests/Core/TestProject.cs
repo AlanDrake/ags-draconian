@@ -220,7 +220,8 @@ namespace AGS.Editor
             return ProjectRooms.DataBytes(room).SequenceEqual(asRead) && MasksAreCurrent(room);
         }
 
-        // The room's masks (RoomImages) hold the indices of their files; a missing file is an empty mask
+        // The room's masks (RoomImages) hold the indices of their files, a missing file an empty mask, and its backgrounds
+        // that commands changed the bytes of theirs
         private bool MasksAreCurrent(Room room)
         {
             RoomImages images = RoomImages.Of(Game, room);
@@ -234,6 +235,16 @@ namespace AGS.Editor
                 string file = room.GetMaskFileName(type);
                 byte[] onDisk = File.Exists(file) ? PaletteImage.Read(file).Indices : new byte[mask.Indices.Length];
                 if (!onDisk.SequenceEqual(mask.Indices))
+                {
+                    return false;
+                }
+            }
+            // A background a command changed holds its file's bytes
+            for (int number = 0; number < Types.Room.MAX_BACKGROUNDS; ++number)
+            {
+                byte[] held = images.BackgroundBytes(number);
+                string file = room.GetBackgroundFileName(number);
+                if (held != null && (!File.Exists(file) || !File.ReadAllBytes(file).SequenceEqual(held)))
                 {
                     return false;
                 }

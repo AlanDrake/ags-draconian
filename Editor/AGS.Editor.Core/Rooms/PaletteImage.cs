@@ -64,8 +64,16 @@ namespace AGS.Editor
                     return false;
                 }
             }
-            return HasSignature(header) && Encoding.ASCII.GetString(header, 12, 4) == "IHDR" &&
-                header[25] == PALETTE_COLOR_TYPE;
+            return IsPaletteImage(header);
+        }
+
+        /// <summary>
+        /// Tells whether a PNG file's bytes (its header at least) are of color type 3.
+        /// </summary>
+        public static bool IsPaletteImage(byte[] file)
+        {
+            return file.Length >= 33 && HasSignature(file) && Encoding.ASCII.GetString(file, 12, 4) == "IHDR" &&
+                file[25] == PALETTE_COLOR_TYPE;
         }
 
         public static PaletteImage Read(string path)

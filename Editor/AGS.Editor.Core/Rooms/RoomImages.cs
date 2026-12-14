@@ -206,15 +206,45 @@ namespace AGS.Editor
 
         /// <summary>
         /// The background of the number as the bytes of its PNG file, when a command changed it (held until the save,
-        /// which writes them); null when its file has it.
+        /// which writes them); null when its file has it, or when it is to have no file.
         /// </summary>
         public byte[] BackgroundBytes(int number)
         {
             byte[] bytes;
-            return _backgrounds.TryGetValue(number, out bytes) ? bytes : null;
+            return _backgrounds.TryGetValue(number, out bytes) && bytes.Length > 0 ? bytes : null;
         }
 
-        // A command gave the background of the number these PNG file's bytes; null: its file has it again
+        /// <summary>
+        /// Writes the background of the number to a file: the bytes a command gave it, else a copy of its file. Throws
+        /// an AGSEditorException when it has neither, and what the write throws.
+        /// </summary>
+        public void ExportBackground(int number, string file)
+        {
+            byte[] bytes = BackgroundBytes(number);
+            if (bytes == null && !File.Exists(Room.GetBackgroundFileName(number)))
+            {
+                throw new AGSEditorException("Background " + number + " of room " + Room.Number + " has no picture: its file " +
+                    Room.GetBackgroundFileName(number) + " is missing.");
+            }
+            File.WriteAllBytes(file, bytes ?? File.ReadAllBytes(Room.GetBackgroundFileName(number)));
+        }
+
+        // What a background held by a command means: no file (the save removes it)
+        internal static readonly byte[] NoFile = new byte[0];
+
+        // The background of the number as a command keeps it: the held bytes (NoFile included), else its file's, else NoFile
+        internal byte[] HeldOrFileBackground(int number)
+        {
+            byte[] bytes;
+            if (_backgrounds.TryGetValue(number, out bytes))
+            {
+                return bytes;
+            }
+            string file = Room.GetBackgroundFileName(number);
+            return File.Exists(file) ? File.ReadAllBytes(file) : NoFile;
+        }
+
+        // A command gave the background of the number these PNG file's bytes (NoFile: no file); null: its file has it again
         internal void SetBackground(int number, byte[] png)
         {
             if (png == null)
@@ -260,14 +290,31 @@ namespace AGS.Editor
             _backgrounds.Clear();
         }
 
-        // Writes each marked mask with the game's palette (every entry opaque, as the WinForms editor writes a
+        // Writes each held background (or removes its file) and the files at and above the room's count, then each marked
+        // mask with the game's palette (every entry opaque, as the WinForms editor writes a
         // mask) and clears its mark; throws what a write throws, and the masks not yet written stay marked
         internal void WriteChanged()
         {
             foreach (int number in _backgrounds.Keys.ToList())
             {
-                File.WriteAllBytes(Room.GetBackgroundFileName(number), _backgrounds[number]);
+                string file = Room.GetBackgroundFileName(number);
+                if (_backgrounds[number].Length > 0)
+                {
+                    File.WriteAllBytes(file, _backgrounds[number]);
+                }
+                else if (File.Exists(file))
+                {
+                    File.Delete(file);
+                }
                 _backgrounds.Remove(number);
+            }
+            // The files at and above the count are no backgrounds of the room
+            for (int number = Room.BackgroundCount; number < Room.MAX_BACKGROUNDS; ++number)
+            {
+                if (File.Exists(Room.GetBackgroundFileName(number)))
+                {
+                    File.Delete(Room.GetBackgroundFileName(number));
+                }
             }
             Color[] palette = _game.Palette.Select(entry => Color.FromArgb(255, entry.Color)).ToArray();
             foreach (RoomAreaMaskType type in MaskTypes.Where(MaskChanged))

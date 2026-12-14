@@ -18,20 +18,26 @@ namespace AGS.Editor.Views
     public static class RoomBitmaps
     {
         /// <summary>
-        /// The picture of the room's background; null when its file is missing.
+        /// The picture of the room's background: the bytes a command gave it (RoomImages.BackgroundBytes), else its
+        /// file's; null when it has neither.
         /// </summary>
         public static Bitmap Background(Room room, Game game, int number)
         {
-            string file = room.GetBackgroundFileName(number);
-            if (!File.Exists(file))
+            byte[] bytes = RoomImages.Of(game, room).BackgroundBytes(number);
+            if (bytes == null)
             {
-                return null;
+                string file = room.GetBackgroundFileName(number);
+                if (!File.Exists(file))
+                {
+                    return null;
+                }
+                bytes = File.ReadAllBytes(file);
             }
-            if (!PaletteImage.IsPaletteImage(file))
+            if (!PaletteImage.IsPaletteImage(bytes))
             {
-                return new Bitmap(file);
+                return new Bitmap(new MemoryStream(bytes));
             }
-            PaletteImage image = PaletteImage.Read(file);
+            PaletteImage image = PaletteImage.Read(new MemoryStream(bytes));
             return FromIndices(image, room.ColorDepth == 8 ? EightBitRoomColors(image, game) : PaletteColors(image));
         }
 

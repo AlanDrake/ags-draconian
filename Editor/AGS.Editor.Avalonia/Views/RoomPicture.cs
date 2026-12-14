@@ -26,7 +26,7 @@ namespace AGS.Editor.Views
         private static readonly IBrush NameBackground = new SolidColorBrush(Color.FromArgb(160, 0, 0, 0));
         private const double NAME_SIZE = 11;
 
-        private readonly Dictionary<int, Bitmap> _backgrounds = new Dictionary<int, Bitmap>();
+        private readonly Dictionary<int, KeyValuePair<byte[], Bitmap>> _backgrounds = new Dictionary<int, KeyValuePair<byte[], Bitmap>>();
         private RoomDocumentViewModel _document;
         private Bitmap _mask;
         private RoomAreaMaskType _maskType;
@@ -144,13 +144,15 @@ namespace AGS.Editor.Views
 
         private Bitmap BackgroundPicture(int number)
         {
-            Bitmap picture;
-            if (!_backgrounds.TryGetValue(number, out picture))
+            // made again when a command gave the background other bytes
+            byte[] bytes = _document.Images.BackgroundBytes(number);
+            KeyValuePair<byte[], Bitmap> picture;
+            if (!_backgrounds.TryGetValue(number, out picture) || picture.Key != bytes)
             {
-                picture = RoomBitmaps.Background(_document.Room, _document.Game, number);
-                _backgrounds.Add(number, picture);
+                picture = new KeyValuePair<byte[], Bitmap>(bytes, RoomBitmaps.Background(_document.Room, _document.Game, number));
+                _backgrounds[number] = picture;
             }
-            return picture;
+            return picture.Value;
         }
 
         // The shown mask in the gray-out colors, made again when the mask, its indices (RoomImages.MaskVersion) or the

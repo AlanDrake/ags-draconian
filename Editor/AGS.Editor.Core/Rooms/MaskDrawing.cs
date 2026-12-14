@@ -113,13 +113,26 @@ namespace AGS.Editor
         public static void Scale(byte[] source, int sourceStride, int width, int height, byte[] target, int targetStride,
             int targetWidth, int targetHeight)
         {
-            for (int y = 0; y < targetHeight; ++y)
+            Resize(source, sourceStride, width, height, target, targetStride, targetWidth, targetHeight, targetWidth, targetHeight, 0, 0);
+        }
+
+        /// <summary>
+        /// Draws a mask into another of its own size (a room's new size): the source scaled by the nearest pixel to
+        /// drawWidth by drawHeight (its own size: kept as it is), at x, y of the target; the target's pixels outside it
+        /// are 0 (no area). Scale's rounding, so a mask scaled to the target's size is Scale's.
+        /// </summary>
+        public static void Resize(byte[] source, int sourceStride, int width, int height, byte[] target, int targetStride,
+            int targetWidth, int targetHeight, int drawWidth, int drawHeight, int x, int y)
+        {
+            for (int ty = 0; ty < targetHeight; ++ty)
             {
-                int from = (int)((long)y * height / targetHeight) * sourceStride;
-                int to = y * targetStride;
-                for (int x = 0; x < targetWidth; ++x)
+                int sy = ty - y;
+                int to = ty * targetStride;
+                int from = sy >= 0 && sy < drawHeight ? (int)((long)sy * height / drawHeight) * sourceStride : -1;
+                for (int tx = 0; tx < targetWidth; ++tx)
                 {
-                    target[to + x] = source[from + (int)((long)x * width / targetWidth)];
+                    int sx = tx - x;
+                    target[to + tx] = from >= 0 && sx >= 0 && sx < drawWidth ? source[from + (int)((long)sx * width / drawWidth)] : (byte)0;
                 }
             }
         }

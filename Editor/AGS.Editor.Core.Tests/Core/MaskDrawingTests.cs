@@ -87,6 +87,24 @@ namespace AGS.Editor
             Assert.That(MaskDrawing.FillArea(pixels, STRIDE, WIDTH, HEIGHT, 4, new Point(0, 0), 1.0), Is.EqualTo(Rectangle.Empty), "the same value");
         }
 
+        // A mask drawn into a canvas of another size: kept at an offset (the rest no area), or scaled and offset; the
+        // canvas's padding left alone
+        [Test]
+        public void AResizeKeepsOrScalesTheMaskAtAnOffset()
+        {
+            byte[] source = Mask("123000", "456000", "000000", "000000");
+            byte[] kept = Enumerable.Repeat((byte)99, STRIDE * HEIGHT).ToArray();
+            MaskDrawing.Resize(source, STRIDE, 3, 2, kept, STRIDE, WIDTH, HEIGHT, 3, 2, 2, 1);
+            Assert.That(kept, Is.EqualTo(Mask("000000", "001230", "004560", "000000")));
+
+            byte[] scaled = Enumerable.Repeat((byte)99, STRIDE * HEIGHT).ToArray();
+            MaskDrawing.Resize(source, STRIDE, 3, 2, scaled, STRIDE, WIDTH, HEIGHT, 6, 4, 0, 0);
+            Assert.That(scaled, Is.EqualTo(Mask("112233", "112233", "445566", "445566")));
+            byte[] byScale = Enumerable.Repeat((byte)99, STRIDE * HEIGHT).ToArray();
+            MaskDrawing.Scale(source, STRIDE, 3, 2, byScale, STRIDE, WIDTH, HEIGHT);
+            Assert.That(byScale, Is.EqualTo(scaled));
+        }
+
         [Test]
         public void AFillThatStartsOutsideTheMaskFillsNothing()
         {

@@ -2625,22 +2625,31 @@ namespace AGS.Editor.Components
         /// <summary>
         /// Resizes a mask bitmap for the given mask type of the requested size.
         /// </summary>
+        // The mask at the room's new size (newWidth, newHeight: room pixels) as the core's background command adjusts it
+        // (MaskDrawing.Resize): its indices scaled to the new mask size, or kept, at the offset in mask pixels
         private Bitmap ResizeMaskBitmap(Bitmap originalBitmap, RoomAreaMaskType mask, bool doScale, int newWidth, int newHeight, int xOffset, int yOffset)
         {
             // Adjust by the mask scale
             double scale = _loadedRoom.GetMaskScale(mask);
+            int canvasWidth = (int)(newWidth * scale);
+            int canvasHeight = (int)(newHeight * scale);
+            int drawWidth = doScale ? canvasWidth : originalBitmap.Width;
+            int drawHeight = doScale ? canvasHeight : originalBitmap.Height;
 
-            int drawWidth = doScale ? newWidth : originalBitmap.Width;
-            int drawHeight = doScale ? newHeight : originalBitmap.Height;
-
+            Bitmap resized;
             try
             {
-                return BitmapExtensions.ResizeScaleAndOffset8bpp(originalBitmap, drawWidth, drawHeight, (int)(newWidth * scale), (int)(newHeight * scale), xOffset, yOffset);
+                resized = new Bitmap(canvasWidth, canvasHeight, PixelFormat.Format8bppIndexed) { Palette = originalBitmap.Palette };
             }
             catch (ArgumentException ex)
             {
                 throw new AGSEditorException("Room mask resize or rescale failed. If the destination size is very big, then this could be a \"out of memory\" problem.", ex);
             }
+            byte[] pixels = new byte[resized.GetStride() * canvasHeight];
+            MaskDrawing.Resize(originalBitmap.GetRawData(), originalBitmap.GetStride(), originalBitmap.Width, originalBitmap.Height,
+                pixels, resized.GetStride(), canvasWidth, canvasHeight, drawWidth, drawHeight, (int)(xOffset * scale), (int)(yOffset * scale));
+            resized.SetRawData(pixels);
+            return resized;
         }
 
         private Bitmap LoadMask(Room room, RoomAreaMaskType mask) => BitmapExtensions.LoadNonLockedBitmap(room.GetMaskFileName(mask));
