@@ -207,16 +207,38 @@ namespace AGS.Editor
         }
 
         // A room held in memory would be written as it would have been right after it was read or written (a
-        // room that is not held has the file it had: only a held room may differ from it)
+        // room that is not held has the file it had: only a held room may differ from it), and its masks hold what
+        // their files hold
         public bool RoomIsCurrent(Room room)
         {
             Enter();
             byte[] asRead;
             if (!_roomsAsRead.TryGetValue(room, out asRead))
             {
-                return ProjectRooms.DataFileIsCurrent(room);
+                return ProjectRooms.DataFileIsCurrent(room) && MasksAreCurrent(room);
             }
-            return ProjectRooms.DataBytes(room).SequenceEqual(asRead);
+            return ProjectRooms.DataBytes(room).SequenceEqual(asRead) && MasksAreCurrent(room);
+        }
+
+        // The room's masks (RoomImages) hold the indices of their files; a missing file is an empty mask
+        private bool MasksAreCurrent(Room room)
+        {
+            RoomImages images = RoomImages.Of(Game, room);
+            foreach (RoomAreaMaskType type in RoomImages.MaskTypes)
+            {
+                PaletteImage mask = images.MaskImage(type);
+                if (mask == null)
+                {
+                    continue;
+                }
+                string file = room.GetMaskFileName(type);
+                byte[] onDisk = File.Exists(file) ? PaletteImage.Read(file).Indices : new byte[mask.Indices.Length];
+                if (!onDisk.SequenceEqual(mask.Indices))
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         public bool AllFilesCurrent()

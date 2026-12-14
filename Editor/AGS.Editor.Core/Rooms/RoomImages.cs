@@ -1,0 +1,207 @@
+﻿using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using AGS.Types;
+
+namespace AGS.Editor
+{
+    /// <summary>
+    /// The images of a room held in memory, one object per Room instance (Of; a room let go takes its images
+    /// with it): its four masks as PaletteImage, each read from its file at its first use, changed in place by
+    /// the commands (MaskChangeCommand) and marked as differing from its file, which the room's save writes
+    /// (ProjectRooms.SaveModifiedRooms). A room's paths are relative to the project's folder, the current
+    /// directory. A read changes nothing: a mask is held as its file has it, values above the mask's limit and
+    /// another size than the room gives it included. The WinForms room pane holds the images of its room as
+    /// its own Bitmaps and saves them itself.
+    /// </summary>
+    public sealed class RoomImages
+    {
+        /// <summary>
+        /// The masks of a room, in the order of the room's layers.
+        /// </summary>
+        public static readonly IReadOnlyList<RoomAreaMaskType> MaskTypes = new[]
+        {
+            RoomAreaMaskType.Hotspots, RoomAreaMaskType.WalkableAreas, RoomAreaMaskType.WalkBehinds,
+            RoomAreaMaskType.Regions,
+        };
+
+        private static readonly ConditionalWeakTable<Room, RoomImages> Held = new ConditionalWeakTable<Room, RoomImages>();
+
+        private readonly Game _game;
+        private readonly Dictionary<RoomAreaMaskType, Mask> _masks = new Dictionary<RoomAreaMaskType, Mask>();
+
+        // A mask as read (Image; null when its file is no palette PNG, then Refusal says why), its mark and the
+        // count of its changes
+        private sealed class Mask
+        {
+            public PaletteImage Image;
+            public string Refusal;
+            public bool Changed;
+            public int Version;
+        }
+
+        private RoomImages(Game game, Room room)
+        {
+            _game = game;
+            Room = room;
+        }
+
+        /// <summary>
+        /// The images of the room, made at the first call for the Room instance and the same object after it.
+        /// </summary>
+        public static RoomImages Of(Game game, Room room)
+        {
+            return Held.GetValue(room, r => new RoomImages(game, r));
+        }
+
+        // The images of the room if a call of Of made them, else null: nothing is read
+        internal static RoomImages IfMade(Room room)
+        {
+            RoomImages images;
+            return Held.TryGetValue(room, out images) ? images : null;
+        }
+
+        public Room Room { get; }
+
+        /// <summary>
+        /// The size the room gives the mask, which a mask that the editor writes has: the room's size times
+        /// Room.GetMaskScale, truncated (walk-behinds the room's size, the others the room's size divided by the
+        /// mask resolution, as crmbuild reads them).
+        /// </summary>
+        public static Size MaskSize(Room room, RoomAreaMaskType type)
+        {
+            double scale = room.GetMaskScale(type);
+            return new Size((int)(room.Width * scale), (int)(room.Height * scale));
+        }
+
+        /// <summary>
+        /// The mask, read from its file at the first call: a missing file is an empty mask of the size the room
+        /// gives it, with the game's palette; null when the file is no palette PNG or cannot be read
+        /// (MaskRefusal says why). The commands change its indices in place.
+        /// </summary>
+        public PaletteImage MaskImage(RoomAreaMaskType type)
+        {
+            return Get(type).Image;
+        }
+
+        /// <summary>
+        /// Why a tool cannot work on the mask, naming its file: it is no palette PNG or cannot be read; null when
+        /// the mask is there.
+        /// </summary>
+        public string MaskRefusal(RoomAreaMaskType type)
+        {
+            return Get(type).Refusal;
+        }
+
+        /// <summary>
+        /// Whether a command changed the mask since it was read or written: the save writes it.
+        /// </summary>
+        public bool MaskChanged(RoomAreaMaskType type)
+        {
+            Mask mask;
+            return _masks.TryGetValue(type, out mask) && mask.Changed;
+        }
+
+        /// <summary>
+        /// A count that grows whenever the mask's indices change (a command, a stroke being drawn): a view or a
+        /// count made from the mask is made again when it differs.
+        /// </summary>
+        public int MaskVersion(RoomAreaMaskType type)
+        {
+            Mask mask;
+            return _masks.TryGetValue(type, out mask) ? mask.Version : 0;
+        }
+
+        /// <summary>
+        /// The files that the room's save writes: those of the marked masks.
+        /// </summary>
+        public IReadOnlyList<string> ChangedFiles
+        {
+            get { return MaskTypes.Where(MaskChanged).Select(type => Room.GetMaskFileName(type)).ToList().AsReadOnly(); }
+        }
+
+        // A command changed the mask: marked, and its version grows
+        internal void MarkChanged(RoomAreaMaskType type)
+        {
+            Mask mask = Get(type);
+            mask.Changed = true;
+            mask.Version++;
+        }
+
+        // The mask's indices changed for a view, not for the file (a stroke drawn, not yet a command)
+        internal void MarkShown(RoomAreaMaskType type)
+        {
+            Get(type).Version++;
+        }
+
+        // Another image in place of the mask (a new mask resolution and its undo), marked
+        internal void Replace(RoomAreaMaskType type, PaletteImage image)
+        {
+            Mask mask = Get(type);
+            mask.Image = image;
+            mask.Refusal = null;
+            MarkChanged(type);
+        }
+
+        // The files hold what memory holds (the stack says the room is at its saved state)
+        internal void ClearMarks()
+        {
+            foreach (Mask mask in _masks.Values)
+            {
+                mask.Changed = false;
+            }
+        }
+
+        // Writes each marked mask with the game's palette (every entry opaque, as the WinForms editor writes a
+        // mask) and clears its mark; throws what a write throws, and the masks not yet written stay marked
+        internal void WriteChanged()
+        {
+            Color[] palette = _game.Palette.Select(entry => Color.FromArgb(255, entry.Color)).ToArray();
+            foreach (RoomAreaMaskType type in MaskTypes.Where(MaskChanged))
+            {
+                PaletteImage image = _masks[type].Image;
+                new PaletteImage(image.Width, image.Height, image.Indices, palette).Write(Room.GetMaskFileName(type));
+                _masks[type].Changed = false;
+            }
+        }
+
+        private Mask Get(RoomAreaMaskType type)
+        {
+            Mask mask;
+            if (!_masks.TryGetValue(type, out mask))
+            {
+                mask = Read(type);
+                _masks.Add(type, mask);
+            }
+            return mask;
+        }
+
+        private Mask Read(RoomAreaMaskType type)
+        {
+            string file = Room.GetMaskFileName(type);
+            if (!File.Exists(file))
+            {
+                Size size = MaskSize(Room, type);
+                return new Mask
+                {
+                    Image = new PaletteImage(size.Width, size.Height, new byte[size.Width * size.Height],
+                        _game.Palette.Select(entry => entry.Color).ToArray()),
+                };
+            }
+            try
+            {
+                if (!PaletteImage.IsPaletteImage(file))
+                {
+                    return new Mask { Refusal = file + " is not a palette PNG (an 8-bit image with a palette): no tool works on it." };
+                }
+                return new Mask { Image = PaletteImage.Read(file) };
+            }
+            catch (System.Exception ex) when (ex is System.IO.InvalidDataException || ex is IOException || ex is System.UnauthorizedAccessException)
+            {
+                return new Mask { Refusal = file + " cannot be read, and no tool works on it: " + ex.Message };
+            }
+        }
+    }
+}

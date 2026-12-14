@@ -58,9 +58,8 @@ namespace AGS.Editor.ViewModels
         {
             Game = game;
             Room = room;
-            Dictionary<RoomAreaMaskType, PaletteImage> masks = RoomLayers.ReadMasks(room, game);
-            Masks = masks;
-            Layers = RoomLayers.Of(room, game, masks);
+            Images = RoomImages.Of(game, room);
+            Layers = RoomLayers.Of(room, game, Images);
             LayerTree = new RoomLayerTree(Layers);
             _layerRoots = new[] { new LayerNodeViewModel(this, LayerTree.Root) };
             _zoomSteps = (room.Width <= 320 ? 200 : 100) / ZOOM_STEP_PERCENT;
@@ -152,7 +151,10 @@ namespace AGS.Editor.ViewModels
             return nodes.SelectMany(node => new[] { node }.Concat(AllNodes(node.Children)));
         }
 
-        public IReadOnlyDictionary<RoomAreaMaskType, PaletteImage> Masks { get; }
+        /// <summary>
+        /// The room's images, which the commands change (RoomImages: one object per held room).
+        /// </summary>
+        public RoomImages Images { get; }
 
         /// <summary>
         /// The room's images that are not on disk, shown empty.

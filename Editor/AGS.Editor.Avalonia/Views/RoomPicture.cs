@@ -31,6 +31,8 @@ namespace AGS.Editor.Views
         private Bitmap _mask;
         private RoomAreaMaskType _maskType;
         private int _maskArea = -1;
+        private PaletteImage _maskImage;
+        private int _maskVersion;
         private Point? _panStart;
         private Vector _panOffset;
 
@@ -151,21 +153,25 @@ namespace AGS.Editor.Views
             return picture;
         }
 
-        // The shown mask in the gray-out colors, made again when the mask or the selected area changes
+        // The shown mask in the gray-out colors, made again when the mask, its indices (RoomImages.MaskVersion) or the
+        // selected area change
         private Bitmap MaskPicture()
         {
             RoomAreaMaskType type = _document.ShownMask;
-            PaletteImage image;
-            if (type == RoomAreaMaskType.None || !_document.Masks.TryGetValue(type, out image))
+            PaletteImage image = type != RoomAreaMaskType.None ? _document.Images.MaskImage(type) : null;
+            if (image == null)
             {
                 return null;
             }
             int area = _document.SelectedArea;
-            if (_mask == null || _maskType != type || _maskArea != area)
+            int version = _document.Images.MaskVersion(type);
+            if (_mask == null || _maskType != type || _maskArea != area || _maskImage != image || _maskVersion != version)
             {
                 _mask = RoomBitmaps.FromIndices(image, RoomMaskColors.Of(image.Palette, _document.Game.Palette, area, true));
                 _maskType = type;
                 _maskArea = area;
+                _maskImage = image;
+                _maskVersion = version;
             }
             return _mask;
         }

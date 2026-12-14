@@ -48,7 +48,7 @@ namespace AGS.Editor
         [Test]
         public void TheLayersAreThePanesInItsOrder()
         {
-            IReadOnlyList<RoomLayer> layers = RoomLayers.Of(_room, _game, RoomLayers.ReadMasks(_room, _game));
+            IReadOnlyList<RoomLayer> layers = RoomLayers.Of(_room, _game, RoomImages.Of(_game, _room));
 
             Assert.That(layers.Select(layer => layer.Name), Is.EqualTo(new[]
                 { "Edges", "Characters", "Objects", "Hotspots", "WalkableAreas", "WalkBehinds", "Regions" }));
@@ -68,7 +68,7 @@ namespace AGS.Editor
         [Test]
         public void TheEdgesObjectsAndCharactersHaveTheirItems()
         {
-            IReadOnlyList<RoomLayer> layers = RoomLayers.Of(_room, _game, RoomLayers.ReadMasks(_room, _game));
+            IReadOnlyList<RoomLayer> layers = RoomLayers.Of(_room, _game, RoomImages.Of(_game, _room));
 
             RoomLayer edges = Layer(layers, "Edges");
             Assert.That(edges.Items.Keys.Select(edges.GetItemName), Is.EquivalentTo(new[] { "Left", "Right", "Top", "Bottom" }));
@@ -89,7 +89,7 @@ namespace AGS.Editor
         [Test]
         public void AnItemGivesItsModelObject()
         {
-            IReadOnlyList<RoomLayer> layers = RoomLayers.Of(_room, _game, RoomLayers.ReadMasks(_room, _game));
+            IReadOnlyList<RoomLayer> layers = RoomLayers.Of(_room, _game, RoomImages.Of(_game, _room));
 
             Assert.That(Layer(layers, "Objects").GetItemObject("0001"), Is.SameAs(_room.Objects[1]));
             Assert.That(Layer(layers, "Characters").GetItemObject("0000"), Is.SameAs(_game.FindCharacterByID(0)));
@@ -107,10 +107,10 @@ namespace AGS.Editor
         public void AreasAreListedByWhatTheirMaskHolds()
         {
             // No mask file: an empty mask, so every area but 0 is unused or, with properties, nothing drawn
-            Dictionary<RoomAreaMaskType, PaletteImage> masks = RoomLayers.ReadMasks(_room, _game);
-            Assert.That(masks[RoomAreaMaskType.Hotspots].Width, Is.EqualTo((int)(_room.Width * _room.GetMaskScale(RoomAreaMaskType.Hotspots))));
-            Assert.That(masks[RoomAreaMaskType.WalkBehinds].Height, Is.EqualTo(_room.Height));
-            RoomLayer hotspots = Layer(RoomLayers.Of(_room, _game, masks), "Hotspots");
+            RoomImages images = RoomImages.Of(_game, _room);
+            Assert.That(images.MaskImage(RoomAreaMaskType.Hotspots).Width, Is.EqualTo((int)(_room.Width * _room.GetMaskScale(RoomAreaMaskType.Hotspots))));
+            Assert.That(images.MaskImage(RoomAreaMaskType.WalkBehinds).Height, Is.EqualTo(_room.Height));
+            RoomLayer hotspots = Layer(RoomLayers.Of(_room, _game, images), "Hotspots");
 
             Assert.That(hotspots.Items.Count, Is.EqualTo(Room.MAX_HOTSPOTS));
             Assert.That(hotspots.GetItemName("0000"), Is.EqualTo(RoomLayers.ERASER));
@@ -119,26 +119,59 @@ namespace AGS.Editor
             Assert.That(hotspots.GetItemState("0001"), Is.EqualTo(RoomLayerItemState.NothingDrawn), _room.Hotspots[1].ScriptName);
             Assert.That(hotspots.GetItemState("0040"), Is.EqualTo(RoomLayerItemState.Unused));
 
-            // A mask with area 1 drawn
-            PaletteImage empty = masks[RoomAreaMaskType.Hotspots];
+            // A mask with area 1 drawn, read by the room read again; and a regions file that is no palette PNG: its
+            // areas are all listed, and a tool is refused with the file's name
+            PaletteImage empty = images.MaskImage(RoomAreaMaskType.Hotspots);
             byte[] indices = new byte[empty.Width * empty.Height];
             indices[5] = 1;
             File.WriteAllBytes(_room.GetMaskFileName(RoomAreaMaskType.Hotspots),
                 PngFiles.Palette(empty.Width, empty.Height, 8, indices, PngFiles.Colors(256), null, 0));
-            hotspots = Layer(RoomLayers.Of(_room, _game, RoomLayers.ReadMasks(_room, _game)), "Hotspots");
+            File.WriteAllText(_room.GetMaskFileName(RoomAreaMaskType.Regions), "not a picture");
+            ProjectRooms.Drop(_game, 1);
+            _room = ProjectRooms.Open(_game, 1);
+            images = RoomImages.Of(_game, _room);
+            IReadOnlyList<RoomLayer> layers = RoomLayers.Of(_room, _game, images);
+            hotspots = Layer(layers, "Hotspots");
             Assert.That(hotspots.GetItemState("0001"), Is.EqualTo(RoomLayerItemState.Normal));
             Assert.That(hotspots.GetItemName("0001"), Is.EqualTo(RoomLayers.AreaItemName(_room, RoomAreaMaskType.Hotspots, 1)));
-
-            // A mask that is not there: every area listed
-            masks.Remove(RoomAreaMaskType.Regions);
-            RoomLayer regions = Layer(RoomLayers.Of(_room, _game, masks), "Regions");
+            RoomLayer regions = Layer(layers, "Regions");
             Assert.That(regions.Items.Keys.Select(regions.GetItemState), Is.All.EqualTo(RoomLayerItemState.Normal));
+            Assert.That(images.MaskImage(RoomAreaMaskType.Regions), Is.Null);
+            Assert.That(images.MaskRefusal(RoomAreaMaskType.Regions), Does.Contain(_room.GetMaskFileName(RoomAreaMaskType.Regions)));
+            Assert.That(_room.Modified, Is.False, "a read changes nothing");
+        }
+
+        // After a command changed a mask the layers list an area drawn for the first time, and one emptied as unused,
+        // when the tree asks again; the layers are not made again
+        [Test]
+        public void AreasFollowTheMaskAfterACommand()
+        {
+            RoomImages images = RoomImages.Of(_game, _room);
+            IReadOnlyList<RoomLayer> layers = RoomLayers.Of(_room, _game, images);
+            var tree = new RoomLayerTree(layers);
+            RoomLayer hotspots = Layer(layers, "Hotspots");
+            Assert.That(hotspots.GetItemState("0040"), Is.EqualTo(RoomLayerItemState.Unused));
+            Assert.That(tree.Find("Hotspots/0040").Parent.Kind, Is.EqualTo(RoomLayerNodeKind.UnusedGroup));
+
+            PaletteImage mask = images.MaskImage(RoomAreaMaskType.Hotspots);
+            byte[] after = (byte[])mask.Indices.Clone();
+            after[3] = 40;
+            var stack = new CommandStack();
+            stack.Execute(MaskChangeCommand.Between(_game, _room, RoomAreaMaskType.Hotspots, mask.Indices, after, null, "Draw"));
+            tree.Rebuild();
+            Assert.That(hotspots.GetItemState("0040"), Is.EqualTo(RoomLayerItemState.Normal));
+            Assert.That(tree.Find("Hotspots/0040").Parent.Kind, Is.EqualTo(RoomLayerNodeKind.Layer));
+
+            stack.Undo();
+            tree.Rebuild();
+            Assert.That(hotspots.GetItemState("0040"), Is.EqualTo(RoomLayerItemState.Unused));
+            Assert.That(tree.Find("Hotspots/0040").Parent.Kind, Is.EqualTo(RoomLayerNodeKind.UnusedGroup));
         }
 
         [Test]
         public void TheLayerTreeListsTheLayers()
         {
-            IReadOnlyList<RoomLayer> layers = RoomLayers.Of(_room, _game, RoomLayers.ReadMasks(_room, _game));
+            IReadOnlyList<RoomLayer> layers = RoomLayers.Of(_room, _game, RoomImages.Of(_game, _room));
             var tree = new RoomLayerTree(layers);
 
             Assert.That(tree.Root.Children.Select(node => node.Text), Is.EqualTo(layers.Select(layer => layer.DisplayName)));

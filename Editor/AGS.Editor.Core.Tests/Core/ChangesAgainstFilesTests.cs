@@ -382,6 +382,56 @@ namespace AGS.Editor
             Assert.That(_project.AllFilesCurrent(), Is.True);
         }
 
+        // A change of a room's mask (the sample's room has no images: the mask is empty) is unsaved until saved; its
+        // undo leaves the files current, and after the stack's rule (ProjectRooms.ClearModifiedWhereCurrent) a save
+        // writes nothing; saved, undone and saved, the file holds the empty mask again; done again and saved, every
+        // file is the one of the first save, byte for byte
+        [Test]
+        public void AMaskChangeIsUnsavedUntilSavedAndItsUndoGivesTheFilesBack()
+        {
+            var stack = new CommandStack();
+            Room room = _project.Room(1);
+            Action<Action> noFile = run =>
+            {
+                SortedDictionary<string, byte[]> before = SavedFiles();
+                run();
+                Assert.That(TestProject.DifferentFiles(before, SavedFiles()), Is.Empty, "a command changes no file");
+            };
+            PaletteImage mask = RoomImages.Of(_project.Game, room).MaskImage(RoomAreaMaskType.Hotspots);
+            byte[] after = (byte[])mask.Indices.Clone();
+            for (int i = 100; i < 140; ++i)
+            {
+                after[i] = 3;
+            }
+            MaskChangeCommand command = MaskChangeCommand.Between(_project.Game, room, RoomAreaMaskType.Hotspots, mask.Indices, after, null, "Draw");
+            SortedDictionary<string, byte[]> first = SavedFiles();
+
+            noFile(() => stack.Execute(command));
+            Assert.That(_project.ChangedDocuments(), Is.EqualTo(new[] { ProjectDocument.Room(1).ToString() }));
+            Assert.That(_project.UnsavedButNotSaid(stack), Is.Empty);
+            noFile(stack.Undo);
+            Assert.That(stack.UnsavedDocuments, Is.Empty);
+            Assert.That(_project.ChangedDocuments(), Is.Empty);
+            Assert.That(ProjectRooms.ClearModifiedWhereCurrent(_project.Game, stack, r => false), Is.EqualTo(new[] { 1 }));
+            Assert.That(_project.Save(stack), Is.True);
+            Assert.That(TestProject.DifferentFiles(first, SavedFiles()), Is.Empty, "after the undo a save writes nothing");
+
+            noFile(stack.Redo);
+            Assert.That(_project.Save(stack), Is.True);
+            Assert.That(_project.AllFilesCurrent(), Is.True);
+            SortedDictionary<string, byte[]> drawn = SavedFiles();
+            Assert.That(TestProject.DifferentFiles(first, drawn), Is.EqualTo(new[] { room.GetMaskFileName(RoomAreaMaskType.Hotspots) }));
+
+            noFile(stack.Undo);
+            Assert.That(_project.UnsavedButNotSaid(stack), Is.Empty);
+            Assert.That(_project.Save(stack), Is.True);
+            Assert.That(_project.AllFilesCurrent(), Is.True);
+            Assert.That(PaletteImage.Read(Path.Combine(_project.Directory, room.GetMaskFileName(RoomAreaMaskType.Hotspots))).Indices.All(i => i == 0), Is.True);
+            noFile(stack.Redo);
+            Assert.That(_project.Save(stack), Is.True);
+            Assert.That(TestProject.DifferentFiles(drawn, SavedFiles()), Is.Empty);
+        }
+
         // The project's files but the backup that each save makes of Game.agf
         private SortedDictionary<string, byte[]> SavedFiles()
         {

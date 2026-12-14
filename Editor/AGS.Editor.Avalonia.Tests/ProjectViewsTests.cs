@@ -27,8 +27,9 @@ namespace AGS.Editor
     /// (Tools/test/data) with a room 2 made from its room 1, and in some tests images of room 1 (the sample has
     /// none): the tree shows the nodes of ProjectTreeNodes; "Edit room" opens a document, a second time brings
     /// it to the front, closing its tab takes it out; the room's picture has the room's size; a pixel of a
-    /// hotspot has the mask's color with the hotspot layer shown and the background's without; a hidden item is
-    /// not drawn; opening and closing a room changes no file of the project.
+    /// hotspot has the mask's color with the hotspot layer shown and the background's without; a mask command and
+    /// its undo show in the picture and the layer tree; a hidden item is not drawn; opening and closing a room
+    /// changes no file of the project.
     /// </summary>
     [TestFixture]
     public partial class ProjectViewsTests
@@ -301,6 +302,42 @@ namespace AGS.Editor
             // the room's node selected, the layer is hidden again
             document.SelectedNode = document.LayerTree.Root;
             Assert.That(PixelOfRoom(picture, x, y).ToArgb(), Is.EqualTo(BackgroundColor.ToArgb()));
+        }
+
+        // The picture and the layer tree show what a command did to a mask (the room's images are the core's,
+        // RoomImages), and its undo takes it back
+        [AvaloniaTest]
+        public void AMaskCommandShowsInThePictureAndTheLayerTree()
+        {
+            WriteRoomImages();
+            Show();
+            RoomDocumentViewModel document = Model.OpenRoom(1);
+            document.MaskTransparency = 0;
+            document.ZoomSteps = 4;
+            document.SelectedNode = document.LayerTree.Find("Hotspots");
+            RoomPicture picture = ViewOf(document).Picture;
+            Assert.That(PixelOfRoom(picture, 10, 10).ToArgb(), Is.EqualTo(BackgroundColor.ToArgb()));
+            Assert.That(document.LayerTree.Find("Hotspots/0040").Parent.Kind, Is.EqualTo(RoomLayerNodeKind.UnusedGroup));
+
+            // area 40 in the mask pixels (2, 2) to (9, 9): the room's (4, 4) to (19, 19)
+            PaletteImage mask = document.Images.MaskImage(RoomAreaMaskType.Hotspots);
+            byte[] after = (byte[])mask.Indices.Clone();
+            for (int y = 2; y < 10; ++y)
+            {
+                for (int x = 2; x < 10; ++x)
+                {
+                    after[y * mask.Width + x] = 40;
+                }
+            }
+            Model.Project.Changes.Execute(MaskChangeCommand.Between(Model.Project.Game, document.Room, RoomAreaMaskType.Hotspots,
+                mask.Indices, after, null, "Draw on hotspots of room 1"));
+            Color gray = RoomMaskColors.Of(new Color[0], document.Game.Palette, 0, true)[40];
+            Assert.That(PixelOfRoom(picture, 10, 10).ToArgb(), Is.EqualTo(gray.ToArgb()));
+            Assert.That(document.LayerTree.Find("Hotspots/0040").Parent.Kind, Is.EqualTo(RoomLayerNodeKind.Layer));
+
+            Model.Undo();
+            Assert.That(PixelOfRoom(picture, 10, 10).ToArgb(), Is.EqualTo(BackgroundColor.ToArgb()));
+            Assert.That(document.LayerTree.Find("Hotspots/0040").Parent.Kind, Is.EqualTo(RoomLayerNodeKind.UnusedGroup));
         }
 
         [AvaloniaTest]

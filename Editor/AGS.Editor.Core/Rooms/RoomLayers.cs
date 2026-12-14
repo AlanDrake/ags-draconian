@@ -1,5 +1,4 @@
 ﻿using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using AGS.Types;
 
@@ -17,21 +16,16 @@ namespace AGS.Editor
         /// </summary>
         public const string ERASER = "Eraser";
 
-        private static readonly RoomAreaMaskType[] Masks =
-        {
-            RoomAreaMaskType.Hotspots, RoomAreaMaskType.WalkableAreas, RoomAreaMaskType.WalkBehinds,
-            RoomAreaMaskType.Regions,
-        };
-
         private static readonly string[] Edges = { "Left", "Right", "Top", "Bottom" };
 
         /// <summary>
-        /// The room's layers: edges, characters, objects, hotspots, walkable areas, walk-behinds, regions. masks:
-        /// the room's masks (ReadMasks); an area of a mask that is not there is listed as drawn, as the pane lists
-        /// the areas of a mask that is not an 8-bit image. Every layer starts hidden and unlocked, every item
-        /// shown and unlocked, as the pane's do without the room's user file.
+        /// The room's layers: edges, characters, objects, hotspots, walkable areas, walk-behinds, regions. images:
+        /// the room's (RoomImages), whose masks tell which areas are drawn, counted again after a mask changed
+        /// (RoomImages.MaskVersion) when the layer tree asks; an area of a mask that is not there is listed as
+        /// drawn, as the pane lists the areas of a mask that is not an 8-bit image. Every layer starts hidden and
+        /// unlocked, every item shown and unlocked, as the pane's do without the room's user file.
         /// </summary>
-        public static IReadOnlyList<RoomLayer> Of(Room room, Game game, IDictionary<RoomAreaMaskType, PaletteImage> masks)
+        public static IReadOnlyList<RoomLayer> Of(Room room, Game game, RoomImages images)
         {
             var layers = new List<RoomLayer>
             {
@@ -47,13 +41,9 @@ namespace AGS.Editor
                     new SortedDictionary<string, object>(room.Objects.ToDictionary(obj => ItemID(obj.ID), obj => (object)obj)),
                     item => ObjectItemName((RoomObject)item), item => RoomLayerItemState.Normal, item => item),
             };
-            foreach (RoomAreaMaskType mask in Masks)
+            foreach (RoomAreaMaskType mask in RoomImages.MaskTypes)
             {
-                PaletteImage image;
-                masks.TryGetValue(mask, out image);
-                bool[] drawn = image != null
-                    ? RoomAreaUsage.FindDrawnAreas(image.Indices, image.Width, image.Height, image.Width)
-                    : Enumerable.Repeat(true, RoomAreaUsage.MASK_VALUES).ToArray();
+                var drawn = new DrawnAreas(images, mask);
                 var areas = new SortedDictionary<string, object>();
                 foreach (int area in AreaIDs(room, mask))
                 {
@@ -61,37 +51,42 @@ namespace AGS.Editor
                 }
                 layers.Add(new RoomLayer(mask.ToString(), AreaLayerDisplayName(mask), mask, false, areas,
                     item => AreaItemName(room, mask, (int)item),
-                    item => RoomAreaUsage.GetItemState((int)item, drawn[(int)item],
+                    item => RoomAreaUsage.GetItemState((int)item, drawn.Of((int)item),
                         RoomAreaUsage.HasDefaultProperties(room, mask, (int)item)),
                     item => AreaObject(room, mask, (int)item)));
             }
             return layers;
         }
 
-        /// <summary>
-        /// Reads the room's four masks from their files, which are found relative to the current directory (the
-        /// project's). A missing file is an empty mask, of the size the room gives the mask and with the game's
-        /// palette, as the pane makes it; a file that is no palette PNG is not in the result.
-        /// </summary>
-        public static Dictionary<RoomAreaMaskType, PaletteImage> ReadMasks(Room room, Game game)
+        // The areas drawn in a mask, counted when asked after the mask changed (RoomImages.MaskVersion)
+        private sealed class DrawnAreas
         {
-            var masks = new Dictionary<RoomAreaMaskType, PaletteImage>();
-            foreach (RoomAreaMaskType mask in Masks)
+            private readonly RoomImages _images;
+            private readonly RoomAreaMaskType _mask;
+            private PaletteImage _countedImage;
+            private int _countedVersion;
+            private bool[] _drawn;
+
+            public DrawnAreas(RoomImages images, RoomAreaMaskType mask)
             {
-                string file = room.GetMaskFileName(mask);
-                if (!File.Exists(file))
-                {
-                    double scale = room.GetMaskScale(mask);
-                    int width = (int)(room.Width * scale), height = (int)(room.Height * scale);
-                    masks.Add(mask, new PaletteImage(width, height, new byte[width * height],
-                        game.Palette.Select(entry => entry.Color).ToArray()));
-                }
-                else if (PaletteImage.IsPaletteImage(file))
-                {
-                    masks.Add(mask, PaletteImage.Read(file));
-                }
+                _images = images;
+                _mask = mask;
             }
-            return masks;
+
+            public bool Of(int area)
+            {
+                PaletteImage image = _images.MaskImage(_mask);
+                int version = _images.MaskVersion(_mask);
+                if (_drawn == null || image != _countedImage || version != _countedVersion)
+                {
+                    _drawn = image != null
+                        ? RoomAreaUsage.FindDrawnAreas(image.Indices, image.Width, image.Height, image.Width)
+                        : Enumerable.Repeat(true, RoomAreaUsage.MASK_VALUES).ToArray();
+                    _countedImage = image;
+                    _countedVersion = version;
+                }
+                return _drawn[area];
+            }
         }
 
         /// <summary>

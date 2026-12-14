@@ -12,8 +12,9 @@ namespace AGS.Editor
     /// instance per room number, read from the room's data.xml at its first use and fixed up as the editor's
     /// load of a room does; the model part of a room's save (the checks, the fix-ups, data.xml and its stamp);
     /// a room's file against what a save would write, and against what the editor read or wrote (another
-    /// program's edit). The room pane works on the held instance; the images, the masks and the palette are
-    /// the pane's. A room's paths are relative to the project's folder, the current directory.
+    /// program's edit). The WinForms room pane works on the held instance with images and a palette of its own;
+    /// the core holds a room's images as RoomImages, which a room's save writes. A room's paths are relative to
+    /// the project's folder, the current directory.
     /// </summary>
     public static class ProjectRooms
     {
@@ -306,16 +307,25 @@ namespace AGS.Editor
         }
 
         /// <summary>
-        /// Writes the data.xml of each held room that is modified, but the rooms that the host writes in its
-        /// BeforeSave (the room of its pane, with its images): a read-only file, a refused name or a failed
-        /// write is reported and the room stays modified. Returns false when a room was not written.
+        /// Writes each held room that is modified, but the rooms that the host writes in its BeforeSave (the room
+        /// of its pane, with its images): the room's folder made when it is missing, its images that commands
+        /// changed (RoomImages.ChangedFiles; each one's mark cleared once it is written), then its data.xml. A
+        /// read-only file, a refused name or a failed write is reported and the room stays modified, with the
+        /// marks of the images not written. Returns false when a room was not written.
         /// </summary>
         public static bool SaveModifiedRooms(Game game, IProjectSaveHost host)
         {
             bool saved = true;
             foreach (Room room in game.HeldRooms.Values.Where(r => r.Modified && !host.SavesRoom(r)).OrderBy(r => r.Number).ToList())
             {
-                if (!FileOperations.CanWriteFiles(new[] { room.DataFileName }, host))
+                RoomImages images = RoomImages.IfMade(room);
+                var files = new List<string>();
+                if (images != null)
+                {
+                    files.AddRange(images.ChangedFiles);
+                }
+                files.Add(room.DataFileName);
+                if (!FileOperations.CanWriteFiles(files, host))
                 {
                     saved = false;
                     continue;
@@ -323,7 +333,16 @@ namespace AGS.Editor
                 var errors = new CompileMessages();
                 try
                 {
-                    ProjectRooms.SaveData(game, room, errors);
+                    // A refused name writes nothing (SaveData checks the names again)
+                    if (CheckScriptNames(game, room, errors))
+                    {
+                        Directory.CreateDirectory(room.Directory);
+                        if (images != null)
+                        {
+                            images.WriteChanged();
+                        }
+                        ProjectRooms.SaveData(game, room, errors);
+                    }
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
                 {
@@ -331,7 +350,7 @@ namespace AGS.Editor
                 }
                 if (errors.HasErrors)
                 {
-                    host.ShowMessage("Room " + room.Number + " was not saved to " + room.DataFileName + ": " +
+                    host.ShowMessage("Room " + room.Number + " was not saved to " + (files.Count > 1 ? room.Directory : room.DataFileName) + ": " +
                         string.Join(" ", errors.Select(e => e.Message)), MessageBoxIconType.Warning);
                     saved = false;
                 }
@@ -388,7 +407,7 @@ namespace AGS.Editor
         /// (it would be written as right after its data.xml was last read or written: Room.DataHash, whatever
         /// form the file has) is not modified any more, but a room that keepModified keeps (the room pane's,
         /// whose own changes are not commands: the flag is all that tells them). Reads no file. Returns the
-        /// numbers of the rooms no longer modified.
+        /// numbers of the rooms no longer modified. Their images' marks are cleared with the flag (RoomImages).
         /// </summary>
         public static IReadOnlyList<int> ClearModifiedWhereCurrent(Game game, CommandStack changes, Func<Room, bool> keepModified)
         {
@@ -402,6 +421,12 @@ namespace AGS.Editor
                 if (room.DataHash != null && Hash(DataBytes(room)).SequenceEqual(room.DataHash))
                 {
                     room.Modified = false;
+                    // Every change of an image is a command: the images are at their saved state too
+                    RoomImages images = RoomImages.IfMade(room);
+                    if (images != null)
+                    {
+                        images.ClearMarks();
+                    }
                     cleared.Add(room.Number);
                 }
             }
