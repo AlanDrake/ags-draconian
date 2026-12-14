@@ -92,16 +92,10 @@ namespace AGS.Editor
             }
         }
 
+        // The topmost shown object at the room point (RoomThings.ObjectAt), whether or not the layer was painted
         private RoomObject GetObject(int x, int y)
         {
-            for (int i = _objectBaselines.Count - 1; i >= 0; i--)
-            {
-                RoomObject obj = _objectBaselines[i];
-                DesignTimeProperties p = DesignItems[GetItemID(obj)];
-                if (!p.Visible) continue;
-                if (HitTest(obj, x, y)) return obj;
-            }
-            return null;
+            return RoomThings.ObjectAt(_room, this, new Point(x, y), Utilities.GetSizeSpriteWillBeRenderedInGame);
         }
 
         /// <summary>

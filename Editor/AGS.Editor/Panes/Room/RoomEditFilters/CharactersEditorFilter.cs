@@ -44,23 +44,10 @@ namespace AGS.Editor
             }
         }
 
+        // The topmost shown character at the room point, by baseline (RoomThings.CharacterAt)
         private Character GetCharacter(int x, int y, RoomEditorState state)
         {
-            foreach (Character character in _game.RootCharacterFolder.AllItemsFlat)
-            {
-                DesignTimeProperties p;
-                if (!DesignItems.TryGetValue(GetItemID(character), out p))
-                    continue; // character is not in the room
-                if (!p.Visible) continue;
-
-                // Only hit characters that have proper NormalView
-                AgsView view = _game.FindViewByID(character.NormalView);
-                if (view != null && view.Loops.Count > 0)
-                {
-                    if (HitTest(x, y, character, view)) return character;
-                }
-            }
-            return null;
+            return RoomThings.CharacterAt(_game, _room, this, new Point(x, y), Utilities.GetSizeSpriteWillBeRenderedInGame);
         }
 
         /// <summary>
