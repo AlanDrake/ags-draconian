@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using AGS.Editor.ViewModels;
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 
 namespace AGS.Editor.Views
@@ -80,6 +81,35 @@ namespace AGS.Editor.Views
             {
                 _open--;
             }
+        }
+
+        public async Task<string> SaveFile(string title, string filterName, IReadOnlyList<string> patterns, string suggestedName)
+        {
+            if (MessageCapture.TryCaptureQuestion(title))
+            {
+                return null;
+            }
+            var options = new FilePickerSaveOptions
+            {
+                Title = title,
+                SuggestedFileName = suggestedName,
+                FileTypeChoices = new[] { new FilePickerFileType(filterName) { Patterns = patterns.ToList() } },
+            };
+            _open++;
+            try
+            {
+                IStorageFile file = await _owner.StorageProvider.SaveFilePickerAsync(options);
+                return file?.TryGetLocalPath();
+            }
+            finally
+            {
+                _open--;
+            }
+        }
+
+        public Task SetClipboardText(string text)
+        {
+            return _owner.Clipboard != null ? _owner.Clipboard.SetTextAsync(text) : Task.CompletedTask;
         }
 
         // Counts the dialog as open until it closed

@@ -112,7 +112,9 @@ namespace AGS.Editor.ViewModels
             }
             else
             {
-                Kind = Refusal != null || first.Kind == PropertyAccess.KIND_CHILD ? CellKind.ReadOnly : CellKindOf(first);
+                // a refused property that the grid's override takes is edited all the same
+                bool taken = Refusal != null && targets.Count == 1 && grid.TakesRefused != null && grid.TakesRefused(targets[0], Name);
+                Kind = (Refusal != null && !taken) || first.Kind == PropertyAccess.KIND_CHILD ? CellKind.ReadOnly : CellKindOf(first);
                 Children = Array.Empty<PropertyRowViewModel>();
             }
             if (first.Event != null && !string.IsNullOrEmpty(first.Event.DefaultName))

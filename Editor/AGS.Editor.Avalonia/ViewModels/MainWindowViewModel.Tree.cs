@@ -200,6 +200,11 @@ namespace AGS.Editor.ViewModels
         /// </summary>
         public ProjectTreeNode NewInTree(TreeNewEntry entry)
         {
+            if (entry.ListPath == "Rooms")
+            {
+                _ = NewRoomInTree(entry);
+                return null;
+            }
             var command = RunTreeCommand(() => entry.Command(Project.Game)) as ListChangeCommand;
             return command != null ? SelectMade(command.Items.FirstOrDefault()) : null;
         }

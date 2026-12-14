@@ -117,6 +117,12 @@ namespace AGS.Editor.ViewModels
         /// </summary>
         public Func<PropertyRowViewModel, object, bool> CommitOverride { get; set; }
 
+        /// <summary>
+        /// Whether a property of an object that the core's set refuses is still edited in this grid, its commit taken by
+        /// CommitOverride (the main window's model: a room's mask resolution, its own command); null for none.
+        /// </summary>
+        public Func<object, string, bool> TakesRefused { get; set; }
+
         public CommandStack Changes { get; }
 
         /// <summary>

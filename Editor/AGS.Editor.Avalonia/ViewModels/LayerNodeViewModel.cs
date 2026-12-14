@@ -6,8 +6,8 @@ namespace AGS.Editor.ViewModels
 {
     /// <summary>
     /// A node of a room's layer tree (RoomLayerTree) as its view shows it: the node's text, its children and,
-    /// where the node has one, its visibility mark, which the tree's own rules change (one layer with a mask
-    /// visible at a time, a layer shown while selected).
+    /// where the node has them, its visibility mark and its lock mark, which the tree's own rules change (one layer
+    /// with a mask visible at a time, a layer shown while selected).
     /// </summary>
     public sealed class LayerNodeViewModel : ViewModelBase
     {
@@ -78,6 +78,37 @@ namespace AGS.Editor.ViewModels
             get { return IsVisible ? "Shown: click to hide" : "Hidden: click to show"; }
         }
 
+        public bool HasLockToggle
+        {
+            get { return Node.HasLockToggle; }
+        }
+
+        public bool IsLocked
+        {
+            get { return _document.LayerTree.IsLocked(Node); }
+        }
+
+        /// <summary>
+        /// The icon key of the node's lock mark (Views/IconImages).
+        /// </summary>
+        public string LockKey
+        {
+            get { return IsLocked ? "LayerLockedIcon" : "LayerUnlockedIcon"; }
+        }
+
+        public string LockTip
+        {
+            get { return IsLocked ? "Locked: click to unlock" : "Unlocked: click to lock"; }
+        }
+
+        /// <summary>
+        /// Locks the node if unlocked, unlocks it if locked, as its lock mark does when clicked.
+        /// </summary>
+        public void ToggleLocked()
+        {
+            _document.SetLocked(Node, !IsLocked);
+        }
+
         /// <summary>
         /// The view model of a node of this one's subtree, or null.
         /// </summary>
@@ -106,6 +137,9 @@ namespace AGS.Editor.ViewModels
             OnPropertyChanged(nameof(IsVisible));
             OnPropertyChanged(nameof(MarkKey));
             OnPropertyChanged(nameof(MarkTip));
+            OnPropertyChanged(nameof(IsLocked));
+            OnPropertyChanged(nameof(LockKey));
+            OnPropertyChanged(nameof(LockTip));
             foreach (LayerNodeViewModel child in Children)
             {
                 child.Refresh();

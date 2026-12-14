@@ -51,6 +51,7 @@ namespace AGS.Editor.ViewModels
                 {
                     EventFunction = MakeOrOpenEventFunction,
                     CommitOverride = SettingsCommit,
+                    TakesRefused = TakesRefusedProperty,
                 };
                 _scriptHeaders = new ScriptHeaders(project.Game);
                 // the targets a build takes, which the grid's build targets' cell lists and marks
@@ -177,6 +178,11 @@ namespace AGS.Editor.ViewModels
             foreach (ScriptDocumentViewModel script in ScriptDocuments)
             {
                 script.ScriptStateChanged();
+            }
+            // The rooms' design data, after the save that made a new room's folder
+            foreach (RoomDocumentViewModel room in Documents.OfType<RoomDocumentViewModel>())
+            {
+                room.SaveDesign();
             }
             string text = told.ToString().Trim();
             if (text.Length > 0)
@@ -364,6 +370,8 @@ namespace AGS.Editor.ViewModels
         // module is gone closed; a renamed one's title) and the grid
         private void AfterCommand()
         {
+            // A room back at its saved state is no longer modified, its images' marks cleared: a save writes nothing for it
+            ProjectRooms.ClearModifiedWhereCurrent(Project.Game, Project.Changes, room => false);
             GameStatics.Fill(Project.Game);
             Title = TitleOf(Project);
             RebuildTree();
@@ -515,6 +523,9 @@ namespace AGS.Editor.ViewModels
             }
             foreach (RoomDocumentViewModel added in (e.NewItems ?? new object[0]).OfType<RoomDocumentViewModel>())
             {
+                // its edits run on the stack, its files and its clipboard are the window's
+                added.RunCommand = RunRoomCommand;
+                added.DialogsOf = () => Dialogs;
                 added.PropertyChanged += (s, args) =>
                 {
                     if (args.PropertyName == nameof(RoomDocumentViewModel.SelectedNode))
@@ -906,8 +917,22 @@ namespace AGS.Editor.ViewModels
             return document;
         }
 
+        // A room document's command on the stack; a refusal goes on to the document (its status line)
+        private void RunRoomCommand(IProjectCommand command)
+        {
+            try
+            {
+                Project.Changes.Execute(command);
+            }
+            catch (NothingChangedException)
+            {
+                // a command that changes nothing is no step
+            }
+        }
+
         /// <summary>
-        /// Takes the document out of the list; the one before it, or the first, comes to the front.
+        /// Takes the document out of the list; the one before it, or the first, comes to the front; a room's design
+        /// data is written first.
         /// </summary>
         public void CloseDocument(DocumentViewModel document)
         {
@@ -925,6 +950,11 @@ namespace AGS.Editor.ViewModels
             {
                 dialog.ScriptPart.CopyIntoScript();
                 dialog.Dispose();
+            }
+            else if (document is RoomDocumentViewModel room)
+            {
+                // its design data, without a question: no undo step, no change of the room
+                room.SaveDesign();
             }
             Documents.RemoveAt(index);
             if (ActiveDocument == document || ActiveDocument == null)

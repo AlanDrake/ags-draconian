@@ -4,11 +4,13 @@
              xmlns:views="using:AGS.Editor.Views"
              x:Class="AGS.Editor.Views.RoomDocumentView"
              x:DataType="vm:RoomDocumentViewModel">
-  <!-- A room's document: at its left the room's layer tree with a visibility mark on each node that has one; at
-       its right the zoom, the mask's transparency, the background shown where the room has more than one and the
-       room's images that are missing, above the picture (RoomPicture) in a ScrollViewer -->
+  <!-- A room's document: at its left the room's layer tree with a visibility mark and a lock mark on each node that
+       has them; at its right the zoom, the mask's transparency, the backgrounds with their buttons, the area tools
+       while an area layer is selected, the design data's warning and the room's images that are missing, above the
+       picture (RoomPicture) in a ScrollViewer, and under it the status line: the room point under the pointer and why
+       the last edit was refused -->
   <UserControl.Styles>
-    <!-- rows of about 24 pixels, the mark 16 by 16 -->
+    <!-- rows of about 24 pixels, the marks 16 by 16 -->
     <Style Selector="TreeView#LayerTree TreeViewItem" x:DataType="vm:LayerNodeViewModel">
       <Setter Property="MinHeight" Value="24" />
       <Setter Property="Padding" Value="0" />
@@ -21,8 +23,12 @@
       <Setter Property="Focusable" Value="False" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
+    <Style Selector="ToggleButton.tool, Button.tool">
+      <Setter Property="Padding" Value="4" />
+      <Setter Property="Focusable" Value="False" />
+    </Style>
   </UserControl.Styles>
-  <Grid ColumnDefinitions="240,4,*">
+  <Grid ColumnDefinitions="260,4,*">
     <TreeView x:Name="LayerTree" x:FieldModifier="public"
               ItemsSource="{Binding LayerRoots}" SelectedItem="{Binding SelectedLayerNode}">
       <TreeView.ItemTemplate>
@@ -32,6 +38,12 @@
               <Button Classes="mark" IsVisible="{Binding HasVisibleToggle}" Command="{Binding ToggleVisible}"
                       ToolTip.Tip="{Binding MarkTip}">
                 <Image Width="16" Height="16" Source="{Binding MarkKey, Converter={x:Static views:IconImages.Converter}}" />
+              </Button>
+            </Panel>
+            <Panel Width="16" Height="16" VerticalAlignment="Center">
+              <Button Classes="mark" IsVisible="{Binding HasLockToggle}" Command="{Binding ToggleLocked}"
+                      ToolTip.Tip="{Binding LockTip}">
+                <Image Width="16" Height="16" Source="{Binding LockKey, Converter={x:Static views:IconImages.Converter}}" />
               </Button>
             </Panel>
             <TextBlock Text="{Binding Text}" VerticalAlignment="Center" />
@@ -57,13 +69,55 @@
                   TickFrequency="5" IsSnapToTickEnabled="True"
                   Value="{Binding MaskTransparency}" />
         </StackPanel>
-        <StackPanel Orientation="Horizontal" Spacing="6" Margin="8,0" IsVisible="{Binding HasSeveralBackgrounds}">
-          <TextBlock Text="Background" VerticalAlignment="Center" />
-          <ComboBox MinWidth="60" ItemsSource="{Binding BackgroundNumbers}" SelectedItem="{Binding BackgroundNumber}" />
+        <StackPanel Orientation="Horizontal" Spacing="6" Margin="8,0">
+          <ComboBox MinWidth="150" ItemsSource="{Binding BackgroundNames}" SelectedIndex="{Binding BackgroundNumber}" />
+          <Button x:Name="ImportBackgroundButton" x:FieldModifier="public" Content="Import..." Click="ImportBackgroundClick"
+                  ToolTip.Tip="A picture in place of the background shown" />
+          <Button x:Name="AddBackgroundButton" x:FieldModifier="public" Content="Add..." Click="AddBackgroundClick"
+                  IsEnabled="{Binding CanAddBackground}" ToolTip.Tip="A picture as the next background" />
+          <Button x:Name="DeleteBackgroundButton" x:FieldModifier="public" Content="Delete" Click="DeleteBackgroundClick"
+                  IsEnabled="{Binding CanDeleteBackground}" ToolTip.Tip="The background shown; not the main one" />
+          <Button x:Name="ExportBackgroundButton" x:FieldModifier="public" Content="Export..." Click="ExportBackgroundClick"
+                  ToolTip.Tip="The background shown, to a picture file" />
         </StackPanel>
       </WrapPanel>
+      <!-- the area tools, while an area layer is selected -->
+      <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="2" Margin="12,0,4,4" IsVisible="{Binding IsAreaLayerSelected}">
+        <ToggleButton Classes="tool" IsChecked="{Binding IsSelectTool}" ToolTip.Tip="Select an area (Ctrl with another tool)">
+          <Image Width="16" Height="16" Source="{StaticResource RoomToolSelectIcon}" />
+        </ToggleButton>
+        <ToggleButton Classes="tool" IsChecked="{Binding IsLineTool}" ToolTip.Tip="Line (the right button erases)">
+          <Image Width="16" Height="16" Source="{StaticResource RoomToolLineIcon}" />
+        </ToggleButton>
+        <ToggleButton Classes="tool" IsChecked="{Binding IsFreehandTool}" ToolTip.Tip="Freehand (the right button erases)">
+          <Image Width="16" Height="16" Source="{StaticResource RoomToolFreehandIcon}" />
+        </ToggleButton>
+        <ToggleButton Classes="tool" IsChecked="{Binding IsRectangleTool}" ToolTip.Tip="Filled rectangle (the right button erases)">
+          <Image Width="16" Height="16" Source="{StaticResource RoomToolRectangleIcon}" />
+        </ToggleButton>
+        <ToggleButton Classes="tool" IsChecked="{Binding IsFillTool}" ToolTip.Tip="Fill an area (the right button erases)">
+          <Image Width="16" Height="16" Source="{StaticResource RoomToolFillIcon}" />
+        </ToggleButton>
+        <Border Width="8" />
+        <Button Classes="tool" Click="ImportMaskClick" ToolTip.Tip="Import mask...">
+          <Image Width="16" Height="16" Source="{StaticResource MaskImportIcon}" />
+        </Button>
+        <Button Classes="tool" Click="ExportMaskClick" ToolTip.Tip="Export mask...">
+          <Image Width="16" Height="16" Source="{StaticResource MaskExportIcon}" />
+        </Button>
+        <ToggleButton Classes="tool" IsChecked="{Binding GreyOut}" ToolTip.Tip="Grey out the other areas">
+          <Image Width="16" Height="16" Source="{StaticResource MaskGreyOutIcon}" />
+        </ToggleButton>
+      </StackPanel>
+      <TextBlock DockPanel.Dock="Top" Foreground="OrangeRed" TextWrapping="Wrap" Margin="4,2"
+                 Text="{Binding DesignWarning}" IsVisible="{Binding HasDesignWarning}" />
       <TextBlock DockPanel.Dock="Top" Foreground="OrangeRed" TextWrapping="Wrap" Margin="4,2"
                  Text="{Binding MissingText}" IsVisible="{Binding HasMissingFiles}" />
+      <!-- the status line -->
+      <DockPanel DockPanel.Dock="Bottom" Margin="4,2">
+        <TextBlock DockPanel.Dock="Left" MinWidth="90" Text="{Binding PointerText}" />
+        <TextBlock x:Name="StatusLine" x:FieldModifier="public" Text="{Binding StatusText}" TextWrapping="Wrap" />
+      </DockPanel>
       <ScrollViewer x:Name="Scroller" x:FieldModifier="public"
                     HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
         <views:RoomPicture x:Name="Picture" x:FieldModifier="public" Document="{Binding}"

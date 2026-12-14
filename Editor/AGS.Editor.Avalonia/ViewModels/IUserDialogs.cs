@@ -35,6 +35,23 @@ namespace AGS.Editor.ViewModels
         }
 
         /// <summary>
+        /// The file the user chose to save to, of the patterns under the filter's name, suggested the name given; null when
+        /// the dialog was closed without a choice (a dialogs' object without file dialogs answers so).
+        /// </summary>
+        Task<string> SaveFile(string title, string filterName, IReadOnlyList<string> patterns, string suggestedName)
+        {
+            return Task.FromResult<string>(null);
+        }
+
+        /// <summary>
+        /// Puts the text on the clipboard (the window's); a dialogs' object without one does nothing.
+        /// </summary>
+        Task SetClipboardText(string text)
+        {
+            return Task.CompletedTask;
+        }
+
+        /// <summary>
         /// A dialog is open (an MCP server call is refused meanwhile); a dialogs' object that opens none says no.
         /// </summary>
         bool IsShowing

@@ -10,17 +10,24 @@ namespace AGS.Editor.ViewModels
 {
     /// <summary>
     /// A thing the room's picture outlines: an edge (a line across the room), an object or a character, with
-    /// its layer, its item's name and its rectangle in room coordinates.
+    /// its layer, its item's name, its rectangle in room coordinates (where a drag shows it), and whether it is the
+    /// selected item and locked.
     /// </summary>
     public sealed class RoomOutline
     {
-        public RoomOutline(string layer, string itemID, string name, Rectangle bounds)
+        public RoomOutline(string layer, string itemID, string name, Rectangle bounds, bool selected = false, bool locked = false)
         {
             Layer = layer;
             ItemID = itemID;
             Name = name;
             Bounds = bounds;
+            Selected = selected;
+            Locked = locked;
         }
+
+        public bool Selected { get; }
+
+        public bool Locked { get; }
 
         public string Layer { get; }
 
@@ -32,12 +39,13 @@ namespace AGS.Editor.ViewModels
     }
 
     /// <summary>
-    /// A room open as a document, read-only: the room (ProjectRooms.Open), its layers and their tree (as the
-    /// WinForms room pane has them, hidden at first), its masks, the background shown, the zoom and the mask's
-    /// transparency (the pane's steps, range and defaults), and what the picture draws. Opening a room changes
-    /// nothing of it and writes no file: an image that is missing is listed in MissingFiles and shown empty.
+    /// A room open as a document: the room (ProjectRooms.Open), its layers and their tree (as the WinForms room pane
+    /// has them, their marks from the room's design data: RoomDesignData), its images (RoomImages), the background
+    /// shown, the zoom and the mask's transparency (the pane's steps, range and defaults), and what the picture draws;
+    /// the room's editing is in the other parts of the class. Opening a room changes nothing of it and writes no file:
+    /// an image that is missing is listed in MissingFiles and shown empty.
     /// </summary>
-    public sealed class RoomDocumentViewModel : DocumentViewModel
+    public sealed partial class RoomDocumentViewModel : DocumentViewModel
     {
         // The room pane's zoom: steps of 25%, from 25% to 600%; 200% for a room up to 320 wide, else 100%
         public const int ZOOM_STEP_PERCENT = 25;
@@ -63,22 +71,7 @@ namespace AGS.Editor.ViewModels
             LayerTree = new RoomLayerTree(Layers);
             _layerRoots = new[] { new LayerNodeViewModel(this, LayerTree.Root) };
             _zoomSteps = (room.Width <= 320 ? 200 : 100) / ZOOM_STEP_PERCENT;
-            var missing = new List<string>();
-            for (int i = 0; i < room.BackgroundCount; ++i)
-            {
-                if (!File.Exists(room.GetBackgroundFileName(i)))
-                {
-                    missing.Add(room.GetBackgroundFileName(i));
-                }
-            }
-            foreach (RoomAreaMaskType mask in Enum.GetValues(typeof(RoomAreaMaskType)))
-            {
-                if (mask != RoomAreaMaskType.None && !File.Exists(room.GetMaskFileName(mask)))
-                {
-                    missing.Add(room.GetMaskFileName(mask));
-                }
-            }
-            MissingFiles = missing;
+            LoadDesign();
         }
 
         public Game Game { get; }
@@ -129,6 +122,7 @@ namespace AGS.Editor.ViewModels
         {
             var expanded = new HashSet<string>(AllNodes(_layerRoots).Where(node => node.IsExpanded).Select(node => node.Node.Key));
             string selected = _selectedNode?.Key;
+            EndGesture();
             foreach (RoomLayer layer in Layers)
             {
                 layer.FollowModel();
@@ -153,6 +147,8 @@ namespace AGS.Editor.ViewModels
             OnPropertyChanged(nameof(SelectedLayerNode));
             OnPropertyChanged(nameof(Title));
             OnPropertyChanged(nameof(SelectedArea));
+            BackgroundsChanged();
+            ToolsChanged();
             PictureChanged?.Invoke(this, EventArgs.Empty);
         }
 
@@ -167,9 +163,25 @@ namespace AGS.Editor.ViewModels
         public RoomImages Images { get; }
 
         /// <summary>
-        /// The room's images that are not on disk, shown empty.
+        /// The room's images that are neither on disk nor held by a command, shown empty.
         /// </summary>
-        public IReadOnlyList<string> MissingFiles { get; }
+        public IReadOnlyList<string> MissingFiles
+        {
+            get
+            {
+                var missing = new List<string>();
+                for (int i = 0; i < Room.BackgroundCount; ++i)
+                {
+                    if (Images.BackgroundBytes(i) == null && !File.Exists(Room.GetBackgroundFileName(i)))
+                    {
+                        missing.Add(Room.GetBackgroundFileName(i));
+                    }
+                }
+                missing.AddRange(RoomImages.MaskTypes.Where(mask => !Images.MaskChanged(mask) && !File.Exists(Room.GetMaskFileName(mask)))
+                    .Select(mask => Room.GetMaskFileName(mask)));
+                return missing;
+            }
+        }
 
         public bool HasMissingFiles
         {
@@ -187,16 +199,6 @@ namespace AGS.Editor.ViewModels
         /// </summary>
         public event EventHandler PictureChanged;
 
-        public IReadOnlyList<int> BackgroundNumbers
-        {
-            get { return Enumerable.Range(0, Math.Max(1, Room.BackgroundCount)).ToList(); }
-        }
-
-        public bool HasSeveralBackgrounds
-        {
-            get { return Room.BackgroundCount > 1; }
-        }
-
         public int BackgroundNumber
         {
             get { return _backgroundNumber; }
@@ -204,6 +206,7 @@ namespace AGS.Editor.ViewModels
             {
                 if (SetField(ref _backgroundNumber, Math.Clamp(value, 0, Math.Max(0, Room.BackgroundCount - 1))))
                 {
+                    OnPropertyChanged(nameof(CanDeleteBackground));
                     PictureChanged?.Invoke(this, EventArgs.Empty);
                 }
             }
@@ -274,6 +277,7 @@ namespace AGS.Editor.ViewModels
                     OnPropertyChanged(nameof(SelectedLayerNode));
                 }
                 _selectedLayerNode?.ExpandAncestors();
+                ToolsChanged();
                 VisibilityChanged();
             }
         }
@@ -349,8 +353,22 @@ namespace AGS.Editor.ViewModels
         }
 
         /// <summary>
+        /// Locks or unlocks a layer or an item, as its lock mark in the tree does; returns whether anything changed.
+        /// </summary>
+        public bool SetLocked(RoomLayerNode node, bool locked)
+        {
+            if (!LayerTree.SetLocked(node, locked))
+            {
+                return false;
+            }
+            VisibilityChanged();
+            return true;
+        }
+
+        /// <summary>
         /// What the picture outlines over the background and the mask: the edges, objects and characters whose
-        /// layer and item are visible, the objects and characters with the sizes of the project's sprites.
+        /// layer and item are visible, the objects and characters with the sizes of the project's sprites; a thing
+        /// or an edge being dragged where the pointer has it.
         /// </summary>
         public IReadOnlyList<RoomOutline> Outlines()
         {
@@ -367,34 +385,38 @@ namespace AGS.Editor.ViewModels
                     if (item.Value is RoomObject obj)
                     {
                         bounds = RoomItemBounds.Of(Game, obj);
+                        bounds.Offset(DragOffset(obj, obj.StartX, obj.StartY));
                     }
                     else if (item.Value is Character character)
                     {
                         bounds = RoomItemBounds.Of(Game, character);
+                        bounds.Offset(DragOffset(character, character.StartX, character.StartY));
                     }
                     else
                     {
                         bounds = EdgeBounds((string)item.Value);
                     }
-                    outlines.Add(new RoomOutline(layer.Name, item.Key, layer.GetItemName(item.Key), bounds));
+                    bool selected = _selectedNode != null && _selectedNode.Layer == layer && _selectedNode.ItemID == item.Key;
+                    outlines.Add(new RoomOutline(layer.Name, item.Key, layer.GetItemName(item.Key), bounds, selected,
+                        layer.DesignItems[item.Key].Locked));
                 }
             }
             return outlines;
         }
 
-        // An edge as a line one pixel wide across the room
+        // An edge as a line one pixel wide across the room, at the place a drag gives it
         private Rectangle EdgeBounds(string edge)
         {
             switch (edge)
             {
-                case "Left":
-                    return new Rectangle(Room.LeftEdgeX, 0, 1, Room.Height);
-                case "Right":
-                    return new Rectangle(Room.RightEdgeX, 0, 1, Room.Height);
-                case "Top":
-                    return new Rectangle(0, Room.TopEdgeY, Room.Width, 1);
+                case RoomThings.LEFT:
+                    return new Rectangle(EdgeAt(edge, Room.LeftEdgeX), 0, 1, Room.Height);
+                case RoomThings.RIGHT:
+                    return new Rectangle(EdgeAt(edge, Room.RightEdgeX), 0, 1, Room.Height);
+                case RoomThings.TOP:
+                    return new Rectangle(0, EdgeAt(edge, Room.TopEdgeY), Room.Width, 1);
                 default:
-                    return new Rectangle(0, Room.BottomEdgeY, Room.Width, 1);
+                    return new Rectangle(0, EdgeAt(edge, Room.BottomEdgeY), Room.Width, 1);
             }
         }
     }

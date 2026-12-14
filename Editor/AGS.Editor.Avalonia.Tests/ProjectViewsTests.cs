@@ -29,7 +29,7 @@ namespace AGS.Editor
     /// it to the front, closing its tab takes it out; the room's picture has the room's size; a pixel of a
     /// hotspot has the mask's color with the hotspot layer shown and the background's without; a mask command and
     /// its undo show in the picture and the layer tree; a hidden item is not drawn; opening and closing a room
-    /// changes no file of the project.
+    /// changes no file of the project but the room's design data (room1.crm.user).
     /// </summary>
     [TestFixture]
     public partial class ProjectViewsTests
@@ -405,7 +405,7 @@ namespace AGS.Editor
         }
 
         [AvaloniaTest]
-        public void OpeningAndClosingARoomChangesNoFile()
+        public void OpeningAndClosingARoomChangesNoFileButItsDesignData()
         {
             WriteRoomImages();
             Dictionary<string, string> before = FilesWithHashes(_projectDir);
@@ -419,7 +419,10 @@ namespace AGS.Editor
             _window.Close();
             _window = null;
 
-            Assert.That(FilesWithHashes(_projectDir), Is.EqualTo(before));
+            // the selected layer is design data, which the close writes to the room's user file, and nothing else
+            Dictionary<string, string> after = FilesWithHashes(_projectDir);
+            Assert.That(after.Remove("Rooms/1/room1.crm.user"), Is.True);
+            Assert.That(after, Is.EqualTo(before));
             string[] standard = { "AudioCache", "Compiled", "Compiled/Data", "Fonts", "Speech" };
             string[] folders = Directory.GetDirectories(_projectDir, "*", SearchOption.AllDirectories)
                 .Select(folder => folder.Substring(_projectDir.Length + 1).Replace('\\', '/')).ToArray();

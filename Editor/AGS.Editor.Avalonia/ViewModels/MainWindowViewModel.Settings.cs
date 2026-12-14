@@ -17,9 +17,15 @@ namespace AGS.Editor.ViewModels
         // The WinForms editor's questions (GeneralSettingsPane)
         public const string COLOR_DEPTH_QUESTION = "Changing the game color depth can invalidate your existing sprites and room backgrounds. Are you sure you want to continue?";
 
-        // A commit of a row of the game's Settings that asks first: true when it took the commit
+        // A commit of a row of the game's Settings that asks first, or of a room's mask resolution: true when it took the
+        // commit
         private bool SettingsCommit(PropertyRowViewModel row, object value)
         {
+            if (Project != null && row.Target is Room room && row.Name == nameof(Room.MaskResolution))
+            {
+                _ = MaskResolutionCommit(row, room, value);
+                return true;
+            }
             if (Project == null || row.Target != Project.Game.Settings)
             {
                 return false;

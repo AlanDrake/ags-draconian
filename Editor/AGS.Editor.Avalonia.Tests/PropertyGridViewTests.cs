@@ -63,6 +63,25 @@ namespace AGS.Editor
 
             // The patterns the last file dialog was given
             public IReadOnlyList<string> FilePatterns;
+
+            // The file a save dialog is answered with
+            public string SaveAnswer;
+
+            public Task<string> SaveFile(string title, string filterName, IReadOnlyList<string> patterns, string suggestedName)
+            {
+                Shown.Add(title);
+                FilePatterns = patterns;
+                return Task.FromResult(SaveAnswer);
+            }
+
+            // What was put on the clipboard, the last last
+            public readonly List<string> Clipboard = new List<string>();
+
+            public Task SetClipboardText(string text)
+            {
+                Clipboard.Add(text);
+                return Task.CompletedTask;
+            }
         }
 
         private RecordingDialogs _dialogs;
