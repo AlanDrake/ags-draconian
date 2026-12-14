@@ -16,6 +16,8 @@ namespace AGS.Editor
     {
         private readonly Func<SortedDictionary<string, object>> _itemsOfModel;
         private SortedDictionary<string, object> _items;
+        // The design-time state of the items the model took away, by their objects
+        private readonly List<KeyValuePair<object, DesignTimeProperties>> _gone = new List<KeyValuePair<object, DesignTimeProperties>>();
         private readonly Func<object, string> _itemName;
         private readonly Func<object, RoomLayerItemState> _itemState;
         private readonly Func<object, object> _itemObject;
@@ -70,7 +72,8 @@ namespace AGS.Editor
         /// <summary>
         /// Takes the items the model has now (the room's objects, the characters that start in the room): an item
         /// whose object stays keeps its design-time state under its new ID (a delete moves the IDs above it down),
-        /// a new one gets the default state. Returns whether the items changed.
+        /// one that comes back (an undo of its delete) the state it had, a new one the default state. Returns whether
+        /// the items changed.
         /// </summary>
         public bool FollowModel()
         {
@@ -79,7 +82,20 @@ namespace AGS.Editor
             {
                 return false;
             }
+            // The states of the items that go are kept while the layer lives: an undo that puts one back gives it its own
+            foreach (KeyValuePair<string, object> gone in _items.Where(item => !items.Values.Any(now => RoomLayers.SameItem(now, item.Value))))
+            {
+                _gone.RemoveAll(had => RoomLayers.SameItem(had.Key, gone.Value));
+                _gone.Add(new KeyValuePair<object, DesignTimeProperties>(gone.Value, DesignItems[gone.Key]));
+            }
+            var back = items.Where(item => !_items.Values.Any(had => RoomLayers.SameItem(had, item.Value)))
+                .Select(item => new { item.Key, Kept = _gone.FirstOrDefault(had => RoomLayers.SameItem(had.Key, item.Value)).Value })
+                .Where(item => item.Kept != null).ToList();
             RoomLayers.KeepDesignByObject(_items, items, DesignItems);
+            foreach (var item in back)
+            {
+                DesignItems[item.Key] = item.Kept;
+            }
             _items = items;
             return true;
         }

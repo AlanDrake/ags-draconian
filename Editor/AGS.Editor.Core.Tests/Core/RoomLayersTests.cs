@@ -212,6 +212,22 @@ namespace AGS.Editor
             Assert.That(characters.DesignItems["0000"].Locked, Is.True);
         }
 
+        // An object deleted and put back by an undo has the state it had while the layers live
+        [Test]
+        public void AnObjectPutBackByAnUndoHasItsState()
+        {
+            RoomLayer objects = Layer(RoomLayers.Of(_room, _game, RoomImages.Of(_game, _room)), "Objects");
+            objects.DesignItems["0000"].Locked = true;
+            objects.DesignItems["0000"].Visible = false;
+            var stack = new CommandStack();
+            stack.Execute(ListChangeCommand.Delete(_game, "Rooms/1/Objects/oDoor"));
+            Assert.That(objects.FollowModel(), Is.True);
+            stack.Undo();
+            Assert.That(objects.FollowModel(), Is.True);
+            Assert.That(objects.Items["0000"], Is.SameAs(_room.Objects[0]));
+            Assert.That(new[] { objects.DesignItems["0000"].Locked, objects.DesignItems["0000"].Visible }, Is.EqualTo(new[] { true, false }));
+        }
+
         [Test]
         public void TheLayerTreeListsTheLayers()
         {

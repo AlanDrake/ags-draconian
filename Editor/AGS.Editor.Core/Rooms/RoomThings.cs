@@ -145,26 +145,54 @@ namespace AGS.Editor
         public static SetPropertiesCommand MoveEdge(Game game, Room room, IRoomLayer edges, string edge, int to)
         {
             Refuse(ItemRefusal(edges, edge));
-            int value;
+            return SetPropertiesCommand.Create(game, EntityPaths.PathOf(game, room),
+                new[] { new KeyValuePair<string, object>(EdgeProperty(edge), EdgeWithinLimits(room, edge, to)) });
+        }
+
+        /// <summary>
+        /// The room coordinate kept in the edge's limits (MoveEdge's), where a drag shows the edge.
+        /// </summary>
+        public static int EdgeWithinLimits(Room room, string edge, int to)
+        {
             switch (edge)
             {
                 case LEFT:
-                    value = Math.Max(0, Math.Min(to, room.RightEdgeX - 1));
-                    break;
+                    return Math.Max(0, Math.Min(to, room.RightEdgeX - 1));
                 case RIGHT:
-                    value = Math.Min(room.Width - 1, Math.Max(to, room.LeftEdgeX + 1));
-                    break;
+                    return Math.Min(room.Width - 1, Math.Max(to, room.LeftEdgeX + 1));
                 case TOP:
-                    value = Math.Max(0, Math.Min(to, room.BottomEdgeY - 1));
-                    break;
+                    return Math.Max(0, Math.Min(to, room.BottomEdgeY - 1));
                 case BOTTOM:
-                    value = Math.Min(room.Height - 1, Math.Max(to, room.TopEdgeY + 1));
-                    break;
+                    return Math.Min(room.Height - 1, Math.Max(to, room.TopEdgeY + 1));
                 default:
                     throw new ArgumentException("A room has no edge " + edge + ".", nameof(edge));
             }
-            return SetPropertiesCommand.Create(game, EntityPaths.PathOf(game, room),
-                new[] { new KeyValuePair<string, object>(EdgeProperty(edge), value) });
+        }
+
+        /// <summary>
+        /// The edge's coordinate in the room: x for the left and right edges, y for the top and bottom ones.
+        /// </summary>
+        public static int EdgeValue(Room room, string edge)
+        {
+            switch (edge)
+            {
+                case LEFT:
+                    return room.LeftEdgeX;
+                case RIGHT:
+                    return room.RightEdgeX;
+                case TOP:
+                    return room.TopEdgeY;
+                default:
+                    return room.BottomEdgeY;
+            }
+        }
+
+        /// <summary>
+        /// The room's y kept in a baseline's limits (MoveBaseline's): 0 to the room's height less one.
+        /// </summary>
+        public static int BaselineWithinLimits(Room room, int to)
+        {
+            return Math.Max(0, Math.Min(to, room.Height - 1));
         }
 
         /// <summary>
@@ -179,9 +207,8 @@ namespace AGS.Editor
                 throw new AGSEditorException("Walk-behind area " + area + " has no baseline to move.");
             }
             Refuse(ItemRefusal(walkBehinds, RoomLayers.ItemID(area)));
-            int value = Math.Max(0, Math.Min(to, room.Height - 1));
             return SetPropertiesCommand.Create(game, EntityPaths.PathOf(game, room.WalkBehinds[area]),
-                new[] { new KeyValuePair<string, object>("Baseline", value) });
+                new[] { new KeyValuePair<string, object>("Baseline", BaselineWithinLimits(room, to)) });
         }
 
         /// <summary>
@@ -213,21 +240,6 @@ namespace AGS.Editor
             if (refusal != null)
             {
                 throw new AGSEditorException(refusal);
-            }
-        }
-
-        private static int EdgeValue(Room room, string edge)
-        {
-            switch (edge)
-            {
-                case LEFT:
-                    return room.LeftEdgeX;
-                case RIGHT:
-                    return room.RightEdgeX;
-                case TOP:
-                    return room.TopEdgeY;
-                default:
-                    return room.BottomEdgeY;
             }
         }
 
