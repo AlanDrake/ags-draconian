@@ -36,6 +36,13 @@ count; "read" is a page or code that was read and not run.
 | 22 | An element's files | **A command changes the model only; a save makes the project's folder match it** (the user, slice 4): a create, a delete or a rename of a dialog, a script module, a translation or an audio clip owes its file changes (`Game.OwedFileChanges`); a file that a save removes is kept in a holding folder outside the project while an undo can reach it | Closing without a save leaves the folder as it was. A dialog's rename still moves its files at once, and the WinForms editor's own menus change files at once, as before |
 | 23 | A delete in the program | **Asks nothing** (the user, slice 4): it is one undo step. Only what cannot be undone asks: a translation's Update and Make default language | A refused delete is a message |
 | 24 | Global variables, parser words, schema items | **One list pane; the selected row is edited in the property grid**, each edit an undo step (the user, slice 4). No modal editor | A list of this shape is a row of `ListDocumentViewModel`'s table |
+| 25 | A room's images | **Held by the core, with the room** (`RoomImages`; slice 5, taken by the supervising session while the user was away, as 26 to 31: for review): the four masks as palette images that commands change in place, a changed background as its PNG bytes; the save writes those that changed | The WinForms pane keeps its own bitmaps and its own save for the room it holds |
+| 26 | A room edit | **Every one is a command on the one stack:** a stroke of an area tool (`MaskChangeCommand`: the changed rectangle before and after), a drag at its release, an arrow key. No mask undo of its own | During a gesture the document shows a preview and writes nothing; Escape cancels. A lock refuses for the area drawn with and for the selected area, an erase too |
+| 27 | The mask drawing | **One definition, in the core** (`MaskDrawing`: line, rectangle, fill, scaling), which the WinForms editor calls | A fill outside the mask fills nothing |
+| 28 | A room's mask resolution | **`set` still refuses it; the program's grid changes it through `MaskResolutionCommand`**, which scales the three masks by `crmbuild`'s rule | A coarser one asks first, as in the pane |
+| 29 | Rooms made and deleted | **Through the `Rooms` row, their files at the save** (decision 22); a delete asks nothing (decision 23), the characters that start there start in no room, and an undo puts that back | Not in slice 5: a room's new number (refused), a room from a template or a `.crm` file (6.7c's reader) |
+| 30 | Backgrounds | **Commands** (`BackgroundCommand`: set, add, delete). A front end decodes a true color picture to RGBA, the core reads a palette PNG itself; an 8-bit game takes a palette PNG only, remapped to the background slots; a main background of another size asks once what becomes of the masks | The core writes PNG itself (`PaletteImage.Write`, `TrueColorPng`): the pixels are promised, not the bytes |
+| 31 | A room's design data (`.crm.user`) | **Read when the room opens; written when a mark or the selection changed, at the project's save and when the document closes, without a question.** No undo step, and it never marks the room modified | The pane writes it with the room, and "No" at close drops it |
 
 What the decisions rest on:
 
@@ -234,7 +241,7 @@ Linux a pane is dragged to another side, floated, docked again and pinned
 | Fonts: the font pane's preview, a GUI's text | Properties, events, undo and redo, the save (the sprite file is not touched while nothing changes a sprite) |
 | A GUI's preview: the GUI editor | Scripts and dialog scripts as text; the build and the run through the tools |
 | `.crm` read: "Import existing room", room templates | Global variables, the text parser, lip sync, the custom property schema, translations, the audio clips' list, settings |
-| The 8-bit import's palette work, if it stays native | Painting masks (`PaletteImage` gets a writer) |
+| | Painting masks, importing backgrounds, the 8-bit import's palette work (the core's since slice 5: it was no native code) |
 
 41 functions of `NativeProxy` are called from 180 places in `AGS.Editor`; 112 of the calls are
 `GetNativeConstant`, which 6.7b ports to C#. The sprite tools already cross `ISpriteStore`: 6.7e's implementation over the C
@@ -275,6 +282,17 @@ a translation's Update, Compile and Make default moved, which slice 3 had left; 
 depth and the resolution are the core's, and the text format has no cell (the editors offer UTF-8 alone). Not
 built: copy and paste, "Change ID", import and export, "Find all usages". The row's "the WinForms editor opens
 the result unchanged" was not run: the core's tests save and load what the commands made.
+
+**Slice 5 is done**, but for a try in a real window and the user's review of decisions 25 to 31 (LOG.md "6.8
+slice 5", OPEN.md "6.8 slice 5"). Where it was built otherwise than its row says: the filters did not move:
+what they do became functions and commands of the core (`MaskStroke`, `RoomThings`, `BackgroundCommand`,
+`MaskResolutionCommand`), and the WinForms filters keep their mouse code and call the moved drawing, design
+data and palette arithmetic; the core holds a room's images (decision 25); rooms are made and deleted through
+their row, which the row did not list. Of the proof, "a room saved by both editors" cannot hold by bytes (the
+core's PNG writer is not GDI+'s) and the pane's save needs a window: the room file that `crmbuild` builds from
+a room saved by the program is byte for byte the one built from the same pictures written again by GDI+, and
+the program's `--resave` is the WinForms editor's. Not built: the pane's tool keys, a room from a template or
+a `.crm` file, a room's new number, objects and characters as pictures (slice 6).
 
 | # | Slice | Moves into the core | Proof | Done when |
 |---|---|---|---|---|

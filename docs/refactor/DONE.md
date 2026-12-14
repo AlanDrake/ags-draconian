@@ -503,6 +503,21 @@ a. [x] `Script/refactor_metrics.py` reads a ninja log; the total and the median 
    sync as a sheet, the dialog document, the translations' and the audio's commands, a date cell and the build
    targets' checklist. Not in the slice: copy and paste, "Change ID", import and export, "Find all usages",
    a cell for the text format (OPEN.md "6.8 slice 4").
+7. [x] **Slice 5** (LOG.md "6.8 slice 5"; AVALONIA.md 5). *The plan's text:* room editing: masks painted,
+   things moved, edges, backgrounds imported, the layers' lock and visibility in `.crm.user`; into the core the
+   filters' logic without paint, `RoomDesignData`, a writer in `PaletteImage`, the background's 8-bit remap. No
+   native code. *As built:* a room's images are held by the core with the room (`RoomImages`) and written by
+   the save; every edit is a command (`MaskChangeCommand` for a stroke, `MaskResolutionCommand`,
+   `BackgroundCommand`, the moves of `RoomThings`); the mask drawing (`MaskDrawing`), the design data and the
+   palette arithmetic (`BackgroundPalette`) moved, and the WinForms editor calls them; the mask tools' logic is
+   `MaskStroke`; rooms are made and deleted through their list's row (`RoomList`), their files at the save; PNG
+   writers (`PaletteImage.Write`, `TrueColorPng`). In the program the room document edits: the area tools,
+   picking, a baseline's drag, objects, characters and edges moved by a drag and by the arrows, the right
+   button's menu, backgrounds imported, added, deleted and exported, masks imported and exported, the mask
+   resolution in the grid, the layer tree's lock marks, `.crm.user`, New room and Delete in the tree. The
+   WinForms filters keep their mouse code. Seven designs were taken without the user (AVALONIA.md, decisions 25
+   to 31: for review). Not in the slice: the pane's tool keys, a room from a template or a `.crm` file, a
+   room's new number, objects and characters as pictures (OPEN.md "6.8 slice 5").
 
 - [x] **6.9 Room editor layer tree:** the last planned WinForms UI change, done before 6.8 so the Avalonia front
   end ports one settled design: the breadcrumb bar became a tree on the left of the room pane (`RoomLayerTree`

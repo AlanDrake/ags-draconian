@@ -93,7 +93,7 @@ Entry points, in reading order:
   events to functions of their default names, where upstream's editor warns (F.8; `agsbuild` alone links nothing);
   a load keeps the project's build targets whatever engine files are beside the editor, and a build leaves an
   unavailable one out with a warning (upstream's load drops it, so its save writes fewer); the files of a dialog,
-  a script module, a translation or an audio clip that a command makes, deletes or renames (the MCP server, the
+  a script module, a translation, an audio clip or a room that a command makes, deletes or renames (the MCP server, the
   Avalonia program) change at the next save, where the WinForms menus change them at once (EDITOR.md "Documents
   and their files").
 - **No Direct3D 9 driver** (PLAN.md 5.17 step 4): Direct3D 11 is the default on Windows, then OpenGL, then
@@ -126,7 +126,7 @@ Entry points, in reading order:
 
 `docs/context/repository.md` applies, with these differences:
 `Editor/AGS.Editor.Core/Changes`, `Model` and `Mcp` with `Editor/AGS.Editor/Mcp` (the command stack, the paths
-and rules, the project tree's nodes, the MCP server: EDITOR.md), `Editor/AGS.Editor.Core/Rooms` (a room's layers, mask colors and palette PNGs, for both editors), `Editor/AGS.Editor.Core.Tests` (the tests of the model and the core, for `net48` and `net10.0`; `Editor/AGS.Editor.Tests` keeps those that need the editor), `Editor/AGS.Editor.Avalonia` and `Editor/AGS.Editor.Avalonia.Tests` (the Avalonia front end, 6.8: the program `AGSEditor` over the model and the core alone and its tests without a display, for `net10.0` alone, so Windows 10 or later, Linux and macOS; in no solution, built by `dotnet build` into `Solutions/.avalonia`: EDITOR.md "Where things are"), `Editor/AGS.Types.WinForms` (the WinForms editor's plugin-facing types, out
+and rules, the project tree's nodes, the MCP server: EDITOR.md), `Editor/AGS.Editor.Core/Rooms` (a room's layers, its images, mask drawing and tools, design data and PNG reading and writing, for both editors), `Editor/AGS.Editor.Core.Tests` (the tests of the model and the core, for `net48` and `net10.0`; `Editor/AGS.Editor.Tests` keeps those that need the editor), `Editor/AGS.Editor.Avalonia` and `Editor/AGS.Editor.Avalonia.Tests` (the Avalonia front end, 6.8: the program `AGSEditor` over the model and the core alone and its tests without a display, for `net10.0` alone, so Windows 10 or later, Linux and macOS; in no solution, built by `dotnet build` into `Solutions/.avalonia`: EDITOR.md "Where things are"), `Editor/AGS.Types.WinForms` (the WinForms editor's plugin-facing types, out
 of `AGS.Types`, which references no WinForms; a plugin references both), `Editor/Directory.Build.props` (the C# projects are SDK-style, `net48`; `AGS.Types` and `AGS.Editor.Core` are also built for `net10.0`, by `dotnet build` and not by the solutions, and build on Linux: EDITOR.md "Where things are"), `Editor/AGS.Editor.Core/Build`, `BuildTargets`, `Scripts` and `TextProcessing` (for both editors: the tool runners and the build's steps, the targets Data, Debug, Linux and Web, the scripts' parsing and completion rules, the text processors without UI: EDITOR.md; no `DataFileWriter.cs`, no `ScriptCompiler.cpp` in
 `AGS.Native`, `AGS.CScript.Compiler` is gone, `FastString` is in `Editor/AGS.Editor/Utils/`), `Tools/crmbuild`,
 `ci/corpus/`, and `Script/` (`prepush.py`, `compare_objects.py`, `compare_builds.py`, `compare_projects.py`, `refactor_metrics.py`,

@@ -108,7 +108,29 @@ items are in OPEN.md ("6.3 MCP").
   `RoomItemBounds` (the size of a sprite comes from a function: the model's list, or the WinForms editor's
   native sprite set), `PaletteImage` (an 8-bit palette PNG as indices and palette: Avalonia's and GDI+'s
   decoders give colors). Opening a room in the program reads and never writes: a missing image is shown as
-  empty and named in the document.
+  empty and named in the document (its close writes the design data when that changed: below).
+- **A room's images and edits have one definition, in the core** (`Rooms/`, `Changes/`; AVALONIA.md, decisions
+  25 to 31). `RoomImages.Of(game, room)` holds the room's four masks as `PaletteImage`, read at their first use,
+  and the backgrounds that commands changed as PNG bytes; **a mask or a background changes through a command
+  alone** (`MaskChangeCommand.Between`, `MaskResolutionCommand`, `BackgroundCommand`), which marks the image, and
+  `ProjectRooms.SaveModifiedRooms` writes the marked images before `data.xml`. `MaskDrawing` draws (line,
+  rectangle, fill, scaling; the WinForms `IndexedGraphics` calls it), `MaskStroke` is an area tool's gesture
+  (`Begin`, `MoveTo`, `Finish` gives the command, `Cancel`; `Refusal` for a lock), `RoomThings` the hit tests
+  and the moves of objects, characters, edges and baselines as commands, `BackgroundPalette` the 8-bit
+  background's remap, `RoomDesignData` the `.crm.user` file over a `RoomLayerTree`, `RoomList` a new room
+  (`NewRoom`, `FirstFreeNumber`, `NumberRefusal`). `PaletteImage.Write` and `TrueColorPng.Write` write PNG
+  without a library: **a test compares pixels, never a PNG file's bytes** (the deflate differs per framework).
+  The WinForms room pane holds its room's images as its own `Bitmap`s and saves them itself
+  (`IProjectSaveHost.SavesRoom`): no core command changes an image of that room.
+- **The program's room editor** (`RoomDocumentViewModel.Editing.cs`, `.Backgrounds.cs`, `.Design.cs`).
+  `RoomPicture` turns the pointer and the keys into the document's calls in room coordinates
+  (`PointerPressed`, `PointerMoved`, `PointerReleased`, `KeyPressed`, `MenuAt`), which the tests call too.
+  **A gesture is one command, run at its release** through the window's stack (`RunCommand`); until then the
+  document holds the preview (a stroke draws into the held mask, and `Finish` or `Cancel` puts it back); a
+  refusal is the status line under the picture, never a message box. A room's mask resolution, which `set` refuses, has a cell through
+  `PropertyGridViewModel.TakesRefused` and `CommitOverride`. The design data is read at the open and written at
+  the project's save and at the close (`SaveDesign`). After every command `AfterCommand` calls
+  `ProjectRooms.ClearModifiedWhereCurrent`, so that a command and its undo leave the room unmodified.
 - **The program's grid, undo and save.** `OpenProject` holds the game, its `CommandStack` (`Changes`) and what
   a save needs (`Save`). `PropertyGridViewModel` shows what was selected last, the tree's nodes or a room's
   layer item (`MainWindowViewModel.SelectTreeNodes`, `SelectFromRoom`): its rows are
@@ -234,7 +256,7 @@ capture (`WindowDialogs`: a question is answered No).
   tree, the pane of a removed element, the GUI, view and room panes, the General Settings pane.
 - The rows that have these functions: characters, inventory items, GUIs, a GUI's controls, views, loops, frames, a
   room's objects, cursors, audio types and clips, parser words, dialogs and their options, global variables, the
-  custom property schema's items, script modules, translations. A new kind is its row's functions and a case in the sweep of `ChangesAgainstFilesTests` (create,
+  custom property schema's items, script modules, translations, rooms (`RoomList.NewRoom` makes the room for `ListChangeCommand.Insert`; a delete sets the starting room of the characters there to -1, `CharactersWithoutRoom`, and its undo puts it back; a room's number does not change). A new kind is its row's functions and a case in the sweep of `ChangesAgainstFilesTests` (create,
   undo; delete, undo: the files are current).
 - **Folders have paths and commands** (`Folders/<List>/<name>/...`; `FolderTrees`): `FolderChangeCommand` makes
   and deletes a folder (`DeleteWithContents`: with its elements, one step), `MoveCommand` puts an element or a
@@ -269,6 +291,10 @@ capture (`WindowDialogs`: a question is answered No).
   emptied when the history is cut or forgotten (`CommandStack.HistoryForgotten`) and when the project closes.
   At once, as before: a dialog's rename (`EditRules.Applied`), `ProjectAudio.Reimport`, and the WinForms
   editor's own menus for these four kinds, which are outside the stack.
+- **A room made or deleted by a command follows the same rule:** a new room is held (`Game.HeldRooms`) and
+  modified, and the save writes its folder (`data.xml`, the script, a black background, four empty masks); a
+  deleted room owes the removal of its files (`RoomList.Files`), and the save removes the emptied `Rooms/<n>`
+  folder. The WinForms room pane opens a room that a command made only after a save.
 - **A dialog's files are whole after a load, and a save writes them** (LOG.md "The dialog defects of the 6.10
   inventory"): `ProjectFile.Load` reads every dialog's `.xml` and `.dasc` (`ProjectDialogs.LoadDialogFiles`),
   `ProjectFile.Save` writes each dialog that differs from its files, with or without a pane. A dialog's custom

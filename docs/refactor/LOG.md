@@ -2531,6 +2531,80 @@ the save; a delete asks nothing; one list pane, edited in the grid.
   the date picker); the WinForms editor opening a project that the program changed; an MCP client on the new
   kinds; macOS. OPEN.md "6.8 slice 4".
 
+### 6.8 slice 5: room editing
+
+2026-12-15. AVALONIA.md 5, row 5. Fable 5.2 designed and reviewed; two Opus agents first listed what the
+WinForms room pane, its filters and the rooms component do; one Opus agent (`high`) built in a worktree from
+written briefs, in three batches (a room's images and masks; things, design data, rooms and backgrounds; the
+program's room editor). Eighteen local commits: 74 files, 7,555 lines added, 826 removed. The user was away:
+the supervising session took seven designs itself (AVALONIA.md, decisions 25 to 31), which wait for the
+user's review.
+
+- **A room's images in the core** (`RoomImages`, one per `Room` instance): the four masks as `PaletteImage`,
+  read at their first use and changed in place; a changed background as PNG bytes; marks of what differs
+  from the files, which `ProjectRooms.SaveModifiedRooms` writes before `data.xml` and
+  `ClearModifiedWhereCurrent` clears. `RoomLayers.Of` counts the drawn areas from the held masks.
+- **PNG writers** without a library (`PngContainer`: chunks, CRC-32, zlib): `PaletteImage.Write` (8-bit with
+  palette) and `TrueColorPng.Write` (RGBA).
+- **The mask drawing** moved out of the WinForms `IndexedGraphics` as a `[move]` commit (`MaskDrawing`: line,
+  rectangle, fill, scaling); each drawing gives its changed rectangle.
+- **The mask tools:** `MaskStroke` (a gesture of line, freehand, rectangle or fill: it draws live, `Finish`
+  gives one `MaskChangeCommand` of the changed rectangle, `Cancel` puts the mask back; a lock refuses),
+  `RoomImages.AreaAt`, `ImportMask` and `ExportMask`, `MaskResolutionCommand` (the three scaled masks by
+  `crmbuild`'s rule, one step).
+- **The design data:** `RoomDesignData` reads and writes `.crm.user` over a `RoomLayerTree` and returns a
+  warning in place of a message box, then moved as a `[move]` commit; a room's layers follow the model
+  (`RoomLayer.FollowModel`), each item keeping its visible and locked marks, an object put back by an undo
+  too.
+- **Things:** `RoomThings`: the hit tests of objects, characters, edges and a baseline, and the moves, a new
+  object at a point and an object's delete as commands, with a layer's and an item's lock as refusals.
+- **Rooms through their row:** `RoomList` (the first free number, the number's rules, a blank room of the
+  game's size), the `Rooms` row's `New`, `Insert` and `Remove`; a delete sets the starting room of the
+  characters there to -1 and its undo puts it back; the save writes a new room's folder and removes a deleted
+  one's files (decision 22). The MCP tools `create` and `delete` take rooms.
+- **Backgrounds:** the 8-bit palette arithmetic moved as a `[move]` commit (`BackgroundPalette`; a recording
+  of 230 answers the same before and after); `BackgroundCommand` sets, adds and deletes a background, with the
+  masks reset, kept or scaled when the main one has another size (`MaskAdjustment`).
+- **The program:** the room document edits. The area tools with the left button, the right one erasing, Select
+  and Ctrl picking, a preview of a line and a rectangle, Escape; a walk-behind's baseline dragged; objects and
+  characters selected, dragged and moved by the arrows; the right button's menu (a new object here, Delete,
+  the coordinates copied); edges dragged within their limits; backgrounds imported, added, deleted and
+  exported; masks imported and exported; "Grey out the other areas"; the mask resolution in the grid; the
+  layer tree's lock marks; `.crm.user` read at the open and written at the save and the close; New room and
+  Delete in the project tree; a status line with the room point and the last refusal. Ten icons.
+- **Changed for the WinForms editor:** a fill started outside the mask fills nothing, and a pick right of or
+  below the mask gives area 0 (both read past the mask); a new mask resolution scales by `crmbuild`'s rule
+  (other pixels in 120 of 35,314,175 columns tried); a broken `.crm.user` changes nothing, where it applied a
+  part; a command's list change keeps the items' visible and locked marks; objects are hit by the room's
+  list and characters by their baseline; a main background of another size with the masks kept or scaled
+  gives the pixels of `MaskDrawing` (the old code cropped masks of a resolution above 1); a room that a
+  command deleted closes its pane without a question.
+- **Found on the way and fixed:** the pane's save lost a picture when a background below the last was deleted
+  or missing (the later ones were not written at their new numbers); a test of the program deleted its project
+  copy while the stand-in tool's file was still held (one failure in five runs on the laptop: its cleanup
+  tries again for a while).
+- **Tests:** the core's 1,662 passed and 27 skipped of 1,689 (`net10.0`, Windows; 1,575 before), 1,573 and 116
+  skipped on Linux; the Avalonia tests 123 to 139, on Windows and on Linux; the editor's 214 to 234.
+- **Proof:** `prepush.py --auto --quick` on the laptop after each batch (`avalonia`, `msbuild` with the tools,
+  the editor's solution and its tests). After each batch, `compare_projects.py` of the WinForms editor
+  against slice 4's build: identical on the test game at five revisions and two private games (167, 167, 96,
+  52, 48, 2,608 and 304 files). At the end: the program's `--resave` against the WinForms editor's on the
+  test game and the two private games with their sprite files: identical (167, 2,608 and 304 files);
+  `compare_builds.py` against `agsbuild`, the WinForms editor and the program each as the editor: identical
+  (59, 226 and 53 files). **A room made in the program** (a test that leaves its project: a new room, its
+  four masks painted with the rectangle tool, two objects placed, two edges and a baseline dragged, a second
+  background added, saved) in copies of the test game and of the two private games: `agsbuild --strict`
+  builds each, and `ci/corpus/run.py` runs the engine in the new room and in every other without an error
+  (the true color game: 56 of 56 rooms; the test game and the 8-bit game: every room that passes without the
+  new one, which leaves the test game's rooms 2 and 3, whose scripts end the game when it starts there, and
+  the 8-bit game's room 0, which `--startr 0` does not load). The new room's file that `crmbuild` builds
+  from the program's pictures is byte for byte the one built from the same pictures written again by GDI+
+  (which reads the masks as 8-bit indexed) and by PIL. The whole `prepush.py --auto` on the laptop, from the main checkout with the chain taken in (588 s): `editorcore` on Linux with the core's 1,573 of 1,689, 116 ignored, and the Avalonia tests 139 of 139; `avalonia` on Windows, 139 of 139; `msbuild` with the tools, the editor's solution and its tests.
+- **Not run:** anything in a real window (the picture's pointer and key code, the menu, the file pickers, the
+  clipboard); the row's "a room saved by both editors" as written (the WinForms pane's save needs a window;
+  what ran instead is above); the WinForms pane by hand after its filters' changes; an MCP client making and
+  deleting a room; macOS. OPEN.md "6.8 slice 5".
+
 ### 6.9 Room editor layer tree
 
 - **Definition** (the user, 2026-11-13): the room editor's breadcrumb bar (a drop-down per level, with eye and lock
