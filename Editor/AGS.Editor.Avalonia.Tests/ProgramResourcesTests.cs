@@ -9,8 +9,8 @@ using NUnit.Framework;
 namespace AGS.Editor
 {
     /// <summary>
-    /// What the program's views rest on: an icon for every key the core's tree can give and for the layer tree's
-    /// marks (Icons/ProjectIcons.axaml), and the docking package named in one class only (decision 12), read from
+    /// What the program's views rest on: an icon for every key the core's tree can give, for the layer tree's
+    /// marks and for the room document's tools (Icons/ProjectIcons.axaml), and the docking package named in one class only (decision 12), read from
     /// the program's source files as ProgramAssemblyTests reads its project file.
     /// </summary>
     [TestFixture]
@@ -21,7 +21,8 @@ namespace AGS.Editor
         [AvaloniaTest]
         public void EveryIconKeyHasAnImage()
         {
-            string[] keys = ProjectTreeNodes.IconKeys.Concat(new[] { IconImages.LAYER_VISIBLE, IconImages.LAYER_HIDDEN }).ToArray();
+            string[] keys = ProjectTreeNodes.IconKeys.Concat(new[] { IconImages.LAYER_VISIBLE, IconImages.LAYER_HIDDEN, IconImages.LAYER_LOCKED,
+                IconImages.LAYER_UNLOCKED }).Concat(IconImages.RoomToolIcons).ToArray();
 
             Assert.That(keys.Where(key => !(IconImages.Find(key) is DrawingImage)), Is.Empty);
             Assert.That(IconImages.Find("NoSuchIcon"), Is.Null);

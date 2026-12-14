@@ -576,6 +576,93 @@
       <GeometryDrawing Pen="{StaticResource IconPen}" Geometry="M2.5,13.5 L13.5,2.5" />
     </DrawingGroup>
   </DrawingImage>
+  <!-- The lock mark: a padlock, closed; open and faded as the hidden eye -->
+  <DrawingGroup x:Key="PadlockBody">
+    <GeometryDrawing Brush="{StaticResource IconYellow}" Pen="{StaticResource IconPen}" Geometry="M3.5,7.5 H12.5 V14.5 H3.5 Z" />
+    <GeometryDrawing Brush="{DynamicResource IconStroke}" Geometry="M7,10 H9 V12 H7 Z" />
+  </DrawingGroup>
+  <DrawingImage x:Key="LayerLockedIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Pen="{StaticResource IconPen}" Geometry="M5.5,7.5 V5 A2.5,2.5 0 0 1 10.5,5 V7.5" />
+      <StaticResource ResourceKey="PadlockBody" />
+    </DrawingGroup>
+  </DrawingImage>
+  <DrawingImage x:Key="LayerUnlockedIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <DrawingGroup Opacity="0.45">
+        <GeometryDrawing Pen="{StaticResource IconPen}" Geometry="M10.5,7.5 V4 A2.5,2.5 0 0 0 5.5,4 V4.5" />
+        <StaticResource ResourceKey="PadlockBody" />
+      </DrawingGroup>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <!-- ===== The room document's tools ===== -->
+  <Pen x:Key="IconBlueStroke" Brush="{StaticResource IconBlue}" Thickness="2" LineJoin="Round" LineCap="Round" />
+  <!-- Select: the pointer over an area -->
+  <DrawingImage x:Key="RoomToolSelectIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{StaticResource IconBlue}" Geometry="M8,8 H15 V15 H8 Z" />
+      <GeometryDrawing Brush="{DynamicResource IconPaper}" Pen="{StaticResource IconPen}" Geometry="M2.5,1.5 V12.5 L5,10 L7,14 L8.8,13.1 L6.8,9.2 H10.5 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+  <!-- Line: a stroke between two points -->
+  <DrawingImage x:Key="RoomToolLineIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Pen="{StaticResource IconBlueStroke}" Geometry="M3.5,12.5 L12.5,3.5" />
+      <GeometryDrawing Brush="{DynamicResource IconPaper}" Pen="{StaticResource IconPen}" Geometry="M1.5,12.5 H4.5 V15.5 H1.5 Z M11.5,0.5 H14.5 V3.5 H11.5 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+  <!-- Freehand: a wavy stroke -->
+  <DrawingImage x:Key="RoomToolFreehandIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Pen="{StaticResource IconBlueStroke}" Geometry="M2,12 C4,3 7,14 9.5,7.5 C11,3.5 12.5,3 14,4" />
+    </DrawingGroup>
+  </DrawingImage>
+  <!-- Rectangle: a filled one -->
+  <DrawingImage x:Key="RoomToolRectangleIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{StaticResource IconBlue}" Pen="{StaticResource IconPen}" Geometry="M2.5,3.5 H13.5 V12.5 H2.5 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+  <!-- Fill: a bucket that pours a drop -->
+  <DrawingImage x:Key="RoomToolFillIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{DynamicResource IconPaper}" Pen="{StaticResource IconPen}" Geometry="M1.5,8 L7,2.5 L12.5,8 L7,13.5 Z" />
+      <GeometryDrawing Brush="{StaticResource IconBlue}" Geometry="M2,8 H12 L7,13 Z" />
+      <GeometryDrawing Brush="{StaticResource IconBlue}" Pen="{StaticResource IconPen}" Geometry="M13.5,9.5 C15,11.5 15.5,13.5 13.5,13.5 C11.5,13.5 12,11.5 13.5,9.5 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+  <!-- Import mask: an arrow down into a mask -->
+  <DrawingImage x:Key="MaskImportIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{StaticResource IconGray}" Pen="{StaticResource IconPen}" Geometry="M2.5,8.5 H13.5 V14.5 H2.5 Z" />
+      <GeometryDrawing Pen="{StaticResource IconPen}" Geometry="M8,0.5 V10.5 M5,7.5 L8,10.5 L11,7.5" />
+    </DrawingGroup>
+  </DrawingImage>
+  <!-- Export mask: an arrow up out of a mask -->
+  <DrawingImage x:Key="MaskExportIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{StaticResource IconGray}" Pen="{StaticResource IconPen}" Geometry="M2.5,8.5 H13.5 V14.5 H2.5 Z" />
+      <GeometryDrawing Pen="{StaticResource IconPen}" Geometry="M8,11.5 V1.5 M5,4.5 L8,1.5 L11,4.5" />
+    </DrawingGroup>
+  </DrawingImage>
+  <!-- Grey out: an area in color over the others in gray -->
+  <DrawingImage x:Key="MaskGreyOutIcon">
+    <DrawingGroup>
+      <StaticResource ResourceKey="IconBox" />
+      <GeometryDrawing Brush="{StaticResource IconGray}" Pen="{StaticResource IconPen}" Geometry="M1.5,1.5 H9.5 V9.5 H1.5 Z" />
+      <GeometryDrawing Brush="{StaticResource IconOrange}" Pen="{StaticResource IconPen}" Geometry="M6.5,6.5 H14.5 V14.5 H6.5 Z" />
+    </DrawingGroup>
+  </DrawingImage>
 
 
 
