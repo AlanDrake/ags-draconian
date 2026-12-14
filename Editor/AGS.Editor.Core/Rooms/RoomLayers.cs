@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using AGS.Types;
 
@@ -30,15 +31,15 @@ namespace AGS.Editor
             var layers = new List<RoomLayer>
             {
                 new RoomLayer("Edges", "Edges", RoomAreaMaskType.None, true,
-                    new SortedDictionary<string, object>(Edges.ToDictionary(edge => edge, edge => (object)edge)),
+                    () => new SortedDictionary<string, object>(Edges.ToDictionary(edge => edge, edge => (object)edge)),
                     item => (string)item, item => RoomLayerItemState.Normal, item => null),
                 new RoomLayer("Characters", "Characters", RoomAreaMaskType.None, true,
-                    new SortedDictionary<string, object>(game.RootCharacterFolder.AllItemsFlat
+                    () => new SortedDictionary<string, object>(game.RootCharacterFolder.AllItemsFlat
                         .Where(character => character.StartingRoom == room.Number)
                         .ToDictionary(character => ItemID(character.ID), character => (object)character)),
                     item => CharacterItemName((Character)item), item => RoomLayerItemState.Normal, item => item),
                 new RoomLayer("Objects", "Objects", RoomAreaMaskType.None, true,
-                    new SortedDictionary<string, object>(room.Objects.ToDictionary(obj => ItemID(obj.ID), obj => (object)obj)),
+                    () => new SortedDictionary<string, object>(room.Objects.ToDictionary(obj => ItemID(obj.ID), obj => (object)obj)),
                     item => ObjectItemName((RoomObject)item), item => RoomLayerItemState.Normal, item => item),
             };
             foreach (RoomAreaMaskType mask in RoomImages.MaskTypes)
@@ -49,7 +50,7 @@ namespace AGS.Editor
                 {
                     areas.Add(ItemID(area), area);
                 }
-                layers.Add(new RoomLayer(mask.ToString(), AreaLayerDisplayName(mask), mask, false, areas,
+                layers.Add(new RoomLayer(mask.ToString(), AreaLayerDisplayName(mask), mask, false, () => areas,
                     item => AreaItemName(room, mask, (int)item),
                     item => RoomAreaUsage.GetItemState((int)item, drawn.Of((int)item),
                         RoomAreaUsage.HasDefaultProperties(room, mask, (int)item)),
@@ -87,6 +88,38 @@ namespace AGS.Editor
                 }
                 return _drawn[area];
             }
+        }
+
+        /// <summary>
+        /// Gives the items of a layer the design-time state their objects had: designItems held the state of
+        /// oldItems by ID, and holds that of newItems after it, each item whose object was there (the same
+        /// reference; for a value, an equal one) with its state under its new ID, a new one with the default state.
+        /// A list that a command changed (an object made or deleted, whose IDs above it move) keeps the states.
+        /// </summary>
+        public static void KeepDesignByObject<T>(IEnumerable<KeyValuePair<string, T>> oldItems, IEnumerable<KeyValuePair<string, T>> newItems,
+            IDictionary<string, DesignTimeProperties> designItems)
+        {
+            var byObject = new List<KeyValuePair<T, DesignTimeProperties>>();
+            foreach (KeyValuePair<string, T> item in oldItems)
+            {
+                DesignTimeProperties design;
+                if (designItems.TryGetValue(item.Key, out design))
+                {
+                    byObject.Add(new KeyValuePair<T, DesignTimeProperties>(item.Value, design));
+                }
+            }
+            designItems.Clear();
+            foreach (KeyValuePair<string, T> item in newItems)
+            {
+                DesignTimeProperties design = byObject.FirstOrDefault(had => SameItem(had.Key, item.Value)).Value;
+                designItems.Add(item.Key, design ?? new DesignTimeProperties());
+            }
+        }
+
+        // The same object, or an equal value (an area's number, an edge's name)
+        internal static bool SameItem(object a, object b)
+        {
+            return ReferenceEquals(a, b) || ((a is ValueType || a is string) && Equals(a, b));
         }
 
         /// <summary>

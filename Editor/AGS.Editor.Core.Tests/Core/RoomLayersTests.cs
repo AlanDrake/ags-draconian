@@ -168,6 +168,50 @@ namespace AGS.Editor
             Assert.That(tree.Find("Hotspots/0040").Parent.Kind, Is.EqualTo(RoomLayerNodeKind.UnusedGroup));
         }
 
+        // The layers follow the model after a command: an object deleted moves the IDs above it down, and each item
+        // that stays keeps its state by its object; an object made and a character that comes are listed with the
+        // default state, and one that goes is not listed any more
+        [Test]
+        public void TheLayersFollowTheModelAndItemsKeepTheirState()
+        {
+            // The lists that a character's StartingRoom takes
+            GameStatics.Fill(_game);
+            IReadOnlyList<RoomLayer> layers = RoomLayers.Of(_room, _game, RoomImages.Of(_game, _room));
+            RoomLayer objects = Layer(layers, "Objects");
+            RoomLayer characters = Layer(layers, "Characters");
+            RoomObject key = _room.Objects[1];
+            objects.DesignItems["0001"].Visible = false;
+            objects.DesignItems["0000"].Locked = true;
+            characters.DesignItems["0000"].Locked = true;
+            var stack = new CommandStack();
+            Assert.That(objects.FollowModel(), Is.False, "nothing changed");
+
+            stack.Execute(ListChangeCommand.Delete(_game, "Rooms/1/Objects/oDoor"));
+            Assert.That(objects.FollowModel(), Is.True);
+            Assert.That(objects.Items.Keys, Is.EqualTo(new[] { "0000" }));
+            Assert.That(objects.Items["0000"], Is.SameAs(key));
+            Assert.That(objects.DesignItems["0000"].Visible, Is.False, "the key keeps its state under its new ID");
+            Assert.That(objects.DesignItems["0000"].Locked, Is.False);
+
+            stack.Execute(ListChangeCommand.Create(_game, "Rooms/1/Objects", null, null,
+                new List<IList<KeyValuePair<string, object>>> { new List<KeyValuePair<string, object>>() }));
+            Assert.That(objects.FollowModel(), Is.True);
+            Assert.That(objects.Items.Keys, Is.EqualTo(new[] { "0000", "0001" }));
+            Assert.That(objects.DesignItems["0001"].Visible && !objects.DesignItems["0001"].Locked, Is.True, "a new object");
+            Assert.That(objects.DesignItems["0000"].Visible, Is.False);
+
+            Character comes = _game.Characters.First(c => c.StartingRoom != 1);
+            stack.Execute(SetPropertiesCommand.Create(_game, EntityPaths.PathOf(_game, comes),
+                new[] { new KeyValuePair<string, object>("StartingRoom", 1) }));
+            Assert.That(characters.FollowModel(), Is.True);
+            Assert.That(characters.Items.Values, Does.Contain(comes));
+            Assert.That(characters.DesignItems["0000"].Locked, Is.True, "the character there keeps its state");
+            stack.Undo();
+            Assert.That(characters.FollowModel(), Is.True);
+            Assert.That(characters.Items.Values, Does.Not.Contain(comes));
+            Assert.That(characters.DesignItems["0000"].Locked, Is.True);
+        }
+
         [Test]
         public void TheLayerTreeListsTheLayers()
         {

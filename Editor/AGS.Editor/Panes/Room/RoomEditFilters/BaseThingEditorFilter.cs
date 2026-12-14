@@ -287,16 +287,13 @@ namespace AGS.Editor
 
         /// <summary>
         /// Initializes object references for navigation UI.
-        /// This method supposed to be called by the child classes on startup.
+        /// This method supposed to be called by the child classes on startup, and after a command changed the list.
         /// </summary>
         protected void InitRoomItemRefs(SortedDictionary<string, TThing> roomItemRefs)
         {
-            // Initialize item reference
+            // The design-time state of each thing that stays, under its new ID; a new one's by default
+            RoomLayers.KeepDesignByObject(RoomItemRefs, roomItemRefs, DesignItems);
             RoomItemRefs = roomItemRefs;
-            // Initialize design-time properties
-            DesignItems.Clear();
-            foreach (var item in RoomItemRefs)
-                DesignItems.Add(item.Key, new DesignTimeProperties());
         }
 
         protected void SetPropertyGridList()

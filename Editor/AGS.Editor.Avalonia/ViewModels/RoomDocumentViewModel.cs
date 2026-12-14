@@ -114,8 +114,8 @@ namespace AGS.Editor.ViewModels
         }
 
         /// <summary>
-        /// Shows the room again after a command changed it or the game: the layer tree made again from the items'
-        /// names and states, with the expanded nodes and the selected one kept by key (a node gone: its layer's), the
+        /// Shows the room again after a command changed it or the game: the layers' items taken from the model
+        /// (RoomLayer.FollowModel: each item keeps its state), the layer tree made again from the items' names and states, with the expanded nodes and the selected one kept by key (a node gone: its layer's), the
         /// picture and its outlines drawn again. The selection is kept, not made again: what a view selected last
         /// stays selected.
         /// </summary>
@@ -123,6 +123,10 @@ namespace AGS.Editor.ViewModels
         {
             var expanded = new HashSet<string>(AllNodes(_layerRoots).Where(node => node.IsExpanded).Select(node => node.Node.Key));
             string selected = _selectedNode?.Key;
+            foreach (RoomLayer layer in Layers)
+            {
+                layer.FollowModel();
+            }
             LayerTree.Rebuild();
             _layerRoots = new[] { new LayerNodeViewModel(this, LayerTree.Root) };
             foreach (LayerNodeViewModel node in AllNodes(_layerRoots).Where(node => expanded.Contains(node.Node.Key)))

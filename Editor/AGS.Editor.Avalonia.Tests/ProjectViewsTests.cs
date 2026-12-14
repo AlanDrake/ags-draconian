@@ -340,6 +340,30 @@ namespace AGS.Editor
             Assert.That(document.LayerTree.Find("Hotspots/0040").Parent.Kind, Is.EqualTo(RoomLayerNodeKind.UnusedGroup));
         }
 
+        // An object deleted by a command: the layer follows, and the object that stays keeps its hidden state under
+        // its new ID; the undo lists the deleted one again
+        [AvaloniaTest]
+        public void TheLayersFollowACommandAndItemsKeepTheirState()
+        {
+            Show();
+            RoomDocumentViewModel document = Model.OpenRoom(1);
+            document.SelectedNode = document.LayerTree.Find("Objects");
+            Assert.That(document.SetVisible(document.LayerTree.Find("Objects/0001"), false), Is.True);
+
+            Model.Project.Changes.Execute(ListChangeCommand.Delete(Model.Project.Game, "Rooms/1/Objects/oDoor"));
+            Settle();
+            RoomLayer objects = document.Layers.Single(layer => layer.Name == "Objects");
+            Assert.That(objects.Items.Keys, Is.EqualTo(new[] { "0000" }));
+            Assert.That(objects.DesignItems["0000"].Visible, Is.False, "oKey, now ID 0, stays hidden");
+            Assert.That(document.Outlines(), Is.Empty);
+
+            Model.Undo();
+            Settle();
+            Assert.That(objects.Items.Keys, Is.EqualTo(new[] { "0000", "0001" }));
+            Assert.That(objects.DesignItems["0001"].Visible, Is.False);
+            Assert.That(document.Outlines().Select(outline => outline.Name), Is.EqualTo(new[] { "oDoor, A door (ID 0)" }));
+        }
+
         [AvaloniaTest]
         public void AHiddenItemIsNotDrawn()
         {

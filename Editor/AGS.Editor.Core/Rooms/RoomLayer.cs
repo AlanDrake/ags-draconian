@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using AGS.Types;
 
 namespace AGS.Editor
@@ -8,29 +9,32 @@ namespace AGS.Editor
     /// A layer of a room as the room pane lists it, without paint or mouse (RoomLayers.Of makes them): its items by
     /// ID, each with the model object it stands for (a RoomObject, a Character, an area's number, an edge's name),
     /// its name, how the layer tree lists it and the object a view selects for it, and the design-time state of the
-    /// layer and its items.
+    /// layer and its items. The items follow the model (FollowModel): an object made or deleted, a character that
+    /// comes or goes; an item that stays keeps its design-time state, found by its object, not by its ID.
     /// </summary>
     public sealed class RoomLayer : IRoomLayer
     {
-        private readonly SortedDictionary<string, object> _items;
+        private readonly Func<SortedDictionary<string, object>> _itemsOfModel;
+        private SortedDictionary<string, object> _items;
         private readonly Func<object, string> _itemName;
         private readonly Func<object, RoomLayerItemState> _itemState;
         private readonly Func<object, object> _itemObject;
 
         internal RoomLayer(string name, string displayName, RoomAreaMaskType mask, bool supportVisibleItems,
-            SortedDictionary<string, object> items, Func<object, string> itemName,
+            Func<SortedDictionary<string, object>> items, Func<object, string> itemName,
             Func<object, RoomLayerItemState> itemState, Func<object, object> itemObject)
         {
             Name = name;
             DisplayName = displayName;
             MaskToDraw = mask;
             SupportVisibleItems = supportVisibleItems;
-            _items = items;
+            _itemsOfModel = items;
+            _items = items();
             _itemName = itemName;
             _itemState = itemState;
             _itemObject = itemObject;
             DesignItems = new SortedDictionary<string, DesignTimeProperties>();
-            foreach (string id in items.Keys)
+            foreach (string id in _items.Keys)
             {
                 DesignItems.Add(id, new DesignTimeProperties());
             }
@@ -61,6 +65,23 @@ namespace AGS.Editor
         public IReadOnlyDictionary<string, object> Items
         {
             get { return _items; }
+        }
+
+        /// <summary>
+        /// Takes the items the model has now (the room's objects, the characters that start in the room): an item
+        /// whose object stays keeps its design-time state under its new ID (a delete moves the IDs above it down),
+        /// a new one gets the default state. Returns whether the items changed.
+        /// </summary>
+        public bool FollowModel()
+        {
+            SortedDictionary<string, object> items = _itemsOfModel();
+            if (items.Count == _items.Count && items.All(item => _items.TryGetValue(item.Key, out object had) && RoomLayers.SameItem(had, item.Value)))
+            {
+                return false;
+            }
+            RoomLayers.KeepDesignByObject(_items, items, DesignItems);
+            _items = items;
+            return true;
         }
 
         public string GetItemName(string id)
