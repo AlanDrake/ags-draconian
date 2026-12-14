@@ -120,12 +120,6 @@ namespace AGS.Editor
                 );
         }
 
-        private bool HitTest(RoomObject obj, int x, int y)
-        {
-            var bbox = GetObjectRectImpl(obj);
-            return bbox.Contains(x, y);
-        }
-
         // The path of the room's objects (EntityPaths)
         private string ObjectsPath
         {

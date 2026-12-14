@@ -74,12 +74,6 @@ namespace AGS.Editor
                 );
         }
 
-        private bool HitTest(int x, int y, Character character, AgsView view)
-        {
-            var bbox = GetCharacterRectInRoom(character, view);
-            return bbox.Contains(x, y);
-        }
-
         private void CharCoordMenuEventHandler(object sender, EventArgs e)
         {
             int tempx = _selectedObject.StartX;

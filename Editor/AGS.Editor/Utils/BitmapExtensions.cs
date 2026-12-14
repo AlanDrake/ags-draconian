@@ -484,16 +484,6 @@ namespace AGS.Editor
         }
 
         /// <summary>
-        /// Checks if the x and y coordinate is within the image.
-        /// </summary>
-        /// <param name="position">The position to check against.</param>
-        /// <returns>True if the position is inside the image. False if outside.</returns>
-        public static bool Intersects(this Bitmap bmp, Point position)
-        {
-            return position.X >= 0 && position.X < bmp.Width && position.Y >= 0 && position.Y < bmp.Height;
-        }
-
-        /// <summary>
         /// Gets the raw data from the bitmap as a byte array.
         /// </summary>
         /// <param name="bmp">The image to get the raw data from.</param>
@@ -717,121 +707,6 @@ namespace AGS.Editor
             return res;
         }
 
-        /// <summary>
-        /// Gives a scaled deep copy of the input 8-bit image.
-        /// </summary>
-        /// <param name="originalBitmap">The image to copy and scale.</param>
-        /// <param name="drawWidth">Scale the image to this width.</param>
-        /// <param name="drawHeight">Scale the image to this height.</param>
-        /// <param name="canvasWidth">Resize the canvas to this width.</param>
-        /// <param name="canvasHeight">Resize the canvas to this height.</param>
-        /// <param name="xOffset">Offset the image in the canvas in the x direction by this much.</param>
-        /// <param name="yOffset">Offset the image in the canvas in the y direction by this much.</param>
-        /// <returns>A resized, scaled, and offset deep copy of the input image.</returns>
-        public static Bitmap ResizeScaleAndOffset8bpp(Bitmap originalBitmap, int drawWidth, int drawHeight, int canvasWidth, int canvasHeight, int xOffset, int yOffset)
-        {
-            if (originalBitmap.PixelFormat != PixelFormat.Format8bppIndexed)
-            {
-                throw new ArgumentException("Only bitmaps with PixelFormat.Format8bppIndexed are supported.");
-            }
-
-            // Create a 32bpp resized version of the 8bpp bitmap since we can't run iterpolation directly from 8bpp to 8bpp
-            Bitmap resizedNonIndexed = new Bitmap(canvasWidth, canvasHeight, PixelFormat.Format32bppArgb);
-            using (Graphics graphics = Graphics.FromImage(resizedNonIndexed))
-            {
-                graphics.Clear(Factory.AGSEditor.CurrentGame.Palette[0].Color); // Clear to the default palette 0 color
-
-                // TODO: It might be better to do bicubic and then adjust the color distance function so that it handles interpolations in alpha better?
-                graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor; 
-                graphics.DrawImage(originalBitmap, xOffset, yOffset, drawWidth, drawHeight);
-            }
-
-            // Save the palette from the original bitmap, to be applied to the resized indexed bitmap later
-            ColorPalette palette = originalBitmap.Palette;
-
-            // Lock bits for read access to the resized non-indexed bitmap and write access to the resized indexed bitmap
-            BitmapData resizedNonIndexedData = resizedNonIndexed.LockBits(new Rectangle(0, 0, canvasWidth, canvasHeight), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-
-            // Copy our bmp to an array since we're not compiling with unsafe
-            int nonIndexedStride = resizedNonIndexedData.Stride;
-            byte[] nonIndexedPixels = new byte[nonIndexedStride * canvasHeight];
-            Marshal.Copy(resizedNonIndexedData.Scan0, nonIndexedPixels, 0, nonIndexedPixels.Length);
-
-            // Dispose non-indexed unscaled bitmap
-            resizedNonIndexed.UnlockBits(resizedNonIndexedData);
-            resizedNonIndexed.Dispose();
-
-            // Convert non-indexed pixels to indexed pixels, copying between two arrays
-            int indexedStride = BitmapHelper.GetStride(canvasWidth, PixelFormat.Format8bppIndexed);
-            byte[] indexedPixels = new byte[indexedStride * canvasHeight];
-            for (int y = 0; y < canvasHeight; y++)
-            {
-                for (int x = 0; x < canvasWidth; x++)
-                {
-                    int nonIndexedIndex = y * nonIndexedStride + x * 4;
-                    int indexedIndex = y * indexedStride + x;
-                    Color color = Color.FromArgb(
-                        nonIndexedPixels[nonIndexedIndex + 3],
-                        nonIndexedPixels[nonIndexedIndex + 2],
-                        nonIndexedPixels[nonIndexedIndex + 1],
-                        nonIndexedPixels[nonIndexedIndex]);
-
-                    uint nearestColorIndex = FindNearestColorIndex(color, palette.Entries);
-                    indexedPixels[indexedIndex] = (byte)nearestColorIndex;
-                }
-            }
-
-            // Dispose non-indexed pixels array
-            nonIndexedPixels = null;
-
-            // Create a resized indexed bitmap
-            Bitmap resizedIndexed = new Bitmap(canvasWidth, canvasHeight, PixelFormat.Format8bppIndexed);
-            resizedIndexed.Palette = palette;
-            // Copy the converted pixels over to the locked bits, and return finalized bitmap
-            BitmapData resizedIndexedData = resizedIndexed.LockBits(new Rectangle(0, 0, canvasWidth, canvasHeight), ImageLockMode.WriteOnly, PixelFormat.Format8bppIndexed);
-            Marshal.Copy(indexedPixels, 0, resizedIndexedData.Scan0, indexedPixels.Length);
-            indexedPixels = null; // dispose indexed pixels array
-            resizedIndexed.UnlockBits(resizedIndexedData);
-            return resizedIndexed;
-        }
-
-        /// <summary>
-        /// Maps a 32bpp color to an indexed color.  Used by ResizeMaskBitmap
-        /// </summary>
-        private static uint FindNearestColorIndex(Color color, Color[] palette)
-        {
-            uint bestIndex = 0;
-            uint bestDistance = uint.MaxValue;
-
-            for (uint i = 0; i < palette.Length; i++)
-            {
-                uint distance = ColorDistanceSq(color, palette[i]);
-                if (distance < bestDistance)
-                {
-                    bestDistance = distance;
-                    bestIndex = i;
-
-                    if (distance == 0) // We're likely to have exact matches
-                    {
-                        break;
-                    }
-                }
-            }
-
-            return bestIndex;
-        }
-
-        /// <summary>
-        /// Returns a basic value for how closely two colors match.
-        /// </summary>
-        private static uint ColorDistanceSq(Color c1, Color c2)
-        {
-            int r = c1.R - c2.R;
-            int g = c1.G - c2.G;
-            int b = c1.B - c2.B;
-            int a = c1.A - c2.A;
-            return (uint)(r * r) + (uint)(g * g) + (uint)(b * b) + (uint)(a * a);
-        }
     }
 
     /// <summary>
