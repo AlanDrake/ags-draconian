@@ -80,6 +80,7 @@ struct BMP_InfoHeader
     uint32_t gammaBlue = 0u;
 };
 
+// Reads the palette that the file has: its entries are opaque, the others transparent black
 static void bmp_read_palette(int bytes, RGB *pal, Stream *in, bool is_os2)
 {
     int i, j;
@@ -89,7 +90,7 @@ static void bmp_read_palette(int bytes, RGB *pal, Stream *in, bool is_os2)
         pal[j].b = static_cast<uint8_t>(in->ReadInt8());
         pal[j].g = static_cast<uint8_t>(in->ReadInt8());
         pal[j].r = static_cast<uint8_t>(in->ReadInt8());
-        pal[j].a = 0; // filler
+        pal[j].a = 255; // BMP has no transparency
 
         i += 3;
 
@@ -104,6 +105,8 @@ static void bmp_read_palette(int bytes, RGB *pal, Stream *in, bool is_os2)
     {
         in->ReadInt8();
     }
+    for (; j < PAL_SIZE; j++)
+        pal[j] = {0, 0, 0, 0};
 }
 
 static void bmp_read_1bit_line(int length, Stream *in, unsigned char *current_line)

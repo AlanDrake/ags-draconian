@@ -172,8 +172,11 @@ PixelBuffer LoadPCX(Stream *in, PixelFormat *src_fmt, RGB *pal)
         pal[i].r = static_cast<uint8_t>(in->ReadInt8());
         pal[i].g = static_cast<uint8_t>(in->ReadInt8());
         pal[i].b = static_cast<uint8_t>(in->ReadInt8());
-        pal[i].a = 0; // filler
+        pal[i].a = 255; // PCX has no transparency
     }
+    // the entries that a 256 color palette fills, if the file has one; transparent black otherwise
+    for (int i = 16; i < PAL_SIZE; i++)
+        pal[i] = {0, 0, 0, 0};
 
     in->ReadInt8();
 
@@ -269,7 +272,7 @@ PixelBuffer LoadPCX(Stream *in, PixelFormat *src_fmt, RGB *pal)
                     pal[i].r = static_cast<uint8_t>(in->ReadInt8());
                     pal[i].g = static_cast<uint8_t>(in->ReadInt8());
                     pal[i].b = static_cast<uint8_t>(in->ReadInt8());
-                    pal[i].a = 0; // filler
+                    pal[i].a = 255;
                 }
                 break;
             }
