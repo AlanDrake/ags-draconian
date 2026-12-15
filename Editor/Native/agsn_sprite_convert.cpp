@@ -22,7 +22,6 @@ using AGS::Common::Error;
 using AGS::Common::HError;
 using AGS::Common::Palette;
 using AGS::Common::PixelBuffer;
-using AGS::Common::PixelFormat;
 using AGS::Common::PixelFormatIndexed;
 using AGS::DataUtil::ConvertSpriteForGame;
 using AGS::DataUtil::GameColorDepth;
@@ -61,18 +60,8 @@ extern "C"
                         "Unknown transparency.");
                 Require(options->transparent_index >= 0 && options->transparent_index < 256,
                         "The transparent index is 0 to 255.");
-                const PixelFormat source_format = source->Pixels.GetFormat();
-                // An 8-bit sprite of a 16- or 32-bit game: the editor keeps its indices and does not remap them, which is
-                // the conversion of an 8-bit game without the remap. A deeper image would have to be reduced to the
-                // palette, which the editor does with whatever palette Allegro last had.
-                const bool keep_8bit = options->target_color_depth == 8 && game_depth > 8;
-                if (keep_8bit && !PixelFormatIndexed(source_format))
-                    throw Error(AGSN_E_UNSUPPORTED,
-                                "Only an indexed image can be imported as an 8-bit sprite of a %d-bit game.",
-                                game_depth);
-
                 GameColorSettings colors;
-                colors.ColorDepth = static_cast<GameColorDepth>((keep_8bit ? 8 : game_depth) / 8);
+                colors.ColorDepth = static_cast<GameColorDepth>(game_depth / 8);
                 if (game_palette)
                     PaletteFromApi(game_palette, colors.Palette);
                 for (size_t i = 0; palette_uses && i < colors.PalUses.size(); ++i)
@@ -84,8 +73,10 @@ extern "C"
                 SpriteData sprite;
                 sprite.TransparentColor = static_cast<SpriteImportTransparency>(options->transparency);
                 sprite.TransparentColorIndex = options->transparent_index;
-                sprite.RemapToGamePalette = !keep_8bit && options->remap_to_game_palette != 0;
-                sprite.RemapToRoomPalette = !keep_8bit && options->remap_to_room_palette != 0;
+                // An 8-bit target of a deeper game keeps the indices (an indexed source only): the function's
+                sprite.ImportColorDepth = (options->target_color_depth == 8) ? 8 : 0;
+                sprite.RemapToGamePalette = options->remap_to_game_palette != 0;
+                sprite.RemapToRoomPalette = options->remap_to_room_palette != 0;
                 sprite.ImportAlphaChannel = options->import_alpha != 0;
                 // ConvertSpriteForGame merges the palette of the room that the sprite is locked to, found in a cache
                 RoomPaletteCache rooms;
