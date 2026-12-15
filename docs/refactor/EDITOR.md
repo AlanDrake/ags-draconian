@@ -42,6 +42,9 @@ items are in OPEN.md ("6.3 MCP").
   values). **Update, Make default and the conversion are no commands:** they save the project (a `Func<bool>`
   of the caller; false stops them) and cannot be undone, so the caller asks first and forgets the history
   (`CommandStack.Clear`).
+- **The C library `ags_editor_native`** (`Editor/Native`; PLAN.md 6.7): images, sprite files, the conversion of an
+  imported sprite, fonts and the GUI preview, for both editors; no editor code calls it before 6.7e. Section "The C
+  library" below.
 - **The projects** (PLAN.md 6.1): every C# project under `Editor/` is SDK-style, `net48` and C# 7.3 (but the Avalonia front end's two: `net10.0` and C# 14), and takes
   what the projects share from `Editor/Directory.Build.props`. A source file and a form's `.resx` need no
   entry; a file embedded in `AGSEditor.exe` that is no `.resx` is listed in `AGSEditor.csproj`. A form's
@@ -318,6 +321,31 @@ capture (`WindowDialogs`: a question is answered No).
   drops the text. The sheet's limits (200 sprites, 1932 pixels a side, 500,000 bytes, every pixel opaque, the
   composer's own digits) are measurements of a client (LOG.md "6.3: the MCP server's third slice").
 - The native library starts once in a process: a test that needs it goes into `NativeSpriteFileTests`.
+
+## The C library
+
+`Editor/Native/ags_editor_native.h` is the interface and documents each function; its C# wrapper is
+`Editor/AGS.Editor.Core/Native`.
+
+- **Rules of the interface:** `extern "C"`, `agsn_` names (`ags-for-mac`'s where the meaning is the same), UTF-8,
+  `AGSN_OK` or a negative `AGSN_E_*` with the text in `agsn_last_error` (per thread), opaque handles with a free
+  function each, buffers of the caller with a stride, 32-bit pixels as the bytes B, G, R, A. Every exported
+  function runs in a guard (`agsn_internal.h`) that takes the process's lock and turns any exception, `quit()`
+  included, into an error. Only `agsn_*` is exported (a test checks it).
+- **It keeps one game** (`agsn_game_setup`: color depth, palette, font folder, two options) and its fonts, and no
+  sprite: a GUI's sprites are given with the call, so a sprite that is not saved yet shows too.
+- **The drawing exists once:** `editor_drawing.cpp` and `acgui_agsnative.cpp` are compiled by the bridge
+  (`AGS.Native`) and by the library. Each is a host of Common's GUI code with a `thisgame`, a palette and a sprite
+  set of its own.
+- **A sprite's conversion is the tools'** (`DataUtil::ConvertSpriteForGame`), not the bridge's; where the two differ
+  is the list `Known` of `NativeConversionComparisonTests`, with the reasons.
+- **A new struct or field** goes into the header and into `NativeApi.cs`: `EditorNativeApiTests` compares the two. A
+  new `.cpp` goes into `Editor/Native/CMakeLists.txt` and `Solutions/EditorNative.Lib`.
+- **The tests:** `Editor/Native/test` (C++, the interface only), `Core/Native` of the core's tests (the wrapper, on
+  Windows and Linux), and in `AGS.Editor.Tests` the comparison with the bridge, pixel by pixel
+  (`AGS_NATIVE_COMPARE_PROJECTS`, folders separated by `;`, adds projects; `AGS_NATIVE_DRAWING_RECORD` writes the
+  bridge's drawings to a folder). The bridge starts once in a process: a fixture takes it from `TestBridge`. The
+  library is copied beside the tests from `AgsEditorNativeDir` (`Editor/EditorNativeLibrary.targets`).
 
 ## Events and custom properties
 

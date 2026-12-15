@@ -242,8 +242,9 @@ a failed restore leaves the running game untouched, and tests build a `Game` on 
   the classes are declared in Common and defined once per host) and `GUI::Context`. It was rejected for cost: a live
   control holds its levels as separate bases, so each control type would need a whole definition for `GameDef`, a
   struct of references for the draw function and a draw state, about 25 types and 600 to 1,000 lines (an estimate)
-  for a `GameDef` free of play state, and nothing a player, a script or the editor would see. Whether the hooks
-  become one host interface is decided with 6.7c.
+  for a `GameDef` free of play state, and nothing a player, a script or the editor would see. The hooks
+  stay as they are (6.7c): the engine, Common's tests and the editors' shared drawing
+  (`Editor/Native/editor_drawing.cpp`) define them once each.
 
 ### One game file per process
 

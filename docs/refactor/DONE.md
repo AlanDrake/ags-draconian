@@ -134,7 +134,7 @@ a. [x] `Script/refactor_metrics.py` reads a ninja log; the total and the median 
      with tables, the save's "GUI" block as records, the properties' play values on the live objects. The rest
      (whole definitions in `GameDef`, the classes in `Engine/game/ui`, the drawing as functions with a host
      interface) is not built, because it adds types and code without a function; the classes stay in
-     `Common/gui`, and the hooks' fate is 6.7c's to decide.
+     `Common/gui`, and the hooks stay (decided with 6.7c).
   6. 4.3 (struct field names) is done here, per struct, so each field is renamed once, in its final struct.
      Variables: a live object is `ch`/`obj`/`gui`, a definition `def` (STYLE.md "Reserved names").
 
@@ -431,6 +431,15 @@ a. [x] `Script/refactor_metrics.py` reads a ninja log; the total and the median 
 
 - [x] **6.7a Delete the old-game import** and its menu entries: 920 lines out, `thisgame` in `agsnative.cpp`
   from 189 lines to 73; the SCI font import went with it (LOG.md).
+- [x] **6.7c The C library `ags_editor_native`** (LOG.md "6.7c"; EDITOR.md "The C library"), but for `.crm` files
+  (PLAN.md 6.7c). *The plan's text:* `ags-for-mac`'s `libagsnative` conventions (UTF-8, `int` results with a
+  thread-local last error, opaque handles, caller-owned buffers with stride, an API version, hidden symbols, one
+  recursive mutex) and its image, sprite-file, font and GUI entry points with the `agsn_` names; not its room
+  functions, constants, templates and struct layouts; a sprite file read slot by slot and written with raw copy
+  (the sprite set lives in C#), `agsn_sprite_convert` from `sprite_utils`, a GUI preview from flattened
+  descriptions into RGBA; a pixel comparison with the C++/CLI bridge before 6.7e. *As built:* 36 functions, the
+  drawing shared with the bridge as one source, and the C# wrapper, planned for 6.7e, because the comparison
+  needs it.
 - [x] **6.7d The editor builds through the tools:** Build, Run, templates and translations run `agsbuild`,
   `agspak`, `crmbuild`, `po2tra`; the C# build code is gone; the output is byte-identical to the reference
   editor's (tag `pre-6.7d`) in every variant (LOG.md).

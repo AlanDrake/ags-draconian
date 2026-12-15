@@ -235,6 +235,8 @@ Linux a pane is dragged to another side, floated, docked again and pinned
 
 ## 4. What waits for 6.7c
 
+The library and its wrapper are there (LOG.md "6.7c"), but for `.crm` files; the first three rows wait for 6.7e.
+
 | Waits for the C library (6.7c, 6.7e) | Does not |
 |---|---|
 | A sprite's pixels: the sprite manager, import and export; the previews of views, characters, inventory items and cursors; objects and characters drawn in a room | The project tree; a room's background, masks, edges and outlines |

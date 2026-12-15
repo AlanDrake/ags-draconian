@@ -2154,6 +2154,43 @@ load adds and reports it again.
   - A Debug/Release switch now relies on the cache's inputs instead of the time stamp (not verified).
   - Linux and macOS (the harness needs the editor).
 
+### 6.7c: the C library `ags_editor_native`
+
+2026-12-16. Fable 5.2 designed and reviewed; one Opus agent (`high`) built in a worktree from a written brief, in
+three batches (images and sprite files; fonts and GUIs; the C# wrapper and the comparison). Fourteen commits: 79
+files, 9,126 lines added, 421 removed. Rules: EDITOR.md "The C library". Left: `.crm` files (PLAN.md 6.7c).
+
+**Decided on the way:** Common's link-time GUI hooks stay, the library is one more host of them. A GUI's sprites are
+given with the call. The drawing is one source for the bridge and the library. The C# wrapper is made here and not
+in 6.7e, because the comparison needs it. The conversion of a sprite is the tools', corrected where the bridge was
+right.
+
+**Built:** 36 functions (a CMake target for Windows, Linux and macOS, `AGS_BUILD_EDITOR_NATIVE`; an MSBuild project
+in the editor's solution and in `Tests.sln`); `Editor/AGS.Editor.Core/Native`; the tests that EDITOR.md names.
+
+**Changed outside the library:**
+- `File::OpenFileReadDenyWrite`, which the bridge calls too; a sprite file opened with its index counts its sprites
+  (`spritepak -e` with an index extracted nothing); `SpriteFileWriter::Finalize` says whether the file was written.
+- The tools' import (`ConvertSpriteForGame`): 15-bit images; magenta of a 24-bit image stays transparent in a 32-bit
+  game; a magenta of the palette stays visible; `ImportColorDepth` 8 in a deeper game; the chosen palette index
+  in a 32-bit game and for 1- and 4-bit images; an imported alpha channel with a transparent palette entry. The
+  palette of a BMP or PCX file is opaque (by reading, an engine preload image draws the same). `spriteimport` on
+  the test game: no sprite changed.
+- The bridge's drawing moved to `Editor/Native/editor_drawing.cpp` without HDC and managed types.
+
+**Proof:**
+- The bridge before and after the move: 90 of 90 recorded drawings identical.
+- The bridge against the library: 2,640 conversions, 723 differing, each under a listed reason (the library refuses a
+  deeper image as an 8-bit sprite; no transparency, the chosen index and a corner's color in a 32-bit game; 1- and
+  4-bit images), 288 refused by both; 105 drawings of a made-up game in 8, 16 and 32 bits identical; the test game
+  and two private games: 157 drawings and 1,656 sprites identical; the sprite and index files of six storage
+  settings the same bytes.
+- Windows against Linux: 10 of 10 font and GUI drawings identical (the same TTF file).
+- `prepush.py --auto` on the laptop, every stage (Linux: 1,784 tests; the core's 1,595 passed and 116 skipped of
+  1,711 there; the Avalonia tests 139 of 139 on both systems).
+
+**Not verified:** OPEN.md "6.7c".
+
 ### 6.8: the plan document of the Avalonia front end
 
 2026-12-07. [AVALONIA.md](AVALONIA.md); no product code. The user's decisions (its section 1): the property
