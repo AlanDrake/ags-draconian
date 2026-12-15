@@ -36,4 +36,6 @@
     <ProjectReference Include="..\AGS.Native\NativeDLL.vcxproj" />
     <ProjectReference Include="..\AGS.Types\AGS.Types.csproj" />
   </ItemGroup>
+  <!-- ags_editor_native beside the tests, which the comparison with the bridge loads (Editor/NativeLibraryComparisonTests.cs) -->
+  <Import Project="..\EditorNativeLibrary.targets" />
 </Project>

@@ -40,18 +40,17 @@ namespace AGS.Editor
             _oldTemp = Environment.GetEnvironmentVariable("TMP");
             _dir = Path.Combine(Path.GetTempPath(), "ags-native-sprites-" + Path.GetRandomFileName());
             Directory.CreateDirectory(_dir);
-            // The library opens the sprite file of the current directory when it starts, the editor's own
+            // The folder of the fixture holds the editor's default sprite file, which the bridge loads between tests
             File.Copy(Path.Combine(TestContext.CurrentContext.TestDirectory, ProjectFormat.SPRITE_FILE_NAME),
                 Path.Combine(_dir, ProjectFormat.SPRITE_FILE_NAME));
             Directory.SetCurrentDirectory(_dir);
-            _native = new NativeMethods(AGS.Types.Version.AGS_EDITOR_VERSION);
-            _native.Initialize();
+            _native = TestBridge.Native;
         }
 
         [OneTimeTearDown]
         public void StopTheLibrary()
         {
-            _native.Shutdown();
+            TestBridge.Release();
             Directory.SetCurrentDirectory(_oldDirectory);
             Directory.Delete(_dir, true);
         }
