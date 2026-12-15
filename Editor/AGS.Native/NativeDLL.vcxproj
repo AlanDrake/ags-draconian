@@ -346,7 +346,13 @@ copy "$(AGS_SDL_DLL)" "$(SolutionDir)..\Editor\References\x64"</Command>
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\Native\acgui_agsnative.cpp" />
+    <!-- The editors' shared drawing and Common's GUI hooks are native code, which ags_editor_native compiles too -->
+    <ClCompile Include="..\Native\acgui_agsnative.cpp">
+      <CompileAsManaged>false</CompileAsManaged>
+    </ClCompile>
+    <ClCompile Include="..\Native\editor_drawing.cpp">
+      <CompileAsManaged>false</CompileAsManaged>
+    </ClCompile>
     <ClCompile Include="..\scintilla\lexers\LexCPP.cxx" />
     <ClCompile Include="..\scintilla\lexlib\Accessor.cxx" />
     <ClCompile Include="..\scintilla\lexlib\CharacterCategory.cxx" />
@@ -409,6 +415,7 @@ copy "$(AGS_SDL_DLL)" "$(SolutionDir)..\Editor\References\x64"</Command>
     <ClInclude Include="..\scintilla\include\Scintilla.h" />
     <ClInclude Include="..\scintilla\include\ScintillaWidget.h" />
     <ClInclude Include="..\scintilla\include\Sci_Position.h" />
+    <ClInclude Include="..\Native\editor_drawing.h" />
     <ClInclude Include="agsnative.h" />
     <ClInclude Include="NativeMethods.h" />
     <ClInclude Include="NativeRoom.h" />

@@ -37,6 +37,9 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="..\Native\editor_drawing.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\Native\acgui_agsnative.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

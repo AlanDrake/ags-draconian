@@ -16,8 +16,6 @@
 //
 //=============================================================================
 
-#pragma unmanaged
-
 #include "font/fonts.h"
 #include "game/game_def.h"
 #include "gfx/bitmap.h"

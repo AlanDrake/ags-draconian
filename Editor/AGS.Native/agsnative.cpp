@@ -48,6 +48,7 @@ extern "C" bool Scintilla_RegisterClasses(void *hInstance);
 #include "gfx/blender.h"
 #include "data/assetmanager.h"
 #include "NativeUtils.h"
+#include "editor_drawing.h"
 
 using namespace AGS; // the Common headers used to provide this
 using AGS::Types::AGSEditorException;
@@ -117,17 +118,12 @@ std::vector<GUITextBox> guitext;
 
 struct NativeDrawState
 {
-    std::unique_ptr<AGSBitmap> guiSurf32;
-    std::unique_ptr<AGSBitmap> guiCtrl32;
-    std::unique_ptr<AGSBitmap> guiMainBmp;
-    std::unique_ptr<AGSBitmap> guiCtrlBmp;
     std::unique_ptr<AGSBitmap> guiPreview32;
 };
 std::unique_ptr<NativeDrawState> NDrawState;
 
 HAGSError reset_sprite_file();
 HAGSError reset_sprite_file(const AGSString &spritefile, const AGSString &indexfile);
-bool reload_font(int curFont);
 void drawBlockScaledAt(HDC hdc, Common::Bitmap *todraw ,int x, int y, float scaleFactor);
 // this is to shut up the linker, it's used by CSRUN.CPP
 void write_log(const char *) { }
@@ -136,14 +132,6 @@ SysBitmap^ ConvertBlockToBitmap(Common::Bitmap *todraw);
 AGSBitmap *initialize_sprite(AGS::Common::sprkey_t /*index*/, AGSBitmap *image, uint32_t &/*sprite_flags*/)
 {
     return image;
-}
-
-// Safely gets a sprite, if the sprite does not exist then returns a placeholder (sprite 0)
-Common::Bitmap *get_sprite(int spnr)
-{
-    if (!spriteset.DoesSpriteExist(spnr))
-        return spriteset[0]; // return a placeholder
-    return spriteset[spnr];
 }
 
 int AddNewSprite(std::unique_ptr<AGSBitmap> &sprit, int flags)
@@ -217,7 +205,7 @@ void GetSpriteInfo(int slot, ::SpriteInfo &info) {
 }
 
 int GetSpriteColorDepth(int slot) {
-  return get_sprite(slot)->GetColorDepth();
+  return GetSprite(slot)->GetColorDepth();
 }
 
 int GetPaletteAsHPalette() {
@@ -266,7 +254,7 @@ int crop_sprite_edges(const std::vector<int> &sprites, bool symmetric, Rect *cro
   int top = height, bottom = 0;
 
   for (const int sprnum : sprites) {
-    AGSBitmap *sprit = get_sprite(sprnum);
+    AGSBitmap *sprit = GetSprite(sprnum);
     int maskcol = sprit->GetMaskColor();
 
     // find the left hand side
@@ -345,7 +333,7 @@ int crop_sprite_edges(const std::vector<int> &sprites, bool symmetric, Rect *cro
   }
 
   for (const int sprnum : sprites) {
-    AGSBitmap *sprit = get_sprite(sprnum);
+    AGSBitmap *sprit = GetSprite(sprnum);
     // create a new, smaller sprite and copy across
 	std::unique_ptr<AGSBitmap> newsprit(new AGSBitmap(newWidth, newHeight, sprit->GetColorDepth()));
     newsprit->Blit(sprit, left, top, 0, 0, newWidth, newHeight);
@@ -520,73 +508,6 @@ bool load_template_file(const AGSString &fileName, AGSString &description,
   return false;
 }
 
-void wputblock_stretch(Common::Bitmap *g, int xpt,int ypt,Common::Bitmap *tblock,int nsx,int nsy) {
-  if (tblock->GetBPP() != thisgame.BytesPerPixel) {
-    Common::Bitmap *tempst=Common::BitmapHelper::CreateBitmapCopy(tblock, thisgame.BytesPerPixel*8);
-    int ww,vv;
-    for (ww=0;ww<tblock->GetWidth();ww++) {
-      for (vv=0;vv<tblock->GetHeight();vv++) {
-        if (tblock->GetPixel(ww,vv)==tblock->GetMaskColor())
-          tempst->PutPixel(ww,vv,tempst->GetMaskColor());
-      }
-    }
-    g->StretchBlt(tempst,RectWH(xpt,ypt,nsx,nsy), Common::kBitmap_Transparency);
-    delete tempst;
-  }
-  else g->StretchBlt(tblock,RectWH(xpt,ypt,nsx,nsy), Common::kBitmap_Transparency);
-}
-
-// draw_gui_sprite is supported formally, without actual blending and other effects
-// This is one ugly function... a "simplified" alternative of the engine's one;
-// but with extra hacks, due to how sprites are stored while working in editor.
-void draw_gui_sprite_impl(Common::Bitmap *g, int sprnum, Common::Bitmap *blptr, int atxp, int atyp)
-{
-  Common::Bitmap *towrite=blptr;
-  int needtofree=0, main_color_depth = thisgame.BytesPerPixel * 8;
-
-  if ((blptr->GetBPP() > 1) & (main_color_depth==8)) {
-
-    towrite=Common::BitmapHelper::CreateBitmap(blptr->GetWidth(),blptr->GetHeight(), 8);
-    needtofree=1;
-    towrite->Clear(towrite->GetMaskColor());
-    int xxp,yyp,tmv;
-    for (xxp=0;xxp<blptr->GetWidth();xxp++) {
-      for (yyp=0;yyp<blptr->GetHeight();yyp++) {
-        tmv=blptr->GetPixel(xxp,yyp);
-        if (tmv != blptr->GetMaskColor())
-          towrite->PutPixel(xxp,yyp,makecol8(getr16(tmv),getg16(tmv),getb16(tmv)));
-        }
-      }
-
-    }
-
-  int nwid=towrite->GetWidth(),nhit=towrite->GetHeight();
-  wputblock_stretch(g, atxp,atyp,towrite,nwid,nhit);
-  if (needtofree) delete towrite;
-}
-
-void draw_gui_sprite(Common::Bitmap *g, int sprnum, int atxp, int atyp, Common::BlendMode blend_mode)
-{
-    draw_gui_sprite_impl(g, sprnum, get_sprite(sprnum), atxp, atyp);
-}
-
-void draw_gui_sprite(Common::Bitmap *g, int atxp, int atyp,
-    Common::Bitmap *blptr, Common::BlendMode blend_mode, int alpha)
-{
-    draw_gui_sprite_impl(g, -1, blptr, atxp, atyp);
-}
-
-void draw_gui_sprite_flipped(Common::Bitmap *ds, int pic, int x, int y, Common::BlendMode blend_mode, Common::GraphicFlip flip)
-{
-    draw_gui_sprite_impl(ds, pic, get_sprite(pic), x, y);
-}
-
-void draw_gui_sprite_flipped(Common::Bitmap *ds, int x, int y,
-    Common::Bitmap *image, Common::BlendMode blend_mode, int alpha, Common::GraphicFlip flip)
-{
-    draw_gui_sprite_impl(ds, -1, image, x, y);
-}
-
 void drawBlock (HDC hdc, Common::Bitmap *todraw, int x, int y) {
   BitmapHelper::SelectPaletteIntoGdi (hdc, palette);
   // FIXME later
@@ -613,68 +534,19 @@ void DrawFontAt(HDC hdc, int fontnum, bool only_valid_chars,
     int col_count, int row_count, int first_cell,
     float scaling)
 {
-    assert(fontnum < thisgame.FontCount);
-    if (fontnum >= thisgame.FontCount)
+    FontTableLayout layout;
+    layout.DrawX = draw_atx;
+    layout.DrawY = draw_aty;
+    layout.CellWidth = cell_w;
+    layout.CellHeight = cell_h;
+    layout.CellSpaceX = cell_space_x;
+    layout.CellSpaceY = cell_space_y;
+    layout.Columns = col_count;
+    layout.Rows = row_count;
+    layout.FirstCell = first_cell;
+    std::unique_ptr<AGSBitmap> tempblock = DrawFontTable(fontnum, only_valid_chars, layout);
+    if (!tempblock)
         return;
-
-    assert(cell_w > 0 && cell_h > 0 && col_count > 0 && row_count > 0);
-    if (cell_w <= 0 || cell_h <= 0 || col_count <= 0 || row_count <= 0)
-        return;
-
-    assert(first_cell >= 0);
-    if (first_cell < 0)
-        first_cell = 0;
-
-    if (!is_font_loaded(fontnum))
-    {
-        if (!reload_font(fontnum))
-            return;
-    }
-
-    const std::vector<int> *char_codes = nullptr;
-    if (only_valid_chars)
-    {
-        char_codes = get_font_valid_char_codes(fontnum);
-        if (!char_codes)
-            return; // assume that none are valid?
-    }
-
-    const Rect bbox = get_font_glyph_bbox(fontnum);
-    const int font_y_offset = thisgame.Fonts[fontnum].OffsetY; // hack to avoid OffsetY in the preview table
-    const ::Point char_off = ::Point(std::max(0, -bbox.Left), std::max(0, -bbox.Top) - font_y_offset);
-    int char_count = 0;
-    if (only_valid_chars)
-    {
-        char_count = char_codes->size();
-    }
-    else
-    {
-        int first_char = 0;
-        int last_char = get_font_topmost_char_code(fontnum);
-        char_count = last_char - first_char + 1;
-    }
-
-    const int grid_width = col_count * (cell_w + cell_space_x) + cell_space_x;
-    const int grid_height = row_count * (cell_h + cell_space_y) + cell_space_y;
-    const bool is_shaded_wfn = get_wfn_font_bits_per_pixel(fontnum) > 1;
-    std::unique_ptr<AGSBitmap> tempblock(
-        BitmapHelper::CreateBitmap(grid_width, grid_height, is_shaded_wfn ? 32 : 8));
-    tempblock->Fill(0);
-    const color_t text_color = is_shaded_wfn ?
-        makeacol32(136, 136, 136, 255) :
-        tempblock->GetCompatibleColor(15); // fixed white color
-    for (int i = first_cell; i < char_count; ++i)
-    {
-        const int c = only_valid_chars ? (*char_codes)[i] : i;
-        char uchar[Utf8::UtfSz + 1];
-        uchar[Utf8::SetChar(c, uchar, sizeof(uchar))] = 0;
-        const int char_col = ((i - first_cell) % col_count);
-        const int char_row = ((i - first_cell) / col_count);
-        wouttextxy(tempblock.get(),
-            draw_atx + char_col * (cell_w + cell_space_x) + char_off.X,
-            draw_aty + char_row * (cell_h + cell_space_y) + char_off.Y,
-            fontnum, text_color, uchar);
-    }
 
     if (scaling != 1.f)
         drawBlockScaledAt(hdc, tempblock.get(), dc_atx, dc_aty, scaling);
@@ -690,56 +562,18 @@ void DrawTextUsingFontAt(HDC hdc, const AGSString &text, int fontnum, bool right
     if (dc_width <= 0 || dc_height <= 0)
         return;
 
-    if (!is_font_loaded(fontnum))
-        reload_font(fontnum);
-
-    if (use_outline && (thisgame.Fonts[fontnum].Outline >= 0))
-    {
-        int outline_font = thisgame.Fonts[fontnum].Outline;
-        if (!is_font_loaded(outline_font))
-            reload_font(outline_font);
-    }
-
-    const int ds_width = dc_width / scaling;
-    const int ds_height = dc_height / scaling;
-
-    SplitLines lines;
-    split_lines(text.GetCStr(), lines, max_width, fontnum);
-    if (right_to_left)
-    {
-        for (size_t rr = 0; rr < lines.Count(); rr++)
-        {
-            lines[rr].ReverseUTF8();
-        }
-    }
-
-    const int linespacing = get_font_linespacing(fontnum);
-    const bool is_wfn = get_wfn_font_bits_per_pixel(fontnum) > 0;
-    const bool use_32bit_preview = is_wfn ||
-        (!is_bitmap_font(fontnum) && ShouldAntiAliasText());
-
-    std::unique_ptr<AGSBitmap> tempblock(
-        BitmapHelper::CreateBitmap(ds_width, ds_height, use_32bit_preview ? 32 : 8));
-
-    const bool is_shaded_wfn = get_wfn_font_bits_per_pixel(fontnum) > 1;
-    const bool has_auto_outline = use_outline &&
-        thisgame.Fonts[fontnum].Outline == FONT_OUTLINE_AUTO;
-
-    tempblock->Fill(is_shaded_wfn && has_auto_outline ?
-        makeacol32(85, 85, 85, 255) : 0);
-
-    color_t text_color = use_32bit_preview ?
-        (get_wfn_font_bits_per_pixel(fontnum) > 1 ?
-            makeacol32(136, 136, 136, 255) : makeacol32(255, 255, 255, 255)) :
-        tempblock->GetCompatibleColor(15); // fixed white color
-
-    color_t outline_color = use_32bit_preview ?
-        (is_shaded_wfn && has_auto_outline ?
-            makeacol32(0, 0, 0, 255) :
-            makeacol32(85, 85, 85, 255)) :
-        tempblock->GetCompatibleColor(8); // fixed dark grey color
-    AGS::Common::GUI::DrawTextLinesAligned(tempblock.get(), lines.GetVector(), lines.Count(), fontnum, linespacing, text_color, outline_color,
-        RectWH(text_atx, text_aty, max_width, dc_height - (dc_aty + text_aty)), right_to_left ? kAlignTopRight : kAlignTopLeft, false);
+    FontTextLayout layout;
+    layout.Width = dc_width / scaling;
+    layout.Height = dc_height / scaling;
+    layout.TextX = text_atx;
+    layout.TextY = text_aty;
+    layout.MaxWidth = max_width;
+    layout.FrameHeight = dc_height - (dc_aty + text_aty);
+    layout.RightToLeft = right_to_left;
+    layout.UseOutline = use_outline;
+    std::unique_ptr<AGSBitmap> tempblock = DrawFontText(text, fontnum, layout);
+    if (!tempblock)
+        return;
 
     if (scaling != 1.f)
         drawBlockScaledAt(hdc, tempblock.get(), dc_atx, dc_aty, scaling);
@@ -751,7 +585,7 @@ void proportionalDraw (int new_width, int sprnum, int*newx, int*newy) {
   int new_height = new_width;
 
   int newsizx=new_width,newsizy=new_height;
-  int twid=get_sprite(sprnum)->GetWidth(),thit = get_sprite(sprnum)->GetHeight();
+  int twid=GetSprite(sprnum)->GetWidth(),thit = GetSprite(sprnum)->GetHeight();
 
   double ratioX = ((double) new_width) / ((double) twid);
   double ratioY = ((double) new_height )/ ((double) thit);
@@ -786,7 +620,7 @@ static void doDrawViewLoop(HDC hdc, const std::vector<::ViewFrameDef> &frames,
         // work out the dimensions to stretch to
         int neww, newh;
         proportionalDraw (size, frames[i].Sprite, &neww, &newh);
-        AGSBitmap *toblt = get_sprite(frames[i].Sprite);
+        AGSBitmap *toblt = GetSprite(frames[i].Sprite);
         if (toblt->GetColorDepth () != todraw->GetColorDepth ())
         {
             // Different color depth? make a copy
@@ -823,24 +657,6 @@ static void doDrawViewLoop(HDC hdc, const std::vector<::ViewFrameDef> &frames,
 
     // Paint result on the final GDI surface
     drawBlock(hdc, todraw.get(), x, y);
-}
-
-// CLNUP probably to remove, need to check how the flag is involved
-int get_adjusted_spritewidth(int spr) {
-  Common::Bitmap *tsp = get_sprite(spr);
-  if (tsp == NULL)
-      return 0;
-  int retval = tsp->GetWidth();
-  return retval;
-}
-
-// CLNUP probably to remove
-int get_adjusted_spriteheight(int spr) {
-  Common::Bitmap *tsp = get_sprite(spr);
-  if (tsp == NULL)
-      return 0;
-  int retval = tsp->GetHeight();
-  return retval;
 }
 
 void setup_color_conversions()
@@ -893,7 +709,7 @@ void drawBlockScaledAt (HDC hdc, Common::Bitmap *todraw ,int x, int y, float sca
 
 void drawSprite(HDC hdc, int x, int y, int spriteNum, bool flipImage) {
 
-	Common::Bitmap *theSprite = get_sprite(spriteNum);
+	Common::Bitmap *theSprite = GetSprite(spriteNum);
 
   if (theSprite == NULL)
     return;
@@ -912,7 +728,7 @@ void drawSprite(HDC hdc, int x, int y, int spriteNum, bool flipImage) {
 }
 
 void drawSpriteStretch(HDC hdc, int x, int y, int width, int height, int spriteNum, bool flipImage) {
-  Common::Bitmap *todraw = get_sprite(spriteNum);
+  Common::Bitmap *todraw = GetSprite(spriteNum);
   Common::Bitmap *tempBlock = NULL;
 	
   if (todraw->GetColorDepth () == 8)
@@ -938,66 +754,22 @@ void drawSpriteStretch(HDC hdc, int x, int y, int width, int height, int spriteN
   delete tempBlock;
 }
 
-void drawGUIAt(HDC hdc, int x, int y, int x1, int y1, int x2, int y2, int resolutionFactor, float scale, int ctrl_trans)
+void drawGUIAt(HDC hdc, int x, int y, float scale, int ctrl_trans)
 {
-    if ((tempgui.GetWidth() < 1) || (tempgui.GetHeight() < 1))
+    std::unique_ptr<AGSBitmap> final_gui =
+        DrawGUIImage(tempgui, (ctrl_trans < 100) ? AGS::Common::GfxDef::Trans100ToAlpha255(ctrl_trans) : 0);
+    if (!final_gui)
         return;
-
-    // Prepare bitmaps
-    const ::Size gui_size = ::Size(tempgui.GetWidth(), tempgui.GetHeight());
-    if (NDrawState->guiSurf32 == nullptr || (NDrawState->guiSurf32->GetSize() != gui_size))
-    {
-        NDrawState->guiSurf32.reset(new AGSBitmap(gui_size.Width, gui_size.Height, 32));
-        NDrawState->guiCtrl32.reset(new AGSBitmap(gui_size.Width, gui_size.Height, 32));
-        NDrawState->guiPreview32.reset(new AGSBitmap(gui_size.Width, gui_size.Height, 32));
-    }
-    if (thisgame.BytesPerPixel != 4 && ((NDrawState->guiMainBmp == nullptr) || (NDrawState->guiMainBmp->GetSize() != gui_size)))
-    {
-        NDrawState->guiMainBmp.reset(new AGSBitmap(gui_size.Width, gui_size.Height, thisgame.BytesPerPixel * 8));
-        NDrawState->guiCtrlBmp.reset(new AGSBitmap(gui_size.Width, gui_size.Height, thisgame.BytesPerPixel * 8));
-    }
-    if (thisgame.BytesPerPixel == 1)
-        set_palette(palette);
-
-    // Draw parent GUI
-    AGSBitmap *guimain_bmp = (thisgame.BytesPerPixel == 4) ? NDrawState->guiSurf32.get() : NDrawState->guiMainBmp.get();
-    guimain_bmp->ResetClip();
-    guimain_bmp->Clear(guimain_bmp->GetMaskColor());
-    tempgui.DrawSelf(guimain_bmp);
-    // Draw controls
-    AGSBitmap *guictrl_bmp = (thisgame.BytesPerPixel == 4) ? NDrawState->guiCtrl32.get() : NDrawState->guiCtrlBmp.get();
-    guictrl_bmp->ResetClip();
-    guictrl_bmp->Clear(guictrl_bmp->GetMaskColor());
-    tempgui.DrawControls(guictrl_bmp);
-
-    // Merge drawn parts
-    AGSBitmap *final_gui = NDrawState->guiSurf32.get();
-    AGSBitmap *final_ctrl = NDrawState->guiCtrl32.get();
-    if (thisgame.BytesPerPixel != 4)
-    {
-        const int old_conv = get_color_conversion();
-        set_color_conversion(old_conv | COLORCONV_KEEP_TRANS);
-        final_gui->Blit(NDrawState->guiMainBmp.get());
-        final_ctrl->Blit(NDrawState->guiCtrlBmp.get());
-        set_color_conversion(old_conv);
-    }
-    if (ctrl_trans < 100)
-    {
-        AGS::Common::SetBlender(AGS::Common::kBlend_Normal, AGS::Common::GfxDef::Trans100ToAlpha255(ctrl_trans));
-        final_gui->TransBlendBlt(final_ctrl);
-    }
-
-    if (x1 >= 0)
-    {
-        final_gui->DrawRect(Rect (x1, y1, x2, y2), AGS::Common::GUI::GetStandardColorForBitmap(14));
-    }
 
     // GDI's StretchDIBits ignores alpha when displaying the GUI preview.
     // Composite onto opaque magenta first to preserve antialiased TTF edges.
+    const ::Size gui_size = final_gui->GetSize();
+    if (NDrawState->guiPreview32 == nullptr || (NDrawState->guiPreview32->GetSize() != gui_size))
+        NDrawState->guiPreview32.reset(new AGSBitmap(gui_size.Width, gui_size.Height, 32));
     AGSBitmap* preview = NDrawState->guiPreview32.get();
     preview->Clear(makeacol32(255, 0, 255, 255));
     set_argb2any_blender();
-    preview->TransBlendBlt(final_gui);
+    preview->TransBlendBlt(final_gui.get());
 
     drawBlockScaledAt(hdc, preview, x, y, scale);
 }
@@ -1141,23 +913,9 @@ void sort_out_palette(Common::Bitmap *toimp, RGB*itspal, bool useBgSlots, int tr
   }
 }
 
-bool reload_font(int curFont)
-{
-    return load_font_size(curFont, thisgame.Fonts[curFont]);
-}
-
 void unload_font(int curFont)
 {
     freefont(curFont);
-}
-
-bool measure_font_height(const AGSString &filename, int pixel_height, int &formal_height)
-{
-    FontMetrics metrics;
-    if (!load_font_metrics(filename, pixel_height, metrics))
-        return false;
-    formal_height = metrics.NominalHeight;
-    return true;
 }
 
 HAGSError reset_sprite_file()
@@ -1600,13 +1358,8 @@ void GameFontUpdated(Game ^game, int fontNumber, bool forceUpdate)
     if (fontNumber < 0 || fontNumber >= thisgame.FontCount)
         return;
 
-    FontDef &font_info = thisgame.Fonts[fontNumber];
+    FontDef font_info = thisgame.Fonts[fontNumber];
     AGS::Types::Font ^font = game->Fonts[fontNumber];
-
-    AGSString old_filename = font_info.SourceFileName;
-    int old_size = font_info.Size;
-    int old_scaling = font_info.SizeMultiplier;
-    int old_flags = font_info.Flags;
 
     font_info.SourceFileName = TextHelper::ConvertUTF8(font->FontFileName);
     font_info.Size = font->PointSize;
@@ -1637,20 +1390,7 @@ void GameFontUpdated(Game ^game, int fontNumber, bool forceUpdate)
     font_info.AutoOutlineStyle = static_cast<enum FontDef::AutoOutlineStyle>(font->AutoOutlineStyle);
     font_info.AutoOutlineThickness = font->AutoOutlineThickness;
 
-    forceUpdate |=
-        font_info.SourceFileName != old_filename ||
-        font_info.Size != old_size ||
-        font_info.SizeMultiplier != old_scaling ||
-        font_info.Flags != old_flags;
-
-    if (forceUpdate)
-    {
-        reload_font(fontNumber);
-    }
-    else
-    {
-        set_fontinfo(fontNumber, font_info);
-    }
+    UpdateFont(fontNumber, font_info, forceUpdate);
 
     font->FamilyName = gcnew String(get_font_name(fontNumber));
     font->Height = get_font_real_height(fontNumber);
@@ -2250,7 +1990,7 @@ System::Drawing::Bitmap^ ConvertAreaMaskToBitmap(Common::Bitmap *mask)
 }
 
 System::Drawing::Bitmap^ getSpriteAsBitmap(int spriteNum) {
-  Common::Bitmap *todraw = get_sprite(spriteNum);
+  Common::Bitmap *todraw = GetSprite(spriteNum);
   if (todraw == NULL)
   {
 	  throw gcnew AGSEditorException(String::Format("getSpriteAsBitmap: Unable to find sprite {0}", spriteNum));
@@ -2259,7 +1999,7 @@ System::Drawing::Bitmap^ getSpriteAsBitmap(int spriteNum) {
 }
 
 System::Drawing::Bitmap^ getSpriteAsBitmap32bit(int spriteNum, int width, int height) {
-  Common::Bitmap *todraw = get_sprite(spriteNum);
+  Common::Bitmap *todraw = GetSprite(spriteNum);
   if (todraw == NULL)
   {
 	  throw gcnew AGSEditorException(String::Format("getSpriteAsBitmap32bit: Unable to find sprite {0}", spriteNum));
@@ -2457,33 +2197,14 @@ void drawGUI(HDC hdc, int x, int y, GUI^ guiObj, int resolutionFactor, float sca
   guislider.clear();
   guiinv.clear();
 
-  // Setup GUI version
-  AGS::Common::GUI::DataVersion = kGameVersion_Current;
-  AGS::Common::GUI::GameGuiVersion = kGuiVersion_Current;
-
-  // Setup GUI options
-
-  // Setup GuiContext
-  AGS::Common::GUI::Context.GameColorDepth = thisgame.GetColorDepth();
-  AGS::Common::GUI::Context.Spriteset = &spriteset;
+  PrepareGUIDrawing();
 
   ConvertGUIToBinaryFormat(guiObj, &tempgui);
-  // Add dummy items to all listboxes, let user preview the fonts
-  for (auto &lb : guilist)
-  {
-      lb.AddItem("Sample selected");
-      lb.AddItem("Sample item");
-      lb.SetSelectedItem(0);
-  }
-  // Set dummy text to all textboxes, let user preview the fonts
-  for (auto &tb : guitext)
-  {
-      tb.SetText("Text Box Contents");
-  }
+  SetPreviewContents(guilist, guitext);
 
   tempgui.SetHighlightControl(selectedControl);
 
-  drawGUIAt(hdc, x, y, -1, -1, -1, -1, resolutionFactor, scale, ctrl_trans);
+  drawGUIAt(hdc, x, y, scale, ctrl_trans);
 }
 
 void ConvertCustomProperties(AGS::Types::CustomProperties ^insertInto, const AGS::Common::StringIMap *propToConvert)

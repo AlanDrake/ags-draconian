@@ -52,9 +52,9 @@ typedef AGS::Common::HError HAGSError;
 
 extern bool initialize_native();
 extern void shutdown_native();
-extern bool reload_font(int curFont);
+extern bool ReloadFont(int curFont);
 extern void unload_font(int curFont);
-extern bool measure_font_height(const AGSString &filename, int pixel_height, int &formal_height);
+extern bool MeasureFontHeight(const AGSString &filename, int pixel_height, int &formal_height);
 // Get the loaded font's metrics (note: expand if necessary)
 extern void GetFontMetrics(int fontnum, int &last_charcode, Rect &char_bbox);
 extern void GetFontValidCharacters(int fontnum, std::vector<int> &char_codes);
@@ -423,7 +423,7 @@ namespace AGS
 
     void NativeMethods::ReloadFont(int fontSlot)
     {
-      if (!reload_font(fontSlot))
+      if (!::ReloadFont(fontSlot))
       {
         throw gcnew AGSEditorException(String::Format("Unable to load font {0}. No supported font renderer was able to load the font.", fontSlot));
       }
@@ -438,7 +438,7 @@ namespace AGS
     {
         AGSString filename = TextHelper::ConvertUTF8(fileName);
         int height;
-        if (!measure_font_height(filename, pixelHeight, height))
+        if (!MeasureFontHeight(filename, pixelHeight, height))
         {
             throw gcnew AGSEditorException(String::Format("Unable to load font {0}. Not a TTF font, or there an error occured while loading it.", fileName));
         }
