@@ -88,6 +88,9 @@ PROJECTS = {
     XCODE_KIT: entry(['common', 'engine', 'allegro', 'freetype', 'aastr', 'miniz', 'stb', 'sdl_ttf', 'glad', 'apeg',
                       'mojoal'], ['ags']),
     'Solutions/Tests.App/Common.Lib.Test.vcxproj': entry(['common_test'], links=[COMMON_LIB]),
+    # The editors' C library (Editor/Native) and its tests, which use its interface only
+    'Solutions/EditorNative.Lib/EditorNative.Lib.vcxproj': entry(['ags_editor_native']),
+    'Solutions/Tests.App/EditorNative.Test.vcxproj': entry(['ags_editor_native_test']),
     'Solutions/Tests.App/Engine.App.Test.vcxproj': entry(['engine_test'], ['engine'], [COMMON_LIB]),
     # Its <Link> item takes Engine.App's object files but main_sdl2.obj, as engine_full_test links engine
     'Solutions/Tests.App/Engine.Full.Test.vcxproj': entry(['engine_full_test'], links=[ENGINE_APP]),

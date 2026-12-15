@@ -90,6 +90,10 @@ function(ags_add_header_checks)
     if(AGS_BUILD_TOOLS)
         ags_add_header_check(header_check_tools libtools "${PROJECT_SOURCE_DIR}/Tools" EXCLUDE ${common_excludes})
     endif()
+    if(AGS_BUILD_EDITOR_NATIVE)
+        ags_add_header_check(header_check_editor_native ags_editor_native "${PROJECT_SOURCE_DIR}/Editor/Native"
+                             EXCLUDE "^test/")
+    endif()
     if(AGS_BUILD_COMPILER)
         # script/ is the legacy compiler, which is going away (PLAN.md, 3.3)
         ags_add_header_check(header_check_compiler compiler "${PROJECT_SOURCE_DIR}/Compiler"

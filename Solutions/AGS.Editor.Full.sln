@@ -7,6 +7,7 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AGSEditor", "..\Editor\AGS.Editor\AGSEditor.csproj", "{6C0D2BF2-2F34-42FF-8356-79254CCF3131}"
 	ProjectSection(ProjectDependencies) = postProject
 		{65A387AF-C78C-492B-AB93-E13C6090355D} = {65A387AF-C78C-492B-AB93-E13C6090355D}
+		{E273F09E-9325-4B3E-AB63-459398C7074E} = {E273F09E-9325-4B3E-AB63-459398C7074E}
 	EndProjectSection
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AGS.Controls", "..\Editor\AGS.Controls\AGS.Controls.csproj", "{D937E1F4-1B9F-4567-B28E-EED24AA31C9C}"
@@ -24,6 +25,8 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AGS.Editor.Tests", "..\Editor\AGS.Editor.Tests\AGS.Editor.Tests.csproj", "{6D85D3E7-5D23-405F-BEF4-6F09A93ABCCC}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AGS.Editor.Core.Tests", "..\Editor\AGS.Editor.Core.Tests\AGS.Editor.Core.Tests.csproj", "{081788C1-A445-40FF-90F9-D005B64EED70}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "EditorNative.Lib", "EditorNative.Lib\EditorNative.Lib.vcxproj", "{E273F09E-9325-4B3E-AB63-459398C7074E}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -105,12 +108,21 @@ Global
 		{081788C1-A445-40FF-90F9-D005B64EED70}.Release|x64.Build.0 = Release|x64
 		{081788C1-A445-40FF-90F9-D005B64EED70}.Release|x86.ActiveCfg = Release|Any CPU
 		{081788C1-A445-40FF-90F9-D005B64EED70}.Release|x86.Build.0 = Release|Any CPU
+		{E273F09E-9325-4B3E-AB63-459398C7074E}.Debug|x64.ActiveCfg = Debug|x64
+		{E273F09E-9325-4B3E-AB63-459398C7074E}.Debug|x64.Build.0 = Debug|x64
+		{E273F09E-9325-4B3E-AB63-459398C7074E}.Debug|x86.ActiveCfg = Debug|Win32
+		{E273F09E-9325-4B3E-AB63-459398C7074E}.Debug|x86.Build.0 = Debug|Win32
+		{E273F09E-9325-4B3E-AB63-459398C7074E}.Release|x64.ActiveCfg = Release|x64
+		{E273F09E-9325-4B3E-AB63-459398C7074E}.Release|x64.Build.0 = Release|x64
+		{E273F09E-9325-4B3E-AB63-459398C7074E}.Release|x86.ActiveCfg = Release|Win32
+		{E273F09E-9325-4B3E-AB63-459398C7074E}.Release|x86.Build.0 = Release|Win32
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{463A715C-3EF3-47C7-AC7F-D97660149C49} = {AD076495-5CEC-4149-B448-0E24AF8B2C2E}
+		{E273F09E-9325-4B3E-AB63-459398C7074E} = {AD076495-5CEC-4149-B448-0E24AF8B2C2E}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {DFAAA4EF-B6FB-4B39-A869-CB364E624FC2}

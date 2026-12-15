@@ -1,0 +1,8 @@
+/* The symbols that libags_editor_native.so exports (a linker version script): its functions, nothing of the
+   static libraries or of the C++ library's templates that its code instantiates */
+{
+    global:
+        agsn_*;
+    local:
+        *;
+};

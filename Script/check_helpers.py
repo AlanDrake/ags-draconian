@@ -35,7 +35,7 @@ import sys
 import tidy_diff
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-FIRST_PARTY = ('Common/', 'Engine/', 'Compiler/', 'Tools/', 'Plugins/')
+FIRST_PARTY = ('Common/', 'Engine/', 'Compiler/', 'Tools/', 'Plugins/', 'Editor/Native/')
 THIRD_PARTY = re.compile(r'(^|/)(libsrc|libinclude|_deps)/')
 EXTENSIONS = ('.c', '.cc', '.cpp', '.cxx', '.h', '.hpp', '.inl')
 TESTS = re.compile(r'(^|/)test\d*/')

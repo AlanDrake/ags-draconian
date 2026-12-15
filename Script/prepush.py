@@ -133,7 +133,8 @@ SOURCE_GLOBS = ['*.c', '*.cc', '*.cpp', '*.cxx', '*.h', '*.hpp', '*.inl']
 SOLUTIONS = ['Compiler.Lib', 'Tests', 'Engine', 'Tools', 'AGS.Editor.Full']  # Tools.sln builds agscc too
 # The test programs that a solution builds, run after it
 TEST_RUNNERS = {'Compiler.Lib': ['Compiler.Lib.Test.exe'],
-                'Tests': ['Common.Lib.Test.exe', 'Engine.App.Test.exe', 'Engine.Full.Test.exe', 'Tools.Test.exe']}
+                'Tests': ['Common.Lib.Test.exe', 'Engine.App.Test.exe', 'Engine.Full.Test.exe', 'Tools.Test.exe',
+                          'EditorNative.Test.exe']}
 # What `dotnet build` builds after AGS.Editor.Full, into the same folders: (project, framework). Visual Studio
 # 2022's MSBuild.exe cannot build for net10.0 (Editor/Directory.Build.props, AgsLibraryFrameworks)
 EDITOR_DOTNET_BUILDS = [('Editor/AGS.Editor.Core.Tests/AGS.Editor.Core.Tests.csproj', 'net10.0')]
@@ -152,6 +153,7 @@ MSBUILD_RULES = [
     (r'^Editor/AGS\.Editor/Resources/agsdefns\.sh$', SOLUTIONS),
     (r'\.(vcxproj|sln|props|targets)$', SOLUTIONS),
     (r'^Engine/', ['Tests', 'Engine']),
+    (r'^Editor/Native/', ['Tests', 'AGS.Editor.Full']),
     (r'^Editor/', ['Tools', 'AGS.Editor.Full']),
 ]
 STAGES = ['format', 'helpers', 'layers', 'buildlists', 'tidy', 'build', 'headers', 'libcxx', 'emscripten', 'linux', 'editorcore',
@@ -186,6 +188,9 @@ AUTO_RULES = [
     (r'(^|/)(libsrc|libinclude)/', ['build', 'emscripten', 'linux', 'msbuild'], None),
     (r'^Editor/AGS\.Editor/Resources/agsdefns\.sh$', NOT_IN_THE_WEB_BUILD, None),
     (r'^Editor/AGS\.Editor\.Avalonia(\.Tests)?/', ['editorcore', 'avalonia'], None),
+    # The editors' C library: CMake builds it with the tools (its tests run in `build` and `linux`), MSBuild in the
+    # editor's solution and in Tests.sln
+    (r'^Editor/Native/', NOT_IN_THE_WEB_BUILD, None),
     (r'^Editor/(AGS\.Types|AGS\.Editor\.Core|AGS\.Editor\.Core\.Tests)/|^Editor/Directory\.Build\.props$'
      r'|^Solutions/AGS\.OutputPaths\.props$', ['editorcore', 'avalonia', 'msbuild'], None),
     (r'^(Editor|Solutions)/', ['msbuild'], None),
