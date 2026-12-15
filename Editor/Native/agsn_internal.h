@@ -113,4 +113,11 @@ void PaletteToApi(const AGS::Common::Palette &palette, agsn_rgba *palette256);
 AGS::Common::PixelBuffer PixelsFromApi(int32_t width, int32_t height, AGS::Common::PixelFormat format,
                                        const uint8_t *pixels, size_t stride);
 
+// Fails unless agsn_game_setup was called (agsn_game.cpp)
+void RequireGame();
+// Fails unless the number is a font that agsn_font_set loaded
+void RequireFont(int font);
+// RequireFont of a font and of its outline font, if it has one
+void RequireFontAndOutline(int font);
+
 } // namespace AgsNative

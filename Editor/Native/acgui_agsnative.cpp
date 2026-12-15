@@ -139,8 +139,7 @@ void wouttext_outline(Common::Bitmap *ds, int x, int y, int font, color_t text_c
         wouttextxy(ds, x, y, static_cast<size_t>(outline_font), outline_color, blend_mode, text);
     else if (outline_font == FONT_OUTLINE_AUTO)
         wouttextxy_AutoOutline(ds, text_font, outline_color, blend_mode, text, x, y);
-    else
-        ; // no outline
+    // otherwise no outline
 
     // Draw text on top
     wouttextxy(ds, x, y, text_font, text_color, blend_mode, text);

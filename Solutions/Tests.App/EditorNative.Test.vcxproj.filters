@@ -26,6 +26,12 @@
     <ClCompile Include="..\..\Editor\Native\test\agsn_core_test.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Editor\Native\test\agsn_font_test.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Editor\Native\test\agsn_gui_test.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Editor\Native\test\agsn_image_test.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

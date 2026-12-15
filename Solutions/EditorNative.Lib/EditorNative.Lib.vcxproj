@@ -49,6 +49,7 @@
   </ImportGroup>
   <ImportGroup Label="PropertySheets">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\sdl2.props" />
     <Import Project="..\AGS.OutputPaths.props" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
@@ -84,7 +85,7 @@
       <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>Common_md_d.lib;shlwapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>Common_md_d.lib;SDL2.lib;shlwapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
@@ -98,19 +99,25 @@
     <Link>
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
-      <AdditionalDependencies>Common_md.lib;shlwapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>Common_md.lib;SDL2.lib;shlwapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="..\..\Editor\Native\acgui_agsnative.cpp" />
     <ClCompile Include="..\..\Editor\Native\agsn_core.cpp" />
+    <ClCompile Include="..\..\Editor\Native\agsn_game.cpp" />
+    <ClCompile Include="..\..\Editor\Native\agsn_gui.cpp" />
     <ClCompile Include="..\..\Editor\Native\agsn_image.cpp" />
     <ClCompile Include="..\..\Editor\Native\agsn_sprite_convert.cpp" />
     <ClCompile Include="..\..\Editor\Native\agsn_spritefile.cpp" />
+    <ClCompile Include="..\..\Editor\Native\editor_drawing.cpp" />
+    <ClCompile Include="..\..\Tools\data\cc_script_stubs.cpp" />
     <ClCompile Include="..\..\Tools\data\sprite_utils.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\Editor\Native\ags_editor_native.h" />
     <ClInclude Include="..\..\Editor\Native\agsn_internal.h" />
+    <ClInclude Include="..\..\Editor\Native\editor_drawing.h" />
     <ClInclude Include="..\..\Tools\data\sprite_utils.h" />
   </ItemGroup>
   <ItemGroup>

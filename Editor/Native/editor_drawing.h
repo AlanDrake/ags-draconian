@@ -42,7 +42,7 @@ extern AGS::Common::SpriteCache spriteset;
 AGS::Common::Bitmap *GetSprite(int spnr);
 
 // Loads the font of the number as thisgame.Fonts has it; false when no renderer takes its file
-bool ReloadFont(int curFont);
+bool ReloadFont(int font);
 // The nominal height of a TTF file's font of the given pixel height; false when the file is no TTF font
 bool MeasureFontHeight(const AGS::Common::String &filename, int pixel_height, int &formal_height);
 // Gives the font of the number a new definition: loads it again when its file, size, size multiplier or flags

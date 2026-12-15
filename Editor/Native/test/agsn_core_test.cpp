@@ -27,7 +27,7 @@ extern "C" int CountHeaderFunctionsInC(void);
 
 TEST(EditorNative, HeaderIsC)
 {
-    EXPECT_EQ(CountHeaderFunctionsInC(), 27);
+    EXPECT_EQ(CountHeaderFunctionsInC(), 36);
 }
 
 TEST(EditorNative, Versions)

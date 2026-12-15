@@ -15,7 +15,8 @@ namespace AGS.Editor
     /// variable AGS_NATIVE_DRAWING_RECORD names; the fixture does nothing without it. Two records, before and after a
     /// change of the drawing code, are compared pixel by pixel (docs/refactor/PLAN.md 6.7c). The fonts are the
     /// editor's default WFN font, at two sizes, and a TTF font of the system (Windows' Arial), plain, with an
-    /// automatic outline and with the WFN font as its outline.
+    /// automatic outline and with the WFN font as its outline. Run it alone (a filter of its name): the bridge starts once
+    /// in a process, and another fixture that starts it after this one fails.
     /// </summary>
     [TestFixture]
     public class NativeDrawingRecordTests

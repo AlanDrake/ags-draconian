@@ -51,6 +51,15 @@ int CountHeaderFunctionsInC(void)
         (agsn_any_function)agsn_spritewriter_finish,
         (agsn_any_function)agsn_spritewriter_free,
         (agsn_any_function)agsn_sprite_convert,
+        (agsn_any_function)agsn_game_setup,
+        (agsn_any_function)agsn_font_set,
+        (agsn_any_function)agsn_font_unload,
+        (agsn_any_function)agsn_font_get_metrics,
+        (agsn_any_function)agsn_font_get_char_codes,
+        (agsn_any_function)agsn_font_find_ttf_size,
+        (agsn_any_function)agsn_font_draw_table,
+        (agsn_any_function)agsn_font_draw_text,
+        (agsn_any_function)agsn_gui_draw,
     };
     int count = 0;
     size_t i;

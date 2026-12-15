@@ -222,10 +222,10 @@ extern "C"
     typedef struct agsn_sprite_import
     {
         int32_t game_color_depth; // the game's, in bits: 8, 16 or 32
-        int32_t
-            target_color_depth;    // 0: the game's; 8: an 8-bit sprite in a 16- or 32-bit game (SpriteImportColorDepth)
-        int32_t transparency;      // agsn_sprite_transparency
-        int32_t transparent_index; // 0 to 255, for AGSN_TRANSPARENCY_PALETTE_INDEX
+        // 0: the game's; 8: an 8-bit sprite in a 16- or 32-bit game (SpriteImportColorDepth)
+        int32_t target_color_depth;
+        int32_t transparency;          // agsn_sprite_transparency
+        int32_t transparent_index;     // 0 to 255, for AGSN_TRANSPARENCY_PALETTE_INDEX
         int32_t remap_to_game_palette; // an indexed image's colors to the nearest of the palette's (an 8-bit game)
         int32_t remap_to_room_palette; // the same, with the background slots of room_palette too
         int32_t import_alpha;          // keep the image's alpha channel (a 32-bit game)
@@ -240,6 +240,177 @@ extern "C"
     AGSN_API agsn_image *agsn_sprite_convert(const agsn_image *source, const agsn_sprite_import *options,
                                              const agsn_rgba *game_palette, const uint8_t *palette_uses,
                                              const agsn_rgba *room_palette);
+
+    //-----------------------------------------------------------------------------
+    // The game that the fonts and GUIs are drawn for
+    //-----------------------------------------------------------------------------
+
+    // Sets up the game: its project folder, where the font files are looked for (and in its Fonts folder), its
+    // color depth in bits (8, 16 or 32), whether TTF text is anti-aliased (in a 32-bit game), whether GUI controls
+    // clip their contents, and its 256 colors (NULL for black), with which an 8-bit game draws. Can be called again:
+    // every font is unloaded then and must be set again. The library keeps no sprite between calls.
+    AGSN_API int agsn_game_setup(const char *project_dir, int32_t color_depth, int32_t antialias_fonts,
+                                 int32_t clip_gui_controls, const agsn_rgba *palette256);
+
+    //-----------------------------------------------------------------------------
+    // Fonts (Common/font through the editor's drawing, Editor/Native/editor_drawing)
+    //-----------------------------------------------------------------------------
+
+    // The values of AGS.Types.FontHeightDefinition
+    enum agsn_font_height
+    {
+        AGSN_FONT_HEIGHT_NOMINAL = 0,
+        AGSN_FONT_HEIGHT_PIXEL = 1,
+        AGSN_FONT_HEIGHT_CUSTOM = 2
+    };
+
+    // The values of AGS.Types.FontOutlineStyle
+    enum agsn_font_outline
+    {
+        AGSN_FONT_OUTLINE_NONE = 0,
+        AGSN_FONT_OUTLINE_AUTOMATIC = 1,
+        AGSN_FONT_OUTLINE_FONT = 2
+    };
+
+    // A game font, as AGS.Types.Font gives it
+    typedef struct agsn_font_info
+    {
+        int32_t point_size; // 0: the font's own size times size_multiplier
+        int32_t size_multiplier;
+        int32_t vertical_offset;
+        int32_t line_spacing; // 0: the font's height
+        int32_t character_spacing;
+        int32_t height_defined_by;  // agsn_font_height
+        int32_t outline_style;      // agsn_font_outline
+        int32_t outline_font;       // the outline's font, for AGSN_FONT_OUTLINE_FONT
+        int32_t auto_outline_style; // 0 squared, 1 rounded (AGS.Types.FontAutoOutlineStyle)
+        int32_t auto_outline_thickness;
+    } agsn_font_info;
+
+    typedef struct agsn_font_metrics
+    {
+        int32_t real_height;                             // the height of the font's glyphs
+        int32_t line_spacing;                            // the distance of two lines
+        int32_t topmost_char;                            // the highest character code
+        int32_t bbox_x, bbox_y, bbox_width, bbox_height; // the box of every glyph, from the pen's position
+        int32_t is_bitmap_font;                          // nonzero for a WFN font
+        char name[128]; // the font's name, UTF-8, cut at a character to fit with its zero
+    } agsn_font_metrics;
+
+    // Sets the font of a number (0 to 1023): its file, in the project folder or its Fonts folder, and its settings.
+    // The font is loaded again when its file, size or height definition changed, or when force_reload; otherwise only
+    // its other settings change. A file that does not exist is AGSN_E_IO, one that no renderer takes AGSN_E_FORMAT,
+    // and the number is no font then. Needs agsn_game_setup.
+    AGSN_API int agsn_font_set(int32_t number, const char *file_name, const agsn_font_info *info, int32_t force_reload);
+    // Unloads the font of a number, which is no font then until it is set again
+    AGSN_API int agsn_font_unload(int32_t number);
+    AGSN_API int agsn_font_get_metrics(int32_t number, agsn_font_metrics *metrics);
+    // The character codes that the font has a glyph for: *count is their number; codes, which may be NULL, takes
+    // capacity of them (AGSN_E_BUFFER_TOO_SMALL when there are more)
+    AGSN_API int agsn_font_get_char_codes(int32_t number, int32_t *codes, int32_t capacity, int32_t *count);
+    // The point size that gives a TTF file's font the pixel height (the file in the project folder or its Fonts
+    // folder): AGSN_E_FORMAT when it is no TTF font. Needs agsn_game_setup.
+    AGSN_API int agsn_font_find_ttf_size(const char *file_name, int32_t pixel_height, int32_t *point_size);
+
+    // The cells of the font table
+    typedef struct agsn_font_table
+    {
+        int32_t draw_x, draw_y; // where the first cell is
+        int32_t cell_width, cell_height;
+        int32_t cell_space_x, cell_space_y; // the space between the cells
+        int32_t columns, rows;
+        int32_t first_cell;       // the character (or valid character) of the first cell
+        int32_t only_valid_chars; // the characters that the font has, not every code up to the topmost
+    } agsn_font_table;
+
+    // Where the text of the text preview is
+    typedef struct agsn_font_text
+    {
+        int32_t width, height;  // the image's size
+        int32_t text_x, text_y; // where the text starts
+        int32_t max_width;      // where the lines wrap
+        int32_t right_to_left;
+        int32_t outline; // draw the font's outline, if it has one
+    } agsn_font_text;
+
+    // Draws the font's characters in a table, as the editor's font pane shows it at scale 1: an A8R8G8B8 image,
+    // opaque, the characters in color 15 of the game's palette on its color 0 (a WFN font of shaded glyphs: grey on
+    // black). The caller owns the image (agsn_image_free).
+    AGSN_API agsn_image *agsn_font_draw_table(int32_t number, const agsn_font_table *table);
+    // Draws a UTF-8 text with the font, as the editor's font preview shows it at scale 1: an A8R8G8B8 image, opaque,
+    // white on black with a dark grey outline (an 8-bit game's text: colors 15 and 8 of its palette on 0). "\r\n"
+    // ends a line as "\n" does; bad UTF-8 draws as the engine draws it. The caller owns the image (agsn_image_free).
+    AGSN_API agsn_image *agsn_font_draw_text(int32_t number, const char *text, const agsn_font_text *layout);
+
+    //-----------------------------------------------------------------------------
+    // The GUI preview
+    //-----------------------------------------------------------------------------
+
+    // A GUI, as ConvertGUIToBinaryFormat takes it from AGS.Types.NormalGUI or TextWindowGUI
+    typedef struct agsn_gui
+    {
+        int32_t is_text_window;
+        int32_t x, y, width, height; // a text window: its EditorWidth and EditorHeight
+        int32_t clickable, visible, popup_y, popup_style, z_order;
+        int32_t opacity;  // 0 to 255
+        int32_t fg_color; // the border color of a normal GUI, the text color of a text window
+        int32_t padding;  // a text window's
+        int32_t bg_color, bg_image;
+    } agsn_gui;
+
+    enum agsn_gui_control_type
+    {
+        AGSN_GUI_BUTTON = 0,
+        AGSN_GUI_LABEL = 1,
+        AGSN_GUI_TEXTBOX = 2,
+        AGSN_GUI_LISTBOX = 3,
+        AGSN_GUI_SLIDER = 4,
+        AGSN_GUI_INVWINDOW = 5,
+        AGSN_GUI_TEXTWINDOWEDGE = 6
+    };
+
+    // The values of AGS.Types.ButtonColorStyle
+    enum agsn_button_color_style
+    {
+        AGSN_BUTTON_COLORS_DEFAULT = 0,
+        AGSN_BUTTON_COLORS_DYNAMIC = 1,
+        AGSN_BUTTON_COLORS_DYNAMIC_FLAT = 2
+    };
+
+    // A control; the fields that its type does not have are not read
+    typedef struct agsn_gui_control
+    {
+        int32_t type; // agsn_gui_control_type
+        int32_t id, z_order, x, y, width, height;
+        int32_t solid_background, show_border, back_color, border_color, border_width, padding_x, padding_y;
+        int32_t font, text_color, text_outline_color, text_alignment;     // text_alignment: AGS.Types.FrameAlignment
+        int32_t wrap_text, clip_image;                                    // a button's
+        int32_t image, mouseover_image, pushed_image, border_shade_color; // a button's (a text window edge: image)
+        int32_t mouseover_back_color, pushed_back_color, mouseover_border_color, pushed_border_color;
+        int32_t mouseover_text_color, pushed_text_color, color_style;            // color_style: agsn_button_color_style
+        int32_t selected_text_color, selected_bg_color, show_arrows, translated; // a list box's
+        int32_t min_value, max_value, value, handle_image, handle_offset, handle_color, bg_image; // a slider's
+        int32_t item_width, item_height, character_id; // an inventory window's
+        const char *text; // a button's or a label's, UTF-8 as the project has it ("\n" and the other escapes), or NULL
+    } agsn_gui_control;
+
+    // A sprite that the GUI shows: its number and its image (INDEXED8, R5G6B5 or A8R8G8B8, of the game's palette)
+    typedef struct agsn_gui_sprite
+    {
+        int32_t number;
+        const agsn_image *image;
+    } agsn_gui_sprite;
+
+    // Draws a GUI and its controls as the editor's GUI pane shows them at scale 1, before its magenta background: an
+    // A8R8G8B8 image with alpha. sprites are the sprites that the GUI and its controls show, as the front end holds
+    // them (a sprite that is not saved yet too). Where Common's GUI code draws a sprite without asking whether the set
+    // has it (a slider's background image), a number that sprites lack is drawn as sprite 0, and as nothing when they
+    // lack that too; elsewhere a missing sprite is not drawn. highlight_control is a control's index or -1;
+    // control_opacity (0 to 255) is the controls'. Every font that a control uses, and its outline font, must be set.
+    // The library keeps none of the sprites. The caller owns the image (agsn_image_free).
+    AGSN_API agsn_image *agsn_gui_draw(const agsn_gui *gui, const agsn_gui_control *controls, int32_t control_count,
+                                       const agsn_gui_sprite *sprites, int32_t sprite_count, int32_t highlight_control,
+                                       int32_t control_opacity);
 
 
 // NOLINTEND(readability-identifier-naming, modernize-use-using)

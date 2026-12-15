@@ -1,12 +1,19 @@
 # ags_editor_native: the C library of the editors (docs/refactor/PLAN.md 6.7c), over Common and the Tools/data
-# sources that it needs. acgui_agsnative.cpp, beside it, is the C++/CLI bridge's and built by MSBuild only.
+# sources that it needs. The editors' drawing (editor_drawing.cpp) and Common's GUI hooks (acgui_agsnative.cpp)
+# are the C++/CLI bridge's (AGS.Native) too.
 add_library(ags_editor_native SHARED
     ags_editor_native.h
     agsn_internal.h
+    acgui_agsnative.cpp
     agsn_core.cpp
+    agsn_game.cpp
+    agsn_gui.cpp
     agsn_image.cpp
     agsn_sprite_convert.cpp
     agsn_spritefile.cpp
+    editor_drawing.cpp
+    editor_drawing.h
+    ${PROJECT_SOURCE_DIR}/Tools/data/cc_script_stubs.cpp
     ${PROJECT_SOURCE_DIR}/Tools/data/sprite_utils.cpp
     ${PROJECT_SOURCE_DIR}/Tools/data/sprite_utils.h
 )
@@ -46,6 +53,8 @@ if(AGS_TESTS)
     add_executable(ags_editor_native_test
         test/agsn_c_header.c
         test/agsn_core_test.cpp
+        test/agsn_font_test.cpp
+        test/agsn_gui_test.cpp
         test/agsn_image_test.cpp
         test/agsn_sprite_convert_test.cpp
         test/agsn_spritefile_test.cpp
@@ -63,6 +72,9 @@ if(AGS_TESTS)
     if(AGS_USE_LOCAL_GTEST)
         target_link_libraries(ags_editor_native_test PRIVATE gtest)
     endif()
+    # The editor's default font, a WFN font
+    target_compile_definitions(ags_editor_native_test PRIVATE
+        AGSN_TEST_WFN="${PROJECT_SOURCE_DIR}/Editor/AGS.Editor.Core/Resources/AGSFNT0.WFN")
     ags_warning_free(ags_editor_native_test)
     ags_register_tests(ags_editor_native_test)
 

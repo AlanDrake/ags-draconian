@@ -33,9 +33,9 @@ Bitmap *GetSprite(int spnr)
     return spriteset[spnr];
 }
 
-bool ReloadFont(int curFont)
+bool ReloadFont(int font)
 {
-    return load_font_size(curFont, thisgame.Fonts[curFont]);
+    return load_font_size(font, thisgame.Fonts[font]);
 }
 
 bool MeasureFontHeight(const String &filename, int pixel_height, int &formal_height)
@@ -289,13 +289,13 @@ std::unique_ptr<Bitmap> DrawGUIImage(GUIMain &gui, int control_alpha)
 
     const int width = gui.GetWidth();
     const int height = gui.GetHeight();
-    std::unique_ptr<Bitmap> final_gui(new Bitmap(width, height, 32));
-    std::unique_ptr<Bitmap> final_ctrl(new Bitmap(width, height, 32));
+    auto final_gui = std::make_unique<Bitmap>(width, height, 32);
+    auto final_ctrl = std::make_unique<Bitmap>(width, height, 32);
     std::unique_ptr<Bitmap> main_bmp, ctrl_bmp;
     if (thisgame.BytesPerPixel != 4)
     {
-        main_bmp.reset(new Bitmap(width, height, thisgame.BytesPerPixel * 8));
-        ctrl_bmp.reset(new Bitmap(width, height, thisgame.BytesPerPixel * 8));
+        main_bmp = std::make_unique<Bitmap>(width, height, thisgame.BytesPerPixel * 8);
+        ctrl_bmp = std::make_unique<Bitmap>(width, height, thisgame.BytesPerPixel * 8);
     }
     if (thisgame.BytesPerPixel == 1)
         set_palette(palette);
