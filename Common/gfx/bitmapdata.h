@@ -354,6 +354,7 @@ PixelBuffer CopyPixelsRegion(const BitmapData &bm_data, const int src_x, const i
 // WARNING: the only conversions supported currently are:
 //          * 1-bit     => 8-bit
 //          * 4-bit     => 8-bit
+//          * 15-bit    => 16-bit, 32-bit
 //          * 16-bit    => 24-bit, 32-bit
 //          * 24-bit    => 16-bit, 32-bit
 //          * 32-bit    => 16-bit, 24-bit

@@ -182,6 +182,35 @@ TEST(BitmapHelper, CreateConvertedCopyKeepsOrConvertsTheMask)
     EXPECT_EQ(converted->GetPixel(2, 0), 0x1106);
 }
 
+// 15-bit pixels are widened as Allegro's blit widens them: each channel to 8 bits, then to the target; straight to
+// 32 bits a green of 15 is 123, through 16 bits it would be 121
+TEST(PixelOp, CopyConvertFrom15Bit)
+{
+    const int shifts[] = {_rgb_r_shift_15, _rgb_g_shift_15, _rgb_b_shift_15, _rgb_r_shift_16, _rgb_g_shift_16,
+                          _rgb_b_shift_16, _rgb_r_shift_24, _rgb_g_shift_24, _rgb_b_shift_24, _rgb_r_shift_32,
+                          _rgb_g_shift_32, _rgb_b_shift_32, _rgb_a_shift_32};
+    BitmapHelper::SetArgbPixelFormats();
+    const uint16_t src[4] = {0x7C1F, 0x01E0, 0x7FFF, 0x0421};
+    PixelBuffer to16(4, 1, kPxFmt_R5G6B5);
+    ASSERT_TRUE(PixelOp::CopyConvert(reinterpret_cast<const uint8_t *>(src), kPxFmt_R5G5B5, 8, 4, 1, to16.GetData(),
+                                     kPxFmt_R5G6B5, to16.GetStride()));
+    const uint16_t *px16 = reinterpret_cast<const uint16_t *>(to16.GetData());
+    EXPECT_EQ(MASK_COLOR_16, px16[0]); // the mask color stays the mask color
+    EXPECT_EQ(0x03C0, px16[1]);        // green 15 -> 123 -> 30 of 63
+    EXPECT_EQ(0xFFFF, px16[2]);
+    EXPECT_EQ(0x0841, px16[3]); // 1 -> 8 -> 2 of 63
+    PixelBuffer to32(4, 1, kPxFmt_A8R8G8B8);
+    ASSERT_TRUE(PixelOp::CopyConvert(reinterpret_cast<const uint8_t *>(src), kPxFmt_R5G5B5, 8, 4, 1, to32.GetData(),
+                                     kPxFmt_A8R8G8B8, to32.GetStride()));
+    const uint32_t *px32 = reinterpret_cast<const uint32_t *>(to32.GetData());
+    EXPECT_EQ(0xFFFF00FFu, px32[0]);
+    EXPECT_EQ(0xFF007B00u, px32[1]);
+    EXPECT_EQ(0xFFFFFFFFu, px32[2]);
+    EXPECT_EQ(0xFF080808u, px32[3]);
+    set_rgb_shifts(shifts[0], shifts[1], shifts[2], shifts[3], shifts[4], shifts[5], shifts[6], shifts[7], shifts[8],
+                   shifts[9], shifts[10], shifts[11], shifts[12]);
+}
+
 TEST(BitmapHelper, SetArgbPixelFormatsPutsRedInTheHighBits)
 {
     const int shifts[] = {_rgb_r_shift_15, _rgb_g_shift_15, _rgb_b_shift_15, _rgb_r_shift_16, _rgb_g_shift_16,

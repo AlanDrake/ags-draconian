@@ -184,6 +184,43 @@ bool CopyConvert(const uint8_t *src_buffer, const PixelFormat src_fmt, const siz
         }
         return true;
     }
+    // 15-bit RGB -> 16-bit RGB: each channel widened to 8 bits first, as Allegro's blit does
+    else if (src_fmt == kPxFmt_R5G5B5 && dst_fmt == kPxFmt_R5G6B5)
+    {
+        const uint8_t *src_end = src_buffer + src_pitch * height;
+        for (; src_buffer < src_end; src_buffer += src_pitch, dst_buffer += dst_pitch)
+        {
+            const uint16_t *src_ptr = reinterpret_cast<const uint16_t *>(src_buffer);
+            uint16_t *dst_ptr = reinterpret_cast<uint16_t *>(dst_buffer);
+            for (int x = 0; x < width; ++x)
+            {
+                uint16_t c = *(src_ptr++);
+                *(dst_ptr++) = static_cast<uint16_t>(makecol16(_rgb_scale_5[(c >> _rgb_r_shift_15) & 0x1F],
+                                                               _rgb_scale_5[(c >> _rgb_g_shift_15) & 0x1F],
+                                                               _rgb_scale_5[(c >> _rgb_b_shift_15) & 0x1F]));
+            }
+        }
+        return true;
+    }
+    // 15-bit RGB -> 32-bit ARGB
+    else if (src_fmt == kPxFmt_R5G5B5 && dst_fmt == kPxFmt_A8R8G8B8)
+    {
+        const uint8_t *src_end = src_buffer + src_pitch * height;
+        for (; src_buffer < src_end; src_buffer += src_pitch, dst_buffer += dst_pitch)
+        {
+            const uint16_t *src_ptr = reinterpret_cast<const uint16_t *>(src_buffer);
+            uint32_t *dst_ptr = reinterpret_cast<uint32_t *>(dst_buffer);
+            for (int x = 0; x < width; ++x)
+            {
+                uint16_t c = *(src_ptr++);
+                *(dst_ptr++) = _rgb_scale_5[((c >> _rgb_r_shift_15) & 0x1F)] << _rgb_r_shift_32 |
+                               _rgb_scale_5[((c >> _rgb_g_shift_15) & 0x1F)] << _rgb_g_shift_32 |
+                               _rgb_scale_5[((c >> _rgb_b_shift_15) & 0x1F)] << _rgb_b_shift_32 |
+                               0xFF << _rgb_a_shift_32;
+            }
+        }
+        return true;
+    }
     // 16-bit RGB -> 24-bit RGB
     else if (src_fmt == kPxFmt_R5G6B5 && dst_fmt == kPxFmt_R8G8B8)
     {
