@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "gtest/gtest.h"
+#include "platform/platform.h"
 #include "util/bufferedstream.h"
 #include "util/file.h"
 #include "util/filestream.h"
@@ -756,6 +757,43 @@ TEST_F(FileBasedTest, BufferedSectionStream)
     in2.Close();
 
     File::DeleteFile(DummyFile);
+}
+
+TEST_F(FileBasedTest, OpenFileReadDenyWrite)
+{
+    const String DummyFile = AcquireFileName("OpenFileReadDenyWrite");
+    {
+        auto out = File::CreateFile(DummyFile);
+        ASSERT_TRUE(out);
+        out->WriteInt32(42);
+    }
+
+    {
+        auto held = File::OpenFileReadDenyWrite(DummyFile);
+        ASSERT_TRUE(held);
+        // Others may read the file while it is held
+        auto reader = File::OpenFileRead(DummyFile);
+        ASSERT_TRUE(reader);
+        EXPECT_EQ(reader->ReadInt32(), 42);
+#if AGS_PLATFORM_OS_WINDOWS
+        // and none may write into it
+        EXPECT_FALSE(File::OpenFile(DummyFile, kFile_Open, kStream_Write));
+#endif
+        EXPECT_EQ(held->ReadInt32(), 42);
+    }
+    // Once the stream is closed, the file may be written again
+    EXPECT_TRUE(File::OpenFile(DummyFile, kFile_Open, kStream_Write));
+
+    {
+        // A file that another program writes cannot be held: it is read without the hold
+        auto writer = File::OpenFile(DummyFile, kFile_Open, kStream_ReadWrite);
+        ASSERT_TRUE(writer);
+        auto reader = File::OpenFileReadDenyWrite(DummyFile);
+        ASSERT_TRUE(reader);
+        EXPECT_EQ(reader->ReadInt32(), 42);
+    }
+
+    EXPECT_FALSE(File::OpenFileReadDenyWrite("OpenFileReadDenyWrite.missing"));
 }
 
 #endif // AGS_PLATFORM_TEST_FILE_IO

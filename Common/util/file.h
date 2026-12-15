@@ -88,6 +88,10 @@ inline std::unique_ptr<Stream> OpenFileRead(const String &filename)
 {
     return OpenFile(filename, kFile_Open, kStream_Read);
 }
+// Opens an existing file for reading and, on Windows, holds it without write sharing: no other program can
+// write into it while the stream is open (others may read it). A file that another program has open for
+// writing cannot be held: it is then opened as OpenFileRead does. Other systems open it as OpenFileRead does.
+std::unique_ptr<Stream> OpenFileReadDenyWrite(const String &filename);
 // Open existing file for writing (append) or create if it does not exist
 inline std::unique_ptr<Stream> OpenFileWrite(const String &filename)
 {

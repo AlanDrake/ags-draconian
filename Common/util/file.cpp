@@ -15,6 +15,7 @@
 
 #include <cerrno>
 #include <stdexcept>
+#include <vector>
 
 #include "platform/platform.h"
 #include "util/bufferedstream.h"
@@ -22,6 +23,7 @@
 #include "util/path.h"
 #include "util/stdio_compat.h"
 #include "util/string_compat.h"
+#include "util/string_utils.h"
 #if defined(AGS_CASE_SENSITIVE_FILESYSTEM)
 #include "util/directory.h"
 #endif
@@ -33,6 +35,8 @@
 
 #if AGS_PLATFORM_OS_WINDOWS
 #include "platform/windows/windows.h"
+
+#include <share.h>
 #elif AGS_PLATFORM_OS_MACOS
 #include <mach-o/dyld.h>
 #elif AGS_PLATFORM_OS_LINUX
@@ -282,6 +286,17 @@ std::unique_ptr<Stream> File::OpenFile(const String &filename, soff_t start_off,
     if (!fs)
         return nullptr;
     return std::make_unique<Stream>(std::make_unique<BufferedStream>(std::move(fs), start_off, end_off));
+}
+
+std::unique_ptr<Stream> File::OpenFileReadDenyWrite(const String &filename)
+{
+#if AGS_PLATFORM_OS_WINDOWS
+    std::vector<wchar_t> wide_path;
+    StrUtil::ConvertUtf8ToWstr(filename.GetCStr(), wide_path);
+    if (FILE *held = _wfsopen(wide_path.data(), L"rb", _SH_DENYWR))
+        return std::make_unique<Stream>(std::make_unique<BufferedStream>(FileStream::OwnHandle(held, kStream_Read)));
+#endif
+    return OpenFileRead(filename);
 }
 
 std::unique_ptr<Stream> File::CreateTempFile()

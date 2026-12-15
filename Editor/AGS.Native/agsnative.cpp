@@ -11,7 +11,6 @@
 // https://opensource.org/license/artistic-2-0/
 //
 //=============================================================================
-#include <share.h>
 #include <stdio.h>
 void ThrowManagedException(const char *message);
 #pragma unmanaged
@@ -38,12 +37,11 @@ extern "C" bool Scintilla_RegisterClasses(void *hInstance);
 #include "gui/guitextbox.h"
 #include "gui/guilistbox.h"
 #include "gui/guislider.h"
-#include "util/bufferedstream.h"
 #include "util/compress.h"
 #include "util/string_types.h"
 #include "util/string_utils.h"    // fputstring, etc
 #include "util/directory.h"
-#include "util/filestream.h"
+#include "util/file.h"
 #include "util/path.h"
 #include "util/utf8.h"
 #include "gfx/bitmap.h"
@@ -1177,13 +1175,8 @@ HAGSError reset_sprite_file(const AGSString &spritefile, const AGSString &indexf
     // be held: it is read without the hold, as before, since a failed load replaces it by an empty one.
     const AGSString path = AGSPath::IsRelativePath(spritefile) ?
         AGSPath::ConcatPaths(AssetMgr->GetLibraryEntry(0).Path, spritefile) : spritefile;
-    std::vector<wchar_t> wide_path;
-    AGS::Common::StrUtil::ConvertUtf8ToWstr(path.GetCStr(), wide_path);
-    std::unique_ptr<Stream> sprite_file;
-    if (FILE *held = _wfsopen(wide_path.data(), L"rb", _SH_DENYWR))
-        sprite_file = std::make_unique<Stream>(std::make_unique<AGS::Common::BufferedStream>(
-            AGS::Common::FileStream::OwnHandle(held, AGS::Common::kStream_Read)));
-    else
+    std::unique_ptr<Stream> sprite_file = AGSFile::OpenFileReadDenyWrite(path);
+    if (!sprite_file)
         sprite_file = AssetMgr->OpenAsset(spritefile);
     if (!sprite_file)
         return new AGSError("Failed to open spriteset file '%s'.",
