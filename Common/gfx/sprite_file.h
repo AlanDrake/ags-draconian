@@ -174,8 +174,9 @@ public:
     {
         WriteRawData(hdr, data.data(), data.size());
     }
-    // Finalizes current format; no further writing is possible after this
-    void Finalize();
+    // Finalizes current format and closes the output; no further writing is possible after this.
+    // Returns false if a write failed, the last one included (a full disk), or if there was no output
+    bool Finalize();
 
 private:
     std::unique_ptr<Stream> _out;

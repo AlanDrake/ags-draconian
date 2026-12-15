@@ -20,13 +20,14 @@
 #include "agsn_test_util.h"
 #include "gtest/gtest.h"
 
-using namespace AgsnTest;
+using AgsnTest::ArgbOf;
+using AgsnTest::Image;
 
-extern "C" int agsn_c_header_function_count(void);
+extern "C" int CountHeaderFunctionsInC(void);
 
 TEST(EditorNative, HeaderIsC)
 {
-    EXPECT_EQ(agsn_c_header_function_count(), 27);
+    EXPECT_EQ(CountHeaderFunctionsInC(), 27);
 }
 
 TEST(EditorNative, Versions)
@@ -83,34 +84,36 @@ TEST(EditorNative, ThreadsCallAtOnce)
     std::vector<std::thread> threads;
     for (int t = 0; t < kThreads; ++t)
     {
-        threads.emplace_back([t, &failures] {
-            for (int round = 0; round < kRounds; ++round)
+        threads.emplace_back(
+            [t, &failures]
             {
-                // An 8-bit image, converted for a 32-bit game: index 0 transparent, the others the palette's
-                const uint8_t pixels[4] = {0, 1, static_cast<uint8_t>(t + 2), 1};
-                agsn_rgba palette[256] = {};
-                palette[1] = {10, 20, 30, 255};
-                palette[t + 2] = {static_cast<uint8_t>(t * 40), 50, static_cast<uint8_t>(round % 200), 255};
-                Image source(agsn_image_create(2, 2, AGSN_PXFMT_INDEXED8, pixels, 2, palette, 256));
-                agsn_sprite_import options{32, 0, AGSN_TRANSPARENCY_PALETTE_INDEX0, 0, 0, 0, 0};
-                Image converted(agsn_sprite_convert(source.get(), &options, nullptr, nullptr, nullptr));
-                if (!converted || agsn_last_error()[0] != 0)
+                for (int round = 0; round < kRounds; ++round)
                 {
-                    ++failures;
-                    continue;
+                    // An 8-bit image, converted for a 32-bit game: index 0 transparent, the others the palette's
+                    const uint8_t pixels[4] = {0, 1, static_cast<uint8_t>(t + 2), 1};
+                    agsn_rgba palette[256] = {};
+                    palette[1] = {10, 20, 30, 255};
+                    palette[t + 2] = {static_cast<uint8_t>(t * 40), 50, static_cast<uint8_t>(round % 200), 255};
+                    Image source(agsn_image_create(2, 2, AGSN_PXFMT_INDEXED8, pixels, 2, palette, 256));
+                    agsn_sprite_import options{32, 0, AGSN_TRANSPARENCY_PALETTE_INDEX0, 0, 0, 0, 0};
+                    Image converted(agsn_sprite_convert(source.get(), &options, nullptr, nullptr, nullptr));
+                    if (!converted || agsn_last_error()[0] != 0)
+                    {
+                        ++failures;
+                        continue;
+                    }
+                    const std::vector<uint32_t> argb = ArgbOf(converted.get());
+                    const uint32_t expected_t = 0xFF000000u | (static_cast<uint32_t>(t * 40) << 16) | (50u << 8) |
+                                                static_cast<uint32_t>(round % 200);
+                    if (argb.size() != 4 || (argb[0] >> 24) != 0 || argb[1] != 0xFF0A141Eu || argb[2] != expected_t ||
+                        argb[3] != 0xFF0A141Eu)
+                        ++failures;
+                    // and an error of this thread's own
+                    if (agsn_image_get_info(nullptr, nullptr) != AGSN_E_INVALID_ARG ||
+                        std::strcmp(agsn_last_error(), "No image.") != 0)
+                        ++failures;
                 }
-                const std::vector<uint32_t> argb = ArgbOf(converted.get());
-                const uint32_t expected_t = 0xFF000000u | (static_cast<uint32_t>(t * 40) << 16) | (50u << 8) |
-                                            static_cast<uint32_t>(round % 200);
-                if (argb.size() != 4 || (argb[0] >> 24) != 0 || argb[1] != 0xFF0A141Eu || argb[2] != expected_t ||
-                    argb[3] != 0xFF0A141Eu)
-                    ++failures;
-                // and an error of this thread's own
-                if (agsn_image_get_info(nullptr, nullptr) != AGSN_E_INVALID_ARG ||
-                    std::strcmp(agsn_last_error(), "No image.") != 0)
-                    ++failures;
-            }
-        });
+            });
     }
     for (auto &thread : threads)
         thread.join();

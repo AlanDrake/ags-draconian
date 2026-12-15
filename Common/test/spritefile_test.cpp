@@ -44,8 +44,22 @@ static void WriteSpriteFile(SpriteFileWriter *sfw)
     sfw->WriteEmptySlot(); //8
     sfw->WriteEmptySlot(); //9
     sfw->WriteBitmap(PixelBuffer(10, 10, kPxFmt_A8R8G8B8));
-    sfw->Finalize();
+    EXPECT_TRUE(sfw->Finalize());
 }
+
+#if (AGS_PLATFORM_TEST_FILE_IO) && AGS_PLATFORM_OS_LINUX
+// A write that the disk refuses, the last flush's too, makes Finalize fail
+TEST(SpriteFileWriter, FinalizeReportsAFullDisk)
+{
+    auto sfw = std::make_unique<SpriteFileWriter>(File::CreateFile("/dev/full"));
+    sfw->Begin(0, kSprCompress_None);
+    sfw->WriteBitmap(PixelBuffer(4, 4, kPxFmt_A8R8G8B8));
+    EXPECT_FALSE(sfw->Finalize());
+    // and a writer without an output
+    SpriteFileWriter none(nullptr);
+    EXPECT_FALSE(none.Finalize());
+}
+#endif
 
 TEST(SpriteFileWriter, WriteAndIndex)
 {

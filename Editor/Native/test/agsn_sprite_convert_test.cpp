@@ -23,7 +23,9 @@
 #include "agsn_test_util.h"
 #include "gtest/gtest.h"
 
-using namespace AgsnTest;
+using AgsnTest::ArgbOf;
+using AgsnTest::Image;
+using AgsnTest::PixelsOf;
 
 namespace
 {
@@ -109,8 +111,8 @@ TEST(EditorNativeSpriteConvert, HiColorSources)
 TEST(EditorNativeSpriteConvert, AlphaChannel)
 {
     const uint32_t pixels[4] = {0x00000000u, 0x80102030u, 0xFF405060u, 0x00FFFFFFu};
-    Image source(agsn_image_create(4, 1, AGSN_PXFMT_A8R8G8B8, reinterpret_cast<const uint8_t *>(pixels), 16,
-                                   nullptr, 0));
+    Image source(
+        agsn_image_create(4, 1, AGSN_PXFMT_A8R8G8B8, reinterpret_cast<const uint8_t *>(pixels), 16, nullptr, 0));
     ASSERT_TRUE(source);
     agsn_sprite_import options = Options(32, AGSN_TRANSPARENCY_LEAVE_AS_IS);
     options.import_alpha = 1;
@@ -223,8 +225,8 @@ TEST(EditorNativeSpriteConvert, IndexedSpriteInATrueColorGame)
 TEST(EditorNativeSpriteConvert, Errors)
 {
     const uint32_t pixels32[1] = {0xFF000000u};
-    Image deep(agsn_image_create(1, 1, AGSN_PXFMT_A8R8G8B8, reinterpret_cast<const uint8_t *>(pixels32), 4, nullptr,
-                                 0));
+    Image deep(
+        agsn_image_create(1, 1, AGSN_PXFMT_A8R8G8B8, reinterpret_cast<const uint8_t *>(pixels32), 4, nullptr, 0));
     const uint8_t pixels8[1] = {1};
     Image indexed(agsn_image_create(1, 1, AGSN_PXFMT_INDEXED8, pixels8, 1, nullptr, 0));
     ASSERT_TRUE(deep && indexed);

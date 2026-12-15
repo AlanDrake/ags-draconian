@@ -22,7 +22,19 @@
 #include "util/common.h"
 #include "util/error.h"
 
-using namespace AGS::Common;
+namespace BitmapHelper = AGS::Common::BitmapHelper;
+using AGS::Common::Error;
+using AGS::Common::Palette;
+using AGS::Common::PixelBuffer;
+using AGS::Common::PixelFormat;
+using AGS::Common::kPxFmt_A8R8G8B8;
+using AGS::Common::kPxFmt_Indexed1;
+using AGS::Common::kPxFmt_Indexed4;
+using AGS::Common::kPxFmt_Indexed8;
+using AGS::Common::kPxFmt_R5G5B5;
+using AGS::Common::kPxFmt_R5G6B5;
+using AGS::Common::kPxFmt_R8G8B8;
+using AGS::Common::kPxFmt_Undefined;
 
 // Common's code calls quit() for an error that it cannot go on from; the library is its host: the error becomes
 // the call's result. Common declares quit() without [[noreturn]] (the stubs of its tests return), which GCC and
@@ -93,6 +105,7 @@ int RecordException() noexcept
     catch (...)
     {
         // The text could not be made (no memory): the code says enough
+        LastError.clear();
     }
     return code;
 }
@@ -155,41 +168,44 @@ PixelBuffer PixelsFromApi(int32_t width, int32_t height, PixelFormat format, con
 
 } // namespace AgsNative
 
-using namespace AgsNative;
+using AgsNative::GuardHandle;
+using AgsNative::GuardResult;
+using AgsNative::LastError;
 
 extern "C"
 {
+    AGSN_API int agsn_api_version(void)
+    {
+        return GuardResult([] { return AGSN_API_VERSION; });
+    }
 
-AGSN_API int agsn_api_version(void)
-{
-    return GuardResult([] { return AGSN_API_VERSION; });
-}
+    AGSN_API const char *agsn_ags_version(void)
+    {
+        return GuardHandle([]() -> const char * { return ACI_VERSION_STR; });
+    }
 
-AGSN_API const char *agsn_ags_version(void)
-{
-    return GuardHandle([]() -> const char * { return ACI_VERSION_STR; });
-}
+    AGSN_API const char *agsn_last_error(void)
+    {
+        // The thread's own text: no lock, and it stays as the last call left it
+        return LastError.c_str();
+    }
 
-AGSN_API const char *agsn_last_error(void)
-{
-    // The thread's own text: no lock, and it stays as the last call left it
-    return LastError.c_str();
-}
-
-AGSN_API int agsn_test_throw(int32_t kind)
-{
-    return GuardResult([kind]() -> int {
-        switch (kind)
-        {
-        case 1: throw std::runtime_error("a test of the guard");
-        case 2: throw std::bad_alloc();
-        case 3: throw 3;
-        case 4:
-            quit("a test of quit()");
-            [[fallthrough]]; // had quit() returned, the test would see this kind's error
-        default: throw Error(AGSN_E_INVALID_ARG, "Unknown kind %d.", kind);
-        }
-    });
-}
+    AGSN_API int agsn_test_throw(int32_t kind)
+    {
+        return GuardResult(
+            [kind]() -> int
+            {
+                switch (kind)
+                {
+                case 1: throw std::runtime_error("a test of the guard");
+                case 2: throw std::bad_alloc();
+                case 3: throw 3;
+                case 4:
+                    quit("a test of quit()");
+                    [[fallthrough]]; // had quit() returned, the test would see this kind's error
+                default: throw Error(AGSN_E_INVALID_ARG, "Unknown kind %d.", kind);
+                }
+            });
+    }
 
 } // extern "C"

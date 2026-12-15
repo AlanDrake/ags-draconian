@@ -19,9 +19,9 @@
 
 typedef void (*agsn_any_function)(void);
 
-int agsn_c_header_function_count(void);
+int CountHeaderFunctionsInC(void);
 
-int agsn_c_header_function_count(void)
+int CountHeaderFunctionsInC(void)
 {
     const agsn_any_function functions[] = {
         (agsn_any_function)agsn_api_version,

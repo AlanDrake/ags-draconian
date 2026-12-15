@@ -488,7 +488,8 @@ HError SaveSpriteFile(std::unique_ptr<Stream> &&out, const std::vector<std::pair
             return new Error("SaveSpriteFile: sprite %d has no data in the source file, which lists it.", i);
         writer.WriteRawData(hdr, mem_buf.data(), mem_buf.size());
     }
-    writer.Finalize();
+    if (!writer.Finalize())
+        return new Error("SaveSpriteFile: the file could not be written to its end.");
 
     index = writer.GetIndex();
     return HError::None();
@@ -594,17 +595,19 @@ void SpriteFileWriter::WriteRawData(const SpriteDatHeader &hdr, const uint8_t *d
     SpriteDataUtils::WriteRawSpriteData_360(hdr, _out.get(), data, data_sz);
 }
 
-void SpriteFileWriter::Finalize()
+bool SpriteFileWriter::Finalize()
 {
-    if (_out)
+    if (!_out)
+        return false;
+    if (_lastSlotPos >= 0)
     {
-        if (_lastSlotPos >= 0)
-        {
-            _out->Seek(_lastSlotPos, kSeekBegin);
-            _out->WriteInt32(_index.GetLastSlot());
-        }
-        _out.reset();
+        _out->Seek(_lastSlotPos, kSeekBegin);
+        _out->WriteInt32(_index.GetLastSlot());
     }
+    // The stream keeps a failed write's error until it is asked; the flush hands the last bytes to the system
+    const bool written = _out->Flush() && !_out->GetError();
+    _out.reset();
+    return written;
 }
 
 } // namespace Common

@@ -36,7 +36,7 @@ Checks: >
   cppcoreguidelines-pro-type-cstyle-cast
 
 WarningsAsErrors: ''
-HeaderFilterRegex: '^.*/(Common|Engine|Compiler|Tools|Plugins|Editor/AGS\.Native)/(?!libsrc/|libinclude/).*\.(h|hpp|inl)$'
+HeaderFilterRegex: '^.*/(Common|Engine|Compiler|Tools|Plugins|Editor/AGS\.Native|Editor/Native)/(?!libsrc/|libinclude/).*\.(h|hpp|inl)$'
 FormatStyle: file
 
 CheckOptions:

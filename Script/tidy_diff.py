@@ -65,7 +65,7 @@ from refactor_metrics import CRYPTIC_WATCHLIST
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 CLANG_TIDY_VERSION = '19.1'
-CHECKED_DIRS = ('Common/', 'Engine/', 'Compiler/', 'Tools/', 'Plugins/')
+CHECKED_DIRS = ('Common/', 'Engine/', 'Compiler/', 'Tools/', 'Plugins/', 'Editor/Native/')
 THIRD_PARTY = re.compile(r'(^|/)(libsrc|libinclude|_deps)/')
 SOURCES = ('.cpp', '.cc', '.cxx')
 HEADERS = ('.h', '.hpp', '.inl')

@@ -761,34 +761,34 @@ TEST_F(FileBasedTest, BufferedSectionStream)
 
 TEST_F(FileBasedTest, OpenFileReadDenyWrite)
 {
-    const String DummyFile = AcquireFileName("OpenFileReadDenyWrite");
+    const String dummy_file = AcquireFileName("OpenFileReadDenyWrite");
     {
-        auto out = File::CreateFile(DummyFile);
+        auto out = File::CreateFile(dummy_file);
         ASSERT_TRUE(out);
         out->WriteInt32(42);
     }
 
     {
-        auto held = File::OpenFileReadDenyWrite(DummyFile);
+        auto held = File::OpenFileReadDenyWrite(dummy_file);
         ASSERT_TRUE(held);
         // Others may read the file while it is held
-        auto reader = File::OpenFileRead(DummyFile);
+        auto reader = File::OpenFileRead(dummy_file);
         ASSERT_TRUE(reader);
         EXPECT_EQ(reader->ReadInt32(), 42);
 #if AGS_PLATFORM_OS_WINDOWS
         // and none may write into it
-        EXPECT_FALSE(File::OpenFile(DummyFile, kFile_Open, kStream_Write));
+        EXPECT_FALSE(File::OpenFile(dummy_file, kFile_Open, kStream_Write));
 #endif
         EXPECT_EQ(held->ReadInt32(), 42);
     }
     // Once the stream is closed, the file may be written again
-    EXPECT_TRUE(File::OpenFile(DummyFile, kFile_Open, kStream_Write));
+    EXPECT_TRUE(File::OpenFile(dummy_file, kFile_Open, kStream_Write));
 
     {
         // A file that another program writes cannot be held: it is read without the hold
-        auto writer = File::OpenFile(DummyFile, kFile_Open, kStream_ReadWrite);
+        auto writer = File::OpenFile(dummy_file, kFile_Open, kStream_ReadWrite);
         ASSERT_TRUE(writer);
-        auto reader = File::OpenFileReadDenyWrite(DummyFile);
+        auto reader = File::OpenFileReadDenyWrite(dummy_file);
         ASSERT_TRUE(reader);
         EXPECT_EQ(reader->ReadInt32(), 42);
     }

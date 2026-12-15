@@ -19,29 +19,36 @@
 #include "agsn_test_util.h"
 #include "gtest/gtest.h"
 
-using namespace AgsnTest;
+using AgsnTest::ArgbOf;
+using AgsnTest::Image;
+using AgsnTest::PixelsOf;
+using AgsnTest::ReadBytes;
+using AgsnTest::SpriteFile;
+using AgsnTest::SpriteWriter;
+using AgsnTest::TempFile;
+using AgsnTest::WriteBytes;
 
 namespace
 {
 
 // The slots of the test file: 0 an 8-bit sprite, 1 empty, 2 a 16-bit and 3 a 32-bit one
-const uint8_t Sprite8[6] = {0, 1, 2, 3, 4, 5};
-const uint16_t Sprite16[4] = {0xF81F, 0x07E0, 0x001F, 0xFFFF};
-const uint32_t Sprite32[2] = {0x80FF0000u, 0xFF00FF00u};
+const uint8_t kSprite8[6] = {0, 1, 2, 3, 4, 5};
+const uint16_t kSprite16[4] = {0xF81F, 0x07E0, 0x001F, 0xFFFF};
+const uint32_t kSprite32[2] = {0x80FF0000u, 0xFF00FF00u};
 // The bytes of the files that the writer fills with its time: the sprite file's ID, and the index's copy of it
-const size_t SpriteFileIdAt = 16;
-const size_t IndexFileIdAt = 12;
+const size_t kSpriteFileIdAt = 16;
+const size_t kIndexFileIdAt = 12;
 
 void WriteTestSprites(agsn_sprite_writer *writer)
 {
-    ASSERT_EQ(agsn_spritewriter_write_image(writer, 3, 2, AGSN_PXFMT_INDEXED8, Sprite8, 3), AGSN_OK)
+    ASSERT_EQ(agsn_spritewriter_write_image(writer, 3, 2, AGSN_PXFMT_INDEXED8, kSprite8, 3), AGSN_OK)
         << agsn_last_error();
     ASSERT_EQ(agsn_spritewriter_write_empty(writer), AGSN_OK);
-    ASSERT_EQ(agsn_spritewriter_write_image(writer, 2, 2, AGSN_PXFMT_R5G6B5,
-                                            reinterpret_cast<const uint8_t *>(Sprite16), 4),
-              AGSN_OK);
+    ASSERT_EQ(
+        agsn_spritewriter_write_image(writer, 2, 2, AGSN_PXFMT_R5G6B5, reinterpret_cast<const uint8_t *>(kSprite16), 4),
+        AGSN_OK);
     ASSERT_EQ(agsn_spritewriter_write_image(writer, 2, 1, AGSN_PXFMT_A8R8G8B8,
-                                            reinterpret_cast<const uint8_t *>(Sprite32), 8),
+                                            reinterpret_cast<const uint8_t *>(kSprite32), 8),
               AGSN_OK);
 }
 
@@ -65,7 +72,7 @@ void ExpectTestSprites(agsn_sprite_file *file, int store_flags, int compression)
 
     Image sprite8(agsn_spritefile_load(file, 0));
     ASSERT_TRUE(sprite8) << agsn_last_error();
-    EXPECT_EQ(PixelsOf(sprite8.get(), 3), std::vector<uint8_t>(Sprite8, Sprite8 + 6));
+    EXPECT_EQ(PixelsOf(sprite8.get(), 3), std::vector<uint8_t>(kSprite8, kSprite8 + 6));
     // An empty slot, and one past the topmost, are no image and no error
     EXPECT_EQ(agsn_spritefile_load(file, 1), nullptr);
     EXPECT_STREQ(agsn_last_error(), "");
@@ -73,11 +80,11 @@ void ExpectTestSprites(agsn_sprite_file *file, int store_flags, int compression)
     EXPECT_STREQ(agsn_last_error(), "");
     Image sprite16(agsn_spritefile_load(file, 2));
     ASSERT_TRUE(sprite16) << agsn_last_error();
-    const auto *bytes16 = reinterpret_cast<const uint8_t *>(Sprite16);
+    const auto *bytes16 = reinterpret_cast<const uint8_t *>(kSprite16);
     EXPECT_EQ(PixelsOf(sprite16.get(), 4), std::vector<uint8_t>(bytes16, bytes16 + 8));
     Image sprite32(agsn_spritefile_load(file, 3));
     ASSERT_TRUE(sprite32) << agsn_last_error();
-    EXPECT_EQ(ArgbOf(sprite32.get()), std::vector<uint32_t>(Sprite32, Sprite32 + 2));
+    EXPECT_EQ(ArgbOf(sprite32.get()), std::vector<uint32_t>(kSprite32, kSprite32 + 2));
     agsn_image_info info{};
     ASSERT_EQ(agsn_image_get_info(sprite32.get(), &info), AGSN_OK);
     EXPECT_EQ(info.format, AGSN_PXFMT_A8R8G8B8);
@@ -131,10 +138,10 @@ TEST_P(EditorNativeSpriteFile, WriteOpenCopy)
     for (int slot = 0; slot <= 3; ++slot)
         ASSERT_EQ(agsn_spritewriter_copy_from(writer.get(), file.get(), slot), AGSN_OK) << agsn_last_error();
     ASSERT_EQ(agsn_spritewriter_finish(writer.get(), copy_index.Path()), AGSN_OK);
-    const std::vector<uint8_t> original = BytesWithoutId(sprites.Path(), SpriteFileIdAt);
+    const std::vector<uint8_t> original = BytesWithoutId(sprites.Path(), kSpriteFileIdAt);
     ASSERT_GT(original.size(), 20u);
-    EXPECT_EQ(original, BytesWithoutId(copy.Path(), SpriteFileIdAt));
-    EXPECT_EQ(BytesWithoutId(index.Path(), IndexFileIdAt), BytesWithoutId(copy_index.Path(), IndexFileIdAt));
+    EXPECT_EQ(original, BytesWithoutId(copy.Path(), kSpriteFileIdAt));
+    EXPECT_EQ(BytesWithoutId(index.Path(), kIndexFileIdAt), BytesWithoutId(copy_index.Path(), kIndexFileIdAt));
 }
 
 INSTANTIATE_TEST_SUITE_P(StorageAndCompression, EditorNativeSpriteFile,
@@ -168,7 +175,7 @@ TEST(EditorNativeSpriteFileCopy, SlotPastTheTopmostIsWrittenEmpty)
     EXPECT_EQ(agsn_spritefile_get_count(copied.get()), 1);
     Image sprite(agsn_spritefile_load(copied.get(), 1));
     ASSERT_TRUE(sprite);
-    EXPECT_EQ(ArgbOf(sprite.get()), std::vector<uint32_t>(Sprite32, Sprite32 + 2));
+    EXPECT_EQ(ArgbOf(sprite.get()), std::vector<uint32_t>(kSprite32, kSprite32 + 2));
 }
 
 // A slot whose data the file does not hold is an error of the copy, which writes nothing
@@ -270,6 +277,19 @@ TEST(EditorNativeSpriteFileWriter, Errors)
     EXPECT_EQ(agsn_spritewriter_write_image(writer.get(), 4, 1, AGSN_PXFMT_A8R8G8B8, pixels, 15), AGSN_E_INVALID_ARG);
     EXPECT_EQ(agsn_spritewriter_finish(writer.get(), "agsn_test_no_such_folder/a.dat"), AGSN_E_IO);
 }
+
+#if defined(__linux__)
+// A file that the disk cannot hold is an error of the finish, which flushes the last bytes: the writes before it
+// only fill the buffers
+TEST(EditorNativeSpriteFileWriter, FullDiskIsAnError)
+{
+    SpriteWriter writer(agsn_spritewriter_create("/dev/full", 0, 0));
+    ASSERT_TRUE(writer) << agsn_last_error();
+    ASSERT_EQ(agsn_spritewriter_write_image(writer.get(), 3, 2, AGSN_PXFMT_INDEXED8, kSprite8, 3), AGSN_OK);
+    EXPECT_EQ(agsn_spritewriter_finish(writer.get(), nullptr), AGSN_E_IO);
+    EXPECT_NE(std::string(agsn_last_error()).find("disk full"), std::string::npos) << agsn_last_error();
+}
+#endif
 
 #if defined(_WIN32)
 // An open sprite file is held: no other program, and no writer of the library, can write into it

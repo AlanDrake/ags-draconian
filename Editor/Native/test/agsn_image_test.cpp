@@ -11,6 +11,7 @@
 // https://opensource.org/license/artistic-2-0/
 //
 //=============================================================================
+#include <cstdint>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -22,7 +23,12 @@
 #include <stdio.h> // _wremove
 #endif
 
-using namespace AgsnTest;
+using AgsnTest::ArgbOf;
+using AgsnTest::Image;
+using AgsnTest::PixelsOf;
+using AgsnTest::ReadBytes;
+using AgsnTest::TempFile;
+using AgsnTest::WriteBytes;
 
 TEST(EditorNativeImage, CreateGetInfoCopyPixels)
 {
@@ -75,6 +81,29 @@ TEST(EditorNativeImage, CopyPixelsChecksTheBuffer)
     EXPECT_EQ(agsn_image_copy_palette(image.get(), nullptr), AGSN_E_INVALID_ARG);
 }
 
+// A stride whose product with the rows wraps is a buffer too small, never a write past the buffer
+TEST(EditorNativeImage, HugeStridesAreBuffersTooSmall)
+{
+    const uint8_t pixels[6] = {1, 2, 3, 4, 5, 6};
+    Image image(agsn_image_create(2, 3, AGSN_PXFMT_INDEXED8, pixels, 2, nullptr, 0));
+    ASSERT_TRUE(image);
+    uint8_t buffer[64] = {};
+    // SIZE_MAX / 2 + 1 times the 2 gaps between 3 rows is SIZE_MAX + 1, which wraps to 0
+    for (size_t stride : {SIZE_MAX, SIZE_MAX / 2 + 1, SIZE_MAX / 2, SIZE_MAX / 3 + 1, static_cast<size_t>(65)})
+    {
+        EXPECT_EQ(agsn_image_copy_pixels(image.get(), buffer, sizeof(buffer), stride), AGSN_E_BUFFER_TOO_SMALL)
+            << stride;
+        EXPECT_EQ(agsn_image_copy_argb(image.get(), nullptr, buffer, sizeof(buffer), stride), AGSN_E_BUFFER_TOO_SMALL)
+            << stride;
+    }
+    // The bytes that the rows need, exactly
+    EXPECT_EQ(agsn_image_copy_pixels(image.get(), buffer, 31 * 2 + 2, 31), AGSN_OK);
+    EXPECT_EQ(agsn_image_copy_pixels(image.get(), buffer, 31 * 2 + 1, 31), AGSN_E_BUFFER_TOO_SMALL);
+    EXPECT_EQ(agsn_image_copy_argb(image.get(), nullptr, buffer, 28 * 2 + 8, 28), AGSN_OK);
+    EXPECT_EQ(agsn_image_copy_argb(image.get(), nullptr, buffer, 28 * 2 + 7, 28), AGSN_E_BUFFER_TOO_SMALL);
+    EXPECT_EQ(agsn_image_copy_pixels(image.get(), buffer, 1, 2), AGSN_E_BUFFER_TOO_SMALL);
+}
+
 TEST(EditorNativeImage, NotIndexedHasAPaletteOfZeros)
 {
     const uint8_t pixels[3] = {1, 2, 3};
@@ -116,15 +145,15 @@ TEST(EditorNativeImage, CopyArgbOfEachFormat)
 
     // 16-bit: magenta is transparent; the channels are widened as Allegro does (5 bits of 31 to 255)
     const uint16_t pixels16[3] = {0xF81F, 0xFFFF, 0x0841};
-    Image image16(agsn_image_create(3, 1, AGSN_PXFMT_R5G6B5, reinterpret_cast<const uint8_t *>(pixels16), 6,
-                                    nullptr, 0));
+    Image image16(
+        agsn_image_create(3, 1, AGSN_PXFMT_R5G6B5, reinterpret_cast<const uint8_t *>(pixels16), 6, nullptr, 0));
     ASSERT_TRUE(image16);
     EXPECT_EQ(ArgbOf(image16.get()), (std::vector<uint32_t>{0x00FF00FFu, 0xFFFFFFFFu, 0xFF080808u}));
 
     // 15-bit
     const uint16_t pixels15[2] = {0x7C1F, 0x7FFF};
-    Image image15(agsn_image_create(2, 1, AGSN_PXFMT_R5G5B5, reinterpret_cast<const uint8_t *>(pixels15), 4,
-                                    nullptr, 0));
+    Image image15(
+        agsn_image_create(2, 1, AGSN_PXFMT_R5G5B5, reinterpret_cast<const uint8_t *>(pixels15), 4, nullptr, 0));
     ASSERT_TRUE(image15);
     EXPECT_EQ(ArgbOf(image15.get()), (std::vector<uint32_t>{0x00FF00FFu, 0xFFFFFFFFu}));
 
@@ -136,8 +165,8 @@ TEST(EditorNativeImage, CopyArgbOfEachFormat)
 
     // 32-bit as it is
     const uint32_t pixels32[3] = {0x00FF00FFu, 0x80102030u, 0xFFFF00FFu};
-    Image image32(agsn_image_create(3, 1, AGSN_PXFMT_A8R8G8B8, reinterpret_cast<const uint8_t *>(pixels32), 12,
-                                    nullptr, 0));
+    Image image32(
+        agsn_image_create(3, 1, AGSN_PXFMT_A8R8G8B8, reinterpret_cast<const uint8_t *>(pixels32), 12, nullptr, 0));
     ASSERT_TRUE(image32);
     EXPECT_EQ(ArgbOf(image32.get()), (std::vector<uint32_t>{0x00FF00FFu, 0x80102030u, 0xFFFF00FFu}));
 }
@@ -174,8 +203,8 @@ TEST(EditorNativeImage, SaveAndLoad)
     {
         SCOPED_TRACE(ext);
         TempFile file32(std::string("save32.") + ext);
-        ASSERT_EQ(agsn_image_save(file32.Path(), 2, 2, AGSN_PXFMT_A8R8G8B8, reinterpret_cast<const uint8_t *>(argb),
-                                  8, nullptr, 0),
+        ASSERT_EQ(agsn_image_save(file32.Path(), 2, 2, AGSN_PXFMT_A8R8G8B8, reinterpret_cast<const uint8_t *>(argb), 8,
+                                  nullptr, 0),
                   AGSN_OK)
             << agsn_last_error();
         Image loaded32(agsn_image_load(file32.Path()));
@@ -184,8 +213,8 @@ TEST(EditorNativeImage, SaveAndLoad)
 
         // Without the alpha: 24-bit in the file
         TempFile file24(std::string("save24.") + ext);
-        ASSERT_EQ(agsn_image_save(file24.Path(), 2, 2, AGSN_PXFMT_A8R8G8B8, reinterpret_cast<const uint8_t *>(argb),
-                                  8, nullptr, 1),
+        ASSERT_EQ(agsn_image_save(file24.Path(), 2, 2, AGSN_PXFMT_A8R8G8B8, reinterpret_cast<const uint8_t *>(argb), 8,
+                                  nullptr, 1),
                   AGSN_OK);
         Image loaded24(agsn_image_load(file24.Path()));
         ASSERT_TRUE(loaded24);
@@ -205,7 +234,10 @@ TEST(EditorNativeImage, PathsAreUtf8)
     Image loaded(agsn_image_load(path));
     EXPECT_TRUE(loaded) << agsn_last_error();
 #if defined(_WIN32)
-    _wremove(L"agsn_test_" L"\x00E9" L"\x6F22" L".png");
+    _wremove(L"agsn_test_"
+             L"\x00E9"
+             L"\x6F22"
+             L".png");
 #else
     std::remove(path);
 #endif
