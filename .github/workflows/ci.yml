@@ -909,11 +909,12 @@ jobs:
   # The editor's model and core as built for .NET, and their tests (docs/refactor/PLAN.md 6.1 step 7, 6.0 step 3),
   # then the Avalonia front end and its headless tests (docs/refactor/AVALONIA.md, step 0c), on the system that
   # tells file names apart by case, ends a line with LF and deletes an open file; the Windows job above runs the
-  # same tests, the model's and the core's for .NET Framework too. Locally: Script/linux_jobs.sh editor
+  # same tests, the model's and the core's for .NET Framework too. The core's tests load the editors' C library
+  # (Editor/Native), built here first with CMake. Locally: Script/linux_jobs.sh editor
   editor-core-linux:
     name: Editor (.NET, Linux)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
         with:
@@ -929,11 +930,18 @@ jobs:
           DOTNET_CLI_TELEMETRY_OPTOUT: 1
         run: dotnet build Editor/AGS.Editor.Core/AGS.Editor.Core.csproj -c Release -f net10.0 --nologo
 
+      - name: Build ags_editor_native
+        run: |
+          cmake -S . -B build-native -DCMAKE_BUILD_TYPE=Release -DAGS_BUILD_ENGINE=OFF -DAGS_BUILD_EDITOR_NATIVE=ON
+          cmake --build build-native --target ags_editor_native --parallel "$(nproc)"
+
+      # The tests copy the library beside them from AgsEditorNativeDir (AGS.Editor.Core.Tests.csproj)
       - name: Run the tests of the model and the core
         env:
           DOTNET_CLI_TELEMETRY_OPTOUT: 1
         run: >
           dotnet test Editor/AGS.Editor.Core.Tests/AGS.Editor.Core.Tests.csproj -c Release -f net10.0 --nologo
+          -p:AgsEditorNativeDir=${{ github.workspace }}/build-native/Editor/Native/
           --logger "trx;LogFileName=editor-core-linux.trx" --results-directory TestResults
 
       - name: Build and run the tests of the Avalonia front end

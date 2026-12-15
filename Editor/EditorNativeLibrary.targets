@@ -1,0 +1,24 @@
+<Project>
+  <!--
+    ags_editor_native (Editor/Native), the editors' C library, beside a test project's output: the tests of its C#
+    wrapper (Editor/AGS.Editor.Core.Tests, Core/Native) and the comparison with the C++/CLI bridge
+    (Editor/AGS.Editor.Tests) load it. It is copied from AgsEditorNativeDir: by default the folder where the editor's
+    solution puts it beside the editor, with the SDL2.dll that its MSBuild build needs (the solution builds it
+    before the tests, `dotnet build` finds it there); on Linux and macOS the folder of a CMake build of the target
+    ags_editor_native (Script/linux_jobs.sh editor gives it). A test that cannot load it fails and says how to
+    build it.
+  -->
+  <PropertyGroup>
+    <AgsEditorNativeDir Condition="'$(AgsEditorNativeDir)' == ''">$(AgsFinalOutDir)</AgsEditorNativeDir>
+    <AgsEditorNativeDir Condition="!HasTrailingSlash('$(AgsEditorNativeDir)')">$(AgsEditorNativeDir)/</AgsEditorNativeDir>
+  </PropertyGroup>
+  <!-- in the build of a framework, not in the one that dispatches the frameworks -->
+  <Target Name="CopyEditorNative" AfterTargets="Build" Condition="'$(TargetFramework)' != ''">
+    <ItemGroup>
+      <EditorNativeFile Include="$(AgsEditorNativeDir)ags_editor_native.dll;$(AgsEditorNativeDir)SDL2.dll" />
+      <EditorNativeFile Include="$(AgsEditorNativeDir)libags_editor_native.so;$(AgsEditorNativeDir)libags_editor_native.dylib" />
+    </ItemGroup>
+    <Copy SourceFiles="%(EditorNativeFile.FullPath)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true"
+          Condition="Exists('%(EditorNativeFile.FullPath)')" />
+  </Target>
+</Project>

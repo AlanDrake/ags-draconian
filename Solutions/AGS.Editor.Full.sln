@@ -25,6 +25,9 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AGS.Editor.Tests", "..\Editor\AGS.Editor.Tests\AGS.Editor.Tests.csproj", "{6D85D3E7-5D23-405F-BEF4-6F09A93ABCCC}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AGS.Editor.Core.Tests", "..\Editor\AGS.Editor.Core.Tests\AGS.Editor.Core.Tests.csproj", "{081788C1-A445-40FF-90F9-D005B64EED70}"
+	ProjectSection(ProjectDependencies) = postProject
+		{E273F09E-9325-4B3E-AB63-459398C7074E} = {E273F09E-9325-4B3E-AB63-459398C7074E}
+	EndProjectSection
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "EditorNative.Lib", "EditorNative.Lib\EditorNative.Lib.vcxproj", "{E273F09E-9325-4B3E-AB63-459398C7074E}"
 EndProject

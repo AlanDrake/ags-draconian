@@ -39,8 +39,9 @@ anyway). Among the stages that build, a failed one does not stop the later ones;
            Android and FreeBSD code
   linux    the CI's "Linux (GCC)" job (Script/linux_jobs.sh gcc): GCC build with warnings as errors,
            header check and ctest. On Windows it runs in a WSL 2 distro, on a copy of the working tree
-  editorcore  the CI's "Editor (.NET, Linux)" job (Script/linux_jobs.sh editor): the tests of the
-           editor's model and core, then those of the Avalonia front end, built for net10.0 and run on Linux,
+  editorcore  the CI's "Editor (.NET, Linux)" job (Script/linux_jobs.sh editor): the editors' C library
+           (Editor/Native), the tests of the editor's model and core, which load it, then those of the
+           Avalonia front end, built for net10.0 and run on Linux,
            where a path, a line end and an open file are not Windows'. In the WSL 2 distro as `linux`; needs
            the .NET 10 SDK there
   avalonia the Avalonia front end (Editor/AGS.Editor.Avalonia, in no solution) and its headless tests,
@@ -189,8 +190,9 @@ AUTO_RULES = [
     (r'^Editor/AGS\.Editor/Resources/agsdefns\.sh$', NOT_IN_THE_WEB_BUILD, None),
     (r'^Editor/AGS\.Editor\.Avalonia(\.Tests)?/', ['editorcore', 'avalonia'], None),
     # The editors' C library: CMake builds it with the tools (its tests run in `build` and `linux`), MSBuild in the
-    # editor's solution and in Tests.sln
-    (r'^Editor/Native/', NOT_IN_THE_WEB_BUILD, None),
+    # editor's solution and in Tests.sln; the tests of its C# wrapper, in the core's, load it (`msbuild` on Windows,
+    # `editorcore` on Linux)
+    (r'^Editor/Native/', NOT_IN_THE_WEB_BUILD + ['editorcore'], None),
     (r'^Editor/(AGS\.Types|AGS\.Editor\.Core|AGS\.Editor\.Core\.Tests)/|^Editor/Directory\.Build\.props$'
      r'|^Solutions/AGS\.OutputPaths\.props$', ['editorcore', 'avalonia', 'msbuild'], None),
     (r'^(Editor|Solutions)/', ['msbuild'], None),

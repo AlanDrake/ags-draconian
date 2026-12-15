@@ -22,4 +22,6 @@
     <ProjectReference Include="..\AGS.Editor.Core\AGS.Editor.Core.csproj" />
     <ProjectReference Include="..\AGS.Types\AGS.Types.csproj" />
   </ItemGroup>
+  <!-- ags_editor_native beside the tests, which Core/Native loads -->
+  <Import Project="..\EditorNativeLibrary.targets" />
 </Project>
