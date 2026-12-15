@@ -19,6 +19,7 @@
 #include "gfx/sprite_data_fmt.h"
 #include "gfx/sprite_file.h"
 #include "gtest/gtest.h"
+#include "platform/platform.h"
 #include "util/file.h"
 #include "util/memory_compat.h"
 #include "util/memorystream.h"
@@ -91,6 +92,35 @@ TEST(SpriteFileWriter, WriteAndIndex)
     ASSERT_EQ(index.Offsets[10], off);
     off += SPRITE_DAT_HEADER_SZ + (10 * 10 * 4);
 }
+
+#if (AGS_PLATFORM_TEST_FILE_IO)
+// A file opened with its index counts its sprites as one opened without it
+TEST(SpriteFile, CountsTheSpritesOfItsIndex)
+{
+    std::vector<uint8_t> storage;
+    SpriteFileIndex index;
+    {
+        auto sfw = std::make_unique<SpriteFileWriter>(
+            std::make_unique<Stream>(std::make_unique<VectorStream>(storage, kStream_Write)));
+        WriteSpriteFile(sfw.get());
+        index = sfw->GetIndex();
+    }
+    const String index_file = "SpriteFile_CountsTheSpritesOfItsIndex.dat";
+    ASSERT_TRUE(SaveSpriteIndex(index_file, index));
+
+    std::vector<GraphicResolution> metrics;
+    SpriteFile sf;
+    HError err = sf.OpenFile(std::make_unique<Stream>(std::make_unique<VectorStream>(storage)),
+                             File::OpenFileRead(index_file), metrics);
+    File::DeleteFile(index_file);
+    ASSERT_TRUE(err);
+    EXPECT_EQ(3u, sf.GetSpriteCount());
+    EXPECT_EQ(10, sf.GetTopmostSprite());
+    EXPECT_EQ(10, metrics[10].Width);
+    sf.Close();
+    EXPECT_EQ(0u, sf.GetSpriteCount());
+}
+#endif // AGS_PLATFORM_TEST_FILE_IO
 
 TEST(SpriteFileWriter, WriteAndReadMetrics)
 {

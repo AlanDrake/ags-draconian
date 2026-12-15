@@ -148,6 +148,7 @@ void SpriteFile::Close()
 {
     _stream.reset();
     _spriteData.clear();
+    _validCount = 0u;
     _version = kSprfVersion_Undefined;
     _storeFlags = 0;
     _compress = kSprCompress_None;
@@ -244,12 +245,15 @@ bool SpriteFile::LoadSpriteIndexFile(std::unique_ptr<Stream> &&index_file, int e
         index_file->ReadArrayOfInt8(sprite_depths.data(), sprite_count);
     }
 
+    _validCount = 0;
     for (sprkey_t i = 0; i <= topmost_index; ++i)
     {
         if (sprite_offsets[i] != 0)
         {
             _spriteData[i].Offset = sprite_offsets[i];
             _spriteData[i].HasImage = (sprite_widths[i] > 0) && (sprite_heights[i] > 0);
+            if (_spriteData[i].HasImage)
+                _validCount++;
             if (metrics)
             {
                 (*metrics)[i] = GraphicResolution(sprite_widths[i], sprite_heights[i], sprite_depths[i]);
@@ -510,7 +514,7 @@ HError SaveSpriteIndex(const String &filename, const SpriteFileIndex &index)
         out->WriteArrayOfInt16(index.Heights.data(), index.Heights.size());
         out->WriteArrayOfInt64(index.Offsets.data(), index.Offsets.size());
     }
-    out->WriteArrayOfInt8(&index.Depths[0], index.Depths.size());
+    out->WriteArrayOfInt8(index.Depths.data(), index.Depths.size());
     return HError::None();
 }
 
