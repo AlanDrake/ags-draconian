@@ -13,6 +13,8 @@
 //=============================================================================
 #include "data/sprite_utils.h"
 
+#include <algorithm>
+
 #include "util/directory.h"
 #include "util/path.h"
 #include "util/string_types.h"
@@ -238,6 +240,12 @@ static void ConvertPaletteToGameFormat(BitmapData &bm_data, const int game_color
     }
 }
 
+// A palette color in the given depth, opaque in 32 bits: the pixels that the import converts are
+static int OpaqueColor(int color_depth, const RGB &c)
+{
+    return (color_depth == 32) ? makeacol32(c.r, c.g, c.b, 255) : makecol_depth(color_depth, c.r, c.g, c.b);
+}
+
 template <typename T>
 T makecol_frompal_opaque(const RGB &c);
 template <>
@@ -265,10 +273,12 @@ static void Convert8BitToHiColorImpl(const uint8_t *src_buf, const uint8_t *src_
     }
 }
 
+// Index 0 becomes the mask color; a palette color that would look like the mask (magenta, opaque in 32 bits)
+// becomes safe_magenta, a close color
 template <typename PxType>
 static void Convert8BitToHiColorImpl(const uint8_t *src_buf, const uint8_t *src_end, const Palette &src_pal,
                                      uint8_t *dst_buf, uint32_t src_width, size_t src_stride, size_t dst_stride,
-                                     const uint32_t maskcolor, const uint32_t safe_magenta)
+                                     const uint32_t maskcolor, const uint32_t magenta, const uint32_t safe_magenta)
 {
     for (; src_buf < src_end; src_buf += src_stride, dst_buf += dst_stride)
     {
@@ -279,7 +289,7 @@ static void Convert8BitToHiColorImpl(const uint8_t *src_buf, const uint8_t *src_
             const PxType color = makecol_frompal_opaque<PxType>(src_pal[px]);
             if (px == 0)
                 *dst_ptr = maskcolor;
-            else if (color == maskcolor) // replace magenta with close match
+            else if (color == magenta) // replace magenta with close match
                 *dst_ptr = safe_magenta;
             else
                 *dst_ptr = color;
@@ -298,22 +308,22 @@ static void Convert8BitToHiColor(const BitmapData &src, const Palette &src_pal, 
     if (keep_transparency)
     {
         const uint32_t maskcolor = GetDefaultMaskColor(dst.GetFormat());
+        // The colors are opaque in 32 bits, the mask color has no alpha: magenta is the opaque mask color then
+        const uint32_t magenta = (dst_depth == 16) ? maskcolor : (maskcolor | (0xFFu << _rgb_a_shift_32));
         // define a safe magenta color to use to preserve opacity in colors that match maskcolor
-        // manually compose to use the full palette instead of allegro 0-63 restricted one (???)
-        const uint32_t safe_magenta = (dst_depth == 16) ? makecol_depth(dst_depth, 255, 4, 255)  // 16 bit
-                                                        : makecol_depth(dst_depth, 255, 1, 255); // 24-32 bit
+        const uint32_t safe_magenta = (dst_depth == 16) ? makecol16(255, 4, 255) : makeacol32(255, 1, 255, 255);
 
         if (dst_depth == 16)
         {
             Convert8BitToHiColorImpl<uint16_t>(src.GetData(), src.GetData() + src.GetStride() * src.GetHeight(),
                                                src_pal, dst.GetData(), src.GetWidth(), src.GetStride(), dst.GetStride(),
-                                               maskcolor, safe_magenta);
+                                               maskcolor, magenta, safe_magenta);
         }
         else
         {
             Convert8BitToHiColorImpl<uint32_t>(src.GetData(), src.GetData() + src.GetStride() * src.GetHeight(),
                                                src_pal, dst.GetData(), src.GetWidth(), src.GetStride(), dst.GetStride(),
-                                               maskcolor, safe_magenta);
+                                               maskcolor, magenta, safe_magenta);
         }
     }
     else
@@ -381,8 +391,8 @@ static void FixMaskColorImpl(const uint8_t *src_buf, const uint8_t *src_end, uin
     }
 }
 
-// Converts between 16 and 32 bit; the mask color is converted too if keep_transparency, otherwise it *may*
-// become a normal color.
+// Converts between 16 and 32 bit, or from 15 to 32; the mask color is converted too if keep_transparency, otherwise
+// it *may* become a normal color.
 // TODO: this should be a part of PixelOp::CopyConvert
 static void ConvertAndFixMaskColor(const BitmapData &src, PixelBuffer &dst, const bool keep_transparency)
 {
@@ -397,7 +407,7 @@ static void ConvertAndFixMaskColor(const BitmapData &src, PixelBuffer &dst, cons
     {
         const int src_depth = src.GetColorDepth();
         const int dst_depth = dst.GetColorDepth();
-        if (src_depth == 16 && dst_depth == 32)
+        if ((src_depth == 16 || src_depth == 15) && dst_depth == 32)
         {
             FixMaskColorImpl<uint16_t, uint32_t>(
                 src.GetData(), src.GetData() + src.GetHeight() * src.GetStride(), dst.GetData(), src.GetWidth(),
@@ -441,6 +451,9 @@ static HError ConvertToGameCompatible(PixelBuffer &src, PixelBuffer &dst, const 
         dst_depth = 8; // convert any indexed to 8-bit
         break;
     case PixelFormat::kPxFmt_R5G5B5:
+        // straight to 32-bit for a 32-bit game: through 16 bits the green would lose a bit
+        dst_depth = (game_color_depth == 32) ? 32 : 16;
+        break;
     case PixelFormat::kPxFmt_R5G6B5:
         dst_depth = 16; // convert to 16-bit
         break;
@@ -460,11 +473,27 @@ static HError ConvertToGameCompatible(PixelBuffer &src, PixelBuffer &dst, const 
     // This is necessary e.g. in case of 1-bit or 4-bit images that must be
     // converted to a standard 8-bit image.
     PixelBuffer compat_buf;
-    if (src_depth != dst_depth)
+    if (src_depth == 15 && dst_depth == 32)
+    {
+        compat_buf = PixelBuffer(src.GetWidth(), src.GetHeight(), kPxFmt_A8R8G8B8);
+        ConvertAndFixMaskColor(src, compat_buf, keep_transparency);
+    }
+    else if (src_depth != dst_depth)
     {
         if (!PixelOp::CopyConvert(src, compat_buf, ColorDepthToPixelFormat(dst_depth)))
         {
             return new Error("Failed to convert an input image into the compatible game format.");
+        }
+        // The 24-bit mask color (magenta) stays the mask color in 32 bits, as it does from 15 and 16 bits
+        if (src_depth == 24 && keep_transparency)
+        {
+            const uint32_t magenta = GetDefaultMaskColor(kPxFmt_R8G8B8) | (0xFFu << _rgb_a_shift_32);
+            for (int y = 0; y < compat_buf.GetHeight(); ++y)
+            {
+                uint32_t *line = reinterpret_cast<uint32_t *>(compat_buf.GetLine(y));
+                std::replace(line, line + compat_buf.GetWidth(), magenta,
+                             static_cast<uint32_t>(GetDefaultMaskColor(kPxFmt_A8R8G8B8)));
+            }
         }
     }
 
@@ -531,14 +560,19 @@ static void RemoveTransparency(BitmapData &bm_data, const int transcol)
 
 // FIXME: this function apparently does about the same as FixMaskColorImpl
 // find a way to reorganize this mess, and reuse code more.
-static void MakeColorTransparent(BitmapData &bm_data, const Palette &src_pal, int src_color_depth, const int transcol)
+// The pixels of transcol become the mask color, and the pixels that were the mask color become r_color. Without
+// an imported alpha channel those of an indexed source were its index 0, visible now, so they take palette entry
+// 0's color, opaque. With it (alpha_channel), they are the pixels of alpha 0, which ReplaceAlphaWithRGBMask made the
+// mask color, and stay transparent: black without alpha, as those of a source of more bits.
+static void MakeColorTransparent(BitmapData &bm_data, const Palette &src_pal, bool src_indexed, bool alpha_channel,
+                                 const int transcol)
 {
     const int maskcolor = GetDefaultMaskColor(bm_data.GetFormat());
     int r_color = 16;
     if (bm_data.GetColorDepth() > 8)
     {
-        if (src_color_depth == 8)
-            r_color = makecol_depth(bm_data.GetColorDepth(), src_pal[0].r, src_pal[0].g, src_pal[0].b);
+        if (src_indexed && !alpha_channel)
+            r_color = OpaqueColor(bm_data.GetColorDepth(), src_pal[0]);
         else
             r_color = 0;
     }
@@ -556,8 +590,9 @@ static void MakeColorTransparent(BitmapData &bm_data, const Palette &src_pal, in
     }
 }
 
+// alpha_channel: the image's alpha channel was imported (a 32-bit result)
 static void SortOutTransparency(BitmapData &bm_data, const SpriteImportTransparency sprite_trans, int trans_index,
-                                const Palette &src_pal, const int src_color_depth, int &transcol)
+                                const Palette &src_pal, const bool src_indexed, const bool alpha_channel, int &transcol)
 {
     if (sprite_trans == kSpriteImport_LeaveAsIs)
     {
@@ -584,16 +619,19 @@ static void SortOutTransparency(BitmapData &bm_data, const SpriteImportTranspare
     case kSpriteImport_PaletteIndex:
         assert(trans_index >= 0 && trans_index < 256);
         trans_index = (trans_index >= 0 && trans_index < 256) ? trans_index : 0;
-        if (src_color_depth == 8)
+        if (src_indexed)
         {
             if (dst_depth == 8)
                 transcol = trans_index;
             else if (trans_index == 0)
                 // on conversion slot 0 was replaced by a standard mask color
                 transcol = GetDefaultMaskColor(bm_data.GetFormat());
+            else if (alpha_channel)
+                // Convert8BitARGBTo32 wrote the entry's color with the entry's alpha
+                transcol = makeacol32(src_pal[trans_index].r, src_pal[trans_index].g, src_pal[trans_index].b,
+                                      src_pal[trans_index].a);
             else
-                transcol = makecol_depth(bm_data.GetColorDepth(), src_pal[trans_index].r, src_pal[trans_index].g,
-                                         src_pal[trans_index].b);
+                transcol = OpaqueColor(bm_data.GetColorDepth(), src_pal[trans_index]);
         }
         else
         {
@@ -604,7 +642,7 @@ static void SortOutTransparency(BitmapData &bm_data, const SpriteImportTranspare
     default: transcol = GetDefaultMaskColor(bm_data.GetFormat()); break;
     }
 
-    MakeColorTransparent(bm_data, src_pal, src_color_depth, transcol);
+    MakeColorTransparent(bm_data, src_pal, src_indexed, alpha_channel, transcol);
 }
 
 static void SortOutPalette(BitmapData &bm_data, Palette &pal, const Palette &game_pal,
@@ -663,10 +701,16 @@ HError ConvertSpriteForGame(PixelBuffer &image, const Palette *pal, PixelBuffer 
     if (!image)
         return new Error("No image data provided");
 
-    const int game_color_depth = static_cast<int>(game_color_opt.ColorDepth) * 8;
+    // An 8-bit sprite of a 16- or 32-bit game (SpriteImportColorDepth.Indexed8Bit) keeps its indices: it is
+    // converted as for an 8-bit game, without the remap; a deeper image cannot be one
+    const bool keep_8bit = (sprite.ImportColorDepth == 8) && (game_color_opt.ColorDepth > kGameColorDepth_Palette);
+    if (keep_8bit && !PixelFormatIndexed(image.GetFormat()))
+        return new Error("Only an indexed image can be imported as an 8-bit sprite of a %d-bit game.",
+                         static_cast<int>(game_color_opt.ColorDepth) * 8);
+    const int game_color_depth = keep_8bit ? 8 : static_cast<int>(game_color_opt.ColorDepth) * 8;
     // Safety check: if requested alpha channel, test if bitmap contains one
     const bool alpha_channel = sprite.ImportAlphaChannel && (game_color_depth == 32) && DoesBitmapHaveAlpha(image, pal);
-    const int src_color_depth = image.GetColorDepth();
+    const bool src_indexed = PixelFormatIndexed(image.GetFormat());
 
     Palette img_pal_buf;
     const SpriteImportTransparency sprite_trans = sprite.TransparentColor;
@@ -674,8 +718,7 @@ HError ConvertSpriteForGame(PixelBuffer &image, const Palette *pal, PixelBuffer 
     const bool keep_trans = (sprite_trans != kSpriteImport_NoTransparency);
     const bool fix_palette =
         (sprite_trans != kSpriteImport_PaletteIndex0) && (sprite_trans != kSpriteImport_PaletteIndex);
-    const bool remap_colors =
-        PixelFormatIndexed(image.GetFormat()) && (sprite.RemapToGamePalette || sprite.RemapToRoomPalette);
+    const bool remap_colors = src_indexed && !keep_8bit && (sprite.RemapToGamePalette || sprite.RemapToRoomPalette);
     const bool use_room_pal = sprite.RemapToRoomPalette;
     PixelBuffer final_buf;
     HError err = ConvertToGameCompatible(image, final_buf, pal, &img_pal_buf, game_color_depth,
@@ -698,7 +741,7 @@ HError ConvertSpriteForGame(PixelBuffer &image, const Palette *pal, PixelBuffer 
     }
 
     int transcol = 0;
-    SortOutTransparency(final_buf, sprite_trans, trans_color, img_pal_buf, src_color_depth, transcol);
+    SortOutTransparency(final_buf, sprite_trans, trans_color, img_pal_buf, src_indexed, alpha_channel, transcol);
     if (game_color_depth == 8)
     {
         if (remap_colors)

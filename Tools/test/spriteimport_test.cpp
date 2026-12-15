@@ -11,6 +11,10 @@
 // https://opensource.org/license/artistic-2-0/
 //
 //=============================================================================
+#include <algorithm>
+#include <cstring>
+#include <vector>
+
 #include "data/sprite_utils.h"
 #include "gtest/gtest.h"
 #include "util/memory_compat.h"
@@ -312,7 +316,7 @@ TEST(SpriteImport, DirectImportConvert8To32)
     pixels[1] = 0xFF00FF00;
     pixels[2] = 0xFF0000FF;
     pixels[3] = 0xFFFFFF00;
-    pixels[4] = 0xFFFF00FF;
+    pixels[4] = 0xFFFF01FF; // (255, 0, 255) => (255, 1, 255): an opaque magenta would be the mask in a 16-bit copy
     pixels[5] = MASK_COLOR_32;
     pixels[6] = 0xFFFFFFFF;
     pixels[7] = 0xFF800000;
@@ -372,6 +376,197 @@ TEST(SpriteImport, DirectImportConvert8WithAlphaTo32)
             EXPECT_EQ(argb[indices[y][x]], line[x]) << "pixel (" << x << ", " << y << ")";
         }
     }
+}
+
+// A 15-bit image (GDI+ gives a 16-bit BMP so) is widened as the editor's blit widens it, straight to 32 bits;
+// it was refused ("Failed to convert an input image")
+TEST(SpriteImport, Convert15To16And32)
+{
+    const uint16_t src[4] = {MASK_COLOR_15, 0x01E0, 0x7FFF, 0x0421};
+    for (const GameColorDepth depth : {kGameColorDepth_HighColor, kGameColorDepth_TrueColor})
+    {
+        PixelBuffer image(4, 1, kPxFmt_R5G5B5);
+        std::memcpy(image.GetData(), src, sizeof(src));
+        GameColorSettings set = GetDefColorSet32();
+        set.ColorDepth = depth;
+        SpriteData sprite = GetDefImport(4, 1, 15);
+        sprite.TransparentColor = kSpriteImport_LeaveAsIs;
+        PixelBuffer dest;
+        HError err = ConvertSpriteForGame(image, nullptr, dest, set, nullptr, sprite);
+        ASSERT_TRUE(err) << err->FullMessage().GetCStr();
+        if (depth == kGameColorDepth_HighColor)
+        {
+            ASSERT_EQ(kPxFmt_R5G6B5, dest.GetFormat());
+            const uint16_t *px = reinterpret_cast<const uint16_t *>(dest.GetData());
+            EXPECT_EQ(MASK_COLOR_16, px[0]);
+            EXPECT_EQ(0x03C0, px[1]); // green 15 of 31: 123, 30 of 63
+            EXPECT_EQ(0xFFFF, px[2]);
+            EXPECT_EQ(0x0841, px[3]);
+        }
+        else
+        {
+            ASSERT_EQ(kPxFmt_A8R8G8B8, dest.GetFormat());
+            const uint32_t *px = reinterpret_cast<const uint32_t *>(dest.GetData());
+            EXPECT_EQ(static_cast<uint32_t>(MASK_COLOR_32), px[0]);
+            EXPECT_EQ(0xFF007B00u, px[1]); // 123 straight, not 121 through 16 bits
+            EXPECT_EQ(0xFFFFFFFFu, px[2]);
+            EXPECT_EQ(0xFF080808u, px[3]);
+        }
+    }
+}
+
+// Magenta of a 24-bit image is the mask color in a 32-bit game, as it is from 15 and 16 bits and in a 16-bit game;
+// it was opaque magenta. Without transparency it stays opaque magenta.
+TEST(SpriteImport, Convert24MagentaTo32)
+{
+    const uint8_t src[6] = {0xFF, 0x00, 0xFF, 0x30, 0x20, 0x10}; // B, G, R
+    for (const SpriteImportTransparency trans : {kSpriteImport_LeaveAsIs, kSpriteImport_NoTransparency})
+    {
+        PixelBuffer image(2, 1, kPxFmt_R8G8B8);
+        std::memcpy(image.GetData(), src, sizeof(src));
+        SpriteData sprite = GetDefImport(2, 1, 24);
+        sprite.TransparentColor = trans;
+        PixelBuffer dest;
+        HError err = ConvertSpriteForGame(image, nullptr, dest, GetDefColorSet32(), nullptr, sprite);
+        ASSERT_TRUE(err);
+        const uint32_t *px = reinterpret_cast<const uint32_t *>(dest.GetData());
+        EXPECT_EQ(trans == kSpriteImport_LeaveAsIs ? static_cast<uint32_t>(MASK_COLOR_32) : 0xFFFF00FFu, px[0]);
+        EXPECT_EQ(0xFF102030u, px[1]);
+    }
+}
+
+// The palette index chosen as transparent in a 32-bit game: its color is looked for opaque, as the converted
+// pixels are; it was looked for without alpha and found nowhere. The pixels of index 0, the mask color until then,
+// are visible ones: entry 0's color, opaque.
+TEST(SpriteImport, PaletteIndexTransparencyIn32)
+{
+    Palette pal;
+    std::fill(pal.begin(), pal.end(), RGB{0, 0, 0, 0});
+    pal[0] = {8, 8, 8, 255};
+    pal[1] = {80, 80, 80, 255};
+    pal[2] = {160, 160, 160, 255};
+    PixelBuffer image(3, 1, kPxFmt_Indexed8);
+    const uint8_t indices[3] = {1, 2, 0};
+    std::memcpy(image.GetData(), indices, 3);
+    SpriteData sprite = GetDefImport(3, 1, 8);
+    sprite.ImportAlphaChannel = false;
+    sprite.TransparentColor = kSpriteImport_PaletteIndex;
+    sprite.TransparentColorIndex = 2;
+    PixelBuffer dest;
+    HError err = ConvertSpriteForGame(image, &pal, dest, GetDefColorSet32(), nullptr, sprite);
+    ASSERT_TRUE(err);
+    const uint32_t *px = reinterpret_cast<const uint32_t *>(dest.GetData());
+    EXPECT_EQ(0xFF505050u, px[0]);
+    EXPECT_EQ(static_cast<uint32_t>(MASK_COLOR_32), px[1]);
+    EXPECT_EQ(0xFF080808u, px[2]);
+}
+
+// A 1- or 4-bit image is indexed as an 8-bit one: its chosen palette index is transparent, and its index 0 takes
+// entry 0's color; it was treated as an image of more bits (the mask color transparent, index 0 black)
+TEST(SpriteImport, PaletteIndexTransparencyOf4Bit)
+{
+    Palette pal;
+    std::fill(pal.begin(), pal.end(), RGB{0, 0, 0, 0});
+    pal[0] = {8, 8, 8, 255};
+    pal[1] = {80, 80, 80, 255};
+    pal[2] = {160, 160, 160, 255};
+    PixelBuffer image(3, 1, kPxFmt_Indexed4);
+    const uint8_t packed[2] = {0x12, 0x00}; // 1, 2, 0
+    std::memcpy(image.GetData(), packed, 2);
+    SpriteData sprite = GetDefImport(3, 1, 4);
+    sprite.TransparentColor = kSpriteImport_PaletteIndex;
+    sprite.TransparentColorIndex = 2;
+    PixelBuffer dest;
+    HError err = ConvertSpriteForGame(image, &pal, dest, GetDefColorSet16(), nullptr, sprite);
+    ASSERT_TRUE(err);
+    ASSERT_EQ(kPxFmt_R5G6B5, dest.GetFormat());
+    const uint16_t *px = reinterpret_cast<const uint16_t *>(dest.GetData());
+    EXPECT_EQ(makecol16(80, 80, 80), px[0]);
+    EXPECT_EQ(MASK_COLOR_16, px[1]);
+    EXPECT_EQ(makecol16(8, 8, 8), px[2]);
+}
+
+// An indexed image whose palette has an entry of alpha 0 (1) and a half-transparent one (2), in a 32-bit game:
+// indices 3 (the top left corner's color), 1, 2, 0
+static PixelBuffer IndexedWithPaletteAlpha(Palette &pal)
+{
+    std::fill(pal.begin(), pal.end(), RGB{0, 0, 0, 0});
+    pal[0] = {8, 8, 8, 255};
+    pal[1] = {80, 80, 80, 0};
+    pal[2] = {160, 160, 160, 128};
+    pal[3] = {200, 10, 10, 255};
+    PixelBuffer image(4, 1, kPxFmt_Indexed8);
+    const uint8_t indices[4] = {3, 1, 2, 0};
+    std::memcpy(image.GetData(), indices, 4);
+    return image;
+}
+
+static std::vector<uint32_t> ConvertWithPaletteAlpha(SpriteImportTransparency transparency, bool alpha)
+{
+    Palette pal;
+    PixelBuffer image = IndexedWithPaletteAlpha(pal);
+    SpriteData sprite = GetDefImport(4, 1, 8);
+    sprite.ImportAlphaChannel = alpha;
+    sprite.TransparentColor = transparency;
+    sprite.TransparentColorIndex = 2;
+    PixelBuffer dest;
+    HError err = ConvertSpriteForGame(image, &pal, dest, GetDefColorSet32(), nullptr, sprite);
+    EXPECT_TRUE(err);
+    if (!err || dest.GetColorDepth() != 32)
+        return {};
+    const uint32_t *px = reinterpret_cast<const uint32_t *>(dest.GetData());
+    return std::vector<uint32_t>(px, px + 4);
+}
+
+// A corner's color made transparent: with the alpha channel imported, the pixels of the entry of alpha 0 stay
+// invisible (0); without it, alpha is ignored and they show palette entry 0's color, opaque, which the
+// normalization made the entry of alpha 0
+TEST(SpriteImport, CornerTransparencyWithPaletteAlpha)
+{
+    const uint32_t mask = static_cast<uint32_t>(MASK_COLOR_32);
+    EXPECT_EQ(ConvertWithPaletteAlpha(kSpriteImport_TopLeft, true),
+              (std::vector<uint32_t>{mask, 0u, 0x80A0A0A0u, 0xFF080808u}));
+    EXPECT_EQ(ConvertWithPaletteAlpha(kSpriteImport_TopLeft, false),
+              (std::vector<uint32_t>{mask, 0xFF505050u, 0xFFA0A0A0u, 0xFF080808u}));
+}
+
+// The chosen palette index of a half-transparent entry: with the alpha channel imported, its pixels have the
+// entry's alpha and become transparent, and those of the entry of alpha 0 stay invisible; without it, alpha is
+// ignored
+TEST(SpriteImport, PaletteIndexTransparencyWithPaletteAlpha)
+{
+    const uint32_t mask = static_cast<uint32_t>(MASK_COLOR_32);
+    EXPECT_EQ(ConvertWithPaletteAlpha(kSpriteImport_PaletteIndex, true),
+              (std::vector<uint32_t>{0xFFC80A0Au, 0u, mask, 0xFF080808u}));
+    EXPECT_EQ(ConvertWithPaletteAlpha(kSpriteImport_PaletteIndex, false),
+              (std::vector<uint32_t>{0xFFC80A0Au, 0xFF505050u, mask, 0xFF080808u}));
+}
+
+// SpriteImportColorDepth.Indexed8Bit in a true color game: the indices are kept, not remapped; a deeper image is
+// refused. It was converted to the game's depth.
+TEST(SpriteImport, ImportColorDepth8InATrueColorGame)
+{
+    Palette pal;
+    std::fill(pal.begin(), pal.end(), RGB{0, 0, 0, 0});
+    pal[1] = {80, 80, 80, 255};
+    pal[3] = {160, 160, 160, 255};
+    PixelBuffer image(4, 1, kPxFmt_Indexed8);
+    const uint8_t indices[4] = {1, 3, 0, 1};
+    std::memcpy(image.GetData(), indices, 4);
+    SpriteData sprite = GetDefImport(4, 1, 8);
+    sprite.ImportColorDepth = 8;
+    sprite.RemapToGamePalette = true;
+    sprite.TransparentColor = kSpriteImport_LeaveAsIs;
+    PixelBuffer dest;
+    HError err = ConvertSpriteForGame(image, &pal, dest, GetDefColorSet32(), nullptr, sprite);
+    ASSERT_TRUE(err);
+    ASSERT_EQ(kPxFmt_Indexed8, dest.GetFormat());
+    EXPECT_EQ(0, std::memcmp(dest.GetData(), indices, 4));
+
+    PixelBuffer deep = GetDefPixels32();
+    PixelBuffer not_converted;
+    err = ConvertSpriteForGame(deep, nullptr, not_converted, GetDefColorSet32(), nullptr, sprite);
+    EXPECT_FALSE(err);
 }
 
 TEST(SpriteImport, DirectImportConvert16To32)
